@@ -64,6 +64,8 @@ def test_security_state_computes_the_question_cards_from_policy_and_journal(loop
     assert state["questions"]["authorized_by_you"]["count"] == 1
     assert state["questions"]["blocked"]["count"] == 2  # 1 tool deny + 1 guardrail blocked
     assert state["questions"]["not_covered"]["count"] == len(state["limits"]) == 12
+    families = [limit["family"] for limit in state["limits"]]
+    assert families == ["guardrails"] * 3 + ["access"] * 5 + ["demo"] * 4
 
     # Changing a rule changes the matrix live, without touching this method; a row whose
     # tools no longer share one rule says so (never one tool standing for the others).

@@ -100,12 +100,42 @@
   .sec-mission > a { grid-column: 2; justify-self: start; }
 }
 
-/* G2: the « Repères » box: the AI Act timeline as an ordered list, the date before its text. */
+/* G2: the « Repères » box. S29: the AI Act timeline, across, then down in a narrow box; each
+   date is a button over its whole item, its text shown under the line. Columns of equal width:
+   two close dates never overlap. */
+.sec-landmarks { container-type: inline-size; }
 .sec-landmarks h3 { margin: var(--spacing-3) 0 var(--spacing-2); font-size: var(--typography-body-font-size); }
-.sec-timeline { list-style: none; margin: 0 0 var(--spacing-2); padding: 0 0 0 var(--spacing-3); border-left: var(--spacing-stroke-min) solid var(--color-primary); }
-.sec-timeline li { display: flex; flex-wrap: wrap; gap: var(--spacing-1) var(--spacing-3); padding: var(--spacing-1) 0; }
-.sec-timeline-date { flex: 0 0 11rem; font-weight: 600; }
-.sec-timeline-text { flex: 1 1 20rem; }
+.sec-timeline { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); list-style: none; margin: 0 0 var(--spacing-2); padding: 0; }
+/* The line runs through each item, filled up to today; the dot: full once past, hollow to come. */
+.sec-timeline li { position: relative; display: flex; flex-direction: column; gap: var(--spacing-1); padding: 32px var(--spacing-2) var(--spacing-2) 0; overflow-wrap: anywhere; }
+.sec-timeline li::before { content: ""; position: absolute; left: 0; right: 0; top: 7px; height: 4px; background: var(--color-state-ok); }
+.sec-timeline li::after { content: ""; position: absolute; left: 0; top: 0; box-sizing: border-box; width: 18px; height: 18px; border: 3px solid var(--color-state-ok); border-radius: var(--rounded-full); background: var(--color-state-ok); }
+.sec-timeline li.is-coming::before, .sec-timeline li.sec-timeline-today::before, .sec-timeline li.sec-timeline-today ~ li::before { background: var(--color-line); }
+.sec-timeline li.is-coming::after { border-color: var(--color-line-strong); background: var(--color-surface-raised); }
+/* A deadline on its own day: reached (full), ringed in the colour of « Aujourd'hui ». */
+.sec-timeline li.is-today::after { border-color: var(--color-warning-line); }
+.sec-timeline li.sec-timeline-today::after { border-color: var(--color-warning-line); background: var(--color-warning-line); }
+.sec-timeline li.sec-timeline-today { color: var(--color-warning-line); }
+.sec-timeline-pick { padding: 0; background: none; border: 0; color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.sec-timeline-pick::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: var(--rounded-sm); }
+.sec-timeline-pick:hover::after { outline: 1px solid var(--color-primary); }
+.sec-timeline-pick:focus-visible { outline: 0; }
+.sec-timeline-pick:focus-visible::after { outline: var(--spacing-stroke-min) solid var(--color-focus); }
+.sec-timeline-pick[aria-pressed="true"] { text-decoration: underline; text-underline-offset: 4px; }
+.sec-timeline-about { display: flex; flex-direction: column; font-size: var(--typography-body-sm-font-size); }
+.sec-timeline-state { color: var(--color-ink-soft); }
+.sec-timeline-detail { margin: 0 0 var(--spacing-2); padding: var(--spacing-2) var(--spacing-3); border: 1px solid var(--color-line); border-radius: var(--rounded-sm); }
+.sec-timeline-detail h4 { margin: 0; font-size: var(--typography-body-font-size); }
+.sec-timeline-detail p { margin: var(--spacing-1) 0 0; }
+@container (max-width: 48em) {
+  .sec-timeline { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: minmax(0, 1fr); }
+  .sec-timeline li { padding: 0 0 var(--spacing-3) 30px; }
+  .sec-timeline li::before { left: 7px; right: auto; top: 0; bottom: 0; width: 4px; height: auto; }
+}
+/* S29: a family of limits, its rows one step raised. */
+.sec-family .disclosure-row-body > .sec-rows { padding: 0 var(--spacing-2) var(--spacing-2); }
+.sec-family .sec-limit { background: var(--color-surface-raised); }
+.sec-family > .sec-row-head .sec-row-sub { margin-left: auto; }
 .sec-owasp-lists { margin: 0; padding-left: var(--spacing-4); }
 .sec-sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 

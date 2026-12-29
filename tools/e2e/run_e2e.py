@@ -23139,6 +23139,153 @@ def _security_tabs(r: Run) -> None:
     )
 
 
+_SEC_TIMELINE_JS = """() => [...document.querySelectorAll('#sec-landmarks ol.sec-timeline > li')]
+  .map((li) => li.classList.contains('sec-timeline-today')
+    ? 'today' : li.querySelector(':scope > time').dateTime)"""
+
+
+def _dated_security(r: Run, day: str, anchor: str = "limits") -> tuple:
+    """S29: the page Sécurité in a context of its own, the workstation's clock set to `day` at
+    23:30 local time (a UTC reading would give the next or the previous day)."""
+    context = r.page.context.browser.new_context(
+        viewport={"width": 1600, "height": 900}, timezone_id="America/New_York"
+    )
+    context.clock.set_fixed_time(f"{day}T23:30:00-05:00")
+    page = context.new_page()
+    page.goto(f"{r.stack.app_url}/security#{anchor}")
+    expect(page.locator("#sec-limits .sec-family")).to_have_count(3, timeout=10_000)
+    return context, page
+
+
+def _security_law(r: Run) -> None:
+    """S29: « Aujourd'hui » by the workstation's date, the texts on a click, the families."""
+    dates = ["2026-07-27", "2026-08-02", "2026-12-02", "2027-12-02", "2028-08-02"]
+    cases = {
+        "2026-01-01": (0, "0. À venir : 5"),
+        "2026-12-29": (3, "3. À venir : 2"),
+        "2027-12-03": (4, "4. À venir : 1"),
+        "2029-01-01": (5, "5. À venir : 0"),
+    }
+    for day, (at, counts) in cases.items():
+        context, page = _dated_security(r, day)
+        try:
+            order = page.evaluate(_SEC_TIMELINE_JS)
+            detail = _flat(page.locator("#sec-timeline-detail").inner_text())
+            r.check(
+                order == dates[:at] + ["today"] + dates[at:]
+                and counts in detail
+                and page.locator(".sec-timeline-today").is_visible(),
+                f"S29 : au {day}, « Aujourd'hui » est à sa place, visible, et compte les dates",
+                f"{order} / {detail}",
+            )
+        finally:
+            context.close()
+
+    context, page = _dated_security(r, "2026-12-02")
+    try:
+        detail = _flat(page.locator("#sec-timeline-detail").inner_text())
+        states = page.locator(".sec-timeline-state").all_inner_texts()
+        rings = page.evaluate(
+            """() => ['is-past', 'is-today', 'sec-timeline-today'].map((name) => getComputedStyle(
+              document.querySelector(`.sec-timeline li.${name}`), '::after').borderColor)"""
+        )
+        r.check(
+            page.evaluate(_SEC_TIMELINE_JS) == dates[:3] + ["today"] + dates[3:]
+            and states == ["Passée"] * 2 + ["Aujourd'hui"] + ["À venir"] * 2
+            and "Échéance du jour : Marquage des contenus." in detail
+            and "2. À venir : 2" in detail
+            and rings[0] != rings[1] == rings[2],
+            "S29 : le jour d'une échéance, elle est nommée et son repère se distingue",
+            f"{states} / {detail} / {rings}",
+        )
+    finally:
+        context.close()
+
+    context, page = _dated_security(r, "2026-12-29")
+    try:
+        states = page.locator(".sec-timeline-state").all_inner_texts()
+        r.check(
+            states == ["Passée"] * 3 + ["À venir"] * 2,
+            "S29 : passée ou à venir se dit en mots",
+            str(states),
+        )
+        page.locator("[data-family] > .sec-row-head").first.wait_for()
+        folded = page.locator("#sec-limits .sec-limit:visible").count()
+        heads = page.locator("#sec-limits .sec-family > .sec-row-head")
+        for i in range(heads.count()):
+            heads.nth(i).click()
+        ids = page.locator("#sec-limits .sec-limit:visible").evaluate_all(
+            "els => els.map(e => e.id)"
+        )
+        r.check(
+            folded == 0 and len(ids) == len(set(ids)) == 12,
+            "S29 : trois familles repliées ; dépliées, douze limites, chacune une fois",
+            f"{folded} / {ids}",
+        )
+        picks = page.locator(".sec-timeline-pick")
+        picks.nth(2).click()
+        mouse = _flat(page.locator("#sec-timeline-detail").inner_text())
+        r.check(
+            "2 décembre 2026 · Passée" in mouse and "marquage de leurs contenus" in mouse,
+            "S29 : cliquer une date affiche son texte et son état",
+            mouse,
+        )
+        picks.nth(3).focus()
+        page.keyboard.press("Tab")
+        expect(picks.nth(4)).to_be_focused()
+        page.keyboard.press("Enter")
+        keys = _flat(page.locator("#sec-timeline-detail").inner_text())
+        r.check(
+            "2 décembre 2027 · À venir" in keys
+            and "annexe III" in keys
+            and picks.nth(4).get_attribute("aria-pressed") == "true",
+            "S29 : au clavier, Tab puis Entrée affichent le texte de la date voisine",
+            keys,
+        )
+        page.set_viewport_size({"width": 390, "height": 844})
+        boxes = page.locator("ol.sec-timeline > li").evaluate_all(
+            "els => els.map(e => [e.getBoundingClientRect().left, e.getBoundingClientRect().top])"
+        )
+        wide = page.evaluate(
+            "document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth"
+        )
+        r.check(
+            len({round(x) for x, _ in boxes}) == 1
+            and [y for _, y in boxes] == sorted({y for _, y in boxes})
+            and wide <= 0,
+            "S29 : frise verticale à 390 px, sans défilement de côté",
+            f"{boxes} / {wide}",
+        )
+    finally:
+        context.close()
+
+    context, page = _dated_security(r, "2026-12-29", anchor="limit-journal_not_audit")
+    try:
+        row = page.locator("#limit-journal_not_audit")
+        expect(row).to_be_focused()
+        opened = page.locator(
+            "#sec-limits .sec-family > .sec-row-head[aria-expanded='true']"
+        ).all_inner_texts()
+        r.check(
+            row.is_visible() and len(opened) == 1 and "production" in opened[0],
+            "S29 : l'adresse d'une limite ouvre sa famille, et elle seule",
+            str(opened),
+        )
+        # The same kind of address followed from another sub-tab, then the browser's way back.
+        page.locator("#sec-tab-journal").click()
+        page.evaluate("location.hash = 'limit-sandbox_not_isolated'")
+        expect(page.locator("#limit-sandbox_not_isolated")).to_be_focused()
+        shown = page.locator("#limit-sandbox_not_isolated").is_visible()
+        page.go_back()
+        expect(page.locator("#sec-tab-journal")).to_have_attribute("aria-selected", "true")
+        r.check(
+            shown and page.locator("#sec-panel-limits").is_hidden(),
+            "S29 : depuis un autre onglet, l'adresse mène à la limite ; retour arrière y ramène",
+        )
+    finally:
+        context.close()
+
+
 def s_security_page(r: Run) -> None:
     """Story 10 (CAP-3, CAP-8, CAP-9): the page Sécurité, flux 1's temps fort (ux/EXPERIENCE.md,
     étapes 7-8) : the RSSI unfolds the fusion's refused row and reads « Envoyé à GitHub : non »,
@@ -23213,10 +23360,12 @@ def s_security_page(r: Run) -> None:
             "Sécurité : la frise cite EUR-Lex, lien annoncé « nouvel onglet »",
         )
         # The limits that match an OWASP entry cite it on a line of their own; the others do not.
-        tool_limit = page.locator("#sec-limits .sec-row", has_text="nom de l'outil")
+        for head in page.locator("#sec-limits .sec-family > .sec-row-head").all():
+            head.click()
+        tool_limit = page.locator("#sec-limits .sec-limit", has_text="nom de l'outil")
         tool_limit.get_by_role("button").click()
         tool_text = tool_limit.locator(".disclosure-row-body").inner_text()
-        audit_limit = page.locator("#sec-limits .sec-row", has_text="valeur d'audit")
+        audit_limit = page.locator("#sec-limits .sec-limit", has_text="valeur d'audit")
         audit_limit.get_by_role("button").click()
         audit_text = audit_limit.locator(".disclosure-row-body").inner_text()
         r.check(
@@ -23227,6 +23376,7 @@ def s_security_page(r: Run) -> None:
             f"{tool_text} / {audit_text}",
         )
 
+        _security_law(r)
         page.locator("#sec-tab-journal").click()
         row = page.locator("#sec-journal .sec-row", has_text="GitHub : fusion de PR")
         expect(row).to_be_visible(timeout=10_000)
@@ -27863,6 +28013,8 @@ def s_clavier_lecteur(r: Run) -> None:
             str(scrolls),
         )
     page.emulate_media(reduced_motion="no-preference")
+
+    _security_law(r)  # S29: both criteria again, the date set, by mouse and keyboard
 
 
 # Lot C (C2, H-05): the bottom bar never cuts the scenario's and the model's names, nor
