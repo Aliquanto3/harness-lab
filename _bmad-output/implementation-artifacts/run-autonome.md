@@ -221,3 +221,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 16:37 · S34 · dev · fini, critères 1 à 7 testés ; garde-fous réels non joués (extra absent) · f62ed658
 - 2026-12-29 16:37 · S34 · PR · #342 ouverte, second avis lancé (Haiku) · f62ed658
 - 2026-12-29 16:37 · S13 · dev · lancé · 86990162
+- 2026-12-29 16:43 · S34 · second-avis · 1 medium probable (adresse brute dans la compaction), 5 low ; revue lancée (Opus) · f62ed658
