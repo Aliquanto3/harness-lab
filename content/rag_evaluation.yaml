@@ -134,7 +134,7 @@ texts:
     memory_text: 'Mémoire insuffisante pour charger le juge : {reason}'
   live:
     title_text: Juger une exécution de cette session
-    none_text: 'Lancez la chaîne sur une question préparée dans « Construire » : l''exécution s''ajoute
+    none_text: 'Lancez la chaîne sur une question préparée dans {tab:build} : l''exécution s''ajoute
       ici avec ses mesures sans modèle (rappel, MRR). Une question libre n''entre pas dans n.'
     button_text: Juger cette exécution
     judge_text: avec

@@ -136,7 +136,7 @@ scenarios:
     do_steps_text:
       - "Send the first prompt (your first name and job)."
       - "Send the second prompt."
-      - "Switch short-term memory off on its card."
+      - "Switch short-term memory off."
       - "Resend the second prompt."
     guide_steps:
       - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}

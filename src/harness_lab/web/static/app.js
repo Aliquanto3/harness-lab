@@ -19,6 +19,7 @@ import { createStage } from "./stage.js";
 import { trifectaView } from "./trifecta.js"; // E1
 import { feedBar } from "./bar.js";
 import { announceFloating, closeWhenOtherOpens, focusablesIn, trapTab } from "./floating.js"; // D3 (K-08, K-09)
+import { bindSummary, detailItemId, onDetailChange, openDetail, refreshDetail } from "./detail-drawer.js"; // S16, S17
 import { askPrediction, forgetAnswers, forgetPredictions, loadQuiz, openQuiz, predictionFor, questionsOf, recapNode } from "./quiz.js"; // H3 (I-04, I-05)
 import { initToolbar } from "./toolbar.js"; // D3 (I-16): the bottom bar, a real toolbar
 import { installDetails } from "./install-hint.js"; // B5b
@@ -132,8 +133,7 @@ const store = {
   ragNotice: null,
   rerankNotice: null, // story 16: the same, for the reranker's download or load
   toxicityNotice: null, // J7 review: the same, for the toxicity classifier's download
-  openExplanations: new Set(), // `options:{brick.id}` keys whose option list is unfolded (UI state only)
-  openBrickHelp: new Set(), // brick ids whose explanation is unfolded (UI state only)
+  foldedOptions: new Set(), // S17: ids of the bricks whose option list the user folded (UI state only)
   closedPayloads: new Set(), // seq of outbound payloads folded by the user (open by default)
   openApprovalPayloads: new Set(), // approval ids whose payload is unfolded in the Vue humain card
   // Story 19, UI state only: the context Contexte LLM shows, `null` for the main one, else
@@ -1375,15 +1375,26 @@ function launchFromQuery() {
   scenarioIntention("/api/intentions/scenario", { scenario_id: id }, t("main.scenario.no_answer"));
 }
 
-// « Aller au réglage »: the brick card that removes the side, scrolled to, its switch focused.
+const brickRow = (brickId) => document.querySelector(`#bricks article.brick-card[data-brick="${cssEscape(brickId)}"]`);
+
+// « Aller au réglage »: the brick's drawer on its first option. A brick off (or without options)
+// has its switch to set first: its row, the switch focused.
 function goToBrick(brickId) {
-  const card = document.querySelector(`#bricks article.brick-card[data-brick="${cssEscape(brickId)}"]`);
-  if (!card) return;
-  card.scrollIntoView({ block: "nearest" });
-  card.querySelector("input, button")?.focus();
+  const row = brickRow(brickId);
+  if (!row) return;
+  revealBricksPane();
+  row.scrollIntoView({ block: "nearest" });
+  const brick = store.bricks.bricks.find((b) => b.id === brickId);
+  if (!brick || brickIsOff(brick)) {
+    row.querySelector(".brick-toggle").focus();
+    return;
+  }
+  if (!openBrickDetail(brickId)) return; // an unsaved text asks first
+  // The browser scrolls the focused option into view; without options, the drawer's own focus.
+  document.querySelector("#detail-drawer .brick-options .brick-toggle, #detail-drawer .brick-suboption .brick-toggle")?.focus();
 }
 
-// ---------- bricks panel: cards, toggles, system prompt drawer ----------
+// ---------- bricks panel: a row per brick, its detail in the drawer (S17), system prompt drawer ----------
 
 let renderedBricks = null;
 let renderedMemory = null;
@@ -1424,177 +1435,227 @@ function renderBricks() {
       group = brickGroup;
       pane.appendChild(el("h3", "brick-group-title", BRICK_GROUPS[group]));
     }
-    const card = el("article", "brick-card");
-    card.dataset.discipline = brick.category;
-    card.dataset.brick = brick.id;
-    // Story 34: its keys (`updateBrickLinks`); a click out of its controls selects it (the
-    // name is in the switch's label: a click on it still toggles the brick).
-    setLinks(card, brickLinkKeys(brick));
-    card.addEventListener("click", (event) => {
-      if (event.target.closest(BRICK_CONTROLS)) return;
-      select(`brick:${brick.id}`, readLinks(card));
-    });
-    // From the keyboard: the card itself takes the focus, Enter or Space selects it.
-    card.tabIndex = 0;
-    card.dataset.focusKey = `brickcard:${brick.id}`;
-    card.setAttribute("aria-label", t("main.bricks.card_name", { brick: brick.label_text }));
-    card.addEventListener("keydown", (event) => {
-      if (event.target !== card || (event.key !== "Enter" && event.key !== " ")) return;
-      event.preventDefault();
-      select(`brick:${brick.id}`, readLinks(card));
-    });
-    // Story 13: a model that always reasons keeps the reasoning brick on, whatever `wanted`.
-    const always = Boolean(brick.always_text);
-    // Story 22: the brick is off (or unavailable): its sub-options apply nothing, and say so.
-    const parentOff = !(always || (brick.wanted && brick.available));
-    const offReason = parentOff ? parentOffReason(brick) : null;
-    card.classList.toggle("is-active", !parentOff);
-    card.classList.toggle("is-unavailable", !brick.available);
-
-    const head = el("label", "brick-head");
-    const toggle = el("input", "brick-toggle");
-    toggle.type = "checkbox";
-    toggle.setAttribute("role", "switch");
-    toggle.checked = always || brick.wanted;
-    // A wanted brick can always be turned off, except one the model keeps on.
-    markBlocked(toggle, always || (!brick.available && !brick.wanted)); // D1: reason already written below the switch
-    toggle.dataset.focusKey = `toggle:${brick.id}`;
-    toggle.addEventListener("change", () => setBrick(brick.id, toggle.checked));
-    head.append(toggle);
-    if (always) {
-      // Story 33: the switch the model locks, said by the padlock beside it.
-      const lock = el("span", "brick-lock");
-      lock.appendChild(picto("lock"));
-      lock.title = t("main.bricks.locked_by_model");
-      lock.setAttribute("aria-hidden", "true");
-      head.appendChild(lock);
-    }
-    head.appendChild(el("span", "brick-name", brick.label_text));
-    // CAP-4 (panneau allégé): no more category/hosting chips on the card; only the network
-    // badge, in the title row, when an enabled option leaves the workstation.
-    const networkOptions = (brick.options || []).filter((o) => o.enabled && o.network);
-    if (!parentOff && networkOptions.length) {
-      // Hidden from the switch's accessible name; the « Sort du poste » line below says it.
-      const badge = el("span", "hosting-tag-network brick-network", t("main.hosting.network"));
-      badge.setAttribute("aria-hidden", "true");
-      head.appendChild(badge);
-    }
-    // Story 33: what the brick weighs or does now, refreshed in place (`updateBrickStatuses`).
-    // CAP-4: off and available says nothing (the switch already shows it); no status text.
-    card.append(head);
-    const statusText = brickStatus(brick);
-    if (statusText) {
-      const status = el("p", "brick-status", statusText);
-      status.dataset.brick = brick.id;
-      card.append(status);
-    }
-
-    if (!brick.available && brick.reason_text) {
-      const why = el("p", "brick-reason", brick.reason_text);
-      why.id = `brick-why-${brick.id}`;
-      describedBy(toggle, why.id, isUnavailable(toggle)); // D1: the blocked switch points to its reason
-      card.appendChild(why);
-      const install = installDetails(brick.install_command); // B5b: the command, folded
-      if (install) card.appendChild(install);
-    }
-    if (brick.id === "rag") card.append(...downloadParts(brick), ...rerankParts(brick, offReason));
-    if (brick.id === "guardrails") card.append(...guardrailsParts(brick));
-    if (brick.id === "hooks") card.append(...permissionParts(brick, { t, post: postIntention, render }));
-    if (always) {
-      const why = el("p", "brick-reason brick-always", brick.always_text);
-      why.id = `always-${brick.id}`;
-      describedBy(toggle, why.id, true);
-      card.appendChild(why);
-    }
-    if (brick.note_text) card.appendChild(el("p", "brick-note", brick.note_text));
-    // AD-9 (E089): a public MCP server whose live tools drift from its snapshot, outside the
-    // folded options so that it is seen.
-    for (const option of brick.id === "mcp" ? brick.options || [] : []) {
-      if (!option.drift_text) continue;
-      const warning = el("p", "brick-drift", option.drift_text);
-      warning.setAttribute("role", "note");
-      warning.dataset.server = option.id;
-      card.appendChild(warning);
-    }
-    // CAP-4 (panneau allégé): the full `outbound_text` moves into the explanation `<details>`
-    // (last paragraph); outside it, one line only, named options, and only when enabled ones
-    // actually leave the workstation.
-    if (!parentOff && networkOptions.length) {
-      const names = networkOptions.map((o) => o.label_text).join(", ");
-      card.appendChild(pictoEl("p", "brick-outbound", "globe", t("main.bricks.outbound_summary", { names })));
-    }
-    if (brick.pending) card.appendChild(el("p", "brick-pending", t("main.bricks.pending")));
-
-    const options = brick.options?.length ? brickOptions(brick, offReason) : null;
-    if (brick.workshop_link) {
-      // Lot A (A4): a card's link to its workshop, declared in the brick's content file.
-      const link = el("a", "brick-workshop-link", brick.workshop_link.label_text);
-      link.href = brick.workshop_link.href;
-      link.dataset.focusKey = `workshop:${brick.id}`;
-      card.appendChild(link);
-    }
-    if (brick.id === "mcp") {
-      // CAP-4 (panneau allégé): the Atelier MCP link joins the servers summary row instead
-      // of a line of its own; a sibling of `<details>`, never inside its `<summary>`, so a
-      // click on it never toggles the list (`BRICK_CONTROLS` still treats it as a control).
-      const row = el("div", "brick-options-row");
-      const workshop = el("a", "brick-workshop-link", t("main.bricks.mcp_workshop"));
-      workshop.href = "/mcp";
-      workshop.title = t("common.links.mcp_title");
-      if (options) row.appendChild(options);
-      row.appendChild(workshop);
-      card.appendChild(row);
-    } else if (options) {
-      card.appendChild(options);
-    }
-    if (brick.limits_text) card.appendChild(el("p", "brick-limits", brick.limits_text));
-    if (brick.variants) card.appendChild(variantParts(brick.variants)); // J14
-
-    if (brick.explanation_text?.length || brick.outbound_text) {
-      // CAP-4 (2026-10-27): a <details> replaces the « ? » popover, folded by default; its
-      // summary shows the first block, clamped to one line by CSS until it is opened.
-      // CAP-4 (panneau allégé): the full outbound text (story 23) is its last paragraph.
-      const [first, ...rest] = brick.explanation_text?.length ? brick.explanation_text : [brick.outbound_text];
-      const details = el("details", "brick-explain");
-      details.id = `explain-${brick.id}`;
-      details.open = store.openBrickHelp.has(brick.id);
-      details.addEventListener("toggle", () => {
-        if (details.open) store.openBrickHelp.add(brick.id);
-        else store.openBrickHelp.delete(brick.id);
-      });
-      const summary = el("summary", "brick-explain-summary", Array.isArray(first) ? first.join(" · ") : first);
-      details.appendChild(summary);
-      for (const block of rest) {
-        if (Array.isArray(block)) {
-          const list = el("ul", "brick-explain-list");
-          for (const item of block) list.appendChild(el("li", "", item));
-          details.appendChild(list);
-        } else {
-          details.appendChild(el("p", "", block));
-        }
-      }
-      if (brick.explanation_text?.length && brick.outbound_text) {
-        details.appendChild(el("p", "brick-outbound", brick.outbound_text));
-      }
-      card.appendChild(details);
-    }
-    if (brick.id === "global_memory") card.append(...memoryCardParts(brick));
-    if (brick.id === "system_prompt") {
-      const edit = el("button", "brick-edit", t("main.bricks.edit_prompt"));
-      edit.type = "button";
-      edit.disabled = !brick.available;
-      edit.id = "edit-system-prompt";
-      edit.dataset.focusKey = "edit";
-      edit.addEventListener("click", openDrawer);
-      card.appendChild(edit);
-    }
-    pane.appendChild(card);
+    pane.appendChild(brickLine(brick));
   }
+  // More than two reasons (a model without tools): one line each, for every row to stay in view.
+  pane.classList.toggle("has-many-reasons", pane.querySelectorAll(".brick-card .brick-reason").length > 2);
   if (focusKey) quietFocus(pane.querySelector(`[data-focus-key="${cssEscape(focusKey)}"]`));
+  markOpenRow(detailItemId());
+  // The drawer follows the same data; a focus it gives back is no gesture (linked view).
+  quietFocusing = true;
+  try {
+    refreshDetail();
+  } finally {
+    quietFocusing = false;
+  }
+}
+
+// Story 13: a model that always reasons keeps the reasoning brick on, whatever `wanted`.
+// Story 22: off or unavailable, the brick's sub-options apply nothing, and say so.
+const brickIsOff = (brick) => !(brick.always_text || (brick.wanted && brick.available));
+// The enabled options that leave the workstation, none when the brick is off.
+const outboundOptions = (brick) => (brickIsOff(brick) ? [] : (brick.options || []).filter((o) => o.enabled && o.network));
+
+// S17: a brick's row: its switch, its name (a click opens the drawer) and what must be read
+// without opening anything: the padlock, what leaves the workstation, what is missing, what waits.
+function brickLine(brick) {
+  const card = el("article", "brick-card");
+  card.dataset.discipline = brick.category;
+  card.dataset.brick = brick.id;
+  // Story 34: its keys (`updateBrickLinks`); a click out of its controls selects it.
+  setLinks(card, brickLinkKeys(brick));
+  card.addEventListener("click", (event) => {
+    if (event.target.closest(BRICK_CONTROLS)) return;
+    select(`brick:${brick.id}`, readLinks(card));
+  });
+  // From the keyboard: the row itself takes the focus, Enter or Space selects it.
+  card.tabIndex = 0;
+  card.dataset.focusKey = `brickcard:${brick.id}`;
+  card.setAttribute("aria-label", t("main.bricks.card_name", { brick: brick.label_text }));
+  card.addEventListener("keydown", (event) => {
+    if (event.target !== card || (event.key !== "Enter" && event.key !== " ")) return;
+    event.preventDefault();
+    select(`brick:${brick.id}`, readLinks(card));
+  });
+  bindSummary(card, brick.summary_text ?? "");
+  const always = Boolean(brick.always_text);
+  card.classList.toggle("is-active", !brickIsOff(brick));
+  card.classList.toggle("is-unavailable", !brick.available);
+
+  const toggle = el("input", "brick-toggle");
+  toggle.type = "checkbox";
+  toggle.setAttribute("role", "switch");
+  toggle.setAttribute("aria-label", brick.label_text);
+  toggle.checked = always || brick.wanted;
+  // A wanted brick can always be turned off, except one the model keeps on.
+  markBlocked(toggle, always || (!brick.available && !brick.wanted)); // D1: the reason is written in the row
+  toggle.dataset.focusKey = `toggle:${brick.id}`;
+  toggle.addEventListener("change", () => setBrick(brick.id, toggle.checked));
+  const name = el("button", "brick-name", brick.label_text);
+  name.type = "button";
+  name.id = `brick-name-${brick.id}`;
+  name.dataset.focusKey = `brickname:${brick.id}`;
+  name.setAttribute("aria-haspopup", "dialog");
+  name.addEventListener("click", () => openBrickDetail(brick.id, name));
+  const line = el("div", "brick-line");
+  line.appendChild(name);
+  card.append(toggle, line);
+
+  // Beside the name, what changes what the learner may do; under it, in small, a state.
+  const marks = el("span", "brick-marks");
+  if (outboundOptions(brick).length) marks.appendChild(el("span", "hosting-tag-network brick-network", t("main.bricks.row.outbound")));
+  const toInstall = !brick.available && Boolean(brick.install_command || brick.installable || brick.download);
+  if (toInstall) marks.appendChild(el("span", "brick-to-install", t("main.bricks.row.to_install")));
+  const notes = el("span", "brick-notes");
+  if (always) {
+    // Story 33: the switch the model locks, said by the padlock and in words.
+    notes.appendChild(pictoEl("span", "brick-lock", "lock", t("main.bricks.status.imposed")));
+  }
+  // AD-9 (E089): a public MCP server whose live tools drift from its snapshot; the drawer says which.
+  if (brick.id === "mcp" && (brick.options || []).some((o) => o.drift_text)) {
+    notes.appendChild(pictoEl("span", "brick-to-check", "warn", t("main.bricks.row.to_check")));
+  }
+  if (brick.pending) notes.appendChild(el("span", "brick-pending", t("main.bricks.row.pending")));
+  for (const [part, box] of [["marks", marks], ["notes", notes]]) {
+    if (!box.childElementCount) continue;
+    box.id = `brick-${part}-${brick.id}`;
+    line.appendChild(box);
+    for (const control of [toggle, name]) describedBy(control, box.id, true);
+  }
+  // Any other cause (the model, most often): the reason itself, its first lines in the row,
+  // whole in the drawer. « À installer » is that cause in short. Whole for a screen reader.
+  if (!brick.available && brick.reason_text) {
+    const why = el("p", toInstall ? "sr-only" : "brick-reason", brick.reason_text);
+    why.id = `brick-why-${brick.id}`;
+    describedBy(toggle, why.id, true);
+    line.appendChild(why);
+  }
+  return card;
+}
+
+const brickItems = () =>
+  (store.bricks?.bricks ?? []).map((brick) => ({
+    id: brick.id,
+    title: brick.label_text,
+    summary: brick.summary_text,
+    content: () => brickDetail(brick),
+  }));
+
+// One drawer at a time: an edit drawer closes first, or stays (false) on an unsaved text.
+function openBrickDetail(brickId, opener = document.getElementById(`brick-name-${brickId}`)) {
+  if (!drawer().hidden) closeDrawer();
+  if (!memoryDrawer().hidden) closeMemoryDrawer();
+  if (!drawer().hidden || !memoryDrawer().hidden) return false;
+  openDetail(brickItems, brickItems().findIndex((item) => item.id === brickId), opener);
+  return true;
+}
+
+function markOpenRow(brickId) {
+  for (const row of document.querySelectorAll("#bricks article.brick-card")) {
+    row.querySelector(".brick-name").setAttribute("aria-expanded", String(row.dataset.brick === brickId));
+  }
+}
+
+// S17: all the rest of a brick, in the drawer: its state, options, guardrails, permissions,
+// memory, variants, downloads, explanation and links.
+function brickDetail(brick) {
+  const card = el("div", "brick-detail");
+  card.dataset.discipline = brick.category;
+  card.dataset.brick = brick.id;
+  const offReason = brickIsOff(brick) ? parentOffReason(brick) : null;
+  const networkOptions = outboundOptions(brick);
+  // Story 33: what the brick weighs or does now, refreshed in place (`updateBrickStatuses`).
+  // CAP-4: off and available says nothing (the switch already shows it); no status text.
+  const statusText = brickStatus(brick);
+  if (statusText) {
+    const status = el("p", "brick-status", statusText);
+    status.dataset.brick = brick.id;
+    card.append(status);
+  }
+
+  if (!brick.available && brick.reason_text) {
+    card.appendChild(el("p", "brick-reason", brick.reason_text));
+    const install = installDetails(brick.install_command); // B5b: the command, folded
+    if (install) card.appendChild(install);
+  }
+  if (brick.id === "rag") card.append(...downloadParts(brick), ...rerankParts(brick, offReason));
+  if (brick.id === "guardrails") card.append(...guardrailsParts(brick));
+  if (brick.id === "hooks") card.append(...permissionParts(brick, { t, post: postIntention, render }));
+  if (brick.always_text) card.appendChild(el("p", "brick-reason brick-always", brick.always_text));
+  if (brick.note_text) card.appendChild(el("p", "brick-note", brick.note_text));
+  // AD-9 (E089): a public MCP server whose live tools drift from its snapshot, outside the
+  // options so that it is seen.
+  for (const option of brick.id === "mcp" ? brick.options || [] : []) {
+    if (!option.drift_text) continue;
+    const warning = el("p", "brick-drift", option.drift_text);
+    warning.setAttribute("role", "note");
+    warning.dataset.server = option.id;
+    card.appendChild(warning);
+  }
+  // CAP-4 (panneau allégé): the full `outbound_text` ends the explanation; here, one line
+  // only, named options, and only when enabled ones actually leave the workstation.
+  if (networkOptions.length) {
+    const names = networkOptions.map((o) => o.label_text).join(", ");
+    card.appendChild(pictoEl("p", "brick-outbound", "globe", t("main.bricks.outbound_summary", { names })));
+  }
+  if (brick.pending) card.appendChild(el("p", "brick-pending", t("main.bricks.pending")));
+
+  const options = brick.options?.length ? brickOptions(brick, offReason) : null;
+  if (brick.workshop_link) {
+    // Lot A (A4): a card's link to its workshop, declared in the brick's content file.
+    const link = el("a", "brick-workshop-link", brick.workshop_link.label_text);
+    link.href = brick.workshop_link.href;
+    link.dataset.focusKey = `workshop:${brick.id}`;
+    card.appendChild(link);
+  }
+  if (brick.id === "mcp") {
+    // CAP-4 (panneau allégé): the Atelier MCP link joins the servers summary row instead
+    // of a line of its own; a sibling of `<details>`, never inside its `<summary>`, so a
+    // click on it never toggles the list (`BRICK_CONTROLS` still treats it as a control).
+    const row = el("div", "brick-options-row");
+    const workshop = el("a", "brick-workshop-link", t("main.bricks.mcp_workshop"));
+    workshop.href = "/mcp";
+    workshop.title = t("common.links.mcp_title");
+    if (options) row.appendChild(options);
+    row.appendChild(workshop);
+    card.appendChild(row);
+  } else if (options) {
+    card.appendChild(options);
+  }
+  if (brick.limits_text) card.appendChild(el("p", "brick-limits", brick.limits_text));
+  if (brick.variants) card.appendChild(variantParts(brick.variants)); // J14
+
+  if (brick.explanation_text?.length || brick.outbound_text) {
+    // S17: written in full, the drawer has the room; the outbound text (story 23) ends it.
+    const explain = el("div", "brick-explain");
+    explain.id = `explain-${brick.id}`;
+    for (const block of brick.explanation_text ?? []) {
+      if (Array.isArray(block)) {
+        const list = el("ul", "brick-explain-list");
+        for (const item of block) list.appendChild(el("li", "", item));
+        explain.appendChild(list);
+      } else {
+        explain.appendChild(el("p", "", block));
+      }
+    }
+    if (brick.outbound_text) explain.appendChild(el("p", "brick-outbound", brick.outbound_text));
+    card.appendChild(explain);
+  }
+  if (brick.id === "global_memory") card.append(...memoryCardParts(brick));
+  if (brick.id === "system_prompt") {
+    const edit = el("button", "brick-edit", t("main.bricks.edit_prompt"));
+    edit.type = "button";
+    edit.disabled = !brick.available;
+    edit.id = "edit-system-prompt";
+    edit.dataset.focusKey = "edit";
+    edit.addEventListener("click", openDrawer);
+    card.appendChild(edit);
+  }
+  return card;
 }
 
 const BRICK_GROUPS = section("main.bricks.groups");
-// What a click on a card leaves to its controls (switch and its label, options, forms, help).
+// What a click on a row leaves to its controls (switch, name).
 const BRICK_CONTROLS = "input, button, a, select, textarea, label, summary, details, [popover]";
 
 // Story 34: a card's link keys: its id and the ids of its nodes (`{id}.*`) in the schema.
@@ -1606,12 +1667,12 @@ function brickLinkKeys(brick) {
 // The schema changes without the cards being rebuilt: their keys follow it in place.
 function updateBrickLinks() {
   for (const brick of store.bricks?.bricks || []) {
-    const card = document.querySelector(`#bricks article.brick-card[data-brick="${cssEscape(brick.id)}"]`);
+    const card = brickRow(brick.id);
     if (card) setLinks(card, brickLinkKeys(brick));
   }
 }
 
-// Story 33: the card's status line, from received values only (AD-1): the gauge's `by_brick`,
+// Story 33: the drawer's status line, from received values only (AD-1): the gauge's `by_brick`,
 // `reserve` and `uncompressed_used`, the memory's entries, the schema's network nodes.
 // Counting a received list and the gap between two received values stay formatting.
 function brickStatus(brick) {
@@ -1643,13 +1704,12 @@ function brickStatus(brick) {
   return t("main.bricks.status.in_context", { tokens: `${approx(Boolean(row?.estimated))}${count}` });
 }
 
-// Story 33: the status lines follow the gauge, the memory and the schema without rebuilding
-// the cards, so an open explanation and the keyboard focus stay put.
+// Story 33: the status line follows the gauge, the memory and the schema without rebuilding
+// the drawer, so the keyboard focus stays put.
 function updateBrickStatuses() {
-  for (const brick of store.bricks?.bricks || []) {
-    const line = document.querySelector(`#bricks p.brick-status[data-brick="${cssEscape(brick.id)}"]`);
-    if (line) setText(line, brickStatus(brick));
-  }
+  const line = document.querySelector("#detail-drawer p.brick-status");
+  const brick = line && store.bricks?.bricks.find((b) => b.id === line.dataset.brick);
+  if (brick) setText(line, brickStatus(brick));
 }
 
 // Story 22: why a sub-option cannot be set while its brick is off: the brick's own reason when
@@ -2065,16 +2125,15 @@ async function ragAction(path, body) {
 
 function brickOptions(brick, offReason = null) {
   // Sub-options (EXPERIENCE: brick-card): one switch per tool, with its hosting tag.
-  const key = `options:${brick.id}`;
   const details = el("details", "brick-options");
-  details.open = store.openExplanations.has(key);
+  details.open = !store.foldedOptions.has(brick.id); // S17: unfolded, the drawer has the room
   details.addEventListener("toggle", () => {
-    if (details.open) store.openExplanations.add(key);
-    else store.openExplanations.delete(key);
+    if (details.open) store.foldedOptions.delete(brick.id);
+    else store.foldedOptions.add(brick.id);
   });
   const on = brick.options.filter((o) => o.enabled).length;
   const noun = section("main.bricks.option_nouns")[brick.id] || t("main.bricks.option_nouns.tools");
-  // The closed card still shows the MCP documentation mode; the brick off, that it is off
+  // The folded list still shows the MCP documentation mode; the brick off, that it is off
   // (story 22: a lazy loading shown while MCP is off seemed to act).
   const mode = offReason ? ` · ${t("main.bricks.brick_off")}` : brick.mode === "lazy" ? ` · ${brick.lazy_label_text}` : "";
   details.classList.toggle("is-parent-off", Boolean(offReason));
@@ -2221,8 +2280,8 @@ function drawerStatus(text) {
   document.getElementById("drawer-status").textContent = text || "";
 }
 
-// D3 (K-09): the control that opened a drawer, where the focus goes back when it closes (the
-// card's button as a fallback, when a redraw replaced it).
+// D3 (K-09): the control that opened a drawer, where the focus goes back when it closes. S17:
+// the brick's drawer closed as this one opened, and its button with it: the brick's name instead.
 let drawerOpener = null;
 
 function returnFocusTo(opener, fallbackId) {
@@ -2230,7 +2289,18 @@ function returnFocusTo(opener, fallbackId) {
   target?.focus();
 }
 
+// The edit drawers live in the bricks pane: shown first when hidden, or behind another focus
+// (the brick's drawer, over the page, stays usable without that pane).
+function revealBricksPane() {
+  if (store.hiddenPanes.has("bricks")) showPane("bricks");
+  if (store.focusedPane && store.focusedPane !== "bricks") {
+    store.focusedPane = null;
+    render();
+  }
+}
+
 function openDrawer() {
+  revealBricksPane();
   drawerOpener = document.activeElement;
   announceFloating("drawer"); // D3: a menu or a panel open behind closes
   drawerText().value = store.bricks?.system_prompt.text ?? "";
@@ -2251,7 +2321,7 @@ function closeDrawer(force = false) {
   drawerStatus(null);
   drawer().hidden = true;
   document.getElementById("bricks").inert = false;
-  returnFocusTo(drawerOpener, "edit-system-prompt");
+  returnFocusTo(drawerOpener, "brick-name-system_prompt");
   drawerOpener = null;
 }
 
@@ -2340,12 +2410,7 @@ function openMemoryDrawer() {
     (document.querySelector("#memory-list textarea") || document.getElementById("memory-close")).focus();
     return;
   }
-  // The drawer lives in the bricks pane: shown first when hidden, or behind another focus.
-  if (store.hiddenPanes.has("bricks")) showPane("bricks");
-  if (store.focusedPane && store.focusedPane !== "bricks") {
-    store.focusedPane = null;
-    render();
-  }
+  revealBricksPane();
   if (!drawer().hidden) {
     closeDrawer(); // an unsaved system prompt asks first, and the memory waits
     if (!drawer().hidden) return;
@@ -2370,7 +2435,7 @@ function closeMemoryDrawer(force = false) {
   memoryAlert(null);
   memoryDrawer().hidden = true;
   document.getElementById("bricks").inert = false;
-  returnFocusTo(memoryOpener, "edit-memory");
+  returnFocusTo(memoryOpener, "brick-name-global_memory");
   memoryOpener = null;
 }
 
@@ -4209,9 +4274,10 @@ function guideTargetElement(state) {
   else if (name === "send") node = byId("composer-send");
   else if (name === "brick") node = document.querySelector(`#bricks article.brick-card[data-brick="${cssEscape(arg)}"] .brick-toggle`);
   else if (name === "system_prompt_edit") {
-    // A greyed « Modifier » (the brick unavailable) is not pointed at: its card is, which says why.
+    // S17: « Modifier » is in the brick's drawer: closed, the name that opens it is pointed at,
+    // as for a greyed « Modifier » (the brick unavailable).
     node = byId("edit-system-prompt");
-    if (node?.disabled) node = node.closest("article.brick-card");
+    if (!node || node.disabled) node = byId("brick-name-system_prompt");
   }
   else if (name === "replay") node = byId("more-menu-panel").matches(":popover-open") ? byId("replay-last") : byId("more-actions");
   else if (name === "answer") node = [...document.querySelectorAll("#chat .bubble-model")].at(-1);
@@ -4754,8 +4820,7 @@ function resetHarness() {
   forgetAnswers(); // H3: what was answered goes with the session
   store.pendingPrediction = null;
   setWelcomeClosed(false); // back to the first launch: the welcome card is offered again
-  store.openExplanations.clear();
-  store.openBrickHelp.clear();
+  store.foldedOptions.clear();
   scenarioIntention("/api/intentions/reset", {}, t("main.top_bar.reset_no_answer"), "reset");
 }
 
@@ -8955,6 +9020,18 @@ async function boot() {
   initCompactMenu(); // V1.4 story 4
   initMoreMenu(); // lot C (C1)
   initGuide(); // lot H (H1)
+  // S17: the drawer opened, moved or closed: its row says so, and the tour's step points at
+  // what the drawer now holds (scrolled to, with its glow), or at the name that opens it.
+  let shownBrick = null;
+  onDetailChange((brickId) => {
+    markOpenRow(brickId);
+    const moved = brickId !== shownBrick; // a mere redraw keeps the reader's scroll, no glow
+    shownBrick = brickId;
+    applyGuideTarget(store.guide?.enabled ? guideState() : null, false);
+    if (!moved || !guideTargetNode?.closest("#detail-drawer")) return;
+    guideTargetNode.classList.add("guide-glow");
+    guideTargetNode.scrollIntoView({ block: "nearest" });
+  });
   // Lot H (H3): the quizzes and predictions, read once; the picker is built again with them.
   loadQuiz().then((body) => {
     if (!body) return;

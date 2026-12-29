@@ -10,6 +10,9 @@
 #   4/5). Les textes des ateliers eux-mêmes sont dans content/llm_lab.yaml et content/rag_lab.yaml.
 
 common:
+  task_box:
+    todo: "À faire"
+    keep: "À retenir"
   language:
     name: "Langue"
     help: "Langue de l'interface, des briques et des scénarios, des ateliers et des pages annexes, de ce qui part vers le modèle (prompt système, outils, fichiers de démonstration, skills, hooks, mémoire, glossaire, RAG et son corpus) et des noms d'outils, de hooks, de skills et de serveurs MCP."
@@ -279,7 +282,7 @@ common:
       r5_keys: "← → ou ↑ ↓"
       r5_what: "Sur une poignée entre deux volets, déplace la frontière."
       r6_keys: "Entrée · Espace"
-      r6_what: "Sur une carte de brique de l'Atelier Harnais, sélectionne la carte et les éléments qui lui sont liés."
+      r6_what: "Sur la ligne d'une brique de l'Atelier Harnais, sélectionne la brique et les éléments qui lui sont liés."
       r7_keys: "↑ ↓ · Début · Fin"
       r7_what: "Dans l'Atelier MCP, passe d'une flèche de la séquence à l'autre."
       r8_keys: "← → · Début · Fin"
@@ -355,9 +358,14 @@ main:
     label_for: "Voir dans Autres modèles : {model}"
   bricks:
     waiting_harness: "En attente du harnais…"
-    link_hint: "Survolez une brique : elle s'éclaire dans le contexte, l'orchestration et le schéma."
+    link_hint: "Survolez une brique : ses liens s'éclairent. Son nom ouvre sa carte."
     card_name: "Brique {brick}"
-    locked_by_model: "Verrouillé : imposé par ce modèle"
+    # S17: what a brick's row says without opening its drawer.
+    row:
+      outbound: "Sort du poste"
+      to_install: "À installer"
+      to_check: "À vérifier"
+      pending: "Au prochain message"
     pending: "Prend effet au prochain tour"
     mcp_workshop: "Atelier MCP"
     outbound_summary: "Sort du poste : {names}"

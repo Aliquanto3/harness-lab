@@ -664,15 +664,15 @@ anchors:
 # V1.2 story 4 : les onglets de vue, la question préparée, la comparaison de deux exécutions.
 tabs:
   label_text: "Vues de l'atelier"
-  build_text: "1 Construire"
-  compare_text: "2 Comparer les exécutions"
-  evaluate_text: "4 Évaluer"
-  attack_text: "3 Attaquer"
+  build_text: "Construire"
+  compare_text: "Comparer les exécutions"
+  evaluate_text: "Évaluer"
+  attack_text: "Attaquer"
   sheets_text: "Référence"
   soon_text: "{name} : à venir."
 todo:
   build_text: "À faire ici : choisissez une question et une chaîne, puis lancez-la pour voir chaque étape."
-  compare_text: "À faire ici : épinglez une exécution, relancez avec un autre réglage, puis comparez les deux colonnes."
+  compare_text: "Épinglez une exécution, changez un réglage, relancez, puis comparez."
   attack_text: "À faire ici : lancez une attaque contre la chaîne construite et regardez ce qu'elle laisse passer."
   evaluate_text: "À faire ici : mesurez la chaîne sur des questions de référence pour savoir si elle répond juste."
   sheets_text: "À consulter : les fiches des composants et des architectures, à lire quand vous en avez besoin."
@@ -689,18 +689,18 @@ prepared:
     follow_up_text: "Suivi"
 compare:
   title_text: "Comparer les exécutions"
-  hint_text: "Épinglez une exécution dans l'onglet Construire, relancez la chaîne (autre architecture, autre réglage), puis lisez les écarts : passages, réponse, coûts. Pas de synthèse rédigée."
+  hint_text: "Épinglez une exécution dans l'onglet {tab:build}, relancez la chaîne (autre architecture, autre réglage), puis lisez les écarts : passages, réponse, coûts. Pas de synthèse rédigée."
   pin_text: "Épingler cette exécution"
   pin_wait_text: "Lancez la chaîne : une exécution terminée peut être épinglée."
   unpin_text: "Désépingler"
   pinned_status_text: "Épinglée : {question}"
-  pinned_text: "Épinglée"
-  current_text: "Courante"
-  empty_pin_text: "Aucune exécution épinglée."
-  go_build_text: "Aller à Construire"
+  pinned_text: "Exécution épinglée"
+  current_text: "Dernière exécution"
+  empty_pin_text: "Aucune exécution épinglée : épinglez une exécution dans {tab:build}."
+  go_build_text: "Aller à {tab:build}"
   empty_current_text: "Aucune exécution terminée à comparer."
-  need_pin_text: "Épinglez l'exécution courante (onglet Construire), puis relancez la chaîne avec un autre réglage."
-  need_current_text: "Lancez la chaîne pour obtenir l'exécution courante."
+  need_pin_text: "Épinglez la dernière exécution (onglet {tab:build}), puis relancez la chaîne avec un autre réglage."
+  need_current_text: "Lancez la chaîne pour obtenir la dernière exécution."
   other_question_text: "Les deux exécutions n'ont pas la même question : l'écart peut venir d'elle."
   at_text: "à {time}"
   search_text: "Recherche"
@@ -727,6 +727,11 @@ compare:
   steps_differs_text: "Le résultat diffère."
   steps_one_side_text: "Cette étape n'existe que d'un côté."
   steps_last_text: "Dernière étape"
+  pinned_help_text: "Celle que vous avez mise de côté"
+  current_help_text: "La plus récente lancée dans {tab:build}"
+  same_run_title_text: "Vous comparez une exécution avec elle-même."
+  same_run_text: "Les deux colonnes seront identiques. Changez un réglage et relancez dans {tab:build}"
+  takeaway_text: "Un seul réglage changé à la fois : sinon, on ne sait pas ce qui a joué."
 
 # V1.2 story 5 (CAP-17) : la fiche de chaque option de la compréhension de la requête, en cinq
 # blocs ; « bench_text » reste vide tant que le projet de banc ne publie rien.
@@ -1031,7 +1036,7 @@ sheets:
   context.agent_loop:
     purpose_text: "Ne rien indexer : laisser le modèle chercher lui-même dans les fichiers du corpus, avec trois outils (list_files, grep, read_file) confinés à la copie de travail, une action par tour, jusqu'à ANSWER ou au plafond de six tours. Ce que les outils renvoient devient le contexte."
     when_text: "À utiliser sur un corpus volatil, qui change souvent : rien à reconstruire, un document ajouté est trouvé dès la requête suivante. À éviter quand la requête doit être rapide ou peu coûteuse, et sur un grand corpus : l'avantage s'efface vers 100 à 1 000 documents. Un petit modèle peut ne pas suivre le protocole : la boucle s'arrête alors avec un avertissement."
-    cost_text: "Construction et mise à jour nulles : aucun index. Chaque requête coûte plusieurs appels au modèle (un par tour, prompt relu à chaque fois) puis la génération : le temps Requête le montre, à comparer au RAG dense dans l'onglet Comparer les exécutions."
+    cost_text: "Construction et mise à jour nulles : aucun index. Chaque requête coûte plusieurs appels au modèle (un par tour, prompt relu à chaque fois) puis la génération : le temps Requête le montre, à comparer au RAG dense dans l'onglet {tab:compare}."
     literature_text: "Hypothèse du cadrage, partiellement soutenue : la recherche agentique égale le RAG mais coûte plus, 3,3 fois plus de tokens (arXiv 2601.07711) et jusqu'à 107 s par requête (arXiv 2610.05750) ; elle gagne sur un corpus volatil, ce qui n'a jamais été testé. Les mesures sur le PC cible restent à faire."
     bench_text: ""
     sources:

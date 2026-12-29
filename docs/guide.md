@@ -49,10 +49,12 @@ Le menu **Affichage ▾**, à droite, règle le thème, la [langue](#langue) et 
 **L'atelier** se lit de gauche à droite :
 
 - **Panneau des briques** : chaque brique (raisonnement, prompt système, mémoires, outils, RAG,
-  MCP, skills, hooks, garde-fous, sous-agent, compression) s'allume par son interrupteur ; une
-  puce « 🌐 RÉSEAU » n'apparaît sur sa carte que si une option activée sort du poste, et son
-  explication, repliée sous un aperçu d'une ligne qui se déplie au clic, dit alors en détail ce
-  qui en sort et où le lire. Le document `guide_harnais.md` (section 10)
+  MCP, skills, hooks, garde-fous, sous-agent, compression) est une ligne : son interrupteur et son
+  nom, avec un résumé au survol ou au focus. La ligne dit aussi « Sort du poste » si une option
+  activée en sort, « À installer », « Au prochain message » et « Imposé par ce modèle ». Un clic
+  sur le nom ouvre la carte de la brique dans un tiroir à droite : options, garde-fous,
+  permissions, mémoire, téléchargements, explication, et ce qui sort du poste ; les flèches
+  passent d'une brique à l'autre, Échap ferme. Le document `guide_harnais.md` (section 10)
   explique l'emboîtement prompt ⊂ contexte ⊂ harnais, les guides et les capteurs.
 - **① Vue humain** : la conversation, telle que la voit l'utilisateur, avec les prompts
   suggérés du scénario ; le menu « ⋯ » (Autres actions) donne « Rejouer le dernier prompt »,
