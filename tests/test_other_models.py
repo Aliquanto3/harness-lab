@@ -156,8 +156,8 @@ def test_the_openrouter_decision_api_is_a_cloud_card_greyed_without_a_key(cfg, p
     assert card["hosting"] == "cloud" and card["provider_text"] == "OpenRouter"
     assert card["state"] == "unavailable"
     assert card["reason_text"] == (
-        "Demande une clé OpenRouter, à placer dans la variable d'environnement"
-        " OPENROUTER_API_KEY de ce poste."
+        "Demande une clé OpenRouter : enregistrez-la dans l'onglet LLM, ou placez-la dans la"
+        " variable d'environnement OPENROUTER_API_KEY de ce poste."
     )
     assert card["download_target"] is None and card["files_mb"] is None
     with_key = _by_key(_read(cfg, openrouter_key=True))["decision:openrouter"]

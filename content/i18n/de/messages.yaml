@@ -667,7 +667,7 @@ session:
     lab_decision_absent: "Nicht verfügbar: Dateien des Klassifikators fehlen ({files} unter {folder}). Klicken Sie in diesem Schritt im Modus „Komponieren“ auf „Herunterladen“, oder holen Sie sie von den in harness-lab.toml deklarierten Adressen ([rag_lab.decision.classifier])."
     filter_label: "Schwelle auf dem Score des Rerankers ({model})"
     decision_cloud_label: "Entscheidungs-API (OpenRouter, {model})"
-    decision_no_key: "Ohne Schlüssel nicht verfügbar: Setzen Sie die Umgebungsvariable {env} (oder in der Benutzer-Registry), dann starten Sie HarnessLab neu. Der Schlüssel wird nie angezeigt oder geschrieben."
+    decision_no_key: "Ohne Schlüssel nicht verfügbar: Speichern Sie einen OpenRouter-Schlüssel im Reiter LLM der Seite Modelle, oder setzen Sie die Umgebungsvariable {env} und starten Sie HarnessLab neu. Der Schlüssel wird nie wieder angezeigt."
     decision_capped: "Ausgabenobergrenze der Sitzung erreicht ({spent} von {cap}, [finops] max_session_usd): Es wird kein Aufruf gesendet."
     rebuild_target: "Unbekannter Neuaufbau: „{target}“. Die Werkstatt baut die Kontexte, den PageIndex-Baum, den GraphRAG-Graphen, das Wiki oder den RAPTOR-Baum neu auf."
     fallback_no_model: "Ohne geladenes Modell kann der Rückfall die Frage nicht umformulieren: Er antwortet „Ich weiß es nicht“, sobald der Filter nichts behält."
@@ -2725,7 +2725,7 @@ other_models:
     to_download_token: "Herunterzuladen: {size} MB. Braucht ein Hugging-Face-Token (Baustein Leitplanken) und die akzeptierte Lizenz von Meta."
     token_required: "Hugging-Face-Token erforderlich: Installieren Sie es über den Baustein Leitplanken."
     extra_missing: "Auf diesem Rechner nicht installiert: Fragen Sie Ihren Trainer oder führen Sie {command} aus."
-    key_missing: "Braucht einen OpenRouter-Schlüssel, der in der Umgebungsvariable {env} dieses Rechners hinterlegt wird."
+    key_missing: "Braucht einen OpenRouter-Schlüssel: Speichern Sie ihn im Reiter LLM, oder hinterlegen Sie ihn in der Umgebungsvariable {env} dieses Rechners."
     fastembed_missing: "Das Paket fastembed ist auf diesem Rechner nicht installiert: Fragen Sie Ihren Trainer."
     fastembed_folder: "Kopieren Sie das Modell von Hand nach {folder}: HarnessLab lädt es nie herunter."
   active:

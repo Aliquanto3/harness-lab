@@ -1104,7 +1104,7 @@ class AppSession(CompressionVariants, CompressionCompare):
         )
         self._decision_installed: Callable[[], bool] = rag_decision.installed
         self._decision_transport: Any = None
-        self._decision_key: Callable[[], str | None] = rag_decision.read_key
+        self._decision_key: Callable[[], str | None] = self._read_decision_key
         self._downloading_target: str | None = None  # J1: the `download_model` target in flight
         self._rerank_model: RerankerModel | None = None  # J5: the brick's, active_models first
         self._declared_rerank_model: RerankerModel | None = (
@@ -8676,6 +8676,10 @@ class AppSession(CompressionVariants, CompressionCompare):
             daemon=True,
         ).start()
         return self._download_fr(0, total, noun)
+
+    def _read_decision_key(self) -> str | None:
+        """S1: the decision API's key, the provider being the session's configuration's."""
+        return rag_decision.read_key(cfg=self.cfg)
 
     def other_models_view(self) -> dict[str, Any]:
         """J1: the registry of the models that are no chat model (`GET /api/other_models`),

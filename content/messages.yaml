@@ -673,7 +673,7 @@ session:
     lab_decision_absent: "Indisponible : fichiers du classifieur absents ({files} sous {folder}). Cliquez sur « Télécharger » dans cette étape en mode Composer, ou récupérez-les aux adresses déclarées dans harness-lab.toml ([rag_lab.decision.classifier])."
     filter_label: "Seuil sur le score du reranker ({model})"
     decision_cloud_label: "API de décision (OpenRouter, {model})"
-    decision_no_key: "Indisponible sans clé : définissez la variable d'environnement {env} (ou dans le registre utilisateur), puis relancez HarnessLab. La clé n'est jamais affichée ni écrite."
+    decision_no_key: "Indisponible sans clé : enregistrez une clé OpenRouter dans l'onglet LLM de la page Modèles, ou définissez la variable d'environnement {env} puis relancez HarnessLab. La clé n'est jamais réaffichée."
     decision_capped: "Plafond de dépense de la session atteint ({spent} sur {cap}, [finops] max_session_usd) : aucun appel n'est envoyé."
     rebuild_target: "Reconstruction inconnue : « {target} ». L'atelier reconstruit les contextes, l'arbre de PageIndex, le graphe de GraphRAG, le wiki ou l'arbre de RAPTOR."
     fallback_no_model: "Sans modèle chargé, le repli ne peut pas réécrire la question : il répond « je ne sais pas » dès que le filtre ne garde rien."
@@ -2766,7 +2766,7 @@ other_models:
     to_download_token: "À télécharger : {size} Mo. Demande un jeton Hugging Face (brique Garde-fous) et la licence de Meta acceptée."
     token_required: "Jeton Hugging Face requis : installez-le depuis la brique Garde-fous."
     extra_missing: "Non installé sur ce poste : demandez à votre formateur, ou lancez {command}."
-    key_missing: "Demande une clé OpenRouter, à placer dans la variable d'environnement {env} de ce poste."
+    key_missing: "Demande une clé OpenRouter : enregistrez-la dans l'onglet LLM, ou placez-la dans la variable d'environnement {env} de ce poste."
     fastembed_missing: "Le paquet fastembed n'est pas installé sur ce poste : demandez à votre formateur."
     fastembed_folder: "Copiez le modèle à la main dans {folder} : HarnessLab ne le télécharge jamais."
   active:

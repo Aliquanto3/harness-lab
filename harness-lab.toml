@@ -257,7 +257,7 @@ files = [
 
 # V1.2 story 8 (CAP-6) : la couche de décision System One de l'atelier (routeur, filtre de
 # passages, contrôle d'ancrage). Option cloud : l'API de décision d'OpenRouter
-# (/api/alpha/decisions, endpoint alpha), clé dans la variable OPENROUTER_API_KEY (ou le
+# (/api/alpha/decisions, endpoint alpha), clé enregistrée pour le fournisseur openrouter, sinon variable OPENROUTER_API_KEY (ou le
 # registre utilisateur HKCU\Environment), jamais affichée ni écrite ; sans clé, l'option est
 # grisée. Modèle de chaque rôle : le choix du banc de la story 2 (rapport-banc-system-one.md).
 [rag_lab.decision]

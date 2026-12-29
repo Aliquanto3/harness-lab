@@ -9,9 +9,10 @@ What a decision is made with, never how the workshop shows it (`rag/lab.py` does
   `harness-lab.toml` (`[rag_lab.decision.classifier]`) and downloaded by the application.
 - `DecisionApi`: the decision API (OpenRouter's `/api/alpha/decisions`, the bench's endpoint),
   not a chat model: `noul` (the probability of « yes »), `choice` (a label, its probabilities
-  and a confidence) and `score` (a grid of 2 to 10 levels). Its key is read from
-  `OPENROUTER_API_KEY` (or the user's `HKCU\\Environment`), never shown nor written; only the
-  host of `ALLOWED_HOSTS` is called. The shape of `choice` and `score` follows the alpha
+  and a confidence) and `score` (a grid of 2 to 10 levels). Its key is the one saved for the
+  declared `openrouter` provider, else `OPENROUTER_API_KEY`, else the user's
+  `HKCU\\Environment`; never shown nor written here; only the host of `ALLOWED_HOSTS` is
+  called. The shape of `choice` and `score` follows the alpha
   documentation (architectures.md) and was never called by the bench: it is read leniently.
 - `decide`: the cascade rule. At or above the threshold the classifier decides alone; under
   it, the classifier refuses (the passage dropped, the sentence not grounded, its strategy kept
@@ -31,12 +32,16 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
+
+if TYPE_CHECKING:
+    from harness_lab.config import Config
 
 ENDPOINT_URL = "https://openrouter.ai/api/alpha/decisions"
 ALLOWED_HOSTS = ("openrouter.ai",)
 KEY_ENV = "OPENROUTER_API_KEY"
+PROVIDER_ID = "openrouter"  # the `[[cloud.providers]]` entry whose saved key is used
 QUESTION_KEY = "decision"
 REQUEST_TIMEOUT_S = 30
 PREMISE_SEP = "\n\n---\n\n"  # between the passages of a grounding premise (the bench's)
@@ -357,12 +362,30 @@ def read_registry_key(name: str = KEY_ENV) -> str | None:  # pragma: no cover - 
         return None
 
 
+def _saved_key(cfg: Config | None) -> str | None:
+    """S1: the key typed for the `openrouter` provider, by `config`'s reader of
+    `api_keys.json`; `None` unless that provider's host is one this API may call."""
+    from harness_lab import config
+
+    cfg = cfg or config.load_config()
+    provider = cfg.cloud_provider(PROVIDER_ID)
+    if provider is None or provider.host not in ALLOWED_HOSTS:
+        return None
+    key = config.provider_saved_key(provider, cfg)
+    return key.get_secret_value() if key else None
+
+
 def read_key(
     environ: Mapping[str, str] | None = None,
     registry: Callable[[str], str | None] | None = None,
     name: str = KEY_ENV,
+    cfg: Config | None = None,
 ) -> str | None:
-    """The key from the variable, else the user's registry; never printed anywhere."""
+    """The key saved for OpenRouter's host, else the variable, else the user's registry;
+    never printed anywhere. `cfg` (default: `load_config()`) declares the provider."""
+    saved = _saved_key(cfg)
+    if saved:
+        return saved
     environ = os.environ if environ is None else environ
     registry = registry or read_registry_key
     return environ.get(name) or registry(name) or None

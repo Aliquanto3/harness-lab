@@ -583,7 +583,9 @@ avec la raison). Les cartes sont rangées en cinq catégories :
 - **Décision** : juge si un extrait répond à la question. Il sert à deux choix : quelle voie
   prendre (le routeur) et si la réponse s'appuie bien sur les extraits (le contrôle
   d'ancrage), tous deux dans le mode System One du Harnais (le mode qui décide avec de petits modèles). Un petit classifieur local, ou
-  l'API de décision d'OpenRouter, hors du poste.
+  l'API de décision d'OpenRouter, hors du poste. Elle emploie la clé OpenRouter enregistrée dans
+  l'onglet LLM, sinon la variable `OPENROUTER_API_KEY`, sinon, sous Windows, la même variable dans le
+  registre de l'utilisateur.
 - **Garde-fous** : repère les consignes cachées dans un texte (injections de prompt), les
   propos toxiques et les données personnelles.
 - **Compression** : raccourcit un résultat d'outil par des règles, sans charger de modèle.
