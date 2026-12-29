@@ -338,3 +338,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 19:39 · S35 · dev · lancé (Opus), hl-w9 · 7b9ad169
 - 2026-12-29 19:39 · S18 · dev · lancé (Sonnet), hl-w5 · 7b9ad169
 - 2026-12-29 19:46 · S31 · CI · verte · 9d2a18f3
+- 2026-12-29 19:46 · S31 · fusion · PR #351 MERGED · 883dd6d0
