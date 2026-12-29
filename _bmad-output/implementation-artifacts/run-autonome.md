@@ -288,3 +288,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 18:35 · S31 · dev · fini, 144 vérifications E2E, 0 échec · 0d811452
 - 2026-12-29 18:35 · S31 · PR · #351 ouverte, second avis lancé (Haiku) · 0d811452
 - 2026-12-29 18:35 · S36 · dev · lancé (Sonnet), sur main et la branche de S26 · 162bcf45
+- 2026-12-29 18:38 · S20 · CI · rouge sur 2ffb2ee4 (citation « 2 sur 4 » dans docs/modeles.md), transmis à la revue en cours · 2ffb2ee4
