@@ -61,7 +61,7 @@ const store = {
   rebuild: null, // the last rebuild of the contexts: { runId, done, total, ended, error, output }
   contextError: null, // a rebuild or a reset refused, said in the focus
   copyOp: null, // the operation whose form is open: add, modify or delete
-  tab: "build", // V1.2 story 4: the view tab shown
+  tab: "discover", // V1.2 story 4: the view tab shown (S26: « Découvrir » first)
   questions: [], // V1.2 story 4: the prepared questions (CAP-2), from `GET /api/rag_lab`
   mounted: false, // V1.2 story 4: the page is ready, the tabs' `mount` hooks ran
 };
@@ -2263,11 +2263,12 @@ function renderAnchors() {
   }
 }
 
-const TAB_IDS = ["build", "compare", "attack", "evaluate", "sheets"];
+const TAB_IDS = ["discover", "build", "compare", "attack", "evaluate", "sheets"];
 
 function tabFromHash() {
   const id = location.hash.replace(/^#/, "");
-  return TAB_IDS.includes(id) ? id : "build";
+  if (ANCHORS.build.some(([, targetId]) => targetId === id)) return "build";
+  return TAB_IDS.includes(id) ? id : "discover";
 }
 
 // An address `#<title id>` (a link of the row opened in a new tab) opens Build and goes to that section.
@@ -2278,7 +2279,7 @@ function setTabAndAnchor() {
 }
 
 function setTab(tab, { focus = false } = {}) {
-  if (!TAB_IDS.includes(tab)) tab = "build";
+  if (!TAB_IDS.includes(tab)) tab = "discover";
   store.tab = tab;
   for (const button of document.querySelectorAll("#rag-tabs [data-tab]")) {
     const on = button.dataset.tab === tab;
@@ -2290,7 +2291,7 @@ function setTab(tab, { focus = false } = {}) {
     const panel = $(`rag-panel-${id}`);
     if (panel) panel.hidden = id !== tab;
   }
-  history.replaceState(null, "", tab === "build" ? location.pathname + location.search : `#${tab}`);
+  history.replaceState(null, "", tab === "discover" ? location.pathname + location.search : `#${tab}`);
   if (tab === "build") redraw(); // the views were hidden: drawn again
   tabHook(tab, "show");
   renderAnchors();
@@ -2317,7 +2318,11 @@ function wireTabs() {
       setTab(next.dataset.tab, { focus: true });
     });
   }
-  window.addEventListener("hashchange", setTabAndAnchor);
+  window.addEventListener("hashchange", () => {
+    // Another anchor (the skip link's `#main-content`) leaves the open tab as it is.
+    const id = location.hash.replace(/^#/, "");
+    if (!id || TAB_IDS.includes(id) || tabFromHash() === "build") setTabAndAnchor();
+  });
 }
 
 function renderContent() {
@@ -2329,7 +2334,6 @@ function renderContent() {
   if (compose && !compose.querySelector(".ico")) prependPicto(compose, "pencil");
   if (store.content) {
     $("rag-title").textContent = store.content.title_text;
-    $("rag-intro").textContent = store.content.intro_text;
     $("rag-question").placeholder = store.content.question_placeholder_text;
     $("rag-modes").setAttribute("aria-label", store.content.modes_label_text);
     renderTabs();

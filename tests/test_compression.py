@@ -651,7 +651,7 @@ def test_schema_draws_the_compressor_in_the_harness_process():
 
 @pytest.mark.parametrize(
     ("above_tokens", "price_in"),
-    [(None, 0.15), (100, 0.60), (10_000_000, 0.15)],
+    [(None, 0.33), (100, 0.60), (10_000_000, 0.33)],
     ids=["no_tier", "long_tier", "under_the_tier"],
 )
 def test_chat_mode_sends_the_compressed_reply_with_estimated_tokens(above_tokens, price_in):

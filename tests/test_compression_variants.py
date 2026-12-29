@@ -254,6 +254,7 @@ def test_criterion_1_surprisal_shortens_a_tool_result_and_the_step_names_the_var
     assert session.select_other_model("compression", "surprisal") == (
         "La variante « surprise » sert désormais la compression de la brique."
     )
+    session.join()  # the new compressor loads on the worker: a turn skips it until then
     assert config.read_settings()["active_models"] == {"compression": "surprisal"}
 
     events = _run(session, "Lis le fichier journal_serveur.log")
@@ -283,6 +284,7 @@ def test_the_surprisal_step_hands_the_conversation_state_back_after_reading():
     engine = prob_engine([call("read_file", path="journal_serveur.log"), "Fini."])
     session = local_session(engine)
     session.select_other_model("compression", "surprisal")
+    session.join()  # the new compressor loads on the worker: a turn skips it until then
     held: list[list[int]] = []
 
     def read(ids):  # noqa: ANN001, ANN202 - as llama.cpp: the window's read empties the cache
@@ -369,6 +371,7 @@ def test_abstractive_rewrites_a_tool_result_with_the_active_local_model():
     engine = prob_engine([call("read_file", path="journal_serveur.log"), SUMMARY, "Disque plein."])
     session = local_session(engine)
     session.select_other_model("compression", "abstractive")
+    session.join()  # the new compressor loads on the worker: a turn skips it until then
 
     events = _run(session, "Lis le fichier journal_serveur.log")
 
@@ -408,6 +411,7 @@ def test_criterion_3_a_failing_llm_keeps_the_original_text_and_the_trace_says_wh
     )
     session = local_session(engine)
     session.select_other_model("compression", "abstractive")
+    session.join()  # the new compressor loads on the worker: a turn skips it until then
 
     events = _run(session, "Lis le fichier journal_serveur.log")
 
@@ -432,6 +436,7 @@ def test_an_empty_rewrite_keeps_the_original_too():
     engine = prob_engine([call("read_file", path="journal_serveur.log"), " ", "OK"])
     session = local_session(engine)
     session.select_other_model("compression", "abstractive")
+    session.join()  # the new compressor loads on the worker: a turn skips it until then
     events = _run(session, "Lis le fichier journal_serveur.log")
     item = events["compression_ended"][0]["items"][0]
     assert item["changed"] is False and "L'appel au modèle n'a pas abouti" in item["error_text"]
@@ -496,13 +501,13 @@ def test_criterion_2_with_a_cloud_llm_the_surprisal_is_greyed_and_the_summary_sh
         options["abstractive"]["available"] is True
         and options["abstractive"]["reason_text"] is None
     )
-    # 2 000 characters = 500 tokens + 120 of instruction in, 250 out, at 0,15 / 0,60 $ per Mtok.
-    expected = (620 * 0.15 + 250 * 0.60) / 1_000_000
+    # 2 000 characters = 500 tokens + 120 of instruction in, 250 out, at 0,33 / 0,71 $ per Mtok.
+    expected = (620 * 0.33 + 250 * 0.71) / 1_000_000
     assert compression_choice.estimate_usd(entry, 2000, 4.0) == pytest.approx(expected)
     note = options["abstractive"]["note_text"].replace("\u202f", " ").replace("\xa0", " ")
     assert note == (
         "Chaque texte compressé part vers Groq (États-Unis (Groq)). Coût estimé : environ"
-        " 0,00024 $ par texte de 2 000 caractères."
+        " 0,00038 $ par texte de 2 000 caractères."
     )
     # The tab says the same and offers « Rendre actif » for the summary only.
     cards = {m["key"]: m for m in session.other_models_view()["models"]}
@@ -730,6 +735,7 @@ def test_a_summary_cut_at_its_bound_is_refused_and_the_original_kept():
         session.set_brick(brick, True)
     session.join()
     session.select_other_model("compression", "abstractive")
+    session.join()  # the new compressor loads on the worker: a turn skips it until then
 
     events = _run(session, "Lis le fichier journal_serveur.log")
 
@@ -839,6 +845,7 @@ def test_a_cloud_rewrite_that_fails_is_traced_once_and_the_next_text_is_not_sent
         session.set_brick(brick, True)
     session.join()
     session.select_other_model("compression", "abstractive")
+    session.join()  # the new compressor loads on the worker: a turn skips it until then
 
     events = _run(session, "Lis le fichier journal_serveur.log")
 
@@ -857,6 +864,7 @@ def test_a_compression_whose_state_copy_failed_names_itself_at_the_next_call():
     engine.fail_restore = True
     session = local_session(engine)
     session.select_other_model("compression", "surprisal")
+    session.join()  # the new compressor loads on the worker: a turn skips it until then
     events = _run(session, "Lis le fichier journal_serveur.log")
     [prefix] = events["prefix_not_reused"]
     assert prefix["cause"] == "compression"
@@ -875,6 +883,7 @@ def test_a_stop_during_the_surprisal_says_no_figures_on_the_text():
     engine = prob_engine([call("read_file", path="journal_serveur.log"), "Fini."])
     session = local_session(engine)
     session.select_other_model("compression", "surprisal")
+    session.join()  # the new compressor loads on the worker: a turn skips it until then
     read = engine.window_surprisals
 
     def stop_then_read(ids):  # noqa: ANN001, ANN202 - the learner stops during the first window

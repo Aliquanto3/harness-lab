@@ -288,7 +288,7 @@ le modèle de reranking ». HarnessLab vérifie la taille et le sha256 de chaque
 
 **Les modèles d'embedding de l'Atelier RAG** (multilingual-e5-small, Qwen3-Embedding 0.6B) sont
 des options de son étape Embedding, à côté de celui de la brique. Pour les télécharger, ouvrez
-l'Atelier RAG (lien « RAG » de la barre de navigation) : dans la colonne ARCHITECTURE, la tuile
+l'Atelier RAG (lien « RAG » de la barre de navigation), onglet « 1 Construire » : dans la colonne ARCHITECTURE, la tuile
 Embedding model affiche, dans les deux modes, « N modèles à télécharger » (les modèles absents de
 l'étape, celui de la brique compris : 2 sur une installation neuve où il est déjà là) ; son clic
 passe en mode Composer et choisit la ligne Embedding de la séquence, où chaque modèle absent a
