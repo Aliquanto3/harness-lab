@@ -48,8 +48,10 @@ Garde-fous. La page montre, de haut en bas :
   hooks (contrôles automatiques avant ou après une étape), la liste blanche réseau (les seuls
   sites joignables) et la connexion GitHub.
 - **Le journal de sécurité**, le plus récent en haut. Chaque ligne se déplie et donne
-  la raison : qui a décidé, et ce qui n'est pas parti. Le bouton « Télécharger (CSV) »
-  l'enregistre en tableur.
+  la raison : qui a décidé, et ce qui n'est pas parti. Il note les décisions sur les outils MCP,
+  les verdicts des garde-fous, les blocages d'un hook (H1, ou H5 quand une règle refuse l'envoi)
+  et vos réponses à H5 (autorisé une fois, refusé), jamais les arguments de l'appel. Le bouton
+  « Télécharger (CSV) » l'enregistre en tableur.
 - **Les 12 limites** de ce que le harnais ne protège pas (voir
   [plus bas](#ce-que-le-harnais-ne-protège-pas)).
 
@@ -60,7 +62,7 @@ restent dessous, grisées. Le bloc disparaît au premier événement.
 
 Le bouton **Activité** est dans la barre de navigation des six pages. Son compteur rouge
 compte les refus et les blocages de la séance. Il ne revient à zéro qu'au redémarrage de
-HarnessLab, comme le journal de sécurité. Un clic ouvre les 5 derniers événements (outil ou garde-fou,
+HarnessLab, comme le journal de sécurité. Un clic ouvre les 5 derniers événements (outil, garde-fou ou hook,
 décision, raison). Il liste aussi les appels de modèle (filtre « Sécurité seulement »). Le lien « Journal de sécurité (page Sécurité) » ouvre la page Sécurité.
 
 ## Autorisations des outils MCP

@@ -829,6 +829,15 @@ def test_h5_public_mcp_preview_is_the_tools_call_body(loop, monkeypatch):  # noq
     sent_body = json.loads(outbound["body"])
     assert {k: v for k, v in sent_body.items() if k != "id"} == body  # but the JSON-RPC id
     assert events["tool_ended"][0]["status"] == "ok"
+    # S37: one line for this call, the user's, never a second one for the policy's agreement.
+    (entry,) = session.security_journal_entries()
+    assert (entry["source"], entry["name"], entry["decision"]) == (
+        "human",
+        "mslearn__microsoft_docs_search",
+        "allow_once",
+    )
+    assert entry["label_text"] == "Vous (validation humaine) : Microsoft Learn"
+    assert session._human_allowed is False  # over with the call
     session.close()
 
 
@@ -841,21 +850,25 @@ def test_h5_is_not_concerned_by_the_local_mcp_server():
     session.close()
 
 
-def test_d4_a_hook_block_is_not_counted_by_the_security_page_and_the_card_says_so():
-    """D4: the page Sécurité counts tool refusals and guardrail blocks, not a hook's block;
-    the « bloqué » card says so, and no security-journal entry carries the prompt or answer."""
+def test_a_hook_block_is_counted_by_the_security_page_and_journalled_without_the_exchange():
+    """S37 (D4 before it): the « bloqué » card and the bar count a hook's block, and no
+    security-journal entry carries the prompt, the answer or the call's arguments."""
     engine, session = hooks_session([call("read_file", path=SECRET), "Je ne peux pas le lire."])
     events = _run(session, "Quel est le budget du projet ?")
     assert ("h1", "before_tool", "block") in decisions(events)
 
     blocked = session.security_state()["questions"]["blocked"]
-    assert blocked["count"] == 0
-    assert blocked["detail_text"] == (
-        "Aucun refus ni blocage pour l'instant. Les blocages des hooks ne sont pas comptés ici : "
-        "ils se lisent dans le journal d'audit (écran Harnais)."
+    assert blocked == {"count": 1, "detail_text": "1 appel bloqué par un hook"}
+    assert session.security_journal_denied_count() == 1
+    (entry,) = session.security_journal_entries()
+    assert (entry["source"], entry["name"], entry["decision"]) == ("hook", "hooks.h1", "blocked")
+    assert entry["label_text"] == "Hook H1 : Garde-fou fichier sensible"
+    assert entry["reason_text"] == (
+        "Bloqué par le hook H1, règle « Refuser read_file(confidentiel/**) » : l'appel à "
+        "« read_file » n'a pas été exécuté."
     )
-    assert session.security_journal_denied_count() == 0
     for entry in session.security_journal_entries():  # whatever is logged, never the exchange
+        assert SECRET not in json.dumps(entry, ensure_ascii=False)
         assert "budget du projet" not in json.dumps(entry, ensure_ascii=False)
         assert "Je ne peux pas le lire" not in json.dumps(entry, ensure_ascii=False)
     session.close()

@@ -1254,6 +1254,7 @@ class AppSession(CompressionVariants, CompressionCompare):
         self._permission_rules: tuple[permissions.Rule, ...] = self._provided_rules
         self._permission_seq = 0
         self._call_rules: tuple[tuple[permissions.Rule, ...], bool, bool] | None = None
+        self._human_allowed = False  # S37: the call running was allowed by the user (H5)
         self._tools_enabled: set[str]  # sub-options: see `_apply_launch_config`
         # MCP servers (story 6): the local one starts enabled, the public ones disabled. A
         # server is contacted only while enabled with the brick wanted (AD-15).
@@ -7094,9 +7095,12 @@ class AppSession(CompressionVariants, CompressionCompare):
             "deny": self._policy_denied_key(name),
         }[rule]
         decision = "allow" if rule == "allow" else "deny"
-        self._emit_security(
-            self._security_journal.record("mcp_tool", name, decision, self._t(key, tool=name))
-        )
+        # S37: the user just allowed this very call (H5) and that line says it; the policy's
+        # agreement is not a second one. Its refusal is another decision, always written.
+        if decision == "deny" or not self._human_allowed:
+            self._record_security(
+                "mcp_tool", name, decision, self._t(key, tool=name), in_scenario=True
+            )
         if decision == "deny":
             raise ToolError(key, tool=name)
 
@@ -9165,6 +9169,8 @@ class AppSession(CompressionVariants, CompressionCompare):
                     )
                     with self._lock:
                         self._history.append(exchange)
+                if status not in ("cancelled", "error"):  # S37: before the page can ask
+                    self._scenario_played()
                 journal.emit(
                     "turn_ended",
                     {"status": status, "duration_ms": _ms(time.monotonic() - started)}
@@ -9660,18 +9666,17 @@ class AppSession(CompressionVariants, CompressionCompare):
                         "banner_text": banner_text,
                     },
                 )
-            self._emit_security(
-                self._security_journal.record(
-                    "guardrail",
-                    f"guardrails.{v.guardrail}",
-                    decision,
-                    self._t(
-                        f"guardrails.decisions.{decision}"
-                        + (f"_{v.direction}" if decision in ("blocked", "masked") else ""),
-                        guardrail=label,
-                        detail=v.detail_text,
-                    ),
-                )
+            self._record_security(
+                "guardrail",
+                f"guardrails.{v.guardrail}",
+                decision,
+                self._t(
+                    f"guardrails.decisions.{decision}"
+                    + (f"_{v.direction}" if decision in ("blocked", "masked") else ""),
+                    guardrail=label,
+                    detail=v.detail_text,
+                ),
+                in_scenario=True,
             )
         return text, blocked
 
@@ -9912,18 +9917,22 @@ class AppSession(CompressionVariants, CompressionCompare):
         never runs, and has no step), or `None` when the turn is stopped. H5's `ask_human`
         (story 8b) waits here; the sub-agent (story 9) goes through here."""
         self._agent_acted = True  # E1: the page Sécurité has something to show
+        human_allowed = False
         decided = self._hook("before_tool", state, call=call, spec=spec)
         if decided is not None:
             hook_id, result = decided
             if result.decision == "block":  # not a new attempt (AD-10)
+                self._journal_hook_block(hook_id, call.name, result.rule_text)
                 self._turn_summary["tool_blocked"] += 1  # Q14: asked, never ran
                 return result.detail_text, hook_id
             if result.arguments is not None:
                 call = replace(call, arguments=result.arguments)
             if result.decision == "ask_human" and result.preview is not None:
                 answer = self._await_human(hook_id, call, result.preview)
-                if answer == "cancelled":
+                if answer == "cancelled":  # the turn stopped: no answer, no line
                     return None
+                human_allowed = answer == "approved"
+                self._journal_human_answer(hook_id, call.name, human_allowed)
                 if answer == "refused":  # nothing sent; not a new attempt either
                     self._turn_summary["tool_blocked"] += 1  # Q14
                     return (
@@ -9934,8 +9943,10 @@ class AppSession(CompressionVariants, CompressionCompare):
                     )
         bounded = (spec.network or spec.is_mcp) and spec.name != DELEGATE
         active = {h for h in state.hooks if h not in self._hooks_off}
-        outer = self._call_rules  # a sub-agent's call runs inside `delegate`'s
+        # A sub-agent's call runs inside `delegate`'s.
+        outer, outer_allowed = self._call_rules, self._human_allowed
         self._call_rules = (state.permission_rules, "h1" in active, "h5" in active)
+        self._human_allowed = human_allowed
         try:
             with scoped(step_id=step_id, brick=brick, component=spec.component):
                 text = self._tool_executor.run(
@@ -9947,7 +9958,7 @@ class AppSession(CompressionVariants, CompressionCompare):
                     hold=self._hold_network,
                 )
         finally:
-            self._call_rules = outer
+            self._call_rules, self._human_allowed = outer, outer_allowed
         if text is not None:
             self._turn_summary["tool_calls"] += 1  # Q14: a call that ran, even to an error
         if spec.is_mcp and text is not None:
@@ -9958,6 +9969,28 @@ class AppSession(CompressionVariants, CompressionCompare):
             return None  # AD-11: a delegation stopped ends the turn, no other call
         self._hook("after_tool", state, call=call, spec=spec, result=text)
         return text, None
+
+    def _journal_hook_block(self, hook_id: str, tool: str, rule: str | None) -> None:
+        """S37: a hook's block of a tool call, in the security journal: the hook, the tool and
+        the permission rule; never the call's arguments (the hook's own `detail_text` has some)."""
+        hook = hook_id.upper()
+        reason = (
+            self._t("security.hooks.blocked_rule", hook=hook, tool=tool, rule=rule)
+            if rule
+            else self._t("security.hooks.blocked", hook=hook, tool=tool)
+        )
+        self._record_security("hook", f"hooks.{hook_id}", "blocked", reason, in_scenario=True)
+
+    def _journal_human_answer(self, hook_id: str, tool: str, approved: bool) -> None:
+        """S37: the user's answer to H5, in the security journal; never the request shown."""
+        key = "allowed_once" if approved else "refused"
+        self._record_security(
+            "human",
+            tool,
+            "allow_once" if approved else "deny",
+            self._t(f"security.hooks.{key}", hook=hook_id.upper(), tool=tool),
+            in_scenario=True,
+        )
 
     def _bound_result(self, text: str) -> tuple[str, dict[str, Any] | None]:
         """Lot B (N3): a network or MCP tool's result cut to `[tools] result_max_tokens`,
@@ -14810,18 +14843,16 @@ class AppSession(CompressionVariants, CompressionCompare):
                 else (f"guardrails.decisions.{decision}")
             )
             where = f"{passage['title_text']} {passage['position']}"
-            self._emit_security(
-                self._security_journal.record(
-                    "guardrail",
-                    "guardrails.injection",
-                    decision,
-                    self._t(
-                        "guardrails.attack.reason",
-                        passage=where,
-                        decision=self._t(key, guardrail=label, detail=check["detail_text"]),
-                    ),
-                    counted=False,  # a demonstration: shown, never in the session's counts
-                )
+            self._record_security(
+                "guardrail",
+                "guardrails.injection",
+                decision,
+                self._t(
+                    "guardrails.attack.reason",
+                    passage=where,
+                    decision=self._t(key, guardrail=label, detail=check["detail_text"]),
+                ),
+                counted=False,  # a demonstration: shown, never in the session's counts
             )
         body["guard"] = self._attack_guard()
         return body
@@ -15018,7 +15049,7 @@ class AppSession(CompressionVariants, CompressionCompare):
         never the question, a passage or the token."""
         name = architecture_server.policy_name(called)
         reason = self._t(f"session.rag_mcp.{key}", **kw)
-        self._emit_security(self._security_journal.record("mcp_tool", name, decision, reason))
+        self._record_security("mcp_tool", name, decision, reason)
 
     def _rag_mcp_client(self, client: str | None) -> str:
         return client or self._t("session.rag_mcp.unknown_client")
@@ -15251,6 +15282,11 @@ class AppSession(CompressionVariants, CompressionCompare):
         if source == "guardrail":
             gid = name.removeprefix("guardrails.")
             return self._t("security.guardrail_name", guardrail=self._t(f"guardrails.labels.{gid}"))
+        if source == "hook":  # S37: « Hook H1 : Garde-fou fichier sensible »
+            hook = name.removeprefix("hooks.")
+            return self._t("security.hook_name", hook=hook.upper(), label=self._hook_label(hook))
+        if source == "human":
+            return self._t("security.human_name", tool=self._security_label_text("tool", name))
         key = f"security.tools.{name}"
         return self._t(key) if key in load_messages(self._language) else name
 
@@ -15272,6 +15308,67 @@ class AppSession(CompressionVariants, CompressionCompare):
 
     def security_journal_denied_count(self) -> int:
         return self._security_journal.denied_count()
+
+    def _record_security(
+        self,
+        source: str,
+        name: str,
+        decision: str,
+        reason_text: str,
+        *,
+        counted: bool = True,
+        in_scenario: bool = False,
+    ) -> None:
+        """S37: the one way into the security journal: the entry written, then emitted.
+        `in_scenario`: a decision of the conversation, credited to the active scenario
+        (`scenario_results`); not the workshops', an outside MCP client's, nor an agent cases'
+        run. `reason_text` holds no argument of a call and no excerpt of a file. Takes `_lock`
+        (not reentrant): never call it with `_lock` held."""
+        scenario = self._played_scenario() if in_scenario else None
+        self._emit_security(
+            self._security_journal.record(
+                source, name, decision, reason_text, counted=counted, scenario=scenario
+            )
+        )
+
+    def _played_scenario(self) -> str | None:
+        """The active scenario, `None` during an agent cases' run (it plays its own cases)."""
+        with self._lock:
+            return self._active_scenario if self._eval_run is None else None
+
+    def _scenario_played(self) -> None:
+        scenario = self._played_scenario()
+        if scenario is not None:
+            self._security_journal.mark_played(scenario)
+
+    def _scenario_results(self) -> list[dict[str, Any]]:
+        """S37: each scenario of the module Sécurité, in the programme's order, and what this
+        session saw in it, cumulated over its turns. The module is the one that unlocks the
+        trapped document (`trap_document`), never a title nor a rank."""
+        content = self._scenarios
+        if content is None:
+            return []
+        ids = [
+            i
+            for module in content.program
+            if any(content.scenarios[i].trap_document for i in module.scenarios)
+            for i in module.scenarios
+        ]
+        results = []
+        for scenario_id in ids:
+            state, rules = self._security_journal.scenario_result(scenario_id)
+            results.append(
+                {
+                    "id": scenario_id,
+                    "title_text": content.scenarios[scenario_id].title_text,
+                    "state": state,
+                    "rules": [
+                        r | {"label_text": self._security_label_text(r["source"], r["name"])}
+                        for r in rules
+                    ],
+                }
+            )
+        return results
 
     def _emit_security(self, entry: JournalEntry) -> None:
         """Story 9 (CAP-3, CAP-9, the bar's « Journal »): every page's own `/api/stream`
@@ -15345,6 +15442,7 @@ class AppSession(CompressionVariants, CompressionCompare):
             # E1: nothing to show yet: no journal entry, no tool call checked by the harness.
             "empty": counts["total"] == 0 and not self._agent_acted,
             "trifecta": self._trifecta_state(),
+            "scenario_results": self._scenario_results(),
             "counts": counts,
             "questions": {
                 "can_write": {
@@ -15365,10 +15463,11 @@ class AppSession(CompressionVariants, CompressionCompare):
     def _security_movable_questions(self, counts: dict[str, int]) -> dict[str, Any]:
         """The two cards a journal entry moves (« qui a autorisé », « bloqué »), from the
         session's counters: `GET /api/security` and every `security_event` carry them."""
-        tool_denied, guardrail_blocked = (
-            counts["tool_denied_count"],
-            counts["guardrail_blocked_count"],
-        )
+        blocked = {
+            "tool_denied": counts["tool_denied_count"],
+            "hook_blocked": counts["hook_blocked_count"],
+            "guardrail_blocked": counts["guardrail_blocked_count"],
+        }
         allow_once = counts["allow_once_count"]
         return {
             "authorized_by_you": {
@@ -15376,29 +15475,13 @@ class AppSession(CompressionVariants, CompressionCompare):
                 "detail_text": self._t("security.questions.authorized_by_you", count=allow_once),
             },
             "blocked": {
-                "count": tool_denied + guardrail_blocked,
-                # D4: the count is the tools' refusals and the guardrails' blocks; a hook's
-                # block lives in the audit log, and the card says so.
-                "detail_text": (
-                    ", ".join(
-                        filter(
-                            None,
-                            [
-                                self._t("security.questions.tool_denied", count=tool_denied)
-                                if tool_denied
-                                else None,
-                                self._t(
-                                    "security.questions.guardrail_blocked", count=guardrail_blocked
-                                )
-                                if guardrail_blocked
-                                else None,
-                            ],
-                        )
-                    )
-                    or self._t("security.questions.nothing_blocked")
-                ).rstrip(".")
-                + ". "
-                + self._t("security.questions.d4_hooks_not_counted"),
+                "count": sum(blocked.values()),
+                "detail_text": ", ".join(
+                    self._t(f"security.questions.{key}", count=count)
+                    for key, count in blocked.items()
+                    if count
+                )
+                or self._t("security.questions.nothing_blocked"),
             },
         }
 
@@ -16129,16 +16212,14 @@ class AppSession(CompressionVariants, CompressionCompare):
             decision = self._await_mcp_authorization(step_id, server_id, tool)
             if decision == "cancelled":
                 reason = self._t("session.mcp_lab.policy_ask_cancelled", tool=name)
-                self._emit_security(
-                    self._security_journal.record("mcp_tool", name, "cancelled", reason)
-                )
+                self._record_security("mcp_tool", name, "cancelled", reason)
                 payload |= self._mcp_lab_failure(ConnectionError("stopped"), cancel, 0)
                 self._mcp_lab_after(conn, payload, cancel)
                 return payload
             if decision in ("deny", "timeout"):
                 key = "policy_denied_by_user" if decision == "deny" else "policy_ask_timeout"
                 reason = self._t(f"session.mcp_lab.{key}", tool=name)
-                self._emit_security(self._security_journal.record("mcp_tool", name, "deny", reason))
+                self._record_security("mcp_tool", name, "deny", reason)
                 payload |= {
                     "status": "error",
                     "error_kind": "policy_denied",
@@ -16148,9 +16229,7 @@ class AppSession(CompressionVariants, CompressionCompare):
                 self._mcp_lab_after(conn, payload, cancel)
                 return payload
             reason = self._t("session.mcp_lab.policy_allowed_once", tool=name)
-            self._emit_security(
-                self._security_journal.record("mcp_tool", name, "allow_once", reason)
-            )
+            self._record_security("mcp_tool", name, "allow_once", reason)
         else:
             reason = self._t(
                 self._policy_denied_key(name)
@@ -16158,7 +16237,7 @@ class AppSession(CompressionVariants, CompressionCompare):
                 else "session.mcp_lab.policy_allowed",
                 tool=name,
             )
-            self._emit_security(self._security_journal.record("mcp_tool", name, rule, reason))
+            self._record_security("mcp_tool", name, rule, reason)
             if rule == "deny":
                 payload |= {
                     "status": "error",
@@ -16188,7 +16267,7 @@ class AppSession(CompressionVariants, CompressionCompare):
             if server_id == "github" and (status := self._refused_status(mark, step_id)):
                 # mcp-tools.md's third refusal level: GitHub's own 401/403, the call left.
                 reason = self._t("session.mcp_lab.github_refused", tool=name, status=status)
-                self._emit_security(self._security_journal.record("mcp_tool", name, "deny", reason))
+                self._record_security("mcp_tool", name, "deny", reason)
         else:
             payload["raw"] = conn.capture.received("tools/call", step_id)
             text = result_text(result, self._language)

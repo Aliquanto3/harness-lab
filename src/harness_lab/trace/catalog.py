@@ -2513,6 +2513,7 @@ class SecurityEventPayload(BaseModel):
     allow_once_count: int
     tool_denied_count: int
     guardrail_blocked_count: int
+    hook_blocked_count: int  # S37
     # The two cards an event moves, rendered here: one source for their texts.
     questions: dict[str, dict[str, Any]]
 
