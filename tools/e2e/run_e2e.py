@@ -14369,6 +14369,7 @@ def _corrected_price(r: Run) -> None:
     box.locator("summary").click()
     _price_row(page, "groq").locator('[data-price-action="same"]').click()
     expect(page.locator("#price-status")).to_contain_text("prix confirmé", timeout=10_000)
+    expect(_price_row(page, "groq")).to_have_count(0)
     _goto_diagnostic(r)
     r.check(
         _price_row(page, "groq").count() == 0 and row.count() == 0,

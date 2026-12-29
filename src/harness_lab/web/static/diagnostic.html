@@ -1370,7 +1370,7 @@
 
     const priceForms = new Set(); // ids whose « Corriger le prix » form is open
     const priceErrors = new Map(); // id -> why its last price was refused
-    // id -> the row of a price saved since the page opened: its card stays, to correct a typo.
+    // id -> the row of a price corrected since the page opened: it stays, to correct a typo.
     const pricesSaved = new Map();
     let priceSending = null; // the id whose price is being saved
 
@@ -1379,7 +1379,7 @@
       const notes = body.cloud?.price_notes ?? [];
       const due = new Set(alerts.map((a) => a.id));
       const saved = [...pricesSaved.values()].filter((row) => !due.has(row.id));
-      $("g3-price-alerts").hidden = !alerts.length && !notes.length && !saved.length;
+      $("g3-price-alerts").hidden = !alerts.length && !notes.length && !saved.length && !$("price-status").textContent;
       $("g3-price-alerts-title").textContent = alerts.length
         ? t("diagnostic.g3_price_alerts_title", { count: String(alerts.length) })
         : notes.length ? t("diagnostic.price_ignored_title", { count: String(notes.length) }) : t("diagnostic.price_saved_title");
@@ -1489,13 +1489,13 @@
         return;
       }
       priceForms.delete(id);
-      pricesSaved.set(id, saved.price);
+      if (prices) pricesSaved.set(id, saved.price);
       body.cloud.price_alerts = (body.cloud.price_alerts ?? []).filter((a) => a.id !== id);
       $("price-status").textContent = saved.message_text;
       // The menu and the details read before hold the former price.
       if (saved.price.provider_id) invalidateProvider(saved.price.provider_id);
       paint();
-      priceControl("correct", id)?.focus();
+      (priceControl("correct", id) ?? $("g3-price-alerts-title")).focus();
       loadDiagnostic();
     }
 
