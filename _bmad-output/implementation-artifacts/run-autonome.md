@@ -298,3 +298,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 18:53 · S5 · CI · verte · 66fcf665
 - 2026-12-29 18:53 · S5 · fusion · PR #347 MERGED · d76e6d37
 - 2026-12-29 18:53 · S13 · review · passe 1 : 3 medium corrigés (import vérifié, uv arrêté à la fermeture, installation coupée réparable), 6 low ; passe 2 ciblée à lancer dès qu’une place est libre · 7b2a185c
+- 2026-12-29 18:53 · Z5 · dev · lancé (Opus) : en CI, des listes ou appels MCP attendent 10 s (tests/test_mcp_primitives.py, quart 3, depuis S34), PR 344 et 349 rouges ; défaut réel ou de test à établir · 162bcf45
