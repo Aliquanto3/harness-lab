@@ -558,6 +558,25 @@ def test_load_error_imports_in_a_fresh_process() -> None:
     assert "No module named 'harness_lab_no_such_module'" in cause
 
 
+def test_the_import_check_loads_what_a_compression_loads() -> None:
+    pytest.importorskip("headroom")
+
+    def natives(code: str) -> set[str]:
+        tail = "\nimport sys\nprint('LOADED', *sys.modules)"
+        done = subprocess.run(
+            [sys.executable, "-c", code + tail], capture_output=True, text=True, check=True
+        )
+        loaded = done.stdout.rpartition("LOADED ")[2].split()
+        return {"headroom._core", "tiktoken._tiktoken"} & set(loaded)
+
+    used = natives(
+        "from harness_lab.compression.headroom_adapter import HeadroomCompressor\n"
+        "HeadroomCompressor()"
+    )
+    assert used == {"headroom._core", "tiktoken._tiktoken"}
+    assert natives(f"import {', '.join(extras.MODULES['compression'])}") == used
+
+
 def test_closing_ends_the_running_program(monkeypatch, tmp_path) -> None:
     """A real child that would run for a minute: closing HarnessLab ends it (AD-21)."""
     monkeypatch.setattr(extras, "GRACE_S", 0.3)

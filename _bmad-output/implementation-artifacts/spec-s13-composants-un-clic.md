@@ -46,3 +46,12 @@ Un composant facultatif absent s'installe par « Installer (n Mo) » là où il 
 - Vérifié, sans défaut : `--inexact` garde les autres extras et un paquet hors du verrou ; extra déjà chargé : uv ne touche à rien, et une réinstallation forcée d'un `.pyd` chargé réussit sous Windows.
 - Pre-existing, low : à 390 px, la page Harnais et l'Atelier RAG défilent en largeur (en-tête des volets, schéma d'architecture), en français comme en allemand, et de la même largeur une fois les éléments de S13 masqués (727 et 737 px, 625 px). Le tiroir de la brique tient. Pas corrigé ici.
 - Complexité : 0 constat.
+
+### Passe 2 (2026-12-29, SHA revu 7b2a185c, CI en cours ; passe limitée aux correctifs de la passe 1)
+
+- Important, medium, revue : pour la compression, `import headroom` est paresseux et ne charge aucune bibliothèque native ; un `headroom._core` ou un `tiktoken` bloqué passait l'essai, puis la brique échouait. Corrigé (`MODULES["compression"]`), test qui compare à ce que charge une vraie compression (sauté sans l'extra).
+- Vérifié, sans défaut : essai d'import avec le même interpréteur et l'environnement de l'application (variables hors ligne comprises), sans fenêtre, borné à 180 s (mesuré : moins de 5 s par extra), aucune connexion hors boucle locale observée ; fermeture bornée (3 s puis arrêt du seul processus lancé, attente de 5 s au plus) ; `--reinstall-package` ne vise que des paquets sans INSTALLER ; clés fr, en et de identiques.
+- Nit, low : `uv` est tué seul, pas sa descendance (le verrou n'a aucun paquet à construire depuis les sources). Pas corrigé.
+- Nit, low : après une réinstallation par la commande, ou dans une seconde instance ouverte pendant l'installation, le composant reste grisé jusqu'à un clic sur « Installer » (qui retire le témoin) ou, pour la seconde instance, un relancement. Pas corrigé.
+- Nit, low : un témoin impossible à retirer fait dire « échec » à une installation réussie. Pas corrigé.
+- Complexité : 0 constat.

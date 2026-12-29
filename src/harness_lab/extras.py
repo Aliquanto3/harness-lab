@@ -28,7 +28,8 @@ EXTRAS_MB: dict[str, int] = {
 }
 # What each extra is used through: imported in a fresh process once installed (`load_error`).
 MODULES: dict[str, tuple[str, ...]] = {
-    "compression": ("headroom",),
+    # `import headroom` is lazy: its native parts, else loaded at the first compression.
+    "compression": ("headroom._core", "tiktoken"),
     "guardrails": (
         "onnxruntime",
         "tokenizers",
