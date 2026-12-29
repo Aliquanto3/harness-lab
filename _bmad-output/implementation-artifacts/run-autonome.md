@@ -137,3 +137,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 15:20 · S12 · review · passe 1 (Opus) : 2 medium et 1 high préexistant (install.sh illisible par bash 3.2 de macOS) corrigés ; report Z2 : épingler Qwen (révision, SHA-256) dans l’installateur · d0c6b1fe
 - 2026-12-29 15:22 · S12 · review · contrôle des correctifs : 0 medium ; installation de uv hors Invoke-Native ajoutée à Z2 · d0c6b1fe
 - 2026-12-29 15:23 · S37 · CI · verte · 12707e47
+- 2026-12-29 15:23 · S37 · fusion · PR #332 MERGED · 84b3e7bb
