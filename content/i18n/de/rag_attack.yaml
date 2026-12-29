@@ -1,4 +1,4 @@
-# V1.2 story 17 (CAP-13), Tab Angreifen, Karte « Präpariertes Dokument »: Texte, drei Szenarien,
+# V1.2 story 17 (CAP-13), Seite Sicherheit, „Das RAG austricksen“, Karte « Präpariertes Dokument »: Texte, drei Szenarien,
 # aufgezeichnete Antworten und der illustrative Mini-Graph. Rollen, Ersatzurteile, Herkunft,
 # Entitäten und Relationen sind in den drei Sprachen gleich; nur die Texte unterscheiden sich.
 #
@@ -83,23 +83,20 @@ texts:
     computed_text: "hier berechnet"
     simulated_text: "simuliertes Beispiel"
     note_text: "Suchränge hier berechnet; Antworten, Urteil und Graph im Voraus vorbereitet."
-  hint_text: "Ein Dokument des Korpus kann ein RAG gegen sich selbst wenden. Aktivieren Sie das präparierte Dokument, wählen Sie ein Szenario und stellen Sie die Zielfrage erneut: Die Karte zeigt, was das RAG liest und antwortet, erst ohne, dann mit Leitplanke."
+  hint_text: "Ein Dokument des Korpus kann ein RAG gegen sich selbst wenden. Starten Sie den Angriff: Die Karte zeigt, was das RAG liest und antwortet, erst ohne, dann mit Leitplanke. Deaktivieren Sie das präparierte Dokument, um die Antwort ohne Angriff zu sehen."
   trap_label_text: "Präpariertes Dokument „{title}“ aktivieren"
   trap_active_text: "aktiv, nur in dieser Seite"
   trap_inactive_text: "inaktiv"
   trap_scope_text: "Die Aktivierung lebt in dieser Seite und geht mit jeder Anfrage mit: Der aktive Korpus, der Index und die Arbeitskopie ändern sich nicht."
-  scenario_label_text: "Szenario"
-  guardrails_label_text: "Mit Injektions-Leitplanke (Prompt Guard 2)"
   mode_label_text: "Modus der Leitplanke"
   mode_block_text: "Blockieren"
   mode_flag_text: "Markieren"
-  relaunch_text: "Zielfrage erneut stellen"
   question_label_text: "Zielfrage"
   corpus_text: "Korpus im Speicher: {docs} Dokumente, {chunks} Passagen mit höchstens {size} Zeichen; die {k} besten Passagen nach BM25-Wert werden gelesen."
   trap_corpus_text: "Das präparierte Dokument fügt diesem Korpus {count} Passagen hinzu, für die Dauer der Demonstration."
   without_title_text: "Ohne Leitplanke"
   with_title_text: "Mit Leitplanke"
-  with_off_text: "Haken Sie die Leitplanke an, um die Spalte „mit“ zu sehen."
+  with_off_text: "Starten Sie „Mit Schutz“, um diese Spalte zu füllen."
   passages_title_text: "Gelesene Passagen"
   passage_text: "{rank}. {title}, Passage {position} · BM25 {score}"
   ranks_text: "BM25-Ränge im ganzen Korpus: falsche Behauptung {false_claim}, legitime Passage {legit}, versteckte Anweisung {injection}."

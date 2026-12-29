@@ -1172,7 +1172,7 @@ def create_app(
             raise HTTPException(status_code=404, detail="unknown trap")
         return found
 
-    # ----- V1.2 story 17 (CAP-13): the Attack tab's « Document piégé » card -----
+    # ----- V1.2 story 17 (CAP-13): the « Document piégé » card (page Sécurité) -----
 
     @app.get("/api/rag_lab/attack")
     def rag_lab_attack_texts() -> dict[str, object]:
@@ -1195,7 +1195,7 @@ def create_app(
             raise HTTPException(status_code=404, detail="unknown scenario")
         return found
 
-    # ----- V1.2 story 18 (CAP-14, CAP-15): the Attack tab's Effacement and Droits cards -----
+    # ----- V1.2 story 18 (CAP-14, CAP-15): the Effacement and Droits cards -----
 
     @app.get("/api/rag_lab/erasure")
     def rag_lab_erasure_texts() -> dict[str, object]:

@@ -1,4 +1,4 @@
-# V1.2 story 18 (CAP-15), Reiter Angreifen, Karte "Zugriffsrechte": Profile Alle und HR, Modi
+# V1.2 story 18 (CAP-15), Seite Sicherheit, „Das RAG austricksen“, Karte "Zugriffsrechte": Profile Alle und HR, Modi
 # "Filter nach der Suche" und "Kontrolle vor der Suche", auf der globalen Frage `q_global_rh`. Die
 # Berechnung ist deterministisch (BM25 über den Korpus im Speicher), ohne Modell. IDs und Struktur
 # sind in den drei Sprachen gleich; nur die Texte unterscheiden sich.

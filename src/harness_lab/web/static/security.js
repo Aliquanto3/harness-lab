@@ -18,6 +18,7 @@ import { installDetails } from "./install-hint.js"; // B5b
 import { icon } from "./icons.js"; // C6 (K-06, I-17)
 import { labelTabs, withTabLinks } from "./tab-chip.js"; // S25
 import { fillTaskBox } from "./task-box.js"; // S25
+import { openRagAttack, setupRagAttack } from "./security-rag.js"; // S28
 import { trifectaView } from "./trifecta.js"; // E1
 
 const $ = (id) => document.getElementById(id);
@@ -101,6 +102,7 @@ function setTab(id, { focus = false } = {}) {
     if (on && focus) button.focus();
   }
   history.replaceState(null, "", `#${id}`);
+  if (id === "rag") openRagAttack(); // S28: its first request, never before
 }
 
 function setupTabs() {
@@ -126,6 +128,7 @@ function setupTabs() {
   });
   const decisions = "common.bar.log.decisions";
   fillTaskBox($("sec-task-agent"), { todo: t("security.missions.todo"), keep: t("security.missions.keep") });
+  setupRagAttack(); // S28: its own box, whose « À retenir » follows the attack
   fillTaskBox($("sec-task-controls"), { todo: t("security.path.todo"), keep: t("security.path.keep") });
   fillTaskBox($("sec-task-journal"), {
     todo: withTabLinks(bar, t("security.journal.todo", { blocked: t(`${decisions}.blocked`), denied: t(`${decisions}.deny`) })),

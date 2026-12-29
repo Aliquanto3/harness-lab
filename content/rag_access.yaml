@@ -1,4 +1,4 @@
-# V1.2 story 18 (CAP-15), l'onglet Attaquer, carte « Droits d'accès » : profils Tous et RH, modes
+# V1.2 story 18 (CAP-15), page Sécurité, « Piéger le RAG », carte « Droits d'accès » : profils Tous et RH, modes
 # « filtrage après la recherche » et « contrôle avant la recherche », sur la question globale
 # `q_global_rh`. Le calcul est déterministe (BM25 sur le corpus en mémoire), sans modèle. Les
 # identifiants et la structure sont communs aux trois langues ; seuls les textes diffèrent

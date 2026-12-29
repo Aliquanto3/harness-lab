@@ -201,24 +201,13 @@ function chip(level) {
   return node;
 }
 
-// The link opens the Attack tab through the hash (`rag.js` listens to it), then brings the card to the screen.
-function goTo(id, tries = 0) {
-  const panel = $("rag-panel-attack");
-  const target = document.getElementById(id);
-  if (panel && !panel.hidden && target) {
-    target.scrollIntoView({ block: "start" });
-    target.tabIndex = -1;
-    target.focus();
-    return;
-  }
-  if (tries < 60) requestAnimationFrame(() => goTo(id, tries + 1));
-}
+// S28: the demonstrations are attacks of the page Sécurité; the address says which one.
+const ATTACK = { erasure: "erasure", rights: "access", injection: "injection" };
 
 function demoLink(axis) {
   const link = el("a", "rag-sh-demo", tx(`demo.${axis.id}`));
-  link.href = "#attack";
+  link.href = `/security?attack=${ATTACK[axis.id]}#rag`;
   link.dataset.demo = axis.demo;
-  link.addEventListener("click", () => goTo(axis.demo));
   return link;
 }
 

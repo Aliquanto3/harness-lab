@@ -1,4 +1,4 @@
-"""V1.2 story 17 (CAP-13): the « Document piégé » card of the Attack tab.
+"""V1.2 story 17 (CAP-13): the « Document piégé » card of « Piéger le RAG » (page Sécurité).
 
 Pure and read only (AD-1: the figures are the session's, the page draws them). A trapped
 document of the shipped corpus (`faq_mots_de_passe`, inactive by default) carries two traps: a

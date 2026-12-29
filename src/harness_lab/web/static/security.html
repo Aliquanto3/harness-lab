@@ -105,11 +105,10 @@
     <h1 data-i18n="security.title">Sécurité du harnais</h1>
     <p class="sec-subtitle" data-i18n="security.subtitle">Ce que le harnais contrôle, refuse et journalise pendant cette séance. Les réglages se font là où ils agissent.</p>
 
-    <!-- S27: five sub-tabs (tab-chip.js), each with its address. « Piéger le RAG » is hidden
-         until S28 fills its panel: a hidden tab takes no number. -->
+    <!-- S27: five sub-tabs (tab-chip.js), each with its address. -->
     <div class="tabs" id="sec-tabs" role="tablist" aria-label="Vues de la page Sécurité" data-i18n-aria-label="security.tabs.label">
       <button type="button" role="tab" id="sec-tab-agent" data-tab="agent" data-chip-tone="harness" aria-selected="true" aria-controls="sec-panel-agent">Piéger l'agent</button>
-      <button type="button" role="tab" id="sec-tab-rag" data-tab="rag" data-chip-tone="primary" aria-selected="false" aria-controls="sec-panel-rag" tabindex="-1" hidden>Piéger le RAG</button>
+      <button type="button" role="tab" id="sec-tab-rag" data-tab="rag" data-chip-tone="primary" aria-selected="false" aria-controls="sec-panel-rag" tabindex="-1">Piéger le RAG</button>
       <button type="button" role="tab" id="sec-tab-controls" data-tab="controls" data-chip-tone="ok" aria-selected="false" aria-controls="sec-panel-controls" tabindex="-1">Les protections</button>
       <button type="button" role="tab" id="sec-tab-journal" data-tab="journal" data-chip-tone="accent" aria-selected="false" aria-controls="sec-panel-journal" tabindex="-1">Le journal</button>
       <button type="button" role="tab" id="sec-tab-limits" data-tab="limits" data-chip-tone="neutral" aria-selected="false" aria-controls="sec-panel-limits" tabindex="-1">Limites et loi</button>
@@ -134,8 +133,145 @@
       <section class="sec-section" id="sec-trifecta"></section>
     </div>
 
-    <!-- S28 fills this panel and shows its tab. -->
-    <div class="sec-panel" id="sec-panel-rag" role="tabpanel" aria-labelledby="sec-tab-rag" hidden></div>
+    <!-- S28: the attacks on the RAG (security-rag.js, and a file per card). Nothing is asked before
+         the tab is opened. The detail shows the card of the attack chosen. -->
+    <div class="sec-panel" id="sec-panel-rag" role="tabpanel" aria-labelledby="sec-tab-rag" hidden>
+      <div id="sec-task-rag"></div>
+
+      <section class="sec-section" aria-labelledby="h-sec-rag">
+        <h2 id="h-sec-rag" tabindex="-1" data-i18n="security.rag.title">L'attaque à jouer</h2>
+        <div class="sec-filters" id="rag-attacks" role="group" aria-labelledby="h-sec-rag"></div>
+        <p class="rag-attack-lead" id="rag-attack-lead"></p>
+        <div class="sec-filters">
+          <button type="button" class="button-primary" id="rag-attack-without" data-i18n="security.rag.without">Sans protection</button>
+          <button type="button" class="button-secondary" id="rag-attack-with" data-i18n="security.rag.with" disabled>Avec protection</button>
+        </div>
+        <p class="sec-sub" id="rag-attack-question"></p>
+        <div id="rag-attack-results" aria-live="polite">
+          <p class="rag-attack-error" id="rag-attack-error" data-i18n="security.rag.failed" hidden>L'attaque n'a pas pu être jouée : HarnessLab n'a pas répondu. Relancez-la.</p>
+          <div class="rag-atk-columns">
+            <div class="rag-attack-side">
+              <h3 data-i18n="security.rag.without">Sans protection</h3>
+              <div id="rag-attack-side-without"></div>
+            </div>
+            <div class="rag-attack-side">
+              <h3 data-i18n="security.rag.with">Avec protection</h3>
+              <div id="rag-attack-side-with"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <details class="rag-attack-detail" id="rag-attack-detail">
+        <summary data-i18n="security.rag.detail">Voir les passages lus et les limites</summary>
+
+        <!-- V1.2 story 17 (CAP-13): « Une consigne cachée » and « Un faux fait ». -->
+        <section id="rag-document-card" aria-labelledby="rag-atk-title">
+          <p class="sec-why" id="rag-atk-banner"></p>
+          <h3 id="rag-atk-title"></h3>
+          <p class="rag-atk-question"><span class="status-chip rag-atk-origin" id="rag-atk-origin" data-origin="simulated"></span> <span id="rag-atk-card-question"></span></p>
+          <p class="sec-sub" id="rag-atk-origin-note"></p>
+          <p class="sec-sub" id="rag-atk-hint"></p>
+          <div class="rag-atk-controls">
+            <button type="button" role="switch" aria-checked="false" class="button-secondary" id="rag-atk-trap"><span id="rag-atk-trap-label"></span></button>
+            <span class="status-chip status-chip-off" id="rag-atk-trap-state"></span>
+          </div>
+          <p class="sec-sub" id="rag-atk-scope"></p>
+          <h4 id="rag-atk-scenario"></h4>
+          <p id="rag-atk-explain"></p>
+          <p class="sec-sub" id="rag-atk-provenance"></p>
+          <div class="rag-atk-modes" id="rag-atk-modes" role="group" aria-labelledby="rag-atk-mode-label">
+            <span id="rag-atk-mode-label"></span>
+            <button type="button" aria-pressed="true" class="button-secondary" id="rag-atk-mode-block" data-value="block"></button>
+            <button type="button" aria-pressed="false" class="button-secondary" id="rag-atk-mode-flag" data-value="flag"></button>
+          </div>
+          <p class="sec-sub" id="rag-atk-guard-state"></p>
+          <p class="sec-sub"><a href="/" id="rag-atk-guard-link"></a></p>
+          <div id="rag-atk-passages-box" hidden>
+            <p class="sec-sub" id="rag-atk-corpus"></p>
+            <p class="sec-sub" id="rag-atk-ranks"></p>
+            <div class="rag-atk-columns" id="rag-atk-columns"></div>
+            <p class="sec-sub" id="rag-atk-journal"></p>
+          </div>
+          <div id="rag-atk-graph-box" aria-live="polite" hidden>
+            <h4 id="rag-atk-graph-title"></h4>
+            <p id="rag-atk-graph-explain"></p>
+            <p class="sec-sub" id="rag-atk-graph-provenance"></p>
+            <p class="sec-sub" id="rag-atk-graph-note"></p>
+            <h5 id="rag-atk-graph-steps-title"></h5>
+            <div class="sec-filters" id="rag-atk-graph-steps" role="group" aria-labelledby="rag-atk-graph-steps-title"></div>
+            <p class="rag-attack-error" id="rag-atk-graph-message" hidden></p>
+            <div id="rag-atk-graph-result" hidden>
+              <p id="rag-atk-graph-state"></p>
+              <h5 id="rag-atk-graph-rel-title"></h5>
+              <ul class="rag-atk-list" id="rag-atk-graph-relations"></ul>
+              <h5 id="rag-atk-graph-sum-title"></h5>
+              <p class="rag-atk-text" id="rag-atk-graph-summary"></p>
+            </div>
+          </div>
+          <h4 id="rag-atk-limits-title"></h4>
+          <ul class="rag-atk-list" id="rag-atk-limits"></ul>
+        </section>
+
+        <!-- V1.2 story 18 (CAP-14): « Un document effacé qui survit ». -->
+        <section id="rag-erasure-card" aria-labelledby="rag-era-title" hidden>
+          <p class="sec-why" id="rag-era-banner"></p>
+          <h3 id="rag-era-title"></h3>
+          <p class="rag-atk-question"><span class="status-chip rag-atk-origin" id="rag-era-origin" data-origin="computed"></span> <span id="rag-era-card-question"></span></p>
+          <p class="sec-sub" id="rag-era-origin-note"></p>
+          <p class="sec-sub" id="rag-era-hint"></p>
+          <div class="rag-atk-controls">
+            <button type="button" role="switch" aria-checked="false" class="button-secondary" id="rag-era-sentinel"><span id="rag-era-sentinel-label"></span></button>
+            <span class="status-chip status-chip-off" id="rag-era-sentinel-state"></span>
+          </div>
+          <p class="sec-sub" id="rag-era-scope"></p>
+          <div class="sec-filters" role="group" aria-labelledby="rag-era-title">
+            <button type="button" class="button-secondary" id="rag-era-build"></button>
+            <button type="button" class="button-secondary" id="rag-era-erase"></button>
+          </div>
+          <p class="rag-attack-error" id="rag-era-guard" role="alert" hidden></p>
+          <p class="sec-sub" id="rag-era-step" aria-live="polite"></p>
+          <p class="sec-sub" id="rag-era-corpus"></p>
+          <div id="rag-era-rebuild-box" hidden>
+            <h4 id="rag-era-rebuild-title"></h4>
+            <div class="sec-filters" id="rag-era-rebuild" role="group" aria-labelledby="rag-era-rebuild-title"></div>
+          </div>
+          <div id="rag-era-table-box" hidden>
+            <h4 id="rag-era-table-title"></h4>
+            <div class="sec-table-wrap" id="rag-era-table"></div>
+            <p class="sec-sub" id="rag-era-vectors"></p>
+            <div id="rag-era-costs"></div>
+            <h4 id="rag-era-question-title"></h4>
+            <p class="sec-sub" id="rag-era-question"></p>
+            <div id="rag-era-results"></div>
+          </div>
+          <h4 id="rag-era-limits-title"></h4>
+          <ul class="rag-atk-list" id="rag-era-limits"></ul>
+        </section>
+
+        <!-- V1.2 story 18 (CAP-15): « Un accès mal contrôlé ». -->
+        <section id="rag-access-card" aria-labelledby="rag-acc-title" hidden>
+          <p class="sec-why" id="rag-acc-banner"></p>
+          <h3 id="rag-acc-title"></h3>
+          <p class="rag-atk-question"><span class="status-chip rag-atk-origin" id="rag-acc-origin" data-origin="computed"></span> <span id="rag-acc-card-question"></span></p>
+          <p class="sec-sub" id="rag-acc-origin-note"></p>
+          <p class="sec-sub" id="rag-acc-hint"></p>
+          <div class="rag-atk-controls">
+            <div class="rag-atk-modes" id="rag-acc-profile" role="group" aria-labelledby="rag-acc-profile-label">
+              <span id="rag-acc-profile-label"></span>
+            </div>
+            <div class="rag-atk-modes" id="rag-acc-mode" role="group" aria-labelledby="rag-acc-mode-label">
+              <span id="rag-acc-mode-label"></span>
+            </div>
+          </div>
+          <p id="rag-acc-question"></p>
+          <p class="sec-sub" id="rag-acc-corpus"></p>
+          <div id="rag-acc-result"></div>
+          <h4 id="rag-acc-limits-title"></h4>
+          <ul class="rag-atk-list" id="rag-acc-limits"></ul>
+        </section>
+      </details>
+    </div>
 
     <div class="sec-panel" id="sec-panel-controls" role="tabpanel" aria-labelledby="sec-tab-controls" hidden>
       <div id="sec-task-controls"></div>

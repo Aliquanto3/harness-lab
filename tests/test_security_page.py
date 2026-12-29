@@ -368,7 +368,7 @@ def test_security_texts_state_the_true_limits():
     doc = (Path(__file__).parents[1] / "docs" / "securite.md").read_text(encoding="utf-8")
     for banned in ("brouillon", "hors de l'anglais", "attaques rag", "llama guard", "llama-guard"):
         assert banned not in doc.lower(), banned
-    assert "« Document piégé » (Atelier RAG, onglet « 3 Attaquer »)" in doc
+    assert "« Une consigne cachée » (page\n  Sécurité, onglet « 2 Piéger le RAG »)" in doc
     assert "passeport : il n'est pas détecté" in doc
 
 
@@ -391,7 +391,15 @@ def test_each_part_of_the_page_is_in_its_tab_once():
     assert list(panels) == ["", *TABS]
     parts = {
         "agent": ["sec-missions", "sec-fill", "sec-questions", "sec-trifecta"],
-        "rag": [],
+        "rag": [
+            "sec-task-rag",
+            "rag-attacks",
+            "rag-attack-side-without",
+            "rag-attack-side-with",
+            "rag-document-card",
+            "rag-erasure-card",
+            "rag-access-card",
+        ],
         "controls": [
             "sec-path",
             "sec-step-setting",
@@ -421,10 +429,10 @@ def test_each_part_of_the_page_is_in_its_tab_once():
     assert 'href="/mcp" data-i18n="security.matrix.settle_link"' in panels["controls"]
 
 
-def test_the_rag_tab_waits_hidden_and_the_others_follow_the_addresses():
+def test_the_five_tabs_are_shown_and_follow_the_addresses():
     tabs = re.findall(r'<button type="button" role="tab"[^>]*>', _panels()[""])
     assert [re.search(r'data-tab="(\w+)"', tab)[1] for tab in tabs] == TABS
-    assert [" hidden>" in tab for tab in tabs] == [False, True, False, False, False]
+    assert not any(" hidden" in tab for tab in tabs)
     for tab, name in zip(tabs, TABS, strict=True):
         assert f'id="sec-tab-{name}"' in tab and f'aria-controls="sec-panel-{name}"' in tab
 
@@ -463,3 +471,51 @@ def test_the_way_to_a_scenario_is_the_programmes(lang, module_text):
     missions = ui["security"]["missions"]
     assert all(missions[r["id"]].strip() for r in results)
     assert not any(f"6 {module_text}" in text for text in missions.values())
+
+
+# ---------- S28: « Piéger le RAG » ----------
+
+ATTACKS = ["injection", "poisoning", "erasure", "access"]
+
+
+def _rag_texts(lang: str) -> dict:
+    ui = yaml.safe_load(config.content_file("ui.yaml", lang).read_text(encoding="utf-8"))
+    return ui["security"]["rag"]
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_each_attack_has_its_own_lesson_and_its_two_results(lang):
+    texts = _rag_texts(lang)
+    script = (STATIC / "security-rag.js").read_text(encoding="utf-8")
+    cards = re.search(r"const CARDS = \{(.+?)\};", script)[1]
+    assert re.findall(r"(\w+):", cards) == ATTACKS
+    assert len({texts[a]["keep"] for a in ATTACKS}) == 4
+    for attack in ATTACKS:
+        assert texts[attack]["lead"].endswith("?") and texts[attack]["without"], attack
+    # Every verdict the guardrail can give (`attack.decision_of`) has its sentence; the one which
+    # was not loaded says only what is recorded.
+    for attack in ("injection", "poisoning"):
+        assert {"blocked", "flagged", "passed", "error", "example"} <= set(texts[attack])
+        assert "with" not in texts[attack]
+    assert texts["erasure"]["with"] and texts["access"]["with"]
+
+
+def test_no_protection_is_announced_when_the_guardrail_is_not_loaded():
+    texts = _rag_texts("fr")
+    assert texts["not_installed"] == "Exemple : garde-fou non installé ici"
+    assert texts["unprotected"].startswith("Ce poste ne serait pas protégé")
+    assert texts["injection"]["example"] == (
+        "Le garde-fou repérerait le passage et l'écarterait. La réponse serait juste."
+    )
+    for text in (texts["poisoning"]["example"], texts["poisoning"]["passed"]):
+        assert "ne voit rien" in text and "La réponse reste fausse." in text
+    code = (STATIC / "rag-attack.js").read_text(encoding="utf-8")
+    # The recorded answer only on that branch, before any sentence about a real verdict.
+    branch = code[code.index("function withSide(") :]
+    assert branch.index("if (unread(result))") < branch.index("answers.block_text")
+    assert branch.index("security.rag.unprotected") < branch.index("say(decision)")
+    # Whatever draws an answer goes through the one function which says « Exemple ».
+    for name in ("rag-attack.js", "rag-attack-erasure.js", "rag-attack-access.js"):
+        assert "rag-atk-answer" not in (STATIC / name).read_text(encoding="utf-8"), name
+    common = (STATIC / "rag-attack-common.js").read_text(encoding="utf-8")
+    assert 'badge(ui("security.rag.example"), "simulated")' in common

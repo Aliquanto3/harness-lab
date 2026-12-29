@@ -282,7 +282,7 @@ def test_the_crag_sheet_says_jev_is_proprietary_without_local_hosting():
 
 
 def test_the_demo_ids_are_elements_of_the_page():
-    html = (STATIC / "rag.html").read_text(encoding="utf-8")
+    html = (STATIC / "security.html").read_text(encoding="utf-8")
     assert set(sheets.DEMO_OF_AXIS.values()) == {
         "rag-erasure-card",
         "rag-access-card",
@@ -534,7 +534,7 @@ def test_exactly_three_sheets_to_read_first():
         sheets.SheetsContent.model_validate(raw)
 
 
-# The origin of each card of the Attack tab, from the code: the access card is BM25 and a filter
+# The origin of each card of « Piéger le RAG », from the code: the access card is BM25 and a filter
 # over the corpus in memory (access.py: « deterministic, no model »), the erasure card rebuilds the
 # copies in memory (its caches alone are `constructed`), the trapped-document answers are recorded.
 BADGES = {
@@ -559,7 +559,7 @@ def test_attack_cards_are_questions_with_an_exact_badge(lang, file):
     assert texts["card_question_text"].endswith("?")
     assert texts["origin"]["note_text"]
     badge_id, origin = CARD_ORIGINS[file]
-    page = (STATIC / "rag.html").read_text(encoding="utf-8")
+    page = (STATIC / "security.html").read_text(encoding="utf-8")
     assert f'id="{badge_id}" data-origin="{origin}"' in page
     # Review F3: the nuance is a visible line under the badge, never a tooltip.
     prefix = badge_id.removesuffix("-origin")
@@ -567,10 +567,10 @@ def test_attack_cards_are_questions_with_an_exact_badge(lang, file):
     assert len(texts["origin"]["note_text"]) <= 100
 
 
-def test_attack_tab_has_no_raw_browser_control():
-    page = (STATIC / "rag.html").read_text(encoding="utf-8")
-    start = page.index('id="rag-panel-attack"')
-    panel = page[start : page.index('id="rag-panel-sheets"')]
+def test_the_attacks_have_no_raw_browser_control():
+    page = (STATIC / "security.html").read_text(encoding="utf-8")
+    start = page.index('id="sec-panel-rag"')
+    panel = page[start : page.index('id="sec-panel-controls"')]
     assert "<select" not in panel and "<input" not in panel and "<fieldset" not in panel
     scripts = "".join(
         (STATIC / n).read_text(encoding="utf-8")
@@ -581,3 +581,19 @@ def test_attack_tab_has_no_raw_browser_control():
     assert 'role="radio' not in panel and '"role", "radio"' not in scripts
     common = (STATIC / "rag-attack-common.js").read_text(encoding="utf-8")
     assert ".title" not in common and "origin-note" in common
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_a_demonstration_link_names_its_attack_and_opens_it(lang):
+    """S28: the demonstrations are attacks of the page Sécurité, named as on that page."""
+    script = (STATIC / "rag-sheets.js").read_text(encoding="utf-8")
+    table = re.search(r"const ATTACK = \{(.+?)\};", script)[1]
+    attacks = dict(re.findall(r'(\w+): "(\w+)"', table))
+    assert attacks == {"erasure": "erasure", "rights": "access", "injection": "injection"}
+    assert "link.href = `/security?attack=${ATTACK[axis.id]}#rag`;" in script
+    texts = yaml.safe_load(config.content_file("rag_sheets.yaml", lang).read_text("utf-8"))
+    rag = yaml.safe_load(config.content_file("ui.yaml", lang).read_text("utf-8"))["security"]["rag"]
+    demo = texts["texts"]["demo"]
+    assert set(demo) == set(attacks)
+    for axis, attack in attacks.items():
+        assert rag[attack]["title"] in demo[axis], (lang, axis)
