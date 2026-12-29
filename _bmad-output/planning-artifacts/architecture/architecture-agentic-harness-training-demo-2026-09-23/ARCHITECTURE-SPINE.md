@@ -144,7 +144,7 @@ Règles de dépendance ajoutées :
   - Une story ajoute ses `kind`, mais ne change jamais l’enveloppe.
   - Toute opération qui dure émet une paire `*_started` / `*_ended` sur le même `step_id`. `*_started` porte `phase_label` en français (« Lecture du contexte (1 840 tokens) ») ; `*_ended` porte `duration_ms` et le `status`.
   - Les `kind` fixés dès maintenant sont :
-    - `turn_started{replay_of, active_model}` et `turn_ended{status: completed|cancelled|limit|overflow|error}`, émis seulement dans le contexte `main` ;
+    - `turn_started{replay_of, active_model, attachments}` (`attachments` : amendement S34, AD-27) et `turn_ended{status: completed|cancelled|limit|overflow|error}`, émis seulement dans le contexte `main` ;
     - `model_load_started{model: ActiveModel, phase_label}` et `model_load_ended{model, status: ok|restored|error, duration_ms, reason_text}`, hors tour (`turn_id` et `step_id` nuls), émis par tout chargement de modèle, démarrage compris (CAP-34) ;
     - `session_reset` ;
     - `context_rendered`, `context_preview` (AD-9), `prefix_not_reused{common_tokens, cause}` (AD-4) et `context_reconciled{call_id, segments: [{id, tokens}], usage_source}` avec les champs de jauge d’AD-9 (AD-4, mode chat) ;
@@ -205,7 +205,7 @@ Règles de dépendance ajoutées :
   - **Segment.** Un segment est `{id, kind, brick, component, text, tokens, estimated, compressed_from?}`. `context_rendered` porte la liste ordonnée des segments, morceaux de gabarit compris (type `template`) : leur concaténation est exactement le prompt envoyé (en mode chat, le corps JSON envoyé). Le front n’a besoin d’aucun décalage de caractères. Story 32 : cette jointure est le « Texte exact » de Contexte LLM, affiché tel quel ; la lecture groupée ne fait que la mettre en forme.
   - **Sections et « déjà lu » (story 32).** La session regroupe les segments en **sections** : segments consécutifs de même source (`kind`, `brick`), les morceaux de gabarit entre eux absorbés (`template_tokens`), un gabarit non absorbé fusionné avec ses voisins, un segment à libellé propre (celui du fournisseur) toujours seul. Elle compare aussi chaque appel à l’appel précédent **du même contexte dans le même tour** : `seen_segments` est la longueur du préfixe commun de segments, comparés sur (`kind`, `brick`, `component`, `text`) dans l’ordre, et `seen_tokens` leurs tokens ; 0 au premier appel d’un tour. La frontière `seen_segments` coupe toujours les sections. L’interface replie ce préfixe (« déjà lu ») et marque le reste « nouveau » : elle n’additionne ni ne compare rien (AD-1).
   - **Types de segment.** `SegmentKind` est une énumération fermée, dans `context`, dans cet ordre d’empilement de la jauge :
-    `system_prompt, global_memory, tool_catalog, skill_catalog, skill_body, history, rag_excerpt, tool_result, subagent_result, hook_injection, user_message, assistant_turn, template`.
+    `system_prompt, global_memory, tool_catalog, skill_catalog, skill_body, history, rag_excerpt, mcp_resource, tool_result, subagent_result, hook_injection, user_message, assistant_turn, template`.
     - Leur libellé français est dans `content/`. `user_message` et `template` forment ensemble « Message et gabarit ».
     - `assistant_turn` couvre la sortie du modèle rendue dans les appels suivants du même tour (raisonnement, texte, appel d’outil), ainsi que l’appel fabriqué d’une action forcée, attribué à la brique de l’action.
     - Ajouter un type exige un amendement du spine.
@@ -216,7 +216,7 @@ Règles de dépendance ajoutées :
     - message système (`stable`) : `system_prompt`, `global_memory`, `skill_catalog`, `skill_body` ;
     - variable `tools` (`stable`) : `tool_catalog`, un segment par outil, rattaché à la brique qui le déclare ;
     - messages de l’historique (en mode local, la documentation chargée par `load_tool_doc` à un tour antérieur y reste entière, typée `history`) ;
-    - message utilisateur du tour : `hook_injection`, `rag_excerpt`, `user_message`, puis le résultat d’une action forcée rendue en injection (`tool_result` de la brique de l’action) ;
+    - message utilisateur du tour : `hook_injection`, `rag_excerpt`, `mcp_resource`, `user_message`, puis le résultat d’une action forcée rendue en injection (`tool_result` de la brique de l’action) ;
     - dans le tour (`turn`) : messages de l’assistant (`assistant_turn`) et réponses d’outil (`tool_result`, `subagent_result`, et, pour les méta-outils, `skill_body` et `tool_catalog`) ; l’erreur réinjectée d’un appel mal formé est un `tool_result`.
 
     Les segments stables précèdent les variables.
@@ -779,7 +779,7 @@ Règles de dépendance ajoutées :
   - **Poignée de main.**
     - `LabConnection` remplace `_serve` : poignée de main étendue, puis une file d’opérations (`call_tool`, `read_resource`, `get_prompt`).
     - `LabConnection.start()` rend un `Handshake{capabilities, primitives, server_info, protocol_version, tools, resources, prompts, list_errors}`. La session ne touche jamais le `Client` ; celui-ci garde `cache=None`, pour que chaque liste passe par le transport capturé.
-    - La `McpConnection` de la brique reste inchangée et ignore ressources et prompts.
+    - La `McpConnection` de la brique reste inchangée et ignore ressources et prompts. *(Remplacé par l’amendement S34, en fin d’AD-27.)*
     - Après `initialize` et `notifications/initialized` viennent `tools/list`, `resources/list` et `prompts/list`, dans cet ordre, chacune **seulement si `primitives` l’annonce**.
       - Une seule page par liste : le curseur n’est pas suivi.
       - Chaque liste est bornée par `call_timeout`, dans `connect_timeout`. Une liste en échec ou hors délai va dans `list_errors[{method, error_kind, error_text}]` ; la connexion reste `ok` et cette liste vaut `null`.
@@ -917,6 +917,15 @@ Règles de dépendance ajoutées :
     M-->>P: model_started{mcp7.c2} · model_call_* · model_ended{mcp7.c2, outcome: answer, final}
     S-->>P: ask_ended{mcp7, status: ok, outcome: answer, calls: 2, share_text}
   ```
+
+- **Amendement S34 (2026-12-29) : ressources et prompts dans la brique MCP.** Remplace « La `McpConnection` de la brique reste inchangée et ignore ressources et prompts ». Le reste d'AD-27 ne vaut toujours que pour le contexte `mcp_lab`.
+  - **Qui décide.** Le modèle choisit les outils ; l'utilisateur seul joint une ressource ou demande un prompt. Aucune lecture n'a lieu sans son action. Les hooks et la politique par outil ne s'y appliquent pas : ils jugent les appels du modèle.
+  - **Listes.** `McpConnection` rend ses outils, puis liste ressources et prompts à part, si le serveur les annonce, chacune avec son délai. Leur échec ne change ni les outils ni l'état du serveur. Les listes vont dans les options de la brique `mcp` (`bricks_changed`).
+  - **Pièce jointe.** Elle reste séparée du message dans le tour, le rejeu, l'historique et le renvoi. La recherche RAG n'emploie que le message. Lue une fois, elle n'est jamais relue pour un rejeu ou un renvoi. Une lecture qui échoue arrête le tour : le message ne part jamais sans sa pièce.
+  - **Prompt.** `mcp_prompt` rend un texte à la page ; la session n'envoie rien.
+  - **Contenu non fiable.** Adresse prise dans la liste du serveur, réseau retenu par le document piégé (refus avec sa raison, sans ligne au journal ni résultat de scénario : règle de S37), plafond `[tools] result_max_tokens`, binaire refusé, garde-fous sur le texte entier, une ligne au journal de sécurité par décision.
+  - **AD-2.** `mcp_resource_started` et `mcp_resource_ended` s'ajoutent au contexte `main` ; `turn_started` gagne `attachments`.
+  - **AD-4.** `SegmentKind` gagne `mcp_resource`, après `rag_excerpt` : le texte d'une ressource jointe au message du tour (`brick = mcp`, `component = mcp.{server}`). Emplacement dans le message utilisateur : `hook_injection`, `rag_excerpt`, `mcp_resource`, `user_message`. Aux tours suivants, il est `history`. Il n'est jamais compressé.
 
 ### AD-28 — Modules communs des ateliers : `static/diagram.js` et `static/panes.js`
 

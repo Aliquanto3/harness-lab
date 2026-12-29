@@ -86,6 +86,15 @@ class ToxicityGuardrail:
         )
 
     def classify(self, text: str) -> Classification:
+        return self._classify(text, _MAX_WINDOWS)
+
+    def classify_long(self, text: str) -> Classification:
+        """S34: every sentence, without the window budget, up to the first detection: the
+        caller bounded the text (AD-27). Never `partial`. Still a sentence at a time past the
+        64th: one insult inside a 256-token window scores under 0.05 (measured above)."""
+        return self._classify(text, None)
+
+    def _classify(self, text: str, budget: int | None) -> Classification:
         self.ensure_loaded()
         sentences = [s for s in _SENTENCES.split(text) if s.strip()] or [text]
         names = [i.name for i in self._session.get_inputs()]
@@ -94,7 +103,9 @@ class ToxicityGuardrail:
         windows = (w for e in self._tokenizer.encode_batch(sentences) for w in (e, *e.overflowing))
         partial = False
         for i, window in enumerate(windows):
-            if i >= _MAX_WINDOWS:
+            if budget is None and score >= THRESHOLD:
+                break
+            if budget is not None and i >= budget:
                 partial = True  # said in the verdict (« analysé en partie »), never silent
                 break
             ids = np.array([window.ids], dtype=np.int64)

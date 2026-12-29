@@ -172,13 +172,20 @@ class RenderedContext:
     seen: int = 0
 
 
+def visible_text(text: str) -> str:
+    """`text` without its private-use characters nor its outer blanks: what the render keeps.
+    S34: a third party's text goes through it before a guardrail reads it, so that what the
+    guardrail reads is what the model gets."""
+    return _PRIVATE_USE.sub("", text).strip()
+
+
 def _neutralize(part: Part, special: re.Pattern[str] | None, lang: str = "fr") -> Part:
     """Step 2: strip outer blanks and private-use chars, break special-token strings. A
     `template` part is a literal of the harness (the reasoning block of `reasoning_wrap`):
     left intact, blanks and special tokens included."""
     if part.kind == SegmentKind.TEMPLATE:
         return part
-    text = _PRIVATE_USE.sub("", part.text).strip()
+    text = visible_text(part.text)
     found: list[str] = []
     while special is not None and (hits := special.findall(text)):
         found += hits

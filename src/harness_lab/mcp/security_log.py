@@ -1,5 +1,6 @@
 """CAP-3: the security journal — every MCP tool call's authorization decision, a
-guardrail's verdict (story 5), a hook's block and the user's answers to H5 (S37), all through
+guardrail's verdict (story 5), a hook's block and the user's answers to H5 (S37), an MCP
+resource read or a prompt fetched at the user's request (S34), all through
 the same `record`, timestamped, never a secret, a call's argument nor a file's excerpt,
 downloadable as CSV. Read by a future « Journal » button (story 9) and the « Sécurité »
 page (story 10); this story only exposes it (`GET /api/security_journal`, `.csv`).
@@ -20,14 +21,17 @@ _KEPT = 500  # a demo's journal, not a production log (shortcut: in memory, lost
 
 # Decisions that count as a refusal or a block, for the barre's red counter (story 9).
 _DENIED = frozenset({"deny", "blocked"})
-# The sources whose `deny` is a refused tool call: the policy, and the user (H5, S37).
-_CALL_SOURCES = frozenset({"mcp_tool", "human"})
+# The sources whose `deny` is a refused call: the policy, the user (H5, S37), and an MCP
+# resource or prompt (S34).
+_CALL_SOURCES = frozenset({"mcp_tool", "human", "mcp_resource", "mcp_prompt"})
 
 
 @dataclass(frozen=True)
 class JournalEntry:
     ts: datetime
-    source: str  # "mcp_tool" | "guardrail" | "hook" | "human" (the answer to H5)
+    # "mcp_tool" | "guardrail" | "hook" | "human" (the answer to H5) | "mcp_resource" |
+    # "mcp_prompt" (S34)
+    source: str
     name: str  # the tool's, guardrail's (`guardrails.pii`) or hook's (`hooks.h1`) name
     decision: str  # "allow" | "allow_once" | "cancelled" | "deny" | "blocked" | "masked" | ...
     reason_text: str
