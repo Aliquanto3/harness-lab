@@ -861,8 +861,9 @@ fichiers que `content/` ; un fichier absent y est lu en français.
 Chaque entrée `[[cloud.models]]` (voir [Modèles cloud](modeles.md#modèles-cloud)) peut
 déclarer ses prix dans `pricing` : prix d'entrée et prix de
 sortie, en dollars par million de tokens, et la date du relevé (`checked`, au format
-AAAA-MM-JJ). Relevés le 2026-09-29 sur les pages officielles : Groq `openai/gpt-oss-120b` et
-Mistral Small 4 à 0,15 $ / 0,60 $, Gemini `gemini-3.5-flash-lite` à 0,30 $ / 2,50 $. Sur le
+AAAA-MM-JJ). Relevés sur les pages officielles : Groq `openai/gpt-oss-120b` à 0,33 $ / 0,71 $
+(2026-12-29), Mistral Small 4 à 0,15 $ / 0,60 $ (2026-12-20), Gemini `gemini-3.5-flash-lite` à
+0,30 $ / 2,50 $ (2026-09-29). Sur le
 plan gratuit de Mistral, le coût réel est nul : le prix affiché est le prix catalogue ; sur un
 plan payant, la consommation est facturée à ce prix. Gemma n'a pas de `pricing` : le modèle est
 gratuit, aucun coût n'est estimé ni affiché (« — »).
@@ -902,8 +903,18 @@ un relancement de HarnessLab le fait (il n'est jamais écrit sur le disque). Les
 sont aussi sur la ligne « Prix » de la carte dépliée d'un modèle, page Modèles. Un modèle
 local n'a pas de coût, et une entrée sans `pricing` non plus.
 
-**Mettre les prix à jour.** Relevez les prix sur la page du fournisseur, puis surchargez l'entrée
-dans `settings.json`, par exemple `{"id": "gemini", "pricing": {"input_usd_per_mtok": 0.3,
+**Mettre les prix à jour.** Page Modèles, « Prix à revérifier (n) » liste les prix relevés il y a
+plus de 60 jours. Pour chacun : « Ouvrir la page de tarifs » (dans votre navigateur), puis « Le prix
+n'a pas changé » ou « Corriger le prix », en dollars par million de tokens, virgule ou point
+acceptés. Le nouveau prix sert dès le prochain appel, au coût affiché comme au plafond de la séance.
+Il est gardé dans `settings.json` (`cloud_prices`), sur ce poste seulement, et un prix plus récent
+livré avec HarnessLab le remplace. Un prix de `cloud_prices` invalide (négatif, nul, texte, date
+future, autre modèle) est ignoré, avec sa raison dans ce même encadré : le prix déclaré sert alors.
+Un prix saisi au moins dix fois plus bas ou plus haut que l'ancien demande une confirmation. Les prix
+corrigés restent dans « Prix corrigés sur ce poste (n) », même quand rien n'est à revérifier :
+« Corriger le prix » ou « Revenir au prix livré ».
+
+Pour un prix qui n'est pas dans cette liste, surchargez l'entrée dans `settings.json`, par exemple `{"id": "gemini", "pricing": {"input_usd_per_mtok": 0.3,
 "output_usd_per_mtok": 2.5, "cache_read_usd_per_mtok": 0.03, "checked": "2027-01-02"}}`, et
 relancez HarnessLab (`cache_read_usd_per_mtok` et `cache_write_usd_per_mtok` sont facultatifs). Le taux de
 conversion se règle dans `[finops] eur_per_usd` (euros pour un dollar, 0,86 par défaut, borné de
