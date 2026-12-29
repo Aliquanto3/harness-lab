@@ -185,3 +185,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 16:03 · S14 · review · passe 1 (Opus) : 2 medium et 1 low corrigés, NeuralTrust rejoué (31/40 fr, 3/120 fausses alertes) ; fusion à la CI verte, puis mesure de Prompt Guard à demander à Anaël · b34777a7
 - 2026-12-29 16:05 · S9 · review · passe 1 (Opus) : 6 medium corrigés (phrases qui disaient plus que la mesure) ; passe 2 ciblée (Sonnet) lancée · 998089ef
 - 2026-12-29 16:05 · S9 · recette · à faire par Anaël : trois formules de sa maquette reformulées pour coller aux mesures ; clarté des pas 2 et 3 ; mots allemands · -
+- 2026-12-29 16:05 · S5 · dev · lancé (Sonnet), empilé sur la branche de S9 · 998089ef
