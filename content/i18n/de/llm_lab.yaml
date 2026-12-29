@@ -156,133 +156,194 @@ stages:
       Für Ihren Text gibt HarnessLab nur die Schätzung daneben an.
   transfo:
     title_text: "Transformation"
-    subtitle_text: "die Zahlen durchlaufen die Schichten (die Rechenstufen) des Modells"
-    tag_text: "Illustrativ · echte Dimensionen"
-    link_text: "der Vektor des letzten Tokens wird mit dem ganzen Vokabular verglichen"
-    steps:
-      embed:
-        title_text: "Embeddings: jede Kennung holt ihre Zeile"
-        text_text: >-
-          Die Embedding-Tabelle hat eine Zeile pro Token des Vokabulars. Die Kennung wählt ihre
-          Zeile: einen im Training gelernten Zahlenvektor, der kodiert, was das Modell über das
-          Token „weiß“, allein, ohne Kontext. Ein Token hat in jedem Satz denselben Vektor.
-      attention:
-        title_text: "Schicht 1 · Attention: die Tokens schauen einander an"
-        text_text: >-
-          Jedes Token schaut die Tokens vor ihm an und nimmt, was es betrifft. Hier schaut
-          {dernier} (das letzte) vor allem auf {cible}: der dickste Strich. Sein Vektor ändert
-          sich: es weiß jetzt, worum es geht.
-      mlp:
-        title_text: "Schicht 1 · MLP: jedes Token durchläuft allein ein breiteres Netz"
-        text_text: >-
-          Das MLP (mehrschichtiges Perzeptron) ist ein kleines neuronales Netz. Der Vektor
-          durchläuft es: er wird breiter (mehr Neuronen),
-          einige Neuronen leuchten auf, dann kehrt er zu seiner Größe zurück. Hier fügt das
-          Modell gelerntes Wissen hinzu. Dasselbe Netz gilt für jedes Token, einzeln.
-      attention_2:
-        title_text: "Schicht 2 · Attention"
-        text_text: >-
-          Dieselbe Operation, mit anderen Gewichten: jede Schicht lernt, nach etwas anderem zu
-          suchen (Grammatik, Bedeutung, das gerade Gesagte…).
-      mlp_2:
-        title_text: "Schicht 2 · MLP"
-        text_text: "Dieselbe Operation, mit einem anderen Netz."
-      skip:
-        title_text: "… und so weiter, Schicht für Schicht"
-        text_text: >-
-          Die Vektoren durchlaufen die {couches} Schichten des Modells, jede mit Attention und
-          danach MLP. Jede Schicht fügt dem Vektor etwas hinzu, ohne zu löschen, was er trug.
-      final:
-        title_text: "Der Vektor des letzten Tokens geht zur Ausgabe"
-        text_text: >-
-          Nur der Vektor des letzten Tokens dient der Vorhersage: er fasst alles Vorherige
-          zusammen. Er wird mit jedem Token des Vokabulars verglichen (Stufe 3).
-    attention_alone_text: >-
-      Jedes Token schaut die Tokens vor ihm an und nimmt, was es betrifft. Hier ist {dernier}
-      allein: es kann nur sich selbst anschauen.
-    skip_unknown_text: >-
-      Die Vektoren durchlaufen alle Schichten des Modells, jede mit Attention und danach MLP.
-      Jede Schicht fügt dem Vektor etwas hinzu, ohne zu löschen, was er trug.
-    moe_mlp_text: >-
-      Hier ist das MLP eine Mischung von Experten: ein Router wählt einige kleine Netze (die
-      Experten) unter vielen, und nur diese rechnen.
-    example_text: "Beispiel: zerlegen Sie einen Text, seine echten Tokens ersetzen diese"
+    subtitle_text: "was jede Schicht (eine Rechenstufe) aus dem Satz macht"
+    tag_text: "Vorab gemessen · nicht live"
+    link_text: "der Steckbrief des letzten Tokens wird mit dem ganzen Vokabular verglichen"
     example_tokens: ["Guten", " Tag", ",", " wie", " geht"]
     example_ids: [64343, 12353, 11, 13368, 4791]
-    labels:
-      tokens_text: "Tokens"
-      ids_text: "Kennungen"
-      vectors_text: "Vektoren"
-      drawn_text: "{n} Zahlen gezeichnet"
-      of_text: "von {dimension}"
-      table_text: "Embedding-Tabelle"
-      table_rows_text: "{vocabulaire} Zeilen × {dimension}"
-      attention_text: >-
-        Gezeichnet: worauf {dernier} schaut, für einen einzigen Attention-Kopf (eine
-        Schicht schaut parallel auf mehrere Arten, eine pro Kopf; in Wirklichkeit: {tetes},
-        jedes Token tut dasselbe).
-      self_text: "{p} sich selbst"
-      mlp_title_text: "MLP · {entree} → {cachee} → {entree} Neuronen"
-      mlp_real_text: "in Wirklichkeit: {mlp}"
-      input_text: "Eingang"
-      output_text: "Ausgang"
-      mlp_note_text: "Für das letzte Token gezeichnet; jedes andere Token durchläuft allein dasselbe Netz."
-      moe_title_text: "Router → 2 aktive Experten"
-      moe_drawn_text: "6 gezeichnet; in Wirklichkeit {actifs} von {experts}"
-      moe_drawn_any_text: "6 gezeichnet; in Wirklichkeit {experts} Experten"
-      expert_text: "Experte {n}"
-      expert_active_text: "Experte {n} · aktiv"
-      moe_note_text: >-
-        Für das letzte Token gezeichnet; für jedes andere Token wählt der Router andere
-        Experten.
-      layers_text: "Schicht 3 … Schicht {couches}: Attention, dann MLP, jedes Mal"
-      layers_unknown_text: "Schicht 3 … letzte Schicht: Attention, dann MLP, jedes Mal"
-      final_text: "zur Ausgabe: mit den {vocabulaire} Tokens des Vokabulars verglichen"
-    panel:
-      facts_title_text: "In Wirklichkeit, für {modele}"
-      width_text: "Vektoren aus {dimension} Zahlen"
-      table_text: "Embedding-Tabelle: {vocabulaire} × {dimension}, also {parametres} gelernte Zahlen"
-      table_only_text: "Embedding-Tabelle: {vocabulaire} × {dimension}"
-      layers_text: "{couches} Schichten, jede: Attention ({tetes}), dann MLP ({mlp})"
-      layers_unknown_text: "jede Schicht: Attention ({tetes}), dann MLP ({mlp})"
-      heads_text: "{tetes} Attention-Köpfe"
-      heads_kv_text: "{tetes} Attention-Köpfe, {kv} K/V (Schlüssel- und Wert-Köpfe, von ihnen geteilt)"
-      mlp_text: "{dimension} → {largeur} → {dimension}"
-      moe_text: "{experts} Experten zu {dimension} → {largeur} → {dimension}, {actifs} aktiv pro Token"
-      moe_any_text: "{experts} Experten zu {dimension} → {largeur} → {dimension}"
-      stack_title_text: "Schichten des Modells"
-      stack_none_text: "noch keine Schicht durchlaufen"
-      stack_now_text: "Schicht {n} von {couches}"
-      stack_hybrid_text: "Schicht {n} von {couches} · voll: volle Attention, gestrichelt: rekurrent"
-      stack_done_text: "{couches} Schichten durchlaufen"
-      stack_unknown_text: "Zahl der Schichten für dieses Modell unbekannt"
-      unknown_text: "Dimensionen für dieses Modell unbekannt: HarnessLab kann sie nicht lesen."
-    note_text:
-      one: >-
-        Die Engine legt weder die Attention-Gewichte noch die verborgenen Zustände offen:
-        {n} Token, 8 Zahlen pro Vektor und eine Handvoll Neuronen zeigen die Form der
-        Rechnung; die Farben sind erfunden, die Zahlen im Feld sind die des Modells.
-      other: >-
-        Die Engine legt weder die Attention-Gewichte noch die verborgenen Zustände offen:
-        {n} Tokens, 8 Zahlen pro Vektor und eine Handvoll Neuronen zeigen die Form der
-        Rechnung; die Farben sind erfunden, die Zahlen im Feld sind die des Modells.
-    banner_title_text: "Vereinfachtes Schema, ungenau für diese Architektur."
-    banner_hybrid_text: >-
-      {modele} ist hybrid: nur eine von {intervalle} Schichten macht volle Attention; die
-      anderen sind rekurrente Schichten (ein Zustand fester Größe), hier als Attention-Schichten
-      gezeichnet.
-    banner_hybrid_any_text: >-
-      {modele} ist hybrid: einige oder alle seiner Schichten sind rekurrente Schichten (ein
-      Zustand fester Größe), hier als Attention-Schichten gezeichnet.
-    banner_moe_text: >-
-      Das MLP von {modele} ist eine Mischung von Experten: für jedes Token wählt ein Router
-      {actifs} von {experts} Experten. Das Schema zeichnet 6 davon, 2 aktiv.
-    banner_moe_any_text: >-
-      Das MLP von {modele} ist eine Mischung von {experts} Experten: für jedes Token wählt ein
-      Router einige davon. Das Schema zeichnet 6 davon, 2 aktiv.
-    unknown_architecture_text: >-
-      Architektur für dieses Modell nicht gelesen: standardmäßig das Schema des dichten
-      Decoder-Transformers (die häufigste Architektur von LLMs).
+    source_text: >-
+      Werte vorab gemessen, am {date}, in {modele}, dem Referenzmodell (Datei {fichier}), an drei
+      festen Sätzen. Hier wird nichts live berechnet, und das aktive Modell ändert daran nichts.
+    other_text_text: >-
+      Der Text von Schritt 1 ist anders: Dieser Schritt behält seinen eigenen Satz, den einzigen,
+      der gemessen wurde.
+    unavailable_text: >-
+      Die Messwerte dieses Schritts können nicht gelesen werden (content/llm_transformation.json).
+      Der Rest der Seite funktioniert.
+    walk_label_text: "Die Schritte der Transformation"
+    country_label_text: "Das Land:"
+    prev_text: "Zurück"
+    next_text: "Weiter: {pas}"
+    restart_text: "Zurück zum ersten Schritt"
+    phrase_label_text: "Satz: {phrase}"
+    sheet_title_text: "Steckbrief von {dernier}: die ersten {n} Zahlen von {largeur}"
+    sheet_label_text: "Auszug aus dem Steckbrief von {dernier}"
+    before_text: "Vorher"
+    after_text: "Nachher"
+    word_text: "{traduction} ({mot})"
+    sheet_word_text: "{mot} ({traduction})"
+    no_space_text: "{mot}, ohne Leerzeichen davor"
+    blank_text: "(leer)"
+    broken_text: "(unvollständiges Zeichen)"
+    city_word_text: "ville (Stadt)"
+    added_text: >-
+      In Wirklichkeit liest das Modell den Steckbrief nur einmal, nach Schicht {couches}: Die
+      Lesungen dazwischen wurden für diese Seite hinzugefügt.
+    fragments_text: "Ein Token ist nicht immer ein ganzes Wort: Manche Zeilen sind Wortanfänge."
+    phrases:
+      france:
+        country_text: "Frankreich"
+        translation_text: "Die Hauptstadt von Frankreich ist die Stadt"
+      italy:
+        country_text: "Italien"
+        translation_text: "Die Hauptstadt von Italien ist die Stadt"
+      spain:
+        country_text: "Spanien"
+        translation_text: "Die Hauptstadt von Spanien ist die Stadt"
+    words:
+      London: "London"
+      Paris: "Paris"
+      Rome: "Rom"
+      Madrid: "Madrid"
+      Florence: "Florenz"
+      Naples: "Neapel"
+      Milan: "Mailand"
+      Barcelona: "Barcelona"
+      France: "Frankreich"
+      Québec: "Québec"
+      city: "Stadt"
+      City: "Stadt"
+      cities: "Städte"
+      town: "Stadt"
+      ciudad: "Stadt"
+      capitals: "Hauptstädte"
+      centre: "Zentrum"
+      Centre: "Zentrum"
+      neighbourhood: "Stadtviertel"
+      Birth: "Geburt"
+      births: "Geburten"
+      redirects: "leitet um"
+      Monday: "Montag"
+      Tuesday: "Dienstag"
+      dog: "Hund"
+      cat: "Katze"
+      king: "König"
+      blue: "blau"
+      bread: "Brot"
+    steps:
+      sheets:
+        name_text: "Steckbriefe"
+        title_text: "Jedes Wortstück wird zu einem Steckbrief"
+        text_text: >-
+          Das Modell arbeitet nicht mit Wörtern, sondern mit Zahlen. Es ersetzt jedes Wortstück
+          (Token) durch einen Steckbrief: eine Liste von {largeur} Zahlen, im Training eingestellt.
+          Eine Zahl allein bedeutet nichts. Wichtig ist, dass verwandte Wörter ähnliche Steckbriefe
+          haben.
+        choose_text: "Ein Wort wählen"
+        question_text: "Welchen Steckbriefen ähnelt der von {mot}?"
+        scale_text: >-
+          1: gleiche Steckbriefe. Um 0: kein Zusammenhang. Gemessen im Modell, das vor allem
+          Englisch kennt.
+        start_text: >-
+          Um den Satz fortzusetzen, liest das Modell nur den letzten Steckbrief, den von {dernier}.
+          Am Anfang sagt er nichts über {pays}: Die richtige Stadt ist so nicht zu finden.
+        read_text: >-
+          Den Steckbrief lesen heißt, ihn mit einer Referenzliste zu vergleichen: einer Zahlenreihe
+          je Token, das das Modell kennt. Je besser ein Token passt, desto wahrscheinlicher wird es
+          geschrieben.
+        need_text: >-
+          {pays} muss also in diesen Steckbrief gelangen. Das ist die Arbeit der {couches}
+          Schichten. Jede tut zwei Dinge: die Wörter davor anschauen, dann aus dem eigenen
+          Steckbrief rechnen.
+      look:
+        name_text: "Schauen"
+        title_text: "Erstens: die anderen Wörter anschauen"
+        text_text: >-
+          Das ist Schicht {couche}. Der Steckbrief von {dernier} holt sich Informationen aus den
+          Steckbriefen der Wörter davor. Je dicker der Strich, desto mehr nimmt er. Hier nimmt er
+          vor allem aus {cible}: {p}.
+        added_text: "Was er genommen hat"
+        addition_text: >-
+          Achten Sie nur auf die Addition: Nichts wird ersetzt, die Schicht fügt dem Steckbrief
+          Zahlen hinzu.
+        before_text: "Vorher gelesen"
+        after_text: "Nach dem Schauen gelesen"
+        change_text: >-
+          Davor lag {avant} vorn, mit {p_avant}. Danach liegt {apres} vorn, mit {p_apres}.
+        note_text: >-
+          Für Neugierige: Die Schicht schaut auf {tetes} Arten zugleich, der Strich zeigt den
+          Durchschnitt. Das allererste Token bekommt allein {p} des Blicks, ein häufiger Effekt, der
+          nichts über den Satz sagt: Es wird weggelassen, in der Zeichnung und in den Prozentwerten.
+          Der Blick von {dernier} auf sich selbst zählt mit, wird aber nicht gezeichnet.
+      compute:
+        name_text: "Rechnen"
+        title_text: "Zweitens: allein rechnen"
+        text_text: >-
+          Immer noch Schicht {couche}. Diesmal schaut {dernier} niemanden an. Eine im Training
+          gelernte Rechnung geht von dem aus, was der Steckbrief schon enthält, und fügt weitere
+          Zahlen hinzu.
+        added_text: "Was die Rechnung hinzufügt"
+        before_text: "Vor der Rechnung gelesen"
+        after_text: "Danach gelesen"
+        changed_text: >-
+          Nach dem Schauen führte der Steckbrief vor allem zu {premier} und {second}. Nach dem
+          Rechnen liegt {reponse} vorn, mit {p}.
+        kept_text: >-
+          Bei {pays} hatte das Schauen schon fast alles erledigt: {reponse} lag mit {p_avant} vorn
+          und bleibt es nach der Rechnung, mit {p_apres}.
+        try_text: "Wählen Sie {autre}, um zu sehen, wie das Rechnen die Antwort ändert."
+        not_final_text: >-
+          Das ist noch nicht die endgültige Antwort: Der Steckbrief ändert sich noch bis Schicht
+          {couches}, und {reponse} endet bei {p}.
+        learned_text: >-
+          Niemand hat diese Antwort ins Programm geschrieben: Sie kommt aus Einstellungen, die im
+          Training gefunden wurden.
+      layers:
+        name_text: "{couches}-mal"
+        title_text: "Derselbe Steckbrief, {couches}-mal ergänzt"
+        text_text: >-
+          Alle Schichten tun diese zwei Dinge, jede mit eigenen Einstellungen. Die gelesene Antwort
+          ändert sich, weil sich der Steckbrief zwischen zwei Lesungen geändert hat. Die Art, ihn zu
+          lesen, bleibt gleich.
+        choose_text: "Wählen Sie eine Schicht, um den Steckbrief dort zu lesen"
+        read_text: "Steckbrief nach Schicht {couche} gelesen"
+        one_text: "Schicht {de}"
+        pair_text: "Schichten {de} und {a}"
+        range_text: "Schichten {de} bis {a}"
+        phases:
+          start_text: >-
+            Der Steckbrief handelt noch vor allem von {dernier} selbst. Gelesen wird {dernier} oder
+            etwas ohne Zusammenhang.
+          words_text: >-
+            Wörter für „Stadt“ tauchen auf, oft auf Englisch. Die Lesung bleibt unsicher.
+          cities_text: >-
+            Namen großer Städte kommen an, aber die richtige liegt noch nicht vorn, sondern {tete}.
+          answer_text: >-
+            Das Land ist im Steckbrief angekommen. {reponse} liegt vorn, am Ausgang mit {p}.
+      hide:
+        name_text: "Der Test"
+        title_text: "Und wenn man ihm ein Wort verbirgt?"
+        text_text: >-
+          {dernier} darf {mot} in einer einzigen Schicht nicht anschauen, dann läuft die Rechnung zu
+          Ende. Jeder Balken zeigt die endgültige Wahrscheinlichkeit von {reponse}, je nach Schicht,
+          in der das Wort verborgen ist.
+        choose_text: "Das verborgene Wort wählen"
+        button_text: "{mot} verbergen"
+        headline_text: >-
+          Endgültige Wahrscheinlichkeit von {reponse}: {p}, wenn nichts verborgen ist, {p_cache},
+          wenn das Wort in Schicht {couche} verborgen ist
+        bar_text: "Verborgen in Schicht {couche}: {p}"
+        nothing_text: "Nichts verborgen"
+        hidden_text: "{mot} in Schicht {couche} verborgen"
+        country_effect_text: >-
+          In Schicht {couche} verborgen, fehlt das Land: {reponse} fällt von {p} auf {p_cache}. In
+          einer anderen Schicht verborgen, bleibt {reponse} zwischen {min} und {max}. In diesem
+          Modell und für diesen Satz zählt das Land also dort am meisten.
+        city_effect_text: >-
+          In jeder Schicht bleibt {reponse} zwischen {min} und {max}, gegenüber {p}, wenn nichts
+          verborgen ist: Keine Schicht ist entscheidend. Das Modell hängt nicht von allen Wörtern
+          gleich stark ab.
+        note_text: "Ein anderer Satz oder ein anderes Modell ergäbe eine andere entscheidende Schicht."
   output:
     title_text: "Ausgabe"
     subtitle_text: "vom Vektor zum nächsten Token"
@@ -631,11 +692,11 @@ primer:
       remember_text: "Das Modell liest keine Buchstaben: es liest Token-Nummern."
     - title_text: "Zahlen durchlaufen das Modell"
       minutes: 5
-      see_text: "Der vereinfachte Weg der Nummern durch die Schichten des Modells."
+      see_text: "Was die Schichten des Modells aus einem Satz machen, vorab in einem kleinen Modell gemessen."
       do_text: >-
-        Klicken Sie unter « Transformation » auf « Nächster Schritt » bis zum Ende oder auf
-        « Alles zeigen ».
-      remember_text: "Jede Schicht verändert die Zahlen. Dieses Schema ist eine Veranschaulichung."
+        Klicken Sie unter « Transformation » auf « Weiter » bis zum letzten Schritt und wechseln
+        Sie dann das Land.
+      remember_text: "Jede Schicht schaut die Wörter davor an und rechnet dann. Die Antwort entsteht nach und nach."
     - title_text: "Das nächste Wort wird gezogen"
       minutes: 8
       see_text: "Die wahrscheinlichsten Wörter nach Ihrem Text, mit ihrer Chance, gezogen zu werden."

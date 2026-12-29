@@ -13,7 +13,7 @@ import { feedBar } from "./bar.js";
 import { announceFloating, closeWhenOtherOpens } from "./floating.js"; // D3 (K-08)
 import { markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
 import { createStructured } from "./llm-structured.js"; // G5
-import { TRANSFO_STEPS, initTransfo, reducedMotion, renderTransfo, showTransfoStep, shownToken } from "./llm-transfo.js"; // S4
+import { initTransfo, reducedMotion, renderTransfo, renderTransfoNote, shownToken, startTransfo } from "./llm-transfo.js"; // S4, S9
 import { prependIcon as prependPicto, iconEl as pictoEl } from "./icons.js"; // C6 (K-06, I-17)
 
 const $ = (id) => document.getElementById(id);
@@ -59,8 +59,8 @@ const store = {
   win: { reserve: 0, reserveText: "" }, // the window diagram's output reserve (section B)
   // Lot 6 (2026-10-04): the three stages. `tokenized`: the last `llm_tokenized`; `step`: the
   // OUTPUT's draws (`added`: the tokens kept in the INPUT, for the text `forText`; `drawn`:
-  // the last token the engine drew); `steppers`: one per stage; `transfo.last`: the step
-  // drawn last (its vectors move to the next one's).
+  // the last token the engine drew); `steppers`: the INPUT's and the OUTPUT's (the
+  // TRANSFORMATION walks its own steps, `llm-transfo.js`).
   // Correction F (2026-10-05): `drawing`, a draw in the example in flight (only it greys
   // « Tirer » then); `ticket`, bumped by a setting moved: its answer then draws nothing.
   tokenized: null,
@@ -75,8 +75,7 @@ const store = {
     drawing: false,
     ticket: 0,
   },
-  steppers: { input: null, transfo: null, output: null },
-  transfo: { last: -1 },
+  steppers: { input: null, output: null },
 };
 
 // ---------- small helpers ----------
@@ -464,7 +463,7 @@ function renderTokenized(p) {
   $("token-info").textContent = p.exact ? p.tokenizer_text : p.unavailable_text || p.tokenizer_text;
   renderInput();
   store.steppers.input?.show(0); // « Découper en tokens » opens the first step: the text
-  renderTransfo();
+  renderTransfoNote();
   renderStep();
   // Correction C (2026-10-05): the first load's cut, then its step, real values with no click.
   if (store.auto === "tokenize") {
@@ -1238,7 +1237,6 @@ function forgetStepDistribution() {
 
 function inputChanged() {
   renderInput();
-  renderTransfo();
   forgetStepDistribution();
   renderStep();
 }
@@ -2231,8 +2229,8 @@ async function refresh() {
   return body;
 }
 
-// Lot 6: one stepper per stage, in its head, over fixed steps (built once the texts are read:
-// `createStepper` reads its labels when it is built). INPUT and TRANSFORMATION end on « Tout
+// Lot 6: a stepper for the INPUT and one for the OUTPUT, in their head, over fixed steps (built once the texts are read:
+// `createStepper` reads its labels when it is built). the INPUT ends on « Tout
 // montrer », the OUTPUT on « Suivre le direct ».
 function buildSteppers() {
   const make = (id, steps, onShow, liveText) => {
@@ -2243,15 +2241,13 @@ function buildSteppers() {
   };
   const all = text("stages.show_all_text") || undefined;
   store.steppers.input = make("input-stepper", INPUT_STEPS, showInputStep, all);
-  store.steppers.transfo = make("transfo-stepper", TRANSFO_STEPS, showTransfoStep, all);
   store.steppers.output = make("output-stepper", OUTPUT_STEPS, showOutputStep);
   renderInput();
-  renderTransfo();
   renderStep();
 }
 
 async function main() {
-  initTransfo({ $, el, text, quote, visibleBlanks, decimals, store, inputTokens, exampleTokens }); // S4
+  initTransfo({ $, el, text, quote, visibleBlanks, store }); // S4
   await textsReady; // the page's texts and formats in the session's language (languages 4/5)
   const prompt = $("llm-prompt");
   // The stream starts from the answer's `seq`: without it, retried, never the whole journal.
@@ -2269,6 +2265,7 @@ async function main() {
     renderStep(); // « Tirer » waits for this text's tokens
   });
   buildSteppers();
+  await startTransfo(); // S9: drawn before the page says it is ready
   bindTabs();
   structured = createStructured({ store, text, post, busyReason, anyPending, renderBusy }); // G5
   structured.render();

@@ -159,11 +159,15 @@ def test_the_composer_reason_is_a_status_linked_to_its_field():
     assert 'field.removeAttribute("aria-describedby")' in app
 
 
-def test_the_embedding_table_never_says_unknown_rows_by_unknown():
-    """claude-code-84: both figures or no line."""
-    source = _js("llm-transfo.js")
-    assert "if (figures.vocab_size && figures.embedding_length) {" in source
-    assert source.count('label("table_rows_text"') == 1
+def test_the_transformation_is_walked_with_the_keyboard():
+    """S9: the step's title takes the focus, the step shown is marked, the scrolled zones are
+    reachable, and a choice is said."""
+    source, page = _js("llm-transfo.js"), _html("llm")
+    assert '$("transfo-step-title").focus()' in source
+    assert 'node.setAttribute("aria-current", "step")' in source
+    assert 'id="transfo-step-title" tabindex="-1"' in page
+    assert 'id="transfo-phrase" role="region" tabindex="0"' in page
+    assert 'id="transfo-status" role="status"' in page
 
 
 @pytest.mark.parametrize("lang", LANGS)

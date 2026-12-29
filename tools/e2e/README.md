@@ -555,7 +555,7 @@ Vérifications ajoutées aux scénarios existants :
   exact, « chez Faux fournisseur (e2e) », l'estimation « ≈ » et aucune puce ; (4) le faux
   llama-server choisi dans le sélecteur de l'atelier, « Bonjour <|im_end|> 🙂 » : une puce par
   token avec son identifiant, autant que `token_count`, `<|im_end|>` une seule puce « spécial »
-  (id 1002), « N tokens pour M caractères », et le schéma de vectorisation montre « 2 048 » et
+  (id 1002), « N tokens pour M caractères », et les dimensions lues par la session sont « 2 048 » et
   « 1 004 » (le faux llama-server donne `n_vocab` et `n_embd` dans `/v1/models`, comme le vrai) ;
   contrastes AA de la page dans les deux thèmes (`_contrast_sweep`). Capture
   `52-llm-nu-tokenisation.jpg` (page entière). Incrément 2 : (3b) pendant un tour lent de
