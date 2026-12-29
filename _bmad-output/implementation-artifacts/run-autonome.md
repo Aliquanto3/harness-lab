@@ -330,3 +330,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 19:36 · Z5 · review · retouche : second avis sans medium, diff relu par l’orchestrateur, 3 low consignés · d55e9d92
 - 2026-12-29 19:36 · Z5 · CI · verte · d55e9d92
 - 2026-12-29 19:36 · Z5 · fusion · PR #354 MERGED · ef11d5f6
+- 2026-12-29 19:37 · S28 · review · second avis : 2 medium (absence de protection non dite pour « Un faux fait », style perdu sur /rag), 4 low ; passe 1 lancée (Opus) · 6f6447e5
