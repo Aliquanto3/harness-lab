@@ -26427,6 +26427,8 @@ _DETAIL_PAGE = """<!doctype html>
 </head><body>
 <p><button id="opener">Ouvrir</button> <button id="hinted">Avec résumé</button></p>
 <p id="below">Sous le déclencheur</p>
+<div style="height: 1500px"></div>
+<p><button id="far">Plus bas, avec résumé</button></p>
 <script type="module">
   import { ready } from '/static/i18n.js';
   import * as drawer from '/static/detail-drawer.js';
@@ -26452,9 +26454,10 @@ _DETAIL_PAGE = """<!doctype html>
     id, title: `Élément ${id}`, summary: `Résumé ${id}.`, content: content(id),
   }));
   drawer.bindSummary(document.getElementById('hinted'), 'Ce que fait cet élément.');
+  drawer.bindSummary(document.getElementById('far'), 'Résumé plus bas.');
   document.getElementById('opener').addEventListener('click', (event) =>
     drawer.openDetail(items, 1, event.currentTarget));
-  window.lab = { state, drawer, announceFloating };
+  window.lab = { state, drawer, items, announceFloating };
 </script></body></html>"""
 
 
@@ -26473,9 +26476,52 @@ def s_detail_drawer(r: Run) -> None:
         _detail_drawer_keys(r, page)
         _detail_drawer_summary(r, page)
         _detail_drawer_redraw(r, page)
+        for early in (True, False):
+            _detail_drawer_under_menus(r, page, early)
         r.check(not errors, "aucune erreur de page", "; ".join(errors)[:300])
     finally:
         page.close()
+
+
+def _detail_drawer_under_menus(r: Run, page: Page, early: bool) -> None:
+    """Review of S16: on the main screen, Escape closes the menu open over the drawer, then the
+    drawer, whether the module was loaded before the page's own scripts or after them."""
+    order = "module chargé avant la page" if early else "module chargé après la page"
+    module = '<script type="module" src="/static/detail-drawer.js"></script>'
+    url = f"{r.stack.app_url}/"
+
+    def inject(route) -> None:  # noqa: ANN001
+        response = route.fetch()
+        route.fulfill(response=response, body=response.text().replace("<head>", f"<head>{module}"))
+
+    if early:
+        page.route(url, inject)
+    try:
+        page.goto(url)
+        expect(page.locator("#window-toggle")).to_be_visible(timeout=10_000)
+        expect(page.locator(".brick-card").first).to_be_visible(timeout=10_000)
+        page.evaluate(
+            "async () => { window.detail = await import('/static/detail-drawer.js');"
+            " window.detail.openDetail([{ id: 'a', title: 'A' }], 0,"
+            " document.getElementById('glossary-toggle')); }"
+        )
+        drawer = page.locator("#detail-drawer")
+        for toggle, panel in _FLOATING_PANELS.items():
+            page.locator(toggle).evaluate("e => e.click()")
+            expect(page.locator(panel)).to_be_visible(timeout=5000)
+            page.keyboard.press("Escape")
+            r.check(
+                page.locator(panel).is_hidden() and drawer.is_visible(),
+                f"{panel} ouvert par-dessus : Échap le ferme, le tiroir reste ({order})",
+            )
+        page.keyboard.press("Escape")
+        r.check(
+            drawer.is_hidden() and _active_id(page) == "glossary-toggle",
+            f"Échap suivant : le tiroir se ferme et rend le focus ({order})",
+        )
+    finally:
+        if early:
+            page.unroute(url, inject)
 
 
 def _detail_drawer_keys(r: Run, page: Page) -> None:
@@ -26521,8 +26567,16 @@ def _detail_drawer_keys(r: Run, page: Page) -> None:
     page.evaluate("() => window.lab.announceFloating('more-menu')")
     r.check(drawer.is_visible(), "un autre panneau (menu, glossaire) ne ferme pas le tiroir")
     page.evaluate("() => window.lab.announceFloating('drawer')")
-    expect(drawer).to_be_hidden()
-    r.check(True, "edit-drawer ou memory-drawer qui s'ouvre ferme le tiroir")
+    r.check(drawer.is_hidden(), "edit-drawer ou memory-drawer qui s'ouvre ferme le tiroir")
+    page.click("#opener")
+    page.focus("#field-deux")
+    page.evaluate("() => window.lab.drawer.openDetail(window.lab.items, 0)")
+    page.keyboard.press("Escape")
+    r.check(
+        _active_id(page) == "opener",
+        "rouvert depuis son contenu, le tiroir rend le focus au premier déclencheur",
+        _active_id(page),
+    )
 
 
 def _detail_drawer_summary(r: Run, page: Page) -> None:
@@ -26549,6 +26603,23 @@ def _detail_drawer_summary(r: Run, page: Page) -> None:
         page.evaluate("() => document.activeElement.id") == "hinted",
         "Échap ferme le résumé, le focus reste",
     )
+    page.keyboard.press("Tab")
+    page.wait_for_function("() => window.scrollY > 0")
+    page.wait_for_timeout(300)  # the scroll events are dispatched
+    far = page.locator("#far").bounding_box()
+    shown = tip.bounding_box() if tip.is_visible() else None
+    r.check(
+        tip.is_visible()
+        and tip.inner_text() == "Résumé plus bas."
+        and shown is not None
+        and abs(shown["x"] - far["x"] - far["width"] - 8) < 2  # left column: at its right
+        and shown["y"] < far["y"] + far["height"]
+        and far["y"] < shown["y"] + shown["height"] <= 720,
+        "au clavier, un élément hors de l'écran : la page défile et le résumé reste à côté",
+        f"{shown} / {far}",
+    )
+    page.keyboard.press("Escape")
+    page.evaluate("() => window.scrollTo(0, 0)")
 
 
 def _detail_drawer_redraw(r: Run, page: Page) -> None:

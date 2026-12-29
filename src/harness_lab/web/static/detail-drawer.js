@@ -179,8 +179,12 @@ export function openDetail(items, at, from = document.activeElement) {
   if (!list.length) return;
   if (!panel) build();
   index = Math.min(Math.max(at, 0), list.length - 1);
-  opener = from;
-  openerKey = { id: from?.id, focusKey: from?.dataset?.focusKey };
+  // Called from the drawer itself (a link to another item): the page's opener stays the one to
+  // give the focus back to, the caller goes with the content.
+  if (!isOpen() || !panel.contains(from)) {
+    opener = from;
+    openerKey = { id: from?.id, focusKey: from?.dataset?.focusKey };
+  }
   hideSummary();
   announceFloating("detail-drawer");
   parts.prev.setAttribute("aria-label", t("common.detail_drawer.prev"));
@@ -258,8 +262,12 @@ function showSummary(element) {
   tip.hidden = false;
   tipFor = element;
   gone.observe(document.body, { childList: true, subtree: true });
+  placeSummary();
+}
+
+function placeSummary() {
   // Over the page (fixed): beside an element of the left column, else under it, else above.
-  const box = element.getBoundingClientRect();
+  const box = tipFor.getBoundingClientRect();
   const { offsetWidth: width, offsetHeight: height } = tip;
   const beside = box.left < innerWidth / 4 && box.right + 8 + width <= innerWidth - 8;
   const left = beside ? box.right + 8 : Math.max(8, Math.min(box.left, innerWidth - width - 8));
@@ -290,6 +298,14 @@ export function bindSummary(element, text) {
 
 // ---------- the page's keys ----------
 
+// What may open over the drawer and closes by its own Escape, first. A `manual` popover (« ⋯ »,
+// the quizzes) is not here: it stops the key itself when the focus is inside.
+const OVER =
+  "dialog[open], .glossary-panel:not([hidden]), .display-menu-panel:not([hidden]), " +
+  ".bar-flyout:not([hidden]), .pane-menu-list:not([hidden]), .window-panel:not([hidden]), " +
+  '.candidates-popover:not([hidden]), [popover=""]:popover-open, [popover="auto"]:popover-open';
+let covered = false; // read before any other listener closes it, whatever the import order
+
 // Listens from the module's load, so before the pages' own Escape chains, which skip a key
 // already handled (`defaultPrevented`).
 function onKey(event) {
@@ -300,8 +316,7 @@ function onKey(event) {
       hideSummary();
       return;
     }
-    // A dialog or the glossary, over the drawer, closes first.
-    if (!isOpen() || document.querySelector("dialog[open], .glossary-panel:not([hidden])")) return;
+    if (!isOpen() || covered) return;
     event.preventDefault();
     closeDetail();
     return;
@@ -314,9 +329,24 @@ function onKey(event) {
   move(event.key === "ArrowLeft" ? -1 : 1);
 }
 
+addEventListener(
+  "keydown",
+  (event) => {
+    if (event.key === "Escape") covered = isOpen() && document.querySelector(OVER) !== null;
+  },
+  true,
+);
 document.addEventListener("keydown", onKey);
 addEventListener("resize", hideSummary);
-document.addEventListener("scroll", hideSummary, true);
+// Tab scrolls the element it reaches into view: its summary follows it. Any other scroll hides it.
+document.addEventListener(
+  "scroll",
+  () => {
+    if (tipFor?.contains(document.activeElement) && document.activeElement.matches(":focus-visible")) placeSummary();
+    else hideSummary();
+  },
+  true,
+);
 closeWhenOtherOpens("detail-drawer", (opened) => {
   if (opened === "drawer") closeDetail({ returnFocus: false });
 });

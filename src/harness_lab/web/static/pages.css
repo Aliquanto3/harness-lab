@@ -2578,7 +2578,7 @@ body.stage-mode .right .pane-hide {
   top: calc(var(--spacing-top-bar-height) + var(--spacing-2));
   right: var(--spacing-3);
   bottom: var(--spacing-3);
-  z-index: 43; /* over the detail drawer, whose texts cite it (S16) */
+  z-index: 20;
   display: flex;
   flex-direction: column;
   gap: var(--spacing-2);
@@ -3345,6 +3345,11 @@ main#main-content:focus {
 .trifecta-band .trifecta-sides { grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
 
 /* ---------- S16: the detail drawer and the hover summary (detail-drawer.js) ---------- */
+/* Over the open drawer, whose texts cite it; at its usual level otherwise (under « Annuler »). */
+body:has(> .detail-drawer:not([hidden])) > .glossary-panel {
+  z-index: 43;
+}
+
 .detail-drawer {
   position: fixed;
   inset: 0 0 0 auto;

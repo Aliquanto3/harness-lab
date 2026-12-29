@@ -2,7 +2,8 @@
 //
 // - One at a time: a panel that opens calls `announceFloating(id)`; every other panel, having
 //   asked `closeWhenOtherOpens(id, close)`, closes itself (without taking the focus back: the
-//   user is already elsewhere; `close` is given the id that opened). A panel's own Escape and its focus return stay its own.
+//   user is already elsewhere; `close` is given the id that opened). A panel's own Escape and
+//   its focus return stay its own.
 // - `trapTab(event, container)`: Tab and Maj+Tab turn round inside `container` (a drawer or a
 //   panel that says `aria-modal` or that holds the focus), never out to the page behind.
 
