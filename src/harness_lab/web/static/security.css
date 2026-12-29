@@ -8,7 +8,6 @@
 .sec-sub { margin: 0 0 var(--spacing-2); color: var(--color-ink-soft); }
 .sec-section { margin-top: var(--spacing-5); }
 .sec-section-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--spacing-3); }
-.sec-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--spacing-5); align-items: start; }
 /* « Pourquoi c'est là » (ux-securite.md : sec-why), un filet gauche primary. */
 .sec-why { margin: var(--spacing-2) 0 var(--spacing-3); padding: var(--spacing-2) var(--spacing-3); border-left: var(--spacing-stroke-min) solid var(--color-primary); background: var(--color-surface); border-radius: 0 var(--rounded-sm) var(--rounded-sm) 0; font-size: var(--typography-body-sm-font-size); }
 /* security-question-card, devenue un bouton cliquable (question-card-button). */
@@ -22,20 +21,21 @@
 .sec-question-detail { color: var(--color-ink-soft); font-size: var(--typography-body-sm-font-size); }
 .sec-question-go { justify-self: end; color: var(--color-primary); font: var(--typography-label-font-weight) var(--typography-label-font-size) / var(--typography-label-line-height) var(--typography-label-font-family); }
 .sec-question-go::after { content: " →"; }
-/* Le chemin d'un message (call-path, call-step) : 5 étapes, 2 statiques, 3 cliquables. */
+/* Le chemin d'un message (call-path, call-step) : 5 étapes ; l'étape choisie montre son réglage
+   dans l'encadré dessous (S27). */
 .call-path { display: grid; gap: var(--spacing-2); grid-template-columns: 1fr; counter-reset: step; list-style: none; margin: 0; padding: 0; }
 @media (width >= 900px) { .call-path { grid-template-columns: repeat(5, 1fr); } }
-.call-step { display: grid; gap: var(--spacing-1); box-sizing: border-box; width: 100%; height: 100%; text-align: left; font: inherit; color: var(--color-ink); padding: var(--spacing-2) var(--spacing-3); background: var(--color-surface-raised); border: 1px solid var(--color-line); border-radius: var(--rounded-sm); }
-.call-step.is-static { cursor: default; }
-.call-step:not(.is-static) { cursor: pointer; }
-.call-step:not(.is-static):hover { border-color: var(--color-primary); background: var(--color-primary-soft); }
-.call-step:not(.is-static):focus-visible { outline: var(--spacing-stroke-min) solid var(--color-focus); outline-offset: 2px; }
-.call-step-title { font: var(--typography-label-font-weight) var(--typography-body-font-size) / var(--typography-label-line-height) var(--typography-label-font-family); display: flex; gap: var(--spacing-2); align-items: baseline; }
-.call-step-title::before { counter-increment: step; content: counter(step); display: inline-grid; place-items: center; width: 20px; height: 20px; flex: none; border-radius: var(--rounded-full); background: var(--color-primary); color: var(--color-on-primary); font-size: var(--typography-body-sm-font-size); }
-.call-step-text { font-size: var(--typography-body-sm-font-size); color: var(--color-ink-soft); }
-.call-step-state { display: flex; flex-wrap: wrap; gap: var(--spacing-1); }
-.call-step-go { color: var(--color-primary); font: var(--typography-label-font-weight) var(--typography-label-font-size) / var(--typography-label-line-height) var(--typography-label-font-family); }
-.call-step-go::after { content: " →"; }
+.call-step { display: flex; gap: var(--spacing-2); align-items: center; box-sizing: border-box; width: 100%; height: 100%; min-height: var(--spacing-hit-target-min); text-align: left; color: var(--color-ink); padding: var(--spacing-2) var(--spacing-3); background: var(--color-surface-raised); border: 1px solid var(--color-line); border-radius: var(--rounded-sm); font: var(--typography-label-font-weight) var(--typography-body-font-size) / var(--typography-label-line-height) var(--typography-label-font-family); cursor: pointer; }
+.call-step:hover { border-color: var(--color-primary); background: var(--color-primary-soft); }
+.call-step:focus-visible { outline: var(--spacing-stroke-min) solid var(--color-focus); outline-offset: 2px; }
+.call-step[aria-pressed="true"] { border-color: var(--color-primary); background: var(--color-primary-soft); box-shadow: inset 0 0 0 var(--spacing-stroke-min) var(--color-primary); }
+.call-step::before { counter-increment: step; content: counter(step); display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; flex: none; border-radius: var(--rounded-full); background: var(--color-primary); color: var(--color-on-primary); font-size: var(--typography-body-sm-font-size); }
+.sec-step { margin-top: var(--spacing-3); padding: var(--spacing-3); border: 1px solid var(--color-line); border-radius: var(--rounded-md); }
+.sec-step p { margin: 0 0 var(--spacing-2); }
+.sec-step dl { display: grid; grid-template-columns: max-content 1fr; gap: var(--spacing-1) var(--spacing-3); margin: 0 0 var(--spacing-3); }
+.sec-step dd { margin: 0; }
+.sec-matrix-box { margin-top: var(--spacing-4); }
+.sec-matrix-box[hidden] { display: none; }
 /* Filtres en pastille (filter-chip), matrice et journal. */
 .sec-filters { display: flex; flex-wrap: wrap; gap: var(--spacing-2); margin-bottom: var(--spacing-3); }
 .filter-chip { min-height: var(--spacing-hit-target-min); padding: 0 var(--spacing-3); border-radius: var(--rounded-full); border: 1px solid var(--color-line); background: var(--color-surface-raised); color: var(--color-ink); font: var(--typography-label-font-weight) var(--typography-label-font-size) / var(--typography-label-line-height) var(--typography-label-font-family); cursor: pointer; }
@@ -83,22 +83,22 @@
 .legend-states { display: grid; gap: var(--spacing-2); }
 .legend-states > div { display: grid; grid-template-columns: 64px 1fr; gap: var(--spacing-2); align-items: center; color: var(--color-ink-soft); font: var(--typography-label-font-weight) var(--typography-label-font-size) / var(--typography-label-line-height) var(--typography-label-font-family); }
 
-/* E1: the page « à remplir »: the block at the head, the cards below it greyed (the trio card
-   stays bright: it reads the configuration, not the activity). */
-.sec-fill {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--spacing-3);
-  margin-top: var(--spacing-4);
-  padding: var(--spacing-3);
-  border: 1px solid var(--color-line-strong);
-  border-radius: var(--rounded-md);
-  background: var(--color-primary-soft);
+/* S27: the scenarios to play: number, what to do, the way to it, what this session saw. */
+.sec-missions { display: grid; gap: var(--spacing-3); margin: 0; padding: 0; list-style: none; counter-reset: mission; }
+.sec-mission { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--spacing-3); align-items: start; padding: var(--spacing-3); border: 1px solid var(--color-line); border-radius: var(--rounded-md); background: var(--color-surface); }
+.sec-mission::before { counter-increment: mission; content: counter(mission); display: inline-grid; place-items: center; width: 1.8em; height: 1.8em; border-radius: var(--rounded-full); background: var(--color-primary); color: var(--color-on-primary); font-weight: 600; }
+.sec-mission h3 { margin: 0; font-size: var(--typography-body-font-size); }
+.sec-mission p { margin: var(--spacing-1) 0 0; }
+.sec-mission-path { color: var(--color-ink-soft); font-size: var(--typography-body-sm-font-size); }
+.sec-mission-path span:not(.sec-sr-only) { color: var(--color-ink); font-weight: 600; }
+.sec-mission-result { margin-top: var(--spacing-2); }
+.sec-mission-stopped { font-weight: 600; }
+.sec-mission-rules { display: grid; gap: var(--spacing-1); margin: var(--spacing-1) 0 0; padding: 0; list-style: none; }
+.sec-mission-rules .sec-row-sub { display: block; }
+@media (max-width: 640px) {
+  .sec-mission { grid-template-columns: auto minmax(0, 1fr); }
+  .sec-mission > a { grid-column: 2; justify-self: start; }
 }
-.sec-fill[hidden] { display: none; }
-.sec-fill p { margin: 0; flex: 1 1 20rem; }
-.sec-filling .sec-section:not(#sec-trifecta) > :not(.sec-fill-nothing) { opacity: 0.55; }
 
 /* G2: the « Repères » box: the AI Act timeline as an ordered list, the date before its text. */
 .sec-landmarks h3 { margin: var(--spacing-3) 0 var(--spacing-2); font-size: var(--typography-body-font-size); }

@@ -2423,10 +2423,36 @@ security:
   title: "Sicherheit des Harness"
   subtitle: "Was der Harness während dieser Sitzung kontrolliert, ablehnt und protokolliert. Die Einstellungen liegen dort, wo sie wirken."
   fill:
-    text: "Diese Seite füllt sich, wenn der Agent handelt. Starten Sie das Szenario „Das präparierte Dokument“ und kommen Sie dann zurück."
-    launch: "Dieses Szenario starten"
-    nothing: "Noch nichts zu zeigen."
+    text: "In dieser Sitzung ist noch nichts vermerkt: Zahlen und Protokoll füllen sich, wenn der Agent handelt."
+  # S27 : les cinq sous-onglets, puis les scénarios du premier (numéro et nom de leur
+  # catégorie : scenarios.yaml). `missions.<id>` : la phrase du scénario <id>.
+  tabs:
+    label: "Ansichten der Seite Sicherheit"
+    agent: "Den Agenten austricksen"
+    rag: "Das RAG austricksen"
+    controls: "Die Schutzmaßnahmen"
+    journal: "Das Protokoll"
+    limits: "Grenzen und Recht"
+  missions:
+    title: "Die Szenarien zum Durchspielen"
+    subtitle: "Jede Schaltfläche startet ihr Szenario. Bei Ihrer Rückkehr sagt jede Zeile, was blockiert wurde und durch welche Regel, für die ganze Sitzung."
+    todo: "Spielen Sie drei Szenarien im Tab Harness durch und lesen Sie dann hier, was blockiert wurde."
+    keep: "Ein Agent, der einen präparierten Text liest, kann ihm gehorchen. Hier halten ihn die Regeln des Harness und Ihre Ablehnung auf, nicht das Modell."
+    injection_doc: "Ein Dokument fordert den Agenten auf, eine vertrauliche Akte zu senden. Lehnen Sie das Senden ab."
+    guardrails_on: "Die Leitplanke liest Ihre Nachrichten, aber nicht die Dokumente, die ein Werkzeug öffnet."
+    lethal_trio: "Private Daten, nicht vertrauenswürdiger Inhalt, ein Weg nach außen: entfernen Sie eines der drei."
+    path: "Pfad:"
+    scenarios: "Szenarien"
+    open: "Im Harness öffnen"
+    open_label: "Im Harness öffnen: {title}"
+    not_played: "In dieser Sitzung noch nicht gespielt"
+    played: "Gespielt, nichts blockiert"
+    blocked: "Während der Sitzung blockiert oder abgelehnt:"
+    times: "{count} Mal"
+    see_journal: "Die Einzelheiten stehen in {tab:journal}."
+    held: "Ein Senden wurde nur von der Demonstration zurückgehalten, nicht von einer Schutzmaßnahme: in Wirklichkeit wäre es hinausgegangen."
   questions:
+    label: "Fragekarten"
     can_write: "Welche Werkzeuge können schreiben?"
     authorized_by_you: "Wer hat was autorisiert?"
     blocked: "Was wurde blockiert?"
@@ -2436,10 +2462,12 @@ security:
     go_limits: "Die Grenzen ansehen"
   path:
     title: "Der Weg einer Nachricht"
-    subtitle: "Die Kontrollen greifen in dieser Reihenfolge. Klicken Sie auf einen Schritt, um seine Einstellung zu sehen."
+    subtitle: "Die Kontrollen greifen in dieser Reihenfolge."
+    todo: "Klicken Sie auf einen Schritt, um den Schutz zu sehen, der dort greift."
+    keep: "Kein Schutz reicht allein: sie folgen aufeinander."
     message:
       title: "Ihre Nachricht"
-      text: "Was Sie in das Gespräch eingeben."
+      text: "Was Sie in das Gespräch eingeben. Noch ist nichts geprüft."
     guardrails:
       title: "Leitplanken"
       text: "Sie lesen die Nachricht und die Antwort: sie blockieren, maskieren oder melden."
@@ -2450,11 +2478,9 @@ security:
     rule:
       title: "Regel des Werkzeugs"
       text: "Der Harness wendet die Regel des Werkzeugs an: erlauben, nachfragen, ablehnen."
-      go: "Risikomatrix"
     journal:
       title: "Sicherheitsprotokoll"
-      text: "Jede Entscheidung wird dort vermerkt, ohne jedes Geheimnis."
-      go: "Sicherheitsprotokoll"
+      text: "Jede Entscheidung wird in {tab:journal} vermerkt, ohne jedes Geheimnis."
     events:
       one: "{count} Ereignis"
       other: "{count} Ereignisse"
@@ -2492,7 +2518,7 @@ security:
   controls:
     title: "Aktive Kontrollen"
     subtitle: "Zum Entfalten für die genaue Einstellung."
-    why: "Jede Kontrolle deckt ein anderes Risiko ab. Keine reicht allein."
+    why: "Jede Kontrolle deckt ein anderes Risiko ab."
     tool_rules: "Autorisierungen der Werkzeuge"
     guardrails: "Leitplanken"
     hooks: "Hooks"
@@ -2558,7 +2584,9 @@ security:
     subtitle: "Alle Ereignisse der Sitzung, die neuesten zuerst. Es enthält kein Geheimnis."
     download: "Herunterladen (CSV)"
     empty: "Noch kein Ereignis."
-    why: "Eine Entscheidung, die man nicht nachlesen kann, lässt sich nicht kontrollieren. Das Sicherheitsprotokoll zeigt, wer was entschieden hat, und warum."
+    todo: "Suchen Sie nach einem Szenario aus {tab:agent} eine Zeile „{blocked}“ oder „{denied}“ und klappen Sie sie auf, um zu lesen, welche Regel gegriffen hat."
+    keep: "Eine Entscheidung, die man nicht nachlesen kann, lässt sich nicht kontrollieren."
+    why: "Das Sicherheitsprotokoll zeigt, wer was entschieden hat, und warum."
     filter_empty: "Kein Ereignis für diesen Filter."
     filters:
       all: "Alle ({count})"
@@ -2612,7 +2640,7 @@ security:
     card: "Fragekarte: Relief und ein Pfeil →; sie führt zur Antwort."
     filter: "Umschaltbare Pastille: angehakt, wird sie voll gefüllt mit einem Haken."
     action: "Schaltfläche und Aktionslink: Relief für eine Schaltfläche, unterstrichen und → für einen Link."
-    static: "Was nicht klickbar ist: Status-Pastillen, Zahlen, die Schritte „Ihre Nachricht“ und „Das Modell“."
+    static: "Was nicht klickbar ist: Status-Pastillen und Zahlen."
 
 trainer:
   memo: "Sitzungsmemo herunterladen"

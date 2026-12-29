@@ -56,9 +56,13 @@ class SecurityJournal:
         self._hook_blocked = 0
         self._total = 0
         # S37: what this session saw in each scenario, in memory only: the scenarios played,
-        # and the refusals of each by `(source, name, decision)`, in order of first arrival.
+        # and the refusals of each by `(source, name, decision)`, in order of first arrival:
+        # how many, and the last one's reason (S27).
         self._played: set[str] = set()
-        self._scenario_blocks: dict[str, dict[tuple[str, str, str], int]] = {}
+        # S27: the scenarios where the demonstration itself held a send that nothing else
+        # stopped: no protection, so never among the refusals.
+        self._held: set[str] = set()
+        self._scenario_blocks: dict[str, dict[tuple[str, str, str], tuple[int, str]]] = {}
 
     def record(
         self,
@@ -86,7 +90,7 @@ class SecurityJournal:
                 if scenario is not None:
                     blocks = self._scenario_blocks.setdefault(scenario, {})
                     key = (source, name, decision)
-                    blocks[key] = blocks.get(key, 0) + 1
+                    blocks[key] = (blocks.get(key, (0, ""))[0] + 1, reason_text)
             if decision == "allow_once":
                 self._allow_once += 1
             if source in _CALL_SOURCES and decision == "deny":
@@ -102,15 +106,31 @@ class SecurityJournal:
         with self._lock:
             self._played.add(scenario)
 
+    def mark_held(self, scenario: str) -> None:
+        """S27: only the demonstration kept a send of `scenario` from leaving."""
+        with self._lock:
+            self._held.add(scenario)
+
+    def scenario_held(self, scenario: str) -> bool:
+        with self._lock:
+            return scenario in self._held
+
     def scenario_result(self, scenario: str) -> tuple[str, list[dict[str, Any]]]:
         """S37: `not_played`, `played` (nothing blocked) or `blocked`, and in this last case
-        what blocked, `{source, name, decision, count}`, in order of first arrival. Never read
-        from the entries (a 500-entry window) nor from `audit.log` (it outlives the session)."""
+        what blocked, `{source, name, decision, count, reason_text}` (the last one's reason),
+        in order of first arrival. Never read from the entries (a 500-entry
+        window) nor from `audit.log` (it outlives the session)."""
         with self._lock:
             blocks = self._scenario_blocks.get(scenario, {})
             rules = [
-                {"source": source, "name": name, "decision": decision, "count": count}
-                for (source, name, decision), count in blocks.items()
+                {
+                    "source": source,
+                    "name": name,
+                    "decision": decision,
+                    "count": count,
+                    "reason_text": reason_text,
+                }
+                for (source, name, decision), (count, reason_text) in blocks.items()
             ]
             if rules:
                 return "blocked", rules
