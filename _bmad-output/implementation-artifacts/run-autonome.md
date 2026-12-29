@@ -212,3 +212,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-29 16:26 · S32 · CI · verte · 2ff21ddb
 - 2026-12-29 16:26 · S32 · fusion · PR #338 MERGED · 6cb041f2
 - 2026-12-29 16:27 · S32 · fusion · MERGED vérifié, débloque S33 (Opus) à la prochaine place libre · 6cb041f2
+- 2026-12-29 16:32 · S9 · CI · verte · 998089ef
