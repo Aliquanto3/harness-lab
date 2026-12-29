@@ -301,10 +301,37 @@ params:
 # Lot 5a: the lines of the sequence. The technical name is the same in the three languages;
 # the action and the explanation are in the page's language. Without `explain_text`, the
 # focus takes its pipeline stage's.
+# S36 : la ligne « où en est la chaîne », au-dessus des vues.
+progress:
+  ready_text: "Ready: {total} steps"
+  ready_note_text: "The total is known from the start and does not change during a run."
+  starting_text: "Running: {total} steps"
+  running_text: "Step {n} of {total}, running: {step}"
+  between_text: "Step {n} of {total} passed: {step}"
+  done_text: "Finished: {done} of {total} steps"
+  done_note_text: "The answer is shown below."
+  skipped_text: "Not run: {steps}."
+  failed_text: "Failed at step {n} of {total}: {step}. {reason}"
+  stopped_text: "Stopped at step {n} of {total}: {step}. {reason}"
+  stopped_reason_text: "You stopped the run."
+  continued_text: "The chain went on without this step."
+  interrupted_text: "Run cut short after step {n} of {total}: {step}, with no reason given."
+  interrupted_in_text: "Run cut short during step {n} of {total}: {step}, with no reason given."
+  interrupted_early_text: "Run cut short before the first of the {total} steps, with no reason given."
+  loading_text: "This step takes longer: the model “{model}” has to be loaded into memory first."
+  rounds_text: "This step repeats: pass {done}, {total} at most."
+  redo_text: "The chain is doing “{step}” again: the count stays on the current step."
+  back_text: "The chain goes back to an earlier step, so the count goes down: {step}."
+  other_text: "Another chain is running."
+  replay_text: "You are replaying step {n} of {total} ({step}); the line above gives the real state."
+  tour_text: "Guided tour, step {n} of {total} ({step}): nothing is run."
+  phase_text: "{phase}: {done} of {total} (steps {from} to {to})"
+
 steps:
   documents:
     label_text: "Documents"
     action_text: "Load the corpus"
+    now_text: "The company's documents are read."
     explain_text: >-
       The corpus the RAG makes searchable: the documents of a fictitious company, Exemplia. It
       does not change from one question to the next; that is why all the work on it is done
@@ -312,9 +339,11 @@ steps:
   chunking:
     label_text: "Chunking"
     action_text: "Cut the documents into chunks"
+    now_text: "They are cut into passages."
   embed_passages:
     label_text: "Embedding"
     action_text: "Embed each chunk"
+    now_text: "Each passage becomes a list of numbers that sums up its meaning."
     explain_text: >-
       The embedding model turns each chunk into a vector of numbers. Two texts with a similar
       meaning give close vectors, even with no word in common. This is computed once: the
@@ -324,9 +353,11 @@ steps:
   vector_store:
     label_text: "Indexing"
     action_text: "Store the vectors in the vector store"
+    now_text: "These numbers are filed in a database."
   lexical_index:
     label_text: "Lexical indexing"
     action_text: "Build the chunks' lexical index (BM25)"
+    now_text: "The words of each passage are counted, so that keywords can find it."
     explain_text: >-
       BM25 has no learned model: it is a statistical algorithm. At indexing time, it splits each
       chunk into terms (letter case, accents and stop words ignored, acronyms kept), counts how often
@@ -338,12 +369,14 @@ steps:
   question:
     label_text: "Question"
     action_text: "Receive the question"
+    now_text: "The question is received."
     explain_text: >-
       The question asked in natural language. It goes to the Embedding for a search by meaning,
       as it is to BM25 if the pipeline has one, and finally joins the model's prompt.
   embed_query:
     label_text: "Embedding"
     action_text: "Embed the question"
+    now_text: "The question goes through the same model as the passages."
     explain_text: >-
       The same embedding model turns the question into a vector. It must be the one used for
       the chunks: two different models do not place meanings in the same space, their vectors
@@ -351,28 +384,36 @@ steps:
   vector_search:
     label_text: "Dense retrieval"
     action_text: "Find the closest chunks"
+    now_text: "The passages closest in meaning are taken."
   lexical_search:
     label_text: "BM25"
     action_text: "Search by keywords"
+    now_text: "The passages that share the question's words are taken."
   fusion:
     label_text: "Fusion (RRF)"
     action_text: "Merge the two rankings"
+    now_text: "The two rankings are merged into one."
   rerank:
     label_text: "Reranking"
     action_text: "Reorder the candidates"
+    now_text: "A second model reads these passages again and ranks them anew."
   context:
     label_text: "Prompt augmentation"
     action_text: "Build the prompt with the chunks kept"
+    now_text: "The best passages are pasted into the prompt."
   generation:
     label_text: "Generation"
     action_text: "Generate the answer"
+    now_text: "The model writes its answer."
   query:
     label_text: "Query understanding"
     action_text: "Produce the queries to search"
+    now_text: "The question is reworded to search better."
     note_text: "The workshop has no conversation: the follow-up question reads the questions asked earlier in this session (three at most)."
   cache_prefix:
     label_text: "Prefix caching"
     action_text: "Keep the instruction and the whole corpus in the model's memory"
+    now_text: "The model reads the instruction and the whole corpus, then keeps that reading in memory."
     explain_text: >-
       The CAG evaluates the start of the prompt once (the instruction and the whole corpus) and
       keeps the model's state that results. At each question, this state is put back in memory:
@@ -383,67 +424,83 @@ steps:
   tree_build:
     label_text: "Tree building"
     action_text: "Build the tree of the documents' sections"
+    now_text: "The documents are arranged as a tree of summarised sections."
     explain_text: "PageIndex builds a tree of the corpus once: the root, a node per document, one per section, each with a title and a short summary. The shipped tree is computed by a rule, without a model; “Rebuild” has the active model write the summaries. Updating a document recomputes its subtree only."
   agent_calls:
     label_text: "Tool calls"
     action_text: "The model picks an action, the tool reads it in the corpus"
+    now_text: "The model chooses what to search or read, round after round."
     explain_text: "At each round, the model answers with a line ACTION: list_files, grep <words>, read_file <name> or ANSWER. The tools read the work copy in memory, never the disk: a name outside the corpus is refused and said to the model. Each tool result becomes an element of the context. The loop stops on ANSWER, at the 6th round or after two unreadable answers."
   tree_levels:
     label_text: "Tree descent"
     action_text: "The model picks, level by level, the nodes to open"
+    now_text: "The model goes down the tree, choosing which branches to open."
     explain_text: "At each level, the model reads the numbered list of the children of the nodes kept (title and summary) and answers CHOICE: 3, 7 (two at most) or CHOICE: NONE. One call per level: two on the shipped corpus (the documents, then the sections). The whole text of the sections reached becomes the context."
   # V1.2 story 8 (CAP-6): System One's lines, in the chain's order.
   router:
     label_text: "Strategy router"
     action_text: "Choose the question's search strategy"
+    now_text: "The way of searching that suits this question is chosen."
   passage_filter:
     label_text: "Passage filter"
     action_text: "Keep or reject each passage"
+    now_text: "Useful passages are kept, the others set aside."
   grounding_check:
     label_text: "Grounding check"
     action_text: "Check the grounding of each sentence of the answer"
+    now_text: "Each sentence of the answer is checked against the passages."
   regenerate:  # Q7
     label_text: "Second generation"
     action_text: "Write the answer again with the passages kept, staying within them"
+    now_text: "The model rewrites its answer, sticking to the passages."
     explain_text: "When a sentence of the answer is not supported by the passages, the active model writes the answer a second time, once only, with the passages kept and the instruction to stay within them. This answer replaces the first if the second check finds it grounded. The cost of a second generation adds to the query."
   recheck:  # Q7
     label_text: "Second grounding check"
     action_text: "Check the second answer's grounding again"
+    now_text: "The rewritten answer is checked again."
     explain_text: "The same check as the first, on the second answer. If a sentence is still not supported, the workshop answers “I don't know” rather than regenerate again: there is a single regeneration."
   # V1.2 story 13: GraphRAG's graph built once, then queried at each question.
   graph_build:
     label_text: "Graph building"
     action_text: "Build the graph of the entities, their relations and their communities"
+    now_text: "The people, places and notions of the documents are linked into a graph."
     explain_text: "GraphRAG builds a knowledge graph once: the corpus's entities, their relations, their summarized communities; each entity and relation keeps its evidence (the passage and its fingerprint). The shipped graph is computed by a rule, without a model (key terms, acronyms, codes, co-occurrence in a sentence); « Rebuild » has the active model extract it, one call per passage then one per community. Updating a document redoes its extraction, the merge, the communities and only the summaries touched."
   graph_query:
     label_text: "Graph query"
     action_text: "The model names the question's entities, or reads the closest communities"
+    now_text: "The graph's links that bear on the question are followed."
     explain_text: "In local mode, one call gives the question's entities (ENTITIES: a, b); the graph links them to their neighbours one hop away, and the evidence passages of these relations become the context. In global mode, the three communities closest to the question each go through a « map » call (POINTS: … or POINTS: NONE); the generation does the « reduce ». No audience is filtered: each element says its own."
   # V1.2 story 12: RAPTOR's tree built once, then searched on every level;
   # Corrective RAG's fallback.
   raptor_build:
     label_text: "Summary tree building"
     action_text: "Cluster the passages and summarize each cluster, level by level"
+    now_text: "The passages are grouped and each group summarised."
     explain_text: "RAPTOR builds a tree once: the corpus's passages are clustered by how close their words are, each cluster is summarized, then the summaries are clustered and summarized in turn, up to three levels. The shipped tree is computed by a rule, without a model (extractive summaries: each child's sentence closest to the cluster); “Rebuild” has the active model write each summary, one call per node. Updating a document places its passages in the tree and redoes only the summaries touched."
   raptor_query:
     label_text: "Summary tree search"
     action_text: "Search every level of the tree at once"
+    now_text: "Passages and their summaries are searched together."
     explain_text: "The tree is collapsed: passages and summaries of every level are scored together by BM25, and the five best nodes become the context, without any model call. An overview question finds a summary, a factual one a passage. No audience is filtered: each element states its own."
   fallback:
     label_text: "Corrective fallback"
     action_text: "Rewrite the question and search again when the filter kept nothing"
+    now_text: "If nothing useful was found, the question is reworded and searched again."
   # V1.2 story 14: the LLM Wiki compiled once, linted, its index read at each question.
   wiki_build:
     label_text: "Wiki compilation"
     action_text: "Compile the sources into linked wiki pages"
+    now_text: "Linked pages are written from the documents."
     explain_text: "The LLM Wiki compiles the documents once into Markdown pages: a page per document (synthesis, key facts, concepts), a page per concept several documents name, and the index of every page, linked by [[page]] links. The shipped wiki is compiled by a rule, without a model; “Rebuild” makes the active model write the syntheses. Updating a document recompiles only the pages it feeds."
   wiki_lint:
     label_text: "Wiki lint"
     action_text: "Check the wiki: links, orphan pages, concepts"
+    now_text: "The links between the pages are checked."
     explain_text: "After each compilation, a lint pass reads the wiki again: links to a missing page, pages no other page links to, concepts named by a single source or by none any more, concepts the corpus calls for without a page, stale syntheses. It says what a full recompilation would mend; it fixes nothing itself."
   wiki_lookup:
     label_text: "Wiki lookup"
     action_text: "The model reads the index and picks the pages to read"
+    now_text: "The model reads the index and chooses which pages to open."
     explain_text: "The model reads the numbered index of the pages (title and synthesis) and answers PAGES: 2, 5 (three at most) or PAGES: NONE. A single call; the whole text of the pages picked becomes the context, with their sources."
 
 # The architecture's tiles: their name, and their subtitle when no option gives one.
@@ -679,6 +736,7 @@ discover:
   copy_changed_text: >-
     Your work copy of the corpus differs: the text shown here is that of the delivered corpus.
   failed_text: "The documents cannot be read for now."
+  retry_text: "Retry"
   example_doc_id: teletravail
   highlight_text: "up to 3 days a week"
   topics:
