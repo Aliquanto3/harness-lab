@@ -51,5 +51,7 @@ Story : entrée `S36` de `stories.yaml`.
 - Nit, low, revue, corrigé : en allemand, « Sie werden in Abschnitte zerlegt » se lisait « Vous êtes découpé ».
 - Nit, low, second avis, rejeté : les tests node sont joués par la CI sous Linux et sous Windows (durées publiées par le run 52584566258, groupe 4). Ils échouent désormais, au lieu d'être sautés, si node manque en CI.
 - Nit, low, second avis, rejeté : captures, diff net nul vérifié.
+- Important, medium, revue (E2E), corrigé : « Réessayer » restait affiché après une relecture réussie (`display` du bouton plus fort que `hidden`).
 - Pre-existing, low : à 390 px, « 1 Construire » déborde de 235 px par le schéma d'architecture (`#rag-arch`), avec ou sans la ligne de S36.
+- Pre-existing, low : `rag_lab_decision`, « option cloud sans clé » échoue sans lien avec S36 ; contrôle corrigé par la PR 357 (Z3).
 - Complexité : 0 constat.

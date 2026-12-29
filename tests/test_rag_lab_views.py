@@ -95,6 +95,7 @@ def test_s36_the_line_is_above_the_views_and_s26_addresses_and_retry_are_wired()
     assert 'from "./rag-progress.js"' in shell and "renderStanding(entries);" in shell
     assert 'const BUILD_IDS = ["sec-chain", "rag-costs", "rag-question",' in shell
     assert 'button.id = "rag-disc-retry";' in read("rag-discover.js")
+    assert ".rag-button-secondary[hidden] {\n  display: none;" in read("rag.css")
     for lang in ("fr", "en", "de"):
         assert rag_lab.load_lab_content(lang).discover.retry_text
 

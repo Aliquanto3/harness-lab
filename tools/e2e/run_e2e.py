@@ -21626,7 +21626,7 @@ def _rag_lab_views(r: Run) -> None:
         "S36 : « Arrêter » dit l'étape et la raison, annoncé, jamais « Terminé »",
         f"{line.inner_text()!r} · {live.inner_text()!r} · {during!r}",
     )
-    r.wait_idle()
+    r.ev.wait("session_state", seq, lambda p: p["state"] == "idle", 30)
     page.fill("#rag-question", RAG_LAB_QUESTION)
 
     # S23: a chain stopped at its eighth step of ten: « 8 / 10 », ▶ greyed with its reason;
