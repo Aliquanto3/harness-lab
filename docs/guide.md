@@ -861,9 +861,13 @@ une à une, quand elles interviennent. Sur un écran étroit, les fenêtres se s
   ◀ ▶ parcourent les flèches une à une ; « Suivre le direct » revient à la dernière, et
   « ↓ N nouveaux messages » signale celles arrivées pendant une relecture.
 - **Ce que le harnais voit.** Pendant la connexion, une phrase dit ce que le harnais demande et à
-  quoi cela va servir ; ◀ ▶ la rejouent étape par étape. Une fois connecté, trois colonnes, avec
-  le nombre annoncé par le serveur (une colonne vide se réduit et dit « Aucun ») : le glossaire
-  local a cinq outils, une ressource et un prompt. Un clic sur un élément ouvre son formulaire
+  quoi cela va servir ; ◀ ▶ la rejouent étape par étape. Trois colonnes suivent l'étape affichée :
+  « Pas encore demandé », puis un grand « ? » quand la demande est envoyée (`tools/list`,
+  `resources/list`, `prompts/list`), puis la liste et son nombre à la réponse, ou l'échec et sa
+  raison. Un serveur qui n'annonce pas de prompts : la colonne se réduit et dit « Aucun » et
+  pourquoi, dès sa réponse à `initialize` (ou à `server/discover`). En direct, les trois colonnes
+  sont complètes à la fin de la connexion, sans clic. Le glossaire local a cinq outils, une
+  ressource et un prompt. Un clic sur un élément ouvre son formulaire
   juste dessous ; son résultat s'affiche sous le formulaire. Au clavier, une liste est un seul
   arrêt de tabulation : ↑ ↓, Début et Fin s'y déplacent. Chaque colonne dit qui choisit :
   - **Outils** (« Le modèle choisit »). Vous jouez le modèle : la règle de l'outil, un
