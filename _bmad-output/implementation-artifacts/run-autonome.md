@@ -104,3 +104,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 19:33 · T6 · second-avis · 3 medium (téléchargement proposé sans la mémoire, faux serveur E2E qui cache ce cas, deux annonces), 4 low ; revue dès la fin de la CI · 935d63ed
 - 2026-12-30 19:36 · T2 · dev · fini, 688 tests ciblés, 17 scénarios E2E · f432522c
 - 2026-12-30 19:36 · T2 · PR · #384 ouverte · f432522c
+- 2026-12-30 19:36 · T2 · second-avis · lancé (Haiku) · f432522c
