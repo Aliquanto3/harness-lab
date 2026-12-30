@@ -1988,7 +1988,7 @@ body.rag-page {
   padding: var(--spacing-2) var(--spacing-3);
   border: 1px solid var(--color-line-strong);
   border-top: 5px solid var(--family);
-  border-radius: var(--rounded-lg);
+  border-radius: var(--rounded-sm);
   background: var(--color-surface-raised);
   color: var(--color-ink);
   font: inherit;
