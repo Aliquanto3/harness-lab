@@ -1,6 +1,6 @@
 ---
 id: SPEC-harness-lab-retours-2026-12-30
-status: 'proposée ; 11 stories ; maquette et décisions 1 à 3 à valider par Anaël'
+status: 'prête ; 11 stories ; maquette et décisions validées par Anaël le 2026-12-30'
 created: '2026-12-30'
 companions:
   - stories.yaml
@@ -27,9 +27,9 @@ Le panneau des briques est lisible, mais sa légende ne sert à rien tant que ri
 | Anaël, 2026-12-30 | Téléchargement du modèle témoin proposé aussi à l'étape 1. | T6 |
 | Anaël, 2026-12-30 | Fiches de Référence : flèches précédent et suivant. | T7 |
 | Anaël, 2026-12-30 | Colonnes MCP vides, puis « ? », puis remplies, selon l'étape affichée. | T9 |
-| **À valider, 1** | Variante A des briques : contour toujours en couleur, fond teinté seulement si la brique est allumée, contour épais au survol. | T2 |
-| **À valider, 2** | Un clic charge un modèle local. Un modèle cloud ouvre son avertissement, comme aujourd'hui. | T5 |
-| **À valider, 3** | Référence : une phrase par fiche dans la grille, une couleur par famille, conformité repliée. | T7, T8 |
+| Anaël, 2026-12-30 (maquette validée) | Variante A des briques : contour toujours en couleur, fond teinté seulement si la brique est allumée, contour épais au survol. | T2 |
+| Anaël, 2026-12-30 (maquette validée) | Un clic charge un modèle local. Un modèle cloud ouvre son avertissement, comme aujourd'hui. | T5 |
+| Anaël, 2026-12-30 (maquette validée) | Référence : une phrase par fiche dans la grille, une couleur par famille, conformité repliée. | T7, T8 |
 | Choix technique | Pictogrammes dessinés de l'application plutôt que des emojis, dont le dessin change d'un système à l'autre. Logos déjà présents dans `static/logos/`, initiale à défaut. | T5 |
 | Choix technique | Menu des modèles : bouton et liste (`listbox`) maison. Les flèches parcourent, Entrée ou un clic choisit. | T5 |
 | Choix technique | Le motif « brique éteinte » est écrit une fois en tête de liste, avec un bouton pour l'activer. | T1 |

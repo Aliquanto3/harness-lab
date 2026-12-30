@@ -26,7 +26,7 @@
 - id: "T2"
   title: Couleur des disciplines sur les briques et le bandeau du tiroir
   description: >-
-    Effort M. À risque. Variante validée de la maquette ; bandeau du tiroir dans la couleur de la
+    Effort M. À risque. Variante A de la maquette (validée) ; bandeau du tiroir dans la couleur de la
     discipline, avec son nom et l'interrupteur de la brique, synchronisé avec le panneau.
   invoke_dev_with: >-
     Opus. app.css (2465-2535, 2616), tokens.css (trois blocs), detail-drawer.js (`tone`, `control`),
