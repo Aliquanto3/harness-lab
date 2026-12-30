@@ -155,6 +155,14 @@
             <button type="button" id="tokenize-button" class="llm-button-primary" data-text="tokenization.button_text">Découper en tokens</button>
             <span class="llm-status" id="tokenize-status" role="status" aria-live="polite"></span>
           </div>
+          <!-- T6: the OUTPUT's box (`#witness-box`) here too, drawn by the same function. This
+               one alone is a live region (`#tokenize-status` is silent while it shows). -->
+          <div class="llm-witness" id="input-witness-box" hidden>
+            <p class="llm-note" id="input-witness-reason" role="status"></p>
+            <button type="button" id="input-witness-download" class="llm-button-primary" hidden></button>
+            <button type="button" id="input-witness-stop" class="llm-button-secondary" data-text="generation.stop_text" hidden></button>
+            <p class="llm-note is-error" id="input-witness-error" role="alert" hidden></p>
+          </div>
           <p class="llm-note" id="token-info"></p>
         </div>
         <aside class="llm-questions"><h3 class="llm-questions-title" data-i18n="llm.questions_title">Les questions que vous vous posez</h3><ul class="llm-questions-list" data-questions="tokenization"></ul></aside>
@@ -246,12 +254,13 @@
       </header>
       <!-- Story 5 (2026-09-30): the live distribution, drawn again by the session at each
            setting; lot 6: its probabilities in the Logits, its chances in the Draw. -->
-      <!-- S5: the witness cannot calculate: why, and its download (never silent). -->
+      <!-- S5: the witness cannot calculate: why, and its download (never silent). T6: said
+           aloud by the INPUT's box. -->
       <div class="llm-witness" id="witness-box" hidden>
-        <p class="llm-note" id="witness-reason" role="status"></p>
+        <p class="llm-note" id="witness-reason"></p>
         <button type="button" id="witness-download" class="llm-button-primary" hidden></button>
         <button type="button" id="witness-stop" class="llm-button-secondary" data-text="generation.stop_text" hidden></button>
-        <p class="llm-note is-error" id="witness-error" role="alert" hidden></p>
+        <p class="llm-note is-error" id="witness-error" hidden></p>
       </div>
       <div class="llm-output" id="distribution">
         <section class="llm-output-part" id="part-logits" aria-labelledby="part-logits-title">

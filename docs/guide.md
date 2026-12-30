@@ -490,7 +490,7 @@ sous l'étape explique le pas affiché. La Transformation a ses propres boutons.
   512 colonnes au plus ; un marqueur du gabarit comme `<|im_end|>` est un seul token, marqué
   « spécial ». À droite, les compteurs : tokens, caractères et identifiants (« N nombres entre 0
   et … »). La Sortie calcule avec le même témoin sur ce texte, quel que soit le modèle actif ; sans
-  lui, les deux montrent un exemple enregistré et la Sortie propose de le télécharger. Le texte du
+  lui, les deux montrent un exemple enregistré et proposent de le télécharger. Le texte du
   champ et les réglages de la Sortie sont gardés par le navigateur.
 - **Transformation.** Six pas, un clic sur leur nom ou sur « Précédent » et « Suivant ». Les
   valeurs ont été mesurées à l'avance dans le modèle témoin (Granite 4.0 350M) sur trois phrases :
@@ -558,8 +558,9 @@ sous l'étape explique le pas affiché. La Transformation a ses propres boutons.
   événements dit « Atelier LLM : lecture des probabilités commencée », puis « terminée ». Un texte
   modifié doit être redécoupé avant « 🎲 Tirer le token suivant » (« Découpez d'abord ce texte en
   tokens (étape 1). »). Témoin absent ou inutilisable, les deux montrent un exemple enregistré avec
-  lui, étiqueté « Exemple » ; la raison et le bouton de téléchargement, avec sa taille, sont en tête
-  de la Sortie, et « Découper en tokens » est grisé. Les curseurs font bouger l'exemple comme le vrai
+  lui, étiqueté « Exemple » ; la raison et le bouton de téléchargement, avec sa taille, sont sous
+  « Découper en tokens », grisé, et en tête de la Sortie. Si la mémoire manque pour le charger, les
+  deux le disent, sans bouton de téléchargement. Les curseurs font bouger l'exemple comme le vrai
   tirage. « 🎲 Tirer le token suivant » tire alors dans l'exemple : la session tire un des
   candidats gardés selon les chances affichées, sans appel au modèle ni ligne au journal ; la puce
   porte la mention « exemple », et « ↺ Ajouter à la suite » et « Retirer le dernier » sont masqués.
