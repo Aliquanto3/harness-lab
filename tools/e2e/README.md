@@ -941,7 +941,7 @@ d'autres (story 21) :
   recherche (passage RH lu avant le filtre, moins de k rendus, réécriture construite), avant la
   recherche (aucune fuite), profil RH ; corpus inchangé ; aucune requête hors de `127.0.0.1` ;
   capture `69-atelier-rag-attaquer-effacement-droits.jpg`.
-- `rag_lab_sheets`, V1.2 story 19 (CAP-16, CAP-17), après `rag` et `rag_rerank` : l'onglet Référence (ex-Fiches),
+- `rag_lab_sheets` (T8 : la grille par famille, phrases, étiquettes, filtre, 390 px et projection), V1.2 story 19 (CAP-16, CAP-17), après `rag` et `rag_rerank` : l'onglet Référence (ex-Fiches),
   sans modèle, sans index, sans clé. Échec de `/api/rag_lab/sheets` simulé : texte d'erreur, puis
   la réouverture de l'onglet réessaie. Liste (tous les composants, dont les familles de la story 19b, 11 architectures ; le compte est lu de
   `/api/rag_lab/sheets`, aucune famille en attente), fiche `vector_store.faiss` (sources H14), fiche `chunking.semantic` (quatre blocs, « Pas encore mesuré » en une ligne),
