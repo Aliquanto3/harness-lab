@@ -458,3 +458,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 01:06 · S15 · review · second avis : 1 medium (jeton supprimé = bascule muette vers un modèle non téléchargé), 5 low ; revue lancée (Opus) · b00fe3ff
 - 2026-12-30 01:08 · Z7 · CI · verte · 6076aded
 - 2026-12-30 01:08 · Z7 · fusion · PR #372 MERGED · 4238aa6a
+- 2026-12-30 01:29 · S15 · review · passe 1 (Opus) : 1 important corrigé (jeton absent dit à l'écran), 7 nits, vrai modèle rejoué, E2E verts ; contrôle ciblé (Haiku) ; fusion bloquée par la publication HF · 828a3e92
