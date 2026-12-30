@@ -2,11 +2,11 @@
 
 texts:
   title_text: Component and architecture sheets
-  hint_text: "One sheet per component and per architecture. Click to open it over the page."
+  hint_text: "One sheet per component and per architecture. Click to open it over the page; ◀ ▶, or the left and right arrow keys, go from one sheet to the next."
   banner_text: Educational grid, not legal advice; to be reviewed with your organisation's legal counsel or DPO.
   levels_note_text: 'Exposure levels: proposal, to be reviewed.'
   level_hint_text: 'The level states an exposure (low: little exposed, high: very exposed), never a compliance verdict.'
-  bench_empty_text: Not measured yet
+  bench_empty_text: Not measured yet by our bench.
   upcoming_text: architecture coming to the workshop
   pending_text: 'Sheets to come: {kinds}'
   families:
@@ -22,12 +22,19 @@ texts:
   count_text: "Sheets found: {n}"
   none_text: "No sheet matches the filter."
   close_text: "Close"
+  previous_text: "Previous sheet"
+  next_text: "Next sheet"
+  at_first_text: "Previous sheet: none, this is the first"
+  at_last_text: "Next sheet: none, this is the last"
+  position_text: "sheet {n} of {total}"
   list_label_text: Available sheets
   first_reads_title_text: "Read first"
   first_reads_hint_text: "Three sheets to understand the rest: the starting point, the usual choice, and the alternative with no search."
   error_text: Sheet unavailable.
   sources_title_text: Sources
-  compliance_title_text: Compliance sheet
+  compliance_none_text: "Compliance: no high point"
+  compliance_one_text: "Compliance: 1 high point"
+  compliance_many_text: "Compliance: {n} high points"
   places_title_text: Places to rebuild in order to erase
   update_title_text: To put the copies back in order
   update_unmeasured_text: Duration and cost not measured yet.
@@ -42,8 +49,12 @@ texts:
   before_no_text: A check before the search is hard for this architecture.
   blocks:
     purpose: What it is for
-    when: When to use or avoid it
-    cost: What it costs (build, update, query)
+    use: Use it
+    avoid: Avoid it
+    cost: What it costs
+    cost_build: Build
+    cost_update: Update
+    cost_query: Query
     literature: What the literature says
     bench: What the bench measured
   axes:

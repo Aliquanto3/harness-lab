@@ -328,7 +328,7 @@ def test_sheets_presets_families_and_component_in_each_language(lang):
     assert "2024" in cag_sheet.sources[0].label_text
     assert long_sheet.bench_text == cag_sheet.bench_text == ""
     reload_word = {"fr": "recharge", "en": "reloads", "de": "neu"}[lang]
-    assert reload_word in cag_sheet.when_text and reload_word in cag_sheet.cost_text
+    assert reload_word in cag_sheet.avoid_text and reload_word in cag_sheet.cost_update_text
     for key in ("long_context", "cag"):
         assert texts.presets[key].label_text and texts.presets[key].explain_text
     assert set(texts.preset_families) == {"search", "structure", "no_index"}

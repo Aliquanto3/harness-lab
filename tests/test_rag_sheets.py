@@ -44,7 +44,11 @@ FORBIDDEN = {
     ],
 }
 LEGAL = {"fr": "pas un avis juridique", "en": "not legal advice", "de": "keine rechtsberatung"}
-UNMEASURED = {"fr": "Pas encore mesuré", "en": "Not measured yet", "de": "Noch nicht gemessen"}
+UNMEASURED = {
+    "fr": "Pas encore mesuré par notre banc de mesure.",
+    "en": "Not measured yet by our bench.",
+    "de": "Noch nicht gemessen auf unserem Prüfstand.",
+}
 NAME_TO_ID = {
     "dense": "dense",
     "hybride": "hybrid",
@@ -191,11 +195,22 @@ def forged(mutate) -> None:
     sheets.SheetsContent.model_validate(data)
 
 
-def test_the_delivered_content_validates_and_has_five_blocks_and_seven_axes():
+REQUIRED = (
+    "summary_text",
+    "purpose_text",
+    "use_text",
+    "avoid_text",
+    "cost_build_text",
+    "cost_update_text",
+    "cost_query_text",
+)
+
+
+def test_the_delivered_content_validates_and_has_its_blocks_and_seven_axes():
     for lang in LANGS:
         for arch in sheets.load_sheets(lang).architectures:
             assert tuple(arch.axes) == sheets.AXES
-            for block in ("purpose_text", "when_text", "cost_text", "literature_text"):
+            for block in (*REQUIRED, "literature_text"):
                 assert getattr(arch, block)
             assert arch.bench_text == "" and arch.sources
 
@@ -240,6 +255,11 @@ def test_the_levels_proposed_by_the_spec():
         lambda a: a["axes"]["regulatory"].update(level="low"),
         lambda a: a["axes"]["location"]["components"][0].update({"class": "mars"}),
         lambda a: a.update(sources=[]),
+        lambda a: a.update(summary_text="x" * 91),
+        lambda a: a.update(summary_text=""),
+        lambda a: a.pop("avoid_text"),
+        lambda a: a.pop("cost_update_text"),
+        lambda a: a.update(when_text="À utiliser toujours."),
         lambda a: a["axes"]["erasure"].update(demo="rag-unknown"),
         lambda a: a["axes"]["copies"].update(demo="rag-erasure-card"),
         lambda a: a.update(story=10),
@@ -671,3 +691,93 @@ def test_the_page_opens_a_sheet_in_a_dialog_outside_the_panels():
     script = (STATIC / "rag-sheets.js").read_text(encoding="utf-8")
     assert "showModal()" in script
     assert "detail-drawer" not in script
+
+
+# ---------- T7: the summary, the uses and the costs in fields, the banner, the arrows ----------
+
+
+def every_sheet_text(lang: str) -> dict[str, dict]:
+    """Every sheet as the page receives it, by name."""
+    body = sheets.listing(lang)
+    served = {key: sheets.component(lang, key) for key in lab_components()}
+    served |= {a: sheets.architecture(lang, a) for a in erasure.ARCHITECTURES}
+    return served | {s["id"]: s for s in body["state_of_art"]["sheets"]}
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_each_of_the_58_sheets_has_a_short_summary_served_by_the_grid(lang):
+    served = every_sheet_text(lang)
+    assert len(served) == 58
+    summaries = {name: sheet["summary_text"] for name, sheet in served.items()}
+    wrong = {n: s for n, s in summaries.items() if not (s.strip() == s and 20 <= len(s) <= 90)}
+    assert not wrong
+    assert all(s.endswith(".") and s[0].isupper() for s in summaries.values())
+    assert len(set(summaries.values())) == 58
+    body = sheets.listing(lang)
+    grid = {c["key"]: c["summary_text"] for c in body["components"]}
+    grid |= {a["id"]: a["summary_text"] for a in body["architectures"]}
+    grid |= {s["id"]: s["summary_text"] for s in body["state_of_art"]["sheets"]}
+    assert grid == summaries
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_uses_and_costs_are_fields_without_the_words_of_their_titles(lang):
+    """The title of a box says « À utiliser » or « Construire »: its text does not repeat it."""
+    titles = {
+        "fr": r"^(À utiliser|À éviter|Construction :|Mise à jour :|Requête :)",
+        "en": r"^(Use it|Avoid it|To use|To avoid|Build:|Update:|Query:)",
+        "de": r"^(Einsetzen|Verwenden|Vermeiden|Zu vermeiden|Aufbau:|Aktualisierung:|Anfrage:)",
+    }[lang]
+    for name, sheet in every_sheet_text(lang).items():
+        if "facts" in sheet:  # a state-of-the-art sheet has neither uses nor costs
+            continue
+        assert "when_text" not in sheet and "cost_text" not in sheet
+        for field in REQUIRED:
+            assert sheet[field].strip(), (name, field)
+            assert not re.search(titles, sheet[field]), (name, field, sheet[field])
+
+
+def test_the_optional_notes_are_the_same_in_the_three_languages():
+    def notes(lang: str) -> list[tuple[str, bool, bool]]:
+        return [
+            (name, bool(s["when_note_text"]), bool(s["cost_note_text"]))
+            for name, s in every_sheet_text(lang).items()
+            if "facts" not in s
+        ]
+
+    assert notes("fr") == notes("en") == notes("de")
+    assert sum(when for _, when, _ in notes("fr")) == 13
+
+
+def test_the_summary_is_bounded_for_the_art_sheets_too():
+    data = copy.deepcopy(raw("fr"))
+    data["g4_state_of_art"]["sheets"][0]["summary_text"] = "x" * 90
+    sheets.SheetsContent.model_validate(data)
+    data["g4_state_of_art"]["sheets"][0]["summary_text"] = "x" * 91
+    with pytest.raises(ValidationError, match="at most 90 characters"):
+        sheets.SheetsContent.model_validate(data)
+
+
+def test_the_legal_notice_left_the_grid_for_the_compliance_part():
+    html = (STATIC / "rag.html").read_text(encoding="utf-8")
+    script = (STATIC / "rag-sheets.js").read_text(encoding="utf-8")
+    assert "rag-sh-banner" not in html and "rag-sh-banner" not in script
+    compliance = script.split("function complianceBlock(")[1].split("\n}\n")[0]
+    assert "sheet.banner_text" in compliance and 'axis.level === "high"' in compliance
+    assert "details.open" not in script  # folded when the sheet opens
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_the_arrows_the_position_and_the_compliance_title_are_written(lang):
+    texts = raw(lang)["texts"]
+    arrows = [texts[k] for k in ("previous_text", "next_text", "at_first_text", "at_last_text")]
+    assert all(arrows) and len(set(arrows)) == 4
+    assert {"{n}", "{total}"} == set(re.findall(r"\{\w+\}", texts["position_text"]))
+    assert "{n}" in texts["compliance_many_text"] and "1" in texts["compliance_one_text"]
+    assert "{" not in texts["compliance_none_text"]
+
+
+def test_the_arrows_add_no_history_entry():
+    script = (STATIC / "rag-sheets.js").read_text(encoding="utf-8")
+    assert 'history.replaceState(null, "", `#sheets/${type}/${id}`);' in script
+    assert "pushState" not in script and "location.hash =" not in script

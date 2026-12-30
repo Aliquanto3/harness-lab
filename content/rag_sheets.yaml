@@ -8,11 +8,11 @@
 
 texts:
   title_text: Fiches de composant et d'architecture
-  hint_text: "Une fiche par composant et par architecture. Cliquez pour l'ouvrir par-dessus la page."
+  hint_text: "Une fiche par composant et par architecture. Cliquez pour l'ouvrir par-dessus la page ; ◀ ▶, ou les flèches gauche et droite, passent d'une fiche à l'autre."
   banner_text: Grille pédagogique, pas un avis juridique ; à examiner avec le juriste ou le DPO de votre organisation.
   levels_note_text: 'Niveaux d''exposition : proposition, à relire.'
   level_hint_text: 'Le niveau dit une exposition (faible : peu exposée, élevé : très exposée), jamais un verdict de conformité.'
-  bench_empty_text: Pas encore mesuré
+  bench_empty_text: Pas encore mesuré par notre banc de mesure.
   upcoming_text: architecture à venir dans l'atelier
   pending_text: 'Fiches à venir : {kinds}'
   families:
@@ -28,12 +28,20 @@ texts:
   count_text: "Fiches trouvées : {n}"
   none_text: "Aucune fiche ne correspond au filtre."
   close_text: "Fermer"
+  previous_text: "Fiche précédente"
+  next_text: "Fiche suivante"
+  at_first_text: "Fiche précédente : aucune, c'est la première"
+  at_last_text: "Fiche suivante : aucune, c'est la dernière"
+  position_text: "fiche {n} sur {total}"
   list_label_text: Fiches disponibles
   first_reads_title_text: "À lire en premier"
   first_reads_hint_text: "Trois fiches pour comprendre la suite : le point de départ, le choix courant, et l'alternative sans recherche."
   error_text: Fiche indisponible.
   sources_title_text: Sources
-  compliance_title_text: Fiche conformité
+  # T7 : le titre de la partie repliée compte les axes au niveau « élevé ».
+  compliance_none_text: "Conformité : aucun point élevé"
+  compliance_one_text: "Conformité : 1 point élevé"
+  compliance_many_text: "Conformité : {n} points élevés"
   places_title_text: Endroits à reconstruire pour effacer
   update_title_text: Pour remettre les copies en ordre
   update_unmeasured_text: Durée et coût pas encore mesurés.
@@ -49,8 +57,12 @@ texts:
   before_no_text: Un contrôle avant la recherche est difficile pour cette architecture.
   blocks:
     purpose: À quoi elle sert
-    when: Quand l'utiliser ou l'éviter
-    cost: Ce qu'elle coûte (construction, mise à jour, requête)
+    use: À utiliser
+    avoid: À éviter
+    cost: Ce qu'elle coûte
+    cost_build: Construire
+    cost_update: Mettre à jour
+    cost_query: Interroger
     literature: Ce que dit la littérature
     bench: Ce qu'a mesuré le banc
   axes:
