@@ -8526,9 +8526,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             "{keep}", str(self.cfg.rag_top_k)
         )
 
-    def _explanation(
-        self, content: BrickContent | None
-    ) -> list[str | list[str] | dict[str, Any]]:
+    def _explanation(self, content: BrickContent | None) -> list[str | list[str] | dict[str, Any]]:
         def filled(block: str | list[str]) -> str | list[str]:
             return [self._fill(t) for t in block] if isinstance(block, list) else self._fill(block)
 
