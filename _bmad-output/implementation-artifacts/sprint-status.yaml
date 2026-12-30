@@ -1,6 +1,6 @@
 # Statuts du run autonome du lot T (spec-harness-lab-retours-2026-12-30), dérivés du journal de run-autonome.md.
 # Lot S, terminé : sprint-status-lot-s-2026-12-29.yaml. Run J à Q, en pause : sprint-status-j-q-2026-12-20.yaml.
-last_updated: 2026-12-30 21:40
+last_updated: 2026-12-30 21:46
 development_status:
   t1-options-brique-eteinte-lisibles: done
   t2-couleur-disciplines-bandeau-tiroir: done

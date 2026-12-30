@@ -172,3 +172,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 21:35 · T11 · dev · première partie finie : cahier de 23 cas, guide et modèles ; reste T3 et T4 après fusion, captures, version · de4c3171
 - 2026-12-30 21:35 · T11 · PR · #388 en brouillon · de4c3171
 - 2026-12-30 21:40 · T3 · CI · rouge (test_security_page : « brouillon » interdit dans tout ui.yaml, ubuntu) · 29dff9ef
+- 2026-12-30 21:46 · T3 · dev · fini, brouillons effacés par Réinitialiser et Tout effacer, brick_editors 74/74 · 7b44643f
