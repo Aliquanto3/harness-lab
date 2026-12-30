@@ -86,6 +86,12 @@ def test_external_facts_cite_their_source(lang: str, name: str, urls: list[str])
 SHORT_BRICKS = ("hooks", "guardrails", "compression")
 
 
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_the_reasoning_brick_quotes_the_status_the_page_shows(lang: str) -> None:
+    status = yaml.safe_load(_text(lang, "ui.yaml"))["main"]["bricks"]["status"]["imposed"]
+    assert status in _text(lang, "bricks/reasoning.yaml")
+
+
 def _explanation(lang: str, brick: str) -> list:
     return yaml.safe_load(_text(lang, f"bricks/{brick}.yaml"))["explanation_text"]
 

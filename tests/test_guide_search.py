@@ -212,6 +212,24 @@ def test_a_word_only_in_a_folded_section_is_found(lang, query, said):
     assert "rag" in [r["source"].get("brick") for r in results]
 
 
+@pytest.mark.parametrize(
+    ("lang", "query", "brick", "said"),
+    [
+        ("fr", "économie du sous-agent", "subagent", "Économie : Orchestration compare"),
+        ("en", "sub-agent savings", "subagent", "Savings: Orchestration compares"),
+        ("de", "Ersparnis Sub-Agent", "subagent", "Ersparnis: Die Orchestrierung vergleicht"),
+        ("fr", "RAG injecté", "rag", "Le RAG injecté décide à votre place"),
+        ("en", "injected RAG", "rag", "Injected RAG decides for you"),
+        ("de", "eingespeiste RAG", "rag", "Das eingespeiste RAG entscheidet für Sie"),
+    ],
+)
+def test_the_subject_of_a_folded_section_is_said_in_its_text(lang, query, brick, said):
+    """T4: the titles are no passages, so what they announce is found by the text below."""
+    results = search(guide_search.index_for(lang), query)
+    found = [r for r in results if r["source"].get("brick") == brick]
+    assert any("".join(s["text"] for s in r["passage"]).startswith(said) for r in found)
+
+
 def test_the_old_format_gives_the_same_passages_as_sections():
     old = ["Un **mot** en gras.", ["puce 1", "puce 2"], "Un ** seul."]
     new = [{"title_text": "Titre", "blocks": old[:2], "fold": True}, old[2]]

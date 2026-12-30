@@ -24,7 +24,7 @@ explanation_text:
   - title_text: "Mehr dazu: die Ersparnis messen"
     fold: true
     blocks:
-      - "Die **Orchestrierung** vergleicht die im Kontext des Sub-Agenten gebliebenen Tool-Ergebnisse (was der Haupt-Agent ohne Delegation gelesen hätte) mit dem in den Hauptkontext eingespeisten Ergebnis."
+      - "Ersparnis: Die **Orchestrierung** vergleicht die im Kontext des Sub-Agenten gebliebenen Tool-Ergebnisse (was der Haupt-Agent ohne Delegation gelesen hätte) mit dem in den Hauptkontext eingespeisten Ergebnis."
       - "**LLM-Kontext** schaltet zwischen den beiden Kontexten um, und das Schema zeichnet einen zweiten Modell-Knoten."
   - title_text: "Mehr dazu: seine Tools und die Hooks"
     fold: true

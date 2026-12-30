@@ -65,3 +65,18 @@ Faite contre le français. Corrigé au passage : anglais « clean context » dev
 ## Suite
 
 - T3 modifie la même fin de `brickDetail` : garder son éditeur en premier et l'explication en dernier.
+
+## Revue
+
+### Passe 1 (2026-12-30, SHA revu 56865ed6, CI verte)
+
+Branche en retard d'un commit sur `main` (T6, sans conflit) ; pas de rebase, branche poussée.
+
+- Important, medium, reviewer, corrigé : les titres ne sont pas indexés, et « économie » (subagent) et « injecté » (rag) n'étaient plus que dans le titre d'une section repliée. « économie du sous-agent » et « RAG injecté » ne trouvaient plus le passage, contre le troisième critère. Mots remis dans le texte replié, en fr, en et de ; test ajouté.
+- Pre-existing, low, reviewer, corrigé (un mot) : reasoning en français citait « toujours active pour ce modèle », l'écran dit « Imposé par ce modèle » ; test ajouté dans les trois langues.
+- Nit, low, second avis 2, corrigé pour le titre : un titre blanc est refusé. Paragraphe vide : rejeté, l'ancien format l'accepte déjà, et les contenus sont dans le dépôt.
+- Nit, low, second avis 3, rejeté : indexer les titres donnerait des passages sans contenu (« En bref ») ; la perte réelle est corrigée ci-dessus.
+- Second avis 4, rejeté : `brickDetail` pose `data-discipline` sur `.brick-detail`, donc `--discipline` est définie ; vu à l'écran en clair et en sombre, contraste AA mesuré (E2E `brick_text`).
+- Second avis 1, rejeté : « le tiroir de cette brique » suppose T3 (PR 387), fusionnée avant toute release ; voulu.
+- Second avis 5, rejeté : la précision sur le modèle d'embedding est gardée en section repliée. Comparaison mot à mot des 12 textes avec `origin/main`, en trois langues : aucun fait, nombre ni lien de glossaire perdu. Les sections absentes correspondent à des textes qui n'en disaient rien.
+- Anglais et allemand relus contre le français : sens identique. Complexité : aucun constat.

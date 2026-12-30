@@ -24,7 +24,7 @@ explanation_text:
   - title_text: "Going further: measuring the savings"
     fold: true
     blocks:
-      - "**Orchestration** compares the tool results that stayed in the sub-agent's context (what the main agent would have read without delegation) with the result reinjected into the main context."
+      - "Savings: **Orchestration** compares the tool results that stayed in the sub-agent's context (what the main agent would have read without delegation) with the result reinjected into the main context."
       - "**LLM context** switches between the two contexts, and the diagram draws a second Model node."
   - title_text: "Going further: its tools and the hooks"
     fold: true

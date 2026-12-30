@@ -134,11 +134,12 @@ def test_a_section_is_filled_like_a_paragraph():
     [
         {"blocks": ["x"]},
         {"title_text": "", "blocks": ["x"]},
+        {"title_text": " ", "blocks": ["x"]},
         {"title_text": "T", "blocks": []},
         {"title_text": "T", "blocks": ["x"], "folded": True},
         {"title_text": "T", "blocks": [{"title_text": "U", "blocks": ["x"]}]},
     ],
-    ids=["no title", "empty title", "no block", "unknown key", "nested"],
+    ids=["no title", "empty title", "blank title", "no block", "unknown key", "nested"],
 )
 def test_a_malformed_section_is_refused(section):
     with pytest.raises(ValidationError):

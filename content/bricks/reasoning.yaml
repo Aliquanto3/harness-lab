@@ -18,7 +18,7 @@ explanation_text:
   - title_text: "Limites"
     blocks:
       - - "Indisponible si le modèle actif ne sait pas raisonner."
-        - "Certains modèles cloud raisonnent toujours : la brique s'affiche alors « toujours active pour ce modèle »."
+        - "Certains modèles cloud raisonnent toujours : la brique s'affiche alors « Imposé par ce modèle »."
   - title_text: "Pour aller plus loin : la réserve de sortie"
     fold: true
     blocks:

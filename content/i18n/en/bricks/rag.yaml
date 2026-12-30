@@ -48,6 +48,6 @@ explanation_text:
   - title_text: "Going further: injected RAG or agentic search"
     fold: true
     blocks:
-      - "**RAG decides for you**, at every turn, what the model reads. It adds an embedding model and excerpts at every turn, useful or not. It suits a corpus the model cannot browse."
+      - "**Injected RAG decides for you**, at every turn, what the model reads. It adds an embedding model and excerpts at every turn, useful or not. It suits a corpus the model cannot browse."
       - "**Agentic search lets the model look for itself**, with the search_documents tool (the words of its query, in the active documents of the corpus), then read the passage it found with read_file (“search, then read”). It only adds the tool-call turns, but a small model may pick poor words or forget to read. It suits a corpus of files where exact words matter."
       - "Coding harnesses (Claude Code, Codex) make this second choice: they search with grep and open the files, rather than indexing the code with embeddings."

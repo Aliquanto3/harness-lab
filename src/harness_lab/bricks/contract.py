@@ -79,7 +79,7 @@ class ExplanationSection(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    title_text: str = Field(min_length=1)
+    title_text: str = Field(pattern=r"\S")
     blocks: list[str | list[str]] = Field(min_length=1)
     fold: bool = False
 

@@ -48,6 +48,6 @@ explanation_text:
   - title_text: "Mehr dazu: eingespeistes RAG oder agentische Suche"
     fold: true
     blocks:
-      - "**Das RAG entscheidet für Sie**, in jeder Runde, was das Modell liest. Es fügt in jeder Runde ein Embedding-Modell und Auszüge hinzu, nützlich oder nicht. Es passt zu einem Korpus, den das Modell nicht durchsuchen kann."
+      - "**Das eingespeiste RAG entscheidet für Sie**, in jeder Runde, was das Modell liest. Es fügt in jeder Runde ein Embedding-Modell und Auszüge hinzu, nützlich oder nicht. Es passt zu einem Korpus, den das Modell nicht durchsuchen kann."
       - "**Bei der agentischen Suche sucht das Modell selbst**, mit dem Tool search_documents (die Wörter seiner Anfrage, in den aktiven Dokumenten des Korpus), und liest dann die gefundene Stelle mit read_file („suchen, dann lesen“). Sie fügt nur die Runden der Tool-Aufrufe hinzu, doch ein kleines Modell wählt manchmal schlechte Wörter oder vergisst das Lesen. Sie passt zu Dateien, bei denen genaue Wörter zählen."
       - "Coding-Harnesse (Claude Code, Codex) treffen diese zweite Wahl: Sie suchen mit grep und öffnen die Dateien, statt den Code mit Embeddings zu indexieren."

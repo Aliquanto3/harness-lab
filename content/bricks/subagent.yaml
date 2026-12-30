@@ -23,7 +23,7 @@ explanation_text:
   - title_text: "Pour aller plus loin : mesurer l'économie"
     fold: true
     blocks:
-      - "**Orchestration** compare les résultats d'outils restés dans le contexte du sous-agent (ce que l'agent principal aurait lu sans délégation) au résultat réinjecté dans le contexte principal."
+      - "Économie : **Orchestration** compare les résultats d'outils restés dans le contexte du sous-agent (ce que l'agent principal aurait lu sans délégation) au résultat réinjecté dans le contexte principal."
       - "**Contexte LLM** bascule entre les deux contextes, et le schéma dessine un second nœud Modèle."
   - title_text: "Pour aller plus loin : ses outils et les hooks"
     fold: true

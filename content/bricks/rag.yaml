@@ -47,6 +47,6 @@ explanation_text:
   - title_text: "Pour aller plus loin : RAG injecté ou recherche agentique"
     fold: true
     blocks:
-      - "**Le RAG décide à votre place**, à chaque tour, de ce que le modèle lit. Il ajoute un modèle d'embedding et des extraits à chaque tour, qu'ils servent ou non. Il convient à un corpus que le modèle ne sait pas parcourir."
+      - "**Le RAG injecté décide à votre place**, à chaque tour, de ce que le modèle lit. Il ajoute un modèle d'embedding et des extraits à chaque tour, qu'ils servent ou non. Il convient à un corpus que le modèle ne sait pas parcourir."
       - "**La recherche agentique laisse le modèle chercher lui-même**, avec l'outil search_documents (les mots de sa requête, dans les documents actifs du corpus), puis lire le passage trouvé avec read_file (« chercher puis lire »). Elle n'ajoute que les tours d'appel d'outil, mais un petit modèle peut mal choisir ses mots ou oublier de lire. Elle convient à un corpus de fichiers dont les mots exacts comptent."
       - "Les harnais de code (Claude Code, Codex) font ce second choix : ils cherchent avec grep et ouvrent les fichiers, plutôt que d'indexer le code par embeddings."
