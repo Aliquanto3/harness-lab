@@ -19,7 +19,8 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from harness_lab import config
-from harness_lab.config import EmbeddingModel, LocalModelSpec, RerankerModel
+from harness_lab.config import EmbeddingModel, GuardrailModel, LocalModelSpec, RerankerModel
+from harness_lab.guardrails.availability import model_installed
 from harness_lab.messages import Message
 from harness_lab.models.download import missing_files
 from harness_lab.models.load_registry import EMBEDDING, RERANKER, LoadRegistry
@@ -28,8 +29,10 @@ from harness_lab.session.effects import SettingWrite, apply_setting
 # What the intention accepts (SPEC contract 3), and what it can really make active in J5:
 # `decision` has no consumer in the brick (only System One of the workshop reads a classifier).
 # J6: `embedding` too (fastembed excepted: the workshop's only). J14: `compression`, the variant.
-INTENTION_CATEGORIES = ("embedding", "reranking", "decision", "compression")
-ACTIVABLE_CATEGORIES = ("embedding", "reranking", "compression")
+# S15: `guardrail`, the injection models only (kept under `guardrail_injection`).
+INTENTION_CATEGORIES = ("embedding", "reranking", "decision", "compression", "guardrail")
+ACTIVABLE_CATEGORIES = ("embedding", "reranking", "compression", "guardrail")
+INJECTION = "guardrail_injection"  # the key of `settings.json` `active_models`
 INDEX_FOLDER = "rag"  # J6: under the data folder, the indexes of the models the toml does not name
 
 
@@ -105,6 +108,32 @@ def resolve_embedding(
     if chosen is None:
         return EmbeddingChoice(declared, declared, wanted)
     return EmbeddingChoice(chosen, declared, None)
+
+
+@dataclass(frozen=True)
+class InjectionChoice:
+    """S15: `active`, the injection model that serves or is proposed; `chosen`, whether the
+    learner chose it; `stale`, as for the reranker."""
+
+    active: GuardrailModel | None
+    chosen: bool
+    stale: str | None
+
+
+def resolve_injection(
+    cfg: config.Config, unsaved: Mapping[str, str] | None = None
+) -> InjectionChoice:
+    """S15: `unsaved` > `active_models.guardrail_injection` > the gated model (Prompt Guard)
+    already installed here, which an update never replaces > the one that needs no token. A
+    chosen model whose files are gone stays the choice: nothing replaces it silently."""
+    models = cfg.injection_models
+    wanted = (unsaved or {}).get(INJECTION) or cfg.active_models.get(INJECTION)
+    if wanted in models:
+        return InjectionChoice(models[wanted], True, None)
+    installed = next((m for m in models.values() if m.gated and model_installed(m)), None)
+    free = next((m for m in models.values() if not m.gated), None)
+    fallback = installed or free or next(iter(models.values()), None)
+    return InjectionChoice(fallback, False, wanted)
 
 
 def index_path(cfg: config.Config, model_id: str, lang: str = config.DEFAULT_LANGUAGE) -> Path:
@@ -200,7 +229,7 @@ def refused_budget(refusal: Message, current: LocalModelSpec | None) -> Message:
     )
 
 
-def absent_refusal(model: LocalModelSpec) -> Message | None:
+def absent_refusal(model: LocalModelSpec | GuardrailModel) -> Message | None:
     """The refusal naming `model`'s files missing under `models/`; `None`: it can be loaded."""
     absent = missing_files(model.files, config.models_dir())
     if not absent:

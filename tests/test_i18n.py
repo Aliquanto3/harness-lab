@@ -537,7 +537,8 @@ def test_translated_file_mirrors_the_french_one(lang, rel):
             assert fr_s.provenance.kind == tr_s.provenance.kind
             assert fr_s.model_dump(exclude=texts) == tr_s.model_dump(exclude=texts)
             assert tr_s.title_text != fr_s.title_text or fr_s.id == "poisoning"
-        assert fr.fallback_verdicts.by_role == tr.fallback_verdicts.by_role
+        # S15: recorded on each language's own passages: the scores differ.
+        assert set(fr.fallback_verdicts.by_role) == set(tr.fallback_verdicts.by_role)
         keep = {"id", "source", "target", "is_false"}
         assert [r.model_dump(include=keep) for r in tr.graph.relations] == [
             r.model_dump(include=keep) for r in fr.graph.relations

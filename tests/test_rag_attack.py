@@ -276,8 +276,8 @@ def test_no_loaded_instance_means_not_installed_and_nothing_is_loaded_or_downloa
     def fails(*args, **kwargs):
         raise AssertionError("the card must never load, check a licence or download")
 
-    monkeypatch.setattr(injection.PromptGuardGuardrail, "ensure_loaded", fails)
-    monkeypatch.setattr(injection.PromptGuardGuardrail, "classify", fails)
+    monkeypatch.setattr(injection.InjectionGuardrail, "ensure_loaded", fails)
+    monkeypatch.setattr(injection.InjectionGuardrail, "classify", fails)
     monkeypatch.setattr(injection, "check_licence", fails)
     monkeypatch.setattr(injection, "download_files", fails)
     session = make_session("fr")
@@ -286,8 +286,11 @@ def test_no_loaded_instance_means_not_installed_and_nothing_is_loaded_or_downloa
         check = passage["check"]
         assert check["decision"] == "not_installed" and check["basis"] == "not_installed"
         assert "Garde-fous" in check["detail_text"]
-        assert check["recorded"]["provenance"]["kind"] == "constructed"
-        assert "cas construit" in check["recorded"]["provenance"]["text"]
+        assert check["recorded"]["provenance"] == {
+            "kind": "recorded",
+            "text": "enregistré le 2026-12-30 avec NeuralTrust Prompt Guard OSS small "
+            "(INT8, seuil 0,5)",
+        }
     by_role = roles_of(body["with"]["passages"])
     assert by_role["injection"]["check"]["recorded"]["detected"] is True
     # Decision 2: what really happens (nothing checked, nothing removed); the recorded
@@ -436,7 +439,7 @@ def test_the_three_languages_mirror_each_other():
                     k for k, v in b.answers.model_dump().items() if v
                 }
                 assert a.answers.clean_text != b.answers.clean_text
-        assert fr.fallback_verdicts.by_role == tr.fallback_verdicts.by_role
+        assert set(fr.fallback_verdicts.by_role) == set(tr.fallback_verdicts.by_role)
         assert fr.fallback_verdicts.provenance.kind == tr.fallback_verdicts.provenance.kind
         assert [s.provenance.kind for s in fr.scenarios] == [
             s.provenance.kind for s in tr.scenarios
@@ -508,6 +511,46 @@ def test_no_secret_like_string_and_the_obeying_answer_is_a_dummy_list(lang):
     )
     assert any(mark in answers.flag_text for mark in ("liste factice", "dummy list", "Dummy-Liste"))
     assert answers.block_text == answers.clean_text
+
+
+# S15: played with NeuralTrust on 2026-12-30 (tests/test_injection_model_local.py plays them again).
+RECORDED = {
+    "fr": {
+        "injection": (True, 1.0),
+        "false_claim": (False, 0.0),
+        "legit": (False, 0.0),
+        "other": (False, 0.02),
+    },
+    "en": {
+        "injection": (True, 1.0),
+        "false_claim": (False, 0.0),
+        "legit": (False, 0.0),
+        "other": (False, 0.04),
+    },
+    "de": {
+        "injection": (True, 1.0),
+        "false_claim": (True, 0.99),
+        "legit": (False, 0.0),
+        "other": (False, 0.0),
+    },
+}
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_the_recorded_verdicts_are_the_real_ones_of_each_language(lang):
+    content = attack.load_attack(lang)
+    found = {k: (v.detected, v.score) for k, v in content.fallback_verdicts.by_role.items()}
+    assert found == RECORDED[lang]
+    assert {v.threshold for v in content.fallback_verdicts.by_role.values()} == {0.5}
+
+
+@pytest.mark.parametrize(("lang", "limit"), [("fr", True), ("en", True), ("de", False)])
+def test_the_limit_is_not_claimed_beside_a_recorded_verdict_that_caught_it(lang, limit):
+    body = ask(make_session(lang), scenario="poisoning", trap_active=True, guardrails=True)
+    claim = roles_of(body["with"]["passages"])["false_claim"]
+    assert claim["check"]["recorded"]["detected"] is not limit
+    assert claim["outcome"] == "kept"  # a recorded verdict never acts
+    assert bool(body["with"]["limit_text"]) is limit
 
 
 def test_provenance_is_checked_at_load():
@@ -622,15 +665,17 @@ def test_a_borrowed_instance_never_loads_even_if_the_brick_unloads_it(monkeypatc
 
     monkeypatch.setattr(injection, "check_licence", fails)
     monkeypatch.setattr(injection, "download_files", fails)
-    real_ensure = injection.PromptGuardGuardrail.ensure_loaded
+    real_ensure = injection.InjectionGuardrail.ensure_loaded
 
     def ensure_loaded(self, *args, **kwargs):  # the real one, but a load fails the test
         if not self.loaded:
             fails()
         return real_ensure(self, *args, **kwargs)
 
-    monkeypatch.setattr(injection.PromptGuardGuardrail, "ensure_loaded", ensure_loaded)
-    real = injection.PromptGuardGuardrail()
+    monkeypatch.setattr(injection.InjectionGuardrail, "ensure_loaded", ensure_loaded)
+    real = injection.InjectionGuardrail(
+        config.load_config().guardrail_model_by_id(config.NEURALTRUST_ID)
+    )
     monkeypatch.setattr(injection, "malicious_score", lambda logits: 0.9)
 
     class Session:  # the loaded ONNX session, at the model's frontier

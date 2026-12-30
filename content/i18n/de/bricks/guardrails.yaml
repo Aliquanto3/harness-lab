@@ -8,6 +8,6 @@ explanation_text:
   - "Der [[g:harness|Harness]] lässt Ihre Nachricht, angehängte MCP-Ressourcen und die Antwort offline von spezialisierten Modellen prüfen."
   - - "Einstellungen: blockieren, melden ([[g:verdict|Urteil]] angezeigt) oder aus; bei personenbezogenen Daten ersetzt „maskieren“ das „melden“."
     - "Nicht geprüft: Tool-Ergebnisse, Reasoning, Zwischenschritte, Sub-Agent, Werkstätten."
-    - "Prompt-Injection (Prompt Guard 2, optional): mit Ihrem Token von Hugging Face heruntergeladen, sobald die Llama-4-Community-Lizenz akzeptiert ist."
+    - "Prompt-Injection: NeuralTrust, ohne Konto und Token; oder Prompt Guard 2, mit Ihrem Token von Hugging Face heruntergeladen, sobald die Llama-4-Community-Lizenz akzeptiert ist."
   - "Ausprobieren: „Ausprobieren: Kontaktdaten“ im Modus „Maskieren“, dann das Urteil lesen."
   - "[[doc:securite.md#garde-fous-toxicité-données-personnelles-injection|Alle Details in der Dokumentation (auf Französisch, github.com, neuer Tab)]]"

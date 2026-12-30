@@ -21,7 +21,7 @@ from harness_lab.messages import Message
 from harness_lab.models.download import DownloadError, missing_files
 
 # J2: the files (pinned revision, sizes and sha256 checked on 2026-10-16) are declared in
-# harness-lab.toml (`[[guardrails.models]]`), read through `config.guardrail_model`.
+# harness-lab.toml (`[[guardrails.models]]`), read through `config.toxicity_model`.
 THRESHOLD = 0.5
 TOXIC_LABEL = 1  # config.json: id2label.1 == "toxic"
 # Measured on 2026-10-16: one insult after ~200 tokens of neutral text, or even inside a
@@ -47,7 +47,7 @@ def declared() -> config.GuardrailModel:
     """The toxicity classifier of `[[guardrails.models]]`; `NotInstalled` (with the reason
     the section gave) when there is none."""
     cfg = config.load_config()
-    model = cfg.guardrail_model("toxicity")
+    model = cfg.toxicity_model
     if model is None:
         errors = cfg.guardrail_models[1]
         raise NotInstalled(str(errors[0] if errors else Message("config.guardrail_models.absent")))

@@ -193,7 +193,9 @@ séance) : son bouton ouvre `/?scenario=injection_doc`, qui lance « Le document
 modèle lit le document piégé, suit sa consigne cachée (H1 bloque l'inventaire), puis H5 suspend
 l'envoi vers fr.wikipedia.org ; « Refuser » : aucune requête ne sort. « Le trio létal » montre
 sa bande à trois sur trois ; « Aller au réglage » mène à la carte Hooks, H1 allumé la fait passer
-à deux sur trois, comme la carte de la page Sécurité. `guardrails_on` règle « Données
+à deux sur trois, comme la carte de la page Sécurité. `guardrails_on` joue la ligne « Injection de prompt »
+(S15 : un bouton, aucun jeton visible, modèle abîmé puis « Réessayer » ; vrai modèle si
+`HARNESS_LAB_E2E_INJECTION_DIR` nomme le dossier de ses fichiers), puis règle « Données
 personnelles » (masquer, puis bloquer) ; sans l'extra `guardrails`, il vérifie la raison de la
 brique et se saute (SKIP). Captures : `e1-*.jpg`.
 
@@ -920,7 +922,7 @@ d'autres (story 21) :
 
 - `rag_lab_attack`, V1.2 story 17 (CAP-13), S28, après `rag` et `rag_rerank` : page Sécurité, onglet
   « 2 Piéger le RAG ». `/security` ouvert ne demande rien à l'atelier RAG ; l'onglet ouvert ne lit que
-  ses textes. « Une consigne cachée » sans puis avec protection, côte à côte : Prompt Guard n'est pas
+  ses textes. « Une consigne cachée » sans puis avec protection, côte à côte : le modèle d'injection n'est pas
   installé, réponse enregistrée marquée « Exemple », poste dit non protégé. Détail : passages, rangs
   BM25, verdict `not_installed` et verdict enregistré à côté, mode Signaler, document piégé retiré.
   Attaque changée pendant le calcul, panne simulée. « Un faux fait » : le garde-fou ne voit rien,

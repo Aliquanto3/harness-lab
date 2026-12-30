@@ -1064,15 +1064,36 @@ pricing = { input_usd_per_mtok = 0.29, output_usd_per_mtok = 1.74, checked = "20
 # offer_text = "50 requêtes par jour sans crédits."
 # before_text = "Catalogue gratuit instable : vérifiez le nom du modèle avant la séance."
 
-# J2 : les deux classifieurs des garde-fous, déclarés comme les autres modèles. Lus de ce
+# J2, S15 : les classifieurs des garde-fous, déclarés comme les autres modèles. Lus de ce
 # fichier seulement (settings.json ne peut pas les remplacer). Les poids se téléchargent
 # depuis l'onglet « Autres modèles » (cible guardrail:<id>) ou la brique Garde-fous ; rien ne
 # se télécharge au premier tour. Hôtes : ceux de [net].allowed_hosts, pas d'autre liste.
-# Champs : id, guardrail ("injection" ou "toxicity", un seul modèle de chaque), label_text,
+# Champs : id, guardrail ("injection" ou "toxicity" ; un seul modèle de toxicité, plusieurs
+# d'injection, retrouvés par leur id et jamais par leur rang), label_text,
 # license (facultatif), measured_rss_mb (facultatif, pas encore mesuré), files (url, path
-# sous models/, size, sha256) et gated_probe (injection seulement : petit fichier du dépôt
-# officiel de Meta, interrogé en HEAD avec le jeton avant tout poids, pour vérifier que la
-# licence est acceptée ; ignoré pour la toxicité). Relevé des tailles et sha256 : 2026-10-16.
+# sous models/, size, sha256), revision (facultatif : le commit que {revision} désigne dans les
+# url) et gated_probe (injection : petit fichier du dépôt officiel de Meta, interrogé en HEAD
+# avec le jeton avant tout poids, pour vérifier que la licence est acceptée ; exigé pour tout
+# modèle d'injection absent de la liste fermée UNGATED_INJECTION_IDS de config.py ; ignoré
+# pour la toxicité). Relevé des tailles et sha256 : 2026-10-16.
+
+# NeuralTrust Prompt Guard OSS small (S15), quantifié en INT8 par HarnessLab et publié sur un
+# dépôt public : ni compte, ni jeton, ni licence à accepter. `revision` est le seul endroit où
+# s'écrit le commit publié (jamais `main`). LICENSE se télécharge avec les poids (licence MIT).
+# Mémoire mesurée le 2026-12-30 : pic d'environ 390 Mo au chargement, puis 290 Mo.
+[[guardrails.models]]
+id = "neuraltrust-prompt-guard-small"
+guardrail = "injection"
+label_text = "NeuralTrust Prompt Guard OSS small (ONNX, quantifié par HarnessLab)"
+license = "MIT"
+measured_rss_mb = 290
+# PROVISOIRE : à remplacer par le commit du dépôt publié (un test échoue tant qu'il est là).
+revision = "0000000000000000000000000000000000000000"
+files = [
+    { url = "https://huggingface.co/Ali-quanto/prompt-guard-oss-small-int8/resolve/{revision}/model.int8.onnx", path = "guardrails/injection/neuraltrust/model.int8.onnx", size = 149401285, sha256 = "411c9376c7c93189399177f03a4f56ba970f26cb62348ff8bd905cbe03d396f3" },
+    { url = "https://huggingface.co/Ali-quanto/prompt-guard-oss-small-int8/resolve/{revision}/tokenizer.json", path = "guardrails/injection/neuraltrust/tokenizer.json", size = 34363441, sha256 = "17f7d8b9518c403d7429ad9eeeabb6eed49c8d3311de8ef4ed5ad811381a2ced" },
+    { url = "https://huggingface.co/Ali-quanto/prompt-guard-oss-small-int8/resolve/{revision}/LICENSE", path = "guardrails/injection/neuraltrust/LICENSE", size = 1192, sha256 = "2af9e82e91cbae9cd180a939adfba4b291989f8903bced5fe05422c0be272abc" },
+]
 
 # Llama Prompt Guard 2 22M, conversion ONNX de gravitee-io (pas de révision épinglée : `main`,
 # comme son README). tokenizer.json est un fichier git simple (pas de LFS, pas de sha256

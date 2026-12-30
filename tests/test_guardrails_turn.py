@@ -265,7 +265,7 @@ def test_prompt_guard_with_a_token_but_no_file_is_not_installed_and_downloads_no
     (licence probe included): `not_installed`, the turn goes through, nothing on disk."""
     from pydantic import SecretStr
 
-    from harness_lab.guardrails.injection import PromptGuardGuardrail
+    from harness_lab.guardrails.injection import InjectionFactory
 
     monkeypatch.delenv("HF_TOKEN", raising=False)
     config.write_hf_token(SecretStr("hf_turn_token"))
@@ -273,7 +273,13 @@ def test_prompt_guard_with_a_token_but_no_file_is_not_installed_and_downloads_no
     engine = FakeEngine(output="bonjour")
     session = booted_session(engine)
     session._guardrails_missing = None
-    session._guardrails = GuardrailsManager({"injection": PromptGuardGuardrail})
+    session._guardrails = GuardrailsManager(
+        {
+            "injection": InjectionFactory(
+                lambda: config.load_config().guardrail_model_by_id(config.PROMPT_GUARD_ID)
+            )
+        }
+    )
     session.set_brick("guardrails", True)
     # The switch only acts once Prompt Guard is ready (`set_guardrail_mode`); here its files
     # went away after the mode was set (deleted by hand, another copy of the models folder).
@@ -283,9 +289,14 @@ def test_prompt_guard_with_a_token_but_no_file_is_not_installed_and_downloads_no
 
     verdicts = events["guardrail_verdict"]
     assert verdicts and all(v["status"] == "not_installed" for v in verdicts)
+    # S15: never « rien détecté » for a text nobody read.
+    assert {v["verdict_text"] for v in verdicts} == {"non chargé"}
+    assert {v["banner_text"] for v in verdicts} == {
+        "Garde-fou Injection de prompt non installé : rien n'a été contrôlé."
+    }
     assert verdicts[0]["detail_text"] == (
-        "Non installé : Prompt Guard 2 est à télécharger (« Installer » de la brique "
-        "Garde-fous, ou page Modèles, onglet Autres modèles)."
+        "Non installé : Prompt Guard 2 est à télécharger (brique Garde-fous, ou page Modèles, "
+        "onglet Autres modèles)."
     )
     assert events["turn_ended"][0]["status"] != "blocked"
     assert len(engine.calls) == 1

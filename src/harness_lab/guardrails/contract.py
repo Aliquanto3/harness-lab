@@ -83,6 +83,7 @@ class Verdict:
     masked_text: str | None = None
     detail_text: str = ""
     partial: bool = False
+    model_id: str | None = None  # S15: the declared model that gave this verdict (injection)
 
     @property
     def blocks(self) -> bool:

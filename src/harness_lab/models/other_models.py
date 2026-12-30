@@ -38,6 +38,9 @@ _PUBLISHERS = {
     "bge-reranker-v2-m3-q4_k_m": "BAAI",
     "qwen3-reranker-0.6b": "Qwen",
     "deberta-v3-xsmall-zeroshot": "MoritzLaurer",
+    config.NEURALTRUST_ID: "NeuralTrust",
+    config.PROMPT_GUARD_ID: "Meta",
+    "distilbert-multilingual-toxicity": "gravitee-io",
 }
 
 # spaCy's model (a wheel, not a download; J2: the classifiers are `[[guardrails.models]]`'s).
@@ -120,6 +123,7 @@ def other_models(
     rag_content: Any = None,
     rebuild_index: bool = False,
     compression: dict[str, compression_choice.Availability] | None = None,
+    injection_serving: config.GuardrailModel | None = None,
 ) -> dict[str, Any]:
     """The registry in `lang`: `{"categories", "models", "undeclared"}`.
 
@@ -131,13 +135,15 @@ def other_models(
     excerpts the rebuild's estimate counts;
     `rebuild_index`: the RAG card offers « Construire l'index » (the index does not fit).
     J14: `compression`, what each variant of the brick's compression can do with the model
-    loaded now (`AppSession.variant_states`); without it, no model is loaded."""
+    loaded now (`AppSession.variant_states`); without it, no model is loaded.
+    S15: `injection_serving`, the injection model loaded now, if any."""
     lang = config.as_language(lang)
     build = _Builder(cfg, lang, download_target, decision_installed, openrouter_key)
     build.active_unsaved = active_unsaved or {}
     build.rag_content = rag_content
     build.rebuild_index = rebuild_index
     build.variants = compression
+    build.injection_serving = injection_serving
     models = build.models()
     counts = {category: 0 for category in CATEGORIES}
     for model in models:
@@ -176,6 +182,7 @@ class _Builder:
         self.rag_content: Any = None
         self.rebuild_index = False
         self.variants: dict[str, compression_choice.Availability] | None = None
+        self.injection_serving: config.GuardrailModel | None = None
 
     def t(self, key: str, **kw: Any) -> str:
         return msg(f"other_models.{key}", self.lang, **kw)
@@ -509,26 +516,50 @@ class _Builder:
         )
 
     def _guardrails(self) -> list[OtherModel]:
+        """S15: one card per injection model; the one that serves says `active`, the other
+        gains « Rendre actif » once it can load."""
+        choice = active_models.resolve_injection(self.cfg, self.active_unsaved)
+        if self.injection_serving is not None:  # loaded: it serves, its files gone or not
+            choice = replace(choice, active=self.injection_serving)
+        cards = [
+            self._injection_activation(self._guardrail_classifier("injection", model), choice)
+            for model in self.cfg.injection_models.values()
+        ]
         return [
-            self._guardrail_classifier(
-                "injection", publisher="Meta", first_use="reasons.to_download_token"
-            ),
-            self._guardrail_classifier(
-                "toxicity", publisher="gravitee-io", first_use="reasons.to_download"
-            ),
+            *(cards or [self._guardrail_classifier("injection", None)]),
+            self._guardrail_classifier("toxicity", self.cfg.toxicity_model),
             self._spacy(),
         ]
 
-    def _guardrail_classifier(self, kind: str, *, publisher: str, first_use: str) -> OtherModel:
+    def _injection_activation(
+        self, card: OtherModel, choice: active_models.InjectionChoice
+    ) -> OtherModel:
+        if choice.active is not None and card.key == f"guardrail:{choice.active.id}":
+            reason = card.reason_text
+            if choice.stale is not None:
+                stale = self.t("active.injection_stale", id=choice.stale, model=card.name_text)
+                reason = f"{reason} {stale}" if reason else stale
+            state = "active" if card.state == "available" else card.state
+            return replace(card, state=state, reason_text=reason)
+        if card.state != "available":
+            return card
+        return replace(
+            card,
+            activable=True,
+            consequence_text=self.t("active.injection_consequence", model=card.name_text),
+        )
+
+    def _guardrail_classifier(self, kind: str, model: config.GuardrailModel | None) -> OtherModel:
         """J2: a classifier declared in `[[guardrails.models]]`, its files under
         `models/guardrails/<kind>`, downloaded by the target `guardrail:<id>`. Without a valid
-        declaration the card stays, greyed, with the section's own reason. Prompt Guard also
-        needs the saved token (`config.hf_token`): without it, the card says so."""
-        model = self.cfg.guardrail_model(kind)
+        declaration the card stays, greyed, with the section's own reason. A gated model
+        (Prompt Guard) also needs the saved token (`config.hf_token`): without it, the card
+        says so."""
+        name = "injection_neuraltrust" if model and model.id == config.NEURALTRUST_ID else kind
         common = dict(
             category="guardrail",
-            name_text=self.t(f"names.{kind}"),
-            publisher_text=publisher,
+            name_text=self.t(f"names.{name}"),
+            publisher_text=_PUBLISHERS.get(model.id) if model is not None else None,
             role_text=self.t(f"roles.guardrail_{kind}"),
             used_by=[self.used("brick", f"guardrails_{kind}")],
             ram_source=None,
@@ -560,10 +591,12 @@ class _Builder:
             state, reason = "downloading", self.t("reasons.downloading")
         elif missing:
             size = number(max(1, round(sum(f.size for f in missing) / _MB)), self.lang)
-            has_token = kind != "injection" or config.hf_token() is not None
+            free = not model.gated or config.hf_token() is not None
             state = "to_download"
-            reason = self.t("reasons.to_download" if has_token else first_use, size=size)
-        elif kind == "injection" and config.hf_token() is None:
+            reason = self.t(
+                "reasons.to_download" if free else "reasons.to_download_token", size=size
+            )
+        elif model.gated and config.hf_token() is None:
             state, reason = "unavailable", self.t("reasons.token_required")
         return OtherModel(
             key=target,

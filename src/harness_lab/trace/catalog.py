@@ -1166,6 +1166,7 @@ class GuardrailVerdictPayload(BaseModel):
     detail_text: str = ""
     # Toxicity scored only part of a very long text (`_MAX_WINDOWS`): said, never silent.
     partial: bool = False
+    model_id: str | None = None  # S15: the injection model that gave the verdict
     verdict_text: str
     # `None`: nothing worth a banner (mode active, nothing detected).
     banner_text: str | None = None

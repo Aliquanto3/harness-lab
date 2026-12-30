@@ -50,7 +50,7 @@ def test_a_new_poste_lists_the_inventory_in_five_categories(cfg, packages):
         "guardrail",
         "compression",
     ]
-    assert [c["count"] for c in registry["categories"]] == [3, 2, 2, 3, 3]
+    assert [c["count"] for c in registry["categories"]] == [3, 2, 2, 4, 3]
     assert [c["label_text"] for c in registry["categories"]] == [
         "Embedding",
         "Reranking",
@@ -67,6 +67,7 @@ def test_a_new_poste_lists_the_inventory_in_five_categories(cfg, packages):
         "reranking:qwen3-reranker-0.6b",
         "decision:deberta-v3-xsmall-zeroshot",
         "decision:openrouter",
+        "guardrail:neuraltrust-prompt-guard-small",
         "guardrail:llama-prompt-guard-2-22m",
         "guardrail:distilbert-multilingual-toxicity",
         "guardrail:spacy-fr-core-news-sm",
@@ -126,6 +127,16 @@ def test_the_guardrail_classifiers_are_to_download_with_their_target(cfg, packag
     )
     assert toxicity["reason_text"] == "À télécharger : 139 Mo."
     assert injection["ram_mb"] is injection["ram_source"] is None
+    assert (injection["publisher_text"], toxicity["publisher_text"]) == ("Meta", "gravitee-io")
+    # S15: no token asked, whatever is saved here.
+    free = models["guardrail:neuraltrust-prompt-guard-small"]
+    assert (free["state"], free["reason_text"]) == ("to_download", "À télécharger : 184 Mo.")
+    assert free["download_target"] == "guardrail:neuraltrust-prompt-guard-small"
+    assert (free["license"], free["publisher_text"]) == ("MIT", "NeuralTrust")
+    assert free["name_text"] == (
+        "NeuralTrust Prompt Guard OSS small (ONNX, quantifié par HarnessLab)"
+    )
+    assert (free["ram_mb"], free["ram_source"]) == (290, "dev")
 
 
 def test_a_guardrail_without_its_declaration_is_greyed_with_the_reason(packages):
@@ -176,6 +187,7 @@ def test_a_missing_extra_makes_its_models_unavailable_with_the_command(cfg, monk
     assert "installez-le depuis" in decision["reason_text"]  # S13: no command
     assert "uv sync" not in decision["reason_text"]
     for key in (
+        "guardrail:neuraltrust-prompt-guard-small",
         "guardrail:llama-prompt-guard-2-22m",
         "guardrail:distilbert-multilingual-toxicity",
         "guardrail:spacy-fr-core-news-sm",
@@ -268,7 +280,7 @@ def test_an_undeclared_embedding_gguf_is_listed_with_its_role_from_the_header(cf
             "size_mb": max(1, round(path.stat().st_size / 1_000_000)),
         }
     ]
-    assert len(registry["models"]) == 13  # it adds no card
+    assert len(registry["models"]) == 14  # it adds no card
 
 
 def test_roles_read_in_the_header_cover_reranking_and_encoder_but_not_chat(cfg, packages):
@@ -340,7 +352,7 @@ def test_reading_the_registry_goes_nowhere_on_the_network(cfg, packages, monkeyp
 
     monkeypatch.setattr(socket.socket, "connect", refuse)
     monkeypatch.setattr(socket, "getaddrinfo", refuse)
-    assert len(_read(cfg)["models"]) == 13
+    assert len(_read(cfg)["models"]) == 14
 
 
 # ---------- through the session: `AppSession.other_models_view` ----------

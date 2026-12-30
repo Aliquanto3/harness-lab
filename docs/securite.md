@@ -194,11 +194,29 @@ intermédiaires, comme les résultats d'outils, n'y passent pas.
   quantifié, sans torch.
 - Données personnelles : Microsoft Presidio, avec un modèle spaCy pour le français et quelques
   motifs propres à la France (NIR, SIRET, plaque).
-- Injection de prompt : Prompt Guard 2 (22M, ONNX quantifié), facultatif, téléchargé depuis
-  Hugging Face avec votre jeton après acceptation de la licence Llama 4 Community.
+- Injection de prompt : NeuralTrust Prompt Guard OSS small (licence MIT), sans compte, ni jeton,
+  ni licence à accepter. HarnessLab télécharge une version INT8 qu'il a quantifiée et publiée :
+  [Ali-quanto/prompt-guard-oss-small-int8](https://huggingface.co/Ali-quanto/prompt-guard-oss-small-int8).
+  Elle vient du modèle
+  [NeuralTrust/prompt-guard-oss-small](https://huggingface.co/NeuralTrust/prompt-guard-oss-small),
+  dont l'auteur ne l'a ni faite, ni approuvée.
+- Injection de prompt, autre modèle possible : Prompt Guard 2 (22M, ONNX quantifié), de Meta,
+  téléchargé depuis Hugging Face avec votre jeton après acceptation de la licence Llama 4
+  Community.
+
+**Quel modèle d'injection sert.** La brique le nomme. Un poste où Prompt Guard 2 est déjà installé
+le garde après une mise à jour, même si NeuralTrust arrive ensuite. Pour changer : page Modèles,
+onglet Autres modèles, « Rendre actif », hors tour en cours. Le mode reste réglé, l'ancien modèle
+est déchargé, ses fichiers restent, et le choix est enregistré dans `settings.json`. Si les
+fichiers du modèle choisi disparaissent, HarnessLab le dit et ne le remplace pas de lui-même.
 
 **Chargement.** Les modèles de toxicité et de données personnelles sont chargés à la première
-utilisation et déchargeables ; aucun des deux ne redistribue de contenu dangereux réel.
+utilisation. Celui d'injection l'est dès que vous choisissez Bloquer ou Signaler, brique allumée
+(environ 3 s) ; un message envoyé pendant ce temps attend, puis il est contrôlé. L'empreinte de ses
+fichiers est vérifiée avant chaque chargement : un fichier abîmé est retiré et à télécharger de
+nouveau. Si un modèle ne se charge pas, la brique affiche « Erreur de chargement », sa cause et
+« Réessayer », jamais un garde-fou actif ; le tour continue et le dit. Éteindre la brique décharge
+tout. Aucun de ces modèles ne redistribue de contenu dangereux réel.
 
 **Ressources et prompts MCP.** Une ressource jointe est d'abord coupée au plafond des résultats
 d'outils (`[tools] result_max_tokens`, 1 200 tokens), puis lue en entier par les garde-fous, à
@@ -209,31 +227,40 @@ n'est pas rendu. Une ressource qui n'est pas du texte, ou qui ne peut pas être 
 
 **Installation.** Toxicité et Données personnelles s'installent ensemble, par le bouton
 « Installer » de la brique (ou `uv sync --extra guardrails --inexact`, voir
-[Extras optionnels](installation.md#extras-optionnels)). Le garde-fou **Injection** (Prompt
-Guard 2, de Meta) demande en plus un jeton Hugging Face. Il demande aussi que vous acceptiez
-la licence Llama 4 Community. La marche à suivre est dans
-[Extras optionnels](installation.md#extras-optionnels). Tant qu'il n'est pas installé, il
+[Extras optionnels](installation.md#extras-optionnels)). Les modèles de toxicité et d'injection se
+téléchargent ensuite, chacun par son bouton « Télécharger » (184 Mo pour l'injection). Prompt
+Guard 2 demande en plus un jeton Hugging Face et la licence Llama 4 Community acceptée : son
+formulaire est replié sous « Autre modèle ». Tant qu'aucun modèle n'est installé, le garde-fou
 reste « non installé », sans interrupteur, et le reste du harnais fonctionne.
 
-**Mémoire.** Toxicité et Données personnelles ensemble occupent environ 0,5 Go de RAM
-(mesuré), donc sous 1,5 Go. Avec Injection, les trois devraient rester sous 1,5 Go ; la mesure reste à faire sur
-le poste de référence.
+**Mémoire et durée de l'injection.** Mesuré le 2026-12-30 avec NeuralTrust, sur un Ryzen 7 5800H
+partagé avec d'autres programmes : pic d'environ 400 Mo au chargement, puis environ 290 Mo ; 15 à
+20 ms pour un message court, 0,4 à 0,5 s par fenêtre de 512 tokens. Une ressource MCP de
+1 200 tokens (environ 4 fenêtres) demande donc environ 2 s. Toxicité et Données personnelles
+occupent ensemble environ 0,5 Go. Les trois feraient environ 0,8 Go par addition, non mesuré
+ensemble. Sous Linux et macOS, NeuralTrust n'a pas été essayé.
 
 ## Ce que le harnais ne protège pas
 
 La page Sécurité liste 12 limites. Chacune se déplie : pourquoi, et ce qu'il faudrait en
 production. Résumé :
 
-- Les garde-fous se trompent (faux positifs, faux négatifs). HarnessLab ne mesure pas leur taux
-  d'erreur, en français comme en anglais.
+- Les garde-fous se trompent (faux positifs, faux négatifs). Pour l'injection, HarnessLab a fait un
+  essai sur un petit jeu écrit pour lui, 40 injections et 40 textes sains par langue. NeuralTrust
+  manque 9 injections en français, 6 en anglais et 8 en allemand, avec 3 fausses alertes sur les
+  120 textes sains. Prompt Guard 2 en manque 38 sur 40 en français. C'est un ordre de grandeur,
+  pas une garantie : une seule fausse alerte de plus aurait changé le choix du modèle, et la
+  recette de quantification a été choisie après l'échec d'une première sur ce même jeu. Le taux
+  d'erreur de la toxicité et des données personnelles n'est pas mesuré.
 - Ils ne voient que la conversation principale : ni les outils, ni le sous-agent, ni les
   ateliers. Un très long message n'est analysé qu'en partie. Pour l'injection, ce sont les
   512 premiers tokens. Le verdict le signale. Une ressource MCP jointe est lue en entier, mais une
   consigne répartie entre deux ressources, ou entre une ressource et le message, n'est pas vue
   d'un bloc.
 - L'injection indirecte (cachée dans un document ou un résultat d'outil) n'est pas contrôlée
-  dans la conversation, même avec Prompt Guard : les garde-fous ne lisent que le message, les
-  ressources MCP jointes et la réponse finale. Seule l'attaque « Une consigne cachée » (page
+  dans la conversation, quel que soit le modèle : les garde-fous ne lisent que le message, les
+  ressources et prompts MCP et la réponse finale. La fiche de NeuralTrust exclut d'ailleurs les
+  consignes cachées dans des documents (6 trouvées sur 10 en français dans l'essai). Seule l'attaque « Une consigne cachée » (page
   Sécurité, onglet « 2 Piéger le RAG ») montre un détecteur sur les passages lus.
 - L'autorisation porte sur le nom d'un outil, pas sur ce qu'il fait vraiment côté serveur.
 - Le jeton GitHub ne demande que le droit `read:user`, et HarnessLab refuse par défaut les
