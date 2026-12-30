@@ -113,3 +113,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 19:37 · T5 · recette · vrai modèle local chargé puis « Arrêter » ; menu en projection et en sombre ; modèle sans clé · -
 - 2026-12-30 19:37 · run · report · E2E projection_pages : 10 débordements en allemand après cloud_catalog, préexistants sur main ; à regarder au parcours final · -
 - 2026-12-30 19:37 · T7 · CI · verte · cd39cc70
+- 2026-12-30 19:37 · T7 · fusion · PR #380 MERGED · a09b6991
