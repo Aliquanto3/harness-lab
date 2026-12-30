@@ -142,3 +142,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 20:25 · T8 · recette · « Vectorisation » et « Reclassement » s'écartent du glossaire français (« Embedding », « Reranking ») · -
 - 2026-12-30 20:25 · T2 · review · passe 1 (Opus) : 0 Important, aucun correctif ; relue et testée fusionnée avec main ; report : citer le rose de l'atelier MCP dans changes/T2.md (T11) · f432522c
 - 2026-12-30 20:25 · T2 · CI · verte · f432522c
+- 2026-12-30 20:25 · T2 · fusion · PR #384 MERGED · c7335f9c
