@@ -118,6 +118,10 @@ class Events:
 # ---------- the run ----------
 
 
+# T1: the one sentence at the head of the options of a brick off.
+PARENT_OFF = "Brique éteinte : ces réglages sont en attente."
+
+
 def open_brick(page: Page, brick_id: str):
     """S17: the brick's detail (options, guardrails, permissions, memory, downloads…), its
     drawer opened by a click on the brick's name unless it already shows it. The drawer covers
@@ -295,7 +299,8 @@ class Run:
         return open_brick(self.page, self.card(name).get_attribute("data-brick"))
 
     def parent_off(self, brick: str) -> dict[str, Any]:
-        """Story 22: the sub-options of a card, as its brick off shows them."""
+        """Story 22: the sub-options of a card, as its brick off shows them. T1: the reason is
+        written once in the drawer, and each switch is described by it."""
         self.open_options(brick)
         details = self.detail(brick).locator("details.brick-options")
         return details.evaluate(
@@ -303,12 +308,12 @@ class Run:
             " switches: [...d.querySelectorAll('input.brick-toggle')].map(t => ({"
             " key: t.dataset.focusKey,"
             " disabled: t.disabled || t.getAttribute('aria-disabled') === 'true',"
-            # D1: the reason is written in the row (« .d1-reason »), linked by aria-describedby.
-            " title: (t.closest('.brick-option').querySelector('.d1-reason') || {})"
-            ".textContent || '',"
             " described: (t.getAttribute('aria-describedby') || '').split(/\\s+/)"
             ".filter(Boolean).map(i => (document.getElementById(i) || {}).textContent || '')"
-            ".join(' ') })) })"
+            ".join(' ') })),"
+            " written: [...d.closest('.brick-detail')"
+            ".querySelectorAll('.brick-off-why, .brick-reason')].map(n => n.textContent),"
+            " in_rows: d.querySelectorAll('.brick-option .d1-reason').length })"
         )
 
     def set_brick(self, name: str, on: bool) -> None:
@@ -1033,19 +1038,18 @@ def _parent_off_cards(r: Run, lazy_on: httpx.Response) -> None:
         expected = (
             card["reason_text"] or f"La brique {label} est indisponible."
             if not card["available"]
-            else f"Activez la brique {label} pour régler cette option."
+            else PARENT_OFF
         )
         seen = r.parent_off(label)
         switches = seen["switches"]
         r.check(
             not card["wanted"]
             and bool(switches)
-            and all(
-                sw["disabled"] and sw["title"] == expected and sw["described"] == expected
-                for sw in switches
-            )
+            and all(sw["disabled"] and sw["described"] == expected for sw in switches)
+            and seen["written"].count(expected) == 1
+            and seen["in_rows"] == 0
             and "brique éteinte" in seen["summary"],
-            f"brique {label} éteinte : sous-options désactivées, raison au survol, "
+            f"brique {label} éteinte : sous-options désactivées, raison écrite une fois, "
             "« brique éteinte » dans le résumé",
             f"{seen['summary']} · {len(switches)} interrupteurs · {expected}",
         )
@@ -1057,6 +1061,92 @@ def _parent_off_cards(r: Run, lazy_on: httpx.Response) -> None:
                 f"mode {card['mode']} · {seen['summary']}",
             )
     close_brick(r.page)
+    _parent_off_width(r)
+    _parent_off_activate(r)
+
+
+# T1: the lines a name takes, one `top` per line box of its text.
+_NAME_LINES_JS = """ns => ns.map(n => {
+  const range = document.createRange();
+  range.selectNodeContents(n);
+  return new Set([...range.getClientRects()].map(x => Math.round(x.top))).size;
+})"""
+
+
+def _parent_off_width(r: Run) -> None:
+    """T1: the drawer at its 460 px, then on a 390 px screen: every option name on two lines at
+    most, the reason written once."""
+    size = r.page.viewport_size
+    cards = r.bricks()
+    try:
+        for brick_id in ("tools", "mcp", "short_memory"):
+            label = cards[brick_id]["label_text"]
+            r.check(not cards[brick_id]["wanted"], f"{label} : éteinte au départ")
+            r.page.set_viewport_size({"width": 1600, "height": 900})
+            r.open_options(label)
+            detail = r.detail(label)
+            for width in (460, 390):
+                if width == 390:
+                    r.page.set_viewport_size({"width": 390, "height": 844})
+                drawer = r.page.locator("#detail-drawer").evaluate(
+                    "d => Math.round(d.getBoundingClientRect().width)"
+                )
+                lines = detail.locator(".brick-option-name").evaluate_all(_NAME_LINES_JS)
+                said = detail.inner_text().count(PARENT_OFF)
+                r.check(
+                    drawer == width and bool(lines) and max(lines) <= 2 and said == 1,
+                    f"{label} éteinte, tiroir à {width} px : noms sur deux lignes au plus, "
+                    "phrase écrite une fois",
+                    f"tiroir {drawer} px · lignes {lines} · phrase {said} fois",
+                )
+                r.shot(f"t1-{brick_id}-eteinte-{width}")
+            close_brick(r.page)
+    finally:
+        r.page.set_viewport_size(size)
+
+
+def _parent_off_activate(r: Run) -> None:
+    """T1: « Activer » turns the brick on: the reason goes, the options can be set, and the
+    focus is on the first of them. Reached by the keyboard, it shows the focus ring of the page."""
+    ring = r.page.evaluate(_CSS_COLOR_JS, "--color-focus")
+    for brick_id in ("tools", "short_memory"):
+        card = r.bricks()[brick_id]
+        label = card["label_text"]
+        r.check(not card["wanted"], f"{label} : éteinte avant « Activer »")
+        detail = r.detail(label)
+        button = detail.get_by_role("button", name=f"Activer {label}")
+        detail.locator("details.brick-options > summary").focus()
+        r.page.keyboard.press("Tab")
+        outline = button.evaluate(
+            "b => { const s = getComputedStyle(b);"
+            " return [b === document.activeElement, s.outlineStyle, s.outlineColor]; }"
+        )
+        r.check(
+            outline == [True, "solid", ring],
+            f"« Activer {label} » : atteint par Tab, anneau de focus de la page",
+            str(outline),
+        )
+        seq = r.ev.mark()
+        r.page.keyboard.press("Enter")
+        r.ev.wait("bricks_changed", seq, timeout=10)
+        first = detail.locator(".brick-options .brick-toggle").first
+        lit, _ = r.poll(
+            lambda detail=detail, first=first: (
+                detail.locator(".brick-off").count() == 0
+                and first.is_enabled()
+                and first.get_attribute("aria-describedby") is None
+            ),
+            5,
+        )
+        focused = first.evaluate("t => t === document.activeElement")
+        r.check(
+            lit and focused and r.bricks()[brick_id]["wanted"],
+            f"« Activer {label} » : brique allumée, phrase partie, options réglables, "
+            "focus sur la première",
+            f"phrase partie {lit} · focus {focused}",
+        )
+        close_brick(r.page)
+        r.set_brick(label, False)
 
 
 def s_short_memory(r: Run) -> None:
@@ -7938,9 +8028,12 @@ def s_rag(r: Run) -> None:
     # Story 22: wanted but unavailable, the brick greys « Reranking » with its own reason.
     rerank = card.locator('input[data-focus-key="option:rag:rerank"]')
     row = card.locator("label.brick-option:has(input[data-focus-key='option:rag:rerank'])")
+    described = (rerank.get_attribute("aria-describedby") or "").split()
     r.check(
         rerank.is_disabled()
-        and row.locator(".d1-reason").inner_text() == rag["reason_text"]
+        and row.locator(".d1-reason").count() == 0
+        and card.locator(f"#{described[0]}").inner_text() == rag["reason_text"]
+        and card.locator(".brick-activate").count() == 0
         and rerank.get_attribute("aria-disabled") == "true",
         "RAG voulue mais indisponible : « Reranking » inerte, raison de la brique écrite à côté",
         f"raison « {rag['reason_text']} »",
@@ -8636,15 +8729,16 @@ def s_rag_rerank(r: Run) -> None:
     look = toggle.evaluate("t => getComputedStyle(t).backgroundColor")
     primary = r.page.evaluate(_CSS_COLOR_JS, "--color-primary")
     muted = r.page.evaluate(_CSS_COLOR_JS, "--color-muted")
-    # D1: the reason is written under the row, not only on hover; the switch stays focusable.
-    title = row.locator(".d1-reason").inner_text()
+    # T1: the reason is written once at the head of the list; the switch stays focusable.
+    title = card.locator(".brick-off-why").inner_text()
     r.check(
         toggle.is_checked()
         and toggle.is_disabled()
         and toggle.get_attribute("aria-disabled") == "true"
         and look != primary
         and look == muted
-        and "Activez la brique RAG" in title
+        and title == PARENT_OFF
+        and row.locator(".d1-reason").count() == 0
         and _flat(page_text_of(toggle.get_attribute("aria-describedby"), r)) == _flat(title),
         "brique RAG éteinte : « Reranking » coché mais grisé, inerte, raison écrite à côté",
         f"fond {look} (violet {primary}) · « {title} »",
