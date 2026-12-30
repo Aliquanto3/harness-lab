@@ -2105,7 +2105,7 @@ body.rag-page {
   padding: var(--spacing-3);
   border: 1px solid var(--color-line);
   border-radius: var(--rounded-sm);
-  background: var(--color-surface);
+  background: color-mix(in srgb, var(--family, var(--color-ink-soft)) 10%, var(--color-surface-raised));
 }
 
 /* The compliance table scrolls by itself on a narrow screen, never the page. */
