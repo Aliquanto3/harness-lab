@@ -63,3 +63,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 18:30 · T10 · dev · lancé (Sonnet), sans cadrage · be46e51a
 - 2026-12-30 18:34 · T9 · second-avis · 2 medium (réponse sans liste bloquée sur « attendue », éléments cliquables avant l'étape), 4 low ; revue dès la fin de la CI · bcfda888
 - 2026-12-30 18:35 · T1 · CI · verte avant revue · 20ad00d5
+- 2026-12-30 18:35 · T1 · review · lancé (Opus) · 20ad00d5

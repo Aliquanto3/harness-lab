@@ -2,7 +2,7 @@
 # Lot S, terminé : sprint-status-lot-s-2026-12-29.yaml. Run J à Q, en pause : sprint-status-j-q-2026-12-20.yaml.
 last_updated: 2026-12-30 18:35
 development_status:
-  t1-options-brique-eteinte-lisibles: in-progress
+  t1-options-brique-eteinte-lisibles: review
   t2-couleur-disciplines-bandeau-tiroir: backlog
   t3-editer-prompt-memoire-dans-tiroir: backlog
   t4-titres-gras-textes-briques: backlog
