@@ -11,5 +11,5 @@ development_status:
   t7-rag-reference-fiche-bandeau-fleches: review
   t8-rag-reference-grille-couleur: in-progress
   t9-mcp-colonnes-selon-etape: done
-  t10-ecarter-modeles-non-textuels-quota: review
+  t10-ecarter-modeles-non-textuels-quota: done
   t11-documentation-recette-version-mixte: backlog

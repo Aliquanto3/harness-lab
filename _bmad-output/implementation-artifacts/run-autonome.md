@@ -100,3 +100,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 19:31 · T6 · second-avis · lancé (Haiku) · 935d63ed
 - 2026-12-30 19:31 · T8 · dev · lancé (Sonnet), sans cadrage, empilé sur la branche de T7 · cd39cc70
 - 2026-12-30 19:33 · T10 · CI · verte · ae353d5d
+- 2026-12-30 19:33 · T10 · fusion · PR #381 MERGED · ef412b38
