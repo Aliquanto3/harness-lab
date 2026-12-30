@@ -16,7 +16,7 @@ development_status:
   s12-installation-complete-defaut-avec-repli: done
   s13-installer-application-sans-ligne-commande: done
   s14-essai-garde-fou-injection-sans: done
-  s15-garde-fou-injection-sans-jeton: review
+  s15-garde-fou-injection-sans-jeton: done
   s16-tiroir-detail-commun-resume-chaque: done
   s17-panneau-briques-compact: done
   s18-textes-resserres-hooks-garde-fous: done
