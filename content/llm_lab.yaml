@@ -563,7 +563,7 @@ tokenization:
   ready_text: "{tokens}. Étape 2 prête."
   ready_link_text: "Descendre à la Transformation"
   loading_witness_text: "Chargement du modèle témoin, puis découpage…"
-  witness_missing_text: "Découpage indisponible : le modèle témoin ne peut pas calculer. La raison est à l'étape 3, Sortie."
+  witness_missing_text: "Découpage indisponible : le modèle témoin ne peut pas calculer."
   button_text: "Découper en tokens"
   running_text: "Découpage en cours…"
   # Correctif nuit du 2026-10-01 (restes différés) : « 1 tokens produits » n'accordait pas
@@ -808,7 +808,7 @@ compare:
   tag_text: "Réel · {modele}"
   example_tag_text: "Exemple choisi parmi 8 essais · Granite 4.0 350M"
   example_note_text: "Deux textes enregistrés avec Granite 4.0 350M, A à la température 0,2 et B à 1,5, sans top-k, top-p ni min-p : les curseurs ne les changent pas, et ce n'est pas le calcul de votre texte."
-  missing_text: "Génération indisponible : le modèle témoin ne peut pas calculer. La raison est à l'étape 3, Sortie."
+  missing_text: "Génération indisponible : le modèle témoin ne peut pas calculer."
   head_text: "Texte de l'Entrée, continué deux fois :"
   example_head_text: "Texte de l'exemple, continué deux fois :"
   no_prompt_text: "(aucun texte : écrivez-en un à l'étape 1)"

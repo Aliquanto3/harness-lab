@@ -537,7 +537,7 @@ tokenization:
   ready_text: "{tokens}. Step 2 is ready."
   ready_link_text: "Go down to the Transformation"
   loading_witness_text: "Loading the reference model, then splitting…"
-  witness_missing_text: "Splitting unavailable: the reference model cannot compute. The reason is at step 3, Output."
+  witness_missing_text: "Splitting unavailable: the reference model cannot compute."
   button_text: "Split into tokens"
   running_text: "Splitting…"
   token_noun:
@@ -773,7 +773,7 @@ compare:
   tag_text: "Real · {modele}"
   example_tag_text: "Example chosen from 8 tries · Granite 4.0 350M"
   example_note_text: "Two texts recorded with Granite 4.0 350M, A at temperature 0.2 and B at 1.5, without top-k, top-p or min-p: the sliders do not change them, and this is not the calculation of your text."
-  missing_text: "Generation unavailable: the reference model cannot calculate. The reason is at stage 3, Output."
+  missing_text: "Generation unavailable: the reference model cannot calculate."
   head_text: "Text of the Input, continued twice:"
   example_head_text: "Text of the example, continued twice:"
   no_prompt_text: "(no text: write one at stage 1)"

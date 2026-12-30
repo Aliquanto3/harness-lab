@@ -197,6 +197,7 @@ function witnessBusy() {
   return null;
 }
 
+const WITNESS_TARGET = "llm_witness"; // its `download_model` target
 const witnessName = () => store.witness?.label_text || "";
 
 function renderModel() {
@@ -246,7 +247,8 @@ function renderTokenizeButton() {
   if (exampleMode()) {
     markBlocked(button, true, "tokenize-status", true);
     status.classList.remove("is-error");
-    status.textContent = text("tokenization.witness_missing_text");
+    const missing = text("tokenization.witness_missing_text");
+    if (status.textContent !== missing) status.textContent = missing; // said once, not at each state
     return;
   }
   if (status.textContent === text("tokenization.witness_missing_text")) status.textContent = "";
@@ -2591,7 +2593,8 @@ function applyEnvelope(envelope) {
     }
     case "harness_error":
       if (envelope.step_id) store.answered.add(envelope.step_id);
-      if (envelope.step_id === store.witness?.download?.target) {
+      // T6: by its target, not `store.witness.download` (`null` while it downloads).
+      if (envelope.step_id === WITNESS_TARGET) {
         store.witnessNotice = [p.message_text, p.cause].filter(Boolean).join(" ");
         renderWitness();
       }
@@ -2663,20 +2666,47 @@ async function streamEvents() {
 
 // ---------- S5: the witness, what the page shows of it ----------
 
-// Why it cannot calculate, and the download offered (never silent), or its progress.
+// Why it cannot calculate, and the download offered (never silent), or its progress. T6: at
+// the INPUT (`input-`) and the OUTPUT (no prefix), each with the button that takes the focus
+// once its box is gone.
+const WITNESS_BOXES = [
+  { prefix: "input-", after: "tokenize-button" },
+  { prefix: "", after: "llm-step-button" },
+];
+
 function renderWitness() {
-  const witness = store.witness;
+  for (const box of WITNESS_BOXES) drawWitness(box);
+}
+
+function drawWitness({ prefix, after }) {
+  const node = (part) => $(`${prefix}witness-${part}`);
+  const box = node("box");
+  const held = box.contains(document.activeElement) ? document.activeElement : null;
   const missing = exampleMode();
-  $("witness-box").hidden = !missing;
-  if (!missing) return;
-  $("witness-reason").textContent = witness.reason_text || "";
-  const download = $("witness-download");
-  download.hidden = !witness.download;
-  download.textContent = witness.download?.label_text || "";
-  markBlocked(download, Boolean(witnessBusy()), "llm-busy", Boolean(witnessBusy()));
-  $("witness-stop").hidden = witness.state !== "downloading";
-  $("witness-error").textContent = store.witnessNotice;
-  $("witness-error").hidden = !store.witnessNotice;
+  box.hidden = !missing;
+  if (missing) {
+    const witness = store.witness;
+    const downloading = witness.state === "downloading";
+    const reason = node("reason");
+    // While it downloads, the « llm-busy » line already says this sentence aloud.
+    if (reason.getAttribute("role")) reason.setAttribute("aria-live", downloading ? "off" : "polite");
+    // Written only when it changes: a live region is not read again.
+    const why = witness.reason_text || "";
+    if (reason.textContent !== why) reason.textContent = why;
+    const download = node("download");
+    download.hidden = !witness.download;
+    download.textContent = witness.download?.label_text || "";
+    markBlocked(download, Boolean(witnessBusy()), "llm-busy", Boolean(witnessBusy()));
+    node("stop").hidden = !downloading;
+    const error = node("error");
+    if (error.textContent !== store.witnessNotice) error.textContent = store.witnessNotice;
+    error.hidden = !store.witnessNotice;
+  }
+  // « Télécharger » turned « Arrêter », or back: the focus follows, never lost.
+  if (held && (box.hidden || held.hidden)) {
+    const next = !box.hidden && [node("download"), node("stop")].find((button) => !button.hidden);
+    (next || $(after)).focus({ preventScroll: true });
+  }
 }
 
 async function downloadWitness() {
@@ -2693,6 +2723,7 @@ async function downloadWitness() {
 function setWitness(witness) {
   const was = store.witness ? exampleMode() : null;
   store.witness = witness;
+  if (witness?.state === "downloading") store.witnessNotice = ""; // a new attempt, any tab's
   if (was === null || was === exampleMode()) return false;
   store.step.ticket += 1;
   store.step.drawn = null;
@@ -2849,8 +2880,10 @@ async function main() {
   $("reading-stop-button").addEventListener("click", stopGeneration);
   $("twice-button").addEventListener("click", compareReasoning);
   $("twice-stop-button").addEventListener("click", stopGeneration);
-  $("witness-download").addEventListener("click", downloadWitness);
-  $("witness-stop").addEventListener("click", stopGeneration);
+  for (const { prefix } of WITNESS_BOXES) {
+    $(`${prefix}witness-download`).addEventListener("click", downloadWitness);
+    $(`${prefix}witness-stop`).addEventListener("click", stopGeneration);
+  }
   $("sampling-reset").addEventListener("click", resetSampling);
   for (const id of ["essential", "full"]) $(`sampling-view-${id}`).addEventListener("click", () => setView(id));
   $("compare-button").addEventListener("click", () => compareRun());
