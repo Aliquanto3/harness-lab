@@ -579,8 +579,14 @@ def test_translated_file_mirrors_the_french_one(lang, rel):
         free = {
             "purpose_text",
             "first_read_text",
-            "when_text",
-            "cost_text",
+            "summary_text",
+            "use_text",
+            "avoid_text",
+            "when_note_text",
+            "cost_build_text",
+            "cost_update_text",
+            "cost_query_text",
+            "cost_note_text",
             "literature_text",
             "no_source_text",
         }

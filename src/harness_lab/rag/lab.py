@@ -748,14 +748,25 @@ class SourceText(_Strict):
     url: str = Field(pattern=r"^https://")
 
 
-class SheetText(_Strict):
-    """V1.2 story 5 (CAP-17): the component sheet of an option, five blocks: what it is for,
-    when to use or avoid it, what it costs, what the literature says (with its sources, at
-    least one) and what the bench measured (empty while nothing is published)."""
+SHEET_SUMMARY_MAX = 90  # T7: the one sentence of a sheet, also shown in the grid
 
+
+class SheetText(_Strict):
+    """V1.2 story 5 (CAP-17): the component sheet of an option: what it is for (in one sentence,
+    then in full), when to use or avoid it, what it costs in three times, what the literature
+    says (with its sources, at least one) and what the bench measured (empty while nothing is
+    published). T7: the uses and the costs are fields, set side by side by the page; a note
+    holds what belongs to none of them."""
+
+    summary_text: str = Field(min_length=1, max_length=SHEET_SUMMARY_MAX)
     purpose_text: str = Field(min_length=1)
-    when_text: str = Field(min_length=1)
-    cost_text: str = Field(min_length=1)
+    use_text: str = Field(min_length=1)
+    avoid_text: str = Field(min_length=1)
+    when_note_text: str = ""
+    cost_build_text: str = Field(min_length=1)
+    cost_update_text: str = Field(min_length=1)
+    cost_query_text: str = Field(min_length=1)
+    cost_note_text: str = ""
     literature_text: str = Field(min_length=1)
     bench_text: str = ""
     sources: list[SourceText] = Field(min_length=1)

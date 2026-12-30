@@ -318,6 +318,32 @@ def test_both_themes_meet_wcag_aa():
     assert not failures, failures
 
 
+def test_each_family_of_rag_sheets_has_its_readable_colour():
+    """T7: the banner of a sheet (`--on-family` on `--family`, text) and its titles (`--family` on
+    the raised surface), in both themes; seven families, seven colours."""
+    from harness_lab.rag.sheets import FAMILIES
+
+    css = (STATIC_DIR / "rag.css").read_text(encoding="utf-8")
+    rules = {
+        family: (fill, on)
+        for family, fill, on in re.findall(
+            r'\[data-family="(\w+)"\] \{ --family: var\(--color-([\w-]+)\);'
+            r" --on-family: var\(--color-([\w-]+)\); \}",
+            css,
+        )
+    }
+    assert tuple(rules) == FAMILIES
+    failures = []
+    for theme, palette in _palettes().items():
+        assert len({palette[fill] for fill, _ in rules.values()}) == len(FAMILIES), theme
+        for family, (fill, on) in rules.items():
+            for fg, bg in ((on, fill), (fill, "surface-raised")):
+                ratio = _contrast(palette[fg], palette[bg])
+                if ratio < 4.5:
+                    failures.append(f"{theme} : {family} : {fg} sur {bg} : {ratio:.2f}")
+    assert not failures, failures
+
+
 def test_the_contrast_check_catches_a_weak_pair():
     """The check itself: ink-soft is not readable on its own background, which it flags."""
     palette = _palettes()["clair"]
