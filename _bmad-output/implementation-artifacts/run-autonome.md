@@ -116,3 +116,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 19:37 · T7 · fusion · PR #380 MERGED · a09b6991
 - 2026-12-30 19:40 · T5 · second-avis · 0 medium, 5 low ; revue dès la fin de la CI · 76ff4532
 - 2026-12-30 19:41 · T2 · second-avis · 0 medium, 6 low (survol d'une brique indisponible, même nom pour les deux interrupteurs, rose propagé à l'atelier MCP…) ; revue dès la fin de la CI · f432522c
+- 2026-12-30 19:43 · T8 · dev · fini, 788 tests ciblés, 233 vérifications E2E · 342106d1
