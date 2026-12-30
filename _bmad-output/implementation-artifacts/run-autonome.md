@@ -119,3 +119,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 19:43 · T8 · dev · fini, 788 tests ciblés, 233 vérifications E2E · 342106d1
 - 2026-12-30 19:43 · T8 · PR · #385 ouverte · 342106d1
 - 2026-12-30 19:43 · T8 · second-avis · lancé (Haiku) · 342106d1
+- 2026-12-30 19:43 · T8 · recette · vocabulaire des étiquettes d'étape (fr/de), couleurs et densité de la grille · -
