@@ -469,3 +469,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 09:08 · S15 · intégration · modèle publié par Anaël (587c2f64), 4 empreintes vérifiées en ligne sans jeton, revision épinglée, 101 tests verts ; CI puis fusion · 2729f809
 - 2026-12-30 09:26 · S15 · CI · verte · 2729f809
 - 2026-12-30 09:26 · S15 · fusion · PR #373 MERGED · 0c8a0261
+- 2026-12-30 09:26 · S15 · fusion · MERGED (#373) · 0c8a0261
