@@ -32,9 +32,9 @@ texts:
   first_reads_hint_text: "Three sheets to understand the rest: the starting point, the usual choice, and the alternative with no search."
   error_text: Sheet unavailable.
   sources_title_text: Sources
-  compliance_none_text: "Compliance: no high point"
-  compliance_one_text: "Compliance: 1 high point"
-  compliance_many_text: "Compliance: {n} high points"
+  compliance_none_text: "Compliance: no axis rated high"
+  compliance_one_text: "Compliance: 1 axis rated high"
+  compliance_many_text: "Compliance: {n} axes rated high"
   places_title_text: Places to rebuild in order to erase
   update_title_text: To put the copies back in order
   update_unmeasured_text: Duration and cost not measured yet.

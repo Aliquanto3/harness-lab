@@ -32,9 +32,9 @@ texts:
   first_reads_hint_text: "Drei Steckbriefe, um den Rest zu verstehen: der Ausgangspunkt, die übliche Wahl und die Alternative ohne Suche."
   error_text: Steckbrief nicht verfügbar.
   sources_title_text: Quellen
-  compliance_none_text: "Konformität: kein hoher Punkt"
-  compliance_one_text: "Konformität: 1 hoher Punkt"
-  compliance_many_text: "Konformität: {n} hohe Punkte"
+  compliance_none_text: "Konformität: keine Achse mit Stufe „hoch“"
+  compliance_one_text: "Konformität: 1 Achse mit Stufe „hoch“"
+  compliance_many_text: "Konformität: {n} Achsen mit Stufe „hoch“"
   places_title_text: Zum Löschen neu aufzubauende Stellen
   update_title_text: Um die Kopien wieder in Ordnung zu bringen
   update_unmeasured_text: Dauer und Kosten noch nicht gemessen.
@@ -93,7 +93,7 @@ architectures:
   hypotheses:
   - H1
   - H12
-  summary_text: "Findet die Passagen, die der Frage im Sinn am nächsten sind, für das Modell."
+  summary_text: "Findet die Passagen, die der Frage im Sinn am nächsten sind, und gibt sie dem Modell."
   purpose_text: Die Passagen suchen, deren Vektor dem der Frage am nächsten liegt, und sie dem Modell geben.
   first_read_text: "Der Ausgangspunkt jedes RAG: vor den anderen lesen."
   use_text: "Als Ausgangspunkt: einfach, günstig, ein einziger Index."

@@ -27,3 +27,19 @@ Story : entrée `T7` de `stories.yaml`. Disposition : `docs/retours-2026-12-30/m
 ## Reporté
 
 - T8 : la couleur de famille dans la grille (`--family` y est déjà défini par `[data-family]`), `summary_text` dans les cartes et le filtre, étiquettes d'étape encore en anglais (visibles aussi dans le bandeau).
+
+## Revue
+
+### Passe 1 (2026-12-30, SHA revu 9fb4392b, CI rouge à l'arrivée, corrigée dans la passe)
+
+- **Important** · medium · CI · corrigé : « ✕ » dans `rag.html`, seul échec des quarts 3 (Ubuntu et Windows) ; pictogramme `i-cross` de `icons.svg`. Test : `test_pictograms.py`.
+- **Important** · low · revue · corrigé : titre de la conformité, « 3 high points » (en) et « 3 hohe Punkte » (de) ne disent pas un niveau d'exposition (« high point » est un temps fort) ; « 3 axes rated high », « 3 Achsen mit Stufe „hoch“ ». Test ajouté.
+- **Important** · low · revue · corrigé : `chunking.paragraphs`, mise à jour : l'atelier redécoupe tout le corpus (`UpdateRun._update_chunking`, `workcopy.chunks`), pas le seul document modifié ; la case le dit. Test ajouté, qui vérifie aussi que les trois autres découpages se disent non mesurés.
+- **Nit** · low · revue · corrigé : accroche allemande de `dense` sans verbe pour « puis les donne au modèle ».
+- **Nit** · low · second avis · rejeté : `replaceState` à l'ouverture d'une fiche. Sur `main`, l'ouverture au bouton n'ajoutait pas non plus d'entrée : Précédent mène au même endroit. Seul le rechargement change (il rouvre la fiche), ce que la story demande.
+- **Nit** · low · second avis · rejeté : « Pas encore mesuré » sous « Ce que dit la littérature » : c'est la place de la maquette, et la phrase nomme notre banc.
+- **Nit** · low · second avis · rejeté : garde des flèches limitée à `.rag-sh-block` : c'est le seul élément de la fiche qui défile de côté (`overflow-x: auto`) ; les champs sont écartés à part.
+- **Nit** · low · second avis · rejeté : avertissement juridique invisible tant que la conformité est repliée : critère d'acceptation.
+- **Nit** · low · second avis · rejeté : flèches et focus couverts par l'E2E seulement : comportement du navigateur, le dépôt n'a pas d'autre banc pour le JS des pages.
+
+Cases de coût ajoutées, relues contre le code : embedding (chunks nouveaux seuls), quatre vector stores et BM25 (réécrits en entier), corpus entier et boucle d'agent (aucune partie), préfixe (rechargé), sont exactes ; « Rien. » ne porte que sur des options qui n'agissent qu'à la requête. 58 accroches relues dans les trois langues. Complexité : 0 constat (58 fiches, parcours à chaque ouverture sans effet).

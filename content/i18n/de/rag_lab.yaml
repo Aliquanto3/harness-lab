@@ -908,7 +908,7 @@ sheets:
     use_text: "Als Ausgangspunkt: deterministisch, ohne Modell, schnell."
     avoid_text: "Wenn ein Absatz mehrere Themen mischt oder sich ein Gedanke über mehrere Absätze erstreckt: Der Ausschnitt folgt dann nicht der Bedeutung."
     cost_build_text: "Kein Modellaufruf: ein Durchlauf durch den Text."
-    cost_update_text: "Das geänderte Dokument neu zerlegen."
+    cost_update_text: "Das geänderte Dokument neu zerlegen; die Werkstatt zerlegt den ganzen Korpus neu."
     cost_query_text: "Nichts."
     cost_note_text: "Die Kosten der Kette entstehen danach durch die Zahl der einzubettenden Ausschnitte, die mit sinkender Höchstgröße wächst."
     literature_text: "Die Zerlegung nach der Textstruktur (Absätze, Sätze) ist die erste Stufe, die Kamradt in „5 Levels of Text Splitting“ beschreibt, vor feineren Zerlegungen. Die Hypothesen der Rahmung decken diese Option nicht ab: Das Datenblatt stützt sich allein auf diese Quelle."

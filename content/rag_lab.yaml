@@ -906,7 +906,7 @@ sheets:
     use_text: "Comme point de départ : déterministe, sans modèle, rapide."
     avoid_text: "Quand un paragraphe mélange plusieurs sujets ou qu'une idée s'étale sur plusieurs paragraphes : le chunk ne suit alors pas le sens."
     cost_build_text: "Aucun appel de modèle : un parcours du texte."
-    cost_update_text: "Redécouper le document modifié."
+    cost_update_text: "Redécouper le document modifié ; l'atelier, lui, redécoupe tout le corpus."
     cost_query_text: "Rien."
     cost_note_text: "Le coût de la chaîne vient ensuite du nombre de chunks à vectoriser, qui grandit quand la taille maximale diminue."
     literature_text: "Le découpage selon la structure du texte (paragraphes, phrases) est le premier niveau que décrit Kamradt dans « 5 Levels of Text Splitting », avant des découpages plus fins. Les hypothèses du cadrage ne couvrent pas cette option : la fiche s'appuie sur cette source seule."

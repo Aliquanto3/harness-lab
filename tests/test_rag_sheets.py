@@ -781,3 +781,27 @@ def test_the_arrows_add_no_history_entry():
     script = (STATIC / "rag-sheets.js").read_text(encoding="utf-8")
     assert 'history.replaceState(null, "", `#sheets/${type}/${id}`);' in script
     assert "pushState" not in script and "location.hash =" not in script
+
+
+def test_the_compliance_title_names_the_level_not_a_highlight():
+    """T7 review: « 3 high points » reads as three highlights; the title names axes and a level."""
+    assert raw("en")["texts"]["compliance_many_text"] == "Compliance: {n} axes rated high"
+    assert raw("de")["texts"]["compliance_many_text"] == "Konformität: {n} Achsen mit Stufe „hoch“"
+
+
+@pytest.mark.parametrize(
+    ("lang", "whole", "unmeasured"),
+    [
+        ("fr", "l'atelier, lui, redécoupe tout le corpus", "L'atelier ne mesure pas"),
+        ("en", "the workshop splits the whole corpus again", "The workshop does not measure"),
+        ("de", "die Werkstatt zerlegt den ganzen Korpus neu", "Die Werkstatt misst"),
+    ],
+)
+def test_the_update_cost_of_a_chunking_says_what_the_workshop_does(lang, whole, unmeasured):
+    """T7 review: `UpdateRun` splits the whole copy again, and refuses the other chunkings."""
+    said = {
+        k: sheets.component(lang, f"chunking.{k}")["cost_update_text"]
+        for k in lab.OPTIONS["chunking"]
+    }
+    assert whole in said.pop("paragraphs")
+    assert len(said) == 3 and all(unmeasured in text for text in said.values())

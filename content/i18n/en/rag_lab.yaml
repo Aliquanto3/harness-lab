@@ -896,7 +896,7 @@ sheets:
     use_text: "As a starting point: deterministic, no model, fast."
     avoid_text: "When a paragraph mixes several topics or an idea spreads over several paragraphs: the chunk then does not follow the meaning."
     cost_build_text: "No model call: one pass over the text."
-    cost_update_text: "Split the modified document again."
+    cost_update_text: "Split the modified document again; the workshop splits the whole corpus again."
     cost_query_text: "Nothing."
     cost_note_text: "The chain's cost comes after, from the number of chunks to embed, which grows as the maximum size shrinks."
     literature_text: "Splitting along the text's structure (paragraphs, sentences) is the first level Kamradt describes in “5 Levels of Text Splitting”, before finer splittings. The framing's hypotheses do not cover this option: the sheet relies on this source alone."
