@@ -194,3 +194,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-31 00:03 · T3 · CI · verte · efb8b274
 - 2026-12-31 00:03 · T3 · fusion · PR #387 MERGED · 2cfc0780
 - 2026-12-31 00:04 · run · integration-local · parcours, 11 tranches sur 26 : bouton du modèle coupé dans la barre (T5) ; 1 échec isolé dans security_module et 1 dans iam, à attribuer · 2cfc0780
+- 2026-12-31 00:04 · T12 · dev · correctif du parcours lancé (Sonnet), hl-w4 · 2cfc0780
