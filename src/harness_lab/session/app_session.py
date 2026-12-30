@@ -8502,9 +8502,10 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         def apply() -> None:
             self._rag_lab_asked.clear()
             self._permission_rules = self._provided_rules  # decision 7: the rules shipped
+            # S11: the learner's text, forgotten before `harness_reset` tells the pages.
+            self._layers.forget()
 
         snap = self._reconfigure(None, apply, undo_kind="reset")
-        self._layers.forget()  # S11: the learner's text, kept in memory only
         self._mcp_lab_reset()
         return snap is not None and self._undo_arm(snap)
 
@@ -12039,6 +12040,11 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             "budget": self.cfg.reasoning_budget_tokens if local else None,
             "budget_text": self._reasoning_budget_fr(),
             "reserve": MAX_RESERVE,
+            # Z7: the settings this model takes stay home while it reasons. An entry that
+            # declares none (the catalog's) refuses nothing: they are simply not adjustable.
+            "refuses_sampling": cloud is not None
+            and bool(cloud.sampling)
+            and not cloud.sampling_sent(True),
         }
 
     def llm_generate(

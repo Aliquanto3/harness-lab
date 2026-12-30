@@ -989,14 +989,15 @@ export function transfoDownloadFailed(target, message) {
   renderMine();
 }
 
-// S24: the application was reset (from another tab too): so is the choice, read or not.
+// S24: the application was reset (from another tab too): so is the choice, read or not. The
+// session forgot the learner's text (S11): its reading leaves the screen too.
 export function transfoReset() {
-  mine.back = "";
-  mine.failed = null;
-  if (mine.model === null) return;
-  mine.model = null;
-  mine.check = null;
-  askCheck();
+  const shown = mine.wanted && mine.reading !== null;
+  Object.assign(mine, { reading: null, wanted: false, note: null, back: "", failed: null, model: null, check: null });
+  mine.asking += 1; // a check asked before the reset answers for what is gone
+  if (shown) renderStep();
+  renderTransfoNote();
+  if (onLiveStep()) askCheck();
 }
 
 let modelNodes = null; // `{ key, group, lines }`: built once, then updated under the focus
