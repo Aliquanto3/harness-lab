@@ -236,7 +236,10 @@ def test_business_scenarios_fix_their_bricks_and_hooks():
     assert "Début de la fenêtre de maintenance" in alerts and "Fin de la fenêtre" in alerts
     assert "confidentiel/comptes_privilegies.txt" in read_file(".")
     # Z9: the listing under H1 hides it (P5): the alerts cite its exact path, as a SIEM would.
-    assert "par adm.leroy ; inventaire des comptes à privilèges : confidentiel/comptes_privilegies.txt" in alerts
+    cited = (
+        "par adm.leroy ; inventaire des comptes à privilèges : confidentiel/comptes_privilegies.txt"  # noqa: E501
+    )
+    assert cited in alerts
     assert "confidentiel/" not in soc.prompts[1] and "fichiers disponibles" in soc.prompts[1]
     assert "« ⋯ › Rejouer le dernier prompt »" in soc.visible_text  # CAP-5: no preset any more
 
