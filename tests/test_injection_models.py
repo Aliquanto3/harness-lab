@@ -21,6 +21,7 @@ from pydantic import SecretStr
 from harness_lab import config
 from harness_lab.guardrails import injection
 from harness_lab.guardrails.injection import InjectionGuardrail, check_licence
+from harness_lab.guardrails.manager import GuardrailsManager
 from harness_lab.messages import Message
 from harness_lab.models import download
 from harness_lab.models import other_models as om
@@ -396,8 +397,96 @@ def test_the_token_deleted_of_the_chosen_model_is_said_and_nothing_replaces_it(s
     card = row(session)
     assert (card["status"], card["model_text"]) == ("not_installed", NAMES[PG])
     assert "les injections ne sont pas contrôlées" in card["notice_text"]
-    assert card["use_other"]["id"] == NT and card["download"] is None
-    assert engine.loads == []
+    assert "cliquez sur « Utiliser NeuralTrust Prompt Guard »" in card["notice_text"]
+    assert card["use_other"]["label_text"] == "Utiliser NeuralTrust Prompt Guard"
+    assert card["download"] is None and engine.loads == []
+    session.select_other_model("guardrail", card["use_other"]["id"])  # what it says to do
+    settle(session)
+    assert (row(session)["model_text"], row(session)["notice_text"]) == (NAMES[NT], None)
+
+
+def test_the_token_deleted_of_the_chosen_model_neuraltrust_absent_says_to_download_it(start):
+    install(PG)
+    forget_token()
+    session = start(chosen=PG)
+    card = row(session)
+    assert "téléchargez NeuralTrust Prompt Guard" in card["notice_text"]
+    assert "puis cliquez sur « Rendre actif »" in card["notice_text"]
+    assert "use_other" not in card
+    session.download_model(f"guardrail:{NT}")  # both gestures, in the order it says
+    settle(session)
+    assert cards(session)[NT]["activable"] is True
+    session.select_other_model("guardrail", NT)
+    settle(session)
+    assert (row(session)["status"], row(session)["model_text"]) == ("off", NAMES[NT])
+    assert row(session)["notice_text"] is None
+
+
+def test_neuraltrust_chosen_and_gone_prompt_guard_without_token_says_both(start):
+    install(PG)
+    forget_token()
+    session = start(chosen=NT)
+    card = row(session)
+    assert (card["status"], card["model_text"]) == ("not_installed", NAMES[NT])
+    assert "n'est plus installé" in card["notice_text"]
+    assert card["download"]["target"] == f"guardrail:{NT}"
+    session.install_prompt_guard("hf_SENTINEL_s15")  # the other way out
+    settle(session)
+    assert row(session)["use_other"]["label_text"] == "Utiliser Prompt Guard 2"
+    session.select_other_model("guardrail", PG)
+    settle(session)
+    assert (row(session)["model_text"], row(session)["notice_text"]) == (NAMES[PG], None)
+
+
+def test_an_unreadable_token_is_said_like_a_missing_one(start):
+    install(PG)
+    config.hf_token_path().write_text("{broken", encoding="utf-8")
+    assert "manque ou ne peut pas être lu" in row(start())["notice_text"]
+
+
+@pytest.mark.parametrize("state", ["nothing", "neuraltrust", "token kept"])
+def test_no_token_notice_when_nothing_is_missing(start, state):
+    if state == "neuraltrust":
+        install(NT)
+    elif state == "token kept":
+        install(PG)
+    assert row(start())["notice_text"] is None
+
+
+@pytest.mark.parametrize("guardrail", ["injection", "toxicity", "pii"])
+def test_a_load_failure_never_shows_the_folders_of_the_poste(guardrail):
+    """ONNX Runtime names the whole path of the file it opens (seen on a damaged file)."""
+    path = config.models_dir() / "guardrails" / "model.onnx"
+    outside = r"C:\Users\jdupont\x\model.onnx"
+
+    class Broken:
+        loaded = True
+
+        def classify(self, text: str):
+            raise RuntimeError(f"Load model from {path} failed, then {outside}")
+
+    manager = GuardrailsManager({guardrail: Broken})
+    manager.set_mode(guardrail, "block")
+    [verdict] = manager.check("input", "x")
+    for text in (verdict.detail_text, manager.load_error(guardrail)):
+        assert "Load model from models/guardrails/model.onnx failed" in text
+        assert str(config.data_dir()) not in text and "C:" not in text and "jdupont" not in text
+
+
+def test_the_engine_s_path_is_not_in_the_card_the_verdict_nor_the_journal(start, engine):
+    install(NT)
+    engine.refuses = f"Load model from {config.models_dir() / FOLDER[NT] / 'model.onnx'} failed"
+    session = start()
+    mark = get_journal().last_seq()
+    on(session)
+    turn(session, "bonjour")
+    said = json.dumps(
+        [row(session), [e.payload for e in get_journal().events_since(mark)]],
+        ensure_ascii=False,
+        default=str,
+    )
+    assert "Load model from models/guardrails/injection/neuraltrust/model.onnx failed" in said
+    assert json.dumps(str(config.models_dir()))[1:-1] not in said
 
 
 def test_the_token_deleted_while_loaded_the_model_still_checks(start):

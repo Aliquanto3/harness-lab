@@ -4502,24 +4502,29 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
 
     def _prompt_guard_token_missing(self) -> str | None:
         """S15 review: Prompt Guard's files are here without their token (`hf_token.json`
-        deleted): it does not serve, which the row says, with the two ways out. Nothing to say
-        when the learner chose the other model, or while it is still loaded."""
+        deleted, or unreadable): it does not serve, which the row says, with ways out that the
+        state accepts. Nothing to say while it is still loaded, or when the other model was
+        chosen and can serve."""
         model = self.cfg.guardrail_model_by_id(config.PROMPT_GUARD_ID)
         if model is None or config.hf_token() is not None or self._injection_serving() == model:
             return None
         if download_module.missing_files(model.files, config.models_dir()):
             return None
         choice = self._injection_choice()
-        if choice.active is None or (choice.chosen and choice.active.id != model.id):
+        if choice.active is None:
             return None
         free = next((m for m in self.cfg.injection_models.values() if not m.gated), None)
         if free is None:
             return self._t("guardrails.injection.target_needs_token")
-        key = "token_missing"
+        ready = model_installed(free)
         if choice.active.id == model.id:
-            key = "token_missing_chosen"
-        elif model_installed(free):
-            key = "token_missing_replaced"
+            key = "token_missing_chosen" if ready else "token_missing_chosen_alone"
+        elif choice.chosen:
+            if ready or self._injection_serving() is not None:
+                return None
+            key = "token_missing_free_gone"
+        else:
+            key = "token_missing_replaced" if ready else "token_missing"
         return self._t(f"guardrails.injection.{key}", free=free.name_text)
 
     def _prompt_guard_offer(self) -> dict[str, Any] | None:
@@ -4863,7 +4868,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         except download_module.DownloadError as exc:
             failure, stopped = self._text(exc.reason_text), exc.cancelled
         except Exception as exc:  # noqa: BLE001 - AD-16: a state, never a crash
-            failure = f"{type(exc).__name__}: {exc}"
+            failure = f"{type(exc).__name__}: {config.error_text(exc)}"
         with self._lock:
             self._injection_loading = False
             self._download_cancel = None

@@ -171,6 +171,12 @@ Seul échec de la CI : `test_the_published_repository_has_its_commit`, rouge vou
 - Chiffres affichés, comparés au rapport S14 : conformes (9, 6 et 8 manquées sur 40 ; 3 fausses alertes sur 120 ; Prompt Guard, 38 sur 40 en français).
 - Complexité : 0 constat.
 
+Contrôle ciblé de 828a3e92 (2026-12-30), demandé par l'orchestrateur :
+
+- **Important**, medium, corrigé : Prompt Guard choisi sans jeton, le message conseillait de choisir NeuralTrust même absent, ce que l'application refuse. Il dit « Utiliser … » s'il est là, « téléchargez … puis Rendre actif » sinon ; les gestes sont joués dans les tests.
+- **Important**, medium, corrigé : la cause d'un échec de chargement montrait le chemin absolu du modèle, donc le nom de la personne (vu avec un fichier ONNX abîmé, toxicité et injection). Elle passe par `config.error_text`, pour les trois garde-fous et l'installation de Prompt Guard.
+- **Nit**, low, corrigé : NeuralTrust choisi puis retiré, Prompt Guard sans jeton : la ligne dit les deux. Un jeton illisible suit le même chemin qu'un jeton absent : « manque ou ne peut pas être lu ». Tests négatifs ajoutés, coquille de `docs/installation.md` corrigée.
+
 Reports : les trois garde-fous chargés ensemble (le modèle de toxicité n'était pas disponible pour cette mesure) ; Linux et macOS ; téléchargement réel depuis le dépôt publié.
 
 **Question pour Anaël, non codée** : faut-il encore le jeton pour servir Prompt Guard quand ses fichiers sont là ? Pour l'enlever : le chargement est hors ligne, le jeton n'y est jamais envoyé ni vérifié, et la licence a été contrôlée avant le téléchargement. Contre : des fichiers copiés d'un autre poste serviraient sans aucune trace d'acceptation, et la règle actuelle dit le contraire.

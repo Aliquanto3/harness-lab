@@ -450,7 +450,7 @@ accepté la licence Llama 4 Community sur Hugging Face », collez le jeton et cl
 dépôt officiel de Meta (`config.json`, sans les poids) : si Hugging Face refuse l'accès (licence
 non acceptée par ce compte, ou jeton invalide), rien n'est téléchargé. Tant qu'il sert, la brique
 affiche « Built with Llama », comme l'exige la licence. Le jeton est enregistré hors du dépôt
-(`<dossier de données HarnessLab>/hf_token.json`) . Il n'apparaît jamais dans
+(`<dossier de données HarnessLab>/hf_token.json`). Il n'apparaît jamais dans
 le journal, la trace ni les journaux.
 
 Pour retirer le jeton, supprimez ce fichier (et la variable `HF_TOKEN`, si vous l'avez définie : elle

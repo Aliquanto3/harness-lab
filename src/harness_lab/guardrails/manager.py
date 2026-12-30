@@ -12,6 +12,7 @@ import threading
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
+from harness_lab.config import error_text
 from harness_lab.guardrails.contract import (
     Classifier,
     Direction,
@@ -47,10 +48,11 @@ def _default_classifiers(
 
 
 def _reason(exc: Exception) -> str:
-    """What the exception says, still a `Message` when it is one: the session renders it."""
+    """What the exception says, still a `Message` when it is one: the session renders it. A
+    library's own words lose their absolute paths (ONNX Runtime names the file it opens)."""
     if isinstance(exc, KeyedError):
         return exc.message
-    return exc.args[0] if exc.args and isinstance(exc.args[0], Message) else str(exc)
+    return exc.args[0] if exc.args and isinstance(exc.args[0], Message) else error_text(exc)
 
 
 class GuardrailsManager:
