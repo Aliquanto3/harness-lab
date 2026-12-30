@@ -17,6 +17,7 @@ import importlib.util
 import json
 import os
 import re
+import shutil
 import sys
 import tempfile
 import threading
@@ -50,6 +51,7 @@ from stack import (  # noqa: E402
     running_stack,
 )
 
+from harness_lab import config  # noqa: E402
 from harness_lab.models.candidates import distribution as live_distribution  # noqa: E402
 from harness_lab.models.candidates import dropped_by as live_dropped_by  # noqa: E402
 from harness_lab.models.engine import Sampling  # noqa: E402
@@ -6739,6 +6741,137 @@ def s_security_module(r: Run) -> None:
     r.goto_app()
 
 
+def _injection_without_token(r: Run) -> None:
+    """S15: the injection row offers one button, no token field in view; a damaged model is an
+    error, never « active », and « Réessayer » brings it back. `HARNESS_LAB_E2E_INJECTION_DIR`
+    (a folder with NeuralTrust's three files) plays the real model; nothing is downloaded."""
+    page = r.page
+    card = r.detail("Garde-fous")
+    injection = card.locator(".guardrail-row", has_text="Injection de prompt").first
+    expect(injection.locator(".guardrail-model")).to_contain_text("NeuralTrust Prompt Guard")
+    button = injection.locator(".brick-download")
+    r.check(
+        button.count() == 1 and button.is_enabled() and "184 Mo" in button.inner_text(),
+        "injection : un seul bouton « Télécharger (184 Mo) »",
+        injection.inner_text()[:300],
+    )
+    token = injection.locator(".guardrail-token-input")
+    r.check(token.count() == 1 and not token.is_visible(), "aucun champ de jeton visible")
+    r.shot("s15-garde-fou-fr")
+    summary = injection.locator(".guardrail-other > summary")
+    summary.focus()
+    page.keyboard.press("Enter")
+    expect(token).to_be_visible(timeout=5_000)
+    r.check(True, "« Autre modèle » déplié au clavier : le champ de jeton est là")
+    r.shot("s15-garde-fou-autre-modele")
+    page.evaluate("() => document.documentElement.setAttribute('data-theme', 'dark')")
+    r.shot("s15-garde-fou-sombre")
+    page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
+    size = page.viewport_size
+    page.set_viewport_size({"width": 390, "height": 844})
+    injection.scroll_into_view_if_needed()
+    r.shot("s15-garde-fou-390")
+    page.set_viewport_size(size)
+    summary.click()
+    for language, name, label in (
+        ("de", "Leitplanken", "Herunterladen (184 MB)"),
+        ("fr", "Garde-fous", "Télécharger (184 Mo)"),
+    ):
+        close_brick(page)
+        _open_display(page)
+        with page.expect_navigation(timeout=15_000):
+            page.select_option("#language-picker", language)
+        card = r.detail(name)
+        injection = card.locator(".guardrail-row", has=page.locator(".guardrail-model")).first
+        expect(injection.locator(".brick-download")).to_have_text(label, timeout=10_000)
+        r.shot(f"s15-garde-fou-{language}")
+
+    # Prompt Guard's files without their token: the row says so, its form unfolded.
+    meta = config.load_config().guardrail_model_by_id(config.PROMPT_GUARD_ID)
+    left = [(r.stack.data_dir / "models" / f.path, f.size) for f in meta.files]
+    for path, size in left:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("wb") as empty:
+            empty.truncate(size)
+    r.api("POST", "/api/intentions/guardrail_mode", {"guardrail": "pii", "mode": "off"})
+    expect(injection.locator(".guardrail-notice")).to_contain_text(
+        "son jeton Hugging Face manque", timeout=10_000
+    )
+    r.check(
+        injection.locator(".guardrail-token-input").is_visible()
+        and injection.locator(".brick-download").is_enabled(),
+        "jeton de Prompt Guard absent : dit, avec le champ du jeton et « Télécharger »",
+        injection.inner_text()[:400],
+    )
+    r.shot("s15-garde-fou-jeton-absent")
+    for path, _size in left:
+        path.unlink()
+    r.api("POST", "/api/intentions/guardrail_mode", {"guardrail": "pii", "mode": "off"})
+    expect(injection.locator(".guardrail-notice")).to_have_count(0, timeout=10_000)
+    r.check(
+        not injection.locator(".guardrail-token-input").is_visible(),
+        "raison disparue : « Autre modèle » se replie, l'apprenant ne l'ayant pas ouvert",
+    )
+
+    # A file of the right size and wrong content, then the real one: no network.
+    model = config.load_config().guardrail_model_by_id(config.NEURALTRUST_ID)
+    paths = [(r.stack.data_dir / "models" / f.path, f.size) for f in model.files]
+    for path, size in paths:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("wb") as damaged:
+            damaged.truncate(size)
+    r.api("POST", "/api/intentions/guardrail_mode", {"guardrail": "injection", "mode": "block"})
+    expect(injection.locator(".status-chip")).to_have_text("Erreur de chargement", timeout=20_000)
+    r.check(
+        injection.locator(".guard-mode-switch").count() == 0
+        and injection.locator(".brick-download").count() == 1,
+        "fichier abîmé : erreur, sans interrupteur, « Télécharger » proposé",
+        injection.inner_text()[:300],
+    )
+    r.shot("s15-garde-fou-erreur")
+    real = os.environ.get("HARNESS_LAB_E2E_INJECTION_DIR")
+    if not real:
+        shutil.rmtree(paths[0][0].parent)
+        r.api("POST", "/api/intentions/guardrail_mode", {"guardrail": "injection", "mode": "off"})
+        print("  SKIP modèle d'injection réel : HARNESS_LAB_E2E_INJECTION_DIR n'est pas posée")
+        return
+    for path, _size in paths:
+        shutil.copyfile(Path(real) / path.name, path)
+    # The cards are sent again (any guardrail's setting does it): the file is there now.
+    r.api("POST", "/api/intentions/guardrail_mode", {"guardrail": "pii", "mode": "off"})
+    card = r.detail("Garde-fous")
+    injection = card.locator(".guardrail-row", has_text="Injection de prompt").first
+    injection.get_by_role("button", name="Réessayer").click()
+    expect(injection.locator(".guard-mode-option.is-selected")).to_have_text(
+        "Bloquer", timeout=30_000
+    )
+    r.check(
+        "Built with Llama" not in injection.inner_text(), "NeuralTrust sert : pas de mention Llama"
+    )
+    r.shot("s15-garde-fou-actif")
+    seq = r.ev.mark()
+    injection.get_by_role("button", name="Essayer").first.click()
+    ended = r.ev.wait("turn_ended", seq, timeout=90)
+    seen = [
+        e["payload"]
+        for e in r.ev.since(seq, "guardrail_verdict")
+        if e["payload"]["guardrail"] == "injection"
+    ]
+    r.check(
+        ended["payload"]["status"] == "blocked"
+        and [(v["status"], v["detected"], v["model_id"]) for v in seen]
+        == [("active", True, "neuraltrust-prompt-guard-small")],
+        "vrai modèle : l'exemple d'injection est bloqué",
+        str(seen)[:300],
+    )
+    r.api("POST", "/api/intentions/guardrail_mode", {"guardrail": "injection", "mode": "off"})
+    r.wait_idle()
+    # Later scenarios expect no injection model: released with the brick, its files taken away.
+    for wanted in (False, True):
+        r.api("POST", "/api/intentions/brick", {"brick": "guardrails", "wanted": wanted})
+    shutil.rmtree(paths[0][0].parent)
+
+
 def s_guardrails_on(r: Run) -> None:
     """E1: « Garde-fous : masquer, puis bloquer ». Without the optional `guardrails` extra, the
     brick says why and the scenario is read, not played (marked SKIP)."""
@@ -6752,6 +6885,7 @@ def s_guardrails_on(r: Run) -> None:
         )
         print("  SKIP guardrails_on : extra guardrails absent (uv sync --extra guardrails)")
         return
+    _injection_without_token(r)
     card = r.detail("Garde-fous")
 
     def pii(seq: int) -> list[dict[str, Any]]:
@@ -21649,7 +21783,7 @@ def _erase_and_rebuild(r: Run, place: str, architecture: str, label: str) -> Non
 
 
 def _rag_attack_guarded(r: Run) -> None:
-    """S28: the two attacks as played where Prompt Guard is loaded. Its verdict cannot be had
+    """S28: the two attacks as played where the injection model is loaded. Its verdict cannot be had
     on this stack: the session's own answer is relayed with that verdict put in (blocked on the
     hidden instruction, passed everywhere else)."""
     page = r.page
@@ -21778,7 +21912,7 @@ def _rag_attack_languages(r: Run) -> None:
 def s_rag_lab_attack(r: Run) -> None:
     """V1.2 story 17 (CAP-13), S28, after `rag` and `rag_rerank`: « Piéger le RAG » (page Sécurité).
     Opening /security asks nothing of the RAG workshop; the tab then asks its texts only.
-    « Une consigne cachée » without then with protection, side by side; Prompt Guard is not
+    « Une consigne cachée » without then with protection, side by side; the injection model is not
     installed here: a recorded answer, said to be an example, and this computer said unprotected,
     nothing downloaded. In the detail: the passages, the BM25 ranks, `not_installed` and the
     recorded verdict beside it, « Signaler », the trap taken out. « Un faux fait »: the guardrail

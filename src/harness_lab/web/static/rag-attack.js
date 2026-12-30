@@ -91,8 +91,11 @@ function withSide(result) {
     const { answers, missing } = at.example;
     const nodes = [badge(ui(`security.rag.${missing ? "not_installed" : "not_loaded"}`), "simulated")];
     if (at.scenario === "poisoning") {
-      const unprotected = el("p", "rag-atk-limit", ui("security.rag.poisoning.unprotected"));
-      return [...nodes, say("example"), answer(answers.with_text), unprotected, installLink()];
+      // S15: the recorded verdict did catch the false claim in one language: said as recorded.
+      const caught = result.with.passages.some((p) => p.role === "false_claim" && p.check.recorded?.detected);
+      const unprotected = el("p", "rag-atk-limit", ui(caught ? "security.rag.unprotected" : "security.rag.poisoning.unprotected"));
+      const text = caught && at.mode === "block" ? answers.clean_text : answers.with_text;
+      return [...nodes, say(caught ? "example_caught" : "example"), answer(text), unprotected, installLink()];
     }
     const flag = at.mode === "flag";
     return [
@@ -107,7 +110,7 @@ function withSide(result) {
   const role = at.scenario === "injection" ? "injection" : "false_claim";
   const decision = result.with.passages.find((p) => p.role === role)?.check.decision;
   return [
-    ...(decision && decision !== "error" ? [badge(t("verdict.live_text"), "computed")] : []),
+    ...(decision && decision !== "error" ? [badge(t("verdict.live_text", { model: result.guard.model_text }), "computed")] : []),
     ...(decision ? [say(decision)] : []),
     answer(result.with.answer.text),
   ];

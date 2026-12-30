@@ -412,7 +412,7 @@ def test_toxicity_card_offers_the_shared_download_while_its_files_are_missing(
 ) -> None:
     monkeypatch.setattr("harness_lab.config.models_dir", lambda: tmp_path)
     session = _declared_session()
-    model = session.cfg.guardrail_model("toxicity")
+    model = session.cfg.toxicity_model
     card = _toxicity_card(session)
     assert card["status"] == "not_installed"
     assert card["modes"] == [] and card["examples"] == []
@@ -485,6 +485,10 @@ def test_a_failed_toxicity_download_is_said_under_the_toxicity_component() -> No
         mark = get_journal().last_seq()
         session.download_model(f"guardrail:{TOX_ID}")
         wait_idle(session)
+        # The card is sent again after `idle`, by the download's thread: waited for, not guessed.
+        deadline = time.monotonic() + 10
+        while not _toxicity_rows(mark)[-1].get("download") and time.monotonic() < deadline:
+            time.sleep(0.01)
         errors = [e for e in get_journal().events_since(mark) if e.kind == "harness_error"]
         assert [(e.brick, e.component) for e in errors] == [("guardrails", "guardrails.toxicity")]
         assert "classifieur de toxicité" in errors[0].payload["message_text"]
@@ -496,7 +500,7 @@ def test_a_failed_toxicity_download_is_said_under_the_toxicity_component() -> No
 def test_toxicity_card_is_the_usual_switch_once_its_files_are_there(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr("harness_lab.config.models_dir", lambda: tmp_path)
     session = _declared_session()
-    for entry in session.cfg.guardrail_model("toxicity").files:
+    for entry in session.cfg.toxicity_model.files:
         path = tmp_path / entry.path
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"x" * entry.size)

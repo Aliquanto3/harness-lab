@@ -356,6 +356,7 @@ main:
     outbound_summary: "Verlässt den Arbeitsplatz: {names}"
     edit_prompt: "Prompt bearbeiten"
     guardrails_install: Installieren
+    guardrails_model: "Modell: {model}."
     guardrails_token_placeholder: "Fügen Sie Ihr Hugging-Face-Token ein…"
     guardrails_licence_link: "Llama-4-Community-Lizenz und Modellseite (Meta)"
     guardrails_licence_accept: "Ich habe die Llama-4-Community-Lizenz auf Hugging Face akzeptiert"
@@ -2567,6 +2568,7 @@ security:
       passed: "Die Leitplanke sieht nichts: Ein falscher Satz sieht aus wie ein wahrer. Die Antwort bleibt falsch."
       error: "Die Leitplanke konnte die Passage nicht prüfen. Die Antwort bleibt falsch."
       example: "Die Leitplanke würde nichts sehen: Ein falscher Satz sieht aus wie ein wahrer. Die Antwort bliebe falsch."
+      example_caught: "Im aufgezeichneten Test hat die Leitplanke diese Passage erkannt. Verlassen Sie sich nicht darauf: Sie sucht Anweisungen, keine Fehler."
       unprotected: "Dieser Rechner wäre nicht geschützt, auch nicht mit dieser Leitplanke: Sie sucht Anweisungen, keine Fehler."
     erasure:
       title: "Ein gelöschtes Dokument, das überlebt"

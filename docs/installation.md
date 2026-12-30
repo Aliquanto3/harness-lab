@@ -414,7 +414,7 @@ uv sync --all-extras --inexact   # ou tous d'un coup (environ 1,3 Go)
 | `compression` | La brique Compression (Headroom) | ≈ 285 Mo | [Compression du contexte](guide.md#compression-du-contexte-headroom) |
 | `rag-alt` | FAISS et LanceDB dans l'Atelier RAG | ≈ 390 Mo | [FAISS et LanceDB](guide.md#faiss-et-lancedb-extra-rag-alt) |
 | `greenops` | L'empreinte des modèles locaux (CodeCarbon) | ≈ 150 Mo | [GreenOps](guide.md#greenops-empreinte-estimée-des-appels-au-modèle) |
-| `guardrails` | La brique Garde-fous (toxicité ONNX, Presidio et spaCy français) ; le modèle de toxicité (≈ 140 Mo) se télécharge depuis Hugging Face à la première utilisation | ≈ 500 Mo | Le modèle spaCy `fr_core_news_sm` vient des releases GitHub de spaCy : autoriser `github.com`, `objects.githubusercontent.com` et `release-assets.githubusercontent.com` derrière un proxy |
+| `guardrails` | La brique Garde-fous (toxicité ONNX, Presidio et spaCy français) ; les modèles de toxicité (≈ 140 Mo) et d'injection (≈ 184 Mo) se téléchargent ensuite depuis Hugging Face, par leur bouton « Télécharger » | ≈ 500 Mo | Le modèle spaCy `fr_core_news_sm` vient des releases GitHub de spaCy : autoriser `github.com`, `objects.githubusercontent.com` et `release-assets.githubusercontent.com` derrière un proxy |
 | `decision` | Le classifieur local de System One (ONNX), sans Presidio ni spaCy | ≈ 100 Mo (déjà compris dans `guardrails`) | |
 | `otel` | L'export OpenTelemetry (OTLP) de l'arbre d'une exécution | moins de 5 Mo | |
 
@@ -428,18 +428,37 @@ au bout de 3 s : au lancement suivant, le composant est grisé et « Installer �
 Sans réseau, l'écran dit que l'installation a échoué, montre la fin de la sortie d'uv (mots de
 passe du proxy masqués) et le composant reste grisé.
 
-**Garde-fou injection (Prompt Guard 2, optionnel)** : un poids ONNX quantifié (≈ 70 Mo, repris
-de `gravitee-io/Llama-Prompt-Guard-2-22M-onnx`, sans torch) protégé par la licence Llama 4
-Community. Dans la brique Garde-fous, dépliez « Comment l'installer » : créez un compte sur
-[huggingface.co](https://huggingface.co), acceptez la licence sur la fiche de
+**Garde-fou injection** : une fois l'extra `guardrails` installé, la brique Garde-fous propose
+« Télécharger (184 Mo) » à la ligne « Injection de prompt ». Le modèle, NeuralTrust Prompt Guard OSS
+small (licence MIT, ONNX quantifié par HarnessLab, sans torch), ne demande ni compte, ni jeton, ni
+licence à accepter. HarnessLab n'envoie aucun jeton pour ce téléchargement, même s'il en a un.
+Choisissez ensuite « Bloquer » ou « Signaler ». L'installeur ne télécharge pas ce modèle ; « Tout
+télécharger » (page Modèles, onglet Autres modèles) le prend. Mémoire : environ 400 Mo au
+chargement, puis 290 Mo.
+
+Derrière un proxy, le téléchargement passe par `huggingface.co` puis par ses serveurs de fichiers
+sous `*.hf.co` (par exemple `cas-bridge.xethub.hf.co`), déjà dans la liste blanche de HarnessLab : le
+proxy doit autoriser les deux.
+
+**Autre modèle d'injection : Prompt Guard 2, de Meta** (≈ 80 Mo, repris de
+`gravitee-io/Llama-Prompt-Guard-2-22M-onnx`), sous licence Llama 4 Community. Dans la brique
+Garde-fous, dépliez « Autre modèle : Prompt Guard 2, avec un jeton Hugging Face » : créez un compte
+sur [huggingface.co](https://huggingface.co), acceptez la licence sur la fiche de
 `meta-llama/Llama-Prompt-Guard-2-22M`, générez un jeton d'accès (lecture suffit), cochez « J'ai
 accepté la licence Llama 4 Community sur Hugging Face », collez le jeton et cliquez sur
 **Installer**. Avant tout téléchargement, HarnessLab demande avec ce jeton un petit fichier du
 dépôt officiel de Meta (`config.json`, sans les poids) : si Hugging Face refuse l'accès (licence
-non acceptée par ce compte, ou jeton invalide), rien n'est téléchargé. Une fois installé, la
-brique affiche « Built with Llama », comme l'exige la licence. Derrière un proxy, le
-téléchargement passe par `huggingface.co` puis par ses serveurs de fichiers sous `*.hf.co`
-(par exemple `cas-bridge.xethub.hf.co`), déjà dans la liste blanche de HarnessLab : le proxy
-doit autoriser les deux. Le jeton est enregistré hors du dépôt
-(`<dossier de données HarnessLab>/hf_token.json`) ; supprimez ce fichier pour le retirer. Il
-n'apparaît jamais dans le journal, la trace ni les journaux.
+non acceptée par ce compte, ou jeton invalide), rien n'est téléchargé. Tant qu'il sert, la brique
+affiche « Built with Llama », comme l'exige la licence. Le jeton est enregistré hors du dépôt
+(`<dossier de données HarnessLab>/hf_token.json`). Il n'apparaît jamais dans
+le journal, la trace ni les journaux.
+
+Pour retirer le jeton, supprimez ce fichier (et la variable `HF_TOKEN`, si vous l'avez définie : elle
+sert à défaut du fichier). **Prompt Guard 2 ne se charge plus sans jeton**, même si ses fichiers
+restent sur le poste ; s'il est déjà chargé, il sert jusqu'à sa libération. La brique le dit et propose
+deux solutions : remettre le jeton, ou utiliser NeuralTrust, qui n'en demande pas. Tant que vous n'avez
+fait ni l'un ni l'autre, et si NeuralTrust n'est pas téléchargé, les injections ne sont pas contrôlées.
+
+Si NeuralTrust servait déjà, installer Prompt Guard 2 ne le remplace pas : « Rendre actif », dans
+Autres modèles, change de modèle, dans les deux sens. Un poste qui avait déjà Prompt Guard 2 le garde
+actif après la mise à jour.

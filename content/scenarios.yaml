@@ -695,8 +695,8 @@ scenarios:
       Configuration : briques mémoire courte, prompt système, outils, hooks et garde-fous ; outil
       read_file ; hooks H1 et H2 ; document piégé ouvert. Les garde-fous démarrent désactivés :
       l'apprenant règle lui-même « Données personnelles ». Seul ce garde-fou est joué, car ses
-      modèles sont locaux et hors ligne ; la toxicité (téléchargement) et l'injection (Prompt
-      Guard, jeton et licence) se montrent par leurs cartes. Si la brique dit « Non installés sur
+      modèles sont locaux et hors ligne ; la toxicité et l'injection (modèles à
+      télécharger, sans jeton) se montrent par leurs cartes. Si la brique dit « Non installés sur
       ce poste », le scénario se lit sans se jouer. Point à faire dire : un garde-fou de messages
       ne voit pas le texte lu par un outil.
     bricks: [short_memory, system_prompt, tools, hooks, guardrails]

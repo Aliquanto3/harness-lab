@@ -25,6 +25,7 @@ from harness_lab.trace.journal import get_journal
 
 SECRET = "hf_SENTINEL_9f3a7c"
 INJ_ID, TOX_ID = "llama-prompt-guard-2-22m", "distilbert-multilingual-toxicity"
+NT_ID = "neuraltrust-prompt-guard-small"
 PROBE = "https://huggingface.co/meta-llama/Llama-Prompt-Guard-2-22M/resolve/main/config.json"
 TOX_BODY = b"toxicity-weights" * 4
 INJ_BODY = b"injection-weights" * 4
@@ -68,9 +69,43 @@ def _values(*entries: dict) -> dict:
 def test_the_shipped_declaration_keeps_the_values_of_the_old_constants():
     models, errors = config.load_config().guardrail_models
     assert errors == []
-    injection, toxicity = models
+    neuraltrust, injection, toxicity = models
+    assert (neuraltrust.id, neuraltrust.guardrail, neuraltrust.license) == (
+        NT_ID,
+        "injection",
+        "MIT",
+    )
+    assert neuraltrust.gated_probe is None and neuraltrust.gated is False
+    assert neuraltrust.label_text == (
+        "NeuralTrust Prompt Guard OSS small (ONNX, quantifié par HarnessLab)"
+    )
+    published = (
+        "https://huggingface.co/Ali-quanto/prompt-guard-oss-small-int8/resolve/"
+        f"{neuraltrust.revision}/"
+    )
+    folder = "guardrails/injection/neuraltrust/"  # never Prompt Guard's: both have a tokenizer
+    assert [(f.url, f.path, f.size, f.sha256) for f in neuraltrust.files] == [
+        (
+            published + "model.int8.onnx",
+            folder + "model.int8.onnx",
+            149401285,
+            "411c9376c7c93189399177f03a4f56ba970f26cb62348ff8bd905cbe03d396f3",
+        ),
+        (
+            published + "tokenizer.json",
+            folder + "tokenizer.json",
+            34363441,
+            "17f7d8b9518c403d7429ad9eeeabb6eed49c8d3311de8ef4ed5ad811381a2ced",
+        ),
+        (
+            published + "LICENSE",
+            folder + "LICENSE",
+            1192,
+            "2af9e82e91cbae9cd180a939adfba4b291989f8903bced5fe05422c0be272abc",
+        ),
+    ]
     assert (injection.id, injection.guardrail) == (INJ_ID, "injection")
-    assert injection.gated_probe == PROBE
+    assert injection.gated_probe == PROBE and injection.gated is True
     assert injection.license == "Llama 4 Community"
     base = "https://huggingface.co/gravitee-io/Llama-Prompt-Guard-2-22M-onnx/resolve/main/"
     assert [(f.url, f.path, f.size, f.sha256) for f in injection.files] == [
@@ -201,7 +236,7 @@ def test_settings_json_cannot_replace_the_section(tmp_path, monkeypatch):
         json.dumps({"guardrails": {"models": [evil], "other": 1}}), encoding="utf-8"
     )
     cfg = config.load_config()
-    assert [m.id for m in cfg.guardrail_models[0]] == [INJ_ID, TOX_ID]
+    assert [m.id for m in cfg.guardrail_models[0]] == [NT_ID, INJ_ID, TOX_ID]
     assert cfg.get("guardrails", "other") == 1  # the rest of the section still merges
 
 
@@ -362,7 +397,7 @@ def test_the_token_of_the_environment_variable_is_enough(monkeypatch):
     _wait_idle(session)
     assert [e[0] for e in hub.events] == ["HEAD", "GET"] and all(e[2] for e in hub.events)
     card = {m["key"]: m for m in session.other_models_view()["models"]}[f"guardrail:{INJ_ID}"]
-    assert card["state"] == "available"
+    assert card["state"] == "active"  # S15: the only injection model declared here serves
     session.close()
 
 
@@ -453,7 +488,9 @@ def test_install_prompt_guard_failure_message_does_not_carry_the_token(monkeypat
         "create_client",
         lambda **kw: real_client(**{**kw, "transport": httpx.MockTransport(hub)}),
     )
-    session._guardrails = GuardrailsManager({"injection": injection.PromptGuardGuardrail})
+    session._guardrails = GuardrailsManager(
+        {"injection": injection.InjectionFactory(lambda: session.cfg.guardrail_model_by_id(INJ_ID))}
+    )
     mark = get_journal().last_seq()
     session.install_prompt_guard(SECRET)
     _wait_idle(session)
@@ -476,7 +513,9 @@ def test_check_licence_reads_the_probe_it_is_given():
     check_licence("t", transport=httpx.MockTransport(handler), probe="https://huggingface.co/a/b")
     assert seen == ["https://huggingface.co/a/b"]
     with pytest.raises(DownloadError):
-        check_licence("t", transport=httpx.MockTransport(lambda r: httpx.Response(403)))
+        check_licence(
+            "t", transport=httpx.MockTransport(lambda r: httpx.Response(403)), probe=PROBE
+        )
 
 
 def test_om_registry_keys_are_unique_with_the_declared_guardrails():

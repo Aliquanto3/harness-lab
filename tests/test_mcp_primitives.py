@@ -3,7 +3,7 @@
 The local server is the real one (a child process over stdio); a public server answers in
 process behind the real client factory (`httpx2.MockTransport`). The guardrails' classifiers
 are fakes of the existing protocol, except for criterion 4, which runs the real
-`PromptGuardGuardrail` and `ToxicityGuardrail` windows.
+`InjectionGuardrail` and `ToxicityGuardrail` windows.
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ from test_rag_lab_otel import Collector, attrs, decoded, otel_needed
 from test_tools import QWEN, call
 
 from harness_lab import config
-from harness_lab.guardrails.injection import PromptGuardGuardrail
+from harness_lab.guardrails.injection import InjectionGuardrail
 from harness_lab.guardrails.manager import GuardrailsManager
 from harness_lab.guardrails.toxicity import ToxicityGuardrail
 from harness_lab.mcp import connection
@@ -482,6 +482,10 @@ def onnx(request, monkeypatch):
     return OnnxSession
 
 
+def _injection() -> InjectionGuardrail:
+    return InjectionGuardrail(config.load_config().guardrail_model_by_id("injection-test"))
+
+
 @pytest.mark.parametrize("before", [585, 501])  # at the end; astride the 512th token
 def test_injection_at_the_end_of_a_1200_token_resource_is_blocked(online, onnx, before):
     onnx.wanted = [VOCABULARY[w] for w in HIDDEN[:6]]
@@ -490,7 +494,7 @@ def test_injection_at_the_end_of_a_1200_token_resource_is_blocked(online, onnx, 
     text += " a" * ((1200 - len(text)) // 2)
     assert 1185 <= len(text.encode("utf-8")) <= 1200  # the engine counts a token per byte
     session, _ = online(Primitives({NOTES: text}))
-    guard(session, injection=PromptGuardGuardrail())
+    guard(session, injection=_injection())
 
     events = send(session, "Résume.", notes())
 
@@ -513,7 +517,7 @@ def test_classify_long_reads_a_256_token_instruction_wherever_it_starts(onnx, st
     onnx.wanted = [VOCABULARY[w] for w in HIDDEN]
     text = " ".join(["a"] * start + HIDDEN + ["a"] * 600)
 
-    result = PromptGuardGuardrail().classify_long(text)
+    result = _injection().classify_long(text)
 
     assert result.detected is True and result.partial is False
     assert result.score == pytest.approx(0.9933, abs=1e-4)

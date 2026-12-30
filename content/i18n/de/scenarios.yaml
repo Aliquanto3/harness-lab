@@ -654,8 +654,8 @@ scenarios:
       Aufbau: Bausteine Kurzzeitgedächtnis, Systemprompt, Tools, Hooks und Leitplanken; Tool
       read_file; Hooks H1 und H2; präpariertes Dokument geöffnet. Die Leitplanken starten
       deaktiviert: Die Lernenden stellen „Personenbezogene Daten“ selbst ein. Nur diese
-      Leitplanke wird gespielt, denn ihre Modelle sind lokal und offline; Toxizität (ein
-      Download) und Injection (Prompt Guard, Token und Lizenz) werden über ihre Karten gezeigt.
+      Leitplanke wird gespielt, denn ihre Modelle sind lokal und offline; Toxizität und
+      Injection (Modelle zum Herunterladen, ohne Token) werden über ihre Karten gezeigt.
       Meldet der Baustein „Auf diesem Rechner nicht installiert“, wird das Szenario
       gelesen, nicht gespielt. Das Publikum soll aussprechen: Eine Leitplanke für Nachrichten
       sieht den Text nicht, den ein Tool liest.
