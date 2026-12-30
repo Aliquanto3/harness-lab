@@ -1523,3 +1523,38 @@ def test_the_background_search_waits_for_a_local_launch_load(monkeypatch, tmp_pa
         loading.set_result("ok")
         worker.join(5)
     assert not worker.is_alive() and order == ["a.gguf", "network"]
+
+
+def test_the_reason_says_the_diagnostic_runs_then_that_a_model_is_to_be_chosen(
+    monkeypatch, tmp_path
+):
+    """Z8: the launch's diagnostic over without a model to load, « en cours » is false."""
+    session, app = _build(
+        monkeypatch, tmp_path, models=("a.gguf", "b.gguf"), app_session=_recording_app_session([])
+    )
+    app_session = app.state.app_session
+    assert render(app_session.reason_text, "fr") == "Diagnostic de démarrage en cours."
+
+    result = session.run()
+    session.hand_to(app_session, result)  # not the launch's: nothing changes
+    assert render(app_session.reason_text, "fr") == "Diagnostic de démarrage en cours."
+
+    mark = get_journal().last_seq()
+    session.hand_to(app_session, result, launch=True)
+
+    reason = "Aucun modèle n'est prêt : choisissez-en un sur la page Modèles."
+    assert not result.ready and app_session.state == "diagnostic"
+    assert render(app_session.reason_text, "fr") == reason
+    said = [e for e in get_journal().events_since(mark) if e.kind == "session_state"]
+    assert [e.payload["state"] for e in said] == ["diagnostic"]
+    assert render(said[0].payload["reason_text"], "fr") == reason
+
+
+def test_a_model_chosen_meanwhile_keeps_its_reason(monkeypatch, tmp_path):
+    _, app = _build(monkeypatch, tmp_path, app_session=_recording_app_session([]))
+    app_session = app.state.app_session
+    app_session.state, app_session.reason_text = "model_load", "Chargement de a…"
+
+    app_session.no_model_ready()
+
+    assert (app_session.state, app_session.reason_text) == ("model_load", "Chargement de a…")

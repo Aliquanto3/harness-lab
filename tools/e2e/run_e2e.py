@@ -19000,7 +19000,9 @@ def _film_plays(r: Run) -> None:
         and page.get_attribute("#transfo-film-next", "aria-disabled") == "false"
         and key["position"] == 53
         and f"si « France » y est caché, Paris finit à {p_cache} au lieu de" in key["text"]
-        and "Le trait le plus épais vient de « France » : 38 % du regard" in key["text"]
+        and "Le dernier calcul a ramené Paris de 100 % à 77 %."
+        in last["text"].replace("\u00a0", " ")
+        and "Plus gros trait : « France », 38 % du reste." in key["text"]
         and key["lead"] == ["Paris"]
         and page.get_attribute("#transfo-film-position", "aria-valuetext").replace("\u00a0", " ")
         == "Couche 27 sur 28 : regarder",
@@ -19283,7 +19285,7 @@ def _film_my_text(r: Run) -> None:
             and "Pas de trait ici" in bare["text"]
             and bare["lead"] == ["Tous les autres tokens, dont « sur » (3 %)"]
             and arcs["arcs"] == 3
-            and "vient de « sur » : 29 % du regard" in arcs["text"]
+            and "Plus gros trait : « sur », 29 % du reste." in arcs["text"]
             and arcs["lead"] == ["blog"]
             and last["added"] == "blog"
             and "blog est en tête, à 3 %" in last["text"]

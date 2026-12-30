@@ -2510,6 +2510,15 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             }
         return {"id": label, "label": label, "hosting": "local", "kind": "file", "ref": choice.ref}
 
+    def no_model_ready(self) -> None:
+        """Z8: the launch's diagnostic ended without a model to load. The state stays
+        `diagnostic`; its reason no longer says the diagnostic is running."""
+        with self._lock:
+            if self.state != "diagnostic":  # a model chosen meanwhile
+                return
+            self.reason_text = Message("session.state.no_model_ready")
+        self._emit_state()
+
     def boot(self, model_path: str | None, name: str | None = None) -> Future[str]:
         """The launch's model (AD-21) on the worker thread: `model_load` → `idle`, then
         `context_preview`. `None`: a local server only, no file to load. `name`: the
