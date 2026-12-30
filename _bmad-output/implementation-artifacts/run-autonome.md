@@ -502,3 +502,4 @@ Toutes dans `docs/recette/cahier-recette-lot-s-2026-12-29.html` (45 cas), sur la
 - 2026-12-30 11:14 · run · E2E · parcours complet fini : model_catalog repassé seul (outil de test), guardrails_on et compression verts avec extras ; llm_structured : vrai défaut de S6 (colonnes vides visibles), confié à Z9 · 43990758
 - 2026-12-30 11:24 · Z9 · dev · finie, PR #376 : soc, saisie grisée au rechargement, colonnes vides ; second avis (Haiku) · 10b876e8
 - 2026-12-30 11:30 · Z9 · review · second avis : 5 low acceptés, aucun medium ; fusion à la CI verte · 10b876e8
+- 2026-12-30 11:39 · Z9 · CI · rouge sur 10b876e8 (consigne SOC à 122 mots pour 120), raccourcie · 4a0772fc
