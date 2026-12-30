@@ -5,11 +5,12 @@
 
 import { withTabLinks } from "./tab-chip.js";
 import { t } from "./i18n.js";
+import { icon } from "./icons.js";
 import { $, el, registerTab } from "./rag.js";
 import { whileLoading } from "./rag-loading.js";
 
-// S31, T8: a grid of one band per family, each card saying what its element is for, with a filter; a sheet opens in a dialog over the page, from its button or
-// from an address `#sheets/<type>/<id>` (the way in for a link of another tab or page).
+// S31, T8: a grid of one band per family, each card saying what its element is for, with a filter;
+// a sheet opens in a dialog over the page, from its button or from an address `#sheets/<type>/<id>` (the way in for a link of another tab or page).
 // T7: ◀ ▶ go through `order`, the sheets the grid showed (filter included) when the dialog opened;
 // `key` is the sheet on screen.
 const sh = { body: null, loading: null, asked: 0, key: null, order: [], scroll: null, leaving: false };
@@ -92,6 +93,7 @@ function allSheets() {
       label: c.label_text,
       summary: c.summary_text,
       kind: c.kind_label_text,
+      workshop: c.workshop_label_text,
       stage: names.indexOf(c.label_text) === names.lastIndexOf(c.label_text) ? "" : c.kind_label_text,
     })),
     ...(art?.sheets ?? []).map((a) => ({ type: "art", id: a.id, family: a.family, label: a.title_text, summary: a.summary_text })),
@@ -108,17 +110,23 @@ const fold = (value) =>
     .replace(/œ/g, "oe")
     .replace(/’/g, "'");
 
-// A card: the name, the sentence, then its marks.
+// A card: the name, the sentence, then its marks. A screen reader hears the name and the marks, then
+// the sentence as a description. The filter also finds the stage by its word in the other tabs.
 function entry(sheet, familyLabel) {
   const button = el("button", "rag-sh-entry");
   button.type = "button";
   button.dataset.sheetType = sheet.type;
   button.dataset.sheetId = sheet.id;
-  button.dataset.search = fold([sheet.label, sheet.summary, sheet.kind ?? "", familyLabel].join(" "));
+  button.dataset.search = fold([sheet.label, sheet.summary, sheet.kind ?? "", sheet.workshop ?? "", familyLabel].join(" "));
   button.setAttribute("aria-haspopup", "dialog");
   const name = el("span", "rag-sh-card-name", sheet.label);
   if (sheet.stage) name.append(" ", el("span", "rag-sh-stage", sheet.stage));
-  button.append(name, " ", el("span", "rag-sh-summary", sheet.summary));
+  const summary = el("span", "rag-sh-summary", sheet.summary);
+  summary.id = `rag-sh-summary-${sheet.type}-${sheet.id}`;
+  button.append(name, " ", summary);
+  const marks = [sheet.first && tx("first_reads_title_text"), sheet.upcoming];
+  button.setAttribute("aria-label", [sheet.label, sheet.stage, ...marks].filter(Boolean).join(", "));
+  button.setAttribute("aria-describedby", summary.id);
   if (sheet.first) button.append(" ", el("span", "rag-badge rag-sh-first-mark", tx("first_reads_title_text")));
   if (sheet.upcoming) button.append(" ", el("span", "rag-badge", sheet.upcoming));
   button.addEventListener("click", () => openSheet(sheet.type, sheet.id));
@@ -128,13 +136,7 @@ function entry(sheet, familyLabel) {
 // The pictogram of a family, on a square of its colour: a landmark, the name says it.
 function familyMark(id) {
   const mark = el("span", "rag-sh-mark");
-  const [svg, use] = ["svg", "use"].map((tag) => document.createElementNS("http://www.w3.org/2000/svg", tag));
-  svg.setAttribute("class", "ico");
-  svg.setAttribute("aria-hidden", "true");
-  svg.setAttribute("focusable", "false");
-  use.setAttribute("href", `/static/icons.svg#i-${FAMILY_ICON[id]}`);
-  svg.append(use);
-  mark.append(svg);
+  mark.append(icon(FAMILY_ICON[id]));
   return mark;
 }
 

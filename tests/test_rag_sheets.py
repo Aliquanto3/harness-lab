@@ -811,12 +811,12 @@ def test_the_update_cost_of_a_chunking_says_what_the_workshop_does(lang, whole, 
 
 STAGE_LABELS = {
     "chunking": ("Découpage", "Chunking", "Zerlegung"),
-    "embedding": ("Vectorisation", "Embedding", "Einbettung"),
+    "embedding": ("Vectorisation", "Embedding", "Embedding"),
     "vector_store": ("Base vectorielle", "Vector store", "Vektordatenbank"),
     "vector_search": ("Recherche dense", "Dense retrieval", "Dichte Suche"),
     "lexical_search": ("BM25", "BM25", "BM25"),
     "fusion": ("Fusion (RRF)", "Fusion (RRF)", "Fusion (RRF)"),
-    "rerank": ("Reclassement", "Reranking", "Neusortierung"),
+    "rerank": ("Reclassement", "Reranking", "Reranking"),
     "context": ("Enrichissement du prompt", "Prompt augmentation", "Prompt-Anreicherung"),
     "generation": ("Génération", "Generation", "Generierung"),
     "query": ("Compréhension de la question", "Query understanding", "Anfrageverständnis"),
@@ -836,9 +836,9 @@ def test_the_stage_labels_of_the_sheets_are_in_the_language_of_the_page(rank, la
     assert {c["kind"]: c["kind_label_text"] for c in body["components"]} == expected
     for key in lab_components():  # the banner of a sheet says the same
         assert sheets.component(lang, key)["kind_label_text"] == expected[key.split(".")[0]], key
-    if lang == "en":  # English stays the words of the workshop
-        stages = lab.load_lab_content("en").stages
-        assert expected == {kind: stages[kind].label_text for kind in expected}
+    # The other tabs keep the English words: served beside, so that the filter still finds them.
+    english = {kind: labels[1] for kind, labels in STAGE_LABELS.items()}
+    assert {c["kind"]: c["workshop_label_text"] for c in body["components"]} == english
 
 
 @pytest.mark.parametrize(

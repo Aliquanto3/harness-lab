@@ -20,12 +20,12 @@ texts:
   # T8 : les étiquettes d'étape des fiches, dans la langue de la page.
   kinds:
     chunking: "Zerlegung"
-    embedding: "Einbettung"
+    embedding: "Embedding"
     vector_store: "Vektordatenbank"
     vector_search: "Dichte Suche"
     lexical_search: "BM25"
     fusion: "Fusion (RRF)"
-    rerank: "Neusortierung"
+    rerank: "Reranking"
     context: "Prompt-Anreicherung"
     generation: "Generierung"
     query: "Anfrageverständnis"

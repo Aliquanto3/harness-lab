@@ -201,6 +201,8 @@ def listing(lang: str) -> dict[str, Any]:
             "kind": kind,
             "family": FAMILY_OF_KIND.get(kind, ""),  # empty: the content's test names it
             "kind_label_text": kinds[kind],
+            # the word of the other tabs, not translated: the filter finds it too
+            "workshop_label_text": lab_content.stages[kind].label_text,
             "label_text": lab_content.options[kind][option].label_text,
             "summary_text": lab_content.sheets[f"{kind}.{option}"].summary_text,
         }

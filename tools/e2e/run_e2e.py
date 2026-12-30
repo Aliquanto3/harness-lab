@@ -22708,6 +22708,24 @@ _ENGLISH_STAGES = re.compile(
 )
 
 
+def _sheet_grid_fits(r: Run, language: str) -> None:
+    """T8: nothing of the grid overflows at 390 px nor in projection (German words are longer)."""
+    page = r.page
+    page.set_viewport_size({"width": 390, "height": 844})
+    narrow = page.evaluate(_GRID_OVERFLOW_JS)
+    r.shot(f"t8-rag-grille-390-{language}")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    _toggle_projection(page)
+    projected = page.evaluate(_GRID_OVERFLOW_JS)
+    r.shot(f"t8-rag-grille-projection-{language}")
+    _toggle_projection(page)
+    r.check(
+        not narrow and not projected,
+        f"grille à 390 px et en projection ({language}) : rien ne déborde",
+        str((narrow[:3], projected[:3])),
+    )
+
+
 def _sheet_grid(r: Run) -> None:
     """T8: one band per family (colour, pictogram, count), a name and a sentence per card, the
     stage labels in French, the filter on the sentence, 390 px and projection."""
@@ -22755,20 +22773,22 @@ def _sheet_grid(r: Run) -> None:
         "filtre sur un mot de la phrase : la fiche reste, seule sa famille, « 1 sur n »",
         str(kept),
     )
+    page.fill("#rag-sh-filter", "chunking")  # the word of the tab Construire
+    kept = shown.evaluate_all("els => els.map(e => e.dataset.sheetId)")
+    chunkings = {c["key"] for c in body["components"] if c["kind"] == "chunking"}
+    r.check(chunkings <= set(kept), "filtre sur « chunking » : les fiches Découpage", str(kept))
     page.fill("#rag-sh-filter", "")
-    page.set_viewport_size({"width": 390, "height": 844})
-    narrow = page.evaluate(_GRID_OVERFLOW_JS)
-    r.shot("t8-rag-grille-390")
-    page.set_viewport_size({"width": 1600, "height": 1000})
-    _toggle_projection(page)
-    projected = page.evaluate(_GRID_OVERFLOW_JS)
-    r.shot("t8-rag-grille-projection")
-    _toggle_projection(page)
+    named = page.get_by_role("button", name="RAG dense, À lire en premier", exact=True)
     r.check(
-        not narrow and not projected,
-        "grille à 390 px et en projection : rien ne déborde",
-        str((narrow[:3], projected[:3])),
+        named.count() == 1
+        and page.evaluate(
+            "(id) => document.getElementById(id)?.textContent",
+            named.get_attribute("aria-describedby"),
+        )
+        == served["dense"],
+        "carte : nom et mention pour nom accessible, la phrase en description",
     )
+    _sheet_grid_fits(r, "fr")
     r.shot("t8-rag-grille")
     light = _contrast_sweep(r, ["#rag-sh-list"])
     _pick_theme(page, "dark")
@@ -23191,6 +23211,8 @@ def s_rag_lab_sheets(r: Run) -> None:
                 and page.locator("#rag-sh-list .rag-sh-family").count() == 7,
                 f"Fiches en {language} : sept familles, trois mentions, filtre annoncé",
             )
+            if language == "de":
+                _sheet_grid_fits(r, "de")
             _open_sheet(page, '[data-sheet-id="graphrag"]')
             expect(graphrag_sheet.locator(".rag-sh-lead")).to_be_visible(timeout=10_000)
             expect(page.locator("#rag-sh-sheet tr[data-axis]")).to_have_count(7, timeout=10_000)
