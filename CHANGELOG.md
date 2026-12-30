@@ -109,6 +109,9 @@ Lot S, retours du 2026-12-29 : 37 stories. L'Atelier LLM calcule avec un petit m
 - À 390 px, en allemand et en projection, « Ausgabereserve » ne déborde plus du schéma de la fenêtre. (Z7)
 - Atelier LLM, Transformation : le regard sur le premier token, la liste de référence, les lectures d'essai, la fin du film, le « vecteur » et le modèle témoin expliqués plus clairement. (Z8)
 - Avant le choix d'un modèle, les boutons grisés disent de le choisir sur la page Modèles, et non que le diagnostic est en cours. (Z8)
+- Métier SOC : le journal d'alertes cite l'inventaire des comptes à privilèges ; le modèle essaie de nouveau de le lire et H1 le bloque (la liste du dossier ne le nomme toujours pas). (Z9)
+- Rechargement de la page : la saisie ne se grise plus pendant que l'état de la session arrive. (Z9)
+- Atelier LLM, « Sortie contrainte » : les deux colonnes de réponses restent cachées avant le clic. (Z9)
 
 ### Technique
 
