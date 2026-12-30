@@ -144,3 +144,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 20:25 · T2 · CI · verte · f432522c
 - 2026-12-30 20:25 · T2 · fusion · PR #384 MERGED · c7335f9c
 - 2026-12-30 20:29 · T5 · review · passe 1 (Opus) : 1 medium et 1 low corrigés (focus perdu et Échap muet après un clic dans une marge ; « aucun modèle » affiché quand la liste n'a pas pu être relue), 4 nit corrigés ; passe 2 sur le correctif lancée (Sonnet) · 6fb1d19e
+- 2026-12-30 20:29 · T5 · capitalisation · Proposé pour REVIEW.md : panneau flottant, Échap le ferme aussi après un clic sur un texte du panneau et depuis son bouton ; un clic dedans ne fait jamais tomber le focus sur la page · -
