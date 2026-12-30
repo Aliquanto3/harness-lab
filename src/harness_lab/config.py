@@ -1480,7 +1480,7 @@ class Config:
             raise CloudChoiceRefused(
                 _message("config.cloud.choice_disabled", model=model_id, provider=provider.provider)
             )
-        from harness_lab.models.cloud_catalog import cached_catalog
+        from harness_lab.models.cloud_catalog import cached_catalog, excluded_by_name
 
         state = cached_catalog(provider)
         if state is None:
@@ -1489,11 +1489,12 @@ class Config:
             )
         row = next((m for m in state.models if m.id == model_id), None)
         if row is None:
-            raise CloudChoiceRefused(
-                _message(
-                    "config.cloud.choice_withdrawn", model=model_id, provider=provider.provider
-                )
+            key = (  # T10: still listed by the provider, but not a text model
+                "config.cloud.choice_excluded"
+                if provider.catalog in ("openai", "gemini") and excluded_by_name(model_id)
+                else "config.cloud.choice_withdrawn"
             )
+            raise CloudChoiceRefused(_message(key, model=model_id, provider=provider.provider))
         fetched = state.fetched_at.date() if state.fetched_at is not None else None
         try:
             return catalog_cloud_model(provider, row, fetched)

@@ -1159,6 +1159,77 @@ def test_a_429_without_any_quota_in_english_and_german(lang, said):
     assert said in msg("models.openai_chat.no_quota", lang, provider="Mistral")
 
 
+# T10: Google's refusal of a model the plan has no quota for, several quotas named.
+_ZERO_LIMIT_MESSAGE = (
+    "You exceeded your current quota, please check your plan and billing details.\n"
+    "* Quota exceeded for metric: generate_content_requests, limit: 15, model: lyria-4\n"
+    "* Quota exceeded for metric: generate_content_tokens per minute, limit: 0, model: lyria-4\n"
+    "Please retry in 41s."
+)
+
+
+def _refusal(message: str) -> dict:
+    answer = httpx.Response(429, json=[{"error": {"code": 429, "message": message}}])
+    session = _cloud_session("groq", Provider(answer))
+    return _of(_turn(session, "Bonjour"), "harness_error")[0].payload
+
+
+def test_a_429_with_a_zero_limit_says_the_plan_has_no_access_and_asks_no_wait():
+    harness = _refusal(_ZERO_LIMIT_MESSAGE)
+
+    # The whole message: the provider's « Please retry in 41s » stays in `cause`.
+    assert harness["message_text"] == (
+        "Groq refuse l'appel : votre offre ne donne pas accès au modèle "
+        "« openai/gpt-oss-120b » (son quota est nul)."
+    )
+    assert "Please retry in 41s" in harness["cause"]
+    assert harness["hints_text"] == [msg("models.openai_chat.back_to_local", "fr")]
+    assert harness["http_status"] == 429
+    assert harness["retry_after_s"] is None and harness["quota_scope"] is None
+
+
+@pytest.mark.parametrize(
+    ("message", "zero"),
+    [
+        ("limit: 0", True),
+        ("limit:0, model: x", True),
+        ("Limit: 0.", True),
+        ("limit: 0.0, model: x", True),
+        ("limit: 0.05 per minute", False),
+        ("limit: 0.5 per minute", False),
+        ("limit: 0,5 per minute", False),
+        ("limit: 05 per minute", False),
+        ("limit: 1000 per minute", False),
+        ("limit: 10 per minute", False),
+    ],
+)
+def test_zero_limit(message, zero):
+    said = _refusal(message)["message_text"]
+
+    assert ("son quota est nul" in said) is zero
+
+
+def test_a_429_with_a_limit_keeps_the_message_of_the_2_9_0():
+    harness = _refusal("Quota exceeded per minute, limit: 1000")
+
+    assert harness["message_text"].startswith(
+        "Le fournisseur refuse l'appel : quota dépassé par minute."
+    )
+    hints = " ".join(harness["hints_text"])
+    assert "Attendez" in hints and "contexte" in hints
+
+
+@pytest.mark.parametrize(
+    ("lang", "said"),
+    [
+        ("en", "your plan does not give access to the model “m” (its quota is zero)"),
+        ("de", "Ihr Tarif gibt keinen Zugang zum Modell „m“ (sein Kontingent ist null)"),
+    ],
+)
+def test_the_zero_limit_in_english_and_german(lang, said):
+    assert said in msg("models.openai_chat.zero_limit", lang, provider="Google", model="m")
+
+
 # ---------- story 11b: spacing of the sends (min_interval_s) ----------
 
 

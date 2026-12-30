@@ -394,6 +394,11 @@ NVIDIA et OpenRouter y figurent en exemples commentés, avec leur avertissement.
    Mistral, « Experiment » (gratuit) ou payant : sans plan, le compte n'a aucun quota et chaque
    appel répond 429 (« Aucun quota actif sur ce compte »).
 
+   **Google : un modèle sans quota.** Un 429 dont le message porte « limit: 0 » veut dire que
+   votre offre ne donne pas accès à ce modèle : attendre ne sert à rien, choisissez-en un autre.
+   La liste de Google ne propose que ses modèles de texte, d'après leur nom ; ceux de musique,
+   d'image, de vidéo, de mondes, de robotique, de décision et les agents sont laissés de côté.
+
    **Ou par variable d'environnement.** Chaque préréglage nomme une variable (`key_env`) :
    `GROQ_API_KEY` pour Groq, `MISTRAL_API_KEY` pour Mistral, `GEMINI_API_KEY` pour Gemini et
    Gemma (même clé), `ANTHROPIC_API_KEY` pour Claude (Haiku et Sonnet, même clé) et
