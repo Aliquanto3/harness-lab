@@ -596,3 +596,120 @@ def test_two_writings_use_their_own_temporary_file(monkeypatch):
 
     assert len(seen) == 2 and seen[0] != seen[1]
     assert not list(_cache_file("groq").parent.glob("*.tmp"))
+
+
+# ---------- T10: models of Google's list that are not text generators ----------
+
+_NOT_TEXT = [
+    "lyria-3-clip-preview",
+    "lyria-3-pro-preview",
+    "lyria-3.5",
+    "lyria-4",
+    "lyria-realtime-exp",
+    "genie-4",
+    "gemini-nano-banana-3",
+    "gemini-nano-banana-2.1",
+    "nano-banana-pro-preview",
+    "gemini-omni-1.2-flash",
+    "gemini-decision-1",
+    "gemini-decision-2",
+    "gemini-robotics-er-2-preview",
+    "antigravity-preview-09-2026",
+]
+_TEXT = [
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash",
+    "gemini-4-carbon",
+    "gemini-helium",
+    "gemini-flash-latest",
+    "gemma-4-31b-it",
+    "gemma-4-26b-a4b-it",
+]
+
+
+def _gemini_payload(names: list[str]) -> dict:
+    return {"object": "list", "data": [{"id": f"models/{name}"} for name in names]}
+
+
+def test_gemini_music_image_world_video_decision_and_robotics_models_are_left_out():
+    state = _read("google", _answering(_gemini_payload(_NOT_TEXT + _TEXT)))
+
+    assert _ids(state) == sorted(_TEXT)
+    assert state.other_count == 14
+
+
+@pytest.mark.parametrize(
+    "model_id",
+    [
+        "openai/gpt-oss-120b",
+        "mistral-small-latest",
+        "qwen/qwen3.6-35b-a3b",
+        "meta-llama/llama-3.3-70b-instruct",
+        "gpt-6-luna",
+        "omni-7b",
+        "codestral-lyrical",
+        "eugenie-4b",
+        "banana-7b",
+        "decision-7b",
+        "my-robotics-llm",
+        "gemini-4-omnibus",
+    ],
+)
+def test_the_names_of_other_providers_stay_text(model_id):
+    assert cloud_catalog.excluded_by_name(model_id) is False
+
+
+def _old_cache(provider_id: str, names: list[str], other: int) -> None:
+    """A list as 2.9.0 saved it: every name a text model."""
+    path = _cache_file(provider_id)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    models = [
+        {
+            "id": name,
+            "label": name,
+            "context": None,
+            "tools": None,
+            "reasoning": None,
+            "input_usd_per_mtok": None,
+            "output_usd_per_mtok": None,
+            "kind": "text",
+            "upstream": None,
+        }
+        for name in names
+    ]
+    body = {"fetched_at": NOW.isoformat(), "other_count": other, "models": models}
+    path.write_text(json.dumps(body), encoding="utf-8")
+
+
+def test_a_list_saved_before_is_sorted_again_when_read():
+    _old_cache("google", ["gemini-3.5-flash-lite", "genie-4", "lyria-4"], other=5)
+    server = _answering({}, 500)
+
+    fresh = _read("google", server)
+
+    assert server.requests == []  # still the saved list
+    assert _ids(fresh) == ["gemini-3.5-flash-lite"]
+    assert fresh.other_count == 7
+    saved = cloud_catalog.cached_catalog(_provider("google"))
+    assert (_ids(saved), saved.other_count) == (["gemini-3.5-flash-lite"], 7)
+    assert cloud_catalog.cached_summary("google") == (NOW, 1)
+
+
+def test_a_saved_openrouter_list_is_not_sorted_by_name():
+    _old_cache("openrouter", ["google/lyria-4"], other=0)
+
+    assert _ids(cloud_catalog.cached_catalog(_provider("openrouter"))) == ["google/lyria-4"]
+
+
+def test_a_model_left_out_is_refused_as_not_a_text_model():
+    _old_cache("google", ["genie-4", "gemini-3.5-flash-lite"], other=0)
+    cfg = config.load_config()
+
+    with pytest.raises(config.CloudChoiceRefused) as refused:
+        cfg.cloud_model_for("google", "genie-4")
+
+    assert str(refused.value.message) == (
+        "« genie-4 » de Google AI Studio n'est pas proposé comme modèle de texte : son nom désigne "
+        "un autre type de modèle."
+    )
+    assert cfg.cloud_model(config.catalog_model_id("google", "genie-4")) is None

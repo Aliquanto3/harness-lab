@@ -1096,6 +1096,7 @@ config:
     reserved_id: "Cloud-Modell „{name}“ ausgeschlossen: Eine ID der Form „<Anbieter>__…“ ist den Modellen aus der Liste eines Anbieters vorbehalten. Benennen Sie es in harness-lab.toml oder settings.json um und starten Sie HarnessLab dann neu."
     choice_never_read: "Die Modellliste von {provider} wurde noch nicht gelesen: Nur die empfohlenen Modelle sind wählbar. Öffnen Sie die Seite Modelle mit Netzwerk, um sie zu lesen."
     choice_withdrawn: "„{model}“ wird vom Anbieter {provider} nicht mehr angeboten: Es fehlt in seiner zuletzt gelesenen Liste."
+    choice_excluded: "„{model}“ von {provider} wird nicht als Textmodell angeboten: Der Name bezeichnet eine andere Art von Modell."
     choice_invalid: "„{model}“ von {provider} kann nicht verwendet werden: Seine Beschreibung in der Liste des Anbieters ist unbrauchbar ({fields})."
   cloud_quota: "Nicht verfügbar: Das Kontingent von {tpm} Tokens pro Minute lässt keinen Platz für den Kontext, sobald die Antwort reserviert ist ({reserve} Tokens)."
   rag_embedding:
@@ -2069,6 +2070,8 @@ diagnostic:
     test_tool_called: " Tool-Aufruf empfangen: {name}."
     test_ok: "Test erfolgreich: {provider} antwortet{rate}.{called}"
     gone: "{model} wird von {provider} nicht mehr angeboten."
+    excluded: "{model} von {provider} wird nicht als Textmodell angeboten."
+    name_excluded: " Dieser Name bezeichnet gewöhnlich ein Modell, das kein Textmodell ist: Aufrufe können fehlschlagen."
 
 # `cli.py`: the terminal, always in English (`msg(key, "en")`); French kept as the reference.
 cli:
@@ -2333,6 +2336,7 @@ models:
     another_address: einer anderen Adresse
     quota_refused: "Der Anbieter lehnt den Aufruf ab: {quota}."
     no_quota: "{provider} lehnt den Aufruf ab. Kein aktives Kontingent auf diesem Konto: Prüfen Sie den Tarif in der Konsole des Anbieters."
+    zero_limit: "{provider} lehnt den Aufruf ab: Ihr Tarif gibt keinen Zugang zum Modell „{model}“ (sein Kontingent ist null)."
     no_credit: "{provider} lehnt den Aufruf ab: Das Guthaben des Kontos ist aufgebraucht. Laden Sie in der Konsole des Anbieters Guthaben auf."
     quota:
       second: Kontingent pro Sekunde überschritten

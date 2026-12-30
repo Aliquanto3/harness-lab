@@ -213,6 +213,11 @@ def _no_quota(response: httpx.Response) -> bool:
     return response.headers.get("x-ratelimit-limit-req-minute", "").strip() == "0"
 
 
+# T10: « limit: 0 » in a quota message (Google names each quota of the refusal): the plan has
+# none for this model. Not « limit: 05 », « limit: 0.5 » nor « limit: 1000 ».
+_ZERO_LIMIT = re.compile(r"\blimit:\s*0(?!\d|[.,]\d)", re.IGNORECASE)
+
+
 # Native providers 4/5: OpenAI's codes (`code` or `type`) for an account without credit, on a
 # 429 or in the stream (measured on 2026-10-03); waiting or retrying would not help.
 NO_CREDIT = ("insufficient_quota", "credit_balance_exhausted")
@@ -1007,6 +1012,15 @@ class CloudEngine:
             # reading of an `x-ratelimit-*` header, for this message only (never a wait).
             raise self._error(
                 self._text("no_quota", provider=provider),
+                cause,
+                local,
+                http_status=status,
+                **said,
+            )
+        if status == 429 and _ZERO_LIMIT.search(message):
+            # T10: waiting or shortening the context would not help.
+            raise self._error(
+                self._text("zero_limit", provider=provider, model=self.entry.model),
                 cause,
                 local,
                 http_status=status,

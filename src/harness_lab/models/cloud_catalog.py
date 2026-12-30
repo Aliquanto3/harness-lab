@@ -51,12 +51,21 @@ ANTHROPIC_VERSION = "2023-06-01"
 # list also holds models no text call can use: completions only (babbage, davinci, *-instruct),
 # chat completions only while its provider uses Responses (search), or a mandatory built-in tool
 # (computer-use, deep-research). Responses-only models (`-pro`, `codex`) are text: kept.
+# T10, Google (https://ai.google.dev/gemini-api/docs/models and the model pages, read on
+# 2026-12-30; neither list gives an output modality): `lyria*` makes music, `*nano-banana*`
+# images, `genie-*` worlds, `gemini-omni-*` video; `gemini-decision-*` answers on the Decisions
+# API only, with no output token; `antigravity-*` is a managed agent on the Interactions API
+# only. `gemini-robotics-*` is left out by the story's choice (its pages say text output).
 _OTHER_NAME = re.compile(
     r"embed|whisper|moderat|image|audio|rerank|transcri|speech|realtime|dall-e|sora|imagen|veo"
     r"|(^|[-_/.])(tts|ocr|live)($|[-_/.])|^aqa$"
-    r"|^(babbage|davinci)-|turbo-instruct|computer-use|deep-research|search-(preview|api)",
+    r"|^(babbage|davinci)-|turbo-instruct|computer-use|deep-research|search-(preview|api)"
+    r"|(^|[-_/.])(lyria|nano-banana)($|[-_/.])"
+    r"|^(genie|antigravity)-|^gemini-(omni|decision|robotics)-",
     re.IGNORECASE,
 )
+# The list formats whose kind is read from the name; OpenRouter says it, Anthropic lists text.
+_NAMED_CATALOGS = ("openai", "gemini")
 
 
 @dataclass(frozen=True)
@@ -90,8 +99,13 @@ def _int(value: object) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else None
 
 
+def excluded_by_name(model_id: str) -> bool:
+    """The name says it is not a text model a chat call can use."""
+    return _OTHER_NAME.search(model_id) is not None
+
+
 def _kind(model_id: str, *, chat: bool = True) -> Kind:
-    return "text" if chat and not _OTHER_NAME.search(model_id) else "other"
+    return "text" if chat and not excluded_by_name(model_id) else "other"
 
 
 def _withdrawn(item: dict[str, Any]) -> bool:
@@ -260,8 +274,12 @@ def _valid(model: CatalogModel) -> bool:
     )
 
 
-def _load_cache(provider_id: str) -> tuple[datetime, tuple[CatalogModel, ...], int] | None:
-    """The saved list, or `None` when there is none or the file is not readable (ignored)."""
+def _load_cache(
+    provider_id: str, catalog: str | None
+) -> tuple[datetime, tuple[CatalogModel, ...], int] | None:
+    """The saved list, or `None` when there is none or the file is not readable (ignored).
+    `catalog`, the provider's list format: a list saved before a name was left out is sorted
+    again (T10), the models removed counted with the others."""
     try:
         raw = json.loads(_cache_path(provider_id).read_text(encoding="utf-8"))
         fetched_at = datetime.fromisoformat(raw["fetched_at"])
@@ -273,6 +291,9 @@ def _load_cache(provider_id: str) -> tuple[datetime, tuple[CatalogModel, ...], i
             return None
     except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError):
         return None
+    if catalog in _NAMED_CATALOGS:
+        kept = tuple(m for m in models if not excluded_by_name(m.id))
+        models, other = kept, other + len(models) - len(kept)
     return fetched_at, models, other
 
 
@@ -387,7 +408,7 @@ def _state_from_cache(
 def cached_catalog(provider: CloudProvider) -> CatalogState | None:
     """C3 (T4, CA4): the provider's last list read, as saved, however old: never a network
     call. `None` when none was ever read (or its file is unreadable)."""
-    cached = _load_cache(provider.id)
+    cached = _load_cache(provider.id, provider.catalog)
     if cached is None:
         return None
     return CatalogState(provider.id, cached[0], cached[1], None, False, cached[2])
@@ -412,7 +433,8 @@ def cached_summary(provider_id: str) -> tuple[datetime, int] | None:
         memo = _SUMMARIES.get(memo_key)
     if memo is not None and memo[:2] == (stat.st_mtime_ns, stat.st_size):
         return memo[2], memo[3]
-    cached = _load_cache(provider_id)
+    provider = load_config().cloud_provider(provider_id)
+    cached = _load_cache(provider_id, provider.catalog if provider is not None else None)
     if cached is None:
         return None
     with _SUMMARIES_LOCK:
@@ -433,7 +455,7 @@ def read_catalog(
     needs and `key` lacks: no call (F6), the saved list with the reason. Any failure: the
     saved list kept (`stale`), with the reason; never an exception."""
     now = now or datetime.now(UTC)
-    cached = _load_cache(provider.id)
+    cached = _load_cache(provider.id, provider.catalog)
     cfg = load_config()
     if cached and not force:
         age = now - cached[0]
@@ -470,7 +492,7 @@ def refresh_catalog(
 ) -> CatalogState:
     """`read_catalog`, then the `cloud_catalog_updated` event (the page's refresh): neither the
     list nor the key. Not emitted when the saved list was fresh and nothing was read."""
-    cached = _load_cache(provider.id)
+    cached = _load_cache(provider.id, provider.catalog)
     state = read_catalog(provider, key, force=force, now=now, transport=transport)
     unchanged = state.error_text is None and cached is not None and state.fetched_at == cached[0]
     if not unchanged:
