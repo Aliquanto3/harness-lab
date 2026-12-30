@@ -167,3 +167,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 21:29 · T6 · CI · verte · 6f09a04d
 - 2026-12-30 21:29 · T6 · fusion · PR #383 MERGED · 10e97eaa
 - 2026-12-30 21:29 · T11 · décision · commencée avant la fin de T3 et T4 : cahier de recette et guide des stories fusionnées ; T3, T4, captures et version complétés ensuite · -
+- 2026-12-30 21:29 · T11 · dev · lancé (Sonnet), sans cadrage · 10e97eaa
