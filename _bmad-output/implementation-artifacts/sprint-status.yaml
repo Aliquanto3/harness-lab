@@ -1,41 +1,15 @@
-# Statuts du run autonome du lot S (spec-harness-lab-retours-2026-12-29), dérivés du journal de run-autonome.md.
-# Run J à Q, en pause : sprint-status-j-q-2026-12-20.yaml.
-last_updated: 2026-12-30 12:16
+# Statuts du run autonome du lot T (spec-harness-lab-retours-2026-12-30), dérivés du journal de run-autonome.md.
+# Lot S, terminé : sprint-status-lot-s-2026-12-29.yaml. Run J à Q, en pause : sprint-status-j-q-2026-12-20.yaml.
+last_updated: 2026-12-30 18:12
 development_status:
-  s1-seule-cle-openrouter-saisie-fois: done
-  s2-choisir-fichier-temoin-enregistrer-mesures: done
-  s3-servir-modele-temoin-cote-modele: done
-  s4-deux-sous-onglets-modele-autour: done
-  s5-entree-sortie-seul-texte-effet: done
-  s6-generation-deux-reglages-cote-cote: done
-  s7-autour-modele-charger-puis-lire: done
-  s8-raisonner-sans-puis-avec-en: done
-  s9-transformation-cinq-premiers-pas: done
-  s10-transformation-film-aller-plus-loin: done
-  s11-transformation-avec-texte-apprenant: done
-  s12-installation-complete-defaut-avec-repli: done
-  s13-installer-application-sans-ligne-commande: done
-  s14-essai-garde-fou-injection-sans: done
-  s15-garde-fou-injection-sans-jeton: done
-  s16-tiroir-detail-commun-resume-chaque: done
-  s17-panneau-briques-compact: done
-  s18-textes-resserres-hooks-garde-fous: done
-  s19-page-modeles-grands-onglets-tiroir: done
-  s20-autres-modeles-tiroir-tout-telecharger: done
-  s21-prix-reverifier-explique-corrigeable: done
-  s22-documentation-captures-recette-lot-mixte: done
-  s23-rag-barres-vides-total-etapes: done
-  s24-transformation-avec-modele-plus-grand: done
-  s25-rag-onglets-couleur-comparer-plus: done
-  s26-rag-onglet-decouvrir: done
-  s27-securite-cinq-sous-onglets: done
-  s28-attaques-rag-passent-securite: done
-  s29-securite-frise-ai-act-limites: done
-  s30-rag-evaluer-juger-soi-meme: done
-  s31-rag-reference-grille-fiche-superposee: done
-  s32-mcp-trois-fenetres-moins-texte: done
-  s33-mcp-outils-ressources-prompts-essayer: done
-  s34-harnais-ressources-prompts-mcp-cote: done
-  s35-harnais-bouton-mcp: done
-  s36-rag-construire-dire-ou-en: done
-  s37-journal-securite-hooks-resultat-chaque: done
+  t1-options-brique-eteinte-lisibles: backlog
+  t2-couleur-disciplines-bandeau-tiroir: backlog
+  t3-editer-prompt-memoire-dans-tiroir: backlog
+  t4-titres-gras-textes-briques: backlog
+  t5-menu-modeles-logos-chargement-clic: backlog
+  t6-telecharger-temoin-etape-1: backlog
+  t7-rag-reference-fiche-bandeau-fleches: backlog
+  t8-rag-reference-grille-couleur: backlog
+  t9-mcp-colonnes-selon-etape: backlog
+  t10-ecarter-modeles-non-textuels-quota: backlog
+  t11-documentation-recette-version-mixte: backlog
