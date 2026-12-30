@@ -20,12 +20,12 @@ Story : entrée `S22` de `stories.yaml`. Première passe.
 
 - Cahier joué à l'écran (1366 × 768, français) sur données temporaires, vrais modèles locaux et pile E2E ; cas corrigés ; H-7 et L-6 écrits, prérequis de S-5 précisé. Téléchargement réel de NeuralTrust joué une fois (184 Mo, sans jeton).
 - Guide : « Entrée / Sortie » ; « Rendre actif » puis « Confirmer » (installation, sécurité).
-- « Referenzmodell » en allemand ; sans modèle choisi,  renvoie à la page Modèles (fr, en, de).
-- Capture  refaite (Granite 4.0 1B, scénario « Outils natifs »).
+- « Referenzmodell » en allemand ; sans modèle choisi, `/llm` renvoie à la page Modèles (fr, en, de).
+- Capture `docs/assets/atelier.jpg` refaite (Granite 4.0 1B, scénario « Outils natifs »).
 
 ## Reste
 
-- GIF et vidéo du README : écrans d'avant le lot S.  demande Qwen3.5-2B, absent des modèles autorisés, et  écrit ses nombres en dur.
+- GIF et vidéo du README : écrans d'avant le lot S. `tools/demo` demande Qwen3.5-2B, absent des modèles autorisés, et `compose.py` écrit ses nombres en dur.
 - Lecteur neuf non informaticien : lancé par l'orchestrateur.
 
 ## Reports
