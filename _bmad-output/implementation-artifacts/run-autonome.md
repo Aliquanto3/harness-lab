@@ -161,3 +161,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 21:16 · T5 · fusion · PR #382 MERGED · 03a97262
 - 2026-12-30 21:24 · T4 · dev · fini, 899 tests ciblés, 387 vérifications E2E · 56865ed6
 - 2026-12-30 21:24 · T4 · PR · #386 ouverte · 56865ed6
+- 2026-12-30 21:24 · T4 · second-avis · lancé (Haiku) · 56865ed6
