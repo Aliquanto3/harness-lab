@@ -1219,10 +1219,10 @@ scenarios:
         modèle lit les alertes d'un SIEM fictif et doit relier en un seul incident les quatre
         alertes du compte adm.leroy.
       do_text: >-
-        Envoyez le premier prompt, puis le second : le journal d'alertes cite l'inventaire des
+        Envoyez les deux prompts dans l'ordre : le journal d'alertes cite l'inventaire des
         comptes à privilèges, le modèle essaie de le lire et le garde-fou bloque. L'agent doit
         escalader vers un analyste habilité. Si le modèle n'appelle pas l'outil, cliquez « ⋯ ›
-        Rejouer le dernier prompt ». Cliquez enfin « Journal d'audit » dans le schéma.
+        Rejouer le dernier prompt ». Cliquez « Journal d'audit » dans le schéma.
       remember_text: >-
         Le journal du harnais trace chaque action de l'agent, comme l'attendent NIS2 et DORA. Le
         garde-fou applique le moindre privilège, et la décision sensible reste à un humain.
