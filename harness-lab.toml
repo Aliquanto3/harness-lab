@@ -1087,8 +1087,8 @@ guardrail = "injection"
 label_text = "NeuralTrust Prompt Guard OSS small (ONNX, quantifié par HarnessLab)"
 license = "MIT"
 measured_rss_mb = 290
-# PROVISOIRE : à remplacer par le commit du dépôt publié (un test échoue tant qu'il est là).
-revision = "0000000000000000000000000000000000000000"
+# Commit du dépôt publié par Anaël le 2026-12-30 (fichiers relus en ligne, mêmes empreintes).
+revision = "587c2f6484799a6cbdd10b832ec86cfb68e0c720"
 files = [
     { url = "https://huggingface.co/Ali-quanto/prompt-guard-oss-small-int8/resolve/{revision}/model.int8.onnx", path = "guardrails/injection/neuraltrust/model.int8.onnx", size = 149401285, sha256 = "411c9376c7c93189399177f03a4f56ba970f26cb62348ff8bd905cbe03d396f3" },
     { url = "https://huggingface.co/Ali-quanto/prompt-guard-oss-small-int8/resolve/{revision}/tokenizer.json", path = "guardrails/injection/neuraltrust/tokenizer.json", size = 34363441, sha256 = "17f7d8b9518c403d7429ad9eeeabb6eed49c8d3311de8ef4ed5ad811381a2ced" },
