@@ -2513,7 +2513,21 @@
       paint();
     });
     $("filters-reset").addEventListener("click", resetFilters);
-    loadDiagnostic().then(openStream);
+    // T5: `#cle=<card>`, from the workshop's model menu: the detail of that card, on its key's field.
+    function openKeyFromHash() {
+      const wanted = /^#cle=(.+)$/.exec(location.hash)?.[1];
+      if (!wanted) return;
+      history.replaceState(null, "", `${location.pathname}${location.search}`);
+      let id = "";
+      try {
+        id = decodeURIComponent(wanted);
+      } catch {
+        return; // a malformed address: the page as usual
+      }
+      showDetail(id, cardOf(id)?.querySelector(".model-card-head"));
+      if (detailItemId() === id) document.querySelector(".model-card-detail input[data-key-input]")?.focus();
+    }
+    loadDiagnostic().then(openKeyFromHash).then(openStream);
   </script>
 </body>
 </html>

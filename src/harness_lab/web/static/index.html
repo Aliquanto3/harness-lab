@@ -374,11 +374,13 @@
       <ul id="pane-menu-list" class="pane-menu-list" hidden></ul>
     </div>
     <a class="model-indicator" id="model-indicator" href="/diagnostic" hidden></a>
-    <select id="model-picker" class="model-picker" aria-label="Changer de modèle" data-i18n-aria-label="main.model.picker_label"></select>
-    <button type="button" id="model-picker-apply" class="model-picker-apply" hidden data-i18n="main.model.load">Charger</button>
+    <button type="button" id="model-picker" class="model-picker"><span data-i18n="main.model.picker_head">Changer de modèle…</span> <span aria-hidden="true">▾</span></button>
     <span class="top-status" id="top-status" role="status" aria-live="polite"></span>
     <button type="button" id="reset-button" class="reset-button" aria-label="Réinitialiser" data-i18n-aria-label="main.top_bar.reset"><span aria-hidden="true">⟲</span><span class="reset-word"> <span data-i18n="main.top_bar.reset">Réinitialiser</span></span></button>
   </header>
+
+  <!-- T5: the model menu, filled by model-menu.js; in the top layer, over the panes. -->
+  <div class="model-menu" id="model-menu" popover="manual"></div>
 
   <dialog class="audit-dialog" id="audit-dialog" aria-labelledby="audit-dialog-title">
     <h3 id="audit-dialog-title" data-i18n="main.audit.title">Journal d'audit</h3>

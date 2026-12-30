@@ -4384,10 +4384,13 @@ p.brick-pending {
 
 /* ---------- story 17: model picker, hot switch (DESIGN.md > model-picker) ---------- */
 
-/* A neutral drop-down list: model name and size (« 2B »). */
+/* T5: a neutral button, « Changer de modèle… », that opens the menu. */
 .model-picker {
   min-height: var(--spacing-hit-target-min);
   max-width: 10rem; /* story 33: room for the gauge's legend */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   padding: 0 var(--spacing-2);
   background: var(--color-surface-raised);
   color: var(--color-ink);
@@ -4398,65 +4401,173 @@ p.brick-pending {
   cursor: pointer;
 }
 
-.model-picker-apply {
-  min-height: var(--spacing-hit-target-min);
-  padding: 0 var(--spacing-3);
-  background: var(--color-button);
-  color: var(--color-on-button);
-  border: 1px solid var(--color-button);
-  border-radius: var(--rounded-md);
-  font: var(--typography-label-font-weight) var(--typography-label-font-size) /
-    var(--typography-label-line-height) var(--typography-label-font-family);
-  cursor: pointer;
-}
-
-.model-picker-apply:hover:not(:disabled) {
-  background: var(--color-button-hover);
-}
-
-.model-picker-apply[hidden] {
-  display: none;
-}
-
-.model-picker-apply:focus-visible {
-  outline: var(--spacing-stroke-min) solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-.model-picker:disabled,
-.model-picker-apply:disabled {
-  background: var(--color-surface);
-  color: var(--color-ink-soft);
-  border: var(--spacing-stroke-min) dashed var(--color-line-strong);
-  opacity: 1;
-  cursor: not-allowed;
-}
-
 .model-picker:focus-visible {
   outline: var(--spacing-stroke-min) solid var(--color-focus);
   outline-offset: 2px;
 }
 
-/* CAP-5: the picker's two hosting groups (local 🏠, cloud ☁️, app.js rebuildModelPicker) get
-   distinct backgrounds, AA-contrasted in both themes; « Ajouter d'autres modèles… » and
-   « Autre fichier… » stay outside any optgroup, so plain (no false hosting). */
-.model-optgroup-local,
-.model-optgroup-local > option {
-  background: var(--color-discipline-context-soft);
+/* T5: the menu, in the top layer; its place and its height are model-menu.js's. */
+.model-menu {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  width: min(620px, calc(100vw - 16px));
+  margin: 0;
+  padding: var(--spacing-2);
+  background: var(--color-surface-raised);
   color: var(--color-ink);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-lg);
+  box-shadow: 0 0 0 1px var(--color-line), 0 8px 24px color-mix(in srgb, var(--color-ink) 12%, transparent);
+  overflow: hidden;
 }
 
-.model-optgroup-network,
-.model-optgroup-network > option {
-  background: var(--color-discipline-network-soft);
-  color: var(--color-ink);
+.model-menu:popover-open {
+  display: flex;
+  flex-direction: column;
 }
 
-/* The color above would otherwise erase the UA grey of « (actif) », « (incompatible) »,
-   « (indisponible) » options. */
-.model-optgroup-local > option:disabled,
-.model-optgroup-network > option:disabled {
+.model-menu-filter {
+  flex: none;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--spacing-3);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-md);
+  font: inherit;
+}
+
+.model-menu-list {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.model-menu-group-title {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  padding: var(--spacing-3) var(--spacing-2) var(--spacing-1);
+  font: var(--typography-label-font-weight) var(--typography-label-font-size) /
+    var(--typography-label-line-height) var(--typography-label-font-family);
+}
+
+.model-option {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--spacing-2);
+  min-height: 50px;
+  padding: var(--spacing-1) var(--spacing-2);
+  border-radius: var(--rounded-md);
+  cursor: pointer;
+}
+
+.model-option:hover {
+  background: var(--color-primary-soft);
+}
+
+/* The row the arrows are on: an edge besides the background, never the colour alone. */
+.model-option.is-highlighted {
+  background: var(--color-primary-soft);
+  outline: var(--spacing-stroke-min) solid var(--color-focus);
+  outline-offset: calc(-1 * var(--spacing-stroke-min));
+}
+
+.model-option[aria-disabled="true"] {
   color: var(--color-ink-soft);
+  cursor: not-allowed;
+}
+
+/* A white tile in both themes, the logo contained, never recoloured (pages.css, model-logo). */
+.model-option-logo {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  padding: 2px;
+  overflow: hidden;
+  background: var(--color-logo-tile);
+  border: 1px solid var(--color-line);
+  border-radius: var(--rounded-sm);
+}
+
+.model-option-logo img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.model-option-logo.is-initial {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font: 600 16px / 1 var(--typography-label-font-family);
+}
+
+.model-option-name,
+.model-option-detail,
+.model-option-reason {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.model-option-detail,
+.model-option-reason {
+  color: var(--color-ink-soft);
+  font-size: var(--typography-body-sm-font-size);
+}
+
+.model-option-state {
+  max-width: 9em;
+  text-align: right;
+  font: var(--typography-label-font-weight) var(--typography-label-font-size) /
+    var(--typography-label-line-height) var(--typography-label-font-family);
+}
+
+.model-menu-notice {
+  flex: none;
+  margin: 0;
+  font-size: var(--typography-body-sm-font-size);
+}
+
+.model-menu-notice:not(:empty) {
+  padding: var(--spacing-2);
+}
+
+.model-menu-actions {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--spacing-3);
+  margin-top: auto;
+  padding: var(--spacing-1) var(--spacing-2) 0;
+  border-top: 1px solid var(--color-line);
+}
+
+.model-menu-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--spacing-hit-target-min);
+  padding: 0;
+  background: none;
+  color: var(--color-primary);
+  border: 0;
+  font: inherit;
+  font-size: var(--typography-body-sm-font-size);
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.model-menu :is(.model-menu-filter, .model-menu-action):focus-visible {
+  outline: var(--spacing-stroke-min) solid var(--color-focus);
+  outline-offset: -2px;
 }
 
 /* Story 31 and languages (1/5, 2/5): the theme and language pickers are in « Affichage ▾ » of
@@ -5050,7 +5161,7 @@ body .arch .arch-robots .robot.is-selection-linked {
     min-width: calc(4.2em + 1.25em + 2 * var(--spacing-3) + 2px);
   }
 
-  :is(:root, :root.projection) .top-bar:not(:has(.pane-chip.is-linked)) > select.model-picker {
+  :is(:root, :root.projection) .top-bar:not(:has(.pane-chip.is-linked)) > button.model-picker {
     min-width: calc(4.2em + 1.25em + 2 * var(--spacing-2) + 2px);
   }
 
@@ -5633,15 +5744,15 @@ body > .site-nav {
     min-width: calc(8em + 1.25em + 2 * var(--spacing-3) + 2px);
   }
 
-  :is(:root, :root.projection) .top-bar:not(:has(.pane-chip.is-linked)) > select.model-picker {
-    /* The label of its first option, « Changer de modèle… » (« Modell wechseln… » in German). */
+  :is(:root, :root.projection) .top-bar:not(:has(.pane-chip.is-linked)) > button.model-picker {
+    /* Its label and its « ▾ », « Changer de modèle… » (« Modell wechseln… » in German). */
     min-width: calc(11.2em + 1.25em + 2 * var(--spacing-2) + 2px);
     max-width: 16em;
   }
 
   /* « Modell wechseln… » and « Change model… » are shorter than the French label. */
-  :root:lang(de) .top-bar:not(:has(.pane-chip.is-linked)) > select.model-picker,
-  :root:lang(en) .top-bar:not(:has(.pane-chip.is-linked)) > select.model-picker {
+  :root:lang(de) .top-bar:not(:has(.pane-chip.is-linked)) > button.model-picker,
+  :root:lang(en) .top-bar:not(:has(.pane-chip.is-linked)) > button.model-picker {
     min-width: calc(9.8em + 1.25em + 2 * var(--spacing-2) + 2px);
   }
 
