@@ -17,11 +17,14 @@ Story : entrée `T11` de `stories.yaml`. Hors de cette partie : version, release
 - `docs/modeles.md` : actions au bas du menu, modèle déclaré à la main sous un nom écarté.
 - `changes/T2.md` complété, `changes/T11.md`.
 
-## Choix
+## Seconde partie (après T3 et T4)
 
-- Les cas H-4 à H-8 citent des libellés de T3 et T4, lus sur leurs branches : le cahier suppose ces deux stories fusionnées.
+- Cas H-4 à H-8 rejoués à l'écran (Edge, faux llama-server, dossier de données temporaire) et corrigés : brouillons, « Réinitialiser » et « Annuler », refus avec motif, « Tout effacer » au-dessus des entrées.
+- `docs/assets/atelier.jpg` (1600 × 900 réduit à 1280 × 720, comme la démonstration) et `docs/media/charte-v2/` atelier et MCP, clair et sombre (1280 × 900, fenêtre 8 192 pour que la barre tienne), pris avec le faux llama-server sous le nom `modele-demo`.
+- Le GIF et la vidéo (`docs/assets/harness-lab-demo.gif` et `.mp4`) ne sont pas refaits.
 
 ## Reporté
 
-- Captures montrant un écran changé par le lot : `docs/assets/atelier.jpg`, `docs/assets/harness-lab-demo.gif` et `.mp4`, `docs/media/charte-v2/` (atelier, mcp).
+- GIF et vidéo de démonstration, qui montrent l'interface d'avant le lot (`tools/demo/README.md`, avec un vrai modèle).
+- À 1280 px de large, avec la mention « Premier palier atteint (60 %) », la barre du bas pousse le bouton « Réinitialiser » hors de l'écran (vu pendant les captures ; non comparé à la 2.9.0).
 - Numéro de version et release, après accord d'Anaël.

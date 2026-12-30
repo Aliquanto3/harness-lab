@@ -62,7 +62,7 @@ Le menu **Affichage ▾**, à droite, règle le thème, la [langue](#langue) et 
   à l'autre, Échap ferme. Le prompt système et les entrées de la mémoire globale s'y
   modifient, en haut du tiroir de leur brique. Un texte non enregistré est gardé quand vous
   changez de brique ou fermez le tiroir, et la ligne dit « Brouillon non enregistré » ;
-  « Réinitialiser » l'efface. Le document `guide_harnais.md` (section 10)
+  « Réinitialiser » l'efface et son « Annuler » le rend. Le document `guide_harnais.md` (section 10)
   explique l'emboîtement prompt ⊂ contexte ⊂ harnais, les guides et les capteurs.
 - **① Vue humain** : la conversation, telle que la voit l'utilisateur, avec les prompts
   suggérés du scénario ; le menu « ⋯ » (Autres actions) donne « Rejouer le dernier prompt »,
