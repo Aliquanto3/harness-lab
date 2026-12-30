@@ -182,10 +182,10 @@ def test_glossary_passages_read_term_then_definition_in_the_language():
 
 def test_brick_passages_are_one_per_paragraph_or_bullet():
     passages = [p for p in guide_search.brick_passages("fr") if p.ref[0] == "compression"]
-    # compression.yaml: two paragraphs, three bullets, then three more paragraphs at least.
+    # compression.yaml: one paragraph, three bullets, one to try (S18; the doc link is no passage).
     assert passages[0].text.startswith("La compression réduit ce qui entre dans le contexte")
-    assert passages[2].text.startswith("Gain : moins de tokens lus")
-    assert passages[3].text.startswith("Coût : ce qui est coupé est perdu pour le modèle.")
+    assert passages[1].text.startswith("Gain : moins de tokens lus")
+    assert passages[2].text.startswith("Coût : ce qui est coupé est perdu pour le modèle.")
     assert {p.ref for p in passages} == {("compression", "Compression")}
     assert not any("[[g:" in p.text for p in guide_search.brick_passages("fr"))
 

@@ -31,15 +31,15 @@ from typing import Any
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from harness_lab import config, extras, greenops
+from harness_lab import config, greenops
 from harness_lab.compression.port import Compressor
 from harness_lab.greenops import Measure, Probe, StageCost
 from harness_lab.messages import (
     KeyedError,
     Lazy,
     Message,
-    install_command,
     join,
+    missing_extra,
     msg,
     number,
     render,
@@ -625,6 +625,8 @@ class StepText(_Strict):
 
     label_text: str = Field(min_length=1)
     action_text: str = Field(min_length=1)
+    # S36: the plain sentence of the step, under the line saying where the chain stands.
+    now_text: str = Field(min_length=1)
     explain_text: str | None = Field(default=None, min_length=1)
     note_text: str | None = Field(default=None, min_length=1)
 
@@ -724,10 +726,11 @@ class TabTexts(_Strict):
     """V1.2 story 4 (vues.md): the view tabs of the page."""
 
     label_text: str = Field(min_length=1)
+    discover_text: str = Field(min_length=1)
     build_text: str = Field(min_length=1)
     compare_text: str = Field(min_length=1)
     evaluate_text: str = Field(min_length=1)
-    attack_text: str = Field(min_length=1)
+    security_text: str = Field(min_length=1)  # S28: `{name}`, the tab of the page Sécurité
     sheets_text: str = Field(min_length=1)
     soon_text: str = Field(min_length=1)  # `{name}`: the tab, not yet built
 
@@ -737,8 +740,6 @@ class TodoTexts(_Strict):
 
     build_text: str = Field(min_length=1)
     compare_text: str = Field(min_length=1)
-    evaluate_text: str = Field(min_length=1)
-    attack_text: str = Field(min_length=1)
     sheets_text: str = Field(min_length=1)
 
 
@@ -812,6 +813,12 @@ class CompareTexts(_Strict):
     need_pin_text: str = Field(min_length=1)
     need_current_text: str = Field(min_length=1)
     other_question_text: str = Field(min_length=1)
+    # S25: `{tab:<id>}` in these texts and in the ones above names a tab of the bar.
+    pinned_help_text: str = Field(min_length=1)
+    current_help_text: str = Field(min_length=1)
+    same_run_title_text: str = Field(min_length=1)
+    same_run_text: str = Field(min_length=1)
+    takeaway_text: str = Field(min_length=1)
     at_text: str = Field(min_length=1)  # `{time}`
     search_text: str = Field(min_length=1)
     context_text: str = Field(min_length=1)
@@ -858,12 +865,80 @@ class TreeTexts(_Strict):
     export_failed_text: str = Field(min_length=1)
 
 
+class DiscoverTopics(_Strict):
+    access_text: str = Field(min_length=1)
+    incidents_text: str = Field(min_length=1)
+    hr_text: str = Field(min_length=1)
+    messaging_text: str = Field(min_length=1)
+    data_text: str = Field(min_length=1)
+    vendors_text: str = Field(min_length=1)
+
+
+class DiscoverTexts(_Strict):
+    """S26: the « 0 Découvrir » tab. The two answers are written ahead, and marked so."""
+
+    lead_text: str = Field(min_length=1)
+    alone_title_text: str = Field(min_length=1)
+    alone_answer_text: str = Field(min_length=1)
+    alone_note_text: str = Field(min_length=1)
+    rag_title_text: str = Field(min_length=1)
+    same_question_text: str = Field(min_length=1)
+    rag_answer_text: str = Field(min_length=1)
+    rag_note_text: str = Field(min_length=1)
+    example_text: str = Field(min_length=1)
+    docs_title_text: str = Field(min_length=1)  # {count}
+    docs_help_text: str = Field(min_length=1)  # {words}
+    files_label_text: str = Field(min_length=1)
+    set_aside_text: str = Field(min_length=1)
+    hr_only_text: str = Field(min_length=1)
+    copy_changed_text: str = Field(min_length=1)
+    failed_text: str = Field(min_length=1)
+    retry_text: str = Field(min_length=1)  # S36: the list of files read again
+    # The document opened first, and the words of it marked (the answer's source).
+    example_doc_id: str = Field(min_length=1)
+    highlight_text: str = Field(min_length=1)
+    topics: DiscoverTopics
+    next_title_text: str = Field(min_length=1)
+    indexing_title_text: str = Field(min_length=1)
+    indexing_text: str = Field(min_length=1)
+    retrieval_title_text: str = Field(min_length=1)
+    retrieval_text: str = Field(min_length=1)
+    next_text: str = Field(min_length=1)  # {tab:build}
+
+
+class ProgressTexts(_Strict):
+    """S36: the line above the views, « Étape 8 sur 10, en cours : Reranking »."""
+
+    ready_text: str = Field(min_length=1)  # {total}
+    ready_note_text: str = Field(min_length=1)
+    starting_text: str = Field(min_length=1)  # {total}
+    running_text: str = Field(min_length=1)  # {n} {total} {step}
+    between_text: str = Field(min_length=1)  # {n} {total} {step}
+    done_text: str = Field(min_length=1)  # {done} {total}
+    done_note_text: str = Field(min_length=1)
+    skipped_text: str = Field(min_length=1)  # {steps}
+    failed_text: str = Field(min_length=1)  # {n} {total} {step} {reason}
+    stopped_text: str = Field(min_length=1)  # {n} {total} {step} {reason}
+    stopped_reason_text: str = Field(min_length=1)
+    continued_text: str = Field(min_length=1)
+    interrupted_text: str = Field(min_length=1)  # {n} {total} {step}
+    interrupted_in_text: str = Field(min_length=1)  # {n} {total} {step}
+    interrupted_early_text: str = Field(min_length=1)  # {total}
+    loading_text: str = Field(min_length=1)  # {model}
+    rounds_text: str = Field(min_length=1)  # {done} {total}
+    redo_text: str = Field(min_length=1)  # {step}
+    back_text: str = Field(min_length=1)  # {step}
+    other_text: str = Field(min_length=1)
+    replay_text: str = Field(min_length=1)  # {n} {total} {step}
+    tour_text: str = Field(min_length=1)  # {n} {total} {step}
+    phase_text: str = Field(min_length=1)  # {phase} {done} {total} {from} {to}
+
+
 class RagLabContent(_Strict):
     """`content/rag_lab.yaml`: every French text of the page, a text per kind of stage, per
     option and per setting."""
 
     title_text: str = Field(min_length=1)
-    intro_text: str = Field(min_length=1)
     busy_text: str = Field(min_length=1)
     chain_title_text: str = Field(min_length=1)
     chain_help_text: str = Field(min_length=1)
@@ -933,6 +1008,7 @@ class RagLabContent(_Strict):
     costs: CostTexts
     anchors: AnchorTexts
     tabs: TabTexts
+    discover: DiscoverTexts
     todo: TodoTexts
     prepared: PreparedTexts
     compare: CompareTexts
@@ -941,6 +1017,7 @@ class RagLabContent(_Strict):
     stages: dict[str, StageText]
     options: dict[str, dict[str, OptionText]]
     params: dict[str, ParamText]
+    progress: ProgressTexts  # S36
     steps: dict[str, StepText]
     components: dict[str, ComponentText]
     groups: dict[str, GroupText]
@@ -1008,6 +1085,13 @@ def load_lab_content(lang: str = config.DEFAULT_LANGUAGE) -> RagLabContent:
     content = RagLabContent.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
     _CONTENT[str(path)] = (mtime, content)
     return content
+
+
+def name_tabs(value: str, lang: str = config.DEFAULT_LANGUAGE) -> str:
+    """A text of the workshop said outside its page's links (a refusal, S25): each `{tab:<id>}`
+    written as the tab's name."""
+    tabs = load_lab_content(lang).tabs
+    return re.sub(r"\{tab:(\w+)\}", lambda m: getattr(tabs, f"{m[1]}_text"), value)
 
 
 load_lab_content.cache_clear = _CONTENT.clear  # type: ignore[attr-defined]
@@ -1117,7 +1201,7 @@ class Catalog:
                         "label_text": state.label_text,
                         "available": state.available,
                         "reason_text": _rendered(state.reason_text, self.lang),
-                        "install_command": install_command(state.reason_text),  # B5b
+                        "extra": missing_extra(state.reason_text),  # S13
                         "note_text": _rendered(state.note_text, self.lang),
                         "params": params,
                         "download": state.download,
@@ -1290,6 +1374,7 @@ class Catalog:
                     "uses": uses,
                     "label_text": text.label_text,
                     "action_text": text.action_text,
+                    "now_text": text.now_text,
                     "explain_text": explain,
                     "note_text": text.note_text,
                 }
@@ -1836,8 +1921,6 @@ class MemoryStore:
 # Increment 3: the vector stores of the `rag-alt` extra, their module and French name.
 LIBRARIES = {"faiss": ("faiss", "FAISS"), "lancedb": ("lancedb", "LanceDB")}
 # B5b review: `--inexact` keeps the other extras (Headroom…), no need to list them.
-INSTALL_COMMAND = extras.install_command("rag-alt")
-DECISION_INSTALL_COMMAND = extras.install_command("decision")
 
 
 def _find_spec(name: str) -> Any:
@@ -1855,9 +1938,9 @@ def installed(name: str) -> bool:
 
 
 def not_installed_fr(option: str) -> str:
-    """Why FAISS or LanceDB cannot be chosen: the extra, and the command that installs it.
+    """Why FAISS or LanceDB cannot be chosen: their extra, named for « Installer ».
     A `Message` (French as a `str`), rendered in the catalog's language by `payload`."""
-    return Message("rag_lab.not_installed", library=LIBRARIES[option][1], command=INSTALL_COMMAND)
+    return Message("rag_lab.not_installed", library=LIBRARIES[option][1], extra="rag-alt")
 
 
 @dataclass
@@ -2082,6 +2165,9 @@ class Loans:
     def __init__(self, registry: LoadRegistry) -> None:
         self._registry = registry
         self._opened: list[tuple[Any, str]] = []
+        # S36: told the model's label just before a load, then once it is loaded (`True`),
+        # so that the run can say it.
+        self.on_load: Callable[[str, bool], None] | None = None
 
     def lend(
         self,
@@ -2109,6 +2195,8 @@ class Loans:
         refusal = self._registry.check_component(named, cost, slot)
         if refusal is not None:
             raise StageFailed(refusal, soft=soft)
+        if self.on_load is not None:
+            self.on_load(label_text, False)
         try:
             model = open_model()
         except Exception as exc:  # noqa: BLE001 - said in the stage, never a crash
@@ -2124,6 +2212,8 @@ class Loans:
             ) from exc
         self._registry.grant(label_text, cost, slot)
         self._opened.append((model, slot))
+        if self.on_load is not None:
+            self.on_load(label_text, True)
         return Lent(model, False, label_text)
 
     def close(self) -> list[str]:
@@ -2469,12 +2559,25 @@ class LabRun:
         self.deps = deps
         self.chain: _Chain | None = None
         self.ended = False  # `rag_lab_run_ended` emitted
+        self._running: tuple[dict[str, Any], str, str] | None = None  # S36: the last step begun
         self.costs: list[StageCost] = []  # V1.2 story 3: every part's cost, by time
 
     # -- events --
 
     def _emit(self, kind: str, payload: dict[str, Any], step_id: str, component: str) -> None:
+        if kind == "rag_lab_stage_started":
+            self._running = (payload, step_id, component)
         self.deps.emit(kind, {"run_id": self.run_id, **payload}, step_id, component)
+
+    def loading(self, model_label: str, loaded: bool) -> None:
+        """S36: the step under way loads a model (`rag_lab_model_loading`), then has it
+        (`rag_lab_model_loaded`)."""
+        if self._running is None:
+            return
+        payload, step_id, component = self._running
+        base = {k: v for k, v in payload.items() if k != "phase_label"}
+        kind = "rag_lab_model_loaded" if loaded else "rag_lab_model_loading"
+        self._emit(kind, base | {"model_label": model_label}, step_id, component)
 
     def _step(self, index: int) -> str:
         return f"{self.run_id}.s{index}"

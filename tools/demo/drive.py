@@ -27,7 +27,7 @@ VIEWPORT = {"width": 1600, "height": 900}  # compose.py's highlight boxes are in
 # The elements compose.py frames on the Atelier LLM, measured on each screenshot
 LAB_BOXES = {
     "chips": "#token-chips > li",
-    "facts": "#transfo-facts",
+    "facts": "#transfo-source",
     "logits": "#part-logits .llm-output-logits-main",
     "token": "#part-token",
 }
@@ -40,11 +40,11 @@ MAIN_BOXES = {
 SHEET_INDEX = 0  # which entry of the Fiches list the take opens
 MAP_BOXES = {"map": "#harness-map-body .harness-map-grid"}
 RAG_BOXES = {"seq": "#rag-seq", "arch": "#rag-arch", "focus": "#rag-focus", "tabs": "#rag-tabs"}
-MCP_BOXES = {"seq": "#mcp-seq-body", "model": "#mcp-model-body"}
+MCP_BOXES = {"seq": "#mcp-seq-body", "model": "#mcp-harness-body"}
 SEC_BOXES = {
     "questions": "#sec-questions",
     "control": "#sec-controls .sec-row:first-child",
-    "limit": "#sec-limits .sec-row:first-child",
+    "limit": "#sec-limits .sec-limit:first-child",
 }
 
 
@@ -230,7 +230,7 @@ def llm_sequence(page: Page, folder: Path) -> None:
     rec.hold("input_ids", 1.5)
     scroll_to(rec, "stage-transfo", "transfo_scroll")
     rec.hold("transfo_embedding", 1.5)
-    next_step(page, "transfo-stepper")  # first layer: the tokens look at each other
+    page.locator("#transfo-next").click()  # the last word looks at the others
     rec.hold("transfo_attention", 1.5)
     scroll_to(rec, "stage-output", "output_scroll")
     rec.hold("output_logits", 1.5)
@@ -244,7 +244,7 @@ def llm_sequence(page: Page, folder: Path) -> None:
 def rag_sequence(page: Page, folder: Path) -> None:
     """The guided tour (« Dérouler »): no run, which would need the RAG models downloaded."""
     rec = Recorder(page, folder, RAG_BOXES)
-    page.goto(BASE + "/rag")
+    page.goto(BASE + "/rag#build")
     page.wait_for_timeout(2000)
     page.locator("button[data-mode=play]").click()
     rec.hold("rag_intro", 1)
@@ -286,11 +286,15 @@ def security_sequence(page: Page, folder: Path) -> None:
     page.wait_for_selector("#sec-questions .sec-question-card", timeout=15000)
     page.wait_for_timeout(1500)
     rec.hold("sec_intro", 1.5)
+    page.locator("#sec-tab-controls").click()  # S27: a tab per part
+    page.locator("#sec-controls").scroll_into_view_if_needed()
     page.locator("#sec-controls .disclosure-row-head").first.click()
     page.wait_for_timeout(400)
     rec.hold("sec_control", 1.5)
+    page.locator("#sec-tab-limits").click()
     page.locator("#sec-limits").scroll_into_view_if_needed()
-    page.locator("#sec-limits .disclosure-row-head").first.click()
+    page.locator("#sec-limits .disclosure-row-head").first.click()  # S29: its family
+    page.locator("#sec-limits .sec-limit .disclosure-row-head").first.click()
     page.wait_for_timeout(400)
     rec.hold("sec_limit", 1.5)
     rec.save()

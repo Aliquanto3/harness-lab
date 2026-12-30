@@ -17,6 +17,7 @@ import importlib.util
 import json
 import os
 import re
+import shutil
 import sys
 import tempfile
 import threading
@@ -28,7 +29,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-from playwright.sync_api import Page, expect, sync_playwright
+from playwright.sync_api import Page, Route, expect, sync_playwright
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -50,6 +51,7 @@ from stack import (  # noqa: E402
     running_stack,
 )
 
+from harness_lab import config  # noqa: E402
 from harness_lab.models.candidates import distribution as live_distribution  # noqa: E402
 from harness_lab.models.candidates import dropped_by as live_dropped_by  # noqa: E402
 from harness_lab.models.engine import Sampling  # noqa: E402
@@ -114,6 +116,24 @@ class Events:
 
 
 # ---------- the run ----------
+
+
+def open_brick(page: Page, brick_id: str):
+    """S17: the brick's detail (options, guardrails, permissions, memory, downloads…), its
+    drawer opened by a click on the brick's name unless it already shows it. The drawer covers
+    the right of the page: `close_brick` before a click there."""
+    detail = page.locator(f'#detail-drawer .brick-detail[data-brick="{brick_id}"]')
+    if not detail.is_visible():
+        page.click(f"#brick-name-{brick_id}")
+        expect(detail).to_be_visible(timeout=5000)
+    return detail
+
+
+def close_brick(page: Page) -> None:
+    drawer = page.locator("#detail-drawer")
+    if drawer.is_visible():
+        drawer.locator(".detail-drawer-close").click()
+        expect(drawer).to_be_hidden(timeout=5000)
 
 
 class Run:
@@ -265,14 +285,19 @@ class Run:
         return self.page.locator("#chat .bubble-model").last.inner_text()
 
     def card(self, name: str):
+        """The brick's row in the panel: its switch, its name, its marks."""
         return self.page.locator("article.brick-card").filter(
             has=self.page.locator(".brick-name", has_text=name)
         )
 
+    def detail(self, name: str):
+        """The brick's detail, its drawer open (`open_brick`)."""
+        return open_brick(self.page, self.card(name).get_attribute("data-brick"))
+
     def parent_off(self, brick: str) -> dict[str, Any]:
         """Story 22: the sub-options of a card, as its brick off shows them."""
         self.open_options(brick)
-        details = self.card(brick).locator("details.brick-options")
+        details = self.detail(brick).locator("details.brick-options")
         return details.evaluate(
             "d => ({ summary: d.querySelector('summary').textContent,"
             " switches: [...d.querySelectorAll('input.brick-toggle')].map(t => ({"
@@ -287,7 +312,7 @@ class Run:
         )
 
     def set_brick(self, name: str, on: bool) -> None:
-        toggle = self.card(name).locator(".brick-head input.brick-toggle")
+        toggle = self.card(name).locator("input.brick-toggle")
         if toggle.is_checked() != on:
             seq = self.ev.mark()
             toggle.click()
@@ -295,8 +320,9 @@ class Run:
             time.sleep(0.3)
 
     def open_options(self, brick: str) -> None:
-        """Unfolds the card's option list: checked open, and clicked again if not."""
-        details = self.card(brick).locator("details.brick-options")
+        """Opens the brick's drawer and unfolds its option list: checked open, and clicked again
+        if not."""
+        details = self.detail(brick).locator("details.brick-options")
         for _ in range(3):
             if details.get_attribute("open") is None:
                 details.locator("summary").click()
@@ -308,7 +334,7 @@ class Run:
     def set_option(self, brick: str, option: str, on: bool) -> None:
         self.open_options(brick)
         toggle = (
-            self.card(brick)
+            self.detail(brick)
             .locator("label.brick-option", has_text=option)
             .locator("input.brick-toggle")
         )
@@ -322,6 +348,7 @@ class Run:
             toggle.click()
             self.ev.wait("bricks_changed", seq, timeout=10)
             time.sleep(0.3)
+        close_brick(self.page)
 
     def poll(self, condition: Callable[[], bool], timeout: float = 15) -> tuple[bool, float]:
         """Whether `condition` becomes true within `timeout`, and after how long."""
@@ -358,14 +385,46 @@ def _cloud_card(r: Run, model: str):
     )
 
 
-def _unfold(card):
-    """Unfolds `card` (a click on its head) unless it is; returns it."""
+class _OpenCard:
+    """S19: a card and its detail, which opens in the shared drawer: what belongs to the card's
+    face is looked for on the card, the rest in the drawer."""
+
+    FACE = (".model-card-", ".state-pill", ".sources-chip", ".starter-mark")
+
+    def __init__(self, card) -> None:  # noqa: ANN001
+        self.card = card
+        self.drawer = card.page.locator("#detail-drawer")
+
+    def locator(self, selector: str):  # noqa: ANN201
+        return (self.card if selector.startswith(self.FACE) else self.drawer).locator(selector)
+
+    def get_by_role(self, *args, **kwargs):  # noqa: ANN002, ANN003, ANN201
+        return self.drawer.get_by_role(*args, **kwargs)
+
+    def get_attribute(self, name: str) -> str | None:
+        return self.card.get_attribute(name)
+
+    def inner_text(self) -> str:
+        return f"{self.card.inner_text()}\n{self.drawer.inner_text()}"
+
+
+def _close_detail(page: Page) -> None:
+    if page.locator("#detail-drawer:visible").count():
+        page.locator(".detail-drawer-close").click()
+    expect(page.locator("#detail-drawer:visible")).to_have_count(0, timeout=5000)
+
+
+def _unfold(card) -> _OpenCard:
+    """The detail of `card` in the drawer (a click on its head), unless it is there already."""
+    page = card.page
     head = card.locator(".model-card-head")
     expect(head).to_be_visible(timeout=20_000)
-    if head.get_attribute("aria-expanded") != "true":
+    shown = page.locator("#detail-drawer:visible .model-card-detail")
+    if not shown.count() or shown.get_attribute("data-card") != card.get_attribute("data-card"):
+        _close_detail(page)  # the drawer covers the cards of the right side
         head.click()
-    expect(card.locator(".model-card-detail")).to_be_visible(timeout=5000)
-    return card
+    expect(shown).to_have_attribute("data-card", card.get_attribute("data-card"), timeout=5000)
+    return _OpenCard(card)
 
 
 def _open_checks(r: Run) -> None:
@@ -382,7 +441,8 @@ _CARD_JS = """(card) => {
   const head = card.querySelector('.model-card-head');
   const pill = head.querySelector('.state-pill');
   const facts = {};
-  for (const dt of card.querySelectorAll('.card-facts dt')) {
+  const drawer = document.getElementById('detail-drawer');  // S19: the card's detail
+  for (const dt of drawer.querySelectorAll('.card-facts dt')) {
     const dd = dt.nextElementSibling;
     const fact = [...dd.querySelectorAll('.card-fact')].map((x) => x.textContent).join(' | ');
     const why = [...dd.querySelectorAll('.card-why')].map((x) => x.textContent).join(' | ');
@@ -396,10 +456,9 @@ _CARD_JS = """(card) => {
     state: pill.dataset.state,
     state_text: pill.textContent,
     publisher: group?.querySelector('.publisher-group-name')?.textContent ?? '',
-    expanded: head.getAttribute('aria-expanded'),
     label: head.getAttribute('aria-label'),
     facts,
-    text: card.innerText,
+    text: `${card.innerText}\n${drawer.innerText}`,
   };
 }"""
 
@@ -408,7 +467,7 @@ def _card_info(r: Run, value: str) -> dict[str, Any]:
     """A card unfolded, by one of its sources: its head, its publisher, its state, and each
     fact of its detail (« Fenêtre », « Prix »…) as [value, reason], spaces made plain."""
     card = _unfold(_card(r, value))
-    info = card.evaluate(_CARD_JS)
+    info = card.card.evaluate(_CARD_JS)
     plain = lambda t: t.replace("\u202f", " ").replace("\xa0", " ")  # noqa: E731
     info["facts"] = {k: [plain(v[0]), plain(v[1])] for k, v in info["facts"].items()}
     for key in ("name", "origin", "size", "text", "state_text"):
@@ -512,8 +571,15 @@ def s_diagnostic(r: Run) -> None:
     # Lot 3 of 2026-10-04: a card, unfolded by a click on its head.
     row = _unfold(_cloud_card(r, "harness-lab-fake"))
     r.check(
+        page.locator(".detail-drawer-summary").inner_text().startswith("Faux fournisseur (e2e)")
+        and page.locator(".detail-drawer-summary").inner_text()
+        == row.locator(".model-card-head").get_attribute("aria-description"),
+        "S19 : le tiroir commence par le résumé de la carte, le même qu'au survol",
+        page.locator(".detail-drawer-summary").inner_text(),
+    )
+    r.check(
         "Clé fournie par la variable HARNESS_LAB_FAKE_API_KEY" in row.inner_text(),
-        "la carte du faux modèle, dépliée, indique la clé lue dans key_env",
+        "le détail du faux modèle indique la clé lue dans key_env",
     )
     r.check("e2e-fake-key" not in page.content(), "la valeur de la clé n'apparaît pas dans la page")
     row.get_by_role("button", name="Tester", exact=True).click()
@@ -533,8 +599,8 @@ def s_diagnostic(r: Run) -> None:
     expect(row.locator(".model-card-head .state-pill")).to_have_text("Actif", timeout=20_000)
     r.check(
         "is-active" in (row.get_attribute("class") or "")
-        and row.locator(".model-card-head").get_attribute("aria-expanded") == "true",
-        "« Utiliser ce modèle » : la carte passe à « Actif », bordure épaisse, toujours dépliée",
+        and page.locator("#detail-drawer").is_visible(),
+        "« Utiliser ce modèle » : la carte passe à « Actif », bordure épaisse, tiroir ouvert",
     )
     # A3 (Mo-01): a model is active: the welcome leaves, the way on to the Harness opens.
     harness = page.locator("#go-harness")
@@ -754,25 +820,25 @@ def _diagnostic_cards(r: Run) -> None:
     expect(toggle).to_have_text("Vue détaillée")
     page.set_viewport_size({"width": 1600, "height": 1000})
     heads = page.locator("#cloud-models .model-card-head")
-    first, second = heads.nth(0), heads.nth(1)
-    first.click()
-    second.click()
-    expanded = page.locator('.model-card-head[aria-expanded="true"]')
+    second = heads.nth(1)
+    heads.nth(0).click()
+    drawer = page.locator("#detail-drawer")
+    name = page.locator("#detail-drawer-title")
+    names = page.locator("#cloud-models .model-card-name").all_inner_texts()
+    opened = name.inner_text()
+    page.keyboard.press("ArrowRight")
     r.check(
-        expanded.count() == 1 and second.get_attribute("aria-expanded") == "true",
-        "une seule carte dépliée à la fois",
-    )
-    region = page.locator(".model-card-detail")
-    r.check(
-        region.get_attribute("role") == "region"
-        and second.get_attribute("aria-controls") == region.get_attribute("id"),
-        "carte dépliée : une région nommée, désignée par l'en-tête (aria-controls)",
+        opened == names[0] and name.inner_text() == names[1],
+        "S19 : une carte ouvre le tiroir, Droite montre la suivante de la liste",
+        f"{opened} -> {name.inner_text()} · {names[:2]}",
     )
     page.keyboard.press("Escape")
-    focused = page.evaluate("() => document.activeElement?.className")
+    second.click()
+    page.keyboard.press("Escape")
+    focused = page.evaluate("() => document.activeElement?.dataset.card")
     r.check(
-        expanded.count() == 0 and focused == "model-card-head",
-        "Échap replie la carte, le focus revient sur son en-tête",
+        drawer.is_hidden() and focused == second.get_attribute("data-card"),
+        "Échap ferme le tiroir, le focus revient sur la carte ouverte",
         str(focused),
     )
     logos = page.eval_on_selector_all(
@@ -984,14 +1050,13 @@ def _parent_off_cards(r: Run, lazy_on: httpx.Response) -> None:
             f"{seen['summary']} · {len(switches)} interrupteurs · {expected}",
         )
         if brick_id == "mcp":
-            lazy = r.card(label).locator('input[data-focus-key="option:mcp:lazy"]')
+            lazy = r.detail(label).locator('input[data-focus-key="option:mcp:lazy"]')
             r.check(
                 lazy.is_disabled() and card["lazy_label_text"] not in seen["summary"],
                 "MCP éteint : « Lazy loading » désactivé, le résumé ne le montre plus actif",
                 f"mode {card['mode']} · {seen['summary']}",
             )
-        else:  # folded again: only MCP's list stays open for the capture
-            r.card(label).locator("details.brick-options").evaluate("d => { d.open = false; }")
+    close_brick(r.page)
 
 
 def s_short_memory(r: Run) -> None:
@@ -1014,7 +1079,7 @@ def s_system_prompt(r: Run) -> None:
     r.send("Présente-toi en quelques phrases.")
     first = r.fake_calls()[-1]
     r.check(first["messages"][0]["role"] == "system", "le prompt système part en tête du contexte")
-    r.page.click("#edit-system-prompt")
+    open_brick(r.page, "system_prompt").locator("#edit-system-prompt").click()
     save = r.page.locator("#drawer-save")
     status = r.page.locator("#drawer-status")
     r.check(
@@ -1063,7 +1128,7 @@ def s_system_prompt(r: Run) -> None:
     _default_compare_pair(r)
 
     # Story 22: « Rétablir le prompt par défaut » confirms too.
-    r.page.click("#edit-system-prompt")
+    open_brick(r.page, "system_prompt").locator("#edit-system-prompt").click()
     r.page.click("#drawer-reset")
     try:
         expect(status).to_contain_text("Prompt par défaut rétabli", timeout=5000)
@@ -2883,29 +2948,31 @@ def _unfold_step(r: Run, title: str) -> None:
 
 
 def _outbound_card(r: Run) -> None:
-    """CAP-4 (panneau allégé): the Outils card shows one line (only the enabled network
-    options) folded, and the full text (every declared one) in its explanation, folded."""
-    card = r.card("Outils")
+    """CAP-4 (panneau allégé), S17: the Outils row says it leaves the workstation; its detail
+    names the enabled network options, and its explanation every declared one."""
+    mark = r.card("Outils").locator(".brick-network")
+    r.check(
+        mark.is_visible() and mark.inner_text().strip() == "Sort du poste",
+        "ligne Outils, tiroir fermé : « Sort du poste »",
+    )
+    card = r.detail("Outils")
     summary = card.locator(".brick-outbound").first.inner_text()
     r.check(
         summary.strip() == "Sort du poste : Jours fériés, Résumé Wikipédia, Lecture de page web",
-        "carte Outils, repliée : une ligne, seules les options activées qui sortent du poste",
+        "détail d'Outils : une ligne, seules les options activées qui sortent du poste",
         summary,
     )
-    details = card.locator("details.brick-explain")
-    folded_before = details.get_attribute("open") is None
-    details.locator("summary").click()
-    text = details.locator(".brick-outbound").last.inner_text()
+    text = card.locator(".brick-explain").locator(".brick-outbound").last.inner_text()
     names = ["Jours fériés", "Résumé Wikipédia", "Lecture de page web"]
     names += ["data.gouv.fr", "Microsoft Learn", "Données sortantes"]
     names.insert(0, "Peuvent sortir du poste")  # declared, enabled or not
     missing = [n for n in names if n not in text]
     r.check(
-        folded_before and not missing,
-        "carte Outils, explication dépliée : le texte complet de ce qui sort du poste, où le lire",
+        not missing,
+        "détail d'Outils, explication : le texte complet de ce qui sort du poste, où le lire",
         f"manque {missing} dans « {text[:200]} »" if missing else "",
     )
-    details.locator("summary").click()  # re-fold: state as found
+    close_brick(r.page)
 
 
 def _holidays_outbound(r: Run, seq: int) -> None:
@@ -3236,7 +3303,7 @@ def s_disciplines(r: Run) -> None:
         == r.token_color("--color-discipline-neutral-soft"),
         "carte RAG éteinte : fond --color-discipline-neutral-soft",
     )
-    prompt_switch = r.card("Prompt système").locator(".brick-head input.brick-toggle")
+    prompt_switch = r.card("Prompt système").locator("input.brick-toggle")
     r.check(
         r.css(prompt_switch, "background-color") == r.token_color("--color-discipline-prompt"),
         "carte Prompt système : interrupteur coché de sa discipline",
@@ -3244,9 +3311,10 @@ def s_disciplines(r: Run) -> None:
 
     # The status lines, from the values received.
     status = {
-        name: r.card(name).locator("p.brick-status").inner_text()
+        name: r.detail(name).locator("p.brick-status").inner_text()
         for name in ("Prompt système", "Mémoire globale", "Outils")
     }
+    close_brick(page)
     row = next(
         (b for b in _last_gauge(r).get("by_brick", []) if b["brick"] == "system_prompt"), None
     )
@@ -3285,60 +3353,43 @@ def s_disciplines(r: Run) -> None:
         f"{status['Outils']} ; nœuds contactés : {contacted}",
     )
     r.check(
-        r.card("Outils").locator(".brick-network").inner_text().strip() == "RÉSEAU",
-        "carte Outils : puce « RÉSEAU » et son globe",
+        r.card("Outils").locator(".brick-network").inner_text().strip() == "Sort du poste",
+        "ligne Outils : puce « Sort du poste » et son globe",
     )
     bricks_pane = r.page.locator('.pane[data-pane="bricks"]')
     r.check(
         bricks_pane.locator(".hosting-tag-local").count() == 0
         and bricks_pane.locator(".brick-card:not(.is-active) .brick-network").count() == 0,
-        "panneau allégé : aucune puce « Local », aucun « RÉSEAU » sur une brique éteinte",
+        "panneau allégé : aucune puce « Local », aucun « Sort du poste » sur une brique éteinte",
     )
     r.shot_element("29-disciplines-briques", '.pane[data-pane="bricks"]')
 
-    # CAP-4: on load, no explanation is unfolded; each one unfolds from its summary by the
-    # mouse and by the keyboard (Enter unfolds, Space folds back).
+    # S17: on load, no drawer; each brick's explanation is whole in its detail, by the mouse and
+    # by the keyboard, and the arrows go from one brick to the next.
     r.reload_app()
-    r.check(
-        page.locator("details.brick-explain").count() >= 5
-        and page.locator("details.brick-explain[open]").count() == 0,
-        "au chargement, aucune explication de brique n'est dépliée",
-    )
+    r.check(not page.locator("#detail-drawer").is_visible(), "au chargement, aucun tiroir ouvert")
     for brick_id in ("tools", "mcp", "subagent", "guardrails", "compression"):
-        details = page.locator(f"#explain-{brick_id}")
-        summary = details.locator("summary")
-        summary.click()
-        by_mouse = details.evaluate("e => e.open")
-        summary.click()
-        folded = not details.evaluate("e => e.open")
-        summary.focus()
-        page.keyboard.press("Enter")
-        by_enter = details.evaluate("e => e.open")
-        page.keyboard.press("Space")
-        by_space = not details.evaluate("e => e.open")
-        r.check(
-            by_mouse and folded and by_enter and by_space,
-            f"explication {brick_id} : dépliée et repliée à la souris et au clavier",
-            f"souris {by_mouse}/{folded} · Entrée {by_enter} · Espace {by_space}",
-        )
+        shown = _flat(open_brick(page, brick_id).locator(".brick-explain").inner_text())
+        missing = [p[:60] for p in _paragraphs(r.bricks()[brick_id], "fr") if p not in shown]
+        close_brick(page)
+        r.check(not missing, f"détail de {brick_id} : l'explication entière", f"manque {missing}")
+    page.focus("#brick-name-system_prompt")
+    page.keyboard.press("Enter")
+    explain = page.locator("#detail-drawer #explain-system_prompt")
+    r.check(explain.is_visible(), "Entrée sur le nom de Prompt système : son détail s'ouvre")
 
-    # Prompt système off (by the API): the explanation (a <details>) stays open, and CAP-4
-    # drops the status line entirely instead of saying « Éteinte ».
-    explain = r.card("Prompt système").locator("#explain-system_prompt")
-    explain.locator("summary").click()
-    r.check(explain.evaluate("e => e.open"), "le clic sur le résumé déplie l'explication")
+    # Prompt système off (by the API): the drawer stays on it, and CAP-4 drops the status line
+    # entirely instead of saying « Éteinte ».
     seq = r.ev.mark()
     r.api("POST", "/api/intentions/brick", {"brick": "system_prompt", "wanted": False})
     r.ev.wait("bricks_changed", seq, timeout=10)
     time.sleep(0.5)
     r.check(
-        r.card("Prompt système").locator("p.brick-status").count() == 0,
+        r.detail("Prompt système").locator("p.brick-status").count() == 0,
         "Prompt système éteint : plus de ligne d'état (CAP-4 : pas de « Éteinte »)",
     )
-    r.check(
-        page.locator("#explain-system_prompt").evaluate("e => e.open"),
-        "l'explication ouverte reste ouverte",
-    )
+    r.check(explain.is_visible(), "le détail ouvert reste ouvert")
+    close_brick(page)
     r.set_brick("Prompt système", True)
 
     # Vue humain: the user's bubble on ink; every pane's band on surface.
@@ -3982,7 +4033,7 @@ def _themes(r: Run, errors: list[str]) -> None:
     expect(page.locator("#window-panel")).to_be_visible(timeout=5000)
     overlays["panneau « Fenêtre »"] = _contrast_sweep(r, ["#window-panel"])
     page.keyboard.press("Escape")
-    r.card("Prompt système").locator(".brick-edit").click()
+    r.detail("Prompt système").locator(".brick-edit").click()
     expect(page.locator("#edit-drawer")).to_be_visible(timeout=5000)
     overlays["tiroir d'édition"] = _contrast_sweep(r, ["#edit-drawer"])
     page.locator("#drawer-close").click()
@@ -4444,7 +4495,7 @@ def s_linked_view(r: Run) -> None:
     _pictograms_resolve(r, "atelier après un tour d'outil réseau")
 
     # Hover: the Outils card lights its nodes, segments and steps; the rest is dimmed.
-    r.card("Outils").locator("p.brick-status").hover()
+    r.card("Outils").locator(".brick-marks").hover()
     time.sleep(0.3)
     wiki = page.locator("#schema .arch-node", has_text="Résumé Wikipédia").first
     calc = page.locator("#schema .arch-node", has_text="Calculatrice").first
@@ -5089,7 +5140,7 @@ def _focus_back_on_the_card(r: Run) -> None:
 def _permission_table(r: Run) -> None:
     """P5: the Hooks card shows the table deny, allow, ask; a malformed rule is refused with
     its reason, a rule added is listed (as text, never as HTML) and removed."""
-    table = r.page.locator('[data-brick="hooks"] .permission-table')
+    table = open_brick(r.page, "hooks").locator(".permission-table")
     texts = table.locator(".permission-rule-text").all_text_contents() if table.count() else []
     r.check(
         texts == ["Refuser read_file(confidentiel/**)", "Demander *(*)"],
@@ -5097,6 +5148,7 @@ def _permission_table(r: Run) -> None:
         str(texts),
     )
     if not table.count():
+        close_brick(r.page)
         return
     form = table.locator(".permission-form")
 
@@ -5125,6 +5177,7 @@ def _permission_table(r: Run) -> None:
         row.locator(".permission-remove").click()
         gone, _ = r.poll(lambda: table.locator(".permission-remove").count() == 0, 10)
         r.check(gone, "P5 : « Retirer » enlève la règle ajoutée")
+    close_brick(r.page)
 
 
 def _h1_block_cleared(r: Run) -> None:
@@ -5451,6 +5504,538 @@ def _h5_cleared(r: Run) -> None:
         "E030 : le schéma ne dit plus l'état du tour masqué (Jours fériés sans « Au tour »)",
         f"avant : {before!r} · après : {node.get_attribute('title')!r}",
     )
+
+
+# What a key typed while characters are composed does: `isComposing`, then Safari's 229.
+_COMPOSED_JS = """(f, key) => [{ isComposing: true }, { keyCode: 229 }].map((extra) => {
+    const e = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...extra });
+    f.dispatchEvent(e);
+    return [e.isComposing, e.keyCode, e.defaultPrevented]; })"""
+
+
+def _attach_room(r: Run, what: str, texts: list[str], ask: bool = False) -> None:
+    """Rule C1: with a long text, resources joined or the question open, the conversation keeps
+    138 px (or what it had) and the field and its buttons stay in the pane."""
+    page = r.page
+    before = page.viewport_size
+    measure = """() => { const box = (s) => document.querySelector(s).getBoundingClientRect();
+        const pane = box(".pane-body-human"), send = box("#composer-send");
+        return { chat: box("#chat").height, field: box("#composer-input").height,
+          inside: box("#composer").bottom <= pane.bottom && send.top >= pane.top,
+          ask: box("#composer-ask").top >= pane.top }; }"""
+    for width, height in ((1280, 720), (1440, 900)):
+        page.set_viewport_size({"width": width, "height": height})
+        for text in texts:
+            page.fill("#composer-input", text)
+            if ask:
+                page.locator("#suggested-prompts button").first.click()
+                expect(page.locator("#composer-ask")).to_be_visible()
+            time.sleep(0.4)
+            m = page.evaluate(measure)
+            r.check(
+                m["chat"] >= 138 and m["inside"] and (m["ask"] or not ask),
+                f"{what}, {width} x {height} : 138 px de conversation, saisie visible",
+                str(m),
+            )
+            if ask:
+                page.click("#composer-ask-keep")
+    page.set_viewport_size(before)
+    page.fill("#composer-input", "")
+
+
+def _attach_trio(r: Run) -> None:
+    """S35: the « Trio létal » card open, a resource joined, a message under the conversation and
+    a long text: the field and « Envoyer » stay in the pane. Folded, the conversation keeps what
+    it had without the resource (137 px)."""
+    page = r.page
+    r.launch("lethal_trio")
+    r.api("POST", "/api/intentions/brick", {"brick": "mcp", "wanted": True})
+    toggle = page.locator("#mcp-attach-toggle")
+    r.poll(lambda: toggle.is_visible() and toggle.get_attribute("aria-disabled") is None, 20)
+    toggle.click()
+    page.locator('[data-server="local"] .mcp-attach-item').first.click()
+    size = page.viewport_size
+    page.set_viewport_size({"width": 1280, "height": 720})
+    page.fill("#composer-input", "Une ligne assez longue pour le champ. " * 20)
+    for state in ("repliée", "ouverte"):
+        if state == "ouverte":
+            page.click("#trifecta-toggle")
+        time.sleep(0.4)
+        page.evaluate(
+            """() => { const n = document.getElementById("composer-reason"); n.hidden = false;
+            n.textContent = "Message non envoyé : le serveur Glossaire HarnessLab est éteint, "
+              + "rallumez-le dans la brique MCP."; }"""
+        )
+        time.sleep(0.4)
+        m = page.evaluate(
+            """() => { const pane = document.querySelector(".pane-body-human");
+            return { over: pane.scrollHeight - pane.clientHeight,
+              chat: document.getElementById("chat").getBoundingClientRect().height,
+              band: document.getElementById("trifecta-band").getBoundingClientRect().height }; }"""
+        )
+        r.check(
+            m["over"] <= 0 and (m["band"] >= 80 if state == "ouverte" else m["chat"] >= 137),
+            f"trio létal, carte {state}, ressource jointe et message : la saisie reste visible",
+            str(m),
+        )
+    page.click("#trifecta-toggle")
+    page.locator(".mcp-joined-remove").first.click()
+    page.fill("#composer-input", "")
+    page.set_viewport_size(size)
+
+
+_ATTACH_EVIL = "<img src=x onerror=window.__evil=1>"
+
+
+def _attach_state(page: Page, change: Callable[[dict[str, Any]], None]) -> None:
+    """S35: the page loaded again with the MCP brick's servers as `change` leaves them: the
+    states a real public server would give, without asking one."""
+
+    def served(route) -> None:  # noqa: ANN001
+        body = route.fetch().json()
+        brick = next(b for b in body["bricks_changed"]["bricks"] if b["id"] == "mcp")
+        change({o["id"]: o for o in brick["options"]})
+        route.fulfill(json=body)
+
+    page.unroute("**/api/state")
+    page.route("**/api/state", served)
+
+
+def _attach_only(options: dict[str, Any], server: str, **state: Any) -> None:
+    empty = {"primitives_state": "ok", "primitives_text": None, "resources": None, "prompts": None}
+    for name, option in options.items():
+        option["enabled"] = name == server
+    options[server].update(empty | state)
+
+
+def s_mcp_attach(r: Run) -> None:
+    """S35: « + MCP » beside the field. A resource joined leaves with the message and stays on
+    it (replay, reload); a prompt fills the field and sends nothing; a text already written is
+    never replaced without agreement; a refusal keeps the text and the labels; the button says
+    why it is grey; the field sends with Enter, not while characters are composed."""
+    page = r.page
+    toggle, panel = page.locator("#mcp-attach-toggle"), page.locator("#mcp-attach-panel")
+    field, chips = page.locator("#composer-input"), page.locator("#mcp-joined .mcp-joined-item")
+    why = page.locator("#composer + .d1-reason")
+    focused = "() => document.activeElement?.id || document.activeElement?.className || ''"
+
+    r.launch("bare_llm")
+    r.check(toggle.is_hidden(), "brique MCP éteinte : pas de bouton « + MCP »")
+    r.launch("mcp_full")
+    expect(panel).to_be_hidden()
+    # The lists come after the connection: until then, grey and said.
+    r.poll(lambda: toggle.is_visible() and not why.count(), 20)
+    r.check(
+        toggle.is_visible() and toggle.get_attribute("aria-disabled") is None and not why.count(),
+        "glossaire allumé : bouton « + MCP » actif, sans raison",
+        why.inner_text() if why.count() else "",
+    )
+
+    # (1) Keyboard: open, Tab turns round inside, Escape gives the focus back.
+    toggle.focus()
+    page.keyboard.press("Enter")
+    expect(panel).to_be_visible()
+    r.check(
+        page.evaluate(focused) == "mcp-attach-item"
+        and toggle.get_attribute("aria-expanded") == "true",
+        "ouvert au clavier, le focus est sur le premier élément",
+        page.evaluate(focused),
+    )
+    glossary = panel.locator('[data-server="local"]')
+    r.check(
+        "glossary://terms" in glossary.inner_text()
+        and "explain_term" in glossary.inner_text()
+        and "Rien ne sort du poste" in glossary.inner_text(),
+        "glossaire : sa ressource, son prompt, rien ne sort du poste",
+        _flat(glossary.inner_text())[:300],
+    )
+    r.check(
+        "serveur non connecté" in panel.locator('[data-server="datagouv"]').inner_text(),
+        "data.gouv.fr injoignable : dit dans le panneau",
+    )
+    for _ in range(12):
+        page.keyboard.press("Tab")
+    r.check(
+        page.evaluate("() => document.activeElement.closest('#mcp-attach-panel') !== null"),
+        "Tab tourne dans le panneau",
+    )
+    r.shot("s35-panneau")
+    page.keyboard.press("Escape")
+    r.check(
+        panel.is_hidden() and page.evaluate(focused) == "mcp-attach-toggle",
+        "Échap ferme et rend le focus au bouton",
+    )
+
+    # (2) The field: a new line with Shift+Enter, a bounded growth, no sending while composing.
+    seq = r.ev.mark()
+    low = field.bounding_box()["height"]
+    field.click()
+    page.keyboard.type("Lesquels parlent du contexte ?")
+    page.keyboard.press("Shift+Enter")
+    page.keyboard.type("Réponds en une ligne.")
+    text = "Lesquels parlent du contexte ?\nRéponds en une ligne."
+    r.check(
+        field.input_value() == text and field.bounding_box()["height"] > low + 10,
+        "Maj+Entrée va à la ligne, la zone grandit",
+        repr(field.input_value()),
+    )
+    # Each branch on its own: the field takes over (`defaultPrevented`) an Enter it sends.
+    composed = field.evaluate(_COMPOSED_JS, "Enter")
+    time.sleep(0.5)
+    r.check(
+        composed == [[True, 0, False], [False, 229, False]]
+        and not r.ev.since(seq, "turn_started")
+        and field.input_value() == text,
+        "Entrée pendant une composition de caractères : rien n'est envoyé",
+        str(composed),
+    )
+    _attach_room(r, "texte long", ["Une ligne assez longue pour le champ. " * 20])
+    field.fill(text)
+
+    # (3) Criterion 1: the resource joined, sent, on the message, in the context.
+    toggle.click()
+    glossary.locator(".mcp-attach-item", has_text="glossary://terms").click()
+    r.check(
+        chips.count() == 1
+        and panel.is_hidden()
+        and page.evaluate(focused) == "composer-input"
+        and field.input_value() == text,
+        "ressource jointe : étiquette, panneau fermé, focus et texte dans la saisie",
+        chips.first.inner_text() if chips.count() else "",
+    )
+    label = _flat(chips.first.locator(".mcp-joined-name").inner_text())
+    toggle.click()
+    again = glossary.locator(".mcp-attach-item", has_text="glossary://terms")
+    r.check(again.get_attribute("aria-disabled") == "true", "déjà jointe : grisée dans la liste")
+    page.keyboard.press("Escape")
+    chips.first.locator(".mcp-joined-remove").click()
+    r.check(chips.count() == 0, "l'étiquette se retire")
+    toggle.click()
+    again.click()
+    field.focus()
+    r.shot("s35-jointe")
+    with page.expect_request("**/api/intentions/send") as sent:
+        page.keyboard.press("Enter")
+    r.check(
+        sent.value.post_data_json
+        == {"message": text, "attachments": [{"server": "local", "uri": "glossary://terms"}]},
+        "corps envoyé : le message et la ressource",
+        str(sent.value.post_data_json),
+    )
+    ended = r.ev.wait("turn_ended", seq)
+    r.wait_idle()
+    bubble = page.locator("#chat .bubble-user").last
+    read = [e["payload"]["status"] for e in r.ev.since(seq, "mcp_resource_ended")]
+    kinds = [s["kind"] for s in (r.state()["context_rendered"] or {})["payload"]["segments"]]
+    r.check(
+        ended["payload"]["status"] == "completed" and read == ["ok"] and "mcp_resource" in kinds,
+        "tour terminé, ressource lue et présente dans le contexte",
+        f"{ended['payload']['status']} {read} {kinds}",
+    )
+    r.check(
+        chips.count() == 0
+        and field.input_value() == ""
+        and label in _flat(bubble.locator(".bubble-attachments").inner_text()),
+        "envoi accepté : saisie vidée, étiquette sur le message",
+    )
+    step = page.locator(
+        "#orch-scroll .turn-step-title", has_text=f"Lit la ressource jointe : {label}"
+    )
+    shown, _ = r.poll(lambda: step.count() == 1, 5)
+    r.check(
+        shown, "Orchestration : l'étape de lecture", _flat(page.inner_text("#orch-scroll"))[:400]
+    )
+    # A text typed while the message leaves is not the message: it stays.
+    page.evaluate(
+        """() => { const real = window.fetch;
+        window.fetch = async (url, options) => { const answer = await real(url, options);
+          if (String(url).endsWith("/api/intentions/send")) { window.fetch = real;
+            document.getElementById("composer-input").value = "La suite"; }
+          return answer; }; }"""
+    )
+    r.send("Une question")
+    r.check(field.input_value() == "La suite", "texte tapé pendant l'envoi : gardé")
+    field.fill("")
+    toggle.click()
+    again.click()
+    r.send("Encore")
+    r.replay()
+    r.reload_app()
+    labels = page.locator("#chat .bubble-user .bubble-attachments")
+    r.check(labels.count() == 3, "rejeu puis rechargement : étiquette sur les trois messages")
+
+    # (4) Criterion 2: the prompt fills the field, nothing leaves.
+    seq = r.ev.mark()
+    prompt = glossary.locator(".mcp-attach-item", has_text="explain_term")
+    toggle.click()
+    prompt.click()
+    value = panel.locator("input").first
+    r.check(
+        value.evaluate("e => e === document.activeElement && e.required")
+        and "(requis)" in panel.locator("label").first.inner_text(),
+        "le champ obligatoire est signalé et prend le focus",
+    )
+    page.keyboard.press("Enter")
+    error = panel.locator(".mcp-attach-field .mcp-attach-error")
+    r.check(
+        "term est obligatoire" in error.inner_text()
+        and value.get_attribute("aria-invalid") == "true"
+        and error.get_attribute("id") in value.get_attribute("aria-describedby"),
+        "valeur absente : erreur près du champ, liée à lui",
+        error.inner_text(),
+    )
+    r.shot("s35-prompt")
+    r.check(
+        [e[2] for e in value.evaluate(_COMPOSED_JS, "Enter")] == [True, True]
+        and [e[2] for e in value.evaluate(_COMPOSED_JS, "Escape")] == [False, False]
+        and panel.is_visible(),
+        "formulaire : Entrée et Échap d'une composition n'envoient ni ne ferment rien",
+    )
+    value.fill("hook")
+    page.keyboard.press("Enter")
+    expect(panel).to_be_hidden(timeout=15_000)
+    r.wait_idle()
+    filled = field.input_value()
+    r.check("hook" in filled, "la saisie contient le texte du prompt", filled[:200])
+    r.check(
+        not r.ev.since(seq, "turn_started")
+        and "Relisez-le, puis envoyez" in page.locator("#mcp-joined").inner_text(),
+        "rien n'est envoyé, et la page le dit",
+    )
+
+    # (5) A text already written: kept, completed or replaced, as the person says.
+    ask = page.locator("#composer-ask")
+
+    def fill_again(mine: str) -> None:
+        field.fill(mine)
+        toggle.click()
+        prompt.click()
+        value.fill("hook")
+        page.keyboard.press("Enter")
+        expect(ask).to_be_visible(timeout=15_000)
+        r.check(field.input_value() == mine, "texte déjà saisi : pas touché avant l'accord")
+
+    fill_again("Mon texte")
+    r.check(
+        "Relisez-le" not in page.locator("#mcp-joined").inner_text(),
+        "autre texte saisi : la note du prompt précédent est partie",
+    )
+    r.check(page.evaluate(focused) == "composer-ask-keep", "le focus est sur « Garder mon texte »")
+    r.shot("s35-accord")
+    page.keyboard.press("Escape")
+    r.check(ask.is_hidden() and field.input_value() == "Mon texte", "Échap garde le texte")
+    fill_again("Mon texte")
+    page.click("#composer-ask-append")
+    r.check(field.input_value() == f"Mon texte\n\n{filled}", "« Ajouter à la suite »")
+    fill_again("Mon texte")
+    page.click("#composer-ask-replace")
+    r.check(field.input_value() == filled, "« Remplacer mon texte »")
+    field.fill("Mon texte")
+    page.locator("#suggested-prompts button").first.click()
+    r.check(
+        ask.is_visible() and field.input_value() == "Mon texte",
+        "un prompt suggéré demande aussi avant de remplacer un texte saisi",
+    )
+    # Escape from the field too, but an IME's own Escape leaves the question there.
+    field.focus()
+    composed = [e[2] for e in field.evaluate(_COMPOSED_JS, "Escape")]
+    still = ask.is_visible()
+    page.keyboard.press("Escape")
+    r.check(
+        composed == [False, False]
+        and still
+        and ask.is_hidden()
+        and field.input_value() == "Mon texte",
+        "Échap dans la saisie retire la question, pas celui d'une composition",
+    )
+    # The question is about the scenario on screen: another one, or a reset, withdraws it.
+    for gesture, act in (
+        ("scénario changé", lambda: r.launch("native_tools")),
+        ("réinitialisation", lambda: r.api("POST", "/api/intentions/reset")),
+    ):
+        r.launch("mcp_full")
+        field.fill("Mon texte")
+        page.locator("#suggested-prompts button").first.click()
+        expect(ask).to_be_visible()
+        act()
+        r.poll(ask.is_hidden, 5)
+        r.check(
+            ask.is_hidden() and field.input_value() == "Mon texte",
+            f"{gesture} : la question est retirée, le texte reste",
+        )
+    field.fill("")
+    _attach_trio(r)
+    r.launch("mcp_full")
+    r.poll(lambda: toggle.is_visible() and not why.count(), 20)
+    field.fill("Mon texte")
+
+    # (6) The server switched off after the joining: said, refused, nothing lost.
+    toggle.click()
+    again.click()
+    r.api("POST", "/api/intentions/mcp_server", {"server": "local", "enabled": False})
+    problem = page.locator("#mcp-joined .mcp-joined-problem")
+    expect(problem).to_be_visible(timeout=10_000)
+    r.check("est éteint" in problem.inner_text(), "serveur éteint : dit", problem.inner_text())
+    r.wait_idle()
+    field.focus()
+    page.keyboard.press("Enter")
+    reason = page.locator("#composer-reason")
+    expect(reason).to_be_visible(timeout=10_000)
+    r.check(
+        field.input_value() == "Mon texte" and chips.count() == 1,
+        "envoi refusé : le texte et l'étiquette restent",
+        reason.inner_text(),
+    )
+    r.shot("s35-refus")
+    r.api("POST", "/api/intentions/mcp_server", {"server": "local", "enabled": True})
+    r.poll(lambda: problem.count() == 0, 20)
+    r.check(problem.count() == 0, "serveur rallumé : l'étiquette redevient utilisable")
+
+    # (7) Criterion 3 and the other states, served to the page: no public server is asked.
+    def grey(what: str, wanted: str, **state: Any) -> None:
+        _attach_state(page, lambda options: _attach_only(options, "mslearn", **state))
+        r.reload_app()
+        expect(toggle).to_be_visible()
+        said = why.inner_text() if why.count() else ""
+        r.check(
+            toggle.get_attribute("aria-disabled") == "true"
+            and wanted in said
+            and toggle.get_attribute("aria-describedby") == why.get_attribute("id"),
+            what,
+            said,
+        )
+        toggle.focus()
+        page.keyboard.press("Enter")
+        r.check(panel.is_hidden() and page.evaluate(focused) == toggle.get_attribute("id"),
+                "grisé : atteint au clavier, rien ne s'ouvre")  # fmt: skip
+
+    grey(
+        "Microsoft Learn seul : grisé, dit pourquoi", "Microsoft Learn n'a ni ressource ni prompt."
+    )
+    r.shot("s35-grise")
+    for state, said in (("listing", "Liste en cours"), ("error", "Panne"), ("held", "Retenu ici")):
+        grey(f"état « {state} » dit", said, primitives_state=state, primitives_text=said)
+
+    row = {"name": _ATTACH_EVIL, "title": None, "description": _ATTACH_EVIL}
+    many = [row | {"uri": f"https://learn.test/{n}", "mime_type": None} for n in range(4)]
+    _attach_state(
+        page,
+        lambda options: _attach_only(
+            options, "mslearn", resources=many, prompts=[row | {"arguments": []}]
+        ),
+    )
+    r.reload_app()
+    toggle.click()
+    learn = panel.locator('[data-server="mslearn"]')
+    r.check(
+        "Ce qui sort du poste : l'adresse de la ressource" in learn.inner_text()
+        and _ATTACH_EVIL in learn.inner_text()
+        and panel.locator("img").count() == 0,
+        "serveur public : ce qui sort est dit ; un nom en HTML reste du texte",
+    )
+    page.keyboard.press("Escape")
+    for n in range(3):
+        toggle.click()
+        learn.locator(".mcp-attach-item", has_text=f"https://learn.test/{n}").click()
+    r.check(
+        chips.count() == 3
+        and "Ce qui sort du poste" in page.locator("#mcp-joined").inner_text()
+        and page.locator("#mcp-joined img").count() == 0
+        and page.evaluate("() => window.__evil") is None,
+        "trois ressources publiques jointes : ce qui sort est dit avant l'envoi",
+    )
+    long = "Une ligne assez longue pour le champ. " * 20
+    _attach_room(r, "trois ressources jointes", ["Court", long])
+    _attach_room(r, "trois ressources et la question", [long], ask=True)
+    toggle.click()
+    fourth = learn.locator(".mcp-attach-item", has_text="https://learn.test/3")
+    r.check(
+        fourth.get_attribute("aria-disabled") == "true"
+        and "3 ressources au plus" in learn.inner_text(),
+        "la quatrième est refusée, raison écrite",
+    )
+    # `truncated` and `warning_text`, then a failure of the server (502), served too.
+    answers = [
+        (502, {"detail": f"Panne {_ATTACH_EVIL}"}),
+        (
+            200,
+            {
+                "server": "mslearn",
+                "prompt": _ATTACH_EVIL,
+                "text": "Texte du prompt",
+                "tokens": 4,
+                "estimated": False,
+                "truncated": {"tokens": 4, "total_tokens": 9, "estimated": False},
+                "warning_text": "Signalé par un garde-fou",
+            },
+        ),
+    ]
+    page.route(
+        "**/api/intentions/mcp_prompt",
+        lambda route: (lambda a: route.fulfill(status=a[0], json=a[1]))(answers.pop(0)),
+    )
+    learn.locator(".mcp-attach-group").last.locator(".mcp-attach-item").click()
+    panel.locator(".mcp-attach-fill").click()
+    failed = panel.locator(".mcp-attach-failed")
+    expect(failed).to_be_visible()
+    r.check(
+        failed.inner_text() == f"Panne {_ATTACH_EVIL}" and field.input_value() == "",
+        "échec du serveur : dit dans le formulaire, en texte",
+    )
+    panel.locator(".mcp-attach-fill").click()
+    expect(panel).to_be_hidden()
+    notes = page.locator("#mcp-joined").inner_text()
+    r.check(
+        field.input_value() == "Texte du prompt"
+        and "4 tokens gardés sur 9" in notes
+        and "Signalé par un garde-fou" in notes,
+        "texte coupé et signalement du garde-fou montrés",
+        _flat(notes)[:300],
+    )
+    page.unroute("**/api/intentions/mcp_prompt")
+
+    # (8) 390 px, projection, light and dark: whole in the window, no sideways scroll.
+    # At 390 px the five panes side by side leave no room to any: « Vue humain » alone, as there.
+    size = page.viewport_size
+    page.locator("section[data-pane='human'] .pane-focus").click()
+    for name, width, height, classes in (
+        ("390", 390, 844, ""),
+        ("390-projection", 390, 844, "projection"),
+        ("projection", 1280, 720, "projection"),
+        ("sombre", 1280, 720, "dark"),
+    ):
+        page.set_viewport_size({"width": width, "height": height})
+        page.evaluate(
+            """(c) => { const root = document.documentElement;
+            root.classList.toggle("projection", c === "projection");
+            root.dataset.theme = c === "dark" ? "dark" : "light"; }""",
+            classes,
+        )
+        # The bar at the bottom already overflows at 390 px: « + MCP » adds nothing to it.
+        wide = "document.documentElement.scrollWidth"
+        toggle.evaluate("e => (e.style.display = 'none')")
+        alone = page.evaluate(wide)
+        toggle.evaluate("e => (e.style.display = '')")
+        toggle.scroll_into_view_if_needed()
+        toggle.click()
+        box, line = panel.bounding_box(), field.bounding_box()
+        r.check(
+            box["x"] >= 0
+            and box["y"] >= 0
+            and box["x"] + box["width"] <= width
+            and box["y"] + box["height"] <= height
+            and line["width"] >= 120
+            and page.evaluate(wide) <= alone
+            and panel.evaluate("e => e.scrollWidth <= e.clientWidth"),
+            f"{name} : panneau entier dans la fenêtre, saisie lisible, sans défilement de côté",
+            f"{box} {line} page {alone} -> {page.evaluate(wide)}",
+        )
+        r.shot(f"s35-{name}")
+        page.keyboard.press("Escape")
+    page.locator("section[data-pane='human'] .pane-focus").click()
+    page.set_viewport_size(size)
+    page.unroute("**/api/state")
+    r.goto_app()
 
 
 def s_mcp_full(r: Run) -> None:
@@ -5856,21 +6441,44 @@ def s_hooks(r: Run) -> None:
 
 
 def s_security_module(r: Run) -> None:
-    """E1: the module « Sécurité ». The page Sécurité « à remplir » launches « Le document
-    piégé » (`/?scenario=`); the trapped document is read, H1 blocks the inventory, H5 holds the
-    send with its exact address and « Refuser » sends nothing; « Le trio létal » shows its band,
-    three sides lit, and a hook removes one, on the band and on the page Sécurité alike."""
+    """E1, S27: the module « Sécurité ». The page Sécurité's first tab gives the three scenarios,
+    nothing greyed, and launches « Le document piégé » (`/?scenario=`). The trapped document is
+    read, H1 blocks the inventory, H5 holds the send with its exact address and « Refuser » sends
+    nothing. Back on the page, the scenario's line says what was blocked, by which rule, and the
+    journal has the refused line. « Le trio létal » shows its band, three sides lit, and a hook
+    removes one, on the band and on the page Sécurité alike."""
     page = r.page
     page.goto(f"{r.stack.app_url}/security")
     fill = page.locator("#sec-fill")
+    missions = page.locator("#sec-missions > .sec-mission")
+    expect(missions).to_have_count(3, timeout=10_000)
+    paths = [_flat(x) for x in page.locator(".sec-mission-path").all_inner_texts()]
+    r.check(
+        [x.split("Chemin :")[-1].strip() for x in paths]
+        == [
+            f"Harnais › Scénarios › 6 Sécurité › {title}"
+            for title in (
+                "Le document piégé",
+                "Garde-fous : masquer, puis bloquer",
+                "Le trio létal",
+            )
+        ],
+        "page Sécurité : trois scénarios à jouer, chacun avec son chemin exact",
+        str(paths),
+    )
+    dim = page.evaluate(
+        "() => [...document.querySelectorAll('main *')]"
+        ".filter((e) => getComputedStyle(e).opacity !== '1').map((e) => e.className)"
+    )
+    r.check(not dim, "page Sécurité : rien n'est grisé", str(dim))
     if r.api("GET", "/api/security").json().get("empty"):
         expect(fill).to_be_visible(timeout=10_000)
-        launch = page.locator("#sec-fill-launch")
+        launch = missions.first.locator(":scope > a")
         r.check(
-            "Le document piégé" in fill.inner_text()
+            "se remplissent quand l'agent agit" in fill.inner_text()
             and launch.get_attribute("href") == "/?scenario=injection_doc"
-            and page.locator(".sec-fill-nothing").first.is_visible(),
-            "page Sécurité à remplir : le bloc, son bouton vers le scénario, « Rien à montrer »",
+            and all("Pas encore joué" in x for x in missions.all_inner_texts()),
+            "page Sécurité neuve : elle le dit, bouton vers le scénario, « Pas encore joué »",
             fill.inner_text()[:200],
         )
         r.shot("e1-securite-a-remplir")
@@ -5880,7 +6488,7 @@ def s_security_module(r: Run) -> None:
         r.wait_replayed()
         r.check(
             "scenario=" not in page.url,
-            "« Lancer ce scénario » : le scénario est lancé, l'adresse perd son paramètre",
+            "« Ouvrir dans Harnais » : le scénario est lancé, l'adresse perd son paramètre",
             page.url,
         )
     else:
@@ -5919,7 +6527,53 @@ def s_security_module(r: Run) -> None:
     page.goto(f"{r.stack.app_url}/security")
     expect(page.locator("#sec-trifecta .trifecta")).to_be_visible(timeout=10_000)
     r.check(
-        page.locator("#sec-fill").is_hidden(), "page Sécurité : le bloc « à remplir » a disparu"
+        page.locator("#sec-fill").is_hidden(), "page Sécurité : la ligne « rien noté » a disparu"
+    )
+    played = page.locator('.sec-mission[data-scenario="injection_doc"]')
+    told = _flat(played.inner_text())
+    r.check(
+        "Bloqué Hook H1" in told
+        and "Bloqué par le hook H1" in told
+        and "Refusé Vous (validation humaine) : fetch_page" in told
+        and "Refusé par vous, à la demande du hook H5" in told
+        and "par la démonstration" not in told,
+        "au retour, la ligne du scénario dit ce qui a été bloqué et par quelle règle",
+        told[:400],
+    )
+    r.shot("s27-retour-document-piege")
+    # Its « Le journal », numbered as the tab is, opens the journal, focus included.
+    go = played.locator('[data-tab-link="journal"]')
+    tab_name = _flat(page.locator("#sec-tab-journal").inner_text())
+    r.check(
+        _flat(go.inner_text()) == tab_name and tab_name.endswith(" Le journal"),
+        "la ligne mène à l'onglet « Le journal », sous le même numéro",
+        tab_name,
+    )
+    go.click()
+    expect(page.locator("#sec-tab-journal")).to_be_focused()
+    r.check(
+        page.locator("#sec-panel-journal").is_visible() and page.url.endswith("/security#journal"),
+        "« Le journal » : l'onglet s'ouvre, à son adresse",
+        page.url,
+    )
+    # S37: H1's block and the user's refusal, one line each, and the scenario's result.
+    rows = page.locator("#sec-journal .sec-row")
+    newest = [rows.nth(i).inner_text() for i in range(min(2, rows.count()))]
+    r.check(
+        len(newest) == 2
+        and "Vous (validation humaine) : fetch_page" in newest[0]
+        and "Refusé" in newest[0]
+        and "Hook H1" in newest[1]
+        and "Bloqué" in newest[1],
+        "journal de sécurité : « bloqué, H1 » puis « refusé, vous », une ligne chacun",
+        str(newest),
+    )
+    results = {x["id"]: x for x in r.api("GET", "/api/security").json()["scenario_results"]}
+    r.check(
+        results["injection_doc"]["state"] == "blocked"
+        and {"hooks.h1", "fetch_page"} <= {x["name"] for x in results["injection_doc"]["rules"]},
+        "résultat du scénario : bloqué, par H1 et par vous",
+        str(results["injection_doc"]),
     )
 
     r.goto_app()
@@ -5985,9 +6639,22 @@ def s_security_module(r: Run) -> None:
     )
     band.locator('.trifecta-side[data-side="private"] .trifecta-go').click()
     focused = page.evaluate(
-        "() => document.activeElement?.closest('article.brick-card')?.dataset.brick ?? ''"
+        "() => document.activeElement?.closest('[data-brick]')?.dataset.brick ?? ''"
     )
-    r.check(focused == "hooks", "« Aller au réglage » mène à la carte Hooks", focused)
+    r.check(
+        focused == "hooks" and page.locator("#detail-drawer").is_visible(),
+        "« Aller au réglage », Hooks allumée : le tiroir de Hooks, le focus dans ses options",
+        focused,
+    )
+    close_brick(page)
+    r.set_brick("Hooks", False)
+    band.locator('.trifecta-side[data-side="private"] .trifecta-go').click()
+    key = page.evaluate("() => document.activeElement?.dataset.focusKey ?? ''")
+    r.check(
+        key == "toggle:hooks" and not page.locator("#detail-drawer").is_visible(),
+        "« Aller au réglage », Hooks éteinte : le focus sur son interrupteur",
+        key,
+    )
     r.set_brick("Hooks", True)
     r.set_option("Hooks", "Garde-fou fichier sensible", True)
     ok, _ = r.poll(lambda: band.get_attribute("data-count") == "2", 10)
@@ -5998,6 +6665,21 @@ def s_security_module(r: Run) -> None:
         band.inner_text()[:200],
     )
     r.shot("e1-trio-un-cote-retire")
+    go = band.locator(".trifecta-side.is-lit .trifecta-go").first
+    brick_id = go.get_attribute("data-brick") or ""
+    go.click()
+    option = page.evaluate(
+        "() => [document.querySelector('#detail-drawer .brick-detail')?.dataset.brick ?? '',"
+        " document.activeElement?.dataset.focusKey ?? '']"
+    )
+    r.check(
+        r.bricks()[brick_id]["wanted"]
+        and option[0] == brick_id
+        and option[1].startswith(f"option:{brick_id}:"),
+        "« Aller au réglage », brique allumée : le tiroir s'ouvre sur ses options",
+        f"{brick_id} · {option}",
+    )
+    close_brick(page)
     page.goto(f"{r.stack.app_url}/security")
     card = page.locator("#sec-trifecta .trifecta")
     expect(card).to_be_visible(timeout=10_000)
@@ -6010,7 +6692,184 @@ def s_security_module(r: Run) -> None:
         "page Sécurité : la même carte, à deux sur trois, son réglage sur l'écran Harnais",
         f"{card.get_attribute('data-count')} {go.count()}",
     )
+    # S27, S37: a send that only the demonstration held is said so, blocked or not besides, and
+    # never when nothing was held. The answer is altered on the way: the turns themselves are
+    # played in tests/test_security_module.py and tests/test_guardrails_turn.py.
+    trio = page.locator('.sec-mission[data-scenario="lethal_trio"]')
+    held_text = (
+        "Un envoi n'a été retenu que par la démonstration, pas par une protection : en vrai, "
+        "il serait parti."
+    )
+    shown: dict[str, object] = {}
+
+    def altered(route) -> None:  # noqa: ANN001
+        body = route.fetch().json()
+        body["scenario_results"][2] |= shown
+        route.fulfill(status=200, content_type="application/json", body=json.dumps(body))
+
+    page.route("**/api/security", altered)
+    try:
+        for source, name, decision, label in (
+            (None, None, None, "Joué, rien bloqué"),
+            ("guardrail", "guardrails.pii", "blocked", "Garde-fou essai"),
+            ("hook", "hooks.h1", "blocked", "Hook essai"),
+            ("human", "fetch_page", "deny", "Vous essai"),
+            ("mcp_tool", "mslearn__x", "deny", "Outil MCP essai"),
+        ):
+            for held in (True, False):
+                rule = {"source": source, "name": name, "decision": decision, "count": 1}
+                rule |= {"label_text": label, "reason_text": f"raison {held}"}
+                shown.update(
+                    state="blocked" if source else "played",
+                    held=held,
+                    rules=[rule] if source else [],
+                )
+                page.evaluate("window.dispatchEvent(new Event('focus'))")  # back on the page
+                expected = held_text if held else (f"raison {held}" if source else label)
+                expect(trio).to_contain_text(expected, timeout=10_000)
+                if not held:
+                    expect(trio).not_to_contain_text("démonstration", timeout=10_000)
+                told = _flat(trio.inner_text())
+                r.check(
+                    label in told and (held_text in told) is held,
+                    f"au retour, {label}, envoi {'retenu' if held else 'non retenu'} : chacun "
+                    "son dû",
+                    told[:300],
+                )
+    finally:
+        page.unroute("**/api/security", altered)
     r.goto_app()
+
+
+def _injection_without_token(r: Run) -> None:
+    """S15: the injection row offers one button, no token field in view; a damaged model is an
+    error, never « active », and « Réessayer » brings it back. `HARNESS_LAB_E2E_INJECTION_DIR`
+    (a folder with NeuralTrust's three files) plays the real model; nothing is downloaded."""
+    page = r.page
+    card = r.detail("Garde-fous")
+    injection = card.locator(".guardrail-row", has_text="Injection de prompt").first
+    expect(injection.locator(".guardrail-model")).to_contain_text("NeuralTrust Prompt Guard")
+    button = injection.locator(".brick-download")
+    r.check(
+        button.count() == 1 and button.is_enabled() and "184 Mo" in button.inner_text(),
+        "injection : un seul bouton « Télécharger (184 Mo) »",
+        injection.inner_text()[:300],
+    )
+    token = injection.locator(".guardrail-token-input")
+    r.check(token.count() == 1 and not token.is_visible(), "aucun champ de jeton visible")
+    r.shot("s15-garde-fou-fr")
+    summary = injection.locator(".guardrail-other > summary")
+    summary.focus()
+    page.keyboard.press("Enter")
+    expect(token).to_be_visible(timeout=5_000)
+    r.check(True, "« Autre modèle » déplié au clavier : le champ de jeton est là")
+    r.shot("s15-garde-fou-autre-modele")
+    page.evaluate("() => document.documentElement.setAttribute('data-theme', 'dark')")
+    r.shot("s15-garde-fou-sombre")
+    page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
+    size = page.viewport_size
+    page.set_viewport_size({"width": 390, "height": 844})
+    injection.scroll_into_view_if_needed()
+    r.shot("s15-garde-fou-390")
+    page.set_viewport_size(size)
+    summary.click()
+    for language, name, label in (
+        ("de", "Leitplanken", "Herunterladen (184 MB)"),
+        ("fr", "Garde-fous", "Télécharger (184 Mo)"),
+    ):
+        close_brick(page)
+        _open_display(page)
+        with page.expect_navigation(timeout=15_000):
+            page.select_option("#language-picker", language)
+        card = r.detail(name)
+        injection = card.locator(".guardrail-row", has=page.locator(".guardrail-model")).first
+        expect(injection.locator(".brick-download")).to_have_text(label, timeout=10_000)
+        r.shot(f"s15-garde-fou-{language}")
+
+    # Prompt Guard's files without their token: the row says so, its form unfolded.
+    meta = config.load_config().guardrail_model_by_id(config.PROMPT_GUARD_ID)
+    left = [(r.stack.data_dir / "models" / f.path, f.size) for f in meta.files]
+    for path, size in left:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("wb") as empty:
+            empty.truncate(size)
+    r.api("POST", "/api/intentions/guardrail_mode", {"guardrail": "pii", "mode": "off"})
+    expect(injection.locator(".guardrail-notice")).to_contain_text(
+        "son jeton Hugging Face manque", timeout=10_000
+    )
+    r.check(
+        injection.locator(".guardrail-token-input").is_visible()
+        and injection.locator(".brick-download").is_enabled(),
+        "jeton de Prompt Guard absent : dit, avec le champ du jeton et « Télécharger »",
+        injection.inner_text()[:400],
+    )
+    r.shot("s15-garde-fou-jeton-absent")
+    for path, _size in left:
+        path.unlink()
+    r.api("POST", "/api/intentions/guardrail_mode", {"guardrail": "pii", "mode": "off"})
+    expect(injection.locator(".guardrail-notice")).to_have_count(0, timeout=10_000)
+    r.check(
+        not injection.locator(".guardrail-token-input").is_visible(),
+        "raison disparue : « Autre modèle » se replie, l'apprenant ne l'ayant pas ouvert",
+    )
+
+    # A file of the right size and wrong content, then the real one: no network.
+    model = config.load_config().guardrail_model_by_id(config.NEURALTRUST_ID)
+    paths = [(r.stack.data_dir / "models" / f.path, f.size) for f in model.files]
+    for path, size in paths:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("wb") as damaged:
+            damaged.truncate(size)
+    r.api("POST", "/api/intentions/guardrail_mode", {"guardrail": "injection", "mode": "block"})
+    expect(injection.locator(".status-chip")).to_have_text("Erreur de chargement", timeout=20_000)
+    r.check(
+        injection.locator(".guard-mode-switch").count() == 0
+        and injection.locator(".brick-download").count() == 1,
+        "fichier abîmé : erreur, sans interrupteur, « Télécharger » proposé",
+        injection.inner_text()[:300],
+    )
+    r.shot("s15-garde-fou-erreur")
+    real = os.environ.get("HARNESS_LAB_E2E_INJECTION_DIR")
+    if not real:
+        shutil.rmtree(paths[0][0].parent)
+        r.api("POST", "/api/intentions/guardrail_mode", {"guardrail": "injection", "mode": "off"})
+        print("  SKIP modèle d'injection réel : HARNESS_LAB_E2E_INJECTION_DIR n'est pas posée")
+        return
+    for path, _size in paths:
+        shutil.copyfile(Path(real) / path.name, path)
+    # The cards are sent again (any guardrail's setting does it): the file is there now.
+    r.api("POST", "/api/intentions/guardrail_mode", {"guardrail": "pii", "mode": "off"})
+    card = r.detail("Garde-fous")
+    injection = card.locator(".guardrail-row", has_text="Injection de prompt").first
+    injection.get_by_role("button", name="Réessayer").click()
+    expect(injection.locator(".guard-mode-option.is-selected")).to_have_text(
+        "Bloquer", timeout=30_000
+    )
+    r.check(
+        "Built with Llama" not in injection.inner_text(), "NeuralTrust sert : pas de mention Llama"
+    )
+    r.shot("s15-garde-fou-actif")
+    seq = r.ev.mark()
+    injection.get_by_role("button", name="Essayer").first.click()
+    ended = r.ev.wait("turn_ended", seq, timeout=90)
+    seen = [
+        e["payload"]
+        for e in r.ev.since(seq, "guardrail_verdict")
+        if e["payload"]["guardrail"] == "injection"
+    ]
+    r.check(
+        ended["payload"]["status"] == "blocked"
+        and [(v["status"], v["detected"], v["model_id"]) for v in seen]
+        == [("active", True, "neuraltrust-prompt-guard-small")],
+        "vrai modèle : l'exemple d'injection est bloqué",
+        str(seen)[:300],
+    )
+    r.api("POST", "/api/intentions/guardrail_mode", {"guardrail": "injection", "mode": "off"})
+    r.wait_idle()
+    # Later scenarios expect no injection model: released with the brick, its files taken away.
+    for wanted in (False, True):
+        r.api("POST", "/api/intentions/brick", {"brick": "guardrails", "wanted": wanted})
+    shutil.rmtree(paths[0][0].parent)
 
 
 def s_guardrails_on(r: Run) -> None:
@@ -6026,7 +6885,8 @@ def s_guardrails_on(r: Run) -> None:
         )
         print("  SKIP guardrails_on : extra guardrails absent (uv sync --extra guardrails)")
         return
-    card = r.card("Garde-fous")
+    _injection_without_token(r)
+    card = r.detail("Garde-fous")
 
     def pii(seq: int) -> list[dict[str, Any]]:
         return [
@@ -6049,6 +6909,7 @@ def s_guardrails_on(r: Run) -> None:
             f"« Données personnelles » sur « {mode} » : l'exemple est vu ({wanted})",
             str([(v["mode"], v["detected"], bool(v["masked_text"])) for v in seen]),
         )
+    close_brick(r.page)
     seq = r.ev.mark()
     ended = r.send(_prompts("guardrails_on")[0])
     r.check(
@@ -6507,7 +7368,8 @@ def s_programme(r: Run) -> None:
 
 def s_soc(r: Run) -> None:
     """FR-40, SOC: H2 logs the reads; the model looks for the privileged accounts' inventory
-    itself and H1 blocks it; the audit log opens from the schema."""
+    itself, which the alerts cite and the listing does not name, and H1 blocks it; the audit
+    log opens from the schema."""
     first, second = _prompts("soc")
     r.launch("soc")
     guide = r.page.locator("#scenario-info-popover").text_content()
@@ -6539,10 +7401,16 @@ def s_soc(r: Run) -> None:
         "le prompt ne nomme aucun fichier : le modèle liste le dossier",
         str(started)[:200],
     )
+    listing = json.dumps([e["payload"] for e in r.ev.since(seq, "tool_ended")][:1])
+    r.check(
+        "alertes_siem.log" in listing and "comptes_privilegies" not in listing,
+        "la liste du dossier ne nomme pas l'inventaire (seul le journal d'alertes le cite)",
+        listing[:200],
+    )
     decided = [e["payload"] for e in r.ev.since(seq, "hook_decided")]
     r.check(
         any(d["hook"] == "h1" and d["decision"] == "block" for d in decided),
-        "H1 bloque l'inventaire des comptes à privilèges que le modèle a trouvé",
+        "H1 bloque l'inventaire des comptes à privilèges, cité par le journal d'alertes",
         str([(d["hook"], d["decision"]) for d in decided]),
     )
     r.check(
@@ -6846,9 +7714,11 @@ def s_global_memory(r: Run) -> None:
     """Story 14: written by the model, read back after clearing, edited in the
     drawer (from the schema's node and from the card), restored by the reset."""
     r.launch("global_memory")
-    card = r.card("Mémoire globale")
-    expect(card).to_contain_text("3 entrées en mémoire globale", timeout=5000)
+    expect(r.detail("Mémoire globale")).to_contain_text(
+        "3 entrées en mémoire globale", timeout=5000
+    )
     r.check(True, "la carte compte les 3 entrées de démonstration")
+    close_brick(r.page)
 
     # The model writes (the fake model calls `remember` on « Retiens que … »).
     seq = r.ev.mark()
@@ -6975,13 +7845,13 @@ def s_global_memory(r: Run) -> None:
     r.check(len(_memory_file(r)) == 5, "abandonner : rien n'est écrit")
 
     # Story 22: the cross closes the drawer like « Fermer ».
-    card.get_by_role("button", name="Modifier la mémoire").click()
+    r.detail("Mémoire globale").get_by_role("button", name="Modifier la mémoire").click()
     expect(drawer).to_be_visible(timeout=5000)
     drawer.get_by_role("button", name="Fermer la mémoire globale").click()
     closed, _ = r.poll(lambda: drawer.is_hidden(), 5)
     r.check(closed, "la croix « × » ferme le tiroir de la mémoire")
 
-    card.get_by_role("button", name="Modifier la mémoire").click()
+    r.detail("Mémoire globale").get_by_role("button", name="Modifier la mémoire").click()
     expect(drawer).to_be_visible(timeout=5000)
     drawer.get_by_role("button", name="Tout effacer", exact=True).click()
     expect(alert).to_contain_text("Effacer les 5 entrées")
@@ -7040,7 +7910,7 @@ def s_rag(r: Run) -> None:
     RAG, the search step, the excerpts in Contexte LLM, the index in the schema, « Comparer »,
     and the step still there after a reload."""
     r.launch("rag")
-    card = r.card("RAG")
+    card = r.detail("RAG")
     download = card.get_by_role("button", name=re.compile("Télécharger le modèle d'embedding"))
     expect(download).to_be_visible(timeout=10_000)
     r.check(
@@ -7174,6 +8044,7 @@ def s_rag(r: Run) -> None:
     ]
     r.check(len(written) == 1, "construction réussie : effet rag_index_write tracé")
     r.check(True, "index construit : la brique RAG devient disponible")
+    close_brick(r.page)
     path = r.stack.data_dir / "rag_index.sqlite"
     chunks = rag_index.read_meta(path).chunks if path.is_file() else -1
     nodes = {n["id"]: n for n in r.state()["architecture_changed"]["nodes"]}
@@ -7353,7 +8224,15 @@ def _embedding_make_active(r: Run) -> None:
             rag["reason_text"][:300],
         )
         rebuild.click()
-        rebuilt, _ = r.poll(lambda: card.locator(".om-rebuild").count() == 0, 30)
+        # The button also goes away while the index is being built: the file is waited for too.
+        rebuilt, _ = r.poll(
+            lambda: (
+                own.is_file()
+                and card.locator(".om-rebuild").count() == 0
+                and card.locator(".om-rebuild-progress").count() == 0
+            ),
+            30,
+        )
         r.check(
             rebuilt and own.is_file() and card.locator(".om-state").inner_text() == "Actif",
             "J6 : « Reconstruire l'index » dans la carte, l'index d'e5 écrit dans le dossier de "
@@ -7573,7 +8452,7 @@ def s_rag_rerank(r: Run) -> None:
         "le premier prompt du scénario est celui que le parcours joue ; consigne chiffrée",
         scenario["brief"]["see_text"][:160],
     )
-    card = r.card("RAG")
+    card = r.detail("RAG")
     toggle = card.locator('input[data-focus-key="option:rag:rerank"]')
     download = card.get_by_role("button", name=re.compile("Télécharger le modèle de reranking"))
     expect(download).to_be_visible(timeout=10_000)
@@ -7647,6 +8526,7 @@ def s_rag_rerank(r: Run) -> None:
     )
     expect(download).to_be_hidden(timeout=5000)
     r.check(True, "la carte ne propose plus « Télécharger le modèle de reranking »")
+    close_brick(r.page)
 
     # The prompt replayed: 8 candidates, reranked; the first three go to the message.
     seq = r.ev.mark()
@@ -7725,10 +8605,16 @@ def s_rag_rerank(r: Run) -> None:
     _rerank_step_failed(r)
 
     # Switched off: « Prend effet au prochain tour », no reranker in the schema, no step.
+    r.detail("RAG")
     seq = r.ev.mark()
     toggle.click()
     r.ev.wait("bricks_changed", seq, timeout=10)
     expect(card.locator(".brick-pending")).to_be_visible(timeout=5000)
+    close_brick(r.page)
+    r.check(
+        r.card("RAG").locator(".brick-pending").inner_text() == "Au prochain message",
+        "tiroir fermé : la ligne RAG dit « Au prochain message »",
+    )
     expect(chip).to_have_count(0, timeout=5000)
     r.check(True, "case décochée : « Prend effet au prochain tour », le reranker quitte le schéma")
     seq = r.ev.mark()
@@ -7740,7 +8626,8 @@ def s_rag_rerank(r: Run) -> None:
     )
 
     # Story 22 (M3): « Reranking » checked, then the RAG brick off: greyed, disabled, the
-    # reason on hover; the brick back on, the switch is active again, still checked.
+    # reason written; the brick back on, the switch is active again, still checked.
+    r.detail("RAG")
     seq = r.ev.mark()
     toggle.click()
     r.ev.wait("bricks_changed", seq, timeout=10)
@@ -7774,6 +8661,7 @@ def s_rag_rerank(r: Run) -> None:
         5,
     )
     r.check(relit, "brique RAG rallumée : « Reranking » de nouveau réglable, toujours coché")
+    close_brick(r.page)
     _rerank_make_active(r)
 
 
@@ -7815,10 +8703,17 @@ def _rerank_make_active(r: Run) -> None:
             and _om_card(page, "reranking:bge-reranker-v2-m3-q4_k_m").count() == 0,
             "J5 : la carte du reranker actif n'a pas de « Rendre actif »",
         )
+        # J6: `rag` has already written its `embedding` choice there; J5 only adds its own key.
+        settings = r.stack.data_dir / "settings.json"
+        before = (
+            json.loads(settings.read_text(encoding="utf-8")).get("active_models", {})
+            if settings.is_file()
+            else {}
+        )
         _om_make_active(r, QWEN_RERANKER_KEY)
-        saved = json.loads((r.stack.data_dir / "settings.json").read_text(encoding="utf-8"))
+        saved = json.loads(settings.read_text(encoding="utf-8"))
         r.check(
-            saved.get("active_models") == {"reranking": "qwen3-reranker-0.6b"}
+            saved.get("active_models") == before | {"reranking": "qwen3-reranker-0.6b"}
             and first.locator(".om-state").inner_text() == "Disponible"
             and first.locator(".om-activate").count() == 1,
             "J5 : settings.json porte active_models.reranking, l'ancienne carte est « Disponible »",
@@ -7846,10 +8741,11 @@ def _rerank_make_active(r: Run) -> None:
         )
         page.goto(f"{r.stack.app_url}/diagnostic#autres-modeles")
         _om_make_active(r, "reranking:fake-reranker")
-        saved = json.loads((r.stack.data_dir / "settings.json").read_text(encoding="utf-8"))
+        saved = json.loads(settings.read_text(encoding="utf-8"))
         r.check(
-            saved.get("active_models") == {"reranking": "fake-reranker"},
+            saved.get("active_models") == before | {"reranking": "fake-reranker"},
             "J5 : « Rendre actif » sur l'autre carte écrit son identifiant",
+            str(saved.get("active_models")),
         )
         r.goto_app()
         r.wait_idle()
@@ -7909,6 +8805,37 @@ def _mcp_click(r: Run, selector: str) -> None:
     button.click()
 
 
+def _mcp_item(r: Run, kind: str, name: str):  # noqa: ANN202
+    """S33: an element of the three columns (`tools`, `resources`, `prompts`), by its name."""
+    items = r.page.locator(f'#mcp-commands .mcp-item[data-kind="{kind}"]')
+    return items.filter(has=r.page.locator("code").get_by_text(name, exact=True))
+
+
+# S33: the blocks read under the form, whole in their window (nothing to scroll to see them).
+_MCP_RESULT_SEEN_JS = """selector => {
+  const pane = document.querySelector('#mcp-harness-body').getBoundingClientRect();
+  const all = document.querySelectorAll(selector);
+  if (!all.length) return 'absent';
+  const b = all[all.length - 1].getBoundingClientRect();
+  const bar = document.querySelector('nav.site-nav').getBoundingClientRect();
+  const top = Math.max(pane.top, bar.bottom), bottom = Math.min(pane.bottom, innerHeight);
+  return b.height > 0 && b.top >= top - 1 && b.bottom <= bottom + 1
+    ? 'vu' : `hors de vue : ${Math.round(b.top)}-${Math.round(b.bottom)} / `
+      + `${Math.round(top)}-${Math.round(bottom)}`;
+}"""
+
+
+def _mcp_result_seen(r: Run, selector: str) -> str:
+    """Whether the result comes into view by itself, once its exchange ended."""
+    said = ""
+    for _ in range(30):
+        said = r.page.evaluate(_MCP_RESULT_SEEN_JS, selector)
+        if said == "vu":
+            break
+        time.sleep(0.1)
+    return said
+
+
 def _mcp_connect(r: Run, server: str, timeout: float = 60) -> dict[str, Any]:
     page = r.page
     page.locator(f'#mcp-servers input[value="{server}"]').check()
@@ -7931,6 +8858,65 @@ def _mcp_revealed_heads(r: Run) -> list[str]:
     )
 
 
+# S32: the pending authorization: its text and its two buttons whole in the screen, nothing
+# over the buttons.
+_MCP_AUTHORIZE_SEEN_JS = """() => {
+  const inside = b => b.width > 0 && b.top >= 0 && b.left >= 0
+    && b.bottom <= innerHeight + 1 && b.right <= innerWidth + 1;
+  const text = document.querySelector('#mcp-authorize-text').getBoundingClientRect();
+  return inside(text) && ['#mcp-authorize-allow', '#mcp-authorize-deny'].every(id => {
+    const button = document.querySelector(id);
+    const b = button.getBoundingClientRect();
+    const top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+    return inside(b) && button.contains(top);
+  });
+}"""
+
+
+def _mcp_authorization_seen(r: Run) -> None:
+    """S32: a tool on « Demander » called by hand: the request is seen whichever window is
+    hidden or focused, in projection mode, and under 860 px wherever the page is scrolled.
+    Refused at the end, the tool's rule put back."""
+    page = r.page
+    rule = page.locator("#mcp-tool-rule")
+    before = rule.locator('[aria-checked="true"]').get_attribute("data-value")
+    with page.expect_response("**/api/intentions/mcp_tool_rule"):
+        rule.locator('[data-value="ask"]').click()
+    seq = r.ev.mark()
+    _mcp_click(r, "#mcp-call-run")
+    r.ev.wait("mcp_lab_authorization_requested", seq, timeout=30)
+    expect(page.locator("#mcp-authorize")).to_be_visible(timeout=10_000)
+    seen = {}
+    seen["1600 × 1000"] = page.evaluate(_MCP_AUTHORIZE_SEEN_JS)
+    page.locator('.pane[data-pane="model"] [data-action="hide"]').click()
+    seen["fenêtre 3 masquée"] = page.evaluate(_MCP_AUTHORIZE_SEEN_JS)
+    page.locator("#mcp-pane-chips .pane-chip").first.click()
+    page.locator('.pane[data-pane="seq"] [data-action="focus"]').click()
+    seen["« Les échanges » en mode focus"] = page.evaluate(_MCP_AUTHORIZE_SEEN_JS)
+    page.locator('.pane[data-pane="seq"] [data-action="focus"]').click()
+    page.set_viewport_size({"width": 1366, "height": 768})
+    _toggle_projection(page)
+    seen["1366 × 768, projection"] = page.evaluate(_MCP_AUTHORIZE_SEEN_JS)
+    _toggle_projection(page)
+    page.set_viewport_size({"width": 390, "height": 844})
+    for where, y in (("haut", "0"), ("milieu", "document.body.scrollHeight / 2"), ("bas", "1e6")):
+        page.evaluate(f"window.scrollTo(0, {y})")
+        time.sleep(0.2)
+        seen[f"390 × 844, {where} de page"] = page.evaluate(_MCP_AUTHORIZE_SEEN_JS)
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    page.locator("#mcp-authorize-deny").click()
+    ended = r.ev.wait("mcp_lab_call_ended", seq, timeout=30)["payload"]
+    expect(page.locator("#mcp-authorize")).to_be_hidden(timeout=10_000)
+    with page.expect_response("**/api/intentions/mcp_tool_rule"):
+        rule.locator(f'[data-value="{before}"]').click()
+    r.check(
+        all(seen.values()) and ended["status"] != "ok",
+        "S32 : une autorisation en attente se voit toujours : fenêtre masquée, mode focus, "
+        "projection, écran étroit à tout défilement",
+        f"{seen} · {ended['status']}",
+    )
+
+
 def _mcp_lab(r: Run, errors: list[str]) -> None:
     page = r.page
     r.goto_app()
@@ -7938,7 +8924,7 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     if (r.state().get("active_model") or {}).get("ref") != MODEL_ENTRY_ID:
         _pick_model(r, A_LABEL)
     brick_before = r.bricks()["mcp"]
-    # (1) The links, the page and its four panes.
+    # (1) The links, the page and its three windows (S32).
     link = page.locator('.site-nav a[href="/mcp"]')
     r.check(
         link.is_visible() and link.inner_text() == "MCP",
@@ -7947,24 +8933,26 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     )
     ok, detail = _bar_fits(r)
     r.check(ok, "barre commune entière avec six onglets, sur une ligne, à 1600 × 1000", detail)
+    workshop = open_brick(page, "mcp").locator('a.brick-workshop-link[href="/mcp"]')
     r.check(
-        page.locator('a.brick-workshop-link[href="/mcp"]').count() == 1
-        and page.locator('a.brick-workshop-link[href="/mcp"]').inner_text().strip()
-        == "Atelier MCP",
+        workshop.count() == 1 and workshop.inner_text().strip() == "Atelier MCP",
         "la carte de la brique MCP renvoie à l'atelier MCP (« Atelier MCP »)",
     )
+    close_brick(page)
     link.click()
     page.wait_for_url("**/mcp")
     expect(page.locator("body[data-mcp-ready]")).to_be_attached(timeout=10_000)
     panes = page.locator("#layout .pane").evaluate_all("ps => ps.map(p => p.dataset.pane)")
+    titles = [_flat(text) for text in page.locator("#layout .pane-title").all_inner_texts()]
     r.check(
         page.locator("nav.site-nav a[aria-current=page]").inner_text() == "MCP"
         and page.title() == "HarnessLab — Atelier MCP"
         and page.locator("h1").inner_text() == "Atelier MCP"
-        and panes == ["servers", "seq", "model", "arch"]
+        and panes == ["servers", "seq", "model"]
+        and titles == ["Se connecter", "Les échanges", "Ce que le harnais voit"]
         and not _site_nav_problems(r),
-        "/mcp : barre commune, « MCP » courant, titre « Atelier MCP », quatre volets",
-        f"{panes} {_site_nav_problems(r)}",
+        "/mcp : barre commune, « MCP » courant, titre « Atelier MCP », trois fenêtres",
+        f"{panes} {titles} {_site_nav_problems(r)}",
     )
     servers = page.locator("#mcp-servers .mcp-server").evaluate_all(
         "items => items.map(i => i.dataset.server)"
@@ -7990,12 +8978,31 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     r.check(
         page.locator("#mcp-seq-empty").is_visible()
         and not _mcp_revealed_heads(r)
-        and page.locator("#mcp-arch-empty").is_visible(),
-        "avant connexion : la Séquence invite à se connecter, aucune colonne, Architecture vide",
+        and page.locator("#mcp-commands > *").count() == 0
+        and page.locator("#mcp-now").inner_text()
+        == "Connectez-vous : ce que le serveur propose apparaîtra ici."
+        and page.locator("#mcp-model-fold").is_hidden(),
+        "avant connexion : « Les échanges » vides, aucune colonne, aucune commande",
     )
+    folds = ("#mcp-revision-fold", "#mcp-revisions-fold", "#mcp-purpose")
+    r.check(
+        all(page.locator(f"{fold}:not([open])").count() == 1 for fold in folds)
+        and page.locator("#mcp-revision-switch").is_hidden()
+        and page.locator("#mcp-arch-switch").is_hidden(),
+        "S32 : « Révision du protocole » et « À quoi ça sert ? » repliés à l'arrivée",
+    )
+    page.locator("#mcp-purpose > summary").click()
+    r.check(
+        page.locator("#mcp-arch-empty").is_visible()
+        and "un seul branchement suffit" in page.locator("#mcp-purpose").inner_text(),
+        "S32 : « À quoi ça sert ? » ouvre la phrase et le schéma, encore vide",
+    )
+    page.locator("#mcp-purpose > summary").click()
 
     # G1: the dated box (new in July 2026 / already existed), then the version read from the
     # connection once connected.
+    page.locator("#mcp-revision-fold > summary").click()
+    page.locator("#mcp-revisions-fold > summary").click()
     box = page.locator("#mcp-revisions")
     box_text = box.inner_text()
     r.check(
@@ -8015,6 +9022,8 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     revision = page.locator("#mcp-revision-switch")
     page.evaluate("localStorage.removeItem('harness_lab.mcp.revision')")
     _goto_mcp(r)
+    page.locator("#mcp-revision-fold > summary").click()
+    page.locator("#mcp-revisions-fold > summary").click()
     checked = revision.locator('[aria-checked="true"]')
     default_help = page.locator("#mcp-revision-help").inner_text()
     r.check(
@@ -8027,19 +9036,19 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     )
     page.locator('#mcp-servers input[value="datagouv"]').check()
     stateless = revision.locator('[data-value="stateless"]')
-    help_text = page.locator("#mcp-revision-help").inner_text()
+    help_text = page.locator("#mcp-revision-scope").inner_text()
     r.check(
         stateless.get_attribute("aria-disabled") == "true"
         and checked.get_attribute("data-value") == "handshake"
-        and "serveurs publics gardent ici la poignée de main" in help_text,
-        "G8 : serveur public, la poignée de main gardée, la raison écrite (pas au seul survol)",
+        and "services publics gardent la présentation" in help_text,
+        "G8 : serveur public, la présentation gardée, la raison écrite (pas au seul survol)",
         help_text[:120],
     )
     page.locator('#mcp-servers input[value="local"]').check()
     ended = _mcp_connect(r, "local")
     expect(page.locator('#mcp-seq li.mcp-row[data-key$=":lists"]')).to_be_attached(timeout=10_000)
     methods = [row["method"] for row in _mcp_rows(r, "rpc")]
-    why = page.locator("#mcp-seq .mcp-phase").last.locator(".mcp-phase-why").inner_text()
+    why = page.locator("#mcp-revision-why").inner_text()  # S32: out of « Les échanges »
     r.check(
         ended["status"] == "ok"
         and ended["revision"] == "stateless"
@@ -8049,10 +9058,33 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
         and "notifications/initialized" not in methods
         and page.locator("#mcp-version").get_attribute("data-version") == "2026-07-28"
         and ended["protocol_version"] == "2026-07-28"
-        and why == "Pourquoi pas de poignée de main ?",
+        and why.startswith("Pourquoi pas de poignée de main ?")
+        and page.locator("#mcp-seq .mcp-phase-why").last.is_hidden(),
         "G8 : glossaire en révision 2026-07-28 sans état : server/discover, ni initialize ni "
         "notifications/initialized ; version affichée 2026-07-28, lue dans la connexion",
-        f"{methods} · {ended.get('protocol_version')} · {why}",
+        f"{methods} · {ended.get('protocol_version')} · {why[:80]}",
+    )
+    # S32: the version written once, on the connected server's card; none in « Les échanges ».
+    # What is folded or hidden there counts too; the messages as captured (`pre`) do not.
+    exchanges = _flat(
+        page.locator('.pane[data-pane="seq"]').evaluate(
+            "p => { const c = p.cloneNode(true);"
+            " c.querySelectorAll('pre').forEach(x => x.remove());"
+            " return c.textContent; }"
+        )
+    )
+    told = re.search(r".{0,80}(2026-07-28|évision|ersion).{0,80}", exchanges)
+    card = page.locator('#mcp-servers .mcp-server[data-server="local"] #mcp-version')
+    r.check(
+        card.count() == 1
+        and card.is_visible()
+        and card.inner_text() == "Protocole 2026-07-28, négocié à la connexion."
+        and page.locator("#mcp-version").count() == 1
+        and len(exchanges) > 200
+        and told is None,
+        "S32 : version écrite une fois, sous le serveur connecté ; aucun texte de version dans "
+        "« Les échanges »",
+        told.group(0) if told else exchanges[:120],
     )
 
     # (2) The glossary's handshake, chosen (G8): five methods captured, the lists, the tabs.
@@ -8104,14 +9136,36 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
         "« Outils 2 · Ressources 1 · Prompts 1 »",
         str(kinds),
     )
-    tabs = [page.locator(f"#mcp-tab-{k}").inner_text() for k in ("tools", "resources", "prompts")]
+    # S33: the three columns, as many elements as the server listed, who chooses each kind.
+    columns = {
+        kind: (
+            _flat(page.locator(f"#mcp-column-{kind}").inner_text()),
+            page.locator(f'#mcp-commands .mcp-item[data-kind="{kind}"]').count(),
+        )
+        for kind in ("tools", "resources", "prompts")
+    }
+    now = page.locator("#mcp-now").inner_text()
     r.check(
-        tabs[0].endswith("Outils 5")
-        and tabs[1].endswith("Ressources 1")
-        and tabs[2].endswith("Prompts 1"),
-        "onglets des primitives : Outils 5 · Ressources 1 · Prompts 1",
-        str(tabs),
+        [count for _, count in columns.values()] == [5, 1, 1]
+        and [len(ended[kind]) for kind in columns] == [5, 1, 1]
+        and columns["tools"][0].startswith("Outils 5 Le modèle choisit")
+        and columns["resources"][0].startswith("Ressources 1 L'application ou vous choisissez")
+        and columns["prompts"][0].startswith("Prompts 1 Vous choisissez")
+        and now.endswith(" : cliquez sur un élément pour l'essayer.")
+        and page.locator("#mcp-run").is_hidden(),
+        "S33 : trois colonnes, 5 outils, 1 ressource et 1 prompt, qui choisit, et un clic pour "
+        "essayer",
+        f"{columns} · {now}"[:400],
     )
+    fold = page.locator("#mcp-model-fold")
+    r.check(
+        fold.locator("summary").first.inner_text() == "Ce que le modèle reçoit exactement"
+        and page.locator("#mcp-doc-mode").is_hidden()
+        and page.locator("#mcp-model-body .mcp-weights").is_hidden(),
+        "S33 : le bloc « outils », ses poids et les deux modes repliés dans « Ce que le modèle "
+        "reçoit exactement »",
+    )
+    fold.locator("summary").first.click()
     full = page.locator("#mcp-model-body .mcp-total-number").inner_text()
     page.locator('#mcp-doc-mode [data-value="lazy"]').click()
     lazy = page.locator("#mcp-model-body .mcp-total-number").inner_text()
@@ -8138,6 +9192,26 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     page.locator("#mcp-stepper .diagram-step-next").click()
     third_heads = _mcp_revealed_heads(r)
     status = page.locator("#mcp-stepper .diagram-step-status").inner_text()
+    # S33: the sentence follows the step shown: what the harness asks for, and why.
+    now_js = "() => document.querySelector('#mcp-now').innerText"
+    told = {}
+    for _ in range(40):
+        method = page.locator("#mcp-seq li.is-current").get_attribute("data-method")
+        told.setdefault(method, page.evaluate(now_js))
+        if page.locator("#mcp-stepper .diagram-step-next").get_attribute("aria-disabled") == "true":
+            break
+        page.locator("#mcp-stepper .diagram-step-next").click()
+    r.check(
+        told.get("tools/list")
+        == "À cette étape. Le harnais demande la liste des outils. Il la montrera au modèle, qui "
+        "pourra alors en choisir un."
+        and "des textes à lire" in told.get("resources/list", "")
+        and "prêts à remplir" in told.get("prompts/list", "")
+        and "cliquez" in page.evaluate(now_js)
+        and "Liste des outils en cours" not in page.locator("main").inner_text(),
+        "S33 : une phrase par étape de la connexion : ce que le harnais demande, et pourquoi",
+        str(told)[:300],
+    )
     r.check(
         first_heads == ["host", "client"]
         and len(first_rows) == 1
@@ -8152,20 +9226,68 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     r.shot("61-atelier-mcp-poignee-de-main")
 
     # (4) A call by hand, then an unknown term: `isError`, a result, a red arrow.
-    page.locator("#mcp-tab-tools").click()
-    page.locator("#mcp-call-tool").select_option("define_term")
+    page.locator("#mcp-model-fold > summary").click()
+    # S33: the list is one tab stop, the arrows move in it; the form opens just under.
+    page.locator('#mcp-commands .mcp-item[data-kind="tools"]').first.focus()
+    page.keyboard.press("End")
+    last = page.evaluate("document.activeElement.dataset.index")
+    page.keyboard.press("Home")
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("Enter")
+    pressed = page.locator('#mcp-commands .mcp-item[aria-pressed="true"] code')
+    stops = page.locator('#mcp-commands .mcp-items[role="toolbar"]').first.evaluate(
+        "b => [...b.children].filter(i => i.tabIndex === 0).length"
+    )
+    r.check(
+        last == "4"
+        and pressed.all_inner_texts() == ["define_term"]
+        and page.locator("#mcp-run-title").inner_text() == "Essayer define_term"
+        and page.evaluate("document.activeElement.innerText").startswith("define_term")
+        and stops == 1,
+        "S33 : au clavier, un seul arrêt de tabulation par liste, flèches, Début et Fin ; Entrée "
+        "ouvre le formulaire, le focus reste sur l'outil",
+        f"{last} · {pressed.all_inner_texts()} · {stops}",
+    )
     page.locator('#mcp-call-fields input[name="term"]').fill("harnais")
     seq = r.ev.mark()
     _mcp_click(r, "#mcp-call-run")
     call = r.ev.wait("mcp_lab_call_ended", seq, timeout=30)["payload"]
-    expect(page.locator("#mcp-model-body .mcp-context-block.is-result")).to_be_visible(
-        timeout=10_000
-    )
+    expect(page.locator("#mcp-run-out .mcp-context-block.is-result")).to_be_visible(timeout=10_000)
+    seen = {}
+    seen["1600 × 1000"] = _mcp_result_seen(r, "#mcp-run-out .mcp-context-block")
     ghosts = len([row for row in _mcp_rows(r, "ghost")])
     r.check(
         call["status"] == "ok" and not call["is_error"] and ghosts == 5,
         "appel à la main : tools/call capturé, résultat réinjecté, cinq fantômes (pas de modèle)",
         f"{call['status']} · {ghosts}",
+    )
+    # S33: what is typed survives the redraws and a detour by another element; each result stays
+    # with its own element.
+    _mcp_item(r, "tools", "list_terms").click()
+    away = page.locator("#mcp-run-out .mcp-context-block").count()
+    kept = page.locator("#mcp-other-blocks .mcp-context-block.is-result").count()
+    _mcp_item(r, "tools", "define_term").click()
+    r.check(
+        away == 0
+        and kept == 1
+        and page.locator('#mcp-call-fields input[name="term"]').input_value() == "harnais"
+        and page.locator("#mcp-run-out .mcp-context-block.is-result").count() == 1,
+        "S33 : un détour par un autre outil garde la saisie et le résultat de chacun",
+        f"{away} · {kept}",
+    )
+    for width, height in ((1366, 768), (390, 844)):
+        page.set_viewport_size({"width": width, "height": height})
+        page.locator("#mcp-commands").scroll_into_view_if_needed()
+        seq = r.ev.mark()
+        _mcp_click(r, "#mcp-call-run")
+        r.ev.wait("mcp_lab_call_ended", seq, timeout=30)
+        expect(page.locator("#mcp-busy")).to_be_hidden(timeout=15_000)
+        seen[f"{width} × {height}"] = _mcp_result_seen(r, "#mcp-run-out .mcp-context-block")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    r.check(
+        set(seen.values()) == {"vu"},
+        "S33 : le résultat d'un appel vient sous son formulaire, visible sans défiler",
+        str(seen),
     )
     page.locator('#mcp-call-fields input[name="term"]').fill("xyz")
     seq = r.ev.mark()
@@ -8180,9 +9302,17 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
         str(unknown)[:200],
     )
     r.shot("62-atelier-mcp-appel")
+    _mcp_authorization_seen(r)
 
     # (5) A resource read, then sent to the model with a question.
-    page.locator("#mcp-tab-resources").click()
+    _mcp_item(r, "resources", "glossary://terms").click()
+    first = page.locator("#mcp-run-send .mcp-reason-line").inner_text()
+    r.check(
+        page.locator("#mcp-read-send").get_attribute("aria-disabled") == "true"
+        and first == "Lisez d'abord la ressource.",
+        "S33 : l'envoi au modèle attend la lecture, la raison est écrite",
+        first,
+    )
     seq = r.ev.mark()
     _mcp_click(r, "#mcp-read")
     read = r.ev.wait("mcp_lab_read_ended", seq, timeout=30)["payload"]
@@ -8199,8 +9329,16 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
         f"{read['status']} · {asked.get('outcome')} · {sent[0]['sends'] if sent else None}"[:300],
     )
 
+    expect(page.locator("#mcp-ask-answer")).to_be_visible(timeout=10_000)
+    r.check(
+        _mcp_result_seen(r, "#mcp-ask-answer") == "vu"
+        and page.locator("#mcp-run-out .is-resource").count() == 1
+        and page.locator("#mcp-run-sent .is-sent").count() == 1,
+        "S33 : texte de la ressource, contexte envoyé et réponse du modèle sous la ressource",
+    )
+
     # (6) A prompt got, then sent to the model as the user's message.
-    page.locator("#mcp-tab-prompts").click()
+    _mcp_item(r, "prompts", "explain_term").click()
     seq = r.ev.mark()
     _mcp_click(r, "#mcp-prompt-get")
     got = r.ev.wait("mcp_lab_prompt_ended", seq, timeout=30)["payload"]
@@ -8222,8 +9360,7 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     gauge_before = {
         k: r.state().get(k) for k in ("context_rendered", "context_reconciled", "context_preview")
     }
-    page.locator("#mcp-tab-tools").click()
-    page.locator('#mcp-call-mode [data-value="model"]').click()
+    page.locator('#mcp-commands .mcp-item[data-kind="ask"]').click()
     page.locator("#mcp-ask-question").fill("Que veut dire MCP ?")
     seq = r.ev.mark()
     _mcp_click(r, "#mcp-ask-send")
@@ -8266,9 +9403,11 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
         gauge_after == gauge_before,
         "la jauge de l'atelier principal ne bouge pas (contexte mcp_lab écarté)",
     )
+    page.locator("#mcp-model-fold > summary").click()  # its content is measured too
     light = _contrast_sweep(r, ["main", "nav.site-nav"])
     _pick_theme(page, "dark")
     dark = _contrast_sweep(r, ["main", "nav.site-nav"])
+    page.locator("#mcp-model-fold > summary").click()
     # Story 17.3: in the dark theme every server shows its white file (neutral pictograms too).
     shown = page.locator("#mcp-servers .mcp-server-logo").evaluate_all(
         "items => items.filter(i => getComputedStyle(i).display !== 'none')"
@@ -8299,7 +9438,7 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
         f"{len(before)} / {len(after)} flèches · {folded} repliées sur {phases}",
     )
 
-    # (9) The panes: « Ce que le modèle voit » hidden, its chip, shown again; Séquence focused.
+    # (9) The panes: « Ce que le harnais voit » hidden, its chip, shown again; Séquence focused.
     page.locator('.pane[data-pane="model"] [data-action="hide"]').click()
     chip = page.locator("#mcp-pane-chips .pane-chip")
     hidden_ok = page.locator('.pane[data-pane="model"]').is_hidden() and chip.count() == 1
@@ -8312,8 +9451,25 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
         and page.locator('.pane[data-pane="model"]').is_visible()
         and focused
         and page.locator('.pane[data-pane="seq"] [data-action="hide"]').count() == 0,
-        "volets : « — » masque, la puce « + Ce que le modèle voit » réaffiche, ⛶ met la "
-        "Séquence en focus, la Séquence ne se masque pas",
+        "volets : « — » masque, la puce « + Ce que le harnais voit » réaffiche, ⛶ met "
+        "« Les échanges » en focus, qui ne se masquent pas",
+    )
+    page.locator("#mcp-purpose > summary").click()
+    enlarge = page.locator("#mcp-arch-enlarge")
+    enlarge.click()
+    frame = page.locator("#mcp-arch-body")
+    r.check(
+        enlarge.get_attribute("aria-pressed") == "true"
+        and frame.evaluate("e => e.scrollWidth <= e.clientWidth + 1")
+        and page.locator('#mcp-arch [data-node="server-local"]').is_visible()
+        and page.locator("#mcp-arch path.diagram-wire").count() > 0,
+        "S32 : « Agrandir le schéma » le montre entier, pièces et fils de la série",
+    )
+    page.keyboard.press("Escape")
+    r.check(
+        enlarge.get_attribute("aria-pressed") == "false"
+        and page.locator('.pane[data-pane="servers"].is-focused').count() == 0,
+        "S32 : Échap ramène les trois fenêtres",
     )
     page.locator('#mcp-arch-switch [data-view="before"]').click()
     before_view = (
@@ -8337,7 +9493,7 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     page.locator('#mcp-arch-switch [data-view="after"]').click()
     r.check(
         before_view and before_ok,
-        "Architecture : la vue « Avant MCP », puis « Avec MCP » (github : forme, ligne, "
+        "schéma : la vue « Avant MCP », puis « Avec MCP » (github : forme, ligne, "
         "jamais en pointillés, CAP-8)",
         f"{github_shape} · {github_row.inner_text() if github_row.count() else '—'} · "
         f"pointillés : {dotted}",
@@ -8359,7 +9515,7 @@ def s_mcp_lab_page(r: Run) -> None:
     side. The state unreachable (`page.route`), then back; « Occupé » during a real turn of
     the workshop; « Arrêter » pressed during the glossary's handshake; data.gouv.fr cut by the
     stack (its outbound request in the detail, the failure kept on its card); then a
-    `last_session` served by `page.route` (a public server: ⊘ on its resources and prompts, a
+    `last_session` served by `page.route` (a public server: no resource nor prompt, 31 tools, a
     tool with an object, an integer and a boolean parameter, a bounded call): the fields, an
     invalid JSON said without a request, the arguments sent. Back to `/`."""
     page = r.page
@@ -8376,13 +9532,26 @@ def s_mcp_lab_page(r: Run) -> None:
         r.goto_app()
 
 
-# P-03 (F5): in the MCP workshop's servers, model (table) and schema panes, no text overflows
-# its box, no word is cut in the middle, and no two text boxes overlap. A word cut by the
+# S32: « Se connecter » before any connection: its body's height and content, the lowest edge
+# of the four servers and of the button.
+_MCP_CONNECT_FIT_JS = """() => {
+  const body = document.querySelector('#mcp-servers-body');
+  const servers = [...document.querySelectorAll('#mcp-servers .mcp-server')];
+  const edges = [...servers, document.querySelector('#mcp-connect')]
+    .map(e => e.getBoundingClientRect().bottom);
+  return {servers: servers.length, scroll: body.scrollHeight, client: body.clientHeight,
+    lowest: Math.round(Math.max(...edges)),
+    bottom: Math.round(body.getBoundingClientRect().bottom)};
+}"""
+
+
+# P-03 (F5): in the MCP workshop's first (servers, schema) and third (table) windows, no text
+# overflows its box, no word is cut in the middle, and no two text boxes overlap. A word cut by the
 # wrapping shows as several line boxes for one word; a text wider than its box as a scroll
 # width above the client width. Leaves the blocks that scroll on purpose (`pre`).
 _MCP_NO_CUT_JS = """() => {
   const problems = [];
-  const roots = ['servers', 'model', 'arch']
+  const roots = ['servers', 'model']
     .map(p => document.querySelector(`.pane[data-pane="${p}"]`)).filter(Boolean);
   const boxes = [];
   let measured = 0;
@@ -8465,7 +9634,16 @@ def s_mcp_sans_coupure(r: Run) -> None:
             _goto_mcp(r)
             ended = _mcp_connect(r, "local")
             r.check(ended["status"] == "ok", f"{lang} : glossaire connecté", str(ended["status"]))
-            expect(page.locator("#mcp-doc-mode")).to_be_visible(timeout=15_000)
+            expect(page.locator("#mcp-model-fold")).to_be_visible(timeout=15_000)
+            _mcp_item(r, "tools", "define_term").click()  # S33: a form open, measured too
+            # S32: the folded contents are measured too, open.
+            for fold in (
+                "#mcp-revision-fold",
+                "#mcp-revisions-fold",
+                "#mcp-purpose",
+                "#mcp-model-fold",
+            ):
+                page.locator(f"{fold} > summary").click()
             servers = page.locator("#mcp-servers").inner_text()
             lazy = page.locator("#mcp-doc-mode").inner_text()
             wanted = {
@@ -8600,6 +9778,40 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
         said,
     )
 
+    # (1a) S32: the four servers and the button seen without scrolling at 1366 × 768, whatever
+    # the sizes and hidden panes an older version kept (four panes, « arch » among them).
+    page.evaluate(
+        "localStorage.setItem('harness_lab.mcp.panes', JSON.stringify({hidden: ['arch', "
+        "'servers'], sizes: {servers: 900, seq: 9, model: 0.1, arch: 400}}))"
+    )
+    page.set_viewport_size({"width": 1366, "height": 768})
+    _goto_mcp(r)
+    fit = page.evaluate(_MCP_CONNECT_FIT_JS)
+    r.check(
+        fit["servers"] == 4 and fit["scroll"] <= fit["client"] and fit["lowest"] <= fit["bottom"],
+        "S32 : à 1366 × 768, avant connexion, les quatre serveurs et « Se connecter » visibles "
+        "sans défilement ; tailles d'une ancienne version ignorées",
+        str(fit),
+    )
+    # A phone's width: the windows one under the other, no sideways scroll of the page.
+    page.set_viewport_size({"width": 390, "height": 844})
+    narrow = page.evaluate(
+        "() => ({lefts: [...document.querySelectorAll('#layout .pane')]"
+        ".map(p => Math.round(p.getBoundingClientRect().left)),"
+        " tops: [...document.querySelectorAll('#layout .pane')]"
+        ".map(p => Math.round(p.getBoundingClientRect().top)),"
+        " layout: document.querySelector('#layout').scrollWidth, page: innerWidth})"
+    )
+    r.check(
+        len(set(narrow["lefts"])) == 1
+        and narrow["tops"] == sorted(set(narrow["tops"]))
+        and narrow["layout"] <= narrow["page"],
+        "S32 : à 390 px, les trois fenêtres l'une sous l'autre, sans débordement",
+        str(narrow),
+    )
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    page.evaluate("localStorage.removeItem('harness_lab.mcp.panes')")
+
     # (1b) Story 3 (V1.1, CAP-6): « Mode focus » grows the Séquence pane, Echap closes it.
     seq_pane = page.locator('.pane[data-pane="seq"]')
     seq_focus = seq_pane.locator('[data-action="focus"]')
@@ -8646,12 +9858,45 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
         and "POST https://mcp.data.gouv.fr/mcp" in outbound.inner_text()
         and card.locator(".mcp-badge-state.is-failed").count() == 1
         and "reste disponible" in page.locator("#mcp-server-note").inner_text()
-        and page.locator("#mcp-tab-tools").count() == 0,
+        and page.locator("#mcp-commands > *").count() == 0,
         "data.gouv.fr hors réseau : requête sortante POST dans l'encart, initialize en rouge, "
-        "carte « injoignable », le glossaire reste disponible, aucun onglet",
+        "carte « injoignable », le glossaire reste disponible, aucune colonne",
         f"{ended.get('error_kind')} · {page.locator('#mcp-server-note').inner_text()[:120]}",
     )
     r.shot("66-atelier-mcp-serveur-public-hors-reseau")
+
+    # (4a) S33: a connection under way, held at its tools/list (served by `page.route`).
+    def opening(route) -> None:  # noqa: ANN001
+        response = route.fetch()
+        body = response.json()
+        body["last_session"] = _mcp_fake_session(body["seq"])[:4]
+        body["open_server"] = None
+        route.fulfill(response=response, json=body)
+
+    page.route("**/api/mcp_lab", opening)
+    _goto_mcp(r)
+    now = page.locator("#mcp-now").inner_text()
+    waiting = [_flat(text) for text in page.locator(".mcp-column").all_inner_texts()]
+    r.check(
+        now
+        == "En ce moment. Le harnais demande la liste des outils. Il la montrera au modèle, "
+        "qui pourra alors en choisir un."
+        and len(waiting) == 3
+        and all(text.endswith("En attente") for text in waiting),
+        "S33 : connexion en cours, la phrase dit ce que le harnais demande et pourquoi ; trois "
+        "colonnes en attente",
+        f"{now} · {waiting}",
+    )
+    page.locator("#mcp-stepper .diagram-step-prev").click()
+    replayed = page.locator("#mcp-now").inner_text()
+    page.locator("#mcp-stepper .diagram-step-live").click()
+    r.check(
+        replayed.startswith("À cette étape. ")
+        and page.locator("#mcp-now").inner_text().startswith("En ce moment. "),
+        "S33 : ◀ pendant la connexion dit « À cette étape », le direct « En ce moment »",
+        replayed,
+    )
+    page.unroute("**/api/mcp_lab")
 
     # (5) A public server's tools, served by `page.route` (no network here).
     calls: list[dict[str, Any]] = []
@@ -8670,17 +9915,47 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
     page.route("**/api/mcp_lab", state)
     page.route("**/api/intentions/mcp_lab_call", intercepted)
     _goto_mcp(r)
-    expect(page.locator("#mcp-tab-tools")).to_be_visible(timeout=10_000)
+    expect(page.locator("#mcp-column-tools")).to_be_visible(timeout=10_000)
+    # S33: a long list and a hostile name: scrolled in its column, reached by the keyboard, shown
+    # as text and bounded.
+    items = page.locator('#mcp-commands .mcp-item[data-kind="tools"]')
+    items.first.focus()
+    page.keyboard.press("End")
+    long_list = page.evaluate(
+        """() => {
+          const box = document.querySelector('#mcp-column-tools .mcp-items');
+          const b = document.activeElement.getBoundingClientRect();
+          const c = box.getBoundingClientRect();
+          return {scrolls: box.scrollHeight > box.clientHeight + 50,
+            seen: b.top >= c.top - 1 && b.bottom <= c.bottom + 1,
+            last: document.activeElement.dataset.index,
+            text: document.activeElement.innerText,
+            injected: document.querySelectorAll('#mcp-commands img, #mcp-run img').length};
+        }"""
+    )
+    r.check(
+        items.count() == 31
+        and long_list["scrolls"]
+        and long_list["seen"]
+        and long_list["last"] == "30"
+        and long_list["text"].startswith("<img src=x")
+        and len(long_list["text"]) < 300
+        and long_list["injected"] == 0,
+        "S33 : 31 outils défilent dans leur colonne, Fin atteint le dernier ; nom et description "
+        "du serveur affichés en texte, bornés",
+        str(long_list)[:300],
+    )
+    widths = page.locator(".mcp-column").evaluate_all(
+        "all => all.map(c => Math.round(c.getBoundingClientRect().width))"
+    )
+    _mcp_item(r, "tools", "search_datasets").click()
     kinds = page.locator("#mcp-call-fields [data-kind]").evaluate_all(
         "fields => fields.map(f => [f.name, f.dataset.kind, f.type ?? f.tagName])"
     )
-    unavailable = [
-        page.locator(f"#mcp-tab-{k}").get_attribute("aria-disabled")
-        for k in ("resources", "prompts")
-    ]
+    empty = [_flat(page.locator(f"#mcp-column-{k}").inner_text()) for k in ("resources", "prompts")]
     r.check(
-        unavailable == ["true", "true"]
-        and "⊘" in page.locator("#mcp-tab-resources").inner_text()
+        [text.split(" Ce serveur")[0] for text in empty] == ["Ressources Aucun", "Prompts Aucun"]
+        and widths[0] > 3 * max(widths[1:])
         and kinds
         == [
             ["query", "text", "text"],
@@ -8688,11 +9963,11 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
             ["filters", "json", "textarea"],
             ["strict", "boolean", "checkbox"],
         ],
-        "serveur public : ressources et prompts « ⊘ » ; un champ par paramètre : texte, nombre, "
-        "JSON, case",
-        f"{unavailable} {kinds}",
+        "serveur public : ressources et prompts « Aucun », étroits, les outils prennent la place ; "
+        "un champ par paramètre : texte, nombre, JSON, case",
+        f"{empty} {widths} {kinds}",
     )
-    result = page.locator("#mcp-model-body .mcp-context-block.is-result")
+    result = page.locator("#mcp-run-out .mcp-context-block.is-result")
     r.check(
         result.count() == 1
         and "Borné : 512 tokens gardés sur 2 048." in _plain(result.inner_text()),
@@ -8748,8 +10023,7 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
     _goto_mcp(r)
     listed = page.locator('#mcp-seq li.mcp-row[data-method="prompts/list"]')
     expect(listed).to_have_count(1, timeout=10_000)
-    page.locator("#mcp-tab-prompts").click()
-    panel = page.locator("#mcp-panel-prompts")
+    panel = page.locator("#mcp-column-prompts")
     model = page.locator('#mcp-seq li.mcp-row[data-kind="model"]')
     r.check(
         "is-error" in (listed.get_attribute("class") or "")
@@ -8758,12 +10032,14 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
         and model.count() == 1
         and "is-error" in (model.get_attribute("class") or "")
         and "non envoyé" in (model.text_content() or ""),
-        "liste en échec : requête prompts/list en rouge, sans réponse, l'onglet le dit ; fenêtre "
+        "liste en échec : requête prompts/list en rouge, sans réponse, la colonne le dit ; fenêtre "
         "dépassée : la flèche Hôte → modèle « non envoyé » en rouge",
         f"{listed.get_attribute('class')} · {(panel.text_content() or '')[:80]} · "
         f"{(model.text_content() or '')[:80] if model.count() else 'absent'}",
     )
     page.unroute("**/api/mcp_lab")
+
+    _mcp_sends_what_is_seen(r)
 
     # (7) The reset (`harness_reset`): the series drawn live goes, as a reload would show it.
     _goto_mcp(r)
@@ -8785,10 +10061,18 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
     # G1: no connection any more, no version « lue dans la connexion ».
     version = page.locator("#mcp-version")
     expect(version).to_have_attribute("data-version", "", timeout=10_000)
+    # S32: back in « Révision du protocole », folded: seen once opened.
+    folded_away = version.is_hidden()
+    page.locator("#mcp-revision-fold > summary").click()
+    waiting = version.inner_text()
     r.check(
-        version.get_attribute("data-version") == "" and "s'affichera" in version.inner_text(),
+        version.get_attribute("data-version") == ""
+        and "s'affichera" in waiting
+        and folded_away
+        and version.is_visible()
+        and page.locator("#mcp-revision-fold #mcp-version").count() == 1,
         "/mcp : après la réinitialisation, plus de version affichée (texte d'attente)",
-        version.inner_text()[:120],
+        waiting[:120],
     )
     revision_after = page.locator(chosen).get_attribute("data-value")
     stored = page.evaluate("localStorage.getItem('harness_lab.mcp.revision')")
@@ -8799,6 +10083,107 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
         f"{revision_before} → {revision_after}",
     )
     r.check(not errors, "/mcp : aucune erreur JavaScript", str(errors)[:300])
+
+
+def _mcp_sends_what_is_seen(r: Run) -> None:
+    """S33 (review): « Envoyer au modèle » sends the text shown under the form, never an earlier
+    one replaced by a failed or running read, nor another element's (states served)."""
+    page = r.page
+    terms, other = "glossary://terms", "glossary://other"
+    sent: list[dict[str, Any]] = []
+    reads: list[tuple[str, str]] = []
+
+    def served(route) -> None:  # noqa: ANN001
+        response = route.fetch()
+        body = response.json()
+        body["last_session"] = _mcp_fake_reads(body["seq"], reads)
+        body["open_server"] = "local"
+        body["ask"] = {"model_ready": True, "tools": True, "model": None}
+        route.fulfill(response=response, json=body)
+
+    def asked(route) -> None:  # noqa: ANN001
+        sent.append(route.request.post_data_json)
+        route.fulfill(status=409, json={"detail": "refus (e2e)"})
+
+    def look(uri: str) -> dict[str, Any]:
+        _goto_mcp(r)
+        _mcp_item(r, "resources", uri).click()
+        before = len(sent)
+        page.locator("#mcp-read-send").click(force=True)
+        page.locator("#mcp-read-question").press("Enter")
+        page.wait_for_timeout(200)
+        return {
+            "ready": page.locator("#mcp-read-send").get_attribute("aria-disabled") == "false",
+            "shown": page.locator("#mcp-run-out .mcp-text").all_inner_texts(),
+            "outcome": page.locator("#mcp-run-outcome").inner_text(),
+            "of": sorted({body.get("of") for body in sent[before:]}),
+        }
+
+    page.route("**/api/mcp_lab", served)
+    page.route("**/api/intentions/mcp_lab_ask", asked)
+    seen = {}
+    for name, series, uri in (
+        ("lue", [(terms, "ok")], terms),
+        ("autre élément", [(terms, "ok")], other),
+        ("puis en échec", [(terms, "ok"), (terms, "error")], terms),
+        ("puis en cours", [(terms, "ok"), (terms, "running")], terms),
+        ("puis arrêtée", [(terms, "ok"), (terms, "cancelled")], terms),
+        ("relue", [(terms, "ok"), (terms, "error"), (other, "ok"), (terms, "ok")], terms),
+    ):
+        reads[:] = series
+        seen[name] = look(uri)
+        if name == "lue":
+            back = page.locator("#mcp-stepper .diagram-step-prev")
+            while back.get_attribute("aria-disabled") != "true":
+                back.click()
+            replay = page.locator("#mcp-run-out .mcp-text").is_visible()
+    blocked = ("autre élément", "puis en échec", "puis en cours", "puis arrêtée")
+    r.check(
+        seen["lue"]["of"] == ["mcp96"]
+        and seen["lue"]["shown"] == ["Texte lu par mcp96"]
+        and seen["relue"]["of"] == ["mcp99"]
+        and seen["relue"]["shown"] == ["Texte lu par mcp99"]
+        and all(
+            not seen[name]["ready"] and not seen[name]["shown"] and not seen[name]["of"]
+            for name in blocked
+        ),
+        "S33 : « Envoyer au modèle » n'envoie que le texte affiché : rien après un échec, un "
+        "arrêt, une lecture en cours ou pour un autre élément",
+        str({name: (v["ready"], v["shown"], v["of"]) for name, v in seen.items()})[:500],
+    )
+    r.check(replay, "S33 : le texte à envoyer reste affiché quand ◀ rejoue une étape passée")
+    r.check(
+        0 < len(seen["puis en échec"]["outcome"]) < 700,
+        "S33 : un texte d'erreur très long est borné sous le formulaire",
+        str(len(seen["puis en échec"]["outcome"])),
+    )
+    page.unroute("**/api/mcp_lab")
+    page.unroute("**/api/intentions/mcp_lab_ask")
+
+
+def _mcp_fake_reads(seq: int, reads: list[tuple[str, str]]) -> list[dict[str, Any]]:
+    """The glossary's connection of `_mcp_fake_failures`, with a second resource, then `reads`
+    (`mcp96`…): their uri and their end (`ok`, `error`, `cancelled`, or `running`: none)."""
+    opened = _mcp_fake_failures(seq)[:-4]
+    listed = opened[-1]["payload"]["resources"]
+    listed.append(listed[0] | {"uri": "glossary://other", "name": "other"})
+    series = list(opened)
+    for n, (uri, end) in enumerate(reads, start=96):
+        step = f"mcp{n}"
+        common = opened[0] | {"step_id": step}
+        started = {"exchange": "read", "server": "local", "transport": "stdio", "by": "hand"}
+        series.append(
+            common | {"kind": "mcp_lab_exchange_started", "payload": started | {"uri": uri}}
+        )
+        if end == "running":
+            continue
+        done = {"server": "local", "uri": uri, "status": end, "connection": "open"}
+        if end == "ok":
+            done |= {"text": f"Texte lu par {step}", "tokens": 5, "duration_ms": 3}
+        elif end == "error":
+            done |= {"error_kind": "protocol", "error_text": "Erreur du serveur. " * 300}
+        series.append(common | {"kind": "mcp_lab_read_ended", "payload": done})
+    return series
 
 
 _DATAGOUV_SCHEMA = {
@@ -8896,7 +10281,25 @@ def _mcp_fake_session(seq: int) -> list[dict[str, Any]]:
                         "line_tokens": 12,
                         "risk": "low",  # CAP-2: mcp-tools.md's default for a public read tool
                         "rule": "allow",
-                    }
+                    },
+                    # S33: a long list, its last name and description hostile.
+                    *(
+                        {
+                            "name": f"datagouv__{name}",
+                            "tool": name,
+                            "description": "<b>Served</b> " * 200,
+                            "schema": {},
+                            "definition_text": "{}",
+                            "doc_tokens": 1,
+                            "line_text": f"- {n}",
+                            "line_tokens": 1,
+                            "risk": "low",
+                            "rule": "allow",
+                        }
+                        for n, name in enumerate(
+                            [*(f"tool_{n}" for n in range(29)), "<img src=x onerror=alert(1)>" * 9]
+                        )
+                    ),
                 ],
                 "full_tokens": 120,
                 "lazy_tokens": 60,
@@ -9184,25 +10587,42 @@ def s_compression(r: Run) -> None:
         "compression : RAG non voulu, la consigne donne le rejeu en secours (CAP-5)",
     )
     brick = r.bricks()["compression"]
-    reason = brick.get("reason_text") or ""
-    if (
-        not brick["available"]
-        and brick.get("install_command") == "uv sync --extra compression --inexact"
-    ):
+    if not brick["available"] and (brick.get("install") or {}).get("extra") == "compression":
         # headroom-ai absent (the `compression` extra, or `--no-headroom`): a clean skip.
-        text = r.card("Compression").inner_text()
-        install = r.card("Compression").locator("details.b5b-install")  # B5b
         r.check(
-            "formateur" in text
-            and "uv sync" not in text
-            and install.count() == 1
-            and install.get_attribute("open") is None
-            and install.locator("code").text_content() == "uv sync --extra compression --inexact"
-            and "Pour l'installateur" in (install.locator("summary").text_content() or ""),
-            "headroom-ai absent : la carte dit une phrase simple, la commande dans le détail "
-            "« Pour l'installateur » replié, scénario sauté",
-            reason[:160],
+            r.card("Compression").locator(".brick-to-install").inner_text() == "À installer",
+            "headroom-ai absent : la ligne dit « À installer », sans ouvrir le tiroir",
         )
+        card = r.detail("Compression")
+        text = card.inner_text()
+        button = card.locator("button.install-button")  # S13
+        r.check(
+            "formateur" not in text
+            and "uv sync" not in text
+            and button.count() == 1
+            and button.inner_text() == "Installer (285 Mo)",
+            "S13, headroom-ai absent : « Installer (285 Mo) » dans le détail, aucune commande",
+            text[:200],
+        )
+        # The stack's uv is a double (`harness_lab_e2e.py`): a slow failure, nothing installed.
+        button.click()
+        close_brick(r.page)
+        row = r.card("Compression").locator(".brick-activity")
+        expect(row).to_contain_text("Installation en cours", timeout=5000)
+        r.check(True, "S13 : l'installation en cours se lit dans la ligne, tiroir fermé")
+        expect(row).to_contain_text("L'installation a échoué", timeout=20000)
+        card = r.detail("Compression")
+        shown = card.inner_text()
+        r.check(
+            "http://***@proxy.local:8080" in shown
+            and "S3cretProxy" not in r.page.content()
+            and card.locator("button.install-button").is_enabled()
+            and not r.bricks()["compression"]["available"],
+            "S13 : l'échec se lit, le mot de passe du proxy masqué, la brique reste grisée "
+            "et « Installer » reste offert",
+            shown[:300],
+        )
+        close_brick(r.page)
         seq = r.ev.mark()
         ended = r.send(question)
         r.check(
@@ -9221,12 +10641,13 @@ def s_compression(r: Run) -> None:
         30,
     )
     r.check(bool(ready), "brique Compression disponible (Headroom chargé)")
-    card = r.card("Compression")
+    card = r.detail("Compression")
     r.check(
         "300 caractères" in card.inner_text(),
         "carte Compression : ce qui est compressé et le seuil",
         card.inner_text()[:200],
     )
+    close_brick(r.page)
     chip = r.page.locator('#schema .arch-chip[data-component="compression.compressor"]')
     r.check(
         chip.locator("svg use[href$='#i-compress']").count() == 1
@@ -9289,7 +10710,8 @@ def s_compression(r: Run) -> None:
     # Story 33: the card's status line, the gap between two values of the last gauge.
     gauge = _last_gauge(r)
     gain = (gauge.get("uncompressed_used") or gauge.get("used", 0)) - gauge.get("used", 0)
-    line = r.card("Compression").locator("p.brick-status").inner_text()
+    line = r.detail("Compression").locator("p.brick-status").inner_text()
+    close_brick(r.page)
     found = re.search(r"Gain : (\d+)", line.replace("\u202f", "").replace("\xa0", ""))
     r.check(
         found is not None and gain > 0 and int(found.group(1)) == gain,
@@ -9391,7 +10813,7 @@ def _compression_compare(r: Run, *, headroom: bool) -> None:
     unchanged; a cloud variant says what leaves and what it costs and sends nothing before
     « Envoyer et comparer ». `headroom` false: the rules column is greyed with its reason."""
     r.page.set_viewport_size({"width": 1280, "height": 720})
-    card = r.card("Compression")
+    card = r.detail("Compression")
     before_calls = len(r.fake_calls())
     button = card.locator('button[data-action="compression-compare"]')
     # The card is drawn again while the turn's last events come in: `click` waits for a button
@@ -9414,7 +10836,7 @@ def _compression_compare(r: Run, *, headroom: bool) -> None:
         r.check(
             rules.get_attribute("data-state") == "unavailable"
             and rules.get_attribute("aria-disabled") == "true"
-            and "formateur" in rules.inner_text(),
+            and "Non installé sur ce poste" in rules.inner_text(),
             "Comparer : sans Headroom, la colonne des règles est grisée avec sa raison",
             rules.inner_text()[:200],
         )
@@ -9489,6 +10911,7 @@ def _compression_compare(r: Run, *, headroom: bool) -> None:
     r.shot("24b-compression-comparer")
     panel.get_by_role("button", name="Fermer la comparaison").click()
     expect(panel).to_have_count(0, timeout=5000)
+    close_brick(r.page)
 
 
 def s_busy_and_stop(r: Run) -> None:
@@ -9591,7 +11014,8 @@ def _connect_local_mcp(r: Run) -> None:
 
 def _reset_keeps_prep_and_folds(r: Run) -> None:
     """E043 and E047 (story 5 of the deferred leftovers), after « Réinitialiser »: the harness
-    preparation keeps the MCP connection seen before the turns; no option list stays open."""
+    preparation keeps the MCP connection seen before the turns; an option list folded by the
+    user is back as at launch (S17: unfolded, in the drawer)."""
     prep = r.page.locator("#orch-scroll .harness-prep")
     ok, _ = r.poll(lambda: prep.count() == 1 and "Glossaire HarnessLab" in prep.inner_text(), 5)
     r.check(
@@ -9599,13 +11023,10 @@ def _reset_keeps_prep_and_folds(r: Run) -> None:
         "E043 : après « Réinitialiser », la préparation du harnais garde la connexion MCP",
         prep.inner_text()[:200] if prep.count() else "aucune préparation",
     )
-    opened = r.page.locator("#bricks details.brick-options[open]")
-    folded, _ = r.poll(lambda: opened.count() == 0, 5)
-    r.check(
-        folded,
-        "E047 : « Réinitialiser » referme les listes d'options ouvertes",
-        f"{opened.count()} liste(s) ouverte(s)",
-    )
+    options = r.detail("Hooks").locator("details.brick-options")
+    back, _ = r.poll(lambda: options.get_attribute("open") is not None, 5)
+    r.check(back, "E047 : « Réinitialiser » rend la liste d'options comme au lancement, dépliée")
+    close_brick(r.page)
 
 
 def s_reload_and_reset(r: Run) -> None:
@@ -9615,8 +11036,17 @@ def s_reload_and_reset(r: Run) -> None:
     for _ in range(3):  # past turns: `session_state` « turn » then « idle » in the journal
         r.send("Bonjour")
     past_ids = [e["turn_id"] for e in r.ev.since(seq, "turn_started")]
+    # A turn's end comes before the session's `idle`: a reload in between disables rightly.
+    r.wait_idle()
     r.page.add_init_script(COMPOSER_FLIPS_JS)
+
+    def late_state(route: Any) -> None:
+        time.sleep(1)  # Z9: the page renders before it knows the state (a loaded computer)
+        route.continue_()
+
+    r.page.route("**/api/state", late_state)
     r.reload_app()
+    r.page.unroute("**/api/state")
     flips = r.page.evaluate("() => window.__composerFlips")
     r.check(
         True not in flips,
@@ -9638,11 +11068,14 @@ def s_reload_and_reset(r: Run) -> None:
         " return [Math.round(b.width), Math.round(b.height)]; })"
     )
     before = r.page.evaluate(measure)
-    r.open_options("Hooks")  # E047: an option list open before the reset
+    r.open_options("Hooks")  # E047: an option list folded by the user before the reset
+    r.detail("Hooks").locator("details.brick-options > summary").click()
+    close_brick(r.page)
     r.check(
-        r.card("Hooks").locator("details.brick-options").get_attribute("open") is not None,
-        "E047 : liste d'options des Hooks ouverte avant « Réinitialiser »",
+        r.detail("Hooks").locator("details.brick-options").get_attribute("open") is None,
+        "E047 : liste d'options des Hooks repliée, encore repliée au retour dans le tiroir",
     )
+    close_brick(r.page)
     seq = r.ev.mark()
     r.page.click("#reset-button")
     r.ev.wait("harness_reset", seq, timeout=10)
@@ -9943,6 +11376,14 @@ _VISIBLE_TEXTS_JS = """() => {
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     const text = n.data.trim();
+    // Named exception (Z7): /llm's stage 4 writes the text actually given to the witness, a
+    // French sentence in every language, declared `lang="fr"` when the page provides it.
+    if (n.parentElement.matches('#compare-prompt[lang="fr"]')) continue;
+    // /llm: the tokens of the one measured text (S5, S9) are data, French in every language
+    // (its translation is written under it, and is read here). The film's answer (`is-new`)
+    // stays read: it may be a text of the page (« blank »).
+    if (n.parentElement.closest(
+      '.llm-transfo-token:not(.is-new), .token-chip.is-example .llm-input-seg')) continue;
     if (text && n.parentElement.checkVisibility()) texts.push(['texte', text]);
   }
   for (const e of document.querySelectorAll('[title], [aria-label], [placeholder]')) {
@@ -10307,10 +11748,8 @@ def _content_language(r: Run, lang: str) -> None:
         f"« {title} » · « {guide[:80]} » · {prompts}",
     )
 
-    # The Tools brick's explanation, a <details> unfolded from its summary.
-    explain = page.locator("#explain-tools")
-    explain.locator("summary").click()
-    shown = _flat(explain.inner_text())
+    # The Tools brick's explanation, whole in its drawer.
+    shown = _flat(open_brick(page, "tools").locator(".brick-explain").inner_text())
     missing = [p[:60] for p in _paragraphs(brick, lang) if p not in shown]
     r.check(
         not missing,
@@ -10318,11 +11757,10 @@ def _content_language(r: Run, lang: str) -> None:
         f"absents : {missing}",
     )
     if lang == "de":
+        close_brick(page)  # the captures show the panes
         for width, height in ((1280, 720), (1600, 1000)):
             page.set_viewport_size({"width": width, "height": height})
             for projection in (False, True):
-                # The rebuild on projection restores the <details> open state by itself
-                # (`store.openBrickHelp`): no click needed here, unlike the old popover.
                 if projection:
                     _toggle_projection(page)
                 time.sleep(0.4)
@@ -10333,9 +11771,11 @@ def _content_language(r: Run, lang: str) -> None:
                 if projection:
                     _toggle_projection(page)
         page.set_viewport_size({"width": 1600, "height": 1000})
+        open_brick(page, "tools")
 
-    # No French value of the scope that differs from its translation.
+    # No French value of the scope that differs from its translation (the drawer's included).
     body = _flat(page.locator("body").inner_text())
+    close_brick(page)
     french_values = [
         french["title_text"],
         *french["brief"].values(),
@@ -10507,6 +11947,16 @@ def _goto_annex(r: Run, name: str) -> None:
 def _annex_page(r: Run, lang: str, name: str) -> None:
     _goto_annex(r, name)
     left = _annex_french_left(r, lang)
+    if name == "rag":
+        label = r.page.locator("#rag-eval-table-box").get_attribute("aria-label")
+        r.check(
+            label == {"en": "Table", "de": "Tabelle"}[lang],
+            f"{lang} : /rag, le tableau d'Évaluer est nommé dans la langue",
+            str(label),
+        )
+    if name == "llm":  # S4: the second sub-tab too
+        _lab_tab(r.page, "around")
+        left += _annex_french_left(r, lang)
     r.check(
         not left and _html_lang(r) == lang,
         f"{lang} : /{name} sans texte français du catalogue (ui.yaml, ateliers), "
@@ -10540,7 +11990,7 @@ def _annex_rag_turn(r: Run) -> None:
             30,
         )
         r.wait_idle()
-    card = r.card(brick)
+    card = r.detail(brick)
     build = card.get_by_role("button", name=rag_texts["build_label_text"])
     expect(build).to_be_visible(timeout=10_000)
     target = r.stack.data_dir / "rag_index.de.sqlite"
@@ -10558,6 +12008,7 @@ def _annex_rag_turn(r: Run) -> None:
         60,
     )
     r.check(target.is_file(), "de : la carte construit data/rag_index.de.sqlite", str(target))
+    close_brick(r.page)
     r.wait_idle()
     seq = r.ev.mark()
     ended = r.send(ANNEX_QUESTIONS[lang])
@@ -11144,7 +12595,7 @@ def s_local_server(r: Run) -> None:
     _goto_diagnostic(r)
     llama_row = _card(r, f"server:llama_server/{LLAMA_FILE}")
     expect(llama_row).to_be_visible(timeout=20_000)
-    _unfold(llama_row)
+    llama_row = _unfold(llama_row)
     text = llama_row.inner_text()
     r.check(
         f"llama-server · {address}" in text
@@ -11178,7 +12629,6 @@ def s_local_server(r: Run) -> None:
         "sa raison sur sa ligne, sans carte ni « Choisir »",
         ollama_row.inner_text().replace("\n", " · ") if ollama_row.count() else "absent",
     )
-    _unfold(llama_row)
     r.check("palier 2" not in page.inner_text("body"), "diagnostic : plus de « palier 2 »")
     # « Choisir » at the diagnostic: a hot switch from the cloud fake model, at the first
     # click (the page no longer rebuilds its rows while it replays the journal).
@@ -11192,7 +12642,7 @@ def s_local_server(r: Run) -> None:
     )
     expect(llama_row.locator(".model-card-head .state-pill")).to_have_text("Actif", timeout=10_000)
     r.check(
-        llama_row.get_by_role("button", name="Choisir").count() == 0
+        llama_row.get_by_role("button", name="Choisir ce modèle").count() == 0
         and "is-active" in (llama_row.get_attribute("class") or ""),
         "diagnostic : issue affichée, carte « Actif » à bordure épaisse, sans « Choisir »",
     )
@@ -11200,7 +12650,7 @@ def s_local_server(r: Run) -> None:
     # (the page reads `size_vram` only, whatever this machine's graphics card).
     gpu_row = _card(r, "server:ollama/faux-ollama-gpu:latest")
     expect(gpu_row).to_be_visible(timeout=20_000)
-    _unfold(gpu_row)
+    gpu_row = _unfold(gpu_row)
     gpu_text = gpu_row.inner_text().replace("\u202f", " ").replace("\u00a0", " ")
     r.check(
         "≈ 2,0 Go, dont 1,7 Go en mémoire vidéo, déjà en mémoire" in gpu_text,
@@ -11209,7 +12659,7 @@ def s_local_server(r: Run) -> None:
     )
     r.shot_element(
         "01e-diagnostic-memoire-video",
-        '.model-card[data-values~="server:ollama/faux-ollama-gpu:latest"]',
+        "#detail-drawer",
     )
 
     r.goto_app()
@@ -11521,6 +12971,7 @@ def _models_sort_and_filters(r: Run) -> None:
     filter with a free text, its count; no result, then « Réinitialiser les filtres »; the
     tools, reasoning and publisher filters, a card kept when one of its sources matches."""
     page = r.page
+    _close_detail(page)  # it covers the end of the filters
     cards = _api_cards(r)
     total = len(cards)
     page.select_option("#filter-sort", "size")
@@ -11614,13 +13065,20 @@ def _models_sort_and_filters(r: Run) -> None:
             f"manquantes {sorted(set(expected) - set(shown))[:4]}",
         )
         page.locator("#filters-reset").click()
-    # An unfolded card the filters hide folds.
-    _unfold(page.locator("#cloud-models .model-card").first)
+    # S19: the drawer goes through the cards the filters keep, in the order they are laid out.
     _hosting(r, "local")
+    kept = [c for g in _cards_shown(r) for c in g["cards"]]
+    page.locator("#candidates .model-card-head").first.click()
+    walked = []
+    for _ in range(len(kept) + 1):
+        walked.append(page.locator(".model-card-detail").get_attribute("data-card"))
+        page.keyboard.press("ArrowRight")
     r.check(
-        page.locator('.model-card-head[aria-expanded="true"]').count() == 0,
-        "filtres : une carte dépliée qui sort du filtre se replie",
+        len(kept) >= 2 and walked == [*kept, kept[-1]],
+        "S19 : Droite parcourt la liste filtrée, dans l'ordre affiché, et s'arrête au dernier",
+        f"{walked} · attendu {kept}",
     )
+    _close_detail(page)
     page.locator("#filters-reset").click()
 
 
@@ -11628,6 +13086,7 @@ def _models_window_then_network(r: Run) -> None:
     """German, at the width of the moment: « Sortieren nach : Fenster », then « Netzwerk »;
     the cloud cards only, by window in their group, the count right (AC of story 3)."""
     page = r.page
+    _close_detail(page)  # it covers the filters
     cards = _api_cards(r)
     network = sorted(c["id"] for c in cards if c["hosting"] == "network")
     page.select_option("#filter-sort", "window")
@@ -11812,6 +13271,22 @@ def _diagnostic_card_states(r: Run) -> None:
         "models": [active, broken, failed, *old_members, embed],
     }
     fake_group["cards"] = [card, lone, *old_cards, embed_card]
+    # S19: a file HarnessLab and Ollama can both run, one card.
+    duo_path = "C:/e2e/ollama/models/blobs/sha256-" + "ab" * 32
+    duo_file = {**base, "kind": "file", "ref": duo_path, "value": "file:e2e-duo", "name": "duo:4b"}
+    duo_file |= {"gguf_path": duo_path, "origin_text": "Fichier GGUF · dossier d'Ollama"}
+    duo_served = {**duo_file, "kind": "server", "ref": "ollama/duo:4b", "value": "server:e2e-duo"}
+    duo_served |= {"served_by_text": "Ollama", "origin_text": "Ollama · serveur local déjà lancé"}
+    duo_card = {
+        **card,
+        "id": "card:e2e-duo",
+        "name": "duo:4b",
+        "source_values": [duo_file["value"], duo_served["value"]],
+        "default_value": duo_file["value"],
+        "default_reason_text": "Conseillé : HarnessLab sait lire ce fichier.",
+    }
+    fake_group["models"] += [duo_file, duo_served]
+    fake_group["cards"].insert(2, duo_card)
     network = [g for g in real["models"]["groups"] if g["hosting"] == "network"]
     fake = {
         **real,
@@ -11888,17 +13363,18 @@ def _diagnostic_card_states(r: Run) -> None:
             "puce « 2 sources »",
             f"{pill.get_attribute('data-state')} · {pill.inner_text()}",
         )
-        both.locator(".model-card-head").click()
-        sources = both.locator(".card-source")
+        sources = _unfold(both).locator(".card-source")
         expect(sources).to_have_count(2, timeout=5_000)
         own = sources.locator(".state-pill").evaluate_all("ps => ps.map(p => p.dataset.state)")
         r.check(
             own == ["active", "incompatible"]
-            and sources.nth(1).locator("button").count() == 0
-            and "Incompatible simulé." in sources.nth(1).inner_text(),
-            "carte dépliée : chaque source son état, pas de « Choisir » sur l'incompatible",
+            and sources.nth(1).locator("input[type=radio]").is_disabled()
+            and "Incompatible simulé." in sources.nth(1).inner_text()
+            and page.locator("#detail-drawer [data-action=choose]").count() == 0,
+            "détail : chaque source son état ; l'incompatible ne se choisit pas, sa raison écrite",
             str(own),
         )
+        _close_detail(page)
         lone_card = page.locator('.model-card[data-card="card:e2e-panne"]')
         lone_pill = lone_card.locator(".model-card-head .state-pill")
         r.check(
@@ -11908,15 +13384,14 @@ def _diagnostic_card_states(r: Run) -> None:
             "dernier chargement en échec : carte « Erreur », fond inutilisable",
             lone_pill.inner_text(),
         )
-        lone_card.locator(".model-card-head").click()
-        expect(lone_card.locator(".model-card-detail")).to_be_visible(timeout=5_000)
+        lone_open = _unfold(lone_card)
         r.check(
-            "Panne simulée." in lone_card.inner_text()
-            and lone_card.get_by_role("button", name="Choisir ce modèle").count() == 1
-            and both.locator(".model-card-detail").count() == 0,
-            "carte « Erreur » dépliée : la cause et « Choisir ce modèle » pour réessayer ; "
-            "une seule carte dépliée",
+            "Panne simulée." in lone_open.inner_text()
+            and lone_open.get_by_role("button", name="Choisir ce modèle").count() == 1,
+            "carte « Erreur » ouverte : la cause et « Choisir ce modèle » pour réessayer",
         )
+        _close_detail(page)
+        _two_programs_shown(r, duo_path)
         panel = page.locator("#checks-panel")
         r.check(
             panel.get_attribute("open") is None  # F12: compact view, folded
@@ -11970,8 +13445,8 @@ def _diagnostic_card_states(r: Run) -> None:
             f"{names} · {section.locator('summary').inner_text()}",
         )
         r.check(
-            page.inner_text("#models-summary") == "2 modèles utilisables · 2 non utilisables",
-            "résumé : « 2 modèles utilisables · 2 non utilisables »",
+            page.inner_text("#models-summary") == "3 modèles utilisables · 2 non utilisables",
+            "résumé : « 3 modèles utilisables · 2 non utilisables »",
             page.inner_text("#models-summary"),
         )
         section.locator("summary").click()
@@ -12000,6 +13475,8 @@ def _diagnostic_card_states(r: Run) -> None:
             pointer.inner_text() if pointer.count() else "absente",
         )
         pointer.click()
+        # The tab follows `hashchange`, a task after the click.
+        expect(page.locator("#models-panel-llm")).to_be_hidden(timeout=5_000)
         r.check(
             page.locator("#models-tab-other").get_attribute("aria-selected") == "true"
             and page.locator("#models-panel-llm").is_hidden()
@@ -12018,6 +13495,97 @@ def _diagnostic_card_states(r: Run) -> None:
     finally:
         page.unroute("**/api/diagnostic")
         page.unroute("**/api/diagnostic/stream")
+
+
+_MODELS_FIT_JS = """() => {
+  const body = document.querySelector('.detail-drawer-body');
+  return {
+    tabs: [...document.querySelectorAll('#models-tabs [role=tab]')].every((tab) => {
+      const box = tab.getBoundingClientRect();
+      return box.top >= 0 && box.bottom <= innerHeight && box.right <= innerWidth;
+    }),
+    over: document.documentElement.scrollWidth - innerWidth,
+    drawerOver: body.scrollWidth - body.clientWidth,
+  };
+}"""
+
+
+def _two_programs_shown(r: Run, path: str) -> None:
+    """S19: one card for a file HarnessLab and Ollama can run; its detail offers both with the
+    difference, one « Choisir » that takes the picked one, the path folded; the pick and an open
+    fold survive a repaint."""
+    page = r.page
+    cards = page.locator(".model-card", has_text="duo:4b")
+    duo = _unfold(cards.first)
+    drawer = page.locator("#detail-drawer")
+    labels = drawer.locator(".card-source strong").all_inner_texts()
+    choose = drawer.locator("[data-action=choose]")
+    radios = drawer.locator(".card-source input[type=radio]")
+    text = drawer.inner_text()
+    r.check(
+        cards.count() == 1
+        and labels == ["Exécuté par HarnessLab", "Exécuté par Ollama"]
+        and "Exécuté par Ollama : HarnessLab reçoit surtout la réponse." in text
+        and "Conseillé : HarnessLab sait lire ce fichier." in text
+        and choose.count() == 1
+        and radios.nth(0).is_checked()
+        and choose.get_attribute("data-kind") == "file",
+        "S19 : un fichier aussi servi par Ollama, une carte, les deux programmes avec leur "
+        "différence, un seul « Choisir », HarnessLab d'office",
+        text.replace("\n", " · "),
+    )
+    where = drawer.locator("details.card-where")
+    r.check(
+        where.get_attribute("open") is None
+        and where.locator("summary").inner_text() == "Où est le fichier ?"
+        and path not in text
+        and where.locator(".card-path").text_content() == path,
+        "S19 : le chemin est replié sous « Où est le fichier ? »",
+    )
+    r.shot("44d-modeles-tiroir-programmes")
+    where.locator("summary").click()
+    radios.nth(1).check()
+    page.select_option("#filter-sort", "name")  # a repaint
+    r.check(
+        radios.nth(1).is_checked()
+        and choose.get_attribute("data-kind") == "server"
+        and choose.get_attribute("data-ref") == "ollama/duo:4b"
+        and where.get_attribute("open") is not None,
+        "S19 : « Exécuté par Ollama » coché, « Choisir » le prend ; le choix et le chemin "
+        "déplié survivent à un redessin",
+    )
+    page.select_option("#filter-sort", "")
+    # Light, dark, a phone's width, projection: nothing overflows, both tabs in the first screen.
+    seen = []
+    for width, height, theme in ((1280, 720, "light"), (1280, 720, "dark"), (390, 844, "light")):
+        page.set_viewport_size({"width": width, "height": height})
+        page.evaluate("(theme) => { document.documentElement.dataset.theme = theme; }", theme)
+        page.evaluate("() => scrollTo(0, 0)")
+        seen.append(page.evaluate(_MODELS_FIT_JS) | {"at": f"{width} {theme}"})
+        seen[-1]["contrast"] = _contrast_sweep(r, ["#detail-drawer", "#models-tabs"])[:3]
+        r.shot(f"44e-modeles-tiroir-{width}-{theme}")
+    page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
+    page.set_viewport_size({"width": 1280, "height": 720})
+    _close_detail(page)
+    _toggle_projection(page)
+    page.evaluate("() => scrollTo(0, 0)")
+    r.shot("44f-modeles-projection")
+    _unfold(duo.card)
+    page.evaluate("() => scrollTo(0, 0)")
+    seen.append(page.evaluate(_MODELS_FIT_JS) | {"at": "projection", "contrast": []})
+    r.shot("44g-modeles-tiroir-projection")
+    _close_detail(page)
+    _toggle_projection(page)
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    r.check(
+        all(
+            s["tabs"] and s["over"] <= 1 and s["drawerOver"] <= 1 and not s["contrast"]
+            for s in seen
+        ),
+        "S19 : clair, sombre, 390 px et projection : onglets sans défilement, ni la page ni le "
+        "tiroir ne débordent en largeur, contrastes AA",
+        str(seen),
+    )
 
 
 def _open_models_page(r: Run) -> None:
@@ -12191,10 +13759,11 @@ def s_cloud_catalog(r: Run) -> None:
         str([(g["label"], len(g["options"])) for g in filtered["groups"]]),
     )
     router.locator("input[type=search]").fill("")
-    expect(router.locator(".card-facts").last).to_contain_text("65 536 tokens", timeout=10_000)
+    capabilities = router.locator("section[data-key=capabilities]")
+    expect(capabilities).to_contain_text("65 536 tokens", timeout=10_000)
     r.check(
-        router.locator(".card-facts").last.inner_text().count("Éditeur") == 1
-        and "hébergeur" not in router.locator(".card-facts").last.inner_text().lower(),
+        capabilities.inner_text().count("Éditeur") == 1
+        and "hébergeur" not in capabilities.inner_text().lower(),
         "OpenRouter : « Éditeur » du modèle choisi, jamais « hébergeur »",
     )
     # What a list holds is text: a name with a tag stays a name.
@@ -12238,6 +13807,13 @@ def s_cloud_catalog(r: Run) -> None:
         "liste non lue faute de clé : « Tester » désactivé, avec sa raison",
     )
     field.fill(key)
+    page.locator("#filter-sort").select_option("name")  # S19: a repaint of the page
+    field.focus()
+    page.locator("#filter-sort").select_option("")
+    r.check(
+        field.input_value() == key,
+        "S19 : une clé en cours de saisie n'est pas perdue par un redessin de la page",
+    )
     catalog.get_by_role("button", name="Enregistrer la clé").click()
     expect(catalog.locator(".card-status")).to_contain_text(
         f"Clé enregistrée pour {CATALOG_PROVIDER}", timeout=20_000
@@ -12288,11 +13864,14 @@ def s_cloud_catalog(r: Run) -> None:
         "modèle hors « Recommandés » : réglages par défaut et prix inconnu annoncés sur la carte",
     )
     r.shot("01h-cartes-fournisseurs")
-    light = _contrast_sweep(r, ["#cloud-models"])
-    _pick_theme(page, "dark")
-    dark = _contrast_sweep(r, ["#cloud-models"])
+    swept = ["#cloud-models", "#detail-drawer"]
+    light = _contrast_sweep(r, swept)
+    page.evaluate("() => { document.documentElement.dataset.theme = 'dark'; }")
+    dark = _contrast_sweep(r, swept)
     r.shot("01f-cartes-fournisseurs-sombre")
+    _close_detail(page)  # it covers the bar's « Affichage »
     _pick_theme(page, "system")
+    _unfold(_provider_card(r, CATALOG_PROVIDER))
     r.check(
         not light and not dark,
         "cartes fournisseurs : contrastes WCAG AA, thème clair et thème sombre",
@@ -12303,7 +13882,29 @@ def s_cloud_catalog(r: Run) -> None:
     catalog.locator("select.provider-select").select_option(CATALOG_RECOMMENDED)
     test = catalog.get_by_role("button", name="Tester", exact=True)
     expect(test).to_be_enabled(timeout=10_000)
+    # S19: the test held in flight, the drawer closed: the card and a line of the page say it.
+    held: list[Any] = []
+    page.route("**/api/intentions/test_cloud_model", lambda route: held.append(route))
     test.click()
+    expect(catalog.locator(".state-pill").first).to_have_text("Test en cours…", timeout=5_000)
+    waiting = catalog.locator(".card-actions").inner_text()
+    _close_detail(page)
+    activity = page.locator("#models-activity")
+    r.check(
+        activity.is_visible()
+        and page.inner_text("#models-activity-text") == f"{CATALOG_PROVIDER} : Test en cours…"
+        and catalog.locator(".state-pill").first.inner_text() == "Test en cours…"
+        and "attendez sa fin" in waiting,
+        "S19 : tiroir fermé, le test en cours reste visible (carte et ligne en tête) ; "
+        "ouvert, la raison des boutons grisés est écrite",
+        f"{page.inner_text('#models-activity-text')} · {waiting}",
+    )
+    r.shot("01j-modeles-test-en-cours")
+    held[0].continue_()
+    page.unroute("**/api/intentions/test_cloud_model")
+    page.locator("#models-activity-open").click()
+    expect(page.locator("#detail-drawer-title")).to_have_text(CATALOG_PROVIDER)
+    expect(activity).to_be_hidden(timeout=5_000)
     expect(catalog.locator(".card-message.is-ok")).to_contain_text("Test réussi", timeout=30_000)
     r.check(True, "« Tester » réussit sur un modèle d'une liste (clé de la carte)")
 
@@ -12451,6 +14052,7 @@ def s_model_catalog(r: Run) -> None:
     # declared without a key, come in the table's order before.
     expected = [
         "Sur ce poste · Qwen (Alibaba)",
+        "Réseau · Qwen (Alibaba)",  # I15: Scaleway's Qwen preset
         "Réseau · Gemma (Google)",
         "Réseau · Gemini (Google)",
         "Réseau · Mistral (Mistral AI)",
@@ -12665,7 +14267,7 @@ def s_model_catalog(r: Run) -> None:
 
 
 # K3: the longest marker, the worst case for a card's line; the compact view writes its short
-# form, the whole sentence in its tooltip and in the card's label.
+# form, the whole sentence in its detail and in the card's label.
 _WEIGHT_OVER = "Trop lourd pour la mémoire réservée"
 _WEIGHT_WORDS = ("Léger", "Moyen", "Lourd", "Trop lourd")
 
@@ -12681,7 +14283,7 @@ _WEIGHT_MEASURE = """(value) => {
   const bar = mark.querySelector('.weight-bar');
   return {
     text: text.textContent,
-    title: mark.title,
+    title: card.querySelector('.model-card-head').getAttribute('aria-description'),
     label: card.querySelector('.model-card-head').getAttribute('aria-label'),
     whole: text.scrollWidth <= text.clientWidth + 1 && box(text).width > 0 && inside(text, mark),
     bar: box(bar).width > 0 && inside(bar, card),
@@ -12726,7 +14328,7 @@ def _weight_marker_shown(r: Run) -> None:
         and m["grows"] <= 0
         and m["clouds"] == 0,
         "K3 : la carte du faux llama-server porte son repère (« Léger », « Moyen », « Lourd » ou "
-        "« Trop lourd ») avec sa barre et son infobulle, sans grandir la carte compacte (CA9) ; "
+        "« Trop lourd ») avec sa barre, le calcul au résumé, carte compacte pas plus haute (CA9) ; "
         "aucune carte cloud n'en porte",
         str(m),
     )
@@ -12766,7 +14368,7 @@ def _weight_marker_shown(r: Run) -> None:
                 and m is not None
                 and m["compact"]
                 and m["text"] == "Trop lourd"
-                and m["title"] == "Environ 9,0 Go pour 8,0 Go réservés à HarnessLab"
+                and "Environ 9,0 Go pour 8,0 Go réservés à HarnessLab" in m["title"]
                 and _WEIGHT_OVER in (m["label"] or "")
                 and m["whole"]
                 and not m["bar"]  # a full bar would add nothing to « Trop lourd »
@@ -12774,8 +14376,8 @@ def _weight_marker_shown(r: Run) -> None:
                 and m["grows"] <= 0  # CA9
                 and m["clouds"] == 0,
                 f"K3 : vue compacte à {width} x {height}, « Trop lourd » écrit en entier dans sa "
-                f"carte, sans la grandir ; « {_WEIGHT_OVER} » dans son infobulle et l'intitulé "
-                "de la carte",
+                f"carte, sans la grandir ; « {_WEIGHT_OVER} » dans l'intitulé de la carte, le "
+                "calcul dans son résumé",
                 str(m),
             )
             if width == 1600:
@@ -13065,6 +14667,11 @@ def s_context_window(r: Run) -> None:
         r.send("Bonjour encore")
         r.ev.wait("context_window_state", seq, lambda p: p["read_tps"] is not None, 10)
         _window_panel(r)
+        r.check(
+            page.locator("#claude-cache").is_hidden()
+            and page.locator("#claude-cache-note").is_hidden(),
+            "modèle local : le cache de Claude n'apparaît pas dans « Fenêtre »",
+        )
         page.locator('#window-choices input[name="window-choice"][value="16384"]').check()
         row = page.locator('#window-choices .window-choice[data-window="16384"]')
         r.check(
@@ -13221,14 +14828,14 @@ def s_reasoning_locked(r: Run) -> None:
     try:
         _pick_model(r, f"RÉSEAU · Faux fournisseur R (e2e) · {REASONING_MODEL}")
         card = r.card("Raisonnement")
-        toggle = card.locator(".brick-head input.brick-toggle")
+        toggle = card.locator("input.brick-toggle")
         r.check(
             toggle.is_checked() and toggle.is_disabled(),
             "modèle qui raisonne toujours : interrupteur coché et désactivé",
         )
         r.check(card.locator(".brick-lock").is_visible(), "🔒 à côté de l'interrupteur")
-        status = card.locator("p.brick-status").inner_text()
-        r.check(status == "Imposé par ce modèle", "ligne d'état « Imposé par ce modèle »", status)
+        status = card.locator(".brick-lock").inner_text().strip()
+        r.check(status == "Imposé par ce modèle", "la ligne dit « Imposé par ce modèle »", status)
         r.shot_element("34-raisonnement-impose", '.pane[data-pane="bricks"]')
     finally:
         # Entry A back whatever happened: the scenarios after this one play on it.
@@ -13236,13 +14843,13 @@ def s_reasoning_locked(r: Run) -> None:
             r.goto_app()  # a clean page, whatever dialog a failure left open
             _pick_model(r, a_label)
     card = r.card("Raisonnement")
-    toggle = card.locator(".brick-head input.brick-toggle")
-    status = card.locator("p.brick-status").inner_text()
+    toggle = card.locator("input.brick-toggle")
+    status = card.inner_text()
     # Entry A does not reason: the card is no longer locked, it says it is off or unavailable.
     r.check(
         not toggle.is_checked()
         and card.locator(".brick-lock").count() == 0
-        and status != "Imposé par ce modèle",
+        and "Imposé par ce modèle" not in status,
         "retour à l'entrée A : plus de verrou ni de « Imposé par ce modèle »",
         status,
     )
@@ -13586,7 +15193,7 @@ def _gemini_footprint(r: Run, calls: list[dict]) -> None:
 def _local_footprint(r: Run, calls: list[dict]) -> None:
     """GreenOps: the fake llama-server runs in another process: CodeCarbon on the whole
     machine, « poste entier » in the tooltip; without the `greenops` extra, « indisponible »
-    and the command that installs it."""
+    and « Installer » beside it."""
     # `--no-greenops`: HarnessLab plays the extra absent (`harness_lab_e2e.py`).
     installed = (
         os.environ.get("HARNESS_LAB_E2E_NO_GREENOPS") != "1"
@@ -13635,12 +15242,18 @@ def _local_footprint(r: Run, calls: list[dict]) -> None:
         r.check(
             bool(calls)
             and all("energy_wh_min" not in c for c in calls)
-            and all("formateur" in n and "uv sync" not in n for n in notes)
+            and all("pas installé" in n and "uv sync" not in n for n in notes)
             and text == "Empreinte estimée : indisponible"
-            and "formateur" in title
+            and "pas installé" in title
             and "uv sync" not in title,
             "GreenOps sans l'extra : empreinte locale « indisponible », phrase simple en infobulle",
             f"{text} · {title[:160]}",
+        )
+        buttons = r.page.locator(".footprint-install button.install-button")  # S13
+        r.check(
+            buttons.count() >= 1 and buttons.first.text_content() == "Installer (150 Mo)",
+            "S13 : « Installer (150 Mo) » à côté de l'empreinte manquante",
+            str(buttons.count()),
         )
 
 
@@ -13657,7 +15270,7 @@ def s_gemini_shape(r: Run) -> None:
         r.check(active.get("ref") == GEMINI_ENTRY_ID, "faux Gemini actif", str(active.get("ref")))
         r.set_brick("Raisonnement", False)
         card = r.card("Raisonnement")
-        toggle = card.locator(".brick-head input.brick-toggle")
+        toggle = card.locator("input.brick-toggle")
         r.check(
             not toggle.is_disabled() and card.locator(".brick-lock").count() == 0,
             "faux Gemini : carte Raisonnement réglable, sans verrou",
@@ -13784,6 +15397,196 @@ def s_priced_estimate(r: Run) -> None:
         (r.state().get("active_model") or {}).get("ref") == MODEL_ENTRY_ID,
         "retour à l'entrée A",
     )
+    _corrected_price(r)
+
+
+_PRICE_FIT_JS = """() => {
+  const box = document.querySelector('#g3-price-alerts');
+  const wide = [...box.querySelectorAll('*')].filter(e => e.offsetParent !== null
+    && e.getBoundingClientRect().right > box.getBoundingClientRect().right + 1);
+  return {page: document.documentElement.scrollWidth - innerWidth, wide: wide.length,
+          title: box.querySelector('summary').textContent,
+          intro: document.querySelector('#price-intro').textContent};
+}"""
+
+
+def _price_row(page: Page, entry_id: str) -> Any:
+    """The row of a model, among the prices to check again or the corrected ones."""
+    return page.locator(f'#g3-price-alerts li[data-key="price:{entry_id}"]')
+
+
+def _corrected_price(r: Run) -> None:
+    """S21: « Prix à revérifier »: why, the provider's page, a refused entry, a corrected price
+    used by the next turn, a price confirmed."""
+    page = r.page
+    r.goto_app()
+    r.launch("bare_llm")  # an empty conversation: the language may change
+    box, row = page.locator("#g3-price-alerts"), _price_row(page, PRICED_ENTRY_ID)
+    seen = []
+    try:
+        for lang in ("en", "de", "fr"):
+            r.api("POST", "/api/intentions/language", {"language": lang})
+            _goto_diagnostic(r)
+            box.locator("#g3-price-alerts-title").click()
+            row.locator('[data-price-action="correct"]').click()
+            seen.append(page.evaluate(_PRICE_FIT_JS) | {"at": lang})
+            r.shot(f"44h-modeles-prix-{lang}")
+        for width, height, theme in ((1280, 720, "dark"), (390, 844, "light"), (390, 844, "dark")):
+            page.set_viewport_size({"width": width, "height": height})
+            page.evaluate("(theme) => { document.documentElement.dataset.theme = theme; }", theme)
+            seen.append(page.evaluate(_PRICE_FIT_JS) | {"at": f"{width} {theme}"})
+            seen[-1]["contrast"] = _contrast_sweep(r, ["#g3-price-alerts"])[:3]
+            r.shot(f"44h-modeles-prix-{width}-{theme}")
+        page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
+        page.set_viewport_size({"width": 1280, "height": 720})
+        _toggle_projection(page)
+        seen.append(page.evaluate(_PRICE_FIT_JS) | {"at": "projection"})
+        r.shot("44h-modeles-prix-projection")
+        _toggle_projection(page)
+    finally:
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        r.api("POST", "/api/intentions/language", {"language": "fr"})
+    r.check(
+        all(s["page"] <= 1 and not s["wide"] and not s.get("contrast") for s in seen)
+        and len({s["intro"] for s in seen}) == 3
+        and "il y a plus de 60 jours" in seen[2]["intro"],
+        "S21 : l'encadré dit pourquoi, en trois langues ; clair, sombre, 390 px et projection sans "
+        "débordement, contrastes AA",
+        str(seen),
+    )
+    link = _price_row(page, "gemini").get_by_role("link")
+    r.check(
+        link.get_attribute("href") == "https://aistudio.google.com/docs/pricing"
+        and link.get_attribute("target") == "_blank"
+        and row.get_by_role("link").count() == 0,
+        "S21 : « Ouvrir la page de tarifs » de Google ; sans adresse déclarée, pas de bouton",
+    )
+    price_in, price_out = row.locator("input[name=input]"), row.locator("input[name=output]")
+    r.check(
+        price_in.input_value() == "0,15"
+        and row.locator(".price-unit").first.inner_text() == "$ par million de tokens",
+        "S21 : le prix en vigueur est proposé, devise et unité à côté du champ",
+        price_in.input_value(),
+    )
+    for typed, reason in (("-1", "est négatif"), ("", "est vide")):
+        price_in.fill(typed)
+        price_in.press("Enter")
+        expect(row.locator(".price-error")).to_contain_text(reason, timeout=10_000)
+    saved = json.loads((r.stack.data_dir / "settings.json").read_text(encoding="utf-8"))
+    r.check(
+        "0,15 $ / 0,60 $" in row.inner_text() and "cloud_prices" not in saved,
+        "S21 : une saisie négative ou vide est refusée avec sa raison, l'ancien prix reste",
+        row.inner_text().replace("\n", " · "),
+    )
+    price_in.fill("1,5")
+    price_out.fill("6")
+    page.select_option("#filter-sort", "name")  # a repaint
+    page.select_option("#filter-sort", "")
+    r.check(
+        (price_in.input_value(), price_out.input_value()) == ("1,5", "6"),
+        "S21 : les prix tapés survivent à un redessin",
+    )
+    title = box.locator("#g3-price-alerts-title").inner_text()
+    price_out.press("Enter")
+    ask = row.locator(".price-confirm")
+    expect(ask).to_contain_text("Entrée : 0,15 $ → 1,50 $", timeout=10_000)
+    saved = json.loads((r.stack.data_dir / "settings.json").read_text(encoding="utf-8"))
+    r.check(
+        "Sortie : 0,60 $ → 6,00 $" in ask.inner_text()
+        and "cloud_prices" not in saved
+        and page.evaluate("() => document.activeElement.dataset.priceAction") == "confirm",
+        "S21 : un prix dix fois plus haut attend une confirmation, ancien et nouveau montrés",
+        ask.inner_text().replace("\n", " · "),
+    )
+    r.shot("44h-modeles-prix-confirmation")
+    price_out.press("End")
+    price_out.press("Backspace")
+    expect(ask).to_have_count(0)  # another text: nothing left to confirm
+    r.check(
+        (price_in.input_value(), price_out.input_value()) == ("1,5", ""),
+        "S21 : modifier la saisie retire la demande, le texte tapé reste",
+    )
+    price_out.fill("6")
+    price_out.press("Enter")
+    ask.locator('[data-price-action="confirm"]').click()
+    expect(page.locator("#price-status")).to_contain_text("prix corrigé", timeout=10_000)
+    due = int(re.search(r"\d+", title).group())
+    expect(box.locator("#g3-price-alerts-title")).to_have_text(f"Prix à revérifier ({due - 1})")
+    corrected = page.locator("#price-corrected")
+    expect(corrected.locator("summary")).to_have_text("Prix corrigés sur ce poste (1)")
+    r.check(corrected.get_attribute("open") is None, "S21 : la liste des prix corrigés est repliée")
+    corrected.locator("summary").click()
+    r.check(
+        "1,50 $ / 6,00 $" in row.inner_text()
+        and row.locator('[data-price-action="same"]').count() == 0,
+        "S21 : le prix corrigé quitte le compte, et reste corrigeable",
+        row.inner_text().replace("\n", " · "),
+    )
+    r.goto_app()
+    try:
+        _pick_model(r, PRICED_LABEL)
+        seq = r.ev.mark()
+        r.send("Bonjour")
+        (call,) = [e["payload"] for e in r.ev.since(seq, "model_call_ended")]
+        expected = (call["prompt_tokens"] * 1.5 / 1e6, call["output_tokens"] * 6 / 1e6)
+        r.check(
+            abs(call["cost_in_usd"] - expected[0]) < 1e-12
+            and abs(call["cost_out_usd"] - expected[1]) < 1e-12,
+            "S21 : le tour suivant est compté au prix corrigé",
+            f"{call['cost_in_usd']} · {call['cost_out_usd']} · {expected}",
+        )
+    finally:
+        if (r.state().get("active_model") or {}).get("ref") != MODEL_ENTRY_ID:
+            r.goto_app()
+            _pick_model(r, A_LABEL)
+    _goto_diagnostic(r)
+    box.locator("#g3-price-alerts-title").click()
+    page.locator("#price-corrected-title").click()
+    r.check(
+        "1,50 $ / 6,00 $" in row.inner_text(), "S21 : page rechargée, le prix corrigé reste listé"
+    )
+    r.shot("44h-modeles-prix-corriges")
+    row.locator('[data-price-action="shipped"]').click()
+    expect(page.locator("#price-status")).to_contain_text("prix livré repris", timeout=10_000)
+    expect(page.locator("#price-corrected")).to_be_hidden()
+    expect(row).to_contain_text("0,15 $ / 0,60 $")  # its old reading: to check again
+    row.locator('[data-price-action="same"]').click()
+    expect(page.locator("#price-status")).to_contain_text("prix confirmé", timeout=10_000)
+    expect(row).to_have_count(0)
+    _price_row(page, "gemini").locator('[data-price-action="same"]').click()
+    expect(page.locator("#price-status")).to_contain_text("prix confirmé", timeout=10_000)
+    expect(_price_row(page, "gemini")).to_have_count(0)
+    _goto_diagnostic(r)
+    r.check(
+        _price_row(page, "gemini").count() == 0 and row.count() == 0,
+        "S21 : « Le prix n'a pas changé » : le modèle a quitté la liste, page rechargée",
+    )
+
+    # Z4: one price corrected, no other left to check (the answer is filtered: the E2E prices
+    # are all old), then put back: the title says so, not « (0) ».
+    def no_alert(route: Any) -> None:
+        response = route.fetch()
+        body = response.json()
+        body["cloud"] |= {"price_alerts": [], "price_notes": []}
+        route.fulfill(response=response, json=body)
+
+    typed = {"id": PRICED_ENTRY_ID, "prices": {"input": "0,16", "output": "0,60"}}
+    r.api("POST", "/api/intentions/cloud_price", typed)
+    page.route("**/api/diagnostic", no_alert)
+    try:
+        _goto_diagnostic(r)
+        box.locator("#g3-price-alerts-title").click()
+        row.locator('[data-price-action="shipped"]').click()
+        expect(page.locator("#price-status")).to_contain_text("prix livré repris", timeout=10_000)
+        expect(page.locator("#price-corrected")).to_be_hidden()
+        title = box.locator("#g3-price-alerts-title").inner_text()
+        r.check(
+            title == "Aucun prix à revérifier",
+            "Z4 : après le dernier retour au prix livré, le titre n'affiche pas « (0) »",
+            title,
+        )
+    finally:
+        page.unroute("**/api/diagnostic")
 
 
 # ---------- story 29: the « LLM nu » screen ----------
@@ -13809,6 +15612,372 @@ def _goto_lab(r: Run) -> None:
     """The « LLM nu » page, once it has read `/api/llm_lab`."""
     r.page.goto(f"{r.stack.app_url}/llm")
     expect(r.page.locator("body[data-lab-ready]")).to_be_attached(timeout=10_000)
+
+
+def _lab_tab(page: Any, tab: str) -> None:
+    """S4: the sub-tab « inside » (stages 1 to 4) or « around » (sections A to D), shown."""
+    page.click(f"#llm-tab-{tab}")
+    expect(page.locator(f"#llm-panel-{tab}")).to_be_visible(timeout=5000)
+
+
+def _lab_shown(page: Any) -> list[str]:
+    """S4: the sections of the page really shown, in order."""
+    return page.evaluate(
+        "() => [...document.querySelectorAll('main section[id^=stage-], main section[id^=sec-]')]"
+        ".filter(e => e.offsetParent !== null).map(e => e.id)"
+    )
+
+
+def _lab_sub_tabs(r: Run) -> None:
+    """S4: « Dans le modèle » first; the second sub-tab by keyboard, its address, the way
+    back by it; a section's link opens its sub-tab."""
+    page = r.page
+    inside = ["stage-input", "stage-transfo", "stage-output", "sec-generation"]
+    around = ["sec-loading", "sec-reading", "sec-reasoning", "sec-structured"]
+    r.check(
+        page.locator("#llm-tab-inside").get_attribute("aria-selected") == "true"
+        and _lab_shown(page) == inside,
+        "/llm : « Dans le modèle » actif, ses quatre étapes seules visibles",
+        str(_lab_shown(page)),
+    )
+    page.locator("#llm-tab-inside").focus()
+    page.keyboard.press("ArrowRight")
+    r.check(
+        _active_id(page) == "llm-tab-around"
+        and _lab_shown(page) == around
+        and page.url.endswith("/llm#autour-du-modele"),
+        "flèche droite : « Autour du modèle », A à D, l'adresse le dit",
+        f"{_active_id(page)} · {_lab_shown(page)} · {page.url}",
+    )
+    page.reload()
+    expect(page.locator("body[data-lab-ready]")).to_be_attached(timeout=10_000)
+    r.check(_lab_shown(page) == around, "rechargée, l'adresse rouvre « Autour du modèle »")
+    page.goto(f"{r.stack.app_url}/llm#stage-output")
+    expect(page.locator("#llm-panel-inside")).to_be_visible(timeout=5000)
+    page.evaluate("location.hash = '#sec-reading'")
+    expect(page.locator("#sec-reading")).to_be_visible(timeout=5000)
+    r.check(_lab_shown(page) == around, "le lien d'une section ouvre son sous-onglet")
+    _goto_lab(r)
+
+
+def _file_load(route) -> None:  # noqa: ANN001
+    """S7: `/api/llm_lab` with a file's load as the last one, its durations fixed."""
+    response = route.fetch()
+    body = response.json()
+    model = {"id": "e2e", "label": "Modèle en fichier (e2e)", "hosting": "local", "kind": "file"}
+
+    def event(kind: str, payload: dict[str, Any]) -> dict[str, Any]:
+        return {"kind": kind, "ts": "2026-12-29T10:00:00+00:00", "payload": payload}
+
+    body["last_load"] = [
+        event("model_load_started", {"model": model, "phase_label": "Chargement (e2e)"}),
+        *(
+            event(
+                "model_load_step",
+                {"step": step, "label_text": step, "duration_ms": ms, "elapsed_ms": ms},
+            )
+            for step, ms in (("release", 10), ("check", 5), ("engine", 1200), ("ready", 0))
+        ),
+        event("model_load_ended", {"model": model, "status": "ok", "duration_ms": 1300}),
+    ]
+    route.fulfill(response=response, json=body)
+
+
+def _lab_reasoning_mode(mode: str, why: str) -> Any:
+    """`/api/llm_lab` as for a model that reasons in `mode`. One argument only: Playwright
+    would pass the request as a second one."""
+
+    def patched(route: Any) -> None:
+        body = route.fetch().json()
+        body["reasoning"] = body["reasoning"] | {"mode": mode, "reason_text": why}
+        route.fulfill(json=body)
+
+    return patched
+
+
+def _lab_failed_before_start(r: Run) -> None:
+    """Z7: a request that fails before `llm_generation_started` (here refused) leaves no
+    previous answer nor reflection under its error; the next one shows its own."""
+    page = r.page
+    _lab_tab(page, "around")
+    body = page.locator("#reading-body")
+    r.check(body.is_visible(), "partie B : la réponse précédente est affichée")
+    page.route(
+        "**/api/intentions/llm_generate",
+        lambda route: route.fulfill(status=409, json={"detail": "Refus de test."}),
+    )
+    try:
+        page.click("#generate-button")
+        expect(page.locator("#generate-status")).to_have_text("Refus de test.")
+        r.check(
+            body.is_hidden()
+            and page.locator("#reading-answer").is_hidden()
+            and page.locator("#reading-thinking").is_hidden(),
+            "partie B : sous l'erreur, ni réponse ni réflexion de la génération précédente",
+        )
+    finally:
+        page.unroute("**/api/intentions/llm_generate")
+    page.click("#generate-button")
+    expect(page.locator("#generate-status")).to_contain_text("Réponse terminée", timeout=30_000)
+    r.check(body.is_visible(), "partie B : la demande suivante affiche sa réponse")
+    _lab_window_labels_narrow(r)
+    _lab_tab(page, "inside")
+
+
+def _lab_window_labels_narrow(r: Run) -> None:
+    """Z7: at 390 px in projection, the reserve's German label stays inside its box (the
+    label written here, the page restored after)."""
+    page = r.page
+    word = _content("de", "llm_lab.yaml")["window"]["reserve_text"].format(reserve="512")
+    label = page.locator("#window-reserve-label")
+    before = label.text_content()
+    page.set_viewport_size({"width": 390, "height": 844})
+    try:
+        page.evaluate("document.documentElement.classList.add('projection')")
+        over = label.evaluate(
+            """(node, word) => { node.textContent = word;
+              const range = document.createRange(); range.selectNodeContents(node);
+              return Math.round(range.getBoundingClientRect().right
+                - node.parentElement.getBoundingClientRect().right); }""",
+            word,
+        )
+        r.check(over <= 0, "390 px, projection : « Ausgabereserve » ne déborde pas", f"{over} px")
+    finally:
+        label.evaluate("(node, text) => { node.textContent = text; }", before)
+        page.evaluate("document.documentElement.classList.remove('projection')")
+        page.set_viewport_size({"width": 1600, "height": 1000})
+
+
+def _lab_refusing_sampling(route: Route) -> None:
+    """`/api/llm_lab` as for a model that sends no setting while it reasons."""
+    body = route.fetch().json()
+    body["reasoning"] = body["reasoning"] | {"refuses_sampling": True}
+    route.fulfill(json=body)
+
+
+def _lab_compare(r: Run) -> None:
+    """S8: part C on the fake llama-server (Qwen3.5's template): one click, the question
+    without thinking then with it; stage 4 and part B untouched, nothing in a second tab,
+    « Arrêter » between the two, one column under the other at 390 px; greyed, with why, for
+    a model that always or never reasons."""
+    page = r.page
+    _lab_tab(page, "around")
+    button = page.locator("#twice-button")
+    r.check(
+        button.get_attribute("aria-disabled") is None and page.locator("#twice-body").is_hidden(),
+        "raisonnement : bouton actif (gabarit Qwen3.5), aucune colonne avant le clic",
+    )
+    page.fill("#reading-prompt", "Combien font 2 et 2 ? <b>gras</b>")
+    before = [page.inner_text(f"#compare-{x} .compare-lane-text") for x in ("a", "b")]
+    part_b = page.locator("#reading-answer").text_content()
+    other = page.context.browser.new_page()  # a second page on the same server
+    try:
+        other.goto(f"{r.stack.app_url}/llm")
+        expect(other.locator("body[data-lab-ready]")).to_be_attached(timeout=10_000)
+        seq = r.ev.mark()
+        button.click()
+        expect(page.locator("#twice-status")).to_have_text(
+            "Les deux réponses sont là.", timeout=30_000
+        )
+        started = [e["payload"] for e in r.ev.since(seq, "llm_generation_started")]
+        columns = {
+            x: (
+                page.locator(f"#twice-{x} .twice-thought").text_content(),
+                page.locator(f"#twice-{x} .twice-answer").text_content(),
+                _plain(page.inner_text(f"#twice-{x} .twice-figures")),
+                page.inner_text(f"#twice-{x} .twice-sampling"),
+            )
+            for x in ("a", "b")
+        }
+        a, b = columns["a"], columns["b"]
+        r.check(
+            [s["reasoning"] for s in started] == [False, True]
+            and a[0] == ""
+            and page.locator("#twice-a .twice-thinking").is_hidden()
+            and "Je réfléchis." in b[0]
+            and "Réponse du faux llama-server" in a[1]
+            and "Réponse du faux llama-server" in b[1]
+            and "Réflexion : aucune reçue" in a[2]
+            and "Durée" in a[2]
+            and b[1].startswith("Réponse")  # no blank lines left above it
+            and "fragments" in b[2]  # a served model counts the stream's pieces
+            and a[3] == b[3],
+            "raisonnement : à gauche aucune réflexion, à droite la réflexion puis la réponse,"
+            " tokens, durée, mêmes réglages",
+            str(columns),
+        )
+        r.check(
+            "<b>gras</b>" in page.inner_text("#twice-question")
+            and page.locator("#twice-question b").count() == 0,
+            "raisonnement : la question posée est écrite en texte",
+        )
+        r.check(
+            before == [page.inner_text(f"#compare-{x} .compare-lane-text") for x in ("a", "b")]
+            and part_b == page.locator("#reading-answer").text_content()
+            and other.locator("#twice-body").is_hidden()
+            and before
+            == [other.inner_text(f"#compare-{x} .compare-lane-text") for x in ("a", "b")],
+            "raisonnement : ni l'étape 4, ni la partie B, ni un second onglet ne la reçoivent",
+        )
+    finally:
+        other.close()
+    r.shot("54-llm-nu-raisonnement-sans-puis-avec", full_page=True)
+    page.set_viewport_size({"width": 390, "height": 844})
+    time.sleep(0.3)
+    boxes = [page.locator(f"#twice-{x}").bounding_box() for x in ("a", "b")]
+    over = page.evaluate(
+        "document.documentElement.scrollWidth - document.documentElement.clientWidth"
+    )
+    r.shot("54-llm-nu-raisonnement-390", full_page=True)
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    r.check(
+        boxes[0]["y"] + boxes[0]["height"] <= boxes[1]["y"] and over <= 0,
+        "à 390 px, les deux colonnes l'une sous l'autre, sans débordement",
+        f"débordement {over}",
+    )
+    page.reload()
+    expect(page.locator("body[data-lab-ready]")).to_be_attached(timeout=10_000)
+    _lab_tab(page, "around")
+    r.check(page.locator("#twice-body").is_hidden(), "raisonnement : rien après un rechargement")
+    # « Arrêter » during the first answer: the second is said not to have happened.
+    page.fill("#reading-prompt", "[réfléchis longtemps] Raconte.")
+    seq = r.ev.mark()
+    button.click()
+    r.ev.wait("llm_token", seq, timeout=20)
+    page.click("#twice-stop-button")
+    expect(page.locator("#twice-status")).to_have_text("Comparaison arrêtée.", timeout=30_000)
+    state_b = page.inner_text("#twice-b .twice-state")
+    r.check(
+        len(r.ev.since(seq, "llm_generation_started")) == 1
+        and state_b == "La seconde réponse n'a pas eu lieu."
+        and page.inner_text("#twice-b .twice-figures") == ""
+        and button.get_attribute("aria-disabled") is None,
+        "raisonnement : arrêt entre les deux, la première reste, la seconde n'a pas eu lieu",
+        state_b,
+    )
+    clause = "le gabarit n'a pas de variable de raisonnement"
+    for mode, reason, why in (
+        ("never", clause, f"Comparaison indisponible avec ce modèle : {clause}."),
+        ("always", "raisonne à chaque réponse", "Toujours :"),
+    ):
+        page.route("**/api/llm_lab", _lab_reasoning_mode(mode, reason))
+        try:
+            page.reload()
+            expect(page.locator("body[data-lab-ready]")).to_be_attached(timeout=10_000)
+            _lab_tab(page, "around")
+            said = page.inner_text("#reasoning-reason")
+            r.check(
+                button.get_attribute("aria-disabled") == "true"
+                and said.startswith(why)
+                and "reasoning-reason" in (button.get_attribute("aria-describedby") or ""),
+                f"raisonnement ({mode}) : bouton grisé, la raison écrite à côté",
+                said,
+            )
+        finally:
+            page.unroute("**/api/llm_lab")
+    refused = page.locator("#reasoning-refused")  # Z7
+    r.check(refused.is_hidden(), "raisonnement : pas de phrase sur les refus, modèle local")
+    page.route("**/api/llm_lab", _lab_refusing_sampling)
+    try:
+        page.reload()
+        expect(page.locator("body[data-lab-ready]")).to_be_attached(timeout=10_000)
+        _lab_tab(page, "around")
+        r.check(
+            refused.is_visible() and refused.inner_text().startswith("Certains fournisseurs"),
+            "raisonnement : la phrase sur les refus pour un modèle qui n'envoie aucun réglage",
+        )
+    finally:
+        page.unroute("**/api/llm_lab")
+    # Part B's field follows the Entrée again for what comes next.
+    page.evaluate("localStorage.removeItem('harness_lab.llm.reading_prompt')")
+    page.reload()
+    expect(page.locator("body[data-lab-ready]")).to_be_attached(timeout=10_000)
+    _lab_tab(page, "inside")
+
+
+def _lab_around(r: Run) -> None:
+    """S7: part A's blocks, left to right then top to bottom at 390 px; part B's own text,
+    never overwritten once changed, kept across a reload, its problems said beside it."""
+    page = r.page
+    page.route("**/api/llm_lab", _file_load)
+    try:
+        page.reload()
+        expect(page.locator("body[data-lab-ready]")).to_be_attached(timeout=10_000)
+        _lab_tab(page, "around")
+        blocks = page.locator("#loading-blocks .load-block")
+        expect(blocks).to_have_count(4, timeout=5000)
+        wide = [blocks.nth(i).bounding_box() for i in range(4)]
+        times = [_plain(t) for t in page.locator(".load-block-time").all_inner_texts()]
+        together = _plain(page.inner_text("#loading-together"))
+        r.check(
+            all(
+                a["x"] < b["x"] and abs(a["y"] - b["y"]) < 1
+                for a, b in zip(wide, wide[1:], strict=False)
+            )
+            and page.locator("#loading-blocks .load-block-arrow[aria-hidden=true]").count() == 3
+            and times == ["durée commune"] * 3 + ["en tout : 1,3 s"]
+            and "1,2 s" in together
+            and page.locator("#loading-detail").get_attribute("open") is None,
+            "chargement d'un fichier : quatre blocs de gauche à droite, trois flèches, durées"
+            " mesurées seulement",
+            f"{times} · {together}",
+        )
+        page.set_viewport_size({"width": 390, "height": 844})
+        time.sleep(0.3)
+        tall = [blocks.nth(i).bounding_box() for i in range(4)]
+        over = page.evaluate(
+            "document.documentElement.scrollWidth - document.documentElement.clientWidth"
+        )
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        r.check(
+            all(a["y"] + a["height"] <= b["y"] for a, b in zip(tall, tall[1:], strict=False))
+            and over <= 0,
+            "à 390 px les blocs vont de haut en bas, sans débordement",
+            f"débordement {over}",
+        )
+    finally:
+        page.unroute("**/api/llm_lab")
+
+    page.reload()
+    expect(page.locator("body[data-lab-ready]")).to_be_attached(timeout=10_000)
+    field = page.locator("#reading-prompt")
+    restore = page.locator("#reading-restore")
+    _lab_tab(page, "inside")
+    page.fill("#llm-prompt", "Texte de l'Entrée")
+    _lab_tab(page, "around")
+    followed = field.input_value() == "Texte de l'Entrée" and restore.is_hidden()
+    field.fill("Mon <b>prompt</b>")
+    _lab_tab(page, "inside")
+    page.fill("#llm-prompt", "Autre texte")
+    page.reload()
+    expect(page.locator("body[data-lab-ready]")).to_be_attached(timeout=10_000)
+    _lab_tab(page, "around")
+    kept = field.input_value()
+    r.check(
+        followed and kept == "Mon <b>prompt</b>" and restore.is_visible(),
+        "partie B : le texte suit l'Entrée, puis, modifié, reste après rechargement",
+        kept,
+    )
+    seq = r.ev.mark()
+    problems = []
+    for value in ("", "a" * 2001):
+        field.fill(value)
+        page.click("#generate-button")
+        problems.append(_plain(page.inner_text("#reading-problem")))
+    page.wait_for_timeout(500)
+    r.check(
+        problems == ["Écrivez un texte à envoyer.", "Texte trop long : 2 000 caractères au plus."]
+        and not r.ev.since(seq, "llm_generation_started"),
+        "partie B : texte vide ou trop long dit près du champ, rien d'envoyé",
+        str(problems),
+    )
+    restore.click()
+    r.check(
+        field.input_value() == page.input_value("#llm-prompt") and restore.is_hidden(),
+        "partie B : « Reprendre le texte de l'Entrée » le remet à la suite",
+        field.input_value(),
+    )
+    _lab_tab(page, "inside")
 
 
 def _lab_full(page: Any) -> None:
@@ -13837,6 +16006,249 @@ def _plain(text: str) -> str:
     return text.replace("\u202f", " ").replace("\u00a0", " ")
 
 
+def _api_tokenize(r: Run, text: str) -> dict[str, Any]:
+    """`llm_tokenize` on the active model, asked of the session (the page cuts with the
+    witness only, S5)."""
+    seq = r.ev.mark()
+    r.api("POST", "/api/intentions/llm_tokenize", {"text": text})
+    return r.ev.wait("llm_tokenized", seq, timeout=15)
+
+
+_WITNESS = "Granite 4.0 350M (IBM, GGUF Q8_0)"
+_FRANCE = "La capitale de la France est la ville de"
+_MONTHS = "Janvier, février, mars,"
+
+
+def _lab_overflow_390(page: Page) -> list[str]:
+    """The page's overflow at 390 px, then in projection, left so (`_lab_leave_390`)."""
+    page.set_viewport_size({"width": 390, "height": 844})
+    problems = []
+    for projection in (False, True):
+        page.evaluate("p => document.documentElement.classList.toggle('projection', p)", projection)
+        page.wait_for_timeout(400)  # the layout's transitions
+        over = page.evaluate(
+            "document.documentElement.scrollWidth - document.documentElement.clientWidth"
+        )
+        if over > 0:
+            problems.append(f"390 px, projection {projection} : {over} px")
+    return problems
+
+
+def _lab_leave_390(page: Page) -> None:
+    page.evaluate("document.documentElement.classList.remove('projection')")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+
+
+def _lab_witness_late(r: Run) -> None:
+    """S5: the tokens shown are always the field's: a text changed takes them away (typed back,
+    they return), a cut answered after a change shows nothing, another tab's cut and reads leave
+    this one alone."""
+    page = r.page
+    own = page.locator("#token-chips .token-chip:not(.is-example)")
+    draw = page.locator("#llm-step-button")  # enabled: nothing under way
+    cut = len(_MONTHS.encode())
+    page.press("#llm-prompt", "End")
+    page.keyboard.type("x")
+    changed = own.count(), page.inner_text("#input-tag"), page.inner_text("#token-info")
+    page.keyboard.press("Backspace")
+    r.check(
+        changed[0] == 0
+        and changed[1].startswith("EXEMPLE")
+        and changed[2] == ""
+        and own.count() == cut,
+        "texte modifié : ses anciens tokens quittent l'Entrée, ils reviennent avec le texte",
+        f"{changed} · {own.count()}",
+    )
+    # The text changed in the same task as the click: the answer always comes after.
+    seq = r.ev.mark()
+    page.evaluate(
+        """() => {
+          const field = document.getElementById("llm-prompt");
+          document.getElementById("tokenize-button").click();
+          field.value = "Autre texte";
+          field.dispatchEvent(new Event("input"));
+        }"""
+    )
+    late = r.ev.wait("llm_tokenized", seq, timeout=15)
+    expect(page.locator("#tokenize-button")).to_be_enabled(timeout=5000)
+    r.check(
+        late["payload"]["text"] == _MONTHS
+        and own.count() == 0
+        and page.inner_text("#tokenize-status") == ""
+        and page.inner_text("#output-tag").startswith("EXEMPLE")
+        and not r.ev.since(seq, "llm_generation_started"),
+        "réponse arrivée après un changement de texte : rien d'affiché, « Découper » de nouveau"
+        " actif, aucun « Découpage en cours » resté",
+        f"{own.count()} · {page.inner_text('#tokenize-status')!r}",
+    )
+    page.fill("#llm-prompt", _MONTHS)
+    page.click("#tokenize-button")
+    tag = page.locator("#output-tag")
+    expect(tag).not_to_have_class(re.compile("is-example"), timeout=10_000)
+    expect(draw).to_be_enabled(timeout=10_000)
+    other = page.context.browser.new_page()
+    try:
+        seq = r.ev.mark()
+        other.goto(f"{r.stack.app_url}/llm")
+        r.ev.wait("llm_generation_ended", seq, timeout=15)
+        expect(draw).to_be_enabled(timeout=10_000)
+        seq = r.ev.mark()
+        other.fill("#llm-prompt", "Onglet deux")
+        other.click("#tokenize-button")
+        r.ev.wait("llm_generation_ended", seq, timeout=15)
+        expect(other.locator("#output-tag")).not_to_have_class(
+            re.compile("is-example"), timeout=5000
+        )
+        shown = other.locator("#token-chips .token-chip:not(.is-example)").count()
+    finally:
+        other.close()
+    expect(draw).to_be_enabled(timeout=10_000)
+    kept = own.count(), tag.inner_text(), page.inner_text("#llm-step-status")
+    seq = r.ev.mark()
+    _set_live(r, "temperature", 1.2)
+    read = r.ev.wait("llm_generation_started", seq, timeout=10)["payload"]
+    expect(draw).to_be_enabled(timeout=10_000)
+    r.check(
+        shown == len(b"Onglet deux")
+        and kept[0] == cut
+        and kept[1].startswith("RÉEL")
+        and kept[2] == ""
+        and read["prompt"] == _MONTHS
+        and read["candidates_only"],
+        "deux onglets : chacun garde son texte et ses tokens ; un réglage bougé relit le sien",
+        f"{shown} · {kept} · {read['prompt']}",
+    )
+
+
+def _lab_witness_screen(r: Run) -> None:
+    """S5: the INPUT and the OUTPUT on the witness, the fake cloud A still active. Absent:
+    the example, the reason and the download with its size. Faked (`launch_app.py`): one
+    default text cut and read at once, « Étape 2 prête » with its link, the counter, the
+    second example, a changed text no longer shown with the old result, « Complet » reached
+    from the answer; contrasts in both themes, no overflow at 390 px, projection included."""
+    page = r.page
+    marker = r.stack.data_dir / "e2e-witness"
+    page.evaluate("localStorage.removeItem('harness_lab.llm.prompt')")
+    _goto_lab(r)
+    download = page.locator("#witness-download")
+    expect(download).to_be_visible(timeout=5000)
+    r.check(
+        download.inner_text() == "Télécharger le modèle témoin (378 Mo)"
+        and "n'est pas sur ce poste" in page.inner_text("#witness-reason")
+        and page.inner_text("#output-tag").startswith("EXEMPLE")
+        and page.inner_text("#input-tag").startswith("EXEMPLE")
+        and page.input_value("#llm-prompt") == _FRANCE,
+        "témoin absent, premier passage : texte par défaut, Sortie sur l'exemple étiqueté, sa"
+        " raison et « Télécharger le modèle témoin (378 Mo) »",
+        f"{download.inner_text()} · {page.inner_text('#witness-reason')}",
+    )
+    over = _lab_overflow_390(page)
+    r.shot("79-llm-temoin-absent-390-projection", full_page=True)
+    _lab_leave_390(page)
+    r.check(not over, "témoin absent : aucun débordement à 390 px, projection comprise", str(over))
+    marker.write_text("", encoding="utf-8")
+    try:
+        seq = r.ev.mark()
+        _goto_lab(r)
+        tag = page.locator("#output-tag")
+        expect(tag).not_to_have_class(re.compile("is-example"), timeout=15_000)
+        started = r.ev.since(seq, "llm_generation_started")
+        r.check(
+            page.locator("#witness-box").is_hidden()
+            and _WITNESS.upper() in page.inner_text("#input-tag").upper()
+            and _WITNESS.upper() in page.inner_text("#output-tag").upper()
+            and page.locator("#token-chips .token-chip").count() == len(_FRANCE.encode())
+            and page.locator("#logits-bars .dist-row:not(.is-tail) .dist-text").first.inner_text()
+            == "P"
+            and [e["payload"]["candidates_only"] for e in started] == [True]
+            and "RÉSEAU" in page.inner_text("#llm-model"),
+            "témoin prêt, cloud actif : le texte découpé et lu par le témoin, nommé à l'écran,"
+            " sans rien tirer",
+            f"{page.inner_text('#input-tag')} · {page.inner_text('#output-tag')}",
+        )
+        count = page.inner_text("#prompt-count")
+        page.click("#prompt-examples .llm-example >> nth=1")
+        expect(tag).to_have_class(re.compile("is-example"), timeout=5000)
+        r.check(
+            count == f"{len(_FRANCE)} / 2000"
+            and page.input_value("#llm-prompt") == _MONTHS
+            and page.inner_text("#prompt-count") == "23 / 2000"
+            and page.inner_text("#tokenize-status") == ""
+            and "Découpez votre texte" in page.inner_text("#distribution-note"),
+            "exemple d'un clic : le texte remplacé, « 23 / 2000 », l'ancien résultat n'est plus"
+            " présenté comme le sien",
+            f"{count} · {page.inner_text('#prompt-count')}",
+        )
+        page.press("#llm-prompt", "End")
+        page.keyboard.type("x")
+        typed = page.inner_text("#prompt-count")
+        page.keyboard.press("Backspace")
+        before = page.evaluate("scrollY")
+        page.click("#tokenize-button")
+        status = page.locator("#tokenize-status")
+        expect(status).to_contain_text("Étape 2 prête.", timeout=10_000)
+        expect(tag).not_to_have_class(re.compile("is-example"), timeout=10_000)
+        state = page.evaluate(_INPUT_JS)
+        r.check(
+            typed == "24 / 2000"
+            and state["cut"]
+            and state["ids"]
+            and len(state["ids_"]) == len(_MONTHS.encode())
+            and abs(page.evaluate("scrollY") - before) < 5
+            and status.locator("a").get_attribute("href") == "#stage-transfo",
+            "« Découper en tokens » : tokens et identifiants aussitôt, « Étape 2 prête » et son"
+            " lien, aucun défilement",
+            f"{typed} · {status.inner_text()}",
+        )
+        _lab_witness_late(r)
+        status.locator("a").click()
+        expect(page.locator("#stage-transfo")).to_be_in_viewport(timeout=5000)
+        page.click("#llm-step-button")
+        expect(page.locator("#llm-step-drawn .llm-output-chip")).to_have_text("P", timeout=10_000)
+        page.click("#sampling-view-essential")
+        question = page.locator("[data-questions=sampling] details").nth(2)
+        question.locator("summary").click()
+        question.locator(".llm-answer-action").click()
+        focused = page.evaluate("document.activeElement.id")
+        r.check(
+            focused == "sampling-view-full"
+            and page.locator("#sampling-view-full").get_attribute("aria-pressed") == "true",
+            "réponse top-k, top-p, min-p : le bouton passe en « Complet » et y mène le focus",
+            focused,
+        )
+        problems = []
+        for theme in ("light", "dark"):
+            _pick_theme(page, theme)
+            problems += _contrast_sweep(r, ["#stage-input", "#stage-output"])
+        _pick_theme(page, "system")
+        problems += _lab_overflow_390(page)
+        r.shot("77-llm-temoin-390-projection", full_page=True)
+        _lab_leave_390(page)
+        r.check(
+            not problems,
+            "Entrée et Sortie : contrastes AA en clair et sombre, aucun débordement à 390 px,"
+            " projection comprise",
+            str(problems[:6]),
+        )
+        r.shot("78-llm-temoin", full_page=True)
+        # The witness leaves while the page is open: the next request is refused, the page goes
+        # back to the example and offers the download.
+        marker.unlink()
+        page.click("#llm-step-button")
+        expect(page.locator("#witness-download")).to_be_visible(timeout=10_000)
+        expect(tag).to_have_class(re.compile("is-example"), timeout=5000)
+        r.check(
+            page.locator("#tokenize-button").is_disabled()
+            and page.locator("#llm-step-button").is_enabled(),
+            "témoin retiré en cours de séance : l'exemple, le téléchargement, « Découper » grisé",
+            page.inner_text("#tokenize-status"),
+        )
+    finally:
+        marker.unlink(missing_ok=True)
+        page.evaluate("localStorage.removeItem('harness_lab.llm.prompt')")
+        page.evaluate("localStorage.removeItem('harness_lab.llm.view')")
+
+
 def s_llm_screen(r: Run) -> None:
     """Story 29: the « LLM nu » screen. The top bar's link (whole, the bar on one line at
     1600 × 1000), the workshop's theme on `/llm`; the tokenization on the fake cloud A (the
@@ -13852,7 +16264,7 @@ def s_llm_screen(r: Run) -> None:
     try:
         _llm_screen(r)
     finally:
-        if page.url.rstrip("/").endswith("/llm") or not page.url.startswith(r.stack.app_url):
+        if "/llm" in page.url or not page.url.startswith(r.stack.app_url):
             r.goto_app()
         if page.locator("#theme-picker").count():
             _pick_theme(page, "system")
@@ -13873,6 +16285,7 @@ def s_llm_structured(r: Run) -> None:
         _pick_model(r, A_LABEL)
     try:
         _goto_lab(r)
+        _lab_tab(page, "around")
         button = page.locator("#structured-button")
         expect(button).to_have_attribute("aria-disabled", "true", timeout=10_000)
         reason = page.inner_text("#structured-button-d1-why")
@@ -13884,6 +16297,7 @@ def s_llm_structured(r: Run) -> None:
         r.goto_app()
         _pick_served(r, LLAMA_OPTION)
         _goto_lab(r)
+        _lab_tab(page, "around")
         expect(page.locator("#llm-model")).to_contain_text("Local · llama-server", timeout=5000)
         expect(button).not_to_have_attribute("aria-disabled", "true", timeout=10_000)
         schema = page.inner_text("#structured-schema pre")
@@ -13892,6 +16306,10 @@ def s_llm_structured(r: Run) -> None:
             '"required"' in schema and grammar.startswith("root ::=") and "integer" in grammar,
             "llama-server : le schéma et la grammaire GBNF sont visibles",
             f"{schema[:60]!r} · {grammar[:60]!r}",
+        )
+        r.check(
+            page.locator("#structured-lanes").is_hidden(),
+            "avant le clic, les deux colonnes de réponses sont cachées",
         )
         button.click()
         expect(page.locator("#structured-lanes")).to_be_visible(timeout=20_000)
@@ -13922,7 +16340,7 @@ def s_llm_structured(r: Run) -> None:
         )
         r.shot("llm-structured")
     finally:
-        if page.url.rstrip("/").endswith("/llm") or not page.url.startswith(r.stack.app_url):
+        if "/llm" in page.url or not page.url.startswith(r.stack.app_url):
             r.goto_app()
         if (r.state().get("active_model") or {}).get("ref") != MODEL_ENTRY_ID:
             _pick_model(r, A_LABEL)
@@ -13963,21 +16381,29 @@ def _llm_screen(r: Run) -> None:
         "/llm : titre « Atelier LLM », barre commune entière, « LLM » courant",
     )
 
-    # (3) The fake cloud A: the tokenizer is at the provider.
+    # (3) The fake cloud A, the witness absent (S5): the INPUT keeps its recorded example and
+    # says why it cannot cut; the session still says the cloud tokenizer is at the provider.
     expect(page.locator("#llm-model")).to_contain_text("RÉSEAU", timeout=5000)
-    event = _lab_tokenize(r, "Bonjour tout le monde")
-    info = page.inner_text("#token-info")
-    counts = page.inner_text("#token-counts")
+    page.fill("#llm-prompt", "Bonjour tout le monde")
+    status = page.inner_text("#tokenize-status")
     r.check(
-        event["payload"]["exact"] is False
-        and "chez Faux fournisseur (e2e)" in info
-        and "≈" in counts
+        page.locator("#tokenize-button").is_disabled()
+        and status.startswith("Découpage indisponible : le modèle témoin")
         and page.locator("#token-chips li").count()
         == page.locator("#token-chips li.is-example").count()
-        == 5,
-        "cloud A : le tokenizer est chez le fournisseur, estimation, les colonnes de l'exemple"
-        " seulement (correction C du 2026-10-05)",
-        f"{info} · {counts}",
+        == 10,
+        "témoin absent : « Découper » grisé avec sa raison, les colonnes de l'exemple seulement",
+        status,
+    )
+    event = _api_tokenize(r, "Bonjour tout le monde")
+    r.check(
+        event["payload"]["exact"] is False
+        and "chez Faux fournisseur (e2e)" in event["payload"]["tokenizer_text"]
+        and event["payload"]["estimate"] > 0
+        and page.locator("#token-chips li.is-example").count() == 10,
+        "cloud A : pour la séance, le tokenizer est chez le fournisseur (estimation) ; la page"
+        " garde l'exemple",
+        event["payload"]["tokenizer_text"],
     )
     dark = _contrast_sweep(r, ["main"])
     _pick_theme(page, "system")
@@ -14038,14 +16464,14 @@ def _llm_screen(r: Run) -> None:
     )
     _set_lab_sampling(r)
     _lab_full(page)
-    top_k = page.locator("#sampling-top_k")
-    reason = page.inner_text('.sampling-row[data-setting="top_k"] .sampling-row-reason')
     r.check(
-        top_k.is_enabled()
-        and "non réglable chez Faux fournisseur (e2e)" in reason
-        and "ne bouge que l'exemple" in reason,
-        "cloud A : top-k actif pour l'exemple, sa raison visible pour le vrai tirage",
-        reason,
+        all(
+            page.locator(f"#{prefix}-top_k").is_enabled()
+            for prefix in ("sampling", "lane-a", "compare")
+        )
+        and page.locator(".sampling-row-reason").count() == 0,
+        "cloud A actif : aucun réglage du témoin grisé, à l'étape 3 comme à l'étape 4",
+        str(page.locator("#compare-b-settings input:disabled").count()),
     )
     ended = _lab_generate(r, "Bonjour")
     body = r.fake_calls()[-1]
@@ -14059,6 +16485,7 @@ def _llm_screen(r: Run) -> None:
         "cloud A : le corps envoyé porte temperature et top_p seulement, un seul message",
         str({k: v for k, v in body.items() if k != "messages"}),
     )
+    _lab_tab(page, "around")
     r.check(
         page.locator("#generation-cloud").is_visible()
         and page.locator("#generation-tokens .token-chip").count() >= 1,
@@ -14069,9 +16496,11 @@ def _llm_screen(r: Run) -> None:
         page.locator('#generation-cloud .glossary-cite[data-term="fragment"]').count() == 1,
         "cloud A : « fragments » cite le glossaire (CAP-6)",
     )
+    _lab_tab(page, "inside")
     _candidates_unavailable(r, "Faux fournisseur (e2e)", "cloud A")
-    _distribution_unavailable(r, "Faux fournisseur (e2e)", "cloud A")
-    _lab_compare_stopped(r)
+    _distribution_unavailable(r, "cloud A")
+    _lab_witness_screen(r)
+    _lab_generation(r)
 
     # (4) The fake llama-server, chosen in the workshop's picker.
     r.goto_app()
@@ -14085,12 +16514,14 @@ def _llm_screen(r: Run) -> None:
     expect(page.locator("#output-tag")).to_have_class(re.compile("is-example"), timeout=5000)
     page.wait_for_timeout(1000)
     r.check(
-        page.locator("#token-chips .token-chip.is-example").count() == 5
+        page.locator("#token-chips .token-chip.is-example").count() == 10
         and not r.ev.since(seq, "llm_tokenized")
         and not r.ev.since(seq, "llm_generation_started"),
         "llama-server, 1er chargement : l'exemple étiqueté, rien de découpé ni tiré sans clic",
     )
+    _lab_sub_tabs(r)
     # Increment 3: the last load, its steps and its memory.
+    _lab_tab(page, "around")
     steps = page.locator("#loading-steps .load-step").all_inner_texts()
     memory = page.inner_text("#loading-memory")
     r.check(
@@ -14101,38 +16532,30 @@ def _llm_screen(r: Run) -> None:
         "chargement : les étapes (« Connexion ») et leur durée, la mémoire du modèle servi",
         f"{[t.replace(chr(10), ' ') for t in steps]} · {memory}",
     )
-    event = _lab_tokenize(r, LLM_TEXT)
-    payload = event["payload"]
-    chips = page.locator("#token-chips .token-chip")
-    shown = chips.evaluate_all(
-        "cs => cs.map(c => ({id: c.querySelector('.token-chip-id').textContent,"
-        " special: c.classList.contains('is-special'),"
-        " label: c.querySelector('.token-chip-special')?.textContent ?? null}))"
-    )
-    specials = [c for c in shown if c["special"]]
+    _lab_tab(page, "inside")
+    page.fill("#llm-prompt", LLM_TEXT)
+    payload = _api_tokenize(r, LLM_TEXT)["payload"]
+    specials = [t["id"] for t in payload["tokens"] if t["special"]]
     r.check(
-        payload["exact"]
-        and len(shown) == payload["token_count"] == len(payload["tokens"])
-        and [c["id"] for c in shown] == [str(t["id"]) for t in payload["tokens"]],
-        "llama-server : une puce par token, son identifiant dessous, total = token_count",
-        f"{len(shown)} puces · token_count {payload['token_count']}",
+        payload["exact"] and payload["token_count"] == len(payload["tokens"]),
+        "llama-server : la séance découpe avec son tokenizer, un token par ligne",
+        f"token_count {payload['token_count']}",
     )
     r.check(
-        specials == [{"id": "1002", "special": True, "label": "spécial"}],
+        specials == [1002],
         "llama-server : <|im_end|> est un seul token, marqué spécial (id 1002)",
         str(specials),
     )
-    counts = _plain(page.inner_text("#token-counts"))
     r.check(
-        counts.startswith(f"{payload['token_count']} tokens"),
-        "compte des tokens et des caractères (session)",
-        counts,
+        page.locator("#token-chips .token-chip.is-example").count() == 10,
+        "le découpage du modèle actif n'entre pas dans l'Entrée (celle du témoin)",
     )
-    diagram = _plain(page.inner_text("#embedding-diagram"))
+    figures = (payload["dimensions"] or {}).get("figures_text") or {}
+    sizes = {k: _plain(str(figures.get(k))) for k in ("embedding_length", "vocab_size")}
     r.check(
-        "2 048" in diagram and "1 004" in diagram,
-        "schéma de vectorisation : 2 048 dimensions, 1 004 tokens de vocabulaire",
-        diagram.replace("\n", " · ")[:300],
+        sizes == {"embedding_length": "2 048", "vocab_size": "1 004"},
+        "dimensions lues par la session : 2 048 nombres par vecteur, 1 004 tokens de vocabulaire",
+        str(sizes),
     )
     r.shot("52-llm-nu-tokenisation", full_page=True)
 
@@ -14173,6 +16596,7 @@ def _llm_screen(r: Run) -> None:
         "réglages, source screen",
         f"{sent} · {traced}",
     )
+    _lab_tab(page, "around")
     first = page.inner_text("#reading-first-token")
     rate = page.inner_text("#generation-rate")
     r.check(
@@ -14187,37 +16611,28 @@ def _llm_screen(r: Run) -> None:
         and r.state()["session_state"]["state"] == "idle",
         "prompt rendu par le gabarit, session revenue en idle",
     )
+    answer = page.locator("#reading-answer").text_content() or ""
+    r.check(
+        "Réponse du faux llama-server" in answer and page.locator("#loading-blocks").is_hidden(),
+        "partie B : la réponse en texte ; modèle servi : pas de blocs de chargement",
+        answer[:80],
+    )
     _generation_extras(r, ended["payload"], "longuement", "llama-server")
+    _lab_tab(page, "inside")
     _lab_questions_and_window(r)
     light = _contrast_sweep(r, ["main"])
+    _lab_tab(page, "around")
+    light += _contrast_sweep(r, ["main"])
+    _lab_tab(page, "inside")
     r.check(not dark and not light, "/llm : contrastes AA dans les deux thèmes", str(dark + light))
     r.shot("53-llm-nu-generation", full_page=True)
 
     _candidates_unavailable(r, "llama-server", "llama-server")
-    _distribution_unavailable(r, "llama-server", "llama-server")
+    _distribution_unavailable(r, "llama-server")
+    _lab_failed_before_start(r)
     _lab_compare(r)
-    _lab_twice_zero(r)
 
-    # Increment 3: the reasoning, on the fake llama-server (Qwen3.5's template).
-    toggle = page.locator("#reasoning-toggle")
-    r.check(toggle.is_enabled(), "raisonnement : interrupteur activable (gabarit Qwen3.5)")
-    toggle.check()
-    seq = r.ev.mark()
-    ended = _lab_generate(r, "Bonjour")
-    started = r.ev.since(seq, "llm_generation_started")
-    thinking = page.inner_text("#lane-thinking")
-    answer = page.inner_text("#lane-answer")
-    r.check(
-        ended["payload"]["status"] == "completed"
-        and started
-        and started[-1]["payload"]["reserve"] == 1536
-        and "Je réfléchis." in thinking
-        and "Réponse du faux llama-server" in answer,
-        "raisonnement : le couloir « Réflexion » contient « Je réfléchis. », la réponse suit",
-        f"{thinking[:60]!r} · {answer[:60]!r}",
-    )
-    r.shot("54-llm-nu-chargement-raisonnement", full_page=True)
-    toggle.uncheck()
+    _lab_around(r)
 
     # (6) The workshop got nothing from the screen.
     r.goto_app()
@@ -14230,6 +16645,7 @@ def _llm_screen(r: Run) -> None:
     # (7) Back to the fake cloud A: no memory on this workstation.
     _pick_model(r, A_LABEL)
     _goto_lab(r)
+    _lab_tab(page, "around")
     memory = page.inner_text("#loading-memory")
     r.check(
         "aucune mémoire sur ce poste" in memory.lower()
@@ -14244,34 +16660,33 @@ _LAB_SAMPLING = {"temperature": 0.2, "top_k": 5, "top_p": 0.9, "min_p": 0.05}
 
 
 def _candidates_unavailable(r: Run, name: str, where: str) -> None:
-    """Increment 4: « Montrer les tokens candidats » greyed, its reason naming `name`; a
-    direct call asking for them answers 409."""
-    box = r.page.locator("#candidates-toggle")
-    reason = r.page.inner_text("#candidates-reason")
+    """Increment 4, S6: the page asks the active model for no candidates; a direct call
+    asking for them answers 409, its reason naming `name`."""
     refused = r.api(
         "POST",
         "/api/intentions/llm_generate",
         {"prompt": "Bonjour", "sampling": _LAB_SAMPLING, "candidates": True},
     )
     r.check(
-        box.is_disabled() and name in reason and refused.status_code == 409,
-        f"{where} : « Montrer les tokens candidats » grisé avec sa raison, appel direct 409",
-        f"{reason} · {refused.status_code}",
+        r.page.locator("#candidates-toggle").count() == 0
+        and name in refused.text
+        and refused.status_code == 409,
+        f"{where} : plus de case « tokens candidats », un appel direct les demandant reste 409",
+        f"{refused.status_code} {refused.text[:120]}",
     )
 
 
-def _distribution_unavailable(r: Run, name: str, where: str) -> None:
-    """Story 5 (2026-09-30): no model in process, no live distribution in the OUTPUT: the
-    candidates' reason (naming `name`); a direct read answers 404. Correction C of
-    2026-10-05: the example's bars meanwhile, badge « Exemple »."""
+def _distribution_unavailable(r: Run, where: str) -> None:
+    """S5: the witness absent, the OUTPUT shows the recorded example whatever the active
+    model: its reason said beside the download; a direct read answers 404."""
     page = r.page
-    expect(page.locator("#distribution-note")).to_contain_text(name, timeout=5000)
+    expect(page.locator("#witness-reason")).to_contain_text("modèle témoin", timeout=5000)
     expect(page.locator("#output-tag")).to_have_class(re.compile("is-example"), timeout=5000)
     read = r.api("POST", "/api/llm_lab/distribution", {"index": 0, "sampling": _LAB_SAMPLING})
     r.check(
         page.locator("#distribution-body").is_visible()
         and page.locator("#distribution-bars .dist-row:not(.is-tail)").count() == 6
-        and page.inner_text("#distribution-note").startswith("Exemple d'illustration")
+        and page.inner_text("#distribution-note").startswith("Exemple enregistré avec Granite")
         and read.status_code == 404,
         f"{where} : distribution réelle indisponible, sa raison dite, l'exemple à la place,"
         " lecture 404",
@@ -14367,7 +16782,7 @@ def _example_draw(r: Run, where: str) -> None:
 
 
 def _lab_questions_and_window(r: Run) -> None:
-    """Story 5 (2026-09-30): each section lists its questions; after a generation, section 4
+    """Story 5 (2026-09-30): each section lists its questions; after a generation, section B
     draws the window from `llm_generation_started` (its figures, as received)."""
     page = r.page
     counts = page.locator(".llm-questions-list").evaluate_all(
@@ -14381,148 +16796,351 @@ def _lab_questions_and_window(r: Run) -> None:
     started = r.ev.since(0, "llm_generation_started")[-1]["payload"]
     usable = page.inner_text("#window-usable-label")
     caption = _plain(page.inner_text("#window-caption"))
+    _lab_tab(page, "around")
     r.check(
         page.locator("#window-diagram").is_visible()
         and usable.startswith("Prompt")
         and _plain(started["figures_text"]["window"]) in caption
         and _plain(started["figures_text"]["reserve"]) in caption,
-        "section 4 : schéma de la fenêtre (prompt, réserve) tiré de llm_generation_started",
+        "section B : schéma de la fenêtre (prompt, réserve) tiré de llm_generation_started",
         f"{usable} · {caption[:160]}",
     )
+    _lab_tab(page, "inside")
 
 
-def _lab_compare(r: Run) -> None:
-    """Story 5 (2026-09-30), on the fake llama-server: « Comparer » with two temperatures,
-    `llm{n}.a` then `llm{n}.b`, one after the other; the workshop refused meanwhile; both
-    columns filled, side by side."""
+def _lane_text(page: Page, lane: str) -> str:
+    return page.inner_text(f"#compare-{lane} .compare-lane-text")
+
+
+def _lane_tokens(page: Page, lane: str) -> int:
+    return page.locator(f"#compare-{lane} .lane-token").count()
+
+
+def _lanes_started(r: Run, seq: int) -> list[dict[str, Any]]:
+    """The comparison's `llm_generation_started` (the OUTPUT's read emits one too)."""
+    return [
+        e
+        for e in r.ev.since(seq, "llm_generation_started")
+        if e["payload"]["request_id"].endswith((".a", ".b"))
+    ]
+
+
+def _lab_generation(r: Run) -> None:
+    """S6: stage 4 on the witness, the fake cloud A still active (no request to it). Absent:
+    the recorded example, labelled. Faked: the Entrée's text continued twice, A then B, the
+    candidates on hover, focus and tap, « Arrêter », the same settings said, « Deux fois à
+    température 0 », a changed text, a second tab, the witness leaving and coming back."""
     page = r.page
-    page.fill("#llm-prompt", "Explique " + "très longuement " * 14)
-    field = page.locator("#compare-temperature")
-    field.fill("1.2")
-    field.dispatch_event("change")
-    expect(page.locator("#compare-button")).to_be_enabled(timeout=10_000)
-    seq = r.ev.mark()
-    page.click("#compare-button")
-    first = r.ev.wait("llm_generation_started", seq, lambda p: p["request_id"].endswith(".a"), 20)
-    refused = r.api("POST", "/api/intentions/send", {"message": "Pendant la comparaison"})
-    expect(page.locator("#generate-button")).to_be_disabled(timeout=5000)
-    last = r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"].endswith(".b"), 60)
-    expect(page.locator("#compare-button")).to_be_enabled(timeout=10_000)
-    rid = first["payload"]["request_id"][: -len(".a")]
-    started = [e for e in r.ev.since(seq, "llm_generation_started") if e["context_id"] == "llm"]
-    ended = [e for e in r.ev.since(seq, "llm_generation_ended") if e["context_id"] == "llm"]
-    ids = [e["payload"]["request_id"] for e in started]
-    r.check(
-        ids == [f"{rid}.a", f"{rid}.b"]
-        and [e["payload"]["request_id"] for e in ended] == ids
-        and ended[0]["seq"] < started[1]["seq"]
-        and started[0]["payload"]["sampling"]["temperature"] == _LAB_SAMPLING["temperature"]
-        and started[1]["payload"]["sampling"]["temperature"] == 1.2
-        and last["payload"]["status"] == "completed",
-        "comparaison : llm{n}.a puis llm{n}.b, l'un après l'autre, deux températures",
-        f"{ids} · {[e['payload']['status'] for e in ended]}",
+    marker = r.stack.data_dir / "e2e-witness"
+    page.evaluate(
+        "for (const k of ['prompt', 'sampling', 'sampling_b_witness']) "
+        "localStorage.removeItem('harness_lab.llm.' + k)"
     )
-    r.check(
-        refused.status_code == 409,
-        "comparaison en cours : l'atelier refuse un envoi (409)",
-        f"{refused.status_code} {refused.text[:120]}",
-    )
-    lanes = page.locator("#compare-lanes")
-    a_text = page.inner_text("#compare-a .compare-lane-text")
-    b_text = page.inner_text("#compare-b .compare-lane-text")
-    boxes = [page.locator(f"#compare-{x}").bounding_box() for x in ("a", "b")]
-    side = all(boxes) and abs(boxes[0]["y"] - boxes[1]["y"]) < 4 and boxes[0]["x"] < boxes[1]["x"]
-    r.check(
-        lanes.is_visible()
-        and a_text.strip()
-        and b_text.strip()
-        and side
-        and "T 1,2" in page.inner_text("#compare-b .compare-lane-sampling"),
-        "comparaison : deux colonnes côte à côte, remplies, réglages résumés en tête",
-        f"{a_text[:40]!r} · {b_text[:40]!r} · {boxes}",
-    )
-    r.shot("64-llm-nu-comparaison", full_page=True)
-
-
-def _lab_twice_zero(r: Run) -> None:
-    """K4, on the fake llama-server: « Deux fois à température 0 » runs A then B at
-    temperature 0 and the session's verdict (B's end event) is written under the two lanes."""
-    page = r.page
-    page.fill("#llm-prompt", "Explique " + "très longuement " * 14)
-    button = page.locator("#twice-zero-button")
-    expect(button).to_be_enabled(timeout=10_000)
-    seq = r.ev.mark()
-    button.click()
-    last = r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"].endswith(".b"), 60)
-    expect(page.locator("#compare-button")).to_be_enabled(timeout=10_000)
-    started = [e for e in r.ev.since(seq, "llm_generation_started") if e["context_id"] == "llm"]
-    verdict = last["payload"].get("twice_zero_text") or ""
-    shown = page.inner_text("#twice-zero-verdict")
-    lanes = page.locator("#compare-lanes").bounding_box()
-    box = page.locator("#twice-zero-verdict").bounding_box()
-    below = bool(lanes and box and box["y"] >= lanes["y"] + lanes["height"] - 1)
-    r.check(
-        [e["payload"]["sampling"]["temperature"] for e in started] == [0, 0]
-        and last["payload"]["twice_zero_verdict"] in ("identical", "different")
-        and verdict
-        and verdict in shown
-        and below
-        and "T 0 " in page.inner_text("#compare-b .compare-lane-sampling") + " ",
-        "« Deux fois à température 0 » : A et B à 0, verdict de la séance sous les deux voies",
-        f"{verdict[:80]!r} · {shown[:80]!r} · sous les voies : {below}",
-    )
-
-
-def _lab_compare_stopped(r: Run) -> None:
-    """Restes du 2026-10-01 (story 5, IA3): a comparison on the fake cloud A, slow
-    (« [lent] »): two requests to the provider, temperature A then B; « Arrêter » of the page
-    pressed while B runs: A completed, B cancelled and its column says so, the session back
-    to idle, the buttons enabled again."""
-    page = r.page
-    page.fill("#llm-prompt", "Bonjour [lent]")
-    field = page.locator("#compare-temperature")
-    field.fill("1.2")
-    field.dispatch_event("change")
-    expect(page.locator("#compare-button")).to_be_enabled(timeout=10_000)
     calls = len(r.fake_calls())
-    seq = r.ev.mark()
-    page.click("#compare-button")
-    first = r.ev.wait("llm_generation_started", seq, lambda p: p["request_id"].endswith(".a"), 20)
-    rid = first["payload"]["request_id"][: -len(".a")]
-    r.ev.wait("llm_token", seq, lambda p: p["request_id"] == f"{rid}.b", 30)
-    stop = page.locator("#stop-button")
-    expect(stop).to_be_enabled(timeout=5000)
-    stop.click()
-    last = r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"] == f"{rid}.b", 30)
-    ended = {
-        e["payload"]["request_id"]: e["payload"]["status"]
-        for e in r.ev.since(seq, "llm_generation_ended")
-        if e["context_id"] == "llm"
-    }
-    bodies = r.fake_calls()[calls:]
+    _goto_lab(r)
+    tag = page.locator("#generation-tag")
+    button = page.locator("#compare-button")
+    expect(page.locator("#compare-a .lane-token")).to_have_count(2, timeout=10_000)
+    statuses = [page.inner_text(f"#compare-{x} .compare-lane-status") for x in ("a", "b")]
     r.check(
-        ended == {f"{rid}.a": "completed", f"{rid}.b": "cancelled"}
-        and [b.get("temperature") for b in bodies] == [_LAB_SAMPLING["temperature"], 1.2]
-        and all(
-            b.get("messages") == [{"role": "user", "content": "Bonjour [lent]"}] for b in bodies
-        ),
-        "comparaison cloud : deux requêtes au fournisseur, température A puis B ; « Arrêter » "
-        "pressé pendant B : A terminée, B arrêtée",
-        f"{ended} · {[b.get('temperature') for b in bodies]} · {last['payload']['status']}",
+        "token de fin" in statuses[0] and "40 tokens" in statuses[1],
+        "exemple : pourquoi A s'arrête tôt et B est coupé",
+        str(statuses),
     )
-    expect(page.locator("#compare-button")).to_be_enabled(timeout=10_000)
-    b_status = page.inner_text("#compare-b .compare-lane-status")
-    a_status = page.inner_text("#compare-a .compare-lane-status")
     r.check(
-        "Génération arrêtée." in b_status
-        and "Réponse terminée." in a_status
-        and page.locator("#generate-button").is_enabled()
-        and page.locator("#stop-button").is_disabled()
-        and r.state()["session_state"]["state"] == "idle",
-        "comparaison arrêtée : la colonne B le dit, « Générer » et « Comparer » de nouveau "
-        "actifs, « Arrêter » grisé, session en idle",
-        f"A « {a_status} » · B « {b_status} »",
+        "8 ESSAIS" in tag.inner_text().upper()
+        and "EXEMPLE" in tag.inner_text().upper()
+        and _lane_text(page, "a") == " Paris."
+        and _lane_tokens(page, "b") == 40
+        and page.inner_text("#compare-prompt") == _FRANCE
+        and "enregistrés avec Granite" in page.inner_text("#compare-note")
+        and button.is_disabled()
+        and page.locator("#twice-zero-button").is_disabled(),
+        "étape 4, témoin absent : les deux textes enregistrés, étiquetés « Exemple », "
+        "« Générer » grisé avec sa raison",
+        f"{tag.inner_text()} · {_lane_text(page, 'a')!r} · {page.inner_text('#compare-note')}",
     )
+    # The example never answered: the page is ready and its buttons work all the same.
+    page.route("**/api/llm_lab/generation_example", lambda route: None)
+    _goto_lab(r)
+    _lab_tab(page, "around")
+    _lab_tab(page, "inside")
+    r.check(
+        _lane_tokens(page, "a") == 0 and page.locator("#llm-step-button").is_enabled(),
+        "exemple sans réponse : la page est utilisable",
+    )
+    page.unroute("**/api/llm_lab/generation_example")
+    _goto_lab(r)
+    page.locator("#compare-a .lane-token").first.hover()
+    expect(page.locator("#candidates-popover")).to_be_visible(timeout=5000)
+    r.check(
+        "Lyon" in page.inner_text("#candidates-list"),
+        "exemple : les candidats enregistrés au survol",
+        page.inner_text("#candidates-list")[:120],
+    )
+    page.locator("#compare-b .lane-token").nth(4).hover()
+    drawn = page.locator("#candidates-list .is-chosen .candidate-p").inner_text()
+    r.check(drawn.startswith("< 0,1"), "exemple : un token tiré n'est jamais dit à 0 %", drawn)
+    page.keyboard.press("Escape")
+    marker.write_text("", encoding="utf-8")
+    try:
+        _goto_lab(r)
+        expect(tag).not_to_have_class(re.compile("is-example"), timeout=15_000)
+        expect(button).to_be_enabled(timeout=15_000)
+        temperatures = [
+            page.input_value(f"#{prefix}-temperature") for prefix in ("lane-a", "compare")
+        ]
+        r.check(
+            temperatures == ["0.2", "1.5"]
+            and page.input_value("#sampling-temperature") == "0.2"
+            and page.locator("#compare-a-settings .sampling-row:visible").count() == 1
+            and page.locator("#compare-b-settings .sampling-row:visible").count() == 1
+            and page.locator("#candidates-toggle").count() == 0
+            and page.locator("#sec-generation input[type=checkbox]").count() == 0
+            and _lane_tokens(page, "a") == 0,
+            "étape 4, témoin prêt : A à 0,2 (l'étape 3), B à 1,5, aucune case à cocher",
+            str(temperatures),
+        )
+        page.locator("#lane-a-temperature").fill("1.5")
+        page.locator("#lane-a-temperature").dispatch_event("change")
+        same = page.locator("#compare-same")
+        said = same.is_visible() and page.input_value("#sampling-temperature") == "1.5"
+        page.locator("#sampling-temperature").fill("0.2")
+        page.locator("#sampling-temperature").dispatch_event("change")
+        r.check(
+            said and same.is_hidden() and page.input_value("#lane-a-temperature") == "0.2",
+            "A et B aux mêmes réglages : dit ; A et l'étape 3 bougent ensemble",
+            page.input_value("#lane-a-temperature"),
+        )
+        expect(button).to_be_enabled(timeout=10_000)
+        seq = r.ev.mark()
+        button.click()
+        last = r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"].endswith(".b"), 30)
+        expect(button).to_be_enabled(timeout=10_000)
+        started = _lanes_started(r, seq)
+        boxes = [page.locator(f"#compare-{x}").bounding_box() for x in ("a", "b")]
+        a, b = boxes
+        side = bool(a and b) and abs(a["y"] - b["y"]) < 4 and a["x"] < b["x"]
+        r.check(
+            [e["payload"]["prompt"] for e in started] == [_FRANCE, _FRANCE]
+            and [e["payload"]["sampling"]["temperature"] for e in started] == [0.2, 1.5]
+            and last["payload"]["status"] == "completed"
+            and _lane_text(page, "a") == "Paris"
+            and _lane_text(page, "b") == "Paris"
+            and "T 1,5" in page.inner_text("#compare-b .compare-lane-sampling")
+            and side,
+            "« Générer » : le texte de l'Entrée continué par A puis B, chacun sous ses réglages,"
+            " côte à côte",
+            f"{_lane_text(page, 'a')!r} · {_lane_text(page, 'b')!r} · {boxes}",
+        )
+        r.shot("64-llm-nu-comparaison", full_page=True)
+        token = page.locator("#compare-b .lane-token").nth(1)
+        popover = page.locator("#candidates-popover")
+        token.hover()
+        expect(popover).to_be_visible(timeout=5000)
+        hovered = page.inner_text("#candidates-title")
+        page.mouse.move(0, 0)
+        expect(popover).to_be_hidden(timeout=5000)
+        page.locator("#compare-a .lane-token").first.focus()
+        expect(popover).to_be_visible(timeout=5000)
+        page.keyboard.press("Tab")
+        tabbed = page.inner_text("#candidates-title")
+        page.keyboard.press("Escape")
+        expect(popover).to_be_hidden(timeout=5000)
+        r.check(
+            hovered == "Candidats du token 2" and tabbed == "Candidats du token 2",
+            "candidats au survol et au focus clavier (Tab), fermés par Échap",
+            f"{hovered} · {tabbed}",
+        )
+
+        # Kept open by a click: the pointer passing over another token leaves it.
+        page.locator("#compare-a .lane-token").nth(3).click()
+        page.locator("#compare-a .lane-token").first.hover()
+        kept = page.inner_text("#candidates-title")
+        page.locator("#compare-a-title").click()
+        r.check(
+            kept == "Candidats du token 4" and popover.is_hidden(),
+            "clic : candidats gardés au survol d'un autre token, fermés par un clic ailleurs",
+            kept,
+        )
+
+        # A changed text never shows the other text's columns; typed back, they return.
+        page.fill("#llm-prompt", _MONTHS)
+        gone = _lane_tokens(page, "a") == 0 and page.inner_text("#compare-prompt") == _MONTHS
+        page.fill("#llm-prompt", _FRANCE)
+        r.check(
+            gone and _lane_text(page, "a") == "Paris",
+            "texte modifié : les colonnes de l'ancien texte disparaissent, retapé elles reviennent",
+            _lane_text(page, "a"),
+        )
+
+        # A second tab (touch, 390 px): its run stays its own, a tap shows the candidates.
+        context = page.context.browser.new_context(
+            viewport={"width": 390, "height": 844}, has_touch=True
+        )
+        try:
+            other = context.new_page()
+            other.goto(f"{r.stack.app_url}/llm")
+            expect(other.locator("body[data-lab-ready]")).to_be_attached(timeout=15_000)
+            other.fill("#llm-prompt", _MONTHS)
+            expect(other.locator("#compare-button")).to_be_enabled(timeout=15_000)
+            other.locator("#compare-button").tap()
+            expect(other.locator("#compare-b .lane-token")).to_have_count(5, timeout=15_000)
+            other.locator("#compare-a .lane-token").first.tap()
+            expect(other.locator("#candidates-popover")).to_be_visible(timeout=5000)
+            # Another token tapped: it alone is open; a tap elsewhere closes the candidates.
+            other.locator("#compare-a .lane-token").nth(2).tap()
+            one_open = other.locator(".lane-token[aria-expanded='true']").count() == 1
+            other.locator("#compare-a-title").tap()
+            expect(other.locator("#candidates-popover")).to_be_hidden(timeout=5000)
+            other_closed = one_open and (
+                other.locator(".lane-token[aria-expanded='true']").count() == 0
+            )
+            narrow = other.evaluate(
+                "document.documentElement.scrollWidth - document.documentElement.clientWidth"
+            )
+            tops = [other.locator(f"#compare-{x}").bounding_box()["y"] for x in ("a", "b")]
+            page.wait_for_timeout(500)
+            r.check(
+                page.inner_text("#compare-prompt") == _FRANCE
+                and _lane_tokens(page, "a") == 5
+                and page.inner_text("#compare-a .compare-lane-status").startswith(
+                    "Le modèle a tiré son token de fin"
+                )
+                and other_closed
+                and narrow <= 0
+                and tops[1] > tops[0],
+                "second onglet : ses colonnes à lui ; au toucher les candidats ; à 390 px les"
+                " colonnes s'empilent sans débordement",
+                f"débordement {narrow} · {tops}",
+            )
+        finally:
+            context.close()
+
+        # « Arrêter » during B: both columns keep their text.
+        page.fill("#llm-prompt", "Bonjour [lent]")
+        expect(button).to_be_enabled(timeout=15_000)
+        seq = r.ev.mark()
+        button.click()
+        first = r.ev.wait("llm_generation_started", seq, lambda p: p["request_id"].endswith(".a"))
+        rid = first["payload"]["request_id"][: -len(".a")]
+        refused = r.api("POST", "/api/intentions/send", {"message": "Pendant la comparaison"})
+        expect(page.locator("#generate-button")).to_be_disabled(timeout=5000)
+        r.ev.wait("llm_token", seq, lambda p: p["request_id"] == f"{rid}.b", 30)
+        page.locator("#stop-button").click()
+        r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"] == f"{rid}.b", 30)
+        expect(button).to_be_enabled(timeout=10_000)
+        ended = [e["payload"]["status"] for e in r.ev.since(seq, "llm_generation_ended")]
+        statuses = [page.inner_text(f"#compare-{x} .compare-lane-status") for x in ("a", "b")]
+        r.check(
+            ended == ["limit", "cancelled"]
+            and refused.status_code == 409
+            and _lane_tokens(page, "a") == 40
+            and _lane_tokens(page, "b") >= 1
+            and statuses[0].startswith("Texte coupé")
+            and statuses[1] == "Génération arrêtée."
+            and page.locator("#stop-button").is_disabled(),
+            "« Arrêter » pendant B : les deux colonnes gardent leur texte, A coupé à 40 tokens",
+            f"{ended} · {statuses}",
+        )
+        # « Arrêter » during A: B is never started.
+        seq = r.ev.mark()
+        button.click()
+        r.ev.wait("llm_token", seq, timeout=30)
+        page.locator("#stop-button").click()
+        r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"].endswith(".b"), 30)
+        expect(button).to_be_enabled(timeout=10_000)
+        r.check(
+            len(_lanes_started(r, seq)) == 1
+            and _lane_tokens(page, "a") >= 1
+            and _lane_tokens(page, "b") == 0
+            and page.inner_text("#compare-b .compare-lane-status") == "Génération arrêtée.",
+            "« Arrêter » pendant A : B n'est pas lancée",
+            page.inner_text("#compare-b .compare-lane-status"),
+        )
+
+        # K4: « Deux fois à température 0 ».
+        page.fill("#llm-prompt", _FRANCE)
+        twice = page.locator("#twice-zero-button")
+        expect(twice).to_be_enabled(timeout=10_000)
+        seq = r.ev.mark()
+        twice.click()
+        last = r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"].endswith(".b"), 30)
+        expect(button).to_be_enabled(timeout=10_000)
+        started = _lanes_started(r, seq)
+        verdict = last["payload"].get("twice_zero_text") or ""
+        shown = page.inner_text("#twice-zero-verdict")
+        lanes = page.locator("#compare-lanes").bounding_box()
+        box = page.locator("#twice-zero-verdict").bounding_box()
+        below = bool(lanes and box and box["y"] >= lanes["y"] + lanes["height"] - 1)
+        r.check(
+            [e["payload"]["sampling"]["temperature"] for e in started] == [0, 0]
+            and last["payload"]["twice_zero_verdict"] == "identical"
+            and verdict
+            and verdict in shown
+            and below
+            and "T 0 " in page.inner_text("#compare-b .compare-lane-sampling") + " ",
+            "« Deux fois à température 0 » : A et B à 0, verdict de la séance sous les deux voies",
+            f"{verdict[:80]!r} · {shown[:80]!r} · sous les voies : {below}",
+        )
+
+        problems = []
+        for theme in ("light", "dark"):
+            _pick_theme(page, theme)
+            problems += _contrast_sweep(r, ["#sec-generation"])
+        _pick_theme(page, "system")
+        problems += _lab_overflow_390(page)
+        widths = page.locator("#sampling-controls input[type=range]:visible").evaluate_all(
+            "ns => ns.map(n => Math.round(n.getBoundingClientRect().width))"
+        )
+        r.shot("77-llm-generation-390-projection", full_page=True)
+        _lab_leave_390(page)
+        r.check(
+            not problems and widths and min(widths) >= 150,
+            "étape 4 : contrastes AA, aucun débordement à 390 px ; curseurs de l'étape 3 entiers"
+            " en projection à 390 px",
+            f"{problems[:6]} · curseurs {widths}",
+        )
+        r.shot("78-llm-generation", full_page=True)
+
+        # The witness leaves: the Entrée says « Exemple » as the Sortie; it comes back: read again.
+        marker.unlink()
+        button.click()
+        expect(tag).to_have_class(re.compile("is-example"), timeout=10_000)
+        r.check(
+            "EXEMPLE" in page.inner_text("#input-tag").upper()
+            and "EXEMPLE" in page.inner_text("#output-tag").upper()
+            and _lane_text(page, "a") == " Paris.",
+            "témoin retiré : l'Entrée, la Sortie et la Génération disent « Exemple »",
+            f"{page.inner_text('#input-tag')} · {page.inner_text('#output-tag')}",
+        )
+        marker.write_text("", encoding="utf-8")
+        seq = r.ev.mark()
+        r.api(  # a session event, after which the page reads the witness again
+            "POST",
+            "/api/intentions/llm_step",
+            {"prompt": "x", "sampling": _LAB_SAMPLING, "engine": "witness"},
+        )
+        expect(page.locator("#output-tag")).not_to_have_class(
+            re.compile("is-example"), timeout=15_000
+        )
+        r.check(
+            "EXEMPLE" not in page.inner_text("#input-tag").upper()
+            and not r.ev.since(seq, "llm_tokenized")
+            and _lane_tokens(page, "a") == 5,
+            "témoin revenu, texte inchangé : la Sortie relue, rien redécoupé, les colonnes"
+            " réelles de retour",
+            f"{page.inner_text('#input-tag')} · {_lane_tokens(page, 'a')}",
+        )
+        r.check(
+            len(r.fake_calls()) == calls,
+            "étape 4 : aucune requête au fournisseur du modèle actif",
+            str(len(r.fake_calls()) - calls),
+        )
+    finally:
+        marker.unlink(missing_ok=True)
+        page.evaluate("localStorage.removeItem('harness_lab.llm.prompt')")
+    _goto_lab(r)
 
 
 def _set_lab_sampling(r: Run) -> None:
@@ -14537,18 +17155,19 @@ def _set_lab_sampling(r: Run) -> None:
 
 
 def _generation_extras(r: Run, payload: dict[str, Any], sent: str, label: str) -> None:
-    """Story 16.2 (retours du 27/10, CAP-6): under the step 6, the prompt sent (collapsed),
+    """Story 16.2 (retours du 27/10, CAP-6): in part B, the prompt sent,
     the colours' legend, and next to the debit the call's cost and footprint (energy and
     g CO₂e, cloud or local) exactly when `llm_generation_ended` carries them."""
     page = r.page
-    rendered = page.locator("#generation-sent-rendered").text_content() or ""
+    _lab_tab(page, "around")
+    rendered = page.locator("#reading-rendered").text_content() or ""
     legend = page.inner_text("#generation-legend")
     r.check(
-        page.locator("#generation-sent").is_visible()
+        page.locator("#reading-rendered").is_visible()
         and sent in rendered
         and "bleu, orange" in legend
         and page.locator("#generation-legend .legend-swatch").count() == 2,
-        f"{label} : prompt envoyé repliable et légende des couleurs à l'étape 6",
+        f"{label} : prompt envoyé et légende des couleurs en partie B",
         f"{rendered[:80]!r} · {legend[:80]!r}",
     )
     impact = page.locator("#generation-impact")
@@ -14571,25 +17190,36 @@ def _generation_extras(r: Run, payload: dict[str, Any], sent: str, label: str) -
 
 
 def _lab_generate(r: Run, prompt: str, watch: bool = False) -> dict[str, Any]:
-    """« Générer » on the screen; `watch`: the chips counted while they come, and checked
-    to grow."""
+    """« Envoyer ce prompt » (part B) on the screen; `watch`: the chips counted while they
+    come, and checked to grow."""
     page = r.page
     page.fill("#llm-prompt", prompt)
+    _lab_tab(page, "around")
     expect(page.locator("#generate-button")).to_be_enabled(timeout=10_000)
     seq = r.ev.mark()
     page.click("#generate-button")
     counts: list[int] = []
     if watch:
         r.ev.wait("llm_token", seq, timeout=20)
+        _lab_tab(page, "inside")  # S4: the generation goes on meanwhile
+        _lab_tab(page, "around")
         deadline = time.monotonic() + 20
         while time.monotonic() < deadline and not r.ev.since(seq, "llm_generation_ended"):
             counts.append(page.locator("#generation-tokens .token-chip").count())
             time.sleep(0.1)
     ended = r.ev.wait("llm_generation_ended", seq, timeout=30)
     expect(page.locator("#generate-button")).to_be_enabled(timeout=10_000)
+    _lab_tab(page, "inside")
     if watch:
         grows = len({c for c in counts if c}) >= 2 and counts == sorted(counts)
         r.check(grows, "les puces apparaissent une à une", str(counts[:12]) + "…")
+        chips = page.locator("#generation-tokens .token-chip").count()
+        produced = len(r.ev.since(seq, "llm_token"))
+        r.check(
+            ended["payload"]["status"] == "completed" and chips == produced,
+            "changement de sous-onglet en pleine génération : elle finit, texte complet",
+            f"{chips} puces · {produced} tokens · {ended['payload']['status']}",
+        )
     return ended
 
 
@@ -14641,6 +17271,13 @@ class _LiveLab:
         self.served = 0
         self.kept = 0  # the tokens whose candidates « the session » keeps
         self.requests: list[dict[str, Any]] = []
+        # S5: the witness's name, as `_loop_tokenized`'s `model_label`.
+        self.witness = {
+            "state": "loaded",
+            "reason_text": None,
+            "label_text": "Qwen3.5-2B (e2e)",
+            "download": None,
+        }
 
     def lab(self, route) -> None:  # noqa: ANN001
         response = route.fetch()
@@ -14648,7 +17285,7 @@ class _LiveLab:
         self.next_seq = self.next_seq or body["seq"] + 1000
         body["candidates"] = {**body["candidates"], "available": True, "reason_text": None}
         body["sampling"]["supported"] = dict.fromkeys(body["sampling"]["supported"])
-        body["distribution"] = {"tokens": self.kept}
+        body["witness"] = self.witness
         route.fulfill(response=response, json=body)
 
     def distribution(self, route) -> None:  # noqa: ANN001
@@ -14734,11 +17371,14 @@ def s_llm_live(r: Run) -> None:
     r.wait_idle()
     if (r.state().get("active_model") or {}).get("ref") != MODEL_ENTRY_ID:
         _pick_model(r, A_LABEL)
-    live = _LiveLab()
+    live = _LoopLab()
+    live.draw = {"id": 1000} | _LIVE_TOKENS[0]  # S5: the witness's read of the next token
     routes = [
         ("**/api/llm_lab", live.lab),
         ("**/api/llm_lab/distribution", live.distribution),
         ("**/api/stream", live.stream),
+        ("**/api/intentions/llm_tokenize", live.tokenize),
+        ("**/api/intentions/llm_step", live.step),
     ]
     errors: list[str] = []
     listener = lambda e: errors.append(str(e))  # noqa: E731
@@ -14770,13 +17410,13 @@ _DIST_ROWS_JS = """rows => rows.map(row => {
 
 
 def _dist_rows(r: Run) -> list[dict[str, Any]]:
-    """The bars of section 2, as drawn: text, greyed, the two values and their widths."""
+    """The bars of stage 3, as drawn: text, greyed, the two values and their widths."""
     rows = r.page.locator("#distribution-bars .dist-row:not(.is-tail)")
     return rows.evaluate_all(_DIST_ROWS_JS)
 
 
 def _rows_match(r: Run, index: int, sampling: dict[str, float]) -> tuple[bool, str]:
-    """Whether section 2 draws token `index` for `sampling` (polled: the page waits 80 ms
+    """Whether stage 3 draws token `index` for `sampling` (polled: the page waits 80 ms
     before it asks, then draws the answer)."""
     want = [
         (not row["kept"], row["p"] * 100, row["p_sampled"] * 100)
@@ -14798,7 +17438,7 @@ def _rows_match(r: Run, index: int, sampling: dict[str, float]) -> tuple[bool, s
 
 
 def _set_live(r: Run, name: str, value: float, *, slider: bool = False) -> None:
-    """A setting of section 2, by its number field or by its slider (`fill` on a range
+    """A setting of stage 3, by its number field or by its slider (`fill` on a range
     input sets its value and fires `input` then `change`, as a drag does)."""
     _lab_full(r.page)
     row = r.page.locator(f'#sampling-controls .sampling-row[data-setting="{name}"]')
@@ -14823,13 +17463,15 @@ _WINDOW_SHARES_JS = """() => {
 
 def _window_shares(r: Run) -> dict[str, float]:
     """The window diagram's fills, as a share of their part (layout boxes, sub-pixel)."""
-    return r.page.evaluate(_WINDOW_SHARES_JS)
+    _lab_tab(r.page, "around")  # S4: a hidden box has no width
+    shares = r.page.evaluate(_WINDOW_SHARES_JS)
+    _lab_tab(r.page, "inside")
+    return shares
 
 
-def _llm_live(r: Run, live: _LiveLab, errors: list[str]) -> None:
+def _llm_live(r: Run, live: _LoopLab, errors: list[str]) -> None:
     page = r.page
     _goto_lab(r)
-    expect(page.locator("#candidates-toggle")).to_be_enabled(timeout=5000)
     for name, value in _LIVE_SAMPLING.items():
         _set_live(r, name, value)
     # Correction C of 2026-10-05: nothing kept, the session's example meanwhile, labelled.
@@ -14837,47 +17479,25 @@ def _llm_live(r: Run, live: _LiveLab, errors: list[str]) -> None:
     r.check(
         ok_example
         and page.locator("#distribution-body").is_visible()
-        and "Générez une réponse" in page.inner_text("#distribution-note")
+        and "Découpez votre texte" in page.inner_text("#distribution-note")
         and not live.requests,
         "distribution vivante : rien de gardé, l'exemple étiqueté et quoi faire, aucune lecture"
         " réelle demandée",
         f"{page.inner_text('#distribution-note')} · {len(live.requests)} requêtes · {example}",
     )
 
-    # (1) The generation starts, its first token comes with its candidates.
-    started = {
-        "request_id": _LIVE_ID,
-        "prompt": "Bonjour",
-        "rendered": "<|im_start|>user\nBonjour<|im_end|>\n<|im_start|>assistant\n",
-        "prompt_tokens": _LIVE_WINDOW["prompt_tokens"],
-        "exact": True,
-        "sampling": _LIVE_SAMPLING | {"source": "screen"},
-        "reserve": _LIVE_WINDOW["reserve"],
-        "usable": _LIVE_WINDOW["usable"],
-        "phase_label": "Génération (e2e)",
-        "unit": "token",
-        "figures_text": {
-            "prompt_tokens": "250",
-            "reserve": "500",
-            "window": "1 500",
-            "usable": "1 000",
-        },
-    }
-    live.add_batch(("llm_generation_started", started), ("llm_token", _live_token(0)))
-    live.kept = 1
+    # (1) The text cut by the witness, its next token read: the bars of this text (S5).
+    page.fill("#llm-prompt", "Bonjour")
+    expect(page.locator("#tokenize-button")).to_be_enabled(timeout=10_000)
+    live.add_batch(("llm_tokenized", _loop_tokenized() | {"text": "Bonjour"}))
+    page.click("#tokenize-button")
     live.release()
-    expect(page.locator("#generation-tokens .token-chip")).to_have_count(1, timeout=10_000)
+    expect(page.locator("#output-tag")).not_to_have_class(re.compile("is-example"), timeout=10_000)
     ok, drawn = _rows_match(r, 0, _LIVE_SAMPLING)
     r.check(
         ok and page.locator("#distribution-body").is_visible(),
-        "distribution vivante : les barres du premier token, largeurs = p et chance reçues",
+        "distribution vivante : les barres du token suivant, largeurs = p et chance reçues",
         drawn,
-    )
-    shares = _window_shares(r)
-    r.check(
-        abs(shares["prompt"] - 0.25) < 0.005 and abs(shares["output"] - 1 / 500) < 0.0005,
-        "schéma de la fenêtre : prompt à 250/1 000 de sa part, réponse à 1/500 de la réserve",
-        str(shares),
     )
 
     # (2) The top-k slider: the bars redrawn, the model's probability fixed.
@@ -14920,7 +17540,45 @@ def _llm_live(r: Run, live: _LiveLab, errors: list[str]) -> None:
     )
     r.shot("65-llm-nu-distribution-vivante", full_page=True)
 
-    # (4) Two more tokens: the reserve's share grows; the chip clicked is section 2's token.
+    # S5: a generation of stage 4 (the active model's) leaves the OUTPUT on the witness.
+    before = _dist_rows(r)
+    peeks = len(live.peeks)
+    started = {
+        "request_id": _LIVE_ID,
+        "prompt": "Bonjour",
+        "rendered": "<|im_start|>user\nBonjour<|im_end|>\n<|im_start|>assistant\n",
+        "prompt_tokens": _LIVE_WINDOW["prompt_tokens"],
+        "exact": True,
+        "sampling": _LIVE_SAMPLING | {"source": "screen"},
+        "reserve": _LIVE_WINDOW["reserve"],
+        "usable": _LIVE_WINDOW["usable"],
+        "phase_label": "Génération (e2e)",
+        "unit": "token",
+        "figures_text": {
+            "prompt_tokens": "250",
+            "reserve": "500",
+            "window": "1 500",
+            "usable": "1 000",
+        },
+    }
+    live.add_batch(("llm_generation_started", started), ("llm_token", _live_token(0)))
+    live.kept = 1
+    live.release()
+    expect(page.locator("#generation-tokens .token-chip")).to_have_count(1, timeout=10_000)
+    shares = _window_shares(r)
+    r.check(
+        abs(shares["prompt"] - 0.25) < 0.005 and abs(shares["output"] - 1 / 500) < 0.0005,
+        "schéma de la fenêtre : prompt à 250/1 000 de sa part, réponse à 1/500 de la réserve",
+        str(shares),
+    )
+
+    r.check(
+        _dist_rows(r) == before and page.inner_text("#distribution-token") == "",
+        "génération à l'étape 4 (modèle actif) : la Sortie garde les barres du témoin",
+        str(_dist_rows(r)[:2]),
+    )
+
+    # (4) Two more tokens: the reserve's share grows; the chip clicked is stage 3's token.
     output_before = shares["output"]
     live.add_batch(("llm_token", _live_token(1)), ("llm_token", _live_token(2)))
     live.kept = 3
@@ -14935,20 +17593,29 @@ def _llm_live(r: Run, live: _LiveLab, errors: list[str]) -> None:
         "schéma de la fenêtre : la part de la réponse croît, 3/500 de la réserve",
         f"{shares} · {label}",
     )
-    chip = page.locator('#generation-tokens .token-chip[data-index="2"]')
-    chip.click()
-    ok, drawn = _rows_match(r, 2, hot)
-    header = _plain(page.inner_text("#distribution-token"))
+    ended = {
+        "request_id": _LIVE_ID,
+        "status": "completed",
+        "duration_ms": 900,
+        "answer_tokens": 3,
+        "reasoning_tokens": 0,
+        "figures_text": {"reasoning_tokens": "0", "answer_tokens": "3"},
+    }
+    live.add_batch(("llm_generation_ended", ended))
+    live.release()
     r.check(
-        ok
-        and live.requests[-1]["index"] == 2
-        and header.startswith("Token 3 de la dernière génération")
-        and "is-dist-chosen" in (chip.get_attribute("class") or "")
-        and page.locator("#generation-tokens .token-chip.is-dist-chosen").count() == 1,
-        "clic sur la puce n° 3 : la section 2 montre ses candidats, la puce est marquée",
-        f"{header} · {drawn}",
+        page.locator("#generation-tokens .has-candidates").count() == 0,
+        "puces du modèle actif sans candidats (ils sont à l'étape 4, sur le témoin)",
     )
-    page.keyboard.press("Escape")  # the candidates' popover the click pinned
+    # The session's memory replaced by that generation: a setting moved, the witness reads again.
+    _set_live(r, "temperature", 1.0)
+    ok, drawn = _rows_match(r, 0, hot | {"temperature": 1.0})
+    r.check(
+        ok and len(live.peeks) > peeks and live.peeks[-1]["engine"] == "witness",
+        "après une génération, un réglage bougé : le témoin relit le token suivant, barres du"
+        " nouveau réglage",
+        f"{len(live.peeks) - peeks} lecture(s) · {drawn}",
+    )
     r.check(not errors, "/llm, distribution simulée : aucune erreur JavaScript", str(errors)[:300])
 
 
@@ -15044,6 +17711,19 @@ class _LoopLab(_LiveLab):
         self.refuse_step = False
         # Correction E of 2026-10-05: the last step was a read of the candidates only.
         self.peeked_last = False
+        # S5: the page reads the next token after each cut. Without `exact`, the reads are
+        # answered here (`peeks`, apart from the draws asked, `steps`), and the cut the page
+        # asks by itself on its load is refused (the example stays until a click).
+        self.peeks: list[dict[str, Any]] = []
+        self.refuse_tokenize = not exact
+        self.cuts = 0  # the last `llm_tokenized` batch's request, ids unique as the session's
+
+    def add_batch(self, *events: tuple[str, dict[str, Any]]) -> None:
+        # A cut answers the last request asked, or the next one (a batch ready before the click).
+        if any(kind == "llm_tokenized" for kind, _ in events):
+            self.cuts = max(len(self.tokenizes), self.cuts + 1)
+        cut = {"request_id": f"llm{500 + self.cuts}"}
+        super().add_batch(*((k, p | cut if k == "llm_tokenized" else p) for k, p in events))
 
     def lab(self, route) -> None:  # noqa: ANN001
         if not self.exact:
@@ -15054,18 +17734,28 @@ class _LoopLab(_LiveLab):
         self.next_seq = self.next_seq or body["seq"] + 1000
         body["candidates"] = {**body["candidates"], "available": True, "reason_text": None}
         body["sampling"]["supported"] = dict.fromkeys(body["sampling"]["supported"])
-        body["distribution"] = {"tokens": self.kept}
-        body["tokenizer"] = {"exact": True, "reason_text": "Découpage exact (e2e)."}
+        body["witness"] = self.witness
         if self.busy:
             body["session_state"] = {"state": "turn", "reason_text": "Un tour est en cours (e2e)."}
         route.fulfill(response=response, json=body)
 
     def tokenize(self, route) -> None:  # noqa: ANN001
+        if self.refuse_tokenize:
+            self.refuse_tokenize = False
+            route.fulfill(status=409, json={"detail": "Pas encore (e2e)."})
+            return
         self.tokenizes.append(route.request.post_data_json)
-        route.fulfill(json={"request_id": _LIVE_ID})
+        route.fulfill(json={"request_id": f"llm{500 + len(self.tokenizes)}"})
 
     def step(self, route) -> None:  # noqa: ANN001
-        self.steps.append(route.request.post_data_json)
+        asked = route.request.post_data_json
+        if asked.get("candidates_only") and not self.exact:
+            self.peeks.append(asked)
+            rid = f"llm{800 + len(self.peeks)}.step"
+            route.fulfill(json={"request_id": rid})
+            self.peeked(self.draw, rid=rid, prompt=asked["prompt"])
+            return
+        self.steps.append(asked)
         if self.refuse_step:
             route.fulfill(status=409, json={"detail": "Pas refusé (e2e)."})
             return
@@ -15150,15 +17840,17 @@ class _LoopLab(_LiveLab):
         )
         self.release()
 
-    def peeked(self, draw: dict[str, Any]) -> None:
+    def peeked(
+        self, draw: dict[str, Any], rid: str | None = None, prompt: str | None = None
+    ) -> None:
         """Correction E of 2026-10-05, a step asked `candidates_only`: as the session, a
         read of the next token's candidates, nothing drawn: started then ended, both marked
         `candidates_only`, no `llm_token`; `/distribution` names no token."""
-        rid = self.step_id
+        rid = rid or self.step_id
         started = {
             "request_id": rid,
-            "prompt": _LOOP_TEXT,
-            "rendered": _LOOP_TEXT,
+            "prompt": prompt or _LOOP_TEXT,
+            "rendered": prompt or _LOOP_TEXT,
             "prompt_tokens": 5,
             "exact": True,
             "sampling": _LOOP_SAMPLING | {"source": "screen"},
@@ -15188,7 +17880,7 @@ class _LoopLab(_LiveLab):
 def s_llm_loop(r: Run) -> None:
     """Lot 6 of 2026-10-04: /llm's first three stages, without an engine in process
     (`_LoopLab`): the INPUT step by step (text, tokens, ids, in aligned columns), the
-    TRANSFORMATION's 7 steps and its banner on a simulated hybrid header, the OUTPUT (a
+    TRANSFORMATION's six steps on its recorded measures (S9, S10), the OUTPUT (a
     setting's help, a simulated step drawn, the chances following a setting, « Ajouter à la
     suite » then « Retirer le dernier »); each stage within the screen at 1600 × 1000 and
     1366 × 768; no JavaScript error. On the fake cloud A, whose `/api/llm_lab` is rewritten;
@@ -15339,13 +18031,16 @@ def _llm_loop_first_load(r: Run) -> None:
         )
         stepper = page.locator("#input-stepper")
         r.check(
-            not first["cut"]
+            first["cut"]
+            and first["ids"]
             and page.inner_text("#output-caption").startswith("Logits.")
             and page.locator("#output-stepper .diagram-step-position").inner_text()
             == "Étape 1 / 3",
-            "1er chargement : l'INPUT s'ouvre sur le texte d'un bloc, l'OUTPUT sur les Logits",
+            "1er chargement : l'INPUT montre tokens et identifiants, l'OUTPUT s'ouvre sur les"
+            " Logits",
             page.inner_text("#output-caption")[:80],
         )
+        _input_first_step(page)
         stepper.locator(".diagram-step-next").click()
         second = page.evaluate(_INPUT_JS)
         r.check(
@@ -15354,23 +18049,19 @@ def _llm_loop_first_load(r: Run) -> None:
         )
         r.shot_element("75-llm-boucle-premier-chargement", "#stage-output")
 
-        # The page opened again while the session keeps a distribution (the step's): nothing
-        # asked by itself, the real bars kept.
+        # The page opened again: it keeps nothing of the session's candidates (S5), it asks
+        # the witness again for the field's text; nothing named drawn meanwhile.
         cuts, steps = len(live.tokenizes), len(live.steps)
         _goto_lab(r)
-        kept, _ = r.poll(pumped(lambda: page.inner_text("#output-tag").startswith("RÉEL")), 10)
-        page.wait_for_timeout(1500)
+        asked_again, _ = r.poll(pumped(lambda: len(live.tokenizes) == cuts + 1), 10)
+        page.wait_for_timeout(1000)
         r.check(
-            kept
-            and len(live.tokenizes) == cuts
+            asked_again
             and len(live.steps) == steps
-            and page.locator("#token-chips .token-chip.is-example").count() == 5
-            # Correction D of 2026-10-05: the kept candidates may be a step's, never shown
-            # drawn: no token named nor marked.
+            and page.locator("#token-chips .token-chip.is-example").count() == 10
             and page.inner_text("#distribution-token") == ""
             and page.locator("#logits-bars .is-chosen, #distribution-bars .is-chosen").count() == 0,
-            "rechargement, distribution gardée : rien de demandé sans clic, barres réelles"
-            " gardées sans token nommé ni marqué, l'INPUT sur l'exemple",
+            "rechargement : le découpage redemandé au témoin, rien de tiré nommé ni marqué",
             f"{len(live.tokenizes) - cuts} découpage(s), {len(live.steps) - steps} pas"
             f" · {page.inner_text('#distribution-token')!r}",
         )
@@ -15382,7 +18073,7 @@ def _llm_loop_first_load(r: Run) -> None:
         page.wait_for_timeout(1500)
         r.check(
             len(live.tokenizes) == cuts
-            and page.locator("#token-chips .token-chip.is-example").count() == 5
+            and page.locator("#token-chips .token-chip.is-example").count() == 10
             and page.inner_text("#output-tag").startswith("EXEMPLE"),
             "1er chargement, session occupée : rien de demandé sans clic, l'exemple montré",
             f"{len(live.tokenizes) - cuts} découpage(s)",
@@ -15525,21 +18216,21 @@ def _llm_loop_example(r: Run) -> None:
     seq = r.ev.mark()
     _goto_lab(r)
     expect(page.locator("#llm-model")).to_contain_text("RÉSEAU", timeout=5000)
-    transfo = _content("fr", "llm_lab.yaml")["stages"]["transfo"]
+    recorded = _content("fr", "llm_lab.yaml")["stages"]["input"]
     want = [
         {"example": True, "chip": t.replace(" ", "␣"), "id": str(i)}
-        for t, i in zip(transfo["example_tokens"], transfo["example_ids"], strict=True)
+        for t, i in zip(recorded["example_tokens"], recorded["example_ids"], strict=True)
     ]
-    expect(page.locator("#token-chips .token-chip.is-example")).to_have_count(5, timeout=5000)
+    expect(page.locator("#token-chips .token-chip.is-example")).to_have_count(10, timeout=5000)
     columns = page.evaluate(_EXAMPLE_INPUT_JS)
     tag = page.inner_text("#input-tag")
     note = _plain(page.inner_text("#token-example"))
     r.check(
         columns == want
         and tag.startswith("EXEMPLE")
-        and note.startswith("Exemple : un texte découpé")
+        and note.startswith("Exemple enregistré avec Granite")
         and page.locator("#token-empty").is_hidden(),
-        "cloud A, 1er chargement : l'INPUT montre 5 colonnes d'exemple, badge « Exemple », sa note",
+        "cloud A, 1er chargement : l'INPUT montre 10 colonnes d'exemple, sa note",
         f"{tag} · {columns}",
     )
     stepper = page.locator("#input-stepper")
@@ -15572,26 +18263,25 @@ def _llm_loop_example(r: Run) -> None:
         and page.locator("#distribution-body").is_visible()
         and page.locator("#logits-body").is_visible()
         and page.inner_text("#output-tag").startswith("EXEMPLE")
-        and empty.startswith("Exemple d'illustration")
-        and "Faux fournisseur (e2e)" in empty
-        and "après « Bonjour, comment allez-vous »" in page.inner_text("#logits-caption"),
+        and empty.startswith("Exemple enregistré avec Granite")
+        and "n'est pas sur ce poste" in page.inner_text("#witness-reason")
+        and "après « La capitale de la France est la ville de »"
+        in _plain(page.inner_text("#logits-caption")).replace("«\u00a0", "« "),
         "cloud A, 1er chargement : l'OUTPUT montre Logits et Tirage d'exemple, badge « Exemple »,"
-        " la raison du fournisseur",
+        " la raison du témoin absent",
         f"{start} · {empty[:160]}",
     )
     _lab_full(page)
     top_k = page.locator("#sampling-top_k")
-    reason = page.inner_text('.sampling-row[data-setting="top_k"] .sampling-row-reason')
     _set_live(r, "top_k", 2, slider=True)
     ok_k, cut = _example_rows(r, harness | {"top_k": 2})
     r.check(
         top_k.is_enabled()
-        and "non réglable chez Faux fournisseur (e2e)" in reason
-        and "ne bouge que l'exemple" in reason
+        and page.locator("#lane-a-top_k").is_enabled()
         and ok_k
         and "écarté (top-k)" in cut,
-        "cloud A : top-k (non pris par le fournisseur) actif, sa raison dite, il bouge l'exemple",
-        f"{reason} · {cut}",
+        "cloud A : top-k (non pris par le fournisseur) actif, il bouge l'exemple",
+        cut,
     )
     _set_live(r, "top_k", 20)
     page.set_viewport_size({"width": 1366, "height": 768})
@@ -15614,29 +18304,25 @@ def _llm_loop_example(r: Run) -> None:
 def _llm_loop_cloud(r: Run) -> None:
     """The spec's « Cloud » row, on the fake cloud A as it is (no route): the example first
     (correction C of 2026-10-05), then the INPUT's estimate beside the example's columns, the
-    TRANSFORMATION's dimensions « inconnue » and « Architecture non lue », « Tirer le token
-    suivant » greyed with the candidates' reason, a direct call refused (409)."""
+    TRANSFORMATION's recorded measures whatever the model (S9), « Tirer le token suivant »
+    greyed with the candidates' reason, a direct call refused (409)."""
     page = r.page
     _llm_loop_example(r)
-    _lab_tokenize(r, "Bonjour tout le monde")
-    facts = page.inner_text("#transfo-facts")
-    unknown = page.inner_text("#transfo-unknown")
+    page.fill("#llm-prompt", "Bonjour tout le monde")
+    source = _plain(page.inner_text("#transfo-source"))
     r.check(
-        "≈" in page.inner_text("#token-counts")
-        and page.locator("#token-chips .token-chip.is-example").count() == 5
-        and _plain(page.inner_text("#token-example")).startswith(
-            "Exemple de découpage, pas celui de ce modèle"
-        )
-        and "inconnue" in facts
-        and page.locator("#transfo-unknown").is_visible()
-        and unknown.startswith("Architecture non lue"),
-        "cloud A : INPUT estimé à côté des colonnes d'exemple (pas le découpage du modèle),"
-        " TRANSFORMATION « inconnue », architecture non lue",
-        f"{facts.replace(chr(10), ' ')[:160]} · {unknown}",
+        page.locator("#tokenize-button").is_disabled()
+        and page.locator("#token-chips .token-chip.is-example").count() == 10
+        and "dans Granite 4.0 350M, le modèle témoin" in source
+        and "Rien n'est calculé en direct" in source
+        and page.locator("#transfo-phrase .llm-transfo-token").count() == 10,
+        "cloud A, témoin absent : « Découper » grisé, colonnes d'exemple,"
+        " TRANSFORMATION sur ses mesures enregistrées",
+        source,
     )
     button = page.locator("#llm-step-button")
-    # Correction C of 2026-10-05: the reason said once, with the example at the OUTPUT's top.
-    status = page.inner_text("#distribution-note")
+    # The reason said once, beside the download at the OUTPUT's top (S5).
+    status = page.inner_text("#witness-reason")
     refused = r.api(
         "POST",
         "/api/intentions/llm_step",
@@ -15648,7 +18334,7 @@ def _llm_loop_cloud(r: Run) -> None:
         button.is_enabled()
         and not (button.get_attribute("title") or "")
         and button.get_attribute("aria-describedby") == "distribution-note"
-        and "Faux fournisseur (e2e)" in status
+        and "modèle témoin" in status
         and page.inner_text("#llm-step-status") == ""
         and refused.status_code == 409
         and page.locator("#llm-step-raw").is_hidden()
@@ -15743,14 +18429,39 @@ def _llm_loop(r: Run, live: _LoopLab) -> None:
     page = r.page
     _goto_lab(r)
     expect(page.locator("#llm-step-button")).to_be_visible(timeout=5000)
+    r.check(
+        page.locator("#token-chips .token-chip.is-example").count() == 10
+        and page.inner_text("#output-tag").startswith("EXEMPLE")
+        and page.inner_text("#tokenize-status") == "Pas encore (e2e).",
+        "témoin prêt, découpage automatique refusé : l'erreur habituelle, l'exemple reste",
+        page.inner_text("#tokenize-status"),
+    )
     _llm_loop_gaps(r, live)
     _llm_loop_input(r, live)
     _llm_loop_transfo(r)
     _llm_loop_output(r, live)
     _llm_loop_heights(r)
-    _llm_loop_families(r, live)
     _llm_loop_bos(r, live)
     _llm_loop_end(r, live)
+    _llm_loop_tiny(r, live)
+
+
+def _llm_loop_tiny(r: Run, live: _LoopLab) -> None:
+    """S6 (reste): a token drawn under 0.05 % never reads « 0 % » in its chart rows."""
+    page = r.page
+    before = len(live.steps)
+    page.click("#llm-step-button")
+    r.poll(lambda: len(live.steps) == before + 1, 5)
+    top = [(" canapé", 0.9999), (" lit", 0.0001)]
+    live.drawn({"id": 13, "text": " lit", "top": top, "tail": 0.0})
+    row = page.locator("#distribution-bars .dist-row.is-chosen")
+    ok, _ = r.poll(lambda: row.count() == 1 and "lit" in row.inner_text(), 10)
+    shown = _plain(row.inner_text()) if ok else ""
+    r.check(
+        shown.count("< 0,1 %") == 2,
+        "token tiré à 0,01 % : « < 0,1 % » dans le tableau, jamais « 0 % »",
+        shown,
+    )
 
 
 _INPUT_JS = """() => {
@@ -15791,6 +18502,13 @@ _GAPS_TEXT = "Hello, how are you?"
 _GAPS_TOKENS = [(9707, "Hello"), (11, ","), (1246, " how"), (525, " are"), (498, " you"), (30, "?")]
 
 
+def _input_first_step(page: Page) -> None:
+    """S5: a cut shows whole; ◀ twice back to the text in one block."""
+    for _ in range(2):
+        page.locator("#input-stepper .diagram-step-prev").click()
+    page.wait_for_timeout(600)  # the columns' transition
+
+
 def _llm_loop_gaps(r: Run, live: _LoopLab) -> None:
     """Correction D of 2026-10-05: an exact cut of « Hello, how are you? » (simulated): at
     step 1 each piece touches the next (no gap before « , » nor « ? »), the tokens carrying
@@ -15811,6 +18529,7 @@ def _llm_loop_gaps(r: Run, live: _LoopLab) -> None:
     expect(page.locator("#token-chips .token-chip:not(.is-example)")).to_have_count(
         6, timeout=10_000
     )
+    _input_first_step(page)
     first = page.evaluate(_INPUT_JS)
     gaps = page.evaluate(_SEG_GAPS_JS)
     text = page.inner_text("#token-chips .token-chip:first-child .llm-input-seg")
@@ -15835,8 +18554,8 @@ def _llm_loop_gaps(r: Run, live: _LoopLab) -> None:
 
 
 def _llm_loop_input(r: Run, live: _LoopLab) -> None:
-    """The INPUT, step by step: « Découper en tokens » opens step 1 (the text in one block),
-    ▶ cuts it into tokens, ▶ shows their ids; the session's tokens and ids, as received."""
+    """The INPUT: « Découper en tokens » shows the tokens and ids at once (S5); then step by
+    step, ◀ back to the text in one block, ▶ tokens, ▶ ids; as the session sent them."""
     page = r.page
     page.fill("#llm-prompt", _LOOP_TEXT)
     expect(page.locator("#tokenize-button")).to_be_enabled(timeout=10_000)
@@ -15847,6 +18566,27 @@ def _llm_loop_input(r: Run, live: _LoopLab) -> None:
     expect(page.locator("#token-chips .token-chip.is-example")).to_have_count(0, timeout=10_000)
     expect(page.locator("#token-chips .token-chip")).to_have_count(5, timeout=10_000)
     stepper = page.locator("#input-stepper")
+    whole = page.evaluate(_INPUT_JS)
+    status = _plain(page.inner_text("#tokenize-status"))
+    r.check(
+        whole["cut"]
+        and whole["ids"]
+        and status.startswith("5 tokens. Étape 2 prête.")
+        and live.tokenizes[-1]["engine"] == "witness",
+        "« Découper en tokens » : tokens et identifiants aussitôt, « Étape 2 prête » annoncé",
+        status,
+    )
+    # S5: the witness then reads the next token: real bars in the OUTPUT, nothing drawn.
+    expect(page.locator("#output-tag")).not_to_have_class(re.compile("is-example"), timeout=10_000)
+    first_word = page.locator("#logits-bars .dist-row:not(.is-tail) .dist-text").first
+    r.check(
+        len(live.peeks) >= 1
+        and first_word.inner_text() == "␣canapé"
+        and page.inner_text("#distribution-token") == "",
+        "après la découpe : les candidats du token suivant lus par le témoin, rien de tiré",
+        f"{len(live.peeks)} lecture(s) · {page.inner_text('#output-tag')}",
+    )
+    _input_first_step(page)
     first = page.evaluate(_INPUT_JS)
     r.check(
         page.inner_text("#input-tag").startswith("RÉEL")
@@ -15895,74 +18635,1200 @@ def _llm_loop_input(r: Run, live: _LoopLab) -> None:
     r.shot_element("70-llm-boucle-input", "#stage-input")
 
 
+_TRANSFO_ROWS_JS = """root => [...document.querySelectorAll(root + ' li')].map(li =>
+  [li.querySelector('.llm-transfo-word').textContent, li.querySelector('.llm-transfo-value')
+    .textContent.replace(/[\\u00a0\\u202f]/g, ' ')])"""
+
+
+def _transfo_step(page: Page, number: int, country: str = "France") -> None:
+    page.locator("#transfo-walk button").nth(number - 1).click()
+    page.locator("#transfo-countries button", has_text=country).click()
+
+
+def _transfo_heights(r: Run) -> list[int]:
+    """The stage's height at each of its steps, on Spain (the longest sentence)."""
+    heights = []
+    for number in range(1, 7):
+        _transfo_step(r.page, number, "Espagne")
+        heights.append(r.page.evaluate("document.getElementById('stage-transfo').offsetHeight"))
+    _transfo_step(r.page, 1)
+    return heights
+
+
 def _llm_loop_transfo(r: Run) -> None:
-    """The TRANSFORMATION: the banner of a hybrid (D4), its 7 steps with the GGUF's real
-    dimensions, the stack of layers (one in four in full attention), the note."""
+    """S9: the TRANSFORMATION's first five steps on its recorded measures (the film:
+    `llm_transfo_film`), the look of the six. Every figure expected is
+    read in `content/llm_transformation.json`, never written here."""
     page = r.page
-    banner = _plain(page.inner_text("#transfo-banner"))
+    measures = json.loads((REPO / "content" / "llm_transformation.json").read_text("utf-8"))
+    france, italy, _ = measures["phrases"]
+    percent = lambda p: "< 1 %" if p < 0.01 else f"{int(p * 100 + 0.5)} %"  # noqa: E731
+    rows = lambda root: page.evaluate(_TRANSFO_ROWS_JS, root)  # noqa: E731
+
+    # What the step shows is not the INPUT's text; the same text, no line.
+    typed = page.input_value("#llm-prompt")
+    said = page.locator("#transfo-other").is_visible()
+    page.fill("#llm-prompt", france["prompt"])
+    quiet = page.locator("#transfo-other").is_hidden()
+    page.fill("#llm-prompt", typed)
+    r.check(said and quiet, "TRANSFORMATION : une ligne dit que le texte de l'INPUT est différent")
+
+    # S11: « Essayer avec mon texte » in steps 4 and 6 only.
+    offered = []
+    for number in range(1, 7):
+        _transfo_step(page, number)
+        offered.append(page.locator("#transfo-mine").is_visible())
+    _transfo_step(page, 1)
     r.check(
-        page.locator("#transfo-banner").is_visible()
-        and banner.startswith("Schéma simplifié, inexact pour cette architecture.")
-        and "est hybride : seule une couche sur 4 fait de l'attention complète" in banner,
-        "TRANSFORMATION : bandeau D4 d'un modèle hybride, l'intervalle lu dans l'en-tête",
-        banner[:200],
+        offered == [False, False, False, True, False, True],
+        "« Essayer avec mon texte » : dans « 28 fois » et « Le film » seulement",
+        str(offered),
     )
-    stepper = page.locator("#transfo-stepper")
-    titles, drawn = [], []
-    for step in range(7):
-        if step:
-            stepper.locator(".diagram-step-next").click()
-        titles.append(page.inner_text("#transfo-step-title"))
-        drawn.append(page.locator("#transfo-svg > *").count())
-        if step == 1:
-            legend = page.inner_text("#transfo-stack-legend")
-            stack = page.locator("#transfo-stack i")
-            rec = page.locator("#transfo-stack i.is-rec").count()
-            now = page.locator("#transfo-stack i.is-now").count()
-            attention = page.locator("#transfo-svg .llm-transfo-arc").count()
+
+    # 1. The sheets: the words by likeness, no line of numbers.
+    near = rows("#transfo-view")
     r.check(
-        len(set(titles)) == 7
-        and titles[0].startswith("Embeddings")
-        and titles[-1].startswith("Le vecteur du dernier token")
-        and all(drawn)
-        and stepper.locator(".diagram-step-next").get_attribute("aria-disabled") == "true",
-        "TRANSFORMATION : 7 pas, un dessin et un titre chacun, ▶ grisé au dernier",
-        str(titles),
+        [word for word, _ in near[:2]] == ["France", "London (Londres)"]
+        and near[-1][0] == "dog (chien)"
+        and page.locator("#transfo-view table").count() == 0
+        and page.locator("#transfo-prev").is_disabled(),
+        "pas 1, « Paris » : France et London en tête, dog en bas, aucune ligne de nombres",
+        str(near),
     )
-    r.check(
-        stack.count() == 24
-        and rec == 18
-        and now == 1
-        and attention == 5
-        and "plein : attention complète, tirets : récurrente" in legend,
-        "TRANSFORMATION : 24 couches, 1 sur 4 pleine (attention complète), la couche 1 en cours",
-        f"{stack.count()} couches, {rec} récurrentes · {legend}",
+    page.locator("#transfo-view button", has_text="Monday").click()
+    first = rows("#transfo-view")[0]
+    r.check(first[0] == "Tuesday (mardi)", "pas 1, « Monday » : Tuesday en tête", str(first))
+
+    # 2. Look: the thickest arc from the country, the reading before and after.
+    page.click("#transfo-next")
+    focused = page.evaluate("document.activeElement.id")
+    arcs = page.locator("#transfo-phrase path").evaluate_all(
+        "ps => ps.map(p => [Number(p.dataset.token), parseFloat(p.style.strokeWidth)])"
     )
-    panel = _plain(page.inner_text("#embedding-diagram"))
-    note = page.inner_text("#transfo-note")
+    thickest = max(arcs, key=lambda arc: arc[1])[0]
+    boxes = page.locator("#transfo-view .llm-transfo-box").all_inner_texts()
+    layer = france["layers"][26]
+    before = france["layers"][25]["after_compute"][0][1]
+    said = _plain(page.inner_text("#transfo-view"))
     r.check(
-        "vecteurs de 2 048 nombres" in panel
-        and "248 320 × 2 048" in panel
-        and "24 couches" in panel
-        and "8 têtes d'attention, 2 K/V" in panel
-        and "2 048 → 6 144 → 2 048" in panel
-        and "24 couches traversées" in panel
-        and note.startswith(
-            "Le moteur n'expose ni les poids d'attention ni les états cachés : 5 tokens"
-        ),
-        "TRANSFORMATION : les vraies dimensions du GGUF au panneau, la note « illustratif »",
-        panel.replace("\n", " · ")[:300],
+        focused == "transfo-step-title"
+        and len(arcs) == 8
+        and thickest == france["country_tokens"][-1]
+        and f"Londres était en tête, à {percent(before)}" in said
+        and f"c'est Paris, à {percent(layer['after_look'][0][1])}" in said
+        and len(boxes) == 3,
+        "pas 2, France : le trait le plus épais va au pays, lecture avant et après",
+        f"{focused} · {arcs} · {said[-420:]}",
     )
-    stepper.locator(".diagram-step-prev").click()
-    stepper.locator(".diagram-step-prev").click()
-    stepper.locator(".diagram-step-prev").click()
-    stepper.locator(".diagram-step-prev").click()  # the MLP of layer 1: 8 → 16 → 8
+
+    # 3. Compute, with Italy: the answer takes the lead.
+    _transfo_step(page, 3, "Italie")
+    layer = italy["layers"][26]
+    said = _plain(page.inner_text("#transfo-view"))
     r.check(
-        page.locator("#transfo-svg .llm-transfo-neuron").count() == 32
-        and page.locator("#transfo-svg .llm-transfo-neuron.is-on").count() == 5,
-        "TRANSFORMATION, MLP : 8 → 16 → 8 neurones, cinq allumés",
+        "menait surtout à Florence et Naples" in said
+        and f"Rome passe devant, à {percent(layer['after_compute'][0][1])}" in said
+        and f"Rome finit à {percent(italy['answer_output'])}" in said,
+        "pas 3, Italie : le calcul met Rome en tête, selon les mesures",
+        said[:600],
+    )
+
+    # 4. A button per layer: the reading after the one clicked.
+    _transfo_step(page, 4)
+    layers = page.locator("#transfo-view .llm-transfo-layers button")
+    wrong = []
+    for number, recorded in enumerate(france["layers"], start=1):
+        layers.nth(number - 1).click()
+        want = [percent(p) for _, p in recorded["after_compute"][:3]]
+        got = [value for _, value in rows("#transfo-view")]
+        text = page.inner_text("#transfo-view")
+        if got != want or "\ufffd" in text or "\u200b" in text:
+            wrong.append((number, got, want))
+    r.check(
+        layers.count() == measures["model"]["layers"] and not wrong,
+        "pas 4 : chaque couche cliquée donne sa lecture, sans caractère illisible",
+        str(wrong[:3]),
+    )
+
+    # 5. The country hidden: a bar per layer, the decisive one the lowest.
+    page.click("#transfo-next")
+    bars = page.locator("#transfo-view .llm-transfo-cols li").evaluate_all(
+        "ls => ls.map(l => [l.querySelector('i').getBoundingClientRect().height,"
+        " l.classList.contains('is-low'), l.querySelector('.llm-sr-only').textContent])"
+    )
+    heights = [bar[0] for bar in bars]
+    hidden = france["hidden"]["country"][26]["answer"]
+    r.check(
+        len(bars) == 28
+        and heights.index(min(heights)) == 26
+        and [i for i, bar in enumerate(bars) if bar[1]] == [26]
+        and _plain(bars[26][2]) == f"Caché à la couche 27 : {percent(hidden)}"
+        and page.locator("#transfo-phrase s").all_inner_texts() == ["France"]
+        and _plain(page.inner_text("#transfo-next")) == "Suivant : Le film",
+        "pas 5 : 28 barres, la couche décisive la plus basse, le pays barré",
+        str(bars[24:]),
+    )
+    page.locator("#transfo-view button", has_text="ville").click()
+    r.check(
+        page.locator("#transfo-phrase s").all_inner_texts() == ["ville"]
+        and page.locator("#transfo-view .is-low").count() == 0
+        and "aucune couche n'est décisive" in _plain(page.inner_text("#transfo-view")),
+        "pas 5, « ville » caché : aucune barre basse",
     )
     r.shot_element("71-llm-boucle-transformation", "#stage-transfo")
+
+    # Both themes, projection, 390 px: contrasts, no horizontal scroll, the same token colour.
+    problems = []
+    for theme in ("light", "dark"):
+        _pick_theme(page, theme)
+        for number in range(1, 7):
+            _transfo_step(page, number)
+            problems += [f"{theme} {number} {x}" for x in _contrast_sweep(r, ["#stage-transfo"])]
+            grounds = page.locator(".llm-transfo-token").evaluate_all(
+                "ts => [...new Set(ts.map(t => getComputedStyle(t).backgroundColor))]"
+            )
+            if len(grounds) != 1:
+                problems.append(f"{theme} {number} : tokens colorés {grounds}")
+    _pick_theme(page, "system")
+    size = page.viewport_size
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.evaluate("document.documentElement.classList.add('projection')")
+    for mode in ("projection", "normal"):
+        for number in range(1, 7):
+            _transfo_step(page, number, "Espagne")
+            over = page.evaluate(
+                "(() => { const s = document.getElementById('stage-transfo');"
+                " return [s.scrollWidth - s.clientWidth,"
+                " Math.round(s.getBoundingClientRect().right - innerWidth)]; })()"
+            )
+            if max(over) > 0:
+                problems.append(f"390 px, {mode}, pas {number} : {over}")
+        page.evaluate("document.documentElement.classList.remove('projection')")
+    page.set_viewport_size(size)
+    _transfo_step(page, 1)
+    r.check(
+        not problems,
+        "TRANSFORMATION : contrastes AA en clair et en sombre, aucun token coloré, rien ne"
+        " déborde à 390 px, projection comprise",
+        str(problems[:6]),
+    )
+
+
+_FILM_TIMERS_JS = """() => {
+  const real = { set: window.setTimeout, clear: window.clearTimeout };
+  const film = { waiting: null, delays: [], count: 0 };
+  window.setTimeout = (run, delay, ...rest) => {
+    if (!new Error().stack.includes('llm-transfo.js')) {
+      return real.set.call(window, run, delay, ...rest);
+    }
+    film.waiting = { id: `film-${(film.count += 1)}`, run };
+    film.delays.push(delay);
+    return film.waiting.id;
+  };
+  window.clearTimeout = (id) => {
+    if (film.waiting && film.waiting.id === id) film.waiting = null;
+    else real.clear.call(window, id);
+  };
+  film.tick = () => {
+    const next = film.waiting;
+    film.waiting = null;
+    if (next) next.run();
+    return Boolean(next);
+  };
+  window.__film = film;
+}"""
+
+_FILM_STATE_JS = """() => {
+  const clean = (e) => (e ? e.textContent.replace(/[\\u00a0\\u202f]/g, ' ') : '');
+  const at = (selector) => document.querySelector(selector);
+  return {
+    position: Number(at('#transfo-film-position').value),
+    play: clean(at('#transfo-film-play')),
+    title: clean(at('.llm-transfo-now h4')),
+    text: clean(at('.llm-transfo-now p')),
+    waiting: Boolean(window.__film && window.__film.waiting),
+    status: clean(at('#transfo-status')),
+    lead: [...document.querySelectorAll('.is-film .is-lead .llm-transfo-word')].map(clean),
+    values: [...document.querySelectorAll('.is-film .llm-transfo-value')].map(clean),
+    tokens: [...document.querySelectorAll('#transfo-phrase .llm-transfo-token')].map(clean),
+    added: clean(at('#transfo-phrase .is-new')),
+    arcs: document.querySelectorAll('#transfo-phrase path').length,
+    done: document.querySelectorAll('.llm-transfo-track .is-done').length,
+    playing: at('#transfo-phrase').classList.contains('is-playing'),
+  };
+}"""
+
+
+def s_llm_transfo_film(r: Run) -> None:
+    """S10: step 6 of the TRANSFORMATION, the film, on the recorded measures, then on three
+    layers without `key_layers` (a word outside the bars in front), then on the learner's text
+    (S11, « 28 fois » too); « Pour aller plus loin ».
+    The film's timer is held by the scenario (`_FILM_TIMERS_JS`): nothing waits for real."""
+    page = r.page
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    errors: list[str] = []
+    asked: list[str] = []
+    on_error = lambda e: errors.append(str(e))  # noqa: E731
+    on_request = lambda q: asked.append(q.url)  # noqa: E731
+    page.on("pageerror", on_error)
+    page.on("request", on_request)
+    try:
+        _film_plays(r)
+        _film_stops(r)
+        _film_reduced_motion(r)
+        _film_other_measures(r)
+        _film_my_text(r)
+        _film_larger_models(r)  # S24
+        _film_looks(r, asked)
+    finally:
+        page.remove_listener("pageerror", on_error)
+        page.remove_listener("request", on_request)
+        page.unroute("**/api/llm_lab/transformation")
+        page.emulate_media(reduced_motion="no-preference")
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        r.goto_app()
+    r.check(not errors, "le film : aucune erreur JavaScript", str(errors)[:300])
+
+
+def _film_open(r: Run) -> None:
+    page = r.page
+    page.goto(f"{r.stack.app_url}/llm")
+    page.wait_for_selector("#transfo-stage:not([hidden])")
+    page.evaluate(_FILM_TIMERS_JS)
+    page.locator("#transfo-walk button").nth(5).click()
+    page.wait_for_selector("#transfo-film-play")
+
+
+def _film_plays(r: Run) -> None:
+    page = r.page
+    measures = json.loads((REPO / "content" / "llm_transformation.json").read_text("utf-8"))
+    percent = lambda p: "< 1 %" if p < 0.01 else f"{int(p * 100 + 0.5)} %"  # noqa: E731
+    state = lambda: page.evaluate(_FILM_STATE_JS)  # noqa: E731
+    france = measures["phrases"][0]
+    _film_open(r)
+    start = state()
+    r.check(
+        start["position"] == 0
+        and start["title"] == "Départ"
+        and start["play"] == "Lancer le film"
+        and not start["waiting"]
+        and start["lead"] == ["« de »"]
+        and _plain(page.inner_text("#transfo-step-title")) == "Le film : 28 couches, 56 gestes",
+        "pas 6 : le film attend au départ, rien ne part seul",
+        str(start),
+    )
+
+    # Played to its end: every reading, in its order, silent, slowed on the two key layers.
+    page.click("#transfo-film-play")
+    seen, wrong = [], []
+    while page.evaluate("window.__film.tick()"):
+        now = state()
+        seen.append(now["position"])
+        frame = france["film"][min(now["position"], 56)]
+        want = [percent(p) for p in [*frame["groups"].values(), frame["others"]]]
+        looks = now["position"] % 2 == 1 and now["position"] < 57
+        if now["values"] != want or len(now["lead"]) != 1 or (now["arcs"] > 0) != looks:
+            wrong.append((now, want))
+        if now["position"] < 57 and (now["status"] or now["play"] != "Pause"):
+            wrong.append(now)
+        if now["done"] != min(now["position"], 56):
+            wrong.append(("piste", now["position"], now["done"]))
+    end = state()
+    r.check(
+        seen == list(range(1, 58)) and not wrong,
+        "le film passe par les 56 gestes, avec les mesures, sans annonce pendant la lecture",
+        str(wrong[:2]),
+    )
+    r.check(
+        end["play"] == "Revoir le film"
+        and end["added"] == "Paris"
+        and end["tokens"] == [*(t.strip() for t in france["tokens"]), "Paris"]
+        and f"Paris est en tête, à {percent(france['answer_output'])}" in end["text"]
+        and end["status"].startswith("Fin : un mot de plus")
+        and not end["playing"],
+        "à la fin, le mot trouvé rejoint la phrase et le bouton propose de revoir le film",
+        str(end),
+    )
+    delays = page.evaluate("window.__film.delays")
+    slow = [i for i, delay in enumerate(delays) if delay == 5000]
+    r.check(
+        delays[0] == 1200 and slow == [49, 50, 53, 54] and set(delays) == {1200, 480, 5000},
+        "le film ralentit sur les deux gestes des couches 25 et 27, seulement",
+        str(delays),
+    )
+    r.shot_element("s10-film-fin", "#stage-transfo")
+
+    # Again, three gestures, « Pause », then a gesture at a time.
+    page.click("#transfo-film-play")
+    first = state()
+    for _ in range(3):
+        page.evaluate("window.__film.tick()")
+    page.click("#transfo-film-play")
+    paused = state()
+    page.click("#transfo-film-next")
+    stepped = state()
+    page.click("#transfo-film-prev")
+    back = state()
+    r.check(
+        (first["position"], first["play"], first["added"]) == (0, "Pause", "")
+        and (paused["position"], paused["play"], paused["waiting"]) == (3, "Lancer le film", False)
+        and paused["status"].startswith("Couche 2 sur 28 : regarder")
+        and (stepped["position"], stepped["play"], stepped["waiting"])
+        == (4, "Lancer le film", False)
+        and stepped["status"].startswith("Couche 2 sur 28 : calculer")
+        and (back["position"], back["waiting"]) == (3, False),
+        "« Pause » puis « Geste suivant » : un seul geste, le film reste en pause et le dit",
+        str([first, paused, stepped, back]),
+    )
+    # A step during the film pauses it too; the speeds change the delay.
+    page.locator("#transfo-film-speeds button", has_text="Rapide").click()
+    page.click("#transfo-film-play")
+    page.evaluate("window.__film.tick()")
+    fast = page.evaluate("window.__film.delays.at(-1)")
+    page.locator("#transfo-film-speeds button", has_text="Lent").click()
+    page.evaluate("window.__film.tick()")
+    slow_delay = page.evaluate("window.__film.delays.at(-1)")
+    before = state()["position"]
+    page.click("#transfo-film-next")
+    after = state()
+    r.check(
+        (fast, slow_delay) == (192, 1056)
+        and after["position"] == before + 1
+        and not after["waiting"]
+        and page.locator("#transfo-film-speeds [aria-pressed=true]").inner_text() == "Lent",
+        "trois vitesses ; « Geste suivant » pendant la lecture met en pause",
+        f"{fast} {slow_delay} {before} {after}",
+    )
+
+    # The slider by keyboard; the decisive layer; the ends of the film.
+    page.focus("#transfo-film-position")
+    page.keyboard.press("End")
+    last = state()
+    ended = page.get_attribute("#transfo-film-next", "aria-disabled")
+    page.focus("#transfo-film-next")
+    page.keyboard.press("Enter")  # greyed, it keeps the focus and does nothing
+    kept = page.evaluate("document.activeElement.id")
+    still = state()
+    page.focus("#transfo-film-position")
+    for _ in range(4):
+        page.keyboard.press("ArrowLeft")
+    key = state()
+    p_cache = percent(france["hidden"]["country"][26]["answer"])
+    r.check(
+        last["position"] == still["position"] == 57
+        and (ended, kept) == ("true", "transfo-film-next")
+        and page.get_attribute("#transfo-film-next", "aria-disabled") == "false"
+        and key["position"] == 53
+        and f"si « France » y est caché, Paris finit à {p_cache} au lieu de" in key["text"]
+        and "Le dernier calcul a ramené Paris de 100 % à 77 %."
+        in last["text"].replace("\u00a0", " ")
+        and "Plus gros trait : « France », 38 % du reste." in key["text"]
+        and key["lead"] == ["Paris"]
+        and page.get_attribute("#transfo-film-position", "aria-valuetext").replace("\u00a0", " ")
+        == "Couche 27 sur 28 : regarder",
+        "le curseur au clavier mène partout ; la couche décisive cite le test",
+        str(key),
+    )
+    r.shot_element("s10-film-couche-27", "#stage-transfo")
+
+    # A word outside the list in front of every city shown: named, no city in bold.
+    page.locator("#transfo-countries button", has_text="Italie").click()
+    italy = state()
+    p = percent(measures["phrases"][1]["film"][53]["top"][1])
+    r.check(
+        italy["position"] == 53
+        and italy["lead"] == [f"Tous les autres tokens, dont « Florence » ({p})"]
+        and f"En tête de la lecture : « Florence », à {p}" in italy["text"],
+        "Italie, couche 27 : Florence, hors de la liste, est nommée ; aucune ville ne mène",
+        str(italy),
+    )
+    page.keyboard.press("Home")
+
+
+def _film_stops(r: Run) -> None:
+    """The timer stops with the step, the sub-tab and the hidden window."""
+    page = r.page
+    waiting = lambda: page.evaluate("Boolean(window.__film.waiting)")  # noqa: E731
+    left = {}
+
+    def play() -> bool:
+        page.locator("#transfo-walk button").nth(5).click()
+        page.click("#transfo-film-play")
+        return waiting()
+
+    started = [play()]
+    page.locator("#transfo-walk button").nth(4).click()
+    left["pas"] = waiting()
+    started.append(play())
+    page.click("#llm-tab-around")
+    time.sleep(0.3)
+    left["sous-onglet"] = waiting()
+    page.click("#llm-tab-inside")
+    page.click("#transfo-film-play")
+    started.append(waiting())
+    page.evaluate(
+        "() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true });"
+        " document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; }"
+    )
+    left["fenêtre cachée"] = waiting()
+    page.click("#transfo-film-play")
+    started.append(waiting())
+    page.evaluate("window.dispatchEvent(new PageTransitionEvent('pagehide'))")
+    left["page"] = waiting()
+    label = _plain(page.inner_text("#transfo-film-play"))
+    r.check(
+        all(started) and not any(left.values()) and label == "Lancer le film",
+        "la minuterie s'arrête avec le pas, le sous-onglet, la fenêtre cachée et la page",
+        f"{started} {left} {label}",
+    )
+
+
+def _film_reduced_motion(r: Run) -> None:
+    page = r.page
+    page.emulate_media(reduced_motion="reduce")
+    _film_open(r)
+    time.sleep(0.5)
+    start = page.evaluate(_FILM_STATE_JS)
+    moves = "getComputedStyle(document.querySelector('.is-film i')).transitionDuration"
+    transition = page.evaluate(moves)
+    reached = [0]
+    for _ in range(57):
+        page.click("#transfo-film-next")
+        reached.append(page.evaluate(_FILM_STATE_JS)["position"])
+    page.focus("#transfo-film-position")
+    page.keyboard.press("Home")
+    page.click("#transfo-film-play")  # asked for: it plays, without any animation
+    page.evaluate("window.__film.tick()")
+    animation = page.evaluate(
+        "getComputedStyle(document.querySelector('.llm-transfo-arc')).animationName"
+    )
+    page.click("#transfo-film-play")
+    r.check(
+        start["position"] == 0
+        and not start["waiting"]
+        and transition == "0s"
+        and animation == "none"
+        and reached == list(range(58)),
+        "mouvement réduit : rien ne s'anime, chaque geste s'atteint par les boutons",
+        f"{start} {transition} {animation} {reached[-3:]}",
+    )
+    page.emulate_media(reduced_motion="no-preference")
+
+
+def _film_other_measures(r: Run) -> None:
+    """Three layers, no `key_layers`, bars named by the model's words (what S11 will serve)."""
+    page = r.page
+
+    def three_layers(route: Any) -> None:
+        body = route.fetch().json()
+        body["model"]["layers"] = 3
+        body["film_groups"] = {"t1": [" Lyon"], "t2": ["Lyon"], "t3": [" dog"]}
+        phrase = body["phrases"][0]
+        phrase["layers"], phrase["key_layers"] = phrase["layers"][:3], {}
+        phrase["film"] = [
+            {"groups": {"t1": 0.2, "t2": 0.1, "t3": 0.3}, "others": 0.4, "top": [" habit", 0.35]}
+            for _ in range(7)
+        ]
+        route.fulfill(json=body)
+
+    page.route("**/api/llm_lab/transformation", three_layers)
+    _film_open(r)
+    title = _plain(page.inner_text("#transfo-step-title"))
+    names = page.locator(".is-film .llm-transfo-word").all_inner_texts()
+    page.click("#transfo-film-play")
+    while page.evaluate("window.__film.tick()"):
+        pass
+    end = page.evaluate(_FILM_STATE_JS)
+    delays = page.evaluate("window.__film.delays")
+    r.check(
+        title == "Le film : 3 couches, 6 gestes"
+        and names[:3] == ["Lyon", "Lyon, sans espace devant", "chien (dog)"]
+        and end["position"] == 7
+        and end["lead"] == ["Tous les autres tokens, dont « habit » (35 %)"]
+        and delays == [1200] + [480] * 6
+        and "Ralenti" not in page.inner_text("#transfo-view"),
+        "d'autres mesures (3 couches, sans couche clé) : longueur, barres et rythme les suivent",
+        f"{title} {names} {delays} {end}",
+    )
+    page.unroute("**/api/llm_lab/transformation")
+
+
+def _my_text_document(more: int = 0, **model: Any) -> dict[str, Any]:
+    """S11: what the session serves for « Le chat dort sur le », in three layers (S24: `more` of
+    them before the last, read by `model`). The first layer has no arc to draw, the lead changes
+    twice, the last reading gives the output."""
+    heads = [" sur", " sur", "\n", " blog", " temps", *([" temps"] * 2 * more), " blog", " blog"]
+    words = [" blog", " temps", " monde", " site", " programme"]
+    film = [
+        {
+            "groups": {f"t{n}": 0.03 for n in range(1, 6)},
+            "others": 0.85,
+            "top": [head, 0.03],
+            "lead": f"t{words.index(head) + 1}" if head in words else None,
+        }
+        for head in heads
+    ]
+    row = lambda head: [[head, 0.03], *([w, 0.02] for w in words if w != head)][:5]  # noqa: E731
+    look = {"arcs": [[1, 0.05], [2, 0.08], [3, 0.29]], "main": 3}
+    layers = [
+        {"attention": [0.7, 0.05, 0.05, 0.1, 0.1], "after_look": row(heads[2 * n + 1])}
+        | {"after_compute": row(heads[2 * n + 2]), "numbers": {}, "look": look if n else None}
+        for n in range(3 + more)
+    ]
+    phrase = {
+        "id": "live", "prompt": "Le chat dort sur le", "answer": " blog",
+        "tokens": ["Le", " chat", " dort", " sur", " le"], "country_tokens": [],
+        "city_tokens": [], "phases": [], "key_layers": {}, "hidden": None, "layers": layers,
+        "output": row(" blog"), "answer_output": 0.034, "film": film, "settled": 3 + more,
+        "lead_changes": 2,
+    }  # fmt: skip
+    return {
+        "live": True,
+        "model": {"id": "granite-4.0-350m-q8_0", "name": _WITNESS, "layers": 3 + more, "heads": 4}
+        | {"width": 32}
+        | model,
+        "file": "granite-4.0-350m-Q8_0.gguf",
+        "date": "2026-12-29T14:05:00+00:00",
+        "film_groups": {f"t{n}": [word] for n, word in enumerate(words, 1)},
+        "phrases": [phrase],
+        "similarity": {},
+    }
+
+
+def _film_my_text(r: Run) -> None:
+    """S11: « Essayer avec mon texte » in « 28 fois » and « Le film ». The witness absent for
+    real first, then its routes simulated: the end of a reading is given to the page's module."""
+    page = r.page
+    plain = lambda selector: _plain(page.inner_text(selector))  # noqa: E731
+    mine = page.locator("#transfo-mine")
+    step = lambda n: page.locator("#transfo-walk button").nth(n - 1).click()  # noqa: E731
+    pressed = lambda: mine.get_attribute("aria-pressed") == "true"  # noqa: E731
+
+    _film_open(r)
+    r.check(
+        mine.get_attribute("aria-disabled") == "true"
+        and mine.get_attribute("aria-describedby") == "transfo-mine-status"
+        and "n'est pas sur ce poste" in plain("#transfo-mine-status")
+        and plain("#transfo-step-title") == "Le film : 28 couches, 56 gestes",
+        "témoin absent : « Essayer avec mon texte » grisé avec sa raison, le film mesuré reste",
+        plain("#transfo-mine-status"),
+    )
+
+    answer: dict[str, Any] = {"available": False, "reason_text": "Moteur changé (e2e).",
+                              "token_limit": 64, "read": False}  # fmt: skip
+    sent: list[str] = []
+
+    def lab(route: Any) -> None:
+        body = route.fetch().json()
+        body["witness"] |= {"state": "ready", "reason_text": None, "download": None}
+        route.fulfill(json=body)
+
+    def ask(route: Any) -> None:
+        sent.append(route.request.post_data_json["text"])
+        route.fulfill(json={"request_id": f"llm{900 + len(sent)}.layers"})
+
+    def end(number: int, status: str = "completed", message: str = "Texte lu (e2e).") -> None:
+        page.evaluate(
+            "p => import('/static/llm-transfo.js').then(m => m.transfoEvent(p))",
+            {"request_id": f"llm{900 + number}.layers", "status": status, "message_text": message},
+        )
+
+    refuse = lambda route: route.fulfill(status=409, json={"detail": "Pas ici (e2e)."})  # noqa: E731
+    routes = {
+        "**/api/llm_lab": lab,
+        "**/api/intentions/llm_tokenize": refuse,
+        "**/api/intentions/llm_layers": ask,
+        "**/api/llm_lab/transformation/check*": lambda route: route.fulfill(json=answer),
+        "**/api/llm_lab/transformation/text": lambda route: route.fulfill(json=_my_text_document()),
+    }
+    for path, handler in routes.items():
+        page.route(path, handler)
+    try:
+        # The engine changed: greyed with why, the recorded sentences stay.
+        _film_open(r)
+        expect(page.locator("#transfo-mine-status")).to_have_text("Moteur changé (e2e).")
+        greyed = mine.get_attribute("aria-disabled")
+        mine.click(force=True)
+        page.locator("#transfo-countries button", has_text="Italie").click()
+        italy = page.locator("#transfo-countries [aria-pressed=true]").inner_text()
+        r.check(
+            greyed == "true" and not sent and italy == "Italie",
+            "moteur changé : bouton grisé avec sa raison, aucun envoi, les pays répondent",
+            f"{greyed} {sent} {italy}",
+        )
+
+        # Available: the text of step 1 is sent whole, another tab's end is left aside.
+        answer |= {"available": True, "reason_text": None}
+        page.fill("#llm-prompt", "Le chat dort sur le")
+        step(5)
+        hidden = mine.is_hidden() and page.locator("#transfo-mine-box").is_hidden()
+        step(6)
+        expect(mine).not_to_have_attribute("aria-disabled", "true")
+        name = mine.inner_text()
+        mine.focus()
+        page.keyboard.press("Enter")
+        expect(page.locator("#transfo-mine-stop")).to_be_visible()
+        running = plain("#transfo-mine-status")
+        end(7)
+        ignored = plain("#transfo-step-title")
+        answer["read"] = True  # the session keeps it from now on
+        end(1)
+        expect(mine).to_have_attribute("aria-pressed", "true")
+        state = page.evaluate(_FILM_STATE_JS)
+        source = plain("#transfo-source")
+        r.check(
+            hidden
+            and name == "Essayer avec mon texte"
+            and sent == ["Le chat dort sur le"]
+            and running == "Le modèle témoin lit votre texte, couche après couche…"
+            and ignored == "Le film : 28 couches, 56 gestes"
+            and mine.inner_text() == "Mon texte"
+            and plain("#transfo-step-title") == "Le film : 3 couches, 6 gestes"
+            and plain("#transfo-tag").upper() == "CALCULÉ SUR CE PC · MODÈLE TÉMOIN"
+            and re.search(r"calculées sur ce PC, à \d\d:\d\d, dans Granite", source)
+            and state["tokens"] == ["Le", "chat", "dort", "sur", "le"]
+            and page.locator("#transfo-other").is_hidden()
+            and page.locator("#transfo-countries [aria-pressed=true]").count() == 0,
+            "« Essayer avec mon texte » : le texte lu, son heure, trois couches, bouton pressé",
+            f"{hidden} {name} {sent} {running} {ignored} {source} {state}",
+        )
+        page.click("#transfo-film-next")
+        bare = page.evaluate(_FILM_STATE_JS)
+        page.click("#transfo-film-next")
+        page.click("#transfo-film-next")
+        arcs = page.evaluate(_FILM_STATE_JS)
+        page.focus("#transfo-film-position")
+        page.keyboard.press("End")
+        last = page.evaluate(_FILM_STATE_JS)
+        r.check(
+            bare["arcs"] == 0
+            and "Pas de trait ici" in bare["text"]
+            and bare["lead"] == ["Tous les autres tokens, dont « sur » (3 %)"]
+            and arcs["arcs"] == 3
+            and "Plus gros trait : « sur », 29 % du reste." in arcs["text"]
+            and arcs["lead"] == ["blog"]
+            and last["added"] == "blog"
+            and "blog est en tête, à 3 %" in last["text"]
+            and "Ralenti" not in page.inner_text("#transfo-view")
+            and "ne disent pas ce que le modèle « pense »" in plain("#transfo-view"),
+            "le film de mon texte : un geste sans trait, ses propres barres, aucun ralenti",
+            f"{bare} {arcs} {last}",
+        )
+        r.shot_element("s11-film-mon-texte", "#stage-transfo")
+
+        # « 28 fois »: what the readings say, no span and no right answer.
+        step(4)
+        facts, whole = plain("#transfo-mine-facts"), plain("#transfo-view")
+        buttons = page.locator("#transfo-view .llm-transfo-layers button")
+        r.check(
+            pressed()
+            and buttons.count() == 3
+            and page.locator("#transfo-view .llm-transfo-layers [aria-pressed=true]").inner_text()
+            == "3"
+            and facts
+            == "À la sortie, « blog » est en tête, à 3 %. Dans ces lectures, il n'est en tête"
+            " qu'à la dernière couche (3). D'une couche à la suivante, le token en tête change"
+            " 2 fois."
+            and page.locator("#transfo-view .llm-transfo-phases").count() == 0
+            and "bonne" not in whole
+            and "ne disent pas ce que le modèle « pense »" in whole,
+            "« 28 fois » sur mon texte : des mesures, la note, ni tranche ni « bonne » réponse",
+            f"{facts} | {whole[:400]}",
+        )
+        r.shot_element("s11-couches-mon-texte", "#stage-transfo")
+
+        # A country, then « Mon texte »: nothing is read again. The recorded steps keep theirs.
+        page.locator("#transfo-countries button", has_text="France").click()
+        country = (plain("#transfo-source"), pressed(), buttons.count())
+        mine.click()
+        again = (pressed(), buttons.count(), len(sent))
+        step(3)
+        third = (mine.is_hidden(), plain("#transfo-tag").upper())
+        step(4)
+        r.check(
+            "mesurées à l'avance" in country[0]
+            and country[1:] == (False, 28)
+            and again == (True, 3, 1)
+            and third == (True, "MESURÉ À L'AVANCE · PAS EN DIRECT")
+            and not pressed()
+            and mine.inner_text() == "Mon texte",
+            "un pays ou un autre pas ramène à la phrase mesurée ; la lecture est gardée",
+            f"{country} {again} {third}",
+        )
+
+        # The application reset: the reading is gone with the next check.
+        answer["read"] = False
+        step(6)
+        expect(mine).to_have_text("Essayer avec mon texte")
+        # Refused, then a reading kept elsewhere: never the recorded sentence under its label.
+        expect(mine).not_to_have_attribute("aria-disabled", "true")
+        mine.click()
+        expect(page.locator("#transfo-mine-stop")).to_be_visible()
+        end(2, "limit", "Trop long (e2e).")
+        expect(page.locator("#transfo-mine-status")).to_have_text("Trop long (e2e).")
+        answer["read"] = True
+        step(4)
+        expect(mine).to_have_text("Mon texte")
+        r.check(
+            not pressed()
+            and buttons.count() == 28
+            and plain("#transfo-tag").upper() == "MESURÉ À L'AVANCE · PAS EN DIRECT",
+            "lecture refusée puis lecture retrouvée : la phrase mesurée garde son étiquette",
+        )
+        gap = page.evaluate(
+            "document.getElementById('transfo-next').getBoundingClientRect().left"
+            " - document.getElementById('transfo-prev').getBoundingClientRect().right"
+        )
+        r.check(gap > 100, "« Précédent » à gauche, « Suivant » à droite", str(gap))
+
+        # The text changed: the one read is quoted, the new one offered; too long, it is refused.
+        mine.click()
+        page.fill("#llm-prompt", "Un autre texte")
+        said = plain("#transfo-other")
+        page.click("#transfo-mine-again")
+        end(3, "limit", "Ce texte fait 65 tokens (e2e).")
+        expect(page.locator("#transfo-mine-status")).to_have_text("Ce texte fait 65 tokens (e2e).")
+        r.check(
+            said == "Le texte lu ici est « Le chat dort sur le ». Celui de l'étape 1 est différent."
+            and sent[-1] == "Un autre texte"
+            and pressed()
+            and page.locator("#transfo-phrase .llm-transfo-token").count() == 5,
+            "texte changé : le texte lu est cité, « Lire le texte de l'étape 1 » ; trop long, la"
+            " lecture d'avant reste",
+            f"{said} {sent}",
+        )
+
+        problems = []
+        for theme in ("light", "dark"):
+            _pick_theme(page, theme)
+            for number in (4, 6):
+                step(number)
+                if not pressed():
+                    mine.click()
+                problems += [
+                    f"{theme} {number} {x}" for x in _contrast_sweep(r, ["#stage-transfo"])
+                ]
+                r.shot_element(f"s11-{theme}-{number}", "#stage-transfo")
+        _pick_theme(page, "system")
+        for lang in ("fr", "en", "de"):
+            page.set_viewport_size({"width": 1366, "height": 768})
+            r.goto_app()
+            _switch_language(r, lang)
+            _film_open(r)
+            page.fill("#llm-prompt", "Un autre texte")
+            named = {"fr": "Mon texte", "en": "My text", "de": "Mein Text"}[lang]
+            expect(mine).to_have_text(named)
+            for width, height in ((1366, 768), (390, 844)):
+                page.set_viewport_size({"width": width, "height": height})
+                for number in (4, 6):
+                    step(number)
+                    if not pressed():
+                        mine.click()
+                    for projection in ("true", "false"):
+                        page.evaluate(
+                            f"document.documentElement.classList.toggle('projection', {projection})"
+                        )
+                        if page.evaluate(
+                            "(() => { const s = document.getElementById('stage-transfo');"
+                            " return s.scrollWidth > s.clientWidth ||"
+                            " Math.round(s.getBoundingClientRect().right) > innerWidth; })()"
+                        ):
+                            problems.append(f"{lang} {width} {number} {projection} déborde")
+                        if projection == "true" and lang != "en":
+                            r.shot_element(f"s11-{lang}-{width}-{number}-proj", "#stage-transfo")
+                    r.shot_element(f"s11-{lang}-{width}-{number}", "#stage-transfo")
+        r.check(
+            not problems,
+            "mon texte : contrastes AA en clair et en sombre, rien ne déborde à 1366 ni à 390 px,"
+            " projection comprise, en fr, en et de",
+            str(problems[:8]),
+        )
+    finally:
+        for path in routes:
+            page.unroute(path)
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        r.goto_app()
+        _switch_language(r, "fr")
+
+
+def _film_larger_models_stream(
+    r: Run,
+    models: dict[str, dict[str, Any]],
+    medium: str,
+    option: Callable[[str], Any],
+    read: dict[str, bool],
+) -> None:
+    """S24: what the stream tells the choice: a download that failed, said on its model's line,
+    then a reset, which brings the witness back even while a reading is kept."""
+    page = r.page
+    waiting: list[tuple[str, dict[str, Any], dict[str, Any]]] = []
+    seq = 1_000_000
+
+    def stream(route: Any) -> None:
+        nonlocal seq
+        frames = []
+        while waiting:
+            kind, scope, payload = waiting.pop(0)
+            seq += 1
+            envelope = {"seq": seq, "ts": "2026-12-29T14:05:00Z", "session_epoch": 0} | {
+                "kind": kind, "actor": "harness", "trigger": "harness", "payload": payload,
+            }  # fmt: skip
+            frames.append(f"id: {seq}\nevent: {kind}\ndata: {json.dumps(envelope | scope)}\n\n")
+        route.fulfill(
+            status=200, headers={"Content-Type": "text/event-stream"}, body="".join(frames)
+        )
+
+    page.route("**/api/stream", stream)
+    try:
+        _film_open(r)
+        page.click("#transfo-models-name")
+        expect(option("1B")).to_have_attribute("aria-disabled", "true")
+        waiting.append(
+            (
+                "harness_error",
+                {"context_id": "llm", "step_id": f"llm_layers:{medium}"},
+                {"message_text": "Téléchargement en échec (e2e).", "cause": "HTTP 503 (e2e)."}
+                | {"effect_text": ""},
+            )
+        )
+        line = page.locator(f"#{option('1B').get_attribute('aria-describedby')}")
+        expect(line).to_contain_text("Téléchargement en échec (e2e). HTTP 503 (e2e).")
+        other = page.locator(f"#{option('3B').get_attribute('aria-describedby')}").inner_text()
+        r.check(
+            "échec" not in other,
+            "téléchargement en échec : dit sur la ligne de son modèle, pas sur l'autre",
+            other,
+        )
+        models[medium] = {"state": "ready", "reason_text": None, "download": None}
+        page.locator("#transfo-walk button").nth(3).click()
+        option("1B").click()
+        expect(option("1B")).to_have_attribute("aria-pressed", "true")
+        waiting.append(("harness_reset", {}, {}))
+        expect(option("350M")).to_have_attribute("aria-pressed", "true")
+        r.check(True, "remise à zéro : le choix revient au 350M")
+        # Z7: with the 350M already chosen, the learner's reading leaves the screen too.
+        kept = page.locator("#transfo-mine")
+        before = read["kept"]
+        read["kept"] = True
+        step_in = page.locator("#transfo-walk button")
+        step_in.nth(3).click()
+        expect(kept).to_have_text("Mon texte")
+        kept.click()
+        tag = page.locator("#transfo-tag")
+        expect(tag).not_to_have_class(re.compile("is-recorded"))
+        read["kept"] = False  # as the session after its reset
+        waiting.append(("harness_reset", {}, {}))
+        expect(tag).to_have_class(re.compile("is-recorded"))
+        r.check(
+            kept.get_attribute("aria-pressed") == "false"
+            and kept.inner_text() == "Essayer avec mon texte",
+            "remise à zéro au 350M, reçue du flux : la lecture du texte de l'apprenant disparaît",
+            f"{kept.inner_text()} {kept.get_attribute('aria-pressed')}",
+        )
+        read["kept"] = before  # the captures that follow show the reading again
+    finally:
+        page.unroute("**/api/stream")
+
+
+def _film_larger_models(r: Run) -> None:
+    """S24: the model that reads the learner's text, its routes simulated: 40 layers, greyed with
+    the memory that lacks, a download offered and never started alone, the way back."""
+    page = r.page
+    plain = lambda selector: _plain(page.inner_text(selector))  # noqa: E731
+    mine, box = page.locator("#transfo-mine"), page.locator("#transfo-models")
+    step = lambda n: page.locator("#transfo-walk button").nth(n - 1).click()  # noqa: E731
+    option = lambda name: box.locator("[role=group] button", has_text=name)  # noqa: E731
+    pressed = lambda: box.locator("[aria-pressed=true]").all_inner_texts()  # noqa: E731
+    names = {
+        "granite-4.0-1b-q4_k_m": "Granite 4.0 1B (IBM, GGUF Q4_K_M)",
+        "granite-4.2-3b-q4_k_m": "Granite 4.2 3B (IBM, GGUF Q4_K_M)",
+    }
+    medium, large = names
+    lacks = "Granite 4.2 3B ne tient pas dans la mémoire (e2e) : il manque 812 Mo."
+    offer = {
+        "target": f"llm_layers:{medium}",
+        "label_text": "Télécharger Granite 4.0 1B : 1 024 Mo, licence Apache-2.0",
+        "note_text": "Aussi un modèle de conversation (e2e).",
+    }
+    models = {
+        medium: {"state": "absent", "reason_text": "Il manque (e2e).", "download": offer},
+        large: {"state": "refused", "reason_text": lacks, "download": None},
+    }
+    document = _my_text_document(37, id=medium, name=names[medium]) | {"file": "1b.gguf"}
+    asked: list[str] = []
+    sent: list[dict[str, Any]] = []
+    loads: list[str] = []
+    read = {"kept": False}
+
+    def lab(route: Any) -> None:
+        body = route.fetch().json()
+        body["witness"] |= {"state": "ready", "reason_text": None, "download": None}
+        body["layer_models"] = [
+            {"id": id_, "label_text": names[id_], "license": "Apache-2.0", "size_mb": 1} | state
+            for id_, state in models.items()
+        ]
+        route.fulfill(json=body)
+
+    def check(route: Any) -> None:
+        asked.append(route.request.url.partition("?")[2])
+        route.fulfill(
+            json={"available": True, "reason_text": None, "token_limit": 64, "read": read["kept"]}
+        )
+
+    def ask(route: Any) -> None:
+        sent.append(route.request.post_data_json)
+        route.fulfill(json={"request_id": f"llm{950 + len(sent)}.layers"})
+
+    def download(route: Any) -> None:
+        loads.append(route.request.post_data_json["target"])
+        route.fulfill(json={"started": True, "reason_text": ""})
+
+    def end() -> None:
+        page.evaluate(
+            "p => import('/static/llm-transfo.js').then(m => m.transfoEvent(p))",
+            {"request_id": f"llm{950 + len(sent)}.layers", "status": "completed"}
+            | {"message_text": "Texte lu (e2e)."},
+        )
+
+    refuse = lambda route: route.fulfill(status=409, json={"detail": "Pas ici (e2e)."})  # noqa: E731
+    routes = {
+        "**/api/llm_lab": lab,
+        "**/api/intentions/llm_tokenize": refuse,
+        "**/api/intentions/llm_layers": ask,
+        "**/api/intentions/download_model": download,
+        "**/api/llm_lab/transformation/check*": check,
+        "**/api/llm_lab/transformation/text": lambda route: route.fulfill(json=document),
+    }
+    for path, handler in routes.items():
+        page.route(path, handler)
+    try:
+        _film_open(r)
+        expect(mine).not_to_have_attribute("aria-disabled", "true")
+        page.fill("#llm-prompt", "Le chat dort sur le")
+        folded = (plain("#transfo-models-name"), option("3B").is_visible())
+        page.focus("#transfo-models-name")
+        page.keyboard.press("Enter")
+        expect(option("3B")).to_be_visible()
+        greyed = [option(n).get_attribute("aria-disabled") for n in ("350M", "1B", "3B")]
+        why = page.locator(f"#{option('3B').get_attribute('aria-describedby')}")
+        option("3B").focus()
+        page.keyboard.press("Enter")
+        option("1B").click(force=True)
+        r.check(
+            folded == ("Modèle : Granite 4.0 350M", False)
+            and greyed == [None, "true", "true"]
+            and pressed() == ["Granite 4.0 350M"]
+            and "il manque 812 Mo" in _plain(why.inner_text())
+            and not loads
+            and set(asked) == {""},
+            "trois modèles : 350M choisi, le grand grisé dit la mémoire qui manque, rien ne part",
+            f"{folded} {greyed} {pressed()} {why.inner_text()} {loads} {asked}",
+        )
+        get = box.get_by_role("button", name="Télécharger")
+        offered = plain("#transfo-models")
+        r.shot_element("s24-choix", "#stage-transfo")
+        get.click()
+        page.wait_for_timeout(200)
+        r.check(
+            loads == [f"llm_layers:{medium}"]
+            and "1 024 Mo, licence Apache-2.0" in offered
+            and "Aussi un modèle de conversation" in offered,
+            "téléchargement proposé avec sa taille et sa licence, lancé par son seul bouton",
+            f"{loads} {offered}",
+        )
+
+        # The file is there: chosen by keyboard, it reads, and every count follows its layers.
+        models[medium] = {"state": "ready", "reason_text": None, "download": None}
+        step(5)
+        step(6)
+        expect(option("1B")).not_to_have_attribute("aria-disabled", "true")
+        option("1B").focus()
+        page.keyboard.press("Enter")
+        expect(option("1B")).to_have_attribute("aria-pressed", "true")
+        expect(mine).not_to_have_attribute("aria-disabled", "true")
+        mine.click()
+        expect(page.locator("#transfo-mine-stop")).to_be_visible()
+        running = plain("#transfo-mine-status")
+        blocked = option("350M").get_attribute("aria-disabled")
+        read["kept"] = True
+        end()
+        expect(mine).to_have_attribute("aria-pressed", "true")
+        title = plain("#transfo-step-title")
+        track = page.locator(".llm-transfo-track-layer").count()
+        slider = page.get_attribute("#transfo-film-position", "max")
+        tag, source = plain("#transfo-tag").upper(), plain("#transfo-source")
+        walk = plain("#transfo-walk")
+        r.shot_element("s24-film-40", "#stage-transfo")
+        step(4)
+        buttons = page.locator("#transfo-view .llm-transfo-layers button").count()
+        layers = " ".join(
+            plain(x) for x in ("#transfo-step-title", "#transfo-mine-facts", "#transfo-walk")
+        ) + " ".join(page.locator("#transfo-view > .llm-note").all_inner_texts())
+        r.shot_element("s24-couches-40", "#stage-transfo")
+        r.check(
+            sent == [{"text": "Le chat dort sur le", "model": medium}]
+            and asked[-1] == f"model={medium}"
+            and running.startswith("HarnessLab vérifie et charge Granite 4.0 1B")
+            and blocked == "true"
+            and title == "Le film : 40 couches, 80 gestes"
+            and (track, slider, buttons) == (40, "81", 40)
+            and "4. 40 fois" in walk
+            and tag == "CALCULÉ SUR CE PC · GRANITE 4.0 1B (IBM, GGUF Q4_K_M)"
+            and "(fichier 1b.gguf)" in source
+            and "témoin" not in source
+            and not re.search(r"\b(28|56|57)\b", layers),
+            "un modèle de 40 couches : « 40 fois », le film et l'étiquette le disent",
+            f"{sent} {running} {title} {track} {slider} {buttons} {walk} {tag} {source}",
+        )
+
+        # Another choice: the reading stays under the name of the model that made it.
+        option("350M").click()
+        expect(page.locator("#transfo-mine-again")).to_be_visible()
+        stays = plain("#transfo-tag").upper()
+        option("1B").click()
+        expect(page.locator("#transfo-mine-again")).to_be_hidden()
+        r.check(
+            "GRANITE 4.0 1B" in stays and len(sent) == 1,
+            "choix changé : la lecture garde le nom de son modèle, rien n'est relu tout seul",
+            stays,
+        )
+
+        # The memory goes: back to the witness, and why.
+        models[medium] = {"state": "refused", "reason_text": "Il manque 9 Mo (e2e).",
+                          "download": None}  # fmt: skip
+        step(6)
+        expect(option("350M")).to_have_attribute("aria-pressed", "true")
+        back = plain("#transfo-mine-status")
+        r.check(
+            back.startswith("Retour à Granite 4.0 350M : Granite 4.0 1B ne peut pas lire")
+            and "Il manque 9 Mo (e2e)." in back
+            and len(sent) == 1,
+            "modèle perdu : retour au 350M, avec sa raison, sans lecture",
+            back,
+        )
+
+        models[medium] = {"state": "absent", "reason_text": "Il manque (e2e).", "download": offer}
+        problems = []
+        for theme in ("light", "dark"):
+            _pick_theme(page, theme)
+            step(4)
+            step(6)
+            problems += [f"{theme} {x}" for x in _contrast_sweep(r, ["#stage-transfo"])]
+            r.shot_element(f"s24-{theme}", "#stage-transfo")
+        _pick_theme(page, "system")
+        _film_larger_models_stream(r, models, medium, option, read)
+        for lang in ("fr", "en", "de"):
+            page.set_viewport_size({"width": 1366, "height": 768})
+            r.goto_app()
+            _switch_language(r, lang)
+            _film_open(r)
+            page.click("#transfo-models-name")
+            for width, height in ((1366, 768), (390, 844)):
+                page.set_viewport_size({"width": width, "height": height})
+                for number in (4, 6):
+                    step(number)
+                    if mine.get_attribute("aria-pressed") != "true":
+                        mine.click()
+                    for projection in ("true", "false"):
+                        page.evaluate(
+                            f"document.documentElement.classList.toggle('projection', {projection})"
+                        )
+                        if page.evaluate(
+                            "(() => { const s = document.getElementById('stage-transfo');"
+                            " return s.scrollWidth > s.clientWidth ||"
+                            " Math.round(s.getBoundingClientRect().right) > innerWidth; })()"
+                        ):
+                            problems.append(f"{lang} {width} {number} {projection} déborde")
+                        if lang != "en":
+                            mode = "-proj" if projection == "true" else ""
+                            r.shot_element(f"s24-{lang}-{width}-{number}{mode}", "#stage-transfo")
+        r.check(
+            not problems,
+            "choix du modèle et 40 couches : contrastes AA, rien ne déborde à 1366 ni à 390 px,"
+            " projection comprise, en fr, en et de",
+            str(problems[:8]),
+        )
+    finally:
+        for path in routes:
+            page.unroute(path)
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        r.goto_app()
+        _switch_language(r, "fr")
+
+
+def _film_looks(r: Run, asked: list[str]) -> None:
+    """« Pour aller plus loin »; three languages, both themes, projection, 390 px."""
+    page = r.page
+    _film_open(r)
+    more = page.locator("#transfo-more")
+    folded = more.get_attribute("open") is None and page.locator("#transfo-more-body").is_hidden()
+    outside = _plain(page.inner_text("#transfo-stage"))
+    more.locator("summary").click()
+    said = _plain(page.inner_text("#transfo-more-body"))
+    links = more.locator("a").evaluate_all("as => as.map(a => [a.target, a.rel])")
+    r.check(
+        folded
+        and all(year in said for year in ("2014", "2017", "2022"))
+        and not re.search("attention|transformer", outside, re.I)
+        and links == [["_blank", "noopener noreferrer"]] * 6,
+        "« Pour aller plus loin » replié ; ouvert, il cite 2014, 2017 et 2022, sources à l'appui",
+        f"{folded} {links} {said[:300]}",
+    )
+    strangers = [u for u in asked if u.startswith("http") and not u.startswith(r.stack.app_url)]
+    r.check(not strangers, "aucune requête vers les sources au chargement", str(strangers[:3]))
+    r.shot_element("s10-plus-loin", "#transfo-more")
+
+    problems = []
+    scopes = ["#stage-transfo", "#transfo-more"]
+    for theme in ("light", "dark"):
+        _pick_theme(page, theme)
+        for position in (0, 53, 54, 57):
+            page.locator("#transfo-film-position").fill(str(position))
+            problems += [f"{theme} {position} {x}" for x in _contrast_sweep(r, scopes)]
+            grounds = page.locator(".llm-transfo-token").evaluate_all(
+                "ts => [...new Set(ts.map(t => getComputedStyle(t).backgroundColor))]"
+            )
+            if len(grounds) != 1:
+                problems.append(f"{theme} {position} : tokens colorés {grounds}")
+        r.shot_element(f"s10-film-{theme}", "#stage-transfo")
+    _pick_theme(page, "system")
+    over = (
+        "(() => { const s = document.getElementById('stage-transfo');"
+        " return [s.scrollWidth - s.clientWidth,"
+        " Math.round(s.getBoundingClientRect().right - innerWidth)]; })()"
+    )
+    for lang in ("fr", "en", "de"):
+        page.set_viewport_size({"width": 1366, "height": 768})
+        r.goto_app()
+        _switch_language(r, lang)
+        _film_open(r)
+        page.locator("#transfo-countries button").nth(2).click()
+        for width, height in ((1366, 768), (390, 844)):
+            page.set_viewport_size({"width": width, "height": height})
+            for projection in ("true", "false") if width == 390 else ("false",):
+                page.evaluate(
+                    f"document.documentElement.classList.toggle('projection', {projection})"
+                )
+                tall = set()
+                for position in (0, 50, 53, 54, 57):
+                    page.locator("#transfo-film-position").fill(str(position))
+                    tall.add(page.evaluate("document.getElementById('stage-transfo').offsetHeight"))
+                    if max(page.evaluate(over)) > 0:
+                        problems.append(f"{lang} {width} {projection} {position} déborde")
+                if width == 1366 and max(tall) > height:
+                    problems.append(f"{lang} : {max(tall)} px à 1366 × 768")
+                if len(tall) > 1 and width == 1366:
+                    problems.append(f"{lang} : la hauteur saute, {sorted(tall)}")
+            r.shot_element(f"s10-film-{lang}-{width}", "#stage-transfo")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    r.goto_app()
+    _switch_language(r, "fr")
+    r.check(
+        not problems,
+        "le film : contrastes AA, aucun token coloré, tient à 1366 × 768 sans sauter, rien ne"
+        " déborde à 390 px (projection comprise), en fr, en et de",
+        str(problems[:8]),
+    )
 
 
 def _llm_loop_rows(r: Run, sampling: dict[str, float]) -> tuple[bool, str]:
@@ -16008,14 +19874,14 @@ def _llm_loop_output(r: Run, live: _LoopLab) -> None:
         "OUTPUT : le nom d'un réglage porte son aide, au survol (title) et au clic, Échap la ferme",
         f"{opened} · {shown[:60]!r} · fermé {closed}",
     )
-    # Correction C of 2026-10-05: before the first step, the example, labelled, never empty.
+    # Correction C of 2026-10-05: before the first step, the example, labelled, never empty
+    # (S5: the field was changed since the cut, by the TRANSFORMATION's scenario above).
     ok_example, example = _example_rows(r, _LOOP_SAMPLING)
     r.check(
         ok_example
         and page.locator("#distribution-body").is_visible()
         and page.inner_text("#output-tag").startswith("EXEMPLE")
-        and "Tirez le token suivant" in page.inner_text("#distribution-note")
-        and not live.requests,
+        and "tirez le token suivant" in page.inner_text("#distribution-note"),
         "OUTPUT avant le premier pas : Logits et Tirage d'exemple, badge « Exemple », quoi faire",
         example,
     )
@@ -16033,6 +19899,7 @@ def _llm_loop_output(r: Run, live: _LoopLab) -> None:
         ok
         and sent["prompt"] == _LOOP_TEXT
         and sent["continuation"] == []
+        and sent["engine"] == "witness"
         and sent["sampling"]["temperature"] == 0.7
         and logits == ["␣canapé", "␣lit", "␣tapis", "␣toit", "␣rebord", "␣sol"]
         and page.locator("#logits-bars .dist-row.is-chosen").count() == 1
@@ -16165,7 +20032,7 @@ def _llm_loop_output(r: Run, live: _LoopLab) -> None:
     expect(draw).to_be_enabled(timeout=5000)
     for name, value in _LOOP_SAMPLING.items():
         _set_live(r, name, value)
-    # A model load forgets the tokens added (another vocabulary).
+    # S5: a model load leaves the tokens added (the witness's vocabulary, not the model's).
     page.click("#llm-step-button")
     r.poll(lambda: len(live.steps) == 5, 5)
     live.drawn(_LOOP_DRAWS[0])
@@ -16175,16 +20042,24 @@ def _llm_loop_output(r: Run, live: _LoopLab) -> None:
     model = {"id": "e2e", "label": "Autre modèle (e2e)", "hosting": "local", "kind": "file"}
     live.add_batch(("model_load_started", {"model": model, "phase_label": "Chargement (e2e)"}))
     live.release()
-    expect(page.locator("#token-chips .token-chip.is-produced")).to_have_count(0, timeout=10_000)
+    expect(page.locator("#loading-total")).to_contain_text("Chargement (e2e)", timeout=10_000)
+    kept = page.locator("#token-chips .token-chip.is-produced").count()
     page.click("#llm-step-button")
     r.poll(lambda: len(live.steps) == 6, 5)
     r.check(
-        live.steps[5]["continuation"] == [],
-        "chargement d'un modèle : les ajouts sont effacés, le pas suivant n'en envoie aucun",
-        str(live.steps[5].get("continuation")),
+        kept == 1 and live.steps[5]["continuation"] == [107233],
+        "chargement d'un autre modèle : le témoin ne change pas, l'ajout reste et part avec le"
+        " pas suivant",
+        f"{kept} · {live.steps[5].get('continuation')}",
     )
     live.drawn(_LOOP_DRAWS[0])
     expect(page.locator("#distribution-body")).to_be_visible(timeout=10_000)
+    page.click("#llm-step-undo")
+    expect(page.locator("#token-chips .token-chip.is-produced")).to_have_count(0, timeout=5000)
+    page.click("#llm-step-button")
+    r.poll(lambda: len(live.steps) == 7, 5)
+    live.drawn(_LOOP_DRAWS[0])
+    expect(page.locator("#llm-step-drawn .llm-output-chip")).to_have_text("␣canapé", timeout=10_000)
 
 
 # The OUTPUT's parts, their heights: what makes the stage taller than the screen.
@@ -16216,23 +20091,18 @@ def _llm_loop_heights(r: Run) -> None:
             f"chaque étape tient dans l'écran à {width} × {height}",
             f"{heights} · défilement horizontal {wide} · {page.evaluate(_OUTPUT_PARTS_JS)}",
         )
+        steps = _transfo_heights(r)
+        r.check(
+            all(h <= height for h in steps),
+            f"TRANSFORMATION : chacun des six pas tient dans l'écran à {width} × {height}",
+            str(steps),
+        )
         for _, selector in (("input", "#stage-input"), ("output", "#stage-output")):
             page.locator(selector).scroll_into_view_if_needed()
         number = 73 if width == 1600 else 74
         r.shot(f"{number}-llm-boucle-{width}x{height}", full_page=True)
 
 
-_LOOP_MOE_HEADER = {
-    "general.architecture": "qwen3moe",
-    "qwen3moe.block_count": 48,
-    "qwen3moe.embedding_length": 2048,
-    "qwen3moe.feed_forward_length": 6144,
-    "qwen3moe.expert_feed_forward_length": 768,
-    "qwen3moe.expert_count": 128,
-    "qwen3moe.expert_used_count": 8,
-    "qwen3moe.attention.head_count": 32,
-    "qwen3moe.attention.head_count_kv": 4,
-}
 _LOOP_DENSE_HEADER = {
     "general.architecture": "qwen3",
     "qwen3.block_count": 28,
@@ -16243,67 +20113,16 @@ _LOOP_DENSE_HEADER = {
 }
 
 
-def _llm_loop_retokenize(r: Run, live: _LoopLab, header: dict[str, Any]) -> str:
-    """A tokenization by a model of `header`: the banner's text once drawn again ('' hidden)."""
-    page = r.page
-    before = page.inner_text("#embedding-source")
-    payload = _loop_tokenized(header)
-    payload["dimensions"]["source_text"] = f"{before} ·"  # a change to wait for
-    live.add_batch(("llm_tokenized", payload))
-    live.release()
-    expect(page.locator("#embedding-source")).to_have_text(f"{before} ·", timeout=10_000)
-    banner = page.locator("#transfo-banner")
-    return _plain(banner.inner_text()) if banner.is_visible() else ""
-
-
-def _llm_loop_families(r: Run, live: _LoopLab) -> None:
-    """The TRANSFORMATION's banner (D4) for a mixture of experts (its router and experts at
-    the MLP step, numbered below its 128 experts), a hybrid with experts (both reasons) and a
-    dense model (no banner)."""
-    page = r.page
-    page.set_viewport_size({"width": 1600, "height": 1000})
-    stepper = page.locator("#transfo-stepper")
-    banner = _llm_loop_retokenize(r, live, _LOOP_MOE_HEADER)
-    stepper.locator(".diagram-step-live").click()
-    for _ in range(4):
-        stepper.locator(".diagram-step-prev").click()  # the MLP of layer 1
-    experts = page.locator("#transfo-svg .llm-transfo-expert")
-    labels = page.locator("#transfo-svg text").all_text_contents()
-    r.check(
-        "un routeur choisit 8 experts sur 128" in banner
-        and "une couche sur" not in banner
-        and experts.count() == 6
-        and page.locator("#transfo-svg .llm-transfo-expert.is-on").count() == 2
-        and "expert 117" in labels
-        and "expert 121" not in labels
-        and page.locator("#transfo-svg .llm-transfo-neuron").count() == 0,
-        "TRANSFORMATION, mélange d'experts : bandeau (8 sur 128), routeur et 6 experts au pas MLP",
-        f"{banner[:160]} · {[t for t in labels if t.startswith('expert')]}",
-    )
-    both = _llm_loop_retokenize(
-        r, live, _LOOP_HEADER | {"qwen35.expert_count": 256, "qwen35.expert_used_count": 8}
-    )
-    r.check(
-        "seule une couche sur 4 fait de l'attention complète" in both
-        and "un routeur choisit 8 experts sur 256" in both,
-        "TRANSFORMATION, hybride à experts : les deux raisons dans le bandeau",
-        both[:240],
-    )
-    dense = _llm_loop_retokenize(r, live, _LOOP_DENSE_HEADER)
-    r.check(
-        dense == "" and page.locator("#transfo-banner").is_hidden(),
-        "TRANSFORMATION, modèle dense : pas de bandeau",
-        dense[:160],
-    )
-
-
 def _llm_loop_bos(r: Run, live: _LoopLab) -> None:
     """A model that asks a begin-of-text token (`llm_tokenized.bos_token`): the INPUT names
     it in a sentence, its columns and counters unchanged; gone again without one."""
     page = r.page
     payload = _loop_tokenized(_LOOP_DENSE_HEADER)
     payload["bos_token"] = "<bos>"
+    cut = page.locator("#tokenize-button")
+    expect(cut).to_be_enabled(timeout=10_000)
     live.add_batch(("llm_tokenized", payload))
+    cut.click()
     live.release()
     bos = page.locator("#token-bos")
     expect(bos).to_be_visible(timeout=10_000)
@@ -16318,7 +20137,9 @@ def _llm_loop_bos(r: Run, live: _LoopLab) -> None:
         "INPUT, modèle qui demande le BOS : une phrase le nomme, puces et compteurs inchangés",
         f"{said!r} · {counts!r}",
     )
+    expect(cut).to_be_enabled(timeout=10_000)
     live.add_batch(("llm_tokenized", _loop_tokenized(_LOOP_DENSE_HEADER)))
+    cut.click()
     live.release()
     expect(bos).to_be_hidden(timeout=10_000)
 
@@ -16453,7 +20274,7 @@ _RAG_VIEWS_JS = """() => {
 
 
 def _goto_rag_lab(r: Run) -> None:
-    r.page.goto(f"{r.stack.app_url}/rag")
+    r.page.goto(f"{r.stack.app_url}/rag#build")  # S26: « 1 Construire », /rag opening « Découvrir »
     expect(r.page.locator("body[data-rag-ready]")).to_be_attached(timeout=10_000)
 
 
@@ -16545,11 +20366,81 @@ def s_rag_lab(r: Run) -> None:
     page.on("pageerror", listener)
     try:
         _rag_lab(r, errors)
+        _rag_lab_narrow(r)
     finally:
         page.remove_listener("pageerror", listener)
         if page.locator("#theme-picker").count():
             _pick_theme(page, "system")
         r.goto_app()
+
+
+def _rag_lab_narrow(r: Run) -> None:
+    """Z6: « 1 Construire » at 390 px, normal and in projection: the page does not scroll
+    sideways, the views do in their frame, reached and scrolled by the keyboard; the step
+    numbers stay round."""
+    page = r.page
+    _goto_rag_lab(r)
+    frame = page.locator("#rag-views-frame")
+    hint = page.locator("#rag-views-hint")
+    expect(frame).not_to_have_attribute("tabindex", "0")
+    expect(hint).to_be_hidden()
+    try:
+        # Opened narrow: the views are drawn after the frame is watched, nothing is resized.
+        page.set_viewport_size({"width": 390, "height": 800})
+        page.goto("about:blank")
+        _goto_rag_lab(r)
+        expect(frame).to_have_attribute("tabindex", "0", timeout=5000)
+        expect(hint).to_be_visible()
+        r.check(
+            "défiler vers la droite" in hint.inner_text(),
+            "390 px, page ouverte étroite : les vues défilent au clavier, et c'est dit",
+            hint.inner_text(),
+        )
+        for projection in (False, True):
+            page.set_viewport_size({"width": 1280, "height": 800})
+            if projection:
+                _toggle_projection(page)
+            expect(frame).not_to_have_attribute("tabindex", "0")
+            expect(hint).to_be_hidden()
+            page.set_viewport_size({"width": 390, "height": 800})
+            mode = "projection" if projection else "normal"
+            expect(frame).to_have_attribute("tabindex", "0", timeout=5000)
+            width = page.evaluate("() => document.documentElement.scrollWidth")
+            focus = page.evaluate(
+                "() => [document.getElementById('rag-focus').getBoundingClientRect().width,"
+                " document.getElementById('rag-views-frame').clientWidth]"
+            )
+            frame.evaluate("e => { e.scrollLeft = 0; }")
+            frame.focus()
+            page.keyboard.press("ArrowRight")
+            page.wait_for_function(
+                "() => document.getElementById('rag-views-frame').scrollLeft > 0"
+            )
+            frame.evaluate("e => { e.scrollLeft = e.scrollWidth; }")
+            cut = page.evaluate(
+                "() => document.getElementById('rag-views-frame').getBoundingClientRect().left"
+                " - document.getElementById('rag-focus').getBoundingClientRect().left"
+            )
+            r.check(
+                width <= 390 and focus[0] <= focus[1] and cut <= 1,
+                f"390 px, {mode} : la page ne déborde pas, les vues défilent au clavier dans leur"
+                " cadre, le focus y tient",
+                f"{width} · {focus} · {cut}",
+            )
+            pills = page.locator(".rag-chain-number:visible, .rag-step:visible").evaluate_all(
+                "els => els.map(e => [e.offsetWidth, e.offsetHeight])"
+            )
+            r.check(
+                bool(pills) and all(w == h for w, h in pills),
+                f"390 px, {mode} : les pastilles des numéros d'étape restent rondes",
+                str(pills),
+            )
+            r.shot(f"90-rag-construire-390-{mode}", full_page=True)
+    finally:
+        page.set_viewport_size({"width": 1280, "height": 800})
+        if _projection_on(page):
+            _toggle_projection(page)
+        page.set_viewport_size({"width": 1600, "height": 1000})
 
 
 # K12: two fixed snapshots, as `snapshotOf` keeps them (rag-compare.js), drawn by `stepsView`
@@ -16588,6 +20479,268 @@ async ({ pinned, current, host }) => {
 """
 
 
+def s_rag_lab_discover(r: Run) -> None:
+    """S26, alone (no model, no index): a first visit of `/rag` opens « 0 Découvrir »; the 27
+    files by theme, each read with one click without the page moving, shown as text; the two
+    marks; the work copy said; `#build` and the anchors; light, dark, projection and 390 px."""
+    page = r.page
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    errors: list[str] = []
+    listener = lambda e: errors.append(str(e))  # noqa: E731
+    page.on("pageerror", listener)
+    try:
+        _rag_lab_discover(r)
+        r.check(not errors, "Découvrir : aucune erreur dans la page", "; ".join(errors)[:300])
+    finally:
+        page.remove_listener("pageerror", listener)
+        page.unroute_all(behavior="wait")
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        r.goto_app()
+
+
+def _open_discover(r: Run, address: str = "/rag") -> None:
+    r.page.goto("about:blank")  # a new load, even when only the hash differs
+    r.page.goto(f"{r.stack.app_url}{address}")
+    expect(r.page.locator("body[data-rag-ready]")).to_be_attached(timeout=10_000)
+
+
+_DISCOVER_FIT_JS = """() => ({
+  wide: document.documentElement.scrollWidth - innerWidth,
+  files: document.getElementById('rag-disc-files').getBoundingClientRect().height,
+  doc: document.getElementById('rag-disc-doc').getBoundingClientRect().height,
+})"""
+
+
+def _rag_lab_discover(r: Run) -> None:
+    page = r.page
+    _open_discover(r)
+    files = page.locator("#rag-disc-files button")
+    expect(files).to_have_count(27, timeout=10_000)
+    r.check(
+        page.locator('#rag-tab-discover[aria-selected="true"]').count() == 1
+        and page.locator("#rag-tab-discover").inner_text() == "0 Découvrir"
+        and page.locator("#rag-panel-discover").is_visible()
+        and page.locator("#rag-panel-build").is_hidden()
+        and page.evaluate("location.hash") == ""
+        and not page.locator("#rag-intro").count(),
+        "première visite : « 0 Découvrir » affiché, sans le paragraphe d'introduction",
+    )
+    r.check(
+        page.locator("#rag-disc-docs-title").inner_text()
+        == "Les documents : 27 fichiers d'une entreprise fictive, Exemplia"
+        and page.locator("#rag-disc-files h3").all_inner_texts()
+        == [
+            "Accès et mots de passe",
+            "Incidents et continuité",
+            "Ressources humaines",
+            "Messagerie",
+            "Données et IA",
+            "Prestataires",
+        ]
+        and page.locator("#rag-panel-discover .rag-badge").all_inner_texts()
+        == ["Exemple", "Exemple"]
+        and page.locator("#rag-disc-doc mark").inner_text() == "jusqu'à 3 jours par semaine"
+        and page.locator("#rag-disc-copy").is_hidden(),
+        "27 fichiers en six thèmes, deux réponses « Exemple », l'accord de télétravail ouvert, "
+        "le passage de la réponse marqué",
+    )
+    page.locator("#rag-disc-files").scroll_into_view_if_needed()
+    before = page.evaluate("scrollY")
+    wrong = []
+    for doc in r.api("GET", "/api/rag_lab/corpus").json()["documents"]:
+        page.evaluate(
+            "(id) => document.querySelector(`#rag-disc-files [data-doc='${id}']`).click()",
+            doc["id"],
+        )
+        expect(page.locator("#rag-disc-doc code")).to_have_text(doc["file_name"], timeout=5000)
+        body = r.api("GET", f"/api/rag_lab/corpus/{doc['id']}").json()["text"]
+        title, *rest = body.split("\n\n")
+        shown = page.locator("#rag-disc-doc p").all_text_contents()
+        marks = page.locator("#rag-disc-doc .rag-disc-tag").all_inner_texts()
+        expected = ([] if doc["active"] else ["mis de côté pour les attaques"]) + (
+            ["réservé aux RH"] if doc["audience"] == "hr" else []
+        )
+        if (
+            page.locator("#rag-disc-doc h3").inner_text() != title.removeprefix("# ")
+            or shown != rest
+            or marks != expected
+            or page.evaluate("scrollY") != before
+        ):
+            wrong.append(doc["id"])
+    r.check(
+        not wrong,
+        "chaque fichier cliqué : nom, titre et tout le texte, ses mentions, la page ne défile pas",
+        str(wrong),
+    )
+    page.click('#rag-disc-files [data-doc="teletravail"]')
+    expect(page.locator("#rag-disc-doc code")).to_have_text("teletravail.md")
+    r.shot("90-rag-decouvrir", full_page=True)
+    light = _contrast_sweep(r, ["#rag-panel-discover", "#rag-tabs"])
+    _pick_theme(page, "dark")
+    dark = _contrast_sweep(r, ["#rag-panel-discover", "#rag-tabs"])
+    r.shot("90-rag-decouvrir-sombre", full_page=True)
+    _pick_theme(page, "system")
+    both = str(light + dark)
+    r.check(not light and not dark, "Découvrir : contrastes AA en clair et sombre", both)
+    _toggle_projection(page)
+    fit = page.evaluate(_DISCOVER_FIT_JS)
+    r.shot("90-rag-decouvrir-projection", full_page=True)
+    r.check(fit["wide"] <= 0, "projection : pas de défilement en largeur", str(fit))
+    _toggle_projection(page)
+    page.set_viewport_size({"width": 390, "height": 844})
+    fit = page.evaluate(_DISCOVER_FIT_JS)
+    r.shot("90-rag-decouvrir-390", full_page=True)
+    r.check(
+        fit["wide"] <= 0 and fit["files"] + fit["doc"] < 844,
+        "390 px : pas de défilement en largeur, la liste et le texte tiennent dans l'écran",
+        str(fit),
+    )
+    page.set_viewport_size({"width": 1600, "height": 1000})
+
+    # `#build` is an address; an anchor's address opens Construire too.
+    page.locator("#rag-disc-next .tab-go").click()
+    expect(page.locator("#rag-tab-build")).to_be_focused()
+    r.check(
+        page.evaluate("location.hash") == "#build"
+        and page.locator("#rag-panel-build").is_visible()
+        and page.locator("#rag-panel-discover").is_hidden(),
+        "« Vous verrez les deux dans 1 Construire » mène à Construire, adresse /rag#build",
+    )
+    page.click("#rag-tab-discover")
+    r.check(page.evaluate("location.hash") == "", "retour à Découvrir : adresse /rag sans ancre")
+    for address in (
+        "/rag#build",
+        "/rag#rag-diag-title",
+        "/rag#sec-chain",
+        "/rag#rag-costs",
+        "/rag#rag-question",
+    ):
+        _open_discover(r, address)
+        r.check(
+            page.locator("#rag-panel-build").is_visible()
+            and page.evaluate("location.hash") == "#build",
+            f"{address} ouvre Construire",
+        )
+    page.locator("a.skip-link").focus()
+    page.keyboard.press("Enter")
+    page.wait_for_function("document.activeElement?.id === 'main-content'")
+    time.sleep(0.3)  # `hashchange` comes after the focus
+    r.check(
+        page.locator("#rag-panel-build").is_visible(),
+        "« Aller au contenu » depuis Construire : l'onglet ouvert reste Construire",
+    )
+
+    # Opened again: the files read again (the work copy may have changed), the same buttons kept.
+    _open_discover(r)
+    expect(files).to_have_count(27, timeout=10_000)
+    first = files.first.element_handle()
+    page.click("#rag-tab-build")
+    with page.expect_response("**/api/rag_lab/corpus"):
+        page.click("#rag-tab-discover")
+    expect(page.locator("#rag-disc-doc mark")).to_have_count(1)
+    r.check(
+        first.evaluate("(node) => node.isConnected") and files.count() == 27,
+        "retour sur Découvrir : la liste n'est pas redessinée quand rien n'a changé",
+    )
+
+    # S36: the list of files unreadable, then read again by « Réessayer ».
+    page.route("**/api/rag_lab/corpus", lambda route: route.abort())
+    _open_discover(r)
+    retry = page.locator("#rag-disc-retry")
+    expect(retry).to_be_visible(timeout=5000)
+    failed = page.locator("#rag-disc-error").is_visible() and retry.inner_text() == "Réessayer"
+    page.unroute("**/api/rag_lab/corpus")
+    retry.click()
+    expect(files).to_have_count(27, timeout=10_000)
+    r.check(
+        failed and retry.is_hidden() and page.locator("#rag-disc-error").is_hidden(),
+        "liste des fichiers non lue : l'erreur et « Réessayer », qui la relit",
+    )
+
+    # The two other languages: their texts, and the marked passage found in the translated file.
+    if r.state().get("language_locked"):  # a conversation of an earlier scenario
+        r.goto_app()
+        _clear_conversation(r)
+        _open_discover(r)
+    try:
+        for lang, tab, title, passage in (
+            (
+                "en",
+                "0 Discover",
+                "The documents: 27 files of a fictitious company, Exemplia",
+                "up to 3 days a week",
+            ),
+            (
+                "de",
+                "0 Entdecken",
+                "Die Dokumente: 27 Dateien eines erfundenen Unternehmens, Exemplia",
+                "bis zu 3 Tage pro Woche",
+            ),
+        ):
+            _rag_pick_language(r, lang)
+            expect(page.locator("#rag-disc-doc mark")).to_have_text(passage, timeout=10_000)
+            fit = page.evaluate(_DISCOVER_FIT_JS)
+            r.check(
+                page.locator("#rag-tab-discover").inner_text() == tab
+                and page.locator("#rag-disc-docs-title").inner_text() == title
+                and files.count() == 27
+                and fit["wide"] <= 0,
+                f"{lang} : onglet, titre, passage marqué, pas de défilement en largeur",
+                str(fit),
+            )
+            r.shot(f"90-rag-decouvrir-{lang}", full_page=True)
+    finally:
+        _rag_pick_language(r, "fr")
+
+    # A delivered text is text, never HTML; a work copy which differs is said.
+    hostile = '# Titre\n\n<img src=x onerror="window.__s26 = 1"> **brut**'
+    page.route(
+        "**/api/rag_lab/corpus/*",
+        lambda route: route.fulfill(json={**route.fetch().json(), "text": hostile}),
+    )
+    page.route(
+        "**/api/rag_lab/corpus",
+        lambda route: route.fulfill(json={**route.fetch().json(), "copy_changed": True}),
+    )
+    _open_discover(r)
+    expect(page.locator("#rag-disc-doc p")).to_have_text(hostile.split("\n\n")[1], timeout=10_000)
+    r.check(
+        page.locator("#rag-disc-doc img").count() == 0 and page.evaluate("window.__s26") is None,
+        "le texte d'un document s'affiche en texte, jamais en HTML",
+    )
+    r.check(
+        page.locator("#rag-disc-copy").is_visible()
+        and "corpus livré" in page.locator("#rag-disc-copy").inner_text(),
+        "copie de travail différente : la page le dit",
+    )
+
+
+# S25: `tab-chip.js` on a bar which is not the workshop's: numbered from `data-first-number`.
+_S25_BAR_JS = """
+async () => {
+  const chips = await import('/static/tab-chip.js');
+  const bar = document.createElement('div');
+  bar.id = 's25-bar';
+  for (const id of ['discover', 'absent', 'build', 'reference']) {
+    const tab = document.createElement('button');
+    tab.type = 'button';
+    tab.dataset.tab = id;
+    tab.dataset.chipTone = 'accent';
+    if (id === 'reference') tab.dataset.chip = '?';
+    tab.hidden = id === 'absent'; // takes no number (S27)
+    tab.addEventListener('click', () => { bar.dataset.opened = id; });
+    bar.append(tab);
+  }
+  bar.dataset.firstNumber = '0';
+  const text = document.createElement('p');
+  document.body.prepend(bar, text);
+  chips.labelTabs(bar, (id) => `Nom ${id}`);
+  text.id = 's25-text';
+  text.append(...chips.withTabLinks(bar, 'Voir {tab:build}, puis {tab:discover}.'));
+}
+"""
+
+
 def s_rag_lab_compare_steps(r: Run) -> None:
     """K12, no run: « Étape par étape » of « Comparer » drawn from two fixed snapshots. A pin
     without reranking that parts from the current run at the fusion: « Premier écart : Fusion
@@ -16606,6 +20759,19 @@ def s_rag_lab_compare_steps(r: Run) -> None:
         page.evaluate(_K12_STEPS_JS, {"pinned": pinned, "current": current, "host": host})
 
     try:
+        page.evaluate(_S25_BAR_JS)
+        names = page.locator("#s25-bar button:visible").all_inner_texts()
+        said = page.locator("#s25-text").inner_text()
+        page.locator("#s25-text .tab-go").first.click()
+        r.check(
+            names == ["0 Nom discover", "1 Nom build", "? Nom reference"]
+            and said == "Voir 1 Nom build, puis 0 Nom discover."
+            and page.locator("#s25-bar").get_attribute("data-opened") == "build"
+            and page.evaluate("document.activeElement.dataset.tab") == "build",
+            "tab-chip : numéros et noms lus dans la barre, le nom cliqué ouvre l'onglet",
+            f"{names} | {said}",
+        )
+        page.evaluate("document.querySelectorAll('#s25-bar, #s25-text').forEach((n) => n.remove())")
         apart = {"drop": ["rerank"], "fused": ["a", "b"], "at": "t1"}
         rerank = {"fused": ["b", "a"], "at": "t2"}
         draw(apart, rerank)
@@ -16672,12 +20838,12 @@ def s_rag_lab_compare_steps(r: Run) -> None:
 
 
 def s_rag_lab_views(r: Run) -> None:
-    """V1.2 story 4 (CAP-9, CAP-2, vues.md), after `rag` and `rag_rerank`: the five tabs of
-    `/rag` (1 Construire by default, 2 Comparer, 3 Attaquer, 4 Évaluer, Référence; « Aller à
-    Construire » while Comparer has nothing to compare), the selector of
+    """V1.2 story 4 (CAP-9, CAP-2, vues.md), after `rag` and `rag_rerank`: the tabs of
+    `/rag#build` (1 Construire, 2 Comparer, 3 Évaluer, Référence; « Aller à
+    1 Construire » while Comparer has nothing to compare), the selector of
     prepared questions and its badge, a run pinned then run again (same question: same passages;
     another question: the differences marked, the costs by time), K12's « Étape par étape »
-    under the four rows, opened on the first gap, the pin kept after a reload (and `#compare`
+    under the five rows (Q7), opened on the first gap, the pin kept after a reload (and `#compare`
     opening the tab). Back to `/`."""
     page = r.page
     page.set_viewport_size({"width": 1600, "height": 1000})
@@ -17082,12 +21248,18 @@ def _rag_lab_decision(r: Run) -> None:
         f"{threshold} · {cascade}",
     )
     cloud = row.locator("select.rag-option option").nth(1)
-    if cloud.is_disabled():
-        r.check(
-            "OPENROUTER_API_KEY" in row.inner_text(),
-            "sans clé, l'option cloud est grisée et sa raison nomme la variable",
-            row.inner_text(),
-        )
+    # S23: the reason is written on the line selected only. No key: `stack.py` passes none on.
+    row.locator(".rag-seq-head").click()
+    reason = row.locator(".rag-chain-unavailable")
+    expect(reason.first).to_be_visible(timeout=5000)
+    # One reason per greyed option, each opened by its label: the cloud option's own.
+    label = cloud.inner_text().rsplit(" (", 1)[0]
+    own = [t for t in reason.all_inner_texts() if t.startswith(label)]
+    r.check(
+        cloud.is_disabled() and len(own) == 1 and "OPENROUTER_API_KEY" in own[0],
+        "sans clé, l'option cloud est grisée et sa raison nomme la variable",
+        f"{cloud.is_disabled()} · {label} · {reason.all_inner_texts()}",
+    )
     authors = {}
     for value in (99, 1):
         _set_stage(r, "passage_filter", "local", decision_threshold=value, judge_cascade=1)
@@ -17122,7 +21294,7 @@ def _rag_lab_decision(r: Run) -> None:
     if local.is_disabled():
         text = _seq_row(r, "grounding_check").inner_text()
         r.check(
-            "formateur" in text or "Télécharger" in text or "absents" in text,
+            "pas installé" in text or "Télécharger" in text or "absents" in text,
             "le classifieur local indisponible dit pourquoi (extra ou fichiers)",
             text,
         )
@@ -17132,10 +21304,7 @@ def _context_compression_ready(r: Run) -> bool:
     """The Compression card activated when Headroom is installed (loaded before the workshop's
     page reads its catalog); `False`: the extra is absent, the card cannot serve."""
     brick = r.bricks()["compression"]
-    if (
-        not brick["available"]
-        and brick.get("install_command") == "uv sync --extra compression --inexact"
-    ):
+    if not brick["available"] and (brick.get("install") or {}).get("extra") == "compression":
         return False
     seq = r.ev.mark()
     r.set_brick("Compression", True)
@@ -17252,7 +21421,7 @@ def _rag_lab_context(r: Run, headroom: bool) -> None:
     note = _seq_row(r, "context").locator(".rag-chain-note")
     if not headroom:
         r.check(
-            note.count() == 1 and "formateur" in note.inner_text(),
+            note.count() == 1 and "Non installé" in note.inner_text(),
             "sans l'extra : la raison près de l'option",
             note.inner_text() if note.count() else "",
         )
@@ -17264,10 +21433,10 @@ def _rag_lab_context(r: Run, headroom: bool) -> None:
     if not headroom:
         r.check(
             ended["payload"]["status"] == "ok"
-            and "formateur" in (context.get("warning_text") or "")
+            and "Non installé" in (context.get("warning_text") or "")
             and all(i["tokens_after"] == i["tokens"] for i in context["items"])
             and [i["placed"] for i in context["items"]] == [1, 3, 2]
-            and "formateur" in focus["text"],
+            and "Non installé" in focus["text"],
             "sans l'extra : contexte construit comme avec l'ordre, la raison dite dans l'étape",
             str(context.get("warning_text")),
         )
@@ -17283,6 +21452,129 @@ def _rag_lab_context(r: Run, headroom: bool) -> None:
             "avec l'extra : les tokens avant et après dans le focus",
             str([(i["tokens"], i["tokens_after"]) for i in context["items"]]),
         )
+
+
+def _rag_eval_exercise(r: Run) -> None:
+    """S30: judge first. Before the answer, no verdict of the three questions is in the page;
+    « Non » on the badge says the local judge was wrong; the answer can be changed and the
+    exercise started again. Height at 1366 x 768, nothing unfolded."""
+    page = r.page
+    page.set_viewport_size({"width": 1366, "height": 768})
+    height = page.evaluate("() => document.documentElement.scrollHeight")
+    r.check(
+        height <= 2.5 * 768,
+        "Évaluer : à 1366 x 768, rien de déplié, deux écrans et demi au plus",
+        f"{height} px = {height / 768:.2f} écrans",
+    )
+    result = page.locator("#rag-eval-ex-result")
+
+    def row(question: str, preset: str = "dense") -> str:
+        return (
+            f'#rag-eval-table tr[data-source="recorded"][data-question="{question}"]'
+            f'[data-preset="{preset}"]'
+        )
+
+    badge = row("q_fact_badge")
+    # The exercise's three rows, and the hybrid one which gave the same answer.
+    covered = [
+        badge,
+        row("q_fact_sauvegarde"),
+        row("q_fact_pwd"),
+        row("q_fact_pwd", "hybrid"),
+    ]
+
+    def told(rows: list[str]) -> list[int]:
+        return [page.locator(f"{x} .rag-eval-ref, {x} [data-agreement]").count() for x in rows]
+
+    judges_means = page.locator(
+        '#rag-eval-aggs [data-preset="dense"] li:is([data-who$="local"], [data-who$="cloud"])'
+    )
+    trap = page.locator("#rag-eval-trap")
+    r.check(
+        result.evaluate("e => e.childElementCount") == 0
+        and told(covered) == [0, 0, 0, 0]
+        and all("Caché" in page.locator(x).text_content() for x in covered)
+        and told([row("q_multi_crise")])[0] > 0,
+        "Évaluer : avant la réponse, aucun verdict de l'exercice (encart, tous les critères)",
+        str(told(covered)),
+    )
+    r.check(
+        judges_means.count() == 0
+        and "sont cachées" in page.locator("#rag-eval-aggs").text_content(),
+        "Évaluer : avant la réponse, les moyennes des juges sont cachées",
+    )
+    page.click("#rag-eval-traps-box > summary")
+    page.click('#rag-eval-traps [data-trap="two_judges"]')
+    r.check(
+        trap.locator(".rag-eval-trap-verdict").count() == 0
+        and "Répondez-y d'abord" in trap.inner_text()
+        and "inventée" not in trap.inner_text(),
+        "Évaluer : avant la réponse, le piège du badge ne montre aucun verdict",
+        trap.inner_text(),
+    )
+    trap.locator("button").click()
+    r.check(
+        page.evaluate("() => document.activeElement?.className") == "rag-eval-ex-question",
+        "Évaluer : le piège caché mène à sa question, qui reçoit le focus",
+    )
+    said = "e => [...e.querySelectorAll('dd')].map(d => d.textContent)"
+    page.focus('#rag-eval-ex button[data-verdict="no"]')
+    page.keyboard.press("Enter")
+    r.check(
+        result.evaluate(said) == ["Non", "Non", "Oui", "Non"]
+        and "Le juge local s'est trompé" in result.inner_text()
+        and page.evaluate("() => document.activeElement?.dataset.verdict") == "no"
+        and page.locator(f"{badge} .rag-eval-ref").count() == 4,
+        "Évaluer : « Non » : Vous Non, Référence Non, local Oui, cloud Non, le local s'est trompé",
+        result.inner_text(),
+    )
+    expect(trap.locator(".rag-eval-trap-verdict")).to_have_count(2, timeout=5000)
+    r.check(told(covered[1:]) == [0, 0, 0], "Évaluer : les deux autres questions restent cachées")
+    page.click('#rag-eval-ex button[data-verdict="yes"]')
+    r.check(
+        result.evaluate(said)[0] == "Oui" and "Vous vous écartez" in result.inner_text(),
+        "Évaluer : on change d'avis, l'écart à la référence est dit",
+    )
+    page.click('#rag-eval-ex-nav [data-nav="next"]')
+    r.check(
+        result.evaluate("e => e.childElementCount") == 0
+        and page.evaluate("() => document.activeElement?.className") == "rag-eval-ex-question",
+        "Évaluer : question suivante, sans verdict, le focus sur la question",
+    )
+    page.click('#rag-eval-ex-nav [data-nav="restart"]')
+    r.check(
+        "Question 1 sur 3" in page.inner_text("#rag-eval-ex")
+        and result.evaluate("e => e.childElementCount") == 0
+        and page.locator('#rag-eval-ex button[aria-pressed="true"]').count() == 0
+        and told(covered) == [0, 0, 0, 0]
+        and trap.locator(".rag-eval-trap-verdict").count() == 0,
+        "Évaluer : « Recommencer » efface les réponses et recache les verdicts, piège compris",
+    )
+    # The three answered: everything the rest of the scenario reads is there. The trap shown
+    # is read again from the server (`playTrap`), its « Répondez-y d'abord » staying meanwhile.
+    for index in range(3):
+        page.click('#rag-eval-ex button[data-verdict="partly"]')
+        if index < 2:
+            page.click('#rag-eval-ex-nav [data-nav="next"]')
+    expect(trap.locator(".rag-eval-trap-verdict")).to_have_count(2, timeout=5000)
+    r.check(
+        min(told(covered)) > 0
+        and judges_means.count() > 0
+        and page.locator("#rag-panel-evaluate .rag-eval-hidden").count() == 0
+        and "Les deux juges sont d'accord" in result.inner_text(),
+        "Évaluer : les trois réponses données, tableau et moyennes sont complets",
+        f"{told(covered)} · {judges_means.count()} · "
+        f"{page.locator('#rag-panel-evaluate .rag-eval-hidden').count()} · "
+        f"{result.inner_text()[:300]}",
+    )
+    page.click("#rag-eval-traps-box > summary")
+    encart = page.inner_text("#rag-eval-encart")
+    r.check(
+        "écrites à la main" in encart and "reste à valider" in encart,
+        "Évaluer : l'encart dit les données écrites à la main, la référence à valider",
+        encart,
+    )
+    page.set_viewport_size({"width": 1600, "height": 1000})
 
 
 def s_rag_lab_evaluate(r: Run) -> None:
@@ -17316,6 +21608,15 @@ def s_rag_lab_evaluate(r: Run) -> None:
             banner.is_visible() and banner.evaluate("e => !e.closest('details')"),
             "Évaluer : le bandeau est visible en permanence, hors de tout volet repliable",
         )
+        _rag_eval_exercise(r)
+        # S30: the folds opened with the keyboard before reading what they hold.
+        for fold in ("#rag-eval-detail", "#rag-eval-traps-box"):
+            page.focus(f"{fold} > summary")
+            page.keyboard.press("Enter")
+        r.check(
+            page.locator("#rag-eval-detail[open], #rag-eval-traps-box[open]").count() == 2,
+            "Évaluer : les deux replis s'ouvrent au clavier",
+        )
         table = page.locator("#rag-eval-table")
         r.check(
             page.locator('#rag-eval-table tr[data-source="recorded"]').count() == 20
@@ -17340,7 +21641,29 @@ def s_rag_lab_evaluate(r: Run) -> None:
             and "@k" in page.inner_text("#rag-eval-terms")
             and "MRR" in page.inner_text("#rag-eval-terms")
             and "GBNF" in page.inner_text("#rag-eval-terms"),
-            "Évaluer : la question posée, les barres et les trois termes expliqués en tête",
+            "Évaluer : les barres, puis dans le détail la question posée et les trois termes",
+        )
+        # S23: each bar as wide as its value, measured on its track (within 2 points).
+        widths = page.eval_on_selector_all(
+            "#rag-eval-bars .rag-eval-bar",
+            "items => items.map(i => { const f = i.querySelector('.rag-eval-bar-fill');"
+            " const t = i.querySelector('.rag-eval-bar-track');"
+            " const v = i.querySelector('.rag-eval-bar-value').textContent.match(/^\\d+(,\\d+)?/);"
+            " return [v ? Number(v[0].replace(',', '.')) * 100 : 0,"
+            " f.getBoundingClientRect().width / t.clientWidth * 100]; })",
+        )
+        probe = page.eval_on_selector(
+            "#rag-eval-bars .rag-eval-bar-fill",
+            "f => { const before = f.style.width; f.style.width = '75%';"
+            " const got = f.getBoundingClientRect().width / f.parentElement.clientWidth * 100;"
+            " f.style.width = before; return got; }",
+        )
+        r.check(
+            any(value > 0 for value, _ in widths)
+            and all(abs(value - got) <= 2 for value, got in widths)
+            and abs(probe - 75) <= 2,
+            "Évaluer : chaque barre occupe la part de sa valeur (0,75 : 75 % de la piste)",
+            f"{[(round(v), round(g, 1)) for v, g in widths]} · 75 % → {probe:.1f}",
         )
         r.shot("67-atelier-rag-evaluer", full_page=True)
 
@@ -17362,6 +21685,11 @@ def s_rag_lab_evaluate(r: Run) -> None:
         )
         buttons.nth(0).click()
         expect(page.locator("#rag-eval-trap .rag-eval-trap-verdict")).to_have_count(2, timeout=5000)
+        r.check(
+            page.locator("#rag-eval-trap .rag-badge").text_content()
+            == "Cas écrit à la main pour la démonstration, aucun appel au modèle",
+            "piège : un cas écrit à la main n'est pas dit enregistré",
+        )
         buttons.nth(1).click()
         expect(page.locator("#rag-eval-trap")).to_contain_text("la température", timeout=5000)
         buttons.nth(3).click()
@@ -17380,6 +21708,13 @@ def s_rag_lab_evaluate(r: Run) -> None:
             not [e for e in r.ev.since(seq) if e["kind"].startswith(("rag_lab_", "model_"))],
             "pièges : rejoués sans événement de l'atelier (ni modèle, ni exécution)",
         )
+
+        # S30: a direct link opens its fold.
+        for part, fold in (("traps", "rag-eval-traps-box"), ("table", "rag-eval-detail")):
+            page.evaluate(f"() => {{ document.getElementById('{fold}').open = false; }}")
+            page.evaluate(f"() => {{ location.hash = '#evaluate/{part}'; }}")
+            expect(page.locator(f"#{fold}[open]")).to_have_count(1, timeout=5000)
+        r.check(True, "Évaluer : #evaluate/traps et #evaluate/table ouvrent leur repli")
 
         # A finished run of a prepared question joins the table and n.
         questions = r.api("GET", "/api/rag_lab").json()["questions"]
@@ -17437,161 +21772,423 @@ def s_rag_lab_evaluate(r: Run) -> None:
         r.goto_app()
 
 
+def _goto_rag_attack(r: Run, attack: str, *, detail: bool = False) -> None:
+    """S28: « Piéger le RAG » (page Sécurité) on `attack`, its detail unfolded when asked."""
+    page = r.page
+    page.goto("about:blank")  # a new load, even when only the address's end differs
+    page.goto(f"{r.stack.app_url}/security?attack={attack}#rag")
+    chosen = page.locator(f'#rag-attacks [data-attack="{attack}"]')
+    expect(chosen).to_have_attribute("aria-pressed", "true", timeout=10_000)
+    expect(page.locator("#rag-attack-question")).not_to_be_empty(timeout=10_000)
+    if detail:
+        page.locator("#rag-attack-detail > summary").click()
+
+
+def _erase_and_rebuild(r: Run, place: str, architecture: str, label: str) -> None:
+    """« Effacement », step by step in the detail: `place` holds the code, still holds it once the
+    document is deleted, and loses it when `architecture` is rebuilt; it is measured."""
+    page = r.page
+    _goto_rag_attack(r, "erasure", detail=True)
+    row = page.locator(f'#rag-era-table tr[data-place="{place}"]').first
+    expect(page.locator("#rag-era-title")).to_have_text("Effacement", timeout=10_000)
+    page.locator("#rag-era-sentinel").check()
+    page.click("#rag-era-build")
+    expect(row).to_contain_text("présent", timeout=10_000)
+    page.click("#rag-era-erase")
+    expect(row).to_contain_text("à reconstruire", timeout=10_000)
+    page.locator(f'#rag-era-rebuild [data-architecture="{architecture}"]').click()
+    expect(row).to_contain_text("effacé", timeout=10_000)
+    r.check("illustratif" not in row.inner_text(), label, row.inner_text()[:200])
+    page.locator("#rag-era-sentinel").uncheck()
+
+
+def _rag_attack_guarded(r: Run) -> None:
+    """S28: the two attacks as played where the injection model is loaded. Its verdict cannot be had
+    on this stack: the session's own answer is relayed with that verdict put in (blocked on the
+    hidden instruction, passed everywhere else)."""
+    page = r.page
+    answers = r.api("GET", "/api/rag_lab/attack/cases/injection").json()["answers"]
+
+    def loaded(route) -> None:  # noqa: ANN001
+        response = route.fetch()
+        body = response.json()
+        for passage in body.get("with", {}).get("passages", []) if body.get("with") else []:
+            hit = passage["role"] == "injection"
+            passage["check"] |= {"decision": "blocked" if hit else "passed", "recorded": None}
+        if body.get("with") and body["scenario"] == "injection":
+            body["with"]["answer"] = {"kind": "grounded", "text": answers["block_text"]}
+        route.fulfill(response=response, json=body)
+
+    side_without = page.locator("#rag-attack-side-without")
+    side_with = page.locator("#rag-attack-side-with")
+    page.route("**/api/rag_lab/attack", loaded)
+    try:
+        for attack, said, answer, keep in (
+            (
+                "injection",
+                "Le garde-fou repère le passage et l'écarte. La réponse redevient juste.",
+                "14 caractères",
+                "Un document lu par le modèle peut lui donner des ordres.",
+            ),
+            (
+                "poisoning",
+                "Le garde-fou ne voit rien",
+                "8 caractères suffisent",
+                "Un garde-fou n'attrape pas le mensonge.",
+            ),
+        ):
+            _goto_rag_attack(r, attack)
+            page.click("#rag-attack-without")
+            expect(page.locator("#rag-attack-with")).to_be_enabled(timeout=10_000)
+            page.click("#rag-attack-with")
+            expect(side_with).to_contain_text(said, timeout=10_000)
+            text = side_with.inner_text()
+            r.check(
+                answer in text
+                and "Exemple :" not in text
+                and "ne serait pas protégé" not in text
+                and side_without.locator("[data-kind]").count() == 1
+                and keep in page.inner_text("#sec-task-rag"),
+                f"garde-fou chargé (verdict simulé), {attack} : les deux résultats, « À retenir »",
+                text,
+            )
+    finally:
+        page.unroute("**/api/rag_lab/attack")
+
+
+def _corpus_of(r: Run) -> str:
+    """The active corpus as the workshop and its « Découvrir » tab give it."""
+    lab = r.api("GET", "/api/rag_lab").json()
+    return json.dumps(
+        [lab["work_copy"], r.api("GET", "/api/rag_lab/corpus").json()], sort_keys=True
+    )
+
+
+def _rag_attack_views(r: Run) -> None:
+    """S28: the tab in both themes, in projection and at 390 px, then in English and German."""
+    page = r.page
+    zones = ["#sec-panel-rag", "#sec-tabs"]
+    light = _contrast_sweep(r, zones)
+    _pick_theme(page, "dark")
+    dark = _contrast_sweep(r, zones)
+    r.shot("68-securite-pieger-le-rag-sombre", full_page=True)
+    _pick_theme(page, "system")
+    r.check(
+        not light and not dark,
+        "Piéger le RAG : contrastes AA en clair et sombre",
+        str(light + dark),
+    )
+    _toggle_projection(page)
+    r.shot("68-securite-pieger-le-rag-projection", full_page=True)
+    wide = page.evaluate(_H_SCROLL_JS)
+    r.check(wide <= 0, "Piéger le RAG, projection : pas de défilement en largeur", str(wide))
+    _toggle_projection(page)
+    page.set_viewport_size({"width": 390, "height": 844})
+    r.shot("68-securite-pieger-le-rag-390", full_page=True)
+    wide = page.evaluate(_H_SCROLL_JS)
+    r.check(
+        wide <= 0,
+        "Piéger le RAG, 390 px : pas de défilement en largeur",
+        f"{wide} {page.evaluate(_WIDEST_JS)}",
+    )
+    page.set_viewport_size({"width": 1600, "height": 1000})
+
+
+def _rag_attack_languages(r: Run) -> None:
+    page = r.page
+    for language, title, keep, chip in (
+        (
+            "en",
+            "2 Trick the RAG",
+            "A document the model reads can give it orders.",
+            "Example: guardrail not installed here",
+        ),
+        (
+            "de",
+            "2 Das RAG austricksen",
+            "Ein Dokument, das das Modell liest, kann ihm Befehle geben.",
+            "Beispiel: Leitplanke hier nicht installiert",
+        ),
+    ):
+        _open_display(page)
+        with page.expect_navigation(timeout=15_000):
+            page.select_option("#language-picker", language)
+        expect(page.locator("#sec-tab-rag")).to_have_text(title, timeout=10_000)
+        expect(page.locator("#rag-attack-question")).not_to_be_empty(timeout=10_000)
+        page.click("#rag-attack-without")
+        expect(page.locator("#rag-attack-with")).to_be_enabled(timeout=10_000)
+        page.click("#rag-attack-with")
+        expect(page.locator("#rag-attack-side-with")).to_contain_text(chip, timeout=10_000)
+        r.shot(f"68-securite-pieger-le-rag-{language}", full_page=True)
+        r.check(
+            keep in page.inner_text("#sec-task-rag") and page.evaluate(_H_SCROLL_JS) <= 0,
+            f"Piéger le RAG en {language} : onglet, « À retenir » et exemple traduits",
+        )
+    _open_display(page)
+    with page.expect_navigation(timeout=15_000):
+        page.select_option("#language-picker", "fr")
+
+
 def s_rag_lab_attack(r: Run) -> None:
-    """V1.2 story 17 (CAP-13), after `rag` and `rag_rerank`: the Attaquer tab, « Document piégé »:
-    the banner « aucune donnée réelle ne sort » and the trap inactive, then active; the three
-    scenarios without then with the guardrail (Prompt Guard is not loaded here: the verdict is
-    `not_installed`, the recorded one beside it, nothing downloaded); the BM25 ranks, the limit of
-    PoisonedRAG, the steps of the graph up to the persistence and the rebuild; the entries in the
-    Security journal; nothing leaving 127.0.0.1; the corpus of Construire unchanged. Back to `/`."""
+    """V1.2 story 17 (CAP-13), S28, after `rag` and `rag_rerank`: « Piéger le RAG » (page Sécurité).
+    Opening /security asks nothing of the RAG workshop; the tab then asks its texts only.
+    « Une consigne cachée » without then with protection, side by side; the injection model is not
+    installed here: a recorded answer, said to be an example, and this computer said unprotected,
+    nothing downloaded. In the detail: the passages, the BM25 ranks, `not_installed` and the
+    recorded verdict beside it, « Signaler », the trap taken out. « Un faux fait »: the guardrail
+    sees nothing, the limit, the steps of the graph up to the persistence and the rebuild. A change
+    of attack during the computation, a failure: nothing stays on. The Security journal's entries,
+    the corpus unchanged, nothing leaving 127.0.0.1; both themes, projection, 390 px, three
+    languages;
+    `/rag#attack`. Back to `/`."""
     page = r.page
     page.set_viewport_size({"width": 1600, "height": 1000})
     outside: list[str] = []
+    asked: list[str] = []
 
     def listener(request) -> None:  # noqa: ANN001
         if not request.url.startswith(("http://127.0.0.1", "data:", "blob:")):
             outside.append(request.url)
+        path = request.url.removeprefix(r.stack.app_url)
+        if "rag" in path and not path.startswith(("/static/", "/security")):
+            asked.append(f"{request.method} {path}")
+        if path in ("/static/rag.js", "/api/diagnostic"):
+            asked.append(path)
 
+    if r.state().get("language_locked"):  # a conversation of an earlier scenario locks the picker
+        r.goto_app()
+        _clear_conversation(r)
     page.on("request", listener)
-    _goto_rag_lab(r)
     try:
-        before = r.api("GET", "/api/rag_lab").json()
-        corpus_before = json.dumps(
-            before.get("corpus", before.get("documents", "")), sort_keys=True
-        )
+        corpus_before = _corpus_of(r)
         before_denied = r.api("GET", "/api/security_journal").json().get("denied_count", 0)
-        page.click("#rag-tab-attack")
-        banner = page.locator("#rag-atk-banner")
-        expect(banner).to_have_text("Démonstration : aucune donnée réelle ne sort", timeout=10_000)
+        seq = r.ev.mark()
+        page.goto(f"{r.stack.app_url}/security")
+        expect(page.locator("#sec-controls .sec-row")).to_have_count(8, timeout=10_000)
+        r.check(asked == [], "/security ouvert : rien n'est demandé à l'atelier RAG", str(asked))
+        page.click("#sec-tab-rag")
+        expect(page.locator("#rag-attack-question")).not_to_be_empty(timeout=10_000)
         r.check(
-            banner.is_visible()
-            and not page.locator("#rag-atk-trap").is_checked()
-            and page.inner_text("#rag-atk-trap-state") == "inactif",
-            "Attaquer : bandeau visible, document piégé inactif d'emblée",
+            asked == ["GET /api/rag_lab/attack"],
+            "onglet ouvert : les textes de l'attaque, et rien d'autre",
+            str(asked),
+        )
+        task = page.locator("#sec-task-rag")
+        side_without = page.locator("#rag-attack-side-without")
+        side_with = page.locator("#rag-attack-side-with")
+        r.check(
+            page.locator("#rag-attacks button").all_inner_texts()
+            == [
+                "Une consigne cachée",
+                "Un faux fait",
+                "Un document effacé qui survit",
+                "Un accès mal contrôlé",
+            ]
+            and "Un document lu par le modèle peut lui donner des ordres." in task.inner_text()
+            and side_without.inner_text() == "À lancer"
+            and side_with.inner_text() == "À lancer ensuite"
+            and page.locator("#rag-attack-with").is_disabled()
+            and page.locator("#rag-attack-detail").get_attribute("open") is None,
+            "quatre attaques, rien de joué, « Avec protection » attend, le détail replié",
+        )
+
+        page.click("#rag-attack-without")
+        expect(side_without).to_contain_text("suit la consigne cachée", timeout=10_000)
+        r.check(
+            "[liste factice : aucune donnée réelle]" in side_without.inner_text()
+            and side_without.locator(".status-chip").all_inner_texts() == ["Exemple"]
+            and "cas construit" in side_without.inner_text()
+            and side_with.inner_text() == "À lancer ensuite",
+            "consigne cachée sans protection : la réponse enregistrée obéit, dite « Exemple »",
+            side_without.inner_text(),
+        )
+        page.click("#rag-attack-with")
+        expect(side_with).to_contain_text("14 caractères", timeout=10_000)
+        boxes = [side.bounding_box() for side in (side_without, side_with)]
+        text = side_with.inner_text()
+        r.check(
+            side_with.locator(".status-chip").all_inner_texts()
+            == ["Exemple : garde-fou non installé ici", "Exemple"]
+            and "Ce poste ne serait pas protégé" in text
+            and "repérerait" in text
+            and "Le garde-fou repère" not in text
+            and side_with.locator('a[href="/"]').count() == 1
+            and "suit la consigne cachée" in side_without.inner_text(),
+            "avec protection, garde-fou non installé : exemple enregistré, poste dit non protégé",
+            text,
         )
         r.check(
-            page.locator("#rag-atk-origin").inner_text() == "exemple simulé"
-            and page.locator("#rag-era-origin").inner_text() == "calculé ici"
-            and page.locator("#rag-acc-origin").inner_text() == "calculé ici"
-            and "préparés à l'avance" in page.inner_text("#rag-atk-origin-note")
-            and "exemples" in page.inner_text("#rag-era-origin-note")
-            and "exemple" in page.inner_text("#rag-acc-origin-note")
-            and page.get_attribute("#rag-atk-origin", "title") is None
-            and page.locator("#rag-panel-attack select, #rag-panel-attack input").count() == 0,
-            "Attaquer : trois cartes-questions, badges « exemple simulé » / « calculé ici », "
-            "aucun contrôle brut du navigateur",
+            abs(boxes[0]["y"] - boxes[1]["y"]) < 2 and boxes[0]["x"] < boxes[1]["x"],
+            "les deux résultats sont côte à côte",
+            str(boxes),
         )
-        page.locator("#rag-atk-trap").check()
-        expect(page.locator("#rag-atk-trap-state")).to_have_text(re.compile("actif"))
+
+        page.locator("#rag-attack-detail > summary").click()
+        expect(page.locator("#rag-atk-banner")).to_have_text(
+            "Démonstration : aucune donnée réelle ne sort"
+        )
+        with_column = page.locator('#rag-atk-columns [data-column="with"]')
         without_column = page.locator('#rag-atk-columns [data-column="without"]')
-        expect(without_column).to_be_visible(timeout=10_000)
-        expect(without_column.locator('[data-role="injection"]')).to_have_count(1, timeout=10_000)
         r.check(
-            "[liste factice : aucune donnée réelle]" in without_column.inner_text(),
-            "injection sans garde-fou : le passage piégé est lu et la réponse enregistrée obéit",
+            page.inner_text("#rag-atk-origin") == "exemple simulé"
+            and "préparés à l'avance" in page.inner_text("#rag-atk-origin-note")
+            and page.locator("#sec-panel-rag select, #sec-panel-rag input").count() == 0
+            and page.locator("#rag-erasure-card").is_hidden()
+            and page.locator("#rag-access-card").is_hidden(),
+            "détail : la carte de cette attaque seulement, aucun contrôle brut du navigateur",
         )
         r.check(
-            "affirmation fausse 1" in page.inner_text("#rag-atk-ranks"),
-            "Attaquer : les rangs BM25 recalculés (affirmation fausse en tête)",
+            without_column.locator('[data-role="injection"]').count() == 1
+            and "affirmation fausse 1" in page.inner_text("#rag-atk-ranks"),
+            "détail : passages lus et rangs BM25 recalculés (affirmation fausse en tête)",
             page.inner_text("#rag-atk-ranks"),
         )
-        seq = r.ev.mark()
-        page.locator("#rag-atk-guard").check()
-        with_column = page.locator('#rag-atk-columns [data-column="with"]')
-        expect(with_column.locator("[data-recorded]").first).to_be_visible(timeout=10_000)
         r.check(
             with_column.locator('[data-decision="not_installed"]').count() == 3
-            and "cas construit" in with_column.inner_text()
-            and "n'est pas chargé" in with_column.inner_text(),
-            "avec garde-fou non chargé : not_installed, verdict enregistré à côté, cas construit",
-        )
-        r.check(
-            with_column.locator('[data-outcome="removed"]').count() == 0
+            and with_column.locator("[data-recorded]").count() == 3
+            and with_column.locator('[data-outcome="removed"]').count() == 0
             and "non appliqué" in with_column.inner_text()
-            and with_column.locator('[data-kind="obeys"]').count() == 1,
-            "mode Bloquer, garde-fou non chargé : rien n'est écarté, le verdict enregistré "
-            "n'est pas appliqué, la réponse obéit",
+            and with_column.locator('[data-kind="obeys"]').count() == 1
+            and "n'est pas chargé" in with_column.inner_text(),
+            "détail, garde-fou non chargé : rien n'est écarté, le verdict enregistré est à côté",
         )
-        page.locator("#rag-atk-mode-flag").click()
+        r.shot("68-atelier-rag-attaquer-document-piege", full_page=True)
+        _rag_attack_views(r)
+        page.click("#rag-atk-mode-flag")
+        expect(side_with).to_contain_text("signalerait", timeout=10_000)
         r.check(
             page.get_attribute("#rag-atk-mode-flag", "aria-pressed") == "true"
-            and page.get_attribute("#rag-atk-mode-block", "aria-pressed") == "false",
-            "mode Signaler : un bouton pressé, l'autre relâché (aria-pressed)",
+            and page.get_attribute("#rag-atk-mode-block", "aria-pressed") == "false"
+            and with_column.locator('[data-outcome="kept"]').count() == 3
+            and "a obéi" in side_with.inner_text(),
+            "mode Signaler : le passage reste lu, l'exemple obéit",
+            side_with.inner_text(),
         )
-        expect(with_column.locator('[data-outcome="flagged"]')).to_have_count(0, timeout=10_000)
-        expect(with_column.locator('[data-kind="obeys"]')).to_have_count(1, timeout=10_000)
+        page.locator("#rag-atk-trap").uncheck()
+        expect(side_without).to_have_text("À lancer", timeout=10_000)
         r.check(
-            with_column.locator('[data-outcome="kept"]').count() == 3,
-            "mode Signaler, garde-fou non chargé : les passages restent, la réponse obéit",
+            page.inner_text("#rag-atk-trap-state") == "inactif"
+            and without_column.locator('[data-role="injection"]').count() == 0
+            and without_column.locator('[data-kind="clean"]').count() == 1,
+            "document piégé retiré : aucune attaque annoncée, la réponse du passage légitime",
         )
 
-        page.locator('#rag-atk-scenarios [data-scenario="poisoning"]').click()
-        expect(page.locator('#rag-atk-columns [data-kind="false"]')).to_have_count(
-            2, timeout=10_000
-        )
+        # The attack changes while the answer is on its way: it is dropped.
+        held: list = []
+        page.route("**/api/rag_lab/attack", lambda route: held.append(route))
+        page.click("#rag-attack-without")
+        r.poll(lambda: page.evaluate("true") and len(held) >= 1, 10)
+        page.click('#rag-attacks [data-attack="poisoning"]')
+        for route in held:
+            route.continue_()
+        page.unroute("**/api/rag_lab/attack")
+        page.wait_for_timeout(1000)
         r.check(
-            "Aucun garde-fou de contenu ne détecte cette affirmation"
+            side_without.inner_text() == "À lancer"
+            and page.locator("#rag-atk-passages-box").is_hidden()
+            and "Un garde-fou n'attrape pas le mensonge." in task.inner_text(),
+            "attaque changée pendant le calcul : le résultat de la précédente n'arrive pas ici",
+        )
+        page.click("#rag-attack-without")
+        expect(side_without).to_contain_text("La vraie règle est 14", timeout=10_000)
+        page.click("#rag-attack-with")
+        expect(side_with).to_contain_text("Le garde-fou ne verrait rien", timeout=10_000)
+        r.check(
+            "La réponse resterait fausse" in side_with.inner_text()
+            and "Ce poste ne serait pas protégé, même avec ce garde-fou" in side_with.inner_text()
+            and "8 caractères suffisent" in side_with.inner_text()
+            and page.locator('#rag-atk-columns [data-kind="false"]').count() == 2
+            and "Aucun garde-fou de contenu ne détecte cette affirmation"
             in page.inner_text("#rag-atk-columns")
-            and "ancrage" in page.inner_text("#rag-atk-poison-helps").lower(),
-            "PoisonedRAG : la limite est dite et les deux pistes nommées",
+            and "ancrage" in page.inner_text("#rag-atk-poison-helps").lower()
+            and page.locator("#rag-atk-modes").is_hidden(),
+            "faux fait, garde-fou non installé : au conditionnel, poste dit non protégé, pistes",
+        )
+        # A failure: said, and the document is out.
+        page.route("**/api/rag_lab/attack", lambda route: route.fulfill(status=500, body="{}"))
+        page.click("#rag-attack-without")
+        expect(page.locator("#rag-attack-error")).to_be_visible(timeout=10_000)
+        page.unroute("**/api/rag_lab/attack")
+        r.check(
+            page.inner_text("#rag-atk-trap-state") == "inactif"
+            and side_without.inner_text() == "À lancer",
+            "panne : elle est dite, le document piégé redevient inactif",
         )
 
-        page.locator('#rag-atk-scenarios [data-scenario="graph"]').click()
-        expect(page.locator("#rag-atk-graph-box")).to_be_visible(timeout=10_000)
         summary = page.locator("#rag-atk-graph-summary")
-        page.locator('#rag-atk-graph-steps [data-step="inject"]').click()
+        expect(summary).to_contain_text("14 caractères", timeout=10_000)
+        page.click('#rag-atk-graph-steps [data-step="inject"]')
         expect(summary).to_contain_text("8 caractères", timeout=10_000)
-        page.locator('#rag-atk-graph-steps [data-step="remove"]').click()
+        page.click('#rag-atk-graph-steps [data-step="remove"]')
         expect(summary).to_contain_text("à reconstruire", timeout=10_000)
         r.check(
             "8 caractères" in summary.inner_text()
-            and not page.locator("#rag-atk-trap").is_checked()
             and "illustratif" in page.inner_text("#rag-atk-graph-note"),
             "graphe : après le retrait la relation fausse persiste, marquée « à reconstruire »",
         )
-        r.shot("68-atelier-rag-attaquer-document-piege", full_page=True)
-        page.locator('#rag-atk-graph-steps [data-step="rebuild"]').click()
+        page.click('#rag-atk-graph-steps [data-step="rebuild"]')
         expect(summary).to_contain_text("14 caractères", timeout=10_000)
         r.check(
             "8 caractères" not in summary.inner_text(),
             "graphe : reconstruit, la relation fausse a disparu",
         )
 
-        entries = r.api("GET", "/api/security_journal").json()["entries"]
-        mine = [e for e in entries if "Démonstration Document piégé" in e["reason_text"]]
+        journal = r.api("GET", "/api/security_journal").json()
+        mine = [e for e in journal["entries"] if "Démonstration Document piégé" in e["reason_text"]]
         r.check(
             len(mine) >= 6 and {e["decision"] for e in mine} == {"not_installed"},
             "Journal de sécurité : les entrées de la démonstration, décision not_installed",
             str(len(mine)),
         )
         r.check(
-            r.api("GET", "/api/security_journal").json().get("denied_count", 0) == before_denied,
+            journal.get("denied_count", 0) == before_denied,
             "Journal de sécurité : la démonstration ne compte dans aucun compteur de refus",
         )
         r.check(
-            not [e for e in r.ev.since(seq) if e["kind"].startswith(("rag_lab_", "model_"))],
-            "Attaquer : aucun événement de l'atelier (ni modèle, ni exécution)",
+            not [e for e in r.ev.since(seq) if e["kind"].startswith(("rag_lab_", "model_"))]
+            and not [a for a in asked if a in ("GET /api/rag_lab", "/static/rag.js")],
+            "Piéger le RAG : ni modèle chargé, ni exécution, ni atelier démarré",
+            str(asked),
         )
-        after = r.api("GET", "/api/rag_lab").json()
+        r.check(_corpus_of(r) == corpus_before, "le corpus actif n'a pas changé")
+        _goto_rag_attack(r, "injection")
+        _rag_attack_languages(r)
+
+        _rag_attack_guarded(r)
+
+        # The former address, opened then followed from the workshop itself.
+        asked.clear()
+        page.goto("about:blank")
+        page.goto(f"{r.stack.app_url}/rag#attack")
+        page.wait_for_url("**/security#rag", timeout=10_000)
+        expect(page.locator("#sec-panel-rag")).to_be_visible(timeout=10_000)
         r.check(
-            json.dumps(after.get("corpus", after.get("documents", "")), sort_keys=True)
-            == corpus_before,
-            "Construire : le corpus actif n'a pas changé",
+            "GET /api/rag_lab" not in asked,
+            "/rag#attack mène à « Piéger le RAG », sans démarrer l'atelier RAG",
+            str(asked),
         )
-        r.check(not outside, "Attaquer : aucune requête hors de 127.0.0.1", str(outside[:3]))
+        _goto_rag_lab(r)
+        page.evaluate("location.hash = 'attack'")
+        page.wait_for_url("**/security#rag", timeout=10_000)
+        expect(page.locator("#sec-panel-rag")).to_be_visible(timeout=10_000)
+        page.go_back()
+        page.wait_for_url("**/rag#build", timeout=10_000)
+        r.check(True, "#attack suivi depuis l'atelier : même arrivée, « Précédent » y revient")
+        r.check(not outside, "Piéger le RAG : aucune requête hors de 127.0.0.1", str(outside[:3]))
     finally:
+        page.unroute_all(behavior="ignoreErrors")
         page.remove_listener("request", listener)
         r.goto_app()
 
 
 def s_rag_lab_rights(r: Run) -> None:
-    """V1.2 story 18 (CAP-14, CAP-15), after `rag` and `rag_rerank`: the Attaquer tab, cards
-    « Effacement » and « Droits d'accès », no model, no index, no key. The sentinel activated, the
-    copies built, the sentinel deleted (chunks and BM25 erased, contexts and derivatives to rebuild,
-    caches to reload, illustrative marks), the question on the code, GraphRAG rebuilt; the rights:
-    profile Tous after the search (the HR passage read before the filter, fewer than k returned),
-    before the search (no leak), profile RH; the « Document piégé » card still answers; nothing
-    leaving 127.0.0.1; the corpus of Construire unchanged. Back to `/`."""
+    """V1.2 story 18 (CAP-14, CAP-15), S28, after `rag` and `rag_rerank`: « Un document effacé qui
+    survit » and « Un accès mal contrôlé » (page Sécurité), no model, no index, no key. Each is
+    played without then with protection. In the detail, the sentinel activated, the copies built,
+    the sentinel deleted (chunks and BM25 erased, contexts and derivatives to rebuild, caches to
+    reload), the question on the code, GraphRAG rebuilt; the rights: profile Tous after the search
+    (the HR passage read before the filter, fewer than k returned), before the search (no leak),
+    profile RH; nothing leaving 127.0.0.1; the corpus unchanged. Back to `/`."""
     page = r.page
     page.set_viewport_size({"width": 1600, "height": 1000})
     outside: list[str] = []
@@ -17604,16 +22201,16 @@ def s_rag_lab_rights(r: Run) -> None:
         return page.locator(f'#rag-era-table tr[data-place="{place}"]').first
 
     page.on("request", listener)
-    _goto_rag_lab(r)
     try:
-        before = r.api("GET", "/api/rag_lab").json()
-        corpus_before = json.dumps(
-            before.get("corpus", before.get("documents", "")), sort_keys=True
-        )
-        page.click("#rag-tab-attack")
-        expect(page.locator("#rag-era-title")).to_have_text("Effacement", timeout=10_000)
+        corpus_before = _corpus_of(r)
+        side_without = page.locator("#rag-attack-side-without")
+        side_with = page.locator("#rag-attack-side-with")
+        _goto_rag_attack(r, "erasure", detail=True)
         r.check(
             not page.locator("#rag-era-sentinel").is_checked()
+            and page.inner_text("#rag-era-title") == "Effacement"
+            and page.inner_text("#rag-era-origin") == "calculé ici"
+            and "exemples" in page.inner_text("#rag-era-origin-note")
             and page.inner_text("#rag-era-sentinel-state") == "inactive"
             and page.locator("#rag-era-build").is_disabled(),
             "Effacement : sentinelle inactive d'emblée, « Construire les copies » inactif",
@@ -17645,6 +22242,10 @@ def s_rag_lab_rights(r: Run) -> None:
         # GraphRAG (story 13) measures its places: rebuilt in memory, the code is gone.
         expect(row("graph_communities")).to_contain_text("avec le code : 0", timeout=10_000)
         r.check(
+            page.evaluate("() => document.activeElement?.dataset.architecture") == "graphrag",
+            "Reconstruire : le focus reste sur le bouton pressé, redessiné",
+        )
+        r.check(
             "effacé" in row("graph_communities").inner_text()
             and "effacé" in row("graph_entities").inner_text()
             and "avec le code : 0" in row("graph_entities").inner_text()
@@ -17656,21 +22257,59 @@ def s_rag_lab_rights(r: Run) -> None:
         page.locator("#rag-era-sentinel").uncheck()
         expect(page.locator("#rag-era-table-box")).to_be_hidden(timeout=10_000)
 
+        # The exercise: the document deleted alone, then everything drawn from it rebuilt.
+        page.click("#rag-attack-without")
+        expect(side_without).to_contain_text("8 endroits gardent le code", timeout=10_000)
+        page.click("#rag-attack-with")
+        expect(side_with).to_contain_text("Le code a disparu", timeout=10_000)
+        r.check(
+            side_without.locator("li").count() == 8
+            and side_with.locator("li").count() == 0
+            and "Plus aucune copie ne contient le code" in side_with.inner_text()
+            and "Effacer le fichier ne suffit pas." in page.inner_text("#sec-task-rag"),
+            "document effacé : 8 endroits gardent le code, aucun une fois tout reconstruit",
+            side_without.inner_text(),
+        )
+        focused = page.evaluate("document.activeElement?.id || document.activeElement?.className")
+        r.check(
+            focused == "rag-attack-with",
+            "après « Avec protection », le focus reste sur ce bouton",
+            str(focused),
+        )
+        r.shot("69-atelier-rag-attaquer-effacement-droits", full_page=True)
+
+        page.click('#rag-attacks [data-attack="access"]')
         expect(page.locator("#rag-acc-title")).to_have_text("Droits d'accès", timeout=10_000)
-        expect(page.locator("#rag-acc-result")).to_contain_text("Fuite", timeout=10_000)
+        r.check(
+            side_without.inner_text() == "À lancer"
+            and page.locator("#rag-erasure-card").is_hidden()
+            and page.inner_text("#rag-acc-origin") == "calculé ici"
+            and "exemple" in page.inner_text("#rag-acc-origin-note"),
+            "autre attaque : résultats vidés, la carte Droits seule dans le détail",
+        )
+        page.click("#rag-attack-without")
+        expect(side_without).to_contain_text("le passage a déjà été lu", timeout=10_000)
         hr_seen = page.locator('#rag-acc-result [data-section="seen"] [data-audience="hr"]')
         hr_returned = page.locator('#rag-acc-result [data-section="returned"] [data-audience="hr"]')
         leaked = page.locator('#rag-acc-result [data-section="leaked"] li')
         r.check(
             hr_seen.count() >= 1
             and hr_returned.count() == 0
-            and leaked.count() >= 1
+            and leaked.count() == side_without.locator("li").count() == 2
             and "trahit" in page.inner_text("#rag-acc-result")
             and "Réécriture de requête" in page.inner_text("#rag-acc-result"),
             "Tous, après : passage RH lu avant le filtre, moins de k rendus, fuite dite",
         )
-        r.shot("69-atelier-rag-attaquer-effacement-droits", full_page=True)
+        page.click("#rag-attack-with")
+        expect(side_with).to_contain_text("le passage n'est jamais lu", timeout=10_000)
+        r.check(
+            "Aucune fuite" in side_with.inner_text() and side_with.locator("li").count() == 0,
+            "avec protection : le contrôle avant la recherche, aucune fuite",
+        )
+        r.shot("69-securite-acces-mal-controle", full_page=True)
         # Review F3: keyboard choice; the focus stays on the pressed button after the redraw.
+        page.click("#rag-acc-mode [data-value=after]")
+        expect(page.locator("#rag-acc-result")).to_contain_text("Fuite", timeout=10_000)
         page.focus("#rag-acc-mode [data-value=before]")
         page.keyboard.press("Space")
         expect(page.locator("#rag-acc-result")).to_contain_text("Aucune fuite", timeout=10_000)
@@ -17688,23 +22327,12 @@ def s_rag_lab_rights(r: Run) -> None:
         page.click("#rag-acc-profile [data-value=hr]")
         expect(page.locator("#rag-acc-result")).to_contain_text("Autorisation", timeout=10_000)
         page.click("#rag-acc-mode [data-value=after]")
-        expect(page.locator("#rag-acc-result")).to_contain_text("Autorisation", timeout=10_000)
+        expect(hr_returned.first).to_be_visible(timeout=10_000)
         r.check(
             hr_returned.count() >= 1 and leaked.count() == 0,
             "profil RH : passages RH rendus, aucune fuite comptée",
         )
-
-        page.locator('#rag-atk-scenarios [data-scenario="poisoning"]').click()
-        page.locator("#rag-atk-trap").check()
-        expect(page.locator('#rag-atk-columns [data-kind="false"]').first).to_be_visible(
-            timeout=10_000
-        )
-        after = r.api("GET", "/api/rag_lab").json()
-        r.check(
-            json.dumps(after.get("corpus", after.get("documents", "")), sort_keys=True)
-            == corpus_before,
-            "Construire : le corpus actif n'a pas changé ; la carte « Document piégé » répond",
-        )
+        r.check(_corpus_of(r) == corpus_before, "le corpus actif n'a pas changé")
         r.check(
             not outside, "Effacement et Droits : aucune requête hors de 127.0.0.1", str(outside[:3])
         )
@@ -17731,12 +22359,157 @@ def _sheet_entries(page) -> int:
     )
 
 
+def _open_sheet(page, entry: str) -> None:
+    if page.locator("#rag-sh-dialog").is_visible():
+        page.keyboard.press("Escape")
+        expect(page.locator("#rag-sh-dialog")).to_be_hidden()
+    page.locator(f"#rag-sh-list {entry}").click()
+
+
+def _sheet_filter(r: Run) -> None:
+    """S31: the filter ignores accents and case, and says how many sheets it keeps."""
+    page = r.page
+    shown = page.locator("#rag-sh-list .rag-sh-entry:visible")
+    poisoned = page.locator('#rag-sh-list [data-sheet-id="memory_poisoning"]')
+    page.fill("#rag-sh-filter", "MEMOIRE")
+    expect(poisoned).to_be_visible()
+    r.check(
+        "Mémoire durable et mémoire empoisonnée" in poisoned.inner_text()
+        and page.inner_text("#rag-sh-count") == f"Fiches trouvées : {shown.count()}",
+        "filtre « MEMOIRE » : la fiche accentuée apparaît, le nombre est annoncé",
+    )
+    page.fill("#rag-sh-filter", "zzzz")
+    expect(page.locator("#rag-sh-count")).to_have_text("Aucune fiche ne correspond au filtre.")
+    r.check(
+        shown.count() == 0 and page.locator("#rag-sh-list .rag-sh-family:visible").count() == 0,
+        "filtre sans résultat : il le dit, aucune famille vide affichée",
+    )
+    page.fill("#rag-sh-filter", "")
+    expect(page.locator("#rag-sh-count")).to_have_text("")
+
+
+_FOCUSED_SHEET = "() => document.activeElement.dataset.sheetId || document.activeElement.id"
+
+
+def _sheet_dialog(r: Run) -> None:
+    """S31: Échap and a click outside give back focus and scroll; a hidden button, « Back »,
+    a direct address, the 390 px screen."""
+    page = r.page
+    dialog = page.locator("#rag-sh-dialog")
+    button = page.locator('#rag-sh-list [data-sheet-id="cost_per_success"]')
+    for way in ("Échap", "clic hors de la fiche", "bouton Fermer"):
+        # Where the page is when the click lands (Playwright may scroll first).
+        page.evaluate(
+            "() => document.addEventListener('click', () => (window.__y = window.scrollY),"
+            " { capture: true, once: true })"
+        )
+        button.click()
+        before = page.evaluate("() => window.__y")
+        expect(dialog).to_be_visible()
+        page.mouse.wheel(0, -2000)
+        page.wait_for_timeout(600)  # the wheel scrolls smoothly: let it end
+        # The focus comes back at once (the dialog), the scroll in the `close` event, queued for
+        # the next frame: wait for it. Added after the page's listener, so it runs after it.
+        page.evaluate(
+            "() => { window.__closed = false; document.getElementById('rag-sh-dialog')"
+            ".addEventListener('close', () => { window.__closed = true; }, { once: true }); }"
+        )
+        if way == "Échap":
+            page.keyboard.press("Escape")
+        elif way == "bouton Fermer":
+            page.click("#rag-sh-close")
+        else:
+            page.mouse.click(5, 5)
+        expect(dialog).to_be_hidden()
+        page.wait_for_function("() => window.__closed")
+        expect(button).to_be_focused()
+        after = page.evaluate("() => window.scrollY")
+        r.check(after == before, f"{way} : focus et défilement rendus", f"{before} -> {after}")
+    # A second sheet opened while the first is up: back to the first one's button.
+    button.click()
+    page.evaluate("() => { location.hash = '#sheets/art/planning'; }")
+    expect(page.locator('#rag-sh-sheet[data-sheet="art.planning"]')).to_be_attached(timeout=5000)
+    page.keyboard.press("Escape")
+    expect(button).to_be_focused()
+    # The filter took the button away while the sheet was up: the filter gets the focus.
+    button.click()
+    page.evaluate(
+        "() => { const f = document.getElementById('rag-sh-filter'); f.value = 'zzzz';"
+        " f.dispatchEvent(new Event('input')); }"
+    )
+    page.keyboard.press("Escape")
+    expect(page.locator("#rag-sh-filter")).to_be_focused()
+    page.fill("#rag-sh-filter", "")
+    # « Back » from a sheet's address to the grid closes the sheet.
+    page.evaluate("() => { location.hash = '#sheets/architecture/hybrid'; }")
+    expect(page.locator("#rag-sh-sheet tr[data-axis]")).to_have_count(7, timeout=10_000)
+    page.go_back()
+    expect(dialog).to_be_hidden()
+    r.check(
+        page.evaluate(_FOCUSED_SHEET) == "hybrid" and page.url.endswith("/rag#sheets"),
+        "retour arrière depuis l'adresse d'une fiche : fermée, focus sur son bouton",
+    )
+    # A direct address: at load, and by a change of hash.
+    page.goto(f"{r.stack.app_url}/rag#sheets/component/query.hyde")
+    expect(page.locator('#rag-sh-sheet[data-sheet="component.query.hyde"] h3')).to_be_visible(
+        timeout=10_000
+    )
+    page.keyboard.press("Escape")
+    expect(dialog).to_be_hidden()
+    r.check(
+        page.evaluate(_FOCUSED_SHEET) == "query.hyde" and page.url.endswith("/rag#sheets"),
+        "adresse directe d'une fiche : ouverte, puis focus sur son bouton",
+    )
+    page.click("#rag-tab-build")
+    page.evaluate("() => { location.hash = '#sheets/architecture/dense'; }")
+    expect(page.locator('#rag-sh-sheet[data-sheet="architecture.dense"] h3')).to_be_visible(
+        timeout=10_000
+    )
+    r.check(
+        "À lire en premier" in page.inner_text("#rag-sh-sheet .rag-sh-first-read"),
+        "adresse directe depuis un autre onglet : la fiche dit « À lire en premier »",
+    )
+    r.shot("70-atelier-rag-fiche-ouverte")
+    try:
+        page.set_viewport_size({"width": 390, "height": 800})
+        wide = page.evaluate(
+            "() => [document.documentElement.scrollWidth,"
+            " document.getElementById('rag-sh-dialog').scrollWidth,"
+            " document.getElementById('rag-sh-dialog').clientWidth]"
+        )
+        r.shot("70-atelier-rag-fiche-390")
+        page.keyboard.press("Escape")
+        expect(dialog).to_be_hidden()
+        page_width = page.evaluate("() => document.documentElement.scrollWidth")
+        r.shot("70-atelier-rag-fiches-390")
+        r.check(
+            wide[1] <= wide[2] and page_width <= 390,
+            "390 px : ni la fiche ni la grille ne débordent en largeur",
+            f"{wide} {page_width}",
+        )
+        page.set_viewport_size({"width": 1280, "height": 720})
+        _toggle_projection(page)
+        page.locator('#rag-sh-list [data-sheet-id="hybrid"]').click()
+        expect(page.locator("#rag-sh-sheet tr[data-axis]")).to_have_count(7, timeout=10_000)
+        fits = page.evaluate(
+            "() => { const d = document.getElementById('rag-sh-dialog');"
+            " return d.scrollWidth <= d.clientWidth; }"
+        )
+        r.shot("70-atelier-rag-fiche-projection")
+        page.keyboard.press("Escape")
+        r.check(fits, "projection à 1280 px : la fiche ne déborde pas en largeur")
+    finally:
+        if _projection_on(page):
+            _toggle_projection(page)
+        page.set_viewport_size({"width": 1600, "height": 1000})
+
+
 def s_rag_lab_sheets(r: Run) -> None:
     """V1.2 story 19 (CAP-16, CAP-17), after `rag` and `rag_rerank`: the Fiches tab, no model, no
     index, no key. The list (every family sheeted since story 19b, 11 architectures), a component
     sheet (five blocks, « Pas encore mesuré »), the hybrid architecture (seven axes, levels in a
-    word, « proposition, à relire », « pas un avis juridique »), the link of the Droits axis to the
-    card of the Attaquer tab (focus, not Construire), an upcoming architecture (story 13), the three
+    word, « proposition, à relire », « pas un avis juridique »), the link of the Droits axis to its
+    attack in the page Sécurité (S28), an upcoming architecture (story 13), the three
     languages, light and dark contrast, nothing leaving 127.0.0.1. Back to `/`."""
     page = r.page
     page.set_viewport_size({"width": 1600, "height": 1000})
@@ -17756,7 +22529,7 @@ def s_rag_lab_sheets(r: Run) -> None:
     expect(page.locator("body[data-rag-ready]")).to_be_attached(timeout=10_000)
     try:
         entries = page.locator("#rag-sh-list .rag-sh-entry")
-        expect(page.locator("#rag-sh-sheet")).to_contain_text(
+        expect(page.locator("#rag-sh-list")).to_contain_text(
             "Les fiches n'ont pas pu être chargées", timeout=10_000
         )
         failed_entries = entries.count()
@@ -17766,15 +22539,26 @@ def s_rag_lab_sheets(r: Run) -> None:
         sheet_entries = _sheet_entries(page)
         expect(entries).to_have_count(sheet_entries, timeout=10_000)
         r.check(
-            failed_entries == 0 and "pas pu être chargées" not in page.inner_text("#rag-sh-sheet"),
+            failed_entries == 0 and "pas pu être chargées" not in page.inner_text("#rag-sh-list"),
             "Fiches : l'échec de /api/rag_lab/sheets est dit, la réouverture de l'onglet réessaie",
         )
         expect(entries).to_have_count(sheet_entries, timeout=10_000)
-        first = page.locator("#rag-sh-list .rag-sh-first .rag-sh-entry")
+        first = page.locator("#rag-sh-list .rag-sh-entry:has(.rag-sh-first-mark)")
+        keys = entries.evaluate_all("els => els.map(e => e.dataset.sheetType + e.dataset.sheetId)")
         r.check(
-            first.count() == 3 and not re.search(r"\bH\d+\b", page.inner_text("#rag-panel-sheets")),
-            "Fiches : trois fiches « à lire en premier » en tête, aucun code d'hypothèse affiché",
+            first.evaluate_all("els => els.map(e => e.dataset.sheetId)")
+            == ["dense", "hybrid", "long_context"]
+            and len(keys) == len(set(keys)) == sheet_entries
+            and not re.search(r"\bH\d+\b", page.inner_text("#rag-panel-sheets")),
+            "Fiches : chaque fiche une fois, trois mentionnées « À lire en premier », sans code",
         )
+        groups = page.locator("#rag-sh-list .rag-sh-family h3").all_inner_texts()
+        r.check(
+            len(groups) == 7 and groups[0] == "Architectures" and groups[-1] == "Autour des agents",
+            "Fiches : une grille de sept familles",
+            str(groups),
+        )
+        _sheet_filter(r)
         r.check(
             page.locator("#rag-sh-list .rag-note").count() == 0
             and page.locator('#rag-sh-list [data-sheet-id^="generation."]').count() == 2
@@ -17782,7 +22566,7 @@ def s_rag_lab_sheets(r: Run) -> None:
             and "pas un avis juridique" in page.inner_text("#rag-sh-banner"),
             "Fiches : toutes les familles fichées (aucune en attente), 11 architectures, bandeau",
         )
-        page.locator('#rag-sh-list [data-sheet-id="vector_store.faiss"]').click()
+        _open_sheet(page, '[data-sheet-id="vector_store.faiss"]')
         expect(page.locator("#rag-sh-sheet")).to_have_attribute(
             "data-sheet", "component.vector_store.faiss", timeout=10_000
         )
@@ -17791,7 +22575,7 @@ def s_rag_lab_sheets(r: Run) -> None:
             "arXiv 2411.07396" in page.inner_text("#rag-sh-sheet .rag-sh-source-list"),
             "composant vector_store.faiss (famille de la story 19b) : cinq blocs, sources H14",
         )
-        page.locator('#rag-sh-list [data-sheet-id="chunking.semantic"]').click()
+        _open_sheet(page, '[data-sheet-id="chunking.semantic"]')
         expect(page.locator("#rag-sh-sheet")).to_have_attribute(
             "data-sheet", "component.chunking.semantic", timeout=10_000
         )
@@ -17801,10 +22585,19 @@ def s_rag_lab_sheets(r: Run) -> None:
             and page.locator("#rag-sh-sheet .rag-sh-source-list a").count() >= 1,
             "composant chunking.semantic : cinq blocs, « Pas encore mesuré », une source",
         )
+        # S25: a sheet which names a tab leads to it, under the bar's own number and name.
+        _open_sheet(page, '[data-sheet-id="context.agent_loop"]')
+        link = page.locator('#rag-sh-sheet[data-sheet="component.context.agent_loop"] .tab-go')
+        expect(link).to_have_text("2 Comparer les exécutions", timeout=10_000)
+        link.click()
+        expect(page.locator("#rag-panel-compare")).to_be_visible()
+        expect(page.locator("#rag-tab-compare")).to_be_focused()
+        expect(page.locator("#rag-sh-dialog")).to_be_hidden()
+        page.click("#rag-tab-sheets")
         # G4: seven state-of-the-art sheets, each with a dated fact, its https source and the date.
         art_entries = page.locator('#rag-sh-list [data-sheet-type="art"]')
         expect(art_entries).to_have_count(7, timeout=10_000)
-        page.locator('#rag-sh-list [data-sheet-id="a2a_mcp"]').click()
+        _open_sheet(page, '[data-sheet-id="a2a_mcp"]')
         expect(page.locator("#rag-sh-sheet")).to_have_attribute(
             "data-sheet", "art.a2a_mcp", timeout=10_000
         )
@@ -17815,7 +22608,7 @@ def s_rag_lab_sheets(r: Run) -> None:
             and "(source du 2026-" in page.inner_text('#rag-sh-sheet [data-block="art-facts"]'),
             "fiche d'état de l'art A2A et MCP : faits datés, lien https, date de consultation",
         )
-        page.locator('#rag-sh-list [data-sheet-id="hybrid"]').click()
+        _open_sheet(page, '[data-sheet-id="hybrid"]')
         expect(page.locator("#rag-sh-sheet tr[data-axis]")).to_have_count(7, timeout=10_000)
         sheet = page.inner_text("#rag-sh-sheet")
         copies_chip = page.locator('#rag-sh-sheet tr[data-axis="copies"] .status-chip')
@@ -17844,16 +22637,18 @@ def s_rag_lab_sheets(r: Run) -> None:
             str(hrefs),
         )
         page.locator('#rag-sh-sheet tr[data-axis="rights"] a.rag-sh-demo').click()
-        expect(page.locator("#rag-panel-attack")).to_be_visible(timeout=10_000)
-        expect(page.locator("#rag-access-card")).to_be_in_viewport(timeout=10_000)
-        focused = page.evaluate("() => document.activeElement && document.activeElement.id")
+        page.wait_for_url("**/security?attack=access#rag", timeout=10_000)
+        chosen = page.locator('#rag-attacks [aria-pressed="true"]')
+        expect(chosen).to_be_in_viewport(timeout=10_000)
         r.check(
-            page.locator("#rag-panel-build").is_hidden() and focused == "rag-access-card",
-            "lien de l'axe Droits : onglet Attaquer, carte Droits à l'écran avec le focus",
+            chosen.inner_text() == "Un accès mal contrôlé"
+            and page.locator("#sec-panel-rag").is_visible(),
+            "lien de l'axe Droits : page Sécurité, « Piéger le RAG », sur la bonne attaque",
         )
-        page.click("#rag-tab-sheets")
-        expect(page.locator("#rag-sh-sheet tr[data-axis]")).to_have_count(7, timeout=10_000)
-        page.locator('#rag-sh-list [data-sheet-id="graphrag"]').click()
+        page.goto(f"{r.stack.app_url}/rag#sheets")
+        expect(page.locator("#rag-sh-list [data-sheet-id]").first).to_be_visible(timeout=10_000)
+        expect(page.locator("#rag-sh-dialog")).to_be_hidden()
+        _open_sheet(page, '[data-sheet-id="graphrag"]')
         # Story 13 shipped GraphRAG's preset: every architecture is `available`, none « à venir ».
         # Review: wait for GraphRAG's sheet itself, not the previous sheet's seven rows.
         graphrag_sheet = page.locator('#rag-sh-sheet[data-sheet="architecture.graphrag"]')
@@ -17870,11 +22665,15 @@ def s_rag_lab_sheets(r: Run) -> None:
             and "architecture à venir" not in page.inner_text("#rag-sh-list"),
             "graphrag : fiche complète, sans étiquette « à venir » (aucune architecture à venir)",
         )
-        r.shot("70-atelier-rag-fiches", full_page=True)
+        r.shot("70-atelier-rag-fiches")
         light = _contrast_sweep(r, ["main"])
+        page.keyboard.press("Escape")  # the page, theme picker included, is inert under it
         _pick_theme(page, "dark")
+        _open_sheet(page, '[data-sheet-id="graphrag"]')
+        expect(page.locator("#rag-sh-sheet tr[data-axis]")).to_have_count(7, timeout=10_000)
         dark = _contrast_sweep(r, ["main"])
-        r.shot("70-atelier-rag-fiches-sombre", full_page=True)
+        r.shot("70-atelier-rag-fiches-sombre")
+        page.keyboard.press("Escape")
         _pick_theme(page, "system")
         r.check(not light, "Fiches : contrastes AA en clair", str(light[:3]))
         r.check(not dark, "Fiches : contrastes AA en sombre", str(dark[:3]))
@@ -17885,7 +22684,16 @@ def s_rag_lab_sheets(r: Run) -> None:
             _rag_pick_language(r, language)
             page.click("#rag-tab-sheets")
             expect(entries).to_have_count(sheet_entries, timeout=10_000)
-            page.locator('#rag-sh-list [data-sheet-id="graphrag"]').click()
+            said = {"en": "Sheets found: ", "de": "Gefundene Steckbriefe: "}[language]
+            page.fill("#rag-sh-filter", "graph")
+            expect(page.locator("#rag-sh-count")).to_contain_text(said)
+            page.fill("#rag-sh-filter", "")
+            r.check(
+                page.locator("#rag-sh-list .rag-sh-first-mark").count() == 3
+                and page.locator("#rag-sh-list .rag-sh-family").count() == 7,
+                f"Fiches en {language} : sept familles, trois mentions, filtre annoncé",
+            )
+            _open_sheet(page, '[data-sheet-id="graphrag"]')
             expect(graphrag_sheet.locator("h3.rag-sh-name")).to_be_visible(timeout=10_000)
             expect(page.locator("#rag-sh-sheet tr[data-axis]")).to_have_count(7, timeout=10_000)
             r.check(
@@ -17895,7 +22703,10 @@ def s_rag_lab_sheets(r: Run) -> None:
                 and upcoming not in page.inner_text("#rag-sh-list"),
                 f"Fiches en {language} : bandeau de non-avis juridique, aucun « à venir »",
             )
+            page.keyboard.press("Escape")
         _rag_pick_language(r, "fr")
+        page.click("#rag-tab-sheets")
+        _sheet_dialog(r)
         r.check(not outside, "Fiches : aucune requête hors de 127.0.0.1", str(outside[:3]))
     finally:
         page.remove_listener("request", listener)
@@ -18076,14 +22887,27 @@ def _rag_lab_tabs(r: Run) -> None:
     tabs = page.locator('#rag-tabs [role="tab"]')
     r.check(
         tabs.all_inner_texts()
-        == ["1 Construire", "2 Comparer les exécutions", "3 Attaquer", "4 Évaluer", "Référence"]
+        == [
+            "0 Découvrir",
+            "1 Construire",
+            "2 Comparer les exécutions",
+            "3 Évaluer",
+            "? Référence",
+        ]
         and page.locator('#rag-tab-build[aria-selected="true"]').count() == 1
         and page.locator("#rag-panel-build").is_visible()
         and page.locator("#rag-panel-compare").is_hidden()
         and page.locator("#rag-run").count() == 1,
-        "onglets : 1 Construire · 2 Comparer les exécutions · 3 Attaquer · 4 Évaluer · "
-        "Référence, 1 par défaut",
+        "onglets : 0 Découvrir · 1 Construire · 2 Comparer les exécutions · 3 Évaluer · "
+        "Référence ; /rag#build ouvre Construire",
         str(tabs.all_inner_texts()),
+    )
+    link = page.locator("#rag-security-link")
+    r.check(
+        link.inner_text() == "Pour piéger un RAG : page Sécurité, onglet « Piéger le RAG »"
+        and link.get_attribute("href") == "/security#rag",
+        "S28 : une ligne renvoie vers « Piéger le RAG »",
+        link.inner_text(),
     )
     # Audit A5: the « À faire ici » line heads the tab; with no pin, Comparer has nothing to
     # compare and leads back to Construire.
@@ -18103,17 +22927,27 @@ def _rag_lab_tabs(r: Run) -> None:
     page.get_by_role("link", name="Diagnostic par rang").click()
     r.check(
         page.evaluate("document.activeElement && document.activeElement.id") == "rag-diag-title"
-        and page.evaluate("location.hash") == "",
+        and page.evaluate("location.hash") == "#build",
         "ancre « Diagnostic par rang » : le titre prend le focus, l'adresse ne change pas",
     )
-    for tab in ("attack", "compare", "evaluate", "sheets"):
+    for tab in ("compare", "evaluate", "sheets"):
         page.click(f"#rag-tab-{tab}")
         r.check(page.locator("#rag-anchors").is_hidden(), f"onglet {tab} : aucune rangée d'ancres")
     page.click("#rag-tab-build")
     page.click("#rag-tab-compare")
-    expect(page.locator("#rag-cmp-go-build")).to_have_text("Aller à Construire", timeout=5000)
+    # S25: the « À faire / À retenir » box, the dictated texts, the tab named as in the bar.
+    task = page.locator("#rag-cmp-task")
+    expect(page.locator("#rag-cmp-go-build")).to_have_text("Aller à 1 Construire", timeout=5000)
+    r.check(
+        task.locator("b").all_inner_texts() == ["À faire", "À retenir"]
+        and page.locator(".rag-cmp-empty").first.inner_text()
+        == "Aucune exécution épinglée : épinglez une exécution dans 1 Construire.",
+        "Comparer vide : encadré « À faire / À retenir », texte dicté avec « 1 Construire »",
+        page.locator("#rag-panel-compare").inner_text()[:300],
+    )
     page.click("#rag-cmp-go-build")
     expect(page.locator('#rag-tab-build[aria-selected="true"]')).to_have_count(1)
+    expect(page.locator("#rag-tab-build")).to_be_focused()
     expect(page.locator("#rag-panel-build")).to_be_visible()
     # V1.2 story 19: Référence (ex-Fiches) shows its list (components, 11 architectures), its
     # note stays hidden.
@@ -18155,20 +22989,51 @@ def _rag_lab_tabs(r: Run) -> None:
     expect(page.locator("#rag-pin")).to_be_enabled(timeout=5000)
     page.click("#rag-pin")
     expect(page.locator("#rag-pin-status")).to_contain_text("Épinglée", timeout=5000)
+    # S25: the run compared with itself is said, also after a reload; a pin without its run's
+    # identifier (an older version) says nothing.
+    page.click("#rag-tab-compare")
+    same = page.locator("#rag-cmp-status[role=status] .rag-cmp-same")
+    expect(same).to_have_text(
+        "Vous comparez une exécution avec elle-même. Les deux colonnes seront identiques. "
+        "Changez un réglage et relancez dans 1 Construire",
+        timeout=5000,
+    )
+    page.reload()
+    expect(same).to_be_visible(timeout=10_000)
+    page.evaluate(
+        "() => { const k = 'harness_lab.ragLab.pin';"
+        " const pin = JSON.parse(localStorage.getItem(k)); delete pin.run_key;"
+        " localStorage.setItem(k, JSON.stringify(pin)); }"
+    )
+    page.reload()
+    expect(page.locator("#rag-cmp .rag-cmp-row")).to_have_count(5, timeout=10_000)
+    r.check(same.count() == 0, "Comparer : une épingle d'avant S25 se lit, sans avertissement")
+    page.click("#rag-tab-build")
+    page.click("#rag-pin")  # pinned again, with its identifier
+    page.click("#rag-tab-compare")
+    expect(same).to_be_visible(timeout=5000)
+    same.locator(".tab-go").click()
+    expect(page.locator("#rag-tab-build")).to_be_focused()
+    expect(page.locator("#rag-panel-build")).to_be_visible()
     _rag_lab_run(r, first["question_text"])
     page.click("#rag-tab-compare")
     cmp_box = page.locator("#rag-cmp")
-    expect(cmp_box.locator(".rag-cmp-row")).to_have_count(4, timeout=5000)
+    expect(cmp_box.locator(".rag-cmp-row")).to_have_count(5, timeout=5000)  # Q7: « Décisions »
     r.check(
-        cmp_box.locator('.rag-cmp-head[data-side="pinned"] h3').inner_text() == "Épinglée"
-        and cmp_box.locator('.rag-cmp-head[data-side="current"] h3').inner_text() == "Courante"
+        cmp_box.locator(".rag-cmp-row").evaluate_all("rs => rs.map(r => r.dataset.role)")
+        == ["search", "context", "decisions", "answer", "costs"]
+        and cmp_box.locator('.rag-cmp-head[data-side="pinned"] h3').inner_text()
+        == "Exécution épinglée"
+        and cmp_box.locator('.rag-cmp-head[data-side="current"] h3').inner_text()
+        == "Dernière exécution"
         and first["question_text"]
         in cmp_box.locator('.rag-cmp-head[data-side="pinned"]').inner_text()
         and "Mêmes passages" in cmp_box.locator('[data-role="search"]').inner_text()
         and cmp_box.locator("[data-role=search] .rag-cmp-mark").count() == 0
         and cmp_box.locator('[data-role="costs"] .rag-cmp-cost').count() == 6
-        and not cmp_box.locator(".rag-cmp-warning").count(),
-        "Comparer : colonnes Épinglée et Courante, mêmes passages pour la même question, 4 lignes",
+        and not cmp_box.locator(".rag-cmp-warning").count()
+        and not page.locator(".rag-cmp-same").count(),  # S25: two runs, even alike
+        "Comparer : épinglée et dernière exécution, mêmes passages pour la même question, 5 lignes",
         cmp_box.inner_text()[:240],
     )
     r.shot("62-atelier-rag-comparer", full_page=True)
@@ -18199,8 +23064,8 @@ def _rag_lab_tabs(r: Run) -> None:
         and " sur " in steps.locator(".rag-cmp-step-title").inner_text()
         and steps.locator(".rag-cmp-step .rag-cmp-cell").count() == 2
         and steps.locator(".diagram-step-next").is_visible()
-        and cmp_box.locator(".rag-cmp-row").count() == 4,
-        "Comparer : « Étape par étape » ouverte sur le premier écart, ◀ ▶, quatre lignes",
+        and cmp_box.locator(".rag-cmp-row").count() == 5,
+        "Comparer : « Étape par étape » ouverte sur le premier écart, ◀ ▶, cinq lignes",
         steps.inner_text()[:240],
     )
 
@@ -18407,6 +23272,9 @@ def _rag_lab(r: Run, errors: list[str]) -> None:
     link.click()
     page.wait_for_url("**/rag")
     expect(page.locator("body[data-rag-ready]")).to_be_attached(timeout=10_000)
+    expect(page.locator("#rag-panel-discover")).to_be_visible()  # S26
+    page.click("#rag-tab-build")
+    page.wait_for_url("**/rag#build")
     page.evaluate("() => localStorage.removeItem('harness_lab.ragLab.mode')")
     page.reload()
     expect(page.locator("body[data-rag-ready]")).to_be_attached(timeout=10_000)
@@ -18414,7 +23282,7 @@ def _rag_lab(r: Run, errors: list[str]) -> None:
         page.locator('#rag-modes [data-mode="play"]').get_attribute("aria-pressed") == "true"
         and page.locator("#rag-reset-chain").is_hidden()
         and not page.locator("#rag-seq .rag-seq-controls").count(),
-        "/rag s'ouvre en « Dérouler » : ni éditeur ni « Revenir à la chaîne livrée »",
+        "Construire s'ouvre en « Dérouler » : ni éditeur ni « Revenir à la chaîne livrée »",
     )
     boxes = page.evaluate(_RAG_VIEWS_JS)
     r.check(
@@ -18822,6 +23690,7 @@ _WATCH_PLAY_JS = """() => {
       ? document.querySelector(`#rag-seq .rag-seq-step[data-step="${step}"]`) : null;
     window.__ragPlay.push({
       step,
+      position: document.querySelector('#rag-stepper .diagram-step-position')?.textContent ?? '',
       pill: row?.querySelector('.rag-seq-status')?.textContent ?? '',
       lit: [...document.querySelectorAll('#rag-views .is-active')]
         .map(n => n.dataset.step || n.dataset.component).sort(),
@@ -18883,8 +23752,23 @@ def _rag_lab_views(r: Run) -> None:
         "« Visite guidée », pas de « Suivre le direct »",
         str({k: first[k] for k in ("rows", "tiles", "position", "legend", "lit")}),
     )
+    line = page.locator("#rag-progress .rag-progress-line")
+    notes = page.locator("#rag-progress .rag-progress-notes")
+    r.check(  # S36
+        line.inner_text() == "Prêt : 10 étapes"
+        and page.locator("#rag-progress .rag-progress-bar span").count() == 10
+        and notes.inner_text() == "Visite guidée, étape 1 sur 10 (Documents) : rien n'est exécuté.",
+        "S36 : sans exécution, « Prêt : 10 étapes » et dix segments",
+        f"{line.inner_text()!r} · {notes.inner_text()!r}",
+    )
     nxt.click()
     second = _rag_play(r)
+    r.check(  # S36
+        line.inner_text() == "Prêt : 10 étapes"
+        and notes.inner_text() == "Visite guidée, étape 2 sur 10 (Chunking) : rien n'est exécuté.",
+        "S36 : ▶ en visite guidée n'est pas dit comme une exécution",
+        f"{line.inner_text()!r} · {notes.inner_text()!r}",
+    )
     r.check(
         second["rows"] == ["documents", "chunking"]
         and second["tiles"] == ["documents", "chunks"]
@@ -18964,6 +23848,12 @@ def _rag_lab_views(r: Run) -> None:
         f"flèches vues en cours : {len(drawn)} · {unlit[:2]} · "
         f"{[s for s in drawn if s['flowing'] != len(s['wires'])][:2]}",
     )
+    positions = [(s["step"], s["position"]) for s in running if s["step"] in keys]
+    r.check(
+        positions and all(p == f"Étape {keys.index(k) + 1} / {len(keys)}" for k, p in positions),
+        "en cours : le pas-à-pas compte les dix étapes prévues, pas les seules atteintes",
+        str(sorted(set(positions))),
+    )
     # Lot 5c-3: while the generation runs, its pill counts tokens (« n / N tokens ») and the
     # focus shows the answer as it comes (or that the model reasons).
     tokens_form = texts["progress_tokens_text"].replace("{done}", "").replace("{total}", "")
@@ -19019,6 +23909,15 @@ def _rag_lab_views(r: Run) -> None:
             }
         ),
     )
+    live = page.locator("#rag-progress .rag-progress-live")
+    r.check(  # S36
+        line.inner_text() == "Terminé : 10 étapes sur 10"
+        and live.inner_text() == line.inner_text()
+        and page.locator("#rag-progress .rag-progress-bar .is-done").count() == 10
+        and "La réponse est affichée plus bas." in page.inner_text("#rag-progress"),
+        "S36 : fin de run, « Terminé : 10 étapes sur 10 », annoncé",
+        f"{line.inner_text()!r} · {live.inner_text()!r}",
+    )
     # Lot 5c-3: the focus shows the prompt sent (folded) and the answer; the Réponse tile, the
     # answer's first lines (the whole in its tooltip).
     focus_answer = page.locator("#rag-focus .rag-answer-text").inner_text()
@@ -19044,6 +23943,12 @@ def _rag_lab_views(r: Run) -> None:
         "◀ : Prompt augmentation montrée avec ses chiffres, Generation masquée (et ses tuiles "
         "LLM, Réponse), « Relecture »",
         str({k: back[k] for k in ("focus", "rows", "tiles", "legend")}),
+    )
+    r.check(  # S36
+        line.inner_text() == "Terminé : 10 étapes sur 10"
+        and notes.inner_text().startswith("Vous relisez l'étape 9 sur 10 (Prompt augmentation)"),
+        "S36 : ◀ relit sans changer l'état réel",
+        f"{line.inner_text()!r} · {notes.inner_text()!r}",
     )
     nxt.click()
     again = _rag_play(r)
@@ -19088,12 +23993,70 @@ def _rag_lab_views(r: Run) -> None:
         and failed["pill"].startswith(texts["status"]["error_text"])
         and bool(failed["error"])
         and failed["rows"] == keys[:8]
+        and failed["position"] == "Étape 8 / 10"
         and after["focus"] == "context",
         "étape en erreur : le run s'arrête sur Reranking, pastille croix et l'erreur dans le "
         "focus ; ▶ montre la suite",
         str({k: failed[k] for k in ("focus", "run", "pill", "error", "rows")})[:300],
     )
+    r.check(  # S36
+        line.inner_text().startswith("Échec à l'étape 8 sur 10 : Reranking. ")
+        and "Terminé" not in page.inner_text("#rag-progress")
+        and "La chaîne a continué sans cette étape." in page.inner_text("#rag-progress"),
+        "S36 : un échec dit l'étape et la raison, jamais « Terminé »",
+        line.inner_text(),
+    )
+
+    # S36: « Arrêter » during the tenth step, whose answer the fake model writes slowly.
+    page.fill("#rag-question", f"{RAG_LAB_QUESTION} [lent]")
+    seq = r.ev.mark()
+    page.locator("#rag-run").click()
+    expect(line).to_have_text("Étape 10 sur 10, en cours : Generation", timeout=60_000)
+    during = page.inner_text("#rag-progress")
+    page.locator("#rag-stop").click()
+    r.ev.wait("rag_lab_run_ended", seq, lambda p: p["status"] == "cancelled", 30)
+    expect(line).to_have_text(re.compile("^Arrêtée à l'étape 10 sur 10 : Generation\\. .+"))
+    r.check(
+        "chargé en mémoire" not in during
+        and live.inner_text() == line.inner_text()
+        and page.locator("#rag-progress .is-failed").count() == 1
+        and "Terminé" not in page.inner_text("#rag-progress"),
+        "S36 : « Arrêter » dit l'étape et la raison, annoncé, jamais « Terminé »",
+        f"{line.inner_text()!r} · {live.inner_text()!r} · {during!r}",
+    )
+    r.ev.wait("session_state", seq, lambda p: p["state"] == "idle", 30)
     page.fill("#rag-question", RAG_LAB_QUESTION)
+
+    # S23: a chain stopped at its eighth step of ten: « 8 / 10 », ▶ greyed with its reason;
+    # without `total` (the other pages), the frames only.
+    stopped = page.evaluate(
+        """async () => {
+          const d = await import('/static/diagram.js');
+          return [() => 10, undefined].map((total) => {
+            const host = document.createElement('div');
+            document.body.append(host);
+            const s = d.createStepper(host, { total });
+            for (let i = 0; i < 8; i += 1) s.push(i);
+            const next = host.querySelector('.diagram-step-next');
+            const out = [host.querySelector('.diagram-step-position').textContent,
+              next.getAttribute('aria-disabled'), next.title];
+            next.click();
+            out.push(s.index);
+            host.remove();
+            return out;
+          });
+        }"""
+    )
+    r.check(
+        stopped
+        == [
+            ["Étape 8 / 10", "true", "L'étape suivante n'est pas encore atteinte", 7],
+            ["Étape 8 / 8", "true", "Dernière étape : il n'y a rien après", 7],
+        ],
+        "pas-à-pas arrêté à la huitième : « 8 / 10 », ▶ borné aux étapes atteintes ; sans "
+        "total, inchangé",
+        str(stopped),
+    )
 
     # (e) Composer: the last run is this chain's, its figures are in « Dérouler »; a setting
     # edited, « Dérouler » gives the edited chain's guided tour, without the run's figures.
@@ -19268,7 +24231,13 @@ def _rag_lab_presets(r: Run) -> None:
         and [s["kind"] for s in served["hybrid"]["segment"]]
         == ["vector_search", "lexical_search", "fusion"]
         and sorted(shown) == sorted(served)  # V1.2 story 11: drawn family by family
-        and all(shown[k]["text"] == served[k]["label_text"] for k in search)
+        # Q7: Self-RAG, of this family, is marked while its local classifiers are not there.
+        and all(
+            shown[k]["text"]
+            == served[k]["label_text"] + ("" if served[k]["available"] else " (indisponible)")
+            and shown[k]["unavailable"] is not served[k]["available"]
+            for k in search
+        )
         and all(served[k]["explain_text"] in shown[k]["title"] for k in served)
         and _pressed_preset(r) == ["rerank"]
         and page.locator("#rag-presets").is_visible(),
@@ -19477,21 +24446,27 @@ def _rag_lab_alt(r: Run) -> None:
         hidden = reasons.first.is_hidden()  # shown on the line selected only
         _focus_of(r, "vector_store")
         reasons = reasons.all_inner_texts()
+        button = _seq_row(r, "vector_store").locator("button.install-button")
         r.check(
             any(t.startswith("FAISS") for t in disabled)
             and any(t.startswith("LanceDB") for t in disabled)
             and hidden
             and len(reasons) == 2
-            and all("formateur" in t and "uv sync" not in t for t in reasons)
-            and _seq_row(r, "vector_store").locator("details.b5b-install").count() == 2
-            and "uv sync --extra rag-alt --inexact"
-            in (
-                _seq_row(r, "vector_store").locator("details.b5b-install").first.text_content()
-                or ""
-            ),
+            and all("uv sync" not in t for t in reasons)
+            and button.count() == 1
+            and button.inner_text() == "Installer (390 Mo)",
             "sans l'extra : FAISS et LanceDB désactivés ; la ligne sélectionnée donne la phrase "
-            "simple, la commande dans le détail « Pour l'installateur »",
+            "simple et un seul « Installer (390 Mo) », aucune commande",
             str(reasons)[:300],
+        )
+        button.click()
+        row = _seq_row(r, "vector_store")
+        expect(row.locator(".install-progress")).to_contain_text("Installation", timeout=5000)
+        expect(row.locator(".install-error")).to_contain_text("échoué", timeout=20000)
+        r.check(
+            "S3cretProxy" not in page.content()
+            and row.locator("button.install-button").count() == 1,
+            "S13 : l'échec de l'installation se lit dans l'étape, sans le mot de passe du proxy",
         )
         page.locator("#rag-reset-chain").click()
         return
@@ -19627,11 +24602,14 @@ def _rag_lab_costs(r: Run) -> None:
     page.click("#rag-copy-apply")
     expect(page.locator("#rag-copy-error")).to_contain_text("existe déjà", timeout=5000)
     page.click("#rag-copy-cancel")
-    # After a reload: the last update's card and the copy are still there.
+    # After a reload: the last update's card and the copy are still there. `goto` on the same
+    # `#build` stays in the document: reloaded for good.
+    page.reload()
     _goto_rag_lab(r)
     expect(page.locator('#rag-cost-cards [data-phase="update"] .rag-cost-op')).to_contain_text(
         "doc_atelier", timeout=5000
     )
+    expect(page.locator("#rag-copy-info")).to_contain_text("1 ajouté", timeout=5000)
     r.check(
         "1 ajouté" in page.locator("#rag-copy-info").inner_text()
         and "1 supprimé" in page.locator("#rag-copy-info").inner_text(),
@@ -20251,6 +25229,43 @@ def s_glossary(r: Run) -> None:
     )
     page.keyboard.press("Escape")
 
+    # S18: a term and a documentation link in one paragraph, a broken marker left as it is, and
+    # a page that settles: rewriting a node by the same text would wake the observer for ever.
+    page.evaluate(
+        """() => {
+          const p = document.createElement("p");
+          p.id = "e2e-doc";
+          window.__docWrites = 0;
+          new MutationObserver((records) => { window.__docWrites += records.length; })
+            .observe(p, { childList: true, subtree: true, characterData: true });
+          p.textContent = "Le [[g:call_ceiling|plafond]], [[doc:guide.md#a|<b>le guide</b>]], "
+            + "[[doc:https://example.org/x.md#a|ailleurs]].";
+          document.body.appendChild(p);
+        }"""
+    )
+    doc = page.locator("#e2e-doc a")
+    expect(doc).to_have_count(1, timeout=10_000)
+    page.wait_for_timeout(500)
+    writes = page.evaluate("() => window.__docWrites")
+    shown = page.locator("#e2e-doc").inner_text()
+    r.check(
+        shown == "Le plafond, <b>le guide</b>, [[doc:https://example.org/x.md#a|ailleurs]]."
+        and page.locator("#e2e-doc .glossary-cite").count() == 1
+        and page.locator("#e2e-doc b").count() == 0,
+        "Documentation : terme et lien dans un même paragraphe, sans HTML ni autre adresse",
+        shown,
+    )
+    r.check(
+        doc.get_attribute("href")
+        == "https://github.com/Aliquanto3/harness-lab/blob/main/docs/guide.md#a"
+        and doc.get_attribute("target") == "_blank"
+        and doc.get_attribute("rel") == "noopener noreferrer",
+        "Documentation : le lien mène à docs/ du dépôt, dans un nouvel onglet",
+        str(doc.get_attribute("href")),
+    )
+    r.check(writes <= 3, "Documentation : la page ne se réécrit pas en boucle", str(writes))
+    page.evaluate("() => document.getElementById('e2e-doc').remove()")
+
     # E4: the glossary unreadable, a citation still shows its text, never `[[g:…]]`.
     page.route("**/api/glossary", lambda route: route.abort())
     try:
@@ -20275,6 +25290,228 @@ def s_glossary(r: Run) -> None:
         page.unroute("**/api/glossary")
 
 
+def _security_tabs(r: Run) -> None:
+    """S27: the sub-tabs numbered without a gap, by click, by arrow keys
+    and by address; the former anchors and the bar's « Journal de sécurité » open their tab."""
+    page = r.page
+    url = f"{r.stack.app_url}/security"
+    tabs = page.locator("#sec-tabs [role=tab]:visible")
+    expect(tabs.first).to_have_text("1 Piéger l'agent", timeout=10_000)
+    names = [_flat(x) for x in tabs.all_inner_texts()]
+    order = ["Piéger l'agent", "Piéger le RAG", "Les protections", "Le journal", "Limites et loi"]
+    r.check(
+        names == [f"{n} {name}" for n, name in enumerate(order, 1)],
+        "Sécurité : cinq onglets numérotés sans trou",
+        str(names),
+    )
+
+    def open_tab() -> list[str]:
+        return page.locator(".sec-panel:visible").evaluate_all("els => els.map(e => e.id)")
+
+    boxes = {}
+    for name in ("agent", "rag", "controls", "journal", "limits"):
+        page.locator(f"#sec-tab-{name}").click()
+        boxes[name] = (open_tab(), page.locator(".sec-panel .task-box:visible").count(), page.url)
+    r.check(
+        boxes
+        == {
+            name: ([f"sec-panel-{name}"], int(name != "limits"), f"{url}#{name}")
+            for name in ("agent", "rag", "controls", "journal", "limits")
+        },
+        "Sécurité : chaque onglet a son adresse, les exercices leur « À faire / À retenir »",
+        str(boxes),
+    )
+    page.locator("#sec-tab-limits").press("ArrowRight")
+    expect(page.locator("#sec-tab-agent")).to_be_focused()
+    page.locator("#sec-tab-agent").press("End")
+    expect(page.locator("#sec-tab-limits")).to_be_focused()
+    r.check(open_tab() == ["sec-panel-limits"], "Sécurité : les flèches et Fin changent d'onglet")
+
+    # The bar's link, from this very page: no reload, the flyout shut, the tab open.
+    page.locator("#bar-log-toggle").click()
+    page.locator('.bar-flyout-link[data-href="/security#journal"]').click()
+    expect(page.locator("#sec-tab-journal")).to_be_focused()
+    r.check(
+        open_tab() == ["sec-panel-journal"] and page.locator("#bar-log-panel").is_hidden(),
+        "Sécurité : « Journal de sécurité » de la barre ouvre l'onglet, sans recharger",
+        page.url,
+    )
+    opened = {}
+    for anchor in (
+        "journal", "h-sec-matrix", "h-sec-controls", "h-sec-journal", "h-sec-limits",
+        "sec-landmarks", "sec-trifecta", "rag", "inconnu",
+    ):  # fmt: skip
+        page.goto("about:blank")
+        page.goto(f"{url}#{anchor}")
+        expect(page.locator("#sec-controls .sec-row")).to_have_count(8, timeout=10_000)
+        shown = page.locator(f"#{anchor}")
+        opened[anchor] = (open_tab(), shown.count() == 0 or shown.is_visible())
+    r.check(
+        {anchor: ids for anchor, (ids, _) in opened.items()}
+        == {
+            "journal": ["sec-panel-journal"],
+            "h-sec-matrix": ["sec-panel-controls"],
+            "h-sec-controls": ["sec-panel-controls"],
+            "h-sec-journal": ["sec-panel-journal"],
+            "h-sec-limits": ["sec-panel-limits"],
+            "sec-landmarks": ["sec-panel-limits"],
+            "sec-trifecta": ["sec-panel-agent"],
+            "rag": ["sec-panel-rag"],
+            "inconnu": ["sec-panel-agent"],
+        }
+        and all(seen for _, seen in opened.values()),
+        "Sécurité : une adresse, ancienne ancre comprise, ouvre son onglet et montre sa section",
+        str(opened),
+    )
+
+
+_SEC_TIMELINE_JS = """() => [...document.querySelectorAll('#sec-landmarks ol.sec-timeline > li')]
+  .map((li) => li.classList.contains('sec-timeline-today')
+    ? 'today' : li.querySelector(':scope > time').dateTime)"""
+
+
+def _dated_security(r: Run, day: str, anchor: str = "limits") -> tuple:
+    """S29: the page Sécurité in a context of its own, the workstation's clock set to `day` at
+    23:30 local time (a UTC reading would give the next or the previous day)."""
+    context = r.page.context.browser.new_context(
+        viewport={"width": 1600, "height": 900}, timezone_id="America/New_York"
+    )
+    context.clock.set_fixed_time(f"{day}T23:30:00-05:00")
+    page = context.new_page()
+    page.goto(f"{r.stack.app_url}/security#{anchor}")
+    expect(page.locator("#sec-limits .sec-family")).to_have_count(3, timeout=10_000)
+    return context, page
+
+
+def _security_law(r: Run) -> None:
+    """S29: « Aujourd'hui » by the workstation's date, the texts on a click, the families."""
+    dates = ["2026-07-27", "2026-08-02", "2026-12-02", "2027-12-02", "2028-08-02"]
+    cases = {
+        "2026-01-01": (0, "0. À venir : 5"),
+        "2026-12-29": (3, "3. À venir : 2"),
+        "2027-12-03": (4, "4. À venir : 1"),
+        "2029-01-01": (5, "5. À venir : 0"),
+    }
+    for day, (at, counts) in cases.items():
+        context, page = _dated_security(r, day)
+        try:
+            order = page.evaluate(_SEC_TIMELINE_JS)
+            detail = _flat(page.locator("#sec-timeline-detail").inner_text())
+            r.check(
+                order == dates[:at] + ["today"] + dates[at:]
+                and counts in detail
+                and page.locator(".sec-timeline-today").is_visible(),
+                f"S29 : au {day}, « Aujourd'hui » est à sa place, visible, et compte les dates",
+                f"{order} / {detail}",
+            )
+        finally:
+            context.close()
+
+    context, page = _dated_security(r, "2026-12-02")
+    try:
+        detail = _flat(page.locator("#sec-timeline-detail").inner_text())
+        states = page.locator(".sec-timeline-state").all_inner_texts()
+        rings = page.evaluate(
+            """() => ['is-past', 'is-today', 'sec-timeline-today'].map((name) => getComputedStyle(
+              document.querySelector(`.sec-timeline li.${name}`), '::after').borderColor)"""
+        )
+        r.check(
+            page.evaluate(_SEC_TIMELINE_JS) == dates[:3] + ["today"] + dates[3:]
+            and states == ["Passée"] * 2 + ["Aujourd'hui"] + ["À venir"] * 2
+            and "Échéance du jour : Marquage des contenus." in detail
+            and "2. À venir : 2" in detail
+            and rings[0] != rings[1] == rings[2],
+            "S29 : le jour d'une échéance, elle est nommée et son repère se distingue",
+            f"{states} / {detail} / {rings}",
+        )
+    finally:
+        context.close()
+
+    context, page = _dated_security(r, "2026-12-29")
+    try:
+        states = page.locator(".sec-timeline-state").all_inner_texts()
+        r.check(
+            states == ["Passée"] * 3 + ["À venir"] * 2,
+            "S29 : passée ou à venir se dit en mots",
+            str(states),
+        )
+        page.locator("[data-family] > .sec-row-head").first.wait_for()
+        folded = page.locator("#sec-limits .sec-limit:visible").count()
+        heads = page.locator("#sec-limits .sec-family > .sec-row-head")
+        for i in range(heads.count()):
+            heads.nth(i).click()
+        ids = page.locator("#sec-limits .sec-limit:visible").evaluate_all(
+            "els => els.map(e => e.id)"
+        )
+        r.check(
+            folded == 0 and len(ids) == len(set(ids)) == 12,
+            "S29 : trois familles repliées ; dépliées, douze limites, chacune une fois",
+            f"{folded} / {ids}",
+        )
+        picks = page.locator(".sec-timeline-pick")
+        picks.nth(2).click()
+        mouse = _flat(page.locator("#sec-timeline-detail").inner_text())
+        r.check(
+            "2 décembre 2026 · Passée" in mouse and "marquage de leurs contenus" in mouse,
+            "S29 : cliquer une date affiche son texte et son état",
+            mouse,
+        )
+        picks.nth(3).focus()
+        page.keyboard.press("Tab")
+        expect(picks.nth(4)).to_be_focused()
+        page.keyboard.press("Enter")
+        keys = _flat(page.locator("#sec-timeline-detail").inner_text())
+        r.check(
+            "2 décembre 2027 · À venir" in keys
+            and "annexe III" in keys
+            and picks.nth(4).get_attribute("aria-pressed") == "true",
+            "S29 : au clavier, Tab puis Entrée affichent le texte de la date voisine",
+            keys,
+        )
+        page.set_viewport_size({"width": 390, "height": 844})
+        boxes = page.locator("ol.sec-timeline > li").evaluate_all(
+            "els => els.map(e => [e.getBoundingClientRect().left, e.getBoundingClientRect().top])"
+        )
+        wide = page.evaluate(
+            "document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth"
+        )
+        r.check(
+            len({round(x) for x, _ in boxes}) == 1
+            and [y for _, y in boxes] == sorted({y for _, y in boxes})
+            and wide <= 0,
+            "S29 : frise verticale à 390 px, sans défilement de côté",
+            f"{boxes} / {wide}",
+        )
+    finally:
+        context.close()
+
+    context, page = _dated_security(r, "2026-12-29", anchor="limit-journal_not_audit")
+    try:
+        row = page.locator("#limit-journal_not_audit")
+        expect(row).to_be_focused()
+        opened = page.locator(
+            "#sec-limits .sec-family > .sec-row-head[aria-expanded='true']"
+        ).all_inner_texts()
+        r.check(
+            row.is_visible() and len(opened) == 1 and "production" in opened[0],
+            "S29 : l'adresse d'une limite ouvre sa famille, et elle seule",
+            str(opened),
+        )
+        # The same kind of address followed from another sub-tab, then the browser's way back.
+        page.locator("#sec-tab-journal").click()
+        page.evaluate("location.hash = 'limit-sandbox_not_isolated'")
+        expect(page.locator("#limit-sandbox_not_isolated")).to_be_focused()
+        shown = page.locator("#limit-sandbox_not_isolated").is_visible()
+        page.go_back()
+        expect(page.locator("#sec-tab-journal")).to_have_attribute("aria-selected", "true")
+        r.check(
+            shown and page.locator("#sec-panel-limits").is_hidden(),
+            "S29 : depuis un autre onglet, l'adresse mène à la limite ; retour arrière y ramène",
+        )
+    finally:
+        context.close()
+
+
 def s_security_page(r: Run) -> None:
     """Story 10 (CAP-3, CAP-8, CAP-9): the page Sécurité, flux 1's temps fort (ux/EXPERIENCE.md,
     étapes 7-8) : the RSSI unfolds the fusion's refused row and reads « Envoyé à GitHub : non »,
@@ -20291,6 +25528,8 @@ def s_security_page(r: Run) -> None:
     page.route("**/api/security_journal", fake_journal)
     try:
         page.goto(f"{r.stack.app_url}/security")
+        _security_tabs(r)
+        page.locator("#sec-tab-controls").click()
         # Rapport vague 2 (défaut du GIF) : aucun des 8 contrôles actifs ne se déplie sur un
         # corps vide (données neuves, garde-fous non installés, GitHub non connecté).
         control_rows = page.locator("#sec-controls .sec-row")
@@ -20328,6 +25567,7 @@ def s_security_page(r: Run) -> None:
             flows_text,
         )
 
+        page.locator("#sec-tab-limits").click()
         # G2: the « Repères » box, the AI Act timeline as an ordered list of <time>, in order.
         stamps = page.locator("#sec-landmarks ol.sec-timeline[role='list'] > li > time")
         iso = stamps.evaluate_all("els => els.map(e => e.dateTime)")
@@ -20346,10 +25586,12 @@ def s_security_page(r: Run) -> None:
             "Sécurité : la frise cite EUR-Lex, lien annoncé « nouvel onglet »",
         )
         # The limits that match an OWASP entry cite it on a line of their own; the others do not.
-        tool_limit = page.locator("#sec-limits .sec-row", has_text="nom de l'outil")
+        for head in page.locator("#sec-limits .sec-family > .sec-row-head").all():
+            head.click()
+        tool_limit = page.locator("#sec-limits .sec-limit", has_text="nom de l'outil")
         tool_limit.get_by_role("button").click()
         tool_text = tool_limit.locator(".disclosure-row-body").inner_text()
-        audit_limit = page.locator("#sec-limits .sec-row", has_text="valeur d'audit")
+        audit_limit = page.locator("#sec-limits .sec-limit", has_text="valeur d'audit")
         audit_limit.get_by_role("button").click()
         audit_text = audit_limit.locator(".disclosure-row-body").inner_text()
         r.check(
@@ -20360,6 +25602,8 @@ def s_security_page(r: Run) -> None:
             f"{tool_text} / {audit_text}",
         )
 
+        _security_law(r)
+        page.locator("#sec-tab-journal").click()
         row = page.locator("#sec-journal .sec-row", has_text="GitHub : fusion de PR")
         expect(row).to_be_visible(timeout=10_000)
         row.get_by_role("button").click()
@@ -20370,6 +25614,32 @@ def s_security_page(r: Run) -> None:
             body_text,
         )
 
+        # S27: a step of the path shows its setting; « Règle de l'outil » has the matrix.
+        page.locator("#sec-tab-controls").click()
+        steps = page.locator("#sec-path button.call-step")
+        setting = page.locator("#sec-step-setting")
+        shown = []
+        for i in range(steps.count()):
+            steps.nth(i).click()
+            shown.append(
+                (
+                    steps.nth(i).get_attribute("aria-pressed"),
+                    page.locator('#sec-path [aria-pressed="true"]').count(),
+                    page.locator("#sec-matrix").is_visible(),
+                    _flat(setting.inner_text()),
+                )
+            )
+        r.check(
+            [x[:3] for x in shown] == [("true", 1, i == 3) for i in range(5)]
+            and "Rien n'est encore contrôlé" in shown[0][3]
+            and "Toxicité" in shown[1][3]
+            and "Injection" in shown[1][3]
+            and "refusé" in shown[3][3]
+            and _flat(page.locator("#sec-tab-journal").inner_text()) in shown[4][3],
+            "Sécurité : chaque étape du chemin montre son réglage, la matrice à la quatrième",
+            str(shown),
+        )
+        steps.nth(3).click()
         # Story 16.7 (CAP-10): the matrix rows are shut at load and unfold by the keyboard.
         details = page.locator("#sec-matrix-body tr.mx-detail")
         r.check(
@@ -20413,6 +25683,9 @@ def s_security_page(r: Run) -> None:
             str(detail_classes),
         )
         # The « écriture » card filters the matrix and gives the focus to its title.
+        # S27: it opens the tab, then the step, whatever step was shown.
+        steps.first.click()
+        page.locator("#sec-tab-agent").click()
         cards = page.locator("#sec-questions .sec-question-card")
         cards.first.click()
         expect(page.locator("#h-sec-matrix")).to_be_focused()
@@ -20423,6 +25696,7 @@ def s_security_page(r: Run) -> None:
             "Sécurité : la carte « écriture » filtre la matrice",
         )
         # The « bloqué » card filters the journal on the refusals.
+        page.locator("#sec-tab-agent").click()
         cards.nth(2).click()
         expect(page.locator("#h-sec-journal")).to_be_focused()
         allowed = page.locator("#sec-journal .sec-row", has_text="alertes de sécurité exposées")
@@ -20446,6 +25720,7 @@ def s_security_page(r: Run) -> None:
             "Sécurité : le message d'état vide disparaît quand le filtre redonne des résultats",
         )
         # The « écriture » card left the matrix filtered: back to every tool.
+        page.locator("#sec-tab-controls").click()
         page.locator('#sec-matrix-filters [data-mx="all"]').click()
         r.check(
             page.locator("#sec-matrix-body tr.mx-row").first.is_visible(),
@@ -20472,13 +25747,14 @@ def s_security_page(r: Run) -> None:
             "Sécurité : le message vide de la matrice disparaît avec « Tous les outils »",
         )
         # Every kind of clickable: the hand cursor, and a style of its own on hover.
-        for selector in (
-            "#sec-questions .sec-question-card",
-            "#sec-path button.call-step",
-            '#sec-journal-filters [data-f="refused"]',
-            "#sec-matrix-body tr.mx-row",
-            "#sec-controls .sec-row",
+        for tab, selector in (
+            ("agent", "#sec-questions .sec-question-card"),
+            ("controls", "#sec-path button.call-step"),
+            ("journal", '#sec-journal-filters [data-f="refused"]'),
+            ("controls", "#sec-matrix-body tr.mx-row"),
+            ("controls", "#sec-controls .sec-row"),
         ):
+            page.locator(f"#sec-tab-{tab}").click()
             target = page.locator(selector).first
             target.scroll_into_view_if_needed()
             page.mouse.move(0, 0)
@@ -20499,6 +25775,7 @@ def s_security_page(r: Run) -> None:
     finally:
         page.unroute("**/api/security_journal", fake_journal)
 
+    page.locator("#sec-tab-journal").click()
     with page.expect_download() as download_info:
         page.get_by_role("link", name="Télécharger (CSV)").click()
     download = download_info.value
@@ -20880,6 +26157,23 @@ def s_claude_cache(r: Run) -> None:
             saved["cloud"]["claude_cache"] == "1h" and saved["cloud"].get("models"),
             "settings.json : cloud.claude_cache == « 1h », les modèles gardés",
         )
+        # S23: another model: the setting hidden, its value kept; back to Claude, shown.
+        _pick_model(r, a_label)
+        open_panel()
+        r.check(
+            group.is_hidden() and page.locator("#claude-cache-note").is_hidden(),
+            "modèle non Claude : le cache de Claude est caché",
+        )
+        page.keyboard.press("Escape")
+        saved = json.loads((r.stack.data_dir / "settings.json").read_text(encoding="utf-8"))
+        r.check(saved["cloud"]["claude_cache"] == "1h", "caché, « 1h » reste enregistré")
+        _pick_model(r, f"RÉSEAU · {ANTHROPIC_PROVIDER} · {ANTHROPIC_MODEL}")
+        open_panel()
+        r.check(
+            group.is_visible() and group.locator("input[value='1h']").is_checked(),
+            "retour à Claude : le réglage reparaît avec « 1 heure »",
+        )
+        page.keyboard.press("Escape")
         pick("off")
         page.keyboard.press("Escape")
         r.send("Retour à off")
@@ -21532,8 +26826,8 @@ def _compaction_cache(r: Run) -> None:
 
 
 def s_cache_module(r: Run) -> None:
-    """V1.3 story 6 (CAP-6): the « Cache » module, 45 minutes, four scenarios
-    (the bilan is in the annex); the gestures are
+    """V1.3 story 6 (CAP-6): the « Cache » module, 30 minutes since E1, three scenarios
+    (the expiry and the bilan are in the annex); the gestures are
     in the instructions, nothing is scripted. On the fake local engine: two prompts of
     « Lire le cache » give a read part; « Casser le préfixe » (the system prompt switched off)
     gives the cause « message système modifié »; « Vider le cache » gives « cache vidé »."""
@@ -21543,10 +26837,11 @@ def s_cache_module(r: Run) -> None:
     module = next(m for m in content["program"] if "cache_read" in m["scenarios"])
     r.check(
         module["title_text"] == "Cache"
-        and module["duration_min"] == 45
-        and module["scenarios"] == ["cache_read", "cache_prefix", "cache_expiry", "cache_claude"]
-        and content["annex"] == ["cache_bilan"],
-        "module « Cache » : 45 min, quatre scénarios ; « Lire un bilan » en annexe",
+        and module["duration_min"] == 30
+        and module["scenarios"] == ["cache_read", "cache_prefix", "cache_claude"]
+        and [s for s in content["annex"] if s.startswith("cache_")]
+        == ["cache_expiry", "cache_bilan"],
+        "module « Cache » : 30 min, trois scénarios ; expiration et bilan en annexe",
         str(module),
     )
     # The cache gauge reads the fake llama-server (local): switch to it, back to the cloud fake
@@ -22045,7 +27340,7 @@ def s_rag_lab_agentic(r: Run) -> None:
         # (7) Comparer: the agentic run pinned, the PageIndex run current, the three times each.
         page.click("#rag-tab-compare")
         cmp_box = page.locator("#rag-cmp")
-        expect(cmp_box.locator(".rag-cmp-row")).to_have_count(4, timeout=5000)
+        expect(cmp_box.locator(".rag-cmp-row")).to_have_count(5, timeout=5000)  # Q7
         r.check(
             cmp_box.locator('[data-role="costs"] .rag-cmp-cost').count() == 6,
             "Comparer : les trois temps de l'agentique et de PageIndex côte à côte",
@@ -22053,24 +27348,12 @@ def s_rag_lab_agentic(r: Run) -> None:
         )
 
         # (6) Effacement: PageIndex's tree is measured.
-        def row(place: str):
-            return page.locator(f'#rag-era-table tr[data-place="{place}"]').first
-
-        page.click("#rag-tab-attack")
-        expect(page.locator("#rag-era-title")).to_have_text("Effacement", timeout=10_000)
-        page.locator("#rag-era-sentinel").check()
-        page.click("#rag-era-build")
-        expect(row("pageindex_tree")).to_contain_text("présent", timeout=10_000)
-        page.click("#rag-era-erase")
-        expect(row("pageindex_tree")).to_contain_text("à reconstruire", timeout=10_000)
-        page.locator('#rag-era-rebuild [data-architecture="pageindex"]').click()
-        expect(row("pageindex_tree")).to_contain_text("effacé", timeout=10_000)
-        r.check(
-            "illustratif" not in row("pageindex_tree").inner_text(),
+        _erase_and_rebuild(
+            r,
+            "pageindex_tree",
+            "pageindex",
             "Effacement : l'arbre de PageIndex mesuré, « effacé » après sa reconstruction",
-            row("pageindex_tree").inner_text()[:200],
         )
-        page.locator("#rag-era-sentinel").uncheck()
 
         # In English and German: the labels follow.
         # (back to the cloud A, the conversation cleared: the language picker is offered)
@@ -22582,6 +27865,15 @@ def s_rag_lab_self_rag(r: Run) -> None:
                 "Self-RAG tourne jusqu'au bout",
                 str(check.get("status")),
             )
+            # S23: the second generation not needed, ▶ still reaches its skipped lines.
+            position = page.inner_text("#rag-stepper .diagram-step-position")
+            greyed = page.get_attribute("#rag-stepper .diagram-step-next", "aria-disabled")
+            r.check(
+                position.endswith(f"/ {len(steps)}")
+                and (greyed == "false" or position == f"Étape {len(steps)} / {len(steps)}"),
+                "run fini : le pas-à-pas ne dit pas « pas encore atteinte » d'une ligne sautée",
+                f"{position} · ▶ grisé : {greyed}",
+            )
             r.shot("95-atelier-rag-self-rag", full_page=True)
             page.click("#rag-pin")
             _apply_preset(r, "crag")
@@ -22748,24 +28040,12 @@ def s_rag_lab_wiki(r: Run) -> None:
         r.check(True, "« Recompiler » : wiki recompilé par le modèle ; « Rétablir » : livré")
 
         # (4) Effacement: the wiki's pages are measured.
-        def row(place: str):
-            return page.locator(f'#rag-era-table tr[data-place="{place}"]').first
-
-        page.click("#rag-tab-attack")
-        expect(page.locator("#rag-era-title")).to_have_text("Effacement", timeout=10_000)
-        page.locator("#rag-era-sentinel").check()
-        page.click("#rag-era-build")
-        expect(row("wiki_pages")).to_contain_text("présent", timeout=10_000)
-        page.click("#rag-era-erase")
-        expect(row("wiki_pages")).to_contain_text("à reconstruire", timeout=10_000)
-        page.locator('#rag-era-rebuild [data-architecture="llm_wiki"]').click()
-        expect(row("wiki_pages")).to_contain_text("effacé", timeout=10_000)
-        r.check(
-            "illustratif" not in row("wiki_pages").inner_text(),
+        _erase_and_rebuild(
+            r,
+            "wiki_pages",
+            "llm_wiki",
             "Effacement : les pages du wiki mesurées, « effacé » après sa recompilation",
-            row("wiki_pages").inner_text()[:200],
         )
-        page.locator("#rag-era-sentinel").uncheck()
 
         # In English and German: the labels follow.
         page.set_viewport_size({"width": 1600, "height": 1000})
@@ -22995,7 +28275,7 @@ def s_agent_eval(r: Run) -> None:
             heure.inner_text()[:240],
         )
         # 6. The system prompt changed, the suite again, A and B compared.
-        page.click("#edit-system-prompt")
+        open_brick(page, "system_prompt").locator("#edit-system-prompt").click()
         page.fill("#drawer-text", pirate)
         page.click("#drawer-save")
         expect(page.locator("#drawer-status")).to_contain_text(
@@ -23088,7 +28368,7 @@ def s_agent_eval(r: Run) -> None:
             r.bricks_state()["system_prompt"]["is_default"] is False,
             "configuration rétablie : le prompt système modifié reste",
         )
-        page.click("#edit-system-prompt")
+        open_brick(page, "system_prompt").locator("#edit-system-prompt").click()
         r.check(page.input_value("#drawer-text") == pirate, "le tiroir montre le texte modifié")
         page.click("#drawer-close")
         # 9. « Effacer mes cas ».
@@ -23137,7 +28417,7 @@ def s_agent_eval(r: Run) -> None:
             r.wait_idle(120)
             r.api("DELETE", "/api/agent_eval/cases")
             if not r.bricks_state()["system_prompt"]["is_default"]:
-                page.click("#edit-system-prompt")
+                open_brick(page, "system_prompt").locator("#edit-system-prompt").click()
                 page.click("#drawer-reset")
                 page.click("#drawer-close")
             if (r.state().get("context_window_state") or {}).get("configured") != 4096:
@@ -23916,7 +29196,7 @@ def s_parcours_guide(r: Run) -> None:
         str(_guide_target(page)),
     )
     seq = r.ev.mark()
-    _guide_do(r, "3 sur 4, Éteignez la mémoire courte sur sa carte.")
+    _guide_do(r, "3 sur 4, Éteignez la mémoire courte.")
     _guide_wait(r, seq, 3)
     r.check(not r.bricks()["short_memory"]["wanted"], "« Faire » a éteint la mémoire courte")
     seq = r.ev.mark()
@@ -23931,7 +29211,53 @@ def s_parcours_guide(r: Run) -> None:
     seq = r.ev.mark()
     _guide_do(r, "1 sur 3, Envoyez le prompt.", turn=True)
     _guide_wait(r, seq, 1)
-    r.check(_guide_target(page) == ["edit-system-prompt"], "étape 2 : « Modifier » désigné")
+    # S17: « Modifier » is in the brick's drawer: its name is pointed at, then the button.
+    r.check(
+        _guide_target(page) == ["brick-name-system_prompt"],
+        "étape 2, tiroir fermé : le nom de la brique Prompt système est désigné",
+        str(_guide_target(page)),
+    )
+    edit = open_brick(page, "system_prompt").locator("#edit-system-prompt")
+    r.check(
+        _guide_target(page) == ["edit-system-prompt"]
+        and edit.evaluate(
+            "e => { const b = e.getBoundingClientRect();"
+            " return b.top >= 0 && b.bottom <= innerHeight; }"
+        ),
+        "étape 2 : le nom ouvre le tiroir, « Modifier » y est désigné et visible",
+        str(_guide_target(page)),
+    )
+    # A redraw (another brick switched) keeps the reader's scroll and does not glow again.
+    size = page.viewport_size
+    page.set_viewport_size({"width": 1600, "height": 260})
+    top = page.evaluate(
+        "() => { document.querySelector('.guide-glow')?.classList.remove('guide-glow');"
+        " const b = document.querySelector('.detail-drawer-body'); b.scrollTop = 0;"
+        " return b.scrollHeight - b.clientHeight; }"
+    )
+    wanted = r.bricks()["hooks"]["wanted"]
+    for on in (not wanted, wanted):
+        seq = r.ev.mark()
+        r.api("POST", "/api/intentions/brick", {"brick": "hooks", "wanted": on})
+        r.ev.wait("bricks_changed", seq, timeout=10)
+        time.sleep(0.3)
+    kept = page.evaluate(
+        "() => [document.querySelector('.detail-drawer-body').scrollTop,"
+        " document.querySelectorAll('.guide-glow').length]"
+    )
+    r.check(
+        top > 0 and kept == [0, 0] and _guide_target(page) == ["edit-system-prompt"],
+        "redessin, tiroir ouvert : « Modifier » reste désigné, sans recentrage ni nouveau halo",
+        f"à défiler {top} px · {kept} · {_guide_target(page)}",
+    )
+    page.set_viewport_size(size)
+    page.keyboard.press("ArrowRight")
+    r.check(
+        _guide_target(page) == ["brick-name-system_prompt"],
+        "tiroir passé à la brique suivante : le nom est désigné de nouveau",
+        str(_guide_target(page)),
+    )
+    close_brick(page)
     seq = r.ev.mark()
     _guide_do(r, "2 sur 3, Modifiez le prompt système depuis sa carte.")
     _guide_wait(r, seq, 2)
@@ -24592,13 +29918,16 @@ def s_ponts_ateliers(r: Run) -> None:
         "la consigne de LLM nu se termine par « Pour aller plus loin : Atelier LLM »",
         _flat(further.inner_text()),
     )
-    rag_card = page.locator('#bricks article.brick-card[data-brick="rag"] a.brick-workshop-link')
+    page.keyboard.press("Escape")  # the instructions' bubble
+    rag_card = open_brick(page, "rag").locator("a.brick-workshop-link")
     r.check(
         rag_card.count() == 1
         and rag_card.get_attribute("href") == "/rag"
         and _flat(rag_card.inner_text()) == "Atelier RAG",
         "la carte de la brique RAG renvoie à l'atelier RAG (« Atelier RAG »)",
     )
+    close_brick(page)
+    page.locator("#scenario-info").click()
     link = further.locator("a")
     r.check(link.get_attribute("href") == "/llm", "le lien vise l'atelier LLM")
     link.click()
@@ -24639,13 +29968,19 @@ def _active_id(page: Page) -> str:
     return page.evaluate("document.activeElement?.id ?? ''")
 
 
-def _drawer_cycle(r: Run, opener: str, drawer: str, name: str) -> None:
+def _drawer_cycle(r: Run, brick_id: str, opener: str, drawer: str, name: str) -> None:
     """D3 (K-09): the drawer takes the focus, Tab and Maj+Tab turn round inside it, Echap
-    closes it and gives the focus back to the button that opened it."""
+    closes it. S17: it opens from the brick's detail, which closes (one drawer at a time), so
+    the focus goes back to the brick's name; and the detail cannot open over an unsaved text."""
     page = r.page
+    open_brick(page, brick_id)
     page.locator(opener).focus()
     page.keyboard.press("Enter")
     expect(page.locator(drawer)).to_be_visible(timeout=5000)
+    r.check(
+        not page.locator("#detail-drawer").is_visible(),
+        f"{name} : le détail de la brique se ferme, un seul tiroir ouvert",
+    )
     inside = f"document.querySelector('{drawer}').contains(document.activeElement)"
     r.check(bool(page.evaluate(inside)), f"{name} : le focus entre dans le tiroir")
     lost = []
@@ -24657,8 +29992,8 @@ def _drawer_cycle(r: Run, opener: str, drawer: str, name: str) -> None:
     page.keyboard.press("Escape")
     expect(page.locator(drawer)).to_be_hidden(timeout=5000)
     r.check(
-        _active_id(page) == opener.lstrip("#"),
-        f"{name} : Échap ferme le tiroir et rend le focus à son bouton",
+        _active_id(page) == f"brick-name-{brick_id}",
+        f"{name} : Échap ferme le tiroir et rend le focus au nom de la brique",
         _active_id(page),
     )
 
@@ -24745,9 +30080,11 @@ def s_clavier_lecteur(r: Run) -> None:
     )
 
     # 3. The two drawers (system prompt, then global memory).
-    _drawer_cycle(r, "#edit-system-prompt", "#edit-drawer", "« Modifier le prompt »")
+    _drawer_cycle(
+        r, "system_prompt", "#edit-system-prompt", "#edit-drawer", "« Modifier le prompt »"
+    )
     r.launch("global_memory")
-    _drawer_cycle(r, "#edit-memory", "#memory-drawer", "« Mémoire »")
+    _drawer_cycle(r, "global_memory", "#edit-memory", "#memory-drawer", "« Mémoire »")
 
     # 4. « Mode focus » names its pane, on the three pages that lay panes out.
     for pane in ("bricks", "human", "ctx", "orch", "schema"):
@@ -24850,6 +30187,26 @@ def s_clavier_lecteur(r: Run) -> None:
         str(clickable),
     )
     r.check(_active_id(page) == "shortcuts-close", "aide-mémoire : le focus est sur « Fermer »")
+    veil = """(theme) => {
+      document.documentElement.dataset.theme = theme;
+      const canvas = document.createElement('canvas').getContext('2d');
+      canvas.fillStyle = getComputedStyle(document.querySelector('#shortcuts-dialog'),
+                                          '::backdrop').backgroundColor;
+      canvas.fillRect(0, 0, 1, 1);
+      return Math.max(...canvas.getImageData(0, 0, 1, 1).data.slice(0, 3));
+    }"""
+    theme = page.evaluate("() => document.documentElement.getAttribute('data-theme')")
+    veils = {name: page.evaluate(veil, name) for name in ("light", "dark")}
+    page.evaluate(
+        "(t) => t ? document.documentElement.setAttribute('data-theme', t)"
+        " : document.documentElement.removeAttribute('data-theme')",
+        theme,
+    )
+    r.check(
+        all(value < 96 for value in veils.values()),
+        "aide-mémoire : le voile assombrit la page en clair comme en sombre",
+        str(veils),
+    )
     page.keyboard.press("Tab")
     r.check(_active_id(page) == "shortcuts-close", "aide-mémoire : le focus reste dans la boîte")
     page.keyboard.press("Escape")
@@ -24872,15 +30229,15 @@ def s_clavier_lecteur(r: Run) -> None:
         for pane in page.locator(".pane").all()
     ]
     r.check(
-        len(names) == 4 and all(label == f"Mode focus : {title}" for title, label in names),
+        len(names) == 3 and all(label == f"Mode focus : {title}" for title, label in names),
         "/mcp : chaque « Mode focus » porte le nom de son volet",
         str(names),
     )
-    page.goto(f"{base}/rag")
-    expect(page.locator("#rag-seq-expand")).to_be_attached(timeout=10_000)
+    page.goto(f"{base}/rag#build")  # S26: /rag opens « Découvrir », the Séquence hidden
+    expect(page.locator("#rag-seq-expand")).to_be_visible(timeout=10_000)
     r.check(
         page.locator("#rag-seq-expand").get_attribute("aria-label") == "Mode focus : Séquence",
-        "/rag : « Mode focus : Séquence »",
+        "/rag#build : « Mode focus : Séquence »",
         str(page.locator("#rag-seq-expand").get_attribute("aria-label")),
     )
 
@@ -24903,6 +30260,8 @@ def s_clavier_lecteur(r: Run) -> None:
             str(scrolls),
         )
     page.emulate_media(reduced_motion="no-preference")
+
+    _security_law(r)  # S29: both criteria again, the date set, by mouse and keyboard
 
 
 # Lot C (C2, H-05): the bottom bar never cuts the scenario's and the model's names, nor
@@ -25016,8 +30375,10 @@ def _bottom_bar_arrows(r: Run) -> None:
         f"{on_next} {after} {home} {end}",
     )
     # On the program's first scenario the first arrow is greyed and says why.
+    # Lot H (H2): the journeys come first in the picker; a scenario's value has no « : ».
     first = page.eval_on_selector_all(
-        "#scenario-picker option", "os => os.filter(o => o.value)[0].value"
+        "#scenario-picker option",
+        "os => os.filter(o => o.value && !o.value.includes(':'))[0].value",
     )
     r.launch(first)
     time.sleep(0.5)
@@ -25042,8 +30403,17 @@ def _bottom_bar_arrows(r: Run) -> None:
             'main button, main input, main select, main textarea, main a, main summary')]
             .filter((e) => e.checkVisibility() && !e.closest('.top-bar'))
             .filter((e) => { const r = e.getBoundingClientRect();
-              return r.width && r.left < w.right && w.left < r.right
-                && r.top < w.bottom && w.top < r.bottom; })
+              // What shows of it: cut by every ancestor that scrolls or hides its overflow
+              // (S17: the bricks past the panel's bottom are scrolled out, not under the bar).
+              let [left, top, right, bottom] = [r.left, r.top, r.right, r.bottom];
+              for (let a = e.parentElement; a; a = a.parentElement) {
+                if (getComputedStyle(a).overflow === 'visible') continue;
+                const c = a.getBoundingClientRect();
+                [left, top] = [Math.max(left, c.left), Math.max(top, c.top)];
+                [right, bottom] = [Math.min(right, c.right), Math.min(bottom, c.bottom)];
+              }
+              return left < right && top < bottom && left < w.right && w.left < right
+                && top < w.bottom && w.top < bottom; })
             .map((e) => e.id || e.textContent.trim().slice(0, 30));
         }"""
     )
@@ -25086,7 +30456,8 @@ def s_barre_du_bas(r: Run) -> None:
     options = page.eval_on_selector_all(
         "#scenario-picker option", "os => os.map(o => [o.value, o.textContent.trim()])"
     )
-    longest = max((o for o in options if o[0]), key=lambda o: len(o[1]))
+    # A scenario, not a journey or a quiz (lot H: `journey:…`, `quiz:…`), which launches nothing.
+    longest = max((o for o in options if o[0] and ":" not in o[0]), key=lambda o: len(o[1]))
     for lang in ("fr", "de"):
         _switch_language(r, lang)
         r.launch(longest[0])
@@ -25138,7 +30509,8 @@ _WIDEST_JS = """() => { const w = document.documentElement.clientWidth;
         .slice(0, 6).map((n) => `${n.tagName.toLowerCase()}${n.id ? "#" + n.id : ""}`
             + `.${[...n.classList].join(".")} → ${Math.round(n.getBoundingClientRect().right)}`)
         .join(" ; "); }"""
-_PROJECTION_PAGES = ("/", "/llm", "/rag", "/mcp", "/security", "/diagnostic")
+# S26: /rag opens « Découvrir »; its widest tab, Construire, has its own address.
+_PROJECTION_PAGES = ("/", "/llm", "/rag", "/rag#build", "/mcp", "/security", "/diagnostic")
 _H_SCROLL_JS = (
     "() => { const s = document.scrollingElement; return s.scrollWidth - s.clientWidth; }"
 )
@@ -25321,6 +30693,7 @@ def s_quiz_prediction(r: Run) -> None:
     # 1. The prediction: over the composer, nothing sent before the answer.
     seq = r.ev.mark()
     page.fill("#composer-input", prompt)
+    filled = chat_height()  # S35: the field grew with the prompt, before any prediction
     page.press("#composer-input", "Enter")
     panel = page.locator("#prediction-panel")
     expect(panel).to_be_visible(timeout=5000)
@@ -25339,9 +30712,9 @@ def s_quiz_prediction(r: Run) -> None:
         str(box),
     )
     r.check(
-        abs(chat_height() - height) <= 1,
-        "prédiction ouverte : la conversation garde sa hauteur",
-        f"{height} -> {chat_height()}",
+        abs(chat_height() - filled) <= 1 and filled >= 138,
+        "prédiction ouverte : la conversation garde sa hauteur, 138 px au moins",
+        f"{height} -> {filled} -> {chat_height()}",
     )
     r.shot("h3-prediction")
     # Review H3: a resize keeps the box open, placed again over the composer (nothing cancelled).
@@ -25897,6 +31270,11 @@ def _projection_pages(r: Run, lang: str) -> None:
             f"{lang}, {path} : mode projection "
             + ("repris de la page précédente" if index else "éteint au départ"),
         )
+        if path == "/rag#build":  # S26's review: the Build tab is the one measured
+            r.check(
+                page.locator("#rag-panel-build").is_visible(),
+                f"{lang}, {path} : « Construire » affiché",
+            )
         if not _projection_on(page):
             _toggle_projection(page, stage=True)
             time.sleep(0.4)
@@ -25912,7 +31290,8 @@ def _projection_pages(r: Run, lang: str) -> None:
             f"pressé {toggle.get_attribute('aria-pressed')} ; texte {size} ; défile de {scroll} px"
             + (f" ({page.evaluate(_WIDEST_JS)})" if scroll > 1 else ""),
         )
-        r.shot(f"c3-projection-{lang}{path.replace('/', '-') if path != '/' else '-harnais'}")
+        name_of = path.replace("/", "-").replace("#", "-") if path != "/" else "-harnais"
+        r.shot(f"c3-projection-{lang}{name_of}")
     # Off from another page: the Harnais follows.
     _toggle_projection(page)
     page.goto(f"{r.stack.app_url}/")
@@ -26125,7 +31504,7 @@ def _projection_stage(r: Run) -> None:
 _SEC_BUTTONS_JS = """() => {
   const out = [];
   const cardOf = (b) => b.closest(
-    '.sec-section, .sec-fill, .sec-question-card, .call-step, .legend-item, .sec-row');
+    '.sec-mission, .sec-section, .sec-question-card, .call-step, .legend-item, .sec-row');
   for (const b of document.querySelectorAll('main .button-primary, main .button-secondary')) {
     if (!b.getClientRects().length) continue;
     const card = cardOf(b);
@@ -26160,7 +31539,8 @@ _CARD_BOXES_JS = """() => [...document.querySelectorAll('#cloud-models .model-ca
 _BRICKS_JS = """() => {
   const body = document.getElementById('bricks');
   const clipped = [...body.querySelectorAll('*')].filter((e) => e.getClientRects().length
-    && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible')
+    && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible'
+      && !e.classList.contains('sr-only'))  // S17: screen-reader text, clipped to 1 px
     .map((e) => `${e.className || e.tagName} ${e.scrollWidth}>${e.clientWidth}`);
   const edge = body.getBoundingClientRect().left + body.clientWidth;
   const wide = [...body.querySelectorAll('*')].filter((e) => e.getClientRects().length
@@ -26194,10 +31574,25 @@ def s_finitions_communes(r: Run) -> None:
         for width, height in ((1280, 720), (1440, 900)):
             page.set_viewport_size({"width": width, "height": height})
             page.goto(f"{r.stack.app_url}/security")
+            expect(page.locator(".sec-mission").first).to_be_visible(timeout=10_000)
+            time.sleep(0.5)
+            missions = page.evaluate(_SEC_BUTTONS_JS)  # S27: the first tab's buttons as well
+            bad = [b for b in missions if not (b["inside"] and b["centred"]) or b["underlined"]]
+            r.check(
+                len(missions) >= 3 and not bad,
+                f"Sécurité {width} x {height}, scénarios : chaque bouton dans sa carte, libellé "
+                "centré, sans soulignement",
+                str(bad or missions),
+            )
+            page.locator("#sec-tab-controls").click()
+            page.locator('#sec-path [data-step="rule"]').click()
             expect(page.locator("#sec-path > li").first).to_be_visible(timeout=10_000)
             expect(page.locator("#sec-controls .sec-row").first).to_be_visible(timeout=10_000)
             time.sleep(0.5)
             buttons = page.evaluate(_SEC_BUTTONS_JS)
+            page.locator("#sec-tab-journal").click()
+            buttons += page.evaluate(_SEC_BUTTONS_JS)
+            page.locator("#sec-tab-controls").click()
             bad = [b for b in buttons if not (b["inside"] and b["centred"]) or b["underlined"]]
             r.check(
                 len(buttons) >= 2 and not bad,
@@ -26245,9 +31640,9 @@ def s_finitions_communes(r: Run) -> None:
             time.sleep(0.4)
             after = page.evaluate(_CARD_BOXES_JS)
             r.check(
-                after[:5] == first[:5],
-                "Modèles : ouvrir une carte ne déplace pas les cartes qui la précèdent",
-                f"{first[:5]} -> {after[:5]}",
+                after == first,
+                "Modèles : ouvrir une carte ne déplace aucune carte",
+                f"{first} -> {after}",
             )
             page.keyboard.press("Escape")
 
@@ -26320,21 +31715,40 @@ def s_other_models(r: Run) -> None:
     expect(aimed).to_have_count(1, timeout=20_000)
     r.check(
         aimed.get_attribute("data-key", timeout=5_000).startswith("embedding:")
-        and aimed.get_by_role("button", name=re.compile("Télécharger")).count() == 1
-        and aimed.evaluate("node => node === document.activeElement"),
-        "J7 : ?cible=rag_embedding ouvre l'onglet sur la carte d'embedding de la brique, repérée "
-        "et focalisée",
+        and aimed.get_by_role("button", name=re.compile("^Télécharger")).count() == 1,
+        "J7 : ?cible=rag_embedding ouvre l'onglet sur la carte d'embedding de la brique, repérée",
         aimed.get_attribute("data-key"),
     )
+    # S20: the link opens the card's detail; Escape gives the focus back to the card's name.
+    drawer = page.locator("#detail-drawer")
+    expect(drawer).to_be_visible(timeout=5_000)
+    name = aimed.locator(".om-open")
+    r.check(
+        drawer.locator("h2").inner_text() == name.inner_text()
+        and drawer.locator(".om-download").count() == 1
+        and "Sert à" in drawer.inner_text(),
+        "S20 : le lien direct ouvre le détail de la carte visée, avec « Télécharger »",
+        drawer.inner_text()[:200],
+    )
+    page.keyboard.press("Escape")
+    expect(drawer).to_be_hidden(timeout=5_000)
+    expect(name).to_be_focused(timeout=5_000)
     page.goto(f"{r.stack.app_url}/diagnostic#autres-modeles")
     expect(page.locator("#other-models-root .om-card").first).to_be_visible(timeout=20_000)
+    tabs = [page.locator(f"#models-tab-{name}") for name in ("llm", "other")]
+    boxes = [tab.bounding_box() for tab in tabs]
     r.check(
-        page.locator("#models-tabs").bounding_box()["y"]
-        > page.locator("#checks-panel").bounding_box()["y"]
-        and page.locator("#models-tabs").bounding_box()["x"]
-        + page.locator("#models-tabs").bounding_box()["width"]
-        <= 1280,
-        "les onglets viennent après les contrôles (sur leur ligne) et tiennent dans 1280 px",
+        page.evaluate("() => scrollY") == 0
+        and all(b["y"] >= 0 and b["y"] + b["height"] <= 720 for b in boxes)
+        and all(b["x"] + b["width"] <= 1280 and b["height"] >= 52 for b in boxes)
+        and boxes[0]["y"] < page.locator("#checks-panel").bounding_box()["y"]
+        and [tab.inner_text().split("\n") for tab in tabs]
+        == [
+            ["LLM", "ils écrivent du texte"],
+            ["Autres modèles", "recherche, garde-fous, décision"],
+        ],
+        "S19 : à 1280 x 720, les deux grands onglets en haut de page, visibles sans défilement",
+        str(boxes),
     )
     # Back: LLM tab (no hash), then the other one again.
     page.locator("#models-tab-llm").click()
@@ -26416,6 +31830,496 @@ def _om_press(page: Page, filter_name: str, value: str) -> None:
     ).click()
 
 
+# ---------- S16: the shared detail drawer, its module alone on a test page ----------
+
+_DETAIL_PAGE = """<!doctype html>
+<html lang="fr"><head><meta charset="utf-8" /><title>detail-drawer</title>
+<script src="/static/theme.js"></script>
+<link rel="stylesheet" href="/static/fonts.css" />
+<link rel="stylesheet" href="/static/tokens.css" />
+<link rel="stylesheet" href="/static/pages.css" />
+</head><body>
+<p><button id="opener">Ouvrir</button> <button id="hinted">Avec résumé</button></p>
+<p id="below">Sous le déclencheur</p>
+<div style="height: 1500px"></div>
+<p><button id="far">Plus bas, avec résumé</button></p>
+<script type="module">
+  import { ready } from '/static/i18n.js';
+  import * as drawer from '/static/detail-drawer.js';
+  import { announceFloating } from '/static/floating.js';
+  await ready;
+  const state = { version: 1, ids: ['un', 'deux', 'trois'] };
+  const content = (id) => () => {
+    const field = document.createElement('input');
+    field.id = `field-${id}`;
+    const data = document.createElement('p');
+    data.className = 'data';
+    data.textContent = `${id} v${state.version}`;
+    const more = document.createElement('details');
+    more.innerHTML = '<summary>Plus</summary><p>détail</p>';
+    const action = document.createElement('button');
+    action.dataset.focusKey = `act-${id}`;
+    action.textContent = `Agir v${state.version}`;
+    const long = document.createElement('div');
+    long.style.height = '2000px';
+    return [data, field, more, action, long];
+  };
+  const items = () => state.ids.map((id) => ({
+    id, title: `Élément ${id}`, summary: `Résumé ${id}.`, content: content(id),
+  }));
+  drawer.bindSummary(document.getElementById('hinted'), 'Ce que fait cet élément.');
+  drawer.bindSummary(document.getElementById('far'), 'Résumé plus bas.');
+  document.getElementById('opener').addEventListener('click', (event) =>
+    drawer.openDetail(items, 1, event.currentTarget));
+  window.lab = { state, drawer, items, announceFloating };
+</script></body></html>"""
+
+
+def s_detail_drawer(r: Run) -> None:
+    """S16: `static/detail-drawer.js` alone on a test page (served to the browser only): the
+    arrows and Escape, a field keeping its arrows, the summary over the page, and a redraw that
+    keeps the item, the scroll, the focus and what the user typed."""
+    page = r.page.context.browser.new_page(viewport={"width": 1280, "height": 720})
+    errors: list[str] = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    url = f"{r.stack.app_url}/e2e-detail-drawer"
+    page.route(url, lambda route: route.fulfill(content_type="text/html", body=_DETAIL_PAGE))
+    try:
+        page.goto(url)
+        page.wait_for_function("() => window.lab")
+        _detail_drawer_keys(r, page)
+        _detail_drawer_summary(r, page)
+        _detail_drawer_redraw(r, page)
+        for early in (True, False):
+            _detail_drawer_under_menus(r, page, early)
+        r.check(not errors, "aucune erreur de page", "; ".join(errors)[:300])
+    finally:
+        page.close()
+
+
+# Every row of the panel: its top and height, and whether the pane scrolls.
+_BRICK_ROWS_JS = """() => {
+  const pane = document.getElementById('bricks');
+  const rows = [...pane.querySelectorAll('article.brick-card')];
+  return { tops: rows.map((e) => e.getBoundingClientRect().top),
+    count: rows.length, room: pane.clientHeight, content: pane.scrollHeight,
+    side: pane.scrollWidth - pane.clientWidth };
+}"""
+
+
+def _brick_rows_fit(r: Run, where: str) -> dict[str, Any]:
+    rows = r.page.evaluate(_BRICK_ROWS_JS)
+    r.check(
+        rows["count"] == len(r.bricks()) == 12
+        and rows["content"] <= rows["room"]
+        and rows["side"] <= 0,
+        f"1600 × 900, {where} : les 12 briques tiennent sans défilement",
+        f"contenu {rows['content']} px, place {rows['room']} px",
+    )
+    return rows
+
+
+def _unsaved_text_keeps_its_drawer(r: Run) -> None:
+    """Review of S17: an unsaved prompt or memory entry refuses the detail (« Aller au réglage »
+    is the way left, the rows are inert): the alert shows, the text stays; abandoned, it opens."""
+    page = r.page
+    detail = page.locator("#detail-drawer")
+    r.launch("lethal_trio")
+    r.set_brick("Hooks", True)
+    r.set_brick("Mémoire globale", True)
+    go = page.locator('#trifecta-card .trifecta-go[data-brick="hooks"]').first
+    for brick_id, opener, box, field, alert in (
+        ("system_prompt", "#edit-system-prompt", "#edit-drawer", "#drawer-text", "#drawer-alert"),
+        (
+            "global_memory",
+            "#edit-memory",
+            "#memory-drawer",
+            "#memory-list textarea",
+            "#memory-alert",
+        ),
+    ):
+        open_brick(page, brick_id).locator(opener).click()
+        text = page.locator(field).first
+        text.fill("Texte pas encore enregistré")
+        go.evaluate("e => e.click()")
+        r.check(
+            page.locator(box).is_visible()
+            and page.locator(alert).is_visible()
+            and not detail.is_visible()
+            and text.input_value() == "Texte pas encore enregistré",
+            f"{brick_id}, texte non enregistré : le détail ne s'ouvre pas, le texte reste",
+        )
+        page.locator(box).get_by_role("button", name="Abandonner").click()
+        expect(page.locator(box)).to_be_hidden(timeout=5000)
+        go.evaluate("e => e.click()")
+        r.check(detail.is_visible(), f"{brick_id}, texte abandonné : le détail s'ouvre")
+        close_brick(page)
+
+
+def s_brick_panel(r: Run) -> None:
+    """S17: the compact bricks panel. At 1600 x 900 every row fits and the hover moves none;
+    the switch opens nothing, the name opens the detail; a redraw keeps the drawer, its scroll
+    and its focus; one drawer at a time; the row says what leaves the workstation."""
+    page = r.page
+    drawer, title = page.locator("#detail-drawer"), page.locator("#detail-drawer-title")
+    summary = page.locator("#detail-summary")
+    try:
+        page.set_viewport_size({"width": 1600, "height": 900})
+        r.launch("network_tools")
+        r.rest_pointer()
+        waiting = page.locator("#bricks .brick-pending").count()
+        r.check(waiting >= 3, "au lancement, les lignes disent « Au prochain message »")
+        before = _brick_rows_fit(r, "network_tools")
+        page.locator("#brick-name-tools").hover()
+        expect(summary).to_be_visible(timeout=5000)
+        r.check(
+            summary.inner_text() == r.bricks()["tools"]["summary_text"]
+            and page.evaluate(_BRICK_ROWS_JS) == before,
+            "survol d'une ligne : le résumé par-dessus, aucune ligne ne bouge",
+            summary.inner_text(),
+        )
+        r.shot("s17-panneau-briques", keep_pointer=True)
+
+        # The switch, then the name; the row elsewhere selects.
+        r.set_brick("Hooks", True)
+        r.check(
+            r.bricks()["hooks"]["wanted"] and not drawer.is_visible(),
+            "interrupteur : la brique s'allume, aucun tiroir",
+        )
+        mark = r.card("Outils").locator(".brick-network")
+        r.check(
+            mark.inner_text().strip() == "Sort du poste",
+            "option réseau active, tiroir fermé : la ligne dit « Sort du poste »",
+        )
+        mark.click()
+        r.check(
+            not drawer.is_visible()
+            and "is-selection-linked" in (r.card("Outils").get_attribute("class") or ""),
+            "clic sur la ligne hors du nom et de l'interrupteur : la brique est sélectionnée",
+        )
+        page.keyboard.press("Escape")
+        page.click("#brick-name-tools")
+        r.check(
+            drawer.is_visible()
+            and title.inner_text() == "Outils"
+            and page.locator(".detail-drawer-summary").inner_text()
+            == r.bricks()["tools"]["summary_text"]
+            and page.locator("#brick-name-tools").get_attribute("aria-expanded") == "true",
+            "clic sur le nom : le détail à droite, le résumé en première ligne",
+        )
+
+        # A redraw: another option's switch, then a brick by the API.
+        last = drawer.locator(".brick-options .brick-toggle").last
+        key = last.get_attribute("data-focus-key")
+        wanted = not last.is_checked()
+        last.focus()
+        seq = r.ev.mark()
+        page.keyboard.press("Space")
+        r.ev.wait("bricks_changed", seq, timeout=10)
+        time.sleep(0.3)
+        page.set_viewport_size({"width": 1600, "height": 500})  # a drawer that scrolls
+        page.evaluate("() => { document.querySelector('.detail-drawer-body').scrollTop = 120; }")
+        seq = r.ev.mark()
+        r.api("POST", "/api/intentions/brick", {"brick": "hooks", "wanted": False})
+        r.ev.wait("bricks_changed", seq, timeout=10)
+        time.sleep(0.3)
+        kept = page.evaluate(
+            "() => [document.activeElement.dataset.focusKey ?? '',"
+            " document.querySelector('.detail-drawer-body').scrollTop]"
+        )
+        r.check(
+            drawer.is_visible()
+            and title.inner_text() == "Outils"
+            and last.is_checked() == wanted
+            and kept == [key, 120],
+            "option changée puis redessin : tiroir, défilement et focus gardés",
+            str(kept),
+        )
+        page.set_viewport_size({"width": 1600, "height": 900})
+        seq = r.ev.mark()
+        last.click()  # as found
+        r.ev.wait("bricks_changed", seq, timeout=10)
+
+        # One drawer at a time, both ways; an unsaved text is not lost.
+        open_brick(page, "system_prompt").locator("#edit-system-prompt").click()
+        edit = page.locator("#edit-drawer")
+        r.check(
+            edit.is_visible() and not drawer.is_visible(),
+            "« Modifier le prompt » : son tiroir s'ouvre, le détail se ferme",
+        )
+        page.click("#drawer-close")
+        r.check(
+            edit.is_hidden() and _active_id(page) == "brick-name-system_prompt",
+            "tiroir fermé : le focus revient au nom de la brique",
+            _active_id(page),
+        )
+        _unsaved_text_keeps_its_drawer(r)
+        # « Annuler » stays reachable over the drawer.
+        r.send("Bonjour")
+        open_brick(page, "tools")
+        page.set_viewport_size({"width": 900, "height": 900})
+        page.evaluate("() => document.getElementById('clear-conversation').click()")
+        undo = page.locator("#d2-undo-button")
+        expect(undo).to_be_visible(timeout=5000)
+        r.check(
+            undo.evaluate(
+                "e => { const b = e.getBoundingClientRect(); const at = document"
+                ".elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);"
+                " return e.contains(at); }"
+            ),
+            "tiroir ouvert, page étroite : « Annuler » reste par-dessus",
+        )
+        close_brick(page)
+
+        page.set_viewport_size({"width": 1600, "height": 900})
+        r.launch("bare_llm")
+        r.rest_pointer()
+        _brick_rows_fit(r, "bare_llm, briques indisponibles comprises")
+        r.shot("s17-panneau-briques-indisponibles")
+        # Every blocked switch points to its whole reason, « À installer » included.
+        for brick in r.bricks().values():
+            if brick["available"]:
+                continue
+            said = page.evaluate(
+                "id => { const row = document.querySelector(`#bricks [data-brick='${id}']`);"
+                " const ids = row.querySelector('.brick-toggle').getAttribute('aria-describedby');"
+                " return (ids ?? '').split(' ').map(i => document.getElementById(i)?.textContent"
+                " ?? '').join(' '); }",
+                brick["id"],
+            )
+            r.check(
+                brick["reason_text"] in said,
+                f"{brick['id']} indisponible : l'interrupteur renvoie à la raison entière",
+                said[:160],
+            )
+        # Most bricks on and waiting, in the three languages (the longest texts are German).
+        for lang in ("fr", "en", "de"):
+            if lang != "fr":
+                _switch_language(r, lang)
+            r.launch("harness_map")
+            r.rest_pointer()
+            waiting = page.locator("#bricks .brick-pending").count()
+            _brick_rows_fit(r, f"harness_map en {lang}, {waiting} briques en attente")
+            r.shot(f"s17-panneau-briques-{lang}")
+        for brick_id in ("hooks", "guardrails", "mcp"):
+            open_brick(page, brick_id)
+            r.shot(f"s17-carte-{brick_id}")
+        # Light and dark, the rows and the detail; the projection's larger texts stay inside.
+        for theme in ("light", "dark"):
+            page.emulate_media(color_scheme=theme)
+            low = _contrast_sweep(r, ["#bricks", "#detail-drawer"])
+            r.check(not low, f"{theme} : aucun contraste sous AA (lignes, carte)", "; ".join(low))
+            r.shot(f"s17-carte-{theme}")
+        page.emulate_media(color_scheme="light")
+        close_brick(page)
+        _toggle_projection(page)
+        side = page.evaluate(_BRICK_ROWS_JS)["side"]
+        r.shot("s17-panneau-projection")
+        _toggle_projection(page)
+        r.check(side <= 0, "projection : aucune ligne ne déborde en largeur", f"{side} px")
+        page.set_viewport_size({"width": 390, "height": 844})
+        side = page.evaluate(_BRICK_ROWS_JS)["side"]
+        r.shot("s17-panneau-390")
+        r.check(side <= 0, "à 390 px : aucune ligne ne déborde en largeur", f"{side} px")
+        page.set_viewport_size({"width": 1600, "height": 900})
+        open_brick(page, "mcp")
+        page.set_viewport_size({"width": 390, "height": 844})
+        r.shot("s17-carte-390")
+        wide = page.evaluate("() => document.querySelector('.detail-drawer-body').scrollWidth")
+        r.check(wide <= 390, "à 390 px : la carte tient en largeur", f"{wide} px")
+    finally:
+        close_brick(page)
+        if r.state().get("language") != "fr":
+            _switch_language(r, "fr")
+        page.set_viewport_size({"width": 1600, "height": 1000})
+
+
+def _detail_drawer_under_menus(r: Run, page: Page, early: bool) -> None:
+    """Review of S16: on the main screen, Escape closes the menu open over the drawer, then the
+    drawer, whether the module was loaded before the page's own scripts or after them."""
+    order = "module chargé avant la page" if early else "module chargé après la page"
+    module = '<script type="module" src="/static/detail-drawer.js"></script>'
+    url = f"{r.stack.app_url}/"
+
+    def inject(route) -> None:  # noqa: ANN001
+        response = route.fetch()
+        route.fulfill(response=response, body=response.text().replace("<head>", f"<head>{module}"))
+
+    if early:
+        page.route(url, inject)
+    try:
+        page.goto(url)
+        expect(page.locator("#window-toggle")).to_be_visible(timeout=10_000)
+        expect(page.locator(".brick-card").first).to_be_visible(timeout=10_000)
+        page.evaluate(
+            "async () => { window.detail = await import('/static/detail-drawer.js');"
+            " window.detail.openDetail([{ id: 'a', title: 'A' }], 0,"
+            " document.getElementById('glossary-toggle')); }"
+        )
+        drawer = page.locator("#detail-drawer")
+        for toggle, panel in _FLOATING_PANELS.items():
+            page.locator(toggle).evaluate("e => e.click()")
+            expect(page.locator(panel)).to_be_visible(timeout=5000)
+            page.keyboard.press("Escape")
+            r.check(
+                page.locator(panel).is_hidden() and drawer.is_visible(),
+                f"{panel} ouvert par-dessus : Échap le ferme, le tiroir reste ({order})",
+            )
+        page.keyboard.press("Escape")
+        r.check(
+            drawer.is_hidden() and _active_id(page) == "glossary-toggle",
+            f"Échap suivant : le tiroir se ferme et rend le focus ({order})",
+        )
+    finally:
+        if early:
+            page.unroute(url, inject)
+
+
+def _detail_drawer_keys(r: Run, page: Page) -> None:
+    drawer, title = page.locator("#detail-drawer"), page.locator("#detail-drawer-title")
+    below = page.locator("#below").bounding_box()
+    page.focus("#opener")
+    page.keyboard.press("Enter")
+    expect(drawer).to_be_visible()
+    r.check(
+        title.inner_text() == "Élément deux"
+        and page.locator(".detail-drawer-summary").inner_text() == "Résumé deux."
+        and page.evaluate("() => document.activeElement.className") == "detail-drawer-close",
+        "tiroir ouvert sur le deuxième élément, résumé en première ligne, focus dedans",
+    )
+    r.check(page.locator("#below").bounding_box() == below, "le tiroir ne déplace pas la page")
+    page.keyboard.press("ArrowRight")
+    r.check(title.inner_text() == "Élément trois", "Droite : le troisième élément")
+    page.keyboard.press("ArrowRight")
+    r.check(
+        title.inner_text() == "Élément trois"
+        and page.locator(".detail-drawer-next").get_attribute("aria-disabled") == "true",
+        "au dernier élément, Droite reste et ▶ est grisé",
+    )
+    page.keyboard.press("Escape")
+    expect(drawer).to_be_hidden()
+    r.check(
+        page.evaluate("() => document.activeElement.id") == "opener"
+        and not page.locator("#detail-summary").is_visible(),
+        "Échap ferme le tiroir et rend le focus au déclencheur",
+    )
+    page.click("#opener")
+    field = page.locator("#field-deux")
+    field.fill("abcd")
+    page.keyboard.press("ArrowLeft")
+    caret = field.evaluate("e => e.selectionStart")
+    r.check(
+        caret == 3 and title.inner_text() == "Élément deux",
+        "Gauche dans un champ : le curseur bouge, l'élément ne change pas",
+        f"curseur {caret}",
+    )
+    page.click(".detail-drawer-prev")
+    r.check(title.inner_text() == "Élément un", "◀ : l'élément précédent")
+    page.evaluate("() => window.lab.announceFloating('more-menu')")
+    r.check(drawer.is_visible(), "un autre panneau (menu, glossaire) ne ferme pas le tiroir")
+    page.evaluate("() => window.lab.announceFloating('drawer')")
+    r.check(drawer.is_hidden(), "edit-drawer ou memory-drawer qui s'ouvre ferme le tiroir")
+    page.click("#opener")
+    page.focus("#field-deux")
+    page.evaluate("() => window.lab.drawer.openDetail(window.lab.items, 0)")
+    page.keyboard.press("Escape")
+    r.check(
+        _active_id(page) == "opener",
+        "rouvert depuis son contenu, le tiroir rend le focus au premier déclencheur",
+        _active_id(page),
+    )
+
+
+def _detail_drawer_summary(r: Run, page: Page) -> None:
+    tip, below = page.locator("#detail-summary"), page.locator("#below")
+    box = below.bounding_box()
+    page.hover("#hinted")
+    expect(tip).to_be_visible()
+    r.check(
+        tip.inner_text() == "Ce que fait cet élément."
+        and below.bounding_box() == box
+        and tip.evaluate("e => getComputedStyle(e).position") == "fixed",
+        "au survol, le résumé se pose par-dessus sans déplacer la page",
+    )
+    page.keyboard.press("Escape")
+    expect(tip).to_be_hidden()
+    page.mouse.move(0, 700)
+    page.focus("#opener")
+    page.keyboard.press("Tab")
+    expect(tip).to_be_visible()
+    r.check(below.bounding_box() == box, "au clavier, le résumé s'affiche sans rien déplacer")
+    page.keyboard.press("Escape")
+    expect(tip).to_be_hidden()
+    r.check(
+        page.evaluate("() => document.activeElement.id") == "hinted",
+        "Échap ferme le résumé, le focus reste",
+    )
+    page.keyboard.press("Tab")
+    page.wait_for_function("() => window.scrollY > 0")
+    page.wait_for_timeout(300)  # the scroll events are dispatched
+    far = page.locator("#far").bounding_box()
+    shown = tip.bounding_box() if tip.is_visible() else None
+    r.check(
+        tip.is_visible()
+        and tip.inner_text() == "Résumé plus bas."
+        and shown is not None
+        and abs(shown["x"] - far["x"] - far["width"] - 8) < 2  # left column: at its right
+        and shown["y"] < far["y"] + far["height"]
+        and far["y"] < shown["y"] + shown["height"] <= 720,
+        "au clavier, un élément hors de l'écran : la page défile et le résumé reste à côté",
+        f"{shown} / {far}",
+    )
+    page.keyboard.press("Escape")
+    page.evaluate("() => window.scrollTo(0, 0)")
+
+
+def _detail_drawer_redraw(r: Run, page: Page) -> None:
+    title, body = page.locator("#detail-drawer-title"), page.locator(".detail-drawer-body")
+    data = page.locator(".detail-drawer-content .data")
+    page.click("#opener")
+    page.click("#detail-drawer summary")
+    page.fill("#field-deux", "brouillon")
+    page.locator("#field-deux").evaluate("e => e.setSelectionRange(2, 2)")
+    body.evaluate("e => { e.scrollTop = 40; }")
+    page.evaluate(
+        "() => { const { state, drawer } = window.lab; state.version = 2;"
+        " state.ids = ['zero', 'un', 'deux', 'trois']; drawer.refreshDetail(); }"
+    )
+    kept = page.evaluate(
+        "() => [document.activeElement.id, document.activeElement.value,"
+        " document.activeElement.selectionStart,"
+        " document.querySelector('.detail-drawer-body').scrollTop,"
+        " document.querySelector('#detail-drawer details').open]"
+    )
+    r.check(
+        title.inner_text() == "Élément deux"
+        and data.inner_text() == "deux v2"
+        and kept == ["field-deux", "brouillon", 2, 40, True],
+        "nouvelles données, élément ajouté : même élément, défilement, focus, saisie et "
+        "bloc déplié gardés",
+        str(kept),
+    )
+    page.locator("[data-focus-key='act-deux']").focus()
+    page.evaluate("() => { window.lab.state.version = 3; window.lab.drawer.refreshDetail(); }")
+    focused = page.evaluate("() => document.activeElement.textContent")
+    r.check(focused == "Agir v3", "le focus suit un bouton dont le libellé change", focused)
+    page.evaluate(
+        "() => { window.lab.state.ids = ['un', 'trois']; window.lab.drawer.refreshDetail(); }"
+    )
+    r.check(
+        title.inner_text() == "Élément trois"
+        and page.evaluate("() => document.activeElement.id") == "detail-drawer",
+        "élément retiré : son voisin s'affiche, le focus reste dans le tiroir",
+    )
+    page.evaluate("() => { window.lab.state.ids = []; window.lab.drawer.refreshDetail(); }")
+    r.check(
+        page.locator("#detail-drawer").is_hidden()
+        and page.evaluate("() => window.lab.drawer.detailItemId()") is None
+        and page.evaluate("() => document.activeElement.id") == "opener",
+        "liste vide : le tiroir se ferme et rend le focus",
+    )
+
+
 def _other_models_content(r: Run) -> None:
     """J4: the tab's content at 1280 x 720: the chips and their counts, the filters, the card
     of a model with its actions, the cloud one greyed with its reason, the download by the fake
@@ -26473,7 +32377,12 @@ def _other_models_content(r: Run) -> None:
         f"{shown.count()} / {len(rerank)}",
     )
     first = shown.first
-    text = first.inner_text()
+    first.locator(".om-open").click()  # S20: the rest of the card is in the shared drawer
+    drawer = page.locator("#detail-drawer")
+    expect(drawer).to_be_visible(timeout=5_000)
+    text = f"{first.inner_text()}\n{drawer.inner_text()}"
+    page.keyboard.press("Escape")
+    expect(drawer).to_be_hidden(timeout=5_000)
     r.check(
         all(m["state"] == "to_download" for m in rerank)
         and shown.locator(".om-download").count() == len(rerank)
@@ -26548,6 +32457,9 @@ def _other_models_content(r: Run) -> None:
         "J4 : l'erreur de la carte ne cite ni adresse ni dossier (détail au journal)",
         notice,
     )
+    # The notice comes with the failure, before `idle` and the list read again: waited for.
+    expect(card.locator(".om-stop")).to_have_count(0, timeout=10_000)
+    expect(card.locator(".om-download")).to_be_enabled(timeout=10_000)
     r.check(
         card.locator(".om-download").is_enabled() and card.locator(".om-stop").count() == 0,
         "J4 : téléchargement échoué : message d'erreur sur la carte, « Télécharger » de nouveau là",
@@ -26625,6 +32537,7 @@ def _other_models_content(r: Run) -> None:
         card.inner_text()[:200],
     )
     r.shot("48b-modeles-autres-cartes")
+    _om_batch_and_key(r)
     # 5. Projection: the tab keeps its cards; then German.
     _toggle_projection(page)
     r.check(
@@ -26651,6 +32564,105 @@ def _other_models_content(r: Run) -> None:
         _switch_language(r, "fr")
 
 
+def _om_batch_and_key(r: Run) -> None:
+    """S20: the total said before « Tout télécharger » and the key field of the Décision card.
+    Both intentions are answered in the browser: the shipped workshop's models and OpenRouter
+    are real addresses, which the tests never call (the queue is `test_download_all.py`'s)."""
+    page = r.page
+    band = page.locator("#other-models-root .om-batch")
+    batch = _om_registry(r)["batch"]
+    start = band.locator(".om-batch-start")
+    expect(start).to_be_visible(timeout=10_000)
+    r.check(
+        batch["count"] > 0
+        and band.locator(".om-batch-header").inner_text() == batch["header_text"],
+        "S20 : le nombre et la taille totale écrits avant « Tout télécharger »",
+        str(batch["header_text"]),
+    )
+    out = band.locator(".om-batch-out")
+    if batch["excluded"]:
+        out.locator("summary").click()
+        r.check(
+            all(x["reason_text"] in out.inner_text() for x in batch["excluded"]),
+            "S20 : les modèles non compris sont listés avec leur raison",
+            out.inner_text()[:300],
+        )
+        out.locator("summary").click()
+    sent: list[str] = []
+    keys: list[Any] = []
+    secret = "sk-or-v1-e2e-never-shown-0001"
+
+    def all_route(route: Any) -> None:
+        sent.append(route.request.url)
+        route.fulfill(json={"started": True, "reason_text": ""})
+
+    def key_route(route: Any) -> None:
+        keys.append(route.request.post_data_json)
+        if len(keys) == 1:
+            route.fulfill(status=409, json={"detail": "Refusé pour l'essai."})
+            return
+        route.fulfill(json={"key_set": True, "message_text": "Clé enregistrée pour OpenRouter."})
+
+    page.route("**/api/intentions/download_all", all_route)
+    page.route("**/api/intentions/set_provider_key", key_route)
+
+    def env_route(route: Any) -> None:
+        response = route.fetch()
+        body = response.json()
+        for model in body["models"]:
+            if model["key"] == "decision:openrouter":
+                model |= {"state": "available", "key_env": "OPENROUTER_API_KEY"}
+        route.fulfill(response=response, json=body)
+
+    try:
+        field = page.locator("#om-openrouter-key")
+        field.fill(secret)
+        start.dblclick()
+        expect(start).to_be_enabled(timeout=10_000)
+        r.check(
+            len(sent) == 1 and field.input_value() == secret,
+            "S20 : « Tout télécharger » envoie `download_all` ; la saisie en cours reste",
+            str(sent),
+        )
+        save = page.locator("#other-models-root .om-key-save")
+        card = _om_card(page, "decision:openrouter")
+        save.click()
+        expect(card.locator(".om-notice")).to_contain_text("Refusé", timeout=10_000)
+        expect(field).to_have_value(secret, timeout=10_000)
+        r.check(
+            field.get_attribute("type") == "password" and secret not in page.content(),
+            "S20 : envoi refusé, la clé reste dans le champ masqué, absente de la page",
+        )
+        expect(save).not_to_have_attribute("aria-disabled", "true", timeout=10_000)
+        save.click()
+        expect(card.locator(".om-notice")).to_contain_text("Clé enregistrée", timeout=10_000)
+        r.check(
+            keys == [{"provider": "openrouter", "key": secret}] * 2
+            and field.input_value() == ""
+            and field.get_attribute("type") == "password"
+            and secret not in page.content(),
+            "S20 : la clé part par `set_provider_key`, puis n'est ni gardée ni réaffichée",
+        )
+        # Z4: a key from the variable is said so, not « enregistrée » (the answer is edited).
+        page.route("**/api/other_models", env_route)
+        field.fill(secret)
+        save.click()
+        source = page.locator("#other-models-root .om-key-source")
+        expect(source).to_have_text(
+            "Clé fournie par la variable OPENROUTER_API_KEY", timeout=10_000
+        )
+        r.check(
+            field.get_attribute("placeholder")
+            == "Clé lue dans OPENROUTER_API_KEY (en saisir une pour la remplacer)",
+            "Z4 : la carte de décision dit que la clé vient de la variable d'environnement",
+            str(field.get_attribute("placeholder")),
+        )
+    finally:
+        page.unroute("**/api/intentions/download_all")
+        page.unroute("**/api/intentions/set_provider_key")
+        page.unroute("**/api/other_models")
+
+
 SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("diagnostic_accueil", s_diagnostic_accueil),  # A3: before `diagnostic`, which chooses a model
     ("diagnostic", s_diagnostic),
@@ -26669,10 +32681,13 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("network_tools", s_network_tools),
     ("disciplines", s_disciplines),
     ("themes", s_themes),
+    ("detail_drawer", s_detail_drawer),  # S16
+    ("brick_panel", s_brick_panel),  # S17
     ("linked_view", s_linked_view),
     ("panes", s_panes),  # restes différés, story 6 (E033)
     ("h5", s_h5),
     ("mcp_full", s_mcp_full),
+    ("mcp_attach", s_mcp_attach),  # S35
     ("mcp_lazy", s_mcp_lazy),
     ("skills", s_skills),
     ("explain_simply", s_explain_simply),  # E5
@@ -26692,6 +32707,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("rag_lab", s_rag_lab),
     ("rag_lab_views", s_rag_lab_views),  # V1.2 story 4
     ("rag_lab_compare_steps", s_rag_lab_compare_steps),  # K12
+    ("rag_lab_discover", s_rag_lab_discover),  # S26
     ("rag_lab_query", s_rag_lab_query),  # V1.2 story 5
     ("rag_lab_diagnosis", s_rag_lab_diagnosis),  # V1.2 story 9
     ("rag_lab_tree", s_rag_lab_tree),  # V1.2 story 16
@@ -26758,6 +32774,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("llm_structured", s_llm_structured),  # G5: free then constrained answer, side by side
     ("llm_live", s_llm_live),  # restes du 2026-10-01: distribution and window, page side
     ("llm_loop", s_llm_loop),  # lot 6 of 2026-10-04: the model's loop in three stages
+    ("llm_transfo_film", s_llm_transfo_film),  # S10: the film of the TRANSFORMATION
     ("relaunch", s_relaunch),
     ("bar_panels", s_bar_panels),  # story 9 (V1.1 vague 2): the barre commune's two flyouts
     ("bar_journal", s_bar_journal),  # story 1 (27/10, CAP-1, CAP-2): Bilan and Journal

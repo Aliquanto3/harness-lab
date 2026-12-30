@@ -2,13 +2,6 @@
 # option and param ids, same placeholders.
 
 title_text: "RAG-Werkstatt: suchen, dann antworten"
-intro_text: >-
-  Die Retrieval-Augmented Generation (RAG) lässt das Modell anhand von Passagen antworten, die
-  in den Dokumenten des Exemplia-Korpus gefunden wurden. Die Indexierung zerlegt diese
-  Dokumente zuerst in Chunks und legt deren Embeddings in einer Vektordatenbank ab; bei jeder
-  Frage findet die Anfrage darin die nützlichen Chunks und setzt sie in den Prompt des Modells.
-  Starten Sie die Kette mit einer Frage, um zu sehen, was jeder Schritt erhält, erzeugt und
-  kostet, in einer Spielwiese, die den Suchbaustein der Werkstatt nicht ändert.
 busy_text: "Derzeit nicht verfügbar: {raison}"
 
 chain_title_text: "Die RAG-Kette, Schritt für Schritt"
@@ -312,10 +305,37 @@ params:
 # Lot 5a: the lines of the sequence. The technical name is the same in the three languages;
 # the action and the explanation are in the page's language. Without `explain_text`, the
 # focus takes its chain stage's.
+# S36 : la ligne « où en est la chaîne », au-dessus des vues.
+progress:
+  ready_text: "Bereit: {total} Schritte"
+  ready_note_text: "Die Gesamtzahl steht von Anfang an fest und ändert sich während eines Laufs nicht."
+  starting_text: "Läuft: {total} Schritte"
+  running_text: "Schritt {n} von {total}, läuft: {step}"
+  between_text: "Schritt {n} von {total} abgeschlossen: {step}"
+  done_text: "Beendet: {done} von {total} Schritten"
+  done_note_text: "Die Antwort wird weiter unten angezeigt."
+  skipped_text: "Nicht ausgeführt: {steps}."
+  failed_text: "Fehler bei Schritt {n} von {total}: {step}. {reason}"
+  stopped_text: "Abgebrochen bei Schritt {n} von {total}: {step}. {reason}"
+  stopped_reason_text: "Sie haben den Lauf abgebrochen."
+  continued_text: "Die Kette lief ohne diesen Schritt weiter."
+  interrupted_text: "Lauf nach Schritt {n} von {total} unterbrochen: {step}, ohne Angabe eines Grundes."
+  interrupted_in_text: "Lauf während Schritt {n} von {total} unterbrochen: {step}, ohne Angabe eines Grundes."
+  interrupted_early_text: "Lauf vor dem ersten der {total} Schritte unterbrochen, ohne Angabe eines Grundes."
+  loading_text: "Dieser Schritt dauert länger: Das Modell „{model}“ muss zuerst in den Speicher geladen werden."
+  rounds_text: "Dieser Schritt wiederholt sich: Durchlauf {done}, höchstens {total}."
+  redo_text: "Die Kette wiederholt „{step}“: Die Zählung bleibt beim laufenden Schritt."
+  back_text: "Die Kette kehrt zu einem früheren Schritt zurück, die Zählung geht zurück: {step}."
+  other_text: "Eine andere Kette läuft gerade."
+  replay_text: "Sie sehen Schritt {n} von {total} ({step}) erneut an; die Zeile oben zeigt den tatsächlichen Stand."
+  tour_text: "Führung, Schritt {n} von {total} ({step}): Es wird nichts ausgeführt."
+  phase_text: "{phase}: {done} von {total} (Schritte {from} bis {to})"
+
 steps:
   documents:
     label_text: "Documents"
     action_text: "Den Korpus laden"
+    now_text: "Die Dokumente des Unternehmens werden gelesen."
     explain_text: >-
       Der Korpus, den das RAG durchsuchbar macht: die Dokumente eines fiktiven Unternehmens,
       Exemplia. Er ändert sich von einer Frage zur nächsten nicht; deshalb geschieht die ganze
@@ -323,9 +343,11 @@ steps:
   chunking:
     label_text: "Chunking"
     action_text: "Die Dokumente in Chunks zerlegen"
+    now_text: "Die Dokumente werden in Abschnitte zerlegt."
   embed_passages:
     label_text: "Embedding"
     action_text: "Jeden Chunk vektorisieren"
+    now_text: "Aus jedem Abschnitt wird eine Zahlenliste, die seinen Sinn zusammenfasst."
     explain_text: >-
       Das Embedding-Modell wandelt jeden Chunk in einen Zahlenvektor um. Zwei Texte mit
       ähnlicher Bedeutung ergeben nahe Vektoren, auch ohne gemeinsames Wort. Das wird einmal
@@ -336,9 +358,11 @@ steps:
   vector_store:
     label_text: "Indexing"
     action_text: "Die Vektoren im Vector Store ablegen"
+    now_text: "Diese Zahlen werden in einer Datenbank abgelegt."
   lexical_index:
     label_text: "Lexical indexing"
     action_text: "Den lexikalischen Index (BM25) der Chunks aufbauen"
+    now_text: "Die Wörter jedes Abschnitts werden gezählt, damit Stichwörter ihn finden."
     explain_text: >-
       BM25 hat kein gelerntes Modell: Es ist ein statistischer Algorithmus. Bei der Indexierung
       zerlegt er jeden Chunk in Begriffe (Groß-/Kleinschreibung, Akzente und Füllwörter
@@ -351,6 +375,7 @@ steps:
   question:
     label_text: "Frage"
     action_text: "Die Frage empfangen"
+    now_text: "Die Frage wird entgegengenommen."
     explain_text: >-
       Die in natürlicher Sprache gestellte Frage. Sie geht zum Embedding für eine Suche nach
       Bedeutung, unverändert zu BM25, falls die Kette eines hat, und landet schließlich im
@@ -358,6 +383,7 @@ steps:
   embed_query:
     label_text: "Embedding"
     action_text: "Die Frage vektorisieren"
+    now_text: "Die Frage durchläuft dasselbe Modell wie die Abschnitte."
     explain_text: >-
       Dasselbe Embedding-Modell wandelt die Frage in einen Vektor um. Es muss dasselbe sein wie
       für die Chunks: Zwei verschiedene Modelle ordnen Bedeutungen nicht im selben Raum an, ihre
@@ -365,28 +391,36 @@ steps:
   vector_search:
     label_text: "Dense retrieval"
     action_text: "Die nächstgelegenen Chunks suchen"
+    now_text: "Die Abschnitte mit dem ähnlichsten Sinn werden ausgewählt."
   lexical_search:
     label_text: "BM25"
     action_text: "Nach Schlüsselwörtern suchen"
+    now_text: "Die Abschnitte mit den Wörtern der Frage werden ausgewählt."
   fusion:
     label_text: "Fusion (RRF)"
     action_text: "Die beiden Rankings zusammenführen"
+    now_text: "Die beiden Ranglisten werden zu einer zusammengeführt."
   rerank:
     label_text: "Reranking"
     action_text: "Die Kandidaten neu ordnen"
+    now_text: "Ein zweites Modell liest diese Abschnitte erneut und ordnet sie neu."
   context:
     label_text: "Prompt augmentation"
     action_text: "Den Prompt mit den behaltenen Chunks bauen"
+    now_text: "Die besten Abschnitte werden in den Prompt eingefügt."
   generation:
     label_text: "Generation"
     action_text: "Die Antwort generieren"
+    now_text: "Das Modell schreibt seine Antwort."
   query:
     label_text: "Query understanding"
     action_text: "Die zu suchenden Anfragen erzeugen"
+    now_text: "Die Frage wird umformuliert, um besser zu suchen."
     note_text: "Die Werkstatt hat kein Gespräch: Die Nachfrage liest die früher in dieser Sitzung gestellten Fragen (höchstens drei)."
   cache_prefix:
     label_text: "Prefix caching"
     action_text: "Die Anweisung und den ganzen Korpus im Speicher des Modells halten"
+    now_text: "Das Modell liest die Anweisung und den ganzen Korpus und behält das Gelesene im Speicher."
     explain_text: >-
       CAG wertet den Anfang des Prompts einmal aus (die Anweisung und den ganzen Korpus) und
       behält den daraus entstehenden Zustand des Modells. Bei jeder Frage wird dieser Zustand
@@ -398,67 +432,83 @@ steps:
   tree_build:
     label_text: "Tree building"
     action_text: "Den Abschnittsbaum der Dokumente aufbauen"
+    now_text: "Die Dokumente werden als Baum zusammengefasster Abschnitte geordnet."
     explain_text: "PageIndex baut einmal einen Baum des Korpus: die Wurzel, ein Knoten je Dokument, einer je Abschnitt, jeder mit Titel und kurzer Zusammenfassung. Der mitgelieferte Baum ist nach einer Regel berechnet, ohne Modell; „Neu aufbauen“ lässt das aktive Modell die Zusammenfassungen schreiben. Die Aktualisierung eines Dokuments berechnet nur seinen Teilbaum neu."
   agent_calls:
     label_text: "Tool calls"
     action_text: "Das Modell wählt eine Aktion, das Werkzeug liest sie im Korpus"
+    now_text: "Das Modell wählt Runde für Runde, was es sucht oder liest."
     explain_text: "In jeder Runde antwortet das Modell mit einer Zeile ACTION: list_files, grep <Wörter>, read_file <Name> oder ANSWER. Die Werkzeuge lesen die Arbeitskopie im Speicher, nie die Festplatte: Ein Name außerhalb des Korpus wird abgelehnt und dem Modell gesagt. Jedes Werkzeugergebnis wird ein Element des Kontexts. Die Schleife endet bei ANSWER, in der 6. Runde oder nach zwei unlesbaren Antworten."
   tree_levels:
     label_text: "Tree descent"
     action_text: "Das Modell wählt Ebene für Ebene die zu öffnenden Knoten"
+    now_text: "Das Modell steigt den Baum hinab und wählt, welche Zweige es öffnet."
     explain_text: "Auf jeder Ebene liest das Modell die nummerierte Liste der Kinder der behaltenen Knoten (Titel und Zusammenfassung) und antwortet CHOICE: 3, 7 (höchstens zwei) oder CHOICE: NONE. Ein Aufruf je Ebene: zwei beim mitgelieferten Korpus (die Dokumente, dann die Abschnitte). Der ganze Text der erreichten Abschnitte wird der Kontext."
   # V1.2 story 8 (CAP-6): System One's lines, in the chain's order.
   router:
     label_text: "Strategy router"
     action_text: "Die Suchstrategie der Frage wählen"
+    now_text: "Die zur Frage passende Suchweise wird gewählt."
   passage_filter:
     label_text: "Passage filter"
     action_text: "Jede Passage behalten oder verwerfen"
+    now_text: "Nützliche Abschnitte bleiben, die anderen werden aussortiert."
   grounding_check:
     label_text: "Grounding check"
     action_text: "Die Verankerung jedes Satzes der Antwort prüfen"
+    now_text: "Jeder Satz der Antwort wird an den Abschnitten geprüft."
   regenerate:  # Q7
     label_text: "Second generation"
     action_text: "Die Antwort mit den behaltenen Passagen neu schreiben und sich daran halten"
+    now_text: "Das Modell schreibt die Antwort neu und hält sich an die Abschnitte."
     explain_text: "Ist ein Satz der Antwort nicht durch die Passagen gestützt, schreibt das aktive Modell die Antwort ein zweites Mal, nur einmal, mit den behaltenen Passagen und der Anweisung, sich daran zu halten. Diese Antwort ersetzt die erste, wenn die zweite Prüfung sie als verankert findet. Die Kosten einer zweiten Generierung kommen zur Anfrage hinzu."
   recheck:  # Q7
     label_text: "Second grounding check"
     action_text: "Die Verankerung der zweiten Antwort erneut prüfen"
+    now_text: "Die neu geschriebene Antwort wird erneut geprüft."
     explain_text: "Dieselbe Prüfung wie die erste, auf die zweite Antwort. Ist ein Satz weiterhin nicht gestützt, antwortet die Werkstatt „Ich weiss es nicht“, statt erneut zu generieren: Es gibt nur eine einzige Neugenerierung."
   # V1.2 story 13: GraphRAG's graph built once, then queried at each question.
   graph_build:
     label_text: "Graph building"
     action_text: "Den Graphen der Entitäten, ihrer Beziehungen und ihrer Communities aufbauen"
+    now_text: "Personen, Orte und Begriffe der Dokumente werden zu einem Graphen verbunden."
     explain_text: "GraphRAG baut einmal einen Wissensgraphen: die Entitäten des Korpus, ihre Beziehungen, ihre zusammengefassten Communities; jede Entität und Beziehung behält ihre Belege (die Passage und ihren Fingerabdruck). Der mitgelieferte Graph ist per Regel berechnet, ohne Modell (Schlüsselbegriffe, Abkürzungen, Codes, gemeinsames Vorkommen in einem Satz); « Neu aufbauen » lässt ihn vom aktiven Modell extrahieren, ein Aufruf pro Passage, dann einer pro Community. Eine Dokumentaktualisierung wiederholt seine Extraktion, die Zusammenführung, die Communities und nur die betroffenen Zusammenfassungen."
   graph_query:
     label_text: "Graph query"
     action_text: "Das Modell nennt die Entitäten der Frage oder liest die nächsten Communities"
+    now_text: "Im Graphen werden die Verbindungen verfolgt, die die Frage betreffen."
     explain_text: "Im lokalen Modus liefert ein Aufruf die Entitäten der Frage (ENTITIES: a, b); der Graph verbindet sie mit ihren Nachbarn einen Schritt entfernt, und die Belegpassagen dieser Beziehungen werden zum Kontext. Im globalen Modus durchlaufen die drei der Frage nächsten Communities je einen « map »-Aufruf (POINTS: … oder POINTS: NONE); die Generierung übernimmt das « reduce ». Keine Zielgruppe wird gefiltert: Jedes Element nennt seine eigene."
   # V1.2 story 12: RAPTOR's tree built once, then searched on every level;
   # Corrective RAG's fallback.
   raptor_build:
     label_text: "Summary tree building"
     action_text: "Die Passagen gruppieren und jede Gruppe zusammenfassen, Ebene für Ebene"
+    now_text: "Die Abschnitte werden gruppiert und jede Gruppe zusammengefasst."
     explain_text: "RAPTOR baut einmal einen Baum: Die Passagen des Korpus werden nach der Nähe ihrer Wörter gruppiert, jede Gruppe wird zusammengefasst, dann werden die Zusammenfassungen ihrerseits gruppiert und zusammengefasst, bis zu drei Ebenen. Der mitgelieferte Baum wird von einer Regel berechnet, ohne Modell (extraktive Zusammenfassungen: der Satz jedes Kindes, der der Gruppe am nächsten ist); „Neu aufbauen“ lässt das aktive Modell jede Zusammenfassung schreiben, ein Aufruf je Knoten. Die Aktualisierung eines Dokuments ordnet seine Passagen in den Baum ein und erneuert nur die betroffenen Zusammenfassungen."
   raptor_query:
     label_text: "Summary tree search"
     action_text: "Auf allen Ebenen des Baums zugleich suchen"
+    now_text: "Abschnitte und ihre Zusammenfassungen werden gemeinsam durchsucht."
     explain_text: "Der Baum wird abgeflacht: Passagen und Zusammenfassungen aller Ebenen werden gemeinsam mit BM25 bewertet, und die fünf besten Knoten werden zum Kontext, ohne Modellaufruf. Eine Überblicksfrage findet eine Zusammenfassung, eine Faktenfrage eine Passage. Keine Zielgruppe wird gefiltert: Jedes Element nennt seine eigene."
   fallback:
     label_text: "Corrective fallback"
     action_text: "Die Frage umformulieren und erneut suchen, wenn der Filter nichts behalten hat"
+    now_text: "Wurde nichts Nützliches gefunden, wird die Frage umformuliert und erneut gesucht."
   # V1.2 story 14: the LLM Wiki compiled once, linted, its index read at each question.
   wiki_build:
     label_text: "Wiki compilation"
     action_text: "Die Quellen zu verknüpften Wiki-Seiten kompilieren"
+    now_text: "Aus den Dokumenten werden verlinkte Seiten geschrieben."
     explain_text: "Das LLM Wiki kompiliert die Dokumente einmal zu Markdown-Seiten: eine Seite je Dokument (Synthese, Kernpunkte, Begriffe), eine Seite je Begriff, den mehrere Dokumente nennen, und den Index aller Seiten, verknüpft durch [[Seite]]-Verweise. Das ausgelieferte Wiki wird nach einer Regel kompiliert, ohne Modell; „Neu aufbauen“ lässt das aktive Modell die Synthesen schreiben. Ein Dokument zu aktualisieren kompiliert nur die Seiten neu, die es speist."
   wiki_lint:
     label_text: "Wiki lint"
     action_text: "Das Wiki prüfen: Verweise, verwaiste Seiten, Begriffe"
+    now_text: "Die Links zwischen den Seiten werden geprüft."
     explain_text: "Nach jeder Kompilierung liest eine Prüfung das Wiki erneut: Verweise auf eine fehlende Seite, Seiten, auf die keine andere verweist, Begriffe, die nur eine oder keine Quelle mehr nennt, Begriffe, die der Korpus ohne Seite verlangt, veraltete Synthesen. Sie sagt, was eine vollständige Neukompilierung beheben würde; selbst korrigiert sie nichts."
   wiki_lookup:
     label_text: "Wiki lookup"
     action_text: "Das Modell liest den Index und wählt die zu lesenden Seiten"
+    now_text: "Das Modell liest den Index und wählt die Seiten, die es öffnet."
     explain_text: "Das Modell liest den nummerierten Index der Seiten (Titel und Synthese) und antwortet PAGES: 2, 5 (höchstens drei) oder PAGES: NONE. Ein einziger Aufruf; der ganze Text der gewählten Seiten wird der Kontext, mit ihren Quellen."
 
 # The architecture's tiles: their name, and their subtitle when no option gives one.
@@ -666,17 +716,57 @@ anchors:
 # V1.2 Story 4: die Ansichts-Tabs, die vorbereitete Frage, der Vergleich zweier Läufe.
 tabs:
   label_text: "Ansichten der Werkstatt"
-  build_text: "1 Aufbauen"
-  compare_text: "2 Läufe vergleichen"
-  evaluate_text: "4 Bewerten"
-  attack_text: "3 Angreifen"
+  discover_text: "Entdecken"
+  build_text: "Aufbauen"
+  compare_text: "Läufe vergleichen"
+  evaluate_text: "Bewerten"
+  security_text: "Um ein RAG auszutricksen: Seite Sicherheit, Reiter „{name}“"
   sheets_text: "Referenz"
   soon_text: "{name}: folgt."
+# S26: der Tab „0 Entdecken“. Die gezeigte Frage ist `default_question_text`; beide Antworten
+# sind vorab geschrieben und mit `example_text` gekennzeichnet.
+discover:
+  lead_text: >-
+    Wir wollen einem Modell eine Frage stellen. Die Antwort steht nicht in seinem Gedächtnis:
+    Sie steht in unseren Dokumenten. Die durch Suche erweiterte Generierung (RAG) bringt sie ihm.
+  alone_title_text: "Das Modell allein"
+  alone_answer_text: "„Das hängt vom Unternehmen ab, oft zwei oder drei Tage.“"
+  alone_note_text: "Es hat die Vereinbarung von Exemplia nie gelesen. Es rät."
+  rag_title_text: "Das Modell mit unseren Dokumenten: RAG"
+  same_question_text: "Dieselbe Frage"
+  rag_answer_text: "„Bis zu 3 Tage pro Woche, nach 2 Monaten Einarbeitung.“"
+  rag_note_text: "Das Harness hat die richtige Passage gefunden und in den Prompt eingefügt."
+  example_text: "Beispiel"
+  docs_title_text: "Die Dokumente: {count} Dateien eines erfundenen Unternehmens, Exemplia"
+  docs_help_text: >-
+    Textdateien im Markdown-Format (.md), insgesamt etwa {words} Wörter. Klicken Sie auf eine
+    Datei, um sie zu lesen.
+  files_label_text: "Dateien"
+  set_aside_text: "für die Angriffe beiseitegelegt"
+  hr_only_text: "der Personalabteilung vorbehalten"
+  copy_changed_text: >-
+    Ihre Arbeitskopie des Korpus weicht ab: Der hier gezeigte Text ist der des ausgelieferten
+    Korpus.
+  failed_text: "Die Dokumente können gerade nicht gelesen werden."
+  retry_text: "Erneut versuchen"
+  example_doc_id: teletravail
+  highlight_text: "bis zu 3 Tage pro Woche"
+  topics:
+    access_text: "Zugänge und Passwörter"
+    incidents_text: "Vorfälle und Betriebskontinuität"
+    hr_text: "Personalwesen"
+    messaging_text: "E-Mail"
+    data_text: "Daten und KI"
+    vendors_text: "Dienstleister"
+  next_title_text: "Was danach passiert, in zwei Schritten"
+  indexing_title_text: "Indexing: einordnen, nur einmal"
+  indexing_text: "Die Dokumente in Passagen schneiden und nach Bedeutung ablegen, um sie schnell zu finden."
+  retrieval_title_text: "Retrieval: suchen, bei jeder Frage"
+  retrieval_text: "Die nützlichen Passagen finden, in den Prompt einfügen, das Modell antworten lassen."
+  next_text: "Beides sehen Sie in {tab:build}"
 todo:
   build_text: "Hier zu tun: Frage und Kette wählen, dann starten und jeden Schritt ansehen."
-  compare_text: "Hier zu tun: einen Lauf anheften, mit anderer Einstellung neu starten und beide Spalten vergleichen."
-  attack_text: "Hier zu tun: die gebaute Kette angreifen und sehen, was sie durchlässt."
-  evaluate_text: "Hier zu tun: die Kette an Referenzfragen messen, um zu sehen, ob sie richtig antwortet."
+  compare_text: "Einen Lauf anpinnen, eine Einstellung ändern, neu starten, dann vergleichen."
   sheets_text: "Zum Nachlesen: die Steckbriefe zu Komponenten und Architekturen, wenn Sie sie brauchen."
 prepared:
   label_text: "Vorbereitete Frage"
@@ -691,18 +781,18 @@ prepared:
     follow_up_text: "Nachfrage"
 compare:
   title_text: "Läufe vergleichen"
-  hint_text: "Pinnen Sie einen Lauf im Tab Aufbauen, starten Sie die Kette erneut (andere Architektur, andere Einstellung) und lesen Sie dann die Unterschiede: Passagen, Antwort, Kosten. Keine geschriebene Zusammenfassung."
+  hint_text: "Pinnen Sie einen Lauf im Tab {tab:build}, starten Sie die Kette erneut (andere Architektur, andere Einstellung) und lesen Sie dann die Unterschiede: Passagen, Antwort, Kosten. Keine geschriebene Zusammenfassung."
   pin_text: "Diesen Lauf anpinnen"
   pin_wait_text: "Starten Sie die Kette: ein beendeter Lauf lässt sich anpinnen."
   unpin_text: "Lösen"
   pinned_status_text: "Angepinnt: {question}"
-  pinned_text: "Angepinnt"
-  current_text: "Aktuell"
-  empty_pin_text: "Kein Lauf angepinnt."
-  go_build_text: "Zu Aufbauen wechseln"
+  pinned_text: "Angepinnter Lauf"
+  current_text: "Letzter Lauf"
+  empty_pin_text: "Kein Lauf angepinnt: Pinnen Sie einen Lauf in {tab:build} an."
+  go_build_text: "Zu {tab:build} wechseln"
   empty_current_text: "Kein beendeter Lauf zum Vergleichen."
-  need_pin_text: "Pinnen Sie den aktuellen Lauf an (Tab Aufbauen) und starten Sie die Kette mit einer anderen Einstellung erneut."
-  need_current_text: "Starten Sie die Kette, um den aktuellen Lauf zu erhalten."
+  need_pin_text: "Pinnen Sie den letzten Lauf an (Tab {tab:build}) und starten Sie die Kette mit einer anderen Einstellung erneut."
+  need_current_text: "Starten Sie die Kette, um den letzten Lauf zu erhalten."
   other_question_text: "Die beiden Läufe haben nicht dieselbe Frage: der Unterschied kann daher stammen."
   at_text: "um {time}"
   search_text: "Suche"
@@ -729,6 +819,11 @@ compare:
   steps_differs_text: "Das Ergebnis weicht ab."
   steps_one_side_text: "Dieser Schritt existiert nur auf einer Seite."
   steps_last_text: "Letzter Schritt"
+  pinned_help_text: "Der Lauf, den Sie beiseitegelegt haben"
+  current_help_text: "Der neueste, gestartet in {tab:build}"
+  same_run_title_text: "Sie vergleichen einen Lauf mit sich selbst."
+  same_run_text: "Beide Spalten sind identisch. Ändern Sie eine Einstellung und starten Sie neu in {tab:build}"
+  takeaway_text: "Nur eine Einstellung auf einmal ändern: sonst weiß man nicht, was gewirkt hat."
 
 # V1.2 story 5 (CAP-17) : la fiche de chaque option de la compréhension de la requête, en cinq
 # blocs ; « bench_text » reste vide tant que le projet de banc ne publie rien.
@@ -883,7 +978,7 @@ sheets:
         url: "https://arxiv.org/html/2407.07871v1"
   vector_store.faiss:
     purpose_text: "Die Vektoren in einem FAISS-Index ablegen, der Vektorsuch-Bibliothek von Meta, mit exaktem Skalarprodukt auf normalisierten Vektoren (also dem Kosinus), auf die Festplatte geschrieben und wieder gelesen."
-    when_text: "Einsetzen, um zu sehen, was eine spezialisierte Bibliothek bringt, oder um Speicher und Latenz zu vergleichen. Vermeiden ohne das Extra « rag-alt »: FAISS ist nicht standardmäßig installiert, der Schritt nennt den auszuführenden Befehl."
+    when_text: "Einsetzen, um zu sehen, was eine spezialisierte Bibliothek bringt, oder um Speicher und Latenz zu vergleichen. Vermeiden ohne das Extra « rag-alt »: FAISS ist nicht standardmäßig installiert, der Schritt bietet dann « Installieren » an."
     cost_text: "Eine Abhängigkeit mehr, einmal importiert und im Speicher gehalten (HarnessLab kündigt die Kosten an); eine Indexdatei, die bei der Indexierung geschrieben wird. Der Index ist hier exakt: FAISS kann auch näherungsweise suchen, schneller und weniger genau, was die Werkstatt nicht tut."
     literature_text: "Die Rahmung stellt fest, dass die Vektordatenbank vor allem Latenz, Speicher und Kosten ändert, kaum die Qualität: teilweise gestützt. Die zitierten Studien messen näherungsweise Indizes, nicht den exakten Index der Werkstatt: Ihre Recall-Verluste finden sich hier nicht."
     bench_text: ""
@@ -896,7 +991,7 @@ sheets:
         url: "https://arxiv.org/html/2407.07871v1"
   vector_store.lancedb:
     purpose_text: "Die Vektoren in einer LanceDB-Tabelle ablegen, einer eingebetteten Vektordatenbank, auf der Festplatte angelegt und mit der Kosinus-Distanz abgefragt."
-    when_text: "Einsetzen, um eine vollständige Vektordatenbank (Tabelle, Spalten) statt einer bloßen Bibliothek zu sehen. Vermeiden ohne das Extra « rag-alt »: LanceDB ist nicht standardmäßig installiert, der Schritt nennt den auszuführenden Befehl."
+    when_text: "Einsetzen, um eine vollständige Vektordatenbank (Tabelle, Spalten) statt einer bloßen Bibliothek zu sehen. Vermeiden ohne das Extra « rag-alt »: LanceDB ist nicht standardmäßig installiert, der Schritt bietet dann « Installieren » an."
     cost_text: "Eine Abhängigkeit mehr, einmal importiert und im Speicher gehalten (HarnessLab kündigt die Kosten an); ein Tabellenordner, der bei der Indexierung geschrieben wird. Die Suche bleibt hier exakt: Es wird kein näherungsweiser Index gebaut."
     literature_text: "Die Rahmung stellt fest, dass die Vektordatenbank vor allem Latenz, Speicher und Kosten ändert, kaum die Qualität: teilweise gestützt. Die zitierten Studien betreffen näherungsweise Indizes (ANN-Recall, Filterung, Löschungen); hier ist die Suche exakt und die Reihenfolge dieselbe wie bei den anderen Optionen, bis auf Punktgleichstände und Rundungen."
     bench_text: ""
@@ -1032,7 +1127,7 @@ sheets:
   context.agent_loop:
     purpose_text: "Nichts indexieren: Das Modell durchsucht die Korpusdateien selbst, mit drei Werkzeugen (list_files, grep, read_file), auf die Arbeitskopie beschränkt, eine Aktion je Runde, bis ANSWER oder zur Obergrenze von sechs Runden. Was die Werkzeuge zurückgeben, wird der Kontext."
     when_text: "Zu verwenden bei einem volatilen Korpus, der sich oft ändert: nichts neu aufzubauen, ein hinzugefügtes Dokument wird ab der nächsten Anfrage gefunden. Zu vermeiden, wenn die Anfrage schnell oder günstig sein muss, und bei einem großen Korpus: Der Vorteil verschwindet bei 100 bis 1 000 Dokumenten. Ein kleines Modell befolgt das Protokoll vielleicht nicht: Die Schleife endet dann mit einer Warnung."
-    cost_text: "Kein Aufbau, keine Aktualisierung: kein Index. Jede Anfrage kostet mehrere Modellaufrufe (einer je Runde, der Prompt jedes Mal neu gelesen) und dann die Generierung: Die Zeit Anfrage zeigt es, zum Vergleich mit dem dichten RAG im Tab Läufe vergleichen."
+    cost_text: "Kein Aufbau, keine Aktualisierung: kein Index. Jede Anfrage kostet mehrere Modellaufrufe (einer je Runde, der Prompt jedes Mal neu gelesen) und dann die Generierung: Die Zeit Anfrage zeigt es, zum Vergleich mit dem dichten RAG im Tab {tab:compare}."
     literature_text: "Hypothese der Rahmung, teilweise gestützt: Die agentische Suche erreicht ein RAG, kostet aber mehr, 3,3-mal mehr Tokens (arXiv 2601.07711) und bis zu 107 s je Anfrage (arXiv 2610.05750); sie gewinnt bei einem volatilen Korpus, was nie getestet wurde. Die Messungen auf dem Ziel-PC stehen noch aus."
     bench_text: ""
     sources:
@@ -1064,7 +1159,7 @@ sheets:
       - label_text: "Adaptive-RAG: die Strategie nach der Komplexität der Frage wählen"
         url: "https://arxiv.org/pdf/2403.14403"
   router.cloud:
-    purpose_text: "Dieselbe Strategiewahl durch die Entscheidungs-API von OpenRouter: eine Frage „choice“, die ein Label, seine Wahrscheinlichkeiten und eine Konfidenz liefert. Standardmodell: Jev 1.14 (TypeSafe). Ohne den Schlüssel OPENROUTER_API_KEY ist die Option ausgegraut."
+    purpose_text: "Dieselbe Strategiewahl durch die Entscheidungs-API von OpenRouter: eine Frage „choice“, die ein Label, seine Wahrscheinlichkeiten und eine Konfidenz liefert. Standardmodell: Jev 1.14 (TypeSafe). Ohne einen OpenRouter-Schlüssel ist die Option ausgegraut."
     when_text: "Verwenden, um ein Entscheidungsmodell und einen lokalen Klassifikator bei derselben Wahl zu vergleichen. Vermeiden offline oder bei echten Dokumenten: Ein Cloud-Modell erhält nur den fiktiven Korpus Exemplia, und auf einer geänderten Arbeitskopie wird die Option abgelehnt."
     cost_text: "Nichts beim Aufbau oder bei der Aktualisierung. Ein API-Aufruf pro Frage, angekündigt 70 bis 500 ms, auf die Eingabe berechnet; die Ausgabe zählt zur Ausgabenobergrenze der Sitzung ([finops] max_session_usd)."
     literature_text: "Hypothese der Rahmung, teilweise gestützt: bescheidener Gewinn des Routings pro Anfrage, vor allem bei den Kosten (RAGRouter-Bench, Adaptive-RAG). Die Form „choice“ des Alpha-Endpunkts wurde vom Prüfstand nicht aufgerufen: Sie folgt der Dokumentation und ist noch zu prüfen."

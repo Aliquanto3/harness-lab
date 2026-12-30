@@ -20,8 +20,15 @@
 // until the rebuild, the dimensions, the rebuild's duration). The active embedding's card offers
 // « Reconstruire l'index » (`rebuild_index`, the existing `build_rag_index` intention) while its
 // index does not fit; the progress and « Arrêter » follow the session's `index_build` state.
+//
+// S20: a card says what the model is and what can be done; its name opens the shared drawer
+// (detail-drawer.js) with the rest. « Tout télécharger » (`download_all`) is the server's
+// queue: the page draws the `batch` of `/api/other_models` and the `download_batch` position of
+// `session_state`. The Décision card of OpenRouter takes its key (`set_provider_key`),
+// which stays in the masked field only while it is not saved, and is never shown.
 
 import { ready, t } from "/static/i18n.js";
+import { bindSummary, detailItemId, openDetail, refreshDetail } from "/static/detail-drawer.js";
 import { icon } from "/static/icons.js";
 import { setUnavailable } from "/static/reasons.js";
 
@@ -29,6 +36,8 @@ const TABS = { llm: "llm", "autres-modeles": "other" };
 const HASH_OF = { llm: "llm", other: "autres-modeles" };
 const ANNOUNCE_EVERY_MS = 10_000; // the progress, said politely, not at each tick
 const T = "diagnostic.other_models";
+const KEY_CARD = "decision:openrouter"; // S20: the card with the key field
+const KEY_PROVIDER = "openrouter";
 
 function tabFromHash() {
   const id = location.hash.replace(/^#/, "");
@@ -45,12 +54,16 @@ const view = {
   launching: false, // a « Télécharger » of this page is being sent
   activeKey: null, // the card whose download is in flight (error and stop lines go there)
   notices: new Map(), // card key → { text, error }
+  batchError: null, // S20: why « Tout télécharger » (or its « Arrêter ») was refused
   confirming: null, // J5: the key of the card whose « Rendre actif » waits for its confirmation
   rebuildKey: null, // J6: the card whose « Reconstruire l'index » runs (its failure goes there)
   cards: new Map(), // card key → { node, model, signature }
   groups: new Map(), // category id → { section, grid, title }
   lastAnnounce: 0,
   aimed: new URLSearchParams(location.search).get("cible"), // J7: the card a link points at
+  savingKey: false, // S20: the key is on its way
+  keyBox: null, // S20: its field, built once so that what is typed survives a redraw
+  batchSignature: null,
 };
 const els = {};
 
@@ -185,7 +198,8 @@ function build(root) {
   els.live = node("p", "visually-hidden");
   els.live.setAttribute("role", "status");
   els.live.setAttribute("aria-live", "polite");
-  root.replaceChildren(filters, els.empty, els.groups, els.undeclared, els.live);
+  els.batch = node("div", "om-batch");
+  root.replaceChildren(els.batch, filters, els.empty, els.groups, els.undeclared, els.live);
 }
 
 function segmented(parent, name, label, options = []) {
@@ -276,11 +290,13 @@ function apply() {
   drawCards();
   renderUndeclared(undeclared);
   applyFilters();
+  refreshOwnDetail();
   aimAtCard();
 }
 
 // J7: a link of a brick or of the RAG workshop (`?cible=<download target>`) opens the tab on
-// its card: scrolled to, focused (once), marked for the eye.
+// its card: scrolled to, marked for the eye, its detail open (once; S20). Called after the tab
+// is shown, since a change of tab closes the drawer.
 function aimAtCard() {
   if (!view.aimed) return;
   const card = [...view.cards.values()].find((c) => c.model.download_target === view.aimed);
@@ -288,53 +304,74 @@ function aimAtCard() {
   if (!card) return;
   card.aimed = true;
   card.node.classList.add("is-aimed");
-  card.node.tabIndex = -1;
   card.node.scrollIntoView({ block: "center" });
-  card.node.focus({ preventScroll: true });
+  const name = card.node.querySelector(".om-open");
+  name.focus({ preventScroll: true });
+  openCard(card.model.key, name);
+}
+
+// ---------- the drawer (S20) ----------
+
+function shownKeys() {
+  return [...els.groups.querySelectorAll(".om-card")].filter((li) => !li.hidden).map((li) => li.dataset.key);
+}
+
+function detailItems() {
+  return shownKeys().map((key) => {
+    const { model } = view.cards.get(key);
+    return {
+      id: `om:${key}`,
+      title: model.name_text,
+      summary: model.role_text,
+      content: () => detailBody(view.cards.get(key)),
+    };
+  });
+}
+
+function openCard(key, opener) {
+  openDetail(detailItems, shownKeys().indexOf(key), opener);
+}
+
+function refreshOwnDetail() {
+  if (detailItemId()?.startsWith("om:")) refreshDetail(detailItems);
 }
 
 function drawCards() {
   const stoppable = view.session?.stoppable === true;
   const locked = busy();
+  const failed = view.data?.batch?.summary?.failed_keys ?? [];
+  let drawn = false;
   for (const card of view.cards.values()) {
     const idle = view.session?.state === "idle";
     const confirming = view.confirming === card.model.key;
     const rebuilding = card.model.rebuild_index && view.session?.state === "index_build" ? view.session.reason_text ?? "" : null;
-    const signature = JSON.stringify([card.model, view.notices.get(card.model.key) ?? null, locked, stoppable, idle, confirming, rebuilding]);
+    const batchFailed = failed.includes(card.model.key);
+    const keyState = card.model.key === KEY_CARD ? [view.savingKey, view.session?.state] : null;
+    const signature = JSON.stringify([card.model, view.notices.get(card.model.key) ?? null, locked, stoppable, idle, confirming, rebuilding, batchFailed, keyState]);
     if (signature === card.signature) continue;
     card.signature = signature;
     drawCard(card, stoppable, locked);
+    drawn = true;
   }
+  drawBatch();
+  if (drawn) refreshOwnDetail();
   updateProgress(false);
 }
 
-function drawCard(card, stoppable, locked) {
-  const { model } = card;
-  const el = card.node;
-  const hadFocus = el.contains(document.activeElement);
-  el.className = `om-card is-${model.state}${model.hosting === "cloud" ? " is-cloud" : ""}`;
-  el.classList.toggle("is-aimed", card.aimed === true); // J7: kept through the redraws
-  el.dataset.state = model.state;
-  el.dataset.hosting = model.hosting;
-  el.dataset.category = model.category;
-
-  const head = node("div", "om-head");
-  head.append(node("h4", "om-name", model.name_text));
-  if (model.publisher_text) head.append(node("span", "om-publisher", model.publisher_text));
-
-  const used = node("p", "om-used", t(`${T}.cards.used_by`, { list: model.used_by.map((u) => u.label_text).join(" ; ") }));
-
+function factList(model, full) {
   const facts = node("ul", "om-facts");
   const fact = (text) => facts.append(node("li", "", text));
   fact(model.files_mb === null ? t(`${T}.cards.size_none`) : t(`${T}.cards.size`, { size: model.files_mb }));
-  if (model.hosting === "local") {
-    fact(
-      model.ram_mb === null
-        ? t(`${T}.cards.ram_none`)
-        : t(model.ram_source === "target" ? `${T}.cards.ram_target` : `${T}.cards.ram_indicative`, { ram: model.ram_mb })
-    );
+  if (full) {
+    if (model.hosting === "local") {
+      fact(
+        model.ram_mb === null
+          ? t(`${T}.cards.ram_none`)
+          : t(model.ram_source === "target" ? `${T}.cards.ram_target` : `${T}.cards.ram_indicative`, { ram: model.ram_mb })
+      );
+    }
+    fact(model.license ? t(`${T}.cards.license`, { license: model.license }) : t(`${T}.cards.license_none`));
   }
-  fact(model.license ? t(`${T}.cards.license`, { license: model.license }) : t(`${T}.cards.license_none`));
   const hosting = node("li", "om-hosting");
   if (model.hosting === "cloud") {
     hosting.append(icon("cloud"), t(`${T}.cards.hosting_cloud`, { provider: model.provider_text ?? "" }));
@@ -342,15 +379,22 @@ function drawCard(card, stoppable, locked) {
     hosting.append(icon("laptop"), t(`${T}.cards.hosting_local`));
   }
   facts.append(hosting);
+  return facts;
+}
 
+// The state, the actions and what is said about them: the same on the card and in its detail.
+function fillActions(el, card, stoppable, locked) {
+  const { model } = card;
   const foot = node("div", "om-foot");
   foot.append(node("span", "om-state", t(`${T}.cards.state.${model.state}`)));
+  const action = `om-action:${model.key}`; // « Télécharger » and « Arrêter » keep the focus
   let downloadButton = null;
   let reason = null;
   if (model.state === "downloading") {
     if (stoppable) {
       const stop = node("button", "button-secondary om-stop", t(`${T}.cards.stop`));
       stop.type = "button";
+      stop.dataset.focusKey = action;
       stop.setAttribute("aria-label", t(`${T}.cards.stop_named`, { name: model.name_text }));
       stop.addEventListener("click", () => stopDownload(model));
       foot.append(stop);
@@ -358,6 +402,7 @@ function drawCard(card, stoppable, locked) {
   } else if ((model.state === "to_download" || model.state === "unavailable") && model.download_target) {
     downloadButton = node("button", "button-primary om-download", t(`${T}.cards.download`));
     downloadButton.type = "button";
+    downloadButton.dataset.focusKey = action;
     downloadButton.setAttribute("aria-label", t(`${T}.cards.download_named`, { name: model.name_text }));
     downloadButton.addEventListener("click", () => startDownload(model));
     foot.append(downloadButton);
@@ -368,7 +413,7 @@ function drawCard(card, stoppable, locked) {
     reason = model.reason_text;
   }
 
-  el.replaceChildren(head, node("p", "om-role", model.role_text), used, facts, foot);
+  el.append(foot);
   if (model.state === "downloading") {
     const progress = node("p", "om-progress", progressText(model));
     progress.dataset.progress = "";
@@ -380,7 +425,10 @@ function drawCard(card, stoppable, locked) {
   if (reason) el.append(node("p", "om-reason", reason));
   if (model.activable) drawActivation(card, foot, el);
   if (model.rebuild_index) drawRebuild(model, foot, el, stoppable);
-  const notice = view.notices.get(model.key);
+  let notice = view.notices.get(model.key);
+  if (!notice && view.data.batch?.summary?.failed_keys.includes(model.key)) {
+    notice = { text: t(`${T}.cards.batch_failed`), error: true };
+  }
   if (notice) {
     const line = node("p", `om-notice${notice.error ? " is-error" : ""}`, notice.text);
     line.setAttribute("role", notice.error ? "alert" : "status");
@@ -393,17 +441,93 @@ function drawCard(card, stoppable, locked) {
   } else if (downloadButton && locked) {
     setUnavailable(downloadButton, t(`${T}.cards.busy`));
   }
-  // The focus stays in the card that had it: on « Arrêter » when there is one, else on its
-  // first button, else on the card itself until « Arrêter » comes (decision 8).
-  el.removeAttribute("tabindex");
-  if (hadFocus) {
-    const target = el.querySelector(".om-stop") ?? el.querySelector("button");
-    if (target) target.focus();
-    else {
-      el.tabIndex = -1;
-      el.focus();
-    }
+}
+
+function detailBody(card) {
+  const { model } = card;
+  const el = node("div", `om-detail is-${model.state}`);
+  // The role is the drawer's first line (`summary`).
+  if (model.publisher_text) el.append(node("p", "om-publisher", model.publisher_text));
+  el.append(node("p", "om-used", t(`${T}.cards.used_by`, { list: model.used_by.map((u) => u.label_text).join(" ; ") })));
+  el.append(factList(model, true));
+  fillActions(el, card, view.session?.stoppable === true, busy());
+  return el;
+}
+
+function drawCard(card, stoppable, locked) {
+  const { model } = card;
+  const el = card.node;
+  const active = el.contains(document.activeElement) ? document.activeElement : null;
+  const caret = active && typeof active.selectionStart === "number" ? [active.selectionStart, active.selectionEnd] : null;
+  el.className = `om-card is-${model.state}${model.hosting === "cloud" ? " is-cloud" : ""}`;
+  el.classList.toggle("is-aimed", card.aimed === true); // J7: kept through the redraws
+  el.dataset.state = model.state;
+  el.dataset.hosting = model.hosting;
+  el.dataset.category = model.category;
+
+  const head = node("div", "om-head");
+  const title = node("h4", "om-name");
+  const name = node("button", "om-open", model.name_text);
+  name.type = "button";
+  name.dataset.focusKey = `om:${model.key}`;
+  name.setAttribute("aria-haspopup", "dialog");
+  name.addEventListener("click", () => openCard(model.key, name));
+  bindSummary(name, model.role_text);
+  title.append(name);
+  head.append(title);
+  if (model.publisher_text) head.append(node("span", "om-publisher", model.publisher_text));
+
+  el.replaceChildren(head, factList(model, false));
+  fillActions(el, card, stoppable, locked);
+  if (model.key === KEY_CARD) el.append(keyField(model));
+  // The focus stays in the card that had it: on the same node when it is kept (the key's
+  // field) or is the name; else on « Arrêter », an action, the name (decision 8).
+  if (!active) return;
+  const target = el.contains(active)
+    ? active
+    : active.classList.contains("om-open")
+      ? name
+      : (el.querySelector(".om-stop") ?? el.querySelector(".om-foot button, .om-confirm button") ?? name);
+  target.focus({ preventScroll: true });
+  if (caret && target === active) target.setSelectionRange(...caret);
+}
+
+// S20: the key of OpenRouter's decision API, the same as the LLM tab's card.
+function keyField(model) {
+  if (!view.keyBox) {
+    const box = node("div", "om-key");
+    const label = node("label", "om-key-label", t("diagnostic.key.label", { provider: "OpenRouter" }));
+    label.htmlFor = "om-openrouter-key";
+    const input = node("input", "field-input");
+    input.id = "om-openrouter-key";
+    input.type = "password";
+    input.autocomplete = "off";
+    const save = node("button", "button-secondary om-key-save", t("diagnostic.key.save"));
+    save.type = "button";
+    save.addEventListener("click", () => saveKey());
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && save.getAttribute("aria-disabled") !== "true") saveKey();
+    });
+    const row = node("div", "om-key-row");
+    row.append(input, save);
+    const source = node("p", "om-help om-key-source");
+    box.append(label, row, source, node("p", "om-help", t(`${T}.cards.key_shared`)));
+    view.keyBox = { box, input, save, source };
   }
+  const { box, input, save, source } = view.keyBox;
+  // AD-20: the variable's name only; a key typed here comes first.
+  const env = model.key_env;
+  input.placeholder = env
+    ? t("diagnostic.key.from_env", { env })
+    : t(model.state === "available" ? "diagnostic.key.saved" : "diagnostic.key.placeholder");
+  source.hidden = !env;
+  source.textContent = env ? t("diagnostic.key.env_source", { env }) : "";
+  const state = view.session?.state;
+  // The server refuses outside `idle` (and the diagnostic): said before the click.
+  queueMicrotask(() =>
+    setUnavailable(save, view.savingKey ? t("diagnostic.key.saving") : state && !["idle", "diagnostic"].includes(state) ? t(`${T}.cards.make_active_not_idle`) : "")
+  );
+  return box;
 }
 
 // J5: « Rendre actif », then the consequence written before « Confirmer ».
@@ -501,7 +625,11 @@ function updateProgress(announce) {
   const line = card?.node.querySelector("[data-progress]");
   if (!line) return;
   const text = progressText(card.model);
-  if (line.textContent !== text) line.textContent = text;
+  const inDrawer = detailItemId() === `om:${card.model.key}` ? document.querySelector("#detail-drawer [data-progress]") : null;
+  const band = els.batch?.querySelector("[data-batch-progress]");
+  for (const other of [line, inDrawer, band]) {
+    if (other && other.textContent !== text) other.textContent = text;
+  }
   const now = Date.now();
   if (announce && els.live && text && now - view.lastAnnounce >= ANNOUNCE_EVERY_MS) {
     view.lastAnnounce = now;
@@ -535,6 +663,7 @@ function applyFilters() {
     group.section.hidden = ![...group.grid.children].some((li) => !li.hidden);
   }
   els.empty.hidden = shown > 0;
+  refreshOwnDetail();
   els.status.textContent = t(`${T}.filters.status`, { count: shown, total: view.data.models.length });
 }
 
@@ -578,6 +707,7 @@ async function send(path, body) {
 
 async function startDownload(model) {
   if (busy()) return;
+  view.batchError = null;
   view.launching = true;
   view.activeKey = model.key;
   view.notices.delete(model.key);
@@ -596,9 +726,109 @@ async function startDownload(model) {
 async function stopDownload(model) {
   const answer = await send("/api/intentions/stop", {});
   if (!answer.ok) {
-    view.notices.set(model.key, { text: answer.detail, error: true });
+    if (model) view.notices.set(model.key, { text: answer.detail, error: true });
+    else view.batchError = answer.detail;
     drawCards();
   }
+}
+
+// ---------- « Tout télécharger » (S20) ----------
+
+function drawBatch() {
+  const batch = view.data?.batch;
+  if (!view.built || !batch) return;
+  const running = view.session?.state === "download" && batch.progress;
+  const stoppable = view.session?.stoppable === true;
+  const signature = JSON.stringify([batch, view.batchError, Boolean(running), stoppable, busy()]);
+  if (signature === view.batchSignature) return;
+  view.batchSignature = signature;
+  const focused = els.batch.contains(document.activeElement) ? document.activeElement : null;
+  const parts = [];
+  if (running) {
+    const position = node("p", "om-batch-position", batch.progress.position_text);
+    position.setAttribute("role", "status");
+    const line = node("p", "om-progress", view.session.reason_text ?? "");
+    line.dataset.batchProgress = "";
+    parts.push(position, line);
+    if (stoppable) {
+      const stop = node("button", "button-secondary om-batch-stop", t(`${T}.cards.stop`));
+      stop.type = "button";
+      stop.setAttribute("aria-label", t(`${T}.cards.batch_stop_named`));
+      stop.addEventListener("click", () => stopDownload(null));
+      parts.push(stop);
+    }
+  } else {
+    if (batch.summary) {
+      const summary = node("p", `om-notice om-batch-summary${batch.summary.failed_keys.length ? " is-error" : ""}`, batch.summary.text);
+      summary.setAttribute("role", batch.summary.failed_keys.length ? "alert" : "status");
+      parts.push(summary);
+    }
+    if (batch.count) {
+      const all = node("button", "button-primary om-batch-start", t(`${T}.cards.batch_start`));
+      all.type = "button";
+      all.addEventListener("click", () => startAll());
+      parts.push(node("p", "om-batch-header", batch.header_text), all);
+    }
+  }
+  if (view.batchError) {
+    const error = node("p", "om-notice is-error", view.batchError);
+    error.setAttribute("role", "alert");
+    parts.push(error);
+  }
+  if (batch.excluded.length) {
+    // Folded, so that the cards stay in sight; kept open through the redraws.
+    const box = node("details", "om-batch-out");
+    box.open = els.batch.querySelector(".om-batch-out")?.open ?? false;
+    const list = node("ul", "om-batch-excluded");
+    for (const item of batch.excluded) {
+      list.append(node("li", "", t(`${T}.cards.batch_excluded_item`, { name: item.name_text, reason: item.reason_text })));
+    }
+    box.append(node("summary", "", t(`${T}.cards.batch_excluded`, { count: batch.excluded.length })), list);
+    parts.push(box);
+  }
+  els.batch.hidden = parts.length === 0;
+  els.batch.replaceChildren(...parts);
+  const button = els.batch.querySelector(".om-batch-start");
+  if (button && busy()) {
+    setUnavailable(button, t(`${T}.cards.busy`)); // as each card's « Télécharger »
+  }
+  if (focused) els.batch.querySelector(focused.tagName === "SUMMARY" ? "summary" : "button")?.focus();
+}
+
+async function startAll() {
+  if (busy()) return;
+  view.launching = true; // a second click sends nothing
+  view.batchError = null;
+  view.notices.clear();
+  drawCards();
+  const answer = await send("/api/intentions/download_all", {});
+  if (!answer.ok) view.batchError = answer.detail;
+  await refresh();
+  view.launching = false;
+  drawCards();
+}
+
+// ---------- the OpenRouter key (S20) ----------
+
+// The key goes out in this request and the field is empty before it does; no message repeats it.
+// Refused, it goes back to the masked field (its value only, never the markup), so that it need
+// not be typed again; saved, nothing of it stays in the page.
+async function saveKey() {
+  const { input } = view.keyBox;
+  const key = input.value.trim();
+  if (!key || view.savingKey) return;
+  input.value = "";
+  view.savingKey = true;
+  view.notices.delete(KEY_CARD);
+  drawCards();
+  const answer = await send("/api/intentions/set_provider_key", { provider: KEY_PROVIDER, key });
+  view.notices.set(KEY_CARD, { text: (answer.ok ? answer.message : answer.detail) ?? "", error: !answer.ok });
+  view.savingKey = false;
+  if (!answer.ok && !input.value) input.value = key;
+  await refresh();
+  drawCards();
+  // The LLM tab reads the provider's key and list again.
+  if (answer.ok) document.dispatchEvent(new CustomEvent("provider-key-saved", { detail: { provider: KEY_PROVIDER } }));
 }
 
 // ---------- the stream (relayed by the page) ----------
@@ -607,13 +837,15 @@ document.addEventListener("models-stream", (event) => {
   const { kind, payload, live } = event.detail;
   if (kind === "session_state") {
     const before = view.session?.state;
+    const position = view.session?.download_batch?.index;
     view.session = payload;
     // The download ended (here or elsewhere, tab open or not): no card is « in flight » now.
     if (before === "download" && payload.state !== "download" && !view.launching) view.activeKey = null;
     drawCards();
     updateProgress(true);
     // A download started or ended, here or elsewhere (the RAG workshop): the list is read again.
-    if (live && view.open && (payload.state === "download") !== (before === "download")) refresh();
+    // S20: « Tout télécharger » going to its next model too.
+    if (live && view.open && ((payload.state === "download") !== (before === "download") || payload.download_batch?.index !== position)) refresh();
     // J6: an index build ended: the active embedding's card is « Actif » without the button now.
     if (live && view.open && before === "index_build" && payload.state !== "index_build") {
       refresh();
@@ -629,7 +861,9 @@ document.addEventListener("models-stream", (event) => {
   }
   // A replayed line of the journal is no news; and a line goes on a card only while its download
   // runs (the failure and the stop are written before the session goes back to `idle`).
-  if (!live || !view.activeKey || !busy()) return;
+  // S20: during « Tout télécharger », a failure is said by the queue's outcome (`batch`), so that
+  // it cannot land on the next model's card.
+  if (!live || !view.activeKey || !busy() || view.session?.download_batch) return;
   if (kind === "harness_error") {
     // The cause may name a folder or an address: it stays in the event log (decision 10).
     const text = [payload.message_text, t(`${T}.cards.failed_detail`)].filter(Boolean).join(" ");

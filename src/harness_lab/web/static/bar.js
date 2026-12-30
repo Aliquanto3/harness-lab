@@ -817,6 +817,7 @@ function bind() {
   });
   for (const link of document.querySelectorAll(".bar-flyout-link[data-href]")) {
     link.addEventListener("click", () => {
+      closeAll(); // S27: a link to an address of the page already open does not reload it
       location.href = link.dataset.href;
     });
   }

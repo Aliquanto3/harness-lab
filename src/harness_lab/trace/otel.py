@@ -40,7 +40,6 @@ from typing import Any
 
 import httpx
 
-from harness_lab import extras
 from harness_lab.messages import Message
 from harness_lab.net.factory import create_client
 from harness_lab.net.guard import NetworkBlocked
@@ -56,7 +55,6 @@ AGENT = "harness-lab"
 TRACES_PATH = "/v1/traces"
 # The stages that search the corpus: GenAI `retrieval` spans.
 RETRIEVAL_KINDS = frozenset({"vector_search", "lexical_search"})
-INSTALL_COMMAND = extras.install_command("otel")  # B5b: shown to the installer only
 _MODULES = ("opentelemetry.sdk.trace", "opentelemetry.exporter.otlp.proto.common")
 
 
@@ -74,7 +72,7 @@ def missing() -> Message | None:
         except ModuleNotFoundError:
             found = False
         if not found:
-            return Message("rag_lab.otel.missing", command=INSTALL_COMMAND)
+            return Message("rag_lab.otel.missing", extra="otel")
     return None
 
 
@@ -253,7 +251,8 @@ def encode_turn(
     `ExportTraceServiceRequest` and its number of spans: the turn (`invoke_agent`), under it
     a `chat` span per model call and an `execute_tool` span per tool call. `model`: its `id`
     and `provider` (`llama_cpp` when unset). `capture_content`: the opt-in texts (the
-    message, the answer, a call's text, a tool's arguments and result); off, none leave.
+    message and the MCP resources joined to it, the answer, a call's text, a tool's arguments
+    and result); off, none leave.
     Raises `ExportFailed` without the extra."""
     if (why := missing()) is not None:
         raise ExportFailed(why)
@@ -333,7 +332,16 @@ def encode_turn(
 
     if capture_content:
         if started.payload.get("message"):
-            root_attrs["gen_ai.input.messages"] = _messages("user", started.payload["message"])
+            # S34: the resources joined to the message, as the first call received them.
+            rendered = next((e for e in events if e.kind == "context_rendered"), None)
+            joined = [
+                s["text"]
+                for s in (rendered.payload.get("segments", []) if rendered else [])
+                if s["kind"] == "mcp_resource"
+            ]
+            root_attrs["gen_ai.input.messages"] = _messages(
+                "user", "\n\n".join([*joined, started.payload["message"]])
+            )
         if answer or last_text:
             root_attrs["gen_ai.output.messages"] = _messages("assistant", answer or last_text)
     start = _ns(started.ts) or fallback

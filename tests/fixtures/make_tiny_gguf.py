@@ -9,6 +9,9 @@ token pieces and generate a few tokens.
 The file is committed; to write it again (the `gguf` package is not a project dependency):
 
     uv run --with gguf python tests/fixtures/make_tiny_gguf.py
+
+`--layers` writes S11's instead, `src/harness_lab/models/layer_probe.gguf` (shipped: the check
+of the layer readings runs on it before the witness is touched).
 """
 
 from __future__ import annotations
@@ -17,7 +20,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from gguf import GGUFWriter, TokenType
+from gguf import GGMLQuantizationType, GGUFWriter, TokenType, quants
 
 N_EMBD, N_FF, N_HEAD, N_CTX = 32, 64, 4, 256
 SPECIAL = ["<|im_start|>", "<|im_end|>"]
@@ -85,6 +88,60 @@ def main(path: Path, architecture: str = "llama") -> None:
     writer.close()
 
 
+def layers(path: Path, seed: int = 42) -> None:
+    """S11: a `granite` of three layers in Q8_0, its four scales different from 1. Its weights
+    are strong: an output above 50 % makes the check at one point worth something (with weak
+    ones, a wrong reading passes)."""
+    rng = np.random.default_rng(seed)
+    tokens = byte_tokens() + ["on"] + SPECIAL
+    writer = GGUFWriter(str(path), "granite")
+    writer.add_name("layer-probe")
+    writer.add_context_length(N_CTX)
+    writer.add_embedding_length(N_EMBD)
+    writer.add_block_count(3)
+    writer.add_feed_forward_length(N_FF)
+    writer.add_head_count(N_HEAD)
+    writer.add_head_count_kv(N_HEAD)
+    writer.add_layer_norm_rms_eps(1e-5)
+    writer.add_rope_dimension_count(N_EMBD // N_HEAD)
+    writer.add_embedding_scale(3.0)
+    writer.add_residual_scale(0.6)
+    writer.add_attention_scale(0.4)
+    writer.add_logit_scale(0.4)
+    writer.add_tokenizer_model("gpt2")
+    writer.add_tokenizer_pre("default")
+    writer.add_token_list(tokens)
+    writer.add_token_types([TokenType.NORMAL] * 257 + [TokenType.CONTROL] * len(SPECIAL))
+    writer.add_token_merges(["o n"])
+    writer.add_eos_token_id(len(tokens) - 1)
+    writer.add_add_bos_token(False)
+
+    def weights(name: str, rows: int, columns: int, strength: float) -> None:
+        values = (rng.standard_normal((rows, columns)) * strength).astype(np.float32)
+        kind = GGMLQuantizationType.Q8_0
+        writer.add_tensor(f"{name}.weight", quants.quantize(values, kind), raw_dtype=kind)
+
+    norm = (1 + 0.3 * rng.standard_normal(N_EMBD)).astype(np.float32)
+    weights("token_embd", len(tokens), N_EMBD, 0.7)
+    writer.add_tensor("output_norm.weight", norm)
+    for n in range(3):
+        writer.add_tensor(f"blk.{n}.attn_norm.weight", np.ones(N_EMBD, np.float32))
+        for name in ("attn_q", "attn_k", "attn_v", "attn_output"):
+            weights(f"blk.{n}.{name}", N_EMBD, N_EMBD, 0.4)
+        writer.add_tensor(f"blk.{n}.ffn_norm.weight", np.ones(N_EMBD, np.float32))
+        weights(f"blk.{n}.ffn_gate", N_FF, N_EMBD, 0.4)
+        weights(f"blk.{n}.ffn_up", N_FF, N_EMBD, 0.4)
+        weights(f"blk.{n}.ffn_down", N_EMBD, N_FF, 0.4)
+    writer.write_header_to_file()
+    writer.write_kv_data_to_file()
+    writer.write_tensors_to_file()
+    writer.close()
+
+
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--layers"]:
+        shipped = Path(__file__).parents[2] / "src/harness_lab/models/layer_probe.gguf"
+        layers(Path(sys.argv[2]) if len(sys.argv) > 2 else shipped)
+        raise SystemExit
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).with_name("tiny-llama.gguf")
     main(out, *(sys.argv[2:3]))

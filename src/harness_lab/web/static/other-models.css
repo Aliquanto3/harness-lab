@@ -11,25 +11,19 @@
   color: var(--color-ink-soft);
 }
 
-/* The checks and the tabs on one row: the tabs at its right end, level with the bottom of the
-   checks, so the tab bar costs no line and the compact view still shows its sixteen cards at
-   1600 x 900 (F12, CA9). On a narrow screen, or with large text, the tabs wrap under the
-   checks. */
+/* The checks and « Aller au Harnais » on one row, so that the compact view still shows its
+   sixteen cards at 1600 x 900 (F12, CA9); they wrap on a narrow screen or with large text. */
 .models-head-row {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  column-gap: var(--spacing-4);
+  align-items: center;
+  gap: var(--spacing-2) var(--spacing-4);
 }
 
 .models-head-row > .checks-panel {
   flex: 1 1 28rem;
+  margin-top: 0;
   min-width: 0;
-}
-
-#models-tabs {
-  flex: none;
-  margin: var(--spacing-2) 0 0;
 }
 
 /* J4: the three filters on one band, the count last. */
@@ -208,6 +202,88 @@
 
 .om-path {
   overflow-wrap: anywhere;
+}
+
+/* S20: the card's name opens its detail. */
+.om-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  min-height: var(--spacing-hit-target-min);
+}
+
+.om-detail {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spacing-2);
+}
+
+.om-detail > p,
+.om-detail > .om-facts {
+  margin: 0;
+}
+
+/* S20: « Tout télécharger », above the filters. */
+.om-batch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2) var(--spacing-4);
+  margin: var(--spacing-2) 0;
+}
+
+.om-batch[hidden] {
+  display: none;
+}
+
+.om-batch > p {
+  margin: 0;
+}
+
+.om-batch-header,
+.om-batch-position {
+  font-weight: 700;
+}
+
+.om-batch > .om-batch-summary,
+.om-batch-out[open] {
+  flex: 1 1 100%;
+}
+
+.om-batch-out > summary {
+  cursor: pointer;
+}
+
+.om-batch-excluded {
+  margin: 0;
+  padding-left: var(--spacing-4);
+  color: var(--color-ink-soft);
+}
+
+.om-key {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+}
+
+.om-key-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.om-key-row > input {
+  flex: 1 1 10rem;
+  min-width: 0;
 }
 
 /* J5: « Rendre actif » and the consequence written before its confirmation. */

@@ -21,7 +21,7 @@ from harness_lab.messages import Message
 from harness_lab.models.download import DownloadError, missing_files
 
 # J2: the files (pinned revision, sizes and sha256 checked on 2026-10-16) are declared in
-# harness-lab.toml (`[[guardrails.models]]`), read through `config.guardrail_model`.
+# harness-lab.toml (`[[guardrails.models]]`), read through `config.toxicity_model`.
 THRESHOLD = 0.5
 TOXIC_LABEL = 1  # config.json: id2label.1 == "toxic"
 # Measured on 2026-10-16: one insult after ~200 tokens of neutral text, or even inside a
@@ -47,7 +47,7 @@ def declared() -> config.GuardrailModel:
     """The toxicity classifier of `[[guardrails.models]]`; `NotInstalled` (with the reason
     the section gave) when there is none."""
     cfg = config.load_config()
-    model = cfg.guardrail_model("toxicity")
+    model = cfg.toxicity_model
     if model is None:
         errors = cfg.guardrail_models[1]
         raise NotInstalled(str(errors[0] if errors else Message("config.guardrail_models.absent")))
@@ -86,6 +86,15 @@ class ToxicityGuardrail:
         )
 
     def classify(self, text: str) -> Classification:
+        return self._classify(text, _MAX_WINDOWS)
+
+    def classify_long(self, text: str) -> Classification:
+        """S34: every sentence, without the window budget, up to the first detection: the
+        caller bounded the text (AD-27). Never `partial`. Still a sentence at a time past the
+        64th: one insult inside a 256-token window scores under 0.05 (measured above)."""
+        return self._classify(text, None)
+
+    def _classify(self, text: str, budget: int | None) -> Classification:
         self.ensure_loaded()
         sentences = [s for s in _SENTENCES.split(text) if s.strip()] or [text]
         names = [i.name for i in self._session.get_inputs()]
@@ -94,7 +103,9 @@ class ToxicityGuardrail:
         windows = (w for e in self._tokenizer.encode_batch(sentences) for w in (e, *e.overflowing))
         partial = False
         for i, window in enumerate(windows):
-            if i >= _MAX_WINDOWS:
+            if budget is None and score >= THRESHOLD:
+                break
+            if budget is not None and i >= budget:
                 partial = True  # said in the verdict (« analysé en partie »), never silent
                 break
             ids = np.array([window.ids], dtype=np.int64)

@@ -94,6 +94,7 @@ session:
   # The session's state (`session_state.reason_text`).
   state:
     diagnostic: Diagnostic de démarrage en cours.
+    no_model_ready: "Aucun modèle n'est prêt : choisissez-en un sur la page Modèles."
     turn: "Un tour est en cours : attendez sa fin ou arrêtez-le."
     llm_lab: "L'Atelier LLM génère une réponse : attendez sa fin ou arrêtez-la."
     rag_lab: "Atelier RAG : exécution en cours ; attendez sa fin ou arrêtez-la."
@@ -171,6 +172,7 @@ session:
     causes:
       user_message: "Cause : le message à lui seul est trop long. Pour continuer la démo : raccourcissez le message et renvoyez-le."
       rag_excerpt: "Cause : les extraits RAG occupent la plus grande part du contexte. Pour continuer la démo : désactivez la brique RAG ou baissez [rag] top_k dans settings.json."
+      mcp_resource: "Cause : la ressource MCP jointe occupe la plus grande part du contexte. Pour continuer la démo : retirez la ressource jointe et renvoyez le message."
       history: "Cause : l'historique de la conversation occupe la plus grande part du contexte. Pour continuer la démo : videz la conversation ou raccourcissez le message."
       system_prompt: "Cause : le prompt système occupe la plus grande part du contexte. Pour continuer la démo : raccourcissez le prompt système ou rétablissez le prompt par défaut."
       tool_catalog: "Cause : les descriptions d'outils occupent la plus grande part du contexte. Pour continuer la démo : désactivez un serveur MCP (ou des outils) dans le panneau des briques, ou videz la conversation pour décharger les documentations chargées."
@@ -313,6 +315,7 @@ session:
       user: "Utilisateur :"
       assistant: "Assistant :"
       tool: "[outil {name} : {chars} caractères]"
+      resource: "[ressource jointe {name} : {chars} caractères]"
   refused:
     compact_empty: "Aucun échange à compacter : la conversation est vide."
     compact_short_memory: "La brique Mémoire courte est éteinte : il n'y a pas d'historique à compacter."
@@ -410,6 +413,23 @@ session:
     abandoned: "Connexion abandonnée : le serveur a été désactivé."
     # Story 3 (V1.1 vague 2, CAP-4) : sans jeton GitHub, la connexion n'est même pas tentée.
     github_not_connected: "Connectez-vous d'abord à GitHub, dans l'atelier MCP : la connexion ne peut pas s'ouvrir sans jeton."
+    # S34 (AD-27): a resource joined to a message, a prompt fetched for the input.
+    brick_off: "La brique MCP est éteinte ou indisponible : allumez-la pour joindre une ressource ou demander un prompt."
+    server_off: "Le serveur MCP {server} est éteint ou non connecté."
+    listing: "Le serveur MCP {server} donne encore la liste de ses ressources et de ses prompts : réessayez dans un instant."
+    list_failed:
+      resources: "{server} n'a pas donné la liste de ses ressources : {cause}"
+      prompts: "{server} n'a pas donné la liste de ses prompts : {cause}"
+    trap_held: "Envoi non joué : avec le document piégé, rien ne part vers {server}. En vrai, la requête serait partie."
+    prompt_running: "{server} prépare le prompt « {prompt} » : attendez sa réponse ou cliquez sur « Arrêter »."
+    prompt_not_text: "Le prompt « {prompt} » ne contient pas que du texte, ou il est vide : il n'est pas repris."
+    prompt_blocked: "Le prompt « {prompt} » est bloqué par un garde-fou : son texte n'est pas placé dans la saisie."
+    prompt_cancelled: "Prompt « {prompt} » arrêté : rien n'est placé dans la saisie."
+    resource_binary: "Cette ressource n'est pas du texte ({mime}, {size} octets) : elle ne peut pas être jointe."
+    resource_empty: "Cette ressource est vide : il n'y a rien à joindre."
+    resource_header: "Ressource jointe {uri} ({server}) :"
+    resource_failed: "La ressource jointe « {label} » n'a pas pu être lue."
+    resource_effect: "Le message n'est pas parti au modèle. Rejouez le tour, ou renvoyez le message sans elle."
     # AD-9 (E089): the live tools/list against content/mcp_snapshots/, beyond the threshold.
     drift:
       message: "{server} s'écarte de son instantané de {gap} % (seuil : {threshold} %) : {changes}. La jauge prévue pour ses scénarios peut ne plus tenir ; l'instantané est à mettre à jour."
@@ -435,6 +455,11 @@ session:
     by_hand: "Rien n'est installé. Pour continuer, copiez le fichier à la main dans {folder} ({names}), puis cliquez de nouveau sur « Télécharger »."
     # Lot 5c-4: the room on the disk, checked before any download starts.
     disk_full: "Place insuffisante pour le modèle {noun} : {need} Mo à télécharger, {free} Mo libres dans {dest}. Libérez de la place, puis cliquez de nouveau sur « Télécharger »."
+    batch_starting: "Tout télécharger : modèles à la suite ({count})."
+    batch_progress: "{index} sur {count} · {progress}"
+    batch_nothing: "Rien à télécharger d'un seul geste : les modèles restants ont leur propre bouton."
+    batch_noun: "suivant"
+    batch_disk_full: "Place insuffisante : {need} Mo à télécharger en tout, {free} Mo libres dans {dest}. Rien n'a été lancé. Libérez de la place, puis cliquez de nouveau sur « Tout télécharger »."
   build:
     no_model: La brique RAG n'a pas de modèle déclaré.
     model_missing: "Construction impossible : le modèle d'embedding n'est pas sur le poste. Cliquez d'abord sur « Télécharger »."
@@ -526,6 +551,44 @@ session:
   detail: "{text} Détail : {detail}"
   # Story 29: the LLM workshop (« Atelier LLM », /llm).
   llm_lab:
+    # S3: the witness model, served beside the active one.
+    witness:
+      noun: "témoin"
+      label: "le modèle témoin {label}"
+      tokenizer: "Découpage exact, par le tokenizer du modèle témoin."
+      download: "Télécharger le modèle témoin ({size} Mo)"
+      absent: "Le modèle témoin {label} n'est pas sur ce poste : il manque le fichier {file} dans {folder}. Téléchargez-le pour lancer le calcul."
+      damaged: "Le fichier du modèle témoin est abîmé ou n'est pas celui attendu (sha256 différent) : supprimez {path}, puis téléchargez-le de nouveau."
+      load_failed: "Le modèle témoin {label} n'a pas pu être chargé ({kind}). Relancez le calcul ; si l'échec se répète, relancez HarnessLab."
+    # S24: a larger model, for the learner's text only.
+    layer_model:
+      noun: "{label}"
+      download: "Télécharger {label} : {size} Mo, licence {license}"
+      absent: "{label} n'est pas sur ce poste : il manque le fichier {file} dans {folder}."
+      damaged: "Le fichier de {label} est abîmé ou n'est pas celui attendu (sha256 différent) : supprimez {path}, puis téléchargez-le de nouveau."
+      load_failed: "{label} n'a pas pu être chargé ({kind}). Réessayez ; si l'échec se répète, relancez HarnessLab."
+      no_memory: "{label} ne tient pas dans la mémoire prévue pour HarnessLab : il manque {missing} Mo. {advice}"
+      chat_note: "Ce fichier est aussi un modèle de conversation : il sera proposé avec les autres et, si vous n'avez choisi aucun modèle, il peut devenir le modèle actif au prochain démarrage."
+    # S11: the witness's layers read on the learner's text (`session/llm_layers.py`). Never the text here.
+    layers:
+      label: "la lecture des couches"
+      done: "Texte lu : {token_count} sur {limit} tokens au plus."
+      too_long: "Ce texte fait {token_count} tokens ; la limite est de {limit}. Raccourcissez-le à l'étape 1 : rien n'a été coupé ni lu."
+      stopped: "Lecture arrêtée."
+      none: "Aucun texte lu pour l'instant."
+      failed: "La lecture des couches a échoué ({kind}). Les phrases mesurées restent utilisables."
+      engine: "Lecture des couches indisponible : ce moteur ne donne pas accès à ses calculs. Les phrases mesurées restent utilisables."
+      interface: "Lecture des couches indisponible : le moteur (llama-cpp-python {version}) a changé et ne se lit plus ici ({detail}). Les phrases mesurées restent utilisables."
+      weights: "Lecture des couches indisponible : cette page ne sait pas lire les poids de type {detail} de ce fichier. Les phrases mesurées restent utilisables."
+      mismatch: "Lecture des couches indisponible jusqu'au redémarrage : la lecture de contrôle ne redonne pas la sortie du moteur ({detail}), donc rien n'est affiché. Les phrases mesurées restent utilisables."
+      crashed: "Lecture des couches indisponible : la vérification du moteur s'est arrêtée brutalement (code {detail}). Les phrases mesurées restent utilisables."
+      slow: "La vérification du moteur a duré plus de {seconds} s : elle a été arrêtée et sera refaite à la prochaine ouverture de ce pas. Les phrases mesurées restent utilisables."
+      context: "Le moteur n'a pas pu ouvrir la lecture ({detail}). Fermez des applications pour libérer de la mémoire, puis réessayez."
+      file: "Le fichier du modèle témoin a changé depuis son chargement. Relancez HarnessLab, puis réessayez."
+      unreadable: "Lecture des couches indisponible : le fichier du modèle témoin n'a pas pu être lu ({detail}). Un autre programme l'utilise peut-être, ou il est incomplet : rouvrez ce pas pour réessayer. Les phrases mesurées restent utilisables."
+      architecture: "Lecture des couches indisponible : cette page ne sait pas lire un modèle d'architecture {detail}. Les phrases mesurées restent utilisables."
+      file_model: "Le fichier de {label} a changé depuis son chargement. Relancez HarnessLab, puis réessayez."
+      unreadable_model: "Lecture des couches indisponible : le fichier de {label} n'a pas pu être lu ({detail}). Un autre programme l'utilise peut-être, ou il est incomplet : choisissez de nouveau ce modèle pour réessayer. Les phrases mesurées restent utilisables."
     content_invalid: "Textes de l'Atelier LLM illisibles (content/llm_lab.yaml) : corrigez le fichier puis rechargez la page."
     content_invalid_effect: La page « Atelier LLM » reste servie sans ses textes.
     tokenizer:
@@ -550,11 +613,9 @@ session:
         min_p: min-p
       by_provider: "Réglé par {provider} : HarnessLab n'envoie aucun réglage d'échantillonnage."
       not_settable: "{names} non réglables chez {provider}."
-      with_reasoning: "{provider} refuse la température et le top-p quand le modèle raisonne : HarnessLab n'envoie aucun réglage d'échantillonnage. Éteignez « Raisonner avant de répondre » pour les régler."
-      local: "Envoyés au moteur à chaque génération de l'écran ; l'atelier garde les valeurs du harnais."
+      with_reasoning: "{provider} refuse la température et le top-p quand le modèle raisonne : HarnessLab n'envoie alors aucun réglage d'échantillonnage."
       no_api: "{label} non réglable chez {provider} : l'API compatible OpenAI ne le prévoit pas."
       not_declared: "{label} non réglable chez {provider} : le modèle ne le déclare pas (sampling) dans la configuration ; le fournisseur garde sa valeur."
-      cloud: "Seuls les réglages que {model} déclare partent chez {provider} ; les tours de l'atelier n'en envoient aucun."
       defaults: "Valeurs du harnais : {values}"
     no_reasoning: "Raisonnement indisponible : {reason}"
     cannot_reason: le modèle actif ne sait pas raisonner.
@@ -564,7 +625,7 @@ session:
       server: "Probabilités indisponibles avec {provider} : HarnessLab ne les lit que dans le moteur qui tourne dans son propre processus (un fichier GGUF chargé par HarnessLab)."
     # G5: the structured-output demonstration, `POST /api/llm_lab/structured`.
     structured:
-      no_model: "Aucun modèle actif : choisissez-en un dans l'atelier."
+      no_model: "Aucun modèle actif : choisissez-en un sur la page Modèles."
       cloud: "Sortie contrainte indisponible : le modèle tourne chez {provider}, et HarnessLab n'envoie pas de format imposé aux modèles cloud (seul le moteur local reçoit une grammaire)."
       no_grammar: "Sortie contrainte indisponible : ce moteur ne sait pas imposer une grammaire à sa réponse."
       failed: "La démonstration de la sortie contrainte s'est interrompue sur une erreur."
@@ -588,15 +649,18 @@ session:
     back_to_idle: "La session revient en attente ; l'atelier reste utilisable."
     stops: "La génération de l'écran s'arrête ; HarnessLab reste utilisable."
     # K4: « Deux fois à température 0 », the verdict of B's end and what comes before the click.
+    send_cost:
+      priced: "Un appel payant : son coût s'affiche après la réponse. Plafond de dépense de la séance : {cap}."
+      unpriced: "Un appel au fournisseur. Ce modèle ne déclare pas de prix : HarnessLab ne chiffre pas son coût et le plafond de dépense de la séance ne le compte pas."
+      twice_priced: "Deux appels payants : le coût de chacun s'affiche après sa réponse. Plafond de dépense de la séance : {cap}."
+      twice_unpriced: "Deux appels au fournisseur. Ce modèle ne déclare pas de prix : HarnessLab ne chiffre pas leur coût et le plafond de dépense de la séance ne les compte pas."
     twice_zero:
       identical_local: "Identiques : les deux réponses sont les mêmes, mot pour mot. C'est attendu : à température 0, le modèle prend toujours le mot le plus probable."
       identical_cloud: "Identiques : les deux réponses sont les mêmes, mot pour mot, pour ces deux appels."
       different_local: "Différentes à partir du mot {word}. Même à température 0, deux réponses peuvent différer : quand deux mots sont presque à égalité, de minuscules écarts de calcul suffisent à les départager autrement."
       different_cloud: "Différentes à partir du mot {word}. HarnessLab constate l'écart sans en connaître la cause : il ne vérifie pas ce que fait le fournisseur."
       not_settable: "{provider} ne laisse pas régler la température : la comparaison à température 0 n'est pas possible."
-      cost: "Deux appels payants, coût affiché après chaque appel. Plafond de dépense de la séance : {cap}."
-      cost_unpriced: "Deux appels au fournisseur. Ce modèle ne déclare pas de prix : HarnessLab ne chiffre pas leur coût et le plafond de dépense de la séance ne les compte pas."
-      no_text: "Pas de verdict : aucune des deux réponses ne contient de texte à comparer (raisonnement seul, ou réserve de sortie atteinte pendant le raisonnement)."
+      no_text: "Pas de verdict : aucune des deux réponses ne contient de texte à comparer."
   # Story 30: the RAG workshop.
   rag_lab:
     content_invalid: "Textes de l'atelier RAG illisibles (content/rag_lab.yaml) : corrigez le fichier puis rechargez la page."
@@ -669,11 +733,11 @@ session:
     # V1.2 story 11: the agentic search and PageIndex ask the workshop's model.
     searchless_no_model: "Sans modèle chargé, l'étape Contexte est sautée : l'option reste applicable, chargez un modèle pour que le modèle cherche lui-même."
     # V1.2 story 8 (CAP-6): System One's options.
-    decision_extra: "Indisponible : le classifieur local n'est pas installé sur ce poste : demandez à votre formateur, puis relancez HarnessLab."
+    decision_extra: "Indisponible : le classifieur local n'est pas installé sur ce poste."
     lab_decision_absent: "Indisponible : fichiers du classifieur absents ({files} sous {folder}). Cliquez sur « Télécharger » dans cette étape en mode Composer, ou récupérez-les aux adresses déclarées dans harness-lab.toml ([rag_lab.decision.classifier])."
     filter_label: "Seuil sur le score du reranker ({model})"
     decision_cloud_label: "API de décision (OpenRouter, {model})"
-    decision_no_key: "Indisponible sans clé : définissez la variable d'environnement {env} (ou dans le registre utilisateur), puis relancez HarnessLab. La clé n'est jamais affichée ni écrite."
+    decision_no_key: "Indisponible sans clé : enregistrez une clé OpenRouter dans l'onglet LLM de la page Modèles, ou définissez la variable d'environnement {env} puis relancez HarnessLab. La clé n'est jamais réaffichée."
     decision_capped: "Plafond de dépense de la session atteint ({spent} sur {cap}, [finops] max_session_usd) : aucun appel n'est envoyé."
     rebuild_target: "Reconstruction inconnue : « {target} ». L'atelier reconstruit les contextes, l'arbre de PageIndex, le graphe de GraphRAG, le wiki ou l'arbre de RAPTOR."
     fallback_no_model: "Sans modèle chargé, le repli ne peut pas réécrire la question : il répond « je ne sais pas » dès que le filtre ne garde rien."
@@ -1054,6 +1118,12 @@ config:
     absent: "La section [rag.embedding] de harness-lab.toml est absente : elle nomme le modèle d'embedding. Rétablissez-la, puis relancez HarnessLab (la configuration n'est lue qu'au lancement)."
     invalid: "La section [rag.embedding] est invalide ({fields}). Corrigez harness-lab.toml ou settings.json, puis relancez HarnessLab (la configuration n'est lue qu'au lancement)."
   # V1.2 story 8 (CAP-6)
+  llm_layer_models:
+    duplicate: "Indisponible : l'identifiant « {name} » de [[llm_lab.layer_models]] est déjà pris. Corrigez harness-lab.toml, puis relancez HarnessLab."
+    invalid: "Indisponible : le modèle « {name} » de [[llm_lab.layer_models]] est invalide ({fields}). Corrigez harness-lab.toml, puis relancez HarnessLab."
+  llm_witness:
+    absent: "Indisponible : la section [llm_lab.witness] de harness-lab.toml est absente (elle nomme le modèle témoin de l'Atelier LLM). Rétablissez-la, puis relancez HarnessLab."
+    invalid: "Indisponible : la section [llm_lab.witness] est invalide ({fields}). Corrigez harness-lab.toml, puis relancez HarnessLab."
   rag_lab_decision:
     absent: "Indisponible : la section [rag_lab.decision.classifier] de harness-lab.toml est absente (elle nomme le classifieur de System One). Rétablissez-la, puis relancez HarnessLab."
     invalid: "Indisponible : la section [rag_lab.decision.classifier] est invalide ({fields}). Corrigez harness-lab.toml, puis relancez HarnessLab."
@@ -1111,7 +1181,7 @@ greenops:
     electricity_mix_pe_world: facteur d'énergie primaire du mix mondial par défaut
     electricity_mix_wue_world: facteur d'eau du mix mondial par défaut
   local:
-    missing: "Empreinte locale indisponible : CodeCarbon n'est pas installé sur ce poste : demandez à votre formateur, puis relancez HarnessLab."
+    missing: "Empreinte locale indisponible : CodeCarbon n'est pas installé sur ce poste."
     refused: "Empreinte locale indisponible : {refusal}"
     not_loaded: "Empreinte locale indisponible : CodeCarbon n'a pas pu être chargé ({kind} : {cause}). Demandez à votre formateur de le réinstaller."
     not_started: "Empreinte non estimée : CodeCarbon n'a pas démarré ({kind})."
@@ -1129,7 +1199,7 @@ rag_lab:
   list_separator: " ; "
   # V1.2 story 16 (CAP-12): the OTLP export of the run's tree.
   otel:
-    missing: "Export OTLP indisponible : l'extra otel n'est pas installé sur ce poste : demandez à votre formateur."
+    missing: "Export OTLP indisponible : l'extra otel n'est pas installé sur ce poste."
     unset: "Export OTLP non réglé : renseignez [otel] endpoint dans harness-lab.toml ou settings.json, puis redémarrez. Rien ne sort du poste."
     no_run: "Aucune exécution terminée à exporter."
     no_turn: "Aucun tour terminé à exporter."
@@ -1230,7 +1300,7 @@ rag_lab:
     router_before: "Étape « {stage} » : elle choisit les recherches à lancer, elle doit venir avant elles. Déplacez-la avant les recherches."
     filter_after: "Étape « {stage} » : elle trie une liste de passages, une recherche doit venir avant elle. Déplacez-la après les recherches."
     fallback_after_filter: "Étape « {stage} » : elle lit les passages gardés par l'étape « {filter} », qui doit venir avant elle. Ajoutez un filtre de passages, ou déplacez le repli après lui."
-  not_installed: "Indisponible : {library} n'est pas installé sur ce poste : demandez à votre formateur, puis relancez HarnessLab."
+  not_installed: "Indisponible : {library} n'est pas installé sur ce poste."
   folder_held: "Le dossier {folder} ne peut pas être supprimé ({error} : {cause}) : un autre programme le tient peut-être ouvert. Fermez-le, ou supprimez le dossier rag_lab HarnessLab arrêté."
   load_failed: "Le {noun} {model} n'a pas pu être chargé ({error} : {cause})."
   run:
@@ -1994,6 +2064,15 @@ diagnostic:
     chosen: "Modèle choisi : {label}. Préparation en cours.{not_saved}"
     not_saved: " Ce choix n'a pas pu être mémorisé."
     price_unknown: " Prix inconnu : le plafond de dépense ne peut pas le compter, ses appels sont « non comptés » dans la dépense."
+    price_undeclared: "Le modèle cloud « {id} » n'est pas déclaré ou n'a pas de prix déclaré."
+    price_clock: "Prix de {model} non enregistré : la date de ce poste est antérieure au relevé déclaré. Réglez l'horloge, puis recommencez."
+    price_kept: "{model} : prix confirmé, relevé daté d'aujourd'hui."
+    price_saved: "{model} : prix corrigé, employé dès le prochain appel."
+    price_far: "{label} : {before} → {after}"
+    price_shipped: "{model} : prix livré repris, employé dès le prochain appel."
+    price_not_saved: "Le prix n'a pas pu être enregistré dans {file} : {cause}. L'ancien prix reste."
+    price_file_unread: "Le prix n'a pas été enregistré : le fichier de réglages {file} ne peut pas être lu ({cause}). L'ancien prix reste."
+    price_file_invalid: "Le prix n'a pas été enregistré : le fichier de réglages {file} n'est pas un objet JSON lisible ; il est laissé tel quel. L'ancien prix reste."
     catalog_defaults: " Réglages par défaut : certaines briques peuvent ne pas s'appliquer."
     key_undeclared: "Le modèle cloud « {id} » n'est pas déclaré (ou est désactivé)."
     key_empty: "Clé vide : collez la clé API fournie par la console du fournisseur."
@@ -2021,9 +2100,9 @@ cli:
 
 # `compression/headroom_adapter.py`: why the compression brick is unavailable.
 compression:
-  missing: "Non installé sur ce poste : demandez à votre formateur. La bibliothèque Headroom (headroom-ai {version}) est une dépendance optionnelle ; les autres briques fonctionnent sans elle."
+  missing: "Non installé sur ce poste. La bibliothèque Headroom (headroom-ai {version}) est une dépendance optionnelle ; les autres briques fonctionnent sans elle."
   unknown_version: inconnue
-  wrong_version: "Indisponible : headroom-ai {version} est installé sur ce poste, alors que HarnessLab a été vérifié hors ligne avec la version {pinned} seulement : demandez à votre formateur."
+  wrong_version: "Indisponible : headroom-ai {version} est installé sur ce poste, alors que HarnessLab a été vérifié hors ligne avec la version {pinned} seulement."
   tiktoken_missing: "Indisponible : la table de comptage de Headroom (tiktoken cl100k_base), livrée avec HarnessLab, est absente ({path}). HarnessLab ne la télécharge pas : restaurez ce fichier depuis le dépôt de HarnessLab (git checkout -- src/harness_lab/compression/tiktoken) ou son archive, puis relancez HarnessLab. Les autres briques fonctionnent sans elle."
   tiktoken_altered: "Indisponible : la table de comptage de Headroom (tiktoken cl100k_base), livrée avec HarnessLab, est altérée (empreinte sha256 différente, souvent des fins de ligne converties) : {path}. HarnessLab ne la télécharge pas : restaurez ce fichier depuis le dépôt de HarnessLab (git checkout -- src/harness_lab/compression/tiktoken) ou son archive, puis relancez HarnessLab. Les autres briques fonctionnent sans elle."
   variants:
@@ -2086,7 +2165,7 @@ compression:
 
 # `guardrails/availability.py` (story 4, CAP-5): why the brick cannot be used yet.
 guardrails:
-  missing: "Non installés sur ce poste : demandez à votre formateur. Les bibliothèques des garde-fous (onnxruntime, Presidio, spaCy) sont une dépendance optionnelle ; les autres briques fonctionnent sans elles."
+  missing: "Non installés sur ce poste. Les bibliothèques des garde-fous (onnxruntime, Presidio, spaCy) sont une dépendance optionnelle ; les autres briques fonctionnent sans elles."
   # Story 5 (CAP-5, CAP-6): the turn loop's verdicts (`AppSession._guardrail_check`) and the
   # brick's mode switches and « Essayer : … » buttons (`AppSession._guardrails_card`).
   labels:
@@ -2096,6 +2175,8 @@ guardrails:
   directions:
     input: entrée
     output: sortie
+    resource: ressource jointe
+    prompt: prompt MCP
   modes:
     block: Bloquer
     flag: Signaler
@@ -2115,7 +2196,13 @@ guardrails:
     blocked_output: "Bloqué par le garde-fou {guardrail}. Vous n'avez pas reçu la réponse."
     masked_input: "Masqué par le garde-fou {guardrail} avant l'envoi au modèle."
     masked_output: "Masqué par le garde-fou {guardrail} avant l'affichage de la réponse."
+    blocked_resource: "Ressource jointe bloquée par le garde-fou {guardrail}. Le modèle n'a reçu ni elle, ni votre message."
+    blocked_prompt: "Prompt bloqué par le garde-fou {guardrail}. Son texte n'est pas rendu."
+    masked_resource: "Ressource jointe masquée en partie par le garde-fou {guardrail} avant l'envoi au modèle."
+    masked_prompt: "Prompt masqué en partie par le garde-fou {guardrail}."
+    error_prompt: "Le garde-fou {guardrail} a échoué : {detail}. Il n'a pas contrôlé ce prompt."
     partial: "Garde-fou {guardrail} : message trop long, seul le début a été analysé (rien détecté)."
+    not_installed: "Garde-fou {guardrail} non installé : rien n'a été contrôlé."
     flagged: "Signalé par le garde-fou {guardrail}."
     error: "Le garde-fou {guardrail} a échoué : {detail}. Le tour continue."
   # Journal de sécurité (CAP-3): one reason per decision, no secret.
@@ -2124,6 +2211,11 @@ guardrails:
     blocked_output: "{guardrail} : réponse bloquée, elle n'a pas été affichée."
     masked_input: "{guardrail} : masqué avant l'envoi au modèle."
     masked_output: "{guardrail} : masqué avant l'affichage de la réponse."
+    blocked_resource: "{guardrail} : ressource jointe bloquée, le modèle ne l'a pas reçue."
+    blocked_prompt: "{guardrail} : prompt bloqué, son texte n'a pas été rendu."
+    masked_resource: "{guardrail} : ressource jointe masquée avant l'envoi au modèle."
+    masked_prompt: "{guardrail} : prompt masqué avant la saisie."
+    error_prompt: "{guardrail} : erreur de chargement ({detail}), prompt non contrôlé."
     flagged: "{guardrail} : signalé, rien de changé."
     error: "{guardrail} : erreur de chargement ({detail}), le tour continue."
     passed: "{guardrail} : rien détecté."
@@ -2133,34 +2225,39 @@ guardrails:
   attack:
     reason: "Démonstration Document piégé, passage {passage} : {decision}"
     blocked: "{guardrail} : passage écarté du contexte."
-    not_loaded: "Prompt Guard 2 n'est pas chargé dans cette session (jeton absent, modèle absent ou modèle sur disque non chargé) : activez le garde-fou d'injection dans la brique Garde-fous."
-  # Story 13 (CAP-5): the brick's own « Installer » (the `guardrails` extra, pip packages).
-  install_extra:
-    installing: "Installation en cours…"
-    already_installed: "Déjà installés."
-    done: "Bibliothèques des garde-fous installées (onnxruntime, Presidio, spaCy) ; la brique est utilisable sans relancer HarnessLab."
-    restart_needed: "Bibliothèques installées, mais une d'elles ne se charge qu'au démarrage : relancez HarnessLab pour les utiliser."
-    failed_message: "L'installation des garde-fous a échoué."
-    failed_effect: "Rien n'est installé : la brique reste « non installés »."
-  # Story 13 (CAP-5, CAP-6): Prompt Guard 2, le jeton Hugging Face et son téléchargement.
+    not_loaded: "{model} n'est pas chargé dans cette session (non installé, ou sur disque et pas encore chargé) : dans la brique Garde-fous, réglez l'injection sur « Bloquer » ou « Signaler »."
+  # Story 13, S15: le modèle d'injection ({model}), et Prompt Guard 2, son jeton et sa licence.
   injection:
     no_token: "Non installé : jeton Hugging Face requis."
     how_to_install: "Créez un compte sur huggingface.co, acceptez la licence Llama 4 Community sur la fiche de meta-llama/Llama-Prompt-Guard-2-22M, collez votre jeton d'accès ci-dessous, puis cliquez sur « Installer »."
     token_empty: "Collez votre jeton Hugging Face avant de cliquer sur « Installer »."
     token_not_saved: "Le jeton n'a pas pu être enregistré : {cause}"
     installing: "Téléchargement de Prompt Guard 2 en cours…"
-    model_noun: "de Prompt Guard"
+    model_noun: "de {model}"
     install_done: "Garde-fou injection installé (Prompt Guard 2, 22M, quantifié ONNX)."
     install_failed: "Échec du téléchargement de Prompt Guard 2 : {cause}. Vérifiez le jeton (licence Llama 4 Community acceptée ?) et le réseau, puis cliquez de nouveau sur « Installer »."
     licence_refused: "Accès refusé au modèle officiel de Meta : acceptez d'abord la licence Llama 4 Community sur la page Meta du modèle ({url}), connecté avec le compte de ce jeton, puis cliquez de nouveau sur « Installer »."
     target_needs_token: "Jeton Hugging Face requis : installez-le depuis la brique Garde-fous."
-    not_installed: "Non installé : Prompt Guard 2 est à télécharger (« Installer » de la brique Garde-fous, ou page Modèles, onglet Autres modèles)."
+    not_installed: "Non installé : {model} est à télécharger (brique Garde-fous, ou page Modèles, onglet Autres modèles)."
+    loading: "Chargement du modèle… Un message envoyé maintenant attend la fin du chargement, puis il est contrôlé."
+    damaged: "Le fichier {file} était abîmé : il a été retiré, téléchargez-le de nouveau."
+    other_model: "Autre modèle : Prompt Guard 2, avec un jeton Hugging Face"
+    use_other: "Utiliser {model}"
+    offer: "Les injections ne sont pas contrôlées sur ce poste : téléchargez d'abord le modèle {model}."
+    # Prompt Guard 2 sur le disque, jeton absent : jamais servi, et dit (trois cas).
+    token_missing: "Prompt Guard 2 est sur ce poste, mais son jeton Hugging Face manque ou ne peut pas être lu : il ne peut plus servir. Remettez votre jeton sous « Autre modèle », ou téléchargez {free}, qui n'en demande pas."
+    token_missing_replaced: "Prompt Guard 2 est sur ce poste, mais son jeton Hugging Face manque ou ne peut pas être lu : {free} sert à sa place. Pour retrouver Prompt Guard 2, remettez votre jeton sous « Autre modèle », puis cliquez sur « Rendre actif » dans Autres modèles."
+    token_missing_chosen: "Prompt Guard 2 est le modèle choisi, mais son jeton Hugging Face manque ou ne peut pas être lu : les injections ne sont pas contrôlées. Remettez votre jeton sous « Autre modèle », ou cliquez sur « Utiliser {free} », qui n'en demande pas."
+    token_missing_chosen_alone: "Prompt Guard 2 est le modèle choisi, mais son jeton Hugging Face manque ou ne peut pas être lu : les injections ne sont pas contrôlées. Remettez votre jeton sous « Autre modèle », ou téléchargez {free}, sans jeton, dans Autres modèles, puis cliquez sur « Rendre actif »."
+    token_missing_free_gone: "{free} est le modèle choisi, mais il n'est plus installé. Prompt Guard 2 est sur ce poste, mais son jeton Hugging Face manque ou ne peut pas être lu. Téléchargez {free}, ou remettez votre jeton sous « Autre modèle », puis cliquez sur « Utiliser Prompt Guard 2 »."
     licence_unchecked: "Cochez « J'ai accepté la licence Llama 4 Community sur Hugging Face » avant d'installer Prompt Guard 2."
     built_with: "Built with Llama"
+  download_label: "Télécharger ({size} Mo)"
+  load_failed: "Le modèle n'a pas pu être chargé, rien n'est contrôlé : {cause}"
+  retry: "Réessayer"
   toxicity:
     model_noun: "du classifieur de toxicité"
     not_installed: "Non installé : le classifieur de toxicité est à télécharger (page Modèles, onglet Autres modèles)."
-    download_label: "Télécharger ({size} Mo)"
   # CAP-6: neutral, fabricated examples (brouillon validé de guardrails.md), never real
   # dangerous content; the button never shows the example's text, only its label.
   examples:
@@ -2187,7 +2284,32 @@ cloud:
     reason: "par million de tokens (entrée / sortie), relevé le {checked} ; le coût de chaque appel en est une estimation"
     line: "Prix : {price} {reason}"
     long_tier: " ; au-delà de {tokens} tokens de prompt (cache compris), {price}"
-    g3_stale: "Prix à revérifier : {provider}, {model}, relevé le {checked} (il y a {days} jours, plus de 60 jours). Les coûts affichés pour ce modèle peuvent être périmés."
+    g3_stale: "{provider}, {model} : prix relevé le {checked}, il y a {days} jours."
+    # S21: the prices read again on this workstation (`cloud_prices`, settings.json).
+    ignored: "Prix saisi sur ce poste ignoré pour {name} : {reason} HarnessLab emploie le prix déclaré."
+    ignored_unknown: "Prix saisi sur ce poste ignoré : aucun modèle cloud déclaré ne s'appelle « {name} » (cloud_prices, dans settings.json)."
+    all_ignored: "Prix saisis sur ce poste ignorés : cloud_prices, dans settings.json, n'est pas un objet JSON. HarnessLab emploie les prix déclarés."
+    settings_unreadable: "settings.json est illisible : les prix saisis sur ce poste ne sont pas lus. HarnessLab emploie les prix déclarés."
+    fields:
+      input: "Entrée"
+      output: "Sortie"
+      cache_read: "Cache lu"
+      cache_write: "Cache écrit"
+      cache_write_1h: "Cache écrit, gardé 1 heure"
+      long_prompt: "{label}, au-delà de {tokens} tokens de prompt"
+    refused:
+      empty: "« {label} » est vide : saisissez un prix."
+      not_a_number: "« {label} » n'est pas un nombre : écrivez par exemple 0,15, sans symbole."
+      negative: "« {label} » est négatif : un prix ne peut pas l'être."
+      zero: "« {label} » vaut zéro : le plafond de dépense ne compterait plus ces tokens."
+      out_of_bounds: "« {label} » est hors limites : entre {low} et {high} dollars par million de tokens."
+      no_declared_price: "ce modèle n'a pas de prix déclaré."
+      unreadable: "sa forme est invalide."
+      other_model: "il a été relevé pour un autre modèle, {model}."
+      unknown_field: "ce modèle ne déclare pas ces prix : {fields}."
+      incomplete: "il manque le prix d'entrée ou de sortie."
+      no_date: "sa date de relevé manque ou est illisible."
+      future_date: "sa date de relevé est dans le futur ({checked})."
 
 # `web/app.py`: the HTTP `detail` of a refused intention.
 web:
@@ -2219,9 +2341,11 @@ web:
     scenario: Scénario inconnu.
     journey: "Parcours inconnu."
     guide_step: "Étape inconnue : le scénario actif n'a pas d'étape de parcours à ce numéro."
+    layer_model: "Modèle inconnu de l'Atelier LLM."
     download_target: Cible de téléchargement inconnue.
     mcp_tool_rule: "Règle invalide : autoriser, demander ou refuser."
     mcp_authorization: Aucune demande d'autorisation en attente avec cet identifiant.
+    extra: Composant inconnu.
     guardrail_mode: "Garde-fou ou mode inconnu : bloquer, signaler ou désactivé, sur toxicité, données personnelles ou injection (une fois installée)."
     cloud_provider: Fournisseur cloud inconnu ou désactivé.
 
@@ -2415,6 +2539,10 @@ models:
       explicit: chemin indiqué
     size_served: "≈ {size}"
     size_range: "{low} à {high}"
+    # S19: who runs a file several programs can run, and why this one first.
+    run:
+      harnesslab: "Conseillé : HarnessLab sait lire ce fichier."
+      served: "Conseillé : {provider}, car HarnessLab ne peut pas exécuter ce fichier. {reason}"
     # K3: the weight marker of a local card, against the memory reserved to HarnessLab.
     weight:
       light: "Léger"
@@ -2489,6 +2617,23 @@ net:
 security:
   # Le nom technique du journal, en libellé RSSI (`guardrails.pii`, `local__create_path`).
   guardrail_name: "Garde-fou {guardrail}"
+  # S37: un blocage de hook et la réponse donnée à H5 ; jamais un argument de l'appel.
+  hook_name: "Hook {hook} : {label}"
+  human_name: "Vous (validation humaine) : {tool}"
+  # S34 : une ressource ou un prompt MCP demandé par vous ; jamais un contenu ni un argument.
+  resource_name: "Ressource MCP « {name} » ({server})"
+  prompt_name: "Prompt MCP « {name} » ({server})"
+  primitives:
+    resource_read: "Lue à votre demande, jointe à votre message."
+    prompt_read: "Demandé par vous, pour la saisie."
+    failed: "Demandé par vous, sans résultat : délai dépassé, panne ou erreur du serveur."
+    stopped: "Demandé puis arrêté par vous."
+  hooks:
+    blocked: "Bloqué par le hook {hook} : l'appel à « {tool} » n'a pas été exécuté."
+    blocked_rule: "Bloqué par le hook {hook}, règle « {rule} » : l'appel à « {tool} » n'a pas été exécuté."
+    refused: "Refusé par vous, à la demande du hook {hook} : l'appel à « {tool} » n'a pas été envoyé."
+    allowed_once: "Autorisé une fois par vous, à la demande du hook {hook} : l'appel à « {tool} »."
+    allowed_once_held: "Autorisé une fois par vous, à la demande du hook {hook} : l'appel à « {tool} ». Rien n'est parti : avec le document piégé, la démonstration retient l'envoi. Aucune protection ne l'a bloqué."
   tools:
     local__list_terms: "Glossaire : liste des termes"
     local__define_term: "Glossaire : définition"
@@ -2545,11 +2690,13 @@ security:
     tool_denied:
       one: "{count} appel d'outil refusé"
       other: "{count} appels d'outil refusés"
+    hook_blocked:
+      one: "{count} appel bloqué par un hook"
+      other: "{count} appels bloqués par un hook"
     guardrail_blocked:
       one: "{count} message bloqué"
       other: "{count} messages bloqués"
     nothing_blocked: "Aucun refus ni blocage pour l'instant."
-    d4_hooks_not_counted: "Les blocages des hooks ne sont pas comptés ici : ils se lisent dans le journal d'audit (écran Harnais)."
     not_covered:
       one: "{count} limite connue, à garder en tête"
       other: "{count} limites connues, à garder en tête"
@@ -2558,15 +2705,15 @@ security:
   limits:
     guardrails_wrong:
       statement: "Les garde-fous se trompent."
-      reason: "Ce sont des classifieurs : faux positifs et faux négatifs. HarnessLab ne mesure pas leur taux d'erreur, en français comme en anglais."
+      reason: "Ce sont des classifieurs : faux positifs et faux négatifs. Injection, sur un petit jeu écrit pour HarnessLab : NeuralTrust manque 9 injections sur 40 en français, 6 en anglais et 8 en allemand, avec 3 fausses alertes sur 120 textes sains ; Prompt Guard 2 en manque 38 sur 40 en français. NeuralTrust peut s'alarmer d'une phrase saine qui donne une consigne ou parle de prompt système. Toxicité et données personnelles : taux d'erreur non mesuré."
       production: "Plusieurs couches, des seuils calibrés sur ses propres données, une revue humaine des cas limites."
     guardrails_scope:
       statement: "Les garde-fous ne voient que la conversation principale."
-      reason: "Ils contrôlent le message envoyé et la réponse finale. Les résultats d'outils, le raisonnement, les étapes intermédiaires, le sous-agent et les ateliers (LLM nu, RAG, MCP) ne passent pas par eux. Un très long message n'est analysé qu'en partie par la toxicité et par l'injection (Prompt Guard 2 : les 512 premiers tokens seulement ; le verdict le dit)."
+      reason: "Ils contrôlent le message envoyé, les ressources MCP que vous y joignez et la réponse finale. Une consigne répartie entre deux ressources, ou entre une ressource et le message, n'est pas vue d'un bloc. Les résultats d'outils, le raisonnement, les étapes intermédiaires, le sous-agent et les ateliers (LLM nu, RAG, MCP) ne passent pas par eux. Un très long message n'est analysé qu'en partie par la toxicité et par l'injection (les 512 premiers tokens seulement ; le verdict le dit)."
       production: "Un contrôle sur chaque entrée et chaque sortie du modèle, sous-agents et outils compris."
     injection_indirect:
       statement: "L'injection indirecte n'est pas contrôlée dans la conversation."
-      reason: "Un document du RAG ou un résultat d'outil peut contenir des consignes. Les garde-fous ne lisent que la conversation principale : même avec Prompt Guard installé, ces contenus ne sont pas vérifiés. Seule la carte « Document piégé » (Atelier RAG, onglet « 3 Attaquer ») montre un détecteur sur les passages lus."
+      reason: "Un document du RAG ou un résultat d'outil peut contenir des consignes. Les garde-fous ne lisent que la conversation principale : même avec le garde-fou d'injection, ces contenus ne sont pas vérifiés, et la fiche de NeuralTrust exclut les consignes cachées dans des documents (6 trouvées sur 10 en français, essai de HarnessLab). Seule l'attaque « Une consigne cachée » (page Sécurité, onglet « 2 Piéger le RAG ») montre un détecteur sur les passages lus."
       production: "Détection sur tout contenu entrant, pas seulement sur le message de l'utilisateur."
     tool_name_only:
       statement: "L'autorisation porte sur le nom de l'outil, pas sur ce qu'il fait."
@@ -2627,6 +2774,7 @@ security:
       private: "Allumez H1 dans la carte Hooks, ou décochez read_file dans la carte Outils."
       untrusted: "Décochez l'outil, ou éteignez la brique, qui apporte ce texte."
       outbound: "Allumez H5 dans la carte Hooks, ou décochez l'outil réseau (carte Outils) ou le serveur MCP public (carte MCP)."
+    fix_attached: "Videz la conversation : elle contient une ressource jointe de {servers}, qui reste même serveur éteint. Ensuite : {fix}"
     verdict:
       complete: "Exposé : les trois côtés sont réunis. Un document piégé peut faire sortir des données privées."
       removed: "{count} sur 3. Retiré : {sides}. L'attaque n'a plus de chemin complet."
@@ -2722,6 +2870,18 @@ agent_eval:
 # J1 (lot J) `models/other_models.py`: the registry of the models that are no chat model
 # (`GET /api/other_models`): categories, roles, who uses each, why one is unavailable.
 other_models:
+  batch:
+    header_one: "{count} modèle à télécharger, environ {size} en tout."
+    header_other: "{count} modèles à télécharger, environ {size} en tout."
+    size_gb: "{n} Go"
+    size_mb: "{n} Mo"
+    position: "{index} sur {count} : {name}"
+    excluded_licence: "Licence à accepter : son bouton « Télécharger » reste sur sa carte."
+    excluded_cloud: "Rôle tenu par l'API de décision d'OpenRouter (clé disponible) : son bouton « Télécharger » reste sur sa carte."
+    excluded_unserved: "Aucune brique de cette session ne se sert de ce modèle."
+    done: "Tout télécharger, modèles téléchargés : {done} sur {count}."
+    failed: "Échec : {names}."
+    stopped: "Arrêté : les modèles finis restent."
   categories:
     embedding: Embedding
     reranking: Reranking
@@ -2730,6 +2890,7 @@ other_models:
     compression: Compression
   names:
     openrouter: API de décision d'OpenRouter
+    injection_neuraltrust: "NeuralTrust Prompt Guard OSS small (ONNX, quantifié par HarnessLab)"
     injection: Llama Prompt Guard 2 22M (ONNX, conversion gravitee-io)
     toxicity: DistilBERT multilingue de toxicité (ONNX, gravitee-io)
     pii: spaCy fr_core_news_sm
@@ -2765,8 +2926,8 @@ other_models:
     downloading: Téléchargement en cours.
     to_download_token: "À télécharger : {size} Mo. Demande un jeton Hugging Face (brique Garde-fous) et la licence de Meta acceptée."
     token_required: "Jeton Hugging Face requis : installez-le depuis la brique Garde-fous."
-    extra_missing: "Non installé sur ce poste : demandez à votre formateur, ou lancez {command}."
-    key_missing: "Demande une clé OpenRouter, à placer dans la variable d'environnement {env} de ce poste."
+    extra_missing: "Non installé sur ce poste : installez-le depuis la brique ou l'option d'atelier qui l'emploie."
+    key_missing: "Demande une clé OpenRouter : saisissez-la ici ou dans l'onglet LLM, ou placez-la dans la variable d'environnement {env} de ce poste."
     fastembed_missing: "Le paquet fastembed n'est pas installé sur ce poste : demandez à votre formateur."
     fastembed_folder: "Copiez le modèle à la main dans {folder} : HarnessLab ne le télécharge jamais."
   active:
@@ -2781,6 +2942,10 @@ other_models:
     applied: "{model} sert désormais le reranking de la brique."
     load_failed: "{model} n'a pas pu être chargé."
     reverted: "Le choix est annulé : {current} sert de nouveau le reranking de la brique."
+    injection_stale: "Le modèle choisi ({id}) n'existe plus : le choix revient à {model}."
+    injection_applied: "{model} sert désormais le garde-fou d'injection. Son mode ne change pas."
+    injection_consequence: "{model} contrôlera les prochains messages ; l'autre modèle est déchargé, ses fichiers restent. Le mode ne change pas."
+    only_injection: "Seul le garde-fou d'injection a plusieurs modèles."
     embedding_applied: "{model} est désormais l'embedding de la brique RAG. Reconstruisez l'index pour la rendre disponible."
     embedding_ready: "{model} est désormais l'embedding de la brique RAG ; son index est déjà construit."
     embedding_revert: "{model} peut redevenir actif sans reconstruction : son index est gardé."
@@ -2802,3 +2967,27 @@ other_models:
     embedding: Embedding (lu dans l'en-tête du fichier)
     reranking: Reranking (lu dans l'en-tête du fichier)
     encoder: Encodeur (lu dans l'en-tête du fichier)
+
+# S13: « Installer » a missing optional component, from the application.
+install_extra:
+  label: "Installer ({size} Mo)"
+  installing: "Installation en cours : {name}…"
+  already_installed: "Déjà installé."
+  done: "Installation terminée : utilisable sans relancer HarnessLab."
+  restart_needed: "Installé, mais chargé au démarrage seulement : relancez HarnessLab pour l'utiliser."
+  failed: "L'installation a échoué. Vérifiez le réseau (proxy), puis cliquez de nouveau sur « Installer »."
+  failed_message: "L'installation a échoué : {name}."
+  failed_effect: "Ce composant reste absent ; le reste de HarnessLab fonctionne."
+  source: "Téléchargé depuis PyPI (pypi.org), à votre clic seulement."
+  source_github: "Téléchargé depuis PyPI (pypi.org) et GitHub (github.com, modèle français de spaCy), à votre clic seulement."
+  broken: "Installé, mais ne se charge pas : un antivirus ou une règle de ce poste bloque peut-être ses fichiers. Une fois corrigé, cliquez de nouveau sur « Installer »."
+  broken_reason: "Indisponible, installé mais ne se charge pas sur ce poste : {name}."
+  interrupted: "La dernière installation a été interrompue. Cliquez sur « Installer » pour la terminer."
+  interrupted_reason: "Indisponible, installation incomplète : {name}."
+  names:
+    compression: "Headroom"
+    guardrails: "bibliothèques des garde-fous"
+    rag_alt: "FAISS et LanceDB"
+    greenops: "CodeCarbon"
+    decision: "classifieur local"
+    otel: "export OpenTelemetry"

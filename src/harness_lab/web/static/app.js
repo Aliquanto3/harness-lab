@@ -19,15 +19,16 @@ import { createStage } from "./stage.js";
 import { trifectaView } from "./trifecta.js"; // E1
 import { feedBar } from "./bar.js";
 import { announceFloating, closeWhenOtherOpens, focusablesIn, trapTab } from "./floating.js"; // D3 (K-08, K-09)
+import { bindSummary, detailItemId, onDetailChange, openDetail, refreshDetail } from "./detail-drawer.js"; // S16, S17
 import { askPrediction, forgetAnswers, forgetPredictions, loadQuiz, openQuiz, predictionFor, questionsOf, recapNode } from "./quiz.js"; // H3 (I-04, I-05)
 import { initToolbar } from "./toolbar.js"; // D3 (I-16): the bottom bar, a real toolbar
-import { installDetails } from "./install-hint.js"; // B5b
+import { installParts, installing } from "./install-hint.js"; // S13
 import { otherModelsLink } from "./other-models-link.js"; // J7
 import { describedBy, isUnavailable, markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
 // Recette du 02/10: the final answer's Markdown, rendered in the Vue humain only.
 import { renderMarkdown } from "./markdown.js";
-// J7 review: the trace component of the toxicity classifier's download (`guardrail:<id>`).
-const TOXICITY_COMPONENT = "guardrails.toxicity";
+// J7 review, S15: the trace components of the guardrails' downloads (`guardrail:<id>`).
+const GUARDRAIL_COMPONENTS = ["guardrails.toxicity", "guardrails.injection"];
 // Lot 2 (2026-10-04): the shared diagram's primitives (blocks, halo, wires, layer).
 import { block as diagramBlock, light, marker, svgEl, wire, wireLayer } from "./diagram.js";
 // Lot 4 (2026-10-04, AD-28): the panes' mechanics, shared with /mcp (the projection mode is
@@ -38,6 +39,8 @@ import { closeWindowPanel, createWindowPicker, handleWindowState, renderWindowPi
 import { canMakeCase, openCaseForm } from "./agent-case-form.js";
 import { caseBadge, sessionStateChanged } from "./agent-eval.js"; // V1.5 story 4
 import { permissionParts } from "./permissions.js"; // P5: the permission table of the Hooks card
+import { closeAsk, fillField, focusField, initField, setFieldReady, setFieldText } from "./composer-field.js"; // S35
+import { attachmentLabels, attachmentsToSend, initMcpAttach, messageSent, syncMcpAttach } from "./mcp-attach.js"; // S35
 
 const PANES = ["bricks", "human", "ctx", "orch", "schema"];
 const PANE_LABELS = section("main.pane_titles");
@@ -131,9 +134,9 @@ const store = {
   // download (finition V1, #20): `{ text, error }`, `error` false for a stop (neutral).
   ragNotice: null,
   rerankNotice: null, // story 16: the same, for the reranker's download or load
-  toxicityNotice: null, // J7 review: the same, for the toxicity classifier's download
-  openExplanations: new Set(), // `options:{brick.id}` keys whose option list is unfolded (UI state only)
-  openBrickHelp: new Set(), // brick ids whose explanation is unfolded (UI state only)
+  guardrailNotices: {}, // J7 review, S15: the same, for a guardrail's download, by component
+  otherModelOpen: null, // S15: Prompt Guard's block, folded or unfolded by the user (UI state only)
+  foldedOptions: new Set(), // S17: ids of the bricks whose option list the user folded (UI state only)
   closedPayloads: new Set(), // seq of outbound payloads folded by the user (open by default)
   openApprovalPayloads: new Set(), // approval ids whose payload is unfolded in the Vue humain card
   // Story 19, UI state only: the context Contexte LLM shows, `null` for the main one, else
@@ -181,6 +184,7 @@ const GROUP_COLORS = {
   skill_body: "--color-segment-tool-descriptions",
   history: "--color-segment-history",
   rag_excerpt: "--color-segment-rag",
+  mcp_resource: "--color-segment-rag", // S34: a text brought to the message, like an excerpt
   tool_result: "--color-segment-tool-results",
   subagent_result: "--color-segment-tool-results",
   // ponytail: DESIGN.md has no hook colour yet; the harness primary keeps it apart from the message.
@@ -348,7 +352,10 @@ function applyEnvelope(envelope) {
   switch (envelope.kind) {
     case "session_state":
       // A new attempt clears the earlier failures, replayed or not (they come from the stream only).
-      if (p.state === "download" || p.state === "index_build") store.ragNotice = store.rerankNotice = store.toxicityNotice = null;
+      if (p.state === "download" || p.state === "index_build") {
+        store.ragNotice = store.rerankNotice = null;
+        store.guardrailNotices = {};
+      }
       if (!isLive(envelope)) break;
       store.sessionState = p;
       // V1.5 story 4: « Évaluer l'agent » follows the application session only (the diagnostic
@@ -436,7 +443,10 @@ function applyEnvelope(envelope) {
     case "scenario_changed":
       if (!isLive(envelope)) break;
       store.scenarios = p;
-      if (!p.refresh) forgetPredictions(); // H3: a launch asks its predictions again
+      if (!p.refresh) {
+        forgetPredictions(); // H3: a launch asks its predictions again
+        closeAsk(); // S35: the prompt it offers is the scenario's just left
+      }
       rememberProgress(p.progress); // H2: the learner's progress, kept by the browser
       // Lot E (E5): a refresh after a model load is no launch: the load's outcome stays.
       if (p.active && !p.refresh) store.topStatus = null;
@@ -458,6 +468,7 @@ function applyEnvelope(envelope) {
       store.memoryDrafts.clear();
       forgetAnswers(); // H3: the quiz answers go with the session
       if (!isLive(envelope)) break; // an earlier reset: no confirmation in the top bar
+      closeAsk(); // S35
       setWelcomeClosed(false); // lot A (A2): the welcome card is offered again
       store.topStatus = resetStatusText();
       // A4: a discreet confirmation, over the panes: it leaves on its own.
@@ -497,6 +508,7 @@ function applyEnvelope(envelope) {
         model: p.active_model ?? null, // story 17: « Modèle : … » and « Comparer »
         replayOf: p.replay_of, // story 9b: the turn this one replays, or null
         caseId: p.case_id ?? null, // V1.5 story 4: the case run that played it, or null
+        attachments: p.attachments ?? [], // S34: the MCP resources joined to the message
         startedAt: Date.parse(envelope.ts),
         callStartedAt: null,
         phaseLabel: null,
@@ -602,6 +614,18 @@ function applyEnvelope(envelope) {
         });
       }
       break;
+    case "mcp_resource_started":
+      // S35: a joined resource is read before the RAG and any call, its own step.
+      if (turn) {
+        Object.assign(turn, { phaseLabel: t("main.orch.resource.phase"), callStartedAt: Date.parse(envelope.ts), firstToken: false });
+        turn.steps.push({ type: "resource", stepId: envelope.step_id, brick: envelope.brick, component: envelope.component, started: p, startedAt: Date.parse(envelope.ts), ended: null });
+      }
+      break;
+    case "mcp_resource_ended": {
+      const read = turn?.steps.filter((s) => s.type === "resource").at(-1);
+      if (read) read.ended = p;
+      break;
+    }
     case "rag_search_started":
       // Story 15: the harness searches the corpus before the first call (its own step).
       if (turn) {
@@ -653,9 +677,11 @@ function applyEnvelope(envelope) {
     }
     case "outbound_request": {
       // What a network tool sends out, shown in the step of the tool running it; out of a
-      // turn, what an MCP server's discovery sends, shown in its connection step.
+      // turn, what an MCP server's discovery sends, shown in its connection step. S35: a
+      // joined resource's read too, by the step it names.
       const step = turn
-        ? turn.steps.filter((s) => s.type === "tool").at(-1)
+        ? turn.steps.find((s) => s.type === "resource" && s.stepId === envelope.step_id) ??
+          turn.steps.filter((s) => s.type === "tool").at(-1)
         : store.offTurn.filter((s) => `mcp.${s.started.server}` === envelope.component).at(-1);
       if (step && p.origin === "brick") {
         (step.outbound ||= []).push({ ...p, seq: envelope.seq, component: envelope.component });
@@ -702,9 +728,9 @@ function applyEnvelope(envelope) {
         else store.ragNotice = notice;
         break;
       }
-      // J7 review: the toxicity classifier's download stopped, said on the guardrails card.
-      if (!turn && envelope.component === TOXICITY_COMPONENT && p.effect === "model_download_stopped") {
-        store.toxicityNotice = { text: p.lines.join(" "), error: false };
+      // J7 review: a guardrail's download stopped, said on the guardrails card.
+      if (!turn && GUARDRAIL_COMPONENTS.includes(envelope.component) && p.effect === "model_download_stopped") {
+        store.guardrailNotices[envelope.component] = { text: p.lines.join(" "), error: false };
         break;
       }
       if (p.effect === "memory_write") {
@@ -775,10 +801,10 @@ function applyEnvelope(envelope) {
         if (envelope.component === "rag.reranker") store.rerankNotice = notice;
         else store.ragNotice = notice;
       }
-      // J7 review: the toxicity classifier's failed download, said on the guardrails card.
-      else if (envelope.component === TOXICITY_COMPONENT) {
+      // J7 review: a guardrail's failed download, said on the guardrails card.
+      else if (GUARDRAIL_COMPONENTS.includes(envelope.component)) {
         const text = [p.message_text, p.cause ? t("main.bricks.notice_cause", { cause: p.cause }) : null, p.effect_text].filter(Boolean).join(" ");
-        store.toxicityNotice = { text, error: true };
+        store.guardrailNotices[envelope.component] = { text, error: true };
       }
       break;
     case "turn_ended":
@@ -1281,6 +1307,7 @@ function render() {
   renderComposer();
   renderContext();
   renderSteps();
+  renderInstallSlots(); // S13
   renderJournal();
   renderSchema();
   renderOutboundSummary();
@@ -1361,7 +1388,7 @@ function renderTrifectaBand() {
   band.replaceChildren(view);
 }
 
-// The page Sécurité's « Lancer ce scénario »: `/?scenario=<id>` launches it once, then the
+// The page Sécurité's « Ouvrir dans Harnais »: `/?scenario=<id>` launches it once, then the
 // address drops the parameter (a reload does not launch it again). An unknown id does nothing.
 function launchFromQuery() {
   const params = new URLSearchParams(location.search);
@@ -1374,15 +1401,26 @@ function launchFromQuery() {
   scenarioIntention("/api/intentions/scenario", { scenario_id: id }, t("main.scenario.no_answer"));
 }
 
-// « Aller au réglage »: the brick card that removes the side, scrolled to, its switch focused.
+const brickRow = (brickId) => document.querySelector(`#bricks article.brick-card[data-brick="${cssEscape(brickId)}"]`);
+
+// « Aller au réglage »: the brick's drawer on its first option. A brick off (or without options)
+// has its switch to set first: its row, the switch focused.
 function goToBrick(brickId) {
-  const card = document.querySelector(`#bricks article.brick-card[data-brick="${cssEscape(brickId)}"]`);
-  if (!card) return;
-  card.scrollIntoView({ block: "nearest" });
-  card.querySelector("input, button")?.focus();
+  const row = brickRow(brickId);
+  if (!row) return;
+  revealBricksPane();
+  row.scrollIntoView({ block: "nearest" });
+  const brick = store.bricks.bricks.find((b) => b.id === brickId);
+  if (!brick || brickIsOff(brick)) {
+    row.querySelector(".brick-toggle").focus();
+    return;
+  }
+  if (!openBrickDetail(brickId)) return; // an unsaved text asks first
+  // The browser scrolls the focused option into view; without options, the drawer's own focus.
+  document.querySelector("#detail-drawer .brick-options .brick-toggle, #detail-drawer .brick-suboption .brick-toggle")?.focus();
 }
 
-// ---------- bricks panel: cards, toggles, system prompt drawer ----------
+// ---------- bricks panel: a row per brick, its detail in the drawer (S17), system prompt drawer ----------
 
 let renderedBricks = null;
 let renderedMemory = null;
@@ -1423,177 +1461,264 @@ function renderBricks() {
       group = brickGroup;
       pane.appendChild(el("h3", "brick-group-title", BRICK_GROUPS[group]));
     }
-    const card = el("article", "brick-card");
-    card.dataset.discipline = brick.category;
-    card.dataset.brick = brick.id;
-    // Story 34: its keys (`updateBrickLinks`); a click out of its controls selects it (the
-    // name is in the switch's label: a click on it still toggles the brick).
-    setLinks(card, brickLinkKeys(brick));
-    card.addEventListener("click", (event) => {
-      if (event.target.closest(BRICK_CONTROLS)) return;
-      select(`brick:${brick.id}`, readLinks(card));
-    });
-    // From the keyboard: the card itself takes the focus, Enter or Space selects it.
-    card.tabIndex = 0;
-    card.dataset.focusKey = `brickcard:${brick.id}`;
-    card.setAttribute("aria-label", t("main.bricks.card_name", { brick: brick.label_text }));
-    card.addEventListener("keydown", (event) => {
-      if (event.target !== card || (event.key !== "Enter" && event.key !== " ")) return;
-      event.preventDefault();
-      select(`brick:${brick.id}`, readLinks(card));
-    });
-    // Story 13: a model that always reasons keeps the reasoning brick on, whatever `wanted`.
-    const always = Boolean(brick.always_text);
-    // Story 22: the brick is off (or unavailable): its sub-options apply nothing, and say so.
-    const parentOff = !(always || (brick.wanted && brick.available));
-    const offReason = parentOff ? parentOffReason(brick) : null;
-    card.classList.toggle("is-active", !parentOff);
-    card.classList.toggle("is-unavailable", !brick.available);
-
-    const head = el("label", "brick-head");
-    const toggle = el("input", "brick-toggle");
-    toggle.type = "checkbox";
-    toggle.setAttribute("role", "switch");
-    toggle.checked = always || brick.wanted;
-    // A wanted brick can always be turned off, except one the model keeps on.
-    markBlocked(toggle, always || (!brick.available && !brick.wanted)); // D1: reason already written below the switch
-    toggle.dataset.focusKey = `toggle:${brick.id}`;
-    toggle.addEventListener("change", () => setBrick(brick.id, toggle.checked));
-    head.append(toggle);
-    if (always) {
-      // Story 33: the switch the model locks, said by the padlock beside it.
-      const lock = el("span", "brick-lock");
-      lock.appendChild(picto("lock"));
-      lock.title = t("main.bricks.locked_by_model");
-      lock.setAttribute("aria-hidden", "true");
-      head.appendChild(lock);
-    }
-    head.appendChild(el("span", "brick-name", brick.label_text));
-    // CAP-4 (panneau allégé): no more category/hosting chips on the card; only the network
-    // badge, in the title row, when an enabled option leaves the workstation.
-    const networkOptions = (brick.options || []).filter((o) => o.enabled && o.network);
-    if (!parentOff && networkOptions.length) {
-      // Hidden from the switch's accessible name; the « Sort du poste » line below says it.
-      const badge = el("span", "hosting-tag-network brick-network", t("main.hosting.network"));
-      badge.setAttribute("aria-hidden", "true");
-      head.appendChild(badge);
-    }
-    // Story 33: what the brick weighs or does now, refreshed in place (`updateBrickStatuses`).
-    // CAP-4: off and available says nothing (the switch already shows it); no status text.
-    card.append(head);
-    const statusText = brickStatus(brick);
-    if (statusText) {
-      const status = el("p", "brick-status", statusText);
-      status.dataset.brick = brick.id;
-      card.append(status);
-    }
-
-    if (!brick.available && brick.reason_text) {
-      const why = el("p", "brick-reason", brick.reason_text);
-      why.id = `brick-why-${brick.id}`;
-      describedBy(toggle, why.id, isUnavailable(toggle)); // D1: the blocked switch points to its reason
-      card.appendChild(why);
-      const install = installDetails(brick.install_command); // B5b: the command, folded
-      if (install) card.appendChild(install);
-    }
-    if (brick.id === "rag") card.append(...downloadParts(brick), ...rerankParts(brick, offReason));
-    if (brick.id === "guardrails") card.append(...guardrailsParts(brick));
-    if (brick.id === "hooks") card.append(...permissionParts(brick, { t, post: postIntention, render }));
-    if (always) {
-      const why = el("p", "brick-reason brick-always", brick.always_text);
-      why.id = `always-${brick.id}`;
-      describedBy(toggle, why.id, true);
-      card.appendChild(why);
-    }
-    if (brick.note_text) card.appendChild(el("p", "brick-note", brick.note_text));
-    // AD-9 (E089): a public MCP server whose live tools drift from its snapshot, outside the
-    // folded options so that it is seen.
-    for (const option of brick.id === "mcp" ? brick.options || [] : []) {
-      if (!option.drift_text) continue;
-      const warning = el("p", "brick-drift", option.drift_text);
-      warning.setAttribute("role", "note");
-      warning.dataset.server = option.id;
-      card.appendChild(warning);
-    }
-    // CAP-4 (panneau allégé): the full `outbound_text` moves into the explanation `<details>`
-    // (last paragraph); outside it, one line only, named options, and only when enabled ones
-    // actually leave the workstation.
-    if (!parentOff && networkOptions.length) {
-      const names = networkOptions.map((o) => o.label_text).join(", ");
-      card.appendChild(pictoEl("p", "brick-outbound", "globe", t("main.bricks.outbound_summary", { names })));
-    }
-    if (brick.pending) card.appendChild(el("p", "brick-pending", t("main.bricks.pending")));
-
-    const options = brick.options?.length ? brickOptions(brick, offReason) : null;
-    if (brick.workshop_link) {
-      // Lot A (A4): a card's link to its workshop, declared in the brick's content file.
-      const link = el("a", "brick-workshop-link", brick.workshop_link.label_text);
-      link.href = brick.workshop_link.href;
-      link.dataset.focusKey = `workshop:${brick.id}`;
-      card.appendChild(link);
-    }
-    if (brick.id === "mcp") {
-      // CAP-4 (panneau allégé): the Atelier MCP link joins the servers summary row instead
-      // of a line of its own; a sibling of `<details>`, never inside its `<summary>`, so a
-      // click on it never toggles the list (`BRICK_CONTROLS` still treats it as a control).
-      const row = el("div", "brick-options-row");
-      const workshop = el("a", "brick-workshop-link", t("main.bricks.mcp_workshop"));
-      workshop.href = "/mcp";
-      workshop.title = t("common.links.mcp_title");
-      if (options) row.appendChild(options);
-      row.appendChild(workshop);
-      card.appendChild(row);
-    } else if (options) {
-      card.appendChild(options);
-    }
-    if (brick.limits_text) card.appendChild(el("p", "brick-limits", brick.limits_text));
-    if (brick.variants) card.appendChild(variantParts(brick.variants)); // J14
-
-    if (brick.explanation_text?.length || brick.outbound_text) {
-      // CAP-4 (2026-10-27): a <details> replaces the « ? » popover, folded by default; its
-      // summary shows the first block, clamped to one line by CSS until it is opened.
-      // CAP-4 (panneau allégé): the full outbound text (story 23) is its last paragraph.
-      const [first, ...rest] = brick.explanation_text?.length ? brick.explanation_text : [brick.outbound_text];
-      const details = el("details", "brick-explain");
-      details.id = `explain-${brick.id}`;
-      details.open = store.openBrickHelp.has(brick.id);
-      details.addEventListener("toggle", () => {
-        if (details.open) store.openBrickHelp.add(brick.id);
-        else store.openBrickHelp.delete(brick.id);
-      });
-      const summary = el("summary", "brick-explain-summary", Array.isArray(first) ? first.join(" · ") : first);
-      details.appendChild(summary);
-      for (const block of rest) {
-        if (Array.isArray(block)) {
-          const list = el("ul", "brick-explain-list");
-          for (const item of block) list.appendChild(el("li", "", item));
-          details.appendChild(list);
-        } else {
-          details.appendChild(el("p", "", block));
-        }
-      }
-      if (brick.explanation_text?.length && brick.outbound_text) {
-        details.appendChild(el("p", "brick-outbound", brick.outbound_text));
-      }
-      card.appendChild(details);
-    }
-    if (brick.id === "global_memory") card.append(...memoryCardParts(brick));
-    if (brick.id === "system_prompt") {
-      const edit = el("button", "brick-edit", t("main.bricks.edit_prompt"));
-      edit.type = "button";
-      edit.disabled = !brick.available;
-      edit.id = "edit-system-prompt";
-      edit.dataset.focusKey = "edit";
-      edit.addEventListener("click", openDrawer);
-      card.appendChild(edit);
-    }
-    pane.appendChild(card);
+    pane.appendChild(brickLine(brick));
   }
+  // More than two reasons (a model without tools): one line each, for every row to stay in view.
+  pane.classList.toggle("has-many-reasons", pane.querySelectorAll(".brick-card .brick-reason").length > 2);
   if (focusKey) quietFocus(pane.querySelector(`[data-focus-key="${cssEscape(focusKey)}"]`));
+  markOpenRow(detailItemId());
+  // The drawer follows the same data; a focus it gives back is no gesture (linked view).
+  quietFocusing = true;
+  try {
+    refreshDetail();
+  } finally {
+    quietFocusing = false;
+  }
+}
+
+// Story 13: a model that always reasons keeps the reasoning brick on, whatever `wanted`.
+// Story 22: off or unavailable, the brick's sub-options apply nothing, and say so.
+const brickIsOff = (brick) => !(brick.always_text || (brick.wanted && brick.available));
+// The enabled options that leave the workstation, none when the brick is off.
+const outboundOptions = (brick) => (brickIsOff(brick) ? [] : (brick.options || []).filter((o) => o.enabled && o.network));
+
+// S17: a brick's row: its switch, its name (a click opens the drawer) and what must be read
+// without opening anything: the padlock, what leaves the workstation, what is missing, what waits.
+function brickLine(brick) {
+  const card = el("article", "brick-card");
+  card.dataset.discipline = brick.category;
+  card.dataset.brick = brick.id;
+  // Story 34: its keys (`updateBrickLinks`); a click out of its controls selects it.
+  setLinks(card, brickLinkKeys(brick));
+  card.addEventListener("click", (event) => {
+    if (event.target.closest(BRICK_CONTROLS)) return;
+    select(`brick:${brick.id}`, readLinks(card));
+  });
+  // From the keyboard: the row itself takes the focus, Enter or Space selects it.
+  card.tabIndex = 0;
+  card.dataset.focusKey = `brickcard:${brick.id}`;
+  card.setAttribute("aria-label", t("main.bricks.card_name", { brick: brick.label_text }));
+  card.addEventListener("keydown", (event) => {
+    if (event.target !== card || (event.key !== "Enter" && event.key !== " ")) return;
+    event.preventDefault();
+    select(`brick:${brick.id}`, readLinks(card));
+  });
+  bindSummary(card, brick.summary_text ?? "");
+  const always = Boolean(brick.always_text);
+  card.classList.toggle("is-active", !brickIsOff(brick));
+  card.classList.toggle("is-unavailable", !brick.available);
+
+  const toggle = el("input", "brick-toggle");
+  toggle.type = "checkbox";
+  toggle.setAttribute("role", "switch");
+  toggle.setAttribute("aria-label", brick.label_text);
+  toggle.checked = always || brick.wanted;
+  // A wanted brick can always be turned off, except one the model keeps on.
+  markBlocked(toggle, always || (!brick.available && !brick.wanted)); // D1: the reason is written in the row
+  toggle.dataset.focusKey = `toggle:${brick.id}`;
+  toggle.addEventListener("change", () => setBrick(brick.id, toggle.checked));
+  const name = el("button", "brick-name", brick.label_text);
+  name.type = "button";
+  name.id = `brick-name-${brick.id}`;
+  name.dataset.focusKey = `brickname:${brick.id}`;
+  name.setAttribute("aria-haspopup", "dialog");
+  name.addEventListener("click", () => openBrickDetail(brick.id, name));
+  const line = el("div", "brick-line");
+  line.appendChild(name);
+  card.append(toggle, line);
+
+  // Beside the name, what changes what the learner may do; under it, in small, a state.
+  const marks = el("span", "brick-marks");
+  if (outboundOptions(brick).length) marks.appendChild(el("span", "hosting-tag-network brick-network", t("main.bricks.row.outbound")));
+  const toInstall = !brick.available && Boolean(brick.install || brick.download);
+  if (toInstall) marks.appendChild(el("span", "brick-to-install", t("main.bricks.row.to_install")));
+  const notes = el("span", "brick-notes");
+  if (always) {
+    // Story 33: the switch the model locks, said by the padlock and in words.
+    notes.appendChild(pictoEl("span", "brick-lock", "lock", t("main.bricks.status.imposed")));
+  }
+  // AD-9 (E089): a public MCP server whose live tools drift from its snapshot; the drawer says which.
+  if (brick.id === "mcp" && (brick.options || []).some((o) => o.drift_text)) {
+    notes.appendChild(pictoEl("span", "brick-to-check", "warn", t("main.bricks.row.to_check")));
+  }
+  if (brick.pending) notes.appendChild(el("span", "brick-pending", t("main.bricks.row.pending")));
+  for (const [part, box] of [["marks", marks], ["notes", notes]]) {
+    if (!box.childElementCount) continue;
+    box.id = `brick-${part}-${brick.id}`;
+    line.appendChild(box);
+    for (const control of [toggle, name]) describedBy(control, box.id, true);
+  }
+  // Any other cause (the model, most often): the reason itself, its first lines in the row,
+  // whole in the drawer. « À installer » is that cause in short. Whole for a screen reader.
+  if (!brick.available && brick.reason_text) {
+    const why = el("p", toInstall ? "sr-only" : "brick-reason", brick.reason_text);
+    why.id = `brick-why-${brick.id}`;
+    describedBy(toggle, why.id, true);
+    line.appendChild(why);
+  }
+  // S13: a download or an installation, under way or failed, is read with the drawer closed.
+  const activity = brickActivity(brick);
+  if (activity) {
+    const said = el("p", `brick-activity${activity.error ? " is-error" : ""}`, activity.text);
+    said.id = `brick-activity-${brick.id}`;
+    said.setAttribute("role", activity.error ? "note" : "status");
+    describedBy(toggle, said.id, true);
+    describedBy(name, said.id, true);
+    line.appendChild(said);
+  }
+  return card;
+}
+
+// S13: what this brick is downloading or installing, else how its last attempt ended.
+function brickActivity(brick) {
+  const state = store.sessionState?.state;
+  const offers = [brick.install, brick.variants?.install].filter(Boolean);
+  const guardrails = brick.guardrails || [];
+  const target = state === "download" ? store.sessionState.download_target : null;
+  const running =
+    offers.some((offer) => installing(offer, store.sessionState)) ||
+    (target && [brick.download?.target, brick.rerank?.download?.target].includes(target)) ||
+    (brick.id === "rag" && (state === "index_build" || ["rag_embedding", "rag_reranker"].includes(target))) ||
+    (target && guardrails.some((g) => [g.download?.target, g.download_target].includes(target))) ||
+    (state === "download" && guardrails.some((g) => g.status === "loading"));
+  if (running) return { text: store.sessionState.reason_text || t("common.in_progress"), error: false };
+  let failed = offers.find((offer) => offer.notice_text)?.notice_text;
+  if (!failed && brick.id === "rag") {
+    const notice = [!brick.available && store.ragNotice, !brick.rerank?.available && store.rerankNotice].find((n) => n && n.error);
+    failed = notice?.text;
+  }
+  if (!failed && brick.id === "guardrails") {
+    const notice = guardrails.map((g) => (g.download ? guardrailNotice(g) : null)).find((n) => n?.error);
+    failed =
+      notice?.text ??
+      guardrails.find((g) => g.status === "error")?.install_text ??
+      guardrails.find((g) => g.other_model?.error_text)?.other_model.error_text;
+  }
+  return failed ? { text: failed, error: true } : null;
+}
+
+const brickItems = () =>
+  (store.bricks?.bricks ?? []).map((brick) => ({
+    id: brick.id,
+    title: brick.label_text,
+    summary: brick.summary_text,
+    content: () => brickDetail(brick),
+  }));
+
+// One drawer at a time: an edit drawer closes first, or stays (false) on an unsaved text.
+function openBrickDetail(brickId, opener = document.getElementById(`brick-name-${brickId}`)) {
+  if (!drawer().hidden) closeDrawer();
+  if (!memoryDrawer().hidden) closeMemoryDrawer();
+  if (!drawer().hidden || !memoryDrawer().hidden) return false;
+  openDetail(brickItems, brickItems().findIndex((item) => item.id === brickId), opener);
+  return true;
+}
+
+function markOpenRow(brickId) {
+  for (const row of document.querySelectorAll("#bricks article.brick-card")) {
+    row.querySelector(".brick-name").setAttribute("aria-expanded", String(row.dataset.brick === brickId));
+  }
+}
+
+// S17: all the rest of a brick, in the drawer: its state, options, guardrails, permissions,
+// memory, variants, downloads, explanation and links.
+function brickDetail(brick) {
+  const card = el("div", "brick-detail");
+  card.dataset.discipline = brick.category;
+  card.dataset.brick = brick.id;
+  const offReason = brickIsOff(brick) ? parentOffReason(brick) : null;
+  const networkOptions = outboundOptions(brick);
+  // Story 33: what the brick weighs or does now, refreshed in place (`updateBrickStatuses`).
+  // CAP-4: off and available says nothing (the switch already shows it); no status text.
+  const statusText = brickStatus(brick);
+  if (statusText) {
+    const status = el("p", "brick-status", statusText);
+    status.dataset.brick = brick.id;
+    card.append(status);
+  }
+
+  if (!brick.available && brick.reason_text) {
+    card.appendChild(el("p", "brick-reason", brick.reason_text));
+  }
+  card.append(...installOffer(brick.install)); // S13
+  if (brick.id === "rag") card.append(...downloadParts(brick), ...rerankParts(brick, offReason));
+  if (brick.id === "guardrails") card.append(...guardrailsParts(brick));
+  if (brick.id === "hooks") card.append(...permissionParts(brick, { t, post: postIntention, render }));
+  if (brick.always_text) card.appendChild(el("p", "brick-reason brick-always", brick.always_text));
+  if (brick.note_text) card.appendChild(el("p", "brick-note", brick.note_text));
+  // AD-9 (E089): a public MCP server whose live tools drift from its snapshot, outside the
+  // options so that it is seen.
+  for (const option of brick.id === "mcp" ? brick.options || [] : []) {
+    if (!option.drift_text) continue;
+    const warning = el("p", "brick-drift", option.drift_text);
+    warning.setAttribute("role", "note");
+    warning.dataset.server = option.id;
+    card.appendChild(warning);
+  }
+  // CAP-4 (panneau allégé): the full `outbound_text` ends the explanation; here, one line
+  // only, named options, and only when enabled ones actually leave the workstation.
+  if (networkOptions.length) {
+    const names = networkOptions.map((o) => o.label_text).join(", ");
+    card.appendChild(pictoEl("p", "brick-outbound", "globe", t("main.bricks.outbound_summary", { names })));
+  }
+  if (brick.pending) card.appendChild(el("p", "brick-pending", t("main.bricks.pending")));
+
+  const options = brick.options?.length ? brickOptions(brick, offReason) : null;
+  if (brick.workshop_link) {
+    // Lot A (A4): a card's link to its workshop, declared in the brick's content file.
+    const link = el("a", "brick-workshop-link", brick.workshop_link.label_text);
+    link.href = brick.workshop_link.href;
+    link.dataset.focusKey = `workshop:${brick.id}`;
+    card.appendChild(link);
+  }
+  if (brick.id === "mcp") {
+    // CAP-4 (panneau allégé): the Atelier MCP link joins the servers summary row instead
+    // of a line of its own; a sibling of `<details>`, never inside its `<summary>`, so a
+    // click on it never toggles the list (`BRICK_CONTROLS` still treats it as a control).
+    const row = el("div", "brick-options-row");
+    const workshop = el("a", "brick-workshop-link", t("main.bricks.mcp_workshop"));
+    workshop.href = "/mcp";
+    workshop.title = t("common.links.mcp_title");
+    if (options) row.appendChild(options);
+    row.appendChild(workshop);
+    card.appendChild(row);
+  } else if (options) {
+    card.appendChild(options);
+  }
+  if (brick.limits_text) card.appendChild(el("p", "brick-limits", brick.limits_text));
+  if (brick.variants) card.appendChild(variantParts(brick.variants)); // J14
+
+  if (brick.explanation_text?.length || brick.outbound_text) {
+    // S17: written in full, the drawer has the room; the outbound text (story 23) ends it.
+    const explain = el("div", "brick-explain");
+    explain.id = `explain-${brick.id}`;
+    for (const block of brick.explanation_text ?? []) {
+      if (Array.isArray(block)) {
+        const list = el("ul", "brick-explain-list");
+        for (const item of block) list.appendChild(el("li", "", item));
+        explain.appendChild(list);
+      } else {
+        explain.appendChild(el("p", "", block));
+      }
+    }
+    if (brick.outbound_text) explain.appendChild(el("p", "brick-outbound", brick.outbound_text));
+    card.appendChild(explain);
+  }
+  if (brick.id === "global_memory") card.append(...memoryCardParts(brick));
+  if (brick.id === "system_prompt") {
+    const edit = el("button", "brick-edit", t("main.bricks.edit_prompt"));
+    edit.type = "button";
+    edit.disabled = !brick.available;
+    edit.id = "edit-system-prompt";
+    edit.dataset.focusKey = "edit";
+    edit.addEventListener("click", openDrawer);
+    card.appendChild(edit);
+  }
+  return card;
 }
 
 const BRICK_GROUPS = section("main.bricks.groups");
-// What a click on a card leaves to its controls (switch and its label, options, forms, help).
+// What a click on a row leaves to its controls (switch, name).
 const BRICK_CONTROLS = "input, button, a, select, textarea, label, summary, details, [popover]";
 
 // Story 34: a card's link keys: its id and the ids of its nodes (`{id}.*`) in the schema.
@@ -1605,12 +1730,12 @@ function brickLinkKeys(brick) {
 // The schema changes without the cards being rebuilt: their keys follow it in place.
 function updateBrickLinks() {
   for (const brick of store.bricks?.bricks || []) {
-    const card = document.querySelector(`#bricks article.brick-card[data-brick="${cssEscape(brick.id)}"]`);
+    const card = brickRow(brick.id);
     if (card) setLinks(card, brickLinkKeys(brick));
   }
 }
 
-// Story 33: the card's status line, from received values only (AD-1): the gauge's `by_brick`,
+// Story 33: the drawer's status line, from received values only (AD-1): the gauge's `by_brick`,
 // `reserve` and `uncompressed_used`, the memory's entries, the schema's network nodes.
 // Counting a received list and the gap between two received values stay formatting.
 function brickStatus(brick) {
@@ -1642,13 +1767,12 @@ function brickStatus(brick) {
   return t("main.bricks.status.in_context", { tokens: `${approx(Boolean(row?.estimated))}${count}` });
 }
 
-// Story 33: the status lines follow the gauge, the memory and the schema without rebuilding
-// the cards, so an open explanation and the keyboard focus stay put.
+// Story 33: the status line follows the gauge, the memory and the schema without rebuilding
+// the drawer, so the keyboard focus stays put.
 function updateBrickStatuses() {
-  for (const brick of store.bricks?.bricks || []) {
-    const line = document.querySelector(`#bricks p.brick-status[data-brick="${cssEscape(brick.id)}"]`);
-    if (line) setText(line, brickStatus(brick));
-  }
+  const line = document.querySelector("#detail-drawer p.brick-status");
+  const brick = line && store.bricks?.bricks.find((b) => b.id === line.dataset.brick);
+  if (brick) setText(line, brickStatus(brick));
 }
 
 // Story 22: why a sub-option cannot be set while its brick is off: the brick's own reason when
@@ -1668,7 +1792,7 @@ function markParentOff(row, toggle, offReason) {
 }
 
 function sessionKey() {
-  return `${store.sessionState?.state ?? ""}|${store.sessionState?.reason_text ?? ""}|${store.ragNotice?.text ?? ""}|${store.rerankNotice?.text ?? ""}|${store.toxicityNotice?.text ?? ""}`;
+  return `${store.sessionState?.state ?? ""}|${store.sessionState?.reason_text ?? ""}|${store.ragNotice?.text ?? ""}|${store.rerankNotice?.text ?? ""}|${Object.values(store.guardrailNotices).map((n) => n.text).join("|")}`;
 }
 
 // J7 review: a download of another model (launched from « Autres modèles », say) leaves this
@@ -1691,7 +1815,8 @@ function downloadParts(brick) {
   const jobs = { download: t("main.bricks.stop_download"), index_build: t("main.bricks.stop_build") };
   // J7: where the same download is followed and chosen, in « Autres modèles ».
   const seeAll = brick.download ? otherModelsLink("main", brick.download.target, brick.label_text, "brick-other-models") : null;
-  if (jobs[state] && !downloadsAnotherModel(brick)) {
+  const extraJob = store.sessionState?.download_target?.startsWith("extra:") && state === "download"; // S13
+  if (jobs[state] && !extraJob && !downloadsAnotherModel(brick)) {
     const progress = el("p", "brick-download-progress", store.sessionState.reason_text || t("common.in_progress"));
     progress.setAttribute("role", "status");
     if (store.sessionState.stoppable === false) return [progress]; // story 13: `uv sync`
@@ -1803,6 +1928,7 @@ function variantParts(variants) {
   }
   box.appendChild(group);
   for (const note of notes) box.appendChild(el("p", "brick-note", note));
+  box.append(...installOffer(variants.install)); // S13: Headroom, while another variant serves
   if (variants.warning_text) box.appendChild(el("p", "brick-reason", variants.warning_text));
   if (variants.compare) box.appendChild(comparePanel(variants.compare)); // J16
   if (store.downloadError) box.appendChild(el("p", "force-error", store.downloadError));
@@ -1901,28 +2027,35 @@ function comparePanel(compare) {
 }
 
 // Story 5 (CAP-5, CAP-6): the `guardrails` brick's rows — a guard-mode-switch per installed
-// guardrail and its « Essayer : … » buttons. Story 13: a real « Installer » for the brick's
-// extra (`brick.installable`), and `injection`'s own token field until it has a model.
+// guardrail and its « Essayer : … » buttons (the brick's extra has its « Installer » above,
+// `brick.install`). S15: `injection` names its model, offers it by « Télécharger », and keeps
+// Prompt Guard's token field folded in `other_model`.
 function guardrailsParts(brick) {
   const parts = [];
   const idle = store.sessionState?.state === "idle";
-  if (brick.installable) parts.push(...installExtraParts());
   const list = el("ul", "guardrail-list");
   for (const guardrail of brick.guardrails || []) {
     const row = el("li", "guardrail-row");
     row.appendChild(el("span", "guardrail-name", guardrail.label_text));
+    if (guardrail.model_text) row.appendChild(guardrailModelLine(guardrail));
+    if (guardrail.notice_text) row.appendChild(el("p", "brick-reason guardrail-notice", guardrail.notice_text));
     if (guardrail.status !== "active" && guardrail.status !== "off") {
       const chip = { not_installed: "is-off", loading: "is-off", error: "is-flagged" }[guardrail.status] || "is-off";
       row.appendChild(el("span", `status-chip ${chip}`, t(`main.bricks.status.${guardrail.status}`)));
       if (guardrail.install_text) row.appendChild(el("p", "brick-reason", guardrail.install_text));
-      if (guardrail.download) row.append(...toxicityDownloadParts(guardrail)); // J7
-      const install = installDetails(guardrail.install_command); // B5b
-      if (install) row.appendChild(install);
+      if (guardrail.download) row.append(...guardrailDownloadParts(guardrail)); // J7
+      if (guardrail.retry_text) {
+        row.appendChild(guardrailAction(guardrail.retry_text, `guardretry:${guardrail.id}`, () => setGuardrailMode(guardrail.id, guardrail.mode)));
+      }
+      if (guardrail.use_other) {
+        const body = { category: "guardrail", id: guardrail.use_other.id };
+        row.appendChild(guardrailAction(guardrail.use_other.label_text, `guardother:${guardrail.id}`, () => ragAction("/api/intentions/select_other_model", body)));
+      }
       if (guardrail.status === "loading" && store.sessionState?.state === "download") {
         row.append(...jobProgressParts(`install-stop:${guardrail.id}`));
-        if (guardrail.download_target) row.appendChild(otherModelsLink("main", guardrail.download_target, guardrail.label_text, "brick-other-models")); // J7
+        if (guardrail.download_target && !guardrail.model_target) row.appendChild(otherModelsLink("main", guardrail.download_target, guardrail.label_text, "brick-other-models")); // J7
       }
-      else if (guardrail.needs_token) row.appendChild(tokenForm(idle));
+      row.append(...guardrailNotes(guardrail, idle));
       list.appendChild(row);
       continue;
     }
@@ -1957,26 +2090,68 @@ function guardrailsParts(brick) {
       examples.appendChild(button);
     }
     row.appendChild(examples);
-    if (guardrail.note_text) row.appendChild(el("p", "brick-note", guardrail.note_text));
+    row.append(...guardrailNotes(guardrail, idle));
     list.appendChild(row);
   }
   parts.push(list);
   return parts;
 }
 
-// J7: « Télécharger » for the toxicity classifier (the `guardrail:<id>` target, the one of the
+// S15: which model serves the injection guardrail, and where another is chosen.
+function guardrailModelLine(guardrail) {
+  const line = el("p", "guardrail-model", t("main.bricks.guardrails_model", { model: guardrail.model_text }));
+  line.append(" ", otherModelsLink("main", guardrail.model_target, guardrail.model_text, "brick-other-models"));
+  return line;
+}
+
+function guardrailAction(label, focusKey, run) {
+  const button = el("button", "brick-edit", label);
+  button.type = "button";
+  button.dataset.focusKey = focusKey;
+  const { state, reason_text } = store.sessionState ?? {};
+  setUnavailable(button, state !== "idle" ? reason_text || t("common.busy") : null);
+  button.addEventListener("click", run);
+  return button;
+}
+
+// S15: Meta's attribution (Prompt Guard serving), then Prompt Guard's own install, folded: one
+// button only stays in view.
+function guardrailNotes(guardrail, idle) {
+  const parts = guardrail.note_text ? [el("p", "brick-note", guardrail.note_text)] : [];
+  const other = guardrail.other_model;
+  if (!other) return parts;
+  const details = el("details", "guardrail-other");
+  details.open = store.otherModelOpen ?? Boolean(other.loading || other.error_text || guardrail.notice_text);
+  const summary = el("summary", "", other.label_text);
+  summary.dataset.focusKey = `guardother-model:${guardrail.id}`;
+  // The user's click (or Enter) only: `toggle` also fires when the code opens the block.
+  summary.addEventListener("click", () => (store.otherModelOpen = !details.open));
+  details.append(summary, el("p", "brick-reason", other.text));
+  if (other.error_text) details.append(el("p", "force-error", other.error_text));
+  if (other.loading && store.sessionState?.state === "download") details.append(...jobProgressParts("install-stop:prompt-guard"));
+  else details.append(tokenForm(idle));
+  return [...parts, details];
+}
+
+// A guardrail's last download failure or stop; Prompt Guard's is said in its own block.
+const guardrailNotice = (guardrail) =>
+  guardrail.other_model?.error_text ? null : store.guardrailNotices[`guardrails.${guardrail.id}`];
+
+// J7: « Télécharger » for a classifier (the `guardrail:<id>` target, the one of the
 // « Autres modèles » card: one route, one download at a time) and the link to that card. Greyed,
 // with the session's reason written beside it, while another download or a turn is running.
-function toxicityDownloadParts(guardrail) {
+function guardrailDownloadParts(guardrail) {
   const state = store.sessionState?.state;
   const button = el("button", "brick-edit brick-download", guardrail.download.label_text);
   button.type = "button";
   button.dataset.focusKey = `download:guardrails:${guardrail.id}`;
   setUnavailable(button, state !== "idle" ? store.sessionState?.reason_text || t("common.busy") : null);
   button.addEventListener("click", () => ragAction("/api/intentions/download_model", { target: guardrail.download.target }));
-  const parts = store.toxicityNotice ? [noticeLine(store.toxicityNotice), button] : [button];
-  if (store.downloadError) parts.push(el("p", "force-error", store.downloadError));
-  parts.push(otherModelsLink("main", guardrail.download.target, guardrail.label_text, "brick-other-models"));
+  const notice = guardrailNotice(guardrail);
+  const parts = notice ? [noticeLine(notice), button] : [button];
+  if (store.downloadError && store.downloadErrorPath !== PROMPT_GUARD_INSTALL) parts.push(el("p", "force-error", store.downloadError));
+  // S15: the model's line has this link already.
+  if (!guardrail.model_target) parts.push(otherModelsLink("main", guardrail.download.target, guardrail.label_text, "brick-other-models"));
   return parts;
 }
 
@@ -1994,21 +2169,32 @@ function jobProgressParts(focusKey) {
   return [progress, stop];
 }
 
-function installExtraParts() {
-  const state = store.sessionState?.state;
-  if (state === "download") return jobProgressParts("install-stop:guardrails");
-  const button = el("button", "brick-edit brick-install", t("main.bricks.guardrails_install"));
-  button.type = "button";
-  button.disabled = state !== "idle";
-  button.dataset.focusKey = "install-extra:guardrails";
-  button.addEventListener("click", () => ragAction("/api/intentions/install_guardrails_extra", {}));
-  const parts = [button];
-  if (store.downloadError) parts.push(el("p", "force-error", store.downloadError));
+// S13: an offer's « Installer », its progress or its failure.
+function installOffer(offer) {
+  const parts = installParts(offer, {
+    session: store.sessionState,
+    onInstall: (extra) => ragAction("/api/intentions/install_extra", { extra }),
+  });
+  if (offer && !offer.restart && store.downloadError) parts.push(el("p", "force-error", store.downloadError));
   return parts;
 }
 
-// Story 13: `injection`'s own token field, shown instead of the brick's plain command while
-// it has no model yet (`needs_token`); « Installer » saves it and downloads Prompt Guard 2.
+// S13: the « Installer » beside a footprint that CodeCarbon's absence leaves out. Filled apart
+// from the step's body, which is only rebuilt with its envelopes.
+function renderInstallSlots() {
+  const offer = store.bricks?.greenops_install;
+  const sig = JSON.stringify([offer, sessionKey(), store.downloadError]);
+  for (const slot of document.querySelectorAll("[data-install-slot]")) {
+    if (slot.dataset.sig === sig) continue;
+    slot.dataset.sig = sig;
+    const focused = slot.contains(document.activeElement);
+    slot.replaceChildren(...installOffer(offer));
+    if (focused) slot.querySelector("button")?.focus();
+  }
+}
+
+// Story 13: Prompt Guard's token field; « Installer » saves it and downloads Prompt Guard 2.
+const PROMPT_GUARD_INSTALL = "/api/intentions/install_prompt_guard";
 function tokenForm(idle) {
   const form = el("form", "guardrail-token-form");
   const input = el("input", "guardrail-token-input");
@@ -2040,15 +2226,16 @@ function tokenForm(idle) {
     event.preventDefault();
     const token = input.value.trim();
     if (!token || !box.checked) return;
-    ragAction("/api/intentions/install_prompt_guard", { token, licence_accepted: true });
+    ragAction(PROMPT_GUARD_INSTALL, { token, licence_accepted: true });
     input.value = "";
   });
-  if (store.downloadError) form.appendChild(el("p", "force-error", store.downloadError));
+  if (store.downloadError && store.downloadErrorPath === PROMPT_GUARD_INSTALL) form.appendChild(el("p", "force-error", store.downloadError));
   return form;
 }
 
 async function ragAction(path, body) {
   store.downloadError = null;
+  store.downloadErrorPath = path;
   try {
     const response = await postIntention(path, body);
     if (!response.ok) {
@@ -2064,16 +2251,15 @@ async function ragAction(path, body) {
 
 function brickOptions(brick, offReason = null) {
   // Sub-options (EXPERIENCE: brick-card): one switch per tool, with its hosting tag.
-  const key = `options:${brick.id}`;
   const details = el("details", "brick-options");
-  details.open = store.openExplanations.has(key);
+  details.open = !store.foldedOptions.has(brick.id); // S17: unfolded, the drawer has the room
   details.addEventListener("toggle", () => {
-    if (details.open) store.openExplanations.add(key);
-    else store.openExplanations.delete(key);
+    if (details.open) store.foldedOptions.delete(brick.id);
+    else store.foldedOptions.add(brick.id);
   });
   const on = brick.options.filter((o) => o.enabled).length;
   const noun = section("main.bricks.option_nouns")[brick.id] || t("main.bricks.option_nouns.tools");
-  // The closed card still shows the MCP documentation mode; the brick off, that it is off
+  // The folded list still shows the MCP documentation mode; the brick off, that it is off
   // (story 22: a lazy loading shown while MCP is off seemed to act).
   const mode = offReason ? ` · ${t("main.bricks.brick_off")}` : brick.mode === "lazy" ? ` · ${brick.lazy_label_text}` : "";
   details.classList.toggle("is-parent-off", Boolean(offReason));
@@ -2220,8 +2406,8 @@ function drawerStatus(text) {
   document.getElementById("drawer-status").textContent = text || "";
 }
 
-// D3 (K-09): the control that opened a drawer, where the focus goes back when it closes (the
-// card's button as a fallback, when a redraw replaced it).
+// D3 (K-09): the control that opened a drawer, where the focus goes back when it closes. S17:
+// the brick's drawer closed as this one opened, and its button with it: the brick's name instead.
 let drawerOpener = null;
 
 function returnFocusTo(opener, fallbackId) {
@@ -2229,7 +2415,18 @@ function returnFocusTo(opener, fallbackId) {
   target?.focus();
 }
 
+// The edit drawers live in the bricks pane: shown first when hidden, or behind another focus
+// (the brick's drawer, over the page, stays usable without that pane).
+function revealBricksPane() {
+  if (store.hiddenPanes.has("bricks")) showPane("bricks");
+  if (store.focusedPane && store.focusedPane !== "bricks") {
+    store.focusedPane = null;
+    render();
+  }
+}
+
 function openDrawer() {
+  revealBricksPane();
   drawerOpener = document.activeElement;
   announceFloating("drawer"); // D3: a menu or a panel open behind closes
   drawerText().value = store.bricks?.system_prompt.text ?? "";
@@ -2250,7 +2447,7 @@ function closeDrawer(force = false) {
   drawerStatus(null);
   drawer().hidden = true;
   document.getElementById("bricks").inert = false;
-  returnFocusTo(drawerOpener, "edit-system-prompt");
+  returnFocusTo(drawerOpener, "brick-name-system_prompt");
   drawerOpener = null;
 }
 
@@ -2339,12 +2536,7 @@ function openMemoryDrawer() {
     (document.querySelector("#memory-list textarea") || document.getElementById("memory-close")).focus();
     return;
   }
-  // The drawer lives in the bricks pane: shown first when hidden, or behind another focus.
-  if (store.hiddenPanes.has("bricks")) showPane("bricks");
-  if (store.focusedPane && store.focusedPane !== "bricks") {
-    store.focusedPane = null;
-    render();
-  }
+  revealBricksPane();
   if (!drawer().hidden) {
     closeDrawer(); // an unsaved system prompt asks first, and the memory waits
     if (!drawer().hidden) return;
@@ -2369,7 +2561,7 @@ function closeMemoryDrawer(force = false) {
   memoryAlert(null);
   memoryDrawer().hidden = true;
   document.getElementById("bricks").inert = false;
-  returnFocusTo(memoryOpener, "edit-memory");
+  returnFocusTo(memoryOpener, "brick-name-global_memory");
   memoryOpener = null;
 }
 
@@ -2788,7 +2980,12 @@ function footprintNode(ended) {
   const known = ended.energy_wh_min != null;
   const node = el("div", `token-counter footprint${known ? " number" : " is-unavailable"}`, known ? footprintText(ended) : t("main.footprint.unavailable"));
   if (ended.impact_note_text) node.title = ended.impact_note_text;
-  return node;
+  if (ended.impact_install !== "greenops") return node;
+  const wrap = el("div", "footprint-install");
+  const slot = el("div", "install-slot");
+  slot.dataset.installSlot = "";
+  wrap.append(node, slot);
+  return wrap;
 }
 
 // FinOps (CAP-7, disclosure-row): the cloud cache's own line, « Cache de prompt : 10 240
@@ -3702,6 +3899,7 @@ function renderChat() {
       badge.addEventListener("click", () => openCompare(origin.id, turn.id));
       user.prepend(badge);
     }
+    if (turn.attachments.length) user.append(attachmentLabels(turn.attachments)); // S35
     if (turn.caseId) nodes.push(caseBadge(turn.caseId)); // V1.5 story 4: « Cas : titre »
     nodes.push(user);
     const answer = el("div", "bubble bubble-model");
@@ -3864,11 +4062,16 @@ function patchChildren(parent, nodes) {
   });
 }
 
+let shownNoMcp = ""; // S35: why « + MCP » is grey, at the last render
 function renderComposer() {
   const state = store.sessionState;
   const ready = state?.state === "idle" && !state.reason_text;
-  document.getElementById("composer-input").disabled = !ready;
-  document.getElementById("composer-send").disabled = !ready;
+  // Z9: before `/api/state` answers (another fetch may render first), the state is unknown:
+  // the composer keeps the page's own, never disabled then enabled.
+  if (state) {
+    setFieldReady(ready);
+    document.getElementById("composer-send").disabled = !ready;
+  }
   // D1 (K-02): `aria-disabled` and the reason written beside each button (reasons.js); the
   // long reason of a busy session stays in « composer-reason », the short one is beside.
   const clear = document.getElementById("clear-conversation");
@@ -3902,6 +4105,10 @@ function renderComposer() {
   const field = document.getElementById("composer-input");
   if (text) field.setAttribute("aria-describedby", "composer-reason");
   else field.removeAttribute("aria-describedby");
+  syncMcpAttach(); // S35
+  const noMcp = document.querySelector("#composer + .d1-reason")?.textContent ?? "";
+  if (noMcp !== shownNoMcp) scheduleCappedStrips();
+  shownNoMcp = noMcp;
   renderScenarioControls(state);
 }
 
@@ -4208,9 +4415,10 @@ function guideTargetElement(state) {
   else if (name === "send") node = byId("composer-send");
   else if (name === "brick") node = document.querySelector(`#bricks article.brick-card[data-brick="${cssEscape(arg)}"] .brick-toggle`);
   else if (name === "system_prompt_edit") {
-    // A greyed « Modifier » (the brick unavailable) is not pointed at: its card is, which says why.
+    // S17: « Modifier » is in the brick's drawer: closed, the name that opens it is pointed at,
+    // as for a greyed « Modifier » (the brick unavailable).
     node = byId("edit-system-prompt");
-    if (node?.disabled) node = node.closest("article.brick-card");
+    if (!node || node.disabled) node = byId("brick-name-system_prompt");
   }
   else if (name === "replay") node = byId("more-menu-panel").matches(":popover-open") ? byId("replay-last") : byId("more-actions");
   else if (name === "answer") node = [...document.querySelectorAll("#chat .bubble-model")].at(-1);
@@ -4336,12 +4544,14 @@ async function guideDoStep(state) {
     let response = null;
     const input = document.getElementById("composer-input");
     if (name === "fill") {
-      input.value = scenario.prompts[Number(arg)]; // the gesture asked: the field filled
+      // S35: over a text the learner wrote, the step waits for their agreement.
+      const later = () => guideState()?.scenario.id === scenario.id && guidePost("/api/intentions/guide_do", { step: index });
+      if (!fillField(scenario.prompts[Number(arg)], later)) return;
     } else if (name === "send") {
       // Sent as it is: a different text the learner was writing stays in the field.
       const prompt = scenario.prompts[Number(arg)];
       response = await postIntention("/api/intentions/send", { message: prompt });
-      if (response.ok && input.value === prompt) input.value = "";
+      if (response.ok && input.value === prompt) setFieldText("");
     } else if (name === "brick_off") {
       response = await postIntention("/api/intentions/brick", { brick: arg, wanted: false });
     } else if (name === "set_system_prompt") {
@@ -4547,10 +4757,11 @@ function renderScenarioControls(state) {
       chip.setAttribute("aria-label", t("main.scenario.fill", { prompt }));
       chip.addEventListener("click", () => {
         // Fills the field without sending: the trainer can comment or edit first (UJ-2).
-        const input = document.getElementById("composer-input");
-        input.value = prompt;
-        input.focus();
-        guideSignal(`prompt_filled:${i}`); // H1
+        const from = store.scenarios?.active;
+        const filled = () => store.scenarios?.active === from && guideSignal(`prompt_filled:${i}`); // H1
+        if (!fillField(prompt, filled)) return; // S35: a text already written, the person chooses
+        focusField();
+        filled();
       });
       return chip;
     })
@@ -4569,6 +4780,12 @@ function syncCappedStrips() {
     else chip.removeAttribute("title");
   }
   markScrollBox(document.getElementById("scenario-todo-row"), () => t("main.scenario.e3_do_title"), "region");
+  const noMcp = document.querySelector("#composer + .d1-reason"); // S35: why « + MCP » is grey
+  // Named by its own text: it describes the button, and a name replaces the text there.
+  if (noMcp) markScrollBox(noMcp, () => noMcp.textContent, "region");
+  const said = document.getElementById("composer-reason"); // S35: it may shrink to one line
+  markScrollBox(said, () => said.textContent, null);
+  markScrollBox(document.getElementById("mcp-joined"), () => t("main.mcp_attach.title"), "region"); // S35
   const unavailable = document.getElementById("scenario-unavailable");
   markScrollBox(unavailable, () => unavailable.querySelector("strong")?.textContent ?? "", null);
 }
@@ -4601,7 +4818,7 @@ function markScrollBox(box, name, role) {
 
 // The strips' sizes follow the window (the 999 px threshold, its width, the zoom) and their texts.
 const cappedStrips = new ResizeObserver(() => syncCappedStrips());
-for (const id of ["suggested-prompts", "scenario-todo-row", "scenario-todo", "trifecta-toggle", "scenario-unavailable"]) {
+for (const id of ["suggested-prompts", "scenario-todo-row", "scenario-todo", "trifecta-toggle", "scenario-unavailable", "mcp-joined", "composer-reason"]) {
   const node = document.getElementById(id);
   if (node) cappedStrips.observe(node);
 }
@@ -4753,8 +4970,7 @@ function resetHarness() {
   forgetAnswers(); // H3: what was answered goes with the session
   store.pendingPrediction = null;
   setWelcomeClosed(false); // back to the first launch: the welcome card is offered again
-  store.openExplanations.clear();
-  store.openBrickHelp.clear();
+  store.foldedOptions.clear();
   scenarioIntention("/api/intentions/reset", {}, t("main.top_bar.reset_no_answer"), "reset");
 }
 
@@ -4805,10 +5021,13 @@ async function sendMessage(event) {
   const predicted = await predictionStep(message); // H3: optional, never blocking
   if (!predicted) return; // cancelled: the message stays in the field
   store.pendingPrediction = predicted.prediction ? { ...predicted, message } : null;
+  const attachments = attachmentsToSend(); // S35: the MCP resources joined
+  const joined = attachments.map(({ server, uri }) => ({ server, uri }));
   try {
-    const response = await postIntention("/api/intentions/send", { message });
+    const response = await postIntention("/api/intentions/send", { message, ...(joined.length ? { attachments: joined } : {}) });
     if (response.ok) {
-      input.value = "";
+      if (input.value.trim() === message) setFieldText(""); // else typed while it left: kept
+      messageSent(attachments);
     } else {
       store.pendingPrediction = null;
       const body = await response.json().catch(() => ({}));
@@ -6185,6 +6404,28 @@ function toolBody(step) {
   return nodes;
 }
 
+// S35: the host a joined resource's read contacted, if any.
+const resourceHost = (step) => (step.outbound?.length ? hostOf(step.outbound[0].url) : null);
+
+function resourceBody(step) {
+  const { started, ended } = step;
+  const nodes = [
+    el("span", "step-badge is-mcp", "MCP"),
+    el("p", "", t("main.orch.resource.who", { server: mcpServerLabel(started.server) })),
+    el("pre", "step-code", started.uri),
+  ];
+  for (const request of step.outbound || []) nodes.push(outboundPayload(request));
+  if (!ended) return nodes;
+  nodes.push(el("div", "token-counter number", t("main.orch.time", { time: seconds(ended.duration_ms) })));
+  if (ended.status !== "ok") nodes.push(el("p", "", ended.error_text ?? ""));
+  if (ended.reused) nodes.push(el("p", "", t("main.orch.resource.reused")));
+  if (ended.truncated) {
+    const approx = ended.truncated.estimated ? "≈ " : "";
+    nodes.push(el("p", "", t("main.orch.tool.truncated", { tokens: `${approx}${fmt(ended.truncated.tokens)}`, total: `${approx}${fmt(ended.truncated.total_tokens)}` })));
+  }
+  return nodes;
+}
+
 function connectBody(step) {
   // MCP discovery, outside any turn: connection, then the tools the server lists.
   const ended = step.ended;
@@ -6901,6 +7142,26 @@ function stepRows(turn, step, i, calls, rows) {
         sticky: blocked,
         sig: [p],
         body: () => [guardrailCard(step)],
+      });
+    } else if (step.type === "resource") {
+      // S35: a resource the person joined, read by the harness (or reused by a replay).
+      const ended = step.ended;
+      const failed = ended?.status === "error";
+      let figure = `${t("main.orch.running")} · ${seconds(Date.now() - step.startedAt)}`;
+      if (ended?.status === "ok") figure = `${t("main.ctx.tokens", { tokens: ended.tokens ?? 0 })} · ${seconds(ended.duration_ms)}`;
+      else if (ended) figure = failed ? t("main.orch.error") : t("main.orch.resource.stopped");
+      rows.push({
+        key,
+        icon: "doc",
+        title: t("main.orch.resource.title", { label: step.started.label_text }),
+        actor: "harness",
+        figure,
+        net: resourceHost(step),
+        outbound: step.outbound || [],
+        tone: failed ? "error" : null,
+        sticky: failed,
+        sig: [ended, step.outbound?.length ?? 0],
+        body: () => resourceBody(step),
       });
     } else if (step.type === "rag") {
       const ended = step.ended;
@@ -7753,6 +8014,9 @@ function eventSummary(group) {
     // Correctif du 2026-10-02: the RAG workshop's run, in the log only.
     case "rag_lab_stage_started":
       return p.phase_label;
+    case "rag_lab_model_loading": // S36
+    case "rag_lab_model_loaded":
+      return `${ragLabStage(p)} · ${p.model_label}`;
     case "rag_lab_stage_progress":
       return `${ragLabStage(p)} · ${t("main.log.rag_lab_progress", { done: p.done, total: p.total })}`;
     case "rag_lab_stage_ended":
@@ -7775,6 +8039,7 @@ function eventSummary(group) {
     case "model_load_step":
       return `${p.label_text} · ${seconds(p.duration_ms)}`;
     case "llm_generation_ended":
+    case "llm_layers_ended": // S11
       return [LAB_STATUS[p.status] ?? p.status, seconds(p.duration_ms), p.message_text]
         .filter(Boolean)
         .join(" · ");
@@ -7804,6 +8069,13 @@ function eventSummary(group) {
     case "mcp_connect_ended":
       return p.status === "ok"
         ? `${labelValue(mcpServerLabel(p.server), plural(p.tools.length, "tool"))} · ${seconds(p.duration_ms)}`
+        : labelValue(mcpServerLabel(p.server), p.error_text);
+    // S34: a resource joined to the message.
+    case "mcp_resource_started":
+      return labelValue(mcpServerLabel(p.server), p.label_text);
+    case "mcp_resource_ended":
+      return p.status === "ok"
+        ? `${labelValue(mcpServerLabel(p.server), p.label_text)} · ${t("main.orch.rows.read", { tokens: fmt(p.tokens) })}${p.truncated ? ` · ${t("main.orch.rows.truncated")}` : ""} · ${seconds(p.duration_ms)}`
         : labelValue(mcpServerLabel(p.server), p.error_text);
     // Story 6 (2026-09-30): the MCP workshop's exchanges, in the log only.
     case "mcp_lab_message":
@@ -7854,7 +8126,7 @@ function eventSummary(group) {
       return p.reason_text;
     case "effect_applied":
       if (p.effect === "memory_write") return `${MEMORY_OPS[p.op] ?? p.op} · ${quote(p.text)}`;
-      if (["model_download", "model_download_stopped", "rag_index_write", "guardrails_extra_installed"].includes(p.effect)) return p.lines.join(" · ");
+      if (["model_download", "model_download_stopped", "rag_index_write", "extra_installed"].includes(p.effect)) return p.lines.join(" · ");
       if (p.effect === "audit_append") return t("main.log.audit_lines", { lines: plural(p.lines.length, "line") });
       return p.key ?? p.id ?? p.effect;
     case "memory_changed":
@@ -8213,7 +8485,7 @@ function schemaActivity(nodes) {
   if (!turn || turn.status !== null) return null;
   const steps = allSteps(turn); // a sub-agent's tools and hooks light up too (story 19)
   let i = steps.length - 1;
-  while (i >= 0 && !["tool", "hook", "rag", "rerank", "compression"].includes(steps[i].type)) i--;
+  while (i >= 0 && !["tool", "hook", "rag", "rerank", "compression", "resource"].includes(steps[i].type)) i--;
   if (i < 0) return null;
   const step = steps[i];
   const drawn = (id) => nodes.some((n) => n.id === id); // only enabled hooks can act
@@ -8233,6 +8505,10 @@ function schemaActivity(nodes) {
     const id = step.component || "compression.compressor";
     if (step.ended || !drawn(id)) return null;
     return { component: id, mode: "on", target: null };
+  }
+  if (step.type === "resource") {
+    // S35: the server the joined resource is read from, contacted like a tool's.
+    return step.ended || !drawn(step.component) ? null : { component: step.component, mode: "on", target: step.component };
   }
   if (step.type === "tool") {
     // A harness tool (documentation, skills, delegation) runs in the harness itself: no path.
@@ -8267,7 +8543,7 @@ const stepFailed = (step) => Boolean(step.ended && step.ended.status !== "ok");
 // it, in the order they left (AD-1: the `outbound_request` events of its tool steps).
 function turnRequests(turn) {
   return allSteps(turn)
-    .filter((step) => step.type === "tool")
+    .filter((step) => step.type === "tool" || step.type === "resource")
     .flatMap((step) => (step.outbound || []).map((request) => ({ request, step })));
 }
 
@@ -8377,7 +8653,7 @@ function outboundSummary(turn) {
   for (const { request, step } of turnRequests(turn)) {
     const node = request.component ? nodes.get(request.component) : null;
     const key = node ? node.id : hostOf(request.url); // story 23 absent: the URL's host
-    const group = groups.get(key) ?? { label: node?.label_text ?? key, sends: node?.sends_text, count: 0, failed: 0 };
+    const group = groups.get(key) ?? { label: node?.label_text ?? key, sends: step.type === "resource" ? t("main.orch.resource.sends") : node?.sends_text, count: 0, failed: 0 };
     if (!stepFailed(step)) group.count += 1;
     else if (!failedSteps.has(`${key} ${step.stepId}`)) {
       failedSteps.add(`${key} ${step.stepId}`);
@@ -8942,11 +9218,30 @@ async function boot() {
   });
 
   document.getElementById("composer").addEventListener("submit", sendMessage);
+  // S35: the field that grows, and « + MCP » beside it.
+  initField(() => {
+    const program = store.scenarios?.program;
+    if (!program) return [];
+    return [...program.modules.flatMap((m) => m.scenarios), ...program.transverse, ...(program.annex ?? [])].flatMap((s) => s.prompts);
+  });
+  initMcpAttach({ store, post: postIntention, redraw: render });
   document.getElementById("composer-stop").addEventListener("click", stopTurn);
   document.getElementById("clear-conversation").addEventListener("click", clearConversation);
   initCompactMenu(); // V1.4 story 4
   initMoreMenu(); // lot C (C1)
   initGuide(); // lot H (H1)
+  // S17: the drawer opened, moved or closed: its row says so, and the tour's step points at
+  // what the drawer now holds (scrolled to, with its glow), or at the name that opens it.
+  let shownBrick = null;
+  onDetailChange((brickId) => {
+    markOpenRow(brickId);
+    const moved = brickId !== shownBrick; // a mere redraw keeps the reader's scroll, no glow
+    shownBrick = brickId;
+    applyGuideTarget(store.guide?.enabled ? guideState() : null, false);
+    if (!moved || !guideTargetNode?.closest("#detail-drawer")) return;
+    guideTargetNode.classList.add("guide-glow");
+    guideTargetNode.scrollIntoView({ block: "nearest" });
+  });
   // Lot H (H3): the quizzes and predictions, read once; the picker is built again with them.
   loadQuiz().then((body) => {
     if (!body) return;
@@ -9058,6 +9353,7 @@ async function boot() {
     store.architecture = body.architecture_changed || { nodes: [], edges: [] };
     store.bricks = body.bricks_changed;
     store.scenarios = body.scenario_changed;
+    closeAsk(); // S35: a question asked before this state is not about it
     store.guide = body.guide_changed ?? null; // H1
     store.trainerMode = Boolean(body.trainer_mode); // H4
     store.memory = body.memory_changed ?? null;

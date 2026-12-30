@@ -1,6 +1,6 @@
 [project]
 name = "harness-lab"
-version = "2.8.0"
+version = "2.9.0"
 description = "Démonstrateur pédagogique d'un harnais agentique, brique par brique, en local sur CPU."
 readme = "README.md"
 license = "Apache-2.0"
@@ -85,6 +85,14 @@ explicit = true
 [tool.uv.sources]
 llama-cpp-python = { index = "abetlen-cpu" }
 fr-core-news-sm = { url = "https://github.com/explosion/spacy-models/releases/download/fr_core_news_sm-3.8.0/fr_core_news_sm-3.8.0-py3-none-any.whl" }
+
+# S12: the spaCy model comes from GitHub Releases, not from an index. Without its metadata here,
+# uv fetches the wheel each time it checks the lock: with GitHub blocked, every `uv sync --locked`
+# and `uv run` failed, even without the `guardrails` extra.
+[[tool.uv.dependency-metadata]]
+name = "fr-core-news-sm"
+version = "3.8.0"
+requires-dist = []
 
 [build-system]
 requires = ["hatchling"]

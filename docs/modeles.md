@@ -22,8 +22,8 @@ validation) :
   liste les fichiers GGUF du poste, les modèles d'un serveur local déjà lancé et les modèles
   cloud déclarés (grisés sans clé). Un modèle cloud affiche d'abord son avertissement. « Autre
   fichier ou clé API… » ouvre la page Modèles.
-- **Page Modèles** : « Choisir ce modèle » dans la carte d'un fichier ou d'un modèle servi,
-  « Choisir ce modèle… » dans celle d'un modèle cloud (qui ouvre d'abord l'avertissement), ou
+- **Page Modèles** : cliquez sur une carte, puis « Choisir ce modèle » dans son détail (fichier ou
+  modèle servi), ou « Choisir ce modèle… » pour un modèle cloud (qui ouvre d'abord l'avertissement), ou
   « Choisir ce fichier » après un chemin saisi.
 
 **Plusieurs modèles locaux.** Qwen3.5-2B (recommandé), puis Qwen3.5-0.8B et MiniCPM5-2B
@@ -49,6 +49,18 @@ lecteur relit ce même appel. Sinon, le modèle reste sans outils (SmolLM3, Falc
 n'affichent pas l'appel passé, ou pas en JSON). Les variantes hybrides Granite 4.0-H passent
 l'aller-retour et sont donc reconnues, mais ni proposées par l'installateur ni recommandées.
 
+**Modèles de la Transformation.** Dans l'Atelier LLM, « Essayer avec mon texte » peut lire les
+couches de deux modèles plus grands que le témoin, déclarés dans `[[llm_lab.layer_models]]` de
+`harness-lab.toml` :
+
+| Modèle (Q4_K_M, Apache-2.0) | Fichier, dans le dossier des modèles | Taille | Mémoire comptée |
+|---|---|---|---|
+| Granite 4.0 1B | `granite-4.0-1b-Q4_K_M.gguf` | 1,0 Go | 1 400 Mo |
+| Granite 4.2 3B | `llm_lab/granite-4.2-3b-Q4_K_M.gguf` | 2,2 Go | 2 700 Mo |
+
+Le premier est aussi le modèle de conversation du tableau ci-dessus : téléchargé depuis l'Atelier
+LLM, il rejoint le sélecteur. Le second, sous `llm_lab/`, n'y apparaît jamais.
+
 **Lire le sélecteur.** Chaque option commence par une icône, 🏠 (sur ce poste) ou ☁️ (réseau).
 Sa deuxième ligne est une légende, qui dit où tourne le modèle, puis qui le sert :
 - « Local · fichier » : un fichier GGUF chargé par HarnessLab lui-même (blob Ollama compris) ;
@@ -65,10 +77,12 @@ détails d'Ollama ou dans le nom. L'éditeur est reconnu par `content/models/pub
 **Tableau des modèles.** L'avant-dernière entrée du sélecteur, « Tableau des modèles et de leurs
 capacités… » (bouton « Ouvrir le tableau »), ouvre la page « Modèles »
 (`/diagnostic` ; l'ancienne adresse `/models` y redirige). Une carte par modèle, groupée par
-éditeur : un même modèle trouvé sous plusieurs sources (le fichier d'Ollama et le modèle
+éditeur : un même fichier trouvé sous plusieurs sources (le fichier d'Ollama et le modèle
 qu'Ollama sert, une copie dans le cache Hugging Face et dans LM Studio…) n'a qu'une carte,
-« 2 sources », et chaque source garde son « Choisir cette source » dans la carte dépliée ; le
-sélecteur, lui, garde une option par source. Un clic déplie la carte. Pour chaque modèle : éditeur, taille
+« 2 sources », et un seul « Choisir ce modèle » : son détail propose « Exécuté par HarnessLab » ou
+« Exécuté par Ollama ». Une copie de plus de 8 Mo n'est réunie qu'une fois lue en entier, en
+arrière-plan ; d'ici là, ou si deux fichiers diffèrent, chacun garde sa carte. Le sélecteur, lui,
+garde une option par source. Un clic ouvre le détail dans un tiroir. Pour chaque modèle : éditeur, taille
 (paramètres et octets), hébergement, fenêtre de contexte que HarnessLab utiliserait, appel d'outils (oui, non, inconnu) et
 raisonnement (jamais, toujours, activable ou inconnu), avec la raison. Ces capacités sont lues
 comme au chargement, par les mêmes règles que les cartes des briques, sans charger ni sonder le
@@ -363,8 +377,8 @@ NVIDIA et OpenRouter y figurent en exemples commentés, avec leur avertissement.
 
 ### Clé, test et choix
 
-1. **Clé.** Créez une clé API dans la console du fournisseur, puis collez-la sur la page de
-   diagnostic, dans la ligne du modèle (« Enregistrer la clé »). Elle est stockée sur ce poste
+1. **Clé.** Créez une clé API dans la console du fournisseur. Sur la page Modèles, cliquez sur la
+   carte du modèle : collez la clé dans son détail (« Enregistrer la clé »). Elle est stockée sur ce poste
    seulement (`api_keys.json` dans le dossier de données), jamais affichée ni tracée, et envoyée au
    seul hôte déclaré. Si l'adresse du fournisseur change, la clé est à ressaisir. Une clé
    enregistrée ou changée ici s'applique tout de suite, y compris au modèle cloud déjà actif dans
@@ -385,7 +399,7 @@ NVIDIA et OpenRouter y figurent en exemples commentés, avec leur avertissement.
    ```
 
    `setx` n'agit que sur les **nouveaux** terminaux : fermez celui-ci, ouvrez-en un autre, puis
-   `uv run harness-lab`. La ligne du modèle indique alors « Clé fournie par la variable
+   `uv run harness-lab`. Le détail du modèle indique alors « Clé fournie par la variable
    GROQ_API_KEY » (le nom seul, jamais la valeur). Une clé saisie sur la page Modèles passe avant la
    variable ; une variable vide compte comme absente.
 
@@ -474,7 +488,10 @@ ajoutez du crédit dans la console Anthropic (forme de l'erreur lue dans la docu
 d'Anthropic, non mesurée).
 
 **GPT-6 Luna (OpenAI, API Responses).** `openai_luna` (`gpt-6-luna`, 1 050 000 tokens,
-0,10 $ / 0,50 $ par million de tokens, cache lu 0,01 $) passe par l'API Responses d'OpenAI
+0,10 $ / 0,50 $ par million de tokens, cache lu 0,01 $, écrit 0,125 $ ; au-delà de 272 000
+tokens d'entrée, cache compris, toute la requête passe à 0,20 $ / 0,75 $, cache lu 0,02 $,
+écrit 0,25 $ ; prix du 2026-12-29. OpenAI cite aussi une écriture « 12h » deux fois plus
+chère, à demander : HarnessLab ne la demande pas) passe par l'API Responses d'OpenAI
 (`api = "openai_responses"`) : par Chat Completions, GPT-6 n'appelle d'outils que raisonnement
 éteint et ne renvoie jamais son raisonnement. HarnessLab l'utilise sans état (`store: false`,
 jamais `previous_response_id`) : tout l'historique part à chaque appel, comme pour les autres
@@ -496,7 +513,7 @@ GPT-6.1 Sol figure en commentaire dans `harness-lab.toml` (il raisonne toujours)
 ### Revenir au modèle local
 
 Choisissez un fichier GGUF dans le sélecteur de la barre du bas, ou
-cliquez sur « Choisir ce modèle » dans la carte d'un fichier, page Modèles : le modèle local est
+cliquez, page Modèles, sur la carte d'un fichier puis sur « Choisir ce modèle » : le modèle local est
 rechargé sans relance, conversation gardée.
 
 ### Hôtes à autoriser
@@ -573,9 +590,9 @@ conversation). Une ligne de l'onglet LLM y renvoie, avec le nombre de modèles s
 
 ### Les catégories
 
-Chaque modèle a sa carte : son rôle, qui s'en sert, sa taille, sa mémoire, sa licence et son état
-(« Actif », « Disponible », « À télécharger », « Téléchargement en cours » ou « Indisponible »,
-avec la raison). Les cartes sont rangées en cinq catégories :
+Chaque modèle a sa carte : sa taille, son hébergement et son état (« Actif », « Disponible »,
+« À télécharger », « Téléchargement en cours » ou « Indisponible », avec la raison). Son nom ouvre
+un tiroir de détail : son rôle, qui s'en sert, sa mémoire et sa licence. Les cartes sont rangées en cinq catégories :
 - **Embedding** (plongement) : transforme un texte en nombres pour retrouver les extraits
   proches. Il sert à la recherche (RAG, la recherche dans les documents avant de répondre).
 - **Reranking** (second tri) : relit chaque extrait trouvé avec la question et les remet dans
@@ -583,7 +600,9 @@ avec la raison). Les cartes sont rangées en cinq catégories :
 - **Décision** : juge si un extrait répond à la question. Il sert à deux choix : quelle voie
   prendre (le routeur) et si la réponse s'appuie bien sur les extraits (le contrôle
   d'ancrage), tous deux dans le mode System One du Harnais (le mode qui décide avec de petits modèles). Un petit classifieur local, ou
-  l'API de décision d'OpenRouter, hors du poste.
+  l'API de décision d'OpenRouter, hors du poste. Elle emploie la clé OpenRouter enregistrée sur sa
+  carte ou dans l'onglet LLM (c'est la même), sinon la variable `OPENROUTER_API_KEY`, sinon, sous Windows, la même variable dans le
+  registre de l'utilisateur.
 - **Garde-fous** : repère les consignes cachées dans un texte (injections de prompt), les
   propos toxiques et les données personnelles.
 - **Compression** : raccourcit un résultat d'outil par des règles, sans charger de modèle.
@@ -638,8 +657,15 @@ téléchargement. Un seul téléchargement à la fois : les autres boutons sont 
 téléchargement est déjà en cours. »). Si le téléchargement échoue, le détail est dans le journal
 des événements, en bas d'Orchestration.
 
-Ce sont les mêmes boutons que dans les cartes du Harnais (brique RAG et son reranking, étape
-Composer de l'Atelier RAG, carte Garde-fous) : ils appellent le même téléchargement et montrent le
+En tête de l'onglet, « Tout télécharger » prend les modèles un par un, après avoir écrit leur nombre
+et la taille totale, et après avoir vérifié la place pour le tout. La page dit où elle en est (par exemple 2 sur 4), un échec
+n'arrête pas la suite et il est nommé à la fin ; « Arrêter » arrête le fichier en cours, les
+suivants ne partent pas et les modèles finis restent. Ne sont pas compris, avec leur raison
+écrite : un modèle sous licence à accepter, un modèle dont un extra manque, et le classifieur de
+décision local quand une clé OpenRouter est enregistrée.
+
+Ce sont les mêmes boutons que dans les cartes du Harnais (brique RAG et son reranking, mode
+Composer de l'onglet 1, Construire, dans l'Atelier RAG, carte Garde-fous) : ils appellent le même téléchargement et montrent le
 même état. Chacun a un lien « Voir dans Autres modèles », qui ouvre l'onglet sur la carte du
 modèle. Un modèle qui ne se télécharge pas depuis la page (par exemple un modèle de la bibliothèque fastembed, à
 copier à la main) le dit sur sa carte, et un modèle qui demande une clé ou un jeton le dit aussi.

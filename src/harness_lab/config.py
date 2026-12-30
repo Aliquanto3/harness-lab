@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from functools import cached_property
 from pathlib import Path, PurePosixPath, PureWindowsPath
-from typing import TYPE_CHECKING, Annotated, Any, Literal
+from typing import TYPE_CHECKING, Annotated, Any, Literal, Self
 from urllib.parse import urlsplit
 
 # ponytail: pydantic is imported before the network guard (cli imports config first); it
@@ -263,6 +263,15 @@ def _https_base_url(value: str) -> str:
     return value.rstrip("/")
 
 
+def _https_page(value: str | None) -> str | None:
+    """S21: the address of a page the user opens in the browser: https, a host, no account."""
+    if value is not None:
+        parts = urlsplit(value)
+        if parts.scheme != "https" or not parts.hostname or parts.username is not None:
+            raise ValueError("pricing_url must be an https address with a host")
+    return value
+
+
 def _extra_headers_allowed(value: dict[str, str], info: ValidationInfo) -> dict[str, str]:
     """AD-5: a fixed header traced in clear would hide nothing, and one that replaces
     `Content-Type` or the key's header would change what is sent: both are refused.
@@ -417,7 +426,8 @@ class CloudProvider(_Strict):
     the format of its model list, read at `base_url + catalog_path` (story C2), with the key
     unless `key_required_for_catalog` is false (OpenRouter's public list). `enabled = false`
     leaves out the provider, its host (AD-15) and its models. `ecologits_provider`: its name
-    in EcoLogits, for the models that declare no `impacts` (story C3)."""
+    in EcoLogits, for the models that declare no `impacts` (story C3). `pricing_url` (S21): its
+    page of prices, opened by the user's browser, never read by HarnessLab."""
 
     id: str = Field(pattern=r"^[a-z0-9_]+$")
     provider: str = Field(min_length=1)
@@ -443,7 +453,13 @@ class CloudProvider(_Strict):
     terms_checked: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     defaults: ProviderDefaults = ProviderDefaults()
     ecologits_provider: str | None = Field(default=None, min_length=1)
+    pricing_url: str | None = None
     enabled: bool = True
+
+    @field_validator("pricing_url")
+    @classmethod
+    def _pricing_page(cls, value: str | None) -> str | None:
+        return _https_page(value)
 
     @field_validator("base_url")
     @classmethod
@@ -660,18 +676,14 @@ def _relative_path(value: str) -> str:
     return value
 
 
-class LocalModelSpec(_Strict):
-    """What `[rag.embedding]` and `[rag.reranker]` share: the model's name, licence and
-    files (downloaded and identified by their size and sha256), the one loaded, and the RSS
-    story 12 measured when declared. Only the `llama_cpp` backend has an adapter."""
+class ModelFiles(_Strict):
+    """A local model's name, licence and files (downloaded and identified by their size and
+    sha256), and the one loaded."""
 
     id: str = Field(min_length=1)
-    backend: Literal["llama_cpp"]
     label_text: str = Field(min_length=1, validation_alias=_text_alias("label"))
     license: str = Field(min_length=1)
-    max_tokens: int = Field(gt=0)
     load_path: str = Field(min_length=1)
-    measured_rss_mb: int | None = Field(default=None, gt=0)
     files: list[ModelFile] = Field(min_length=1)
 
     @field_validator("load_path")
@@ -680,7 +692,7 @@ class LocalModelSpec(_Strict):
         return _relative_path(value)
 
     @model_validator(mode="after")
-    def _load_path_is_declared(self) -> LocalModelSpec:
+    def _load_path_is_declared(self) -> Self:
         """The file loaded is one of `files`: its size (and sha256) identify the model."""
         if PurePosixPath(self.load_path) not in {PurePosixPath(f.path) for f in self.files}:
             raise ValueError("load_path must be one of files[].path")
@@ -689,6 +701,34 @@ class LocalModelSpec(_Strict):
     @property
     def load_file(self) -> ModelFile:
         return next(f for f in self.files if PurePosixPath(f.path) == PurePosixPath(self.load_path))
+
+
+class WitnessModel(ModelFiles):
+    """S3: `[llm_lab.witness]` of `harness-lab.toml`, the LLM workshop's witness model."""
+
+
+class LayerModel(ModelFiles):
+    """S24: one of `[[llm_lab.layer_models]]`, a larger model whose layers are read on the
+    learner's text. Megabytes measured with `use_mmap=False`: `cost_mb` the peak of RSS its load
+    adds, `share_mb` what its release surely gives back."""
+
+    cost_mb: int = Field(gt=0)
+    share_mb: int = Field(gt=0)
+
+    @model_validator(mode="after")
+    def _share_within_cost(self) -> Self:
+        if self.share_mb > self.cost_mb:
+            raise ValueError("share_mb must not exceed cost_mb")
+        return self
+
+
+class LocalModelSpec(ModelFiles):
+    """What `[rag.embedding]` and `[rag.reranker]` share: `ModelFiles`, and the RSS story 12
+    measured when declared. Only the `llama_cpp` backend has an adapter."""
+
+    backend: Literal["llama_cpp"]
+    max_tokens: int = Field(gt=0)
+    measured_rss_mb: int | None = Field(default=None, gt=0)
 
 
 class EmbeddingModel(LocalModelSpec):
@@ -703,9 +743,16 @@ class EmbeddingModel(LocalModelSpec):
     measured_ms_per_chunk: int | None = Field(default=None, gt=0)
 
 
-# J5 (SPEC contract 3): the categories `settings.json` `active_models` may name (the guardrails'
-# are reserved, D5; embedding and compression come with J6 and the compression lot).
-ACTIVE_MODEL_CATEGORIES = ("embedding", "reranking", "decision", "compression")
+# J5 (SPEC contract 3): the categories `settings.json` `active_models` may name (embedding and
+# compression come with J6 and the compression lot; S15: the injection guardrail's model, the
+# only guardrail with a choice).
+ACTIVE_MODEL_CATEGORIES = (
+    "embedding",
+    "reranking",
+    "decision",
+    "compression",
+    "guardrail_injection",
+)
 
 # Lot 5c-1: `[[rag_lab.embeddings]]`, the workshop's own embedding models: their id is an
 # option of the Embedding stage, never one of its other options, at most this long. Lot 5c-2:
@@ -740,10 +787,25 @@ def _under(path: str, folder: str) -> bool:
     return bool(parts) and parts[0].casefold() == folder
 
 
+PROMPT_GUARD_ID = "llama-prompt-guard-2-22m"
+NEURALTRUST_ID = "neuraltrust-prompt-guard-small"
+# S15: the injection classifiers that need neither a licence to accept nor a token. A closed
+# list of ids: the free text of `license` decides nothing, and Prompt Guard is never in it.
+UNGATED_INJECTION_IDS = (NEURALTRUST_ID,)
+# Proper nouns, never translated: how a sentence names them (`label_text` is the card's).
+_GUARDRAIL_NAMES = {
+    NEURALTRUST_ID: "NeuralTrust Prompt Guard",
+    PROMPT_GUARD_ID: "Prompt Guard 2",
+}
+_REVISION = "{revision}"
+
+
 class GuardrailModel(_Strict):
-    """J2: a classifier of the guardrails brick (`[[guardrails.models]]`): the injection one
+    """J2: a classifier of the guardrails brick (`[[guardrails.models]]`): an injection one
     (Prompt Guard 2, gated: `gated_probe` is the small file of Meta's repository asked with
-    the token before any weight) or the toxicity one. Files are relative to `models_dir()`."""
+    the token before any weight; S15: NeuralTrust's, free) or the toxicity one. Files are
+    relative to `models_dir()`. `revision`: the commit that `{revision}` stands for in the
+    urls, so that it is written once."""
 
     id: str = Field(min_length=1)
     guardrail: Literal["injection", "toxicity"]
@@ -752,6 +814,31 @@ class GuardrailModel(_Strict):
     measured_rss_mb: int | None = Field(default=None, gt=0)
     files: list[ModelFile] = Field(min_length=1)
     gated_probe: str | None = None  # injection only; ignored for toxicity
+    revision: str | None = Field(default=None, pattern=r"^[0-9a-f]{40}$")
+
+    @model_validator(mode="after")
+    def _urls_at_the_revision(self) -> Self:
+        if self.revision is None and any(_REVISION in f.url for f in self.files):
+            raise ValueError("a url names {revision}: declare it")
+        if self.revision is not None:
+            self.files = [
+                f.model_copy(update={"url": f.url.replace(_REVISION, self.revision)})
+                for f in self.files
+            ]
+        return self
+
+    @property
+    def gated(self) -> bool:
+        """A licence to accept and a token: every injection model but the closed list's."""
+        return self.guardrail == "injection" and self.id not in UNGATED_INJECTION_IDS
+
+    @property
+    def name_text(self) -> str:
+        return _GUARDRAIL_NAMES.get(self.id, self.label_text)
+
+    def file_ending(self, suffix: str) -> ModelFile:
+        """The declared file whose name ends with `suffix` (`tokenizer.json`, `.onnx`)."""
+        return next(f for f in self.files if f.path.endswith(suffix))
 
 
 GUARDRAIL_ID_MAX = 32
@@ -1099,6 +1186,7 @@ class Config:
 
     values: dict[str, Any] = field(default_factory=dict)
     shipped_unreadable: bool = False  # harness-lab.toml exists but could not be parsed (J2)
+    settings_unreadable: bool = False  # S21: likewise settings.json, whose prices are not read
 
     def get(self, *path: str, default: Any = None) -> Any:
         node: Any = self.values
@@ -1226,9 +1314,73 @@ class Config:
         """The enabled, valid cloud models, and why each invalid entry (or provider) was left
         out (French). C1: an entry with a `provider_id` inherits from that provider before its
         validation (`_with_provider`); an unknown or invalid provider is an error, never
-        ignored; a disabled provider leaves its models out."""
+        ignored; a disabled provider leaves its models out. S21: each carries the price read
+        again on this workstation, if any; why one was ignored ends the reasons."""
         valid, _, errors = self._cloud_model_table
-        return valid, errors
+        return valid, [*errors, *self.cloud_price_notes]
+
+    @property
+    def cloud_price_notes(self) -> list[str]:
+        """S21: why a price saved in settings.json (`cloud_prices`) is not used."""
+        return list(self._cloud_price_table[1].values())
+
+    @cached_property
+    def _cloud_price_table(self) -> tuple[dict[str, CloudPricing], dict[str, str]]:
+        """S21: the declared price of each cloud model, by id, and why a saved one was ignored
+        (by id; `""`, all of them). Built once, with the models: applies the saved prices."""
+        from harness_lab.cloud_prices import PriceRefused, from_saved
+
+        models = self._cloud_model_table[0]
+        disabled = {m.id for m in self._cloud_model_table[1]}
+        declared = {m.id: m.pricing for m in models if m.pricing is not None}
+        saved = self.get("cloud_prices", default={})
+        if self.settings_unreadable:
+            return declared, {"": _message("cloud.price.settings_unreadable")}
+        if not isinstance(saved, dict):
+            return declared, {"": _message("cloud.price.all_ignored")}
+        notes: dict[str, str] = {}
+        by_id = {m.id: m for m in models}
+        for model_id, raw in saved.items():
+            entry = by_id.get(model_id)
+            if entry is None:
+                if model_id not in disabled:
+                    notes[model_id] = _message("cloud.price.ignored_unknown", name=model_id)
+                continue
+            try:
+                entry.pricing = from_saved(raw, entry, date.today())
+            except PriceRefused as refused:
+                notes[model_id] = _message(
+                    "cloud.price.ignored", name=entry.model, reason=refused.message
+                )
+        return declared, notes
+
+    def declared_price(self, model_id: str) -> CloudPricing | None:
+        """S21: the price declared for a cloud model, whatever was read again here."""
+        return self._cloud_price_table[0].get(model_id)
+
+    @property
+    def corrected_prices(self) -> list[CloudModel]:
+        """S21: the models whose price in use, corrected here, is not the declared one."""
+        from harness_lab.cloud_prices import fields_of
+
+        declared = self._cloud_price_table[0]
+        return [
+            entry
+            for entry in self._cloud_model_table[0]
+            if entry.pricing is not None
+            and entry.id in declared
+            and fields_of(entry.pricing) != fields_of(declared[entry.id])
+        ]
+
+    def set_cloud_price(self, model_id: str, pricing: CloudPricing) -> None:
+        """S21: `pricing` in place of the model's price, at once and everywhere: the engine, the
+        session and the lists hold the very entry of `cloud_models`, changed in place."""
+        notes = self._cloud_price_table[1]
+        for entry in self._cloud_model_table[0]:
+            if entry.id == model_id:
+                entry.pricing = pricing
+        notes.pop(model_id, None)
+        notes.pop("", None)
 
     @cached_property
     def _cloud_model_table(self) -> tuple[list[CloudModel], list[CloudModel], list[str]]:
@@ -1687,9 +1839,10 @@ class Config:
         """J2: the guardrails' classifiers (`[[guardrails.models]]`, harness-lab.toml only) and
         why each invalid entry was left out. Never raises: an absent section or an unreadable
         file gives `([], [message])`, so the guardrails' cards say why they are greyed. An id
-        unique and at most 32 characters; one model per guardrail (the first valid wins);
-        every url (and the probe) on a host of `[net].allowed_hosts`; the files under the
-        guardrail's own folder `guardrails/<kind>/`; a probe for injection."""
+        unique and at most 32 characters; one toxicity model (the first valid wins), as many
+        injection ones as declared (S15); every url (and the probe) on a host of
+        `[net].allowed_hosts`; the files under the guardrail's own folder
+        `guardrails/<kind>/`; a probe for injection, `UNGATED_INJECTION_IDS` excepted."""
         from harness_lab.net.guard import is_host_allowed
 
         raw = self.get("guardrails", "models")
@@ -1710,15 +1863,17 @@ class Config:
                 errors.append(_message("config.guardrail_models.invalid", name=name, fields=fields))
                 continue
             urls = [f.url for f in model.files]
-            if model.guardrail == "injection":
+            if model.gated:
                 urls.append(model.gated_probe or "")
             if len(model.id) > GUARDRAIL_ID_MAX:
                 why = "too_long"
             elif any(m.id == model.id for m in valid):
                 why = "duplicate_id"
-            elif any(m.guardrail == model.guardrail for m in valid):
+            elif model.guardrail != "injection" and any(
+                m.guardrail == model.guardrail for m in valid
+            ):
                 why = "duplicate_type"
-            elif model.guardrail == "injection" and not model.gated_probe:
+            elif model.gated and not model.gated_probe:
                 why = "no_probe"
             elif not all(
                 PureWindowsPath(f.path).parts[:2] == ("guardrails", model.guardrail)
@@ -1737,9 +1892,16 @@ class Config:
             )
         return valid, errors
 
-    def guardrail_model(self, kind: str) -> GuardrailModel | None:
-        """J2: the valid classifier declared for a guardrail (`injection` or `toxicity`)."""
-        return next((m for m in self.guardrail_models[0] if m.guardrail == kind), None)
+    @property
+    def toxicity_model(self) -> GuardrailModel | None:
+        """J2: the valid toxicity classifier, the only one there can be."""
+        return next((m for m in self.guardrail_models[0] if m.guardrail == "toxicity"), None)
+
+    @property
+    def injection_models(self) -> dict[str, GuardrailModel]:
+        """S15: the injection classifiers by id. The order of the toml says nothing: which one
+        serves is `active_models.resolve_injection`'s."""
+        return {m.id: m for m in self.guardrail_models[0] if m.guardrail == "injection"}
 
     def guardrail_model_by_id(self, model_id: str) -> GuardrailModel | None:
         return next((m for m in self.guardrail_models[0] if m.id == model_id), None)
@@ -1778,6 +1940,47 @@ class Config:
                 ".".join(str(p) for p in e["loc"]) or "section" for e in exc.errors()
             )
             return None, _message("config.rag_lab_decision.invalid", fields=fields)
+
+    @cached_property
+    def llm_witness(self) -> tuple[WitnessModel | None, Message | None]:
+        """S3: the LLM workshop's witness model (`[llm_lab.witness]`), or why its declaration
+        is absent or invalid."""
+        raw = self.get("llm_lab", "witness")
+        if raw is None:
+            return None, _message("config.llm_witness.absent")
+        try:
+            return WitnessModel.model_validate(raw), None
+        except ValidationError as exc:
+            fields = ", ".join(
+                ".".join(str(p) for p in e["loc"]) or "section" for e in exc.errors()
+            )
+            return None, _message("config.llm_witness.invalid", fields=fields)
+
+    @cached_property
+    def llm_layer_models(self) -> tuple[list[LayerModel], list[Message]]:
+        """S24: the larger models of `[[llm_lab.layer_models]]`, in the file's order, and why
+        each invalid one was left out: neither the others nor the witness depend on it."""
+        valid: list[LayerModel] = []
+        errors: list[Message] = []
+        witness = self.llm_witness[0]
+        taken = {witness.id} if witness is not None else set()
+        raw = self.get("llm_lab", "layer_models", default=[])
+        for n, entry in enumerate(raw if isinstance(raw, list) else [], start=1):
+            name = entry.get("id", f"#{n}") if isinstance(entry, dict) else f"#{n}"
+            try:
+                model = LayerModel.model_validate(entry)
+            except ValidationError as exc:
+                fields = ", ".join(
+                    ".".join(str(p) for p in e["loc"]) or "section" for e in exc.errors()
+                )
+                errors.append(_message("config.llm_layer_models.invalid", name=name, fields=fields))
+                continue
+            if model.id in taken:
+                errors.append(_message("config.llm_layer_models.duplicate", name=name))
+                continue
+            taken.add(model.id)
+            valid.append(model)
+        return valid, errors
 
     @property
     def rag_lab_decision_models(self) -> dict[str, str]:
@@ -1991,7 +2194,7 @@ class Config:
     def active_models(self) -> dict[str, str]:
         """J5 (SPEC contract 3): `{category: id}` of `settings.json`, read at each call (the
         merged `values` are fixed at startup). Tolerant: a non-object, an unknown category, a
-        reserved one (`guardrail_*`, D5) or a value that is no non-empty string is ignored."""
+        reserved one (`guardrail_toxicity`) or a value that is no non-empty string is ignored."""
         raw = read_settings().get("active_models")
         if not isinstance(raw, dict):
             return {}
@@ -2069,7 +2272,21 @@ def load_config() -> Config:
         if isinstance(shipped_guardrails, dict) and "models" in shipped_guardrails:
             merged["models"] = shipped_guardrails["models"]
         values["guardrails"] = merged
-    return Config(values=values, shipped_unreadable=unreadable)
+    # S3, S24: the witness and the larger models are harness-lab.toml's only: the recorded
+    # measures and the memory figures describe those files.
+    workshop, shipped_workshop = values.get("llm_lab"), defaults.get("llm_lab")
+    if isinstance(workshop, dict) or isinstance(shipped_workshop, dict):
+        kept = dict(workshop) if isinstance(workshop, dict) else {}
+        for key in ("witness", "layer_models"):
+            kept.pop(key, None)
+            if isinstance(shipped_workshop, dict) and key in shipped_workshop:
+                kept[key] = shipped_workshop[key]
+        values["llm_lab"] = kept
+    return Config(
+        values=values,
+        shipped_unreadable=unreadable,
+        settings_unreadable=_settings_unreadable(),
+    )
 
 
 def _cloud_list(values: dict[str, Any], section: str = "models") -> Any:
@@ -2100,21 +2317,41 @@ def read_settings() -> dict[str, Any]:
     return settings if isinstance(settings, dict) else {}
 
 
+class SettingsUnreadable(OSError):
+    """settings.json cannot be read before a write, which is then not attempted. `cause`: the
+    system's words (no path), `None` when the content is no JSON object."""
+
+    def __init__(self, message: str, cause: str | None = None) -> None:
+        super().__init__(message)
+        self.cause = cause
+
+
 def _settings_for_write() -> dict[str, Any]:
     """settings.json read before a write. An existing file that is no JSON object (`read_settings`
     gives `{}`) raises OSError: rewriting it would lose its other keys (J5 review)."""
     path = settings_path()
     with _SETTINGS_LOCK:
-        settings = read_settings()
-        if not settings and path.exists():
-            try:
-                raw = path.read_text(encoding="utf-8")
-                unreadable = not isinstance(json.loads(raw), dict)
-            except ValueError:  # JSONDecodeError, UnicodeDecodeError
-                unreadable = True
-            if unreadable:
-                raise OSError(f"{path.name} is not a JSON object: left as it is")
+        try:
+            settings = read_settings()
+            invalid = not settings and _settings_unreadable()
+        except OSError as exc:
+            cause = exc.strerror or type(exc).__name__
+            raise SettingsUnreadable(f"{path.name} cannot be read: {cause}", cause) from exc
+        if invalid:
+            raise SettingsUnreadable(f"{path.name} is not a JSON object: left as it is")
     return settings
+
+
+def _settings_unreadable() -> bool:
+    """An existing settings.json that is no JSON object: `read_settings` gives `{}` for it."""
+    path = settings_path()
+    with _SETTINGS_LOCK:
+        if not path.exists():
+            return False
+        try:
+            return not isinstance(json.loads(path.read_text(encoding="utf-8")), dict)
+        except ValueError:  # JSONDecodeError, UnicodeDecodeError
+            return True
 
 
 def save_setting(key: str, value: Any) -> None:
@@ -2459,6 +2696,13 @@ def provider_key(provider: CloudProvider, cfg: Config | None = None) -> SecretSt
     found = _provider_file_key(provider, cfg)
     key = found[0] if found else _provider_env_key(provider)
     return SecretStr(key) if key else None
+
+
+def provider_saved_key(provider: CloudProvider, cfg: Config | None = None) -> SecretStr | None:
+    """S1: `provider_key` without the variable: the saved key alone, only when saved for the
+    provider's host. For the decision API, which has its own fallbacks after it."""
+    found = _provider_file_key(provider, cfg)
+    return SecretStr(found[0]) if found else None
 
 
 def provider_key_source(

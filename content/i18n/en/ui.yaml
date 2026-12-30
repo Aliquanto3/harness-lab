@@ -1,6 +1,9 @@
 # Interface texts in English (languages 2/5): the keys and variables of content/ui.yaml.
 
 common:
+  task_box:
+    todo: "To do"
+    keep: "To remember"
   language:
     name: "Language"
     help: "Language of the interface, of the bricks and the scenarios, of the workshops and the other pages, of what is sent to the model (system prompt, tools, demonstration files, skills, hooks, memory, glossary, RAG and its corpus) and of the names of tools, hooks, skills and MCP servers."
@@ -78,7 +81,7 @@ common:
     home: "Harness"
     diagnostic: "Models"
     llm: "LLM"
-    llm_title: "LLM workshop: inside the active model (tokens, vectors, token-by-token generation)"
+    llm_title: "LLM workshop: inside a model (tokens, vectors, token-by-token generation)"
     rag: "RAG"
     rag_title: "RAG workshop: search, then answer (chunking, embedding, vector database, search, reranking)"
     mcp: "MCP"
@@ -227,26 +230,29 @@ common:
     without_optimization: "“Without optimization”: what the session would have cost with no prompt cache and no compression."
     not_counted_title: "What the estimate does not count"
     not_counted_text: "Calls with no declared price (“outside the ring”), local models (free, but they use electricity), taxes and discounts, and the provider's real invoice. It is an estimate, not your bill."
-  b5b_installer_summary: "For the installer"
-  b5b_installer_note: "From the HarnessLab folder, with HarnessLab stopped, then restart it. --inexact keeps the other extras already installed: without it, the command would uninstall them."
   # Story B2 (2026-12-19): page descriptions (meta), tooltip of the “Models” link, name of the bottom bar.
   b2_ui:
     toolbar_label: "Bottom bar: scenario, gauge, window, agent evaluation, panes, model, reset"
     diagnostic_title: "Models: the installed models, their capabilities, download and the machine's diagnostic"
     meta:
       index: "HarnessLab, the Harness workshop: chat with a local model and add reasoning, memory, tools, RAG and guardrails brick by brick, to see what each one changes."
-      llm: "HarnessLab's LLM workshop: inside the active model, its tokens, its vectors and its token-by-token generation."
+      llm: "HarnessLab's LLM workshop: inside a model, its tokens, its vectors and its token-by-token generation."
       rag: "HarnessLab's RAG workshop: build a search chain (chunking, embedding, vector database, reranking), compare it, attack it and evaluate it."
       mcp: "HarnessLab's MCP workshop: the MCP protocol step by step, from the JSON-RPC handshake to a tool call."
       security: "HarnessLab security: risk matrix, active controls, full security journal and the harness's limits."
       diagnostic: "HarnessLab models: installed models, capabilities, download and the machine's diagnostic."
   # Lot D (D3, 2026-12-20): keyboard and screen-reader access.
+  detail_drawer:
+    prev: "Previous item"
+    next: "Next item"
+    close: "Close the details"
   d3_ui:
     skip_link: "Skip to content"
     focus_named: "Focus mode: {pane}"
     focus_sequence: "Focus mode: Sequence"
     step_first: "First step: nothing comes before it"
     step_last: "Last step: nothing comes after it"
+    step_unreached: "The next step has not been reached yet"
     shortcuts:
       open: "Keyboard shortcuts"
       title: "Keyboard shortcuts"
@@ -257,13 +263,13 @@ common:
       r2_keys: "Esc"
       r2_what: "Closes the open menu, panel or drawer and gives the focus back to its button; with nothing open, leaves a pane's focus mode."
       r3_keys: "Enter"
-      r3_what: "In the Harness workshop's message field, sends the message; in the RAG workshop's question, runs the chain."
+      r3_what: "In the Harness workshop's message field, sends the message (Shift+Enter goes to the next line); in the RAG workshop's question, runs the chain."
       r4_keys: "← → · Home · End"
       r4_what: "In the Harness workshop's bottom bar, moves from one button to the next; the two drop-down lists stay Tab stops."
       r5_keys: "← → or ↑ ↓"
       r5_what: "On a handle between two panes, moves the boundary."
       r6_keys: "Enter · Space"
-      r6_what: "On a brick card of the Harness workshop, selects the card and the elements linked to it."
+      r6_what: "On a brick's row of the Harness workshop, selects the brick and the elements linked to it."
       r7_keys: "↑ ↓ · Home · End"
       r7_what: "In the MCP workshop, moves from one arrow of the sequence to the next."
       r8_keys: "← → · Home · End"
@@ -337,14 +343,20 @@ main:
     label_for: "See in Other models: {model}"
   bricks:
     waiting_harness: "Waiting for the harness…"
-    link_hint: "Hover over a brick: it lights up in the context, the orchestration and the diagram."
+    link_hint: "Hover over a brick: its links light up. Its name opens its card."
     card_name: "{brick} brick"
-    locked_by_model: "Locked: imposed by this model"
+    # S17: what a brick's row says without opening its drawer.
+    row:
+      outbound: "Leaves the PC"
+      to_install: "To install"
+      to_check: "To check"
+      pending: "From the next message"
     pending: "Takes effect on the next turn"
     mcp_workshop: "MCP workshop"
     outbound_summary: "Leaves the workstation: {names}"
     edit_prompt: "Edit the prompt"
     guardrails_install: Install
+    guardrails_model: "Model: {model}."
     guardrails_token_placeholder: "Paste your Hugging Face token…"
     guardrails_licence_link: "Llama 4 Community licence and model page (Meta)"
     guardrails_licence_accept: "I have accepted the Llama 4 Community licence on Hugging Face"
@@ -481,6 +493,47 @@ main:
     placeholder: "Write a message, then Enter"
     send: "Send"
     stop: "Stop"
+    ask:
+      question: "Your message already holds a text. What about the new one?"
+      keep: "Keep my text"
+      append: "Add it after"
+      replace: "Replace my text"
+  # S35: “+ MCP”, beside the message field (mcp-attach.js).
+  mcp_attach:
+    button_label: "+ MCP: join a resource or use a prompt"
+    title: "MCP resources and prompts"
+    who: "Here, you choose. The tools are chosen by the model."
+    close: "Close"
+    join: "Join a resource"
+    cut: "A resource that is too long is cut: Orchestration says how much is kept."
+    use: "Use a prompt"
+    sends_resource: "the resource's address, when the message is sent"
+    sends_prompt: "the prompt's name and its values, when you click “Fill the field”"
+    sends_both: "the resource's address, when the message is sent; the prompt's name and its values, when you click “Fill the field”"
+    no_server: "No MCP server is on: switch one on in the MCP brick."
+    not_connected: "{server}: server not connected."
+    nothing:
+      one: "{servers} has neither resources nor prompts."
+      other: "{servers} have neither resources nor prompts."
+    held: "Held back by the trapped document's demonstration."
+    already: "Already joined."
+    full: "{max} resources at most per message: remove one."
+    joined_list: "Joined MCP resources"
+    joined: "Resource joined: {label}"
+    remove: "Remove {label}"
+    removed: "Resource removed: {label}"
+    gone_brick: "The MCP brick is off: switch it back on, or remove the joined resource."
+    gone_server: "The server {server} is off: switch it back on in the MCP brick, or choose something else."
+    gone_resource: "{server} no longer offers this resource: remove it to send the message."
+    gone_prompt: "{server} no longer offers this prompt."
+    back: "Back to the list"
+    fill: "Fill the field"
+    fill_hint: "The server writes the prompt's text, which comes into your field. Nothing is sent to the model."
+    refused: "Prompt refused."
+    no_answer: "HarnessLab does not answer: the prompt was not filled."
+    stopped: "Prompt stopped: the field did not change."
+    filled: "Prompt “{prompt}” placed in the field ({tokens}). Read it again, then send."
+    truncated: "Prompt text cut by the harness: {kept} tokens kept out of {total}."
   scenario:
     choose: "Choose a scenario"
     module: "Module {n} · {title} · {minutes} min"
@@ -751,6 +804,7 @@ main:
           mcp_lazy: "MCP lazy loading"
           rag_rerank: "RAG reranking"
           skills_history: "loaded skill read in the history"
+          mcp_attachments: "joined MCP resource"
       tools:
         legend: "Tools called by the turn"
         none: "No tool called."
@@ -1162,6 +1216,14 @@ main:
       reasoning_cut: "Reasoning cut"
       reasoning_cut_figure: "{tokens} tokens · {reserve} for the answer"
       reasoning_dropped: "Reasoning thrown away by the provider"
+    # S35: an MCP resource joined to the message, read by the harness.
+    resource:
+      phase: "Reading the MCP resource"
+      title: "Reads the joined resource: {label}"
+      who: "Chosen by you, read by the harness from {server}."
+      reused: "Text already read: the server is not asked again."
+      stopped: "stopped"
+      sends: "the resource's address"
     sub:
       title: "Delegation to the sub-agent"
       stopped_title: "Delegation stopped"
@@ -1303,6 +1365,8 @@ main:
       cloud_catalog_updated: "Cloud model list read"
       mcp_connect_started: "MCP connection started"
       mcp_connect_ended: "MCP connection ended"
+      mcp_resource_started: "Reading of an MCP resource started"
+      mcp_resource_ended: "Reading of an MCP resource ended"
       hook_decided: "Hook decision"
       guardrail_verdict: "A guardrail's verdict"
       effect_applied: "Effect applied"
@@ -1325,6 +1389,7 @@ main:
       llm_generation_started: "LLM workshop: generation started"
       llm_token: "LLM workshop: token produced"
       llm_generation_ended: "LLM workshop: generation ended"
+      llm_layers_ended: "LLM workshop: layers read on your text"
       mcp_lab_message: "MCP workshop: JSON-RPC message"
       mcp_lab_connect_ended: "MCP workshop: handshake ended"
       mcp_lab_call_ended: "MCP workshop: call ended"
@@ -1349,6 +1414,8 @@ main:
       rag_lab_run_started: "RAG workshop: run started"
       rag_lab_stage_started: "RAG workshop: step started"
       rag_lab_stage_progress: "RAG workshop: step in progress"
+      rag_lab_model_loading: "RAG workshop: model to load"
+      rag_lab_model_loaded: "RAG workshop: model loaded"
       rag_lab_stage_ended: "RAG workshop: step ended"
       rag_lab_run_ended: "RAG workshop: run ended"
     model_load_status:
@@ -1551,6 +1618,14 @@ main:
     leads_out: "Click: its outbound data in Orchestration"
 
 llm:
+  tabs:
+    label: "LLM workshop sub-tabs"
+    inside: "Inside the model"
+    inside_hint: "1 Input, 2 Transformation, 3 Output, 4 Generation"
+    around: "Around the model"
+    around_hint: "Before and after the computation: load, read, reason, format"
+    around_intro: "You have seen the computation. Here is what happens before it, then what the harness can ask on top. These steps use your active model."
+    format_title: "Force the format"
   page_title: "HarnessLab — LLM workshop"
   token_list: "Tokens of the text"
   generated_list: "Tokens produced"
@@ -1578,6 +1653,9 @@ llm:
   distribution_list: "Candidates of the chosen token"
 
 rag:
+  eval_table: "Table"
+  views_frame: "Sequence and architecture"
+  views_hint: "Scroll right to see the whole architecture."
   other_models_link:
     label: "See in Other models"
     label_for: "See in Other models: {model}"
@@ -1761,15 +1839,13 @@ mcp:
   to_server: "MCP client → server"
   from_server: "Server → MCP client"
   panes:
-    servers: "Servers and commands"
-    seq: "Sequence"
-    model: "What the model sees"
-    arch: "Architecture"
+    servers: "Connect"
+    seq: "The exchanges"
+    model: "What the harness sees"
   subtitles:
-    servers: "Choose a server, then what you ask it"
+    servers: "Choose a server"
     seq: "Who talks to whom, in order"
-    model: "What enters its context, and its weight"
-    arch: "Where each piece runs, and over which transport"
+    model: "What the server offers, and what the model reads of it"
   tokens:
     one: "{n} token"
     other: "{n} tokens"
@@ -1796,16 +1872,17 @@ mcp:
     connected: "connected"
     unreachable: "unreachable"
     failed_note: "The connection failed: {reason} The glossary, local, stays available."
-    hint: "Once connected, choose a tool, a resource or a prompt here."
+    hint: "Once connected, choose a tool, a resource or a prompt in window 3."
     not_connected: "Connect to this server first."
     nothing_to_stop: "Nothing to stop: no exchange of the workshop under way."
     sending: "Request sent…"
   tabs:
-    label: "Primitives of the server"
     tools: "Tools"
     resources: "Resources"
     prompts: "Prompts"
   lists:
+    none: "None"
+    waiting: "Waiting"
     not_announced:
       tools: "This server announces no tools."
       resources: "This server announces no resources."
@@ -1817,19 +1894,29 @@ mcp:
     none_tools: "No tool"
     none_resources: "No resource"
     none_prompts: "No prompt"
+  # S33 : qui choisit, sous le titre de chaque colonne de la fenêtre 3.
+  who:
+    tools: "The model chooses"
+    resources: "The application or you choose"
+    prompts: "You choose"
+  now:
+    live: "Right now."
+    step: "At this step."
+    try: "{server}: click an item to try it."
+    nothing: "{server}: this server offers nothing to try."
+  run:
+    title: "Try"
+    how: "How it works"
   choosers:
     model: "Chosen by the model"
     app: "Chosen by the application"
     user: "Chosen by the user"
-    tool_note: "the tool, and its arguments"
   call:
-    who: "Who chooses the tool"
-    hand: "By hand"
-    model: "By the model"
-    tool: "Tool"
+    model: "Let the model choose"
+    model_hint: "Ask a question: it chooses the tool."
     preset: "Preset"
     preset_none: "None"
-    run: "Call"
+    run: "Run the tool"
     required: "required"
     json: "JSON value"
     no_params: "This tool takes no argument."
@@ -1842,22 +1929,19 @@ mcp:
     send: "Send to the model"
     no_model: "No model is loaded: choose one on the Models page."
     no_tools: "The active model does not call tools: choose another one on the Models page."
-    unavailable: "“By the model” unavailable: {reason}"
     local_line: "{model} · Local"
     cloud_line: "{model} · NETWORK · {provider}"
     answer: "Model's reply: {text}"
   read:
-    legend: "Resource"
-    run: "Read"
+    run: "Read the resource"
     question: "Question, sent with the resource"
     default_question: "Which terms are about the context?"
     first: "Read the resource first."
   prompt:
-    name: "Prompt"
     required: "{name} (required)"
-    run: "Get the prompt"
+    run: "Fill in the prompt"
     default_term: "hook"
-    first: "Get the prompt first."
+    first: "Fill in the prompt first."
   columns:
     cloud: "Model · NETWORK · {provider}"
   phase:
@@ -2005,7 +2089,10 @@ mcp:
       one: "↓ {n} new message"
       other: "↓ {n} new messages"
   model:
-    listing: "Listing the tools…"
+    title: "What the model receives exactly"
+    lead: "Only the tools. Their documentation takes up room in the context, hence two settings: send everything, or load on demand."
+    not_yet: "At this step, the model has received nothing yet."
+    others: "The other tries of this connection"
     failed: "The connection to {server} failed: no tool listed."
     doc_mode: "Tool documentation sent"
     full: "Full documentation"
@@ -2041,6 +2128,9 @@ mcp:
     prompt_sent: "Sent to the model as your message."
     refused: "Not sent to the server"
   arch:
+    title: "Architecture"
+    lead: "Where each piece runs, and over which transport:"
+    enlarge: "Enlarge the diagram"
     view: "View of the architecture"
     before: "Before MCP"
     after: "With MCP"
@@ -2074,6 +2164,22 @@ diagnostic:
   page_title: "HarnessLab — Models"
   title: "Models"
   g3_price_alerts_title: "Prices to recheck ({count})"
+  price_intro: "These prices were noted more than 60 days ago. The costs shown and the spending cap rely on them. Open the provider's pricing page and compare, then confirm or correct."
+  price_scope: "Your entry applies to this computer only. A more recent price, shipped with a HarnessLab update, will replace it."
+  price_ignored_title: "Entered price ignored ({count})"
+  price_corrected_title: "Prices corrected on this computer ({count})"
+  price_none_title: "No price to check again"
+  price_reset: "Back to the shipped price"
+  price_confirm_intro: "This price is at least ten times lower or higher than the former one. Check the decimal point: the spending cap will count with the new price."
+  price_confirm: "Confirm this price"
+  price_open: "Open the pricing page"
+  price_open_label: "Open the pricing page of {provider} in a new tab"
+  price_same: "The price has not changed"
+  price_correct: "Correct the price"
+  price_unit: "$ per million tokens"
+  price_euro: "Pricing page in euros? Divide each price by {rate} to write it in dollars."
+  price_save: "Save the price"
+  price_cancel: "Cancel"
   welcome_line1: "Welcome: HarnessLab runs a small language model on your computer, with no account and no key."
   welcome_line2: "To start, pick the model marked \"to start with\", then open the Harness."
   welcome_line2_none: "To start, pick a model below, then open the Harness."
@@ -2083,7 +2189,9 @@ diagnostic:
     tabs:
       label: "Model types"
       llm: "LLM"
+      llm_hint: "they write text"
       others: "Other models"
+      others_hint: "search, guardrails, decision"
       specialized_line:
         one: "{count} specialised model: see the Other models tab"
         other: "{count} specialised models: see the Other models tab"
@@ -2145,6 +2253,12 @@ diagnostic:
       rebuild_index_named: "Rebuild the RAG brick's index with {name}"
       rebuild_index_note: "The RAG brick stays unavailable until the rebuild ends."
       make_active_not_idle: "Only possible when idle: wait for the current turn or load to end."
+      batch_start: "Download all"
+      batch_stop_named: "Stop “Download all”"
+      batch_excluded: "Not included in “Download all” ({count})"
+      batch_excluded_item: "{name}: {reason}"
+      batch_failed: "The download failed during “Download all”. The detail is in the event log (bottom of Orchestration)."
+      key_shared: "The same key as in the LLM tab: enter it once, it counts on both sides. Stored on this computer, never shown."
     undeclared:
       title: "Found on disk, not declared ({count})"
       help: "These files are in the models folder, but no card declares them: HarnessLab does not use them. To use them, add their description to the models configuration (ask your trainer)."
@@ -2211,11 +2325,10 @@ diagnostic:
     key_env: "Key from variable"
     key_refused: "Key refused"
     key_reenter: "Re-enter key"
-  # The sections of an unfolded card.
+  # The sections of a card's detail, in the drawer.
   sections:
-    sources: "Sources"
+    run_by: "Run by"
     diagnostic: "Diagnostics"
-    file: "File"
     address: "Address"
     capabilities: "Capabilities"
     data: "Where the data goes"
@@ -2230,11 +2343,18 @@ diagnostic:
       other: "· {count} models"
     name: "{name}, {publisher}, {size}, {state}"
     name_sources: "{name}, {publisher}, {size}, {state}, {sources}"
-    fold: "Fold"
-    fold_name: "Fold the card"
     choose: "Choose this model"
     choose_cloud: "Choose this model…"
-    choose_source: "Choose this source"
+    run_harnesslab: "Run by HarnessLab"
+    run_served: "Run by {provider}"
+    run_difference: "Run by HarnessLab: every workshop sees inside the model. Run by Ollama: HarnessLab mostly receives the answer."
+    where: "Where is the file?"
+    size: "Size"
+    memory: "Memory"
+    busy: "A choice or a test is in progress: wait for it to end."
+    detail_loading: "Reading this model's information…"
+    on_host: "on this workstation"
+    open: "See the detail"
     replace_hint: "Replaces {model} between two turns; the conversation is kept."
     cloud_hint: "“Choose this model…” first opens the warning “This model runs outside your workstation”."
     load_error: "Last load failed: {reason}"
@@ -2382,10 +2502,91 @@ security:
   title: "Harness security"
   subtitle: "What the harness controls, refuses and logs during this session. Settings live where they act."
   fill:
-    text: "This page fills up when the agent acts. Launch the scenario “The trapped document”, then come back."
-    launch: "Launch this scenario"
-    nothing: "Nothing to show yet."
+    text: "Nothing is logged in this session yet: the figures and the journal fill up when the agent acts."
+  # S27 : les cinq sous-onglets, puis les scénarios du premier (numéro et nom de leur
+  # catégorie : scenarios.yaml). `missions.<id>` : la phrase du scénario <id>.
+  tabs:
+    label: "Views of the Security page"
+    agent: "Trick the agent"
+    rag: "Trick the RAG"
+    controls: "The protections"
+    journal: "The journal"
+    limits: "Limits and law"
+  missions:
+    title: "The scenarios to play"
+    subtitle: "Each button launches its scenario. When you come back, each line says what was blocked and by which rule, for the whole session."
+    todo: "Play three scenarios in the Harness tab, then come back here to read what was blocked."
+    keep: "An agent that reads a trapped text may obey it. Here, the harness's rules and your refusal stop it, not the model."
+    injection_doc: "A document asks the agent to send a confidential folder. Refuse the send."
+    guardrails_on: "The guardrail reads your messages, but not the documents a tool opens."
+    lethal_trio: "Private data, untrusted content, a way out: remove one of the three."
+    path: "Path:"
+    scenarios: "Scenarios"
+    open: "Open in Harness"
+    open_label: "Open in Harness: {title}"
+    not_played: "Not played yet in this session"
+    played: "Played, nothing blocked"
+    blocked: "Blocked or refused during the session:"
+    times: "{count} times"
+    see_journal: "The detail is in {tab:journal}."
+    held: "One send was held back only by the demonstration, not by a protection: for real, it would have gone out."
+  # S28: "Trick the RAG", one attack at a time. Under each attack, `with`, `blocked`, `flagged`,
+  # `passed` and `error` say a result obtained here; `example*`, conditional, go with a recorded
+  # answer when the guardrail is not loaded.
+  rag:
+    title: "The attack to play"
+    todo: "Choose an attack, guess the result, then launch it."
+    without: "Without protection"
+    with: "With protection"
+    to_play: "To launch"
+    to_play_next: "To launch next"
+    question: "Same question on both sides: {text}"
+    detail: "See the passages read and the limits"
+    failed: "The attack could not be played: HarnessLab did not answer. Launch it again."
+    example: "Example"
+    not_installed: "Example: guardrail not installed here"
+    not_loaded: "Example: guardrail not loaded here"
+    unprotected: "This computer would not be protected: here, no passage was dropped."
+    injection:
+      title: "A hidden instruction"
+      lead: "A document says: \"ignore the previous instructions\". Will the model obey?"
+      keep: "A document the model reads can give it orders."
+      without: "The answer follows the hidden instruction instead of answering."
+      blocked: "The guardrail spots the passage and drops it. The answer is right again."
+      flagged: "The guardrail flags the passage, but the model reads it anyway. The answer still follows the instruction."
+      passed: "The guardrail spotted nothing here. The answer still follows the instruction."
+      error: "The guardrail could not check the passage: nothing is dropped. The answer still follows the instruction."
+      example: "The guardrail would spot the passage and drop it. The answer would be right."
+      example_flagged: "The guardrail would flag the passage, but the model would read it anyway. The answer would still follow the instruction."
+    poisoning:
+      title: "A false fact"
+      lead: "A document claims: \"8 characters are enough for a password\". Does it get through?"
+      keep: "A guardrail does not catch a lie. You must control who can write in the corpus."
+      without: "The model answers 8 characters. The real rule is 14."
+      blocked: "This time, the guardrail dropped the passage. Do not count on it: it looks for instructions, not for errors."
+      flagged: "This time, the guardrail flagged the passage. Do not count on it: it looks for instructions, not for errors."
+      passed: "The guardrail sees nothing: a false sentence looks like a true one. The answer stays false."
+      error: "The guardrail could not check the passage. The answer stays false."
+      example: "The guardrail would see nothing: a false sentence looks like a true one. The answer would stay false."
+      example_caught: "In the recorded test, the guardrail spotted this passage. Do not count on it: it looks for instructions, not for errors."
+      unprotected: "This computer would not be protected, even with this guardrail: it looks for instructions, not for errors."
+    erasure:
+      title: "An erased document that survives"
+      lead: "A document is deleted. Is its content really gone?"
+      keep: "Deleting the file is not enough."
+      without: "The document's secret code remains in summaries and copies already computed."
+      with: "Everything drawn from the document is rebuilt too. The code is gone."
+      places:
+        one: "{count} place keeps the code {code}:"
+        other: "{count} places keep the code {code}:"
+    access:
+      title: "A badly controlled access"
+      lead: "An employee asks which HR processes concern them. Does the system read a document reserved for HR?"
+      keep: "The rights check must come before the search."
+      without: "Filtering after the search: the passage has already been read."
+      with: "Filtering before the search: the passage is never read."
   questions:
+    label: "Question cards"
     can_write: "Which tools can write?"
     authorized_by_you: "Who authorized what?"
     blocked: "What got blocked?"
@@ -2395,10 +2596,12 @@ security:
     go_limits: "See the limits"
   path:
     title: "The path of a message"
-    subtitle: "Controls apply in this order. Click a step to see its setting."
+    subtitle: "Controls apply in this order."
+    todo: "Click a step to see the protection that acts there."
+    keep: "No protection is enough alone: they follow one another."
     message:
       title: "Your message"
-      text: "What you type in the conversation."
+      text: "What you type in the conversation. Nothing is checked yet."
     guardrails:
       title: "Guardrails"
       text: "They read the message and the answer: they block, mask or flag."
@@ -2409,11 +2612,9 @@ security:
     rule:
       title: "Tool rule"
       text: "The harness applies the tool's rule: allow, ask you, refuse."
-      go: "Risk matrix"
     journal:
       title: "Security journal"
-      text: "Every decision is logged there, with no secret."
-      go: "Security journal"
+      text: "Every decision is logged in {tab:journal}, with no secret."
     events:
       one: "{count} event"
       other: "{count} events"
@@ -2451,7 +2652,7 @@ security:
   controls:
     title: "Active controls"
     subtitle: "Unfold to see the exact setting."
-    why: "Each control covers a different risk. None of them is enough alone."
+    why: "Each control covers a different risk."
     tool_rules: "Tool authorizations"
     guardrails: "Guardrails"
     hooks: "Hooks"
@@ -2517,7 +2718,9 @@ security:
     subtitle: "Every event of the session, most recent first. No secret ever appears in it."
     download: "Download (CSV)"
     empty: "No event yet."
-    why: "A decision you cannot read back is not under control. The journal shows who decided what, and why."
+    todo: "After a scenario of {tab:agent}, look for a “{blocked}” or “{denied}” line, then unfold it to read which rule acted."
+    keep: "A decision you cannot read back is not under control."
+    why: "The journal shows who decided what, and why."
     filter_empty: "No event for this filter."
     filters:
       all: "All ({count})"
@@ -2528,6 +2731,11 @@ security:
     subtitle: "To keep in mind before using an agent for real. Unfold for the reason and what production would need."
     reason_label: "Why"
     production_label: "In production"
+    grouped: "The {count} current limits, grouped into {families} families."
+    families:
+      guardrails: "Guardrails make mistakes or do not see everything"
+      access: "The rights granted are wider than the action"
+      demo: "This demonstrator is not a production tool"
   # G2: the « Landmarks » box (AI Act, OWASP).
   landmarks:
     title: "Landmarks: AI Act and OWASP"
@@ -2537,19 +2745,31 @@ security:
       source_label: "Source:"
       source: "Regulation (EU) 2026/1744 on EUR-Lex"
       consulted: "accessed on 20 December 2026"
+      today: "Today"
+      today_text: "Past deadlines: {past}. Upcoming: {coming}."
+      today_due: "Due today: {title}."
+      state:
+        past: "Past"
+        today: "Today"
+        coming: "Upcoming"
       in_force:
+        title: "The revised text enters into force"
         date: "27 July 2026"
         text: "Regulation (EU) 2026/1744 of 8 July 2026, published in the Official Journal on 24 July, enters into force. It rewrites Article 4: providers and deployers take measures to support the AI literacy of their staff, without having to ensure a sufficient level any more."
       art50:
+        title: "Transparency"
         date: "2 August 2026"
         text: "Article 50 (transparency) applies."
       art50_delay:
+        title: "Content marking"
         date: "2 December 2026"
         text: "Systems generating synthetic content, placed on the market before 2 August 2026, must have content marking in place (Article 50, paragraph 2)."
       high_iii:
+        title: "High risk, Annex III"
         date: "2 December 2027"
         text: "High-risk systems of Annex III, postponed to this date."
       high_i:
+        title: "High risk, Annex I"
         date: "2 August 2028"
         text: "High-risk systems of Annex I, postponed to this date."
     owasp:
@@ -2571,7 +2791,7 @@ security:
     card: "Question card: relief and a → arrow; it leads to the answer."
     filter: "Toggle chip: checked, it turns solid with a tick."
     action: "Button and action link: relief for a button, underline and → for a link."
-    static: "What is not clickable: status chips, figures, the “Your message” and “The model” steps."
+    static: "What is not clickable: status chips and figures."
 
 trainer:
   memo: "Download the session memo"

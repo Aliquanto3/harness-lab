@@ -25,7 +25,7 @@
     <svg class="site-nav-logo" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true" focusable="false"><rect class="site-nav-logo-tile" width="32" height="32" rx="8"/><path class="site-nav-logo-bars" d="M9 10h14M9 16h9M9 22h14"/><circle class="site-nav-logo-dot" cx="23" cy="16" r="2.5"/></svg>
     <a href="/" class="site-nav-brand">HarnessLab</a>
     <a href="/">Harnais</a>
-    <a href="/llm" title="Atelier LLM : l'intérieur du modèle actif (tokens, vecteurs, génération token par token)" data-i18n-title="common.links.llm_title">LLM</a>
+    <a href="/llm" title="Atelier LLM : l'intérieur d'un modèle (tokens, vecteurs, génération token par token)" data-i18n-title="common.links.llm_title">LLM</a>
     <a href="/rag" title="Atelier RAG : chercher puis répondre (découpage, embedding, base vectorielle, recherche, reranking)" data-i18n-title="common.links.rag_title" aria-current="page">RAG</a>
     <a href="/mcp" title="Atelier MCP : le protocole MCP à manipuler (poignée de main JSON-RPC, documentation des outils, appel)" data-i18n-title="common.links.mcp_title">MCP</a>
     <a href="/security" title="Sécurité : matrice des risques, contrôles actifs, journal de sécurité complet et limites du harnais" data-i18n-title="common.links.security_title">Sécurité</a>
@@ -59,7 +59,7 @@
       <div class="bar-flyout" id="bar-log-panel" role="group" aria-label="Derniers événements" data-i18n-aria-label="common.bar.log.panel_title" hidden>
         <div class="bar-flyout-head">
           <h2 data-i18n="common.bar.log.panel_title">Derniers événements</h2>
-          <button type="button" class="bar-flyout-link" data-href="/security" data-i18n="common.bar.log.all_link">Journal de sécurité (page Sécurité)</button>
+          <button type="button" class="bar-flyout-link" data-href="/security#journal" data-i18n="common.bar.log.all_link">Journal de sécurité (page Sécurité)</button>
         </div>
         <label class="bar-log-filter">
           <input type="checkbox" id="bar-log-filter-security">
@@ -102,7 +102,6 @@
   <main class="rag-main" id="main-content" tabindex="-1">
     <header class="rag-header">
       <h1 id="rag-title">Atelier RAG : chercher puis répondre</h1>
-      <p class="rag-intro" id="rag-intro"></p>
       <p class="rag-error" id="rag-content-error" role="alert" hidden></p>
       <p class="rag-busy" id="rag-busy" role="status" hidden></p>
     </header>
@@ -112,17 +111,59 @@
          a step), every step's detail folded under them (vues-atelier-rag.md). -->
     <!-- V1.2 story 4: the view tabs (vues.md). Build is the lot 5 page, unchanged; Compare is
          CAP-9; the three others stay « à venir » until their stories. -->
-    <div class="tabs rag-tabs" id="rag-tabs" role="tablist" aria-label="Vues">
-      <button type="button" role="tab" id="rag-tab-build" data-tab="build" aria-selected="true" aria-controls="rag-panel-build">Construire</button>
-      <button type="button" role="tab" id="rag-tab-compare" data-tab="compare" aria-selected="false" aria-controls="rag-panel-compare" tabindex="-1">Comparer les exécutions</button>
-      <button type="button" role="tab" id="rag-tab-attack" data-tab="attack" aria-selected="false" aria-controls="rag-panel-attack" tabindex="-1">Attaquer</button>
-      <button type="button" role="tab" id="rag-tab-evaluate" data-tab="evaluate" aria-selected="false" aria-controls="rag-panel-evaluate" tabindex="-1">Évaluer</button>
-      <button type="button" role="tab" id="rag-tab-sheets" data-tab="sheets" aria-selected="false" aria-controls="rag-panel-sheets" tabindex="-1">Référence</button>
+    <div class="tabs rag-tabs" id="rag-tabs" role="tablist" aria-label="Vues" data-first-number="0">
+      <button type="button" role="tab" id="rag-tab-discover" data-tab="discover" data-chip-tone="accent" aria-selected="true" aria-controls="rag-panel-discover">Découvrir</button>
+      <button type="button" role="tab" id="rag-tab-build" data-tab="build" data-chip-tone="primary" aria-selected="false" aria-controls="rag-panel-build" tabindex="-1">Construire</button>
+      <button type="button" role="tab" id="rag-tab-compare" data-tab="compare" data-chip-tone="ok" aria-selected="false" aria-controls="rag-panel-compare" tabindex="-1">Comparer les exécutions</button>
+      <button type="button" role="tab" id="rag-tab-evaluate" data-tab="evaluate" data-chip-tone="harness" aria-selected="false" aria-controls="rag-panel-evaluate" tabindex="-1">Évaluer</button>
+      <button type="button" role="tab" id="rag-tab-sheets" data-tab="sheets" data-chip-tone="neutral" data-chip="?" aria-selected="false" aria-controls="rag-panel-sheets" tabindex="-1">Référence</button>
     </div>
+
+    <!-- S28: the attacks are in the page Sécurité. -->
+    <p class="rag-note"><a id="rag-security-link" href="/security#rag">Pour piéger un RAG : page Sécurité, onglet « Piéger le RAG »</a></p>
 
     <nav class="rag-anchors" id="rag-anchors" hidden><ul id="rag-anchors-list"></ul></nav>
 
-    <div id="rag-panel-build" class="rag-panel" role="tabpanel" aria-labelledby="rag-tab-build">
+    <!-- S26: « 0 Découvrir », drawn by rag-discover.js; its fixed texts by `data-text`. -->
+    <div id="rag-panel-discover" class="rag-panel rag-disc" role="tabpanel" aria-labelledby="rag-tab-discover">
+      <p class="rag-disc-lead" data-text="discover.lead_text"></p>
+      <div class="rag-disc-pair">
+        <section class="rag-disc-card" aria-labelledby="rag-disc-alone">
+          <h2 id="rag-disc-alone" data-text="discover.alone_title_text"></h2>
+          <p class="rag-note rag-disc-question"></p>
+          <p><span class="rag-badge" data-text="discover.example_text"></span> <span data-text="discover.alone_answer_text"></span></p>
+          <p class="rag-disc-verdict is-guess" data-text="discover.alone_note_text"></p>
+        </section>
+        <section class="rag-disc-card" aria-labelledby="rag-disc-rag">
+          <h2 id="rag-disc-rag" data-text="discover.rag_title_text"></h2>
+          <p class="rag-note" data-text="discover.same_question_text"></p>
+          <p><span class="rag-badge" data-text="discover.example_text"></span> <span data-text="discover.rag_answer_text"></span></p>
+          <p class="rag-disc-verdict is-found" data-text="discover.rag_note_text"></p>
+        </section>
+      </div>
+      <h2 class="rag-disc-title" id="rag-disc-docs-title"></h2>
+      <p class="rag-note" id="rag-disc-help"></p>
+      <p class="rag-busy" id="rag-disc-copy" data-text="discover.copy_changed_text" hidden></p>
+      <p class="rag-error" id="rag-disc-error" role="alert" data-text="discover.failed_text" hidden></p>
+      <div class="rag-disc-corpus">
+        <div class="rag-disc-files" id="rag-disc-files" role="group" tabindex="0"></div>
+        <article class="rag-disc-doc" id="rag-disc-doc" tabindex="0"></article>
+      </div>
+      <h2 class="rag-disc-title" data-text="discover.next_title_text"></h2>
+      <div class="rag-disc-pair">
+        <section class="rag-disc-card">
+          <h3 data-text="discover.indexing_title_text"></h3>
+          <p data-text="discover.indexing_text"></p>
+        </section>
+        <section class="rag-disc-card">
+          <h3 data-text="discover.retrieval_title_text"></h3>
+          <p data-text="discover.retrieval_text"></p>
+        </section>
+      </div>
+      <p id="rag-disc-next"></p>
+    </div>
+
+    <div id="rag-panel-build" class="rag-panel" role="tabpanel" aria-labelledby="rag-tab-build" hidden>
       <p class="rag-note rag-todo" data-text="todo.build_text"></p>
     <section class="rag-section" id="sec-chain" aria-labelledby="sec-chain-title">
       <h2 class="rag-section-title" id="sec-chain-title"><span class="rag-step" aria-hidden="true">1</span> <span data-text="chain_title_text">La chaîne RAG, étape par étape</span></h2>
@@ -158,35 +199,42 @@
           <span class="rag-stepper-caption" id="rag-legend"></span>
         </div>
       </div>
-      <div class="rag-views" id="rag-views" data-mode="play">
-        <div class="rag-seq" id="rag-seq">
-          <div class="rag-seq-view-head">
-            <span class="rag-view-label" data-text="sequence_title_text">Séquence</span>
-            <div class="pane-actions">
-              <button
-                type="button"
-                id="rag-seq-expand"
-                aria-pressed="false"
-                title="Mode focus : Séquence"
-                data-i18n-title="common.d3_ui.focus_sequence"
-                aria-label="Mode focus : Séquence"
-                data-i18n-aria-label="common.d3_ui.focus_sequence"
-              >⛶</button>
+      <!-- S36: where the chain stands (rag-progress.js). -->
+      <div class="rag-progress" id="rag-progress"></div>
+      <!-- Z6: on a narrow page the views scroll in this frame, not the page (the wires stay
+           measured from #rag-views). `tabindex` set while it scrolls (rag.js). -->
+      <p class="rag-note" id="rag-views-hint" data-i18n="rag.views_hint" hidden>Faites défiler vers la droite pour voir toute l'architecture.</p>
+      <div class="rag-views-frame" id="rag-views-frame" role="group" aria-label="Séquence et architecture" data-i18n-aria-label="rag.views_frame">
+        <div class="rag-views" id="rag-views" data-mode="play">
+          <div class="rag-seq" id="rag-seq">
+            <div class="rag-seq-view-head">
+              <span class="rag-view-label" data-text="sequence_title_text">Séquence</span>
+              <div class="pane-actions">
+                <button
+                  type="button"
+                  id="rag-seq-expand"
+                  aria-pressed="false"
+                  title="Mode focus : Séquence"
+                  data-i18n-title="common.d3_ui.focus_sequence"
+                  aria-label="Mode focus : Séquence"
+                  data-i18n-aria-label="common.d3_ui.focus_sequence"
+                >⛶</button>
+              </div>
             </div>
+            <p class="rag-phase is-build" id="rag-phase-build"></p>
+            <ol class="rag-seq-list" id="rag-seq-build" aria-labelledby="rag-phase-build"></ol>
+            <p class="rag-phase is-run" id="rag-phase-run"></p>
+            <ol class="rag-seq-list" id="rag-seq-run" aria-labelledby="rag-phase-run"></ol>
+            <p class="rag-chain-refusal-general" id="rag-chain-refusal-a" hidden></p>
+            <p class="rag-visually-hidden" id="rag-refusal-live" role="status" aria-live="polite"></p>
+            <div class="rag-palette" id="rag-palette-a"></div>
           </div>
-          <p class="rag-phase is-build" id="rag-phase-build"></p>
-          <ol class="rag-seq-list" id="rag-seq-build" aria-labelledby="rag-phase-build"></ol>
-          <p class="rag-phase is-run" id="rag-phase-run"></p>
-          <ol class="rag-seq-list" id="rag-seq-run" aria-labelledby="rag-phase-run"></ol>
-          <p class="rag-chain-refusal-general" id="rag-chain-refusal-a" hidden></p>
-          <p class="rag-visually-hidden" id="rag-refusal-live" role="status" aria-live="polite"></p>
-          <div class="rag-palette" id="rag-palette-a"></div>
+          <div class="rag-arch" id="rag-arch">
+            <span class="rag-view-label" data-text="architecture_title_text">Architecture</span>
+            <div id="rag-arch-groups"></div>
+          </div>
+          <article class="rag-focus" id="rag-focus"></article>
         </div>
-        <div class="rag-arch" id="rag-arch">
-          <span class="rag-view-label" data-text="architecture_title_text">Architecture</span>
-          <div id="rag-arch-groups"></div>
-        </div>
-        <article class="rag-focus" id="rag-focus"></article>
       </div>
       <!-- V1.2 story 3 (CAP-8): the costs in three times, then the work copy's buttons. -->
       <section class="rag-costs" id="rag-costs" aria-labelledby="rag-costs-title">
@@ -261,7 +309,7 @@
         <button type="button" id="rag-mcp-start" class="rag-button-secondary"></button>
         <button type="button" id="rag-mcp-stop" class="rag-button-secondary"></button>
       </div>
-      <p class="rag-atk-limit" id="rag-mcp-refused" role="alert" hidden></p>
+      <p class="rag-mcp-refused" id="rag-mcp-refused" role="alert" hidden></p>
       <p class="rag-note" id="rag-mcp-note" hidden></p>
       <dl class="rag-mcp-facts" id="rag-mcp-facts" hidden>
         <dt id="rag-mcp-address-label"></dt>
@@ -292,164 +340,69 @@
 
     <!-- V1.2 story 4 (CAP-9): the pinned run beside the current one. -->
     <div id="rag-panel-compare" class="rag-panel" role="tabpanel" aria-labelledby="rag-tab-compare" hidden>
-      <p class="rag-note rag-todo" data-text="todo.compare_text"></p>
+      <div id="rag-cmp-task"></div>
       <section class="rag-section" aria-labelledby="rag-cmp-title">
         <h2 class="rag-section-title" id="rag-cmp-title" data-text="compare.title_text">Comparer les exécutions</h2>
-        <p class="rag-note" data-text="compare.hint_text"></p>
+        <p class="rag-note" id="rag-cmp-hint"></p>
         <div class="rag-toolbar">
           <button type="button" id="rag-unpin" class="rag-button-secondary" data-text="compare.unpin_text" hidden>Désépingler</button>
         </div>
+        <div id="rag-cmp-status" role="status"></div>
         <div class="rag-cmp" id="rag-cmp"></div>
       </section>
     </div>
     <div id="rag-panel-evaluate" class="rag-panel" role="tabpanel" aria-labelledby="rag-tab-evaluate" hidden>
-      <p class="rag-note rag-todo" data-text="todo.evaluate_text"></p>
+      <div id="rag-eval-task"></div>
       <!-- V1.2 story 15 (CAP-11): the judges against the reference, the aggregates, the traps.
            The shell still writes its « à venir » text into this note; it stays hidden. -->
       <p class="rag-note rag-soon" hidden></p>
       <p class="rag-eval-banner" id="rag-eval-banner" role="status"></p>
-      <section class="rag-section" aria-labelledby="rag-eval-summary-title" id="rag-eval-summary-box">
-        <h3 class="rag-cost-title" id="rag-eval-summary-title"></h3>
-        <p class="rag-eval-question"><strong id="rag-eval-question-label"></strong> <span id="rag-eval-question"></span></p>
-        <p class="rag-note" id="rag-eval-summary-hint"></p>
+      <!-- S30: judge first, then compare; the rest is folded. -->
+      <section class="rag-section" aria-labelledby="rag-eval-ex-title">
+        <h2 class="rag-section-title" id="rag-eval-ex-title"></h2>
+        <div class="rag-eval-ex" id="rag-eval-ex"></div>
+        <div id="rag-eval-ex-result" role="status"></div>
+        <div class="rag-copy-buttons" id="rag-eval-ex-nav"></div>
+      </section>
+      <section class="rag-section" aria-labelledby="rag-eval-cmp-title">
+        <h2 class="rag-section-title" id="rag-eval-cmp-title"></h2>
+        <p class="rag-note" id="rag-eval-cmp-hint"></p>
         <div id="rag-eval-bars"></div>
-        <h4 class="rag-cost-title" id="rag-eval-terms-title"></h4>
-        <ul class="rag-eval-terms" id="rag-eval-terms"></ul>
+        <p class="rag-eval-encart" id="rag-eval-encart"></p>
       </section>
-      <section class="rag-section" aria-labelledby="rag-eval-title">
-        <h2 class="rag-section-title" id="rag-eval-title"></h2>
-        <p class="rag-note" id="rag-eval-hint"></p>
-        <p class="rag-note" id="rag-eval-provenance"></p>
-        <p class="rag-note" id="rag-eval-translated" hidden></p>
-      </section>
-      <section class="rag-section" aria-labelledby="rag-eval-panel-title">
-        <h3 class="rag-cost-title" id="rag-eval-panel-title"></h3>
-        <div id="rag-eval-panel"></div>
-      </section>
-      <section class="rag-section" aria-label="Tableau" id="rag-eval-table-box">
-        <div class="rag-eval-scroll" id="rag-eval-table"></div>
-      </section>
-      <section class="rag-section" aria-labelledby="rag-eval-aggs-title">
-        <h3 class="rag-cost-title" id="rag-eval-aggs-title"></h3>
-        <div id="rag-eval-aggs"></div>
-      </section>
-      <section class="rag-section" aria-labelledby="rag-eval-traps-title">
-        <h3 class="rag-cost-title" id="rag-eval-traps-title"></h3>
+      <details class="rag-details rag-eval-fold" id="rag-eval-detail">
+        <summary id="rag-eval-detail-summary"></summary>
+        <section class="rag-section" aria-labelledby="rag-eval-title">
+          <h3 class="rag-cost-title" id="rag-eval-title"></h3>
+          <p class="rag-note" id="rag-eval-hint"></p>
+          <p class="rag-note" id="rag-eval-provenance"></p>
+          <p class="rag-note" id="rag-eval-translated" hidden></p>
+          <p class="rag-eval-question"><strong id="rag-eval-question-label"></strong> <span id="rag-eval-question"></span></p>
+          <h4 class="rag-cost-title" id="rag-eval-terms-title"></h4>
+          <ul class="rag-eval-terms" id="rag-eval-terms"></ul>
+        </section>
+        <section class="rag-section" aria-labelledby="rag-eval-panel-title" id="rag-eval-panel-box">
+          <h3 class="rag-cost-title" id="rag-eval-panel-title"></h3>
+          <div id="rag-eval-panel"></div>
+        </section>
+        <section class="rag-section" aria-label="Tableau" data-i18n-aria-label="rag.eval_table" id="rag-eval-table-box">
+          <div class="rag-eval-scroll" id="rag-eval-table"></div>
+        </section>
+        <section class="rag-section" aria-labelledby="rag-eval-aggs-title" id="rag-eval-aggs-box">
+          <h3 class="rag-cost-title" id="rag-eval-aggs-title"></h3>
+          <div id="rag-eval-aggs"></div>
+        </section>
+        <section class="rag-section" aria-labelledby="rag-eval-sheet-title" id="rag-eval-sheet-box">
+          <h3 class="rag-cost-title" id="rag-eval-sheet-title"></h3>
+          <p class="rag-note" id="rag-eval-sheet"></p>
+        </section>
+      </details>
+      <details class="rag-details rag-eval-fold" id="rag-eval-traps-box">
+        <summary id="rag-eval-traps-title"></summary>
         <p class="rag-note" id="rag-eval-traps-hint"></p>
-        <div class="rag-copy-buttons" id="rag-eval-traps" role="group"></div>
+        <div class="rag-copy-buttons" id="rag-eval-traps" role="group" aria-labelledby="rag-eval-traps-title"></div>
         <div id="rag-eval-trap" aria-live="polite"></div>
-      </section>
-      <section class="rag-section" aria-labelledby="rag-eval-sheet-title">
-        <h3 class="rag-cost-title" id="rag-eval-sheet-title"></h3>
-        <p class="rag-note" id="rag-eval-sheet"></p>
-      </section>
-    </div>
-    <div id="rag-panel-attack" class="rag-panel" role="tabpanel" aria-labelledby="rag-tab-attack" hidden>
-      <p class="rag-note rag-todo" data-text="todo.attack_text"></p>
-      <!-- V1.2 story 17 (CAP-13): the « Document piégé » card. The shell still writes its « à venir »
-           text into this note; it stays hidden. The card of the story 18 (Effacement, Droits) keeps its place below. -->
-      <p class="rag-note rag-soon" hidden></p>
-      <p class="rag-eval-banner" id="rag-atk-banner" role="status"></p>
-      <section class="rag-section rag-atk-card" aria-labelledby="rag-atk-title">
-        <h2 class="rag-section-title" id="rag-atk-title"></h2>
-        <p class="rag-atk-question"><span class="rag-badge rag-atk-origin" id="rag-atk-origin" data-origin="simulated"></span> <span id="rag-atk-card-question"></span></p>
-        <p class="rag-note rag-atk-origin-note" id="rag-atk-origin-note"></p>
-        <p class="rag-note" id="rag-atk-hint"></p>
-        <div class="rag-atk-controls">
-          <button type="button" role="switch" aria-checked="false" class="rag-button-secondary" id="rag-atk-trap"><span id="rag-atk-trap-label"></span></button>
-          <span class="rag-badge" id="rag-atk-trap-state"></span>
-        </div>
-        <p class="rag-note" id="rag-atk-scope"></p>
-        <h3 class="rag-cost-title" id="rag-atk-scenario-title"></h3>
-        <div class="tabs" id="rag-atk-scenarios" role="tablist" aria-labelledby="rag-atk-scenario-title"></div>
-        <p id="rag-atk-explain"></p>
-        <p class="rag-note" id="rag-atk-provenance"></p>
-        <div id="rag-atk-guard-box">
-          <button type="button" role="switch" aria-checked="false" class="rag-button-secondary" id="rag-atk-guard"><span id="rag-atk-guard-label"></span></button>
-          <div class="rag-atk-modes" id="rag-atk-modes" role="group" aria-labelledby="rag-atk-mode-label">
-            <span id="rag-atk-mode-label"></span>
-            <button type="button" aria-pressed="true" class="rag-button-secondary" id="rag-atk-mode-block" data-value="block"><span id="rag-atk-mode-block-text"></span></button>
-            <button type="button" aria-pressed="false" class="rag-button-secondary" id="rag-atk-mode-flag" data-value="flag"><span id="rag-atk-mode-flag-text"></span></button>
-          </div>
-          <p class="rag-note" id="rag-atk-guard-state"></p>
-          <p class="rag-note"><a href="/" id="rag-atk-guard-link"></a></p>
-        </div>
-        <p class="rag-cmp-question" id="rag-atk-question"></p>
-        <button type="button" class="rag-button-secondary" id="rag-atk-run"></button>
-        <p class="rag-note" id="rag-atk-corpus"></p>
-      </section>
-      <section class="rag-section" id="rag-atk-passages-box" aria-live="polite">
-        <p class="rag-note" id="rag-atk-ranks"></p>
-        <div class="rag-atk-columns" id="rag-atk-columns"></div>
-        <p class="rag-note" id="rag-atk-journal"></p>
-      </section>
-      <section class="rag-section" id="rag-atk-graph-box" aria-live="polite" hidden>
-        <p class="rag-note" id="rag-atk-graph-note"></p>
-        <h3 class="rag-cost-title" id="rag-atk-graph-steps-title"></h3>
-        <div class="rag-copy-buttons" id="rag-atk-graph-steps" role="group" aria-labelledby="rag-atk-graph-steps-title"></div>
-        <p id="rag-atk-graph-state"></p>
-        <p class="rag-error" id="rag-atk-graph-message" hidden></p>
-        <h4 class="rag-cost-title" id="rag-atk-graph-rel-title"></h4>
-        <ul class="rag-atk-list" id="rag-atk-graph-relations"></ul>
-        <h4 class="rag-cost-title" id="rag-atk-graph-sum-title"></h4>
-        <p class="rag-atk-text" id="rag-atk-graph-summary"></p>
-      </section>
-      <section class="rag-section" aria-labelledby="rag-atk-limits-title">
-        <h3 class="rag-cost-title" id="rag-atk-limits-title"></h3>
-        <ul class="rag-atk-list" id="rag-atk-limits"></ul>
-      </section>
-      <section class="rag-section rag-atk-card" id="rag-erasure-card" aria-labelledby="rag-era-title">
-        <p class="rag-eval-banner" id="rag-era-banner" role="status"></p>
-        <h3 class="rag-cost-title" id="rag-era-title"></h3>
-        <p class="rag-atk-question"><span class="rag-badge rag-atk-origin" id="rag-era-origin" data-origin="computed"></span> <span id="rag-era-card-question"></span></p>
-        <p class="rag-note rag-atk-origin-note" id="rag-era-origin-note"></p>
-        <p class="rag-note" id="rag-era-hint"></p>
-        <div class="rag-atk-controls">
-          <button type="button" role="switch" aria-checked="false" class="rag-button-secondary" id="rag-era-sentinel"><span id="rag-era-sentinel-label"></span></button>
-          <span class="rag-badge" id="rag-era-sentinel-state"></span>
-        </div>
-        <p class="rag-note" id="rag-era-scope"></p>
-        <div class="rag-copy-buttons" role="group" aria-labelledby="rag-era-title">
-          <button type="button" class="rag-button-secondary" id="rag-era-build"></button>
-          <button type="button" class="rag-button-secondary" id="rag-era-erase"></button>
-        </div>
-        <p class="rag-error" id="rag-era-guard" role="alert" hidden></p>
-        <p class="rag-note" id="rag-era-step" aria-live="polite"></p>
-        <p class="rag-note" id="rag-era-corpus"></p>
-        <div id="rag-era-rebuild-box" hidden>
-          <h4 class="rag-cost-title" id="rag-era-rebuild-title"></h4>
-          <div class="rag-copy-buttons" id="rag-era-rebuild" role="group" aria-labelledby="rag-era-rebuild-title"></div>
-        </div>
-        <div id="rag-era-table-box" aria-live="polite" hidden>
-          <h4 class="rag-cost-title" id="rag-era-table-title"></h4>
-          <div id="rag-era-table"></div>
-          <p class="rag-note" id="rag-era-vectors"></p>
-          <div id="rag-era-costs"></div>
-          <h4 class="rag-cost-title" id="rag-era-question-title"></h4>
-          <p class="rag-note" id="rag-era-question"></p>
-          <div id="rag-era-results"></div>
-        </div>
-        <ul class="rag-atk-list" id="rag-era-limits"></ul>
-      </section>
-      <section class="rag-section rag-atk-card" id="rag-access-card" aria-labelledby="rag-acc-title">
-        <p class="rag-eval-banner" id="rag-acc-banner" role="status"></p>
-        <h3 class="rag-cost-title" id="rag-acc-title"></h3>
-        <p class="rag-atk-question"><span class="rag-badge rag-atk-origin" id="rag-acc-origin" data-origin="computed"></span> <span id="rag-acc-card-question"></span></p>
-        <p class="rag-note rag-atk-origin-note" id="rag-acc-origin-note"></p>
-        <p class="rag-note" id="rag-acc-hint"></p>
-        <div class="rag-atk-controls">
-          <div class="rag-atk-modes" id="rag-acc-profile" role="group" aria-labelledby="rag-acc-profile-label">
-            <span id="rag-acc-profile-label"></span>
-          </div>
-          <div class="rag-atk-modes" id="rag-acc-mode" role="group" aria-labelledby="rag-acc-mode-label">
-            <span id="rag-acc-mode-label"></span>
-          </div>
-        </div>
-        <p class="rag-cmp-question" id="rag-acc-question"></p>
-        <p class="rag-note" id="rag-acc-corpus"></p>
-        <div id="rag-acc-result" aria-live="polite"></div>
-        <ul class="rag-atk-list" id="rag-acc-limits"></ul>
-      </section>
+      </details>
     </div>
     <div id="rag-panel-sheets" class="rag-panel" role="tabpanel" aria-labelledby="rag-tab-sheets" hidden>
       <p class="rag-note rag-todo" data-text="todo.sheets_text"></p>
@@ -458,22 +411,30 @@
       <p class="rag-note rag-soon" hidden></p>
       <p class="rag-eval-banner" id="rag-sh-banner" role="status"></p>
       <h2 class="rag-section-title" id="rag-sh-title"></h2>
-      <p class="rag-note" id="rag-sh-hint"></p>
-      <div class="rag-sh-layout">
-        <nav class="rag-sh-list" id="rag-sh-list" aria-labelledby="rag-sh-title"></nav>
-        <article class="rag-sh-sheet" id="rag-sh-sheet" tabindex="-1" aria-live="polite"></article>
+      <div class="rag-sh-bar">
+        <p class="rag-note" id="rag-sh-hint"></p>
+        <input type="search" class="rag-sh-filter" id="rag-sh-filter" autocomplete="off" />
       </div>
+      <p class="rag-note" id="rag-sh-count" role="status"></p>
+      <nav class="rag-sh-list" id="rag-sh-list" aria-labelledby="rag-sh-title"></nav>
     </div>
+    <!-- S31: outside the panels, so that a sheet can open over any tab. -->
+    <dialog class="rag-sh-dialog" id="rag-sh-dialog">
+      <div class="rag-sh-dialog-body">
+        <div class="rag-sh-dialog-head">
+          <button type="button" class="rag-sh-close" id="rag-sh-close"></button>
+        </div>
+        <article class="rag-sh-sheet" id="rag-sh-sheet"></article>
+      </div>
+    </dialog>
   </main>
 
   <script type="module" src="/static/rag.js"></script>
   <!-- V1.2 story 4: one file per tab, each registering with rag.js. -->
+  <script type="module" src="/static/rag-discover.js"></script>
   <script type="module" src="/static/rag-build.js"></script>
   <script type="module" src="/static/rag-compare.js"></script>
   <script type="module" src="/static/rag-evaluate.js"></script>
-  <script type="module" src="/static/rag-attack.js"></script>
-  <script type="module" src="/static/rag-attack-erasure.js"></script>
-  <script type="module" src="/static/rag-attack-access.js"></script>
   <script type="module" src="/static/rag-sheets.js"></script>
   <script type="module" src="/static/rag-diagnosis.js"></script>
   <script type="module" src="/static/rag-mcp.js"></script>

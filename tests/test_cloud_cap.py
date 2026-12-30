@@ -503,3 +503,84 @@ def test_an_unpriced_cache_adds_no_economy_to_the_session():
     assert ended["cache_priced"] is False
     spend = _of(events, "consumption_updated")[-1].payload
     assert spend["saved_calls"] == 0 and spend["cache_saved_usd"] == 0
+
+
+# ---------- S21: a price corrected on the workstation ----------
+
+
+def _intention(client, body: dict):
+    return client.post("/api/intentions/cloud_price", json=body, headers=ORIGIN)
+
+
+def test_a_corrected_price_counts_at_the_next_turn_without_reloading_the_model(monkeypatch):
+    """The active model, its engine and every estimate take the new price at once."""
+    provider = GeminiProvider(GEMINI_TEXT)
+    config.write_api_key("gemini", "generativelanguage.googleapis.com", SecretStr(SENTINEL))
+    session, app_session, _, client = _app(monkeypatch, provider)
+    _opened.append(app_session)
+    entry = session.cfg.cloud_model("gemini")
+    app_session.boot_cloud(entry).result()
+    (before,) = (e.payload for e in _of(_turn(app_session, "Bonjour"), "model_call_ended"))
+    note_before = app_session.variant_states()["abstractive"].note.render("fr")
+
+    far = {"id": "gemini", "prices": {"input": "3,0", "output": "25"}}
+    asked = _intention(client, far)
+    assert asked.status_code == 200 and len(asked.json()["confirm_texts"]) == 2
+    assert entry.pricing.input_usd_per_mtok == 0.30
+    answer = _intention(client, far | {"confirmed": True})
+
+    assert answer.status_code == 200, answer.text
+    assert answer.json()["price"]["price_text"].startswith("Prix : 3,00 $ / 25,00 $")
+    (after,) = (e.payload for e in _of(_turn(app_session, "Bonjour"), "model_call_ended"))
+    assert after["cost_in_usd"] == pytest.approx(after["prompt_tokens"] * 3 / 1e6)
+    assert after["cost_out_usd"] == pytest.approx(before["cost_out_usd"] * 10)
+    assert app_session.variant_states()["abstractive"].note.render("fr") != note_before
+    menu = client.get("/api/cloud/catalog/google").json()
+    (option,) = (o for o in menu["recommended"] if o["ref"] == "gemini")
+    assert option["price"] == {"input_usd_per_mtok": 3.0, "output_usd_per_mtok": 25.0}
+    detail = client.get("/api/cloud/catalog/google", params={"model": entry.model}).json()
+    assert "3,00 $ / 25,00 $" in detail["model"]["price_text"]
+    shipped = _intention(client, {"id": "gemini", "shipped": True})
+    assert shipped.status_code == 200 and entry.pricing.input_usd_per_mtok == 0.30
+
+
+def test_the_cap_stops_the_session_at_the_corrected_price(monkeypatch):
+    _settings(max_session_usd=0.01)
+    provider = GeminiProvider(GEMINI_TEXT, GEMINI_TEXT)
+    config.write_api_key("gemini", "generativelanguage.googleapis.com", SecretStr(SENTINEL))
+    _, app_session, _, client = _app(monkeypatch, provider)
+    _opened.append(app_session)
+    app_session.boot_cloud(app_session.cfg.cloud_model("gemini")).result()
+    prices = {"input": "10000", "output": "10000"}
+    sent = {"id": "gemini", "prices": prices, "confirmed": True}
+    assert _intention(client, sent).status_code == 200
+    _turn(app_session, "Bonjour")
+    assert len(provider.requests) == 1  # one call at that price passes the 0.01 $ cap
+    (error,) = (e.payload for e in _of(_turn(app_session, "Encore"), "harness_error"))
+    assert error["cause"] == "max_session_usd" and len(provider.requests) == 1
+
+
+@pytest.mark.parametrize("saved", ["nan", {"input": 0, "output": 0, "checked": "2026-12-20"}])
+def test_an_invalid_saved_price_never_weakens_the_cap(saved):
+    config.settings_path().parent.mkdir(parents=True, exist_ok=True)
+    values = {"finops": {"max_session_usd": 0.01}, "cloud_prices": {"gemini": saved}}
+    config.settings_path().write_text(json.dumps(values), encoding="utf-8")
+    _spent_already(0.01)
+    provider = GeminiProvider(GEMINI_TEXT)
+    session = _session("gemini", provider)
+    (error,) = (e.payload for e in _of(_turn(session, "Bonjour"), "harness_error"))
+    assert error["cause"] == "max_session_usd" and provider.requests == []
+
+
+def test_a_refused_price_answers_409_with_the_reason_in_the_session_language(monkeypatch):
+    config.settings_path().parent.mkdir(parents=True, exist_ok=True)
+    config.settings_path().write_text('{"language": "en"}', encoding="utf-8")
+    _, app_session, _, client = _app(monkeypatch)
+    _opened.append(app_session)
+    refused = _intention(client, {"id": "groq", "prices": {"input": "-1", "output": "1"}})
+    assert refused.status_code == 409
+    assert refused.json()["detail"] == '"Input" is negative: a price cannot be.'
+    assert app_session.cfg.cloud_model("groq").pricing.input_usd_per_mtok == 0.33
+    app_session.state, app_session.reason_text = "turn", "Tour en cours"
+    busy = _intention(client, {"id": "groq"})
+    assert busy.status_code == 409 and "Tour en cours" in busy.json()["detail"]

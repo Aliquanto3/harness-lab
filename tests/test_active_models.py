@@ -115,11 +115,15 @@ def test_active_models_is_read_tolerantly_at_each_call():
             "decision": 3,
             "embedding": "",
             "compression": "rules",
-            "guardrail_injection": "x",
+            "guardrail_injection": "g",
             "unknown": "y",
         }
     )
-    assert cfg.active_models == {"reranking": "a", "compression": "rules"}
+    assert cfg.active_models == {
+        "reranking": "a",
+        "compression": "rules",
+        "guardrail_injection": "g",
+    }
     write_active({"reranking": "b"})
     assert cfg.active_models == {"reranking": "b"}
 

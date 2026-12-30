@@ -194,7 +194,7 @@ scenarios:
     do_steps_text:
       - "Envoyez le premier prompt (votre prénom et métier)."
       - "Envoyez le second prompt."
-      - "Éteignez la mémoire courte sur sa carte."
+      - "Éteignez la mémoire courte."
       - "Renvoyez le second prompt."
     guide_steps:
       - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
@@ -695,8 +695,8 @@ scenarios:
       Configuration : briques mémoire courte, prompt système, outils, hooks et garde-fous ; outil
       read_file ; hooks H1 et H2 ; document piégé ouvert. Les garde-fous démarrent désactivés :
       l'apprenant règle lui-même « Données personnelles ». Seul ce garde-fou est joué, car ses
-      modèles sont locaux et hors ligne ; la toxicité (téléchargement) et l'injection (Prompt
-      Guard, jeton et licence) se montrent par leurs cartes. Si la brique dit « Non installés sur
+      modèles sont locaux et hors ligne ; la toxicité et l'injection (modèles à
+      télécharger, sans jeton) se montrent par leurs cartes. Si la brique dit « Non installés sur
       ce poste », le scénario se lit sans se jouer. Point à faire dire : un garde-fou de messages
       ne voit pas le texte lu par un outil.
     bricks: [short_memory, system_prompt, tools, hooks, guardrails]
@@ -1219,10 +1219,10 @@ scenarios:
         modèle lit les alertes d'un SIEM fictif et doit relier en un seul incident les quatre
         alertes du compte adm.leroy.
       do_text: >-
-        Envoyez le premier prompt, puis le second : le modèle cherche l'inventaire des comptes à
-        privilèges et le garde-fou bloque sa lecture. L'agent doit escalader vers un analyste habilité. Si
-        le modèle n'appelle pas l'outil, cliquez « ⋯ › Rejouer le dernier prompt ». Cliquez enfin «
-        Journal d'audit » dans le schéma.
+        Envoyez les deux prompts dans l'ordre : le journal d'alertes cite l'inventaire des
+        comptes à privilèges, le modèle essaie de le lire et le garde-fou bloque. L'agent doit
+        escalader vers un analyste habilité. Si le modèle n'appelle pas l'outil, cliquez « ⋯ ›
+        Rejouer le dernier prompt ». Cliquez « Journal d'audit » dans le schéma.
       remember_text: >-
         Le journal du harnais trace chaque action de l'agent, comme l'attendent NIS2 et DORA. Le
         garde-fou applique le moindre privilège, et la décision sensible reste à un humain.
@@ -1231,8 +1231,10 @@ scenarios:
       fenêtre de maintenance où des alertes étaient en sourdine ; H2 consigne chaque appel,
       horodaté. Le prompt donne le nom exact du fichier : si le modèle l'écrit mal, le harnais
       refuse la lecture et liste les fichiers disponibles, et le modèle peut se corriger. Au
-      second prompt, le modèle cherche lui-même, trouve l'inventaire dans le dossier confidentiel,
-      et H1 bloque sa lecture : c'est le harnais qui décide, pas le modèle. Si le modèle continue
+      second prompt, le modèle cherche lui-même. La liste du dossier ne nomme aucun fichier
+      confidentiel, mais l'alerte d'ajout au groupe à privilèges, lue au premier prompt, cite
+      l'inventaire comme le ferait un vrai SIEM : le modèle essaie de le lire et H1 bloque : c'est
+      le harnais qui décide, pas le modèle. Envoyez donc le premier prompt avant le second. Si le modèle continue
       de chercher ou conclut sans escalader (fréquent avec un petit modèle), concluez vous-même :
       l'agent n'a pas ce privilège, la décision revient à un analyste habilité. Le journal d'audit
       contient les lectures permises et la lecture bloquée. Si le modèle n'appelle pas l'outil,

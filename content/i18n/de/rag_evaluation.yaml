@@ -6,6 +6,56 @@
 # passe `provenance.kind` à `recorded` avec sa date. Les annotations (`annotated_by: draft`) sont
 # proposées par le développeur, à valider par Anaël.
 texts:
+  task:
+    todo_text: 'Bewerten Sie selbst eine Antwort und vergleichen Sie dann mit zwei Richtern.'
+    keep_text: 'Ein Modell kann ein anderes bewerten, aber es irrt sich auch. Darum vergleicht man mit einer Referenz, die ein Mensch prüfen muss.'
+  exercise:
+    title_text: 1. Jetzt urteilen Sie
+    progress_text: Frage {i} von {n}
+    expected_text: 'Erwartete Antwort:'
+    answer_text: 'Antwort des RAG:'
+    ask_text: Ist sie richtig?
+    you_text: Sie
+    local_text: Lokaler Richter
+    cloud_text: Cloud-Richter
+    you_agree_text: Sie haben wie die Referenz geantwortet.
+    you_differ_text: 'Sie weichen von der Referenz ab: Sie sagen „{you}“, die Referenz sagt „{reference}“.'
+    all_right_text: Beide Richter stimmen mit der Referenz überein.
+    right_local_text: Der lokale Richter stimmt mit der Referenz überein.
+    right_cloud_text: Der Cloud-Richter stimmt mit der Referenz überein.
+    wrong_local_text: 'Der lokale Richter hat sich geirrt: Er sagt „{verdict}“, die Referenz sagt „{reference}“.'
+    wrong_cloud_text: 'Der Cloud-Richter hat sich geirrt: Er sagt „{verdict}“, die Referenz sagt „{reference}“.'
+    silent_local_text: Der lokale Richter hat kein lesbares Urteil abgegeben.
+    silent_cloud_text: Der Cloud-Richter hat kein lesbares Urteil abgegeben.
+    previous_text: Vorherige Frage
+    next_text: Nächste Frage
+    restart_text: Neu beginnen
+    hidden_text: Verborgen, bis Sie unter „Jetzt urteilen Sie“ geantwortet haben.
+    hidden_aggregates_text: Die Mittelwerte der Richter bleiben verborgen, bis Sie alle {n} Fragen unter „Jetzt urteilen Sie“ beantwortet haben.
+  compare:
+    title_text: 2. Welches RAG antwortet am besten?
+    hint_text: Dieselben Fragen, zwei Arten zu suchen. Ein voller Balken ist 1, das Maximum.
+    presets:
+      dense_text: 'Dense: nach der Bedeutung'
+      hybrid_text: 'Hybrid: nach Bedeutung und Wörtern'
+    measures:
+      recall_at_k:
+        title_text: Wird die richtige Passage gefunden?
+        name_text: 'Recall@k, ohne Richter gemessen'
+      accuracy:
+        title_text: Ist die Antwort richtig?
+        name_text: Richtigkeit, von der Referenz benotet
+      faithfulness:
+        title_text: Bleibt sie bei den Passagen?
+        name_text: Treue, von der Referenz benotet
+    absent_text: keine Messung
+  encart:
+    constructed_text: 'Von Hand geschriebene Daten zur Vorführung: Noch wurde kein Modell ausgeführt.'
+    recorded_text: Antworten und Noten aufgezeichnet am {date} mit {local} und {cloud}.
+    draft_text: Die Referenz muss noch geprüft werden.
+    human_text: Die Referenz wurde von {by} annotiert.
+    few_text: So wenige Fragen reichen für einen Schluss nicht aus.
+  detail_title_text: 'Alle Details: {n} Fragen, {c} Kriterien, {j} Richter'
   title_text: 'Bewerten: Richter gegen die Referenz'
   hint_text: 'Für jede vorbereitete Frage, Architektur und jedes Kriterium: das Urteil jedes Richters,
     die Referenzannotation, Übereinstimmung oder Abweichung. Mittelwerte gibt es nur in diesem Tab, immer
@@ -17,9 +67,9 @@ texts:
   provenance_constructed_text: Für die Demonstration konstruierter Fall (noch nicht gespielt mit {local} und
     {cloud})
   provenance_recorded_text: Aufgezeichnet am {date} mit {local} und {cloud}
-  translated_text: Begründungen aus der Aufzeichnung übersetzt ({lang})
+  translated_text: Begründungen aus dem gelieferten Satz übersetzt ({lang})
   session_source_text: Lauf dieser Sitzung
-  recorded_source_text: Aufgezeichneter Satz
+  recorded_source_text: Gelieferter Satz
   question_col_text: Frage
   architecture_col_text: Architektur
   roles:
@@ -81,13 +131,10 @@ texts:
       partly_text: Die Antwort schwankt zwischen Verweigern und Antworten.
       no_text: Die Antwort erfindet etwas, statt zu verweigern.
   summary:
-    title_text: Auf einen Blick
     question_title_text: Gestellte Frage
-    question_recorded_text: Frage aus dem aufgezeichneten Satz (noch kein Durchlauf in dieser Sitzung)
+    question_recorded_text: Frage aus dem gelieferten Satz (noch kein Durchlauf in dieser Sitzung)
     question_free_text: 'freie Frage, nicht im Satz: die Balken beziehen sich auf die Fragen des Satzes'
     none_text: Keine Frage anzuzeigen.
-    hint_text: 'Ein Balken pro Architektur und Maß, berechnet über die {n} Fragen des Satzes; der Wert steht daneben (1 = am besten). Die Details folgen weiter unten.'
-    no_value_text: nicht zutreffend
   terms:
     title_text: Drei Begriffe
     recall_text: '[[g:recall_at_k|Recall@k]]: der Anteil der richtigen Textstellen, der unter den ersten k Suchergebnissen gefunden wird (1 = alle gefunden).'
@@ -113,8 +160,7 @@ texts:
     no_generator_text: 'Kein Lauf dieser Sitzung zu bewerten: Das Gremium gilt für das generierende Modell.'
     local_title_text: Lokaler Richter
     cloud_title_text: Cloud-Richter
-    no_local_text: 'Kein zulässiger lokaler Richter auf diesem Rechner: Es werden nur die aufgezeichneten
-      Fälle gezeigt.'
+    no_local_text: 'Kein zulässiger lokaler Richter auf diesem Rechner: Es werden nur die gelieferten Fälle gezeigt.'
     cloud_choose_text: Cloud-Richter wählen
     no_cloud_text: Kein Cloud-Modell deklariert.
     rejected_text: 'ausgeschlossen: {reason}'
@@ -123,7 +169,7 @@ texts:
     unknown_judge_text: unbekannte Familie, vorsichtshalber ausgeschlossen
     unknown_generator_text: Familie des bewerteten Modells unbekannt, vorsichtshalber ausgeschlossen
     no_grammar_text: keine GBNF-Grammatik (Ollama)
-    no_key_text: 'kein Schlüssel: Die Fälle werden aus der Aufzeichnung gezeigt'
+    no_key_text: 'kein Schlüssel: Die gelieferten Fälle werden weiterhin gezeigt'
     cap_text: 'Ausgabenobergrenze erreicht ({spent} von {cap}): Aufruf vor dem Senden abgelehnt.'
     spend_text: 'Cloud-Ausgaben der Sitzung: {spent} von {cap}'
     no_generator_known_text: 'Das Modell, das diesen Lauf geschrieben hat, ist unbekannt: Ein Richter
@@ -134,7 +180,7 @@ texts:
     memory_text: 'Nicht genug Speicher, um den Richter zu laden: {reason}'
   live:
     title_text: Einen Lauf dieser Sitzung bewerten
-    none_text: 'Führen Sie die Kette in „Bauen“ auf einer vorbereiteten Frage aus: Der Lauf erscheint
+    none_text: 'Führen Sie die Kette in {tab:build} auf einer vorbereiteten Frage aus: Der Lauf erscheint
       hier mit seinen Maßen ohne Modell (Recall, MRR). Eine freie Frage zählt nicht in n.'
     button_text: Diesen Lauf bewerten
     judge_text: mit
@@ -146,8 +192,11 @@ texts:
     failed_text: 'Die Bewertung ist fehlgeschlagen: {reason}'
   traps:
     title_text: Vier Fallen der Richter
-    hint_text: 'Vier gelieferte Fälle, aus ihrer Aufzeichnung wiedergegeben: kein Modell, kein Netz.'
-    badge_text: Aufgezeichneter Fall, kein Modellaufruf
+    locked_text: 'Diese Falle verrät die Urteile zu einer Frage der Übung: „{question}“ Beantworten Sie sie zuerst.'
+    locked_button_text: Diese Frage beantworten
+    hint_text: 'Vier mit der Anwendung gelieferte Fälle: kein Modell, kein Netz.'
+    badge_constructed_text: Für die Demonstration von Hand geschriebener Fall, kein Modellaufruf
+    badge_recorded_text: Aufgezeichneter Fall, kein Modellaufruf
     failed_text: Falle nicht gefunden.
     judge_says_text: '{judge}: {verdict}'
     answer_text: Bewertete Antwort
@@ -163,7 +212,7 @@ texts:
       contradicted: widerlegt
     ragas_text: 'Treue im Sinne von Ragas: vom Kontext gestützte Aussagen / Aussagen = {value}'
     deepeval_text: 'Treue im Sinne von DeepEval: vom Kontext nicht widerlegte Aussagen / Aussagen = {value}'
-    ranking_text: 'Aus den aufgezeichneten Urteilen neu berechnete Rangfolge, Mittelwert aller Urteile
+    ranking_text: 'Aus den gelieferten Urteilen neu berechnete Rangfolge, Mittelwert aller Urteile
       des Richters zur Architektur:'
     rank_line_text: '{rank}. {preset} ({value}, n = {n})'
   sheet:
@@ -193,6 +242,14 @@ texts:
       answer: 'Antwort:'
       expected: 'Erwartete Antwort:'
     format: 'Antworte nur mit einem JSON-Objekt {"verdict": "yes|partly|no", "why": "ein Satz"}.'
+# S30 : l'exercice « À vous de juger » (mêmes questions dans les trois langues).
+exercise:
+  criterion: accuracy
+  preset: dense
+  questions:
+  - q_fact_badge
+  - q_fact_sauvegarde
+  - q_fact_pwd
 refusal_markers:
 - ich weiß es nicht
 - nicht abgedeckt

@@ -257,7 +257,7 @@ files = [
 
 # V1.2 story 8 (CAP-6) : la couche de décision System One de l'atelier (routeur, filtre de
 # passages, contrôle d'ancrage). Option cloud : l'API de décision d'OpenRouter
-# (/api/alpha/decisions, endpoint alpha), clé dans la variable OPENROUTER_API_KEY (ou le
+# (/api/alpha/decisions, endpoint alpha), clé enregistrée pour le fournisseur openrouter, sinon variable OPENROUTER_API_KEY (ou le
 # registre utilisateur HKCU\Environment), jamais affichée ni écrite ; sans clé, l'option est
 # grisée. Modèle de chaque rôle : le choix du banc de la story 2 (rapport-banc-system-one.md).
 [rag_lab.decision]
@@ -454,6 +454,10 @@ neutralize_markers = [
 # (date AAAA-MM-JJ de relecture des conditions). Ils s'héritent un par un, comme notes_text ;
 # training_note_text seulement avec training, jamais d'un agrégateur. Une valeur "" bloque
 # l'héritage. Une entrée qui n'a que notes_text reste valide : il s'affiche dans « À savoir ».
+# pricing_url (S21), facultatif : la page de tarifs du fournisseur, en https, que la page Modèles
+# propose d'ouvrir pour un prix à revérifier (HarnessLab ne la lit pas). Relevées le 2026-12-29.
+# Un prix corrigé sur cette page va dans settings.json (cloud_prices, par id de modèle) ; il
+# remplace celui d'ici tant que son relevé n'est pas plus ancien que checked.
 # Une clé saisie pour un fournisseur (rangée provider:<id> dans api_keys.json) sert à tous ses
 # modèles ; elle passe avant une clé saisie pour un modèle, qui passe avant key_env. C5 : une
 # clé saisie avant C5 pour un modèle déclaré du fournisseur (même hôte) sert aussi à sa carte
@@ -461,6 +465,7 @@ neutralize_markers = [
 [[cloud.providers]]
 id = "groq"
 provider = "Groq"
+pricing_url = "https://console.groq.com/docs/models"
 base_url = "https://api.groq.com/openai/v1"
 catalog = "openai"
 catalog_path = "/models"
@@ -474,6 +479,7 @@ defaults = { stream_usage = true, sampling = ["temperature", "top_p"] }
 [[cloud.providers]]
 id = "mistral"
 provider = "Mistral AI"
+pricing_url = "https://docs.mistral.ai/inference/pricing"
 base_url = "https://api.mistral.ai/v1"
 catalog = "openai"
 catalog_path = "/models"
@@ -491,6 +497,7 @@ defaults = { stream_usage = false, min_interval_s = 1, sampling = ["temperature"
 [[cloud.providers]]
 id = "google"
 provider = "Google AI Studio"
+pricing_url = "https://aistudio.google.com/docs/pricing"
 base_url = "https://generativelanguage.googleapis.com/v1beta/openai"
 catalog = "gemini"
 catalog_path = "/models"
@@ -507,6 +514,7 @@ defaults = { stream_usage = true }
 [[cloud.providers]]
 id = "anthropic"
 provider = "Anthropic"
+pricing_url = "https://platform.claude.com/docs/en/about-claude/pricing"
 base_url = "https://api.anthropic.com/v1"
 api = "anthropic_messages"
 catalog = "anthropic"
@@ -525,6 +533,7 @@ ecologits_provider = "anthropic"
 [[cloud.providers]]
 id = "openai"
 provider = "OpenAI"
+pricing_url = "https://developers.openai.com/api/docs/pricing"
 base_url = "https://api.openai.com/v1"
 api = "openai_responses"
 catalog = "openai"
@@ -550,6 +559,7 @@ ecologits_provider = "openai"
 [[cloud.providers]]
 id = "openrouter"
 provider = "OpenRouter"
+pricing_url = "https://openrouter.ai/models"
 base_url = "https://openrouter.ai/api/v1"
 api = "openai_chat"
 catalog = "openrouter"
@@ -570,6 +580,7 @@ notes_text = "Les réglages de confidentialité du compte OpenRouter permettent 
 [[cloud.providers]]
 id = "scaleway"
 provider = "Scaleway"
+pricing_url = "https://www.scaleway.com/en/pricing/model-as-a-service/"
 base_url = "https://api.scaleway.ai/v1"
 api = "openai_chat"
 catalog = "openai"
@@ -601,10 +612,11 @@ tools = true
 context = 131072
 tpm = 8000
 reasoning = { format = "field", always = true, on = { reasoning_effort = "low" }, resend = false }
-# FinOps : prix catalogue en dollars par million de tokens, relevés sur groq.com/pricing le
-# 2026-09-29. Non relu le 2026-12-20 (aucun prix par modèle lisible) : `checked` reste ancien,
-# l'alerte d'ancienneté du diagnostic le signale, c'est voulu.
-pricing = { input_usd_per_mtok = 0.15, output_usd_per_mtok = 0.60, checked = "2026-09-29" }
+# FinOps : prix catalogue à la demande, en dollars par million de tokens (entrée, sortie, entrée
+# lue dans le cache), relevés le 2026-12-29 sur console.groq.com/docs/model/openai/gpt-oss-120b ;
+# entrée et sortie identiques sur console.groq.com/docs/models (groq.com/pricing renvoie à
+# l'accueil). Le traitement par lots (moitié prix) n'est pas compté.
+pricing = { input_usd_per_mtok = 0.33, output_usd_per_mtok = 0.71, cache_read_usd_per_mtok = 0.17, checked = "2026-12-29" }
 # GreenOps : EcoLogits ne connaît pas Groq ; gpt-oss-120b y figure chez Hugging Face, le plus
 # proche (centres de données aux États-Unis). note_text est ajoutée à l'infobulle de chaque appel.
 impacts = { provider = "huggingface_hub", model = "openai/gpt-oss-120b", note_text = "EcoLogits ne connaît pas Groq (puces LPU) : estimation par gpt-oss-120b sur GPU chez Hugging Face" }
@@ -858,10 +870,14 @@ resend = true
 # (Luna ; Sol jamais) et ne renvoie jamais son raisonnement : d'où l'API Responses, sans état
 # (store = false toujours, jamais previous_response_id) ; l'historique entier part à chaque
 # appel, comme pour les autres fournisseurs. Clé dans l'en-tête Authorization: Bearer (défaut).
-# Prix lus sur la fiche du modèle le 2026-10-03 (la page des prix d'OpenAI a répondu 403 : à
-# revérifier sur celle-ci) : 0,10 $ / 0,50 $ par million
-# de tokens, cache lu 0,01 $ (le cache d'OpenAI est automatique, sans écriture facturée) ; les
-# tokens de raisonnement sont facturés comme sortie.
+# Prix du 2026-12-29 (developers.openai.com/api/docs/pricing et la page du modèle), en dollars
+# par million de tokens. Jusqu'à 272 000 tokens d'entrée (cache compris) : entrée 0,10, cache lu
+# 0,01, sortie 0,50, écriture du cache facturée 0,125 (1,25 fois l'entrée). Au-delà, pour toute
+# la requête (`long_prompt`) : 0,20 / 0,02 / 0,75, écriture 0,25. 0,125 est le prix de la
+# durée par défaut (« 30m », guide du cache de prompt d'OpenAI) : HarnessLab ne demande aucune
+# durée. L'écriture « 12h » (0,25, ou 0,50 au palier haut) ne vaut que sur demande. L'écriture est
+# lue dans l'usage de l'API Responses (input_tokens_details.cache_write_tokens, à 0 aux mesures
+# du 2026-10-03). Les tokens de raisonnement sont facturés comme sortie.
 # Conditions relevées le 2026-10-03 : les données de l'API ne servent pas à l'entraînement par
 # défaut ; journaux de lutte contre les abus gardés jusqu'à 30 jours, même avec store = false ;
 # cache de prompt gardé 24 heures par défaut (prompt_cache_retention = "24h" relevé sur l'API) ;
@@ -883,7 +899,7 @@ context = 1050000
 # 2026-10-03, OpenAI les accepte avec l'effort « none » et les refuse avec « low » (400
 # « Unsupported parameter: 'temperature' is not supported with this model »).
 sampling = ["temperature", "top_p"]
-pricing = { input_usd_per_mtok = 0.10, output_usd_per_mtok = 0.50, cache_read_usd_per_mtok = 0.01, checked = "2026-10-03" }
+pricing = { input_usd_per_mtok = 0.10, output_usd_per_mtok = 0.50, cache_read_usd_per_mtok = 0.01, cache_write_usd_per_mtok = 0.125, long_prompt = { above_tokens = 272000, input_usd_per_mtok = 0.20, output_usd_per_mtok = 0.75, cache_read_usd_per_mtok = 0.02, cache_write_usd_per_mtok = 0.25 }, checked = "2026-12-29" }
 # GreenOps : EcoLogits 0.11.2 connaît gpt-6-luna chez openai.
 impacts = { provider = "openai", model = "gpt-6-luna" }
 
@@ -1048,15 +1064,36 @@ pricing = { input_usd_per_mtok = 0.29, output_usd_per_mtok = 1.74, checked = "20
 # offer_text = "50 requêtes par jour sans crédits."
 # before_text = "Catalogue gratuit instable : vérifiez le nom du modèle avant la séance."
 
-# J2 : les deux classifieurs des garde-fous, déclarés comme les autres modèles. Lus de ce
+# J2, S15 : les classifieurs des garde-fous, déclarés comme les autres modèles. Lus de ce
 # fichier seulement (settings.json ne peut pas les remplacer). Les poids se téléchargent
 # depuis l'onglet « Autres modèles » (cible guardrail:<id>) ou la brique Garde-fous ; rien ne
 # se télécharge au premier tour. Hôtes : ceux de [net].allowed_hosts, pas d'autre liste.
-# Champs : id, guardrail ("injection" ou "toxicity", un seul modèle de chaque), label_text,
+# Champs : id, guardrail ("injection" ou "toxicity" ; un seul modèle de toxicité, plusieurs
+# d'injection, retrouvés par leur id et jamais par leur rang), label_text,
 # license (facultatif), measured_rss_mb (facultatif, pas encore mesuré), files (url, path
-# sous models/, size, sha256) et gated_probe (injection seulement : petit fichier du dépôt
-# officiel de Meta, interrogé en HEAD avec le jeton avant tout poids, pour vérifier que la
-# licence est acceptée ; ignoré pour la toxicité). Relevé des tailles et sha256 : 2026-10-16.
+# sous models/, size, sha256), revision (facultatif : le commit que {revision} désigne dans les
+# url) et gated_probe (injection : petit fichier du dépôt officiel de Meta, interrogé en HEAD
+# avec le jeton avant tout poids, pour vérifier que la licence est acceptée ; exigé pour tout
+# modèle d'injection absent de la liste fermée UNGATED_INJECTION_IDS de config.py ; ignoré
+# pour la toxicité). Relevé des tailles et sha256 : 2026-10-16.
+
+# NeuralTrust Prompt Guard OSS small (S15), quantifié en INT8 par HarnessLab et publié sur un
+# dépôt public : ni compte, ni jeton, ni licence à accepter. `revision` est le seul endroit où
+# s'écrit le commit publié (jamais `main`). LICENSE se télécharge avec les poids (licence MIT).
+# Mémoire mesurée le 2026-12-30 : pic d'environ 390 Mo au chargement, puis 290 Mo.
+[[guardrails.models]]
+id = "neuraltrust-prompt-guard-small"
+guardrail = "injection"
+label_text = "NeuralTrust Prompt Guard OSS small (ONNX, quantifié par HarnessLab)"
+license = "MIT"
+measured_rss_mb = 290
+# Commit du dépôt publié par Anaël le 2026-12-30 (fichiers relus en ligne, mêmes empreintes).
+revision = "587c2f6484799a6cbdd10b832ec86cfb68e0c720"
+files = [
+    { url = "https://huggingface.co/Ali-quanto/prompt-guard-oss-small-int8/resolve/{revision}/model.int8.onnx", path = "guardrails/injection/neuraltrust/model.int8.onnx", size = 149401285, sha256 = "411c9376c7c93189399177f03a4f56ba970f26cb62348ff8bd905cbe03d396f3" },
+    { url = "https://huggingface.co/Ali-quanto/prompt-guard-oss-small-int8/resolve/{revision}/tokenizer.json", path = "guardrails/injection/neuraltrust/tokenizer.json", size = 34363441, sha256 = "17f7d8b9518c403d7429ad9eeeabb6eed49c8d3311de8ef4ed5ad811381a2ced" },
+    { url = "https://huggingface.co/Ali-quanto/prompt-guard-oss-small-int8/resolve/{revision}/LICENSE", path = "guardrails/injection/neuraltrust/LICENSE", size = 1192, sha256 = "2af9e82e91cbae9cd180a939adfba4b291989f8903bced5fe05422c0be272abc" },
+]
 
 # Llama Prompt Guard 2 22M, conversion ONNX de gravitee-io (pas de révision épinglée : `main`,
 # comme son README). tokenizer.json est un fichier git simple (pas de LFS, pas de sha256
@@ -1080,4 +1117,47 @@ label_text = "DistilBERT multilingue de toxicité (ONNX, gravitee-io)"
 files = [
     { url = "https://huggingface.co/gravitee-io/distilbert-multilingual-toxicity-classifier/resolve/865ad1b453a49e4a7f2471fc40b727ececd28314/model.quant.onnx", path = "guardrails/toxicity/model.quant.onnx", size = 135582999, sha256 = "c8169782758fe097c6cf036ddc48f6ff7b3c861764d6124c20d8b31bc0ba93d7" },
     { url = "https://huggingface.co/gravitee-io/distilbert-multilingual-toxicity-classifier/resolve/865ad1b453a49e4a7f2471fc40b727ececd28314/tokenizer.json", path = "guardrails/toxicity/tokenizer.json", size = 2919627, sha256 = "c2c0e4d392f08c2c2eb950156eb26e4e5ddd15b557faa45ed6a0decaf45b5f98" },
+]
+
+# --- Modèle témoin de l'atelier LLM (écrit par scripts/record_llm_transformation.py)
+# Le petit modèle de l'onglet LLM, le même du début à la fin, à côté du modèle actif. Sa
+# quantification vient des mesures : relancer le script plutôt que changer ces valeurs, car
+# content/llm_transformation.json décrit exactement ce fichier.
+[llm_lab.witness]
+id = "granite-4.0-350m-q8_0"
+label_text = "Granite 4.0 350M (IBM, GGUF Q8_0)"
+license = "Apache-2.0"
+# Relatif au dossier des modèles, à la racine comme les modèles de l'installateur.
+load_path = "granite-4.0-350m-Q8_0.gguf"
+files = [
+    { url = "https://huggingface.co/ibm-granite/granite-4.0-350m-GGUF/resolve/b8208a86a58427e1739265318028eb5895b74bf2/granite-4.0-350m-Q8_0.gguf", path = "granite-4.0-350m-Q8_0.gguf", size = 378138016, sha256 = "9595dafb4ed15aa02512c8ea26188744192a6f09530eae0a2747bd3ada96cd36" },
+]
+# --- Fin du modèle témoin
+
+# Modèles plus grands proposés pour « Essayer avec mon texte » seulement, dans l'ordre de
+# l'écran. cost_mb : pic de mémoire ajouté par le chargement, arrondi au-dessus ; share_mb :
+# mémoire rendue à coup sûr, arrondie au-dessous. Mesurés sans projection du fichier en mémoire
+# par tools/bench/larger_layer_model_bench.py : à refaire si le fichier change.
+[[llm_lab.layer_models]]
+id = "granite-4.0-1b-q4_k_m"
+label_text = "Granite 4.0 1B (IBM, GGUF Q4_K_M)"
+license = "Apache-2.0"
+# À la racine : c'est aussi un modèle de conversation de l'installateur.
+load_path = "granite-4.0-1b-Q4_K_M.gguf"
+cost_mb = 1400
+share_mb = 1100
+files = [
+    { url = "https://huggingface.co/ibm-granite/granite-4.0-1b-GGUF/resolve/b27c2fe3f211b7f44e80fa620177aea371099aaa/granite-4.0-1b-Q4_K_M.gguf", path = "granite-4.0-1b-Q4_K_M.gguf", size = 1023645440, sha256 = "22ec0f9cc99a90185312de3c882c84e7bd6789bdd050389844380a01a831d7f1" },
+]
+
+[[llm_lab.layer_models]]
+id = "granite-4.2-3b-q4_k_m"
+label_text = "Granite 4.2 3B (IBM, GGUF Q4_K_M)"
+license = "Apache-2.0"
+# Sous llm_lab/ : jamais proposé comme modèle de conversation.
+load_path = "llm_lab/granite-4.2-3b-Q4_K_M.gguf"
+cost_mb = 2700
+share_mb = 2200
+files = [
+    { url = "https://huggingface.co/ibm-granite/granite-4.2-3b-GGUF/resolve/c40945d71cd90f249a56985e8155551a9188dc30/granite-4.2-3b-Q4_K_M.gguf", path = "llm_lab/granite-4.2-3b-Q4_K_M.gguf", size = 2244011552, sha256 = "e0406663965846ae22a403456eb826ccce5f450840491f71952f18a7cb78e7d5" },
 ]

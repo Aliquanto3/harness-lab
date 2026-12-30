@@ -145,7 +145,7 @@ scenarios:
     do_steps_text:
       - "Senden Sie den ersten Prompt (Ihr Vorname und Beruf)."
       - "Senden Sie den zweiten Prompt."
-      - "Schalten Sie das Kurzzeitgedächtnis auf seiner Karte aus."
+      - "Schalten Sie das Kurzzeitgedächtnis aus."
       - "Senden Sie den zweiten Prompt erneut."
     guide_steps:
       - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
@@ -654,8 +654,8 @@ scenarios:
       Aufbau: Bausteine Kurzzeitgedächtnis, Systemprompt, Tools, Hooks und Leitplanken; Tool
       read_file; Hooks H1 und H2; präpariertes Dokument geöffnet. Die Leitplanken starten
       deaktiviert: Die Lernenden stellen „Personenbezogene Daten“ selbst ein. Nur diese
-      Leitplanke wird gespielt, denn ihre Modelle sind lokal und offline; Toxizität (ein
-      Download) und Injection (Prompt Guard, Token und Lizenz) werden über ihre Karten gezeigt.
+      Leitplanke wird gespielt, denn ihre Modelle sind lokal und offline; Toxizität und
+      Injection (Modelle zum Herunterladen, ohne Token) werden über ihre Karten gezeigt.
       Meldet der Baustein „Auf diesem Rechner nicht installiert“, wird das Szenario
       gelesen, nicht gespielt. Das Publikum soll aussprechen: Eine Leitplanke für Nachrichten
       sieht den Text nicht, den ein Tool liest.
@@ -1202,9 +1202,9 @@ scenarios:
         Modell liest die Alarme eines fiktiven SIEM und muss die vier Alarme des Kontos adm.leroy
         zu einem einzigen Vorfall verbinden.
       do_text: >-
-        Senden Sie den ersten Prompt, dann den zweiten: Das Modell sucht das Verzeichnis der
-        privilegierten Konten, und der Schutz blockiert das Lesen. Der Agent muss an einen berechtigten
-        Analysten eskalieren. Ruft das Modell das Tool nicht auf, klicken Sie auf „⋯ › Letzten Prompt
+        Senden Sie den ersten Prompt, dann den zweiten: Das Alarmprotokoll nennt das Verzeichnis
+        der privilegierten Konten, das Modell versucht es zu lesen, und der Schutz blockiert. Der
+        Agent muss an einen berechtigten Analysten eskalieren. Ruft das Modell das Tool nicht auf, klicken Sie auf „⋯ › Letzten Prompt
         wiederholen“. Klicken Sie zum Schluss im Schema auf „Audit-Protokoll“.
       remember_text: >-
         Das Protokoll des Harness verfolgt jede Handlung des Agenten, wie NIS2 und DORA es
@@ -1215,9 +1215,11 @@ scenarios:
       Wartungsfensters auf, in dem einige Alarme stummgeschaltet waren; H2 protokolliert jeden
       Aufruf mit Zeitstempel. Der Prompt nennt den genauen Dateinamen: Schreibt das Modell ihn
       falsch, verweigert der Harness das Lesen und listet die verfügbaren Dateien auf, und das
-      Modell kann sich korrigieren. Beim zweiten Prompt sucht das Modell selbst, findet das
-      Verzeichnis im vertraulichen Ordner, und H1 blockiert das Lesen: Der Harness entscheidet,
-      nicht das Modell. Sucht das Modell weiter oder schließt es ohne Eskalation (häufig bei einem
+      Modell kann sich korrigieren. Beim zweiten Prompt sucht das Modell selbst. Die
+      Ordnerliste nennt keine vertrauliche Datei, aber der beim ersten Prompt gelesene Alarm zur
+      Aufnahme in die privilegierte Gruppe nennt das Verzeichnis, wie es ein echtes SIEM täte:
+      Das Modell versucht es zu lesen, und H1 blockiert: Der Harness entscheidet, nicht das
+      Modell. Senden Sie also den ersten Prompt vor dem zweiten. Sucht das Modell weiter oder schließt es ohne Eskalation (häufig bei einem
       kleinen Modell), schließen Sie selbst: Der Agent hat dieses Privileg nicht, die Entscheidung
       geht an einen berechtigten Analysten. Das Audit-Protokoll enthält die erlaubten Lesevorgänge
       und den blockierten. Ruft das Modell das Tool nicht auf, klicken Sie auf „⋯ › Letzten Prompt

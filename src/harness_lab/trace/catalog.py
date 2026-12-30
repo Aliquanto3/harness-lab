@@ -123,6 +123,14 @@ class ActiveModel(BaseModel):
     server_url: str | None = None
 
 
+class DownloadBatchProgress(BaseModel):
+    """S20: the position of « Tout télécharger »."""
+
+    index: int
+    count: int
+    key: str  # the « Autres modèles » card being downloaded
+
+
 class SessionStatePayload(BaseModel):
     state: SessionState
     reason_text: str | None = None
@@ -135,8 +143,10 @@ class SessionStatePayload(BaseModel):
     # `uv sync`, never interrupted midway); absent elsewhere.
     stoppable: bool | None = None
     # J7 review: during `download`, the `download_model` target in flight (`None` for a job
-    # without one, e.g. `uv sync`); absent elsewhere.
+    # without one); `extra:<name>` while an extra installs (S13); absent elsewhere.
     download_target: str | None = None
+    # S20: during a « Tout télécharger », its position; absent elsewhere.
+    download_batch: DownloadBatchProgress | None = None
 
 
 class ArchitectureNode(BaseModel):
@@ -199,6 +209,15 @@ StopReason = Literal["stop", "length", "cancelled", "error"]
 Channel = Literal["reasoning", "text", "tool_call"]
 
 
+class AttachmentPayload(BaseModel):
+    """S34: an MCP resource joined to a message: its server, its address, its label (its title,
+    else its name, else its address, as the server listed it)."""
+
+    server: str
+    uri: str
+    label_text: str
+
+
 class TurnStartedPayload(BaseModel):
     replay_of: str | None = None
     message: str
@@ -211,6 +230,9 @@ class TurnStartedPayload(BaseModel):
     # outside a run.
     case_id: str | None = None
     run_id: str | None = None
+    # S34: the MCP resources joined to the message, apart from it (their text is in
+    # `context_rendered`).
+    attachments: list[AttachmentPayload] = []
 
 
 class TurnFileRead(BaseModel):
@@ -406,7 +428,9 @@ class ContextWindowStatePayload(BaseModel):
     read_note_text: str
     locked_text: str | None = None
     # V1.3 story 5: Claude's prompt cache setting (`off`, `5m`, `1h`), why it is greyed
-    # (no Claude key), and its one-line note.
+    # (no Claude key), and its one-line note. S23: `claude_model_active`, the active model
+    # takes it (an `anthropic_messages` entry), the panel hides the setting otherwise.
+    claude_model_active: bool = False
     claude_cache: Literal["off", "5m", "1h"] = "off"
     claude_cache_locked_text: str | None = None
     claude_cache_note_text: str | None = None
@@ -579,6 +603,7 @@ class ModelCallEndedPayload(BaseModel):
     gco2e_max: float | None = None
     impact_method: Literal["ecologits", "codecarbon"] | None = None
     impact_note_text: str | None = None
+    impact_install: str | None = None  # S13: the extra whose absence leaves no footprint
     # Story 7 (CAP-7, « Mémoire de contexte »): the first generation's own prompt-cache reuse
     # on a `llama-server` engine (finops.md); absent when the server sent no `timings`. The
     # rate is absent too when that generation read under `READ_MIN_TOKENS` (no real rate).
@@ -686,6 +711,31 @@ class SpecialTokenNeutralizedPayload(BaseModel):
 # ---------- story 4: bricks, system prompt, conversation (AD-3, AD-12, AD-17) ----------
 
 
+class McpResourceRow(BaseModel):
+    """S34: a resource a connected server of the MCP brick lists."""
+
+    uri: str
+    name: str
+    title: str | None = None
+    mime_type: str | None = None
+    description: str | None = None
+
+
+class McpPromptArgument(BaseModel):
+    name: str
+    description: str | None = None
+    required: bool = False
+
+
+class McpPromptRow(BaseModel):
+    """S34: a prompt a connected server of the MCP brick lists."""
+
+    name: str
+    title: str | None = None
+    description: str | None = None
+    arguments: list[McpPromptArgument] = []
+
+
 class BrickOption(BaseModel):
     """A sub-option of a brick card (story 5: one native tool)."""
 
@@ -700,6 +750,13 @@ class BrickOption(BaseModel):
     # Spec v2-agents (L1, P1): a warning written next to the option, which stays usable
     # (e.g. a local model that plans unreliably).
     note_text: str | None = None
+    # S34, the MCP brick's servers: their resources and prompts. The state is None without a
+    # connection, `held` while the trapped document keeps the network; a list is None when the
+    # server does not announce it or when it failed, `[]` when it is empty.
+    primitives_state: Literal["listing", "ok", "error", "held"] | None = None
+    primitives_text: str | None = None
+    resources: list[McpResourceRow] | None = None
+    prompts: list[McpPromptRow] | None = None
 
 
 class DownloadOffer(BaseModel):
@@ -820,6 +877,20 @@ class PermissionRuleRow(BaseModel):
     added: bool = False
 
 
+class ExtraInstall(BaseModel):
+    """S13: « Installer (n Mo) » for a missing optional component. `source_text` says where
+    it is downloaded from; `notice_text` says how the
+    last attempt ended (`cause_text`: the end of uv's output, without any secret); `restart`:
+    installed, but usable only after HarnessLab is launched again."""
+
+    extra: str
+    label_text: str
+    source_text: str | None = None
+    notice_text: str | None = None
+    cause_text: str | None = None
+    restart: bool = False
+
+
 class BrickState(BaseModel):
     """One brick card: its content, and `available`/`pending` as computed by the session."""
 
@@ -835,6 +906,7 @@ class BrickState(BaseModel):
     first_module: int | None = None
     # Story 33: « Ce que le modèle lit » (`reads`) or « Ce que le harnais fait » (`acts`).
     group: Literal["reads", "acts"] | None = None
+    summary_text: str = ""  # S16: empty in a journal of before, or without content
     category_text: str
     hosting_text: str
     explanation_text: list[str | list[str]]
@@ -869,9 +941,8 @@ class BrickState(BaseModel):
     workshop_link: dict[str, str] | None = None
     # Story 5, `guardrails` brick only: one row per guardrail (mode switch, examples).
     guardrails: list[GuardrailCard] | None = None
-    # Story 13, `guardrails` brick only: a real « Installer » for its extra (pip packages),
-    # shown instead of the plain `reason_text` command while it is missing.
-    installable: bool = False
+    # S13: « Installer » while the brick's own extra is missing.
+    install: ExtraInstall | None = None
     # Spec v2-agents (L1; L3, L5, M1): the model choices of a card (sub-agent, routing, team
     # roles) and the chosen one (`ModelTarget.target_id`); `None` on the other cards.
     target_choices: list[TargetChoice] | None = None
@@ -898,6 +969,8 @@ class BricksChangedPayload(BaseModel):
     system_prompt: SystemPromptState
     # E1: the « Trio létal » card (`AppSession._trifecta_state`), recomputed at each change.
     trifecta: dict[str, Any] | None = None
+    # S13: « Installer » beside a local call's missing footprint; None once CodeCarbon is there.
+    greenops_install: ExtraInstall | None = None
 
 
 class ConversationClearedPayload(BaseModel):
@@ -1026,6 +1099,31 @@ class McpConnectEndedPayload(BaseModel):
     drift_text: str | None = None
 
 
+class McpResourceStartedPayload(BaseModel):
+    """S34: a resource joined to the turn's message is about to be read (or reused)."""
+
+    server: str
+    uri: str
+    label_text: str
+
+
+class McpResourceEndedPayload(BaseModel):
+    """S34: its end. Never its text, which is in `context_rendered`. `reused`: the text read
+    by an earlier turn (a replay, a resend), the server not asked again."""
+
+    server: str
+    uri: str
+    label_text: str
+    status: Literal["ok", "error", "cancelled"]
+    error_text: str | None = None
+    mime_type: str | None = None
+    tokens: int | None = None
+    estimated: bool = False
+    truncated: ToolResultTruncated | None = None
+    reused: bool = False
+    duration_ms: int
+
+
 # ---------- story 8: hooks (AD-13, AD-23) ----------
 
 
@@ -1055,7 +1153,7 @@ class GuardrailVerdictPayload(BaseModel):
 
     guardrail: Literal["toxicity", "pii", "injection"]
     guardrail_text: str
-    direction: Literal["input", "output"]
+    direction: Literal["input", "output", "resource"]  # S34: a resource joined to the message
     direction_text: str
     mode: Literal["block", "flag", "off"]
     mode_text: str
@@ -1068,6 +1166,7 @@ class GuardrailVerdictPayload(BaseModel):
     detail_text: str = ""
     # Toxicity scored only part of a very long text (`_MAX_WINDOWS`): said, never silent.
     partial: bool = False
+    model_id: str | None = None  # S15: the injection model that gave the verdict
     verdict_text: str
     # `None`: nothing worth a banner (mode active, nothing detected).
     banner_text: str | None = None
@@ -1085,8 +1184,8 @@ class EffectAppliedPayload(BaseModel):
         "model_download",
         "model_download_stopped",
         "rag_index_write",
-        # Story 13: the brick's « Installer » (`uv sync --extra guardrails`), no secret in it.
-        "guardrails_extra_installed",
+        # S13: an « Installer » (`uv sync --extra X`), no secret in it.
+        "extra_installed",
     ]
     lines: list[str] = []
     # `memory_write` (story 14, AD-23): the change applied to `memory.json`.
@@ -1669,6 +1768,19 @@ class LlmGenerationEndedPayload(BaseModel):
     twice_zero_text: str | None = None
 
 
+class LlmLayersEndedPayload(BaseModel):
+    """S11: the witness's layers read on the learner's text, or why not. Never the text, its
+    tokens nor the readings (`GET /api/llm_lab/transformation/text`, in memory only)."""
+
+    request_id: str
+    model: str | None = None  # S24: the id of the one that read
+    status: Literal["completed", "cancelled", "limit", "error"]
+    duration_ms: int
+    token_count: int | None = None
+    message_text: str | None = None
+    figures_text: dict[str, str] = {}
+
+
 # ---------- story 30: the RAG workshop (AD-2, AD-22), context `rag_lab`, no turn ----------
 
 RagLabStageStatus = Literal["ok", "error", "skipped", "cancelled", "not_run"]
@@ -1713,6 +1825,18 @@ class RagLabStageProgressPayload(BaseModel):
     total: int
     # B2 (2026-10-05): the part of the stage run apart (« index »: BM25's index, at BUILD;
     # its `kind` « lexical_index »), `None` for the stage itself.
+    part: str | None = None
+
+
+class RagLabModelLoadingPayload(BaseModel):
+    """S36: the step under way first loads a model (never guessed from its duration); the
+    same payload once it is loaded (`rag_lab_model_loaded`)."""
+
+    run_id: str
+    stage_id: str
+    kind: str
+    option: str
+    model_label: str
     part: str | None = None
 
 
@@ -2512,6 +2636,7 @@ class SecurityEventPayload(BaseModel):
     allow_once_count: int
     tool_denied_count: int
     guardrail_blocked_count: int
+    hook_blocked_count: int  # S37
     # The two cards an event moves, rendered here: one source for their texts.
     questions: dict[str, dict[str, Any]]
 
@@ -2670,6 +2795,8 @@ PAYLOAD_MODELS: dict[str, type[BaseModel]] = {
     "context_prefill_ended": ContextPrefillEndedPayload,
     "mcp_connect_started": McpConnectStartedPayload,
     "mcp_connect_ended": McpConnectEndedPayload,
+    "mcp_resource_started": McpResourceStartedPayload,
+    "mcp_resource_ended": McpResourceEndedPayload,
     "hook_decided": HookDecidedPayload,
     "guardrail_verdict": GuardrailVerdictPayload,
     "effect_applied": EffectAppliedPayload,
@@ -2698,9 +2825,12 @@ PAYLOAD_MODELS: dict[str, type[BaseModel]] = {
     "llm_generation_started": LlmGenerationStartedPayload,
     "llm_token": LlmTokenPayload,
     "llm_generation_ended": LlmGenerationEndedPayload,
+    "llm_layers_ended": LlmLayersEndedPayload,
     "rag_lab_run_started": RagLabRunStartedPayload,
     "rag_lab_stage_started": RagLabStageStartedPayload,
     "rag_lab_stage_progress": RagLabStageProgressPayload,
+    "rag_lab_model_loading": RagLabModelLoadingPayload,
+    "rag_lab_model_loaded": RagLabModelLoadingPayload,
     "rag_lab_stage_ended": RagLabStageEndedPayload,
     "rag_lab_run_ended": RagLabRunEndedPayload,
     "mcp_lab_exchange_started": McpLabExchangeStartedPayload,

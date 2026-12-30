@@ -3,10 +3,7 @@
 # places.
 
 title_text: "MCP workshop"
-intro_text: >-
-  The MCP (Model Context Protocol) protocol between the host (the application that hosts the
-  model) and a server (a separate program that offers tools), message by message. A sandbox:
-  a trial space with no real effect; the harness's MCP brick does not change.
+intro_text: "MCP (Model Context Protocol) is a common language: an outside program (the server) announces what it can do, and the harness uses it."
 busy_text: "Unavailable for now: {reason}"
 
 servers_help_text: >-
@@ -21,14 +18,14 @@ handshake_help_text: >-
   serve: dishes à la carte, what we put on the table, set menus” (capabilities: tools,
   resources, prompts); “Noted” (notifications/initialized); “The menu, please” (tools/list,
   resources/list, prompts/list). Only then does one order.
-handshake_empty_text: "Connect to a server: the handshake will show here, message by message."
+handshake_empty_text: "The messages between the harness and the server will show here."
 tools_help_text: >-
   What the server says of each tool, and what it costs in the context, in tokens (the pieces of
   words the model counts). With full documentation, each tool enters whole (name, description,
   schema: the list of its parameters and their types); with lazy loading, it leaves only a line
   in the description of load_tool_doc (the harness's tool that loads a documentation on
   demand), and its documentation enters only if the model asks for it.
-tools_empty_text: "Connect to a server: its tool documentation and its weight will show here."
+tools_empty_text: "Connect: what the server offers will show here."
 call_help_text: >-
   One field per parameter of the tool's schema (the list of its parameters and their types); a
   complex value is typed in JSON (a text data format, for example [1, 2]). The host sends
@@ -71,13 +68,23 @@ transports:
 methods:
   initialize: "The client introduces itself: protocol version, client capabilities, name and version. The server answers with the version kept, its name and its capabilities: the primitives it offers (its kinds of services: tools, resources, prompts)."
   "notifications/initialized": "A notification, with neither answer nor id: the client confirms the session is open."
-  "server/discover": "Revision 2026-07-28, stateless: the client asks the server what it offers (supported versions, capabilities, name), without opening a session. Every request that follows carries its own version and the client's capabilities, in _meta."
+  "server/discover": "The client asks the server what it offers (capabilities, name), without opening a session. Every request that follows introduces itself, in _meta."
   "tools/list": "The client asks for the list of tools. Each tool comes with its name, its description and the schema of its arguments: this is what the host puts in the model's context."
   "resources/list": "The server announced resources: the client asks for their list. Each resource has an address (URI), a name and a type; nothing enters the context."
   "prompts/list": "The server announced prompts: the client asks for their list. Each prompt has a name, a description and its arguments; the host offers them to the user, as commands."
   "tools/call": "The client asks the server to run a tool with its arguments; the server answers with content blocks (pieces of text or image) and isError (true if the tool reports an error). A JSON-RPC error, for its part, says the request itself did not go through."
   "resources/read": "The client asks for a resource's content by its address; the server sends it back with its address and type."
   "prompts/get": "The client asks for a prompt with its arguments; the server sends back messages ready to enter the conversation."
+
+# S33: while connecting, what the harness asks for and what it will be used for (window 3).
+steps:
+  start: "The harness opens the connection with the server. It can then ask what the server offers."
+  initialize: "The harness introduces itself and asks the server what it offers. It will then know which lists to ask for."
+  "notifications/initialized": "The harness confirms the session is open. It can now ask for the lists."
+  "server/discover": "The harness asks the server what it offers. It will then know which lists to ask for."
+  "tools/list": "The harness asks for the list of tools. It will show it to the model, which can then choose one."
+  "resources/list": "The harness asks for the list of resources, texts to read. The model does not see them: you or the application attach one."
+  "prompts/list": "The harness asks for the list of prompts, messages ready to fill in. You are the one who chooses."
 
 columns:
   user:
@@ -194,8 +201,12 @@ restaurant:
 # G1: the protocol version shown (read from the connection) and the dated box. Facts: the table
 # "Faits MCP vérifiés pour G1" of the external audit SPEC, read on modelcontextprotocol.io.
 revisions:
-  version_text: "Protocol version shown here: {version} (negotiated with the server, read from the connection)."
+  version_text: "Protocol {version}, negotiated at connection."
   version_waiting_text: "Protocol version: it will show here once connected, as the connection negotiates it."
+  short_text: >-
+    MCP evolves. Before July 2026, the client and the server opened a session by introducing
+    themselves. Since then, every request stands on its own.
+  all_changes_text: "Everything that changed"
   title_text: "What this workshop shows, and what MCP has changed since"
   consulted_text: "Consulted on 2026-12-19 on modelcontextprotocol.io. Current protocol version: 2026-07-28."
   new_title_text: "New in July 2026 (revision 2026-07-28)"
@@ -216,18 +227,17 @@ revisions:
 g8_revision:
   legend_text: "Protocol revision"
   stateless_label_text: "Stateless (2026-07-28)"
-  handshake_label_text: "With a handshake (older)"
+  handshake_label_text: "With an introduction (before)"
   stateless_help_text: >-
     Revision 2026-07-28: no handshake, no session. The client calls server/discover, then every
     request carries its version and the client's capabilities in _meta. If the server does not
     know this revision, the workshop falls back on the handshake and says so. The choice applies
     to the next connection.
   handshake_help_text: >-
-    Previous revision (up to 2025-11-25): initialize then notifications/initialized open a
-    session before any request. The choice applies to the next connection.
+    Previous revision (up to 2025-11-25): the handshake (initialize then notifications/initialized)
+    opens a session before any request. The choice applies to the next connection.
   network_text: >-
-    Public servers keep the handshake here: the choice of revision applies to the local
-    glossary, launched by HarnessLab.
+    This choice applies to the glossary. Public services keep the introduction.
   why_label_text: "Why no handshake?"
   why_text: >-
     In revision 2026-07-28, the protocol is stateless: no more initialize or
@@ -243,6 +253,15 @@ g8_revision:
   fallback_no_cause_text: >-
     This server does not speak revision 2026-07-28: the workshop fell back on the handshake, in
     version {version}.
+
+# S32: folded in the first window, above the two schemas of the former Architecture pane.
+purpose:
+  title_text: "What is it for?"
+  lead_text: "Without MCP, every application writes its own connector for each service. With MCP, a single connector is enough."
+  sandbox_text: >-
+    The MCP (Model Context Protocol) protocol between the host (the application that hosts the
+    model) and a server (a separate program that offers tools), message by message. A sandbox:
+    a trial space with no real effect; the harness's MCP brick does not change.
 
 before:
   banner_text: "Schema of principle: nothing is captured"

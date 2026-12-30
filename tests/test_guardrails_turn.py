@@ -146,6 +146,32 @@ def test_security_journal_records_the_verdict() -> None:
     assert "Toxicité" in entry["reason_text"]
 
 
+def test_a_guardrail_block_is_the_result_of_its_scenario_but_a_flag_is_not() -> None:
+    """S37: `scenario_results`, for « Garde-fous : masquer, puis bloquer »."""
+    engine = FakeEngine(outputs=["Bonjour."])
+    session = _guarded_session(engine, toxicity=FakeClassifier("INSULT"))
+    session.launch_scenario("guardrails_on")
+    session.join()
+
+    def result() -> tuple[str, list[tuple[str, int]]]:
+        [found] = [
+            r for r in session.security_state()["scenario_results"] if r["id"] == "guardrails_on"
+        ]
+        return found["state"], [(r["name"], r["count"]) for r in found["rules"]]
+
+    assert result() == ("not_played", [])
+    session.set_guardrail_mode("toxicity", "flag")
+    _run(session, "t'es INSULT")
+    assert result() == ("played", [])  # flagged, nothing stopped
+
+    session.set_guardrail_mode("toxicity", "block")
+    _run(session, "t'es INSULT")
+    assert result() == ("blocked", [("guardrails.toxicity", 1)])
+    # S27: the message was stopped by the guardrail, no send by the demonstration.
+    assert not any(r["held"] for r in session.security_state()["scenario_results"])
+    session.close()
+
+
 def test_partial_analysis_is_said_never_silent() -> None:
     """Review of story 5 (MEDIUM): a text scored only in part (toxicity's window budget)
     says so in its verdict and in the security journal."""
@@ -239,7 +265,7 @@ def test_prompt_guard_with_a_token_but_no_file_is_not_installed_and_downloads_no
     (licence probe included): `not_installed`, the turn goes through, nothing on disk."""
     from pydantic import SecretStr
 
-    from harness_lab.guardrails.injection import PromptGuardGuardrail
+    from harness_lab.guardrails.injection import InjectionFactory
 
     monkeypatch.delenv("HF_TOKEN", raising=False)
     config.write_hf_token(SecretStr("hf_turn_token"))
@@ -247,7 +273,13 @@ def test_prompt_guard_with_a_token_but_no_file_is_not_installed_and_downloads_no
     engine = FakeEngine(output="bonjour")
     session = booted_session(engine)
     session._guardrails_missing = None
-    session._guardrails = GuardrailsManager({"injection": PromptGuardGuardrail})
+    session._guardrails = GuardrailsManager(
+        {
+            "injection": InjectionFactory(
+                lambda: config.load_config().guardrail_model_by_id(config.PROMPT_GUARD_ID)
+            )
+        }
+    )
     session.set_brick("guardrails", True)
     # The switch only acts once Prompt Guard is ready (`set_guardrail_mode`); here its files
     # went away after the mode was set (deleted by hand, another copy of the models folder).
@@ -257,9 +289,14 @@ def test_prompt_guard_with_a_token_but_no_file_is_not_installed_and_downloads_no
 
     verdicts = events["guardrail_verdict"]
     assert verdicts and all(v["status"] == "not_installed" for v in verdicts)
+    # S15: never « rien détecté » for a text nobody read.
+    assert {v["verdict_text"] for v in verdicts} == {"non chargé"}
+    assert {v["banner_text"] for v in verdicts} == {
+        "Garde-fou Injection de prompt non installé : rien n'a été contrôlé."
+    }
     assert verdicts[0]["detail_text"] == (
-        "Non installé : Prompt Guard 2 est à télécharger (« Installer » de la brique "
-        "Garde-fous, ou page Modèles, onglet Autres modèles)."
+        "Non installé : Prompt Guard 2 est à télécharger (brique Garde-fous, ou page Modèles, "
+        "onglet Autres modèles)."
     )
     assert events["turn_ended"][0]["status"] != "blocked"
     assert len(engine.calls) == 1

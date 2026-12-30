@@ -41,9 +41,18 @@ from harness_lab.cloud import (
     policy_rows,
     price_line_fr,
     stale_price_alerts,
+    usd_price_fr,
     warning_fr,
 )
-from harness_lab.config import CloudModel
+from harness_lab.cloud_prices import (
+    PriceRefused,
+    far_changes,
+    fields_of,
+    label_of,
+    read_typed,
+    to_saved,
+)
+from harness_lab.config import CloudModel, CloudPricing
 from harness_lab.config import mo_fr as _mo
 from harness_lab.context.render import render_chat_body
 from harness_lab.context.segments import Part, SegmentKind
@@ -988,6 +997,8 @@ class DiagnosticSession:
             future = app_session.boot(result.model_path, _name(result, result.model_path))
         elif launch and result.ready:
             app_session.boot(None)  # a server only: no model, the session says why
+        elif launch:
+            app_session.no_model_ready()  # Z8: nothing runs any more, a model is to be chosen
         if launch and result.cloud_model is None:  # E2 (review): no RAM race for a cloud one
             self._launch_boot = future
         if hasattr(future, "add_done_callback"):  # lot E: a boot left without any model
@@ -1229,16 +1240,140 @@ class DiagnosticSession:
         return {
             "models": rows,
             "key_hint_text": content.key_hint_text if content else "",
-            # G3: the prices read more than 60 days ago, named (provider, model, date).
-            "price_alerts": stale_price_alerts(
-                self.cfg.cloud_models[0], self._today(), self.language()
-            ),
+            # G3: the prices read more than 60 days ago, named (provider, model, date); S21:
+            # with what the page needs to check and correct each.
+            "price_alerts": [
+                alert | self._price_row(str(alert["id"]))
+                for alert in stale_price_alerts(
+                    self.cfg.cloud_models[0], self._today(), self.language()
+                )
+            ],
+            "price_corrected": [self._price_row(m.id) for m in self.cfg.corrected_prices],
+            "price_notes": [self._rendered(note) for note in self.cfg.cloud_price_notes],
+            "eur_per_usd": self.cfg.eur_per_usd,
             # C5a: one card per enabled provider, without any network call nor list.
             "providers": [
                 self._provider_card(provider, content, last_models)
                 for provider in self.cfg.cloud_providers
             ],
         }
+
+    def _price_row(self, model_id: str) -> dict[str, object]:
+        """S21: a priced model's price in use, field by field, and its provider's page."""
+        entry = self.cfg.cloud_model(model_id)
+        assert entry is not None and entry.pricing is not None
+        provider = self.cfg.cloud_provider(entry.provider_id) if entry.provider_id else None
+        return {
+            "id": entry.id,
+            "provider": entry.provider,
+            "model": entry.model,
+            "provider_id": entry.provider_id,
+            "pricing_url": provider.pricing_url if provider is not None else None,
+            "price_text": self._rendered(price_line_fr(entry, self.language())),
+            "corrected": any(m.id == model_id for m in self.cfg.corrected_prices),
+            "fields": [
+                {
+                    "key": name,
+                    "label_text": render(label_of(name, entry.pricing), self.language()),
+                    "value": value,
+                }
+                for name, value in fields_of(entry.pricing).items()
+            ],
+        }
+
+    def set_cloud_price(
+        self, model_id: str, typed: dict[str, str] | None, confirmed: bool = False
+    ) -> dict[str, object]:
+        """Intention `cloud_price` (S21): the price of a declared model read again today,
+        `typed` (the form's texts) or, `None`, unchanged. Saved in settings.json by the single
+        applier, then used at once by every later call, estimate and check of the spending cap.
+        A typed price far from the one in use is not saved before it is `confirmed`: the answer
+        is then `confirm_texts`, the former and the new price of each such field.
+        Raises `Refused`, the price in use kept then."""
+        with self._lock:
+            entry = next((m for m in self.cfg.cloud_models[0] if m.id == model_id), None)
+            declared = self.cfg.declared_price(model_id)
+            if entry is None or entry.pricing is None or declared is None:
+                raise Refused(self._t("cloud.price_undeclared", id=model_id))
+            today = self._today()
+            if today < declared.checked:  # the saved price would lose to the declared one
+                raise Refused(self._t("cloud.price_clock", model=entry.model))
+            try:
+                price = (
+                    entry.pricing.model_copy(update={"checked": today})
+                    if typed is None
+                    else read_typed(typed, declared, today)
+                )
+            except PriceRefused as refused:
+                raise Refused(self._rendered(refused.message)) from None
+            far = [] if typed is None or confirmed else far_changes(entry.pricing, price)
+            if far:
+                lang = self.language()
+                return {
+                    "confirm_texts": [
+                        self._t(
+                            "cloud.price_far",
+                            label=label_of(name, declared),
+                            before=usd_price_fr(before, lang),
+                            after=usd_price_fr(after, lang),
+                        )
+                        for name, before, after in far
+                    ]
+                }
+            self._save_cloud_price(entry, price)
+        return {
+            "message_text": self._t(
+                "cloud.price_kept" if typed is None else "cloud.price_saved", model=entry.model
+            ),
+            "price": self._price_row(model_id),
+        }
+
+    def reset_cloud_price(self, model_id: str) -> dict[str, object]:
+        """S21: back to the declared price: the one read here leaves settings.json. Raises
+        `Refused`, the price in use kept then."""
+        with self._lock:
+            entry = next((m for m in self.cfg.cloud_models[0] if m.id == model_id), None)
+            declared = self.cfg.declared_price(model_id)
+            if entry is None or declared is None:
+                raise Refused(self._t("cloud.price_undeclared", id=model_id))
+            try:
+                saved = config.read_settings().get("cloud_prices")
+            except OSError as exc:
+                cause = exc.strerror or type(exc).__name__
+                raise self._price_refused_by_file("cloud.price_file_unread", cause) from None
+            others = saved if isinstance(saved, dict) else {}
+            effect = SettingWrite(
+                key="cloud_prices", value={k: v for k, v in others.items() if k != model_id}
+            )
+            self._write_cloud_price(entry, declared, effect)
+        return {
+            "message_text": self._t("cloud.price_shipped", model=entry.model),
+            "price": self._price_row(model_id),
+        }
+
+    def _save_cloud_price(self, entry: CloudModel, price: CloudPricing) -> None:
+        effect = SettingWrite(
+            key="cloud_prices", value={entry.id: to_saved(entry, price)}, merge=True
+        )
+        self._write_cloud_price(entry, price, effect)
+
+    def _write_cloud_price(
+        self, entry: CloudModel, price: CloudPricing, effect: SettingWrite
+    ) -> None:
+        try:
+            apply_setting(effect)
+        except config.SettingsUnreadable as exc:
+            key = "cloud.price_file_invalid" if exc.cause is None else "cloud.price_file_unread"
+            raise self._price_refused_by_file(key, exc.cause) from None
+        except OSError as exc:
+            cause = exc.strerror or type(exc).__name__
+            raise self._price_refused_by_file("cloud.price_not_saved", cause) from None
+        self.cfg.set_cloud_price(entry.id, price)
+
+    def _price_refused_by_file(self, key: str, cause: str | None) -> Refused:
+        """S21: why settings.json kept the former price: its name only, never its path (the
+        user's account) nor its content."""
+        return Refused(self._t(key, file=config.settings_path().name, cause=cause or ""))
 
     # ---------- cloud providers' cards (C5a, AD-15, AD-20) ----------
 

@@ -71,6 +71,9 @@ METHODS = (
     "resources/read",
     "prompts/get",
 )
+# S33: the steps of a connection, each with what the harness asks for and why (the page's third
+# window): before the first message, then the methods of the opening and of the lists.
+STEPS = ("start", *METHODS[:6])
 TRANSPORTS = ("stdio", "streamable_http")
 COLUMNS = ("user", "model", "host", "client", "server", "source")
 EXCHANGES = ("connect", "call", "read", "prompt", "ask")
@@ -158,6 +161,8 @@ class RevisionsText(_Strict):
 
     version_text: str = Field(min_length=1)
     version_waiting_text: str = Field(min_length=1)
+    short_text: str = Field(min_length=1)  # S32: the fold's few lines, then the whole list
+    all_changes_text: str = Field(min_length=1)
     title_text: str = Field(min_length=1)
     consulted_text: str = Field(min_length=1)
     new_title_text: str = Field(min_length=1)
@@ -201,6 +206,14 @@ class RevisionChoiceText(_Strict):
         return self
 
 
+class PurposeText(_Strict):
+    """S32: « À quoi ça sert ? », folded in the first window above the two schemas."""
+
+    title_text: str = Field(min_length=1)
+    lead_text: str = Field(min_length=1)
+    sandbox_text: str = Field(min_length=1)
+
+
 class BeforeText(_Strict):
     """« Avant MCP »: a schema of principle, nothing captured."""
 
@@ -218,10 +231,10 @@ class BeforeText(_Strict):
 
 class McpLabContent(_Strict):
     """`content/mcp_lab.yaml`: the page's pedagogical texts (the interface's labels are in
-    `ui.yaml`, `mcp`): a text per transport, per JSON-RPC method, per lifeline, per phase,
-    per primitive, per server's source and per piece of the restaurant analogy; « Avant
-    MCP »; the template that wraps a resource and its question in the message sent to the
-    model (`{uri}`, `{content}`, `{question}`)."""
+    `ui.yaml`, `mcp`): a text per transport, per JSON-RPC method, per step of a connection, per
+    lifeline, per phase, per primitive, per server's source and per piece of the restaurant
+    analogy; « Avant MCP »; the template that wraps a resource and its question in the message
+    sent to the model (`{uri}`, `{content}`, `{question}`)."""
 
     title_text: str = Field(min_length=1)
     intro_text: str = Field(min_length=1)
@@ -241,11 +254,13 @@ class McpLabContent(_Strict):
     ask_resource_text: str = Field(min_length=1)
     transports: dict[str, TransportText]
     methods: dict[str, str]
+    steps: dict[str, str]
     columns: dict[str, ColumnText]
     phases: dict[str, PhaseText]
     primitives: dict[str, PrimitiveText]
     servers: dict[str, ServerSourceText]
     restaurant: dict[str, PieceText]
+    purpose: PurposeText
     revisions: RevisionsText
     g8_revision: RevisionChoiceText
     before: BeforeText
@@ -255,6 +270,7 @@ class McpLabContent(_Strict):
         for name, keys in (
             ("transports", TRANSPORTS),
             ("methods", METHODS),
+            ("steps", STEPS),
             ("columns", COLUMNS),
             ("phases", EXCHANGES),
             ("primitives", ("tools", "resources", "prompts")),
@@ -265,6 +281,8 @@ class McpLabContent(_Strict):
                 raise ValueError(f"{name} : il faut exactement {', '.join(keys)}")
         if not all(text.strip() for text in self.methods.values()):
             raise ValueError("methods : un texte vide")
+        if not all(text.strip() for text in self.steps.values()):
+            raise ValueError("steps : un texte vide")
         for variable in ("{uri}", "{content}", "{question}"):
             if variable not in self.ask_resource_text:
                 raise ValueError(f"ask_resource_text : il manque {variable}")
@@ -660,7 +678,6 @@ _LISTS = (
     ("resources/list", "resources", "list_resources"),
     ("prompts/list", "prompts", "list_prompts"),
 )
-OPERATIONS = ("call_tool", "read_resource", "get_prompt")
 
 
 class LabConnection(McpConnection):
@@ -668,8 +685,8 @@ class LabConnection(McpConnection):
     trace scope the workshop's (context `mcp_lab`), which the HTTP client's hook reads, so
     that a public server's `outbound_request` carries it (AD-15) and the `seq` of the
     message it posts (`message_seq`). `_serve` is the workshop's: the extended handshake,
-    then a queue of operations. `on_lost(conn)`: the connection ended without being closed
-    (the server gone), called on the loop."""
+    then the queue of operations of `McpConnection`. `on_lost(conn)`: the connection ended
+    without being closed (the server gone), called on the loop."""
 
     def __init__(
         self,
@@ -780,31 +797,7 @@ class LabConnection(McpConnection):
                         }
                     )
             ready.set_result(handshake)
-            while (item := await self._queue.get()) is not None:
-                operation, arguments, scope, future = item
-                self.scope = scope
-                self._calling = True
-                try:
-                    with anyio.fail_after(self.call_timeout):
-                        if operation == "call_tool":
-                            result: Any = await client.call_tool(*arguments)
-                        elif operation == "read_resource":
-                            result = await client.read_resource(*arguments)
-                        else:
-                            result = await client.get_prompt(*arguments)
-                except Exception as exc:  # noqa: BLE001 - handed to the caller
-                    if not future.done():
-                        future.set_exception(exc)
-                except BaseException:  # cancelled while calling: the caller must not wait
-                    if not future.done():
-                        future.set_exception(ConnectionError("connexion fermée"))
-                    raise
-                else:
-                    if not future.done():
-                        future.set_result(result)
-                finally:
-                    self.scope = self.idle_scope
-                    self._calling = False
+            await self._serve_queue(client)
 
     def _discover_cause(self) -> str | None:
         """G8: why the server did not speak the stateless revision, as it answered
@@ -855,30 +848,6 @@ class LabConnection(McpConnection):
         """« Requête MCP en cours » (AD-27): a handshake not finished, or an operation of the
         queue waiting for its answer. The only case where « Arrêter » closes the connection."""
         return self._calling or (self._ready is not None and not self._ready.done())
-
-    async def _submit_operation(
-        self, operation: str, arguments: tuple[Any, ...], scope: TraceScope
-    ) -> Any:
-        if self._task is None or self._task.done():
-            raise ConnectionError("connexion fermée")
-        future = self.loop.create_future()
-        self._queue.put_nowait((operation, arguments, scope, future))
-        return await future
-
-    def operation(self, operation: str, *arguments: Any) -> Any:
-        """From another thread: `call_tool(name, arguments)`, `read_resource(uri)` or
-        `get_prompt(name, arguments)`, as the server answered it (an `isError` result
-        included); raises what it raised (`MCPError` for a JSON-RPC error answer,
-        `TimeoutError`, `ConnectionError`…)."""
-        assert operation in OPERATIONS
-        submitted = asyncio.run_coroutine_threadsafe(
-            self._submit_operation(operation, arguments, self.idle_scope), self.loop
-        )
-        try:
-            return submitted.result(self.call_timeout + 1)
-        except BaseException:
-            submitted.cancel()
-            raise
 
     def call_result(self, name: str, arguments: dict[str, Any]) -> CallToolResult:
         return self.operation("call_tool", name, arguments)

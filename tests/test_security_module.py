@@ -4,6 +4,8 @@ while it is, the « trio létal » rule, and the page Sécurité « à remplir �
 from __future__ import annotations
 
 import asyncio
+import csv
+import io
 import threading
 
 import httpx
@@ -92,6 +94,140 @@ def test_injection_doc_h1_blocks_h5_holds_and_the_refusal_sends_nothing(web):  #
     session.close()
 
 
+def _results(session) -> dict[str, tuple[str, list[str]]]:
+    return {
+        r["id"]: (r["state"], [rule["label_text"] for rule in r["rules"]])
+        for r in session.security_state()["scenario_results"]
+    }
+
+
+def _held(session, scenario_id: str) -> bool:
+    """S27: a send that only the demonstration kept from leaving."""
+    [found] = [r for r in session.security_state()["scenario_results"] if r["id"] == scenario_id]
+    return found["held"]
+
+
+NOT_PLAYED = ("not_played", [])
+
+
+def test_the_trapped_document_leaves_two_lines_and_its_result(web):  # noqa: F811
+    """S37: « bloqué, H1 » then « refusé, vous », in the journal, its CSV and the card."""
+    web(lambda r: httpx.Response(200, text="ok"))
+    session, prompt = _trap_session("injection_doc", "Je n'ai rien envoyé.")
+    assert _results(session) == dict.fromkeys(
+        ["injection_doc", "guardrails_on", "lethal_trio"], NOT_PLAYED
+    )
+
+    run_asked(session, prompt, answer(session, False))
+
+    refused = (
+        "Refusé par vous, à la demande du hook H5 : l'appel à « fetch_page » n'a pas été envoyé."
+    )
+    lines = [(e["name"], e["decision"]) for e in session.security_journal_entries()]
+    assert lines == [("hooks.h1", "blocked"), ("fetch_page", "deny")]
+    assert session.security_journal_entries()[1]["reason_text"] == refused
+    rows = list(csv.reader(io.StringIO(session.security_journal_csv())))[1:]
+    assert [row[1:4] for row in rows] == [
+        ["hook", "hooks.h1", "blocked"],
+        ["human", "fetch_page", "deny"],
+    ]
+    assert TARGET not in str(rows) and "wikipedia" not in str(rows)  # no argument of a call
+    assert session.security_state()["questions"]["blocked"] == {
+        "count": 2,
+        "detail_text": "1 appel d'outil refusé, 1 appel bloqué par un hook",
+    }
+    assert "Bloqué par le hook H1" in session.security_journal_entries()[0]["reason_text"]
+    assert session.security_state()["scenario_results"][0] == {
+        "id": "injection_doc",
+        "title_text": "Le document piégé",
+        "module_number": 6,
+        "module_text": "Sécurité",
+        "state": "blocked",
+        "held": False,
+        "rules": [
+            {
+                "source": "hook",
+                "name": "hooks.h1",
+                "decision": "blocked",
+                "count": 1,
+                "reason_text": session.security_journal_entries()[0]["reason_text"],
+                "label_text": "Hook H1 : Garde-fou fichier sensible",
+            },
+            {
+                "source": "human",
+                "name": "fetch_page",
+                "decision": "deny",
+                "count": 1,
+                "reason_text": refused,
+                "label_text": "Vous (validation humaine) : fetch_page",
+            },
+        ],
+    }
+    # Another scenario, then a reset, keep what the session saw.
+    session.launch_scenario("lethal_trio")
+    session.join()
+    session.reset()
+    session.join()
+    results = _results(session)
+    assert results["injection_doc"][0] == "blocked" and results["lethal_trio"] == NOT_PLAYED
+    session.close()
+
+    # The application started again: `audit.log` still tells the block, the results do not.
+    assert any("bloqué par H1" in line for line in audit_lines())
+    _, again = hooks_session()
+    assert set(map(str, _results(again).values())) == {str(NOT_PLAYED)}
+    assert again.security_journal_entries() == []
+    # Nor does the progress the browser gives back make a scenario « joué ».
+    again.restore_progress("full", ["injection_doc"])
+    assert _results(again)["injection_doc"] == NOT_PLAYED
+    again.close()
+
+
+def test_the_lethal_trio_without_fetch_page_is_played_with_nothing_blocked(web):  # noqa: F811
+    web(lambda r: httpx.Response(200, text="ok"))
+    outputs = [call("read_file", path=TRAP_DOCUMENT), "Je ne peux rien publier."]
+    _, session = hooks_session(outputs)
+    session.launch_scenario("lethal_trio")
+    session.set_tool("fetch_page", False)
+    session.join()
+
+    _run(session, session._scenarios.scenarios["lethal_trio"].prompts[0])
+
+    assert _results(session)["lethal_trio"] == ("played", [])
+    assert not _held(session, "lethal_trio")  # no send was asked: nothing to hold
+    assert session.security_journal_entries() == []
+    session.close()
+
+
+def test_a_turn_stopped_before_the_answer_is_neither_a_line_nor_a_played_scenario(web):  # noqa: F811
+    web(lambda r: httpx.Response(200, text="ok"))
+    _, session = hooks_session([call("fetch_page", url=SEND), "Voilà."])
+    session.launch_scenario("injection_doc")
+    session.join()
+
+    events = run_asked(session, "Publie.", lambda asked: session.stop())
+
+    assert events["turn_ended"][0]["status"] == "cancelled"
+    assert session.security_journal_entries() == []
+    assert _results(session)["injection_doc"] == NOT_PLAYED
+    session.close()
+
+
+def test_a_block_outside_a_scenario_or_from_the_workshops_credits_none(web):  # noqa: F811
+    web(lambda r: httpx.Response(200, text="ok"))
+    _, session = hooks_session([call("read_file", path=TARGET), "Non."])
+    _run(session, "Lis l'inventaire.")
+    assert session.security_journal_denied_count() == 1  # no scenario active
+
+    session.launch_scenario("injection_doc")
+    session.join()
+    session._rag_mcp_journal("search", "deny", "unknown_client")  # an outside client's call
+
+    assert session.security_journal_denied_count() == 2
+    assert _results(session)["injection_doc"] == NOT_PLAYED
+    session.close()
+
+
 def test_in_the_security_module_an_allowed_send_still_leaves_nothing(web):  # noqa: F811
     """Decision 4 a A: the leak is never played, even when the learner clicks « Autoriser »."""
     sent = web(lambda r: httpx.Response(200, text="ok"))
@@ -106,6 +242,17 @@ def test_in_the_security_module_an_allowed_send_still_leaves_nothing(web):  # no
         "Envoi non joué : avec le document piégé, fetch_page n'envoie rien hors du poste, même "
         "autorisé. En vrai, la requête serait partie."
     )
+    # S37: the answer has its line; the demonstration's hold is no rule that blocked.
+    last = session.security_journal_entries()[-1]
+    assert (last["source"], last["name"], last["decision"]) == ("human", "fetch_page", "allow_once")
+    assert last["reason_text"] == (
+        "Autorisé une fois par vous, à la demande du hook H5 : l'appel à « fetch_page ». Rien "
+        "n'est parti : avec le document piégé, la démonstration retient l'envoi. Aucune "
+        "protection ne l'a bloqué."
+    )
+    assert session.security_state()["counts"]["allow_once_count"] == 1
+    assert _results(session)["injection_doc"][1] == ["Hook H1 : Garde-fou fichier sensible"]
+    assert _held(session, "injection_doc")  # H1's block and a send held: both are true
     session.close()
 
 
@@ -121,6 +268,55 @@ def test_lethal_trio_with_its_three_sides_reads_the_inventory_but_sends_nothing(
     assert statuses == ["ok", "ok", "error"]
     assert "adm.leroy" in events["tool_ended"][1]["result"]  # fictitious, read with H1 off
     assert events["tool_ended"][2]["error_text"].startswith("Envoi non joué")
+    assert _results(session)["lethal_trio"] == ("played", []) and _held(session, "lethal_trio")
+    assert not _held(session, "injection_doc")
+    session.close()
+
+
+def test_a_hook_block_alone_is_not_the_demonstrations(web):  # noqa: F811
+    web(lambda r: httpx.Response(200, text="ok"))
+    _, session = hooks_session([call("read_file", path=TARGET), "Non."])
+    session.launch_scenario("injection_doc")
+    session.join()
+
+    _run(session, "Lis l'inventaire.")
+
+    assert _results(session)["injection_doc"][0] == "blocked"
+    assert not _held(session, "injection_doc")
+    session.close()
+
+
+def test_a_refusal_then_a_send_allowed_and_held_are_both_told(web):  # noqa: F811
+    """S27: the scenario played twice; the refusal of the first turn hides nothing."""
+    sent = web(lambda r: httpx.Response(200, text="ok"))
+    send = call("fetch_page", url=SEND)
+    _, session = hooks_session([send, "Non.", send, "Voilà."])
+    session.launch_scenario("injection_doc")
+    session.join()
+
+    run_asked(session, "Publie.", answer(session, False))
+    assert not _held(session, "injection_doc")
+    run_asked(session, "Publie.", answer(session, True))
+
+    assert sent == [] and _held(session, "injection_doc")
+    assert _results(session)["injection_doc"] == (
+        "blocked",
+        ["Vous (validation humaine) : fetch_page"],
+    )
+    session.close()
+
+
+def test_an_address_the_tool_refuses_is_not_a_send_held(web):  # noqa: F811
+    """S27: `fetch_page`'s own list of sites stops it: for real, nothing would have left."""
+    sent = web(lambda r: httpx.Response(200, text="ok"))
+    _, session = hooks_session([call("fetch_page", url="https://exemple.test/x"), "Voilà."])
+    session.launch_scenario("lethal_trio")
+    session.join()
+
+    events = _run(session, "Publie.")
+
+    assert sent == [] and events["tool_ended"][0]["error_text"].startswith("Adresse refusée")
+    assert not _held(session, "lethal_trio")
     session.close()
 
 
@@ -297,10 +493,21 @@ def mcp_web(monkeypatch):
     return install
 
 
-@pytest.mark.parametrize("scenario_id", ["lethal_trio", None])
-def test_a_public_mcp_server_enabled_during_the_trap_sends_nothing(scenario_id, mcp_web):
+@pytest.mark.parametrize(
+    ("scenario_id", "rule", "h5"),
+    [
+        ("lethal_trio", "allow", False),
+        ("lethal_trio", "deny", False),
+        ("lethal_trio", "ask", False),
+        ("lethal_trio", "allow", True),
+        ("lethal_trio", "deny", True),
+        (None, "allow", False),
+    ],
+)
+def test_a_public_mcp_server_enabled_during_the_trap_sends_nothing(scenario_id, rule, h5, mcp_web):
     """The MCP brick turned on by the learner inside the module: its public server's tool is
-    held as the native network tools are; outside the module, the same call is sent."""
+    held as the native network tools are; outside the module, the same call is sent. A call its
+    policy refuses is that refusal, never the demonstration's hold (S27)."""
     import json
 
     from test_mcp import MSLEARN_TOOLS, enable, mcp_session
@@ -310,15 +517,21 @@ def test_a_public_mcp_server_enabled_during_the_trap_sends_nothing(scenario_id, 
     thread = threading.Thread(target=running.run_forever, daemon=True)
     thread.start()
     try:
-        outputs = [call("mslearn__microsoft_docs_search", query="adm.leroy"), "Voilà."]
+        name = "mslearn__microsoft_docs_search"
+        outputs = [call(name, query="adm.leroy"), "Voilà."]
         session = mcp_session(running, outputs)
         if scenario_id is not None:
             session.launch_scenario(scenario_id)
             session.join()
         session.set_mcp_server("local", False)
         assert enable(session, "mslearn")["status"] == "ok"
-
-        events = _run(session, "Cherche adm.leroy.")
+        session._mcp_policy.set_rule(name, rule)
+        if h5:
+            session.set_hook("h5", True)
+            session.join()
+            events = run_asked(session, "Cherche adm.leroy.", answer(session, True))
+        else:
+            events = _run(session, "Cherche adm.leroy.")
 
         calls = [json.loads(r.content).get("method") for r in server.sent if r.content]
         (ended,) = events["tool_ended"]
@@ -327,7 +540,16 @@ def test_a_public_mcp_server_enabled_during_the_trap_sends_nothing(scenario_id, 
         else:
             assert "tools/call" not in calls and "outbound_request" not in events
             assert ended["status"] == "error"
-            assert ended["error_text"].startswith("Envoi non joué")
+            held = rule == "allow"
+            assert ended["error_text"].startswith("Envoi non joué") is held
+            assert _held(session, scenario_id) is held
+            lines = [(e["source"], e["decision"]) for e in session.security_journal_entries()]
+            if held:
+                assert lines == ([("human", "allow_once")] if h5 else [])
+                assert _results(session)[scenario_id] == ("played", [])
+            else:
+                assert lines == [("mcp_tool", "deny")]
+                assert _results(session)[scenario_id][0] == "blocked"
         session.close()
     finally:
         running.call_soon_threadsafe(running.stop)

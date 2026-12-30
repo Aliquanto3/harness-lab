@@ -17,7 +17,7 @@ from harness_lab.compression.abstractive import AbstractiveCompressor
 from harness_lab.compression.port import Compressor
 from harness_lab.compression.surprisal import SurprisalCompressor
 from harness_lab.context.segments import Part, SegmentKind
-from harness_lab.messages import KeyedError, Message
+from harness_lab.messages import KeyedError, Message, missing_extra
 from harness_lab.models.engine import CancelToken
 from harness_lab.session import active_models, compression_choice
 from harness_lab.session.refused import SendRefused
@@ -55,6 +55,13 @@ class CompressionVariants:
             for variant in compression_choice.VARIANTS
         }
 
+    def price_changed(self, model_id: str) -> None:
+        """S21: the active model's price changed: the « LLM » variant's cost is sent again."""
+        with self._lock:
+            active = self._cloud is not None and self._cloud.id == model_id
+        if active:
+            self._emit_bricks()
+
     def _variants_card(self) -> dict[str, Any]:
         """J14: the brick's card, « Variante » with one button per variant: the reason under
         a greyed one, its cost or where the text goes under an available one."""
@@ -66,7 +73,10 @@ class CompressionVariants:
             stale = self._t("compression.variants.stale", id=choice.stale)
         elif (reason := states[choice.active].reason) is not None and choice.active != "rules":
             stale = self._t("compression.variants.unusable_now", reason=shown(reason))
+        # S13: « Installer » for Headroom while another variant serves (else on the brick).
+        rules = None if choice.active == "rules" else missing_extra(states["rules"].reason)
         return {
+            "install": self._install_offer(rules),
             "label_text": self._t("compression.variants.label"),
             "active": choice.active,
             "warning_text": stale,

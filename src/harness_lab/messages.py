@@ -155,22 +155,21 @@ def _all(kw: dict[str, Any], lang: str) -> dict[str, Any]:
     return {k: _rendered(v, lang) for k, v in kw.items()}
 
 
-def install_command(value: Any) -> str | None:
-    """B5b: the `uv sync …` command a message about a missing component carries as its
-    `command` variable (data, not text: the learner's sentence does not contain it), or
-    `None`. Looks through a `Said`, a `KeyedError` and a nested `Message`; the web shows it
-    in a « Pour l'installateur » detail beside the sentence."""
+def missing_extra(value: Any) -> str | None:
+    """S13: the optional extra a message about a missing component names as its `extra`
+    variable (data, not text: the learner's sentence does not contain it), or `None`. Looks
+    through a `Said`, a `KeyedError` and a nested `Message`; the web offers « Installer »."""
     if isinstance(value, Said):
         value = value.message
     elif isinstance(value, KeyedError):
         value = value.message
     if not isinstance(value, Message):
         return None
-    command = value.kw.get("command")
-    if isinstance(command, str) and command.startswith("uv sync"):
-        return command
+    extra = value.kw.get("extra")
+    if isinstance(extra, str):
+        return extra
     for item in value.kw.values():
-        found = install_command(item) if isinstance(item, Message | KeyedError) else None
+        found = missing_extra(item) if isinstance(item, Message | KeyedError) else None
         if found is not None:
             return found
     return None

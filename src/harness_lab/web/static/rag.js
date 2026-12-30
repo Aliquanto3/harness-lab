@@ -21,15 +21,17 @@
 // `content/rag_lab.yaml`, read in the session's language by `GET /api/rag_lab`.
 
 import { prependIcon as prependPicto } from "./icons.js"; // C6 (K-06, I-17)
+import { $, el } from "./dom.js"; // S28
 import { createStepper, light, svgEl, wire, wireLayer } from "./diagram.js";
 import { numberFormat, ready as textsReady, t } from "./i18n.js";
 import { feedBar } from "./bar.js";
-import { installDetails } from "./install-hint.js"; // B5b
+import { installParts } from "./install-hint.js"; // S13
 import { otherModelsLink } from "./other-models-link.js"; // J7
 import { markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
+import { renderProgress } from "./rag-progress.js"; // S36
+import { labelTabs } from "./tab-chip.js"; // S25
 import { closeWindowPanel, createWindowPicker, handleWindowState, renderWindowPicker, windowPanelOpen } from "./window-picker.js";
 
-const $ = (id) => document.getElementById(id);
 const quote = (value) => t("common.format.quote", { text: value });
 
 // What the tabs' files (`rag-<tab>.js`) read of the common code: see `registerTab`.
@@ -53,6 +55,7 @@ const store = {
   promptOpen: false, // lot 5c-3: the generation's prompt unfolded, kept across the renders
   download: null, // lot 5c-4: the download this page launched, { target, kind }, until `idle`
   downloadNotices: {}, // lot 5c-4: its outcome, said in its stage, by kind: { text, error }
+  installError: null, // S13: the last refusal of « Installer »
   costs: { build: null, query: null }, // V1.2 story 3: the last run's sums by time
   update: null, // the last update run: { runId, label, ended, summary }
   workCopy: null, // the corpus's work copy (where it lives, what it changes, its documents)
@@ -60,19 +63,12 @@ const store = {
   rebuild: null, // the last rebuild of the contexts: { runId, done, total, ended, error, output }
   contextError: null, // a rebuild or a reset refused, said in the focus
   copyOp: null, // the operation whose form is open: add, modify or delete
-  tab: "build", // V1.2 story 4: the view tab shown
+  tab: "discover", // V1.2 story 4: the view tab shown (S26: « Découvrir » first)
   questions: [], // V1.2 story 4: the prepared questions (CAP-2), from `GET /api/rag_lab`
   mounted: false, // V1.2 story 4: the page is ready, the tabs' `mount` hooks ran
 };
 
 // ---------- small helpers ----------
-
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined && text !== null) node.textContent = text;
-  return node;
-}
 
 // A text of content/rag_lab.yaml by its dotted path, `{name}` replaced by `values[name]`.
 function text(path, values = {}) {
@@ -328,8 +324,6 @@ function stageControls(stage, index) {
   for (const other of info?.options ?? []) {
     if (!other.available && other.reason_text) {
       box.append(el("p", "rag-chain-unavailable", labelled(other.label_text, other.reason_text)));
-      const install = installDetails(other.install_command); // B5b: the command, folded
-      if (install) box.append(install);
     }
   }
   const downloads = el("div", "rag-chain-downloads");
@@ -356,6 +350,12 @@ function fillDownloads(box) {
   const kind = box.dataset.kind;
   const options = (stageInfo(kind)?.options ?? []).filter((o) => o.download);
   box.replaceChildren();
+  // S13: one « Installer » per missing extra of the stage (FAISS and LanceDB share theirs).
+  const offers = new Map((stageInfo(kind)?.options ?? []).filter((o) => o.install).map((o) => [o.install.extra, o.install]));
+  for (const offer of offers.values()) {
+    box.append(...installParts(offer, { session: store.session, onInstall: installExtra, focusKey: `install-extra:${offer.extra}:${kind}` }));
+  }
+  if (store.installError && offers.size) box.append(el("p", "install-error", store.installError));
   for (const option of options) {
     const target = option.download.target;
     const line = el("p", "rag-chain-download");
@@ -425,6 +425,16 @@ function renderDownloads() {
   noteDownloadFocus();
   for (const box of document.querySelectorAll(".rag-chain-downloads")) fillDownloads(box);
   restoreDownloadFocus();
+}
+
+// S13: the session says the progress, the catalog (read again after it) how it ended.
+export async function installExtra(extra) {
+  store.installError = null;
+  const answer = await post("/api/intentions/install_extra", { extra });
+  if (!answer.ok) {
+    store.installError = refusalText(answer);
+    renderDownloads();
+  }
 }
 
 async function downloadModel(kind, target) {
@@ -1370,17 +1380,28 @@ function playFrames(entries) {
     if (!e.stage) return;
     if (e.step.part ? partReached(e) : e.step.own && reached.has(e.stage.id)) last = i;
   });
+  // S23: a run ended with only parts it never needed left (Self-RAG's second generation and
+  // check): their lines are frames too, ▶ never says they are still to come.
+  if (run.ended && entries.slice(last + 1).every((e) => neverRan(e.step))) last = entries.length - 1;
   return entries.slice(0, last + 1).map((e) => e.step.key);
 }
 
-// Where an ended run lands: the first step in error (or stopped), else the last frame.
+// A part of a stage with no event in the run.
+function neverRan(step) {
+  return Boolean(step?.part) && !store.run?.stages.find((s) => s.kind === step.stage)?.parts?.[step.part];
+}
+
+// Where an ended run lands: the first step in error (or stopped), else the last frame that ran.
 function landing(keys = stepper?.frames ?? []) {
   const steps = store.catalog?.steps ?? [];
   const failed = keys.findIndex((key) => {
     const step = steps.find((s) => s.key === key);
     return Boolean(step && ownFigures(step)) && ["error", "cancelled"].includes(runStage(step)?.status);
   });
-  return failed >= 0 ? failed : keys.length - 1;
+  if (failed >= 0) return failed;
+  let last = keys.length - 1;
+  while (last > 0 && neverRan(steps.find((s) => s.key === keys[last]))) last -= 1;
+  return last;
 }
 
 // The stepper brought to the frames the page should show: the missing ones pushed (live, the
@@ -1437,6 +1458,21 @@ function renderLegend() {
   legend.textContent = text(key);
 }
 
+// S36: the line above the views, from the run of the chain shown, whatever the mode.
+function renderStanding(entries = sequence()) {
+  const run = chainRun();
+  const playing = store.mode === "play" && stepper;
+  renderProgress($("rag-progress"), {
+    entries,
+    run,
+    other: !run && Boolean(store.run) && !store.run.ended,
+    phases: store.catalog.phases,
+    view: playing ? { index: stepper.index, frame: stepper.frames[stepper.index], live: stepper.live, landing: run?.ended ? landing() : -1 } : null,
+    text,
+    labelOfKind: (kind) => store.catalog.steps.find((s) => s.key === kind || (s.own && s.stage === kind))?.label_text ?? kind,
+  });
+}
+
 // The views drawn again, the stepper first brought up to date in « Dérouler ».
 function redraw(options) {
   if (store.mode === "play" && syncFrames(options)) return;
@@ -1456,6 +1492,7 @@ function renderViews() {
   renderCurrent(entries);
   renderRefusals();
   renderLegend();
+  renderStanding(entries);
 }
 
 // ---------- the run, projected from its events ----------
@@ -1492,7 +1529,7 @@ function applyEnvelope(envelope) {
   switch (envelope.kind) {
     case "session_state": {
       const was = store.session.state;
-      store.session = { state: p.state, reason_text: p.reason_text };
+      store.session = { state: p.state, reason_text: p.reason_text, download_target: p.download_target };
       if (p.state === "idle" && closeStaleRun()) renderRun();
       renderBusy();
       renderWindowPicker(); // story 16.9: « Appliquer » between two runs only
@@ -1535,6 +1572,12 @@ function applyEnvelope(envelope) {
     case "rag_lab_stage_started": {
       const stage = partOf(envelope);
       if (stage) stage.status = "running";
+      break;
+    }
+    case "rag_lab_model_loading": // S36: said by the events, never guessed from a duration
+    case "rag_lab_model_loaded": {
+      const stage = partOf(envelope);
+      if (stage) stage.loading = envelope.kind === "rag_lab_model_loading" ? p.model_label : null;
       break;
     }
     case "rag_lab_stage_progress": {
@@ -1586,9 +1629,12 @@ function closeStaleRun() {
   if (!run || run.ended) return false;
   run.ended = { status: "error", duration_ms: null };
   for (const stage of run.stages) {
-    if (!stage.ended) stage.status = "skipped";
     // B2: a part run apart (BM25's index) never stays « en cours » either.
-    for (const part of Object.values(stage.parts ?? {})) if (!part.ended) part.status = "skipped";
+    for (const one of [stage, ...Object.values(stage.parts ?? {})]) {
+      if (one.ended) continue;
+      one.cut = one.status === "running"; // S36: the line still names the step it was at
+      one.status = "skipped";
+    }
   }
   return true;
 }
@@ -1731,6 +1777,7 @@ function renderRun() {
   renderAnswerTile();
   renderCurrent();
   renderLegend();
+  if (store.catalog && chain()) renderStanding();
 }
 
 // ---------- V1.2 story 3 (CAP-8): the costs in three times and the work copy ----------
@@ -2212,18 +2259,20 @@ export function registerTab(id, hooks) {
   }
 }
 
-// K11: the row of links under the tabs, one per section of the Build tab (the Attack tab has its
-// three cards with their questions, F3).
+// K11: the row of links under the tabs, one per section of the Build tab.
 // A link scrolls to the section's title and focuses it; the hash stays the tab's.
 const ANCHORS = {
   build: [["chain", "sec-chain-title"], ["costs", "rag-costs-title"], ["diag", "rag-diag-title"], ["mcp", "rag-mcp-title"]],
 };
 
+// The other addresses that lead into Build.
+const BUILD_IDS = ["sec-chain", "rag-costs", "rag-question", ...ANCHORS.build.map(([, targetId]) => targetId)];
+
 function jumpTo(targetId) {
   const target = $(targetId);
   if (!target) return;
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  target.tabIndex = -1;
+  if (!target.matches("input, button, select, textarea, a")) target.tabIndex = -1; // a field keeps Tab
   target.scrollIntoView({ block: "start", behavior: reduced ? "auto" : "smooth" });
   target.focus({ preventScroll: true });
 }
@@ -2251,22 +2300,32 @@ function renderAnchors() {
   }
 }
 
-const TAB_IDS = ["build", "compare", "attack", "evaluate", "sheets"];
+const TAB_IDS = ["discover", "build", "compare", "evaluate", "sheets"];
+
+// S28: « Attaquer » left for the page Sécurité; its former address leads there. `replace`: « Back »
+// does not fall on it again.
+function leaveForSecurity() {
+  if (location.hash !== "#attack") return false;
+  location.replace("/security#rag");
+  return true;
+}
 
 function tabFromHash() {
   const id = location.hash.replace(/^#/, "");
-  return TAB_IDS.includes(id) ? id : "build";
+  if (BUILD_IDS.includes(id)) return "build";
+  const tab = id.split("/")[0]; // S31: `#sheets/<type>/<id>` opens a sheet
+  return TAB_IDS.includes(tab) ? tab : "discover";
 }
 
 // An address `#<title id>` (a link of the row opened in a new tab) opens Build and goes to that section.
 function setTabAndAnchor() {
   const id = location.hash.replace(/^#/, "");
   setTab(tabFromHash());
-  if (ANCHORS.build.some(([, targetId]) => targetId === id)) jumpTo(id);
+  if (BUILD_IDS.includes(id)) jumpTo(id);
 }
 
 function setTab(tab, { focus = false } = {}) {
-  if (!TAB_IDS.includes(tab)) tab = "build";
+  if (!TAB_IDS.includes(tab)) tab = "discover";
   store.tab = tab;
   for (const button of document.querySelectorAll("#rag-tabs [data-tab]")) {
     const on = button.dataset.tab === tab;
@@ -2278,18 +2337,18 @@ function setTab(tab, { focus = false } = {}) {
     const panel = $(`rag-panel-${id}`);
     if (panel) panel.hidden = id !== tab;
   }
-  history.replaceState(null, "", tab === "build" ? location.pathname + location.search : `#${tab}`);
+  const hash = location.hash.startsWith(`#${tab}/`) ? location.hash : `#${tab}`; // S31
+  history.replaceState(null, "", tab === "discover" ? location.pathname + location.search : hash);
   if (tab === "build") redraw(); // the views were hidden: drawn again
   tabHook(tab, "show");
   renderAnchors();
 }
 
 function renderTabs() {
-  for (const button of document.querySelectorAll("#rag-tabs [data-tab]")) {
-    button.textContent = text(`tabs.${button.dataset.tab}_text`);
-  }
+  labelTabs($("rag-tabs"), (id) => text(`tabs.${id}_text`));
   $("rag-tabs").setAttribute("aria-label", text("tabs.label_text"));
-  for (const id of ["evaluate", "attack", "sheets"]) {
+  $("rag-security-link").textContent = text("tabs.security_text", { name: t("security.tabs.rag") });
+  for (const id of ["evaluate", "sheets"]) {
     $(`rag-panel-${id}`).querySelector(".rag-soon").textContent = text("tabs.soon_text", { name: text(`tabs.${id}_text`) });
   }
 }
@@ -2307,7 +2366,12 @@ function wireTabs() {
       setTab(next.dataset.tab, { focus: true });
     });
   }
-  window.addEventListener("hashchange", setTabAndAnchor);
+  window.addEventListener("hashchange", () => {
+    if (leaveForSecurity()) return;
+    // Another anchor (the skip link's `#main-content`) leaves the open tab as it is.
+    const id = location.hash.replace(/^#/, "");
+    if (!id || TAB_IDS.includes(id.split("/")[0]) || tabFromHash() === "build") setTabAndAnchor();
+  });
 }
 
 function renderContent() {
@@ -2319,7 +2383,6 @@ function renderContent() {
   if (compose && !compose.querySelector(".ico")) prependPicto(compose, "pencil");
   if (store.content) {
     $("rag-title").textContent = store.content.title_text;
-    $("rag-intro").textContent = store.content.intro_text;
     $("rag-question").placeholder = store.content.question_placeholder_text;
     $("rag-modes").setAttribute("aria-label", store.content.modes_label_text);
     renderTabs();
@@ -2496,13 +2559,28 @@ function setSeqExpanded(on) {
   focused?.focus();
 }
 
+// Z6: the frame of the views takes a tab stop, and says it scrolls, only while it does (narrow
+// page: `overflow-x: auto`). The views are watched too: they grow when drawn, after the frame.
+function keepFrameReachable(frame) {
+  const watch = new ResizeObserver(() => {
+    const scrolls = getComputedStyle(frame).overflowX === "auto" && frame.scrollWidth > frame.clientWidth;
+    if (scrolls) frame.tabIndex = 0;
+    else frame.removeAttribute("tabindex");
+    $("rag-views-hint").hidden = !scrolls;
+  });
+  watch.observe(frame);
+  watch.observe($("rag-views"));
+}
+
 async function main() {
+  if (leaveForSecurity()) return; // before anything is asked
   await textsReady; // the page's texts and formats in the session's language (languages 4/5)
   const mode = stored(MODE_KEY);
   if (MODES.includes(mode)) store.mode = mode;
   wires = wireLayer($("rag-views"), drawWires);
+  keepFrameReachable($("rag-views-frame"));
   // The stepper before the legend, in « Dérouler »'s bar (its labels read now: after `ready`).
-  stepper = createStepper($("rag-stepper"), { onShow: showFrame });
+  stepper = createStepper($("rag-stepper"), { onShow: showFrame, total: () => sequence().length });
   $("rag-stepper").prepend(stepper.element);
   // Story 16.9 (CAP-7): the « Fenêtre » picker beside « Lancer », its state the session's.
   createWindowPicker({

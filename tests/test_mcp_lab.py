@@ -10,13 +10,16 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import sys
 import time
+from pathlib import Path
 
 import httpx2
 import psutil
 import pytest
 import test_mcp
+import yaml
 from fake_engine import FakeEngine
 from starlette.testclient import TestClient
 from test_mcp import (
@@ -472,6 +475,121 @@ def test_revisions_box_follows_the_spec_table_without_a_mandatory_handshake():
             assert forbidden not in everything
 
 
+def test_the_folded_texts_of_the_first_window():
+    """S32: the revision's few lines, then the whole list one level lower; « À quoi ça sert ? »
+    keeps the former introduction (the sandbox); a missing text is refused."""
+    from pydantic import ValidationError
+
+    content = mcp_lab.load_lab_content("fr")
+    assert content.g8_revision.handshake_label_text == "Avec présentation (avant)"
+    assert content.g8_revision.network_text == (
+        "Ce choix vaut pour le glossaire. Les services publics gardent la présentation."
+    )
+    assert content.revisions.all_changes_text == "Tout ce qui a changé"
+    assert content.purpose.title_text == "À quoi ça sert ?"
+    sandbox = {"fr": "bac à sable", "en": "sandbox", "de": "Sandbox"}
+    for language, word in sandbox.items():
+        texts = mcp_lab.load_lab_content(language)
+        assert word in " ".join(texts.purpose.sandbox_text.split())
+        assert word not in texts.intro_text
+        assert "2026-07-28" not in texts.revisions.short_text
+    data = content.model_dump()
+    del data["purpose"]["lead_text"]
+    with pytest.raises(ValidationError, match="purpose.lead_text"):
+        mcp_lab.McpLabContent.model_validate(data)
+
+
+def test_the_page_has_three_windows_and_keeps_every_block_of_the_former_panes():
+    """S32: the commands are in the third window, the revisions and the two schemas folded in
+    the first, nothing about versions in the second; the authorization is outside the windows,
+    which can be hidden, focused or scrolled."""
+    page = (Path(mcp_lab.__file__).parents[1] / "web/static/mcp.html").read_text(encoding="utf-8")
+    assert re.findall(r'data-pane="(\w+)"', page) == ["servers", "seq", "model"]
+    first, rest = page.split('data-pane="seq"')
+    second, third = rest.split('data-pane="model"')
+    third, after = third.split("</main>")
+    for block in ("mcp-github", "mcp-connect-status", "mcp-version", "mcp-revisions-new"):
+        assert f'id="{block}"' in first, block
+    for block in ("mcp-arch", "mcp-arch-before", "mcp-arch-switch", "mcp-revision-why"):
+        assert f'id="{block}"' in first, block
+    assert "revision" not in second and "version" not in second
+    for block in ("mcp-command-status", "mcp-commands", "mcp-model-body"):
+        assert f'id="{block}"' in third, block
+    assert 'id="mcp-authorize"' in after
+    for language in ("fr", "en", "de"):  # the detail of a message, unfolded in the second
+        assert "2026" not in mcp_lab.load_lab_content(language).methods["server/discover"]
+
+
+def test_the_third_window_holds_the_columns_the_form_and_the_folded_context():
+    """S33: the sentence of the step, the columns, the form with its result under it, then what
+    the model receives, folded; the former loading text is gone from the three languages."""
+    static = Path(mcp_lab.__file__).parents[1] / "web/static"
+    page = (static / "mcp.html").read_text(encoding="utf-8")
+    third = page.split('data-pane="model"')[1].split("</main>")[0]
+    order = [
+        "mcp-now",
+        "mcp-commands",
+        "mcp-run",
+        "mcp-run-form",
+        "mcp-command-status",
+        "mcp-run-out",
+        "mcp-run-send",
+        "mcp-ask-answer",
+        "mcp-run-sent",
+        "mcp-model-fold",
+        "mcp-model-body",
+    ]
+    places = [third.index(f'id="{block}"') for block in order]
+    assert places == sorted(places)
+    assert '<details class="mcp-fold" id="mcp-model-fold" hidden>' in third
+    script = (static / "mcp.js").read_text(encoding="utf-8")
+    assert "mcp.model.listing" not in script
+    # The only markup written as HTML is the robot's drawing: a server's text never is.
+    assert script.count("innerHTML") == 1 and "insertAdjacentHTML" not in script
+    root = Path(mcp_lab.__file__).parents[3] / "content"
+    for path in (root, root / "i18n/en", root / "i18n/de"):
+        ui = yaml.safe_load((path / "ui.yaml").read_text(encoding="utf-8"))["mcp"]
+        assert "listing" not in ui["model"]
+        assert "{server}" in ui["now"]["try"]
+    french = yaml.safe_load((root / "ui.yaml").read_text(encoding="utf-8"))["mcp"]
+    assert french["lists"]["none"] == "Aucun"
+    assert french["who"] == {
+        "tools": "Le modèle choisit",
+        "resources": "L'application ou vous choisissez",
+        "prompts": "Vous choisissez",
+    }
+
+
+def test_every_step_of_a_connection_says_what_is_asked_and_why():
+    """S33: one text per step, before the first message then per method of the opening and of the
+    lists; a missing, unknown or empty one is refused."""
+    from pydantic import ValidationError
+
+    assert mcp_lab.STEPS == (
+        "start",
+        "initialize",
+        "notifications/initialized",
+        "server/discover",
+        "tools/list",
+        "resources/list",
+        "prompts/list",
+    )
+    steps = mcp_lab.load_lab_content("fr").steps
+    assert steps["tools/list"] == (
+        "Le harnais demande la liste des outils. Il la montrera au modèle, qui pourra alors en "
+        "choisir un."
+    )
+    for language in ("fr", "en", "de"):
+        texts = mcp_lab.load_lab_content(language).steps
+        assert set(texts) == set(mcp_lab.STEPS)
+        assert "2026" not in " ".join(texts.values())
+    for change in ({"tools/list": None}, {"tools/call": "x"}, {"start": "  "}):
+        data = mcp_lab.load_lab_content("fr").model_dump()
+        data["steps"] = {k: v for k, v in (data["steps"] | change).items() if v is not None}
+        with pytest.raises(ValidationError, match="steps : "):
+            mcp_lab.McpLabContent.model_validate(data)
+
+
 def test_local_handshake_lists_the_three_primitives_and_leaves_the_brick(loop):
     session = mcp_session(loop)
     before = brick_state(session)
@@ -833,7 +951,8 @@ def test_lazy_loading_reaches_the_bound_of_calls(loop):
 
 def test_a_second_tool_ends_the_workshop(loop):
     session = mcp_session(loop, (call("local__define_term", term="MCP"), call("local__list_terms")))
-    connect(session)
+    _, _, connected = connect(session)
+    assert connected["status"] == "ok", connected
 
     ask_id, events = exchange(session, lambda: session.mcp_lab_ask("local", "Que veut dire MCP ?"))
 
@@ -841,10 +960,10 @@ def test_a_second_tool_ends_the_workshop(loop):
     assert [(m["outcome"], m["final"]) for m in models] == [
         ("tool_call", False),
         ("tool_call", True),
-    ]
+    ], models
     assert models[1]["tool_call"]["tool"] == "list_terms"
     asked = one(events, "mcp_lab_ask_ended")
-    assert (asked["status"], asked["outcome"], asked["calls"]) == ("limit", "second_tool", 2)
+    assert (asked["status"], asked["outcome"], asked["calls"]) == ("limit", "second_tool", 2), asked
     # Only the first tool went to the server.
     assert [e.step_id for e in events if e.kind == "mcp_lab_call_ended"] == [f"{ask_id}.t1"]
     session.close()

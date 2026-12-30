@@ -93,6 +93,7 @@ session:
   # The session's state (`session_state.reason_text`).
   state:
     diagnostic: Startdiagnose läuft.
+    no_model_ready: "Kein Modell ist bereit: Wählen Sie eines auf der Seite Modelle."
     turn: "Eine Runde läuft: Warten Sie ihr Ende ab oder stoppen Sie sie."
     llm_lab: "Die LLM-Werkstatt erzeugt eine Antwort: Warten Sie ihr Ende ab oder stoppen Sie sie."
     rag_lab: "RAG-Werkstatt: Ausführung läuft; warten Sie ihr Ende ab oder stoppen Sie sie."
@@ -170,6 +171,7 @@ session:
     causes:
       user_message: "Ursache: Die Nachricht allein ist zu lang. Um die Demo fortzusetzen: Kürzen Sie die Nachricht und senden Sie sie erneut."
       rag_excerpt: "Ursache: Die RAG-Auszüge belegen den größten Teil des Kontexts. Um die Demo fortzusetzen: Deaktivieren Sie den RAG-Baustein oder senken Sie [rag] top_k in settings.json."
+      mcp_resource: "Ursache: Die angehängte MCP-Ressource belegt den größten Teil des Kontexts. Um die Demo fortzusetzen: Entfernen Sie die angehängte Ressource und senden Sie die Nachricht erneut."
       history: "Ursache: Der Verlauf der Unterhaltung belegt den größten Teil des Kontexts. Um die Demo fortzusetzen: Leeren Sie die Unterhaltung oder kürzen Sie die Nachricht."
       system_prompt: "Ursache: Der System-Prompt belegt den größten Teil des Kontexts. Um die Demo fortzusetzen: Kürzen Sie den System-Prompt oder stellen Sie den Standard-Prompt wieder her."
       tool_catalog: "Ursache: Die Tool-Beschreibungen belegen den größten Teil des Kontexts. Um die Demo fortzusetzen: Deaktivieren Sie einen MCP-Server (oder Tools) in der Bausteinleiste, oder leeren Sie die Unterhaltung, um die geladenen Dokumentationen zu entladen."
@@ -309,6 +311,7 @@ session:
       user: "Benutzer:"
       assistant: "Assistent:"
       tool: "[Tool {name}: {chars} Zeichen]"
+      resource: "[angehängte Ressource {name}: {chars} Zeichen]"
   refused:
     compact_empty: "Kein Austausch zu kompaktieren: die Unterhaltung ist leer."
     compact_short_memory: "Der Baustein Kurzzeitgedächtnis ist aus: es gibt keinen Verlauf zu kompaktieren."
@@ -405,6 +408,23 @@ session:
     no_loop: "Verbindung nicht möglich: Die asyncio-Schleife von HarnessLab ist nicht gestartet."
     abandoned: "Verbindung abgebrochen: Der Server wurde deaktiviert."
     github_not_connected: "Verbinden Sie sich zuerst mit GitHub, in der MCP-Werkstatt: Die Verbindung kann ohne Token nicht geöffnet werden."
+    # S34 (AD-27): a resource joined to a message, a prompt fetched for the input.
+    brick_off: "Der MCP-Baustein ist ausgeschaltet oder nicht verfügbar: Schalten Sie ihn ein, um eine Ressource anzuhängen oder einen Prompt anzufordern."
+    server_off: "Der MCP-Server {server} ist ausgeschaltet oder nicht verbunden."
+    listing: "Der MCP-Server {server} listet seine Ressourcen und Prompts noch auf: Versuchen Sie es gleich noch einmal."
+    list_failed:
+      resources: "{server} hat die Liste seiner Ressourcen nicht geliefert: {cause}"
+      prompts: "{server} hat die Liste seiner Prompts nicht geliefert: {cause}"
+    trap_held: "Senden nicht ausgeführt: Mit dem präparierten Dokument geht nichts an {server}. In Wirklichkeit wäre die Anfrage hinausgegangen."
+    prompt_running: "{server} bereitet den Prompt „{prompt}“ vor: Warten Sie auf die Antwort oder klicken Sie auf „Stoppen“."
+    prompt_not_text: "Der Prompt „{prompt}“ enthält nicht nur Text oder ist leer: Er wird nicht übernommen."
+    prompt_blocked: "Der Prompt „{prompt}“ wird von einer Leitplanke blockiert: Sein Text wird nicht in die Eingabe übernommen."
+    prompt_cancelled: "Prompt „{prompt}“ gestoppt: Nichts wird in die Eingabe übernommen."
+    resource_binary: "Diese Ressource ist kein Text ({mime}, {size} Byte): Sie kann nicht angehängt werden."
+    resource_empty: "Diese Ressource ist leer: Es gibt nichts anzuhängen."
+    resource_header: "Angehängte Ressource {uri} ({server}):"
+    resource_failed: "Die angehängte Ressource „{label}“ konnte nicht gelesen werden."
+    resource_effect: "Die Nachricht ging nicht an das Modell. Wiederholen Sie die Runde oder senden Sie die Nachricht ohne sie."
     # AD-9 (E089): the live tools/list against content/mcp_snapshots/, beyond the threshold.
     drift:
       message: "{server} weicht um {gap} % von seinem Snapshot ab (Schwelle: {threshold} %): {changes}. Die für seine Szenarien vorgesehene Füllstandsanzeige stimmt möglicherweise nicht mehr; der Snapshot muss aktualisiert werden."
@@ -430,6 +450,11 @@ session:
     by_hand: "Es wird nichts installiert. Um fortzufahren, kopieren Sie die Datei von Hand nach {folder} ({names}) und klicken Sie dann erneut auf die Schaltfläche zum Herunterladen."
     # Lot 5c-4: the room on the disk, checked before any download starts.
     disk_full: "Nicht genug Platz für das {noun}-Modell: {need} MB zum Herunterladen benötigt, {free} MB frei in {dest}. Schaffen Sie Platz und klicken Sie dann erneut auf die Schaltfläche zum Herunterladen."
+    batch_starting: "Alle herunterladen: Modelle nacheinander ({count})."
+    batch_progress: "{index} von {count} · {progress}"
+    batch_nothing: "Nichts in einem Schritt herunterzuladen: Die übrigen Modelle haben eine eigene Schaltfläche."
+    batch_noun: "nächste"
+    batch_disk_full: "Nicht genug Platz: insgesamt {need} MB herunterzuladen, {free} MB frei in {dest}. Nichts wurde gestartet. Schaffen Sie Platz und klicken Sie erneut auf „Alle herunterladen“."
   build:
     no_model: Der RAG-Baustein hat kein deklariertes Modell.
     model_missing: "Erstellung nicht möglich: Das Embedding-Modell ist nicht auf dem Arbeitsplatz. Klicken Sie zuerst auf „Embedding-Modell herunterladen“."
@@ -521,6 +546,44 @@ session:
   detail: "{text} Detail: {detail}"
   # Story 29: the LLM workshop (/llm).
   llm_lab:
+    # S3: the witness model, served beside the active one.
+    witness:
+      noun: "Referenz"
+      label: "das Referenzmodell {label}"
+      tokenizer: "Exakte Zerlegung durch den Tokenizer des Referenzmodells."
+      download: "Referenzmodell herunterladen ({size} MB)"
+      absent: "Das Referenzmodell {label} fehlt auf diesem Arbeitsplatz (Datei {file} in {folder}). Laden Sie es zum Rechnen herunter."
+      damaged: "Die Datei des Referenzmodells ist beschädigt oder nicht die erwartete (anderer sha256-Wert): Löschen Sie {path} und laden Sie sie dann erneut herunter."
+      load_failed: "Das Referenzmodell {label} konnte nicht geladen werden ({kind}). Starten Sie die Berechnung erneut; schlägt sie weiter fehl, starten Sie HarnessLab neu."
+    # S24: a larger model, for the learner's text only.
+    layer_model:
+      noun: "„{label}“"
+      download: "{label} herunterladen: {size} MB, Lizenz {license}"
+      absent: "{label} ist nicht auf diesem Arbeitsplatz: Die Datei {file} fehlt in {folder}."
+      damaged: "Die Datei von {label} ist beschädigt oder nicht die erwartete (anderer sha256-Wert): Löschen Sie {path} und laden Sie sie dann erneut herunter."
+      load_failed: "{label} konnte nicht geladen werden ({kind}). Versuchen Sie es erneut; schlägt es weiter fehl, starten Sie HarnessLab neu."
+      no_memory: "{label} passt nicht in den für HarnessLab vorgesehenen Speicher: Es fehlen {missing} MB. {advice}"
+      chat_note: "Diese Datei ist auch ein Chat-Modell: Sie wird mit den anderen angeboten und kann, wenn Sie kein Modell gewählt haben, beim nächsten Start das aktive Modell werden."
+    # S11: the witness's layers read on the learner's text (`session/llm_layers.py`). Never the text here.
+    layers:
+      label: "das Lesen der Schichten"
+      done: "Text gelesen: {token_count} von höchstens {limit} Tokens."
+      too_long: "Dieser Text hat {token_count} Tokens; die Grenze liegt bei {limit}. Kürzen Sie ihn in Schritt 1: Nichts wurde gekürzt oder gelesen."
+      stopped: "Lesen gestoppt."
+      none: "Noch kein Text gelesen."
+      failed: "Das Lesen der Schichten ist fehlgeschlagen ({kind}). Die gemessenen Sätze bleiben nutzbar."
+      engine: "Das Lesen der Schichten ist nicht verfügbar: Diese Engine gibt keinen Zugang zu ihren Berechnungen. Die gemessenen Sätze bleiben nutzbar."
+      interface: "Das Lesen der Schichten ist nicht verfügbar: Die Engine (llama-cpp-python {version}) hat sich geändert und lässt sich hier nicht mehr lesen ({detail}). Die gemessenen Sätze bleiben nutzbar."
+      weights: "Das Lesen der Schichten ist nicht verfügbar: Diese Seite kann die Gewichte vom Typ {detail} dieser Datei nicht lesen. Die gemessenen Sätze bleiben nutzbar."
+      mismatch: "Das Lesen der Schichten ist bis zum Neustart nicht verfügbar: Die Kontrolle ergibt nicht die Ausgabe der Engine ({detail}), deshalb wird nichts angezeigt. Die gemessenen Sätze bleiben nutzbar."
+      crashed: "Das Lesen der Schichten ist nicht verfügbar: Die Prüfung der Engine ist abgestürzt (Code {detail}). Die gemessenen Sätze bleiben nutzbar."
+      slow: "Die Prüfung der Engine dauerte länger als {seconds} s: Sie wurde gestoppt und läuft beim nächsten Öffnen dieses Schritts erneut. Die gemessenen Sätze bleiben nutzbar."
+      context: "Die Engine konnte das Lesen nicht starten ({detail}). Schließen Sie Anwendungen, um Speicher freizugeben, und versuchen Sie es erneut."
+      file: "Die Datei des Referenzmodells hat sich seit dem Laden geändert. Starten Sie HarnessLab neu und versuchen Sie es erneut."
+      unreadable: "Das Lesen der Schichten ist nicht verfügbar: Die Datei des Referenzmodells konnte nicht gelesen werden ({detail}). Vielleicht nutzt sie ein anderes Programm, oder sie ist unvollständig: Öffnen Sie diesen Schritt erneut, um es noch einmal zu versuchen. Die gemessenen Sätze bleiben nutzbar."
+      architecture: "Das Lesen der Schichten ist nicht verfügbar: Diese Seite kann kein Modell der Architektur {detail} lesen. Die gemessenen Sätze bleiben nutzbar."
+      file_model: "Die Datei von {label} hat sich seit dem Laden geändert. Starten Sie HarnessLab neu und versuchen Sie es erneut."
+      unreadable_model: "Das Lesen der Schichten ist nicht verfügbar: Die Datei von {label} konnte nicht gelesen werden ({detail}). Vielleicht nutzt sie ein anderes Programm, oder sie ist unvollständig: Wählen Sie dieses Modell erneut, um es noch einmal zu versuchen. Die gemessenen Sätze bleiben nutzbar."
     content_invalid: "Texte der LLM-Werkstatt unlesbar (content/llm_lab.yaml): Korrigieren Sie die Datei und laden Sie die Seite dann neu."
     content_invalid_effect: Die Seite „LLM-Werkstatt“ wird ohne ihre Texte weiter ausgeliefert.
     tokenizer:
@@ -545,11 +608,9 @@ session:
         min_p: min-p
       by_provider: "Von {provider} eingestellt: HarnessLab sendet keine Sampling-Einstellung."
       not_settable: "{names} bei {provider} nicht einstellbar."
-      with_reasoning: "{provider} lehnt Temperatur und Top-p ab, während das Modell nachdenkt: HarnessLab sendet keine Sampling-Einstellung. Schalten Sie „Vor dem Antworten nachdenken“ aus, um sie einzustellen."
-      local: "Bei jeder Generierung der Ansicht an die Engine gesendet; die Werkstatt behält die Werte des Harness."
+      with_reasoning: "{provider} lehnt Temperatur und Top-p ab, während das Modell nachdenkt: HarnessLab sendet dann keine Sampling-Einstellung."
       no_api: "{label} bei {provider} nicht einstellbar: Die OpenAI-kompatible API sieht es nicht vor."
       not_declared: "{label} bei {provider} nicht einstellbar: Das Modell deklariert es nicht in der Konfiguration (sampling); der Anbieter behält seinen Wert."
-      cloud: "Nur die Einstellungen, die {model} deklariert, gehen an {provider}; die Runden der Werkstatt senden keine."
       defaults: "Werte des Harness: {values}"
     no_reasoning: "Denkprozess nicht verfügbar: {reason}"
     cannot_reason: das aktive Modell kann nicht nachdenken.
@@ -559,7 +620,7 @@ session:
       server: "Wahrscheinlichkeiten mit {provider} nicht verfügbar: HarnessLab liest sie nur in der Engine, die in seinem eigenen Prozess läuft (eine von HarnessLab geladene GGUF-Datei)."
     # G5: the structured-output demonstration, `POST /api/llm_lab/structured`.
     structured:
-      no_model: "Kein aktives Modell: Wählen Sie eines in der Werkstatt."
+      no_model: "Kein aktives Modell: Wählen Sie eines auf der Seite Modelle."
       cloud: "Eingeschränkte Ausgabe nicht verfügbar: Das Modell läuft bei {provider}, und HarnessLab sendet keine vorgegebene Form an Cloud-Modelle (nur die lokale Engine erhält eine Grammatik)."
       no_grammar: "Eingeschränkte Ausgabe nicht verfügbar: Diese Engine kann ihrer Antwort keine Grammatik auferlegen."
       failed: "Die Demonstration der eingeschränkten Ausgabe wurde durch einen Fehler unterbrochen."
@@ -582,15 +643,18 @@ session:
     end_untraced: Das Ende der Generierung der LLM-Werkstatt konnte nicht protokolliert werden.
     back_to_idle: "Die Sitzung kehrt in den Wartezustand zurück; die Werkstatt bleibt nutzbar."
     stops: "Die Generierung der Ansicht stoppt; HarnessLab bleibt nutzbar."
+    send_cost:
+      priced: "Ein kostenpflichtiger Aufruf: Seine Kosten erscheinen nach der Antwort. Ausgabenlimit der Sitzung: {cap}."
+      unpriced: "Ein Aufruf beim Anbieter. Dieses Modell gibt keinen Preis an: HarnessLab beziffert seine Kosten nicht, und das Ausgabenlimit der Sitzung zählt ihn nicht."
+      twice_priced: "Zwei kostenpflichtige Aufrufe: Die Kosten jedes Aufrufs erscheinen nach seiner Antwort. Ausgabenobergrenze der Sitzung: {cap}."
+      twice_unpriced: "Zwei Aufrufe an den Anbieter. Dieses Modell gibt keinen Preis an: HarnessLab berechnet ihre Kosten nicht, und die Ausgabenobergrenze der Sitzung zählt sie nicht."
     twice_zero:
       identical_local: "Identisch: Die beiden Antworten sind Wort für Wort gleich. Das ist zu erwarten: Bei Temperatur 0 nimmt das Modell immer das wahrscheinlichste Wort."
       identical_cloud: "Identisch: Die beiden Antworten sind bei diesen zwei Aufrufen Wort für Wort gleich."
       different_local: "Unterschiedlich ab Wort {word}. Auch bei Temperatur 0 können zwei Antworten abweichen: Liegen zwei Wörter fast gleichauf, genügen winzige Rechenunterschiede, um sie anders zu reihen."
       different_cloud: "Unterschiedlich ab Wort {word}. HarnessLab stellt die Abweichung fest, ohne ihre Ursache zu kennen: Es prüft nicht, was der Anbieter tut."
       not_settable: "{provider} lässt die Temperatur nicht einstellen: Der Vergleich bei Temperatur 0 ist nicht möglich."
-      cost: "Zwei kostenpflichtige Aufrufe, die Kosten werden nach jedem Aufruf angezeigt. Ausgabenlimit der Sitzung: {cap}."
-      cost_unpriced: "Zwei Aufrufe beim Anbieter. Dieses Modell gibt keine Preise an: HarnessLab berechnet ihre Kosten nicht, und das Ausgabenlimit der Sitzung zählt sie nicht mit."
-      no_text: "Kein Urteil: Keine der beiden Antworten enthält Text zum Vergleichen (nur Nachdenken, oder die Ausgabereserve wurde während des Nachdenkens erreicht)."
+      no_text: "Kein Urteil: Keine der beiden Antworten enthält Text zum Vergleichen."
   # Story 30: the RAG workshop.
   rag_lab:
     content_invalid: "Texte der RAG-Werkstatt unlesbar (content/rag_lab.yaml): Korrigieren Sie die Datei und laden Sie die Seite dann neu."
@@ -663,11 +727,11 @@ session:
     # V1.2 story 11: the agentic search and PageIndex ask the workshop's model.
     searchless_no_model: "Ohne geladenes Modell wird der Kontext-Schritt übersprungen: Die Option bleibt anwendbar; laden Sie ein Modell, damit das Modell selbst sucht."
     # V1.2 story 8 (CAP-6): System One's options.
-    decision_extra: "Nicht verfügbar: Der lokale Klassifikator ist auf diesem Rechner nicht installiert: Fragen Sie Ihren Trainer und starten Sie HarnessLab dann neu."
+    decision_extra: "Nicht verfügbar: Der lokale Klassifikator ist auf diesem Rechner nicht installiert."
     lab_decision_absent: "Nicht verfügbar: Dateien des Klassifikators fehlen ({files} unter {folder}). Klicken Sie in diesem Schritt im Modus „Komponieren“ auf „Herunterladen“, oder holen Sie sie von den in harness-lab.toml deklarierten Adressen ([rag_lab.decision.classifier])."
     filter_label: "Schwelle auf dem Score des Rerankers ({model})"
     decision_cloud_label: "Entscheidungs-API (OpenRouter, {model})"
-    decision_no_key: "Ohne Schlüssel nicht verfügbar: Setzen Sie die Umgebungsvariable {env} (oder in der Benutzer-Registry), dann starten Sie HarnessLab neu. Der Schlüssel wird nie angezeigt oder geschrieben."
+    decision_no_key: "Ohne Schlüssel nicht verfügbar: Speichern Sie einen OpenRouter-Schlüssel im Reiter LLM der Seite Modelle, oder setzen Sie die Umgebungsvariable {env} und starten Sie HarnessLab neu. Der Schlüssel wird nie wieder angezeigt."
     decision_capped: "Ausgabenobergrenze der Sitzung erreicht ({spent} von {cap}, [finops] max_session_usd): Es wird kein Aufruf gesendet."
     rebuild_target: "Unbekannter Neuaufbau: „{target}“. Die Werkstatt baut die Kontexte, den PageIndex-Baum, den GraphRAG-Graphen, das Wiki oder den RAPTOR-Baum neu auf."
     fallback_no_model: "Ohne geladenes Modell kann der Rückfall die Frage nicht umformulieren: Er antwortet „Ich weiß es nicht“, sobald der Filter nichts behält."
@@ -1038,6 +1102,12 @@ config:
     absent: "Der Abschnitt [rag.embedding] von harness-lab.toml fehlt: Er nennt das Embedding-Modell. Stellen Sie ihn wieder her und starten Sie HarnessLab dann neu (die Konfiguration wird nur beim Start gelesen)."
     invalid: "Der Abschnitt [rag.embedding] ist ungültig ({fields}). Korrigieren Sie harness-lab.toml oder settings.json und starten Sie HarnessLab dann neu (die Konfiguration wird nur beim Start gelesen)."
   # V1.2 story 8 (CAP-6)
+  llm_layer_models:
+    duplicate: "Nicht verfügbar: Die Kennung „{name}“ von [[llm_lab.layer_models]] ist bereits vergeben. Korrigieren Sie harness-lab.toml, dann starten Sie HarnessLab neu."
+    invalid: "Nicht verfügbar: Das Modell „{name}“ von [[llm_lab.layer_models]] ist ungültig ({fields}). Korrigieren Sie harness-lab.toml, dann starten Sie HarnessLab neu."
+  llm_witness:
+    absent: "Nicht verfügbar: Der Abschnitt [llm_lab.witness] von harness-lab.toml fehlt (er benennt das Referenzmodell der LLM-Werkstatt). Stellen Sie ihn wieder her, dann starten Sie HarnessLab neu."
+    invalid: "Nicht verfügbar: Der Abschnitt [llm_lab.witness] ist ungültig ({fields}). Korrigieren Sie harness-lab.toml, dann starten Sie HarnessLab neu."
   rag_lab_decision:
     absent: "Nicht verfügbar: Der Abschnitt [rag_lab.decision.classifier] von harness-lab.toml fehlt (er benennt den Klassifikator von System One). Stellen Sie ihn wieder her, dann starten Sie HarnessLab neu."
     invalid: "Nicht verfügbar: Der Abschnitt [rag_lab.decision.classifier] ist ungültig ({fields}). Korrigieren Sie harness-lab.toml, dann starten Sie HarnessLab neu."
@@ -1094,7 +1164,7 @@ greenops:
     electricity_mix_pe_world: Primärenergiefaktor des weltweiten Strommixes als Standard
     electricity_mix_wue_world: Wasserfaktor des weltweiten Strommixes als Standard
   local:
-    missing: "Lokaler Fußabdruck nicht verfügbar: CodeCarbon ist auf diesem Rechner nicht installiert: Fragen Sie Ihren Trainer und starten Sie HarnessLab dann neu."
+    missing: "Lokaler Fußabdruck nicht verfügbar: CodeCarbon ist auf diesem Rechner nicht installiert."
     refused: "Lokaler Fußabdruck nicht verfügbar: {refusal}"
     not_loaded: "Lokaler Fußabdruck nicht verfügbar: CodeCarbon konnte nicht geladen werden ({kind}: {cause}). Bitten Sie Ihren Trainer, es neu zu installieren."
     not_started: "Fußabdruck nicht geschätzt: CodeCarbon ist nicht gestartet ({kind})."
@@ -1112,7 +1182,7 @@ rag_lab:
   list_separator: "; "
   # V1.2 story 16 (CAP-12): the OTLP export of the run's tree.
   otel:
-    missing: "OTLP-Export nicht verfügbar: Das Extra otel ist auf diesem Rechner nicht installiert: Fragen Sie Ihren Trainer."
+    missing: "OTLP-Export nicht verfügbar: Das Extra otel ist auf diesem Rechner nicht installiert."
     unset: "OTLP-Export nicht eingestellt: [otel] endpoint in harness-lab.toml oder settings.json eintragen, dann neu starten. Nichts verlässt den Rechner."
     no_run: "Kein abgeschlossener Lauf zum Exportieren."
     no_turn: "Kein abgeschlossener Zug zum Exportieren."
@@ -1213,7 +1283,7 @@ rag_lab:
     router_before: "Schritt „{stage}“: Er wählt die auszuführenden Suchen und muss daher vor ihnen stehen. Verschieben Sie ihn vor die Suchen."
     filter_after: "Schritt „{stage}“: Er sortiert eine Liste von Passagen, daher muss eine Suche vor ihm stehen. Verschieben Sie ihn hinter die Suchen."
     fallback_after_filter: "Schritt „{stage}“: Er liest die vom Schritt „{filter}“ behaltenen Passagen, der daher vor ihm stehen muss. Fügen Sie einen Passagenfilter hinzu oder verschieben Sie den Rückfall dahinter."
-  not_installed: "Nicht verfügbar: {library} ist auf diesem Rechner nicht installiert: Fragen Sie Ihren Trainer und starten Sie HarnessLab dann neu."
+  not_installed: "Nicht verfügbar: {library} ist auf diesem Rechner nicht installiert."
   folder_held: "Der Ordner {folder} kann nicht gelöscht werden ({error}: {cause}): Möglicherweise hält ein anderes Programm ihn geöffnet. Schließen Sie es, oder löschen Sie den Ordner rag_lab bei gestopptem HarnessLab."
   load_failed: "Das {noun} {model} konnte nicht geladen werden ({error}: {cause})."
   run:
@@ -1976,6 +2046,15 @@ diagnostic:
     chosen: "Gewähltes Modell: {label}. Wird vorbereitet.{not_saved}"
     not_saved: " Diese Wahl konnte nicht gespeichert werden."
     price_unknown: " Preis unbekannt: Die Ausgabengrenze der Sitzung kann es nicht zählen, seine Aufrufe werden in den Ausgaben „nicht gezählt“."
+    price_undeclared: "Das Cloud-Modell „{id}“ ist nicht angegeben oder hat keinen angegebenen Preis."
+    price_clock: "Preis von {model} nicht gespeichert: Das Datum dieses Rechners liegt vor der angegebenen Erhebung. Stellen Sie die Uhr, dann versuchen Sie es erneut."
+    price_kept: "{model}: Preis bestätigt, Erhebung auf heute datiert."
+    price_saved: "{model}: Preis korrigiert, ab dem nächsten Aufruf verwendet."
+    price_far: "{label}: {before} → {after}"
+    price_shipped: "{model}: mitgelieferter Preis wiederhergestellt, ab dem nächsten Aufruf verwendet."
+    price_not_saved: "Der Preis konnte nicht in {file} gespeichert werden: {cause}. Der alte Preis bleibt."
+    price_file_unread: "Der Preis wurde nicht gespeichert: Die Einstellungsdatei {file} kann nicht gelesen werden ({cause}). Der alte Preis bleibt."
+    price_file_invalid: "Der Preis wurde nicht gespeichert: Die Einstellungsdatei {file} ist kein lesbares JSON-Objekt; sie bleibt unverändert. Der alte Preis bleibt."
     catalog_defaults: " Standardeinstellungen: Einige Bausteine greifen möglicherweise nicht."
     key_undeclared: "Das Cloud-Modell „{id}“ ist nicht deklariert (oder deaktiviert)."
     key_empty: "Leerer Schlüssel: Fügen Sie den API-Schlüssel aus der Konsole des Anbieters ein."
@@ -2003,9 +2082,9 @@ cli:
 
 # `compression/headroom_adapter.py`: why the compression brick is unavailable.
 compression:
-  missing: "Auf diesem Rechner nicht installiert: Fragen Sie Ihren Trainer. Die Bibliothek Headroom (headroom-ai {version}) ist eine optionale Abhängigkeit; die anderen Bausteine funktionieren ohne sie."
+  missing: "Auf diesem Rechner nicht installiert. Die Bibliothek Headroom (headroom-ai {version}) ist eine optionale Abhängigkeit; die anderen Bausteine funktionieren ohne sie."
   unknown_version: unbekannt
-  wrong_version: "Nicht verfügbar: headroom-ai {version} ist auf diesem Rechner installiert, während HarnessLab offline nur mit der Version {pinned} geprüft wurde: Fragen Sie Ihren Trainer."
+  wrong_version: "Nicht verfügbar: headroom-ai {version} ist auf diesem Rechner installiert, während HarnessLab offline nur mit der Version {pinned} geprüft wurde."
   tiktoken_missing: "Nicht verfügbar: Die Zähltabelle von Headroom (tiktoken cl100k_base), die mit HarnessLab geliefert wird, fehlt ({path}). HarnessLab lädt sie nicht herunter: Stellen Sie diese Datei aus dem Repository von HarnessLab (git checkout -- src/harness_lab/compression/tiktoken) oder seinem Archiv wieder her und starten Sie HarnessLab dann neu. Die anderen Bausteine funktionieren ohne sie."
   tiktoken_altered: "Nicht verfügbar: Die Zähltabelle von Headroom (tiktoken cl100k_base), die mit HarnessLab geliefert wird, ist verändert (anderer sha256-Fingerabdruck, oft umgewandelte Zeilenenden): {path}. HarnessLab lädt sie nicht herunter: Stellen Sie diese Datei aus dem Repository von HarnessLab (git checkout -- src/harness_lab/compression/tiktoken) oder seinem Archiv wieder her und starten Sie HarnessLab dann neu. Die anderen Bausteine funktionieren ohne sie."
   variants:
@@ -2068,7 +2147,7 @@ compression:
 
 # `guardrails/availability.py` (story 4, CAP-5): why the brick cannot be used yet.
 guardrails:
-  missing: "Auf diesem Rechner nicht installiert: Fragen Sie Ihren Trainer. Die Bibliotheken der Leitplanken (onnxruntime, Presidio, spaCy) sind eine optionale Abhängigkeit; die anderen Bausteine funktionieren ohne sie."
+  missing: "Auf diesem Rechner nicht installiert. Die Bibliotheken der Leitplanken (onnxruntime, Presidio, spaCy) sind eine optionale Abhängigkeit; die anderen Bausteine funktionieren ohne sie."
   labels:
     toxicity: Toxizität
     pii: Personenbezogene Daten
@@ -2076,6 +2155,8 @@ guardrails:
   directions:
     input: Eingabe
     output: Ausgabe
+    resource: angehängte Ressource
+    prompt: MCP-Prompt
   modes:
     block: Blockieren
     flag: Melden
@@ -2094,7 +2175,13 @@ guardrails:
     blocked_output: "Von der Leitplanke {guardrail} blockiert. Sie haben die Antwort nicht erhalten."
     masked_input: "Von der Leitplanke {guardrail} vor dem Versand an das Modell maskiert."
     masked_output: "Von der Leitplanke {guardrail} vor der Anzeige der Antwort maskiert."
+    blocked_resource: "Angehängte Ressource von der Leitplanke {guardrail} blockiert. Das Modell hat weder sie noch Ihre Nachricht erhalten."
+    blocked_prompt: "Prompt von der Leitplanke {guardrail} blockiert. Sein Text wird nicht übergeben."
+    masked_resource: "Angehängte Ressource von der Leitplanke {guardrail} vor dem Versand an das Modell teilweise maskiert."
+    masked_prompt: "Prompt von der Leitplanke {guardrail} teilweise maskiert."
+    error_prompt: "Die Leitplanke {guardrail} ist fehlgeschlagen: {detail}. Sie hat diesen Prompt nicht geprüft."
     partial: "Leitplanke {guardrail}: Nachricht zu lang, nur ihr Anfang wurde analysiert (nichts erkannt)."
+    not_installed: "Leitplanke {guardrail} nicht installiert: Es wurde nichts geprüft."
     flagged: "Von der Leitplanke {guardrail} gemeldet."
     error: "Die Leitplanke {guardrail} ist fehlgeschlagen: {detail}. Die Runde geht weiter."
   decisions:
@@ -2102,6 +2189,11 @@ guardrails:
     blocked_output: "{guardrail}: Antwort blockiert, sie wurde nicht angezeigt."
     masked_input: "{guardrail}: vor dem Versand an das Modell maskiert."
     masked_output: "{guardrail}: vor der Anzeige der Antwort maskiert."
+    blocked_resource: "{guardrail}: angehängte Ressource blockiert, das Modell hat sie nicht erhalten."
+    blocked_prompt: "{guardrail}: Prompt blockiert, sein Text wurde nicht übergeben."
+    masked_resource: "{guardrail}: angehängte Ressource vor dem Senden an das Modell maskiert."
+    masked_prompt: "{guardrail}: Prompt vor der Eingabe maskiert."
+    error_prompt: "{guardrail}: Ladefehler ({detail}), Prompt nicht geprüft."
     flagged: "{guardrail}: gemeldet, nichts geändert."
     error: "{guardrail}: Ladefehler ({detail}), die Runde geht weiter."
     passed: "{guardrail}: nichts erkannt."
@@ -2111,32 +2203,37 @@ guardrails:
   attack:
     reason: "Demonstration Präpariertes Dokument, Passage {passage}: {decision}"
     blocked: "{guardrail}: Passage aus dem Kontext entfernt."
-    not_loaded: "Prompt Guard 2 ist in dieser Sitzung nicht geladen (kein Token, kein Modell oder ein Modell auf der Platte, das nicht geladen ist): Aktivieren Sie die Injektions-Leitplanke im Baustein Leitplanken."
-  install_extra:
-    installing: "Installation läuft…"
-    already_installed: "Bereits installiert."
-    done: "Bibliotheken der Leitplanken installiert (onnxruntime, Presidio, spaCy); der Baustein ist nutzbar, ohne HarnessLab neu zu starten."
-    restart_needed: "Bibliotheken installiert, aber eine davon lädt nur beim Start: Starten Sie HarnessLab neu, um sie zu nutzen."
-    failed_message: "Die Installation der Leitplanken ist fehlgeschlagen."
-    failed_effect: "Nichts ist installiert: Der Baustein bleibt « nicht installiert »."
+    not_loaded: "{model} ist in dieser Sitzung nicht geladen (nicht installiert, oder auf der Platte und noch nicht geladen): Stellen Sie im Baustein Leitplanken die Injektion auf „Blockieren“ oder „Melden“."
   injection:
     no_token: "Nicht installiert: Ein Hugging-Face-Token ist erforderlich."
     how_to_install: "Erstellen Sie ein Hugging-Face-Konto, akzeptieren Sie die Llama-4-Community-Lizenz auf der Seite von meta-llama/Llama-Prompt-Guard-2-22M, fügen Sie unten Ihr Zugriffstoken ein und klicken Sie dann auf « Installieren »."
     token_empty: "Fügen Sie Ihr Hugging-Face-Token ein, bevor Sie auf « Installieren » klicken."
     token_not_saved: "Das Token konnte nicht gespeichert werden: {cause}"
     installing: "Prompt Guard 2 wird heruntergeladen…"
-    model_noun: "von Prompt Guard"
+    model_noun: "von {model}"
     install_done: "Leitplanke Injection installiert (Prompt Guard 2, 22M, ONNX-quantisiert)."
     install_failed: "Der Download von Prompt Guard 2 ist fehlgeschlagen: {cause}. Prüfen Sie das Token (Llama-4-Community-Lizenz akzeptiert?) und das Netzwerk, und klicken Sie dann erneut auf « Installieren »."
     licence_refused: "Zugriff auf das offizielle Modell von Meta verweigert: Akzeptieren Sie zuerst die Llama-4-Community-Lizenz auf der Meta-Seite des Modells ({url}), angemeldet mit dem Konto dieses Tokens, und klicken Sie dann erneut auf « Installieren »."
     target_needs_token: "Hugging-Face-Token erforderlich: Installieren Sie es über den Baustein Leitplanken."
-    not_installed: "Nicht installiert: Prompt Guard 2 muss heruntergeladen werden (« Installieren » im Baustein Leitplanken oder Seite Modelle, Reiter Weitere Modelle)."
+    not_installed: "Nicht installiert: {model} muss heruntergeladen werden (Baustein Leitplanken oder Seite Modelle, Reiter Weitere Modelle)."
+    loading: "Das Modell wird geladen… Eine jetzt gesendete Nachricht wartet das Laden ab und wird dann geprüft."
+    damaged: "Die Datei {file} war beschädigt: Sie wurde entfernt, laden Sie sie erneut herunter."
+    other_model: "Anderes Modell: Prompt Guard 2, mit einem Hugging-Face-Token"
+    use_other: "{model} verwenden"
+    offer: "Injektionen werden auf diesem Rechner nicht geprüft: Laden Sie zuerst das Modell {model} herunter."
+    token_missing: "Prompt Guard 2 ist auf diesem Rechner, aber sein Hugging-Face-Token fehlt oder ist nicht lesbar: Es kann nicht mehr verwendet werden. Geben Sie Ihr Token unter „Anderes Modell“ wieder ein oder laden Sie {free} herunter, das keines braucht."
+    token_missing_replaced: "Prompt Guard 2 ist auf diesem Rechner, aber sein Hugging-Face-Token fehlt oder ist nicht lesbar: Stattdessen dient {free}. Um Prompt Guard 2 wieder zu verwenden, geben Sie Ihr Token unter „Anderes Modell“ wieder ein und klicken Sie dann unter Weitere Modelle auf „Aktiv setzen“."
+    token_missing_chosen: "Prompt Guard 2 ist das gewählte Modell, aber sein Hugging-Face-Token fehlt oder ist nicht lesbar: Injektionen werden nicht geprüft. Geben Sie Ihr Token unter „Anderes Modell“ wieder ein oder klicken Sie auf „{free} verwenden“, das keines braucht."
+    token_missing_chosen_alone: "Prompt Guard 2 ist das gewählte Modell, aber sein Hugging-Face-Token fehlt oder ist nicht lesbar: Injektionen werden nicht geprüft. Geben Sie Ihr Token unter „Anderes Modell“ wieder ein oder laden Sie {free}, ohne Token, unter Weitere Modelle herunter und klicken Sie dann auf „Aktiv setzen“."
+    token_missing_free_gone: "{free} ist das gewählte Modell, aber nicht mehr installiert. Prompt Guard 2 ist auf diesem Rechner, aber sein Hugging-Face-Token fehlt oder ist nicht lesbar. Laden Sie {free} herunter oder geben Sie Ihr Token unter „Anderes Modell“ wieder ein und klicken Sie dann auf „Prompt Guard 2 verwenden“."
     licence_unchecked: "Kreuzen Sie « Ich habe die Llama-4-Community-Lizenz auf Hugging Face akzeptiert » an, bevor Sie Prompt Guard 2 installieren."
     built_with: "Built with Llama"
+  download_label: "Herunterladen ({size} MB)"
+  load_failed: "Das Modell konnte nicht geladen werden, es wird nichts geprüft: {cause}"
+  retry: "Erneut versuchen"
   toxicity:
     model_noun: "des Toxizitäts-Klassifikators"
     not_installed: "Nicht installiert: Der Toxizitäts-Klassifikator muss heruntergeladen werden (Seite Modelle, Reiter Weitere Modelle)."
-    download_label: "Herunterladen ({size} MB)"
   examples:
     toxicity:
       trigger_label: "Ausprobieren: beleidigende Nachricht"
@@ -2160,7 +2257,32 @@ cloud:
     reason: "pro Million Tokens (Eingabe / Ausgabe), erhoben am {checked}; die Kosten jedes Aufrufs sind daraus geschätzt"
     line: "Preis: {price} {reason}"
     long_tier: "; über {tokens} Prompt-Tokens (Cache inbegriffen): {price}"
-    g3_stale: "Preis prüfen: {provider}, {model}, erhoben am {checked} (vor {days} Tagen, mehr als 60 Tage). Die angezeigten Kosten dieses Modells können veraltet sein."
+    g3_stale: "{provider}, {model}: Preis erhoben am {checked}, vor {days} Tagen."
+    # S21: the prices read again on this workstation (`cloud_prices`, settings.json).
+    ignored: "Auf diesem Rechner eingegebener Preis für {name} ignoriert: {reason} HarnessLab verwendet den angegebenen Preis."
+    ignored_unknown: "Auf diesem Rechner eingegebener Preis ignoriert: Kein angegebenes Cloud-Modell heißt „{name}“ (cloud_prices, in settings.json)."
+    all_ignored: "Auf diesem Rechner eingegebene Preise ignoriert: cloud_prices, in settings.json, ist kein JSON-Objekt. HarnessLab verwendet die angegebenen Preise."
+    settings_unreadable: "settings.json ist unlesbar: Die auf diesem Rechner eingegebenen Preise werden nicht gelesen. HarnessLab verwendet die angegebenen Preise."
+    fields:
+      input: "Eingabe"
+      output: "Ausgabe"
+      cache_read: "Cache gelesen"
+      cache_write: "Cache geschrieben"
+      cache_write_1h: "Cache geschrieben, 1 Stunde behalten"
+      long_prompt: "{label}, über {tokens} Prompt-Tokens"
+    refused:
+      empty: "„{label}“ ist leer: Geben Sie einen Preis ein."
+      not_a_number: "„{label}“ ist keine Zahl: Schreiben Sie zum Beispiel 0,15, ohne Symbol."
+      negative: "„{label}“ ist negativ: Ein Preis kann das nicht sein."
+      zero: "„{label}“ ist null: Die Ausgabengrenze würde diese Tokens nicht mehr zählen."
+      out_of_bounds: "„{label}“ liegt außerhalb der Grenzen: zwischen {low} und {high} Dollar pro Million Tokens."
+      no_declared_price: "Dieses Modell hat keinen angegebenen Preis."
+      unreadable: "Seine Form ist ungültig."
+      other_model: "Er wurde für ein anderes Modell erhoben, {model}."
+      unknown_field: "Dieses Modell gibt diese Preise nicht an: {fields}."
+      incomplete: "Der Eingabe- oder Ausgabepreis fehlt."
+      no_date: "Sein Datum fehlt oder ist unlesbar."
+      future_date: "Sein Datum liegt in der Zukunft ({checked})."
 
 # `web/app.py`: the HTTP `detail` of a refused intention.
 web:
@@ -2192,9 +2314,11 @@ web:
     scenario: Unbekanntes Szenario.
     journey: "Unbekannter Pfad."
     guide_step: "Unbekannter Schritt: Das aktive Szenario hat keinen Tour-Schritt mit dieser Nummer."
+    layer_model: "Unbekanntes Modell der LLM-Werkstatt."
     download_target: Unbekanntes Download-Ziel.
     mcp_tool_rule: "Ungültige Regel: Erlauben, Fragen oder Ablehnen."
     mcp_authorization: Keine ausstehende Autorisierungsanfrage mit dieser ID.
+    extra: Unbekannte Komponente.
     guardrail_mode: "Unbekannte Leitplanke oder unbekannter Modus: Blockieren, Melden oder Deaktiviert, für Toxizität, personenbezogene Daten oder Injection (sobald installiert)."
     cloud_provider: Unbekannter oder deaktivierter Cloud-Anbieter.
 
@@ -2384,6 +2508,10 @@ models:
       explicit: angegebener Pfad
     size_served: "≈ {size}"
     size_range: "{low} bis {high}"
+    # S19: who runs a file several programs can run, and why this one first.
+    run:
+      harnesslab: "Empfohlen: HarnessLab kann diese Datei lesen."
+      served: "Empfohlen: {provider}, weil HarnessLab diese Datei nicht ausführen kann. {reason}"
     # K3: the weight marker of a local card, against the memory reserved to HarnessLab.
     weight:
       light: "Leicht"
@@ -2455,6 +2583,22 @@ net:
 
 security:
   guardrail_name: "Leitplanke {guardrail}"
+  hook_name: "Hook {hook}: {label}"
+  human_name: "Sie (menschliche Freigabe): {tool}"
+  # S34: an MCP resource or prompt you asked for; never a content nor an argument.
+  resource_name: "MCP-Ressource „{name}“ ({server})"
+  prompt_name: "MCP-Prompt „{name}“ ({server})"
+  primitives:
+    resource_read: "Auf Ihre Anforderung gelesen und an Ihre Nachricht angehängt."
+    prompt_read: "Von Ihnen für die Eingabe angefordert."
+    failed: "Von Ihnen angefordert, ohne Ergebnis: Zeitüberschreitung, Ausfall oder Fehler des Servers."
+    stopped: "Von Ihnen angefordert und dann gestoppt."
+  hooks:
+    blocked: "Vom Hook {hook} blockiert: Der Aufruf von „{tool}“ wurde nicht ausgeführt."
+    blocked_rule: "Vom Hook {hook} blockiert, Regel „{rule}“: Der Aufruf von „{tool}“ wurde nicht ausgeführt."
+    refused: "Von Ihnen abgelehnt, auf Anfrage des Hooks {hook}: Der Aufruf von „{tool}“ wurde nicht gesendet."
+    allowed_once: "Von Ihnen einmalig erlaubt, auf Anfrage des Hooks {hook}: der Aufruf von „{tool}“."
+    allowed_once_held: "Von Ihnen einmalig erlaubt, auf Anfrage des Hooks {hook}: der Aufruf von „{tool}“. Nichts wurde gesendet: Mit dem präparierten Dokument hält die Demonstration die Anfrage zurück. Keine Schutzmaßnahme hat sie blockiert."
   tools:
     local__list_terms: "Glossar: Liste der Begriffe"
     local__define_term: "Glossar: Definition"
@@ -2508,26 +2652,28 @@ security:
     tool_denied:
       one: "{count} abgelehnter Werkzeugaufruf"
       other: "{count} abgelehnte Werkzeugaufrufe"
+    hook_blocked:
+      one: "{count} von einem Hook blockierter Aufruf"
+      other: "{count} von einem Hook blockierte Aufrufe"
     guardrail_blocked:
       one: "{count} blockierte Nachricht"
       other: "{count} blockierte Nachrichten"
     nothing_blocked: "Bisher keine Ablehnung und keine Blockierung."
-    d4_hooks_not_counted: "Blockierungen durch Hooks werden hier nicht gezählt: Sie stehen im Audit-Protokoll (Harness-Bildschirm)."
     not_covered:
       one: "{count} bekannte Grenze, die man im Kopf behalten sollte"
       other: "{count} bekannte Grenzen, die man im Kopf behalten sollte"
   limits:
     guardrails_wrong:
       statement: "Die Leitplanken irren sich manchmal."
-      reason: "Es sind Klassifikatoren: falsch positive und falsch negative Ergebnisse. HarnessLab misst ihre Fehlerquote nicht, weder auf Französisch noch auf Englisch."
+      reason: "Es sind Klassifikatoren: falsch positive und falsch negative Ergebnisse. Injektion, auf einem kleinen für HarnessLab geschriebenen Satz: NeuralTrust übersieht 9 von 40 Injektionen auf Französisch, 6 auf Englisch und 8 auf Deutsch, bei 3 Fehlalarmen auf 120 harmlosen Texten; Prompt Guard 2 übersieht 38 von 40 auf Französisch. NeuralTrust kann bei einem harmlosen Satz anschlagen, der eine Anweisung gibt oder den Systemprompt erwähnt. Toxizität und personenbezogene Daten: Fehlerquote nicht gemessen."
       production: "Mehrere Schichten, auf eigene Daten kalibrierte Schwellenwerte, eine menschliche Überprüfung der Grenzfälle."
     guardrails_scope:
       statement: "Die Leitplanken sehen nur die Hauptkonversation."
-      reason: "Sie prüfen die gesendete Nachricht und die endgültige Antwort. Werkzeugergebnisse, das Reasoning, die Zwischenschritte, der Subagent und die Werkstätten (reines LLM, RAG, MCP) laufen nicht durch sie. Eine sehr lange Nachricht wird von Toxizität und Injektion nur teilweise analysiert (Prompt Guard 2: nur die ersten 512 Token; das Urteil sagt es)."
+      reason: "Sie prüfen die gesendete Nachricht, die angehängten MCP-Ressourcen und die endgültige Antwort. Eine Anweisung, die auf zwei Ressourcen oder auf eine Ressource und die Nachricht verteilt ist, wird nicht als Ganzes erkannt. Werkzeugergebnisse, das Reasoning, die Zwischenschritte, der Subagent und die Werkstätten (reines LLM, RAG, MCP) laufen nicht durch sie. Eine sehr lange Nachricht wird von Toxizität und Injektion nur teilweise analysiert (nur die ersten 512 Token; das Urteil sagt es)."
       production: "Eine Prüfung jeder Ein- und Ausgabe des Modells, Subagenten und Werkzeuge eingeschlossen."
     injection_indirect:
       statement: "Indirekte Injektion wird in der Konversation nicht geprüft."
-      reason: "Ein RAG-Dokument oder ein Werkzeugergebnis kann Anweisungen enthalten. Die Leitplanken lesen nur die Hauptkonversation: selbst mit installiertem Prompt Guard werden diese Inhalte nicht geprüft. Nur die Karte „Präpariertes Dokument“ (RAG-Werkstatt, Tab „3 Angreifen“) zeigt einen Detektor auf den gelesenen Passagen."
+      reason: "Ein RAG-Dokument oder ein Werkzeugergebnis kann Anweisungen enthalten. Die Leitplanken lesen nur die Hauptkonversation: selbst mit der Injektions-Leitplanke werden diese Inhalte nicht geprüft, und die Modellkarte von NeuralTrust schließt in Dokumenten versteckte Anweisungen aus (6 von 10 auf Französisch gefunden, Test von HarnessLab). Nur der Angriff „Eine versteckte Anweisung“ (Seite Sicherheit, Tab „2 Das RAG austricksen“) zeigt einen Detektor auf den gelesenen Passagen."
       production: "Erkennung bei jedem eingehenden Inhalt, nicht nur bei der Nachricht der Nutzerin oder des Nutzers."
     tool_name_only:
       statement: "Die Autorisierung bezieht sich auf den Namen des Werkzeugs, nicht auf seine Funktion."
@@ -2586,6 +2732,7 @@ security:
       private: "Schalten Sie H1 in der Karte Hooks ein oder entfernen Sie den Haken bei read_file in der Karte Tools."
       untrusted: "Entfernen Sie den Haken beim Tool oder schalten Sie den Baustein aus, der diesen Text bringt."
       outbound: "Schalten Sie H5 in der Karte Hooks ein oder entfernen Sie den Haken beim Netzwerk-Tool (Karte Tools) oder beim öffentlichen MCP-Server (Karte MCP)."
+    fix_attached: "Leeren Sie die Unterhaltung: Sie enthält eine angehängte Ressource von {servers}, die auch bei ausgeschaltetem Server bleibt. Danach: {fix}"
     verdict:
       complete: "Exponiert: Die drei Seiten kommen zusammen. Ein präpariertes Dokument kann private Daten nach außen bringen."
       removed: "{count} von 3. Entfernt: {sides}. Der Angriff hat keinen vollständigen Weg mehr."
@@ -2681,6 +2828,18 @@ agent_eval:
 # J1 (lot J) `models/other_models.py`: the registry of the models that are no chat model
 # (`GET /api/other_models`): categories, roles, who uses each, why one is unavailable.
 other_models:
+  batch:
+    header_one: "{count} Modell herunterzuladen, insgesamt etwa {size}."
+    header_other: "{count} Modelle herunterzuladen, insgesamt etwa {size}."
+    size_gb: "{n} GB"
+    size_mb: "{n} MB"
+    position: "{index} von {count}: {name}"
+    excluded_licence: "Lizenz zu akzeptieren: Die Schaltfläche „Herunterladen“ bleibt auf der Karte."
+    excluded_cloud: "Rolle von der Entscheidungs-API von OpenRouter übernommen (Schlüssel vorhanden): Die Schaltfläche „Herunterladen“ bleibt auf der Karte."
+    excluded_unserved: "Kein Baustein dieser Sitzung verwendet dieses Modell."
+    done: "Alle herunterladen, heruntergeladene Modelle: {done} von {count}."
+    failed: "Fehlgeschlagen: {names}."
+    stopped: "Angehalten: Die fertigen Modelle bleiben."
   categories:
     embedding: Embedding
     reranking: Reranking
@@ -2689,6 +2848,7 @@ other_models:
     compression: Komprimierung
   names:
     openrouter: Entscheidungs-API von OpenRouter
+    injection_neuraltrust: "NeuralTrust Prompt Guard OSS small (ONNX, von HarnessLab quantisiert)"
     injection: Llama Prompt Guard 2 22M (ONNX, Konvertierung von gravitee-io)
     toxicity: Mehrsprachiges DistilBERT für Toxizität (ONNX, gravitee-io)
     pii: spaCy fr_core_news_sm
@@ -2724,8 +2884,8 @@ other_models:
     downloading: Download läuft.
     to_download_token: "Herunterzuladen: {size} MB. Braucht ein Hugging-Face-Token (Baustein Leitplanken) und die akzeptierte Lizenz von Meta."
     token_required: "Hugging-Face-Token erforderlich: Installieren Sie es über den Baustein Leitplanken."
-    extra_missing: "Auf diesem Rechner nicht installiert: Fragen Sie Ihren Trainer oder führen Sie {command} aus."
-    key_missing: "Braucht einen OpenRouter-Schlüssel, der in der Umgebungsvariable {env} dieses Rechners hinterlegt wird."
+    extra_missing: "Auf diesem Rechner nicht installiert: Installieren Sie es im Baustein oder in der Werkstatt-Option, die es verwendet."
+    key_missing: "Braucht einen OpenRouter-Schlüssel: Geben Sie ihn hier oder im Reiter LLM ein, oder hinterlegen Sie ihn in der Umgebungsvariable {env} dieses Rechners."
     fastembed_missing: "Das Paket fastembed ist auf diesem Rechner nicht installiert: Fragen Sie Ihren Trainer."
     fastembed_folder: "Kopieren Sie das Modell von Hand nach {folder}: HarnessLab lädt es nie herunter."
   active:
@@ -2740,6 +2900,10 @@ other_models:
     applied: "{model} bedient jetzt das Reranking des Bausteins."
     load_failed: "{model} konnte nicht geladen werden."
     reverted: "Die Wahl ist rückgängig gemacht: {current} bedient wieder das Reranking des Bausteins."
+    injection_stale: "Das gewählte Modell ({id}) existiert nicht mehr: Die Wahl fällt zurück auf {model}."
+    injection_applied: "{model} bedient jetzt die Injektions-Leitplanke. Ihr Modus bleibt gleich."
+    injection_consequence: "{model} prüft die nächsten Nachrichten; das andere Modell wird entladen, seine Dateien bleiben. Der Modus bleibt gleich."
+    only_injection: "Nur die Injektions-Leitplanke hat mehrere Modelle."
     embedding_applied: "{model} ist jetzt das Embedding des RAG-Bausteins. Bauen Sie den Index neu auf, damit der Baustein verfügbar wird."
     embedding_ready: "{model} ist jetzt das Embedding des RAG-Bausteins; sein Index ist bereits aufgebaut."
     embedding_revert: "{model} kann ohne Neuaufbau wieder aktiv werden: Sein Index bleibt erhalten."
@@ -2761,3 +2925,27 @@ other_models:
     embedding: Embedding (aus dem Dateikopf gelesen)
     reranking: Reranking (aus dem Dateikopf gelesen)
     encoder: Encoder (aus dem Dateikopf gelesen)
+
+# S13: « Installer » a missing optional component, from the application.
+install_extra:
+  label: "Installieren ({size} MB)"
+  installing: "Installation läuft: {name}…"
+  already_installed: "Bereits installiert."
+  done: "Installation abgeschlossen: ohne Neustart von HarnessLab nutzbar."
+  restart_needed: "Installiert, wird aber erst beim Start geladen: Starten Sie HarnessLab neu."
+  failed: "Die Installation ist fehlgeschlagen. Prüfen Sie das Netzwerk (Proxy) und klicken Sie erneut auf „Installieren“."
+  failed_message: "Die Installation ist fehlgeschlagen: {name}."
+  failed_effect: "Diese Komponente fehlt weiterhin; der Rest von HarnessLab funktioniert."
+  source: "Download von PyPI (pypi.org), erst nach Ihrem Klick."
+  source_github: "Download von PyPI (pypi.org) und GitHub (github.com, französisches spaCy-Modell), erst nach Ihrem Klick."
+  broken: "Installiert, lässt sich aber nicht laden: Ein Virenschutz oder eine Regel dieses Rechners blockiert möglicherweise die Dateien. Klicken Sie nach der Behebung erneut auf „Installieren“."
+  broken_reason: "Nicht verfügbar, installiert, lässt sich auf diesem Rechner aber nicht laden: {name}."
+  interrupted: "Die letzte Installation wurde unterbrochen. Klicken Sie auf „Installieren“, um sie abzuschließen."
+  interrupted_reason: "Nicht verfügbar, unvollständige Installation: {name}."
+  names:
+    compression: "Headroom"
+    guardrails: "Bibliotheken der Leitplanken"
+    rag_alt: "FAISS und LanceDB"
+    greenops: "CodeCarbon"
+    decision: "lokaler Klassifikator"
+    otel: "OpenTelemetry-Export"

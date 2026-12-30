@@ -2,6 +2,7 @@
 # paragraphs and lists, same `{servers}` placeholder (public MCP servers, filled by the
 # session).
 label_text: MCP
+summary_text: "Bindet externe Tools über ein gemeinsames Protokoll an."
 category_text: Harness Engineering
 hosting_text: Lokal
 explanation_text:
@@ -26,6 +27,10 @@ explanation_text:
     Das Ankreuzen von „Laden bei Bedarf“ zeigt sofort in der Füllstandsanzeige den
     Token-Unterschied zwischen beiden Modi. Ein öffentlicher Server erhält die Daten jedes
     Aufrufs: Sie erscheinen im Bereich Orchestrierung vor dem Ergebnis.
+  - >-
+    Die Tools wählt das Modell; die Ressourcen und die Prompts wählen Sie, mit der
+    Schaltfläche „+ MCP“ neben dem Nachrichtenfeld. Eine Ressource geht mit Ihrer Nachricht
+    mit; ein Prompt schreibt die Nachricht für Sie, ohne sie zu senden.
 outbound_text: >-
   Können den Arbeitsplatz verlassen: {servers}. Was sie erhalten (Adresse, Header, Body):
   Bereich Orchestrierung, Block „Ausgehende Daten“ der Verbindung und jedes Aufrufs; ein

@@ -1,5 +1,6 @@
 # Brique « MCP » (AD-12, AD-19).
 label_text: MCP
+summary_text: "Branche des outils externes par un protocole commun."
 category_text: harness engineering
 hosting_text: Local
 explanation_text:
@@ -25,6 +26,10 @@ explanation_text:
     Cocher « Chargement à la demande » montre aussitôt dans la jauge l'écart de tokens entre
     les deux modes. Un serveur public reçoit les données de chaque appel : elles
     s'affichent dans le volet Orchestration avant le résultat.
+  - >-
+    Les outils sont choisis par le modèle ; les ressources et les prompts, par vous, avec le
+    bouton « + MCP » à côté de la saisie. Une ressource part avec votre message ; un prompt
+    écrit le message à votre place, sans l'envoyer.
 # Story 23 : ce qui sort du poste et où le lire. La session remplit {servers}
 # (serveurs MCP publics).
 outbound_text: >-

@@ -50,7 +50,7 @@ def test_a_new_poste_lists_the_inventory_in_five_categories(cfg, packages):
         "guardrail",
         "compression",
     ]
-    assert [c["count"] for c in registry["categories"]] == [3, 2, 2, 3, 3]
+    assert [c["count"] for c in registry["categories"]] == [3, 2, 2, 4, 3]
     assert [c["label_text"] for c in registry["categories"]] == [
         "Embedding",
         "Reranking",
@@ -67,6 +67,7 @@ def test_a_new_poste_lists_the_inventory_in_five_categories(cfg, packages):
         "reranking:qwen3-reranker-0.6b",
         "decision:deberta-v3-xsmall-zeroshot",
         "decision:openrouter",
+        "guardrail:neuraltrust-prompt-guard-small",
         "guardrail:llama-prompt-guard-2-22m",
         "guardrail:distilbert-multilingual-toxicity",
         "guardrail:spacy-fr-core-news-sm",
@@ -126,6 +127,16 @@ def test_the_guardrail_classifiers_are_to_download_with_their_target(cfg, packag
     )
     assert toxicity["reason_text"] == "À télécharger : 139 Mo."
     assert injection["ram_mb"] is injection["ram_source"] is None
+    assert (injection["publisher_text"], toxicity["publisher_text"]) == ("Meta", "gravitee-io")
+    # S15: no token asked, whatever is saved here.
+    free = models["guardrail:neuraltrust-prompt-guard-small"]
+    assert (free["state"], free["reason_text"]) == ("to_download", "À télécharger : 184 Mo.")
+    assert free["download_target"] == "guardrail:neuraltrust-prompt-guard-small"
+    assert (free["license"], free["publisher_text"]) == ("MIT", "NeuralTrust")
+    assert free["name_text"] == (
+        "NeuralTrust Prompt Guard OSS small (ONNX, quantifié par HarnessLab)"
+    )
+    assert (free["ram_mb"], free["ram_source"]) == (290, "dev")
 
 
 def test_a_guardrail_without_its_declaration_is_greyed_with_the_reason(packages):
@@ -156,8 +167,8 @@ def test_the_openrouter_decision_api_is_a_cloud_card_greyed_without_a_key(cfg, p
     assert card["hosting"] == "cloud" and card["provider_text"] == "OpenRouter"
     assert card["state"] == "unavailable"
     assert card["reason_text"] == (
-        "Demande une clé OpenRouter, à placer dans la variable d'environnement"
-        " OPENROUTER_API_KEY de ce poste."
+        "Demande une clé OpenRouter : saisissez-la ici ou dans l'onglet LLM, ou placez-la dans la"
+        " variable d'environnement OPENROUTER_API_KEY de ce poste."
     )
     assert card["download_target"] is None and card["files_mb"] is None
     with_key = _by_key(_read(cfg, openrouter_key=True))["decision:openrouter"]
@@ -173,16 +184,18 @@ def test_a_missing_extra_makes_its_models_unavailable_with_the_command(cfg, monk
     models = _by_key(_read(cfg, decision_installed=False))
     decision = models["decision:deberta-v3-xsmall-zeroshot"]
     assert decision["state"] == "unavailable"
-    assert "uv sync --extra decision" in decision["reason_text"]
+    assert "installez-le depuis" in decision["reason_text"]  # S13: no command
+    assert "uv sync" not in decision["reason_text"]
     for key in (
+        "guardrail:neuraltrust-prompt-guard-small",
         "guardrail:llama-prompt-guard-2-22m",
         "guardrail:distilbert-multilingual-toxicity",
         "guardrail:spacy-fr-core-news-sm",
     ):
         assert models[key]["state"] == "unavailable", key
-        assert "uv sync --extra guardrails" in models[key]["reason_text"], key
+        assert "uv sync" not in models[key]["reason_text"], key
     assert models["compression:rules"]["state"] == "unavailable"
-    assert "uv sync --extra compression" in models["compression:rules"]["reason_text"]
+    assert "uv sync" not in models["compression:rules"]["reason_text"]
     # The GGUF models need no extra: still to download.
     assert models["reranking:bge-reranker-v2-m3-q4_k_m"]["state"] == "to_download"
 
@@ -267,7 +280,7 @@ def test_an_undeclared_embedding_gguf_is_listed_with_its_role_from_the_header(cf
             "size_mb": max(1, round(path.stat().st_size / 1_000_000)),
         }
     ]
-    assert len(registry["models"]) == 13  # it adds no card
+    assert len(registry["models"]) == 14  # it adds no card
 
 
 def test_roles_read_in_the_header_cover_reranking_and_encoder_but_not_chat(cfg, packages):
@@ -339,7 +352,7 @@ def test_reading_the_registry_goes_nowhere_on_the_network(cfg, packages, monkeyp
 
     monkeypatch.setattr(socket.socket, "connect", refuse)
     monkeypatch.setattr(socket, "getaddrinfo", refuse)
-    assert len(_read(cfg)["models"]) == 13
+    assert len(_read(cfg)["models"]) == 14
 
 
 # ---------- through the session: `AppSession.other_models_view` ----------

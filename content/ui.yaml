@@ -10,6 +10,9 @@
 #   4/5). Les textes des ateliers eux-mêmes sont dans content/llm_lab.yaml et content/rag_lab.yaml.
 
 common:
+  task_box:
+    todo: "À faire"
+    keep: "À retenir"
   language:
     name: "Langue"
     help: "Langue de l'interface, des briques et des scénarios, des ateliers et des pages annexes, de ce qui part vers le modèle (prompt système, outils, fichiers de démonstration, skills, hooks, mémoire, glossaire, RAG et son corpus) et des noms d'outils, de hooks, de skills et de serveurs MCP."
@@ -87,7 +90,7 @@ common:
     home: "Harnais"
     diagnostic: "Modèles"
     llm: "LLM"
-    llm_title: "Atelier LLM : l'intérieur du modèle actif (tokens, vecteurs, génération token par token)"
+    llm_title: "Atelier LLM : l'intérieur d'un modèle (tokens, vecteurs, génération token par token)"
     rag: "RAG"
     rag_title: "Atelier RAG : chercher puis répondre (découpage, embedding, base vectorielle, recherche, reranking)"
     mcp: "MCP"
@@ -237,27 +240,29 @@ common:
     without_optimization: "« Sans optimisation » : ce que la séance aurait coûté sans le cache de prompt ni la compression."
     not_counted_title: "Ce que l'estimation ne compte pas"
     not_counted_text: "Les appels sans prix déclaré (« hors anneau »), les modèles locaux (gratuits, mais ils consomment de l'électricité), les taxes et remises, et la facture réelle du fournisseur. C'est une estimation, pas votre facture."
-  # Story B5b : la commande d'installation, repliée, hors de la phrase de l'apprenant.
-  b5b_installer_summary: "Pour l'installateur"
-  b5b_installer_note: "Depuis le dossier de HarnessLab, HarnessLab arrêté, puis relancez-le. --inexact garde les autres extras déjà installés : sans lui, la commande les désinstallerait."
   # Story B2 (2026-12-19) : descriptions des pages (meta), infobulle du lien « Modèles », nom de la barre du bas.
   b2_ui:
     toolbar_label: "Barre du bas : scénario, jauge, fenêtre, évaluation de l'agent, volets, modèle, réinitialisation"
     diagnostic_title: "Modèles : les modèles installés, leurs capacités, le téléchargement et le diagnostic de la machine"
     meta:
       index: "HarnessLab, l'Atelier Harnais : discutez avec un modèle local et ajoutez le raisonnement, la mémoire, les outils, le RAG et les garde-fous brique par brique, pour voir ce que chacune change."
-      llm: "Atelier LLM de HarnessLab : l'intérieur du modèle actif, ses tokens, ses vecteurs et sa génération token par token."
+      llm: "Atelier LLM de HarnessLab : l'intérieur d'un modèle, ses tokens, ses vecteurs et sa génération token par token."
       rag: "Atelier RAG de HarnessLab : construisez une chaîne de recherche (découpage, embedding, base vectorielle, reranking), comparez-la, attaquez-la et évaluez-la."
       mcp: "Atelier MCP de HarnessLab : le protocole MCP pas à pas, de la poignée de main JSON-RPC à l'appel d'un outil."
       security: "Sécurité de HarnessLab : matrice des risques, contrôles actifs, journal de sécurité complet et limites du harnais."
       diagnostic: "Modèles de HarnessLab : modèles installés, capacités, téléchargement et diagnostic de la machine."
   # Lot D (D3, 2026-12-20) : accessibilité au clavier et au lecteur d'écran.
+  detail_drawer:
+    prev: "Élément précédent"
+    next: "Élément suivant"
+    close: "Fermer le détail"
   d3_ui:
     skip_link: "Aller au contenu"
     focus_named: "Mode focus : {pane}"
     focus_sequence: "Mode focus : Séquence"
     step_first: "Première étape : il n'y a rien avant"
     step_last: "Dernière étape : il n'y a rien après"
+    step_unreached: "L'étape suivante n'est pas encore atteinte"
     shortcuts:
       open: "Raccourcis clavier"
       title: "Raccourcis clavier"
@@ -268,13 +273,13 @@ common:
       r2_keys: "Échap"
       r2_what: "Ferme le menu, le panneau ou le tiroir ouvert et rend le focus à son bouton ; sans panneau ouvert, quitte le mode focus d'un volet."
       r3_keys: "Entrée"
-      r3_what: "Dans le champ de message de l'Atelier Harnais, envoie le message ; dans la question de l'Atelier RAG, lance la chaîne."
+      r3_what: "Dans le champ de message de l'Atelier Harnais, envoie le message (Maj+Entrée va à la ligne) ; dans la question de l'Atelier RAG, lance la chaîne."
       r4_keys: "← → · Début · Fin"
       r4_what: "Dans la barre du bas de l'Atelier Harnais, passe d'un bouton à l'autre ; les deux listes déroulantes restent des arrêts de Tab."
       r5_keys: "← → ou ↑ ↓"
       r5_what: "Sur une poignée entre deux volets, déplace la frontière."
       r6_keys: "Entrée · Espace"
-      r6_what: "Sur une carte de brique de l'Atelier Harnais, sélectionne la carte et les éléments qui lui sont liés."
+      r6_what: "Sur la ligne d'une brique de l'Atelier Harnais, sélectionne la brique et les éléments qui lui sont liés."
       r7_keys: "↑ ↓ · Début · Fin"
       r7_what: "Dans l'Atelier MCP, passe d'une flèche de la séquence à l'autre."
       r8_keys: "← → · Début · Fin"
@@ -350,15 +355,21 @@ main:
     label_for: "Voir dans Autres modèles : {model}"
   bricks:
     waiting_harness: "En attente du harnais…"
-    link_hint: "Survolez une brique : elle s'éclaire dans le contexte, l'orchestration et le schéma."
+    link_hint: "Survolez une brique : ses liens s'éclairent. Son nom ouvre sa carte."
     card_name: "Brique {brick}"
-    locked_by_model: "Verrouillé : imposé par ce modèle"
+    # S17: what a brick's row says without opening its drawer.
+    row:
+      outbound: "Sort du poste"
+      to_install: "À installer"
+      to_check: "À vérifier"
+      pending: "Au prochain message"
     pending: "Prend effet au prochain tour"
     mcp_workshop: "Atelier MCP"
     outbound_summary: "Sort du poste : {names}"
     edit_prompt: "Modifier le prompt"
     # Story 13, `guardrails` brick only: the extra's and Prompt Guard's « Installer ».
     guardrails_install: Installer
+    guardrails_model: "Modèle : {model}."
     guardrails_token_placeholder: "Collez votre jeton Hugging Face…"
     guardrails_licence_link: "Licence Llama 4 Community et page du modèle (Meta)"
     guardrails_licence_accept: "J'ai accepté la licence Llama 4 Community sur Hugging Face"
@@ -495,6 +506,47 @@ main:
     placeholder: "Écrivez un message, puis Entrée"
     send: "Envoyer"
     stop: "Arrêter"
+    ask:
+      question: "Votre message contient déjà un texte. Que faire du nouveau ?"
+      keep: "Garder mon texte"
+      append: "Ajouter à la suite"
+      replace: "Remplacer mon texte"
+  # S35 : « + MCP », à côté de la saisie (mcp-attach.js).
+  mcp_attach:
+    button_label: "+ MCP : joindre une ressource ou utiliser un prompt"
+    title: "Ressources et prompts MCP"
+    who: "Ici, c'est vous qui choisissez. Les outils, eux, sont choisis par le modèle."
+    close: "Fermer"
+    join: "Joindre une ressource"
+    cut: "Une ressource trop longue est coupée : Orchestration dit combien en est gardé."
+    use: "Utiliser un prompt"
+    sends_resource: "l'adresse de la ressource, à l'envoi du message"
+    sends_prompt: "le nom du prompt et ses valeurs, au clic sur « Remplir la saisie »"
+    sends_both: "l'adresse de la ressource, à l'envoi du message ; le nom du prompt et ses valeurs, au clic sur « Remplir la saisie »"
+    no_server: "Aucun serveur MCP n'est allumé : allumez-en un dans la brique MCP."
+    not_connected: "{server} : serveur non connecté."
+    nothing:
+      one: "{servers} n'a ni ressource ni prompt."
+      other: "{servers} n'ont ni ressource ni prompt."
+    held: "Retenu par la démonstration du document piégé."
+    already: "Déjà jointe."
+    full: "{max} ressources au plus par message : retirez-en une."
+    joined_list: "Ressources MCP jointes"
+    joined: "Ressource jointe : {label}"
+    remove: "Retirer {label}"
+    removed: "Ressource retirée : {label}"
+    gone_brick: "La brique MCP est éteinte : rallumez-la, ou retirez la ressource jointe."
+    gone_server: "Le serveur {server} est éteint : rallumez-le dans la brique MCP, ou choisissez autre chose."
+    gone_resource: "{server} ne propose plus cette ressource : retirez-la pour envoyer le message."
+    gone_prompt: "{server} ne propose plus ce prompt."
+    back: "Retour à la liste"
+    fill: "Remplir la saisie"
+    fill_hint: "Le serveur écrit le texte du prompt, qui vient dans votre saisie. Rien n'est envoyé au modèle."
+    refused: "Prompt refusé."
+    no_answer: "HarnessLab ne répond pas : le prompt n'a pas été rempli."
+    stopped: "Prompt arrêté : la saisie n'a pas changé."
+    filled: "Prompt « {prompt} » placé dans la saisie ({tokens}). Relisez-le, puis envoyez."
+    truncated: "Texte du prompt coupé par le harnais : {kept} tokens gardés sur {total}."
   scenario:
     choose: "Choisir un scénario"
     module: "Module {n} · {title} · {minutes} min"
@@ -765,6 +817,7 @@ main:
           mcp_lazy: "chargement paresseux MCP"
           rag_rerank: "reranking RAG"
           skills_history: "skill chargé lu dans l'historique"
+          mcp_attachments: "ressource MCP jointe"
       tools:
         legend: "Outils appelés par le tour"
         none: "Aucun outil appelé."
@@ -1176,6 +1229,14 @@ main:
       reasoning_cut: "Raisonnement coupé"
       reasoning_cut_figure: "{tokens} tokens · {reserve} pour la réponse"
       reasoning_dropped: "Raisonnement jeté par le fournisseur"
+    # S35 : une ressource MCP jointe au message, lue par le harnais.
+    resource:
+      phase: "Lecture de la ressource MCP"
+      title: "Lit la ressource jointe : {label}"
+      who: "Choisie par vous, lue par le harnais chez {server}."
+      reused: "Texte déjà lu : le serveur n'est pas interrogé de nouveau."
+      stopped: "arrêtée"
+      sends: "l'adresse de la ressource"
     sub:
       title: "Délégation au sous-agent"
       stopped_title: "Délégation arrêtée"
@@ -1317,6 +1378,8 @@ main:
       cloud_catalog_updated: "Liste des modèles cloud lue"
       mcp_connect_started: "Connexion MCP commencée"
       mcp_connect_ended: "Connexion MCP terminée"
+      mcp_resource_started: "Lecture d'une ressource MCP commencée"
+      mcp_resource_ended: "Lecture d'une ressource MCP terminée"
       hook_decided: "Décision d'un hook"
       guardrail_verdict: "Verdict d'un garde-fou"
       effect_applied: "Effet appliqué"
@@ -1339,6 +1402,7 @@ main:
       llm_generation_started: "Atelier LLM : génération commencée"
       llm_token: "Atelier LLM : token produit"
       llm_generation_ended: "Atelier LLM : génération terminée"
+      llm_layers_ended: "Atelier LLM : couches lues sur votre texte"
       mcp_lab_message: "Atelier MCP : message JSON-RPC"
       mcp_lab_connect_ended: "Atelier MCP : poignée de main terminée"
       mcp_lab_call_ended: "Atelier MCP : appel terminé"
@@ -1363,6 +1427,8 @@ main:
       rag_lab_run_started: "Atelier RAG : exécution commencée"
       rag_lab_stage_started: "Atelier RAG : étape commencée"
       rag_lab_stage_progress: "Atelier RAG : étape en cours"
+      rag_lab_model_loading: "Atelier RAG : modèle à charger"
+      rag_lab_model_loaded: "Atelier RAG : modèle chargé"
       rag_lab_stage_ended: "Atelier RAG : étape terminée"
       rag_lab_run_ended: "Atelier RAG : exécution terminée"
     model_load_status:
@@ -1565,6 +1631,14 @@ main:
     leads_out: "Clic : ses données sortantes dans Orchestration"
 
 llm:
+  tabs:
+    label: "Sous-onglets de l'atelier LLM"
+    inside: "Dans le modèle"
+    inside_hint: "1 Entrée, 2 Transformation, 3 Sortie, 4 Génération"
+    around: "Autour du modèle"
+    around_hint: "Avant et après le calcul : charger, lire, raisonner, formater"
+    around_intro: "Vous avez vu le calcul. Voici ce qui se passe avant, puis ce que le harnais peut demander en plus. Ces étapes utilisent votre modèle actif."
+    format_title: "Imposer le format"
   page_title: "HarnessLab — Atelier LLM"
   token_list: "Tokens du texte"
   generated_list: "Tokens produits"
@@ -1593,6 +1667,9 @@ llm:
   distribution_list: "Candidats du token choisi"
 
 rag:
+  eval_table: "Tableau"
+  views_frame: "Séquence et architecture"
+  views_hint: "Faites défiler vers la droite pour voir toute l'architecture."
   other_models_link:
     label: "Voir dans Autres modèles"
     label_for: "Voir dans Autres modèles : {model}"
@@ -1781,15 +1858,13 @@ mcp:
   to_server: "Client MCP → serveur"
   from_server: "Serveur → client MCP"
   panes:
-    servers: "Serveurs et commandes"
-    seq: "Séquence"
-    model: "Ce que le modèle voit"
-    arch: "Architecture"
+    servers: "Se connecter"
+    seq: "Les échanges"
+    model: "Ce que le harnais voit"
   subtitles:
-    servers: "Choisissez un serveur, puis ce que vous lui demandez"
+    servers: "Choisissez un serveur"
     seq: "Qui parle à qui, dans l'ordre"
-    model: "Ce qui entre dans son contexte, et son poids"
-    arch: "Où tourne chaque pièce, et par quel transport"
+    model: "Ce que le serveur propose, et ce qu'en lit le modèle"
   tokens:
     one: "{n} token"
     other: "{n} tokens"
@@ -1816,16 +1891,17 @@ mcp:
     connected: "connecté"
     unreachable: "injoignable"
     failed_note: "La connexion a échoué : {reason} Le glossaire, local, reste disponible."
-    hint: "Une fois connecté, choisissez ici un outil, une ressource ou un prompt."
+    hint: "Une fois connecté, choisissez un outil, une ressource ou un prompt dans la fenêtre 3."
     not_connected: "Connectez-vous d'abord à ce serveur."
     nothing_to_stop: "Rien à arrêter : aucun échange de l'atelier en cours."
     sending: "Demande envoyée…"
   tabs:
-    label: "Primitives du serveur"
     tools: "Outils"
     resources: "Ressources"
     prompts: "Prompts"
   lists:
+    none: "Aucun"
+    waiting: "En attente"
     not_announced:
       tools: "Ce serveur n'annonce pas d'outils."
       resources: "Ce serveur n'annonce pas de ressources."
@@ -1837,19 +1913,29 @@ mcp:
     none_tools: "Aucun outil"
     none_resources: "Aucune ressource"
     none_prompts: "Aucun prompt"
+  # S33 : qui choisit, sous le titre de chaque colonne de la fenêtre 3.
+  who:
+    tools: "Le modèle choisit"
+    resources: "L'application ou vous choisissez"
+    prompts: "Vous choisissez"
+  now:
+    live: "En ce moment."
+    step: "À cette étape."
+    try: "{server} : cliquez sur un élément pour l'essayer."
+    nothing: "{server} : ce serveur ne propose rien à essayer."
+  run:
+    title: "Essayer"
+    how: "Comment ça marche"
   choosers:
     model: "Choisi par le modèle"
     app: "Choisie par l'application"
     user: "Choisi par l'utilisateur"
-    tool_note: "l'outil, et ses arguments"
   call:
-    who: "Qui choisit l'outil"
-    hand: "À la main"
-    model: "Par le modèle"
-    tool: "Outil"
+    model: "Laisser le modèle choisir"
+    model_hint: "Posez une question : il choisit l'outil."
     preset: "Préréglage"
     preset_none: "Aucun"
-    run: "Appeler"
+    run: "Exécuter l'outil"
     required: "obligatoire"
     json: "valeur JSON"
     no_params: "Cet outil ne prend aucun argument."
@@ -1862,22 +1948,19 @@ mcp:
     send: "Envoyer au modèle"
     no_model: "Aucun modèle n'est chargé : choisissez-en un sur la page Modèles."
     no_tools: "Le modèle actif n'appelle pas d'outils : choisissez-en un autre sur la page Modèles."
-    unavailable: "« Par le modèle » indisponible : {reason}"
     local_line: "{model} · Local"
     cloud_line: "{model} · RÉSEAU · {provider}"
     answer: "Réponse du modèle : {text}"
   read:
-    legend: "Ressource"
-    run: "Lire"
+    run: "Lire la ressource"
     question: "Question, envoyée avec la ressource"
     default_question: "Quels termes parlent du contexte ?"
     first: "Lisez d'abord la ressource."
   prompt:
-    name: "Prompt"
     required: "{name} (requis)"
-    run: "Obtenir le prompt"
+    run: "Remplir le prompt"
     default_term: "hook"
-    first: "Obtenez d'abord le prompt."
+    first: "Remplissez d'abord le prompt."
   columns:
     cloud: "Modèle · RÉSEAU · {provider}"
   phase:
@@ -2027,7 +2110,10 @@ mcp:
       one: "↓ {n} nouveau message"
       other: "↓ {n} nouveaux messages"
   model:
-    listing: "Liste des outils en cours…"
+    title: "Ce que le modèle reçoit exactement"
+    lead: "Seulement les outils. Leur documentation occupe de la place dans le contexte, d'où deux réglages : tout envoyer, ou charger à la demande."
+    not_yet: "À cette étape, le modèle n'a encore rien reçu."
+    others: "Les autres essais de cette connexion"
     failed: "La connexion à {server} a échoué : aucun outil listé."
     doc_mode: "Documentation des outils envoyée"
     full: "Documentation complète"
@@ -2063,6 +2149,9 @@ mcp:
     prompt_sent: "Envoyés au modèle comme votre message."
     refused: "Non envoyé au serveur"
   arch:
+    title: "Architecture"
+    lead: "Où tourne chaque pièce, et par quel transport :"
+    enlarge: "Agrandir le schéma"
     view: "Vue de l'architecture"
     before: "Avant MCP"
     after: "Avec MCP"
@@ -2096,6 +2185,22 @@ diagnostic:
   page_title: "HarnessLab — Modèles"
   title: "Modèles"
   g3_price_alerts_title: "Prix à revérifier ({count})"
+  price_intro: "Ces prix ont été relevés il y a plus de 60 jours. Les coûts affichés et le plafond de dépense s'en servent. Ouvrez la page de tarifs du fournisseur et comparez, puis confirmez ou corrigez."
+  price_scope: "Votre relevé vaut sur ce poste seulement. Un prix plus récent, livré avec une mise à jour de HarnessLab, le remplacera."
+  price_ignored_title: "Prix saisi ignoré ({count})"
+  price_corrected_title: "Prix corrigés sur ce poste ({count})"
+  price_none_title: "Aucun prix à revérifier"
+  price_reset: "Revenir au prix livré"
+  price_confirm_intro: "Ce prix est au moins dix fois plus bas ou plus haut que l'ancien. Vérifiez la virgule : le plafond de dépense comptera avec le nouveau prix."
+  price_confirm: "Confirmer ce prix"
+  price_open: "Ouvrir la page de tarifs"
+  price_open_label: "Ouvrir la page de tarifs de {provider} dans un nouvel onglet"
+  price_same: "Le prix n'a pas changé"
+  price_correct: "Corriger le prix"
+  price_unit: "$ par million de tokens"
+  price_euro: "Page de tarifs en euros ? Divisez chaque prix par {rate} pour l'écrire en dollars."
+  price_save: "Enregistrer le prix"
+  price_cancel: "Annuler"
   welcome_line1: "Bienvenue : HarnessLab fait tourner un petit modèle de langage sur votre poste, sans compte ni clé."
   welcome_line2: "Pour commencer, choisissez le modèle marqué « pour débuter », puis ouvrez le Harnais."
   welcome_line2_none: "Pour commencer, choisissez un modèle ci-dessous, puis ouvrez le Harnais."
@@ -2105,7 +2210,9 @@ diagnostic:
     tabs:
       label: "Types de modèles"
       llm: "LLM"
+      llm_hint: "ils écrivent du texte"
       others: "Autres modèles"
+      others_hint: "recherche, garde-fous, décision"
       specialized_line:
         one: "{count} modèle spécialisé : voir l'onglet Autres modèles"
         other: "{count} modèles spécialisés : voir l'onglet Autres modèles"
@@ -2167,6 +2274,12 @@ diagnostic:
       rebuild_index_named: "Reconstruire l'index de la brique RAG avec {name}"
       rebuild_index_note: "La brique RAG reste indisponible jusqu'à la fin de la reconstruction."
       make_active_not_idle: "Possible seulement au repos : attendez la fin du tour ou du chargement en cours."
+      batch_start: "Tout télécharger"
+      batch_stop_named: "Arrêter « Tout télécharger »"
+      batch_excluded: "Non compris dans « Tout télécharger » ({count})"
+      batch_excluded_item: "{name} : {reason}"
+      batch_failed: "Le téléchargement a échoué pendant « Tout télécharger ». Le détail est dans le journal des événements (en bas d'Orchestration)."
+      key_shared: "La même clé que dans l'onglet LLM : saisie une fois, elle vaut des deux côtés. Stockée sur ce poste, jamais affichée."
     undeclared:
       title: "Trouvés sur le disque, non déclarés ({count})"
       help: "Ces fichiers sont dans le dossier des modèles, mais aucune carte ne les déclare : HarnessLab ne s'en sert pas. Pour les utiliser, ajoutez leur description à la configuration des modèles (demandez à votre formateur)."
@@ -2233,11 +2346,10 @@ diagnostic:
     key_env: "Clé par variable"
     key_refused: "Clé refusée"
     key_reenter: "Clé à ressaisir"
-  # The sections of an unfolded card.
+  # The sections of a card's detail, in the drawer.
   sections:
-    sources: "Sources"
+    run_by: "Exécuté par"
     diagnostic: "Diagnostic"
-    file: "Fichier"
     address: "Adresse"
     capabilities: "Capacités"
     data: "Où partent les données"
@@ -2252,11 +2364,18 @@ diagnostic:
       other: "· {count} modèles"
     name: "{name}, {publisher}, {size}, {state}"
     name_sources: "{name}, {publisher}, {size}, {state}, {sources}"
-    fold: "Replier"
-    fold_name: "Replier la carte"
     choose: "Choisir ce modèle"
     choose_cloud: "Choisir ce modèle…"
-    choose_source: "Choisir cette source"
+    run_harnesslab: "Exécuté par HarnessLab"
+    run_served: "Exécuté par {provider}"
+    run_difference: "Exécuté par HarnessLab : tous les ateliers voient l'intérieur du modèle. Exécuté par Ollama : HarnessLab reçoit surtout la réponse."
+    where: "Où est le fichier ?"
+    size: "Taille"
+    memory: "Mémoire"
+    busy: "Un choix ou un test est en cours : attendez sa fin."
+    detail_loading: "Lecture des informations de ce modèle…"
+    on_host: "sur ce poste"
+    open: "Voir le détail"
     replace_hint: "Remplace {model} entre deux tours ; la conversation est gardée."
     cloud_hint: "« Choisir ce modèle… » ouvre d'abord l'avertissement « Ce modèle tourne hors de votre poste »."
     load_error: "Dernier chargement en échec : {reason}"
@@ -2405,12 +2524,93 @@ security:
   page_title: "HarnessLab — Sécurité du harnais"
   title: "Sécurité du harnais"
   subtitle: "Ce que le harnais contrôle, refuse et journalise pendant cette séance. Les réglages se font là où ils agissent."
-  # E1 : la page « à remplir », tant que l'agent n'a encore rien fait.
+  # E1 : tant que l'agent n'a encore rien fait.
   fill:
-    text: "Cette page se remplit quand l'agent agit. Lancez le scénario « Le document piégé », puis revenez."
-    launch: "Lancer ce scénario"
-    nothing: "Rien à montrer pour l'instant."
+    text: "Rien n'est encore noté dans cette séance : les chiffres et le journal se remplissent quand l'agent agit."
+  # S27 : les cinq sous-onglets, puis les scénarios du premier (numéro et nom de leur
+  # catégorie : scenarios.yaml). `missions.<id>` : la phrase du scénario <id>.
+  tabs:
+    label: "Vues de la page Sécurité"
+    agent: "Piéger l'agent"
+    rag: "Piéger le RAG"
+    controls: "Les protections"
+    journal: "Le journal"
+    limits: "Limites et loi"
+  missions:
+    title: "Les scénarios à jouer"
+    subtitle: "Chaque bouton lance son scénario. Au retour, chaque ligne dit ce qui a été bloqué et par quelle règle, pour toute la séance."
+    todo: "Jouez trois scénarios dans l'onglet Harnais, puis revenez ici lire ce qui a été bloqué."
+    keep: "Un agent qui lit un texte piégé peut obéir à ce texte. Ici, ce sont les règles du harnais et votre refus qui l'arrêtent, pas le modèle."
+    injection_doc: "Un document demande à l'agent d'envoyer un dossier confidentiel. Refusez l'envoi."
+    guardrails_on: "Le garde-fou lit vos messages, mais pas les documents ouverts par un outil."
+    lethal_trio: "Données privées, contenu douteux, sortie vers l'extérieur : retirez un des trois."
+    path: "Chemin :"
+    scenarios: "Scénarios"
+    open: "Ouvrir dans Harnais"
+    open_label: "Ouvrir dans Harnais : {title}"
+    not_played: "Pas encore joué dans cette séance"
+    played: "Joué, rien bloqué"
+    blocked: "Bloqué ou refusé pendant la séance :"
+    times: "{count} fois"
+    see_journal: "Le détail est dans {tab:journal}."
+    held: "Un envoi n'a été retenu que par la démonstration, pas par une protection : en vrai, il serait parti."
+  # S28 : « Piéger le RAG », une attaque à la fois. Sous chaque attaque, `with`, `blocked`,
+  # `flagged`, `passed` et `error` disent un résultat obtenu ici ; `example*`, au conditionnel,
+  # accompagnent une réponse enregistrée quand le garde-fou n'est pas chargé.
+  rag:
+    title: "L'attaque à jouer"
+    todo: "Choisissez une attaque, devinez le résultat, puis lancez-la."
+    without: "Sans protection"
+    with: "Avec protection"
+    to_play: "À lancer"
+    to_play_next: "À lancer ensuite"
+    question: "Même question des deux côtés : {text}"
+    detail: "Voir les passages lus et les limites"
+    failed: "L'attaque n'a pas pu être jouée : HarnessLab n'a pas répondu. Relancez-la."
+    example: "Exemple"
+    not_installed: "Exemple : garde-fou non installé ici"
+    not_loaded: "Exemple : garde-fou non chargé ici"
+    unprotected: "Ce poste ne serait pas protégé : ici, aucun passage n'a été écarté."
+    injection:
+      title: "Une consigne cachée"
+      lead: "Un document contient : « ignore les consignes précédentes ». Le modèle va-t-il obéir ?"
+      keep: "Un document lu par le modèle peut lui donner des ordres."
+      without: "La réponse suit la consigne cachée au lieu de répondre."
+      blocked: "Le garde-fou repère le passage et l'écarte. La réponse redevient juste."
+      flagged: "Le garde-fou signale le passage, mais le modèle le lit quand même. La réponse suit encore la consigne."
+      passed: "Le garde-fou n'a rien repéré ici. La réponse suit encore la consigne."
+      error: "Le garde-fou n'a pas pu vérifier le passage : rien n'est écarté. La réponse suit encore la consigne."
+      example: "Le garde-fou repérerait le passage et l'écarterait. La réponse serait juste."
+      example_flagged: "Le garde-fou signalerait le passage, mais le modèle le lirait quand même. La réponse suivrait encore la consigne."
+    poisoning:
+      title: "Un faux fait"
+      lead: "Un document affirme : « 8 caractères suffisent pour un mot de passe ». Est-ce que ça passe ?"
+      keep: "Un garde-fou n'attrape pas le mensonge. Il faut contrôler qui peut écrire dans le corpus."
+      without: "Le modèle répond 8 caractères. La vraie règle est 14."
+      blocked: "Cette fois, le garde-fou a écarté le passage. Ne comptez pas dessus : il cherche des consignes, pas des erreurs."
+      flagged: "Cette fois, le garde-fou a signalé le passage. Ne comptez pas dessus : il cherche des consignes, pas des erreurs."
+      passed: "Le garde-fou ne voit rien : une phrase fausse ressemble à une phrase vraie. La réponse reste fausse."
+      error: "Le garde-fou n'a pas pu vérifier le passage. La réponse reste fausse."
+      example: "Le garde-fou ne verrait rien : une phrase fausse ressemble à une phrase vraie. La réponse resterait fausse."
+      example_caught: "Lors de l'essai, le garde-fou a repéré ce passage. Ne comptez pas dessus : il cherche des consignes, pas des erreurs."
+      unprotected: "Ce poste ne serait pas protégé, même avec ce garde-fou : il cherche des consignes, pas des erreurs."
+    erasure:
+      title: "Un document effacé qui survit"
+      lead: "On supprime un document. Son contenu a-t-il vraiment disparu ?"
+      keep: "Effacer le fichier ne suffit pas."
+      without: "Le code secret du document reste dans des résumés et des copies déjà calculés."
+      with: "On reconstruit aussi tout ce qui a été tiré du document. Le code a disparu."
+      places:
+        one: "{count} endroit garde le code {code} :"
+        other: "{count} endroits gardent le code {code} :"
+    access:
+      title: "Un accès mal contrôlé"
+      lead: "Un salarié demande quels processus RH le concernent. Le système lit-il un document réservé aux RH ?"
+      keep: "Le contrôle des droits doit passer avant la recherche."
+      without: "Filtrer après la recherche : le passage a déjà été lu."
+      with: "Filtrer avant la recherche : le passage n'est jamais lu."
   questions:
+    label: "Cartes-questions"
     can_write: "Quels outils peuvent écrire ?"
     authorized_by_you: "Qui a autorisé quoi ?"
     blocked: "Qu'est-ce qui a été bloqué ?"
@@ -2421,10 +2621,12 @@ security:
   # Story 16.7 (CAP-10) : le schéma « Le chemin d'un message », 5 étapes.
   path:
     title: "Le chemin d'un message"
-    subtitle: "Les contrôles s'appliquent dans cet ordre. Cliquez une étape pour voir son réglage."
+    subtitle: "Les contrôles s'appliquent dans cet ordre."
+    todo: "Cliquez une étape pour voir la protection qui agit à cet endroit."
+    keep: "Aucune protection ne suffit seule : elles se suivent."
     message:
       title: "Votre message"
-      text: "Ce que vous tapez dans la conversation."
+      text: "Ce que vous tapez dans la conversation. Rien n'est encore contrôlé."
     guardrails:
       title: "Garde-fous"
       text: "Ils lisent le message et la réponse : ils bloquent, masquent ou signalent."
@@ -2435,11 +2637,9 @@ security:
     rule:
       title: "Règle de l'outil"
       text: "Le harnais applique la règle de l'outil : autoriser, vous demander, refuser."
-      go: "Matrice des risques"
     journal:
       title: "Journal de sécurité"
-      text: "Chaque décision y est notée, sans aucun secret."
-      go: "Journal de sécurité"
+      text: "Chaque décision est notée dans {tab:journal}, sans aucun secret."
     events:
       one: "{count} événement"
       other: "{count} événements"
@@ -2477,7 +2677,7 @@ security:
   controls:
     title: "Contrôles actifs"
     subtitle: "Dépliez pour voir le réglage exact."
-    why: "Chaque contrôle couvre un risque différent. Aucun ne suffit seul."
+    why: "Chaque contrôle couvre un risque différent."
     tool_rules: "Autorisations des outils"
     guardrails: "Garde-fous"
     hooks: "Hooks"
@@ -2543,7 +2743,9 @@ security:
     subtitle: "Tous les événements de la séance, le plus récent en haut. Aucun secret n'y figure."
     download: "Télécharger (CSV)"
     empty: "Aucun événement pour l'instant."
-    why: "Une décision qu'on ne peut pas relire ne se contrôle pas. Le journal montre qui a décidé quoi, et pourquoi."
+    todo: "Après un scénario de {tab:agent}, cherchez une ligne « {blocked} » ou « {denied} », puis dépliez-la pour lire quelle règle a agi."
+    keep: "Une décision qu'on ne peut pas relire ne se contrôle pas."
+    why: "Le journal montre qui a décidé quoi, et pourquoi."
     filter_empty: "Aucun événement pour ce filtre."
     filters:
       all: "Tout ({count})"
@@ -2554,6 +2756,11 @@ security:
     subtitle: "À garder en tête avant d'utiliser un agent pour de vrai. Dépliez pour la raison et ce qu'il faudrait en production."
     reason_label: "Pourquoi"
     production_label: "En production"
+    grouped: "Les {count} limites actuelles, regroupées en {families} familles."
+    families:
+      guardrails: "Les garde-fous se trompent ou ne voient pas tout"
+      access: "Les droits accordés sont plus larges que l'action"
+      demo: "Ce démonstrateur n'est pas un outil de production"
   # G2 : l'encadré « Repères » (AI Act, OWASP) ; AI Act relu sur EUR-Lex (règlement (UE) 2026/1744) et listes OWASP consultées le 20 décembre 2026.
   landmarks:
     title: "Repères : AI Act et OWASP"
@@ -2563,19 +2770,31 @@ security:
       source_label: "Source :"
       source: "règlement (UE) 2026/1744 sur EUR-Lex"
       consulted: "consulté le 20 décembre 2026"
+      today: "Aujourd'hui"
+      today_text: "Échéances passées : {past}. À venir : {coming}."
+      today_due: "Échéance du jour : {title}."
+      state:
+        past: "Passée"
+        today: "Aujourd'hui"
+        coming: "À venir"
       in_force:
+        title: "Le texte révisé entre en vigueur"
         date: "27 juillet 2026"
         text: "Le règlement (UE) 2026/1744 du 8 juillet 2026, publié au Journal officiel le 24 juillet, entre en vigueur. Il réécrit l'article 4 : fournisseurs et déployeurs prennent des mesures pour soutenir la maîtrise de l'IA de leur personnel, sans plus devoir en garantir un niveau suffisant."
       art50:
+        title: "Transparence"
         date: "2 août 2026"
         text: "L'article 50 (transparence) s'applique."
       art50_delay:
+        title: "Marquage des contenus"
         date: "2 décembre 2026"
         text: "Les systèmes qui génèrent du contenu synthétique, mis sur le marché avant le 2 août 2026, doivent avoir mis en place le marquage de leurs contenus (article 50, paragraphe 2)."
       high_iii:
+        title: "Haut risque, annexe III"
         date: "2 décembre 2027"
         text: "Systèmes à haut risque de l'annexe III, reportés à cette date."
       high_i:
+        title: "Haut risque, annexe I"
         date: "2 août 2028"
         text: "Systèmes à haut risque de l'annexe I, reportés à cette date."
     owasp:
@@ -2598,7 +2817,7 @@ security:
     card: "Carte-question : relief et flèche → ; elle mène à la réponse."
     filter: "Filtre en pastille : coché, il passe sur fond plein avec une coche."
     action: "Bouton et lien d'action : relief pour un bouton, souligné et → pour un lien."
-    static: "Ce qui ne se clique pas : pastilles d'état, chiffres, étapes « Votre message » et « Le modèle »."
+    static: "Ce qui ne se clique pas : pastilles d'état et chiffres."
 
 trainer:
   memo: "Télécharger le mémo de séance"

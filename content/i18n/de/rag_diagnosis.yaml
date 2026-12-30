@@ -4,7 +4,7 @@ texts:
   hint_text: >-
     Für eine vorbereitete Frage: der Rang der erwarteten Passage in jeder Stufe und die Stufe,
     in der sie verschwindet oder abfällt. Keine Antwort des Modells wird gelesen: Nur die Ränge
-    zählen. Eine Frage, ein Lauf: der Mittelwert über mehrere Fragen gehört zum Tab Bewerten.
+    zählen. Eine Frage, ein Lauf: der Mittelwert über mehrere Fragen gehört zum Tab {tab:evaluate}.
   free_question_text: "Freie Frage: Wählen Sie eine vorbereitete Frage, um die erwartete Passage zu kennen."
   no_expected_text: "Diese Frage hat keine Passage zu finden: Es gibt nichts zu diagnostizieren."
   wait_text: "Starten Sie die Kette mit dieser Frage, um den Rang der erwarteten Passage in jeder Stufe zu sehen."

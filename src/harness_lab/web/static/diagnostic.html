@@ -27,7 +27,7 @@
     <svg class="site-nav-logo" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true" focusable="false"><rect class="site-nav-logo-tile" width="32" height="32" rx="8"/><path class="site-nav-logo-bars" d="M9 10h14M9 16h9M9 22h14"/><circle class="site-nav-logo-dot" cx="23" cy="16" r="2.5"/></svg>
     <a href="/" class="site-nav-brand">HarnessLab</a>
     <a href="/">Harnais</a>
-    <a href="/llm" title="Atelier LLM : l'intérieur du modèle actif (tokens, vecteurs, génération token par token)" data-i18n-title="common.links.llm_title">LLM</a>
+    <a href="/llm" title="Atelier LLM : l'intérieur d'un modèle (tokens, vecteurs, génération token par token)" data-i18n-title="common.links.llm_title">LLM</a>
     <a href="/rag" title="Atelier RAG : chercher puis répondre (découpage, embedding, base vectorielle, recherche, reranking)" data-i18n-title="common.links.rag_title">RAG</a>
     <a href="/mcp" title="Atelier MCP : le protocole MCP à manipuler (poignée de main JSON-RPC, documentation des outils, appel)" data-i18n-title="common.links.mcp_title">MCP</a>
     <a href="/security" title="Sécurité : matrice des risques, contrôles actifs, journal de sécurité complet et limites du harnais" data-i18n-title="common.links.security_title">Sécurité</a>
@@ -61,7 +61,7 @@
       <div class="bar-flyout" id="bar-log-panel" role="group" aria-label="Derniers événements" data-i18n-aria-label="common.bar.log.panel_title" hidden>
         <div class="bar-flyout-head">
           <h2 data-i18n="common.bar.log.panel_title">Derniers événements</h2>
-          <button type="button" class="bar-flyout-link" data-href="/security" data-i18n="common.bar.log.all_link">Journal de sécurité (page Sécurité)</button>
+          <button type="button" class="bar-flyout-link" data-href="/security#journal" data-i18n="common.bar.log.all_link">Journal de sécurité (page Sécurité)</button>
         </div>
         <label class="bar-log-filter">
           <input type="checkbox" id="bar-log-filter-security">
@@ -103,13 +103,25 @@
   <!-- Lot 3 of 2026-10-04: « Diagnostic et modèles », the diagnostic and story 25's table
        merged (EXPERIENCE.md > diagnostic-models-page; DESIGN.md > Diagnostic et modèles). -->
   <main class="diagnostic-models" id="main-content" tabindex="-1">
+    <!-- S19: the two kinds of models, two big tabs at the top of the page; what follows, down to
+         the panels, holds for both. -->
     <div class="page-head">
     <h1 data-i18n="diagnostic.title">Modèles</h1>
-    <div class="welcome-harness">
-      <button type="button" id="go-harness" class="button-primary" disabled data-i18n="diagnostic.welcome_harness_button">Aller au Harnais</button>
-      <span id="go-harness-reason" class="welcome-reason" role="status"></span>
+    <div class="tabs" id="models-tabs" role="tablist" aria-label="Types de modèles" data-i18n-aria-label="diagnostic.other_models.tabs.label">
+      <button type="button" role="tab" id="models-tab-llm" data-tab="llm" aria-selected="true" aria-controls="models-panel-llm"><span class="models-tab-name" data-i18n="diagnostic.other_models.tabs.llm">LLM</span> <span class="models-tab-hint" data-i18n="diagnostic.other_models.tabs.llm_hint">ils écrivent du texte</span></button>
+      <button type="button" role="tab" id="models-tab-other" data-tab="other" aria-selected="false" aria-controls="models-panel-other" tabindex="-1"><span class="models-tab-name" data-i18n="diagnostic.other_models.tabs.others">Autres modèles</span> <span class="models-tab-hint" data-i18n="diagnostic.other_models.tabs.others_hint">recherche, garde-fous, décision</span></button>
     </div>
-    <details id="g3-price-alerts" class="g3-price-alerts" hidden><summary id="g3-price-alerts-title"></summary><ul></ul></details>
+    <!-- S21: why these prices are listed, and each one confirmed or corrected in its row. -->
+    <details id="g3-price-alerts" class="g3-price-alerts" hidden><summary id="g3-price-alerts-title"></summary>
+      <p id="price-intro" data-i18n="diagnostic.price_intro">Ces prix ont été relevés il y a plus de 60 jours. Les coûts affichés et le plafond de dépense s'en servent. Ouvrez la page de tarifs du fournisseur et comparez, puis confirmez ou corrigez.</p>
+      <p class="card-why" data-i18n="diagnostic.price_scope">Votre relevé vaut sur ce poste seulement. Un prix plus récent, livré avec une mise à jour de HarnessLab, le remplacera.</p>
+      <p id="price-status" class="price-status" role="status"></p>
+      <ul id="price-notes" class="price-notes"></ul>
+      <ul id="price-rows" class="price-rows"></ul>
+      <details id="price-corrected" class="price-corrected" hidden><summary id="price-corrected-title"></summary>
+        <ul id="price-corrected-rows" class="price-rows"></ul>
+      </details>
+    </details>
     </div>
     <!-- A3 (Mo-01): the welcome of a workstation with no saved choice, and the way on to the
          Harness, greyed with its reason written beside it until a model is active. -->
@@ -119,8 +131,7 @@
     </section>
     <p id="publishers-error" class="models-error" role="alert" hidden></p>
 
-    <!-- J3: the checks and the tabs share one row (the tabs at its right end, after the checks in
-         reading order): the tab bar costs no line, the compact view keeps its 16 cards (CA9). -->
+    <!-- The checks and the way on to the Harness share one row: neither costs the cards a line. -->
     <div class="models-head-row">
     <details id="checks-panel" class="checks-panel" open>
       <summary><span class="checks-panel-title" data-i18n="diagnostic.checks_title">Contrôles</span> <span id="checks-summary" class="checks-panel-summary">· Diagnostic en cours…</span></summary>
@@ -128,11 +139,15 @@
       <ul id="checks" class="diagnostic-list"><li class="loading-note" data-i18n="diagnostic.loading">Diagnostic en cours…</li></ul>
     </details>
 
-    <!-- J3: the two tabs; the welcome, the checks and the price alert stay above them. -->
-    <div class="tabs" id="models-tabs" role="tablist" aria-label="Types de modèles" data-i18n-aria-label="diagnostic.other_models.tabs.label">
-      <button type="button" role="tab" id="models-tab-llm" data-tab="llm" aria-selected="true" aria-controls="models-panel-llm" data-i18n="diagnostic.other_models.tabs.llm">LLM</button>
-      <button type="button" role="tab" id="models-tab-other" data-tab="other" aria-selected="false" aria-controls="models-panel-other" tabindex="-1" data-i18n="diagnostic.other_models.tabs.others">Autres modèles</button>
+    <div class="welcome-harness">
+      <button type="button" id="go-harness" class="button-primary" disabled data-i18n="diagnostic.welcome_harness_button">Aller au Harnais</button>
+      <span id="go-harness-reason" class="welcome-reason" role="status"></span>
     </div>
+    </div>
+    <!-- S19: the choice or the test under way, then its outcome, while its card's drawer is closed. -->
+    <div id="models-activity" class="models-activity" hidden>
+      <span id="models-activity-text" role="status"></span>
+      <button type="button" id="models-activity-open" class="button-secondary" data-i18n="diagnostic.card.open">Voir le détail</button>
     </div>
 
     <div class="models-panel" id="models-panel-llm" role="tabpanel" aria-labelledby="models-tab-llm">
@@ -243,11 +258,13 @@
     // Lot 3 of 2026-10-04: one card per model, grouped by the session (`models.groups[].cards`,
     // AD-1): the page joins each card's sources (`models.groups[].models`) to their candidate
     // (`candidates[]`) or cloud row (`cloud.models[]`) by kind and ref, filters, sorts and lays
-    // them out; it never groups nor computes a capability.
+    // them out; it never groups nor computes a capability. S19: a card's detail opens in the
+    // drawer shared by the pages (detail-drawer.js), the filtered cards its items.
     import { dateTimeFormat, locale, numberFormat, ready, section, t } from "/static/i18n.js";
     import { BAR_MODEL_KINDS, feedBar } from "/static/bar.js";
     import { markBlocked } from "/static/reasons.js"; // D1 (K-02)
     import { icon as picto } from "/static/icons.js"; // C6 (K-06, I-17)
+    import { bindSummary, closeDetail, detailItemId, openDetail, refreshDetail } from "/static/detail-drawer.js";
 
     const $ = (id) => document.getElementById(id);
     const quote = (value) => t("common.format.quote", { text: value });
@@ -301,11 +318,15 @@
     const isModel = (model, kind, ref) => Boolean(model && model.kind === kind && model.ref === ref);
 
     // ---------- the page's own state ----------
-    let expanded = null; // the unfolded card's id (one at a time)
+    let detailItems = []; // the drawer's items: the cards the filters keep, as laid out
+    let shownDetail = { id: null, node: null }; // the shown detail, patched in place
+    let detailShape = ""; // the items as the drawer last knew them
+    let followed = null; // the card of the last choice or test, for `#models-activity`
+    const picks = new Map(); // card id -> the source its « Exécuté par » holds (the user's)
     let busy = false; // one intention at a time
     let pending = null; // `{kind, ref}` chosen, until its load ends (« Chargement… »)
     const testResults = new Map(); // cloud id -> the live `cloud_test` check (null: under way)
-    const cloudStatus = new Map(); // cloud id (or `provider:{id}`) -> the last intention's message
+    const cloudStatus = new Map(); // a cloud card's id -> the last intention's message
     const cardStatus = new Map(); // card id -> the last « Choisir » message
     let lastStates = null; // card id -> state, for the live announcements
 
@@ -374,7 +395,8 @@
         return;
       }
       if (old.nodeType !== Node.ELEMENT_NODE || old.isEqualNode(fresh)) return;
-      for (const { name } of [...old.attributes]) if (!fresh.hasAttribute(name)) old.removeAttribute(name);
+      const kept = old.classList.contains("card-where") ? "open" : null; // the user's own fold
+      for (const { name } of [...old.attributes]) if (name !== kept && !fresh.hasAttribute(name)) old.removeAttribute(name);
       for (const { name, value } of fresh.attributes) if (old.getAttribute(name) !== value) old.setAttribute(name, value);
       patchList(old, [...fresh.childNodes]);
     }
@@ -705,13 +727,12 @@
     function weightMark(card) {
       const mark = node("span", "model-card-weight");
       mark.dataset.weight = card.weight;
-      mark.title = card.weight_hint_text || "";
       const bar = node("span", "weight-bar");
       bar.setAttribute("aria-hidden", "true");
       const fill = node("span", "weight-bar-fill");
       fill.style.width = `${Math.round((card.weight_share ?? 0) * 100)}%`;
       bar.append(fill);
-      // The compact view has a short line: « Trop lourd », the whole sentence in the tooltip.
+      // The compact view has a short line: « Trop lourd », the whole sentence in the detail.
       const text = modelsView === "compact" ? card.weight_short_text || card.weight_text : card.weight_text;
       mark.append(node("span", "weight-text", text), bar);
       return mark;
@@ -728,20 +749,36 @@
       return t("diagnostic.card.name_sources", { ...vars, sources: t("diagnostic.card.sources", { count: v.members.length }) });
     }
 
-    const detailIds = new Map();
-    const detailId = (id) => {
-      if (!detailIds.has(id)) detailIds.set(id, `model-detail-${detailIds.size + 1}`);
-      return detailIds.get(id);
-    };
+    // The card's summary, on hover and focus, and the first line of its detail. The state is not
+    // in it: the card writes it.
+    function cardSummary(v) {
+      const m = v.members[0];
+      const parts = v.cloud
+        ? [m.hosting_label_text]
+        : [v.card.size_text ?? t("diagnostic.card.unknown_size"), v.card.params_text, t("diagnostic.card.on_host"), v.card.weight_hint_text || v.card.weight_text];
+      const said = (label, value) => t("common.format.label_value", { label, value });
+      parts.push(said(COLUMNS.tools, m.tools_text), said(COLUMNS.reasoning, m.reasoning_text));
+      return parts.filter(Boolean).join(" · ");
+    }
+
+    // A card's head opens its detail; its summary is bound once the card is in the page.
+    function headButton(id, label, summary) {
+      const head = node("button", "model-card-head");
+      head.type = "button";
+      head.dataset.action = "open-detail";
+      head.dataset.card = head.dataset.focusKey = id;
+      head.setAttribute("aria-haspopup", "dialog");
+      head.setAttribute("aria-label", label);
+      head.setAttribute("aria-description", summary);
+      return head;
+    }
 
     function cardNode(v) {
       const { card, group, members } = v;
-      const open = expanded === card.id;
       const classes = ["model-card"];
       if (v.cloud) classes.push("is-cloud");
       if (v.state === "active") classes.push("is-active");
       if (["incompatible", "error"].includes(v.state)) classes.push("is-unusable");
-      if (open) classes.push("is-expanded");
       if (!v.cloud && card.weight) classes.push("has-weight"); // K3: its third line, compact view
       const article = node("article", classes.join(" "));
       article.dataset.key = card.id;
@@ -749,14 +786,7 @@
       article.dataset.values = card.source_values.join(" ");
       article.dataset.state = v.state;
 
-      const head = node("button", "model-card-head");
-      head.type = "button";
-      head.dataset.action = "toggle";
-      head.dataset.card = card.id;
-      head.setAttribute("aria-expanded", String(open));
-      if (open) head.setAttribute("aria-controls", detailId(card.id));
-      head.setAttribute("aria-label", cardName(v));
-      if (modelsView === "compact") head.title = card.name; // the name may be cut on one line
+      const head = headButton(card.id, cardName(v), cardSummary(v));
       const title = node("span", "model-card-title");
       title.append(node("span", "model-card-name", card.name), node("span", "model-card-origin", card.origin_text));
       const size = node("span", "model-card-size");
@@ -778,22 +808,12 @@
       if (!v.cloud && card.weight) head.append(weightMark(card));
       head.append(foot);
       article.append(head);
-      if (!open) return article;
-
-      const fold = node("button", "button-secondary model-card-fold", t("diagnostic.card.fold"));
-      fold.type = "button";
-      fold.dataset.action = "fold";
-      fold.dataset.card = card.id;
-      fold.title = t("diagnostic.card.fold_name");
-      article.append(fold, v.cloud ? cloudDetail(v) : localDetail(v));
       return article;
     }
 
-    function detailRegion(v) {
+    function detailRegion(id) {
       const region = node("div", "model-card-detail");
-      region.id = detailId(v.card.id);
-      region.setAttribute("role", "region");
-      region.setAttribute("aria-label", v.card.name);
+      region.dataset.card = id;
       return region;
     }
 
@@ -839,17 +859,48 @@
       return list;
     }
 
-    const whereOf = (m) => (m.kind === "server" ? candidateOf(m)?.server_url || m.title_text : m.ref);
+    // S19: the program that runs a source: HarnessLab itself for a file, else its server.
+    const runBy = (m) =>
+      m.kind === "server" ? t("diagnostic.card.run_served", { provider: m.served_by_text }) : t("diagnostic.card.run_harnesslab");
 
-    function chooseButton(m, labelKey) {
-      const button = node("button", "button-primary", t(labelKey));
+    // The source « Choisir » takes: the user's, else the one in use, else the session's advice.
+    function pickedSource(v) {
+      const { card, members } = v;
+      const held = members.find((m) => m.value === picks.get(card.id));
+      const used = [pending, loadedModel, selectedModel]
+        .map((model) => members.find((m) => isModel(model, m.kind, m.ref)))
+        .find(Boolean);
+      return [held, used].find((m) => m?.usable) ?? members.find((m) => m.value === card.default_value) ?? members.find((m) => m.usable) ?? members[0];
+    }
+
+    // « Où est le fichier ? »: the paths of the card's files, folded, each with where it was found.
+    function whereFold(v) {
+      const paths = new Map();
+      for (const m of v.members) {
+        const path = m.gguf_path || (m.kind === "file" ? m.ref : null);
+        if (path && !paths.has(path)) paths.set(path, m.origin_text);
+      }
+      if (!paths.size) return null;
+      const fold = node("details", "card-where");
+      fold.dataset.key = "where";
+      fold.dataset.focusKey = "card-where";
+      fold.append(node("summary", "", t("diagnostic.card.where")), ...[...paths].flatMap(([path, origin]) => [node("p", "card-why", origin), node("p", "card-path", path)]));
+      return fold;
+    }
+
+    function chooseButton(m, cardId) {
+      const button = node("button", "button-primary", t("diagnostic.card.choose"));
       button.type = "button";
       button.dataset.action = "choose";
       button.dataset.kind = m.kind;
       button.dataset.ref = m.ref;
+      button.dataset.card = cardId;
       button.disabled = busy || pending !== null;
       return button;
     }
+
+    // Why « Choisir » and « Tester » wait, written beside them.
+    const busyHint = () => (busy || pending !== null ? node("span", "card-hint is-reason", t("diagnostic.card.busy")) : null);
 
     // Capabilities: one value, or one per source when they differ (a window bounded by
     // llama-server's -c), each with its reason, visible.
@@ -879,54 +930,73 @@
       return dl;
     }
 
+    // The programs that can run the card's file, one row each: its state, its messages. A program
+    // with two sources (two copies, two names in Ollama) says which.
+    function runSection(v, picked) {
+      const { card, members } = v;
+      const rows = members.map((m) => {
+        const state = sourceState(m);
+        const row = node("div", `card-source${state === "active" ? " is-active" : ""}`);
+        row.dataset.key = `source:${m.value}`;
+        row.dataset.value = m.value;
+        const label = node("label", "card-source-pick");
+        const radio = node("input");
+        radio.type = "radio";
+        radio.name = `run-${card.id}`;
+        radio.value = m.value;
+        radio.dataset.runCard = card.id;
+        radio.dataset.focusKey = `run:${m.value}`;
+        radio.disabled = !m.usable;
+        radio.toggleAttribute("checked", m === picked && m.usable);
+        const alone = members.filter((x) => runBy(x) === runBy(m)).length === 1;
+        const which = m.kind === "server" ? m.name : m.origin_text;
+        label.append(radio, node("strong", "", alone ? runBy(m) : t("common.format.label_value", { label: runBy(m), value: which })));
+        row.append(label, pill(state), ...sourceMessages(m));
+        return row;
+      });
+      const served = members.some((m) => m.kind === "server");
+      const ours = members.some((m) => m.kind === "file");
+      return cardSection(
+        "sources",
+        "diagnostic.sections.run_by",
+        ...rows,
+        card.default_reason_text ? node("p", "card-why run-advice", card.default_reason_text) : null,
+        served && ours ? node("p", "card-why run-difference", t("diagnostic.card.run_difference")) : null
+      );
+    }
+
     function localDetail(v) {
-      const { members } = v;
-      const region = detailRegion(v);
+      const { card, members } = v;
+      const region = detailRegion(card.id);
       const loaded = body?.loaded?.label;
-      const left = node("div", "card-column");
-      left.dataset.key = "left";
-      if (members.length > 1) {
-        // Several sources: each its line, its state, its messages and its own « Choisir ».
-        const rows = members.map((m) => {
-          const state = sourceState(m);
-          const row = node("div", `card-source${state === "active" ? " is-active" : ""}`);
-          row.dataset.key = `source:${m.value}`;
-          row.dataset.value = m.value;
-          const main = node("div", "card-source-main");
-          main.append(node("strong", "", m.origin_text), node("p", "card-path", whereOf(m)), ...sourceMessages(m));
-          row.append(main, node("span", "card-source-size", m.bytes_text ?? "—"), pill(state));
-          if (state !== "active" && m.usable) row.append(chooseButton(m, "diagnostic.card.choose_source"));
-          return row;
-        });
-        const sources = cardSection("sources", "diagnostic.sections.sources", ...rows);
-        sources.classList.add("card-section-wide");
-        region.append(sources);
-      } else {
-        const [m] = members;
-        left.append(
-          cardSection("diagnostic", "diagnostic.sections.diagnostic", ...sourceMessages(m)),
-          cardSection(
-            "where",
-            m.kind === "server" ? "diagnostic.sections.address" : "diagnostic.sections.file",
-            node("p", "card-path", whereOf(m))
-          )
-        );
-        region.append(left);
-      }
-      const right = node("div", "card-column");
-      right.dataset.key = "right";
-      right.append(cardSection("capabilities", "diagnostic.sections.capabilities", facts(members)));
-      region.append(right);
+      const picked = pickedSource(v);
+      const several = members.length > 1;
+      if (several) region.append(runSection(v, picked));
+
       const actions = node("div", "card-actions");
       actions.dataset.key = "actions";
-      if (members.length === 1) {
-        const [m] = members;
-        if (m.usable && !isModel(loadedModel, m.kind, m.ref)) actions.append(chooseButton(m, "diagnostic.card.choose"));
+      if (picked.usable && !isModel(loadedModel, picked.kind, picked.ref)) {
+        actions.append(...[chooseButton(picked, card.id), busyHint()].filter(Boolean));
+        if (loaded) actions.append(node("span", "card-hint", t("diagnostic.card.replace_hint", { model: loaded })));
       }
-      const offered = members.some((m) => m.usable && !isModel(loadedModel, m.kind, m.ref));
-      if (offered && loaded) actions.append(node("span", "card-hint", t("diagnostic.card.replace_hint", { model: loaded })));
-      if (cardStatus.has(v.card.id)) actions.append(node("span", "card-status", cardStatus.get(v.card.id)));
+      if (cardStatus.has(card.id)) actions.append(node("span", "card-status", cardStatus.get(card.id)));
       if (actions.childNodes.length) region.append(actions);
+
+      if (!several) region.append(cardSection("diagnostic", "diagnostic.sections.diagnostic", ...sourceMessages(picked)));
+      const about = facts(members);
+      const row = (label, text, why) => {
+        const dd = node("dd", "", text);
+        if (why) dd.append(node("span", "card-why", why));
+        about.append(node("dt", "", label), dd);
+      };
+      row(t("diagnostic.card.size"), [card.size_text ?? t("diagnostic.card.unknown_size"), card.params_text, card.quantization_text].filter(Boolean).join(" · "));
+      if (card.weight_text) row(t("diagnostic.card.memory"), card.weight_text, card.weight_hint_text);
+      if (!several) row(t("diagnostic.sections.run_by"), picked.kind === "server" ? picked.served_by_text : "HarnessLab", picked.origin_text);
+      const servers = [...new Set(members.map((m) => candidateOf(m)?.server_url).filter(Boolean))];
+      if (servers.length) row(t("diagnostic.sections.address"), servers.join(" · "));
+      region.append(cardSection("capabilities", "diagnostic.sections.capabilities", about));
+      const where = whereFold(v);
+      if (where) region.append(where);
       return region;
     }
 
@@ -945,7 +1015,7 @@
     function cloudDetail(v) {
       const m = v.members[0];
       const row = v.row;
-      const region = detailRegion(v);
+      const region = detailRegion(v.card.id);
       if (!row) {
         region.append(cardSection("capabilities", "diagnostic.sections.capabilities", facts(v.members)));
         return region;
@@ -974,6 +1044,7 @@
       input.type = "password";
       input.autocomplete = "off";
       input.dataset.keyInput = row.id;
+      input.dataset.focusKey = `key:${row.id}`;
       // AD-20: the variable's name only, never its value; a key typed here comes first.
       const fromEnv = row.key_source === "env";
       input.placeholder = fromEnv
@@ -996,18 +1067,8 @@
       const result = testResults.has(row.id) ? testResults.get(row.id) : row.last_test;
       const tests = [];
       if (result) tests.push(testNote(result));
-      if (cloudStatus.has(row.id)) tests.push(node("p", "card-status", cloudStatus.get(row.id)));
+      if (cloudStatus.has(v.card.id)) tests.push(node("p", "card-status", cloudStatus.get(v.card.id)));
       const testSection = tests.length ? cardSection("last-test", "diagnostic.sections.last_test", ...tests) : null;
-
-      // A missing key: its field first (EXPERIENCE.md > Carte cloud : Clé manquante).
-      const first = row.key_set || fromEnv ? [dataSection, keySection] : [keySection, dataSection];
-      const left = node("div", "card-column");
-      left.dataset.key = "left";
-      left.append(...first);
-      const right = node("div", "card-column");
-      right.dataset.key = "right";
-      right.append(...[caps, testSection].filter(Boolean));
-      region.append(left, right);
 
       // The actions: « Tester », « Choisir ce modèle… » behind the warning, then their notes.
       const actions = node("div", "card-actions");
@@ -1029,10 +1090,13 @@
         const why = node("span", "card-hint is-reason", row.disabled_text);
         why.id = `card-why-${row.id}`;
         actions.append(why);
-      }
+      } else if (busyHint()) actions.append(busyHint());
       actions.append(node("span", "card-hint", row.test_hint_text));
       if (!active) actions.append(node("span", "card-hint", t("diagnostic.card.cloud_hint")));
-      region.append(actions);
+      // A missing key: its field first (EXPERIENCE.md > Carte cloud : Clé manquante); else what
+      // one comes for, the actions.
+      const hasKey = row.key_set || fromEnv;
+      region.append(...[hasKey ? null : keySection, actions, testSection, caps, dataSection, hasKey ? keySection : null].filter(Boolean));
       return region;
     }
 
@@ -1163,12 +1227,14 @@
         if (!groups.has(key)) groups.set(key, { group: v.group, cards: [] });
         groups.get(key).cards.push(v);
       }
+      const laid = [];
       const rows = [...groups.values()].map(({ group, cards }) => {
         if (sort) cards.sort((a, b) => compareValues(sort(a), sort(b)) || a.order - b.order);
+        laid.push(...cards);
         return groupNode(group, cards);
       });
       if (unusable.length) rows.push(foldedNode("unusable", unusable));
-      return { rows, mine, shown, unusable };
+      return { rows, mine, shown, unusable, laid };
     }
 
     // J3: « N modèles spécialisés : voir l'onglet Autres modèles », a link that opens the tab.
@@ -1216,6 +1282,270 @@
       goHarnessEl.title = goHarnessReasonEl.textContent;
     }
 
+    // ---------- S19: the drawer's items ----------
+
+    // An item's detail. Shown already, its nodes are patched in place: a key being typed, an open
+    // menu, the pressed button and the scroll survive every event of the stream.
+    function detailItem(id, title, summary, make, onShown) {
+      const content = () => {
+        const fresh = make();
+        const { id: shownId, node: region } = shownDetail;
+        if (shownId === id && region.isConnected) {
+          patchList(region, [...fresh.childNodes]);
+          // The attribute says the picked program; a radio the user touched forgets it.
+          for (const radio of region.querySelectorAll("input[type=radio]")) radio.checked = radio.hasAttribute("checked");
+          return region;
+        }
+        shownDetail = { id, node: fresh };
+        queueMicrotask(() => {
+          renderActivity(); // the drawer moved on to another card: no repaint
+          onShown?.();
+        });
+        return fresh;
+      };
+      return { id, title, summary, content };
+    }
+
+    const cardItem = (v) =>
+      detailItem(v.card.id, v.card.name, cardSummary(v), () => (v.cloud ? cloudDetail(v) : localDetail(v)));
+    const providerItem = (p) =>
+      detailItem(providerCardId(p), p.name, providerSummary(p), () => providerDetail(p), () => ensureMenu(providerOf(p.id) ?? p));
+
+    // After a paint: the open detail follows the data. The drawer redraws only when its items do.
+    function syncDetail() {
+      for (const item of detailItems) {
+        const head = cardOf(item.id)?.querySelector(".model-card-head");
+        if (head) bindSummary(head, item.summary);
+      }
+      const shown = detailItemId();
+      if (shown === null) return;
+      const shape = JSON.stringify(detailItems.map((item) => [item.id, item.title, item.summary]));
+      const item = detailItems.find((x) => x.id === shown);
+      if (item && shape === detailShape) item.content();
+      else refreshDetail();
+      detailShape = shape;
+    }
+
+    // The drawer tells no one that it closes: its line of activity comes back, and a key typed
+    // but not saved leaves with its field.
+    let drawerWatch = null;
+    function watchDrawer() {
+      const drawer = $("detail-drawer");
+      const watch = new MutationObserver(() => {
+        if (!drawer.hidden) return;
+        shownDetail = { id: null, node: null };
+        renderActivity();
+      });
+      watch.observe(drawer, { attributes: true, attributeFilter: ["hidden"] });
+      return watch;
+    }
+
+    function showDetail(id, opener) {
+      const at = detailItems.findIndex((item) => item.id === id);
+      if (at < 0) return;
+      openDetail(() => detailItems, at, opener);
+      drawerWatch ??= watchDrawer();
+      detailShape = "";
+      paint();
+    }
+
+    // « Modèle : ce qui se passe », while the card's own detail is not on screen; an outcome read
+    // there is not repeated here.
+    function renderActivity() {
+      const text = followed && (cloudStatus.get(followed) ?? cardStatus.get(followed));
+      const item = detailItems.find((x) => x.id === followed);
+      const seen = followed !== null && detailItemId() === followed;
+      if (seen && !busy && pending === null && !refreshing.size) followed = null;
+      const box = $("models-activity");
+      box.hidden = !text || seen;
+      const line = box.hidden ? "" : t("common.format.label_value", { label: item?.title ?? followedName, value: text });
+      if ($("models-activity-text").textContent !== line) $("models-activity-text").textContent = line;
+      $("models-activity-open").hidden = !item;
+    }
+
+    let followedName = ""; // the filters may hide the card meanwhile
+    function follow(id) {
+      followed = id;
+      followedName = detailItems.find((x) => x.id === id)?.title ?? "";
+    }
+
+    // ---------- S21: the prices to check again (G3) ----------
+
+    const priceForms = new Set(); // ids whose « Corriger le prix » form is open
+    const priceErrors = new Map(); // id -> why its last price was refused
+    const priceConfirms = new Map(); // id -> {prices, texts}: a price far from the former one, to confirm
+    let priceSending = null; // the id whose price is being saved
+
+    function paintPrices() {
+      const alerts = body.cloud?.price_alerts ?? [];
+      const notes = body.cloud?.price_notes ?? [];
+      const due = new Set(alerts.map((a) => a.id));
+      const corrected = (body.cloud?.price_corrected ?? []).filter((row) => !due.has(row.id));
+      const correctedTitle = t("diagnostic.price_corrected_title", { count: String(corrected.length) });
+      const alone = !alerts.length && !notes.length; // the box then only holds the corrected prices
+      $("g3-price-alerts").hidden = alone && !corrected.length && !$("price-status").textContent;
+      $("g3-price-alerts-title").textContent = alerts.length
+        ? t("diagnostic.g3_price_alerts_title", { count: String(alerts.length) })
+        : notes.length ? t("diagnostic.price_ignored_title", { count: String(notes.length) })
+          : corrected.length ? correctedTitle : t("diagnostic.price_none_title");
+      $("price-intro").hidden = !alerts.length;
+      patchList($("price-notes"), notes.map((text) => node("li", "", text)));
+      patchList($("price-rows"), alerts.map((row) => priceRow(row, true)));
+      patchList($("price-corrected-rows"), corrected.map((row) => priceRow(row, false)));
+      $("price-corrected").hidden = !corrected.length;
+      $("price-corrected-title").textContent = correctedTitle;
+      $("price-corrected-title").hidden = alone; // the box's own title says it
+      if (alone) $("price-corrected").open = true;
+    }
+
+    function priceButton(action, row, className, text) {
+      const button = node("button", className, text);
+      button.type = "button";
+      button.dataset.priceAction = action;
+      button.dataset.id = row.id;
+      button.disabled = priceSending !== null;
+      button.setAttribute("aria-label", t("common.format.label_value", { label: text, value: row.model }));
+      return button;
+    }
+
+    // `due`: the price is to be checked again; otherwise it was corrected on this computer.
+    function priceRow(row, due) {
+      const li = node("li", "price-row");
+      li.dataset.key = `price:${row.id}`;
+      const actions = node("div", "price-actions");
+      if (row.pricing_url) {
+        const link = node("a", "", t("diagnostic.price_open"));
+        link.href = row.pricing_url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.setAttribute("aria-label", t("diagnostic.price_open_label", { provider: row.provider }));
+        actions.append(link);
+      }
+      if (due) actions.append(priceButton("same", row, "button-secondary", t("diagnostic.price_same")));
+      const correct = priceButton("correct", row, "button-secondary", t("diagnostic.price_correct"));
+      correct.setAttribute("aria-expanded", String(priceForms.has(row.id)));
+      actions.append(correct);
+      if (row.corrected) actions.append(priceButton("shipped", row, "button-secondary", t("diagnostic.price_reset")));
+      li.append(node("p", "price-model", due ? row.text : `${row.provider}, ${row.model}`), node("p", "card-why", row.price_text), actions);
+      if (priceForms.has(row.id)) li.append(priceForm(row));
+      const confirm = priceConfirms.get(row.id);
+      if (confirm) {
+        const ask = node("div", "price-confirm");
+        ask.setAttribute("role", "alert");
+        const list = node("ul", "price-notes");
+        list.append(...confirm.texts.map((text) => node("li", "", text)));
+        const answers = node("div", "price-actions");
+        answers.append(priceButton("confirm", row, "button-primary", t("diagnostic.price_confirm")));
+        ask.append(node("p", "", t("diagnostic.price_confirm_intro")), list, answers);
+        li.append(ask);
+      }
+      const error = priceErrors.get(row.id);
+      if (error) {
+        const line = node("p", "price-error", error);
+        line.id = `price-error-${row.id}`;
+        line.setAttribute("role", "alert");
+        li.append(line);
+      }
+      return li;
+    }
+
+    function priceForm(row) {
+      const form = node("form", "price-form");
+      form.noValidate = true;
+      form.dataset.priceForm = row.id;
+      const amount = numberFormat({ maximumFractionDigits: 6, useGrouping: false });
+      for (const { key, label_text: text, value } of row.fields) {
+        const label = node("label", "price-field");
+        const input = node("input", "field-input");
+        input.type = "text";
+        input.inputMode = "decimal";
+        input.autocomplete = "off";
+        input.name = key;
+        input.setAttribute("value", amount.format(value)); // the attribute: a typed text survives
+        if (priceErrors.has(row.id)) input.setAttribute("aria-describedby", `price-error-${row.id}`);
+        label.append(node("span", "", text), input, node("span", "price-unit", t("diagnostic.price_unit")));
+        form.append(label);
+      }
+      const rate = numberFormat({ maximumFractionDigits: 4 }).format(body.cloud?.eur_per_usd ?? 1);
+      form.append(node("p", "card-why", t("diagnostic.price_euro", { rate })));
+      const actions = node("div", "price-actions");
+      const save = priceButton("save", row, "button-primary", t("diagnostic.price_save"));
+      save.type = "submit";
+      actions.append(save, priceButton("cancel", row, "button-secondary", t("diagnostic.price_cancel")));
+      form.append(actions);
+      return form;
+    }
+
+    const priceControl = (action, id) =>
+      $("g3-price-alerts").querySelector(`[data-price-action="${action}"][data-id="${CSS.escape(id)}"]`);
+
+    function togglePriceForm(id) {
+      const open = !priceForms.has(id);
+      priceErrors.delete(id);
+      priceConfirms.delete(id);
+      if (open) priceForms.add(id);
+      else priceForms.delete(id);
+      paint();
+      if (open) document.querySelector(`form[data-price-form="${CSS.escape(id)}"] input`)?.focus();
+      else priceControl("correct", id)?.focus();
+    }
+
+    // `prices`: the form's texts, read by the session; null: the price has not changed.
+    // `more`: `confirmed`, a far price the user confirmed; `shipped`, back to the shipped price.
+    async function sendPrice(id, prices, more = {}) {
+      if (priceSending !== null) return;
+      priceSending = id;
+      priceErrors.delete(id);
+      priceConfirms.delete(id);
+      $("price-status").textContent = "";
+      paint();
+      let saved = null;
+      try {
+        const { ok, body: answer } = await post("/api/intentions/cloud_price", { id, prices, ...more });
+        if (ok && answer.confirm_texts) priceConfirms.set(id, { prices, texts: answer.confirm_texts });
+        else if (ok) saved = answer;
+        else priceErrors.set(id, typeof answer.detail === "string" ? answer.detail : t("diagnostic.failed", { cause: "HTTP 422" }));
+      } catch (error) {
+        priceErrors.set(id, t("diagnostic.failed", { cause: error.message }));
+      }
+      priceSending = null;
+      if (!saved) {
+        paint();
+        if (priceConfirms.has(id)) priceControl("confirm", id)?.focus();
+        else (prices ? document.querySelector(`form[data-price-form="${CSS.escape(id)}"] input`) : priceControl(more.shipped ? "shipped" : "same", id))?.focus();
+        return;
+      }
+      priceForms.delete(id);
+      const others = (body.cloud.price_corrected ?? []).filter((row) => row.id !== id);
+      body.cloud.price_corrected = saved.price.corrected ? [...others, saved.price] : others;
+      body.cloud.price_alerts = (body.cloud.price_alerts ?? []).filter((a) => a.id !== id);
+      $("price-status").textContent = saved.message_text;
+      // The menu and the details read before hold the former price.
+      if (saved.price.provider_id) invalidateProvider(saved.price.provider_id);
+      paint();
+      $("g3-price-alerts-title").focus();
+      loadDiagnostic();
+    }
+
+    $("g3-price-alerts").addEventListener("click", (event) => {
+      const button = event.target.closest("[data-price-action]");
+      if (!button) return;
+      const { priceAction: action, id } = button.dataset;
+      if (action === "same") sendPrice(id, null);
+      else if (action === "shipped") sendPrice(id, null, { shipped: true });
+      else if (action === "confirm") sendPrice(id, priceConfirms.get(id).prices, { confirmed: true });
+      else if (action === "correct" || action === "cancel") togglePriceForm(id);
+    });
+    // A text typed again is another price: the confirmation asked for the former one goes.
+    $("g3-price-alerts").addEventListener("input", (event) => {
+      if (priceConfirms.delete(event.target.form?.dataset.priceForm)) paintPrices();
+    });
+    $("g3-price-alerts").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const form = event.target;
+      sendPrice(form.dataset.priceForm, Object.fromEntries(new FormData(form)));
+    });
+
     // The cards, the zones and the counter; a card, a typed key and the focus survive it.
     function paint() {
       if (!body) return;
@@ -1224,29 +1554,17 @@
       const errorText = body.models?.publishers_error_text ?? "";
       error.hidden = !errorText;
       error.textContent = errorText;
-      // G3: one line per price read more than 60 days ago (provider, model, date).
-      const priceAlerts = body.cloud?.price_alerts ?? [];
-      const priceBox = $("g3-price-alerts");
-      priceBox.hidden = priceAlerts.length === 0;
-      $("g3-price-alerts-title").textContent = t("diagnostic.g3_price_alerts_title", { count: String(priceAlerts.length) });
-      priceBox.querySelector("ul").replaceChildren(...priceAlerts.map((a) => {
-        const li = document.createElement("li");
-        li.textContent = a.text;
-        return li;
-      }));
+      paintPrices();
       const all = views();
       fillPublishers(all);
       const wanted = wantedFilters();
       const filtering = Object.values(wanted).some(Boolean);
-      let local = zone(all, "local", wanted);
-      let network = zone(all, "network", wanted);
-      // An unfolded card the filters hide (or the session no longer lists) folds.
+      const local = zone(all, "local", wanted);
+      const network = zone(all, "network", wanted);
       const providers = shownProviders(wanted);
-      if (expanded && ![...local.shown, ...network.shown].some((v) => v.card.id === expanded) && !providers.some((p) => providerCardId(p) === expanded)) {
-        expanded = null;
-        local = zone(all, "local", wanted);
-        network = zone(all, "network", wanted);
-      }
+      detailItems = body.models
+        ? [...local.laid.map(cardItem), ...providers.map(providerItem), ...network.laid.map(cardItem)]
+        : [];
       if (!body.models) {
         patchList(localEl, [zoneNote(t("models.table_unavailable"), "unavailable")]);
         patchList(cloudEl, []);
@@ -1269,8 +1587,10 @@
         if (!network.mine.length && !providerRows().length) cloudRows.push(zoneNote(t("diagnostic.no_cloud"), "none"));
         else if (!network.shown.length && !providers.length) cloudRows.push(zoneNote(t("diagnostic.card.no_match_cloud"), "no-match"));
         patchList(cloudEl, cloudRows);
-        syncProviderFields();
       }
+      syncDetail();
+      syncProviderFields();
+      renderActivity();
       // The counter: « 17 modèles (19 sources) au dernier diagnostic », « 5 modèles sur 17 ».
       const summaryEl = $("models-summary");
       // E1: the specialised models are neither usable nor « non utilisables »: their section counts them.
@@ -1311,7 +1631,7 @@
     // ---------- C5b: the providers' cards ----------
     // One card per provider (`cloud.providers[]`: no network call, no list). Its model list is
     // read once per load by `cloud_catalog_refresh` (the page never reads it at a repaint),
-    // its menu from `GET /api/cloud/catalog/{id}` when the card is unfolded, a model's detail
+    // its menu from `GET /api/cloud/catalog/{id}` when its detail is shown, a model's detail
     // from `?model=`. AD-15 / AD-20: a key leaves the field once, to `set_provider_key`, and
     // nothing of it stays in the page; every text a list holds is set as text, never as HTML.
 
@@ -1352,6 +1672,7 @@
     function providerState(p) {
       if (loadedModel?.kind === "cloud" && providerOwns(p, loadedModel.ref)) return "active";
       if (pending?.kind === "cloud" && providerOwns(p, pending.ref)) return "loading";
+      if ([...testResults].some(([ref, result]) => result === null && providerOwns(p, ref))) return "testing";
       return { stored: "key_stored", env: "key_env", refused: "key_refused", reenter: "key_reenter" }[p.key_state] ?? "key_missing";
     }
 
@@ -1373,7 +1694,7 @@
       menuErrors.delete(id);
       for (const key of [...providerDetails.keys()]) if (key.startsWith(`${id}\n`)) providerDetails.delete(key);
       const p = providerOf(id);
-      if (p && expanded === providerCardId(p)) ensureMenu(p);
+      if (p && detailItemId() === providerCardId(p)) ensureMenu(p);
       else paint();
     }
 
@@ -1391,7 +1712,7 @@
         menuErrors.delete(p.id);
         providerMenus.set(p.id, menu);
       } catch (error) {
-        // Said on the card; « Actualiser » or the next unfolding asks again.
+        // Said on the card; « Actualiser » or the next opening asks again.
         if (epoch === epochOf(p.id)) menuErrors.set(p.id, t("diagnostic.failed", { cause: error.message }));
         paint();
         return;
@@ -1450,6 +1771,7 @@
       input.value = "";
       if (!p || !key || refreshing.has(p.id)) return;
       refreshing.add(p.id);
+      follow(providerCardId(p));
       cloudStatus.set(providerCardId(p), t("diagnostic.key.saving"));
       paint();
       try {
@@ -1498,23 +1820,17 @@
       });
     }
 
+    const providerSummary = (p) => [p.hosting_text, providerCount(p)].filter(Boolean).join(" · ");
+
     function providerCardNode(p) {
       const id = providerCardId(p);
-      const open = expanded === id;
       const state = providerState(p);
-      const article = node("article", ["model-card", "is-cloud", "is-provider", state === "active" ? "is-active" : "", open ? "is-expanded" : ""].filter(Boolean).join(" "));
+      const article = node("article", ["model-card", "is-cloud", "is-provider", state === "active" ? "is-active" : ""].filter(Boolean).join(" "));
       article.dataset.key = id;
       article.dataset.card = id;
       article.dataset.provider = p.id;
       article.dataset.state = state;
-      const head = node("button", "model-card-head");
-      head.type = "button";
-      head.dataset.action = "toggle";
-      head.dataset.card = id;
-      head.setAttribute("aria-expanded", String(open));
-      if (open) head.setAttribute("aria-controls", detailId(id));
-      head.setAttribute("aria-label", t("diagnostic.card.name", { name: p.name, publisher: p.hosting_text, size: providerCount(p), state: stateText(state) }));
-      if (modelsView === "compact") head.title = p.name;
+      const head = headButton(id, t("diagnostic.card.name", { name: p.name, publisher: p.hosting_text, size: providerCount(p), state: stateText(state) }), providerSummary(p));
       const title = node("span", "model-card-title");
       title.append(node("span", "model-card-name", p.name), node("span", "model-card-origin", p.hosting_text));
       const size = node("span", "model-card-size");
@@ -1526,14 +1842,6 @@
       if (p.aggregator) foot.append(node("span", "sources-chip", t("diagnostic.providers.publisher")));
       head.append(providerLogo(p), title, size, foot);
       article.append(head);
-      if (!open) return article;
-
-      const fold = node("button", "button-secondary model-card-fold", t("diagnostic.card.fold"));
-      fold.type = "button";
-      fold.dataset.action = "fold";
-      fold.dataset.card = id;
-      fold.title = t("diagnostic.card.fold_name");
-      article.append(fold, providerDetail(p));
       return article;
     }
 
@@ -1619,6 +1927,7 @@
         groups.push(group(t("diagnostic.providers.others"), others));
       }
       select.append(...groups.filter(Boolean));
+      if (picked) select.value = picked;
       return select;
     }
 
@@ -1639,7 +1948,7 @@
 
     function providerDetail(p) {
       const id = providerCardId(p);
-      const region = detailRegion({ card: { id, name: p.name } });
+      const region = detailRegion(id);
       const menu = providerMenus.get(p.id);
       const picked = pickOf(p);
       const option = menu && picked ? optionsOf(menu).find((o) => o.id === picked) : null;
@@ -1662,6 +1971,7 @@
       input.type = "password";
       input.autocomplete = "off";
       input.dataset.keyInput = id;
+      input.dataset.focusKey = `key:${id}`;
       input.placeholder = p.key_state === "env"
         ? t("diagnostic.key.from_env", { env: p.key_env })
         : p.key_state === "stored" || p.key_state === "refused" ? t("diagnostic.key.saved") : t("diagnostic.key.placeholder");
@@ -1679,9 +1989,6 @@
       keyNotes.push(node("p", "card-why", cloud.key_hint_text));
       const keySection = cardSection("key", "diagnostic.sections.key", keyRow, ...keyNotes);
       const hasKey = ["stored", "env", "refused"].includes(p.key_state);
-      const left = node("div", "card-column");
-      left.dataset.key = "left";
-      left.append(...(hasKey ? [dataSection, keySection] : [keySection, dataSection]));
 
       // The list: its date, its refresh, its reason when out of date; then the menu.
       const listLine = node("div", "provider-list-line");
@@ -1708,6 +2015,7 @@
           search.type = "search";
           search.autocomplete = "off";
           search.dataset.providerSearch = p.id;
+          search.value = providerSearch.get(p.id) ?? "";
           search.placeholder = t("diagnostic.providers.filter_placeholder");
           search.setAttribute("aria-label", t("diagnostic.providers.filter_label", { provider: p.name }));
           modelSection.append(search);
@@ -1718,18 +2026,12 @@
         if (gone) modelSection.append(message("warn", gone.gone_text));
       }
       const capSection = option ? cardSection("capabilities", "diagnostic.sections.capabilities", capabilities(p, option, detail)) : null;
-      const notices = [];
-      if (detail?.warning?.catalog_text) notices.push(message("warn", detail.warning.catalog_text));
-      else if (detail?.price_unknown) notices.push(message("warn", t("diagnostic.providers.price_unknown")));
+      if (detail?.warning?.catalog_text) modelSection.append(message("warn", detail.warning.catalog_text));
+      else if (detail?.price_unknown) modelSection.append(message("warn", t("diagnostic.providers.price_unknown")));
       const result = detail?.ref ? (testResults.has(detail.ref) ? testResults.get(detail.ref) : detail.last_test) : null;
       const testSection = result || cloudStatus.has(id)
         ? cardSection("last-test", "diagnostic.sections.last_test", result ? testNote(result) : null, cloudStatus.has(id) ? node("p", "card-status", cloudStatus.get(id)) : null)
         : null;
-      const right = node("div", "card-column");
-      right.dataset.key = "right";
-      right.append(...[modelSection, capSection, ...notices, testSection].filter(Boolean));
-      region.append(left, right);
-
       // The actions: « Tester » and « Choisir ce modèle… » (behind the warning), disabled with
       // their reason, which takes the focus to the key's field when it is the key.
       const actions = node("div", "card-actions");
@@ -1759,16 +2061,18 @@
           if (needsKey && reason) actions.append(node("span", "card-hint is-reason", reason));
         }
       }
+      if (busyHint()) actions.append(busyHint());
+      else if (!target && !detail && !needsKey && picked) actions.append(node("span", "card-hint is-reason", t("diagnostic.card.detail_loading")));
       if (detail?.test_hint_text) actions.append(node("span", "card-hint", detail.test_hint_text));
       if (!active) actions.append(node("span", "card-hint", t("diagnostic.card.cloud_hint")));
-      region.append(actions);
+      region.append(...[hasKey ? null : keySection, modelSection, actions, testSection, capSection, dataSection, hasKey ? keySection : null].filter(Boolean));
       return region;
     }
 
     // After a repaint, each menu shows the picked model (a changed list of options forgets the
     // selection of the element that is kept).
     function syncProviderFields() {
-      for (const select of cloudEl.querySelectorAll("select[data-provider-select]")) {
+      for (const select of document.querySelectorAll("select[data-provider-select]")) {
         const p = providerOf(select.dataset.providerSelect);
         const picked = p && pickOf(p);
         if (picked && select.value !== picked) select.value = picked;
@@ -1779,25 +2083,6 @@
 
     function cardOf(id) {
       return document.querySelector(`article[data-card="${CSS.escape(id)}"]`);
-    }
-
-    function fold(id) {
-      if (expanded !== id) return;
-      expanded = null;
-      paint();
-      cardOf(id)?.querySelector(".model-card-head")?.focus();
-    }
-
-    function toggle(id) {
-      if (expanded === id) {
-        fold(id);
-        return;
-      }
-      expanded = id;
-      paint();
-      cardOf(id)?.querySelector(".model-card-head")?.focus();
-      const provider = providerRows().find((p) => providerCardId(p) === id);
-      if (provider) ensureMenu(provider);
     }
 
     async function post(path, payload) {
@@ -1815,25 +2100,34 @@
       paint();
     }
 
-    // `mine`: the switch this request may start (« Choisir »), else none.
+    // A declared model's messages are kept by its card, as a provider's (`provider:{id}`).
+    const cloudCardId = (m) => (m.providerId ? m.id : `card:cloud:${m.id}`);
+    const statusOf = (m, text) => cloudStatus.set(cloudCardId(m), text);
+
+    // `mine`: the switch this request may start (« Choisir »), else none. Says whether the
+    // request was accepted.
     async function cloudIntention(m, path, payload, waiting, mine = null) {
-      if (busy) return;
+      if (busy) return false;
+      let done = false;
       setBusy(true);
-      cloudStatus.set(m.id, waiting);
+      statusOf(m, waiting);
+      follow(cloudCardId(m));
       paint();
       try {
-        const { body: answer } = await post(path, payload);
+        const { ok, body: answer } = await post(path, payload);
+        done = ok;
         const text = answer.message_text || answer.detail || "";
         if (mine) answerSwitch(mine, answer, text);
-        else cloudStatus.set(m.id, text);
+        else statusOf(m, text);
       } catch (error) {
         if (mine && switching === mine) finishSwitch();
-        cloudStatus.set(m.id, t("diagnostic.failed", { cause: error.message }));
+        statusOf(m, t("diagnostic.failed", { cause: error.message }));
       } finally {
         setBusy(false);
         if (m.providerId) invalidateProvider(m.providerId);
         loadDiagnostic();
       }
+      return done;
     }
 
     function setApiKey(m, key) {
@@ -1843,9 +2137,16 @@
 
     // `m.ref`, `m.target` and `m.choose`: a provider's model, which the intention names by its
     // provider and its name in the provider's list (C5b); a declared model is its `id`.
-    function testCloud(m) {
-      testResults.set(m.ref ?? m.id, null);
-      cloudIntention(m, "/api/intentions/test_cloud_model", m.target ?? { id: m.id }, t("diagnostic.testing"));
+    async function testCloud(m) {
+      if (busy) return;
+      const ref = m.ref ?? m.id;
+      testResults.set(ref, null);
+      const accepted = await cloudIntention(m, "/api/intentions/test_cloud_model", m.target ?? { id: m.id }, t("diagnostic.testing"));
+      // Refused or lost: no result will come, « Test en cours… » leaves the card.
+      if (!accepted && testResults.get(ref) === null) {
+        testResults.delete(ref);
+        paint();
+      }
     }
 
     let warningFor = null;
@@ -1896,7 +2197,7 @@
     function openWarning(m, opener) {
       if (!m.warning) {
         // Without its warning, a cloud model cannot be confirmed, hence not chosen (AD-21).
-        cloudStatus.set(m.id, t("diagnostic.no_warning"));
+        statusOf(m, t("diagnostic.no_warning"));
         paint();
         return;
       }
@@ -1930,11 +2231,11 @@
       const m = warningFor;
       warningEl.close();
       if (m && busy) {
-        cloudStatus.set(m.id, t("diagnostic.already_busy"));
+        statusOf(m, t("diagnostic.already_busy"));
         paint();
       } else if (m) {
         const mine = startSwitch((text) => {
-          cloudStatus.set(m.id, text);
+          statusOf(m, text);
           paint();
         }, { kind: "cloud", ref: m.ref ?? m.id });
         cloudIntention(m, "/api/intentions/select_model", { ...(m.choose ?? { kind: "cloud", ref: m.id }), acknowledged: true }, t("diagnostic.choosing"), mine);
@@ -1946,6 +2247,7 @@
     async function chooseModel(model, cardId = null) {
       if (busy || pending !== null) return;
       setBusy(true);
+      follow(cardId);
       const show = (text) => {
         selectStatusEl.textContent = text;
         if (cardId) cardStatus.set(cardId, text);
@@ -1965,20 +2267,18 @@
       }
     }
 
-    // One listener for every card's buttons: a kept button reads the model as it is now.
-    document.querySelector("main").addEventListener("click", (event) => {
-      const button = event.target.closest("button[data-action]");
+    // One listener for every button of the cards and of the drawer: a kept button reads the model
+    // as it is now.
+    document.addEventListener("click", (event) => {
+      const button = event.target.closest("#models-panel-llm button[data-action], .model-card-detail button[data-action]");
       if (!button || button.disabled || button.getAttribute("aria-disabled") === "true") return;
       const id = button.dataset.id;
       switch (button.dataset.action) {
-        case "toggle":
-          toggle(button.dataset.card);
-          break;
-        case "fold":
-          fold(button.dataset.card);
+        case "open-detail":
+          showDetail(button.dataset.card, button);
           break;
         case "choose":
-          chooseModel({ kind: button.dataset.kind, ref: button.dataset.ref }, button.closest("article")?.dataset.card ?? null);
+          chooseModel({ kind: button.dataset.kind, ref: button.dataset.ref }, button.dataset.card);
           break;
         case "save-key": {
           const input = document.querySelector(`input[data-key-input="${CSS.escape(id)}"]`);
@@ -2020,14 +2320,28 @@
       }
     });
 
-    // Échap folds the unfolded card and gives the focus back to it (the display menu and the
-    // warning keep their own Échap).
-    document.addEventListener("keydown", (event) => {
-      if (event.key !== "Escape" || !expanded || warningEl.open) return;
-      if (event.target.closest?.(".site-nav")) return;
-      // In a field (a key being typed, a filter), Échap belongs to the field: nothing folds.
-      if (["INPUT", "SELECT", "TEXTAREA"].includes(event.target.tagName)) return;
-      fold(expanded);
+    // S20: a key saved on the « Autres modèles » tab: the provider's card and list are read again.
+    document.addEventListener("provider-key-saved", (event) => {
+      invalidateProvider(event.detail.provider);
+      loadDiagnostic();
+    });
+
+    // « Exécuté par »: the picked source, taken by « Choisir ».
+    document.addEventListener("change", (event) => {
+      const radio = event.target.closest?.("input[data-run-card]");
+      if (!radio) return;
+      picks.set(radio.dataset.runCard, radio.value);
+      paint();
+    });
+    $("models-activity-open").addEventListener("click", () => {
+      const id = followed;
+      showDetail(id, cardOf(id)?.querySelector(".model-card-head"));
+    });
+    // The drawer shows a card of the open tab: the other tab closes it.
+    let openTab = $("models-tab-other").getAttribute("aria-selected") === "true" ? "other" : "llm";
+    document.addEventListener("models-tab", (event) => {
+      if (event.detail.tab !== openTab) closeDetail({ returnFocus: false });
+      openTab = event.detail.tab;
     });
 
     $("submit-path").addEventListener("click", () => {
@@ -2184,7 +2498,7 @@
     }
     for (const el of Object.values(filterEls)) el.addEventListener("input", paint);
     // C5b: a provider's menu and its filter (a presentation: the list was read once).
-    cloudEl.addEventListener("change", (event) => {
+    document.addEventListener("change", (event) => {
       const select = event.target.closest?.("select[data-provider-select]");
       const provider = select && providerOf(select.dataset.providerSelect);
       if (!provider) return;
@@ -2192,7 +2506,7 @@
       ensureDetail(provider);
       paint();
     });
-    cloudEl.addEventListener("input", (event) => {
+    document.addEventListener("input", (event) => {
       const field = event.target.closest?.("input[data-provider-search]");
       if (!field) return;
       providerSearch.set(field.dataset.providerSearch, field.value);

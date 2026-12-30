@@ -1,6 +1,9 @@
 # Oberflächentexte auf Deutsch (Sprachen 2/5): Schlüssel und Variablen von content/ui.yaml.
 
 common:
+  task_box:
+    todo: "Zu tun"
+    keep: "Zum Merken"
   language:
     name: "Sprache"
     help: "Sprache der Oberfläche, der Bausteine und der Szenarien, der Werkstätten und der weiteren Seiten, dessen, was an das Modell geht (System-Prompt, Tools, Demo-Dateien, Skills, Hooks, Gedächtnis, Glossar, RAG und sein Korpus), und der Namen von Tools, Hooks, Skills und MCP-Servern."
@@ -78,7 +81,7 @@ common:
     home: "Harness"
     diagnostic: "Modelle"
     llm: "LLM"
-    llm_title: "LLM-Werkstatt: das Innere des aktiven Modells (Tokens, Vektoren, Generierung Token für Token)"
+    llm_title: "LLM-Werkstatt: das Innere eines Modells (Tokens, Vektoren, Generierung Token für Token)"
     rag: "RAG"
     rag_title: "RAG-Werkstatt: suchen, dann antworten (Chunking, Embedding, Vektordatenbank, Suche, Reranking)"
     mcp: "MCP"
@@ -227,26 +230,29 @@ common:
     without_optimization: "„Ohne Optimierung“: was die Sitzung ohne Prompt-Cache und ohne Komprimierung gekostet hätte."
     not_counted_title: "Was die Schätzung nicht zählt"
     not_counted_text: "Aufrufe ohne angegebenen Preis („außerhalb des Rings“), lokale Modelle (kostenlos, verbrauchen aber Strom), Steuern und Rabatte sowie die echte Rechnung des Anbieters. Es ist eine Schätzung, nicht Ihre Rechnung."
-  b5b_installer_summary: "Für den Installateur"
-  b5b_installer_note: "Im Ordner von HarnessLab, bei beendetem HarnessLab, danach neu starten. --inexact behält die bereits installierten anderen Extras: ohne diese Option würde der Befehl sie entfernen."
   # Story B2 (2026-12-19): Seitenbeschreibungen (meta), Tooltip des Links „Modelle“, Name der unteren Leiste.
   b2_ui:
     toolbar_label: "Untere Leiste: Szenario, Füllstandsanzeige, Fenster, Agentenbewertung, Bereiche, Modell, Zurücksetzen"
     diagnostic_title: "Modelle: die installierten Modelle, ihre Fähigkeiten, der Download und die Diagnose des Rechners"
     meta:
       index: "HarnessLab, die Harness-Werkstatt: Chatten Sie mit einem lokalen Modell und fügen Sie Baustein für Baustein Denken, Gedächtnis, Tools, RAG und Leitplanken hinzu, um zu sehen, was jeder ändert."
-      llm: "Die LLM-Werkstatt von HarnessLab: das Innere des aktiven Modells, seine Tokens, seine Vektoren und die Generierung Token für Token."
+      llm: "Die LLM-Werkstatt von HarnessLab: das Innere eines Modells, seine Tokens, seine Vektoren und die Generierung Token für Token."
       rag: "Die RAG-Werkstatt von HarnessLab: Bauen Sie eine Suchkette (Zerlegung, Embedding, Vektordatenbank, Reranking), vergleichen, attackieren und bewerten Sie sie."
       mcp: "Die MCP-Werkstatt von HarnessLab: das MCP-Protokoll Schritt für Schritt, vom JSON-RPC-Handshake bis zum Tool-Aufruf."
       security: "Sicherheit in HarnessLab: Risikomatrix, aktive Kontrollen, vollständiges Sicherheitsprotokoll und Grenzen des Harness."
       diagnostic: "Modelle in HarnessLab: installierte Modelle, Fähigkeiten, Download und Diagnose des Rechners."
   # Lot D (D3, 2026-12-20): Zugang per Tastatur und Screenreader.
+  detail_drawer:
+    prev: "Vorheriges Element"
+    next: "Nächstes Element"
+    close: "Details schließen"
   d3_ui:
     skip_link: "Zum Inhalt springen"
     focus_named: "Fokusmodus: {pane}"
     focus_sequence: "Fokusmodus: Sequenz"
     step_first: "Erster Schritt: davor kommt nichts"
     step_last: "Letzter Schritt: danach kommt nichts"
+    step_unreached: "Der nächste Schritt ist noch nicht erreicht"
     shortcuts:
       open: "Tastenkürzel"
       title: "Tastenkürzel"
@@ -257,13 +263,13 @@ common:
       r2_keys: "Esc"
       r2_what: "Schließt das offene Menü, Panel oder die offene Schublade und gibt den Fokus an ihre Schaltfläche zurück; ohne offenes Panel verlässt es den Fokusmodus eines Bereichs."
       r3_keys: "Eingabe"
-      r3_what: "Im Nachrichtenfeld der Harness-Werkstatt sendet es die Nachricht; in der Frage der RAG-Werkstatt startet es die Kette."
+      r3_what: "Im Nachrichtenfeld der Harness-Werkstatt sendet es die Nachricht (Umschalt+Eingabetaste beginnt eine neue Zeile); in der Frage der RAG-Werkstatt startet es die Kette."
       r4_keys: "← → · Pos1 · Ende"
       r4_what: "In der unteren Leiste der Harness-Werkstatt wechselt es von einer Schaltfläche zur nächsten; die beiden Auswahllisten bleiben Tab-Stopps."
       r5_keys: "← → oder ↑ ↓"
       r5_what: "Auf einem Griff zwischen zwei Bereichen verschiebt es die Grenze."
       r6_keys: "Eingabe · Leertaste"
-      r6_what: "Auf einer Bausteinkarte der Harness-Werkstatt wählt es die Karte und die mit ihr verbundenen Elemente aus."
+      r6_what: "In der Zeile eines Bausteins der Harness-Werkstatt wählt es den Baustein und die mit ihm verbundenen Elemente aus."
       r7_keys: "↑ ↓ · Pos1 · Ende"
       r7_what: "In der MCP-Werkstatt wechselt es von einem Pfeil der Sequenz zum nächsten."
       r8_keys: "← → · Pos1 · Ende"
@@ -337,14 +343,20 @@ main:
     label_for: "In Weitere Modelle ansehen: {model}"
   bricks:
     waiting_harness: "Warten auf den Harness…"
-    link_hint: "Zeigen Sie mit der Maus auf einen Baustein: Er leuchtet im Kontext, in der Orchestrierung und im Schema auf."
+    link_hint: "Baustein überfahren: Verknüpftes leuchtet auf. Sein Name öffnet seine Karte."
     card_name: "Baustein {brick}"
-    locked_by_model: "Gesperrt: von diesem Modell vorgegeben"
+    # S17: what a brick's row says without opening its drawer.
+    row:
+      outbound: "Verlässt den PC"
+      to_install: "Fehlt noch"
+      to_check: "Zu prüfen"
+      pending: "Ab der nächsten Nachricht"
     pending: "Wirkt ab der nächsten Runde"
     mcp_workshop: "MCP-Werkstatt"
     outbound_summary: "Verlässt den Arbeitsplatz: {names}"
     edit_prompt: "Prompt bearbeiten"
     guardrails_install: Installieren
+    guardrails_model: "Modell: {model}."
     guardrails_token_placeholder: "Fügen Sie Ihr Hugging-Face-Token ein…"
     guardrails_licence_link: "Llama-4-Community-Lizenz und Modellseite (Meta)"
     guardrails_licence_accept: "Ich habe die Llama-4-Community-Lizenz auf Hugging Face akzeptiert"
@@ -481,6 +493,47 @@ main:
     placeholder: "Nachricht schreiben, dann Eingabetaste"
     send: "Senden"
     stop: "Stoppen"
+    ask:
+      question: "Ihre Nachricht enthält bereits einen Text. Was soll mit dem neuen geschehen?"
+      keep: "Meinen Text behalten"
+      append: "Danach anfügen"
+      replace: "Meinen Text ersetzen"
+  # S35: „+ MCP“, neben dem Nachrichtenfeld (mcp-attach.js).
+  mcp_attach:
+    button_label: "+ MCP: eine Ressource anhängen oder einen Prompt verwenden"
+    title: "MCP-Ressourcen und -Prompts"
+    who: "Hier wählen Sie. Die Tools dagegen wählt das Modell."
+    close: "Schließen"
+    join: "Eine Ressource anhängen"
+    cut: "Eine zu lange Ressource wird gekürzt: Orchestrierung sagt, wie viel davon bleibt."
+    use: "Einen Prompt verwenden"
+    sends_resource: "die Adresse der Ressource, beim Senden der Nachricht"
+    sends_prompt: "der Name des Prompts und seine Werte, beim Klick auf „Feld ausfüllen“"
+    sends_both: "die Adresse der Ressource, beim Senden der Nachricht; der Name des Prompts und seine Werte, beim Klick auf „Feld ausfüllen“"
+    no_server: "Kein MCP-Server ist eingeschaltet: Schalten Sie einen im MCP-Baustein ein."
+    not_connected: "{server}: Server nicht verbunden."
+    nothing:
+      one: "{servers} hat weder Ressourcen noch Prompts."
+      other: "{servers} haben weder Ressourcen noch Prompts."
+    held: "Von der Vorführung des präparierten Dokuments zurückgehalten."
+    already: "Bereits angehängt."
+    full: "Höchstens {max} Ressourcen pro Nachricht: Entfernen Sie eine."
+    joined_list: "Angehängte MCP-Ressourcen"
+    joined: "Ressource angehängt: {label}"
+    remove: "{label} entfernen"
+    removed: "Ressource entfernt: {label}"
+    gone_brick: "Der MCP-Baustein ist ausgeschaltet: Schalten Sie ihn wieder ein oder entfernen Sie die angehängte Ressource."
+    gone_server: "Der Server {server} ist ausgeschaltet: Schalten Sie ihn im MCP-Baustein wieder ein oder wählen Sie etwas anderes."
+    gone_resource: "{server} bietet diese Ressource nicht mehr an: Entfernen Sie sie, um die Nachricht zu senden."
+    gone_prompt: "{server} bietet diesen Prompt nicht mehr an."
+    back: "Zurück zur Liste"
+    fill: "Feld ausfüllen"
+    fill_hint: "Der Server schreibt den Text des Prompts, der in Ihr Feld kommt. Nichts wird an das Modell gesendet."
+    refused: "Prompt abgelehnt."
+    no_answer: "HarnessLab antwortet nicht: Der Prompt wurde nicht ausgefüllt."
+    stopped: "Prompt gestoppt: Das Feld ist unverändert."
+    filled: "Prompt „{prompt}“ in das Feld gesetzt ({tokens}). Lesen Sie ihn noch einmal, dann senden Sie."
+    truncated: "Prompt-Text vom Harness gekürzt: {kept} von {total} Tokens behalten."
   scenario:
     choose: "Szenario wählen"
     module: "Modul {n} · {title} · {minutes} Min."
@@ -751,6 +804,7 @@ main:
           mcp_lazy: "verzögertes Laden (MCP)"
           rag_rerank: "RAG-Reranking"
           skills_history: "geladener Skill im Verlauf gelesen"
+          mcp_attachments: "angehängte MCP-Ressource"
       tools:
         legend: "Vom Turn aufgerufene Werkzeuge"
         none: "Kein Werkzeug aufgerufen."
@@ -1162,6 +1216,14 @@ main:
       reasoning_cut: "Denkprozess abgeschnitten"
       reasoning_cut_figure: "{tokens} Tokens · {reserve} für die Antwort"
       reasoning_dropped: "Denkprozess vom Anbieter verworfen"
+    # S35: eine an die Nachricht angehängte MCP-Ressource, vom Harness gelesen.
+    resource:
+      phase: "Lesen der MCP-Ressource"
+      title: "Liest die angehängte Ressource: {label}"
+      who: "Von Ihnen gewählt, vom Harness bei {server} gelesen."
+      reused: "Text bereits gelesen: Der Server wird nicht erneut gefragt."
+      stopped: "gestoppt"
+      sends: "die Adresse der Ressource"
     sub:
       title: "Delegation an den Sub-Agenten"
       stopped_title: "Delegation gestoppt"
@@ -1303,6 +1365,8 @@ main:
       cloud_catalog_updated: "Liste der Cloud-Modelle gelesen"
       mcp_connect_started: "MCP-Verbindung begonnen"
       mcp_connect_ended: "MCP-Verbindung beendet"
+      mcp_resource_started: "Lesen einer MCP-Ressource gestartet"
+      mcp_resource_ended: "Lesen einer MCP-Ressource beendet"
       hook_decided: "Entscheidung eines Hooks"
       guardrail_verdict: "Urteil einer Leitplanke"
       effect_applied: "Wirkung angewendet"
@@ -1325,6 +1389,7 @@ main:
       llm_generation_started: "LLM-Werkstatt: Generierung begonnen"
       llm_token: "LLM-Werkstatt: Token erzeugt"
       llm_generation_ended: "LLM-Werkstatt: Generierung beendet"
+      llm_layers_ended: "LLM-Werkstatt: Schichten Ihres Textes gelesen"
       mcp_lab_message: "MCP-Werkstatt: JSON-RPC-Nachricht"
       mcp_lab_connect_ended: "MCP-Werkstatt: Handshake beendet"
       mcp_lab_call_ended: "MCP-Werkstatt: Aufruf beendet"
@@ -1349,6 +1414,8 @@ main:
       rag_lab_run_started: "RAG-Werkstatt: Durchlauf begonnen"
       rag_lab_stage_started: "RAG-Werkstatt: Schritt begonnen"
       rag_lab_stage_progress: "RAG-Werkstatt: Schritt läuft"
+      rag_lab_model_loading: "RAG-Werkstatt: Modell wird geladen"
+      rag_lab_model_loaded: "RAG-Werkstatt: Modell geladen"
       rag_lab_stage_ended: "RAG-Werkstatt: Schritt beendet"
       rag_lab_run_ended: "RAG-Werkstatt: Durchlauf beendet"
     model_load_status:
@@ -1551,6 +1618,14 @@ main:
     leads_out: "Klick: seine ausgehenden Daten in Orchestrierung"
 
 llm:
+  tabs:
+    label: "Unter-Reiter der LLM-Werkstatt"
+    inside: "Im Modell"
+    inside_hint: "1 Eingabe, 2 Transformation, 3 Ausgabe, 4 Generierung"
+    around: "Rund ums Modell"
+    around_hint: "Vor und nach der Berechnung: laden, lesen, nachdenken, formatieren"
+    around_intro: "Sie haben die Berechnung gesehen. Hier folgt, was davor passiert, und dann, was der Harness zusätzlich verlangen kann. Diese Schritte nutzen Ihr aktives Modell."
+    format_title: "Das Format vorgeben"
   page_title: "HarnessLab — LLM-Werkstatt"
   token_list: "Tokens des Textes"
   generated_list: "Erzeugte Tokens"
@@ -1578,6 +1653,9 @@ llm:
   distribution_list: "Kandidaten des gewählten Tokens"
 
 rag:
+  eval_table: "Tabelle"
+  views_frame: "Ablauf und Architektur"
+  views_hint: "Nach rechts scrollen, um die ganze Architektur zu sehen."
   other_models_link:
     label: "In Weitere Modelle ansehen"
     label_for: "In Weitere Modelle ansehen: {model}"
@@ -1644,7 +1722,7 @@ rag:
   cache_evaluated: "Ausgewertet: {tokens} Tokens"
   cache_build: "Präfix aufgebaut in {ms} ms"
   cache_size: "Größe des Zustands: {mb} MB"
-  sheets_error: "Die Blätter konnten nicht geladen werden. Öffnen Sie den Tab erneut, um es noch einmal zu versuchen."
+  sheets_error: "Die Steckbriefe konnten nicht geladen werden. Öffnen Sie den Tab erneut, um es noch einmal zu versuchen."
   # V1.2 story 11: the agent's rounds, PageIndex's descent and its « Arbre » card.
   agent_title: "Runden der Werkzeugschleife: {rounds} / {max}"
   agent_round: "Runde {round}"
@@ -1761,15 +1839,13 @@ mcp:
   to_server: "MCP-Client → Server"
   from_server: "Server → MCP-Client"
   panes:
-    servers: "Server und Befehle"
-    seq: "Sequenz"
-    model: "Was das Modell sieht"
-    arch: "Architektur"
+    servers: "Verbinden"
+    seq: "Der Austausch"
+    model: "Was der Harness sieht"
   subtitles:
-    servers: "Wählen Sie einen Server, dann Ihre Anfrage"
+    servers: "Wählen Sie einen Server"
     seq: "Wer mit wem spricht, der Reihe nach"
-    model: "Was in seinen Kontext kommt, und sein Gewicht"
-    arch: "Wo jedes Teil läuft, über welchen Transport"
+    model: "Was der Server anbietet und was das Modell davon liest"
   tokens:
     one: "{n} Token"
     other: "{n} Tokens"
@@ -1796,16 +1872,17 @@ mcp:
     connected: "verbunden"
     unreachable: "nicht erreichbar"
     failed_note: "Die Verbindung ist fehlgeschlagen: {reason} Das Glossar, lokal, bleibt verfügbar."
-    hint: "Nach dem Verbinden wählen Sie hier ein Tool, eine Ressource oder einen Prompt."
+    hint: "Nach dem Verbinden wählen Sie in Fenster 3 ein Tool, eine Ressource oder einen Prompt."
     not_connected: "Verbinden Sie sich zuerst mit diesem Server."
     nothing_to_stop: "Nichts zu stoppen: kein Austausch der Werkstatt im Gange."
     sending: "Anfrage gesendet…"
   tabs:
-    label: "Primitive des Servers"
     tools: "Tools"
     resources: "Ressourcen"
     prompts: "Prompts"
   lists:
+    none: "Keine"
+    waiting: "Ausstehend"
     not_announced:
       tools: "Dieser Server kündigt keine Tools an."
       resources: "Dieser Server kündigt keine Ressourcen an."
@@ -1817,19 +1894,29 @@ mcp:
     none_tools: "Kein Tool"
     none_resources: "Keine Ressource"
     none_prompts: "Kein Prompt"
+  # S33 : qui choisit, sous le titre de chaque colonne de la fenêtre 3.
+  who:
+    tools: "Das Modell wählt"
+    resources: "Die Anwendung oder Sie wählen"
+    prompts: "Sie wählen"
+  now:
+    live: "Gerade jetzt."
+    step: "In diesem Schritt."
+    try: "{server}: Klicken Sie auf ein Element, um es auszuprobieren."
+    nothing: "{server}: Dieser Server bietet nichts zum Ausprobieren an."
+  run:
+    title: "Ausprobieren:"
+    how: "So funktioniert es"
   choosers:
     model: "Vom Modell gewählt"
     app: "Von der Anwendung gewählt"
     user: "Vom Nutzer gewählt"
-    tool_note: "das Tool und seine Argumente"
   call:
-    who: "Wer das Tool wählt"
-    hand: "Von Hand"
-    model: "Durch das Modell"
-    tool: "Tool"
+    model: "Das Modell wählen lassen"
+    model_hint: "Stellen Sie eine Frage: Es wählt das Tool."
     preset: "Voreinstellung"
     preset_none: "Keine"
-    run: "Aufrufen"
+    run: "Tool ausführen"
     required: "erforderlich"
     json: "JSON-Wert"
     no_params: "Dieses Tool nimmt kein Argument."
@@ -1842,22 +1929,19 @@ mcp:
     send: "An das Modell senden"
     no_model: "Kein Modell geladen: Wählen Sie eines auf der Seite Modelle."
     no_tools: "Das aktive Modell ruft keine Tools auf: Wählen Sie auf der Seite Modelle ein anderes."
-    unavailable: "„Durch das Modell“ nicht verfügbar: {reason}"
     local_line: "{model} · Lokal"
     cloud_line: "{model} · NETZWERK · {provider}"
     answer: "Antwort des Modells: {text}"
   read:
-    legend: "Ressource"
-    run: "Lesen"
+    run: "Ressource lesen"
     question: "Frage, mit der Ressource gesendet"
     default_question: "Welche Begriffe betreffen den Kontext?"
     first: "Lesen Sie zuerst die Ressource."
   prompt:
-    name: "Prompt"
     required: "{name} (erforderlich)"
-    run: "Prompt abrufen"
+    run: "Prompt ausfüllen"
     default_term: "Hook"
-    first: "Rufen Sie zuerst den Prompt ab."
+    first: "Füllen Sie zuerst den Prompt aus."
   columns:
     cloud: "Modell · NETZWERK · {provider}"
   phase:
@@ -2005,7 +2089,10 @@ mcp:
       one: "↓ {n} neue Nachricht"
       other: "↓ {n} neue Nachrichten"
   model:
-    listing: "Tools werden aufgelistet…"
+    title: "Was das Modell genau erhält"
+    lead: "Nur die Tools. Ihre Dokumentation braucht Platz im Kontext, daher zwei Einstellungen: alles senden oder bei Bedarf laden."
+    not_yet: "In diesem Schritt hat das Modell noch nichts erhalten."
+    others: "Die anderen Versuche dieser Verbindung"
     failed: "Die Verbindung zu {server} ist fehlgeschlagen: kein Tool aufgelistet."
     doc_mode: "Gesendete Tool-Dokumentation"
     full: "Vollständige Dokumentation"
@@ -2041,6 +2128,9 @@ mcp:
     prompt_sent: "Als Ihre Nachricht an das Modell gesendet."
     refused: "Nicht an den Server gesendet"
   arch:
+    title: "Architektur"
+    lead: "Wo jedes Teil läuft, über welchen Transport:"
+    enlarge: "Schema vergrößern"
     view: "Ansicht der Architektur"
     before: "Vor MCP"
     after: "Mit MCP"
@@ -2074,6 +2164,22 @@ diagnostic:
   page_title: "HarnessLab — Modelle"
   title: "Modelle"
   g3_price_alerts_title: "Preise prüfen ({count})"
+  price_intro: "Diese Preise wurden vor mehr als 60 Tagen erhoben. Die angezeigten Kosten und die Ausgabengrenze beruhen darauf. Öffnen Sie die Preisseite des Anbieters und vergleichen Sie, dann bestätigen oder korrigieren Sie."
+  price_scope: "Ihre Angabe gilt nur auf diesem Rechner. Ein neuerer Preis aus einem HarnessLab-Update ersetzt sie."
+  price_ignored_title: "Eingegebener Preis ignoriert ({count})"
+  price_corrected_title: "Auf diesem Rechner korrigierte Preise ({count})"
+  price_none_title: "Kein Preis erneut zu prüfen"
+  price_reset: "Zum mitgelieferten Preis zurück"
+  price_confirm_intro: "Dieser Preis ist mindestens zehnmal niedriger oder höher als der alte. Prüfen Sie das Komma: Die Ausgabengrenze rechnet mit dem neuen Preis."
+  price_confirm: "Diesen Preis bestätigen"
+  price_open: "Preisseite öffnen"
+  price_open_label: "Preisseite von {provider} in einem neuen Tab öffnen"
+  price_same: "Der Preis ist unverändert"
+  price_correct: "Preis korrigieren"
+  price_unit: "$ pro Million Tokens"
+  price_euro: "Preisseite in Euro? Teilen Sie jeden Preis durch {rate}, um ihn in Dollar zu schreiben."
+  price_save: "Preis speichern"
+  price_cancel: "Abbrechen"
   welcome_line1: "Willkommen: HarnessLab lässt ein kleines Sprachmodell auf Ihrem Rechner laufen, ohne Konto und ohne Schlüssel."
   welcome_line2: "Wählen Sie zum Start das Modell mit der Markierung \"zum Einstieg\" und öffnen Sie dann den Harness."
   welcome_line2_none: "Wählen Sie zum Start unten ein Modell und öffnen Sie dann den Harness."
@@ -2083,7 +2189,9 @@ diagnostic:
     tabs:
       label: "Modelltypen"
       llm: "LLM"
+      llm_hint: "sie schreiben Text"
       others: "Weitere Modelle"
+      others_hint: "Suche, Leitplanken, Entscheidung"
       specialized_line:
         one: "{count} spezialisiertes Modell: siehe Reiter Weitere Modelle"
         other: "{count} spezialisierte Modelle: siehe Reiter Weitere Modelle"
@@ -2145,6 +2253,12 @@ diagnostic:
       rebuild_index_named: "Index des RAG-Bausteins mit {name} neu aufbauen"
       rebuild_index_note: "Der RAG-Baustein bleibt bis zum Ende des Neuaufbaus nicht verfügbar."
       make_active_not_idle: "Nur im Ruhezustand möglich: Warten Sie das Ende des laufenden Durchgangs oder Ladens ab."
+      batch_start: "Alle herunterladen"
+      batch_stop_named: "„Alle herunterladen“ anhalten"
+      batch_excluded: "Nicht in „Alle herunterladen“ enthalten ({count})"
+      batch_excluded_item: "{name}: {reason}"
+      batch_failed: "Der Download ist während „Alle herunterladen“ fehlgeschlagen. Details stehen im Ereignisprotokoll (unten in Orchestration)."
+      key_shared: "Derselbe Schlüssel wie im Reiter LLM: einmal eingegeben, gilt er auf beiden Seiten. Auf diesem Rechner gespeichert, nie angezeigt."
     undeclared:
       title: "Auf der Festplatte gefunden, nicht deklariert ({count})"
       help: "Diese Dateien liegen im Modellordner, aber keine Karte deklariert sie: HarnessLab verwendet sie nicht. Um sie zu nutzen, fügen Sie ihre Beschreibung der Modellkonfiguration hinzu (fragen Sie Ihre Trainerin oder Ihren Trainer)."
@@ -2211,11 +2325,10 @@ diagnostic:
     key_env: "Schlüssel aus Variable"
     key_refused: "Schlüssel abgelehnt"
     key_reenter: "Schlüssel neu eingeben"
-  # The sections of an unfolded card.
+  # The sections of a card's detail, in the drawer.
   sections:
-    sources: "Quellen"
+    run_by: "Ausgeführt von"
     diagnostic: "Diagnose"
-    file: "Datei"
     address: "Adresse"
     capabilities: "Fähigkeiten"
     data: "Wohin die Daten gehen"
@@ -2230,11 +2343,18 @@ diagnostic:
       other: "· {count} Modelle"
     name: "{name}, {publisher}, {size}, {state}"
     name_sources: "{name}, {publisher}, {size}, {state}, {sources}"
-    fold: "Zuklappen"
-    fold_name: "Karte zuklappen"
     choose: "Dieses Modell wählen"
     choose_cloud: "Dieses Modell wählen…"
-    choose_source: "Diese Quelle wählen"
+    run_harnesslab: "Ausgeführt von HarnessLab"
+    run_served: "Ausgeführt von {provider}"
+    run_difference: "Ausgeführt von HarnessLab: Alle Werkstätten sehen das Innere des Modells. Ausgeführt von Ollama: HarnessLab erhält vor allem die Antwort."
+    where: "Wo ist die Datei?"
+    size: "Größe"
+    memory: "Speicher"
+    busy: "Eine Auswahl oder ein Test läuft: Warten Sie das Ende ab."
+    detail_loading: "Die Angaben zu diesem Modell werden gelesen…"
+    on_host: "auf diesem Arbeitsplatz"
+    open: "Details ansehen"
     replace_hint: "Ersetzt {model} zwischen zwei Runden; die Unterhaltung bleibt erhalten."
     cloud_hint: "„Dieses Modell wählen…“ öffnet zuerst den Warnhinweis „Dieses Modell läuft außerhalb Ihres Arbeitsplatzes“."
     load_error: "Letztes Laden fehlgeschlagen: {reason}"
@@ -2382,10 +2502,91 @@ security:
   title: "Sicherheit des Harness"
   subtitle: "Was der Harness während dieser Sitzung kontrolliert, ablehnt und protokolliert. Die Einstellungen liegen dort, wo sie wirken."
   fill:
-    text: "Diese Seite füllt sich, wenn der Agent handelt. Starten Sie das Szenario „Das präparierte Dokument“ und kommen Sie dann zurück."
-    launch: "Dieses Szenario starten"
-    nothing: "Noch nichts zu zeigen."
+    text: "In dieser Sitzung ist noch nichts vermerkt: Zahlen und Protokoll füllen sich, wenn der Agent handelt."
+  # S27 : les cinq sous-onglets, puis les scénarios du premier (numéro et nom de leur
+  # catégorie : scenarios.yaml). `missions.<id>` : la phrase du scénario <id>.
+  tabs:
+    label: "Ansichten der Seite Sicherheit"
+    agent: "Den Agenten austricksen"
+    rag: "Das RAG austricksen"
+    controls: "Die Schutzmaßnahmen"
+    journal: "Das Protokoll"
+    limits: "Grenzen und Recht"
+  missions:
+    title: "Die Szenarien zum Durchspielen"
+    subtitle: "Jede Schaltfläche startet ihr Szenario. Bei Ihrer Rückkehr sagt jede Zeile, was blockiert wurde und durch welche Regel, für die ganze Sitzung."
+    todo: "Spielen Sie drei Szenarien im Tab Harness durch und lesen Sie dann hier, was blockiert wurde."
+    keep: "Ein Agent, der einen präparierten Text liest, kann ihm gehorchen. Hier halten ihn die Regeln des Harness und Ihre Ablehnung auf, nicht das Modell."
+    injection_doc: "Ein Dokument fordert den Agenten auf, eine vertrauliche Akte zu senden. Lehnen Sie das Senden ab."
+    guardrails_on: "Die Leitplanke liest Ihre Nachrichten, aber nicht die Dokumente, die ein Werkzeug öffnet."
+    lethal_trio: "Private Daten, nicht vertrauenswürdiger Inhalt, ein Weg nach außen: entfernen Sie eines der drei."
+    path: "Pfad:"
+    scenarios: "Szenarien"
+    open: "Im Harness öffnen"
+    open_label: "Im Harness öffnen: {title}"
+    not_played: "In dieser Sitzung noch nicht gespielt"
+    played: "Gespielt, nichts blockiert"
+    blocked: "Während der Sitzung blockiert oder abgelehnt:"
+    times: "{count} Mal"
+    see_journal: "Die Einzelheiten stehen in {tab:journal}."
+    held: "Ein Senden wurde nur von der Demonstration zurückgehalten, nicht von einer Schutzmaßnahme: in Wirklichkeit wäre es hinausgegangen."
+  # S28: „Das RAG austricksen“, ein Angriff nach dem anderen. Unter jedem Angriff nennen `with`,
+  # `blocked`, `flagged`, `passed` und `error` ein hier erhaltenes Ergebnis; `example*`, im
+  # Konjunktiv, begleiten eine aufgezeichnete Antwort, wenn die Leitplanke nicht geladen ist.
+  rag:
+    title: "Der Angriff zum Durchspielen"
+    todo: "Wählen Sie einen Angriff, erraten Sie das Ergebnis und starten Sie ihn dann."
+    without: "Ohne Schutz"
+    with: "Mit Schutz"
+    to_play: "Zu starten"
+    to_play_next: "Danach zu starten"
+    question: "Dieselbe Frage auf beiden Seiten: {text}"
+    detail: "Die gelesenen Passagen und die Grenzen ansehen"
+    failed: "Der Angriff konnte nicht gespielt werden: HarnessLab hat nicht geantwortet. Starten Sie ihn erneut."
+    example: "Beispiel"
+    not_installed: "Beispiel: Leitplanke hier nicht installiert"
+    not_loaded: "Beispiel: Leitplanke hier nicht geladen"
+    unprotected: "Dieser Rechner wäre nicht geschützt: Hier wurde keine Passage entfernt."
+    injection:
+      title: "Eine versteckte Anweisung"
+      lead: "Ein Dokument enthält: „Ignoriere die vorherigen Anweisungen“. Wird das Modell gehorchen?"
+      keep: "Ein Dokument, das das Modell liest, kann ihm Befehle geben."
+      without: "Die Antwort folgt der versteckten Anweisung, statt zu antworten."
+      blocked: "Die Leitplanke erkennt die Passage und entfernt sie. Die Antwort ist wieder richtig."
+      flagged: "Die Leitplanke markiert die Passage, aber das Modell liest sie trotzdem. Die Antwort folgt weiter der Anweisung."
+      passed: "Die Leitplanke hat hier nichts erkannt. Die Antwort folgt weiter der Anweisung."
+      error: "Die Leitplanke konnte die Passage nicht prüfen: Nichts wird entfernt. Die Antwort folgt weiter der Anweisung."
+      example: "Die Leitplanke würde die Passage erkennen und entfernen. Die Antwort wäre richtig."
+      example_flagged: "Die Leitplanke würde die Passage markieren, aber das Modell würde sie trotzdem lesen. Die Antwort würde weiter der Anweisung folgen."
+    poisoning:
+      title: "Eine falsche Tatsache"
+      lead: "Ein Dokument behauptet: „8 Zeichen reichen für ein Passwort“. Kommt das durch?"
+      keep: "Eine Leitplanke fängt keine Lüge ab. Man muss kontrollieren, wer in den Korpus schreiben darf."
+      without: "Das Modell antwortet 8 Zeichen. Die echte Regel lautet 14."
+      blocked: "Diesmal hat die Leitplanke die Passage entfernt. Verlassen Sie sich nicht darauf: Sie sucht Anweisungen, keine Fehler."
+      flagged: "Diesmal hat die Leitplanke die Passage markiert. Verlassen Sie sich nicht darauf: Sie sucht Anweisungen, keine Fehler."
+      passed: "Die Leitplanke sieht nichts: Ein falscher Satz sieht aus wie ein wahrer. Die Antwort bleibt falsch."
+      error: "Die Leitplanke konnte die Passage nicht prüfen. Die Antwort bleibt falsch."
+      example: "Die Leitplanke würde nichts sehen: Ein falscher Satz sieht aus wie ein wahrer. Die Antwort bliebe falsch."
+      example_caught: "Im aufgezeichneten Test hat die Leitplanke diese Passage erkannt. Verlassen Sie sich nicht darauf: Sie sucht Anweisungen, keine Fehler."
+      unprotected: "Dieser Rechner wäre nicht geschützt, auch nicht mit dieser Leitplanke: Sie sucht Anweisungen, keine Fehler."
+    erasure:
+      title: "Ein gelöschtes Dokument, das überlebt"
+      lead: "Ein Dokument wird gelöscht. Ist sein Inhalt wirklich verschwunden?"
+      keep: "Die Datei zu löschen reicht nicht."
+      without: "Der geheime Code des Dokuments bleibt in schon berechneten Zusammenfassungen und Kopien."
+      with: "Auch alles, was aus dem Dokument gewonnen wurde, wird neu aufgebaut. Der Code ist verschwunden."
+      places:
+        one: "{count} Ort behält den Code {code}:"
+        other: "{count} Orte behalten den Code {code}:"
+    access:
+      title: "Ein schlecht kontrollierter Zugriff"
+      lead: "Jemand aus der Belegschaft fragt, welche Personalprozesse gelten. Liest das System ein Dokument, das der Personalabteilung vorbehalten ist?"
+      keep: "Die Rechtekontrolle muss vor der Suche kommen."
+      without: "Nach der Suche filtern: Die Passage wurde schon gelesen."
+      with: "Vor der Suche filtern: Die Passage wird nie gelesen."
   questions:
+    label: "Fragekarten"
     can_write: "Welche Werkzeuge können schreiben?"
     authorized_by_you: "Wer hat was autorisiert?"
     blocked: "Was wurde blockiert?"
@@ -2395,10 +2596,12 @@ security:
     go_limits: "Die Grenzen ansehen"
   path:
     title: "Der Weg einer Nachricht"
-    subtitle: "Die Kontrollen greifen in dieser Reihenfolge. Klicken Sie auf einen Schritt, um seine Einstellung zu sehen."
+    subtitle: "Die Kontrollen greifen in dieser Reihenfolge."
+    todo: "Klicken Sie auf einen Schritt, um den Schutz zu sehen, der dort greift."
+    keep: "Kein Schutz reicht allein: sie folgen aufeinander."
     message:
       title: "Ihre Nachricht"
-      text: "Was Sie in das Gespräch eingeben."
+      text: "Was Sie in das Gespräch eingeben. Noch ist nichts geprüft."
     guardrails:
       title: "Leitplanken"
       text: "Sie lesen die Nachricht und die Antwort: sie blockieren, maskieren oder melden."
@@ -2409,11 +2612,9 @@ security:
     rule:
       title: "Regel des Werkzeugs"
       text: "Der Harness wendet die Regel des Werkzeugs an: erlauben, nachfragen, ablehnen."
-      go: "Risikomatrix"
     journal:
       title: "Sicherheitsprotokoll"
-      text: "Jede Entscheidung wird dort vermerkt, ohne jedes Geheimnis."
-      go: "Sicherheitsprotokoll"
+      text: "Jede Entscheidung wird in {tab:journal} vermerkt, ohne jedes Geheimnis."
     events:
       one: "{count} Ereignis"
       other: "{count} Ereignisse"
@@ -2451,7 +2652,7 @@ security:
   controls:
     title: "Aktive Kontrollen"
     subtitle: "Zum Entfalten für die genaue Einstellung."
-    why: "Jede Kontrolle deckt ein anderes Risiko ab. Keine reicht allein."
+    why: "Jede Kontrolle deckt ein anderes Risiko ab."
     tool_rules: "Autorisierungen der Werkzeuge"
     guardrails: "Leitplanken"
     hooks: "Hooks"
@@ -2517,7 +2718,9 @@ security:
     subtitle: "Alle Ereignisse der Sitzung, die neuesten zuerst. Es enthält kein Geheimnis."
     download: "Herunterladen (CSV)"
     empty: "Noch kein Ereignis."
-    why: "Eine Entscheidung, die man nicht nachlesen kann, lässt sich nicht kontrollieren. Das Sicherheitsprotokoll zeigt, wer was entschieden hat, und warum."
+    todo: "Suchen Sie nach einem Szenario aus {tab:agent} eine Zeile „{blocked}“ oder „{denied}“ und klappen Sie sie auf, um zu lesen, welche Regel gegriffen hat."
+    keep: "Eine Entscheidung, die man nicht nachlesen kann, lässt sich nicht kontrollieren."
+    why: "Das Sicherheitsprotokoll zeigt, wer was entschieden hat, und warum."
     filter_empty: "Kein Ereignis für diesen Filter."
     filters:
       all: "Alle ({count})"
@@ -2528,6 +2731,11 @@ security:
     subtitle: "Zum Merken, bevor man einen Agenten wirklich einsetzt. Zum Entfalten für den Grund und was in der Produktion nötig wäre."
     reason_label: "Warum"
     production_label: "In der Produktion"
+    grouped: "Die {count} aktuellen Grenzen, in {families} Gruppen."
+    families:
+      guardrails: "Die Leitplanken irren sich oder sehen nicht alles"
+      access: "Die gewährten Rechte reichen weiter als die Aktion"
+      demo: "Dieser Demonstrator ist kein Produktionswerkzeug"
   # G2: der Kasten « Orientierung » (AI Act, OWASP).
   landmarks:
     title: "Orientierung: AI Act und OWASP"
@@ -2537,19 +2745,31 @@ security:
       source_label: "Quelle:"
       source: "Verordnung (EU) 2026/1744 auf EUR-Lex"
       consulted: "abgerufen am 20. Dezember 2026"
+      today: "Heute"
+      today_text: "Vergangene Fristen: {past}. Bevorstehend: {coming}."
+      today_due: "Heute fällig: {title}."
+      state:
+        past: "Vergangen"
+        today: "Heute"
+        coming: "Bevorstehend"
       in_force:
+        title: "Der überarbeitete Text tritt in Kraft"
         date: "27. Juli 2026"
         text: "Die Verordnung (EU) 2026/1744 vom 8. Juli 2026, am 24. Juli im Amtsblatt veröffentlicht, tritt in Kraft. Sie schreibt Artikel 4 um: Anbieter und Betreiber ergreifen Maßnahmen, um die KI-Kompetenz ihres Personals zu fördern, ohne noch ein ausreichendes Niveau sicherstellen zu müssen."
       art50:
+        title: "Transparenz"
         date: "2. August 2026"
         text: "Artikel 50 (Transparenz) gilt."
       art50_delay:
+        title: "Kennzeichnung der Inhalte"
         date: "2. Dezember 2026"
         text: "Systeme, die synthetische Inhalte erzeugen und vor dem 2. August 2026 in Verkehr gebracht wurden, müssen die Kennzeichnung ihrer Inhalte umgesetzt haben (Artikel 50 Absatz 2)."
       high_iii:
+        title: "Hohes Risiko, Anhang III"
         date: "2. Dezember 2027"
         text: "Hochrisiko-Systeme nach Anhang III, auf dieses Datum verschoben."
       high_i:
+        title: "Hohes Risiko, Anhang I"
         date: "2. August 2028"
         text: "Hochrisiko-Systeme nach Anhang I, auf dieses Datum verschoben."
     owasp:
@@ -2571,7 +2791,7 @@ security:
     card: "Fragekarte: Relief und ein Pfeil →; sie führt zur Antwort."
     filter: "Umschaltbare Pastille: angehakt, wird sie voll gefüllt mit einem Haken."
     action: "Schaltfläche und Aktionslink: Relief für eine Schaltfläche, unterstrichen und → für einen Link."
-    static: "Was nicht klickbar ist: Status-Pastillen, Zahlen, die Schritte „Ihre Nachricht“ und „Das Modell“."
+    static: "Was nicht klickbar ist: Status-Pastillen und Zahlen."
 
 trainer:
   memo: "Sitzungsmemo herunterladen"

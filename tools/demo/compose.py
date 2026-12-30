@@ -260,7 +260,7 @@ def build(frames: Path) -> Film:
         layers,
         2.6,
         "🧠",
-        [("facts", "Vraies dimensions du modèle chargé", PRIMARY)],
+        [("facts", "Mesuré à l'avance dans un petit modèle", PRIMARY)],
     )
     film.run(
         lab("output_scroll") + lab("output_logits")[:-1],
@@ -309,8 +309,8 @@ def build(frames: Path) -> Film:
         [
             (
                 "tabs",
-                "Cinq onglets : 1 Construire, 2 Comparer les exécutions, 3 Attaquer, "
-                "4 Évaluer, Référence",
+                "Cinq onglets : 0 Découvrir, 1 Construire, 2 Comparer les exécutions, "
+                "3 Évaluer, Référence",
                 PRIMARY,
                 "below",
             )

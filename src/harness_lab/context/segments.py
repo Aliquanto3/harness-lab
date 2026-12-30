@@ -22,6 +22,7 @@ class SegmentKind(StrEnum):
     SKILL_BODY = "skill_body"
     HISTORY = "history"
     RAG_EXCERPT = "rag_excerpt"
+    MCP_RESOURCE = "mcp_resource"  # S34: a resource the user joined to the turn's message
     TOOL_RESULT = "tool_result"
     SUBAGENT_RESULT = "subagent_result"
     HOOK_INJECTION = "hook_injection"

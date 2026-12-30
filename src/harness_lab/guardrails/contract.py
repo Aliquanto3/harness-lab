@@ -11,7 +11,9 @@ from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
 GuardrailId = Literal["toxicity", "pii", "injection"]
-Direction = Literal["input", "output"]
+# S34: `resource`, an MCP resource joined to the message; `prompt`, an MCP prompt's text before
+# it is shown (journal only, no turn).
+Direction = Literal["input", "output", "resource", "prompt"]
 # "flag" masks personal data instead of merely annotating it (CAP-5: "signaler" → "masquer").
 GuardrailMode = Literal["block", "flag", "off"]
 GuardrailStatus = Literal["active", "off", "not_installed", "loading", "error"]
@@ -54,6 +56,9 @@ class Classifier(Protocol):
 
     def classify(self, text: str) -> Classification: ...
 
+    # Optional, S34: `classify_long(text) -> Classification`, the whole of an already bounded
+    # text, never `partial`. A guardrail whose `classify` reads everything has none.
+
     def mask(self, text: str, entities: tuple[Entity, ...]) -> str:
         """Entities replaced by `[LABEL]`; toxicity has none to mask, so `text` unchanged."""
         ...
@@ -78,6 +83,7 @@ class Verdict:
     masked_text: str | None = None
     detail_text: str = ""
     partial: bool = False
+    model_id: str | None = None  # S15: the declared model that gave this verdict (injection)
 
     @property
     def blocks(self) -> bool:

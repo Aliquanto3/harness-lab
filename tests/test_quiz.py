@@ -194,8 +194,16 @@ def test_nothing_is_written_to_disk_by_the_page_code():
         assert forbidden not in code, forbidden
     assert code.count("fetch(") == 1  # only `GET /api/quiz`
     app = (STATIC / "app.js").read_text(encoding="utf-8")
-    # The prediction travels to no intention: `/api/intentions/send` gets the message only.
-    assert 'postIntention("/api/intentions/send", { message })' in app
+    # The prediction travels to no intention: `/api/intentions/send` gets the message, and the
+    # server and address of the MCP resources joined to it (S35), nothing else.
+    assert "const joined = attachments.map(({ server, uri }) => ({ server, uri }));" in app
+    composer = (
+        'postIntention("/api/intentions/send", '
+        "{ message, ...(joined.length ? { attachments: joined } : {}) });"
+    )
+    assert app.count(composer) == 1
+    sends = re.findall(r'postIntention\("/api/intentions/send".*', app)
+    assert sends and not [line for line in sends if "predict" in line.lower()]
     assert "settings.json" not in source
 
 

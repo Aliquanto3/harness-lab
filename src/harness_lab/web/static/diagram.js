@@ -201,12 +201,17 @@ export function explain(node, text) {
 // - `load(frames)` puts back a whole series at once (a reload), live, with a single `onShow` on
 //   the last frame (`onShow(null, -1)` for none); `refresh()` draws the current step again
 //   without touching the live mode.
+// S23: `total()`, the number of steps expected, when the page pushes them as they are reached:
+// the position says « n sur total » ; without it, the number of frames.
 // The frames stay opaque to the module: the page decides what a step is (AD-27).
 // Lot 6 (2026-10-04): `liveText`, the right button's text for a stepper over fixed steps
 // (« Tout montrer », the last one), `common.diagram.live` by default; such a stepper has no
 // live stream, so its button shows no ● dot.
-export function createStepper(host, { onShow, describe, onLive, liveText } = {}) {
+export function createStepper(host, { onShow, describe, onLive, liveText, total } = {}) {
   const frames = [];
+  // S23: the steps expected, when the page knows more than those reached (`total()`); the
+  // position counts them, ◀ ▶ stay bound to the frames reached.
+  const count = () => Math.max(frames.length, total?.() ?? 0);
   let index = -1;
   let live = true;
   const bar = document.createElement("div");
@@ -247,23 +252,24 @@ export function createStepper(host, { onShow, describe, onLive, liveText } = {})
       status.textContent = "";
       return;
     }
-    const total = frames.length;
     const name = describe ? describe(frames[index], index) : "";
     status.textContent = name
-      ? t("common.diagram.announce", { n: index + 1, total, name })
-      : t("common.diagram.position", { n: index + 1, total });
+      ? t("common.diagram.announce", { n: index + 1, total: count(), name })
+      : t("common.diagram.position", { n: index + 1, total: count() });
   };
   const update = () => {
-    const total = frames.length;
+    const reached = frames.length;
     const atFirst = index <= 0;
-    const atLast = index < 0 || index >= total - 1;
+    const atLast = index < 0 || index >= reached - 1;
     prev.setAttribute("aria-disabled", String(atFirst));
     next.setAttribute("aria-disabled", String(atLast));
     // D3 (MV-45): a greyed arrow says why, like the other greyed controls (D1).
     prev.title = t(atFirst ? "common.d3_ui.step_first" : "common.diagram.prev");
+    const unreached = index >= 0 && index < count() - 1; // the next one is expected, not there yet
     next.title = t(atLast ? "common.d3_ui.step_last" : "common.diagram.next");
-    position.hidden = total === 0;
-    position.textContent = total ? t("common.diagram.position", { n: index + 1, total }) : "";
+    if (atLast && unreached) next.title = t("common.d3_ui.step_unreached");
+    position.hidden = reached === 0;
+    position.textContent = reached ? t("common.diagram.position", { n: index + 1, total: count() }) : "";
     follow.setAttribute("aria-pressed", String(live));
     dot.hidden = !live || Boolean(liveText);
     bar.classList.toggle("is-live", live);
@@ -288,6 +294,9 @@ export function createStepper(host, { onShow, describe, onLive, liveText } = {})
     },
     get index() {
       return index;
+    },
+    get total() {
+      return count();
     },
     get live() {
       return live;
