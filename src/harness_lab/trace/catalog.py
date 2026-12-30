@@ -891,6 +891,14 @@ class ExtraInstall(BaseModel):
     restart: bool = False
 
 
+class ExplanationSection(BaseModel):
+    """T4: a titled part of a brick's explanation, paragraphs and bullet lists; `fold`: closed."""
+
+    title_text: str
+    blocks: list[str | list[str]]
+    fold: bool = False
+
+
 class BrickState(BaseModel):
     """One brick card: its content, and `available`/`pending` as computed by the session."""
 
@@ -909,7 +917,7 @@ class BrickState(BaseModel):
     summary_text: str = ""  # S16: empty in a journal of before, or without content
     category_text: str
     hosting_text: str
-    explanation_text: list[str | list[str]]
+    explanation_text: list[str | list[str] | ExplanationSection]
     wanted: bool
     available: bool
     reason_text: str | None = None

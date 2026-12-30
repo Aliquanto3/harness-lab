@@ -1169,15 +1169,15 @@ def s_system_prompt(r: Run) -> None:
     r.send("Présente-toi en quelques phrases.")
     first = r.fake_calls()[-1]
     r.check(first["messages"][0]["role"] == "system", "le prompt système part en tête du contexte")
-    open_brick(r.page, "system_prompt").locator("#edit-system-prompt").click()
-    save = r.page.locator("#drawer-save")
-    status = r.page.locator("#drawer-status")
+    open_brick(r.page, "system_prompt")
+    save = r.page.locator("#system-prompt-save")
+    status = r.page.locator("#system-prompt-status")
     r.check(
         save.is_disabled(), "tiroir du prompt système : « Enregistrer » désactivé, texte inchangé"
     )
-    r.page.fill("#drawer-text", "Réponds toujours en une phrase, comme un pirate.")
+    r.page.fill("#system-prompt-text", "Réponds toujours en une phrase, comme un pirate.")
     r.check(save.is_enabled(), "texte modifié : « Enregistrer » actif")
-    r.page.click("#drawer-save")
+    r.page.click("#system-prompt-save")
     try:
         expect(status).to_contain_text("Prompt système enregistré", timeout=5000)
         confirmed = True
@@ -1189,15 +1189,16 @@ def s_system_prompt(r: Run) -> None:
         "désactivé",
         status.inner_text() or "(aucun message)",
     )
-    r.page.type("#drawer-text", " ")
+    r.page.type("#system-prompt-text", " ")
     r.check(
-        status.inner_text() == "" and save.is_enabled(),
-        "saisie suivante : la confirmation s'efface, « Enregistrer » redevient actif",
+        status.inner_text().startswith("Modification non enregistrée") and save.is_enabled(),
+        "saisie suivante : la confirmation s'efface, le brouillon est signalé, « Enregistrer » "
+        "redevient actif",
+        status.inner_text(),
     )
-    r.page.fill("#drawer-text", "Réponds toujours en une phrase, comme un pirate.")
+    r.page.fill("#system-prompt-text", "Réponds toujours en une phrase, comme un pirate.")
     r.check(save.is_disabled(), "texte revenu à celui enregistré : « Enregistrer » désactivé")
-    if r.page.locator("#edit-drawer").is_visible():
-        r.page.click("#drawer-close")
+    close_brick(r.page)
     ended = r.replay()
     r.check(ended["payload"]["status"] == "completed", "rejeu du dernier prompt terminé")
     r.check("Arrr" in r.last_answer(), "le prompt modifié change la réponse", r.last_answer())
@@ -1217,9 +1218,9 @@ def s_system_prompt(r: Run) -> None:
     r.page.locator("#ctx").get_by_role("button", name="Fermer").click()
     _default_compare_pair(r)
 
-    # Story 22: « Rétablir le prompt par défaut » confirms too.
-    open_brick(r.page, "system_prompt").locator("#edit-system-prompt").click()
-    r.page.click("#drawer-reset")
+    # Story 22: « Rétablir le texte par défaut » confirms too.
+    open_brick(r.page, "system_prompt")
+    r.page.click("#system-prompt-reset")
     try:
         expect(status).to_contain_text("Prompt par défaut rétabli", timeout=5000)
         restored = True
@@ -1230,7 +1231,7 @@ def s_system_prompt(r: Run) -> None:
         "« Rétablir » : « Prompt par défaut rétabli. », « Enregistrer » désactivé",
         status.inner_text() or "(aucun message)",
     )
-    r.page.click("#drawer-close")
+    close_brick(r.page)
 
 
 def _default_compare_pair(r: Run) -> None:
@@ -3460,7 +3461,7 @@ def s_disciplines(r: Run) -> None:
     r.reload_app()
     r.check(not page.locator("#detail-drawer").is_visible(), "au chargement, aucun tiroir ouvert")
     for brick_id in ("tools", "mcp", "subagent", "guardrails", "compression"):
-        shown = _flat(open_brick(page, brick_id).locator(".brick-explain").inner_text())
+        shown = _explanation_shown(page, brick_id)
         missing = [p[:60] for p in _paragraphs(r.bricks()[brick_id], "fr") if p not in shown]
         close_brick(page)
         r.check(not missing, f"détail de {brick_id} : l'explication entière", f"manque {missing}")
@@ -4124,14 +4125,13 @@ def _themes(r: Run, errors: list[str]) -> None:
     expect(page.locator("#window-panel")).to_be_visible(timeout=5000)
     overlays["panneau « Fenêtre »"] = _contrast_sweep(r, ["#window-panel"])
     page.keyboard.press("Escape")
-    r.detail("Prompt système").locator(".brick-edit").click()
-    expect(page.locator("#edit-drawer")).to_be_visible(timeout=5000)
-    overlays["tiroir d'édition"] = _contrast_sweep(r, ["#edit-drawer"])
-    page.locator("#drawer-close").click()
-    expect(page.locator("#edit-drawer")).to_be_hidden(timeout=5000)
+    open_brick(page, "system_prompt")
+    expect(page.locator("#system-prompt-text")).to_be_visible(timeout=5000)
+    overlays["tiroir du prompt système"] = _contrast_sweep(r, ["#detail-drawer"])
+    close_brick(page)
     r.check(
         not any(overlays.values()),
-        "sombre : aucun contraste sous AA dans « Volets ▾ », « Fenêtre » et le tiroir d'édition",
+        "sombre : aucun contraste sous AA dans « Volets ▾ », « Fenêtre » et le tiroir",
         str({k: v[:4] for k, v in overlays.items() if v}),
     )
     r.shot("46-theme-sombre-atelier", full_page=True)
@@ -7750,44 +7750,31 @@ _CSS_COLOR_JS = (
 )
 
 
+def _in_view(locator) -> bool:
+    """Whole in the detail drawer's visible part, without a scroll."""
+    return locator.evaluate(
+        "e => { const b = e.getBoundingClientRect();"
+        " const v = document.querySelector('.detail-drawer-body').getBoundingClientRect();"
+        " return b.height > 0 && b.top >= v.top - 1 && b.bottom <= Math.min(v.bottom, innerHeight)"
+        " + 1 && b.left >= v.left && b.right <= v.right; }"
+    )
+
+
 def _memory_drawer_frame(r: Run) -> None:
-    """Story 22 (C1): the cross, « Tout effacer » and « Fermer » in view without scrolling,
-    inside the drawer; « Tout effacer » a danger button, unlike an entry's « Enregistrer »."""
-    drawer = r.page.locator("#memory-drawer")
-    frame = drawer.bounding_box() or {}
-    viewport = r.page.viewport_size or {}
-    buttons = {
-        "×": drawer.get_by_role("button", name="Fermer la mémoire globale"),
-        "Tout effacer": drawer.get_by_role("button", name="Tout effacer", exact=True),
-        "Fermer": drawer.get_by_role("button", name="Fermer", exact=True),
-    }
-    outside = []
-    for name, button in buttons.items():
-        box = button.bounding_box()
-        if not (
-            box
-            and box["y"] >= frame["y"]
-            and box["y"] + box["height"] <= frame["y"] + frame["height"]
-            and box["x"] >= frame["x"]
-            and box["x"] + box["width"] <= frame["x"] + frame["width"]
-            and box["y"] + box["height"] <= viewport.get("height", 0)
-        ):
-            outside.append(f"{name} {box}")
-    scrolled, overflows = drawer.locator("#memory-scroll").evaluate(
-        "e => [e.scrollTop, e.scrollHeight > e.clientHeight]"
+    """Story 22 (C1), T3: « Tout effacer » in view on opening, above the entries whatever their
+    number; a danger button, unlike an entry's « Enregistrer »."""
+    drawer = r.page.locator("#detail-drawer")
+    clear = drawer.locator("#memory-clear")
+    overflows = drawer.locator(".detail-drawer-body").evaluate(
+        "e => e.scrollHeight > e.clientHeight"
     )
-    r.check(overflows, "la liste des 6 entrées déborde : seule la zone centrale défile")
-    r.check(
-        not outside and scrolled == 0,
-        "tiroir de la mémoire (6 entrées) : croix, « Tout effacer » et « Fermer » visibles "
-        "sans défiler",
-        "; ".join(outside) or f"cadre {frame}",
-    )
+    r.check(overflows, "la liste des 6 entrées déborde : le tiroir défile")
+    r.check(_in_view(clear), "6 entrées : « Tout effacer » visible sans défiler")
     read = (
         "b => { const s = getComputedStyle(b);"
         " return [b.className, s.borderTopColor, s.boxShadow]; }"
     )
-    clear = buttons["Tout effacer"].evaluate(read)
+    clear = clear.evaluate(read)
     save = drawer.get_by_role("button", name="Enregistrer l'entrée 1").evaluate(read)
     danger = r.page.evaluate(_CSS_COLOR_JS, "--color-danger")
     r.check(
@@ -7805,7 +7792,8 @@ def s_global_memory(r: Run) -> None:
     """Story 14: written by the model, read back after clearing, edited in the
     drawer (from the schema's node and from the card), restored by the reset."""
     r.launch("global_memory")
-    expect(r.detail("Mémoire globale")).to_contain_text(
+    r.detail("Mémoire globale")
+    expect(r.page.locator("#memory-count")).to_contain_text(
         "3 entrées en mémoire globale", timeout=5000
     )
     r.check(True, "la carte compte les 3 entrées de démonstration")
@@ -7881,7 +7869,7 @@ def s_global_memory(r: Run) -> None:
     r.check(len(_memory_file(r)) == 6, "memory.json : 6 entrées", str(len(_memory_file(r))))
 
     # The drawer, opened by a click on the schema's node.
-    drawer = r.page.locator("#memory-drawer")
+    drawer = r.page.locator("#detail-drawer")
     r.page.locator('#schema .arch-node[data-component="file.memory"]').click()
     expect(drawer).to_be_visible(timeout=5000)
     entries = drawer.locator("#memory-list li")
@@ -7928,22 +7916,26 @@ def s_global_memory(r: Run) -> None:
 
     entries.first.locator("textarea").fill("Texte modifié sans l'enregistrer.")
     r.page.keyboard.press("Escape")
-    alert = drawer.locator("#memory-alert")
-    expect(alert).to_contain_text("Modification non enregistrée. Enregistrer ou abandonner ?")
-    r.check(drawer.is_visible(), "Échap avec une modification : le tiroir demande quoi faire")
-    drawer.get_by_role("button", name="Abandonner").click()
     expect(drawer).to_be_hidden(timeout=5000)
-    r.check(len(_memory_file(r)) == 5, "abandonner : rien n'est écrit")
+    r.check(
+        len(_memory_file(r)) == 5
+        and _memory_file(r)[0]["text"] == "L'utilisateur s'appelle Pascal Martin."
+        and "Brouillon non enregistré" in r.card("Mémoire globale").inner_text(),
+        "Échap avec une modification : le tiroir se ferme, rien n'est écrit, la ligne le signale",
+    )
+    r.detail("Mémoire globale")
+    r.check(
+        entries.first.locator("textarea").input_value() == "Texte modifié sans l'enregistrer.",
+        "tiroir rouvert : le brouillon est là",
+    )
+    drawer.get_by_role("button", name="Abandonner la modification de l'entrée 1").click()
+    r.check(
+        entries.first.locator("textarea").input_value() == "L'utilisateur s'appelle Pascal Martin."
+        and len(_memory_file(r)) == 5,
+        "abandonner : le texte enregistré revient, rien n'est écrit",
+    )
 
-    # Story 22: the cross closes the drawer like « Fermer ».
-    r.detail("Mémoire globale").get_by_role("button", name="Modifier la mémoire").click()
-    expect(drawer).to_be_visible(timeout=5000)
-    drawer.get_by_role("button", name="Fermer la mémoire globale").click()
-    closed, _ = r.poll(lambda: drawer.is_hidden(), 5)
-    r.check(closed, "la croix « × » ferme le tiroir de la mémoire")
-
-    r.detail("Mémoire globale").get_by_role("button", name="Modifier la mémoire").click()
-    expect(drawer).to_be_visible(timeout=5000)
+    alert = drawer.locator("#memory-alert")
     drawer.get_by_role("button", name="Tout effacer", exact=True).click()
     expect(alert).to_contain_text("Effacer les 5 entrées")
     confirm = drawer.get_by_role("button", name="Oui, tout effacer")
@@ -7972,8 +7964,7 @@ def s_global_memory(r: Run) -> None:
         empty.inner_text(),
     )
     r.shot("21-memoire-tiroir-vide")
-    drawer.get_by_role("button", name="Fermer", exact=True).click()
-    expect(drawer).to_be_hidden(timeout=5000)
+    close_brick(r.page)
 
     # The reset restores the demonstration.
     seq = r.ev.mark()
@@ -11986,12 +11977,31 @@ def _shown(text: str, lang: str) -> str:
 
 
 def _paragraphs(brick: dict[str, Any], lang: str) -> list[str]:
-    """A brick's explanation, each paragraph and each bullet, as the page shows them."""
-    return [
-        _shown(item, lang)
-        for block in brick["explanation_text"]
-        for item in (block if isinstance(block, list) else [block])
-    ]
+    """A brick's explanation, each title (T4), paragraph and bullet, as the page shows them."""
+    from harness_lab import guide_search
+
+    texts: list[str] = []
+    for section in brick["explanation_text"]:
+        titled = isinstance(section, dict)
+        if titled:
+            texts.append(section["title_text"])
+        for block in section["blocks"] if titled else [section]:
+            texts += block if isinstance(block, list) else [block]
+    return [_shown(guide_search.BOLD.sub(r"\1", text), lang) for text in texts]
+
+
+def _unfold_explanation(page: Page) -> None:
+    page.evaluate(
+        "() => document.querySelectorAll('#detail-drawer .brick-explain details')"
+        ".forEach(d => { d.open = true; })"
+    )
+
+
+def _explanation_shown(page: Page, brick_id: str) -> str:
+    """The explanation in the brick's drawer, its folded sections (T4) opened to be read."""
+    explain = open_brick(page, brick_id).locator(".brick-explain")
+    _unfold_explanation(page)
+    return _flat(explain.inner_text())
 
 
 def s_content_language(r: Run) -> None:
@@ -12047,7 +12057,7 @@ def _content_language(r: Run, lang: str) -> None:
     )
 
     # The Tools brick's explanation, whole in its drawer.
-    shown = _flat(open_brick(page, "tools").locator(".brick-explain").inner_text())
+    shown = _explanation_shown(page, "tools")
     missing = [p[:60] for p in _paragraphs(brick, lang) if p not in shown]
     r.check(
         not missing,
@@ -29356,13 +29366,13 @@ def s_agent_eval(r: Run) -> None:
             heure.inner_text()[:240],
         )
         # 6. The system prompt changed, the suite again, A and B compared.
-        open_brick(page, "system_prompt").locator("#edit-system-prompt").click()
-        page.fill("#drawer-text", pirate)
-        page.click("#drawer-save")
-        expect(page.locator("#drawer-status")).to_contain_text(
+        open_brick(page, "system_prompt")
+        page.fill("#system-prompt-text", pirate)
+        page.click("#system-prompt-save")
+        expect(page.locator("#system-prompt-status")).to_contain_text(
             "Prompt système enregistré", timeout=5000
         )
-        page.click("#drawer-close")
+        close_brick(page)
         page.mouse.move(0, 0)
         page.wait_for_timeout(1200)  # the view reads its header again at most once a second
         panel.locator("h3").hover()
@@ -29449,9 +29459,11 @@ def s_agent_eval(r: Run) -> None:
             r.bricks_state()["system_prompt"]["is_default"] is False,
             "configuration rétablie : le prompt système modifié reste",
         )
-        open_brick(page, "system_prompt").locator("#edit-system-prompt").click()
-        r.check(page.input_value("#drawer-text") == pirate, "le tiroir montre le texte modifié")
-        page.click("#drawer-close")
+        open_brick(page, "system_prompt")
+        r.check(
+            page.input_value("#system-prompt-text") == pirate, "le tiroir montre le texte modifié"
+        )
+        close_brick(page)
         # 9. « Effacer mes cas ».
         panel.get_by_role("button", name="Effacer mes cas").click()
         confirm = panel.locator(".ae-confirm")
@@ -29498,9 +29510,9 @@ def s_agent_eval(r: Run) -> None:
             r.wait_idle(120)
             r.api("DELETE", "/api/agent_eval/cases")
             if not r.bricks_state()["system_prompt"]["is_default"]:
-                open_brick(page, "system_prompt").locator("#edit-system-prompt").click()
-                page.click("#drawer-reset")
-                page.click("#drawer-close")
+                open_brick(page, "system_prompt")
+                page.click("#system-prompt-reset")
+                close_brick(page)
             if (r.state().get("context_window_state") or {}).get("configured") != 4096:
                 _apply_window(r, 4096)
         except Exception as exc:  # noqa: BLE001 - reported, the scenario's own error kept
@@ -30292,20 +30304,21 @@ def s_parcours_guide(r: Run) -> None:
     seq = r.ev.mark()
     _guide_do(r, "1 sur 3, Envoyez le prompt.", turn=True)
     _guide_wait(r, seq, 1)
-    # S17: « Modifier » is in the brick's drawer: its name is pointed at, then the button.
+    # The text is in the brick's drawer: its name is pointed at, then the text (T3).
     r.check(
         _guide_target(page) == ["brick-name-system_prompt"],
         "étape 2, tiroir fermé : le nom de la brique Prompt système est désigné",
         str(_guide_target(page)),
     )
-    edit = open_brick(page, "system_prompt").locator("#edit-system-prompt")
+    open_brick(page, "system_prompt")
+    edit = page.locator("#system-prompt-text")
     r.check(
-        _guide_target(page) == ["edit-system-prompt"]
+        _guide_target(page) == ["system-prompt-text"]
         and edit.evaluate(
             "e => { const b = e.getBoundingClientRect();"
             " return b.top >= 0 && b.bottom <= innerHeight; }"
         ),
-        "étape 2 : le nom ouvre le tiroir, « Modifier » y est désigné et visible",
+        "étape 2 : le nom ouvre le tiroir, le texte y est désigné et visible",
         str(_guide_target(page)),
     )
     # A redraw (another brick switched) keeps the reader's scroll and does not glow again.
@@ -30327,8 +30340,8 @@ def s_parcours_guide(r: Run) -> None:
         " document.querySelectorAll('.guide-glow').length]"
     )
     r.check(
-        top > 0 and kept == [0, 0] and _guide_target(page) == ["edit-system-prompt"],
-        "redessin, tiroir ouvert : « Modifier » reste désigné, sans recentrage ni nouveau halo",
+        top > 0 and kept == [0, 0] and _guide_target(page) == ["system-prompt-text"],
+        "redessin, tiroir ouvert : le texte reste désigné, sans recentrage ni nouveau halo",
         f"à défiler {top} px · {kept} · {_guide_target(page)}",
     )
     page.set_viewport_size(size)
@@ -31049,29 +31062,28 @@ def _active_id(page: Page) -> str:
     return page.evaluate("document.activeElement?.id ?? ''")
 
 
-def _drawer_cycle(r: Run, brick_id: str, opener: str, drawer: str, name: str) -> None:
-    """D3 (K-09): the drawer takes the focus, Tab and Maj+Tab turn round inside it, Echap
-    closes it. S17: it opens from the brick's detail, which closes (one drawer at a time), so
-    the focus goes back to the brick's name; and the detail cannot open over an unsaved text."""
+def _drawer_cycle(r: Run, brick_id: str, field: str, name: str) -> None:
+    """D3 (K-09): the drawer takes the focus, Tab and Maj+Tab turn round inside it and reach the
+    editor, Echap closes it and gives the focus back to the brick's name."""
     page = r.page
-    open_brick(page, brick_id)
-    page.locator(opener).focus()
+    page.locator(f"#brick-name-{brick_id}").focus()
     page.keyboard.press("Enter")
-    expect(page.locator(drawer)).to_be_visible(timeout=5000)
-    r.check(
-        not page.locator("#detail-drawer").is_visible(),
-        f"{name} : le détail de la brique se ferme, un seul tiroir ouvert",
-    )
-    inside = f"document.querySelector('{drawer}').contains(document.activeElement)"
+    expect(page.locator(field).first).to_be_visible(timeout=5000)
+    inside = "document.querySelector('#detail-drawer').contains(document.activeElement)"
     r.check(bool(page.evaluate(inside)), f"{name} : le focus entre dans le tiroir")
-    lost = []
+    lost, reached = [], False
     for key in ["Tab"] * 14 + ["Shift+Tab"] * 14:
         page.keyboard.press(key)
         if not page.evaluate(inside):
             lost.append(key)
-    r.check(not lost, f"{name} : 14 Tab puis 14 Maj+Tab, le focus reste dans le tiroir", str(lost))
+        reached = reached or page.locator(field).first.evaluate("e => e === document.activeElement")
+    r.check(
+        not lost and reached,
+        f"{name} : 14 Tab puis 14 Maj+Tab, le focus atteint le texte et reste dans le tiroir",
+        str(lost),
+    )
     page.keyboard.press("Escape")
-    expect(page.locator(drawer)).to_be_hidden(timeout=5000)
+    expect(page.locator("#detail-drawer")).to_be_hidden(timeout=5000)
     r.check(
         _active_id(page) == f"brick-name-{brick_id}",
         f"{name} : Échap ferme le tiroir et rend le focus au nom de la brique",
@@ -31161,11 +31173,9 @@ def s_clavier_lecteur(r: Run) -> None:
     )
 
     # 3. The two drawers (system prompt, then global memory).
-    _drawer_cycle(
-        r, "system_prompt", "#edit-system-prompt", "#edit-drawer", "« Modifier le prompt »"
-    )
+    _drawer_cycle(r, "system_prompt", "#system-prompt-text", "Prompt système")
     r.launch("global_memory")
-    _drawer_cycle(r, "global_memory", "#edit-memory", "#memory-drawer", "« Mémoire »")
+    _drawer_cycle(r, "global_memory", "#memory-list textarea", "Mémoire globale")
 
     # 4. « Mode focus » names its pane, on the three pages that lay panes out.
     for pane in ("bricks", "human", "ctx", "orch", "schema"):
@@ -33255,47 +33265,644 @@ def _brick_rows_fit(r: Run, where: str) -> dict[str, Any]:
     return rows
 
 
-def _unsaved_text_keeps_its_drawer(r: Run) -> None:
-    """Review of S17: an unsaved prompt or memory entry refuses the detail (« Aller au réglage »
-    is the way left, the rows are inert): the alert shows, the text stays; abandoned, it opens."""
+# T3: the editor's state in the page: the field's text, caret, scroll, and the drafts kept.
+_EDITOR_JS = """(selector) => {
+  const field = document.querySelector(selector);
+  return { text: field?.value ?? null, focus: document.activeElement === field,
+    caret: field && [field.selectionStart, field.selectionEnd], scroll: field?.scrollTop ?? null,
+    drawer: document.querySelector('.detail-drawer-body')?.scrollTop ?? null,
+    same: field?.dataset.e2eSame ?? null,
+    unfolded: document.querySelectorAll('#detail-drawer .brick-explain details[open]').length,
+    kept: sessionStorage.getItem('harness-lab.brick-drafts') };
+}"""
+
+_PROMPT = "#system-prompt-text"
+_ENTRY = "#memory-list li:nth-child({}) textarea"
+
+
+def _windows_open(page: Page) -> list[str]:
+    """The visible dialogs, whatever their kind."""
+    return page.evaluate(
+        "() => [...document.querySelectorAll('dialog[open], [role=dialog]')]"
+        ".filter((e) => e.checkVisibility()).map((e) => e.id)"
+    )
+
+
+def _redraws(r: Run, times: int = 2) -> None:
+    """Another brick switched by the API, `times` times: the panel and the drawer redraw."""
+    for _ in range(times):
+        seq = r.ev.mark()
+        wanted = not r.bricks()["hooks"]["wanted"]
+        r.api("POST", "/api/intentions/brick", {"brick": "hooks", "wanted": wanted})
+        r.ev.wait("bricks_changed", seq, timeout=10)
+        time.sleep(0.3)
+
+
+def _editor_prompt(r: Run) -> None:
+    """Criteria 1 and 2: saved, then a draft."""
     page = r.page
-    detail = page.locator("#detail-drawer")
+    status = page.locator("#system-prompt-status")
+    pirate = "Réponds toujours en une phrase, comme un pirate."
+    open_brick(page, "system_prompt")
+    first = page.locator(".detail-drawer-body textarea, .detail-drawer-content *").first
+    r.check(
+        first.get_attribute("id") == "system-prompt-text",
+        "Prompt système : l'éditeur est le premier contenu du tiroir",
+    )
+    page.fill(_PROMPT, pirate)
+    seq = r.ev.mark()
+    page.click("#system-prompt-save")
+    r.ev.wait("bricks_changed", seq, timeout=10)
+    expect(status).to_contain_text("Prompt système enregistré", timeout=5000)
+    r.check(
+        _windows_open(page) == ["detail-drawer"],
+        "enregistrer : aucune autre fenêtre que le tiroir",
+        str(_windows_open(page)),
+    )
+    r.send("Présente-toi.")
+    r.check(
+        r.fake_calls()[-1]["messages"][0]["content"].startswith(pirate),
+        "le prochain appel emploie le texte enregistré",
+    )
+    draft = "Un brouillon\nsur deux lignes"
+    page.fill(_PROMPT, draft)
+    page.locator(".detail-drawer-next").click()
+    r.check(
+        page.locator(_PROMPT).count() == 0
+        and "Brouillon non enregistré" in r.card("Prompt système").inner_text(),
+        "brique suivante : l'éditeur part, la ligne dit « Brouillon non enregistré »",
+    )
+    page.locator(".detail-drawer-prev").click()
+    r.check(
+        page.input_value(_PROMPT) == draft
+        and status.inner_text()
+        == "Modification non enregistrée, gardée si vous changez de brique ou fermez le tiroir.",
+        "retour sur la brique : le brouillon est là, signalé non enregistré",
+        status.inner_text(),
+    )
+    r.send("Et maintenant ?")
+    r.check(
+        r.bricks_state()["system_prompt"]["text"] == pirate
+        and r.fake_calls()[-1]["messages"][0]["content"].startswith(pirate),
+        "la séance garde l'ancien texte, le modèle le reçoit",
+    )
+    close_brick(page)
+    page.set_viewport_size({"width": 1600, "height": 900})
+    _brick_rows_fit(r, "avec un brouillon")
+    r.reload_app()
+    open_brick(page, "system_prompt")
+    r.check(page.input_value(_PROMPT) == draft, "page rechargée : le brouillon est là")
+
+    # A save that fails, then the default text and its undo, which gives the draft back.
+    page.route("**/api/intentions/system_prompt", lambda route: route.abort())
+    page.click("#system-prompt-save")
+    alert = page.locator("#system-prompt-alert")
+    expect(alert).to_be_visible(timeout=5000)
+    r.check(
+        page.input_value(_PROMPT) == draft and alert.inner_text().strip() != "",
+        "enregistrement en échec : l'erreur est dite, le brouillon reste",
+        alert.inner_text(),
+    )
+    page.unroute("**/api/intentions/system_prompt")
+    page.route(
+        "**/api/intentions/system_prompt",
+        lambda route: route.fulfill(status=403, json={"detail": "Refus du serveur."}),
+    )
+    page.click("#system-prompt-save")
+    expect(alert).to_have_text("Refus du serveur.", timeout=5000)
+    r.check(page.input_value(_PROMPT) == draft, "enregistrement refusé : le motif, le brouillon")
+    page.unroute("**/api/intentions/system_prompt")
+    page.click("#system-prompt-reset")
+    expect(status).to_contain_text("Prompt par défaut rétabli", timeout=5000)
+    r.check(
+        r.bricks_state()["system_prompt"]["is_default"] and page.input_value(_PROMPT) != draft,
+        "« Rétablir le texte par défaut » : le texte d'origine, dans la page et la séance",
+    )
+    page.click("#d2-undo-button")
+    expect(page.locator(_PROMPT)).to_have_value(draft, timeout=5000)
+    r.check(
+        r.bricks_state()["system_prompt"]["text"] == pirate,
+        "« Annuler » : l'ancien texte dans la séance, le brouillon dans le champ",
+    )
+
+
+def _editor_during_answer(r: Run) -> None:
+    """Criterion 3: an answer under way and redraws, while typing and composing (IME)."""
+    page = r.page
+    page.set_viewport_size({"width": 1600, "height": 420})
+    seq = r.ev.mark()
+    page.fill("#composer-input", "Explique le harnais [lent] [long]")
+    page.press("#composer-input", "Enter")
+    r.ev.wait("model_first_token", seq, timeout=20)
+    _unfold_explanation(page)  # T4: its folded sections stay open too
+    text = "\n".join(f"Ligne {n}" for n in range(30))
+    page.fill(_PROMPT, text)
+    page.evaluate(
+        "(s) => { const f = document.querySelector(s); f.dataset.e2eSame = 'oui';"
+        " document.querySelector('.detail-drawer-body').scrollTop = 40;"
+        " f.setSelectionRange(20, 27); f.scrollTop = 55; }",
+        _PROMPT,
+    )
+    before = page.evaluate(_EDITOR_JS, _PROMPT)
+    _redraws(r)
+    after = page.evaluate(_EDITOR_JS, _PROMPT)
+    r.check(
+        after == before
+        and after["focus"]
+        and after["caret"] == [20, 27]
+        and after["scroll"] == 55
+        and after["drawer"] == 40
+        and after["same"] == "oui"
+        and after["unfolded"] > 0,
+        "réponse en cours, panneau redessiné : texte, sélection, défilements, focus et section "
+        "dépliée gardés",
+        f"{before['caret']} {before['scroll']} {before['drawer']} → "
+        f"{after['caret']} {after['scroll']} {after['drawer']}",
+    )
+    # An IME's composition, open across the redraws, then committed once.
+    page.evaluate("(s) => document.querySelector(s).setSelectionRange(0, 0)", _PROMPT)
+    cdp = page.context.new_cdp_session(page)
+    cdp.send("Input.imeSetComposition", {"text": "にほ", "selectionStart": 2, "selectionEnd": 2})
+    _redraws(r)
+    cdp.send("Input.imeSetComposition", {"text": "にほん", "selectionStart": 3, "selectionEnd": 3})
+    _redraws(r)
+    cdp.send("Input.insertText", {"text": "日本"})
+    cdp.detach()
+    typed = page.input_value(_PROMPT)
+    r.check(
+        typed == "日本" + text,
+        "composition ouverte pendant les redessins : écrite une fois",
+        typed[:20],
+    )
+    running = not r.ev.since(seq, "turn_ended")
+    page.evaluate("() => document.getElementById('composer-stop').click()")
+    r.ev.wait("turn_ended", seq, timeout=30)
+    r.wait_idle()
+    end = page.evaluate(_EDITOR_JS, _PROMPT)
+    r.check(
+        running and end["text"] == "日本" + text and end["focus"] and end["same"] == "oui",
+        "fin de la réponse : la saisie et le focus sont toujours là",
+    )
+    page.set_viewport_size({"width": 1600, "height": 900})
+    page.click("#system-prompt-discard")
+
+
+def _editor_memory(r: Run) -> None:
+    """Criterion 4: edit, delete, clear, as in 2.9.0; drafts of what is gone."""
+    page = r.page
+    drawer = page.locator("#detail-drawer")
+    entries = page.locator("#memory-list li")
+    held = r.state()["memory_changed"]
+    open_brick(page, "global_memory")
+    first = page.locator(_ENTRY.format(1))
+    r.check(
+        first.get_attribute("maxlength") == str(held["max_chars"]),
+        "Mémoire globale : la borne de longueur est sur le champ",
+    )
+    # Refused during an answer: said beside the entry, the draft kept.
+    seq = r.ev.mark()
+    page.fill("#composer-input", "Explique le harnais [lent] [long]")
+    page.press("#composer-input", "Enter")
+    r.ev.wait("model_first_token", seq, timeout=20)
+    _unfold_explanation(page)
+    first.fill("Pascal anime le club de lecture.")
+    before = page.evaluate(_EDITOR_JS, _ENTRY.format(1))
+    _redraws(r)
+    after = page.evaluate(_EDITOR_JS, _ENTRY.format(1))
+    r.check(
+        after == before and after["focus"] and after["unfolded"] > 0,
+        "réponse en cours, panneau redessiné : brouillon, focus et section dépliée gardés",
+        str(after),
+    )
+    drawer.get_by_role("button", name="Enregistrer l'entrée 1").click()
+    refusal = entries.first.locator("#memory-alert")
+    expect(refusal).to_be_visible(timeout=5000)
+    r.check(
+        first.input_value() == "Pascal anime le club de lecture."
+        and r.state()["memory_changed"]["entries"] == held["entries"],
+        "enregistrer pendant une réponse : refus écrit à côté de l'entrée, brouillon gardé",
+        refusal.inner_text(),
+    )
+    page.evaluate("() => document.getElementById('composer-stop').click()")
+    r.ev.wait("turn_ended", seq, timeout=30)
+    r.wait_idle()
+    seq = r.ev.mark()
+    drawer.get_by_role("button", name="Enregistrer l'entrée 1").click()
+    r.ev.wait("memory_changed", seq, timeout=10)
+    expect(refusal).to_have_count(0, timeout=5000)
+    saved = _memory_file(r)
+    r.check(
+        (saved[0]["text"], saved[0]["source"]) == ("Pascal anime le club de lecture.", "user"),
+        "enregistrer : l'entrée modifiée, d'origine « utilisateur »",
+        str(saved[0]),
+    )
+    # A draft whose entry goes away elsewhere is said, never dropped.
+    page.locator(_ENTRY.format(2)).fill("Texte orphelin")
+    seq = r.ev.mark()
+    gone = {"op": "delete", "entry_id": saved[1]["id"]}
+    r.api("POST", "/api/intentions/memory", gone)
+    r.ev.wait("memory_changed", seq, timeout=10)
+    lost = page.locator("#memory-lost textarea")
+    expect(lost).to_have_value("Texte orphelin", timeout=5000)
+    r.check(
+        entries.count() == 2 and "Entrée introuvable" in page.locator("#memory-lost").inner_text(),
+        "entrée supprimée ailleurs : son brouillon reste lisible, et c'est dit",
+    )
+    page.locator(_ENTRY.format(2)).fill("Un autre brouillon")
+    seq = r.ev.mark()
+    drawer.get_by_role("button", name="Supprimer l'entrée 1").click()
+    r.ev.wait("memory_changed", seq, timeout=10)
+    expect(entries).to_have_count(1, timeout=5000)
+    r.check(
+        page.input_value(_ENTRY.format(1)) == "Un autre brouillon" and len(_memory_file(r)) == 1,
+        "supprimer une entrée : elle seule part, le brouillon de l'autre reste",
+    )
+    # « Tout effacer »: at hand on a short screen, its question in view, then nothing left behind.
+    page.set_viewport_size({"width": 1600, "height": 500})
+    body = page.locator(".detail-drawer-body")
+    body.evaluate("e => { e.scrollTop = 0; }")
+    clear, yes = page.locator("#memory-clear"), page.locator("#memory-confirm-clear")
+    reachable = _in_view(clear)
+    clear.click()
+    r.check(
+        reachable
+        and _in_view(page.locator("#memory-alert"))
+        and _in_view(yes)
+        and _active_id(page) == "memory-confirm-clear"
+        and len(_memory_file(r)) == 1,
+        "« Tout effacer » visible à l'ouverture ; sa confirmation l'est aussi, rien n'est effacé",
+    )
+    page.click("#memory-confirm-cancel")
+    r.check(
+        yes.is_hidden() and _active_id(page) == "memory-clear" and len(_memory_file(r)) == 1,
+        "« Annuler » : la confirmation part, l'entrée reste",
+    )
+    clear.click()
+    seq = r.ev.mark()
+    yes.click()
+    r.ev.wait("memory_changed", seq, lambda p: p["entries"] == [], timeout=10)
+    expect(page.locator("#memory-empty")).to_be_visible(timeout=5000)
+    kept = page.evaluate(_EDITOR_JS, _PROMPT)["kept"]
+    r.check(
+        _memory_file(r) == [] and page.locator("#memory-lost textarea").count() == 0 and not kept,
+        "« Oui, tout effacer » : fichier vide, aucun brouillon ne reste, même dans le navigateur",
+        str(kept),
+    )
+    page.set_viewport_size({"width": 1600, "height": 900})
+    close_brick(page)
+
+
+def _editor_reset(r: Run) -> None:
+    """« Réinitialiser » takes the drafts away, from the tab's storage too; « Annuler » brings
+    them back; a tab that was on another page forgets them when it comes back."""
+    page = r.page
+    r.launch("global_memory")
+    seq = r.ev.mark()
+    page.click("#reset-button")
+    r.ev.wait("harness_reset", seq, timeout=10)
+    r.wait_idle()
+    r.check(
+        [e["source"] for e in r.state()["memory_changed"]["entries"]] == ["demo"] * 3,
+        "réinitialiser : la mémoire de démonstration est restaurée",
+    )
+
+    def drafts() -> None:
+        open_brick(page, "system_prompt")
+        page.fill(_PROMPT, "Brouillon du prompt")
+        open_brick(page, "global_memory")
+        page.locator(_ENTRY.format(1)).fill("Brouillon de l'entrée")
+        close_brick(page)
+
+    # The browser's clock ahead of the server's: the live reset takes the drafts all the same.
+    page.evaluate("() => { window.e2eNow = Date.now; Date.now = () => e2eNow() + 3600000; }")
+    drafts()
+    r.check(
+        "Brouillon de l'entrée" in (page.evaluate(_EDITOR_JS, _PROMPT)["kept"] or ""),
+        "brouillons gardés par l'onglet",
+    )
+    r.set_brick("Hooks", not r.bricks()["hooks"]["wanted"])  # something to undo
+    seq = r.ev.mark()
+    page.click("#reset-button")
+    r.ev.wait("harness_reset", seq, timeout=10)
+    gone, _ = r.poll(
+        lambda: (
+            page.evaluate(_EDITOR_JS, _PROMPT)["kept"] is None
+            and page.locator("#bricks .brick-draft").count() == 0
+        ),
+        5,
+    )
+    r.check(gone, "« Réinitialiser » : les brouillons partent, du stockage de l'onglet aussi")
+    page.evaluate("() => { Date.now = window.e2eNow; }")
+    page.click("#d2-undo-button")
+    expect(page.locator("#bricks .brick-draft")).to_have_count(2, timeout=5000)
+    open_brick(page, "global_memory")
+    r.check(
+        page.input_value(_ENTRY.format(1)) == "Brouillon de l'entrée",
+        "« Annuler » après « Réinitialiser » : les brouillons reviennent",
+    )
+    page.goto(f"{r.stack.app_url}/security")
+    r.api("POST", "/api/intentions/reset", {})
+    r.goto_app()
+    r.wait_idle()
+    r.check(
+        page.evaluate(_EDITOR_JS, _PROMPT)["kept"] is None
+        and page.locator("#bricks .brick-draft").count() == 0,
+        "réinitialisé pendant que l'onglet était ailleurs : brouillons oubliés au retour",
+    )
+    drafts()
+    r.reload_app()
+    expect(page.locator("#bricks .brick-draft")).to_have_count(2, timeout=5000)
+    r.check(True, "page rechargée : la réinitialisation rejouée laisse les brouillons d'après")
+
+
+def _editor_looks(r: Run) -> None:
+    """Languages, themes, a phone's width, projection, the keyboard's ring."""
+    page = r.page
+    for lang in ("fr", "en", "de"):
+        if lang != "fr":
+            _switch_language(r, lang)
+        for brick, field in (("system_prompt", _PROMPT), ("global_memory", _ENTRY.format(1))):
+            open_brick(page, brick)
+            page.locator(field).fill("Texte à moitié écrit")
+            if brick == "global_memory":
+                page.click("#memory-clear")
+            for theme in ("light", "dark"):
+                page.emulate_media(color_scheme=theme)
+                low = _contrast_sweep(r, ["#bricks", "#detail-drawer"])
+                r.check(not low, f"{lang}, {theme}, {brick} : contrastes AA", "; ".join(low))
+                r.shot(f"t3-{brick}-{lang}-{theme}")
+            page.emulate_media(color_scheme="light")
+            page.set_viewport_size({"width": 390, "height": 844})
+            out = page.locator(".detail-drawer-body").evaluate(
+                "b => [b.scrollWidth - b.clientWidth, ...[...b.querySelectorAll('.brick-editor *')]"
+                ".filter((e) => e.checkVisibility()"
+                " && e.getBoundingClientRect().right > innerWidth)"
+                ".map((e) => e.id || e.className)]"
+            )
+            r.check(out == [0], f"{lang}, 390 px, {brick} : l'éditeur tient", str(out))
+            r.shot(f"t3-{brick}-390-{lang}")
+            page.set_viewport_size({"width": 1600, "height": 900})
+        close_brick(page)
+        _brick_rows_fit(r, f"{lang}, deux brouillons")
+    _switch_language(r, "fr")
+    _toggle_projection(page)  # its menu is under the drawer: closed before
+    open_brick(page, "global_memory")
+    page.click("#memory-clear")
+    r.check(_in_view(page.locator("#memory-confirm")), "projection : la confirmation est visible")
+    r.shot("t3-projection")
+    page.click("#memory-confirm-cancel")
+    close_brick(page)
+    _toggle_projection(page)
+    open_brick(page, "system_prompt")
+    field = page.locator(_PROMPT)
+    for _ in range(12):
+        if _active_id(page) == "system-prompt-text":
+            break
+        page.keyboard.press("Tab")
+    ring = field.evaluate(
+        "e => { const s = getComputedStyle(e);"
+        " return [e.matches(':focus-visible'), s.outlineStyle, s.outlineColor]; }"
+    )
+    r.check(
+        ring == [True, "solid", r.token_color("--color-focus")],
+        "au clavier : anneau de focus sur le texte",
+        str(ring),
+    )
+
+
+def s_brick_editors(r: Run) -> None:
+    """T3: the system prompt and the global memory edited in the detail drawer: saved, drafts
+    kept and said, typing left alone during an answer, the memory's edits and « Tout effacer »
+    as in 2.9.0, drafts forgotten by « Réinitialiser », languages, themes and widths."""
+    page = r.page
+    try:
+        r.launch("global_memory")
+        _editor_prompt(r)
+        _editor_during_answer(r)
+        _editor_memory(r)
+        _editor_reset(r)
+        _editor_looks(r)
+    finally:
+        page.emulate_media(color_scheme="light")
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        close_brick(page)
+        if r.state().get("language") != "fr":
+            _switch_language(r, "fr")
+        r.api("POST", "/api/intentions/reset", {})
+        r.wait_idle()
+
+
+def _unsaved_text_lets_go(r: Run) -> None:
+    """T3: an unsaved prompt or memory entry no longer holds the drawer: « Aller au réglage »
+    shows the other brick, and the text is still there on the way back."""
+    page = r.page
     r.launch("lethal_trio")
     r.set_brick("Hooks", True)
     r.set_brick("Mémoire globale", True)
     go = page.locator('#trifecta-card .trifecta-go[data-brick="hooks"]').first
-    for brick_id, opener, box, field, alert in (
-        ("system_prompt", "#edit-system-prompt", "#edit-drawer", "#drawer-text", "#drawer-alert"),
-        (
-            "global_memory",
-            "#edit-memory",
-            "#memory-drawer",
-            "#memory-list textarea",
-            "#memory-alert",
-        ),
+    hooks = page.locator('#detail-drawer .brick-detail[data-brick="hooks"]')
+    for brick_id, field, discard in (
+        ("system_prompt", "#system-prompt-text", "#system-prompt-discard"),
+        ("global_memory", "#memory-list textarea", "#memory-list .memory-entry-discard"),
     ):
-        open_brick(page, brick_id).locator(opener).click()
+        open_brick(page, brick_id)
         text = page.locator(field).first
         text.fill("Texte pas encore enregistré")
         go.evaluate("e => e.click()")
         r.check(
-            page.locator(box).is_visible()
-            and page.locator(alert).is_visible()
-            and not detail.is_visible()
-            and text.input_value() == "Texte pas encore enregistré",
-            f"{brick_id}, texte non enregistré : le détail ne s'ouvre pas, le texte reste",
+            hooks.is_visible() and page.locator(field).count() == 0,
+            f"{brick_id}, texte non enregistré : « Aller au réglage » montre l'autre brique",
         )
-        page.locator(box).get_by_role("button", name="Abandonner").click()
-        expect(page.locator(box)).to_be_hidden(timeout=5000)
-        go.evaluate("e => e.click()")
-        r.check(detail.is_visible(), f"{brick_id}, texte abandonné : le détail s'ouvre")
+        open_brick(page, brick_id)
+        r.check(
+            text.input_value() == "Texte pas encore enregistré",
+            f"{brick_id} : au retour, le texte est là",
+        )
+        page.locator(discard).first.click()
+        close_brick(page)
+
+
+# T4: the visible part of the explanation shown, as the drawer draws it.
+_BRICK_TEXT_JS = """() => {
+  const detail = document.querySelector('#detail-drawer .brick-detail');
+  const explain = detail.querySelector('.brick-explain');
+  const own = (sel) => [...explain.querySelectorAll(sel)].map(e => e.textContent);
+  return {
+    titles: own(':scope > section > h3'), folds: own(':scope > details > summary'),
+    open: explain.querySelectorAll('details[open]').length,
+    bold: explain.querySelectorAll('strong').length, stars: explain.textContent.includes('**'),
+    last: detail.lastElementChild === explain,
+    order: [...explain.children]
+      .map(e => e.tagName + (e.className === 'brick-outbound' ? '!' : '')),
+  };
+}"""
+
+# T4: the renderer alone, on what no brick of the repository says.
+_STRUCTURED_TEXT_JS = """async () => {
+  const { structuredText } = await import('/static/structured-text.js');
+  const box = document.createElement('div');
+  box.append(...structuredText([
+    'Un **mot** et **deux mots**.', ['puce 1', 'puce **2**'],
+    '<b>brut</b> <img src=x onerror="window.__t4 = 1">', 'un **non fermé', '2 ** 3 ** 4',
+    { title_text: '<i>Titre</i>', blocks: ['**Gain** : <u>a</u>'], fold: true },
+    ['**Gain** : a', '**Coût** : b'],
+  ], 'x'));
+  await new Promise((done) => setTimeout(done, 200));
+  return {
+    texts: [...box.children].map(e => e.textContent), tags: [...box.children].map(e => e.tagName),
+    strong: [...box.querySelectorAll('strong')].map(e => e.textContent),
+    html: box.querySelectorAll('b, i, u, img').length, ran: window.__t4 ?? null,
+    pairs: [...box.children].map(e => e.classList.contains('brick-explain-pair')),
+  };
+}"""
+
+
+def _brick_text_faults(r: Run, lang: str) -> list[str]:
+    """Each brick's drawer against its content file: titles, folded sections closed, bold, and
+    the explanation after the settings."""
+    faults = []
+    for brick_id in r.bricks():
+        sections = _content(lang, f"bricks/{brick_id}.yaml")["explanation_text"]
+        open_brick(r.page, brick_id)
+        seen = r.page.evaluate(_BRICK_TEXT_JS)
+        outbound = seen["order"].index("P!") if "P!" in seen["order"] else None
+        folds = [s["title_text"] for s in sections if s.get("fold")]
+        ok = (
+            seen["titles"] == [s["title_text"] for s in sections if not s.get("fold")]
+            and seen["folds"] == folds
+            and seen["open"] == 0
+            and seen["bold"] > 0
+            and not seen["stars"]
+            and seen["last"]
+            and (outbound is None or outbound == len(seen["titles"]))
+        )
+        if not ok:
+            faults.append(f"{brick_id} : {seen}")
+    return faults
+
+
+def _brick_text_kept(r: Run) -> None:
+    """A folded section opened by the keyboard stays open, and focused, when the drawer is
+    redrawn; another brick's are closed."""
+    page = r.page
+    open_brick(page, "mcp")
+    title = page.locator("#detail-drawer .brick-explain summary").nth(1)
+    fold = page.locator("#detail-drawer .brick-explain details")
+    hidden = fold.nth(1).locator("p").first
+    r.check(not hidden.is_visible(), "MCP : section repliée, son texte est caché")
+    title.focus()
+    page.keyboard.press("Enter")
+    expect(hidden).to_be_visible(timeout=5000)
+    key = title.get_attribute("data-focus-key")
+    seq = r.ev.mark()
+    wanted = not r.bricks()["hooks"]["wanted"]
+    r.api("POST", "/api/intentions/brick", {"brick": "hooks", "wanted": wanted})
+    r.ev.wait("bricks_changed", seq, timeout=10)
+    time.sleep(0.5)
+    active = page.evaluate("() => document.activeElement.dataset.focusKey ?? ''")
+    r.check(
+        hidden.is_visible() and not fold.nth(0).locator("p").first.is_visible() and active == key,
+        "Entrée déplie la section ; un nouveau rendu la garde ouverte, les autres closes, le focus",
+        f"{active} / {key}",
+    )
+    page.keyboard.press("Space")
+    expect(hidden).to_be_hidden(timeout=5000)
+    r.api("POST", "/api/intentions/brick", {"brick": "hooks", "wanted": not wanted})
+
+
+def s_brick_text(r: Run) -> None:
+    """T4: a brick's explanation in titled sections: bold, folded parts, after the settings, in
+    the three languages; HTML and an unclosed `**` shown as they are; the old format as before;
+    light, dark, projection and 390 px."""
+    page = r.page
+    explain = page.locator("#detail-drawer .brick-explain")
+    try:
+        page.set_viewport_size({"width": 1600, "height": 900})
+        r.launch("harness_map")
+        drawn = page.evaluate(_STRUCTURED_TEXT_JS)
+        r.check(
+            drawn["tags"] == ["P", "UL", "P", "P", "P", "DETAILS", "UL"]
+            and drawn["texts"][:2] == ["Un mot et deux mots.", "puce 1puce 2"]
+            and drawn["strong"] == ["mot", "deux mots", "2", "Gain", "Gain", "Coût"],
+            "ancien format : paragraphes et listes ; gras rendu",
+            str(drawn),
+        )
+        r.check(
+            drawn["texts"][2:6]
+            == [
+                '<b>brut</b> <img src=x onerror="window.__t4 = 1">',
+                "un **non fermé",
+                "2 ** 3 ** 4",
+                "<i>Titre</i>Gain : <u>a</u>",
+            ]
+            and drawn["html"] == 0
+            and drawn["ran"] is None,
+            "HTML et « ** » non fermé : affichés tels quels, rien d'exécuté",
+            str(drawn),
+        )
+        r.check(
+            drawn["pairs"] == [False] * 6 + [True],
+            "deux puces qui commencent par du gras : deux cartes, et elles seules",
+        )
+        for lang in ("fr", "en", "de"):
+            if lang != "fr":
+                _switch_language(r, lang)
+            faults = _brick_text_faults(r, lang)
+            r.check(
+                not faults,
+                f"{lang} : 12 briques, titres dans l'ordre, sections repliées, après les réglages",
+                " | ".join(faults)[:600],
+            )
+        _switch_language(r, "fr")
+        _brick_text_kept(r)
+        for theme in ("light", "dark"):
+            page.emulate_media(color_scheme=theme)
+            for brick_id in ("system_prompt", "rag", "mcp"):  # one of each discipline
+                open_brick(page, brick_id)
+                _unfold_explanation(page)
+                low = _contrast_sweep(r, ["#detail-drawer .brick-explain"])
+                r.check(not low, f"{theme}, {brick_id} déplié : contraste AA", str(low))
+            explain.evaluate("e => e.scrollIntoView()")
+            r.shot(f"t4-texte-{theme}")
+        page.emulate_media(color_scheme="light")
+        close_brick(page)
+        for mode, width in (("projection", 1600), ("390 px", 390)):
+            page.set_viewport_size({"width": 1600, "height": 900})
+            if mode == "projection":
+                _toggle_projection(page)
+            page.set_viewport_size({"width": width, "height": 900})
+            wide = []
+            for brick_id in r.bricks():
+                open_brick(page, brick_id)
+                _unfold_explanation(page)
+                over = page.evaluate(
+                    "() => { const b = document.querySelector('.detail-drawer-body');"
+                    " return b.scrollWidth - b.clientWidth; }"
+                )
+                if over > 1:
+                    wide.append(f"{brick_id} +{over} px")
+                close_brick(page)
+            r.check(not wide, f"{mode} : aucun texte ne déborde du tiroir", str(wide))
+            open_brick(page, "rag")
+            explain.evaluate("e => e.scrollIntoView()")
+            r.shot(f"t4-texte-{width}-{mode.split()[0]}")
+            close_brick(page)
+            if mode == "projection":
+                _toggle_projection(page)
+    finally:
+        page.emulate_media(color_scheme="light")
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        if page.evaluate("() => document.documentElement.classList.contains('projection')"):
+            _toggle_projection(page)
+        if r.state().get("language") != "fr":
+            _switch_language(r, "fr")
         close_brick(page)
 
 
 def s_brick_panel(r: Run) -> None:
     """S17: the compact bricks panel. At 1600 x 900 every row fits and the hover moves none;
     the switch opens nothing, the name opens the detail; a redraw keeps the drawer, its scroll
-    and its focus; one drawer at a time; the row says what leaves the workstation."""
+    and its focus; an unsaved text does not hold it; the row says what leaves the workstation."""
     page = r.page
     drawer, title = page.locator("#detail-drawer"), page.locator("#detail-drawer-title")
     summary = page.locator("#detail-summary")
@@ -33376,20 +33983,7 @@ def s_brick_panel(r: Run) -> None:
         last.click()  # as found
         r.ev.wait("bricks_changed", seq, timeout=10)
 
-        # One drawer at a time, both ways; an unsaved text is not lost.
-        open_brick(page, "system_prompt").locator("#edit-system-prompt").click()
-        edit = page.locator("#edit-drawer")
-        r.check(
-            edit.is_visible() and not drawer.is_visible(),
-            "« Modifier le prompt » : son tiroir s'ouvre, le détail se ferme",
-        )
-        page.click("#drawer-close")
-        r.check(
-            edit.is_hidden() and _active_id(page) == "brick-name-system_prompt",
-            "tiroir fermé : le focus revient au nom de la brique",
-            _active_id(page),
-        )
-        _unsaved_text_keeps_its_drawer(r)
+        _unsaved_text_lets_go(r)
         # « Annuler » stays reachable over the drawer.
         r.send("Bonjour")
         open_brick(page, "tools")
@@ -33553,8 +34147,7 @@ def _detail_drawer_keys(r: Run, page: Page) -> None:
     r.check(title.inner_text() == "Élément un", "◀ : l'élément précédent")
     page.evaluate("() => window.lab.announceFloating('more-menu')")
     r.check(drawer.is_visible(), "un autre panneau (menu, glossaire) ne ferme pas le tiroir")
-    page.evaluate("() => window.lab.announceFloating('drawer')")
-    r.check(drawer.is_hidden(), "edit-drawer ou memory-drawer qui s'ouvre ferme le tiroir")
+    page.keyboard.press("Escape")
     page.click("#opener")
     page.focus("#field-deux")
     page.evaluate("() => window.lab.drawer.openDetail(window.lab.items, 0)")
@@ -34045,6 +34638,8 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("themes", s_themes),
     ("detail_drawer", s_detail_drawer),  # S16
     ("brick_colours", s_brick_colours),  # T2
+    ("brick_editors", s_brick_editors),  # T3
+    ("brick_text", s_brick_text),  # T4
     ("brick_panel", s_brick_panel),  # S17
     ("linked_view", s_linked_view),
     ("panes", s_panes),  # restes différés, story 6 (E033)

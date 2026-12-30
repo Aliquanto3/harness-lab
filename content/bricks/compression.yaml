@@ -4,9 +4,21 @@ summary_text: "Raccourcit les gros résultats avant que le modèle les lise."
 category_text: context engineering
 hosting_text: Local
 explanation_text:
-  - "La [[g:compression|compression]] réduit ce qui entre dans le contexte : [[g:headroom|Headroom]] raccourcit les gros résultats d'outils et les extraits RAG ([[g:caveman|Caveman]] réduit ce qui sort)."
-  - - "Gain : moins de tokens lus sur du JSON ou des journaux ; la prose passe telle quelle."
-    - "Coût : ce qui est coupé est perdu pour le modèle. HarnessLab ne permet pas de le récupérer."
-    - "Avec Headroom, rien ne quitte le poste : hors ligne, sans télémétrie."
-  - "À essayer : dans le scénario « Compression du contexte », comparez avec et sans."
-  - "[[doc:guide.md#compression-du-contexte-headroom|Tout le détail dans la documentation (github.com, nouvel onglet)]]"
+  - title_text: "En bref"
+    blocks:
+      - "La [[g:compression|compression]] réduit **ce qui entre dans le contexte** : [[g:headroom|Headroom]] raccourcit les gros résultats d'outils et les extraits RAG ([[g:caveman|Caveman]] réduit ce qui sort)."
+  - title_text: "Gain et coût"
+    blocks:
+      - - "**Gain** : moins de tokens lus sur du JSON ou des journaux."
+        - "**Coût** : ce qui est coupé est perdu pour le modèle."
+  - title_text: "Comment ça marche"
+    blocks:
+      - "Avec Headroom, **rien ne quitte le poste** : hors ligne, sans télémétrie."
+      - "À essayer : dans le scénario « Compression du contexte », comparez avec et sans."
+  - title_text: "Limites"
+    blocks:
+      - "La prose passe telle quelle. HarnessLab ne récupère pas ce qui est coupé."
+  - title_text: "Pour aller plus loin"
+    fold: true
+    blocks:
+      - "[[doc:guide.md#compression-du-contexte-headroom|Tout le détail dans la documentation (github.com, nouvel onglet)]]"

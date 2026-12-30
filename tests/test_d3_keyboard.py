@@ -146,11 +146,30 @@ def test_every_floating_panel_announces_itself_and_closes_for_the_others():
         assert ident in _js(name), (name, ident)
 
 
-def test_the_two_drawers_keep_the_focus_and_give_it_back():
-    app = _js("app.js")
-    assert "for (const node of [drawer(), memoryDrawer()])" in app and "trapTab(event, node)" in app
-    assert 'returnFocusTo(drawerOpener, "brick-name-system_prompt")' in app
-    assert 'returnFocusTo(memoryOpener, "brick-name-global_memory")' in app
+def test_the_detail_drawer_keeps_the_focus_and_gives_it_back():
+    """T3: the system prompt and the memory are edited in it, no other drawer is left."""
+    drawer = _js("detail-drawer.js")
+    assert 'panel.addEventListener("keydown", (event) => trapTab(event, panel))' in drawer
+    assert "opener = from;" in drawer
+    assert "if (isComposing(event)) return;" in drawer  # an IME's Escape does not close it
+    page = _html("index")
+    for gone in ("edit-drawer", "memory-drawer", "drawer-text", "memory-x"):
+        assert f'id="{gone}"' not in page, gone
+
+
+def test_the_drafts_are_kept_and_forgotten_where_the_page_says_so():
+    """T3: the tab's storage, emptied with the last draft and by « Réinitialiser » on a replay
+    too; its undo gives them back."""
+    source, app = _js("brick-editors.js"), _js("app.js")
+    assert "sessionStorage.removeItem(STORAGE_KEY)" in source
+    assert "localStorage" not in source and "innerHTML" not in source
+    reset = app[app.index('case "harness_reset":') :]
+    reset = reset[: reset.index("break;")]
+    assert reset.index("forgetDrafts(envelope.ts, isLive(envelope))") < reset.index(
+        "if (!isLive(envelope))"
+    )
+    assert "if (!live && keptAt > Date.parse(ts)) return;" in source  # live: no clock compared
+    assert 'if (p.kind === "reset") draftsBack();' in app
 
 
 def test_the_composer_reason_is_a_status_linked_to_its_field():

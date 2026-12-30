@@ -74,6 +74,16 @@ class WorkshopLink(BaseModel):
     href: str = Field(pattern=r"^/[a-z_]*$")
 
 
+class ExplanationSection(BaseModel):
+    """T4: a titled part of a brick's explanation; `fold`: shown closed (`<details>`)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title_text: str = Field(pattern=r"\S")
+    blocks: list[str | list[str]] = Field(min_length=1)
+    fold: bool = False
+
+
 class BrickContent(BaseModel):
     """`content/bricks/{id}.yaml`: what the brick card says, in French."""
 
@@ -82,8 +92,9 @@ class BrickContent(BaseModel):
     summary_text: str = Field(min_length=1, max_length=90)
     category_text: str = Field(min_length=1)
     hosting_text: str = Field(min_length=1)
-    # Each item is a paragraph (`str`, rendered `<p>`) or a bullet list (`list[str]`, `<ul><li>`).
-    explanation_text: list[str | list[str]] = Field(min_length=1)
+    # Each item is a paragraph (`str`, rendered `<p>`), a bullet list (`list[str]`, `<ul><li>`)
+    # or, T4, a titled section of them. `**bold**` is rendered (static/structured-text.js).
+    explanation_text: list[str | list[str] | ExplanationSection] = Field(min_length=1)
     # Story 23, `tools` and `mcp`: what leaves the workstation and where to read it, a
     # template the session fills with `{tools}` and `{servers}` (network labels).
     outbound_text: str | None = None

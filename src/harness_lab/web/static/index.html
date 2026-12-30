@@ -126,49 +126,6 @@
       <div class="harness-map-foot">
         <button type="button" id="harness-map-open" class="harness-map-open" disabled data-i18n="main.harness_map.open">Carte du harnais</button>
       </div>
-      <aside class="edit-drawer" id="edit-drawer" hidden role="dialog" aria-modal="true" aria-labelledby="edit-drawer-title">
-        <h3 id="edit-drawer-title" data-i18n="main.drawer.title">Prompt système</h3>
-        <p class="drawer-help" data-i18n="main.drawer.help">Placé avant la conversation, relu par le modèle à chaque appel. Prend effet au prochain tour.</p>
-        <textarea id="drawer-text" aria-label="Texte du prompt système" data-i18n-aria-label="main.drawer.text_label" spellcheck="false"></textarea>
-        <p class="drawer-alert" id="drawer-alert" role="alert" hidden></p>
-        <p class="drawer-status" id="drawer-status" role="status"></p>
-        <div class="drawer-actions">
-          <button type="button" id="drawer-save" class="primary" data-i18n="common.save">Enregistrer</button>
-          <button type="button" id="drawer-reset" data-i18n="main.drawer.reset">Rétablir le prompt par défaut</button>
-          <button type="button" id="drawer-close" data-i18n="common.close">Fermer</button>
-        </div>
-        <div class="drawer-actions" id="drawer-dirty" hidden>
-          <button type="button" id="drawer-dirty-save" class="primary" data-i18n="common.save">Enregistrer</button>
-          <button type="button" id="drawer-dirty-discard" data-i18n="main.drawer.discard">Abandonner</button>
-        </div>
-      </aside>
-      <aside class="edit-drawer memory-drawer" id="memory-drawer" hidden role="dialog" aria-modal="true" aria-labelledby="memory-drawer-title">
-        <header class="drawer-head">
-          <h3 id="memory-drawer-title" data-i18n="main.memory.title">Mémoire globale</h3>
-          <button type="button" id="memory-x" class="drawer-x" aria-label="Fermer la mémoire globale" data-i18n-aria-label="main.memory.close" title="Fermer la mémoire globale" data-i18n-title="main.memory.close">×</button>
-        </header>
-        <div class="drawer-scroll" id="memory-scroll">
-          <p class="drawer-help" id="memory-help" data-i18n="main.memory.help">Placée dans le message système au début de chaque conversation. Une entrée écrite ou ajoutée n'y entre qu'à la prochaine conversation (après « Vider la conversation » ou un changement de scénario) ; une suppression ou une modification s'applique aussitôt.</p>
-          <p class="drawer-help memory-path" id="memory-path"></p>
-          <p class="memory-empty" id="memory-empty" hidden></p>
-          <ul class="memory-list" id="memory-list" aria-label="Entrées de la mémoire globale" data-i18n-aria-label="main.memory.list_label"></ul>
-        </div>
-        <footer class="drawer-foot" id="memory-foot">
-          <p class="drawer-alert" id="memory-alert" role="alert" hidden></p>
-          <div class="drawer-actions" id="memory-dirty" hidden>
-            <button type="button" id="memory-dirty-save" class="primary" data-i18n="common.save">Enregistrer</button>
-            <button type="button" id="memory-dirty-discard" data-i18n="main.drawer.discard">Abandonner</button>
-          </div>
-          <div class="drawer-actions" id="memory-confirm" hidden>
-            <button type="button" id="memory-confirm-clear" class="danger is-confirm" data-i18n="main.memory.confirm_clear">Oui, tout effacer</button>
-            <button type="button" id="memory-confirm-cancel" data-i18n="common.cancel">Annuler</button>
-          </div>
-          <div class="drawer-actions">
-            <button type="button" id="memory-clear" class="danger" data-i18n="main.memory.clear">Tout effacer</button>
-            <button type="button" id="memory-close" data-i18n="common.close">Fermer</button>
-          </div>
-        </footer>
-      </aside>
     </section>
 
     <div class="right">

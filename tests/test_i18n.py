@@ -24,7 +24,11 @@ from harness_lab import config, messages, quiz
 from harness_lab import hooks as hooks_module
 from harness_lab import memory as memory_file
 from harness_lab.agent_eval.cases import load_provided_cases
-from harness_lab.bricks.contract import load_brick_content, load_default_system_prompt
+from harness_lab.bricks.contract import (
+    ExplanationSection,
+    load_brick_content,
+    load_default_system_prompt,
+)
 from harness_lab.cloud import load_cloud_content
 from harness_lab.compression.port import load_compression_content
 from harness_lab.context.segments import load_labels
@@ -157,8 +161,14 @@ def _known_ids() -> dict[str, set[str]]:
 
 
 def _shape(blocks: list) -> list:
-    """A brick's explanation, as paragraphs and list lengths."""
-    return [len(b) if isinstance(b, list) else "p" for b in blocks]
+    """A brick's explanation, as paragraphs, list lengths and sections (T4), folded or not."""
+
+    def one(b):
+        if isinstance(b, ExplanationSection):
+            return ("fold" if b.fold else "section", _shape(b.blocks))
+        return len(b) if isinstance(b, list) else "p"
+
+    return [one(b) for b in blocks]
 
 
 def _demo_names(text: str) -> set[str]:

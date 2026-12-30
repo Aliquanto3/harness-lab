@@ -5,35 +5,31 @@ summary_text: "How-to guides loaded only when needed."
 category_text: context engineering
 hosting_text: Local
 explanation_text:
-  - - >-
-      It is not a [[g:tool|tool]]: it runs nothing, it tells the model how to go about a task, and
-      may recommend tools to it.
-    - "It is not an [[g:mcp_server|MCP server]]: no program runs alongside the harness."
-    - >-
-      Nor is it the [[g:system_prompt|system prompt]]: as long as the model does not trigger it, only its
-      name and description take up [[g:context_window|context]], on one line of the system message.
-  - >-
-    When a request calls for it, the model calls load_skill, a meta-tool (a tool that
-    loads other instructions, rather than acting): the harness
-    answers with the full instructions, which apply at once, then places them in the
-    system message at the following turns (the history keeps only a short stub of them).
-    This is progressive loading: you pay for a skill's [[g:token|tokens]] only when it is used. Once
-    loaded, it is paid for at every following turn, until it is unticked or you click
-    “Clear the conversation”.
-  - >-
-    This placement is a HarnessLab choice, not a rule. With Claude, the cache follows the
-    order tools, system message, then messages: changing the system message rewrites its
-    cache and that of the messages after it, whereas adding to the end of the history leaves
-    everything before it intact. Placing the loaded skill in the history (user message or
-    tool result), as other harnesses do, therefore keeps that start stable. The option under the list of skills shows that
-    other placement: compare the "Cache of the last call" gauge after a skill is loaded,
-    with and without the option. Source: Anthropic's "Prompt caching" documentation
-    (consulted on 20 December 2026).
-  - >-
-    Compare the output tokens of the same question with and without the Caveman skill:
-    its telegraphic answers produce fewer. “Clear the conversation” unloads all the
-    skills.
-  - >-
-    A third-party skill is a package that enters your context and may come with scripts:
-    check it before installing (source, content, executable files), like any software
-    package.
+  - title_text: "In brief"
+    blocks:
+      - "A skill is a **how-to guide**: it tells the model how to go about a task, and may recommend tools to it."
+  - title_text: "Gain and cost"
+    blocks:
+      - - "**Gain**: you pay for a skill's [[g:token|tokens]] only when it is used."
+        - "**Cost**: once loaded, it is paid for at every following turn, until it is unticked or you click “Clear the conversation”."
+  - title_text: "How it works"
+    blocks:
+      - - "At first, only its name and description take up [[g:context_window|context]]."
+        - "When a request calls for it, the model calls load_skill: **the harness answers with the full instructions**, which apply at once."
+      - "Try it: compare the output tokens of the same question with and without the Caveman skill. Its telegraphic answers produce fewer."
+  - title_text: "Limits"
+    blocks:
+      - "A third-party skill enters your context and may come with scripts. **Check it before installing** (source, content, executable files), like any software package."
+  - title_text: "Going further: what a skill is not"
+    fold: true
+    blocks:
+      - - "It is not a **[[g:tool|tool]]**: it runs nothing."
+        - "It is not an **[[g:mcp_server|MCP server]]**: no program runs alongside the harness."
+        - "Nor is it the **[[g:system_prompt|system prompt]]**: as long as the model does not trigger it, only its name and description take up context, on one line of the system message."
+  - title_text: "Going further: where a loaded skill goes"
+    fold: true
+    blocks:
+      - "load_skill is a meta-tool: a tool that loads other instructions, rather than acting. At the following turns, the harness places the instructions in the system message (the history keeps only a short stub of them). This is **progressive loading**. “Clear the conversation” unloads all the skills."
+      - "This placement is **a HarnessLab choice, not a rule**. With Claude, the cache follows the order tools, system message, then messages. Changing the system message rewrites its cache and that of the messages after it. Adding to the end of the history leaves everything before it intact."
+      - "Placing the loaded skill in the history (user message or tool result), as other harnesses do, therefore keeps that start stable. The option under the list of skills shows that other placement: compare the “Cache of the last call” gauge after a skill is loaded, with and without the option."
+      - "Source: Anthropic's “Prompt caching” documentation (consulted on 20 December 2026)."

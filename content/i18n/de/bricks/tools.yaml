@@ -6,19 +6,21 @@ summary_text: "Das Modell fordert eine Aktion an, der Harness führt sie aus."
 category_text: Harness Engineering
 hosting_text: Lokal
 explanation_text:
-  - >-
-    Ein Modell schreibt nur Text: Es kennt die Uhrzeit nicht, rechnet ungefähr und liest
-    keine Datei. Der [[g:harness|Harness]] beschreibt ihm [[g:tool|Tools]]; das Modell antwortet mit einer
-    Aufrufanforderung, die der Harness prüft, ausführt und in den [[g:context_window|Kontext]] einspeist, bevor
-    er das Modell erneut aufruft.
-  - >-
-    Die fünf Schritte (Beschreibung, Anforderung, Ausführung, Einspeisung, Antwort) und
-    jeder Fehlschlag erscheinen im Bereich Orchestrierung.
-  - >-
-    Ein Tool kann auch zum Suchen dienen: ohne Vektoren und ohne Index sucht das Modell Wörter
-    in den Dokumenten und liest dann die gefundene Datei, so wie es Coding-Agenten tun. Dafür
-    zahlt es mit zusätzlichen Aufrufen (an das Modell und an Tools): „Zwei Runden vergleichen“
-    zählt sie im Vergleich zu einem RAG, das die Auszüge in einem Zug einfügt.
+  - title_text: "Kurz gesagt"
+    blocks:
+      - "Ein Modell schreibt nur Text: Es kennt die Uhrzeit nicht, rechnet nur ungefähr und liest keine Datei. Mit [[g:tool|Tools]] **fordert es an, und der [[g:harness|Harness]] führt aus**."
+  - title_text: "So funktioniert es"
+    blocks:
+      - "Der Harness beschreibt dem Modell die Tools; das Modell antwortet mit einer Aufrufanforderung. Der Harness prüft sie, führt sie aus, speist das Ergebnis in den [[g:context_window|Kontext]] ein und ruft das Modell erneut auf."
+  - title_text: "Mehr dazu: einen Aufruf verfolgen"
+    fold: true
+    blocks:
+      - "Die **fünf Schritte** (Beschreibung, Anforderung, Ausführung, Einspeisung, Antwort) und jeder Fehlschlag erscheinen im Bereich Orchestrierung."
+  - title_text: "Mehr dazu: mit einem Tool suchen"
+    fold: true
+    blocks:
+      - "Ein Tool kann auch zum Suchen dienen: **ohne Vektoren und ohne Index** sucht das Modell Wörter in den Dokumenten und liest dann die gefundene Datei, so wie es Coding-Agenten tun."
+      - "Dafür zahlt es mit zusätzlichen Aufrufen (an das Modell und an Tools): „Zwei Runden vergleichen“ zählt sie im Vergleich zu einem RAG, das die Auszüge in einem Zug einfügt."
 outbound_text: >-
   Können den Arbeitsplatz verlassen: {tools}, sowie die öffentlichen MCP-Server
   ({servers}) des Bausteins MCP (Model Context Protocol, ein gemeinsames Format zum

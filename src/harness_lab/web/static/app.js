@@ -18,7 +18,7 @@ import { icon as picto, iconEl as pictoEl, prependIcon as prependPicto } from ".
 import { createStage } from "./stage.js";
 import { trifectaView } from "./trifecta.js"; // E1
 import { feedBar } from "./bar.js";
-import { announceFloating, closeWhenOtherOpens, focusablesIn, trapTab } from "./floating.js"; // D3 (K-08, K-09)
+import { announceFloating, closeWhenOtherOpens, focusablesIn } from "./floating.js"; // D3 (K-08, K-09)
 import { bindSummary, detailItemId, onDetailChange, openDetail, refreshDetail } from "./detail-drawer.js"; // S16, S17
 import { askPrediction, forgetAnswers, forgetPredictions, loadQuiz, openQuiz, predictionFor, questionsOf, recapNode } from "./quiz.js"; // H3 (I-04, I-05)
 import { initToolbar } from "./toolbar.js"; // D3 (I-16): the bottom bar, a real toolbar
@@ -39,9 +39,11 @@ import { closeWindowPanel, createWindowPicker, handleWindowState, renderWindowPi
 // V1.5 story 3: « En faire un cas » on a finished turn.
 import { canMakeCase, openCaseForm } from "./agent-case-form.js";
 import { caseBadge, sessionStateChanged } from "./agent-eval.js"; // V1.5 story 4
+import { structuredText } from "./structured-text.js"; // T4: a brick's explanation
 import { permissionParts } from "./permissions.js"; // P5: the permission table of the Hooks card
 import { closeAsk, fillField, focusField, initField, setFieldReady, setFieldText } from "./composer-field.js"; // S35
 import { attachmentLabels, attachmentsToSend, initMcpAttach, messageSent, syncMcpAttach } from "./mcp-attach.js"; // S35
+import { draftsBack, draftsKey, editorOf, editorShown, focusEditor, forgetDrafts, hasDraft, initBrickEditors } from "./brick-editors.js"; // T3
 
 const PANES = ["bricks", "human", "ctx", "orch", "schema"];
 const PANE_LABELS = section("main.pane_titles");
@@ -124,8 +126,11 @@ const store = {
   trainerMode: false, // H4: the last `trainer_mode_changed` (the session's own, `/api/state`'s at the load)
   bricks: null, // last `bricks_changed` payload: cards and system prompt, as the session computed them
   // Story 14: the last `memory_changed` ({ entries, path, error_text }), as the session wrote it
-  // (AD-1); the drawer's unsaved texts, by entry id (UI state only).
+  // (AD-1).
   memory: null,
+  // T3: the texts typed in the drawer and not saved, `{ text, base }`, the memory's by entry id
+  // (UI state only, brick-editors.js).
+  promptDraft: null,
   memoryDrafts: new Map(),
   compressionCompare: null, // J16: the « Comparer » panel (running, error, result), UI state only
   downloadError: null, // story 15: the last refusal of « Télécharger » (UI state only)
@@ -384,15 +389,10 @@ function applyEnvelope(envelope) {
       if (isLive(envelope)) handleWindowState(p); // story 26: the « Fenêtre » panel
       break;
     case "bricks_changed":
-      if (isLive(envelope)) {
-        store.bricks = p;
-        syncDrawerSave(); // story 22: the prompt the session holds may have changed
-      }
+      if (isLive(envelope)) store.bricks = p;
       break;
     case "memory_changed":
-      if (!isLive(envelope)) break;
-      store.memory = p;
-      renderMemoryDrawer();
+      if (isLive(envelope)) store.memory = p;
       break;
     case "conversation_cleared":
       // Past turns leave the Vue humain, Contexte LLM and Orchestration; the event list keeps them.
@@ -412,6 +412,7 @@ function applyEnvelope(envelope) {
         Object.assign(store, store.beforeErase);
         store.beforeErase = null;
       }
+      if (p.kind === "reset") draftsBack(); // T3
       store.compare = null;
       break;
     case "history_compacted":
@@ -464,7 +465,7 @@ function applyEnvelope(envelope) {
       store.logFrom = store.journal.length;
       eventLog.list?.remove();
       Object.assign(eventLog, { groups: [], processed: store.logFrom, rows: [], list: null });
-      store.memoryDrafts.clear();
+      forgetDrafts(envelope.ts, isLive(envelope)); // T3: a reload too, for a tab that was on another page
       forgetAnswers(); // H3: the quiz answers go with the session
       if (!isLive(envelope)) break; // an earlier reset: no confirmation in the top bar
       closeAsk(); // S35
@@ -1414,27 +1415,31 @@ function goToBrick(brickId) {
     row.querySelector(".brick-toggle").focus();
     return;
   }
-  if (!openBrickDetail(brickId)) return; // an unsaved text asks first
+  openBrickDetail(brickId);
   // The browser scrolls the focused option into view; without options, the drawer's own focus.
   document.querySelector("#detail-drawer .brick-options .brick-toggle, #detail-drawer .brick-suboption .brick-toggle")?.focus();
 }
 
-// ---------- bricks panel: a row per brick, its detail in the drawer (S17), system prompt drawer ----------
+// ---------- bricks panel: a row per brick, its detail in the drawer (S17) ----------
 
 let renderedBricks = null;
 let renderedMemory = null;
+let renderedDrafts = ""; // T3: the bricks whose row says « Brouillon non enregistré »
 let renderedSessionKey = null; // story 15: the download's state and progress, on the RAG card
 
 function renderBricks() {
   // Rebuilt only when the session sends new cards, so an unfolded explanation stays open.
+  const drafts = draftsKey();
   if (
     renderedBricks === store.bricks &&
+    renderedDrafts === drafts &&
     renderedMemory === store.memory &&
     renderedSessionKey === sessionKey()
   ) {
     return;
   }
   renderedSessionKey = sessionKey();
+  renderedDrafts = drafts;
   renderedBricks = store.bricks;
   document.getElementById("harness-map-open").disabled = !store.bricks;
   renderedMemory = store.memory;
@@ -1563,6 +1568,7 @@ function brickLine(brick) {
     notes.appendChild(pictoEl("span", "brick-to-check", "warn", t("main.bricks.row.to_check")));
   }
   if (brick.pending) notes.appendChild(el("span", "brick-pending", t("main.bricks.row.pending")));
+  if (hasDraft(brick.id)) notes.appendChild(el("span", "brick-draft", t("main.bricks.row.draft"))); // T3
   for (const [part, box] of [["marks", marks], ["notes", notes]]) {
     if (!box.childElementCount) continue;
     box.id = `brick-${part}-${brick.id}`;
@@ -1625,16 +1631,19 @@ const brickItems = () =>
     summary: brick.summary_text,
     tone: brick.category, // T2
     control: () => brickHeaderSwitch(brick),
+    editor: () => editorOf(brick), // T3
     content: () => brickDetail(brick),
   }));
 
-// One drawer at a time: an edit drawer closes first, or stays (false) on an unsaved text.
 function openBrickDetail(brickId, opener = document.getElementById(`brick-name-${brickId}`)) {
-  if (!drawer().hidden) closeDrawer();
-  if (!memoryDrawer().hidden) closeMemoryDrawer();
-  if (!drawer().hidden || !memoryDrawer().hidden) return false;
   openDetail(brickItems, brickItems().findIndex((item) => item.id === brickId), opener);
-  return true;
+}
+
+// The schema's file node (story 14): the memory's drawer, on its first entry.
+function openMemoryFile(event) {
+  if (!store.bricks?.bricks.some((b) => b.id === "global_memory")) return;
+  openBrickDetail("global_memory", event.currentTarget);
+  focusEditor();
 }
 
 function markOpenRow(brickId) {
@@ -1644,7 +1653,7 @@ function markOpenRow(brickId) {
 }
 
 // S17: all the rest of a brick, in the drawer: its state, options, guardrails, permissions,
-// memory, variants, downloads, explanation and links.
+// variants, downloads, explanation and links.
 function brickDetail(brick) {
   const card = el("div", "brick-detail");
   card.dataset.discipline = brick.category;
@@ -1713,31 +1722,17 @@ function brickDetail(brick) {
   if (brick.limits_text) card.appendChild(el("p", "brick-limits", brick.limits_text));
   if (brick.variants) card.appendChild(variantParts(brick.variants)); // J14
 
+  // T4: after the settings.
   if (brick.explanation_text?.length || brick.outbound_text) {
     // S17: written in full, the drawer has the room; the outbound text (story 23) ends it.
     const explain = el("div", "brick-explain");
     explain.id = `explain-${brick.id}`;
-    for (const block of brick.explanation_text ?? []) {
-      if (Array.isArray(block)) {
-        const list = el("ul", "brick-explain-list");
-        for (const item of block) list.appendChild(el("li", "", item));
-        explain.appendChild(list);
-      } else {
-        explain.appendChild(el("p", "", block));
-      }
+    explain.append(...structuredText(brick.explanation_text ?? [], brick.id)); // T4
+    if (brick.outbound_text) {
+      // Never folded, so before the folded sections.
+      explain.insertBefore(el("p", "brick-outbound", brick.outbound_text), explain.querySelector("details"));
     }
-    if (brick.outbound_text) explain.appendChild(el("p", "brick-outbound", brick.outbound_text));
     card.appendChild(explain);
-  }
-  if (brick.id === "global_memory") card.append(...memoryCardParts(brick));
-  if (brick.id === "system_prompt") {
-    const edit = el("button", "brick-edit", t("main.bricks.edit_prompt"));
-    edit.type = "button";
-    edit.disabled = !brick.available;
-    edit.id = "edit-system-prompt";
-    edit.dataset.focusKey = "edit";
-    edit.addEventListener("click", openDrawer);
-    card.appendChild(edit);
   }
   return card;
 }
@@ -2429,42 +2424,7 @@ async function setBrick(brick, wanted) {
   scheduleRender();
 }
 
-const drawer = () => document.getElementById("edit-drawer");
-const drawerText = () => document.getElementById("drawer-text");
-
-function drawerAlert(text, dirtyChoice = false) {
-  const alert = document.getElementById("drawer-alert");
-  alert.hidden = !text;
-  alert.textContent = text || "";
-  document.getElementById("drawer-dirty").hidden = !dirtyChoice;
-}
-
-// Story 22 (M1): « Enregistrer » only when the text differs from the one the session holds;
-// checked on opening, typing, saving and at each `bricks_changed`.
-function syncDrawerSave() {
-  const save = document.getElementById("drawer-save");
-  save.disabled = drawerText().value === (store.bricks?.system_prompt.text ?? "");
-  // A disabled button drops the keyboard focus to the page: it goes to the text instead.
-  if (save.disabled && document.activeElement === save) drawerText().focus();
-}
-
-// Story 22 (M1): the confirmation of a save, read by screen readers (`role=status`, a live
-// region always in the page, empty when silent); cleared by the next keystroke or the closing.
-function drawerStatus(text) {
-  document.getElementById("drawer-status").textContent = text || "";
-}
-
-// D3 (K-09): the control that opened a drawer, where the focus goes back when it closes. S17:
-// the brick's drawer closed as this one opened, and its button with it: the brick's name instead.
-let drawerOpener = null;
-
-function returnFocusTo(opener, fallbackId) {
-  const target = opener?.isConnected && opener !== document.body ? opener : document.getElementById(fallbackId);
-  target?.focus();
-}
-
-// The edit drawers live in the bricks pane: shown first when hidden, or behind another focus
-// (the brick's drawer, over the page, stays usable without that pane).
+// The bricks pane, shown when hidden, or behind another focus.
 function revealBricksPane() {
   if (store.hiddenPanes.has("bricks")) showPane("bricks");
   if (store.focusedPane && store.focusedPane !== "bricks") {
@@ -2473,249 +2433,11 @@ function revealBricksPane() {
   }
 }
 
-function openDrawer() {
-  revealBricksPane();
-  drawerOpener = document.activeElement;
-  announceFloating("drawer"); // D3: a menu or a panel open behind closes
-  drawerText().value = store.bricks?.system_prompt.text ?? "";
-  drawerAlert(null);
-  drawerStatus(null);
-  syncDrawerSave();
-  drawer().hidden = false;
-  document.getElementById("bricks").inert = true; // cards under the drawer leave the Tab order
-  drawerText().focus();
-}
-
-function closeDrawer(force = false) {
-  if (!force && drawerText().value !== store.bricks?.system_prompt.text) {
-    drawerAlert(t("main.drawer.unsaved"), true);
-    return;
-  }
-  drawerAlert(null);
-  drawerStatus(null);
-  drawer().hidden = true;
-  document.getElementById("bricks").inert = false;
-  returnFocusTo(drawerOpener, "brick-name-system_prompt");
-  drawerOpener = null;
-}
-
-async function saveSystemPrompt(text) {
-  try {
-    const response = await postIntention("/api/intentions/system_prompt", { text });
-    if (!response.ok) throw new Error();
-    const saved = await response.json();
-    if (text === null && saved.undo) offerUndo("default_prompt");
-    // The session's answer, so closing right away is not flagged as unsaved.
-    if (store.bricks) store.bricks.system_prompt = saved;
-    drawerText().value = saved.text;
-    drawerAlert(null);
-    drawerStatus(text === null ? t("main.drawer.default_restored") : t("main.drawer.saved"));
-    syncDrawerSave();
-    return true;
-  } catch {
-    drawerStatus(null);
-    drawerAlert(t("main.drawer.save_no_answer"));
-    return false;
-  }
-}
-
-// ---------- global memory: card and edit drawer (story 14, FR-12, AD-23) ----------
-
-const MEMORY_SOURCES = section("main.memory.sources");
-const memoryDrawer = () => document.getElementById("memory-drawer");
-
-function memoryCardParts(brick) {
-  // The count the last `memory_changed` gives, then the drawer's button.
-  const parts = [];
-  const memory = store.memory;
-  if (memory && !memory.error_text) {
-    const n = memory.entries.length;
-    parts.push(el("p", "brick-limits", n ? t("main.memory.card_count", { entries: t("common.count.entry", { count: n }) }) : t("main.memory.card_empty")));
-  }
-  const edit = el("button", "brick-edit", t("main.memory.edit"));
-  edit.type = "button";
-  edit.disabled = !memory || Boolean(memory.error_text);
-  edit.id = "edit-memory";
-  edit.dataset.focusKey = "edit-memory";
-  edit.addEventListener("click", openMemoryDrawer);
-  parts.push(edit);
-  return parts;
-}
-
-// `choice`: the buttons under the message, « dirty » (Enregistrer / Abandonner) or « clear »
-// (Tout effacer / Annuler), the same inline pattern as the unsaved change (EXPERIENCE.md).
-function memoryAlert(text, choice = null) {
-  const alert = document.getElementById("memory-alert");
-  alert.hidden = !text;
-  alert.textContent = text || "";
-  document.getElementById("memory-dirty").hidden = choice !== "dirty";
-  document.getElementById("memory-confirm").hidden = choice !== "clear";
-  // Story 22: while « Oui, tout effacer » waits, « Tout effacer » is not offered twice.
-  document.getElementById("memory-clear").disabled = choice === "clear" || !store.memory?.entries.length;
-  if (choice) document.getElementById(choice === "dirty" ? "memory-dirty-save" : "memory-confirm-clear").focus();
-}
-
-function askClearMemory() {
-  const n = store.memory?.entries.length ?? 0;
-  if (!n) return;
-  memoryAlert(t("main.memory.clear_question", { count: n }), "clear");
-}
-
-async function confirmClearMemory() {
-  if (await editMemory({ op: "clear" })) document.getElementById("memory-close").focus();
-}
-
-function memoryCard() {
-  return store.bricks?.bricks.find((b) => b.id === "global_memory") ?? null;
-}
-
-// The entries whose text differs from the one the session wrote: what « Enregistrer » sends.
-function memoryDirty() {
-  const entries = store.memory?.entries ?? [];
-  return entries.filter((e) => store.memoryDrafts.has(e.id) && store.memoryDrafts.get(e.id) !== e.text);
-}
-
-let memoryOpener = null; // D3 (K-09): like `drawerOpener`
-
-function openMemoryDrawer() {
-  if (!store.memory || store.memory.error_text) return;
-  if (!memoryDrawer().hidden) {
-    // Already open (a click on the schema's node): its drafts stay, the focus comes back.
-    (document.querySelector("#memory-list textarea") || document.getElementById("memory-close")).focus();
-    return;
-  }
-  revealBricksPane();
-  if (!drawer().hidden) {
-    closeDrawer(); // an unsaved system prompt asks first, and the memory waits
-    if (!drawer().hidden) return;
-  }
-  store.memoryDrafts.clear();
-  memoryAlert(null);
-  memoryOpener = document.activeElement;
-  announceFloating("drawer"); // D3: a menu or a panel open behind closes
-  memoryDrawer().hidden = false;
-  document.getElementById("bricks").inert = true; // cards under the drawer leave the Tab order
-  renderMemoryDrawer();
-  const first = document.querySelector("#memory-list textarea") || document.getElementById("memory-close");
-  first.focus();
-}
-
-function closeMemoryDrawer(force = false) {
-  if (!force && memoryDirty().length) {
-    memoryAlert(t("main.drawer.unsaved"), "dirty");
-    return;
-  }
-  store.memoryDrafts.clear();
-  memoryAlert(null);
-  memoryDrawer().hidden = true;
-  document.getElementById("bricks").inert = false;
-  returnFocusTo(memoryOpener, "brick-name-global_memory");
-  memoryOpener = null;
-}
-
-// D7: `created_at` (ISO 8601 with its offset, `memory.py`) as a `<time>`, its date and hour
-// short in the session's language; `null` for a missing or unreadable date.
-function memoryDate(createdAt) {
-  const date = createdAt ? new Date(createdAt) : null;
-  if (!date || Number.isNaN(date.getTime())) return null;
-  const node = el("time", "memory-entry-date", dateTimeFormat({ dateStyle: "short", timeStyle: "short" }).format(date));
-  node.dateTime = createdAt;
-  node.title = t("main.memory.written_at");
-  return node;
-}
-
-function renderMemoryDrawer() {
-  // Rebuilt from the last `memory_changed`, the texts being typed kept (AD-1).
-  if (memoryDrawer().hidden) return;
-  const memory = store.memory;
-  const list = document.getElementById("memory-list");
-  const focusKey = list.contains(document.activeElement) ? document.activeElement.dataset.focusKey : null;
-  const entries = memory?.entries ?? [];
-  for (const id of [...store.memoryDrafts.keys()]) {
-    if (!entries.some((e) => e.id === id)) store.memoryDrafts.delete(id); // deleted meanwhile
-  }
-  document.getElementById("memory-path").textContent = memory ? t("main.memory.file", { path: memory.path }) : "";
-  const empty = document.getElementById("memory-empty");
-  empty.textContent = memoryCard()?.empty_text ?? "";
-  empty.hidden = entries.length > 0;
-  document.getElementById("memory-clear").disabled =
-    entries.length === 0 || !document.getElementById("memory-confirm").hidden;
-  list.innerHTML = "";
-  entries.forEach((entry, i) => {
-    const item = el("li", "memory-entry");
-    const label = t("main.memory.entry", { n: String(i + 1) });
-    const head = el("div", "memory-entry-head");
-    const source = el("span", "memory-entry-source", MEMORY_SOURCES[entry.source] ?? entry.source);
-    // D7 of 2026-10-01: when it was written, short, in the workstation's time zone.
-    const written = memoryDate(entry.created_at);
-    if (written) source.append(" · ", written);
-    head.append(el("span", "memory-entry-name", label), source);
-    const text = el("textarea", "memory-entry-text");
-    text.rows = 3;
-    if (memory?.max_chars) text.maxLength = memory.max_chars;
-    text.spellcheck = false;
-    text.value = store.memoryDrafts.get(entry.id) ?? entry.text;
-    text.setAttribute("aria-label", t("main.memory.entry_text", { n: String(i + 1) }));
-    text.dataset.focusKey = `memory:${entry.id}:text`;
-    const save = el("button", "memory-entry-save", t("common.save"));
-    save.type = "button";
-    save.disabled = text.value === entry.text;
-    save.setAttribute("aria-label", t("main.memory.entry_save", { n: String(i + 1) }));
-    save.dataset.focusKey = `memory:${entry.id}:save`;
-    text.addEventListener("input", () => {
-      store.memoryDrafts.set(entry.id, text.value); // kept in place: typing never rebuilds
-      save.disabled = text.value === entry.text;
-    });
-    save.addEventListener("click", () => saveMemoryEntries([entry.id]));
-    const remove = el("button", "memory-entry-delete", t("main.memory.delete"));
-    remove.type = "button";
-    remove.setAttribute("aria-label", t("main.memory.entry_delete", { n: String(i + 1) }));
-    remove.dataset.focusKey = `memory:${entry.id}:delete`;
-    remove.addEventListener("click", () => editMemory({ op: "delete", entry_id: entry.id }));
-    // Story 22: compact and flat, told apart from the footer's « Tout effacer » and « Fermer ».
-    const actions = el("div", "memory-entry-actions");
-    actions.append(save, remove);
-    item.append(head, text, actions);
-    list.appendChild(item);
-  });
-  if (focusKey) {
-    const target = list.querySelector(`[data-focus-key="${cssEscape(focusKey)}"]`);
-    (target || document.getElementById("memory-close")).focus();
-  }
-}
-
-async function editMemory(body) {
-  // Class (b): the session writes `memory.json`; `memory_changed` redraws the list (AD-23).
-  try {
-    const response = await postIntention("/api/intentions/memory", body);
-    if (!response.ok) {
-      const answer = await response.json().catch(() => ({}));
-      memoryAlert(typeof answer.detail === "string" ? answer.detail : t("main.memory.edit_refused"));
-      return false;
-    }
-  } catch {
-    memoryAlert(t("main.memory.edit_no_answer"));
-    return false;
-  }
-  if (body.entry_id) store.memoryDrafts.delete(body.entry_id);
-  memoryAlert(null);
-  return true;
-}
-
-async function saveMemoryEntries(ids) {
-  for (const id of ids) {
-    const text = store.memoryDrafts.get(id);
-    if (text === undefined) continue;
-    if (!(await editMemory({ op: "replace", entry_id: id, text }))) return false;
-  }
-  return true;
-}
-
 // ---------- D2: « Annuler » after an erasure (a banner in the page, no dialog) ----------
 
 const UNDO_PATH = "/api/intentions/undo";
 const UNDO_MS = 10000; // the server accepts the undo for 10 s (plus a margin)
-const undoOffer = { kind: null, timer: null, busy: false };
+const undoOffer = { kind: null, onUndone: null, timer: null, busy: false };
 
 // The front's own view of an erasure (what the panes hide), put back by `clear_undone`.
 function frontSnapshot() {
@@ -2745,11 +2467,12 @@ function showUndoBanner(...children) {
 
 function hideUndoBanner() {
   clearTimeout(undoOffer.timer);
-  Object.assign(undoOffer, { kind: null, timer: null });
+  Object.assign(undoOffer, { kind: null, onUndone: null, timer: null });
   document.getElementById("d2-undo")?.replaceChildren();
 }
 
-function offerUndo(kind) {
+// `onUndone`: what the page itself puts back once the session has.
+function offerUndo(kind, onUndone = null) {
   clearTimeout(undoOffer.timer);
   const button = el("button", "d2-undo-button", t("main.d2_undo.button"));
   button.type = "button";
@@ -2760,7 +2483,7 @@ function offerUndo(kind) {
     el("span", "d2-undo-text", `${t(`main.d2_undo.${kind}`)} ${t("main.d2_undo.hint", { seconds })}`),
     button,
   );
-  undoOffer.kind = kind;
+  Object.assign(undoOffer, { kind, onUndone });
   undoOffer.timer = setTimeout(hideUndoBanner, UNDO_MS);
 }
 
@@ -2775,6 +2498,7 @@ async function undoErase() {
     const response = await postIntention(UNDO_PATH, {});
     if (response.ok) {
       text = t("main.d2_undo.done");
+      undoOffer.onUndone?.();
     } else {
       const body = await response.json().catch(() => ({}));
       text = typeof body.detail === "string" ? body.detail : t("common.action_refused");
@@ -4327,10 +4051,10 @@ function guideTargetElement(state) {
   else if (name === "send") node = byId("composer-send");
   else if (name === "brick") node = document.querySelector(`#bricks article.brick-card[data-brick="${cssEscape(arg)}"] .brick-toggle`);
   else if (name === "system_prompt_edit") {
-    // S17: « Modifier » is in the brick's drawer: closed, the name that opens it is pointed at,
-    // as for a greyed « Modifier » (the brick unavailable).
-    node = byId("edit-system-prompt");
-    if (!node || node.disabled) node = byId("brick-name-system_prompt");
+    // The text is in the brick's drawer: closed, the name that opens it is pointed at, as for a
+    // text that cannot be edited (the brick unavailable).
+    node = byId("system-prompt-text");
+    if (!node || node.readOnly) node = byId("brick-name-system_prompt");
   }
   else if (name === "replay") node = byId("more-menu-panel").matches(":popover-open") ? byId("replay-last") : byId("more-actions");
   else if (name === "answer") node = [...document.querySelectorAll("#chat .bubble-model")].at(-1);
@@ -8807,7 +8531,7 @@ function schemaNode(node, shape) {
   button.title = tooltip.join("\n");
   button.setAttribute("aria-label", tooltip.join(". "));
   if (node.id === "file.audit") button.addEventListener("click", openAudit); // the whole log
-  if (node.id === "file.memory") button.addEventListener("click", openMemoryDrawer); // story 14
+  if (node.id === "file.memory") button.addEventListener("click", openMemoryFile); // story 14
   if (leadsOut) {
     // After `select`, which toggles: the node stays selected and always leads to its data.
     button.addEventListener("click", () => {
@@ -9137,6 +8861,7 @@ async function boot() {
     return [...program.modules.flatMap((m) => m.scenarios), ...program.transverse, ...(program.annex ?? [])].flatMap((s) => s.prompts);
   });
   initMcpAttach({ store, post: postIntention, redraw: render });
+  initBrickEditors({ store, post: postIntention, redraw: scheduleRender, offerUndo, isOff: brickIsOff }); // T3
   document.getElementById("composer-stop").addEventListener("click", stopTurn);
   document.getElementById("clear-conversation").addEventListener("click", clearConversation);
   initCompactMenu(); // V1.4 story 4
@@ -9147,6 +8872,7 @@ async function boot() {
   let shownBrick = null;
   onDetailChange((brickId) => {
     markOpenRow(brickId);
+    editorShown(brickId); // T3
     const moved = brickId !== shownBrick; // a mere redraw keeps the reader's scroll, no glow
     shownBrick = brickId;
     applyGuideTarget(store.guide?.enabled ? guideState() : null, false);
@@ -9174,34 +8900,6 @@ async function boot() {
   document.getElementById("compare-turns").addEventListener("click", () => openCompare());
   document.getElementById("follow-live").addEventListener("click", followLive);
   document.getElementById("event-log-head").addEventListener("click", toggleJournal);
-  document.getElementById("drawer-save").addEventListener("click", () =>
-    saveSystemPrompt(drawerText().value)
-  );
-  document.getElementById("drawer-reset").addEventListener("click", () => saveSystemPrompt(null));
-  drawerText().addEventListener("input", () => {
-    drawerStatus(null);
-    syncDrawerSave();
-  });
-  document.getElementById("drawer-close").addEventListener("click", () => closeDrawer());
-  document.getElementById("drawer-dirty-save").addEventListener("click", async () => {
-    if (await saveSystemPrompt(drawerText().value)) closeDrawer(true);
-  });
-  document.getElementById("drawer-dirty-discard").addEventListener("click", () => closeDrawer(true));
-  document.getElementById("memory-close").addEventListener("click", () => closeMemoryDrawer());
-  // Story 22: the cross of the drawer's head, the same path as « Fermer ».
-  document.getElementById("memory-x").addEventListener("click", () => closeMemoryDrawer());
-  document.getElementById("memory-clear").addEventListener("click", askClearMemory);
-  document.getElementById("memory-confirm-clear").addEventListener("click", confirmClearMemory);
-  document.getElementById("memory-confirm-cancel").addEventListener("click", () => {
-    memoryAlert(null);
-    document.getElementById("memory-clear").focus();
-  });
-  document.getElementById("memory-dirty-save").addEventListener("click", async () => {
-    if (await saveMemoryEntries(memoryDirty().map((e) => e.id))) closeMemoryDrawer(true);
-  });
-  document.getElementById("memory-dirty-discard").addEventListener("click", () => closeMemoryDrawer(true));
-  // D3 (K-09): the focus turns round inside an open drawer, never out to the page behind it.
-  for (const node of [drawer(), memoryDrawer()]) node.addEventListener("keydown", (event) => trapTab(event, node));
   initToolbar(document.querySelector(".top-bar")); // D3 (I-16)
   setupHarnessMap();
   document.getElementById("audit-close").addEventListener("click", () =>
@@ -9228,11 +8926,7 @@ async function boot() {
     if (document.getElementById("harness-map-dialog").open) return;
     if (document.getElementById("cloud-warning").open) return;
     if (document.querySelector("dialog[open]")) return; // D3: the shortcuts' memo closes itself
-    if (!drawer().hidden) {
-      closeDrawer();
-    } else if (!memoryDrawer().hidden) {
-      closeMemoryDrawer();
-    } else if (!document.getElementById("pane-menu-list").hidden) {
+    if (!document.getElementById("pane-menu-list").hidden) {
       closePaneMenu(true);
     } else if (windowPanelOpen()) {
       closeWindowPanel(true); // story 26: the focus back on « Fenêtre ▾ »

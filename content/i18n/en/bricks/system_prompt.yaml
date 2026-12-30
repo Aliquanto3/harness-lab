@@ -5,12 +5,14 @@ summary_text: "The instructions placed before the conversation."
 category_text: prompt engineering
 hosting_text: Local
 explanation_text:
-  - >-
-    The [[g:system_prompt|system prompt]] is an instruction the [[g:harness|harness]] places before the conversation: role,
-    tone, language, rules to follow. The user does not see it in the thread, but the model
-    rereads it at every call.
-  - "Edit it to see the answer change for the same message."
-  - >-
-    In coding agents, this instruction often comes from hierarchical context files
-    (AGENTS.md, CLAUDE.md): one file at the project root, others in subfolders, which the
-    harness assembles and places before the conversation.
+  - title_text: "In brief"
+    blocks:
+      - "The [[g:system_prompt|system prompt]] is an instruction the [[g:harness|harness]] places before the conversation: **role, tone, language, rules to follow**."
+  - title_text: "How it works"
+    blocks:
+      - "The user does not see it in the thread, but the model rereads it **at every call**."
+      - "Try it: edit the instruction and see the answer change for the same message."
+  - title_text: "Going further: coding agents"
+    fold: true
+    blocks:
+      - "In coding agents, this instruction often comes from **hierarchical context files** (AGENTS.md, CLAUDE.md): one file at the project root, others in subfolders, which the harness assembles and places before the conversation."

@@ -5,36 +5,31 @@ summary_text: "Anleitungen, die nur bei Bedarf geladen werden."
 category_text: Context Engineering
 hosting_text: Lokal
 explanation_text:
-  - - >-
-      Ein Skill ist kein [[g:tool|Tool]]: Er führt nichts aus, er sagt dem Modell, wie es vorgehen
-      soll, und kann ihm Tools empfehlen.
-    - "Er ist kein [[g:mcp_server|MCP-Server]]: Neben dem Harness läuft kein Programm."
-    - >-
-      Er ist auch nicht der [[g:system_prompt|System-Prompt]]: Solange das Modell ihn nicht auslöst, belegen
-      nur sein Name und seine Beschreibung [[g:context_window|Kontext]], in einer Zeile der Systemnachricht.
-  - >-
-    Wenn eine Anfrage passt, ruft das Modell load_skill auf, ein Meta-Tool (ein Tool, das
-    weitere Anweisungen lädt, statt zu handeln): Der Harness
-    antwortet ihm mit den vollständigen Anweisungen, die sofort gelten, und setzt sie in den
-    folgenden Runden in die Systemnachricht (der Verlauf behält davon nur einen kurzen
-    Platzhalter). Das ist das schrittweise Laden: Man bezahlt die [[g:token|Tokens]] eines Skills nur,
-    wenn er gebraucht wird. Einmal geladen, kostet er in jeder folgenden Runde, bis man ihn
-    abwählt oder auf „Unterhaltung leeren“ klickt.
-  - >-
-    Diese Platzierung ist eine Entscheidung von HarnessLab, keine Regel. Bei Claude folgt der
-    Cache der Reihenfolge Tools, Systemnachricht, dann Nachrichten: Eine Änderung der
-    Systemnachricht schreibt ihren Cache und den der folgenden Nachrichten neu, während ein
-    Anhängen ans Ende des Verlaufs alles davor unberührt lässt. Den geladenen Skill in den
-    Verlauf zu legen (Nutzernachricht oder Tool-Ergebnis), wie es andere Harnesses tun, hält
-    diesen Anfang deshalb stabil. Die Option unter
-    der Liste der Skills zeigt diese andere Platzierung: Vergleichen Sie die Anzeige „Cache
-    des letzten Aufrufs“ nach dem Laden eines Skills, mit und ohne die Option. Quelle:
-    Dokumentation „Prompt caching“ von Anthropic (abgerufen am 20. Dezember 2026).
-  - >-
-    Vergleichen Sie die Ausgabe-Tokens derselben Frage mit und ohne den Skill Caveman: Seine
-    Antworten im Telegrammstil erzeugen weniger davon. „Unterhaltung leeren“ entlädt alle
-    Skills.
-  - >-
-    Ein Skill von Dritten ist ein Paket, das in Ihren Kontext gelangt und Skripte
-    mitbringen kann: Prüfen Sie es vor der Installation (Quelle, Inhalt, ausführbare
-    Dateien), wie jedes Software-Paket.
+  - title_text: "Kurz gesagt"
+    blocks:
+      - "Ein Skill ist eine **Anleitung**: Er sagt dem Modell, wie es vorgehen soll, und kann ihm Tools empfehlen."
+  - title_text: "Nutzen und Kosten"
+    blocks:
+      - - "**Nutzen**: Man bezahlt die [[g:token|Tokens]] eines Skills nur, wenn er gebraucht wird."
+        - "**Kosten**: Einmal geladen, kostet er in jeder folgenden Runde, bis man ihn abwählt oder auf „Unterhaltung leeren“ klickt."
+  - title_text: "So funktioniert es"
+    blocks:
+      - - "Am Anfang belegen nur sein Name und seine Beschreibung [[g:context_window|Kontext]]."
+        - "Wenn eine Anfrage passt, ruft das Modell load_skill auf: **Der Harness antwortet ihm mit den vollständigen Anweisungen**, die sofort gelten."
+      - "Ausprobieren: Vergleichen Sie die Ausgabe-Tokens derselben Frage mit und ohne den Skill Caveman. Seine Antworten im Telegrammstil erzeugen weniger davon."
+  - title_text: "Grenzen"
+    blocks:
+      - "Ein Skill von Dritten gelangt in Ihren Kontext und kann Skripte mitbringen. **Prüfen Sie ihn vor der Installation** (Quelle, Inhalt, ausführbare Dateien), wie jedes Software-Paket."
+  - title_text: "Mehr dazu: was ein Skill nicht ist"
+    fold: true
+    blocks:
+      - - "Er ist kein **[[g:tool|Tool]]**: Er führt nichts aus."
+        - "Er ist kein **[[g:mcp_server|MCP-Server]]**: Neben dem Harness läuft kein Programm."
+        - "Er ist auch nicht der **[[g:system_prompt|System-Prompt]]**: Solange das Modell ihn nicht auslöst, belegen nur sein Name und seine Beschreibung Kontext, in einer Zeile der Systemnachricht."
+  - title_text: "Mehr dazu: wohin ein geladener Skill kommt"
+    fold: true
+    blocks:
+      - "load_skill ist ein Meta-Tool: ein Tool, das weitere Anweisungen lädt, statt zu handeln. In den folgenden Runden setzt der Harness die Anweisungen in die Systemnachricht (der Verlauf behält davon nur einen kurzen Platzhalter). Das ist das **schrittweise Laden**. „Unterhaltung leeren“ entlädt alle Skills."
+      - "Diese Platzierung ist **eine Entscheidung von HarnessLab, keine Regel**. Bei Claude folgt der Cache der Reihenfolge Tools, Systemnachricht, dann Nachrichten. Eine Änderung der Systemnachricht schreibt ihren Cache und den der folgenden Nachrichten neu. Ein Anhängen ans Ende des Verlaufs lässt alles davor unberührt."
+      - "Den geladenen Skill in den Verlauf zu legen (Nutzernachricht oder Tool-Ergebnis), wie es andere Harnesses tun, hält diesen Anfang deshalb stabil. Die Option unter der Liste der Skills zeigt diese andere Platzierung: Vergleichen Sie die Anzeige „Cache des letzten Aufrufs“ nach dem Laden eines Skills, mit und ohne die Option."
+      - "Quelle: Dokumentation „Prompt caching“ von Anthropic (abgerufen am 20. Dezember 2026)."

@@ -214,7 +214,8 @@ scenarios:
       do_text: >-
         Senden Sie den ersten Prompt: Das Modell ruft das Tool remember auf. Tut es das nicht,
         klicken Sie auf „⋯ › Letzten Prompt wiederholen“. Leeren Sie die Unterhaltung und senden
-        Sie dann den zweiten Prompt. Öffnen Sie zum Schluss „Gedächtnis bearbeiten“.
+        Sie dann den zweiten Prompt. Öffnen Sie zum Schluss die
+        Karte des Bausteins Globales Gedächtnis.
       remember_text: >-
         Die Vorliebe kommt über die Systemnachricht zurück, nicht über den Verlauf: Das globale
         Gedächtnis überlebt eine geleerte Unterhaltung.

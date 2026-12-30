@@ -510,11 +510,11 @@ components:
     border: '{colors.ink}'
     border-style: dashed
     radius: '{rounded.full}'
-  edit-drawer:
-    background: '{colors.surface-raised}'
-    border: '{colors.line}'
-    shadow: '{colors.line}'
-    radius: '{rounded.lg}'
+  brick-editor:
+    background: '{colors.surface}'
+    foreground: '{colors.ink}'
+    border: '{colors.line-strong}'
+    radius: '{rounded.sm}'
   chat-message-user:
     background: '{colors.ink-fill}'
     foreground: '{colors.on-ink}'
@@ -1186,7 +1186,7 @@ Fond de page (`page`) : `{colors.surface}` semé de pois `{colors.surface}` de 1
 | Carte de brique active, bouton secondaire, cadre du harnais | `{spacing.relief-offset}` | `{colors.line-strong}` |
 | Bouton primaire | `{spacing.relief-offset}` | `{colors.primary-deep}` |
 | Bouton enfoncé (au clic) | `{spacing.relief-offset-pressed}` (1 px), le bouton descend d'autant | inchangée |
-| Tiroir d'édition, menus déroulants | `{spacing.relief-offset-overlay}` (6 px) `[ASSUMPTION]` | `{colors.line}` |
+| Menus déroulants | `{spacing.relief-offset-overlay}` (6 px) `[ASSUMPTION]` | `{colors.line}` |
 
 Sans relief : éléments indisponibles (ils sont « posés à plat »), bouton Réinitialiser (neutre, pour ne pas attirer le clic), boutons danger et actions d'une entrée de la mémoire globale, contenu à l'intérieur d'un volet (messages, segments, étapes), qui se distingue par le ton et la bordure `{colors.line}`.
 
@@ -1196,7 +1196,7 @@ Le relief ne hiérarchise pas l'information : tous les volets ont le même. Le h
 
 Grands arrondis, sur une échelle de trois rayons et la pilule :
 
-- `{rounded.lg}` (26 px) : volets, barre commune, barre de l'atelier, zones du schéma, cadre du harnais, tiroir d'édition, détail de la jauge, bulles de message.
+- `{rounded.lg}` (26 px) : volets, barre commune, barre de l'atelier, zones du schéma, cadre du harnais, détail de la jauge, bulles de message.
 - `{rounded.md}` (18 px) : cartes de brique, boutons texte, sélecteur de modèle, segments de contexte, événements du harnais, cartes de dépassement et de données sortantes.
 - `{rounded.sm}` (12 px) : boutons icônes (focus, masquer), tuiles d'icône, nœuds du schéma, étapes, bloc de raisonnement.
 - `{rounded.full}` : jauge, badges, puces, interrupteurs, sélecteur de scénario, champ de saisie et bouton d'envoi.
@@ -1246,9 +1246,9 @@ Noms de composants identiques dans EXPERIENCE.md, section Component Patterns.
 - **Bloc produit (`produced-block`)** (story 32) : fond `{colors.produced-soft}` (réflexion : `{colors.reasoning-soft}`), filet gauche de 4 px `{colors.ink}`, `{rounded.md}` ; en tête, l'étiquette « Produit par le modèle » en pilule `{colors.ink}` / `{colors.on-ink}`, puis le type (« Réflexion », « Réponse », « Appel d'outil ») en `label` encre ; texte en `code`. Le produit n'a jamais un fond de discipline : on distingue d'un coup d'œil ce que le modèle a lu de ce qu'il a écrit.
 - **Arbre JSON (`json-tree`)** (story 32) : en `code`, indenté de `{spacing.4}` sous un filet `{colors.line}` ; un `details` par objet ou tableau, ouvert par défaut, résumé « … } n clés » quand il est replié ; clés en `{colors.json-key}` (graisse 600), chaînes en `{colors.json-string}`, littéraux en `{colors.json-literal}`, ponctuation en encre douce. Le bouton « Texte exact » (`label`, bordé `{colors.line}`, pressé sur l'encre) montre la sous-chaîne envoyée sur blanc.
 - **Panneau des briques** (story 33) : en tête, la légende des quatre disciplines (`discipline-legend` : « Prompt engineering », « Context engineering », « Harness engineering », « Sort du poste de travail » avec 🌐 dans sa pastille), puis deux groupes titrés en `label` majuscule encre douce, « Ce que le modèle lit » et « Ce que le harnais fait », selon le groupe que la session déclare pour chaque brique.
-- **Carte de brique (`brick-card`)** : nom, interrupteur (`brick-toggle`), puce de catégorie (`category-chip` : « prompt engineering », « context engineering », « harness engineering », bordée et teintée de sa discipline), étiquette de lieu d'hébergement (`hosting-tag-local`, neutre), puce « 🌐 RÉSEAU » (`hosting-tag-network`) quand une option activée sort du poste, ligne d'état (`brick-status`, `body-sm`), explication dépliable. T2 (2026-12-30) : contour de 1 px et trait gauche de 5 px toujours de la couleur de sa discipline, celle de la légende, texte encre. Active : fond doux de sa discipline, interrupteur coché de sa couleur. Éteinte : fond `{colors.surface-raised}`, interrupteur à gauche ; l'état se lit donc sans la couleur. Survolée, ou ouverte dans le tiroir de détail : contour épais de 3 px, une ombre portée, sans agrandir ni déplacer la ligne. Raisonnement imposé par le modèle : interrupteur coché et désactivé, 🔒 à côté. Indisponible : posée à plat (sans relief), bordure en tirets, texte encre douce, interrupteur désactivé, raison toujours visible en `{colors.ink-soft}`. Sous-option d'une brique éteinte ou indisponible : interrupteur désactivé, coché en `{colors.muted}` au lieu du pétrole (`brick-toggle.parent-off`), libellé et résumé en `{colors.ink-soft}`.
+- **Carte de brique (`brick-card`)** : nom, interrupteur (`brick-toggle`), puce de catégorie (`category-chip` : « prompt engineering », « context engineering », « harness engineering », bordée et teintée de sa discipline), étiquette de lieu d'hébergement (`hosting-tag-local`, neutre), puce « 🌐 RÉSEAU » (`hosting-tag-network`) quand une option activée sort du poste, ligne d'état (`brick-status`, `body-sm`), explication. T4 (2026-12-30) : titres de section (`brick-explain-title`) en `label` ; « Gain » et « Coût » côte à côte en deux cartes `{colors.surface}`, `{rounded.md}`, empilées si la place manque ; sections repliées en `<details>` natif, titre d'au moins la cible tactile minimale. T2 (2026-12-30) : contour de 1 px et trait gauche de 5 px toujours de la couleur de sa discipline, celle de la légende, texte encre. Active : fond doux de sa discipline, interrupteur coché de sa couleur. Éteinte : fond `{colors.surface-raised}`, interrupteur à gauche ; l'état se lit donc sans la couleur. Survolée, ou ouverte dans le tiroir de détail : contour épais de 3 px, une ombre portée, sans agrandir ni déplacer la ligne. Raisonnement imposé par le modèle : interrupteur coché et désactivé, 🔒 à côté. Indisponible : posée à plat (sans relief), bordure en tirets, texte encre douce, interrupteur désactivé, raison toujours visible en `{colors.ink-soft}`. Sous-option d'une brique éteinte ou indisponible : interrupteur désactivé, coché en `{colors.muted}` au lieu du pétrole (`brick-toggle.parent-off`), libellé et résumé en `{colors.ink-soft}`.
 - **Bandeau du tiroir de détail (`detail-drawer`)** (T2, 2026-12-30) : pour un élément qui a une discipline (`tone`), fond de sa couleur, texte, boutons en contour et anneau de focus en `{colors.on-discipline}`, nom de la discipline en `{typography.body-sm}` sous le titre. Son contrôle (`control`), l'interrupteur de la brique : plein et pastille à droite allumé, creux et pastille à gauche éteint, tirets bloqué, son état en un mot dessous (masqué sous 480 px). Sans discipline (page Modèles), le bandeau reste sur `{colors.surface-raised}`.
-- **Tiroir d'édition (`edit-drawer`)** : panneau qui glisse par-dessus le panneau des briques pour éditer le prompt système ou la mémoire globale ; champ en `{typography.code}`. Confirmation d'enregistrement en `body-sm` encre, précédée de « ✓ ». Mémoire globale : en-tête (titre, croix « × » en bouton icône `{rounded.sm}` bordé `{colors.line}`), liste défilante, pied fixe séparé par un filet `{colors.line}` avec « Tout effacer » (`button-danger`) et « Fermer » (`button-secondary`) ; « Enregistrer » et « Supprimer » d'une entrée en actions compactes à plat, fond crème, bordure `{colors.line}`, `{rounded.sm}`.
+- **Éditeur d'une brique (`brick-editor`)** (T3) : premier contenu du tiroir de Prompt système et de Mémoire globale, sous le résumé ; champ sur `{colors.surface}`, bordure `{colors.line-strong}`, `{rounded.sm}`, anneau de focus `--color-focus`. Confirmation d'enregistrement en `body-sm` encre, précédée d'une coche (icône) ; brouillon signalé par un filet `--color-warning-line`, dans le tiroir et sur la ligne de la brique. Mémoire globale : « Tout effacer » (`button-danger`) et sa confirmation au-dessus des entrées ; « Enregistrer », « Abandonner » et « Supprimer » d'une entrée en actions compactes à plat, bordure `{colors.line}`, `{rounded.sm}`.
 - **Messages (`chat-message-user`, `chat-message-model`)** : bulles `{rounded.lg}` à coin de 6 px côté locuteur ; utilisateur sur l'encre, texte `{colors.on-ink}` (story 33), modèle sur `{colors.surface-raised}` bordé. Typographie `chat`. Bloc de raisonnement (`reasoning-block`) replié sur crème, en `body-sm`.
 - **Champ de saisie (`composer`)** : pilule en `chat`, bordure `{colors.line}`, `{colors.primary}` au focus ; bouton d'envoi primaire rond à droite.
 - **Prompt suggéré (`suggested-prompt-chip`)** : puce contour pétrole au-dessus du champ de saisie.

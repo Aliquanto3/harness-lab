@@ -260,7 +260,7 @@ scenarios:
       do_text: >-
         Envoyez le premier prompt : le modèle appelle l'outil remember. S'il ne le fait pas,
         cliquez « ⋯ › Rejouer le dernier prompt ». Videz la conversation, puis envoyez le second
-        prompt. Ouvrez enfin « Modifier la mémoire ».
+        prompt. Ouvrez enfin la carte de la brique Mémoire globale.
       remember_text: >-
         La préférence revient par le message système, et non par l'historique : la mémoire globale
         survit à une conversation vidée.

@@ -202,7 +202,7 @@ scenarios:
       do_text: >-
         Send the first prompt: the model calls the remember tool. If it does not, click “⋯ ›
         Replay the last prompt”. Clear the conversation, then send the second prompt. Finally open
-        “Edit the memory”.
+        the card of the Global memory brick.
       remember_text: >-
         The preference comes back through the system message, not through the history: the global
         memory survives a cleared conversation.
