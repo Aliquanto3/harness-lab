@@ -2026,7 +2026,7 @@ function updateColumns() {
   for (const [kind] of KINDS_SHOWN) {
     const node = columns.get(kind);
     const { state, reason = "", names = [] } = columnState(model, kind, shownIndex);
-    widths.push(state === "none" ? "minmax(6.5em, 0.4fr)" : kind === "tools" ? "minmax(0, 1.35fr)" : "minmax(0, 1fr)");
+    widths.push(state === "none" ? "minmax(7.5em, 0.4fr)" : kind === "tools" ? "minmax(0, 1.35fr)" : "minmax(0, 1fr)");
     const sig = JSON.stringify([state, reason, names]);
     if (node.sig === sig) continue;
     node.sig = sig;

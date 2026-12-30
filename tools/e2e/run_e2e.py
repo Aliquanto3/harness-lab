@@ -9183,6 +9183,20 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
         "notifications/initialized ; version affichée 2026-07-28, lue dans la connexion",
         f"{methods} · {ended.get('protocol_version')} · {why[:80]}",
     )
+    walked = [(s["method"], s["from"], _mcp_states(s)) for s in _mcp_walk(r) if s["method"]]
+    page.locator("#mcp-stepper .diagram-step-live").click()
+    r.check(
+        walked[:4]
+        == [
+            ("server/discover", "client", ["idle", "idle", "idle"]),
+            ("server/discover", "server", ["idle", "idle", "idle"]),
+            ("tools/list", "client", ["asked", "idle", "idle"]),
+            ("tools/list", "server", ["listed", "idle", "idle"]),
+        ]
+        and walked[-1] == ("prompts/list", "server", ["listed", "listed", "listed"]),
+        "T9 : sans état aussi, les colonnes se remplissent une à une",
+        str(walked),
+    )
     # S32: the version written once, on the connected server's card; none in « Les échanges ».
     # What is folded or hidden there counts too; the messages as captured (`pre`) do not.
     exchanges = _flat(
@@ -10122,6 +10136,18 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
         "serveur public : ressources et prompts « Aucun », étroits, les outils prennent la place ; "
         "un champ par paramètre : texte, nombre, JSON, case",
         f"{empty} {widths} {kinds}",
+    )
+    cut = page.locator(".mcp-column.is-empty").evaluate_all(
+        """all => all.flatMap(c => [...c.querySelectorAll('h3 span, p')].filter(e => e.firstChild)
+          .flatMap(e => [...e.textContent.matchAll(/[^\\s'-]+/g)].filter(m => {
+            const range = document.createRange();
+            range.setStart(e.firstChild, m.index);
+            range.setEnd(e.firstChild, m.index + m[0].length);
+            return new Set([...range.getClientRects()].map(q => Math.round(q.top))).size > 1;
+          }).map(m => m[0])))"""
+    )
+    r.check(
+        not cut, "T9 : « Aucun » et sa raison, sans mot coupé dans une colonne étroite", str(cut)
     )
     result = page.locator("#mcp-run-out .mcp-context-block.is-result")
     r.check(
