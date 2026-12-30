@@ -93,6 +93,7 @@ session:
   # The session's state (`session_state.reason_text`).
   state:
     diagnostic: Startdiagnose läuft.
+    no_model_ready: "Kein Modell ist bereit: Wählen Sie eines auf der Seite Modelle."
     turn: "Eine Runde läuft: Warten Sie ihr Ende ab oder stoppen Sie sie."
     llm_lab: "Die LLM-Werkstatt erzeugt eine Antwort: Warten Sie ihr Ende ab oder stoppen Sie sie."
     rag_lab: "RAG-Werkstatt: Ausführung läuft; warten Sie ihr Ende ab oder stoppen Sie sie."

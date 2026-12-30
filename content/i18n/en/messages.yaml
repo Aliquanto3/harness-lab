@@ -91,6 +91,7 @@ session:
   # The session's state (`session_state.reason_text`).
   state:
     diagnostic: Start-up diagnostics in progress.
+    no_model_ready: "No model is ready: choose one on the Models page."
     turn: "A turn is in progress: wait for it to end or stop it."
     llm_lab: "The LLM workshop is generating an answer: wait for it to end or stop it."
     rag_lab: "RAG workshop: run in progress; wait for it to end or stop it."

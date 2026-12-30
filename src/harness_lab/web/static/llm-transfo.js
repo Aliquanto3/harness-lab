@@ -301,6 +301,7 @@ function stepLook() {
       ),
       stack(
         columns(box(say("look.before_text"), reading(was)), box(say("look.after_text"), reading(now))),
+        paragraph(say("look.trial_text")),
         paragraph(
           say("look.change_text", {
             avant: translated(was[0][0]),
@@ -312,11 +313,7 @@ function stepLook() {
       )
     ),
     paragraph(
-      `${say("look.note_text", {
-        tetes: integer(measures.model.heads),
-        p: percent(layer.attention[0]),
-        dernier: lastWord(),
-      })} ${s("added_text", { couches: integer(layerCount()) })}`,
+      say("look.note_text", { tetes: integer(measures.model.heads), p: percent(layer.attention[0]), dernier: lastWord() }),
       "llm-note"
     )
   );
@@ -368,13 +365,32 @@ function stepCompute() {
         columns(box(say("compute.before_text"), reading(was)), box(say("compute.after_text"), reading(now))),
         paragraph(effect),
         number < layerCount()
-          ? paragraph(say("compute.not_final_text", { couches: integer(layerCount()), reponse: translated(answer), p: percent(final) }))
+          ? paragraph(notFinal(layerCount()))
           : ""
       )
     ),
     paragraph(`${s("fragments_text")} ${s("added_text", { couches: integer(layerCount()) })}`, "llm-note")
   );
   return { couche: integer(number), dernier: lastWord() };
+}
+
+// Z8: whether the very first token takes the largest share of a look, `p` being the share of the
+// thickest line among all but that token.
+function firstLeads([first, ...rest], p) {
+  return first > Math.max(...rest) && first > p * rest.reduce((sum, a) => sum + a, 0);
+}
+
+// Z8: where the answer ends, and which token is first there when it is not the answer.
+function notFinal(count) {
+  const { answer, answer_output: final, output } = phrase();
+  const [tete, p] = output[0];
+  return say(tete === answer ? "compute.not_final_text" : "compute.not_final_behind_text", {
+    couches: integer(count),
+    reponse: translated(answer),
+    p: percent(final),
+    tete: translated(tete),
+    p_tete: percent(p),
+  });
 }
 
 // The readings before the end are added by the page; on the learner's text, what they are not.
@@ -566,13 +582,22 @@ function namedWord(token) {
   return [s("blank_text"), s("broken_text")].includes(label) ? label : quote(label);
 }
 
+// Z8: « the last computation brought the answer back from … to … », only when the last two readings
+// show it, the answer first in both.
+function lastDrop({ frames, answer }) {
+  const [[before, was], [after, now]] = frames.slice(-2).map((frame) => frame.top);
+  if (before !== answer || after !== answer || now >= was || percent(now) === percent(was)) return "";
+  return say("film.end_drop_text", { reponse: translated(answer), avant: percent(was), apres: percent(now) });
+}
+
 function filmTexts(source, { gesture, layer, reading: { top } }) {
   const [token, p] = top;
   const lead = say("film.lead_text", { mot: namedWord(token), p: percent(p) });
   const reponse = translated(source.answer);
   if (gesture === "start") return [say("film.start_text"), `${say("film.start_effect_text", { dernier: lastWord() })} ${lead}`];
   if (gesture === "end") {
-    return [say("film.end_text"), say("film.end_effect_text", { reponse, p: percent(source.answer_output) })];
+    const end = say("film.end_effect_text", { reponse, p: percent(source.answer_output) });
+    return [say("film.end_text"), [end, lastDrop(source)].filter(Boolean).join(" ")];
   }
   const title = say(`film.${gesture}_text`, { couche: integer(layer), couches: integer(source.count) });
   if (gesture === "look") {
@@ -580,9 +605,11 @@ function filmTexts(source, { gesture, layer, reading: { top } }) {
     if (!look) return [title, `${s("mine.no_arc_text", { dernier: lastWord() })} ${lead}`]; // one or two tokens
     const { arcs, main } = look;
     const isCountry = phrase().country_tokens.includes(main);
-    const taken = say("film.look_effect_text", {
+    const share = arcs.find(([index]) => index === main)[1];
+    const leads = firstLeads(source.layers[layer - 1].attention, share);
+    const taken = say(leads ? "film.look_effect_text" : "film.look_effect_other_text", {
       cible: isCountry ? quote(countryName()) : sentenceWord(phrase().tokens[main]),
-      p: percent(arcs.find(([index]) => index === main)[1]),
+      p: percent(share),
     });
     if (layer !== source.decisive) return [title, `${taken} ${lead}`];
     const test = say("film.decisive_text", {

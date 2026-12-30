@@ -94,6 +94,7 @@ session:
   # The session's state (`session_state.reason_text`).
   state:
     diagnostic: Diagnostic de démarrage en cours.
+    no_model_ready: "Aucun modèle n'est prêt : choisissez-en un sur la page Modèles."
     turn: "Un tour est en cours : attendez sa fin ou arrêtez-le."
     llm_lab: "L'Atelier LLM génère une réponse : attendez sa fin ou arrêtez-la."
     rag_lab: "Atelier RAG : exécution en cours ; attendez sa fin ou arrêtez-la."
