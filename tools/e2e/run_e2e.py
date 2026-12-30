@@ -16161,6 +16161,14 @@ def _lab_witness_download(r: Run) -> None:
         " l'étape 3, sans identifiant en double",
         f"{first} · {third} · {status} · {twice}",
     )
+    problems = []
+    for theme in ("light", "dark"):
+        _pick_theme(page, theme)
+        problems += _contrast_sweep(r, ["#input-witness-box"])
+    _pick_theme(page, "system")
+    r.check(
+        not problems, "boîte de l'étape 1 : contrastes AA en clair et sombre", str(problems[:6])
+    )
     try:
         button.focus()
         page.keyboard.press("Enter")
