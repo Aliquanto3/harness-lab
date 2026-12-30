@@ -4,9 +4,18 @@ summary_text: "Filtre toxicité, données personnelles et injections."
 category_text: harness engineering
 hosting_text: Local
 explanation_text:
-  - "Le [[g:harness|harnais]] fait contrôler votre message, les ressources MCP jointes et la réponse par des modèles spécialisés, hors ligne."
-  - - "Réglages : bloquer, signaler ([[g:verdict|verdict]] affiché) ou désactivé ; pour les données personnelles, « masquer » remplace « signaler »."
-    - "Non contrôlés : résultats d'outils, raisonnement, étapes intermédiaires, sous-agent, ateliers."
-    - "Injection de prompt : NeuralTrust, sans compte ni jeton ; ou Prompt Guard 2, téléchargé depuis Hugging Face avec votre jeton, une fois la licence Llama 4 Community acceptée."
-  - "À essayer : « Essayer : coordonnées » en mode « Masquer », puis lisez le verdict."
-  - "[[doc:securite.md#garde-fous-toxicité-données-personnelles-injection|Tout le détail dans la documentation (github.com, nouvel onglet)]]"
+  - title_text: "En bref"
+    blocks:
+      - "Le [[g:harness|harnais]] fait contrôler votre message, les ressources MCP jointes et la réponse par des **modèles spécialisés, hors ligne**."
+  - title_text: "Comment ça marche"
+    blocks:
+      - - "Réglages : **bloquer**, **signaler** ([[g:verdict|verdict]] affiché) ou désactivé ; pour les données personnelles, « masquer » remplace « signaler »."
+        - "Injection de prompt : NeuralTrust, sans compte ni jeton ; ou Prompt Guard 2, téléchargé depuis Hugging Face avec votre jeton, une fois la licence Llama 4 Community acceptée."
+      - "À essayer : « Essayer : coordonnées » en mode « Masquer », puis lisez le verdict."
+  - title_text: "Limites"
+    blocks:
+      - "**Non contrôlés** : résultats d'outils, raisonnement, étapes intermédiaires, sous-agent, ateliers."
+  - title_text: "Pour aller plus loin"
+    fold: true
+    blocks:
+      - "[[doc:securite.md#garde-fous-toxicité-données-personnelles-injection|Tout le détail dans la documentation (github.com, nouvel onglet)]]"

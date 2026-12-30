@@ -4,19 +4,21 @@ summary_text: "Le modèle demande une action, le harnais l'exécute."
 category_text: harness engineering
 hosting_text: Local
 explanation_text:
-  - >-
-    Un modèle ne fait qu'écrire du texte : il ne connaît pas l'heure, calcule
-    approximativement et ne lit aucun fichier. Le [[g:harness|harnais]] lui décrit des [[g:tool|outils]] ; le
-    modèle répond par une demande d'appel, que le harnais vérifie, exécute, puis
-    réinjecte dans le [[g:context_window|contexte]] avant de rappeler le modèle.
-  - >-
-    Les cinq étapes (description, demande, exécution, réinjection, réponse) et
-    chaque échec s'affichent dans le volet Orchestration.
-  - >-
-    Un outil peut aussi servir à chercher : sans vecteurs ni index, le modèle cherche des mots
-    dans les documents puis lit le fichier trouvé, comme le font des agents de code. Il paie
-    pour cela des appels en plus (au modèle et aux outils) : « Comparer deux tours » les compte
-    face à un RAG qui injecte les extraits d'un seul coup.
+  - title_text: "En bref"
+    blocks:
+      - "Un modèle ne fait qu'écrire du texte : il ne connaît pas l'heure, calcule approximativement et ne lit aucun fichier. Avec des [[g:tool|outils]], **il demande, le [[g:harness|harnais]] exécute**."
+  - title_text: "Comment ça marche"
+    blocks:
+      - "Le harnais décrit les outils au modèle, qui répond par une demande d'appel. Le harnais la vérifie, l'exécute, réinjecte le résultat dans le [[g:context_window|contexte]], puis rappelle le modèle."
+  - title_text: "Pour aller plus loin : suivre un appel"
+    fold: true
+    blocks:
+      - "Les **cinq étapes** (description, demande, exécution, réinjection, réponse) et chaque échec s'affichent dans le volet Orchestration."
+  - title_text: "Pour aller plus loin : chercher avec un outil"
+    fold: true
+    blocks:
+      - "Un outil peut aussi servir à chercher : **sans vecteurs ni index**, le modèle cherche des mots dans les documents puis lit le fichier trouvé, comme le font des agents de code."
+      - "Il paie pour cela des appels en plus (au modèle et aux outils) : « Comparer deux tours » les compte face à un RAG qui injecte les extraits d'un seul coup."
 # Story 23 : ce qui sort du poste et où le lire. La session remplit {tools} (outils
 # réseau déclarés) et {servers} (serveurs MCP publics).
 outbound_text: >-

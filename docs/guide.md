@@ -54,7 +54,8 @@ Le menu **Affichage ▾**, à droite, règle le thème, la [langue](#langue) et 
   nom, avec un résumé au survol ou au focus. La ligne dit aussi « Sort du poste » si une option
   activée en sort, « À installer », « Au prochain message » et « Imposé par ce modèle ». Un clic
   sur le nom ouvre la carte de la brique dans un tiroir à droite : options, garde-fous,
-  permissions, mémoire, téléchargements, explication, et ce qui sort du poste ; les flèches
+  permissions, mémoire, téléchargements, puis l'explication (en bref, gain et coût,
+  fonctionnement, limites, et le détail à déplier) et ce qui sort du poste ; les flèches
   passent d'une brique à l'autre, Échap ferme. Le document `guide_harnais.md` (section 10)
   explique l'emboîtement prompt ⊂ contexte ⊂ harnais, les guides et les capteurs.
 - **① Vue humain** : la conversation, telle que la voit l'utilisateur, avec les prompts
