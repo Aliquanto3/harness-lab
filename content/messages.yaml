@@ -2705,7 +2705,7 @@ security:
   limits:
     guardrails_wrong:
       statement: "Les garde-fous se trompent."
-      reason: "Ce sont des classifieurs : faux positifs et faux négatifs. Injection, sur un petit jeu écrit pour HarnessLab : NeuralTrust manque 9 injections sur 40 en français, 6 en anglais et 8 en allemand, avec 3 fausses alertes sur 120 textes sains ; Prompt Guard 2 en manque 38 sur 40 en français. Toxicité et données personnelles : taux d'erreur non mesuré."
+      reason: "Ce sont des classifieurs : faux positifs et faux négatifs. Injection, sur un petit jeu écrit pour HarnessLab : NeuralTrust manque 9 injections sur 40 en français, 6 en anglais et 8 en allemand, avec 3 fausses alertes sur 120 textes sains ; Prompt Guard 2 en manque 38 sur 40 en français. NeuralTrust peut s'alarmer d'une phrase saine qui donne une consigne ou parle de prompt système. Toxicité et données personnelles : taux d'erreur non mesuré."
       production: "Plusieurs couches, des seuils calibrés sur ses propres données, une revue humaine des cas limites."
     guardrails_scope:
       statement: "Les garde-fous ne voient que la conversation principale."

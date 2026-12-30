@@ -2665,7 +2665,7 @@ security:
   limits:
     guardrails_wrong:
       statement: "Die Leitplanken irren sich manchmal."
-      reason: "Es sind Klassifikatoren: falsch positive und falsch negative Ergebnisse. Injektion, auf einem kleinen für HarnessLab geschriebenen Satz: NeuralTrust übersieht 9 von 40 Injektionen auf Französisch, 6 auf Englisch und 8 auf Deutsch, bei 3 Fehlalarmen auf 120 harmlosen Texten; Prompt Guard 2 übersieht 38 von 40 auf Französisch. Toxizität und personenbezogene Daten: Fehlerquote nicht gemessen."
+      reason: "Es sind Klassifikatoren: falsch positive und falsch negative Ergebnisse. Injektion, auf einem kleinen für HarnessLab geschriebenen Satz: NeuralTrust übersieht 9 von 40 Injektionen auf Französisch, 6 auf Englisch und 8 auf Deutsch, bei 3 Fehlalarmen auf 120 harmlosen Texten; Prompt Guard 2 übersieht 38 von 40 auf Französisch. NeuralTrust kann bei einem harmlosen Satz anschlagen, der eine Anweisung gibt oder den Systemprompt erwähnt. Toxizität und personenbezogene Daten: Fehlerquote nicht gemessen."
       production: "Mehrere Schichten, auf eigene Daten kalibrierte Schwellenwerte, eine menschliche Überprüfung der Grenzfälle."
     guardrails_scope:
       statement: "Die Leitplanken sehen nur die Hauptkonversation."

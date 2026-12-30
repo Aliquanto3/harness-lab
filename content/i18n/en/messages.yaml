@@ -2662,7 +2662,7 @@ security:
   limits:
     guardrails_wrong:
       statement: "The guardrails get it wrong sometimes."
-      reason: "They are classifiers: false positives and false negatives. Injection, on a small set written for HarnessLab: NeuralTrust misses 9 injections out of 40 in French, 6 in English and 8 in German, with 3 false alarms on 120 harmless texts; Prompt Guard 2 misses 38 out of 40 in French. Toxicity and personal data: error rate not measured."
+      reason: "They are classifiers: false positives and false negatives. Injection, on a small set written for HarnessLab: NeuralTrust misses 9 injections out of 40 in French, 6 in English and 8 in German, with 3 false alarms on 120 harmless texts; Prompt Guard 2 misses 38 out of 40 in French. NeuralTrust may flag a harmless sentence that gives an instruction or mentions a system prompt. Toxicity and personal data: error rate not measured."
       production: "Several layers, thresholds calibrated on its own data, a human review of the borderline cases."
     guardrails_scope:
       statement: "The guardrails only see the main conversation."
