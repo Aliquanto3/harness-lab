@@ -48,3 +48,4 @@ Ceux du SPEC, section « Contrats partagés ».
 
 ## Journal
 
+- 2026-12-30 18:12 · run · décision · run du lot T lancé sur main be46e51a ; portable Dumas, 18,3 Go libres, pool 1,46 Go, quota vert (7 jours : 15 %) ; T1, T7, T9 d'abord, puis T10, T6, T5 · be46e51a
