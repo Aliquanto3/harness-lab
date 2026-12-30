@@ -1081,6 +1081,7 @@ def _parent_off_width(r: Run) -> None:
     try:
         for brick_id in ("tools", "mcp", "short_memory"):
             label = cards[brick_id]["label_text"]
+            r.check(not cards[brick_id]["wanted"], f"{label} : éteinte au départ")
             r.page.set_viewport_size({"width": 1600, "height": 900})
             r.open_options(label)
             detail = r.detail(label)
@@ -1106,12 +1107,25 @@ def _parent_off_width(r: Run) -> None:
 
 def _parent_off_activate(r: Run) -> None:
     """T1: « Activer » turns the brick on: the reason goes, the options can be set, and the
-    focus is on the first of them."""
+    focus is on the first of them. Reached by the keyboard, it shows the focus ring of the page."""
+    ring = r.page.evaluate(_CSS_COLOR_JS, "--color-focus")
     for brick_id in ("tools", "short_memory"):
-        label = r.bricks()[brick_id]["label_text"]
+        card = r.bricks()[brick_id]
+        label = card["label_text"]
+        r.check(not card["wanted"], f"{label} : éteinte avant « Activer »")
         detail = r.detail(label)
         button = detail.get_by_role("button", name=f"Activer {label}")
-        button.focus()
+        detail.locator("details.brick-options > summary").focus()
+        r.page.keyboard.press("Tab")
+        outline = button.evaluate(
+            "b => { const s = getComputedStyle(b);"
+            " return [b === document.activeElement, s.outlineStyle, s.outlineColor]; }"
+        )
+        r.check(
+            outline == [True, "solid", ring],
+            f"« Activer {label} » : atteint par Tab, anneau de focus de la page",
+            str(outline),
+        )
         seq = r.ev.mark()
         r.page.keyboard.press("Enter")
         r.ev.wait("bricks_changed", seq, timeout=10)

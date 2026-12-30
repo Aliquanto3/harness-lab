@@ -2917,6 +2917,12 @@ p.brick-pending {
   align-self: flex-start;
 }
 
+/* T1: the browser's own ring is black, invisible on the dark theme. */
+.brick-edit:focus-visible {
+  outline: var(--spacing-stroke-min) solid var(--color-focus);
+  outline-offset: 2px;
+}
+
 .brick-edit:disabled,
 .drawer-actions button:disabled {
   background: var(--color-surface);
