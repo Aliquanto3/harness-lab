@@ -334,7 +334,7 @@ def test_every_chunking_option_has_a_sheet_with_a_source(lang):
         sheet = content.sheets[f"chunking.{option}"]
         assert sheet.sources and sheet.bench_text == ""
     heuristic = {"fr": "heuristique", "en": "heuristic", "de": "heuristisch"}[lang]
-    assert heuristic in content.sheets["chunking.contextual"].when_text
+    assert heuristic in content.sheets["chunking.contextual"].when_note_text
 
 
 def test_late_chunking_is_deferred_with_its_reason_and_candidate_model():

@@ -10,7 +10,9 @@ import { whileLoading } from "./rag-loading.js";
 
 // S31: a grid by family with a filter; a sheet opens in a dialog over the page, from its button or
 // from an address `#sheets/<type>/<id>` (the way in for a link of another tab or page).
-const sh = { body: null, loading: null, asked: 0, key: null, scroll: null, leaving: false };
+// T7: ◀ ▶ go through `order`, the sheets the grid showed (filter included) when the dialog opened;
+// `key` is the sheet on screen.
+const sh = { body: null, loading: null, asked: 0, key: null, order: [], scroll: null, leaving: false };
 const DIRECT = /^#sheets\/(component|architecture|art)\/([\w.]+)$/;
 
 const fill = (template, values = {}) => String(template ?? "").replace(/\{(\w+)\}/g, (_, name) => String(values[name] ?? ""));
@@ -49,13 +51,13 @@ async function fetchListing() {
 }
 
 function drawChrome() {
-  $("rag-sh-banner").textContent = tx("banner_text");
   $("rag-sh-title").textContent = tx("title_text");
   $("rag-sh-hint").textContent = tx("hint_text");
   $("rag-sh-list").setAttribute("aria-label", tx("list_label_text"));
   $("rag-sh-filter").setAttribute("aria-label", tx("filter_label_text"));
   $("rag-sh-filter").placeholder = tx("filter_placeholder_text");
-  $("rag-sh-close").textContent = tx("close_text");
+  $("rag-sh-close").setAttribute("aria-label", tx("close_text"));
+  $("rag-sh-close").title = tx("close_text");
 }
 
 // Every sheet of the listing: what its button says, and the family it is filed in.
@@ -142,17 +144,55 @@ function applyFilter() {
 const buttonOf = (type, id) =>
   $("rag-sh-list").querySelector(`.rag-sh-entry[data-sheet-type="${CSS.escape(type)}"][data-sheet-id="${CSS.escape(id)}"]`);
 
-/** Opens a sheet over the page, the listing being loaded: the one path of the buttons and of the
- * addresses. Closing it gives the focus back to its button, and the scroll unless it was opened by
- * an address (`direct`), which has no place to go back to. */
+const rankIn = (order, { type, id }) => order.findIndex((x) => x.type === type && x.id === id);
+
+// The sheets in the order of the grid: those it shows, or all of them for a sheet the filter hides.
+function gridOrder(key) {
+  const entries = [...$("rag-sh-list").querySelectorAll(".rag-sh-entry")];
+  const keysOf = (buttons) => buttons.map((b) => ({ type: b.dataset.sheetType, id: b.dataset.sheetId }));
+  const shown = keysOf(entries.filter((b) => !b.hidden));
+  return rankIn(shown, key) >= 0 ? shown : keysOf(entries);
+}
+
+// The banner: the name, the family, the position, and the arrows, inert at each end.
+function drawHead(found) {
+  const rank = rankIn(sh.order, sh.key);
+  const total = sh.order.length;
+  const family = sh.body.families.find((f) => f.id === found?.family);
+  $("rag-sh-dialog").dataset.family = found?.family ?? "";
+  $("rag-sh-name").textContent = found?.label ?? tx("error_text");
+  $("rag-sh-position").textContent = found
+    ? [family?.label_text, found.kind, tx("position_text", { n: rank + 1, total })].filter(Boolean).join(" · ")
+    : "";
+  const arrow = (id, blocked, label, why) => {
+    $(id).setAttribute("aria-disabled", String(blocked));
+    $(id).setAttribute("aria-label", tx(blocked && found ? why : label));
+    $(id).title = tx(blocked && found ? why : label);
+  };
+  arrow("rag-sh-prev", rank <= 0, "previous_text", "at_first_text");
+  arrow("rag-sh-next", rank < 0 || rank === total - 1, "next_text", "at_last_text");
+}
+
+// ◀ ▶: the neighbour, in the same dialog. The focus stays in the banner: the sheet is replaced.
+function move(step) {
+  const next = sh.order[rankIn(sh.order, sh.key) + step];
+  if (!next || $(step < 0 ? "rag-sh-prev" : "rag-sh-next").getAttribute("aria-disabled") === "true") return;
+  if (!$("rag-sh-head").contains(document.activeElement)) $(step < 0 ? "rag-sh-prev" : "rag-sh-next").focus();
+  openSheet(next.type, next.id);
+}
+
+/** Shows a sheet over the page, the listing being loaded: the one path of the buttons, of the
+ * arrows and of the addresses. The address follows, without a history entry. Closing gives the
+ * focus to the button of the sheet on screen, and the scroll back if it is the sheet opened by its
+ * button: one reached by an address (`direct`) or an arrow has no place to go back to. */
 async function openSheet(type, id, { direct = false } = {}) {
   const dialog = $("rag-sh-dialog");
   const found = allSheets().find((x) => x.type === type && x.id === id);
-  if (!dialog.open) {
-    sh.key = { type, id };
-    sh.scroll = direct ? null : [window.scrollX, window.scrollY];
-  }
-  dialog.setAttribute("aria-label", found?.label ?? tx("error_text"));
+  sh.scroll = direct || dialog.open ? null : [window.scrollX, window.scrollY];
+  sh.key = { type, id };
+  if (!dialog.open || rankIn(sh.order, sh.key) < 0) sh.order = gridOrder(sh.key);
+  history.replaceState(null, "", `#sheets/${type}/${id}`);
+  drawHead(found);
   const box = $("rag-sh-sheet");
   box.replaceChildren();
   delete box.dataset.sheet;
@@ -168,7 +208,7 @@ async function openSheet(type, id, { direct = false } = {}) {
   } else {
     const sheet = await whileLoading(box, () => getJson(`/api/rag_lab/sheets/${type}/${encodeURIComponent(id)}`));
     if (asked !== sh.asked) return;
-    nodes = sheet && (type === "component" ? componentNodes(sheet) : architectureNodes(sheet));
+    nodes = sheet && (type === "component" ? commonBlocks(sheet) : architectureNodes(sheet));
   }
   if (nodes && found?.first) nodes.splice(1, 0, firstRead(found.first));
   box.dataset.sheet = `${type}.${id}`;
@@ -184,7 +224,7 @@ function firstRead(reason) {
   return node;
 }
 
-// Closed by the reader (Échap, the button, outside the sheet): back where it was opened from.
+// Closed by the reader (Échap, the button, outside the sheet): on the button of the sheet on screen.
 function giveBack() {
   const button = buttonOf(sh.key.type, sh.key.id);
   const home = button?.getClientRects().length ? button : null;
@@ -208,6 +248,19 @@ function wireDialog() {
   const dialog = $("rag-sh-dialog");
   $("rag-sh-filter").addEventListener("input", applyFilter);
   $("rag-sh-close").addEventListener("click", () => dialog.close());
+  $("rag-sh-prev").addEventListener("click", () => move(-1));
+  $("rag-sh-next").addEventListener("click", () => move(1));
+  // On the document: a click on a text of the sheet leaves the focus on the body.
+  document.addEventListener("keydown", (event) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    if (!step || !dialog.open || event.defaultPrevented) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    if (event.target !== document.body && !dialog.contains(event.target)) return;
+    // A field keeps its arrows, and a block that scrolls sideways its own.
+    if (event.target.closest("input, textarea, select, [contenteditable]") || event.target.matches(".rag-sh-block")) return;
+    event.preventDefault();
+    move(step);
+  });
   // Outside the sheet: the backdrop is the dialog itself. A selection dragged out does not close.
   let pressedOutside = false;
   dialog.addEventListener("pointerdown", (event) => (pressedOutside = event.target === dialog));
@@ -244,7 +297,7 @@ async function show() {
 
 function artNodes(art, sheet) {
   const nodes = [
-    el("h3", "rag-sh-name", sheet.title_text),
+    el("p", "rag-sh-lead", sheet.summary_text),
     el("p", "rag-note", `${art.group_title_text}. ${art.hint_text}`),
     el("p", "", sheet.body_text),
   ];
@@ -305,18 +358,41 @@ function linked(value) {
   return node;
 }
 
-function fiveBlocks(sheet) {
-  return [
-    block("purpose", el("p", "", sheet.purpose_text)),
-    block("when", el("p", "", sheet.when_text)),
-    block("cost", linked(sheet.cost_text)),
-    block("literature", el("p", "", sheet.literature_text), sourcesNode(sheet)),
-    block("bench", el("p", "", sheet.bench_text || tx("bench_empty_text"))),
-  ];
+// T7: a row of boxes to compare, each with its title (`blocks.<key>`).
+function boxes(kind, parts) {
+  const row = el("div", `rag-sh-boxes rag-sh-boxes-${kind}`);
+  for (const [key, value] of parts) {
+    const box = el("div", "rag-sh-box");
+    box.dataset.box = key;
+    box.append(el(kind === "when" ? "h4" : "h5", "rag-sh-box-title", tx(`blocks.${key}`)), linked(value));
+    row.append(box);
+  }
+  return row;
 }
 
-function componentNodes(sheet) {
-  return [el("h3", "rag-sh-name", `${sheet.kind_label_text} : ${sheet.label_text}`), ...fiveBlocks(sheet)];
+const noteOf = (value) => (value ? [linked(value)] : []);
+
+// « À utiliser » and « À éviter » are the titles of this block.
+function whenBlock(sheet) {
+  const section = el("section", "rag-sh-block");
+  section.dataset.block = "when";
+  section.append(boxes("when", [["use", sheet.use_text], ["avoid", sheet.avoid_text]]), ...noteOf(sheet.when_note_text));
+  return section;
+}
+
+// The blocks common to a component and an architecture. Nothing measured: one line, no block.
+function commonBlocks(sheet) {
+  const costs = [["cost_build", sheet.cost_build_text], ["cost_update", sheet.cost_update_text], ["cost_query", sheet.cost_query_text]];
+  const literature = block("literature", el("p", "", sheet.literature_text), sourcesNode(sheet));
+  if (!sheet.bench_text) literature.append(el("p", "rag-note rag-sh-unmeasured", tx("bench_empty_text")));
+  return [
+    el("p", "rag-sh-lead", sheet.summary_text),
+    block("purpose", el("p", "", sheet.purpose_text)),
+    whenBlock(sheet),
+    block("cost", boxes("cost", costs), ...noteOf(sheet.cost_note_text)),
+    literature,
+    ...(sheet.bench_text ? [block("bench", el("p", "", sheet.bench_text))] : []),
+  ];
 }
 
 function chip(level) {
@@ -410,14 +486,27 @@ function complianceTable(sheet) {
   return table;
 }
 
+// T7: folded; its title counts the axes whose level is high, the legal notice is inside.
+function complianceBlock(sheet) {
+  const high = sheet.axes.filter((axis) => axis.level === "high").length;
+  const title = { 0: "compliance_none_text", 1: "compliance_one_text" }[high] ?? "compliance_many_text";
+  const details = el("details", "rag-details rag-sh-compliance");
+  details.append(
+    el("summary", "", tx(title, { n: high })),
+    el("p", "rag-eval-banner rag-sh-legal", sheet.banner_text),
+    el("p", "rag-note", `${tx("levels_note_text")} ${tx("level_hint_text")}`),
+    complianceTable(sheet),
+  );
+  const section = el("section", "rag-sh-block");
+  section.dataset.block = "compliance";
+  section.append(details);
+  return section;
+}
+
 function architectureNodes(sheet) {
-  const nodes = [el("h3", "rag-sh-name", sheet.label_text)];
-  if (!sheet.available) nodes.push(el("p", "rag-badge rag-sh-upcoming", tx("upcoming_text", { story: sheet.story })));
-  nodes.push(...fiveBlocks(sheet));
-  const compliance = block("compliance", el("p", "rag-eval-banner rag-sh-legal", sheet.banner_text), el("p", "rag-note", `${tx("levels_note_text")} ${tx("level_hint_text")}`), complianceTable(sheet));
-  compliance.querySelector(".rag-sh-block-title").textContent = tx("compliance_title_text");
-  nodes.push(compliance);
-  return nodes;
+  const [lead, ...blocks] = commonBlocks(sheet);
+  const upcoming = sheet.available ? [] : [el("p", "rag-badge rag-sh-upcoming", tx("upcoming_text", { story: sheet.story }))];
+  return [lead, ...upcoming, ...blocks, complianceBlock(sheet)];
 }
 
 wireDialog();
