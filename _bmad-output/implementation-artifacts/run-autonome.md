@@ -80,3 +80,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 19:01 · T9 · review · passe 1 (Opus) : 0 Important, 3 low non corrigés · bcfda888
 - 2026-12-30 19:01 · T9 · CI · verte · bcfda888
 - 2026-12-30 19:01 · T9 · fusion · PR #379 MERGED · d1e7050d
+- 2026-12-30 19:01 · T9 · recette · serveur public réel : largeur d'une colonne « Aucun » ; second serveur, changement de langue en relecture ; sombre et projection · -
