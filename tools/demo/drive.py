@@ -260,6 +260,7 @@ def rag_sequence(page: Page, folder: Path) -> None:
     page.wait_for_selector("#rag-sh-sheet .rag-sh-block", timeout=15000)
     page.evaluate("window.scrollTo(0, 0)")
     rec.hold("rag_sheet_top", 0.8)
+    page.locator("#rag-sh-sheet .rag-sh-compliance > summary").click()  # folded (T7)
     page.locator("#rag-sh-sheet .rag-sh-block[data-block=compliance]").scroll_into_view_if_needed()
     page.evaluate("window.scrollBy(0, -120)")  # the sheet's compliance grid, below its heading
     page.wait_for_timeout(500)
