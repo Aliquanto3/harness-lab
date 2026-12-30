@@ -121,3 +121,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 19:43 · T8 · second-avis · lancé (Haiku) · 342106d1
 - 2026-12-30 19:43 · T8 · recette · vocabulaire des étiquettes d'étape (fr/de), couleurs et densité de la grille · -
 - 2026-12-30 19:43 · T4 · décision · lancée avant T3 : la dépendance ne tient qu'à brickDetail (app.js) ; contrat, lecteurs et textes d'abord, ordre du tiroir après la fusion de T3 · f432522c
+- 2026-12-30 19:43 · T4 · dev · lancé (Opus), sans cadrage, empilé sur la branche de T2 · f432522c
