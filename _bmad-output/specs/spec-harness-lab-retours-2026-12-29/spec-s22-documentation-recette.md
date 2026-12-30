@@ -16,11 +16,16 @@ Story : entrée `S22` de `stories.yaml`. Première passe.
 - `content/rag_lab.yaml` (fr, en, de) : les fiches FAISS et LanceDB ne parlent plus d'une commande à lancer, mais du bouton « Installer ».
 - `docs/recette/cahier-recette-lot-s-2026-12-29.html` : 45 cas, au moins un par ligne de la table de correspondance, ceux qui demandent une clé, un PC de 16 Go, un proxy ou un Mac en tête ; mesure du modèle témoin par `measure_cost` de `scripts/record_llm_transformation.py`.
 
-## Reste (deuxième passe)
+## Deuxième passe (2026-12-30)
 
-- Captures : `docs/assets/`, `tools/e2e/screenshots/`, GIF et vidéo du README.
-- S15 : `docs/securite.md`, section Garde-fou de `docs/installation.md`, cas `H-7` et le prérequis de `S-5`.
-- S24 : cas `L-6`, guide (Atelier LLM, texte de l'apprenant).
+- Cahier joué à l'écran (1366 × 768, français) sur données temporaires, vrais modèles locaux et pile E2E ; cas corrigés ; H-7 et L-6 écrits, prérequis de S-5 précisé. Téléchargement réel de NeuralTrust joué une fois (184 Mo, sans jeton).
+- Guide : « Entrée / Sortie » ; « Rendre actif » puis « Confirmer » (installation, sécurité).
+- « Referenzmodell » en allemand ; sans modèle choisi,  renvoie à la page Modèles (fr, en, de).
+- Capture  refaite (Granite 4.0 1B, scénario « Outils natifs »).
+
+## Reste
+
+- GIF et vidéo du README : écrans d'avant le lot S.  demande Qwen3.5-2B, absent des modèles autorisés, et  écrit ses nombres en dur.
 - Lecteur neuf non informaticien : lancé par l'orchestrateur.
 
 ## Reports
