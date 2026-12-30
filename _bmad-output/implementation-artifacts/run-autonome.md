@@ -148,3 +148,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 20:29 · T8 · review · passe 2 (Sonnet) : 0 constat, fusion à la CI verte · 79899fc6
 - 2026-12-30 20:33 · T6 · review · passe 1 (Opus) : 3 medium et 2 low corrigés (refus mémoire avant l'absence, faux état E2E, annonces en double, ancienne erreur, guide) ; passe 2 sur le correctif lancée (Sonnet) · 6f09a04d
 - 2026-12-30 20:33 · T6 · capitalisation · Proposé pour REVIEW.md : un faux état E2E (launch_app.py) change une entrée, jamais le résultat du contrôle testé · -
+- 2026-12-30 20:33 · T6 · recette · étape 1 sans le témoin : lancer, arrêter, relancer le vrai téléchargement ; connu : mémoire libérée dans un autre onglet, le bouton attend le prochain état · -
