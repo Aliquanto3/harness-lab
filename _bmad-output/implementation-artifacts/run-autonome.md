@@ -185,3 +185,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 23:23 · T3 · review · passe 1 (Opus) : 0 Important, 3 mineurs corrigés, 144 vérifications E2E ; intégration de T4 en local · 0f80e756
 - 2026-12-30 23:23 · T3 · report · déploiement cloud : horloge du navigateur en retard, brouillon tapé juste après Réinitialiser perdu au rechargement · -
 - 2026-12-30 23:23 · T3 · report · antérieur : un prompt système enregistré pendant « Évaluer l'agent » est écrasé à la fin de l'évaluation · -
+- 2026-12-30 23:28 · T3 · rebase · T4 intégrée en local, 892 tests et 193 vérifications E2E ; à pousser après la fusion de T4 ; 3 captures E2E de T4 à remettre à l'état d'avant en T3 · 97ae77c3
