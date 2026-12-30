@@ -84,3 +84,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 19:03 · T1 · review · passe 1 (Opus) : 1 medium corrigé (anneau de focus invisible en sombre), 2 low corrigés ; correctif CSS d'une règle testé en E2E, pas de passe 2 · 99ccb3c9
 - 2026-12-30 19:03 · T1 · capitalisation · Proposé pour REVIEW.md : nouveau bouton, l'atteindre par Tab en clair et en sombre (règle :focus-visible avec --color-focus) · -
 - 2026-12-30 19:03 · T2 · dev · lancé (Opus), sans cadrage, empilé sur la branche de T1 · 99ccb3c9
+- 2026-12-30 19:03 · T10 · CI · verte avant revue · d05480f6
