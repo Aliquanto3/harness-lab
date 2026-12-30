@@ -159,3 +159,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 21:16 · T5 · review · passe 2 (Sonnet) : 0 constat ; T2 et T5 jouées ensemble, 171 vérifications E2E · 6fb1d19e
 - 2026-12-30 21:16 · T5 · CI · verte · 6fb1d19e
 - 2026-12-30 21:16 · T5 · fusion · PR #382 MERGED · 03a97262
+- 2026-12-30 21:24 · T4 · dev · fini, 899 tests ciblés, 387 vérifications E2E · 56865ed6
