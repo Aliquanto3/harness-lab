@@ -16165,8 +16165,8 @@ def _lab_witness_download(r: Run) -> None:
         button.focus()
         page.keyboard.press("Enter")
         expect(stop).to_be_visible(timeout=10_000)
-        expect(page.locator("#input-witness-reason")).to_contain_text("40 %", timeout=10_000)
-        expect(page.locator("#witness-reason")).to_contain_text("40 %", timeout=10_000)
+        expect(page.locator("#input-witness-reason")).to_contain_text("50 %", timeout=10_000)
+        expect(page.locator("#witness-reason")).to_contain_text("50 %", timeout=10_000)
         first, third = page.evaluate(_WITNESS_BOXES_JS)
         r.check(
             first == third and first[2] is None and page.evaluate(focused) == "input-witness-stop",
@@ -16224,6 +16224,9 @@ def _lab_witness_download(r: Run) -> None:
         )
     finally:
         refused.unlink(missing_ok=True)
+        if stop.is_visible():  # a failed check: no download left to the next scenarios
+            stop.click()
+            expect(stop).to_be_hidden(timeout=10_000)
         order.unlink(missing_ok=True)
         (data / "e2e-witness").unlink(missing_ok=True)
         page.evaluate("localStorage.removeItem('harness_lab.llm.prompt')")

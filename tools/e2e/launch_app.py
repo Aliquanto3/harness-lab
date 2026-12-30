@@ -12,7 +12,7 @@ S5: while the file `e2e-witness` is in the data folder, the LLM workshop's witne
 engine (tests/fake_engine.py) and nothing is read on the disk: the INPUT and the OUTPUT run on
 the session's real paths. Without the file the witness is absent, as on a new workstation.
 
-T6: the witness's download never reaches the network: it stays at 40 % until the file
+T6: the witness's download never reaches the network: it stays at 50 % until the file
 `e2e-witness-download` says `fail` or `done` (which writes `e2e-witness`), or « Arrêter ».
 While `e2e-witness-refused` is there, the witness is refused for lack of memory.
 
@@ -135,7 +135,7 @@ def _fake_fetch(self, files, dest, cancel, text, scope, headers, before):  # noq
         if order == "done":
             (config.data_dir() / "e2e-witness").write_text("", encoding="utf-8")
             return None, False, {}
-        progress(total * 2 // 5, total)
+        progress((total + 1) // 2, total)
         time.sleep(0.2)
     return "arrêté", True, {}
 
