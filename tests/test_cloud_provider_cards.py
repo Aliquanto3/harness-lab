@@ -799,3 +799,11 @@ def test_a_model_declared_by_hand_under_a_left_out_name_is_usable_with_a_warning
     warnings = {c["id"]: c["warning"] for c in cards}
     assert warnings["musique"]["catalog_text"] == detail["warning"]["catalog_text"]
     assert "catalog_text" not in warnings["mistral"]
+
+
+def test_both_pages_show_the_notice_in_their_cloud_warning():
+    """T10: the workshop's own dialog (`openCloudWarning`) left it out."""
+    static = Path(config.__file__).parent / "web" / "static"
+    for page, opener in (("app.js", "openCloudWarning"), ("diagnostic.html", "openWarning")):
+        body = (static / page).read_text(encoding="utf-8").split(f"function {opener}(", 1)[1]
+        assert "catalog_text" in body.split("showModal()", 1)[0], page

@@ -55,7 +55,8 @@ ANTHROPIC_VERSION = "2023-06-01"
 # 2026-12-30; neither list gives an output modality): `lyria*` makes music, `*nano-banana*`
 # images, `genie-*` worlds, `gemini-omni-*` video; `gemini-decision-*` answers on the Decisions
 # API only, with no output token; `antigravity-*` is a managed agent on the Interactions API
-# only. `gemini-robotics-*` is left out by the story's choice (its pages say text output).
+# only. `gemini-robotics-*` does answer in text: left out on purpose all the same, a model made
+# to drive robots is of no use here (story T10).
 _OTHER_NAME = re.compile(
     r"embed|whisper|moderat|image|audio|rerank|transcri|speech|realtime|dall-e|sora|imagen|veo"
     r"|(^|[-_/.])(tts|ocr|live)($|[-_/.])|^aqa$"

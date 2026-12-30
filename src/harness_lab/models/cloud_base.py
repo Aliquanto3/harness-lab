@@ -213,9 +213,11 @@ def _no_quota(response: httpx.Response) -> bool:
     return response.headers.get("x-ratelimit-limit-req-minute", "").strip() == "0"
 
 
-# T10: « limit: 0 » in a quota message (Google names each quota of the refusal): the plan has
-# none for this model. Not « limit: 05 », « limit: 0.5 » nor « limit: 1000 ».
-_ZERO_LIMIT = re.compile(r"\blimit:\s*0(?!\d|[.,]\d)", re.IGNORECASE)
+# T10: « limit: 0 » (or 0.0) in a quota message: the plan has none for this model. Not
+# « limit: 05 », « limit: 0.5 » nor « limit: 1000 ». The refusal lists the quotas this very call
+# met, and all of them apply: one at zero is enough, whatever the others. The model its lines
+# name is not compared: for an alias (`gemini-flash-latest`) it is not the one called.
+_ZERO_LIMIT = re.compile(r"\blimit:\s*0(?:[.,]0+)?(?!\d|[.,]\d)", re.IGNORECASE)
 
 
 # Native providers 4/5: OpenAI's codes (`code` or `type`) for an account without credit, on a
@@ -1018,13 +1020,13 @@ class CloudEngine:
                 **said,
             )
         if status == 429 and _ZERO_LIMIT.search(message):
-            # T10: waiting or shortening the context would not help.
+            # T10: waiting or shortening the context would not help. The provider's own text
+            # (« Please retry in 41s ») would say the opposite: kept in `cause` only.
             raise self._error(
                 self._text("zero_limit", provider=provider, model=self.entry.model),
                 cause,
                 local,
                 http_status=status,
-                **said,
             )
         if status == 429:
             retry = response.headers.get("retry-after")

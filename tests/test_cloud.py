@@ -1177,10 +1177,12 @@ def _refusal(message: str) -> dict:
 def test_a_429_with_a_zero_limit_says_the_plan_has_no_access_and_asks_no_wait():
     harness = _refusal(_ZERO_LIMIT_MESSAGE)
 
-    assert harness["message_text"].startswith(
+    # The whole message: the provider's « Please retry in 41s » stays in `cause`.
+    assert harness["message_text"] == (
         "Groq refuse l'appel : votre offre ne donne pas accès au modèle "
         "« openai/gpt-oss-120b » (son quota est nul)."
     )
+    assert "Please retry in 41s" in harness["cause"]
     assert harness["hints_text"] == [msg("models.openai_chat.back_to_local", "fr")]
     assert harness["http_status"] == 429
     assert harness["retry_after_s"] is None and harness["quota_scope"] is None
@@ -1192,6 +1194,8 @@ def test_a_429_with_a_zero_limit_says_the_plan_has_no_access_and_asks_no_wait():
         ("limit: 0", True),
         ("limit:0, model: x", True),
         ("Limit: 0.", True),
+        ("limit: 0.0, model: x", True),
+        ("limit: 0.05 per minute", False),
         ("limit: 0.5 per minute", False),
         ("limit: 0,5 per minute", False),
         ("limit: 05 per minute", False),
