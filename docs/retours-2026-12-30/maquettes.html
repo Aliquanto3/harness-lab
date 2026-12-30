@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maquettes HarnessLab, lot T</title>
+<meta name="claude:search" content="Maquettes cliquables de quatre écrans de HarnessLab : panneau des briques en couleur avec son tiroir, menu des modèles avec logos, fiches de référence RAG, colonnes MCP qui se remplissent pas à pas. Thème clair ou sombre.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Sora:wght@600&family=JetBrains+Mono&display=swap">
+<style>
+:root{color-scheme:light dark;--pri:light-dark(#1D5BC2,#8DB0F7);--pris:light-dark(#E1EAFA,#1A2742);--ctx:light-dark(#1F8155,#8CC7A0);--ctxs:light-dark(#E2F1E8,#15291D);--har:light-dark(#B83A75,#E58FB8);--hars:light-dark(#FAE8F0,#33192A);--net:light-dark(#E0B74A,#E3C26B);--nets:light-dark(#FBF1D6,#3A3112);--ink:light-dark(#121821,#E8ECF2);--soft:light-dark(#4F5A68,#A3ADBA);--line:light-dark(#CED5DF,#333B46);--line2:light-dark(#808A97,#67717E);--bg:light-dark(#F6F8FB,#0F1318);--up:light-dark(#FFFFFF,#161B22);--on:light-dark(#FFFFFF,#0A1733);--red:light-dark(#A82A20,#F29C94)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Atkinson Hyperlegible',system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4,button,.lab{font-family:Sora,system-ui,sans-serif;font-weight:600}
+h1{font-size:28px;line-height:1.1;margin:0}h2{font-size:22px;margin:0;line-height:1.2}h3{font-size:16px;margin:0}h4{font-size:14px;margin:0}
+p{margin:0;max-width:70ch}ul{margin:0;padding-left:20px}.soft{color:var(--soft)}.sm{font-size:14px}
+header,main{max-width:1240px;margin:auto;padding:16px}
+nav{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line2);max-width:1240px;margin:auto;padding:0 16px}
+nav a{flex:none;padding:12px 14px;color:var(--soft);text-decoration:none;font:600 14px Sora,sans-serif;border-radius:12px 12px 0 0}
+nav a[aria-current]{background:var(--ink);color:var(--bg)}
+button{font-size:14px;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line2);background:var(--up);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--pris);border-color:var(--pri);box-shadow:inset 0 0 0 1px var(--pri)}
+button[aria-disabled=true]{border-style:dashed;color:var(--soft)}button.p{background:var(--ink);color:var(--bg)}
+:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.gap{margin-top:16px}
+.box{background:var(--up);border:1px solid var(--line2);border-radius:22px;overflow:clip}
+.why{border-left:0;background:var(--nets);border-radius:12px;padding:10px 14px;margin-top:14px;max-width:none}
+section[hidden],[hidden]{display:none!important}
+.prompt{--d:var(--pri);--s:var(--pris)}.context{--d:var(--ctx);--s:var(--ctxs)}.harness{--d:var(--har);--s:var(--hars)}
+/* harnais */
+.har{display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;align-items:start;margin-top:16px}
+.panel{padding:14px}.leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;margin:8px 0}.leg i{display:inline-block;width:14px;height:14px;border-radius:4px;background:var(--d);vertical-align:-2px;margin-right:5px}
+.grp{font-size:13px;color:var(--soft);margin:12px 0 4px}
+.br{display:flex;gap:10px;align-items:center;min-height:44px;padding:0 10px;margin-top:5px;border-radius:10px;border:1px solid var(--line2);border-left:6px solid var(--line2);background:var(--up);transition:box-shadow .15s}
+.br button{all:unset;flex:1;cursor:pointer;font:700 15px 'Atkinson Hyperlegible';padding:9px 0}
+.br button:focus-visible{outline:3px solid var(--pri)}
+.v-a .br,.v-b .br{border-color:var(--d)}.v-b .br{background:color-mix(in srgb,var(--s) 45%,var(--up))}
+.v-0 .br:not(.on){background:light-dark(#ECF0F5,#1E242C);color:var(--soft)}.v-0 .br.on{border-left-color:var(--d)}.v-0 .harness.on{background:light-dark(#ECF0F5,#1E242C)}
+.br.on{background:var(--s)}.v-0 .br.on{background:var(--s)}.v-0 .br.harness.on{background:light-dark(#ECF0F5,#1E242C)}
+.v-a .br:hover,.v-b .br:hover,.v-a .br.open,.v-b .br.open{box-shadow:0 0 0 3px var(--d)}
+.sw{appearance:none;flex:none;width:38px;height:22px;margin:0;border-radius:99px;border:2px solid var(--soft);background:var(--up);position:relative;cursor:pointer}
+.sw::after{content:"";position:absolute;width:12px;height:12px;border-radius:50%;background:var(--soft);top:3px;left:4px;transition:left .15s}
+.sw:checked{background:var(--d,var(--ink));border-color:var(--d,var(--ink))}.sw:checked::after{left:19px;background:var(--on)}
+.dr{max-width:520px}.dh{display:flex;gap:8px;align-items:center;padding:12px 14px;background:var(--d);color:var(--on)}
+.dh h3{flex:1;font-size:19px}.dh small{display:block;font:14px 'Atkinson Hyperlegible'}.dh button{min-width:44px;padding:0;background:transparent;color:inherit;border-color:currentColor}
+.dh .sw{border-color:var(--on);background:transparent}.dh .sw::after{background:var(--on)}.dh .sw:checked{background:var(--on)}.dh .sw:checked::after{background:var(--d)}
+.dh label{display:flex;gap:6px;align-items:center;font:600 13px Sora,sans-serif;min-height:44px;cursor:pointer}
+.db{padding:16px;display:grid;gap:14px}.db h4{color:var(--d);font-size:15px;margin-bottom:3px}.lead{font-size:18px;line-height:1.4}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two>div{background:var(--s);border-radius:12px;padding:10px 12px;font-size:15px}
+.opt{display:flex;gap:10px;align-items:center;min-height:40px}.opt span:nth-child(2){flex:1}
+.net{font:600 12px Sora,sans-serif;background:var(--net);color:#121821;border:1px dashed #121821;border-radius:99px;padding:2px 9px}
+.off{background:light-dark(#ECF0F5,#1E242C);border-radius:10px;padding:8px 12px;font-size:15px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+textarea{width:100%;font:16px/1.45 'Atkinson Hyperlegible';padding:10px;border-radius:12px;border:1px solid var(--line2);background:var(--bg);color:var(--ink)}
+details summary{cursor:pointer;font:600 14px Sora,sans-serif;min-height:32px}
+/* modèles */
+.menu{max-width:620px;padding:8px;margin-top:16px}.menu input{width:100%;font:16px 'Atkinson Hyperlegible';min-height:44px;border-radius:12px;border:1px solid var(--line2);padding:0 12px;background:var(--bg);color:var(--ink)}
+.mg{display:flex;gap:8px;align-items:center;font:600 14px Sora,sans-serif;padding:12px 8px 4px}.mg svg{width:18px;height:18px}
+.m{all:unset;box-sizing:border-box;display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;min-height:50px;padding:4px 8px;border-radius:10px;cursor:pointer}
+.m:hover,.m:focus-visible{background:var(--pris)}.m[aria-disabled=true]{color:var(--soft);cursor:default}.m .lo{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;background:#fff;border:1px solid var(--line2);color:#121821;font:600 14px Sora,sans-serif}
+.m small{display:block;color:var(--soft);font-size:14px}.m .st{font:600 13px Sora,sans-serif;color:var(--ctx)}
+.bar{background:light-dark(#121821,#1A2742);color:#fff;padding:12px 16px;border-radius:16px;margin-top:12px;max-width:620px}
+.prog{height:6px;border-radius:9px;background:#ffffff40;margin-top:8px;overflow:hidden}.prog i{display:block;height:100%;width:0;background:#8DB0F7}
+/* référence */
+.fam{margin-top:20px}.fam h3{display:flex;gap:8px;align-items:center}.fam h3 b{display:grid;place-items:center;min-width:28px;height:28px;border-radius:8px;background:var(--d);color:var(--on);font:600 14px Sora}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:10px;margin-top:8px}
+.c{all:unset;box-sizing:border-box;display:flex;flex-direction:column;align-items:flex-start;cursor:pointer;background:var(--up);border:1px solid var(--line2);border-top:5px solid var(--d);border-radius:14px;padding:12px}
+.c:hover{box-shadow:0 0 0 3px var(--d)}.c:focus-visible{outline:3px solid var(--pri);outline-offset:2px}.c b{display:block;font:600 15px Sora,sans-serif}.c small{color:var(--soft);font-size:14px;line-height:1.35;display:block;margin-top:3px}
+.first{font:600 12px Sora,sans-serif;background:var(--nets);border-radius:99px;padding:2px 9px;display:inline-block;margin-top:6px}
+.a1{--d:var(--pri);--s:var(--pris)}.a2{--d:light-dark(#8F6300,#E3C26B);--s:var(--nets)}.a3{--d:var(--ctx);--s:var(--ctxs)}
+dialog{border:1px solid var(--line2);border-radius:22px;padding:0;background:var(--up);color:var(--ink);width:min(880px,calc(100vw - 24px));max-height:92vh}dialog::backdrop{background:#000a}
+dialog .dh{position:sticky;top:0}.sheet{padding:18px;display:grid;gap:16px}.sheet h4{color:var(--d);font-size:15px;margin-bottom:3px}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.three div{background:var(--s);border-radius:12px;padding:10px 12px;font-size:15px}.three b{display:block;font:600 13px Sora,sans-serif}
+.ax{display:grid;grid-template-columns:170px 76px minmax(0,1fr);gap:4px 12px;padding:8px 0;border-top:1px solid var(--line)}.lv{font:600 13px Sora,sans-serif}.lv.h{color:var(--red)}
+/* mcp */
+.mcp{display:grid;grid-template-columns:1fr 1.15fr;gap:16px;margin-top:16px}.pane{padding:16px}.st-l{list-style:none;padding:0;margin:12px 0 0}.st-l li{padding:9px 12px;border-radius:10px;margin-top:4px;opacity:.4;font-size:15px}
+.st-l li.seen{opacity:1}.st-l li.cur{background:var(--pris);box-shadow:inset 0 0 0 2px var(--pri)}.st-l code{font:14px 'JetBrains Mono',monospace}
+.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}.col{border:1px solid var(--line2);border-radius:14px;padding:12px;min-height:260px;display:flex;flex-direction:column;gap:8px}
+.col.wait{border-style:dashed;border-color:var(--line)}.col.ask{border-color:var(--pri);box-shadow:0 0 0 2px var(--pri)}.q{margin:auto;font:600 84px/1 Sora,sans-serif;color:var(--pri)}.col.ask p{text-align:center;font-size:14px}
+.it{border:1px solid var(--line2);border-radius:10px;padding:7px 10px;font:14px 'JetBrains Mono',monospace;overflow-wrap:anywhere}
+@media(max-width:800px){.har,.mcp{grid-template-columns:1fr}.three,.two{grid-template-columns:1fr}.ax{grid-template-columns:1fr auto}.ax p{grid-column:1/-1}}
+@media(max-width:480px){.cols{grid-template-columns:1fr}.col{min-height:130px}.dh small{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header><h1>HarnessLab, lot T : quatre écrans à valider</h1><p class="soft gap">Tout se clique. Les textes et les modèles sont des exemples.</p></header>
+<nav aria-label="Écrans"><a href="#harnais">Briques et tiroir</a><a href="#modeles">Menu des modèles</a><a href="#reference">Référence RAG</a><a href="#mcp">Colonnes MCP</a></nav>
+<main>
+<section id="s-harnais"><h2>Des briques en couleur, allumées ou non</h2>
+<div class="row gap" role="group" aria-label="Variante"><button data-v="a">A. Contour en couleur (conseillé)</button><button data-v="b">B. Contour et fond pâle</button><button data-v="0">Aujourd'hui</button></div>
+<p class="why" id="vwhy"></p>
+<div class="har"><div class="box panel" id="panel"></div><div class="box dr" id="drawer"></div></div></section>
+
+<section id="s-modeles" hidden><h2>Un clic sur un modèle le charge</h2>
+<p class="why">Au clavier, les flèches parcourent la liste et Entrée choisit : rien ne se charge en passant. Un modèle cloud ouvre toujours son avertissement avant le premier envoi.</p>
+<div class="box menu"><input id="mf" aria-label="Filtrer les modèles" placeholder="Filtrer : gemma, mistral…"><div id="ml"></div></div><div class="bar" id="mb" role="status">Modèle actif : Qwen 3.5 2B</div></section>
+
+<section id="s-reference" hidden><h2>Référence : dire à quoi sert chaque élément</h2>
+<p class="soft gap">Une couleur par famille, une phrase par fiche. Ouvrez une fiche : les flèches passent à la suivante.</p><div id="fams"></div></section>
+
+<section id="s-mcp" hidden><h2>Les colonnes se remplissent au fil des échanges</h2>
+<div class="row gap"><button id="mp">◀ Étape précédente</button><button id="mn" class="p">Étape suivante ▶</button><button id="msrv" aria-pressed="false">Serveur sans prompt</button></div>
+<div class="mcp"><div class="box pane"><h3>2. Les échanges</h3><ol class="st-l" id="steps"></ol></div><div class="box pane"><h3>3. Ce que le harnais voit</h3><p class="sm gap" id="mnow" aria-live="polite"></p><div class="cols" id="cols"></div></div></div></section>
+</main>
+<dialog id="dlg" aria-label="Fiche"></dialog>
+<script>{
+const $=i=>document.getElementById(i);
+/* ---- onglets ---- */
+const tabs=['harnais','modeles','reference','mcp'];
+const go=()=>{const h=location.hash.slice(1),n=tabs.includes(h)?h:'harnais';tabs.forEach(t=>$('s-'+t).hidden=t!==n);document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+n?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'))};
+addEventListener('hashchange',go);
+/* ---- briques ---- */
+const B=[['sys','Prompt système','prompt',1,0,'Les consignes placées avant la conversation.'],['mc','Mémoire courte','context',0,0,'Renvoie au modèle les échanges précédents.'],['mg','Mémoire globale','context',0,0,'Garde des faits d\'une conversation à l\'autre.'],['rag','RAG','context',1,0,'Cherche des extraits dans vos documents avant de répondre.'],['sk','Skills','context',0,0,'Des modes d\'emploi chargés à la demande.'],['co','Compression','context',0,0,'Raccourcit le contexte avant l\'envoi.'],['re','Raisonnement','harness',0,1,'Laisse le modèle réfléchir avant de répondre.'],['ou','Outils','harness',0,1,'Le modèle demande une action, le harnais l\'exécute.'],['mcp','MCP','harness',1,1,'Branche des outils externes par un protocole commun.'],['ho','Hooks','harness',0,1,'Des règles que le harnais applique à coup sûr.'],['ga','Garde-fous','harness',0,1,'Contrôlent ce qui entre et ce qui sort.'],['sa','Sous-agent','harness',0,1,'Confie une tâche à un second modèle.']].map(([id,n,d,on,g,s])=>({id,n,d,on:!!on,g,s}));
+const D={prompt:'Prompt engineering',context:'Context engineering',harness:'Harness engineering'};
+let v='a',cur=3,draft='Tu es un assistant de formation. Réponds en français, en phrases courtes.',saved=draft,mem=['Je préfère les exemples concrets.','Je travaille à Lyon.'];
+const W={a:'Contour dans la couleur de la légende, fond blanc si la brique est éteinte, fond teinté si elle est allumée. Au survol, contour épais. L\'état se lit sans la couleur, grâce à l\'interrupteur et au fond.',b:'Le fond est déjà un peu teinté quand la brique est éteinte. Plus de couleur, mais allumé et éteint se distinguent moins, surtout au vidéoprojecteur.',0:'Une brique éteinte est grise. Une brique « harness engineering » allumée a presque le même gris : essayez MCP.'};
+const sw=(b,l)=>`<input type="checkbox" role="switch" class="sw" data-t="${b.id}" aria-label="${l||b.n}" ${b.on?'checked':''}>`;
+const h=(t,x)=>`<div><h4>${t}</h4>${x}</div>`;
+const two=(g,c)=>`<div class="two"><div><b>Gain.</b> ${g}</div><div><b>Coût.</b> ${c}</div></div>`;
+const opts=(b,l)=>(b.on?'':`<div class="off"><span>Brique éteinte : ces réglages sont en attente.</span><button data-on="${b.id}">Activer ${b.n}</button></div>`)+`<div>${l.map(([n,on,net])=>`<label class="opt"><input type="checkbox" role="switch" class="sw" ${on?'checked':''} ${b.on?'':'aria-disabled="true"'}><span>${n}</span>${net?'<span class="net">RÉSEAU</span>':''}</label>`).join('')}</div>`;
+const body=b=>({
+sys:()=>`<div><h4><label for="sp">Texte du prompt système</label></h4><textarea id="sp" rows="6"></textarea><p class="sm soft" id="sps" role="status"></p><div class="row"><button class="p" data-sp="s">Enregistrer</button><button data-sp="r">Rétablir le texte par défaut</button></div></div>`+h('Comment ça marche','<p>Le harnais place cette consigne avant la conversation. Le modèle la relit <b>à chaque appel</b>.</p>')+h('À essayer','<p>Changez le ton, puis renvoyez le même message.</p>'),
+mg:()=>h('Ce que le modèle retiendra',mem.map((m,i)=>`<div class="gap"><textarea id="m${i}" rows="2" aria-label="Entrée ${i+1}">${m}</textarea><div class="row"><button>Enregistrer</button><button data-md="${i}">Supprimer</button></div></div>`).join('')||'<p>Aucune entrée.</p>')+h('Quand cela prend effet','<p>Une entrée ajoutée sert <b>à la prochaine conversation</b>. Une suppression s\'applique aussitôt.</p>'),
+rag:()=>h('En bref','<p>Ce n\'est pas le modèle qui sait : <b>c\'est le harnais qui cherche</b>. À chaque tour, il place les passages les plus proches juste avant votre question.</p>')+two('le modèle répond à partir de documents qu\'il n\'a jamais vus.','les extraits occupent le contexte à chaque tour, et un second modèle est en mémoire.')+opts(b,[['Reranking',0]])+h('Comment ça marche','<ul><li><b>Transformer</b> la question en vecteur.</li><li><b>Comparer</b> ce vecteur à ceux des extraits.</li><li><b>Placer</b> les meilleurs extraits dans le message.</li></ul>')+h('Limite','<p>« Et à Lyon ? » cherche sans le contexte des tours précédents, et trouve souvent mal.</p>')+'<details><summary>Pour aller plus loin : le reranking</summary><p>Un second modèle relit la question avec chaque extrait et les note de 0 à 1.</p></details><details><summary>Pour aller plus loin : RAG ou recherche agentique</summary><p>Le RAG décide à votre place ce que le modèle lit. La recherche agentique le laisse chercher avec un outil.</p></details><a href="#reference">Ouvrir l\'atelier RAG</a>',
+mc:()=>opts(b,[['Retirer automatiquement les anciens résultats d\'outils à 60 %',0]])+h('En bref','<p>Sans mémoire, le modèle ne voit que votre <b>dernier message</b>.</p>')+two('la conversation se suit.','le contexte grossit à chaque tour.'),
+ou:()=>opts(b,[['Heure et date',1],['Calculatrice',1],['Lecture de fichier',1],['Recherche dans les documents',0],['Jours fériés',0,1],['Résumé Wikipédia',0,1]])+h('En bref','<p>Le modèle <b>demande</b>, le harnais <b>exécute</b>.</p>'),
+mcp:()=>opts(b,[['Glossaire HarnessLab',1],['data.gouv.fr',0,1],['Microsoft Learn',0,1]])+h('En bref','<p>Un serveur annonce ce qu\'il sait faire, et le harnais s\'en sert.</p>')
+}[b.id]||(()=>h('En bref',`<p>${b.s}</p>`)))();
+const note=()=>{const e=$('sps');if(e)e.textContent=draft===saved?'Enregistré. Prend effet au prochain message.':'Modification non enregistrée, gardée si vous changez de brique.'};
+const panel=()=>{const p=$('panel');p.className='box panel v-'+v;p.innerHTML='<h3>Panneau des briques</h3><div class="leg">'+Object.entries(D).map(([k,n])=>`<span class="${k}"><i></i>${n}</span>`).join('')+'</div>'+[0,1].map(g=>`<p class="grp lab">${['Ce que le modèle lit','Ce que le harnais fait'][g]}</p>`+B.map((b,i)=>b.g!==g?'':`<div class="br ${b.d} ${b.on?'on':''} ${i===cur?'open':''}">${sw(b)}<button data-o="${i}" title="${b.s}">${b.n}</button></div>`).join('')).join('');
+document.querySelectorAll('[data-v]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===v));$('vwhy').textContent=W[v]};
+const drawer=()=>{const b=B[cur];$('drawer').className='box dr '+b.d;$('drawer').innerHTML=`<div class="dh"><button data-m="-1" aria-label="Brique précédente" ${cur?'':'aria-disabled="true"'}>◀</button><button data-m="1" aria-label="Brique suivante" ${cur<B.length-1?'':'aria-disabled="true"'}>▶</button><h3>${b.n}<small>${D[b.d]}</small></h3><label>${sw(b,'Activer '+b.n)}<span>${b.on?'Active':'Éteinte'}</span></label></div><div class="db"><p class="lead">${b.s}</p>${body(b)}</div>`;if($('sp')){$('sp').value=draft;note()}};
+const both=()=>{panel();drawer()};
+$('s-harnais').addEventListener('click',e=>{const q=s=>e.target.closest(s)?.dataset;let x;
+if(x=q('[data-v]')){v=x.v;panel()}else if(x=q('[data-o]')){cur=+x.o;both()}else if(x=q('[data-m]')){const n=cur+ +x.m;if(B[n]){cur=n;both();document.querySelector(`[data-m="${x.m}"]`).focus()}}
+else if(x=q('[data-t],[data-on]')){const id=x.t||x.on,b=B.find(b=>b.id===id),w=e.target.closest('#panel')?'#panel':'#drawer';b.on=!b.on;both();document.querySelector(`${w} [data-t=${id}]`)?.focus()}
+else if(x=q('[data-sp]')){draft=x.sp==='r'?'Tu es un assistant de formation. Réponds en français, en phrases courtes.':draft;$('sp').value=draft;saved=draft;note()}
+else if(x=q('[data-md]')){mem.splice(+x.md,1);drawer()}else if(e.target.matches('[aria-disabled]'))e.preventDefault()});
+$('s-harnais').addEventListener('input',e=>{if(e.target.id==='sp'){draft=e.target.value;note()}});
+/* ---- modèles ---- */
+const pc='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',gl='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>';
+const M=[['Qwen 3.5 2B','Q','Fichier · 1,6 Go',0],['Granite 4.2 3B','I','Ollama · 2,1 Go',0],['Gemma 3 1B','G','Fichier · 0,8 Go',0],['Gemini 3.5 Flash-Lite','G','Google AI Studio',1],['Mistral Small','M','Mistral',1],['Claude Haiku 5.5','C','Anthropic',2]];let act=0,tm=0;
+const models=()=>{const f=$('mf').value.toLowerCase();$('ml').innerHTML=[['Sur ce poste',pc,0],['Réseau : le texte sort du poste',gl,1],['À configurer : clé API manquante',gl,2]].map(([t,ic,k])=>{const l=M.map((m,i)=>[m,i]).filter(([m])=>m[3]===k&&m[0].toLowerCase().includes(f));return l.length?`<div class="mg">${ic}${t}</div>`+l.map(([m,i])=>`<button class="m" data-i="${i}" ><span class="lo" aria-hidden="true">${m[1]}</span><span>${m[0]}<small>${m[2]}</small></span><span class="st">${i===act?'Actif':k===2?'Ajouter la clé':''}</span></button>`).join(''):''}).join('')||'<p class="soft" style="padding:12px">Aucun modèle ne correspond.</p>'};
+$('mf').addEventListener('input',models);
+$('s-modeles').addEventListener('keydown',e=>{if(!/^Arrow(Up|Down)$/.test(e.key))return;e.preventDefault();const l=[$('mf'),...document.querySelectorAll('.m')],n=l[l.indexOf(document.activeElement)+(e.key==='ArrowDown'?1:-1)];n?.focus()});
+$('ml').addEventListener('click',e=>{const b=e.target.closest('.m');if(!b)return;const i=+b.dataset.i,m=M[i];clearInterval(tm);if(m[3]===2){$('mb').textContent='Ici s'ouvre la page Modèles, à la saisie de cette clé.';return}if(m[3]===1){$('mb').textContent=`${m[0]} : ici s'ouvre l'avertissement cloud actuel, avec « Utiliser ce modèle ».`;return}if(i===act)return;let p=0;$('mb').innerHTML=`Chargement de ${m[0]}…<div class="prog"><i></i></div>`;tm=setInterval(()=>{p+=10;$('mb').querySelector('i').style.width=p+'%';if(p>=100){clearInterval(tm);act=i;$('mb').textContent='Modèle actif : '+m[0];models()}},120)});
+/* ---- référence ---- */
+const F=[['Architectures','A','a1',[['RAG dense','Cherche par le sens, puis répond.',1],['RAG hybride','Combine le sens et les mots exacts.',1],['CAG','Précharge tout le corpus dans le cache du modèle.'],['GraphRAG simplifié','Relie les personnes, les lieux et les faits.']]],['Préparer les documents','1','a2',[['Par paragraphes','Coupe le texte là où l\'auteur a coupé.'],['Parent-enfant','Cherche petit, donne à lire plus grand.'],['FAISS','Range les vecteurs pour les retrouver vite.']]],['Comprendre la question','2','a3',[['Réécriture de la question','Reformule avant de chercher.'],['Document hypothétique','Invente une réponse, puis cherche ce qui lui ressemble.'],['Décomposition','Coupe une question en plusieurs.']]]];
+const S=F.flatMap(f=>f[3].map(c=>({f,c})));
+{let k=0;$('fams').innerHTML=F.map(f=>`<div class="fam ${f[2]}"><h3><b>${f[1]}</b>${f[0]} <span class="soft sm">${f[3].length} fiches</span></h3><div class="cards">${f[3].map(c=>`<button class="c" data-s="${k++}"><b>${c[0]}</b><small>${c[1]}</small>${c[2]?'<span class="first">À lire en premier</span>':''}</button>`).join('')}</div></div>`).join('')}
+let si=0;const sheet=i=>{si=i;const {f,c}=S[i],arch=f[1]==='A';$('dlg').className=f[2];$('dlg').innerHTML=`<div class="dh"><button data-n="-1" aria-label="Fiche précédente" ${i?'':'aria-disabled="true"'}>◀</button><button data-n="1" aria-label="Fiche suivante" ${i<S.length-1?'':'aria-disabled="true"'}>▶</button><h3>${c[0]}<small>${f[0]} · fiche ${i+1} sur ${S.length}</small></h3><button data-x aria-label="Fermer">✕</button></div><div class="sheet"><p class="lead">${c[1]}</p><div class="two"><div><b>À utiliser</b> sur un corpus petit et stable, interrogé souvent.</div><div><b>À éviter</b> quand les documents changent chaque jour.</div></div><div><h4>Ce que ça coûte</h4><div class="three"><div><b>Construire</b>précharger le corpus</div><div><b>Mettre à jour</b>tout recharger</div><div><b>Interroger</b>la question seule</div></div></div><div><h4>Ce que dit la littérature</h4><p>Difficile à battre sur un petit corpus avec un modèle fort.</p><p class="sm soft">Sources : quatre liens. Pas encore mesuré par notre banc.</p></div>${arch?`<details open><summary>Conformité : 2 points élevés</summary><p class="sm soft">Grille pédagogique, pas un avis juridique.</p>${[['Effacement','élevé','Retirer un texte oblige à tout recharger.'],['Droits d\'accès','élevé','Un seul cache pour tous les profils.'],['Copies créées','moyen','Le cache contient une copie du corpus.'],['Localisation','faible','Tout reste sur le poste.']].map(a=>`<div class="ax"><b>${a[0]}</b><span class="lv ${a[1]==='élevé'?'h':''}">${a[1]}</span><p class="sm">${a[2]}</p></div>`).join('')}</details>`:''}</div>`;if(!$('dlg').open)$('dlg').showModal();$('dlg').scrollTop=0};
+$('fams').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b)sheet(+b.dataset.s)});
+const mv=n=>{if(S[si+n]){sheet(si+n);$('dlg').querySelector(`[data-n="${n}"]`).focus()}};
+$('dlg').addEventListener('click',e=>{if(e.target===$('dlg')||e.target.closest('[data-x]'))$('dlg').close();const n=e.target.closest('[data-n]');if(n)mv(+n.dataset.n)});
+$('dlg').addEventListener('keydown',e=>{if(e.key==='ArrowLeft')mv(-1);if(e.key==='ArrowRight')mv(1)});
+/* ---- mcp ---- */
+const st=[['initialize','Le harnais se présente et demande ce que le serveur propose.'],['réponse','Le serveur annonce ses capacités.'],['tools/list','Le harnais demande la liste des outils.'],['réponse','Le serveur décrit ses outils.'],['resources/list','Le harnais demande la liste des ressources.'],['réponse','Le serveur décrit ses ressources.'],['prompts/list','Le harnais demande la liste des prompts.'],['réponse','Le serveur répond sur ses prompts.']];
+const C=[['Outils',2,['chercher_terme','lister_termes','definir']],['Ressources',4,['glossaire://termes']],['Prompts',6,['expliquer_un_terme']]];let k=2,nop=false;
+const mcp=()=>{$('steps').innerHTML=st.map((s,i)=>`<li class="${i<=k?'seen':''} ${i===k?'cur':''}"><code>${i%2?'◀ ':'▶ '}${s[0]}</code><br>${s[1]}</li>`).join('');$('mnow').innerHTML='<b>À cette étape.</b> '+st[k][1];$('cols').innerHTML=C.map(([n,a,l])=>{const none=nop&&n==='Prompts';if(k<a)return `<div class="col wait"><h4>${n}</h4><p class="sm soft">Pas encore demandé.</p></div>`;if(k===a)return `<div class="col ask"><h4>${n}</h4><span class="q" aria-hidden="true">?</span><p>Demande envoyée, réponse attendue.</p></div>`;return `<div class="col"><h4>${n}${none?'':' · '+l.length}</h4>${none?'<p class="sm">Aucun : ce serveur a répondu qu\'il n\'a pas de prompt.</p>':l.map(x=>`<div class="it">${x}</div>`).join('')}</div>`}).join('');$('mp').setAttribute('aria-disabled',k===0);$('mn').setAttribute('aria-disabled',k===st.length-1);$('msrv').setAttribute('aria-pressed',nop)};
+$('mp').addEventListener('click',()=>{if(k){k--;mcp()}});$('mn').addEventListener('click',()=>{if(k<st.length-1){k++;mcp()}});$('msrv').addEventListener('click',()=>{nop=!nop;mcp()});
+go();both();models();mcp();
+}</script></body></html>
