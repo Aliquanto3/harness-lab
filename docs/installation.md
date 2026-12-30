@@ -355,7 +355,7 @@ des modèles de l'Atelier Harnais (page `/`) : la recherche liste les fichiers t
 tester, et le fichier que vous choisissez est testé à ce moment-là. Si aucun modèle n'est
 trouvé, la page Modèles propose de saisir le chemin d'un fichier `.gguf` à la main
 (partage, clé USB, cache Hugging Face, LM Studio). Avec plusieurs modèles utilisables,
-cliquez sur « Choisir ce modèle » en face de celui que vous voulez, puis ouvrez l'Atelier
+cliquez sur la carte de celui que vous voulez, puis sur « Choisir ce modèle », puis ouvrez l'Atelier
 Harnais par le lien « Harnais » de la barre de navigation. Pour la suite (l'interface, les
 scénarios, les ateliers), voir le [guide d'utilisation](guide.md).
 
@@ -393,7 +393,7 @@ sur `uv.lock` et garde les extras sans les mettre à jour. Pour eux, lancez d'ab
 
 ## Extras optionnels
 
-Quatre briques ou ateliers demandent des dépendances supplémentaires. L'installeur en une commande
+Certaines briques et certains ateliers demandent des dépendances supplémentaires. L'installeur en une commande
 les ajoute toutes, sauf en version légère ; `uv run harness-lab` seul ne les installe pas. Les
 commandes ci-dessous valent pour une installation à la main (l'installeur garde son environnement
 dans le dossier de données : relancez-le plutôt). Ajoutez-les depuis le dossier de HarnessLab, HarnessLab arrêté, puis
@@ -459,6 +459,6 @@ restent sur le poste ; s'il est déjà chargé, il sert jusqu'à sa libération.
 deux solutions : remettre le jeton, ou utiliser NeuralTrust, qui n'en demande pas. Tant que vous n'avez
 fait ni l'un ni l'autre, et si NeuralTrust n'est pas téléchargé, les injections ne sont pas contrôlées.
 
-Si NeuralTrust servait déjà, installer Prompt Guard 2 ne le remplace pas : « Rendre actif », dans
+Si NeuralTrust servait déjà, installer Prompt Guard 2 ne le remplace pas : « Rendre actif » puis « Confirmer », dans
 Autres modèles, change de modèle, dans les deux sens. Un poste qui avait déjà Prompt Guard 2 le garde
 actif après la mise à jour.

@@ -978,7 +978,7 @@ sheets:
         url: "https://arxiv.org/html/2407.07871v1"
   vector_store.faiss:
     purpose_text: "Die Vektoren in einem FAISS-Index ablegen, der Vektorsuch-Bibliothek von Meta, mit exaktem Skalarprodukt auf normalisierten Vektoren (also dem Kosinus), auf die Festplatte geschrieben und wieder gelesen."
-    when_text: "Einsetzen, um zu sehen, was eine spezialisierte Bibliothek bringt, oder um Speicher und Latenz zu vergleichen. Vermeiden ohne das Extra « rag-alt »: FAISS ist nicht standardmäßig installiert, der Schritt nennt den auszuführenden Befehl."
+    when_text: "Einsetzen, um zu sehen, was eine spezialisierte Bibliothek bringt, oder um Speicher und Latenz zu vergleichen. Vermeiden ohne das Extra « rag-alt »: FAISS ist nicht standardmäßig installiert, der Schritt bietet dann « Installieren » an."
     cost_text: "Eine Abhängigkeit mehr, einmal importiert und im Speicher gehalten (HarnessLab kündigt die Kosten an); eine Indexdatei, die bei der Indexierung geschrieben wird. Der Index ist hier exakt: FAISS kann auch näherungsweise suchen, schneller und weniger genau, was die Werkstatt nicht tut."
     literature_text: "Die Rahmung stellt fest, dass die Vektordatenbank vor allem Latenz, Speicher und Kosten ändert, kaum die Qualität: teilweise gestützt. Die zitierten Studien messen näherungsweise Indizes, nicht den exakten Index der Werkstatt: Ihre Recall-Verluste finden sich hier nicht."
     bench_text: ""
@@ -991,7 +991,7 @@ sheets:
         url: "https://arxiv.org/html/2407.07871v1"
   vector_store.lancedb:
     purpose_text: "Die Vektoren in einer LanceDB-Tabelle ablegen, einer eingebetteten Vektordatenbank, auf der Festplatte angelegt und mit der Kosinus-Distanz abgefragt."
-    when_text: "Einsetzen, um eine vollständige Vektordatenbank (Tabelle, Spalten) statt einer bloßen Bibliothek zu sehen. Vermeiden ohne das Extra « rag-alt »: LanceDB ist nicht standardmäßig installiert, der Schritt nennt den auszuführenden Befehl."
+    when_text: "Einsetzen, um eine vollständige Vektordatenbank (Tabelle, Spalten) statt einer bloßen Bibliothek zu sehen. Vermeiden ohne das Extra « rag-alt »: LanceDB ist nicht standardmäßig installiert, der Schritt bietet dann « Installieren » an."
     cost_text: "Eine Abhängigkeit mehr, einmal importiert und im Speicher gehalten (HarnessLab kündigt die Kosten an); ein Tabellenordner, der bei der Indexierung geschrieben wird. Die Suche bleibt hier exakt: Es wird kein näherungsweiser Index gebaut."
     literature_text: "Die Rahmung stellt fest, dass die Vektordatenbank vor allem Latenz, Speicher und Kosten ändert, kaum die Qualität: teilweise gestützt. Die zitierten Studien betreffen näherungsweise Indizes (ANN-Recall, Filterung, Löschungen); hier ist die Suche exakt und die Reihenfolge dieselbe wie bei den anderen Optionen, bis auf Punktgleichstände und Rundungen."
     bench_text: ""

@@ -22,7 +22,7 @@ en réinjecte les résultats, jusqu'à la réponse. HarnessLab montre cette bouc
   tokens), ce que fait le harnais pas à pas, et où tourne chaque pièce (sur le poste ou non).
   Une **carte du harnais** range les briques dans les sept sous-systèmes d'un harnais ; la barre du bas montre le cache
   du dernier appel (lu, écrit, non mis en cache) et le bouton « Dépense », en haut, le coût de la séance.
-- **Trois ateliers pour regarder à l'intérieur** : l'Atelier LLM (texte, tokens, vecteurs,
+- **Trois ateliers pour regarder à l'intérieur** : l'Atelier LLM (texte, tokens, couches,
   probabilités, token tiré), l'Atelier RAG (cinq onglets : Découvrir, Construire,
   Comparer les exécutions, Évaluer, Référence ; du RAG classique aux architectures sans index, à
   PageIndex, RAPTOR, GraphRAG ou au LLM wiki, avec coûts et fiches de
@@ -49,7 +49,7 @@ Depuis un clone ou un zip décompressé, double-cliquez plutôt sur `install.bat
 
 Au premier lancement, la page Modèles (adresse `/diagnostic`) s'ouvre sans scanner tout le poste : seuls le
 dossier des modèles, les chemins explicites et Ollama sont lus. Si plusieurs modèles sont
-trouvés, cliquez sur « Choisir ce modèle » en face de Qwen3.5-2B, puis sur le lien « Harnais ».
+trouvés, cliquez sur la carte Qwen3.5-2B, puis sur « Choisir ce modèle » et sur le lien « Harnais ».
 Pour y ajouter des modèles déjà téléchargés ailleurs (cache Hugging Face, LM Studio), choisissez
 « Ajouter d'autres modèles… », en bas du menu des modèles de l'Atelier Harnais.
 
@@ -79,8 +79,8 @@ arrête HarnessLab. Mise à jour : `git pull` (ou un nouveau zip), puis [relance
 ## Utiliser un modèle cloud (clé API)
 
 Facultatif : le modèle local suffit pour toute la formation. Préréglages : Groq, Mistral, Gemini, Gemma,
-Claude (cache de prompt à activer, désactivé par défaut) et GPT-6 Luna. Collez la clé du fournisseur sur la page Modèles,
-dans la ligne du modèle (« Enregistrer la clé », prise en compte sans relancer), puis « Tester », « Choisir ce modèle… »
+Claude (cache de prompt à activer, désactivé par défaut) et GPT-6 Luna. Sur la page Modèles, ouvrez la carte du
+modèle et collez la clé du fournisseur (« Enregistrer la clé », prise en compte sans relancer), puis « Tester », « Choisir ce modèle… »
 et « Utiliser ce modèle ». La clé reste sur ce poste, n'est jamais affichée ni tracée et ne part que vers l'hôte du fournisseur. Plans gratuits, proxy et conditions : [Modèles cloud](docs/modeles.md#modèles-cloud).
 
 ## Aller plus loin

@@ -11,7 +11,7 @@ intro_text: >-
   the model” uses the workshop's active model, without touching its conversation.
 change_model_text: "Change model in the workshop"
 active_model_text: "Active model"
-no_model_text: "No active model: choose one in the workshop."
+no_model_text: "No active model: choose one on the Models page."
 busy_text: "Unavailable for now: {raison}"
 
 sections:

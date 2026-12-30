@@ -206,7 +206,7 @@ intermédiaires, comme les résultats d'outils, n'y passent pas.
 
 **Quel modèle d'injection sert.** La brique le nomme. Un poste où Prompt Guard 2 est déjà installé
 le garde après une mise à jour, même si NeuralTrust arrive ensuite. Pour changer : page Modèles,
-onglet Autres modèles, « Rendre actif », hors tour en cours. Le mode reste réglé, l'ancien modèle
+onglet Autres modèles, « Rendre actif » puis « Confirmer », hors tour en cours. Le mode reste réglé, l'ancien modèle
 est déchargé, ses fichiers restent, et le choix est enregistré dans `settings.json`. Si les
 fichiers du modèle choisi disparaissent, HarnessLab le dit et ne le remplace pas de lui-même.
 
@@ -250,7 +250,10 @@ production. Résumé :
   manque 9 injections en français, 6 en anglais et 8 en allemand, avec 3 fausses alertes sur les
   120 textes sains. Prompt Guard 2 en manque 38 sur 40 en français. C'est un ordre de grandeur,
   pas une garantie : une seule fausse alerte de plus aurait changé le choix du modèle, et la
-  recette de quantification a été choisie après l'échec d'une première sur ce même jeu. Le taux
+  recette de quantification a été choisie après l'échec d'une première sur ce même jeu. NeuralTrust
+  s'alarme aussi de phrases saines qui donnent une consigne ou parlent de prompt système : sur les
+  67 messages des scénarios livrés, il en signale 2 en français, 2 en anglais et 4 en allemand. La
+  réponse du modèle est contrôlée aussi : une réponse saine peut donc être bloquée. Le taux
   d'erreur de la toxicité et des données personnelles n'est pas mesuré.
 - Ils ne voient que la conversation principale : ni les outils, ni le sous-agent, ni les
   ateliers. Un très long message n'est analysé qu'en partie. Pour l'injection, ce sont les

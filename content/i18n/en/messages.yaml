@@ -618,7 +618,7 @@ session:
       server: "Probabilities unavailable with {provider}: HarnessLab only reads them in the engine that runs in its own process (a GGUF file loaded by HarnessLab)."
     # G5: the structured-output demonstration, `POST /api/llm_lab/structured`.
     structured:
-      no_model: "No active model: choose one in the workshop."
+      no_model: "No active model: choose one on the Models page."
       cloud: "Constrained output unavailable: the model runs at {provider}, and HarnessLab sends no imposed format to cloud models (only the local engine receives a grammar)."
       no_grammar: "Constrained output unavailable: this engine cannot impose a grammar on its answer."
       failed: "The constrained-output demonstration stopped on an error."
@@ -2662,7 +2662,7 @@ security:
   limits:
     guardrails_wrong:
       statement: "The guardrails get it wrong sometimes."
-      reason: "They are classifiers: false positives and false negatives. Injection, on a small set written for HarnessLab: NeuralTrust misses 9 injections out of 40 in French, 6 in English and 8 in German, with 3 false alarms on 120 harmless texts; Prompt Guard 2 misses 38 out of 40 in French. Toxicity and personal data: error rate not measured."
+      reason: "They are classifiers: false positives and false negatives. Injection, on a small set written for HarnessLab: NeuralTrust misses 9 injections out of 40 in French, 6 in English and 8 in German, with 3 false alarms on 120 harmless texts; Prompt Guard 2 misses 38 out of 40 in French. NeuralTrust may flag a harmless sentence that gives an instruction or mentions a system prompt. Toxicity and personal data: error rate not measured."
       production: "Several layers, thresholds calibrated on its own data, a human review of the borderline cases."
     guardrails_scope:
       statement: "The guardrails only see the main conversation."

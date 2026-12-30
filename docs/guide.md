@@ -470,29 +470,29 @@ B Lire le prompt, C Raisonner, D Imposer le format. Ils se choisissent au clic o
 d'une section) rouvre le bon. Changer de sous-onglet n'arrête rien : une génération continue.
 
 Le premier sous-onglet suit d'abord la boucle du modèle en trois étapes empilées, chacune
-tenant dans l'écran : **1. INPUT** (le texte devient des nombres), **2. TRANSFORMATION** (les nombres
-traversent les couches du modèle) et **3. OUTPUT** (du vecteur au token suivant). L'étiquette
-de chaque étape dit ce qu'elle montre : « Réel · modèle témoin : … » quand l'INPUT et l'OUTPUT montrent ce que le moteur a lu, « Mesuré à l'avance · pas
-en direct » pour la TRANSFORMATION, toujours, et « Exemple · enregistré avec Granite 4.0 350M » quand l'INPUT ou l'OUTPUT montre un exemple (voir plus
-bas). Chaque étape se parcourt pas à pas : ◀ ▶ dans l'en-tête de l'INPUT et de l'OUTPUT, avec
-« Tout montrer » (INPUT) ou « Suivre le direct » (OUTPUT) pour aller au dernier pas ; la légende
-sous l'étape explique le pas affiché. La TRANSFORMATION a ses propres boutons. L'INPUT, l'OUTPUT, l'étape 4 et les sections A à C ont leur encadré
+tenant dans l'écran : **1. Entrée** (le texte devient des nombres), **2. Transformation** (les nombres
+traversent les couches du modèle) et **3. Sortie** (du vecteur au token suivant). L'étiquette
+de chaque étape dit ce qu'elle montre : « Réel · modèle témoin : … » quand l'Entrée et la Sortie montrent ce que le moteur a lu, « Mesuré à l'avance · pas
+en direct » pour la Transformation, toujours, et « Exemple · enregistré avec Granite 4.0 350M » quand l'Entrée ou la Sortie montre un exemple (voir plus
+bas). Chaque étape se parcourt pas à pas : ◀ ▶ dans l'en-tête de l'Entrée et de la Sortie, avec
+« Tout montrer » (Entrée) ou « Suivre le direct » (Sortie) pour aller au dernier pas ; la légende
+sous l'étape explique le pas affiché. La Transformation a ses propres boutons. L'Entrée, la Sortie, l'étape 4 et les sections A à C ont leur encadré
 « Les questions que vous vous posez ».
 
-- **INPUT.** « Découper en tokens » découpe le texte du champ « Texte à découper » (2 000
+- **Entrée.** « Découper en tokens » découpe le texte du champ « Texte à découper » (2 000
   caractères au plus, compteur sous le champ), sans gabarit, par le tokenizer du modèle témoin
   (Granite 4.0 350M), et montre aussitôt tokens et identifiants. Les flèches rejouent les trois
   pas : « Texte » (le texte d'un bloc), « Tokens » (une colonne par token, les blancs rendus
   visibles : `␣`, `↵`), « Identifiants » (sous chaque token, son numéro dans le vocabulaire).
   512 colonnes au plus ; un marqueur du gabarit comme `<|im_end|>` est un seul token, marqué
   « spécial ». À droite, les compteurs : tokens, caractères et identifiants (« N nombres entre 0
-  et … »). L'OUTPUT calcule avec le même témoin sur ce texte, quel que soit le modèle actif ; sans
-  lui, les deux montrent un exemple enregistré et l'OUTPUT propose de le télécharger. Le texte du
-  champ et les réglages de l'OUTPUT sont gardés par le navigateur.
-- **TRANSFORMATION.** Six pas, un clic sur leur nom ou sur « Précédent » et « Suivant ». Les
+  et … »). La Sortie calcule avec le même témoin sur ce texte, quel que soit le modèle actif ; sans
+  lui, les deux montrent un exemple enregistré et la Sortie propose de le télécharger. Le texte du
+  champ et les réglages de la Sortie sont gardés par le navigateur.
+- **Transformation.** Six pas, un clic sur leur nom ou sur « Précédent » et « Suivant ». Les
   valeurs ont été mesurées à l'avance dans le modèle témoin (Granite 4.0 350M) sur trois phrases :
   la capitale de la France, de l'Italie, de l'Espagne. Rien n'est calculé en direct pour elles, et
-  changer de modèle n'y change rien ; quand le texte de l'INPUT est différent, une ligne le dit.
+  changer de modèle n'y change rien ; quand le texte de l'Entrée est différent, une ligne le dit.
   1. **Des fiches** : chaque token devient une liste de nombres ; des mots proches ont des fiches
      qui se ressemblent.
   2. **Regarder** : à la couche 27, la fiche du dernier token prend des informations dans celles
@@ -506,7 +506,7 @@ sous l'étape explique le pas affiché. La TRANSFORMATION a ses propres boutons.
      vitesses. Il ralentit aux couches 25 et 27 ; à la fin, le mot trouvé rejoint la phrase.
 
   Dans **28 fois** et **Le film**, « Essayer avec mon texte » lit les couches du modèle témoin sur
-  le texte de l'INPUT, sur ce PC : 64 tokens au plus, sinon la page le dit et ne coupe rien. À
+  le texte de l'Entrée, sur ce PC : 64 tokens au plus, sinon la page le dit et ne coupe rien. À
   l'ouverture du pas, HarnessLab vérifie d'abord, dans un programme à part (environ une seconde),
   que le moteur se lit bien. Ensuite, chaque lecture doit redonner la sortie du moteur à un point
   près : sinon rien n'est affiché, le bouton se grise avec sa raison et les trois phrases restent
@@ -516,7 +516,7 @@ sous l'étape explique le pas affiché. La TRANSFORMATION a ses propres boutons.
   sont souvent sans rapport avec le texte : elles ne disent pas ce que le modèle « pense ».
 
   Granite 4.0 350M, le modèle témoin, lit ce texte par défaut. Deux modèles plus grands peuvent le
-  remplacer, pour ce texte seulement : Granite 4.0 1B et Granite 4.2 3B, de 40 couches chacun. Un
+  remplacer, pour ce texte seulement : Granite 4.0 1B et Granite 4.2 3B, de 40 couches chacun (le quatrième pas s'appelle alors « 40 fois »). Un
   modèle trop gros pour le budget mémoire est grisé avec la mémoire qui manque. Un modèle absent
   propose son téléchargement, qui ne part jamais seul. À la première lecture, HarnessLab vérifie le
   fichier puis le charge : une dizaine de secondes, plus si le disque est lent. « Arrêter » attend
@@ -528,7 +528,7 @@ sous l'étape explique le pas affiché. La TRANSFORMATION a ses propres boutons.
   phrases, est laissé de côté dans le dessin et dans les pourcentages. Sous l'étape, « Pour aller
   plus loin », replié, donne les vrais noms (« attention », « Transformer »), leur origine et leurs
   usages hors du texte, avec leurs sources.
-- **OUTPUT.** Trois pas, qui mettent en valeur une partie de l'étape à la fois :
+- **Sortie.** Trois pas, qui mettent en valeur une partie de l'étape à la fois :
   - **Logits** : le vecteur du dernier token est comparé à chaque token du vocabulaire ; les
     six candidats les plus probables après la fin du texte, en barres, avec leur probabilité.
   - **Tirage** : les curseurs température (0 à 2), top-k (0 à 100, 0 le désactivant), top-p
@@ -543,20 +543,20 @@ sous l'étape explique le pas affiché. La TRANSFORMATION a ses propres boutons.
   - **Token tiré** : « 🎲 Tirer le token suivant » fait tirer un seul token au moteur, avec les
     réglages affichés ; les Logits et le Tirage montrent alors ses vrais candidats, sa ligne
     marquée, et « derniers tirages » rappelle les derniers tokens tirés au même endroit.
-    « ↺ Ajouter à la suite » l'ajoute à l'INPUT, en colonne marquée, pour tirer le suivant :
+    « ↺ Ajouter à la suite » l'ajoute à l'Entrée, en colonne marquée, pour tirer le suivant :
     c'est toute la génération, un token à la fois. « Retirer le dernier » enlève le dernier
     ajouté ; 64 ajouts au plus, et changer le texte les efface. Ce pas lit le texte tel quel,
     sans gabarit de chat : il le prolonge, comme à l'étape 4. Quand le moteur tire son token de
     fin, la page le dit : rien à ajouter.
 
-- **Modèle témoin ou exemple.** L'INPUT et l'OUTPUT calculent avec le modèle témoin, quel que
+- **Modèle témoin ou exemple.** L'Entrée et la Sortie calculent avec le modèle témoin, quel que
   soit le modèle actif. Témoin prêt et session au repos, la page découpe à son ouverture le texte
   du champ et fait lire les candidats du token suivant, sans rien tirer, et le journal des
   événements dit « Atelier LLM : lecture des probabilités commencée », puis « terminée ». Un texte
   modifié doit être redécoupé avant « 🎲 Tirer le token suivant » (« Découpez d'abord ce texte en
   tokens (étape 1). »). Témoin absent ou inutilisable, les deux montrent un exemple enregistré avec
   lui, étiqueté « Exemple » ; la raison et le bouton de téléchargement, avec sa taille, sont en tête
-  de l'OUTPUT, et « Découper en tokens » est grisé. Les curseurs font bouger l'exemple comme le vrai
+  de la Sortie, et « Découper en tokens » est grisé. Les curseurs font bouger l'exemple comme le vrai
   tirage. « 🎲 Tirer le token suivant » tire alors dans l'exemple : la session tire un des
   candidats gardés selon les chances affichées, sans appel au modèle ni ligne au journal ; la puce
   porte la mention « exemple », et « ↺ Ajouter à la suite » et « Retirer le dernier » sont masqués.
@@ -564,9 +564,9 @@ sous l'étape explique le pas affiché. La TRANSFORMATION a ses propres boutons.
 L'étape 4, toujours dans « Dans le modèle », compare deux réglages ; les sections A à D, du
 second sous-onglet, disent ce qui entoure le calcul, avec le modèle actif :
 
-- **4. Génération.** « Générer » fait continuer le texte de l'INPUT, rappelé en tête, deux fois
+- **4. Génération.** « Générer » fait continuer le texte de l'Entrée, rappelé en tête, deux fois
   par le modèle témoin : A puis B, chacun sous ses réglages, côte à côte (l'un sous l'autre sur un
-  écran étroit). Les réglages A sont ceux de l'OUTPUT : les modifier d'un côté les modifie de
+  écran étroit). Les réglages A sont ceux de la Sortie : les modifier d'un côté les modifie de
   l'autre. Au premier passage, A est à la température 0,2 et B à 1,5 ; en « Essentiel », top-k,
   top-p et min-p sont sans effet des deux côtés. Des réglages identiques sont signalés. Chaque
   texte s'arrête à 40 tokens au plus. « Arrêter » garde ce qui est écrit, et B n'est pas lancé
@@ -585,11 +585,11 @@ second sous-onglet, disent ce qui entoure le calcul, avec le modèle actif :
   prêt) est replié. Pour un modèle d'Ollama ou de llama-server, un modèle cloud ou un chargement
   qui n'a pas abouti, pas de blocs : les étapes et la phrase sur la mémoire. Un chargement en
   cours se suit en direct.
-- **B. Lecture du prompt.** La section a son propre champ, qui suit le texte de l'INPUT tant qu'on
+- **B. Lecture du prompt.** La section a son propre champ, qui suit le texte de l'Entrée tant qu'on
   ne le modifie pas ; modifié, il est gardé par le navigateur, et « Reprendre le texte de l'Entrée »
   le remet à la suite. « Envoyer ce prompt » envoie ce champ au modèle actif, comme un seul message
   de l'utilisateur, rendu par son gabarit, sans prompt système ni historique, avec les réglages de
-  l'OUTPUT que ce modèle prend (pour les autres, la valeur du harnais). Un texte vide ou de plus de
+  la Sortie que ce modèle prend (pour les autres, la valeur du harnais). Un texte vide ou de plus de
   2 000 caractères est signalé sous le champ, et rien ne part. Pour un modèle cloud,
   l'avertissement et le coût (appel payant et plafond de la séance, ou prix non déclaré)
   s'affichent avant le clic. La section montre ensuite la réponse, le texte envoyé (pour un modèle
@@ -635,7 +635,7 @@ Le lien **« RAG »** de la barre de navigation ouvre l'Atelier RAG (page `/rag`
 pièce, puis exécutée sur une question, étape par étape. C'est un bac à sable : la brique RAG de
 l'atelier (ses réglages, son index, ses modèles) ne change pas.
 
-- **Atelier RAG, onglets et comparaison.** La page `/rag` porte ce titre (le lien de la barre est « RAG »). Cinq onglets : **0 Découvrir**, ouvert par défaut (la même question posée au modèle seul puis avec les documents, deux réponses écrites d'avance et marquées « Exemple » ; les 27 fichiers du corpus livré rangés par thème, lisibles d'un clic ; les deux temps, Indexing et Retrieval), **1 Construire** (la page décrite ci-dessous, à l'adresse `/rag#build`), **2 Comparer les exécutions**, **3 Évaluer** et **Référence**, où se lisent les fiches des composants et des architectures (à quoi elles servent, ce qu'elles coûtent, ce que dit la littérature, leurs risques de conformité), rangées en familles, avec un filtre ; chacune s'ouvre par-dessus la page. Un sélecteur de **question préparée** (jeu de questions du corpus Exemplia, avec le badge de son type) remplit la question. **« Épingler cette exécution »** garde l'exécution terminée (elle survit au rechargement) ; l'onglet Comparer les exécutions la pose à côté de l'exécution courante : recherche, contexte, réponse, coûts de construction, de mise à jour et de requête, les passages perdus ou ajoutés et les chiffres qui diffèrent marqués, sans synthèse rédigée. Deux exécutions successives, pas de voie B. Les attaques contre un RAG (consigne cachée, faux fait, document effacé, droits d'accès) sont dans la page Sécurité, onglet « 2 Piéger le RAG » (`/security#rag`).
+- **Atelier RAG, onglets et comparaison.** La page `/rag` porte ce titre (le lien de la barre est « RAG »). Cinq onglets : **0 Découvrir**, ouvert par défaut (la même question posée au modèle seul puis avec les documents, deux réponses écrites d'avance et marquées « Exemple » ; les 27 fichiers du corpus livré rangés par thème, lisibles d'un clic ; les deux temps, Indexing et Retrieval), **1 Construire** (la page décrite ci-dessous, à l'adresse `/rag#build`), **2 Comparer les exécutions**, **3 Évaluer** et **Référence**, où se lisent les fiches des composants et des architectures (à quoi elles servent, ce qu'elles coûtent, ce que dit la littérature, leurs risques de conformité), rangées en familles, avec un filtre ; chacune s'ouvre par-dessus la page. Un sélecteur de **question préparée** (jeu de questions du corpus Exemplia, avec le badge de son type) remplit la question. **« Épingler cette exécution »** garde l'exécution terminée (elle survit au rechargement) ; l'onglet Comparer les exécutions la pose à côté de la dernière exécution : recherche, contexte, réponse, coûts de construction, de mise à jour et de requête, les passages perdus ou ajoutés et les chiffres qui diffèrent marqués, sans synthèse rédigée. Deux exécutions successives, pas de voie B. Dans « 1 Construire », une ligne au-dessus des vues dit à quelle étape en est la chaîne. Les attaques contre un RAG (consigne cachée, faux fait, document effacé, droits d'accès) sont dans la page Sécurité, onglet « 2 Piéger le RAG » (`/security#rag`).
 - **Atelier RAG, Évaluer.** L'onglet commence par « À vous de juger » : trois questions du jeu, une réponse du RAG à noter (oui, en partie, non). La référence et les deux juges (local et cloud) ne s'affichent qu'après votre réponse, avec qui s'est trompé ; on peut changer d'avis ou recommencer. Viennent ensuite trois mesures en barres pour les deux recherches (dense, hybride), calculées sur le seul jeu livré, avec leur n. Ces données sont écrites à la main et la référence reste à valider : la page le dit. Le grand tableau, le panel de juges (et le jugement en direct), les agrégats et la fiche sont repliés sous « Tout le détail », les quatre pièges sous leur propre repli ; `/rag#evaluate/table`, `/rag#evaluate/panel` ou `/rag#evaluate/traps` les ouvrent directement. Tant que vous n'avez pas répondu, tout ce qui donnerait la réponse reste caché : les verdicts de la question dans le tableau, le piège qui porte sur elle, et les moyennes des juges jusqu'à la troisième réponse.
 - **Atelier RAG, compréhension de la requête.** Le composant « Query understanding » s'ajoute depuis la palette (il se place après le Vector store, avant les recherches) avec quatre options : **réécriture** (une requête plus proche du vocabulaire des documents), **décomposition** (jusqu'à quatre sous-questions, chacune cherchée à part et les listes fusionnées par rangs réciproques, avec le rang de chaque extrait pour chaque requête), **question de suivi rendue autonome** (elle lit les trois dernières questions posées dans la session, l'atelier n'ayant pas de conversation ; sans question précédente, l'étape est sautée) et **document hypothétique (HyDE)** (le modèle écrit une réponse plausible, cherchée comme un passage). C'est le modèle actif de l'atelier qui répond, avec une consigne propre à la tâche (256 tokens au plus, sans raisonnement) ; sans modèle, ou si le modèle ne donne rien d'exploitable, la question est cherchée telle quelle et l'étape le dit. Les requêtes produites sont listées dans le focus de l'étape ; leur appel est compté dans les coûts de requête. Chaque option a sa fiche (à quoi elle sert, quand l'utiliser, ce qu'elle coûte, ce que dit la littérature) dans `content/rag_lab.yaml` et ses versions `en` et `de`.
 - **Trois vues.** À gauche la **séquence** des étapes, en deux temps : « BUILD · Indexing »
@@ -988,7 +988,7 @@ cent), la phrase entière (4 chiffres significatifs, conversion en euros) dans l
 total compte tous les appels payants : les tours, le sous-agent, « Tester » sur la page Modèles et
 l'Atelier LLM. Ni « Vider la conversation » ni « Réinitialiser » ne le remettent à zéro ; seul
 un relancement de HarnessLab le fait (il n'est jamais écrit sur le disque). Les prix déclarés
-sont aussi sur la ligne « Prix » de la carte dépliée d'un modèle, page Modèles. Un modèle
+sont aussi sur la ligne « Prix » du détail d'un modèle, page Modèles (cliquez sur sa carte). Un modèle
 local n'a pas de coût, et une entrée sans `pricing` non plus.
 
 **Mettre les prix à jour.** Page Modèles, « Prix à revérifier (n) » liste les prix relevés il y a
