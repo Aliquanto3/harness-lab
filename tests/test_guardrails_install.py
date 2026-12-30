@@ -485,6 +485,10 @@ def test_a_failed_toxicity_download_is_said_under_the_toxicity_component() -> No
         mark = get_journal().last_seq()
         session.download_model(f"guardrail:{TOX_ID}")
         wait_idle(session)
+        # The card is sent again after `idle`, by the download's thread: waited for, not guessed.
+        deadline = time.monotonic() + 10
+        while not _toxicity_rows(mark)[-1].get("download") and time.monotonic() < deadline:
+            time.sleep(0.01)
         errors = [e for e in get_journal().events_since(mark) if e.kind == "harness_error"]
         assert [(e.brick, e.component) for e in errors] == [("guardrails", "guardrails.toxicity")]
         assert "classifieur de toxicité" in errors[0].payload["message_text"]

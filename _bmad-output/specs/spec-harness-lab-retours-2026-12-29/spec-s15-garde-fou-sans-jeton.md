@@ -148,3 +148,29 @@ Reports :
 - Linux et macOS : ni chargement, ni scores, ni vitesse vérifiés (pas de distribution WSL utilisable sur le poste).
 - Mémoire des trois garde-fous chargés ensemble : toujours une addition.
 - `test_a_failed_toxicity_download_is_said_under_the_toxicity_component` lit la carte juste après `idle`, alors qu'elle est renvoyée après : échec vu une fois sur cinq passages, ordre déjà présent sur `main`.
+
+## Revue
+
+### Passe 1 (2026-12-30, SHA revu b00fe3ff, CI rouge du seul test voulu)
+
+Seul échec de la CI : `test_the_published_repository_has_its_commit`, rouge voulu jusqu'à la publication (consigne de l'orchestrateur). `main` (Z7) fusionnée pendant la passe.
+
+- **Important**, medium, second avis 1, corrigé : jeton de Prompt Guard supprimé, le poste passait à NeuralTrust sans le dire. La ligne « Injection de prompt » dit maintenant que Prompt Guard est là sans son jeton, avec les deux gestes possibles, dans trois cas (NeuralTrust absent, NeuralTrust sert, Prompt Guard choisi). Règle du jeton inchangée. `docs/installation.md` dit l'effet réel de la suppression.
+- **Nit**, low, second avis 2, rejeté : un tour parti entre le contrôle et l'écriture reste cohérent. Tour, libération et chargement passent par le même exécuteur à un fil ; un modèle déjà chargé sert jusqu'à la libération, mise en file après ce tour.
+- **Nit**, low, second avis 3, rejeté : l'instance remplacée perd sa dernière référence, ce qui libère sa mémoire (`unload` ne fait que vider ces mêmes références). L'appeler couperait une analyse de « Piéger le RAG » en cours sur un autre fil.
+- **Nit**, low, second avis 4, corrigé : phrase propre à l'injection, `other_models.active.injection_stale`.
+- **Nit**, low, second avis 5, corrigé : scores rejoués avec le vrai modèle dans les trois langues, conformes, 0,99 en allemand compris ; le rôle `other` est figé lui aussi.
+- **Nit**, low, second avis 6, corrigé : le test refuse toute adresse `meta-llama`, toute adresse « prompt-guard » hors du dépôt publié et tout fichier d'un modèle à sonde.
+- **Nit**, low, signalé par le dev, corrigé : la carte est renvoyée après `idle` par le fil du téléchargement ; le test l'attend au lieu de compter sur 50 ms. Course du test, pas de l'application.
+- **Nit**, low, revue, corrigé : le bloc « Autre modèle » restait déplié après un chargement ou une erreur (`toggle` se déclenche aussi quand le code ouvre le bloc).
+- **Nit**, low, revue, corrigé : garde-fou absent, la carte dit d'abord que les injections ne sont pas contrôlées, au lieu de renvoyer à la brique déjà ouverte.
+- **Nit**, low, revue, corrigé : `guardrails_on` laissait le vrai modèle chargé pour les scénarios suivants.
+- **Pre-existing**, low, revue, noté : si les fichiers de Prompt Guard sont déjà là, « Installer » accepte n'importe quel jeton, sans interroger Meta. Aucun poids n'est alors téléchargé.
+- Empreinte des 184 Mo : 0,13 s (fichiers en cache), sur le fil de travail, pour un chargement de 2,4 s ; l'interface n'attend pas.
+- Mémoire, injection et données personnelles ensemble : 568 Mo, pic de 593 Mo, dont 68 Mo avant chargement.
+- Chiffres affichés, comparés au rapport S14 : conformes (9, 6 et 8 manquées sur 40 ; 3 fausses alertes sur 120 ; Prompt Guard, 38 sur 40 en français).
+- Complexité : 0 constat.
+
+Reports : les trois garde-fous chargés ensemble (le modèle de toxicité n'était pas disponible pour cette mesure) ; Linux et macOS ; téléchargement réel depuis le dépôt publié.
+
+**Question pour Anaël, non codée** : faut-il encore le jeton pour servir Prompt Guard quand ses fichiers sont là ? Pour l'enlever : le chargement est hors ligne, le jeton n'y est jamais envoyé ni vérifié, et la licence a été contrôlée avant le téléchargement. Contre : des fichiers copiés d'un autre poste serviraient sans aucune trace d'acceptation, et la règle actuelle dit le contraire.

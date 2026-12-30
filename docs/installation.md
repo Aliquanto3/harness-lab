@@ -450,8 +450,14 @@ accepté la licence Llama 4 Community sur Hugging Face », collez le jeton et cl
 dépôt officiel de Meta (`config.json`, sans les poids) : si Hugging Face refuse l'accès (licence
 non acceptée par ce compte, ou jeton invalide), rien n'est téléchargé. Tant qu'il sert, la brique
 affiche « Built with Llama », comme l'exige la licence. Le jeton est enregistré hors du dépôt
-(`<dossier de données HarnessLab>/hf_token.json`) ; supprimez ce fichier pour le retirer. Il
-n'apparaît jamais dans le journal, la trace ni les journaux.
+(`<dossier de données HarnessLab>/hf_token.json`) . Il n'apparaît jamais dans
+le journal, la trace ni les journaux.
+
+Pour retirer le jeton, supprimez ce fichier (et la variable `HF_TOKEN`, si vous l'avez définie : elle
+sert à défaut du fichier). **Prompt Guard 2 ne se charge plus sans jeton**, même si ses fichiers
+restent sur le poste ; s'il est déjà chargé, il sert jusqu'à sa libération. La brique le dit et propose
+deux solutions : remettre le jeton, ou utiliser NeuralTrust, qui n'en demande pas. Tant que vous n'avez
+fait ni l'un ni l'autre, et si NeuralTrust n'est pas téléchargé, les injections ne sont pas contrôlées.
 
 Si NeuralTrust servait déjà, installer Prompt Guard 2 ne le remplace pas : « Rendre actif », dans
 Autres modèles, change de modèle, dans les deux sens. Un poste qui avait déjà Prompt Guard 2 le garde

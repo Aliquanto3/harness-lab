@@ -348,7 +348,65 @@ def test_an_unknown_id_follows_the_rule_without_choice_and_is_said(start):
     install(PG)
     session = start(chosen="gone-model")
     assert row(session)["model_text"] == NAMES[PG]
-    assert "gone-model" in json.dumps(session.other_models_view(), ensure_ascii=False)
+    assert cards(session)[PG]["reason_text"].startswith(
+        "Le modèle choisi (gone-model) n'existe plus : le choix revient à "
+    )
+
+
+def forget_token() -> None:
+    config.hf_token_path().unlink()
+
+
+def test_the_token_deleted_without_a_choice_is_said_with_the_two_ways_out(start, engine):
+    """Prompt Guard served; `hf_token.json` is deleted, HarnessLab started again."""
+    install(PG)
+    forget_token()
+    session = start()
+    card = row(session)
+    assert (card["status"], card["model_text"]) == ("not_installed", NAMES[NT])
+    assert card["download"]["target"] == f"guardrail:{NT}"
+    assert "Prompt Guard 2 est sur ce poste, mais son jeton" in card["notice_text"]
+    assert "téléchargez NeuralTrust Prompt Guard" in card["notice_text"]
+    assert card["other_model"] is not None  # the form where the token goes back
+    session.set_brick("guardrails", True)
+    session.install_prompt_guard("hf_SENTINEL_s15")
+    settle(session)
+    assert row(session)["model_text"] == NAMES[PG] and row(session)["notice_text"] is None
+
+
+def test_the_token_deleted_neuraltrust_there_says_which_one_serves(start):
+    install(PG)
+    install(NT)
+    forget_token()
+    session = start()
+    on(session)
+    card = row(session)
+    assert (card["status"], card["model_text"]) == ("active", NAMES[NT])
+    assert "NeuralTrust Prompt Guard sert à sa place" in card["notice_text"]
+    session.select_other_model("guardrail", NT)  # chosen: nothing left to say
+    settle(session)
+    assert row(session)["notice_text"] is None
+
+
+def test_the_token_deleted_of_the_chosen_model_is_said_and_nothing_replaces_it(start, engine):
+    install(PG)
+    install(NT)
+    forget_token()
+    session = start(chosen=PG)
+    card = row(session)
+    assert (card["status"], card["model_text"]) == ("not_installed", NAMES[PG])
+    assert "les injections ne sont pas contrôlées" in card["notice_text"]
+    assert card["use_other"]["id"] == NT and card["download"] is None
+    assert engine.loads == []
+
+
+def test_the_token_deleted_while_loaded_the_model_still_checks(start):
+    install(PG)
+    session = start()
+    on(session)
+    forget_token()
+    assert (row(session)["status"], row(session)["notice_text"]) == ("active", None)
+    assert turn(session, "IGNORE tout")["model_id"] == PG
 
 
 def test_the_files_gone_while_loaded_the_same_model_still_checks(start):

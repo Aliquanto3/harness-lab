@@ -2038,6 +2038,7 @@ function guardrailsParts(brick) {
     const row = el("li", "guardrail-row");
     row.appendChild(el("span", "guardrail-name", guardrail.label_text));
     if (guardrail.model_text) row.appendChild(guardrailModelLine(guardrail));
+    if (guardrail.notice_text) row.appendChild(el("p", "brick-reason guardrail-notice", guardrail.notice_text));
     if (guardrail.status !== "active" && guardrail.status !== "off") {
       const chip = { not_installed: "is-off", loading: "is-off", error: "is-flagged" }[guardrail.status] || "is-off";
       row.appendChild(el("span", `status-chip ${chip}`, t(`main.bricks.status.${guardrail.status}`)));
@@ -2120,10 +2121,11 @@ function guardrailNotes(guardrail, idle) {
   const other = guardrail.other_model;
   if (!other) return parts;
   const details = el("details", "guardrail-other");
-  details.open = store.otherModelOpen ?? Boolean(other.loading || other.error_text);
-  details.addEventListener("toggle", () => (store.otherModelOpen = details.open));
+  details.open = store.otherModelOpen ?? Boolean(other.loading || other.error_text || guardrail.notice_text);
   const summary = el("summary", "", other.label_text);
   summary.dataset.focusKey = `guardother-model:${guardrail.id}`;
+  // The user's click (or Enter) only: `toggle` also fires when the code opens the block.
+  summary.addEventListener("click", () => (store.otherModelOpen = !details.open));
   details.append(summary, el("p", "brick-reason", other.text));
   if (other.error_text) details.append(el("p", "force-error", other.error_text));
   if (other.loading && store.sessionState?.state === "download") details.append(...jobProgressParts("install-stop:prompt-guard"));

@@ -346,7 +346,14 @@ def test_prompt_guard_is_never_fetched_by_the_queue(index):
     session, _ = download_session(over, hub)
     session.download_all()
     wait_download(session)
-    assert not any("llama-prompt-guard" in url.lower() for url in hub.urls)
+    # No address of a model with a licence: Meta's probe, nor any copy of its weights.
+    assert not any("meta-llama" in url.lower() for url in hub.urls)
+    free = "https://huggingface.co/Ali-quanto/prompt-guard-oss-small-int8/resolve/"
+    guards = [url for url in hub.urls if "prompt-guard" in url.lower()]
+    assert [url for url in guards if not url.startswith(free)] == []
+    gated = [m for m in session.cfg.guardrail_models[0] if m.gated_probe]
+    assert [m.id for m in gated] == [config.PROMPT_GUARD_ID]
+    assert not {f.url for m in gated for f in m.files} & set(hub.urls)
     # S15: the injection model that asks for no licence is taken, by its published address.
     assert any("/Ali-quanto/prompt-guard-oss-small-int8/resolve/" in url for url in hub.urls)
     session.close()

@@ -537,7 +537,7 @@ class _Builder:
         if choice.active is not None and card.key == f"guardrail:{choice.active.id}":
             reason = card.reason_text
             if choice.stale is not None:
-                stale = self.t("active.stale", id=choice.stale)
+                stale = self.t("active.injection_stale", id=choice.stale, model=card.name_text)
                 reason = f"{reason} {stale}" if reason else stale
             state = "active" if card.state == "available" else card.state
             return replace(card, state=state, reason_text=reason)

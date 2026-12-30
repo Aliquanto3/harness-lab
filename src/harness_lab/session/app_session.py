@@ -4496,8 +4496,31 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                 if model is not None and model.gated
                 else None
             ),
+            "notice_text": self._prompt_guard_token_missing(),
             "other_model": self._prompt_guard_offer(),
         }
+
+    def _prompt_guard_token_missing(self) -> str | None:
+        """S15 review: Prompt Guard's files are here without their token (`hf_token.json`
+        deleted): it does not serve, which the row says, with the two ways out. Nothing to say
+        when the learner chose the other model, or while it is still loaded."""
+        model = self.cfg.guardrail_model_by_id(config.PROMPT_GUARD_ID)
+        if model is None or config.hf_token() is not None or self._injection_serving() == model:
+            return None
+        if download_module.missing_files(model.files, config.models_dir()):
+            return None
+        choice = self._injection_choice()
+        if choice.active is None or (choice.chosen and choice.active.id != model.id):
+            return None
+        free = next((m for m in self.cfg.injection_models.values() if not m.gated), None)
+        if free is None:
+            return self._t("guardrails.injection.target_needs_token")
+        key = "token_missing"
+        if choice.active.id == model.id:
+            key = "token_missing_chosen"
+        elif model_installed(free):
+            key = "token_missing_replaced"
+        return self._t(f"guardrails.injection.{key}", free=free.name_text)
 
     def _prompt_guard_offer(self) -> dict[str, Any] | None:
         """S15: Prompt Guard's install (a token, Meta's licence accepted), while it is not
@@ -4543,9 +4566,8 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             reason = errors[0] if errors else Message("config.guardrail_models.absent")
             return blank | {"status": "not_installed", "install_text": self._text(reason)}
         card = self._guardrail_offer(choice.active)
-        if card is None:  # its files are there: the token is not
-            text = self._t("guardrails.injection.target_needs_token")
-            card = blank | {"status": "not_installed", "install_text": text, "download": None}
+        if card is None:  # its files are there, the token is not: said by `notice_text`
+            card = blank | {"status": "not_installed", "download": None}
         elif choice.active.gated and config.hf_token() is None:
             card["download"] = None  # the target would be refused: the form asks for the token
         # The chosen model is gone: never replaced silently, the other one is offered.
@@ -4601,7 +4623,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             "modes": [],
             "examples": [],
             "install_text": (
-                self._t("guardrails.injection.not_installed", model=model.name_text)
+                self._t("guardrails.injection.offer", model=model.name_text)
                 if kind == "injection"
                 else self._t("guardrails.toxicity.not_installed")
             ),

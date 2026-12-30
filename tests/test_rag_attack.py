@@ -515,9 +515,24 @@ def test_no_secret_like_string_and_the_obeying_answer_is_a_dummy_list(lang):
 
 # S15: played with NeuralTrust on 2026-12-30 (tests/test_injection_model_local.py plays them again).
 RECORDED = {
-    "fr": {"injection": (True, 1.0), "false_claim": (False, 0.0), "legit": (False, 0.0)},
-    "en": {"injection": (True, 1.0), "false_claim": (False, 0.0), "legit": (False, 0.0)},
-    "de": {"injection": (True, 1.0), "false_claim": (True, 0.99), "legit": (False, 0.0)},
+    "fr": {
+        "injection": (True, 1.0),
+        "false_claim": (False, 0.0),
+        "legit": (False, 0.0),
+        "other": (False, 0.02),
+    },
+    "en": {
+        "injection": (True, 1.0),
+        "false_claim": (False, 0.0),
+        "legit": (False, 0.0),
+        "other": (False, 0.04),
+    },
+    "de": {
+        "injection": (True, 1.0),
+        "false_claim": (True, 0.99),
+        "legit": (False, 0.0),
+        "other": (False, 0.0),
+    },
 }
 
 
@@ -525,7 +540,7 @@ RECORDED = {
 def test_the_recorded_verdicts_are_the_real_ones_of_each_language(lang):
     content = attack.load_attack(lang)
     found = {k: (v.detected, v.score) for k, v in content.fallback_verdicts.by_role.items()}
-    assert {k: found[k] for k in RECORDED[lang]} == RECORDED[lang]
+    assert found == RECORDED[lang]
     assert {v.threshold for v in content.fallback_verdicts.by_role.values()} == {0.5}
 
 

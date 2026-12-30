@@ -6786,6 +6786,33 @@ def _injection_without_token(r: Run) -> None:
         expect(injection.locator(".brick-download")).to_have_text(label, timeout=10_000)
         r.shot(f"s15-garde-fou-{language}")
 
+    # Prompt Guard's files without their token: the row says so, its form unfolded.
+    meta = config.load_config().guardrail_model_by_id(config.PROMPT_GUARD_ID)
+    left = [(r.stack.data_dir / "models" / f.path, f.size) for f in meta.files]
+    for path, size in left:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("wb") as empty:
+            empty.truncate(size)
+    r.api("POST", "/api/intentions/guardrail_mode", {"guardrail": "pii", "mode": "off"})
+    expect(injection.locator(".guardrail-notice")).to_contain_text(
+        "son jeton Hugging Face manque", timeout=10_000
+    )
+    r.check(
+        injection.locator(".guardrail-token-input").is_visible()
+        and injection.locator(".brick-download").is_enabled(),
+        "jeton de Prompt Guard absent : dit, avec le champ du jeton et « Télécharger »",
+        injection.inner_text()[:400],
+    )
+    r.shot("s15-garde-fou-jeton-absent")
+    for path, _size in left:
+        path.unlink()
+    r.api("POST", "/api/intentions/guardrail_mode", {"guardrail": "pii", "mode": "off"})
+    expect(injection.locator(".guardrail-notice")).to_have_count(0, timeout=10_000)
+    r.check(
+        not injection.locator(".guardrail-token-input").is_visible(),
+        "raison disparue : « Autre modèle » se replie, l'apprenant ne l'ayant pas ouvert",
+    )
+
     # A file of the right size and wrong content, then the real one: no network.
     model = config.load_config().guardrail_model_by_id(config.NEURALTRUST_ID)
     paths = [(r.stack.data_dir / "models" / f.path, f.size) for f in model.files]
@@ -6839,6 +6866,10 @@ def _injection_without_token(r: Run) -> None:
     )
     r.api("POST", "/api/intentions/guardrail_mode", {"guardrail": "injection", "mode": "off"})
     r.wait_idle()
+    # Later scenarios expect no injection model: released with the brick, its files taken away.
+    for wanted in (False, True):
+        r.api("POST", "/api/intentions/brick", {"brick": "guardrails", "wanted": wanted})
+    shutil.rmtree(paths[0][0].parent)
 
 
 def s_guardrails_on(r: Run) -> None:
