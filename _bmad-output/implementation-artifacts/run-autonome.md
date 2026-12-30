@@ -176,3 +176,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 21:46 · T3 · PR · #387 ouverte, CI rouge corrigée · 7b44643f
 - 2026-12-30 21:46 · T3 · second-avis · lancé (Haiku) · 7b44643f
 - 2026-12-30 21:46 · T3 · recette · place de Tout effacer en bas d'une longue liste ; Réinitialiser efface les brouillons · -
+- 2026-12-30 21:46 · T4 · CI · verte ; revue lancée (Opus) · 56865ed6
