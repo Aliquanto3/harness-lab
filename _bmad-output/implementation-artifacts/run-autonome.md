@@ -94,3 +94,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 19:16 · T7 · recette · relire les 58 accroches et les cases de coût, ouvrir une fiche de chaque famille · -
 - 2026-12-30 19:19 · T1 · CI · verte · 99ccb3c9
 - 2026-12-30 19:19 · T1 · fusion · PR #378 MERGED · 6a2812de
+- 2026-12-30 19:21 · T10 · review · passe 2 (Sonnet) : 0 Important, 181 vérifications E2E ; connu : la page Diagnostic montre la cause brute du fournisseur sous le message · ae353d5d
