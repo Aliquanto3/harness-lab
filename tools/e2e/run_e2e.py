@@ -12981,7 +12981,7 @@ def s_model_menu(r: Run) -> None:
     ):
         page.route(
             "**/api/intentions/search_more",
-            lambda route, status=status: route.fulfill(
+            lambda route, _request, status=status: route.fulfill(
                 status=status, json={"candidates": [], "detail": "Refus d'essai."}
             ),
         )
