@@ -8917,6 +8917,125 @@ def _mcp_authorization_seen(r: Run) -> None:
     )
 
 
+_MCP_NOT_ASKED = "Pas encore demandé"
+_MCP_ASKED = "Demande envoyée, réponse attendue"
+
+# T9: at the step shown, its arrow, and per column its state, its text and its large « ? ».
+_MCP_COLUMNS_JS = """() => {
+  const row = document.querySelector('#mcp-seq li.is-current');
+  const flat = e => e.innerText.replace(/\\s+/g, ' ').trim();
+  const columns = {}, seen = i => i.checkVisibility();
+  for (const kind of ['tools', 'resources', 'prompts']) {
+    const c = document.querySelector('#mcp-column-' + kind);
+    const mark = c?.querySelector('.mcp-column-mark');
+    columns[kind] = c && {state: c.dataset.state, text: flat(c),
+      items: [...c.querySelectorAll('.mcp-items .mcp-item')].filter(seen).length,
+      mark: mark ? [mark.textContent, mark.getAttribute('aria-hidden')] : null};
+  }
+  return {method: row?.dataset.method ?? null, from: row?.dataset.from, columns};
+}"""
+
+
+def _mcp_walk(r: Run) -> list[dict[str, Any]]:
+    """T9: back to the first step with ◀, then ▶ to the last: the columns at each step."""
+    page = r.page
+    prev = page.locator("#mcp-stepper .diagram-step-prev")
+    follows = page.locator("#mcp-stepper .diagram-step-next")
+    for _ in range(60):
+        if prev.get_attribute("aria-disabled") == "true":
+            break
+        prev.click()
+    seen = [page.evaluate(_MCP_COLUMNS_JS)]
+    for _ in range(60):
+        if follows.get_attribute("aria-disabled") == "true":
+            break
+        follows.click()
+        seen.append(page.evaluate(_MCP_COLUMNS_JS))
+    return seen
+
+
+def _mcp_states(step: dict[str, Any]) -> list[str]:
+    return [column["state"] for column in step["columns"].values()]
+
+
+def _mcp_columns_by_step(r: Run) -> None:
+    """T9: the glossary connected (handshake), the columns follow the step shown; a form half
+    filled is found again, the same node, and « Suivre le direct » fills the columns."""
+    page = r.page
+    _mcp_item(r, "prompts", "explain_term").click()
+    page.locator("#mcp-prompt-fields input").first.fill("saisie à moitié")
+    page.evaluate("document.querySelector('#mcp-column-tools .mcp-items').dataset.kept = 'oui'")
+    seen = _mcp_walk(r)
+    at = {(step["method"], step["from"]): step for step in seen}
+    idle, asked, listed = "idle", "asked", "listed"
+    r.check(
+        {key: _mcp_states(step) for key, step in at.items() if key[0]}
+        == {
+            ("initialize", "client"): [idle, idle, idle],
+            ("initialize", "server"): [idle, idle, idle],
+            ("notifications/initialized", "client"): [idle, idle, idle],
+            ("tools/list", "client"): [asked, idle, idle],
+            ("tools/list", "server"): [listed, idle, idle],
+            ("resources/list", "client"): [listed, asked, idle],
+            ("resources/list", "server"): [listed, listed, idle],
+            ("prompts/list", "client"): [listed, listed, asked],
+            ("prompts/list", "server"): [listed, listed, listed],
+        }
+        and _mcp_states(seen[0]) == [idle, idle, idle]
+        and _mcp_states(seen[-1]) == [listed, listed, listed],
+        "T9 : ◀ puis ▶, chaque colonne se remplit à l'étape qui la fournit",
+        str({key: _mcp_states(step) for key, step in at.items()}),
+    )
+    before, during, after = (
+        at[key]["columns"]["tools"]
+        for key in (
+            ("notifications/initialized", "client"),
+            ("tools/list", "client"),
+            ("tools/list", "server"),
+        )
+    )
+    r.check(
+        before["text"].endswith(_MCP_NOT_ASKED)
+        and before["mark"] is None
+        and before["items"] == 0
+        and during["text"].endswith(_MCP_ASKED)
+        and during["mark"] == ["?", "true"]
+        and during["items"] == 0
+        and after["text"].startswith("Outils 5 Le modèle choisit")
+        and after["mark"] is None
+        and after["items"] == 5,
+        "T9 : Outils dit « Pas encore demandé », puis « ? » (décoratif) et l'état écrit, puis ses "
+        "cinq outils",
+        f"{before} · {during} · {after}"[:400],
+    )
+    kept = page.locator("#mcp-column-tools .mcp-items").get_attribute("data-kept")
+    typed = page.locator("#mcp-prompt-fields input").first.input_value()
+    r.check(
+        typed == "saisie à moitié" and page.locator("#mcp-run").is_visible() and kept == "oui",
+        "T9 : une saisie à moitié faite survit à un aller et retour ; les colonnes ne sont pas "
+        "reconstruites",
+        f"{typed!r} · {kept}",
+    )
+    # A list reached by the keyboard keeps its place when the steps are walked.
+    tools = page.locator('#mcp-commands .mcp-item[data-kind="tools"]')
+    tools.first.focus()
+    page.keyboard.press("End")
+    page.locator("#mcp-stepper .diagram-step-prev").click()
+    page.locator("#mcp-stepper .diagram-step-next").click()
+    place = tools.evaluate_all("all => all.findIndex(i => i.tabIndex === 0)")
+    r.check(place == 4, "T9 : la place du clavier dans la liste est gardée", str(place))
+    for width, height in ((390, 844), (1366, 768)):
+        page.set_viewport_size({"width": width, "height": height})
+        wide = page.evaluate(
+            "() => [...document.querySelectorAll('.mcp-column')]"
+            ".every(c => c.scrollWidth <= c.clientWidth + 1)"
+            " && document.documentElement.scrollWidth <= innerWidth + 1"
+        )
+        r.check(wide, f"T9 : à {width} px, les colonnes sans débordement")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    page.locator("#mcp-stepper .diagram-step-live").click()
+
+
 def _mcp_lab(r: Run, errors: list[str]) -> None:
     page = r.page
     r.goto_app()
@@ -9224,6 +9343,7 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     )
     page.locator("#mcp-stepper .diagram-step-live").click()
     r.shot("61-atelier-mcp-poignee-de-main")
+    _mcp_columns_by_step(r)
 
     # (4) A call by hand, then an unknown term: `isError`, a result, a red arrow.
     page.locator("#mcp-model-fold > summary").click()
@@ -9882,19 +10002,54 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
         == "En ce moment. Le harnais demande la liste des outils. Il la montrera au modèle, "
         "qui pourra alors en choisir un."
         and len(waiting) == 3
-        and all(text.endswith("En attente") for text in waiting),
-        "S33 : connexion en cours, la phrase dit ce que le harnais demande et pourquoi ; trois "
-        "colonnes en attente",
+        and waiting[0].endswith(_MCP_ASKED)
+        and waiting[1:]
+        == [
+            "Ressources Aucun Ce serveur n'annonce pas de ressources.",
+            "Prompts Aucun Ce serveur n'annonce pas de prompts.",
+        ],
+        "S33, T9 : connexion en cours, la phrase dit ce que le harnais demande et pourquoi ; "
+        "Outils attend sa réponse, les deux autres disent déjà « Aucun » et pourquoi",
         f"{now} · {waiting}",
     )
     page.locator("#mcp-stepper .diagram-step-prev").click()
     replayed = page.locator("#mcp-now").inner_text()
+    answered = page.evaluate(_MCP_COLUMNS_JS)
+    page.locator("#mcp-stepper .diagram-step-prev").click()
+    first = page.evaluate(_MCP_COLUMNS_JS)
+    r.check(
+        _mcp_states(answered) == ["idle", "none", "none"]
+        and _mcp_states(first) == ["idle", "idle", "idle"]
+        and all(c["text"].endswith(_MCP_NOT_ASKED) for c in first["columns"].values()),
+        "T9 : « Aucun » dès la réponse à initialize, pas avant",
+        f"{first} · {answered}"[:400],
+    )
     page.locator("#mcp-stepper .diagram-step-live").click()
     r.check(
         replayed.startswith("À cette étape. ")
         and page.locator("#mcp-now").inner_text().startswith("En ce moment. "),
         "S33 : ◀ pendant la connexion dit « À cette étape », le direct « En ce moment »",
         replayed,
+    )
+    page.unroute("**/api/mcp_lab")
+
+    # (4b) T9: the list received while the connection still opens: its names, nothing to click.
+    def received(route) -> None:  # noqa: ANN001
+        response = route.fetch()
+        body = response.json()
+        body["last_session"] = _mcp_fake_session(body["seq"])[:5]
+        body["open_server"] = None
+        route.fulfill(response=response, json=body)
+
+    page.route("**/api/mcp_lab", received)
+    _goto_mcp(r)
+    names = page.evaluate(_MCP_COLUMNS_JS)["columns"]["tools"]
+    r.check(
+        names["state"] == "listed"
+        and names["text"] == "Outils 1 Le modèle choisit search_datasets"
+        and page.locator("#mcp-commands button").count() == 0,
+        "T9 : liste reçue avant la fin de la connexion : ses noms, sans rien à cliquer",
+        str(names),
     )
     page.unroute("**/api/mcp_lab")
 
@@ -9955,7 +10110,8 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
     empty = [_flat(page.locator(f"#mcp-column-{k}").inner_text()) for k in ("resources", "prompts")]
     r.check(
         [text.split(" Ce serveur")[0] for text in empty] == ["Ressources Aucun", "Prompts Aucun"]
-        and widths[0] > 3 * max(widths[1:])
+        and all(text.endswith("s.") for text in empty)  # T9: the reason, written
+        and widths[0] > 2 * max(widths[1:])
         and kinds
         == [
             ["query", "text", "text"],
@@ -10024,6 +10180,21 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
     listed = page.locator('#mcp-seq li.mcp-row[data-method="prompts/list"]')
     expect(listed).to_have_count(1, timeout=10_000)
     panel = page.locator("#mcp-column-prompts")
+    walked = [
+        (step["columns"]["prompts"]["state"], step["columns"]["prompts"]["text"])
+        for step in _mcp_walk(r)
+        if step["columns"]["resources"]["state"] == "listed"
+    ]
+    page.locator("#mcp-stepper .diagram-step-live").click()
+    r.check(
+        [state for state, _ in walked][:3] == ["idle", "asked", "failed"]
+        and {state for state, _ in walked[2:]} == {"failed"}
+        and walked[2][1].endswith(
+            "La liste des prompts a échoué : Le serveur n'a pas répondu dans le délai (10 s)."
+        ),
+        "T9 : demande sans réponse : « ? », puis l'échec et sa raison, gardés aux étapes suivantes",
+        str(walked)[:400],
+    )
     model = page.locator('#mcp-seq li.mcp-row[data-kind="model"]')
     r.check(
         "is-error" in (listed.get_attribute("class") or "")
@@ -10220,6 +10391,7 @@ def _mcp_fake_session(seq: int) -> list[dict[str, Any]]:
         "inputSchema": _DATAGOUV_SCHEMA,
     }
     listed = json.dumps({"jsonrpc": "2.0", "id": 1, "result": {"tools": [served]}})
+    offers = json.dumps({"jsonrpc": "2.0", "id": 0, "result": {"capabilities": {"tools": {}}}})
     first = seq - 11
     message = lambda direction, method, text, kind, ms, reply=None: {  # noqa: E731
         "direction": direction,
@@ -10249,7 +10421,8 @@ def _mcp_fake_session(seq: int) -> list[dict[str, Any]]:
         (
             "mcp90",
             "mcp_lab_message",
-            message("from_server", "initialize", answer(0), "response", 40, first + 2),
+            message("from_server", "initialize", offers, "response", 40, first + 2)
+            | {"announced": ["tools"]},
         ),
         (
             "mcp90",
@@ -10259,7 +10432,8 @@ def _mcp_fake_session(seq: int) -> list[dict[str, Any]]:
         (
             "mcp90",
             "mcp_lab_message",
-            message("from_server", "tools/list", listed, "response", 30, first + 4),
+            message("from_server", "tools/list", listed, "response", 30, first + 4)
+            | {"listed": ["search_datasets"]},
         ),
         (
             "mcp90",

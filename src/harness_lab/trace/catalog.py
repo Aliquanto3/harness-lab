@@ -2378,6 +2378,10 @@ class McpLabMessagePayload(BaseModel):
     error: McpLabRpcError | None = None
     is_error: bool = False
     unsolicited: bool = False
+    # T9, what the columns of the page say at this message: the primitives an opening's answer
+    # announces; the names (a resource's address) a list's answer gives. `None` for any other.
+    announced: list[Literal["tools", "resources", "prompts"]] | None = None
+    listed: list[str] | None = None
 
 
 class McpLabExchangeStartedPayload(BaseModel):

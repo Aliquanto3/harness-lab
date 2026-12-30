@@ -295,6 +295,8 @@ export function frames(envelopes) {
               : null,
           json: p.jsonrpc,
           unsolicited: p.unsolicited,
+          announced: p.announced,
+          listed: p.listed,
           net: isNetwork(phaseOf.get(base)?.server ?? connect?.server),
         });
         if (p.method === "tools/list" && reply) arrow.mv = "tools";
@@ -1047,6 +1049,7 @@ function onShow(arrow, index) {
   updateRoving();
   renderArchReveal(seen);
   renderModelReveal(seen);
+  updateColumns();
   renderNow();
 }
 
@@ -1939,6 +1942,7 @@ function renderControls() {
 // chooses it. Their items open one form, under the columns.
 const KINDS_SHOWN = [["tools", "wrench"], ["resources", "doc"], ["prompts", "chat"]];
 let commandsKey = null;
+const columns = new Map(); // kind -> its nodes and what it last said (`updateColumns`)
 const forms = new Map(); // `kind:index` -> its nodes: what is typed survives a redraw and a detour
 
 function renderCommands() {
@@ -1953,49 +1957,108 @@ function renderCommands() {
     showForm();
     const box = $("mcp-commands");
     box.replaceChildren();
+    columns.clear();
     box.hidden = !key;
     if (key) buildColumns(box, open);
-  }
+  } else updateColumns();
   updateCommands();
   renderNow();
 }
 
-// `end`: the connection's lists; `null` while it opens.
+// T9: what a column says at the step `index`, from the arrows shown and nothing later: `idle`, not
+// asked yet; `asked`, its request without its answer; then `listed`, `none` or `failed`, with why.
+// Once the lists are given to the host (`prims`), the connection's end alone says it.
+function columnState(model, kind, index) {
+  const method = `${kind}/list`;
+  const shown = (arrow) => Boolean(arrow) && arrow.revealAt <= index;
+  const phase = model.phases[0].key;
+  const messages = model.arrows.filter((a) => a.phase === phase && a.kind === "rpc" && !a.unsolicited);
+  const end = model.connect?.status === "ok" ? model.connect : null;
+  const given = Boolean(end) && model.arrows.some((a) => a.prims && shown(a));
+  // The last message of the opening: a `server/discover` followed by `initialize` decides nothing.
+  const opening = messages.filter((a) => a.method === "initialize" || a.method === "server/discover").at(-1);
+  const opened = opening?.messageType === "response" && shown(opening);
+  const announced = end ? Boolean(end.primitives?.[kind]) : opening?.announced?.includes(kind) ?? true;
+  if ((given || opened) && !announced) return { state: "none", reason: t(`mcp.lists.not_announced.${kind}`) };
+  const request = messages.find((a) => a.method === method && a.from === CLIENT);
+  const reply = messages.find((a) => a.method === method && a.from === SERVER);
+  const failure = end?.list_errors?.find((e) => e.method === method);
+  // A request left without an answer: its failure shows from the next step.
+  const answered = given || shown(reply) || (failure && request && index > request.revealAt);
+  if (!answered) return { state: shown(request) ? "asked" : "idle" };
+  const error = failure?.error_text || (reply?.messageType === "error" ? reply.error : null);
+  if (error) return { state: "failed", reason: t(`mcp.lists.failed_${kind}`, { reason: clip(error, MAX_ABOUT) }) };
+  const names = end ? (end[kind] ?? []).map((entry) => itemName(kind, entry)) : reply.listed;
+  if (!names) return { state: "asked" };
+  return names.length ? { state: "listed", names } : { state: "none", reason: t(`mcp.lists.none_${kind}`) };
+}
+
+// The three columns, built once per connection under way (`end`: `null`) then open (its lists);
+// `updateColumns` only shows and hides, so that a form, a scroll and the focus are kept.
 function buildColumns(box, end) {
-  const widths = [];
   for (const [kind, icon] of KINDS_SHOWN) {
-    const list = end?.[kind];
-    const failed = end ? (end.list_errors || []).find((e) => e.method === `${kind}/list`) : null;
-    const empty = Boolean(end) && !failed && !list?.length;
     const column = el("div", `mcp-column is-${kind}`);
     column.id = `mcp-column-${kind}`;
     column.setAttribute("role", "group");
     const title = el("h3", "mcp-column-title");
     title.id = `mcp-column-title-${kind}`;
     column.setAttribute("aria-labelledby", title.id);
-    if (!empty) title.append(picto(icon));
-    title.append(el("span", null, t(`mcp.tabs.${kind}`)));
-    column.append(title);
-    widths.push(empty ? "max-content" : kind === "tools" ? "minmax(0, 1.35fr)" : "minmax(0, 1fr)");
-    if (empty) {
-      column.classList.add("is-empty");
-      const none = sentence("mcp-note", t("mcp.lists.none"));
-      const reason = t(end.primitives?.[kind] ? `mcp.lists.none_${kind}` : `mcp.lists.not_announced.${kind}`);
-      none.title = reason;
-      column.append(none, srOnly(reason));
-    } else {
-      column.append(sentence("mcp-note mcp-column-who", t(`mcp.who.${kind}`)));
-      if (!end) column.append(sentence("mcp-note", t("mcp.lists.waiting")));
-      else if (failed) column.append(sentence("mcp-note", t(`mcp.lists.failed_${kind}`, { reason: clip(failed.error_text, MAX_ABOUT) })));
-      else {
-        title.append(el("span", "mcp-column-count", fmt(list.length)));
-        column.append(itemList(kind, list));
-      }
-      if (kind === "tools" && list?.length) column.append(itemButton("ask", 0, t("mcp.call.model"), t("mcp.call.model_hint")));
+    const count = el("span", "mcp-column-count");
+    title.append(picto(icon), el("span", null, t(`mcp.tabs.${kind}`)), count);
+    const who = sentence("mcp-note mcp-column-who", t(`mcp.who.${kind}`));
+    const said = el("div", "mcp-column-state");
+    const items = el("div", "mcp-column-list");
+    if (end?.[kind]?.length) {
+      items.append(itemList(kind, end[kind]));
+      if (kind === "tools") items.append(itemButton("ask", 0, t("mcp.call.model"), t("mcp.call.model_hint")));
     }
+    column.append(title, who, said, items);
+    columns.set(kind, { column, count, who, said, items, sig: null });
     box.append(column);
   }
-  box.style.setProperty("--mcp-columns", widths.join(" "));
+  updateColumns();
+}
+
+function updateColumns() {
+  const model = store.model;
+  if (!columns.size || !model?.phases.length) return;
+  const widths = [];
+  for (const [kind] of KINDS_SHOWN) {
+    const node = columns.get(kind);
+    const { state, reason = "", names = [] } = columnState(model, kind, shownIndex);
+    widths.push(state === "none" ? "minmax(6.5em, 0.4fr)" : kind === "tools" ? "minmax(0, 1.35fr)" : "minmax(0, 1fr)");
+    const sig = JSON.stringify([state, reason, names]);
+    if (node.sig === sig) continue;
+    node.sig = sig;
+    node.column.dataset.state = state;
+    node.column.classList.toggle("is-empty", state === "none");
+    node.count.textContent = state === "listed" ? fmt(names.length) : "";
+    node.who.hidden = state === "none";
+    node.items.hidden = state !== "listed";
+    node.said.replaceChildren(...columnSays(state, reason, node.items.childElementCount ? [] : names));
+  }
+  $("mcp-commands").style.setProperty("--mcp-columns", widths.join(" "));
+}
+
+// The state in writing; the large « ? » is a drawing. `names`: listed while the connection is
+// still opening, before its end gives the elements to try.
+function columnSays(state, reason, names) {
+  if (state === "idle") return [sentence("mcp-note", t("mcp.lists.not_asked"))];
+  if (state === "asked") {
+    const mark = el("span", "mcp-column-mark", "?");
+    mark.setAttribute("aria-hidden", "true");
+    return [mark, sentence("mcp-note", t("mcp.lists.asked"))];
+  }
+  if (state === "none") return [sentence("mcp-note mcp-column-none", t("mcp.lists.none")), sentence("mcp-note", reason)];
+  if (state === "failed") return [sentence("mcp-note", reason)];
+  if (!names.length) return [];
+  const list = el("ul", "mcp-column-names");
+  for (const name of names) {
+    const item = el("li");
+    item.append(codeName(name));
+    list.append(item);
+  }
+  return [list];
 }
 
 // A list of elements: one tab stop, the arrows, Home and End inside (a server may list dozens).
