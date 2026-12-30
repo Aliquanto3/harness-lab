@@ -625,7 +625,7 @@ session:
       server: "Probabilités indisponibles avec {provider} : HarnessLab ne les lit que dans le moteur qui tourne dans son propre processus (un fichier GGUF chargé par HarnessLab)."
     # G5: the structured-output demonstration, `POST /api/llm_lab/structured`.
     structured:
-      no_model: "Aucun modèle actif : choisissez-en un dans l'atelier."
+      no_model: "Aucun modèle actif : choisissez-en un sur la page Modèles."
       cloud: "Sortie contrainte indisponible : le modèle tourne chez {provider}, et HarnessLab n'envoie pas de format imposé aux modèles cloud (seul le moteur local reçoit une grammaire)."
       no_grammar: "Sortie contrainte indisponible : ce moteur ne sait pas imposer une grammaire à sa réponse."
       failed: "La démonstration de la sortie contrainte s'est interrompue sur une erreur."

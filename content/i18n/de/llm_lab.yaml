@@ -12,7 +12,7 @@ intro_text: >-
   das aktive Modell der Werkstatt, ohne dessen Gespräch anzutasten.
 change_model_text: "Modell in der Werkstatt wechseln"
 active_model_text: "Aktives Modell"
-no_model_text: "Kein aktives Modell: Wählen Sie eines in der Werkstatt."
+no_model_text: "Kein aktives Modell: Wählen Sie eines auf der Seite Modelle."
 busy_text: "Derzeit nicht verfügbar: {raison}"
 
 sections:

@@ -13,7 +13,7 @@ intro_text: >-
   l'atelier, sans toucher à sa conversation.
 change_model_text: "Changer de modèle dans l'atelier"
 active_model_text: "Modèle actif"
-no_model_text: "Aucun modèle actif : choisissez-en un dans l'atelier."
+no_model_text: "Aucun modèle actif : choisissez-en un sur la page Modèles."
 busy_text: "Indisponible pour l'instant : {raison}"
 
 sections:

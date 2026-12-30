@@ -548,13 +548,13 @@ session:
   llm_lab:
     # S3: the witness model, served beside the active one.
     witness:
-      noun: "Zeugen"
-      label: "das Zeugen-Modell {label}"
-      tokenizer: "Exakte Zerlegung durch den Tokenizer des Zeugen-Modells."
-      download: "Zeugen-Modell herunterladen ({size} MB)"
-      absent: "Das Zeugen-Modell {label} fehlt auf diesem Arbeitsplatz (Datei {file} in {folder}). Laden Sie es zum Rechnen herunter."
-      damaged: "Die Datei des Zeugen-Modells ist beschädigt oder nicht die erwartete (anderer sha256-Wert): Löschen Sie {path} und laden Sie sie dann erneut herunter."
-      load_failed: "Das Zeugen-Modell {label} konnte nicht geladen werden ({kind}). Starten Sie die Berechnung erneut; schlägt sie weiter fehl, starten Sie HarnessLab neu."
+      noun: "Referenz"
+      label: "das Referenzmodell {label}"
+      tokenizer: "Exakte Zerlegung durch den Tokenizer des Referenzmodells."
+      download: "Referenzmodell herunterladen ({size} MB)"
+      absent: "Das Referenzmodell {label} fehlt auf diesem Arbeitsplatz (Datei {file} in {folder}). Laden Sie es zum Rechnen herunter."
+      damaged: "Die Datei des Referenzmodells ist beschädigt oder nicht die erwartete (anderer sha256-Wert): Löschen Sie {path} und laden Sie sie dann erneut herunter."
+      load_failed: "Das Referenzmodell {label} konnte nicht geladen werden ({kind}). Starten Sie die Berechnung erneut; schlägt sie weiter fehl, starten Sie HarnessLab neu."
     # S24: a larger model, for the learner's text only.
     layer_model:
       noun: "„{label}“"
@@ -579,8 +579,8 @@ session:
       crashed: "Das Lesen der Schichten ist nicht verfügbar: Die Prüfung der Engine ist abgestürzt (Code {detail}). Die gemessenen Sätze bleiben nutzbar."
       slow: "Die Prüfung der Engine dauerte länger als {seconds} s: Sie wurde gestoppt und läuft beim nächsten Öffnen dieses Schritts erneut. Die gemessenen Sätze bleiben nutzbar."
       context: "Die Engine konnte das Lesen nicht starten ({detail}). Schließen Sie Anwendungen, um Speicher freizugeben, und versuchen Sie es erneut."
-      file: "Die Datei des Zeugen-Modells hat sich seit dem Laden geändert. Starten Sie HarnessLab neu und versuchen Sie es erneut."
-      unreadable: "Das Lesen der Schichten ist nicht verfügbar: Die Datei des Zeugen-Modells konnte nicht gelesen werden ({detail}). Vielleicht nutzt sie ein anderes Programm, oder sie ist unvollständig: Öffnen Sie diesen Schritt erneut, um es noch einmal zu versuchen. Die gemessenen Sätze bleiben nutzbar."
+      file: "Die Datei des Referenzmodells hat sich seit dem Laden geändert. Starten Sie HarnessLab neu und versuchen Sie es erneut."
+      unreadable: "Das Lesen der Schichten ist nicht verfügbar: Die Datei des Referenzmodells konnte nicht gelesen werden ({detail}). Vielleicht nutzt sie ein anderes Programm, oder sie ist unvollständig: Öffnen Sie diesen Schritt erneut, um es noch einmal zu versuchen. Die gemessenen Sätze bleiben nutzbar."
       architecture: "Das Lesen der Schichten ist nicht verfügbar: Diese Seite kann kein Modell der Architektur {detail} lesen. Die gemessenen Sätze bleiben nutzbar."
       file_model: "Die Datei von {label} hat sich seit dem Laden geändert. Starten Sie HarnessLab neu und versuchen Sie es erneut."
       unreadable_model: "Das Lesen der Schichten ist nicht verfügbar: Die Datei von {label} konnte nicht gelesen werden ({detail}). Vielleicht nutzt sie ein anderes Programm, oder sie ist unvollständig: Wählen Sie dieses Modell erneut, um es noch einmal zu versuchen. Die gemessenen Sätze bleiben nutzbar."
@@ -620,7 +620,7 @@ session:
       server: "Wahrscheinlichkeiten mit {provider} nicht verfügbar: HarnessLab liest sie nur in der Engine, die in seinem eigenen Prozess läuft (eine von HarnessLab geladene GGUF-Datei)."
     # G5: the structured-output demonstration, `POST /api/llm_lab/structured`.
     structured:
-      no_model: "Kein aktives Modell: Wählen Sie eines in der Werkstatt."
+      no_model: "Kein aktives Modell: Wählen Sie eines auf der Seite Modelle."
       cloud: "Eingeschränkte Ausgabe nicht verfügbar: Das Modell läuft bei {provider}, und HarnessLab sendet keine vorgegebene Form an Cloud-Modelle (nur die lokale Engine erhält eine Grammatik)."
       no_grammar: "Eingeschränkte Ausgabe nicht verfügbar: Diese Engine kann ihrer Antwort keine Grammatik auferlegen."
       failed: "Die Demonstration der eingeschränkten Ausgabe wurde durch einen Fehler unterbrochen."
@@ -1106,7 +1106,7 @@ config:
     duplicate: "Nicht verfügbar: Die Kennung „{name}“ von [[llm_lab.layer_models]] ist bereits vergeben. Korrigieren Sie harness-lab.toml, dann starten Sie HarnessLab neu."
     invalid: "Nicht verfügbar: Das Modell „{name}“ von [[llm_lab.layer_models]] ist ungültig ({fields}). Korrigieren Sie harness-lab.toml, dann starten Sie HarnessLab neu."
   llm_witness:
-    absent: "Nicht verfügbar: Der Abschnitt [llm_lab.witness] von harness-lab.toml fehlt (er benennt das Zeugen-Modell der LLM-Werkstatt). Stellen Sie ihn wieder her, dann starten Sie HarnessLab neu."
+    absent: "Nicht verfügbar: Der Abschnitt [llm_lab.witness] von harness-lab.toml fehlt (er benennt das Referenzmodell der LLM-Werkstatt). Stellen Sie ihn wieder her, dann starten Sie HarnessLab neu."
     invalid: "Nicht verfügbar: Der Abschnitt [llm_lab.witness] ist ungültig ({fields}). Korrigieren Sie harness-lab.toml, dann starten Sie HarnessLab neu."
   rag_lab_decision:
     absent: "Nicht verfügbar: Der Abschnitt [rag_lab.decision.classifier] von harness-lab.toml fehlt (er benennt den Klassifikator von System One). Stellen Sie ihn wieder her, dann starten Sie HarnessLab neu."
