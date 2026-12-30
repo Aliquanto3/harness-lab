@@ -139,3 +139,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 20:16 · T3 · dev · relancé (Opus, agent neuf) · be9589e5
 - 2026-12-30 20:16 · T4 · dev · relancé (Opus, agent neuf) · c785314e
 - 2026-12-30 20:25 · T8 · review · passe 1 (Opus) : 1 medium corrigé (filtre muet sur « chunking » et les noms des autres onglets), 4 low corrigés ; passe 2 sur le correctif lancée (Sonnet) · 79899fc6
+- 2026-12-30 20:25 · T8 · recette · « Vectorisation » et « Reclassement » s'écartent du glossaire français (« Embedding », « Reranking ») · -
