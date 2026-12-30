@@ -454,3 +454,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 00:38 · Z8 · dev · retours du lecteur neuf (Sonnet, hl-w11) · 5f9981d7
 - 2026-12-30 00:48 · Z7 · dev · fini, PR #372 : 7 points corrigés sur 8, test MCP instable non reproduit ; constat : avec l'heure injectée (H3), le préremplissage est perdu à chaque changement de minute ; second avis lancé (Haiku) · 66d89454
 - 2026-12-30 00:53 · Z7 · review · second avis : 1 medium corrigé (phrase affichée pour un modèle cloud sans réglage déclaré), 3 low acceptés ; fusion à la CI verte · 6076aded
+- 2026-12-30 01:00 · S15 · dev · finie, PR #373 (brouillon), vrai modèle essayé, E2E 247/247 avant fusion de main ; bloquée par la publication HF (commit provisoire) ; second avis lancé (Haiku) · b00fe3ff
