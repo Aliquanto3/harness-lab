@@ -582,11 +582,15 @@ def test_a_scenario_is_played_in_the_sessions_language(lang):
     )
     bricks = [e.payload for e in get_journal().events_since(mark) if e.kind == "bricks_changed"]
     card = next(b for b in bricks[-1]["bricks"] if b["id"] == "tools")
-    assert card["explanation_text"] == load_brick_content("tools", lang).explanation_text
+
+    def explained(language: str) -> list:
+        return load_brick_content("tools", language).model_dump()["explanation_text"]
+
+    assert card["explanation_text"] == explained(lang)
     assert card["label_text"] == BRICK_NAMES.get(lang, {"tools": "Outils"})["tools"]
     if lang != "fr":
         assert entry["title_text"] != "Outils natifs"
-        assert card["explanation_text"] != load_brick_content("tools", "fr").explanation_text
+        assert card["explanation_text"] != explained("fr")
     session.close()
 
 

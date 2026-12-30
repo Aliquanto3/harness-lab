@@ -37,8 +37,8 @@ def test_german_overlays_do_not_keep_the_french_guardrail_word() -> None:
 @pytest.mark.parametrize(
     ("lang", "theory", "shown"),
     [
-        ("fr", "elle va de −1 à 1 en théorie", "affiche donc un score de 0 à 1"),
-        ("en", "in theory it ranges from −1 to 1", "it shows a score from 0 to 1"),
+        ("fr", "Elle va de −1 à 1 en théorie", "affiche donc un score de 0 à 1"),
+        ("en", "In theory it ranges from −1 to 1", "it shows a score from 0 to 1"),
         ("de", "Theoretisch reicht sie von −1 bis 1", "zeigt daher einen Score von 0 bis 1"),
     ],
 )
@@ -90,10 +90,15 @@ def _explanation(lang: str, brick: str) -> list:
     return yaml.safe_load(_text(lang, f"bricks/{brick}.yaml"))["explanation_text"]
 
 
+def _blocks(blocks: list) -> list:
+    """The paragraphs and the lists, those of the titled sections (T4) included."""
+    return [x for b in blocks for x in (b["blocks"] if isinstance(b, dict) else [b])]
+
+
 def _words(blocks: list) -> int:
-    """The words as the page shows them: a citation counts for its displayed text, or for its
-    term without one, a lone punctuation mark for nothing."""
-    text = " ".join(t for b in blocks for t in (b if isinstance(b, list) else [b]))
+    """The words as the page shows them, titles aside: a citation counts for its displayed text,
+    or for its term without one, a lone punctuation mark (bold's `**` too) for nothing."""
+    text = " ".join(t for b in _blocks(blocks) for t in (b if isinstance(b, list) else [b]))
     text = guide_search.render_citations(text, glossary.load_terms("fr"))
     return sum(1 for word in text.split() if any(c.isalnum() for c in word))
 
@@ -113,10 +118,16 @@ def test_the_french_explanation_holds_in_90_words(brick: str) -> None:
 def test_the_explanation_is_a_sentence_three_points_a_try_and_a_doc_link(
     lang: str, brick: str
 ) -> None:
-    first, points, try_it, link = _explanation(lang, brick)
+    sections = _explanation(lang, brick)
+    blocks = _blocks(sections)
+    (first,) = sections[0]["blocks"]
     assert isinstance(first, str) and first.endswith(".")
-    assert isinstance(points, list) and len(points) <= 3
-    assert try_it.startswith({"fr": "À essayer", "en": "Try it", "de": "Ausprobieren"}[lang])
+    (points,) = (b for b in blocks if isinstance(b, list))
+    assert len(points) <= 3
+    prefix = {"fr": "À essayer", "en": "Try it", "de": "Ausprobieren"}[lang]
+    assert len([b for b in blocks if isinstance(b, str) and b.startswith(prefix)]) == 1
+    assert [s.get("fold", False) for s in sections] == [False] * (len(sections) - 1) + [True]
+    (link,) = sections[-1]["blocks"]
     match = glossary.DOC_CITATION.fullmatch(link)
     assert match and "github.com" in match.group(2)
     page, anchor = match.group(1).split("#")

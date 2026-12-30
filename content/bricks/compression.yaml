@@ -17,7 +17,7 @@ explanation_text:
       - "À essayer : dans le scénario « Compression du contexte », comparez avec et sans."
   - title_text: "Limites"
     blocks:
-      - "La prose passe telle quelle. HarnessLab ne permet pas de récupérer ce qui est coupé."
+      - "La prose passe telle quelle. HarnessLab ne récupère pas ce qui est coupé."
   - title_text: "Pour aller plus loin"
     fold: true
     blocks:
