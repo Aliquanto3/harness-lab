@@ -4066,8 +4066,12 @@ let shownNoMcp = ""; // S35: why « + MCP » is grey, at the last render
 function renderComposer() {
   const state = store.sessionState;
   const ready = state?.state === "idle" && !state.reason_text;
-  setFieldReady(ready);
-  document.getElementById("composer-send").disabled = !ready;
+  // Z9: before `/api/state` answers (another fetch may render first), the state is unknown:
+  // the composer keeps the page's own, never disabled then enabled.
+  if (state) {
+    setFieldReady(ready);
+    document.getElementById("composer-send").disabled = !ready;
+  }
   // D1 (K-02): `aria-disabled` and the reason written beside each button (reasons.js); the
   // long reason of a busy session stays in « composer-reason », the short one is beside.
   const clear = document.getElementById("clear-conversation");
