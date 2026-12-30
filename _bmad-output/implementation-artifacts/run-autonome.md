@@ -108,3 +108,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 19:36 · T2 · recette · rose d'une brique allumée au vidéoprojecteur ; mot « Contexte » seul dans le bandeau · -
 - 2026-12-30 19:36 · T3 · dev · lancé (Opus), sans cadrage, empilé sur la branche de T2 · f432522c
 - 2026-12-30 19:37 · T5 · dev · fini, 733 tests ciblés, E2E verts · 76ff4532
+- 2026-12-30 19:37 · T5 · PR · #382 ouverte · 76ff4532
