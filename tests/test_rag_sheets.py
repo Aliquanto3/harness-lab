@@ -805,3 +805,61 @@ def test_the_update_cost_of_a_chunking_says_what_the_workshop_does(lang, whole, 
     }
     assert whole in said.pop("paragraphs")
     assert len(said) == 3 and all(unmeasured in text for text in said.values())
+
+
+# ---------- T8: the grid in colour, a sentence per card, the stage labels translated ----------
+
+STAGE_LABELS = {
+    "chunking": ("Découpage", "Chunking", "Zerlegung"),
+    "embedding": ("Vectorisation", "Embedding", "Einbettung"),
+    "vector_store": ("Base vectorielle", "Vector store", "Vektordatenbank"),
+    "vector_search": ("Recherche dense", "Dense retrieval", "Dichte Suche"),
+    "lexical_search": ("BM25", "BM25", "BM25"),
+    "fusion": ("Fusion (RRF)", "Fusion (RRF)", "Fusion (RRF)"),
+    "rerank": ("Reclassement", "Reranking", "Neusortierung"),
+    "context": ("Enrichissement du prompt", "Prompt augmentation", "Prompt-Anreicherung"),
+    "generation": ("Génération", "Generation", "Generierung"),
+    "query": ("Compréhension de la question", "Query understanding", "Anfrageverständnis"),
+    "router": ("Routeur de stratégie", "Strategy router", "Strategie-Router"),
+    "passage_filter": ("Filtre de passages", "Passage filter", "Passagenfilter"),
+    "grounding_check": ("Contrôle d'ancrage", "Grounding check", "Verankerungsprüfung"),
+    "fallback": ("Repli correctif", "Corrective fallback", "Korrigierende Rückfallstufe"),
+}
+
+
+@pytest.mark.parametrize(("rank", "lang"), list(enumerate(("fr", "en", "de"))))
+def test_the_stage_labels_of_the_sheets_are_in_the_language_of_the_page(rank, lang):
+    assert set(STAGE_LABELS) == set(lab.SHEETED_KINDS)
+    expected = {kind: labels[rank] for kind, labels in STAGE_LABELS.items()}
+    assert sheets.load_sheets(lang).texts["kinds"] == expected
+    body = sheets.listing(lang)
+    assert {c["kind"]: c["kind_label_text"] for c in body["components"]} == expected
+    for key in lab_components():  # the banner of a sheet says the same
+        assert sheets.component(lang, key)["kind_label_text"] == expected[key.split(".")[0]], key
+    if lang == "en":  # English stays the words of the workshop
+        stages = lab.load_lab_content("en").stages
+        assert expected == {kind: stages[kind].label_text for kind in expected}
+
+
+@pytest.mark.parametrize(
+    ("lang", "count", "found"),
+    [
+        ("fr", "{n} fiches", "{n} sur {total} fiches"),
+        ("en", "{n} sheets", "{n} of {total} sheets"),
+        ("de", "{n} Steckbriefe", "{n} von {total} Steckbriefen"),
+    ],
+)
+def test_the_count_of_a_band_follows_the_filter(lang, count, found):
+    texts = sheets.listing(lang)["texts"]
+    assert (texts["family_count_text"], texts["family_found_text"]) == (count, found)
+
+
+def test_the_grid_marks_each_family_with_a_pictogram_of_the_sprite():
+    script = (STATIC / "rag-sheets.js").read_text(encoding="utf-8")
+    block = script[script.index("const FAMILY_ICON = {") :]
+    icons = dict(re.findall(r'(\w+): "([\w-]+)",', block[: block.index("};")]))
+    assert tuple(icons) == sheets.FAMILIES
+    assert len(set(icons.values())) == len(icons)
+    sprite = (STATIC / "icons.svg").read_text(encoding="utf-8")
+    assert [i for i in icons.values() if f'id="i-{i}"' not in sprite] == []
+    assert "sheet.summary" in script[script.index("button.dataset.search") :].split("\n")[0]

@@ -8,12 +8,22 @@ import { t } from "./i18n.js";
 import { $, el, registerTab } from "./rag.js";
 import { whileLoading } from "./rag-loading.js";
 
-// S31: a grid by family with a filter; a sheet opens in a dialog over the page, from its button or
+// S31, T8: a grid of one band per family, each card saying what its element is for, with a filter; a sheet opens in a dialog over the page, from its button or
 // from an address `#sheets/<type>/<id>` (the way in for a link of another tab or page).
 // T7: ◀ ▶ go through `order`, the sheets the grid showed (filter included) when the dialog opened;
 // `key` is the sheet on screen.
 const sh = { body: null, loading: null, asked: 0, key: null, order: [], scroll: null, leaving: false };
 const DIRECT = /^#sheets\/(component|architecture|art)\/([\w.]+)$/;
+// T8: the landmark of each family, a pictogram of `icons.svg` (its colour: `[data-family]`, rag.css).
+const FAMILY_ICON = {
+  architectures: "layers",
+  prepare: "scissors",
+  question: "chat",
+  search: "search",
+  prompt: "scroll",
+  answer: "check",
+  agents: "robot",
+};
 
 const fill = (template, values = {}) => String(template ?? "").replace(/\{(\w+)\}/g, (_, name) => String(values[name] ?? ""));
 
@@ -71,6 +81,7 @@ function allSheets() {
       id: a.id,
       family: a.family,
       label: a.label_text,
+      summary: a.summary_text,
       first: a.first_read_text,
       upcoming: a.available ? "" : tx("upcoming_text", { story: a.story }),
     })),
@@ -79,10 +90,11 @@ function allSheets() {
       id: c.key,
       family: c.family,
       label: c.label_text,
+      summary: c.summary_text,
       kind: c.kind_label_text,
       stage: names.indexOf(c.label_text) === names.lastIndexOf(c.label_text) ? "" : c.kind_label_text,
     })),
-    ...(art?.sheets ?? []).map((a) => ({ type: "art", id: a.id, family: a.family, label: a.title_text })),
+    ...(art?.sheets ?? []).map((a) => ({ type: "art", id: a.id, family: a.family, label: a.title_text, summary: a.summary_text })),
   ];
 }
 
@@ -96,45 +108,68 @@ const fold = (value) =>
     .replace(/œ/g, "oe")
     .replace(/’/g, "'");
 
+// A card: the name, the sentence, then its marks.
 function entry(sheet, familyLabel) {
-  const button = el("button", "rag-sh-entry", sheet.label);
+  const button = el("button", "rag-sh-entry");
   button.type = "button";
   button.dataset.sheetType = sheet.type;
   button.dataset.sheetId = sheet.id;
-  button.dataset.search = fold([sheet.label, sheet.kind ?? "", familyLabel].join(" "));
+  button.dataset.search = fold([sheet.label, sheet.summary, sheet.kind ?? "", familyLabel].join(" "));
   button.setAttribute("aria-haspopup", "dialog");
-  if (sheet.stage) button.append(" ", el("span", "rag-sh-stage", sheet.stage));
+  const name = el("span", "rag-sh-card-name", sheet.label);
+  if (sheet.stage) name.append(" ", el("span", "rag-sh-stage", sheet.stage));
+  button.append(name, " ", el("span", "rag-sh-summary", sheet.summary));
   if (sheet.first) button.append(" ", el("span", "rag-badge rag-sh-first-mark", tx("first_reads_title_text")));
   if (sheet.upcoming) button.append(" ", el("span", "rag-badge", sheet.upcoming));
   button.addEventListener("click", () => openSheet(sheet.type, sheet.id));
   return button;
 }
 
+// The pictogram of a family, on a square of its colour: a landmark, the name says it.
+function familyMark(id) {
+  const mark = el("span", "rag-sh-mark");
+  const [svg, use] = ["svg", "use"].map((tag) => document.createElementNS("http://www.w3.org/2000/svg", tag));
+  svg.setAttribute("class", "ico");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  use.setAttribute("href", `/static/icons.svg#i-${FAMILY_ICON[id]}`);
+  svg.append(use);
+  mark.append(svg);
+  return mark;
+}
+
 function drawList() {
   const sheets = allSheets();
   const nodes = [];
   for (const family of sh.body.families) {
-    const group = el("div", "rag-sh-family");
-    group.dataset.family = family.id;
-    group.append(el("h3", "rag-sh-group", family.label_text));
-    for (const sheet of sheets.filter((x) => x.family === family.id)) group.append(entry(sheet, family.label_text));
-    nodes.push(group);
+    const band = el("div", "rag-sh-family");
+    band.dataset.family = family.id;
+    const head = el("div", "rag-sh-band");
+    head.append(familyMark(family.id), el("h3", "rag-sh-group", family.label_text), el("span", "rag-sh-count"));
+    const cards = el("div", "rag-sh-cards");
+    for (const sheet of sheets.filter((x) => x.family === family.id)) cards.append(entry(sheet, family.label_text));
+    band.append(head, cards);
+    nodes.push(band);
   }
   if (sh.body.pending_text) nodes.push(el("p", "rag-note", sh.body.pending_text)); // empty since story 19b
   $("rag-sh-list").replaceChildren(...nodes);
 }
 
+// Each band says how many sheets it has, and « n of total » while the filter narrows them.
 function applyFilter() {
   if (!sh.body) return;
   const wanted = fold($("rag-sh-filter").value.trim());
   let found = 0;
-  for (const group of $("rag-sh-list").querySelectorAll(".rag-sh-family")) {
+  for (const band of $("rag-sh-list").querySelectorAll(".rag-sh-family")) {
+    const cards = band.querySelectorAll(".rag-sh-entry");
     let here = 0;
-    for (const button of group.querySelectorAll(".rag-sh-entry")) {
+    for (const button of cards) {
       button.hidden = !button.dataset.search.includes(wanted);
       if (!button.hidden) here += 1;
     }
-    group.hidden = here === 0;
+    band.hidden = here === 0;
+    const said = here === cards.length ? "family_count_text" : "family_found_text";
+    band.querySelector(".rag-sh-count").textContent = tx(said, { n: here, total: cards.length });
     found += here;
   }
   const said = found ? tx("count_text", { n: found }) : tx("none_text");

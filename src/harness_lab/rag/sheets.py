@@ -194,21 +194,20 @@ def listing(lang: str) -> dict[str, Any]:
     texts = content.texts
     lab_content = lab.load_lab_content(lang)
     info = erasure.load_erasure(lang)
+    kinds = texts["kinds"]  # T8: the stage labels of the sheets, in the page's language
     components = [
         {
             "key": f"{kind}.{option}",
             "kind": kind,
             "family": FAMILY_OF_KIND.get(kind, ""),  # empty: the content's test names it
-            "kind_label_text": lab_content.stages[kind].label_text,
+            "kind_label_text": kinds[kind],
             "label_text": lab_content.options[kind][option].label_text,
             "summary_text": lab_content.sheets[f"{kind}.{option}"].summary_text,
         }
         for kind in lab.SHEETED_KINDS
         for option in lab.OPTIONS[kind]
     ]
-    pending = [
-        {"kind": k, "label_text": lab_content.stages[k].label_text} for k in PENDING_SHEET_KINDS
-    ]
+    pending = [{"kind": k, "label_text": kinds[k]} for k in PENDING_SHEET_KINDS]
     return {
         "lang": lang,
         "texts": texts,
@@ -252,7 +251,7 @@ def component(lang: str, key: str) -> dict[str, Any]:
     return {
         "key": key,
         "kind": kind,
-        "kind_label_text": lab_content.stages[kind].label_text,
+        "kind_label_text": load_sheets(lang).texts["kinds"][kind],
         "label_text": lab_content.options[kind][option].label_text,
         **lab_content.sheets[key].model_dump(),
     }

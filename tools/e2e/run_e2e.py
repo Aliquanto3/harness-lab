@@ -22588,6 +22588,103 @@ def _sheet_filter(r: Run) -> None:
     expect(page.locator("#rag-sh-count")).to_have_text("")
 
 
+# T8: what a card and a band of the grid say, read from the page.
+_GRID_CARDS_JS = """() => [...document.querySelectorAll('#rag-sh-list .rag-sh-entry')].map((c) => ({
+  key: c.dataset.sheetId,
+  name: c.querySelector('.rag-sh-card-name')?.textContent.trim() ?? '',
+  summary: c.querySelector('.rag-sh-summary')?.textContent.trim() ?? '',
+}))"""
+_GRID_BANDS_JS = """() =>
+  [...document.querySelectorAll('#rag-sh-list .rag-sh-family')].map((b) => ({
+  family: b.dataset.family,
+  icon: b.querySelector('.rag-sh-mark use')?.getAttribute('href') ?? '',
+  colour: getComputedStyle(b.querySelector('.rag-sh-mark')).backgroundColor,
+  edges: [...new Set([...b.querySelectorAll('.rag-sh-entry')]
+    .map((c) => getComputedStyle(c).borderTopColor))],
+  count: b.querySelector('.rag-sh-count').textContent,
+  cards: b.querySelectorAll('.rag-sh-entry').length,
+}))"""
+_GRID_OVERFLOW_JS = """() => [document.documentElement, ...document.querySelectorAll(
+  '#rag-sh-list, #rag-sh-list .rag-sh-entry, #rag-sh-list .rag-sh-band')]
+  .filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.id || e.className || e.tagName)"""
+# The stage words that have a French form (BM25 and « Fusion (RRF) » are the same in French).
+_ENGLISH_STAGES = re.compile(
+    r"Chunking|Embedding\b|Vector store|Dense retrieval|Reranking|Prompt augmentation|Generation\b"
+    r"|Query understanding|Strategy router|Passage filter|Grounding check|Corrective fallback"
+)
+
+
+def _sheet_grid(r: Run) -> None:
+    """T8: one band per family (colour, pictogram, count), a name and a sentence per card, the
+    stage labels in French, the filter on the sentence, 390 px and projection."""
+    page = r.page
+    body = page.evaluate("() => fetch('/api/rag_lab/sheets').then((response) => response.json())")
+    served = {s["id"]: s["summary_text"] for s in body["architectures"]}
+    served |= {c["key"]: c["summary_text"] for c in body["components"]}
+    served |= {s["id"]: s["summary_text"] for s in body["state_of_art"]["sheets"]}
+    cards = page.evaluate(_GRID_CARDS_JS)
+    # A component's button carries its key as its id.
+    wrong = [c for c in cards if not c["name"] or c["summary"] != served.get(c["key"])]
+    r.check(
+        len(cards) == len(served) and not wrong,
+        "grille : chaque carte a son nom et la phrase de sa fiche",
+        str(wrong[:3]),
+    )
+    bands = page.evaluate(_GRID_BANDS_JS)
+    r.check(
+        len({b["colour"] for b in bands}) == len({b["icon"] for b in bands}) == 7
+        and all(b["edges"] == [b["colour"]] for b in bands)
+        and all(b["count"] == f"{b['cards']} fiches" for b in bands),
+        "grille : sept couleurs, sept pictogrammes, les cartes de la couleur, leur nombre",
+        str(bands),
+    )
+    english = _ENGLISH_STAGES.findall(page.inner_text("#rag-sh-list"))
+    _open_sheet(page, '[data-sheet-id="grounding_check.cloud"]')
+    position = page.locator("#rag-sh-position")
+    expect(position).to_contain_text("Contrôle d'ancrage", timeout=10_000)
+    r.check(
+        not english and not _ENGLISH_STAGES.search(position.inner_text()),
+        "grille et bandeau en français : aucune étiquette d'étape en anglais",
+        str(english),
+    )
+    page.keyboard.press("Escape")
+    # A word the sentence alone holds: neither a name, a stage nor a family.
+    page.fill("#rag-sh-filter", "JUSQU'A une taille")
+    shown = page.locator("#rag-sh-list .rag-sh-entry:visible")
+    kept = shown.evaluate_all("els => els.map(e => e.dataset.sheetId)")
+    band = page.locator("#rag-sh-list .rag-sh-family:visible")
+    total = next(b["cards"] for b in bands if b["family"] == "prepare")
+    r.check(
+        kept == ["chunking.paragraphs"]
+        and band.count() == 1
+        and band.locator(".rag-sh-count").inner_text() == f"1 sur {total} fiches",
+        "filtre sur un mot de la phrase : la fiche reste, seule sa famille, « 1 sur n »",
+        str(kept),
+    )
+    page.fill("#rag-sh-filter", "")
+    page.set_viewport_size({"width": 390, "height": 844})
+    narrow = page.evaluate(_GRID_OVERFLOW_JS)
+    r.shot("t8-rag-grille-390")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    _toggle_projection(page)
+    projected = page.evaluate(_GRID_OVERFLOW_JS)
+    r.shot("t8-rag-grille-projection")
+    _toggle_projection(page)
+    r.check(
+        not narrow and not projected,
+        "grille à 390 px et en projection : rien ne déborde",
+        str((narrow[:3], projected[:3])),
+    )
+    r.shot("t8-rag-grille")
+    light = _contrast_sweep(r, ["#rag-sh-list"])
+    _pick_theme(page, "dark")
+    dark = _contrast_sweep(r, ["#rag-sh-list"])
+    r.shot("t8-rag-grille-sombre")
+    _pick_theme(page, "system")
+    failed = str((light[:3], dark[:3]))
+    r.check(not light and not dark, "grille : contrastes AA en clair et en sombre", failed)
+
+
 _FOCUSED_SHEET = "() => document.activeElement.dataset.sheetId || document.activeElement.id"
 
 
@@ -22842,6 +22939,7 @@ def s_rag_lab_sheets(r: Run) -> None:
             "Fiches : une grille de sept familles",
             str(groups),
         )
+        _sheet_grid(r)
         _sheet_filter(r)
         r.check(
             page.locator("#rag-sh-list .rag-note").count() == 0
