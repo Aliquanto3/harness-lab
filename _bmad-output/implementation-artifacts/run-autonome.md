@@ -517,3 +517,4 @@ Toutes dans `docs/recette/cahier-recette-lot-s-2026-12-29.html` (45 cas), sur la
 - 2026-12-30 12:16 · 2.9.0 · fusion · PR #375 MERGED · 10ba4e4a
 - 2026-12-30 12:16 · run · publication · 2.9.0 publiée sur accord d'Anaël (2026-12-30), tag v2.9.0, release GitHub ; run terminé · 10ba4e4a
 - 2026-12-30 12:31 · run · CI · verte · b9c00df2
+- 2026-12-30 12:31 · run · fusion · PR #325 MERGED · 2f435800
