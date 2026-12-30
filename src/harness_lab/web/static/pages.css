@@ -3434,9 +3434,16 @@ body:has(> .detail-drawer:not([hidden])) > .d2-undo {
   border-bottom: 1px solid var(--color-line);
 }
 
-.detail-drawer h2 {
+.detail-drawer-heading {
   flex: 1;
   min-width: 0;
+}
+
+.detail-drawer-control {
+  flex: none;
+}
+
+.detail-drawer h2 {
   margin: 0;
   overflow-wrap: anywhere;
   font-family: var(--typography-label-font-family);
@@ -3458,6 +3465,36 @@ body:has(> .detail-drawer:not([hidden])) > .d2-undo {
   color: var(--color-ink-soft);
   border-style: dashed;
   cursor: default;
+}
+
+/* T2: an item with a discipline: the header on its colour, its name under the title. */
+.detail-drawer header[data-discipline] {
+  background: var(--discipline);
+  color: var(--on-discipline);
+}
+
+.detail-drawer-tone {
+  margin: 0;
+  font: var(--typography-body-sm-font-weight) var(--typography-body-sm-font-size) /
+    var(--typography-body-sm-line-height) var(--typography-body-sm-font-family);
+}
+
+.detail-drawer header[data-discipline] button {
+  background: transparent;
+  color: inherit;
+  border-color: currentColor;
+}
+
+.detail-drawer header[data-discipline] button:focus-visible {
+  outline: var(--spacing-stroke-min) solid currentColor;
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .detail-drawer header[data-discipline] {
+    gap: var(--spacing-1);
+    padding-inline: var(--spacing-2);
+  }
 }
 
 .detail-drawer-body {

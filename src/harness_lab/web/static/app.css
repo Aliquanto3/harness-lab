@@ -2466,9 +2466,10 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   position: relative;
   flex: none;
   background: var(--color-surface-raised);
-  border: 1px solid var(--color-line-strong);
+  border: 1px solid var(--discipline);
+  border-left-width: 5px;
+  outline-color: var(--discipline); /* the linked view's ring fades in from it, not from ink */
   border-radius: var(--rounded-md);
-  box-shadow: 0 0 0 1px var(--color-line);
   min-height: var(--spacing-hit-target-min);
   padding: 0 var(--spacing-2);
   display: flex;
@@ -2509,25 +2510,21 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   padding-left: var(--spacing-3);
 }
 
-/* Story 33: a card on is tinted with its discipline, a 5 px rule on its left; off, greyed:
-   neutral background and rule, soft ink text. */
-.brick-card {
-  border-left: 5px solid var(--color-discipline-neutral);
-  background: var(--color-discipline-neutral-soft);
-  color: var(--color-ink-soft);
-}
-
+/* T2 (story 33): the outline always in the discipline's colour, the legend's; the ground tinted
+   only when the brick is on. Hovered, or shown in the drawer: a thick outline, a shadow, so that
+   no row grows nor moves. */
 .brick-card.is-active {
   background: var(--discipline-soft);
-  border-left-color: var(--discipline);
-  color: var(--color-ink);
-  box-shadow: 0 0 0 1px var(--color-line-strong);
+}
+
+.brick-card:hover,
+.brick-card:has(> .brick-line > .brick-name[aria-expanded="true"]) {
+  box-shadow: 0 0 0 3px var(--discipline);
 }
 
 .brick-card.is-unavailable {
   border-style: dashed;
   border-left-style: solid;
-  box-shadow: none; /* posed flat */
 }
 
 .brick-card.is-unavailable .brick-name {
@@ -2702,6 +2699,71 @@ body.focus-mode .pane.is-focused .pane-body-orch {
 .brick-toggle:disabled {
   opacity: 0.4;
   cursor: not-allowed;
+}
+
+/* T2: a blocked switch still says on or off: its knob, in ink, inside the dashes. */
+.brick-card .brick-toggle[aria-disabled="true"]::after {
+  width: 12px;
+  height: 12px;
+  background: var(--color-ink-soft);
+}
+
+/* T2: the switch in the drawer's header, on the discipline's colour (pages.css): drawn in the
+   colour that reads on it, filled when on, hollow when off, dashed when blocked. */
+.brick-switch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: var(--spacing-hit-target-min);
+  min-height: var(--spacing-hit-target-min);
+  cursor: pointer;
+  font: var(--typography-label-font-weight) var(--typography-label-font-size) /
+    var(--typography-label-line-height) var(--typography-label-font-family);
+}
+
+.brick-switch:has(.brick-toggle[aria-disabled="true"]) {
+  cursor: not-allowed;
+}
+
+.brick-switch .brick-toggle.brick-toggle {
+  border: var(--spacing-stroke-min) solid var(--on-discipline);
+  background: var(--discipline);
+}
+
+.brick-switch .brick-toggle::after {
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  background: var(--on-discipline);
+}
+
+.brick-switch .brick-toggle:checked::after {
+  left: 18px;
+}
+
+.brick-switch .brick-toggle.brick-toggle:checked:not([aria-disabled="true"]) {
+  background: var(--on-discipline);
+}
+
+.brick-switch .brick-toggle:checked:not([aria-disabled="true"])::after {
+  background: var(--discipline);
+}
+
+.brick-switch .brick-toggle.brick-toggle[aria-disabled="true"] {
+  border-style: dashed;
+}
+
+.brick-switch .brick-toggle:focus-visible {
+  outline-color: var(--on-discipline);
+}
+
+@media (max-width: 480px) {
+  .brick-switch-state {
+    display: none; /* the room goes to the name; the knob still says it */
+  }
 }
 
 /* Story 22: a sub-option whose brick is off keeps its state, greyed: never the primary of an

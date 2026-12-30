@@ -3389,9 +3389,10 @@ def s_disciplines(r: Run) -> None:
         "carte Prompt système : trait gauche --color-discipline-prompt",
     )
     r.check(
-        r.css(r.card("RAG"), "background-color")
-        == r.token_color("--color-discipline-neutral-soft"),
-        "carte RAG éteinte : fond --color-discipline-neutral-soft",
+        r.css(r.card("RAG"), "background-color") == r.token_color("--color-surface-raised")
+        and r.css(r.card("RAG"), "border-left-color")
+        == r.token_color("--color-discipline-context"),
+        "carte RAG éteinte : contour --color-discipline-context, fond sans teinte (T2)",
     )
     prompt_switch = r.card("Prompt système").locator("input.brick-toggle")
     r.check(
@@ -15131,6 +15132,19 @@ def s_reasoning_locked(r: Run) -> None:
         status = card.locator(".brick-lock").inner_text().strip()
         r.check(status == "Imposé par ce modèle", "la ligne dit « Imposé par ce modèle »", status)
         r.shot_element("34-raisonnement-impose", '.pane[data-pane="bricks"]')
+        open_brick(r.page, "reasoning")
+        both = r.page.evaluate(_BOTH_SWITCHES_JS, "reasoning")
+        r.check(
+            both["row"] == both["header"]
+            and both["header"]["checked"]
+            and both["header"]["blocked"]
+            and "Imposé par ce modèle" in both["header"]["why"]
+            and both["word"] == "Active",
+            "T2 : brique imposée, l'interrupteur du bandeau est bloqué avec la même raison",
+            str(both),
+        )
+        r.shot("t2-bandeau-impose")
+        close_brick(r.page)
     finally:
         # Entry A back whatever happened: the scenarios after this one play on it.
         if (r.state().get("active_model") or {}).get("ref") != MODEL_ENTRY_ID:
@@ -32191,6 +32205,260 @@ def s_detail_drawer(r: Run) -> None:
         page.close()
 
 
+# T2: a brick's two switches, the row's and the drawer's header's: state, blocking, reasons.
+_BOTH_SWITCHES_JS = """(id) => {
+  const read = (e) => e && ({ checked: e.checked,
+    blocked: e.getAttribute('aria-disabled') === 'true', name: e.getAttribute('aria-label'),
+    why: (e.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean)
+      .map((i) => document.getElementById(i)?.textContent ?? `absent: ${i}`).join(' ') });
+  const seen = [...document.querySelectorAll('[id]')].map((e) => e.id);
+  return { row: read(document.querySelector(`#bricks [data-brick="${id}"] .brick-toggle`)),
+    header: read(document.querySelector('#detail-drawer header .brick-toggle')),
+    word: document.querySelector('#detail-drawer .brick-switch-state')?.textContent,
+    focus: document.activeElement.dataset.focusKey ?? document.activeElement.id,
+    open: !document.getElementById('detail-drawer')?.hidden,
+    twice: seen.filter((e, i) => seen.indexOf(e) !== i) };
+}"""
+
+# T2: how each row is drawn, and the legend's swatches.
+_ROW_COLOURS_JS = """() => ({
+  legend: Object.fromEntries([...document.querySelectorAll('#bricks .discipline-legend-item')]
+    .map((e) => [e.dataset.discipline,
+      getComputedStyle(e.querySelector('.discipline-swatch')).backgroundColor])),
+  rows: [...document.querySelectorAll('#bricks article.brick-card')].map((e) => {
+    const s = getComputedStyle(e);
+    return { id: e.dataset.brick, tone: e.dataset.discipline, ground: s.backgroundColor,
+      edges: [...new Set([s.borderTopColor, s.borderRightColor, s.borderBottomColor,
+        s.borderLeftColor])], ring: s.boxShadow };
+  }) })"""
+
+
+def _header_follows(r: Run, brick: str, where: str, do: Callable[[], None], focus: str) -> None:
+    """One gesture on a switch: both follow the session, the drawer stays, so does the focus."""
+    before = r.page.evaluate(_BOTH_SWITCHES_JS, brick)
+    seq = r.ev.mark()
+    do()
+    r.ev.wait("bricks_changed", seq, timeout=10)
+    time.sleep(0.3)
+    after = r.page.evaluate(_BOTH_SWITCHES_JS, brick)
+    wanted = not before["row"]["checked"]
+    r.check(
+        after["open"]
+        and after["row"]["checked"] is wanted
+        and after["header"]["checked"] is wanted
+        and r.bricks()[brick]["wanted"] is wanted
+        and after["word"] == ("Active" if wanted else "Éteinte")
+        and after["focus"] == focus
+        and not after["twice"],
+        f"{where} : les deux interrupteurs suivent, tiroir ouvert, focus en place, ids uniques",
+        str(after),
+    )
+
+
+def s_brick_colours(r: Run) -> None:
+    """T2: every row outlined in its discipline's colour, on or off, its ground tinted only when
+    on; the thick outline moves nothing; the drawer's header in that colour, with the brick's
+    switch, the row's twin, during an answer too."""
+    page = r.page
+    row_toggle = "#bricks [data-brick='{}'] .brick-toggle"
+    header_toggle = page.locator("#detail-drawer header .brick-toggle")
+    header = page.locator("#detail-drawer header")
+    try:
+        page.set_viewport_size({"width": 1600, "height": 900})
+        r.launch("network_tools")
+        for name in [b["label_text"] for b in r.bricks().values() if b["wanted"]]:
+            r.set_brick(name, False)
+        for theme in ("light", "dark"):
+            page.emulate_media(color_scheme=theme)
+            r.rest_pointer()
+            drawn = page.evaluate(_ROW_COLOURS_JS)
+            wrong = [
+                x
+                for x in drawn["rows"]
+                if x["edges"] != [drawn["legend"][x["tone"]]]
+                or x["ground"] != r.token_color("--color-surface-raised")
+                or x["ring"] != "none"
+            ]
+            r.check(
+                len(drawn["rows"]) == 12
+                and {x["tone"] for x in drawn["rows"]} == {"prompt", "context", "harness"}
+                and not wrong,
+                f"{theme} : 12 briques éteintes, contour de la couleur de la légende, sans teinte",
+                str(wrong),
+            )
+            r.shot(f"t2-briques-eteintes-{theme}")
+        page.emulate_media(color_scheme="light")
+        r.set_brick("Hooks", True)
+        for theme in ("light", "dark"):
+            page.emulate_media(color_scheme=theme)
+            r.rest_pointer()
+            grounds = {x["id"]: x["ground"] for x in page.evaluate(_ROW_COLOURS_JS)["rows"]}
+            r.check(
+                grounds["hooks"] == r.token_color("--color-discipline-harness-soft")
+                and grounds["hooks"] != grounds["mcp"]
+                and grounds["hooks"] != r.token_color("--color-discipline-neutral-soft"),
+                f"{theme} : Hooks allumée, son fond rose diffère d'une brique éteinte",
+                f"{grounds['hooks']} / {grounds['mcp']}",
+            )
+        page.emulate_media(color_scheme="light")
+        still = _brick_rows_fit(r, "contours en couleur")
+        r.card("MCP").hover()
+        ring = {x["id"]: x["ring"] for x in page.evaluate(_ROW_COLOURS_JS)["rows"]}
+        r.check(
+            ring["mcp"] == f"{r.token_color('--color-discipline-harness')} 0px 0px 0px 3px"
+            and ring["hooks"] == "none"
+            and page.evaluate(_BRICK_ROWS_JS) == still,
+            "survol : contour épais sur la brique, aucune ligne ne bouge ni ne grandit",
+            ring["mcp"],
+        )
+        r.shot("t2-survol", keep_pointer=True)
+
+        # The header: the discipline's colour and name, then the two switches.
+        for brick, tone, name in (
+            ("system_prompt", "prompt", "Prompt"),
+            ("rag", "context", "Contexte"),
+            ("hooks", "harness", "Harnais"),
+        ):
+            open_brick(page, brick)
+            r.check(
+                header.get_attribute("data-discipline") == tone
+                and r.css(header, "background-color") == r.token_color(f"--color-discipline-{tone}")
+                and page.locator(".detail-drawer-tone").inner_text() == name,
+                f"{brick} : bandeau de la couleur de la légende, « {name} » écrit",
+            )
+        row = page.locator(row_toggle.format("hooks"))
+        header_toggle.focus()
+        _header_follows(
+            r,
+            "hooks",
+            "bandeau, Espace",
+            lambda: page.keyboard.press("Space"),
+            "drawer-toggle:hooks",
+        )
+        _header_follows(r, "hooks", "bandeau, clic", header_toggle.click, "drawer-toggle:hooks")
+        _header_follows(
+            r,
+            "hooks",
+            "bandeau, clic sur le mot",
+            page.locator(".brick-switch-state").click,
+            "drawer-toggle:hooks",
+        )
+        row.focus()
+        _header_follows(
+            r, "hooks", "panneau, Espace", lambda: page.keyboard.press("Space"), "toggle:hooks"
+        )
+        _header_follows(r, "hooks", "panneau, clic", row.click, "toggle:hooks")
+        if r.bricks()["hooks"]["wanted"]:
+            r.set_brick("Hooks", False)
+        # T1's button: the three agree.
+        activate = page.locator("#detail-drawer .brick-activate")
+        first = page.locator("#detail-drawer .brick-options .brick-toggle").first
+        expect(activate).to_be_visible(timeout=5000)
+        first_key = first.get_attribute("data-focus-key")
+        _header_follows(r, "hooks", "« Activer »", activate.click, first_key)
+        r.check(activate.count() == 0, "« Activer » : parti, la brique est allumée")
+        header_toggle.focus()
+        _header_follows(
+            r,
+            "hooks",
+            "bandeau, extinction",
+            lambda: page.keyboard.press("Space"),
+            "drawer-toggle:hooks",
+        )
+        expect(activate).to_be_visible(timeout=5000)
+
+        # During an answer: the redraws of the turn leave the focus on the header's switch.
+        seq = r.ev.mark()
+        page.fill("#composer-input", "Explique le harnais [lent] [long]")
+        page.press("#composer-input", "Enter")
+        r.ev.wait("model_first_token", seq, timeout=20)
+        header_toggle.focus()
+        _header_follows(
+            r,
+            "hooks",
+            "réponse en cours, bandeau",
+            lambda: page.keyboard.press("Space"),
+            "drawer-toggle:hooks",
+        )
+        row.focus()
+        _header_follows(
+            r,
+            "hooks",
+            "réponse en cours, panneau",
+            lambda: page.keyboard.press("Space"),
+            "toggle:hooks",
+        )
+        header_toggle.focus()
+        running = not r.ev.since(seq, "turn_ended")
+        page.evaluate("() => document.getElementById('composer-stop').click()")
+        r.ev.wait("turn_ended", seq, timeout=30)
+        r.wait_idle()
+        kept = page.evaluate(_BOTH_SWITCHES_JS, "hooks")
+        r.check(
+            running and kept["open"] and kept["focus"] == "drawer-toggle:hooks",
+            "fin du tour : tiroir ouvert, focus toujours sur l'interrupteur du bandeau",
+            str(kept),
+        )
+
+        # Themes, projection, a phone's width, the longest names.
+        for lang in ("fr", "en", "de"):
+            if lang != "fr":
+                _switch_language(r, lang)
+            for theme in ("light", "dark"):
+                page.emulate_media(color_scheme=theme)
+                open_brick(page, "short_memory")
+                low = _contrast_sweep(r, ["#bricks", "#detail-drawer"])
+                r.check(not low, f"{lang}, {theme} : contrastes AA", "; ".join(low))
+                r.shot(f"t2-bandeau-{lang}-{theme}")
+            page.emulate_media(color_scheme="light")
+            page.set_viewport_size({"width": 390, "height": 844})
+            for brick in ("short_memory", "compression"):
+                page.evaluate("id => document.getElementById(`brick-name-${id}`).click()", brick)
+                out = header.evaluate(
+                    "h => { const cut = [...h.querySelectorAll('button, h2, p, label')].filter("
+                    "(e) => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right >"
+                    " innerWidth).map((e) => e.className || e.tagName);"
+                    " return [h.scrollWidth - h.clientWidth, ...cut]; }"
+                )
+                r.check(out == [0], f"{lang}, 390 px, {brick} : le bandeau tient", str(out))
+            r.shot(f"t2-bandeau-390-{lang}")
+            page.set_viewport_size({"width": 1600, "height": 900})
+        _switch_language(r, "fr")
+        _toggle_projection(page)
+        open_brick(page, "hooks")
+        r.shot("t2-projection")
+        close_brick(page)
+        _toggle_projection(page)
+
+        # An unavailable brick: blocked in both places, with the same reason.
+        r.launch("bare_llm")
+        shut = [b for b in r.bricks().values() if not b["available"] and not b["wanted"]]
+        r.check(bool(shut), "bare_llm : au moins une brique indisponible et éteinte")
+        for brick in shut:
+            open_brick(page, brick["id"])
+            both = page.evaluate(_BOTH_SWITCHES_JS, brick["id"])
+            header_toggle.evaluate("e => e.click()")
+            r.check(
+                both["row"] == both["header"]
+                and both["header"]["blocked"]
+                and brick["reason_text"] in both["header"]["why"]
+                and "absent:" not in both["header"]["why"]
+                and both["word"] == "Indisponible"
+                and not header_toggle.is_checked()
+                and not r.bricks()[brick["id"]]["wanted"],
+                f"{brick['id']} indisponible : bandeau bloqué, même raison que le panneau",
+                str(both),
+            )
+        r.shot("t2-bandeau-indisponible")
+    finally:
+        page.emulate_media(color_scheme="light")
+        page.set_viewport_size({"width": 1600, "height": 900})
+        close_brick(page)
+        if r.state().get("language") != "fr":
+            _switch_language(r, "fr")
+        page.set_viewport_size({"width": 1600, "height": 1000})
+
+
 # Every row of the panel: its top and height, and whether the pane scrolls.
 _BRICK_ROWS_JS = """() => {
   const pane = document.getElementById('bricks');
@@ -32605,6 +32873,32 @@ def _detail_drawer_redraw(r: Run, page: Page) -> None:
         and page.evaluate("() => document.activeElement.id") == "detail-drawer",
         "élément retiré : son voisin s'affiche, le focus reste dans le tiroir",
     )
+    # T2: without `tone` nor `control`, the plain header (the « Modèles » page's).
+    plain = page.evaluate(
+        "() => { const h = document.querySelector('#detail-drawer header'); return ["
+        "h.hasAttribute('data-discipline'), h.querySelector('.detail-drawer-tone').hidden,"
+        " h.querySelector('.detail-drawer-control').childElementCount]; }"
+    )
+    r.check(plain == [False, True, 0], "sans discipline ni contrôle : bandeau nu", str(plain))
+    toned = page.evaluate(
+        "() => { const { state, drawer, items } = window.lab;"
+        " const h = document.querySelector('#detail-drawer header');"
+        " const box = () => { const e = document.createElement('input'); e.type = 'checkbox';"
+        " e.dataset.focusKey = 'head'; return e; };"
+        " const with2 = () => items().map((i) => i.id === 'un'"
+        " ? { ...i, tone: 'context', control: box } : i);"
+        " drawer.openDetail(with2, 0); const first = h.querySelector('input'); first.focus();"
+        " drawer.refreshDetail(); const again = h.querySelector('input');"
+        " const seen = [h.dataset.discipline, h.querySelector('.detail-drawer-tone').textContent,"
+        " again !== first, document.activeElement === again];"
+        " h.querySelector('.detail-drawer-next').click();"
+        " return [...seen, 'discipline' in h.dataset, h.querySelectorAll('input').length]; }"
+    )
+    r.check(
+        toned == ["context", "Contexte", True, True, False, 0],
+        "`tone` et `control` : couleur, nom, focus gardé au redessin, rien sur l'élément suivant",
+        str(toned),
+    )
     page.evaluate("() => { window.lab.state.ids = []; window.lab.drawer.refreshDetail(); }")
     r.check(
         page.locator("#detail-drawer").is_hidden()
@@ -32976,6 +33270,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("disciplines", s_disciplines),
     ("themes", s_themes),
     ("detail_drawer", s_detail_drawer),  # S16
+    ("brick_colours", s_brick_colours),  # T2
     ("brick_panel", s_brick_panel),  # S17
     ("linked_view", s_linked_view),
     ("panes", s_panes),  # restes différés, story 6 (E033)
