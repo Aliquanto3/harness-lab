@@ -127,3 +127,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 19:50 · T3 · dev · en pause, code écrit et poussé, tests et E2E à finir ; détail dans reprise-lot-t.md · be9589e5
 - 2026-12-30 19:51 · T4 · dev · en pause, contrat, rendu et français poussés, anglais et allemand à appliquer ; détail dans reprise-lot-t.md · c785314e
 - 2026-12-30 19:51 · run · blocked · pause complète à la demande d'Anaël, reprise sur son signal · -
+- 2026-12-30 20:16 · run · décision · reprise à la demande d'Anaël ; 13,2 Go libres, pool 2,41 Go, quota 16 % · a09b6991
