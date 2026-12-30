@@ -91,3 +91,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 19:13 · T10 · recette · vrai refus « limit: 0 » de Google (clé d'Anaël) et liste des modèles Google · -
 - 2026-12-30 19:16 · T7 · review · passe 1 (Opus) : 1 medium et 2 low corrigés (pictogramme, sens en/de du titre de conformité, coût de mise à jour du découpage) ; textes et icône seuls, pas de passe 2 · cd39cc70
 - 2026-12-30 19:16 · T7 · capitalisation · Proposé pour REVIEW.md : un texte qui décrit ce que fait l'atelier se vérifie contre la fonction qui l'exécute ; un niveau traduit se relit seul en en et de · -
+- 2026-12-30 19:16 · T7 · recette · relire les 58 accroches et les cases de coût, ouvrir une fiche de chaque famille · -
