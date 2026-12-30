@@ -14,7 +14,8 @@ the session's real paths. Without the file the witness is absent, as on a new wo
 
 T6: the witness's download never reaches the network: it stays at 50 % until the file
 `e2e-witness-download` says `fail` or `done` (which writes `e2e-witness`), or « Arrêter ».
-While `e2e-witness-refused` is there, the witness is refused for lack of memory.
+While `e2e-witness-refused` is there, the witness costs more than any budget: the session's own
+check refuses it, its file absent.
 
 Restes différés, story 6: `read_file` of `confidentiel/outil-lent-e2e` waits
 `HARNESS_LAB_E2E_TOOL_DELAY_S` seconds (1.5 by default), a slow tool to see the schema at work.
@@ -101,12 +102,13 @@ def _fake_witness() -> FakeEngine:
 
 
 def _witness_status(self, *, preview: bool = True):  # noqa: ANN001, ANN202
-    if self.model is None and (config.data_dir() / "e2e-witness-refused").exists():
-        return "refused", "Refus e2e : mémoire insuffisante pour le modèle témoin."
     if self.model is None and _faked():  # S24: the larger models are never faked
         return ("loaded" if self.loaded else "ready"), None
     if isinstance(self._engine, FakeEngine):
         self._engine = None
+    if self.model is None:
+        refused = (config.data_dir() / "e2e-witness-refused").exists()
+        self._cost = 1 << 50 if refused else llm_witness.COST_MB * 1024**2
     return _status(self, preview=preview)
 
 

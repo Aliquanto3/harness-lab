@@ -341,6 +341,38 @@ def test_refused_for_lack_of_memory_in_figures(tmp_path, budget_mb, state):
     assert bench.tracker.log == ["open A"] and session.state == "idle"
 
 
+def test_absent_and_without_memory_it_is_refused_then_offered_once_the_memory_is_back(tmp_path):
+    """T6: the same 1 140 Mo as a witness on the disk; A gone, 840 are enough."""
+    bench = Bench(tmp_path, budget_mb=1139, file=None)
+    session = bench.local()
+    shown = session.lab_state()["witness"]
+    assert shown["state"] == "refused" and shown["download"] is None
+    assert shown["reason_text"].startswith(
+        f"Mémoire insuffisante pour charger le modèle témoin {LABEL}"
+    )
+    with pytest.raises(SendRefused, match="Mémoire insuffisante"):
+        session.llm_step("a", [], SAMPLING, engine="witness")
+    bench.cloud()
+    shown = session.lab_state()["witness"]
+    assert (shown["state"], shown["reason_text"]) == ("absent", ABSENT)
+    assert shown["download"]["target"] == "llm_witness"
+
+
+def test_absent_with_just_enough_memory_it_is_offered(tmp_path):
+    bench = Bench(tmp_path, budget_mb=1140, file=None)
+    assert bench.local().lab_state()["witness"]["download"] is not None
+
+
+def test_an_absent_witness_makes_no_other_model_leave(tmp_path):
+    """500 Mo of HarnessLab and A, 300 of them a larger model's: 640 more fit without it."""
+    bench = Bench(tmp_path, budget_mb=1000, file=None)
+    session = bench.local()
+    registry, gone = session._load_registry, []
+    registry.releasable["llm_lab.layer_model.x"] = lambda: gone.append("x") or True
+    registry.grant("X", 300 * MIB, "llm_lab.layer_model.x", share=300 * MIB)
+    assert session._witness.status(preview=False)[0] == "absent" and gone == []
+
+
 def test_a_damaged_file_is_refused_until_it_is_replaced(tmp_path):
     bench = Bench(tmp_path, file=b"wotness")  # the size declared, another sha256
     session = bench.cloud()
@@ -819,7 +851,9 @@ const $ = (id) => (nodes[id] ??= {
   focus() { document.activeElement = this; },
 });
 const document = { activeElement: null };
-const store = { witness: null, witnessNotice: "" };
+const store = {
+  witness: null, witnessNotice: "", witnessNoticeSeq: 0, lastSeq: 0, step: {}, dist: {},
+};
 const exampleMode = () =>
   Boolean(store.witness) && !["ready", "loaded"].includes(store.witness.state);
 const witnessBusy = () => (store.witness.state === "downloading" ? "busy" : null);
@@ -861,7 +895,42 @@ def test_stage_1_no_longer_sends_to_stage_3(lang, said):
         content["tokenization"]["witness_missing_text"],
         content["compare"]["missing_text"],
     ):
-        assert not re.search(r"(étape|step|stage|Schritt) 3", text), text
+        assert not re.search(r"(étape|step|stage|schritt) 3", text, re.IGNORECASE), text
+
+
+@pytest.mark.skipif(
+    not shutil.which("node") and not os.environ.get("CI"), reason="node indisponible sur ce poste"
+)
+def test_the_last_failure_is_dropped_by_a_newer_state_only(tmp_path):
+    """T6: a failure stays through a late answer of the download, and is over with a new
+    attempt or once the witness is there."""
+    source = (STATIC_DIR / "llm.js").read_text(encoding="utf-8")
+    start = "function noteWitness(why) {"
+    code = start + source.split(start, 1)[1].split("let witnessAsked", 1)[0]
+    script = """
+const at = (state, seq) => { setWitness({ state }, seq); out.push(store.witnessNotice); };
+const fail = (seq) => { store.lastSeq = seq; noteWitness("échec"); };
+fail(10);
+at("downloading", 9);
+at("absent", 11);
+at("refused", 12);
+at("downloading", 13);
+fail(20);
+at("ready", 21);
+at("absent", 22);
+"""
+    path = tmp_path / "notice.mjs"
+    path.write_text(
+        BOXES_HARNESS + code + script + "console.log(JSON.stringify(out));\n", encoding="utf-8"
+    )
+    done = subprocess.run(
+        [shutil.which("node") or "node", str(path)],
+        capture_output=True,
+        encoding="utf-8",
+        timeout=60,
+    )
+    assert done.returncode == 0, done.stderr
+    assert json.loads(done.stdout) == ["échec", "échec", "échec", "", "", ""]
 
 
 @pytest.mark.skipif(

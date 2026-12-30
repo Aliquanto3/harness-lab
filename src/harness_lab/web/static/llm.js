@@ -31,7 +31,8 @@ const store = {
   activeModel: null,
   // S5: `lab_state().witness`, the small fixed model the INPUT and the OUTPUT calculate with.
   witness: null,
-  witnessNotice: "", // why the download this page launched failed
+  witnessNotice: "", // why the witness's last download failed
+  witnessNoticeSeq: 0, // the journal when it was said: an older state never clears it
   textLimit: null, // `lab_state().text_limit`
   serverInstance: null,
   lastSeq: 0,
@@ -247,11 +248,13 @@ function renderTokenizeButton() {
   if (exampleMode()) {
     markBlocked(button, true, "tokenize-status", true);
     status.classList.remove("is-error");
+    status.setAttribute("aria-live", "off"); // T6: the box below says why aloud, once
     const missing = text("tokenization.witness_missing_text");
     if (status.textContent !== missing) status.textContent = missing; // said once, not at each state
     return;
   }
   if (status.textContent === text("tokenization.witness_missing_text")) status.textContent = "";
+  status.setAttribute("aria-live", "polite");
   const busy = witnessBusy();
   markBlocked(button, Boolean(busy) || anyPending(), "llm-busy", Boolean(busy));
 }
@@ -2595,7 +2598,7 @@ function applyEnvelope(envelope) {
       if (envelope.step_id) store.answered.add(envelope.step_id);
       // T6: by its target, not `store.witness.download` (`null` while it downloads).
       if (envelope.step_id === WITNESS_TARGET) {
-        store.witnessNotice = [p.message_text, p.cause].filter(Boolean).join(" ");
+        noteWitness([p.message_text, p.cause].filter(Boolean).join(" "));
         renderWitness();
       }
       transfoDownloadFailed(envelope.step_id, [p.message_text, p.cause].filter(Boolean).join(" ")); // S24
@@ -2714,16 +2717,23 @@ async function downloadWitness() {
   if (!target) return;
   store.witnessNotice = "";
   const answer = await post("/api/intentions/download_model", { target });
-  if (!answer.ok) store.witnessNotice = refusalText(answer);
+  if (!answer.ok) noteWitness(refusalText(answer));
   refreshWitness();
 }
 
-// The witness's state taken from the session: a mode that changes (the witness arrives, or
-// leaves) drops what the other mode drew.
-function setWitness(witness) {
+function noteWitness(why) {
+  store.witnessNotice = why;
+  store.witnessNoticeSeq = store.lastSeq;
+}
+
+// The witness's state taken from the session, read at `seq`: a mode that changes (the witness
+// arrives, or leaves) drops what the other mode drew.
+function setWitness(witness, seq) {
   const was = store.witness ? exampleMode() : null;
   store.witness = witness;
-  if (witness?.state === "downloading") store.witnessNotice = ""; // a new attempt, any tab's
+  // T6: a new attempt (any tab's) or the witness there: the last failure is over.
+  const over = ["downloading", "ready", "loaded"].includes(witness?.state);
+  if (over && seq >= store.witnessNoticeSeq) store.witnessNotice = "";
   if (was === null || was === exampleMode()) return false;
   store.step.ticket += 1;
   store.step.drawn = null;
@@ -2754,7 +2764,7 @@ async function refreshWitness() {
     store.reasoning = body.reasoning; // S8: a model switch changes what part C may ask
     renderCloudNotice();
     store.layerModels = body.layer_models || []; // S24
-    const changed = setWitness(body.witness);
+    const changed = setWitness(body.witness, body.seq);
     renderWitness();
     renderInput();
     renderCompare();
@@ -2797,7 +2807,7 @@ async function refresh() {
   store.reading.cost = { model: body.active_model?.id, text: body.send_cost_text }; // S7
   store.layerModels = body.layer_models || []; // S24
   store.twice.cost = { model: body.active_model?.id, text: body.compare_cost_text }; // S8
-  setWitness(body.witness);
+  setWitness(body.witness, body.seq);
   store.sampling = body.sampling;
   store.reasoning = body.reasoning;
   store.structured = body.structured; // G5

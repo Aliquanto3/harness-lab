@@ -16499,17 +16499,32 @@ def _lab_witness_download(r: Run) -> None:
         )
         refused.write_text("", encoding="utf-8")
         _goto_lab(r)
-        expect(page.locator("#input-witness-reason")).to_contain_text("mémoire", timeout=5000)
+        reason = page.locator("#input-witness-reason")
+        expect(reason).to_contain_text("Mémoire insuffisante", timeout=5000)
+        first, third = page.evaluate(_WITNESS_BOXES_JS)
+        live = page.get_attribute("#tokenize-status", "aria-live")
+        r.check(
+            first == third and first[2:] == [None, None, None] and live == "off",
+            "témoin absent et mémoire insuffisante : le refus dit aux deux étapes, sans bouton,"
+            " lu une seule fois",
+            f"{first} · {third} · {live}",
+        )
+        # The memory is back: the next state of the session (another tab's action) says it.
+        refused.unlink()
+        page.evaluate("window.e2eSamePage = true")
+        asked = r.api("POST", "/api/intentions/download_model", {"target": "llm_witness"})
+        expect(stop).to_be_visible(timeout=10_000)
+        r.api("POST", "/api/intentions/stop")
+        expect(button).to_be_visible(timeout=10_000)
         first, third = page.evaluate(_WITNESS_BOXES_JS)
         r.check(
-            first == third and first[2] is None and first[3] is None,
-            "refus faute de mémoire : dit aux deux étapes, sans bouton",
-            f"{first} · {third}",
+            asked.status_code == 200
+            and first == third
+            and first[4] is None
+            and page.evaluate("window.e2eSamePage === true"),
+            "mémoire libérée : « Télécharger » revient aux deux étapes sans recharger la page",
+            f"{asked.status_code} · {first} · {third}",
         )
-        refused.unlink()
-        _goto_lab(r)
-        expect(button).to_be_visible(timeout=5000)
-        page.evaluate("window.e2eSamePage = true")
         button.focus()
         page.keyboard.press("Enter")
         expect(stop).to_be_visible(timeout=10_000)

@@ -150,24 +150,27 @@ class Witness:
             refusal = self._no_memory(preview)
             if refusal is not None:  # before `absent`: no download for a model that cannot fit
                 return "refused", refusal
-        if missing_files(spec.files, config.models_dir()):
+        absent = bool(missing_files(spec.files, config.models_dir()))
+        damaged = self._checked is not None and self._checked == (self._signature(), False)
+        if damaged and not absent:
+            return "refused", self._damaged()
+        if self.model is None:
+            refusal = self._registry.check_component(
+                Message("session.llm_lab.witness.label", label=spec.label_text),
+                self._cost,
+                self.slot,
+                preview=preview or absent,  # nothing leaves for a file that is not there
+            )
+            if refusal is not None:  # T6: before `absent` too, no download that cannot run
+                return "refused", refusal
+        if absent:
             return "absent", Message(
                 f"{self._key}.absent",
                 label=spec.label_text,
                 file=Path(spec.load_path).name,
                 folder=config.shown_path(config.models_dir()),
             )
-        if self._checked is not None and self._checked == (self._signature(), False):
-            return "refused", self._damaged()
-        if self.model is not None:
-            return "ready", None
-        refusal = self._registry.check_component(
-            Message("session.llm_lab.witness.label", label=spec.label_text),
-            self._cost,
-            self.slot,
-            preview=preview,
-        )
-        return ("ready", None) if refusal is None else ("refused", refusal)
+        return "ready", None
 
     def refusal(self) -> Message | None:
         """Why a calculation cannot start now, `None` when it can."""
