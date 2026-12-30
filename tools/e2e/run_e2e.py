@@ -33302,7 +33302,7 @@ def _editor_memory(r: Run) -> None:
     expect(refusal).to_be_visible(timeout=5000)
     r.check(
         first.input_value() == "Pascal anime le club de lecture."
-        and _memory_file(r)[0]["text"] == held["entries"][0]["text"],
+        and r.state()["memory_changed"]["entries"] == held["entries"],
         "enregistrer pendant une réponse : refus écrit à côté de l'entrée, brouillon gardé",
         refusal.inner_text(),
     )
@@ -33384,7 +33384,10 @@ def _editor_reset(r: Run) -> None:
     page.click("#reset-button")
     r.ev.wait("harness_reset", seq, timeout=10)
     r.wait_idle()
-    r.check(len(_memory_file(r)) == 3, "réinitialiser : la mémoire de démonstration est restaurée")
+    r.check(
+        [e["source"] for e in r.state()["memory_changed"]["entries"]] == ["demo"] * 3,
+        "réinitialiser : la mémoire de démonstration est restaurée",
+    )
 
     def drafts() -> None:
         open_brick(page, "system_prompt")
