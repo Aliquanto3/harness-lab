@@ -320,7 +320,8 @@ def test_both_themes_meet_wcag_aa():
 
 def test_each_family_of_rag_sheets_has_its_readable_colour():
     """T7: the banner of a sheet (`--on-family` on `--family`, text) and its titles (`--family` on
-    the raised surface), in both themes; seven families, seven colours."""
+    the raised surface), in both themes; seven families, seven colours. T8: in the grid, the same
+    pair draws the pictogram of a band, and `--family` the top edge of a card against the page."""
     from harness_lab.rag.sheets import FAMILIES
 
     css = (STATIC_DIR / "rag.css").read_text(encoding="utf-8")
@@ -341,7 +342,12 @@ def test_each_family_of_rag_sheets_has_its_readable_colour():
                 ratio = _contrast(palette[fg], palette[bg])
                 if ratio < 4.5:
                     failures.append(f"{theme} : {family} : {fg} sur {bg} : {ratio:.2f}")
+            edge = _contrast(palette[fill], palette["surface"])
+            if edge < 3.0:
+                failures.append(f"{theme} : {family} : {fill} sur surface : {edge:.2f}")
     assert not failures, failures
+    assert "border-top: 5px solid var(--family);" in css
+    assert "background: var(--family);\n  color: var(--on-family);" in css.replace("\r\n", "\n")
 
 
 def test_the_contrast_check_catches_a_weak_pair():
