@@ -169,3 +169,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 21:29 · T11 · décision · commencée avant la fin de T3 et T4 : cahier de recette et guide des stories fusionnées ; T3, T4, captures et version complétés ensuite · -
 - 2026-12-30 21:29 · T11 · dev · lancé (Sonnet), sans cadrage · 10e97eaa
 - 2026-12-30 21:31 · T4 · second-avis · 1 medium (texte de la mémoire en avance sur T3, voulu : pas de release entre les deux), 3 low (titre vide accepté, titres non cherchés, couleur des titres) ; revue dès la fin de la CI · 56865ed6
+- 2026-12-30 21:35 · T11 · dev · première partie finie : cahier de 23 cas, guide et modèles ; reste T3 et T4 après fusion, captures, version · de4c3171
