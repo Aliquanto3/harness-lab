@@ -27,3 +27,19 @@ Story : entrée `T3` de `stories.yaml` ; décisions T3 de `SPEC.md` ; maquette `
 ## Vérifications
 
 - E2E `brick_editors` (un bloc par critère), et les scénarios réalignés : `system_prompt`, `global_memory`, `brick_panel`, `clavier_lecteur`, `parcours_guide`, `agent_eval`, thème sombre.
+
+## Revue
+
+### Passe 1 (2026-12-30, SHA revu 7b44643f, CI verte)
+
+Aucun constat Important. Branche à jour de `main` au moment de la revue (T4 non intégrée).
+
+- Nit, medium au second avis, corrigé : `tests/test_security_page.py`, la page Sécurité affiche aussi `common.*` et `mcp.policy.*`, non couverts. L'interdiction de « brouillon » porte de nouveau sur tout `ui.yaml`, sauf la seule clé `main.bricks.row.draft`.
+- Nit, low, second avis, corrigé en partie : `forgetDrafts` comparait l'horloge du navigateur à celle du serveur. En direct, « Réinitialiser » emporte maintenant tous les brouillons sans comparer. Reporté : au rechargement seulement, un navigateur en retard de N secondes perd un brouillon tapé moins de N secondes après une réinitialisation. Impossible sur un poste seul (`TrustedHostMiddleware` n'accepte que `localhost`) ; à reprendre avec le déploiement cloud, en comparant deux heures du serveur.
+- Nit, low, second avis, corrigé : `savePrompt` affiche le motif d'un refus HTTP, comme la mémoire ; « ne répond pas » reste pour l'absence de réponse.
+- Low, second avis, rejeté : prompt enregistré pendant un tour. `build_turn_state` fige `system_prompt` dans `TurnState` au départ du tour ; aucun fichier Python de `src/` ne change dans la story, comportement de la 2.9.0.
+- Low, second avis, rejeté : documents historiques citant `edit-drawer`, laissés tels quels.
+- Low, second avis, rejeté : le tiroir ne se fermait que pour l'identifiant « drawer », émis par les seules fenêtres retirées. Les autres panneaux ne l'ont jamais fermé. Menu des modèles : son Échap, en capture avec `stopPropagation`, le ferme seul et rend le focus à son bouton (lu, non joué).
+- Vérifié : les 32 clés littérales de `brick-editors.js` existent en fr, en et de ; `composer-field.js` n'a aucun effet au chargement, `diagnostic.html` compris.
+- Pre-existing, low : un prompt enregistré pendant « Évaluer l'agent » est remplacé par celui d'avant à la fin de l'évaluation (`restore_case_config`), sans le dire.
+- Complexité : 0 constat.

@@ -344,12 +344,11 @@ def test_security_texts_state_the_true_limits():
     for path in files:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
         text = json.dumps(data, ensure_ascii=False).lower()
-        # T3: the bricks panel says « Brouillon non enregistré », rightly: in `ui.yaml`, the word
-        # is banned from the texts about security only.
-        about = (
-            [data["security"], data["mcp"]["security_journal"]] if path.name == "ui.yaml" else data
-        )
-        assert "brouillon" not in json.dumps(about, ensure_ascii=False).lower(), path
+        # T3: the bricks panel says « Brouillon non enregistré », rightly: the one text allowed
+        # the word, the security page also showing `common` and `mcp.policy`.
+        if path.name == "ui.yaml":
+            del data["main"]["bricks"]["row"]["draft"]
+        assert "brouillon" not in json.dumps(data, ensure_ascii=False).lower(), path
         for banned in (
             "à dire au client",
             "to tell the client",

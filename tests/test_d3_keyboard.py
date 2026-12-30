@@ -165,7 +165,10 @@ def test_the_drafts_are_kept_and_forgotten_where_the_page_says_so():
     assert "localStorage" not in source and "innerHTML" not in source
     reset = app[app.index('case "harness_reset":') :]
     reset = reset[: reset.index("break;")]
-    assert reset.index("forgetDrafts(envelope.ts)") < reset.index("if (!isLive(envelope))")
+    assert reset.index("forgetDrafts(envelope.ts, isLive(envelope))") < reset.index(
+        "if (!isLive(envelope))"
+    )
+    assert "if (!live && keptAt > Date.parse(ts)) return;" in source  # live: no clock compared
     assert 'if (p.kind === "reset") draftsBack();' in app
 
 

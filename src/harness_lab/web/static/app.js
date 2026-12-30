@@ -464,7 +464,7 @@ function applyEnvelope(envelope) {
       store.logFrom = store.journal.length;
       eventLog.list?.remove();
       Object.assign(eventLog, { groups: [], processed: store.logFrom, rows: [], list: null });
-      forgetDrafts(envelope.ts); // T3: a reload too, for a tab that was on another page
+      forgetDrafts(envelope.ts, isLive(envelope)); // T3: a reload too, for a tab that was on another page
       forgetAnswers(); // H3: the quiz answers go with the session
       if (!isLive(envelope)) break; // an earlier reset: no confirmation in the top bar
       closeAsk(); // S35

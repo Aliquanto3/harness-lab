@@ -69,10 +69,11 @@ function readDrafts() {
 
 let forgotten = null; // the drafts the last « Réinitialiser » took away
 /** The harness was reset at `ts`: the drafts typed before it go too, from the tab's storage as
- * well. A page that loads replays the reset: a draft typed since then stays. */
-export function forgetDrafts(ts) {
+ * well. A page that loads replays the reset (`live` false): a draft typed since then stays. Live,
+ * they all go, whatever the gap between this browser's clock and the server's. */
+export function forgetDrafts(ts, live) {
   forgotten = null;
-  if (keptAt > Date.parse(ts)) return;
+  if (!live && keptAt > Date.parse(ts)) return;
   forgotten = { prompt: store.promptDraft, memory: [...store.memoryDrafts] };
   store.promptDraft = null;
   store.memoryDrafts.clear();
@@ -238,10 +239,15 @@ function syncPrompt(brick) {
 // `text` null: the default one, whose undo puts back the draft it replaced too.
 async function savePrompt(text) {
   const sent = store.promptDraft;
+  let failure = t("main.drawer.save_no_answer");
   promptSaving = true;
   try {
     const response = await post("/api/intentions/system_prompt", { text });
-    if (!response.ok) throw new Error();
+    if (!response.ok) {
+      const answer = await response.json().catch(() => ({}));
+      failure = typeof answer.detail === "string" ? answer.detail : t("common.action_refused");
+      throw new Error();
+    }
     const saved = await response.json();
     // The session's answer, before its event.
     if (store.bricks) store.bricks.system_prompt = saved;
@@ -260,7 +266,7 @@ async function savePrompt(text) {
     }
   } catch {
     promptNote = null;
-    promptAlert = t("main.drawer.save_no_answer");
+    promptAlert = failure;
   }
   promptSaving = false;
   changed();

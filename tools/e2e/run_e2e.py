@@ -33344,6 +33344,14 @@ def _editor_prompt(r: Run) -> None:
         alert.inner_text(),
     )
     page.unroute("**/api/intentions/system_prompt")
+    page.route(
+        "**/api/intentions/system_prompt",
+        lambda route: route.fulfill(status=403, json={"detail": "Refus du serveur."}),
+    )
+    page.click("#system-prompt-save")
+    expect(alert).to_have_text("Refus du serveur.", timeout=5000)
+    r.check(page.input_value(_PROMPT) == draft, "enregistrement refusé : le motif, le brouillon")
+    page.unroute("**/api/intentions/system_prompt")
     page.click("#system-prompt-reset")
     expect(status).to_contain_text("Prompt par défaut rétabli", timeout=5000)
     r.check(
@@ -33533,6 +33541,8 @@ def _editor_reset(r: Run) -> None:
         page.locator(_ENTRY.format(1)).fill("Brouillon de l'entrée")
         close_brick(page)
 
+    # The browser's clock ahead of the server's: the live reset takes the drafts all the same.
+    page.evaluate("() => { window.e2eNow = Date.now; Date.now = () => e2eNow() + 3600000; }")
     drafts()
     r.check(
         "Brouillon de l'entrée" in (page.evaluate(_EDITOR_JS, _PROMPT)["kept"] or ""),
@@ -33550,6 +33560,7 @@ def _editor_reset(r: Run) -> None:
         5,
     )
     r.check(gone, "« Réinitialiser » : les brouillons partent, du stockage de l'onglet aussi")
+    page.evaluate("() => { Date.now = window.e2eNow; }")
     page.click("#d2-undo-button")
     expect(page.locator("#bricks .brick-draft")).to_have_count(2, timeout=5000)
     open_brick(page, "global_memory")
@@ -33566,6 +33577,10 @@ def _editor_reset(r: Run) -> None:
         and page.locator("#bricks .brick-draft").count() == 0,
         "réinitialisé pendant que l'onglet était ailleurs : brouillons oubliés au retour",
     )
+    drafts()
+    r.reload_app()
+    expect(page.locator("#bricks .brick-draft")).to_have_count(2, timeout=5000)
+    r.check(True, "page rechargée : la réinitialisation rejouée laisse les brouillons d'après")
 
 
 def _editor_looks(r: Run) -> None:
