@@ -499,3 +499,4 @@ Toutes dans `docs/recette/cahier-recette-lot-s-2026-12-29.html` (45 cas), sur la
 - 2026-12-30 10:18 · S22 · fusion · PR #371 MERGED · 43990758
 - 2026-12-30 10:18 · S22 · fusion · MERGED (#371) ; 37 stories sur 37 · 43990758
 - 2026-12-30 11:03 · run · E2E · parcours complet sur main : 18 lots sur 22 finis, 2 échecs (soc : vrai défaut depuis P5 ; reload_and_reset : à qualifier) ; Z9 lancée (Sonnet, hl-w11) · 43990758
+- 2026-12-30 11:14 · run · E2E · parcours complet fini : model_catalog repassé seul (outil de test), guardrails_on et compression verts avec extras ; llm_structured : vrai défaut de S6 (colonnes vides visibles), confié à Z9 · 43990758
