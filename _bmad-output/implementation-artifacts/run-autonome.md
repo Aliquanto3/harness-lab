@@ -201,3 +201,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-31 00:18 · T11 · CI · verte · d915b53d
 - 2026-12-31 00:18 · T11 · fusion · PR #388 MERGED · 159c75ad
 - 2026-12-31 00:18 · run · integration-local · parcours 17 tranches sur 26 : model_catalog en échec (« Route is already handled »), à rejouer seul · 159c75ad
+- 2026-12-31 00:50 · run · integration-local · parcours complet fini : 22 tranches vertes sur 26 au moins, model_catalog rejoué seul · 159c75ad
