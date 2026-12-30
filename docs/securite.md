@@ -206,7 +206,7 @@ intermédiaires, comme les résultats d'outils, n'y passent pas.
 
 **Quel modèle d'injection sert.** La brique le nomme. Un poste où Prompt Guard 2 est déjà installé
 le garde après une mise à jour, même si NeuralTrust arrive ensuite. Pour changer : page Modèles,
-onglet Autres modèles, « Rendre actif », hors tour en cours. Le mode reste réglé, l'ancien modèle
+onglet Autres modèles, « Rendre actif » puis « Confirmer », hors tour en cours. Le mode reste réglé, l'ancien modèle
 est déchargé, ses fichiers restent, et le choix est enregistré dans `settings.json`. Si les
 fichiers du modèle choisi disparaissent, HarnessLab le dit et ne le remplace pas de lui-même.
 

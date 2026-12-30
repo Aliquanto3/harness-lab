@@ -459,6 +459,6 @@ restent sur le poste ; s'il est déjà chargé, il sert jusqu'à sa libération.
 deux solutions : remettre le jeton, ou utiliser NeuralTrust, qui n'en demande pas. Tant que vous n'avez
 fait ni l'un ni l'autre, et si NeuralTrust n'est pas téléchargé, les injections ne sont pas contrôlées.
 
-Si NeuralTrust servait déjà, installer Prompt Guard 2 ne le remplace pas : « Rendre actif », dans
+Si NeuralTrust servait déjà, installer Prompt Guard 2 ne le remplace pas : « Rendre actif » puis « Confirmer », dans
 Autres modèles, change de modèle, dans les deux sens. Un poste qui avait déjà Prompt Guard 2 le garde
 actif après la mise à jour.
