@@ -5,10 +5,13 @@ summary_text: "Schickt dem Modell die früheren Wortwechsel erneut."
 category_text: Context Engineering
 hosting_text: Lokal
 explanation_text:
-  - >-
-    Ohne Gedächtnis sieht das Modell nur Ihre letzte Nachricht: Es hat alles aus der
-    vorigen Runde vergessen.
-  - >-
-    Der Harness behält die abgeschlossenen Wechsel und sendet sie bei jedem Aufruf erneut an
-    das Modell, im Segment „[[g:history|Verlauf]]“. Der Kontext wächst daher mit jeder Runde: Das ist der
-    Preis des Gedächtnisses.
+  - title_text: "Kurz gesagt"
+    blocks:
+      - "Ohne Gedächtnis sieht das Modell nur Ihre **letzte Nachricht**: Es hat alles aus der vorigen Runde vergessen."
+  - title_text: "Nutzen und Kosten"
+    blocks:
+      - - "**Nutzen**: Das Modell folgt der Unterhaltung."
+        - "**Kosten**: Der Kontext wächst mit jeder Runde. Das ist der Preis des Gedächtnisses."
+  - title_text: "So funktioniert es"
+    blocks:
+      - "Der Harness behält die abgeschlossenen Wechsel und **sendet sie bei jedem Aufruf erneut an das Modell**, im Segment „[[g:history|Verlauf]]“."

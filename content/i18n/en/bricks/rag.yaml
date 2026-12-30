@@ -8,57 +8,46 @@ workshop_link:
   label_text: "RAG workshop"
   href: "/rag"
 explanation_text:
-  - >-
-    With [[g:rag|RAG]] (Retrieval-Augmented Generation: an answer fed by a search through documents),
-    it is not the model that knows: it is the harness that searches. At every turn, before
-    calling the model, the harness searches a corpus (the set of documents provided) for the
-    passages closest to your question, then places them in your message, just before the question.
-  - >-
-    The search is semantic (by meaning, not by exact words): a small local [[g:embedding|embedding]] model
-    turns the question into a vector (a list of numbers that sums up its meaning), and the
-    index (rag_index.sqlite) returns the excerpts whose vector is closest.
-    The score is a cosine similarity: in theory it ranges from −1 to 1 and rises when the
-    two vectors point in the same direction (0: unrelated, −1: opposite meaning). The
-    workshop brings negative values up to 0, so it shows a score from 0 to 1: the closer to
-    1, the more the excerpt resembles the question. No threshold is applied: the excerpts
-    are sent even when they do not answer.
-  - - "Gain: the model answers from documents it never saw during training."
-    - >-
-      Cost: the excerpts take up context at every turn, and an embedding model is loaded
-      in memory alongside the main model.
-    - >-
-      Data: the index and the embedding model stay on the workstation; with a cloud model,
-      the excerpts go to the provider in your message.
-  - >-
-    The demonstration corpus describes Exemplia, an imaginary organisation: about twenty
-    fictitious texts written for HarnessLab (passwords, remote work, expense claims…). The
-    excerpts do not stay in the history: each turn searches again.
-  - >-
-    A limit of simple RAG: the query is your message as it is. A follow-up question
-    (“What about Lyon?”) searches without the context of the previous turns, and often
-    finds poorly; an advanced RAG rephrases the question first.
-  - >-
-    “[[g:reranking|Reranking]]” sub-option: the embedding compares vectors computed separately for the
-    question and for each excerpt; it is fast, but approximate. The reranker, a second
-    local model, reads the question and an excerpt together and scores their relevance
-    from 0 to 1. The harness first retrieves more candidates ({candidates}, [rag]
-    rerank_candidates), has them scored one by one, then keeps only the top {keep}
-    ([rag] top_k): the “Reranking” step in Orchestration shows the order before and after.
-    The two scores cannot be compared with each other.
-  - - "Gain: the excerpts kept answer the question more often."
-    - >-
-      Cost: one reranker pass per candidate before the first model call (the first token
-      arrives later), and one more model in memory.
-  - >-
-    First installation: “Download” fetches the embedding model, then “Build the index”
-    splits the corpus and indexes it on the workstation, without a command line.
-  - >-
-    Injected RAG or agentic search: RAG decides for you, at every turn, what the model reads;
-    agentic search lets the model look for itself, with the search_documents tool (the words
-    of its query, in the active documents of the corpus), then read the passage it found with
-    read_file (“search, then read”). RAG adds an embedding model and excerpts at every turn,
-    useful or not; agentic search only adds the tool-call turns, but a small model may pick
-    poor words or forget to read. RAG suits a corpus the model cannot browse; search suits a
-    corpus of files where exact words matter. Coding harnesses (Claude Code, Codex)
-    make this second choice: they search with grep and open the files, rather than indexing
-    the code with embeddings.
+  - title_text: "In brief"
+    blocks:
+      - "With [[g:rag|RAG]], it is not the model that knows: **it is the harness that searches**. At every turn, before calling the model, it places the passages closest to your question just before it, in your message."
+  - title_text: "Gain and cost"
+    blocks:
+      - - "**Gain**: the model answers from documents it never saw during training."
+        - "**Cost**: the excerpts take up context at every turn, and a second model is in memory."
+  - title_text: "How it works"
+    blocks:
+      - - "**Turn** the question into a vector, with a small local [[g:embedding|embedding]] model."
+        - "**Compare** this vector with those of the excerpts."
+        - "**Place** the closest excerpts in the message."
+  - title_text: "Limits"
+    blocks:
+      - - "“What about Lyon?” searches without the context of the previous turns, and often finds the wrong excerpts."
+        - "With a cloud model, **the excerpts go to the provider**. The index and the embedding model stay on the workstation."
+  - title_text: "Going further: searching by meaning"
+    fold: true
+    blocks:
+      - "RAG stands for Retrieval-Augmented Generation: an answer fed by a search through documents."
+      - "The search is **semantic**: by meaning, not by exact words. A vector is a list of numbers that sums up the meaning of a text. The index (rag_index.sqlite) returns the excerpts whose vector is closest to the question's."
+      - "The **score** is a cosine similarity. In theory it ranges from −1 to 1 and rises when the two vectors point in the same direction (0: unrelated, −1: opposite meaning). The workshop brings negative values up to 0, so it shows a score from 0 to 1: the closer to 1, the more the excerpt resembles the question."
+      - "**No threshold** is applied: the excerpts are sent even when they do not answer."
+      - "In this simple RAG, the query is your message as it is. An advanced RAG rephrases a follow-up question first."
+  - title_text: "Going further: the corpus and the installation"
+    fold: true
+    blocks:
+      - "The corpus is the set of documents provided. The demonstration one describes **Exemplia**, an imaginary organisation: about twenty fictitious texts written for HarnessLab (passwords, remote work, expense claims…)."
+      - "The excerpts do not stay in the history: each turn searches again."
+      - "First installation: “Download” fetches the embedding model, which is then loaded into memory alongside the main model. “Build the index” then splits the corpus and indexes it on the workstation, without a command line."
+  - title_text: "Going further: reranking"
+    fold: true
+    blocks:
+      - "The embedding compares vectors computed separately for the question and for each excerpt: it is **fast, but approximate**. With the “[[g:reranking|Reranking]]” sub-option, a second local model, the reranker, reads the question and an excerpt **together** and scores their relevance from 0 to 1."
+      - "The harness first retrieves more candidates ({candidates}, [rag] rerank_candidates), has them scored one by one, then keeps only the top {keep} ([rag] top_k). The “Reranking” step in Orchestration shows the order before and after. The two scores cannot be compared with each other."
+      - - "**Gain**: the excerpts kept answer the question more often."
+        - "**Cost**: one reranker pass per candidate before the first model call (the first token arrives later), and one more model in memory."
+  - title_text: "Going further: injected RAG or agentic search"
+    fold: true
+    blocks:
+      - "**RAG decides for you**, at every turn, what the model reads. It adds an embedding model and excerpts at every turn, useful or not. It suits a corpus the model cannot browse."
+      - "**Agentic search lets the model look for itself**, with the search_documents tool (the words of its query, in the active documents of the corpus), then read the passage it found with read_file (“search, then read”). It only adds the tool-call turns, but a small model may pick poor words or forget to read. It suits a corpus of files where exact words matter."
+      - "Coding harnesses (Claude Code, Codex) make this second choice: they search with grep and open the files, rather than indexing the code with embeddings."

@@ -5,22 +5,24 @@ summary_text: "Lets the model think before it answers."
 category_text: harness engineering
 hosting_text: Local
 explanation_text:
-  - >-
-    Some models can “think out loud” before answering: they first write a line of
-    [[g:reasoning|reasoning]], then the answer. The [[g:harness|harness]] (all the code around the model) turns this
-    mode on locally through a variable of the chat template (the model's own formatting of
-    messages), and in the cloud through a parameter of the request.
-  - >-
-    The reasoning is always visible in LLM context. In the Human view, the “Show the
-    reasoning” option shows or hides it, as chatbots do.
-  - - "Gain: answers that are often more accurate on a calculation or a multi-step problem."
-    - >-
-      Cost: more output tokens, hence more time. The output reserve goes from 512 to
-      1,536 tokens, which leaves less room for the context. Locally, these 1,536 tokens are
-      shared between the thinking, up to the thinking budget (768 tokens by default,
-      setting [reasoning] budget_tokens, local only), and the answer: thinking that reaches
-      this budget without closing is closed by the harness, and the rest of the reserve
-      goes to the answer.
-  - >-
-    Unavailable if the active model cannot reason. Some cloud models always reason: the
-    brick then shows “Imposed by this model”.
+  - title_text: "In brief"
+    blocks:
+      - "Some models can “think out loud” before answering: they first write out their **[[g:reasoning|reasoning]]**, then the answer."
+  - title_text: "Gain and cost"
+    blocks:
+      - - "**Gain**: answers that are often more accurate on a calculation or a multi-step problem."
+        - "**Cost**: more output tokens, hence more time, and less room for the context."
+  - title_text: "How it works"
+    blocks:
+      - "The [[g:harness|harness]] (all the code around the model) **turns this mode on**: locally through a variable of the chat template, in the cloud through a parameter of the request."
+      - "The reasoning is always visible in LLM context. In the Human view, the “Show the reasoning” option shows or hides it, as chatbots do."
+  - title_text: "Limits"
+    blocks:
+      - - "Unavailable if the active model cannot reason."
+        - "Some cloud models always reason: the brick then shows “Imposed by this model”."
+  - title_text: "Going further: the output reserve"
+    fold: true
+    blocks:
+      - "The output reserve goes from **512 to 1,536 tokens**, which leaves less room for the context."
+      - "Locally, these 1,536 tokens are shared between the thinking and the answer. The thinking has a budget: 768 tokens by default (setting [reasoning] budget_tokens, local only). If it reaches this budget without closing, **the harness closes it**, and the rest of the reserve goes to the answer."
+      - "The chat template is the model's own formatting of messages."

@@ -5,27 +5,30 @@ summary_text: "Gibt eine Teilaufgabe an einen zweiten Aufruf mit eigenem Kontext
 category_text: Harness Engineering
 hosting_text: Lokal
 explanation_text:
-  - >-
-    Der [[g:harness|Harness]] kann eine umfangreiche Teilaufgabe, zum Beispiel das Lesen eines langen
-    Dokuments, einem zweiten Agenten übertragen: dem Sub-Agenten. Es ist dasselbe Modell,
-    danach aufgerufen, aber in einem eigenen [[g:context_window|Kontext]], der nur seinen System-Prompt, die
-    Aufgabe und seine Tools enthält.
-  - - "Der [[g:subagent|Sub-Agent]] sieht weder den Verlauf noch den Haupt-System-Prompt noch die Skills."
-    - >-
-      Nur sein Ergebnis kommt in den Hauptkontext zurück, als „Ergebnis des Sub-Agenten“:
-      Die Tokens des Dokuments bleiben im Kontext des Sub-Agenten.
-    - >-
-      Das Modell entscheidet zu delegieren, indem es delegate aufruft, ein Meta-Tool (ein Tool, das die Aufgabe übergibt, ohne selbst zu handeln).
-    - >-
-      Grenzen: Die Delegation kostet die Hauptrunde den Modellaufruf, der sie angefordert
-      hat; der Sub-Agent hat eigene Aufrufe, höchstens 4, neue Versuche eingeschlossen. Er
-      hat keinen Denkprozess, damit Platz für sein Dokument bleibt.
-  - >-
-    Ersparnis: Der Bereich Orchestrierung vergleicht die im Kontext des Sub-Agenten gebliebenen
-    Tool-Ergebnisse (was der Haupt-Agent ohne Delegation gelesen hätte) mit dem in den
-    Hauptkontext eingespeisten Ergebnis. LLM-Kontext schaltet zwischen den beiden Kontexten
-    um, und das Schema zeichnet einen zweiten Modell-Knoten.
-  - >-
-    Die Hooks gelten auch für den Sub-Agenten, vor jedem Modellaufruf und vor und nach
-    jedem Tool: Der Schutz sensibler Dateien und die menschliche Freigabe überwachen ihn wie
-    den Haupt-Agenten. Seine Tools sind die aktivierten Tools des Bausteins Tools.
+  - title_text: "Kurz gesagt"
+    blocks:
+      - "Der [[g:harness|Harness]] kann eine umfangreiche Teilaufgabe, zum Beispiel das Lesen eines langen Dokuments, einem zweiten Agenten übertragen: dem [[g:subagent|Sub-Agenten]]. Es ist dasselbe Modell, das anschließend aufgerufen wird, aber in **einem eigenen [[g:context_window|Kontext]]**."
+  - title_text: "Nutzen und Kosten"
+    blocks:
+      - - "**Nutzen**: Nur sein Ergebnis kommt in den Hauptkontext zurück. Die Tokens des Dokuments bleiben in seinem eigenen."
+        - "**Kosten**: der Modellaufruf, der die Delegation angefordert hat, dann die Aufrufe des Sub-Agenten, höchstens 4, neue Versuche eingeschlossen."
+  - title_text: "So funktioniert es"
+    blocks:
+      - - "**Das Modell entscheidet** zu delegieren, indem es delegate aufruft."
+        - "Der Kontext des Sub-Agenten enthält nur seinen System-Prompt, die Aufgabe und seine Tools."
+        - "Sein Ergebnis kommt als „Ergebnis des Sub-Agenten“ zurück."
+  - title_text: "Grenzen"
+    blocks:
+      - - "Er sieht weder den Verlauf noch den Haupt-System-Prompt noch die Skills."
+        - "Er hat keinen Denkprozess, damit Platz für sein Dokument bleibt."
+  - title_text: "Mehr dazu: die Ersparnis messen"
+    fold: true
+    blocks:
+      - "Die **Orchestrierung** vergleicht die im Kontext des Sub-Agenten gebliebenen Tool-Ergebnisse (was der Haupt-Agent ohne Delegation gelesen hätte) mit dem in den Hauptkontext eingespeisten Ergebnis."
+      - "**LLM-Kontext** schaltet zwischen den beiden Kontexten um, und das Schema zeichnet einen zweiten Modell-Knoten."
+  - title_text: "Mehr dazu: seine Tools und die Hooks"
+    fold: true
+    blocks:
+      - "delegate ist ein Meta-Tool: ein Tool, das die Aufgabe übergibt, ohne selbst zu handeln."
+      - "Die Tools des Sub-Agenten sind die aktivierten Tools des Bausteins Tools."
+      - "Die Hooks gelten auch für den Sub-Agenten, vor jedem Modellaufruf und vor und nach jedem Tool: **Der Schutz sensibler Dateien und die menschliche Freigabe überwachen ihn** wie den Haupt-Agenten."

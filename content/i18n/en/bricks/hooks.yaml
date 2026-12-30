@@ -5,9 +5,16 @@ summary_text: "Code that is sure to run at fixed points of the turn."
 category_text: harness engineering
 hosting_text: Local
 explanation_text:
-  - "A [[g:hook|hook]] is harness code, sure to run at fixed points, with no decision from the model."
-  - - "It lets through, modifies, blocks or asks for your approval; Orchestration shows it."
-    - "The [[g:guardrail|guard]] blocks the confidential folder, even when the model asks for it. Logging writes an audit log the model does not see."
-    - "[[g:confirmation|Human approval]], to tick, pauses the turn and shows the exact network request, sent only if you allow it."
-  - "Try it: ask for the time with the “Context injection” hook, then with the “Time and date” tool only."
-  - "[[doc:guide.md#brique-hooks|Full details in the documentation (in French, github.com, new tab)]]"
+  - title_text: "In brief"
+    blocks:
+      - "A [[g:hook|hook]] is harness code, sure to run **at fixed points**, with no decision from the model."
+  - title_text: "How it works"
+    blocks:
+      - - "It lets through, modifies, blocks or asks for your approval; Orchestration shows it."
+        - "The **[[g:guardrail|guard]]** blocks the confidential folder, even when the model asks for it. **Logging** writes an audit log the model does not see."
+        - "When ticked, **[[g:confirmation|human approval]]** pauses the turn and shows the exact network request, sent only if you allow it."
+      - "Try it: ask for the time with the “Context injection” hook, then with the “Time and date” tool only."
+  - title_text: "Going further"
+    fold: true
+    blocks:
+      - "[[doc:guide.md#brique-hooks|Full details in the documentation (in French, github.com, new tab)]]"

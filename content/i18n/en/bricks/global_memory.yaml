@@ -5,27 +5,27 @@ summary_text: "Facts kept from one conversation to the next."
 category_text: context engineering
 hosting_text: Local
 explanation_text:
-  - >-
-    [[g:history|Short-term memory]] is wiped with the conversation. [[g:memory|Global memory]] survives it: the
-    harness keeps a few pieces of information in a local file, memory.json, and puts them
-    back into the system message (the instructions the model receives before your
-    messages) at the start of each conversation.
-  - >-
-    The model remembers nothing: it writes to memory by calling a harness tool, remember,
-    and it is the harness that writes the file. You can also view, edit
-    and erase the entries from “Edit the memory”.
-  - - "Gain: the model “remembers” from one conversation to the next, even after a restart."
-    - >-
-      Cost: every entry takes up context at every call, whether it helps or not; a wrong or
-      outdated piece of information is reread until it is erased.
-    - >-
-      Data: with a cloud model, every entry goes to the provider at every call, in the
-      system message. Never put a secret in it.
-  - >-
-    A written entry (by the model or in “Edit the memory”) is in the
-    file at once, but only enters the system message at the next conversation: after
-    “Clear the conversation” or a change of scenario. A deletion or an edit, on the other
-    hand, applies at once. The system message thus stays identical from one turn to the
-    next, and the engine reuses its cache (its reading, already done, of the start of the
-    context) instead of rereading the whole context. “Reset”
-    restores the demonstration memory.
+  - title_text: "In brief"
+    blocks:
+      - "[[g:history|Short-term memory]] is wiped with the conversation. [[g:memory|Global memory]] **survives** it: the harness keeps a few pieces of information in a local file, memory.json."
+  - title_text: "Gain and cost"
+    blocks:
+      - - "**Gain**: the model “remembers” from one conversation to the next, even after a restart."
+        - "**Cost**: every entry takes up context at every call, whether it helps or not."
+  - title_text: "How it works"
+    blocks:
+      - - "The model remembers nothing: it calls a harness tool, remember, and **it is the harness that writes** the file."
+        - "At the start of each conversation, the harness puts the entries back into the system message."
+        - "You can also view, edit and erase the entries from this brick's drawer."
+  - title_text: "Limits"
+    blocks:
+      - - "A wrong or outdated piece of information is reread until it is erased."
+        - "With a cloud model, every entry goes to the provider at every call, in the system message. **Never put a secret in it.**"
+  - title_text: "Going further: when an entry takes effect"
+    fold: true
+    blocks:
+      - "The system message is the instructions the model receives before your messages."
+      - - "**A written entry**, by the model or by you, is in the file at once. It only enters the system message at the next conversation: after “Clear the conversation” or a change of scenario."
+        - "**A deletion or an edit** applies at once."
+        - "“Reset” restores the demonstration memory."
+      - "The system message thus stays identical from one turn to the next. The engine reuses its cache (the start of the context, already read) instead of rereading the whole context."

@@ -5,9 +5,16 @@ summary_text: "Code, der an festen Punkten des Turns garantiert läuft."
 category_text: Harness Engineering
 hosting_text: Lokal
 explanation_text:
-  - "Ein [[g:hook|Hook]] ist Code des Harness, der an festen Punkten garantiert läuft, ohne Entscheidung des Modells."
-  - - "Er lässt durch, ändert, blockiert oder bittet um Ihre Zustimmung; die Orchestrierung zeigt es."
-    - "Der [[g:guardrail|Schutz]] sperrt den vertraulichen Ordner, auch wenn das Modell ihn anfordert. Die Protokollierung schreibt ein Audit-Protokoll, das das Modell nicht sieht."
-    - "Die [[g:confirmation|menschliche Freigabe]], anzukreuzen, hält die Runde an und zeigt die genaue Netzwerkanfrage, die nur mit Ihrer Zustimmung gesendet wird."
-  - "Ausprobieren: Fragen Sie nach der Uhrzeit mit dem Hook „Kontextinjektion“, dann nur mit dem Tool „Uhrzeit und Datum“."
-  - "[[doc:guide.md#brique-hooks|Alle Details in der Dokumentation (auf Französisch, github.com, neuer Tab)]]"
+  - title_text: "Kurz gesagt"
+    blocks:
+      - "Ein [[g:hook|Hook]] ist Code des Harness, der **an festen Punkten** garantiert läuft, ohne Entscheidung des Modells."
+  - title_text: "So funktioniert es"
+    blocks:
+      - - "Er lässt durch, ändert, blockiert oder bittet um Ihre Zustimmung; die Orchestrierung zeigt es."
+        - "Der **[[g:guardrail|Schutz]]** sperrt den vertraulichen Ordner, auch wenn das Modell ihn anfordert. Die **Protokollierung** schreibt ein Audit-Protokoll, das das Modell nicht sieht."
+        - "Ist die **[[g:confirmation|menschliche Freigabe]]** angekreuzt, hält sie die Runde an und zeigt die genaue Netzwerkanfrage, die nur mit Ihrer Zustimmung gesendet wird."
+      - "Ausprobieren: Fragen Sie nach der Uhrzeit mit dem Hook „Kontextinjektion“, dann nur mit dem Tool „Uhrzeit und Datum“."
+  - title_text: "Mehr dazu"
+    fold: true
+    blocks:
+      - "[[doc:guide.md#brique-hooks|Alle Details in der Dokumentation (auf Französisch, github.com, neuer Tab)]]"
