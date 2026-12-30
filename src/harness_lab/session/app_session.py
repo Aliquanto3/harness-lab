@@ -49,6 +49,7 @@ from harness_lab.bricks.contract import (
     BrickContent,
     BrickDeclaration,
     Component,
+    ExplanationSection,
     load_brick_content,
     load_default_system_prompt,
 )
@@ -8525,12 +8526,21 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             "{keep}", str(self.cfg.rag_top_k)
         )
 
-    def _explanation(self, content: BrickContent | None) -> list[str | list[str]]:
-        if content is None:
-            return []
+    def _explanation(
+        self, content: BrickContent | None
+    ) -> list[str | list[str] | dict[str, Any]]:
+        def filled(block: str | list[str]) -> str | list[str]:
+            return [self._fill(t) for t in block] if isinstance(block, list) else self._fill(block)
+
         return [
-            [self._fill(t) for t in block] if isinstance(block, list) else self._fill(block)
-            for block in content.explanation_text
+            {
+                "title_text": self._fill(block.title_text),
+                "blocks": [filled(b) for b in block.blocks],
+                "fold": block.fold,
+            }
+            if isinstance(block, ExplanationSection)
+            else filled(block)
+            for block in (content.explanation_text if content else [])
         ]
 
     def _progress(self) -> dict[str, Any]:
