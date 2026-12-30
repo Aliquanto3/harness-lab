@@ -141,3 +141,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 20:25 · T8 · review · passe 1 (Opus) : 1 medium corrigé (filtre muet sur « chunking » et les noms des autres onglets), 4 low corrigés ; passe 2 sur le correctif lancée (Sonnet) · 79899fc6
 - 2026-12-30 20:25 · T8 · recette · « Vectorisation » et « Reclassement » s'écartent du glossaire français (« Embedding », « Reranking ») · -
 - 2026-12-30 20:25 · T2 · review · passe 1 (Opus) : 0 Important, aucun correctif ; relue et testée fusionnée avec main ; report : citer le rose de l'atelier MCP dans changes/T2.md (T11) · f432522c
+- 2026-12-30 20:25 · T2 · CI · verte · f432522c
