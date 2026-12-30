@@ -88,3 +88,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 19:03 · T10 · review · lancé (Opus) · d05480f6
 - 2026-12-30 19:13 · T10 · review · passe 1 (Opus) : 1 high et 1 medium corrigés (texte brut du fournisseur ; avertissement absent de la fenêtre du sélecteur), 2 low corrigés ; passe 2 sur le correctif lancée (Sonnet, avec E2E) · ae353d5d
 - 2026-12-30 19:13 · T10 · capitalisation · Proposé pour REVIEW.md : champ ajouté à l'avertissement cloud, l'afficher dans openWarning et openCloudWarning ; message qui déconseille d'attendre, ne pas y ajouter le texte brut du fournisseur et affirmer le message entier · -
+- 2026-12-30 19:13 · T10 · recette · vrai refus « limit: 0 » de Google (clé d'Anaël) et liste des modèles Google · -
