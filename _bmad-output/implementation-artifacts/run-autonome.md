@@ -192,3 +192,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 23:46 · run · integration-local · parcours complet lancé sur T3+T4 (123 scénarios, tranches de 5, hl-w3) · efb8b274
 - 2026-12-30 23:46 · T11 · dev · seconde partie lancée (cas T3 et T4 à l'écran, guide, captures) · -
 - 2026-12-31 00:03 · T3 · CI · verte · efb8b274
+- 2026-12-31 00:03 · T3 · fusion · PR #387 MERGED · 2cfc0780
