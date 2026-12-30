@@ -470,29 +470,29 @@ B Lire le prompt, C Raisonner, D Imposer le format. Ils se choisissent au clic o
 d'une section) rouvre le bon. Changer de sous-onglet n'arrête rien : une génération continue.
 
 Le premier sous-onglet suit d'abord la boucle du modèle en trois étapes empilées, chacune
-tenant dans l'écran : **1. INPUT** (le texte devient des nombres), **2. TRANSFORMATION** (les nombres
-traversent les couches du modèle) et **3. OUTPUT** (du vecteur au token suivant). L'étiquette
-de chaque étape dit ce qu'elle montre : « Réel · modèle témoin : … » quand l'INPUT et l'OUTPUT montrent ce que le moteur a lu, « Mesuré à l'avance · pas
-en direct » pour la TRANSFORMATION, toujours, et « Exemple · enregistré avec Granite 4.0 350M » quand l'INPUT ou l'OUTPUT montre un exemple (voir plus
-bas). Chaque étape se parcourt pas à pas : ◀ ▶ dans l'en-tête de l'INPUT et de l'OUTPUT, avec
-« Tout montrer » (INPUT) ou « Suivre le direct » (OUTPUT) pour aller au dernier pas ; la légende
-sous l'étape explique le pas affiché. La TRANSFORMATION a ses propres boutons. L'INPUT, l'OUTPUT, l'étape 4 et les sections A à C ont leur encadré
+tenant dans l'écran : **1. Entrée** (le texte devient des nombres), **2. Transformation** (les nombres
+traversent les couches du modèle) et **3. Sortie** (du vecteur au token suivant). L'étiquette
+de chaque étape dit ce qu'elle montre : « Réel · modèle témoin : … » quand l'Entrée et la Sortie montrent ce que le moteur a lu, « Mesuré à l'avance · pas
+en direct » pour la Transformation, toujours, et « Exemple · enregistré avec Granite 4.0 350M » quand l'Entrée ou la Sortie montre un exemple (voir plus
+bas). Chaque étape se parcourt pas à pas : ◀ ▶ dans l'en-tête de l'Entrée et de la Sortie, avec
+« Tout montrer » (Entrée) ou « Suivre le direct » (Sortie) pour aller au dernier pas ; la légende
+sous l'étape explique le pas affiché. La Transformation a ses propres boutons. L'Entrée, la Sortie, l'étape 4 et les sections A à C ont leur encadré
 « Les questions que vous vous posez ».
 
-- **INPUT.** « Découper en tokens » découpe le texte du champ « Texte à découper » (2 000
+- **Entrée.** « Découper en tokens » découpe le texte du champ « Texte à découper » (2 000
   caractères au plus, compteur sous le champ), sans gabarit, par le tokenizer du modèle témoin
   (Granite 4.0 350M), et montre aussitôt tokens et identifiants. Les flèches rejouent les trois
   pas : « Texte » (le texte d'un bloc), « Tokens » (une colonne par token, les blancs rendus
   visibles : `␣`, `↵`), « Identifiants » (sous chaque token, son numéro dans le vocabulaire).
   512 colonnes au plus ; un marqueur du gabarit comme `<|im_end|>` est un seul token, marqué
   « spécial ». À droite, les compteurs : tokens, caractères et identifiants (« N nombres entre 0
-  et … »). L'OUTPUT calcule avec le même témoin sur ce texte, quel que soit le modèle actif ; sans
-  lui, les deux montrent un exemple enregistré et l'OUTPUT propose de le télécharger. Le texte du
-  champ et les réglages de l'OUTPUT sont gardés par le navigateur.
-- **TRANSFORMATION.** Six pas, un clic sur leur nom ou sur « Précédent » et « Suivant ». Les
+  et … »). La Sortie calcule avec le même témoin sur ce texte, quel que soit le modèle actif ; sans
+  lui, les deux montrent un exemple enregistré et la Sortie propose de le télécharger. Le texte du
+  champ et les réglages de la Sortie sont gardés par le navigateur.
+- **Transformation.** Six pas, un clic sur leur nom ou sur « Précédent » et « Suivant ». Les
   valeurs ont été mesurées à l'avance dans le modèle témoin (Granite 4.0 350M) sur trois phrases :
   la capitale de la France, de l'Italie, de l'Espagne. Rien n'est calculé en direct pour elles, et
-  changer de modèle n'y change rien ; quand le texte de l'INPUT est différent, une ligne le dit.
+  changer de modèle n'y change rien ; quand le texte de l'Entrée est différent, une ligne le dit.
   1. **Des fiches** : chaque token devient une liste de nombres ; des mots proches ont des fiches
      qui se ressemblent.
   2. **Regarder** : à la couche 27, la fiche du dernier token prend des informations dans celles
@@ -506,7 +506,7 @@ sous l'étape explique le pas affiché. La TRANSFORMATION a ses propres boutons.
      vitesses. Il ralentit aux couches 25 et 27 ; à la fin, le mot trouvé rejoint la phrase.
 
   Dans **28 fois** et **Le film**, « Essayer avec mon texte » lit les couches du modèle témoin sur
-  le texte de l'INPUT, sur ce PC : 64 tokens au plus, sinon la page le dit et ne coupe rien. À
+  le texte de l'Entrée, sur ce PC : 64 tokens au plus, sinon la page le dit et ne coupe rien. À
   l'ouverture du pas, HarnessLab vérifie d'abord, dans un programme à part (environ une seconde),
   que le moteur se lit bien. Ensuite, chaque lecture doit redonner la sortie du moteur à un point
   près : sinon rien n'est affiché, le bouton se grise avec sa raison et les trois phrases restent
@@ -516,7 +516,7 @@ sous l'étape explique le pas affiché. La TRANSFORMATION a ses propres boutons.
   sont souvent sans rapport avec le texte : elles ne disent pas ce que le modèle « pense ».
 
   Granite 4.0 350M, le modèle témoin, lit ce texte par défaut. Deux modèles plus grands peuvent le
-  remplacer, pour ce texte seulement : Granite 4.0 1B et Granite 4.2 3B, de 40 couches chacun. Un
+  remplacer, pour ce texte seulement : Granite 4.0 1B et Granite 4.2 3B, de 40 couches chacun (le quatrième pas s'appelle alors « 40 fois »). Un
   modèle trop gros pour le budget mémoire est grisé avec la mémoire qui manque. Un modèle absent
   propose son téléchargement, qui ne part jamais seul. À la première lecture, HarnessLab vérifie le
   fichier puis le charge : une dizaine de secondes, plus si le disque est lent. « Arrêter » attend
@@ -528,7 +528,7 @@ sous l'étape explique le pas affiché. La TRANSFORMATION a ses propres boutons.
   phrases, est laissé de côté dans le dessin et dans les pourcentages. Sous l'étape, « Pour aller
   plus loin », replié, donne les vrais noms (« attention », « Transformer »), leur origine et leurs
   usages hors du texte, avec leurs sources.
-- **OUTPUT.** Trois pas, qui mettent en valeur une partie de l'étape à la fois :
+- **Sortie.** Trois pas, qui mettent en valeur une partie de l'étape à la fois :
   - **Logits** : le vecteur du dernier token est comparé à chaque token du vocabulaire ; les
     six candidats les plus probables après la fin du texte, en barres, avec leur probabilité.
   - **Tirage** : les curseurs température (0 à 2), top-k (0 à 100, 0 le désactivant), top-p
@@ -543,20 +543,20 @@ sous l'étape explique le pas affiché. La TRANSFORMATION a ses propres boutons.
   - **Token tiré** : « 🎲 Tirer le token suivant » fait tirer un seul token au moteur, avec les
     réglages affichés ; les Logits et le Tirage montrent alors ses vrais candidats, sa ligne
     marquée, et « derniers tirages » rappelle les derniers tokens tirés au même endroit.
-    « ↺ Ajouter à la suite » l'ajoute à l'INPUT, en colonne marquée, pour tirer le suivant :
+    « ↺ Ajouter à la suite » l'ajoute à l'Entrée, en colonne marquée, pour tirer le suivant :
     c'est toute la génération, un token à la fois. « Retirer le dernier » enlève le dernier
     ajouté ; 64 ajouts au plus, et changer le texte les efface. Ce pas lit le texte tel quel,
     sans gabarit de chat : il le prolonge, comme à l'étape 4. Quand le moteur tire son token de
     fin, la page le dit : rien à ajouter.
 
-- **Modèle témoin ou exemple.** L'INPUT et l'OUTPUT calculent avec le modèle témoin, quel que
+- **Modèle témoin ou exemple.** L'Entrée et la Sortie calculent avec le modèle témoin, quel que
   soit le modèle actif. Témoin prêt et session au repos, la page découpe à son ouverture le texte
   du champ et fait lire les candidats du token suivant, sans rien tirer, et le journal des
   événements dit « Atelier LLM : lecture des probabilités commencée », puis « terminée ». Un texte
   modifié doit être redécoupé avant « 🎲 Tirer le token suivant » (« Découpez d'abord ce texte en
   tokens (étape 1). »). Témoin absent ou inutilisable, les deux montrent un exemple enregistré avec
   lui, étiqueté « Exemple » ; la raison et le bouton de téléchargement, avec sa taille, sont en tête
-  de l'OUTPUT, et « Découper en tokens » est grisé. Les curseurs font bouger l'exemple comme le vrai
+  de la Sortie, et « Découper en tokens » est grisé. Les curseurs font bouger l'exemple comme le vrai
   tirage. « 🎲 Tirer le token suivant » tire alors dans l'exemple : la session tire un des
   candidats gardés selon les chances affichées, sans appel au modèle ni ligne au journal ; la puce
   porte la mention « exemple », et « ↺ Ajouter à la suite » et « Retirer le dernier » sont masqués.
@@ -564,9 +564,9 @@ sous l'étape explique le pas affiché. La TRANSFORMATION a ses propres boutons.
 L'étape 4, toujours dans « Dans le modèle », compare deux réglages ; les sections A à D, du
 second sous-onglet, disent ce qui entoure le calcul, avec le modèle actif :
 
-- **4. Génération.** « Générer » fait continuer le texte de l'INPUT, rappelé en tête, deux fois
+- **4. Génération.** « Générer » fait continuer le texte de l'Entrée, rappelé en tête, deux fois
   par le modèle témoin : A puis B, chacun sous ses réglages, côte à côte (l'un sous l'autre sur un
-  écran étroit). Les réglages A sont ceux de l'OUTPUT : les modifier d'un côté les modifie de
+  écran étroit). Les réglages A sont ceux de la Sortie : les modifier d'un côté les modifie de
   l'autre. Au premier passage, A est à la température 0,2 et B à 1,5 ; en « Essentiel », top-k,
   top-p et min-p sont sans effet des deux côtés. Des réglages identiques sont signalés. Chaque
   texte s'arrête à 40 tokens au plus. « Arrêter » garde ce qui est écrit, et B n'est pas lancé
@@ -585,11 +585,11 @@ second sous-onglet, disent ce qui entoure le calcul, avec le modèle actif :
   prêt) est replié. Pour un modèle d'Ollama ou de llama-server, un modèle cloud ou un chargement
   qui n'a pas abouti, pas de blocs : les étapes et la phrase sur la mémoire. Un chargement en
   cours se suit en direct.
-- **B. Lecture du prompt.** La section a son propre champ, qui suit le texte de l'INPUT tant qu'on
+- **B. Lecture du prompt.** La section a son propre champ, qui suit le texte de l'Entrée tant qu'on
   ne le modifie pas ; modifié, il est gardé par le navigateur, et « Reprendre le texte de l'Entrée »
   le remet à la suite. « Envoyer ce prompt » envoie ce champ au modèle actif, comme un seul message
   de l'utilisateur, rendu par son gabarit, sans prompt système ni historique, avec les réglages de
-  l'OUTPUT que ce modèle prend (pour les autres, la valeur du harnais). Un texte vide ou de plus de
+  la Sortie que ce modèle prend (pour les autres, la valeur du harnais). Un texte vide ou de plus de
   2 000 caractères est signalé sous le champ, et rien ne part. Pour un modèle cloud,
   l'avertissement et le coût (appel payant et plafond de la séance, ou prix non déclaré)
   s'affichent avant le clic. La section montre ensuite la réponse, le texte envoyé (pour un modèle
