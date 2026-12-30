@@ -4406,6 +4406,26 @@ p.brick-pending {
   outline-offset: 2px;
 }
 
+/* T5: why the menu is blocked, over the bar's top edge (the bar has no room left to say it), above
+   .top-status when it speaks too. */
+.top-bar > #model-picker-d1-why {
+  position: absolute;
+  right: var(--spacing-4);
+  bottom: calc(100% + var(--spacing-1));
+  z-index: 20;
+  max-width: calc(100% - 2 * var(--spacing-4));
+  margin: 0;
+  padding: var(--spacing-1) var(--spacing-3);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-line);
+  border-radius: var(--rounded-full);
+  pointer-events: none;
+}
+
+.top-bar:has(> .top-status:not(:empty)) > #model-picker-d1-why {
+  bottom: calc(100% + 1.25 * var(--typography-body-sm-font-size) + 5 * var(--spacing-1));
+}
+
 /* T5: the menu, in the top layer; its place and its height are model-menu.js's. */
 .model-menu {
   position: fixed;

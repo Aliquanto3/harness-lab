@@ -12548,6 +12548,15 @@ def _diagnostic_with(
     r.page.route("**/api/diagnostic", answer)
 
 
+_WHY_WHOLE_JS = """() => {
+  const why = document.getElementById('model-picker-d1-why'), b = why.getBoundingClientRect();
+  const said = document.getElementById('top-status').getBoundingClientRect();
+  return b.left >= 0 && b.right <= innerWidth && b.top >= 0
+    && b.bottom <= document.querySelector('.top-bar').getBoundingClientRect().top
+    && (!said.width || b.bottom <= said.top || b.right <= said.left);
+}"""
+
+
 def _entry_of(body: dict[str, Any], value: str) -> dict[str, Any]:
     return next(m for g in body["models"]["groups"] for m in g["models"] if m["value"] == value)
 
@@ -12565,6 +12574,7 @@ def s_model_menu(r: Run) -> None:
         if "/api/intentions/" in request.url:
             asked.append(request.url)
 
+    r.goto_app()
     page.on("request", note)
     r.launch("bare_llm")
     asked.clear()
@@ -12740,7 +12750,8 @@ def s_model_menu(r: Run) -> None:
         r.check(
             button.get_attribute("aria-disabled") == "true"
             and page.locator("#model-picker-d1-why").inner_text()
-            == "Disponible après le chargement du modèle.",
+            == "Disponible après le chargement du modèle."
+            and page.evaluate(_WHY_WHOLE_JS),
             "pendant le chargement : menu bloqué, la raison écrite à côté",
         )
         r.shot("t5-menu-chargement")
@@ -12768,6 +12779,7 @@ def s_model_menu(r: Run) -> None:
         button.get_attribute("aria-disabled") == "true"
         and why.is_visible()
         and why.inner_text() == "Disponible hors d'un tour."
+        and page.evaluate(_WHY_WHOLE_JS)
         and _active_id(page) == "model-picker",
         "tour en cours : le menu se ferme, bloqué, sa raison écrite à côté",
     )
@@ -13025,7 +13037,7 @@ def s_local_server(r: Run) -> None:
             x["label"] == OLLAMA_OPTION
             and x["disabled"]
             and x["state"] == "Incompatible"
-            and "introuvable" in x["reason"]
+            and "n'a pas trouvé le fichier GGUF" in x["reason"]
             for x in options
         ),
         "menu : le modèle Ollama incompatible est grisé, sa raison écrite",
@@ -14410,7 +14422,7 @@ def s_model_catalog(r: Run) -> None:
     )
     ollama = next((x for x in rows if x["label"] == OLLAMA_OPTION), {})
     r.check(
-        ollama.get("detail") == "Ollama · 0,6\u00a0B"
+        ollama.get("detail") == "Ollama · 0,6\u00a0B · 0,9\u00a0Go"
         and ollama.get("logo", "").endswith("/qwen.png"),
         "menu : qui sert le modèle, sa taille et le logo de son éditeur",
         str(ollama),
