@@ -4490,12 +4490,15 @@ p.brick-pending {
 
 /* ---------- story 17: model picker, hot switch (DESIGN.md > model-picker) ---------- */
 
-/* T5: a neutral button, « Changer de modèle… », that opens the menu. */
+/* T5: a neutral button, « Changer de modèle… », that opens the menu. T12: its label alone is
+   abbreviated (« … »), the « ▾ » stays; the whole name is its accessible name and its tooltip. */
 .model-picker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25em;
   min-height: var(--spacing-hit-target-min);
   max-width: 10rem; /* story 33: room for the gauge's legend */
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
   padding: 0 var(--spacing-2);
   background: var(--color-surface-raised);
@@ -4505,6 +4508,12 @@ p.brick-pending {
   font: var(--typography-label-font-weight) var(--typography-label-font-size) /
     var(--typography-label-line-height) var(--typography-label-font-family);
   cursor: pointer;
+}
+
+.model-picker-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .model-picker:focus-visible {
@@ -5932,6 +5941,12 @@ body > .site-nav {
     font-size: var(--typography-label-font-size);
   }
 
+  /* T12: a tier's sentence is abbreviated (whole in its tooltip) instead of widening the gauge
+     past the window, « Réinitialiser » with it. */
+  :root:not(.projection) .top-bar .gauge-figures {
+    max-width: 22em;
+  }
+
   .top-bar .cache-gauge-bar {
     width: 40px;
   }
@@ -5967,6 +5982,10 @@ body > .site-nav {
 
   .top-bar .cache-gauge-bar {
     width: 28px;
+  }
+
+  :root.projection .top-bar .gauge-figures {
+    max-width: 22em; /* T12, as outside projection mode */
   }
 
   /* Projection mode: « Volets ▾ » and « Réinitialiser » say their symbols (accessible names and
@@ -6687,4 +6706,19 @@ body > .site-nav {
   border: 0;
   font: inherit;
   cursor: pointer;
+}
+
+/* ---------- T12: the model menu's button stays readable ----------
+   Last in the file: wins over the older minimums above. At every width its label keeps about six
+   characters, « … » and the « ▾ »; from 1280 px it never gives way (the names, the chips and the
+   gauge do). */
+:is(:root, :root.projection) .top-bar > button.model-picker {
+  min-width: calc(6em + 2 * var(--spacing-2) + 2px);
+}
+
+@media (min-width: 1280px) {
+  .top-bar > button.model-picker {
+    flex-shrink: 0;
+    max-width: 16em;
+  }
 }

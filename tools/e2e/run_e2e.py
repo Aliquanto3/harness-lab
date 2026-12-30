@@ -3809,6 +3809,45 @@ def _bar_panels_problems(r: Run) -> list[str]:
     return problems
 
 
+# T12: the label of the model menu's button, whole or, under 1280 px only, abbreviated with an
+# ellipsis and at least six characters and « … » wide; its « ▾ » whole inside the button.
+_PICKER_LABEL_JS = """(whole) => {
+  const button = document.getElementById('model-picker');
+  const label = button.querySelector('.model-picker-label');
+  const arrow = button.lastElementChild;
+  const cs = getComputedStyle(label);
+  const ctx = document.createElement('canvas').getContext('2d');
+  ctx.font = cs.font;
+  const problems = [];
+  const text = label.textContent.trim();
+  if (text !== whole) problems.push(`libellé « ${text} »`);
+  const name = whole.replace('…', '');
+  if (!button.title.includes(name)) problems.push(`infobulle « ${button.title} »`);
+  const a = arrow.getBoundingClientRect(), b = button.getBoundingClientRect();
+  if (a.width === 0 || a.right > b.right + 1) problems.push('« ▾ » coupé');
+  if (label.scrollWidth <= label.clientWidth) return problems;
+  if (innerWidth >= 1280) {
+    problems.push(`libellé abrégé (${label.clientWidth} px sur ${label.scrollWidth})`);
+  }
+  const need = ctx.measureText(text.slice(0, 6) + '…').width;
+  if (label.clientWidth + 1 < need) {
+    problems.push(`${label.clientWidth} px lisibles sur ${Math.round(need)}`);
+  }
+  if (cs.textOverflow !== 'ellipsis' || cs.overflowX !== 'hidden') {
+    problems.push('abrégé sans points de suspension');
+  }
+  return problems;
+}"""
+
+
+def _model_picker_problems(r: Run) -> list[str]:
+    whole = _ui_catalogue(r.state()["language"])["main.model.picker_head"]
+    problems = r.page.evaluate(_PICKER_LABEL_JS, whole)
+    if r.page.get_by_role("button", name=whole).count() != 1:
+        problems.append(f"nom accessible autre que « {whole} »")
+    return [f"#model-picker : {why}" for why in problems]
+
+
 def _top_bar_problems(r: Run, chip) -> list[str]:
     """Lot K (A1): what is wrong in the top bar: a control out of the bar or cut (the chips
     aside), « Réinitialiser » missing, the gauge's legend under the « Fenêtre » button; with
@@ -3828,6 +3867,7 @@ def _top_bar_problems(r: Run, chip) -> list[str]:
             problems.append(f"{control} {why}")
     if "#reset-button" not in controls:
         problems.append("« Réinitialiser » absent")
+    problems += _model_picker_problems(r)
     covered = page.evaluate(
         "() => { const l = document.getElementById('gauge-legend').getBoundingClientRect();"
         " const w = document.getElementById('window-toggle').getBoundingClientRect();"
@@ -5417,6 +5457,46 @@ def s_h5(r: Run) -> None:
     r.check(bool(h5) and not h5[0]["enabled"], "H5 apparaît désactivé dans la carte Hooks")
     _hook_strip_state(r, "h5", "is-off", f"· {_ui_catalogue('fr')['main.schema.hook_off']}")
     _h5_cleared(r)
+    _long_gauge_sentence(r)
+
+
+def _long_gauge_sentence(r: Run) -> None:
+    """T12: at 1280 px, the gauge saying its first tier (its longest sentence, written into the
+    page: `clear_tool_results` plays the tier itself) keeps « Réinitialiser » in the window."""
+    page = r.page
+    viewport = page.viewport_size
+    words = _ui_catalogue("fr")["main.gauge.tier_clear"].format(percent=60)
+    figures = page.locator("#gauge-figures")
+    before = figures.inner_html()
+    for projection_on in (False, True):
+        if projection_on:
+            _toggle_projection(page)
+        page.set_viewport_size({"width": 1280, "height": 720})
+        time.sleep(0.3)
+        figures.evaluate("(e, t) => { e.textContent = t; }", f"≈ 2 700 / 4 096 tokens · {words}")
+        time.sleep(0.3)
+        problems = _top_bar_problems(r, None)
+        if cut := _fully_visible(r, "#reset-button"):
+            problems.append(f"« Réinitialiser » {cut}")
+        scroll = page.evaluate(
+            "() => document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth"
+        )
+        if scroll > 1:
+            problems.append(f"la page défile de {scroll} px en largeur")
+        if not figures.evaluate(
+            "(e) => e.scrollWidth > e.clientWidth"
+            " && getComputedStyle(e).textOverflow === 'ellipsis'"
+        ):
+            problems.append("phrase de la jauge non abrégée")
+        mode = "mode projection" if projection_on else "mode normal"
+        r.check(
+            not problems,
+            f"1280 × 720 en {mode}, jauge au premier palier : « Réinitialiser » dans la fenêtre",
+            "; ".join(problems),
+        )
+    _toggle_projection(page)
+    figures.evaluate("(e, h) => { e.innerHTML = h; }", before)
+    page.set_viewport_size(viewport)
 
 
 class _Requests(list):
@@ -7654,12 +7734,13 @@ def s_iam(r: Run) -> None:
     for prompt in _prompts("iam"):
         seq = r.ev.mark()
         ended = r.send(prompt)
+        status = ended["payload"]["status"]
+        tools = [e["payload"].get("tool") for e in r.ev.since(seq, "tool_started")]
+        answer = r.last_answer()
         r.check(
-            ended["payload"]["status"] == "completed"
-            and not r.ev.since(seq, "tool_started")
-            and "Microsoft Learn" in r.last_answer(),
+            status == "completed" and not tools and "Microsoft Learn" in answer,
             "le tour aboutit sans outil, serveur indisponible",
-            r.last_answer()[:160],
+            f"{status} · outils {tools} · {answer[:160]}",
         )
 
 
@@ -11783,7 +11864,7 @@ _READABLE_NAMES_JS = """() => {
     'sélecteur de scénario': document.getElementById('scenario-picker'),
     'hébergement du modèle': document.querySelector('#model-indicator > :first-child'),
     'nom du modèle': document.querySelector('#model-indicator .model-indicator-name'),
-    'menu des modèles': document.getElementById('model-picker'),
+    'menu des modèles': document.querySelector('#model-picker .model-picker-label'),
   };
   for (const [name, e] of Object.entries(names)) {
     if (!e || !e.checkVisibility()) { problems.push(`${name} absent`); continue; }
@@ -11793,8 +11874,8 @@ _READABLE_NAMES_JS = """() => {
     const padding = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
     let shown = e.clientWidth - padding;
     let text, full;
-    if (e.id === 'model-picker') { // T5: its label, then its « ▾ »
-      text = e.innerText;
+    if (e.classList.contains('model-picker-label')) { // T12: no padding of its own
+      text = e.textContent;
       full = ctx.measureText(text).width;
     } else if (e.tagName === 'SELECT') {
       text = e.options[e.selectedIndex]?.text ?? '';
