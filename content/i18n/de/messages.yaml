@@ -2328,7 +2328,7 @@ web:
 models:
   # `models/openai_chat.py` (AD-16): a cloud provider's refusal, its hints, a malformed call.
   openai_chat:
-    back_to_local: "Wechseln Sie über die Modellauswahl in der unteren Leiste zurück zum lokalen Modell."
+    back_to_local: "Wechseln Sie über das Modellmenü in der unteren Leiste zurück zum lokalen Modell."
     with_provider_message: "{message} Meldung des Anbieters: {said}"
     timeout: "Zeitüberschreitung: {provider} hat nicht rechtzeitig geantwortet."
     no_network: "Kein Netzwerk: {provider} ({host}) ist von diesem Arbeitsplatz aus nicht erreichbar."

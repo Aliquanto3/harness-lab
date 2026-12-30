@@ -7426,7 +7426,7 @@ def s_programme(r: Run) -> None:
     ok, took = r.poll(lambda: r.page.evaluate(read) == expected, 10)
     r.check(
         ok,
-        "sélecteur : modules dans l'ordre de FR-38, puis « Transverses et métier » et « Annexe »",
+        "menu : modules dans l'ordre de FR-38, puis « Transverses et métier » et « Annexe »",
         str(r.page.evaluate(read))[:400],
     )
     first = content["program"][4]["scenarios"][0]
@@ -11792,7 +11792,7 @@ _READABLE_NAMES_JS = """() => {
     'sélecteur de scénario': document.getElementById('scenario-picker'),
     'hébergement du modèle': document.querySelector('#model-indicator > :first-child'),
     'nom du modèle': document.querySelector('#model-indicator .model-indicator-name'),
-    'sélecteur de modèle': document.getElementById('model-picker'),
+    'menu des modèles': document.getElementById('model-picker'),
   };
   for (const [name, e] of Object.entries(names)) {
     if (!e || !e.checkVisibility()) { problems.push(`${name} absent`); continue; }
@@ -11802,7 +11802,10 @@ _READABLE_NAMES_JS = """() => {
     const padding = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
     let shown = e.clientWidth - padding;
     let text, full;
-    if (e.tagName === 'SELECT') {
+    if (e.id === 'model-picker') { // T5: its label, then its « ▾ »
+      text = e.innerText;
+      full = ctx.measureText(text).width;
+    } else if (e.tagName === 'SELECT') {
       text = e.options[e.selectedIndex]?.text ?? '';
       full = ctx.measureText(text).width;
       shown -= 1.25 * em;
@@ -12583,13 +12586,70 @@ def s_stream_lost(r: Run) -> None:
         r.page.unroute("**/api/stream")
 
 
+# T5: the rows of the open menu. `label` is what the scenarios name a model by, « Local · {who
+# serves it} · {name} » or « RÉSEAU · {provider} · {name} », built here from the row's own texts.
+_MODEL_ROWS_JS = """() => [...document.querySelectorAll('#model-menu [role="option"]')].map((o) => {
+  const text = (part) => o.querySelector(`.model-option-${part}`)?.textContent ?? '';
+  const where = o.dataset.group === 'local' ? 'Local' : 'RÉSEAU';
+  return {
+    id: o.id, value: o.dataset.value, group: o.dataset.group, name: text('name'),
+    detail: text('detail'), reason: text('reason'), state: text('state'),
+    label: [where, text('detail').split(' · ')[0], text('name')].join(' · '),
+    disabled: o.getAttribute('aria-disabled') === 'true',
+    active: o.getAttribute('aria-selected') === 'true',
+    logo: o.querySelector('.model-option-logo img')?.getAttribute('src') ?? null,
+    initial: o.querySelector('.model-option-logo.is-initial')?.textContent ?? null,
+  };
+})"""
+
+
+def _open_model_menu(r: Run) -> None:
+    """The bottom bar's menu, open, its list read again (`onOpen`)."""
+    if r.page.locator("#model-menu").is_visible():
+        return
+    with r.page.expect_response("**/api/diagnostic", timeout=30_000):
+        r.page.click("#model-picker")
+    expect(r.page.locator("#model-menu")).to_be_visible(timeout=5000)
+
+
+def _close_model_menu(r: Run) -> None:
+    if r.page.locator("#model-menu").is_visible():
+        r.page.locator("#model-menu-filter").press("Escape")
+        expect(r.page.locator("#model-menu")).to_be_hidden(timeout=5000)
+
+
+def _model_rows(r: Run) -> list[dict[str, Any]]:
+    """The menu's rows, the menu closed again."""
+    _open_model_menu(r)
+    rows = r.page.evaluate(_MODEL_ROWS_JS)
+    _close_model_menu(r)
+    return rows
+
+
 def _picker_options(r: Run) -> dict[str, bool]:
-    """The model picker's options: label → disabled."""
-    return dict(
-        r.page.eval_on_selector_all(
-            "#model-picker option", "os => os.map(o => [o.textContent, o.disabled])"
+    """The model menu's rows: label → cannot be loaded (unusable, without its key or active)."""
+    return {
+        row["label"]: row["disabled"] or row["active"] or row["group"] == "key"
+        for row in _model_rows(r)
+    }
+
+
+def _choose_model(r: Run, label: str) -> None:
+    """One click on the row of `label`, once the last list says it can be loaded."""
+    _open_model_menu(r)
+
+    def usable() -> dict[str, Any] | None:
+        rows = r.page.evaluate(_MODEL_ROWS_JS)
+        return next(
+            (x for x in rows if x["label"] == label and not x["disabled"] and x["group"] != "key"),
+            None,
         )
-    )
+
+    r.poll(lambda: usable() is not None, 10)
+    row = usable()
+    if row is None:
+        raise AssertionError(f"menu des modèles : « {label} » absent ou inutilisable")
+    r.page.locator(f'#model-menu [role="option"][data-value={json.dumps(row["value"])}]').click()
 
 
 def s_model_switch(r: Run) -> None:
@@ -12601,14 +12661,13 @@ def s_model_switch(r: Run) -> None:
     r.launch("short_memory")
     r.send("Je m'appelle Pascal.")
     options = _picker_options(r)
-    r.check(options.get(f"{a_label} (actif)") is True, "sélecteur : modèle actif marqué et grisé")
+    active = [(row["label"], row["state"]) for row in _model_rows(r) if row["active"]]
     r.check(
-        options.get(b_label) is False, "sélecteur : le second modèle est choisissable", str(options)
+        active == [(a_label, "Actif")],
+        "menu : le modèle actif, et lui seul, est marqué",
+        str(active),
     )
-    r.check(
-        list(options)[-1] == "Autre fichier ou clé API…",
-        "sélecteur : dernière entrée « Autre fichier ou clé API… »",
-    )
+    r.check(options.get(b_label) is False, "menu : le second modèle est choisissable", str(options))
     # Story 11b's texts, gone with the hot switch. Other « relancez HarnessLab » stay true (a
     # file read at launch only, e.g. the Compression card without the extra installed).
     body = page.inner_text("body")
@@ -12618,21 +12677,13 @@ def s_model_switch(r: Run) -> None:
     )
 
     seq = r.ev.mark()
-    page.select_option("#model-picker", label=b_label)
-    apply = page.locator("#model-picker-apply")
-    expect(apply).to_be_visible(timeout=5000)
-    time.sleep(0.5)
-    r.check(
-        not r.ev.since(seq, "model_load_started") and page.locator("#cloud-warning").is_hidden(),
-        "choisir une entrée ne fait que la noter (flèches du clavier sans effet)",
-        apply.inner_text(),
-    )
-    apply.click()
+    calls = len(r.fake_calls())
+    _choose_model(r, b_label)
     dialog = page.locator("#cloud-warning")
     expect(dialog).to_be_visible(timeout=5000)
     r.check(
         "Faux fournisseur B (e2e)" in dialog.inner_text(),
-        "« Choisir… » : avertissement cloud dans la page, qui nomme le fournisseur",
+        "un clic sur un modèle cloud : avertissement dans la page, qui nomme le fournisseur",
     )
     _cloud_warning_table(r, dialog)
     r.shot("22a-avertissement-cloud-atelier")
@@ -12640,12 +12691,13 @@ def s_model_switch(r: Run) -> None:
     time.sleep(0.5)
     r.check(
         not r.ev.since(seq, "model_load_started")
+        and len(r.fake_calls()) == calls
         and "harness-lab-fake" in page.inner_text("#model-indicator"),
-        "« Annuler » : aucun changement",
+        "« Annuler » : aucun changement, rien n'est parti avant l'accord",
     )
+    r.check(_active_id(page) == "model-picker", "« Annuler » : le focus revient au bouton du menu")
 
-    page.select_option("#model-picker", label=b_label)
-    page.click("#model-picker-apply")
+    _choose_model(r, b_label)
     expect(dialog).to_be_visible(timeout=5000)
     page.click("#cloud-warning-confirm")
     top = page.locator("#top-status")
@@ -12668,7 +12720,13 @@ def s_model_switch(r: Run) -> None:
         "envoi désactivé pendant le chargement, avec la raison",
         reason,
     )
-    r.check(page.locator("#model-picker").is_disabled(), "sélecteur désactivé au chargement")
+    why = page.locator("#model-picker-d1-why")
+    r.check(
+        page.locator("#model-picker").get_attribute("aria-disabled") == "true"
+        and why.is_visible()
+        and why.inner_text() == "Disponible après le chargement du modèle.",
+        "menu bloqué au chargement, la raison écrite à côté",
+    )
     r.shot("22-changement-de-modele")
     ended = r.ev.wait("model_load_ended", seq, timeout=30)
     r.check(ended["payload"]["status"] == "ok", "chargement terminé", ended["payload"]["status"])
@@ -12727,8 +12785,7 @@ def s_model_switch(r: Run) -> None:
     stop = page.locator("#composer-stop")
     r.check(stop.is_hidden(), "« Arrêter » caché hors d'un tour ou d'un chargement")
     seq = r.ev.mark()
-    page.select_option("#model-picker", label=b_label)
-    page.click("#model-picker-apply")
+    _choose_model(r, b_label)
     expect(dialog).to_be_visible(timeout=5000)
     page.click("#cloud-warning-confirm")
     r.ev.wait("model_load_started", seq, timeout=10)
@@ -12767,6 +12824,399 @@ def s_model_switch(r: Run) -> None:
         "le tour suivant part avec le modèle précédent",
     )
     _slow_probe_stopped(r)
+
+
+def _diagnostic_with(
+    r: Run, change: Callable[[dict[str, Any]], None], held: list[Any] | None = None
+) -> None:
+    """The page's next `/api/diagnostic` answers are the session's own, `change`d. `held`: each
+    waits there, as a function that sends it, for the scenario to act before it comes."""
+
+    def answer(route: Any) -> None:
+        body = r.api("GET", "/api/diagnostic").json()
+        change(body)
+        if held is None:
+            route.fulfill(json=body)
+        else:
+            held.append(lambda: route.fulfill(json=body))
+
+    r.page.route("**/api/diagnostic", answer)
+
+
+_WHY_WHOLE_JS = """() => {
+  const why = document.getElementById('model-picker-d1-why'), b = why.getBoundingClientRect();
+  const said = document.getElementById('top-status').getBoundingClientRect();
+  return b.left >= 0 && b.right <= innerWidth && b.top >= 0
+    && b.bottom <= document.querySelector('.top-bar').getBoundingClientRect().top
+    && (!said.width || b.bottom <= said.top || b.right <= said.left);
+}"""
+
+
+def _entry_of(body: dict[str, Any], value: str) -> dict[str, Any]:
+    return next(m for g in body["models"]["groups"] for m in g["models"] if m["value"] == value)
+
+
+def s_model_menu(r: Run) -> None:
+    """T5: the model menu. The arrows, Début, Fin, the filter and Échap load nothing; Entrée or a
+    click loads a local model at once and « Arrêter » gives the previous one back; a cloud model
+    opens its warning; a missing key opens the Modèles page on its field; an entry that became
+    unusable under the pointer loads nothing and says so; blocked during a turn, and why."""
+    page = r.page
+    b_label = f"RÉSEAU · Faux fournisseur B (e2e) · {SECOND_MODEL}"
+    asked: list[str] = []
+
+    def note(request: Any) -> None:
+        if "/api/intentions/" in request.url:
+            asked.append(request.url)
+
+    r.goto_app()
+    page.on("request", note)
+    r.launch("bare_llm")
+    asked.clear()
+    calls = len(r.fake_calls())
+    seq = r.ev.mark()
+    quiet = lambda: not asked and not r.ev.since(seq, "model_load_started")  # noqa: E731
+    menu, field = page.locator("#model-menu"), page.locator("#model-menu-filter")
+    button = page.locator("#model-picker")
+
+    def current() -> str:
+        return page.evaluate(
+            "() => document.getElementById(document.getElementById('model-menu-filter')"
+            ".getAttribute('aria-activedescendant'))?.dataset.value ?? ''"
+        )
+
+    # 1. The keyboard: nothing loads while the list is read.
+    button.focus()
+    with page.expect_response("**/api/diagnostic", timeout=30_000):
+        page.keyboard.press("Enter")
+    expect(menu).to_be_visible(timeout=5000)
+    r.check(
+        _active_id(page) == "model-menu-filter"
+        and button.get_attribute("aria-expanded") == "true"
+        and current() == f"cloud:{MODEL_ENTRY_ID}",
+        "Entrée sur le bouton : menu ouvert, focus dans le filtre, le modèle actif désigné",
+        current(),
+    )
+    values = [x["value"] for x in page.evaluate(_MODEL_ROWS_JS)]
+    session = r.api("GET", "/api/diagnostic").json()
+    keyed = {row["id"]: row["key_set"] for row in session["cloud"]["models"]}
+
+    def rank(m: dict[str, Any]) -> int:
+        return 0 if m["kind"] != "cloud" else 1 if keyed[m["ref"]] else 2
+
+    ordered = [m for g in session["models"]["groups"] for m in g["models"]]
+    r.check(
+        values == [m["value"] for m in sorted(ordered, key=rank)],
+        "trois groupes, chacun dans l'ordre de la session (éditeur, puis taille)",
+        str(values),
+    )
+    page.keyboard.press("Home")
+    seen = [current()]
+    for _ in values[1:]:
+        page.keyboard.press("ArrowDown")
+        seen.append(current())
+    r.check(seen == values, "flèche bas : parcourt chaque modèle, dans l'ordre", str(seen))
+    page.keyboard.press("ArrowDown")
+    at_end = current()
+    page.keyboard.press("ArrowUp")
+    before_end = current()
+    page.keyboard.press("Home")
+    at_home = current()
+    page.keyboard.press("End")
+    r.check(
+        (at_end, before_end, at_home, current()) == (values[-1], values[-2], values[0], values[-1]),
+        "flèche haut, Début et Fin : la ligne désignée suit, sans boucler",
+    )
+    visible = page.evaluate(
+        "() => { const o = document.querySelector('.model-option.is-highlighted')"
+        ".getBoundingClientRect(), l = document.getElementById('model-menu-list')"
+        ".getBoundingClientRect(); return o.top >= l.top - 1 && o.bottom <= l.bottom + 1; }"
+    )
+    r.check(visible, "la ligne désignée est visible dans la liste")
+    page.keyboard.type("FOURNISSEUR b")
+    names = [x["label"] for x in page.evaluate(_MODEL_ROWS_JS)]
+    r.check(names == [b_label], "filtre : seul le modèle voulu reste", str(names))
+    page.keyboard.press("Enter")
+    notice = page.locator("#model-menu-notice")
+    r.check(
+        menu.is_visible()
+        and notice.inner_text() == "Choisissez un modèle avec les flèches, puis Entrée.",
+        "Entrée dans le filtre, sans ligne désignée : rien ne se charge, et le menu le dit",
+        notice.inner_text(),
+    )
+    field.fill("zzz")
+    r.check(
+        notice.inner_text() == "Aucun modèle ne correspond." and not page.evaluate(_MODEL_ROWS_JS),
+        "filtre sans résultat : « Aucun modèle ne correspond. »",
+    )
+    page.keyboard.press("Escape")
+    r.check(
+        menu.is_hidden()
+        and _active_id(page) == "model-picker"
+        and button.get_attribute("aria-expanded") == "false",
+        "Échap : menu fermé, focus rendu au bouton",
+    )
+    _open_model_menu(r)
+    field.fill("zzz")
+    notice.click()
+    r.check(
+        _active_id(page) == "model-menu-filter",
+        "clic sur le message du menu : le focus reste dans le filtre",
+        _active_id(page),
+    )
+    page.keyboard.press("Escape")
+    r.check(menu.is_hidden(), "Échap ferme encore le menu après ce clic")
+    _open_model_menu(r)
+    page.keyboard.press("Tab")
+    r.check(
+        _active_id(page) == "model-menu-table",
+        "Tab : du filtre aux actions, la liste n'est pas un arrêt",
+        _active_id(page),
+    )
+    button.focus()
+    page.keyboard.press("Escape")
+    r.check(
+        menu.is_hidden() and _active_id(page) == "model-picker",
+        "Échap ferme aussi le menu quand le focus est sur son bouton",
+    )
+    page.wait_for_timeout(300)
+    r.check(
+        quiet(), "flèches, Début, Fin, filtre, Échap : aucune demande, aucun chargement", str(asked)
+    )
+
+    # 2. The active model, a cloud model with Entrée.
+    _open_model_menu(r)
+    page.locator('#model-menu [aria-selected="true"]').click()
+    expect(page.locator("#top-status")).to_have_text("harness-lab-fake est déjà actif.")
+    r.check(
+        quiet() and menu.is_hidden(), "clic sur le modèle actif : aucun rechargement", str(asked)
+    )
+    _open_model_menu(r)
+    page.keyboard.type("fournisseur b")
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("Enter")
+    expect(page.locator("#cloud-warning")).to_be_visible(timeout=5000)
+    page.wait_for_timeout(300)
+    r.check(
+        quiet() and len(r.fake_calls()) == calls,
+        "Entrée sur un modèle cloud : l'avertissement, rien n'est envoyé avant l'accord",
+        str(asked),
+    )
+    page.click("#cloud-warning-cancel")
+
+    # 3. Under the pointer: a row that became unusable, one that left the list.
+    second = f"cloud:{SECOND_ENTRY_ID}"
+    row = page.locator(f'#model-menu [data-value="{second}"]')
+    spot = "e => { const b = e.getBoundingClientRect(); return [b.top, b.height]; }"
+
+    def refuse(body: dict[str, Any]) -> None:
+        _entry_of(body, second).update(usable=False, disabled_text="Clé retirée pour l'essai.")
+
+    def remove(body: dict[str, Any]) -> None:
+        for group in body["models"]["groups"]:
+            group["models"] = [m for m in group["models"] if m["value"] != second]
+
+    for change, said, what in (
+        (refuse, f"Rien n'est chargé. {SECOND_MODEL} : Clé retirée pour l'essai.", "inutilisable"),
+        (remove, f"Rien n'est chargé : {SECOND_MODEL} n'est plus dans la liste.", "retirée"),
+    ):
+        held: list[Any] = []
+        _diagnostic_with(r, change, held)
+        button.click()
+        row.hover()
+        ok, _ = r.poll(lambda: page.wait_for_timeout(50) is None and bool(held), 10)  # noqa: B023
+        r.check(ok, "menu ouvert : la liste est relue")
+        at = row.evaluate(spot)
+        held.pop()()
+        expect(row).to_have_attribute("aria-disabled", "true", timeout=10_000)
+        r.check(
+            row.evaluate(spot) == at
+            and row.locator(".model-option-state").inner_text() == "Indisponible",
+            f"entrée devenue {what} sous le pointeur : elle ne bouge pas, son état suit",
+        )
+        row.click(force=True)
+        expect(notice).to_have_text(said)
+        r.check(
+            quiet() and page.locator("#cloud-warning").is_hidden() and menu.is_visible(),
+            f"clic sur l'entrée devenue {what} : rien ne se charge, et le menu le dit",
+            notice.inner_text(),
+        )
+        field.press("Escape")
+        page.unroute("**/api/diagnostic")
+        _model_rows(r)  # the session's own list again
+
+    # 4. A local model: one click, the bar says it, « Arrêter » gives the previous one back.
+    slow = r.stack.data_dir / f"{SLOW_PROBE}.gguf"
+    slow.write_bytes(b"octets quelconques, jamais charges")
+    name = "<img src=x onerror=window.t5=1>.gguf"
+
+    def add(body: dict[str, Any]) -> None:
+        group = next(g for g in body["models"]["groups"] if g["hosting"] == "local")
+        entry = dict(group["models"][0])
+        entry.update(value=f"file:{slow}", kind="file", ref=str(slow), name=name, logo=None)
+        entry.update(served_by_text="fichier", usable=True, disabled_text=None)
+        group["models"].append(entry)
+
+    try:
+        _diagnostic_with(r, add)
+        _open_model_menu(r)
+        local = page.locator("#model-menu .model-option", has_text="onerror")
+        expect(local).to_be_visible(timeout=10_000)
+        r.check(
+            local.locator(".model-option-name").inner_text() == name
+            and page.evaluate("() => window.t5 === undefined"),
+            "un nom de modèle est écrit tel quel, jamais lu comme du HTML",
+        )
+        seq = r.ev.mark()
+        local.click()
+        r.ev.wait("model_load_started", seq, timeout=10)
+        top = page.locator("#top-status")
+        expect(top).to_contain_text("Chargement du modèle", timeout=5000)
+        r.check(
+            menu.is_hidden() and page.locator("#cloud-warning").is_hidden(),
+            "un clic sur un modèle local : le chargement commence, la barre le dit",
+            top.inner_text(),
+        )
+        r.check(
+            button.get_attribute("aria-disabled") == "true"
+            and page.locator("#model-picker-d1-why").inner_text()
+            == "Disponible après le chargement du modèle."
+            and page.evaluate(_WHY_WHOLE_JS),
+            "pendant le chargement : menu bloqué, la raison écrite à côté",
+        )
+        r.shot("t5-menu-chargement")
+        page.click("#composer-stop")
+        ended = r.ev.wait("model_load_ended", seq, timeout=20)["payload"]
+        active = r.state()["active_model"] or {}
+        r.check(
+            ended["status"] == "cancelled" and active.get("ref") == MODEL_ENTRY_ID,
+            "« Arrêter » : le modèle précédent est de nouveau actif",
+            f"{ended['status']} · {active}",
+        )
+        r.wait_idle()
+    finally:
+        page.unroute("**/api/diagnostic")
+        slow.unlink(missing_ok=True)
+
+    # « Ajouter d'autres modèles… » (the answer simulated: a real search reads the machine's own
+    # folders), then the diagnostic's plain lists when the session could not build its table.
+    def more(body: dict[str, Any]) -> None:
+        group = next(g for g in body["models"]["groups"] if g["hosting"] == "local")
+        group["models"].append(dict(group["models"][0], value="file:/plus.gguf", name="plus.gguf"))
+
+    for status, change, said in (
+        (200, more, "1 modèle ajouté à la liste."),
+        (200, lambda body: None, "Aucun autre modèle trouvé."),
+        (409, lambda body: None, "Refus d'essai."),
+    ):
+        page.route(
+            "**/api/intentions/search_more",
+            lambda route, _request, status=status: route.fulfill(
+                status=status, json={"candidates": [], "detail": "Refus d'essai."}
+            ),
+        )
+        _model_rows(r)
+        _open_model_menu(r)
+        _diagnostic_with(r, change)
+        page.click("#model-menu-search")
+        expect(notice).to_have_text(said, timeout=10_000)
+        r.check(menu.is_visible(), f"« Ajouter d'autres modèles… » : « {said} », menu ouvert")
+        page.unroute("**/api/diagnostic")
+        page.unroute("**/api/intentions/search_more")
+        _close_model_menu(r)
+    _open_model_menu(r)
+    page.route(
+        "**/api/intentions/search_more",
+        lambda route: route.fulfill(status=200, json={"candidates": []}),
+    )
+    page.route("**/api/diagnostic", lambda route: route.fulfill(status=500, body=""))
+    page.click("#model-menu-search")
+    failed = "Liste des modèles indisponible : nouvel essai dans quelques secondes."
+    expect(notice).to_have_text(failed, timeout=10_000)
+    r.check(
+        True, "recherche faite, liste illisible : le menu le dit, jamais « aucun autre modèle »"
+    )
+    page.unroute("**/api/diagnostic")
+    page.unroute("**/api/intentions/search_more")
+    _close_model_menu(r)
+    _diagnostic_with(r, lambda body: body.pop("models"))
+    _model_rows(r)  # the changed answer received: the next opening is drawn from it
+    plain = _model_rows(r)
+    page.unroute("**/api/diagnostic")
+    r.check(
+        any(x["label"] == b_label and not x["disabled"] for x in plain)
+        and any(x["group"] == "local" for x in plain)
+        and any(x["group"] == "key" for x in plain),
+        "sans le tableau de la session : le menu garde les modèles du diagnostic",
+        str([x["label"] for x in plain])[:300],
+    )
+
+    # 5. A turn starts while the menu is open: it closes, blocked, and says why.
+    _open_model_menu(r)
+    seq = r.ev.mark()
+    r.api("POST", "/api/intentions/send", {"message": "Explique le harnais [lent] [long]"})
+    r.ev.wait("model_first_token", seq, timeout=20)
+    expect(menu).to_be_hidden(timeout=5000)
+    why = page.locator("#model-picker-d1-why")
+    r.check(
+        button.get_attribute("aria-disabled") == "true"
+        and why.is_visible()
+        and why.inner_text() == "Disponible hors d'un tour."
+        and page.evaluate(_WHY_WHOLE_JS)
+        and _active_id(page) == "model-picker",
+        "tour en cours : le menu se ferme, bloqué, sa raison écrite à côté",
+    )
+    r.shot("t5-menu-bloque")
+    button.focus()
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(200)
+    r.check(menu.is_hidden(), "tour en cours : Entrée n'ouvre pas le menu")
+    page.click("#composer-stop")
+    r.ev.wait("turn_ended", seq)
+    r.wait_idle()
+
+    # 6. The panel in the window: light, dark, projection, 390 px.
+    whole = """() => {
+      const p = document.getElementById('model-menu'), b = p.getBoundingClientRect();
+      const inside = b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight;
+      const list = document.getElementById('model-menu-list');
+      const last = p.querySelector('.model-menu-actions').getBoundingClientRect();
+      return inside && list.scrollWidth <= list.clientWidth + 1 && last.bottom <= b.bottom + 1
+        && list.clientHeight > 100;
+    }"""
+    for case, width, height, theme, projection in (
+        ("clair", 1600, 900, "light", False),
+        ("sombre", 1280, 720, "dark", False),
+        ("projection", 1280, 720, "light", True),
+        ("390", 390, 844, "light", False),
+    ):
+        page.set_viewport_size({"width": width, "height": height})
+        page.evaluate("t => { document.documentElement.dataset.theme = t; }", theme)
+        page.evaluate("p => document.documentElement.classList.toggle('projection', p)", projection)
+        _open_model_menu(r)
+        r.check(page.evaluate(whole), f"{case} : le menu tient entier dans la fenêtre")
+        r.shot(f"t5-menu-{case}")
+        _close_model_menu(r)
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    r.goto_app()
+
+    # 7. A missing key: the Modèles page, on the field of that key.
+    keyless = next(x for x in _model_rows(r) if x["group"] == "key")
+    seq = r.ev.mark()
+    asked.clear()
+    _open_model_menu(r)
+    page.locator(f'#model-menu [data-value="{keyless["value"]}"]').click()
+    page.wait_for_url("**/diagnostic*", timeout=10_000)
+    expect(page.locator("#detail-drawer input[data-key-input]")).to_be_focused(timeout=20_000)
+    provider = keyless["detail"].split(" · ")[0]
+    label = page.locator("#detail-drawer input[data-key-input]").get_attribute("aria-label") or ""
+    r.check(
+        provider in label and not any("select_model" in u for u in asked),
+        "clé manquante : la page Modèles, sur le champ de la clé de ce fournisseur",
+        f"{label} · {asked}",
+    )
+    page.remove_listener("request", note)
+    r.goto_app()
 
 
 SLOW_PROBE = "sonde-lente-e2e"  # `launch_app.py`: its probe is a child that only sleeps
@@ -12876,8 +13326,8 @@ def _slow_probe_stopped(r: Run) -> None:
 
 LLAMA_FILE = "faux-llama-server.gguf"
 LLAMA_OPTION = f"Local · llama-server · {LLAMA_FILE}"
-# Story 25: the fake Ollama's `details` give its size (and its publisher, Qwen).
-OLLAMA_OPTION = "Local · Ollama · faux-ollama:latest · 0.6B"
+# Story 25: the fake Ollama's `details` give its size, 0.6B (and its publisher, Qwen).
+OLLAMA_OPTION = "Local · Ollama · faux-ollama:latest"
 
 
 def s_local_server(r: Run) -> None:
@@ -12959,15 +13409,21 @@ def s_local_server(r: Run) -> None:
 
     r.goto_app()
     r.launch("native_tools")
-    options = _picker_options(r)
+    options = _model_rows(r)
     r.check(
-        options.get(f"{LLAMA_OPTION} (actif)") is True,
-        "sélecteur : le modèle servi actif est marqué et grisé",
-        str([o for o in options if "Local" in o]),
+        any(x["label"] == LLAMA_OPTION and x["active"] and x["state"] == "Actif" for x in options),
+        "menu : le modèle servi actif est marqué",
+        str([x["label"] for x in options if x["group"] == "local"]),
     )
     r.check(
-        options.get(f"{OLLAMA_OPTION} (incompatible)") is True,
-        "sélecteur : le modèle Ollama incompatible est grisé",
+        any(
+            x["label"] == OLLAMA_OPTION
+            and x["disabled"]
+            and x["state"] == "Incompatible"
+            and "n'a pas trouvé le fichier GGUF" in x["reason"]
+            for x in options
+        ),
+        "menu : le modèle Ollama incompatible est grisé, sa raison écrite",
     )
     indicator = page.locator("#model-indicator")
     expect(indicator).to_contain_text("Local · llama-server", timeout=10_000)
@@ -13108,35 +13564,30 @@ def s_local_server(r: Run) -> None:
     # Back to the cloud fake model: `relaunch` expects it saved.
     r.wait_idle()
     seq = r.ev.mark()
-    page.select_option("#model-picker", label="RÉSEAU · Faux fournisseur (e2e) · harness-lab-fake")
-    page.click("#model-picker-apply")
+    _choose_model(r, "RÉSEAU · Faux fournisseur (e2e) · harness-lab-fake")
     page.click("#cloud-warning-confirm")
     ended = r.ev.wait("model_load_ended", seq, timeout=30)
     r.check(ended["payload"]["status"] == "ok", "retour au modèle cloud depuis le modèle servi")
     expect(page.locator("#model-indicator")).to_contain_text("harness-lab-fake", timeout=10_000)
     r.wait_idle()
 
-    # The served model from the top bar's picker, then back again. The warning's dialog gave
-    # the focus back to the picker, which is rebuilt only once it loses it (story 17).
-    page.locator("#model-picker").blur()
+    # The served model from the bottom bar's menu, then back again.
     ok, _ = r.poll(lambda: _picker_options(r).get(LLAMA_OPTION) is False, 10)
-    r.check(ok, "sélecteur : le modèle servi est choisissable", str(_picker_options(r)))
+    r.check(ok, "menu : le modèle servi est choisissable", str(_picker_options(r)))
     seq = r.ev.mark()
-    page.select_option("#model-picker", label=LLAMA_OPTION)
-    page.click("#model-picker-apply")
+    _choose_model(r, LLAMA_OPTION)
     started = r.ev.wait("model_load_started", seq, timeout=10)
     r.check(
         started["payload"]["phase_label"] == "Préparation du modèle servi par llama-server…",
-        "sélecteur : « Préparation du modèle servi par llama-server… »",
+        "menu : « Préparation du modèle servi par llama-server… »",
         started["payload"]["phase_label"],
     )
     ended = r.ev.wait("model_load_ended", seq, timeout=30)
-    r.check(ended["payload"]["status"] == "ok", "sélecteur : modèle servi prêt")
+    r.check(ended["payload"]["status"] == "ok", "menu : modèle servi prêt")
     expect(page.locator("#model-indicator")).to_contain_text("Local · llama-server", timeout=10_000)
     r.wait_idle()
     seq = r.ev.mark()
-    page.select_option("#model-picker", label="RÉSEAU · Faux fournisseur (e2e) · harness-lab-fake")
-    page.click("#model-picker-apply")
+    _choose_model(r, "RÉSEAU · Faux fournisseur (e2e) · harness-lab-fake")
     page.click("#cloud-warning-confirm")
     r.ev.wait("model_load_ended", seq, timeout=30)
     expect(page.locator("#model-indicator")).to_contain_text("harness-lab-fake", timeout=10_000)
@@ -13144,15 +13595,6 @@ def s_local_server(r: Run) -> None:
 
 
 PICK_MODELS_LABEL = "Tableau des modèles et de leurs capacités…"
-
-
-def _picker_groups(r: Run) -> list[dict[str, Any]]:
-    """The model picker's `optgroup`s: label, then each option's text and state."""
-    return r.page.eval_on_selector_all(
-        "#model-picker optgroup",
-        "gs => gs.map(g => ({label: g.label, options: [...g.children].map("
-        "o => ({text: o.textContent, disabled: o.disabled}))}))",
-    )
 
 
 def _provider_option(card, model: str) -> dict[str, str]:
@@ -14319,95 +14761,77 @@ def s_cloud_catalog(r: Run) -> None:
 
 
 def s_model_catalog(r: Run) -> None:
-    """Story 25: the picker grouped by hosting then publisher, sorted by size, with its
-    legend; the « Tableau des modèles » entry and the `/models` page (capabilities as the
-    cards say them after the load); the tabs shared with the diagnostic."""
+    """Story 25, T5: the menu in three groups, each in the session's order (publisher, then
+    size), with its logos; the « Tableau des modèles » entry and the « Modèles » page
+    (capabilities as the cards say them after the load)."""
     page = r.page
     r.goto_app()
     r.wait_idle()
-    page.locator("#model-picker").blur()
-    ok, _ = r.poll(lambda: bool(_picker_groups(r)), 10)
-    r.check(ok, "sélecteur : groupes reçus de la session")
-    options = page.eval_on_selector_all(
-        "#model-picker option", "os => os.map(o => [o.textContent, o.disabled])"
-    )
-    legend, legend_disabled = options[1]
+    _open_model_menu(r)
+    rows = page.evaluate(_MODEL_ROWS_JS)
+    titles = page.locator(".model-menu-group-title").all_inner_texts()
     r.check(
-        legend_disabled and "où tourne le modèle" in legend and "qui le sert" in legend,
-        "sélecteur : la deuxième option est la légende désactivée",
-        legend,
+        titles
+        == ["Sur ce poste", "Réseau : le texte sort du poste", "À configurer : clé API manquante"],
+        "menu : trois groupes, sur ce poste, réseau, à configurer",
+        str(titles),
     )
-    title = page.get_attribute("#model-picker", "title") or ""
-    r.check("où tourne le modèle" in title, "sélecteur : l'infobulle reprend la légende", title)
-    groups = _picker_groups(r)
-    labels = [g["label"] for g in groups]
-    # Three fake cloud models have no known publisher; the fourth is named as Gemini, with
-    # the Gemini preset; the presets of harness-lab.toml (Gemma, Gemini, Mistral, Groq's
-    # gpt-oss, Claude since native providers 3/5, GPT since 4/5),
-    # declared without a key, come in the table's order before.
-    expected = [
-        "Sur ce poste · Qwen (Alibaba)",
-        "Réseau · Qwen (Alibaba)",  # I15: Scaleway's Qwen preset
-        "Réseau · Gemma (Google)",
-        "Réseau · Gemini (Google)",
-        "Réseau · Mistral (Mistral AI)",
-        "Réseau · gpt-oss (OpenAI)",
-        "Réseau · Claude (Anthropic)",
-        "Réseau · GPT (OpenAI)",
-        "Réseau · Autres éditeurs",
-    ]
-    if "Sur ce poste · Autres éditeurs" in labels:
-        expected.insert(1, "Sur ce poste · Autres éditeurs")
-    r.check(labels == expected, "sélecteur : groupes par hébergement puis éditeur", str(labels))
-    qwen = [o["text"] for o in groups[0]["options"]] if groups else []
-    ollama_at = next((i for i, t in enumerate(qwen) if t.startswith(OLLAMA_OPTION)), -1)
-    llama_at = next((i for i, t in enumerate(qwen) if t.startswith(LLAMA_OPTION)), -1)
+    served = r.api("GET", "/api/diagnostic").json()
+    order = [m["value"] for g in served["models"]["groups"] for m in g["models"]]
+    grouped = {
+        g: [x["value"] for x in rows if x["group"] == g] for g in ("local", "network", "key")
+    }
     r.check(
-        f"{OLLAMA_OPTION} (incompatible)" in qwen and 0 <= ollama_at < llama_at,
-        "sélecteur : faux Ollama (0.6B, incompatible) avant le faux llama-server (taille inconnue)",
-        str(qwen),
+        sorted(order) == sorted(v for values in grouped.values() for v in values)
+        and all(values == [v for v in order if v in values] for values in grouped.values()),
+        "menu : chaque modèle une fois, dans l'ordre de la session (éditeur, puis taille)",
+        str(grouped),
     )
-    texts = [o["text"] for g in groups for o in g["options"]]
+    keyless = [f"cloud:{m['id']}" for m in served["cloud"]["models"] if not m["key_set"]]
     r.check(
-        bool(texts) and all(t.startswith(("Local · ", "RÉSEAU · ")) for t in texts),
-        "sélecteur : chaque modèle commence par « Local · » ou « RÉSEAU · »",
-        str(texts),
+        sorted(grouped["key"]) == sorted(keyless)
+        and f"cloud:{MODEL_ENTRY_ID}" in grouped["network"]
+        and all(x["state"] == "Ajouter la clé" for x in rows if x["group"] == "key"),
+        "menu : « À configurer » a les modèles sans clé, et eux seuls",
+        str(grouped["key"]),
     )
+    local = [x["label"] for x in rows if x["group"] == "local"]
     r.check(
-        [o[0] for o in options[-3:]]
-        == [PICK_MODELS_LABEL, "Ajouter d'autres modèles…", "Autre fichier ou clé API…"],
-        # CAP-4: between the two, the on-demand search of the Hugging Face cache and LM
-        # Studio's folders, skipped at launch.
-        "sélecteur : « Tableau des modèles… », « Ajouter d'autres modèles… » puis « Autre "
-        "fichier ou clé API… » en dernier",
-        str([o[0] for o in options[-3:]]),
+        OLLAMA_OPTION in local
+        and LLAMA_OPTION in local
+        and local.index(OLLAMA_OPTION) < local.index(LLAMA_OPTION),
+        "menu : faux Ollama (0.6B, incompatible) avant le faux llama-server (taille inconnue)",
+        str(local),
     )
-    # The list as it opens: a native list cannot be captured open, shown as a list box.
-    page.evaluate(
-        """() => {
-          const p = document.getElementById("model-picker");
-          p.dataset.e2eStyle = p.getAttribute("style") ?? "";
-          p.size = p.options.length + p.querySelectorAll("optgroup").length;
-          p.style.cssText = "position: fixed; top: 64px; right: 16px; max-width: none; " +
-            "width: 46rem; height: auto; z-index: 50";
-        }"""
+    ollama = next((x for x in rows if x["label"] == OLLAMA_OPTION), {})
+    r.check(
+        ollama.get("detail") == "Ollama · 0,6\u00a0B · 0,9\u00a0Go"
+        and ollama.get("logo", "").endswith("/qwen.png"),
+        "menu : qui sert le modèle, sa taille et le logo de son éditeur",
+        str(ollama),
+    )
+    fake = next((x for x in rows if x["value"] == f"cloud:{MODEL_ENTRY_ID}"), {})
+    r.check(
+        fake.get("logo") is None and fake.get("initial") == "H",
+        "menu : sans logo, l'initiale du modèle",
+        str(fake),
+    )
+    drawn = page.evaluate(
+        "() => [...document.querySelectorAll('.model-option-logo img')]"
+        ".every((i) => i.complete && i.naturalWidth > 0 && i.src.startsWith(location.origin))"
+    )
+    r.check(drawn, "menu : chaque logo est un fichier de l'application, affiché")
+    actions = page.locator(".model-menu-action").all_inner_texts()
+    r.check(
+        actions == [PICK_MODELS_LABEL, "Ajouter d'autres modèles…", "Autre fichier ou clé API…"],
+        "menu : ses trois actions, dont « Tableau des modèles… » et « Autre fichier ou clé API… »",
+        str(actions),
     )
     r.shot("43-modeles-selecteur")
-    page.evaluate(
-        """() => {
-          const p = document.getElementById("model-picker");
-          p.removeAttribute("size");
-          p.setAttribute("style", p.dataset.e2eStyle);
-          delete p.dataset.e2eStyle;
-        }"""
-    )
 
-    # « Tableau des modèles… » noted, then « Ouvrir le tableau »: lot 3 of 2026-10-04, the
-    # « Diagnostic et modèles » page, same tab; `/models` redirects there.
-    page.select_option("#model-picker", label=PICK_MODELS_LABEL)
-    apply = page.locator("#model-picker-apply")
-    r.check(apply.inner_text() == "Ouvrir le tableau", "bouton « Ouvrir le tableau »")
-    apply.click()
+    # « Tableau des modèles… »: lot 3 of 2026-10-04, the « Modèles » page, same tab; `/models`
+    # redirects there.
+    page.click("#model-menu-table")
     page.wait_for_url(f"{r.stack.app_url}/diagnostic", timeout=10_000)
     expect(page.locator("#cloud-models .model-card").first).to_be_visible(timeout=20_000)
     current = page.locator('.site-nav a[aria-current="page"]')
@@ -14495,14 +14919,12 @@ def s_model_catalog(r: Run) -> None:
         "carte cloud : étiquette réseau sur le jeton jaune",
     )
     headers = page.locator(".publisher-group-name").all_inner_texts()
-    # The picker lists every model; the page shows the groups of the cards it draws, and the
+    # The menu lists every model; the page shows the groups of the cards it draws, and the
     # providers' group first in the cloud zone (the models of a provider are its options).
     drawn = {c["group"]["publisher_id"] + c["group"]["hosting"] for c in _api_cards(r)}
     drawn_labels = [
-        label
-        for label, group in zip(
-            labels, r.api("GET", "/api/diagnostic").json()["models"]["groups"], strict=False
-        )
+        group["label_text"]
+        for group in r.api("GET", "/api/diagnostic").json()["models"]["groups"]
         if group["publisher_id"] + group["hosting"] in drawn
     ]
     local_headers = [
@@ -14513,7 +14935,7 @@ def s_model_catalog(r: Run) -> None:
     ]
     r.check(
         headers == [*local_headers, "Fournisseurs", *network_headers],
-        "un en-tête par groupe d'éditeur des cartes dessinées, dans l'ordre du sélecteur, le "
+        "un en-tête par groupe d'éditeur des cartes dessinées, dans l'ordre du menu, le "
         "groupe "
         "des fournisseurs en tête de la zone cloud",
         f"{headers} · {drawn_labels}",
@@ -14946,12 +15368,10 @@ def s_context_window(r: Run) -> None:
         )
 
         # (c) The fake llama-server (`-c 8192`): 16 384 noted shows its bound.
-        page.locator("#model-picker").blur()
         ok, _ = r.poll(lambda: _picker_options(r).get(LLAMA_OPTION) is False, 10)
-        r.check(ok, "sélecteur : le faux llama-server est choisissable")
+        r.check(ok, "menu : le faux llama-server est choisissable")
         seq = r.ev.mark()
-        page.select_option("#model-picker", label=LLAMA_OPTION)
-        page.click("#model-picker-apply")
+        _choose_model(r, LLAMA_OPTION)
         ended = r.ev.wait("model_load_ended", seq, timeout=30)
         r.check(ended["payload"]["status"] == "ok", "faux llama-server chargé à 8 192")
         r.ev.wait("context_window_state", seq, lambda p: p["hosting"] == "server", 10)
@@ -15101,12 +15521,11 @@ def s_relaunch(r: Run) -> None:
 
 
 def _pick_model(r: Run, label: str) -> None:
-    """The top bar's picker: note the entry, « Choisir… », confirm the cloud warning."""
+    """The bottom bar's menu: click the cloud model, confirm its warning."""
     page = r.page
     r.wait_idle()
     seq = r.ev.mark()
-    page.select_option("#model-picker", label=label)
-    page.click("#model-picker-apply")
+    _choose_model(r, label)
     expect(page.locator("#cloud-warning")).to_be_visible(timeout=5000)
     page.click("#cloud-warning-confirm")
     ended = r.ev.wait("model_load_ended", seq, timeout=30)
@@ -15903,14 +16322,11 @@ LLM_TEXT = "Bonjour <|im_end|> 🙂"
 
 
 def _pick_served(r: Run, label: str) -> None:
-    """The top bar's picker, a model an already-running server serves (no cloud warning)."""
-    page = r.page
+    """The bottom bar's menu, a model an already-running server serves (no cloud warning)."""
     r.wait_idle()
-    page.locator("#model-picker").blur()
     r.poll(lambda: _picker_options(r).get(label) is False, 10)
     seq = r.ev.mark()
-    page.select_option("#model-picker", label=label)
-    page.click("#model-picker-apply")
+    _choose_model(r, label)
     ended = r.ev.wait("model_load_ended", seq, timeout=30)
     r.check(ended["payload"]["status"] == "ok", f"chargement de « {label} »")
     r.wait_idle()
@@ -27383,10 +27799,8 @@ def s_cache_module(r: Run) -> None:
     # The cache gauge reads the fake llama-server (local): switch to it, back to the cloud fake
     # model at the end (`relaunch` expects it saved).
     cloud = "RÉSEAU · Faux fournisseur (e2e) · harness-lab-fake"
-    page.locator("#model-picker").blur()
     seq = r.ev.mark()
-    page.select_option("#model-picker", label=LLAMA_OPTION)
-    page.click("#model-picker-apply")
+    _choose_model(r, LLAMA_OPTION)
     r.ev.wait("model_load_ended", seq, timeout=30)
     expect(page.locator("#model-indicator")).to_contain_text("Local · llama-server", timeout=10_000)
     r.wait_idle()
@@ -27394,8 +27808,7 @@ def s_cache_module(r: Run) -> None:
         _cache_module_steps(r)
     finally:
         seq = r.ev.mark()
-        page.select_option("#model-picker", label=cloud)
-        page.click("#model-picker-apply")
+        _choose_model(r, cloud)
         page.click("#cloud-warning-confirm")
         r.ev.wait("model_load_ended", seq, timeout=30)
         r.wait_idle()
@@ -27514,8 +27927,7 @@ def s_rag_lab_no_index(r: Run) -> None:
         # (1) The fake llama-server, window 4 096.
         ok, _ = r.poll(lambda: _picker_options(r).get(LLAMA_OPTION) is False, 10)
         seq = r.ev.mark()
-        page.select_option("#model-picker", label=LLAMA_OPTION)
-        page.click("#model-picker-apply")
+        _choose_model(r, LLAMA_OPTION)
         ended = r.ev.wait("model_load_ended", seq, timeout=30)
         r.check(ok and ended["payload"]["status"] == "ok", "faux llama-server chargé (4 096)")
         r.wait_idle()
@@ -27738,8 +28150,7 @@ def s_rag_lab_agentic(r: Run) -> None:
     try:
         ok, _ = r.poll(lambda: _picker_options(r).get(LLAMA_OPTION) is False, 10)
         seq = r.ev.mark()
-        page.select_option("#model-picker", label=LLAMA_OPTION)
-        page.click("#model-picker-apply")
+        _choose_model(r, LLAMA_OPTION)
         ended = r.ev.wait("model_load_ended", seq, timeout=30)
         r.check(ok and ended["payload"]["status"] == "ok", "faux llama-server chargé")
         r.wait_idle()
@@ -27975,8 +28386,7 @@ def s_rag_lab_graphrag(r: Run) -> None:
     try:
         ok, _ = r.poll(lambda: _picker_options(r).get(LLAMA_OPTION) is False, 10)
         seq = r.ev.mark()
-        page.select_option("#model-picker", label=LLAMA_OPTION)
-        page.click("#model-picker-apply")
+        _choose_model(r, LLAMA_OPTION)
         ended = r.ev.wait("model_load_ended", seq, timeout=30)
         r.check(ok and ended["payload"]["status"] == "ok", "faux llama-server chargé")
         r.wait_idle()
@@ -28174,8 +28584,7 @@ def s_rag_lab_raptor_crag(r: Run) -> None:
     try:
         ok, _ = r.poll(lambda: _picker_options(r).get(LLAMA_OPTION) is False, 10)
         seq = r.ev.mark()
-        page.select_option("#model-picker", label=LLAMA_OPTION)
-        page.click("#model-picker-apply")
+        _choose_model(r, LLAMA_OPTION)
         ended = r.ev.wait("model_load_ended", seq, timeout=30)
         r.check(ok and ended["payload"]["status"] == "ok", "faux llama-server chargé")
         r.wait_idle()
@@ -28451,8 +28860,7 @@ def s_rag_lab_wiki(r: Run) -> None:
     try:
         ok, _ = r.poll(lambda: _picker_options(r).get(LLAMA_OPTION) is False, 10)
         seq = r.ev.mark()
-        page.select_option("#model-picker", label=LLAMA_OPTION)
-        page.click("#model-picker-apply")
+        _choose_model(r, LLAMA_OPTION)
         ended = r.ev.wait("model_load_ended", seq, timeout=30)
         r.check(ok and ended["payload"]["status"] == "ok", "faux llama-server chargé")
         r.wait_idle()
@@ -30314,13 +30722,14 @@ def s_raisons_grisees(r: Run) -> None:
             and reachable(control_id),
             f"#{control_id} pendant un tour : raison écrite à côté, atteignable au clavier",
         )
-    before = page.locator("#model-picker").input_value()
     page.locator("#model-picker").focus()
-    page.keyboard.press("ArrowDown")
+    for key in ("ArrowDown", "Enter", "Space"):
+        page.keyboard.press(key)
+    page.locator("#model-picker").dispatch_event("click")
     page.wait_for_timeout(200)
     r.check(
-        page.locator("#model-picker").input_value() == before,
-        "sélecteur de modèle inerte : une flèche ne change pas le choix",
+        page.locator("#model-menu").is_hidden(),
+        "menu des modèles bloqué pendant un tour : ni flèche, ni Entrée, ni clic ne l'ouvre",
     )
     _close_more(page)
     page.click("#composer-stop")
@@ -30329,7 +30738,7 @@ def s_raisons_grisees(r: Run) -> None:
     r.check(
         page.locator("#model-picker-d1-why").count() == 0
         and page.locator("#model-picker").get_attribute("aria-disabled") is None,
-        "tour fini : plus de raison, le sélecteur de modèle redevient actif",
+        "tour fini : plus de raison, le menu des modèles redevient actif",
     )
 
 
@@ -30430,8 +30839,7 @@ def s_effacement_annulable(r: Run) -> None:
     # 5. The cloud warning: the focus is on « Annuler ».
     b_label = f"RÉSEAU · Faux fournisseur B (e2e) · {SECOND_MODEL}"
     r.wait_idle()
-    page.select_option("#model-picker", label=b_label)
-    page.click("#model-picker-apply")
+    _choose_model(r, b_label)
     expect(page.locator("#cloud-warning")).to_be_visible(timeout=5000)
     r.check(
         page.evaluate("() => document.activeElement?.id") == "cloud-warning-cancel",
@@ -30628,7 +31036,7 @@ def s_clavier_lecteur(r: Run) -> None:
         label = page.locator(f'.pane[data-pane="{pane}"] .pane-focus').get_attribute("aria-label")
         r.check(label == f"Mode focus : {title}", f"Harnais, volet {pane} : « {label} »")
 
-    # 5. The bottom bar: a toolbar, one Tab stop, arrows, Début, Fin; the selects stay apart.
+    # 5. The bottom bar: a toolbar, one Tab stop, arrows, Début, Fin; the select stays apart.
     bar = page.locator(".top-bar")
     r.check(
         bar.get_attribute("role") == "toolbar"
@@ -30640,14 +31048,14 @@ def s_clavier_lecteur(r: Run) -> None:
         "'.top-bar #scenario-prev, .top-bar #scenario-next, .top-bar #cache-gauge, "
         ".top-bar #window-toggle, .top-bar #agent-eval-toggle, "
         ".top-bar .pane-chip, .top-bar #pane-menu-toggle, .top-bar #model-indicator, "
-        ".top-bar #model-picker-apply, .top-bar #reset-button')]"
+        ".top-bar #model-picker, .top-bar #reset-button')]"
         ".filter(e => !e.hidden && !e.closest('[hidden]')).map(e => e.id || e.className)"
     )
     tabbable = page.evaluate(
         "[...document.querySelectorAll('.top-bar #scenario-prev, .top-bar #scenario-next, "
         ".top-bar #cache-gauge, .top-bar #window-toggle, "
         ".top-bar #agent-eval-toggle, .top-bar .pane-chip, .top-bar #pane-menu-toggle, "
-        ".top-bar #model-indicator, .top-bar #model-picker-apply, .top-bar #reset-button')]"
+        ".top-bar #model-indicator, .top-bar #model-picker, .top-bar #reset-button')]"
         ".filter(e => e.getAttribute('tabindex') === '0').length"
     )
     r.check(
@@ -30843,10 +31251,11 @@ _BOTTOM_BAR_JS = """() => {
     if (!e || !e.checkVisibility()) { out.problems.push(`${label} absent`); return; }
     const cs = getComputedStyle(e);
     ctx.font = cs.font;
-    const text = e.options[e.selectedIndex]?.text ?? '';
+    const list = e.tagName === 'SELECT'; // T5: the model menu is a button
+    const text = list ? e.options[e.selectedIndex]?.text ?? '' : e.innerText;
     const need = ctx.measureText(text).width;
     const room = e.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
-      - 1.25 * parseFloat(cs.fontSize);
+      - (list ? 1.25 * parseFloat(cs.fontSize) : 0);
     out[id] = `${text} ${Math.round(room)}/${Math.round(need)}`;
     // The scenario's name may end in « … » if its first 14 characters show.
     const enough = partial
@@ -30854,7 +31263,7 @@ _BOTTOM_BAR_JS = """() => {
     out[id + '_ok'] = room + 1 >= enough;
   };
   select('scenario-picker', 'scénario', 14);
-  select('model-picker', 'sélecteur de modèle', 0);
+  select('model-picker', 'menu des modèles', 0);
   const eval_ = document.getElementById('agent-eval-toggle');
   out.eval_ok = eval_.scrollWidth <= eval_.clientWidth + 1
     && getComputedStyle(eval_.querySelector('.agent-eval-word')).display !== 'none';
@@ -33579,6 +33988,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("stream_resync", s_stream_resync),
     ("stream_lost", s_stream_lost),  # restes différés, story 2 (E003)
     ("model_switch", s_model_switch),
+    ("model_menu", s_model_menu),  # T5: the menu's keyboard, its states, its local load
     ("reasoning_locked", s_reasoning_locked),
     ("reasoning_dropped", s_reasoning_dropped),  # finition V1 (#28, #35)
     # GreenOps: the served model before the first priced call (the footprint alone).

@@ -18,10 +18,11 @@ vous avez lancé (Ollama, llama-server) ou un modèle cloud. Pour obtenir le mod
 
 Le modèle se change sans relancer HarnessLab, entre deux tours (pas pendant un tour ni une
 validation) :
-- **Barre du bas** : le sélecteur « Changer de modèle… », à droite de l'indicateur de modèle,
-  liste les fichiers GGUF du poste, les modèles d'un serveur local déjà lancé et les modèles
-  cloud déclarés (grisés sans clé). Un modèle cloud affiche d'abord son avertissement. « Autre
-  fichier ou clé API… » ouvre la page Modèles.
+- **Barre du bas** : le menu « Changer de modèle… », à droite de l'indicateur de modèle, liste
+  les fichiers GGUF du poste, les modèles d'un serveur local déjà lancé et les modèles cloud
+  déclarés. Un clic sur un modèle local le charge aussitôt ; « Arrêter » rend le modèle précédent.
+  Un modèle cloud ouvre d'abord son avertissement, et rien n'est envoyé avant votre accord. Un
+  modèle dont la clé manque ouvre la page Modèles, au champ de cette clé.
 - **Page Modèles** : cliquez sur une carte, puis « Choisir ce modèle » dans son détail (fichier ou
   modèle servi), ou « Choisir ce modèle… » pour un modèle cloud (qui ouvre d'abord l'avertissement), ou
   « Choisir ce fichier » après un chemin saisi.
@@ -59,30 +60,34 @@ couches de deux modèles plus grands que le témoin, déclarés dans `[[llm_lab.
 | Granite 4.2 3B | `llm_lab/granite-4.2-3b-Q4_K_M.gguf` | 2,2 Go | 2 700 Mo |
 
 Le premier est aussi le modèle de conversation du tableau ci-dessus : téléchargé depuis l'Atelier
-LLM, il rejoint le sélecteur. Le second, sous `llm_lab/`, n'y apparaît jamais.
+LLM, il rejoint le menu. Le second, sous `llm_lab/`, n'y apparaît jamais.
 
-**Lire le sélecteur.** Chaque option commence par une icône, 🏠 (sur ce poste) ou ☁️ (réseau).
-Sa deuxième ligne est une légende, qui dit où tourne le modèle, puis qui le sert :
-- « Local · fichier » : un fichier GGUF chargé par HarnessLab lui-même (blob Ollama compris) ;
-- « Local · Ollama », « Local · llama-server » : un serveur déjà lancé sur ce poste, processus
-  distinct de HarnessLab ;
-- « RÉSEAU · {fournisseur} » : un modèle cloud, hors du poste.
+**Lire le menu.** Chaque ligne porte le logo de l'éditeur (son initiale à défaut), le nom du
+modèle, qui le sert et sa taille. Les lignes sont en trois groupes :
+- « Sur ce poste » : « Fichier », un fichier GGUF chargé par HarnessLab lui-même (blob Ollama
+  compris) ; « Ollama » ou « llama-server », un serveur déjà lancé sur ce poste, processus distinct
+  de HarnessLab ;
+- « Réseau : le texte sort du poste » : un modèle cloud, avec son fournisseur ;
+- « À configurer : clé API manquante » : un modèle cloud sans clé.
 
-Les modèles sont regroupés par hébergement puis par éditeur (« Sur ce poste · Qwen (Alibaba) »,
-« Sur ce poste · Llama (Meta) », …, « Réseau · Autres éditeurs »), du plus petit au plus grand ;
-la taille affichée est celle en paramètres (« 2B »), lue dans l'en-tête du fichier, dans les
-détails d'Ollama ou dans le nom. L'éditeur est reconnu par `content/models/publishers.yaml`
+Le champ du haut filtre la liste. Au clavier, les flèches, Début et Fin la parcourent sans rien
+charger, Entrée choisit et Échap ferme. Un modèle inutilisable reste listé, avec sa raison.
+Pendant un tour ou un chargement, le menu est bloqué et dit pourquoi.
+
+Dans chaque groupe, les modèles sont rangés par éditeur, puis du plus petit au plus grand ;
+la taille en paramètres (« 2 B ») est lue dans l'en-tête du fichier, dans les détails d'Ollama ou
+dans le nom. L'éditeur est reconnu par `content/models/publishers.yaml`
 (architecture, puis nom) ; un modèle inconnu va dans « Autres éditeurs ».
 
-**Tableau des modèles.** L'avant-dernière entrée du sélecteur, « Tableau des modèles et de leurs
-capacités… » (bouton « Ouvrir le tableau »), ouvre la page « Modèles »
+**Tableau des modèles.** Au bas du menu, « Tableau des modèles et de leurs capacités… » ouvre la
+page « Modèles »
 (`/diagnostic` ; l'ancienne adresse `/models` y redirige). Une carte par modèle, groupée par
 éditeur : un même fichier trouvé sous plusieurs sources (le fichier d'Ollama et le modèle
 qu'Ollama sert, une copie dans le cache Hugging Face et dans LM Studio…) n'a qu'une carte,
 « 2 sources », et un seul « Choisir ce modèle » : son détail propose « Exécuté par HarnessLab » ou
 « Exécuté par Ollama ». Une copie de plus de 8 Mo n'est réunie qu'une fois lue en entier, en
-arrière-plan ; d'ici là, ou si deux fichiers diffèrent, chacun garde sa carte. Le sélecteur, lui,
-garde une option par source. Un clic ouvre le détail dans un tiroir. Pour chaque modèle : éditeur, taille
+arrière-plan ; d'ici là, ou si deux fichiers diffèrent, chacun garde sa carte. Le menu, lui,
+garde une ligne par source. Un clic ouvre le détail dans un tiroir. Pour chaque modèle : éditeur, taille
 (paramètres et octets), hébergement, fenêtre de contexte que HarnessLab utiliserait, appel d'outils (oui, non, inconnu) et
 raisonnement (jamais, toujours, activable ou inconnu), avec la raison. Ces capacités sont lues
 comme au chargement, par les mêmes règles que les cartes des briques, sans charger ni sonder le
@@ -235,8 +240,8 @@ lancement la mémoire de ce contexte entier, quelle que soit la longueur des con
 plusieurs emplacements (`-np N`), `-c` est partagé entre eux : gardez `-np 1`. Le diagnostic
 signale un contexte trop grand et conseille la commande à relancer. Au diagnostic, chaque
 modèle servi apparaît avec l'étiquette « Local », son serveur, son adresse et sa mémoire ;
-« Choisir ce modèle » le charge, comme un fichier. Il est aussi dans le sélecteur de la barre du bas
-(« Local · Ollama · … », « Local · llama-server · … »). Un modèle servi n'est jamais choisi
+« Choisir ce modèle » le charge, comme un fichier. Il est aussi dans le menu de la barre du bas,
+sous « Sur ce poste » (« Ollama », « llama-server »). Un modèle servi n'est jamais choisi
 d'office ; un choix mémorisé est repris au lancement si le serveur le sert encore. Les modèles
 « cloud » d'Ollama (`…-cloud`), qui tournent chez ollama.com, ne sont pas listés.
 
@@ -446,7 +451,7 @@ commentaire dans `harness-lab.toml`. `null` n'y retire qu'une clé de premier ni
 est envoyé tel quel, et `tags` à `null` rend l'entrée invalide.
 
 **Gemma 4 (Google AI Studio).** `gemma-4-26b-a4b-it` est un modèle ouvert de Google : un MoE de
-26 milliards de paramètres au total, 4 milliards actifs par token (le sélecteur et le tableau
+26 milliards de paramètres au total, 4 milliards actifs par token (le menu et le tableau
 lisent « 26B » dans le nom). Il est servi avec la même clé et sur le même hôte que Gemini, mais
 seulement sur l'offre gratuite : aucun prix, aucun quota publié, donc aucun coût estimé et
 « offre d'essai » dans l'avertissement. Conditions : Google réserve l'offre payante aux clients
@@ -517,7 +522,7 @@ GPT-6.1 Sol figure en commentaire dans `harness-lab.toml` (il raisonne toujours)
 
 ### Revenir au modèle local
 
-Choisissez un fichier GGUF dans le sélecteur de la barre du bas, ou
+Cliquez sur un fichier GGUF dans le menu « Changer de modèle… » de la barre du bas, ou
 cliquez, page Modèles, sur la carte d'un fichier puis sur « Choisir ce modèle » : le modèle local est
 rechargé sans relance, conversation gardée.
 

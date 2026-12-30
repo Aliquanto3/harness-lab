@@ -34,6 +34,7 @@ import { block as diagramBlock, light, marker, svgEl, wire, wireLayer } from "./
 // Lot 4 (2026-10-04, AD-28): the panes' mechanics, shared with /mcp (the projection mode is
 // site-nav.js's since lot C, C3).
 import { createPanes } from "./panes.js";
+import { createModelMenu, modelEntries } from "./model-menu.js"; // T5
 import { closeWindowPanel, createWindowPicker, handleWindowState, renderWindowPicker, windowPanelOpen } from "./window-picker.js";
 // V1.5 story 3: « En faire un cas » on a finished turn.
 import { canMakeCase, openCaseForm } from "./agent-case-form.js";
@@ -53,12 +54,10 @@ const store = {
   // AD-12: the model indicator's only source (`session_state.active_model`, `/api/state`).
   activeModel: null,
   // Story 17: the load in progress, from `model_load_started` to `model_load_ended`
-  // ({ model, startedAt }), and the model picker's list (`GET /api/diagnostic`).
+  // ({ model, startedAt }), and the model menu's list (`GET /api/diagnostic`).
   modelLoad: null,
   modelList: null,
-  // The picker's choice waiting for « Charger » (a keyboard arrow already fires `change`
-  // under Windows), and whether its list failed to load.
-  pickerPending: "",
+  // Whether the model menu's list failed to load.
   modelListError: false,
   // Story 26: the last `context_window_state` (the window and its choices, as the session
   // computed them, AD-1); the panel's choice waiting for « Appliquer » and its last refusal
@@ -3174,14 +3173,6 @@ function renderModelIndicator() {
 
 // ---------- story 17: model picker (EXPERIENCE.md model-picker), hot switch ----------
 
-const PICK_OTHER = "other";
-// CAP-4: on demand only, the Hugging Face cache and LM Studio's folders (never read at
-// launch, to spare a testing machine with many GGUF files elsewhere).
-const PICK_SEARCH_MORE = "search_more";
-// Story 25: the table of the models and their capabilities, just before PICK_OTHER; lot 3 of
-// 2026-10-04: merged into « Diagnostic et modèles » (`/diagnostic`).
-const PICK_MODELS = "models";
-const PICK_LEGEND = "legend"; // a disabled option, never chosen
 const modelKey = (model) => (model ? `${model.kind ?? ""}:${model.ref ?? model.id}` : "");
 
 let modelListTimer = null;
@@ -3190,7 +3181,7 @@ function scheduleModelList() {
   modelListTimer = setTimeout(loadModelList, 150);
 }
 
-// The last diagnostic's list: no new discovery nor probe at the picker's opening. A failed
+// The last diagnostic's list: no new discovery nor probe at the menu's opening. A failed
 // fetch keeps the last list and tries again a few seconds later.
 let modelListRetry = null;
 async function loadModelList() {
@@ -3207,208 +3198,79 @@ async function loadModelList() {
   renderModelPicker();
 }
 
-// CAP-5: the optgroup's class for its background (app.css), never on « Ajouter d'autres
-// modèles… » or « Autre fichier… », which are neither. C6: an <option> holds no drawing, so the
-// hosting is said by its optgroup and, for the cloud, by « RÉSEAU » in the label.
-const hostingGroupClass = (hosting) =>
-  hosting === "network" ? "model-optgroup-network" : "model-optgroup-local";
+// T5: the button and its list are model-menu.js's; here, what it reads and what a choice does.
+let modelMenu = null;
+let menuList = null; // the last list laid out, and its entries
+let menuEntries = [];
 
-function pickerOption(value, text, { disabled = false, title = "" } = {}) {
-  const option = el("option", "", text);
-  option.value = value;
-  option.disabled = disabled;
-  if (title) option.title = title;
-  return option;
+// Why the menu cannot be used now, else `null` (class (b): between two turns only).
+function modelMenuBlocked() {
+  const state = store.sessionState?.state;
+  if (state === "model_load") return t("main.model.menu.loading");
+  if (state !== "idle") return t("common.unavailable_outside_turn");
+  return store.modelList ? null : t("main.model.list_unavailable");
 }
 
-let renderedPickerKey = null;
+function initModelMenu() {
+  modelMenu = createModelMenu({
+    button: document.getElementById("model-picker"),
+    panel: document.getElementById("model-menu"),
+    read: () => {
+      if (menuList !== store.modelList) {
+        menuList = store.modelList;
+        menuEntries = modelEntries(menuList);
+      }
+      return {
+        entries: menuEntries,
+        active: modelKey(store.activeModel),
+        blocked: modelMenuBlocked(),
+        title: t("main.model.picker_title"),
+      };
+    },
+    onOpen: loadModelList,
+    // A cloud model is only chosen behind its warning: nothing is sent before the agreement.
+    onPick: ({ kind, ref }) => {
+      if (kind === "cloud") openCloudWarning(store.modelList?.cloud?.models?.find((m) => m.id === ref));
+      else selectModel({ kind, ref }); // a file, or a served model (story 18)
+    },
+    onActive: ({ name }) => {
+      store.topStatus = t("main.model.menu.already_active", { model: name });
+      render();
+    },
+    // The Models page, on the card and the field of this key.
+    onKey: ({ ref, providerId }) => {
+      const card = providerId ? `provider:${providerId}` : `card:cloud:${ref}`;
+      window.location.href = `/diagnostic#cle=${encodeURIComponent(card)}`;
+    },
+    onSearch: searchMore,
+  });
+}
 
 function renderModelPicker() {
-  const picker = document.getElementById("model-picker");
-  const apply = document.getElementById("model-picker-apply");
-  const state = store.sessionState;
-  const idle = state?.state === "idle"; // class (b): between two turns only
-  const legend = store.modelList?.models?.legend_text;
-  // D1: the reason is written beside the picker (reasons.js); the help stays a tooltip.
-  setUnavailable(
-    picker,
-    !idle ? t("common.unavailable_outside_turn") : !store.modelList ? t("main.model.list_unavailable") : null
-  );
-  if (idle && store.modelList) picker.title = `${t("main.model.picker_title")}${legend ? ` ${legend}` : ""}`;
-  if (!idle) store.pickerPending = "";
-  const active = store.activeModel;
-  const key = JSON.stringify([store.modelList, modelKey(active)]);
-  // A native list open under the pointer must not lose its options: rebuilt once it closes.
-  if (key !== renderedPickerKey && document.activeElement !== picker) {
-    renderedPickerKey = key;
-    rebuildModelPicker(picker, active);
-  }
-  if (picker.value !== store.pickerPending) picker.value = store.pickerPending;
-  if (picker.value !== store.pickerPending) store.pickerPending = ""; // its option left
-  const pending = store.pickerPending;
-  apply.hidden = !pending;
-  setUnavailable(apply, idle || apply.hidden ? null : t("common.unavailable_outside_turn"));
-  setText(
-    apply,
-    pending === PICK_OTHER
-      ? t("main.model.open_diagnostic")
-      : pending === PICK_MODELS
-        ? t("main.model.open_table")
-        : pending === PICK_SEARCH_MORE
-          ? t("main.model.search_more_apply")
-          : pending.startsWith("cloud:")
-            ? t("main.model.choose")
-            : t("main.model.load")
-  );
-}
-
-// Story 25: the groups the session built (`/api/diagnostic.models`: hosting, then publisher,
-// sorted by size, AD-1); the browser only marks the active model. Before the story's API,
-// or when the table could not be built, the former lists.
-function rebuildModelPicker(picker, active) {
-  const models = store.modelList?.models;
-  if (!Array.isArray(models?.groups)) {
-    rebuildModelPickerByKind(picker, active);
-    return;
-  }
-  const activeKey = modelKey(active);
-  const groups = models.groups.map((group) => {
-    const optgroup = el("optgroup", hostingGroupClass(group.hosting));
-    optgroup.label = group.label_text;
-    for (const m of group.models) {
-      const isActive = activeKey === `${m.kind}:${m.ref}`;
-      const unusable = !m.usable;
-      const suffix = isActive
-        ? ` ${t("main.model.suffix_active")}`
-        : unusable
-          ? m.hosting === "network"
-            ? ` ${t("main.model.suffix_unavailable")}`
-            : ` ${t("main.model.suffix_incompatible")}`
-          : "";
-      optgroup.append(
-        pickerOption(m.value, `${m.label_text}${suffix}`, {
-          disabled: isActive || unusable,
-          title: unusable ? m.disabled_text ?? "" : m.title_text,
-        })
-      );
-    }
-    return optgroup;
-  });
-  const head = pickerOption("", t("main.model.picker_head"));
-  const legend = pickerOption(PICK_LEGEND, models.legend_text, { disabled: true, title: models.legend_text });
-  picker.replaceChildren(
-    head,
-    legend,
-    ...groups.filter((g) => g.children.length),
-    pickerOption(PICK_MODELS, t("main.model.picker_table")),
-    pickerOption(PICK_SEARCH_MORE, t("main.model.picker_search_more")),
-    pickerOption(PICK_OTHER, t("main.model.picker_other"))
-  );
-}
-
-function rebuildModelPickerByKind(picker, active) {
-  const list = store.modelList ?? { candidates: [], cloud: { models: [] } };
-  const local = el("optgroup", hostingGroupClass("local"));
-  local.label = t("main.model.group_local");
-  const seen = new Set();
-  for (const c of list.candidates ?? []) {
-    if (c.source === "server") {
-      // Story 18: a model an already-running local server serves, chosen like a file.
-      const isActive = active?.kind === "server" && active.ref === c.ref;
-      const unusable = c.status !== "server";
-      const suffix = isActive ? ` ${t("main.model.suffix_active")}` : unusable ? ` ${t("main.model.suffix_incompatible")}` : "";
-      local.append(
-        pickerOption(`server:${c.ref}`, `${t("main.hosting.local")} · ${c.provider} · ${c.name}${suffix}`, {
-          disabled: isActive || unusable,
-          title: unusable ? c.reason ?? "" : t("main.model.served_at", { provider: c.provider, url: c.server_url }),
-        })
-      );
-      continue;
-    }
-    if (c.status !== "found" || !c.path || seen.has(c.path)) continue;
-    seen.add(c.path);
-    const isActive = active?.kind === "file" && active.ref === c.path;
-    const size = c.size_label ? ` · ${c.size_label}` : "";
-    local.append(
-      pickerOption(`file:${c.path}`, `${c.name}${size}${isActive ? ` ${t("main.model.suffix_active")}` : ""}`, {
-        disabled: isActive,
-        title: c.path,
-      })
-    );
-  }
-  const network = el("optgroup", hostingGroupClass("network"));
-  network.label = t("main.model.group_network");
-  for (const m of list.cloud?.models ?? []) {
-    const isActive = active?.kind === "cloud" && active.ref === m.id;
-    const suffix = isActive ? ` ${t("main.model.suffix_active")}` : m.disabled_text ? ` ${t("main.model.suffix_unavailable")}` : "";
-    network.append(
-      pickerOption(`cloud:${m.id}`, `${t("main.hosting.network")} · ${m.provider} · ${m.model}${suffix}`, {
-        disabled: isActive || Boolean(m.disabled_text),
-        title: m.disabled_text ?? "",
-      })
-    );
-  }
-  const head = pickerOption("", t("main.model.picker_head"));
-  const groups = [local, network].filter((g) => g.children.length);
-  picker.replaceChildren(
-    head,
-    ...groups,
-    pickerOption(PICK_SEARCH_MORE, t("main.model.picker_search_more")),
-    pickerOption(PICK_OTHER, t("main.model.picker_other"))
-  );
-}
-
-// `change` only notes the choice: « Charger » (or « Choisir… », « Ouvrir le diagnostic »)
-// acts on it.
-function notePick(event) {
-  store.pickerPending = event.target.value;
-  renderModelPicker();
-}
-
-async function applyPick() {
-  const value = store.pickerPending;
-  store.pickerPending = "";
-  renderModelPicker();
-  if (!value) return;
-  if (value === PICK_OTHER) {
-    window.location.href = "/diagnostic"; // the key and a free path stay there
-    return;
-  }
-  if (value === PICK_MODELS) {
-    // Lot 3 of 2026-10-04: the table is the « Diagnostic et modèles » page now; same tab.
-    window.location.href = "/diagnostic";
-    return;
-  }
-  if (value === PICK_SEARCH_MORE) {
-    await searchMore();
-    return;
-  }
-  const at = value.indexOf(":");
-  const kind = value.slice(0, at);
-  const ref = value.slice(at + 1);
-  if (kind === "cloud") {
-    openCloudWarning(store.modelList?.cloud?.models?.find((m) => m.id === ref));
-    return;
-  }
-  await selectModel({ kind, ref }); // a file, or a served model (story 18)
+  modelMenu?.render();
 }
 
 // CAP-4: « Ajouter d'autres modèles… » turns on, for the rest of the session, the search
 // of the Hugging Face cache and LM Studio's folders (never read at launch); the next
-// `/api/diagnostic` lists what it found, so the picker is simply rebuilt from it.
+// `/api/diagnostic` lists what it found, so the menu is simply redrawn from it. Resolves to why
+// it failed, else `null`.
 async function searchMore() {
   store.topStatus = null;
+  let failure = null;
   try {
     const response = await postIntention("/api/intentions/search_more", {});
     if (!response.ok) {
       const answer = await response.json().catch(() => ({}));
-      store.topStatus = answer.detail || t("main.model.switch_refused");
+      failure = answer.detail || t("main.model.switch_refused");
     }
   } catch (error) {
-    store.topStatus = t("main.request_failed", { error: error.message });
+    failure = t("main.request_failed", { error: error.message });
   }
+  store.topStatus = failure;
   await loadModelList();
   render();
+  // The list could not be read again: nothing says that there is no other model.
+  return failure ?? (store.modelListError ? t("main.model.list_unavailable") : null);
 }
 
 async function selectModel(body) {
@@ -9305,11 +9167,7 @@ async function boot() {
   document.getElementById("scenario-prev").addEventListener("click", () => stepScenario(-1));
   document.getElementById("scenario-next").addEventListener("click", () => stepScenario(1));
   setupScenarioInfo();
-  const modelPicker = document.getElementById("model-picker");
-  modelPicker.addEventListener("change", notePick);
-  modelPicker.addEventListener("focus", loadModelList);
-  modelPicker.addEventListener("blur", renderModelPicker); // a rebuild waiting for the close
-  document.getElementById("model-picker-apply").addEventListener("click", applyPick);
+  initModelMenu(); // T5
   bindCloudWarning();
   undoBanner(); // D2: the live region, empty, before any offer
   document.getElementById("reset-button").addEventListener("click", resetHarness);
