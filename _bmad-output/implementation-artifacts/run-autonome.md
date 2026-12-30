@@ -131,3 +131,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 20:16 · T2 · CI · verte avant revue · f432522c
 - 2026-12-30 20:16 · T5 · CI · verte avant revue · 76ff4532
 - 2026-12-30 20:16 · T6 · CI · verte avant revue · 935d63ed
+- 2026-12-30 20:16 · T8 · CI · verte avant revue · 342106d1
