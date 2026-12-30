@@ -188,3 +188,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 23:28 · T3 · rebase · T4 intégrée en local, 892 tests et 193 vérifications E2E ; à pousser après la fusion de T4 ; 3 captures E2E de T4 à remettre à l'état d'avant en T3 · 97ae77c3
 - 2026-12-30 23:43 · T4 · CI · verte · 124f7999
 - 2026-12-30 23:43 · T4 · fusion · PR #386 MERGED · badf03da
+- 2026-12-30 23:44 · T3 · rebase · main (T4) intégrée, contenu vérifié identique ; captures remises en l'état ; CI relancée · efb8b274
