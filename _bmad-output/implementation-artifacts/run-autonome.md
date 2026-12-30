@@ -471,3 +471,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 09:26 · S15 · fusion · PR #373 MERGED · 0c8a0261
 - 2026-12-30 09:26 · S15 · fusion · MERGED (#373) · 0c8a0261
 - 2026-12-30 09:55 · S22 · dev · 2e passe finie : 11 cas joués en entier, 18 en partie, 13 cas corrigés, vrai téléchargement du garde-fou joué ; second avis (Haiku) · 6ca642fa
+- 2026-12-30 10:05 · S22 · review · second avis : 2 medium (H-7 touchait le dossier réel sans le dire, T-1), 4 low ; corrigés sauf « Referenz-Modells » ; fausses alertes de NeuralTrust mesurées (8 messages sur 201) et documentées ; CI · 9c47c913
