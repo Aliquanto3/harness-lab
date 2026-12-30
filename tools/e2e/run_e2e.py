@@ -12897,6 +12897,18 @@ def s_model_menu(r: Run) -> None:
         current(),
     )
     values = [x["value"] for x in page.evaluate(_MODEL_ROWS_JS)]
+    session = r.api("GET", "/api/diagnostic").json()
+    keyed = {row["id"]: row["key_set"] for row in session["cloud"]["models"]}
+
+    def rank(m: dict[str, Any]) -> int:
+        return 0 if m["kind"] != "cloud" else 1 if keyed[m["ref"]] else 2
+
+    ordered = [m for g in session["models"]["groups"] for m in g["models"]]
+    r.check(
+        values == [m["value"] for m in sorted(ordered, key=rank)],
+        "trois groupes, chacun dans l'ordre de la session (éditeur, puis taille)",
+        str(values),
+    )
     page.keyboard.press("Home")
     seen = [current()]
     for _ in values[1:]:
@@ -12942,6 +12954,29 @@ def s_model_menu(r: Run) -> None:
         and _active_id(page) == "model-picker"
         and button.get_attribute("aria-expanded") == "false",
         "Échap : menu fermé, focus rendu au bouton",
+    )
+    _open_model_menu(r)
+    field.fill("zzz")
+    notice.click()
+    r.check(
+        _active_id(page) == "model-menu-filter",
+        "clic sur le message du menu : le focus reste dans le filtre",
+        _active_id(page),
+    )
+    page.keyboard.press("Escape")
+    r.check(menu.is_hidden(), "Échap ferme encore le menu après ce clic")
+    _open_model_menu(r)
+    page.keyboard.press("Tab")
+    r.check(
+        _active_id(page) == "model-menu-table",
+        "Tab : du filtre aux actions, la liste n'est pas un arrêt",
+        _active_id(page),
+    )
+    button.focus()
+    page.keyboard.press("Escape")
+    r.check(
+        menu.is_hidden() and _active_id(page) == "model-picker",
+        "Échap ferme aussi le menu quand le focus est sur son bouton",
     )
     page.wait_for_timeout(300)
     r.check(
@@ -13088,6 +13123,21 @@ def s_model_menu(r: Run) -> None:
         page.unroute("**/api/diagnostic")
         page.unroute("**/api/intentions/search_more")
         _close_model_menu(r)
+    _open_model_menu(r)
+    page.route(
+        "**/api/intentions/search_more",
+        lambda route: route.fulfill(status=200, json={"candidates": []}),
+    )
+    page.route("**/api/diagnostic", lambda route: route.fulfill(status=500, body=""))
+    page.click("#model-menu-search")
+    failed = "Liste des modèles indisponible : nouvel essai dans quelques secondes."
+    expect(notice).to_have_text(failed, timeout=10_000)
+    r.check(
+        True, "recherche faite, liste illisible : le menu le dit, jamais « aucun autre modèle »"
+    )
+    page.unroute("**/api/diagnostic")
+    page.unroute("**/api/intentions/search_more")
+    _close_model_menu(r)
     _diagnostic_with(r, lambda body: body.pop("models"))
     _model_rows(r)  # the changed answer received: the next opening is drawn from it
     plain = _model_rows(r)

@@ -163,6 +163,7 @@ export function createModelMenu({ button, panel, read, onOpen, onPick, onActive,
     const box = el("div", "model-menu-list");
     box.id = "model-menu-list";
     box.setAttribute("role", "listbox");
+    box.tabIndex = -1; // a list that scrolls would be a Tab stop of its own, where Entrée does nothing
     box.setAttribute("aria-label", t("main.model.menu.list_label"));
     const said = el("p", "model-menu-notice");
     said.id = "model-menu-notice";
@@ -333,7 +334,8 @@ export function createModelMenu({ button, panel, read, onOpen, onPick, onActive,
   }
 
   function choose(value) {
-    const { entries, active } = read();
+    const { entries, active, blocked } = read();
+    if (blocked) return render(); // a turn or a load just began: closed, and why
     const item = entries.find((one) => one.value === value);
     const node = optionOf(value);
     if (!item) {
@@ -381,12 +383,17 @@ export function createModelMenu({ button, panel, read, onOpen, onPick, onActive,
     open();
   });
 
-  panel.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || event.isComposing) return;
-    event.preventDefault(); // the page's own Escape (focus mode, selection) does nothing more
-    event.stopPropagation();
-    close(true);
-  });
+  // On the document: Échap closes the menu too when the focus is on its button.
+  document.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key !== "Escape" || event.isComposing || !isOpen()) return;
+      event.preventDefault(); // the page's own Escape (focus mode, selection) does nothing more
+      event.stopPropagation();
+      close(true);
+    },
+    true
+  );
   filter.addEventListener("keydown", (event) => {
     if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
@@ -404,7 +411,10 @@ export function createModelMenu({ button, panel, read, onOpen, onPick, onActive,
     setText(notice, options().length ? "" : t("main.model.menu.none"));
   });
 
-  list.addEventListener("mousedown", (event) => event.preventDefault()); // the focus stays in the filter
+  // The focus stays where it is: a click on a row, a group's title or the notice never drops it.
+  panel.addEventListener("mousedown", (event) => {
+    if (!event.target.closest("input, button, a")) event.preventDefault();
+  });
   list.addEventListener("click", (event) => {
     const node = event.target.closest('[role="option"]');
     if (node) choose(node.dataset.value);

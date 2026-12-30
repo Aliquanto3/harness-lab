@@ -3245,7 +3245,8 @@ async function searchMore() {
   store.topStatus = failure;
   await loadModelList();
   render();
-  return failure;
+  // The list could not be read again: nothing says that there is no other model.
+  return failure ?? (store.modelListError ? t("main.model.list_unavailable") : null);
 }
 
 async function selectModel(body) {
