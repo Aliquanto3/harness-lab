@@ -366,6 +366,35 @@ def error_kind(exc: BaseException) -> str:
 _CAPABILITIES = ("tools", "resources", "prompts", "logging", "completions")
 
 
+# A list's method -> its field in the result, and the field that names each element (T9).
+_LISTED = {
+    "tools/list": ("tools", "name"),
+    "resources/list": ("resources", "uri"),
+    "prompts/list": ("prompts", "name"),
+}
+
+
+def offered(method: str, message_type: str, data: Any) -> dict[str, list[str] | None]:
+    """T9: `announced`, the primitives the answer to an opening announces, and `listed`, the
+    names a list's answer gives; `None` for any other message, or an answer that has neither."""
+    fields: dict[str, list[str] | None] = {"announced": None, "listed": None}
+    result = data.get("result") if message_type == "response" else None
+    if not isinstance(result, dict):
+        return fields
+    if method in ("initialize", "server/discover"):
+        caps = result.get("capabilities")
+        if isinstance(caps, dict):
+            fields["announced"] = [
+                primitive for primitive, _ in _LISTED.values() if caps.get(primitive) is not None
+            ]
+    elif method in _LISTED:
+        attribute, name = _LISTED[method]
+        rows = result.get(attribute)
+        if isinstance(rows, list):
+            fields["listed"] = [str(row.get(name, "")) for row in rows if isinstance(row, dict)]
+    return fields
+
+
 def summary(method: str, message_type: str, data: Any, lang: str) -> str | None:
     """What the arrow says of a message (« 2 outils », « capacités : tools · resources ·
     prompts », « 1 bloc texte »); `None` for a request or a notification."""
@@ -560,6 +589,7 @@ class Capture:
                 "error": error,
                 "is_error": is_error,
                 "unsolicited": not opened,
+                **offered(method, message_type, data),
             }
             seq = self._emit(payload, step)
             if message_type == "request":

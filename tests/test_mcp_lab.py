@@ -250,6 +250,38 @@ def test_summaries_say_what_a_message_carries():
     assert mcp_lab.summary("tools/list", "request", {}, "fr") is None
 
 
+def test_an_answer_says_what_the_server_offers():
+    """T9: what the page's columns read, typed (never the raw JSON): the primitives announced by
+    an opening's answer, the names given by a list's; nothing for any other message."""
+
+    def said(method: str, result: object, message_type: str = "response") -> tuple:
+        fields = mcp_lab.offered(method, message_type, {"result": result})
+        assert set(fields) == {"announced", "listed"}
+        return fields["announced"], fields["listed"]
+
+    caps = {"capabilities": {"prompts": {}, "tools": {}, "resources": None, "logging": {}}}
+    assert said("initialize", caps) == (["tools", "prompts"], None)
+    assert said("server/discover", caps) == (["tools", "prompts"], None)
+    assert said("initialize", {"capabilities": {}}) == ([], None)
+    assert said("initialize", {}) == (None, None)
+    assert said("tools/list", {"tools": [{"name": "a"}, {"name": "b"}]}) == (None, ["a", "b"])
+    resources = {"resources": [{"uri": "x://1", "name": "n"}]}
+    assert said("resources/list", resources) == (None, ["x://1"])
+    assert said("prompts/list", {"prompts": []}) == (None, [])
+    templates = {"resourceTemplates": [{"uriTemplate": "x://{a}"}]}
+    assert said("resources/templates/list", templates) == (None, None)
+    # What a server may answer wrongly never breaks the capture.
+    assert said("initialize", {"capabilities": "tools"}) == (None, None)
+    assert said("tools/list", {"tools": "a"}) == (None, None)
+    assert said("tools/list", {"tools": ["a", {"description": "x"}]}) == (None, [""])
+    assert said("tools/list", ["a"]) == (None, None)
+    assert said("tools/list", {"tools": [{"name": "a"}]}, "request") == (None, None)
+    assert mcp_lab.offered("tools/list", "error", {"error": {"code": 1}}) == {
+        "announced": None,
+        "listed": None,
+    }
+
+
 def test_catalog_line_and_step_number():
     assert mcp_lab.catalog_line("local__x", "Première ligne\nseconde", 120) == (
         "- local__x : Première ligne"
@@ -553,6 +585,10 @@ def test_the_third_window_holds_the_columns_the_form_and_the_folded_context():
         assert "{server}" in ui["now"]["try"]
     french = yaml.safe_load((root / "ui.yaml").read_text(encoding="utf-8"))["mcp"]
     assert french["lists"]["none"] == "Aucun"
+    # T9: before the request, then before its answer; the large « ? » is only a drawing.
+    assert french["lists"]["not_asked"] == "Pas encore demandé"
+    assert french["lists"]["asked"] == "Demande envoyée, réponse attendue"
+    assert 'mark.setAttribute("aria-hidden", "true")' in script
     assert french["who"] == {
         "tools": "Le modèle choisit",
         "resources": "L'application ou vous choisissez",
@@ -640,6 +676,23 @@ def test_local_handshake_lists_the_three_primitives_and_leaves_the_brick(loop):
         "1 prompt",
     ]
     assert messages[2].payload["message_type"] == "notification"
+    # T9: the typed fields the page's columns follow, step by step.
+    assert [m.payload["announced"] for m in messages if m.payload["announced"] is not None] == [
+        ["tools", "resources", "prompts"]
+    ]
+    assert messages[1].payload["announced"] == ["tools", "resources", "prompts"]
+    listed = {m.payload["method"]: m.payload["listed"] for m in messages if m.payload["listed"]}
+    assert listed == {
+        "tools/list": [
+            "list_terms",
+            "define_term",
+            "system_info",
+            "create_path",
+            "take_screenshot",
+        ],
+        "resources/list": ["glossary://terms"],
+        "prompts/list": ["explain_term"],
+    }
 
     assert ended["status"] == "ok" and ended["error_kind"] is None
     assert ended["connection"] == "open" and ended["failed_seq"] is None
