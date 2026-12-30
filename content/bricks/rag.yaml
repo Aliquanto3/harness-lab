@@ -7,59 +7,46 @@ workshop_link:
   label_text: "Atelier RAG"
   href: "/rag"
 explanation_text:
-  - >-
-    Le [[g:rag|RAG]] (Retrieval-Augmented Generation : une réponse nourrie par une recherche dans des
-    documents), ce n'est pas le modèle qui sait : c'est le harnais qui cherche. À chaque tour,
-    avant d'appeler le modèle, le harnais cherche dans un corpus (l'ensemble des documents
-    fournis) les passages les plus proches de votre question, puis les place dans votre
-    message, juste avant la question.
-  - >-
-    La recherche est sémantique (par le sens, pas par les mots exacts) : un petit modèle
-    d'[[g:embedding|embedding]], local, transforme la question en vecteur (une liste de nombres qui résume
-    son sens), et l'index (rag_index.sqlite) renvoie les extraits dont le vecteur est le plus
-    proche. Le score est une similarité cosinus : elle va de −1 à 1 en théorie et monte
-    quand les deux vecteurs pointent dans la même direction (0 : sans rapport, −1 : sens
-    opposé). L'atelier ramène les valeurs négatives à 0 et affiche donc un score de 0 à 1 :
-    plus il est proche de 1, plus l'extrait ressemble à la question. Aucun seuil n'est
-    appliqué : les extraits partent même quand ils ne répondent pas.
-  - - "Gain : le modèle répond à partir de documents qu'il n'a jamais vus à l'entraînement."
-    - >-
-      Coût : les extraits occupent le contexte à chaque tour, et un modèle d'embedding est
-      chargé en mémoire à côté du modèle principal.
-    - >-
-      Données : l'index et le modèle d'embedding restent sur le poste ; avec un modèle cloud,
-      les extraits partent chez le fournisseur dans votre message.
-  - >-
-    Le corpus de démonstration décrit Exemplia, une organisation imaginaire : une vingtaine de
-    textes fictifs rédigés pour HarnessLab (mots de passe, télétravail, notes de frais…). Les
-    extraits ne restent pas dans l'historique : chaque tour cherche à nouveau.
-  - >-
-    Limite du RAG simple : la requête est votre message tel quel. Une question de relance
-    (« Et à Lyon ? ») cherche sans le contexte des tours précédents, et trouve souvent mal ;
-    un RAG avancé reformule d'abord la question.
-  - >-
-    Sous-option « [[g:reranking|Reranking]] » : l'embedding compare des vecteurs calculés séparément pour la
-    question et pour chaque extrait ; il est rapide, mais approximatif. Le reranker, un
-    second modèle local, lit la question et un extrait ensemble et note leur pertinence de 0
-    à 1. Le harnais retient d'abord plus de candidats ({candidates}, [rag]
-    rerank_candidates), les fait noter un par un, puis ne garde que les {keep} premiers
-    ([rag] top_k) : l'étape « Reranking » d'Orchestration montre l'ordre avant et après. Les
-    deux scores ne se comparent pas entre eux.
-  - - "Gain : les extraits gardés répondent plus souvent à la question."
-    - >-
-      Coût : un passage du reranker par candidat avant le premier appel au modèle (le
-      premier token arrive plus tard), et un modèle de plus en mémoire.
-  - >-
-    Première installation : « Télécharger » récupère le modèle d'embedding, puis
-    « Construire l'index » découpe le corpus et l'indexe sur le poste, sans ligne de commande.
-  - >-
-    RAG injecté ou recherche agentique : le RAG décide à votre place, à chaque tour, de ce que
-    le modèle lit ; la recherche agentique laisse le modèle chercher lui-même, avec l'outil
-    search_documents (les mots de sa requête, dans les documents actifs du corpus), puis
-    lire le passage trouvé avec read_file (« chercher puis lire »). Le RAG ajoute un modèle
-    d'embedding et des extraits à chaque tour, qu'ils servent ou non ; la recherche
-    agentique n'ajoute que les tours d'appel d'outil, mais un petit modèle peut mal choisir
-    ses mots ou oublier de lire. Le RAG convient à un corpus que le modèle ne sait pas
-    parcourir, la recherche à un corpus de fichiers dont les mots exacts comptent. Les
-    harnais de code (Claude Code, Codex) font ce second choix : ils cherchent avec
-    grep et ouvrent les fichiers, plutôt que d'indexer le code par embeddings.
+  - title_text: "En bref"
+    blocks:
+      - "Avec le [[g:rag|RAG]], ce n'est pas le modèle qui sait : **c'est le harnais qui cherche**. À chaque tour, avant d'appeler le modèle, il place les passages les plus proches de votre question juste avant elle, dans votre message."
+  - title_text: "Gain et coût"
+    blocks:
+      - - "**Gain** : le modèle répond à partir de documents qu'il n'a jamais vus à l'entraînement."
+        - "**Coût** : les extraits occupent le contexte à chaque tour, et un second modèle est en mémoire."
+  - title_text: "Comment ça marche"
+    blocks:
+      - - "**Transformer** la question en vecteur, avec un petit modèle local d'[[g:embedding|embedding]]."
+        - "**Comparer** ce vecteur à ceux des extraits."
+        - "**Placer** les extraits les plus proches dans le message."
+  - title_text: "Limites"
+    blocks:
+      - - "« Et à Lyon ? » cherche sans le contexte des tours précédents, et trouve souvent mal."
+        - "Avec un modèle cloud, **les extraits partent chez le fournisseur**. L'index et le modèle d'embedding restent sur le poste."
+  - title_text: "Pour aller plus loin : la recherche par le sens"
+    fold: true
+    blocks:
+      - "RAG veut dire Retrieval-Augmented Generation : une réponse nourrie par une recherche dans des documents."
+      - "La recherche est **sémantique** : par le sens, pas par les mots exacts. Un vecteur est une liste de nombres qui résume le sens d'un texte. L'index (rag_index.sqlite) renvoie les extraits dont le vecteur est le plus proche de celui de la question."
+      - "Le **score** est une similarité cosinus. Elle va de −1 à 1 en théorie et monte quand les deux vecteurs pointent dans la même direction (0 : sans rapport, −1 : sens opposé). L'atelier ramène les valeurs négatives à 0 et affiche donc un score de 0 à 1 : plus il est proche de 1, plus l'extrait ressemble à la question."
+      - "**Aucun seuil** n'est appliqué : les extraits partent même quand ils ne répondent pas."
+      - "Dans ce RAG simple, la requête est votre message tel quel. Un RAG avancé reformule d'abord une question de relance."
+  - title_text: "Pour aller plus loin : le corpus et l'installation"
+    fold: true
+    blocks:
+      - "Le corpus est l'ensemble des documents fournis. Celui de démonstration décrit **Exemplia**, une organisation imaginaire : une vingtaine de textes fictifs rédigés pour HarnessLab (mots de passe, télétravail, notes de frais…)."
+      - "Les extraits ne restent pas dans l'historique : chaque tour cherche à nouveau."
+      - "Première installation : « Télécharger » récupère le modèle d'embedding, chargé ensuite en mémoire à côté du modèle principal. Puis « Construire l'index » découpe le corpus et l'indexe sur le poste, sans ligne de commande."
+  - title_text: "Pour aller plus loin : le reranking"
+    fold: true
+    blocks:
+      - "L'embedding compare des vecteurs calculés séparément pour la question et pour chaque extrait : il est **rapide, mais approximatif**. Avec la sous-option « [[g:reranking|Reranking]] », un second modèle local, le reranker, lit la question et un extrait **ensemble** et note leur pertinence de 0 à 1."
+      - "Le harnais retient d'abord plus de candidats ({candidates}, [rag] rerank_candidates), les fait noter un par un, puis ne garde que les {keep} premiers ([rag] top_k). L'étape « Reranking » d'Orchestration montre l'ordre avant et après. Les deux scores ne se comparent pas entre eux."
+      - - "**Gain** : les extraits gardés répondent plus souvent à la question."
+        - "**Coût** : un passage du reranker par candidat avant le premier appel au modèle (le premier token arrive plus tard), et un modèle de plus en mémoire."
+  - title_text: "Pour aller plus loin : RAG injecté ou recherche agentique"
+    fold: true
+    blocks:
+      - "**Le RAG décide à votre place**, à chaque tour, de ce que le modèle lit. Il ajoute un modèle d'embedding et des extraits à chaque tour, qu'ils servent ou non. Il convient à un corpus que le modèle ne sait pas parcourir."
+      - "**La recherche agentique laisse le modèle chercher lui-même**, avec l'outil search_documents (les mots de sa requête, dans les documents actifs du corpus), puis lire le passage trouvé avec read_file (« chercher puis lire »). Elle n'ajoute que les tours d'appel d'outil, mais un petit modèle peut mal choisir ses mots ou oublier de lire. Elle convient à un corpus de fichiers dont les mots exacts comptent."
+      - "Les harnais de code (Claude Code, Codex) font ce second choix : ils cherchent avec grep et ouvrent les fichiers, plutôt que d'indexer le code par embeddings."

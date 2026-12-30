@@ -4,26 +4,30 @@ summary_text: "Confie une sous-tâche à un second appel, au contexte séparé."
 category_text: harness engineering
 hosting_text: Local
 explanation_text:
-  - >-
-    Le [[g:harness|harnais]] peut confier une sous-tâche volumineuse, par exemple lire un long document,
-    à un second agent : le [[g:subagent|sous-agent]]. C'est le même modèle, appelé à la suite, mais dans
-    un [[g:context_window|contexte]] propre qui ne contient que son prompt système, la tâche et ses outils.
-  - - "Le sous-agent ne voit ni l'historique, ni le prompt système principal, ni les skills."
-    - >-
-      Seul son résultat revient dans le contexte principal, en « Résultat du sous-agent » :
-      les tokens du document restent dans le contexte du sous-agent.
-    - >-
-      Le modèle décide de déléguer en appelant delegate, un méta-outil (un outil qui confie la tâche sans agir lui-même).
-    - >-
-      Bornes : la délégation coûte au tour principal l'appel au modèle qui l'a demandée ;
-      le sous-agent a ses propres appels, 4 au plus, nouveaux essais compris. Il ne raisonne
-      pas, pour garder de la place à son document.
-  - >-
-    Économie : Orchestration compare les résultats d'outils restés dans le contexte du
-    sous-agent (ce que l'agent principal aurait lu sans délégation) au résultat réinjecté
-    dans le contexte principal. Contexte LLM bascule entre les deux contextes, et le schéma
-    dessine un second nœud Modèle.
-  - >-
-    Les hooks s'appliquent aussi au sous-agent, avant chaque appel au modèle et avant et
-    après chaque outil : le garde-fou et la validation humaine le surveillent comme
-    l'agent principal. Ses outils sont ceux de la brique Outils qui sont activés.
+  - title_text: "En bref"
+    blocks:
+      - "Le [[g:harness|harnais]] peut confier une sous-tâche volumineuse, par exemple lire un long document, à un second agent : le [[g:subagent|sous-agent]]. C'est le même modèle, appelé à la suite, mais dans **un [[g:context_window|contexte]] propre**."
+  - title_text: "Gain et coût"
+    blocks:
+      - - "**Gain** : seul son résultat revient dans le contexte principal. Les tokens du document restent dans le sien."
+        - "**Coût** : l'appel au modèle qui a demandé la délégation, puis les appels du sous-agent, 4 au plus, nouveaux essais compris."
+  - title_text: "Comment ça marche"
+    blocks:
+      - - "**Le modèle décide** de déléguer, en appelant delegate."
+        - "Le contexte du sous-agent ne contient que son prompt système, la tâche et ses outils."
+        - "Son résultat revient en « Résultat du sous-agent »."
+  - title_text: "Limites"
+    blocks:
+      - - "Il ne voit ni l'historique, ni le prompt système principal, ni les skills."
+        - "Il ne raisonne pas, pour garder de la place à son document."
+  - title_text: "Pour aller plus loin : mesurer l'économie"
+    fold: true
+    blocks:
+      - "**Orchestration** compare les résultats d'outils restés dans le contexte du sous-agent (ce que l'agent principal aurait lu sans délégation) au résultat réinjecté dans le contexte principal."
+      - "**Contexte LLM** bascule entre les deux contextes, et le schéma dessine un second nœud Modèle."
+  - title_text: "Pour aller plus loin : ses outils et les hooks"
+    fold: true
+    blocks:
+      - "delegate est un méta-outil : un outil qui confie la tâche sans agir lui-même."
+      - "Les outils du sous-agent sont ceux de la brique Outils qui sont activés."
+      - "Les hooks s'appliquent aussi au sous-agent, avant chaque appel au modèle et avant et après chaque outil : **le garde-fou et la validation humaine le surveillent** comme l'agent principal."

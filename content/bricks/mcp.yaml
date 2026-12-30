@@ -4,32 +4,34 @@ summary_text: "Branche des outils externes par un protocole commun."
 category_text: harness engineering
 hosting_text: Local
 explanation_text:
-  - >-
-    Un [[g:mcp_server|serveur MCP]] (Model Context Protocol, un protocole standard d'échange d'outils)
-    est un programme séparé du harnais, sur le poste ou sur Internet, qui expose ses
-    propres outils. À l'activation d'un serveur, le harnais s'y connecte, lui demande
-    la liste de ses outils, puis la décrit au modèle comme ses outils natifs, sous le
-    nom « serveur__outil ».
-  - - >-
-      En documentation complète : la documentation de chaque outil entre dans le
-      [[g:context_window|contexte]], et la jauge montre ce qu'elle pèse, serveur par serveur.
-    - >-
-      En [[g:lazy_loading|lazy loading]] : le modèle ne voit qu'une ligne par outil dans le
-      méta-outil load_tool_doc (un outil qui charge la documentation des autres), et
-      le harnais ne charge une documentation que lorsque le modèle la demande. Une documentation chargée répond à l'appel
-      pendant le tour. Avec un modèle local, elle reste ensuite dans
-      l'historique, comme tout résultat d'outil, pour que le moteur réutilise son
-      cache ; avec un modèle cloud, elle rejoint la liste des outils dès l'appel
-      suivant (l'historique n'en garde qu'un court talon). Elle reste chargée
-      jusqu'à « Vider la conversation ».
-  - >-
-    Cocher « Chargement à la demande » montre aussitôt dans la jauge l'écart de tokens entre
-    les deux modes. Un serveur public reçoit les données de chaque appel : elles
-    s'affichent dans le volet Orchestration avant le résultat.
-  - >-
-    Les outils sont choisis par le modèle ; les ressources et les prompts, par vous, avec le
-    bouton « + MCP » à côté de la saisie. Une ressource part avec votre message ; un prompt
-    écrit le message à votre place, sans l'envoyer.
+  - title_text: "En bref"
+    blocks:
+      - "Un [[g:mcp_server|serveur MCP]] est un **programme séparé** du harnais, sur le poste ou sur Internet, qui expose ses propres outils."
+  - title_text: "Gain et coût"
+    blocks:
+      - - "**Gain** : le modèle s'en sert comme de ses outils natifs."
+        - "**Coût** : la documentation des outils occupe le [[g:context_window|contexte]] ; la jauge le montre."
+  - title_text: "Comment ça marche"
+    blocks:
+      - "À l'activation d'un serveur, le harnais s'y connecte, lui demande **la liste de ses outils**, puis la décrit au modèle, sous le nom « serveur__outil »."
+  - title_text: "Limites"
+    blocks:
+      - "Un serveur public reçoit les données de chaque appel : elles s'affichent dans Orchestration avant le résultat."
+  - title_text: "Pour aller plus loin : le protocole, les ressources et les prompts"
+    fold: true
+    blocks:
+      - "MCP veut dire Model Context Protocol : un protocole standard d'échange d'outils."
+      - "**Les outils** sont choisis par le modèle. **Les ressources et les prompts** le sont par vous, avec le bouton « + MCP » à côté de la saisie."
+      - "Une ressource part avec votre message. Un prompt écrit le message à votre place, sans l'envoyer."
+  - title_text: "Pour aller plus loin : documentation complète ou à la demande"
+    fold: true
+    blocks:
+      - - "En **documentation complète**, la documentation de chaque outil entre dans le contexte. La jauge montre ce qu'elle pèse, serveur par serveur."
+        - "En **[[g:lazy_loading|lazy loading]]**, le modèle ne voit qu'une ligne par outil, dans le méta-outil load_tool_doc (un outil qui charge la documentation des autres). Le harnais ne charge une documentation que lorsque le modèle la demande."
+      - "Cocher « Chargement à la demande » montre aussitôt dans la jauge l'écart de tokens entre les deux modes."
+      - "Une documentation chargée répond à l'appel pendant le tour, puis reste chargée jusqu'à « Vider la conversation » :"
+      - - "avec un modèle local, elle reste dans l'historique, comme tout résultat d'outil, pour que le moteur réutilise son cache ;"
+        - "avec un modèle cloud, elle rejoint la liste des outils dès l'appel suivant (l'historique n'en garde qu'un court talon)."
 # Story 23 : ce qui sort du poste et où le lire. La session remplit {servers}
 # (serveurs MCP publics).
 outbound_text: >-
