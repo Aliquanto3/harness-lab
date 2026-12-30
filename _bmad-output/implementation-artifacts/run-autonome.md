@@ -73,3 +73,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 18:43 · T10 · second-avis · lancé (Haiku) · d05480f6
 - 2026-12-30 18:45 · T10 · second-avis · 1 high (le message brut de Google, « retry in 41s », suit le nouveau message), 2 medium, 4 low ; revue dès la fin de la CI · d05480f6
 - 2026-12-30 18:47 · T7 · second-avis · 0 medium, 5 low ; revue dès la fin de la CI · 9fb4392b
+- 2026-12-30 18:48 · T7 · CI · rouge (test_pictograms : « ✕ » dans rag.html, ubuntu) · 9fb4392b
