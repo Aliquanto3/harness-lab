@@ -513,3 +513,4 @@ Toutes dans `docs/recette/cahier-recette-lot-s-2026-12-29.html` (45 cas), sur la
 - 2026-12-30 11:56 · Z9 · CI · verte · 4a0772fc
 - 2026-12-30 11:56 · Z9 · fusion · PR #376 MERGED · 20b3c92c
 - 2026-12-30 11:56 · Z9 · fusion · MERGED (#376) ; changelog de la 2.9.0 complété (PR #375), CI · 20b3c92c
+- 2026-12-30 12:16 · 2.9.0 · CI · verte · 8f0a3439
