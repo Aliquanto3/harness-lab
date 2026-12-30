@@ -34,7 +34,7 @@ Ceux du SPEC, section « Contrats partagés ».
 ## Brief
 
 - **Tâche du run** : « Lance le run autonome du lot T d'après le SPEC et stories.yaml, décisions validées. Suis run-autonome.md du kit et limites-poste.md. Fusionne chaque story quand sa revue et sa CI sont vertes. Ne m'arrête que pour une décision de produit ou une ressource à activer, et demande-moi avant de publier la release. »
-- **Reprise** : relire ce fichier, `../hl-outils/consignes.md`, puis `gh pr list` et `git worktree list`.
+- **Reprise** : relire ce fichier, `reprise-lot-t.md` (pause du 2026-12-30), `../hl-outils/consignes.md`, puis `gh pr list` et `git worktree list`.
 
 ## Sprint 1 — Lot T
 
@@ -125,3 +125,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 19:46 · T8 · second-avis · 0 medium, 4 low ; revue dès la fin de la CI · 342106d1
 - 2026-12-30 19:47 · run · décision · pause demandée par Anaël (besoin de la mémoire du PC) : aucun nouveau lancement, T3 et T4 commitent et s'arrêtent ; T2, T5, T6, T8 attendent leur revue · -
 - 2026-12-30 19:50 · T3 · dev · en pause, code écrit et poussé, tests et E2E à finir ; détail dans reprise-lot-t.md · be9589e5
+- 2026-12-30 19:51 · T4 · dev · en pause, contrat, rendu et français poussés, anglais et allemand à appliquer ; détail dans reprise-lot-t.md · c785314e
