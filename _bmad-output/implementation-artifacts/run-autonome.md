@@ -110,3 +110,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 19:37 · T5 · dev · fini, 733 tests ciblés, E2E verts · 76ff4532
 - 2026-12-30 19:37 · T5 · PR · #382 ouverte · 76ff4532
 - 2026-12-30 19:37 · T5 · second-avis · lancé (Haiku) · 76ff4532
+- 2026-12-30 19:37 · T5 · recette · vrai modèle local chargé puis « Arrêter » ; menu en projection et en sombre ; modèle sans clé · -
