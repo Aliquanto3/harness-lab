@@ -3461,7 +3461,7 @@ def s_disciplines(r: Run) -> None:
     r.reload_app()
     r.check(not page.locator("#detail-drawer").is_visible(), "au chargement, aucun tiroir ouvert")
     for brick_id in ("tools", "mcp", "subagent", "guardrails", "compression"):
-        shown = _flat(open_brick(page, brick_id).locator(".brick-explain").inner_text())
+        shown = _explanation_shown(page, brick_id)
         missing = [p[:60] for p in _paragraphs(r.bricks()[brick_id], "fr") if p not in shown]
         close_brick(page)
         r.check(not missing, f"détail de {brick_id} : l'explication entière", f"manque {missing}")
@@ -11977,12 +11977,31 @@ def _shown(text: str, lang: str) -> str:
 
 
 def _paragraphs(brick: dict[str, Any], lang: str) -> list[str]:
-    """A brick's explanation, each paragraph and each bullet, as the page shows them."""
-    return [
-        _shown(item, lang)
-        for block in brick["explanation_text"]
-        for item in (block if isinstance(block, list) else [block])
-    ]
+    """A brick's explanation, each title (T4), paragraph and bullet, as the page shows them."""
+    from harness_lab import guide_search
+
+    texts: list[str] = []
+    for section in brick["explanation_text"]:
+        titled = isinstance(section, dict)
+        if titled:
+            texts.append(section["title_text"])
+        for block in section["blocks"] if titled else [section]:
+            texts += block if isinstance(block, list) else [block]
+    return [_shown(guide_search.BOLD.sub(r"\1", text), lang) for text in texts]
+
+
+def _unfold_explanation(page: Page) -> None:
+    page.evaluate(
+        "() => document.querySelectorAll('#detail-drawer .brick-explain details')"
+        ".forEach(d => { d.open = true; })"
+    )
+
+
+def _explanation_shown(page: Page, brick_id: str) -> str:
+    """The explanation in the brick's drawer, its folded sections (T4) opened to be read."""
+    explain = open_brick(page, brick_id).locator(".brick-explain")
+    _unfold_explanation(page)
+    return _flat(explain.inner_text())
 
 
 def s_content_language(r: Run) -> None:
@@ -12038,7 +12057,7 @@ def _content_language(r: Run, lang: str) -> None:
     )
 
     # The Tools brick's explanation, whole in its drawer.
-    shown = _flat(open_brick(page, "tools").locator(".brick-explain").inner_text())
+    shown = _explanation_shown(page, "tools")
     missing = [p[:60] for p in _paragraphs(brick, lang) if p not in shown]
     r.check(
         not missing,
@@ -33253,6 +33272,7 @@ _EDITOR_JS = """(selector) => {
     caret: field && [field.selectionStart, field.selectionEnd], scroll: field?.scrollTop ?? null,
     drawer: document.querySelector('.detail-drawer-body')?.scrollTop ?? null,
     same: field?.dataset.e2eSame ?? null,
+    unfolded: document.querySelectorAll('#detail-drawer .brick-explain details[open]').length,
     kept: sessionStorage.getItem('harness-lab.brick-drafts') };
 }"""
 
@@ -33374,6 +33394,7 @@ def _editor_during_answer(r: Run) -> None:
     page.fill("#composer-input", "Explique le harnais [lent] [long]")
     page.press("#composer-input", "Enter")
     r.ev.wait("model_first_token", seq, timeout=20)
+    _unfold_explanation(page)  # T4: its folded sections stay open too
     text = "\n".join(f"Ligne {n}" for n in range(30))
     page.fill(_PROMPT, text)
     page.evaluate(
@@ -33391,8 +33412,10 @@ def _editor_during_answer(r: Run) -> None:
         and after["caret"] == [20, 27]
         and after["scroll"] == 55
         and after["drawer"] == 40
-        and after["same"] == "oui",
-        "réponse en cours, panneau redessiné : texte, sélection, défilements et focus gardés",
+        and after["same"] == "oui"
+        and after["unfolded"] > 0,
+        "réponse en cours, panneau redessiné : texte, sélection, défilements, focus et section "
+        "dépliée gardés",
         f"{before['caret']} {before['scroll']} {before['drawer']} → "
         f"{after['caret']} {after['scroll']} {after['drawer']}",
     )
@@ -33441,7 +33464,16 @@ def _editor_memory(r: Run) -> None:
     page.fill("#composer-input", "Explique le harnais [lent] [long]")
     page.press("#composer-input", "Enter")
     r.ev.wait("model_first_token", seq, timeout=20)
+    _unfold_explanation(page)
     first.fill("Pascal anime le club de lecture.")
+    before = page.evaluate(_EDITOR_JS, _ENTRY.format(1))
+    _redraws(r)
+    after = page.evaluate(_EDITOR_JS, _ENTRY.format(1))
+    r.check(
+        after == before and after["focus"] and after["unfolded"] > 0,
+        "réponse en cours, panneau redessiné : brouillon, focus et section dépliée gardés",
+        str(after),
+    )
     drawer.get_by_role("button", name="Enregistrer l'entrée 1").click()
     refusal = entries.first.locator("#memory-alert")
     expect(refusal).to_be_visible(timeout=5000)
@@ -33687,6 +33719,183 @@ def _unsaved_text_lets_go(r: Run) -> None:
             f"{brick_id} : au retour, le texte est là",
         )
         page.locator(discard).first.click()
+        close_brick(page)
+
+
+# T4: the visible part of the explanation shown, as the drawer draws it.
+_BRICK_TEXT_JS = """() => {
+  const detail = document.querySelector('#detail-drawer .brick-detail');
+  const explain = detail.querySelector('.brick-explain');
+  const own = (sel) => [...explain.querySelectorAll(sel)].map(e => e.textContent);
+  return {
+    titles: own(':scope > section > h3'), folds: own(':scope > details > summary'),
+    open: explain.querySelectorAll('details[open]').length,
+    bold: explain.querySelectorAll('strong').length, stars: explain.textContent.includes('**'),
+    last: detail.lastElementChild === explain,
+    order: [...explain.children]
+      .map(e => e.tagName + (e.className === 'brick-outbound' ? '!' : '')),
+  };
+}"""
+
+# T4: the renderer alone, on what no brick of the repository says.
+_STRUCTURED_TEXT_JS = """async () => {
+  const { structuredText } = await import('/static/structured-text.js');
+  const box = document.createElement('div');
+  box.append(...structuredText([
+    'Un **mot** et **deux mots**.', ['puce 1', 'puce **2**'],
+    '<b>brut</b> <img src=x onerror="window.__t4 = 1">', 'un **non fermé', '2 ** 3 ** 4',
+    { title_text: '<i>Titre</i>', blocks: ['**Gain** : <u>a</u>'], fold: true },
+    ['**Gain** : a', '**Coût** : b'],
+  ], 'x'));
+  await new Promise((done) => setTimeout(done, 200));
+  return {
+    texts: [...box.children].map(e => e.textContent), tags: [...box.children].map(e => e.tagName),
+    strong: [...box.querySelectorAll('strong')].map(e => e.textContent),
+    html: box.querySelectorAll('b, i, u, img').length, ran: window.__t4 ?? null,
+    pairs: [...box.children].map(e => e.classList.contains('brick-explain-pair')),
+  };
+}"""
+
+
+def _brick_text_faults(r: Run, lang: str) -> list[str]:
+    """Each brick's drawer against its content file: titles, folded sections closed, bold, and
+    the explanation after the settings."""
+    faults = []
+    for brick_id in r.bricks():
+        sections = _content(lang, f"bricks/{brick_id}.yaml")["explanation_text"]
+        open_brick(r.page, brick_id)
+        seen = r.page.evaluate(_BRICK_TEXT_JS)
+        outbound = seen["order"].index("P!") if "P!" in seen["order"] else None
+        folds = [s["title_text"] for s in sections if s.get("fold")]
+        ok = (
+            seen["titles"] == [s["title_text"] for s in sections if not s.get("fold")]
+            and seen["folds"] == folds
+            and seen["open"] == 0
+            and seen["bold"] > 0
+            and not seen["stars"]
+            and seen["last"]
+            and (outbound is None or outbound == len(seen["titles"]))
+        )
+        if not ok:
+            faults.append(f"{brick_id} : {seen}")
+    return faults
+
+
+def _brick_text_kept(r: Run) -> None:
+    """A folded section opened by the keyboard stays open, and focused, when the drawer is
+    redrawn; another brick's are closed."""
+    page = r.page
+    open_brick(page, "mcp")
+    title = page.locator("#detail-drawer .brick-explain summary").nth(1)
+    fold = page.locator("#detail-drawer .brick-explain details")
+    hidden = fold.nth(1).locator("p").first
+    r.check(not hidden.is_visible(), "MCP : section repliée, son texte est caché")
+    title.focus()
+    page.keyboard.press("Enter")
+    expect(hidden).to_be_visible(timeout=5000)
+    key = title.get_attribute("data-focus-key")
+    seq = r.ev.mark()
+    wanted = not r.bricks()["hooks"]["wanted"]
+    r.api("POST", "/api/intentions/brick", {"brick": "hooks", "wanted": wanted})
+    r.ev.wait("bricks_changed", seq, timeout=10)
+    time.sleep(0.5)
+    active = page.evaluate("() => document.activeElement.dataset.focusKey ?? ''")
+    r.check(
+        hidden.is_visible() and not fold.nth(0).locator("p").first.is_visible() and active == key,
+        "Entrée déplie la section ; un nouveau rendu la garde ouverte, les autres closes, le focus",
+        f"{active} / {key}",
+    )
+    page.keyboard.press("Space")
+    expect(hidden).to_be_hidden(timeout=5000)
+    r.api("POST", "/api/intentions/brick", {"brick": "hooks", "wanted": not wanted})
+
+
+def s_brick_text(r: Run) -> None:
+    """T4: a brick's explanation in titled sections: bold, folded parts, after the settings, in
+    the three languages; HTML and an unclosed `**` shown as they are; the old format as before;
+    light, dark, projection and 390 px."""
+    page = r.page
+    explain = page.locator("#detail-drawer .brick-explain")
+    try:
+        page.set_viewport_size({"width": 1600, "height": 900})
+        r.launch("harness_map")
+        drawn = page.evaluate(_STRUCTURED_TEXT_JS)
+        r.check(
+            drawn["tags"] == ["P", "UL", "P", "P", "P", "DETAILS", "UL"]
+            and drawn["texts"][:2] == ["Un mot et deux mots.", "puce 1puce 2"]
+            and drawn["strong"] == ["mot", "deux mots", "2", "Gain", "Gain", "Coût"],
+            "ancien format : paragraphes et listes ; gras rendu",
+            str(drawn),
+        )
+        r.check(
+            drawn["texts"][2:6]
+            == [
+                '<b>brut</b> <img src=x onerror="window.__t4 = 1">',
+                "un **non fermé",
+                "2 ** 3 ** 4",
+                "<i>Titre</i>Gain : <u>a</u>",
+            ]
+            and drawn["html"] == 0
+            and drawn["ran"] is None,
+            "HTML et « ** » non fermé : affichés tels quels, rien d'exécuté",
+            str(drawn),
+        )
+        r.check(
+            drawn["pairs"] == [False] * 6 + [True],
+            "deux puces qui commencent par du gras : deux cartes, et elles seules",
+        )
+        for lang in ("fr", "en", "de"):
+            if lang != "fr":
+                _switch_language(r, lang)
+            faults = _brick_text_faults(r, lang)
+            r.check(
+                not faults,
+                f"{lang} : 12 briques, titres dans l'ordre, sections repliées, après les réglages",
+                " | ".join(faults)[:600],
+            )
+        _switch_language(r, "fr")
+        _brick_text_kept(r)
+        for theme in ("light", "dark"):
+            page.emulate_media(color_scheme=theme)
+            for brick_id in ("system_prompt", "rag", "mcp"):  # one of each discipline
+                open_brick(page, brick_id)
+                _unfold_explanation(page)
+                low = _contrast_sweep(r, ["#detail-drawer .brick-explain"])
+                r.check(not low, f"{theme}, {brick_id} déplié : contraste AA", str(low))
+            explain.evaluate("e => e.scrollIntoView()")
+            r.shot(f"t4-texte-{theme}")
+        page.emulate_media(color_scheme="light")
+        close_brick(page)
+        for mode, width in (("projection", 1600), ("390 px", 390)):
+            page.set_viewport_size({"width": 1600, "height": 900})
+            if mode == "projection":
+                _toggle_projection(page)
+            page.set_viewport_size({"width": width, "height": 900})
+            wide = []
+            for brick_id in r.bricks():
+                open_brick(page, brick_id)
+                _unfold_explanation(page)
+                over = page.evaluate(
+                    "() => { const b = document.querySelector('.detail-drawer-body');"
+                    " return b.scrollWidth - b.clientWidth; }"
+                )
+                if over > 1:
+                    wide.append(f"{brick_id} +{over} px")
+                close_brick(page)
+            r.check(not wide, f"{mode} : aucun texte ne déborde du tiroir", str(wide))
+            open_brick(page, "rag")
+            explain.evaluate("e => e.scrollIntoView()")
+            r.shot(f"t4-texte-{width}-{mode.split()[0]}")
+            close_brick(page)
+            if mode == "projection":
+                _toggle_projection(page)
+    finally:
+        page.emulate_media(color_scheme="light")
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        if page.evaluate("() => document.documentElement.classList.contains('projection')"):
+            _toggle_projection(page)
+        if r.state().get("language") != "fr":
+            _switch_language(r, "fr")
         close_brick(page)
 
 
@@ -34430,6 +34639,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("detail_drawer", s_detail_drawer),  # S16
     ("brick_colours", s_brick_colours),  # T2
     ("brick_editors", s_brick_editors),  # T3
+    ("brick_text", s_brick_text),  # T4
     ("brick_panel", s_brick_panel),  # S17
     ("linked_view", s_linked_view),
     ("panes", s_panes),  # restes différés, story 6 (E033)

@@ -5,26 +5,27 @@ summary_text: "Fakten, die von einem Gespräch zum nächsten erhalten bleiben."
 category_text: Context Engineering
 hosting_text: Lokal
 explanation_text:
-  - >-
-    Das [[g:history|Kurzzeitgedächtnis]] verschwindet mit der Unterhaltung. Das [[g:memory|globale Gedächtnis]] dagegen
-    bleibt: Der Harness speichert einige Informationen in einer lokalen Datei, memory.json,
-    und setzt sie zu Beginn jeder Unterhaltung in die Systemnachricht (die Anweisungen, die
-    das Modell vor Ihren Nachrichten erhält).
-  - >-
-    Das Modell erinnert sich an nichts: Es schreibt ins Gedächtnis, indem es ein Tool des
-    Harness aufruft, remember, und der Harness schreibt die Datei. Sie können auch die Einträge oben in der Schublade dieses Bausteins ansehen, ändern
-    und löschen.
-  - - "Nutzen: Das Modell „erinnert sich“ von einer Unterhaltung zur nächsten, sogar nach einem Neustart."
-    - >-
-      Kosten: Jeder Eintrag belegt bei jedem Aufruf Kontext, ob er nützt oder nicht; eine
-      falsche oder veraltete Information wird so lange mitgelesen, bis man sie löscht.
-    - >-
-      Daten: Mit einem Cloud-Modell geht jeder Eintrag bei jedem Aufruf an den Anbieter, in
-      der Systemnachricht. Legen Sie dort nie ein Geheimnis ab.
-  - >-
-    Ein geschriebener Eintrag (vom Modell oder in
-    dieser Schublade) steht sofort in der Datei, kommt aber erst in der nächsten
-    Unterhaltung in die Systemnachricht: nach „Unterhaltung leeren“ oder einem
-    Szenariowechsel. Löschen oder Ändern wirkt dagegen sofort. So bleibt die Systemnachricht
-    von Runde zu Runde gleich, und die Engine verwendet ihren Cache (ihre bereits erledigte
-    Lektüre des Kontextanfangs) wieder, statt den ganzen Kontext neu zu lesen. „Zurücksetzen“ stellt das Demo-Gedächtnis wieder her.
+  - title_text: "Kurz gesagt"
+    blocks:
+      - "Das [[g:history|Kurzzeitgedächtnis]] verschwindet mit der Unterhaltung. Das [[g:memory|globale Gedächtnis]] dagegen **bleibt**: Der Harness speichert einige Informationen in einer lokalen Datei, memory.json."
+  - title_text: "Nutzen und Kosten"
+    blocks:
+      - - "**Nutzen**: Das Modell „erinnert sich“ von einer Unterhaltung zur nächsten, sogar nach einem Neustart."
+        - "**Kosten**: Jeder Eintrag belegt bei jedem Aufruf Kontext, ob er nützt oder nicht."
+  - title_text: "So funktioniert es"
+    blocks:
+      - - "Das Modell erinnert sich an nichts: Es ruft ein Tool des Harness auf, remember, und **der Harness schreibt** die Datei."
+        - "Zu Beginn jeder Unterhaltung setzt der Harness die Einträge in die Systemnachricht."
+        - "Sie können die Einträge auch in der Schublade dieses Bausteins ansehen, ändern und löschen."
+  - title_text: "Grenzen"
+    blocks:
+      - - "Eine falsche oder veraltete Information wird so lange mitgelesen, bis man sie löscht."
+        - "Mit einem Cloud-Modell geht jeder Eintrag bei jedem Aufruf an den Anbieter, in der Systemnachricht. **Legen Sie dort nie ein Geheimnis ab.**"
+  - title_text: "Mehr dazu: wann ein Eintrag wirkt"
+    fold: true
+    blocks:
+      - "Die Systemnachricht enthält die Anweisungen, die das Modell vor Ihren Nachrichten erhält."
+      - - "**Ein geschriebener Eintrag**, vom Modell oder von Ihnen, steht sofort in der Datei. In die Systemnachricht kommt er erst in der nächsten Unterhaltung: nach „Unterhaltung leeren“ oder einem Szenariowechsel."
+        - "**Löschen oder Ändern** wirkt sofort."
+        - "„Zurücksetzen“ stellt das Demo-Gedächtnis wieder her."
+      - "So bleibt die Systemnachricht von Runde zu Runde gleich. Die Engine verwendet ihren Cache (den bereits gelesenen Anfang des Kontexts) wieder, statt den ganzen Kontext neu zu lesen."

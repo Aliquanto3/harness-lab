@@ -5,9 +5,21 @@ summary_text: "Shortens large results before the model reads them."
 category_text: context engineering
 hosting_text: Local
 explanation_text:
-  - "[[g:compression|Compression]] reduces what goes into the context: [[g:headroom|Headroom]] shortens large tool results and RAG excerpts ([[g:caveman|Caveman]] reduces what comes out)."
-  - - "Gain: fewer tokens read on JSON or logs; prose goes through as it is."
-    - "Cost: what is cut is lost to the model. HarnessLab cannot fetch it back."
-    - "With Headroom, nothing leaves the workstation: offline, no telemetry."
-  - "Try it: in the “Context compression” scenario, compare the turns with and without."
-  - "[[doc:guide.md#compression-du-contexte-headroom|Full details in the documentation (in French, github.com, new tab)]]"
+  - title_text: "In brief"
+    blocks:
+      - "[[g:compression|Compression]] reduces **what goes into the context**: [[g:headroom|Headroom]] shortens large tool results and RAG excerpts ([[g:caveman|Caveman]] reduces what comes out)."
+  - title_text: "Gain and cost"
+    blocks:
+      - - "**Gain**: fewer tokens read on JSON or logs."
+        - "**Cost**: what is cut is lost to the model."
+  - title_text: "How it works"
+    blocks:
+      - "With Headroom, **nothing leaves the workstation**: offline, no telemetry."
+      - "Try it: in the “Context compression” scenario, compare the turns with and without."
+  - title_text: "Limits"
+    blocks:
+      - "Prose goes through as it is. HarnessLab cannot fetch back what is cut."
+  - title_text: "Going further"
+    fold: true
+    blocks:
+      - "[[doc:guide.md#compression-du-contexte-headroom|Full details in the documentation (in French, github.com, new tab)]]"

@@ -2510,6 +2510,50 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   padding-left: var(--spacing-3);
 }
 
+/* T4: the titled sections of an explanation; a comparison in two cards; the folded ones. */
+.brick-explain-section + .brick-explain-section,
+.brick-explain-fold {
+  margin-top: var(--spacing-3);
+}
+
+.brick-explain-title {
+  margin: 0;
+  color: var(--discipline);
+  font: 600 var(--typography-label-font-size) / var(--typography-label-line-height)
+    var(--typography-label-font-family);
+}
+
+.brick-explain-title + p,
+.brick-explain-title + .brick-explain-list {
+  margin-top: var(--spacing-1);
+}
+
+.brick-explain-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: var(--spacing-2);
+  padding: 0;
+  list-style: none;
+}
+
+.brick-explain-pair > li {
+  padding: var(--spacing-2) var(--spacing-3);
+  background: var(--color-surface);
+  border-radius: var(--rounded-md);
+}
+
+.brick-explain-fold > summary {
+  min-height: var(--spacing-hit-target-min);
+  align-content: center;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.brick-explain-fold > summary:focus-visible {
+  outline: var(--spacing-stroke-min) solid var(--color-focus);
+  outline-offset: 2px;
+}
+
 /* T2 (story 33): the outline always in the discipline's colour, the legend's; the ground tinted
    only when the brick is on. Hovered, or shown in the drawer: a thick outline, a shadow, so that
    no row grows nor moves. */

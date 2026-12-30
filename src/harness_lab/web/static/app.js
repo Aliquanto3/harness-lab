@@ -39,6 +39,7 @@ import { closeWindowPanel, createWindowPicker, handleWindowState, renderWindowPi
 // V1.5 story 3: « En faire un cas » on a finished turn.
 import { canMakeCase, openCaseForm } from "./agent-case-form.js";
 import { caseBadge, sessionStateChanged } from "./agent-eval.js"; // V1.5 story 4
+import { structuredText } from "./structured-text.js"; // T4: a brick's explanation
 import { permissionParts } from "./permissions.js"; // P5: the permission table of the Hooks card
 import { closeAsk, fillField, focusField, initField, setFieldReady, setFieldText } from "./composer-field.js"; // S35
 import { attachmentLabels, attachmentsToSend, initMcpAttach, messageSent, syncMcpAttach } from "./mcp-attach.js"; // S35
@@ -1721,20 +1722,16 @@ function brickDetail(brick) {
   if (brick.limits_text) card.appendChild(el("p", "brick-limits", brick.limits_text));
   if (brick.variants) card.appendChild(variantParts(brick.variants)); // J14
 
+  // T4: after the settings.
   if (brick.explanation_text?.length || brick.outbound_text) {
     // S17: written in full, the drawer has the room; the outbound text (story 23) ends it.
     const explain = el("div", "brick-explain");
     explain.id = `explain-${brick.id}`;
-    for (const block of brick.explanation_text ?? []) {
-      if (Array.isArray(block)) {
-        const list = el("ul", "brick-explain-list");
-        for (const item of block) list.appendChild(el("li", "", item));
-        explain.appendChild(list);
-      } else {
-        explain.appendChild(el("p", "", block));
-      }
+    explain.append(...structuredText(brick.explanation_text ?? [], brick.id)); // T4
+    if (brick.outbound_text) {
+      // Never folded, so before the folded sections.
+      explain.insertBefore(el("p", "brick-outbound", brick.outbound_text), explain.querySelector("details"));
     }
-    if (brick.outbound_text) explain.appendChild(el("p", "brick-outbound", brick.outbound_text));
     card.appendChild(explain);
   }
   return card;

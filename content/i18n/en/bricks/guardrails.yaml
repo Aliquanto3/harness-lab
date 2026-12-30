@@ -5,9 +5,18 @@ summary_text: "Filters toxicity, personal data and injections."
 category_text: harness engineering
 hosting_text: Local
 explanation_text:
-  - "The [[g:harness|harness]] has your message, attached MCP resources and the answer checked by specialised models, offline."
-  - - "Settings: block, flag ([[g:verdict|verdict]] shown) or off; for personal data, “mask” replaces “flag”."
-    - "Not checked: tool results, reasoning, intermediate steps, sub-agent, workshops."
-    - "Prompt injection: NeuralTrust, no account or token; or Prompt Guard 2, downloaded from Hugging Face with your token, once the Llama 4 Community licence is accepted."
-  - "Try it: “Try: contact details” in “Mask” mode, then read the verdict."
-  - "[[doc:securite.md#garde-fous-toxicité-données-personnelles-injection|Full details in the documentation (in French, github.com, new tab)]]"
+  - title_text: "In brief"
+    blocks:
+      - "The [[g:harness|harness]] has your message, attached MCP resources and the answer checked by **specialised models, offline**."
+  - title_text: "How it works"
+    blocks:
+      - - "Settings: **block**, **flag** ([[g:verdict|verdict]] shown) or off; for personal data, “mask” replaces “flag”."
+        - "Prompt injection: NeuralTrust, no account or token; or Prompt Guard 2, downloaded from Hugging Face with your token, once the Llama 4 Community licence is accepted."
+      - "Try it: “Try: contact details” in “Mask” mode, then read the verdict."
+  - title_text: "Limits"
+    blocks:
+      - "**Not checked**: tool results, reasoning, intermediate steps, sub-agent, workshops."
+  - title_text: "Going further"
+    fold: true
+    blocks:
+      - "[[doc:securite.md#garde-fous-toxicité-données-personnelles-injection|Full details in the documentation (in French, github.com, new tab)]]"
