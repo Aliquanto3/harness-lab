@@ -43,7 +43,7 @@ Toutes dans `docs/recette/cahier-recette-lot-s-2026-12-29.html` (45 cas), sur la
 
 ## Récapitulatif (2026-12-30)
 
-- **Résultat** : 37 stories sur 37 fusionnées, plus 8 lots de correctifs (Z1 à Z8), la 2.8.1 publiée en cours de run et un modèle publié par Anaël sur Hugging Face.
+- **Résultat** : 37 stories sur 37 fusionnées, plus 9 lots de correctifs (Z1 à Z9), la 2.8.1 publiée en cours de run et un modèle publié par Anaël sur Hugging Face.
 - **Mesures** (45 fusions, portable Dumas, 5 places) : « dev lancé → fusion » médiane 1 h 44, trois quarts en moins de 2 h 34 ; « PR → fusion » médiane 48 min. S14, S15 et S22 comptent l'attente d'Anaël et la nuit.
 - **Décisions d'Anaël** : S19 option A (deux cartes pour deux conversions) ; 2.8.1 publiée sans attendre ; S24 avec Granite 4.2 3B, sans autre Ministral ; NeuralTrust remplace Prompt Guard sur un poste neuf (mesure de S14) ; publication du modèle allégé.
 
@@ -63,6 +63,13 @@ Toutes dans `docs/recette/cahier-recette-lot-s-2026-12-29.html` (45 cas), sur la
 12. GIF et vidéo du README : écrans d'avant le lot.
 13. Tests : `test_a_second_tool_ends_the_workshop` instable (cause inconnue) ; la CI n'installe ni Presidio ni les vrais garde-fous ; elle ne joue pas les parcours du navigateur.
 14. Non vérifié : Linux et macOS pour le garde-fou, les trois garde-fous chargés ensemble, le vrai Prompt Guard 2 avec la nouvelle version.
+15. Page Sécurité : à l'ouverture, le compteur du « Trio létal » peut passer un instant par d'anciennes valeurs (rejeu du flux) ; la vérification E2E `security_module` en est instable.
+16. Scénario SOC corrigé (Z9), jamais essayé avec un vrai modèle ; le second prompt seul ne mène pas au blocage.
+17. Page ouverte puis serveur arrêté aussitôt : la saisie reste active alors que rien ne peut répondre (Z9).
+
+### Parcours complet du navigateur (main 43990758)
+
+22 lots joués. Quatre échecs : `soc` (défaut depuis 2.8.0), `reload_and_reset` (défaut sous charge) et `llm_structured` (régression de S6), corrigés par Z9 ; `model_catalog`, erreur de l'outil de test, 91/91 rejoué. `guardrails_on` et `compression` verts avec leurs composants.
 
 ## Brief
 
@@ -505,3 +512,4 @@ Toutes dans `docs/recette/cahier-recette-lot-s-2026-12-29.html` (45 cas), sur la
 - 2026-12-30 11:39 · Z9 · CI · rouge sur 10b876e8 (consigne SOC à 122 mots pour 120), raccourcie · 4a0772fc
 - 2026-12-30 11:56 · Z9 · CI · verte · 4a0772fc
 - 2026-12-30 11:56 · Z9 · fusion · PR #376 MERGED · 20b3c92c
+- 2026-12-30 11:56 · Z9 · fusion · MERGED (#376) ; changelog de la 2.9.0 complété (PR #375), CI · 20b3c92c
