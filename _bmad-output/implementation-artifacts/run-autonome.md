@@ -150,3 +150,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 20:33 · T6 · capitalisation · Proposé pour REVIEW.md : un faux état E2E (launch_app.py) change une entrée, jamais le résultat du contrôle testé · -
 - 2026-12-30 20:33 · T6 · recette · étape 1 sans le témoin : lancer, arrêter, relancer le vrai téléchargement ; connu : mémoire libérée dans un autre onglet, le bouton attend le prochain état · -
 - 2026-12-30 21:14 · run · blocked · PC redémarré à 21:12 : quatre agents coupés, aucun travail perdu ; 22,3 Go libres, pool 0,75 Go · -
+- 2026-12-30 21:14 · T8 · CI · verte · 79899fc6
