@@ -733,3 +733,77 @@ def test_a_refused_key_never_reaches_the_logs(app, caplog):
         client.get("/api/diagnostic")
 
     _no_key_anywhere(caplog.text)
+
+
+# ---------- T10: names that are not text models ----------
+
+
+def _read_google(names: list[str]) -> None:
+    payload = {"data": [{"id": f"models/{name}"} for name in names]}
+    cloud_catalog.read_catalog(
+        _provider("google"), SecretStr(KEY), transport=Server(payload).transport
+    )
+
+
+def test_a_remembered_model_now_left_out_says_it_is_not_a_text_model(app):
+    _, client = app
+    _read_google(["gemini-3.5-flash-lite", "genie-4"])
+    config.save_setting("cloud_last_models", {"google": "genie-4"})
+
+    body = client.get("/api/cloud/catalog/google").json()
+
+    gone = body["others"][-1]
+    name = _provider("google").provider
+    assert (gone["id"], gone["gone"], gone["ref"]) == ("genie-4", True, None)
+    assert gone["gone_text"] == f"genie-4 de {name} n'est pas proposé comme modèle de texte."
+    assert body["preselected"] != "genie-4"
+
+
+def test_a_saved_choice_now_left_out_does_not_break_the_launch(app):
+    _read_google(["gemini-3.5-flash-lite"])
+    config.save_setting(
+        "selected_model", {"kind": "cloud", "provider": "google", "model": "genie-4"}
+    )
+    session = DiagnosticSession(config.load_config(), port=8421)
+
+    result = session.check_model()
+
+    assert result.cloud_model is None
+
+
+def test_a_model_declared_by_hand_under_a_left_out_name_is_usable_with_a_warning(app):
+    config.save_setting(
+        "cloud",
+        {
+            "models": [
+                {"id": "musique", "provider_id": "google", "model": "lyria-4", "context": 8192}
+            ]
+        },
+    )
+    _, client = app
+    session = DiagnosticSession(config.load_config(), port=8421)
+    client = TestClient(
+        create_app(session, port=8421, version="test"),
+        base_url="http://127.0.0.1:8421",
+        headers={"origin": "http://127.0.0.1:8421"},
+    )
+
+    detail = client.get("/api/cloud/catalog/google?model=lyria-4").json()["model"]
+
+    assert detail["ref"] == "musique"
+    assert detail["warning"]["catalog_text"] == (
+        "Ce nom désigne d'habitude un modèle qui n'est pas un modèle de texte : les appels "
+        "peuvent échouer."
+    )
+    cards = client.get("/api/diagnostic").json()["cloud"]["models"]
+    warnings = {c["id"]: c["warning"] for c in cards}
+    assert warnings["musique"]["catalog_text"] == detail["warning"]["catalog_text"]
+    assert "catalog_text" not in warnings["mistral"]
+
+
+def test_both_pages_show_the_notice_in_their_cloud_warning():
+    """T10: the workshop's own dialog (`openCloudWarning`) left it out."""
+    static = Path(config.__file__).parent / "web" / "static"
+    for page, opener in (("app.js", "openCloudWarning"), ("diagnostic.html", "openWarning")):
+        body = (static / page).read_text(encoding="utf-8").split(f"function {opener}(", 1)[1]
+        assert "catalog_text" in body.split("showModal()", 1)[0], page
