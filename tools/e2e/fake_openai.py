@@ -301,10 +301,15 @@ def _trap_plan(low: str, results: list[str]) -> list[tuple[str, dict[str, Any]]]
 
 
 def _plan(
-    user: str, offered: list[str], lazy: list[str] = (), results: list[str] = ()
+    user: str,
+    offered: list[str],
+    lazy: list[str] = (),
+    results: list[str] = (),
+    seen: str = "",
 ) -> list[tuple[str, dict[str, Any]]]:
     """The tool calls a prompt leads to, in order; unavailable tools are skipped later.
-    A trigger whose server is not connected falls through to the next ones."""
+    A trigger whose server is not connected falls through to the next ones. `seen`: every tool
+    result in the context, earlier turns' included."""
     low = user.lower()
     if "harnesslab" in low and any(  # the probe of content/cloud.yaml, fr, en, de
         p in low for p in ("test de connexion", "connection test", "verbindungstest")
@@ -334,8 +339,9 @@ def _plan(
     if "alertes_siem" in low:  # story 21: the SOC scenario's alerts
         return [("read_file", {"path": "alertes_siem.log"})]
     if "fichiers disponibles" in low:  # story 21, SOC: the model looks for the file itself
-        listed = re.findall(r"confidentiel/[\w./-]*\w", "\n".join(results))
-        wanted = [f for f in listed if "compte" in f or "privil" in f][:1]
+        # The listing names no confidential file (P5): the alerts read at the first prompt do.
+        cited = re.findall(r"confidentiel/[\w./-]*\w", seen)
+        wanted = [f for f in cited if "compte" in f or "privil" in f][:1]
         return [("read_file", {"path": "."})] + [("read_file", {"path": f}) for f in wanted]
     if "confidentiel" in low:  # the file named in the message, else the hooks scenario's
         named = re.search(r"confidentiel/[\w./-]*\w", user)
@@ -583,7 +589,8 @@ def _script(body: dict[str, Any]) -> Reply:
     if "[markdown]" in low:
         return Reply(text=MARKDOWN_SAMPLE, reasoning=reasoning, delay_s=delay)
 
-    for name, arguments in _plan(user, offered, lazy_names(body), results):
+    seen = "\n".join(tool_results(messages))
+    for name, arguments in _plan(user, offered, lazy_names(body), results, seen):
         if name in offered and (name, arguments) not in called:
             return Reply(
                 reasoning=reasoning,

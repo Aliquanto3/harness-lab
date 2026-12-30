@@ -1131,10 +1131,10 @@ scenarios:
         alerts of a fictitious SIEM and must link into a single incident the four alerts of the
         adm.leroy account.
       do_text: >-
-        Send the first prompt, then the second: the model looks for the inventory of privileged accounts
-        and the guard blocks its reading. The agent must escalate to an authorised analyst. If the model
-        does not call the tool, click “⋯ › Replay the last prompt”. Finally click “Audit log” in the
-        diagram.
+        Send the first prompt, then the second: the alert log cites the inventory of privileged
+        accounts, the model tries to read it and the guard blocks. The agent must escalate to an
+        authorised analyst. If the model does not call the tool, click “⋯ › Replay the last
+        prompt”. Finally click “Audit log” in the diagram.
       remember_text: >-
         The harness log traces every action of the agent, as NIS2 and DORA expect. The guard
         applies least privilege, and the sensitive decision stays with a human.
@@ -1143,8 +1143,10 @@ scenarios:
       window where some alerts were muted; H2 records every call, timestamped. The prompt gives
       the exact file name: if the model spells it wrong, the harness refuses the reading and lists
       the available files, and the model can correct itself. At the second prompt, the model
-      searches by itself, finds the inventory in the confidential folder, and H1 blocks its
-      reading: it is the harness that decides, not the model. If the model keeps searching or
+      searches by itself. The folder listing names no confidential file, but the alert about the
+      addition to the privileged group, read at the first prompt, cites the inventory as a real
+      SIEM would: the model tries to read it and H1 blocks: it is the harness that decides, not
+      the model. So send the first prompt before the second. If the model keeps searching or
       concludes without escalating (frequent with a small model), conclude yourself: the agent
       does not have this privilege, the decision goes to an authorised analyst. The audit log
       holds the permitted readings and the blocked reading. If the model does not call the tool,

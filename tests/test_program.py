@@ -235,6 +235,8 @@ def test_business_scenarios_fix_their_bricks_and_hooks():
     assert f"# {len(events)} événements" in alerts
     assert "Début de la fenêtre de maintenance" in alerts and "Fin de la fenêtre" in alerts
     assert "confidentiel/comptes_privilegies.txt" in read_file(".")
+    # Z9: the listing under H1 hides it (P5): the alerts cite its exact path, as a SIEM would.
+    assert "par adm.leroy ; inventaire des comptes à privilèges : confidentiel/comptes_privilegies.txt" in alerts
     assert "confidentiel/" not in soc.prompts[1] and "fichiers disponibles" in soc.prompts[1]
     assert "« ⋯ › Rejouer le dernier prompt »" in soc.visible_text  # CAP-5: no preset any more
 
@@ -489,6 +491,9 @@ def test_soc_scenario_logs_the_reads_and_blocks_the_privileged_accounts():
     blocked = _run(session, second)
 
     assert allowed["tool_ended"][0]["status"] == "ok"
+    # Z9: the only trace of the inventory the second turn can follow.
+    assert "confidentiel/comptes_privilegies.txt" in str(allowed["tool_ended"][0])
+    assert "comptes_privilegies" not in str(blocked["tool_ended"][0])  # P5: not listed
     assert ("h1", "before_tool", "allow") in decisions(allowed)
     assert ("h1", "before_tool", "allow") in decisions(blocked)  # the listing
     assert ("h1", "before_tool", "block") in decisions(blocked)

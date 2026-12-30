@@ -1019,6 +1019,13 @@ def test_security_and_diagnostic_pages_have_no_inline_style():
         assert (STATIC_DIR / f"{name}.css").read_text(encoding="utf-8").strip(), name
 
 
+def test_the_compare_lanes_stay_hidden_when_the_page_hides_them():
+    """Z9: `display: grid` of the lanes beats the `hidden` attribute: the structured output's
+    two columns showed empty before any click."""
+    css = (STATIC_DIR / "llm.css").read_text(encoding="utf-8")
+    assert ".compare-lanes[hidden] {\n  display: none;\n}" in css
+
+
 def test_llm_css_writes_no_font_size_in_pixels():
     """K-13: every size of llm.css reads the type ramp (so the projection scales it too)."""
     css = _COMMENTS[".css"].sub("", (STATIC_DIR / "llm.css").read_text(encoding="utf-8"))

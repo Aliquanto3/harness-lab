@@ -7368,7 +7368,8 @@ def s_programme(r: Run) -> None:
 
 def s_soc(r: Run) -> None:
     """FR-40, SOC: H2 logs the reads; the model looks for the privileged accounts' inventory
-    itself and H1 blocks it; the audit log opens from the schema."""
+    itself, which the alerts cite and the listing does not name, and H1 blocks it; the audit
+    log opens from the schema."""
     first, second = _prompts("soc")
     r.launch("soc")
     guide = r.page.locator("#scenario-info-popover").text_content()
@@ -7400,10 +7401,16 @@ def s_soc(r: Run) -> None:
         "le prompt ne nomme aucun fichier : le modèle liste le dossier",
         str(started)[:200],
     )
+    listing = json.dumps([e["payload"] for e in r.ev.since(seq, "tool_ended")][:1])
+    r.check(
+        "alertes_siem.log" in listing and "comptes_privilegies" not in listing,
+        "la liste du dossier ne nomme pas l'inventaire (seul le journal d'alertes le cite)",
+        listing[:200],
+    )
     decided = [e["payload"] for e in r.ev.since(seq, "hook_decided")]
     r.check(
         any(d["hook"] == "h1" and d["decision"] == "block" for d in decided),
-        "H1 bloque l'inventaire des comptes à privilèges que le modèle a trouvé",
+        "H1 bloque l'inventaire des comptes à privilèges, cité par le journal d'alertes",
         str([(d["hook"], d["decision"]) for d in decided]),
     )
     r.check(
@@ -11029,8 +11036,17 @@ def s_reload_and_reset(r: Run) -> None:
     for _ in range(3):  # past turns: `session_state` « turn » then « idle » in the journal
         r.send("Bonjour")
     past_ids = [e["turn_id"] for e in r.ev.since(seq, "turn_started")]
+    # A turn's end comes before the session's `idle`: a reload in between disables rightly.
+    r.wait_idle()
     r.page.add_init_script(COMPOSER_FLIPS_JS)
+
+    def late_state(route: Any) -> None:
+        time.sleep(1)  # Z9: the page renders before it knows the state (a loaded computer)
+        route.continue_()
+
+    r.page.route("**/api/state", late_state)
     r.reload_app()
+    r.page.unroute("**/api/state")
     flips = r.page.evaluate("() => window.__composerFlips")
     r.check(
         True not in flips,
@@ -16290,6 +16306,10 @@ def s_llm_structured(r: Run) -> None:
             '"required"' in schema and grammar.startswith("root ::=") and "integer" in grammar,
             "llama-server : le schéma et la grammaire GBNF sont visibles",
             f"{schema[:60]!r} · {grammar[:60]!r}",
+        )
+        r.check(
+            page.locator("#structured-lanes").is_hidden(),
+            "avant le clic, les deux colonnes de réponses sont cachées",
         )
         button.click()
         expect(page.locator("#structured-lanes")).to_be_visible(timeout=20_000)

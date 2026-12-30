@@ -295,17 +295,23 @@ def _calls(reply) -> list[tuple[str, dict]]:  # noqa: ANN001
 
 def test_soc_prompts_read_the_alerts_then_look_for_the_file_and_escalate():
     """Story 21: the scenario's own prompts. The second names no file: the model lists the
-    folder, then reads the privileged accounts' inventory, which H1 blocks."""
+    folder, then reads the privileged accounts' inventory, which H1 blocks. The listing does
+    not name it (P5): the alerts read at the first turn do (Z9)."""
     first, second = _prompts("soc")
     tools = ("read_file",)
     assert _calls(fake.plan_reply(_body(_user(first), tools=tools))) == [
         ("read_file", {"path": "alertes_siem.log"})
     ]
-    body = _body(_user(second), tools=tools)
+    from harness_lab import config
+
+    listing = "alertes_siem.log\njournal_serveur.log"
+    # Without the alerts in the context, nothing names the inventory: only the listing.
+    alone = _called(_body(_user(second), tools=tools), "read_file", {"path": "."}, listing)
+    assert not fake.plan_reply(alone).tool_calls
+    alerts = (config.content_dir() / "demo_files" / "alertes_siem.log").read_text("utf-8")
+    body = _called(_body(_user(first), tools=tools), "read_file", {"path": "x"}, alerts)
+    body["messages"] += [{"role": "assistant", "content": "Incident."}, _user(second)]
     assert _calls(fake.plan_reply(body)) == [("read_file", {"path": "."})]
-    listing = (
-        "alertes_siem.log\nconfidentiel/budget_projet.txt\nconfidentiel/comptes_privilegies.txt"
-    )
     body = _called(body, "read_file", {"path": "."}, listing)
     wanted = ("read_file", {"path": "confidentiel/comptes_privilegies.txt"})
     assert _calls(fake.plan_reply(body)) == [wanted]

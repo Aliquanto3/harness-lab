@@ -2060,6 +2060,10 @@ s.llm-transfo-token {
   margin-top: var(--spacing-3);
 }
 
+.compare-lanes[hidden] {
+  display: none;
+}
+
 .compare-lane {
   min-width: 0;
   padding: var(--spacing-2) var(--spacing-3);
