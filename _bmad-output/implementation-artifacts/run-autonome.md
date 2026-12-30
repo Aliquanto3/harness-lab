@@ -461,3 +461,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 01:29 · S15 · review · passe 1 (Opus) : 1 important corrigé (jeton absent dit à l'écran), 7 nits, vrai modèle rejoué, E2E verts ; contrôle ciblé (Haiku) ; fusion bloquée par la publication HF · 828a3e92
 - 2026-12-30 01:30 · Z8 · dev · fini, PR #374 : 8 points, E2E verts (un échec intermittent de llm_screen, repassé) ; second avis lancé (Haiku) · 0d550968
 - 2026-12-30 01:32 · S15 · review · passe 2 ciblée : 3 medium (geste proposé refusé quand NeuralTrust n'est pas téléchargé, chemin privé possible dans une erreur, jeton illisible), 3 low ; correction demandée au relecteur · 828a3e92
+- 2026-12-30 01:39 · S15 · review · passe 2 corrigée : 5 points, chemin privé confirmé puis masqué, E2E guardrails_on 35/35 · fe3750e5 ; publication : le jeton d'écriture est sur le compte anael-yahi, pas Ali-quanto (403)
