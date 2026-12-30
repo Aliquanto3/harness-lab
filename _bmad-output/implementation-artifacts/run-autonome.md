@@ -105,3 +105,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 19:36 · T2 · dev · fini, 688 tests ciblés, 17 scénarios E2E · f432522c
 - 2026-12-30 19:36 · T2 · PR · #384 ouverte · f432522c
 - 2026-12-30 19:36 · T2 · second-avis · lancé (Haiku) · f432522c
+- 2026-12-30 19:36 · T2 · recette · rose d'une brique allumée au vidéoprojecteur ; mot « Contexte » seul dans le bandeau · -
