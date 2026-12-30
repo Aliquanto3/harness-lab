@@ -50,8 +50,11 @@ Le menu **Affichage ▾**, à droite, règle le thème, la [langue](#langue) et 
 **L'atelier** se lit de gauche à droite :
 
 - **Panneau des briques** : chaque brique (raisonnement, prompt système, mémoires, outils, RAG,
-  MCP, skills, hooks, garde-fous, sous-agent, compression) est une ligne : son interrupteur et son
-  nom, avec un résumé au survol ou au focus. La ligne dit aussi « Sort du poste » si une option
+  MCP, skills, hooks, garde-fous, sous-agent, compression) est une ligne, au contour de la couleur
+  de sa discipline (celle de la légende) et au fond teinté si elle est allumée : son interrupteur
+  et son nom, avec un résumé au survol ou au focus. Le bandeau de son tiroir reprend cette couleur,
+  écrit la discipline et porte le même interrupteur ; brique éteinte, ses options sont en attente,
+  avec un bouton « Activer ». La ligne dit aussi « Sort du poste » si une option
   activée en sort, « À installer », « Au prochain message » et « Imposé par ce modèle ». Un clic
   sur le nom ouvre la carte de la brique dans un tiroir à droite : options, garde-fous,
   permissions, mémoire, téléchargements, explication, et ce qui sort du poste ; les flèches
@@ -461,7 +464,7 @@ caché), ce qui casse un cache et sa durée de vie ; elle se projette en fin de 
 Le lien **« LLM »** de la barre de navigation ouvre l'Atelier LLM (page `/llm`) : ce qui se passe *dans* le modèle
 actif, sans aucune brique (ni prompt système, ni historique, ni outil, ni mémoire) et sans
 toucher à la conversation de l'atelier. Le modèle ne s'y change pas : le lien « Changer de modèle
-dans l'atelier » ramène au sélecteur de la barre du bas.
+dans l'atelier » ramène au menu des modèles de la barre du bas.
 
 La page se range en deux sous-onglets, chacun avec sa phrase. **Dans le modèle**, ouvert par
 défaut : 1 Entrée, 2 Transformation, 3 Sortie, 4 Génération. **Autour du modèle** : A Charger,

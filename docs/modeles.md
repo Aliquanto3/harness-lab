@@ -72,7 +72,9 @@ modèle, qui le sert et sa taille. Les lignes sont en trois groupes :
 
 Le champ du haut filtre la liste. Au clavier, les flèches, Début et Fin la parcourent sans rien
 charger, Entrée choisit et Échap ferme. Un modèle inutilisable reste listé, avec sa raison.
-Pendant un tour ou un chargement, le menu est bloqué et dit pourquoi.
+Pendant un tour ou un chargement, le menu est bloqué et dit pourquoi. Au bas du menu,
+« Ajouter d'autres modèles… » cherche aussi dans le cache Hugging Face et les dossiers de LM Studio,
+jamais lus au lancement, et « Autre fichier ou clé API… » ouvre la page Modèles.
 
 Dans chaque groupe, les modèles sont rangés par éditeur, puis du plus petit au plus grand ;
 la taille en paramètres (« 2 B ») est lue dans l'en-tête du fichier, dans les détails d'Ollama ou
@@ -397,7 +399,9 @@ NVIDIA et OpenRouter y figurent en exemples commentés, avec leur avertissement.
    **Google : un modèle sans quota.** Un 429 dont le message porte « limit: 0 » veut dire que
    votre offre ne donne pas accès à ce modèle : attendre ne sert à rien, choisissez-en un autre.
    La liste de Google ne propose que ses modèles de texte, d'après leur nom ; ceux de musique,
-   d'image, de vidéo, de mondes, de robotique, de décision et les agents sont laissés de côté.
+   d'image, de vidéo, de mondes, de robotique, de décision et les agents sont laissés de côté. Un
+   modèle que vous déclarez vous-même sous un tel nom (`[[cloud.models]]`) reste utilisable, avec
+   un avertissement.
 
    **Ou par variable d'environnement.** Chaque préréglage nomme une variable (`key_env`) :
    `GROQ_API_KEY` pour Groq, `MISTRAL_API_KEY` pour Mistral, `GEMINI_API_KEY` pour Gemini et

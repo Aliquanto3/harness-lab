@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cahier de recette HarnessLab, lot T (2026-12-30)</title>
+<meta name="color-scheme" content="light dark">
+<style>
+:root{--bg:#f6f7f9;--surface:#fff;--text:#1b1f24;--muted:#5b6470;--border:#d9dde3;--accent:#0b6b78;--ok:#1f7a3d;--ok-bg:#e3f4e8;--ko:#b42318;--ko-bg:#fde7e5;--warn:#8a5a00;--warn-bg:#fdf1d8;--todo-bg:#eef0f3;--code-bg:#eef1f4}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12151a;--surface:#1b1f26;--text:#e7eaee;--muted:#9aa3ae;--border:#2e343d;--accent:#4fc1cf;--ok:#6fd28f;--ok-bg:#173323;--ko:#ff8a80;--ko-bg:#3a1c1a;--warn:#f2c25b;--warn-bg:#3a2e12;--todo-bg:#262b33;--code-bg:#262b33}}
+:root[data-theme="dark"]{--bg:#12151a;--surface:#1b1f26;--text:#e7eaee;--muted:#9aa3ae;--border:#2e343d;--accent:#4fc1cf;--ok:#6fd28f;--ok-bg:#173323;--ko:#ff8a80;--ko-bg:#3a1c1a;--warn:#f2c25b;--warn-bg:#3a2e12;--todo-bg:#262b33;--code-bg:#262b33}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:16px 12px 80px}
+h1{font-size:1.5rem;margin:8px 0 4px}h2.part{font-size:1.25rem;margin:32px 0 8px;padding-top:8px;border-top:2px solid var(--accent)}
+h3{font-size:1.02rem;margin:18px 0 6px}
+.lead,.muted{color:var(--muted)}
+.box{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 16px;margin:10px 0}
+.box.alert{border-left:5px solid var(--ko)}.box.warn{border-left:5px solid var(--warn)}
+code{font-family:ui-monospace,Consolas,monospace;background:var(--code-bg);padding:0 4px;border-radius:4px;font-size:.88em;word-break:break-word}
+pre{background:var(--code-bg);border-radius:8px;padding:8px 10px;overflow-x:auto;font-size:.82rem;margin:6px 0;white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,Consolas,monospace}
+.bar{position:sticky;top:0;z-index:5;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin:12px 0;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.bar .grow{margin-right:auto;font-weight:600}
+.pill{padding:1px 9px;border-radius:999px;font-size:.8rem;font-weight:600;background:var(--todo-bg);color:var(--muted);white-space:nowrap}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}.pill.ko{background:var(--ko-bg);color:var(--ko)}.pill.rev{background:var(--warn-bg);color:var(--warn)}
+button,select,textarea,input{font:inherit;color:var(--text)}
+button{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:4px 12px;cursor:pointer;font-weight:600}
+button:hover{border-color:var(--accent)}button.danger{color:var(--ko)}
+select{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:3px 6px}
+details.card{background:var(--surface);border:1px solid var(--border);border-left:5px solid var(--border);border-radius:10px;margin:8px 0}
+details.card[data-s="ok"]{border-left-color:var(--ok)}details.card[data-s="ko"]{border-left-color:var(--ko)}details.card[data-s="rev"]{border-left-color:var(--warn)}
+details.card>summary{cursor:pointer;padding:9px 12px;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:baseline}
+details.card>summary .id{font-family:ui-monospace,Consolas,monospace;font-weight:700;color:var(--accent)}
+details.card>summary .tt{font-weight:600;flex:1 1 220px}
+.body{padding:2px 14px 12px}
+.body h4{font-size:.76rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:10px 0 3px}
+.body p,.body ul,.body ol{margin:0 0 4px}.body ul,.body ol{padding-left:22px}
+.tag{font-size:.72rem;border:1px solid var(--accent);color:var(--accent);border-radius:6px;padding:0 5px;white-space:nowrap}
+.tag.cost{border-color:var(--warn);color:var(--warn)}
+.ans{margin-top:12px;padding-top:10px;border-top:1px dashed var(--border)}
+.ans .btns{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.ans button[aria-pressed="true"]{border-width:2px}
+.ans button[aria-pressed="true"][data-v="ok"]{background:var(--ok-bg);color:var(--ok);border-color:var(--ok)}
+.ans button[aria-pressed="true"][data-v="ko"]{background:var(--ko-bg);color:var(--ko);border-color:var(--ko)}
+.ans button[aria-pressed="true"][data-v="rev"]{background:var(--warn-bg);color:var(--warn);border-color:var(--warn)}
+.ans textarea{width:100%;min-height:54px;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:6px}
+table{border-collapse:collapse;width:100%;font-size:.88rem;margin:6px 0}th,td{border:1px solid var(--border);padding:4px 8px;text-align:left;vertical-align:top}th{background:var(--todo-bg)}
+details.fold{margin:6px 0}details.fold>summary{cursor:pointer;font-weight:600}
+a{color:var(--accent)}
+.opt{margin:2px 0}
+@media (max-width:600px){main{padding:8px 6px 80px}.body{padding:2px 8px 10px}}
+.cov td:first-child{width:55%}
+</style>
+</head>
+<body>
+<main>
+<h1>Cahier de recette HarnessLab : lot T, retours du 30 décembre 2026</h1>
+<p class="lead">Un cas par écran : quoi ouvrir, quoi faire, quoi voir. Rien ici ne suppose d'avoir suivi le développement. Les libellés sont ceux de l'interface en français.</p>
+
+<div class="bar" id="topbar" role="region" aria-label="Avancement">
+  <span class="grow">Avancement</span><span class="pill" id="cB"></span>
+  <select id="fS" aria-label="Filtrer par statut"></select><select id="fP" aria-label="Filtrer par prérequis"></select>
+</div>
+
+<details class="box" open id="howto"><summary><b>Comment utiliser ce cahier</b></summary>
+<ol>
+<li>Lancez HarnessLab sur la version à recetter (dans le dossier du dépôt : <code>uv run harness-lab</code>, puis le navigateur).</li>
+<li>Ouvrez un cas, faites les étapes, choisissez OK, KO ou À revoir, et notez l'écart.</li>
+<li>Pour une taille de fenêtre (1366 × 768, 1280 × 720, 390 px) : F12 dans le navigateur, puis Ctrl+Maj+M, et saisissez la taille.</li>
+<li>Commencez par la première partie : ces cas demandent une clé, un vidéoprojecteur ou un vrai téléchargement. Faites-les quand vous avez le nécessaire.</li>
+<li>Les réponses restent dans ce navigateur (<code>localStorage</code>). « Copier mes réponses » produit un texte à coller dans une conversation ; « Exporter en .md » en fait un fichier.</li>
+</ol>
+<div class="bar" style="position:static;margin:8px 0 0">
+  <button id="btnCopy">Copier mes réponses</button><button id="btnMd">Exporter en .md</button><button id="btnReset" class="danger">Tout réinitialiser</button><span class="muted" id="copyMsg" role="status"></span>
+</div>
+</details>
+
+<div class="box warn"><p><b>Ce qu'il faut préparer</b></p><ul><li>Une clé Google : <a href="#D-1" data-go="D-1">D-1</a>, <a href="#D-2" data-go="D-2">D-2</a>. Une clé cloud (n'importe laquelle) : <a href="#D-6" data-go="D-6">D-6</a>. Aucun appel payant n'est nécessaire, mais un modèle cloud d'une offre payante peut facturer.</li><li>Un vidéoprojecteur : <a href="#D-4" data-go="D-4">D-4</a> (et <a href="#H-10" data-go="H-10">H-10</a> pour le mode projection).</li><li>Un vrai téléchargement d'environ 400 Mo : <a href="#D-3" data-go="D-3">D-3</a>.</li><li>Deux modèles locaux sur le poste : <a href="#D-5" data-go="D-5">D-5</a>.</li></ul></div>
+
+<details class="box" id="coverage"><summary><b>Couverture : chaque retour et ses cas</b></summary>
+<table class="cov"><thead><tr><th>Retour</th><th>Story</th><th>Cas</th></tr></thead><tbody><tr><td>1. La légende de couleurs ne sert pas à l'ouverture</td><td>T2</td><td><a href="#H-1" data-go="H-1">H-1</a>, <a href="#D-4" data-go="D-4">D-4</a></td></tr><tr><td>2. Bandeau du tiroir en couleur, avec l'interrupteur</td><td>T2</td><td><a href="#H-2" data-go="H-2">H-2</a>, <a href="#D-4" data-go="D-4">D-4</a></td></tr><tr><td>3. Colonne de texte très étroite (brique éteinte)</td><td>T1</td><td><a href="#H-3" data-go="H-3">H-3</a></td></tr><tr><td>4. Prompt système et Mémoire globale : une seconde fenêtre</td><td>T3</td><td><a href="#H-4" data-go="H-4">H-4</a>, <a href="#H-5" data-go="H-5">H-5</a>, <a href="#H-6" data-go="H-6">H-6</a></td></tr><tr><td>5. Texte du tiroir sans titres ni gras</td><td>T4</td><td><a href="#H-7" data-go="H-7">H-7</a>, <a href="#H-8" data-go="H-8">H-8</a></td></tr><tr><td>6. Il faut cliquer « Charger » après avoir choisi un modèle</td><td>T5</td><td><a href="#D-5" data-go="D-5">D-5</a>, <a href="#D-6" data-go="D-6">D-6</a>, <a href="#H-9" data-go="H-9">H-9</a>, <a href="#H-10" data-go="H-10">H-10</a></td></tr><tr><td>7. LLM, étape 1 : erreur sans action</td><td>T6</td><td><a href="#D-3" data-go="D-3">D-3</a></td></tr><tr><td>8. RAG, Référence : pas de flèches, écran trop blanc</td><td>T7, T8</td><td><a href="#R-1" data-go="R-1">R-1</a>, <a href="#R-2" data-go="R-2">R-2</a>, <a href="#R-3" data-go="R-3">R-3</a>, <a href="#R-4" data-go="R-4">R-4</a></td></tr><tr><td>9. MCP : colonnes remplies à toutes les étapes</td><td>T9</td><td><a href="#C-1" data-go="C-1">C-1</a>, <a href="#C-2" data-go="C-2">C-2</a></td></tr><tr><td>10. Un modèle de musique se choisit comme un modèle de texte</td><td>T10</td><td><a href="#D-2" data-go="D-2">D-2</a></td></tr><tr><td>11. Message d'erreur trompeur sur un quota nul</td><td>T10</td><td><a href="#D-1" data-go="D-1">D-1</a></td></tr><tr><td>Documentation et cahier de recette</td><td>T11</td><td><a href="#G-1" data-go="G-1">G-1</a></td></tr></tbody></table>
+</details>
+
+<h2 class="part">D'abord : clé, vidéoprojecteur, vrai téléchargement, modèle local</h2>
+<div id="headRoot"></div>
+<h2 class="part">Puis, écran par écran</h2>
+<div id="bRoot"></div>
+</main>
+<script>
+const TAGS={"cle": "clé cloud", "projo": "vidéoprojecteur", "dl": "vrai téléchargement", "loc": "modèle local", "app": "appli", "reseau": "réseau"};
+const SCREENS=["Atelier Harnais", "Atelier LLM", "Atelier RAG, Référence", "Atelier MCP", "Documentation"];
+const CASES=[{"id": "D-1", "s": "Modèles cloud", "t": "Google refuse un modèle sans quota : le message est juste", "g": ["cle"], "r": [11], "w": "Page Modèles, onglet « LLM », puis Atelier Harnais", "p": ["Page Modèles, onglet « LLM » : ouvrir une carte Google AI Studio, coller la clé, « Enregistrer la clé »", "Sur la carte, dans « Modèle de Google AI Studio », prendre le modèle qui vous avait donné l'erreur (ou un autre modèle « pro » ou « preview » que votre offre ne couvre pas), puis « Choisir ce modèle… »", "Accepter l'avertissement, revenir à l'Atelier Harnais et envoyer « Bonjour »", "Si la réponse arrive, essayer un autre modèle : le cas ne vaut que sur un refus"], "e": "Le message dit que votre offre ne donne pas accès au modèle (son quota est nul) et propose de revenir au modèle local depuis le menu des modèles. Il ne conseille ni d'attendre, ni de réduire le contexte. S'il conseille d'attendre, noter le texte entier du message.", "h": true, "x": ""}, {"id": "D-2", "s": "Modèles cloud", "t": "La liste Google ne propose plus de musique ni d'image", "g": ["cle", "reseau"], "r": [10], "w": "Page Modèles, onglet « LLM », carte Google AI Studio", "p": ["Clé Google enregistrée : ouvrir la carte et cliquer « Actualiser » ; attendre la fin de « Lecture de la liste… »", "Dans « Filtrer les modèles de Google AI Studio », taper lyria, puis banana, puis genie, puis robotics", "Effacer le filtre et parcourir la liste"], "e": "Aucun modèle de musique, d'image, de vidéo, de mondes ou de robotique n'est proposé. Les modèles de texte (par exemple un Gemini Flash et un Gemma) sont bien là. Noter tout nom qui ne devrait pas y être.", "h": true, "x": ""}, {"id": "D-3", "s": "Atelier LLM", "t": "Le modèle témoin se télécharge dès l'étape 1", "g": ["dl", "reseau"], "r": [7], "w": "Atelier LLM, étape 1 « Entrée » (environ 400 Mo à télécharger)", "p": ["HarnessLab arrêté, dans PowerShell, mettre le témoin de côté : `Rename-Item \"$env:LOCALAPPDATA\\HarnessLab\\models\\granite-4.0-350m-Q8_0.gguf\" granite-4.0-350m-Q8_0.gguf.bak`", "Relancer HarnessLab, ouvrir l'Atelier LLM et lire sous « Découper en tokens »", "Cliquer « Télécharger le modèle témoin (n Mo) » et descendre à l'étape 3 « Sortie » pendant l'avancement", "Cliquer « Arrêter », puis relancer le téléchargement depuis l'étape 1", "Quand il finit, cliquer « Découper en tokens » sans recharger la page"], "e": "Avant le clic, l'étape 1 dit « Découpage indisponible : le modèle témoin ne peut pas calculer. », donne la raison et propose le téléchargement avec la taille. Les étapes 1 et 3 montrent le même avancement, le même arrêt et la même erreur. À la fin, le découpage marche sans recharger. Connu : si la mémoire est libérée depuis un autre onglet, le bouton ne revient qu'au changement d'état suivant.", "h": true, "x": "<p class=\"muted\">Une fois le cas fini, le fichier <code>.gguf.bak<\/code> du même dossier peut être supprimé.<\/p>"}, {"id": "D-4", "s": "Atelier Harnais", "t": "Le rose d'une brique allumée se voit au vidéoprojecteur", "g": ["projo"], "r": [1, 2], "w": "Atelier Harnais projeté, « Affichage » puis « Mode projection »", "p": ["Brancher le vidéoprojecteur, activer « Mode projection », puis le thème clair", "Allumer « Outils » et laisser « MCP » éteinte, puis regarder du fond de la salle", "Ouvrir le tiroir d'une brique de la famille « Contexte » (cliquer « Mémoire courte »)", "Recommencer en thème « Sombre »"], "e": "De loin, on voit quelle brique est allumée et laquelle est éteinte, et la famille de chaque brique. Dans le bandeau du tiroir, le seul mot « Contexte » suffit à dire de quelle famille il s'agit ; sinon, le noter.", "h": true, "x": ""}, {"id": "D-5", "s": "Atelier Harnais", "t": "Un vrai modèle local : un clic le charge, « Arrêter » revient", "g": ["loc"], "r": [6], "w": "Atelier Harnais, barre du bas, « Changer de modèle… » (deux modèles sur le poste)", "p": ["Noter le modèle actif", "Ouvrir « Changer de modèle… » et cliquer un autre modèle du groupe « Sur ce poste », un gros si possible", "Pendant le chargement, cliquer « Arrêter »", "Cliquer de nouveau le même modèle et laisser finir"], "e": "Le chargement commence au clic, sans bouton « Charger », et la barre le dit. « Arrêter » rend le modèle précédent (un chargement du moteur en cours peut finir avant l'arrêt). À la seconde fois, le nouveau modèle répond.", "h": true, "x": ""}, {"id": "D-6", "s": "Atelier Harnais", "t": "Un modèle cloud ouvre toujours son avertissement", "g": ["cle"], "r": [6], "w": "Atelier Harnais, « Changer de modèle… », groupe « Réseau : le texte sort du poste »", "p": ["Avec une clé enregistrée, cliquer un modèle cloud", "Lire l'avertissement, puis le refermer sans accepter", "Envoyer un message"], "e": "L'avertissement s'ouvre au clic ; fermé sans accord, le modèle actif n'a pas changé et rien n'est parti chez le fournisseur.", "h": true, "x": ""}, {"id": "H-1", "s": "Atelier Harnais", "t": "À l'ouverture, on voit la famille de chaque brique", "g": ["app"], "r": [1], "w": "Atelier Harnais, toutes les briques éteintes", "p": ["Cliquer « Réinitialiser » dans la barre du bas", "Lire la légende « Prompt », « Contexte », « Harnais », puis regarder le panneau sans rien allumer", "Allumer « Outils », puis passer la souris sur plusieurs lignes"], "e": "Chaque brique a un contour de la couleur de sa famille, celle de la légende. Seule la brique allumée a le fond teinté, rose pâle pour « Outils ». Au survol, le contour s'épaissit sans que les lignes bougent. Les 12 briques tiennent sans défilement sur un écran 1600 × 900.", "h": false, "x": ""}, {"id": "H-2", "s": "Atelier Harnais", "t": "Le bandeau du tiroir a la couleur et l'interrupteur", "g": ["app"], "r": [2], "w": "Atelier Harnais, cliquer le nom d'une brique", "p": ["Cliquer « Outils » (le nom, pas l'interrupteur)", "Basculer l'interrupteur du bandeau du tiroir, puis celui de la ligne dans le panneau", "Passer d'une brique à l'autre avec les flèches du tiroir", "Refaire l'essai au clavier : Tab jusqu'à l'interrupteur du bandeau, puis Espace"], "e": "Le bandeau a la couleur de la famille et écrit son nom ; sous l'interrupteur, « Active » ou « Éteinte ». Les deux interrupteurs se suivent, le tiroir reste ouvert et le focus ne saute pas.", "h": false, "x": ""}, {"id": "H-3", "s": "Atelier Harnais", "t": "Les options d'une brique éteinte sont lisibles", "g": ["app"], "r": [3], "w": "Tiroirs « Outils », « MCP » et « Mémoire courte », brique éteinte", "p": ["Ouvrir le tiroir de « Outils » éteinte et lire la liste", "Faire de même pour « MCP » et « Mémoire courte »", "Cliquer « Activer Outils »", "Refaire à 390 px de large"], "e": "Les noms se lisent sur deux lignes au plus. La phrase « Brique éteinte : ces réglages sont en attente. » n'apparaît qu'une fois, en tête. « Activer » allume la brique, la phrase disparaît et les options se règlent.", "h": false, "x": ""}, {"id": "H-4", "s": "Atelier Harnais", "t": "Le prompt système se modifie dans le tiroir de droite", "g": ["app", "loc"], "r": [4], "w": "Atelier Harnais, cliquer « Prompt système »", "p": ["Allumer « Prompt système » et ouvrir son tiroir", "Changer le texte (par exemple : répondre toujours en une phrase), puis « Enregistrer »", "Envoyer un message et regarder le contexte lu par le modèle", "Cliquer « Rétablir le texte par défaut », puis « Annuler »"], "e": "L'éditeur est en haut du tiroir et aucune autre fenêtre ne s'ouvre à gauche. Le message suivant emploie le nouveau texte. « Rétablir » remet le texte d'origine et « Annuler » rend le vôtre.", "h": false, "x": ""}, {"id": "H-5", "s": "Atelier Harnais", "t": "Un texte non enregistré n'est ni perdu ni envoyé", "g": ["app", "loc"], "r": [4], "w": "Tiroir « Prompt système »", "p": ["Taper quelques mots sans enregistrer, puis ouvrir une autre brique et revenir", "Fermer le tiroir et regarder la ligne « Prompt système » du panneau", "Recharger la page (F5) et rouvrir le tiroir", "Envoyer un message, puis pendant la réponse continuer à taper dans le champ", "Cliquer « Abandonner »"], "e": "Le texte tapé est toujours là, signalé comme non enregistré, et la ligne dit « Brouillon non enregistré ». Le modèle reçoit l'ancien texte. Pendant la réponse, la saisie et le curseur ne bougent pas. « Abandonner » remet le texte enregistré.", "h": false, "x": ""}, {"id": "H-6", "s": "Atelier Harnais", "t": "La Mémoire globale se gère dans son tiroir", "g": ["app"], "r": [4], "w": "Atelier Harnais, cliquer « Mémoire globale »", "p": ["Allumer « Mémoire globale » et ouvrir son tiroir", "Modifier une entrée et l'enregistrer", "Supprimer une entrée avec « Supprimer »", "Cliquer « Tout effacer » (au-dessus des entrées), annuler avec « Annuler », puis recommencer et « Oui, tout effacer »", "Cliquer « Réinitialiser » dans la barre du bas pour retrouver la mémoire de démonstration"], "e": "Modifier, supprimer et effacer font la même chose qu'avant, avec la demande de confirmation dans le tiroir. Chaque entrée garde sa date et sa provenance ; le chemin du fichier est écrit.", "h": false, "x": ""}, {"id": "H-7", "s": "Atelier Harnais", "t": "Les textes des briques ont des titres et du gras", "g": ["app"], "r": [5], "w": "Tiroirs « RAG », « MCP » et « Mémoire globale », puis les neuf autres", "p": ["Ouvrir « RAG » : lire les titres « En bref », « Gain et coût », « Comment ça marche », « Limites »", "Déplier une section « Pour aller plus loin », puis basculer l'interrupteur du bandeau", "Refaire pour « MCP » et « Mémoire globale », puis faire défiler les autres briques avec les flèches"], "e": "Les réglages de la brique viennent avant les explications. La partie visible se lit en moins d'une minute, avec les points clés en gras ; le détail est replié. Une section dépliée reste ouverte quand le tiroir se met à jour. Aucune astérisque ni balise ne s'affiche.", "h": false, "x": ""}, {"id": "H-8", "s": "Atelier Harnais", "t": "Relire l'anglais et l'allemand des tiroirs", "g": ["app"], "r": [5], "w": "Menu « Affichage », « Langue », conversation vide", "p": ["Passer en anglais et ouvrir « RAG », « MCP » et « Mémoire globale »", "Faire de même en allemand", "Revenir en français"], "e": "Les trois langues ont les mêmes sections, sans mot français oublié ni phrase bancale. Noter les formulations à changer.", "h": false, "x": ""}, {"id": "H-9", "s": "Atelier Harnais", "t": "Le menu des modèles : logos, groupes, clavier", "g": ["app"], "r": [6], "w": "Atelier Harnais, barre du bas, « Changer de modèle… »", "p": ["Ouvrir le menu et regarder les logos, qui sert chaque modèle et sa taille", "Parcourir la liste avec les flèches, sans appuyer sur Entrée", "Taper quelques lettres dans « Filtrer : gemma, mistral… », puis Échap", "Cliquer « Tableau des modèles et de leurs capacités… », revenir, puis « Autre fichier ou clé API… »"], "e": "Trois groupes : « Sur ce poste », « Réseau : le texte sort du poste », « À configurer : clé API manquante » (seuls ceux qui ont des modèles). Parcourir au clavier ne charge rien. Échap ferme.", "h": false, "x": ""}, {"id": "H-10", "s": "Atelier Harnais", "t": "Clé manquante, menu bloqué, projection et sombre", "g": ["app", "projo"], "r": [6], "w": "Le menu « Changer de modèle… »", "p": ["Cliquer un modèle du groupe « À configurer : clé API manquante » (ou « Ajouter la clé »)", "Revenir à l'atelier, envoyer un message et ouvrir le menu pendant la réponse", "Passer en « Sombre » puis en « Mode projection » et rouvrir le menu ; essayer aussi à 390 px"], "e": "La page Modèles s'ouvre au champ de la bonne clé. Pendant un tour, le menu est bloqué et dit pourquoi. En sombre, en projection et à 390 px, tout reste lisible et la liste ne sort pas de l'écran.", "h": false, "x": ""}, {"id": "R-1", "s": "Atelier RAG, Référence", "t": "La grille de Référence en couleur dit à quoi sert chaque élément", "g": ["app"], "r": [8], "w": "Onglet RAG, « Référence »", "p": ["Parcourir les bandes de couleur et lire une carte de chacune", "Saisir un mot d'une phrase dans « Filtrer, par exemple graphe »", "Lire les étiquettes d'étape (« Découpage », « Vectorisation », « Reclassement », « Contrôle d'ancrage ») puis passer en allemand"], "e": "Chaque famille a sa couleur, son pictogramme et son nombre de fiches ; chaque carte donne le nom et une phrase ; la fiche cherchée reste. Aucune étiquette d'étape en anglais en français. Dire si les mots « Vectorisation » et « Reclassement » conviennent (le glossaire dit « Embedding » et « Reranking ») et si les couleurs et la densité de la grille vont.", "h": false, "x": ""}, {"id": "R-2", "s": "Atelier RAG, Référence", "t": "Passer d'une fiche à l'autre avec les flèches", "g": ["app"], "r": [8], "w": "Onglet « Référence », ouvrir la première fiche", "p": ["Cliquer « Fiche suivante » (▶) plusieurs fois, puis la touche Droite", "Fermer avec « Fermer » ou Échap, puis regarder quel bouton a le focus", "Mettre un filtre, ouvrir une fiche et appuyer sur ▶ jusqu'au bout", "Recharger la page sur une fiche ouverte, puis utiliser « Précédent » du navigateur"], "e": "La fiche suivante s'affiche sans fermer la fenêtre, avec « fiche n sur 58 » ; sous filtre, seules les fiches filtrées défilent ; au bout, la flèche est bloquée. À la fermeture, le focus est sur la fiche affichée. « Précédent » ne repasse pas les fiches une à une.", "h": false, "x": ""}, {"id": "R-3", "s": "Atelier RAG, Référence", "t": "Relire les accroches et les cases de coût", "g": ["app"], "r": [8], "w": "Onglet « Référence », la grille puis des fiches", "p": ["Lire les 58 phrases de la grille", "Ouvrir une fiche de chacune des familles : « Architectures », « Préparer les documents », « Comprendre la question », « Chercher et trier », « Composer le prompt », « Répondre et vérifier », « Autour des agents »", "Dans chacune, lire « À utiliser », « À éviter » et le coût : « Construire », « Mettre à jour », « Interroger »"], "e": "Les phrases sont claires et justes. « À utiliser » et « À éviter » sont côte à côte, le coût tient en trois cases. Noter les phrases ou les cases à corriger.", "h": false, "x": ""}, {"id": "R-4", "s": "Atelier RAG, Référence", "t": "Conformité repliée et « Pas encore mesuré » discret", "g": ["app"], "r": [8], "w": "Fiche d'une architecture, par exemple « CAG »", "p": ["Ouvrir la fiche et lire le titre de la partie « Conformité »", "La déplier", "Vérifier que la grille n'a plus de bandeau juridique en haut"], "e": "La partie est repliée et son titre compte les points élevés ; dépliée, elle porte « Grille pédagogique, pas un avis juridique ». « Pas encore mesuré par notre banc de mesure. » tient en une ligne.", "h": false, "x": ""}, {"id": "C-1", "s": "Atelier MCP", "t": "Les colonnes se remplissent à l'étape qui les fournit", "g": ["app"], "r": [9], "w": "Onglet MCP, « Se connecter », Glossaire HarnessLab", "p": ["Choisir « Avec présentation (avant) » et se connecter au Glossaire HarnessLab", "Revenir avec ◀ jusqu'avant la demande `tools/list`, puis avancer avec ▶ un pas à la fois", "Ouvrir un outil, remplir à moitié son formulaire, reculer, puis revenir à la fin", "Recommencer avec « Sans état (2026-07-28) »"], "e": "Avant la demande : « Pas encore demandé » dans les trois colonnes ; à la demande, un grand « ? » (« Demande envoyée, réponse attendue ») ; à la réponse, la liste et son nombre. En direct, les trois colonnes sont complètes sans clic. La saisie du formulaire est gardée.", "h": false, "x": ""}, {"id": "C-2", "s": "Atelier MCP", "t": "Serveur public, colonne « Aucun », changement de langue", "g": ["reseau", "app"], "r": [9], "w": "Onglet MCP, data.gouv.fr ou Microsoft Learn", "p": ["Se connecter à un serveur public et regarder les colonnes à chaque étape", "Si une colonne dit « Aucun », regarder sa largeur et la raison écrite", "Se connecter ensuite à un second serveur (le précédent se ferme)", "Pendant une relecture avec ◀ ▶, changer de langue (« Affichage »)", "Refaire en « Sombre » et en « Mode projection »"], "e": "Une colonne sans capacité dit « Aucun » et pourquoi, dès la réponse qui le dit, pas avant, et elle reste étroite sans gêner les autres. Aucune trace du premier serveur sur le second. Après le changement de langue, rien n'est mélangé ; noter tout écran incohérent.", "h": false, "x": ""}, {"id": "G-1", "s": "Documentation", "t": "Le guide décrit les nouveautés", "g": ["app"], "r": [], "w": "docs/guide.md et docs/modeles.md", "p": ["Lire dans le guide le panneau des briques, le tiroir, la partie RAG « Référence » et la partie Atelier MCP", "Lire dans docs/modeles.md « Lire le menu » et les modèles sans quota"], "e": "Ce qui est écrit correspond à l'application. Les captures d'écran du guide et du README datent d'avant le lot : elles seront refaites après votre recette.", "h": false, "x": ""}];
+const KEY="harnesslab-cahier-recette-lot-t-2026-12-30-v1";
+let S={f:{}};
+try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(S,JSON.parse(r));}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+function md(s){return esc(s).replace(/`([^`]+)`/g,"<code>$1</code>");}
+function el(tag,attrs,html){const e=document.createElement(tag);for(const k in(attrs||{})){if(k==="class")e.className=attrs[k];else e.setAttribute(k,attrs[k]);}if(html!=null)e.innerHTML=html;return e;}
+const FS=[["","Non testé"],["ok","OK"],["ko","KO"],["rev","À revoir"]];
+const FL={"":"Non testé",ok:"OK",ko:"KO",rev:"À revoir"};
+function answerBox(id){
+  const box=el("div",{class:"ans"}),btns=el("div",{class:"btns"}),st=S.f[id]||{};
+  FS.slice(1).forEach(function(o){
+    const b=el("button",{type:"button","data-v":o[0],"aria-pressed":String(st.s===o[0])},esc(o[1]));
+    b.addEventListener("click",function(){const cur=S.f[id]||{};cur.s=(cur.s===o[0])?"":o[0];S.f[id]=cur;save();refresh();});
+    btns.appendChild(b);
+  });
+  const ta=el("textarea",{placeholder:"Écart constaté, remarque…","aria-label":"Commentaire "+id});ta.value=st.c||"";
+  ta.addEventListener("input",function(){const cur=S.f[id]||{};cur.c=ta.value;S.f[id]=cur;save();});
+  box.appendChild(btns);box.appendChild(ta);return box;
+}
+function card(c){
+  const d=el("details",{class:"card",id:c.id,"data-id":c.id,"data-pr":c.g.join(" ")});
+  d.appendChild(el("summary",null,'<span class="id">'+esc(c.id)+'</span><span class="tt">'+(c.h?esc(c.s)+" · ":"")+esc(c.t)+"</span>"+c.g.map(function(t){return '<span class="tag'+(t==="cle"||t==="projo"||t==="dl"?" cost":"")+'">'+esc(TAGS[t])+"</span>";}).join(" ")+'<span class="pill" data-sp="'+c.id+'"></span>'));
+  const b=el("div",{class:"body"});
+  b.innerHTML="<h4>Où ouvrir</h4><p>"+md(c.w)+"</p><h4>Quoi faire</h4><ol>"+c.p.map(function(p){return "<li>"+md(p)+"</li>";}).join("")+"</ol><h4>Quoi voir</h4><p>"+md(c.e)+"</p>"+c.x;
+  b.appendChild(answerBox(c.id));d.appendChild(b);return d;
+}
+function render(){
+  const head=document.getElementById("headRoot"),root=document.getElementById("bRoot");head.innerHTML="";root.innerHTML="";
+  CASES.filter(function(c){return c.h;}).sort(function(a,b){return a.id.localeCompare(b.id);}).forEach(function(c){head.appendChild(card(c));});
+  SCREENS.forEach(function(s){
+    
+    const rest=CASES.filter(function(c){return !c.h&&c.s===s;});
+    if(!rest.length)return;
+    root.appendChild(el("h3",null,esc(s)));rest.forEach(function(c){root.appendChild(card(c));});
+  });
+}
+function applyFilters(){
+  const fs=document.getElementById("fS").value,fp=document.getElementById("fP").value;
+  document.querySelectorAll("details.card[data-id]").forEach(function(d){
+    const s=(S.f[d.dataset.id]||{}).s||"";
+    d.style.display=((fs==="all"||fs===(s||"none"))&&(fp==="all"||d.dataset.pr.split(" ").indexOf(fp)>=0))?"":"none";
+  });
+}
+function refresh(){
+  let ok=0,ko=0,rev=0;
+  CASES.forEach(function(c){const s=(S.f[c.id]||{}).s||"";if(s==="ok")ok++;else if(s==="ko")ko++;else if(s==="rev")rev++;});
+  document.getElementById("cB").textContent=ok+" OK, "+ko+" KO, "+rev+" à revoir, "+(CASES.length-ok-ko-rev)+" non testés / "+CASES.length;
+  document.querySelectorAll("details.card[data-id]").forEach(function(d){
+    const id=d.dataset.id,st=(S.f[id]||{}).s||"";d.dataset.s=st;
+    const sp=d.querySelector('[data-sp="'+id+'"]');sp.textContent=FL[st];sp.className="pill"+(st?" "+st:"");
+    d.querySelectorAll(".ans button").forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.v===st));});
+  });
+  applyFilters();
+}
+function fill(id,opts){const s=document.getElementById(id);opts.forEach(function(o){s.appendChild(el("option",{value:o[0]},esc(o[1])));});s.addEventListener("change",applyFilters);}
+function oneLine(t){return (t||"").trim().replace(/\s*\n\s*/g," / ");}
+function buildText(){
+  const L=["Cahier de recette HarnessLab, lot T (2026-12-30) : mes réponses","","## Cas KO ou À revoir"];
+  let bad=0;
+  CASES.forEach(function(c){const s=S.f[c.id]||{};if(s.s==="ko"||s.s==="rev"){bad++;L.push(c.id+" "+c.t+" : "+FL[s.s]+(oneLine(s.c)?" — "+oneLine(s.c):""));}});
+  if(!bad)L.push("(aucun)");
+  L.push("","## Autres cas commentés");
+  CASES.forEach(function(c){const s=S.f[c.id]||{};if(s.s!=="ko"&&s.s!=="rev"&&oneLine(s.c))L.push(c.id+" "+FL[s.s||""]+" — "+oneLine(s.c));});
+  L.push("","Recette : "+CASES.filter(function(c){return (S.f[c.id]||{}).s==="ok";}).length+" OK sur "+CASES.length+" cas.");
+  return L.join("\n");
+}
+function msg(t){const m=document.getElementById("copyMsg");m.textContent=t;setTimeout(function(){m.textContent="";},4000);}
+document.getElementById("btnCopy").addEventListener("click",function(){
+  const t=buildText();
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(function(){msg("Copié.");},fallback);}else fallback();
+  function fallback(){const ta=document.createElement("textarea");ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand("copy");msg("Copié.");}catch(e){msg("Copie impossible : utilisez l'export .md.");}document.body.removeChild(ta);}
+});
+document.getElementById("btnMd").addEventListener("click",function(){
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([buildText()+"\n"],{type:"text/markdown;charset=utf-8"}));a.download="reponses-cahier-recette-lot-t.md";document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(a.href);},1000);msg("Fichier exporté.");
+});
+document.getElementById("btnReset").addEventListener("click",function(){
+  const b=this;
+  if(!b.dataset.armed){b.dataset.armed="1";b.textContent="Confirmer : tout effacer (définitif)";setTimeout(function(){delete b.dataset.armed;b.textContent="Tout réinitialiser";},6000);return;}
+  delete b.dataset.armed;b.textContent="Tout réinitialiser";S={f:{}};save();render();refresh();msg("Tout est réinitialisé.");
+});
+document.querySelectorAll("a[data-go]").forEach(function(a){a.addEventListener("click",function(){const d=document.getElementById(a.dataset.go);d.style.display="";d.open=true;});});
+fill("fS",[["all","Tous les statuts"],["none","Non testé"],["ok","OK"],["ko","KO"],["rev","À revoir"]]);
+fill("fP",[["all","Tous prérequis"]].concat(Object.keys(TAGS).map(function(k){return [k,TAGS[k]];})));
+render();refresh();
+</script>
+</body>
+</html>
