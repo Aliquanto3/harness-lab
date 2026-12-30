@@ -101,3 +101,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 19:31 · T8 · dev · lancé (Sonnet), sans cadrage, empilé sur la branche de T7 · cd39cc70
 - 2026-12-30 19:33 · T10 · CI · verte · ae353d5d
 - 2026-12-30 19:33 · T10 · fusion · PR #381 MERGED · ef412b38
+- 2026-12-30 19:33 · T6 · second-avis · 3 medium (téléchargement proposé sans la mémoire, faux serveur E2E qui cache ce cas, deux annonces), 4 low ; revue dès la fin de la CI · 935d63ed
