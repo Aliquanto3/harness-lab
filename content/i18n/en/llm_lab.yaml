@@ -401,8 +401,7 @@ stages:
         start_effect_text: "The sheet of {dernier} as training set it, before any layer."
         look_text: "Layer {couche} of {couches}: look"
         look_effect_text: >-
-          The first token takes the most, as often. In the rest, the thickest line comes
-          from {cible}: {p}.
+          The first token takes the most. Thickest line: {cible}, {p} of the rest.
         decisive_text: >-
           This is the layer of the test: if {pays} is hidden here, {reponse} ends at {p_cache}
           instead of {p}.

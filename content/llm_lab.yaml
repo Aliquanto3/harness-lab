@@ -419,8 +419,7 @@ stages:
         start_effect_text: "La fiche de {dernier} telle que l'entraînement l'a réglée, avant toute couche."
         look_text: "Couche {couche} sur {couches} : regarder"
         look_effect_text: >-
-          Le premier token prend le plus, comme souvent. Dans le reste, le trait le plus
-          épais vient de {cible} : {p}.
+          Le premier token prend le plus. Plus gros trait : {cible}, {p} du reste.
         decisive_text: >-
           C'est la couche du test : si {pays} y est caché, {reponse} finit à {p_cache} au lieu de {p}.
         compute_text: "Couche {couche} sur {couches} : calculer"
