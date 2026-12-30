@@ -4,12 +4,12 @@
 
 title_text: "Atelier LLM : l'intérieur du modèle"
 intro_text: >-
-  Un LLM (Large Language Model, grand modèle de langage) est le modèle qui écrit le texte.
-  Ici, aucune brique : ni prompt système, ni historique, ni outil, ni mémoire. On regarde ce
-  que fait le modèle lui-même : découper le texte en tokens, les transformer en vecteurs,
-  puis produire une réponse, token par token. L'Entrée, la Sortie et la Génération calculent avec
-  le modèle témoin, un petit modèle fixe ; la Transformation montre des mesures faites à l'avance
-  dans ce même modèle ; « Autour du modèle » emploie le modèle actif de
+  Un LLM (Large Language Model, grand modèle de langage) est le modèle qui écrit le texte. Ici,
+  aucune brique : ni prompt système, ni historique, ni outil, ni mémoire. On regarde ce que fait
+  le modèle lui-même : découper le texte en tokens, donner à chacun sa fiche de nombres (un «
+  vecteur »), puis produire une réponse, token par token. L'Entrée, la Sortie et la Génération
+  calculent avec le modèle témoin, un petit modèle fixe ; la Transformation montre des mesures
+  faites à l'avance dans ce même modèle ; « Autour du modèle » emploie le modèle actif de
   l'atelier, sans toucher à sa conversation.
 change_model_text: "Changer de modèle dans l'atelier"
 active_model_text: "Modèle actif"
@@ -162,9 +162,9 @@ stages:
     # tout mot du modèle cité ici arrive par une accolade : il est lu dans ce fichier. Vocabulaire :
     # « fiche », « regarder », « calculer » ; les noms techniques n'apparaissent pas dans les pas.
     source_text: >-
-      Valeurs mesurées à l'avance, le {date}, dans {modele}, le modèle témoin (fichier
-      {fichier}), sur trois phrases fixes. Rien n'est calculé en direct pour elles, et le modèle
-      actif n'y change rien.
+      Valeurs mesurées à l'avance, le {date}, dans {modele}, le modèle témoin, petit et fixe
+      (fichier {fichier}), sur trois phrases fixes. Rien n'est calculé en direct pour elles,
+      et le modèle actif n'y change rien.
     other_text_text: >-
       Le texte de l'étape 1 est différent : cette étape garde ses propres phrases, les seules
       mesurées à l'avance.
@@ -240,8 +240,16 @@ stages:
     mine:
       tag_text: "Calculé sur ce PC · modèle témoin"
       source_text: >-
-        Valeurs calculées sur ce PC, à {heure}, dans {modele}, le modèle témoin (fichier {fichier}),
-        sur votre texte.
+        Valeurs calculées sur ce PC, à {heure}, dans {modele}, le modèle témoin, petit et
+        fixe (fichier {fichier}), sur votre texte.
+      # S24 : un modèle plus grand, nommé.
+      tag_model_text: "Calculé sur ce PC · {modele}"
+      source_model_text: "Valeurs calculées sur ce PC, à {heure}, dans {modele} (fichier {fichier}), sur votre texte."
+      models_label_text: "Modèle qui lit votre texte"
+      model_text: "Modèle : {modele}"
+      running_model_text: "{modele} lit votre texte, couche après couche…"
+      loading_model_text: "HarnessLab vérifie et charge {modele} : une dizaine de secondes, plus si le disque est lent. La lecture suit."
+      back_text: "Retour à {defaut} : {modele} ne peut pas lire votre texte. {raison}"
       try_text: "Essayer avec mon texte"
       mine_text: "Mon texte"
       checking_text: "Vérification du moteur…"
@@ -280,8 +288,9 @@ stages:
           Pour écrire la suite de la phrase, le modèle ne lit que la dernière fiche, celle de
           {dernier}. Au départ, elle ne dit rien sur {pays} : impossible de trouver la bonne ville.
         read_text: >-
-          Lire la fiche, c'est la comparer à une liste de référence : une série de nombres par token
-          connu du modèle. Plus un token lui correspond, plus il a de chances d'être écrit.
+          Lire la fiche, c'est la comparer à une liste de référence, distincte des fiches
+          de la phrase : une entrée par token que le modèle connaît. Plus un token lui
+          correspond, plus il a de chances d'être écrit.
         need_text: >-
           Il faut donc que {pays} arrive jusqu'à cette fiche. C'est le travail des {couches}
           couches. Chacune fait deux gestes : regarder les mots précédents, puis calculer à partir
@@ -290,9 +299,10 @@ stages:
         name_text: "Regarder"
         title_text: "Premier geste : regarder les autres mots"
         text_text: >-
-          Voici la couche {couche}. La fiche de {dernier} va chercher des informations dans les
-          fiches des mots précédents. Plus le trait est épais, plus elle en prend. Ici, le plus
-          épais vient de {cible} : {p} du regard, sans compter le tout premier token.
+          Voici la couche {couche}. La fiche de {dernier} prend des informations dans les
+          fiches d'avant (trait épais : elle en prend plus). La plus grosse part va au
+          tout premier token, comme souvent : cela n'apprend guère sur la phrase. Parmi le
+          reste, {cible} arrive en tête, avec {p}.
         added_text: "Ce qu'elle a pris"
         addition_text: >-
           Regardez seulement l'addition : rien n'est remplacé, la couche ajoute des nombres à la
@@ -302,10 +312,13 @@ stages:
         change_text: >-
           Avant ce geste, {avant} était en tête, à {p_avant}. Après, c'est {apres}, à {p_apres}.
         note_text: >-
-          Pour les curieux : la couche regarde de {tetes} façons à la fois, le trait en donne la
-          moyenne. Le tout premier token reçoit à lui seul {p} du regard, un effet courant qui ne
-          renseigne pas sur la phrase : il est laissé de côté, dans le dessin et dans les
-          pourcentages. Le regard de {dernier} sur lui-même compte, mais n'est pas dessiné.
+          Pour les curieux : la couche regarde de {tetes} façons à la fois, le trait en
+          donne la moyenne. Le tout premier token reçoit {p} de tout le regard. Il n'est
+          pas dessiné : les pourcentages partagent le reste, où compte aussi le regard de
+          {dernier} sur lui-même.
+        trial_text: >-
+          Ces lectures sont des essais en cours de route, faits pour nous : le modèle,
+          lui, ne lit qu'à la fin.
       compute:
         name_text: "Calculer"
         title_text: "Second geste : calculer, seul"
@@ -324,11 +337,14 @@ stages:
           après le calcul, à {p_apres}.
         try_text: "Choisissez {autre} pour voir ce second geste changer la réponse."
         not_final_text: >-
-          Ce n'est pas encore la réponse finale : la fiche change encore jusqu'à la couche
-          {couches}, et {reponse} finit à {p}.
+          Ce n'est pas encore la réponse finale : la fiche change jusqu'à la couche
+          {couches}, et {reponse} finit à {p}, toujours en tête.
         learned_text: >-
           Personne n'a écrit cette réponse dans le programme : elle vient de réglages trouvés
           pendant l'entraînement.
+        not_final_behind_text: >-
+          Ce n'est pas encore la réponse finale : à la couche {couches}, {reponse} finit à
+          {p}, et c'est {tete} qui arrive en tête, à {p_tete}.
       layers:
         name_text: "{couches} fois"
         title_text: "La même fiche, complétée {couches} fois"
@@ -402,7 +418,8 @@ stages:
         start_text: "Départ"
         start_effect_text: "La fiche de {dernier} telle que l'entraînement l'a réglée, avant toute couche."
         look_text: "Couche {couche} sur {couches} : regarder"
-        look_effect_text: "Le trait le plus épais vient de {cible} : {p} du regard."
+        look_effect_text: >-
+          Le premier token prend le plus. Plus gros trait : {cible}, {p} du reste.
         decisive_text: >-
           C'est la couche du test : si {pays} y est caché, {reponse} finit à {p_cache} au lieu de {p}.
         compute_text: "Couche {couche} sur {couches} : calculer"
@@ -418,6 +435,11 @@ stages:
           côté. Le film est très ralenti.
         groups:
           city_text: "Un mot pour « ville »"
+        look_effect_other_text: >-
+          Sans compter le tout premier token, le trait le plus épais vient de {cible} :
+          {p}.
+        end_drop_text: >-
+          Le dernier calcul a ramené {reponse} de {avant} à {apres}.
     # S10, replié sous les pas : le seul endroit de l'étape avec les vrais noms. Chaque fait a été
     # vérifié le 2026-12-29 dans la source de son lien. « Le T de GPT » : arXiv 2303.10130.
     more:
@@ -463,13 +485,14 @@ stages:
               url: "https://arxiv.org/abs/2102.03334"
   output:
     title_text: "Sortie"
-    subtitle_text: "du vecteur au token suivant"
+    subtitle_text: >-
+      de la fiche (un « vecteur ») au token suivant
     tag_text: "Réel · modèle témoin : {modele}"
     steps:
       logits:
         title_text: "Logits."
         text_text: >-
-          Le vecteur du dernier token est comparé à chaque token du vocabulaire : un score
+          La fiche du dernier token est comparée à chaque token du vocabulaire : un score
           chacun (les logits), ramené en probabilité. Le modèle n'a encore rien choisi.
       draw:
         title_text: "Tirage."
@@ -703,7 +726,8 @@ loading:
 
 reasoning:
   button_text: "Comparer sans et avec réflexion"
-  same_text: "Le bouton envoie le texte de la partie B au modèle actif, deux fois, avec les mêmes réglages de tirage. Seuls changent la réflexion et la place réservée à la sortie. Au-dessus de la température 0, le hasard du tirage joue aussi. Certains fournisseurs refusent ces réglages quand le modèle raisonne : chaque colonne dit ce qui a été envoyé."
+  same_text: "Le bouton envoie le texte de la partie B au modèle actif, deux fois, avec les mêmes réglages de tirage. Seuls changent la réflexion et la place réservée à la sortie. Au-dessus de la température 0, le hasard du tirage joue aussi."
+  refused_text: "Certains fournisseurs refusent ces réglages quand le modèle raisonne : chaque colonne dit ce qui a été envoyé."
   without_text: "Sans réflexion"
   with_text: "Avec réflexion"
   question_text: "Question posée à {modele} : {question}"

@@ -10,6 +10,7 @@ from __future__ import annotations
 import threading
 import time
 from collections.abc import Iterator, Sequence
+from datetime import datetime
 
 import pytest
 from fake_engine import CHATML, FakeEngine, booted_session
@@ -19,6 +20,7 @@ from test_rag import COVERED, OFF_CORPUS, index, place_model, rag_config, rag_se
 from test_subagent import RESULT, delegation, sub_session
 from test_tools import QWEN, call
 
+from harness_lab import hooks
 from harness_lab.context.render import reasoning_wrap
 from harness_lab.models.engine import CancelToken, EngineMetadata, Fragment
 from harness_lab.session.effects import MemoryWrite
@@ -883,9 +885,16 @@ def test_an_engine_that_cannot_prefill_gets_no_event(engine_kind):
     session.close()
 
 
-def test_the_prefix_holds_with_h3s_injection_before_the_message():
+class FrozenClock(datetime):
+    @classmethod
+    def now(cls, tz=None):
+        return datetime(2026, 9, 24, 10, 12, tzinfo=tz)
+
+
+def test_the_prefix_holds_with_h3s_injection_before_the_message(monkeypatch):
     """The `subagent` scenario keeps H3 on: its injection precedes the message, within the
-    prefix (the preview's injection is the turn's)."""
+    prefix (the preview's injection is the turn's, within the same minute)."""
+    monkeypatch.setattr(hooks, "datetime", FrozenClock)  # H3 writes the date to the minute
     engine = FakeEngine(outputs=["Bonjour !"], template=QWEN_TEXT, architecture="qwen35")
     session = booted_session(engine, window=16384)
     _, ended = launch(session, "subagent")

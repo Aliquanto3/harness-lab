@@ -13,7 +13,7 @@ import { feedBar } from "./bar.js";
 import { announceFloating, closeWhenOtherOpens } from "./floating.js"; // D3 (K-08)
 import { markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
 import { createStructured } from "./llm-structured.js"; // G5
-import { initTransfo, reducedMotion, renderTransfo, renderTransfoNote, shownToken, startTransfo, transfoEvent } from "./llm-transfo.js"; // S4, S9
+import { initTransfo, reducedMotion, renderTransfo, renderTransfoNote, shownToken, startTransfo, transfoDownloadFailed, transfoEvent, transfoReset } from "./llm-transfo.js"; // S4, S9
 import { prependIcon as prependPicto, iconEl as pictoEl } from "./icons.js"; // C6 (K-06, I-17)
 
 const $ = (id) => document.getElementById(id);
@@ -1560,6 +1560,11 @@ function renderCompare(force = false) {
   $("compare-head").textContent = text(example ? "compare.example_head_text" : "compare.head_text");
   const said = example ? store.example?.prompt || "" : prompt;
   $("compare-prompt").textContent = said || text("compare.no_prompt_text");
+  // The sentences the page provides are French in every language (the witness's own text) and
+  // declared so; a typed text has no language to declare.
+  const provided = [store.example?.prompt, text("tokenization.default_text_text"), ...(store.content?.tokenization?.example_texts || [])];
+  if (said && provided.includes(said)) $("compare-prompt").lang = "fr";
+  else $("compare-prompt").removeAttribute("lang");
   $("compare-note").textContent = example
     ? [text("compare.example_note_text"), text("compare.missing_text")].join(" ")
     : "";
@@ -1984,6 +1989,9 @@ async function generate() {
   }
   status.classList.remove("is-error");
   status.textContent = text("generation.running_text");
+  // Hidden until `llm_generation_started` redraws it: a request that fails before it must not
+  // leave the previous answer and its reflection under its error.
+  $("reading-body").hidden = true;
   store.pending.generate = "…";
   renderBusy();
   const answer = await post("/api/intentions/llm_generate", {
@@ -2171,6 +2179,7 @@ function renderReasoning() {
   const why = !r || !store.activeModel || r.mode === "toggle" ? "" : r.mode === "always" ? text("reasoning.always_text") : cannotCompare(r.reason_text);
   const busy = busyReason();
   setText($("reasoning-reason"), why);
+  $("reasoning-refused").hidden = !r?.refuses_sampling;
   const describedBy = why ? "reasoning-reason" : "llm-busy";
   markBlocked(button, Boolean(why || busy) || anyPending(), describedBy, Boolean(why || busy));
   if (!r) return;
@@ -2520,6 +2529,7 @@ function applyEnvelope(envelope) {
     refresh(); // the active model, its tokenizer and its last load: read them again
     return;
   }
+  if (envelope.kind === "harness_reset") return transfoReset(); // S24
   if (envelope.context_id !== "llm") return;
   // Story 5 (2026-09-30): a comparison's events, routed by `request_id` (`llm{n}.a`,
   // `llm{n}.b`; `step_id` for the model call's own). S6: the witness's, stage 4 only.
@@ -2585,6 +2595,7 @@ function applyEnvelope(envelope) {
         store.witnessNotice = [p.message_text, p.cause].filter(Boolean).join(" ");
         renderWitness();
       }
+      transfoDownloadFailed(envelope.step_id, [p.message_text, p.cause].filter(Boolean).join(" ")); // S24
       if (/^llm\d+$/.test(envelope.step_id || "") && isOwn("tokenize", envelope.step_id)) {
         store.pending.tokenize = null;
         store.auto = null; // correction C: the first load's cut failed, no step follows
@@ -2711,6 +2722,7 @@ async function refreshWitness() {
     store.twice.cost = { model: body.active_model?.id, text: body.compare_cost_text }; // S8
     store.reasoning = body.reasoning; // S8: a model switch changes what part C may ask
     renderCloudNotice();
+    store.layerModels = body.layer_models || []; // S24
     const changed = setWitness(body.witness);
     renderWitness();
     renderInput();
@@ -2752,6 +2764,7 @@ async function refresh() {
   store.textLimit = body.text_limit;
   $("llm-prompt").maxLength = body.text_limit;
   store.reading.cost = { model: body.active_model?.id, text: body.send_cost_text }; // S7
+  store.layerModels = body.layer_models || []; // S24
   store.twice.cost = { model: body.active_model?.id, text: body.compare_cost_text }; // S8
   setWitness(body.witness);
   store.sampling = body.sampling;
@@ -2792,6 +2805,7 @@ async function main() {
   initTransfo({
     $, el, text, quote, visibleBlanks, store,
     post, refusalText, witnessBusy, anyPending, renderBusy, stop: stopGeneration, // S11
+    refreshWitness, // S24
   }); // S4
   await textsReady; // the page's texts and formats in the session's language (languages 4/5)
   const prompt = $("llm-prompt");

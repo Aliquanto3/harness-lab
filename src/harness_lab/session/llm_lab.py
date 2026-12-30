@@ -228,6 +228,7 @@ class LoadingText(_Strict):
 class ReasoningText(_Strict):
     button_text: str
     same_text: str
+    refused_text: str
     without_text: str
     with_text: str
     question_text: str
@@ -429,6 +430,7 @@ class TransfoLook(StageStep):
     after_text: str
     change_text: str
     note_text: str  # the first token left out, the last one's look at itself not drawn
+    trial_text: str  # Z8: the readings on the way are ours, the model reads at the end only
 
 
 class TransfoCompute(StageStep):
@@ -441,7 +443,8 @@ class TransfoCompute(StageStep):
     changed_text: str  # the computation puts the answer first
     kept_text: str  # it was first already
     try_text: str
-    not_final_text: str
+    not_final_text: str  # the answer stays first at the end
+    not_final_behind_text: str  # Z8: another token is first at the end
     learned_text: str
 
 
@@ -511,13 +514,15 @@ class TransfoFilm(StageStep):
     start_text: str
     start_effect_text: str
     look_text: str
-    look_effect_text: str
+    look_effect_text: str  # the first token takes the largest share
+    look_effect_other_text: str  # Z8: it does not
     decisive_text: str
     compute_text: str
     compute_effect_text: str
     cities_text: str
     end_text: str
     end_effect_text: str
+    end_drop_text: str  # Z8: the last computation lowered the answer
     note_text: str
     groups: TransfoFilmGroups
 
@@ -577,6 +582,14 @@ class TransfoMine(_Strict):
 
     tag_text: str
     source_text: str
+    # S24: a larger model, named in place of the witness.
+    tag_model_text: str
+    source_model_text: str
+    models_label_text: str
+    model_text: str  # the folded list's line
+    running_model_text: str
+    loading_model_text: str  # its first reading: the file checked, then loaded
+    back_text: str
     try_text: str
     mine_text: str
     checking_text: str

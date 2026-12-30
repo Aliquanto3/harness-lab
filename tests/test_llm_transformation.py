@@ -321,6 +321,10 @@ def test_declaration_is_replaced_in_place():
     assert values["llm_lab"]["witness"]["load_path"] == "granite-4.0-350m-Q8_0.gguf"
     assert (values["a"], values["b"]) == ({"x": 1}, {"y": 2})
     assert rec.with_witness(second, "Q8_0") == second
+    # S24: the larger models, declared after the end mark, survive the script.
+    shipped = (config.repo_root() / "harness-lab.toml").read_text(encoding="utf-8")
+    assert "[[llm_lab.layer_models]]" in shipped
+    assert rec.with_witness(shipped, "Q8_0") == shipped
 
 
 def test_declaration_without_its_end_mark_is_refused():
@@ -508,3 +512,18 @@ def test_the_film_code_writes_no_count_of_layers():
     code = re.sub(r"//.*", "", source)
     assert re.findall(r"\b(?:25|27|28|42|56|57|58)\b", code) == []
     assert "key_layers?.cities" in code and "key_layers?.decisive" in code
+
+
+def test_what_the_steps_say_of_the_recorded_measures():
+    """Z8: « the largest share goes to the first token, then the country » (step 2), « still
+    first » (step 3) and the film's last computation, held against the recorded measures."""
+    for phrase in SHIPPED["phrases"]:
+        layer = phrase["layers"][phrase["key_layers"]["decisive"] - 1]
+        first, *rest = layer["attention"]
+        look = shown.look(layer["attention"], phrase["country_tokens"])
+        share = dict(look["arcs"])[look["main"]]
+        assert look["main"] in phrase["country_tokens"]
+        assert first > max(rest) and first > share * sum(rest)
+        assert phrase["output"][0][0] == phrase["answer"]
+    before, after = (frame["top"] for frame in SHIPPED["phrases"][0]["film"][-2:])
+    assert (before, after) == ([" Paris", 0.9959], [" Paris", 0.7737])

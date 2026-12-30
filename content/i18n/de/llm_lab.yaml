@@ -3,13 +3,13 @@
 
 title_text: "LLM-Werkstatt: das Innere des Modells"
 intro_text: >-
-  Ein LLM (Large Language Model, großes Sprachmodell) ist das Modell, das den Text schreibt.
-  Hier gibt es keinen Baustein: keinen System-Prompt, keinen Verlauf, kein Tool, kein
-  Gedächtnis. Wir sehen, was das Modell selbst tut: den Text in Tokens zerlegen, sie in
-  Vektoren umwandeln und dann eine Antwort erzeugen, Token für Token. Eingabe, Ausgabe und Generierung rechnen mit dem
-  Referenzmodell, einem kleinen festen Modell; die Transformation zeigt Messwerte, die vorab in
-  demselben Modell aufgenommen wurden; „Rund um das Modell“ nutzt das
-  aktive Modell der Werkstatt, ohne deren Unterhaltung anzutasten.
+  Ein LLM (Large Language Model, großes Sprachmodell) ist das Modell, das den Text schreibt. Hier
+  gibt es keinen Baustein: keinen System-Prompt, keinen Verlauf, kein Tool, kein Gedächtnis. Wir
+  sehen, was das Modell selbst tut: den Text in Tokens zerlegen, jedem seinen Steckbrief aus
+  Zahlen geben (einen „Vektor“) und dann eine Antwort erzeugen, Token für Token. Eingabe, Ausgabe
+  und Generierung rechnen mit dem Referenzmodell, einem kleinen festen Modell; die Transformation
+  zeigt Messwerte, die vorab in demselben Modell aufgenommen wurden; „Rund um das Modell“ nutzt
+  das aktive Modell der Werkstatt, ohne dessen Gespräch anzutasten.
 change_model_text: "Modell in der Werkstatt wechseln"
 active_model_text: "Aktives Modell"
 no_model_text: "Kein aktives Modell: Wählen Sie eines in der Werkstatt."
@@ -156,8 +156,9 @@ stages:
     tag_text: "Vorab gemessen · nicht live"
     link_text: "der Steckbrief des letzten Tokens wird mit dem ganzen Vokabular verglichen"
     source_text: >-
-      Werte vorab gemessen, am {date}, in {modele}, dem Referenzmodell (Datei {fichier}), an drei
-      festen Sätzen. Für sie wird nichts live berechnet, und das aktive Modell ändert daran nichts.
+      Werte vorab gemessen, am {date}, in {modele}, dem Referenzmodell, klein und fest (Datei
+      {fichier}), an drei festen Sätzen. Für sie wird nichts live berechnet, und das aktive
+      Modell ändert daran nichts.
     other_text_text: >-
       Der Text von Schritt 1 ist anders: Dieser Schritt behält seine eigenen Sätze, die einzigen,
       die vorab gemessen wurden.
@@ -230,8 +231,16 @@ stages:
     mine:
       tag_text: "Auf diesem PC berechnet · Referenzmodell"
       source_text: >-
-        Werte auf diesem PC berechnet, um {heure}, in {modele}, dem Referenzmodell (Datei {fichier}),
-        an Ihrem Text.
+        Werte auf diesem PC berechnet, um {heure}, in {modele}, dem Referenzmodell, klein
+        und fest (Datei {fichier}), an Ihrem Text.
+      # S24 : un modèle plus grand, nommé.
+      tag_model_text: "Auf diesem PC berechnet · {modele}"
+      source_model_text: "Werte auf diesem PC berechnet, um {heure}, in {modele} (Datei {fichier}), an Ihrem Text."
+      models_label_text: "Modell, das Ihren Text liest"
+      model_text: "Modell: {modele}"
+      running_model_text: "{modele} liest Ihren Text, Schicht für Schicht…"
+      loading_model_text: "HarnessLab prüft und lädt {modele}: etwa zehn Sekunden, bei langsamer Festplatte mehr. Danach folgt das Lesen."
+      back_text: "Zurück zu {defaut}: {modele} kann Ihren Text nicht lesen. {raison}"
       try_text: "Mit meinem Text ausprobieren"
       mine_text: "Mein Text"
       checking_text: "Die Engine wird geprüft…"
@@ -270,9 +279,9 @@ stages:
           Um den Satz fortzusetzen, liest das Modell nur den letzten Steckbrief, den von {dernier}.
           Am Anfang sagt er nichts über {pays}: Die richtige Stadt ist so nicht zu finden.
         read_text: >-
-          Den Steckbrief lesen heißt, ihn mit einer Referenzliste zu vergleichen: einer Zahlenreihe
-          je Token, das das Modell kennt. Je besser ein Token passt, desto wahrscheinlicher wird es
-          geschrieben.
+          Den Steckbrief lesen heißt, ihn mit einer Referenzliste zu vergleichen, getrennt
+          von den Steckbriefen des Satzes: ein Eintrag je Token, das das Modell kennt. Je
+          besser ein Token passt, desto wahrscheinlicher wird es geschrieben.
         need_text: >-
           {pays} muss also in diesen Steckbrief gelangen. Das ist die Arbeit der {couches}
           Schichten. Jede tut zwei Dinge: die Wörter davor anschauen, dann aus dem eigenen
@@ -281,9 +290,10 @@ stages:
         name_text: "Schauen"
         title_text: "Erstens: die anderen Wörter anschauen"
         text_text: >-
-          Das ist Schicht {couche}. Der Steckbrief von {dernier} holt sich Informationen aus den
-          Steckbriefen der Wörter davor. Je dicker der Strich, desto mehr nimmt er. Der dickste kommt
-          hier von {cible}: {p} des Blicks, ohne das allererste Token.
+          Das ist Schicht {couche}. Der Steckbrief von {dernier} holt Informationen aus
+          den früheren Steckbriefen (dicker Strich: mehr davon). Der größte Teil geht, wie
+          oft, an das allererste Token: Das sagt wenig über den Satz. Unter dem Rest liegt
+          {cible} vorn, mit {p}.
         added_text: "Was er genommen hat"
         addition_text: >-
           Achten Sie nur auf die Addition: Nichts wird ersetzt, die Schicht fügt dem Steckbrief
@@ -293,10 +303,13 @@ stages:
         change_text: >-
           Davor lag {avant} vorn, mit {p_avant}. Danach liegt {apres} vorn, mit {p_apres}.
         note_text: >-
-          Für Neugierige: Die Schicht schaut auf {tetes} Arten zugleich, der Strich zeigt den
-          Durchschnitt. Das allererste Token bekommt allein {p} des Blicks, ein häufiger Effekt, der
-          nichts über den Satz sagt: Es wird weggelassen, in der Zeichnung und in den Prozentwerten.
-          Der Blick von {dernier} auf sich selbst zählt mit, wird aber nicht gezeichnet.
+          Für Neugierige: Die Schicht schaut auf {tetes} Arten zugleich, der Strich zeigt
+          den Mittelwert. Das allererste Token bekommt {p} des ganzen Blicks. Es wird
+          nicht gezeichnet: Die Prozente teilen den Rest, in dem auch der Blick von
+          {dernier} auf sich selbst zählt.
+        trial_text: >-
+          Diese Lesungen sind Proben unterwegs, für uns gemacht: Das Modell selbst liest
+          erst am Ende.
       compute:
         name_text: "Rechnen"
         title_text: "Zweitens: allein rechnen"
@@ -315,11 +328,14 @@ stages:
           der Rechnung, mit {p_apres}.
         try_text: "Wählen Sie {autre}, um zu sehen, wie das Rechnen die Antwort ändert."
         not_final_text: >-
-          Das ist noch nicht die endgültige Antwort: Der Steckbrief ändert sich noch bis Schicht
-          {couches}, und {reponse} endet bei {p}.
+          Das ist noch nicht die endgültige Antwort: Der Steckbrief ändert sich bis
+          Schicht {couches}, und {reponse} endet bei {p}, weiter vorn.
         learned_text: >-
           Niemand hat diese Antwort ins Programm geschrieben: Sie kommt aus Einstellungen, die im
           Training gefunden wurden.
+        not_final_behind_text: >-
+          Das ist noch nicht die endgültige Antwort: Bei Schicht {couches} endet {reponse}
+          bei {p}, und vorn liegt {tete}, mit {p_tete}.
       layers:
         name_text: "{couches}-mal"
         title_text: "Derselbe Steckbrief, {couches}-mal ergänzt"
@@ -394,7 +410,8 @@ stages:
         start_text: "Start"
         start_effect_text: "Der Steckbrief von {dernier}, wie das Training ihn eingestellt hat, vor jeder Schicht."
         look_text: "Schicht {couche} von {couches}: schauen"
-        look_effect_text: "Der dickste Strich kommt von {cible}: {p} des Blicks."
+        look_effect_text: >-
+          Das erste Token bekommt am meisten. Dickster Strich: {cible}, {p} des Rests.
         decisive_text: >-
           Das ist die Schicht aus dem Test: Ist {pays} hier verborgen, endet {reponse} bei {p_cache}
           statt bei {p}.
@@ -411,6 +428,10 @@ stages:
           Film ist stark verlangsamt.
         groups:
           city_text: "Ein Wort für „Stadt“"
+        look_effect_other_text: >-
+          Ohne das allererste Token kommt der dickste Strich von {cible}: {p}.
+        end_drop_text: >-
+          Die letzte Rechnung hat {reponse} von {avant} auf {apres} zurückgeholt.
     more:
       summary_text: "Mehr dazu: „Attention“ und „Transformer“"
       new_tab_text: "öffnet in einem neuen Tab"
@@ -455,14 +476,16 @@ stages:
               url: "https://arxiv.org/abs/2102.03334"
   output:
     title_text: "Ausgabe"
-    subtitle_text: "vom Vektor zum nächsten Token"
+    subtitle_text: >-
+      vom Steckbrief (einem „Vektor“) zum nächsten Token
     tag_text: "Echt · Referenzmodell: {modele}"
     steps:
       logits:
         title_text: "Logits."
         text_text: >-
-          Der Vektor des letzten Tokens wird mit jedem Token des Vokabulars verglichen: je ein
-          Wert (die Logits), in eine Wahrscheinlichkeit umgerechnet. Das Modell hat noch nichts gewählt.
+          Der Steckbrief des letzten Tokens wird mit jedem Token des Vokabulars
+          verglichen: je ein Wert (die Logits), in eine Wahrscheinlichkeit umgerechnet.
+          Das Modell hat noch nichts gewählt.
       draw:
         title_text: "Ziehung."
         text_text: >-
@@ -683,7 +706,8 @@ loading:
 
 reasoning:
   button_text: "Ohne und mit Nachdenken vergleichen"
-  same_text: "Die Schaltfläche schickt den Text aus Teil B zweimal an das aktive Modell, mit denselben Einstellungen für das Ziehen. Nur das Nachdenken und der für die Ausgabe reservierte Platz ändern sich. Über Temperatur 0 spielt auch der Zufall beim Ziehen mit. Manche Anbieter lehnen diese Einstellungen ab, während das Modell nachdenkt: Unter jeder Spalte steht, was gesendet wurde."
+  same_text: "Die Schaltfläche schickt den Text aus Teil B zweimal an das aktive Modell, mit denselben Einstellungen für das Ziehen. Nur das Nachdenken und der für die Ausgabe reservierte Platz ändern sich. Über Temperatur 0 spielt auch der Zufall beim Ziehen mit."
+  refused_text: "Manche Anbieter lehnen diese Einstellungen ab, während das Modell nachdenkt: Unter jeder Spalte steht, was gesendet wurde."
   without_text: "Ohne Nachdenken"
   with_text: "Mit Nachdenken"
   question_text: "Frage an {modele}: {question}"

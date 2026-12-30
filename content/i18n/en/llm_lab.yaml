@@ -3,13 +3,12 @@
 
 title_text: "LLM workshop: inside the model"
 intro_text: >-
-  An LLM (Large Language Model) is the model that writes the text.
-  No bricks here: no system prompt, no history, no tools, no memory. We look at what the
-  model does by itself: split the text into tokens, turn them into vectors, then produce
-  an answer, token by token. The Input, the Output and the Generation calculate with the reference
-  model, a small fixed model; the Transformation shows measurements made in advance in that same model;
-  “Around the model” uses the workshop's active model, without touching its
-  conversation.
+  An LLM (Large Language Model) is the model that writes the text. No bricks here: no system
+  prompt, no history, no tools, no memory. We look at what the model does by itself: split the
+  text into tokens, give each one its sheet of numbers (a “vector”), then produce an answer, token
+  by token. The Input, the Output and the Generation calculate with the reference model, a small
+  fixed model; the Transformation shows measurements made in advance in that same model; “Around
+  the model” uses the workshop's active model, without touching its conversation.
 change_model_text: "Change model in the workshop"
 active_model_text: "Active model"
 no_model_text: "No active model: choose one in the workshop."
@@ -155,9 +154,9 @@ stages:
     tag_text: "Measured in advance · not live"
     link_text: "the last token's sheet is compared with the whole vocabulary"
     source_text: >-
-      Values measured in advance, on {date}, in {modele}, the reference model (file {fichier}), on
-      three fixed sentences. Nothing is computed live for them, and the active model changes
-      nothing to it.
+      Values measured in advance, on {date}, in {modele}, the reference model, small and fixed
+      (file {fichier}), on three fixed sentences. Nothing is computed live for them, and the
+      active model changes nothing to it.
     other_text_text: >-
       The text of step 1 is different: this step keeps its own sentences, the only ones measured in
       advance.
@@ -230,8 +229,16 @@ stages:
     mine:
       tag_text: "Computed on this PC · reference model"
       source_text: >-
-        Values computed on this PC, at {heure}, in {modele}, the reference model (file {fichier}), on
-        your text.
+        Values computed on this PC, at {heure}, in {modele}, the reference model, small and
+        fixed (file {fichier}), on your text.
+      # S24 : un modèle plus grand, nommé.
+      tag_model_text: "Computed on this PC · {modele}"
+      source_model_text: "Values computed on this PC, at {heure}, in {modele} (file {fichier}), on your text."
+      models_label_text: "Model that reads your text"
+      model_text: "Model: {modele}"
+      running_model_text: "{modele} is reading your text, layer after layer…"
+      loading_model_text: "HarnessLab is checking and loading {modele}: about ten seconds, more if the disk is slow. The reading follows."
+      back_text: "Back to {defaut}: {modele} cannot read your text. {raison}"
       try_text: "Try with my text"
       mine_text: "My text"
       checking_text: "Checking the engine…"
@@ -268,8 +275,9 @@ stages:
           To write what comes next, the model reads only the last sheet, the one of {dernier}. At
           the start, it says nothing about {pays}: there is no way to find the right city.
         read_text: >-
-          Reading the sheet means comparing it with a reference list: a series of numbers for each
-          token the model knows. The better a token matches, the more likely it is to be written.
+          Reading the sheet means comparing it with a reference list, separate from the
+          sheets of the sentence: one entry for each token the model knows. The better a
+          token matches, the more likely it is to be written.
         need_text: >-
           So {pays} has to reach this sheet. That is the work of the {couches} layers. Each one
           makes two moves: look at the words before, then compute from its own sheet.
@@ -277,9 +285,10 @@ stages:
         name_text: "Look"
         title_text: "First move: look at the other words"
         text_text: >-
-          This is layer {couche}. The sheet of {dernier} fetches information from the sheets of the
-          words before it. The thicker the line, the more it takes. Here, the thickest comes from
-          {cible}: {p} of the look, leaving out the very first token.
+          This is layer {couche}. The sheet of {dernier} takes information from the
+          earlier sheets (thick line: it takes more). The largest share goes to the very
+          first token, as often: that says little about the sentence. Among the rest,
+          {cible} comes first, with {p}.
         added_text: "What it took"
         addition_text: >-
           Just look at the addition: nothing is replaced, the layer adds numbers to the sheet.
@@ -289,10 +298,13 @@ stages:
           Before this move, {avant} was in the lead, at {p_avant}. After it, {apres} is, at
           {p_apres}.
         note_text: >-
-          For the curious: the layer looks in {tetes} ways at once, the line shows their average.
-          The very first token alone receives {p} of the look, a common effect that says nothing
-          about the sentence: it is left out, in the drawing and in the percentages. The look of
-          {dernier} at itself counts, but is not drawn.
+          For the curious: the layer looks in {tetes} ways at once, the line gives their
+          average. The very first token receives {p} of the whole look. It is not drawn:
+          the percentages share the rest, which also counts the look of {dernier} at
+          itself.
+        trial_text: >-
+          These readings are trials along the way, made for us: the model itself only
+          reads at the end.
       compute:
         name_text: "Compute"
         title_text: "Second move: compute, alone"
@@ -310,10 +322,13 @@ stages:
           stays there after the computation, at {p_apres}.
         try_text: "Choose {autre} to see this second move change the answer."
         not_final_text: >-
-          This is not the final answer yet: the sheet keeps changing up to layer {couches}, and
-          {reponse} ends at {p}.
+          This is not the final answer yet: the sheet changes up to layer {couches}, and
+          {reponse} ends at {p}, still first.
         learned_text: >-
           Nobody wrote this answer in the program: it comes from settings found during training.
+        not_final_behind_text: >-
+          This is not the final answer yet: at layer {couches}, {reponse} ends at {p}, and
+          {tete} comes first, at {p_tete}.
       layers:
         name_text: "{couches} times"
         title_text: "The same sheet, completed {couches} times"
@@ -385,7 +400,8 @@ stages:
         start_text: "Start"
         start_effect_text: "The sheet of {dernier} as training set it, before any layer."
         look_text: "Layer {couche} of {couches}: look"
-        look_effect_text: "The thickest line comes from {cible}: {p} of the look."
+        look_effect_text: >-
+          The first token takes the most. Thickest line: {cible}, {p} of the rest.
         decisive_text: >-
           This is the layer of the test: if {pays} is hidden here, {reponse} ends at {p_cache}
           instead of {p}.
@@ -402,6 +418,10 @@ stages:
           down a lot.
         groups:
           city_text: "A word for “city”"
+        look_effect_other_text: >-
+          Leaving out the very first token, the thickest line comes from {cible}: {p}.
+        end_drop_text: >-
+          The last computation brought {reponse} back from {avant} to {apres}.
     more:
       summary_text: "Going further: “attention” and “Transformer”"
       new_tab_text: "opens in a new tab"
@@ -445,13 +465,14 @@ stages:
               url: "https://arxiv.org/abs/2102.03334"
   output:
     title_text: "Output"
-    subtitle_text: "from the vector to the next token"
+    subtitle_text: >-
+      from the sheet (a “vector”) to the next token
     tag_text: "Real · reference model: {modele}"
     steps:
       logits:
         title_text: "Logits."
         text_text: >-
-          The last token's vector is compared with each token of the vocabulary: one score
+          The last token's sheet is compared with each token of the vocabulary: one score
           each (the logits), turned into a probability. The model has chosen nothing yet.
       draw:
         title_text: "Draw."
@@ -671,7 +692,8 @@ loading:
 
 reasoning:
   button_text: "Compare without and with thinking"
-  same_text: "The button sends the text of part B to the active model, twice, with the same drawing settings. Only the thinking and the room reserved for the output change. Above temperature 0, the chance of the draw also plays a part. Some providers refuse these settings while the model reasons: each column says what was sent."
+  same_text: "The button sends the text of part B to the active model, twice, with the same drawing settings. Only the thinking and the room reserved for the output change. Above temperature 0, the chance of the draw also plays a part."
+  refused_text: "Some providers refuse these settings while the model reasons: each column says what was sent."
   without_text: "Without thinking"
   with_text: "With thinking"
   question_text: "Question asked to {modele}: {question}"

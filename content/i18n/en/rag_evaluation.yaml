@@ -67,9 +67,9 @@ texts:
   provenance_constructed_text: Case constructed for the demonstration (not played yet with {local} and
     {cloud})
   provenance_recorded_text: Recorded on {date} with {local} and {cloud}
-  translated_text: Justifications translated from the recording ({lang})
+  translated_text: Justifications translated from the shipped set ({lang})
   session_source_text: Run of this session
-  recorded_source_text: Recorded set
+  recorded_source_text: Shipped set
   question_col_text: Question
   architecture_col_text: Architecture
   roles:
@@ -132,7 +132,7 @@ texts:
       no_text: The answer makes something up instead of declining.
   summary:
     question_title_text: Question asked
-    question_recorded_text: Question from the recorded set (no run from this session yet)
+    question_recorded_text: Question from the shipped set (no run from this session yet)
     question_free_text: 'free question, outside the set: the bars are about the questions of the set'
     none_text: No question to show.
   terms:
@@ -160,7 +160,7 @@ texts:
     no_generator_text: 'No run of this session to judge: the panel applies to the generating model.'
     local_title_text: Local judge
     cloud_title_text: Cloud judge
-    no_local_text: 'No admissible local judge on this machine: only the recorded cases are shown.'
+    no_local_text: 'No admissible local judge on this machine: only the shipped cases are shown.'
     cloud_choose_text: Choose the cloud judge
     no_cloud_text: No cloud model declared.
     rejected_text: 'set aside: {reason}'
@@ -169,7 +169,7 @@ texts:
     unknown_judge_text: unknown family, set aside as a precaution
     unknown_generator_text: family of the model judged unknown, set aside as a precaution
     no_grammar_text: no GBNF grammar (Ollama)
-    no_key_text: 'no key: the cases are shown from the recording'
+    no_key_text: 'no key: the shipped cases are still shown'
     cap_text: 'Spending cap reached ({spent} of {cap}): call refused before sending.'
     spend_text: 'Session cloud spend: {spent} of {cap}'
     no_generator_known_text: 'The model that wrote this run is unknown: no way to pick a judge of another
@@ -194,8 +194,9 @@ texts:
     title_text: Four traps of judges
     locked_text: 'This trap gives the verdicts on a question of the exercise: "{question}" Answer it first.'
     locked_button_text: Answer this question
-    hint_text: 'Four shipped cases, replayed from their recording: no model, no network.'
-    badge_text: Recorded case, no call to the model
+    hint_text: 'Four cases shipped with the application: no model, no network.'
+    badge_constructed_text: Case written by hand for the demonstration, no call to the model
+    badge_recorded_text: Recorded case, no call to the model
     failed_text: Trap not found.
     judge_says_text: '{judge}: {verdict}'
     answer_text: Answer judged
@@ -212,7 +213,7 @@ texts:
     ragas_text: 'Faithfulness as Ragas defines it: claims supported by the context / claims = {value}'
     deepeval_text: 'Faithfulness as DeepEval defines it: claims not contradicted by the context / claims
       = {value}'
-    ranking_text: 'Ranking recomputed from the recorded verdicts, the mean of all the judge''s verdicts
+    ranking_text: 'Ranking recomputed from the shipped verdicts, the mean of all the judge''s verdicts
       on the architecture:'
     rank_line_text: '{rank}. {preset} ({value}, n = {n})'
   sheet:

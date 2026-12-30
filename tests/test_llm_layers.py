@@ -13,16 +13,20 @@ import threading
 import time
 from types import SimpleNamespace
 
+import httpx
+import psutil
 import pytest
 from fake_engine import FakeEngine
 from test_llm_lab import _web
 from test_llm_witness import ORIGIN, _of, _run
+from test_model_switch import _record_probe, _switch
 
 from harness_lab import config
 from harness_lab.models import layer_probe, layer_reader
 from harness_lab.models.engine import LlamaCppEngine, Sampling
-from harness_lab.models.load_registry import LLM_LAYERS, LLM_WITNESS
-from harness_lab.session import llm_layers
+from harness_lab.models.gguf_meta import GGUFError
+from harness_lab.models.load_registry import LLM_LAYERS, LLM_WITNESS, ModelChoice
+from harness_lab.session import llm_layers, llm_witness
 from harness_lab.session.app_session import AppSession, SendRefused
 from harness_lab.trace.catalog import LlmLayersEndedPayload
 from harness_lab.trace.journal import get_journal
@@ -36,7 +40,14 @@ SAMPLING = Sampling(0.2, 5, 0.9, 0.05)
 class Lab:
     """A session at rest, without an active model, whose witness is `layer_probe.gguf`."""
 
-    def __init__(self, engine=None, *, budget_mb: int = 4000, file: bool = True) -> None:  # noqa: ANN001
+    def __init__(
+        self,
+        engine=None,  # noqa: ANN001
+        *,
+        budget_mb: int = 4000,
+        file: bool = True,
+        larger: dict[str, tuple[int, int]] | None = None,
+    ) -> None:
         cfg = config.load_config()
         cfg.values["memory"] = {
             "budget_mode": "fixed", "budget_mb": budget_mb, "load_margin_mb": 0,
@@ -46,6 +57,20 @@ class Lab:
         declared["files"] = [
             declared["files"][0] | {"size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
         ]
+        # S24: the larger models, the same file under other names, by id: (cost_mb, share_mb).
+        cfg.values["llm_lab"]["layer_models"] = [
+            {
+                "id": id_, "label_text": f"{id_} (e2e)", "license": "Apache-2.0",
+                "load_path": f"llm_lab/{id_}.gguf", "cost_mb": cost, "share_mb": share,
+                "files": [declared["files"][0] | {"path": f"llm_lab/{id_}.gguf"}],
+            }
+            for id_, (cost, share) in (larger or {}).items()
+        ]  # fmt: skip
+        self.larger = {id_: config.models_dir() / f"llm_lab/{id_}.gguf" for id_ in larger or {}}
+        for path in self.larger.values():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(layer_probe.MODEL, path)
+        self.options: list[tuple[str, dict]] = []
         self.path = config.models_dir() / NAME
         self.path.parent.mkdir(parents=True, exist_ok=True)
         if file:
@@ -53,15 +78,19 @@ class Lab:
         self.rss_mb = 200
         self.opened = 0
 
-        def factory(path: str, n_ctx: int):  # noqa: ANN202
+        def factory(path: str, n_ctx: int, **options):  # noqa: ANN003, ANN202
             self.opened += 1
-            return engine(path) if engine is not None else LlamaCppEngine(path, n_ctx=256)
+            self.options.append((os.path.basename(path), options))
+            return engine(path) if engine is not None else LlamaCppEngine(path, 256, **options)
 
         self.session = AppSession(cfg, engine_factory=factory, rss_fn=lambda: self.rss_mb * MIB)
         self.session.boot(None).result()
 
-    def read(self, text: str) -> dict:
-        events = _run(self.session, lambda: self.session.llm_layers(text))
+    def shown(self, id_: str) -> dict:
+        return next(m for m in self.session.lab_state()["layer_models"] if m["id"] == id_)
+
+    def read(self, text: str, model: str | None = None) -> dict:
+        events = _run(self.session, lambda: self.session.llm_layers(text, model))
         (ended,) = _of(events, "llm_layers_ended")
         self.errors = _of(events, "harness_error")
         return ended
@@ -92,6 +121,14 @@ def passed(monkeypatch):
 
 def _child(monkeypatch, code: str) -> None:  # noqa: ANN001
     monkeypatch.setattr(llm_layers, "probe_argv", lambda path: [sys.executable, "-c", code])
+
+
+def _until(reached) -> None:  # noqa: ANN001
+    """Waits for a state; the minute only ends a test that would never reach it."""
+    deadline = time.monotonic() + 60
+    while not reached():
+        assert time.monotonic() < deadline
+        time.sleep(0.02)
 
 
 # ---------- the pure part ----------
@@ -166,6 +203,7 @@ def test_a_text_is_read_from_the_route_with_the_real_check(make):
     assert ended.pop("duration_ms") >= 0
     assert ended == {
         "request_id": answer.json()["request_id"],
+        "model": "granite-4.0-350m-q8_0",
         "status": "completed",
         "token_count": 5,
         "message_text": "Texte lu : 5 sur 64 tokens au plus.",
@@ -208,7 +246,8 @@ def test_the_output_is_the_step_s_and_its_candidates_are_kept(make, passed):
 
 def test_the_event_has_no_field_for_the_text():
     assert set(LlmLayersEndedPayload.model_fields) == {
-        "request_id", "status", "duration_ms", "token_count", "message_text", "figures_text",
+        "request_id", "model", "status", "duration_ms", "token_count", "message_text",
+        "figures_text",
     }  # fmt: skip
 
 
@@ -337,29 +376,26 @@ def test_a_stop_keeps_the_last_reading_and_the_next_one_works(make, passed):
 
 
 def test_a_stop_ends_the_child_too(make, monkeypatch, tmp_path):
-    beats = tmp_path / "beats"
+    born = tmp_path / "pid"
     _child(
         monkeypatch,
-        "import time\nfor _ in range(600):\n"
-        f"    open({str(beats)!r}, 'a').write('x'); time.sleep(0.1)",
+        "import os, time\n"
+        f"with open({str(born)!r}, 'w') as f: f.write(f'{{os.getpid()}}\\n')\n"
+        "time.sleep(600)",
     )
+    monkeypatch.setattr(llm_layers, "CHECK_TIMEOUT_S", 600.0)
+    children: list[psutil.Process] = []
     lab = make()
 
     def stopped() -> None:
         lab.session.llm_layers("abcd")
-        deadline = time.monotonic() + 15
-        while not beats.exists() and time.monotonic() < deadline:
-            time.sleep(0.05)
+        _until(lambda: born.exists() and born.read_text().endswith("\n"))
+        children.append(psutil.Process(int(born.read_text())))
         lab.session.stop()
 
-    started = time.monotonic()
     events = _run(lab.session, stopped)
     assert _of(events, "llm_layers_ended")[0]["status"] == "cancelled"
-    assert time.monotonic() - started < 30
-    count = beats.stat().st_size
-    assert count > 0
-    time.sleep(0.5)
-    assert beats.stat().st_size == count  # no longer running
+    _until(lambda: not children[0].is_running())
     assert lab.opened == 0
 
 
@@ -369,6 +405,25 @@ def test_the_reset_forgets_the_reading(make, passed):
     lab.session.reset()
     lab.session.join()
     assert lab.session.llm_layers_text() is None
+
+
+def test_the_reading_is_forgotten_before_the_reset_is_said(make, passed):
+    """Z7: a page asks again as soon as it gets `harness_reset`."""
+    lab = make()
+    lab.read("abc")
+    seen: list[object] = []
+
+    def said(envelope) -> None:  # noqa: ANN001
+        if envelope.kind == "harness_reset":
+            seen.append(lab.session.llm_layers_text())
+
+    get_journal().subscribe(said)
+    try:
+        lab.session.reset()
+    finally:
+        get_journal().unsubscribe(said)
+
+    assert seen == [None]
 
 
 def test_a_witness_released_between_two_readings_is_loaded_again(make, passed):
@@ -435,20 +490,41 @@ def test_a_check_too_long_is_asked_again(make, monkeypatch):
     assert _reason(lab) is None
 
 
-def test_the_requests_that_waited_for_a_check_too_long_get_its_answer(make, monkeypatch, tmp_path):
-    log = tmp_path / "children"
-    _child(monkeypatch, f"import time; open({str(log)!r}, 'a').write('x'); time.sleep(60)")
-    monkeypatch.setattr(llm_layers, "CHECK_TIMEOUT_S", 3.0)
+def test_the_requests_that_waited_for_a_check_too_long_get_its_answer(make, monkeypatch):
+    children: list[str] = []
+
+    def argv(path: str) -> list[str]:
+        children.append(path)
+        return [sys.executable, "-c", "import time; time.sleep(600)"]
+
+    monkeypatch.setattr(llm_layers, "probe_argv", argv)
+    monkeypatch.setattr(llm_layers, "CHECK_TIMEOUT_S", 1.0)
     lab = make()
+    turn, waiting = threading.Lock(), set()
+
+    class Turn:
+        """The check's own lock, which says who waits for it."""
+
+        def acquire(self, timeout: float) -> bool:
+            waiting.add(threading.get_ident())
+            return turn.acquire(timeout=timeout)
+
+        def release(self) -> None:
+            turn.release()
+
+    lab.session._layers._checking = Turn()
+    turn.acquire()
     answers: list[str] = []
     ask = lambda: answers.append(str(lab.session.llm_layers_check()["reason_text"]))  # noqa: E731
     threads = [threading.Thread(target=ask) for _ in range(3)]
     for thread in threads:
         thread.start()
+    _until(lambda: len(waiting) == 3)
+    turn.release()
     for thread in threads:
         thread.join()
-    assert len(answers) == 3 and all("plus de 3 s" in answer for answer in answers)
-    assert log.read_text() == "x"
+    assert len(answers) == 3 and all("plus de 1 s" in answer for answer in answers)
+    assert len(children) == 1
 
 
 def test_a_file_that_could_not_be_read_is_tried_again(make, monkeypatch):
@@ -553,7 +629,319 @@ def test_a_file_replaced_under_the_engine_is_not_read(make, passed):
     assert lab.read("abcd")["status"] == "completed"
 
 
+@pytest.mark.parametrize("error", [PermissionError("locked"), GGUFError("cut")])
+def test_a_file_that_closes_after_the_check_is_unreadable_then_read_again(
+    make, passed, monkeypatch, error
+):
+    """Locked or cut between the check and the reading: said, and never kept."""
+    lab = make()
+
+    def refuse(path, *args, **kw):  # noqa: ANN001, ANN002, ANN003, ANN202
+        raise error
+
+    with monkeypatch.context() as patch:
+        patch.setattr(layer_reader, "read_metadata", refuse)
+        ended = lab.read("abc")
+    assert ended["status"] == "error" and ended["message_text"] == (
+        "Lecture des couches indisponible : le fichier du modèle témoin n'a pas pu être lu "
+        f"({type(error).__name__}). Un autre programme l'utilise peut-être, ou il est incomplet : "
+        f"rouvrez ce pas pour réessayer. {KEPT}"
+    )
+    assert _reason(lab) is None
+    assert lab.read("abc")["status"] == "completed"
+
+
+# ---------- S24: the larger models ----------
+
+BOTH = {"moyen": (1400, 1100), "grand": (2700, 2200)}
+
+
+def test_a_larger_model_reads_the_text_and_says_so(make):
+    lab = make(larger=BOTH, file=False)  # without the witness too, the real check in its child
+    client = _web(lab.session)
+    path = "/api/llm_lab/transformation/check?model=moyen"
+    assert client.get(path).json()["available"] is True
+    mark = get_journal().last_seq()
+    body = {"text": "abcde", "model": "moyen"}
+    answer = client.post("/api/intentions/llm_layers", json=body, headers=ORIGIN)
+    assert answer.status_code == 200, answer.text
+    lab.session.join()
+    (ended,) = _of(get_journal().events_since(mark), "llm_layers_ended")
+    assert (ended["status"], ended["model"]) == ("completed", "moyen")
+    document = lab.session.llm_layers_text()
+    assert (document["model"]["id"], document["model"]["name"]) == ("moyen", "moyen (e2e)")
+    assert (document["file"], document["model"]["layers"]) == ("moyen.gguf", 3)
+    assert document["sha256"] == hashlib.sha256(layer_probe.MODEL.read_bytes()).hexdigest()
+    assert (lab.shown("moyen")["state"], lab.shown("grand")["state"]) == ("loaded", "ready")
+    assert lab.session.lab_state()["witness"]["state"] == "absent"
+    # Another model chosen, refused before it reads: the reading keeps the name of its own.
+    lab.larger["grand"].unlink()
+    with pytest.raises(SendRefused):
+        lab.session.llm_layers("abc", "grand")
+    assert lab.session.llm_layers_text()["model"]["id"] == "moyen"
+
+
+def test_only_the_larger_models_are_read_without_being_mapped(make, passed):
+    lab = make(larger=BOTH)
+    lab.read("abc")
+    lab.read("abc", "grand")
+    assert lab.options == [(NAME, {}), ("grand.gguf", {"use_mmap": False})]
+
+
+def test_an_unknown_model_is_a_422_and_loads_nothing(make, passed):
+    lab = make(larger=BOTH)
+    client = _web(lab.session)
+    body = {"text": "zqxsentinelle", "model": "autre"}
+    for answer in (
+        client.post("/api/intentions/llm_layers", json=body, headers=ORIGIN),
+        client.get("/api/llm_lab/transformation/check?model=autre"),
+    ):
+        assert answer.status_code == 422
+        assert answer.json()["detail"] == "Modèle inconnu de l'Atelier LLM."
+    with pytest.raises(KeyError):
+        lab.session.download_model("llm_layers:autre")
+    assert lab.opened == 0 and lab.session.state == "idle"
+
+
+@pytest.mark.parametrize(("budget_mb", "missing"), [(2900, None), (2899, "1"), (1600, "1 300")])
+def test_the_missing_memory_is_said_to_the_megabyte_before_any_download(
+    make, passed, budget_mb, missing
+):
+    """200 Mo of HarnessLab and 2 700 for the large model; the medium one fits from 1 600."""
+    lab = make(larger=BOTH, budget_mb=budget_mb)
+    lab.larger["grand"].unlink()
+    shown = lab.shown("grand")
+    assert lab.shown("moyen")["state"] == "ready"
+    assert lab.session.lab_state()["witness"]["state"] == "ready"
+    if missing is None:
+        assert shown["state"] == "absent" and shown["download"]["target"] == "llm_layers:grand"
+        assert "Apache-2.0" in shown["download"]["label_text"]
+        assert "note_text" not in shown["download"]  # never a chat model
+        return
+    assert (shown["state"], shown["download"]) == ("refused", None)
+    said = str(shown["reason_text"]).replace("\u202f", " ").replace("\u00a0", " ")
+    assert said == (
+        f"grand (e2e) ne tient pas dans la mémoire prévue pour HarnessLab : il manque {missing} "
+        "Mo. Désactivez une brique ou relevez [memory] budget_mb dans settings.json."
+    )
+
+
+def test_a_part_of_a_megabyte_lacking_is_one_megabyte(make, passed):
+    lab = make(larger=BOTH, budget_mb=2900)
+    lab.session._load_registry._rss = lambda: 200 * MIB + 1
+    assert "il manque 1 Mo" in lab.shown("grand")["reason_text"]
+
+
+def test_memory_taken_between_the_state_and_the_click_is_said_in_figures(make, passed):
+    lab = make(larger=BOTH, budget_mb=2900)
+    assert lab.shown("grand")["state"] == "ready"
+
+    def ask() -> None:
+        gate = _blocked(lab.session)
+        lab.session.llm_layers("abc", "grand")
+        lab.rss_mb = 210
+        gate.set()
+
+    (ended,) = _of(_run(lab.session, ask), "llm_layers_ended")
+    assert ended["status"] == "error" and "il manque 10 Mo" in ended["message_text"]
+    assert lab.opened == 0 and lab.session.state == "idle"
+    assert lab.session._load_registry.granted("llm_lab.layer_model.grand") is None
+
+
+def test_a_failure_of_one_model_leaves_the_others(make, passed, monkeypatch):
+    lab = make(larger=BOTH)
+    code = """print('{"ok": false, "code": "architecture", "detail": "llama"}')"""
+    _child(monkeypatch, code)
+    said = lab.session.llm_layers_check("grand")["reason_text"]
+    assert str(said) == (
+        "Lecture des couches indisponible : cette page ne sait pas lire un modèle d'architecture "
+        f"llama. {KEPT}"
+    )
+    _child(monkeypatch, "print('{\"ok\": true}')")
+    shown = lab.shown("grand")
+    assert (shown["state"], str(shown["reason_text"])) == ("refused", str(said))
+    assert lab.opened == 0
+    with pytest.raises(SendRefused):
+        lab.session.llm_layers("abc", "grand")
+    assert lab.shown("moyen")["state"] == "ready"
+    assert lab.read("abc", "moyen")["status"] == "completed"
+    assert lab.read("abc")["status"] == "completed"
+
+
+def test_a_larger_file_that_cannot_be_read_is_named_and_tried_again(make, monkeypatch):
+    lab = make(larger=BOTH)
+    _child(monkeypatch, """print('{"ok": false, "code": "unreadable", "detail": "OSError"}')""")
+    said = str(lab.session.llm_layers_check("moyen")["reason_text"])
+    assert "le fichier de moyen (e2e) n'a pas pu être lu (OSError)" in said
+    assert "témoin" not in said and lab.shown("moyen")["state"] == "ready"
+    _child(monkeypatch, "print('{\"ok\": true}')")
+    assert lab.session.llm_layers_check("moyen")["available"] is True
+
+
+def test_a_damaged_larger_file_is_never_loaded(make, passed):
+    lab = make(larger=BOTH)
+    data = bytearray(lab.larger["moyen"].read_bytes())
+    data[-1] ^= 1
+    lab.larger["moyen"].write_bytes(data)
+    ended = lab.read("abc", "moyen")
+    assert ended["status"] == "error" and ended["message_text"] == (
+        "Le fichier de moyen (e2e) est abîmé ou n'est pas celui attendu (sha256 différent) : "
+        "supprimez models/llm_lab/moyen.gguf, puis téléchargez-le de nouveau."
+    )
+    assert lab.opened == 0 and lab.shown("moyen")["state"] == "refused"
+    lab.larger["moyen"].unlink()
+    assert lab.shown("moyen")["state"] == "absent"
+
+
+@pytest.mark.parametrize("when", ["sha256", "load"])
+def test_a_stop_during_a_long_load_is_heard_and_nothing_is_an_error(
+    make, passed, monkeypatch, when
+):
+    """« Arrêter » pressed while the file is checked, or while the model loads: what was begun
+    ends, then the reading stops."""
+    lab = make(larger=BOTH)
+    stop = lambda: lab.session.stop()  # noqa: E731
+    if when == "sha256":
+        real = llm_witness.file_sha256
+        monkeypatch.setattr(llm_witness, "file_sha256", lambda p: (stop(), real(p))[1])
+    else:
+        real_factory = lab.session._engine_factory
+        lab.session._engine_factory = lambda *a, **kw: (stop(), real_factory(*a, **kw))[1]
+    ended = lab.read("abc", "grand")
+    assert (ended["status"], ended["message_text"]) == ("cancelled", "Lecture arrêtée.")
+    assert lab.errors == [] and lab.session.state == "idle"
+    assert lab.opened == (0 if when == "sha256" else 1)
+    assert lab.shown("grand")["state"] == ("ready" if when == "sha256" else "loaded")
+    monkeypatch.undo()
+
+
+def test_every_model_of_the_workshop_is_closed_with_the_session(make, passed):
+    lab = make(larger=BOTH, budget_mb=9000)
+    for model in (None, "moyen", "grand"):
+        assert lab.read("abc", model)["status"] == "completed"
+    models = [lab.session._witness, *lab.session._layer_models.values()]
+    assert all(m.loaded for m in models)
+    lab.session.close()
+    assert not any(m.loaded for m in models)
+    assert not lab.session._load_registry.has_releasable
+
+
+def test_the_active_model_can_change_after_a_large_reading(make, passed, tmp_path):
+    """The large model read first, then the active model loaded beside it: its base held the
+    large one's share. Once that one left, a switch that fits must not be refused."""
+    engines: set[str] = set()
+
+    class Weighed(FakeEngine):
+        def close(self) -> None:
+            engines.discard(self.name)
+
+    lab = make(larger=BOTH, budget_mb=4000)
+    real_factory = lab.session._engine_factory
+
+    def factory(path: str, **options):  # noqa: ANN003, ANN202
+        name = os.path.basename(path)
+        if name in ("A.gguf", "B.gguf"):
+            engine = Weighed()
+            engine.name = name
+            engines.add(name)
+            return engine
+        return real_factory(path, **options)
+
+    lab.session._engine_factory = factory
+    large = lab.session._layer_models["grand"]
+    weigh = {"A.gguf": 300, "B.gguf": 3700}
+    lab.session._load_registry._rss = lambda: (
+        (200 + sum(weigh[n] for n in engines) + (2200 if large.loaded else 0)) * MIB
+    )
+    for name, cost in weigh.items():
+        (tmp_path / name).write_bytes(b"x")
+        _record_probe(str(tmp_path / name), rss_bytes=cost * MIB, kv_bytes_per_token=0)
+    assert lab.read("abc", "grand")["status"] == "completed"
+    _switch(lab.session, ModelChoice("file", str(tmp_path / "A.gguf")))
+    assert large.loaded and engines == {"A.gguf"}  # beside it: 200 + 2 200 + 300
+    assert large.release() is True
+    _, status = _switch(lab.session, ModelChoice("file", str(tmp_path / "B.gguf")))
+    assert status == "ok" and engines == {"B.gguf"}  # 200 + 3 700 within 4 000
+
+
+def test_the_chosen_model_is_downloaded_once_asked_without_a_token(make):
+    asked: list[httpx.Request] = []
+
+    def hub(request: httpx.Request) -> httpx.Response:
+        asked.append(request)
+        return httpx.Response(200, content=layer_probe.MODEL.read_bytes())
+
+    lab = make(larger=BOTH)
+    lab.session._download_transport = httpx.MockTransport(hub)
+    lab.larger["grand"].unlink()
+    assert lab.shown("grand")["state"] == "absent" and asked == []
+    said = lab.session.download_model("llm_layers:grand")
+    assert str(said).startswith("Téléchargement du modèle grand (e2e) :")
+    for thread in threading.enumerate():
+        if thread.name == "harness-lab-download":
+            thread.join(10)
+    assert lab.larger["grand"].read_bytes() == layer_probe.MODEL.read_bytes()
+    assert lab.shown("grand")["state"] == "ready"
+    assert len(asked) == 1 and "authorization" not in asked[0].headers
+
+
+def test_a_failed_download_is_told_under_the_model_s_own_target(make):
+    """The page puts the failure on the model's line by the event's context and step."""
+    lab = make(larger=BOTH)
+    lab.session._download_transport = httpx.MockTransport(lambda _: httpx.Response(503))
+    lab.larger["grand"].unlink()
+    seq = get_journal().last_seq()
+    lab.session.download_model("llm_layers:grand")
+    _until(lambda: lab.session.state == "idle")
+    (error,) = [e for e in get_journal().events_since(seq) if e.kind == "harness_error"]
+    assert (error.context_id, error.step_id) == ("llm", "llm_layers:grand")
+    assert "grand (e2e)" in error.payload["message_text"] and "503" in error.payload["cause"]
+    assert lab.shown("grand")["state"] == "absent" and not lab.larger["grand"].exists()
+
+
 # ---------- the real file ----------
+
+
+REAL = [
+    ("granite-4.0-1b-q4_k_m", "granite-4.0-1b-Q4_K_M.gguf"),
+    ("granite-4.2-3b-q4_k_m", "granite-4.2-3b-Q4_K_M.gguf"),
+]
+
+
+@pytest.mark.model
+@pytest.mark.parametrize(("id_", "name"), REAL)
+def test_a_real_larger_model_names_the_capitals_within_its_cost(
+    real_models_dir, monkeypatch, id_, name
+):
+    if not (real_models_dir / name).is_file():
+        pytest.skip(f"{name} is not in HARNESS_LAB_TEST_MODELS_DIR")
+    monkeypatch.setattr(config, "models_dir", lambda: real_models_dir)
+    cfg = config.load_config()
+    for entry in cfg.values["llm_lab"]["layer_models"]:  # the test folder is flat
+        entry["load_path"] = os.path.basename(entry["load_path"])
+        entry["files"] = [entry["files"][0] | {"path": entry["load_path"]}]
+    cfg.values["memory"] = {"budget_mode": "fixed", "budget_mb": 8000, "load_margin_mb": 0}
+    session = AppSession(cfg)
+    session.boot(None).result()
+    recorded = json.loads((config.content_dir() / "llm_transformation.json").read_text("utf-8"))
+    try:
+        before = session._load_registry.baseline()
+        assert session.llm_layers_check(id_)["available"] is True
+        for want, city in zip(recorded["phrases"], ("Paris", "Rome", "Madrid"), strict=True):
+            events = _run(session, lambda want=want: session.llm_layers(want["prompt"], id_))
+            (ended,) = _of(events, "llm_layers_ended")
+            assert ended["status"] == "completed", ended["message_text"]
+            document = session.llm_layers_text()
+            (got,) = document["phrases"]
+            assert document["model"]["id"] == id_ and len(got["film"]) == 81
+            assert city.startswith(got["answer"].strip())
+            last = dict(map(tuple, got["layers"][-1]["after_compute"]))
+            assert last[got["answer"]] == pytest.approx(got["answer_output"], abs=0.01)
+        added = (session._load_registry.baseline() - before) / MIB
+        model = session._layer_models[id_].model
+        assert model.share_mb <= added <= model.cost_mb
+    finally:
+        session.close()
 
 
 @pytest.mark.model
