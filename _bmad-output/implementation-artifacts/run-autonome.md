@@ -76,3 +76,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 18:48 · T7 · CI · rouge (test_pictograms : « ✕ » dans rag.html, ubuntu) · 9fb4392b
 - 2026-12-30 18:48 · T7 · review · lancé (Opus), corrige d'abord la CI · 9fb4392b
 - 2026-12-30 18:48 · T9 · CI · verte avant revue · bcfda888
+- 2026-12-30 18:48 · T9 · review · lancé (Opus) · bcfda888
