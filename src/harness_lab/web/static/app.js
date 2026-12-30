@@ -41,7 +41,7 @@ import { caseBadge, sessionStateChanged } from "./agent-eval.js"; // V1.5 story 
 import { permissionParts } from "./permissions.js"; // P5: the permission table of the Hooks card
 import { closeAsk, fillField, focusField, initField, setFieldReady, setFieldText } from "./composer-field.js"; // S35
 import { attachmentLabels, attachmentsToSend, initMcpAttach, messageSent, syncMcpAttach } from "./mcp-attach.js"; // S35
-import { draftsKey, editorOf, editorShown, focusEditor, hasDraft, initBrickEditors } from "./brick-editors.js"; // T3
+import { draftsBack, draftsKey, editorOf, editorShown, focusEditor, forgetDrafts, hasDraft, initBrickEditors } from "./brick-editors.js"; // T3
 
 const PANES = ["bricks", "human", "ctx", "orch", "schema"];
 const PANE_LABELS = section("main.pane_titles");
@@ -412,6 +412,7 @@ function applyEnvelope(envelope) {
         Object.assign(store, store.beforeErase);
         store.beforeErase = null;
       }
+      if (p.kind === "reset") draftsBack(); // T3
       store.compare = null;
       break;
     case "history_compacted":
@@ -464,6 +465,7 @@ function applyEnvelope(envelope) {
       store.logFrom = store.journal.length;
       eventLog.list?.remove();
       Object.assign(eventLog, { groups: [], processed: store.logFrom, rows: [], list: null });
+      forgetDrafts(envelope.ts); // T3: a reload too, for a tab that was on another page
       forgetAnswers(); // H3: the quiz answers go with the session
       if (!isLive(envelope)) break; // an earlier reset: no confirmation in the top bar
       closeAsk(); // S35

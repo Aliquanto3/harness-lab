@@ -8,8 +8,9 @@
 //   being the session's text when the typing began. Drafts live in app.js's `store`
 //   (`promptDraft`, `memoryDrafts` by entry id) and in the tab's `sessionStorage`, since a change
 //   of language reloads the page. They leave by « Enregistrer », « Abandonner », the entry's own
-//   « Supprimer » or « Tout effacer », never by themselves; what the session changed meanwhile
-//   (the guided tour, another tab, « Réinitialiser ») is said, not merged.
+//   « Supprimer », « Tout effacer » or the harness's « Réinitialiser » (whose « Annuler » puts
+//   them back), never by themselves; what the session changed meanwhile (the guided tour,
+//   another tab) is said, not merged.
 // - The learner's texts and the memory's are set as `value` or `textContent`, never as HTML.
 
 import { el } from "./dom.js";
@@ -36,14 +37,18 @@ const promptSaved = () => lines(store.bricks?.system_prompt.text);
 const entries = () => store.memory?.entries ?? [];
 const entryOf = (id) => entries().find((entry) => entry.id === id);
 
+const drafts = () => JSON.stringify({ prompt: store.promptDraft, memory: [...store.memoryDrafts] });
+
 let kept = null; // what the tab's storage holds
+let keptAt = 0; // and since when
 function keepDrafts() {
-  const said = JSON.stringify({ prompt: store.promptDraft, memory: [...store.memoryDrafts] });
+  const said = drafts();
   if (said === kept) return;
   kept = said;
+  keptAt = Date.now();
   try {
-    if (store.promptDraft || store.memoryDrafts.size) sessionStorage.setItem(STORAGE_KEY, said);
-    else sessionStorage.removeItem(STORAGE_KEY);
+    if (!store.promptDraft && !store.memoryDrafts.size) sessionStorage.removeItem(STORAGE_KEY);
+    else sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ ...JSON.parse(said), at: keptAt }));
   } catch {
     // storage unavailable: the drafts last as long as the page
   }
@@ -55,9 +60,34 @@ function readDrafts() {
     const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? "{}");
     if (isDraft(saved.prompt)) store.promptDraft = saved.prompt;
     for (const [id, draft] of saved.memory ?? []) if (isDraft(draft)) store.memoryDrafts.set(id, draft);
+    kept = drafts();
+    keptAt = Number(saved.at) || 0;
   } catch {
     // unreadable: no draft
   }
+}
+
+let forgotten = null; // the drafts the last « Réinitialiser » took away
+/** The harness was reset at `ts`: the drafts typed before it go too, from the tab's storage as
+ * well. A page that loads replays the reset: a draft typed since then stays. */
+export function forgetDrafts(ts) {
+  forgotten = null;
+  if (keptAt > Date.parse(ts)) return;
+  forgotten = { prompt: store.promptDraft, memory: [...store.memoryDrafts] };
+  store.promptDraft = null;
+  store.memoryDrafts.clear();
+  promptNote = promptAlert = memoryAlert = null;
+  confirming = false;
+  keepDrafts();
+}
+
+/** The reset is undone: its drafts are back, unless a newer one took their place. */
+export function draftsBack() {
+  store.promptDraft ??= forgotten?.prompt ?? null;
+  for (const [id, draft] of forgotten?.memory ?? []) {
+    if (!store.memoryDrafts.has(id)) store.memoryDrafts.set(id, draft);
+  }
+  forgotten = null;
 }
 
 // A draft that says what the session now holds is no draft any more.
@@ -144,7 +174,9 @@ function setHelp(node, brick, text) {
 
 let prompt = null; // the editor's nodes
 let promptSaving = false;
-let promptNote = null; // the confirmation of a save, until the next keystroke or the leaving
+// The confirmation of a save, `{ text, of }`, until the next keystroke or the leaving, and as
+// long as the session's text is the one saved.
+let promptNote = null;
 let promptAlert = null;
 
 function buildPrompt() {
@@ -192,7 +224,8 @@ function syncPrompt(brick) {
   setValue(text, draft?.text ?? promptSaved());
   text.readOnly = !brick.available;
   if (draft) draftStatus(status, draft, promptSaved(), promptSaving);
-  else setStatus(status, promptNote ? "is-saved" : "", promptNote ?? "");
+  else if (promptNote?.of === promptSaved()) setStatus(status, "is-saved", promptNote.text);
+  else setStatus(status, "", "");
   setAlert(alert, promptAlert);
   setText(save, t("common.save"));
   setText(discard, t("main.drawer.discard"));
@@ -216,7 +249,7 @@ async function savePrompt(text) {
     else if (store.promptDraft) store.promptDraft.base = lines(saved.text); // typed on meanwhile
     promptAlert = null;
     const note = text === null ? t("main.drawer.default_restored") : t("main.drawer.saved");
-    promptNote = shown === PROMPT ? note : null;
+    promptNote = shown === PROMPT ? { text: note, of: lines(saved.text) } : null;
     if (text === null && saved.undo) {
       offerUndo("default_prompt", () => {
         if (!sent || store.promptDraft) return;
@@ -241,7 +274,7 @@ const lost = new Map(); // entry id -> the nodes of a draft whose entry is gone
 const memorySaving = new Set();
 const removing = new Set(); // entries whose removal was asked here: their draft goes with them
 let confirming = false; // « Tout effacer » waits for its « Oui »
-let memoryAlert = null; // { text, at }: the last refusal, beside its entry or at the foot
+let memoryAlert = null; // { text, at }: the last refusal, beside its entry or « Tout effacer »
 
 function buildMemory() {
   const root = el("section", "brick-editor");
@@ -276,14 +309,16 @@ function buildMemory() {
     confirming = true;
     memoryAlert = null;
     changed();
-    yes.focus();
+    tools.scrollIntoView({ block: "nearest" }); // the question with its buttons
+    yes.focus({ preventScroll: true });
   });
   const actions = el("div", "drawer-actions");
   actions.append(clear);
-  const foot = el("div", "memory-foot");
-  foot.append(alert, confirm, actions);
-  root.append(title, help, count, path, empty, list, gone, foot);
-  return { root, title, help, count, path, empty, list, gone, foot, alert, yes, no, confirm, clear };
+  // Above the entries: at hand however many there are, as the 2.9.0's foot was.
+  const tools = el("div", "memory-tools");
+  tools.append(actions, alert, confirm);
+  root.append(title, help, count, path, tools, empty, list, gone);
+  return { root, title, help, count, path, empty, list, gone, tools, alert, yes, no, confirm, clear };
 }
 
 function buildEntry(id) {
@@ -372,7 +407,7 @@ function dropDraft(id) {
 }
 
 function syncMemory(brick) {
-  const { root, title, help, count, path, empty, list, gone, foot, alert, yes, no, confirm, clear } = memory;
+  const { root, title, help, count, path, empty, list, gone, tools, alert, yes, no, confirm, clear } = memory;
   const held = entries();
   const unreadable = Boolean(store.memory?.error_text);
   if (!held.length) confirming = false;
@@ -418,8 +453,8 @@ function syncMemory(brick) {
   }
   gone.hidden = !without.length;
 
-  const at = items.get(memoryAlert?.at)?.root ?? foot;
-  if (alert.parentElement !== at) at.insertBefore(alert, at === foot ? confirm : null);
+  const at = (!confirming && items.get(memoryAlert?.at)?.root) || tools;
+  if (alert.parentElement !== at) at.insertBefore(alert, at === tools ? confirm : null);
   setAlert(alert, confirming ? t("main.memory.clear_question", { count: held.length }) : memoryAlert?.text);
   setText(yes, t("main.memory.confirm_clear"));
   setText(no, t("common.cancel"));
@@ -433,8 +468,10 @@ function syncMemory(brick) {
 const closeButton = () => document.querySelector("#detail-drawer .detail-drawer-close");
 const focusClose = () => shown === MEMORY && closeButton().focus();
 
+// Every draft goes with « Tout effacer », those whose entry was already gone too.
 async function confirmClear() {
-  if (await editMemory({ op: "clear" }, entries().map((entry) => entry.id))) focusClose();
+  const leaving = new Set([...entries().map((entry) => entry.id), ...store.memoryDrafts.keys()]);
+  if (await editMemory({ op: "clear" }, [...leaving])) focusClose();
   else if (shown === MEMORY) memory.clear.focus();
 }
 
