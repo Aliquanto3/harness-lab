@@ -12768,6 +12768,44 @@ def s_model_menu(r: Run) -> None:
         page.unroute("**/api/diagnostic")
         slow.unlink(missing_ok=True)
 
+    # « Ajouter d'autres modèles… » (the answer simulated: a real search reads the machine's own
+    # folders), then the diagnostic's plain lists when the session could not build its table.
+    def more(body: dict[str, Any]) -> None:
+        group = next(g for g in body["models"]["groups"] if g["hosting"] == "local")
+        group["models"].append(dict(group["models"][0], value="file:/plus.gguf", name="plus.gguf"))
+
+    for status, change, said in (
+        (200, more, "1 modèle ajouté à la liste."),
+        (200, lambda body: None, "Aucun autre modèle trouvé."),
+        (409, lambda body: None, "Refus d'essai."),
+    ):
+        page.route(
+            "**/api/intentions/search_more",
+            lambda route, status=status: route.fulfill(
+                status=status, json={"candidates": [], "detail": "Refus d'essai."}
+            ),
+        )
+        _model_rows(r)
+        _open_model_menu(r)
+        _diagnostic_with(r, change)
+        page.click("#model-menu-search")
+        expect(notice).to_have_text(said, timeout=10_000)
+        r.check(menu.is_visible(), f"« Ajouter d'autres modèles… » : « {said} », menu ouvert")
+        page.unroute("**/api/diagnostic")
+        page.unroute("**/api/intentions/search_more")
+        _close_model_menu(r)
+    _diagnostic_with(r, lambda body: body.pop("models"))
+    _model_rows(r)  # the changed answer received: the next opening is drawn from it
+    plain = _model_rows(r)
+    page.unroute("**/api/diagnostic")
+    r.check(
+        any(x["label"] == b_label and not x["disabled"] for x in plain)
+        and any(x["group"] == "local" for x in plain)
+        and any(x["group"] == "key" for x in plain),
+        "sans le tableau de la session : le menu garde les modèles du diagnostic",
+        str([x["label"] for x in plain])[:300],
+    )
+
     # 5. A turn starts while the menu is open: it closes, blocked, and says why.
     _open_model_menu(r)
     seq = r.ev.mark()
