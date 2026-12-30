@@ -210,6 +210,7 @@ class McpConnection:
         self._ready: asyncio.Future[list[Tool]] | None = None
         self._task: asyncio.Task[None] | None = None
         self._calling = False  # a call is in progress: closing cancels it at once
+        self._closed = False  # set on the loop by `aclose`: a closed one never opens
         self.lists = PrimitiveLists()  # S34: replaced whole, readable from any thread
         self._held = held or (lambda: False)
         self._on_lists = on_lists
@@ -347,21 +348,29 @@ class McpConnection:
         finally:
             if not ready.done():
                 ready.set_exception(error)
-            while not self._queue.empty():  # calls left behind fail at once
-                item = self._queue.get_nowait()
-                if item is not None and not item[3].done():
-                    item[3].set_exception(error)
+            self._fail_queued(error)
+
+    def _fail_queued(self, error: BaseException) -> None:
+        """The calls left behind fail at once."""
+        while not self._queue.empty():
+            item = self._queue.get_nowait()
+            if item is not None and not item[3].done():
+                item[3].set_exception(error)
 
     async def start(self) -> list[Tool]:
         """Connect and list the tools, within `connect_timeout`. Raises on failure."""
+        if self._closed:  # closed before this first step: nothing is launched
+            raise ConnectionError("connexion fermée")
         ready = self._ready = self.loop.create_future()
         self._task = asyncio.create_task(self._run(ready))
 
         def ended(_: asyncio.Task[None]) -> None:
             """Closed before its first step, the task never enters `_run`, whose `finally`
-            settles `ready`: without this, `start` would wait its whole delay for nothing."""
+            settles `ready`: without this, `start` would wait its whole delay for nothing.
+            Nor does it empty the queue: a call already there would wait as long."""
             if not ready.done():
                 ready.set_exception(ConnectionError("connexion fermée"))
+            self._fail_queued(ConnectionError("connexion fermée"))
 
         self._task.add_done_callback(ended)
         try:
@@ -372,7 +381,8 @@ class McpConnection:
 
     async def aclose(self) -> None:
         """Close the connection: a pending connection or call is cancelled, an idle one
-        ends cleanly."""
+        ends cleanly. Before `start`, it will not open."""
+        self._closed = True
         task = self._task
         if task is None or task.done():
             return

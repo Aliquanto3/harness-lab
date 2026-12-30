@@ -304,6 +304,33 @@ def test_a_connection_closed_before_its_task_ran_ends_at_once(loop):
     assert local_servers() == []
 
 
+def test_a_call_queued_before_the_task_ran_fails_when_it_is_closed(loop):
+    server = mcp_servers(config.Config(values={}))["local"]
+    conn = connection.McpConnection(server, loop, connect_timeout=60, call_timeout=60)
+    with held_loop(loop):
+        starting = asyncio.run_coroutine_threadsafe(conn.start(), loop)
+        call = asyncio.run_coroutine_threadsafe(
+            conn._submit("call_tool", ("define_term", {}), conn.idle_scope), loop
+        )
+        conn.close(wait=False)
+
+    with pytest.raises(ConnectionError, match="^connexion fermée$"):  # not left waiting
+        call.result(10)
+    with pytest.raises(ConnectionError, match="^connexion fermée$"):
+        starting.result(10)
+
+
+def test_a_connection_closed_before_start_never_opens(loop):
+    server = mcp_servers(config.Config(values={}))["local"]
+    conn = connection.McpConnection(server, loop, connect_timeout=60, call_timeout=60)
+    conn.close()
+
+    with pytest.raises(ConnectionError, match="^connexion fermée$"):
+        asyncio.run_coroutine_threadsafe(conn.start(), loop).result(10)
+
+    assert conn._task is None and local_servers() == []
+
+
 def test_a_server_switched_off_at_once_does_not_delay_the_turn(loop):
     session = mcp_session(loop, connect_timeout_s=60)
     mark = get_journal().last_seq()

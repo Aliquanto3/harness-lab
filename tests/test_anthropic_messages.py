@@ -964,6 +964,7 @@ def test_the_llm_lab_sends_sampling_only_with_the_reasoning_off():
         session.llm_generate("Bonjour", DEFAULT_SAMPLING, reasoning=True)
         session.join()
         events = get_journal().events_since(mark)
+        assert session.lab_state()["reasoning"]["refuses_sampling"] is True  # Z7
     finally:
         session.close()
     off, on = provider.body(0), provider.body(1)

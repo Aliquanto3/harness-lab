@@ -691,7 +691,8 @@ loading:
 
 reasoning:
   button_text: "Ohne und mit Nachdenken vergleichen"
-  same_text: "Die Schaltfläche schickt den Text aus Teil B zweimal an das aktive Modell, mit denselben Einstellungen für das Ziehen. Nur das Nachdenken und der für die Ausgabe reservierte Platz ändern sich. Über Temperatur 0 spielt auch der Zufall beim Ziehen mit. Manche Anbieter lehnen diese Einstellungen ab, während das Modell nachdenkt: Unter jeder Spalte steht, was gesendet wurde."
+  same_text: "Die Schaltfläche schickt den Text aus Teil B zweimal an das aktive Modell, mit denselben Einstellungen für das Ziehen. Nur das Nachdenken und der für die Ausgabe reservierte Platz ändern sich. Über Temperatur 0 spielt auch der Zufall beim Ziehen mit."
+  refused_text: "Manche Anbieter lehnen diese Einstellungen ab, während das Modell nachdenkt: Unter jeder Spalte steht, was gesendet wurde."
   without_text: "Ohne Nachdenken"
   with_text: "Mit Nachdenken"
   question_text: "Frage an {modele}: {question}"

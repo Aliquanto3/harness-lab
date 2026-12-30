@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-from playwright.sync_api import Page, expect, sync_playwright
+from playwright.sync_api import Page, Route, expect, sync_playwright
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -11226,6 +11226,9 @@ _VISIBLE_TEXTS_JS = """() => {
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     const text = n.data.trim();
+    // Named exception (Z7): /llm's stage 4 writes the text actually given to the witness, a
+    // French sentence in every language, declared `lang="fr"` when the page provides it.
+    if (n.parentElement.matches('#compare-prompt[lang="fr"]')) continue;
     // /llm: the tokens of the one measured text (S5, S9) are data, French in every language
     // (its translation is written under it, and is read here). The film's answer (`is-new`)
     // stays read: it may be a text of the page (« blank »).
@@ -15542,6 +15545,66 @@ def _lab_reasoning_mode(mode: str, why: str) -> Any:
     return patched
 
 
+def _lab_failed_before_start(r: Run) -> None:
+    """Z7: a request that fails before `llm_generation_started` (here refused) leaves no
+    previous answer nor reflection under its error; the next one shows its own."""
+    page = r.page
+    _lab_tab(page, "around")
+    body = page.locator("#reading-body")
+    r.check(body.is_visible(), "partie B : la réponse précédente est affichée")
+    page.route(
+        "**/api/intentions/llm_generate",
+        lambda route: route.fulfill(status=409, json={"detail": "Refus de test."}),
+    )
+    try:
+        page.click("#generate-button")
+        expect(page.locator("#generate-status")).to_have_text("Refus de test.")
+        r.check(
+            body.is_hidden()
+            and page.locator("#reading-answer").is_hidden()
+            and page.locator("#reading-thinking").is_hidden(),
+            "partie B : sous l'erreur, ni réponse ni réflexion de la génération précédente",
+        )
+    finally:
+        page.unroute("**/api/intentions/llm_generate")
+    page.click("#generate-button")
+    expect(page.locator("#generate-status")).to_contain_text("Réponse terminée", timeout=30_000)
+    r.check(body.is_visible(), "partie B : la demande suivante affiche sa réponse")
+    _lab_window_labels_narrow(r)
+    _lab_tab(page, "inside")
+
+
+def _lab_window_labels_narrow(r: Run) -> None:
+    """Z7: at 390 px in projection, the reserve's German label stays inside its box (the
+    label written here, the page restored after)."""
+    page = r.page
+    word = _content("de", "llm_lab.yaml")["window"]["reserve_text"].format(reserve="512")
+    label = page.locator("#window-reserve-label")
+    before = label.text_content()
+    page.set_viewport_size({"width": 390, "height": 844})
+    try:
+        page.evaluate("document.documentElement.classList.add('projection')")
+        over = label.evaluate(
+            """(node, word) => { node.textContent = word;
+              const range = document.createRange(); range.selectNodeContents(node);
+              return Math.round(range.getBoundingClientRect().right
+                - node.parentElement.getBoundingClientRect().right); }""",
+            word,
+        )
+        r.check(over <= 0, "390 px, projection : « Ausgabereserve » ne déborde pas", f"{over} px")
+    finally:
+        label.evaluate("(node, text) => { node.textContent = text; }", before)
+        page.evaluate("document.documentElement.classList.remove('projection')")
+        page.set_viewport_size({"width": 1600, "height": 1000})
+
+
+def _lab_refusing_sampling(route: Route) -> None:
+    """`/api/llm_lab` as for a model that sends no setting while it reasons."""
+    body = route.fetch().json()
+    body["reasoning"] = body["reasoning"] | {"refuses_sampling": True}
+    route.fulfill(json=body)
+
+
 def _lab_compare(r: Run) -> None:
     """S8: part C on the fake llama-server (Qwen3.5's template): one click, the question
     without thinking then with it; stage 4 and part B untouched, nothing in a second tab,
@@ -15662,6 +15725,19 @@ def _lab_compare(r: Run) -> None:
             )
         finally:
             page.unroute("**/api/llm_lab")
+    refused = page.locator("#reasoning-refused")  # Z7
+    r.check(refused.is_hidden(), "raisonnement : pas de phrase sur les refus, modèle local")
+    page.route("**/api/llm_lab", _lab_refusing_sampling)
+    try:
+        page.reload()
+        expect(page.locator("body[data-lab-ready]")).to_be_attached(timeout=10_000)
+        _lab_tab(page, "around")
+        r.check(
+            refused.is_visible() and refused.inner_text().startswith("Certains fournisseurs"),
+            "raisonnement : la phrase sur les refus pour un modèle qui n'envoie aucun réglage",
+        )
+    finally:
+        page.unroute("**/api/llm_lab")
     # Part B's field follows the Entrée again for what comes next.
     page.evaluate("localStorage.removeItem('harness_lab.llm.reading_prompt')")
     page.reload()
@@ -16399,6 +16475,7 @@ def _llm_screen(r: Run) -> None:
 
     _candidates_unavailable(r, "llama-server", "llama-server")
     _distribution_unavailable(r, "llama-server")
+    _lab_failed_before_start(r)
     _lab_compare(r)
 
     _lab_around(r)
@@ -19219,7 +19296,11 @@ def _film_my_text(r: Run) -> None:
 
 
 def _film_larger_models_stream(
-    r: Run, models: dict[str, dict[str, Any]], medium: str, option: Callable[[str], Any]
+    r: Run,
+    models: dict[str, dict[str, Any]],
+    medium: str,
+    option: Callable[[str], Any],
+    read: dict[str, bool],
 ) -> None:
     """S24: what the stream tells the choice: a download that failed, said on its model's line,
     then a reset, which brings the witness back even while a reading is kept."""
@@ -19269,6 +19350,26 @@ def _film_larger_models_stream(
         waiting.append(("harness_reset", {}, {}))
         expect(option("350M")).to_have_attribute("aria-pressed", "true")
         r.check(True, "remise à zéro : le choix revient au 350M")
+        # Z7: with the 350M already chosen, the learner's reading leaves the screen too.
+        kept = page.locator("#transfo-mine")
+        before = read["kept"]
+        read["kept"] = True
+        step_in = page.locator("#transfo-walk button")
+        step_in.nth(3).click()
+        expect(kept).to_have_text("Mon texte")
+        kept.click()
+        tag = page.locator("#transfo-tag")
+        expect(tag).not_to_have_class(re.compile("is-recorded"))
+        read["kept"] = False  # as the session after its reset
+        waiting.append(("harness_reset", {}, {}))
+        expect(tag).to_have_class(re.compile("is-recorded"))
+        r.check(
+            kept.get_attribute("aria-pressed") == "false"
+            and kept.inner_text() == "Essayer avec mon texte",
+            "remise à zéro au 350M, reçue du flux : la lecture du texte de l'apprenant disparaît",
+            f"{kept.inner_text()} {kept.get_attribute('aria-pressed')}",
+        )
+        read["kept"] = before  # the captures that follow show the reading again
     finally:
         page.unroute("**/api/stream")
 
@@ -19459,7 +19560,7 @@ def _film_larger_models(r: Run) -> None:
             problems += [f"{theme} {x}" for x in _contrast_sweep(r, ["#stage-transfo"])]
             r.shot_element(f"s24-{theme}", "#stage-transfo")
         _pick_theme(page, "system")
-        _film_larger_models_stream(r, models, medium, option)
+        _film_larger_models_stream(r, models, medium, option, read)
         for lang in ("fr", "en", "de"):
             page.set_viewport_size({"width": 1366, "height": 768})
             r.goto_app()
