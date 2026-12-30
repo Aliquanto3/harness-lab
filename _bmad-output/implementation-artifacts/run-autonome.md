@@ -39,7 +39,30 @@ Ceux du SPEC, section « Contrats partagés ».
 
 ## Recettes à faire par Anaël
 
-(rempli au fil du run)
+Toutes dans `docs/recette/cahier-recette-lot-s-2026-12-29.html` (45 cas), sur la version 2.9.0. À y ajouter en remarque, si l'occasion se présente : deux onglets ouverts (« Réinitialiser » dans l'un, changement de langue dans l'autre), « Trio létal » ouvert à 1280 × 720, Atelier LLM en allemand à 390 px avec projection.
+
+## Récapitulatif (2026-12-30)
+
+- **Résultat** : 37 stories sur 37 fusionnées, plus 8 lots de correctifs (Z1 à Z8), la 2.8.1 publiée en cours de run et un modèle publié par Anaël sur Hugging Face.
+- **Mesures** (45 fusions, portable Dumas, 5 places) : « dev lancé → fusion » médiane 1 h 44, trois quarts en moins de 2 h 34 ; « PR → fusion » médiane 48 min. S14, S15 et S22 comptent l'attente d'Anaël et la nuit.
+- **Décisions d'Anaël** : S19 option A (deux cartes pour deux conversions) ; 2.8.1 publiée sans attendre ; S24 avec Granite 4.2 3B, sans autre Ministral ; NeuralTrust remplace Prompt Guard sur un poste neuf (mesure de S14) ; publication du modèle allégé.
+
+### Défauts connus, non corrigés
+
+1. NeuralTrust signale des phrases saines : 8 des 201 messages des scénarios livrés (2 fr, 2 en, 4 de), dont celui du scénario SOC en français ; la réponse du modèle est contrôlée aussi. Documenté.
+2. Prompt Guard 2 choisi puis jeton retiré : la ligne affiche « Non installé » et « Built with Llama » ensemble.
+3. Prompt Guard 2 : si ses fichiers sont déjà là, « Installer » accepte un jeton sans interroger Meta (aucun poids téléchargé).
+4. Hook H3 (heure injectée) : le début de contexte préparé est perdu à chaque changement de minute.
+5. Message envoyé pendant le chargement du compresseur : il part sans compression.
+6. Petits écrans : saisie du Harnais haute de 26 px à 390 px ; conversation de 51 px en projection à quatre volets ; conversation masquée quand la carte « Trio létal » est ouverte à 1280 × 720 ; débordement de 7 px de la carte du harnais après un téléchargement raté.
+7. Deux onglets : une exécution lancée dans l'autre onglet pendant un changement de langue peut ne pas s'afficher ; l'autre onglet RAG garde l'ancienne langue.
+8. « Réinitialiser » ne libère pas le grand modèle de la Transformation.
+9. Atelier LLM sans modèle : « Changer de modèle dans l'atelier » reste à côté de « choisissez-en un sur la page Modèles ».
+10. `settings.json` modifié à la main avec des `/` dans `selected_model.ref` : modèle dit inutilisable.
+11. Allemand : « Referenz-Modells » dans les messages de téléchargement, « Referenzmodell » ailleurs.
+12. GIF et vidéo du README : écrans d'avant le lot.
+13. Tests : `test_a_second_tool_ends_the_workshop` instable (cause inconnue) ; la CI n'installe ni Presidio ni les vrais garde-fous ; elle ne joue pas les parcours du navigateur.
+14. Non vérifié : Linux et macOS pour le garde-fou, les trois garde-fous chargés ensemble, le vrai Prompt Guard 2 avec la nouvelle version.
 
 ## Brief
 
