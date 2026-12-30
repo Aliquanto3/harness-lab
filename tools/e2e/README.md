@@ -148,11 +148,10 @@ reranker dans le schéma ; l'étape reste après un rechargement ; décochée, l
 
 ## Changement de modèle (story 17)
 
-Le scénario `model_switch` : sélecteur de la barre haute (modèle actif
-marqué « (actif) » et grisé, dernière entrée « Autre fichier ou clé API… », aucune mention
-« Prochain lancement »), choix noté sans effet tant que « Choisir… » n'est pas cliqué,
-avertissement cloud dans la page (« Annuler » ne change rien, « Utiliser ce modèle » charge),
-chronomètre dans la barre haute et en fin de Vue humain, envoi et sélecteur désactivés avec la
+Le scénario `model_switch` : menu de la barre du bas (T5 : modèle actif marqué « Actif », aucune
+mention « Prochain lancement »), un clic sur un modèle cloud ouvre l'avertissement
+dans la page (« Annuler » ne change rien, « Utiliser ce modèle » charge),
+chronomètre dans la barre haute et en fin de Vue humain, envoi et menu désactivés avec la
 raison, conversation gardée, appel envoyé avec le nouveau modèle, lignes « Modèle : … », rejeu
 joué par le nouveau modèle, « Comparer » avec le modèle de chaque colonne, puis retour au
 premier modèle par « Choisir » sur la page Modèles, issue exacte « harness-lab-fake est actif. », jamais
@@ -164,7 +163,7 @@ premier modèle par « Choisir » sur la page Modèles, issue exacte « harness-
 Le scénario `local_server` : sur la page Modèles, le modèle du faux
 llama-server est listé (« Local », adresse, mémoire, « Choisir ») et celui du faux Ollama est
 incompatible, sans « Choisir » (GGUF introuvable) ; plus de mention « palier 2 ». Dans le
-sélecteur de la barre haute, le modèle servi est choisi puis chargé (« Préparation du modèle
+menu de la barre du bas, le modèle servi est choisi puis chargé (« Préparation du modèle
 servi par llama-server… »), l'indicateur devient « Local · llama-server » (infobulle : processus
 distinct), et le schéma dessine le robot hors du cadre Harnais, dans une boîte
 « llama-server · 127.0.0.1:port » de la zone Poste de travail. Un tour complet avec
@@ -419,30 +418,27 @@ Vérifications ajoutées aux scénarios existants :
 
 ## Sélecteur regroupé et tableau des capacités (story 25)
 
-- `local_server` : le faux Ollama est « 🏠 Local · Ollama · faux-ollama:latest · 0.6B
-  (incompatible) » (sa taille vient de `details`) ; le faux llama-server garde son libellé.
-- `model_catalog`, joué après `local_server` : la deuxième option de `#model-picker` est la
-  légende, désactivée (« où tourne le modèle », « qui le sert »), reprise dans l'infobulle ;
-  groupes « Sur ce poste · Qwen (Alibaba) » (le faux Ollama par sa famille `qwen3`, le faux
-  llama-server par la famille que `capabilities_for` lit dans son gabarit, jamais Llama pour
-  « llama-server »), puis « Réseau · Gemma (Google) » (préréglage Gemma), « Réseau · Gemini
-  (Google) » (préréglage Gemini et `fake_g`),
-  « Réseau · Mistral (Mistral AI) » et « Réseau · gpt-oss (OpenAI) » (préréglages de
-  `harness-lab.toml`, sans clé) et « Réseau · Autres éditeurs » (les trois autres faux modèles
-  cloud) ; lignes des préréglages Gemini (éditeur « Gemini (Google) », raisonnement
-  « activable », prix « 0,30 $ / 2,50 $ ») et Gemma (éditeur « Gemma (Google) », « 26 B »,
-  prix « — » sans `pricing`) ; dans le groupe Qwen, le faux Ollama (0.6B) avant le faux llama-server
-  (taille inconnue) ; chaque modèle commence par « 🏠 Local · » ou « ☁️ RÉSEAU · » (story 5 de la V1.1) ; « Tableau des
-  modèles et de leurs capacités… » puis « Autre fichier ou clé API… » en dernier. « Ouvrir le
-  tableau » mène à `/models` : onglet « 🛠️ Modèles » courant,
+- `model_menu` (T5) : le menu « Changer de modèle… ». Flèches, Début, Fin, filtre et Échap sans
+  aucune demande à la session ; clic sur le modèle actif sans rechargement ; Entrée sur un modèle
+  cloud : avertissement, rien ne part ; une ligne devenue inutilisable ou retirée sous le pointeur
+  (réponse de `/api/diagnostic` retenue puis modifiée) ne bouge pas, et son clic ne charge rien et
+  le dit ; un fichier local (sonde lente) chargé d'un clic, puis « Arrêter » ; un tour en cours
+  ferme et bloque le menu, raison écrite ; menu entier en clair, sombre, projection et 390 px ; clé
+  manquante : page Modèles, focus sur le champ de la clé. Captures `t5-menu-*.jpg`, non commitées.
+- `local_server` : le faux Ollama est marqué « Incompatible », sa raison écrite ; le faux
+  llama-server, une fois actif, « Actif ».
+- `model_catalog`, joué après `local_server` : trois groupes, « Sur ce poste », « Réseau : le texte
+  sort du poste » et « À configurer : clé API manquante » (les modèles sans clé, et eux seuls),
+  chacun dans l'ordre de la session (éditeur, puis taille) ; logos locaux affichés, initiale à
+  défaut ; « Tableau des modèles et de leurs capacités… », « Ajouter d'autres modèles… » et
+  « Autre fichier ou clé API… » en bas. Le premier mène à `/diagnostic` : onglet « 🛠️ Modèles » courant,
   « 🛠️ Modèles » vers `/diagnostic` (mêmes onglets) ; lignes du faux llama-server (Qwen, outils « oui », « activable »,
   « 4 096 tokens »), de R (« toujours »), de `harness-lab-fake` (« jamais », « actif »), du faux
   Ollama (« inconnu », raison « introuvable » visible), « RÉSEAU » sur chaque ligne cloud,
-  étiquette sur le jeton jaune, un en-tête par groupe du sélecteur. Puis R activé depuis le
-  sélecteur : carte Raisonnement verrouillée et ligne « toujours », « actif » ; retour à A :
+  étiquette sur le jeton jaune, un en-tête par groupe d'éditeur. Puis R activé depuis le
+  menu : carte Raisonnement verrouillée et ligne « toujours », « actif » ; retour à A :
   ligne « jamais », carte indisponible « ne déclare pas de raisonnement ». Captures
-  `43-modeles-selecteur.jpg` (la liste affichée en boîte de liste : une liste native ne se
-  capture pas ouverte) et `44-modeles-tableau.jpg` (page entière).
+  `43-modeles-selecteur.jpg` et `44-modeles-tableau.jpg` (page entière).
 - Story 3 du 2026-09-30, dans `model_catalog` : « Taille » cliquée deux fois, ordre décroissant
   dans chaque groupe (octets puis paramètres, inconnues en dernier) et `aria-sort="descending"`
   sur cet en-tête seul ; Entrée sur « Fenêtre », ordre croissant ; le prix sans tri. Filtre

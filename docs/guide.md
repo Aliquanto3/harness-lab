@@ -40,7 +40,7 @@ et **Activité** (compteur des refus et blocages, voir
 
 Le tableau des modèles et de leurs capacités est la page Modèles elle-même (voir
 [Changer de modèle](modeles.md#changer-de-modèle)) : une carte par modèle, locaux puis cloud,
-par éditeur ; l'entrée « Tableau des modèles et de leurs capacités… » du sélecteur de la barre
+par éditeur ; l'entrée « Tableau des modèles et de leurs capacités… » du menu de la barre
 du bas y mène, et
 l'ancienne adresse `/models` y redirige.
 
