@@ -504,3 +504,4 @@ Toutes dans `docs/recette/cahier-recette-lot-s-2026-12-29.html` (45 cas), sur la
 - 2026-12-30 11:30 · Z9 · review · second avis : 5 low acceptés, aucun medium ; fusion à la CI verte · 10b876e8
 - 2026-12-30 11:39 · Z9 · CI · rouge sur 10b876e8 (consigne SOC à 122 mots pour 120), raccourcie · 4a0772fc
 - 2026-12-30 11:56 · Z9 · CI · verte · 4a0772fc
+- 2026-12-30 11:56 · Z9 · fusion · PR #376 MERGED · 20b3c92c
