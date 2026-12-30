@@ -181,3 +181,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 23:13 · T4 · review · passe 1 reprise · 56865ed6
 - 2026-12-30 23:13 · T3 · CI · verte ; second avis repris · 7b44643f
 - 2026-12-30 23:14 · T3 · second-avis · 0 high, 1 medium (portée du test « brouillon », voulue par l'orchestrateur), 5 low ; revue lancée (Opus) · 7b44643f
+- 2026-12-30 23:22 · T4 · review · passe 1 (Opus) : 1 Important corrigé (deux mots introuvables par la recherche) ; correctif de textes testé, pas de passe 2 ; CI attendue · 124f7999
