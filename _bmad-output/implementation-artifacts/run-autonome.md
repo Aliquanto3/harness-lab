@@ -71,3 +71,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 18:43 · T10 · dev · fini, tests ciblés cloud et garde-fous verts, 141 vérifications E2E · d05480f6
 - 2026-12-30 18:43 · T10 · PR · #381 ouverte · d05480f6
 - 2026-12-30 18:43 · T10 · second-avis · lancé (Haiku) · d05480f6
+- 2026-12-30 18:45 · T10 · second-avis · 1 high (le message brut de Google, « retry in 41s », suit le nouveau message), 2 medium, 4 low ; revue dès la fin de la CI · d05480f6
