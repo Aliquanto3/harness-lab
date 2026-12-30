@@ -2408,6 +2408,11 @@ s.llm-transfo-token {
   margin-bottom: var(--spacing-1);
 }
 
+/* T6: at the INPUT, under « Découper en tokens ». */
+.llm-input-field .llm-witness {
+  margin: var(--spacing-2) 0 0;
+}
+
 .llm-witness[hidden],
 .llm-witness [hidden] {
   display: none;

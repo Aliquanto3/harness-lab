@@ -549,7 +549,7 @@ tokenization:
   ready_text: "{tokens}. Schritt 2 ist bereit."
   ready_link_text: "Hinunter zur Transformation"
   loading_witness_text: "Das Referenzmodell wird geladen, dann wird zerlegt…"
-  witness_missing_text: "Zerlegung nicht möglich: Das Referenzmodell kann nicht rechnen. Der Grund steht bei Schritt 3, Ausgabe."
+  witness_missing_text: "Zerlegung nicht möglich: Das Referenzmodell kann nicht rechnen."
   button_text: "In Tokens zerlegen"
   running_text: "Zerlegung läuft…"
   token_noun:
@@ -789,7 +789,7 @@ compare:
   tag_text: "Echt · {modele}"
   example_tag_text: "Beispiel, aus 8 Versuchen gewählt · Granite 4.0 350M"
   example_note_text: "Zwei mit Granite 4.0 350M aufgenommene Texte, A bei Temperatur 0,2 und B bei 1,5, ohne Top-k, Top-p und Min-p: Die Regler ändern sie nicht, und es ist nicht die Berechnung Ihres Textes."
-  missing_text: "Generierung nicht verfügbar: Das Referenzmodell kann nicht rechnen. Der Grund steht in Schritt 3, Ausgabe."
+  missing_text: "Generierung nicht verfügbar: Das Referenzmodell kann nicht rechnen."
   head_text: "Text der Eingabe, zweimal fortgesetzt:"
   example_head_text: "Text des Beispiels, zweimal fortgesetzt:"
   no_prompt_text: "(kein Text: Schreiben Sie einen in Schritt 1)"

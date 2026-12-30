@@ -16844,6 +16844,142 @@ def _lab_witness_late(r: Run) -> None:
     )
 
 
+# T6: what each stage's box shows, `input-` stage 1's and "" stage 3's.
+_WITNESS_BOXES_JS = """() => ["input-", ""].map((prefix) =>
+  ["box", "reason", "download", "stop", "error"].map((part) => {
+    const node = document.getElementById(`${prefix}witness-${part}`);
+    return node.hidden ? null : part === "box" ? "" : node.textContent;
+  }))"""
+
+
+def _lab_witness_download(r: Run) -> None:
+    """T6: the witness absent, stage 1 offers the download stage 3 does; started, stopped and
+    failed from stage 1, both boxes alike, the focus kept; refused for lack of memory, said
+    with no button; finished, the text is cut with no reload."""
+    page = r.page
+    data = r.stack.data_dir
+    order = data / "e2e-witness-download"
+    refused = data / "e2e-witness-refused"
+    button = page.locator("#input-witness-download")
+    stop = page.locator("#input-witness-stop")
+    focused = "() => document.activeElement.id"
+    expect(button).to_be_visible(timeout=5000)
+    first, third = page.evaluate(_WITNESS_BOXES_JS)
+    below = page.evaluate(
+        "() => document.getElementById('input-witness-box').getBoundingClientRect().top >="
+        " document.getElementById('tokenize-button').getBoundingClientRect().bottom"
+    )
+    twice = page.evaluate(
+        "() => { const ids = [...document.querySelectorAll('[id]')].map((n) => n.id);"
+        " return ids.filter((id, i) => ids.indexOf(id) !== i); }"
+    )
+    status = page.inner_text("#tokenize-status")
+    r.check(
+        first == third
+        and first[2] == "Télécharger le modèle témoin (378 Mo)"
+        and "n'est pas sur ce poste" in first[1]
+        and below
+        and not twice
+        and status == "Découpage indisponible : le modèle témoin ne peut pas calculer.",
+        "témoin absent, étape 1 : raison, « Télécharger » et taille sous « Découper », comme à"
+        " l'étape 3, sans identifiant en double",
+        f"{first} · {third} · {status} · {twice}",
+    )
+    problems = []
+    for theme in ("light", "dark"):
+        _pick_theme(page, theme)
+        problems += _contrast_sweep(r, ["#input-witness-box"])
+    _pick_theme(page, "system")
+    r.check(
+        not problems, "boîte de l'étape 1 : contrastes AA en clair et sombre", str(problems[:6])
+    )
+    try:
+        button.focus()
+        page.keyboard.press("Enter")
+        expect(stop).to_be_visible(timeout=10_000)
+        expect(page.locator("#input-witness-reason")).to_contain_text("50 %", timeout=10_000)
+        expect(page.locator("#witness-reason")).to_contain_text("50 %", timeout=10_000)
+        first, third = page.evaluate(_WITNESS_BOXES_JS)
+        r.check(
+            first == third and first[2] is None and page.evaluate(focused) == "input-witness-stop",
+            "téléchargement lancé à l'étape 1 : même progression et « Arrêter » aux deux étapes,"
+            " le focus sur « Arrêter »",
+            f"{first} · {third} · {page.evaluate(focused)}",
+        )
+        page.keyboard.press("Enter")
+        expect(button).to_be_visible(timeout=10_000)
+        r.check(
+            page.evaluate(focused) == "input-witness-download"
+            and page.locator("#witness-download").is_visible(),
+            "« Arrêter » : « Télécharger » revient aux deux étapes, avec le focus",
+            page.evaluate(focused),
+        )
+        button.click()
+        expect(stop).to_be_visible(timeout=10_000)
+        order.write_text("fail", encoding="utf-8")
+        expect(page.locator("#input-witness-error")).to_contain_text(
+            "coupure simulée", timeout=10_000
+        )
+        expect(button).to_be_visible(timeout=10_000)
+        first, third = page.evaluate(_WITNESS_BOXES_JS)
+        r.check(
+            first == third and "coupure simulée" in (first[4] or ""),
+            "téléchargement en échec : la même erreur et « Télécharger » aux deux étapes",
+            f"{first} · {third}",
+        )
+        refused.write_text("", encoding="utf-8")
+        _goto_lab(r)
+        reason = page.locator("#input-witness-reason")
+        expect(reason).to_contain_text("Mémoire insuffisante", timeout=5000)
+        first, third = page.evaluate(_WITNESS_BOXES_JS)
+        live = page.get_attribute("#tokenize-status", "aria-live")
+        r.check(
+            first == third and first[2:] == [None, None, None] and live == "off",
+            "témoin absent et mémoire insuffisante : le refus dit aux deux étapes, sans bouton,"
+            " lu une seule fois",
+            f"{first} · {third} · {live}",
+        )
+        # The memory is back: the next state of the session (another tab's action) says it.
+        refused.unlink()
+        page.evaluate("window.e2eSamePage = true")
+        asked = r.api("POST", "/api/intentions/download_model", {"target": "llm_witness"})
+        expect(stop).to_be_visible(timeout=10_000)
+        r.api("POST", "/api/intentions/stop")
+        expect(button).to_be_visible(timeout=10_000)
+        first, third = page.evaluate(_WITNESS_BOXES_JS)
+        r.check(
+            asked.status_code == 200
+            and first == third
+            and first[4] is None
+            and page.evaluate("window.e2eSamePage === true"),
+            "mémoire libérée : « Télécharger » revient aux deux étapes sans recharger la page",
+            f"{asked.status_code} · {first} · {third}",
+        )
+        button.focus()
+        page.keyboard.press("Enter")
+        expect(stop).to_be_visible(timeout=10_000)
+        order.write_text("done", encoding="utf-8")
+        expect(page.locator("#tokenize-status")).to_contain_text("Étape 2 prête.", timeout=15_000)
+        r.check(
+            page.locator("#input-witness-box").is_hidden()
+            and page.locator("#witness-box").is_hidden()
+            and page.evaluate("window.e2eSamePage === true")
+            and page.evaluate(focused) == "tokenize-button",
+            "téléchargement fini : les deux boîtes parties, le texte découpé sans recharger, le"
+            " focus sur « Découper »",
+            page.evaluate(focused),
+        )
+    finally:
+        refused.unlink(missing_ok=True)
+        if stop.is_visible():  # a failed check: no download left to the next scenarios
+            stop.click()
+            expect(stop).to_be_hidden(timeout=10_000)
+        order.unlink(missing_ok=True)
+        (data / "e2e-witness").unlink(missing_ok=True)
+        page.evaluate("localStorage.removeItem('harness_lab.llm.prompt')")
+        _goto_lab(r)
+
+
 def _lab_witness_screen(r: Run) -> None:
     """S5: the INPUT and the OUTPUT on the witness, the fake cloud A still active. Absent:
     the example, the reason and the download with its size. Faked (`launch_app.py`): one
@@ -16866,6 +17002,7 @@ def _lab_witness_screen(r: Run) -> None:
         " raison et « Télécharger le modèle témoin (378 Mo) »",
         f"{download.inner_text()} · {page.inner_text('#witness-reason')}",
     )
+    _lab_witness_download(r)
     over = _lab_overflow_390(page)
     r.shot("79-llm-temoin-absent-390-projection", full_page=True)
     _lab_leave_390(page)

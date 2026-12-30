@@ -12,6 +12,11 @@ S5: while the file `e2e-witness` is in the data folder, the LLM workshop's witne
 engine (tests/fake_engine.py) and nothing is read on the disk: the INPUT and the OUTPUT run on
 the session's real paths. Without the file the witness is absent, as on a new workstation.
 
+T6: the witness's download never reaches the network: it stays at 50 % until the file
+`e2e-witness-download` says `fail` or `done` (which writes `e2e-witness`), or « Arrêter ».
+While `e2e-witness-refused` is there, the witness costs more than any budget: the session's own
+check refuses it, its file absent.
+
 Restes différés, story 6: `read_file` of `confidentiel/outil-lent-e2e` waits
 `HARNESS_LAB_E2E_TOOL_DELAY_S` seconds (1.5 by default), a slow tool to see the schema at work.
 """
@@ -101,6 +106,9 @@ def _witness_status(self, *, preview: bool = True):  # noqa: ANN001, ANN202
         return ("loaded" if self.loaded else "ready"), None
     if isinstance(self._engine, FakeEngine):
         self._engine = None
+    if self.model is None:
+        refused = (config.data_dir() / "e2e-witness-refused").exists()
+        self._cost = 1 << 50 if refused else llm_witness.COST_MB * 1024**2
     return _status(self, preview=preview)
 
 
@@ -111,6 +119,30 @@ def _witness_load(self, cancel=None) -> None:  # noqa: ANN001
     _load(self, cancel)
 
 
+_fetch = app_session.AppSession._fetch
+
+
+def _fake_fetch(self, files, dest, cancel, text, scope, headers, before):  # noqa: ANN001, ANN202
+    if self._downloading_target != llm_witness.TARGET:
+        return _fetch(self, files, dest, cancel, text, scope, headers, before)
+    control = config.data_dir() / "e2e-witness-download"
+    progress = self._throttled("download", text)
+    total = sum(f.size for f in files)
+    while not cancel.cancelled:
+        order = control.read_text(encoding="utf-8") if control.exists() else ""
+        if order:
+            control.unlink()
+        if order == "fail":
+            return "coupure simulée (e2e)", False, {}
+        if order == "done":
+            (config.data_dir() / "e2e-witness").write_text("", encoding="utf-8")
+            return None, False, {}
+        progress((total + 1) // 2, total)
+        time.sleep(0.2)
+    return "arrêté", True, {}
+
+
+app_session.AppSession._fetch = _fake_fetch
 llm_witness.Witness.status = _witness_status
 llm_witness.Witness._load = _witness_load
 

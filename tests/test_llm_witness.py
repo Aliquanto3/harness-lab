@@ -7,6 +7,11 @@ injected RSS that follows the engines open."""
 from __future__ import annotations
 
 import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
 import sys
 import threading
 import time
@@ -31,9 +36,10 @@ from harness_lab.models.load_registry import (
     LoadRegistry,
     ModelChoice,
 )
-from harness_lab.session import llm_witness
+from harness_lab.session import llm_lab, llm_witness
 from harness_lab.session.app_session import AppSession, SendRefused
 from harness_lab.trace.journal import get_journal
+from harness_lab.web.app import STATIC_DIR
 
 MIB = 1024**2
 ORIGIN = {"Origin": "http://127.0.0.1:8420"}
@@ -333,6 +339,38 @@ def test_refused_for_lack_of_memory_in_figures(tmp_path, budget_mb, state):
     assert text.startswith(f"Mémoire insuffisante pour charger le modèle témoin {LABEL}")
     assert "640" in text and session.lab_state()["witness"]["download"] is None
     assert bench.tracker.log == ["open A"] and session.state == "idle"
+
+
+def test_absent_and_without_memory_it_is_refused_then_offered_once_the_memory_is_back(tmp_path):
+    """T6: the same 1 140 Mo as a witness on the disk; A gone, 840 are enough."""
+    bench = Bench(tmp_path, budget_mb=1139, file=None)
+    session = bench.local()
+    shown = session.lab_state()["witness"]
+    assert shown["state"] == "refused" and shown["download"] is None
+    assert shown["reason_text"].startswith(
+        f"Mémoire insuffisante pour charger le modèle témoin {LABEL}"
+    )
+    with pytest.raises(SendRefused, match="Mémoire insuffisante"):
+        session.llm_step("a", [], SAMPLING, engine="witness")
+    bench.cloud()
+    shown = session.lab_state()["witness"]
+    assert (shown["state"], shown["reason_text"]) == ("absent", ABSENT)
+    assert shown["download"]["target"] == "llm_witness"
+
+
+def test_absent_with_just_enough_memory_it_is_offered(tmp_path):
+    bench = Bench(tmp_path, budget_mb=1140, file=None)
+    assert bench.local().lab_state()["witness"]["download"] is not None
+
+
+def test_an_absent_witness_makes_no_other_model_leave(tmp_path):
+    """500 Mo of HarnessLab and A, 300 of them a larger model's: 640 more fit without it."""
+    bench = Bench(tmp_path, budget_mb=1000, file=None)
+    session = bench.local()
+    registry, gone = session._load_registry, []
+    registry.releasable["llm_lab.layer_model.x"] = lambda: gone.append("x") or True
+    registry.grant("X", 300 * MIB, "llm_lab.layer_model.x", share=300 * MIB)
+    assert session._witness.status(preview=False)[0] == "absent" and gone == []
 
 
 def test_a_damaged_file_is_refused_until_it_is_replaced(tmp_path):
@@ -797,3 +835,163 @@ def test_each_text_of_the_witness_s_comparison_stops_at_forty_tokens(tmp_path):
     tokens = [t["request_id"] for t in _of(events, "llm_token")]
     assert (tokens.count("llm1.a"), tokens.count("llm1.b")) == (40, 40)
     assert [e["status"] for e in _of(events, "llm_generation_ended")] == ["limit", "limit"]
+
+
+# ---------- T6: the download at stage 1 too ----------
+
+PARTS = ("box", "reason", "download", "stop", "error")
+
+BOXES_HARNESS = """
+const nodes = {};
+const $ = (id) => (nodes[id] ??= {
+  id, hidden: true, textContent: "", attrs: {}, writes: 0,
+  getAttribute(name) { return this.attrs[name] ?? null; },
+  setAttribute(name, value) { this.attrs[name] = value; },
+  contains(other) { return Boolean(other) && other.id.startsWith(this.id.replace(/box$/, "")); },
+  focus() { document.activeElement = this; },
+});
+const document = { activeElement: null };
+const store = {
+  witness: null, witnessNotice: "", witnessNoticeSeq: 0, lastSeq: 0, step: {}, dist: {},
+};
+const exampleMode = () =>
+  Boolean(store.witness) && !["ready", "loaded"].includes(store.witness.state);
+const witnessBusy = () => (store.witness.state === "downloading" ? "busy" : null);
+const markBlocked = (control, blocked) => { control.blocked = blocked; };
+$("input-witness-reason").attrs.role = "status";
+const out = [];
+"""
+
+
+def test_the_two_stages_have_the_same_box_under_their_own_ids():
+    page = (STATIC_DIR / "llm.html").read_text(encoding="utf-8")
+    ids = re.findall(r'\sid="([^"]+)"', page)
+    assert len(ids) == len(set(ids))
+    stage_1 = page.split('id="stage-input"', 1)[1].split('id="stage-transfo"', 1)[0]
+    stage_3 = page.split('id="stage-output"', 1)[1]
+    for part in PARTS:
+        assert f'id="input-witness-{part}"' in stage_1, part
+        assert f'id="witness-{part}"' in stage_3, part
+    assert stage_1.index('id="tokenize-button"') < stage_1.index('id="input-witness-box"')
+    # One live region only for one sentence: stage 1's box.
+    assert 'id="input-witness-reason" role="status"' in stage_1
+    assert 'id="input-witness-error" role="alert"' in stage_1
+    assert 'id="witness-reason"></p>' in stage_3
+    assert 'id="witness-error" hidden></p>' in stage_3
+
+
+@pytest.mark.parametrize(
+    ("lang", "said"),
+    [
+        ("fr", "Découpage indisponible : le modèle témoin ne peut pas calculer."),
+        ("en", "Splitting unavailable: the reference model cannot compute."),
+        ("de", "Zerlegung nicht möglich: Das Referenzmodell kann nicht rechnen."),
+    ],
+)
+def test_stage_1_no_longer_sends_to_stage_3(lang, said):
+    content = llm_lab.load_lab_content(lang).model_dump()
+    assert content["tokenization"]["witness_missing_text"] == said
+    for text in (
+        content["tokenization"]["witness_missing_text"],
+        content["compare"]["missing_text"],
+    ):
+        assert not re.search(r"(étape|step|stage|schritt) 3", text, re.IGNORECASE), text
+
+
+@pytest.mark.skipif(
+    not shutil.which("node") and not os.environ.get("CI"), reason="node indisponible sur ce poste"
+)
+def test_the_last_failure_is_dropped_by_a_newer_state_only(tmp_path):
+    """T6: a failure stays through a late answer of the download, and is over with a new
+    attempt or once the witness is there."""
+    source = (STATIC_DIR / "llm.js").read_text(encoding="utf-8")
+    start = "function noteWitness(why) {"
+    code = start + source.split(start, 1)[1].split("let witnessAsked", 1)[0]
+    script = """
+const at = (state, seq) => { setWitness({ state }, seq); out.push(store.witnessNotice); };
+const fail = (seq) => { store.lastSeq = seq; noteWitness("échec"); };
+fail(10);
+at("downloading", 9);
+at("absent", 11);
+at("refused", 12);
+at("downloading", 13);
+fail(20);
+at("ready", 21);
+at("absent", 22);
+"""
+    path = tmp_path / "notice.mjs"
+    path.write_text(
+        BOXES_HARNESS + code + script + "console.log(JSON.stringify(out));\n", encoding="utf-8"
+    )
+    done = subprocess.run(
+        [shutil.which("node") or "node", str(path)],
+        capture_output=True,
+        encoding="utf-8",
+        timeout=60,
+    )
+    assert done.returncode == 0, done.stderr
+    assert json.loads(done.stdout) == ["échec", "échec", "échec", "", "", ""]
+
+
+@pytest.mark.skipif(
+    not shutil.which("node") and not os.environ.get("CI"), reason="node indisponible sur ce poste"
+)
+def test_one_function_draws_both_boxes_and_the_focus_follows(tmp_path):
+    source = (STATIC_DIR / "llm.js").read_text(encoding="utf-8")
+    start = "const WITNESS_BOXES = ["
+    code = start + source.split(start, 1)[1].split("async function downloadWitness()", 1)[0]
+    script = """
+const parts = ["box", "reason", "download", "stop", "error"];
+const look = () => ["input-", ""].map((p) => parts.map((k) => {
+  const n = $(p + "witness-" + k);
+  return [n.hidden, n.textContent, n.blocked ?? null];
+}));
+const offer = { target: "llm_witness", label_text: "Télécharger (378 Mo)" };
+const draw = (state, reason_text, download, focus) => {
+  store.witness = { state, reason_text, download };
+  if (focus) $(focus).focus();
+  renderWitness();
+  out.push([look(), document.activeElement?.id ?? null]);
+};
+draw("absent", "absent", offer);
+draw("downloading", "40 %", null, "input-witness-download");
+out.push($("input-witness-reason").attrs["aria-live"]);
+draw("absent", "absent", offer);
+draw("downloading", "40 %", null, "witness-download");
+draw("ready", null, null);
+draw("absent", "absent", offer);
+draw("ready", null, null, "input-witness-download");
+store.witnessNotice = "échec";
+draw("refused", "mémoire insuffisante", null);
+"""
+    path = tmp_path / "boxes.mjs"
+    path.write_text(
+        BOXES_HARNESS + code + script + "console.log(JSON.stringify(out));\n", encoding="utf-8"
+    )
+    done = subprocess.run(
+        [shutil.which("node") or "node", str(path)],
+        capture_output=True,
+        encoding="utf-8",
+        timeout=60,
+    )
+    assert done.returncode == 0, done.stderr
+    absent, loading, live, back, loading_3, ready_3, _, ready_1, refused = json.loads(done.stdout)
+    for drawn in (absent, loading, back, loading_3, refused):
+        (first, third), _focus = drawn
+        assert [n[:2] for n in first] == [n[:2] for n in third]
+    box, reason, download, stop, error = absent[0][0]
+    assert box[0] is False and reason[1] == "absent"
+    assert download == [False, "Télécharger (378 Mo)", False]
+    assert stop[0] is True and error[0] is True
+    assert loading[0][0][2][0] is True and loading[0][0][3][0] is False and live == "off"
+    assert [loading[1], back[1], loading_3[1]] == [
+        "input-witness-stop",
+        "input-witness-download",
+        "witness-stop",
+    ]
+    assert ready_3[1] == "llm-step-button" and ready_1[1] == "tokenize-button"
+    assert ready_1[0][0][0][0] is True and ready_1[0][1][0][0] is True
+    # Refused for lack of memory: said, with neither button.
+    box, reason, download, stop, error = refused[0][0]
+    assert box[0] is False and reason[1] == "mémoire insuffisante"
+    assert download[0] is True and stop[0] is True and error[:2] == [False, "échec"]
