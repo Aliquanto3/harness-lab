@@ -137,7 +137,7 @@ function setAlert(node, text) {
 // reason is just below.
 function setHelp(node, brick, text) {
   node.hidden = !brick.available;
-  setText(node, isOff(brick) ? t("main.drawer.off") : text);
+  setText(node, isOff(brick) ? t("main.drawer.brick_off") : text);
 }
 
 // ---------- the system prompt ----------

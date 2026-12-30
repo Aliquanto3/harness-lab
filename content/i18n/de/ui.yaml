@@ -402,7 +402,7 @@ main:
   drawer:
     unsaved: "Änderung nicht gespeichert, bleibt beim Wechsel des Bausteins oder Schließen der Schublade erhalten."
     changed: "Der gespeicherte Text hat sich inzwischen geändert. Ihre Änderung bleibt erhalten: „Speichern“ ersetzt ihn, „Verwerfen“ zeigt ihn an."
-    off: "Baustein aus: Sie können diesen Text vorbereiten, das Modell erhält ihn nicht."
+    brick_off: "Baustein aus: Sie können diesen Text vorbereiten, das Modell erhält ihn nicht."
     default_restored: "Standard-Prompt wiederhergestellt."
     saved: "System-Prompt gespeichert."
     save_no_answer: "Speichern abgelehnt: HarnessLab antwortet nicht. Versuchen Sie es erneut."

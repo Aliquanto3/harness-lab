@@ -402,7 +402,7 @@ main:
   drawer:
     unsaved: "Unsaved change, kept if you switch bricks or close the drawer."
     changed: "The saved text has changed in the meantime. Your change is kept: “Save” replaces it, “Discard” shows it."
-    off: "Brick off: you can prepare this text, the model does not receive it."
+    brick_off: "Brick off: you can prepare this text, the model does not receive it."
     default_restored: "Default prompt restored."
     saved: "System prompt saved."
     save_no_answer: "Save refused: HarnessLab does not answer. Try again."

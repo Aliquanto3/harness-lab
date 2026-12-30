@@ -415,7 +415,7 @@ main:
   drawer:
     unsaved: "Modification non enregistrée, gardée si vous changez de brique ou fermez le tiroir."
     changed: "Le texte enregistré a changé entre-temps. Votre modification est gardée : « Enregistrer » le remplace, « Abandonner » l'affiche."
-    off: "Brique éteinte : vous pouvez préparer ce texte, le modèle ne le reçoit pas."
+    brick_off: "Brique éteinte : vous pouvez préparer ce texte, le modèle ne le reçoit pas."
     default_restored: "Prompt par défaut rétabli."
     saved: "Prompt système enregistré."
     save_no_answer: "Enregistrement refusé : HarnessLab ne répond pas. Réessayez."
