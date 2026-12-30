@@ -54,3 +54,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 18:12 · T9 · dev · lancé (Opus), sans cadrage · be46e51a
 - 2026-12-30 18:19 · T1 · dev · fini, 407 tests ciblés, 198 vérifications E2E · 20ad00d5
 - 2026-12-30 18:19 · T1 · PR · #378 ouverte · 20ad00d5
+- 2026-12-30 18:19 · T1 · second-avis · lancé (Haiku) · 20ad00d5
