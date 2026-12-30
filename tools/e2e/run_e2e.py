@@ -118,6 +118,10 @@ class Events:
 # ---------- the run ----------
 
 
+# T1: the one sentence at the head of the options of a brick off.
+PARENT_OFF = "Brique éteinte : ces réglages sont en attente."
+
+
 def open_brick(page: Page, brick_id: str):
     """S17: the brick's detail (options, guardrails, permissions, memory, downloads…), its
     drawer opened by a click on the brick's name unless it already shows it. The drawer covers
@@ -295,7 +299,8 @@ class Run:
         return open_brick(self.page, self.card(name).get_attribute("data-brick"))
 
     def parent_off(self, brick: str) -> dict[str, Any]:
-        """Story 22: the sub-options of a card, as its brick off shows them."""
+        """Story 22: the sub-options of a card, as its brick off shows them. T1: the reason is
+        written once in the drawer, and each switch is described by it."""
         self.open_options(brick)
         details = self.detail(brick).locator("details.brick-options")
         return details.evaluate(
@@ -303,12 +308,12 @@ class Run:
             " switches: [...d.querySelectorAll('input.brick-toggle')].map(t => ({"
             " key: t.dataset.focusKey,"
             " disabled: t.disabled || t.getAttribute('aria-disabled') === 'true',"
-            # D1: the reason is written in the row (« .d1-reason »), linked by aria-describedby.
-            " title: (t.closest('.brick-option').querySelector('.d1-reason') || {})"
-            ".textContent || '',"
             " described: (t.getAttribute('aria-describedby') || '').split(/\\s+/)"
             ".filter(Boolean).map(i => (document.getElementById(i) || {}).textContent || '')"
-            ".join(' ') })) })"
+            ".join(' ') })),"
+            " written: [...d.closest('.brick-detail')"
+            ".querySelectorAll('.brick-off-why, .brick-reason')].map(n => n.textContent),"
+            " in_rows: d.querySelectorAll('.brick-option .d1-reason').length })"
         )
 
     def set_brick(self, name: str, on: bool) -> None:
@@ -1033,19 +1038,18 @@ def _parent_off_cards(r: Run, lazy_on: httpx.Response) -> None:
         expected = (
             card["reason_text"] or f"La brique {label} est indisponible."
             if not card["available"]
-            else f"Activez la brique {label} pour régler cette option."
+            else PARENT_OFF
         )
         seen = r.parent_off(label)
         switches = seen["switches"]
         r.check(
             not card["wanted"]
             and bool(switches)
-            and all(
-                sw["disabled"] and sw["title"] == expected and sw["described"] == expected
-                for sw in switches
-            )
+            and all(sw["disabled"] and sw["described"] == expected for sw in switches)
+            and seen["written"].count(expected) == 1
+            and seen["in_rows"] == 0
             and "brique éteinte" in seen["summary"],
-            f"brique {label} éteinte : sous-options désactivées, raison au survol, "
+            f"brique {label} éteinte : sous-options désactivées, raison écrite une fois, "
             "« brique éteinte » dans le résumé",
             f"{seen['summary']} · {len(switches)} interrupteurs · {expected}",
         )
@@ -1057,6 +1061,92 @@ def _parent_off_cards(r: Run, lazy_on: httpx.Response) -> None:
                 f"mode {card['mode']} · {seen['summary']}",
             )
     close_brick(r.page)
+    _parent_off_width(r)
+    _parent_off_activate(r)
+
+
+# T1: the lines a name takes, one `top` per line box of its text.
+_NAME_LINES_JS = """ns => ns.map(n => {
+  const range = document.createRange();
+  range.selectNodeContents(n);
+  return new Set([...range.getClientRects()].map(x => Math.round(x.top))).size;
+})"""
+
+
+def _parent_off_width(r: Run) -> None:
+    """T1: the drawer at its 460 px, then on a 390 px screen: every option name on two lines at
+    most, the reason written once."""
+    size = r.page.viewport_size
+    cards = r.bricks()
+    try:
+        for brick_id in ("tools", "mcp", "short_memory"):
+            label = cards[brick_id]["label_text"]
+            r.check(not cards[brick_id]["wanted"], f"{label} : éteinte au départ")
+            r.page.set_viewport_size({"width": 1600, "height": 900})
+            r.open_options(label)
+            detail = r.detail(label)
+            for width in (460, 390):
+                if width == 390:
+                    r.page.set_viewport_size({"width": 390, "height": 844})
+                drawer = r.page.locator("#detail-drawer").evaluate(
+                    "d => Math.round(d.getBoundingClientRect().width)"
+                )
+                lines = detail.locator(".brick-option-name").evaluate_all(_NAME_LINES_JS)
+                said = detail.inner_text().count(PARENT_OFF)
+                r.check(
+                    drawer == width and bool(lines) and max(lines) <= 2 and said == 1,
+                    f"{label} éteinte, tiroir à {width} px : noms sur deux lignes au plus, "
+                    "phrase écrite une fois",
+                    f"tiroir {drawer} px · lignes {lines} · phrase {said} fois",
+                )
+                r.shot(f"t1-{brick_id}-eteinte-{width}")
+            close_brick(r.page)
+    finally:
+        r.page.set_viewport_size(size)
+
+
+def _parent_off_activate(r: Run) -> None:
+    """T1: « Activer » turns the brick on: the reason goes, the options can be set, and the
+    focus is on the first of them. Reached by the keyboard, it shows the focus ring of the page."""
+    ring = r.page.evaluate(_CSS_COLOR_JS, "--color-focus")
+    for brick_id in ("tools", "short_memory"):
+        card = r.bricks()[brick_id]
+        label = card["label_text"]
+        r.check(not card["wanted"], f"{label} : éteinte avant « Activer »")
+        detail = r.detail(label)
+        button = detail.get_by_role("button", name=f"Activer {label}")
+        detail.locator("details.brick-options > summary").focus()
+        r.page.keyboard.press("Tab")
+        outline = button.evaluate(
+            "b => { const s = getComputedStyle(b);"
+            " return [b === document.activeElement, s.outlineStyle, s.outlineColor]; }"
+        )
+        r.check(
+            outline == [True, "solid", ring],
+            f"« Activer {label} » : atteint par Tab, anneau de focus de la page",
+            str(outline),
+        )
+        seq = r.ev.mark()
+        r.page.keyboard.press("Enter")
+        r.ev.wait("bricks_changed", seq, timeout=10)
+        first = detail.locator(".brick-options .brick-toggle").first
+        lit, _ = r.poll(
+            lambda detail=detail, first=first: (
+                detail.locator(".brick-off").count() == 0
+                and first.is_enabled()
+                and first.get_attribute("aria-describedby") is None
+            ),
+            5,
+        )
+        focused = first.evaluate("t => t === document.activeElement")
+        r.check(
+            lit and focused and r.bricks()[brick_id]["wanted"],
+            f"« Activer {label} » : brique allumée, phrase partie, options réglables, "
+            "focus sur la première",
+            f"phrase partie {lit} · focus {focused}",
+        )
+        close_brick(r.page)
+        r.set_brick(label, False)
 
 
 def s_short_memory(r: Run) -> None:
@@ -7938,9 +8028,12 @@ def s_rag(r: Run) -> None:
     # Story 22: wanted but unavailable, the brick greys « Reranking » with its own reason.
     rerank = card.locator('input[data-focus-key="option:rag:rerank"]')
     row = card.locator("label.brick-option:has(input[data-focus-key='option:rag:rerank'])")
+    described = (rerank.get_attribute("aria-describedby") or "").split()
     r.check(
         rerank.is_disabled()
-        and row.locator(".d1-reason").inner_text() == rag["reason_text"]
+        and row.locator(".d1-reason").count() == 0
+        and card.locator(f"#{described[0]}").inner_text() == rag["reason_text"]
+        and card.locator(".brick-activate").count() == 0
         and rerank.get_attribute("aria-disabled") == "true",
         "RAG voulue mais indisponible : « Reranking » inerte, raison de la brique écrite à côté",
         f"raison « {rag['reason_text']} »",
@@ -8636,15 +8729,16 @@ def s_rag_rerank(r: Run) -> None:
     look = toggle.evaluate("t => getComputedStyle(t).backgroundColor")
     primary = r.page.evaluate(_CSS_COLOR_JS, "--color-primary")
     muted = r.page.evaluate(_CSS_COLOR_JS, "--color-muted")
-    # D1: the reason is written under the row, not only on hover; the switch stays focusable.
-    title = row.locator(".d1-reason").inner_text()
+    # T1: the reason is written once at the head of the list; the switch stays focusable.
+    title = card.locator(".brick-off-why").inner_text()
     r.check(
         toggle.is_checked()
         and toggle.is_disabled()
         and toggle.get_attribute("aria-disabled") == "true"
         and look != primary
         and look == muted
-        and "Activez la brique RAG" in title
+        and title == PARENT_OFF
+        and row.locator(".d1-reason").count() == 0
         and _flat(page_text_of(toggle.get_attribute("aria-describedby"), r)) == _flat(title),
         "brique RAG éteinte : « Reranking » coché mais grisé, inerte, raison écrite à côté",
         f"fond {look} (violet {primary}) · « {title} »",
@@ -8917,6 +9011,125 @@ def _mcp_authorization_seen(r: Run) -> None:
     )
 
 
+_MCP_NOT_ASKED = "Pas encore demandé"
+_MCP_ASKED = "Demande envoyée, réponse attendue"
+
+# T9: at the step shown, its arrow, and per column its state, its text and its large « ? ».
+_MCP_COLUMNS_JS = """() => {
+  const row = document.querySelector('#mcp-seq li.is-current');
+  const flat = e => e.innerText.replace(/\\s+/g, ' ').trim();
+  const columns = {}, seen = i => i.checkVisibility();
+  for (const kind of ['tools', 'resources', 'prompts']) {
+    const c = document.querySelector('#mcp-column-' + kind);
+    const mark = c?.querySelector('.mcp-column-mark');
+    columns[kind] = c && {state: c.dataset.state, text: flat(c),
+      items: [...c.querySelectorAll('.mcp-items .mcp-item')].filter(seen).length,
+      mark: mark ? [mark.textContent, mark.getAttribute('aria-hidden')] : null};
+  }
+  return {method: row?.dataset.method ?? null, from: row?.dataset.from, columns};
+}"""
+
+
+def _mcp_walk(r: Run) -> list[dict[str, Any]]:
+    """T9: back to the first step with ◀, then ▶ to the last: the columns at each step."""
+    page = r.page
+    prev = page.locator("#mcp-stepper .diagram-step-prev")
+    follows = page.locator("#mcp-stepper .diagram-step-next")
+    for _ in range(60):
+        if prev.get_attribute("aria-disabled") == "true":
+            break
+        prev.click()
+    seen = [page.evaluate(_MCP_COLUMNS_JS)]
+    for _ in range(60):
+        if follows.get_attribute("aria-disabled") == "true":
+            break
+        follows.click()
+        seen.append(page.evaluate(_MCP_COLUMNS_JS))
+    return seen
+
+
+def _mcp_states(step: dict[str, Any]) -> list[str]:
+    return [column["state"] for column in step["columns"].values()]
+
+
+def _mcp_columns_by_step(r: Run) -> None:
+    """T9: the glossary connected (handshake), the columns follow the step shown; a form half
+    filled is found again, the same node, and « Suivre le direct » fills the columns."""
+    page = r.page
+    _mcp_item(r, "prompts", "explain_term").click()
+    page.locator("#mcp-prompt-fields input").first.fill("saisie à moitié")
+    page.evaluate("document.querySelector('#mcp-column-tools .mcp-items').dataset.kept = 'oui'")
+    seen = _mcp_walk(r)
+    at = {(step["method"], step["from"]): step for step in seen}
+    idle, asked, listed = "idle", "asked", "listed"
+    r.check(
+        {key: _mcp_states(step) for key, step in at.items() if key[0]}
+        == {
+            ("initialize", "client"): [idle, idle, idle],
+            ("initialize", "server"): [idle, idle, idle],
+            ("notifications/initialized", "client"): [idle, idle, idle],
+            ("tools/list", "client"): [asked, idle, idle],
+            ("tools/list", "server"): [listed, idle, idle],
+            ("resources/list", "client"): [listed, asked, idle],
+            ("resources/list", "server"): [listed, listed, idle],
+            ("prompts/list", "client"): [listed, listed, asked],
+            ("prompts/list", "server"): [listed, listed, listed],
+        }
+        and _mcp_states(seen[0]) == [idle, idle, idle]
+        and _mcp_states(seen[-1]) == [listed, listed, listed],
+        "T9 : ◀ puis ▶, chaque colonne se remplit à l'étape qui la fournit",
+        str({key: _mcp_states(step) for key, step in at.items()}),
+    )
+    before, during, after = (
+        at[key]["columns"]["tools"]
+        for key in (
+            ("notifications/initialized", "client"),
+            ("tools/list", "client"),
+            ("tools/list", "server"),
+        )
+    )
+    r.check(
+        before["text"].endswith(_MCP_NOT_ASKED)
+        and before["mark"] is None
+        and before["items"] == 0
+        and during["text"].endswith(_MCP_ASKED)
+        and during["mark"] == ["?", "true"]
+        and during["items"] == 0
+        and after["text"].startswith("Outils 5 Le modèle choisit")
+        and after["mark"] is None
+        and after["items"] == 5,
+        "T9 : Outils dit « Pas encore demandé », puis « ? » (décoratif) et l'état écrit, puis ses "
+        "cinq outils",
+        f"{before} · {during} · {after}"[:400],
+    )
+    kept = page.locator("#mcp-column-tools .mcp-items").get_attribute("data-kept")
+    typed = page.locator("#mcp-prompt-fields input").first.input_value()
+    r.check(
+        typed == "saisie à moitié" and page.locator("#mcp-run").is_visible() and kept == "oui",
+        "T9 : une saisie à moitié faite survit à un aller et retour ; les colonnes ne sont pas "
+        "reconstruites",
+        f"{typed!r} · {kept}",
+    )
+    # A list reached by the keyboard keeps its place when the steps are walked.
+    tools = page.locator('#mcp-commands .mcp-item[data-kind="tools"]')
+    tools.first.focus()
+    page.keyboard.press("End")
+    page.locator("#mcp-stepper .diagram-step-prev").click()
+    page.locator("#mcp-stepper .diagram-step-next").click()
+    place = tools.evaluate_all("all => all.findIndex(i => i.tabIndex === 0)")
+    r.check(place == 4, "T9 : la place du clavier dans la liste est gardée", str(place))
+    for width, height in ((390, 844), (1366, 768)):
+        page.set_viewport_size({"width": width, "height": height})
+        wide = page.evaluate(
+            "() => [...document.querySelectorAll('.mcp-column')]"
+            ".every(c => c.scrollWidth <= c.clientWidth + 1)"
+            " && document.documentElement.scrollWidth <= innerWidth + 1"
+        )
+        r.check(wide, f"T9 : à {width} px, les colonnes sans débordement")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    page.locator("#mcp-stepper .diagram-step-live").click()
+
+
 def _mcp_lab(r: Run, errors: list[str]) -> None:
     page = r.page
     r.goto_app()
@@ -9063,6 +9276,20 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
         "G8 : glossaire en révision 2026-07-28 sans état : server/discover, ni initialize ni "
         "notifications/initialized ; version affichée 2026-07-28, lue dans la connexion",
         f"{methods} · {ended.get('protocol_version')} · {why[:80]}",
+    )
+    walked = [(s["method"], s["from"], _mcp_states(s)) for s in _mcp_walk(r) if s["method"]]
+    page.locator("#mcp-stepper .diagram-step-live").click()
+    r.check(
+        walked[:4]
+        == [
+            ("server/discover", "client", ["idle", "idle", "idle"]),
+            ("server/discover", "server", ["idle", "idle", "idle"]),
+            ("tools/list", "client", ["asked", "idle", "idle"]),
+            ("tools/list", "server", ["listed", "idle", "idle"]),
+        ]
+        and walked[-1] == ("prompts/list", "server", ["listed", "listed", "listed"]),
+        "T9 : sans état aussi, les colonnes se remplissent une à une",
+        str(walked),
     )
     # S32: the version written once, on the connected server's card; none in « Les échanges ».
     # What is folded or hidden there counts too; the messages as captured (`pre`) do not.
@@ -9224,6 +9451,7 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     )
     page.locator("#mcp-stepper .diagram-step-live").click()
     r.shot("61-atelier-mcp-poignee-de-main")
+    _mcp_columns_by_step(r)
 
     # (4) A call by hand, then an unknown term: `isError`, a result, a red arrow.
     page.locator("#mcp-model-fold > summary").click()
@@ -9882,19 +10110,54 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
         == "En ce moment. Le harnais demande la liste des outils. Il la montrera au modèle, "
         "qui pourra alors en choisir un."
         and len(waiting) == 3
-        and all(text.endswith("En attente") for text in waiting),
-        "S33 : connexion en cours, la phrase dit ce que le harnais demande et pourquoi ; trois "
-        "colonnes en attente",
+        and waiting[0].endswith(_MCP_ASKED)
+        and waiting[1:]
+        == [
+            "Ressources Aucun Ce serveur n'annonce pas de ressources.",
+            "Prompts Aucun Ce serveur n'annonce pas de prompts.",
+        ],
+        "S33, T9 : connexion en cours, la phrase dit ce que le harnais demande et pourquoi ; "
+        "Outils attend sa réponse, les deux autres disent déjà « Aucun » et pourquoi",
         f"{now} · {waiting}",
     )
     page.locator("#mcp-stepper .diagram-step-prev").click()
     replayed = page.locator("#mcp-now").inner_text()
+    answered = page.evaluate(_MCP_COLUMNS_JS)
+    page.locator("#mcp-stepper .diagram-step-prev").click()
+    first = page.evaluate(_MCP_COLUMNS_JS)
+    r.check(
+        _mcp_states(answered) == ["idle", "none", "none"]
+        and _mcp_states(first) == ["idle", "idle", "idle"]
+        and all(c["text"].endswith(_MCP_NOT_ASKED) for c in first["columns"].values()),
+        "T9 : « Aucun » dès la réponse à initialize, pas avant",
+        f"{first} · {answered}"[:400],
+    )
     page.locator("#mcp-stepper .diagram-step-live").click()
     r.check(
         replayed.startswith("À cette étape. ")
         and page.locator("#mcp-now").inner_text().startswith("En ce moment. "),
         "S33 : ◀ pendant la connexion dit « À cette étape », le direct « En ce moment »",
         replayed,
+    )
+    page.unroute("**/api/mcp_lab")
+
+    # (4b) T9: the list received while the connection still opens: its names, nothing to click.
+    def received(route) -> None:  # noqa: ANN001
+        response = route.fetch()
+        body = response.json()
+        body["last_session"] = _mcp_fake_session(body["seq"])[:5]
+        body["open_server"] = None
+        route.fulfill(response=response, json=body)
+
+    page.route("**/api/mcp_lab", received)
+    _goto_mcp(r)
+    names = page.evaluate(_MCP_COLUMNS_JS)["columns"]["tools"]
+    r.check(
+        names["state"] == "listed"
+        and names["text"] == "Outils 1 Le modèle choisit search_datasets"
+        and page.locator("#mcp-commands button").count() == 0,
+        "T9 : liste reçue avant la fin de la connexion : ses noms, sans rien à cliquer",
+        str(names),
     )
     page.unroute("**/api/mcp_lab")
 
@@ -9955,7 +10218,8 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
     empty = [_flat(page.locator(f"#mcp-column-{k}").inner_text()) for k in ("resources", "prompts")]
     r.check(
         [text.split(" Ce serveur")[0] for text in empty] == ["Ressources Aucun", "Prompts Aucun"]
-        and widths[0] > 3 * max(widths[1:])
+        and all(text.endswith("s.") for text in empty)  # T9: the reason, written
+        and widths[0] > 2 * max(widths[1:])
         and kinds
         == [
             ["query", "text", "text"],
@@ -9966,6 +10230,18 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
         "serveur public : ressources et prompts « Aucun », étroits, les outils prennent la place ; "
         "un champ par paramètre : texte, nombre, JSON, case",
         f"{empty} {widths} {kinds}",
+    )
+    cut = page.locator(".mcp-column.is-empty").evaluate_all(
+        """all => all.flatMap(c => [...c.querySelectorAll('h3 span, p')].filter(e => e.firstChild)
+          .flatMap(e => [...e.textContent.matchAll(/[^\\s'-]+/g)].filter(m => {
+            const range = document.createRange();
+            range.setStart(e.firstChild, m.index);
+            range.setEnd(e.firstChild, m.index + m[0].length);
+            return new Set([...range.getClientRects()].map(q => Math.round(q.top))).size > 1;
+          }).map(m => m[0])))"""
+    )
+    r.check(
+        not cut, "T9 : « Aucun » et sa raison, sans mot coupé dans une colonne étroite", str(cut)
     )
     result = page.locator("#mcp-run-out .mcp-context-block.is-result")
     r.check(
@@ -10024,6 +10300,21 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
     listed = page.locator('#mcp-seq li.mcp-row[data-method="prompts/list"]')
     expect(listed).to_have_count(1, timeout=10_000)
     panel = page.locator("#mcp-column-prompts")
+    walked = [
+        (step["columns"]["prompts"]["state"], step["columns"]["prompts"]["text"])
+        for step in _mcp_walk(r)
+        if step["columns"]["resources"]["state"] == "listed"
+    ]
+    page.locator("#mcp-stepper .diagram-step-live").click()
+    r.check(
+        [state for state, _ in walked][:3] == ["idle", "asked", "failed"]
+        and {state for state, _ in walked[2:]} == {"failed"}
+        and walked[2][1].endswith(
+            "La liste des prompts a échoué : Le serveur n'a pas répondu dans le délai (10 s)."
+        ),
+        "T9 : demande sans réponse : « ? », puis l'échec et sa raison, gardés aux étapes suivantes",
+        str(walked)[:400],
+    )
     model = page.locator('#mcp-seq li.mcp-row[data-kind="model"]')
     r.check(
         "is-error" in (listed.get_attribute("class") or "")
@@ -10220,6 +10511,7 @@ def _mcp_fake_session(seq: int) -> list[dict[str, Any]]:
         "inputSchema": _DATAGOUV_SCHEMA,
     }
     listed = json.dumps({"jsonrpc": "2.0", "id": 1, "result": {"tools": [served]}})
+    offers = json.dumps({"jsonrpc": "2.0", "id": 0, "result": {"capabilities": {"tools": {}}}})
     first = seq - 11
     message = lambda direction, method, text, kind, ms, reply=None: {  # noqa: E731
         "direction": direction,
@@ -10249,7 +10541,8 @@ def _mcp_fake_session(seq: int) -> list[dict[str, Any]]:
         (
             "mcp90",
             "mcp_lab_message",
-            message("from_server", "initialize", answer(0), "response", 40, first + 2),
+            message("from_server", "initialize", offers, "response", 40, first + 2)
+            | {"announced": ["tools"]},
         ),
         (
             "mcp90",
@@ -10259,7 +10552,8 @@ def _mcp_fake_session(seq: int) -> list[dict[str, Any]]:
         (
             "mcp90",
             "mcp_lab_message",
-            message("from_server", "tools/list", listed, "response", 30, first + 4),
+            message("from_server", "tools/list", listed, "response", 30, first + 4)
+            | {"listed": ["search_datasets"]},
         ),
         (
             "mcp90",

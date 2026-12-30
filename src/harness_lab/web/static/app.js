@@ -1626,7 +1626,7 @@ function brickDetail(brick) {
   const card = el("div", "brick-detail");
   card.dataset.discipline = brick.category;
   card.dataset.brick = brick.id;
-  const offReason = brickIsOff(brick) ? parentOffReason(brick) : null;
+  const offWhy = brickIsOff(brick) ? `brick-off-why-${brick.id}` : null; // T1
   const networkOptions = outboundOptions(brick);
   // Story 33: what the brick weighs or does now, refreshed in place (`updateBrickStatuses`).
   // CAP-4: off and available says nothing (the switch already shows it); no status text.
@@ -1638,10 +1638,12 @@ function brickDetail(brick) {
   }
 
   if (!brick.available && brick.reason_text) {
-    card.appendChild(el("p", "brick-reason", brick.reason_text));
+    const why = el("p", "brick-reason", brick.reason_text);
+    if (offWhy) why.id = offWhy; // T1: what the inert options are described by
+    card.appendChild(why);
   }
   card.append(...installOffer(brick.install)); // S13
-  if (brick.id === "rag") card.append(...downloadParts(brick), ...rerankParts(brick, offReason));
+  if (brick.id === "rag") card.append(...downloadParts(brick), ...rerankParts(brick, offWhy));
   if (brick.id === "guardrails") card.append(...guardrailsParts(brick));
   if (brick.id === "hooks") card.append(...permissionParts(brick, { t, post: postIntention, render }));
   if (brick.always_text) card.appendChild(el("p", "brick-reason brick-always", brick.always_text));
@@ -1663,7 +1665,7 @@ function brickDetail(brick) {
   }
   if (brick.pending) card.appendChild(el("p", "brick-pending", t("main.bricks.pending")));
 
-  const options = brick.options?.length ? brickOptions(brick, offReason) : null;
+  const options = brick.options?.length ? brickOptions(brick, offWhy) : null;
   if (brick.workshop_link) {
     // Lot A (A4): a card's link to its workshop, declared in the brick's content file.
     const link = el("a", "brick-workshop-link", brick.workshop_link.label_text);
@@ -1775,20 +1777,39 @@ function updateBrickStatuses() {
   if (brick) setText(line, brickStatus(brick));
 }
 
-// Story 22: why a sub-option cannot be set while its brick is off: the brick's own reason when
-// it is unavailable, else how to turn it on. Said on hover (`title`) and to screen readers.
-function parentOffReason(brick) {
-  if (!brick.available) return brick.reason_text || t("main.bricks.parent_unavailable", { brick: brick.label_text });
-  return t("main.bricks.parent_off", { brick: brick.label_text });
+// T1: why the options of a brick off are inert, said once at the head of their list, with the
+// button that turns it on (the switch's intention). An unavailable brick has no button, and its
+// reason is already the drawer's `brick-reason`: nothing to add then.
+function parentOffNote(brick, id) {
+  if (!brick.available && brick.reason_text) return null;
+  const note = el("div", "brick-off");
+  const text = brick.available
+    ? t("main.bricks.parent_off")
+    : t("main.bricks.parent_unavailable", { brick: brick.label_text });
+  const why = el("p", "brick-off-why", text);
+  why.id = id;
+  note.appendChild(why);
+  if (brick.available) {
+    const button = el("button", "brick-edit brick-activate", t("main.bricks.activate", { brick: brick.label_text }));
+    button.type = "button";
+    button.dataset.focusKey = `activate:${brick.id}`;
+    button.addEventListener("click", () => {
+      // The button goes away with the brick on: the focus moves to the first option, which stays.
+      button.closest(".brick-options, .brick-suboption").querySelector(".brick-toggle").focus();
+      setBrick(brick.id, true);
+    });
+    note.appendChild(button);
+  }
+  return note;
 }
 
 // Story 22: a sub-option's row whose brick is off: its switch keeps its state but is greyed
-// and disabled; the session would still accept it (the API is unchanged), the UI does not.
-function markParentOff(row, toggle, offReason) {
-  if (!offReason) return;
-  // D1 (K-02): focusable, inert, and the reason written under the row (not only on hover).
+// and inert; the session would still accept it (the API is unchanged), the UI does not.
+function markParentOff(row, toggle, offWhy) {
+  if (!offWhy) return;
+  // D1 (K-02): focusable, inert, described by the one sentence at the head of the list.
   row.classList.add("is-parent-off");
-  setUnavailable(toggle, offReason, { after: row.lastElementChild });
+  markBlocked(toggle, true, offWhy);
 }
 
 function sessionKey() {
@@ -1856,7 +1877,7 @@ function downloadParts(brick) {
 
 // Story 16: the « Reranking » sub-option of the RAG card: its switch and hosting tag, its
 // reason when unavailable, and « Télécharger » while its model is missing (AD-21).
-function rerankParts(brick, offReason = null) {
+function rerankParts(brick, offWhy = null) {
   const option = brick.rerank;
   if (!option) return [];
   const box = el("div", "brick-suboption");
@@ -1871,7 +1892,9 @@ function rerankParts(brick, offReason = null) {
   toggle.addEventListener("change", () => setOption("rag_rerank", null, toggle.checked));
   // CAP-4 (panneau allégé): no « Local » tag on sub-options; reranking never leaves the workstation.
   row.append(toggle, el("span", "brick-option-name", option.label_text));
-  markParentOff(row, toggle, offReason);
+  markParentOff(row, toggle, offWhy);
+  const off = offWhy && parentOffNote(brick, offWhy);
+  if (off) box.appendChild(off);
   box.appendChild(row);
   if (!option.available && option.reason_text) {
     const why = el("p", "brick-reason", option.reason_text);
@@ -2249,7 +2272,7 @@ async function ragAction(path, body) {
   scheduleRender();
 }
 
-function brickOptions(brick, offReason = null) {
+function brickOptions(brick, offWhy = null) {
   // Sub-options (EXPERIENCE: brick-card): one switch per tool, with its hosting tag.
   const details = el("details", "brick-options");
   details.open = !store.foldedOptions.has(brick.id); // S17: unfolded, the drawer has the room
@@ -2261,11 +2284,13 @@ function brickOptions(brick, offReason = null) {
   const noun = section("main.bricks.option_nouns")[brick.id] || t("main.bricks.option_nouns.tools");
   // The folded list still shows the MCP documentation mode; the brick off, that it is off
   // (story 22: a lazy loading shown while MCP is off seemed to act).
-  const mode = offReason ? ` · ${t("main.bricks.brick_off")}` : brick.mode === "lazy" ? ` · ${brick.lazy_label_text}` : "";
-  details.classList.toggle("is-parent-off", Boolean(offReason));
+  const mode = offWhy ? ` · ${t("main.bricks.brick_off")}` : brick.mode === "lazy" ? ` · ${brick.lazy_label_text}` : "";
+  details.classList.toggle("is-parent-off", Boolean(offWhy));
   details.appendChild(
     el("summary", "", t("main.bricks.options_summary", { noun, count: on, total: brick.options.length, mode }))
   );
+  const off = offWhy && !brick.rerank && parentOffNote(brick, offWhy); // T1: else `rerankParts`'s
+  if (off) details.appendChild(off);
   const list = el("ul", "brick-option-list");
   for (const option of brick.options) {
     const row = el("label", "brick-option");
@@ -2278,7 +2303,7 @@ function brickOptions(brick, offReason = null) {
     row.append(toggle, el("span", "brick-option-name", option.label_text));
     // CAP-4 (panneau allégé): no more « Local » tag per row; only the network one matters.
     if (option.network) row.appendChild(el("span", "hosting-tag-network", option.hosting_text));
-    markParentOff(row, toggle, offReason);
+    markParentOff(row, toggle, offWhy);
     const li = el("li", "brick-option-item");
     li.appendChild(row);
     list.appendChild(li);
@@ -2294,7 +2319,7 @@ function brickOptions(brick, offReason = null) {
     toggle.dataset.focusKey = "option:mcp:lazy";
     toggle.addEventListener("change", () => setOption("mcp_mode", null, toggle.checked));
     row.append(toggle, el("span", "brick-option-name", brick.lazy_label_text));
-    markParentOff(row, toggle, offReason);
+    markParentOff(row, toggle, offWhy);
     details.appendChild(row);
   }
   if (brick.id === "skills" && brick.placement) {
@@ -2307,7 +2332,7 @@ function brickOptions(brick, offReason = null) {
     toggle.dataset.focusKey = "option:skills:placement";
     toggle.addEventListener("change", () => setOption("skills_placement", null, toggle.checked));
     row.append(toggle, el("span", "brick-option-name", brick.placement_label_text));
-    markParentOff(row, toggle, offReason);
+    markParentOff(row, toggle, offWhy);
     details.appendChild(row);
     details.appendChild(el("p", "brick-option-note", brick.placement_note_text));
   }

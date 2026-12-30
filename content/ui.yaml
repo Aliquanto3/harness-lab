@@ -394,7 +394,8 @@ main:
       no_gain: "Aucun gain pour l'instant"
       in_context: "{tokens} dans le contexte"
     parent_unavailable: "La brique {brick} est indisponible."
-    parent_off: "Activez la brique {brick} pour régler cette option."
+    parent_off: "Brique éteinte : ces réglages sont en attente."
+    activate: "Activer {brick}"
     notice_cause: "Cause : {cause}."
     stop_download: "Arrêter le téléchargement"
     stop_build: "Arrêter la construction"
@@ -1901,7 +1902,8 @@ mcp:
     prompts: "Prompts"
   lists:
     none: "Aucun"
-    waiting: "En attente"
+    not_asked: "Pas encore demandé"
+    asked: "Demande envoyée, réponse attendue"
     not_announced:
       tools: "Ce serveur n'annonce pas d'outils."
       resources: "Ce serveur n'annonce pas de ressources."
@@ -1910,9 +1912,9 @@ mcp:
     failed_resources: "La liste des ressources a échoué : {reason}"
     failed_prompts: "La liste des prompts a échoué : {reason}"
     no_tools_announced: "Ce serveur n'annonce pas d'outils : rien n'entre dans le bloc « outils »."
-    none_tools: "Aucun outil"
-    none_resources: "Aucune ressource"
-    none_prompts: "Aucun prompt"
+    none_tools: "Ce serveur a répondu : sa liste d'outils est vide."
+    none_resources: "Ce serveur a répondu : sa liste de ressources est vide."
+    none_prompts: "Ce serveur a répondu : sa liste de prompts est vide."
   # S33 : qui choisit, sous le titre de chaque colonne de la fenêtre 3.
   who:
     tools: "Le modèle choisit"
