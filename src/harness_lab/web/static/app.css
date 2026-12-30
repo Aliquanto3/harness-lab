@@ -2705,7 +2705,8 @@ body.focus-mode .pane.is-focused .pane-body-orch {
 }
 
 /* Story 22: a sub-option whose brick is off keeps its state, greyed: never the primary of an
-   active switch. The reason is on the row (`title`) and on the switch (`aria-description`). */
+   active switch. The reason is at the head of the list (T1, `.brick-off`), the switches'
+   `aria-describedby`. */
 .is-parent-off .brick-toggle:checked {
   background: var(--color-muted);
 }
@@ -2721,6 +2722,22 @@ body.focus-mode .pane.is-focused .pane-body-orch {
 }
 
 .brick-options.is-parent-off > summary {
+  color: var(--color-ink-soft);
+}
+
+/* T1: the one reason of a brick off, at the head of its options, with its button. */
+.brick-off {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2);
+  margin-top: var(--spacing-1);
+}
+
+.brick-off-why {
+  flex: 1 1 14em;
+  margin: 0;
+  font-size: var(--typography-body-sm-font-size);
   color: var(--color-ink-soft);
 }
 
