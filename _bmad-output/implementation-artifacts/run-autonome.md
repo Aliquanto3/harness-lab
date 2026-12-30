@@ -96,3 +96,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 19:19 · T1 · fusion · PR #378 MERGED · 6a2812de
 - 2026-12-30 19:21 · T10 · review · passe 2 (Sonnet) : 0 Important, 181 vérifications E2E ; connu : la page Diagnostic montre la cause brute du fournisseur sous le message · ae353d5d
 - 2026-12-30 19:31 · T6 · dev · fini, 683 tests ciblés, 277 vérifications E2E · 935d63ed
+- 2026-12-30 19:31 · T6 · PR · #383 ouverte · 935d63ed
