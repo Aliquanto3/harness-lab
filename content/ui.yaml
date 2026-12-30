@@ -377,6 +377,8 @@ main:
       reads: "Ce que le modèle lit"
       acts: "Ce que le harnais fait"
     status:
+      state_active: "Active"
+      state_inactive: "Éteinte"
       imposed: "Imposé par ce modèle"
       unavailable: "Indisponible"
       not_installed: "Non installé"

@@ -50,7 +50,7 @@ colors:
   discipline-context: '#1F8155'
   discipline-context-soft: '#E2F1E8'
   discipline-harness: '#B83A75'
-  discipline-harness-soft: '#ECF0F5'
+  discipline-harness-soft: '#FAE8F0'
   discipline-network: '#A87A00'
   discipline-network-soft: '#FBF1D6'
   discipline-neutral: '#6F7378'
@@ -115,7 +115,7 @@ colors:
   discipline-context-dark: '#8CC7A0'
   discipline-context-soft-dark: '#15291D'
   discipline-harness-dark: '#E58FB8'
-  discipline-harness-soft-dark: '#1E242C'
+  discipline-harness-soft-dark: '#33192A'
   discipline-network-dark: '#E3C26B'
   discipline-network-soft-dark: '#3A3112'
   discipline-neutral-dark: '#A9B4C6'
@@ -470,18 +470,17 @@ components:
     punctuation: '{colors.ink-soft}'
     indent: '{spacing.4}'
     typography: '{typography.code}'
+  # T2 (2026-12-30): outline in the discipline's colour, on or off; ground tinted when on only.
   brick-card:
-    background: '{colors.discipline-neutral-soft}'
-    border: '{colors.line}'
-    rule: '{colors.discipline-neutral}'
+    background: '{colors.surface-raised}'
+    border: '{components.discipline-code}'
+    rule: '{components.discipline-code}'
     rule-width: 5px
-    foreground: '{colors.ink-soft}'
-    shadow: '{colors.line}'
+    foreground: '{colors.ink}'
     radius: '{rounded.md}'
-    active-rule: '{components.discipline-code}'
+    hover-ring: '{components.discipline-code}'
+    hover-ring-width: 3px
     active-background: '{components.discipline-code}'
-    active-foreground: '{colors.ink}'
-    active-shadow: '{colors.line-strong}'
     unavailable-foreground: '{colors.ink-soft}'
     reason-color: '{colors.ink-soft}'
     status-typography: '{typography.body-sm}'
@@ -960,7 +959,7 @@ components:
 > | `ink-fill` / `ink-fill-edge` | `encre-pleine` / `trait-fort` | `on-ink` / `on-ink-soft` | `sur-encre` / `sur-encre-attenue` |
 > | `button` / `button-hover` / `on-button` | `bouton` / `bouton-survol` / `sur-bouton` | `on-primary` / `on-discipline` | `sur-primaire` |
 > | `on-vivid` / `on-status` | `texte-sur-vif` / `sur-statut` | `focus` | `focus` |
-> | disciplines `prompt`, `context`, `harness`, `network`, `neutral` | `cat-1`, `cat-3`, `cat-4`, `cat-2`, `cat-7` | leurs fonds doux | `primaire-doux`, `succes-doux`, `surface-alt`, `accent-doux`, `surface-alt` |
+> | disciplines `prompt`, `context`, `harness`, `network`, `neutral` | `cat-1`, `cat-3`, `cat-4`, `cat-2`, `cat-7` | leurs fonds doux | `primaire-doux`, `succes-doux`, hors charte (rose pâle, T2), `accent-doux`, `surface-alt` |
 > | segments `system-prompt`, `global-memory`, `tool-descriptions`, `history`, `rag`, `tool-results`, `message`, `free` | `cat-1`, `cat-8`, `cat-6`, `cat-7`, `cat-2`, `cat-5`, `cat-4`, `surface-alt` | `produced-soft` / `reasoning-soft` | `surface-alt` / `accent-doux` |
 > | `json-key` / `json-string` / `json-literal` | `primaire-vif` / `alerte-texte` / `succes` | `logo-tile` / `picto-*` | `sur-encre` / `pictogramme-*` |
 
@@ -1005,10 +1004,12 @@ Deux thèmes, clair et sombre (story 31), au choix du formateur par un sélecteu
 |---|---|---|---|
 | Prompt engineering | `discipline-prompt` `#0B6B78` | `discipline-prompt-soft` `#EEE9FC` | Raisonnement, prompt système |
 | Context engineering | `discipline-context` `#0F7B6C` | `discipline-context-soft` `#E2F3EF` | mémoires, RAG, skills, compression |
-| Harness engineering | `discipline-harness` `#B8327A` | `discipline-harness-soft` `#FBE7F1` | outils, MCP, hooks, sous-agent, étapes du harnais |
+| Harness engineering | `discipline-harness` `#B8327A` | `discipline-harness-soft` `#FAE8F0` | outils, MCP, hooks, sous-agent, étapes du harnais |
 | Sort du poste de travail | `discipline-network` `#D9A400` | `discipline-network-soft` `#FFF5D1` | nœuds réseau, étapes avec données sortantes, puce « RÉSEAU » |
-| Neutre | `discipline-neutral` `#8A8A9E` | `discipline-neutral-soft` `#EFEFF4` | message et gabarit, fichiers du harnais, brique éteinte |
+| Neutre | `discipline-neutral` `#8A8A9E` | `discipline-neutral-soft` `#EFEFF4` | message et gabarit, fichiers du harnais |
 | Modèle | `ink-fill` | `ink-fill` | tuiles des appels, demandes d'outil et réponses finales ; plaque du modèle |
+
+`discipline-harness-soft` (T2, 2026-12-30) : `#FAE8F0` en clair, `#33192A` en sombre. La charte v2.1 ne publie pas de fond doux pour `cat-4` ; `surface-alt`, pris à sa place, était aussi le fond neutre, et une brique harness allumée ne se distinguait pas d'une brique éteinte. Avec `ok-soft`, c'est l'une des deux couleurs propres à HarnessLab.
 
 Contrastes, verrouillés par `tests/test_web_tokens.py` (calcul WCAG en Python) :
 
@@ -1245,7 +1246,8 @@ Noms de composants identiques dans EXPERIENCE.md, section Component Patterns.
 - **Bloc produit (`produced-block`)** (story 32) : fond `{colors.produced-soft}` (réflexion : `{colors.reasoning-soft}`), filet gauche de 4 px `{colors.ink}`, `{rounded.md}` ; en tête, l'étiquette « Produit par le modèle » en pilule `{colors.ink}` / `{colors.on-ink}`, puis le type (« Réflexion », « Réponse », « Appel d'outil ») en `label` encre ; texte en `code`. Le produit n'a jamais un fond de discipline : on distingue d'un coup d'œil ce que le modèle a lu de ce qu'il a écrit.
 - **Arbre JSON (`json-tree`)** (story 32) : en `code`, indenté de `{spacing.4}` sous un filet `{colors.line}` ; un `details` par objet ou tableau, ouvert par défaut, résumé « … } n clés » quand il est replié ; clés en `{colors.json-key}` (graisse 600), chaînes en `{colors.json-string}`, littéraux en `{colors.json-literal}`, ponctuation en encre douce. Le bouton « Texte exact » (`label`, bordé `{colors.line}`, pressé sur l'encre) montre la sous-chaîne envoyée sur blanc.
 - **Panneau des briques** (story 33) : en tête, la légende des quatre disciplines (`discipline-legend` : « Prompt engineering », « Context engineering », « Harness engineering », « Sort du poste de travail » avec 🌐 dans sa pastille), puis deux groupes titrés en `label` majuscule encre douce, « Ce que le modèle lit » et « Ce que le harnais fait », selon le groupe que la session déclare pour chaque brique.
-- **Carte de brique (`brick-card`)** : nom, interrupteur (`brick-toggle`), puce de catégorie (`category-chip` : « prompt engineering », « context engineering », « harness engineering », bordée et teintée de sa discipline), étiquette de lieu d'hébergement (`hosting-tag-local`, neutre), puce « 🌐 RÉSEAU » (`hosting-tag-network`) quand une option activée sort du poste, ligne d'état (`brick-status`, `body-sm`), explication dépliable. Relief `{colors.line}`. Active : fond doux de sa discipline, trait gauche de 5 px de sa couleur, interrupteur coché de sa couleur, texte encre, relief `{colors.line-strong}`. Éteinte : grisée, fond `{colors.discipline-neutral-soft}`, trait `{colors.discipline-neutral}`, texte `{colors.ink-soft}`. Raisonnement imposé par le modèle : interrupteur coché et désactivé, 🔒 à côté. Indisponible : posée à plat (sans relief), bordure en tirets, texte encre douce, interrupteur désactivé, raison toujours visible en `{colors.ink-soft}`. Sous-option d'une brique éteinte ou indisponible : interrupteur désactivé, coché en `{colors.muted}` au lieu du pétrole (`brick-toggle.parent-off`), libellé et résumé en `{colors.ink-soft}`.
+- **Carte de brique (`brick-card`)** : nom, interrupteur (`brick-toggle`), puce de catégorie (`category-chip` : « prompt engineering », « context engineering », « harness engineering », bordée et teintée de sa discipline), étiquette de lieu d'hébergement (`hosting-tag-local`, neutre), puce « 🌐 RÉSEAU » (`hosting-tag-network`) quand une option activée sort du poste, ligne d'état (`brick-status`, `body-sm`), explication dépliable. T2 (2026-12-30) : contour de 1 px et trait gauche de 5 px toujours de la couleur de sa discipline, celle de la légende, texte encre. Active : fond doux de sa discipline, interrupteur coché de sa couleur. Éteinte : fond `{colors.surface-raised}`, interrupteur à gauche ; l'état se lit donc sans la couleur. Survolée, ou ouverte dans le tiroir de détail : contour épais de 3 px, une ombre portée, sans agrandir ni déplacer la ligne. Raisonnement imposé par le modèle : interrupteur coché et désactivé, 🔒 à côté. Indisponible : posée à plat (sans relief), bordure en tirets, texte encre douce, interrupteur désactivé, raison toujours visible en `{colors.ink-soft}`. Sous-option d'une brique éteinte ou indisponible : interrupteur désactivé, coché en `{colors.muted}` au lieu du pétrole (`brick-toggle.parent-off`), libellé et résumé en `{colors.ink-soft}`.
+- **Bandeau du tiroir de détail (`detail-drawer`)** (T2, 2026-12-30) : pour un élément qui a une discipline (`tone`), fond de sa couleur, texte, boutons en contour et anneau de focus en `{colors.on-discipline}`, nom de la discipline en `{typography.body-sm}` sous le titre. Son contrôle (`control`), l'interrupteur de la brique : plein et pastille à droite allumé, creux et pastille à gauche éteint, tirets bloqué, son état en un mot dessous (masqué sous 480 px). Sans discipline (page Modèles), le bandeau reste sur `{colors.surface-raised}`.
 - **Tiroir d'édition (`edit-drawer`)** : panneau qui glisse par-dessus le panneau des briques pour éditer le prompt système ou la mémoire globale ; champ en `{typography.code}`. Confirmation d'enregistrement en `body-sm` encre, précédée de « ✓ ». Mémoire globale : en-tête (titre, croix « × » en bouton icône `{rounded.sm}` bordé `{colors.line}`), liste défilante, pied fixe séparé par un filet `{colors.line}` avec « Tout effacer » (`button-danger`) et « Fermer » (`button-secondary`) ; « Enregistrer » et « Supprimer » d'une entrée en actions compactes à plat, fond crème, bordure `{colors.line}`, `{rounded.sm}`.
 - **Messages (`chat-message-user`, `chat-message-model`)** : bulles `{rounded.lg}` à coin de 6 px côté locuteur ; utilisateur sur l'encre, texte `{colors.on-ink}` (story 33), modèle sur `{colors.surface-raised}` bordé. Typographie `chat`. Bloc de raisonnement (`reasoning-block`) replié sur crème, en `body-sm`.
 - **Champ de saisie (`composer`)** : pilule en `chat`, bordure `{colors.line}`, `{colors.primary}` au focus ; bouton d'envoi primaire rond à droite.

@@ -2,11 +2,14 @@
 //
 // - `openDetail(items, index, opener)`: `items` is an array, or a function returning it (read
 //   again at each move and refresh). An item: `{ id, title, summary?, content?: () => Node |
-//   Node[] }`, `id` stable and unique. `summary` is the drawer's first line.
+//   Node[], tone?, control?: () => Node }`, `id` stable and unique. `summary` is the drawer's
+//   first line. T2: `tone` is a discipline (`prompt`, `context`, `harness`): the header takes its
+//   colour (`data-discipline`, whose `--discipline*` come from app.css) and says its name, the
+//   legend's; `control` is built at each draw into the header. Without them, the plain header.
 // - `refreshDetail(items?)`: after new data. The shown item is found by `id` (items may be added
 //   or removed around it; if it is gone, its neighbour; an empty list closes), and scroll,
-//   focus, unsent field values and open `<details>` are kept. Give a control of `content` an
-//   `id` or a `data-focus-key` so that it keeps the focus even when its label changes.
+//   focus, unsent field values and open `<details>` are kept. Give a control of `content` or
+//   `control` an `id` or a `data-focus-key` so that it keeps the focus even when its label changes.
 // - `closeDetail()`; `detailItemId()`: the shown item's id, `null` when closed.
 // - `onDetailChange(listener)`: called with that id once the drawer opened, moved, was
 //   refreshed or closed.
@@ -40,13 +43,13 @@ const isOpen = () => panel !== null && !panel.hidden;
 const listeners = [];
 const changed = () => listeners.forEach((listener) => listener(detailItemId()));
 
-function control(className, onClick, child) {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = className;
-  button.append(child);
-  button.addEventListener("click", onClick);
-  return button;
+function button(className, onClick, child) {
+  const node = document.createElement("button");
+  node.type = "button";
+  node.className = className;
+  node.append(child);
+  node.addEventListener("click", onClick);
+  return node;
 }
 
 function build() {
@@ -61,10 +64,17 @@ function build() {
   const title = document.createElement("h2");
   title.id = "detail-drawer-title";
   title.setAttribute("aria-live", "polite");
-  const prev = control("detail-drawer-prev", () => move(-1), "◀");
-  const next = control("detail-drawer-next", () => move(1), "▶");
-  const close = control("detail-drawer-close", () => closeDetail(), icon("cross"));
-  head.append(prev, next, title, close);
+  const tone = document.createElement("p");
+  tone.className = "detail-drawer-tone";
+  const heading = document.createElement("div");
+  heading.className = "detail-drawer-heading";
+  heading.append(title, tone);
+  const slot = document.createElement("div");
+  slot.className = "detail-drawer-control";
+  const prev = button("detail-drawer-prev", () => move(-1), "◀");
+  const next = button("detail-drawer-next", () => move(1), "▶");
+  const close = button("detail-drawer-close", () => closeDetail(), icon("cross"));
+  head.append(prev, next, heading, slot, close);
   const body = document.createElement("div");
   body.className = "detail-drawer-body";
   const summary = document.createElement("p");
@@ -75,17 +85,20 @@ function build() {
   panel.append(head, body);
   panel.addEventListener("keydown", (event) => trapTab(event, panel));
   document.body.append(panel);
-  parts = { title, prev, next, close, body, summary, content };
+  parts = { head, title, tone, slot, prev, next, close, body, summary, content };
 }
 
 // ---------- what a redraw keeps ----------
 
-// The controls of the content by a key that survives a redraw: their id or `data-focus-key`,
+// Where an item's own controls are: the header's slot, then the content.
+const ownControl = (node) => parts.slot.contains(node) || parts.content.contains(node);
+
+// The controls of the item by a key that survives a redraw: their id or `data-focus-key`,
 // else what they are and say, numbered among their namesakes.
 function keyed() {
   const seen = new Map();
   const found = new Map();
-  for (const node of parts.content.querySelectorAll(KEYED)) {
+  for (const node of [parts.slot, parts.content].flatMap((zone) => [...zone.querySelectorAll(KEYED)])) {
     let key = node.id || node.dataset.focusKey;
     if (!key) {
       const said = node.matches("button, a, summary") ? node.textContent : "";
@@ -121,8 +134,8 @@ function restore(before, after) {
 
 function render(item, keep) {
   const active = document.activeElement;
-  const hadFocus = keep && parts.content.contains(active);
-  const lostFocus = !keep && parts.content.contains(active);
+  const hadFocus = keep && ownControl(active);
+  const lostFocus = !keep && ownControl(active);
   const before = keep ? keyed() : new Map();
   const focusKey = hadFocus ? [...before].find(([, node]) => node === active)?.[0] : null;
   const caret = hadFocus && typeof active.selectionStart === "number" ? [active.selectionStart, active.selectionEnd] : null;
@@ -130,6 +143,13 @@ function render(item, keep) {
 
   shownId = item.id;
   if (parts.title.textContent !== item.title) parts.title.textContent = item.title;
+  if (item.tone) parts.head.dataset.discipline = item.tone;
+  else delete parts.head.dataset.discipline;
+  parts.tone.textContent = item.tone ? t(`main.disciplines.${item.tone}`) : "";
+  parts.tone.hidden = !item.tone;
+  const own = item.control?.();
+  parts.slot.replaceChildren(...(own ? [own] : []));
+  parts.slot.hidden = !own;
   parts.summary.textContent = item.summary ?? "";
   parts.summary.hidden = !item.summary;
   const made = item.content?.() ?? [];
@@ -225,6 +245,7 @@ export function closeDetail({ returnFocus = true } = {}) {
   if (!isOpen()) return;
   panel.hidden = true;
   shownId = null;
+  parts.slot.replaceChildren();
   parts.content.replaceChildren();
   if (returnFocus && opener && opener !== document.body) {
     // A redraw of the page may have replaced the opener: its twin by id or focus key.

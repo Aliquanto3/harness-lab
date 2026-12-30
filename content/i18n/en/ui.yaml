@@ -364,6 +364,8 @@ main:
       reads: "What the model reads"
       acts: "What the harness does"
     status:
+      state_active: "On"
+      state_inactive: "Off"
       imposed: "Imposed by this model"
       unavailable: "Unavailable"
       not_installed: "Not installed"

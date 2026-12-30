@@ -303,6 +303,8 @@ _THEME_PAIRS = [
         )
     ),
     ("picto-tile", "surface", 3.0),
+    # T2: a brick's outline, and its switch when on, against the row's own tinted ground.
+    *((f"discipline-{n}", f"discipline-{n}-soft", 3.0) for n in ("prompt", "context", "harness")),
 ]
 
 
@@ -350,9 +352,10 @@ def test_the_contrast_check_catches_a_weak_pair():
     assert round(_contrast(palette["surface"], palette["surface"]), 1) == 1.0
 
 
-# C4 (decision 3 a): the one colour of HarnessLab the generic charte v2.1 does not publish, the
-# soft green of « OK, réussi, faible, Autoriser » (a gap to report to the charte's maintainers).
-_HARNESSLAB_ONLY = {"ok-soft"}
+# The colours of HarnessLab the generic charte v2.1 does not publish (gaps to report to its
+# maintainers): the soft green of « OK, réussi, faible, Autoriser » (C4, decision 3 a) and the
+# pale pink of harness engineering (T2: `surface-alt`, in its place, was the neutral ground too).
+_HARNESSLAB_ONLY = {"ok-soft", "discipline-harness-soft"}
 
 
 def test_every_color_comes_from_a_charte_v21_value():
@@ -926,6 +929,55 @@ def test_the_gold_rule_sits_under_the_page_titles():
     }
     for name, (block, value) in blocks.items():
         assert re.findall(r"--color-title-rule: (#\w+);", block) == [value], name
+
+
+# ---------- T2: the colour of a discipline, on the rows and the drawer's header ----------
+
+
+def _rule_body(name: str, selector: str) -> str:
+    """The one rule of a selector, the media queries left out."""
+    css = _COMMENTS[".css"].sub("", (STATIC_DIR / name).read_text(encoding="utf-8"))
+    css = re.sub(r"^@media[^{]*\{.*?^\}", "", css, flags=re.S | re.M)
+    bodies = [b for sel, b in _RULE.findall(css) if " ".join(sel.split()) == selector]
+    assert len(bodies) == 1, (name, selector, len(bodies))
+    return bodies[0]
+
+
+def test_the_harness_soft_ground_is_a_pale_pink_apart_from_the_neutral_one():
+    expected = {"clair": "#FAE8F0", "sombre": "#33192A"}
+    for theme, palette in _palettes().items():
+        soft = palette["discipline-harness-soft"]
+        assert soft == expected[theme]
+        assert soft not in (palette["discipline-neutral-soft"], palette["surface-raised"])
+        red, green, blue = (int(soft[i : i + 2], 16) for i in (1, 3, 5))
+        assert red > blue > green, f"{theme}: {soft} is not a pink"
+    for name, block in _tokens_blocks().items():
+        value = _declarations(block)["--color-discipline-harness-soft"]
+        assert value == expected["sombre" if name == "root" else "clair"], name
+
+
+def test_the_soft_grounds_of_the_disciplines_all_differ_from_a_row_switched_off():
+    for theme, palette in _palettes().items():
+        grounds = [palette[f"discipline-{n}-soft"] for n in ("prompt", "context", "harness")]
+        assert len({*grounds, palette["surface-raised"]}) == 4, theme
+
+
+def test_a_brick_row_is_outlined_in_its_discipline_and_tinted_only_when_on():
+    row = _rule_body("app.css", ".brick-card")
+    assert "border: 1px solid var(--discipline);" in row
+    assert "background: var(--color-surface-raised);" in row
+    assert _rule_body("app.css", ".brick-card.is-active").split() == [
+        "background:",
+        "var(--discipline-soft);",
+    ]
+    hover = '.brick-card:hover, .brick-card:has(> .brick-line > .brick-name[aria-expanded="true"])'
+    assert _rule_body("app.css", hover).strip() == "box-shadow: 0 0 0 3px var(--discipline);"
+
+
+def test_only_a_header_with_a_discipline_is_coloured():
+    toned = _rule_body("pages.css", ".detail-drawer header[data-discipline]")
+    assert "background: var(--discipline);" in toned and "color: var(--on-discipline);" in toned
+    assert "--discipline" not in _rule_body("pages.css", ".detail-drawer header")
 
 
 # ---------- C4: state colours, readable secondary text, disabled buttons ----------
