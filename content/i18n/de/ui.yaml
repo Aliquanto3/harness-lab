@@ -1882,7 +1882,8 @@ mcp:
     prompts: "Prompts"
   lists:
     none: "Keine"
-    waiting: "Ausstehend"
+    not_asked: "Noch nicht angefragt"
+    asked: "Anfrage gesendet, Antwort erwartet"
     not_announced:
       tools: "Dieser Server kündigt keine Tools an."
       resources: "Dieser Server kündigt keine Ressourcen an."
@@ -1891,9 +1892,9 @@ mcp:
     failed_resources: "Die Liste der Ressourcen ist fehlgeschlagen: {reason}"
     failed_prompts: "Die Liste der Prompts ist fehlgeschlagen: {reason}"
     no_tools_announced: "Dieser Server kündigt keine Tools an: Nichts kommt in den Block „Tools“."
-    none_tools: "Kein Tool"
-    none_resources: "Keine Ressource"
-    none_prompts: "Kein Prompt"
+    none_tools: "Dieser Server hat geantwortet: Seine Liste der Tools ist leer."
+    none_resources: "Dieser Server hat geantwortet: Seine Liste der Ressourcen ist leer."
+    none_prompts: "Dieser Server hat geantwortet: Seine Liste der Prompts ist leer."
   # S33 : qui choisit, sous le titre de chaque colonne de la fenêtre 3.
   who:
     tools: "Das Modell wählt"

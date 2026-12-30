@@ -647,10 +647,11 @@ body.mcp-page {
 .mcp-commands {
   display: grid;
   grid-template-columns: var(--mcp-columns, minmax(0, 1fr));
-  align-items: start;
   gap: var(--spacing-2);
 }
 
+.mcp-column-who[hidden],
+.mcp-column-list[hidden],
 .mcp-commands[hidden],
 .mcp-run[hidden],
 .mcp-fold[hidden] {
@@ -664,18 +665,76 @@ body.mcp-page {
     gap: var(--spacing-2);
   }
 
-  .mcp-column.is-empty {
-    display: flex;
-    align-items: baseline;
-    gap: var(--spacing-2);
-  }
 }
 
 .mcp-column {
   position: relative; /* holds its own `mcp-sr-only` */
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  padding: var(--spacing-2);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-md);
+}
+
+/* T9: the column follows the step shown. Not asked yet, a dashed frame; asked, the frame of the
+   step under way and a large « ? » (a drawing: the state is written under it). */
+.mcp-column[data-state="idle"],
+.mcp-column[data-state="asked"] {
+  min-height: 16em;
+}
+
+.mcp-column[data-state="idle"] {
+  border-style: dashed;
+}
+
+.mcp-column[data-state="asked"] {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 1px var(--color-primary);
+}
+
+/* One under the other (see above): no empty height. */
+@container mcp-harness (max-width: 25em) {
+  .mcp-column[data-state] {
+    min-height: 0;
+  }
+}
+
+.mcp-column-state:empty {
+  display: none;
+}
+
+.mcp-column[data-state="asked"] .mcp-column-state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.mcp-column-mark {
+  color: var(--color-primary);
+  font: var(--typography-heading-font-weight) 5em / 1 var(--typography-heading-font-family);
+}
+
+.mcp-column-state .mcp-note {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.mcp-column-list {
   display: grid;
   gap: var(--spacing-1);
+}
+
+.mcp-column-names {
+  max-height: 19em;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .mcp-column-title {
@@ -686,6 +745,10 @@ body.mcp-page {
   margin: 0;
   font: var(--typography-heading-font-weight) var(--typography-body-font-size) /
     var(--typography-heading-line-height) var(--typography-heading-font-family);
+}
+
+.mcp-column.is-empty .mcp-column-title > svg {
+  display: none;
 }
 
 .mcp-column.is-empty .mcp-column-title {

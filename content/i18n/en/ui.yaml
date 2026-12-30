@@ -1882,7 +1882,8 @@ mcp:
     prompts: "Prompts"
   lists:
     none: "None"
-    waiting: "Waiting"
+    not_asked: "Not asked yet"
+    asked: "Request sent, reply expected"
     not_announced:
       tools: "This server announces no tools."
       resources: "This server announces no resources."
@@ -1891,9 +1892,9 @@ mcp:
     failed_resources: "The list of resources failed: {reason}"
     failed_prompts: "The list of prompts failed: {reason}"
     no_tools_announced: "This server announces no tools: nothing enters the “tools” block."
-    none_tools: "No tool"
-    none_resources: "No resource"
-    none_prompts: "No prompt"
+    none_tools: "This server replied: its list of tools is empty."
+    none_resources: "This server replied: its list of resources is empty."
+    none_prompts: "This server replied: its list of prompts is empty."
   # S33 : qui choisit, sous le titre de chaque colonne de la fenêtre 3.
   who:
     tools: "The model chooses"
