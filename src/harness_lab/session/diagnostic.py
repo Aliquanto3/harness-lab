@@ -65,6 +65,7 @@ from harness_lab.models.cloud_catalog import (
     CatalogState,
     cached_catalog,
     cached_summary,
+    excluded_by_name,
     refresh_catalog,
 )
 from harness_lab.models.engine import CancelToken, SpecializedRole, pooling_of, specialized_role
@@ -98,9 +99,10 @@ def _cat(*parts: Any) -> Lazy:
 
 def _catalog_notices(entry: CloudModel) -> list[Message]:
     """C3 (F7, T5): what the choice of a catalog model says besides: its default settings,
-    and its unknown price (decision 2: chosen, « non compté » in the spend)."""
+    and its unknown price (decision 2: chosen, « non compté » in the spend). T10: a model
+    declared by hand under a name the lists leave out stays choosable, and says so."""
     if not entry.from_catalog:
-        return []
+        return [_m("cloud.name_excluded")] if excluded_by_name(entry.model) else []
     notices = [_m("cloud.catalog_defaults")]
     if entry.pricing is None:
         notices.append(_m("cloud.price_unknown"))
@@ -1227,7 +1229,7 @@ class DiagnosticSession:
                     "test_hint_text": fill(content.test_hint_text, entry, content)
                     if content
                     else "",
-                    "warning": warning_fr(entry, content) if content else None,
+                    "warning": self._declared_warning(entry, content) if content else None,
                     "last_test": self._last_tests.get(entry.id),
                     # FinOps: the declared prices, `None` without them.
                     "price_text": None if price is None else self._rendered(price),
@@ -1463,6 +1465,12 @@ class DiagnosticSession:
             "last_model": last_models.get(provider.id),
         }
 
+    def _declared_warning(self, entry: CloudModel, content: CloudContent) -> dict[str, object]:
+        """A declared model's warning; `catalog_text` when it has something to add (T10)."""
+        notices = "".join(render(n, self.language()) for n in _catalog_notices(entry)).strip()
+        warning = warning_fr(entry, content)
+        return {**warning, "catalog_text": notices} if notices else warning
+
     def _card(self, provider: config.CloudProvider) -> dict[str, object]:
         return self._provider_card(
             provider, self._cloud_content(), config.load_config().cloud_last_models
@@ -1542,7 +1550,13 @@ class DiagnosticSession:
                         "publisher": None,
                         "declared": False,
                         "gone": True,
-                        "gone_text": self._t("cloud.gone", model=name, provider=provider.provider),
+                        "gone_text": self._t(
+                            "cloud.excluded"
+                            if provider.catalog in ("openai", "gemini") and excluded_by_name(name)
+                            else "cloud.gone",
+                            model=name,
+                            provider=provider.provider,
+                        ),
                     }
                 )
         first = next((str(o["id"]) for o in (*recommended, *others) if not o["gone"]), None)

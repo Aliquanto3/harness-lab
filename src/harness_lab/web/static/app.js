@@ -3449,13 +3449,14 @@ function openCloudWarning(model) {
   const icons = w.icons ?? {};
   const provider = cloudWarningPoint(icons.provider, w.provider_heading_text ?? w.provider_text);
   if (w.provider_rows?.length) provider.append(cloudWarningTable(w.provider_rows));
-  document
-    .getElementById("cloud-warning-points")
-    .replaceChildren(
-      cloudWarningPoint(icons.sent, w.sent_text),
-      provider,
-      cloudWarningPoint(icons.unseen, w.unseen_text),
-    );
+  const points = [
+    cloudWarningPoint(icons.sent, w.sent_text),
+    provider,
+    cloudWarningPoint(icons.unseen, w.unseen_text),
+  ];
+  // T10: a model declared by hand under a name the lists leave out, as on the Models page.
+  if (w.catalog_text) points.push(el("li", "catalog-notice", w.catalog_text));
+  document.getElementById("cloud-warning-points").replaceChildren(...points);
   setText(document.getElementById("cloud-warning-confirm"), w.confirm_text);
   setText(document.getElementById("cloud-warning-cancel"), w.cancel_text);
   document.getElementById("cloud-warning").showModal();

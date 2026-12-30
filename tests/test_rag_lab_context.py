@@ -492,17 +492,25 @@ def test_every_context_option_has_a_sheet_with_a_source(lang):
     for option in rag_lab.OPTIONS["context"]:
         sheet = sheets[f"context.{option}"]
         assert sheet.sources and sheet.bench_text == ""
-        for block in (sheet.purpose_text, sheet.when_text, sheet.cost_text, sheet.literature_text):
+        for block in (
+            sheet.purpose_text,
+            sheet.use_text,
+            sheet.avoid_text,
+            sheet.cost_build_text,
+            sheet.cost_update_text,
+            sheet.cost_query_text,
+            sheet.literature_text,
+        ):
             assert block.strip()
     assert "Lost in the Middle" in sheets["context.order"].literature_text
     assert any("Lost in the Middle" in s.label_text for s in sheets["context.order"].sources)
-    assert "Headroom" in sheets["context.compress"].when_text
-    assert "4" in sheets["context.budget"].when_text and "096" in sheets["context.budget"].when_text
+    assert "Headroom" in sheets["context.compress"].avoid_text
+    assert "4" in sheets["context.budget"].use_text and "096" in sheets["context.budget"].use_text
 
 
 def test_the_compress_sheet_says_prose_barely_shrinks():
-    when = rag_lab.load_lab_content("fr").sheets["context.compress"].when_text
-    assert "sorties structurées" in when and "prose" in when
+    sheet = rag_lab.load_lab_content("fr").sheets["context.compress"]
+    assert "sorties structurées" in sheet.use_text and "prose" in sheet.avoid_text
 
 
 # ---------- criterion 16: nothing is lost on the way to the journal ----------

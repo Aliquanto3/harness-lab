@@ -1093,6 +1093,7 @@ config:
     reserved_id: "Cloud model “{name}” left out: an id of the form “<provider>__…” is reserved for the models of a provider's list. Rename it in harness-lab.toml or settings.json, then restart HarnessLab."
     choice_never_read: "the model list of {provider} has not been read yet: only its recommended models can be chosen. Open the Models page with the network to read it."
     choice_withdrawn: "“{model}” is no longer offered by the provider {provider}: it is missing from its last list read."
+    choice_excluded: "“{model}” from {provider} is not offered as a text model: its name denotes another kind of model."
     choice_invalid: "“{model}” of {provider} cannot be used: its description in the provider's list is unusable ({fields})."
   cloud_quota: "Unavailable: the quota of {tpm} tokens per minute leaves no room for the context once the answer is reserved ({reserve} tokens)."
   rag_embedding:
@@ -2066,6 +2067,8 @@ diagnostic:
     test_tool_called: " Tool call received: {name}."
     test_ok: "Test passed: {provider} answers{rate}.{called}"
     gone: "{model} is no longer offered by {provider}."
+    excluded: "{model} from {provider} is not offered as a text model."
+    name_excluded: " This name usually denotes a model that is not a text model: calls may fail."
 
 # `cli.py`: the terminal, always in English (`msg(key, "en")`); French kept as the reference.
 cli:
@@ -2330,6 +2333,7 @@ models:
     another_address: another address
     quota_refused: "The provider refuses the call: {quota}."
     no_quota: "{provider} refuses the call. No active quota on this account: check the plan in the provider's console."
+    zero_limit: "{provider} refuses the call: your plan does not give access to the model “{model}” (its quota is zero)."
     no_credit: "{provider} refuses the call: the account's credit is exhausted. Add credit in the provider's console."
     quota:
       second: quota exceeded per second
