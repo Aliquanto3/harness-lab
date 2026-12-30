@@ -1715,6 +1715,17 @@ function brickDetail(brick) {
   if (brick.limits_text) card.appendChild(el("p", "brick-limits", brick.limits_text));
   if (brick.variants) card.appendChild(variantParts(brick.variants)); // J14
 
+  if (brick.id === "global_memory") card.append(...memoryCardParts(brick));
+  if (brick.id === "system_prompt") {
+    const edit = el("button", "brick-edit", t("main.bricks.edit_prompt"));
+    edit.type = "button";
+    edit.disabled = !brick.available;
+    edit.id = "edit-system-prompt";
+    edit.dataset.focusKey = "edit";
+    edit.addEventListener("click", openDrawer);
+    card.appendChild(edit);
+  }
+  // T4: after the settings.
   if (brick.explanation_text?.length || brick.outbound_text) {
     // S17: written in full, the drawer has the room; the outbound text (story 23) ends it.
     const explain = el("div", "brick-explain");
@@ -1725,16 +1736,6 @@ function brickDetail(brick) {
       explain.insertBefore(el("p", "brick-outbound", brick.outbound_text), explain.querySelector("details"));
     }
     card.appendChild(explain);
-  }
-  if (brick.id === "global_memory") card.append(...memoryCardParts(brick));
-  if (brick.id === "system_prompt") {
-    const edit = el("button", "brick-edit", t("main.bricks.edit_prompt"));
-    edit.type = "button";
-    edit.disabled = !brick.available;
-    edit.id = "edit-system-prompt";
-    edit.dataset.focusKey = "edit";
-    edit.addEventListener("click", openDrawer);
-    card.appendChild(edit);
   }
   return card;
 }
