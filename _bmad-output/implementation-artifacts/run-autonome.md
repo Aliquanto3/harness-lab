@@ -78,3 +78,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 18:48 · T9 · CI · verte avant revue · bcfda888
 - 2026-12-30 18:48 · T9 · review · lancé (Opus) · bcfda888
 - 2026-12-30 19:01 · T9 · review · passe 1 (Opus) : 0 Important, 3 low non corrigés · bcfda888
+- 2026-12-30 19:01 · T9 · CI · verte · bcfda888
