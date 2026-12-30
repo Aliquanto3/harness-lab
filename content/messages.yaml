@@ -179,7 +179,7 @@ session:
       tool_result: "Cause : les résultats d'outils (fichiers lus, recherches) occupent la plus grande part du contexte. Pour continuer la démo : posez une question plus précise, pour des résultats plus courts{compression}, ou videz la conversation."
       hook_injection: "Cause : le texte injecté par le hook H3 (injection de contexte) occupe la plus grande part du contexte. Pour continuer la démo : désactivez H3 dans la carte des hooks, ou raccourcissez son texte (injection dans content/hooks.yaml)."
       subagent_result: "Cause : le résultat du sous-agent occupe la plus grande part du contexte. Pour continuer la démo : confiez-lui une tâche plus ciblée, ou videz la conversation."
-      global_memory: "Cause : la mémoire globale occupe la plus grande part du contexte. Pour continuer la démo : retirez des entrées depuis « Modifier la mémoire », ou désactivez la brique Mémoire globale."
+      global_memory: "Cause : la mémoire globale occupe la plus grande part du contexte. Pour continuer la démo : retirez des entrées dans le tiroir de la brique Mémoire globale, ou désactivez cette brique."
       skill_body: "Cause : les skills (leur catalogue et les skills chargés) occupent la plus grande part du contexte. Pour continuer la démo : videz la conversation pour décharger les skills chargés, ou désactivez la brique Skills."
     compression: " ; allumez la compression, qui raccourcit les gros résultats"
     tool_catalog_full: "Cause : les descriptions d'outils occupent la plus grande part du contexte, chaque outil y entrant avec sa documentation complète. Pour continuer la démo : passez la carte MCP en lazy loading, ou désactivez un serveur MCP (ou des outils) dans le panneau des briques."
@@ -369,7 +369,7 @@ session:
     file_unreadable: "Le fichier de la mémoire globale ({path}) est illisible ou invalide : corrigez-le puis relancez HarnessLab, ou cliquez sur « Réinitialiser » pour restaurer la mémoire de démonstration (le fichier sera remplacé)."
     unreadable: La mémoire globale est illisible.
     unreadable_effect: "La brique « Mémoire globale » est indisponible ; le fichier n'est pas modifié."
-    no_parser: "Le modèle actif ne sait pas appeler d'outil : il ne peut pas écrire en mémoire lui-même, et « Écrire en mémoire » ne s'applique pas. La mémoire reste injectée dans le contexte et modifiable depuis « Modifier la mémoire »."
+    no_parser: "Le modèle actif ne sait pas appeler d'outil : il ne peut pas écrire en mémoire lui-même, et « Écrire en mémoire » ne s'applique pas. La mémoire reste injectée dans le contexte et modifiable dans le tiroir de cette brique."
     duplicate: "« {text} » est déjà en mémoire : rien n'est modifié."
     unknown_op: "Opération inconnue : « {op} »."
     not_written: "La mémoire globale n'a pas pu être écrite : elle reste inchangée."

@@ -2,10 +2,12 @@
 //
 // - `openDetail(items, index, opener)`: `items` is an array, or a function returning it (read
 //   again at each move and refresh). An item: `{ id, title, summary?, content?: () => Node |
-//   Node[], tone?, control?: () => Node }`, `id` stable and unique. `summary` is the drawer's
-//   first line. T2: `tone` is a discipline (`prompt`, `context`, `harness`): the header takes its
+//   Node[], tone?, control?: () => Node, editor?: () => Node }`, `id` stable and unique.
+//   `summary` is the drawer's first line. T2: `tone` is a discipline (`prompt`, `context`, `harness`): the header takes its
 //   colour (`data-discipline`, whose `--discipline*` come from app.css) and says its name, the
 //   legend's; `control` is built at each draw into the header. Without them, the plain header.
+//   T3: `editor`, above `content`, gives the same node at each draw, which a redraw leaves in
+//   place: what is typed there, the caret, the selection and an IME's composition stay.
 // - `refreshDetail(items?)`: after new data. The shown item is found by `id` (items may be added
 //   or removed around it; if it is gone, its neighbour; an empty list closes), and scroll,
 //   focus, unsent field values and open `<details>` are kept. Give a control of `content` or
@@ -15,9 +17,9 @@
 //   refreshed or closed.
 // - `bindSummary(element, text)`: the summary on hover and keyboard focus (pass the focusable
 //   element); call it again to change the text, with "" to silence it.
-// - Closes when `edit-drawer` or `memory-drawer` opens (floating.js, id "drawer").
 
-import { announceFloating, closeWhenOtherOpens, trapTab } from "./floating.js";
+import { isComposing } from "./composer-field.js";
+import { announceFloating, trapTab } from "./floating.js";
 import { icon } from "./icons.js";
 import { t } from "./i18n.js";
 
@@ -79,13 +81,15 @@ function build() {
   body.className = "detail-drawer-body";
   const summary = document.createElement("p");
   summary.className = "detail-drawer-summary";
+  const editor = document.createElement("div");
+  editor.className = "detail-drawer-editor";
   const content = document.createElement("div");
   content.className = "detail-drawer-content";
-  body.append(summary, content);
+  body.append(summary, editor, content);
   panel.append(head, body);
   panel.addEventListener("keydown", (event) => trapTab(event, panel));
   document.body.append(panel);
-  parts = { head, title, tone, slot, prev, next, close, body, summary, content };
+  parts = { head, title, tone, slot, prev, next, close, body, summary, editor, content };
 }
 
 // ---------- what a redraw keeps ----------
@@ -135,7 +139,7 @@ function restore(before, after) {
 function render(item, keep) {
   const active = document.activeElement;
   const hadFocus = keep && ownControl(active);
-  const lostFocus = !keep && ownControl(active);
+  const lostFocus = !keep && (ownControl(active) || parts.editor.contains(active));
   const before = keep ? keyed() : new Map();
   const focusKey = hadFocus ? [...before].find(([, node]) => node === active)?.[0] : null;
   const caret = hadFocus && typeof active.selectionStart === "number" ? [active.selectionStart, active.selectionEnd] : null;
@@ -152,6 +156,9 @@ function render(item, keep) {
   parts.slot.hidden = !own;
   parts.summary.textContent = item.summary ?? "";
   parts.summary.hidden = !item.summary;
+  const editor = item.editor?.() ?? null;
+  if (parts.editor.firstChild !== editor) parts.editor.replaceChildren(...(editor ? [editor] : []));
+  parts.editor.hidden = !editor;
   const made = item.content?.() ?? [];
   parts.content.replaceChildren(...(Array.isArray(made) ? made : [made]).filter(Boolean));
   const after = keyed();
@@ -246,6 +253,7 @@ export function closeDetail({ returnFocus = true } = {}) {
   panel.hidden = true;
   shownId = null;
   parts.slot.replaceChildren();
+  parts.editor.replaceChildren();
   parts.content.replaceChildren();
   if (returnFocus && opener && opener !== document.body) {
     // A redraw of the page may have replaced the opener: its twin by id or focus key.
@@ -340,6 +348,7 @@ let covered = false; // read before any other listener closes it, whatever the i
 // Listens from the module's load, so before the pages' own Escape chains, which skip a key
 // already handled (`defaultPrevented`).
 function onKey(event) {
+  if (isComposing(event)) return; // an IME's Escape drops its characters, not the drawer
   if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   if (event.key === "Escape") {
     if (tipFor) {
@@ -378,6 +387,3 @@ document.addEventListener(
   },
   true,
 );
-closeWhenOtherOpens("detail-drawer", (opened) => {
-  if (opened === "drawer") closeDetail({ returnFocus: false });
-});

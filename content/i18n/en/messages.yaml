@@ -176,7 +176,7 @@ session:
       tool_result: "Cause: the tool results (files read, searches) take up most of the context. To continue the demo: ask a more precise question, for shorter results{compression}, or clear the conversation."
       hook_injection: "Cause: the text injected by hook H3 (context injection) takes up most of the context. To continue the demo: disable H3 in the hooks card, or shorten its text (injection in content/hooks.yaml)."
       subagent_result: "Cause: the sub-agent's result takes up most of the context. To continue the demo: give it a more focused task, or clear the conversation."
-      global_memory: "Cause: global memory takes up most of the context. To continue the demo: remove entries from “Edit the memory”, or disable the Global memory brick."
+      global_memory: "Cause: global memory takes up most of the context. To continue the demo: remove entries in the drawer of the Global memory brick, or disable this brick."
       skill_body: "Cause: the skills (their catalogue and the loaded skills) take up most of the context. To continue the demo: clear the conversation to unload the loaded skills, or disable the Skills brick."
     compression: "; switch on compression, which shortens large results"
     tool_catalog_full: "Cause: the tool descriptions take up most of the context, each tool entering with its full documentation. To continue the demo: switch the MCP card to lazy loading, or disable an MCP server (or tools) in the bricks panel."
@@ -363,7 +363,7 @@ session:
     file_unreadable: "The global memory file ({path}) is unreadable or invalid: fix it, then restart HarnessLab, or click “Reset” to restore the demonstration memory (the file will be replaced)."
     unreadable: Global memory is unreadable.
     unreadable_effect: "The “Global memory” brick is unavailable; the file is not modified."
-    no_parser: "The active model cannot call tools: it cannot write to memory itself, and “Write to memory” does not apply. The memory is still injected into the context and can be edited from “Edit the memory”."
+    no_parser: "The active model cannot call tools: it cannot write to memory itself, and “Write to memory” does not apply. The memory is still injected into the context and can be edited in this brick's drawer."
     duplicate: "“{text}” is already in memory: nothing is changed."
     unknown_op: "Unknown operation: “{op}”."
     not_written: "Global memory could not be written: it stays unchanged."

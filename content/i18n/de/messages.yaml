@@ -178,7 +178,7 @@ session:
       tool_result: "Ursache: Die Tool-Ergebnisse (gelesene Dateien, Suchen) belegen den größten Teil des Kontexts. Um die Demo fortzusetzen: Stellen Sie eine genauere Frage, für kürzere Ergebnisse{compression}, oder leeren Sie die Unterhaltung."
       hook_injection: "Ursache: Der vom Hook H3 (Kontextinjektion) eingefügte Text belegt den größten Teil des Kontexts. Um die Demo fortzusetzen: Deaktivieren Sie H3 auf der Hooks-Karte oder kürzen Sie seinen Text (injection in content/hooks.yaml)."
       subagent_result: "Ursache: Das Ergebnis des Sub-Agenten belegt den größten Teil des Kontexts. Um die Demo fortzusetzen: Übertragen Sie ihm eine gezieltere Aufgabe oder leeren Sie die Unterhaltung."
-      global_memory: "Ursache: Das globale Gedächtnis belegt den größten Teil des Kontexts. Um die Demo fortzusetzen: Entfernen Sie Einträge über „Gedächtnis bearbeiten“ oder deaktivieren Sie den Baustein Globales Gedächtnis."
+      global_memory: "Ursache: Das globale Gedächtnis belegt den größten Teil des Kontexts. Um die Demo fortzusetzen: Entfernen Sie Einträge in der Schublade des Bausteins Globales Gedächtnis oder deaktivieren Sie diesen Baustein."
       skill_body: "Ursache: Die Skills (ihr Katalog und die geladenen Skills) belegen den größten Teil des Kontexts. Um die Demo fortzusetzen: Leeren Sie die Unterhaltung, um die geladenen Skills zu entladen, oder deaktivieren Sie den Baustein Skills."
     compression: "; schalten Sie die Kompression ein, die große Ergebnisse kürzt"
     tool_catalog_full: "Ursache: Die Tool-Beschreibungen belegen den größten Teil des Kontexts, da jedes Tool mit seiner vollständigen Dokumentation darin steht. Um die Demo fortzusetzen: Stellen Sie die MCP-Karte auf Lazy Loading um oder deaktivieren Sie einen MCP-Server (oder Tools) in der Bausteinleiste."
@@ -365,7 +365,7 @@ session:
     file_unreadable: "Die Datei des globalen Gedächtnisses ({path}) ist unlesbar oder ungültig: Korrigieren Sie sie und starten Sie HarnessLab dann neu, oder klicken Sie auf „Zurücksetzen“, um das Demo-Gedächtnis wiederherzustellen (die Datei wird ersetzt)."
     unreadable: Das globale Gedächtnis ist unlesbar.
     unreadable_effect: "Der Baustein „Globales Gedächtnis“ ist nicht verfügbar; die Datei wird nicht geändert."
-    no_parser: "Das aktive Modell kann kein Tool aufrufen: Es kann nicht selbst ins Gedächtnis schreiben, und „Ins Gedächtnis schreiben“ greift nicht. Das Gedächtnis wird weiterhin in den Kontext eingefügt und bleibt über „Gedächtnis bearbeiten“ änderbar."
+    no_parser: "Das aktive Modell kann kein Tool aufrufen: Es kann nicht selbst ins Gedächtnis schreiben, und „Ins Gedächtnis schreiben“ greift nicht. Das Gedächtnis wird weiterhin in den Kontext eingefügt und bleibt in der Schublade dieses Bausteins änderbar."
     duplicate: "„{text}“ ist bereits im Gedächtnis: Nichts wird geändert."
     unknown_op: "Unbekannte Operation: „{op}“."
     not_written: "Das globale Gedächtnis konnte nicht geschrieben werden: Es bleibt unverändert."
