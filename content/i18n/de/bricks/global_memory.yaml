@@ -16,7 +16,7 @@ explanation_text:
     blocks:
       - - "Das Modell erinnert sich an nichts: Es ruft ein Tool des Harness auf, remember, und **der Harness schreibt** die Datei."
         - "Zu Beginn jeder Unterhaltung setzt der Harness die Einträge in die Systemnachricht."
-        - "Sie können die Einträge auch in der Seitenleiste dieses Bausteins ansehen, ändern und löschen."
+        - "Sie können die Einträge auch in der Schublade dieses Bausteins ansehen, ändern und löschen."
   - title_text: "Grenzen"
     blocks:
       - - "Eine falsche oder veraltete Information wird so lange mitgelesen, bis man sie löscht."

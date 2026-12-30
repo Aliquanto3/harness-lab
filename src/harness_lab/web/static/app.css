@@ -2455,10 +2455,10 @@ body.focus-mode .pane.is-focused .pane-body-orch {
 }
 
 /* ---------- bricks panel (DESIGN.md > brick-card, brick-toggle, hosting-tag-network,
-   edit-drawer) ---------- */
+   detail-drawer) ---------- */
 
 .pane[data-pane="bricks"] {
-  position: relative; /* the edit drawer slides over this pane only */
+  position: relative;
 }
 
 /* S17: a brick is a row, its switch and its name; what must be read there wraps under them. */
@@ -2893,6 +2893,13 @@ p.brick-pending {
   font-style: italic;
 }
 
+/* T3: a text typed in the drawer and not saved, said with the drawer closed. */
+.brick-draft {
+  padding-left: var(--spacing-1);
+  border-left: var(--spacing-stroke-min) solid var(--color-warning-line);
+  color: var(--color-ink);
+}
+
 /* AD-9 (E089): an MCP server's live tools drift from its snapshot. */
 .brick-drift {
   margin: 0;
@@ -3038,45 +3045,47 @@ p.brick-pending {
   cursor: not-allowed;
 }
 
-.edit-drawer {
-  position: absolute;
-  inset: 0;
-  z-index: 5;
+/* T3: the editors of the system prompt and of the global memory, first in the detail drawer
+   (brick-editors.js). */
+.brick-editor {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-2);
-  padding: var(--spacing-pane-padding);
-  background: var(--color-surface-raised);
-  border: 1px solid var(--color-line-strong);
-  border-radius: var(--rounded-lg);
-  box-shadow: 0 0 0 1px var(--color-line), 0 8px 24px color-mix(in srgb, var(--color-ink) 12%, transparent);
+  margin-bottom: var(--spacing-4);
 }
 
-.edit-drawer[hidden] {
-  display: none;
-}
-
-.edit-drawer h3 {
+.brick-editor-title {
   margin: 0;
   font-size: var(--typography-body-font-size);
+}
+
+.brick-editor textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--spacing-2);
+  resize: vertical;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-sm);
+  font: inherit;
+}
+
+.brick-editor textarea:read-only {
+  color: var(--color-ink-soft);
+  border-style: dashed;
+}
+
+.brick-editor textarea:focus-visible,
+.brick-editor button:focus-visible {
+  outline: var(--spacing-stroke-min) solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 .drawer-help {
   margin: 0;
   font-size: var(--typography-body-sm-font-size);
   color: var(--color-ink-soft);
-}
-
-.edit-drawer textarea {
-  flex: 1;
-  min-height: 120px;
-  resize: none;
-  border: 1px solid var(--color-line-strong);
-  border-radius: var(--rounded-sm);
-  padding: var(--spacing-2);
-  font-family: var(--typography-code-font-family);
-  font-size: var(--typography-code-font-size);
-  line-height: var(--typography-code-line-height);
 }
 
 .drawer-alert {
@@ -3099,7 +3108,7 @@ p.brick-pending {
   color: var(--color-ink);
 }
 
-.drawer-status:not(:empty)::before {
+.drawer-status.is-saved::before {
   content: "";
   display: inline-block;
   width: 1.1em;
@@ -3111,63 +3120,31 @@ p.brick-pending {
   mask: url(/static/icons/check.svg) center / contain no-repeat;
 }
 
+/* T3: a draft, kept and not saved; the text it started from has changed since. */
+.drawer-status.is-draft,
+.drawer-status.is-changed {
+  padding-left: var(--spacing-2);
+  border-left: var(--spacing-stroke-min) solid var(--color-warning-line);
+}
+
+.drawer-status.is-changed {
+  font-weight: 600;
+}
+
 /* Silent: an empty live region, kept in the accessibility tree; its flex gap cancelled. */
 .drawer-status:empty {
   margin-top: calc(-1 * var(--spacing-2));
 }
 
-/* Story 22 (C1): the memory drawer's head (title and cross) and foot stay in view; only the
-   middle scrolls. */
-.drawer-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--spacing-2);
-}
-
-.drawer-x {
-  flex: none;
-  min-width: var(--spacing-hit-target-min);
-  min-height: var(--spacing-hit-target-min);
-  border: 1px solid var(--color-line);
-  border-radius: var(--rounded-sm);
-  background: var(--color-surface-raised);
-  color: var(--color-ink);
-  font-size: var(--typography-heading-font-size);
-  line-height: 1;
-  cursor: pointer;
-}
-
-.drawer-x:focus-visible {
-  outline: var(--spacing-stroke-min) solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-.drawer-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-2);
-}
-
-.drawer-foot {
-  flex: none;
-  max-height: 50%; /* at 150 % or in a short pane, its buttons stay reachable */
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-2);
-  padding-top: var(--spacing-2);
-  border-top: 1px solid var(--color-line);
+.memory-entry .drawer-status:empty {
+  margin-top: calc(-1 * var(--spacing-1));
 }
 
 .drawer-actions[hidden] {
   display: none;
 }
 
-/* Story 14: the global memory's entries, one card each, in the edit drawer. */
+/* Story 14: the global memory's entries, one card each. */
 
 .memory-path {
   font-family: var(--typography-code-font-family);
@@ -3184,6 +3161,12 @@ p.brick-pending {
   display: none;
 }
 
+.memory-tools {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+}
+
 .memory-list {
   display: flex;
   flex-direction: column;
@@ -3191,6 +3174,10 @@ p.brick-pending {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.memory-list[hidden] {
+  display: none;
 }
 
 .memory-entry {
@@ -3218,13 +3205,7 @@ p.brick-pending {
   color: var(--color-ink-soft);
 }
 
-.edit-drawer .memory-entry-text {
-  flex: none;
-  min-height: 0;
-  resize: vertical;
-}
-
-/* Story 22: an entry's actions, compact and flat, unlike the footer's buttons. */
+/* Story 22: an entry's actions, compact and flat, unlike « Tout effacer »'s. */
 .memory-entry-actions {
   display: flex;
   flex-wrap: wrap;
@@ -3243,6 +3224,7 @@ p.brick-pending {
   cursor: pointer;
 }
 
+.memory-entry-actions .memory-entry-discard,
 .memory-entry-actions .memory-entry-delete {
   color: var(--color-ink-soft);
 }
@@ -3253,11 +3235,6 @@ p.brick-pending {
   border: var(--spacing-stroke-min) dashed var(--color-line-strong);
   opacity: 1;
   cursor: not-allowed;
-}
-
-.memory-entry-actions button:focus-visible {
-  outline: var(--spacing-stroke-min) solid var(--color-focus);
-  outline-offset: 2px;
 }
 
 /* The whole audit log (story 8), read only, over the page. */

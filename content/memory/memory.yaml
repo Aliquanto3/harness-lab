@@ -20,7 +20,7 @@ remember:
     donnée personnelle sensible ou confidentielle.
   text: L'information à retenir, en une phrase courte et autonome.
 
-# Textes de la carte et du tiroir d'édition (EXPERIENCE.md), envoyés avec la carte.
+# Textes de l'éditeur, dans le tiroir de la brique (EXPERIENCE.md), envoyés avec la carte.
 drawer:
   empty_text: >-
     Aucune information en mémoire globale. Le modèle peut en écrire.
