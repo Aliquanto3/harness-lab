@@ -465,3 +465,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 01:42 · Z8 · review · second avis : 6 low, aucun medium ; terme allemand « Zeugen-Modell » à aligner dans S22 ; fusion à la CI verte · 0d550968
 - 2026-12-30 01:42 · Z8 · CI · verte · 0d550968
 - 2026-12-30 01:42 · Z8 · fusion · PR #374 MERGED · a537de3b
+- 2026-12-30 01:43 · S22 · dev · 2e passe lancée (Sonnet, hl-w6, empilée sur S15) : cas joués à l'écran, H-7, L-6, captures, allemand · bc65d103
