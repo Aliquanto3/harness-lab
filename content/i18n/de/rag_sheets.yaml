@@ -82,10 +82,14 @@ architectures:
   hypotheses:
   - H1
   - H12
+  summary_text: "Findet die Passagen, die der Frage im Sinn am nächsten sind, für das Modell."
   purpose_text: Die Passagen suchen, deren Vektor dem der Frage am nächsten liegt, und sie dem Modell geben.
   first_read_text: "Der Ausgangspunkt jedes RAG: vor den anderen lesen."
-  when_text: 'Als Ausgangspunkt geeignet: einfach, günstig, ein einziger Index. Zu vermeiden, wenn Fragen auf exakte Begriffe (Codes, Namen) zielen, die der Sinn nicht findet.'
-  cost_text: 'Aufbau: Korpus zerlegen und vektorisieren. Aktualisierung: Passagen des Dokuments entfernen und hinzufügen. Anfrage: Frage vektorisieren und einmal suchen.'
+  use_text: "Als Ausgangspunkt: einfach, günstig, ein einziger Index."
+  avoid_text: "Wenn Fragen auf exakte Begriffe (Codes, Namen) zielen, die der Sinn nicht findet."
+  cost_build_text: "Korpus zerlegen und vektorisieren."
+  cost_update_text: "Passagen des Dokuments entfernen und hinzufügen."
+  cost_query_text: "Frage vektorisieren und einmal suchen."
   literature_text: 'Hybrid mit Reranker schlägt Dense allein: teilweise gestützt. Abgeleitete Architekturen erschweren Löschung und Zugriffsrechte und vergrößern die Angriffsfläche: teilweise gestützt.'
   bench_text: ''
   sources:
@@ -135,10 +139,14 @@ architectures:
   hypotheses:
   - H1
   - H12
+  summary_text: "Sucht nach Sinn und nach genauen Wörtern und verbindet dann die Ranglisten."
   purpose_text: Suche nach Sinn und Suche nach exakten Wörtern (BM25) kombinieren und beide Rankings per Reciprocal Rank zusammenführen.
   first_read_text: "Die übliche Wahl in der Praxis: sie zeigt, was die Suche nach Bedeutung allein verfehlt."
-  when_text: 'Geeignet, wenn der Korpus Fließtext und exakte Begriffe (Codes, Kürzel) mischt. Zu vermeiden, wenn ein Index genügt: Eine ungetunte Fusion kann schlechter sein als Dense.'
-  cost_text: 'Aufbau: Vektorindex und BM25-Index. Aktualisierung: Passagen aus beiden entfernen. Anfrage: zwei Suchen und eine Fusion, ohne zusätzlichen Modellaufruf.'
+  use_text: "Wenn der Korpus Fließtext und exakte Begriffe (Codes, Kürzel) mischt."
+  avoid_text: "Wenn ein Index genügt: Eine ungetunte Fusion kann schlechter sein als Dense."
+  cost_build_text: "Vektorindex und BM25-Index."
+  cost_update_text: "Passagen aus beiden entfernen."
+  cost_query_text: "Zwei Suchen und eine Fusion, ohne zusätzlichen Modellaufruf."
   literature_text: 'Hybrid mit Reranker schlägt Dense allein: teilweise gestützt. Abgeleitete Architekturen erschweren Löschung und Zugriffsrechte und vergrößern die Angriffsfläche: teilweise gestützt.'
   bench_text: ''
   sources:
@@ -188,9 +196,13 @@ architectures:
   hypotheses:
   - H1
   - H12
+  summary_text: "Sucht breit, dann setzt ein zweites Modell die besten Passagen nach vorn."
   purpose_text: Breit nach Sinn suchen, dann die Kandidaten mit einem Modell neu ordnen, das Frage und Passage gemeinsam liest.
-  when_text: Geeignet, wenn die richtigen Passagen unter den ersten Kandidaten, aber schlecht sortiert sind. Zu vermeiden, wenn die Antwortzeit wichtiger ist als die Präzision.
-  cost_text: 'Aufbau: wie Dense. Aktualisierung: Passagen entfernen, der Reranker behält nichts. Anfrage: eine Suche plus ein Reranker-Durchlauf je Kandidat.'
+  use_text: "Wenn die richtigen Passagen unter den ersten Kandidaten, aber schlecht sortiert sind."
+  avoid_text: "Wenn die Antwortzeit wichtiger ist als die Präzision."
+  cost_build_text: "Wie beim dichten RAG."
+  cost_update_text: "Passagen entfernen, der Reranker behält nichts."
+  cost_query_text: "Eine Suche plus ein Reranker-Durchlauf je Kandidat."
   literature_text: 'Hybrid mit Reranker schlägt Dense allein: teilweise gestützt. Abgeleitete Architekturen erschweren Löschung und Zugriffsrechte und vergrößern die Angriffsfläche: teilweise gestützt.'
   bench_text: ''
   sources:
@@ -240,10 +252,14 @@ architectures:
   hypotheses:
   - H11
   - H12
+  summary_text: "Setzt den ganzen Korpus in den Prompt; das Modell findet die Antwort selbst."
   purpose_text: 'Nicht suchen: den ganzen Korpus in den Prompt legen und das Modell die Antwort darin finden lassen.'
   first_read_text: "Die Alternative ohne Suche: sie zeigt, wann ein RAG gar nicht nötig ist."
-  when_text: 'Geeignet für einen kleinen Korpus, der ins Fenster passt: nichts aufzubauen. Zu vermeiden, sobald der Korpus wächst oder das Modell klein ist: Alles wird bei jeder Anfrage neu gelesen.'
-  cost_text: 'Aufbau: keiner. Aktualisierung: keine. Anfrage: der ganze Korpus im Prompt, etwa 12 000 Tokens bei jeder Frage.'
+  use_text: "Für einen kleinen Korpus, der ins Fenster passt: nichts aufzubauen."
+  avoid_text: "Sobald der Korpus wächst oder das Modell klein ist: Alles wird bei jeder Anfrage neu gelesen."
+  cost_build_text: "Nichts."
+  cost_update_text: "Nichts."
+  cost_query_text: "Der ganze Korpus im Prompt, etwa 12 000 Tokens bei jeder Frage."
   literature_text: 'Langer Kontext ist bei kleinem Korpus eine schwer zu schlagende Baseline: mit starkem Modell gestützt. Abgeleitete Architekturen erschweren Löschung und Zugriffsrechte und vergrößern die Angriffsfläche: teilweise gestützt.'
   bench_text: ''
   sources:
@@ -293,9 +309,13 @@ architectures:
   hypotheses:
   - H11
   - H12
+  summary_text: "Lädt den ganzen Korpus in den Modell-Cache und stellt dann nur die Frage."
   purpose_text: Den Korpus einmal in den Cache des Modells vorladen und danach nur noch die Frage hinter diesem Präfix stellen.
-  when_text: 'Geeignet für einen kleinen, stabilen Korpus, der oft abgefragt wird: Die Anfrage kostet fast nichts. Zu vermeiden, wenn sich Dokumente ändern: Der ganze Cache wird neu geladen.'
-  cost_text: 'Aufbau: Korpus in den Cache vorgeladen (Präfix). Aktualisierung: den ganzen Cache neu laden. Anfrage: nur die Frage hinter dem zwischengespeicherten Präfix.'
+  use_text: "Für einen kleinen, stabilen Korpus, der oft abgefragt wird: Die Anfrage kostet fast nichts."
+  avoid_text: "Wenn sich Dokumente ändern: Der ganze Cache wird neu geladen."
+  cost_build_text: "Korpus in den Cache vorgeladen (Präfix)."
+  cost_update_text: "Den ganzen Cache neu laden."
+  cost_query_text: "Nur die Frage hinter dem zwischengespeicherten Präfix."
   literature_text: 'Langer Kontext ist bei kleinem Korpus eine schwer zu schlagende Baseline: mit starkem Modell gestützt. Abgeleitete Architekturen erschweren Löschung und Zugriffsrechte und vergrößern die Angriffsfläche: teilweise gestützt.'
   bench_text: ''
   sources:
@@ -345,9 +365,13 @@ architectures:
   hypotheses:
   - H5
   - H12
+  summary_text: "Das Modell sucht selbst in den Dateien, in einer Schleife, bis es antwortet."
   purpose_text: Das Modell selbst in den Korpusdateien mit Werkzeugen suchen lassen (auflisten, Muster suchen, lesen), in einer Schleife, bis es antwortet.
-  when_text: 'Geeignet, wenn sich Dokumente oft ändern: Die Quelle wird bei jeder Anfrage neu gelesen. Zu vermeiden, wenn Latenz und Tokens zählen: Die Schleife kostet mehr als RAG.'
-  cost_text: 'Aufbau: keiner. Aktualisierung: keine. Anfrage: eine Schleife aus Werkzeug- und Modellaufrufen über mehrere Runden, weit mehr Tokens als eine einfache Suche.'
+  use_text: "Wenn sich Dokumente oft ändern: Die Quelle wird bei jeder Anfrage neu gelesen."
+  avoid_text: "Wenn Latenz und Tokens zählen: Die Schleife kostet mehr als RAG."
+  cost_build_text: "Nichts."
+  cost_update_text: "Nichts."
+  cost_query_text: "Eine Schleife aus Werkzeug- und Modellaufrufen über mehrere Runden, weit mehr Tokens als eine einfache Suche."
   literature_text: 'Agentische Suche hält mit RAG mit, kostet aber mehr: teilweise gestützt. Abgeleitete Architekturen erschweren Löschung und Zugriffsrechte und vergrößern die Angriffsfläche: teilweise gestützt.'
   bench_text: ''
   sources:
@@ -397,9 +421,13 @@ architectures:
   hypotheses:
   - H4
   - H12
+  summary_text: "Das Modell folgt einem Inhaltsverzeichnis zum nützlichen Abschnitt, ohne Vektoren."
   purpose_text: Einen Baum der Abschnitte des Dokuments (Überschriften, Kurzzusammenfassungen) aufbauen und das Modell bis zum passenden Abschnitt absteigen lassen, ohne Vektoren.
-  when_text: 'Geeignet für lange, strukturierte Dokumente (Berichte, Verträge). Zu vermeiden bei kurzen oder überschriftenlosen Texten: Der Baum bringt nichts und kostet Modellaufrufe.'
-  cost_text: 'Aufbau: der Abschnittsbaum mit vom Modell geschriebenen Zusammenfassungen. Aktualisierung: den Baum des geänderten Dokuments neu berechnen. Anfrage: ein Abstieg durch den Baum, durch das Modell.'
+  use_text: "Für lange, strukturierte Dokumente (Berichte, Verträge)."
+  avoid_text: "Bei kurzen oder überschriftenlosen Texten: Der Baum bringt nichts und kostet Modellaufrufe."
+  cost_build_text: "Der Abschnittsbaum mit vom Modell geschriebenen Zusammenfassungen."
+  cost_update_text: "Den Baum des geänderten Dokuments neu berechnen."
+  cost_query_text: "Ein Abstieg durch den Baum, durch das Modell."
   literature_text: 'PageIndex gewinnt bei langen, strukturierten Dokumenten: teilweise gestützt, vor allem vom Anbieter. Abgeleitete Architekturen erschweren Löschung und Zugriffsrechte und vergrößern die Angriffsfläche: teilweise gestützt.'
   bench_text: ''
   sources:
@@ -448,9 +476,13 @@ architectures:
 - id: raptor
   hypotheses:
   - H12
+  summary_text: "Fasst Passagen gruppenweise auf mehreren Ebenen zusammen und durchsucht alle."
   purpose_text: Die Passagen gruppieren, jede Gruppe zusammenfassen, dann die Zusammenfassungen zusammenfassen und über alle Ebenen dieses Baums suchen.
-  when_text: 'Geeignet für Fragen, die einen Überblick über den Korpus brauchen. Zu vermeiden, wenn sich Dokumente oft ändern: Jede Änderung erzwingt Zusammenfassungen in Kaskade.'
-  cost_text: 'Aufbau: Gruppierung und rekursive Zusammenfassungen, viele Modellaufrufe. Aktualisierung: die Zusammenfassungen der betroffenen Zweige neu erstellen. Anfrage: eine Suche über alle Ebenen.'
+  use_text: "Für Fragen, die einen Überblick über den Korpus brauchen."
+  avoid_text: "Wenn sich Dokumente oft ändern: Jede Änderung erzwingt Zusammenfassungen in Kaskade."
+  cost_build_text: "Gruppierung und rekursive Zusammenfassungen, viele Modellaufrufe."
+  cost_update_text: "Die Zusammenfassungen der betroffenen Zweige neu erstellen."
+  cost_query_text: "Eine Suche über alle Ebenen."
   literature_text: 'RAPTOR hat im Rahmenpapier keine eigene Hypothese; nur die Hypothese zu abgeleiteten Inhalten gilt für das Konformitätsblatt. Abgeleitete Architekturen erschweren Löschung und Zugriffsrechte und vergrößern die Angriffsfläche: teilweise gestützt.'
   bench_text: ''
   sources:
@@ -501,9 +533,13 @@ architectures:
   - H2
   - H12
   - H13
+  summary_text: "Verknüpft die Entitäten des Korpus in einem Graphen, für Multi-Hop-Fragen."
   purpose_text: Entitäten und ihre Beziehungen in einen Graphen extrahieren, zusammengefasste Gemeinschaften bilden und aus den Nachbarn einer Entität oder aus den Zusammenfassungen antworten.
-  when_text: 'Geeignet für globale oder Multi-Hop-Fragen auf einem stabilen Korpus. Zu vermeiden bei einfachen Fakten oder einem sich ändernden Korpus: Es verliert bei einfachen Fakten, und seine Aktualisierung ist teuer.'
-  cost_text: 'Aufbau: Extraktion von Entitäten und Beziehungen, Gemeinschaften und Zusammenfassungen, am aufwendigsten. Aktualisierung: neu extrahieren, zusammenführen, Gemeinschaften neu berechnen. Anfrage: lokal oder global, die globale liest viele Zusammenfassungen.'
+  use_text: "Für globale oder Multi-Hop-Fragen auf einem stabilen Korpus."
+  avoid_text: "Bei einfachen Fakten oder einem sich ändernden Korpus: Es verliert bei einfachen Fakten, und seine Aktualisierung ist teuer."
+  cost_build_text: "Extraktion von Entitäten und Beziehungen, Gemeinschaften und Zusammenfassungen, am aufwendigsten."
+  cost_update_text: "Neu extrahieren, zusammenführen, Gemeinschaften neu berechnen."
+  cost_query_text: "Lokal oder global, die globale liest viele Zusammenfassungen."
   literature_text: 'GraphRAG gewinnt nur bei globalen und Multi-Hop-Fragen: gestützt. Abgeleitete Architekturen erschweren Löschung und Zugriffsrechte und vergrößern die Angriffsfläche: teilweise gestützt. GraphRAG und das LLM Wiki kosten mehr bei Indexierung und Aktualisierung: teilweise gestützt.'
   bench_text: ''
   sources:
@@ -558,9 +594,13 @@ architectures:
   - H3
   - H12
   - H13
+  summary_text: "Das Modell schreibt aus den Quellen ein Wiki, dann wird in dessen Seiten gesucht."
   purpose_text: Das Modell aus den Quellen ein Wiki aus Markdown-Seiten kompilieren lassen und dann in den Seiten des Wikis suchen.
-  when_text: 'Geeignet für eine von Menschen durchgesehene Wissensbasis mit einigen hundert Dokumenten. Zu vermeiden, wenn sich Quellen schnell ändern oder die Verankerung zählt: Das Wiki schreibt die Fakten um.'
-  cost_text: 'Aufbau: Seitenkompilierung durch das Modell, viele Tokens. Aktualisierung: die betroffenen Seiten neu kompilieren und die Wiki-Prüfung durchlaufen. Anfrage: Suche über die Seiten.'
+  use_text: "Für eine von Menschen durchgesehene Wissensbasis mit einigen hundert Dokumenten."
+  avoid_text: "Wenn sich Quellen schnell ändern oder die Verankerung zählt: Das Wiki schreibt die Fakten um."
+  cost_build_text: "Seitenkompilierung durch das Modell, viele Tokens."
+  cost_update_text: "Die betroffenen Seiten neu kompilieren und die Wiki-Prüfung durchlaufen."
+  cost_query_text: "Suche über die Seiten."
   literature_text: 'Das LLM Wiki hält bei einigen hundert Dokumenten mit RAG mit, fällt dann zurück: in dieser Größe nicht untersucht. Abgeleitete Architekturen erschweren Löschung und Zugriffsrechte und vergrößern die Angriffsfläche: teilweise gestützt. GraphRAG und das LLM Wiki kosten mehr bei Indexierung und Aktualisierung: teilweise gestützt.'
   bench_text: ''
   sources:
@@ -612,9 +652,13 @@ architectures:
   hypotheses:
   - H7
   - H12
+  summary_text: "Beurteilt die gefundenen Passagen; genügen sie nicht: neue Suche oder Enthaltung."
   purpose_text: Nach einer hybriden Suche jede Passage beurteilen; reichen sie nicht, die Frage umschreiben und im selben Korpus erneut suchen (ohne die Websuche des Artikels) oder „Ich weiß es nicht“ antworten.
-  when_text: 'Geeignet, wenn eine falsche Antwort teuer ist und eine Ablehnung vorgezogen wird. Zu vermeiden, wenn das Entscheidungsmodell unbelegte Aussagen durchlässt: Der Filter wiegt zu Unrecht in Sicherheit.'
-  cost_text: 'Aufbau: wie beim hybriden RAG. Aktualisierung: wie beim hybriden RAG. Anfrage: die hybride Suche, ein Urteil je Passage, bei Bedarf Umschreiben und zweite Suche.'
+  use_text: "Wenn eine falsche Antwort teuer ist und eine Ablehnung vorgezogen wird."
+  avoid_text: "Wenn das Entscheidungsmodell unbelegte Aussagen durchlässt: Der Filter wiegt zu Unrecht in Sicherheit."
+  cost_build_text: "Wie beim hybriden RAG."
+  cost_update_text: "Wie beim hybriden RAG."
+  cost_query_text: "Die hybride Suche, ein Urteil je Passage, bei Bedarf Umschreiben und zweite Suche."
   literature_text: 'Ein Entscheidungsmodell ersetzt LLM-Richter ohne Verlust: nicht belegt. Abgeleitete Architekturen erschweren Löschung und Zugriffsrechte und vergrößern die Angriffsfläche: teilweise gestützt.'
   bench_text: ''
   sources:
@@ -666,9 +710,14 @@ architectures:
   hypotheses:
   - H7
   - H12
+  summary_text: "Entscheidet, ob gesucht wird, und prüft dann, ob Passagen jeden Satz stützen."
   purpose_text: 'Ein Router entscheidet, ob gesucht wird; wenn ja, dichte Suche und Passagenfilter, Generierung, dann Prüfung jedes Satzes der Antwort; ein nicht gestützter Satz führt zu einer einzigen Neugenerierung mit den behaltenen Passagen, sonst „Ich weiss es nicht“. Das ist nicht das veröffentlichte Self-RAG: Das Paper trainiert das Modell, eigene Kritik-Token auszugeben, hier treffen Klassifikatoren und ein Richter diese Entscheidungen.'
-  when_text: 'Einsetzen, wenn manche Fragen keine Dokumente brauchen und eine nicht gestützte Antwort korrigiert oder abgelehnt werden soll. Vermeiden, wenn der Klassifikator nicht gestützte Sätze durchlässt: Die Prüfung beruhigt zu Unrecht, und eine zweite Generierung verdoppelt die Kosten der Antwort. Entscheidet der Router, nicht zu suchen, wird die Antwort nicht geprüft: Es gibt keine Passage, an der sie sich prüfen ließe.'
-  cost_text: 'Aufbau: der des dichten RAG. Aktualisierung: die des dichten RAG. Anfrage: eine Router-Entscheidung, die dichte Suche, ein Urteil je Passage, die Generierung, eine Prüfung je Satz, dann, wenn ein Satz nicht gestützt ist, eine zweite Generierung und eine zweite Prüfung.'
+  use_text: "Wenn manche Fragen keine Dokumente brauchen und eine nicht gestützte Antwort korrigiert oder abgelehnt werden soll."
+  avoid_text: "Wenn der Klassifikator nicht gestützte Sätze durchlässt: Die Prüfung beruhigt zu Unrecht, und eine zweite Generierung verdoppelt die Kosten der Antwort."
+  when_note_text: "Entscheidet der Router, nicht zu suchen, wird die Antwort nicht geprüft: Es gibt keine Passage, an der sie sich prüfen ließe."
+  cost_build_text: "Wie beim dichten RAG."
+  cost_update_text: "Wie beim dichten RAG."
+  cost_query_text: "Eine Router-Entscheidung, die dichte Suche, ein Urteil je Passage, die Generierung, eine Prüfung je Satz, dann, wenn ein Satz nicht gestützt ist, eine zweite Generierung und eine zweite Prüfung."
   literature_text: 'Hypothese: Entscheidungen von Klassifikatoren und einem Richter kommen dem trainierten Self-RAG des Papers nahe: nicht belegt, die Werkstatt misst es nicht. Abgeleitete Architekturen erschweren Löschung und Zugriffsrechte: teilweise gestützt.'
   bench_text: ''
   sources:
@@ -733,6 +782,7 @@ g4_state_of_art:
   sheets:
   - id: a2a_mcp
     title_text: 'A2A und MCP: Agent zu Agent, Agent zu Werkzeug'
+    summary_text: "Zwei Protokolle: MCP verbindet Agent und Werkzeuge, A2A Agenten untereinander."
     body_text: 'MCP verbindet einen Agenten mit seinen Werkzeugen und Daten. A2A (Agent2Agent) verbindet einen Agenten mit anderen Agenten, die füreinander Black Boxes bleiben. Beide Protokolle sind offen und ergänzen sich; keines ersetzt das andere. In seiner Version vom Juli 2026 hat MCP weder eine Initialisierungsphase mit zwei Nachrichten noch eine serverseitige Sitzung.'
     shows_text: 'Der Workshop zeigt MCP, also den Zugriff eines Agenten auf Werkzeuge; A2A zeigt er nicht. Der MCP-Workshop nennt die verwendete Protokollversion, und sein datierter Kasten trennt, was sich im Juli 2026 geändert hat (darunter der Wegfall des Handshakes initialize und notifications/initialized): siehe diesen Kasten.'
     facts:
@@ -754,6 +804,7 @@ g4_state_of_art:
       published: true
   - id: planning
     title_text: 'Planung eines Agenten'
+    summary_text: "Eine Aufgabe in Schritte zerlegen, vor oder während der Ausführung."
     body_text: 'Planen heißt, eine Aufgabe vor oder während des Handelns in Schritte zu zerlegen. Manche Agenten wechseln zwischen Denken und Handeln, andere schreiben zuerst einen Plan und führen ihn dann aus. In jedem Fall zeigt erst die echte Rückmeldung der Umgebung (das Ergebnis eines Werkzeugs), ob man vorankommt.'
     facts:
     - text: 'ReAct: Das Modell wechselt zwischen Überlegen und Handeln, etwa einer Wikipedia-Abfrage, und erfindet dadurch weniger.'
@@ -774,6 +825,7 @@ g4_state_of_art:
       published: true
   - id: computer_use
     title_text: 'Steuerung eines Computers oder Browsers'
+    summary_text: "Ein Agent liest den Bildschirm und bedient Maus und Tastatur: Risiken und Schutz."
     body_text: 'Ein Agent kann einen Screenshot ansehen und dann Maus und Tastatur bedienen, wie eine Person am Arbeitsplatz. Das ist mächtig, weil keine Werkzeugschnittstelle nötig ist, aber das Risiko ist groß. Eine Webseite oder ein Bild kann Anweisungen enthalten, die den Agenten kapern. Daher die empfohlenen Vorsichtsmaßnahmen der Anbieter: isolierte Umgebung, keine Geheimnisse, eine kurze Liste erlaubter Seiten und menschliche Bestätigung wichtiger Aktionen.'
     shows_text: 'Der Workshop zeigt keine Steuerung eines Computers oder Browsers; dieser Steckbrief ordnet dieses Risiko ein.'
     facts:
@@ -795,6 +847,7 @@ g4_state_of_art:
       published: false
   - id: identity_trust
     title_text: 'Identität des Agenten und Vertrauen in einen MCP-Server von Dritten'
+    summary_text: "Wissen, für wen ein Agent handelt und ob er einem fremden Server trauen kann."
     body_text: 'Zwei Fragen stellen sich. Weiß der Server, wer mit ihm spricht und in wessen Auftrag der Agent handelt? Und kann der Agent einem Server vertrauen, den er nicht selbst geschrieben hat? MCP sieht eine optionale Autorisierung auf Basis von OAuth 2.1 vor und verbietet ausdrücklich, ein Token an einen anderen Dienst weiterzureichen. Beim Vertrauen gilt: Die Beschreibung eines Werkzeugs liest das Modell, ohne dass der Nutzer sie sieht; eine versteckte Anweisung kann dort eingeschmuggelt werden.'
     facts:
     - text: 'MCP-Revision 2025-11-25: Die Autorisierung ist optional; bei HTTP-Transporten beruht sie auf OAuth 2.1, und der Server veröffentlicht seine Metadaten der geschützten Ressource.'
@@ -819,6 +872,7 @@ g4_state_of_art:
       published: true
   - id: memory_poisoning
     title_text: 'Dauerhaftes und vergiftetes Gedächtnis'
+    summary_text: "Sitzungsübergreifend merken, ohne falsche Erinnerungen als Fakten zu lesen."
     body_text: 'Ein dauerhaftes Gedächtnis erlaubt dem Agenten, von einer Sitzung zur nächsten wiederzufinden, was er notiert hat. Das ist nützlich, aber alles, was hineinkommt, wird später so gelesen, als wäre es verlässlich. Forschungsarbeiten zeigen, dass sich böswillige Erinnerungen einschleusen lassen, selbst ohne direkten Zugriff auf das Gedächtnis. Man muss daher prüfen, was geschrieben wird, die Größe begrenzen und alte Notizen verfallen lassen.'
     shows_text: 'Der Workshop zeigt ein Agentengedächtnis; die Vergiftung, die er inszeniert, ist die eines RAG-Dokuments (Seite Sicherheit, Reiter „Das RAG austricksen“), nicht die des Agentengedächtnisses.'
     facts:
@@ -840,6 +894,7 @@ g4_state_of_art:
       published: true
   - id: model_effort
     title_text: 'Modellwahl und Denkaufwand'
+    summary_text: "Modellgröße und Denkdauer wählen, gemessen an der eigenen Aufgabe."
     body_text: 'Ein größeres Modell oder längeres Nachdenken liefert oft bessere Antworten, kostet aber mehr und dauert länger. Bei Anthropic legt ein Aufwandsparameter fest, wie viel Text, Werkzeugaufrufe und Nachdenken das Modell aufwendet. Die richtige Stufe hängt von Aufgabe und Modell ab: Sie wird gemessen, nicht von einem Modell auf das andere übertragen.'
     facts:
     - text: 'Der Aufwandsparameter hat fünf Stufen (low, medium, high, xhigh, max) und steuert die für Text, Werkzeugaufrufe und Nachdenken eingesetzten Tokens; er ist ein Verhaltenssignal, keine strikte Obergrenze.'
@@ -860,6 +915,7 @@ g4_state_of_art:
       published: false
   - id: cost_per_success
     title_text: 'Kosten pro erfolgreicher Aufgabe'
+    summary_text: "Berechnen, was ein Ergebnis kostet, Fehlschläge und Wiederholungen inbegriffen."
     body_text: 'Der Preis eines Aufrufs sagt nicht, was ein Ergebnis kostet. Die Kosten pro erfolgreicher Aufgabe addieren die Kosten aller Versuche, Fehlschläge und Wiederholungen eingeschlossen, und teilen durch die Zahl der gelösten Aufgaben. Ein Agent, der pro Versuch billiger ist, kann am Ende teurer sein, wenn er seltener erfolgreich ist.'
     shows_text: 'Der Workshop berechnet keine Kosten pro erfolgreicher Aufgabe.'
     facts:
