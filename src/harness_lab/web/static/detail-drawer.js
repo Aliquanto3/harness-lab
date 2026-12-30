@@ -3,8 +3,8 @@
 // - `openDetail(items, index, opener)`: `items` is an array, or a function returning it (read
 //   again at each move and refresh). An item: `{ id, title, summary?, content?: () => Node |
 //   Node[], tone?, control?: () => Node, editor?: () => Node }`, `id` stable and unique.
-//   `summary` is the drawer's first line. T2: `tone` is a discipline (`prompt`, `context`, `harness`): the header takes its
-//   colour (`data-discipline`, whose `--discipline*` come from app.css) and says its name, the
+//   `summary` is the drawer's first line. T2: `tone` is a discipline (`prompt`, `context`,
+//   `harness`): the header takes its colour (`data-discipline`, whose `--discipline*` come from app.css) and says its name, the
 //   legend's; `control` is built at each draw into the header. Without them, the plain header.
 //   T3: `editor`, above `content`, gives the same node at each draw, which a redraw leaves in
 //   place: what is typed there, the caret, the selection and an IME's composition stay.

@@ -45,6 +45,7 @@ PAGES = {
             "app.js",
             "agent-case-form.js",
             "agent-eval.js",
+            "brick-editors.js",  # T3
             "composer-field.js",  # S35
             "diagram.js",
             "mcp-attach.js",  # S35

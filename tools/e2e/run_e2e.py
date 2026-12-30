@@ -32973,8 +32973,9 @@ def _editor_reset(r: Run) -> None:
     r.launch("global_memory")
     seq = r.ev.mark()
     page.click("#reset-button")
-    r.ev.wait("memory_changed", seq, timeout=10)
+    r.ev.wait("harness_reset", seq, timeout=10)
     r.wait_idle()
+    r.check(len(_memory_file(r)) == 3, "réinitialiser : la mémoire de démonstration est restaurée")
 
     def drafts() -> None:
         open_brick(page, "system_prompt")
@@ -33048,7 +33049,7 @@ def _editor_looks(r: Run) -> None:
         close_brick(page)
         _brick_rows_fit(r, f"{lang}, deux brouillons")
     _switch_language(r, "fr")
-    _toggle_projection(page)
+    _toggle_projection(page)  # its menu is under the drawer: closed before
     open_brick(page, "global_memory")
     page.click("#memory-clear")
     r.check(_in_view(page.locator("#memory-confirm")), "projection : la confirmation est visible")
