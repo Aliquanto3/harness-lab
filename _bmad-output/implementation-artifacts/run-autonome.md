@@ -154,3 +154,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 21:14 · T8 · fusion · PR #385 MERGED · 005b218e
 - 2026-12-30 21:14 · T5 · CI · verte, passe 2 relancée · 6fb1d19e
 - 2026-12-30 21:14 · T6 · CI · verte, passe 2 relancée · 6f09a04d
+- 2026-12-30 21:14 · T3 · dev · relancé après redémarrage (E2E en cours d'écriture) · d0c5b509
