@@ -196,3 +196,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-31 00:04 · run · integration-local · parcours, 11 tranches sur 26 : bouton du modèle coupé dans la barre (T5) ; 1 échec isolé dans security_module et 1 dans iam, à attribuer · 2cfc0780
 - 2026-12-31 00:04 · T12 · dev · correctif du parcours lancé (Sonnet), hl-w4 · 2cfc0780
 - 2026-12-31 00:06 · T11 · dev · fini : 23 cas, T3 et T4 rejouées à l'écran, 5 captures ; documentation seule, ni second avis ni revue ; CI attendue · d915b53d
+- 2026-12-31 00:06 · T11 · report · GIF et vidéo du README non refaits · -
