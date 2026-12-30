@@ -474,3 +474,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 10:05 · S22 · review · second avis : 2 medium (H-7 touchait le dossier réel sans le dire, T-1), 4 low ; corrigés sauf « Referenz-Modells » ; fausses alertes de NeuralTrust mesurées (8 messages sur 201) et documentées ; CI · 9c47c913
 - 2026-12-30 10:18 · S22 · CI · verte · 9c47c913
 - 2026-12-30 10:18 · S22 · fusion · PR #371 MERGED · 43990758
+- 2026-12-30 10:18 · S22 · fusion · MERGED (#371) ; 37 stories sur 37 · 43990758
