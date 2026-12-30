@@ -198,3 +198,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-31 00:06 · T11 · dev · fini : 23 cas, T3 et T4 rejouées à l'écran, 5 captures ; documentation seule, ni second avis ni revue ; CI attendue · d915b53d
 - 2026-12-31 00:06 · T11 · report · GIF et vidéo du README non refaits · -
 - 2026-12-31 00:06 · T3 · report · un prompt système vide s'enregistre sans refus (voulu ? à vérifier) · -
+- 2026-12-31 00:18 · T11 · CI · verte · d915b53d
