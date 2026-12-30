@@ -164,3 +164,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-30 21:24 · T4 · second-avis · lancé (Haiku) · 56865ed6
 - 2026-12-30 21:24 · T4 · recette · tiroirs RAG, MCP et Mémoire globale ; relire l'anglais et l'allemand · -
 - 2026-12-30 21:29 · T6 · review · passe 2 (Sonnet) : 0 constat, 134 vérifications E2E · 6f09a04d
+- 2026-12-30 21:29 · T6 · CI · verte · 6f09a04d
