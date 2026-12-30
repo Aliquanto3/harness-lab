@@ -1482,6 +1482,37 @@ const brickIsOff = (brick) => !(brick.always_text || (brick.wanted && brick.avai
 // The enabled options that leave the workstation, none when the brick is off.
 const outboundOptions = (brick) => (brickIsOff(brick) ? [] : (brick.options || []).filter((o) => o.enabled && o.network));
 
+// T2: a brick's switch, in its row and in the drawer's header: the state the session sent, the
+// same blocking, the same intention. `focusKey` tells the two apart.
+function brickSwitch(brick, focusKey) {
+  const always = Boolean(brick.always_text);
+  const toggle = el("input", "brick-toggle");
+  toggle.type = "checkbox";
+  toggle.setAttribute("role", "switch");
+  toggle.setAttribute("aria-label", brick.label_text);
+  toggle.checked = always || brick.wanted;
+  // A wanted brick can always be turned off, except one the model keeps on. D1: the reason is
+  // written in the row, which describes the switch.
+  markBlocked(toggle, always || (!brick.available && !brick.wanted));
+  toggle.dataset.focusKey = focusKey;
+  toggle.addEventListener("change", () => setBrick(brick.id, toggle.checked));
+  return toggle;
+}
+
+// T2: the drawer's header control: the switch and its state in a word, all of it clickable. Its
+// reasons are the row's, by the row's own ids (`renderBricks` draws the rows first).
+function brickHeaderSwitch(brick) {
+  const label = el("label", "brick-switch");
+  const toggle = brickSwitch(brick, `drawer-toggle:${brick.id}`);
+  const reasons = brickRow(brick.id)?.querySelector(".brick-toggle").getAttribute("aria-describedby");
+  if (reasons) toggle.setAttribute("aria-describedby", reasons);
+  const state = !brickIsOff(brick) ? "state_active" : brick.available ? "state_inactive" : "unavailable";
+  const word = el("span", "brick-switch-state", t(`main.bricks.status.${state}`));
+  word.setAttribute("aria-hidden", "true"); // the switch says it
+  label.append(toggle, word);
+  return label;
+}
+
 // S17: a brick's row: its switch, its name (a click opens the drawer) and what must be read
 // without opening anything: the padlock, what leaves the workstation, what is missing, what waits.
 function brickLine(brick) {
@@ -1504,19 +1535,10 @@ function brickLine(brick) {
     select(`brick:${brick.id}`, readLinks(card));
   });
   bindSummary(card, brick.summary_text ?? "");
-  const always = Boolean(brick.always_text);
   card.classList.toggle("is-active", !brickIsOff(brick));
   card.classList.toggle("is-unavailable", !brick.available);
 
-  const toggle = el("input", "brick-toggle");
-  toggle.type = "checkbox";
-  toggle.setAttribute("role", "switch");
-  toggle.setAttribute("aria-label", brick.label_text);
-  toggle.checked = always || brick.wanted;
-  // A wanted brick can always be turned off, except one the model keeps on.
-  markBlocked(toggle, always || (!brick.available && !brick.wanted)); // D1: the reason is written in the row
-  toggle.dataset.focusKey = `toggle:${brick.id}`;
-  toggle.addEventListener("change", () => setBrick(brick.id, toggle.checked));
+  const toggle = brickSwitch(brick, `toggle:${brick.id}`);
   const name = el("button", "brick-name", brick.label_text);
   name.type = "button";
   name.id = `brick-name-${brick.id}`;
@@ -1533,7 +1555,7 @@ function brickLine(brick) {
   const toInstall = !brick.available && Boolean(brick.install || brick.download);
   if (toInstall) marks.appendChild(el("span", "brick-to-install", t("main.bricks.row.to_install")));
   const notes = el("span", "brick-notes");
-  if (always) {
+  if (brick.always_text) {
     // Story 33: the switch the model locks, said by the padlock and in words.
     notes.appendChild(pictoEl("span", "brick-lock", "lock", t("main.bricks.status.imposed")));
   }
@@ -1602,6 +1624,8 @@ const brickItems = () =>
     id: brick.id,
     title: brick.label_text,
     summary: brick.summary_text,
+    tone: brick.category, // T2
+    control: () => brickHeaderSwitch(brick),
     content: () => brickDetail(brick),
   }));
 
