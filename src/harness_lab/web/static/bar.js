@@ -744,18 +744,26 @@ function renderLog() {
   renderLogPanel();
 }
 
+// U15: « 2 refus »: the figure, then its word apart, hidden on a narrow bar (pages.css).
+export function writeLogCount(count, n) {
+  const said = t("common.bar.log.count", { count: n });
+  const word = document.createElement("span");
+  word.className = "bar-log-word";
+  word.textContent = said.replace(/^[\d\s.,]+/, " ");
+  count.replaceChildren(said.slice(0, said.length - word.textContent.length), word);
+  count.hidden = n === 0;
+}
+
 function renderLogBadge() {
   const toggle = $("bar-log-toggle");
   if (!toggle) return;
-  const count = $("bar-log-count");
   const n = deniedCount;
-  count.textContent = t("common.bar.log.count", { count: n });
-  count.hidden = n === 0;
-  toggle.setAttribute(
-    "aria-label",
-    n === 0 ? t("common.bar.log.aria_label_zero") : t("common.bar.log.aria_label", { count: n }),
-  );
-  toggle.title = t("common.bar.log.label"); // C2: its word, hidden under 1100 px
+  writeLogCount($("bar-log-count"), n);
+  const name =
+    n === 0 ? t("common.bar.log.aria_label_zero") : t("common.bar.log.aria_label", { count: n });
+  toggle.setAttribute("aria-label", name);
+  // C2: its word, hidden under 1100 px; U15: the count's word too.
+  toggle.title = n === 0 ? t("common.bar.log.label") : name;
 }
 
 // Story 1 (CAP-2): « Sécurité seulement » ne garde que les décisions de sécurité.
