@@ -1904,6 +1904,9 @@ mcp:
     s: "{n} s"
     round_trip: "round trip {time}"
     at: "at {time}"
+  revision:
+    next: "This choice will apply to the next connection."
+    next_open: "This choice will apply to the next connection. “{button}” applies it right away."
   servers:
     legend: "Server"
     local: "Local"
@@ -2178,7 +2181,6 @@ mcp:
   arch:
     title: "Architecture"
     lead: "Where each piece runs, and over which transport:"
-    enlarge: "Enlarge the diagram"
     view: "View of the architecture"
     before: "Before MCP"
     after: "With MCP"

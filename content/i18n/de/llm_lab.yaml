@@ -264,6 +264,10 @@ stages:
     steps:
       sheets:
         name_text: "Vektoren"
+        alone_text: >-
+          Das letzte Wort allein reicht nicht, um das nächste zu erraten. Nach „Die Biene sammelt den“
+          schreiben Sie wohl „Nektar“, nach „Der Bäcker knetet den“ wohl „Teig“. Dabei ist das letzte Wort
+          dasselbe.
         title_text: "Jedes Wortstück wird zu einem Vektor"
         text_text: >-
           Das Modell arbeitet nicht mit Wörtern, sondern mit Zahlen. Es ersetzt jedes Wortstück
@@ -287,6 +291,10 @@ stages:
           Vektor rechnen.
       look:
         name_text: "Attention"
+        order_text: >-
+          Beispiel von Hand, nicht gemessen: „Anna ruft Ben an“ und „Ben ruft Anna an“. Gleiche
+          Wörter, andere Reihenfolge, anderer Sinn. Die Attention erhält also auch den Platz jedes
+          Wortes.
         title_text: "Erstens: die Attention (Aufmerksamkeit)"
         text_text: >-
           Attention heißt, die anderen Wörter anzuschauen. Das ist Schicht {couche}. Der Vektor von
@@ -828,7 +836,8 @@ window:
     ist, wird nicht gesendet.
 
 structured:
-  g5_title_text: "Das Format der Antwort vorgeben"
+  g5_imposed_title_text: "Was vorgegeben wird"
+  g5_answers_title_text: "Was das Modell antwortet"
   g5_intro_text: >-
     Ein freies Modell antwortet, wie es will: Ein Programm, das seine Antwort liest, kann sich
     auf kein Format verlassen. Hier wird dem lokalen Modell dieselbe Anfrage zweimal gestellt.
@@ -842,7 +851,7 @@ structured:
   g5_free_title_text: "Freie Antwort"
   g5_constrained_title_text: "Durch die Grammatik eingeschränkte Antwort"
   g5_schema_title_text: "Das erwartete Schema"
-  g5_grammar_title_text: "Die GBNF-Grammatik, die der Engine übergeben wird"
+  g5_grammar_title_text: "Die daraus abgeleitete GBNF-Grammatik, die der Engine übergeben wird"
   g5_valid_text: "Gültiges JSON: Alle Felder des Schemas sind vorhanden."
   g5_not_json_text: "Das ist kein JSON: Ein Programm könnte es nicht lesen."
   g5_invalid_text: "JSON gelesen, aber {details}."
@@ -851,7 +860,13 @@ structured:
   g5_extra_text: "Felder außerhalb des Schemas: {fields}"
   g5_empty_text: "Keine Antwort."
   g5_error_text: "Die Demonstration konnte nicht abgeschlossen werden: {reason}"
-  g5_stopped_text: "Angehalten."
+  g5_stopped_text: "Demonstration angehalten: Der bereits empfangene Text bleibt sichtbar."
+  g5_waiting_text: "Wartet auf das Ende der freien Antwort."
+  g5_writing_text: "Antwort wird geschrieben…"
+  g5_limit_text: "Antwort bei {count} Tokens abgeschnitten, der Höchstlänge dieser Demonstration."
+  g5_answer_stopped_text: "Antwort vor ihrem Ende angehalten: kein Urteil."
+  g5_answer_failed_text: "Antwort durch einen Fehler unterbrochen: kein Urteil."
+  g5_not_started_text: "Diese Antwort hat nicht begonnen."
 
 # F7: das freiwillige Vorspiel « Was ist ein LLM? » (gleiche Schlüssel wie content/llm_lab.yaml).
 primer:

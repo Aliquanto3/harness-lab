@@ -23,7 +23,7 @@ const quote = (value) => t("common.format.quote", { text: value });
 const usd = (n) => t("common.format.usd", { amount: numberFormat({ maximumSignificantDigits: 4 }).format(n) });
 
 // G5: the structured-output demonstration (`llm-structured.js`), built in `main`.
-let structured = { render() {} };
+let structured = { render() {}, event() {}, settle() {} };
 
 const store = {
   content: null,
@@ -37,7 +37,7 @@ const store = {
   serverInstance: null,
   lastSeq: 0,
   // compare: `llm{n}.b`, story 5; step: `llm{n}.step`, lot 6 (the OUTPUT's draw)
-  pending: { tokenize: null, generate: null, compare: null, step: null, twice: null },
+  pending: { tokenize: null, generate: null, compare: null, step: null, twice: null, structured: null },
   // S8, part C: the comparison this page asked (`id` "llm{n}", its two lanes), the envelopes
   // held while the POST has not said its id (`asking`), and what its two calls cost.
   twice: { id: null, asking: false, held: [], lanes: null, cost: { model: null, text: null } },
@@ -2515,6 +2515,7 @@ function applyEnvelope(envelope) {
     // S7: at rest, no generation is running: the button never stays blocked.
     if (p.state === "idle" && store.pending.generate !== "…") store.pending.generate = null;
     if (p.state === "idle" && store.pending.twice !== "…") store.pending.twice = null; // S8
+    if (p.state === "idle") structured.settle(); // U11
     renderModel();
     renderBusy();
     refreshWitness(); // S5: a download's progress; a release of the witness emits nothing
@@ -2547,6 +2548,8 @@ function applyEnvelope(envelope) {
   // S5: a generation, of stage 4 or of part B, replaces the session's memory of the
   // candidates: the OUTPUT reads them again when a setting moves, and says so.
   if (envelope.kind === "llm_generation_started") store.dist.lost = true;
+  // U11: « Imposer le format », `llm{n}.free` then `llm{n}.bound`, in part D only.
+  if (/\.(free|bound)$/.test(p.request_id || envelope.step_id || "")) return structured.event(envelope);
   if (compareLane(p.request_id || envelope.step_id)) {
     compareEvent(envelope);
     twiceEvent(envelope); // S8: each part follows its own run's id only
@@ -2879,7 +2882,7 @@ async function main() {
   buildSteppers();
   await startTransfo(); // S9: drawn before the page says it is ready
   bindTabs();
-  structured = createStructured({ store, text, post, busyReason, anyPending, renderBusy }); // G5
+  structured = createStructured({ store, text, post, refusalText, busyReason, anyPending, renderBusy, stop: stopGeneration }); // G5
   structured.render();
   $("tokenize-button").addEventListener("click", tokenize);
   $("llm-step-button").addEventListener("click", drawStep);
