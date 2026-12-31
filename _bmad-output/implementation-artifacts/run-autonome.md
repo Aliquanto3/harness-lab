@@ -120,3 +120,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 14:44 · U14 · dev · relancé (Sonnet, agent neuf) · 631e34fc
 - 2026-12-31 14:57 · U14 · dev · fini, 940 tests ciblés, 244 vérifications E2E · f87053aa
 - 2026-12-31 14:57 · U14 · PR · #406 ouverte (contient U8) · f87053aa
+- 2026-12-31 14:57 · U14 · second-avis · lancé (Haiku) · f87053aa
