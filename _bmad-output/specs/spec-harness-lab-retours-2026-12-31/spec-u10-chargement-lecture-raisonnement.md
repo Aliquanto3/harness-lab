@@ -20,3 +20,8 @@ Story : section U10 de `SPEC.md`.
 ## Reports
 
 - Le cahier de recette du lot S (L-9) cite encore « durée commune » : document daté, non repris.
+- En allemand, à 390 px en projection, le tableau du raisonnement coupe des mots (« Nachdenk/en ») : la règle étroite est celle de U9 (`.llm-footprint`), à reprendre pour tous les tableaux à la fois.
+
+## Vérification
+
+- E2E `llm_screen` (U10 : accolade, tableaux de lecture et de raisonnement, en, de, deux thèmes, projection, 390 px, 1366 × 768), `llm_live`, `llm_loop`, `llm_structured`.
