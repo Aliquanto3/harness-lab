@@ -2190,7 +2190,7 @@ def create_app(
         return {"started": True}
 
     register_agent_case_routes(app, app_session)  # V1.5 story 3: « En faire un cas »
-    register_agent_eval_routes(app, app_session)  # V1.5 story 4: « Évaluer l'agent »
+    register_agent_eval_routes(app, app_session)  # V1.5 story 4: « Évaluation »
 
     @app.post("/api/intentions/clear_cache")
     def clear_cache() -> dict[str, bool]:

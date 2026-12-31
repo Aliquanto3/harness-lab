@@ -1,4 +1,4 @@
-"""The routes of « Évaluer l'agent » (V1.5 CAP-4) and their HTTP guard.
+"""The routes of the page « Évaluation » (V1.5 CAP-4) and their HTTP guard.
 
 `register_agent_eval_routes(app, app_session)` installs, under `/api/agent_eval/`, the list
 of the cases, their deletion, the launch of a run, its progress, a run, a try's trace, the tries

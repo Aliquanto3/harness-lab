@@ -19,6 +19,8 @@ EXPECTED = {
     "hooks": "/security",
     "injection_doc": "/security",  # E1
     "lethal_trio": "/security",
+    "eval_suite": "/evaluation",  # U7
+    "eval_compare": "/evaluation",
 }
 
 
@@ -73,7 +75,7 @@ def test_payload_transmits_the_links():
     assert entry["reasoning"]["further_links"] == []
 
 
-@pytest.mark.parametrize("path", ["/llm", "/rag", "/mcp", "/security"])
+@pytest.mark.parametrize("path", ["/llm", "/rag", "/mcp", "/security", "/evaluation"])
 def test_each_workshop_links_back_to_the_harness(monkeypatch, tmp_path, path):
     # The way back is the navigation's « Harnais » link (site-nav, the same on every page).
     page = _client(_build(monkeypatch, tmp_path)).get(path).text

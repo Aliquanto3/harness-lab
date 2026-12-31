@@ -9393,7 +9393,7 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
         link.inner_text() if link.count() else "absent",
     )
     ok, detail = _bar_fits(r)
-    r.check(ok, "barre commune entière avec six onglets, sur une ligne, à 1600 × 1000", detail)
+    r.check(ok, "barre commune entière avec sept onglets, sur une ligne, à 1600 × 1000", detail)
     workshop = open_brick(page, "mcp").locator('a.brick-workshop-link[href="/mcp"]')
     r.check(
         workshop.count() == 1 and workshop.inner_text().strip() == "Atelier MCP",
@@ -27219,7 +27219,7 @@ def s_bar_footprint(r: Run) -> None:
     water): cloud and local apart and the mix said, a call left out never a 0; then nothing
     measurable, with its reason and CodeCarbon's « Installer », which sends nothing before the
     click. Spend and offer injected into `/api/state` (the bar's own source), the installation's
-    route answered by the test: nothing is downloaded. The six pages, three languages, dark,
+    route answered by the test: nothing is downloaded. The seven pages, three languages, dark,
     projection, 360 and 390 px."""
     page = r.page
     given = {"spend": BAR_MIXED_FOOTPRINT}
@@ -27324,7 +27324,7 @@ def s_bar_footprint(r: Run) -> None:
         # Every page, and the narrow windows.
         given["spend"] = BAR_MIXED_FOOTPRINT
         problems = []
-        for path in ("/", "/llm", "/rag", "/mcp", "/security", "/diagnostic"):
+        for path in ("/", "/llm", "/rag", "/mcp", "/security", "/evaluation", "/diagnostic"):
             for width, height in ((360, 800), (390, 844), (840, 500), (1600, 900)):
                 page.set_viewport_size({"width": width, "height": height})
                 page.goto(f"{r.stack.app_url}{path}")
@@ -27343,7 +27343,7 @@ def s_bar_footprint(r: Run) -> None:
         r.goto_app()
         r.check(
             not problems,
-            "U5 : sur les six pages, de 360 à 1600 px, le panneau tient dans la fenêtre et rien "
+            "U5 : sur les sept pages, de 360 à 1600 px, le panneau tient dans la fenêtre et rien "
             "n'y dépasse en largeur",
             "; ".join(problems),
         )
@@ -27674,7 +27674,7 @@ SECURITY_FAKE_JOURNAL = {
 
 def s_glossary(r: Run) -> None:
     """V1.5 story 6 (CAP-6): the glossary opens from « Glossaire » in the navigation of each of
-    the six pages (40 to 71 terms, a search that filters, Escape closes and gives the focus
+    the seven pages (40 to 71 terms, a search that filters, Escape closes and gives the focus
     back), and a citation `[[g:key|text]]` in a text of the page becomes a button that opens
     the glossary on that term (an unknown key stays plain text). The citation is written into
     the page, as the briques' and scenarios' texts will be."""
@@ -29586,9 +29586,8 @@ def s_agent_case(r: Run) -> None:
     drawer.get_by_role("button", name="Enregistrer").click()
     expect(drawer.locator(".ae-saved")).to_have_text("Cas enregistré.", timeout=5000)
     r.check(
-        drawer.get_by_role("button", name="Ouvrir Évaluer l'agent").count() == 1,
-        "cas enregistré : « Ouvrir Évaluer l'agent » proposé (la vue de la story 4 s'est "
-        "enregistrée)",
+        drawer.get_by_role("button", name="Ouvrir Évaluation").count() == 1,
+        "cas enregistré : « Ouvrir Évaluation » proposé (la vue de la story 4 s'est enregistrée)",
     )
     saved_file = r.stack.data_dir / "agent_cases.json"
     cases = json.loads(saved_file.read_text(encoding="utf-8"))["cases"]
@@ -30954,7 +30953,7 @@ def _eval_state(r: Run) -> dict[str, Any]:
 
 def _eval_finished(r: Run, runs_before: int, timeout: float = 120) -> dict[str, Any]:
     """Waits for the run launched after `runs_before` runs to end and the session to rest,
-    then for the view to list it; returns `GET /state`."""
+    then for the page to say so; returns `GET /state`."""
     done, _ = r.poll(
         lambda: (
             (s := _eval_state(r))["current"] is None
@@ -30966,37 +30965,43 @@ def _eval_finished(r: Run, runs_before: int, timeout: float = 120) -> dict[str, 
     )
     if not done:
         raise TimeoutError(f"exécution non finie en {timeout:g} s")
-    state = _eval_state(r)
-    rows = r.page.locator("#agent-eval-panel table.ae-table:not([data-role]) tbody tr")
-    expect(rows).to_have_count(len(state["runs"]), timeout=10000)
-    expect(r.page.locator("#agent-eval-panel .ae-progress")).to_have_count(0, timeout=10000)
-    return state
+    expect(r.page.locator(".ev-progress")).to_have_count(0, timeout=10000)
+    expect(r.page.locator("[data-focus-key='run-all']")).not_to_have_attribute(
+        "aria-disabled", "true", timeout=10000
+    )
+    return _eval_state(r)
 
 
 def _eval_case(r: Run, case_id: str):
-    return r.page.locator(f"#agent-eval-panel .ae-case[data-case-id='{case_id}']")
+    return r.page.locator(f"#ev-list .ev-case[data-case-id='{case_id}']")
+
+
+def _goto_evaluation(r: Run, query: str = "") -> None:
+    r.page.goto(f"{r.stack.app_url}/evaluation{query}")
+    expect(r.page.locator("#ev-list .ev-case").first).to_be_visible(timeout=10000)
+    expect(r.page.locator("#ev-settings dl")).to_be_visible(timeout=10000)
 
 
 def s_agent_eval(r: Run) -> None:
-    """V1.5 story 4 (CAP-4): « Évaluer l'agent ». From the story 3's form to the view (« Ouvrir
-    Évaluer l'agent », the case in « Mes cas »), the toggle of the top bar, the suite with the
-    first-run warning, a passed, a failed and a « Non lancé » for the window (the session at
-    8 192, the Talvane case asks 4 096), the badges of the Vue humain, the failure's trace, 3
-    tries on one case, two runs compared after a change of the system prompt, then a control
-    rerun, « Arrêter » during a run, the configuration restored, « Effacer mes cas », the view
-    in English and German; capture `agent-eval.jpg`. Ends in French, at 4 096, prompt default."""
+    """U7 (V1.5 story 4 before): the tab « Évaluation ». From « En faire un cas » to the tab, the
+    case chosen; what a case plays before any run (request, rules, 12 bricks, expected, fault);
+    the warning before the click; every case run, a passed, a failed and a « Non lancé » for the
+    window (the session at 8 192, the Talvane case asks 4 096); the badges of the Vue humain;
+    three tries side by side, their rules, cost and journal; two runs compared after a change of
+    the system prompt, then a control rerun; « Arrêter »; the configuration restored; « Effacer
+    mes cas ». Ends in French, at 4 096, prompt default."""
     page = r.page
-    panel = page.locator("#agent-eval-panel")
-    toggle = page.locator("#agent-eval-toggle")
     saved_file = r.stack.data_dir / "agent_cases.json"
     pirate = "Réponds toujours en une phrase, comme un pirate."
+    run_all = page.locator("[data-focus-key='run-all']")
+    detail = page.locator("#ev-detail")
+    current_step = page.locator(".ev-steps [aria-current='step']")
     try:
-        # Review: the cases another scenario saved (agent_case) would be « Mes cas » here too.
         r.api("DELETE", "/api/agent_eval/cases")
         if (r.state().get("context_window_state") or {}).get("configured") != 8192:
             _apply_window(r, 8192)
         r.launch("native_tools")
-        # 1. From the form to the view. « [lent] »: the case's turn is slow (step 7's stop).
+        # 1. From the form to the tab. « [lent] »: the case's turn is slow (step 7's stop).
         r.send("Quelle heure est-il ? [lent]")
         _case_button(r).click()
         drawer = page.locator(".ae-drawer")
@@ -31009,282 +31014,282 @@ def s_agent_eval(r: Run) -> None:
         drawer.get_by_role("button", name="Enregistrer").click()
         expect(drawer.locator(".ae-saved")).to_have_text("Cas enregistré.", timeout=5000)
         case_id = json.loads(saved_file.read_text(encoding="utf-8"))["cases"][0]["id"]
-        drawer.get_by_role("button", name="Ouvrir Évaluer l'agent").click()
-        expect(panel).to_be_visible(timeout=5000)
+        drawer.get_by_role("button", name="Ouvrir Évaluation").click()
+        page.wait_for_url(f"**/evaluation?case={case_id}", timeout=10000)
         mine = _eval_case(r, case_id)
-        expect(mine).to_be_visible(timeout=10000)
+        expect(mine).to_have_attribute("aria-current", "true", timeout=10000)
+        expect(detail.locator("h2").first).to_have_text("L'heure lente")
         r.check(
-            drawer.count() == 0
-            and toggle.get_attribute("aria-pressed") == "true"
-            and "is-highlighted" in (mine.get_attribute("class") or "")
-            and panel.locator(".ae-group", has_text="Mes cas").count() == 1
-            and "séance" in mine.inner_text(),
-            "« Ouvrir Évaluer l'agent » ouvre la vue, le cas dans « Mes cas », mis en évidence",
-            mine.inner_text()[:200],
+            page.locator(".site-nav a[aria-current=page]").inner_text() == "Évaluation"
+            and page.locator("#ev-list .ev-case").count() == 9
+            and _flat(mine.locator(".ev-status").inner_text()) == "Pas lancé"
+            and "Votre cas, tiré du" in detail.inner_text(),
+            "« En faire un cas » mène à l'onglet Évaluation, le cas choisi, « Pas lancé »",
+            _flat(detail.inner_text())[:200],
         )
-        # 2. The toggle of the top bar; the Vue humain stays.
-        human = page.locator('.pane[data-pane="human"]')
-        ctx = page.locator('.pane[data-pane="ctx"]')
-        orch = page.locator('.pane[data-pane="orch"]')
+        # 2. Before any run: what the case plays, and what a launch does to the conversation.
+        _eval_case(r, "heure_get_datetime").click()
+        said = _flat(detail.inner_text())
+        bricks = detail.locator(".ev-bricks li")
         r.check(
-            human.is_visible() and ctx.is_hidden() and orch.is_hidden(),
-            "vue ouverte : elle couvre Contexte LLM et Orchestration, la Vue humain reste",
+            current_step.get_attribute("data-step") == "1"
+            and all(
+                title in said
+                for title in (
+                    "La demande envoyée à l'agent",
+                    "Les règles vérifiées dans le journal",
+                    "Les 12 briques pour ce cas",
+                    "Outils permis : ",
+                    "Ce qu'on attend",
+                    "Le défaut recherché",
+                )
+            )
+            and bricks.count() == 12
+            and 0 < detail.locator(".ev-bricks li.is-on").count() < 12
+            and said.count(" : éteinte") == 12 - detail.locator(".ev-bricks li.is-on").count(),
+            "avant de lancer : demande, règles, 12 briques allumées ou éteintes, outils, attendu, "
+            "défaut",
+            said[:400],
         )
-        toggle.click()
-        expect(panel).to_have_count(0, timeout=5000)
+        note = page.locator("#ev-launch-note")
         r.check(
-            toggle.get_attribute("aria-pressed") == "false"
-            and ctx.is_visible()
-            and orch.is_visible(),
-            "bouton de la barre : la vue se ferme, les deux volets reviennent",
+            note.is_visible()
+            and "vide la conversation de l'onglet Harnais" in note.inner_text()
+            and "rétablie à la fin" in note.inner_text()
+            and page.locator("[aria-describedby~='ev-launch-note']").count() == 3
+            and "règles fixes sur le journal, sans LLM" in page.locator("#ev-settings").inner_text()
+            and _eval_state(r)["runs"] == [],
+            "l'effet sur la conversation est dit avant le clic et relié aux trois lancements ; "
+            "« règles fixes sur le journal, sans LLM » en tête",
         )
-        toggle.click()
-        expect(panel).to_be_visible(timeout=5000)
-        panel.locator("h3").focus()
-        page.keyboard.press("Escape")
-        expect(panel).to_have_count(0, timeout=5000)
+        read = page.locator("[data-focus-key='prompt']")
+        read.focus()
+        page.keyboard.press("Enter")
+        prompt = page.locator("#ev-prompt")
+        whole = _eval_state(r)["header"]["system_prompt"]["text"]
         r.check(
-            page.evaluate("() => document.activeElement.id") == "agent-eval-toggle",
-            "Échap dans la vue la ferme et rend le focus au bouton",
+            _flat(prompt.inner_text()) == _flat(whole)
+            and read.get_attribute("aria-expanded") == "true"
+            and page.evaluate("document.activeElement.dataset.focusKey") == "prompt",
+            "« Lire en entier » : le prompt système complet, au clavier, le focus reste",
+            prompt.inner_text()[:120],
         )
-        # 2b. Review: the page reloaded during a turn, « Lancer la suite » waits for the session
-        # (its state comes from `/api/state`, not from a live `session_state`).
+        read.click()
+        # 2b. The page opened during a turn: the launches wait for the session, the reason written.
+        r.goto_app()
+        r.wait_idle()
         seq = r.ev.mark()
         page.fill("#composer-input", "Quelle heure est-il ? [lent]")
         page.press("#composer-input", "Enter")
         r.wait_turn_started(seq, "l'envoi")
-        r.reload_app()
-        toggle.click()
-        suite = panel.get_by_role("button", name="Lancer la suite")
-        expect(suite).to_be_visible(timeout=10000)
-        disabled = suite.is_disabled()
+        _goto_evaluation(r)
+        blocked = run_all.get_attribute("aria-disabled")
+        why = page.locator("#ev-list .d1-reason").all_inner_texts()
         busy = (r.state().get("session_state") or {}).get("state")
         r.check(
-            busy != "idle" and disabled,
-            "rechargement pendant un tour : « Lancer la suite » désactivé tant que le tour dure",
-            f"session : {busy} · désactivé : {disabled}",
+            busy != "idle" and blocked == "true" and any(t.strip() for t in why),
+            "pendant un tour : « Tout lancer » inerte, la raison écrite à côté",
+            f"session : {busy} · {blocked} · {why}",
         )
         r.ev.wait("turn_ended", seq, timeout=60)
-        expect(suite).to_be_enabled(timeout=10000)
-        toggle.click()
-        expect(panel).to_have_count(0, timeout=5000)
-        toggle.click()
-        expect(panel.locator(".ae-case")).to_have_count(9, timeout=10000)
-        r.check(
-            "Lancez la suite pour obtenir une première exécution." in panel.inner_text()
-            and "Démonstration, pas un banc" in panel.inner_text(),
-            "vue vide : bandeau et « Lancez la suite… »",
-        )
-        # 3. The suite: the first-run warning, then the run.
-        panel.get_by_role("button", name="Lancer la suite").click()
-        warning = panel.locator(".ae-confirm")
-        expect(warning).to_contain_text("La conversation sera vidée", timeout=5000)
-        r.check(_eval_state(r)["runs"] == [], "avertissement du premier lancement : rien de lancé")
-        warning.get_by_role("button", name="Lancer").click()
-        progress = panel.locator(".ae-progress")
+        expect(run_all).not_to_have_attribute("aria-disabled", "true", timeout=10000)
+        # 3. Every case, once.
+        seq = r.ev.mark()
+        run_all.click()
+        progress = page.locator(".ev-progress")
         expect(progress).to_contain_text(re.compile(r"Cas \d sur 9"), timeout=10000)
-        reason = page.locator("#composer-reason")
-        expect(reason).to_contain_text("Évaluation de l'agent en cours", timeout=5000)
         r.check(
-            progress.get_attribute("role") == "status"
-            and page.locator("#composer-input").is_disabled()
-            and "Évaluation de l'agent en cours" in reason.inner_text()
-            and page.locator("#composer-stop").is_visible()
-            and panel.get_by_role("button", name="Lancer la suite").is_disabled(),
-            "en cours : barre « Cas n sur 9 », compositeur désactivé avec la raison, « Arrêter » "
-            "visible, « Lancer la suite » désactivé",
-            reason.inner_text(),
-        )
-        badge = page.locator("#chat .ae-badge").first
-        expect(badge).to_contain_text("Cas : ", timeout=30000)
-        r.check(
-            True, "Vue humain : les tours des cas portent le badge « Cas : … »", badge.inner_text()
+            progress.locator("[role=status]").count() == 1
+            and run_all.get_attribute("aria-disabled") == "true"
+            and current_step.get_attribute("data-step") == "2",
+            "en cours : « Cas n sur 9 », « Arrêter », les lancements inertes, étape 2",
+            _flat(progress.inner_text()),
         )
         state = _eval_finished(r, 0)
         heure = _eval_case(r, "heure_get_datetime")
         talvane = _eval_case(r, "code_talvane_apres_compaction")
         r.check(
-            heure.locator(".ae-status").inner_text() == "Réussi"
-            and mine.locator(".ae-status").inner_text() == "Échoué"
-            and "Outil non appelé" in mine.inner_text(),
-            "suite : heure_get_datetime « Réussi », le cas de séance « Échoué » avec sa "
-            "vérification",
-            mine.inner_text()[:200],
+            _flat(heure.locator(".ev-status").inner_text()) == "Réussi"
+            and _flat(mine.locator(".ev-status").inner_text()) == "Échoué"
+            and _flat(talvane.locator(".ev-status").inner_text()) == "Non lancé",
+            "tous les cas : heure « Réussi », le cas de séance « Échoué », Talvane « Non lancé »",
+            _flat(page.locator("#ev-list").inner_text()),
         )
+        shown = page.locator("#ev-list .ev-case[aria-current]")
+        expect(detail.locator("[data-role=tries]")).to_be_visible(timeout=10000)
         r.check(
-            talvane.locator(".ae-status").inner_text() == "Non lancé"
-            and re.search(r"4\s096", talvane.inner_text())
-            and "Fenêtre ▾" in talvane.inner_text(),
-            "code_talvane_apres_compaction « Non lancé » : la fenêtre exigée et le conseil",
-            talvane.inner_text()[:240],
+            _flat(shown.locator(".ev-status").inner_text()) == "Échoué"
+            and "non respectée" in detail.inner_text()
+            and "Règle non respectée ici : " in detail.inner_text(),
+            "à la fin, la page montre un cas échoué : la règle, sa raison, l'étape fautive",
+            _flat(detail.locator("[data-role=tries]").inner_text())[:400],
         )
-        # 4. The failure's trace.
-        show = mine.get_by_role("button", name="Voir le tour")
-        show.click()
-        trace = mine.locator("ol.ae-trace")
-        expect(trace).to_be_visible(timeout=5000)
+        talvane.click()
+        expect(detail.locator("[data-role=window]")).to_be_visible(timeout=5000)
+        window_text = detail.locator("[data-role=window]").inner_text()
         r.check(
-            trace.locator("li.fault").count() == 1
-            and "(événement fautif)" in trace.locator("li.fault").inner_text()
-            and mine.get_by_role("button", name="Masquer le tour").get_attribute("aria-expanded")
-            == "true",
-            "« Voir le tour » sur l'échec : la trace dépliée, un élément fautif",
-            trace.inner_text()[:300],
+            re.search(r"4\s096", window_text)
+            and re.search(r"8\s192", window_text)
+            and "Choisir cette fenêtre (le modèle se recharge)" in _flat(window_text)
+            and "Ce cas n'a pas été lancé : " in detail.inner_text(),
+            "Talvane « Non lancé » : la fenêtre exigée, la vôtre et « Choisir cette fenêtre »",
+            _flat(window_text),
         )
-        # 5. Three tries on one case.
+        # The Vue humain names the cases of the run it shows; the page back on the same case.
+        r.goto_app()
+        badge = page.locator("#chat .ae-badge").first
+        expect(badge).to_contain_text("Cas : ", timeout=30000)
+        r.check("_" not in badge.inner_text(), "Vue humain : le badge « Cas : titre »")
+        # 4. Three tries of one case.
+        _goto_evaluation(r, f"?case={case_id}")
         runs = len(state["runs"])
-        heure.locator("select").select_option("3")
-        heure.get_by_role("button", name="Lancer").click()
-        _eval_finished(r, runs)
-        expect(heure.locator(".ae-dots i")).to_have_count(3, timeout=5000)
+        page.locator("[data-focus-key='run-3']").click()
+        expect(progress).to_contain_text(re.compile(r"Essai \d sur 3"), timeout=10000)
+        state = _eval_finished(r, runs)
+        tries = detail.locator("[data-role=tries]")
+        expect(tries.locator("thead th")).to_have_count(3, timeout=10000)
+        side = r.api(
+            "GET",
+            f"/api/agent_eval/runs/{state['runs'][-1]['run_id']}/side_by_side?case_id={case_id}",
+        ).json()
+        heads = [_flat(t) for t in tries.locator("thead th").all_inner_texts()]
+        verdicts = tries.locator("tbody").last.locator("tr:not(.ev-section) td").all_inner_texts()
+        marked = tries.locator("td.is-differs")
+        wanted = sum(bool(c and c["differs"]) for row in side["steps"] for c in row["cells"])
         r.check(
-            heure.locator(".ae-dots i.ok").count() == 3
-            and "3 réussis sur 3 · pass@3 : oui · pass^3 : oui" in heure.inner_text(),
-            "3 essais : trois ronds, « 3 réussis sur 3 · pass@3 : oui · pass^3 : oui »",
-            heure.inner_text()[:240],
+            heads == [f"Essai {n} Échoué" for n in (1, 2, 3)]
+            and _flat(mine.locator(".ev-status").inner_text()) == "0 sur 3"
+            and len(verdicts) == 3 * len(side["rules"])
+            and all("respectée" in v for v in verdicts)
+            and marked.count() == wanted
+            and all("Écart" in t for t in marked.all_inner_texts())
+            and "Que des échecs" in detail.inner_text(),
+            "3 essais côte à côte : un verdict par règle et par essai, « Écart » écrit sur chaque "
+            "case qui diffère, « 0 sur 3 »",
+            f"{heads} · {wanted} écart(s) · {verdicts}",
         )
-        # 6. The system prompt changed, the suite again, A and B compared.
-        open_brick(page, "system_prompt")
+        table = detail.locator(".ev-cost .footprint-table")
+        cost = _flat(table.inner_text())
+        r.check(
+            all(word in cost for word in ("Essai 1", "Essai 3", "Total", "Durée", "Coût"))
+            and re.search(r"[ÉE]lectricité.*(Wh|non mesuré)", cost)
+            and re.search(r"[Cc]arbone.*(CO₂e|non mesuré)", cost),
+            "durée, coût, électricité et carbone de chaque essai et du total, « non mesuré » sinon",
+            cost,
+        )
+        fold = detail.locator("details[data-fold=reliability]")
+        r.check(
+            fold.get_attribute("open") is None
+            and _flat(fold.locator("summary").inner_text()) == "Fiabilité : pass@3 et pass^3",
+            "pass@3 et pass^3 dans un détail replié",
+        )
+        fold.locator("summary").click()
+        journal = detail.locator("details[data-fold=journal]")
+        journal.locator("summary").click()
+        expect(journal.locator(".ev-journal ol")).to_have_count(3, timeout=10000)
+        r.check(
+            "pass@3 : non." in fold.inner_text()
+            and "pass^3 : non." in fold.inner_text()
+            and journal.locator("li.is-fault").count() == 3
+            and "(événement fautif)" in journal.locator("li.is-fault").first.inner_text(),
+            "les détails dépliés : pass@3 et pass^3 « non », le journal des 3 essais, la faute "
+            "marquée",
+            _flat(fold.inner_text()),
+        )
+        r.shot("evaluation-essais")
+        # 5. The system prompt changed from the page's own link, every case again, compared.
+        page.locator("#ev-settings a[href='/?open=system_prompt']").click()
+        expect(page.locator("#system-prompt-text")).to_be_visible(timeout=10000)
         page.fill("#system-prompt-text", pirate)
         page.click("#system-prompt-save")
         expect(page.locator("#system-prompt-status")).to_contain_text(
             "Prompt système enregistré", timeout=5000
         )
+        r.check("open=" not in page.url, "« Changer » ouvre le tiroir du prompt système", page.url)
         close_brick(page)
-        page.mouse.move(0, 0)
-        page.wait_for_timeout(1200)  # the view reads its header again at most once a second
-        panel.locator("h3").hover()
-        expect(panel.locator(".ae-head").first).to_contain_text("(modifié)", timeout=10000)
-        state = _eval_state(r)
-        runs = len(state["runs"])
-        panel.get_by_role("button", name="Lancer la suite").click()
-        state = _eval_finished(r, runs)
-        suites = [x["run_id"] for x in state["runs"] if x["scope"] == "suite"]
-        panel.locator(f"input[name='agent-eval-pick-a'][value='{suites[0]}']").check()
-        panel.locator(f"input[name='agent-eval-pick-b'][value='{suites[1]}']").check()
-        panel.get_by_role("button", name="Comparer A et B").click()
-        compared = panel.locator("table.ae-table[data-role='comparison']")
-        expect(compared).to_be_visible(timeout=5000)
-        head = compared.locator("xpath=preceding-sibling::p[1]")
-        r.check(
-            head.inner_text() == "Diffère : prompt système."
-            and compared.locator("tbody tr").count() == 9,
-            "A et B : « Diffère : prompt système. », une ligne par cas",
-            head.inner_text(),
+        _goto_evaluation(r)
+        expect(page.locator("#ev-settings")).to_contain_text("modifié", timeout=10000)
+        compared = page.locator("#ev-compare [data-role=comparison]")
+        step3 = page.locator(".ev-steps [data-step='3']")
+        for differs in ("Ce qui a changé : le prompt système.", "Rejeu témoin : "):
+            runs = len(_eval_state(r)["runs"])
+            run_all.click()
+            state = _eval_finished(r, runs)
+            step3.click()
+            expect(compared).to_be_visible(timeout=10000)
+            suites = [x["run_id"] for x in state["runs"] if x["scope"] == "suite"]
+            picked = [
+                page.locator(f"[data-focus-key='pick:{side}']").input_value()
+                for side in ("before", "after")
+            ]
+            effects = [_flat(t) for t in compared.locator("tbody td:last-child").all_inner_texts()]
+            headline = _flat(page.locator("#ev-compare .ev-big").inner_text())
+            counted = [effects.count("corrigé"), effects.count("régressé")]
+            r.check(
+                picked == suites[-2:]
+                and differs in page.locator("#ev-compare").inner_text()
+                and len(effects) == 9
+                and set(effects) <= {"corrigé", "régressé", "inchangé", "non lancé"}
+                and "non lancé" in effects
+                and (counted == [0, 0]) == (headline == "Aucun cas n'a changé de résultat"),
+                f"« {differs} » : les deux dernières exécutions face à face, chaque cas classé",
+                f"{headline} · {effects}",
+            )
+            page.locator(".ev-steps [data-step='1']").click()
+        # 6. One run twice: said, no table.
+        step3.click()
+        page.locator("[data-focus-key='pick:before']").select_option(suites[-1])
+        expect(page.locator("#ev-compare")).to_contain_text(
+            "Choisissez deux exécutions différentes."
         )
-        changes = compared.locator("tbody td:last-child").all_inner_texts()
-        r.check(
-            all(c in ("régressé", "corrigé", "inchangé") for c in changes)
-            and "inchangé" in changes,
-            "chaque ligne dit « régressé », « corrigé » ou « inchangé »",
-            ", ".join(changes),
-        )
-        # A control rerun: the same suite twice without a change.
-        state = _eval_state(r)
-        runs = len(state["runs"])
-        panel.get_by_role("button", name="Lancer la suite").click()
-        state = _eval_finished(r, runs)
-        suites = [x["run_id"] for x in state["runs"] if x["scope"] == "suite"]
-        panel.locator(f"input[name='agent-eval-pick-a'][value='{suites[1]}']").check()
-        panel.locator(f"input[name='agent-eval-pick-b'][value='{suites[2]}']").check()
-        panel.get_by_role("button", name="Comparer A et B").click()
-        expect(compared).to_be_visible(timeout=5000)
-        r.check(
-            head.inner_text().startswith("Rejeu témoin : ce qui change ici vient du modèle"),
-            "deux exécutions sans changement : la ligne de rejeu témoin",
-            head.inner_text(),
-        )
-        # 7. « Arrêter »: during the last case (the slow one), then nothing is left to run.
+        r.check(compared.count() == 0, "la même exécution deux fois : la page le dit")
+        page.locator(".ev-steps [data-step='1']").click()
+        # 7. « Arrêter »: during the last case (the slow one).
         runs = len(state["runs"])
         seq = r.ev.mark()
-        panel.get_by_role("button", name="Lancer la suite").click()
+        run_all.click()
         r.ev.wait("turn_started", seq, lambda p: p.get("case_id") == case_id, 120)
         expect(progress).to_contain_text("Cas 9 sur 9", timeout=10000)
         progress.get_by_role("button", name="Arrêter").click()
         expect(progress).to_contain_text("Arrêt demandé…", timeout=5000)
-        page.wait_for_timeout(1500)  # a poll or two after the click
-        focused = page.evaluate(
-            "() => document.activeElement.dataset.focusKey || document.activeElement.id"
-        )
-        r.check(
-            focused in ("progress", "agent-eval-title"),
-            "« Arrêter » : le focus reste dans la vue (la barre, puis le titre), pas sur la page",
-            focused,
-        )
         state = _eval_finished(r, runs)
-        focused = page.evaluate("() => document.activeElement.id || document.activeElement.tagName")
+        mine.click()
+        focused = page.evaluate("() => document.activeElement.dataset.focusKey")
         r.check(
-            focused == "agent-eval-title",
-            "fin de l'exécution arrêtée : la barre disparue, le focus passe au titre de la vue",
-            focused,
+            state["runs"][-1]["status"] == "cancelled"
+            and _flat(mine.locator(".ev-status").inner_text()) == "Non lancé"
+            and page.locator("#ev-live").inner_text() == "Exécution arrêtée."
+            and focused == f"case:{case_id}",
+            "« Arrêter » : le cas restant « Non lancé », la fin dite au lecteur d'écran",
+            f"{_flat(mine.inner_text())} · {focused}",
         )
-        last = state["runs"][-1]
-        r.check(
-            last["status"] == "cancelled"
-            and mine.locator(".ae-status").inner_text() == "Non lancé"
-            and "arrêté" in mine.inner_text().lower(),
-            "« Arrêter » : le cas restant « Non lancé », « arrêté », exécution marquée",
-            mine.inner_text()[:200],
-        )
-        row = panel.locator(f"tr[data-run-id='{last['run_id']}']")
-        r.check(
-            "· arrêtée" in row.inner_text(),
-            "la ligne de l'exécution dit « arrêtée »",
-            row.inner_text(),
-        )
-        # 8. The configuration restored.
         r.check(
             r.bricks_state()["system_prompt"]["is_default"] is False,
-            "configuration rétablie : le prompt système modifié reste",
+            "configuration rétablie après l'arrêt : le prompt système modifié reste",
         )
-        open_brick(page, "system_prompt")
-        r.check(
-            page.input_value("#system-prompt-text") == pirate, "le tiroir montre le texte modifié"
-        )
-        close_brick(page)
-        # 9. « Effacer mes cas ».
-        panel.get_by_role("button", name="Effacer mes cas").click()
-        confirm = panel.locator(".ae-confirm")
+        # 8. « Effacer mes cas ».
+        page.locator("[data-focus-key='clear']").click()
+        confirm = page.locator(".ev-confirm")
         expect(confirm).to_contain_text(
-            "Effacer le cas de séance ? Les cas fournis restent.", timeout=5000
+            "Effacer votre cas ? Les cas fournis restent.", timeout=5000
         )
-        r.check(confirm.get_attribute("role") == "alert", "confirmation dans la page (role=alert)")
+        r.check(
+            confirm.get_attribute("role") == "alert"
+            and page.evaluate("document.activeElement.dataset.focusKey") == "clear-no",
+            "« Effacer mes cas » demande une confirmation dans la page, le focus sur « Annuler »",
+        )
         confirm.get_by_role("button", name="Effacer").click()
         expect(mine).to_have_count(0, timeout=5000)
         r.check(
             json.loads(saved_file.read_text(encoding="utf-8")) == {"version": 1, "cases": []}
-            and panel.locator(".ae-case").count() == 8
-            and "Aucun cas de séance" in panel.inner_text()
-            and panel.locator("table.ae-table:not([data-role]) tbody tr").count()
-            == len(state["runs"]),
-            "« Effacer mes cas » : « Mes cas » vide, les fournis et les exécutions restent",
+            and page.locator("#ev-list .ev-case").count() == 8
+            and "Aucun. Dans Harnais, « En faire un cas »" in page.locator("#ev-list").inner_text(),
+            "« Mes cas » vide, les cas fournis restent",
         )
-        r.shot("agent-eval")
-        # 10. English, then German.
-        for lang, title, banner, passed in (
-            ("en", "Evaluate the agent", "A demonstration, not a benchmark", "Passed"),
-            ("de", "Agent bewerten", "Eine Demonstration, kein Benchmark", "Bestanden"),
-        ):
-            _switch_language(r, lang)
-            toggle.click()
-            expect(panel.locator(".ae-case")).to_have_count(8, timeout=10000)
-            r.check(
-                panel.locator("h3").inner_text() == title
-                and toggle.inner_text() == title
-                and banner in panel.inner_text()
-                and _eval_case(r, "heure_get_datetime").locator(".ae-status").inner_text()
-                == passed,
-                f"vue en {lang} : titre, bandeau et statuts traduits",
-                panel.inner_text()[:200],
-            )
-            toggle.click()
     finally:
         try:
-            if page.locator("#agent-eval-panel").count():
-                toggle.click()
-            if r.state().get("language") != "fr":
-                _switch_language(r, "fr")
             r.api("POST", "/api/intentions/stop", {})
+            r.goto_app()
             r.wait_idle(120)
             r.api("DELETE", "/api/agent_eval/cases")
             if not r.bricks_state()["system_prompt"]["is_default"]:
@@ -31294,7 +31299,137 @@ def s_agent_eval(r: Run) -> None:
             if (r.state().get("context_window_state") or {}).get("configured") != 4096:
                 _apply_window(r, 4096)
         except Exception as exc:  # noqa: BLE001 - reported, the scenario's own error kept
-            r.check(False, "nettoyage : français, 4 096, prompt par défaut", repr(exc))
+            r.check(False, "nettoyage : 4 096, prompt par défaut", repr(exc))
+
+
+# The shared bar: its content wider than its box, its links cut, two controls one over another,
+# a control out of the bar or of the window.
+_SEVEN_TABS_JS = """() => {
+  const nav = document.querySelector('nav.site-nav');
+  const bar = nav.getBoundingClientRect();
+  const seen = [...nav.querySelectorAll(':scope > a, .bar-button, .display-menu-toggle, '
+    + '.glossary-button, #glossary-toggle')].filter((e) => e.getClientRects().length);
+  const name = (e) => e.id || e.textContent.trim();
+  const out = [];
+  for (const [what, e] of [['barre', nav], ['page', document.scrollingElement]])
+    if (e.scrollWidth > e.clientWidth + 1) out.push(`${what} +${e.scrollWidth - e.clientWidth}`);
+  const tabs = nav.querySelectorAll(':scope > a:not(.site-nav-brand)').length;
+  if (tabs !== 7) out.push(`${tabs} onglets`);
+  seen.forEach((e, i) => {
+    const b = e.getBoundingClientRect();
+    if (e.matches('a') && e.scrollWidth > e.clientWidth + 1) out.push(`${name(e)} coupé`);
+    if (b.left < 0 || b.right > innerWidth + 1 || b.top < bar.top - 1 || b.bottom > bar.bottom + 1)
+      out.push(`${name(e)} hors de la barre`);
+    for (const f of seen.slice(i + 1)) {
+      if (e.contains(f) || f.contains(e)) continue;
+      const c = f.getBoundingClientRect();
+      if (b.left < c.right - 1 && c.left < b.right - 1
+        && b.top < c.bottom - 1 && c.top < b.bottom - 1)
+        out.push(`${name(e)} sur ${name(f)}`);
+    }
+  });
+  const main = document.querySelector('#main-content').getBoundingClientRect();
+  if (main.top < bar.bottom - 1) out.push('la barre recouvre la page');
+  return out;
+}"""
+
+
+def s_evaluation_page(r: Run) -> None:
+    """U7: the shared bar with its seven tabs, « Dépense » and the refusals shown (injected into
+    `/api/state`), in three languages, normal and projection, from 840 to 1 600 px on one line, and
+    at 390 and 360 px; then the page Évaluation itself: light, dark, projection, 390 px, the case
+    under the list, the keyboard's focus rings."""
+    page = r.page
+
+    def fake_state(route) -> None:  # noqa: ANN001
+        response = route.fetch()
+        body = response.json() | {
+            "consumption_updated": BAR_MIXED_FOOTPRINT,
+            "security_journal_preview": BAR_FAKE_SECURITY,
+        }
+        route.fulfill(response=response, json=body)
+
+    page.route("**/api/state", fake_state)
+    try:
+        for lang, label in (("fr", "Évaluation"), ("en", "Evaluation"), ("de", "Bewertung")):
+            _switch_language(r, lang)
+            _goto_evaluation(r)
+            expect(page.locator("#bar-spend-toggle")).to_be_visible(timeout=10000)
+            tabs = page.locator(".site-nav > a:not(.site-nav-brand)").all_inner_texts()
+            r.check(
+                len(tabs) == 7 and tabs[5] == label,
+                f"{lang} : sept onglets, « {label} » avant « Modèles »",
+                str(tabs),
+            )
+            for projection in (False, True):
+                if projection:
+                    _toggle_projection(page)
+                problems = []
+                for width in (360, 390, 640, 720, 840, 880, 911, 1000, 1024, 1100, 1152, 1200, 1280,
+                              1366, 1400, 1440, 1500, 1600):  # fmt: skip
+                    page.set_viewport_size({"width": width, "height": 800})
+                    page.wait_for_timeout(60)
+                    if found := page.evaluate(_SEVEN_TABS_JS):
+                        problems.append(f"{width} : {found}")
+                    height = page.locator("nav.site-nav").bounding_box()["height"]
+                    if width >= 840 and height > 60:
+                        problems.append(f"{width} : barre haute de {height:.0f} px")
+                mode = "projection" if projection else "normal"
+                r.check(
+                    not problems,
+                    f"{lang}, mode {mode} : sept onglets, « Dépense » et les refus, sur une ligne "
+                    "dès 840 px, rien de recouvert à 390 px",
+                    " | ".join(problems),
+                )
+                if lang == "fr":
+                    page.set_viewport_size({"width": 1600, "height": 900})
+                    r.shot(f"evaluation-{mode}")
+            _toggle_projection(page)
+            page.set_viewport_size({"width": 1600, "height": 900})
+        _switch_language(r, "fr")
+        _goto_evaluation(r)
+        page.evaluate("() => document.documentElement.setAttribute('data-theme', 'dark')")
+        r.shot("evaluation-sombre")
+        page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.emulate_media(reduced_motion="reduce")
+        last = page.locator("#ev-list .ev-case").last
+        last.click()
+        page.wait_for_timeout(300)
+        top = page.locator("#ev-detail").evaluate("e => e.getBoundingClientRect().top")
+        scroll = page.evaluate(_H_SCROLL_JS)
+        r.check(
+            scroll <= 1
+            and 0 <= top < 300
+            and page.locator("#ev-detail h2").first.inner_text()
+            == last.locator(".ev-case-title").inner_text(),
+            "390 px : le cas choisi vient sous les yeux, rien ne dépasse en largeur",
+            f"défilement {scroll}, haut du cas {top:.0f}, {page.evaluate(_WIDEST_JS)}",
+        )
+        r.shot("evaluation-390")
+        page.set_viewport_size({"width": 1600, "height": 900})
+        rings = {}
+        for key in ("run-all", "run-3", "prompt", "case:heure_get_datetime"):
+            for theme in ("light", "dark"):
+                page.evaluate(
+                    f"() => document.documentElement.setAttribute('data-theme', '{theme}')"
+                )
+                target = page.locator(f"[data-focus-key='{key}']")
+                target.focus()
+                page.keyboard.press("Shift+Tab")
+                page.keyboard.press("Tab")
+                rings[f"{key} {theme}"] = r.css(target, "outline-style") == "solid" and r.css(
+                    target, "outline-color"
+                ) == r.token_color("--color-focus")
+        page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
+        r.check(all(rings.values()), "anneau de focus visible, en clair et en sombre", str(rings))
+    finally:
+        page.unroute("**/api/state", fake_state)
+        page.emulate_media(reduced_motion="no-preference")
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        if _projection_on(page):
+            _toggle_projection(page)
+        _switch_language(r, "fr")
 
 
 # inner_text ignores an ellipsis or a clip: the line must show its whole text.
@@ -33065,7 +33200,7 @@ def _drawer_cycle(r: Run, brick_id: str, field: str, name: str) -> None:
 
 def s_clavier_lecteur(r: Run) -> None:
     """Lot D (D3: K-08, K-09, H-16, K-14, I-16): the pages by keyboard and screen reader. The
-    « Aller au contenu » link on the six pages, one floating panel at a time, the two drawers
+    « Aller au contenu » link on the seven pages, one floating panel at a time, the two drawers
     keeping the focus, the « Mode focus » buttons named after their pane, the bottom bar as a
     toolbar with its arrow keys, the shortcuts' memo, the Sécurité scroll under « réduire les
     animations »."""
@@ -33073,7 +33208,7 @@ def s_clavier_lecteur(r: Run) -> None:
     base = r.stack.app_url
 
     # 1. « Aller au contenu » is the first Tab stop of each page, shown at the focus.
-    for path in ("/", "/llm", "/rag", "/mcp", "/security", "/diagnostic"):
+    for path in ("/", "/llm", "/rag", "/mcp", "/security", "/evaluation", "/diagnostic"):
         page.goto(f"{base}{path}")
         page.wait_for_load_state("load")
         expect(page.locator("nav.site-nav")).to_be_visible(timeout=10_000)
@@ -33165,7 +33300,7 @@ def s_clavier_lecteur(r: Run) -> None:
     stops = page.evaluate(
         "() => [...document.querySelectorAll("
         "'.top-bar #scenario-prev, .top-bar #scenario-next, .top-bar #cache-gauge, "
-        ".top-bar #window-toggle, .top-bar #agent-eval-toggle, "
+        ".top-bar #window-toggle, "
         ".top-bar .pane-chip, .top-bar #pane-menu-toggle, "
         ".top-bar #model-picker, .top-bar #reset-button')]"
         ".filter(e => !e.hidden && !e.closest('[hidden]')).map(e => e.id || e.className)"
@@ -33173,7 +33308,7 @@ def s_clavier_lecteur(r: Run) -> None:
     tabbable = page.evaluate(
         "[...document.querySelectorAll('.top-bar #scenario-prev, .top-bar #scenario-next, "
         ".top-bar #cache-gauge, .top-bar #window-toggle, "
-        ".top-bar #agent-eval-toggle, .top-bar .pane-chip, .top-bar #pane-menu-toggle, "
+        ".top-bar .pane-chip, .top-bar #pane-menu-toggle, "
         ".top-bar #model-picker, .top-bar #reset-button')]"
         ".filter(e => e.getAttribute('tabindex') === '0').length"
     )
@@ -33327,8 +33462,8 @@ def s_clavier_lecteur(r: Run) -> None:
     _security_law(r)  # S29: both criteria again, the date set, by mouse and keyboard
 
 
-# Lot C (C2, H-05): the bottom bar never cuts the scenario's and the model's names, nor
-# « Évaluer l'agent »; one line from 1280 px, two at most under.
+# Lot C (C2, H-05): the bottom bar never cuts the scenario's and the model's names;
+# one line from 1280 px, two at most under.
 _BOTTOM_BAR_JS = """() => {
   const bar = document.querySelector('.top-bar');
   const ctx = document.createElement('canvas').getContext('2d');
@@ -33382,10 +33517,6 @@ _BOTTOM_BAR_JS = """() => {
     out[id + '_ok'] = room + 1 >= enough;
   };
   select('scenario-picker', 'scénario', 14);
-  const eval_ = document.getElementById('agent-eval-toggle');
-  out.eval_ok = eval_.scrollWidth <= eval_.clientWidth + 1
-    && getComputedStyle(eval_.querySelector('.agent-eval-word')).display !== 'none';
-  out.eval = `${eval_.scrollWidth}/${eval_.clientWidth}`;
   const figures = document.getElementById('gauge-figures');
   const gauge = document.getElementById('gauge');
   out.figures_ok = figures.scrollWidth <= figures.clientWidth + 1
@@ -33504,7 +33635,7 @@ def _arch_zone_labels(r: Run) -> None:
 def s_barre_du_bas(r: Run) -> None:
     """Lot C (C2): at 1280 x 720 and 1440 x 900, in fr and de, normal and projection mode, the
     bottom bar holds on one line, with the scenario's and the model's names readable (U4: one
-    button for the model, « Réseau » in words) and « Évaluer l'agent » whole. At 1152 and
+    button for the model, « Réseau » in words). At 1152 and
     1024 px it takes two lines at most, nothing cut or overlapping. The keyboard contract
     (arrows, Home, End) holds."""
     page = r.page
@@ -33535,7 +33666,6 @@ def s_barre_du_bas(r: Run) -> None:
                         problems.append(f"la page défile de {scroll} px")
                 for key, label in (
                     ("scenario-picker_ok", "scénario"),
-                    ("eval_ok", "« Évaluer l'agent »"),
                     ("figures_ok", "chiffres de la jauge"),
                 ):
                     if not m.get(key):
@@ -33582,7 +33712,7 @@ def s_barre_du_bas(r: Run) -> None:
     _switch_language(r, "fr")
 
 
-# ---------- lot C (C3): projection mode on the six pages, two panes on stage ----------
+# ---------- lot C (C3): projection mode on the seven pages, two panes on stage ----------
 
 # Lot C (C3): what pushes the page wider than the window, the deepest elements first.
 _WIDEST_JS = """() => { const w = document.documentElement.clientWidth;
@@ -33592,7 +33722,16 @@ _WIDEST_JS = """() => { const w = document.documentElement.clientWidth;
             + `.${[...n.classList].join(".")} → ${Math.round(n.getBoundingClientRect().right)}`)
         .join(" ; "); }"""
 # S26: /rag opens « Découvrir »; its widest tab, Construire, has its own address.
-_PROJECTION_PAGES = ("/", "/llm", "/rag", "/rag#build", "/mcp", "/security", "/diagnostic")
+_PROJECTION_PAGES = (
+    "/",
+    "/llm",
+    "/rag",
+    "/rag#build",
+    "/mcp",
+    "/security",
+    "/evaluation",
+    "/diagnostic",
+)
 _H_SCROLL_JS = (
     "() => { const s = document.scrollingElement; return s.scrollWidth - s.clientWidth; }"
 )
@@ -34313,7 +34452,7 @@ def s_trainer_mode(r: Run) -> None:
 
 def s_projection_pages(r: Run) -> None:
     """Lot C (C3, K-03, H-06, I-18, decision 13 b). At 1280 x 720, in fr and de: « Mode
-    projection » in « Affichage ▾ » on the six pages, the same toggle, remembered from one page
+    projection » in « Affichage ▾ » on the seven pages, the same toggle, remembered from one page
     to the next, the page in projection (texts at 18 px) without horizontal scroll. On the
     Harnais in projection: the Vue humain and Contexte LLM on stage, Orchestration and the
     schema in the strip, the bricks column shown; a click in the strip replaces the second pane;
@@ -36700,7 +36839,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("trainer_mode", s_trainer_mode),  # lot H (H4): mode formateur, fenêtre des notes
     ("memo", s_memo),  # lot H (H5): mémo de séance téléchargé, sans conversation
     ("quiz_prediction", s_quiz_prediction),  # lot H (H3): quiz de fin de module, prédiction
-    ("projection_pages", s_projection_pages),  # lot C (C3): projection sur six pages, scène
+    ("projection_pages", s_projection_pages),  # lot C (C3): projection sur sept pages, scène
     ("finitions_communes", s_finitions_communes),  # lot C (C5): boutons, cartes, briques, numéros
     ("accueil_harnais", s_accueil_harnais),  # lot A (A2): la carte « Commencez ici »
     ("raisons_grisees", s_raisons_grisees),  # lot D (D1): raison écrite à côté des options grisées
@@ -36736,7 +36875,8 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("security_page", s_security_page),  # story 10 (V1.1 vague 2): la page Sécurité, flux 1
     ("claude_cache", s_claude_cache),  # V1.3 story 5: le cache de prompt de Claude
     ("cache_module", s_cache_module),  # V1.3 story 6: le module « Cache »
-    ("agent_eval", s_agent_eval),  # V1.5 story 4 (CAP-4): « Évaluer l'agent »
+    ("agent_eval", s_agent_eval),  # V1.5 story 4 (CAP-4), U7: the tab « Évaluation »
+    ("evaluation_page", s_evaluation_page),  # U7: seven tabs, the page's displays
 ]
 
 

@@ -30,6 +30,7 @@
     <a href="/rag" title="Atelier RAG : chercher puis répondre (découpage, embedding, base vectorielle, recherche, reranking)" data-i18n-title="common.links.rag_title">RAG</a>
     <a href="/mcp" title="Atelier MCP : le protocole MCP à manipuler (poignée de main JSON-RPC, documentation des outils, appel)" data-i18n-title="common.links.mcp_title">MCP</a>
     <a href="/security" title="Sécurité : matrice des risques, contrôles actifs, journal de sécurité complet et limites du harnais" data-i18n-title="common.links.security_title">Sécurité</a>
+    <a href="/evaluation" title="Évaluation : rejouer des cas de l'agent, lire les échecs, comparer avant et après un changement" data-i18n-title="common.links.evaluation_title">Évaluation</a>
     <a href="/diagnostic" title="Modèles : les modèles installés, leurs capacités, le téléchargement et le diagnostic de la machine" data-i18n-title="common.b2_ui.diagnostic_title" data-icon="wrench">Modèles</a>
     <!-- Story 9 (CAP-7, CAP-9): the barre commune's two buttons and their flyouts (bar.js),
          the same static HTML on the five pages. -->
@@ -300,7 +301,7 @@
 
   <!-- Story 2 (2026-09-30): the main screen's controls, under the panes (its historical
        name kept); its lists and panels open upwards. -->
-  <header class="top-bar" role="toolbar" aria-label="Barre du bas : scénario, jauge, fenêtre, évaluation de l'agent, volets, modèle, réinitialisation" data-i18n-aria-label="common.b2_ui.toolbar_label">
+  <header class="top-bar" role="toolbar" aria-label="Barre du bas : scénario, jauge, fenêtre, volets, modèle, réinitialisation" data-i18n-aria-label="common.b2_ui.toolbar_label">
     <select id="scenario-picker" class="scenario-picker" aria-label="Scénario" data-i18n-aria-label="main.top_bar.scenario"></select>
     <!-- Lot C (C2): « previous / next scenario » in the program's order, beside the picker; a
          greyed arrow's reason is written by reasons.js (setUnavailable). -->
@@ -323,8 +324,6 @@
     </div>
     <!-- Story 16.9 (CAP-7): the « Fenêtre » button and its panel, built by window-picker.js. -->
     <div class="window-picker" id="window-picker"></div>
-    <!-- V1.5 story 4 (CAP-4): « Évaluer l'agent », a panel over Contexte LLM and Orchestration. -->
-    <button type="button" id="agent-eval-toggle" class="agent-eval-toggle" aria-pressed="false" title="Évaluer l'agent" data-i18n-title="main.agent_eval.title" aria-label="Évaluer l'agent" data-i18n-aria-label="main.agent_eval.toggle"><span class="agent-eval-icon" aria-hidden="true"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/icons.svg#i-check"/></svg></span><span class="agent-eval-word" data-i18n="main.agent_eval.toggle">Évaluer l'agent</span></button>
     <div class="pane-chips" id="pane-chips"></div>
     <div class="pane-menu">
       <button id="pane-menu-toggle" type="button" aria-haspopup="true" aria-expanded="false" title="Volets" data-i18n-title="main.panes.menu" aria-label="Volets" data-i18n-aria-label="main.panes.menu">

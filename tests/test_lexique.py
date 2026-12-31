@@ -17,7 +17,7 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 CONTENT = ROOT / "content"
 STATIC = ROOT / "src" / "harness_lab" / "web" / "static"
-PAGES = ("index", "llm", "rag", "mcp", "security", "diagnostic")
+PAGES = ("index", "llm", "rag", "mcp", "security", "evaluation", "diagnostic")
 
 # (language, pattern, why). Case-insensitive.
 BANNED = [

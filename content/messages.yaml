@@ -2806,7 +2806,7 @@ agent_case:
     max_calls: "Le plafond d'appels doit être au moins 1."
     checks_count: "Choisissez une ou deux vérifications."
     checks_kind: "Ce type de vérification n'existe pas."
-    unreadable: "Le fichier de vos cas est illisible : le cas n'a pas été enregistré. Vous pouvez l'effacer depuis « Évaluer l'agent » (« Effacer mes cas »)."
+    unreadable: "Le fichier de vos cas est illisible : le cas n'a pas été enregistré. Vous pouvez l'effacer depuis l'onglet « Évaluation » (« Effacer mes cas »)."
 
 # V1.5 CAP-1: the reasons of an agent case's checks (`agent_eval/checks.py`).
 agent_eval:

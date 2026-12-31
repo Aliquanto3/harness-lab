@@ -2761,7 +2761,7 @@ agent_case:
     max_calls: "The call limit must be at least 1."
     checks_count: "Choose one or two checks."
     checks_kind: "This check type does not exist."
-    unreadable: "The file with your cases is unreadable: the case was not saved. You can clear it from “Evaluate the agent” (“Clear my cases”)."
+    unreadable: "The file with your cases is unreadable: the case was not saved. You can clear it from the “Evaluation” tab (“Clear my cases”)."
 
 # V1.5 CAP-1: the reasons of an agent case's checks (`agent_eval/checks.py`).
 agent_eval:

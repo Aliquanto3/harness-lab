@@ -680,7 +680,7 @@ span.turn-group-footprint .ico,
   }
 }
 
-/* C2: on the six pages, « Dépense » shown never pushes « Affichage ▾ » out of the bar. The words
+/* C2: on the seven pages, « Dépense » shown never pushes « Affichage ▾ » out of the bar. The words
    of the tools go first (their symbols, names and tooltips stay), then the gaps; last, the
    economy's chip is cut, whole in its tooltip, its button's name and the panel. */
 @media (width < 1200px) {
@@ -3460,7 +3460,7 @@ dialog#cloud-warning {
   vertical-align: middle;
 }
 
-/* Lot D (D3, K-08): « Aller au contenu », the first control of the six pages, out of the window
+/* Lot D (D3, K-08): « Aller au contenu », the first control of the seven pages, out of the window
    until it takes the focus; its target (`#main-content`) shows no ring when it gets it. */
 .skip-link {
   position: fixed;

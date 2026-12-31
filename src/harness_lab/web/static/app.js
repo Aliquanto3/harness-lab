@@ -40,7 +40,7 @@ import { createModelMenu, modelEntries } from "./model-menu.js"; // T5
 import { closeWindowPanel, createWindowPicker, handleWindowState, renderWindowPicker, windowPanelOpen } from "./window-picker.js";
 // V1.5 story 3: « En faire un cas » on a finished turn.
 import { canMakeCase, openCaseForm } from "./agent-case-form.js";
-import { caseBadge, sessionStateChanged } from "./agent-eval.js"; // V1.5 story 4
+import { caseBadge } from "./agent-eval-badge.js"; // V1.5 story 4; U7: the page is /evaluation
 import { structuredText } from "./structured-text.js"; // T4: a brick's explanation
 import { permissionParts } from "./permissions.js"; // P5: the permission table of the Hooks card
 import { closeAsk, fillField, focusField, initField, setFieldReady, setFieldText } from "./composer-field.js"; // S35
@@ -362,9 +362,6 @@ function applyEnvelope(envelope) {
       }
       if (!isLive(envelope)) break;
       store.sessionState = p;
-      // V1.5 story 4: « Évaluer l'agent » follows the application session only (the diagnostic
-      // session's states carry no `active_model`: it runs beside, it blocks no case run).
-      if (p.active_model !== undefined) sessionStateChanged(p);
       // The diagnostic session's own states carry no model: the last known one stays.
       if (p.active_model !== undefined) store.activeModel = p.active_model;
       if (p.state === "idle") store.composerError = null;
@@ -1400,6 +1397,19 @@ function launchFromQuery() {
   history.replaceState(null, "", `${location.pathname}${rest ? `?${rest}` : ""}${location.hash}`);
   if (!findScenario(id)) return;
   scenarioIntention("/api/intentions/scenario", { scenario_id: id }, t("main.scenario.no_answer"));
+}
+
+// The page Évaluation's « Changer »: `/?open=model` opens the model menu, `/?open=<brick>` the
+// brick's drawer, once: the address drops the parameter.
+function openFromQuery() {
+  const params = new URLSearchParams(location.search);
+  const target = params.get("open");
+  if (!target) return;
+  params.delete("open");
+  const rest = params.toString();
+  history.replaceState(null, "", `${location.pathname}${rest ? `?${rest}` : ""}${location.hash}`);
+  if (target === "model") document.getElementById("model-picker").click();
+  else goToBrick(target);
 }
 
 const brickRow = (brickId) => document.querySelector(`#bricks article.brick-card[data-brick="${cssEscape(brickId)}"]`);
@@ -8831,7 +8841,6 @@ async function boot() {
     store.liveFrom = body.seq ?? 0;
     store.sessionState = body.session_state;
     // V1.5 story 4 (review): the view's buttons follow a turn already going at the load too.
-    if (body.session_state && body.session_state.active_model !== undefined) sessionStateChanged(body.session_state);
     store.activeModel = body.active_model ?? null;
     store.architecture = body.architecture_changed || { nodes: [], edges: [] };
     store.bricks = body.bricks_changed;
@@ -8861,6 +8870,7 @@ async function boot() {
   loadModelList();
   restoreProgress(); // H2: before any write of the progress kept by the browser
   launchFromQuery(); // E1
+  openFromQuery(); // U7
 
   // Replay the whole journal: a reload rebuilds past and in-progress turns (AD-1). Once it
   // reaches the snapshot's tip, the page says so (`data-journal-replayed`, read by the E2E run).

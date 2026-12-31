@@ -2764,7 +2764,7 @@ agent_case:
     max_calls: "Die Aufrufobergrenze muss mindestens 1 betragen."
     checks_count: "Wählen Sie eine oder zwei Prüfungen."
     checks_kind: "Diese Art von Prüfung gibt es nicht."
-    unreadable: "Die Datei mit Ihren Fällen ist nicht lesbar: Der Fall wurde nicht gespeichert. Sie können sie unter „Agent bewerten“ („Meine Fälle löschen“) leeren."
+    unreadable: "Die Datei mit Ihren Fällen ist nicht lesbar: Der Fall wurde nicht gespeichert. Sie können sie im Tab „Bewertung“ („Meine Fälle löschen“) leeren."
 
 # V1.5 CAP-1: the reasons of an agent case's checks (`agent_eval/checks.py`).
 agent_eval:
