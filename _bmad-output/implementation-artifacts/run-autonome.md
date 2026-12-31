@@ -270,3 +270,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 22:20 · U15 · dev · PR #419 : palette du RAG recréée à chaque redessin (retour de /api/diagnostic après l'ouverture), clic ou choix perdu ; antérieur au lot ; 217 vérifications E2E, 1095 tests, 0 échec ; retouche, second avis lancé · f67106f3
 - 2026-12-31 22:23 · U15 · second-avis · #419 : aucun medium, 4 low laissés (antérieurs ou test) ; retouche, pas de revue ; fusion dès CI verte · f67106f3
 - 2026-12-31 22:41 · U15-RAG · CI · verte · f67106f3
+- 2026-12-31 22:41 · U15-RAG · fusion · PR #419 MERGED · 3eb6c2fd
