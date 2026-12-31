@@ -155,6 +155,7 @@ common:
       not_counted: "not counted ({calls}, unknown price)"
       carbon_unmeasured: "CO₂e not measured"
       partial: " (partial)"
+      mixed: "cloud and local added up"
       cache:
         conversation: "This conversation"
         launch: "Since launch"
@@ -626,6 +627,9 @@ main:
     count: "Step {n} of {total}"
     count_done: "{total} steps done"
     finished: "Tour finished. Go on to the next scenario."
+    finished_last: "Tour finished. This was the last scenario of the journey."
+    next: "Next scenario: {title}"
+    next_warning: "The conversation will be emptied."
     do: "Do this step"
     hide: "Hide the tour"
     see_all: "See the {total} steps"

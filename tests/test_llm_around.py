@@ -19,6 +19,7 @@ from test_model_switch import Tracker, _files, _session
 
 from harness_lab.session import llm_lab
 from harness_lab.trace.journal import get_journal
+from harness_lab.ui_texts import load_ui_texts
 from harness_lab.web.app import STATIC_DIR
 
 # In the CI, node missing is a failure: these tests are part B's only ones there.
@@ -38,6 +39,7 @@ class Node {
   set textContent(value) { this.own = value; this.children = []; }
   setAttribute(name, value) { this.attributes[name] = value; }
   append(...nodes) { this.children.push(...nodes); }
+  appendChild(node) { this.children.push(node); return node; }
   replaceChildren(...nodes) { this.own = ""; this.children = nodes; }
   querySelector(query) {
     const step = query.match(/data-step="(\\w+)"/)[1];
@@ -57,15 +59,27 @@ globalThis.localStorage = {
   getItem: (k) => kept[k] ?? null, setItem: (k, v) => (kept[k] = v),
   removeItem: (k) => delete kept[k],
 };
-const { content, given } = JSON.parse(readFileSync(0, "utf8"));
+const { content, given, uiTexts } = JSON.parse(readFileSync(0, "utf8"));
 const text = (path, values = {}) => {
   const found = path.split(".").reduce((o, k) => o?.[k], content) ?? "";
   const raw = typeof found === "object" ? found[values.count === 1 ? "one" : "other"] : found;
   return raw.replace(/\\{(\\w+)\\}/g, (all, k) => values[k] ?? all);
 };
 const t = (key) => key;
-const measured = () => false; // footprint-table.js, tested by test_footprint_table.py
-const footprintLines = () => [];
+// U5: the page's own footprint module, on the shipped texts (`t` above only names its key).
+const { measured, footprintLines } = await (async () => {
+  globalThis.document ??= {
+    documentElement: { lang: "fr" }, createElement: el, createElementNS: () => el("svg", ""),
+    readyState: "complete", querySelectorAll: () => [], querySelector: () => null,
+    addEventListener() {}, getElementById: () => null,
+  };
+  globalThis.addEventListener ??= () => {};
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: true, json: async () => uiTexts });
+  await (await import("./static/i18n.js")).ready;
+  globalThis.fetch = real;
+  return import("./static/footprint-table.js");
+})();
 const section = () => ({});
 const decimals = () => new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
 const READING_KEY = "reading";
@@ -99,9 +113,16 @@ def _run(tmp_path: Path, parts: list[tuple[str, str]], script: str, given=None):
         HARNESS + "\n".join(code) + script + "\nconsole.log(JSON.stringify(out));\n",
         encoding="utf-8",
     )
+    static = tmp_path / "static"
+    static.mkdir(exist_ok=True)
+    (static / "package.json").write_text('{"type": "module"}', encoding="utf-8")
+    for name in ("footprint-table.js", "i18n.js", "icons.js"):
+        shutil.copy(STATIC_DIR / name, static / name)
+    texts = {"language": "fr", "texts": load_ui_texts("fr")}
+    lab = llm_lab.load_lab_content("fr").model_dump()
     done = subprocess.run(
         [shutil.which("node") or "node", str(path)],
-        input=json.dumps({"content": llm_lab.load_lab_content("fr").model_dump(), "given": given}),
+        input=json.dumps({"content": lab, "given": given, "uiTexts": texts}),
         capture_output=True,
         encoding="utf-8",
         timeout=60,
@@ -608,7 +629,7 @@ def test_part_b_shows_the_reflection_and_why_an_answer_is_empty(tmp_path, output
         for e in _generate(session, "Combien ?")
         if e.kind in ("llm_generation_started", "llm_token", "llm_generation_ended")
     ]
-    shown, said, hidden, thought, title = _run(
+    shown, said, hidden, thought, title, impact = _run(
         tmp_path,
         [PART_B, PART_C],
         """
@@ -624,7 +645,7 @@ store.win = {};
 $("window-diagram").hidden = true;
 Node.prototype.querySelector = () => new Node();
 Node.prototype.querySelectorAll = () => [0, 1].map(() => Object.assign(new Node(), { style: {} }));
-globalThis.document = { querySelector: () => null };
+Object.assign(globalThis.document, { querySelector: () => null });
 function renderWindow() {}
 function windowToken() {}
 for (const { kind, payload } of given) {
@@ -635,11 +656,17 @@ for (const { kind, payload } of given) {
 out.push($("reading-answer").textContent);
 out.push($("generate-status").textContent, $("reading-thinking").hidden);
 out.push($("reading-thought").textContent, $("reading-thinking-title").textContent);
+out.push($("generation-impact").children.map((c) => c.textContent));
 """,
         events,
     )
     assert shown == answer
     assert said.startswith(status)
+    assert impact == [  # U5: CodeCarbon absent (`conftest`), said with its reason, never a 0
+        "Électricité : non mesuré",
+        "Carbone : non mesuré",
+        "Empreinte locale indisponible : CodeCarbon n'est pas installé sur ce poste.",
+    ]
     thinks = output.startswith("<think>")
     assert hidden is not thinks and bool(thought) is thinks
     if thinks:

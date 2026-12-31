@@ -193,9 +193,11 @@ ligne tienne sur une rangée. L'élément à utiliser est entouré
 (contour plein et pointillé) ; quand il est caché, c'est le bouton qui l'ouvre qui l'est (« ⋯ »
 pour « Rejouer le dernier prompt »). Chaque étape se coche seule quand l'action est faite (tour
 terminé, brique éteinte, prompt système enregistré) ; une étape de lecture se coche à la main
-dans la liste qu'ouvre le compteur. En fin de parcours, la ligne dit « Parcours terminé. Passez
-au scénario suivant. » et la flèche « Scénario suivant » est entourée : rien ne change de
-scénario tout seul.
+dans la liste qu'ouvre le compteur. En fin de parcours, le
+bouton « Faire cette étape » devient « Scénario suivant : {titre} » :
+il fait comme la flèche « Scénario suivant » de la barre du bas, dans le parcours choisi, et
+prévient à côté que la conversation sera vidée. Au dernier scénario du parcours, la ligne le dit,
+sans bouton. Rien ne change de scénario tout seul.
 
 Pour le formateur :
 
@@ -1108,8 +1110,9 @@ n'arrête jamais un tour : l'appel n'a pas d'empreinte, avec la raison.
 détail de chaque appel (la méthode et ses limites dans l'infobulle), la somme du tour est dans son
 en-tête. Le bouton **Dépense** de la barre de navigation donne le coût et le carbone de la séance
 (« 0,02 $ · 0,3 g CO₂e ») ; son panneau les détaille dans un tableau : durée, coût, électricité,
-carbone, eau. Un appel sans mesure n'est jamais compté comme 0 : le total porte « (partiel) » et
-le panneau dit combien d'appels manquent, et pourquoi. Comme la dépense, ce total compte les
+carbone, eau. Un appel sans mesure n'est jamais compté comme 0 : le total porte « * » (et
+« (partiel) » quand la place suffit), le panneau dit combien d'appels manquent, et pourquoi. Le
+même signe marque un total qui additionne cloud et local, de périmètres différents. Comme la dépense, ce total compte les
 tours, le sous-agent, « Tester » et l'Atelier LLM, et seul un relancement le remet à zéro.
 Le total de la séance ne compte pas l'embedding, le reranking ni l'indexation de l'Atelier
 RAG : ils s'affichent dans les trois cartes de coûts de l'atelier (ci-dessous), à côté de la

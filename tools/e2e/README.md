@@ -1003,10 +1003,10 @@ d'autres (story 21) :
   scénario (15 caractères au moins), « Évaluer l'agent », bouton du modèle (« Réseau » en toutes
   lettres, 10 caractères du nom) et chiffres de la jauge lisibles, rien hors de la barre ni qui se chevauche.
 - `bar_footprint` (U5) : dépense et offre d'installation injectées dans `/api/state`. Bouton « 0,02 $ ·
-  0,13–0,28 g CO₂e (partiel) », tableau durée, coût, électricité, carbone, eau, cloud et local à part,
+  0,13–0,28 g CO₂e* (partiel) », « * » gardé à toutes les largeurs, tableau durée, coût, électricité, carbone, eau, cloud et local à part,
   mélange dit ; rien de mesurable : « non mesuré », raison et « Installer » (route répondue par le test,
   rien n'est téléchargé) ; six pages de 360 à 1600 px, en et de, projection. `ui_language` et `raisons_grisees`
-  vérifient le total du bouton, jamais coupé de 840 à 1920 px.
+  vérifient le total du bouton, jamais coupé de 768 à 1920 px.
 - `parcours_guide` (lot H, H1) : le parcours guidé des quatre scénarios du module 1, moteur
   factice. Étapes cochées par la séance (tour, brique éteinte, prompt système) ou à la main ;
   « Faire cette étape » pour chaque type d'action (remplir, envoyer, éteindre, enregistrer le
@@ -1016,6 +1016,11 @@ d'autres (story 21) :
   (contour de 4 px) ; thème sombre, `forced-colors` (contour `Highlight`), `prefers-reduced-motion`
   (aucune lueur) ; « Masquer le parcours » gardé par « Réinitialiser », réaffiché depuis « ⋯ ».
   Captures `h1-parcours-*.jpg`.
+- `scenario_suivant` (U3) : parcours guidé fini, le bouton « Scénario suivant : {titre} » et son
+  avertissement lus en entier (390 px en allemand, projection) ; double clic, deux clics séparés
+  pendant l'envoi (une seule demande), Entrée maintenue ; bloqué pendant un tour ; focus gardé, ou
+  rendu au champ si la suite n'a pas de parcours ; bandeau « Annuler » affiché en même temps ;
+  titre long coupé ; dernier scénario du parcours. Captures `u3-*.jpg`.
 - `llm_transfo_film` (lot S, S10), après `llm_loop`, sans modèle : le pas « Le film » sur les mesures
   livrées. Le scénario tient la minuterie du film (`_FILM_TIMERS_JS`) : rien n'attend la durée
   réelle. Les 57 positions et leurs chiffres, le ralenti sur les seules couches clés, le mot ajouté,

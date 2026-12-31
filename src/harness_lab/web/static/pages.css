@@ -703,7 +703,8 @@ span.turn-group-footprint .ico,
   }
 }
 
-@media (width > 1400px) and (max-width: 1600px) {
+/* U5: up to 1760 px (1600 px before), or the cost and the carbon are cut just over 1600 px. */
+@media (width > 1400px) and (max-width: 1760px) {
   :root.projection .site-nav {
     gap: var(--spacing-1);
     padding: 0 var(--spacing-2);
@@ -754,14 +755,14 @@ span.turn-group-footprint .ico,
 }
 
 /* U5: the cost and the carbon are never cut. What gives way first is « (partiel) », kept in the
-   button's name, its tooltip and the panel; then, in German, the button's word. */
-@media (width < 1200px) {
+   button's name, its tooltip and the panel (the carbon's « * » stays); then, in German, the button's word. */
+@media (width < 1240px) {
   #bar-spend-partial {
     display: none;
   }
 }
 
-@media (width < 1400px) {
+@media (width < 1440px) {
   :root.projection #bar-spend-partial {
     display: none;
   }
@@ -787,8 +788,16 @@ span.turn-group-footprint .ico,
   }
 }
 
-/* No room for the chip there: the amount alone. */
+/* No room for the chip there: the cost and the carbon alone; with « Dépense » shown, the buttons
+   go to a second line when the first one would cut them (a tablet upright, 768 px). */
 @media (width >= 640px) and (width < 840px) {
+  .site-nav:has(#bar-spend-toggle:not([hidden])) {
+    flex-wrap: wrap;
+    row-gap: var(--spacing-1);
+    height: auto;
+    padding-block: var(--spacing-1);
+  }
+
   .bar-spend-saved {
     display: none;
   }

@@ -4064,7 +4064,9 @@ const GUIDE_FRONT_CONDITIONS = ["prompt_filled", "compare_opened"];
 let guideDrawn = null; // the key of the line last drawn
 let guideItemsFor = null; // the scenario and language whose step list is built
 let guideTargetNode = null;
-let guideBusy = false; // « Faire cette étape » under way: a second click sends nothing
+let guideBusy = false; // « Faire cette étape » or « Scénario suivant » under way: a second click sends nothing
+let guideNavBlock = null; // why the scenario arrows are greyed outside a turn's end, else null
+let guideRefocus = null; // the scenario left by « Scénario suivant », to give the focus back
 
 // The active scenario's tour, when the session's last state is about it; `null` otherwise.
 function guideState() {
@@ -4075,8 +4077,13 @@ function guideState() {
   return { g, scenario };
 }
 
+// The line once every step is done: with no next scenario in the journey, it says so.
+function guideFinished() {
+  return t(scenarioTarget(1) ? "main.h1_guide.finished" : "main.h1_guide.finished_last");
+}
+
 function guideLine({ g, scenario }) {
-  if (g.current === null) return t("main.h1_guide.finished");
+  if (g.current === null) return guideFinished();
   return t("main.h1_guide.step", {
     n: String(g.current + 1),
     total: String(g.steps.length),
@@ -4112,7 +4119,7 @@ const guideVisible = (node) => Boolean(node?.isConnected && node.getClientRects(
 function guideTargetElement(state) {
   if (!state) return null;
   const { g, scenario } = state;
-  if (g.current === null) return document.getElementById("scenario-next");
+  if (g.current === null) return null; // U3: the line's own button leads to the next scenario
   const [name, arg] = scenario.guide_steps[g.current].target.split(":");
   const byId = (id) => document.getElementById(id);
   let node = null;
@@ -4187,7 +4194,7 @@ function renderGuide() {
   if (note) note.hidden = !shown;
   const toggle = document.getElementById("guide-enabled");
   toggle.checked = store.guide ? store.guide.enabled : true;
-  const key = shown ? JSON.stringify([scenario.id, state.g.steps, state.g.current, store.language?.language]) : null;
+  const key = shown ? JSON.stringify([scenario.id, state.g.steps, state.g.current, store.language?.language, scenarioTarget(1)]) : null;
   const fresh = key !== guideDrawn;
   if (fresh) {
     guideDrawn = key;
@@ -4198,8 +4205,7 @@ function renderGuide() {
         buildGuideItems(state);
       }
       const step = state.g.current === null ? null : scenario.guide_steps[state.g.current];
-      document.getElementById("guide-step").textContent = step ? scenario.do_steps_text?.[state.g.current] ?? "" : t("main.h1_guide.finished");
-      document.getElementById("guide-do").hidden = !step?.action;
+      document.getElementById("guide-step").textContent = step ? scenario.do_steps_text?.[state.g.current] ?? "" : guideFinished();
       const count = document.getElementById("guide-count");
       count.textContent = guideCount(state);
       count.title = t("main.h1_guide.see_all", { total: String(state.g.steps.length) });
@@ -4220,8 +4226,68 @@ function renderGuide() {
       box.checked = Boolean(state.g.steps[i]?.done);
     });
   }
-  document.getElementById("guide-do").disabled = guideBusy;
+  renderGuideButton(shown ? state : null);
   applyGuideTarget(shown ? state : null, fresh);
+}
+
+// U3: one button, two roles. A step with an action: « Faire cette étape ». Every step done:
+// « Scénario suivant : {titre} », the arrow's own `stepScenario(1)`, greyed as the arrow during
+// a turn, with its warning written beside it; after the journey's last scenario, no button.
+// Never `disabled`: a disabled button loses the keyboard focus.
+function renderGuideButton(state) {
+  const button = document.getElementById("guide-do");
+  const warning = document.getElementById("guide-next-warning");
+  const label = button.querySelector(".guide-next-label");
+  const finished = Boolean(state) && state.g.current === null;
+  const target = finished ? findScenario(scenarioTarget(1)) : null;
+  const step = state && !finished ? state.scenario.guide_steps[state.g.current] : null;
+  const name = target ? t("main.h1_guide.next", { title: target.title_text }) : t("main.h1_guide.do");
+  button.hidden = !target && !step?.action;
+  button.classList.toggle("is-next", Boolean(target));
+  button.setAttribute("aria-label", name);
+  button.setAttribute("aria-busy", String(guideBusy));
+  label.textContent = target ? name : "";
+  warning.hidden = !target;
+  // The button says where to go: the « Parcours terminé » sentence stays for a screen reader
+  // only, or the line would take the conversation under its 138 px (rule C1).
+  document.getElementById("guide-step").classList.toggle("sr-only", Boolean(target));
+  if (target) button.setAttribute("aria-describedby", warning.id);
+  else button.removeAttribute("aria-describedby");
+  setUnavailable(button, target ? guideNavBlock : null, { after: warning });
+  if (!target || !guideNavBlock) button.title = name; // `setUnavailable` drops the title
+  restoreGuideFocus(button);
+}
+
+// The button clicked keeps the focus on the scenario it launched; hidden there (a first step
+// with no action, a scenario without a tour), the focus goes to the nearest thing to do.
+function restoreGuideFocus(button) {
+  const scenario = findScenario(store.scenarios?.active);
+  if (!guideRefocus || !scenario || scenario.id === guideRefocus) return;
+  const toured = Boolean(scenario.guide_steps?.length) && store.guide?.enabled !== false;
+  if (toured && !guideState()) return; // the new scenario's tour is not there yet
+  guideRefocus = null;
+  if (document.activeElement !== button && document.activeElement !== document.body) return;
+  if (!toured) focusField();
+  else if (button.hidden) document.getElementById("guide-count").focus();
+  else button.focus();
+}
+
+async function guideButton(event) {
+  // The second click of a double click: the button may just have changed its role.
+  if (event.detail > 1) return;
+  const button = event.currentTarget;
+  if (!button.classList.contains("is-next")) return guideDo();
+  if (guideBusy) return; // the launch is under way: a second click sends nothing
+  guideBusy = true;
+  button.setAttribute("aria-busy", "true");
+  guideRefocus = document.activeElement === button ? store.scenarios?.active ?? null : null;
+  try {
+    await stepScenario(1);
+    if (store.composerError) guideRefocus = null; // refused: nothing was left
+  } finally {
+    guideBusy = false;
+    render();
+  }
 }
 
 // « Faire cette étape »: the existing intention first (send, brick, prompt, replay), its
@@ -4230,7 +4296,7 @@ async function guideDo() {
   const state = guideState();
   if (guideBusy || !state || state.g.current === null) return;
   guideBusy = true;
-  document.getElementById("guide-do").disabled = true;
+  document.getElementById("guide-do").setAttribute("aria-busy", "true");
   try {
     await guideDoStep(state);
   } finally {
@@ -4291,7 +4357,10 @@ async function guideDoStep(state) {
 
 function initGuide() {
   document.getElementById("guide-hide").append(picto("eye-off"));
-  document.getElementById("guide-do").append(picto("send"));
+  const button = document.getElementById("guide-do");
+  button.append(picto("send"), el("span", "guide-next-label"));
+  // A key held down repeats the click: the role may have changed in between.
+  button.addEventListener("keydown", (event) => event.repeat && event.preventDefault());
   document.getElementById("guide-ask").append(picto("search"));
   const count = document.getElementById("guide-count");
   count.addEventListener("click", () => {
@@ -4299,7 +4368,7 @@ function initGuide() {
     count.setAttribute("aria-expanded", String(open));
     document.getElementById("guide-steps").hidden = !open;
   });
-  document.getElementById("guide-do").addEventListener("click", guideDo);
+  button.addEventListener("click", guideButton);
   document.getElementById("guide-hide").addEventListener("click", () => guidePost("/api/intentions/guide_enabled", { enabled: false }));
   const toggle = document.getElementById("guide-enabled");
   toggle.addEventListener("change", () => guidePost("/api/intentions/guide_enabled", { enabled: toggle.checked }));
@@ -4361,13 +4430,18 @@ function renderScenarioNav(idle, busyReason) {
   }
 }
 
-function stepScenario(delta) {
+// The scenario an arrow leads to, in the order shown (the first one with none of it active).
+function scenarioTarget(delta) {
   const order = scenarioOrder();
   const active = store.scenarios?.active ?? "";
   const index = active ? order.indexOf(active) : -1;
-  const target = order[index < 0 ? 0 : index + delta];
+  return order[index < 0 ? 0 : index + delta] ?? null;
+}
+
+function stepScenario(delta) {
+  const target = scenarioTarget(delta);
   if (!target) return;
-  scenarioIntention("/api/intentions/scenario", { scenario_id: target }, t("main.scenario.no_answer"));
+  return scenarioIntention("/api/intentions/scenario", { scenario_id: target }, t("main.scenario.no_answer"));
 }
 
 function renderScenarioControls(state) {
@@ -4429,6 +4503,7 @@ function renderScenarioControls(state) {
   setUnavailable(picker, idle ? null : t("common.unavailable_outside_turn")); // D1 (K-02)
   picker.title = picker.selectedOptions[0]?.textContent ?? ""; // C2: whole over its cut name
   renderScenarioNav(idle, reason);
+  guideNavBlock = idle ? null : reason;
   const reset = document.getElementById("reset-button");
   setUnavailable(reset, idle ? null : t("common.unavailable_outside_turn"));
   reset.title = idle ? t("main.top_bar.reset_title") : t("main.top_bar.reset"); // C2: named as « ⟲ »
