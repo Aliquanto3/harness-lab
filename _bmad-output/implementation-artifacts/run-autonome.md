@@ -100,3 +100,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 13:35 · U13 · CI · verte avant revue · 28311bd9
 - 2026-12-31 13:36 · U13 · review · lancé (Opus) · 28311bd9
 - 2026-12-31 13:50 · run · blocked · redémarrage du PC à la demande d'Anaël : agents arrêtés, travail commité ; détail dans reprise-lot-u.md · -
+- 2026-12-31 13:50 · U11 · review · passe 1 interrompue, correctif non testé poussé ; à finir · fcae3886
