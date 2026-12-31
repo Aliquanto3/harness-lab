@@ -3734,4 +3734,3 @@ body:has(> .detail-drawer:not([hidden])) > .d2-undo {
 .hl-dialog-body {
   padding: var(--spacing-3) var(--spacing-4) var(--spacing-4);
 }
-
