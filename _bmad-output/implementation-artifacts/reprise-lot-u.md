@@ -21,3 +21,12 @@ Code, textes et tests écrits, main fusionné. D'abord : dernière passe E2E en 
 
 ## Détail U1 (8353596d)
 Revue passe 1 FINIE : 0 Important, 1 nit corrigé. Reste seulement : CI de 8353596d, et E2E `glossary guide_question harness_map` jamais rejoués ; puis fusion. Défaut antérieur (medium) à traiter en correctif à part ou dans U15 : à 390 px, la barre du haut sur 3 lignes couvre l'en-tête et « Fermer » du glossaire.
+
+## Détail U8 (c32c0982)
+Revue passe 1 interrompue : le medium (« Ralenti » non annoncé) est corrigé avec son E2E, 866 tests verts avant la fusion de main. Reste : E2E `llm_transfo_film` (ReadTimeout au passage en allemand, suite non jouée) et `llm_loop` (« OUTPUT, token de fin tiré » en échec, à rejouer sur main s'il persiste) ; contrôle rapide ; allemand en projection à l'œil ; compléter `## Revue` avec ces deux échecs ; CI de c32c0982.
+
+## Détail U14 (631e34fc, sans PR)
+Textes, CSS, tests et E2E écrits. Un échec E2E (allemand, pas 2, 798 px pour 768) corrigé mais NON vérifié. À jouer : `llm_screen llm_loop llm_transfo_film`, captures 1366 × 768 et 390 px, contrôle rapide, reprendre c32c0982 de U8, puis PR empilée sur 401. Captures non suivies (98 fichiers) laissées dans hl-w8 : restes d'E2E, à ne pas commiter.
+
+## Proposé pour REVIEW.md
+Annonce au lecteur d'écran liée à un état : la tester aussi quand on atteint cet état à la main (curseur, Suivant, Précédent).
