@@ -218,6 +218,8 @@ def test_the_film_is_silent_while_it_plays_and_stops_out_of_sight():
     assert tick.count("speak()") == 1 and tick.index("else {") < tick.index("speak()")  # the end
     assert tick.count("tellSlow()") == 1 and tick.index("tellSlow()") < tick.index("else {")
     assert "if (slowedOn() === told) return;" in source
+    play = source.split('play.addEventListener("click"', 1)[1].split("\n  });", 1)[0]
+    assert play.index("wait();") < play.index("tellSlow();")  # started on a key layer: said too
     assert "function renderStep() {\n  pauseFilm();" in source
     assert 'if (!$("transfo-phrase").clientWidth) pauseFilm();' in source
     assert "document.hidden && pauseFilm()" in source

@@ -267,7 +267,7 @@ stages:
           with a vector: a list of {largeur} numbers, set during training. One number alone means
           nothing. What matters is that related words have vectors that look alike.
         choose_text: "Choose a word"
-        question_text: "Which vectors look like the one of {mot}?"
+        question_text: "Which vectors look like that of {mot}?"
         scale_text: >-
           1: the closest likeness. Around 0: no likeness. Measured in the model, which mostly knows
           English.
@@ -350,7 +350,7 @@ stages:
             Names of large cities arrive, but the right one is not in the lead yet: {tete} is.
           answer_text: >-
             The right city takes the lead: {reponse}, at {p} at the output. The experiment “hide a
-            word” shows what the country changes to it.
+            word” shows how much the country matters.
       hide:
         name_text: "Experiment: hide a word"
         next_text: "hide a word"

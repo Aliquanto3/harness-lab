@@ -28,3 +28,16 @@ Source : section U8 de `_bmad-output/specs/spec-harness-lab-retours-2026-12-31/S
 
 - `glossary.yaml` (U1) n'a d'entrée ni pour « vecteur » ni pour « attention ».
 - Les cahiers de recette déjà datés (lot S) gardent « six pas », « 28 fois » et « Le test ».
+
+## Revue
+
+### Passe 1 (2026-12-31, SHA revu 7a0b2f32069cce4849df458214d729b3a69ecbe0, CI verte)
+
+Interrompue par un redémarrage du poste. À rejouer sur ce correctif : E2E `llm_transfo_film` et `llm_loop`.
+
+- **Important** (medium, second avis) : film lancé sur une couche clé atteinte à la main, « Ralenti » jamais dit au lecteur d'écran. Corrigé, avec un E2E (curseur, Suivant, Précédent, détour) et un contrôle dans `test_d3_keyboard`.
+- **Nit** (low, second avis) : `guide-testeur.md`, « L'attention » et « Calculer » écrits comme les titres. Corrigé.
+- **Nit** (low, second avis) : `more.names` de 4 à 2. Rejeté : « vecteur » et « attention » sont nommés et expliqués dans les pas ; rien d'utile n'est perdu.
+- **Nit** (low, relecture) : deux tournures anglaises maladroites. Corrigé. Allemand relu : rien à corriger.
+- Projection vue à l'œil : film (fr, 1600 et 390 px), pas 2 (fr, 1366 px), expérience (en, 1366 px) : rien à signaler. Reste l'allemand.
+- Complexité : 0 constat.
