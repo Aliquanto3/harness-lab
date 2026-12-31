@@ -755,13 +755,13 @@ span.turn-group-footprint .ico,
 
 /* U5: the cost and the carbon are never cut. What gives way first is « (partiel) », kept in the
    button's name, its tooltip and the panel (the carbon's « * » stays); then, in German, the button's word. */
-@media (width < 1200px) {
+@media (width < 1240px) {
   #bar-spend-partial {
     display: none;
   }
 }
 
-@media (width < 1400px) {
+@media (width < 1440px) {
   :root.projection #bar-spend-partial {
     display: none;
   }
@@ -770,6 +770,13 @@ span.turn-group-footprint .ico,
 @media (width < 1500px) {
   :root:lang(de) #bar-spend-partial,
   :root:lang(de) #bar-spend-toggle > .bar-button-label {
+    display: none;
+  }
+}
+
+/* In German, projected, just over 1600 px: the bar has its wide gaps back. */
+@media (width < 1680px) {
+  :root.projection:lang(de) #bar-spend-partial {
     display: none;
   }
 }
@@ -787,8 +794,16 @@ span.turn-group-footprint .ico,
   }
 }
 
-/* No room for the chip there: the amount alone. */
+/* No room for the chip there: the cost and the carbon alone; with « Dépense » shown, the buttons
+   go to a second line when the first one would cut them (a tablet upright, 768 px). */
 @media (width >= 640px) and (width < 840px) {
+  .site-nav:has(#bar-spend-toggle:not([hidden])) {
+    flex-wrap: wrap;
+    row-gap: var(--spacing-1);
+    height: auto;
+    padding-block: var(--spacing-1);
+  }
+
   .bar-spend-saved {
     display: none;
   }

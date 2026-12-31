@@ -12472,7 +12472,7 @@ def _spend_in_bar(r: Run, lang: str) -> None:
         if projection:
             _toggle_projection(page)
         problems = []
-        for width in (768, 840, 911, 1100, 1152, 1200, 1280, 1401, 1440, 1536, 1600, 1920):
+        for width in (768, 840, 911, 1100, 1152, 1200, 1280, 1401, 1440, 1536, 1600, 1620, 1920):
             page.set_viewport_size({"width": width, "height": 900})
             page.evaluate(_SPEND_LONGEST_JS, partial)
             time.sleep(0.3)
@@ -32818,7 +32818,7 @@ def _turn_bar_at_every_width(r: Run) -> None:
                 not problems and page.locator("#composer-stop").is_visible(),
                 f"{lang}, mode {mode}, pendant un tour, 840 à 1920 px : pas de défilement, "
                 "« Réinitialiser » entier, une seule raison dessinée, chaque commande décrite, "
-                "avec un volet lié et « Dépense » aussi",
+                "avec un volet lié et « Dépense » aussi (dès 768 px)",
                 "; ".join(problems),
             )
             page.click("#composer-stop")
@@ -32879,7 +32879,8 @@ def _turn_bar_linked(r: Run, lang: str, projection: bool) -> list[str]:
             found.append("« Dépense » absente")
         elif cut := page.evaluate(_SPEND_CUT_JS):
             found.append(cut)
-        found += _model_picker_problems(r)
+        # U4: under 840 px with a chip linked, the network model's name gives way.
+        found += [w for w in _model_picker_problems(r) if width >= 840 or ": nom" not in w]
         if (scroll := page.evaluate(_H_SCROLL_JS)) > 1:
             found.append(f"la page défile de {scroll} px ({page.evaluate(_WIDEST_JS)})")
         if cut := _fully_visible(r, "#reset-button"):
