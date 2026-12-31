@@ -63,3 +63,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 12:49 · U1 · dev · fini, 767 tests ciblés, 102 vérifications E2E · 301a164c
 - 2026-12-31 12:49 · U1 · PR · #399 ouverte · 301a164c
 - 2026-12-31 12:49 · U1 · second-avis · lancé (Haiku) · 301a164c
+- 2026-12-31 12:49 · U1 · recette · titres bilingues ajoutés par le dev : Harness, Reranking, Guardrail, Prompt injection, Replay, Benchmark ; à relire · -
