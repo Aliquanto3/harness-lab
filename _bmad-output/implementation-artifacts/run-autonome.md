@@ -206,3 +206,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-31 01:08 · T12 · dev · fini : bouton lisible dès 840 px, « Premier palier » ne pousse plus Réinitialiser ; security_module et iam non reproduits (aléa probable) · adcea78d
 - 2026-12-31 01:08 · T12 · PR · #389 ouverte · adcea78d
 - 2026-12-31 01:08 · T12 · second-avis · lancé (Haiku) · adcea78d
+- 2026-12-31 01:08 · T12 · recette · barre avec un volet lié : légende de la jauge resserrée, scénario rétréci · -
