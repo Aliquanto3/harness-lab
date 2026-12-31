@@ -8,10 +8,10 @@ terms:
     term: "Harness"
     definition: "Everything around the model that turns it into a usable agent: system prompt, memory, tools, RAG, MCP, skills, hooks, subagents, guardrails and the journal. HarnessLab shows these bricks one by one."
   llm:
-    term: "LLM (large language model)"
+    term: "LLM (Large Language Model)"
     definition: "A model that predicts the next word (the token) of a text. On its own it only continues the text it receives: it does not act, remembers nothing and knows nothing that came after its training."
   slm:
-    term: "SLM (small language model)"
+    term: "SLM (Small Language Model)"
     definition: "A model of a few billion parameters, light enough to run on an ordinary processor. Its answers are less reliable than a large model's, which makes the harness's weaknesses easy to see."
   token:
     term: "Token"
@@ -104,11 +104,11 @@ terms:
     term: "KV cache"
     definition: "The intermediate computations (attention keys and values) the engine keeps so as not to reread the whole context for every new token. Changing the start of the context invalidates it."
   rag:
-    term: "RAG (retrieval-augmented generation)"
+    term: "RAG (Retrieval-Augmented Generation)"
     definition: "Searching a corpus for the excerpts close to the question, then giving them to the model with it, so that it answers from documents rather than from its memory alone."
   chunk:
     term: "Chunk"
-    definition: "A piece of a document, of limited size, cut before indexing. The quality of the cutting determines what the search can find."
+    definition: "A piece (an excerpt) of a document, of limited size, cut before indexing. The quality of the cutting determines what the search can find."
   embedding:
     term: "Embedding"
     definition: "A vector of numbers that represents the meaning of a text: two texts close in meaning have close vectors."
@@ -160,12 +160,9 @@ terms:
   budget_ceiling:
     term: "Spend ceiling"
     definition: "The maximum amount the session may spend with a model provider; the harness refuses calls beyond it."
-  demo:
-    term: "Demo"
-    definition: "An example that works once, in front of an audience. It shows what is possible, not what is reliable."
   benchmark:
     term: "Benchmark"
-    definition: "A fixed set of cases replayed identically to measure an agent and compare two configurations. It answers: is it reliable, and is it better than before?"
+    definition: "A fixed set of cases replayed identically to measure an agent and compare two configurations. It answers: is it reliable, and is it better than before? A demo, by contrast, works once in front of an audience: it shows what is possible, not what is reliable."
   regression:
     term: "Regression"
     definition: "A case that used to pass and fails after a change (model, prompt, tool). It is detected by replaying the benchmark before and after."
@@ -176,16 +173,16 @@ terms:
     term: "pass^k"
     definition: "The share of cases that pass on every one of the k attempts. It measures reliability: it is the value that matters for an agent that must work every time."
   llm_judge:
-    term: "LLM judge"
+    term: "LLM-as-a-judge"
     definition: "A second model asked to grade a first one's answer. Convenient, but it also errs and varies from one attempt to the next; HarnessLab's agent does without it and checks facts of the journal, but the RAG workshop uses judges: in the Evaluate tab, and for the decisions under the threshold when the cascade to the SLM judge is on."
   guide:
-    term: "guide"
+    term: "Guide"
     definition: "A harness element that steers the model before it acts: a rule, instruction or example placed in the context (system prompt, memory, a tool's description). It frames ahead of time, it checks nothing afterwards."
   sensor_computed:
-    term: "computed sensor"
+    term: "Computed sensor"
     definition: "A harness element that checks what the agent did afterwards, by a deterministic computation (a rule, an expression, a test): a guardrail that blocks a forbidden tool is a computed sensor."
   sensor_inferred:
-    term: "inferred sensor"
+    term: "Inferred sensor"
     definition: "A harness element that checks what the agent did afterwards by having a model judge it rather than a fixed computation. Less predictable than a computed sensor, but able to catch what a fixed rule misses."
   bare_llm:
     term: "Bare LLM"
@@ -195,7 +192,13 @@ terms:
     definition: "A part of the harness you can switch on or off: memory, tools, RAG, guardrails... Like the bricks of a construction set, you add them one by one and see what each adds."
   top_k:
     term: "Top-k"
-    definition: "The number of results you keep: you take the k best and drop the rest. It is like reading only the first three pages of an online search. (In the model's sampling settings, top-k keeps the k most likely next words.)"
+    definition: "The number k of choices kept, in two different cases. When sampling, the model picks the next token only among the k most likely ones. When searching, only the k best-ranked passages are kept. It is like reading only the first three results of an online search."
+  top_p:
+    term: "Top-p"
+    definition: "A sampling setting: the model picks only among the most likely tokens, until their added probabilities reach p (for instance 0.9). The list is short when the model is confident, long when it hesitates."
+  min_p:
+    term: "Min-p"
+    definition: "A sampling setting: it drops the tokens whose probability is below the fraction p of that of the most likely token. With min-p at 0.1 and a first choice at 60%, any token under 6% is dropped."
   bm25:
     term: "BM25"
     definition: "A search by words: it gives each text a score from the words it shares with the question, rare words counting more, then ranks the texts from the best score to the worst. It is the index of a book that would also put first the page where the word matters most."

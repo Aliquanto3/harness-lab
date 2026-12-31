@@ -33,10 +33,11 @@ def _raw(lang: str) -> dict:
     return yaml.safe_load(config.content_file("glossary.yaml", lang).read_text(encoding="utf-8"))
 
 
-def test_the_french_glossary_has_40_to_70_valid_terms():
-    # Ceiling raised 60 -> 70 (story 16.5, CAP-3): guide/capteur calculé/capteur déduit added.
+def test_the_french_glossary_has_40_to_71_valid_terms():
+    # Ceiling raised 60 -> 70 (story 16.5, CAP-3): guide/capteur calculé/capteur déduit added,
+    # then 71 (lot U, U1): « Démo » removed, « Top-p » and « Min-p » added.
     terms = glossary.load_terms("fr")
-    assert 40 <= len(terms) <= 70
+    assert 40 <= len(terms) <= 71
     for key, entry in terms.items():
         assert glossary.KEY.fullmatch(key)
         assert entry["term"].strip() and entry["definition"].strip()
@@ -195,9 +196,9 @@ E4_TERMS = ("bare_llm", "brick", "top_k", "bm25", "recall_at_k", "mrr", "json_rp
 def test_the_terms_added_by_e4_have_a_simple_definition_with_a_comparison(lang):
     """E4: a short definition (one plain sentence, then a comparison from everyday life)."""
     terms = glossary.load_terms(lang)
-    # Every language under the same ceiling as the first test (E4 brought it to 70 exactly);
+    # Every language under the same ceiling as the first test;
     # a new term raises it there, with its justification, not here.
-    assert len(terms) <= 70
+    assert len(terms) <= 71
     for key in E4_TERMS:
         definition = terms[key]["definition"]
         assert 20 <= len(definition.split()) <= 60, key
@@ -258,3 +259,70 @@ def test_every_brick_card_cites_the_glossary_and_the_other_texts_of_e4_too(lang)
     for name, keys in rel.items():
         text = config.content_file(name, lang).read_text(encoding="utf-8")
         assert keys <= glossary.cited_keys(text), (lang, name)
+
+
+U1_TITLES = {
+    "fr": {
+        "llm": "LLM (Large Language Model)",
+        "slm": "SLM (Small Language Model)",
+        "rag": "RAG (Retrieval-Augmented Generation)",
+        "lazy_loading": "Lazy loading (chargement paresseux)",
+        "embedding": "Embedding (vectorisation)",
+        "llm_judge": "LLM-as-a-judge (juge LLM)",
+        "chunk": "Chunk (extrait)",
+        "harness": "Harness (harnais)",
+        "reranking": "Reranking (reclassement)",
+        "guardrail": "Guardrail (garde-fou)",
+        "prompt_injection": "Prompt injection (injection de prompt)",
+        "replay": "Replay (rejeu)",
+        "benchmark": "Benchmark (banc d'essai)",
+        "context_window": "Fenêtre de contexte",
+        "guide": "Guide",
+        "sensor_computed": "Capteur calculé",
+        "sensor_inferred": "Capteur déduit",
+        "top_p": "Top-p",
+        "min_p": "Min-p",
+    },
+    "en": {
+        "llm": "LLM (Large Language Model)",
+        "guide": "Guide",
+        "sensor_computed": "Computed sensor",
+        "sensor_inferred": "Inferred sensor",
+        "top_p": "Top-p",
+        "min_p": "Min-p",
+    },
+    "de": {
+        "replay": "Replay (Wiedergabe)",
+        "chunk": "Chunk (Auszug)",
+        "embedding": "Embedding (Vektorisierung)",
+        "llm_judge": "LLM-as-a-judge (LLM-Richter)",
+        "sensor_computed": "Berechneter Sensor",
+        "sensor_inferred": "Abgeleiteter Sensor",
+        "top_p": "Top-p",
+        "min_p": "Min-p",
+    },
+}
+
+
+@pytest.mark.parametrize("lang", ["fr", *TRANSLATED])
+def test_u1_titles_71_entries_and_no_demo_entry(lang):
+    terms = glossary.load_terms(lang)
+    assert len(terms) == 71
+    assert "demo" not in terms
+    assert {key: terms[key]["term"] for key in U1_TITLES[lang]} == U1_TITLES[lang]
+
+
+@pytest.mark.parametrize(
+    ("word", "key"),
+    [("extrait", "chunk"), ("vectorisation", "embedding"), ("démo", "benchmark"),
+     ("plongement", "embedding"), ("banc d'essai", "benchmark"), ("rejeu", "replay")],
+)  # fmt: skip
+def test_u1_the_old_words_still_find_the_term(word, key):
+    # The search of glossary.js: the word anywhere in the title or the definition.
+    entry = glossary.load_terms("fr")[key]
+    assert word.lower() in f"{entry['term']} {entry['definition']}".lower()
+
+
+def test_u1_top_k_tells_sampling_from_search():
+    definition = glossary.load_terms("fr")["top_k"]["definition"]
+    assert "Au tirage" in definition and "À la recherche" in definition
