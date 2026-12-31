@@ -260,3 +260,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 21:01 · VERSION · dev · release/v2.11.0 (hl-w4) : contrôle security_module stabilisé, 3 passages sur 3 verts · -
 - 2026-12-31 21:06 · U15-CORRECTIFS · CI · verte · 778fd1f3
 - 2026-12-31 21:06 · U15-CORRECTIFS · fusion · PR #416 MERGED · a844bff6
+- 2026-12-31 21:17 · U15 · dev · cahier de recette finalisé (42 cas, 4 h 19), quatre cas vérifiés dans l'application avec un faux modèle ; reste au vrai matériel : installation et téléchargement réels, CodeCarbon · b8d11b25
