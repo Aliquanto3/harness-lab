@@ -25,6 +25,7 @@ Au plus 4 stories en développement à la fois ; 8 agents actifs au plus ; un se
 
 - **Fenêtre commune** (U12 crée, les suivantes l'emploient) : `static/dialog.js`, `openDialog({ title, body, opener })` où `body` est un nœud ou une fonction qui le construit à l'ouverture ; croix, Échap, focus rendu à `opener`.
 - **Tableau coût et empreinte** (U5 crée ; U7, U9, U10 l'emploient) : `static/footprint-table.js`, `footprintTable({ columns, rows })`, lignes à pictogramme (durée, coût, électricité, carbone, eau si donnée). Valeur absente : « non mesuré », jamais 0. Modèle local : « 0 $ d'API ».
+- **Eau** (D3, documentation publique d'EcoLogits lue le 2026-12-31) : `impacts.wcf` existe (valeur ou fourchette), usage seul (centre de données et production électrique), fabrication non comptée ; unité à confirmer par l'essai du calcul (litres attendus). Locale : CodeCarbon, eau « non mesuré » sauf preuve du contraire.
 - **Vocabulaire** : « vecteur » et « attention » (U8), jamais « fiche » ni « regarder » dans les titres de l'Atelier LLM.
 
 ## Recettes à faire par Anaël
@@ -54,3 +55,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 12:42 · U2 · dev · lancé (Sonnet), sans cadrage · cc66c4d1
 - 2026-12-31 12:42 · U12 · dev · lancé (Sonnet), sans cadrage · cc66c4d1
 - 2026-12-31 12:42 · U8 · dev · lancé (Opus), sans cadrage · cc66c4d1
+- 2026-12-31 12:43 · U5 · décision · eau affichée pour le cloud (EcoLogits, usage seul), « non mesuré » en local · cc66c4d1
