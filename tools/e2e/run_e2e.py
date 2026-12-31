@@ -12623,6 +12623,100 @@ def _spend_in_bar(r: Run, lang: str) -> None:
     page.set_viewport_size(viewport)
 
 
+# U15: around each threshold of the shared bar (pages.css), and the usual windows.
+_SPEND_WIDTHS = (
+    *(768, 840, 879, 880, 901, 911, 939, 940, 999, 1000, 1019, 1020, 1039, 1040, 1099, 1100),
+    *(1152, 1169, 1170, 1200, 1219, 1220, 1279, 1280, 1319, 1320, 1339, 1340, 1359, 1360, 1366),
+    *(1399, 1400, 1401, 1439, 1440, 1499, 1500, 1536, 1539, 1540, 1600, 1680, 1681, 1699, 1700),
+    *(1760, 1839, 1840, 1920, 2000, 2001),
+)
+# U15: the usual windows; the words that do not fit there beside « Dépense », in projection mode
+# only (« Glossaire », « Affichage »): everywhere else both are read whole.
+_BAR_WORD_WIDTHS = (1280, 1366, 1440, 1536, 1600, 1920)
+_BAR_WORDS_OUT = {
+    ("fr", 1280): ["glossary-word", "display-menu-word"],
+    ("en", 1280): ["glossary-word", "display-menu-word"],
+    ("de", 1280): ["display-menu-word"],
+    ("fr", 1366): ["display-menu-word"],
+    ("en", 1366): ["display-menu-word"],
+    ("de", 1366): ["display-menu-word"],
+}
+_BAR_WORDS_OUT_JS = """() => ['glossary-word', 'display-menu-word'].filter((c) =>
+  !document.querySelector(`.site-nav .${c}`).checkVisibility())"""
+# U15: the draw's table out of its column (/llm), in px.
+_DRAW_OUT_JS = """() => { const e = document.getElementById('distribution-body');
+  return e?.checkVisibility() ? e.scrollWidth - e.clientWidth : 0; }"""
+# U15: the longest usual total, with « 12 refus » on « Activité », written by the page's own code.
+_SPEND_WORST = ["≈ 0,0012 $", "0,035–0,23 g CO₂e*", 12]
+_SPEND_TOTAL_JS = """async ([amount, carbon, refusals, partial, chip]) => {
+  const { writeLogCount } = await import('/static/bar.js');
+  const q = (i) => document.getElementById(i);
+  const set = (i, text) => { q(i).textContent = text; q(i).hidden = !text; };
+  set('bar-spend-amount', amount); set('bar-spend-carbon', carbon);
+  set('bar-spend-partial', partial); set('bar-spend-saved', chip);
+  writeLogCount(q('bar-log-count'), refusals);
+  const out = [];
+  if (!q('bar-spend-toggle').checkVisibility()) out.push('« Dépense » absente');
+  const right = q('bar-spend-toggle').getBoundingClientRect().right;
+  if (q('bar-spend-saved').getBoundingClientRect().right > right + 1)
+    out.push('pastille hors du bouton « Dépense »');
+  if (![...q('bar-log-toggle').children].some((e) => e.getBoundingClientRect().width > 8))
+    out.push('« Activité » vide');
+  return out; }"""
+
+
+def _spend_on_pages(r: Run, lang: str) -> None:
+    """U15: on the seven pages (the main one has 32 px more for its bar), from 768 to 2001 px,
+    normal and projection mode: the cost and the carbon whole, the shared bar whole, no scroll,
+    « Glossaire » and « Affichage » in words where they fit, the draw's table in its column."""
+    page = r.page
+    viewport = page.viewport_size
+    texts = _ui_catalogue(lang)
+    chip = texts["common.bar.spend.time_saved"].format(seconds="12,3")
+    partial = texts["common.bar.spend.partial"]
+    for projection in (False, True):
+        if projection:
+            _toggle_projection(page)
+        problems = []
+        measured = 0
+        for path in ("/", "/llm", "/rag", "/mcp", "/security", "/evaluation", "/diagnostic"):
+            page.goto(f"{r.stack.app_url}{path}")
+            expect(page.locator("#bar-spend-toggle")).to_be_visible(timeout=10_000)
+            page.evaluate("() => document.fonts.ready.then(() => true)")
+            mode = page.evaluate("() => document.documentElement.classList.contains('projection')")
+            if mode != projection:
+                problems.append(f"{path} : mode projection {mode}")
+            for width in _SPEND_WIDTHS:
+                page.set_viewport_size({"width": width, "height": 900})
+                found = page.evaluate(_SPEND_TOTAL_JS, [*_SPEND_WORST, partial, chip])
+                found += _site_nav_problems(r)
+                if cut := page.evaluate(_SPEND_CUT_JS):
+                    found.append(cut)
+                if (scroll := page.evaluate(_H_SCROLL_JS)) > 1:
+                    found.append(f"défile de {scroll} px ({page.evaluate(_WIDEST_JS)})")
+                if projection and path == "/llm" and width > 900:
+                    if (out := page.evaluate(_DRAW_OUT_JS)) > 1:
+                        found.append(f"tableau du tirage hors de sa colonne ({out} px)")
+                if width in _BAR_WORD_WIDTHS:
+                    words = page.evaluate(_BAR_WORDS_OUT_JS)
+                    if words != (_BAR_WORDS_OUT.get((lang, width), []) if projection else []):
+                        found.append(f"mots réduits à leur symbole : {words}")
+                problems += [f"{path} {width} px : {why}" for why in found]
+                measured += 1
+        r.check(
+            not problems,
+            f"{lang}, mode {'projection' if projection else 'normal'}, sept pages, de 768 à "
+            "2001 px : coût et carbone entiers dans « Dépense », barre commune entière, "
+            "« Activité » visible, aucun défilement, « Glossaire » et « Affichage » en toutes "
+            "lettres là où ils tiennent",
+            "; ".join(problems[:12]) or f"{measured} mesures",
+        )
+        page.set_viewport_size(viewport)
+        r.goto_app()
+        if projection:
+            _toggle_projection(page)
+
+
 def _ui_route_down(r: Run) -> None:
     """Matrix « Route injoignable »: `/api/ui_texts` aborted, the page reloaded: the HTML keeps
     its French, `t()` gives the key and says so in the console. Then the route back."""
@@ -12687,6 +12781,7 @@ def _ui_language(r: Run) -> None:
         _readable_bar(r, lang)
         _narrow_language_bar(r, lang)
         _spend_in_bar(r, lang)
+        _spend_on_pages(r, lang)
     r.shot_element("ui-language-de-barre", ".top-bar")
     r.shot_element("ui-language-de-barre-commune", ".site-nav")
     _ui_route_down(r)
@@ -27905,6 +28000,7 @@ def s_bar_footprint(r: Run) -> None:
     route answered by the test: nothing is downloaded. The seven pages, three languages, dark,
     projection, 360 and 390 px."""
     page = r.page
+    page.set_viewport_size({"width": 1600, "height": 1000})  # « (partiel) » shown from 1340 px
     given = {"spend": BAR_MIXED_FOOTPRINT}
     asked: list[dict] = []
 
@@ -34094,13 +34190,16 @@ _TURN_BAR_JS = """() => {
 def _turn_bar_at_every_width(r: Run) -> None:
     """C4: during a turn, from 840 to 1920 px, in fr, en and de, normal and projection mode, the
     page does not scroll sideways, « Réinitialiser » stays whole, one reason is drawn and each
-    greyed control of the bar keeps its own for a screen reader; the same at 1280 and 1920 px with
-    a pane hidden and linked and « Dépense » shown. At 1920 px in projection mode, at rest and
-    during the turn, the gauge's figures read up to « % », its first tier up to « (60 %) »."""
+    greyed control of the bar keeps its own for a screen reader; U15: « Dépense » shown, the shared
+    bar whole, the cost and the carbon too; the same with a pane hidden and linked. At
+    1920 px in projection mode, at rest and during the turn, the gauge's figures read up to « % »,
+    its first tier up to « (60 %) »."""
     page = r.page
     viewport = page.viewport_size
     for lang in ("fr", "en", "de"):
         _switch_language(r, lang)
+        chip = _ui_catalogue(lang)["common.bar.spend.time_saved"].format(seconds="12,3")
+        partial = _ui_catalogue(lang)["common.bar.spend.partial"]
         for projection in (False, True):
             r.launch("bare_llm")
             if projection:
@@ -34121,15 +34220,23 @@ def _turn_bar_at_every_width(r: Run) -> None:
             problems = []
             for width, height in (
                 (840, 500),
+                (911, 512),
                 (1000, 700),
                 (1280, 720),
+                (1366, 768),
                 (1440, 900),
+                (1536, 864),
                 (1600, 900),
                 (1920, 1080),
             ):
                 page.set_viewport_size({"width": width, "height": height})
                 page.wait_for_timeout(300)
                 found = page.evaluate(_TURN_BAR_JS)
+                # U15: « Dépense » shown
+                found += page.evaluate(_SPEND_TOTAL_JS, [*_SPEND_WORST, partial, chip])
+                found += _site_nav_problems(r)
+                if cut := page.evaluate(_SPEND_CUT_JS):
+                    found.append(cut)
                 if (scroll := page.evaluate(_H_SCROLL_JS)) > 1:
                     found.append(f"la page défile de {scroll} px")
                 if cut := _fully_visible(r, "#reset-button"):
@@ -34149,7 +34256,8 @@ def _turn_bar_at_every_width(r: Run) -> None:
                 not problems and page.locator("#composer-stop").is_visible(),
                 f"{lang}, mode {mode}, pendant un tour, 840 à 1920 px : pas de défilement, "
                 "« Réinitialiser » entier, une seule raison dessinée, chaque commande décrite, "
-                "avec un volet lié et « Dépense » aussi (dès 768 px)",
+                "« Dépense » affichée et barre commune entières, avec un volet lié aussi "
+                "(dès 768 px)",
                 "; ".join(problems),
             )
             page.click("#composer-stop")

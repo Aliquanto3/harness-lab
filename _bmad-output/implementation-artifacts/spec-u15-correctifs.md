@@ -65,3 +65,29 @@ Relu : `dbd0009d..2f8ea40e`. Branche à jour de `origin/main`.
 | « Tout installer » : le nouvel essai après un échec de lecture n'a pas de test | Nit, low | relecteur | Non ajouté : lu dans le code, une seule minuterie et un seul essai en attente |
 
 Complexité : aucun constat.
+
+## Revue de la PR 418 (total de « Dépense » coupé de 1401 à 1496 px)
+
+### Passe 1 (2026-12-31, SHA revu 6ee35004, CI verte)
+
+`origin/main` (f2a8b1d8) fusionnée avant la revue, sans conflit.
+
+| Constat | Étiquette, gravité | Source | Suite |
+|---|---|---|---|
+| Après un vrai refus d'outil, coût et carbone encore coupés en allemand (« 2 Ablehnungen »), par exemple à 840 et 1280 px. Le contrôle de la PR écrivait « 12 » à la place du vrai texte | Important, medium | relecteur (E2E `ui_language` joué après `h5`) | Corrigé : la pastille garde son chiffre, son mot va dans le nom et l'infobulle de 840 à 1399 px (1839 px en projection) ; barre resserrée jusqu'à 1680 px (2000 px en projection). Le contrôle passe par le code de la page (`writeLogCount`), avec 12 refus |
+| En projection, « Affichage » réduit à son symbole de 1440 à 1840 px et « Glossaire » de 1360 à 1439 px, alors que les mots tiennent à côté de « Dépense » | Important, medium | second avis 6, mesure du relecteur | Corrigé : « Affichage » dès 1440 px, « Glossaire » dès 1360 px (1280 px en allemand). « (partiel) » cède jusqu'à 1699 px (1609 avant). E2E à 1280, 1366, 1440, 1536, 1600 et 1920 px, en échec sur l'ancien CSS |
+| Atelier LLM en projection, de 1000 à 1032 px : le tableau du tirage sort de sa colonne (32 px à 1000 px) sans faire défiler la page | Important, low | relecteur | Corrigé : règle étendue jusqu'à 1039 px. E2E, en échec sur l'ancien CSS |
+| Aucun contrôle pendant un tour avec « Dépense » affichée hors volet lié (REVIEW.md) | Important, medium | second avis 3 | Corrigé : `raisons_grisees` à 840, 911, 1000, 1280, 1366, 1440, 1536, 1600 et 1920 px, trois langues, normal et projection |
+| `bar_footprint` échoue après `barre_du_bas` : fenêtre laissée à 1280 px, où « (partiel) » s'efface maintenant | Important, low | relecteur | Corrigé : le scénario fixe sa fenêtre à 1600 px |
+| « Glossaire » réduit à « ? » de 1220 à 1279 px en mode normal, lisible avant la PR | Nit, low | relecteur | Corrigé |
+| Fragment : 970 px annoncés, 999 dans le CSS | Nit, low | second avis 2 | Corrigé : 1039 px des deux côtés |
+| Commentaires de `pages.css` périmés (1400 px, « en allemand ») | Nit, low | second avis 5 et 6 | Corrigé |
+| Tirage sous ses réglages sans contrôle | Nit, low | second avis 1 | Écarté pour le défilement : `ui_language` passe sur `/llm` à 901, 911 et 940 px, où la page défile de 69, 59 et 30 px sans la règle. Complété par le contrôle de la colonne |
+| Durée du contrôle ajouté à `ui_language` | Nit, low | second avis 4 | Mesurée : environ 18 s par langue et par mode, soit 1 min 45 s ; ramenée à 13 s, soit 1 min 20 s, en ne gardant que le total le plus long avec 12 refus. Tous les seuils restent contrôlés |
+| « Dépense » absente (avant le premier appel) : les mots restent réduits sous les mêmes seuils, alors qu'ils tiennent dès 911 px | Pre-existing, low | relecteur | Reporté : il faudrait des seuils liés à la présence du bouton |
+
+Sous 840 px : positions de chaque élément de la barre identiques à `origin/main` à 360, 390, 639, 640, 700, 767, 768, 800 et 839 px (trois langues, normal et projection), mesurées après les correctifs.
+
+Complexité : aucun constat.
+
+Proposé pour REVIEW.md : « Barre du haut : la mesurer avec de vrais textes (« 2 refus », le plus long en allemand), jamais un texte écrit par le test ; un mot ne cède la place à son symbole que là où il ne tient pas, à 1280, 1366, 1440 et 1920 px. »
