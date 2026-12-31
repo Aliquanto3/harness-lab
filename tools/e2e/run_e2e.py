@@ -36463,6 +36463,18 @@ def s_setup_screen(r: Run) -> None:
     r.shot("u6-tout-installer-390")
     page.set_viewport_size({"width": 1600, "height": 1000})
 
+    # « Ouvrir » of a model left out: its card, not covered by the window opening again.
+    out.locator('a[href*="cible=guardrail"]').click()
+    expect(page.locator("#setup-status")).to_contain_text("Il manque", timeout=20_000)
+    r.check(
+        not box.is_visible() and "cible=guardrail" in page.url,
+        "U6 : « Ouvrir » mène à la carte du modèle, sans que la fenêtre la recouvre",
+        page.url,
+    )
+    page.goto("about:blank")
+    _goto_diagnostic(r)
+    expect(box).to_be_visible(timeout=20_000)
+
     box.locator(".setup-later").click()
     expect(box).to_be_hidden()
     r.poll(lambda: r.api("GET", "/api/setup").json()["open"] is False, 5)
@@ -36515,8 +36527,10 @@ def s_setup_screen(r: Run) -> None:
     expect(position).to_contain_text("Modèle 1 sur", timeout=60_000)
     first = box.locator("[role=status]").text_content() or ""
     r.check(
-        "%" not in first and box.locator(".setup-stop").inner_text() == "Arrêter",
-        "U6 : puis les modèles ; l'annonce ne lit pas le pourcentage",
+        "%" not in first
+        and box.locator(".setup-stop").inner_text() == "Arrêter"
+        and "efface le fichier en cours" in box.inner_text(),
+        "U6 : puis les modèles ; l'annonce ne lit pas le pourcentage ; « Arrêter » dit son effet",
         first,
     )
     report = box.locator(".setup-report")
@@ -36548,6 +36562,7 @@ def s_setup_screen(r: Run) -> None:
     start.click()
     box.locator(".setup-stop").click()
     expect(box.locator(".setup-stop")).to_be_disabled(timeout=5000)
+    expect(box.locator("[role=status]")).to_have_text("Arrêt demandé…", timeout=5000)
     r.ev.wait("session_state", seq, lambda p: p["state"] == "diagnostic", 30)
     places = {
         (p["setup"]["phase"], p["setup"]["index"])

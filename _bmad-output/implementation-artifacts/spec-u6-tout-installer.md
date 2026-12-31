@@ -62,3 +62,28 @@ Inventaire (rien ne manque, tout manque, licence exclue, cloud, modèle débloqu
 - « `.part` conservé » (point 7) : `download_files` efface le fichier entamé et n'a pas de reprise ; laissé tel quel, la documentation le dit.
 - La langue ne se change qu'à l'état `idle` : avant le premier choix de modèle, la fenêtre reste dans la langue des réglages. Règle antérieure.
 - `trapTab` (`floating.js`) ne compte pas `summary` : contourné ici, à corriger à part.
+
+## Revue
+
+### Passe 1 (2026-12-31, SHA revu e6e95cac, CI verte)
+
+U4 fusionné dans `main` : `git merge origin/main` sans conflit avant les correctifs.
+
+- Important, high, relecteur, corrigé : `_run_install_all` appelait `_error` sans son troisième argument. Une erreur imprévue tuait le fil et la session restait en `download` jusqu'au redémarrage. Test : `test_an_unforeseen_error_is_never_told_as_a_success`.
+- Important, medium, relecteur, corrigé : même appel fautif dans `_download_items` (déjà présent dans « Tout télécharger », file commune). Une erreur imprévue sur un modèle arrêtait la suite. Test : `test_an_unforeseen_failure_of_a_model_does_not_stop_the_next_ones`.
+- Important, medium, relecteur, corrigé : après une erreur imprévue, le bilan ne disait que les réussites. Il a maintenant une ligne d'échec (`setup.report.crashed`).
+- Important, medium, relecteur, corrigé : rien à l'écran ne disait qu'« Arrêter » efface le fichier en cours. C'est dit avant le clic et dans le bilan, fr/en/de.
+- Nit, low, relecteur, corrigé : « Ouvrir » d'un modèle non compris rechargeait la page, et la fenêtre du premier lancement se rouvrait sur la carte visée. Pas d'ouverture seule sur un lien `?cible=` ou `#cle=`. E2E `setup_screen`.
+- Nit, low, relecteur, corrigé : « Arrêt demandé… » n'était pas annoncé au lecteur d'écran.
+- Second avis 1, medium, en partie : `uv_program` n'est plus remplacé (`UV` et `PATH` vidés). Le reste est une frontière système (`uv`, disque, volume, écriture du fichier, version d'un paquet, CodeCarbon) : gardé.
+- Second avis 2, Nit, low, corrigé : attentes des tests bornées à 10 s.
+- Second avis 3, rejeté : la fiche parle du bilan de « Tout télécharger », qu'un autre travail efface ; celui de « Tout installer » doit rester (point 8, `test_the_outcome_outlives_another_job`).
+- Second avis 4, Nit, low, corrigé : `_mcp_lab_stop` n'agit qu'à l'état `mcp_lab`, donc hors de la file ; il ne restait qu'une course très brève. L'arrêt n'est annoncé que si le jeton de la file est armé. Test ajouté.
+- Second avis 5, rejeté : `guardrails` est à la fois l'extra et l'identifiant de la brique dans `_bricks`.
+- Nit, low, relecteur, corrigé : fermeture pendant un modèle non testée. Test ajouté.
+- Nit, low, relecteur, reporté : pendant un composant (jusqu'à 10 min), l'écran n'a aucun signe d'activité ni durée indicative.
+- Complexité : 0 constat (inventaire relu à chaque étape, pas à chaque pourcentage).
+
+À essayer pour de vrai (`uv` et réseau toujours simulés ici) : les six `uv sync` sur un poste sans extra, extra déjà chargé par Windows, premier tour avec CodeCarbon puis Qwen sans relancer, arrêt et fermeture pendant un gros fichier.
+
+Proposé pour REVIEW.md : « Branche `except` d'un fil de travail : la faire échouer pour de vrai dans un test ; l'état revient et le bilan dit l'échec. »

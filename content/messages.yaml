@@ -459,6 +459,7 @@ session:
     batch_progress: "{index} sur {count} · {progress}"
     batch_nothing: "Rien à télécharger d'un seul geste : les modèles restants ont leur propre bouton."
     batch_noun: "suivant"
+    batch_failed_effect: "Ce modèle reste absent ; ceux qui le suivent sont téléchargés quand même."
     batch_disk_full: "Place insuffisante : {need} Mo à télécharger en tout, {free} Mo libres dans {dest}. Rien n'a été lancé. Libérez de la place, puis cliquez de nouveau sur « Tout télécharger »."
   build:
     no_model: La brique RAG n'a pas de modèle déclaré.
@@ -3005,6 +3006,7 @@ setup:
   checking: "HarnessLab cherche encore les modèles de ce poste : attendez la fin du diagnostic."
   choosing: "Un modèle est en cours de choix : attendez la fin de son chargement."
   failed: "« Tout installer » s'est interrompu."
+  failed_effect: "Ce qui manque encore n'a pas été installé ; le reste de HarnessLab fonctionne."
   chat_noun: "de conversation"
   chat_missing: "Aucun modèle de conversation utilisable sur ce poste : {name} est compris. Vous pouvez aussi en choisir un autre sur cette page."
   chat_unusable: "Aucun modèle de conversation utilisable, bien que le fichier de {name} soit là : choisissez-en un autre sur cette page."
@@ -3031,6 +3033,7 @@ setup:
   model_progress: "Modèle {index} sur {count} · {progress}"
   stop_extra: "Arrêter après ce composant"
   stop_model: "Arrêter"
+  stop_model_note: "« Arrêter » efface le fichier en cours de téléchargement ; ce qui est fini reste."
   stopping: "Arrêt demandé…"
   stopping_after: "Arrêt demandé : {name} se termine, rien d'autre ne partira."
   report:
@@ -3042,5 +3045,7 @@ setup:
     models_failed: "Modèles en échec : {names}. La cause est dans le journal des événements."
     model_skipped: "{name} n'a pas été téléchargé : il lui faut d'abord {extra}."
     stopped: "Arrêté : ce qui est fini reste."
+    stopped_model: "Arrêté : ce qui est fini reste ; un fichier entamé est effacé, il repartira du début."
+    crashed: "L'installation s'est interrompue sur une erreur imprévue : ce qui manque encore n'a pas été installé. La cause est dans le journal des événements."
     restart: "Relancez HarnessLab pour utiliser : {names}."
     nothing: "Rien n'a été installé."

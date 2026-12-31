@@ -48,6 +48,7 @@ class SetupRun:
     results: list[tuple[str, Outcome, str | None]] = field(default_factory=list)
     skipped: list[str] = field(default_factory=list)  # keys of `waiting` still locked
     models_refusal: Message | None = None  # no room for the models, seen after the extras
+    crashed: bool = False  # it ended on an unforeseen error: never told as a success
     dismissed: bool = False  # its outcome was closed by the learner
 
     def progress(self) -> dict[str, Any] | None:
@@ -346,6 +347,7 @@ class SetupQueue:
                 if extra
                 else "setup.stop_model"
             ),
+            "stop_note_text": None if extra else self._t("setup.stop_model_note"),
         }
 
     def _setup_report(self, run: SetupRun, found: Inventory) -> dict[str, Any]:
@@ -381,8 +383,11 @@ class SetupQueue:
         if run.models_refusal is not None:
             text = self._text(run.models_refusal)
             lines.append({"kind": "error", "text": text, "cause_text": None})
+        if run.crashed:
+            line("error", "setup.report.crashed")
         if run.stopped:
-            line("note", "setup.report.stopped")
+            during = "stopped" if batch is None else "stopped_model"
+            line("note", f"setup.report.{during}")
         restart = [extra for extra, outcome, _ in run.results if outcome == "restart_needed"]
         if restart:
             line("note", "setup.report.restart", names=self._setup_names(restart))
@@ -465,7 +470,12 @@ class SetupQueue:
         except extras.InstallStopped:
             return  # HarnessLab closes: no state left to give back
         except Exception as exc:  # noqa: BLE001 - AD-16: a state, never a stuck « download »
-            self._error(Message("setup.failed"), f"{type(exc).__name__}: {exc}")
+            run.crashed = True
+            self._error(
+                Message("setup.failed"),
+                f"{type(exc).__name__}: {exc}",
+                Message("setup.failed_effect"),
+            )
         self._end_setup(run, cancel, before)
 
     def _setup_extras(self, run: SetupRun, cancel: CancelToken) -> None:
@@ -537,8 +547,10 @@ class SetupQueue:
     def _setup_stop_asked(self) -> None:
         """« Arrêter » during an extra: `uv` finishes it, nothing else starts, and it says so."""
         with self._lock:
-            run = self._setup
+            run, cancel = self._setup, self._download_cancel
             if run is None or not run.running or run.stopping:
+                return
+            if cancel is None or not cancel.cancelled:  # what `stop` ended was another job
                 return
             run.stopping = True
             if run.batch is None:

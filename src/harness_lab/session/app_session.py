@@ -9335,6 +9335,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                         noun=Message("session.download.batch_noun"),
                     ),
                     f"{type(exc).__name__}: {exc}",
+                    Message("session.download.batch_failed_effect"),
                 )
 
     def _download_item(

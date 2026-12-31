@@ -454,6 +454,7 @@ session:
     batch_progress: "{index} von {count} · {progress}"
     batch_nothing: "Nichts in einem Schritt herunterzuladen: Die übrigen Modelle haben eine eigene Schaltfläche."
     batch_noun: "nächste"
+    batch_failed_effect: "Dieses Modell fehlt weiterhin; die folgenden werden trotzdem heruntergeladen."
     batch_disk_full: "Nicht genug Platz: insgesamt {need} MB herunterzuladen, {free} MB frei in {dest}. Nichts wurde gestartet. Schaffen Sie Platz und klicken Sie erneut auf „Alle herunterladen“."
   build:
     no_model: Der RAG-Baustein hat kein deklariertes Modell.
@@ -2963,6 +2964,7 @@ setup:
   checking: "HarnessLab sucht noch die Modelle dieses Rechners: Warten Sie das Ende der Diagnose ab."
   choosing: "Ein Modell wird gerade ausgewählt: Warten Sie, bis es geladen ist."
   failed: "„Alles installieren“ wurde unterbrochen."
+  failed_effect: "Was noch fehlt, wurde nicht installiert; der Rest von HarnessLab funktioniert."
   chat_noun: "Chat"
   chat_missing: "Kein nutzbares Chat-Modell auf diesem Rechner: {name} ist enthalten. Sie können auf dieser Seite auch ein anderes wählen."
   chat_unusable: "Kein nutzbares Chat-Modell, obwohl die Datei von {name} vorhanden ist: Wählen Sie auf dieser Seite ein anderes."
@@ -2989,6 +2991,7 @@ setup:
   model_progress: "Modell {index} von {count} · {progress}"
   stop_extra: "Nach dieser Komponente stoppen"
   stop_model: "Stoppen"
+  stop_model_note: "„Stoppen“ löscht die Datei, die gerade heruntergeladen wird; was fertig ist, bleibt erhalten."
   stopping: "Wird gestoppt…"
   stopping_after: "Wird gestoppt: {name} wird noch abgeschlossen, danach startet nichts mehr."
   report:
@@ -3000,5 +3003,7 @@ setup:
     models_failed: "Fehlgeschlagene Modelle: {names}. Die Ursache steht im Ereignisprotokoll."
     model_skipped: "{name} wurde nicht heruntergeladen: Zuerst wird {extra} benötigt."
     stopped: "Gestoppt: Was fertig ist, bleibt erhalten."
+    stopped_model: "Gestoppt: Was fertig ist, bleibt erhalten; eine angefangene Datei wird gelöscht und beginnt wieder von vorn."
+    crashed: "Die Installation wurde durch einen unerwarteten Fehler unterbrochen: Was noch fehlt, wurde nicht installiert. Die Ursache steht im Ereignisprotokoll."
     restart: "Starten Sie HarnessLab neu, um Folgendes zu nutzen: {names}."
     nothing: "Es wurde nichts installiert."

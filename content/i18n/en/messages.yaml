@@ -452,6 +452,7 @@ session:
     batch_progress: "{index} of {count} · {progress}"
     batch_nothing: "Nothing to download in one go: the remaining models have their own button."
     batch_noun: "next"
+    batch_failed_effect: "This model is still missing; the ones after it are downloaded all the same."
     batch_disk_full: "Not enough room: {need} MB to download in all, {free} MB free in {dest}. Nothing was started. Free some space, then click “Download all” again."
   build:
     no_model: The RAG brick has no declared model.
@@ -2960,6 +2961,7 @@ setup:
   checking: "HarnessLab is still looking for the models on this workstation: wait for the diagnostic to end."
   choosing: "A model is being chosen: wait until it has loaded."
   failed: "“Install everything” was interrupted."
+  failed_effect: "What is still missing was not installed; the rest of HarnessLab works."
   chat_noun: "chat"
   chat_missing: "No usable chat model on this workstation: {name} is included. You can also choose another one on this page."
   chat_unusable: "No usable chat model, although the file of {name} is there: choose another one on this page."
@@ -2986,6 +2988,7 @@ setup:
   model_progress: "Model {index} of {count} · {progress}"
   stop_extra: "Stop after this component"
   stop_model: "Stop"
+  stop_model_note: "“Stop” deletes the file being downloaded; what is finished stays."
   stopping: "Stopping…"
   stopping_after: "Stopping: {name} is finishing, nothing else will start."
   report:
@@ -2997,5 +3000,7 @@ setup:
     models_failed: "Models that failed: {names}. The cause is in the event log."
     model_skipped: "{name} was not downloaded: it first needs {extra}."
     stopped: "Stopped: what is finished stays."
+    stopped_model: "Stopped: what is finished stays; a partly downloaded file is deleted and will start again from the beginning."
+    crashed: "The installation was interrupted by an unexpected error: what is still missing was not installed. The cause is in the event log."
     restart: "Restart HarnessLab to use: {names}."
     nothing: "Nothing was installed."

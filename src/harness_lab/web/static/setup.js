@@ -16,6 +16,8 @@ import { setUnavailable } from "/static/reasons.js";
 
 const T = "diagnostic.setup";
 const CHECK_AGAIN_MS = 3000;
+// A link that aims at a card or at a key field (« Ouvrir » of this very window): not covered.
+const aimed = new URLSearchParams(location.search).has("cible") || location.hash.startsWith("#cle=");
 const opener = document.getElementById("setup-open");
 const status = document.getElementById("setup-status");
 
@@ -59,7 +61,7 @@ async function refresh() {
     announce(ended);
     const first = view.arriving; // whichever read answers first: a later one drops the others
     view.arriving = false;
-    if (data.open && first && [null, document.body].includes(document.activeElement)) open();
+    if (data.open && first && !aimed && [null, document.body].includes(document.activeElement)) open();
     // The launch's search ends without a `session_state`: asked again while the screen waits.
     clearTimeout(view.timer);
     if (data.checking && view.dialog) view.timer = setTimeout(refresh, CHECK_AGAIN_MS);
@@ -126,10 +128,11 @@ function open() {
 
 // ---------- the drawing ----------
 
-// One sentence by step, for the screen reader; the percentage stays on the screen. Behind the
+// One sentence by step (and « Arrêt demandé »), for the screen reader; the percentage stays on the screen. Behind the
 // window the page is inert: the window has its own live region, the page `#setup-status`.
 function announce(ended) {
-  const text = view.data.progress?.position_text ?? (ended ? t(`${T}.ended`) : "");
+  const at = view.data.progress;
+  const text = (at?.stopping ? at.stop_text : at?.position_text) ?? (ended ? t(`${T}.ended`) : "");
   if (text && live.textContent !== text) live.textContent = text;
   drawStatus();
 }
@@ -200,7 +203,8 @@ function progressParts(data) {
   drawLine(line);
   const end = button("button-secondary setup-stop", at.stop_text, "stop", stop);
   end.disabled = at.stopping;
-  parts.push(line, node("p", "setup-note", t(`${T}.during`)), end);
+  const notes = [t(`${T}.during`), at.stop_note_text].filter(Boolean).join(" ");
+  parts.push(line, node("p", "setup-note", notes), end);
   return parts;
 }
 

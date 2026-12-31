@@ -210,6 +210,13 @@ def start(hub):
         app.session.close()
 
 
+def _until(condition) -> None:
+    deadline = time.monotonic() + 10
+    while not condition():
+        assert time.monotonic() < deadline, "attendu en vain"
+        time.sleep(0.01)
+
+
 def _on_disk() -> set[str]:
     root = config.models_dir()
     return {p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()}
@@ -458,10 +465,8 @@ def test_a_failed_extra_stops_nothing_and_its_models_are_said(world, hub, start)
 
 
 def test_a_missing_uv_fails_each_extra_and_the_models_follow(world, hub, start, monkeypatch):
-    def absent() -> str:
-        raise FileNotFoundError("uv")
-
-    monkeypatch.setattr("harness_lab.extras.uv_program", absent)
+    monkeypatch.delenv("UV")
+    monkeypatch.setenv("PATH", "")
     app = start()
     app.post("install_all")
     report = app.wait()["report"]
@@ -480,6 +485,20 @@ def test_a_failed_model_is_named_without_its_cause(world, hub, start):
         "Modèles en échec : Modèle temoin. La cause est dans le journal des événements."
     ]
     assert "huggingface" not in json.dumps(report) and report["retry"] is True
+
+
+def test_an_unforeseen_failure_of_a_model_does_not_stop_the_next_ones(world, hub, start):
+    hub.gates[WITNESS] = threading.Event()
+    app = start()
+    app.post("install_all")
+    _until(lambda: WITNESS in hub.asked)
+    app.session.cfg.__dict__["rag_lab_embeddings"] = ([], [])  # its target is unknown now
+    hub.gates[WITNESS].set()
+    report = app.wait()["report"]
+    assert hub.asked == [QWEN, WITNESS, TOXICITY] and app.session.state == "diagnostic"
+    assert _texts(report, "error") == [
+        "Modèles en échec : Modèle lab. La cause est dans le journal des événements."
+    ]
 
 
 def test_blocked_and_waiting_for_a_launch_are_told_apart(world, start):
@@ -658,8 +677,7 @@ def test_stop_during_an_extra_lets_it_end_and_starts_nothing_else(world, hub, st
     world.gates["guardrails"] = threading.Event()
     app = start()
     app.post("install_all")
-    while world.synced != ["compression", "guardrails"]:
-        time.sleep(0.01)
+    _until(lambda: world.synced == ["compression", "guardrails"])
     progress = app.view()["progress"]
     assert progress["position_text"] == "Composant 2 sur 6 : bibliothèques des garde-fous"
     assert progress["stop_text"] == "Arrêter après ce composant" and progress["stopping"] is False
@@ -685,17 +703,67 @@ def test_stop_during_a_model_is_immediate(world, hub, start):
     hub.gates[WITNESS] = threading.Event()
     app = start()
     app.post("install_all")
-    while WITNESS not in hub.asked:
-        time.sleep(0.01)
+    _until(lambda: WITNESS in hub.asked)
     progress = app.view()["progress"]
     assert (progress["phase"], progress["index"], progress["count"]) == ("model", 2, 4)
     assert progress["position_text"] == "Modèle 2 sur 4 : Modèle temoin"
     assert progress["stop_text"] == "Arrêter"
+    assert progress["stop_note_text"].startswith("« Arrêter » efface le fichier en cours")
     app.post("stop")
     hub.gates[WITNESS].set()
     report = app.wait()["report"]
     assert hub.asked == [QWEN, WITNESS] and _on_disk() == {QWEN}
-    assert "Arrêté : ce qui est fini reste." in _texts(report, "note")
+    assert _on_disk() == {QWEN}  # no `.part` left
+    assert (
+        "Arrêté : ce qui est fini reste ; un fichier entamé est effacé, il repartira du début."
+        in _texts(report, "note")
+    )
+    assert app.session.state == "diagnostic"
+
+
+def test_an_unforeseen_error_is_never_told_as_a_success(world, hub, start, monkeypatch):
+    calls = []
+
+    def usage(path):  # the disk is read before the click, then again after the extras
+        calls.append(path)
+        if len(world.calls) == 6:
+            raise RuntimeError("imprévu")
+        return SimpleNamespace(free=10**12)
+
+    monkeypatch.setattr("shutil.disk_usage", usage)
+    app = start()
+    app.post("install_all")
+    app.session._install_thread.join(10)
+    monkeypatch.setattr("shutil.disk_usage", lambda path: SimpleNamespace(free=10**12))
+    report = app.wait()["report"]
+    assert hub.asked == [] and app.session.state == "diagnostic"
+    assert report["failed"] is True and report["retry"] is True
+    [error] = _texts(report, "error")
+    assert error.startswith("L'installation s'est interrompue sur une erreur imprévue")
+
+
+def test_the_end_of_another_job_does_not_say_the_installation_stops(world, start, monkeypatch):
+    """« Arrêter » of a job over meanwhile (`_stop` answers yes, this one's token unarmed)."""
+    world.gates["compression"] = threading.Event()
+    app = start()
+    app.post("install_all")
+    _until(lambda: world.synced == ["compression"])
+    app.session._setup_stop_asked()
+    assert app.view()["progress"]["stopping"] is False
+    world.gates["compression"].set()
+    app.wait()
+    assert world.synced == ALL_EXTRAS
+
+
+def test_closing_during_a_model_leaves_nothing_behind(world, hub, start):
+    hub.gates[WITNESS] = threading.Event()
+    app = start()
+    app.post("install_all")
+    _until(lambda: WITNESS in hub.asked)
+    threading.Timer(0.3, hub.gates[WITNESS].set).start()  # the answer comes during the closing
+    app.session.close()
+    assert not app.session._install_thread.is_alive()
+    assert hub.asked == [QWEN, WITNESS] and _on_disk() == {QWEN}
 
 
 def test_closing_ends_the_whole_queue(world, hub, start):
