@@ -17321,6 +17321,48 @@ def _file_load(route) -> None:  # noqa: ANN001
     route.fulfill(response=response, json=body)
 
 
+def _plain_rows(page: Page, host: str) -> dict[str, list[str]]:
+    """U10: `_table_rows`, its no-break spaces made plain."""
+    return {k: [_plain(c) for c in cells] for k, cells in _table_rows(page, host).items()}
+
+
+def _lab_looks(r: Run, target: str, name: str) -> None:
+    """U10: `target` in both themes, in projection, at 390 px and on a 1366 × 768 screen: never
+    wider than the page, every contrast AA."""
+    page = r.page
+    problems = []
+    for width, height, classes, theme in (
+        (1600, 1000, "", "light"),
+        (1600, 1000, "", "dark"),
+        (1366, 768, "projection", "light"),
+        (1366, 768, "projection", "dark"),
+        (390, 844, "", "light"),
+        (390, 844, "projection", "dark"),
+    ):
+        page.set_viewport_size({"width": width, "height": height})
+        page.emulate_media(color_scheme=theme)
+        page.evaluate(
+            "c => document.documentElement.classList.toggle('projection', c)", bool(classes)
+        )
+        page.locator(target).scroll_into_view_if_needed()
+        time.sleep(0.3)
+        over = page.evaluate(
+            "document.documentElement.scrollWidth - document.documentElement.clientWidth"
+        )
+        faint = _contrast_sweep(r, [target])
+        if over > 0 or faint:
+            problems.append(f"{width} {classes} {theme} : débordement {over} {faint}")
+        r.shot(f"u10-{name}-{width}-{theme}{'-projection' if classes else ''}")
+    page.emulate_media(color_scheme="light")
+    page.evaluate("document.documentElement.classList.remove('projection')")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    r.check(
+        not problems,
+        f"{name} : deux thèmes, projection, 390 px, 1366 × 768, sans débordement, contrastes AA",
+        " · ".join(problems),
+    )
+
+
 def _lab_reasoning_mode(mode: str, why: str) -> Any:
     """`/api/llm_lab` as for a model that reasons in `mode`. One argument only: Playwright
     would pass the request as a second one."""
@@ -17422,7 +17464,6 @@ def _lab_compare(r: Run) -> None:
             x: (
                 page.locator(f"#twice-{x} .twice-thought").text_content(),
                 page.locator(f"#twice-{x} .twice-answer").text_content(),
-                _plain(page.inner_text(f"#twice-{x} .twice-figures")),
                 page.inner_text(f"#twice-{x} .twice-sampling"),
             )
             for x in ("a", "b")
@@ -17435,15 +17476,28 @@ def _lab_compare(r: Run) -> None:
             and "Je réfléchis." in b[0]
             and "Réponse du faux llama-server" in a[1]
             and "Réponse du faux llama-server" in b[1]
-            and "Réflexion : aucune reçue" in a[2]
-            and "Durée" in a[2]
             and b[1].startswith("Réponse")  # no blank lines left above it
-            and "fragments" in b[2]  # a served model counts the stream's pieces
-            and a[3] == b[3],
+            and a[2] == b[2],
             "raisonnement : à gauche aucune réflexion, à droite la réflexion puis la réponse,"
-            " tokens, durée, mêmes réglages",
+            " mêmes réglages",
             str(columns),
         )
+        rows = _plain_rows(page, "#twice-footprint")
+        heads = rows.get("head")
+        r.check(
+            heads == ["Sans réflexion", "Avec réflexion"]
+            and list(rows)[:5] == ["head", "reasoning_tokens", "answer_tokens", "duration", "cost"]
+            and rows["reasoning_tokens"][0] == "aucune reçue"
+            and "fragment" in rows["reasoning_tokens"][1]  # a served model: the stream's pieces
+            and all("fragment" in c for c in rows["answer_tokens"])
+            and all(c.endswith(" s") for c in rows["duration"])
+            and rows["cost"] == ["0 $ d'API"] * 2
+            and all(c == "non mesuré" or "Wh" in c for c in rows["energy"]),
+            "raisonnement : un tableau commun sous les colonnes, tokens, durée, coût local et"
+            " empreinte, sans puis avec",
+            str(rows),
+        )
+        _lab_looks(r, "#twice-body", "raisonnement")
         r.check(
             "<b>gras</b>" in page.inner_text("#twice-question")
             and page.locator("#twice-question b").count() == 0,
@@ -17485,13 +17539,32 @@ def _lab_compare(r: Run) -> None:
     page.click("#twice-stop-button")
     expect(page.locator("#twice-status")).to_have_text("Comparaison arrêtée.", timeout=30_000)
     state_b = page.inner_text("#twice-b .twice-state")
+    rows = _plain_rows(page, "#twice-footprint")
     r.check(
         len(r.ev.since(seq, "llm_generation_started")) == 1
         and state_b == "La seconde réponse n'a pas eu lieu."
-        and page.inner_text("#twice-b .twice-figures") == ""
+        and rows.pop("head", None)
+        == ["Sans réflexion (interrompue)", "Avec réflexion (n'a pas eu lieu)"]
+        and "fragment" in rows["answer_tokens"][0]
+        and rows["cost"][0] == "0 $ d'API"
+        and {cells[1] for cells in rows.values()} == {"non mesuré"}
         and button.get_attribute("aria-disabled") is None,
-        "raisonnement : arrêt entre les deux, la première reste, la seconde n'a pas eu lieu",
-        state_b,
+        "raisonnement : arrêt entre les deux, la première garde ses chiffres, la seconde n'a pas"
+        " eu lieu",
+        f"{state_b} · {rows}",
+    )
+    # Part B stopped on the way: the figures known stay, said to be an interrupted answer's.
+    page.fill("#reading-prompt", "Raconte " + "très longuement " * 60)
+    seq = r.ev.mark()
+    page.click("#generate-button")
+    r.ev.wait("llm_token", seq, timeout=20)
+    page.click("#reading-stop-button")
+    expect(page.locator("#generate-status")).to_contain_text("arrêtée", timeout=30_000)
+    rows = _plain_rows(page, "#reading-measures")
+    r.check(
+        rows.get("head") == ["Réponse interrompue"] and rows["cost"] == ["0 $ d'API"],
+        "lecture : une réponse arrêtée garde ses chiffres, dits « Réponse interrompue »",
+        str(rows),
     )
     clause = "le gabarit n'a pas de variable de raisonnement"
     for mode, reason, why in (
@@ -17546,32 +17619,51 @@ def _lab_around(r: Run) -> None:
         expect(blocks).to_have_count(4, timeout=5000)
         wide = [blocks.nth(i).bounding_box() for i in range(4)]
         times = [_plain(t) for t in page.locator(".load-block-time").all_inner_texts()]
-        together = _plain(page.inner_text("#loading-together"))
+        brace = page.locator("#loading-blocks .load-brace")
+        said = _plain(brace.inner_text())
+        held = page.locator(".load-group-blocks .load-block")
+        top, bottom = held.first.bounding_box(), held.last.bounding_box()
+        side = brace.bounding_box()
+        spans = (
+            abs(side["y"] - top["y"]) < 1
+            and abs(side["y"] + side["height"] - bottom["y"] - bottom["height"]) < 1
+            and side["x"] >= top["x"] + top["width"]
+        )
         r.check(
             all(
-                a["x"] < b["x"] and abs(a["y"] - b["y"]) < 1
+                a["y"] + a["height"] <= b["y"] and abs(a["x"] - b["x"]) < 1
                 for a, b in zip(wide, wide[1:], strict=False)
             )
             and page.locator("#loading-blocks .load-block-arrow[aria-hidden=true]").count() == 3
-            and times == ["durée commune"] * 3 + ["en tout : 1,3 s"]
-            and "1,2 s" in together
+            and held.count() == 3
+            and spans
+            and said == "Mesurées ensemble : 1,2 s"
+            and times == ["en tout : 1,3 s"]
+            and _plain(page.inner_text("#loading-blocks")).count("1,2 s") == 1
+            and page.locator("#loading-blocks .load-duration .ico").count() == 2
+            and "1,2" not in page.inner_text("#loading-together")
             and page.locator("#loading-detail").get_attribute("open") is None,
-            "chargement d'un fichier : quatre blocs de gauche à droite, trois flèches, durées"
-            " mesurées seulement",
-            f"{times} · {together}",
+            "chargement d'un fichier : quatre blocs de haut en bas, une accolade sur les trois"
+            " mesurés ensemble, la durée dite une fois, avec son horloge",
+            f"{times} · {said} · {spans}",
         )
+        _lab_looks(r, "#sec-loading", "chargement")
         page.set_viewport_size({"width": 390, "height": 844})
         time.sleep(0.3)
         tall = [blocks.nth(i).bounding_box() for i in range(4)]
+        label = brace.bounding_box()  # above the three, one line or two, never a cut word
+        above = label["y"] + label["height"] <= tall[0]["y"] + 1 and label["width"] > 200
         over = page.evaluate(
             "document.documentElement.scrollWidth - document.documentElement.clientWidth"
         )
         page.set_viewport_size({"width": 1600, "height": 1000})
         r.check(
             all(a["y"] + a["height"] <= b["y"] for a, b in zip(tall, tall[1:], strict=False))
-            and over <= 0,
-            "à 390 px les blocs vont de haut en bas, sans débordement",
-            f"débordement {over}",
+            and over <= 0
+            and above,
+            "à 390 px les blocs restent de haut en bas, la phrase de l'accolade au-dessus, sans"
+            " débordement",
+            f"débordement {over} · {label}",
         )
     finally:
         page.unroute("**/api/llm_lab")
@@ -18568,11 +18660,11 @@ def _llm_screen(r: Run) -> None:
     )
     _lab_tab(page, "around")
     first = page.inner_text("#reading-first-token")
-    rate = page.inner_text("#generation-rate")
+    rate = _plain_rows(page, "#reading-measures").get("output_rate", [""])[0]
     r.check(
         ended["payload"]["status"] == "completed"
         and first.startswith("Premier token après")
-        and rate.startswith("Débit de sortie"),
+        and rate.endswith("tokens/s"),
         "temps jusqu'au premier token puis débit affichés",
         f"{first} · {rate}",
     )
@@ -18588,6 +18680,7 @@ def _llm_screen(r: Run) -> None:
         answer[:80],
     )
     _generation_extras(r, ended["payload"], "longuement", "llama-server")
+    _lab_looks(r, "#reading-measures", "lecture")
     _lab_tab(page, "inside")
     _lab_questions_and_window(r)
     light = _contrast_sweep(r, ["main"])
@@ -18612,6 +18705,8 @@ def _llm_screen(r: Run) -> None:
         f"{bubbles} → {page.locator('#chat .bubble').count()}",
     )
 
+    _lab_u10_languages(r)
+
     # (7) Back to the fake cloud A: no memory on this workstation.
     _pick_model(r, A_LABEL)
     _goto_lab(r)
@@ -18627,6 +18722,102 @@ def _llm_screen(r: Run) -> None:
 
 
 _LAB_SAMPLING = {"temperature": 0.2, "top_k": 5, "top_p": 0.9, "min_p": 0.05}
+
+
+# The words of a block drawn on two lines or more: cut in the middle.
+_CUT_WORDS_JS = """host => {
+  const cut = [];
+  const walk = document.createTreeWalker(document.querySelector(host), NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) {
+    for (const m of walk.currentNode.data.matchAll(/[\\p{L}\\p{N}]+/gu)) {
+      const range = document.createRange();
+      range.setStart(walk.currentNode, m.index);
+      range.setEnd(walk.currentNode, m.index + m[0].length);
+      if (new Set([...range.getClientRects()].map(x => Math.round(x.top))).size > 1) cut.push(m[0]);
+    }
+  }
+  return cut;
+}"""
+
+
+def _lab_words_whole(r: Run, lang: str, host: str) -> None:
+    """U10: at 390 px in projection, no word of the table under `host` is cut."""
+    page = r.page
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.evaluate("document.documentElement.classList.add('projection')")
+    time.sleep(0.3)
+    cut = page.evaluate(_CUT_WORDS_JS, host)
+    past = _table_cut(page, host)
+    page.evaluate("document.documentElement.classList.remove('projection')")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    said = f"{lang}, 390 px, projection : {host}, aucun mot coupé"
+    r.check(not cut and past == 0, said, f"{cut} · {past} px")
+
+
+def _lab_vectors_whole(r: Run, lang: str) -> None:
+    """U8: the vector's table (TRANSFORMATION, steps 2 and 3) shows its six numbers whole in
+    projection, at 1600 and 1366 px."""
+    page = r.page
+    _lab_tab(page, "inside")
+    page.wait_for_selector("#transfo-stage:not([hidden])")
+    page.evaluate("document.documentElement.classList.add('projection')")
+    seen = []
+    for width, height in ((1600, 900), (1366, 768)):
+        page.set_viewport_size({"width": width, "height": height})
+        for number in (2, 3):
+            page.locator("#transfo-walk button").nth(number - 1).click()
+            sheet = page.locator("#transfo-view .llm-transfo-sheet").first
+            expect(sheet).to_be_visible()
+            seen.append(sheet.evaluate("n => n.scrollWidth - n.clientWidth"))
+    page.evaluate("document.documentElement.classList.remove('projection')")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    said = f"{lang}, projection : le tableau du vecteur entier (pas 2 et 3, 1600 et 1366 px)"
+    r.check(max(seen) <= 0, said, str(seen))
+
+
+def _lab_u10_languages(r: Run) -> None:
+    """U10 in `en` and `de`: the brace, the reading's table and the common table of part C, in
+    the language, whole at 390 px and in projection. Always ends in French."""
+    page = r.page
+    expected = {
+        "en": ("Measured together: 1.2 s", "Read speed", ["Without thinking", "With thinking"]),
+        "de": (
+            "Zusammen gemessen: 1,2 s",
+            "Lesegeschwindigkeit",
+            ["Ohne Nachdenken", "Mit Nachdenken"],
+        ),
+    }
+    try:
+        for lang, (brace, speed, heads) in expected.items():
+            r.goto_app()  # `_switch_language` waits on the workshop's page, not on /llm
+            _switch_language(r, lang)
+            page.route("**/api/llm_lab", _file_load)
+            try:
+                page.goto(f"{r.stack.app_url}/llm")
+                expect(page.locator("body[data-lab-ready]")).to_be_attached(timeout=10_000)
+                _lab_tab(page, "around")
+                said = _plain(page.inner_text("#loading-blocks .load-brace"))
+                r.check(said == brace, f"{lang} : l'accolade du chargement", said)
+                _lab_looks(r, "#sec-loading", f"chargement-{lang}")
+            finally:
+                page.unroute("**/api/llm_lab")
+            page.click("#generate-button")
+            expect(page.locator("#reading-measures")).to_be_visible(timeout=30_000)
+            table = page.inner_text("#reading-measures")
+            r.check(speed in table, f"{lang} : le tableau de la lecture", table[:120])
+            _lab_looks(r, "#reading-measures", f"lecture-{lang}")
+            page.click("#twice-button")
+            expect(page.locator("#twice-footprint")).to_be_visible(timeout=30_000)
+            rows = _plain_rows(page, "#twice-footprint")
+            said = f"{lang} : le tableau commun du raisonnement"
+            r.check(rows.get("head") == heads, said, str(rows))
+            _lab_looks(r, "#twice-footprint", f"raisonnement-{lang}")
+            _lab_words_whole(r, lang, "#twice-footprint")
+            _lab_words_whole(r, lang, "#reading-measures")
+            _lab_vectors_whole(r, lang)
+    finally:
+        r.goto_app()
+        _switch_language(r, "fr")
 
 
 def _candidates_unavailable(r: Run, name: str, where: str) -> None:
@@ -19360,8 +19551,11 @@ def _generation_extras(r: Run, payload: dict[str, Any], sent: str, label: str) -
         f"{label} : prompt envoyé et légende des couleurs en partie B",
         f"{rendered[:80]!r} · {legend[:80]!r}",
     )
-    impact = page.locator("#generation-impact")
-    text = impact.inner_text() if impact.is_visible() else ""
+    measures = page.locator("#reading-measures")
+    rows = _plain_rows(page, "#reading-measures")
+    cells = {kind: values[0] for kind, values in rows.items()}
+    text = measures.inner_text() if measures.is_visible() else ""
+    local = payload.get("hosting") == "local"
     priced = payload.get("cost_in_usd") is not None
     # Story 17.2: a cloud entry with no `pricing` (the fake cloud A, Gemma) says « 0 $, offre
     # gratuite » instead of nothing.
@@ -19370,15 +19564,20 @@ def _generation_extras(r: Run, payload: dict[str, Any], sent: str, label: str) -
     carbon = payload.get("gco2e_min") is not None
     # U5: no measure is said, with its reason, instead of nothing.
     said = bool(payload.get("impact_note_text"))
+    money = cells.get("cost", "")
     r.check(
-        impact.is_visible() == (priced or free or energy or said)
-        and ("non mesuré" in text) == (said and not energy)
-        and ("Coût" in text) == (priced or free)
-        and ("offre gratuite" in text) == free
-        and ("Wh" in text) == energy
-        and ("g CO₂e" in text) == carbon,
-        f"{label} : coût et empreinte à côté du débit, tels que l'événement les porte",
-        f"{text!r} · coût {priced} · gratuit {free} · énergie {energy} · CO₂e {carbon}",
+        measures.is_visible()
+        and list(cells)[:4] == ["read_rate", "output_rate", "duration", "cost"]
+        and measures.locator("tbody th .ico").count() == len(cells)
+        and ("offre gratuite" in money) == free
+        and (money == "0 $ d'API") == (local and not priced)
+        and (not priced or "$" in money)
+        and ("Wh" in cells["energy"]) == energy
+        and (cells["energy"] == "non mesuré") == (not energy)
+        and ("g CO₂e" in cells["carbon"]) == carbon
+        and (not said or energy or _plain(payload["impact_note_text"]) in _plain(text)),
+        f"{label} : débit, coût et empreinte dans le tableau, tels que l'événement les porte",
+        f"{cells} · coût {priced} · gratuit {free} · énergie {energy} · CO₂e {carbon}",
     )
 
 
