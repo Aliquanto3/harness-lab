@@ -3007,4 +3007,9 @@ evaluation:
       fixed: "corrigé"
       unchanged: "inchangé"
       not_run: "non lancé"
+    tries: "Essais lancés : {ran} sur {k} ; réussis : {passed}"
+    uneven: "à confirmer : essais inégaux ou incomplets"
+    uneven_note:
+      one: "{count} cas n'a pas le même nombre d'essais avant et après, ou a été interrompu : son effet n'est qu'une indication."
+      other: "{count} cas n'ont pas le même nombre d'essais avant et après, ou ont été interrompus : leur effet n'est qu'une indication."
     caution: "Un cas peut changer de résultat sans que votre changement y soit pour rien. Avant de conclure, relancez trois fois un cas corrigé ou régressé."

@@ -51,3 +51,17 @@ Story : section `U7` de `SPEC.md`, maquette `maquette-u7-evaluation.html`.
 - E2E, 261 vérifications, 0 échec : `agent_eval evaluation_page themes mcp_lab ponts_ateliers bar_footprint model_menu clavier_lecteur`. Avant la fusion de U2 et U3, sans échec : `h5 linked_view agent_case barre_du_bas`.
 - « Écart » à l'écran : le faux modèle joue trois fois la même chose, la réponse du serveur est donc modifiée par le test ; l'alignement est vérifié par `test_agent_eval_side_by_side.py`.
 - Aucun essai avec un vrai modèle.
+
+## Revue
+
+### Passe 1 (2026-12-31, SHA revu 12d66174, CI verte)
+
+- **Important**, medium, second avis 1 : l'eau d'un essai ou du total, connue pour une partie des appels seulement, s'affichait comme complète. Corrigé : `measure` donne `calls` et `water_measured`, le tableau écrit « (partiel) ». Test : `test_a_water_known_for_some_calls_only_is_counted_as_partial`.
+- **Important**, medium, second avis 4 : un cas interrompu (1 essai sur 3) ou joué 1 fois contre 3 se comparait sans que l'écran le dise. Corrigé : `CompareRow` donne `a_tries`, `b_tries`, `uneven` ; la page écrit les essais lancés et réussis de chaque côté, « à confirmer » sur la ligne et un avertissement sous le résultat. Classement, pass@k et pass^k inchangés. Tests : `test_compare_runs_says_when_the_tries_are_uneven`, E2E `agent_eval`.
+- **Important**, low, relecteur : `GET /state` en échec à l'ouverture, les lancements restaient actifs sans l'avertissement sur la conversation vidée ; `GET /cases` en échec, la page restait sur « Chargement des cas… » et perdait le cas de l'adresse. Corrigé. Test : E2E `evaluation_page` (« serveur muet à l'ouverture »).
+- **Nit**, low, second avis 2 : pas d'anneau sur la zone de détail ni sur la comparaison quand elles reçoivent le focus. Corrigé (`:focus-visible`), sans test dédié.
+- **Nit**, low, second avis 3 : zone `role=status` recréée à chaque essai. Corrigé : l'avancement passe par `#ev-live`, permanent. Test : E2E `agent_eval`.
+- **Nit**, low, relecteur : DESIGN.md et EXPERIENCE.md disaient encore « cinq » ou « six pages » et l'ancienne liste d'onglets ; quatre tests qui parcourent les pages oubliaient `evaluation`. Corrigé.
+- Vérifié sans défaut : `absent` n'a plus de lecteur et les exécutions ne vivent qu'en mémoire (aucune sur le disque) ; restauration après arrêt et erreur côté serveur, indépendante de la page ; second lancement refusé (409) ; barre de 360 à 1700 px en trois langues ; aucun texte écrit comme HTML.
+- Complexité : 0 constat (20 exécutions gardées au plus, alignement borné par le plafond d'appels).
+- Proposé pour REVIEW.md : « Une somme ou une comparaison affichée dit ce qui lui manque : appels sans mesure (« partiel »), essais non lancés ou en nombre différent. »

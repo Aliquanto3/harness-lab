@@ -820,7 +820,7 @@ haut) :
   cours qui rend les lancements inertes, tous les cas (« Réussi », « Échoué », « Non lancé » pour la
   fenêtre : la séance passe à 8 192, le cas Talvane demande 4 096), le badge « Cas : … » du Harnais,
   3 essais côte à côte (« Écart », règles, coût et empreinte, pass@3 et pass^3 repliés, journal),
-  deux exécutions comparées après un changement de prompt système puis un rejeu témoin, « Arrêter »
+  1 essai comparé à 3 (« à confirmer »), deux exécutions comparées après un changement de prompt système puis un rejeu témoin, « Arrêter »
   pendant le cas de séance (« [lent] »), la configuration rétablie, « Effacer mes cas » ; capture
   `evaluation-essais.jpg`. Finit en français, à 4 096, prompt par défaut.
 - `evaluation_page` (U7) : la barre du haut à sept onglets, « Dépense » et les refus affichés, en

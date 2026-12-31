@@ -280,6 +280,20 @@ def test_a_measure_never_invents_a_figure():
     assert (mixed["hosting"], mixed["mixed"], mixed["cost_in_usd"]) == (None, True, 0.01)
 
 
+def test_a_water_known_for_some_calls_only_is_counted_as_partial():
+    power = {"energy_wh_min": 0.2, "energy_wh_max": 0.4, "gco2e_min": 0.1, "gco2e_max": 0.2}
+    cloud = power | {"hosting": "network"}
+    wet = cloud | {"water_l_min": 0.001, "water_l_max": 0.002}
+    found = measure(calls(wet, cloud))
+    assert (found["calls"], found["water_measured"], found["unmeasured_calls"]) == (2, 1, 0)
+    assert (found["water_l_min"], found["water_l_max"]) == (0.001, 0.002)
+    # A cloud main call and a local sub-agent: the local call has no water figure.
+    mixed = measure(calls(wet, power))
+    assert (mixed["calls"], mixed["water_measured"]) == (2, 1)
+    whole = measure(calls(wet, wet))
+    assert (whole["calls"], whole["water_measured"]) == (2, 2)
+
+
 def test_the_total_is_every_try_even_one_stopped_midway():
     j = Try()
     j.start()

@@ -305,6 +305,9 @@ def test_compare_two_runs(make):
             "b": "failed",
             "change": "regressed",
             "absent_from": None,
+            "a_tries": {"k": 1, "ran": 1, "passed": 1},
+            "b_tries": {"k": 1, "ran": 1, "passed": 0},
+            "uneven": False,
         }
     ]
     unknown = client.get(f"{API}/compare", params={"a": first, "b": "r999999"})

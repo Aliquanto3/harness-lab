@@ -115,6 +115,14 @@ class TrialTrace(BaseModel):
     model_calls: int
 
 
+class CompareTries(BaseModel):
+    """U7: how many tries stand behind a case's status in a compared run."""
+
+    k: int
+    ran: int
+    passed: int
+
+
 class CompareRow(BaseModel):
     case_id: str
     title_text: str
@@ -122,6 +130,11 @@ class CompareRow(BaseModel):
     b: RunStatus | None
     change: Change
     absent_from: Literal["a", "b"] | None = None
+    a_tries: CompareTries | None = None  # `None`: no try run
+    b_tries: CompareTries | None = None
+    # Run on both sides, but not as many tries, or a case stopped before its last one: the
+    # change is only a hint, and the page says so.
+    uneven: bool = False
 
 
 class Comparison(BaseModel):
@@ -263,9 +276,16 @@ def _played(status: str | None) -> str | None:
     return status if status in ("passed", "failed") else None
 
 
+def _tries(result: CaseResult | None) -> CompareTries | None:
+    if result is None or not result.ran:
+        return None
+    return CompareTries(k=result.k, ran=result.ran, passed=result.successes)
+
+
 def compare_runs(a: Run, b: Run) -> Comparison:
     """A and B case by case: A's cases in their order, then B's absent from A. A case `not_run`
-    or absent on one side at least compares nothing: `not_run`, with the side when only one."""
+    or absent on one side at least compares nothing: `not_run`, with the side when only one.
+    `uneven` flags the cases whose tries differ in number or were not all run."""
     in_a = {c.case_id: c for c in a.cases}
     in_b = {c.case_id: c for c in b.cases}
     rows = []
@@ -285,6 +305,9 @@ def compare_runs(a: Run, b: Run) -> Comparison:
             change = "unchanged"
         else:
             change = "regressed" if pa == "passed" else "fixed"
+        ta, tb = _tries(ca), _tries(cb)
+        uneven = change != "not_run" and ta is not None and tb is not None
+        uneven = uneven and not (ta.ran == ta.k == tb.ran == tb.k)  # type: ignore[union-attr]
         rows.append(
             CompareRow(
                 case_id=case_id,
@@ -293,6 +316,9 @@ def compare_runs(a: Run, b: Run) -> Comparison:
                 b=sb if sb in ("passed", "failed", "not_run") else None,
                 change=change,
                 absent_from=absent_from,
+                a_tries=ta,
+                b_tries=tb,
+                uneven=uneven,
             )
         )
     differs: list[Literal["model", "system_prompt"]] = []

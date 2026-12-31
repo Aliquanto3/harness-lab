@@ -102,11 +102,17 @@ function result(comparison, before, after) {
     const name = el("th", "", line.title_text);
     name.scope = "row";
     row.append(name);
-    for (const status of [line.a, line.b]) row.insertCell().append(statusMark(status ?? "not_run"));
+    for (const [status, tries] of [[line.a, line.a_tries], [line.b, line.b_tries]]) {
+      const cell = row.insertCell();
+      cell.append(statusMark(status ?? "not_run"));
+      if (tries && (line.uneven || tries.k > 1)) cell.append(el("small", "", te("compare.tries", tries)));
+    }
     const effect = el("span", EFFECTS[line.change] ? "ev-effect" : "ev-soft");
     if (EFFECTS[line.change]) effect.append(icon(EFFECTS[line.change]));
     effect.append(te(`compare.change.${line.change}`));
-    row.insertCell().append(effect);
+    const last = row.insertCell();
+    last.append(effect);
+    if (line.uneven) last.append(el("small", "", te("compare.uneven")));
   }
   const scroller = el("div", "ev-tries");
   scroller.tabIndex = 0;
@@ -114,8 +120,10 @@ function result(comparison, before, after) {
   scroller.setAttribute("role", "region");
   scroller.setAttribute("aria-label", te("compare.title"));
   scroller.append(table);
+  const uneven = comparison.rows.filter((line) => line.uneven).length;
   return [
     el("p", "ev-big", headline(comparison.rows)),
+    ...(uneven ? [el("p", "ev-note", te("compare.uneven_note", { count: uneven }))] : []),
     el("p", "", whatChanged(comparison)),
     scroller,
     el("p", "ev-soft", te("compare.caution")),

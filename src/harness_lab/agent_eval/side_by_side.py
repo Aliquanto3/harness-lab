@@ -282,7 +282,8 @@ def _step_rows(tries: list[list[_Step] | None]) -> list[StepRow]:
 def measure(envelopes: Iterable[Envelope]) -> dict[str, Any] | None:
     """The sums of the model calls of `envelopes` (the sub-agent's included), as
     `footprint-table.js` reads a measure. `None` without a call. A cost missing for one call
-    leaves the whole cost out rather than too low; the calls without a footprint are counted."""
+    leaves the whole cost out rather than too low; the calls without a footprint, and those
+    without a water figure (a local call never has one), are counted: the sum is then partial."""
     calls = [e.payload for e in envelopes if e.kind == "model_call_ended"]
     if not calls:
         return None
@@ -317,6 +318,8 @@ def measure(envelopes: Iterable[Envelope]) -> dict[str, Any] | None:
             values = [p.get(f"{name}_{bound}", p[f"{name}_min"]) for p in known]
             out[f"{name}_{bound}"] = sum(values) if values else None
     out["unmeasured_calls"] = len(calls) - len(measured)
+    out["calls"] = len(calls)
+    out["water_measured"] = sum(1 for p in measured if p.get("water_l_min") is not None)
     return out
 
 

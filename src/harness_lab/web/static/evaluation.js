@@ -53,7 +53,9 @@ const finishedRuns = () => (view.state?.runs ?? []).filter((run) => run.status !
 /** Why nothing can be launched now, or null. */
 function busyText() {
   if (view.starting || running()) return te("busy");
-  return view.state?.busy_text ?? null;
+  // The warning (« vide la conversation ») is drawn with the state: no launch before it.
+  if (!view.state) return te(view.noAnswer ? "no_answer" : "loading");
+  return view.state.busy_text ?? null;
 }
 
 /** The case's result shown: the running run's if it plays the case, else the last run's. */
@@ -96,7 +98,7 @@ async function readCases() {
   const listing = await getJson(`${API}/cases`);
   if (listing.ok) view.cases = listing.body;
   view.noAnswer = !listing.ok;
-  if (!caseOf(view.caseId)) view.caseId = allCases()[0]?.id ?? null;
+  if (listing.ok && !caseOf(view.caseId)) view.caseId = allCases()[0]?.id ?? null;
 }
 
 /** One `GET /state`; the next one a second after its answer while something runs. */
@@ -110,6 +112,7 @@ async function poll() {
   const answer = await getJson(`${API}/state`);
   view.noAnswer = !answer.ok;
   if (answer.ok) {
+    if (!view.cases) await readCases(); // the first read failed
     await applyState(answer.body);
     await readShown();
   }
@@ -395,8 +398,9 @@ function progress() {
       ? te("progress.suite", { index: String(at[0]), total: String(at[1]), title })
       : te("progress.trials", { trial: String(at[0]), k: String(at[1]), title });
   }
+  // Said by the page's own live region: one created with its text is not read reliably.
+  if ($("ev-live").textContent !== text) $("ev-live").textContent = text;
   const said = el("span", "", text);
-  said.setAttribute("role", "status");
   const bar = el("span", "ev-bar");
   bar.setAttribute("aria-hidden", "true");
   const fill = el("span");

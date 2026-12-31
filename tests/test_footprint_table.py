@@ -34,7 +34,7 @@ from harness_lab.web.app import STATIC_DIR
 needs_node = pytest.mark.skipif(
     not shutil.which("node") and not os.environ.get("CI"), reason="node indisponible sur ce poste"
 )
-PAGES = ("index", "llm", "rag", "mcp", "security", "diagnostic")
+PAGES = ("index", "llm", "rag", "mcp", "security", "evaluation", "diagnostic")
 CLOUD = Impact("ecologits", None, 1.0, 3.0, 0.2, 0.6, 0.001, 0.002)
 LOCAL = Impact("codecarbon", None, 0.5, 0.5, 0.02, 0.02)
 MISSING = Impact("codecarbon", greenops.missing_fr())

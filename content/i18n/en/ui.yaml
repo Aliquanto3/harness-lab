@@ -2981,4 +2981,9 @@ evaluation:
       fixed: "fixed"
       unchanged: "unchanged"
       not_run: "not run"
+    tries: "Tries run: {ran} of {k}; passed: {passed}"
+    uneven: "to confirm: uneven or incomplete tries"
+    uneven_note:
+      one: "{count} case does not have the same number of tries before and after, or was interrupted: its effect is only a hint."
+      other: "{count} cases do not have the same number of tries before and after, or were interrupted: their effect is only a hint."
     caution: "A case may change its result without your change having anything to do with it. Before you conclude, run a fixed or regressed case three times."

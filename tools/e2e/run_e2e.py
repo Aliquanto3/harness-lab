@@ -31240,7 +31240,7 @@ def s_agent_eval(r: Run) -> None:
         progress = page.locator(".ev-progress")
         expect(progress).to_contain_text(re.compile(r"Cas \d sur 9"), timeout=10000)
         r.check(
-            progress.locator("[role=status]").count() == 1
+            re.match(r"Cas \d sur 9 : ", page.locator("#ev-live[role=status]").inner_text())
             and run_all.get_attribute("aria-disabled") == "true"
             and current_step.get_attribute("data-step") == "2",
             "en cours : « Cas n sur 9 », « Arrêter », les lancements inertes, étape 2",
@@ -31372,6 +31372,22 @@ def s_agent_eval(r: Run) -> None:
             r.shot("evaluation-ecart")
         finally:
             page.unroute("**/side_by_side?*", departing)
+        # 4c. One try before, three after: the comparison says that it is only a hint.
+        page.locator(".ev-steps [data-step='3']").click()
+        row = page.locator(f"#ev-compare tr[data-case-id='{case_id}']")
+        expect(row).to_be_visible(timeout=10000)
+        said = _flat(row.inner_text())
+        r.check(
+            "Essais lancés : 1 sur 1 ; réussis : 0" in said
+            and "Essais lancés : 3 sur 3 ; réussis : 0" in said
+            and "à confirmer : essais inégaux ou incomplets" in said
+            and "1 cas n'a pas le même nombre d'essais"
+            in page.locator("#ev-compare .ev-note").inner_text(),
+            "1 essai contre 3 : la comparaison dit que l'effet n'est qu'une indication",
+            said,
+        )
+        r.shot("evaluation-essais-inegaux")
+        page.locator(".ev-steps [data-step='1']").click()
         # 5. The system prompt changed from the page's own link, every case again, compared.
         page.locator("#ev-settings a[href='/?open=model']").click()
         expect(page.locator("#model-picker")).to_have_attribute(
@@ -31572,6 +31588,24 @@ def s_evaluation_page(r: Run) -> None:
             page.set_viewport_size({"width": 1600, "height": 900})
         r.goto_app()
         _switch_language(r, "fr")
+        # The first reads fail: no launch without its warning, then the page recovers by itself.
+        run_all = page.locator("[data-focus-key='run-all']")
+        page.route("**/api/agent_eval/state", lambda route: route.abort())
+        page.goto(f"{r.stack.app_url}/evaluation?case=code_talvane_apres_compaction")
+        expect(run_all).to_be_visible(timeout=10000)
+        blind = run_all.get_attribute("aria-disabled"), page.locator("#ev-launch-note").count()
+        page.unroute("**/api/agent_eval/state")
+        expect(run_all).not_to_have_attribute("aria-disabled", "true", timeout=10000)
+        page.route("**/api/agent_eval/cases", lambda route: route.abort(), times=1)
+        page.goto(f"{r.stack.app_url}/evaluation?case=code_talvane_apres_compaction")
+        chosen = _eval_case(r, "code_talvane_apres_compaction")
+        expect(chosen).to_have_attribute("aria-current", "true", timeout=10000)
+        r.check(
+            blind == ("true", 0) and page.locator("#ev-launch-note").is_visible(),
+            "serveur muet à l'ouverture : aucun lancement sans l'avertissement, puis la page se "
+            "remet seule, le cas de l'adresse gardé",
+            str(blind),
+        )
         _goto_evaluation(r)
         page.evaluate("() => document.documentElement.setAttribute('data-theme', 'dark')")
         r.shot("evaluation-sombre")

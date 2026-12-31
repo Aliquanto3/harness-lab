@@ -177,6 +177,27 @@ def test_compare_runs_not_run_on_both_sides_compares_nothing():
 
 
 @pytest.mark.parametrize(
+    ("before", "after", "change", "uneven"),
+    [
+        (("passed",), ("failed",), "regressed", False),
+        (("passed",) * 3, ("failed", "failed", "passed"), "regressed", False),
+        (("failed",), ("passed",) * 3, "fixed", True),  # 1 try against 3
+        (("failed",) * 3, ("passed", "not_run", "not_run"), "fixed", True),  # stopped
+        (("passed", "not_run", "not_run"),) * 2 + ("unchanged", True),  # stopped twice
+        (("passed",), ("passed", "not_run", "not_run"), "unchanged", True),
+        (("not_run",) * 3, ("passed",), "not_run", False),  # nothing compared
+    ],
+)
+def test_compare_runs_says_when_the_tries_are_uneven(before, after, change, uneven):
+    a, b = make_run("r1", {}), make_run("r2", {})
+    a.cases, b.cases = [result(*before, k=len(before))], [result(*after, k=len(after))]
+    (row,) = runs.compare_runs(a, b).rows
+    assert (row.change, row.uneven) == (change, uneven)
+    tries = row.b_tries
+    assert (tries.k, tries.ran) == (len(after), len(after) - after.count("not_run"))
+
+
+@pytest.mark.parametrize(
     ("model", "prompt", "differs"),
     [
         ("m", "P", []),

@@ -2981,4 +2981,9 @@ evaluation:
       fixed: "behoben"
       unchanged: "unverändert"
       not_run: "nicht gestartet"
+    tries: "Gestartete Versuche: {ran} von {k}; bestanden: {passed}"
+    uneven: "zu bestätigen: ungleiche oder unvollständige Versuche"
+    uneven_note:
+      one: "{count} Fall hat vorher und nachher nicht gleich viele Versuche oder wurde unterbrochen: Seine Wirkung ist nur ein Hinweis."
+      other: "{count} Fälle haben vorher und nachher nicht gleich viele Versuche oder wurden unterbrochen: Ihre Wirkung ist nur ein Hinweis."
     caution: "Ein Fall kann sein Ergebnis ändern, ohne dass Ihre Änderung etwas damit zu tun hat. Starten Sie einen behobenen oder verschlechterten Fall dreimal, bevor Sie schließen."

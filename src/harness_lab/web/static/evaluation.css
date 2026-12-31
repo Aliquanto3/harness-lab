@@ -2,7 +2,7 @@
    tokens.css only: clear, dark and projection follow them. */
 
 .ev-main { max-width: 1360px; margin: 0 auto; }
-.ev-main:focus-visible, .ev-detail:focus, .ev-compare:focus { outline: none; }
+.ev-main:focus-visible { outline: none; }
 .ev-main p { margin: 0; }
 .ev-main h2, .ev-main h3 { margin: 0; text-wrap: balance; }
 .ev-main h3 { font: var(--typography-label-font-weight) var(--typography-body-font-size) / var(--typography-heading-line-height) var(--typography-label-font-family); }
@@ -30,7 +30,7 @@
 .ev-button[aria-disabled="true"], .ev-button.is-primary[aria-disabled="true"] { background: var(--color-surface); border: var(--spacing-stroke-min) dashed var(--color-line-strong); color: var(--color-ink-soft); cursor: default; }
 .ev-link { padding: 0; border: 0; background: none; color: var(--color-primary); font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .ev-link[aria-disabled="true"] { color: var(--color-ink-soft); text-decoration-style: dashed; cursor: default; }
-.ev-main :is(button, a, select, summary, .ev-tries):focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.ev-main :is(button, a, select, summary, .ev-tries, .ev-detail, .ev-compare):focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
 .ev-main :is(.ev-steps button, .ev-case):focus-visible { outline-offset: -4px; }
 
 /* ---------- the settings, the messages, the run under way ---------- */

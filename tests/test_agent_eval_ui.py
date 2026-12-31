@@ -78,6 +78,7 @@ def test_every_plural_is_asked_with_its_count():
         "result.mixed",
         "compare.fixed",
         "compare.regressed",
+        "compare.uneven_note",
     }
     for key in plurals - {"compare.fixed", "compare.regressed"}:
         calls = re.findall(rf'te\("{re.escape(key)}", \{{([^}}]*)\}}', SCRIPT)
