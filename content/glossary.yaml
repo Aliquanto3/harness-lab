@@ -11,14 +11,14 @@ terms:
     term: "Agent"
     definition: "Un modèle de langage placé dans une boucle : il lit le contexte, choisit de répondre ou d'appeler un outil, lit le résultat, et recommence jusqu'à avoir fini. L'agent lui-même tient en quelques lignes ; tout le reste est le harnais."
   harness:
-    term: "Harnais"
+    term: "Harness (harnais)"
     definition: "Tout ce qui entoure le modèle pour en faire un agent utilisable : prompt système, mémoire, outils, RAG, MCP, skills, hooks, sous-agents, garde-fous et journal. HarnessLab montre ces briques une à une."
   llm:
-    term: "LLM (grand modèle de langage)"
-    definition: "Un modèle qui prédit le mot (le token) suivant d'un texte. Seul, il ne fait que continuer le texte reçu : il n'agit pas, ne se souvient de rien et ne sait rien de ce qui est postérieur à son entraînement."
+    term: "LLM (Large Language Model)"
+    definition: "Grand modèle de langage : un modèle qui prédit le mot (le token) suivant d'un texte. Seul, il ne fait que continuer le texte reçu : il n'agit pas, ne se souvient de rien et ne sait rien de ce qui est postérieur à son entraînement."
   slm:
-    term: "SLM (petit modèle de langage)"
-    definition: "Un modèle de quelques milliards de paramètres, assez léger pour tourner sur un processeur ordinaire. Ses réponses sont moins fiables que celles d'un grand modèle, ce qui rend les défauts du harnais bien visibles."
+    term: "SLM (Small Language Model)"
+    definition: "Petit modèle de langage : quelques milliards de paramètres, assez léger pour tourner sur un processeur ordinaire. Ses réponses sont moins fiables que celles d'un grand modèle, ce qui rend les défauts du harnais bien visibles."
   token:
     term: "Token"
     definition: "L'unité de texte que lit et produit le modèle : un mot, un morceau de mot ou un signe. Le coût, la vitesse et la taille de la fenêtre de contexte se comptent en tokens."
@@ -66,12 +66,12 @@ terms:
     definition: "Ce que renvoie l'outil, ajouté au contexte pour que le modèle le lise au tour suivant de la boucle. Un gros résultat prend de la place dans la fenêtre."
   mcp:
     term: "MCP (Model Context Protocol)"
-    definition: "Un protocole ouvert qui décrit comment un harnais découvre et appelle des outils exposés par un serveur, quel que soit le langage du serveur. Les messages sont du JSON-RPC."
+    definition: "Protocole de contexte pour les modèles. Un protocole ouvert qui décrit comment un harnais découvre et appelle des outils exposés par un serveur, quel que soit le langage du serveur. Les messages sont du JSON-RPC."
   mcp_server:
     term: "Serveur MCP"
     definition: "Un programme qui expose des outils, des ressources ou des prompts selon le protocole MCP. Le harnais s'y connecte en client, liste ses outils puis les appelle."
   lazy_loading:
-    term: "Chargement paresseux"
+    term: "Lazy loading (chargement paresseux)"
     definition: "Ne donner au modèle que le nom et une courte description des outils, et ne charger la documentation complète que de ceux qu'il choisit. Cela économise de la fenêtre de contexte."
   skill:
     term: "Skill"
@@ -110,25 +110,25 @@ terms:
     term: "Cache KV"
     definition: "Les calculs intermédiaires (clés et valeurs d'attention) que le moteur garde pour ne pas relire tout le contexte à chaque nouveau token. Modifier le début du contexte l'invalide."
   rag:
-    term: "RAG (génération augmentée par la recherche)"
-    definition: "Chercher dans un corpus les extraits proches de la question, puis les donner au modèle avec elle, pour qu'il réponde à partir de documents plutôt que de sa seule mémoire."
+    term: "RAG (Retrieval-Augmented Generation)"
+    definition: "Génération augmentée par la recherche. Chercher dans un corpus les extraits proches de la question, puis les donner au modèle avec elle, pour qu'il réponde à partir de documents plutôt que de sa seule mémoire."
   chunk:
-    term: "Extrait (chunk)"
+    term: "Chunk (extrait)"
     definition: "Un morceau de document, de taille limitée, découpé avant l'indexation. La qualité du découpage conditionne ce que la recherche peut retrouver."
   embedding:
-    term: "Embedding (plongement)"
-    definition: "Un vecteur de nombres qui représente le sens d'un texte : deux textes proches par le sens ont des vecteurs proches."
+    term: "Embedding (vectorisation)"
+    definition: "Un vecteur de nombres qui représente le sens d'un texte : deux textes proches par le sens ont des vecteurs proches. On dit aussi « plongement »."
   vector_store:
     term: "Base vectorielle"
     definition: "Le stockage des embeddings des extraits, interrogé par similarité avec l'embedding de la question."
   reranking:
-    term: "Reranking"
+    term: "Reranking (reclassement)"
     definition: "Un second tri, plus fin, des extraits trouvés par la recherche, avant de n'en garder que quelques-uns pour le modèle."
   guardrail:
-    term: "Garde-fou"
+    term: "Guardrail (garde-fou)"
     definition: "Un contrôle du harnais, hors du modèle, qui bloque ou signale ce qui sort de la règle : outil interdit, fuite de donnée, hôte réseau non autorisé."
   prompt_injection:
-    term: "Injection de prompt"
+    term: "Prompt injection (injection de prompt)"
     definition: "Une instruction cachée dans un document ou un résultat d'outil, que le modèle prend pour une consigne légitime. Le harnais limite ses effets, il ne peut pas les exclure."
   confirmation:
     term: "Confirmation humaine"
@@ -143,7 +143,7 @@ terms:
     term: "Provenance"
     definition: "L'origine d'un cas d'agent : fourni avec HarnessLab, issu d'une recette, ou tiré d'un tour raté de la séance."
   replay:
-    term: "Rejeu"
+    term: "Replay (rejeu)"
     definition: "Rejouer un tour ou un cas pour observer à nouveau le résultat. Dans HarnessLab, le rejeu réexécute les outils : il ne relit pas le journal."
   witness_replay:
     term: "Rejeu témoin"
@@ -166,12 +166,9 @@ terms:
   budget_ceiling:
     term: "Plafond de dépense"
     definition: "Le montant maximal que la séance peut dépenser auprès d'un fournisseur de modèle ; le harnais refuse les appels au-delà."
-  demo:
-    term: "Démo"
-    definition: "Un exemple qui marche une fois, devant le public. Il montre ce qui est possible, pas ce qui est fiable."
   benchmark:
-    term: "Banc d'essai"
-    definition: "Un ensemble fixe de cas rejoués à l'identique pour mesurer un agent et comparer deux configurations. Il répond à : est-ce fiable, et est-ce mieux qu'avant ?"
+    term: "Benchmark (banc d'essai)"
+    definition: "Un ensemble fixe de cas rejoués à l'identique pour mesurer un agent et comparer deux configurations. Il répond à : est-ce fiable, et est-ce mieux qu'avant ? Une démo, elle, marche une fois devant le public : elle montre ce qui est possible, pas ce qui est fiable."
   regression:
     term: "Régression"
     definition: "Un cas qui réussissait et qui échoue après un changement (modèle, prompt, outil). On la détecte en rejouant le banc d'essai avant et après."
@@ -182,16 +179,16 @@ terms:
     term: "pass^k"
     definition: "La part des cas qui réussissent à chacun des k essais. Elle mesure la fiabilité : c'est la valeur qui compte pour un agent qui doit marcher à tous les coups."
   llm_judge:
-    term: "Juge LLM"
+    term: "LLM-as-a-judge (juge LLM)"
     definition: "Un second modèle chargé de noter la réponse d'un premier. Pratique, mais lui aussi se trompe et varie d'un essai à l'autre ; l'agent de HarnessLab s'en passe et vérifie des faits du journal, mais l'atelier RAG en utilise : dans l'onglet Évaluer, et pour les décisions sous le seuil quand la cascade vers le SLM juge est activée."
   guide:
-    term: "guide"
+    term: "Guide"
     definition: "Un élément du harnais qui oriente le modèle avant qu'il agisse : une règle, une instruction ou un exemple placé dans le contexte (prompt système, mémoire, description d'un outil). Il cadre par avance, sans rien contrôler après coup."
   sensor_computed:
-    term: "capteur calculé"
+    term: "Capteur calculé"
     definition: "Un élément du harnais qui contrôle après coup ce que fait l'agent, par un calcul déterministe (règle, expression, test) : un garde-fou qui bloque un outil interdit est un capteur calculé."
   sensor_inferred:
-    term: "capteur déduit"
+    term: "Capteur déduit"
     definition: "Un élément du harnais qui contrôle après coup ce que fait l'agent en le faisant juger par un modèle plutôt que par un calcul fixe. Moins prévisible qu'un capteur calculé, mais capable de repérer ce qu'une règle fixe ne couvre pas."
   bare_llm:
     term: "LLM nu"
@@ -201,7 +198,13 @@ terms:
     definition: "Un élément du harnais que l'on peut allumer ou éteindre : mémoire, outils, RAG, garde-fous… Comme les briques d'un jeu de construction, on les assemble une à une, et l'on voit ce que chacune ajoute."
   top_k:
     term: "Top-k"
-    definition: "Le nombre de résultats que l'on garde : on prend les k meilleurs et on écarte le reste. C'est comme ne lire que les trois premières pages d'une recherche sur Internet. (Dans le réglage du tirage du modèle, top-k garde les k mots suivants les plus probables.)"
+    definition: "Le nombre k de choix gardés, dans deux cas différents. Au tirage, le modèle ne choisit le token suivant que parmi les k plus probables. À la recherche, on ne garde que les k passages les mieux classés. C'est comme ne lire que les trois premiers résultats d'une recherche sur Internet."
+  top_p:
+    term: "Top-p"
+    definition: "Un réglage du tirage : le modèle ne choisit que parmi les tokens les plus probables, jusqu'à ce que leurs probabilités additionnées atteignent p (par exemple 0,9). La liste est courte quand le modèle est sûr de lui, longue quand il hésite."
+  min_p:
+    term: "Min-p"
+    definition: "Un réglage du tirage : il écarte les tokens dont la probabilité est inférieure à la fraction p de celle du token le plus probable. Avec min-p à 0,1 et un premier choix à 60 %, tout token sous 6 % est écarté."
   bm25:
     term: "BM25"
     definition: "Une recherche par mots : elle donne une note à chaque texte selon les mots qu'il partage avec la question, les mots rares comptant plus, puis classe les textes de la meilleure note à la moins bonne. C'est l'index d'un livre qui, en plus, mettrait en tête la page où le mot compte le plus."
