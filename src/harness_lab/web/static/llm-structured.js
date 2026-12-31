@@ -20,7 +20,7 @@ export function createStructured(ctx) {
   const { store, text, post, refusalText, busyReason, anyPending, renderBusy, stop } = ctx;
   const tx = (key, values) => text(`structured.${key}`, values);
   const root = document.getElementById("structured");
-  if (!root) return { render() {}, event() {} };
+  if (!root) return { render() {}, event() {}, settle() {} };
 
   // The run this page asked: `id` "llm{n}"; `asking`, the POST has not said it yet and the
   // envelopes wait in `held`; `problem`, what the status line keeps once both answers ended.
@@ -50,7 +50,7 @@ export function createStructured(ctx) {
     const verdict = el("p", "compare-lane-status structured-verdict");
     verdict.setAttribute("role", "status");
     block.box.append(state, verdict);
-    return { ...block, state, verdict, text: "", started: false };
+    return { ...block, state, verdict, text: "", started: false, ended: false };
   };
 
   const imposed = makeGroup("structured-imposed");
@@ -100,6 +100,7 @@ export function createStructured(ctx) {
   function reset(block, state) {
     block.text = "";
     block.started = false;
+    block.ended = false;
     block.body.textContent = "";
     block.state.textContent = state;
     block.verdict.textContent = "";
@@ -116,6 +117,7 @@ export function createStructured(ctx) {
   function answerEnded(id, p) {
     const block = lane[id];
     const check = p.format_check;
+    block.ended = true;
     // An answer that began and gave nothing says so; one that never began only says that.
     if (!block.text.trim() && block.started) block.body.textContent = tx("g5_empty_text");
     block.state.textContent = stateText(p, block.started);
@@ -155,6 +157,17 @@ export function createStructured(ctx) {
     } else if (envelope.kind === "llm_generation_ended") {
       answerEnded(id, p);
     }
+  }
+
+  // The session is back to `idle`: an answer whose end never came (its event could not be
+  // traced) is over too, said as failed rather than left « en cours ».
+  function settle() {
+    if (!run.id || store.pending.structured !== run.id) return;
+    for (const block of Object.values(lane)) {
+      if (!block.ended) block.state.textContent = tx(block.started ? "g5_answer_failed_text" : "g5_not_started_text");
+    }
+    store.pending.structured = null;
+    setStatus(tx("g5_answer_failed_text"), true);
   }
 
   async function start() {
@@ -208,5 +221,5 @@ export function createStructured(ctx) {
     markBlocked(button, Boolean(reason) || anyPending(), "llm-busy", Boolean(reason));
   }
 
-  return { render, event };
+  return { render, event, settle };
 }

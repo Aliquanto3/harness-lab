@@ -625,7 +625,8 @@ second sous-onglet, disent ce qui entoure le calcul, avec le modèle actif :
   répond » : la même demande, libre puis contrainte par la grammaire. Les deux réponses
   s'écrivent au fil de l'eau, l'une après l'autre, côte à côte (l'une sous l'autre sur un écran
   étroit) ; le verdict arrive à la fin de chacune, sur son texte entier. « Arrêter » ou une erreur
-  garde le texte déjà reçu, sans verdict sur la réponse interrompue.
+  garde le texte déjà reçu, sans verdict sur la réponse interrompue. Une page rechargée ou un
+  autre onglet ne montre pas une démonstration en cours.
 
 Les textes de la page sont dans `content/llm_lab.yaml`. Les événements de l'écran sont tracés
 dans le contexte `llm` : le journal des événements de l'atelier les liste, aucun volet ne les

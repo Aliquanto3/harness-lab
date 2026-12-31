@@ -572,6 +572,37 @@ for (const [i, id] of {ids}.entries()) {{
 
 
 @needs_node
+def test_page_ends_an_answer_whose_end_never_came(tmp_path):
+    """U11 review: back to `idle` without `llm_generation_ended`, nothing stays « en cours »."""
+    run, events = _run(booted_session(FakeEngine(outputs=["libre", GOOD])))
+    cut, late = _page(
+        tmp_path,
+        f"""
+click();
+await accept({json.dumps(run)});
+runs[0].slice(0, 3).forEach(page.event); // started, then two fragments
+page.settle();
+out.push(look());
+click();
+await accept({json.dumps(run)});
+runs[0].forEach(page.event);
+page.settle(); // the usual `idle`, once both ends came: nothing changes
+out.push(look());
+""",
+        events,
+    )
+    failed = "Réponse interrompue par une erreur : pas de verdict."
+    assert cut == {
+        "free": ["li", failed, "", ""],
+        "bound": ["", "Cette réponse n'a pas commencé.", "", ""],
+        "status": failed,
+        "hidden": False,
+        "pending": None,
+    }
+    assert late["free"][0] == "libre" and late["bound"][3] == "is-valid" and late["status"] == ""
+
+
+@needs_node
 def test_page_never_mixes_two_runs_nor_shows_another_tab_s(tmp_path):
     session = booted_session(FakeEngine(outputs=["un", GOOD, "deux", GOOD]))
     one, first = _run(session)

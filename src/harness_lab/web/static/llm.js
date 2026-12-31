@@ -23,7 +23,7 @@ const quote = (value) => t("common.format.quote", { text: value });
 const usd = (n) => t("common.format.usd", { amount: numberFormat({ maximumSignificantDigits: 4 }).format(n) });
 
 // G5: the structured-output demonstration (`llm-structured.js`), built in `main`.
-let structured = { render() {}, event() {} };
+let structured = { render() {}, event() {}, settle() {} };
 
 const store = {
   content: null,
@@ -2515,7 +2515,7 @@ function applyEnvelope(envelope) {
     // S7: at rest, no generation is running: the button never stays blocked.
     if (p.state === "idle" && store.pending.generate !== "…") store.pending.generate = null;
     if (p.state === "idle" && store.pending.twice !== "…") store.pending.twice = null; // S8
-    if (p.state === "idle" && store.pending.structured !== "…") store.pending.structured = null; // U11
+    if (p.state === "idle") structured.settle(); // U11
     renderModel();
     renderBusy();
     refreshWitness(); // S5: a download's progress; a release of the witness emits nothing
