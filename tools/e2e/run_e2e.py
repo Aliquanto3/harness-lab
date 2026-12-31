@@ -3741,6 +3741,58 @@ def _bar_fits(r: Run) -> tuple[bool, str]:
     return ok, f"{controls} ; {cut} ; barre commune {nav} ; {under}"
 
 
+# C2: the two names of the bar between 840 and 911 px, in CSS px.
+_NARROW_NAME_PX = 120
+
+
+def _narrow_bar_problems(r: Run) -> list[str]:
+    """C2: from 840 to 911 px, the scenario's list and the model's indicator keep 120 px, the
+    gauge's figures read up to « % », « Réinitialiser » stays in the window and the page does not
+    scroll sideways."""
+    page = r.page
+    problems = []
+    for selector in ("#scenario-picker", "#model-indicator"):
+        box = page.locator(selector).bounding_box()
+        width = box["width"] if box else 0
+        if width < _NARROW_NAME_PX - 0.5:
+            problems.append(f"{selector} sur {width:.0f} px (moins de {_NARROW_NAME_PX})")
+    if why := page.locator("#gauge-figures").evaluate(_FIGURES_SHOW_JS, "%"):
+        problems.append(f"chiffres de la jauge : {why}")
+    if cut := _fully_visible(r, "#reset-button"):
+        problems.append(f"« Réinitialiser » {cut}")
+    scroll = page.evaluate(_H_SCROLL_JS)
+    if scroll > 1:
+        problems.append(f"la page défile de {scroll} px ({page.evaluate(_WIDEST_JS)})")
+    return problems
+
+
+def _narrow_bar_names(r: Run) -> list[str]:
+    """C2: what is cut or said by a symbol is given whole on hover and to a screen reader."""
+    return r.page.evaluate(
+        """() => {
+  const q = (s) => document.querySelector(s);
+  const picker = q('#scenario-picker'), link = q('#model-indicator');
+  const name = q('#model-indicator .model-indicator-name');
+  const tag = q('#model-indicator > :first-child'), reset = q('#reset-button');
+  const problems = [];
+  const chosen = picker.selectedOptions[0]?.textContent ?? '';
+  if (!chosen || picker.title !== chosen) problems.push(`scénario : ${picker.title}`);
+  if (!name.title.startsWith(name.textContent)) problems.push(`nom du modèle : ${name.title}`);
+  const label = link.getAttribute('aria-label') ?? '';
+  if (!label.includes(name.textContent)) problems.push(`nom accessible du modèle : ${label}`);
+  if (!reset.getAttribute('aria-label') || !reset.title) problems.push('« ⟲ » sans son nom');
+  if (tag.classList.contains('hosting-tag-network')) {
+    const globe = getComputedStyle(tag, '::before');
+    if (parseFloat(globe.width) < 10 || globe.display === 'none') problems.push('globe absent');
+    if (getComputedStyle(tag).borderTopStyle !== 'dashed') problems.push('bord pointillé absent');
+  }
+  const figures = q('#gauge-figures');
+  if (!/tokens/i.test(figures.textContent)) problems.push('« tokens » retiré du texte lu');
+  return problems;
+}"""
+    )
+
+
 def _bar_under_panes(r: Run) -> str:
     """'' when the main screen's bar lies under its panes, inside the window; else why."""
     return r.page.evaluate(
@@ -4991,9 +5043,11 @@ def s_linked_view(r: Run) -> None:
                 ".getElementById('gauge-figures').getBoundingClientRect().width)]",
                 chip.element_handle(),
             )
+            problems += _narrow_bar_problems(r)
             r.check(
                 not problems,
                 f"{width} × {height} (zoom 150 %) en {mode} : barre sur une ligne, "
+                "scénario et modèle d'au moins 120 px, chiffres de la jauge jusqu'au « % », "
                 "« Réinitialiser » entier dans la fenêtre, aucun défilement horizontal, "
                 "panneau « Fenêtre » entier",
                 "; ".join(problems)
@@ -5029,6 +5083,13 @@ def s_linked_view(r: Run) -> None:
             time.sleep(0.3)
             chips = page.locator("#pane-chips .pane-chip").count()
             outside = _window_panel_outside(page)
+            narrow = _narrow_bar_problems(r)
+            r.check(
+                not narrow,
+                f"{width} × {height} en {mode}, aucun volet masqué : scénario et modèle d'au "
+                "moins 120 px, chiffres de la jauge jusqu'au « % »",
+                "; ".join(narrow),
+            )
             r.check(
                 not chips and not outside,
                 f"{width} × {height} (zoom 150 %) en {mode}, aucun volet masqué : panneau "
@@ -5514,6 +5575,18 @@ def _long_gauge_sentence(r: Run) -> None:
                     not problems,
                     f"{width} × {height} en {mode}, jauge au premier palier : « Réinitialiser » "
                     "dans la fenêtre" + (", « (60 %) » lisible" if width >= 1280 else ""),
+                    "; ".join(problems),
+                )
+            # C2: long numbers still read up to « % » from 840 to 911 px.
+            for width, height in ((840, 433), (853, 433), (911, 512)):
+                page.set_viewport_size({"width": width, "height": height})
+                figures.evaluate("(e) => { e.textContent = '≈ 27 000 / 32 768 · 82 %'; }")
+                time.sleep(0.3)
+                problems = _narrow_bar_problems(r)
+                r.check(
+                    not problems,
+                    f"{width} × {height} en {mode}, « 27 000 / 32 768 · 82 % » : lu jusqu'au "
+                    "« % », scénario et modèle d'au moins 120 px",
                     "; ".join(problems),
                 )
             # No chip linked: nothing gives way that fitted before T12.
@@ -12011,6 +12084,30 @@ def _ui_plurals(r: Run, lang: str) -> None:
     )
 
 
+def _narrow_language_bar(r: Run, lang: str) -> None:
+    """C2: at 840 and 853 px, normal and projection mode, the two names keep 120 px, the gauge
+    reads up to « % » and the page does not scroll sideways (German's shared bar did)."""
+    page = r.page
+    viewport = page.viewport_size
+    for projection in (False, True):
+        if projection:
+            _toggle_projection(page)
+        mode = "projection" if projection else "normal"
+        for width, height in ((840, 433), (853, 433)):
+            page.set_viewport_size({"width": width, "height": height})
+            time.sleep(0.4)
+            problems = _narrow_bar_problems(r)
+            r.check(
+                not problems,
+                f"{lang}, {width} × {height}, mode {mode} : noms d'au moins 120 px, jauge lue "
+                "jusqu'au « % », aucun défilement horizontal",
+                "; ".join(problems),
+            )
+        if projection:
+            _toggle_projection(page)
+    page.set_viewport_size(viewport)
+
+
 def _ui_route_down(r: Run) -> None:
     """Matrix « Route injoignable »: `/api/ui_texts` aborted, the page reloaded: the HTML keeps
     its French, `t()` gives the key and says so in the console. Then the route back."""
@@ -12073,6 +12170,7 @@ def _ui_language(r: Run) -> None:
             )
             _ui_plurals(r, lang)
         _readable_bar(r, lang)
+        _narrow_language_bar(r, lang)
     r.shot_element("ui-language-de-barre", ".top-bar")
     r.shot_element("ui-language-de-barre-commune", ".site-nav")
     _ui_route_down(r)
@@ -31683,7 +31781,7 @@ def s_barre_du_bas(r: Run) -> None:
     )
     # A scenario, not a journey or a quiz (lot H: `journey:…`, `quiz:…`), which launches nothing.
     longest = max((o for o in options if o[0] and ":" not in o[0]), key=lambda o: len(o[1]))
-    for lang in ("fr", "de"):
+    for lang in ("fr", "en", "de"):
         _switch_language(r, lang)
         r.launch(longest[0])
         for projection in (False, True):
@@ -31700,6 +31798,8 @@ def s_barre_du_bas(r: Run) -> None:
                 time.sleep(0.4)
                 m = page.evaluate(_BOTTOM_BAR_JS)
                 problems = list(m["problems"])
+                if (scroll := page.evaluate(_H_SCROLL_JS)) > 1:  # C2: German at 1440 px
+                    problems.append(f"la page défile de {scroll} px")
                 for key, label in (
                     ("scenario-picker_ok", "scénario"),
                     ("model-picker_ok", "« Changer de modèle… »"),
@@ -31716,6 +31816,21 @@ def s_barre_du_bas(r: Run) -> None:
                     f"{lang}, {width} × {height}, mode {mode} : barre du bas sur {lines} ligne(s) "
                     "au plus, noms lisibles, boutons entiers, rien ne se chevauche",
                     f"{problems} {m}",
+                )
+            for width, height in ((840, 433), (853, 433), (911, 512)):
+                page.set_viewport_size({"width": width, "height": height})
+                time.sleep(0.4)
+                problems = _narrow_bar_problems(r) + _narrow_bar_names(r)
+                lines = page.evaluate(_BOTTOM_BAR_JS)["lines"]
+                if lines > 1:
+                    problems.append(f"{lines} lignes")
+                if outside := _window_panel_outside(page):
+                    problems.append(outside)
+                r.check(
+                    not problems,
+                    f"{lang}, {width} × {height}, mode {mode} : une ligne, scénario et modèle "
+                    "d'au moins 120 px, noms entiers au survol, pas de défilement",
+                    "; ".join(problems),
                 )
             if projection:
                 _toggle_projection(page)
