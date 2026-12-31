@@ -2412,6 +2412,19 @@ def test_the_steps_fill_the_same_places_in_each_language(lang):
     assert {p: places(t) for p, t in other.items()} == {p: places(t) for p, t in french.items()}
 
 
+@pytest.mark.parametrize(("lang", "last"), [("fr", "de"), ("en", "of"), ("de", "den")])
+def test_the_hand_written_examples(lang, last):
+    """U14: the two beginnings end on the same word; the two sentences have the same words in
+    another order."""
+    steps = llm_lab.load_lab_content(lang).stages.transfo.steps
+    quoted = lambda t: re.findall(r"[«“„]\s*(.+?)\s*[»”“]", t)  # noqa: E731
+    first, expected_a, second, expected_b = quoted(steps.sheets.alone_text)
+    assert first != second and expected_a != expected_b
+    assert first.split()[-1] == second.split()[-1] == last
+    one, other = (s.lower().split() for s in quoted(steps.look.order_text))
+    assert one != other and sorted(one) == sorted(other)
+
+
 def test_the_model_s_words_are_translated():
     words = {lang: llm_lab.load_lab_content(lang).stages.transfo.words for lang in ("fr", "de")}
     pairs = ("London", "city", "ciudad", "Monday", "dog", "Paris")

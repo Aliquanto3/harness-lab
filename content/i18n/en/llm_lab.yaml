@@ -261,6 +261,9 @@ stages:
     steps:
       sheets:
         name_text: "Vectors"
+        alone_text: >-
+          The last word alone is not enough to guess the next one. After “a cup of”, you would probably
+          write “tea”; after “a pair of”, probably “shoes”. Yet the last word is the same.
         title_text: "Each piece of a word becomes a vector"
         text_text: >-
           The model does not handle words, but numbers. It replaces each piece of a word (token)
@@ -284,6 +287,9 @@ stages:
           alone.
       look:
         name_text: "Attention"
+        order_text: >-
+          “The dog chases the cat” and “The cat chases the dog”: same words, another order, another
+          scene. So the position of each word counts too.
         title_text: "First move: attention"
         text_text: >-
           Attention means looking at the other words. This is layer {couche}. The vector of

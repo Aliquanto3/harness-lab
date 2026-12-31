@@ -264,6 +264,10 @@ stages:
     steps:
       sheets:
         name_text: "Vektoren"
+        alone_text: >-
+          Das letzte Wort allein reicht nicht, um das nächste zu erraten. Nach „Die Biene sammelt den“
+          schreiben Sie wohl „Nektar“, nach „Der Bäcker knetet den“ wohl „Teig“. Dabei ist das letzte Wort
+          dasselbe.
         title_text: "Jedes Wortstück wird zu einem Vektor"
         text_text: >-
           Das Modell arbeitet nicht mit Wörtern, sondern mit Zahlen. Es ersetzt jedes Wortstück
@@ -287,6 +291,9 @@ stages:
           Vektor rechnen.
       look:
         name_text: "Attention"
+        order_text: >-
+          „Anna ruft Ben an“ und „Ben ruft Anna an“: dieselben Wörter, andere Reihenfolge, anderer
+          Anruf. Also zählt auch der Platz jedes Wortes.
         title_text: "Erstens: die Attention (Aufmerksamkeit)"
         text_text: >-
           Attention heißt, die anderen Wörter anzuschauen. Das ist Schicht {couche}. Der Vektor von

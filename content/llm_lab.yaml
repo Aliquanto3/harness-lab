@@ -275,6 +275,9 @@ stages:
     steps:
       sheets:
         name_text: "Des vecteurs"
+        alone_text: >-
+          Le dernier mot seul ne suffit pas à deviner la suite. Après « une tasse de », vous écririez
+          plutôt « café » ; après « une paire de », plutôt « chaussures ». Le dernier mot est pourtant le même.
         title_text: "Chaque morceau de mot devient un vecteur"
         text_text: >-
           Le modèle ne manipule pas des mots, mais des nombres. Il remplace chaque morceau de mot
@@ -299,6 +302,9 @@ stages:
           partir de ce seul vecteur.
       look:
         name_text: "L'attention"
+        order_text: >-
+          « Le chat suit le chien » et « Le chien suit le chat » : mêmes mots, autre ordre, autre scène.
+          La place de chaque mot compte donc aussi.
         title_text: "Premier geste : l'attention"
         text_text: >-
           L'attention, c'est regarder les autres mots. Voici la couche {couche}. Le vecteur de
