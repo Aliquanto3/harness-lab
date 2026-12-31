@@ -1779,8 +1779,8 @@ function buildRevisionChoice() {
     setRevision,
     (value) => (value === "stateless" && isNetwork(store.selected) ? text("g8_revision.network_text") : null),
   );
-  // S32: always written, so the reason of the greyed choice too (a public server); the detail of
-  // the revision chosen (`mcp-revision-help`) is one level lower, with the list of changes.
+  // The reason of the greyed choice, written for a public server (no room lost for the glossary,
+  // S32); the detail of the revision chosen (`mcp-revision-help`) is in the window of changes.
   const scope = sentence("mcp-note", text("g8_revision.network_text"));
   scope.id = "mcp-revision-scope";
   group.setAttribute("aria-describedby", scope.id);
@@ -1807,6 +1807,7 @@ function renderRevisionChoice() {
   group.update();
   const asked = askedRevision();
   $("mcp-revision").dataset.revision = asked;
+  $("mcp-revision-scope").hidden = !isNetwork(store.selected);
   $("mcp-revision-help").textContent = text(`g8_revision.${asked}_help_text`);
 }
 

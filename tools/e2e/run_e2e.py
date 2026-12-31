@@ -10742,15 +10742,19 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
     # G1: no connection any more, no version « lue dans la connexion ».
     version = page.locator("#mcp-version")
     expect(version).to_have_attribute("data-version", "", timeout=10_000)
+    folded_away = version.is_hidden()
+    _mcp_window(r, "#mcp-changes")
     waiting = version.inner_text()
     r.check(
         version.get_attribute("data-version") == ""
         and "s'affichera" in waiting
+        and folded_away
         and version.is_visible()
-        and page.locator("#mcp-protocol #mcp-version").count() == 1,
+        and page.locator("dialog.hl-dialog #mcp-version").count() == 1,
         "/mcp : après la réinitialisation, plus de version affichée (texte d'attente)",
         waiting[:120],
     )
+    page.keyboard.press("Escape")
     revision_after = page.locator(chosen).get_attribute("data-value")
     stored = page.evaluate("localStorage.getItem('harness_lab.mcp.revision')")
     page.evaluate("localStorage.removeItem('harness_lab.mcp.revision')")
