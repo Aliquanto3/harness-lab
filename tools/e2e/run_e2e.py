@@ -27337,6 +27337,8 @@ def s_bar_footprint(r: Run) -> None:
                 )
                 if box[0] < 0 or box[1] > 0 or box[2] > 0 or box[3] > 1:
                     problems.append(f"{path} {width} × {height} : {box}")
+                if (path, width) == ("/llm", 390):
+                    r.shot("u5-depense-390")
         page.set_viewport_size({"width": 1600, "height": 1000})
         r.goto_app()
         r.check(
