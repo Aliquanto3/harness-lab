@@ -119,8 +119,9 @@ session:
     applied_5m: "Claude prompt cache: 5 minutes (write at 1.25 times the input price)."
     applied_1h: "Claude prompt cache: 1 hour (write at 2 times the input price)."
   window:
-    kv_cloud: "Context cache: at the provider, no memory on this workstation"
-    kv_no_model: "Context cache: computed when a model is loaded"
+    kv_help: "KV cache: memory reserved for the full window, proportional to its size."
+    kv_cloud: "KV cache: at the provider, no memory on this workstation"
+    kv_no_model: "KV cache: computed when a model is loaded"
     read_cloud: "Reading time: at the provider, not estimated (the measured time is mostly the network's)"
     read_no_model: "Reading time: not measured yet, no active model"
     reloading: "Reloading {label} with a {window}-token window…"
@@ -131,9 +132,9 @@ session:
     unchanged: "{window}-token window saved; the effective window of {label} stays at {effective} tokens{bound}, without reloading."
     nothing_reloaded: Nothing is released, written or reloaded.
     cost_unknown: "{window}-token window refused: the cost of {label} with this window is unknown (model file unreadable from HarnessLab). {label} stays active with {current} tokens."
-    kv_llama_slot: "Context cache: reserved by llama-server (-c {slot}), unchanged"
-    kv_llama: "Context cache: reserved by llama-server, unchanged"
-    kv: "Context cache: {size}"
+    kv_llama_slot: "KV cache: reserved by llama-server (-c {slot}), unchanged"
+    kv_llama: "KV cache: reserved by llama-server, unchanged"
+    kv: "KV cache: {size}"
     read: "Reading time: {time}"
     note:
       no_model: "No active model: the chosen window will apply at the next load."
@@ -2098,6 +2099,14 @@ compression:
       rules: Rules (Headroom)
       surprisal: surprise
       abstractive: summary
+    titles:
+      rules: "Rules (Headroom)"
+      surprisal: "Surprise"
+      abstractive: "Summary"
+    descriptions:
+      rules: "Headroom shortens the text with rules, without a model: mostly JSON and logs, prose goes through unchanged."
+      surprisal: "The loaded model reads the text and drops the most predictable tokens; words with digits and acronyms are kept."
+      abstractive: "The active model rewrites each text shorter."
     labels:
       surprisal: "Surprise ({model})"
       abstractive: "Summary ({model})"
