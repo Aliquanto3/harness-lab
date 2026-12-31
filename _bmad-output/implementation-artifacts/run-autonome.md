@@ -240,3 +240,4 @@ Cahier : `docs/recette/cahier-recette-lot-t-2026-12-30.html`.
 - 2026-12-31 02:23 · run · integration-local · récapitulatif écrit ; reste CI de la version, rejeu, accord de release · e2b47ee6
 - 2026-12-31 02:33 · run · integration-local · lots 5, 7, 8, 13, 17 rejoués sur main : 764 vérifications, 0 échec · e2b47ee6
 - 2026-12-31 02:39 · run · fusion · version 2.10.0 (#391) fusionnée, MERGED vérifié ; CI de main attendue avant tout tag · 82acc34b
+- 2026-12-31 02:45 · run · décision · Anaël, informé que seuls la CI de main et son accord manquaient : « continue le run jusqu'à la release » ; publication après CI verte · 82acc34b
