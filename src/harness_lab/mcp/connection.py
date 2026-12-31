@@ -14,7 +14,8 @@ connection.
 HTTP requests leave from the transport's own writer task, which does not see
 the caller's `TraceScope`: the connection holds the scope of the call in
 progress (calls are serial), and the factory's hook reads it; a list, which may run at the
-same time, is recognized by its JSON-RPC method (`_scope_of`).
+same time, is recognized by its JSON-RPC method (`_scope_of`), and the event stream the SDK
+opens by itself, then opens again a second after a refusal, by its bare GET.
 """
 
 from __future__ import annotations
@@ -237,7 +238,11 @@ class McpConnection:
 
     def _scope_of(self, request: httpx2.Request) -> TraceScope | None:
         """S34: a list's request keeps the connection's own scope, whatever call is in
-        progress; `None` for any other request (the call's scope applies)."""
+        progress; `None` for any other request (the call's scope applies). So does the event
+        stream the SDK opens on its own: no call sent it. A GET with `Last-Event-ID` may be a
+        call's answer resumed: it stays the call's."""
+        if request.method == "GET" and "last-event-id" not in request.headers:
+            return self.idle_scope
         if self.lists.state != "listing" or request.method != "POST":
             return None
         try:
