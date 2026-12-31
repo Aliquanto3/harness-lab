@@ -9,14 +9,14 @@ Spec : `_bmad-output/specs/spec-harness-lab-retours-2026-12-31/SPEC.md` (14 stor
 | Dans le run | Lot U (U1 à U15) | U15 : suite complète, version, cahier de recette T + U ; release publiée seulement après accord d'Anaël |
 | Hors run | Lots J à Q, lot I | en pause |
 
-Au plus 4 stories en développement à la fois ; 8 agents actifs au plus ; un seul E2E à la fois.
+Au plus 5 stories en développement à la fois ; 8 agents actifs au plus ; un seul E2E à la fois.
 
 ## Règles
 
 - Chaîne : `dev-story` → PR poussée (la CI part) → `second-avis` → `reviewer` avec l'état de la CI → CI verte → fusion en squash, `MERGED` vérifié. ★ : dev sur Opus.
 - Consignes communes aux agents : `../hl-outils/consignes.md`. Verrou E2E : `../hl-outils/e2e_lock.py`. Journal : `../hl-outils/j.sh`. CI : `../hl-outils/ci.sh`. Fusion : `../hl-outils/fusion.sh`.
 - Mise à jour d'une branche par `git merge origin/main`, jamais de push forcé.
-- Poste : portable Dumas. RAM libre et pool non paginé relevés avant chaque lancement ; pool au-delà de 6 Go : journaliser et prévenir. Worktrees `../hl-w1` à `hl-w4` réutilisés.
+- Poste : portable Dumas. RAM libre et pool non paginé relevés avant chaque lancement ; pool au-delà de 6 Go : journaliser et prévenir. Worktrees `../hl-w1` à `hl-w6` réutilisés.
 - Quota : lire `~/.claude/cost-kit/quota.json` avant chaque lancement.
 - Suite complète : la CI de branche (Windows et Ubuntu). Local : contrôle rapide, tests ciblés, E2E nommés.
 - Arrêt seulement pour une décision de produit ou une ressource à activer, avec notification. Minuterie de secours toujours en fond.
@@ -65,3 +65,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 12:49 · U1 · second-avis · lancé (Haiku) · 301a164c
 - 2026-12-31 12:49 · U1 · recette · titres bilingues ajoutés par le dev : Harness, Reranking, Guardrail, Prompt injection, Replay, Benchmark ; à relire · -
 - 2026-12-31 12:49 · U13 · dev · lancé (Opus), sans cadrage, empilé sur la branche de U1 · 301a164c
+- 2026-12-31 12:50 · run · décision · plafond porté à 5 développements (12,7 Go libres, pool 3,44 Go, à 4 développements) ; U4 avancée, zones de fichiers distinctes de U2 · -
