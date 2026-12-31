@@ -163,3 +163,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 16:11 · U12 · CI · verte · f58ab1c4
 - 2026-12-31 16:11 · U12 · fusion · PR #405 MERGED · 102b5bf5
 - 2026-12-31 16:45 · U5 · dev · fini, PR #409 empilée sur U4, tests ciblés et E2E verts ; second avis lancé (Haiku) · 08bf397f
+- 2026-12-31 16:45 · U5 · recette · bouton en allemand et vers 840 px ; notes sous le tableau ; vrai clic « Installer » CodeCarbon puis un appel local mesuré · -
