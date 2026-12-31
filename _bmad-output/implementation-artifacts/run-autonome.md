@@ -66,3 +66,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 12:49 · U1 · recette · titres bilingues ajoutés par le dev : Harness, Reranking, Guardrail, Prompt injection, Replay, Benchmark ; à relire · -
 - 2026-12-31 12:49 · U13 · dev · lancé (Opus), sans cadrage, empilé sur la branche de U1 · 301a164c
 - 2026-12-31 12:50 · run · décision · plafond porté à 5 développements (12,7 Go libres, pool 3,44 Go, à 4 développements) ; U4 avancée, zones de fichiers distinctes de U2 · -
+- 2026-12-31 12:50 · U4 · dev · lancé (Opus), sans cadrage · cc66c4d1
