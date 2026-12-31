@@ -227,3 +227,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 19:03 · U7 · review · passe 1 (Opus) : 3 Important corrigés (eau partielle, comparaison de cas interrompus, serveur muet), 3 low ; 82 et 36 vérifications E2E, 0 échec ; passe 2 (Sonnet) lancée pendant la CI · c7cb9ec2
 - 2026-12-31 19:03 · U7 · capitalisation · Proposé pour REVIEW.md : une somme ou une comparaison affichée dit ce qui lui manque (appels sans mesure, essais non lancés ou en nombre différent) · -
 - 2026-12-31 19:08 · U7 · review · passe 2 (Sonnet) : aucun Important, 700 tests ciblés ; fusion dès CI verte · c7cb9ec2
+- 2026-12-31 19:08 · U15 · dev · à traiter : s_glossary oublie la page /evaluation ; page Évaluation ouverte sur un serveur muet pendant une exécution : ni étape 2 ni annonce de fin après reprise · -
