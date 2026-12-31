@@ -115,3 +115,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 14:42 · U4 · dev · relancé (Opus, agent neuf) · 084c260d
 - 2026-12-31 14:42 · U2 · dev · relancé (Sonnet, agent neuf) · aa4b0ea7
 - 2026-12-31 14:44 · U1 · CI · verte · 8353596d
+- 2026-12-31 14:44 · U1 · fusion · PR #399 MERGED · e3d5ac53
