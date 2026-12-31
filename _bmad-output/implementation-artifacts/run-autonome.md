@@ -151,3 +151,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 15:55 · U12 · capitalisation · Proposé pour REVIEW.md : dialog.js, E2E avec ouvreur redessiné ou disparu et bulle ouverte dedans ; un état « changé » se compare à la valeur en vigueur, jamais à un drapeau · -
 - 2026-12-31 15:55 · U13 · CI · verte ; passe 2 lancée (Sonnet) sur le correctif · dc389f1c
 - 2026-12-31 15:59 · U13 · review · passe 2 (Sonnet) : aucun constat, 571 tests ciblés · dc389f1c
+- 2026-12-31 15:59 · U13 · CI · verte · dc389f1c
