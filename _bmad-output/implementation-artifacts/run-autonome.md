@@ -217,3 +217,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 18:28 · U7 · second-avis · 1 medium (total d'eau partiel non dit), 3 low dont la comparaison d'un cas interrompu ; revue après le redémarrage · e00fea11
 - 2026-12-31 18:35 · U15 · CI · verte · 396a500a
 - 2026-12-31 18:35 · U15 · fusion · PR #414 MERGED · 87c74c0e
+- 2026-12-31 18:38 · U5 · review · passe 2 (Sonnet) : aucun Important, 139 vérifications E2E, 0 échec ; 2 low laissés · ad1ab7da
