@@ -44,3 +44,10 @@ Story : section `U7` de `SPEC.md`, maquette `maquette-u7-evaluation.html`.
 ## Reports
 
 - Les plafonds d'appels des cas fournis restent à mesurer (report antérieur, inchangé).
+- `projection_pages`, « /rag#build : « Construire » affiché » : échec en français, le même sur `origin/main` ; non traité ici.
+
+## Vérifications
+
+- E2E, 261 vérifications, 0 échec : `agent_eval evaluation_page themes mcp_lab ponts_ateliers bar_footprint model_menu clavier_lecteur`. Avant la fusion de U2 et U3, sans échec : `h5 linked_view agent_case barre_du_bas`.
+- « Écart » à l'écran : le faux modèle joue trois fois la même chose, la réponse du serveur est donc modifiée par le test ; l'alignement est vérifié par `test_agent_eval_side_by_side.py`.
+- Aucun essai avec un vrai modèle.
