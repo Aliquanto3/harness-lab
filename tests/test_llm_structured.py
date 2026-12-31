@@ -13,6 +13,7 @@ import threading
 import pytest
 from fake_engine import FakeEngine, booted_session
 from test_cloud import Provider, _cloud_session, delta, sse
+from test_greenops import KWH, codecarbon  # noqa: F401 - a fixture
 from test_llm_lab import ORIGIN, _web
 
 from harness_lab import config
@@ -434,10 +435,14 @@ const text = (path, values = {}) =>
     .replace(/\\{(\\w+)\\}/g, (all, k) => values[k] ?? all);
 const store = { structured: info, pending: { structured: null }, session: { state: "idle" } };
 let respond;
+const costs = [];  // U9: what part D gives the table: [column labels, measures' ids]
+const footprint = (node, columns, measures) =>
+  costs.push([columns.map((c) => c.label), measures.map((m) => m.request_id.split(".")[1])]);
 const page = createStructured({
   store, text, post: () => new Promise((resolve) => (respond = resolve)),
   refusalText: (answer) => answer.body.detail, busyReason: () => null,
   anyPending: () => store.pending.structured !== null, renderBusy: () => page.render(), stop() {},
+  footprint,
 });
 page.render();
 const answer = async (value) => { respond(value); await new Promise((r) => setTimeout(r)); };
@@ -661,3 +666,60 @@ out.push(walk(root));
     )
     verdict = "compare-lane-status structured-verdict"
     assert live == ["llm-status", verdict, verdict]
+
+
+# ---------- U9: each answer's cost and footprint ----------
+
+
+def test_each_answer_carries_its_footprint_and_is_counted_as_a_local_call(codecarbon):  # noqa: F811
+    session = booted_session(FakeEngine(outputs=["libre", GOOD]))
+    _, events = _run(session)
+    wh = KWH * 1000
+    for ended in _ends(events):
+        assert ended["hosting"] == "local" and ended["impact_method"] == "codecarbon"
+        assert ended["energy_wh_min"] == ended["energy_wh_max"] == pytest.approx(wh)
+        assert ended["cost_in_usd"] is None and ended["cost_out_usd"] is None
+    spent = [e.payload for e in events if e.kind == "consumption_updated"]
+    assert spent[-1]["footprint"]["local"]["calls"] - spent[0]["footprint"]["local"]["calls"] == 1
+    assert len(spent) == 2
+
+
+def test_without_codecarbon_each_answer_says_why_it_has_no_footprint():
+    _, events = _run(booted_session(FakeEngine(outputs=["libre", GOOD])))
+    for ended in _ends(events):
+        assert ended["hosting"] == "local" and ended["energy_wh_min"] is None
+        assert "CodeCarbon" in ended["impact_note_text"]
+
+
+def test_an_answer_that_gave_nothing_has_no_footprint(codecarbon):  # noqa: F811
+    _, events = _run(booted_session(FakeEngine(fail=True)))
+    assert [(p["hosting"], p["energy_wh_min"]) for p in _ends(events)] == [(None, None)] * 2
+    assert not [e for e in events if e.kind == "consumption_updated"]
+
+
+@needs_node
+def test_page_gives_the_table_the_answers_that_reached_their_end(tmp_path):
+    both = _run(booted_session(FakeEngine(outputs=["libre", GOOD])))
+    half = _run(booted_session(_Stops(1, outputs=["libre", GOOD])))
+    none = _run(booted_session(FakeEngine(fail=True)))
+    seen = _page(
+        tmp_path,
+        f"""
+for (const [i, id] of {json.dumps([run for run, _ in (both, half, none)])}.entries()) {{
+  costs.length = 0;
+  click();
+  await accept(id);
+  runs[i].forEach(page.event);
+  out.push([...costs]);
+}}
+""",
+        both[1],
+        half[1],
+        none[1],
+    )
+    # At each click the former table goes; at the second answer's end the new one.
+    assert seen == [
+        [[[], []], [["Réponse libre", "Réponse contrainte par la grammaire"], ["free", "bound"]]],
+        [[[], []], [["Réponse libre"], ["free"]]],
+        [[[], []], [[], []]],
+    ]

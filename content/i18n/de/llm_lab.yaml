@@ -503,6 +503,8 @@ stages:
         text_text: >-
           Die Engine zieht ein Token nach diesen Chancen. Angehängt, wird es mit allem anderen
           erneut gelesen, um das nächste zu ziehen: das ist die ganze Generierung.
+    sofar_label_text: "Der Text bisher"
+    sofar_last_text: "zuletzt"
     logits_title_text: "Logits"
     logits_text: "ein Wert pro Token des Vokabulars, in eine Wahrscheinlichkeit umgerechnet: die 6 wahrscheinlichsten nach „{fin}“"
     logits_start_text: "ein Wert pro Token des Vokabulars, in eine Wahrscheinlichkeit umgerechnet: die 6 wahrscheinlichsten am Anfang der Antwort"
@@ -597,7 +599,8 @@ vectorization:
     layers_only_caption_text: "{couches} Schichten"
 
 sampling:
-  reset_text: "Zurück zu den Werten des Harness"
+  reset_text: "Einstellungen zurücksetzen"
+  start_text: "Zu Beginn: Temperatur {a} (A) und {b} (B)."
   view_label_text: "Anzeige der Einstellungen"
   view_essential_text: "Wesentlich"
   view_full_text: "Vollständig"
@@ -813,7 +816,7 @@ compare:
   limit_text: "Text bei 40 Tokens abgeschnitten, der Höchstlänge dieses Vergleichs."
   end_text: "Das Modell hat sein End-Token gezogen: Für das Modell endet der Text hier."
   twice_zero_button_text: "Zweimal bei Temperatur 0"
-  twice_zero_intro_text: "Derselbe Text, A dann B, mit den Einstellungen A und Temperatur 0: Die Einstellungen B zählen nicht. Das Urteil unter den beiden Texten sagt, ob sie identisch sind oder ab welchem Wort sie sich unterscheiden."
+  twice_zero_intro_text: "Derselbe Text, A dann B, mit den Einstellungen A und Temperatur 0: B übernimmt die anderen Einstellungen von A, und beide Regler gehen auf 0. Das Urteil unter den beiden Texten sagt, ob sie identisch sind oder ab welchem Wort sie sich unterscheiden."
   twice_zero_running_text: "Zwei Generierungen bei Temperatur 0: A, dann B…"
   twice_zero_verdict_label_text: "Urteil:"
 

@@ -17,7 +17,7 @@ const el = (tag, className, id) => {
 };
 
 export function createStructured(ctx) {
-  const { store, text, post, refusalText, busyReason, anyPending, renderBusy, stop } = ctx;
+  const { store, text, post, refusalText, busyReason, anyPending, renderBusy, stop, footprint } = ctx;
   const tx = (key, values) => text(`structured.${key}`, values);
   const root = document.getElementById("structured");
   if (!root) return { render() {}, event() {}, settle() {} };
@@ -79,7 +79,9 @@ export function createStructured(ctx) {
   lanes.hidden = true;
   const lane = { free: makeAnswer("structured-free"), bound: makeAnswer("structured-bound") };
   lanes.append(lane.free.box, lane.bound.box);
-  answers.group.append(promptLabel, prompt, actions, lanes);
+  const cost = el("div", "llm-footprint", "structured-footprint");
+  cost.hidden = true;
+  answers.group.append(promptLabel, prompt, actions, lanes, cost);
   root.append(intro, imposed.group, answers.group);
 
   const verdictText = (check) => {
@@ -97,7 +99,14 @@ export function createStructured(ctx) {
     status.textContent = message;
   }
 
+  // U9: the table of the answers that reached their end, once the second one is over.
+  function showCost() {
+    const ended = Object.values(lane).filter((block) => block.measure);
+    footprint(cost, ended.map((block) => ({ label: block.heading.textContent })), ended.map((block) => block.measure));
+  }
+
   function reset(block, state) {
+    block.measure = null;
     block.text = "";
     block.started = false;
     block.ended = false;
@@ -118,6 +127,7 @@ export function createStructured(ctx) {
     const block = lane[id];
     const check = p.format_check;
     block.ended = true;
+    block.measure = p.status === "completed" || p.status === "limit" ? p : null;
     // An answer that began and gave nothing says so; one that never began only says that.
     if (!block.text.trim() && block.started) block.body.textContent = tx("g5_empty_text");
     block.state.textContent = stateText(p, block.started);
@@ -132,6 +142,7 @@ export function createStructured(ctx) {
       setStatus(tx("g5_stopped_text"));
     }
     if (id !== "bound") return;
+    showCost();
     store.pending.structured = null;
     if (!run.problem) setStatus("");
     renderBusy();
@@ -176,6 +187,7 @@ export function createStructured(ctx) {
     lanes.hidden = true;
     reset(lane.free, tx("g5_writing_text")); // nothing of the former run stays, even refused
     reset(lane.bound, tx("g5_waiting_text"));
+    showCost(); // nothing of the former run's
     setStatus(tx("g5_running_text"));
     renderBusy();
     const answer = await post("/api/llm_lab/structured", {});

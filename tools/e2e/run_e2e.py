@@ -18143,6 +18143,8 @@ def _structured_live(r: Run) -> None:
         + ("#structured-free", "#structured-bound")
     ]
     r.shot("llm-structured-390-projection", full_page=True)
+    cut = _table_cut(page, "#structured-footprint")
+    r.check(cut == 0, "à 390 px en projection, le tableau des deux réponses reste entier", str(cut))
     _lab_leave_390(page)
     r.check(
         not problems
@@ -18175,6 +18177,10 @@ def _structured_live(r: Run) -> None:
             "« Arrêter » : le texte reçu reste, sans verdict, la seconde réponse ne part pas",
             kept,
         )
+        r.check(
+            _table_rows(page, "#structured-footprint") == {},
+            "imposer le format arrêté : aucun tableau",
+        )
         # The server falls in the middle of each answer.
         _structured_pace(r, cut_after=3)
         button.click()
@@ -18190,6 +18196,10 @@ def _structured_live(r: Run) -> None:
             and "is-error" in (status.get_attribute("class") or ""),
             "serveur coupé : le texte reçu reste, aucun verdict, l'erreur est dite",
             f"{texts} · {status.inner_text()}",
+        )
+        r.check(
+            _table_rows(page, "#structured-footprint") == {},
+            "imposer le format en erreur : aucun tableau",
         )
     finally:
         _structured_pace(r)
@@ -18276,6 +18286,14 @@ def s_llm_structured(r: Run) -> None:
             and r.state()["session_state"]["state"] == "idle",
             "libre et contraint côte à côte, la contrainte validée, session revenue en idle",
             f"{free[:50]!r} · {bound} · {verdict}",
+        )
+        rows = _table_rows(page, "#structured-footprint")
+        r.check(
+            rows.get("head") == ["Réponse libre", "Réponse contrainte par la grammaire"]
+            and list(rows)[1:] == _FOOTPRINT_KINDS
+            and rows["cost"] == [_FREE_LOCAL] * 2,
+            "imposer le format : le tableau coût et empreinte des deux réponses",
+            str(rows),
         )
         r.shot("llm-structured")
         _structured_live(r)
@@ -18697,7 +18715,7 @@ def _example_draw(r: Run, where: str) -> None:
         f"{where} : un réglage bougé efface la puce d'exemple et ses marques, l'historique reste",
         page.inner_text("#llm-step-history"),
     )
-    # « Revenir aux valeurs du harnais » moves every setting: the chip and its marks go too.
+    # « Réinitialiser les réglages » moves every setting: the chip and its marks go too.
     page.click("#llm-step-button")
     expect(page.locator("#llm-step-drawn .llm-output-chip.is-example")).to_have_count(
         1, timeout=5000
@@ -18708,7 +18726,7 @@ def _example_draw(r: Run, where: str) -> None:
     expect(page.locator("#distribution-bars .dist-row.is-chosen")).to_have_count(0, timeout=5000)
     r.check(
         page.locator("#logits-bars .dist-row.is-chosen").count() == 0,
-        f"{where} : « Revenir aux valeurs du harnais » efface la puce d'exemple et ses marques",
+        f"{where} : « Réinitialiser les réglages » efface la puce d'exemple et ses marques",
     )
     _set_lab_sampling(r)
 
@@ -18775,6 +18793,186 @@ def _lanes_started(r: Run, seq: int) -> list[dict[str, Any]]:
         for e in r.ev.since(seq, "llm_generation_started")
         if e["payload"]["request_id"].endswith((".a", ".b"))
     ]
+
+
+def _table_rows(page: Page, host: str) -> dict[str, list[str]]:
+    """U9: the « coût et empreinte » table under `host`: each row's kind (and `head`), its cells'
+    texts; {} while the host shows none."""
+    return page.locator(host).evaluate(
+        """host => host.hidden ? {} : Object.fromEntries(
+             [...host.querySelectorAll('.footprint-table tr')].map(tr => [
+               tr.dataset.kind ?? 'head', [...tr.children].slice(1).map(c => c.textContent)]))"""
+    )
+
+
+def _table_cut(page: Page, host: str) -> float:
+    """U9: by how many px the table under `host` runs past it or past the screen (the page's
+    own overflow does not see a clipped one); 0 when whole."""
+    return page.locator(host).evaluate(
+        """host => Math.max(0, ...[...host.querySelectorAll('.footprint-table')].map(table =>
+             Math.ceil(table.getBoundingClientRect().right
+               - Math.min(host.getBoundingClientRect().right, innerWidth) - 1)))"""
+    )
+
+
+_FOOTPRINT_KINDS = ["duration", "cost", "energy", "carbon", "water"]
+_FREE_LOCAL = "0 $ d'API"  # U9: a local model's cost
+
+
+def _lab_sofar(r: Run) -> None:
+    """U9, the OUTPUT on the witness: « Tirer » shows the text it extends with the drawn token
+    said « dernier », its table under it; a long text scrolls in its box, the button stays."""
+    page = r.page
+    step = page.locator("#llm-step-button")
+    expect(step).to_be_enabled(timeout=15_000)
+    seq = r.ev.mark()
+    step.click()
+    r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"].endswith(".step"), 30)
+    last = page.locator("#llm-step-text .llm-sofar-token.is-last")
+    expect(last).to_have_count(1, timeout=10_000)
+    drawn = page.locator("#llm-step-drawn .llm-output-chip").inner_text()
+    start = page.locator("#llm-step-text .llm-sofar-start").text_content().replace("\u200b", "")
+    border = last.evaluate("n => parseFloat(getComputedStyle(n).borderTopWidth)")
+    r.check(
+        start == _FRANCE.replace(" ", "␣")
+        and last.text_content().replace("\u200b", "") == drawn
+        and page.inner_text("#llm-step-text .llm-sofar-mark").lower() == "dernier"
+        and border >= 1,
+        "Sortie : le texte de départ (blancs dessinés) puis le token tiré, encadré, « dernier »",
+        f"{start!r} · {drawn!r} · cadre {border}",
+    )
+    rows = _table_rows(page, "#step-footprint")
+    r.check(
+        list(rows) == _FOOTPRINT_KINDS
+        and rows["cost"] == [_FREE_LOCAL]
+        and "0" != rows["energy"][0].strip(),
+        "Sortie : le tirage a son tableau, « 0 $ d'API », rien de mesuré n'est écrit 0",
+        str(rows),
+    )
+    # The browser's own accessibility tree: laid out in a row, it is still a table read aloud.
+    cdp = page.context.new_cdp_session(page)
+    nodes = cdp.send("Accessibility.getFullAXTree")["nodes"]
+    cdp.detach()
+    said = [
+        (n["role"]["value"], n.get("name", {}).get("value", ""))
+        for n in nodes
+        if not n["ignored"] and n.get("role", {}).get("value") in ("table", "rowheader")
+    ]
+    r.check(
+        ("table", "Coût et empreinte") in said
+        and sum(role == "rowheader" for role, _ in said) >= len(_FOOTPRINT_KINDS),
+        "Sortie : au lecteur d'écran, le tableau reste un tableau, ses lignes nommées",
+        str(said),
+    )
+    page.fill("#llm-prompt", "une ligne de texte assez longue\n" * 40)
+    box = page.locator("#llm-step-text")
+    size = box.evaluate(
+        "n => [n.scrollHeight, n.clientHeight, n.scrollTop + n.clientHeight >= n.scrollHeight - 2]"
+    )
+    step.scroll_into_view_if_needed()
+    place, field = step.bounding_box(), box.bounding_box()
+    height = page.viewport_size["height"]
+    r.check(
+        size[0] > size[1]
+        and size[2]
+        and field["height"] <= height / 3
+        and 0 <= place["y"] <= height - place["height"]
+        and "↵" in box.text_content()
+        and _table_rows(page, "#step-footprint") == {},
+        "Sortie : un long texte défile dans sa boîte, « Tirer » reste à l'écran, retours à la ligne"
+        " dessinés, plus de tableau pour un autre texte",
+        f"{size} · boîte {field['height']:.0f} px · bouton à {place['y']:.0f} px",
+    )
+    page.fill("#llm-prompt", _FRANCE)
+
+
+def _lab_twice_and_reset(r: Run) -> None:
+    """U9: « Deux fois à température 0 » puts both sliders at 0 on screen, B with A's other
+    settings, and sends what is shown; « Réinitialiser les réglages » gives the start back."""
+    page = r.page
+    twice, reset = page.locator("#twice-zero-button"), page.locator("#compare-reset")
+    page.click("#sampling-view-full")
+    page.locator("#lane-a-top_k").fill("5")
+    page.locator("#lane-a-top_k").dispatch_event("change")
+    page.locator("#compare-top_k").fill("33")
+    page.locator("#compare-top_k").dispatch_event("change")
+    expect(twice).to_be_enabled(timeout=10_000)
+    seq = r.ev.mark()
+    twice.click()
+    r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"].endswith(".b"), 30)
+    expect(twice).to_be_enabled(timeout=10_000)
+    names = ("temperature", "top_k", "top_p", "min_p")
+    shown = [
+        [float(page.input_value(f"#{prefix}-{name}")) for name in names]
+        for prefix in ("lane-a", "compare")
+    ]
+    sent = [[e["payload"]["sampling"][name] for name in names] for e in _lanes_started(r, seq)]
+    r.check(
+        shown[0] == shown[1] == sent[0] == sent[1]
+        and shown[0][:2] == [0, 5]
+        and float(page.input_value("#sampling-temperature")) == 0,
+        "« Deux fois à température 0 » : curseurs de A et B à 0 à l'écran, B reprend les autres"
+        " réglages de A, ce qui part est ce qui est affiché",
+        f"affiché {shown} · envoyé {sent}",
+    )
+    # The text cut, its candidates kept; then a click refused: the settings come back, and
+    # nothing is asked of the session's candidates while the request is on its way.
+    seq = r.ev.mark()
+    page.click("#tokenize-button")
+    r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"].endswith(".step"), 30)
+    expect(twice).to_be_enabled(timeout=10_000)
+    page.locator("#lane-a-temperature").fill("0.9")
+    page.locator("#lane-a-temperature").dispatch_event("change")
+    page.locator("#compare-temperature").fill("1.2")
+    page.locator("#compare-temperature").dispatch_event("change")
+    page.wait_for_timeout(400)  # the bars of these moves asked for
+
+    def refuse(route) -> None:  # noqa: ANN001
+        time.sleep(0.4)
+        route.fulfill(status=409, json={"detail": "Refus (e2e)."})
+
+    page.route("**/api/intentions/llm_compare", refuse)
+    try:
+        page.evaluate("performance.clearResourceTimings()")
+        twice.click()
+        expect(page.locator("#compare-status")).to_have_text("Refus (e2e).", timeout=5000)
+    finally:
+        page.unroute_all(behavior="wait")
+    page.wait_for_timeout(400)
+    asked = page.evaluate(
+        """() => { const all = performance.getEntriesByType('resource');
+          const sent = all.find(e => e.name.endsWith('/llm_compare'));
+          const bars = all.filter(e => e.name.endsWith('/llm_lab/distribution'));
+          return [bars.filter(e => e.startTime < sent.responseEnd).length, bars.length]; }"""
+    )
+    back = [float(page.input_value(f"#{x}-temperature")) for x in ("sampling", "lane-a", "compare")]
+    r.check(
+        back == [0.9, 0.9, 1.2]
+        and asked[0] == 0
+        and asked[1] >= 1
+        and _table_rows(page, "#compare-footprint").get("head") == ["Réglage A", "Réglage B"],
+        "« Deux fois à température 0 » refusé : les réglages d'avant reviennent, les barres"
+        " attendent la réponse, les textes encore affichés gardent leur tableau",
+        f"{back} · {asked}",
+    )
+    for button in ("#compare-reset", "#sampling-reset"):
+        page.locator("#lane-a-temperature").fill("1.1")
+        page.locator("#lane-a-temperature").dispatch_event("change")
+        page.locator("#compare-temperature").fill("0.4")
+        page.locator("#compare-temperature").dispatch_event("change")
+        page.locator(button).click()
+        back = [
+            float(page.input_value(f"#{prefix}-{name}"))
+            for prefix in ("sampling", "lane-a", "compare")
+            for name in ("temperature", "top_k")
+        ]
+        r.check(
+            back == [0.2, 20, 0.2, 20, 1.5, 20]
+            and reset.inner_text() == "Réinitialiser les réglages",
+            f"« Réinitialiser les réglages » ({button}) : A à 0,2, B à 1,5, top-k du harnais",
+            str(back),
+        )
+    page.click("#sampling-view-essential")
 
 
 def _lab_generation(r: Run) -> None:
@@ -18864,6 +19062,7 @@ def _lab_generation(r: Run) -> None:
             "A et B aux mêmes réglages : dit ; A et l'étape 3 bougent ensemble",
             page.input_value("#lane-a-temperature"),
         )
+        _lab_sofar(r)
         expect(button).to_be_enabled(timeout=10_000)
         seq = r.ev.mark()
         button.click()
@@ -18884,6 +19083,14 @@ def _lab_generation(r: Run) -> None:
             "« Générer » : le texte de l'Entrée continué par A puis B, chacun sous ses réglages,"
             " côte à côte",
             f"{_lane_text(page, 'a')!r} · {_lane_text(page, 'b')!r} · {boxes}",
+        )
+        rows = _table_rows(page, "#compare-footprint")
+        r.check(
+            rows.get("head") == ["Réglage A", "Réglage B"]
+            and list(rows)[1:] == _FOOTPRINT_KINDS
+            and rows["cost"] == [_FREE_LOCAL] * 2,
+            "« Générer » : le tableau coût et empreinte sous les deux textes, A et B",
+            str(rows),
         )
         r.shot("64-llm-nu-comparaison", full_page=True)
         token = page.locator("#compare-b .lane-token").nth(1)
@@ -18979,6 +19186,19 @@ def _lab_generation(r: Run) -> None:
         refused = r.api("POST", "/api/intentions/send", {"message": "Pendant la comparaison"})
         expect(page.locator("#generate-button")).to_be_disabled(timeout=5000)
         r.ev.wait("llm_token", seq, lambda p: p["request_id"] == f"{rid}.b", 30)
+        during = []
+        for theme in ("light", "dark"):
+            _pick_theme(page, theme)
+            during += _lab_overflow_390(page)
+            r.shot(f"u9-pendant-390-{theme}")
+            _lab_leave_390(page)
+        _pick_theme(page, "system")
+        r.check(
+            not during and _table_rows(page, "#compare-footprint") == {},
+            "pendant une génération, à 390 px et en projection, clair et sombre : aucun"
+            " débordement, pas encore de tableau",
+            str(during),
+        )
         page.locator("#stop-button").click()
         r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"] == f"{rid}.b", 30)
         expect(button).to_be_enabled(timeout=10_000)
@@ -18995,6 +19215,12 @@ def _lab_generation(r: Run) -> None:
             "« Arrêter » pendant B : les deux colonnes gardent leur texte, A coupé à 40 tokens",
             f"{ended} · {statuses}",
         )
+        rows = _table_rows(page, "#compare-footprint")
+        r.check(
+            rows.get("head") == ["Réglage A"],
+            "B arrêté : le tableau ne porte que A, arrivé à son terme",
+            str(rows),
+        )
         # « Arrêter » during A: B is never started.
         seq = r.ev.mark()
         button.click()
@@ -19009,6 +19235,10 @@ def _lab_generation(r: Run) -> None:
             and page.inner_text("#compare-b .compare-lane-status") == "Génération arrêtée.",
             "« Arrêter » pendant A : B n'est pas lancée",
             page.inner_text("#compare-b .compare-lane-status"),
+        )
+        r.check(
+            _table_rows(page, "#compare-footprint") == {},
+            "« Arrêter » pendant A : aucun tableau",
         )
 
         # K4: « Deux fois à température 0 ».
@@ -19036,10 +19266,18 @@ def _lab_generation(r: Run) -> None:
             f"{verdict[:80]!r} · {shown[:80]!r} · sous les voies : {below}",
         )
 
+        _lab_twice_and_reset(r)
+        cut = _lab_overflow_390(page) + [_table_cut(page, "#compare-footprint")]  # projection
+        _lab_leave_390(page)
+        r.check(
+            cut == [0] and _table_rows(page, "#compare-footprint") != {},
+            "à 390 px en projection, le tableau de A et B reste entier",
+            str(cut),
+        )
         problems = []
         for theme in ("light", "dark"):
             _pick_theme(page, theme)
-            problems += _contrast_sweep(r, ["#sec-generation"])
+            problems += _contrast_sweep(r, ["#sec-generation", "#part-token"])
         _pick_theme(page, "system")
         problems += _lab_overflow_390(page)
         widths = page.locator("#sampling-controls input[type=range]:visible").evaluate_all(

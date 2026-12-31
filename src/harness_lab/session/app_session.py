@@ -13093,10 +13093,13 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         """One answer of the demonstration: `llm_generation_started`, one `llm_token` per
         fragment of text, `llm_generation_ended`. Only an answer the model ended, or cut at
         `llm_structured.MAX_TOKENS`, carries `format_check`, read by the session on the whole
-        text (AD-1): a stopped or failed one proves nothing."""
+        text (AD-1): a stopped or failed one proves nothing. U9: its footprint is measured and
+        counted as any local call's, and carried on its end event."""
         journal = self._journal()
         started = time.monotonic()
         ended: dict[str, Any] = {"request_id": answer_id, "status": "cancelled"}
+        measure: greenops.Measure | None = None
+        rendered = None
         pieces: list[str] = []
         output_tokens = 0
         with scoped(**self._lab_scope(answer_id), origin="model", trigger="user"):
@@ -13137,6 +13140,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                 journal.emit("llm_generation_started", started_payload.model_dump(mode="json"))
                 stop_reason = None
                 kwargs = {} if grammar is None else {"grammar": grammar}
+                measure = self._local_meter.start(machine=served)
                 for fragment in engine.complete(
                     rendered.ids, (), llm_structured.MAX_TOKENS, cancel, **kwargs
                 ):
@@ -13173,6 +13177,12 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                 ended["duration_ms"] = _ms(time.monotonic() - started)
                 ended["answer_tokens"] = output_tokens
                 ended["figures_text"] = {"answer_tokens": self._n(output_tokens)}
+                if measure is not None:
+                    impact = measure.stop()  # the tracker never left running
+                    if output_tokens:  # none for a call without output, as a turn's
+                        ended |= impact.fields(self._language) | {"hosting": "local"}
+                        cells = self._local_cache_cells(None, _evaluated(engine), len(rendered.ids))
+                        self._count_impact(impact, None, cells, ended["duration_ms"])
                 payload_end = LlmGenerationEndedPayload.model_validate(
                     in_language(ended, self._language)
                 )

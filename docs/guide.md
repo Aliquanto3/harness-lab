@@ -552,12 +552,17 @@ sous l'étape explique le pas affiché. La Transformation a ses propres boutons.
     « ? »). À chaque mouvement, la session recalcule, sans nouvelle génération, qui reste en
     lice et la chance de chacun d'être tiré : un candidat écarté est marqué (« écarté
     (top-p) »), la probabilité du modèle ne bouge pas, et le reste du vocabulaire n'est pas
-    tiré ici. « Revenir aux valeurs du harnais » remet celles que l'atelier envoie toujours
-    (température 0,7, top-k 20, top-p 0,8, min-p 0). Bouger un réglage efface le token tiré :
+    tiré ici. « Réinitialiser les réglages » remet les valeurs de départ : A à la température 0,2,
+    B (étape 4) à 1,5, le reste aux valeurs du harnais (top-k 20, top-p 0,8, min-p 0). Bouger un réglage efface le token tiré :
     il l'avait été avec d'autres réglages.
   - **Token tiré** : « 🎲 Tirer le token suivant » fait tirer un seul token au moteur, avec les
     réglages affichés ; les Logits et le Tirage montrent alors ses vrais candidats, sa ligne
-    marquée, et « derniers tirages » rappelle les derniers tokens tirés au même endroit.
+    marquée, et « derniers tirages » rappelle les derniers tokens tirés au même endroit. À côté du
+    bouton, « Le texte jusqu'ici » montre le texte de départ, les tokens ajoutés et le token tiré,
+    le dernier encadré et marqué « dernier », les blancs dessinés (␣, ↵) ; un long texte défile dans
+    sa boîte. Sous le bouton, un tableau donne la durée, le coût (« 0 $ d'API », le témoin est
+    local), l'électricité et le carbone du tirage ; dans l'exemple, ou après un arrêt ou une erreur,
+    pas de tableau.
     « ↺ Ajouter à la suite » l'ajoute à l'Entrée, en colonne marquée, pour tirer le suivant :
     c'est toute la génération, un token à la fois. « Retirer le dernier » enlève le dernier
     ajouté ; 64 ajouts au plus, et changer le texte les efface. Ce pas lit le texte tel quel,
@@ -592,7 +597,11 @@ second sous-onglet, disent ce qui entoure le calcul, avec le modèle actif :
   enregistrés avec lui, marqués « Exemple ».
   - **Deux fois à température 0.** Le même texte, A puis B, avec les réglages A et la température
     à 0 ; le verdict, sous les deux colonnes, dit si les textes sont identiques ou à partir de
-    quel mot ils diffèrent.
+    quel mot ils diffèrent. Les curseurs de A et de B passent à 0 à l'écran, B reprend les autres
+    réglages de A : ce qui part est ce qui est affiché.
+  - **Coût et empreinte.** Après chaque génération, un tableau sous les deux colonnes donne, pour A
+    et B, la durée, le coût, l'électricité et le carbone (une valeur absente se lit « non
+    mesuré »). Un texte arrêté ou en erreur n'y a pas de colonne.
 - **A. Chargement du modèle.** L'écran montre le dernier chargement fait dans l'atelier. Pour un
   fichier chargé par HarnessLab, quatre blocs reliés par des flèches (lire le fichier, placer en
   mémoire, réserver le contexte, prêt), l'un sous l'autre sur un écran étroit. Le moteur fait les
@@ -634,7 +643,9 @@ second sous-onglet, disent ce qui entoure le calcul, avec le modèle actif :
   s'écrivent au fil de l'eau, l'une après l'autre, côte à côte (l'une sous l'autre sur un écran
   étroit) ; le verdict arrive à la fin de chacune, sur son texte entier. « Arrêter » ou une erreur
   garde le texte déjà reçu, sans verdict sur la réponse interrompue. Une page rechargée ou un
-  autre onglet ne montre pas une démonstration en cours.
+  autre onglet ne montre pas une démonstration en cours. À la fin, un tableau donne la durée, le
+  coût (« 0 $ d'API »), l'électricité et le carbone des deux réponses, comptées dans « Dépense »
+  comme les autres appels locaux.
 
 Les textes de la page sont dans `content/llm_lab.yaml`. Les événements de l'écran sont tracés
 dans le contexte `llm` : le journal des événements de l'atelier les liste, aucun volet ne les
