@@ -5634,8 +5634,8 @@ _FIGURES_SHOW_JS = """(f, end) => {
 def _long_gauge_sentence(r: Run) -> None:
     """T12: the gauge saying its first tier (its longest sentence, written into the page:
     `clear_tool_results` plays the tier itself) keeps « Réinitialiser » in the window from 768 px,
-    and shows « (60 %) » from 1280 to 1440 px, in the three languages; at 390 px, where the bar is
-    wider than the window anyway, the model menu's button does not widen it. With no chip linked,
+    and shows « (60 %) » from 1280 to 1440 px, in the three languages; at 390 px (U15) every
+    control is whole in the window and the page does not scroll sideways. With no chip linked,
     the wider windows keep « Réinitialiser » in words past 1600 px, and the gauge's legend; in
     projection mode the legend waits for 2300 px, its place taken by the figures (C4)."""
     page = r.page
@@ -5709,21 +5709,58 @@ def _long_gauge_sentence(r: Run) -> None:
                     "; ".join(problems),
                 )
             page.set_viewport_size({"width": 390, "height": 844})
-            time.sleep(0.3)
-            button = page.locator("#model-picker").bounding_box()["width"]
-            reset = page.locator("#reset-button").bounding_box()["width"]
-            cut = [w for w in _model_picker_problems(r) if ": nom" not in w]
+            problems = []
+            for lang, words in sentences:
+                text = f"≈ 2 700 / 4 096 tokens · 66 % · {words}"
+                figures.evaluate("(e, t) => { e.textContent = t; }", text)
+                time.sleep(0.3)
+                problems += [f"{lang} : {why}" for why in _phone_bar_problems(r)]
+                if why := figures.evaluate(_FIGURES_SHOW_JS, "66 %"):
+                    problems.append(f"{lang} : {why}")
             r.check(
-                button <= 140 and reset <= 60 and not cut,
-                f"390 × 844 en {mode} : « Réseau » et « ▾ » restent dans le bouton du modèle, "
-                "« Réinitialiser » en symbole",
-                f"{button:.0f} px, {reset:.0f} px, {cut}",
+                not problems,
+                f"390 × 844 en {mode}, jauge au premier palier : commandes entières dans la "
+                "fenêtre, nom du modèle lisible, « 66 % » lisible, aucun défilement en largeur",
+                "; ".join(problems),
             )
     finally:
         page.set_viewport_size(viewport)
         if projected:
             _toggle_projection(page)
         figures.evaluate("(e, h) => { e.innerHTML = h; }", before)
+
+
+# U15: the notes of the bar that cover each other, a control, or leave the window.
+_NOTES_JS = """() => {
+  const seen = (e) => e.checkVisibility() && e.offsetWidth > 1 && e.offsetHeight > 1;
+  const notes = [...document.querySelectorAll('.top-bar > .d1-reason, .top-bar > .top-status')]
+    .filter((e) => seen(e) && e.textContent.trim());
+  const others = [...document.querySelectorAll('.top-bar button, .top-bar select, .pane')]
+    .filter((e) => seen(e));
+  const problems = [];
+  const cross = (a, b) => a.left < b.right - 1 && a.right > b.left + 1
+    && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+  notes.forEach((note, n) => {
+    const a = note.getBoundingClientRect(), name = note.id || note.className;
+    if (a.left < 0 || a.right > innerWidth || a.bottom > innerHeight) problems.push(`${name} sort`);
+    if (note.scrollWidth > note.clientWidth + 1) problems.push(`${name} coupé`);
+    for (const e of [...notes.slice(n + 1), ...others]) {
+      if (cross(a, e.getBoundingClientRect())) {
+        problems.push(`${name} sur ${e.id || e.dataset.pane || e.className}`);
+      }
+    }
+  });
+  return { problems, count: notes.length };
+}"""
+
+
+def _phone_bar_problems(r: Run) -> list[str]:
+    """U15: under 768 px, each control of the bar whole in the window, the page not scrolling
+    sideways, the notes clear of each other, of the controls and of the panes."""
+    problems = _top_bar_problems(r, None)
+    if (scroll := r.page.evaluate(_H_SCROLL_JS)) > 0:
+        problems.append(f"la page défile de {scroll} px ({r.page.evaluate(_WIDEST_JS)})")
+    return problems + r.page.evaluate(_NOTES_JS)["problems"]
 
 
 class _Requests(list):
@@ -6409,11 +6446,6 @@ def s_mcp_attach(r: Run) -> None:
             root.dataset.theme = c === "dark" ? "dark" : "light"; }""",
             classes,
         )
-        # The bar at the bottom already overflows at 390 px: « + MCP » adds nothing to it.
-        wide = "document.documentElement.scrollWidth"
-        toggle.evaluate("e => (e.style.display = 'none')")
-        alone = page.evaluate(wide)
-        toggle.evaluate("e => (e.style.display = '')")
         toggle.scroll_into_view_if_needed()
         toggle.click()
         box, line = panel.bounding_box(), field.bounding_box()
@@ -6423,10 +6455,10 @@ def s_mcp_attach(r: Run) -> None:
             and box["x"] + box["width"] <= width
             and box["y"] + box["height"] <= height
             and line["width"] >= 120
-            and page.evaluate(wide) <= alone
+            and page.evaluate(_H_SCROLL_JS) <= 0
             and panel.evaluate("e => e.scrollWidth <= e.clientWidth"),
             f"{name} : panneau entier dans la fenêtre, saisie lisible, sans défilement de côté",
-            f"{box} {line} page {alone} -> {page.evaluate(wide)}",
+            f"{box} {line} défile de {page.evaluate(_H_SCROLL_JS)} px",
         )
         r.shot(f"s35-{name}")
         page.keyboard.press("Escape")
@@ -32768,10 +32800,8 @@ def s_scenario_suivant(r: Run) -> None:
         "() => { const n = document.getElementById('guide-do');"
         " const b = n.getBoundingClientRect();"
         " const g = document.getElementById('guide').getBoundingClientRect();"
-        " const wide = () => document.documentElement.scrollWidth;"
-        " const shown = wide(); n.style.display = 'none';"
-        " const without = wide(); n.style.display = '';"
-        " return [b.width, b.left - g.left, g.right - b.right, without - shown]; }"
+        " const d = document.documentElement;"
+        " return [b.width, b.left - g.left, g.right - b.right, d.clientWidth - d.scrollWidth]; }"
     )
     text = _flat(button.inner_text())
     box = page.evaluate(fits)
@@ -34272,6 +34302,65 @@ def _arch_zone_labels(r: Run) -> None:
     _switch_language(r, "fr")
 
 
+def _phone_bar(r: Run) -> None:
+    """U15: from 360 to 767 px, in fr, en and de, normal and projection: the bar wraps inside the
+    window, at rest and during a turn started elsewhere, a status message included; its two panels
+    open whole. From 768 px the bar keeps its one line of 56 px (72 in projection)."""
+    page = r.page
+    for lang in ("fr", "en", "de"):
+        page.set_viewport_size({"width": 1600, "height": 900})
+        _switch_language(r, lang)
+        r.launch("short_memory")
+        for projection in (False, True):
+            page.set_viewport_size({"width": 1600, "height": 900})
+            if projection:
+                _toggle_projection(page, stage=True)
+            mode = f"{lang}, mode {'projection' if projection else 'normal'}"
+            problems = []
+            for width, height in ((360, 800), (390, 844), (640, 900), (767, 1024)):
+                page.set_viewport_size({"width": width, "height": height})
+                time.sleep(0.3)
+                found = _phone_bar_problems(r) + _bar_panels_problems(r)
+                problems += [f"{width} px : {why}" for why in found]
+            page.set_viewport_size({"width": 768, "height": 1024})
+            time.sleep(0.3)
+            tall = page.locator(".top-bar").evaluate("n => n.offsetHeight")
+            if tall != (72 if projection else 56):
+                problems.append(f"768 px : barre de {tall} px")
+            r.check(
+                not problems,
+                f"U15 : {mode}, 360 à 767 px : barre du bas entière, panneaux dans la fenêtre, "
+                "aucun défilement en largeur ; à 768 px, une ligne comme avant",
+                "; ".join(problems),
+            )
+            page.set_viewport_size({"width": 390, "height": 844})
+            seq = r.ev.mark()
+            r.api("POST", "/api/intentions/send", {"message": "[lent] Bonjour [long]"})
+            r.wait_turn_started(seq, "tour lent")
+            expect(page.locator("#model-picker-d1-why")).to_be_visible(timeout=5000)
+            during = _phone_bar_problems(r)
+            # A message of the session beside the reasons, measured at once: the page's next
+            # render writes its own.
+            notes = page.evaluate(
+                "() => { document.getElementById('top-status').textContent ="
+                f" 'Le modèle demandé est déjà actif : rien à charger.'; return ({_NOTES_JS})(); }}"
+            )
+            during += notes["problems"]
+            if lang == "fr":
+                r.shot(f"u15-barre-390-{'projection' if projection else 'normal'}")
+            r.api("POST", "/api/intentions/stop", {})
+            r.ev.wait("turn_ended", seq, timeout=60)
+            r.wait_idle()
+            r.check(
+                not during and notes["count"] == 3,
+                f"U15 : {mode}, 390 px pendant un tour : raisons et message d'état l'un sous "
+                "l'autre, sans rien recouvrir",
+                f"{during} {notes}",
+            )
+        page.set_viewport_size({"width": 1600, "height": 900})
+        _toggle_projection(page)
+
+
 def s_barre_du_bas(r: Run) -> None:
     """Lot C (C2): at 1280 x 720 and 1440 x 900, in fr and de, normal and projection mode, the
     bottom bar holds on one line, with the scenario's and the model's names readable (U4: one
@@ -34347,6 +34436,7 @@ def s_barre_du_bas(r: Run) -> None:
                 )
             if projection:
                 _toggle_projection(page)
+    _phone_bar(r)
     _bottom_bar_arrows(r)
     _arch_zone_labels(r)
     page.set_viewport_size({"width": 1280, "height": 720})

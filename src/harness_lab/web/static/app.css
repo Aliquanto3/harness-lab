@@ -4564,8 +4564,8 @@ p.brick-pending {
   }
 }
 
-/* Under 768 px the bar is wider than the window whatever it does: the name gives way, not to
-   widen it more; « Réseau » and « ▾ » stay. */
+/* Under 768 px the bar wraps (U15, last section of this file) and the button takes the free room
+   of its line: its minimum gives way first. */
 @media (width < 768px) {
   .model-picker {
     min-width: 5rem;
@@ -6812,5 +6812,128 @@ body > .site-nav {
   .top-bar > .cache-gauge,
   .top-bar .reset-word {
     display: none;
+  }
+}
+
+/* ---------- U15: the projection's strip under 768 px ----------
+   One button by line, its title cut (whole in its tooltip): side by side in the narrow column,
+   the titles pushed the page sideways. */
+@media (width < 768px) {
+  .stage-strip {
+    flex-wrap: wrap;
+    gap: var(--spacing-1);
+  }
+
+  .stage-strip-item {
+    flex: 1 1 100%;
+  }
+
+  .stage-strip-title {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .stage-strip-sub {
+    display: none;
+  }
+}
+
+/* ---------- U15: the bar under 768 px (a phone) ----------
+   It wraps instead of leaving the window: the gauge on its own line, the scenario and its
+   neighbours, then the panes, the model and « Réinitialiser ». The notes (why a control is
+   greyed, the status message) are lines of the bar, one under the other, not over its edge where
+   they covered each other. Only what takes no focus is moved (`order`). */
+@media (width < 768px) {
+  :is(:root, :root.projection) .top-bar {
+    flex-wrap: wrap;
+    flex-basis: auto;
+    height: auto;
+    min-height: var(--spacing-top-bar-height);
+    margin-top: 0;
+    padding: var(--spacing-1) var(--spacing-2);
+    gap: var(--spacing-1);
+  }
+
+  :is(:root, :root.projection) .top-bar > #gauge {
+    order: -1;
+    flex: 1 1 calc(100% - 40px - var(--spacing-1)); /* the cache gauge beside it */
+    gap: var(--spacing-2);
+    min-width: 0;
+  }
+
+  .top-bar > .cache-gauge {
+    order: -1;
+  }
+
+  :is(:root, :root.projection) .top-bar .gauge-stack {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+  }
+
+  .top-bar .gauge-bar {
+    min-width: 0;
+  }
+
+  /* Two lines at most, as from 840 to 999 px. */
+  .top-bar .gauge-figures {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    flex: 0 1 auto;
+    max-width: 60%;
+    white-space: normal;
+    line-height: 1.2;
+  }
+
+  :is(:root, :root.projection) .top-bar > select.scenario-picker {
+    flex: 1 1 10rem;
+    min-width: 0;
+    max-width: none;
+  }
+
+  /* A basis that keeps ten letters of its name: it goes to the next line rather than shrink. */
+  :is(:root, :root.projection) .top-bar > button.model-picker {
+    flex: 1 1 12rem;
+    max-width: none;
+  }
+
+  .top-bar .pane-chip {
+    max-width: 100%;
+  }
+
+  .top-bar > .d1-reason:is(#model-picker-d1-why, .c2-nav-reason),
+  .top-bar > .top-status:not(:empty) {
+    position: static;
+    order: -2;
+    flex: 1 1 100%;
+    max-width: 100%;
+    border-radius: var(--rounded-md);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  /* Upwards from the bar's top edge, whatever the line of their button, clear of the shared bar
+     on its three or four lines. */
+  .top-bar .pane-menu,
+  .top-bar .window-picker {
+    position: static;
+  }
+
+  .top-bar .pane-menu-list,
+  .top-bar .window-panel {
+    max-height: max(12rem, calc(100vh - 23rem));
+  }
+
+  .top-bar .pane-menu-list {
+    right: var(--spacing-2);
+    bottom: calc(100% + var(--spacing-1));
+  }
+
+  .top-bar .window-panel {
+    left: 0;
+    bottom: calc(100% + var(--spacing-2));
   }
 }
