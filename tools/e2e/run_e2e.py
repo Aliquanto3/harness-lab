@@ -31353,6 +31353,12 @@ def s_agent_eval(r: Run) -> None:
         finally:
             page.unroute("**/side_by_side?*", departing)
         # 5. The system prompt changed from the page's own link, every case again, compared.
+        page.locator("#ev-settings a[href='/?open=model']").click()
+        expect(page.locator("#model-picker")).to_have_attribute(
+            "aria-expanded", "true", timeout=10000
+        )
+        r.check("open=" not in page.url, "« Changer » ouvre le menu du modèle", page.url)
+        _goto_evaluation(r)
         page.locator("#ev-settings a[href='/?open=system_prompt']").click()
         expect(page.locator("#system-prompt-text")).to_be_visible(timeout=10000)
         page.fill("#system-prompt-text", pirate)
