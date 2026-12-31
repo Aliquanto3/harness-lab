@@ -214,6 +214,12 @@
         <progress id="candidates-progress" class="search-bar" max="1" value="0" aria-labelledby="candidates-progress-text" hidden></progress>
       </div>
       <div id="candidates" class="model-groups"><p class="models-zone-note loading-note" data-i18n="diagnostic.loading">Diagnostic en cours…</p></div>
+      <!-- U4: the Hugging Face cache and LM Studio's folders, never read at launch. -->
+      <div class="search-more">
+        <button type="button" id="search-more" class="button-secondary" aria-describedby="search-more-help" data-i18n="diagnostic.search_more.button">Chercher d'autres modèles sur ce PC</button>
+        <p id="search-more-help" data-i18n="diagnostic.search_more.help">Dans le cache Hugging Face et les dossiers de LM Studio, qui ne sont pas lus au lancement.</p>
+        <p id="search-more-status" role="status"></p>
+      </div>
       <details id="select-model" open>
         <summary data-i18n="models.view.add_file">Ajouter un fichier…</summary>
         <p id="model-path-label" data-i18n="diagnostic.path_label">Ou indiquez le chemin d'un fichier GGUF :</p>
@@ -2349,6 +2355,43 @@
       if (path) chooseModel({ kind: "file", ref: path });
     });
 
+    // U4 (CAP-4): turns on, for the rest of the session, the search of the Hugging Face cache and
+    // LM Studio's folders; the next `/api/diagnostic` lists what it found. Says how many sources
+    // came, or why it failed; never « no other model » when the list could not be read again.
+    const localSources = () =>
+      new Set((body?.models?.groups ?? []).flatMap((g) => g.models).filter((m) => m.kind !== "cloud").map((m) => m.value).concat([...candidates.keys()]));
+    let searchingMore = false;
+    async function searchMore() {
+      if (searchingMore) return;
+      searchingMore = true;
+      const button = $("search-more");
+      markBlocked(button, true); // not `disabled`: it keeps the focus
+      const say = (text) => { $("search-more-status").textContent = text; };
+      say(t("diagnostic.search_more.searching"));
+      const before = localSources();
+      try {
+        const { ok, body: answer } = await post("/api/intentions/search_more", {});
+        if (!ok) {
+          say(answer.detail || t("diagnostic.search_more.refused"));
+          return;
+        }
+        loadDiagnostic();
+        while (loading) await loading; // a reading begun before the search gives one more
+        if (loadFailed) {
+          say(t("diagnostic.search_more.unread"));
+          return;
+        }
+        const added = [...localSources()].filter((value) => !before.has(value)).length;
+        say(added ? t("diagnostic.search_more.found", { count: added }) : t("diagnostic.search_more.found_none"));
+      } catch (error) {
+        say(t("diagnostic.failed", { cause: error.message }));
+      } finally {
+        searchingMore = false;
+        markBlocked(button, false);
+      }
+    }
+    $("search-more").addEventListener("click", searchMore);
+
     // ---------- filters and sort: presentation, nothing asked of the server ----------
 
     function setHosting(value) {
@@ -2370,13 +2413,14 @@
     // One `/api/diagnostic` request at a time; the calls made meanwhile give one more.
     let loading = null;
     let loadAgain = false;
+    let loadFailed = false; // the last one's outcome
     function loadDiagnostic() {
       if (loading) {
         loadAgain = true;
         return loading;
       }
       loading = fetchDiagnostic()
-        .catch(() => {}) // the next event or intention reads it again
+        .catch(() => { loadFailed = true; }) // the next event or intention reads it again
         .finally(() => {
           loading = null;
           if (loadAgain) {
@@ -2389,7 +2433,9 @@
 
     async function fetchDiagnostic() {
       const response = await fetch("/api/diagnostic");
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const answer = await response.json();
+      loadFailed = false;
       if (historyUpTo === null) historyUpTo = answer.seq ?? 0;
       body = answer;
       if (!viewChosen) modelsView = answer.models_view === "detailed" ? "detailed" : "compact";

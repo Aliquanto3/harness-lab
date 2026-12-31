@@ -18,8 +18,8 @@ vous avez lancé (Ollama, llama-server) ou un modèle cloud. Pour obtenir le mod
 
 Le modèle se change sans relancer HarnessLab, entre deux tours (pas pendant un tour ni une
 validation) :
-- **Barre du bas** : le menu « Changer de modèle… », à droite de l'indicateur de modèle, liste
-  les fichiers GGUF du poste, les modèles d'un serveur local déjà lancé et les modèles cloud
+- **Barre du bas** : le bouton qui porte le nom du modèle actif (avec « Réseau » s'il est distant)
+  ouvre un menu. Il liste les fichiers GGUF du poste, les modèles d'un serveur local déjà lancé et les modèles cloud
   déclarés. Un clic sur un modèle local le charge aussitôt ; « Arrêter » rend le modèle précédent.
   Un modèle cloud ouvre d'abord son avertissement, et rien n'est envoyé avant votre accord. Un
   modèle dont la clé manque ouvre la page Modèles, au champ de cette clé.
@@ -71,18 +71,19 @@ modèle, qui le sert et sa taille. Les lignes sont en trois groupes :
 - « À configurer : clé API manquante » : un modèle cloud sans clé.
 
 Le champ du haut filtre la liste. Au clavier, les flèches, Début et Fin la parcourent sans rien
-charger, Entrée choisit et Échap ferme. Un modèle inutilisable reste listé, avec sa raison.
-Pendant un tour ou un chargement, le menu est bloqué et dit pourquoi. Au bas du menu,
-« Ajouter d'autres modèles… » cherche aussi dans le cache Hugging Face et les dossiers de LM Studio,
-jamais lus au lancement, et « Autre fichier ou clé API… » ouvre la page Modèles.
+charger, Entrée choisit et Échap ferme. Un modèle local incompatible
+n'y figure pas : la page Modèles le montre, avec sa raison. S'il est actif, la barre le nomme
+toujours. Pendant un tour ou un chargement, le menu est bloqué et dit pourquoi. Au bas du menu,
+« Gérer les modèles » ouvre la page Modèles : clé API, chemin d'un fichier, et « Chercher d'autres
+modèles sur ce PC », qui lit aussi le cache Hugging Face et les dossiers de LM Studio, jamais lus au
+lancement.
 
 Dans chaque groupe, les modèles sont rangés par éditeur, puis du plus petit au plus grand ;
 la taille en paramètres (« 2 B ») est lue dans l'en-tête du fichier, dans les détails d'Ollama ou
 dans le nom. L'éditeur est reconnu par `content/models/publishers.yaml`
 (architecture, puis nom) ; un modèle inconnu va dans « Autres éditeurs ».
 
-**Tableau des modèles.** Au bas du menu, « Tableau des modèles et de leurs capacités… » ouvre la
-page « Modèles »
+**Tableau des modèles.** Au bas du menu, « Gérer les modèles » ouvre la page « Modèles »
 (`/diagnostic` ; l'ancienne adresse `/models` y redirige). Une carte par modèle, groupée par
 éditeur : un même fichier trouvé sous plusieurs sources (le fichier d'Ollama et le modèle
 qu'Ollama sert, une copie dans le cache Hugging Face et dans LM Studio…) n'a qu'une carte,
@@ -526,7 +527,7 @@ GPT-6.1 Sol figure en commentaire dans `harness-lab.toml` (il raisonne toujours)
 
 ### Revenir au modèle local
 
-Cliquez sur un fichier GGUF dans le menu « Changer de modèle… » de la barre du bas, ou
+Cliquez sur un fichier GGUF dans le menu des modèles de la barre du bas, ou
 cliquez, page Modèles, sur la carte d'un fichier puis sur « Choisir ce modèle » : le modèle local est
 rechargé sans relance, conversation gardée.
 

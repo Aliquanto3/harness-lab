@@ -1678,8 +1678,8 @@ def create_app(
 
     @app.post("/api/intentions/search_more")
     def search_more() -> dict[str, object]:
-        """CAP-4: the « Ajouter d'autres modèles » button. Turns on, for the rest of the
-        session, the search of the Hugging Face cache and LM Studio's folders, skipped at
+        """CAP-4: « Chercher d'autres modèles sur ce PC » (Models page): turns on, for the rest of
+        the session, the search of the Hugging Face cache and LM Studio's folders, skipped at
         launch; the next `/api/diagnostic` lists what it found."""
         _diagnostic_class_b()
         result = session.search_more()

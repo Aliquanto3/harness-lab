@@ -1069,7 +1069,7 @@ scenarios:
     brief:
       see_text: >-
         You have a reference run and its witness replay. Change one thing, only one: the system
-        prompt, in its drawer, or the model with “Change model…”.
+        prompt, in its drawer, or the model, in the bottom bar.
       do_text: >-
         Run the suite again, then choose A (the reference) and B (the new run) and read “Compare A
         and B”. Each line is “fixed”, “regressed” or “unchanged”.

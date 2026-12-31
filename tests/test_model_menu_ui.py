@@ -55,12 +55,62 @@ def test_every_text_of_the_menu_is_used_and_exists(lang):
     menu = _model(lang)["menu"]
     source = _source("model-menu.js") + _source("app.js")
     assert set(re.findall(r"main\.model\.menu\.([a-z_]+)", source)) == set(menu)
+    assert (
+        menu["empty"]
+        == {
+            "fr": "Aucun modèle utilisable pour l'instant : ajoutez-en un sur la page Modèles.",
+            "en": "No usable model yet: add one on the Models page.",
+            "de": "Noch kein nutzbares Modell: Fügen Sie eines auf der Seite Modelle hinzu.",
+        }[lang]
+    )
     for key in ("not_loaded", "gone", "already_active"):
         assert "{model}" in menu[key], key
     assert "{reason}" in menu["not_loaded"]
-    assert all("{count}" in menu["found"][form] for form in ("one", "other"))
     # The two-step choice is gone, with its texts.
     assert not {"load", "choose", "open_table", "suffix_active"} & set(_model(lang))
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_one_button_says_the_model_and_the_menu_has_one_link(lang):
+    """U4: « Réseau » in words for a network model, whole in the accessible name; one link."""
+    model = _model(lang)
+    assert (model["network"], model["picker_manage"]) == {
+        "fr": ("Réseau", "Gérer les modèles"),
+        "en": ("Network", "Manage models"),
+        "de": ("Netzwerk", "Modelle verwalten"),
+    }[lang]
+    assert "{hosting}" in model["active_label"] and "{model}" in model["active_label"]
+    assert not {"picker_table", "picker_search_more", "picker_other"} & set(model)
+    assert "model-indicator" not in "".join(
+        _source(n) for n in ("index.html", "app.css", "toolbar.js")
+    )
+    menu = _source("model-menu.js")
+    assert menu.count('.href = "/diagnostic"') == 1 and 'el("a"' in menu
+    assert "item.usable || item.group" in menu  # an incompatible local model is not listed
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_the_search_on_this_pc_is_on_the_models_page(lang):
+    """U4: moved from the menu with its states; no other caller."""
+    texts = yaml.safe_load(LANGS[lang].read_text(encoding="utf-8"))["diagnostic"]["search_more"]
+    page = _source("diagnostic.html")
+    assert set(re.findall(r"diagnostic\.search_more\.([a-z_]+)", page)) == set(texts)
+    assert (
+        texts["button"]
+        == {
+            "fr": "Chercher d'autres modèles sur ce PC",
+            "en": "Search this PC for other models",
+            "de": "Weitere Modelle auf diesem PC suchen",
+        }[lang]
+    )
+    assert all("{count}" in texts["found"][form] for form in ("one", "other"))
+    assert 'id="search-more-status" role="status"' in page
+    callers = [
+        p.name
+        for p in STATIC.glob("*.*")
+        if "intentions/search_more" in p.read_text(encoding="utf-8", errors="ignore")
+    ]
+    assert callers == ["diagnostic.html"]
 
 
 def test_the_bar_has_a_button_and_no_second_step():

@@ -1136,7 +1136,7 @@ scenarios:
     brief:
       see_text: >-
         Sie haben einen Referenzlauf und seine Zeugen-Wiederholung. Ändern Sie eine Sache, nur
-        eine: den Systemprompt in seiner Schublade oder das Modell mit „Modell wechseln…“.
+        eine: den Systemprompt in seiner Schublade oder das Modell in der unteren Leiste.
       do_text: >-
         Starten Sie die Suite erneut, wählen Sie dann A (die Referenz) und B (den neuen Lauf) und
         lesen Sie „A und B vergleichen“. Jede Zeile ist „behoben“, „verschlechtert“ oder

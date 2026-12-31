@@ -350,8 +350,8 @@ sur la page Modèles. Pour ce test de présence, seuls le dossier des modèles, 
 explicites (dont le modèle enregistré dans `settings.json`) et Ollama (un appel à son serveur
 local et son dossier `~/.ollama/models`) sont lus. Le cache Hugging Face et LM Studio ne sont
 pas parcourus au démarrage : cela évite qu'une installation chargée de modèles fige le premier
-lancement. Pour les ajouter, choisissez « Ajouter d'autres modèles… », en fin de liste du menu
-des modèles de l'Atelier Harnais (page `/`) : la recherche liste les fichiers trouvés sans les
+lancement. Pour les ajouter, cliquez sur « Chercher d'autres modèles sur ce PC », sous les modèles
+locaux de la page Modèles : la recherche liste les fichiers trouvés sans les
 tester, et le fichier que vous choisissez est testé à ce moment-là. Si aucun modèle n'est
 trouvé, la page Modèles propose de saisir le chemin d'un fichier `.gguf` à la main
 (partage, clé USB, cache Hugging Face, LM Studio). Avec plusieurs modèles utilisables,
@@ -368,7 +368,7 @@ scénarios, les ateliers), voir le [guide d'utilisation](guide.md).
   page Modèles s'ouvre.
 - Si HarnessLab tourne déjà, la commande ouvre l'interface principale quand l'instance est prête,
   sinon la page Modèles.
-- La page Modèles reste accessible par l'indicateur de modèle de la barre du bas et par le lien
+- La page Modèles reste accessible par « Gérer les modèles », dans le menu des modèles de la barre du bas, et par le lien
   « 🛠️ Modèles » de la barre de navigation, en haut de chaque page.
 
 ### Premier lancement long sur un poste qui a beaucoup de modèles

@@ -40,7 +40,7 @@ et **Activité** (compteur des refus et blocages, voir
 
 Le tableau des modèles et de leurs capacités est la page Modèles elle-même (voir
 [Changer de modèle](modeles.md#changer-de-modèle)) : une carte par modèle, locaux puis cloud,
-par éditeur ; l'entrée « Tableau des modèles et de leurs capacités… » du menu de la barre
+par éditeur ; le lien « Gérer les modèles » du menu de la barre
 du bas y mène, et
 l'ancienne adresse `/models` y redirige.
 
@@ -87,7 +87,7 @@ Le menu **Affichage ▾**, à droite, règle le thème, la [langue](#langue) et 
 La **barre du bas** porte le sélecteur de scénario, la jauge de la fenêtre de contexte (tokens
 utilisés, par catégorie), le réglage
 [Fenêtre ▾](modeles.md#fenêtre-de-contexte), le menu « Volets » pour masquer ou réafficher un
-volet, le modèle actif avec « Changer de modèle… », et « Réinitialiser ». La dépense et
+volet, le bouton du modèle actif (« Réseau » s'il est distant), qui ouvre le menu des modèles, et « Réinitialiser ». La dépense et
 l'empreinte estimées sont dans le bouton **Dépense** de la barre de navigation (voir
 [FinOps visible](securite.md#finops-visible-cache-compression-sous-agent-et-mémoire-de-contexte-locale)).
 

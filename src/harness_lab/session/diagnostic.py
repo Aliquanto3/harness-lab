@@ -582,7 +582,7 @@ class DiagnosticSession:
                 return self._handle_unexpected(exc)
 
     def search_more(self) -> DiagnosticResult:
-        """CAP-4: the « Ajouter d'autres modèles » button. Turns the Hugging Face cache and
+        """CAP-4: « Chercher d'autres modèles sur ce PC » button: the Hugging Face cache and
         LM Studio's folders on for discovery, once for the rest of the session, and
         refreshes the candidates of the last result without changing what is ready or
         blocking."""

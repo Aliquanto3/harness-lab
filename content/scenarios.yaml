@@ -1156,7 +1156,7 @@ scenarios:
     brief:
       see_text: >-
         Vous avez une exécution de référence et son rejeu témoin. Changez une chose, une seule :
-        le prompt système, dans son tiroir, ou le modèle avec « Changer de modèle… ».
+        le prompt système, dans son tiroir, ou le modèle, dans la barre du bas.
       do_text: >-
         Relancez la suite, puis choisissez A (la référence) et B (la nouvelle exécution) et lisez
         « Comparer A et B ». Chaque ligne est « corrigé », « régressé » ou « inchangé ».

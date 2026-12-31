@@ -127,22 +127,25 @@ function entriesByKind(list, rows) {
   return [...found.values()];
 }
 
+// U4: an incompatible local model is not listed (the Models page says why); a row already on
+// screen when its model becomes so stays until the pointer has left (`draw`).
+const isListed = (item) => item.usable || item.group !== "local";
+
 // ---------- the menu ----------
 
 /** The menu of `button`, its panel filled in `panel` (outside the bar, in the top layer).
  * `read()`: `{ entries, active, blocked, title }`, the last list received, the active model's
  * value, why the menu cannot be used now (else `null`) and the button's tooltip. `onOpen`: reads
  * the list again; `onPick(entry)`: a usable model; `onActive(entry)`: the one already active;
- * `onKey(entry)`: a cloud model without its key; `onSearch()`: resolves to an error text or null. */
-export function createModelMenu({ button, panel, read, onOpen, onPick, onActive, onKey, onSearch }) {
+ * `onKey(entry)`: a cloud model without its key. */
+export function createModelMenu({ button, panel, read, onOpen, onPick, onActive, onKey }) {
   let highlighted = null; // the value of the row the arrows are on
   let drawn = null; // what the rows on screen were drawn from
   let overList = false;
   let redrawTimer = null;
-  let searching = false;
 
   const isOpen = () => panel.matches(":popover-open");
-  const { filter, list, notice, search } = build();
+  const { filter, list, empty, notice, manage } = build();
 
   function build() {
     panel.setAttribute("role", "dialog");
@@ -168,23 +171,17 @@ export function createModelMenu({ button, panel, read, onOpen, onPick, onActive,
     const said = el("p", "model-menu-notice");
     said.id = "model-menu-notice";
     said.setAttribute("role", "status");
-    const more = el("button", "model-menu-action", t("main.model.picker_search_more"));
-    more.id = "model-menu-search";
-    more.type = "button";
-    const link = (id, text) => {
-      const node = el("a", "model-menu-action", text);
-      node.id = id;
-      node.href = "/diagnostic"; // the table, the key and a free path are there; same tab
-      return node;
-    };
+    const nothing = el("p", "model-menu-empty", t("main.model.menu.empty"));
+    nothing.id = "model-menu-empty";
+    nothing.hidden = true;
+    // The table, the search on this PC, the keys and a free path are on the Models page; same tab.
+    const link = el("a", "model-menu-action", t("main.model.picker_manage"));
+    link.id = "model-menu-manage";
+    link.href = "/diagnostic";
     const actions = el("div", "model-menu-actions");
-    actions.append(
-      link("model-menu-table", t("main.model.picker_table")),
-      more,
-      link("model-menu-other", t("main.model.picker_other"))
-    );
-    panel.replaceChildren(field, box, said, actions);
-    return { filter: field, list: box, notice: said, search: more };
+    actions.append(link);
+    panel.replaceChildren(field, box, nothing, said, actions);
+    return { filter: field, list: box, empty: nothing, notice: said, manage: link };
   }
 
   const options = () => [...list.querySelectorAll('[role="option"]')];
@@ -252,10 +249,24 @@ export function createModelMenu({ button, panel, read, onOpen, onPick, onActive,
     } else filter.removeAttribute("aria-activedescendant");
   }
 
+  // U4: no model to list at all: a sentence instead of the filter and the list, and the link.
+  function showEmpty(none) {
+    if (empty.hidden !== none) return;
+    if (none && document.activeElement === filter) manage.focus(); // before its field goes: the focus stays in the menu
+    filter.hidden = list.hidden = none;
+    empty.hidden = !none;
+    if (none) panel.setAttribute("aria-describedby", empty.id);
+    else {
+      panel.removeAttribute("aria-describedby");
+      if (document.activeElement === manage) filter.focus();
+    }
+  }
+
   function draw(force = false) {
     const { entries, active } = read();
     const wanted = folded(filter.value.trim());
-    const shown = entries.filter((item) => item.search.includes(wanted));
+    const listed = entries.filter(isListed);
+    const shown = listed.filter((item) => item.search.includes(wanted));
     const key = JSON.stringify([shown, active]);
     if (key === drawn && !force) return;
     if (drawn !== null && overList && !force) {
@@ -265,6 +276,7 @@ export function createModelMenu({ button, panel, read, onOpen, onPick, onActive,
       return;
     }
     drawn = key;
+    showEmpty(!listed.length);
     const top = list.scrollTop;
     let count = 0;
     list.replaceChildren(
@@ -312,7 +324,7 @@ export function createModelMenu({ button, panel, read, onOpen, onPick, onActive,
     if (isOpen() || isUnavailable(button)) return;
     announceFloating("model-menu"); // D3: one floating panel at a time
     filter.value = "";
-    if (!searching) setText(notice, "");
+    setText(notice, "");
     drawn = null;
     overList = false;
     highlighted = read().active;
@@ -320,7 +332,7 @@ export function createModelMenu({ button, panel, read, onOpen, onPick, onActive,
     button.setAttribute("aria-expanded", "true");
     draw();
     highlight(highlighted);
-    filter.focus();
+    (filter.hidden ? manage : filter).focus();
     onOpen();
   }
 
@@ -429,17 +441,6 @@ export function createModelMenu({ button, panel, read, onOpen, onPick, onActive,
       overList = false;
       if (isOpen()) draw();
     }, REDRAW_MS);
-  });
-
-  search.addEventListener("click", async () => {
-    if (searching) return;
-    searching = true;
-    const before = new Set(read().entries.map((item) => item.value));
-    setText(notice, t("main.model.menu.searching"));
-    const error = await onSearch();
-    searching = false;
-    const added = read().entries.filter((item) => !before.has(item.value)).length;
-    setText(notice, error ?? (added ? t("main.model.menu.found", { count: added }) : t("main.model.menu.found_none")));
   });
 
   panel.addEventListener("focusout", (event) => {

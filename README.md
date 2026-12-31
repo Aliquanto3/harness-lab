@@ -50,8 +50,8 @@ Depuis un clone ou un zip décompressé, double-cliquez plutôt sur `install.bat
 Au premier lancement, la page Modèles (adresse `/diagnostic`) s'ouvre sans scanner tout le poste : seuls le
 dossier des modèles, les chemins explicites et Ollama sont lus. Si plusieurs modèles sont
 trouvés, cliquez sur la carte Qwen3.5-2B, puis sur « Choisir ce modèle » et sur le lien « Harnais ».
-Pour y ajouter des modèles déjà téléchargés ailleurs (cache Hugging Face, LM Studio), choisissez
-« Ajouter d'autres modèles… », en bas du menu des modèles de l'Atelier Harnais.
+Pour y ajouter des modèles déjà téléchargés ailleurs (cache Hugging Face, LM Studio), cliquez sur
+« Chercher d'autres modèles sur ce PC », sur cette même page.
 
 **Si vous préférez les étapes à la main**, ou si l'installeur échoue : dans PowerShell (pas CMD),
 installez `uv`, récupérez HarnessLab, puis déposez le modèle Qwen (1,28 Go), hors du dossier cloné :
