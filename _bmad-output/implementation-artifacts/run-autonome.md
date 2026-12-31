@@ -141,3 +141,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 15:41 · U13 · capitalisation · Proposé pour REVIEW.md : élément estompé mais cliquable, texte à 4,5:1 opacité comprise (_contrast_sweep saute opacity < 1) · -
 - 2026-12-31 15:42 · U14 · review · passe 1 (Opus) : 1 medium et 1 low corrigés (exemple signalé comme écrit à la main ; attention et place des mots), 64 vérifications E2E ; textes seuls, pas de passe 2, CI attendue · 5677afc0
 - 2026-12-31 15:43 · U2 · second-avis · 1 medium (bandeau sur les pastilles des commandes grisées), 7 low ; revue dès la fin de la CI · 1d536efa
+- 2026-12-31 15:43 · U6 · dev · lancé (Opus), fiche relue et décisions validées, empilé sur la branche de U4 · c7323c64
