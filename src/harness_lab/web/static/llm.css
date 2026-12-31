@@ -2327,10 +2327,55 @@ s.llm-transfo-token {
 
 /* ---------- G5: structured-output demonstration (section D), tokens only ---------- */
 
-.structured {
-  margin: var(--spacing-4) 0 0;
-  padding-top: var(--spacing-3);
-  border-top: 1px solid var(--color-line);
+/* U11: two blocks, one under the other; their titles stand out by size and weight, no line. */
+.structured-group {
+  margin-top: var(--spacing-5);
+}
+
+.structured-group-title {
+  margin: 0 0 var(--spacing-2);
+  font: 700 calc(var(--typography-body-font-size) * 1.2) / var(--typography-heading-line-height)
+    var(--typography-heading-font-family);
+}
+
+.structured-title {
+  margin: 0 0 var(--spacing-1);
+  font: 700 calc(var(--typography-body-font-size) * 1.07) / var(--typography-heading-line-height)
+    var(--typography-heading-font-family);
+}
+
+/* The schema, an arrow, the grammar derived from it: side by side, stacked when narrow. */
+.structured-specs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: var(--spacing-2) var(--spacing-3);
+}
+
+.structured-spec {
+  background: var(--color-surface);
+  border: 1px solid var(--color-ink-soft);
+}
+
+.structured-arrow {
+  align-self: center;
+  font-size: calc(var(--typography-body-font-size) * 1.5);
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+}
+
+.structured-arrow::before {
+  content: "\2192";
+}
+
+@media (max-width: 900px) {
+  .structured-specs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .structured-arrow::before {
+    content: "\2193";
+  }
 }
 
 .structured-prompt {
@@ -2349,14 +2394,17 @@ s.llm-transfo-token {
   margin: var(--spacing-2) 0;
 }
 
+/* Shown whole (an answer is at most 160 tokens): no inner scroll while it is written. */
 .structured-pre {
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  max-height: 14rem;
-  overflow: auto;
-  font: var(--typography-number-font-weight) var(--typography-body-sm-font-size) /
-    var(--typography-number-line-height) var(--typography-number-font-family);
+  font: var(--typography-code-font-weight) var(--typography-code-font-size) /
+    var(--typography-code-line-height) var(--typography-code-font-family);
+}
+
+.structured-lane .structured-pre {
+  min-height: 3em;
 }
 
 .structured-lane.is-valid {
