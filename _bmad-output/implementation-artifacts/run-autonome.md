@@ -145,3 +145,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 15:43 · U4 · CI · verte avant revue ; revue lancée (Opus) · c7323c64
 - 2026-12-31 15:45 · U11 · review · passe 1 (Opus) : CI rouge corrigée (banc de test), 1 low corrigé ; 150 et 49 vérifications, 0 échec ; pas de passe 2, CI attendue · 223a5e89
 - 2026-12-31 15:45 · U11 · décision · fausse alerte sur la clé d'API : le test trouvait « 6789 » dans les microsecondes d'une heure ; aucune clé ne sort, test corrigé · -
+- 2026-12-31 15:45 · U11 · capitalisation · Proposé pour REVIEW.md : fausse clé d'un test, jamais quatre chiffres (une date ou une durée les contient au hasard) · -
