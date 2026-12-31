@@ -195,3 +195,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 17:57 · U3 · CI · verte · c8dfb24f
 - 2026-12-31 17:57 · U3 · fusion · PR #410 MERGED · d8db7070
 - 2026-12-31 18:00 · U6 · review · passe 1 (Opus) : 1 high corrigé (une erreur imprévue bloquait la séance ; même défaut antérieur dans « Tout télécharger »), 2 medium et 4 low corrigés ; 159 vérifications E2E, 0 échec ; passe 2 (Opus) lancée pendant la CI · 022785ff
+- 2026-12-31 18:00 · U15 · dev · à traiter : « Tout installer », signe d'activité et durée écoulée pendant l'installation d'un composant (jusqu'à 10 min) · -
