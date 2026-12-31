@@ -758,13 +758,17 @@ function drawFilm() {
   };
   // Said out of the film only: a sentence twice a second could not be followed.
   const speak = () => announce(`${heading.textContent}. ${effect.textContent}`);
-  // U8: but for a key layer, once when the film slows down on it, and not again at its second
-  // gesture nor when the film goes on after a pause there.
+  // U8: but for a key layer, once when the film slows down on it or starts there, and not again at
+  // its second gesture nor when the film goes on after a pause there.
   let told = 0;
   const tellSlow = () => {
     if (slowedOn() === told) return;
     told = slowedOn();
     announce(told ? `${say("film.slowed_text")}. ${heading.textContent}. ${effect.textContent}` : "");
+  };
+  // Moved by hand to another layer: what was told of the last one no longer counts.
+  const leaveTold = () => {
+    if (filmFrame(source, view.position).layer !== told) told = 0;
   };
   const wait = () => {
     const { layer } = filmFrame(source, view.position);
@@ -793,6 +797,7 @@ function drawFilm() {
     const position = Math.min(source.last, Math.max(0, view.position + by));
     if (position === view.position) return;
     view.position = position;
+    leaveTold();
     show();
     refresh();
     speak();
@@ -808,12 +813,13 @@ function drawFilm() {
     }
     announce("");
     wait();
-    told = slowedOn();
+    tellSlow();
     refresh();
   });
   slider.addEventListener("input", () => {
     self.pause();
     view.position = Number(slider.value);
+    leaveTold();
     show();
     refresh();
     announce(effect.textContent); // the slider says its own position

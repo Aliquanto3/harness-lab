@@ -20481,6 +20481,28 @@ def _film_slowed(r: Run) -> None:
         f"{paused} {paused_said} {going_on} {second}",
     )
 
+    # Started on a key layer reached by hand: said too, and again after a detour by hand.
+    page.click("#transfo-film-play")
+    by_hand = {}
+    for way, start, key, layer in (
+        ("curseur", 49, None, 25),
+        ("Suivant", 52, "#transfo-film-next", 27),
+        ("Précédent", 51, "#transfo-film-prev", 25),
+        ("détour", 51, "#transfo-film-prev", 25),
+    ):
+        page.locator("#transfo-film-position").fill(str(start))
+        if key:
+            page.click(key)
+        page.click("#transfo-film-play")
+        got = status()
+        by_hand[way] = got.startswith(f"{message}. Couche {layer} sur 28 : ") or got
+        page.click("#transfo-film-play")
+    r.check(
+        set(by_hand.values()) == {True},
+        "film lancé sur une couche clé atteinte à la main : « Ralenti » est dit aussi",
+        str(by_hand),
+    )
+
     problems = []
     for theme in ("light", "dark"):
         _pick_theme(page, theme)

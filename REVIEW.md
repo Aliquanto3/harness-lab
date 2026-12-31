@@ -15,6 +15,7 @@ Ce que la revue vérifie pour HarnessLab (un point manqué = défaut Important).
 |---|---|
 | une constante de modèle | `harness-lab.toml`, `config.py` (validation), `models/other_models.py`, textes fr/en/de |
 | une cible `download_model` | `session/app_session.py` (`_download_target`), `web/app.py`, registre J1 |
+| un test qui lit `docs/`, `_bmad-output/`, README ou CONTRIBUTING | job `sans-code` de `.github/workflows/ci.yml` : y ajouter le test |
 | un garde-fou | `guardrails/*`, `bricks/registry.py`, tests `test_guardrails*`, E2E security_page et hooks |
 
 ## Tests
