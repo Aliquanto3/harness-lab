@@ -633,6 +633,9 @@ def create_app(
     app_session = app_session or AppSession(session.cfg)
     # Languages (3/5): the diagnostic's cloud texts follow the session's language.
     session.language = lambda: app_session.language
+    # U6: « Tout installer » reads the diagnostic's list of chat models, and refreshes it.
+    app_session.chat_ready = session.chat_ready
+    app_session.chat_arrived = session.list_again
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -1620,6 +1623,15 @@ def create_app(
         saved once it succeeded. A cloud model needs the warning's confirmation and a key
         (AD-21)."""
         _diagnostic_class_b()
+        try:
+            with app_session.choosing_model():  # U6: no « Tout installer » in the middle
+                return _choose_model(intention)
+        except SendRefused as refused:
+            raise HTTPException(
+                status_code=409, detail=render(refused.reason_text, app_session.language)
+            ) from None
+
+    def _choose_model(intention: SelectModelIntention) -> dict[str, object]:
         ref = intention.ref or intention.path or ""
         catalog = intention.kind == "cloud" and bool(intention.provider and intention.model)
         if catalog:
@@ -2341,6 +2353,40 @@ def create_app(
             "started": True,
             "reason_text": shown(reason_text),
         }
+
+    @app.get("/api/setup")
+    def setup_state() -> dict[str, object]:
+        """U6: what « Tout installer » would take, takes or took (`AppSession.setup_view`), and
+        `open`: whether its screen shows by itself. Read only, no network."""
+        view = app_session.setup_view()
+        report = view["report"]
+        opened = (
+            view["progress"] is not None
+            or (report is not None and not report["dismissed"])
+            or (view["missing"] and report is None and session.setup_waits())
+        )
+        return shown(view | {"open": opened})
+
+    @app.post("/api/intentions/install_all")
+    def install_all() -> dict[str, object]:
+        """Class (b), U6: « Tout installer »: the missing extras, then the missing models. 409
+        with the reason outside `idle` and a finished diagnostic without a model, with nothing
+        to take, or without the room. « Arrêter » ends it."""
+        try:
+            reason_text = app_session.install_all()
+        except SendRefused as refused:
+            raise HTTPException(
+                status_code=409, detail=render(refused.reason_text, app_session.language)
+            ) from None
+        session.setup_chosen()
+        return {"started": True, "reason_text": shown(reason_text)}
+
+    @app.post("/api/intentions/setup_later")
+    def setup_later() -> dict[str, bool]:
+        """Class (a), U6: « Plus tard », or the screen closed: it opens by itself no more."""
+        session.setup_chosen()
+        app_session.setup_dismissed()
+        return {"accepted": True}
 
     @app.post("/api/intentions/build_rag_index")
     def build_rag_index() -> dict[str, object]:
