@@ -621,7 +621,7 @@ def s_diagnostic(r: Run) -> None:
     r.check(ok, "diagnostic prêt", f"{took:.1f} s")
     page.locator('.site-nav > a[href="/"]:not(.site-nav-brand)').click()
     page.wait_for_url(f"{r.stack.app_url}/", timeout=10_000)
-    expect(page.locator("#model-indicator")).to_contain_text("harness-lab-fake", timeout=20_000)
+    expect(page.locator("#model-picker")).to_contain_text("harness-lab-fake", timeout=20_000)
     r.check(True, "l'indicateur de modèle de la barre de l'atelier montre le faux modèle")
     # Lot 1 of 2026-10-04 (D2): « Harnais » current, the full title in <title> and in a
     # visually hidden h1 (no height taken).
@@ -3782,16 +3782,17 @@ _NARROW_NAME_PX = 120
 
 
 def _narrow_bar_problems(r: Run) -> list[str]:
-    """C2: from 840 to 911 px, the scenario's list and the model's indicator keep 120 px, the
+    """C2: from 840 to 911 px, the scenario's list and the model's button keep 120 px, the
     gauge's figures read up to « % », « Réinitialiser » stays in the window and the page does not
     scroll sideways."""
     page = r.page
     problems = []
-    for selector in ("#scenario-picker", "#model-indicator"):
+    for selector in ("#scenario-picker", "#model-picker"):
         box = page.locator(selector).bounding_box()
         width = box["width"] if box else 0
         if width < _NARROW_NAME_PX - 0.5:
             problems.append(f"{selector} sur {width:.0f} px (moins de {_NARROW_NAME_PX})")
+    problems += _model_picker_problems(r)
     if why := page.locator("#gauge-figures").evaluate(_FIGURES_SHOW_JS, "%"):
         problems.append(f"chiffres de la jauge : {why}")
     if cut := _fully_visible(r, "#reset-button"):
@@ -3807,21 +3808,11 @@ def _narrow_bar_names(r: Run) -> list[str]:
     return r.page.evaluate(
         """() => {
   const q = (s) => document.querySelector(s);
-  const picker = q('#scenario-picker'), link = q('#model-indicator');
-  const name = q('#model-indicator .model-indicator-name');
-  const tag = q('#model-indicator > :first-child'), reset = q('#reset-button');
+  const picker = q('#scenario-picker'), reset = q('#reset-button');
   const problems = [];
   const chosen = picker.selectedOptions[0]?.textContent ?? '';
   if (!chosen || picker.title !== chosen) problems.push(`scénario : ${picker.title}`);
-  if (!name.title.startsWith(name.textContent)) problems.push(`nom du modèle : ${name.title}`);
-  const label = link.getAttribute('aria-label') ?? '';
-  if (!label.includes(name.textContent)) problems.push(`nom accessible du modèle : ${label}`);
   if (!reset.getAttribute('aria-label') || !reset.title) problems.push('« ⟲ » sans son nom');
-  if (tag.classList.contains('hosting-tag-network')) {
-    const globe = getComputedStyle(tag, '::before');
-    if (parseFloat(globe.width) < 10 || globe.display === 'none') problems.push('globe absent');
-    if (getComputedStyle(tag).borderTopStyle !== 'dashed') problems.push('bord pointillé absent');
-  }
   const figures = q('#gauge-figures');
   if (!/tokens/i.test(figures.textContent)) problems.push('« tokens » retiré du texte lu');
   return problems;
@@ -3897,42 +3888,51 @@ def _bar_panels_problems(r: Run) -> list[str]:
     return problems
 
 
-# T12: the label of the model menu's button, whole or, under 1280 px only, abbreviated with an
-# ellipsis and at least six characters and « … » wide; its « ▾ » whole inside the button.
-_PICKER_LABEL_JS = """(whole) => {
+# U4: the model's one button. Where the model runs (« Réseau » in words with its globe, or the
+# monitor), at least ten characters of its name (or all of it) and « ▾ », each inside the button;
+# the whole name on hover and in the accessible name.
+_PICKER_LABEL_JS = """(network) => {
   const button = document.getElementById('model-picker');
   const label = button.querySelector('.model-picker-label');
+  const host = button.querySelector('.model-picker-host');
+  const name = button.querySelector('.model-picker-name');
   const arrow = button.lastElementChild;
-  const cs = getComputedStyle(label);
+  const cs = getComputedStyle(name);
   const ctx = document.createElement('canvas').getContext('2d');
   ctx.font = cs.font;
   const problems = [];
-  const text = label.textContent.trim();
-  if (text !== whole) problems.push(`libellé « ${text} »`);
-  const name = whole.replace('…', '');
-  if (!button.title.includes(name)) problems.push(`infobulle « ${button.title} »`);
-  const a = arrow.getBoundingClientRect(), b = button.getBoundingClientRect();
-  if (a.width === 0 || a.right > b.right + 1) problems.push('« ▾ » coupé');
-  if (label.scrollWidth <= label.clientWidth) return problems;
-  if (innerWidth >= 1280) {
-    problems.push(`libellé abrégé (${label.clientWidth} px sur ${label.scrollWidth})`);
-  }
-  const need = ctx.measureText(text.slice(0, 6) + '…').width;
-  if (label.clientWidth + 1 < need) {
-    problems.push(`${label.clientWidth} px lisibles sur ${Math.round(need)}`);
-  }
-  if (cs.textOverflow !== 'ellipsis' || cs.overflowX !== 'hidden') {
-    problems.push('abrégé sans points de suspension');
+  const b = button.getBoundingClientRect();
+  const inside = (e) => {
+    const r = e.getBoundingClientRect();
+    return r.width > 0 && r.left >= b.left - 1 && r.right <= b.right + 1;
+  };
+  const text = name.textContent.trim();
+  const said = button.getAttribute('aria-label') ?? '';
+  if (!said.includes(text)) problems.push(`nom accessible « ${said} »`);
+  if (!label.title.startsWith(text)) problems.push(`infobulle « ${label.title} »`);
+  if (!inside(arrow)) problems.push('« ▾ » coupé');
+  if (!host || !inside(host)) problems.push('hébergement absent ou coupé');
+  else if (button.classList.contains('is-network')) {
+    if (host.textContent !== network || host.scrollWidth > host.clientWidth + 1
+        || parseFloat(getComputedStyle(host).fontSize) < 11) {
+      problems.push(`« ${network} » illisible`);
+    }
+    if (!said.includes(network)) problems.push(`« ${network} » absent du nom accessible`);
+    const globe = getComputedStyle(host, '::before');
+    if (parseFloat(globe.width) < 10 || globe.display === 'none') problems.push('globe absent');
+    if (getComputedStyle(host).borderTopStyle !== 'dashed') problems.push('bord pointillé absent');
+  } else if (!host.querySelector('svg use[href$="#i-monitor"]')) problems.push('écran absent');
+  const need = Math.min(name.scrollWidth, ctx.measureText(text.slice(0, 10)).width);
+  if (name.clientWidth + 1 < need) {
+    problems.push(`nom : ${name.clientWidth} px lisibles sur ${Math.round(need)}`);
   }
   return problems;
 }"""
 
 
 def _model_picker_problems(r: Run) -> list[str]:
-    whole = _ui_catalogue(r.state()["language"])["main.model.picker_head"]
-    problems = r.page.evaluate(_PICKER_LABEL_JS, whole)
-    if r.page.get_by_role("button", name=whole).count() != 1:
-        problems.append(f"nom accessible autre que « {whole} »")
+    network = _ui_catalogue(r.state()["language"])["main.model.network"]
+    problems = r.page.evaluate(_PICKER_LABEL_JS, network)
     return [f"#model-picker : {why}" for why in problems]
 
 
@@ -5090,6 +5090,27 @@ def s_linked_view(r: Run) -> None:
                 or f"puce « {chip.inner_text()} » coupée de {chip_cut} px ; chiffres de la "
                 f"jauge sur {figures} px",
             )
+        # U4: a tablet upright, the chip linked: the network model's name gives way, never
+        # « Réseau », « ▾ » nor « Réinitialiser ».
+        for width, height in ((768, 1024), (800, 1024)):
+            page.set_viewport_size({"width": width, "height": height})
+            time.sleep(0.3)
+            if "· lié" not in chip.inner_text():
+                node("Calculatrice").click()
+                time.sleep(0.3)
+            problems = [w for w in _model_picker_problems(r) if ": nom" not in w]
+            if "· lié" not in chip.inner_text():
+                problems.append(f"puce « {chip.inner_text()} » sans « · lié »")
+            if cut := _fully_visible(r, "#reset-button"):
+                problems.append(f"« Réinitialiser » {cut}")
+            if (scroll := page.evaluate(_H_SCROLL_JS)) > 1:
+                problems.append(f"la page défile de {scroll} px")
+            r.check(
+                not problems,
+                f"{width} × {height} en {mode}, volet lié : « Réseau », « ▾ » et « Réinitialiser » "
+                "entiers dans la fenêtre, aucun défilement horizontal",
+                "; ".join(problems),
+            )
     # 1280 px zoomed to 125 % (1024 CSS px; a real Edge window's frame leaves about 1005):
     # the legend stays shown, whole and clear of « Fenêtre ▾ ».
     for width in (1024, 1005):
@@ -5654,11 +5675,12 @@ def _long_gauge_sentence(r: Run) -> None:
             time.sleep(0.3)
             button = page.locator("#model-picker").bounding_box()["width"]
             reset = page.locator("#reset-button").bounding_box()["width"]
+            cut = [w for w in _model_picker_problems(r) if ": nom" not in w]
             r.check(
-                button <= 48 and reset <= 60,
-                f"390 × 844 en {mode} : le bouton du menu des modèles n'élargit pas la barre, "
+                button <= 140 and reset <= 60 and not cut,
+                f"390 × 844 en {mode} : « Réseau » et « ▾ » restent dans le bouton du modèle, "
                 "« Réinitialiser » en symbole",
-                f"{button:.0f} px, {reset:.0f} px",
+                f"{button:.0f} px, {reset:.0f} px, {cut}",
             )
     finally:
         page.set_viewport_size(viewport)
@@ -12301,9 +12323,8 @@ _READABLE_NAMES_JS = """() => {
   const problems = [];
   const names = {
     'sélecteur de scénario': document.getElementById('scenario-picker'),
-    'hébergement du modèle': document.querySelector('#model-indicator > :first-child'),
-    'nom du modèle': document.querySelector('#model-indicator .model-indicator-name'),
-    'menu des modèles': document.querySelector('#model-picker .model-picker-label'),
+    'hébergement du modèle': document.querySelector('#model-picker .model-picker-host'),
+    'nom du modèle': document.querySelector('#model-picker .model-picker-name'),
   };
   for (const [name, e] of Object.entries(names)) {
     if (!e || !e.checkVisibility()) { problems.push(`${name} absent`); continue; }
@@ -12313,7 +12334,7 @@ _READABLE_NAMES_JS = """() => {
     const padding = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
     let shown = e.clientWidth - padding;
     let text, full;
-    if (e.classList.contains('model-picker-label')) { // T12: no padding of its own
+    if (e.classList.contains('model-picker-name')) { // no padding of its own
       text = e.textContent;
       full = ctx.measureText(text).width;
     } else if (e.tagName === 'SELECT') {
@@ -13290,7 +13311,7 @@ def s_model_switch(r: Run) -> None:
     r.check(
         not r.ev.since(seq, "model_load_started")
         and len(r.fake_calls()) == calls
-        and "harness-lab-fake" in page.inner_text("#model-indicator"),
+        and "harness-lab-fake" in page.inner_text("#model-picker"),
         "« Annuler » : aucun changement, rien n'est parti avant l'accord",
     )
     r.check(_active_id(page) == "model-picker", "« Annuler » : le focus revient au bouton du menu")
@@ -13328,7 +13349,7 @@ def s_model_switch(r: Run) -> None:
     r.shot("22-changement-de-modele")
     ended = r.ev.wait("model_load_ended", seq, timeout=30)
     r.check(ended["payload"]["status"] == "ok", "chargement terminé", ended["payload"]["status"])
-    expect(page.locator("#model-indicator")).to_contain_text(SECOND_MODEL, timeout=10_000)
+    expect(page.locator("#model-picker")).to_contain_text(SECOND_MODEL, timeout=10_000)
     r.wait_idle()
     r.check("Je m'appelle Pascal." in page.inner_text("#chat"), "la conversation est conservée")
 
@@ -13376,7 +13397,7 @@ def s_model_switch(r: Run) -> None:
     body = page.inner_text("body")
     r.check("relancez HarnessLab pour l'utiliser" not in body, "diagnostic : jamais « relancez »")
     page.goto(f"{r.stack.app_url}/")
-    expect(page.locator("#model-indicator")).to_contain_text("harness-lab-fake", timeout=10_000)
+    expect(page.locator("#model-picker")).to_contain_text("harness-lab-fake", timeout=10_000)
     r.wait_idle()
 
     # Lot E (E4): « Arrêter » during the slow load of B (`launch_app.py`): A comes back.
@@ -13411,7 +13432,7 @@ def s_model_switch(r: Run) -> None:
     except AssertionError:
         ok = False
     r.check(ok, "barre de l'atelier : issue « Chargement arrêté »", top.inner_text())
-    expect(page.locator("#model-indicator")).to_contain_text("harness-lab-fake", timeout=10_000)
+    expect(page.locator("#model-picker")).to_contain_text("harness-lab-fake", timeout=10_000)
     active = r.state()["active_model"] or {}
     r.check(active.get("ref") == MODEL_ENTRY_ID, "le modèle précédent est actif", str(active))
     r.wait_idle()
@@ -13452,6 +13473,174 @@ _WHY_WHOLE_JS = """() => {
 
 def _entry_of(body: dict[str, Any], value: str) -> dict[str, Any]:
     return next(m for g in body["models"]["groups"] for m in g["models"] if m["value"] == value)
+
+
+def _listed(m: dict[str, Any]) -> bool:
+    """U4: the menu leaves the incompatible local models out."""
+    return m["usable"] or m["kind"] == "cloud"
+
+
+_SERVED_NAME = re.compile(r"^Changer de modèle\. Modèle actif, Local : .+ \(llama-server\)$")
+
+
+def _menu_without(r: Run) -> None:
+    """U4: the active model become incompatible leaves the menu, not the bar; a menu with no model
+    says so, in one sentence and its link, the focus on the link; it fills again when some come."""
+    page = r.page
+    button, menu = page.locator("#model-picker"), page.locator("#model-menu")
+    entry = f"file:{r.stack.data_dir / 'actif.gguf'}"
+    active = r.state()["active_model"]
+
+    def incompatible(body: dict[str, Any]) -> None:
+        group = next(g for g in body["models"]["groups"] if g["hosting"] == "local")
+        bad = dict(group["models"][0], value=entry, kind="file", name="actif.gguf")
+        group["models"].append(bad | {"usable": False, "disabled_text": "Mémoire insuffisante."})
+
+    _diagnostic_with(r, incompatible)
+    _model_rows(r)
+    rows = [x["value"] for x in _model_rows(r)]
+    page.unroute("**/api/diagnostic")
+    r.check(
+        bool(rows) and entry not in rows and active["label"] in button.inner_text(),
+        "modèle local incompatible : absent du menu",
+        str(rows),
+    )
+
+    def none(body: dict[str, Any]) -> None:
+        for group in body["models"]["groups"]:
+            group["models"] = [
+                dict(m, usable=False) for m in group["models"] if m["kind"] != "cloud"
+            ]
+
+    _diagnostic_with(r, none)
+    _open_model_menu(r)
+    said = page.locator("#model-menu-empty")
+    expect(said).to_be_visible(timeout=5000)
+    expect(said).to_have_text(
+        "Aucun modèle utilisable pour l'instant : ajoutez-en un sur la page Modèles."
+    )
+    r.check(
+        page.locator("#model-menu-filter").is_hidden()
+        and page.locator("#model-menu-list").is_hidden()
+        and page.locator("#model-menu a, #model-menu button").count() == 1
+        and _active_id(page) == "model-menu-manage"
+        and menu.get_attribute("aria-describedby") == "model-menu-empty",
+        "menu vide : une phrase et « Gérer les modèles », qui a le focus",
+        _active_id(page),
+    )
+    r.check(
+        active["label"] in button.inner_text() and "Réseau" in button.inner_text(),
+        "menu vide : la barre nomme toujours le modèle actif, avec « Réseau »",
+        button.inner_text(),
+    )
+    r.shot("u4-menu-vide")
+    page.keyboard.press("Escape")
+    r.check(
+        menu.is_hidden() and _active_id(page) == "model-picker",
+        "menu vide : Échap le ferme, le focus revient au bouton",
+    )
+    page.unroute("**/api/diagnostic")
+    _open_model_menu(r)
+    expect(page.locator("#model-menu-filter")).to_be_focused(timeout=5000)
+    r.check(said.is_hidden(), "des modèles reviennent : le filtre et la liste aussi")
+    _close_model_menu(r)
+
+
+def s_model_search(r: Run) -> None:
+    """U4: « Chercher d'autres modèles sur ce PC », on the Models page (moved from the menu): under
+    way, found, nothing found, refused, list unread. The answer is simulated: a real search reads
+    the machine's own folders."""
+    page = r.page
+    _goto_diagnostic(r)
+    button, said = page.locator("#search-more"), page.locator("#search-more-status")
+    expect(page.locator("#cloud-models .model-card").first).to_be_visible(timeout=20_000)
+    r.check(
+        button.inner_text() == "Chercher d'autres modèles sur ce PC" and said.inner_text() == "",
+        "page Modèles : le bouton de recherche",
+        button.inner_text(),
+    )
+
+    def more(body: dict[str, Any]) -> None:
+        group = next(g for g in body["models"]["groups"] if g["hosting"] == "local")
+        group["models"].append(dict(group["models"][0], value="file:/plus.gguf", name="plus.gguf"))
+
+    # Under way: held until the scenario has read the page.
+    held: list[Any] = []
+    page.route("**/api/intentions/search_more", lambda route: held.append(route))
+    _diagnostic_with(r, more)
+    button.focus()
+    page.keyboard.press("Enter")
+    expect(said).to_have_text("Recherche en cours…", timeout=5000)
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(300)
+    r.check(
+        len(held) == 1
+        and button.get_attribute("aria-disabled") == "true"
+        and _active_id(page) == "search-more",
+        "recherche en cours : dite, une seule demande, le focus reste sur le bouton",
+        f"{len(held)} · {_active_id(page)}",
+    )
+    held.pop().fulfill(status=200, json={"candidates": []})
+    expect(said).to_have_text("1 modèle ajouté à la liste.", timeout=10_000)
+    r.check(button.get_attribute("aria-disabled") is None, "trouvé : compté, le bouton revient")
+    page.unroute("**/api/diagnostic")
+    page.unroute("**/api/intentions/search_more")
+    page.reload()
+    expect(page.locator("#cloud-models .model-card").first).to_be_visible(timeout=20_000)
+
+    refused = "Refus d'essai."
+    unread = "Recherche faite, mais la liste n'a pas pu être relue : rechargez la page."
+    for status, broken, words in (
+        (200, False, "Aucun autre modèle trouvé."),
+        (409, False, refused),
+        (200, True, unread),
+    ):
+        page.route(
+            "**/api/intentions/search_more",
+            lambda route, _request, status=status: route.fulfill(
+                status=status, json={"candidates": [], "detail": refused}
+            ),
+        )
+        if broken:
+            page.route("**/api/diagnostic", lambda route: route.fulfill(status=500, body=""))
+        button.click()
+        expect(said).to_have_text(words, timeout=10_000)
+        r.check(True, f"recherche : « {words} »")
+        if broken:
+            page.unroute("**/api/diagnostic")
+        page.unroute("**/api/intentions/search_more")
+    r.check(
+        page.locator("#cloud-models .model-card").count() > 0,
+        "liste illisible : la page garde la précédente",
+    )
+
+    whole = """() => {
+      const problems = [];
+      for (const id of ['search-more', 'search-more-help', 'search-more-status']) {
+        const e = document.getElementById(id), b = e.getBoundingClientRect();
+        if (!b.width || b.left < 0 || b.right > innerWidth + 1
+            || e.scrollWidth > e.clientWidth + 1) {
+          problems.push(id);
+        }
+      }
+      return problems;
+    }"""
+    for case, width, theme, projection in (
+        ("clair", 1600, "light", False),
+        ("sombre", 1280, "dark", False),
+        ("projection", 1280, "light", True),
+        ("390", 390, "light", False),
+    ):
+        page.set_viewport_size({"width": width, "height": 900})
+        page.evaluate("t => { document.documentElement.dataset.theme = t; }", theme)
+        page.evaluate("p => document.documentElement.classList.toggle('projection', p)", projection)
+        button.scroll_into_view_if_needed()
+        button.focus()
+        problems = page.evaluate(whole)
+        r.check(not problems, f"{case} : la recherche tient dans la fenêtre", str(problems))
+        r.shot(f"u4-recherche-{case}")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    r.goto_app()
 
 
 def s_model_menu(r: Run) -> None:
@@ -13502,10 +13691,10 @@ def s_model_menu(r: Run) -> None:
     def rank(m: dict[str, Any]) -> int:
         return 0 if m["kind"] != "cloud" else 1 if keyed[m["ref"]] else 2
 
-    ordered = [m for g in session["models"]["groups"] for m in g["models"]]
+    ordered = [m for g in session["models"]["groups"] for m in g["models"] if _listed(m)]
     r.check(
         values == [m["value"] for m in sorted(ordered, key=rank)],
-        "trois groupes, chacun dans l'ordre de la session (éditeur, puis taille)",
+        "trois groupes, sans les modèles incompatibles, dans l'ordre de la session",
         str(values),
     )
     page.keyboard.press("Home")
@@ -13567,8 +13756,8 @@ def s_model_menu(r: Run) -> None:
     _open_model_menu(r)
     page.keyboard.press("Tab")
     r.check(
-        _active_id(page) == "model-menu-table",
-        "Tab : du filtre aux actions, la liste n'est pas un arrêt",
+        _active_id(page) == "model-menu-manage",
+        "Tab : du filtre à « Gérer les modèles », la liste n'est pas un arrêt",
         _active_id(page),
     )
     button.focus()
@@ -13696,47 +13885,8 @@ def s_model_menu(r: Run) -> None:
         page.unroute("**/api/diagnostic")
         slow.unlink(missing_ok=True)
 
-    # « Ajouter d'autres modèles… » (the answer simulated: a real search reads the machine's own
-    # folders), then the diagnostic's plain lists when the session could not build its table.
-    def more(body: dict[str, Any]) -> None:
-        group = next(g for g in body["models"]["groups"] if g["hosting"] == "local")
-        group["models"].append(dict(group["models"][0], value="file:/plus.gguf", name="plus.gguf"))
-
-    for status, change, said in (
-        (200, more, "1 modèle ajouté à la liste."),
-        (200, lambda body: None, "Aucun autre modèle trouvé."),
-        (409, lambda body: None, "Refus d'essai."),
-    ):
-        page.route(
-            "**/api/intentions/search_more",
-            lambda route, _request, status=status: route.fulfill(
-                status=status, json={"candidates": [], "detail": "Refus d'essai."}
-            ),
-        )
-        _model_rows(r)
-        _open_model_menu(r)
-        _diagnostic_with(r, change)
-        page.click("#model-menu-search")
-        expect(notice).to_have_text(said, timeout=10_000)
-        r.check(menu.is_visible(), f"« Ajouter d'autres modèles… » : « {said} », menu ouvert")
-        page.unroute("**/api/diagnostic")
-        page.unroute("**/api/intentions/search_more")
-        _close_model_menu(r)
-    _open_model_menu(r)
-    page.route(
-        "**/api/intentions/search_more",
-        lambda route: route.fulfill(status=200, json={"candidates": []}),
-    )
-    page.route("**/api/diagnostic", lambda route: route.fulfill(status=500, body=""))
-    page.click("#model-menu-search")
-    failed = "Liste des modèles indisponible : nouvel essai dans quelques secondes."
-    expect(notice).to_have_text(failed, timeout=10_000)
-    r.check(
-        True, "recherche faite, liste illisible : le menu le dit, jamais « aucun autre modèle »"
-    )
-    page.unroute("**/api/diagnostic")
-    page.unroute("**/api/intentions/search_more")
-    _close_model_menu(r)
+    _menu_without(r)
+    # The diagnostic's plain lists when the session could not build its table.
     _diagnostic_with(r, lambda body: body.pop("models"))
     _model_rows(r)  # the changed answer received: the next opening is drawn from it
     plain = _model_rows(r)
@@ -14015,23 +14165,26 @@ def s_local_server(r: Run) -> None:
     )
     r.check(
         any(
-            x["label"] == OLLAMA_OPTION
-            and x["disabled"]
-            and x["state"] == "Incompatible"
-            and "n'a pas trouvé le fichier GGUF" in x["reason"]
-            for x in options
-        ),
-        "menu : le modèle Ollama incompatible est grisé, sa raison écrite",
+            m["value"].endswith(OLLAMA_OPTION.split(" · ")[-1]) and not m["usable"]
+            for g in r.api("GET", "/api/diagnostic").json()["models"]["groups"]
+            for m in g["models"]
+        )
+        and not any(x["label"] == OLLAMA_OPTION for x in options),
+        "menu : le modèle Ollama incompatible, connu de la session, n'y est pas (U4)",
     )
-    indicator = page.locator("#model-indicator")
-    expect(indicator).to_contain_text("Local · llama-server", timeout=10_000)
-    title = indicator.get_attribute("title") or ""
-    r.check(
-        "processus distinct de HarnessLab" in title and address in title,
-        "indicateur : « Local · llama-server », infobulle processus distinct",
-        title,
-    )
+    button = page.locator("#model-picker")
+    expect(button).to_have_accessible_name(_SERVED_NAME, timeout=10_000)
     r.wait_idle()
+    title = button.locator(".model-picker-label").get_attribute("title") or ""
+    problems = _model_picker_problems(r)
+    r.check(
+        "processus distinct de HarnessLab" in title
+        and address in title
+        and "Réseau" not in button.inner_text()
+        and not problems,
+        "bouton du modèle servi : l'écran, pas « Réseau » ; infobulle processus distinct",
+        f"{title} {problems}",
+    )
     box = page.locator("#schema .arch-zone-local .arch-server-model")
     expect(box).to_be_visible(timeout=10_000)
     r.check(
@@ -14153,7 +14306,7 @@ def s_local_server(r: Run) -> None:
     r.set_brick("Raisonnement", False)
 
     r.reload_app()
-    expect(page.locator("#model-indicator")).to_contain_text("Local · llama-server", timeout=10_000)
+    expect(page.locator("#model-picker")).to_have_accessible_name(_SERVED_NAME, timeout=10_000)
     expect(page.locator("#schema .arch-zone-local .arch-server-model .robot")).to_be_visible(
         timeout=10_000
     )
@@ -14166,7 +14319,7 @@ def s_local_server(r: Run) -> None:
     page.click("#cloud-warning-confirm")
     ended = r.ev.wait("model_load_ended", seq, timeout=30)
     r.check(ended["payload"]["status"] == "ok", "retour au modèle cloud depuis le modèle servi")
-    expect(page.locator("#model-indicator")).to_contain_text("harness-lab-fake", timeout=10_000)
+    expect(page.locator("#model-picker")).to_contain_text("harness-lab-fake", timeout=10_000)
     r.wait_idle()
 
     # The served model from the bottom bar's menu, then back again.
@@ -14182,17 +14335,17 @@ def s_local_server(r: Run) -> None:
     )
     ended = r.ev.wait("model_load_ended", seq, timeout=30)
     r.check(ended["payload"]["status"] == "ok", "menu : modèle servi prêt")
-    expect(page.locator("#model-indicator")).to_contain_text("Local · llama-server", timeout=10_000)
+    expect(page.locator("#model-picker")).to_have_accessible_name(_SERVED_NAME, timeout=10_000)
     r.wait_idle()
     seq = r.ev.mark()
     _choose_model(r, "RÉSEAU · Faux fournisseur (e2e) · harness-lab-fake")
     page.click("#cloud-warning-confirm")
     r.ev.wait("model_load_ended", seq, timeout=30)
-    expect(page.locator("#model-indicator")).to_contain_text("harness-lab-fake", timeout=10_000)
+    expect(page.locator("#model-picker")).to_contain_text("harness-lab-fake", timeout=10_000)
     r.wait_idle()
 
 
-PICK_MODELS_LABEL = "Tableau des modèles et de leurs capacités…"
+MANAGE_MODELS_LABEL = "Gérer les modèles"
 
 
 def _provider_option(card, model: str) -> dict[str, str]:
@@ -15360,7 +15513,7 @@ def s_cloud_catalog(r: Run) -> None:
 
 def s_model_catalog(r: Run) -> None:
     """Story 25, T5: the menu in three groups, each in the session's order (publisher, then
-    size), with its logos; the « Tableau des modèles » entry and the « Modèles » page
+    size), with its logos; the « Gérer les modèles » link and the « Modèles » page
     (capabilities as the cards say them after the load)."""
     page = r.page
     r.goto_app()
@@ -15375,14 +15528,14 @@ def s_model_catalog(r: Run) -> None:
         str(titles),
     )
     served = r.api("GET", "/api/diagnostic").json()
-    order = [m["value"] for g in served["models"]["groups"] for m in g["models"]]
+    order = [m["value"] for g in served["models"]["groups"] for m in g["models"] if _listed(m)]
     grouped = {
         g: [x["value"] for x in rows if x["group"] == g] for g in ("local", "network", "key")
     }
     r.check(
         sorted(order) == sorted(v for values in grouped.values() for v in values)
         and all(values == [v for v in order if v in values] for values in grouped.values()),
-        "menu : chaque modèle une fois, dans l'ordre de la session (éditeur, puis taille)",
+        "menu : chaque modèle utilisable une fois, dans l'ordre de la session",
         str(grouped),
     )
     keyless = [f"cloud:{m['id']}" for m in served["cloud"]["models"] if not m["key_set"]]
@@ -15395,18 +15548,16 @@ def s_model_catalog(r: Run) -> None:
     )
     local = [x["label"] for x in rows if x["group"] == "local"]
     r.check(
-        OLLAMA_OPTION in local
-        and LLAMA_OPTION in local
-        and local.index(OLLAMA_OPTION) < local.index(LLAMA_OPTION),
-        "menu : faux Ollama (0.6B, incompatible) avant le faux llama-server (taille inconnue)",
+        OLLAMA_OPTION not in local and LLAMA_OPTION in local,
+        "menu : le faux llama-server, sans le faux Ollama (incompatible)",
         str(local),
     )
-    ollama = next((x for x in rows if x["label"] == OLLAMA_OPTION), {})
+    llama_row = next((x for x in rows if x["label"] == LLAMA_OPTION), {})
     r.check(
-        ollama.get("detail") == "Ollama · 0,6\u00a0B · 0,9\u00a0Go"
-        and ollama.get("logo", "").endswith("/qwen.png"),
-        "menu : qui sert le modèle, sa taille et le logo de son éditeur",
-        str(ollama),
+        llama_row.get("detail", "").startswith("llama-server")
+        and (llama_row.get("logo") or "").endswith("/qwen.png"),
+        "menu : qui sert le modèle et le logo de son éditeur",
+        str(llama_row),
     )
     fake = next((x for x in rows if x["value"] == f"cloud:{MODEL_ENTRY_ID}"), {})
     r.check(
@@ -15421,15 +15572,15 @@ def s_model_catalog(r: Run) -> None:
     r.check(drawn, "menu : chaque logo est un fichier de l'application, affiché")
     actions = page.locator(".model-menu-action").all_inner_texts()
     r.check(
-        actions == [PICK_MODELS_LABEL, "Ajouter d'autres modèles…", "Autre fichier ou clé API…"],
-        "menu : ses trois actions, dont « Tableau des modèles… » et « Autre fichier ou clé API… »",
+        actions == [MANAGE_MODELS_LABEL],
+        "menu : un seul lien, « Gérer les modèles »",
         str(actions),
     )
     r.shot("43-modeles-selecteur")
 
-    # « Tableau des modèles… »: lot 3 of 2026-10-04, the « Modèles » page, same tab; `/models`
+    # « Gérer les modèles »: lot 3 of 2026-10-04, the « Modèles » page, same tab; `/models`
     # redirects there.
-    page.click("#model-menu-table")
+    page.click("#model-menu-manage")
     page.wait_for_url(f"{r.stack.app_url}/diagnostic", timeout=10_000)
     expect(page.locator("#cloud-models .model-card").first).to_be_visible(timeout=20_000)
     current = page.locator('.site-nav a[aria-current="page"]')
@@ -15438,7 +15589,7 @@ def s_model_catalog(r: Run) -> None:
         and page.locator('.site-nav a[href="/models"]').count() == 0
         and page.title() == "HarnessLab — Modèles"
         and page.locator("h1").inner_text() == "Modèles",
-        "« Tableau des modèles… » : la page « Modèles », « Modèles » courant",
+        "« Gérer les modèles » : la page « Modèles », « Modèles » courant",
         current.inner_text(),
     )
     page.goto(f"{r.stack.app_url}/models")
@@ -16105,7 +16256,7 @@ def s_relaunch(r: Run) -> None:
         + r.page.locator("#chat .bubble-model").last.inner_text()[:80].replace("\n", " "),
     )
     r.goto_app()
-    expect(r.page.locator("#model-indicator")).to_contain_text("harness-lab-fake", timeout=30_000)
+    expect(r.page.locator("#model-picker")).to_contain_text("harness-lab-fake", timeout=30_000)
     r.wait_idle()
     r.check(True, "relance : le faux modèle est repris sans passer par le diagnostic")
     ended = r.send("Bonjour")
@@ -29349,7 +29500,7 @@ def s_cache_module(r: Run) -> None:
     seq = r.ev.mark()
     _choose_model(r, LLAMA_OPTION)
     r.ev.wait("model_load_ended", seq, timeout=30)
-    expect(page.locator("#model-indicator")).to_contain_text("Local · llama-server", timeout=10_000)
+    expect(page.locator("#model-picker")).to_have_accessible_name(_SERVED_NAME, timeout=10_000)
     r.wait_idle()
     try:
         _cache_module_steps(r)
@@ -32787,7 +32938,7 @@ def s_clavier_lecteur(r: Run) -> None:
         "() => [...document.querySelectorAll("
         "'.top-bar #scenario-prev, .top-bar #scenario-next, .top-bar #cache-gauge, "
         ".top-bar #window-toggle, .top-bar #agent-eval-toggle, "
-        ".top-bar .pane-chip, .top-bar #pane-menu-toggle, .top-bar #model-indicator, "
+        ".top-bar .pane-chip, .top-bar #pane-menu-toggle, "
         ".top-bar #model-picker, .top-bar #reset-button')]"
         ".filter(e => !e.hidden && !e.closest('[hidden]')).map(e => e.id || e.className)"
     )
@@ -32795,7 +32946,7 @@ def s_clavier_lecteur(r: Run) -> None:
         "[...document.querySelectorAll('.top-bar #scenario-prev, .top-bar #scenario-next, "
         ".top-bar #cache-gauge, .top-bar #window-toggle, "
         ".top-bar #agent-eval-toggle, .top-bar .pane-chip, .top-bar #pane-menu-toggle, "
-        ".top-bar #model-indicator, .top-bar #model-picker, .top-bar #reset-button')]"
+        ".top-bar #model-picker, .top-bar #reset-button')]"
         ".filter(e => e.getAttribute('tabindex') === '0').length"
     )
     r.check(
@@ -32949,7 +33100,7 @@ def s_clavier_lecteur(r: Run) -> None:
 
 
 # Lot C (C2, H-05): the bottom bar never cuts the scenario's and the model's names, nor
-# « Changer de modèle… » and « Évaluer l'agent »; one line from 1280 px, two at most under.
+# « Évaluer l'agent »; one line from 1280 px, two at most under.
 _BOTTOM_BAR_JS = """() => {
   const bar = document.querySelector('.top-bar');
   const ctx = document.createElement('canvas').getContext('2d');
@@ -33003,20 +33154,10 @@ _BOTTOM_BAR_JS = """() => {
     out[id + '_ok'] = room + 1 >= enough;
   };
   select('scenario-picker', 'scénario', 14);
-  select('model-picker', 'menu des modèles', 0);
   const eval_ = document.getElementById('agent-eval-toggle');
   out.eval_ok = eval_.scrollWidth <= eval_.clientWidth + 1
     && getComputedStyle(eval_.querySelector('.agent-eval-word')).display !== 'none';
   out.eval = `${eval_.scrollWidth}/${eval_.clientWidth}`;
-  const ind = document.getElementById('model-indicator');
-  const name = ind.querySelector('.model-indicator-name');
-  out.indicator = ind.checkVisibility() && name
-    ? `${name.textContent.trim()} ${name.scrollWidth}/${name.clientWidth}` : 'absent';
-  ctx.font = name ? getComputedStyle(name).font : ctx.font;
-  out.indicator_ok = !ind.checkVisibility() || !name
-    || name.clientWidth + 1 >= Math.min(
-      name.scrollWidth, ctx.measureText(name.textContent.trim().slice(0, 10)).width
-    );
   const figures = document.getElementById('gauge-figures');
   const gauge = document.getElementById('gauge');
   out.figures_ok = figures.scrollWidth <= figures.clientWidth + 1
@@ -33134,9 +33275,10 @@ def _arch_zone_labels(r: Run) -> None:
 
 def s_barre_du_bas(r: Run) -> None:
     """Lot C (C2): at 1280 x 720 and 1440 x 900, in fr and de, normal and projection mode, the
-    bottom bar holds on one line, with the scenario's and the model's names readable,
-    « Changer de modèle… » and « Évaluer l'agent » whole. At 1152 and 1024 px it takes two lines
-    at most, nothing cut or overlapping. The keyboard contract (arrows, Home, End) holds."""
+    bottom bar holds on one line, with the scenario's and the model's names readable (U4: one
+    button for the model, « Réseau » in words) and « Évaluer l'agent » whole. At 1152 and
+    1024 px it takes two lines at most, nothing cut or overlapping. The keyboard contract
+    (arrows, Home, End) holds."""
     page = r.page
     options = page.eval_on_selector_all(
         "#scenario-picker option", "os => os.map(o => [o.value, o.textContent.trim()])"
@@ -33159,15 +33301,13 @@ def s_barre_du_bas(r: Run) -> None:
                 page.set_viewport_size({"width": width, "height": height})
                 time.sleep(0.4)
                 m = page.evaluate(_BOTTOM_BAR_JS)
-                problems = list(m["problems"])
+                problems = list(m["problems"]) + _model_picker_problems(r)
                 if (lang, width, projection) == ("de", 1440, True):
                     if (scroll := page.evaluate(_H_SCROLL_JS)) > 1:  # C2
                         problems.append(f"la page défile de {scroll} px")
                 for key, label in (
                     ("scenario-picker_ok", "scénario"),
-                    ("model-picker_ok", "« Changer de modèle… »"),
                     ("eval_ok", "« Évaluer l'agent »"),
-                    ("indicator_ok", "nom du modèle"),
                     ("figures_ok", "chiffres de la jauge"),
                 ):
                     if not m.get(key):
@@ -33179,6 +33319,17 @@ def s_barre_du_bas(r: Run) -> None:
                     f"{lang}, {width} × {height}, mode {mode} : barre du bas sur {lines} ligne(s) "
                     "au plus, noms lisibles, boutons entiers, rien ne se chevauche",
                     f"{problems} {m}",
+                )
+            for width, height in ((1600, 900), (1920, 1080)):  # U4: up to a Full HD screen
+                page.set_viewport_size({"width": width, "height": height})
+                time.sleep(0.4)
+                problems = _top_bar_problems(r, None)
+                if (scroll := page.evaluate(_H_SCROLL_JS)) > 1:
+                    problems.append(f"la page défile de {scroll} px")
+                r.check(
+                    not problems,
+                    f"{lang}, {width} × {height}, mode {mode} : bouton du modèle entier",
+                    "; ".join(problems),
                 )
             for width, height in ((840, 433), (853, 433), (911, 512)):
                 page.set_viewport_size({"width": width, "height": height})
@@ -36333,6 +36484,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("stream_resync", s_stream_resync),
     ("stream_lost", s_stream_lost),  # restes différés, story 2 (E003)
     ("model_switch", s_model_switch),
+    ("model_search", s_model_search),  # U4: « Chercher d'autres modèles sur ce PC »
     ("model_menu", s_model_menu),  # T5: the menu's keyboard, its states, its local load
     ("reasoning_locked", s_reasoning_locked),
     ("reasoning_dropped", s_reasoning_dropped),  # finition V1 (#28, #35)

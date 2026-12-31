@@ -5,12 +5,12 @@
 //   the next (round the ends), Début and Fin go to the first and the last.
 // - The select (scénario) stays a Tab stop of its own: ← and → belong to a select (they change
 //   its option), a toolbar must not take them from it.
-// - The bar's content changes (chips of hidden panes, the model's link, the cache
+// - The bar's content changes (chips of hidden panes, the cache
 //   gauge): the stops are read again at each change, never kept in a list.
 
 const ITEMS =
   "#scenario-prev, #scenario-next, #cache-gauge, #window-toggle, #agent-eval-toggle, .pane-chip, #pane-menu-toggle, " +
-  "#model-indicator, #model-picker, #reset-button";
+  "#model-picker, #reset-button";
 
 export function initToolbar(bar) {
   if (!bar) return;

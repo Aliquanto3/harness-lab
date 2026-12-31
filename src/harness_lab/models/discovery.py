@@ -306,7 +306,7 @@ def discover(
 
     CAP-4: at launch (`extended=False`, the default), only `models_dir`, the explicit
     path and Ollama's own folder are read; the Hugging Face cache and LM Studio's folders
-    are only read on demand (`extended=True`, the « Ajouter d'autres modèles » button), to
+    are only read on demand (`extended=True`, « Chercher d'autres modèles sur ce PC »), to
     never freeze the disk of a testing machine with many GGUF files elsewhere.
     """
     candidates: list[ModelCandidate] = []

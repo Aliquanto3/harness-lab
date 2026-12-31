@@ -145,6 +145,15 @@
   margin-top: var(--spacing-2);
   accent-color: var(--color-primary);
 }
+/* U4: the search of the folders never read at launch, on the title's line: it does not push the
+   cards down. */
+.zone-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-2) var(--spacing-5); }
+.zone-head > .search-more { flex: 1 1 0; min-width: min(100%, 320px); }
+.search-more > button { margin-block: -4px; }
+.search-more { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-1) var(--spacing-3); }
+.search-more p { margin: 0; color: var(--color-ink-soft); }
+.search-more #search-more-status { flex-basis: 100%; color: var(--color-ink); }
+.search-more #search-more-status:empty { display: none; }
 #select-model { margin-top: var(--spacing-5); }
 #select-model > summary { display: none; }
 .is-compact-view #select-model { margin-top: var(--spacing-2); }

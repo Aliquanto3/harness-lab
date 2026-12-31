@@ -60,8 +60,6 @@ const store = {
   // ({ model, startedAt }), and the model menu's list (`GET /api/diagnostic`).
   modelLoad: null,
   modelList: null,
-  // Whether the model menu's list failed to load.
-  modelListError: false,
   // Story 26: the last `context_window_state` (the window and its choices, as the session
   // computed them, AD-1); the panel's choice waiting for « Appliquer » and its last refusal
   // (UI state only).
@@ -2891,30 +2889,47 @@ function kvCacheNode(ended) {
   return node;
 }
 
-// The model indicator (EXPERIENCE.md model-indicator): tag, name; tooltip = the cloud warning.
+// U4: the bar's one model button (EXPERIENCE.md model-indicator, model-picker): a pictogram, the
+// active model's name and « ▾ »; a network model says « Réseau » in words. The active model is
+// named here whatever the menu lists. Whole in the tooltip and the accessible name.
 function renderModelIndicator() {
   renderModelPicker();
-  const button = document.getElementById("model-indicator");
+  const button = document.getElementById("model-picker");
   const model = store.activeModel;
-  button.hidden = !model;
-  if (!model) return;
-  const network = model.hosting === "network";
-  const served = model.kind === "server"; // story 18: a local server's model
-  const key = JSON.stringify(model);
+  const key = JSON.stringify(model ?? null);
   if (button.dataset.key === key) return;
   button.dataset.key = key;
-  // Languages (2/5): the provider in a span of its own, which a narrow bar drops (app.css);
-  // it stays in the tooltip and the accessible name.
-  const tag = el("span", network ? "hosting-tag-network" : "hosting-tag-local");
-  tag.append(t(network ? "main.hosting.network" : "main.hosting.local"));
-  if (network || served) tag.append(el("span", "model-indicator-provider", ` · ${model.provider}`));
-  const name = el("span", "model-indicator-name", model.label);
-  button.replaceChildren(tag, name);
-  button.title = served
-    ? t("main.model.served_title", { provider: model.provider, url: model.server_url })
-    : model.warning_text ?? t("main.model.local_title", { model: model.label });
-  name.title = `${model.label}\n${button.title}`; // C2: the name whole, over its cut text
-  button.setAttribute("aria-label", t("main.model.active_label", { model: model.label, title: button.title }));
+  const network = model?.hosting === "network";
+  button.classList.toggle("is-network", network);
+  const label = button.querySelector(".model-picker-label");
+  const name = el("span", "model-picker-name", model?.label ?? t("main.model.picker_head"));
+  label.title = modelPickerTitle(); // said during a turn too, when the button's own gives way (D1)
+  if (!model) {
+    label.replaceChildren(name);
+    button.removeAttribute("aria-label");
+    return;
+  }
+  const host = el("span", network ? "model-picker-host hosting-tag-network" : "model-picker-host");
+  host.append(network ? t("main.model.network") : picto("monitor"));
+  label.replaceChildren(host, name);
+  button.setAttribute(
+    "aria-label",
+    t("main.model.active_label", {
+      hosting: t(network ? "main.model.network" : "main.hosting.local"),
+      model: model.provider ? `${model.label} (${model.provider})` : model.label,
+    })
+  );
+}
+
+// The name whole, where the model runs (the cloud warning for a network one), what a click does.
+function modelPickerTitle() {
+  const model = store.activeModel;
+  if (!model) return t("main.model.picker_title");
+  const where =
+    model.kind === "server" // story 18: a local server's model
+      ? t("main.model.served_title", { provider: model.provider, url: model.server_url })
+      : model.warning_text ?? t("main.model.local_title");
+  return [model.label, where, t("main.model.picker_title")].join("\n");
 }
 
 // ---------- story 17: model picker (EXPERIENCE.md model-picker), hot switch ----------
@@ -2936,9 +2951,7 @@ async function loadModelList() {
     const response = await fetch("/api/diagnostic");
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     store.modelList = await response.json();
-    store.modelListError = false;
   } catch {
-    store.modelListError = true;
     modelListRetry = setTimeout(loadModelList, 5000);
   }
   renderModelPicker();
@@ -2970,7 +2983,7 @@ function initModelMenu() {
         entries: menuEntries,
         active: modelKey(store.activeModel),
         blocked: modelMenuBlocked(),
-        title: t("main.model.picker_title"),
+        title: modelPickerTitle(),
       };
     },
     onOpen: loadModelList,
@@ -2988,35 +3001,11 @@ function initModelMenu() {
       const card = providerId ? `provider:${providerId}` : `card:cloud:${ref}`;
       window.location.href = `/diagnostic#cle=${encodeURIComponent(card)}`;
     },
-    onSearch: searchMore,
   });
 }
 
 function renderModelPicker() {
   modelMenu?.render();
-}
-
-// CAP-4: « Ajouter d'autres modèles… » turns on, for the rest of the session, the search
-// of the Hugging Face cache and LM Studio's folders (never read at launch); the next
-// `/api/diagnostic` lists what it found, so the menu is simply redrawn from it. Resolves to why
-// it failed, else `null`.
-async function searchMore() {
-  store.topStatus = null;
-  let failure = null;
-  try {
-    const response = await postIntention("/api/intentions/search_more", {});
-    if (!response.ok) {
-      const answer = await response.json().catch(() => ({}));
-      failure = answer.detail || t("main.model.switch_refused");
-    }
-  } catch (error) {
-    failure = t("main.request_failed", { error: error.message });
-  }
-  store.topStatus = failure;
-  await loadModelList();
-  render();
-  // The list could not be read again: nothing says that there is no other model.
-  return failure ?? (store.modelListError ? t("main.model.list_unavailable") : null);
 }
 
 async function selectModel(body) {

@@ -473,25 +473,7 @@ body.stage-mode.focus-mode .right {
   min-width: 8rem;
 }
 
-.top-bar > .model-indicator {
-  flex: 0 1000000 auto;
-  min-width: 6rem;
-  overflow: hidden;
-}
-
-.top-bar > .model-indicator > * {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* Story 34: the model picker gives way with the names (its list keeps the whole labels), and
-   under 1400 px the bar tightens its gaps. */
-.top-bar > .model-picker {
-  flex: 0 1000000 auto;
-  min-width: 5rem;
-}
-
+/* Story 34: under 1400 px the bar tightens its gaps. */
 @media (max-width: 1400px) {
   .top-bar {
     gap: var(--spacing-2);
@@ -4388,30 +4370,7 @@ p.brick-pending {
   cursor: pointer;
 }
 
-/* ---------- story 11: model indicator, cloud model in the schema, Contexte LLM banner ---------- */
-
-.model-indicator {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-xs, 4px);
-  min-height: var(--spacing-hit-target-min, 32px);
-  color: inherit;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.model-indicator[hidden] {
-  display: none;
-}
-
-.model-indicator:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-.model-indicator-name {
-  font-weight: 600;
-}
+/* ---------- story 11: cloud model in the schema, Contexte LLM banner ---------- */
 
 /* Story 33: the cloud model's box is an ink plate, a dashed yellow border and 🌐 in its name. */
 .arch-cloud-model {
@@ -4469,18 +4428,10 @@ p.brick-pending {
     min-width: 6rem;
   }
 
-  .top-bar > .model-indicator {
-    min-width: 5rem;
-  }
-
   /* In projection mode at 1280 px, the button takes room the chip « · lié » needs: the
-     names and the model picker give a little more, the button tightens. */
+     scenario's name gives a little more, the button tightens. */
   :root.projection .top-bar > select.scenario-picker {
     min-width: 3.5rem; /* story 31: 4.5rem before the theme picker */
-  }
-
-  :root.projection .top-bar > .model-picker {
-    min-width: 3rem; /* story 31: 4rem before the theme picker */
   }
 
   :root.projection .window-toggle {
@@ -4490,15 +4441,16 @@ p.brick-pending {
 
 /* ---------- story 17: model picker, hot switch (DESIGN.md > model-picker) ---------- */
 
-/* T5: a neutral button, « Changer de modèle… », that opens the menu. T12: its label alone is
-   abbreviated (« … »), the « ▾ » stays; the whole name is its accessible name and its tooltip. */
+/* U4: one neutral button that says the active model (where it runs, its name, « ▾ ») and opens
+   the menu. The name alone is abbreviated (« … »), after about ten characters: whole in the
+   tooltip and the accessible name. A network model keeps « Réseau » in words at every width. */
 .model-picker {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 0.25em;
+  gap: 0.3em;
+  min-width: calc(9em + 2 * var(--spacing-2) + 2px);
   min-height: var(--spacing-hit-target-min);
-  max-width: 10rem; /* story 33: room for the gauge's legend */
+  max-width: 20rem;
   white-space: nowrap;
   padding: 0 var(--spacing-2);
   background: var(--color-surface-raised);
@@ -4510,10 +4462,64 @@ p.brick-pending {
   cursor: pointer;
 }
 
+.model-picker.is-network {
+  min-width: calc(14em + 2 * var(--spacing-2) + 16px);
+}
+
 .model-picker-label {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.3em;
+  min-width: 0;
+}
+
+.model-picker-host {
+  flex: none;
+}
+
+.model-picker-host.hosting-tag-network {
+  padding: 1px 6px;
+}
+
+.model-picker-name {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+/* Under 840 px the button is tighter, its text at 12 px in projection mode too, so that the bar
+   holds in the window from 768 px. */
+@media (width < 840px) {
+  :is(:root, :root.projection) .model-picker {
+    --typography-label-font-size: 12px;
+    padding: 0 var(--spacing-1);
+  }
+
+  .model-picker.is-network {
+    min-width: 182px;
+  }
+}
+
+/* A chip linked, which never gives way: the network model's name does, a few letters stay (« Réseau »
+   and « ▾ » whole), so that « Réinitialiser » stays in the window from 768 px. */
+@media (width >= 768px) and (width < 840px) {
+  .top-bar:has(.pane-chip.is-linked) > .model-picker.is-network {
+    min-width: 150px;
+  }
+}
+
+/* Under 768 px the bar is wider than the window whatever it does: the name gives way, not to
+   widen it more; « Réseau » and « ▾ » stay. */
+@media (width < 768px) {
+  .model-picker {
+    min-width: 5rem;
+  }
+
+  .model-picker.is-network {
+    min-width: calc(8em + 2 * var(--spacing-2) + 16px);
+  }
 }
 
 .model-picker:focus-visible {
@@ -4682,6 +4688,12 @@ p.brick-pending {
   text-align: right;
   font: var(--typography-label-font-weight) var(--typography-label-font-size) /
     var(--typography-label-line-height) var(--typography-label-font-family);
+}
+
+.model-menu-empty {
+  flex: none;
+  margin: 0;
+  padding: var(--spacing-3) var(--spacing-2);
 }
 
 .model-menu-notice {
@@ -5092,8 +5104,7 @@ body .arch .arch-robots .robot.is-selection-linked {
   min-width: calc(300px + var(--spacing-3));
 }
 
-:root.projection .top-bar > .scenario-picker,
-:root.projection .top-bar > .model-indicator {
+:root.projection .top-bar > .scenario-picker {
   min-width: 5rem;
 }
 
@@ -5114,20 +5125,8 @@ body .arch .arch-robots .robot.is-selection-linked {
     min-width: 4rem;
   }
 
-  .top-bar > .model-indicator {
-    min-width: 4rem;
-  }
-
   :root.projection .top-bar > select.scenario-picker {
     min-width: 3rem;
-  }
-
-  :root.projection .top-bar > .model-indicator {
-    min-width: 3rem;
-  }
-
-  :root.projection .top-bar > .model-picker {
-    min-width: 2.5rem;
   }
 }
 
@@ -5139,8 +5138,7 @@ body .arch .arch-robots .robot.is-selection-linked {
 }
 
 @media (max-width: 1400px) {
-  .top-bar > .scenario-picker,
-  .top-bar > .model-indicator {
+  .top-bar > .scenario-picker {
     min-width: 3rem;
   }
 
@@ -5158,7 +5156,6 @@ body .arch .arch-robots .robot.is-selection-linked {
    tooltip), then the other chips (whole in their tooltip), then the gauge's figures (whole
    in their tooltip); the same order in projection mode. The gauge never goes under its bar
    and legend, so the « Fenêtre » button never covers the legend. */
-.top-bar > .model-indicator,
 .top-bar > .model-picker,
 .top-bar > .scenario-picker {
   flex-shrink: 1000000000; /* factors ≥ 1, far apart: each group gives way almost alone */
@@ -5174,13 +5171,8 @@ body .arch .arch-robots .robot.is-selection-linked {
    takes the room of « · lié »). In projection mode, the bar of under 1400 px applies up to
    1600 px: short labels. */
 @media (max-width: 1600px) {
-  .top-bar > .scenario-picker,
-  .top-bar > .model-indicator {
+  .top-bar > .scenario-picker {
     min-width: 4rem;
-  }
-
-  .top-bar > .model-picker {
-    min-width: 3rem;
   }
 
   :root.projection .top-bar {
@@ -5195,15 +5187,9 @@ body .arch .arch-robots .robot.is-selection-linked {
     padding: 0 var(--spacing-1);
   }
 
-  :root.projection .top-bar > select.scenario-picker,
-  :root.projection .top-bar > .model-indicator {
+  :root.projection .top-bar > select.scenario-picker {
     min-width: 3rem;
   }
-
-  :root.projection .top-bar > .model-picker {
-    min-width: 2.5rem;
-  }
-
 }
 
 /* In projection mode under 1400 px, the names give their last pixels and the gaps tighten (as
@@ -5215,10 +5201,6 @@ body .arch .arch-robots .robot.is-selection-linked {
 
   :root.projection .top-bar > select.scenario-picker {
     min-width: 2.5rem;
-  }
-
-  :root.projection .top-bar > .model-indicator {
-    min-width: 2rem;
   }
 }
 
@@ -5264,38 +5246,20 @@ body .arch .arch-robots .robot.is-selection-linked {
   .top-bar > .scenario-picker {
     min-width: 3rem;
   }
-
-  .top-bar > .model-indicator {
-    min-width: 2rem;
-  }
-
-  .top-bar > .model-picker {
-    min-width: 2.5rem;
-  }
 }
 
 /* ---------- languages (1/5): room in the top bar ----------
    Under 1100 px the names give a few more pixels (their whole text stays in the list and the
    tooltip). */
 @media (min-width: 1000px) and (max-width: 1100px) {
-  .top-bar > .scenario-picker,
-  .top-bar > .model-indicator {
+  .top-bar > .scenario-picker {
     min-width: 3rem;
-  }
-
-  .top-bar > .model-picker {
-    min-width: 2.5rem;
   }
 }
 
 @media (max-width: 1100px) {
-  :root.projection .top-bar > select.scenario-picker,
-  :root.projection .top-bar > .model-picker {
+  :root.projection .top-bar > select.scenario-picker {
     min-width: 2rem;
-  }
-
-  :root.projection .top-bar > .model-indicator {
-    min-width: 1.5rem;
   }
 }
 
@@ -5313,37 +5277,6 @@ body .arch .arch-robots .robot.is-selection-linked {
 @media (min-width: 1200px) {
   :is(:root, :root.projection) .top-bar:not(:has(.pane-chip.is-linked)) > select.scenario-picker {
     min-width: calc(4.2em + 1.25em + 2 * var(--spacing-3) + 2px);
-  }
-
-  :is(:root, :root.projection) .top-bar:not(:has(.pane-chip.is-linked)) > button.model-picker {
-    min-width: calc(4.2em + 1.25em + 2 * var(--spacing-2) + 2px);
-  }
-
-  /* Its two pieces keep their minimum (the chip in the label's size, its globe included, with
-     its padding and border), the gap between them besides. */
-  :is(:root, :root.projection) .top-bar:not(:has(.pane-chip.is-linked)) > .model-indicator {
-    min-width: calc(
-      7 * var(--typography-label-font-size) + 2 * var(--spacing-2) + 2px + 4.2em +
-        var(--spacing-xs, 4px) + 1px
-    );
-  }
-
-  .top-bar:not(:has(.pane-chip.is-linked)) > .model-indicator > .hosting-tag-local,
-  .top-bar:not(:has(.pane-chip.is-linked)) > .model-indicator > .hosting-tag-network {
-    box-sizing: content-box;
-    min-width: 7em;
-  }
-
-  .top-bar:not(:has(.pane-chip.is-linked)) > .model-indicator > .model-indicator-name {
-    min-width: 4.2em;
-  }
-}
-
-/* Room for them: under 1700 px the model's chip keeps its hosting (« RÉSEAU »), its provider
-   staying in the tooltip. */
-@media (max-width: 1700px) {
-  .top-bar .model-indicator-provider {
-    display: none;
   }
 }
 
@@ -5783,38 +5716,14 @@ body > .site-nav {
 
 /* ---------- lot C (C2, H-05): the bottom bar never cuts what names things ----------
    Last in the file: wins over the older minimums above. From 1280 px the bar holds on one
-   line: the scenario keeps about its first 15 characters, « Changer de modèle… » and « Évaluer
-   l'agent » stay whole, the model's name keeps 11 characters (the whole names stay in the lists
-   and the tooltips). To make the room, from 1280 to 1440 px (to 1480 px with a chip linked, to
+   line: the scenario keeps about its first 15 characters, « Évaluer l'agent » stays whole, the
+   model's button keeps its minimum (the whole names stay in the lists and the tooltips). To make the room, from 1280 to 1440 px (to 1480 px with a chip linked, to
    2280 px in projection mode, its texts being larger) the gauge puts its figures under its bar
    and its legend goes (each segment's tooltip names its discipline). Under 1280 px (and from
    1000 px) the bar takes a second line rather than cut anything. */
 @media (min-width: 1000px) {
   :is(:root, :root.projection) .top-bar:not(:has(.pane-chip.is-linked)) > select.scenario-picker {
     min-width: calc(8em + 1.25em + 2 * var(--spacing-3) + 2px);
-  }
-
-  :is(:root, :root.projection) .top-bar:not(:has(.pane-chip.is-linked)) > button.model-picker {
-    /* Its label and its « ▾ », « Changer de modèle… » (« Modell wechseln… » in German). */
-    min-width: calc(11.2em + 1.25em + 2 * var(--spacing-2) + 2px);
-    max-width: 16em;
-  }
-
-  /* « Modell wechseln… » and « Change model… » are shorter than the French label. */
-  :root:lang(de) .top-bar:not(:has(.pane-chip.is-linked)) > button.model-picker,
-  :root:lang(en) .top-bar:not(:has(.pane-chip.is-linked)) > button.model-picker {
-    min-width: calc(9.8em + 1.25em + 2 * var(--spacing-2) + 2px);
-  }
-
-  :is(:root, :root.projection) .top-bar:not(:has(.pane-chip.is-linked)) > .model-indicator {
-    min-width: calc(
-      7 * var(--typography-label-font-size) + 2 * var(--spacing-2) + 2px + 6em +
-        var(--spacing-xs, 4px) + 1px
-    );
-  }
-
-  .top-bar:not(:has(.pane-chip.is-linked)) > .model-indicator > .model-indicator-name {
-    min-width: 6em;
   }
 
   /* A shorter cache bar from 1000 to 1700 px: the room for the figures of the gauge. */
@@ -5931,7 +5840,7 @@ body > .site-nav {
   }
 
   /* Its texts stay larger than outside projection mode (13 px against 12), but not 15 and 18: at 1280
-     px the names, « Changer de modèle… » and « Évaluer l'agent » only then fit on one line. */
+     px the names, the model button and « Évaluer l'agent » only then fit on one line. */
   :root.projection .top-bar {
     --typography-label-font-size: 13px;
     --typography-number-font-size: 13px;
@@ -5980,15 +5889,9 @@ body > .site-nav {
     row-gap: var(--spacing-1);
   }
 
-  .top-bar > .scenario-picker,
-  .top-bar > .model-picker,
-  .top-bar > .model-indicator {
+  .top-bar > .scenario-picker {
     flex: 0 0 auto;
     max-width: 16rem;
-  }
-
-  .top-bar > .model-picker {
-    max-width: 14em;
   }
 
   /* Its list and its panel open upwards from the bar's top edge, whatever the line of their
@@ -6665,29 +6568,10 @@ body > .site-nav {
   cursor: pointer;
 }
 
-/* ---------- T12: the model menu's button stays readable ----------
-   Last in the file: wins over the older minimums above. From 768 px its label keeps about six
-   characters, « … » and the « ▾ »; from 1280 px it never gives way (the names, the chips and the
-   gauge do). Under 768 px the bar is wider than the window whatever it does: the older minimums
-   stay, not to widen it more. */
-@media (min-width: 768px) {
-  :is(:root, :root.projection) .top-bar > button.model-picker {
-    min-width: calc(6em + 2 * var(--spacing-2) + 2px);
-  }
-}
-
-/* Under 840 px « Réinitialiser » says its symbol (its accessible name unchanged): the room of the
-   button above, so that the bar holds in the window from 768 px. */
+/* Under 840 px « Réinitialiser » says its symbol (its accessible name unchanged), so that the bar holds in the window from 768 px. */
 @media (width < 840px) {
   .top-bar .reset-word {
     display: none;
-  }
-}
-
-@media (min-width: 1280px) {
-  .top-bar > button.model-picker {
-    flex-shrink: 0;
-    max-width: 16em;
   }
 }
 
@@ -6702,8 +6586,7 @@ body > .site-nav {
   }
 }
 
-/* Projection mode, wider, a chip linked: « Réinitialiser » keeps its symbol, the room of the
-   button above. */
+/* Projection mode, wider, a chip linked: « Réinitialiser » keeps its symbol. */
 @media (min-width: 1880px) and (max-width: 2000px) {
   :root.projection .top-bar:has(.pane-chip.is-linked) .reset-word {
     display: none;
@@ -6752,53 +6635,41 @@ body > .site-nav {
   }
 }
 
-/* The room the button no longer gives, with a chip linked, comes from the gauge's bar and legend
-   (where the legend shows), not from the model's name. */
+/* With a chip linked, the room comes from the gauge's bar and legend (where the legend shows),
+   not from the model's name. */
 @media (min-width: 1480.02px) and (max-width: 1700px) {
   :root:not(.projection) .top-bar:has(.pane-chip.is-linked) .gauge-stack {
     width: 250px;
   }
 }
 
-/* From 1280 px the model keeps about six characters of its name too, and the scenario a few
-   letters: the figures of the gauge (whole in their tooltip) give last. */
+/* From 1280 px the scenario keeps a few letters: the figures of the gauge (whole in their tooltip) give last. */
 @media (min-width: 1280px) {
-  .top-bar:has(.pane-chip.is-linked) > .model-indicator {
-    min-width: 8.5rem;
-  }
-
   .top-bar:has(.pane-chip.is-linked) > select.scenario-picker {
     min-width: 6rem;
-  }
-
-  .top-bar:has(.pane-chip.is-linked) > .model-indicator > .model-indicator-name {
-    min-width: 4.2em;
   }
 }
 
 /* ---------- C2: the bar from 840 to 999 px (1280 and 1366 px zoomed to 150 %) ----------
-   Last in the file: wins over the older minimums above. The scenario and the model's indicator
-   keep 120 px: the gauge narrows to 118 px with its figures under its bar (without « tokens »,
-   still read and in their tooltip), the cache gauge goes, « Modell wechseln… » takes 104 px,
-   « Réinitialiser » says its symbol, the network chip its globe (never its colour alone: the
-   dashed edge and the globe stay, the words are in the accessible name and the tooltip). */
+   Last in the file: wins over the older minimums above. The scenario keeps 120 px and the
+   model's button 228 px (« Réseau » in words, U4): the gauge narrows to 118 px with its figures
+   under its bar (without « tokens », still read and in their tooltip), the cache gauge goes,
+   « Réinitialiser » says its symbol. */
 @media (width >= 840px) and (width < 1000px) {
   :is(:root, :root.projection) .top-bar {
     --typography-label-font-size: 12px;
     --typography-number-font-size: 12px;
   }
 
-  :is(:root, :root.projection) .top-bar > select.scenario-picker,
-  :is(:root, :root.projection) .top-bar > .model-indicator {
+  :is(:root, :root.projection) .top-bar > select.scenario-picker {
     flex: 1 1 0;
     min-width: 120px;
     max-width: 16rem;
   }
 
   :is(:root, :root.projection) .top-bar > button.model-picker {
-    flex: 0 0 104px;
-    min-width: 104px;
-    max-width: 104px;
+    flex: 1 1 0;
+    min-width: 228px;
   }
 
   :is(:root, :root.projection) .top-bar > #gauge {
@@ -6843,22 +6714,5 @@ body > .site-nav {
   .top-bar > .cache-gauge,
   .top-bar .reset-word {
     display: none;
-  }
-
-  .top-bar > .model-indicator > .hosting-tag-network {
-    flex: 0 0 auto;
-    padding: var(--spacing-1);
-    font-size: 0;
-  }
-
-  .top-bar > .model-indicator > .hosting-tag-network::before {
-    display: block;
-    width: 14px;
-    height: 14px;
-    margin: 0;
-  }
-
-  .top-bar > .model-indicator > .model-indicator-name {
-    flex: 1 1 0;
   }
 }
