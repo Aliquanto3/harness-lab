@@ -36550,6 +36550,7 @@ def s_setup_languages(r: Run) -> None:
             ("en", "Install everything", ("Later", "Close")),
             ("de", "Alles installieren", ("Später", "Schließen")),
         ):
+            r.goto_app()  # `_switch_language` starts from the main screen
             _switch_language(r, lang)
             _goto_diagnostic(r)
             opener.click()
@@ -36569,6 +36570,7 @@ def s_setup_languages(r: Run) -> None:
             _setup_fits(r, f"{lang}, 390 px")
             page.set_viewport_size({"width": 1600, "height": 1000})
     finally:
+        r.goto_app()
         _switch_language(r, "fr")
 
 

@@ -185,11 +185,19 @@ function excludedPart(data) {
   return group;
 }
 
+// The session's own sentence (the percentage of a model); a component has none to add.
+function drawLine(line) {
+  const text = view.session?.reason_text ?? "";
+  line.textContent = text;
+  line.hidden = !text || text === view.data?.progress?.position_text;
+}
+
 function progressParts(data) {
   const at = data.progress;
   const parts = [node("p", "setup-position", at.position_text)];
-  const line = node("p", "setup-line", view.session?.reason_text ?? "");
+  const line = node("p", "setup-line");
   line.dataset.setupLine = "";
+  drawLine(line);
   const end = button("button-secondary setup-stop", at.stop_text, "stop", stop);
   end.disabled = at.stopping;
   parts.push(line, node("p", "setup-note", t(`${T}.during`)), end);
@@ -268,7 +276,7 @@ document.addEventListener("models-stream", (event) => {
   const before = place(view.session);
   view.session = payload;
   const line = content.querySelector("[data-setup-line]");
-  if (line && payload.setup) line.textContent = payload.reason_text ?? "";
+  if (line && payload.setup) drawLine(line);
   // Asked again once for a burst: the stream first replays the whole journal, whose last state
   // may be newer than this page's first read.
   if (place(payload) !== before) {
