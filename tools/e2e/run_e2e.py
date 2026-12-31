@@ -18007,6 +18007,8 @@ def _structured_live(r: Run) -> None:
         + ("#structured-free", "#structured-bound")
     ]
     r.shot("llm-structured-390-projection", full_page=True)
+    cut = _table_cut(page, "#structured-footprint")
+    r.check(cut == 0, "à 390 px en projection, le tableau des deux réponses reste entier", str(cut))
     _lab_leave_390(page)
     r.check(
         not problems
@@ -18667,6 +18669,16 @@ def _table_rows(page: Page, host: str) -> dict[str, list[str]]:
     )
 
 
+def _table_cut(page: Page, host: str) -> float:
+    """U9: by how many px the table under `host` runs past it or past the screen (the page's
+    own overflow does not see a clipped one); 0 when whole."""
+    return page.locator(host).evaluate(
+        """host => Math.max(0, ...[...host.querySelectorAll('.footprint-table')].map(table =>
+             Math.ceil(table.getBoundingClientRect().right
+               - Math.min(host.getBoundingClientRect().right, innerWidth) - 1)))"""
+    )
+
+
 _FOOTPRINT_KINDS = ["duration", "cost", "energy", "carbon", "water"]
 _FREE_LOCAL = "0 $ d'API"  # U9: a local model's cost
 
@@ -19064,6 +19076,13 @@ def _lab_generation(r: Run) -> None:
         )
 
         _lab_twice_and_reset(r)
+        cut = _lab_overflow_390(page) + [_table_cut(page, "#compare-footprint")]  # projection
+        _lab_leave_390(page)
+        r.check(
+            cut == [0] and _table_rows(page, "#compare-footprint") != {},
+            "à 390 px en projection, le tableau de A et B reste entier",
+            str(cut),
+        )
         problems = []
         for theme in ("light", "dark"):
             _pick_theme(page, theme)

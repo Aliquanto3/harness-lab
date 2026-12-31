@@ -1558,6 +1558,17 @@ s.llm-transfo-token {
   display: none;
 }
 
+/* A narrow screen: every cell wraps, both columns stay whole. */
+@media (max-width: 600px) {
+  .llm-footprint .footprint-table th,
+  .llm-footprint .footprint-table td {
+    padding-inline: 2px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+}
+
 /* One draw, one column: its rows side by side, so that the OUTPUT still fits the screen. */
 #step-footprint {
   margin-top: var(--spacing-1);
