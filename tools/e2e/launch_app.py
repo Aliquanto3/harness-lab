@@ -17,6 +17,9 @@ T6: the witness's download never reaches the network: it stays at 50 % until the
 While `e2e-witness-refused` is there, the witness costs more than any budget: the session's own
 check refuses it, its file absent.
 
+U6: during « Tout installer », no model reaches the network either: each fails after 1.2 s
+(the extras' `uv` is `harness_lab_e2e.py`'s, which fails too).
+
 Restes différés, story 6: `read_file` of `confidentiel/outil-lent-e2e` waits
 `HARNESS_LAB_E2E_TOOL_DELAY_S` seconds (1.5 by default), a slow tool to see the schema at work.
 """
@@ -123,6 +126,14 @@ _fetch = app_session.AppSession._fetch
 
 
 def _fake_fetch(self, files, dest, cancel, text, scope, headers, before):  # noqa: ANN001, ANN202
+    if self._setup is not None and self._setup.running:  # U6: « Tout installer »
+        total = sum(f.size for f in files)
+        for step in range(1, 5):
+            if cancel.cancelled:
+                return "arrêté", True, {}
+            self._throttled("download", text)(total * step // 5, total)
+            time.sleep(0.3)
+        return "coupure simulée (e2e)", False, {}
     if self._downloading_target != llm_witness.TARGET:
         return _fetch(self, files, dest, cancel, text, scope, headers, before)
     control = config.data_dir() / "e2e-witness-download"

@@ -402,7 +402,9 @@ ceux qu'elle ne nomme pas.
 
 Dans l'application, aucune commande n'est nécessaire : un composant absent a son bouton
 **Installer (n Mo)** là où il manque (brique Compression ou Garde-fous, option de l'Atelier RAG,
-export OTLP, empreinte d'un appel local). À la main :
+export OTLP, empreinte d'un appel local). « Tout installer », sur la page Modèles, prend tous les
+composants et tous les modèles manquants d'un coup :
+[Tout installer](modeles.md#tout-installer). À la main :
 
 ```bash
 uv sync --extra compression --extra rag-alt --extra greenops --inexact

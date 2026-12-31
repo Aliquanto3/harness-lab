@@ -18,7 +18,7 @@ const box = document.getElementById("setup");
 const opener = document.getElementById("setup-open");
 const live = document.getElementById("setup-live");
 
-const view = { data: null, open: false, seq: 0, sending: false, error: null, session: null, said: null, timer: null };
+const view = { data: null, open: false, seq: 0, sending: false, error: null, session: null, said: null, timer: null, burst: null };
 
 function node(tag, className, text) {
   const n = document.createElement(tag);
@@ -254,17 +254,18 @@ document.addEventListener("keydown", (event) => {
 
 const place = (session) => JSON.stringify([session?.state ?? null, session?.setup ? { ...session.setup } : null]);
 
-document.addEventListener("models-stream", async (event) => {
+document.addEventListener("models-stream", (event) => {
   const { kind, payload } = event.detail;
   if (kind !== "session_state") return;
   const before = place(view.session);
   view.session = payload;
   const line = box.querySelector("[data-setup-line]");
   if (line && payload.setup) line.textContent = payload.reason_text ?? "";
-  // The history is replayed at once: only its last state asks the server again.
-  if (event.detail.live && place(payload) !== before) {
-    await ready;
-    refresh();
+  // Asked again once for a burst: the stream first replays the whole journal, whose last state
+  // may be newer than this page's first read.
+  if (place(payload) !== before) {
+    clearTimeout(view.burst);
+    view.burst = setTimeout(refresh, 100);
   }
 });
 

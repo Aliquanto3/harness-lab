@@ -35285,7 +35285,202 @@ def _om_batch_and_key(r: Run) -> None:
         page.unroute("**/api/other_models")
 
 
+def _setup_fits(r: Run, what: str) -> None:
+    """Nothing of « Tout installer » runs out of its box, nor the page out of the window."""
+    wide = r.page.evaluate(
+        "() => { const box = document.querySelector('#setup').getBoundingClientRect();"
+        " const out = [...document.querySelectorAll('#setup *')].filter(e => {"
+        " const b = e.getBoundingClientRect(); return b.width && b.right > box.right + 1; });"
+        " return { out: out.map(e => e.className || e.tagName),"
+        " page: document.documentElement.scrollWidth - innerWidth }; }"
+    )
+    r.check(wide["out"] == [] and wide["page"] <= 0, f"U6 : {what} : rien ne déborde", str(wide))
+
+
+def s_setup_screen(r: Run) -> None:
+    """U6: « Tout installer » on a new workstation, before any choice of model: the screen opens
+    by itself without the focus, « Plus tard » keeps it closed, the button of the page opens it
+    again; a run whose `uv` and downloads fail (`launch_app.py`, `harness_lab_e2e.py`): the
+    progress, the page read again in the middle, « Arrêter », the outcome with its failures and
+    « Réessayer ». 390 px, keyboard, dark, projection, `en` and `de`. Nothing is installed."""
+    page = r.page
+    posts: list[str] = []
+    page.on("request", lambda q: posts.append(q.url) if q.method == "POST" else None)
+    _goto_diagnostic(r)
+    box, opener = page.locator("#setup"), page.locator("#setup-open")
+    expect(box).to_be_visible(timeout=20_000)
+    start = box.locator(".setup-start")
+    expect(start).to_be_enabled(timeout=30_000)
+    view = r.api("GET", "/api/setup").json()
+    text = box.inner_text()
+    r.check(
+        view["open"] is True
+        and view["missing"] is True
+        and all(e["name_text"] in text and e["size_text"] in text for e in view["extras"])
+        and all(m["name_text"] in text and m["size_text"] in text for m in view["models"])
+        and start.inner_text() == view["start_text"],
+        "U6 : poste neuf : l'écran s'ouvre et liste composants et modèles avec leur taille",
+        view["start_text"] or "",
+    )
+    r.check(
+        all(host in text for host in ("pypi.org", "github.com", "huggingface.co"))
+        and "ni envoyer de message ni changer de modèle" in text,
+        "U6 : les sources et ce qui attend sont dits avant le clic",
+    )
+    r.check(
+        page.evaluate("() => !document.querySelector('#setup').contains(document.activeElement)")
+        and page.locator("dialog[open]").count() == 0
+        and posts == [],
+        "U6 : l'écran ne prend pas le focus, rien ne part sans clic",
+        str(posts),
+    )
+    out = box.locator(".setup-excluded")
+    out.locator("summary").click()
+    r.check(
+        "Atelier LLM" in out.inner_text()
+        and "Licence à accepter" in out.inner_text()
+        and out.locator('a[href="/llm"]').count() == 2,
+        "U6 : la licence et les deux grands modèles sont signalés, avec leur lien",
+        out.inner_text()[:300],
+    )
+    out.locator("summary").click()
+    _setup_fits(r, "1600 px")
+    r.shot("u6-tout-installer")
+
+    page.evaluate("() => document.documentElement.setAttribute('data-theme', 'dark')")
+    r.shot("u6-tout-installer-sombre")
+    page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
+    page.click("#display-menu-toggle")
+    page.click("#projection-toggle")
+    page.keyboard.press("Escape")
+    _setup_fits(r, "projection")
+    r.shot("u6-tout-installer-projection")
+    page.click("#display-menu-toggle")
+    page.click("#projection-toggle")
+    page.keyboard.press("Escape")
+    page.set_viewport_size({"width": 390, "height": 844})
+    _setup_fits(r, "390 px")
+    r.shot("u6-tout-installer-390")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+
+    box.locator(".setup-later").click()
+    expect(box).to_be_hidden()
+    r.poll(lambda: r.api("GET", "/api/setup").json()["open"] is False, 5)
+    r.check(
+        page.evaluate("() => document.activeElement.id") == "setup-open"
+        and opener.get_attribute("aria-expanded") == "false",
+        "U6 : « Plus tard » ferme l'écran, le focus va au bouton « Tout installer »",
+    )
+    _goto_diagnostic(r)
+    expect(page.locator(".model-card").first).to_be_visible(timeout=20_000)
+    r.check(not box.is_visible(), "U6 : après « Plus tard », l'écran ne revient pas tout seul")
+
+    # By the keyboard: opened, closed by Escape after a click inside, opened again, started.
+    opener.focus()
+    page.keyboard.press("Enter")
+    expect(box).to_be_visible()
+    r.poll(lambda: page.evaluate("() => document.activeElement.id") == "setup-title", 5)
+    box.locator("p").first.click()
+    page.keyboard.press("Escape")
+    expect(box).to_be_hidden()
+    r.check(
+        page.evaluate("() => document.activeElement.id") == "setup-open",
+        "U6 : au clavier : Échap ferme même après un clic dedans, le focus revient au bouton",
+    )
+    page.keyboard.press("Enter")
+    expect(start).to_be_enabled(timeout=20_000)
+    start.focus()
+    ring = r.css(start, "outline-style")
+    r.check(ring != "none", "U6 : le bouton a son anneau de focus au clavier", ring)
+    seq = r.ev.mark()
+    page.keyboard.press("Enter")
+    position = box.locator(".setup-position")
+    expect(position).to_contain_text(f"Composant 1 sur {len(view['extras'])}", timeout=10_000)
+    r.check(
+        box.locator(".setup-stop").inner_text() == "Arrêter après ce composant"
+        and position.inner_text() == page.locator("#setup-live").inner_text(),
+        "U6 : la progression dit le composant, l'annonce est la même",
+        position.inner_text(),
+    )
+    r.shot("u6-progression")
+    page.reload()
+    expect(position).to_contain_text("Composant", timeout=20_000)
+    r.check(box.is_visible(), "U6 : la page rechargée retrouve la progression")
+
+    expect(position).to_contain_text("Modèle 1 sur", timeout=60_000)
+    first = page.locator("#setup-live").inner_text()
+    r.check(
+        "%" not in first and box.locator(".setup-stop").inner_text() == "Arrêter",
+        "U6 : puis les modèles ; l'annonce ne lit pas le pourcentage",
+        first,
+    )
+    report = box.locator(".setup-report")
+    expect(report).to_be_visible(timeout=60_000)
+    states = [e["payload"]["state"] for e in r.ev.since(seq, "session_state")]
+    r.check(
+        set(states[:-1]) == {"download"} and states[-1] == "diagnostic",
+        "U6 : un seul travail, puis l'état d'avant (aucun modèle choisi)",
+        str(sorted(set(states))),
+    )
+    said = report.inner_text()
+    r.check(
+        "Échec : CodeCarbon." in said
+        and "Modèles en échec" in said
+        and "journal des événements" in said
+        and "S3cretProxy" not in page.content(),
+        "U6 : le bilan nomme les échecs, le mot de passe du proxy masqué",
+        said[:300],
+    )
+    r.check(
+        start.inner_text() == "Réessayer"
+        and all(e["name_text"] in box.inner_text() for e in view["extras"]),
+        "U6 : « Réessayer » pour ce qui manque encore",
+    )
+    r.shot("u6-bilan", full_page=True)
+
+    # « Arrêter » during the first component: it ends, nothing else starts.
+    seq = r.ev.mark()
+    start.click()
+    box.locator(".setup-stop").click()
+    expect(box.locator(".setup-stop")).to_be_disabled(timeout=5000)
+    r.ev.wait("session_state", seq, lambda p: p["state"] == "diagnostic", 30)
+    places = {
+        (p["setup"]["phase"], p["setup"]["index"])
+        for p in (e["payload"] for e in r.ev.since(seq, "session_state"))
+        if p.get("setup")
+    }
+    expect(report).to_contain_text("Arrêté", timeout=10_000)
+    r.check(places == {("extra", 1)}, "U6 : « Arrêter » : rien ne part après", str(places))
+
+    for lang, title, later in (
+        ("en", "Install everything", "Close"),
+        ("de", "Alles installieren", "Schließen"),
+    ):
+        changed = r.api("POST", "/api/intentions/language", {"language": lang})
+        _goto_diagnostic(r)
+        expect(box).to_be_visible(timeout=20_000)
+        body = box.inner_text()
+        r.check(
+            changed.status_code == 200
+            and box.locator("h2").inner_text() == title
+            and box.locator(".setup-later").inner_text() == later
+            and "diagnostic.setup" not in body
+            and "CodeCarbon" in body
+            and "l'empreinte" not in body,
+            f"U6 : {lang} : l'écran dans la langue de la séance",
+            body[:160],
+        )
+        page.set_viewport_size({"width": 390, "height": 844})
+        _setup_fits(r, f"{lang}, 390 px")
+        page.set_viewport_size({"width": 1600, "height": 1000})
+    r.api("POST", "/api/intentions/language", {"language": "fr"})
+    _goto_diagnostic(r)
+    box.locator(".setup-close").click()
+    expect(box).to_be_hidden()
+
+
 SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
+    ("setup_screen", s_setup_screen),  # U6: before any choice of model, as `diagnostic_accueil`
     ("diagnostic_accueil", s_diagnostic_accueil),  # A3: before `diagnostic`, which chooses a model
     ("diagnostic", s_diagnostic),
     ("other_models", s_other_models),  # J3: the Modèles page's tabs
@@ -35479,6 +35674,8 @@ def main() -> int:
         )
         page.on("pageerror", lambda e: console.append(f"pageerror: {e}"))
         run = Run(page, stack, Events(stack.app_url))
+        if not any(name == "setup_screen" for name, _ in chosen):
+            run.api("POST", "/api/intentions/setup_later", {})  # U6: its screen closed
         for name, scenario in chosen:
             run.current = name
             print(f"== {name}")
