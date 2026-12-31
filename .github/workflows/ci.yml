@@ -6,7 +6,9 @@ on:
     branches: [main]
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # PR : un nouveau commit annule la CI du précédent. main : un groupe par commit, sinon une fusion de
+  # documents annule la suite complète du code fusionné juste avant (2026-12-31, #398 après #397).
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: true
 
 jobs:
