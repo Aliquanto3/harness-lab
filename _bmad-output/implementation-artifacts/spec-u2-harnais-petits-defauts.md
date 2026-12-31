@@ -17,3 +17,10 @@ status: 'review'
 ## Reports
 
 Aucun.
+
+## Vérification (2026-12-31)
+
+- pytest ciblés et garde-fous après fusion de `main` : 828 passés.
+- E2E avant la fusion : `effacement_annulable context_window bare_llm brick_colours system_prompt` (167), `h5 linked_view barre_du_bas local_server model_catalog` (301), sans échec. `rag rag_rerank panes compression` (128), sans échec.
+- « Cache KV » avec le vrai Ollama (`granite4:350m`) : phrase affichée, 112, 224 et 448 Mo pour 4 096, 8 192 et 16 384 tokens.
+- À l'œil : sombre, projection, 390 px (panneau « Fenêtre », Compression, bandeau).
