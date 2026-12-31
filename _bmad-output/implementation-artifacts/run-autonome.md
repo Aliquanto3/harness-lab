@@ -223,3 +223,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 18:41 · U9 · review · main fusionné après redémarrage du PC, revue lancée (Opus) · 1a4af114
 - 2026-12-31 18:41 · U7 · review · main fusionné, revue lancée (Opus) · 12d66174
 - 2026-12-31 18:41 · U10 · dev · lancé (Sonnet), empilé sur la branche de U9 · 1a4af114
+- 2026-12-31 18:42 · U15 · dev · correctifs reportés lancés (Opus), branche fix/u15-reports : 390 px, « Tout installer », « Tout télécharger », test_mcp, projection_pages · 3e4bf8c4
