@@ -117,6 +117,7 @@ jobs:
           tests/test_installers.py::test_qwen_revision_is_pinned
           tests/test_installers.py::test_the_manual_download_of_qwen_is_checked_like_install_ps1
           tests/test_okf_export.py::test_every_url_of_the_sheet_is_in_the_sources_of_the_spec
+          tests/test_program.py::test_module_10_evaluates_the_agent_in_45_minutes_and_the_programme_totals_8h
           tests/test_rag_lab_chunking.py::test_late_chunking_is_deferred_with_its_reason_and_candidate_model
           tests/test_rag_lab_paths.py::test_a_model_folder_is_named_as_the_installation_guide_names_it
           tests/test_rag_sheets.py::test_literature_hypotheses_sources_and_states
