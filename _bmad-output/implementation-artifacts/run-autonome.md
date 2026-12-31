@@ -169,3 +169,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 16:48 · U5 · second-avis · 2 medium (mélange et total partiel non signalés sur le bouton étroit), 5 low ; décision : un signe court toujours visible ; revue après la CI et la revue de U4 · 08bf397f
 - 2026-12-31 16:50 · U4 · review · passe 1 (Opus) : 1 medium corrigé (« Réinitialiser » hors de la barre à 768 px, volet lié et modèle distant), 2 low corrigés ; 314 vérifications E2E, 0 échec ; correctif d'une seule règle CSS, mesuré et couvert par l'E2E : pas de passe 2, CI attendue · 2904f12a
 - 2026-12-31 16:50 · U4 · report · à 390 px, la page (déjà trop large de 260 px sur main) gagne 52 px en modèle distant : correctif de U15 · -
+- 2026-12-31 16:50 · U4 · capitalisation · Proposé pour REVIEW.md : barre du bas, mesurer aussi 768 px volet lié et modèle distant ; comparer à main avant de relever un seuil E2E · -
