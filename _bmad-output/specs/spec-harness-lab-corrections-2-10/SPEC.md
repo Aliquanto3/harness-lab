@@ -4,7 +4,7 @@ Fiche du 2026-12-31. Petit lot à faire avant la reprise des lots J à Q. Mesure
 
 ## Décision d'Anaël
 
-**D1. Barre du bas étroite** : variante A (mieux répartir la place, recommandée), B (menu « Plus ») ou C (deux lignes). Captures : [barre-etroite.html](barre-etroite.html). **Choix : à remplir.**
+**D1. Barre du bas étroite** : variante A (mieux répartir la place, recommandée), B (menu « Plus ») ou C (deux lignes). Captures : [barre-etroite.html](barre-etroite.html). **Choix : A (Anaël, 2026-12-31).**
 
 ## Vérifié, rien à corriger
 
@@ -21,7 +21,7 @@ Le récapitulatif du lot T disait qu'un prompt système enregistré pendant « �
 Contraintes : se fier à la réponse du serveur (`is_default`) ou au texte vide, pas à une comparaison de textes ; aucun changement de l'API ; aucun nouveau texte. « Annuler » remet aujourd'hui le brouillon remplacé : après un champ vidé, il ne doit pas rendre un brouillon vide.
 Tests : E2E du tiroir du prompt système.
 
-## C2. Barre du bas lisible de 840 à 911 px (après D1)
+## C2. Barre du bas lisible de 840 à 911 px (variante A)
 
 Aujourd'hui, à 840 px : scénario 48 px (32 en projection), modèle 32 px (24 en projection), jauge 239 px (305 en projection).
 
@@ -30,9 +30,9 @@ Aujourd'hui, à 840 px : scénario 48 px (32 en projection), modèle 32 px (24 e
 - **Given** l'allemand à 840 et 853 px, **Then** la page ne défile plus en largeur. Cause distincte : le menu d'affichage (`display-menu`) de la barre du haut dépasse de 18 et 5 px.
 - **Given** une fenêtre de 1280 px ou plus, **Then** la barre ne change pas.
 
-Contraintes : barre sur une ligne, sauf variante C ; tout nom coupé ou réduit à un symbole reste donné en entier au survol et au lecteur d'écran ; « hors du poste » jamais signalé par la seule couleur.
+Contraintes : barre sur une ligne ; tout nom coupé ou réduit à un symbole reste donné en entier au survol et au lecteur d'écran ; « hors du poste » jamais signalé par la seule couleur.
 À vérifier au passage : projection en allemand à 1440 px (27 px de défilement relevés au lot T, non remesurés).
-Pour l'essai de A : jauge 118 px, chiffres dessous sans le mot « tokens », jauge du cache et légende masquées, « Changer… » à 104 px. Résultat : scénario 143 à 154 px, modèle 141 à 154 px, avec tous les volets affichés. Volet masqué : 132 à 150 px, mesurés avec une jauge de 108 px.
+Réglages de l'essai, à reprendre comme point de départ : jauge 118 px, chiffres dessous sans le mot « tokens », jauge du cache et légende masquées, « Changer… » à 104 px. Résultat : scénario 143 à 154 px, modèle 141 à 154 px, avec tous les volets affichés. Volet masqué : 132 à 150 px, mesurés avec une jauge de 108 px.
 Tests : E2E `h5`, `linked_view`, `barre_du_bas`, `ui_language` ; ajouter la largeur minimale du scénario et du modèle.
 
 ## C3. Retours de la recette du lot T

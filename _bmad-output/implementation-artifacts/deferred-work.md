@@ -1129,7 +1129,7 @@
 
 - source_spec: spec-harness-lab-corrections-2-10 (2026-12-31)
   summary: Barre du bas à 840-911 px (1280 et 1366 px zoomés à 150 %) : scénario (32 à 48 px) et nom du modèle (24 à 32 px, pastille comprise) illisibles, alors que la jauge garde 239 à 365 px.
-  evidence: Mesuré dans Edge le 2026-12-31, mode normal et projection. Prévu : story C2, variante à choisir (barre-etroite.html).
+  evidence: Mesuré dans Edge le 2026-12-31, mode normal et projection. Prévu : story C2, variante A retenue (barre-etroite.html).
 
 - source_spec: spec-harness-lab-corrections-2-10 (2026-12-31)
   summary: Allemand, la page défile en largeur de 5 px à 853 px et de 18 px à 840 px. Cause : le menu d'affichage (`display-menu`) de la barre du haut, pas la barre du bas.
