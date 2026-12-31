@@ -173,3 +173,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 16:56 · U3 · dev · fini, PR #410 empilée sur U2, 671 tests ciblés, E2E verts ; second avis lancé (Haiku) · 5cced563
 - 2026-12-31 16:56 · U3 · recette · seuls les 4 scénarios du module 1 ont un parcours guidé, donc le bouton « Scénario suivant » ; les autres gardent la flèche · -
 - 2026-12-31 16:58 · U5 · CI · finie ; revue lancée (Opus) · 08bf397f
+- 2026-12-31 17:00 · U3 · second-avis · 2 medium (contrôles à 390 px affaiblis), 3 low ; revue dès la fin de la CI · 5cced563
