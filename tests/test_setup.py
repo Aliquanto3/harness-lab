@@ -767,6 +767,31 @@ def test_stop_during_an_extra_lets_it_end_and_starts_nothing_else(world, hub, st
     assert view["report"]["retry"] is True
 
 
+def test_the_time_of_a_component_starts_again_with_the_next_one(world, hub, start, monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr("harness_lab.session.setup.monotonic", lambda: clock[0])
+    world.gates["compression"] = threading.Event()
+    world.gates["guardrails"] = threading.Event()
+    hub.gates[WITNESS] = threading.Event()
+    app = start()
+    app.post("install_all")
+    _until(lambda: world.synced == ["compression"])
+    assert app.view()["progress"]["elapsed_s"] == 0
+    clock[0] += 125.9
+    assert app.view()["progress"]["elapsed_s"] == 125  # whole seconds, the page counts on
+    world.gates["compression"].set()
+    _until(lambda: world.synced == ["compression", "guardrails"])
+    clock[0] += 7
+    progress = app.view()["progress"]
+    assert (progress["index"], progress["elapsed_s"]) == (2, 7)
+    world.gates["guardrails"].set()
+    _until(lambda: WITNESS in hub.asked)
+    progress = app.view()["progress"]
+    assert (progress["phase"], progress["elapsed_s"]) == ("model", None)  # it has a percentage
+    hub.gates[WITNESS].set()
+    assert app.wait()["progress"] is None
+
+
 def test_stop_during_a_model_is_immediate(world, hub, start):
     hub.gates[WITNESS] = threading.Event()
     app = start()

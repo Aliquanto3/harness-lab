@@ -9,6 +9,8 @@
 // `install_all`, « Arrêter » the common `stop`, « Plus tard » and any closing `setup_later`.
 // The progress follows `session_state` (`setup`: phase, index, count), relayed by the page as
 // `models-stream`; the live regions say each step, not each percentage.
+// U15: a component has no percentage and may take ten minutes: a moving bar and the time since it
+// began (`elapsed_s`, then counted here), written each second, said aloud once a minute.
 
 import { openDialog } from "/static/dialog.js";
 import { ready, t } from "/static/i18n.js";
@@ -21,7 +23,7 @@ const aimed = new URLSearchParams(location.search).has("cible") || location.hash
 const opener = document.getElementById("setup-open");
 const status = document.getElementById("setup-status");
 
-const view = { arriving: true, data: null, dialog: null, seq: 0, sending: false, error: null, session: null, timer: null, burst: null };
+const view = { clock: null, since: null, arriving: true, data: null, dialog: null, seq: 0, sending: false, error: null, session: null, timer: null, burst: null };
 
 // The window's body, kept from one opening to the next: its live region must outlive the redraws.
 const box = node("div", "setup");
@@ -56,6 +58,7 @@ async function refresh() {
     if (mine !== view.seq) return;
     const ended = Boolean(view.data?.progress) && !data.progress;
     view.data = data;
+    followClock();
     view.error = null;
     if (ended) document.dispatchEvent(new CustomEvent("setup-ended"));
     announce(ended);
@@ -128,11 +131,43 @@ function open() {
 
 // ---------- the drawing ----------
 
-// One sentence by step (and « Arrêt demandé »), for the screen reader; the percentage stays on the screen. Behind the
-// window the page is inert: the window has its own live region, the page `#setup-status`.
+// The seconds since the component began; null without one.
+const elapsed = () => (view.since === null ? null : Math.max(0, Math.floor((performance.now() - view.since) / 1000)));
+
+function followClock() {
+  const seconds = view.data.progress?.elapsed_s;
+  view.since = typeof seconds === "number" ? performance.now() - seconds * 1000 : null;
+  clearInterval(view.clock);
+  view.clock = view.since === null ? null : setInterval(tick, 1000);
+}
+
+function tick() {
+  const line = content.querySelector("[data-setup-elapsed]");
+  if (line) drawElapsed(line);
+  announce(false); // its sentence only changes once a minute
+}
+
+function drawElapsed(line) {
+  const all = elapsed() ?? 0;
+  const seconds = all % 60;
+  const time =
+    all < 60
+      ? t(`${T}.elapsed_seconds`, { seconds })
+      : t(`${T}.elapsed_minutes`, { minutes: Math.floor(all / 60), seconds: String(seconds).padStart(2, "0") });
+  line.textContent = t(`${T}.elapsed`, { time });
+}
+
+// The place in the job, with the whole minutes from the first one on.
+function placeText(at) {
+  const minutes = Math.floor((elapsed() ?? 0) / 60);
+  return minutes ? t(`${T}.still`, { position: at.position_text, count: minutes }) : at.position_text;
+}
+
+// One sentence by step, then by minute (and « Arrêt demandé »), for the screen reader; the seconds and the percentage
+// stay on the screen. Behind the window the page is inert: the window has its own live region, the page `#setup-status`.
 function announce(ended) {
   const at = view.data.progress;
-  const text = (at?.stopping ? at.stop_text : at?.position_text) ?? (ended ? t(`${T}.ended`) : "");
+  const text = at ? (at.stopping ? at.stop_text : placeText(at)) : ended ? t(`${T}.ended`) : "";
   if (text && live.textContent !== text) live.textContent = text;
   drawStatus();
 }
@@ -141,7 +176,7 @@ function drawStatus() {
   const data = view.data;
   let text = "";
   if (data && !view.dialog) {
-    if (data.progress) text = data.progress.position_text;
+    if (data.progress) text = placeText(data.progress);
     else if (data.report && !data.report.dismissed) text = t(`${T}.report_waits`);
     else if (data.open) text = t(`${T}.missing_waits`);
   }
@@ -198,6 +233,15 @@ function drawLine(line) {
 function progressParts(data) {
   const at = data.progress;
   const parts = [node("p", "setup-position", at.position_text)];
+  if (elapsed() !== null) {
+    const activity = node("div", "setup-activity");
+    activity.setAttribute("aria-hidden", "true");
+    const time = node("p", "setup-elapsed");
+    time.setAttribute("role", "timer"); // never read out by itself
+    time.dataset.setupElapsed = "";
+    drawElapsed(time);
+    parts.push(activity, time);
+  }
   const line = node("p", "setup-line");
   line.dataset.setupLine = "";
   drawLine(line);

@@ -692,7 +692,8 @@ de conversation n'est utilisable sur ce poste, le modèle témoin de l'Atelier L
 l'onglet Autres modèles. La place est vérifiée avant le départ. Un échec n'arrête pas la suite : le bilan le nomme et
 propose « Réessayer ». Pendant l'installation, vous pouvez parcourir les pages, mais ni envoyer de
 message ni changer de modèle. « Arrêter » attend la fin du composant en cours ; pendant un modèle, il
-agit tout de suite et le fichier entamé est à reprendre depuis le début.
+agit tout de suite et le fichier entamé est à reprendre depuis le début. Un composant n'a pas de
+pourcentage : une barre animée et la durée écoulée montrent que l'installation continue.
 
 Ne sont pas compris, avec leur raison écrite : un modèle sous licence à accepter, le classifieur de
 décision local quand une clé OpenRouter est enregistrée, et les deux plus grands modèles de l'Atelier

@@ -2294,6 +2294,12 @@ diagnostic:
     retry: "Erneut versuchen"
     report_title: "Ergebnis der Installation"
     ended: "Installation beendet: Das Ergebnis wird angezeigt."
+    elapsed: "Installation läuft seit {time}."
+    elapsed_seconds: "{seconds} s"
+    elapsed_minutes: "{minutes} min {seconds} s"
+    still:
+      one: "{position}, läuft seit {count} Minute"
+      other: "{position}, läuft seit {count} Minuten"
     report_waits: "Die Installation ist beendet: Öffnen Sie „Alles installieren“, um das Ergebnis zu lesen."
     missing_waits: "Es fehlen Komponenten oder Modelle: Öffnen Sie „Alles installieren“."
     load_failed: "Der Stand der Installation konnte nicht gelesen werden."

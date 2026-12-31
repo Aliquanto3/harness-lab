@@ -2294,6 +2294,12 @@ diagnostic:
     retry: "Try again"
     report_title: "Installation outcome"
     ended: "Installation finished: the outcome is shown."
+    elapsed: "Installing for {time}."
+    elapsed_seconds: "{seconds} s"
+    elapsed_minutes: "{minutes} min {seconds} s"
+    still:
+      one: "{position}, running for {count} minute"
+      other: "{position}, running for {count} minutes"
     report_waits: "The installation has ended: open “Install everything” to read the outcome."
     missing_waits: "Components or models are missing: open “Install everything”."
     load_failed: "The state of the installation could not be read."

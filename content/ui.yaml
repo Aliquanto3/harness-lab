@@ -2315,6 +2315,12 @@ diagnostic:
     retry: "Réessayer"
     report_title: "Bilan de l'installation"
     ended: "Installation terminée : le bilan est affiché."
+    elapsed: "Installation en cours depuis {time}."
+    elapsed_seconds: "{seconds} s"
+    elapsed_minutes: "{minutes} min {seconds} s"
+    still:
+      one: "{position}, en cours depuis {count} minute"
+      other: "{position}, en cours depuis {count} minutes"
     report_waits: "L'installation est finie : ouvrez « Tout installer » pour lire le bilan."
     missing_waits: "Il manque des composants ou des modèles : ouvrez « Tout installer »."
     load_failed: "L'état de l'installation n'a pas pu être lu."

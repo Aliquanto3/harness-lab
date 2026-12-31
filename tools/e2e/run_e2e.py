@@ -37471,6 +37471,80 @@ def _setup_fits(r: Run, what: str) -> None:
     r.check(wide["out"] == [] and wide["page"] <= 0, f"U6 : {what} : rien ne déborde", str(wide))
 
 
+def _setup_activity(r: Run, box: Any) -> None:
+    """U15: during a component, a moving bar (still when motion is reduced) and the time since it
+    began, written each second; the live region says the minutes only. At rest, the answer of the
+    server is edited to a component begun 110 s ago (the value itself: `tests/test_setup.py`)."""
+    page = r.page
+    bar, timer = box.locator(".setup-activity"), box.locator(".setup-elapsed")
+    said = box.locator("[role=status]")
+
+    def late(route: Any) -> None:
+        response = route.fetch()
+        body = response.json()
+        body["progress"] = first | {"elapsed_s": 110}
+        body["report"] = None
+        route.fulfill(response=response, json=body)
+
+    first = {
+        "phase": "extra",
+        "index": 1,
+        "count": 6,
+        "key": "compression",
+        "stopping": False,
+        "position_text": "Composant 1 sur 6 : Headroom",
+        "stop_text": "Arrêter après ce composant",
+        "stop_note_text": None,
+    }
+    page.route("**/api/setup", late)
+    try:
+        page.reload()
+        status = page.locator("#setup-status")
+        expect(status).to_have_text(
+            "Composant 1 sur 6 : Headroom, en cours depuis 1 minute", timeout=20_000
+        )
+        page.locator("#setup-open").click()
+        expect(timer).to_have_text(re.compile(r"^Installation en cours depuis 1 min 5\d s\.$"))
+        page.evaluate(
+            "() => { window.__said = [];"
+            " const n = document.querySelector('.hl-dialog [role=status]');"
+            " new MutationObserver(() => window.__said.push(n.textContent))"
+            ".observe(n, {childList: true, characterData: true, subtree: true}); }"
+        )
+        moving = r.css(bar, "animation-name")
+        page.emulate_media(reduced_motion="reduce")
+        still = r.css(bar, "animation-name")
+        page.emulate_media(reduced_motion="no-preference")
+        page.set_viewport_size({"width": 390, "height": 844})
+        _setup_fits(r, "composant en cours, 390 px")
+        r.shot("u15-composant-390")
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        page.evaluate("() => document.documentElement.setAttribute('data-theme', 'dark')")
+        r.shot("u15-composant-sombre")
+        page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
+        r.check(
+            bar.is_visible()
+            and bar.get_attribute("aria-hidden") == "true"
+            and (moving, still) == ("setup-activity", "none"),
+            "U15 : composant en cours : barre animée, immobile en mouvement réduit",
+            f"{moving} {still}",
+        )
+        expect(timer).to_have_text(
+            re.compile(r"^Installation en cours depuis 2 min 0\d s\.$"), timeout=20_000
+        )
+        spoken = page.evaluate("() => [...new Set(window.__said)]")
+        r.check(
+            said.text_content() == "Composant 1 sur 6 : Headroom, en cours depuis 2 minutes"
+            and spoken == ["Composant 1 sur 6 : Headroom, en cours depuis 2 minutes"]
+            and timer.get_attribute("role") == "timer",
+            "U15 : la durée avance chaque seconde ; le lecteur d'écran n'entend que les minutes",
+            str(spoken),
+        )
+    finally:
+        page.unroute("**/api/setup")
+    page.keyboard.press("Escape")
+
+
 def s_setup_screen(r: Run) -> None:
     """U6: « Tout installer » on a new workstation, before any choice of model: the window opens
     by itself, « Plus tard » keeps it closed, the button of the page opens it
@@ -37591,6 +37665,15 @@ def s_setup_screen(r: Run) -> None:
         "U6 : la progression dit le composant, l'annonce est la même",
         position.inner_text(),
     )
+    r.check(
+        box.locator(".setup-activity").is_visible()
+        and re.fullmatch(
+            r"Installation en cours depuis \d s\.", box.locator(".setup-elapsed").inner_text()
+        )
+        is not None,
+        "U15 : le composant en cours montre une activité et sa durée",
+        box.locator(".setup-elapsed").inner_text(),
+    )
     r.shot("u6-progression")
     page.reload()
     expect(status).to_contain_text("Composant", timeout=20_000)
@@ -37653,6 +37736,7 @@ def s_setup_screen(r: Run) -> None:
     expect(status).to_contain_text("ouvrez « Tout installer »", timeout=20_000)
     r.check(not box.is_visible(), "U6 : le bilan non lu est signalé à côté du bouton")
     r.check(places == {("extra", 1)}, "U6 : « Arrêter » : rien ne part après", str(places))
+    _setup_activity(r, box)
 
 
 def s_setup_languages(r: Run) -> None:
