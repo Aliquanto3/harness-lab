@@ -23,3 +23,9 @@ Source : section U14 de `_bmad-output/specs/spec-harness-lab-retours-2026-12-31/
 ## Reports
 
 - Aucun.
+
+## Vérifications
+
+- E2E `llm_screen llm_loop llm_transfo_film` après fusion de U8 et de `main` : 244 réussies, 0 en échec (le débordement du pas 2 en allemand et « OUTPUT, token de fin tiré » ne se reproduisent pas).
+- Captures des deux pas regardées en fr, en et de à 1366 × 768 et 390 px, plus le pas 2 en sombre.
+- À 390 px, la phrase en tokens et le tableau du vecteur défilent dans leur boîte, comme avant U14.
