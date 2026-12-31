@@ -197,3 +197,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 18:00 · U6 · review · passe 1 (Opus) : 1 high corrigé (une erreur imprévue bloquait la séance ; même défaut antérieur dans « Tout télécharger »), 2 medium et 4 low corrigés ; 159 vérifications E2E, 0 échec ; passe 2 (Opus) lancée pendant la CI · 022785ff
 - 2026-12-31 18:00 · U15 · dev · à traiter : « Tout installer », signe d'activité et durée écoulée pendant l'installation d'un composant (jusqu'à 10 min) · -
 - 2026-12-31 18:00 · U6 · capitalisation · Proposé pour REVIEW.md : branche except d'un fil de travail, la faire échouer pour de vrai dans un test ; l'état revient et le bilan dit l'échec · -
+- 2026-12-31 18:06 · U6 · review · passe 2 (Opus) : aucun Important, 3 tests ajoutés (deux refus, disque plein), 450 tests ciblés ; CI attendue · 7fb65b8b
