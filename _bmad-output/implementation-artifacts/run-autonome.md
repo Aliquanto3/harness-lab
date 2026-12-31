@@ -188,3 +188,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 17:30 · U6 · CI · finie ; revue lancée (Opus) · e6e95cac
 - 2026-12-31 17:40 · U3 · review · passe 1 (Opus) : 1 medium (contrôle de l'avertissement) et 1 low (double demande) corrigés, 104 vérifications E2E, 0 échec ; pas de passe 2, CI attendue ; fusion après U2 · c8dfb24f
 - 2026-12-31 17:40 · U3 · capitalisation · Proposé pour REVIEW.md : deux clics pendant l'envoi ne font qu'une demande ; avertissement vérifié visible (elementFromPoint) à 390 px et en projection · -
+- 2026-12-31 17:42 · U2 · review · passe 2 (Sonnet) : aucun Important, 379 tests ciblés ; test MCP du piège instable reproduit en local (1 sur 6) · 429e1370
