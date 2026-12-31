@@ -273,3 +273,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 22:41 · U15-RAG · fusion · PR #419 MERGED · 3eb6c2fd
 - 2026-12-31 22:58 · U15 · review · #418, passe 1 (Opus) : 3 medium (« 2 Ablehnungen » coupait encore le total ; mots réduits sans nécessité en projection ; contrôle pendant un tour) et 6 low corrigés ; 581 vérifications E2E, 759 tests, 0 échec ; passe 2 et CI en cours · a79fdcfb
 - 2026-12-31 22:58 · U15 · capitalisation · Proposé pour REVIEW.md : barre du haut mesurée avec de vrais textes (« 2 refus », allemand), jamais un texte écrit par le test ; un mot ne cède à son symbole que là où il ne tient pas (1280, 1366, 1440, 1920 px) · -
+- 2026-12-31 23:18 · VERSION · e2e · tranches 1 et 3 vertes (Sécurité, RAG) ; tranche 2 : ui_language vert, c1_tous_scenarios 2 échecs sur 744 (texte au survol resté sur deux suggestions après agrandissement, code inchangé depuis le 2026-12-21), rejoué deux fois · fa42d96d
