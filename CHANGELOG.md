@@ -2,6 +2,78 @@
 
 ## Non publié
 
+## 2.11.0 — 2026-12-31
+
+Lot U, retours du 2026-12-31 : 15 stories. L'évaluation de l'agent a sa propre page, le coût et l'empreinte se lisent partout dans le même tableau à pictogrammes, « Tout installer » prépare un poste neuf en un clic, et l'Atelier LLM, le schéma d'architecture et la barre du bas se lisent mieux, au vidéoprojecteur comme sur un petit écran.
+
+### Contenu
+
+- Enregistrer un prompt système vide, ou fait d'espaces, annonce que le texte par défaut est remis et propose « Annuler ». (C1)
+- La barre du bas reste lisible de 840 à 911 px (1280 et 1366 px zoomés à 150 %) : le scénario et le modèle actif gardent au moins 120 px, les chiffres de la jauge se lisent jusqu'au « % », et « Réinitialiser » y dit son symbole. (C2)
+- La barre du haut tient dans la fenêtre sur toutes les pages, même avec « Dépense » affichée, en allemand et en projection : quand la place manque, « Glossaire » et « Affichage » se réduisent à leur symbole. (C2)
+- Sous 1100 px, le bouton « Activité » de la barre du haut n'est plus vide : il montre une horloge. (C2)
+- De 840 à 999 px, « Réinitialiser » reste dans la fenêtre pendant un tour. (C2)
+- La page ne défile plus en largeur pendant qu’une réponse se génère : au-dessus de la barre du bas, une seule mention « Disponible hors d’un tour. » s’affiche, les autres restent lues par le lecteur d’écran. (C4)
+- Le bouton « Affichage », réduit à son symbole, garde son nom au survol. (C4)
+- En mode projection sur un vidéoprojecteur Full HD (1920 px) et jusqu’à 2280 px, les chiffres de la jauge se lisent en entier, sous leur barre ; la légende des couleurs, qui prenait leur place, reste donnée au survol de chaque segment. (C4)
+- Glossaire : titres « terme anglais (traduction) » quand les deux noms servent, sigles développés en anglais avec leur traduction dans la définition, majuscule à « Guide », « Capteur calculé » et « Capteur déduit ». (U1)
+- Glossaire : l'entrée « Démo » disparaît, sa phrase utile passe dans « Benchmark (banc d'essai) » ; « Top-p » et « Min-p » ajoutés, « Top-k » distingue le tirage de la recherche (71 entrées). (U1)
+- Atelier Harnais : la liste « Volets » se lit en thème clair ; une brique éteinte n'a plus de bouton « Activer » dans son tiroir, seul l'interrupteur de l'en-tête l'allume ; chaque variante de compression a son titre et sa description ; le bandeau « Annuler » a une croix et ne recouvre plus la barre du bas ni les raisons écrites au-dessus ; le panneau « Fenêtre » dit « Cache KV » et ce qu'il est, nom repris dans toute l'application. (U2)
+- Parcours guidé : à la fin d'un scénario, « Faire cette étape » devient « Scénario suivant : {titre} », avec « La conversation sera vidée. » à côté ; au dernier scénario du parcours, un message de fin. La flèche de la barre du bas n'est plus entourée. (U3)
+- Barre du bas de l'Atelier Harnais : un seul bouton pour le modèle, avec son pictogramme et son nom ; il ouvre le menu. Un modèle distant porte toujours le mot « Réseau ». Le nom entier, l'hébergement et l'avertissement sont donnés au survol, l'hébergement et le nom au lecteur d'écran. (U4)
+- Menu des modèles : les modèles locaux incompatibles n'y sont plus (la page Modèles les garde, avec leur raison) ; un seul lien, « Gérer les modèles ». Sans aucun modèle à proposer, une phrase le dit. (U4)
+- « Chercher d'autres modèles sur ce PC » (cache Hugging Face et dossiers de LM Studio) est maintenant sur la page Modèles, à côté du titre des modèles locaux. (U4)
+- Le bouton « Dépense » de la barre du haut donne le coût et le carbone de la séance : « 0,02 $ · 0,3 g CO₂e ». (U5)
+- Son panneau s'ouvre sur un tableau à pictogrammes : durée, coût, électricité, carbone et eau, cloud et local dans deux colonnes. Un modèle local est à « 0 $ d'API ». (U5)
+- L'eau des modèles cloud est affichée (EcoLogits, usage seul, sans la fabrication des serveurs) ; en local, elle est « non mesuré ». (U5)
+- Un appel sans mesure n'est plus passé sous silence : le total porte « * » à toutes les largeurs et « (partiel) » quand la place suffit, le panneau dit combien d'appels manquent et pourquoi, et propose d'installer CodeCarbon. (U5)
+- Le carbone a sa propre ligne et son pictogramme partout où l'empreinte s'affiche : détail d'un appel, en-tête du tour, sous-agent, Activité, Atelier LLM, coûts du RAG, mémo de séance. (U5)
+- Une phrase dit ce que le carbone couvre, et quand un total mêle cloud (cycle de vie) et local (électricité seule). (U5)
+- Page Modèles : « Tout installer » réunit les composants facultatifs et les modèles manquants, avec leurs tailles. La fenêtre s'ouvre au premier lancement s'il manque quelque chose ; « Plus tard » la ferme, un bouton de la page la rouvre. Rien ne part sans clic. (U6)
+- Les composants s'installent un par un, puis les modèles ; un échec n'arrête pas la suite. Un bilan nomme ce qui est installé, ce qui a échoué et ce qui attend un redémarrage, avec « Réessayer ». (U6)
+- CodeCarbon (l'empreinte des modèles locaux), Qwen3.5-2B si aucun modèle de conversation n'est utilisable, et le modèle témoin de l'Atelier LLM sont compris. (U6)
+- Nouvel onglet « Évaluation », avant « Modèles » ; le bouton « Évaluer l'agent » quitte la barre du bas. « En faire un cas » reste au Harnais et mène à l'onglet. (U7)
+- La page dit à quoi elle sert, puis avance en trois étapes : lancer les cas, lire les échecs, changer une chose et comparer. (U7)
+- Avant de lancer, chaque cas montre sa demande, ses règles, ses 12 briques, les outils permis, ce qu'on attend et le défaut recherché. Le prompt système se lit en entier. (U7)
+- « Lancer 3 fois » met trois essais côte à côte, étape par étape : ce qui diffère porte le mot « Écart ». Chaque règle a son verdict par essai, avec la raison d'un échec. (U7)
+- Durée, coût, électricité et carbone de chaque essai ; une mesure absente se dit « non mesuré ». (U7)
+- La comparaison de deux exécutions classe chaque cas : corrigé, régressé, inchangé ou non lancé. Un cas sans le même nombre d'essais des deux côtés, ou interrompu, est dit « à confirmer ». pass@3 et pass^3 sont dans un détail replié. (U7)
+- Atelier LLM, Transformation : le mot « vecteur » (une liste de nombres) remplace « fiche », et les pas s'appellent « 2. L'attention » et « 4. Répétition (28 couches) », avec le nombre de couches du modèle affiché. (U8)
+- « Le test » devient « Expérience : cacher un mot », sans numéro : le modèle ne fait pas cela quand il répond. Le film devient le pas 5. (U8)
+- Quand le film ralentit sur une couche clé, « Ralenti : lisez ce qui se passe ici » désigne le texte à lire ; un lecteur d'écran l'entend une fois par couche, avec ce texte. (U8)
+- « Précédent » et « Suivant » ont une flèche. (U8)
+- Atelier LLM, « Sortie » : à côté de « Tirer le token suivant », le texte de départ et les tokens déjà tirés, le dernier encadré et marqué « dernier ». (U9)
+- Atelier LLM, « Deux fois à température 0 » met les curseurs de A et de B à 0 à l'écran, B avec les autres réglages de A. « Réinitialiser les réglages » remet A à 0,2, B à 1,5 et les autres valeurs de départ. (U9)
+- Atelier LLM : chaque tirage, chaque génération et les deux réponses d'« Imposer le format » affichent le tableau du coût et de l'empreinte. L'empreinte des deux réponses imposées est maintenant mesurée et comptée dans « Dépense ». (U9)
+- Atelier LLM, « Chargement » : les étapes se lisent de haut en bas, le titre à gauche, la durée à droite avec une horloge. Les trois étapes mesurées ensemble sont réunies par une accolade « Mesurées ensemble », qui dit la durée une seule fois. (U10)
+- Atelier LLM, « Lecture du prompt » : les débits de lecture et de sortie, la durée, le coût et l'empreinte sont dans le tableau à pictogrammes. Une réponse interrompue ou en erreur y garde ses chiffres connus. (U10)
+- Atelier LLM, « Raisonnement » : une fois les deux réponses finies, un tableau commun sous les colonnes compare les tokens de réflexion et de réponse, la durée, le coût et l'empreinte, sans et avec réflexion ; une réponse interrompue ou en erreur le dit dans son titre. (U10)
+- Atelier LLM, sur un écran étroit : les tableaux de coût et d'empreinte mettent le nom de chaque ligne au-dessus des valeurs comparées, sans couper de mot. (U10)
+- Atelier LLM, « Transformation » : en projection, les six nombres du tableau du vecteur sont visibles en entier. (U10)
+- Atelier LLM, « Imposer le format » : les deux réponses s'écrivent au fil de l'eau, l'une après l'autre, et le verdict arrive à la fin de chacune. Un bouton « Arrêter » garde le texte déjà reçu ; une réponse arrêtée ou en erreur n'a pas de verdict. (U11)
+- La section se lit en deux blocs : « Ce qu'on impose » (le schéma, puis la grammaire qui en est tirée, reliés par une flèche) et « Ce que le modèle répond » (libre et contrainte, côte à côte). Les titres se distinguent par la taille et la graisse, sans trait. (U11)
+- Atelier MCP, « Se connecter » : « À quoi ça sert ? » et « Ce qui a changé dans le protocole » sont deux boutons « ? » qui ouvrent chacun une fenêtre (croix, Échap, focus rendu). (U12)
+- Le choix de révision reste dans le volet : un message dit qu’il s’applique à la prochaine connexion, et « Reconnecter », mis en avant, le montre tout de suite dans « Les échanges ». (U12)
+- Carte du harnais redessinée le long d'un tour : contexte, modèle, actions, puis la boucle ; la sécurité au-dessus, l'extensibilité en dessous. Chaque brique écrit son rôle et prend la couleur de sa discipline. (U13)
+- La légende devient un filtre (Guide, Capteur, Capacité), avec ses définitions. Un clic sur une brique ouvre un volet : résumé, endroit où elle agit, rôle (capteur calculé ou déduit), discipline, module, et un bouton pour l'ouvrir dans le harnais. (U13)
+- La carte ouverte suit la session : un module terminé ou une brique changée s'y voit aussitôt. (U13)
+- Atelier LLM, Transformation : le pas 1 montre par un exemple que le dernier mot seul ne suffit pas à deviner la suite. (U14)
+- Le pas « L'attention » donne une paire de phrases aux mêmes mots dans un autre ordre : la place de chaque mot compte. (U14)
+- Sur un écran étroit (téléphone), « Fermer » du glossaire n'est plus caché par la barre du haut ; « Annuler », après un effacement, reste au-dessus du glossaire. (U15)
+- Sur un écran étroit, la barre du bas du Harnais passe à la ligne au lieu de sortir de la page : la page ne défile plus en largeur, et les raisons d'un bouton grisé s'affichent l'une sous l'autre. En mode focus, la Vue humain garde sa conversation et son champ de message entiers. (U15)
+- « Tout installer » : pendant un composant, une barre animée et la durée écoulée montrent que l'installation continue. (U15)
+- « Tout télécharger » dit, avant le clic, qu'« Arrêter » efface le fichier en cours de téléchargement. (U15)
+- Atelier RAG : l'onglet demandé par l'adresse (par exemple Construire) s'affiche tout de suite, sans passer par Découvrir ; « Chargement… » y reste jusqu'à l'arrivée du contenu, et s'efface devant le message si le serveur ne le donne pas. (U15)
+- Page Évaluation ouverte pendant une exécution alors que le serveur ne répond pas : à la reprise, elle passe aux résultats et annonce la fin. (U15)
+- Barre du haut : le coût et le carbone du bouton « Dépense » se lisent en entier dès 768 px de large, sur toutes les pages, dans les trois langues, en mode normal et en projection, même quand « Activité » compte des refus ; ils étaient coupés, entre autres, de 1401 à 1496 px. (U15)
+- Quand la place manque, « (partiel) », puis les mots « Glossaire » et « Affichage » s'effacent, et « 2 refus » se réduit à son chiffre ; le nom complet reste au survol. En projection, ces deux mots se lisent maintenant dès 1440 px (« Affichage » était réduit à son symbole jusqu'à 1760 px), et les onglets sont un peu plus petits de 1280 à 1539 px. (U15)
+- Atelier LLM en projection, de 901 à 1039 px : le tableau du tirage passe sous ses réglages ; il ne sort plus de sa colonne et la page ne défile plus en largeur. (U15)
+- Atelier RAG, onglet Construire : « Ajouter » ajoute toujours l'étape choisie. Dans les secondes qui suivaient l'ouverture de la page, ou un changement de fenêtre ou de modèle, le clic pouvait se perdre ou ajouter la première étape de la liste. (U15)
+
+### Technique
+
+- Serveur MCP public : le flux d'événements que la connexion ouvre d'elle-même pendant un appel d'outil n'est plus compté parmi les envois de cet outil ; il reste au journal, rattaché à la connexion. (U2)
+
 ## 2.10.0 — 2026-12-31
 
 Lot T, retours du 2026-12-30 : 11 stories et un correctif. Au Harnais, chaque brique porte la couleur de sa discipline, le prompt système et la mémoire se modifient dans le tiroir, les explications sont découpées en sections et le modèle se choisit dans un menu ; les fiches et la grille de Référence du RAG gagnent en couleur et en clarté ; l'Atelier MCP montre quel échange fournit chaque liste.

@@ -7115,13 +7115,26 @@ def s_security_module(r: Run) -> None:
     card = page.locator("#sec-trifecta .trifecta")
     expect(card).to_be_visible(timeout=10_000)
     # The page's event stream replays the session's past `bricks_changed` (the injection_doc's
-    # card, then the trio's launch) before the last one: wait for it to settle (review E1, pass 2).
-    ok, _ = r.poll(lambda: card.get_attribute("data-count") == "2", 10)
-    go = card.locator(".trifecta-go")
+    # card, then the trio's launch) before the last one. The card first shows the server's state,
+    # so « 2 » alone may be read before that replay: the same reading must hold for a second.
+    readings: list[object] = []
+
+    def settled() -> bool:
+        readings.append(
+            page.evaluate(
+                "() => { const card = document.querySelector('#sec-trifecta .trifecta');"
+                " return [card?.dataset.count ?? '',"
+                " card?.querySelector('.trifecta-go')?.getAttribute('href') ?? '']; }"
+            )
+        )
+        page.wait_for_timeout(200)
+        return len(readings) >= 5 and all(seen == ["2", "/"] for seen in readings[-5:])
+
+    ok, _ = r.poll(settled, 15)
     r.check(
-        ok and go.count() > 0 and go.first.get_attribute("href") == "/",
+        ok,
         "page Sécurité : la même carte, à deux sur trois, son réglage sur l'écran Harnais",
-        f"{card.get_attribute('data-count')} {go.count()}",
+        f"{readings[-5:]}",
     )
     # S27, S37: a send that only the demonstration held is said so, blocked or not besides, and
     # never when nothing was held. The answer is altered on the way: the turns themselves are
