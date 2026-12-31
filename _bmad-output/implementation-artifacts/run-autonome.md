@@ -72,3 +72,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 12:52 · U1 · second-avis · 0 medium, 6 low ; revue dès la fin de la CI · 301a164c
 - 2026-12-31 13:05 · U8 · dev · fini, 1304 tests ciblés, 283 vérifications E2E · 7a0b2f32
 - 2026-12-31 13:05 · U8 · PR · #401 ouverte · 7a0b2f32
+- 2026-12-31 13:05 · U8 · second-avis · lancé (Haiku) · 7a0b2f32
