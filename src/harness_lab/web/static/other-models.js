@@ -734,6 +734,15 @@ async function stopDownload(model) {
 
 // ---------- « Tout télécharger » (S20) ----------
 
+// U15: what « Arrêter » does to the file under way, said before the start and beside « Arrêter ».
+const STOP_NOTE_ID = "om-batch-stop-note";
+
+function stopNote() {
+  const note = node("p", "om-batch-note", t(`${T}.cards.batch_stop_note`));
+  note.id = STOP_NOTE_ID;
+  return note;
+}
+
 function drawBatch() {
   const batch = view.data?.batch;
   if (!view.built || !batch) return;
@@ -754,8 +763,9 @@ function drawBatch() {
       const stop = node("button", "button-secondary om-batch-stop", t(`${T}.cards.stop`));
       stop.type = "button";
       stop.setAttribute("aria-label", t(`${T}.cards.batch_stop_named`));
+      stop.setAttribute("aria-describedby", STOP_NOTE_ID);
       stop.addEventListener("click", () => stopDownload(null));
-      parts.push(stop);
+      parts.push(stop, stopNote());
     }
   } else {
     if (batch.summary) {
@@ -766,8 +776,9 @@ function drawBatch() {
     if (batch.count) {
       const all = node("button", "button-primary om-batch-start", t(`${T}.cards.batch_start`));
       all.type = "button";
+      all.setAttribute("aria-describedby", STOP_NOTE_ID);
       all.addEventListener("click", () => startAll());
-      parts.push(node("p", "om-batch-header", batch.header_text), all);
+      parts.push(node("p", "om-batch-header", batch.header_text), all, stopNote());
     }
   }
   if (view.batchError) {

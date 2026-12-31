@@ -910,7 +910,7 @@ d'autres (story 21) :
   « Avec contexte » (chaque contexte marqué « précalculé · heuristique, sans LLM ») ;
   « Reconstruire » avec le faux modèle (contextes « reconstruits », méthode `llm`, relus après
   rechargement), puis « Rétablir les contextes livrés » ; capture `64-atelier-rag-decoupage.jpg`.
-- `rag_lab_decision`, V1.2 story 8 (CAP-6), après `rag` et `rag_rerank` : les trois étapes de System One dans la palette ; « Passage filter » (score du faux reranker), seuil du banc (2 %) et cascade désactivée par défaut ; cascade activée, seuil 99 % puis 1 % : le faux modèle répond « oui » en juge, l'auteur d'au moins une décision change ; auteur, probabilité et seuil dans le focus ; options cloud grisées sans `OPENROUTER_API_KEY` (aucune option cloud n'est lancée) ; « Grounding check » ajouté après la génération, la raison du classifieur local indisponible ; capture `90-atelier-rag-system-one.jpg`.
+- `rag_lab_decision`, V1.2 story 8 (CAP-6), après `rag` et `rag_rerank` : d'abord la palette « Ajouter » pendant un redessin de la page (réponses de `/api/diagnostic` et de `/api/rag_lab` retenues puis relâchées : clic, choix et focus gardés) ; les trois étapes de System One dans la palette ; « Passage filter » (score du faux reranker), seuil du banc (2 %) et cascade désactivée par défaut ; cascade activée, seuil 99 % puis 1 % : le faux modèle répond « oui » en juge, l'auteur d'au moins une décision change ; auteur, probabilité et seuil dans le focus ; options cloud grisées sans `OPENROUTER_API_KEY` (aucune option cloud n'est lancée) ; « Grounding check » ajouté après la génération, la raison du classifieur local indisponible ; capture `90-atelier-rag-system-one.jpg`.
 - `rag_lab_context`, V1.2 story 7 (CAP-5), après `rag` et `rag_rerank` : les quatre options du
   contexte ; « Budget » à 450 tokens (deux passages entiers, un « coupé », deux « écartés »,
   jauge du budget) et le prompt final en parties (consigne, contexte, question) retrouvé dans le
@@ -1010,6 +1010,14 @@ d'autres (story 21) :
   390 px, sombre, projection. `setup_languages`, après `diagnostic` (la langue ne change qu'au repos) :
   la même fenêtre en anglais et en allemand. `uv` et les téléchargements échouent, simulés : rien n'est
   installé. Les autres scénarios ferment cette fenêtre par l'API au départ. Captures `u6-*.jpg`.
+  U15 : barre animée et durée d'un composant, immobile en mouvement réduit, une annonce par minute,
+  durée relue au retour sur la page, minuterie arrêtée à la fin.
+- U15, écrans étroits : `glossary` ferme le glossaire à 390 px sur les sept pages, la carte du harnais,
+  les raccourcis et « Tout installer » ; `barre_du_bas` vérifie la barre de 360 à 767 px, au repos et
+  pendant un tour, en trois langues, puis la Vue humain en mode focus (champ de message et fin de la
+  conversation visibles) ; `effacement_annulable` clique « Annuler » par-dessus le glossaire ouvert ;
+  `evaluation_page` ouvre la page pendant une exécution, serveur muet ; `projection_pages` retient
+  `/api/rag_lab` et vérifie que `/rag#build` ouvre Construire sans l'attendre, « Chargement… » seul.
 - `barre_du_bas` (lot C, C2) : barre du bas avec le scénario le plus long, en fr et de, normal et
   projection ; à 1440 × 900 et 1280 × 720 sur une ligne, à 1152 et 1024 px sur deux lignes au plus ;
   scénario (15 caractères au moins), bouton du modèle (« Réseau » en toutes

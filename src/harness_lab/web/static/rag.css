@@ -1469,6 +1469,12 @@ body.rag-page {
   display: none;
 }
 
+/* U15: until the catalog is there, « Chargement… » alone: neither empty frames nor buttons not
+   wired yet. */
+.rag-main.is-loading .rag-panel > :not(#rag-loading) {
+  display: none;
+}
+
 .rag-prepared {
   display: inline-flex;
   align-items: center;
