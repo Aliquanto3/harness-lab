@@ -1122,3 +1122,47 @@
 - source_spec: spec-harness-lab-retours-2026-12-29 (2026-12-29)
   summary: Premier lancement long sur un poste qui a beaucoup de modèles Ollama : le diagnostic teste chaque modèle pendant plusieurs minutes, briques indisponibles.
   evidence: Constaté le 2026-12-29 avec 20 modèles Ollama (docs/retours-2026-12-29/retours.md) ; comportement décrit dans docs/installation.md, « Premier lancement long ».
+
+- source_spec: spec-harness-lab-corrections-2-10 (2026-12-31)
+  summary: Prompt système enregistré vide : le texte par défaut est remis (voulu), mais le tiroir dit « Prompt système enregistré. » et ne propose pas « Annuler ».
+  evidence: Rejoué dans Edge le 2026-12-31 ; brick-editors.js, `savePrompt` ne teste que `text === null`. Prévu : story C1 de la fiche.
+
+- source_spec: spec-harness-lab-corrections-2-10 (2026-12-31)
+  summary: Barre du bas à 840-911 px (1280 et 1366 px zoomés à 150 %) : scénario (32 à 48 px) et nom du modèle (24 à 32 px, pastille comprise) illisibles, alors que la jauge garde 239 à 365 px.
+  evidence: Mesuré dans Edge le 2026-12-31, mode normal et projection. Prévu : story C2, variante à choisir (barre-etroite.html).
+
+- source_spec: spec-harness-lab-corrections-2-10 (2026-12-31)
+  summary: Allemand, la page défile en largeur de 5 px à 853 px et de 18 px à 840 px. Cause : le menu d'affichage (`display-menu`) de la barre du haut, pas la barre du bas.
+  evidence: Mesuré dans Edge le 2026-12-31. Prévu : story C2. Même zone que « débordements en projection (ui_language de…) » du run du 2026-12-18.
+
+- source_spec: lot T (2026-12-31)
+  summary: Projection en allemand à 1440 px : 27 px de défilement en largeur ; la barre du haut déborde quand `ui_language` suit `linked_view` et `h5`.
+  evidence: Parcours complet du lot T ; non remesuré pour la fiche. À vérifier dans la story C2.
+
+- source_spec: T12 (2026-12-31)
+  summary: Jauge au premier palier : « (60 %) » coupé sous 1280 px, de 1481 à environ 1600 px, et en projection au-delà de 1880 px. Avec un volet lié ou en projection, « Réinitialiser » se réduit à son symbole et la légende de la jauge disparaît plus tôt.
+  evidence: Revue et E2E `h5` de T12 ; le contrôle ne couvre que 1280 à 1440 px.
+
+- source_spec: lot T (2026-12-31)
+  summary: À 390 px, la barre du bas dépasse la fenêtre d'environ 260 px et les ateliers sont trop étroits.
+  evidence: E2E de T12 (la barre est plus large que la fenêtre). Le téléphone n'est pas une cible de la démo.
+
+- source_spec: lot T (2026-12-31)
+  summary: Page Diagnostic : la cause brute du fournisseur s'affiche sous le message traduit. Interrupteur : aucun message en cas d'échec réseau (antérieur au lot).
+  evidence: Constats de revue du lot T.
+
+- source_spec: T6 (2026-12-31)
+  summary: Mémoire libérée dans un autre onglet : le bouton « Télécharger » n'apparaît qu'au prochain état reçu.
+  evidence: Constat de revue de T6.
+
+- source_spec: T3 (2026-12-31)
+  summary: Futur déploiement cloud : si l'horloge du navigateur retarde, un brouillon tapé juste après « Réinitialiser » peut se perdre au rechargement.
+  evidence: Constat de revue de T3 ; sans effet en local (même horloge). À reprendre avec le lot I.
+
+- source_spec: lot T (2026-12-31)
+  summary: E2E : `model_switch` échoue après `clavier_lecteur` (ordre) ; aléas de `security_module`, `iam` (cause non établie) et `model_catalog` (« Route.fulfill: Route is already handled »).
+  evidence: Parcours complet du lot T ; `model_catalog` vert deux fois seul.
+
+- source_spec: T5 et T11 (2026-12-31)
+  summary: GIF et vidéo du README antérieurs au lot T ; `legend_text` encore servi mais plus affiché.
+  evidence: tools/demo demande Qwen3.5-2B, absent des modèles autorisés, et compose.py écrit ses nombres en dur.
