@@ -84,6 +84,18 @@ U4 fusionné dans `main` : `git merge origin/main` sans conflit avant les correc
 - Nit, low, relecteur, reporté : pendant un composant (jusqu'à 10 min), l'écran n'a aucun signe d'activité ni durée indicative.
 - Complexité : 0 constat (inventaire relu à chaque étape, pas à chaque pourcentage).
 
+### Passe 2 (2026-12-31, SHA revu 022785ff, CI en cours au moment de la revue)
+
+Limitée aux correctifs de la passe 1 (051f94de). `origin/main` (U3) fusionné sans conflit. Aucun constat Important, aucun code d'application changé.
+
+- Vérifié : tous les appels à `_error` de `src/` (relevé par `ast`) ont leurs trois arguments ; plus aucun appel fautif.
+- Vérifié : une erreur provoquée dans la remise en état (relecture du RAG, schéma, chargement de Headroom) laisse l'état `diagnostic` et sa raison revenus, « Arrêter » désarmé et le bilan lisible.
+- Vérifié : bilans après erreur imprévue, arrêt et réussite partielle ; course d'« Arrêter » ; textes fr/en/de sur le fichier effacé. Le correctif de `_error` et celui de la course, retirés un par un, font échouer leur test.
+- Nit, low, relecteur, corrigé : trois cas sans test. `test_refused_while_an_extra_is_being_installed`, `test_refused_while_download_all_runs`, `test_a_disk_that_fills_up_midway_fails_that_model_only`.
+- Pre-existing, low, relecteur, reporté : une erreur autre que `RuntimeError` dans la relecture qui suit le retour de l'état (`_end_download`) finit le fil sans trace au journal ; Headroom peut alors attendre le prochain lancement. Rien ne reste bloqué.
+- Pre-existing, low, relecteur, reporté : « Arrêter » de « Tout télécharger » ne dit pas que le fichier en cours est effacé.
+- Complexité : 0 constat.
+
 À essayer pour de vrai (`uv` et réseau toujours simulés ici) : les six `uv sync` sur un poste sans extra, extra déjà chargé par Windows, premier tour avec CodeCarbon puis Qwen sans relancer, arrêt et fermeture pendant un gros fichier.
 
 Proposé pour REVIEW.md : « Branche `except` d'un fil de travail : la faire échouer pour de vrai dans un test ; l'état revient et le bilan dit l'échec. »

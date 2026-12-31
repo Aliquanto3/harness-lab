@@ -4,6 +4,7 @@ nothing is installed, nothing leaves the machine, `sys.prefix` is a temporary fo
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import re
@@ -13,6 +14,7 @@ import threading
 import time
 from importlib.machinery import ModuleSpec
 from importlib.util import find_spec
+from pathlib import Path
 from types import ModuleType, SimpleNamespace
 
 import httpx
@@ -596,6 +598,37 @@ def test_a_second_click_is_refused_and_starts_nothing(world, start):
     assert world.synced == ALL_EXTRAS
 
 
+def test_refused_while_an_extra_is_being_installed(world, hub, start):
+    world.gates["otel"] = threading.Event()
+    app = start()
+    app.session.boot("fake.gguf").result()
+    app.session.install_extra("otel")
+    _until(lambda: world.synced == ["otel"])
+    refused = app.post("install_all")
+    assert refused.status_code == 409
+    assert refused.json()["detail"] == app.view()["refusal_text"]
+    assert "export OpenTelemetry" in refused.json()["detail"]
+    world.gates["otel"].set()
+    app.wait()
+    assert world.synced == ["otel"] and hub.asked == [] and app.session.state == "idle"
+    assert app.view()["report"] is None and app.view()["refusal_text"] is None
+
+
+def test_refused_while_download_all_runs(world, hub, start):
+    hub.gates[EMBED] = threading.Event()
+    app = start()
+    app.session.boot("fake.gguf").result()
+    app.session.download_all()
+    _until(lambda: hub.asked == [EMBED])
+    refused = app.post("install_all")
+    assert refused.status_code == 409
+    assert refused.json()["detail"].startswith("1 sur 1 · ")
+    hub.gates[EMBED].set()
+    _until(lambda: app.session.state == "idle")
+    assert world.calls == [] and hub.asked == [EMBED] and _on_disk() == {EMBED}
+    assert app.session.other_models_view()["batch"]["summary"]["failed_keys"] == []
+
+
 def test_another_origin_is_refused(world, hub, start):
     app = start()
     for name in ("install_all", "setup_later"):
@@ -668,6 +701,41 @@ def test_the_room_of_the_models_is_checked_again_after_the_extras(world, hub, st
     report = app.wait()["report"]
     assert world.synced == ALL_EXTRAS and hub.asked == []
     assert any(t.startswith("Place insuffisante pour les modèles") for t in _texts(report, "error"))
+
+
+def test_a_disk_that_fills_up_midway_fails_that_model_only(world, hub, start, monkeypatch):
+    real = Path.open
+
+    class Full:
+        """The file of a volume without room left: opened, then its write is refused."""
+
+        def __init__(self, file) -> None:
+            self.file = file
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc) -> None:
+            self.file.close()
+
+        def write(self, data) -> int:
+            raise OSError(errno.ENOSPC, "No space left on device")
+
+    def opened(path, *args, **kw):
+        file = real(path, *args, **kw)
+        return Full(file) if path.name == f"{WITNESS}.part" else file
+
+    monkeypatch.setattr(Path, "open", opened)
+    app = start()
+    app.post("install_all")
+    report = app.wait()["report"]
+    assert hub.asked == [QWEN, WITNESS, EMBED, TOXICITY] and app.session.state == "diagnostic"
+    assert _on_disk() == {QWEN, EMBED, TOXICITY}  # no `.part` left
+    assert _texts(report, "error") == [
+        "Modèles en échec : Modèle temoin. La cause est dans le journal des événements."
+    ]
+    assert any("Modèle qwen" in text for text in _texts(report, "ok"))
+    assert report["retry"] is True
 
 
 # ---------- stopping and closing ----------
