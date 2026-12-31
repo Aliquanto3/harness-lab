@@ -123,3 +123,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 14:57 · U14 · second-avis · lancé (Haiku) · f87053aa
 - 2026-12-31 14:59 · U14 · second-avis · 1 medium (exemple écrit à la main non signalé au pas 2, où le reste est mesuré), 3 low ; revue dès la fin de la CI · f87053aa
 - 2026-12-31 15:17 · U14 · CI · verte avant revue ; revue lancée (Opus) · f87053aa
+- 2026-12-31 15:18 · U8 · review · passe 1 (Opus) finie : 1 medium et 2 low corrigés, 132 vérifications E2E, 0 échec ; correctif couvert par l'E2E et rejoué par un second relecteur, pas de passe 2 · c32c0982
