@@ -64,3 +64,7 @@
   gap: var(--spacing-2) var(--spacing-3);
   margin-top: var(--spacing-2);
 }
+
+.setup-list a {
+  color: inherit;
+}

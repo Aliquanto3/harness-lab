@@ -36403,7 +36403,8 @@ def s_setup_screen(r: Run) -> None:
         "U6 : les sources et ce qui attend sont dits avant le clic",
     )
     r.check(
-        posts == [] and box.locator("summary").count() == 0,
+        [url for url in posts if not url.endswith("cloud_catalog_refresh")] == []  # the page's own
+        and box.locator("summary").count() == 0,
         "U6 : rien ne part sans clic ; aucun repli dans la fenêtre (piège de focus)",
         str(posts),
     )
@@ -36456,7 +36457,7 @@ def s_setup_screen(r: Run) -> None:
     opener.focus()
     page.keyboard.press("Enter")
     expect(box).to_be_visible()
-    box.locator("p").first.click()
+    box.locator("p:not(.visually-hidden)").first.click()
     page.keyboard.press("Escape")
     expect(box).to_be_hidden()
     r.check(
@@ -36538,39 +36539,44 @@ def s_setup_screen(r: Run) -> None:
     r.check(not box.is_visible(), "U6 : le bilan non lu est signalé à côté du bouton")
     r.check(places == {("extra", 1)}, "U6 : « Arrêter » : rien ne part après", str(places))
 
-    for lang, title, later in (
-        ("en", "Install everything", "Close"),
-        ("de", "Alles installieren", "Schließen"),
-    ):
-        changed = r.api("POST", "/api/intentions/language", {"language": lang})
-        _goto_diagnostic(r)
-        opener.click()
-        expect(box).to_be_visible(timeout=20_000)
-        body = box.inner_text()
-        r.check(
-            changed.status_code == 200
-            and box.locator("h2").inner_text() == title
-            and box.locator(".setup-later").inner_text() == later
-            and "diagnostic.setup" not in body
-            and "CodeCarbon" in body
-            and "l'empreinte" not in body,
-            f"U6 : {lang} : l'écran dans la langue de la séance",
-            body[:160],
-        )
-        page.set_viewport_size({"width": 390, "height": 844})
-        _setup_fits(r, f"{lang}, 390 px")
-        page.set_viewport_size({"width": 1600, "height": 1000})
-    r.api("POST", "/api/intentions/language", {"language": "fr"})
-    _goto_diagnostic(r)
-    opener.click()
-    box.locator(".hl-dialog-close").click()
-    expect(box).to_be_hidden()
+
+def s_setup_languages(r: Run) -> None:
+    """U6: the window in English and in German, whole at 390 px. After `diagnostic`: the
+    language changes only at rest, so after a first choice of model. Ends in French."""
+    page = r.page
+    box, opener = page.locator(".hl-dialog"), page.locator("#setup-open")
+    try:
+        for lang, title, laters in (
+            ("en", "Install everything", ("Later", "Close")),
+            ("de", "Alles installieren", ("Später", "Schließen")),
+        ):
+            _switch_language(r, lang)
+            _goto_diagnostic(r)
+            opener.click()
+            expect(box).to_be_visible(timeout=20_000)
+            body = box.inner_text()
+            r.check(
+                box.locator("h2").inner_text() == title
+                and box.locator(".setup-later").inner_text() in laters
+                and "diagnostic.setup" not in body
+                and "CodeCarbon" in body
+                and "Échec" not in body
+                and "l'empreinte" not in body,
+                f"U6 : {lang} : la fenêtre dans la langue de la séance",
+                body[:160],
+            )
+            page.set_viewport_size({"width": 390, "height": 844})
+            _setup_fits(r, f"{lang}, 390 px")
+            page.set_viewport_size({"width": 1600, "height": 1000})
+    finally:
+        _switch_language(r, "fr")
 
 
 SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("setup_screen", s_setup_screen),  # U6: before any choice of model, as `diagnostic_accueil`
     ("diagnostic_accueil", s_diagnostic_accueil),  # A3: before `diagnostic`, which chooses a model
     ("diagnostic", s_diagnostic),
+    ("setup_languages", s_setup_languages),  # U6: once a model is chosen
     ("other_models", s_other_models),  # J3: the Modèles page's tabs
     ("cloud_catalog", s_cloud_catalog),  # C5b: the providers' cards
     ("programme", s_programme),

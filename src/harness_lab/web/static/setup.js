@@ -258,7 +258,9 @@ opener.addEventListener("click", async () => {
   open();
 });
 
-const place = (session) => JSON.stringify([session?.state ?? null, session?.setup ? { ...session.setup } : null]);
+// What a new answer depends on; in `diagnostic`, the reason alone says that the launch's checks ended.
+const place = (session) =>
+  JSON.stringify([session?.state, session?.state === "diagnostic" ? session.reason_text : null, session?.setup ?? null]);
 
 document.addEventListener("models-stream", (event) => {
   const { kind, payload } = event.detail;

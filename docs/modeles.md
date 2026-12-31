@@ -682,9 +682,10 @@ décision local quand une clé OpenRouter est enregistrée.
 ### Tout installer
 
 Au premier lancement, s'il manque un composant (un [extra](installation.md#extras-optionnels)) ou un
-modèle, la page Modèles ouvre l'écran « Tout installer ». Il liste ce qui manque avec les tailles, et
-rien ne part avant un clic. « Plus tard » le ferme pour de bon ; le bouton « Tout installer » de la
-page le rouvre à tout moment.
+modèle, la page Modèles ouvre la fenêtre « Tout installer ». Elle liste ce qui manque avec les tailles, et
+rien ne part avant un clic. « Plus tard » ou Échap la ferme pour de bon ; le bouton « Tout installer »
+de la page la rouvre à tout moment. Fenêtre fermée, l'installation continue, et une ligne à côté de ce
+bouton dit où elle en est.
 
 HarnessLab installe d'abord les composants, un par un, puis les modèles : Qwen3.5-2B si aucun modèle
 de conversation n'est utilisable sur ce poste, le modèle témoin de l'Atelier LLM, puis ceux de

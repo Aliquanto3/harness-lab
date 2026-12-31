@@ -1,3 +1,10 @@
+---
+title: 'U6 : Tout installer dès le début'
+type: 'feature'
+created: '2026-12-31'
+status: 'review'
+---
+
 # U6. Tout installer dès le début
 
 Source : `_bmad-output/specs/spec-harness-lab-retours-2026-12-31/SPEC.md`, section U6 et décision D2. Risque : écrit dans l'environnement Python et télécharge plusieurs Go. Dépend de U4 (onglet Modèles).
@@ -38,3 +45,20 @@ Inventaire (rien ne manque, tout manque, licence exclue, cloud, modèle débloqu
 - Il prend aussi le témoin de l'Atelier LLM (378 Mo). Les deux plus grands (1,0 et 2,2 Go) restent à télécharger depuis l'Atelier : l'écran le signale.
 - « Tout télécharger » (onglet Modèles) ne change pas.
 - **CodeCarbon** (extra `greenops`, 150 Mo) fait partie de « Tout installer » (rappel d'Anaël du 2026-12-31, qui a dû l'installer à la main depuis l'application). L'écran nomme chaque composant par ce qu'il apporte (« CodeCarbon : l'empreinte des modèles locaux »), pas seulement par « GreenOps ». Test dédié : `greenops` absent → listé, installé par la file, puis un appel local est mesuré sans relancer HarnessLab.
+
+## Réalisé et écarts
+
+| Point | Choix |
+|---|---|
+| File | `session/setup.py` (`SetupQueue`), à part d'`app_session.py` ; état `download` d'un bout à l'autre |
+| `run_install` | inchangé ; `extras.run_installs` à côté : liste validée en entier, puis un résultat par extra |
+| Écran | fenêtre commune `dialog.js`, donc modale : à l'ouverture elle prend le focus (écart au point 2), mais ne s'ouvre seule que si rien sur la page ne l'a. Rien de replié dedans (`trapTab` ignore `summary`) |
+| Fenêtre fermée | une ligne à côté du bouton « Tout installer » dit la progression, un bilan non lu ou ce qui manque ; la fenêtre ne se rouvre pas seule en cours de travail |
+| Reprise après redémarrage du diagnostic | la raison de `session_state` déclenche une nouvelle lecture, sinon le bouton restait grisé |
+| Qwen3.5-2B | `[setup.chat_model]` d'`harness-lab.toml`, comparé à l'installateur par un test ; posé, il paraît dans la liste et se choisit d'un clic, sans relancer. Un modèle cloud actif ne dispense pas de le prendre |
+
+## Reports
+
+- « `.part` conservé » (point 7) : `download_files` efface le fichier entamé et n'a pas de reprise ; laissé tel quel, la documentation le dit.
+- La langue ne se change qu'à l'état `idle` : avant le premier choix de modèle, la fenêtre reste dans la langue des réglages. Règle antérieure.
+- `trapTab` (`floating.js`) ne compte pas `summary` : contourné ici, à corriger à part.
