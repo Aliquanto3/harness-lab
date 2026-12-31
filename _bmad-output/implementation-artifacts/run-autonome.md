@@ -80,3 +80,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 13:14 · U13 · dev · fini, 408 tests ciblés après la dernière retouche, 110 vérifications E2E · 28311bd9
 - 2026-12-31 13:14 · U13 · PR · #402 ouverte (contient U1) · 28311bd9
 - 2026-12-31 13:14 · U13 · second-avis · lancé (Haiku) · 28311bd9
+- 2026-12-31 13:14 · U13 · recette · briques estompées à 28 % par le filtre : à juger au vidéoprojecteur ; aucune brique choisie à l'ouverture · -
