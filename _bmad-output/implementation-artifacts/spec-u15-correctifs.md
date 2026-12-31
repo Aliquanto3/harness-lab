@@ -53,3 +53,15 @@ Branche à jour de `origin/main` (aucun commit d'écart).
 Complexité : aucun constat.
 
 Proposé pour REVIEW.md : « Panneau flottant ou `z-index` changé : vérifier à 390 et 800 px que « Annuler » (`#d2-undo`) reste cliquable par-dessus ; barre qui change de hauteur : mesurer la conversation et le champ de message à 360 px, projection comprise. »
+
+### Passe 2 (2026-12-31, SHA revu 2f8ea40e, CI verte)
+
+Relu : `dbd0009d..2f8ea40e`. Branche à jour de `origin/main`.
+
+| Constat | Étiquette, gravité | Source | Suite |
+|---|---|---|---|
+| `/rag#build`, catalogue en échec : « Chargement… » restait sous « Atelier RAG indisponible (…) : rechargez la page. » | Important, low | relecteur | Corrigé : le message reste seul ; la page redemande toujours le catalogue et s'affiche au premier succès. E2E `projection_pages` |
+| Sous 768 px, Vue humain en mode focus : la conversation grandit au lieu de défiler, elle ne suit donc plus seule la réponse pendant un tour | Nit, low | relecteur (lu dans le code, non joué) | Reporté : avec la disposition empilée |
+| « Tout installer » : le nouvel essai après un échec de lecture n'a pas de test | Nit, low | relecteur | Non ajouté : lu dans le code, une seule minuterie et un seul essai en attente |
+
+Complexité : aucun constat.

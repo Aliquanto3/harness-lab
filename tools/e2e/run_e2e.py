@@ -35815,6 +35815,21 @@ def _rag_tab_before_catalog(r: Run) -> None:
             "U15 : une adresse de section attend le catalogue puis y mène",
             page.evaluate("() => document.activeElement.id"),
         )
+        page.goto("about:blank")
+        page.goto(f"{r.stack.app_url}/rag#build")
+        r.poll(lambda: bool(held), 10)
+        held.pop().fulfill(status=500)
+        expect(page.locator("#rag-content-error")).to_be_visible(timeout=10000)
+        failed = (page.locator("#rag-loading").is_visible(), build.inner_text().strip())
+        # Asked again by itself: waited through the page, which lets the route be handled.
+        r.poll(lambda: page.wait_for_timeout(100) or bool(held), 10)
+        release()
+        r.check(
+            failed == (False, "") and page.locator("#rag-run").is_visible(),
+            "U15 : catalogue en échec : « Chargement… » s'efface devant le message ; au nouvel "
+            "essai réussi, l'onglet s'affiche",
+            str(failed),
+        )
     finally:
         page.unroute("**/api/rag_lab")
         r.goto_app()

@@ -2505,6 +2505,7 @@ async function refresh() {
     const alert = $("rag-content-error");
     alert.hidden = false;
     alert.textContent = t("rag.unavailable", { cause: error.message });
+    if (!store.mounted) $("rag-loading").hidden = true; // U15: the failure alone
     return null;
   }
   store.content = body.content;
