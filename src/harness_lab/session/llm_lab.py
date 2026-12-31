@@ -135,6 +135,7 @@ class SamplingSettings(_Strict):
 
 class SamplingText(_Strict):
     reset_text: str
+    start_text: str  # U9: the settings « Réinitialiser les réglages » gives back
     view_label_text: str  # F4: the settings' display, « Essentiel » / « Complet »
     view_essential_text: str
     view_full_text: str
@@ -703,6 +704,8 @@ class OutputStage(_Strict):
     subtitle_text: str
     tag_text: str
     steps: OutputSteps
+    sofar_label_text: str  # U9: the text « Tirer » extends
+    sofar_last_text: str
     logits_title_text: str
     logits_text: str
     logits_start_text: str

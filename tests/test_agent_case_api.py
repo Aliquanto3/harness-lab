@@ -378,7 +378,7 @@ def test_the_form_only_exports_its_interface():
         "openCaseForm",
         "registerOpenView",
     ]
-    assert "window.agentEval" not in script and "./agent-eval.js" not in script
+    assert "window.agentEval" not in script and "./agent-eval-badge.js" not in script
 
 
 def test_an_earlier_session_turn_of_the_same_id_is_not_read():

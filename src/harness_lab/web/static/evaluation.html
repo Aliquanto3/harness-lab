@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <script src="/static/theme.js"></script>
+  <script type="module" src="/static/i18n.js"></script>
+  <script type="module" src="/static/site-nav.js"></script>
+  <script type="module" src="/static/glossary.js"></script>
+  <script type="module" src="/static/bar.js"></script>
+  <title data-i18n="evaluation.page_title">HarnessLab — Évaluation de l'agent</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+  <meta name="description" content="Évaluation de l'agent dans HarnessLab : cas rejoués, échecs lus règle par règle, comparaison avant et après un changement." data-i18n-content="common.b2_ui.meta.evaluation" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="/static/fonts.css" />
+  <link rel="stylesheet" href="/static/tokens.css" />
+  <link rel="stylesheet" href="/static/pages.css" />
+  <link rel="stylesheet" href="/static/evaluation.css" />
+</head>
+<body class="annex-page">
+  <!-- Lot D (D3, K-08): the first control to reach, before the bar; its target is the main content. -->
+  <a class="skip-link" href="#main-content" data-i18n="common.d3_ui.skip_link">Aller au contenu</a>
+  <!-- Story 2 (2026-09-30): the bar shared by every page, the same HTML but for
+       `aria-current`. -->
+  <nav class="site-nav" aria-label="Pages de HarnessLab" data-i18n-aria-label="common.links.pages" data-i18n-links>
+    <svg class="site-nav-logo" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true" focusable="false"><rect class="site-nav-logo-tile" width="32" height="32" rx="8"/><path class="site-nav-logo-bars" d="M9 10h14M9 16h9M9 22h14"/><circle class="site-nav-logo-dot" cx="23" cy="16" r="2.5"/></svg>
+    <a href="/" class="site-nav-brand">HarnessLab</a>
+    <a href="/">Harnais</a>
+    <a href="/llm" title="Atelier LLM : l'intérieur d'un modèle (tokens, vecteurs, génération token par token)" data-i18n-title="common.links.llm_title">LLM</a>
+    <a href="/rag" title="Atelier RAG : chercher puis répondre (découpage, embedding, base vectorielle, recherche, reranking)" data-i18n-title="common.links.rag_title">RAG</a>
+    <a href="/mcp" title="Atelier MCP : le protocole MCP à manipuler (poignée de main JSON-RPC, documentation des outils, appel)" data-i18n-title="common.links.mcp_title">MCP</a>
+    <a href="/security" title="Sécurité : matrice des risques, contrôles actifs, journal de sécurité complet et limites du harnais" data-i18n-title="common.links.security_title">Sécurité</a>
+    <a href="/evaluation" title="Évaluation : rejouer des cas de l'agent, lire les échecs, comparer avant et après un changement" data-i18n-title="common.links.evaluation_title" aria-current="page">Évaluation</a>
+    <a href="/diagnostic" title="Modèles : les modèles installés, leurs capacités, le téléchargement et le diagnostic de la machine" data-i18n-title="common.b2_ui.diagnostic_title" data-icon="wrench">Modèles</a>
+    <!-- Story 9 (CAP-7, CAP-9): the barre commune's two buttons and their flyouts (bar.js),
+         the same static HTML on the five pages. -->
+    <div class="bar-group">
+      <button type="button" id="bar-spend-toggle" class="bar-button" aria-haspopup="true" aria-expanded="false" aria-controls="bar-spend-panel" hidden>
+        <span class="bar-button-label" data-i18n="common.bar.spend.label">Dépense</span>
+        <span class="bar-spend-total"><span class="bar-spend-amount" id="bar-spend-amount"></span><span class="bar-spend-dot"> · </span><span id="bar-spend-carbon"></span><span id="bar-spend-partial" hidden></span></span>
+        <span class="bar-spend-saved" id="bar-spend-saved" hidden></span>
+      </button>
+      <button type="button" id="bar-log-toggle" class="bar-button" aria-haspopup="true" aria-expanded="false" aria-controls="bar-log-panel">
+        <span class="bar-button-label" data-i18n="common.bar.log.label">Activité</span>
+        <span class="bar-log-count" id="bar-log-count" hidden></span>
+      </button>
+      <div class="bar-flyout" id="bar-spend-panel" role="group" aria-label="Bilan de la séance" data-i18n-aria-label="common.bar.spend.panel_title" hidden>
+        <div class="bar-flyout-head">
+          <h2 data-i18n="common.bar.spend.panel_title">Bilan de la séance</h2>
+          <button type="button" class="bar-flyout-link" data-href="/" data-i18n="common.bar.spend.detail_link">Détail par appel</button>
+        </div>
+        <div class="bar-spend-footprint" id="bar-spend-footprint" hidden></div>
+        <div class="install-slot" id="bar-spend-missing" hidden></div>
+        <div class="bar-savings-bars" id="bar-savings-bars"></div>
+        <div class="bar-savings-legend">
+          <span data-i18n="common.bar.spend.legend_input">Entrée</span>
+          <span data-i18n="common.bar.spend.legend_output">Sortie</span>
+        </div>
+        <p class="bar-flyout-note" id="bar-spend-summary"></p>
+        <p class="bar-flyout-note" id="bar-spend-detail"></p>
+      </div>
+      <div class="bar-flyout" id="bar-log-panel" role="group" aria-label="Derniers événements" data-i18n-aria-label="common.bar.log.panel_title" hidden>
+        <div class="bar-flyout-head">
+          <h2 data-i18n="common.bar.log.panel_title">Derniers événements</h2>
+          <button type="button" class="bar-flyout-link" data-href="/security#journal" data-i18n="common.bar.log.all_link">Journal de sécurité (page Sécurité)</button>
+        </div>
+        <label class="bar-log-filter">
+          <input type="checkbox" id="bar-log-filter-security">
+          <span data-i18n="common.bar.log.filter_security">Sécurité seulement</span>
+        </label>
+        <ul class="bar-log-list" id="bar-log-list"></ul>
+        <button type="button" class="bar-flyout-link" id="bar-log-more" hidden data-i18n="common.bar.log.more">Voir plus</button>
+      </div>
+    </div>
+    <button type="button" id="glossary-toggle" class="bar-button glossary-toggle" aria-haspopup="dialog" aria-expanded="false" aria-label="Glossaire" data-i18n-aria-label="common.glossary.button" title="Glossaire du harnais" data-i18n-title="common.glossary.title"><span class="glossary-icon" aria-hidden="true">?</span><span class="glossary-word" data-i18n="common.glossary.button">Glossaire</span></button>
+    <div class="display-menu" id="display-menu">
+      <button type="button" id="display-menu-toggle" class="display-menu-toggle" aria-haspopup="true" aria-expanded="false" aria-controls="display-menu-panel" title="Affichage" data-i18n-title="common.display.menu" aria-label="Affichage" data-i18n-aria-label="common.display.menu"><span class="display-menu-symbol" data-theme-symbol aria-hidden="true">◐</span> <span class="display-menu-word" data-i18n="common.display.menu">Affichage</span> <span class="language-picker-code" id="language-picker-code" aria-hidden="true">FR</span> ▾</button>
+      <div id="display-menu-panel" class="display-menu-panel" role="group" aria-label="Affichage" data-i18n-aria-label="common.display.menu" hidden>
+        <label class="display-menu-row"><span class="display-menu-label" data-i18n="common.display.theme">Thème</span>
+          <span class="theme-picker-box" id="theme-picker-box">
+            <select id="theme-picker" class="theme-picker" data-theme-picker autocomplete="off" aria-label="Thème de l'interface" data-i18n-aria-label="common.theme.name" title="Thème de l'interface" data-i18n-title="common.theme.name">
+              <option value="system" data-i18n="common.theme.system">Système</option>
+              <option value="light" data-i18n="common.theme.light">Clair</option>
+              <option value="dark" data-i18n="common.theme.dark">Sombre</option>
+            </select>
+          </span>
+        </label>
+        <label class="display-menu-row"><span class="display-menu-label" data-i18n="common.language.name">Langue</span>
+          <span class="language-picker-box" id="language-picker-box">
+            <select id="language-picker" class="language-picker" autocomplete="off" aria-label="Langue" data-i18n-aria-label="common.language.name">
+              <option value="fr" lang="fr">Français</option>
+              <option value="en" lang="en">English</option>
+              <option value="de" lang="de">Deutsch</option>
+            </select>
+          </span>
+        </label>
+        <div class="display-menu-row">
+          <button type="button" id="projection-toggle" class="projection-toggle" aria-pressed="false" title="Mode projection : agrandit tous les textes pour la salle ; le navigateur s'en souvient" data-i18n-title="main.projection.title" data-i18n="main.projection.name">Mode projection</button>
+        </div>
+        <p class="display-menu-alert" id="display-menu-alert" role="alert" hidden></p>
+      </div>
+    </div>
+  </nav>
+
+  <!-- U7: the seventh tab, the cases of the agent. What does not change is here; the settings, the
+       cases, their tries and the comparison are drawn by evaluation.js from /api/agent_eval/*. -->
+  <main class="ev-main" id="main-content" tabindex="-1">
+    <h1 data-i18n="evaluation.title">L'agent marche-t-il encore après un changement ?</h1>
+    <p class="ev-lede" data-i18n="evaluation.lede">Vous changez de modèle ou de prompt : tout semble aller, mais un cas qui passait peut échouer. Ici, des demandes types sont rejouées et vérifiées de la même façon à chaque fois.</p>
+    <ol class="ev-steps" aria-label="Les trois étapes" data-i18n-aria-label="evaluation.steps.label">
+      <li><button type="button" id="ev-step-1" data-step="1" aria-current="step"><b data-i18n="evaluation.steps.run">1. Lancer les cas</b><span data-i18n="evaluation.steps.run_hint">Voir ce que l'agent réussit aujourd'hui.</span></button></li>
+      <li><button type="button" id="ev-step-2" data-step="2"><b data-i18n="evaluation.steps.read">2. Lire les échecs</b><span data-i18n="evaluation.steps.read_hint">Quelle règle n'est pas respectée, et à quel moment ?</span></button></li>
+      <li><button type="button" id="ev-step-3" data-step="3"><b data-i18n="evaluation.steps.compare">3. Changer une chose, comparer</b><span data-i18n="evaluation.steps.compare_hint">Un seul changement à la fois, puis relancer.</span></button></li>
+    </ol>
+    <div id="ev-settings"></div>
+    <div id="ev-messages"></div>
+    <div id="ev-progress"></div>
+    <div class="ev-cols" id="ev-cases">
+      <section class="ev-list" id="ev-list" aria-label="Cas" data-i18n-aria-label="evaluation.list.label"></section>
+      <section class="ev-detail" id="ev-detail" aria-labelledby="ev-detail-title" tabindex="-1"></section>
+    </div>
+    <section class="ev-compare" id="ev-compare" aria-labelledby="ev-compare-title" tabindex="-1" hidden></section>
+    <p class="sr-only" id="ev-live" role="status"></p>
+  </main>
+
+  <script type="module" src="/static/evaluation.js"></script>
+</body>
+</html>

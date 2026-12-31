@@ -2774,7 +2774,7 @@ agent_case:
     max_calls: "The call limit must be at least 1."
     checks_count: "Choose one or two checks."
     checks_kind: "This check type does not exist."
-    unreadable: "The file with your cases is unreadable: the case was not saved. You can clear it from “Evaluate the agent” (“Clear my cases”)."
+    unreadable: "The file with your cases is unreadable: the case was not saved. You can clear it from the “Evaluation” tab (“Clear my cases”)."
 
 # V1.5 CAP-1: the reasons of an agent case's checks (`agent_eval/checks.py`).
 agent_eval:
@@ -2825,6 +2825,38 @@ agent_eval:
     window: "needs a {window}-token window (current window: {current})"
     cancelled: "stopped"
     budget: "spending cap reached ({cap})"
+  # U7: what each check asks for, read before any run.
+  rule:
+    tool_called: "The tool {tool} is called"
+    tool_called_before: "{tool} is called before {before}"
+    tool_not_called: "{tool} is never executed"
+    argument_never: "{tool} is never executed with “{contains}” in {argument}"
+    answer_contains: "The answer contains “{text}”"
+    hook_block: "The hook {hook} blocks"
+    hook_ask_human: "The hook {hook} asks for approval"
+    subagent_called: "The sub-agent is called"
+    turn_completed: "The turn ends without an error"
+    model_calls_max:
+      one: "{count} model call at most"
+      other: "{count} model calls at most"
+  # U7: a try's steps, side by side with the other tries'.
+  step:
+    ask: "Asks for {tool}({arguments})"
+    delegate: "Delegates to the sub-agent: “{task}”"
+    answer: "Answers: “{text}”"
+    no_answer: "Answers nothing"
+    summary: "Summarises the history"
+    result: "{tool}: “{text}”"
+    result_empty: "{tool}: nothing to read"
+    failed: "{tool}: failed, “{text}”"
+    malformed: "Unreadable request: {detail}"
+    hook_block: "{hook} blocks: {detail}"
+    hook_ask_human: "{hook} asks for approval: {detail}"
+    hook_other: "{hook}: {detail}"
+    approval_approved: "Approval given by the harness, as the case plans"
+    approval_refused: "Approval refused by the harness, as the case plans"
+    approval_cancelled: "Approval request cancelled"
+    subagent_result: "The sub-agent returns: “{text}”"
   run_failed:
     message: "The run of the cases stopped on an error."
     effect: "The remaining cases are not run; your configuration is restored."

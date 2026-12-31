@@ -27,7 +27,7 @@ uv run python tools/eval/measure_cases.py --model C:\chemin\modele.gguf
   Les plafonds du fichier sont **provisoires** tant que cette mesure n'a pas été faite sur le PC
   cible.
 - Chaque cas est joué par l'exécuteur de la session (`session.agent_eval`, story 4 du lot V1.5),
-  comme dans la vue « Évaluer l'agent » : une exécution d'un cas, `--runs` essais (1 ou 3), avec la
+  comme dans l'onglet « Évaluation » : une exécution d'un cas, `--runs` essais (1 ou 3), avec la
   configuration du cas, son historique, la réponse du harnais à H5 et `on_overflow`. L'outil lit
   les appels au modèle de chaque essai. Il ne désactive jamais le contrôle de la fenêtre : il mesure
   sur la fenêtre réelle.

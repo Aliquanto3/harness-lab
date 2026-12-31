@@ -2,7 +2,7 @@
 
 The behaviour (one panel at a time, focus trap, arrow keys) is played by the E2E scenario
 `clavier_lecteur`; here the static contract: the « Aller au contenu » link and its target on
-the six pages, the names of the « Mode focus » buttons, the toolbar, the shortcuts' memo and
+the seven pages, the names of the « Mode focus » buttons, the toolbar, the shortcuts' memo and
 the texts in the three languages.
 """
 
@@ -17,7 +17,7 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 CONTENT = ROOT / "content"
 STATIC = ROOT / "src" / "harness_lab" / "web" / "static"
-PAGES = ("index", "llm", "rag", "mcp", "security", "diagnostic")
+PAGES = ("index", "llm", "rag", "mcp", "security", "evaluation", "diagnostic")
 LANGS = {
     "fr": CONTENT / "ui.yaml",
     "en": CONTENT / "i18n" / "en" / "ui.yaml",

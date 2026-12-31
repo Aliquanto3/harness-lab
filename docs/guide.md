@@ -22,9 +22,9 @@ modèles (local, serveur, cloud), voir [Modèles](modeles.md).
 
 ![L'atelier après un tour avec la brique Outils : briques à gauche, Vue humain, Contexte LLM, Orchestration et Schéma d'architecture](assets/atelier.jpg)
 
-La barre de navigation, en haut de chaque page, mène aux six onglets ; le titre complet de
+La barre de navigation, en haut de chaque page, mène aux sept onglets ; le titre complet de
 chaque écran est celui de l'onglet du navigateur et de la page. Elle porte aussi, à droite, deux
-boutons communs aux six pages : **Dépense** (coût et économies de la séance, voir
+boutons communs aux sept pages : **Dépense** (coût et économies de la séance, voir
 [FinOps visible](securite.md#finops-visible-cache-compression-sous-agent-et-mémoire-de-contexte-locale))
 et **Activité** (compteur des refus et blocages, voir
 [Page Sécurité et bouton Activité](securite.md#page-sécurité-et-bouton-activité)).
@@ -36,6 +36,7 @@ et **Activité** (compteur des refus et blocages, voir
 | **RAG** | Atelier RAG | `/rag` | Une chaîne RAG à monter et exécuter pièce par pièce (voir [Atelier RAG](#atelier-rag)) |
 | **MCP** | Atelier MCP | `/mcp` | Le protocole MCP entre le harnais et un serveur, dont le bloc GitHub (voir [Atelier MCP](#atelier-mcp) et [Sécurité](securite.md)) |
 | **Sécurité** | Page Sécurité | `/security` | La matrice de risques des outils, les contrôles actifs et le journal, pour un RSSI (voir [Sécurité, garde-fous et FinOps visible](securite.md)) |
+| **Évaluation** | Évaluation de l'agent | `/evaluation` | Des demandes types rejouées et vérifiées par des règles : ce que l'agent réussit, où il échoue, ce qu'un changement de modèle ou de prompt corrige ou casse (module 10). Lancer un cas vide la conversation du Harnais ; la configuration est rétablie à la fin |
 | **🛠️ Modèles** | Modèles | `/diagnostic` | Les vérifications du lancement, le choix du modèle et les clés API (voir [l'installation](installation.md#premier-lancement-et-diagnostic)) |
 
 Le tableau des modèles et de leurs capacités est la page Modèles elle-même (voir
@@ -134,7 +135,7 @@ Le sélecteur de scénario de la barre du bas liste onze modules, dans l'ordre d
 | 7. Sous-agent | 45 min | sous-agent |
 | 8. Contexte long | 45 min | compression du contexte, compaction et fenêtre glissante |
 | 9. Cache | 30 min | lire le cache, casser le préfixe, cache de Claude (facultatif) |
-| 10. Évaluer l'agent | 45 min | faire échouer l'agent, transformer l'échec en cas, lancer la suite et rejouer sans rien changer, changer, relancer, comparer |
+| 10. Évaluer l'agent | 45 min | faire échouer l'agent, transformer l'échec en cas, lancer tous les cas et rejouer sans rien changer, changer, relancer, comparer |
 | 11. Conclusion | 30 min | carte du harnais |
 
 Le groupe « Annexe » du sélecteur, hors du tronc commun et hors de ces 8 h, propose « RAG avec
@@ -551,12 +552,17 @@ sous l'étape explique le pas affiché. La Transformation a ses propres boutons.
     « ? »). À chaque mouvement, la session recalcule, sans nouvelle génération, qui reste en
     lice et la chance de chacun d'être tiré : un candidat écarté est marqué (« écarté
     (top-p) »), la probabilité du modèle ne bouge pas, et le reste du vocabulaire n'est pas
-    tiré ici. « Revenir aux valeurs du harnais » remet celles que l'atelier envoie toujours
-    (température 0,7, top-k 20, top-p 0,8, min-p 0). Bouger un réglage efface le token tiré :
+    tiré ici. « Réinitialiser les réglages » remet les valeurs de départ : A à la température 0,2,
+    B (étape 4) à 1,5, le reste aux valeurs du harnais (top-k 20, top-p 0,8, min-p 0). Bouger un réglage efface le token tiré :
     il l'avait été avec d'autres réglages.
   - **Token tiré** : « 🎲 Tirer le token suivant » fait tirer un seul token au moteur, avec les
     réglages affichés ; les Logits et le Tirage montrent alors ses vrais candidats, sa ligne
-    marquée, et « derniers tirages » rappelle les derniers tokens tirés au même endroit.
+    marquée, et « derniers tirages » rappelle les derniers tokens tirés au même endroit. À côté du
+    bouton, « Le texte jusqu'ici » montre le texte de départ, les tokens ajoutés et le token tiré,
+    le dernier encadré et marqué « dernier », les blancs dessinés (␣, ↵) ; un long texte défile dans
+    sa boîte. Sous le bouton, un tableau donne la durée, le coût (« 0 $ d'API », le témoin est
+    local), l'électricité et le carbone du tirage ; dans l'exemple, ou après un arrêt ou une erreur,
+    pas de tableau.
     « ↺ Ajouter à la suite » l'ajoute à l'Entrée, en colonne marquée, pour tirer le suivant :
     c'est toute la génération, un token à la fois. « Retirer le dernier » enlève le dernier
     ajouté ; 64 ajouts au plus, et changer le texte les efface. Ce pas lit le texte tel quel,
@@ -591,7 +597,11 @@ second sous-onglet, disent ce qui entoure le calcul, avec le modèle actif :
   enregistrés avec lui, marqués « Exemple ».
   - **Deux fois à température 0.** Le même texte, A puis B, avec les réglages A et la température
     à 0 ; le verdict, sous les deux colonnes, dit si les textes sont identiques ou à partir de
-    quel mot ils diffèrent.
+    quel mot ils diffèrent. Les curseurs de A et de B passent à 0 à l'écran, B reprend les autres
+    réglages de A : ce qui part est ce qui est affiché.
+  - **Coût et empreinte.** Après chaque génération, un tableau sous les deux colonnes donne, pour A
+    et B, la durée, le coût, l'électricité et le carbone (une valeur absente se lit « non
+    mesuré »). Un texte arrêté ou en erreur n'y a pas de colonne.
 - **A. Chargement du modèle.** L'écran montre le dernier chargement fait dans l'atelier. Pour un
   fichier chargé par HarnessLab, quatre blocs reliés par des flèches (lire le fichier, placer en
   mémoire, réserver le contexte, prêt), l'un sous l'autre sur un écran étroit. Le moteur fait les
@@ -633,7 +643,9 @@ second sous-onglet, disent ce qui entoure le calcul, avec le modèle actif :
   s'écrivent au fil de l'eau, l'une après l'autre, côte à côte (l'une sous l'autre sur un écran
   étroit) ; le verdict arrive à la fin de chacune, sur son texte entier. « Arrêter » ou une erreur
   garde le texte déjà reçu, sans verdict sur la réponse interrompue. Une page rechargée ou un
-  autre onglet ne montre pas une démonstration en cours.
+  autre onglet ne montre pas une démonstration en cours. À la fin, un tableau donne la durée, le
+  coût (« 0 $ d'API »), l'électricité et le carbone des deux réponses, comptées dans « Dépense »
+  comme les autres appels locaux.
 
 Les textes de la page sont dans `content/llm_lab.yaml`. Les événements de l'écran sont tracés
 dans le contexte `llm` : le journal des événements de l'atelier les liste, aucun volet ne les

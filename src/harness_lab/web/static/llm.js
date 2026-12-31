@@ -10,7 +10,7 @@
 import { createStepper, explain, light, svgEl } from "./diagram.js";
 import { locale, numberFormat, ready as textsReady, section, t } from "./i18n.js";
 import { feedBar } from "./bar.js";
-import { footprintLines, measured } from "./footprint-table.js"; // U5
+import { footprintLines, footprintNotes, footprintRows, footprintTable, measured } from "./footprint-table.js"; // U5, U9
 import { announceFloating, closeWhenOtherOpens } from "./floating.js"; // D3 (K-08)
 import { markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
 import { createStructured } from "./llm-structured.js"; // G5
@@ -86,6 +86,7 @@ const store = {
     forText: null,
     prompt: null,
     drawn: null,
+    measure: null, // U9: the last draw's `llm_generation_ended`
     history: [],
     status: "",
     error: false,
@@ -896,12 +897,10 @@ function renderSampling() {
   const sampling = store.sampling;
   if (!sampling) return;
   if (!store.values) {
-    // S6: nothing chosen yet, the workshop starts cool (settings A of stage 4 are these).
-    const saved = { temperature: A_TEMPERATURE, ...loadSampling() };
+    const start = startValues("a");
+    const saved = loadSampling();
     store.values = {};
-    for (const name of SAMPLING_ORDER) {
-      store.values[name] = clampSetting(name, saved[name] ?? sampling.defaults[name]);
-    }
+    for (const name of SAMPLING_ORDER) store.values[name] = clampSetting(name, saved?.[name] ?? start[name]);
   }
   box.replaceChildren();
   $("compare-a-settings").replaceChildren();
@@ -909,7 +908,9 @@ function renderSampling() {
     box.append(samplingRow(name, store.values, "sampling", () => settingMoved(name), true));
     $("compare-a-settings").append(samplingRow(name, store.values, "lane-a", () => settingMoved(name), false));
   }
-  $("sampling-defaults").textContent = sampling.defaults_text || "";
+  const [a, b] = LANES.map((lane) => decimals().format(startValues(lane).temperature));
+  // U9: what « Réinitialiser les réglages » gives back.
+  $("sampling-defaults").textContent = text("sampling.start_text", { a, b });
   renderCompareSettings();
   renderView();
 }
@@ -928,12 +929,24 @@ function settingMoved(name) {
   renderSameSettings();
 }
 
-function resetSampling() {
+// The settings a lane starts with, and « Réinitialiser les réglages » gives back: the harness's,
+// the temperature apart (S6: the workshop starts cool, settings A are the OUTPUT's).
+const startValues = (lane) => ({ ...store.sampling.defaults, temperature: START_TEMPERATURE[lane] });
+
+// The settings of both lanes changed at once: kept, shown again, the bars asked again.
+function showSettings(a, b) {
   clearDrawn(); // correction F: every setting moved, the token drawn goes (a draw in flight too)
-  store.values = { ...store.sampling.defaults };
+  store.values = a;
+  store.valuesB = b;
   saveSampling();
+  saveSamplingB();
   renderSampling();
   scheduleDistribution();
+}
+
+function resetSampling() {
+  if (!store.sampling) return;
+  showSettings(startValues("a"), startValues("b"));
 }
 
 // What « Envoyer ce prompt » sends: the settings the model takes; the others keep the harness's value.
@@ -1051,8 +1064,9 @@ async function fetchDistribution() {
     renderDistributionIdle();
     return;
   }
-  if (store.dist.lost) {
-    // A generation of stage 4 replaced the session's memory: the witness reads again.
+  if (store.dist.lost || store.pending.compare !== null) {
+    // A generation of stage 4 replaced the session's memory (U9: or is about to, its first event
+    // not here yet): the witness reads again.
     store.dist.wanted = Boolean(witnessBusy()) || anyPending();
     if (store.dist.wanted) return;
     const reason = stepReason(); // nothing can be read again (the limit of added tokens)
@@ -1237,6 +1251,7 @@ function clearDrawn() {
   store.step.ticket += 1; // correction F: a draw in the example in flight is stale
   if (!store.step.drawn) return;
   store.step.drawn = null;
+  store.step.measure = null; // U9: the table was this token's
   unmarkStepToken();
   renderStep();
 }
@@ -1251,7 +1266,50 @@ function unmarkStepToken() {
   }
 }
 
+// U9: beside « Tirer », the text it extends: the INPUT's (the example's in the example), then
+// the tokens added and the one drawn, the last one framed and said « dernier ». Blanks are
+// drawn (␣, ↵) and a long text scrolls inside its box, which follows its end.
+function renderSoFar() {
+  const step = store.step;
+  const example = exampleMode();
+  const prompt = $("llm-prompt").value;
+  const start = example
+    ? exampleTokens()
+        .map((token) => token.text)
+        .join("")
+    : prompt;
+  const tokens = example ? [] : [...step.added];
+  const drawnHere = step.drawn && (example ? step.drawn.example : !step.drawn.example && step.prompt === prompt);
+  if (drawnHere) tokens.push(step.drawn);
+  const box = $("llm-step-sofar");
+  box.hidden = !start;
+  const key = JSON.stringify([start, tokens.map((token) => token.text)]);
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  const shown = (value) => value.replace(/[ \n\r\t]/g, (c) => BLANKS[c] + (c === "\n" ? "\n" : "\u200b"));
+  const nodes = [el("span", "llm-sofar-start", shown(start))];
+  tokens.forEach((token, index) => {
+    const last = index === tokens.length - 1;
+    nodes.push(el("span", last ? "llm-sofar-token is-last" : "llm-sofar-token", shown(token.text)));
+    if (last) nodes.push(el("span", "llm-sofar-mark", text("stages.output.sofar_last_text")));
+  });
+  const body = $("llm-step-text");
+  body.replaceChildren(...nodes);
+  body.scrollTop = body.scrollHeight;
+}
+
+// U9: the drawn token's cost and footprint; none in the example, which calls no model.
+function renderStepFootprint() {
+  const node = $("step-footprint");
+  const measure = exampleMode() ? null : store.step.measure;
+  if (node.shownMeasure === measure) return;
+  node.shownMeasure = measure;
+  footprintBlock(node, [{}], measure ? [measure] : []);
+}
+
 function renderStep() {
+  renderSoFar();
+  renderStepFootprint();
   renderTransfoNote(); // S11: the TRANSFORMATION's button waits for the same requests
   const step = store.step;
   const example = exampleMode();
@@ -1312,6 +1370,7 @@ async function drawExample() {
   store.step.ticket += 1;
   const ticket = store.step.ticket;
   store.step.drawing = true;
+  store.step.measure = null;
   setStepStatus("");
   const answer = await post("/api/llm_lab/example_draw", { sampling: outputSampling() });
   store.step.drawing = false;
@@ -1352,6 +1411,7 @@ async function drawStep() {
   // only; the session reads them and draws nothing. « Tirer » draws.
   const candidatesOnly = store.auto === "step";
   store.pending.step = "…";
+  store.step.measure = null;
   setStepStatus(text(candidatesOnly ? "stages.output.reading_text" : "stages.output.running_text"));
   renderBusy();
   const answer = await post("/api/intentions/llm_step", {
@@ -1409,6 +1469,7 @@ function undoStep() {
   if (!store.step.added.length) return;
   store.step.added.pop();
   store.step.drawn = null;
+  store.step.measure = null;
   store.step.history = [];
   store.step.status = "";
   inputChanged();
@@ -1416,9 +1477,11 @@ function undoStep() {
 
 // A text changed in the INPUT: what was added and drawn belonged to the old one.
 function clearSteps() {
-  if (!store.step.added.length && !store.step.drawn && !store.step.history.length) return;
+  const { added, drawn, history, measure } = store.step;
+  if (!added.length && !drawn && !history.length && !measure) return;
   store.step.added = [];
   store.step.drawn = null;
+  store.step.measure = null;
   store.step.history = [];
   store.step.status = "";
   store.step.forText = null;
@@ -1462,6 +1525,9 @@ function stepEvent(kind, p) {
     }
     store.answered.add(p.request_id);
     store.pending.step = null;
+    // U9: a token drawn (or the end token) has its table, a stopped or failed draw none.
+    const drawnForText = !p.candidates_only && store.step.prompt === $("llm-prompt").value;
+    store.step.measure = drawnForText && MEASURED_STATUSES.includes(p.status) ? p : null;
     if (p.status === "error") setStepStatus([text("generation.status.error"), p.message_text].filter(Boolean).join(" "), true);
     else if (p.status === "cancelled" && !store.step.drawn) setStepStatus(text("generation.status.cancelled"));
     else if (p.candidates_only) setStepStatus(""); // nothing drawn: no « token de fin » either
@@ -1485,10 +1551,10 @@ function keptForStep() {
 // span per token, its candidates in the popover. The page follows the run whose id its own
 // POST answered: another tab's events, and late ones, never fill a column.
 
-const A_TEMPERATURE = 0.2; // settings A, and the OUTPUT's, when nothing was chosen yet
-const B_TEMPERATURE = 1.5;
+const START_TEMPERATURE = { a: 0.2, b: 1.5 }; // `startValues`
 const SAMPLING_B_KEY = "harness_lab.llm.sampling_b_witness";
 const LANES = ["a", "b"];
+const MEASURED_STATUSES = ["completed", "limit"]; // U9: the generations the table speaks of
 
 function saveSamplingB() {
   try {
@@ -1508,7 +1574,7 @@ function renderCompareSettings() {
     } catch {
       saved = null;
     }
-    const first = { ...sampling.defaults, temperature: B_TEMPERATURE };
+    const first = startValues("b");
     store.valuesB = {};
     for (const name of SAMPLING_ORDER) {
       store.valuesB[name] = clampSetting(name, saved?.[name] ?? first[name]);
@@ -1585,6 +1651,33 @@ function renderCompare(force = false) {
     else drawLane(id, own ? run.lanes[id] : null);
   }
   renderVerdict(own ? run.verdict : "");
+  renderCompareFootprint();
+}
+
+// U9: U5's « coût et empreinte » table of what was generated, one column per measure (the
+// `llm_generation_ended` of a generation that reached its end: none for a stopped or failed
+// one), what it covers and, for a footprint not measured, why. Nothing without a measure.
+function footprintBlock(node, columns, measures) {
+  node.hidden = !measures.length;
+  node.replaceChildren();
+  if (!measures.length) return;
+  const why = measures.filter((m) => !measured(m)).map((m) => m.impact_note_text).filter(Boolean);
+  node.append(
+    footprintTable({ columns, rows: footprintRows(measures) }),
+    ...[...footprintNotes(measures), ...new Set(why)].map((line) => el("p", "llm-note", line))
+  );
+}
+
+// The comparison's table, once both lanes are over and while their texts are the ones shown.
+function renderCompareFootprint() {
+  const run = store.compare;
+  const done = store.compareShown === `run ${run.id}` && LANES.every((id) => run.lanes?.[id].ended);
+  const lanes = done ? LANES.filter((id) => run.lanes[id].measure) : [];
+  footprintBlock(
+    $("compare-footprint"),
+    lanes.map((id) => ({ label: text(`compare.lane_${id}_text`) })),
+    lanes.map((id) => run.lanes[id].measure)
+  );
 }
 
 function renderVerdict(verdict) {
@@ -1601,7 +1694,7 @@ function exampleLane(id) {
     status: laneEndText(lane.status),
     error: false,
     ended: true,
-    impact: null,
+    measure: null,
     tokens: lane.tokens.map((token, index) => ({ ...token, index })),
   };
 }
@@ -1618,7 +1711,6 @@ function laneNodes(id) {
     sampling: box.querySelector(".compare-lane-sampling"),
     text: box.querySelector(".compare-lane-text"),
     status: box.querySelector(".compare-lane-status"),
-    impact: box.querySelector(".compare-lane-impact"),
   };
 }
 
@@ -1634,7 +1726,6 @@ function drawLaneState(id, lane) {
   nodes.status.classList.toggle("is-error", Boolean(lane?.error));
   nodes.status.textContent = lane ? lane.status : "";
   if (!lane || (lane.ended && !lane.tokens.length)) nodes.text.textContent = text("compare.empty_text");
-  drawImpact(nodes.impact, lane?.impact);
 }
 
 // One token of a lane's text: what was decoded (a dot for a part of a character, its bytes
@@ -1678,7 +1769,7 @@ function laneEvent(envelope) {
       status: [laneEndText(p.status), p.message_text].filter(Boolean).join(" "),
       error: p.status === "error",
       ended: true,
-      impact: run.twice ? p : null, // K4: each column's footprint, as before
+      measure: MEASURED_STATUSES.includes(p.status) ? p : null, // U9
     });
     if (id === "b") {
       run.verdict = p.twice_zero_text || "";
@@ -1692,6 +1783,7 @@ function laneEvent(envelope) {
     if (envelope.kind === "llm_generation_started") drawLane(id, lane);
     else drawLaneState(id, lane);
     renderVerdict(run.verdict);
+    renderCompareFootprint();
   }
   if (id === "b" && envelope.kind === "llm_generation_ended") {
     renderBusy();
@@ -1717,6 +1809,11 @@ async function compareRun({ twice = false } = {}) {
   }
   status.classList.remove("is-error");
   status.textContent = text(twice ? "compare.twice_zero_running_text" : "compare.running_text");
+  // U9: the sliders first, then what they show is sent: both at 0, B with A's other settings
+  // (the session's own rule for `twice_zero`).
+  const before = [store.values, store.valuesB];
+  if (twice) showSettings({ ...store.values, temperature: 0 }, { ...store.values, temperature: 0 });
+  footprintBlock($("compare-footprint"), [], []);
   Object.assign(store.compare, { asking: true, held: [] });
   store.pending.compare = "…";
   renderBusy();
@@ -1733,15 +1830,18 @@ async function compareRun({ twice = false } = {}) {
     status.classList.add("is-error");
     status.textContent = refusalText(answer);
     store.pending.compare = null;
+    if (twice) showSettings(...before); // U9: nothing was generated at 0, the settings come back
+    else if (store.dist.wanted) scheduleDistribution(0); // a setting moved meanwhile
+    store.dist.wanted = false;
+    renderCompareFootprint(); // the last run's texts are still shown, their table too
     renderBusy();
     refreshWitness(); // refused because it left: no event says so
     return;
   }
-  const lane = (waiting) => ({ sampling: null, status: waiting, error: false, ended: false, impact: null, tokens: [] });
+  const lane = (waiting) => ({ sampling: null, status: waiting, error: false, ended: false, measure: null, tokens: [] });
   Object.assign(store.compare, {
     id: answer.body.request_id,
     prompt,
-    twice,
     verdict: "",
     lanes: { a: lane(text("generation.running_text")), b: lane(text("compare.waiting_text")) },
   });
@@ -2871,7 +2971,7 @@ async function main() {
   buildSteppers();
   await startTransfo(); // S9: drawn before the page says it is ready
   bindTabs();
-  structured = createStructured({ store, text, post, refusalText, busyReason, anyPending, renderBusy, stop: stopGeneration }); // G5
+  structured = createStructured({ store, text, post, refusalText, busyReason, anyPending, renderBusy, stop: stopGeneration, footprint: footprintBlock }); // G5, U9
   structured.render();
   $("tokenize-button").addEventListener("click", tokenize);
   $("llm-step-button").addEventListener("click", drawStep);
@@ -2886,7 +2986,7 @@ async function main() {
     $(`${prefix}witness-download`).addEventListener("click", downloadWitness);
     $(`${prefix}witness-stop`).addEventListener("click", stopGeneration);
   }
-  $("sampling-reset").addEventListener("click", resetSampling);
+  for (const id of ["sampling-reset", "compare-reset"]) $(id).addEventListener("click", resetSampling);
   for (const id of ["essential", "full"]) $(`sampling-view-${id}`).addEventListener("click", () => setView(id));
   $("compare-button").addEventListener("click", () => compareRun());
   $("twice-zero-button").addEventListener("click", () => compareRun({ twice: true }));

@@ -611,8 +611,8 @@ def test_german_agent_eval_open_view_label_is_quoted_and_cited_by_scenario() -> 
     """D7: the button label quotes the view name; the scenario cites it with nested quotes."""
     ui = _load(CONTENT / "i18n" / "de" / "ui.yaml")
     label = ui["main"]["agent_case"]["form"]["open_view"]
-    assert label == "\u201eAgent bewerten\u201c öffnen"
+    assert label == "\u201eBewertung\u201c öffnen"
     scenarios = _load(CONTENT / "i18n" / "de" / "scenarios.yaml")["scenarios"]
-    assert "\u201e\u201aAgent bewerten\u2018 öffnen\u201c" in " ".join(
+    assert "\u201e\u201aBewertung\u2018 öffnen\u201c" in " ".join(
         scenarios["eval_case"]["trainer_notes_text"].split()
     )

@@ -450,7 +450,7 @@ def test_nothing_is_greyed_while_no_scenario_was_played():
 
 
 def test_every_page_leads_to_the_journal_tab():
-    for name in ("index", "llm", "rag", "mcp", "security", "diagnostic"):
+    for name in ("index", "llm", "rag", "mcp", "security", "evaluation", "diagnostic"):
         html = (STATIC / f"{name}.html").read_text(encoding="utf-8")
         link = re.search(r'data-href="([^"]+)" data-i18n="common\.bar\.log\.all_link"', html)
         assert link and link[1] == "/security#journal", name

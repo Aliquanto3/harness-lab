@@ -491,6 +491,8 @@ stages:
         text_text: >-
           The engine draws a token by these chances. Added at the end, it is read again with
           everything else to draw the next one: that is the whole generation.
+    sofar_label_text: "The text so far"
+    sofar_last_text: "latest"
     logits_title_text: "Logits"
     logits_text: "one score per token of the vocabulary, turned into a probability: the 6 most probable after “{fin}”"
     logits_start_text: "one score per token of the vocabulary, turned into a probability: the 6 most probable at the start of the answer"
@@ -584,7 +586,8 @@ vectorization:
     layers_only_caption_text: "{couches} layers"
 
 sampling:
-  reset_text: "Back to the harness values"
+  reset_text: "Reset the settings"
+  start_text: "At the start: temperature {a} (A) and {b} (B)."
   view_label_text: "Settings display"
   view_essential_text: "Essential"
   view_full_text: "Full"
@@ -797,7 +800,7 @@ compare:
   limit_text: "Text cut at 40 tokens, the maximum length of this comparison."
   end_text: "The model drew its end token: as far as it is concerned, the text stops here."
   twice_zero_button_text: "Twice at temperature 0"
-  twice_zero_intro_text: "The same text, A then B, with settings A and the temperature at 0: settings B are not used. The verdict, under the two texts, says whether they are identical or from which word they differ."
+  twice_zero_intro_text: "The same text, A then B, with settings A and the temperature at 0: B takes the other settings of A, and both sliders go to 0. The verdict, under the two texts, says whether they are identical or from which word they differ."
   twice_zero_running_text: "Two generations at temperature 0: A, then B…"
   twice_zero_verdict_label_text: "Verdict:"
 
