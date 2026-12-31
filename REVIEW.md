@@ -33,3 +33,16 @@ Ce que la revue vérifie pour HarnessLab (un point manqué = défaut Important).
 - Message d'erreur : testé en entier, sans texte brut du fournisseur qui contredise le conseil donné.
 - Texte qui décrit un atelier : vérifié contre la fonction exécutée ; mot utile seulement dans un titre replié = introuvable par la recherche.
 - Faux état E2E : il change une entrée (mémoire libre, fichier absent), jamais le résultat du contrôle testé.
+
+## Écran et mesures (défauts trouvés en revue du lot U)
+- Panneau flottant ou `z-index` changé, à 390 et 800 px : « Fermer » n'est pas sous la barre du haut, « Annuler » reste cliquable, rien ne couvre les commandes, `.d1-reason` ni `.top-status`.
+- Barre du bas : la mesurer aussi à 768 px, volet lié et modèle distant ; si sa hauteur change, mesurer la conversation et le champ de message à 360 px. Comparer à `main` avant de relever un seuil E2E.
+- Barre du haut : la mesurer avec de vrais textes (« 2 refus », l'allemand), jamais un texte écrit par le test. Un mot ne cède à son symbole que là où il ne tient pas (1280, 1366, 1440, 1920 px).
+- Élément estompé mais cliquable : texte à 4,5:1, opacité comprise (`_contrast_sweep` saute `opacity < 1`).
+- `dialog.js` : E2E avec l'ouvreur redessiné ou disparu, et une bulle ouverte dedans. Un état « changé » se compare à la valeur en vigueur, jamais à un drapeau.
+- Page qui se redessine d'elle-même (réponse tardive, flux) : le choix, le focus et un clic en cours sont gardés.
+- Envoi : deux clics ne font qu'une demande ; après un refus (409), réglages et résultats reviennent. Avertissement vérifié visible (`elementFromPoint`) à 390 px et en projection.
+- Somme, comparaison ou tableau de mesures : dit ce qui lui manque ; vérifier l'appel arrêté, en erreur et refusé. Un coût connu ne disparaît jamais de l'écran.
+- Branche `except` d'un fil de travail : la faire échouer pour de vrai dans un test ; l'état revient et le bilan dit l'échec.
+- E2E : route avec `route.fetch()` retirée par `unroute_all(behavior="wait")` ; après un chargement, attendre un état stable, pas la première valeur lue. Fausse clé : jamais quatre chiffres (une date en contient).
+- Après plusieurs fusions qui touchent la même barre ou page : rejouer leurs E2E ensemble (U5 et U7, vertes séparément, se gênaient).
