@@ -166,3 +166,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 16:45 · U5 · recette · bouton en allemand et vers 840 px ; notes sous le tableau ; vrai clic « Installer » CodeCarbon puis un appel local mesuré · -
 - 2026-12-31 16:45 · U7 · dev · lancé (Opus), maquette validée, empilé sur la branche de U5 · 08bf397f
 - 2026-12-31 16:45 · U9 · dev · lancé (Sonnet), empilé sur la branche de U5 · 08bf397f
+- 2026-12-31 16:48 · U5 · second-avis · 2 medium (mélange et total partiel non signalés sur le bouton étroit), 5 low ; décision : un signe court toujours visible ; revue après la CI et la revue de U4 · 08bf397f
