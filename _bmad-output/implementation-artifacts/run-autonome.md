@@ -155,3 +155,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 15:59 · U13 · fusion · PR #402 MERGED · 26e41708
 - 2026-12-31 15:59 · U2 · CI · verte avant revue ; revue lancée (Opus) · 1d536efa
 - 2026-12-31 16:02 · U14 · CI · verte · 5677afc0
+- 2026-12-31 16:02 · U14 · fusion · PR #406 MERGED · 410404b5
