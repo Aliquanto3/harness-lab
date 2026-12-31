@@ -236,3 +236,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 19:29 · U9 · fusion · PR #412 MERGED · 883d5fe9
 - 2026-12-31 19:38 · U15 · dev · cahier de recette T + U rédigé, 40 cas, PR #415 ; quatre cas à vérifier après la fusion de U10 et des correctifs · 978f1791
 - 2026-12-31 19:53 · U15 · dev · correctifs reportés finis, PR #416 : 996 tests ciblés, 395 vérifications E2E, 0 échec ; second avis lancé (Haiku) · dbd0009d
+- 2026-12-31 19:53 · U15 · report · à 390 px, volets côte à côte très étroits, boutons coupés (« Volets » permet d'en masquer) ; hors lot U · -
