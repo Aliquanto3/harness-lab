@@ -85,6 +85,8 @@ class CompressionVariants:
                 {
                     "id": variant,
                     "label_text": self._variant_name(variant),
+                    "title_text": self._t(f"compression.variants.titles.{variant}"),
+                    "description_text": self._t(f"compression.variants.descriptions.{variant}"),
                     "available": state.available,
                     "reason_text": shown(state.reason),
                     "note_text": shown(state.note),

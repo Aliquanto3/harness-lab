@@ -116,8 +116,9 @@ session:
     applied_5m: "Prompt-Cache von Claude: 5 Minuten (Schreiben zum 1,25-fachen Eingabepreis)."
     applied_1h: "Prompt-Cache von Claude: 1 Stunde (Schreiben zum 2-fachen Eingabepreis)."
   window:
-    kv_cloud: "Kontext-Cache: beim Anbieter, kein Speicher auf diesem Arbeitsplatz"
-    kv_no_model: "Kontext-Cache: wird beim Laden eines Modells berechnet"
+    kv_help: "KV-Cache: für das volle Fenster reservierter Speicher, proportional zu seiner Größe."
+    kv_cloud: "KV-Cache: beim Anbieter, kein Speicher auf diesem Arbeitsplatz"
+    kv_no_model: "KV-Cache: wird beim Laden eines Modells berechnet"
     read_cloud: "Lesezeit: beim Anbieter, nicht geschätzt (die gemessene Zeit ist vor allem die des Netzwerks)"
     read_no_model: "Lesezeit: noch nicht gemessen, kein aktives Modell"
     reloading: "{label} wird mit einem Fenster von {window} Tokens neu geladen…"
@@ -128,9 +129,9 @@ session:
     unchanged: "Fenster von {window} Tokens gespeichert; das effektive Fenster von {label} bleibt bei {effective} Tokens{bound}, ohne Neuladen."
     nothing_reloaded: Nichts wird freigegeben, geschrieben oder neu geladen.
     cost_unknown: "Fenster von {window} Tokens abgelehnt: Die Kosten von {label} mit diesem Fenster sind unbekannt (Modelldatei für HarnessLab nicht lesbar). {label} bleibt mit {current} Tokens aktiv."
-    kv_llama_slot: "Kontext-Cache: von llama-server reserviert (-c {slot}), unverändert"
-    kv_llama: "Kontext-Cache: von llama-server reserviert, unverändert"
-    kv: "Kontext-Cache: {size}"
+    kv_llama_slot: "KV-Cache: von llama-server reserviert (-c {slot}), unverändert"
+    kv_llama: "KV-Cache: von llama-server reserviert, unverändert"
+    kv: "KV-Cache: {size}"
     read: "Lesezeit: {time}"
     note:
       no_model: "Kein aktives Modell: Das gewählte Fenster gilt beim nächsten Laden."
@@ -2100,6 +2101,14 @@ compression:
       rules: Regeln (Headroom)
       surprisal: Überraschung
       abstractive: Zusammenfassung
+    titles:
+      rules: "Regeln (Headroom)"
+      surprisal: "Überraschung"
+      abstractive: "Zusammenfassung"
+    descriptions:
+      rules: "Headroom kürzt den Text nach Regeln, ohne Modell: vor allem JSON und Protokolle, Fließtext bleibt unverändert."
+      surprisal: "Das geladene Modell liest den Text und entfernt die vorhersehbarsten Tokens; Wörter mit Ziffern und Abkürzungen bleiben."
+      abstractive: "Das aktive Modell schreibt jeden Text kürzer neu."
     labels:
       surprisal: "Überraschung ({model})"
       abstractive: "Zusammenfassung ({model})"

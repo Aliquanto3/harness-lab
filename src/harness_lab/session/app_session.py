@@ -3561,6 +3561,13 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             "hosting": active.kind if active else None,
             "read_tps": round(tps, 1) if tps else None,
             "read_note_text": note,
+            # U2: not said where the cache does not follow the window (cloud, llama-server).
+            "kv_help_text": (
+                None
+                if active is not None
+                and (not local or (active.kind == "server" and active.provider == "llama-server"))
+                else self._t("session.window.kv_help")
+            ),
             "locked_text": self._locked_fr(active.entry if active else None),
             # S23: from the entry's API, never guessed from the model's name.
             "claude_model_active": bool(
