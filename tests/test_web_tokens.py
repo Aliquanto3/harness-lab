@@ -1016,12 +1016,15 @@ def test_ok_and_to_confirm_are_readable_with_their_text():
         assert _contrast(palette["warning-line"], palette["warning-soft"]) >= 4.5, theme
 
 
-_DISABLED_RULE = re.compile(r"([^{}]*(?::disabled|aria-disabled=\"true\")[^{}]*)\{([^{}]*)\}")
+# Anchored after a brace: without it, a long run of text is scanned again from each character.
+_ANCHORED_RULE = re.compile(r"(?<![^{}])([^{}]+)\{([^{}]*)\}")
+_DISABLED = re.compile(r":disabled|aria-disabled=\"true\"")
 
 
 def _disabled_rules(text: str) -> list[tuple[str, str]]:
     text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
-    return [(sel.strip(), body) for sel, body in _DISABLED_RULE.findall(text)]
+    rules = _ANCHORED_RULE.findall(text)
+    return [(sel.strip(), body) for sel, body in rules if _DISABLED.search(sel)]
 
 
 def test_a_disabled_button_keeps_its_text_readable():
