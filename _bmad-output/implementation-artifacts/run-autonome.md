@@ -249,3 +249,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 20:27 · U15 · report · hors mode focus à 360 et 390 px, la Vue humain fait 27 à 60 px et le champ de message sort de l'écran (antérieur) : disposition empilée, story à part à proposer · -
 - 2026-12-31 20:27 · U15 · capitalisation · Proposé pour REVIEW.md : panneau flottant ou z-index changé, « Annuler » reste cliquable à 390 et 800 px ; barre qui change de hauteur, mesurer conversation et champ à 360 px · -
 - 2026-12-31 20:28 · U15 · e2e · parcours complet lancé sur l'assemblage main + U10 + U15 (hl-w3, 131 scénarios) ; les tranches touchées par une passe 2 seront rejouées · 87b31ef1
+- 2026-12-31 20:38 · U10 · review · passe 2 (Sonnet) : aucun Important, 972 tests ; CI verte · a61ca0b0
