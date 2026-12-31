@@ -35,6 +35,19 @@ Contraintes : barre sur une ligne ; tout nom coupé ou réduit à un symbole res
 Réglages de l'essai, à reprendre comme point de départ : jauge 118 px, chiffres dessous sans le mot « tokens », jauge du cache et légende masquées, « Changer… » à 104 px. Résultat : scénario 143 à 154 px, modèle 141 à 154 px, avec tous les volets affichés. Volet masqué : 132 à 150 px, mesurés avec une jauge de 108 px.
 Tests : E2E `h5`, `linked_view`, `barre_du_bas`, `ui_language` ; ajouter la largeur minimale du scénario et du modèle.
 
+**Fait** : C1 (PR 394) et C2 (PR 395), fusionnées le 2026-12-31.
+
+## C4. Pas de défilement pendant un tour (accord d'Anaël à donner)
+
+Pendant qu'une réponse se génère, les boutons grisés de la barre du bas ajoutent chacun leur mention (« Disponible hors d'un tour. ») ; la dernière sort de l'écran et la page défile : 145 px à 1280, 71 à 1440, 18 à 1920 en français, davantage en allemand et en projection. C2 l'a réglé de 840 à 999 px seulement, car la barre ne devait pas changer à partir de 1280 px.
+
+- **Given** un tour en cours, de 840 à 1920 px, en trois langues, mode normal et projection, **Then** la page ne défile pas en largeur et « Réinitialiser » reste entier.
+- **Given** un bouton grisé, **Then** sa raison reste donnée au lecteur d'écran et visible au moins une fois à l'écran.
+- **Given** aucun tour en cours, **Then** la barre ne change pas.
+- **Given** une fenêtre de moins de 1200 px, **Then** le bouton « Affichage », réduit à son symbole, garde son nom au survol, en trois langues.
+
+Tests : E2E `raisons_grisees`, `h5`, `linked_view`, `barre_du_bas`, `ui_language`, `clavier_lecteur`.
+
 ## C3. Retours de la recette du lot T
 
 À remplir par Anaël après la recette (23 cas, plus la barre du bas avec un volet lié et au vidéoprojecteur).

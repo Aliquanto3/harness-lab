@@ -1125,19 +1125,23 @@
 
 - source_spec: spec-harness-lab-corrections-2-10 (2026-12-31)
   summary: Prompt système enregistré vide : le texte par défaut est remis (voulu), mais le tiroir dit « Prompt système enregistré. » et ne propose pas « Annuler ».
-  evidence: Rejoué dans Edge le 2026-12-31 ; brick-editors.js, `savePrompt` ne teste que `text === null`. Prévu : story C1 de la fiche.
+  evidence: Rejoué dans Edge le 2026-12-31 ; brick-editors.js, `savePrompt` ne teste que `text === null`.
+  closed: C1, PR 394 (2026-12-31).
 
 - source_spec: spec-harness-lab-corrections-2-10 (2026-12-31)
   summary: Barre du bas à 840-911 px (1280 et 1366 px zoomés à 150 %) : scénario (32 à 48 px) et nom du modèle (24 à 32 px, pastille comprise) illisibles, alors que la jauge garde 239 à 365 px.
-  evidence: Mesuré dans Edge le 2026-12-31, mode normal et projection. Prévu : story C2, variante A retenue (barre-etroite.html).
+  evidence: Mesuré dans Edge le 2026-12-31, mode normal et projection. Variante A retenue.
+  closed: C2, PR 395 (2026-12-31).
 
 - source_spec: spec-harness-lab-corrections-2-10 (2026-12-31)
   summary: Allemand, la page défile en largeur de 5 px à 853 px et de 18 px à 840 px. Cause : le menu d'affichage (`display-menu`) de la barre du haut, pas la barre du bas.
-  evidence: Mesuré dans Edge le 2026-12-31. Prévu : story C2. Même zone que « débordements en projection (ui_language de…) » du run du 2026-12-18.
+  evidence: Mesuré dans Edge le 2026-12-31. Même zone que « débordements en projection (ui_language de…) » du run du 2026-12-18.
+  closed: C2, PR 395 (2026-12-31).
 
 - source_spec: lot T (2026-12-31)
   summary: Projection en allemand à 1440 px : 27 px de défilement en largeur ; la barre du haut déborde quand `ui_language` suit `linked_view` et `h5`.
-  evidence: Parcours complet du lot T ; non remesuré pour la fiche. À vérifier dans la story C2.
+  evidence: Parcours complet du lot T ; non remesuré pour la fiche.
+  closed: C2, PR 395 (2026-12-31) : barre du haut corrigée de 700 à 1920 px.
 
 - source_spec: T12 (2026-12-31)
   summary: Jauge au premier palier : « (60 %) » coupé sous 1280 px, de 1481 à environ 1600 px, et en projection au-delà de 1880 px. Avec un volet lié ou en projection, « Réinitialiser » se réduit à son symbole et la légende de la jauge disparaît plus tôt.
@@ -1166,3 +1170,15 @@
 - source_spec: T5 et T11 (2026-12-31)
   summary: GIF et vidéo du README antérieurs au lot T ; `legend_text` encore servi mais plus affiché.
   evidence: tools/demo demande Qwen3.5-2B, absent des modèles autorisés, et compose.py écrit ses nombres en dur.
+
+- source_spec: C2 (2026-12-31)
+  summary: Pendant un tour, dès 1000 px, la page défile en largeur : les mentions « Disponible hors d'un tour. » des boutons grisés de la barre du bas dépassent (145 px à 1280, 71 à 1440, 18 à 1920, en français).
+  evidence: Mesuré dans Edge le 2026-12-31 ; antérieur à C2, présent en 2.10.0. Prévu : story C4 de la fiche, accord d'Anaël à donner.
+
+- source_spec: C2 (2026-12-31)
+  summary: Sous 1200 px, le bouton « Affichage » se réduit à « ◐ FR » sans infobulle ; son nom accessible reste.
+  evidence: Contrôle ciblé des corrections de revue. Prévu : story C4.
+
+- source_spec: C2 (2026-12-31)
+  summary: /llm en projection à 911 px : 59 px de défilement (`span.dist-value`). Accueil à 640 px : 10 à 12 px.
+  evidence: Revue de C2 ; aucun des deux ne vient de la barre du haut.

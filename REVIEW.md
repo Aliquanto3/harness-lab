@@ -27,6 +27,7 @@ Ce que la revue vérifie pour HarnessLab (un point manqué = défaut Important).
 - Nouveau bouton : anneau `:focus-visible` avec `--color-focus`, vu en clair et en sombre. Pictogrammes par le jeu existant, jamais un caractère comme « ✕ » (`test_pictograms`).
 - Panneau flottant : Échap le ferme même après un clic dedans ; le focus revient au bouton d'ouverture, jamais perdu au nouveau rendu.
 - Contrôle ajouté ou changé dans la barre du bas : jouer `h5`, `linked_view` et `barre_du_bas` (840 à 1600 px, volet lié, projection) ; un seuil de largeur élargi pour un état (volet lié) ne vaut que pour cet état.
+- Barre du haut ou du bas modifiée : la vérifier aussi pendant un tour et avec « Dépense » affichée ; une règle de `.site-nav` va dans `pages.css`, chargé par toutes les pages.
 - Avertissement cloud : un champ ajouté s'affiche dans `openWarning` et dans `openCloudWarning`.
 - Message d'erreur : testé en entier, sans texte brut du fournisseur qui contredise le conseil donné.
 - Texte qui décrit un atelier : vérifié contre la fonction exécutée ; mot utile seulement dans un titre replié = introuvable par la recherche.
