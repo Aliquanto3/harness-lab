@@ -23987,12 +23987,90 @@ def s_rag_lab_decision(r: Run) -> None:
     to a decision API: the scenario never runs a cloud option. Back to `/`."""
     page = r.page
     page.set_viewport_size({"width": 1600, "height": 1000})
-    _goto_rag_lab(r)
     try:
+        _rag_palette_kept(r)
+        _goto_rag_lab(r)
         _rag_lab_decision(r)
     finally:
         page.evaluate("localStorage.removeItem('harness_lab.ragLab')")
         r.goto_app()
+
+
+def _redrawn_by(r: Run, held: list[Any]) -> None:
+    """Waits for a held answer, lets it go, then waits for the redraw it causes: the sequence's
+    first line, marked before, is another one."""
+    page = r.page
+    for _ in range(300):
+        if held:
+            break
+        page.wait_for_timeout(100)  # Playwright's own wait: the routes are served meanwhile
+    assert held, "aucune réponse retenue : le redessin n'a pas été provoqué"
+    page.evaluate("document.querySelector('#rag-seq-build li').dataset.e2eBefore = '1'")
+    while held:
+        held.pop(0).continue_()
+    expect(page.locator("#rag-seq-build li").first).not_to_have_attribute(
+        "data-e2e-before", "1", timeout=15_000
+    )
+
+
+def _rag_palette_kept(r: Run) -> None:
+    """« Ajouter un composant » outlives a redraw the user did not ask for. The answer that
+    causes it is held, then let go at the worst moment: `/api/diagnostic` (the page's opening)
+    between the press and the release of « Ajouter »; `/api/rag_lab` (the window changed)
+    between the choice and the click, here by the keyboard."""
+    page = r.page
+    select = page.locator("#rag-palette-a select")
+    add = page.locator("#rag-palette-a .rag-palette-add")
+    held: list[Any] = []
+
+    page.route("**/api/diagnostic", lambda route: held.append(route))
+    try:
+        _goto_rag_lab(r)
+        _rag_mode(r, "compose")
+        select.select_option(label="Passage filter")
+        add.scroll_into_view_if_needed()
+        box = add.bounding_box()
+        page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        page.mouse.down()
+        _redrawn_by(r, held)
+        after = add.bounding_box()
+        page.mouse.up()
+        kinds = _chain_kinds(r)
+        r.check(
+            "passage_filter" in kinds,
+            "« Ajouter » relâché après le redessin de l'ouverture : l'étape choisie est ajoutée",
+            f"{kinds} · {box} · {after}",
+        )
+    finally:
+        page.unroute_all(behavior="wait")
+
+    page.locator("#rag-reset-chain").click()
+    window = r.state()["context_window_state"]["configured"]
+    page.route("**/api/rag_lab", lambda route: held.append(route))
+    try:
+        select.select_option(label="Passage filter")
+        add.focus()
+        r.api(
+            "POST", "/api/intentions/context_window", {"window": 8192 if window != 8192 else 4096}
+        )
+        _redrawn_by(r, held)
+        kept = page.evaluate(
+            "() => [document.querySelector('#rag-palette-a select').value,"
+            " document.activeElement.classList.contains('rag-palette-add')]"
+        )
+        page.keyboard.press("Enter")
+        kinds = _chain_kinds(r)
+        r.check(
+            kept == ["passage_filter", True] and "passage_filter" in kinds,
+            "catalogue relu entre le choix et le clic : étape choisie et focus gardés, Entrée "
+            "ajoute l'étape à la chaîne",
+            f"{kept} · {kinds}",
+        )
+    finally:
+        page.unroute_all(behavior="wait")
+        r.poll(lambda: r.state()["session_state"]["state"] == "idle", 30)
+        r.api("POST", "/api/intentions/context_window", {"window": window})
+        r.poll(lambda: r.state()["session_state"]["state"] == "idle", 30)
 
 
 def _decision_focus(r: Run, step: str) -> list[dict[str, Any]]:
