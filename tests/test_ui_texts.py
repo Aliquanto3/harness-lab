@@ -48,6 +48,7 @@ PAGES = {
             "brick-editors.js",  # T3
             "composer-field.js",  # S35
             "diagram.js",
+            "harness-map.js",  # U13
             "mcp-attach.js",  # S35
             "panes.js",
             "permissions.js",  # P5: the permission table of the Hooks card
