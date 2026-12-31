@@ -211,3 +211,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 18:22 · U15 · dev · à traiter : tests/test_mcp.py ReopenedStream, deux boucles while sans délai maximal · -
 - 2026-12-31 18:23 · U7 · dev · fini, PR #413 (contient U5 et sa revue), 261 vérifications E2E, 0 échec ; second avis lancé (Haiku) · e00fea11
 - 2026-12-31 18:23 · U15 · dev · à traiter : E2E projection_pages, « /rag#build : Construire affiché » échoue aussi sur main en fr · -
+- 2026-12-31 18:23 · U7 · recette · trois essais avec un vrai modèle ; « Choisir cette fenêtre » ; page en projection ; barre entre 640 et 840 px ; l'écran dit « modèle ou prompt », pas « brique » (écart à la maquette) · -
