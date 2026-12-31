@@ -276,3 +276,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 23:18 · VERSION · e2e · tranches 1 et 3 vertes (Sécurité, RAG) ; tranche 2 : ui_language vert, c1_tous_scenarios 2 échecs sur 744 (texte au survol resté sur deux suggestions après agrandissement, code inchangé depuis le 2026-12-21), rejoué deux fois · fa42d96d
 - 2026-12-31 23:20 · U15 · review · #418, passe 2 (Sonnet) : aucun Important, 706 tests ; CI verte · a79fdcfb
 - 2026-12-31 23:20 · U15-DEPENSE · CI · verte · a79fdcfb
+- 2026-12-31 23:20 · U15-DEPENSE · fusion · PR #418 MERGED · 54c4f54a
