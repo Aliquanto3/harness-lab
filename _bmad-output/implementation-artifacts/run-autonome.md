@@ -243,3 +243,4 @@ Cahier : `docs/recette/cahier-recette-lot-t-2026-12-30.html`.
 - 2026-12-31 02:45 · run · décision · Anaël, informé que seuls la CI de main et son accord manquaient : « continue le run jusqu'à la release » ; publication après CI verte · 82acc34b
 - 2026-12-31 08:50 · run · fusion · PR #390 (REVIEW.md) fusionnée à la demande d'Anaël, MERGED vérifié · -
 - 2026-12-31 08:50 · run · release · v2.10.0 publiée (tag annoté, CI de main verte) · 82acc34b
+- 2026-12-31 08:50 · run · ménage · worktrees et branches locales du lot après la fusion de #392 ; fin du run · -
