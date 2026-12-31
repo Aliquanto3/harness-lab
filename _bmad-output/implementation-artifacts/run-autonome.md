@@ -191,3 +191,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 17:42 · U2 · review · passe 2 (Sonnet) : aucun Important, 379 tests ciblés ; test MCP du piège instable reproduit en local (1 sur 6) · 429e1370
 - 2026-12-31 17:42 · U15 · dev · correctif avancé, à part : test du piège MCP instable, cause à prouver (Opus), branche fix/test-piege-mcp · 22829cd8
 - 2026-12-31 17:42 · U2 · CI · verte · 429e1370
+- 2026-12-31 17:42 · U2 · fusion · PR #408 MERGED · 58610e61
