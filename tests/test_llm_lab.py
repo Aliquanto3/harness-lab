@@ -2254,7 +2254,7 @@ def test_the_three_stages_texts_are_valid(lang):
     assert "{n}" in stages.input.ids_count_text.one and "{max}" in stages.input.ids_count_text.other
 
 
-# ---------- S9, S10: the TRANSFORMATION in six steps ----------
+# ---------- S9, S10, U8: the TRANSFORMATION in five steps and an experiment ----------
 
 
 def _strings(tree, path=""):
@@ -2276,12 +2276,86 @@ def _transfo_texts(lang: str) -> dict[str, str]:
 
 
 @pytest.mark.parametrize("lang", ["fr", "en", "de"])
-def test_the_steps_never_say_attention_nor_transformer(lang):
-    """The real names are in « Pour aller plus loin » only (`more`), folded under the steps."""
-    wrong = re.compile(r"attention|aufmerksam|transformer|transformeur|ve[ck]t(eu|o)r", re.I)
+def test_the_steps_never_say_transformer(lang):
+    """U8: « vecteur » and « attention » are the steps' own words; « Transformer » and MLP stay in
+    « Pour aller plus loin » (`more`), folded under the steps."""
+    wrong = re.compile(r"transformer|transformeur|\bMLP\b|feed-forward", re.I)
     found = {path for path, text in _transfo_texts(lang).items() if wrong.search(text)}
     assert {path for path in found if not path.startswith("more.")} == set()
     assert "more.summary_text" in found
+
+
+@pytest.mark.parametrize(
+    ("lang", "old", "kept"),
+    [
+        ("fr", r"\bfiches?\b", {"generation.g5_prompt_text"}),  # « Invente la fiche d'un chat »
+        ("en", r"\bsheets?\b", set()),
+        ("de", r"steckbrief", set()),
+    ],
+)
+def test_the_page_says_vector(lang, old, kept):
+    """U8: one word for a token's numbers, on the whole page."""
+    texts = _strings(llm_lab.load_lab_content(lang).model_dump())
+    found = {path for path, text in texts.items() if re.search(old, text, re.I)}
+    assert {path for path in found if path.split(".")[-1] != "g5_prompt_text"} == set()
+    assert len(found) == len(kept)
+
+
+@pytest.mark.parametrize(
+    ("lang", "page", "step"),
+    [
+        ("fr", "un vecteur (une liste de nombres)", "un vecteur : une liste de {largeur} nombres"),
+        ("en", "a vector (a list of numbers)", "a vector: a list of {largeur} numbers"),
+        ("de", "einen Vektor geben (eine Liste von Zahlen)", "einen Vektor: eine Liste von"),
+    ],
+)
+def test_vector_is_defined_where_it_first_comes(lang, page, step):
+    content = llm_lab.load_lab_content(lang)
+    word = "vecteur" if lang == "fr" else "ve[ck]tor"
+    assert page in content.intro_text
+    assert len(re.findall(word, content.intro_text, re.I)) == 1
+    sheets = content.stages.transfo.steps.sheets
+    assert step in sheets.text_text
+    assert re.search(word, sheets.text_text, re.I).start() < sheets.text_text.index(step) + 20
+
+
+@pytest.mark.parametrize(
+    ("lang", "names", "answer", "slowed"),
+    [
+        (
+            "fr",
+            ("L'attention", "Répétition ({couches} couches)", "Expérience : cacher un mot"),
+            "Le modèle ne fait pas cela quand il répond",
+            "Ralenti : lisez ce qui se passe ici",
+        ),
+        (
+            "en",
+            ("Attention", "Repetition ({couches} layers)", "Experiment: hide a word"),
+            "The model does not do this when it answers",
+            "Slowed down: read what happens here",
+        ),
+        (
+            "de",
+            ("Attention", "Wiederholung ({couches} Schichten)", "Experiment: ein Wort verbergen"),
+            "Das Modell tut das nicht, wenn es antwortet",
+            "Verlangsamt: Lesen Sie, was hier passiert",
+        ),
+    ],
+)
+def test_the_names_of_the_steps_and_the_experiment(lang, names, answer, slowed):
+    steps = llm_lab.load_lab_content(lang).stages.transfo.steps
+    assert (steps.look.name_text, steps.layers.name_text, steps.hide.name_text) == names
+    assert steps.hide.next_text in steps.hide.name_text
+    assert answer in steps.hide.text_text
+    assert steps.film.slowed_text == slowed
+    look = re.compile(r"regarder|\blook\b|schauen", re.I)  # « attention » in the titles
+    titles = (steps.look.title_text, steps.look.after_text, steps.film.look_text)
+    assert not [title for title in titles if look.search(title)]
+
+
+def test_the_experiment_is_the_only_step_without_a_number():
+    js = (_STATIC_DIR / "llm-transfo.js").read_text(encoding="utf-8")
+    assert re.findall(r'\{ key: "(\w+)", draw: \w+, aside: true \}', js) == ["hide"]
 
 
 MORE_URLS = [
@@ -2302,7 +2376,7 @@ def test_going_further_dates_and_sources_each_fact(lang):
     for fact, year in zip(facts, ("2014", "2017", "2022"), strict=False):
         assert year in fact.fact_text
     assert "30" in facts[2].fact_text and "Google" in facts[1].fact_text
-    assert len(more.names) == 4
+    assert len(more.names) == 2  # U8: « vecteur » and « attention » are said in the steps
 
 
 def test_going_further_is_folded_and_its_links_open_apart():
@@ -2370,7 +2444,7 @@ _SHOWN_AS_IS = {
 
 
 def _displayable(document: dict) -> set[str]:
-    """Every token with a letter the six steps can show, as `llm-transfo.js` picks them: three
+    """Every token with a letter the steps can show, as `llm-transfo.js` picks them: three
     candidates per reading, the words whose sheets are compared, the likeliest token at each
     position of the film and the one that names a bar."""
     readings = []

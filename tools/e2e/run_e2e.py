@@ -19339,7 +19339,7 @@ class _LoopLab(_LiveLab):
 def s_llm_loop(r: Run) -> None:
     """Lot 6 of 2026-10-04: /llm's first three stages, without an engine in process
     (`_LoopLab`): the INPUT step by step (text, tokens, ids, in aligned columns), the
-    TRANSFORMATION's six steps on its recorded measures (S9, S10), the OUTPUT (a
+    TRANSFORMATION's steps on its recorded measures (S9, S10), the OUTPUT (a
     setting's help, a simulated step drawn, the chances following a setting, « Ajouter à la
     suite » then « Retirer le dernier »); each stage within the screen at 1600 × 1000 and
     1366 × 768; no JavaScript error. On the fake cloud A, whose `/api/llm_lab` is rewritten;
@@ -20115,8 +20115,8 @@ def _transfo_heights(r: Run) -> list[int]:
 
 
 def _llm_loop_transfo(r: Run) -> None:
-    """S9: the TRANSFORMATION's first five steps on its recorded measures (the film:
-    `llm_transfo_film`), the look of the six. Every figure expected is
+    """S9: the TRANSFORMATION's steps and its experiment on its recorded measures (the film:
+    `llm_transfo_film`), the look of the six views. Every figure expected is
     read in `content/llm_transformation.json`, never written here."""
     page = r.page
     measures = json.loads((REPO / "content" / "llm_transformation.json").read_text("utf-8"))
@@ -20132,7 +20132,35 @@ def _llm_loop_transfo(r: Run) -> None:
     page.fill("#llm-prompt", typed)
     r.check(said and quiet, "TRANSFORMATION : une ligne dit que le texte de l'INPUT est différent")
 
-    # S11: « Essayer avec mon texte » in steps 4 and 6 only.
+    # U8: the experiment bears no number, the film follows the fourth step; the arrows.
+    walk = [_plain(x) for x in page.locator("#transfo-walk button").all_inner_texts()]
+    drawn = "bs => bs.map(b => [...b.childNodes].map(n => n.nodeType === 3 ? 'texte'"
+    drawn += " : n.querySelector('use').getAttribute('href').split('#')[1]))"
+    _transfo_step(page, 4)
+    arrows = page.locator("#transfo-prev, #transfo-next").evaluate_all(drawn)
+    onward = _plain(page.inner_text("#transfo-next"))
+    _transfo_step(page, 6)
+    restart = page.locator("#transfo-next").evaluate_all(drawn)
+    layers = measures["model"]["layers"]
+    r.check(
+        walk
+        == [
+            "1. Des vecteurs",
+            "2. L'attention",
+            "3. Calculer",
+            f"4. Répétition ({layers} couches)",
+            "Expérience : cacher un mot",
+            "5. Le film",
+        ]
+        and arrows == [["i-arrow-left", "texte"], ["texte", "i-arrow-right"]]
+        and onward == "Suivant : cacher un mot"
+        and restart == [["texte"]],
+        "les pas numérotés de 1 à 5, l'expérience sans numéro ; une flèche à « Précédent » et à"
+        " « Suivant »",
+        f"{walk} {arrows} {onward} {restart}",
+    )
+
+    # S11: « Essayer avec mon texte » in « Répétition » and « Le film » only.
     offered = []
     for number in range(1, 7):
         _transfo_step(page, number)
@@ -20140,11 +20168,11 @@ def _llm_loop_transfo(r: Run) -> None:
     _transfo_step(page, 1)
     r.check(
         offered == [False, False, False, True, False, True],
-        "« Essayer avec mon texte » : dans « 28 fois » et « Le film » seulement",
+        "« Essayer avec mon texte » : dans « Répétition » et « Le film » seulement",
         str(offered),
     )
 
-    # 1. The sheets: the words by likeness, no line of numbers.
+    # 1. The vectors: the words by likeness, no line of numbers.
     near = rows("#transfo-view")
     r.check(
         [word for word, _ in near[:2]] == ["France", "London (Londres)"]
@@ -20158,7 +20186,7 @@ def _llm_loop_transfo(r: Run) -> None:
     first = rows("#transfo-view")[0]
     r.check(first[0] == "Tuesday (mardi)", "pas 1, « Monday » : Tuesday en tête", str(first))
 
-    # 2. Look: the thickest arc from the country, the reading before and after.
+    # 2. Attention: the thickest arc from the country, the reading before and after.
     page.click("#transfo-next")
     focused = page.evaluate("document.activeElement.id")
     arcs = page.locator("#transfo-phrase path").evaluate_all(
@@ -20209,7 +20237,7 @@ def _llm_loop_transfo(r: Run) -> None:
         str(wrong[:3]),
     )
 
-    # 5. The country hidden: a bar per layer, the decisive one the lowest.
+    # The experiment, the country hidden: a bar per layer, the decisive one the lowest.
     page.click("#transfo-next")
     bars = page.locator("#transfo-view .llm-transfo-cols li").evaluate_all(
         "ls => ls.map(l => [l.querySelector('i').getBoundingClientRect().height,"
@@ -20223,8 +20251,10 @@ def _llm_loop_transfo(r: Run) -> None:
         and [i for i, bar in enumerate(bars) if bar[1]] == [26]
         and _plain(bars[26][2]) == f"Caché à la couche 27 : {percent(hidden)}"
         and page.locator("#transfo-phrase s").all_inner_texts() == ["France"]
-        and _plain(page.inner_text("#transfo-next")) == "Suivant : Le film",
-        "pas 5 : 28 barres, la couche décisive la plus basse, le pays barré",
+        and _plain(page.inner_text("#transfo-next")) == "Suivant : Le film"
+        and "Le modèle ne fait pas cela quand il répond"
+        in _plain(page.inner_text("#transfo-step-text")),
+        "expérience : 28 barres, la couche décisive la plus basse, le pays barré",
         str(bars[24:]),
     )
     page.locator("#transfo-view button", has_text="ville").click()
@@ -20232,7 +20262,7 @@ def _llm_loop_transfo(r: Run) -> None:
         page.locator("#transfo-phrase s").all_inner_texts() == ["ville"]
         and page.locator("#transfo-view .is-low").count() == 0
         and "aucune couche n'est décisive" in _plain(page.inner_text("#transfo-view")),
-        "pas 5, « ville » caché : aucune barre basse",
+        "expérience, « ville » caché : aucune barre basse",
     )
     r.shot_element("71-llm-boucle-transformation", "#stage-transfo")
 
@@ -20314,14 +20344,16 @@ _FILM_STATE_JS = """() => {
     arcs: document.querySelectorAll('#transfo-phrase path').length,
     done: document.querySelectorAll('.llm-transfo-track .is-done').length,
     playing: at('#transfo-phrase').classList.contains('is-playing'),
+    slowed: getComputedStyle(at('#transfo-slow')).visibility === 'visible'
+      && at('#transfo-slow').getClientRects().length > 0,
   };
 }"""
 
 
 def s_llm_transfo_film(r: Run) -> None:
-    """S10: step 6 of the TRANSFORMATION, the film, on the recorded measures, then on three
+    """S10: the last step of the TRANSFORMATION, the film, on the recorded measures, then on three
     layers without `key_layers` (a word outside the bars in front), then on the learner's text
-    (S11, « 28 fois » too); « Pour aller plus loin ».
+    (S11, « Répétition » too); « Ralenti » (U8); « Pour aller plus loin ».
     The film's timer is held by the scenario (`_FILM_TIMERS_JS`): nothing waits for real."""
     page = r.page
     page.set_viewport_size({"width": 1600, "height": 1000})
@@ -20334,6 +20366,7 @@ def s_llm_transfo_film(r: Run) -> None:
     try:
         _film_plays(r)
         _film_stops(r)
+        _film_slowed(r)  # U8
         _film_reduced_motion(r)
         _film_other_measures(r)
         _film_my_text(r)
@@ -20373,7 +20406,7 @@ def _film_plays(r: Run) -> None:
         and not start["waiting"]
         and start["lead"] == ["« de »"]
         and _plain(page.inner_text("#transfo-step-title")) == "Le film : 28 couches, 56 gestes",
-        "pas 6 : le film attend au départ, rien ne part seul",
+        "le film attend au départ, rien ne part seul",
         str(start),
     )
 
@@ -20388,14 +20421,18 @@ def _film_plays(r: Run) -> None:
         looks = now["position"] % 2 == 1 and now["position"] < 57
         if now["values"] != want or len(now["lead"]) != 1 or (now["arcs"] > 0) != looks:
             wrong.append((now, want))
-        if now["position"] < 57 and (now["status"] or now["play"] != "Pause"):
+        # U8: said on the two key layers only, once for their two gestures.
+        key = now["position"] in (49, 50, 53, 54)
+        if now["position"] < 57 and (bool(now["status"]) != key or now["play"] != "Pause"):
             wrong.append(now)
+        if now["slowed"] != key:
+            wrong.append(("ralenti", now))
         if now["done"] != min(now["position"], 56):
             wrong.append(("piste", now["position"], now["done"]))
     end = state()
     r.check(
         seen == list(range(1, 58)) and not wrong,
-        "le film passe par les 56 gestes, avec les mesures, sans annonce pendant la lecture",
+        "le film passe par les 56 gestes, avec les mesures, sans annonce hors des couches clés",
         str(wrong[:2]),
     )
     r.check(
@@ -20431,7 +20468,7 @@ def _film_plays(r: Run) -> None:
     r.check(
         (first["position"], first["play"], first["added"]) == (0, "Pause", "")
         and (paused["position"], paused["play"], paused["waiting"]) == (3, "Lancer le film", False)
-        and paused["status"].startswith("Couche 2 sur 28 : regarder")
+        and paused["status"].startswith("Couche 2 sur 28 : l'attention")
         and (stepped["position"], stepped["play"], stepped["waiting"])
         == (4, "Lancer le film", False)
         and stepped["status"].startswith("Couche 2 sur 28 : calculer")
@@ -20484,8 +20521,8 @@ def _film_plays(r: Run) -> None:
         and "Plus gros trait : « France », 38 % du reste." in key["text"]
         and key["lead"] == ["Paris"]
         and page.get_attribute("#transfo-film-position", "aria-valuetext").replace("\u00a0", " ")
-        == "Couche 27 sur 28 : regarder",
-        "le curseur au clavier mène partout ; la couche décisive cite le test",
+        == "Couche 27 sur 28 : l'attention",
+        "le curseur au clavier mène partout ; la couche décisive cite l'expérience",
         str(key),
     )
     r.shot_element("s10-film-couche-27", "#stage-transfo")
@@ -20539,6 +20576,162 @@ def _film_stops(r: Run) -> None:
         all(started) and not any(left.values()) and label == "Lancer le film",
         "la minuterie s'arrête avec le pas, le sous-onglet, la fenêtre cachée et la page",
         f"{started} {left} {label}",
+    )
+
+
+_FILM_SLOWED_JS = """() => {
+  const box = (e) => e.getBoundingClientRect();
+  const at = (selector) => document.querySelector(selector);
+  const slow = at('#transfo-slow');
+  const [mine, text, stage] = [slow, at('#transfo-now'), at('#stage-transfo')].map(box);
+  const meets = (other) => mine.left < other.right - 1 && other.left < mine.right - 1
+    && mine.top < other.bottom - 1 && other.top < mine.bottom - 1;
+  const parts = ['#transfo-phrase', '#transfo-translation', '#transfo-now', '#transfo-step-text'];
+  return {
+    shown: getComputedStyle(slow).visibility === 'visible' && mine.width > 0,
+    text: slow.textContent.replace(/[\\u00a0\\u202f]/g, ' '),
+    muted: slow.getAttribute('aria-hidden'),
+    hides: parts.filter((part) => meets(box(at(part)))),
+    out: mine.left < stage.left || mine.right > Math.min(stage.right, innerWidth),
+    beside: text.left >= mine.right - 1 && text.left - mine.right < 40,
+    above: text.top >= mine.bottom - 1 && text.top - mine.bottom < 40,
+    down: getComputedStyle(slow.querySelector('svg')).transform !== 'none',
+    outlined: getComputedStyle(at('#transfo-now')).outlineStyle === 'solid',
+    phrase: Math.round(box(at('#transfo-phrase')).top - stage.top),
+    moving: [slow, at('#transfo-now')].some((e) => e.getAnimations({ subtree: true }).length > 0),
+  };
+}"""
+
+
+def _film_slowed(r: Run) -> None:
+    """U8: « Ralenti : lisez ce qui se passe ici », over the drawing while the film is slowed:
+    it points to the text, covers nothing, moves nothing, and is said once per key layer."""
+    page = r.page
+    look = lambda: page.evaluate(_FILM_SLOWED_JS)  # noqa: E731
+    status = lambda: page.evaluate(_FILM_STATE_JS)["status"]  # noqa: E731
+    tick = lambda: page.evaluate("window.__film.tick()")  # noqa: E731
+
+    def play_from(position: int) -> None:
+        page.locator("#transfo-film-position").fill(str(position))
+        page.click("#transfo-film-play")
+
+    _film_open(r)
+    page.evaluate(
+        "() => { window.__said = []; new MutationObserver(() => {"
+        " const text = document.getElementById('transfo-status').textContent;"
+        " if (text) window.__said.push(text.replace(/[\\u00a0\\u202f]/g, ' ')); })"
+        ".observe(document.getElementById('transfo-status'), { childList: true }); }"
+    )
+    play_from(47)
+    page.evaluate("window.__said = []")
+    before = look()
+    tick()
+    tick()
+    on = look()
+    r.shot_element("u8-ralenti", "#stage-transfo")
+    for _ in range(7):
+        tick()
+    said = page.evaluate("window.__said")
+    after = look()
+    message = "Ralenti : lisez ce qui se passe ici"
+    r.check(
+        not before["shown"]
+        and on["shown"]
+        and not after["shown"]
+        and (on["text"], on["muted"]) == (message, "true")
+        and on["outlined"]
+        and not after["outlined"]
+        and before["phrase"] == on["phrase"] == after["phrase"],
+        "« Ralenti » : montré sur la couche clé, le texte désigné encadré, la phrase ne bouge pas",
+        f"{before} {on} {after}",
+    )
+    r.check(
+        len(said) == 2
+        and said[0].startswith(f"{message}. Couche 25 sur 28 : l'attention. ")
+        and said[1].startswith(f"{message}. Couche 27 sur 28 : l'attention. "),
+        "lecteur d'écran : dit une fois par couche clé, avec le texte désigné",
+        str(said),
+    )
+
+    # Paused on it: the film is not slowed any more; going on does not say it again.
+    page.locator("#transfo-film-position").fill("52")
+    page.click("#transfo-film-play")
+    tick()
+    page.click("#transfo-film-play")
+    paused, paused_said = look(), status()
+    page.click("#transfo-film-play")
+    going_on = (look()["shown"], status())
+    tick()
+    second = (look()["shown"], status())
+    r.check(
+        not paused["shown"]
+        and paused_said.startswith("Couche 27 sur 28 : l'attention. ")
+        and going_on == second == (True, ""),
+        "en pause, le message s'efface ; à la reprise il revient sans être redit",
+        f"{paused} {paused_said} {going_on} {second}",
+    )
+
+    # Started on a key layer reached by hand: said too, and again after a detour by hand.
+    page.click("#transfo-film-play")
+    by_hand = {}
+    for way, start, key, layer in (
+        ("curseur", 49, None, 25),
+        ("Suivant", 52, "#transfo-film-next", 27),
+        ("Précédent", 51, "#transfo-film-prev", 25),
+        ("détour", 51, "#transfo-film-prev", 25),
+    ):
+        page.locator("#transfo-film-position").fill(str(start))
+        if key:
+            page.click(key)
+        page.click("#transfo-film-play")
+        got = status()
+        by_hand[way] = got.startswith(f"{message}. Couche {layer} sur 28 : ") or got
+        page.click("#transfo-film-play")
+    r.check(
+        set(by_hand.values()) == {True},
+        "film lancé sur une couche clé atteinte à la main : « Ralenti » est dit aussi",
+        str(by_hand),
+    )
+
+    problems = []
+    for theme in ("light", "dark"):
+        _pick_theme(page, theme)
+        play_from(53)
+        problems += [f"{theme} {x}" for x in _contrast_sweep(r, ["#stage-transfo"])]
+        r.shot_element(f"u8-ralenti-{theme}", "#stage-transfo")
+    _pick_theme(page, "system")
+    page.emulate_media(reduced_motion="reduce")
+    for lang in ("fr", "en", "de"):
+        page.set_viewport_size({"width": 1366, "height": 768})
+        r.goto_app()
+        _switch_language(r, lang)
+        _film_open(r)
+        page.locator("#transfo-countries button").nth(2).click()  # the longest sentence
+        for width, height in ((1600, 900), (1366, 768), (920, 800), (840, 800), (390, 844)):
+            page.set_viewport_size({"width": width, "height": height})
+            for projection in ("true", "false"):
+                page.evaluate(
+                    f"document.documentElement.classList.toggle('projection', {projection})"
+                )
+                for position in (49, 53):
+                    play_from(position)
+                    page.wait_for_timeout(50)
+                    got = look()
+                    pointed = got["above"] and got["down"] if width <= 900 else got["beside"]
+                    if got["down"] != (width <= 900) or not pointed or not got["shown"]:
+                        problems.append(f"{lang} {width} {projection} {position} flèche {got}")
+                    if got["hides"] or got["out"] or got["moving"]:
+                        problems.append(f"{lang} {width} {projection} {position} {got}")
+            r.shot_element(f"u8-ralenti-{lang}-{width}", "#stage-transfo")
+    page.emulate_media(reduced_motion="no-preference")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    r.goto_app()
+    _switch_language(r, "fr")
+    r.check(
+        not problems,
+        "« Ralenti » : ne couvre rien, sa flèche va au texte, immobile en mouvement réduit,"
+        " contrastes AA, de 390 à 1600 px, projection comprise, en fr, en et de",
+        str(problems[:5]),
     )
 
 
@@ -20605,7 +20798,8 @@ def _film_other_measures(r: Run) -> None:
         and end["position"] == 7
         and end["lead"] == ["Tous les autres tokens, dont « habit » (35 %)"]
         and delays == [1200] + [480] * 6
-        and "Ralenti" not in page.inner_text("#transfo-view"),
+        and "Ralenti" not in page.inner_text("#transfo-view")
+        and page.locator("#transfo-slow").is_hidden(),
         "d'autres mesures (3 couches, sans couche clé) : longueur, barres et rythme les suivent",
         f"{title} {names} {delays} {end}",
     )
@@ -20655,7 +20849,7 @@ def _my_text_document(more: int = 0, **model: Any) -> dict[str, Any]:
 
 
 def _film_my_text(r: Run) -> None:
-    """S11: « Essayer avec mon texte » in « 28 fois » and « Le film ». The witness absent for
+    """S11: « Essayer avec mon texte » in « Répétition » and « Le film ». The witness absent for
     real first, then its routes simulated: the end of a reading is given to the page's module."""
     page = r.page
     plain = lambda selector: _plain(page.inner_text(selector))  # noqa: E731
@@ -20775,7 +20969,7 @@ def _film_my_text(r: Run) -> None:
         )
         r.shot_element("s11-film-mon-texte", "#stage-transfo")
 
-        # « 28 fois »: what the readings say, no span and no right answer.
+        # « Répétition »: what the readings say, no span and no right answer.
         step(4)
         facts, whole = plain("#transfo-mine-facts"), plain("#transfo-view")
         buttons = page.locator("#transfo-view .llm-transfo-layers button")
@@ -20791,7 +20985,7 @@ def _film_my_text(r: Run) -> None:
             and page.locator("#transfo-view .llm-transfo-phases").count() == 0
             and "bonne" not in whole
             and "ne disent pas ce que le modèle « pense »" in whole,
-            "« 28 fois » sur mon texte : des mesures, la note, ni tranche ni « bonne » réponse",
+            "« Répétition » sur mon texte : des mesures, la note, ni tranche ni « bonne » réponse",
             f"{facts} | {whole[:400]}",
         )
         r.shot_element("s11-couches-mon-texte", "#stage-transfo")
@@ -21131,12 +21325,12 @@ def _film_larger_models(r: Run) -> None:
             and blocked == "true"
             and title == "Le film : 40 couches, 80 gestes"
             and (track, slider, buttons) == (40, "81", 40)
-            and "4. 40 fois" in walk
+            and "4. Répétition (40 couches)" in walk
             and tag == "CALCULÉ SUR CE PC · GRANITE 4.0 1B (IBM, GGUF Q4_K_M)"
             and "(fichier 1b.gguf)" in source
             and "témoin" not in source
             and not re.search(r"\b(28|56|57)\b", layers),
-            "un modèle de 40 couches : « 40 fois », le film et l'étiquette le disent",
+            "un modèle de 40 couches : le nom du pas 4, le film et l'étiquette le disent",
             f"{sent} {running} {title} {track} {slider} {buttons} {walk} {tag} {source}",
         )
 
@@ -21228,7 +21422,7 @@ def _film_looks(r: Run, asked: list[str]) -> None:
     r.check(
         folded
         and all(year in said for year in ("2014", "2017", "2022"))
-        and not re.search("attention|transformer", outside, re.I)
+        and not re.search("transformer", outside, re.I)
         and links == [["_blank", "noopener noreferrer"]] * 6,
         "« Pour aller plus loin » replié ; ouvert, il cite 2014, 2017 et 2022, sources à l'appui",
         f"{folded} {links} {said[:300]}",
@@ -21553,7 +21747,8 @@ def _llm_loop_heights(r: Run) -> None:
         steps = _transfo_heights(r)
         r.check(
             all(h <= height for h in steps),
-            f"TRANSFORMATION : chacun des six pas tient dans l'écran à {width} × {height}",
+            "TRANSFORMATION : chacun des cinq pas et l'expérience tiennent dans l'écran à"
+            f" {width} × {height}",
             str(steps),
         )
         for _, selector in (("input", "#stage-input"), ("output", "#stage-output")):
