@@ -53,8 +53,8 @@ Le menu **Affichage ▾**, à droite, règle le thème, la [langue](#langue) et 
   MCP, skills, hooks, garde-fous, sous-agent, compression) est une ligne, au contour de la couleur
   de sa discipline (celle de la légende) et au fond teinté si elle est allumée : son interrupteur
   et son nom, avec un résumé au survol ou au focus. Le bandeau de son tiroir reprend cette couleur,
-  écrit la discipline et porte le même interrupteur ; brique éteinte, ses options sont en attente,
-  avec un bouton « Activer ». La ligne dit aussi « Sort du poste » si une option
+  écrit la discipline et porte le même interrupteur ; brique éteinte, ses options sont en attente
+  et une phrase renvoie à l'interrupteur de l'en-tête. La ligne dit aussi « Sort du poste » si une option
   activée en sort, « À installer », « Au prochain message » et « Imposé par ce modèle ». Un clic
   sur le nom ouvre la carte de la brique dans un tiroir à droite : options, garde-fous,
   permissions, téléchargements, puis l'explication (en bref, gain et coût, fonctionnement,

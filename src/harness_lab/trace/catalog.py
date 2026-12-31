@@ -426,6 +426,8 @@ class ContextWindowStatePayload(BaseModel):
     hosting: Literal["file", "server", "cloud"] | None = None
     read_tps: float | None = None
     read_note_text: str
+    # U2: what the « Cache KV » lines are, when they follow the window.
+    kv_help_text: str | None = None
     locked_text: str | None = None
     # V1.3 story 5: Claude's prompt cache setting (`off`, `5m`, `1h`), why it is greyed
     # (no Claude key), and its one-line note. S23: `claude_model_active`, the active model
