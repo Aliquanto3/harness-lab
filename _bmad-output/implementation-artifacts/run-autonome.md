@@ -263,3 +263,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 21:17 · U15 · dev · cahier de recette finalisé (42 cas, 4 h 19), quatre cas vérifiés dans l'application avec un faux modèle ; reste au vrai matériel : installation et téléchargement réels, CodeCarbon · b8d11b25
 - 2026-12-31 21:19 · RECETTE · CI · verte · b8d11b25
 - 2026-12-31 21:19 · RECETTE · fusion · PR #415 MERGED · f2a8b1d8
+- 2026-12-31 21:45 · U15 · dev · PR #418 : total « Dépense » entier de 768 à 1920 px sur sept pages (cause : U5 et U7 ensemble) ; l'Atelier LLM en projection ne défile plus en largeur vers 911 px ; second avis lancé · 6ee35004
