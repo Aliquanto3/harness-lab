@@ -320,7 +320,8 @@ class CompareText(_Strict):
 class StructuredText(_Strict):
     """G5 (E-02, I-13): the structured-output demonstration."""
 
-    g5_title_text: str
+    g5_imposed_title_text: str  # U11: first block, the schema and its grammar
+    g5_answers_title_text: str  # U11: second block, the two answers
     g5_intro_text: str
     g5_prompt_label_text: str
     g5_prompt_text: str  # the request, the same twice
@@ -339,6 +340,13 @@ class StructuredText(_Strict):
     g5_empty_text: str
     g5_error_text: str
     g5_stopped_text: str
+    # U11: the state of one answer, under its title.
+    g5_waiting_text: str
+    g5_writing_text: str
+    g5_limit_text: str  # {count}
+    g5_answer_stopped_text: str
+    g5_answer_failed_text: str
+    g5_not_started_text: str
 
 
 class WindowText(_Strict):
@@ -412,6 +420,7 @@ class TransfoSheets(StageStep):
     """S9, step 1: each token has a vector, and close words have vectors that look alike."""
 
     name_text: str
+    alone_text: str  # U14: why the last word is not enough, an example by hand
     choose_text: str
     question_text: str
     scale_text: str
@@ -424,6 +433,7 @@ class TransfoLook(StageStep):
     """Step 2, attention: the last token's vector takes from the words before it."""
 
     name_text: str
+    order_text: str  # U14: the same words in another order
     added_text: str
     addition_text: str
     before_text: str

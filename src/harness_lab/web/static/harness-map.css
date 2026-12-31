@@ -1,0 +1,469 @@
+/* The harness map (V1.4-2, K7, U13), drawn by harness-map.js: a full-screen variant of the audit
+   dialog. The colour of a brick is its discipline (`--discipline`, app.css); its role and its
+   state are always written. */
+.harness-map-dialog {
+  width: calc(100vw - 2 * var(--spacing-pane-padding));
+  max-width: none;
+  height: calc(100vh - 2 * var(--spacing-pane-padding));
+  max-height: none;
+}
+
+.harness-map-head,
+.harness-map-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+}
+
+.harness-map-dialog .harness-map-head h3 {
+  font-size: var(--typography-heading-font-size);
+}
+
+.harness-map-body {
+  flex: 1;
+  overflow: auto;
+  padding: var(--spacing-1); /* the focus rings are not cut */
+}
+
+.harness-map-body p {
+  margin: 0;
+}
+
+.harness-map-body > .drawer-help {
+  margin-top: var(--spacing-1);
+}
+
+.harness-map-intro {
+  max-width: 110ch;
+}
+
+.harness-map-dialog button {
+  cursor: pointer;
+}
+
+:is(.harness-map-show-all, .harness-map-filter-choice, .harness-map-brick) {
+  font-family: inherit;
+}
+
+.harness-map-dialog button:focus-visible,
+.harness-map-dialog a:focus-visible,
+.harness-map-detail:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.harness-map-show-all {
+  flex: none;
+  min-height: var(--spacing-hit-target-min);
+  padding: 0 var(--spacing-4);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-full);
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  font-size: var(--typography-body-sm-font-size);
+}
+
+.harness-map-show-all[aria-pressed="true"] {
+  background: var(--color-button);
+  color: var(--color-on-button);
+}
+
+/* ---------- the legend, a filter ---------- */
+
+.harness-map-filter {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--spacing-2);
+  margin: var(--spacing-2) 0;
+}
+
+.harness-map-filter-choice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  gap: 0 var(--spacing-2);
+  padding: var(--spacing-2) var(--spacing-3);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-md);
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  text-align: left;
+}
+
+.harness-map-filter-choice:hover {
+  border-color: var(--color-ink);
+}
+
+.harness-map-filter-choice[aria-pressed="true"] {
+  border-color: var(--color-ink);
+  box-shadow: inset 0 0 0 1px var(--color-ink);
+}
+
+.harness-map-filter-choice .ico {
+  grid-row: span 2;
+  margin: 2px 0 0;
+}
+
+.harness-map-filter-name {
+  font: var(--typography-label-font-weight) var(--typography-body-font-size) / 1.4
+    var(--typography-label-font-family);
+}
+
+.harness-map-filter-text {
+  color: var(--color-ink-soft);
+  font-size: var(--typography-body-sm-font-size);
+}
+
+/* ---------- the map ---------- */
+
+.harness-map-wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 22%);
+  gap: var(--spacing-4);
+  align-items: start;
+}
+
+.harness-map-grid {
+  display: grid;
+  gap: var(--spacing-2);
+  padding: var(--spacing-3);
+  border: var(--spacing-stroke-min) solid var(--color-line-strong);
+  border-radius: var(--rounded-lg);
+}
+
+.harness-map-flow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) 28px minmax(0, 0.9fr) 28px minmax(0, 1.15fr);
+}
+
+.harness-map-actions {
+  display: grid;
+  gap: var(--spacing-2);
+}
+
+.harness-map-arrow {
+  display: grid;
+  place-items: center;
+  color: var(--color-ink-soft);
+  font-size: var(--typography-heading-font-size);
+}
+
+.harness-map-box {
+  padding: var(--spacing-2) var(--spacing-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--rounded-md);
+}
+
+.harness-map-box-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--spacing-2);
+}
+
+.harness-map-box-title {
+  margin: 0;
+  font-size: var(--typography-body-font-size);
+}
+
+.harness-map-where,
+.harness-map-core {
+  color: var(--color-ink-soft);
+  font-size: var(--typography-body-sm-font-size);
+}
+
+.harness-map-bricks {
+  display: grid;
+  gap: var(--spacing-1);
+  margin-top: var(--spacing-1);
+}
+
+.harness-map-box > .harness-map-core {
+  margin-top: var(--spacing-1);
+}
+
+.harness-map-box[data-subsystem="security"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--spacing-3);
+  align-items: center;
+}
+
+.harness-map-box[data-subsystem="security"] .harness-map-bricks {
+  margin: 0;
+}
+
+.harness-map-box[data-subsystem="extensibility"] .harness-map-bricks {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.harness-map-box[data-subsystem="llm"] {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: var(--color-ink-fill);
+  border-color: var(--color-ink-fill-edge);
+  color: var(--color-on-ink);
+}
+
+.harness-map-box[data-subsystem="llm"] :is(.harness-map-where, .harness-map-core) {
+  color: var(--color-on-ink-soft);
+}
+
+/* The loop: a bracket under the turn it starts again. */
+.harness-map-box[data-subsystem="loop"] {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  margin: calc(-1 * var(--spacing-2)) 6% 0;
+  padding: var(--spacing-1) var(--spacing-3);
+  background: none;
+  border: var(--spacing-stroke-min) solid var(--color-line-strong);
+  border-top: 0;
+  border-radius: 0 0 var(--rounded-md) var(--rounded-md);
+}
+
+/* ---------- a brick ---------- */
+
+.harness-map-brick {
+  display: grid;
+  /* The name is never overlapped: short of room, the role and the state take two lines. */
+  grid-template-columns: auto minmax(min-content, 1fr) auto;
+  gap: 0 var(--spacing-2);
+  align-items: center;
+  width: 100%;
+  min-height: 36px;
+  padding: var(--spacing-1) var(--spacing-3);
+  border: 1px solid var(--discipline);
+  border-radius: var(--rounded-sm);
+  background: var(--discipline-soft);
+  color: var(--color-ink);
+  font-size: var(--typography-body-font-size);
+  text-align: left;
+}
+
+.harness-map-brick:hover {
+  box-shadow: inset 0 0 0 1px var(--discipline, var(--color-line-strong));
+}
+
+.harness-map-role {
+  display: flex;
+  gap: var(--spacing-1);
+  color: var(--discipline);
+}
+
+.harness-map-role .ico {
+  margin: 0;
+}
+
+.harness-map-name {
+  font-weight: 700;
+}
+
+.harness-map-notes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 var(--spacing-2);
+  font-size: var(--typography-label-font-size);
+}
+
+.harness-map-off-path {
+  font-style: italic;
+}
+
+/* Off: greyed by its ground and its text (never faded: it stays readable), « Éteinte » written. */
+.harness-map-brick.is-off {
+  background: var(--color-discipline-neutral-soft);
+  color: var(--color-ink-soft);
+}
+
+.harness-map-state {
+  padding: 0 var(--spacing-1);
+  border: 1px solid currentColor;
+  border-radius: var(--rounded-full);
+}
+
+/* K7: an empty place, told in words ("À découvrir · module n"); the dashed outline and the
+   italic are only its look. */
+.harness-map-brick.is-empty {
+  grid-template-columns: minmax(0, 1fr);
+  border: 1px dashed var(--color-line-strong);
+  background: none;
+  color: var(--color-ink-soft);
+  font-style: italic;
+}
+
+.harness-map-brick.is-empty .harness-map-name {
+  font-weight: 400;
+}
+
+.harness-map-brick[aria-expanded="true"] {
+  background: var(--discipline, var(--color-button));
+  color: var(--on-discipline, var(--color-on-button));
+}
+
+.harness-map-brick[aria-expanded="true"] .harness-map-role {
+  color: inherit;
+}
+
+/* Dimmed, still readable: 0.65 is the least that keeps 4.5:1 in both themes, with the ink of
+   the text for a brick that is off too (the mock-up's 0.28 gave 1.5 to 2.4:1). The pale
+   border makes up for it: a brick kept, even off, has its discipline's. */
+.harness-map-brick.is-dimmed:not(:hover, :focus-visible, [aria-expanded="true"]) {
+  border-color: var(--color-line);
+  color: var(--color-ink);
+  opacity: 0.65;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .harness-map-brick {
+    transition: opacity 150ms;
+  }
+}
+
+/* ---------- the disciplines ---------- */
+
+.harness-map-disciplines {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-1) var(--spacing-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--typography-body-sm-font-size);
+}
+
+.harness-map-discipline {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1);
+}
+
+.harness-map-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  background: var(--discipline);
+}
+
+.harness-map-discipline-name {
+  display: inline-block;
+}
+
+.harness-map-discipline-name::first-letter {
+  text-transform: uppercase;
+}
+
+/* ---------- the side panel ---------- */
+
+.harness-map-detail {
+  position: sticky;
+  top: 0;
+  display: grid;
+  gap: var(--spacing-3);
+  padding: var(--spacing-4);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-md);
+  background: var(--color-surface-raised);
+  font-size: var(--typography-body-font-size);
+}
+
+.harness-map-detail.is-waiting {
+  border-style: dashed;
+  color: var(--color-ink-soft);
+}
+
+.harness-map-detail-head {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--spacing-2);
+}
+
+.harness-map-detail-title {
+  margin: 0;
+  font-size: var(--typography-heading-font-size);
+}
+
+.harness-map-detail-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--spacing-hit-target-min);
+  height: var(--spacing-hit-target-min);
+  padding: 0;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 50%;
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+}
+
+.harness-map-facts {
+  margin: 0;
+}
+
+.harness-map-facts dt {
+  margin-top: var(--spacing-2);
+  color: var(--color-ink-soft);
+  font: var(--typography-label-font-weight) var(--typography-label-font-size) /
+    var(--typography-label-line-height) var(--typography-label-font-family);
+}
+
+.harness-map-facts dt:first-child {
+  margin-top: 0;
+}
+
+.harness-map-facts dd {
+  margin: var(--spacing-1) 0 0;
+}
+
+.harness-map-told > :is(strong, span) {
+  display: block;
+}
+
+.harness-map-detail .harness-map-open {
+  justify-self: start;
+}
+
+/* The map's button at the foot of the bricks panel. */
+.harness-map-foot {
+  padding: var(--spacing-1) var(--spacing-pane-padding);
+}
+
+@media (max-width: 1050px) {
+  .harness-map-wrap {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .harness-map-detail {
+    position: static;
+  }
+
+  .harness-map-filter {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .harness-map-top {
+    flex-wrap: wrap;
+  }
+
+  .harness-map-flow,
+  .harness-map-filter,
+  .harness-map-box[data-subsystem="security"],
+  .harness-map-box[data-subsystem="extensibility"] .harness-map-bricks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .harness-map-arrow .ico {
+    transform: rotate(90deg);
+  }
+
+  .harness-map-box[data-subsystem="loop"] {
+    margin-inline: 0;
+  }
+}

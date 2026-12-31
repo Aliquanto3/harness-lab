@@ -21,6 +21,7 @@ import { feedBar } from "./bar.js";
 import { announceFloating, closeWhenOtherOpens, focusablesIn } from "./floating.js"; // D3 (K-08, K-09)
 import { bindSummary, detailItemId, onDetailChange, openDetail, refreshDetail } from "./detail-drawer.js"; // S16, S17
 import { askPrediction, forgetAnswers, forgetPredictions, loadQuiz, openQuiz, predictionFor, questionsOf, recapNode } from "./quiz.js"; // H3 (I-04, I-05)
+import { openHarnessMap, refreshHarnessMap, setupHarnessMap } from "./harness-map.js"; // V1.4-2, U13
 import { initToolbar } from "./toolbar.js"; // D3 (I-16): the bottom bar, a real toolbar
 import { installParts, installing } from "./install-hint.js"; // S13
 import { otherModelsLink } from "./other-models-link.js"; // J7
@@ -1317,6 +1318,7 @@ function render() {
   renderGuide(); // H1: after the chat and the cards, whose nodes it points at
   syncQuizChip(findScenario(store.scenarios?.active)); // H3: « Quiz du module », in the composer's row
   renderTrainerMode(); // H4
+  refreshHarnessMap(); // U13
 }
 
 function el(tag, className, text) {
@@ -1418,6 +1420,13 @@ function goToBrick(brickId) {
   openBrickDetail(brickId);
   // The browser scrolls the focused option into view; without options, the drawer's own focus.
   document.querySelector("#detail-drawer .brick-options .brick-toggle, #detail-drawer .brick-suboption .brick-toggle")?.focus();
+}
+
+// U13: the harness map's « Ouvrir cette brique dans le harnais »: its row in view, its drawer open.
+function openBrickFromMap(brickId) {
+  revealBricksPane();
+  brickRow(brickId)?.scrollIntoView({ block: "nearest" });
+  openBrickDetail(brickId);
 }
 
 // ---------- bricks panel: a row per brick, its detail in the drawer (S17) ----------
@@ -8735,152 +8744,6 @@ function drawSchemaWires({ height, box }) {
   return parts;
 }
 
-// ---------- harness map (V1.4-2): the bricks in the paper's 7 subsystems ----------
-
-const HARNESS_SUBSYSTEMS = ["loop", "llm", "tools", "memory", "security", "orchestration", "extensibility"];
-const HARNESS_CORE = ["loop", "llm", "orchestration"]; // subsystems the harness core fills
-let harnessMapOrigin = null;
-
-function harnessRoleMarks(brick) {
-  const marks = [];
-  if (brick.roles.includes("guide")) marks.push(["◆", t("main.harness_map.roles.guide")]);
-  if (brick.roles.includes("sensor")) {
-    const kind = brick.sensor_kind === "inferred" ? "sensor_inferred" : "sensor_computed";
-    marks.push([brick.sensor_kind === "inferred" ? "◎" : "◉", t(`main.harness_map.roles.${kind}`)]);
-  }
-  if (!marks.length) marks.push(["·", t("main.harness_map.roles.capability")]);
-  return marks;
-}
-
-// K7: « Tout afficher » is the page's choice (kept while the page lives), not the session's.
-let harnessMapShowAll = false;
-
-// K7: a brick is named once the first module of the path shown that turns it on is done
-// (`scenario_changed.modules_done`, computed by the session), or when it is on; before that,
-// its place is empty. The core's bricks stay named, and so does a brick no module of the path
-// lights (no module will reveal it: the map says it is outside this path).
-function harnessBrickDiscovered(brick) {
-  if (harnessMapShowAll || !brick.first_module || HARNESS_CORE.includes(brick.subsystem)) return true;
-  if (brick.wanted && brick.available) return true;
-  return (store.scenarios?.modules_done ?? []).includes(brick.first_module);
-}
-
-function drawHarnessMap() {
-  const bricks = store.bricks?.bricks ?? [];
-  const body = document.getElementById("harness-map-body");
-  const grid = el("div", "harness-map-grid");
-  for (const id of HARNESS_SUBSYSTEMS) {
-    const box = el("section", "harness-map-box");
-    box.dataset.subsystem = id;
-    box.append(el("h4", "harness-map-box-title", t(`main.harness_map.subsystems.${id}`)));
-    for (const brick of bricks.filter((b) => b.subsystem === id)) {
-      const row = el("div", "harness-map-brick");
-      row.dataset.brick = brick.id;
-      if (!harnessBrickDiscovered(brick)) {
-        // An empty place, told in words (a dashed outline is only its look).
-        row.classList.add("is-empty");
-        row.append(el("span", "harness-map-name", t("main.harness_map.k7_to_discover", { n: brick.first_module })));
-        box.append(row);
-        continue;
-      }
-      const off = !(brick.wanted && brick.available);
-      if (off) row.classList.add("is-off");
-      const marks = harnessRoleMarks(brick);
-      const symbol = el("span", "harness-map-role", marks.map((m) => m[0]).join(""));
-      symbol.setAttribute("aria-hidden", "true");
-      row.append(symbol);
-      const name = el("span", "harness-map-name", brick.label_text);
-      row.append(name);
-      if (!harnessMapShowAll && !brick.first_module) {
-        row.classList.add("is-off-path");
-        row.append(el("span", "harness-map-off-path", t("main.harness_map.k7_off_path")));
-      }
-      const badge = el("span", "harness-map-discipline");
-      badge.dataset.discipline = brick.category;
-      badge.title = brick.category_text;
-      badge.setAttribute("role", "img");
-      badge.setAttribute("aria-label", brick.category_text);
-      row.append(badge);
-      const spoken = marks.map((m) => m[1]).join(", ") + (off ? `, ${t("main.harness_map.off_badge")}` : "");
-      row.append(el("span", "sr-only", ` (${spoken})`));
-      box.append(row);
-    }
-    if (HARNESS_CORE.includes(id)) {
-      const core = el("p", "harness-map-core", t(`main.harness_map.core.${id}`));
-      core.title = t("main.harness_map.core_label");
-      box.append(core);
-    }
-    grid.append(box);
-  }
-  const hadFocus = document.activeElement?.id === "harness-map-show-all";
-  const toggle = el("button", "harness-map-show-all", t("main.harness_map.k7_show_all"));
-  toggle.type = "button";
-  toggle.id = "harness-map-show-all";
-  toggle.setAttribute("aria-pressed", String(harnessMapShowAll));
-  toggle.addEventListener("click", () => {
-    harnessMapShowAll = !harnessMapShowAll;
-    drawHarnessMap();
-  });
-  body.replaceChildren(
-    el("p", "drawer-help", t("main.harness_map.intro")),
-    el("p", "drawer-help", t("main.harness_map.k7_fills_up")),
-    toggle,
-    el("p", "drawer-help", t("main.harness_map.legend_roles")),
-    el("p", "drawer-help", t("main.harness_map.legend_discipline")),
-    grid,
-    el("p", "drawer-help", t("main.harness_map.off_note")),
-    el("p", "drawer-help", t("main.harness_map.not_shown")),
-    harnessMapSources()
-  );
-  if (hadFocus) toggle.focus();
-}
-
-// CAP-3 (2026-10-27): the two sources as links opened in a new tab (URLs checked by hand,
-// not translated: `[[g:…]]` citations are for terms, not for raw links).
-function harnessMapSources() {
-  const p = el("p", "drawer-help harness-map-sources");
-  p.append(`${t("main.harness_map.sources_label")} `);
-  const arxiv = el("a", "", t("main.harness_map.source_arxiv"));
-  arxiv.href = "https://arxiv.org/abs/2609.00006";
-  arxiv.target = "_blank";
-  arxiv.rel = "noopener";
-  const fowler = el("a", "", t("main.harness_map.source_fowler"));
-  fowler.href = "https://martinfowler.com/articles/harness-engineering.html";
-  fowler.target = "_blank";
-  fowler.rel = "noopener";
-  p.append(arxiv, " ; ", fowler, ".");
-  return p;
-}
-
-function openHarnessMap(origin) {
-  if (!store.bricks) return;
-  harnessMapOrigin = origin;
-  drawHarnessMap();
-  const popover = document.getElementById("scenario-info-popover");
-  const fromGuide = popover.contains(origin);
-  if (fromGuide && popover.matches(":popover-open")) popover.hidePopover();
-  if (fromGuide) harnessMapOrigin = document.getElementById("scenario-info");
-  const dialog = document.getElementById("harness-map-dialog");
-  if (!dialog.open) dialog.showModal();
-}
-
-function setupHarnessMap() {
-  const dialog = document.getElementById("harness-map-dialog");
-  const open = document.getElementById("harness-map-open");
-  open.addEventListener("click", () => openHarnessMap(open));
-  document.getElementById("harness-map-close").addEventListener("click", () => dialog.close());
-  // Escape (native), « Fermer » or a click on the backdrop: the focus goes back to the opener.
-  // A legend term (`[[g:…]]`, CAP-3) opens the glossary panel, which the modal map would keep
-  // inert under its backdrop: close the map first (runs before glossary.js's document handler).
-  dialog.addEventListener("click", (event) => {
-    if (event.target === dialog || event.target.closest?.(".glossary-cite")) dialog.close();
-  });
-  dialog.addEventListener("close", () => {
-    harnessMapOrigin?.focus();
-    harnessMapOrigin = null;
-  });
-}
-
 // ---------- audit log: the whole file, read only (story 8) ----------
 
 async function openAudit() {
@@ -9012,7 +8875,7 @@ async function boot() {
   document.getElementById("follow-live").addEventListener("click", followLive);
   document.getElementById("event-log-head").addEventListener("click", toggleJournal);
   initToolbar(document.querySelector(".top-bar")); // D3 (I-16)
-  setupHarnessMap();
+  setupHarnessMap({ bricks: () => store.bricks?.bricks ?? [], scenarios: () => store.scenarios, openBrick: openBrickFromMap });
   document.getElementById("audit-close").addEventListener("click", () =>
     document.getElementById("audit-dialog").close()
   );
