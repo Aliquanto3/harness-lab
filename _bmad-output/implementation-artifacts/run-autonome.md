@@ -135,3 +135,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 15:39 · U2 · dev · fini, 828 tests ciblés, 596 vérifications E2E · 1d536efa
 - 2026-12-31 15:39 · U2 · PR · #408 ouverte ; second avis lancé (Haiku) · 1d536efa
 - 2026-12-31 15:39 · U2 · report · à 390 px la page défile en largeur et la barre du bas est tronquée (vu aussi par U4, antérieur) : à traiter dans U15 · -
+- 2026-12-31 15:39 · U3 · dev · lancé (Sonnet), sans cadrage, empilé sur la branche de U2 · 1d536efa
