@@ -627,12 +627,19 @@ body.llm-page {
 
 /* ---------- 2. TRANSFORMATION (S9): the walk, the sentence, its views ---------- */
 
+/* U8: the two notes run on as one: the names of the steps take a second line at 1366 px, where
+   the film holds in the screen. */
+#transfo-source,
+#transfo-other:not([hidden]) {
+  display: inline;
+}
+
 .llm-transfo-top {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--spacing-2) var(--spacing-5);
+  gap: var(--spacing-1) var(--spacing-5);
   margin: var(--spacing-2) 0;
 }
 
@@ -1094,7 +1101,7 @@ s.llm-transfo-token {
 .llm-transfo-slow {
   justify-self: end;
   margin: 0;
-  padding: 2px var(--spacing-3);
+  padding: 0 var(--spacing-3);
   background: var(--color-primary-soft);
   color: var(--color-ink);
   border: var(--spacing-stroke-min) solid var(--color-primary);
@@ -1168,6 +1175,27 @@ s.llm-transfo-token {
 .llm-transfo-bars .is-lead .llm-transfo-word,
 .llm-transfo-bars .is-lead .llm-transfo-value {
   font-weight: 700;
+}
+
+/* U8: beside the text, the message shares its line with the translation, over the arcs. */
+@media (min-width: 901px) {
+  .llm-transfo-stack:has(> .llm-transfo-slow:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .llm-transfo-stack > .llm-transfo-slow {
+    grid-area: 1 / 2;
+  }
+
+  .llm-transfo-stack:has(> .llm-transfo-slow:not([hidden])) > #transfo-translation {
+    grid-area: 1 / 1;
+    margin: 0;
+  }
+
+  .llm-transfo-stack:has(> .llm-transfo-slow:not([hidden])) > .llm-transfo-phrase {
+    grid-area: 2 / 1 / auto / -1;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
