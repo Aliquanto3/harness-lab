@@ -8987,10 +8987,10 @@ async function boot() {
     // AD-16: a failed boot fetch still lets the live stream take over.
   }
   render();
-  loadModelList();
+  const models = loadModelList();
   restoreProgress(); // H2: before any write of the progress kept by the browser
   launchFromQuery(); // E1
-  openFromQuery(); // U7
+  models.then(openFromQuery); // U7: the menu opens once its list is read
 
   // Replay the whole journal: a reload rebuilds past and in-progress turns (AD-1). Once it
   // reaches the snapshot's tip, the page says so (`data-journal-replayed`, read by the E2E run).
