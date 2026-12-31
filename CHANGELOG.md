@@ -2,6 +2,57 @@
 
 ## Non publié
 
+## 2.10.0 — 2026-12-31
+
+Lot T, retours du 2026-12-30 : 11 stories et un correctif. Au Harnais, chaque brique porte la couleur de sa discipline, le prompt système et la mémoire se modifient dans le tiroir, les explications sont découpées en sections et le modèle se choisit dans un menu ; les fiches et la grille de Référence du RAG gagnent en couleur et en clarté ; l'Atelier MCP montre quel échange fournit chaque liste.
+
+### Contenu
+
+- Brique éteinte : le tiroir écrit le motif une seule fois en tête des options, avec un bouton « Activer » ; les noms d'options restent lisibles. (T1)
+- Panneau des briques : chaque brique porte toujours le contour de la couleur de sa discipline, celle de la légende ; son fond ne se teinte que si elle est allumée, et son contour s'épaissit au survol sans déplacer la ligne. (T2)
+- Tiroir d'une brique : le bandeau prend la couleur de la discipline, écrit son nom et porte l'interrupteur de la brique, synchronisé avec celui du panneau. (T2)
+- Une brique « Harnais » allumée se distingue de nouveau d'une brique éteinte : son fond redevient rose pâle, en clair et en sombre. (T2)
+- Ce rose de harness engineering s'applique aussi au schéma d'architecture, aux étapes d'Orchestration et à l'Atelier MCP. (T2)
+- Le prompt système et la mémoire globale se modifient en haut du tiroir de leur brique : plus aucune fenêtre par-dessus le panneau des briques. (T3)
+- Un texte non enregistré est gardé quand vous changez de brique, fermez le tiroir ou rechargez la page ; le tiroir et la ligne de la brique le signalent. « Réinitialiser » l'efface, son « Annuler » le rend. (T3)
+- Pendant une réponse, la saisie, le curseur et le défilement ne bougent plus. (T3)
+- « Tout effacer » et sa confirmation sont au-dessus des entrées de la mémoire. (T3)
+- Tiroir des 12 briques, en français, anglais et allemand : l'explication est découpée en sections titrées (En bref, Gain et coût, Comment ça marche, Limites), avec les points clés en gras. La partie visible tient en 150 mots ; le détail est dans des sections « Pour aller plus loin » à déplier, qui restent ouvertes quand le tiroir se met à jour. (T4)
+- L'explication vient après les réglages de la brique, mémoire et prompt système compris. (T4)
+- Atelier Harnais : « Changer de modèle… » ouvre un menu avec le logo de chaque éditeur, qui sert le modèle et sa taille, en trois groupes : sur ce poste, réseau, à configurer. Un filtre retrouve un modèle par son nom. (T5)
+- Un clic charge un modèle local aussitôt, sans bouton « Charger » ; « Arrêter » rend le modèle précédent. Un modèle cloud ouvre toujours son avertissement, et rien n'est envoyé avant l'accord. (T5)
+- Un modèle dont la clé manque ouvre la page Modèles, directement au champ de cette clé. (T5)
+- Au clavier, les flèches parcourent la liste sans rien charger et Entrée choisit. Pendant un tour ou un chargement, le menu est bloqué et dit pourquoi. (T5)
+- Atelier LLM : le modèle témoin se télécharge aussi depuis l'étape 1, sous « Découper en tokens », avec la même raison, la même taille, la progression, « Arrêter » et l'erreur qu'à l'étape 3. (T6)
+- Atelier LLM : quand la mémoire manque pour charger le modèle témoin, son téléchargement n'est plus proposé ; la page dit le refus, et le bouton revient dès que la mémoire suffit. (T6)
+- Atelier LLM : l'échec du téléchargement du modèle témoin est maintenant affiché (il se perdait pendant la progression). (T6)
+- RAG, Référence : une fiche s'ouvre sous un bandeau à la couleur de sa famille, avec ◀ ▶ (ou les flèches du clavier) pour passer à la suivante dans l'ordre de la grille, filtre compris, et sa position (« fiche 3 sur 58 »). L'adresse suit la fiche, sans entrée d'historique ; à la fermeture, le focus va au bouton de la fiche affichée. (T7)
+- Une phrase dit à quoi sert chaque élément ; « À utiliser » et « À éviter » sont côte à côte, le coût tient en trois cases (construire, mettre à jour, interroger). (T7)
+- La conformité d'une architecture est repliée : son titre compte les points élevés, l'avertissement juridique y est écrit et quitte la grille. « Pas encore mesuré » tient en une ligne. (T7)
+- RAG, Référence : la grille montre une bande par famille, avec sa couleur, son pictogramme et son nombre de fiches ; chaque carte donne le nom et la phrase qui dit à quoi l'élément sert. (T8)
+- Le filtre cherche aussi dans la phrase, et trouve une étape par son nom dans les autres onglets (« Chunking ») ; chaque bande dit combien de ses fiches il garde. (T8)
+- En français et en allemand, les étiquettes d'étape des fiches sont traduites, dans la grille et dans le bandeau. (T8)
+- Atelier MCP : dans « Ce que le harnais voit », chaque colonne suit l'étape affichée : « Pas encore demandé », puis un grand « ? » quand la demande est envoyée, puis la liste à la réponse. ◀ ▶ montrent ainsi quel échange fournit les outils, les ressources et les prompts ; la saisie d'un formulaire est gardée. (T9)
+- Atelier MCP : une colonne vide écrit pourquoi (le serveur n'annonce pas cette capacité, ou sa liste est vide), dès la réponse qui l'établit. (T9)
+- Les modèles de musique, d'image, de vidéo, de mondes et de robotique, les modèles de décision et l'agent Antigravity de Google ne sont plus proposés comme modèles de texte ; ils sont comptés parmi les non listés, y compris dans une liste déjà enregistrée. (T10)
+- Un refus « limit: 0 » (429) dit que l'offre ne donne pas accès au modèle, sans conseiller d'attendre. (T10)
+- Un modèle déclaré à la main sous un nom écarté reste utilisable, avec un avertissement. (T10)
+- Cahier de recette du lot T (`docs/recette/cahier-recette-lot-t-2026-12-30.html`) ; guide et page des modèles mis à jour : couleur des disciplines sur les briques et le bandeau du tiroir, menu des modèles, modèle Google déclaré à la main sous un nom écarté. (T11)
+
+### Technique
+
+- `detail-drawer.js` : un élément accepte `tone` (discipline) et `control` (contrôle du bandeau, focus gardé au nouveau rendu) ; scénario E2E `brick_colours`. (T2)
+- `brick-editors.js` ; `detail-drawer.js` accepte `editor`, un nœud gardé en place au nouveau rendu ; scénario E2E `brick_editors`. (T3)
+- `explanation_text` accepte des sections `{title_text, blocks, fold}` à côté des paragraphes et des listes, toujours affichés comme avant ; `**gras**` rendu par `structured-text.js`, sans HTML. La recherche du guide lit aussi les sections repliées. Scénario E2E `brick_text`. (T4)
+- `GET /api/rag_lab/sheets/component/{clé}` et `/architecture/{id}` : `when_text` et `cost_text` sont remplacés par `use_text`, `avoid_text`, `when_note_text`, `cost_build_text`, `cost_update_text`, `cost_query_text` et `cost_note_text` ; `summary_text` (90 caractères au plus) s'ajoute, aussi dans `GET /api/rag_lab/sheets`. (T7)
+- `rag_sheets.yaml` : `texts.kinds`, `family_count_text`, `family_found_text` ; `kind_label_text` de `GET /api/rag_lab/sheets` en vient ; `workshop_label_text` garde le mot des autres onglets. (T8)
+- `mcp_lab_message` porte deux champs de plus : `announced` (les capacités annoncées par la réponse à `initialize` ou à `server/discover`) et `listed` (les noms donnés par la réponse à une liste). La page les lit au lieu du JSON brut. (T9)
+- Barre du bas : le bouton « Changer de modèle… » reste entier à partir de 1280 px et, de 768 à 1279 px, n'abrège que son libellé (points de suspension, six caractères au moins, « ▾ » entier ; nom complet lu et en infobulle). Il tombait à 30 px. (T12)
+- Barre du bas : dès 1280 px, la longue phrase d'un palier de la jauge tient sur deux lignes puis s'abrège (entière en infobulle), au lieu de pousser « Réinitialiser » hors de la fenêtre ; « Premier palier atteint (60 %) » reste lisible de 1280 à 1440 px, et jusqu'à 1880 px en projection. (T12)
+- Barre du bas : « Réinitialiser » reste dans la fenêtre dès 768 px ; son symbole « ⟲ » (nom accessible et infobulle inchangés) remplace son mot sous 840 px et, comme avant T12, jusqu'à 1600 px (1700 px en projection). En plus : en projection jusqu'à 1880 px, et, seulement quand un volet est lié, jusqu'à 1800 px en mode normal et de 1880 à 2000 px en projection. (T12)
+- Barre du bas : la disposition compacte de la jauge (chiffres sous la barre, sans légende) va jusqu'à 1440 px, 1480 px quand un volet est lié, et 1880 px en projection (1700 px avant). (T12)
+- E2E : `linked_view` et `h5` vérifient le libellé du bouton et la jauge au premier palier ; `iam` dit le statut et les outils du tour quand sa vérification échoue. (T12)
+
 ## 2.9.0 — 2026-12-30
 
 Lot S, retours du 2026-12-29 : 37 stories. L'Atelier LLM calcule avec un petit modèle témoin sur le PC et montre la Transformation en six pas et un film ; le Harnais, l'Atelier RAG, l'Atelier MCP et les pages Modèles et Sécurité sont réorganisés pour un lecteur débutant ; l'installation complète se fait en une fois ; le garde-fou contre les injections ne demande plus ni compte ni jeton.
