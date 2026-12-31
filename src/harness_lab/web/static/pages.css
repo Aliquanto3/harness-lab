@@ -213,10 +213,11 @@
 
 /* D2: at 1280 px the bar overflowed: 1312 px for 1262 in projection mode (labels × 1.2,
    « Dépense » with its economy chip), 1257 px for 1230 in German, 1382 px for 1262 in German
-   projection mode. Up to 1400 px (app.css's threshold too) it tightens its gaps, its padding and
-   its buttons'; nothing is hidden, « Dépense » stays whole in every language. This rule sets
-   the gap for every width below, the 1100 px one above only adds to it. */
-@media (max-width: 1400px) {
+   projection mode. The bar tightens its gaps, its padding and its buttons' up to 1680 px (U15;
+   1400 px before): the seventh tab (U7) and the carbon (U5) together cut the button's total from
+   1401 to 1496 px. This rule sets the gap for every width below, the 1100 px one above only adds
+   to it. */
+@media (max-width: 1680px) {
   .site-nav {
     gap: var(--spacing-1);
     padding: 0 var(--spacing-2);
@@ -229,9 +230,11 @@
   .site-nav .bar-button {
     padding: 0 var(--spacing-2);
   }
+}
 
-  /* Projection mode (labels × 1.2) in German, with « Kostenloses Angebot »: the menu's face
-     keeps its symbol and its code, as under 1100 px (its accessible name and panel unchanged). */
+/* Projection mode (labels × 1.2): the menu's face keeps its symbol and its code (its accessible
+   name and panel unchanged) only where its word does not fit beside « Dépense ». */
+@media (width < 1440px) {
   :root.projection .display-menu-word {
     display: none;
   }
@@ -247,10 +250,10 @@
   }
 }
 
-/* Under 1200 px (C2: 1100 px before, « Dépense » pushed the page), the bar tightens and the
+/* Under 1280 px (C2: 1200 px; U15: the seventh tab and the carbon), the bar tightens and the
    menu's face keeps the theme's symbol and the language's code (its accessible name and its
-   panel unchanged): the five links stay whole. */
-@media (width < 1200px) {
+   panel unchanged): the links stay whole. */
+@media (width < 1280px) {
   .display-menu-word {
     display: none;
   }
@@ -693,8 +696,8 @@ span.turn-group-footprint .ico,
 
 /* C2: on the seven pages, « Dépense » shown never pushes « Affichage ▾ » out of the bar. The words
    of the tools go first (their symbols, names and tooltips stay), then the gaps; last, the
-   economy's chip is cut, whole in its tooltip, its button's name and the panel. */
-@media (width < 1200px) {
+   economy's chip is cut, whole in its tooltip, its button's name and the panel. U15: 1220 px. */
+@media (width < 1220px) {
   .glossary-word {
     display: none;
   }
@@ -704,25 +707,24 @@ span.turn-group-footprint .ico,
   }
 }
 
-@media (max-width: 1400px) {
-  :root.projection .glossary-word {
+/* U15: in projection mode the bar's texts grow back at 1280 px: the word fits
+   at 1360 px (in German, whose « Ausgaben » is hidden there, from 1280 px). */
+@media (width >= 1280px) and (width < 1360px) {
+  :root.projection:not(:lang(de)) .glossary-word {
     display: none;
   }
 
-  :root.projection .glossary-icon {
+  :root.projection:not(:lang(de)) .glossary-icon {
     display: inline;
   }
 }
 
-/* U5: up to 1760 px (1600 px before), or the cost and the carbon are cut just over 1600 px. */
-@media (width > 1400px) and (max-width: 1760px) {
+/* U5: up to 1760 px (1600 px before), or the cost and the carbon are cut just over 1600 px.
+   U15: up to 2000 px, for German with « 2 Ablehnungen » on a 1920 px projector. */
+@media (width > 1400px) and (max-width: 2000px) {
   :root.projection .site-nav {
     gap: var(--spacing-1);
     padding: 0 var(--spacing-2);
-  }
-
-  :root.projection .display-menu-word {
-    display: none;
   }
 }
 
@@ -767,14 +769,28 @@ span.turn-group-footprint .ico,
 
 /* U5: the cost and the carbon are never cut. What gives way first is « (partiel) », kept in the
    button's name, its tooltip and the panel (the carbon's « * » stays); then, in German, the button's word. */
-@media (width < 1240px) {
+@media (width < 1340px) {
   #bar-spend-partial {
     display: none;
   }
 }
 
-@media (width < 1440px) {
+@media (width < 1700px) {
   :root.projection #bar-spend-partial {
+    display: none;
+  }
+}
+
+/* U15: « 2 refus » keeps its figure; its word (« Ablehnungen » alone takes 93 px) stays in the
+   button's name and tooltip. Under 840 px, the bar has two lines (U7): nothing to hide. */
+@media (width >= 840px) and (width < 1400px) {
+  .bar-log-word {
+    display: none;
+  }
+}
+
+@media (width >= 840px) and (width < 1840px) {
+  :root.projection .bar-log-word {
     display: none;
   }
 }
@@ -786,8 +802,49 @@ span.turn-group-footprint .ico,
   }
 }
 
-/* Under 1100 px, the carbon goes under the cost, in the button's own height. */
-@media (width < 1100px) {
+/* U15: in projection mode, the tabs take the size of the bar's other labels (still above the
+   normal mode's) before any word goes; the chip, no longer readable there, goes at 1280 px. */
+@media (width >= 1280px) and (width < 1540px) {
+  :root.projection .site-nav > a:not(.site-nav-brand) {
+    font-size: var(--typography-label-font-size);
+  }
+}
+
+@media (width >= 1280px) and (width < 1320px) {
+  :root.projection .bar-spend-saved {
+    display: none;
+  }
+}
+
+/* U15: from 840 px, the bar on one line: no room for the chip, and the tabs at the labels' size
+   (German's already are). */
+@media (width >= 840px) and (width < 940px) {
+  .site-nav {
+    padding: 0 var(--spacing-1);
+  }
+
+  .bar-group {
+    gap: var(--spacing-1);
+  }
+
+  .site-nav > a:not(.site-nav-brand) {
+    font-size: var(--typography-label-font-size);
+  }
+
+  .bar-spend-saved {
+    display: none;
+  }
+}
+
+@media (width >= 1000px) and (width < 1020px) {
+  :root:lang(de) .site-nav > a:not(.site-nav-brand) {
+    font-size: var(--typography-label-font-size);
+  }
+}
+
+/* Under 1170 px (U15: 1100 px before), the carbon goes under the cost, in the button's own
+   height. */
+@media (width < 1170px) {
   .bar-spend-total {
     display: grid;
     line-height: 1.15;
