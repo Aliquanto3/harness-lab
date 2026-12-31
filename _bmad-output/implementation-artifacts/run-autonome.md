@@ -153,3 +153,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 15:59 · U13 · review · passe 2 (Sonnet) : aucun constat, 571 tests ciblés · dc389f1c
 - 2026-12-31 15:59 · U13 · CI · verte · dc389f1c
 - 2026-12-31 15:59 · U13 · fusion · PR #402 MERGED · 26e41708
+- 2026-12-31 15:59 · U2 · CI · verte avant revue ; revue lancée (Opus) · 1d536efa
