@@ -182,3 +182,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 17:09 · U6 · dev · fini, PR #411, contient U4 ; tests ciblés et E2E verts, uv et téléchargements simulés ; second avis lancé (Haiku) · e6e95cac
 - 2026-12-31 17:09 · U6 · recette · poste neuf : « Tout installer » réel, Qwen utilisable sans relancer, CodeCarbon mesure un appel local sans relancer ; « Arrêter » efface le fichier en cours (pas de reprise) ; fenêtre modale au premier lancement · -
 - 2026-12-31 17:14 · U3 · CI · finie ; revue lancée (Opus) · 5cced563
+- 2026-12-31 17:16 · U6 · second-avis · 1 medium (tests qui remplacent des fonctions internes), 3 low ; aucun défaut de sécurité trouvé ; revue dès la fin de la CI · e6e95cac
