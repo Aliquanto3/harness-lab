@@ -109,3 +109,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 14:42 · run · décision · reprise après redémarrage : 22,3 Go libres, pool 0,76 Go, quota jaune à 2 % (épuisement estimé le 2027-01-04) ; 5 développements, 7 agents au plus · 1f131250
 - 2026-12-31 14:42 · U1 · CI · verte · 8353596d
 - 2026-12-31 14:42 · U8 · CI · verte, fin de la passe 1 relancée (Opus) · c32c0982
+- 2026-12-31 14:42 · U11 · CI · rouge (3 groupes), fin de la passe 1 relancée (Opus) · fcae3886
