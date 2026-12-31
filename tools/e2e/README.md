@@ -1011,6 +1011,11 @@ d'autres (story 21) :
   (contour de 4 px) ; thème sombre, `forced-colors` (contour `Highlight`), `prefers-reduced-motion`
   (aucune lueur) ; « Masquer le parcours » gardé par « Réinitialiser », réaffiché depuis « ⋯ ».
   Captures `h1-parcours-*.jpg`.
+- `scenario_suivant` (U3) : parcours guidé fini, le bouton « Scénario suivant : {titre} » et son
+  avertissement lus en entier (390 px en allemand, projection) ; double clic, deux clics séparés
+  pendant l'envoi (une seule demande), Entrée maintenue ; bloqué pendant un tour ; focus gardé, ou
+  rendu au champ si la suite n'a pas de parcours ; bandeau « Annuler » affiché en même temps ;
+  titre long coupé ; dernier scénario du parcours. Captures `u3-*.jpg`.
 - `llm_transfo_film` (lot S, S10), après `llm_loop`, sans modèle : le pas « Le film » sur les mesures
   livrées. Le scénario tient la minuterie du film (`_FILM_TIMERS_JS`) : rien n'attend la durée
   réelle. Les 57 positions et leurs chiffres, le ralenti sur les seules couches clés, le mot ajouté,

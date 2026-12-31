@@ -4051,7 +4051,7 @@ const GUIDE_FRONT_CONDITIONS = ["prompt_filled", "compare_opened"];
 let guideDrawn = null; // the key of the line last drawn
 let guideItemsFor = null; // the scenario and language whose step list is built
 let guideTargetNode = null;
-let guideBusy = false; // « Faire cette étape » under way: a second click sends nothing
+let guideBusy = false; // « Faire cette étape » or « Scénario suivant » under way: a second click sends nothing
 let guideNavBlock = null; // why the scenario arrows are greyed outside a turn's end, else null
 let guideRefocus = null; // the scenario left by « Scénario suivant », to give the focus back
 
@@ -4264,9 +4264,17 @@ async function guideButton(event) {
   if (event.detail > 1) return;
   const button = event.currentTarget;
   if (!button.classList.contains("is-next")) return guideDo();
+  if (guideBusy) return; // the launch is under way: a second click sends nothing
+  guideBusy = true;
+  button.setAttribute("aria-busy", "true");
   guideRefocus = document.activeElement === button ? store.scenarios?.active ?? null : null;
-  await stepScenario(1);
-  if (store.composerError) guideRefocus = null; // refused: nothing was left
+  try {
+    await stepScenario(1);
+    if (store.composerError) guideRefocus = null; // refused: nothing was left
+  } finally {
+    guideBusy = false;
+    render();
+  }
 }
 
 // « Faire cette étape »: the existing intention first (send, brick, prompt, replay), its
