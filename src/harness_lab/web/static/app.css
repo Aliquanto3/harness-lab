@@ -4310,8 +4310,8 @@ p.brick-pending {
   width: auto;
   max-width: 100%;
   min-height: 24px;
-  margin: 2px var(--spacing-1) 2px 0;
-  padding: 2px var(--spacing-2);
+  margin: 0 var(--spacing-1) 0 0;
+  padding: 0 var(--spacing-2);
   overflow: hidden;
   border: var(--spacing-stroke-min) solid var(--color-primary);
   border-radius: 999px;

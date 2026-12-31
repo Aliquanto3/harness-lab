@@ -32138,6 +32138,7 @@ def s_scenario_suivant(r: Run) -> None:
     finish("bare_llm", 2)
     height = page.evaluate("() => document.getElementById('chat').getBoundingClientRect().height")
     r.check(height >= 138, "1280 x 720 : la conversation garde ses 138 px", str(height))
+    r.shot("u3-scenario-suivant-1280")
     page.set_viewport_size({"width": 1600, "height": 900})
     _switch_language(r, "de")
     finish("bare_llm", 2)
@@ -32146,27 +32147,49 @@ def s_scenario_suivant(r: Run) -> None:
     focus.click()
     time.sleep(0.5)
     fits = (
-        "() => { const b = document.getElementById('guide-do').getBoundingClientRect();"
+        "() => { const n = document.getElementById('guide-do');"
+        " const b = n.getBoundingClientRect();"
         " const g = document.getElementById('guide').getBoundingClientRect();"
-        " return b.width > 24 && b.left >= g.left && b.right <= g.right + 1"
-        " && document.documentElement.scrollWidth <= innerWidth; }"
+        " const wide = () => document.documentElement.scrollWidth;"
+        " const shown = wide(); n.style.display = 'none';"
+        " const without = wide(); n.style.display = '';"
+        " return [b.width, b.left - g.left, g.right - b.right, without - shown]; }"
     )
     text = _flat(button.inner_text())
+    box = page.evaluate(fits)
     r.check(
         text.startswith("Nächstes Szenario: ")
         and button.get_attribute("aria-label") == text
         and _flat(warning.inner_text()) == "Die Unterhaltung wird geleert."
-        and page.evaluate(fits),
-        "390 px, allemand : le bouton tient dans la ligne, sans défilement en largeur",
-        text,
+        and box[0] > 24
+        and min(box[1:]) >= -1,
+        "390 px, allemand : le bouton tient dans la ligne, sans élargir la page",
+        f"{text} {box}",
     )
     button.scroll_into_view_if_needed()
     r.shot("u3-scenario-suivant-390-de")
+    # A title longer than any shipped one: the rendered label alone is lengthened.
+    page.evaluate(
+        "() => { document.querySelector('#guide-do .guide-next-label').textContent +="
+        " ' und ein sehr langer Titel'.repeat(4); }"
+    )
+    box = page.evaluate(fits)
+    cut = button.evaluate("n => [n.scrollWidth > n.clientWidth, getComputedStyle(n).textOverflow]")
+    r.check(
+        cut == [True, "ellipsis"] and min(box[1:]) >= -1,
+        "titre long : coupé par des points de suspension, sans sortir de la ligne",
+        f"{cut} {box}",
+    )
     focus.click()
     page.set_viewport_size({"width": 1600, "height": 900})
     _toggle_projection(page, stage=True)
     time.sleep(0.5)
-    r.check(button.is_visible() and page.evaluate(fits), "projection : le bouton tient")
+    box = page.evaluate(fits)
+    r.check(
+        button.is_visible() and box[0] > 24 and min(box[1:]) >= -1,
+        "projection : le bouton tient",
+        str(box),
+    )
     r.shot("u3-scenario-suivant-projection")
     _toggle_projection(page)
     _switch_language(r, "fr")

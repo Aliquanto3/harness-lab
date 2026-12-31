@@ -4234,6 +4234,9 @@ function renderGuideButton(state) {
   button.setAttribute("aria-busy", String(guideBusy));
   label.textContent = target ? name : "";
   warning.hidden = !target;
+  // The button says where to go: the « Parcours terminé » sentence stays for a screen reader
+  // only, or the line would take the conversation under its 138 px (rule C1).
+  document.getElementById("guide-step").classList.toggle("sr-only", Boolean(target));
   if (target) button.setAttribute("aria-describedby", warning.id);
   else button.removeAttribute("aria-describedby");
   setUnavailable(button, target ? guideNavBlock : null, { after: warning });
