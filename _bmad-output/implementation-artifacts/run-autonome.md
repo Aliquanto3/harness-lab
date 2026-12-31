@@ -256,3 +256,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 20:48 · U15 · report · page Sécurité : à l'ouverture, la carte du trio repasse un instant par ses états passés (relecture du flux), antérieur, low · -
 - 2026-12-31 20:49 · U15 · review · passe 2 (Sonnet) : 1 low corrigé (« Chargement… » restait sous le message d'indisponibilité du RAG), 1090 tests, 81 vérifications E2E ; CI à attendre · 778fd1f3
 - 2026-12-31 20:49 · U15 · report · téléphone, mode focus : la conversation ne suit sans doute plus seule la réponse (lu, non joué) ; nouvel essai de « Tout installer » sans test · -
+- 2026-12-31 21:01 · U15 · e2e · tranche 12, ui_language : défaut réel, total « Dépense » coupé en français à 1401 px et à 1440 px en projection (croisement U5 et U7) ; correctif lancé (hl-w6, fix/depense-1440) · 87b31ef1
