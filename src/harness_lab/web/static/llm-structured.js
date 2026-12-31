@@ -50,7 +50,7 @@ export function createStructured(ctx) {
     const verdict = el("p", "compare-lane-status structured-verdict");
     verdict.setAttribute("role", "status");
     block.box.append(state, verdict);
-    return { ...block, state, verdict, text: "" };
+    return { ...block, state, verdict, text: "", started: false };
   };
 
   const imposed = makeGroup("structured-imposed");
@@ -99,6 +99,7 @@ export function createStructured(ctx) {
 
   function reset(block, state) {
     block.text = "";
+    block.started = false;
     block.body.textContent = "";
     block.state.textContent = state;
     block.verdict.textContent = "";
@@ -160,6 +161,8 @@ export function createStructured(ctx) {
     Object.assign(run, { id: null, asking: true, held: [], problem: false });
     store.pending.structured = "…";
     lanes.hidden = true;
+    reset(lane.free, tx("g5_writing_text")); // nothing of the former run stays, even refused
+    reset(lane.bound, tx("g5_waiting_text"));
     setStatus(tx("g5_running_text"));
     renderBusy();
     const answer = await post("/api/llm_lab/structured", {});
@@ -172,10 +175,6 @@ export function createStructured(ctx) {
       return;
     }
     run.id = store.pending.structured = answer.body.request_id;
-    for (const id of ["free", "bound"]) {
-      reset(lane[id], tx(id === "free" ? "g5_writing_text" : "g5_waiting_text"));
-      lane[id].started = false;
-    }
     lanes.hidden = false;
     held.forEach(event);
     renderBusy();

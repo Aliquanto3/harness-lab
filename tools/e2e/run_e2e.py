@@ -17518,8 +17518,9 @@ def _structured_live(r: Run) -> None:
         """() => ['structured-group-title', 'structured-title'].flatMap((name) =>
           [...document.querySelectorAll('#structured .' + name)].map((n) => {
             const s = getComputedStyle(n);
-            const body = getComputedStyle(document.body);
-            return [parseFloat(s.fontSize) > parseFloat(body.fontSize), Number(s.fontWeight) >= 700,
+            const body = getComputedStyle(document.querySelector('#structured pre'));
+            return [parseFloat(s.fontSize) > parseFloat(body.fontSize),
+              Number(s.fontWeight) >= Number(body.fontWeight) + 300,
               s.textDecorationLine, s.borderBottomWidth];
           }))"""
     )

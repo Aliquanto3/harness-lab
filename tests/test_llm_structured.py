@@ -596,6 +596,7 @@ out.push(look());
         second,
     )
     assert waiting["hidden"] is True and waiting["pending"] == "…"
+    assert waiting["free"][0] == waiting["bound"][0] == waiting["bound"][2] == ""
     assert seen["free"][0] == "deux" and seen["bound"][0] == GOOD
     assert seen["bound"][3] == "is-valid" and seen["pending"] is None
 

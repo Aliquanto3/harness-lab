@@ -2310,20 +2310,17 @@ s.llm-transfo-token {
   margin: var(--spacing-2) 0;
 }
 
+/* Shown whole (an answer is at most 160 tokens): no inner scroll while it is written. */
 .structured-pre {
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  max-height: 14rem;
-  overflow: auto;
-  font: var(--typography-number-font-weight) var(--typography-body-sm-font-size) /
-    var(--typography-number-line-height) var(--typography-number-font-family);
+  font: var(--typography-code-font-weight) var(--typography-code-font-size) /
+    var(--typography-code-line-height) var(--typography-code-font-family);
 }
 
-/* An answer is at most 160 tokens: shown whole, no inner scroll while it is written. */
 .structured-lane .structured-pre {
   min-height: 3em;
-  max-height: none;
 }
 
 .structured-lane.is-valid {
