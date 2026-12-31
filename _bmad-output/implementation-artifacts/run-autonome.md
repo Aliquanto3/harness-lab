@@ -180,3 +180,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 17:04 · U2 · report · antérieurs, low : aller sur RAG et revenir perd le bandeau « Annuler » ; à 390 px, raison et message d'état se chevauchent · -
 - 2026-12-31 17:04 · U2 · capitalisation · Proposé pour REVIEW.md : élément flottant près de la barre du bas, ne couvre ni commandes ni .d1-reason ni .top-status, à 390 px aussi · -
 - 2026-12-31 17:09 · U6 · dev · fini, PR #411, contient U4 ; tests ciblés et E2E verts, uv et téléchargements simulés ; second avis lancé (Haiku) · e6e95cac
+- 2026-12-31 17:09 · U6 · recette · poste neuf : « Tout installer » réel, Qwen utilisable sans relancer, CodeCarbon mesure un appel local sans relancer ; « Arrêter » efface le fichier en cours (pas de reprise) ; fenêtre modale au premier lancement · -
