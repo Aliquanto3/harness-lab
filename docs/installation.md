@@ -374,8 +374,8 @@ scénarios, les ateliers), voir le [guide d'utilisation](guide.md).
 ### Premier lancement long sur un poste qui a beaucoup de modèles
 
 Au démarrage, la page Modèles teste chaque fichier GGUF lu (dossier des modèles, chemins
-explicites, Ollama), chacun dans un processus à part ; ceux qu'ajoute « Ajouter d'autres
-modèles… » ne sont testés qu'au moment où vous en choisissez un. Sur un poste qui a beaucoup
+explicites, Ollama), chacun dans un processus à part ; ceux qu'ajoute « Chercher d'autres
+modèles sur ce PC » ne sont testés qu'au moment où vous en choisissez un. Sur un poste qui a beaucoup
 de modèles Ollama, comptez une dizaine de minutes (18 modèles le 2026-10-02) ; la page dit
 « n modèles testés sur N ». Les résultats sont gardés dans
 `settings.json` : les lancements suivants ne refont pas ces tests (sauf pour un fichier modifié).
