@@ -1924,6 +1924,9 @@ mcp:
     s: "{n} s"
     round_trip: "aller-retour {time}"
     at: "à {time}"
+  revision:
+    next: "Ce choix s'appliquera à la prochaine connexion."
+    next_open: "Ce choix s'appliquera à la prochaine connexion. « {button} » l'applique tout de suite."
   servers:
     legend: "Serveur"
     local: "Local"
@@ -2200,7 +2203,6 @@ mcp:
   arch:
     title: "Architecture"
     lead: "Où tourne chaque pièce, et par quel transport :"
-    enlarge: "Agrandir le schéma"
     view: "Vue de l'architecture"
     before: "Avant MCP"
     after: "Avec MCP"

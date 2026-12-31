@@ -859,9 +859,11 @@ une à une, quand elles interviennent. Sur un écran étroit, les fenêtres se s
   ferme la précédente. Un serveur injoignable est marqué « injoignable », avec la raison ; le
   glossaire, local, reste disponible. La version du protocole négociée s'écrit sous le serveur
   connecté.
-- **La révision du protocole**, repliée dans « Se connecter » : « Sans état (2026-07-28) » ou
-  « Avec présentation (avant) », pour le glossaire seulement ; « Tout ce qui a changé » donne le
-  détail du choix et la liste datée des changements de MCP.
+- **La révision du protocole**, réglée dans « Se connecter » : « Sans état (2026-07-28) » ou
+  « Avec présentation (avant) », pour le glossaire seulement. Le choix vaut pour la prochaine
+  connexion, et la page le dit ; déjà connecté, « Reconnecter », mis en avant, le montre tout de suite dans
+  « Les échanges ». Le bouton « ? » « Ce qui a changé dans le protocole » ouvre une fenêtre avec
+  le détail du choix et la liste datée des changements de MCP.
 - **La poignée de main** (révision « Avec présentation », et les services publics). Chaque message JSON-RPC tel qu'il passe sur le transport, capturé et
   non reconstitué : `initialize` et la réponse du serveur (nom, version, capacités),
   `notifications/initialized`, `tools/list`, puis `resources/list` et `prompts/list` quand le
@@ -912,8 +914,8 @@ une à une, quand elles interviennent. Sur un écran étroit, les fenêtres se s
   contexte : le résultat réinjecté (borné comme un résultat d'outil), le contenu d'une ressource,
   les messages d'un prompt, et ce que chaque appel au modèle a lu (« Lu par le modèle : N tokens,
   gabarit compris », sans prompt système).
-- **L'architecture**, repliée sous « À quoi ça sert ? » dans « Se connecter » ; « Agrandir le
-  schéma » la montre sur toute la page (Échap pour revenir). « Avec MCP » : où tourne chaque pièce, sur le poste de travail ou sur le
+- **L'architecture**, dans la fenêtre du bouton « ? » « À quoi ça sert ? » de « Se connecter »
+  (croix ou Échap pour la fermer ; l'adresse `/mcp#mcp-purpose` l'ouvre). « Avec MCP » : où tourne chaque pièce, sur le poste de travail ou sur le
   réseau, de part et d'autre de la frontière du poste, avec le transport de chaque fil ; un clic
   sur une pièce l'explique, comme dans « Les échanges ». « Avant MCP » : un schéma de principe, rien
   n'est capturé (une intégration à écrire et à maintenir par outil).

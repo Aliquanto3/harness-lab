@@ -206,7 +206,7 @@ revisions:
   short_text: >-
     MCP evolves. Before July 2026, the client and the server opened a session by introducing
     themselves. Since then, every request stands on its own.
-  all_changes_text: "Everything that changed"
+  all_changes_text: "What changed in the protocol"
   title_text: "What this workshop shows, and what MCP has changed since"
   consulted_text: "Consulted on 2026-12-19 on modelcontextprotocol.io. Current protocol version: 2026-07-28."
   new_title_text: "New in July 2026 (revision 2026-07-28)"

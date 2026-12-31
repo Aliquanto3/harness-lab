@@ -19,6 +19,7 @@ import { icon as picto, prependIcon as prependPicto } from "./icons.js"; // C6 (
 import { createStepper, explain, light, marker, reveal, svgEl, wire, wireLayer } from "./diagram.js";
 import { createPanes } from "./panes.js";
 import { onProjectionChange } from "./site-nav.js";
+import { openDialog } from "./dialog.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -78,6 +79,7 @@ const store = {
   docMode: "full", // « Documentation complète » | « Lazy loading »
   archView: "after",
   revision: "stateless", // G8: « Sans état (2026-07-28) » | « Avec poignée de main »
+  revisionAsked: "stateless", // U12: what the last connection to the glossary asked for
   restoring: false,
   announced: new Set(), // the phases and failures already said (status, alert)
   github: { status: "disconnected" }, // CAP-4: `GET /api/mcp_lab`'s `github`
@@ -1776,8 +1778,8 @@ function buildRevisionChoice() {
     setRevision,
     (value) => (value === "stateless" && isNetwork(store.selected) ? text("g8_revision.network_text") : null),
   );
-  // S32: always written, so the reason of the greyed choice too (a public server); the detail of
-  // the revision chosen (`mcp-revision-help`) is one level lower, with the list of changes.
+  // The reason of the greyed choice, written for a public server (no room lost for the glossary,
+  // S32); the detail of the revision chosen (`mcp-revision-help`) is in the window of changes.
   const scope = sentence("mcp-note", text("g8_revision.network_text"));
   scope.id = "mcp-revision-scope";
   group.setAttribute("aria-describedby", scope.id);
@@ -1786,12 +1788,24 @@ function buildRevisionChoice() {
   renderRevisionChoice();
 }
 
+// U12: the choice applies to the next connection, said while it differs from the last one asked
+// for; connected to the glossary, « Reconnecter » shows it at once in « Les échanges ».
+function renderRevisionNext() {
+  const due = store.revision !== store.revisionAsked && !isNetwork(store.selected);
+  const open = store.openServer === store.selected;
+  const next = due ? t(open ? "mcp.revision.next_open" : "mcp.revision.next", { button: t("mcp.servers.reconnect") }) : "";
+  if ($("mcp-revision-next").textContent !== next) $("mcp-revision-next").textContent = next;
+  $("mcp-connect").classList.toggle("is-due", due);
+}
+
 function renderRevisionChoice() {
+  renderRevisionNext();
   const group = $("mcp-revision-switch");
   if (!group) return;
   group.update();
   const asked = askedRevision();
   $("mcp-revision").dataset.revision = asked;
+  $("mcp-revision-scope").hidden = !isNetwork(store.selected);
   $("mcp-revision-help").textContent = text(`g8_revision.${asked}_help_text`);
 }
 
@@ -2613,6 +2627,11 @@ function newSeries(first) {
   stepper.clear();
 }
 
+// U12: the revision a connection to the glossary asked for (a public server has no choice).
+function noteRevision({ server, revision }) {
+  if (REVISIONS.includes(revision) && !isNetwork(server)) store.revisionAsked = revision;
+}
+
 function applyEnvelope(envelope) {
   // Story 9 (CAP-3, CAP-7, CAP-9): the bar's « Dépense » and « Journal », live, in O(1).
   feedBar(envelope);
@@ -2632,7 +2651,10 @@ function applyEnvelope(envelope) {
   const n = stepNumber(envelope.step_id);
   if (n === null) return null;
   const opens = envelope.kind === "mcp_lab_exchange_started" && envelope.payload.exchange === "connect" && !envelope.step_id.includes(".");
-  if (opens && n >= store.first) newSeries(n);
+  if (opens && n >= store.first) {
+    newSeries(n);
+    noteRevision(envelope.payload);
+  }
   if (n < store.first || !store.first) return null;
   keep(envelope);
   return "redraw";
@@ -2776,6 +2798,7 @@ async function refresh() {
     if (n !== null && n >= first) keep(envelope);
   }
   if (!store.envelopes.length && first) store.first = first;
+  if (body.open_server && store.envelopes[0]?.payload) noteRevision(store.envelopes[0].payload);
   if (store.model === null && store.envelopes[0]) {
     const server = store.envelopes[0].payload?.server;
     if (server && !body.open_server) store.selected = server;
@@ -2873,7 +2896,6 @@ function startPanes() {
     escape: true, // story 3 (V1.1): Echap leaves « Mode focus »
     onChange: () => {
       panes.render();
-      $("mcp-arch-enlarge").setAttribute("aria-pressed", String(panes.focused === "servers"));
       scheduleSchemas();
     },
   });
@@ -2881,7 +2903,27 @@ function startPanes() {
   panes.start();
 }
 
-// The schemas' wires, measured again: folded, they have no size.
+// U12: the two windows of « Se connecter ». The content keeps its ids and is updated by the
+// stream whether shown or not; the schemas are measured again once their window is open.
+function openHelp(button, body, title) {
+  openDialog({
+    title: text(title),
+    opener: button,
+    body: () => {
+      scheduleSchemas();
+      return $(body);
+    },
+  });
+}
+
+const openPurpose = () => openHelp($("mcp-purpose"), "mcp-purpose-body", "purpose.title_text");
+
+// A link to `/mcp#mcp-purpose` still leads to the explanation.
+function followHash() {
+  if (location.hash === "#mcp-purpose" && !$("mcp-purpose-body").closest("dialog")) openPurpose();
+}
+
+// The schemas' wires, measured again: in a closed window, they have no size.
 function scheduleSchemas() {
   layer?.schedule();
   beforeLayer?.schedule();
@@ -2940,7 +2982,7 @@ async function main() {
   try {
     view = localStorage.getItem(ARCH_KEY) || "after";
     const revision = localStorage.getItem(REVISION_KEY);
-    if (REVISIONS.includes(revision)) store.revision = revision;
+    if (REVISIONS.includes(revision)) store.revision = store.revisionAsked = revision;
   } catch {
     // No storage: « Avec MCP », and the stateless revision (G8).
   }
@@ -2959,9 +3001,11 @@ async function main() {
     setArchView(store.archView === "before" ? "after" : "before");
     $("mcp-arch-switch").querySelector('[aria-checked="true"]').focus();
   });
-  $("mcp-purpose").addEventListener("toggle", scheduleSchemas);
-  // The window's own « Mode focus »: the schema at the width of the page, Echap to come back.
-  $("mcp-arch-enlarge").addEventListener("click", () => panes.toggleFocus("servers"));
+  for (const id of ["mcp-changes", "mcp-purpose"]) prependPicto($(id), "help");
+  $("mcp-changes").addEventListener("click", () => openHelp($("mcp-changes"), "mcp-changes-body", "revisions.all_changes_text"));
+  $("mcp-purpose").addEventListener("click", openPurpose);
+  window.addEventListener("hashchange", followHash);
+  followHash();
   $("mcp-connect").addEventListener("click", connect);
   $("mcp-stop").addEventListener("click", stop);
   $("mcp-github-connect").addEventListener("click", githubConnect);
