@@ -300,9 +300,10 @@ Les économies du harnais se voient maintenant en tokens et en dollars. Détail 
 - **Mémoire de contexte locale (KV-cache)** : un modèle local garde en mémoire le début de la
   conversation déjà lu. Une ligne « *n* tokens repris sans recalcul · environ *x* s évitées »
   apparaît alors dans le compteur de l'appel.
-- **Bilan de la séance** : le bouton **Dépense** de la barre de navigation donne le coût et le carbone de la séance (« 0,02 $
-  · 0,3 g CO₂e »), puis « économisé … $ ». Il dit « surcoût du cache … $ » si le cache a coûté plus qu'il n'a
-  rapporté. En séance locale, sans coût, il dit le temps de calcul évité. Un clic ouvre le
-  « Bilan de la séance » : le tableau coût et empreinte, deux barres (sans optimisation, coût réel), le pourcentage
-  économisé, la part du cache et de la compression, et un lien « Détail par appel ». Sans
-  économie chiffrée, il dit « Aucune économie mesurée pour l'instant ».
+- **Bilan de la séance** : le bouton **Dépense** de la barre de navigation donne le coût et le
+  carbone de la séance (« 0,02 $ · 0,3 g CO₂e »), puis « économisé … $ ». Il dit « surcoût du
+  cache … $ » si le cache a coûté plus qu'il n'a rapporté. En séance locale, sans coût, il dit le
+  temps de calcul évité. Un clic ouvre le « Bilan de la séance » : le tableau coût et empreinte,
+  deux barres (sans optimisation, coût réel), le pourcentage économisé, la part du cache et de la
+  compression, et un lien « Détail par appel ». Sans économie chiffrée, il dit « Aucune économie
+  mesurée pour l'instant ».

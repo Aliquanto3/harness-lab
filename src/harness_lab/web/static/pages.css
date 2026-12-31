@@ -266,6 +266,16 @@
     height: auto;
     padding-block: var(--spacing-1);
   }
+
+  /* U5: the cost, the carbon and the chip on two lines at need. */
+  .bar-group,
+  #bar-spend-toggle {
+    flex-wrap: wrap;
+  }
+
+  .bar-group {
+    justify-content: flex-end;
+  }
 }
 
 /* ---------- Story 9 (CAP-7, CAP-9): the barre commune's two buttons and their flyouts
@@ -334,9 +344,7 @@
   gap: var(--spacing-3);
   box-sizing: border-box; /* story 17.1: its padding inside the width, or 19 px out at 360 px */
   width: min(460px, calc(100vw - 2 * var(--spacing-4)));
-  /* U5: the « Bilan », longer with its table, scrolls in itself: the workshops' pages do not. */
-  max-height: calc(100dvh - var(--spacing-hit-target-min) - 3 * var(--spacing-4));
-  overflow-y: auto;
+  overflow-y: auto; /* U5: its height is what is left under the bar (`fitPanel`, bar.js) */
   white-space: normal; /* story 1 (CAP-1): `.site-nav` keeps its links on one line, not this text */
   padding: var(--spacing-3);
   background: var(--color-surface-raised);
@@ -429,6 +437,24 @@
 
 .footprint-line {
   display: block;
+}
+
+/* A text is no element: `.ico:only-child` would take the gap for a pictogram alone. */
+.footprint-table th .ico,
+span.footprint-line .ico,
+span.turn-group-footprint .ico,
+.rag-cost-row dt .ico {
+  margin-inline-end: 0.3em;
+}
+
+#bar-spend-missing {
+  display: grid;
+  justify-items: start;
+  gap: var(--spacing-1);
+}
+
+#bar-spend-missing > p {
+  margin: 0;
 }
 
 .bar-spend-footprint {
@@ -727,9 +753,36 @@
   }
 }
 
-/* U5: « (partiel) » stays in the button's name, its tooltip and the panel. */
+/* U5: the cost and the carbon are never cut. What gives way first is « (partiel) », kept in the
+   button's name, its tooltip and the panel; then, in German, the button's word. */
 @media (width < 1200px) {
   #bar-spend-partial {
+    display: none;
+  }
+}
+
+@media (width < 1400px) {
+  :root.projection #bar-spend-partial {
+    display: none;
+  }
+}
+
+@media (width < 1500px) {
+  :root:lang(de) #bar-spend-partial,
+  :root:lang(de) #bar-spend-toggle > .bar-button-label {
+    display: none;
+  }
+}
+
+/* Under 1100 px, the carbon goes under the cost, in the button's own height. */
+@media (width < 1100px) {
+  .bar-spend-total {
+    display: grid;
+    line-height: 1.15;
+    text-align: center;
+  }
+
+  .bar-spend-dot {
     display: none;
   }
 }

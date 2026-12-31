@@ -16238,7 +16238,7 @@ def _gemini_costs(r: Run, calls: list[dict]) -> None:
         and ", soit " in title
         and "€" not in title
         and detail == title
-        and (not green or footprint["carbon"][0].endswith(" g CO₂e")),
+        and (not green or " g CO₂e" in footprint["carbon"][0]),
         "FinOps : « Dépense … $ » dans la barre commune, la phrase entière (en dollars, sans €) en "
         "infobulle et dans son panneau « Bilan de la séance » (le tableau et son carbone)",
         f"{text!r} · {title} · {footprint!r} · {spend}",
@@ -16398,7 +16398,7 @@ def _gemini_footprint(r: Run, calls: list[dict]) -> None:
     )
     text, title = _footprint_line(r)
     r.check(
-        text.startswith("Empreinte estimée : ")
+        text.startswith("Empreinte estimée :")
         and any(mark in text for mark in ("–", "≤", "<"))  # a range, or under 0,001
         and "Électricité : " in text
         and "Carbone : " in text
@@ -16452,7 +16452,7 @@ def _local_footprint(r: Run, calls: list[dict]) -> None:
             str([(c.get("impact_method"), c.get("energy_wh_min")) for c in calls]),
         )
         r.check(
-            text.startswith("Empreinte estimée : ")
+            text.startswith("Empreinte estimée :")
             and "Électricité : " in text
             and "Carbone : " in text
             and text.endswith(" g CO₂e")
@@ -26812,6 +26812,7 @@ def s_bar_footprint(r: Run) -> None:
                 if box[0] < 0 or box[1] > 0 or box[2] > 0 or box[3] > 1:
                     problems.append(f"{path} {width} × {height} : {box}")
         page.set_viewport_size({"width": 1600, "height": 1000})
+        r.goto_app()
         r.check(
             not problems,
             "U5 : sur les six pages, de 360 à 1600 px, le panneau tient dans la fenêtre et rien "
@@ -26832,12 +26833,14 @@ def s_bar_footprint(r: Run) -> None:
                 f"U5 : {lang}, nombres au format de la langue, panneau entier en projection",
                 f"{total!r} · {rows} · {out}",
             )
+            r.shot(f"u5-depense-projection-{lang}")
             page.keyboard.press("Escape")
             _toggle_projection(page)
     finally:
         page.unroute("**/api/state", fake_state)
         page.unroute("**/api/intentions/install_extra", fake_install)
         page.set_viewport_size({"width": 1600, "height": 1000})
+        r.goto_app()
         _switch_language(r, "fr")
 
 

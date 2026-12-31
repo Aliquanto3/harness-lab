@@ -317,7 +317,7 @@ function renderSpend() {
     "aria-label",
     [
       `${t("common.bar.spend.label")} ${amount.textContent}`,
-      [carbon.textContent, partial.textContent].filter(Boolean).join(" "),
+      `${carbon.textContent}${partial.textContent}`,
       saved.textContent,
     ]
       .filter(Boolean)
@@ -911,6 +911,11 @@ function closeAll(returnFocus = null) {
   returnFocus?.focus();
 }
 
+// U5: a panel longer than what is left under the bar (one line or several) scrolls in itself.
+function fitPanel(panel) {
+  panel.style.maxHeight = `${Math.max(160, innerHeight - panel.getBoundingClientRect().top - 8)}px`;
+}
+
 function openPanel(toggleId, panelId) {
   const toggle = $(toggleId);
   const panel = $(panelId);
@@ -919,6 +924,7 @@ function openPanel(toggleId, panelId) {
   closeAll();
   if (!opening) return; // it was the open one: the toggle above just closed it
   panel.hidden = false;
+  fitPanel(panel);
   toggle.setAttribute("aria-expanded", "true");
   announceFloating(toggleId); // D3: one floating panel at a time, the others close
   refresh(); // fresh figures each time a panel opens (the four pages with no live feed)
@@ -969,6 +975,9 @@ function bind() {
     if (!open) return;
     event.preventDefault();
     closeAll($(open.toggle));
+  });
+  addEventListener("resize", () => {
+    for (const { panel } of PANELS) if ($(panel) && !$(panel).hidden) fitPanel($(panel));
   });
   if ($("bar-log-toggle")) prependIcon($("bar-log-toggle"), "clock"); // C2: drawn without its word
   restoreModelCalls();

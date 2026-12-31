@@ -2748,8 +2748,8 @@ function costText(cost, label = t("main.cost.call_label")) {
   return t("main.cost.text", { label, input: `${guess}${usd(cost.cost_in_usd)}`, output: `${guess}${usd(cost.cost_out_usd)}` });
 }
 
-// GreenOps: « Empreinte estimée : 0,11 Wh · 0,046 g CO₂e » (a call), « empreinte estimée … » (a
-// turn's head), a range when EcoLogits gives one; from the footprint fields.
+// GreenOps: « 0,11 Wh · 0,046 g CO₂e » on one line, for the technical journal only (elsewhere:
+// `footprintLines`), a range when EcoLogits gives one; from the footprint fields.
 function footprintText(p, label = t("main.footprint.call_label")) {
   return `${label}${energyText(p.energy_wh_min, p.energy_wh_max)} · ${carbonText(p.gco2e_min, p.gco2e_max)}`;
 }
@@ -5819,7 +5819,7 @@ function readText(summary) {
 }
 
 // Q14: the cost row's value: dollars of a priced turn; for a cloud turn without them, what its
-// calls said (`price_unknown`, `unpriced`, as `renderImpact` reads them); « — » otherwise.
+// calls said (`price_unknown`, `unpriced`, as `drawImpact` of llm.js reads them); « — » otherwise.
 function compareCost(turn) {
   if (turn.cost) return costText(turn.cost, "");
   const ended = turn.steps.filter((s) => s.type === "call").map((s) => s.ended ?? {});
@@ -6004,7 +6004,7 @@ function callBody(turn, step) {
   // FinOps (CAP-7): the local KV-cache's own line, absent when the server sent no `timings`.
   const kv = kvCacheNode(ended);
   if (kv) nodes.push(kv);
-  // GreenOps: its footprint (cloud: EcoLogits, local: CodeCarbon), or « indisponible ».
+  // GreenOps: its footprint (cloud: EcoLogits, local: CodeCarbon), or « non mesurée ».
   const footprint = footprintNode(ended);
   if (footprint) nodes.push(footprint);
   if (ended && ended.stop_reason !== "stop") {
