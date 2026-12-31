@@ -280,3 +280,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 23:21 · VERSION · pr · #420, version 2.11.0 sur main 54c4f54a ; CI et derniers E2E en cours ; tag et release après accord d'Anaël · e0ade3ab
 - 2026-12-31 23:38 · VERSION · CI · verte · e0ade3ab
 - 2026-12-31 23:39 · VERSION · fusion · PR #420 MERGED · 823da3e8
+- 2026-12-31 23:39 · VERSION · e2e · tranches 4 et 5 vertes (527 vérifications) ; c1_tous_scenarios vert 2 fois sur 2 : instable (bulle au survol en retard après agrandissement), antérieur, low · e0ade3ab
