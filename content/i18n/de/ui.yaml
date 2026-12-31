@@ -1873,6 +1873,9 @@ mcp:
     s: "{n} s"
     round_trip: "Hin und zurück {time}"
     at: "bei {time}"
+  revision:
+    next: "Diese Wahl gilt ab der nächsten Verbindung."
+    reconnect: "Neu verbinden"
   servers:
     legend: "Server"
     local: "Lokal"
@@ -2147,7 +2150,6 @@ mcp:
   arch:
     title: "Architektur"
     lead: "Wo jedes Teil läuft, über welchen Transport:"
-    enlarge: "Schema vergrößern"
     view: "Ansicht der Architektur"
     before: "Vor MCP"
     after: "Mit MCP"
