@@ -24,3 +24,24 @@ Story : section U10 de `SPEC.md`.
 ## Vérification
 
 - E2E `llm_screen` (U10 : accolade, tableaux de lecture et de raisonnement, en, de, deux thèmes, projection, 390 px, 1366 × 768), `llm_live`, `llm_loop`, `llm_structured`.
+
+## Revue
+
+### Passe 1 (2026-12-31, SHA revu 6a95184d, CI verte)
+
+Décision de l'orchestrateur : aucune mesure connue ne disparaît par rapport à avant.
+
+- Important, medium, second avis 1 : Lecture, un appel arrêté ou en erreur n'affichait plus son coût. Corrigé : tableau gardé, titre « Réponse interrompue » ou « Réponse en erreur ».
+- Important, medium, second avis 2 : les débits partaient avec le tableau. Corrigé par le même changement ; `footprintBlock` ne change pas, donc Sortie, Génération et « Imposer le format » non plus.
+- Important, medium, second avis 3 : Raisonnement, une réponse en erreur ou arrêtée faisait disparaître les chiffres de l'autre. Corrigé : le tableau attend les deux fins, quel que soit leur état ; une réponse qui n'a pas eu lieu est « non mesuré » partout, jamais « 0 s ».
+- Rejeté, low, second avis 4 : « non mesuré » à la place de « non communiqué par ce moteur ». C'est la règle de U5 et la décision ci-dessus.
+- Nit, low, second avis 5 : le test recopiait `MEASURED_STATUSES` et remplaçait `iconEl`. Corrigé : vrai module, constante retirée ; coût d'un appel cloud arrêté et coupé testé sur les vrais événements de la session.
+- Nit, low, second avis 6 : seule la phrase de l'accolade est avant la liste ; la note du moteur est après, dans le même ordre à l'écran et au lecteur d'écran. Fiche précisée.
+- Nit, low, second avis 7 : mots coupés en allemand, 390 px, projection. Corrigé pour les tableaux de Lecture, Raisonnement, Génération et « Imposer le format » : sous 600 px, le nom de la ligne passe au-dessus des valeurs comparées.
+- Nit, low, reste de U8 : 6e nombre du tableau du vecteur coupé en projection. Corrigé : le nom de la ligne passe à la ligne, les nombres restent entiers.
+- Nit, low, relecteur : au Raisonnement, une demande refusée retirait le tableau des réponses encore affichées. Corrigé : il revient.
+- Nit, low, relecteur : le guide disait les blocs côte à côte sur un écran large. Corrigé.
+- Pre-existing, low, relecteur : si le moteur lève une exception inattendue pendant l'appel (hors refus du fournisseur ou du serveur), `llm_generation_ended` ne reprend ni coût ni empreinte (`_run_lab`), alors que « Dépense » les compte. Déduit du code, non corrigé.
+- Vérifiés sans défaut : accolade sur les trois étapes d'un même appel seulement, absente sans mesure du moteur ; durée dite une fois dans les blocs ; total de « Prêt » égal à la durée du chargement ; tableau d'un ancien essai retiré au clic ; mêmes clés en fr, en et de.
+- Complexité : 0 constat.
+- Non vérifié : empreinte mesurée par le vrai CodeCarbon et coût d'un vrai fournisseur arrêté en route.
