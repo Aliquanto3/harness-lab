@@ -126,3 +126,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 15:18 · U8 · review · passe 1 (Opus) finie : 1 medium et 2 low corrigés, 132 vérifications E2E, 0 échec ; correctif couvert par l'E2E et rejoué par un second relecteur, pas de passe 2 · c32c0982
 - 2026-12-31 15:18 · U8 · CI · verte · c32c0982
 - 2026-12-31 15:18 · U8 · fusion · PR #401 MERGED · a894f541
+- 2026-12-31 15:18 · U8 · report · antérieur : en allemand et en projection, 6e valeur du tableau du vecteur coupée à 1600 et 1366 px (défile) ; à traiter dans U15 · -
