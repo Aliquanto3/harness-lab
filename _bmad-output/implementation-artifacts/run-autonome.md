@@ -56,3 +56,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 12:42 · U12 · dev · lancé (Sonnet), sans cadrage · cc66c4d1
 - 2026-12-31 12:42 · U8 · dev · lancé (Opus), sans cadrage · cc66c4d1
 - 2026-12-31 12:43 · U5 · décision · eau affichée pour le cloud (EcoLogits, usage seul), « non mesuré » en local · cc66c4d1
+- 2026-12-31 12:43 · U6 · dev · fiche écrite, relecture lancée (Opus) avant le code · cc66c4d1
