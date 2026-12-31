@@ -17,6 +17,7 @@ from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
+from time import monotonic
 from typing import Any, Literal
 
 from harness_lab import config, extras
@@ -41,6 +42,7 @@ class SetupRun:
     waiting: dict[str, str]
     names: dict[str, str]  # the models' names, by key
     index: int = 1  # 1-based: the extra being installed
+    extra_since: float = field(default_factory=lambda: monotonic())  # when that extra began
     batch: download_batch.Batch | None = None  # the models' phase, once it starts
     running: bool = True
     stopping: bool = False
@@ -331,7 +333,7 @@ class SetupQueue:
 
     def _setup_position(self, run: SetupRun) -> dict[str, Any] | None:
         with self._lock:
-            at = run.progress()
+            at, since = run.progress(), run.extra_since
         if at is None:
             return None
         extra = at["phase"] == "extra"
@@ -348,6 +350,8 @@ class SetupQueue:
                 else "setup.stop_model"
             ),
             "stop_note_text": None if extra else self._t("setup.stop_model_note"),
+            # `uv` tells no percentage: the page counts the time from here (a model has its own).
+            "elapsed_s": int(monotonic() - since) if extra else None,
         }
 
     def _setup_report(self, run: SetupRun, found: Inventory) -> dict[str, Any]:
@@ -484,6 +488,7 @@ class SetupQueue:
                 return False
             with self._lock:
                 run.index = run.extras.index(extra) + 1
+                run.extra_since = monotonic()
                 self._downloading_target = f"extra:{extra}"
                 self.reason_text = Message(
                     "setup.position_extra",

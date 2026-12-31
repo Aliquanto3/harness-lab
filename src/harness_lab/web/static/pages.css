@@ -2912,6 +2912,22 @@ body.stage-mode .right .pane-hide {
   display: none;
 }
 
+/* U15: under 840 px the shared bar takes two to four lines, and it lay over the panel's head and
+   its « Fermer »: the panel goes over the bar instead, whatever the bar's height. */
+@media (width < 840px) {
+  .glossary-panel {
+    box-sizing: border-box;
+    top: var(--spacing-3);
+    z-index: 41; /* the bar is 40, the drawer 42 */
+  }
+
+  /* « Annuler » stays reachable for its ten seconds, over the panel, as over the drawer. The bar's
+     menus need no such rule: opening one closes the glossary (floating.js). */
+  body:has(> .glossary-panel:not([hidden])) > .d2-undo {
+    z-index: 44;
+  }
+}
+
 .glossary-head {
   display: flex;
   align-items: center;

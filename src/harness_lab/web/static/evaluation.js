@@ -84,10 +84,6 @@ async function start() {
   draw();
   await readCases();
   await poll();
-  // Back on the page during a run: its end is followed as if it had been launched from here.
-  view.launched = runningId();
-  if (view.launched || resultOf(view.caseId)) view.step = 2;
-  draw();
   const back = () => document.visibilityState === "visible" && poll();
   document.addEventListener("visibilitychange", back);
   window.addEventListener("focus", back);
@@ -128,7 +124,10 @@ async function poll() {
 
 /** The runs not known yet, or changed: the one under way only when its case or try moved. */
 async function applyState(state) {
+  const first = !view.state; // the first one read, late when the server did not answer at once
   view.state = state;
+  // Back on the page during a run: its end is followed as if it had been launched from here.
+  if (first) view.launched ??= runningId();
   const current = state.current;
   const key = current ? `${current.run_id}|${current.index}|${current.trial}` : null;
   const moved = key !== view.progressKey;
@@ -144,6 +143,7 @@ async function applyState(state) {
     if (answer.ok) view.runs.set(wanted[at].run_id, answer.body);
     else if (answer.status !== 404) view.noAnswer = true;
   });
+  if (first && view.step === 1 && (view.launched || resultOf(view.caseId))) view.step = 2;
   const launched = view.runs.get(view.launched);
   if (launched && launched.status !== "running") ended(launched);
 }

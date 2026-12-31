@@ -474,7 +474,10 @@ def test_offline_server_is_unavailable_others_work_and_rechecking_retries(loop, 
 
 class ReopenedStream(McpWeb):
     """The event stream the SDK opens by itself (GET) is refused only once a tool is called,
-    and the call answered only once the SDK has opened it again."""
+    and the call answered only once the SDK has opened it again. A wait that outlasts
+    `WAIT_S` raises: the test fails instead of hanging."""
+
+    WAIT_S = 20.0
 
     def requests(self, http_method: str, body: bytes = b"") -> int:
         return sum(r.method == http_method and body in r.content for r in list(self.sent))
@@ -482,12 +485,17 @@ class ReopenedStream(McpWeb):
     async def __call__(self, request: httpx2.Request) -> httpx2.Response:
         response = await super().__call__(request)
         if request.method == "GET":
-            while not self.requests("POST", b"tools/call"):
-                await asyncio.sleep(0.01)
+            await self.until(lambda: self.requests("POST", b"tools/call"), "tools/call")
         elif b"tools/call" in request.content:
-            while self.requests("GET") < 2:
-                await asyncio.sleep(0.01)
+            await self.until(lambda: self.requests("GET") >= 2, "a second GET")
         return response
+
+    async def until(self, met, what: str) -> None:
+        deadline = time.monotonic() + self.WAIT_S
+        while not met():
+            if time.monotonic() > deadline:
+                raise TimeoutError(f"{what} never came in {self.WAIT_S} s")
+            await asyncio.sleep(0.01)
 
 
 def test_event_stream_opened_again_during_a_call_is_not_the_calls_request(loop, web):
@@ -513,6 +521,14 @@ def test_event_stream_opened_again_during_a_call_is_not_the_calls_request(loop, 
     refusals = {(e.payload["status"], e.turn_id) for e in since(mark, "outbound_response")}
     assert refusals == {(405, None)}
     session.close()
+
+
+def test_the_reopened_stream_gives_up_instead_of_hanging():
+    stream = ReopenedStream(MSLEARN_TOOLS)
+    stream.WAIT_S = 0.05
+    request = httpx2.Request("GET", "https://learn.microsoft.com/api/mcp")
+    with pytest.raises(TimeoutError, match=r"^tools/call never came in 0\.05 s$"):
+        asyncio.run(stream(request))
 
 
 def test_a_resumed_answer_keeps_the_scope_of_its_call(loop):
