@@ -132,3 +132,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 15:26 · U4 · recette · fournisseur absent de la barre (survol seulement) ; modèles cloud sans clé gardés au menu avec leur raison · -
 - 2026-12-31 15:26 · U5 · dev · lancé (Opus), sans cadrage, empilé sur la branche de U4 · c7323c64
 - 2026-12-31 15:30 · U4 · second-avis · 2 medium (largeur minimale du bouton étendue à tous les états, seuil E2E relevé), 5 low ; revue dès la fin de la CI · c7323c64
+- 2026-12-31 15:39 · U2 · dev · fini, 828 tests ciblés, 596 vérifications E2E · 1d536efa

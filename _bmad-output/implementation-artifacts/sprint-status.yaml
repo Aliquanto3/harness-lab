@@ -1,9 +1,9 @@
 # Statuts du run autonome du lot U (spec-harness-lab-retours-2026-12-31), dérivés du journal de run-autonome.md.
 # Lot T, terminé : sprint-status-lot-t-2026-12-30.yaml. Run J à Q, en pause : sprint-status-j-q-2026-12-20.yaml.
-last_updated: 2026-12-31 15:30
+last_updated: 2026-12-31 15:39
 development_status:
   u1-glossaire: done
-  u2-harnais-petits-defauts: in-progress
+  u2-harnais-petits-defauts: review
   u3-scenario-suivant: backlog
   u4-choix-du-modele: review
   u5-depense-et-empreinte: in-progress
