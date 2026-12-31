@@ -86,7 +86,8 @@ jobs:
 
   # PR sans code : les seuls tests qui lisent le README, CONTRIBUTING, docs/ ou `_bmad-output/`, sous
   # Linux. Liste relevée le 2026-12-31 en notant les fichiers ouverts par chaque test ; un nouveau test
-  # qui lit un de ces documents s'ajoute ici. Un test renommé fait échouer le job (introuvable).
+  # qui lit un de ces documents, même par une constante de tools/, s'ajoute ici. Un test renommé fait
+  # échouer le job (introuvable).
   # Aucun test ne lit REVIEW.md, CLAUDE.md ni AGENTS.md.
   # docs/guide.md reste du code : l'application y cherche (guide_search).
   sans-code:
@@ -112,6 +113,8 @@ jobs:
           tests/test_web_tokens.py
           tests/test_agent_cases_provided.py::test_provenance_recipe_case_and_the_seven_others
           tests/test_b5b_install_command.py::test_the_sizes_are_those_of_the_installation_guide
+          tests/test_injection_guard_bench.py::test_the_committed_report_is_the_one_of_the_recorded_results
+          tests/test_injection_guard_bench.py::test_the_handwritten_part_of_the_report_does_not_state_the_verdict
           tests/test_installers.py::test_installer_reuses_readme_qwen_url
           tests/test_installers.py::test_optional_model_url_is_the_same_everywhere
           tests/test_installers.py::test_qwen_revision_is_pinned
@@ -124,5 +127,6 @@ jobs:
           tests/test_rag_sheets.py::test_the_sources_of_the_story_19b_sheets_are_those_of_the_literature
           tests/test_security_page.py::test_security_texts_state_the_true_limits
           tests/test_text_accuracy.py::test_the_explanation_is_a_sentence_three_points_a_try_and_a_doc_link
+          tests/test_v12s21_visual_search_bench.py::test_committed_report_is_the_replay_of_the_latest_results
           tests/test_v12s2_system_one_bench.py::test_committed_report_is_the_template_until_measured
           tests/test_v2s6_decision_bench.py::test_every_row_of_the_candidates_doc_has_a_candidate
