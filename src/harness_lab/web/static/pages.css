@@ -256,6 +256,17 @@
   }
 }
 
+/* U7: seven tabs. Between 640 and 840 px, the bar takes two lines rather than cover its own
+   buttons; from 840 px it holds on one line. */
+@media (width >= 640px) and (width < 840px) {
+  .site-nav {
+    flex-wrap: wrap;
+    row-gap: var(--spacing-1);
+    height: auto;
+    padding-block: var(--spacing-1);
+  }
+}
+
 /* Story 17.1: under 640 px (360 px phone), the links, « Dépense », « Journal » and the menu
    wrap onto several lines instead of pushing the page sideways (the flyouts stay anchored to
    the bar's right edge, inside the window). */

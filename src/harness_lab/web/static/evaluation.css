@@ -99,6 +99,7 @@
 .ev-table td.is-differs { outline: 2px dashed var(--color-warning-line); outline-offset: -3px; background: var(--color-warning-soft); }
 .ev-tag { display: table; margin-bottom: var(--spacing-1); font: var(--typography-label-font-weight) var(--typography-label-font-size) / 1.4 var(--typography-label-font-family); }
 .ev-fault { display: block; margin-top: var(--spacing-1); color: var(--color-state-error); font-weight: 700; font-size: var(--typography-body-sm-font-size); }
+:is(.ev-tag, .ev-fault) svg { margin-right: var(--spacing-1); }
 .ev-cost { display: grid; gap: var(--spacing-2); overflow-x: auto; }
 .ev-fold summary { width: fit-content; min-height: var(--spacing-hit-target-min); align-content: center; cursor: pointer; }
 .ev-fold p { margin-bottom: var(--spacing-1); }

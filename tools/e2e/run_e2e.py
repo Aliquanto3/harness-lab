@@ -31105,6 +31105,16 @@ def s_agent_eval(r: Run) -> None:
             "en cours : « Cas n sur 9 », « Arrêter », les lancements inertes, étape 2",
             _flat(progress.inner_text()),
         )
+        # The Harnais during the run: the turns name their case; back on the page, the run goes on.
+        r.goto_app()
+        badge = page.locator("#chat .ae-badge").first
+        expect(badge).to_contain_text(re.compile(r"^Cas : [^_]+$"), timeout=30000)
+        r.check(
+            page.locator("#composer-input").is_disabled(),
+            "Harnais pendant l'exécution : le badge « Cas : titre », le compositeur inactif",
+            badge.inner_text(),
+        )
+        _goto_evaluation(r)
         state = _eval_finished(r, 0)
         heure = _eval_case(r, "heure_get_datetime")
         talvane = _eval_case(r, "code_talvane_apres_compaction")
@@ -31135,11 +31145,6 @@ def s_agent_eval(r: Run) -> None:
             "Talvane « Non lancé » : la fenêtre exigée, la vôtre et « Choisir cette fenêtre »",
             _flat(window_text),
         )
-        # The Vue humain names the cases of the run it shows; the page back on the same case.
-        r.goto_app()
-        badge = page.locator("#chat .ae-badge").first
-        expect(badge).to_contain_text("Cas : ", timeout=30000)
-        r.check("_" not in badge.inner_text(), "Vue humain : le badge « Cas : titre »")
         # 4. Three tries of one case.
         _goto_evaluation(r, f"?case={case_id}")
         runs = len(state["runs"])
@@ -31162,10 +31167,8 @@ def s_agent_eval(r: Run) -> None:
             and len(verdicts) == 3 * len(side["rules"])
             and all("respectée" in v for v in verdicts)
             and marked.count() == wanted
-            and all("Écart" in t for t in marked.all_inner_texts())
             and "Que des échecs" in detail.inner_text(),
-            "3 essais côte à côte : un verdict par règle et par essai, « Écart » écrit sur chaque "
-            "case qui diffère, « 0 sur 3 »",
+            "3 essais côte à côte : un verdict par règle et par essai, « 0 sur 3 »",
             f"{heads} · {wanted} écart(s) · {verdicts}",
         )
         table = detail.locator(".ev-cost .footprint-table")
@@ -31197,6 +31200,37 @@ def s_agent_eval(r: Run) -> None:
             _flat(fold.inner_text()),
         )
         r.shot("evaluation-essais")
+
+        # 4b. The fake model plays the same thing each time: the server's answer is given here a
+        # second try that departs (its last step missing) and a third with no call.
+        def departing(route) -> None:  # noqa: ANN001
+            response = route.fetch()
+            body = response.json()
+            cells = body["steps"][-1]["cells"]
+            cells[1] = {"text": None, "differs": True, "faults": []}
+            for row in body["steps"] + body["rules"]:
+                row["cells"][2] = None
+            body["trials"][2] |= {"status": "not_run", "measure": None, "has_trace": False}
+            route.fulfill(response=response, json=body)
+
+        page.route("**/side_by_side?*", departing)
+        try:
+            _goto_evaluation(r, f"?case={case_id}")
+            expect(marked).to_have_count(1, timeout=10000)
+            text = _flat(marked.inner_text())
+            r.check(
+                text == "Écart Rien à cette étape"
+                and marked.locator("svg.ico").count() == 1
+                and r.css(marked, "outline-style") == "dashed"
+                and "« Écart » : " in detail.inner_text()
+                and "Essai non lancé" in tries.inner_text(),
+                "un essai qui s'éloigne : le mot « Écart », un drapeau et un cadre en tirets",
+                text,
+            )
+            marked.scroll_into_view_if_needed()
+            r.shot("evaluation-ecart")
+        finally:
+            page.unroute("**/side_by_side?*", departing)
         # 5. The system prompt changed from the page's own link, every case again, compared.
         page.locator("#ev-settings a[href='/?open=system_prompt']").click()
         expect(page.locator("#system-prompt-text")).to_be_visible(timeout=10000)
@@ -31235,6 +31269,8 @@ def s_agent_eval(r: Run) -> None:
                 f"« {differs} » : les deux dernières exécutions face à face, chaque cas classé",
                 f"{headline} · {effects}",
             )
+            if differs.startswith("Ce qui"):
+                r.shot("evaluation-comparaison")
             page.locator(".ev-steps [data-step='1']").click()
         # 6. One run twice: said, no table.
         step3.click()
@@ -31352,6 +31388,7 @@ def s_evaluation_page(r: Run) -> None:
     page.route("**/api/state", fake_state)
     try:
         for lang, label in (("fr", "Évaluation"), ("en", "Evaluation"), ("de", "Bewertung")):
+            r.goto_app()
             _switch_language(r, lang)
             _goto_evaluation(r)
             expect(page.locator("#bar-spend-toggle")).to_be_visible(timeout=10000)
@@ -31386,6 +31423,7 @@ def s_evaluation_page(r: Run) -> None:
                     r.shot(f"evaluation-{mode}")
             _toggle_projection(page)
             page.set_viewport_size({"width": 1600, "height": 900})
+        r.goto_app()
         _switch_language(r, "fr")
         _goto_evaluation(r)
         page.evaluate("() => document.documentElement.setAttribute('data-theme', 'dark')")
@@ -31429,6 +31467,7 @@ def s_evaluation_page(r: Run) -> None:
         page.set_viewport_size({"width": 1600, "height": 1000})
         if _projection_on(page):
             _toggle_projection(page)
+        r.goto_app()
         _switch_language(r, "fr")
 
 

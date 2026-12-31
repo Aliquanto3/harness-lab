@@ -58,11 +58,12 @@ export function timeText(iso) {
 
 export const promptText = (isDefault) => te(isDefault ? "settings.prompt_default" : "settings.prompt_custom");
 
-/** « arrêté » → « Arrêté. »: a reason shown as a sentence. */
+/** « arrêté » → « Arrêté. »: a reason shown as a sentence; a tool's name (`read_file`) as is. */
 export function sentence(text) {
   const trimmed = String(text ?? "").trim();
   if (!trimmed) return "";
-  const capital = trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+  const named = /^\w*_/.test(trimmed);
+  const capital = named ? trimmed : trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
   return /[.!?…]$/.test(capital) ? capital : `${capital}.`;
 }
 

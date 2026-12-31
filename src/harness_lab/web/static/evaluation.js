@@ -82,7 +82,9 @@ async function start() {
   draw();
   await readCases();
   await poll();
-  if (view.step === 1 && resultOf(view.caseId)) view.step = 2;
+  // Back on the page during a run: its end is followed as if it had been launched from here.
+  view.launched = runningId();
+  if (view.launched || resultOf(view.caseId)) view.step = 2;
   draw();
   const back = () => document.visibilityState === "visible" && poll();
   document.addEventListener("visibilitychange", back);
