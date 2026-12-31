@@ -89,3 +89,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 13:17 · U11 · recette · avec un vrai modèle local, regarder les deux réponses s'écrire puis « Arrêter » pendant chacune · -
 - 2026-12-31 13:17 · U11 · report · coût et empreinte de ces deux appels non mesurés : à prendre dans U9 (tableau de U5) · -
 - 2026-12-31 13:20 · U11 · second-avis · 0 medium, 2 low (écran bloqué « en cours » si une exception empêche l'événement de fin ; cause brute du serveur local affichée) ; revue dès la fin de la CI · 9ebdc73a
+- 2026-12-31 13:22 · U8 · CI · verte avant revue · 7a0b2f32
