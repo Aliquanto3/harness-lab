@@ -31152,7 +31152,7 @@ def s_scenario_suivant(r: Run) -> None:
     def finish(scenario: str, last: int) -> None:
         # Launching the scenario already active announces no tour: another one first.
         if active() == scenario:
-            r.launch("short_memory")
+            r.launch("system_prompt")  # in the full programme and in « Découverte »
         seq = r.ev.mark()
         r.launch(scenario)
         _guide_wait(r, seq, 0)
@@ -31186,6 +31186,7 @@ def s_scenario_suivant(r: Run) -> None:
     r.launch("reasoning")
     _guide_wait(r, seq, 0)
     r.send("Bonjour [raisonne]")
+    r.send("Encore bonjour")  # « Comparer deux tours » needs two
     seq = r.ev.mark()
     r.api("POST", "/api/intentions/guide_mark", {"step": 3, "done": True})
     _guide_wait(r, seq, 4)
@@ -31254,9 +31255,16 @@ def s_scenario_suivant(r: Run) -> None:
     r.check(active() == "system_prompt", "clic : le scénario nommé est lancé", str(active()))
 
     # 6. Long title cut: 390 px in German, then projection.
+    page.set_viewport_size({"width": 1280, "height": 720})
     finish("bare_llm", 2)
+    height = page.evaluate("() => document.getElementById('chat').getBoundingClientRect().height")
+    r.check(height >= 138, "1280 x 720 : la conversation garde ses 138 px", str(height))
+    page.set_viewport_size({"width": 1600, "height": 900})
     _switch_language(r, "de")
+    finish("bare_llm", 2)
     page.set_viewport_size({"width": 390, "height": 844})
+    focus = page.locator('.pane[data-pane="human"] [data-action="focus"]')
+    focus.click()
     time.sleep(0.5)
     fits = (
         "() => { const b = document.getElementById('guide-do').getBoundingClientRect();"
@@ -31275,6 +31283,7 @@ def s_scenario_suivant(r: Run) -> None:
     )
     button.scroll_into_view_if_needed()
     r.shot("u3-scenario-suivant-390-de")
+    focus.click()
     page.set_viewport_size({"width": 1600, "height": 900})
     _toggle_projection(page, stage=True)
     time.sleep(0.5)
