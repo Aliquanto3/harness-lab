@@ -833,11 +833,17 @@ async function saveKey() {
 
 // ---------- the stream (relayed by the page) ----------
 
+// The place in the queue running: « Tout télécharger »'s, or « Tout installer »'s (U6).
+const placeOf = (session) => {
+  const at = session?.download_batch ?? session?.setup;
+  return at ? `${at.phase ?? ""}${at.index}` : undefined;
+};
+
 document.addEventListener("models-stream", (event) => {
   const { kind, payload, live } = event.detail;
   if (kind === "session_state") {
     const before = view.session?.state;
-    const position = view.session?.download_batch?.index;
+    const position = placeOf(view.session);
     view.session = payload;
     // The download ended (here or elsewhere, tab open or not): no card is « in flight » now.
     if (before === "download" && payload.state !== "download" && !view.launching) view.activeKey = null;
@@ -845,7 +851,7 @@ document.addEventListener("models-stream", (event) => {
     updateProgress(true);
     // A download started or ended, here or elsewhere (the RAG workshop): the list is read again.
     // S20: « Tout télécharger » going to its next model too.
-    if (live && view.open && ((payload.state === "download") !== (before === "download") || payload.download_batch?.index !== position)) refresh();
+    if (live && view.open && ((payload.state === "download") !== (before === "download") || placeOf(payload) !== position)) refresh();
     // J6: an index build ended: the active embedding's card is « Actif » without the button now.
     if (live && view.open && before === "index_build" && payload.state !== "index_build") {
       refresh();
@@ -863,7 +869,7 @@ document.addEventListener("models-stream", (event) => {
   // runs (the failure and the stop are written before the session goes back to `idle`).
   // S20: during « Tout télécharger », a failure is said by the queue's outcome (`batch`), so that
   // it cannot land on the next model's card.
-  if (!live || !view.activeKey || !busy() || view.session?.download_batch) return;
+  if (!live || !view.activeKey || !busy() || view.session?.download_batch || view.session?.setup) return;
   if (kind === "harness_error") {
     // The cause may name a folder or an address: it stays in the event log (decision 10).
     const text = [payload.message_text, t(`${T}.cards.failed_detail`)].filter(Boolean).join(" ");

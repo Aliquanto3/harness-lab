@@ -63,6 +63,17 @@ read_timeout_s = 300
 # (« qwen3-4b » reconnaît « Qwen3 4B Instruct » comme « qwen3:4b »). Vide : aucun modèle marqué.
 starter = "qwen3-4b"
 
+[setup.chat_model]
+# « Tout installer » (page Modèles) : le modèle de conversation posé quand aucun n'est utilisable.
+# Mêmes révision, taille et sha256 que install.ps1 et install.sh (tests/test_setup.py le vérifie).
+id = "qwen3.5-2b-q4_k_m"
+label_text = "Qwen3.5-2B (GGUF Q4_K_M, unsloth)"
+license = "Apache-2.0"
+load_path = "Qwen3.5-2B-Q4_K_M.gguf"
+files = [
+    { url = "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf", path = "Qwen3.5-2B-Q4_K_M.gguf", size = 1280835840, sha256 = "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223" },
+]
+
 [context]
 # Fenêtre de contexte, en tokens (AD-9) : 4 096 par défaut, la taille pour laquelle les
 # scénarios sont conçus. Elle se règle aussi dans l'interface (« Fenêtre ▾ » de la barre haute :

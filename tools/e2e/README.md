@@ -998,6 +998,12 @@ d'autres (story 21) :
   par une règle, sans modèle » et son estimation ; « Ajouter » : pages recompilées puis
   vérification, 0 token ; « Recompiler » puis « Rétablir » ; Effacement (`wiki_pages` mesuré,
   « effacé » après la recompilation) ; en puis de ; capture `89-atelier-rag-wiki.jpg`.
+- `setup_screen` (lot U, U6), premier de la liste, avant tout choix de modèle : « Tout installer » au
+  premier lancement, dans la fenêtre commune (focus gardé dedans) ; « Plus tard », bouton de la page, clavier et Échap ;
+  progression, page rechargée (ligne à côté du bouton), bilan avec échecs, « Réessayer », « Arrêter » pendant un composant ;
+  390 px, sombre, projection. `setup_languages`, après `diagnostic` (la langue ne change qu'au repos) :
+  la même fenêtre en anglais et en allemand. `uv` et les téléchargements échouent, simulés : rien n'est
+  installé. Les autres scénarios ferment cette fenêtre par l'API au départ. Captures `u6-*.jpg`.
 - `barre_du_bas` (lot C, C2) : barre du bas avec le scénario le plus long, en fr et de, normal et
   projection ; à 1440 × 900 et 1280 × 720 sur une ligne, à 1152 et 1024 px sur deux lignes au plus ;
   scénario (15 caractères au moins), « Évaluer l'agent », bouton du modèle (« Réseau » en toutes

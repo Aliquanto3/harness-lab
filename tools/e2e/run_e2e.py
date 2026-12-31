@@ -37013,9 +37013,241 @@ def _om_batch_and_key(r: Run) -> None:
         page.unroute("**/api/other_models")
 
 
+def _setup_fits(r: Run, what: str) -> None:
+    """Nothing of « Tout installer » runs out of its box, nor the page out of the window."""
+    wide = r.page.evaluate(
+        "() => { const box = document.querySelector('.hl-dialog').getBoundingClientRect();"
+        " const out = [...document.querySelectorAll('.hl-dialog *')].filter(e => {"
+        " const b = e.getBoundingClientRect(); return b.width && b.right > box.right + 1; });"
+        " return { out: out.map(e => e.className || e.tagName),"
+        " page: document.documentElement.scrollWidth - innerWidth }; }"
+    )
+    r.check(wide["out"] == [] and wide["page"] <= 0, f"U6 : {what} : rien ne déborde", str(wide))
+
+
+def s_setup_screen(r: Run) -> None:
+    """U6: « Tout installer » on a new workstation, before any choice of model: the window opens
+    by itself, « Plus tard » keeps it closed, the button of the page opens it
+    again; a run whose `uv` and downloads fail (`launch_app.py`, `harness_lab_e2e.py`): the
+    progress, the page read again in the middle, « Arrêter », the outcome with its failures and
+    « Réessayer ». 390 px, keyboard, dark, projection, `en` and `de`. Nothing is installed."""
+    page = r.page
+    posts: list[str] = []
+    page.on("request", lambda q: posts.append(q.url) if q.method == "POST" else None)
+    _goto_diagnostic(r)
+    box, opener = page.locator(".hl-dialog"), page.locator("#setup-open")
+    status = page.locator("#setup-status")
+    expect(box).to_be_visible(timeout=20_000)
+    start = box.locator(".setup-start")
+    expect(start).to_be_enabled(timeout=30_000)
+    view = r.api("GET", "/api/setup").json()
+    text = box.inner_text()
+    r.check(
+        view["open"] is True
+        and view["missing"] is True
+        and all(e["name_text"] in text and e["size_text"] in text for e in view["extras"])
+        and all(m["name_text"] in text and m["size_text"] in text for m in view["models"])
+        and start.inner_text() == view["start_text"],
+        "U6 : poste neuf : l'écran s'ouvre et liste composants et modèles avec leur taille",
+        view["start_text"] or "",
+    )
+    r.check(
+        all(host in text for host in ("pypi.org", "github.com", "huggingface.co"))
+        and "ni envoyer de message ni changer de modèle" in text,
+        "U6 : les sources et ce qui attend sont dits avant le clic",
+    )
+    r.check(
+        [url for url in posts if not url.endswith("cloud_catalog_refresh")] == []  # the page's own
+        and box.locator("summary").count() == 0,
+        "U6 : rien ne part sans clic ; aucun repli dans la fenêtre (piège de focus)",
+        str(posts),
+    )
+    out = box.locator(".setup-excluded")
+    r.check(
+        "Atelier LLM" in out.inner_text()
+        and "Licence à accepter" in out.inner_text()
+        and out.locator('a[href="/llm"]').count() == 2,
+        "U6 : la licence et les deux grands modèles sont signalés, avec leur lien",
+        out.inner_text()[:300],
+    )
+    # Tab goes round inside the window, both ways.
+    box.locator(".setup-later").focus()
+    page.keyboard.press("Tab")
+    first = page.evaluate("() => document.activeElement.className")
+    page.keyboard.press("Shift+Tab")
+    r.check(
+        "hl-dialog-close" in first
+        and "setup-later" in page.evaluate("() => document.activeElement.className"),
+        "U6 : au clavier, le focus tourne dans la fenêtre",
+        first,
+    )
+    _setup_fits(r, "1600 px")
+    r.shot("u6-tout-installer")
+
+    page.evaluate("() => document.documentElement.setAttribute('data-theme', 'dark')")
+    r.shot("u6-tout-installer-sombre")
+    page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
+    page.evaluate("() => document.getElementById('projection-toggle').click()")
+    _setup_fits(r, "projection")
+    r.shot("u6-tout-installer-projection")
+    page.evaluate("() => document.getElementById('projection-toggle').click()")
+    page.set_viewport_size({"width": 390, "height": 844})
+    _setup_fits(r, "390 px")
+    r.shot("u6-tout-installer-390")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+
+    # « Ouvrir » of a model left out: its card, not covered by the window opening again.
+    out.locator('a[href*="cible=guardrail"]').click()
+    expect(page.locator("#setup-status")).to_contain_text("Il manque", timeout=20_000)
+    r.check(
+        not box.is_visible() and "cible=guardrail" in page.url,
+        "U6 : « Ouvrir » mène à la carte du modèle, sans que la fenêtre la recouvre",
+        page.url,
+    )
+    page.goto("about:blank")
+    _goto_diagnostic(r)
+    expect(box).to_be_visible(timeout=20_000)
+
+    box.locator(".setup-later").click()
+    expect(box).to_be_hidden()
+    r.poll(lambda: r.api("GET", "/api/setup").json()["open"] is False, 5)
+    r.check(
+        page.evaluate("() => document.activeElement.id") == "setup-open",
+        "U6 : « Plus tard » ferme l'écran, le focus va au bouton « Tout installer »",
+    )
+    _goto_diagnostic(r)
+    expect(page.locator(".model-card").first).to_be_visible(timeout=20_000)
+    r.check(not box.is_visible(), "U6 : après « Plus tard », l'écran ne revient pas tout seul")
+
+    # By the keyboard: opened, closed by Escape after a click inside, opened again, started.
+    opener.focus()
+    page.keyboard.press("Enter")
+    expect(box).to_be_visible()
+    box.locator("p:not(.visually-hidden)").first.click()
+    page.keyboard.press("Escape")
+    expect(box).to_be_hidden()
+    r.check(
+        page.evaluate("() => document.activeElement.id") == "setup-open",
+        "U6 : au clavier : Échap ferme même après un clic dedans, le focus revient au bouton",
+    )
+    page.keyboard.press("Enter")
+    expect(start).to_be_enabled(timeout=20_000)
+    start.focus()
+    ring = r.css(start, "outline-style")
+    r.check(ring != "none", "U6 : le bouton a son anneau de focus au clavier", ring)
+    seq = r.ev.mark()
+    page.keyboard.press("Enter")
+    position = box.locator(".setup-position")
+    expect(position).to_contain_text(f"Composant 1 sur {len(view['extras'])}", timeout=10_000)
+    r.check(
+        box.locator(".setup-stop").inner_text() == "Arrêter après ce composant"
+        and position.inner_text() == box.locator("[role=status]").text_content(),
+        "U6 : la progression dit le composant, l'annonce est la même",
+        position.inner_text(),
+    )
+    r.shot("u6-progression")
+    page.reload()
+    expect(status).to_contain_text("Composant", timeout=20_000)
+    r.check(
+        not box.is_visible(),
+        "U6 : la page rechargée dit la progression à côté du bouton, sans fenêtre",
+        status.inner_text(),
+    )
+    r.shot("u6-progression-page")
+    opener.click()
+    expect(position).to_contain_text("Composant", timeout=10_000)
+
+    expect(position).to_contain_text("Modèle 1 sur", timeout=60_000)
+    first = box.locator("[role=status]").text_content() or ""
+    r.check(
+        "%" not in first
+        and box.locator(".setup-stop").inner_text() == "Arrêter"
+        and "efface le fichier en cours" in box.inner_text(),
+        "U6 : puis les modèles ; l'annonce ne lit pas le pourcentage ; « Arrêter » dit son effet",
+        first,
+    )
+    report = box.locator(".setup-report")
+    expect(report).to_be_visible(timeout=60_000)
+    states = [e["payload"]["state"] for e in r.ev.since(seq, "session_state")]
+    r.check(
+        set(states[:-1]) == {"download"} and states[-1] == "diagnostic",
+        "U6 : un seul travail, puis l'état d'avant (aucun modèle choisi)",
+        str(sorted(set(states))),
+    )
+    said = report.inner_text()
+    r.check(
+        "Échec : CodeCarbon." in said
+        and "Modèles en échec" in said
+        and "journal des événements" in said
+        and "S3cretProxy" not in page.content(),
+        "U6 : le bilan nomme les échecs, le mot de passe du proxy masqué",
+        said[:300],
+    )
+    r.check(
+        start.inner_text() == "Réessayer"
+        and all(e["name_text"] in box.inner_text() for e in view["extras"]),
+        "U6 : « Réessayer » pour ce qui manque encore",
+    )
+    r.shot("u6-bilan", full_page=True)
+
+    # « Arrêter » during the first component: it ends, nothing else starts.
+    seq = r.ev.mark()
+    start.click()
+    box.locator(".setup-stop").click()
+    expect(box.locator(".setup-stop")).to_be_disabled(timeout=5000)
+    expect(box.locator("[role=status]")).to_have_text("Arrêt demandé…", timeout=5000)
+    r.ev.wait("session_state", seq, lambda p: p["state"] == "diagnostic", 30)
+    places = {
+        (p["setup"]["phase"], p["setup"]["index"])
+        for p in (e["payload"] for e in r.ev.since(seq, "session_state"))
+        if p.get("setup")
+    }
+    expect(report).to_contain_text("Arrêté", timeout=10_000)
+    page.reload()
+    expect(status).to_contain_text("ouvrez « Tout installer »", timeout=20_000)
+    r.check(not box.is_visible(), "U6 : le bilan non lu est signalé à côté du bouton")
+    r.check(places == {("extra", 1)}, "U6 : « Arrêter » : rien ne part après", str(places))
+
+
+def s_setup_languages(r: Run) -> None:
+    """U6: the window in English and in German, whole at 390 px. After `diagnostic`: the
+    language changes only at rest, so after a first choice of model. Ends in French."""
+    page = r.page
+    box, opener = page.locator(".hl-dialog"), page.locator("#setup-open")
+    try:
+        for lang, title, laters in (
+            ("en", "Install everything", ("Later", "Close")),
+            ("de", "Alles installieren", ("Später", "Schließen")),
+        ):
+            r.goto_app()  # `_switch_language` starts from the main screen
+            _switch_language(r, lang)
+            _goto_diagnostic(r)
+            opener.click()
+            expect(box).to_be_visible(timeout=20_000)
+            body = box.inner_text()
+            r.check(
+                box.locator("h2").inner_text() == title
+                and box.locator(".setup-later").inner_text() in laters
+                and "diagnostic.setup" not in body
+                and "CodeCarbon" in body
+                and "Échec" not in body
+                and "l'empreinte" not in body,
+                f"U6 : {lang} : la fenêtre dans la langue de la séance",
+                body[:160],
+            )
+            page.set_viewport_size({"width": 390, "height": 844})
+            _setup_fits(r, f"{lang}, 390 px")
+            page.set_viewport_size({"width": 1600, "height": 1000})
+    finally:
+        r.goto_app()
+        _switch_language(r, "fr")
+
+
 SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
+    ("setup_screen", s_setup_screen),  # U6: before any choice of model, as `diagnostic_accueil`
     ("diagnostic_accueil", s_diagnostic_accueil),  # A3: before `diagnostic`, which chooses a model
     ("diagnostic", s_diagnostic),
+    ("setup_languages", s_setup_languages),  # U6: once a model is chosen
     ("other_models", s_other_models),  # J3: the Modèles page's tabs
     ("cloud_catalog", s_cloud_catalog),  # C5b: the providers' cards
     ("programme", s_programme),
@@ -37210,6 +37442,8 @@ def main() -> int:
         )
         page.on("pageerror", lambda e: console.append(f"pageerror: {e}"))
         run = Run(page, stack, Events(stack.app_url))
+        if not any(name == "setup_screen" for name, _ in chosen):
+            run.api("POST", "/api/intentions/setup_later", {})  # U6: its screen closed
         for name, scenario in chosen:
             run.current = name
             print(f"== {name}")

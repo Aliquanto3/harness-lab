@@ -24,6 +24,7 @@ class Item:
     key: str
     target: str
     files: tuple[ModelFile, ...]
+    extra: str | None = None  # U6: the extra to install first, which unlocks it
 
 
 @dataclass
@@ -51,11 +52,13 @@ def plan(
     resolve: Callable[[str], tuple[Sequence[ModelFile] | None, str | None]],
     licensed: Callable[[str], bool],
     lang: str,
+    unlocked_by: Callable[[dict[str, Any]], str | None] | None = None,
 ) -> tuple[list[Item], list[dict[str, str]]]:
     """The models of the registry still to fetch, in its order, and those left out with their
     reason: a licence to accept (`licensed`), a missing extra (the card is `unavailable`),
     the decision role taken by the cloud (its key is saved), or the session's own refusal.
-    `resolve`: a target's files (`None`: they cannot be read) and why the session refuses it."""
+    `resolve`: a target's files (`None`: they cannot be read) and why the session refuses it.
+    `unlocked_by` (U6): the extra about to be installed that a model waits for: it is taken."""
     cloud_decision = any(
         m["category"] == "decision" and m["hosting"] == "cloud" and m["state"] == "available"
         for m in models
@@ -75,16 +78,17 @@ def plan(
         if on_disk:
             continue
         reason: str | None = None
+        extra = unlocked_by(model) if unlocked_by is not None else None
         if licensed(target):
             reason = msg("other_models.batch.excluded_licence", lang)
-        elif model["state"] == "unavailable":
+        elif model["state"] == "unavailable" and extra is None:
             reason = model["reason_text"]
         elif cloud_decision and model["category"] == "decision":
             reason = msg("other_models.batch.excluded_cloud", lang)
-        else:
+        elif extra is None:
             reason = refusal
         if reason is None and files is not None:
-            items.append(Item(model["key"], target, tuple(files)))
+            items.append(Item(model["key"], target, tuple(files), extra))
         else:
             excluded.append(
                 {"key": model["key"], "name_text": model["name_text"], "reason_text": reason or ""}
