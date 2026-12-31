@@ -26851,7 +26851,7 @@ SECURITY_FAKE_JOURNAL = {
 
 def s_glossary(r: Run) -> None:
     """V1.5 story 6 (CAP-6): the glossary opens from « Glossaire » in the navigation of each of
-    the six pages (40 to 60 terms, a search that filters, Escape closes and gives the focus
+    the six pages (40 to 71 terms, a search that filters, Escape closes and gives the focus
     back), and a citation `[[g:key|text]]` in a text of the page becomes a button that opens
     the glossary on that term (an unknown key stays plain text). The citation is written into
     the page, as the briques' and scenarios' texts will be."""
@@ -26868,8 +26868,8 @@ def s_glossary(r: Run) -> None:
         expect(panel).to_be_visible(timeout=10_000)
         expect(page.locator("#glossary-list dt").first).to_be_visible(timeout=10_000)
         count = page.locator("#glossary-list dt").count()
-        # Same ceiling as tests/test_glossary.py (16.2 and 16.5 brought the glossary to 62).
-        r.check(40 <= count <= 70, f"Glossaire ({name}) : 40 à 70 termes", str(count))
+        # Same ceiling as tests/test_glossary.py (U1: 71 terms).
+        r.check(40 <= count <= 71, f"Glossaire ({name}) : 40 à 71 termes", str(count))
         r.check(
             toggle.get_attribute("aria-expanded") == "true",
             f"Glossaire ({name}) : le bouton se dit ouvert",
@@ -26882,6 +26882,15 @@ def s_glossary(r: Run) -> None:
                 "Glossaire : la recherche « plafond » filtre les termes (noms et définitions)",
                 str(names),
             )
+            # U1: the words of the former titles (and of « Démo ») still find their term.
+            for word, key in (
+                ("extrait", "chunk"),
+                ("vectorisation", "embedding"),
+                ("démo", "benchmark"),
+            ):
+                page.locator("#glossary-search").fill(word)
+                found = page.locator(f"#glossary-term-{key}").count()
+                r.check(found == 1, f"Glossaire : « {word} » trouve {key}", str(found))
             page.locator("#glossary-search").fill("zzzz")
             empty = page.locator(".glossary-empty").inner_text()
             r.check(empty == "Aucun terme ne correspond.", "Glossaire : aucun résultat", empty)
@@ -31170,7 +31179,7 @@ def s_guide_question(r: Run) -> None:
     page.locator("#ask-input").fill("à quoi sert le reranking")
     page.keyboard.press("Enter")
     expect(page.locator("#ask-results .ask-source").first).to_have_text(
-        "Glossaire : Reranking", timeout=10_000
+        "Glossaire : Reranking (reclassement)", timeout=10_000
     )
     guide_sources = [_flat(s) for s in page.locator("#ask-results .ask-source").all_inner_texts()]
     r.check(
@@ -31193,7 +31202,7 @@ def s_guide_question(r: Run) -> None:
     current = page.locator("#glossary-list dt.glossary-current")
     expect(current).to_have_count(1, timeout=5000)
     r.check(
-        current.inner_text() == "Reranking"
+        current.inner_text() == "Reranking (reclassement)"
         and page.evaluate("() => document.activeElement?.dataset?.term") == "reranking",
         "source « Glossaire : … » : le terme montré dans la liste, le focus dessus",
     )
