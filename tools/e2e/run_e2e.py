@@ -3809,6 +3809,45 @@ def _bar_panels_problems(r: Run) -> list[str]:
     return problems
 
 
+# T12: the label of the model menu's button, whole or, under 1280 px only, abbreviated with an
+# ellipsis and at least six characters and « … » wide; its « ▾ » whole inside the button.
+_PICKER_LABEL_JS = """(whole) => {
+  const button = document.getElementById('model-picker');
+  const label = button.querySelector('.model-picker-label');
+  const arrow = button.lastElementChild;
+  const cs = getComputedStyle(label);
+  const ctx = document.createElement('canvas').getContext('2d');
+  ctx.font = cs.font;
+  const problems = [];
+  const text = label.textContent.trim();
+  if (text !== whole) problems.push(`libellé « ${text} »`);
+  const name = whole.replace('…', '');
+  if (!button.title.includes(name)) problems.push(`infobulle « ${button.title} »`);
+  const a = arrow.getBoundingClientRect(), b = button.getBoundingClientRect();
+  if (a.width === 0 || a.right > b.right + 1) problems.push('« ▾ » coupé');
+  if (label.scrollWidth <= label.clientWidth) return problems;
+  if (innerWidth >= 1280) {
+    problems.push(`libellé abrégé (${label.clientWidth} px sur ${label.scrollWidth})`);
+  }
+  const need = ctx.measureText(text.slice(0, 6) + '…').width;
+  if (label.clientWidth + 1 < need) {
+    problems.push(`${label.clientWidth} px lisibles sur ${Math.round(need)}`);
+  }
+  if (cs.textOverflow !== 'ellipsis' || cs.overflowX !== 'hidden') {
+    problems.push('abrégé sans points de suspension');
+  }
+  return problems;
+}"""
+
+
+def _model_picker_problems(r: Run) -> list[str]:
+    whole = _ui_catalogue(r.state()["language"])["main.model.picker_head"]
+    problems = r.page.evaluate(_PICKER_LABEL_JS, whole)
+    if r.page.get_by_role("button", name=whole).count() != 1:
+        problems.append(f"nom accessible autre que « {whole} »")
+    return [f"#model-picker : {why}" for why in problems]
+
+
 def _top_bar_problems(r: Run, chip) -> list[str]:
     """Lot K (A1): what is wrong in the top bar: a control out of the bar or cut (the chips
     aside), « Réinitialiser » missing, the gauge's legend under the « Fenêtre » button; with
@@ -3828,6 +3867,7 @@ def _top_bar_problems(r: Run, chip) -> list[str]:
             problems.append(f"{control} {why}")
     if "#reset-button" not in controls:
         problems.append("« Réinitialiser » absent")
+    problems += _model_picker_problems(r)
     covered = page.evaluate(
         "() => { const l = document.getElementById('gauge-legend').getBoundingClientRect();"
         " const w = document.getElementById('window-toggle').getBoundingClientRect();"
@@ -4897,7 +4937,7 @@ def s_linked_view(r: Run) -> None:
     r.shot("39-mode-projection")
     # Lot K (A1): a selection shown on a hidden pane's chip, whole with 10 px to spare (the
     # fonts of Windows are wider than the container's), the bar on one line, « Réinitialiser »
-    # whole and the gauge's legend never under « Fenêtre ▾ », at four widths, projection mode
+    # whole and the gauge's legend never under « Fenêtre ▾ », at six widths, projection mode
     # then normal mode; at 1024 px (1280 px zoomed to 125 %), the bar and the legend only.
     node("Calculatrice").click()
     page.locator('.pane[data-pane="ctx"] .pane-hide').click()
@@ -4907,7 +4947,8 @@ def s_linked_view(r: Run) -> None:
         if not projection_on:
             _toggle_projection(page)
         mode = "mode projection" if projection_on else "mode normal"
-        for width, height in ((1280, 720), (1366, 768), (1440, 900), (1600, 1000)):
+        widths = ((1280, 720), (1366, 768), (1440, 900), (1600, 1000), (1707, 960), (1920, 1080))
+        for width, height in widths:  # T12: 1707, a 2560 px screen at 150 %
             page.set_viewport_size({"width": width, "height": height})
             time.sleep(0.3)
             if "· lié" not in chip.inner_text():  # a click in the bar may clear the selection
@@ -5417,6 +5458,97 @@ def s_h5(r: Run) -> None:
     r.check(bool(h5) and not h5[0]["enabled"], "H5 apparaît désactivé dans la carte Hooks")
     _hook_strip_state(r, "h5", "is-off", f"· {_ui_catalogue('fr')['main.schema.hook_off']}")
     _h5_cleared(r)
+    _long_gauge_sentence(r)
+
+
+# T12: '' when the gauge's figures show `end`, the last of what must be read (« (60 %) »), inside
+# their box (two lines at most); else why.
+_FIGURES_SHOW_JS = """(f, end) => {
+  const node = [...f.childNodes].find((n) => n.nodeType === 3 && n.data.includes(end));
+  if (!node) return `« ${end} » absent`;
+  const range = document.createRange();
+  range.setStart(node, node.data.indexOf(end));
+  range.setEnd(node, node.data.indexOf(end) + end.length);
+  const box = f.getBoundingClientRect();
+  const out = [...range.getClientRects()].some(
+    (c) => c.right > box.right + 1 || c.bottom > box.bottom + 1);
+  return out ? `« ${end} » coupé` : '';
+}"""
+
+
+def _long_gauge_sentence(r: Run) -> None:
+    """T12: the gauge saying its first tier (its longest sentence, written into the page:
+    `clear_tool_results` plays the tier itself) keeps « Réinitialiser » in the window from 768 px,
+    and shows « (60 %) » from 1280 to 1440 px, in the three languages; at 390 px, where the bar is
+    wider than the window anyway, the model menu's button does not widen it. With no chip linked,
+    the wider windows keep the gauge's legend and, past 1600 px, « Réinitialiser » in words."""
+    page = r.page
+    viewport = page.viewport_size
+    figures = page.locator("#gauge-figures")
+    before = figures.inner_html()
+    sentences = [
+        (lang, _ui_catalogue(lang)["main.gauge.tier_clear"].format(percent=60))
+        for lang in ("fr", "en", "de")
+    ]
+    projected = False
+    try:
+        for projection_on in (False, True):
+            if projection_on:
+                _toggle_projection(page)
+                projected = True
+            mode = "mode projection" if projection_on else "mode normal"
+            for width, height in ((1440, 900), (1366, 768), (1280, 720), (840, 433), (768, 1024)):
+                page.set_viewport_size({"width": width, "height": height})
+                time.sleep(0.3)
+                problems = []
+                for lang, words in sentences if width >= 1280 else sentences[:1]:
+                    text = f"≈ 2 700 / 4 096 tokens · 66 % · {words}"
+                    figures.evaluate("(e, t) => { e.textContent = t; }", text)
+                    time.sleep(0.2)
+                    found = _top_bar_problems(r, None)
+                    end = words[words.index("(") : words.index(")") + 1]
+                    if width >= 1280 and (why := figures.evaluate(_FIGURES_SHOW_JS, end)):
+                        found.append(why)
+                    problems += [f"{lang} : {why}" for why in found]
+                r.check(
+                    not problems,
+                    f"{width} × {height} en {mode}, jauge au premier palier : « Réinitialiser » "
+                    "dans la fenêtre" + (", « (60 %) » lisible" if width >= 1280 else ""),
+                    "; ".join(problems),
+                )
+            # No chip linked: nothing gives way that fitted before T12.
+            wider = [(1920, 1080)]
+            if not projection_on:
+                wider += [(1470, 956), (1707, 960)]
+            for width, height in wider:
+                page.set_viewport_size({"width": width, "height": height})
+                time.sleep(0.3)
+                problems = _top_bar_problems(r, None)
+                if width > 1600 and not page.locator("#reset-button .reset-word").is_visible():
+                    problems.append("« Réinitialiser » réduit à son symbole")
+                if not page.locator("#gauge-legend").is_visible():
+                    problems.append("légende de la jauge absente")
+                r.check(
+                    not problems,
+                    f"{width} × {height} en {mode}, sans volet lié : légende de la jauge"
+                    + (" et « Réinitialiser » en toutes lettres" if width > 1600 else ""),
+                    "; ".join(problems),
+                )
+            page.set_viewport_size({"width": 390, "height": 844})
+            time.sleep(0.3)
+            button = page.locator("#model-picker").bounding_box()["width"]
+            reset = page.locator("#reset-button").bounding_box()["width"]
+            r.check(
+                button <= 48 and reset <= 60,
+                f"390 × 844 en {mode} : le bouton du menu des modèles n'élargit pas la barre, "
+                "« Réinitialiser » en symbole",
+                f"{button:.0f} px, {reset:.0f} px",
+            )
+    finally:
+        page.set_viewport_size(viewport)
+        if projected:
+            _toggle_projection(page)
+        figures.evaluate("(e, h) => { e.innerHTML = h; }", before)
 
 
 class _Requests(list):
@@ -7654,12 +7786,13 @@ def s_iam(r: Run) -> None:
     for prompt in _prompts("iam"):
         seq = r.ev.mark()
         ended = r.send(prompt)
+        status = ended["payload"]["status"]
+        tools = [e["payload"].get("tool") for e in r.ev.since(seq, "tool_started")]
+        answer = r.last_answer()
         r.check(
-            ended["payload"]["status"] == "completed"
-            and not r.ev.since(seq, "tool_started")
-            and "Microsoft Learn" in r.last_answer(),
+            status == "completed" and not tools and "Microsoft Learn" in answer,
             "le tour aboutit sans outil, serveur indisponible",
-            r.last_answer()[:160],
+            f"{status} · outils {tools} · {answer[:160]}",
         )
 
 
@@ -11783,7 +11916,7 @@ _READABLE_NAMES_JS = """() => {
     'sélecteur de scénario': document.getElementById('scenario-picker'),
     'hébergement du modèle': document.querySelector('#model-indicator > :first-child'),
     'nom du modèle': document.querySelector('#model-indicator .model-indicator-name'),
-    'menu des modèles': document.getElementById('model-picker'),
+    'menu des modèles': document.querySelector('#model-picker .model-picker-label'),
   };
   for (const [name, e] of Object.entries(names)) {
     if (!e || !e.checkVisibility()) { problems.push(`${name} absent`); continue; }
@@ -11793,8 +11926,8 @@ _READABLE_NAMES_JS = """() => {
     const padding = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
     let shown = e.clientWidth - padding;
     let text, full;
-    if (e.id === 'model-picker') { // T5: its label, then its « ▾ »
-      text = e.innerText;
+    if (e.classList.contains('model-picker-label')) { // T12: no padding of its own
+      text = e.textContent;
       full = ctx.measureText(text).width;
     } else if (e.tagName === 'SELECT') {
       text = e.options[e.selectedIndex]?.text ?? '';

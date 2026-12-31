@@ -4490,12 +4490,15 @@ p.brick-pending {
 
 /* ---------- story 17: model picker, hot switch (DESIGN.md > model-picker) ---------- */
 
-/* T5: a neutral button, « Changer de modèle… », that opens the menu. */
+/* T5: a neutral button, « Changer de modèle… », that opens the menu. T12: its label alone is
+   abbreviated (« … »), the « ▾ » stays; the whole name is its accessible name and its tooltip. */
 .model-picker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25em;
   min-height: var(--spacing-hit-target-min);
   max-width: 10rem; /* story 33: room for the gauge's legend */
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
   padding: 0 var(--spacing-2);
   background: var(--color-surface-raised);
@@ -4505,6 +4508,12 @@ p.brick-pending {
   font: var(--typography-label-font-weight) var(--typography-label-font-size) /
     var(--typography-label-line-height) var(--typography-label-font-family);
   cursor: pointer;
+}
+
+.model-picker-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .model-picker:focus-visible {
@@ -5861,10 +5870,10 @@ body > .site-nav {
    Last in the file: wins over the older minimums above. From 1280 px the bar holds on one
    line: the scenario keeps about its first 15 characters, « Changer de modèle… » and « Évaluer
    l'agent » stay whole, the model's name keeps 11 characters (the whole names stay in the lists
-   and the tooltips). To make the room, from 1280 to 1440 px (to 1700 px in projection mode,
-   its texts being larger) the gauge puts its figures under its bar and its legend goes (each
-   segment's tooltip names its discipline). Under 1280 px (and from 1000 px) the bar takes a
-   second line rather than cut anything. */
+   and the tooltips). To make the room, from 1280 to 1440 px (to 1480 px with a chip linked, to
+   1880 px in projection mode, its texts being larger) the gauge puts its figures under its bar
+   and its legend goes (each segment's tooltip names its discipline). Under 1280 px (and from
+   1000 px) the bar takes a second line rather than cut anything. */
 @media (min-width: 1000px) {
   :is(:root, :root.projection) .top-bar:not(:has(.pane-chip.is-linked)) > select.scenario-picker {
     min-width: calc(8em + 1.25em + 2 * var(--spacing-3) + 2px);
@@ -5912,9 +5921,16 @@ body > .site-nav {
   }
 }
 
-/* « Réinitialiser » says its symbol up to 1600 px (its accessible name and tooltip unchanged). */
+/* « Réinitialiser » says its symbol up to 1600 px, and up to 1800 px with a chip linked (its
+   accessible name and tooltip unchanged). */
 @media (min-width: 1280px) and (max-width: 1600px) {
   :root:not(.projection) .top-bar .reset-word {
+    display: none;
+  }
+}
+
+@media (min-width: 1600.02px) and (max-width: 1800px) {
+  :root:not(.projection) .top-bar:has(.pane-chip.is-linked) .reset-word {
     display: none;
   }
 }
@@ -5930,6 +5946,12 @@ body > .site-nav {
 
   .top-bar .gauge-figures {
     font-size: var(--typography-label-font-size);
+  }
+
+  /* T12: a tier's sentence takes two lines (last section of this file) instead of widening the
+     gauge past the window, « Réinitialiser » with it. */
+  :root:not(.projection) .top-bar .gauge-figures {
+    max-width: 22em;
   }
 
   .top-bar .cache-gauge-bar {
@@ -5949,7 +5971,42 @@ body > .site-nav {
   }
 }
 
-@media (min-width: 1280px) and (max-width: 1700px) {
+/* The same, up to 1480 px, with a chip linked (the button that no longer gives way). */
+@media (min-width: 1440.02px) and (max-width: 1480px) {
+  :root:not(.projection) .top-bar:has(.pane-chip.is-linked) > .gauge {
+    display: grid;
+    grid-template-columns: max-content;
+    row-gap: 3px;
+    align-content: center;
+    min-width: max-content;
+  }
+
+  .top-bar:has(.pane-chip.is-linked) .gauge-figures {
+    font-size: var(--typography-label-font-size);
+  }
+
+  :root:not(.projection) .top-bar:has(.pane-chip.is-linked) .gauge-figures {
+    max-width: 22em;
+  }
+
+  .top-bar:has(.pane-chip.is-linked) .cache-gauge-bar {
+    width: 40px;
+  }
+
+  :root:not(.projection) .top-bar:has(.pane-chip.is-linked) .gauge-stack {
+    display: contents;
+  }
+
+  :root:not(.projection) .top-bar:has(.pane-chip.is-linked) .gauge-legend {
+    display: none;
+  }
+
+  :root:not(.projection) .top-bar:has(.pane-chip.is-linked) .gauge-bar {
+    min-width: 0;
+  }
+}
+
+@media (min-width: 1280px) and (max-width: 1880px) {
   :root.projection .top-bar > .gauge {
     display: grid;
     grid-template-columns: max-content;
@@ -5969,8 +6026,12 @@ body > .site-nav {
     width: 28px;
   }
 
+  :root.projection .top-bar .gauge-figures {
+    max-width: 22em; /* T12, as outside projection mode */
+  }
+
   /* Projection mode: « Volets ▾ » and « Réinitialiser » say their symbols (accessible names and
-     tooltips unchanged) up to 1700 px, as they do from 1400 px down. */
+     tooltips unchanged) up to 1880 px, as they do from 1400 px down. */
   :root.projection .top-bar .pane-menu-icon {
     display: inline;
   }
@@ -6687,4 +6748,80 @@ body > .site-nav {
   border: 0;
   font: inherit;
   cursor: pointer;
+}
+
+/* ---------- T12: the model menu's button stays readable ----------
+   Last in the file: wins over the older minimums above. From 768 px its label keeps about six
+   characters, « … » and the « ▾ »; from 1280 px it never gives way (the names, the chips and the
+   gauge do). Under 768 px the bar is wider than the window whatever it does: the older minimums
+   stay, not to widen it more. */
+@media (min-width: 768px) {
+  :is(:root, :root.projection) .top-bar > button.model-picker {
+    min-width: calc(6em + 2 * var(--spacing-2) + 2px);
+  }
+}
+
+/* Under 840 px « Réinitialiser » says its symbol (its accessible name unchanged): the room of the
+   button above, so that the bar holds in the window from 768 px. */
+@media (width < 840px) {
+  .top-bar .reset-word {
+    display: none;
+  }
+}
+
+@media (min-width: 1280px) {
+  .top-bar > button.model-picker {
+    flex-shrink: 0;
+    max-width: 16em;
+  }
+}
+
+/* The figures wrap on two lines rather than be cut on one: the percentage and « Premier palier
+   atteint (60 %) » show from 1280 to 1480 px; what follows is abbreviated, whole in the tooltip. */
+@media (min-width: 1280px) {
+  .top-bar .gauge-figures {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
+}
+
+/* Projection mode, wider, a chip linked: « Réinitialiser » keeps its symbol, the room of the
+   button above. */
+@media (min-width: 1880px) and (max-width: 2000px) {
+  :root.projection .top-bar:has(.pane-chip.is-linked) .reset-word {
+    display: none;
+  }
+}
+
+/* 1280 px, a chip linked: a tier's two lines are narrower (« · verknüpft » is the longest chip). */
+@media (min-width: 1280px) and (max-width: 1365.98px) {
+  :is(:root, :root.projection) .top-bar:has(.pane-chip.is-linked) .gauge-figures {
+    max-width: 18em;
+  }
+}
+
+/* The room the button no longer gives, with a chip linked, comes from the gauge's bar and legend
+   (where the legend shows), not from the model's name. */
+@media (min-width: 1480.02px) and (max-width: 1700px) {
+  :root:not(.projection) .top-bar:has(.pane-chip.is-linked) .gauge-stack {
+    width: 250px;
+  }
+}
+
+/* From 1280 px the model keeps about six characters of its name too, and the scenario a few
+   letters: the figures of the gauge (whole in their tooltip) give last. */
+@media (min-width: 1280px) {
+  .top-bar:has(.pane-chip.is-linked) > .model-indicator {
+    min-width: 8.5rem;
+  }
+
+  .top-bar:has(.pane-chip.is-linked) > select.scenario-picker {
+    min-width: 6rem;
+  }
+
+  .top-bar:has(.pane-chip.is-linked) > .model-indicator > .model-indicator-name {
+    min-width: 4.2em;
+  }
 }
