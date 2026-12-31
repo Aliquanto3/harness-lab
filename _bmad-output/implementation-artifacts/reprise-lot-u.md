@@ -9,3 +9,12 @@ Relancer avec des agents neufs, 5 développements et 7 agents actifs au plus (le
 - **U12** (hl-w3, PR 405, 55ea77db) : CI ROUGE (groupe 4, Ubuntu et Windows), à corriger d'abord. Second avis : 0 medium, 4 low : drapeau `revisionChanged` comparé à la valeur précédente et non à la révision connectée (mcp.js:1759) ; sélecteur actif pendant l'envoi (mcp.js:2512) ; deux boutons de reconnexion à réunir en un seul ; « Agrandir le schéma » retiré, à signaler en recette.
 - **U2** (hl-w2, aa4b0ea7), **U4** (hl-w6, 084c260d), **U14** (hl-w8) : développement à finir ; détail dans le journal.
 - Ensuite : U3 (après U2), U5 et U6 (après U4 ; fiche `spec-u6-tout-installer.md`, décisions validées), puis U7, U9, U10, U15.
+
+## Détail U2 (aa4b0ea7, sans PR)
+Code des 5 critères fini, 3 langues. Reste : E2E du bandeau pendant un tour (`.d2-undo-box` absent à la mesure : délai de 10 s ou vrai défaut, à trancher) ; contrôle Ollama « Cache KV » jamais passé ; spec, PR, contrôle rapide. À rejouer : pytest `test_context_window_setting test_compression_variants` et le compte de clés (33) ; E2E `effacement_annulable context_window bare_llm brick_colours system_prompt h5 linked_view barre_du_bas`, puis `rag rag_rerank`. Rendu à l'œil non fait.
+
+## Détail U4 (084c260d, sans PR)
+Code, textes et tests écrits, main fusionné. D'abord : dernière passe E2E en échec dès `diagnostic` (« Test réussi » absent), puis `linked_view h5 ui_language barre_du_bas` (« Envoyer » désactivé) : charge du poste, fusion ou régression ? Journal `hl-outils/tmp/U4/e5.log` ; rejouer sur un poste calme avant de conclure. À jouer : `h5 linked_view barre_du_bas ui_language model_search model_switch model_menu local_server model_catalog cache_module` ; pytest `test_model_menu_ui test_web_app test_cli_diagnostic test_rag_lab_embeddings` et garde-fous. Recette : fournisseur absent de la barre (survol seulement) ; modèles cloud indisponibles gardés au menu avec leur raison.
+
+## CI de U12
+`tests/test_web_tokens.py::test_static_files_w…` : `rgb(` écrit en dur dans `pages.css` (fond de `.hl-dialog`), à remplacer par une variable de `tokens.css`.
