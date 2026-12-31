@@ -210,3 +210,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 18:22 · U15 · second-avis · #414 : aucun envoi d'outil n'échappe au tour ni au journal ; medium antérieur rejeté (la réouverture du flux part aussi pendant un piège, mais sans donnée et journalisée) ; fusion dès CI verte · 396a500a
 - 2026-12-31 18:22 · U15 · dev · à traiter : tests/test_mcp.py ReopenedStream, deux boucles while sans délai maximal · -
 - 2026-12-31 18:23 · U7 · dev · fini, PR #413 (contient U5 et sa revue), 261 vérifications E2E, 0 échec ; second avis lancé (Haiku) · e00fea11
+- 2026-12-31 18:23 · U15 · dev · à traiter : E2E projection_pages, « /rag#build : Construire affiché » échoue aussi sur main en fr · -
