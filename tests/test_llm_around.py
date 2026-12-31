@@ -73,6 +73,8 @@ const store = {
   content, textLimit: 2000, activeModel: null, session: {}, dist: {}, load: { timer: null },
   pending: { generate: null }, reading: { own: false, cost: { model: null, text: null } },
 };
+// U11: part D is its own module (`llm-structured.js`, run whole in `test_llm_structured`).
+const structured = { settled: 0, event() {}, settle() { this.settled += 1; } };
 const out = [];
 """
 
@@ -321,6 +323,25 @@ applyEnvelope(idle);
 """,
     )
     assert free is None and asking == "…"
+
+
+@needs_node
+def test_back_to_rest_and_only_then_part_d_is_settled(tmp_path):
+    """U11: an answer whose end never came is closed by the session's `idle`, not before."""
+    running, rest = _run(
+        tmp_path,
+        [JOURNAL],
+        """
+function feedBar() {}
+function renderModel() {}
+function refreshWitness() {}
+function renderBusy() { out.push(structured.settled); }
+for (const state of ["llm_lab", "idle"]) {
+  applyEnvelope({ seq: 1, kind: "session_state", payload: { state, reason_text: null } });
+}
+""",
+    )
+    assert (running, rest) == (0, 1)
 
 
 @needs_node

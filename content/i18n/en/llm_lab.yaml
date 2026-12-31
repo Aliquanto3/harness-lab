@@ -261,6 +261,9 @@ stages:
     steps:
       sheets:
         name_text: "Vectors"
+        alone_text: >-
+          The last word alone is not enough to guess the next one. After “a cup of”, you would probably
+          write “tea”; after “a pair of”, probably “shoes”. Yet the last word is the same.
         title_text: "Each piece of a word becomes a vector"
         text_text: >-
           The model does not handle words, but numbers. It replaces each piece of a word (token)
@@ -284,6 +287,10 @@ stages:
           alone.
       look:
         name_text: "Attention"
+        order_text: >-
+          Example written by hand, not measured: “The dog chases the cat” and “The cat chases the
+          dog”. Same words, another order, another meaning. So attention is also given the position
+          of each word.
         title_text: "First move: attention"
         text_text: >-
           Attention means looking at the other words. This is layer {couche}. The vector of
@@ -812,7 +819,8 @@ window:
     reading head slides by one token. A prompt longer than its share is not sent.
 
 structured:
-  g5_title_text: "Imposing the answer's format"
+  g5_imposed_title_text: "What is imposed"
+  g5_answers_title_text: "What the model answers"
   g5_intro_text: >-
     A free model answers as it likes: a program reading its answer cannot count on a format.
     Here, the same request is put twice to the local model. First without any constraint.
@@ -826,7 +834,7 @@ structured:
   g5_free_title_text: "Free answer"
   g5_constrained_title_text: "Answer constrained by the grammar"
   g5_schema_title_text: "The expected schema"
-  g5_grammar_title_text: "The GBNF grammar handed to the engine"
+  g5_grammar_title_text: "The GBNF grammar derived from it, handed to the engine"
   g5_valid_text: "Valid JSON: every field of the schema is present."
   g5_not_json_text: "This is not JSON: a program could not read it."
   g5_invalid_text: "JSON read, but {details}."
@@ -835,7 +843,13 @@ structured:
   g5_extra_text: "fields outside the schema: {fields}"
   g5_empty_text: "No answer."
   g5_error_text: "The demonstration could not finish: {reason}"
-  g5_stopped_text: "Stopped."
+  g5_stopped_text: "Demonstration stopped: the text already received stays on screen."
+  g5_waiting_text: "Waiting for the free answer to end."
+  g5_writing_text: "Answer being written…"
+  g5_limit_text: "Answer cut at {count} tokens, the maximum length of this demonstration."
+  g5_answer_stopped_text: "Answer stopped before its end: no verdict."
+  g5_answer_failed_text: "Answer interrupted by an error: no verdict."
+  g5_not_started_text: "This answer did not start."
 
 # F7: the optional primer « What is an LLM? » (same keys as content/llm_lab.yaml).
 primer:

@@ -276,6 +276,7 @@ function stepSheets() {
     columns(
       near,
       stack(
+        paragraph(say("sheets.alone_text"), "llm-transfo-example"),
         paragraph(say("sheets.start_text", { dernier: lastWord(), pays: quote(countryName()) })),
         paragraph(say("sheets.read_text")),
         paragraph(say("sheets.need_text", { pays: quote(countryName()), couches: integer(layerCount()) }))
@@ -314,6 +315,7 @@ function stepLook() {
         )
       )
     ),
+    paragraph(say("look.order_text"), "llm-transfo-example"),
     paragraph(
       say("look.note_text", { tetes: integer(measures.model.heads), p: percent(layer.attention[0]), dernier: lastWord() }),
       "llm-note"

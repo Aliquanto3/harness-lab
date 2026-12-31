@@ -12954,6 +12954,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             "reason_text": reason,
             "schema": llm_structured.SCHEMA,
             "grammar": llm_structured.GRAMMAR,
+            "max_tokens": llm_structured.MAX_TOKENS,
         }
 
     def _structured_reason(self) -> Message | None:
@@ -12968,17 +12969,15 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             return Message("session.llm_lab.structured.no_grammar")
         return None
 
-    def llm_structured(self) -> dict[str, Any]:
-        """`POST /api/llm_lab/structured` (G5): the demonstration's request answered by the
-        active local engine twice, free then bound to `llm_structured.GRAMMAR` (the grammar
-        reaches `engine.complete`, as the RAG judge's), the constrained answer read against
-        the schema here (AD-1). Accepted in `idle` only (`SendRefused`), the session in
-        `llm_lab` while it runs, « Arrêter » stops it; the main context's engine state is put
-        back as after any workshop call. Neither event nor turn: the answers are returned."""
+    def llm_structured(self) -> str:
+        """`POST /api/llm_lab/structured` (G5, U11): the demonstration's request answered by
+        the active local engine twice, `llm{n}.free` then `llm{n}.bound` (bound to
+        `llm_structured.GRAMMAR`), one after the other on the worker, under one `llm_lab`
+        state. Accepted in `idle` only (`SendRefused`); « Arrêter » stops the whole
+        demonstration. Returns `llm{n}`; the answers come by the journal, as a comparison's."""
         content, error_text = self._lab_content()
         if content is None:
             raise SendRefused(error_text or Message("session.llm_lab.content_invalid"))
-        prompt = content.structured.g5_prompt_text
         with self._memory_lock, self._lock:
             # Checked under the lock, as `_lab_begin`'s: no switch to a cloud model in between.
             reason = self._structured_reason()
@@ -12986,60 +12985,135 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                 raise SendRefused(reason)
             request_id, cancel, _ = self._lab_begin(False, False)
         self._emit_state()
+        self._executor.submit(
+            self._run_structured, request_id, content.structured.g5_prompt_text, cancel
+        )
+        return request_id
+
+    def _run_structured(self, request_id: str, prompt: str, cancel: CancelToken) -> None:
+        """The free answer, then the constrained one, the same rendered request both times. A
+        failed first answer does not prevent the second, « Arrêter » does (it then ends
+        `cancelled` without starting). The main context's engine state is put back and the
+        session goes back to `idle` once, after both."""
         saved, touched = None, False
         try:
             with self._lock:
                 engine, caps = self._engine, self._caps
             assert engine is not None and caps is not None
-            meta = engine.metadata()
-            template_vars: dict[str, Any] = {}
-            if caps.reasoning_variable:
-                template_vars[caps.reasoning_variable] = False
-            rendered = render_context(
-                engine,
-                caps.chat_template or "",
-                [{"role": "user", "content": Part(SegmentKind.USER_MESSAGE, prompt)}],
-                call_id=request_id,
-                special_tokens=meta.special_tokens,
-                bos_token=meta.bos_token,
-                eos_token=meta.eos_token,
-                add_generation_prompt=True,
-                **template_vars,
-                lang=self._language,
-            )
             saved, touched = self._save_main_state(), True
-            answers: list[str] = []
-            for grammar in (None, llm_structured.GRAMMAR):
-                if cancel.cancelled:
-                    break
-                kwargs = {} if grammar is None else {"grammar": grammar}
-                pieces = engine.complete(
-                    rendered.ids, (), llm_structured.MAX_TOKENS, cancel, **kwargs
+            for lane, grammar in (("free", None), ("bound", llm_structured.GRAMMAR)):
+                self._structured_answer(
+                    f"{request_id}.{lane}", engine, caps, prompt, grammar, cancel
                 )
-                answers.append("".join(fragment.text for fragment in pieces).strip())
-            if cancel.cancelled:
-                return {"cancelled": True, "prompt": prompt}
-            return {
-                "cancelled": False,
-                "prompt": prompt,
-                "free": answers[0],
-                "constrained": answers[1],
-                "free_check": llm_structured.validate(answers[0]),
-                "check": llm_structured.validate(answers[1]),
-                "grammar": llm_structured.GRAMMAR,
-            }
-        except SendRefused:
-            raise
-        except Exception as exc:  # noqa: BLE001 - AD-16: the screen's call never breaks
-            failed = Message("session.llm_lab.structured.failed")
-            self._error(failed, exc, Message("session.llm_lab.still_usable"))
-            raise SendRefused(failed) from exc
+        except Exception as exc:  # noqa: BLE001 - AD-16: the state still comes back
+            self._error(
+                Message("session.llm_lab.end_untraced"),
+                exc,
+                Message("session.llm_lab.back_to_idle"),
+            )
         finally:
             try:
                 if touched:
                     self._lab_restore(saved, "llm")
             finally:
                 self._lab_release(request_id)
+
+    def _structured_answer(
+        self,
+        answer_id: str,
+        engine: Any,
+        caps: Any,
+        prompt: str,
+        grammar: str | None,
+        cancel: CancelToken,
+    ) -> None:
+        """One answer of the demonstration: `llm_generation_started`, one `llm_token` per
+        fragment of text, `llm_generation_ended`. Only an answer the model ended, or cut at
+        `llm_structured.MAX_TOKENS`, carries `format_check`, read by the session on the whole
+        text (AD-1): a stopped or failed one proves nothing."""
+        journal = self._journal()
+        started = time.monotonic()
+        ended: dict[str, Any] = {"request_id": answer_id, "status": "cancelled"}
+        pieces: list[str] = []
+        output_tokens = 0
+        with scoped(**self._lab_scope(answer_id), origin="model", trigger="user"):
+            try:
+                if cancel.cancelled:
+                    return
+                meta = engine.metadata()
+                template_vars: dict[str, Any] = {}
+                if caps.reasoning_variable:
+                    template_vars[caps.reasoning_variable] = False
+                rendered = render_context(
+                    engine,
+                    caps.chat_template or "",
+                    [{"role": "user", "content": Part(SegmentKind.USER_MESSAGE, prompt)}],
+                    call_id=answer_id,
+                    special_tokens=meta.special_tokens,
+                    bos_token=meta.bos_token,
+                    eos_token=meta.eos_token,
+                    add_generation_prompt=True,
+                    **template_vars,
+                    lang=self._language,
+                )
+                tokens = len(rendered.ids)
+                with self._lock:
+                    served = self._active is not None and self._active.kind == "server"
+                started_payload = LlmGenerationStartedPayload(
+                    request_id=answer_id,
+                    prompt=prompt,
+                    rendered=rendered.prompt,
+                    prompt_tokens=tokens,
+                    exact=True,
+                    sampling=self._sampling_trace(None),  # type: ignore[arg-type]
+                    reserve=llm_structured.MAX_TOKENS,
+                    phase_label=self._t("session.llm_lab.reading", tokens=self._n(tokens)),
+                    unit="fragment" if served else "token",
+                    figures_text={"prompt_tokens": self._n(tokens)},
+                )
+                journal.emit("llm_generation_started", started_payload.model_dump(mode="json"))
+                stop_reason = None
+                kwargs = {} if grammar is None else {"grammar": grammar}
+                for fragment in engine.complete(
+                    rendered.ids, (), llm_structured.MAX_TOKENS, cancel, **kwargs
+                ):
+                    output_tokens = fragment.output_tokens
+                    stop_reason = fragment.stop_reason or stop_reason
+                    if not fragment.text:
+                        continue  # bytes held back, or the end alone
+                    payload = LlmTokenPayload(
+                        request_id=answer_id,
+                        index=len(pieces),
+                        token_id=fragment.token_id,
+                        text=fragment.text,
+                        channel="text",
+                        elapsed_ms=_ms(time.monotonic() - started),
+                        parts=[{"channel": "text", "text": fragment.text}],  # type: ignore[list-item]
+                    )
+                    pieces.append(fragment.text)
+                    journal.emit("llm_token", payload.model_dump(mode="json"), actor="model")
+                if cancel.cancelled or stop_reason == "cancelled":
+                    return
+                if stop_reason == "error":
+                    raise RuntimeError("the engine ended its answer on an error")
+                ended["status"] = "limit" if stop_reason == "length" else "completed"
+                ended["format_check"] = llm_structured.validate("".join(pieces).strip())
+            except Exception as exc:  # noqa: BLE001 - AD-16: the screen's call never breaks
+                ended["status"] = "error"
+                ended["message_text"] = (
+                    (getattr(exc, "message", None) or exc.message_text)
+                    if isinstance(exc, ServerError)
+                    else Message("session.llm_lab.structured.failed")
+                )
+                self._error(ended["message_text"], exc, Message("session.llm_lab.still_usable"))
+            finally:
+                ended["duration_ms"] = _ms(time.monotonic() - started)
+                ended["answer_tokens"] = output_tokens
+                ended["figures_text"] = {"answer_tokens": self._n(output_tokens)}
+                payload_end = LlmGenerationEndedPayload.model_validate(
+                    in_language(ended, self._language)
+                )
+                journal.emit("llm_generation_ended", payload_end.model_dump(mode="json"))
 
     def _lab_candidates(self) -> dict[str, Any]:
         """`lab_state().candidates` (story 29, increment 4): the candidates' probabilities are
