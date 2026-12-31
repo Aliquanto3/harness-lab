@@ -93,3 +93,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 13:22 · U8 · review · lancé (Opus) · 7a0b2f32
 - 2026-12-31 13:27 · U12 · dev · fini, 704 tests ciblés, 321 vérifications E2E · 55ea77db
 - 2026-12-31 13:27 · U12 · PR · #405 ouverte · 55ea77db
+- 2026-12-31 13:27 · U12 · second-avis · lancé (Haiku) · 55ea77db
