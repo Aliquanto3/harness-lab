@@ -233,3 +233,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 19:23 · U7 · CI · verte · c7cb9ec2
 - 2026-12-31 19:23 · U7 · fusion · PR #413 MERGED · 646978d0
 - 2026-12-31 19:28 · U9 · CI · verte · caa6ddef
+- 2026-12-31 19:29 · U9 · fusion · PR #412 MERGED · 883d5fe9
