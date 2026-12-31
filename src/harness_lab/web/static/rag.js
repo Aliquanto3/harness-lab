@@ -2341,6 +2341,7 @@ function showTab(tab, focus = false) {
     const panel = $(`rag-panel-${id}`);
     if (panel) panel.hidden = id !== tab;
   }
+  if (!store.mounted) $(`rag-panel-${tab}`).prepend($("rag-loading"));
 }
 
 function setTab(tab, { focus = false } = {}) {
@@ -2628,6 +2629,8 @@ async function main() {
   question.value = stored(QUESTION_KEY) ?? (text("default_question_text") || "");
   question.addEventListener("input", () => keep(QUESTION_KEY, question.value));
   store.mounted = true;
+  $("rag-loading").remove();
+  $("main-content").classList.remove("is-loading");
   everyTab("mount");
   everyTab("render");
   setTabAndAnchor();

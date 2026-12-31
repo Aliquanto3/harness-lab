@@ -28174,7 +28174,7 @@ def s_glossary(r: Run) -> None:
     the page, as the briques' and scenarios' texts will be."""
     page = r.page
     page.set_viewport_size({"width": 1400, "height": 900})
-    for path in ("", "llm", "rag", "mcp", "security", "diagnostic"):
+    for path in ("", "llm", "rag", "mcp", "security", "evaluation", "diagnostic"):
         name = path or "index"
         page.goto(f"{r.stack.app_url}/{path}")
         toggle = page.locator("#glossary-toggle")
@@ -31889,6 +31889,28 @@ _SEVEN_TABS_JS = """() => {
 }"""
 
 
+def _evaluation_during_run(r: Run) -> None:
+    """U15: the page opened during a run while the server does not answer: once it does, the page
+    goes to the results and says the end."""
+    page = r.page
+    page.route("**/api/agent_eval/state", lambda route: route.abort())
+    page.goto(f"{r.stack.app_url}/evaluation")
+    expect(page.locator("#ev-messages [role=alert]")).to_be_visible(timeout=10000)
+    before = len(_eval_state(r)["runs"])
+    r.api("POST", "/api/agent_eval/runs", {"case_id": None, "k": 1})
+    page.unroute("**/api/agent_eval/state")
+    expect(page.locator(".ev-progress")).to_be_visible(timeout=10000)
+    step = page.locator(".ev-steps [aria-current='step']").get_attribute("data-step")
+    _eval_finished(r, before)
+    said = page.locator("#ev-live").text_content()
+    r.check(
+        step == "2" and said.startswith("Exécution finie : "),
+        "page ouverte pendant une exécution, serveur muet : à la reprise, étape 2, puis la "
+        "fin annoncée",
+        f"étape {step}, {said!r}",
+    )
+
+
 def s_evaluation_page(r: Run) -> None:
     """U7: the shared bar with its seven tabs, « Dépense » and the refusals shown (injected into
     `/api/state`), in three languages, normal and projection, from 840 to 1 600 px on one line, and
@@ -31962,6 +31984,7 @@ def s_evaluation_page(r: Run) -> None:
             "remet seule, le cas de l'adresse gardé",
             str(blind),
         )
+        _evaluation_during_run(r)
         _goto_evaluation(r)
         page.evaluate("() => document.documentElement.setAttribute('data-theme', 'dark')")
         r.shot("evaluation-sombre")
@@ -34008,6 +34031,36 @@ def _undo_cross(r: Run) -> None:
     close_brick(page)
 
 
+def _undo_over_glossary(r: Run) -> None:
+    """U15: on a narrow window the glossary covers the page: « Annuler » stays over it and works,
+    and « Fermer » stays reachable."""
+    page = r.page
+    problems = []
+    for width in (390, 800):
+        page.set_viewport_size({"width": 1600, "height": 900})
+        r.launch("short_memory")
+        page.set_viewport_size({"width": width, "height": 844})
+        time.sleep(0.3)
+        page.click("#reset-button")
+        undo = page.locator("#d2-undo-button")
+        expect(undo).to_be_visible(timeout=5000)
+        page.locator("#glossary-toggle").click()
+        expect(page.locator("#glossary-panel")).to_be_visible(timeout=5000)
+        for button in (undo, page.locator("#glossary-close")):
+            if why := button.evaluate(_REACHABLE_JS):
+                problems.append(f"{width} px : {why}")
+        seq = r.ev.mark()
+        undo.click(timeout=3000)
+        r.ev.wait("clear_undone", seq, timeout=10)
+        page.locator("#glossary-close").click()
+    page.set_viewport_size({"width": 1600, "height": 900})
+    r.check(
+        not problems,
+        "U15 : 390 et 800 px, glossaire ouvert : « Annuler » et « Fermer » atteignables",
+        "; ".join(problems),
+    )
+
+
 def _undo_over_bar(r: Run) -> None:
     """U2: from 390 to 1920 px, projection included, the banner lies over no control of the
     bottom bar nor over its notes, a pane linked and « Dépense » shown too; a turn started in
@@ -34194,6 +34247,7 @@ def s_effacement_annulable(r: Run) -> None:
     )
     _undo_cross(r)
     _undo_over_bar(r)
+    _undo_over_glossary(r)
     # 4. The human validation: « Refuser » has the focus, « Autoriser et ne plus demander » is last.
     r.launch("network_tools")
     r.set_brick("Hooks", True)
@@ -34753,6 +34807,65 @@ def _arch_zone_labels(r: Run) -> None:
     _switch_language(r, "fr")
 
 
+# U15: the message field and « Envoyer » under the pointer, and the conversation's end in view once
+# scrolled to: '' when all is, else what is wrong.
+_PHONE_CHAT_JS = """() => {
+  const chat = document.getElementById('chat');
+  chat.scrollTop = chat.scrollHeight;
+  document.getElementById('composer-input').scrollIntoView({ block: 'nearest' });
+  const problems = [];
+  const box = chat.getBoundingClientRect(), last = chat.lastElementChild.getBoundingClientRect();
+  if (chat.clientHeight < 130) problems.push(`conversation de ${chat.clientHeight} px`);
+  if (last.bottom > box.bottom + 1 || last.bottom < box.top + 10) {
+    problems.push('fin hors du cadre');
+  }
+  const seen = (what, x, y, node) => {
+    const over = document.elementFromPoint(x, y);
+    if (!over || !node.contains(over)) problems.push(`${what} : ${over?.id || over?.className}`);
+  };
+  seen('fin', box.left + box.width / 2, box.bottom - 4, chat);
+  for (const id of ['composer-input', 'composer-send']) {
+    const node = document.getElementById(id), b = node.getBoundingClientRect();
+    for (const y of [b.top + 4, b.bottom - 4]) seen(id, b.left + b.width / 2, y, node);
+  }
+  const layout = document.querySelector('.layout'), bar = document.querySelector('.top-bar');
+  const low = Math.max(...[...layout.querySelectorAll('.pane')]
+    .map((p) => p.getBoundingClientRect().bottom));
+  if (low > bar.getBoundingClientRect().top + 1) problems.push('volets sous la barre');
+  return problems.join(', ');
+}"""
+
+
+def _phone_reading(r: Run) -> None:
+    """U15: « Vue humain » in focus mode, the bar on several lines: the message field and the end
+    of a long conversation in view at 360, 390 and 767 px, normal and projection."""
+    page = r.page
+    page.set_viewport_size({"width": 1600, "height": 900})
+    r.launch("short_memory")
+    r.send("Bonjour [long]")
+    for projection in (False, True):
+        page.set_viewport_size({"width": 1600, "height": 900})
+        if projection:
+            _toggle_projection(page, stage=True)
+        page.locator('.pane[data-pane="human"] .pane-focus').click()
+        problems = []
+        for width, height in ((360, 800), (390, 844), (767, 1024)):
+            page.set_viewport_size({"width": width, "height": height})
+            time.sleep(0.3)
+            if why := page.evaluate(_PHONE_CHAT_JS):
+                problems.append(f"{width} px : {why}")
+        mode = "projection" if projection else "normal"
+        r.check(
+            not problems,
+            f"U15 : mode {mode}, Vue humain en mode focus, 360 à 767 px : champ de message et "
+            "fin de la conversation visibles",
+            "; ".join(problems),
+        )
+        page.set_viewport_size({"width": 1600, "height": 900})
+        page.locator('.pane[data-pane="human"] .pane-focus').click()
+    _toggle_projection(page)
+
+
 def _phone_bar(r: Run) -> None:
     """U15: from 360 to 767 px, in fr, en and de, normal and projection: the bar wraps inside the
     window, at rest and during a turn started elsewhere, a status message included; its two panels
@@ -34887,6 +35000,7 @@ def s_barre_du_bas(r: Run) -> None:
             if projection:
                 _toggle_projection(page)
     _phone_bar(r)
+    _phone_reading(r)
     _bottom_bar_arrows(r)
     _arch_zone_labels(r)
     page.set_viewport_size({"width": 1280, "height": 720})
@@ -35673,9 +35787,18 @@ def _rag_tab_before_catalog(r: Run) -> None:
         page.goto(f"{r.stack.app_url}/rag#build")
         r.poll(lambda: bool(held), 10)
         early = (build.is_visible(), page.locator("#rag-panel-discover").is_visible())
+        alone = (build.inner_text().strip(), page.locator("#rag-run").is_visible())
         page.click("#rag-tab-compare")
         pressed = (compare.is_visible(), page.url.endswith("/rag#compare"), len(held))
+        moved = compare.inner_text().strip()
         release()
+        r.check(
+            alone == ("Chargement…", False)
+            and moved == "Chargement…"
+            and page.locator("#rag-loading").count() == 0,
+            "U15 : avant le catalogue, l'onglet dit « Chargement… », sans cadre vide ni bouton",
+            f"{alone} {moved!r}",
+        )
         r.check(
             early == (True, False) and pressed == (True, True, 1) and compare.is_visible(),
             "U15 : /rag#build avant l'arrivée du catalogue : « Construire » affiché ; l'onglet "
@@ -37982,10 +38105,27 @@ def _setup_fits(r: Run, what: str) -> None:
     r.check(wide["out"] == [] and wide["page"] <= 0, f"U6 : {what} : rien ne déborde", str(wide))
 
 
+# U15: `window.__clocks`, the intervals of one second still running (only while asked for: the
+# init script stays for the pages after).
+_COUNT_CLOCKS_JS = """(() => {
+  if (!location.host || sessionStorage.getItem('e2e-clocks') !== '1') return;
+  const [set, clear] = [window.setInterval, window.clearInterval];
+  window.__clocks = new Set();
+  window.setInterval = (work, ms, ...rest) => {
+    const id = set(work, ms, ...rest);
+    if (ms === 1000) window.__clocks.add(id);
+    return id;
+  };
+  window.clearInterval = (id) => { window.__clocks.delete(id); clear(id); };
+})();"""
+
+
 def _setup_activity(r: Run, box: Any) -> None:
     """U15: during a component, a moving bar (still when motion is reduced) and the time since it
     began, written each second; the live region says the minutes only. At rest, the answer of the
-    server is edited to a component begun 110 s ago (the value itself: `tests/test_setup.py`)."""
+    server is edited to a component begun 100 s before the window opens, and counted on as the
+    server does (the value itself: `tests/test_setup.py`). Back in view, the page reads it again;
+    at the end, its clock stops."""
     page = r.page
     bar, timer = box.locator(".setup-activity"), box.locator(".setup-elapsed")
     said = box.locator("[role=status]")
@@ -37993,10 +38133,13 @@ def _setup_activity(r: Run, box: Any) -> None:
     def late(route: Any) -> None:
         response = route.fetch()
         body = response.json()
-        body["progress"] = first | {"elapsed_s": 110}
+        body["progress"] = (
+            first | {"elapsed_s": int(time.monotonic() - begun[0])} if begun else None
+        )
         body["report"] = None
         route.fulfill(response=response, json=body)
 
+    begun = [time.monotonic() - 100]
     first = {
         "phase": "extra",
         "index": 1,
@@ -38008,14 +38151,18 @@ def _setup_activity(r: Run, box: Any) -> None:
         "stop_note_text": None,
     }
     page.route("**/api/setup", late)
+    # The clocks of a second running in the page, counted from its load.
+    page.evaluate("() => sessionStorage.setItem('e2e-clocks', '1')")
+    page.add_init_script(_COUNT_CLOCKS_JS)
     try:
         page.reload()
         status = page.locator("#setup-status")
         expect(status).to_have_text(
             "Composant 1 sur 6 : Headroom, en cours depuis 1 minute", timeout=20_000
         )
+        begun[0] = time.monotonic() - 100
         page.locator("#setup-open").click()
-        expect(timer).to_have_text(re.compile(r"^Installation en cours depuis 1 min 5\d s\.$"))
+        expect(timer).to_have_text(re.compile(r"^Installation en cours depuis 1 min [45]\d s\.$"))
         page.evaluate(
             "() => { window.__said = [];"
             " const n = document.querySelector('.hl-dialog [role=status]');"
@@ -38041,7 +38188,7 @@ def _setup_activity(r: Run, box: Any) -> None:
             f"{moving} {still}",
         )
         expect(timer).to_have_text(
-            re.compile(r"^Installation en cours depuis 2 min 0\d s\.$"), timeout=20_000
+            re.compile(r"^Installation en cours depuis 2 min \d\d s\.$"), timeout=40_000
         )
         spoken = page.evaluate("() => [...new Set(window.__said)]")
         r.check(
@@ -38051,8 +38198,25 @@ def _setup_activity(r: Run, box: Any) -> None:
             "U15 : la durée avance chaque seconde ; le lecteur d'écran n'entend que les minutes",
             str(spoken),
         )
+        clocks = [page.evaluate("() => window.__clocks.size")]
+        begun[0] -= 600  # the page's clock stood still for ten minutes
+        page.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
+        expect(timer).to_have_text(
+            re.compile(r"^Installation en cours depuis 1[23] min \d\d s\.$"), timeout=5000
+        )
+        clocks.append(page.evaluate("() => window.__clocks.size"))
+        begun.clear()
+        page.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
+        expect(timer).to_have_count(0, timeout=5000)
+        clocks.append(page.evaluate("() => window.__clocks.size"))
+        r.check(
+            clocks[0] == clocks[1] == clocks[2] + 1,
+            "U15 : de retour sur la page, la durée est relue ; à la fin, la minuterie s'arrête",
+            str(clocks),
+        )
     finally:
         page.unroute("**/api/setup")
+        page.evaluate("() => sessionStorage.removeItem('e2e-clocks')")
     page.keyboard.press("Escape")
 
 

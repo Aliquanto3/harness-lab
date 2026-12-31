@@ -10,7 +10,8 @@
 // The progress follows `session_state` (`setup`: phase, index, count), relayed by the page as
 // `models-stream`; the live regions say each step, not each percentage.
 // U15: a component has no percentage and may take ten minutes: a moving bar and the time since it
-// began (`elapsed_s`, then counted here), written each second, said aloud once a minute.
+// began (`elapsed_s`, then counted here), written each second, said aloud once a minute. Read again
+// when the page comes back in view or after a sleep: the page's clock may have stood still.
 
 import { openDialog } from "/static/dialog.js";
 import { ready, t } from "/static/i18n.js";
@@ -18,12 +19,13 @@ import { setUnavailable } from "/static/reasons.js";
 
 const T = "diagnostic.setup";
 const CHECK_AGAIN_MS = 3000;
+const LATE_MS = 5000; // between two ticks a second apart: the workstation slept, or the page was throttled
 // A link that aims at a card or at a key field (« Ouvrir » of this very window): not covered.
 const aimed = new URLSearchParams(location.search).has("cible") || location.hash.startsWith("#cle=");
 const opener = document.getElementById("setup-open");
 const status = document.getElementById("setup-status");
 
-const view = { clock: null, since: null, arriving: true, data: null, dialog: null, seq: 0, sending: false, error: null, session: null, timer: null, burst: null };
+const view = { clock: null, since: null, ticked: 0, arriving: true, data: null, dialog: null, seq: 0, sending: false, error: null, session: null, timer: null, burst: null };
 
 // The window's body, kept from one opening to the next: its live region must outlive the redraws.
 const box = node("div", "setup");
@@ -70,7 +72,12 @@ async function refresh() {
     if (data.checking && view.dialog) view.timer = setTimeout(refresh, CHECK_AGAIN_MS);
   } catch {
     if (mine !== view.seq) return;
-    view.error = t(`${T}.load_failed`);
+    stopClock(); // nothing says any more that the component goes on
+    clearTimeout(view.timer);
+    if (view.data?.progress) view.timer = setTimeout(refresh, CHECK_AGAIN_MS); // its end is not missed
+    const text = t(`${T}.load_failed`);
+    if (view.error === text) return; // said once
+    view.error = text;
   }
   draw();
 }
@@ -134,14 +141,25 @@ function open() {
 // The seconds since the component began; null without one.
 const elapsed = () => (view.since === null ? null : Math.max(0, Math.floor((performance.now() - view.since) / 1000)));
 
-function followClock() {
-  const seconds = view.data.progress?.elapsed_s;
-  view.since = typeof seconds === "number" ? performance.now() - seconds * 1000 : null;
+function stopClock() {
   clearInterval(view.clock);
-  view.clock = view.since === null ? null : setInterval(tick, 1000);
+  view.clock = view.since = null;
+}
+
+// Runs with the window closed too: `#setup-status` says the minutes on the page.
+function followClock() {
+  stopClock();
+  const seconds = view.data.progress?.elapsed_s;
+  if (typeof seconds !== "number") return;
+  view.since = performance.now() - seconds * 1000;
+  view.ticked = Date.now();
+  view.clock = setInterval(tick, 1000);
 }
 
 function tick() {
+  const late = Date.now() - view.ticked > LATE_MS;
+  view.ticked = Date.now();
+  if (late) refresh();
   const line = content.querySelector("[data-setup-elapsed]");
   if (line) drawElapsed(line);
   announce(false); // its sentence only changes once a minute
@@ -331,6 +349,10 @@ document.addEventListener("models-stream", (event) => {
     clearTimeout(view.burst);
     view.burst = setTimeout(refresh, 100);
   }
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && view.data?.progress) refresh();
 });
 
 await ready;

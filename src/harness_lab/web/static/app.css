@@ -6904,6 +6904,14 @@ body > .site-nav {
     min-height: calc(100vh - 14rem);
   }
 
+  /* « Vue humain » alone grows with its content: the conversation keeps its 139 px (`.chat`) and
+     the message field stays whole, whatever the lines of the headers around them. */
+  body.focus-mode:has(.pane[data-pane="human"].is-focused) :is(.layout, .right, .top-row),
+  body.focus-mode .pane[data-pane="human"].is-focused {
+    flex: 1 0 auto !important; /* over the focused pane's own */
+    min-height: auto;
+  }
+
   /* Upwards from the bar's top edge, whatever the line of their button, clear of the shared bar
      on its three or four lines. */
   .top-bar .pane-menu,

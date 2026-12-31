@@ -2876,6 +2876,12 @@ body.stage-mode .right .pane-hide {
     top: var(--spacing-3);
     z-index: 41; /* the bar is 40, the drawer 42 */
   }
+
+  /* « Annuler » stays reachable for its ten seconds, over the panel, as over the drawer. The bar's
+     menus need no such rule: opening one closes the glossary (floating.js). */
+  body:has(> .glossary-panel:not([hidden])) > .d2-undo {
+    z-index: 44;
+  }
 }
 
 .glossary-head {

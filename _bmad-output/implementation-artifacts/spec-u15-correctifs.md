@@ -29,3 +29,27 @@ Source : message de l'orchestrateur (pas de section de SPEC). Hors périmètre :
 ## Reports
 - À 390 px, les cinq volets restent côte à côte : ceux de droite ont environ 37 px et leurs boutons sont coupés. « Volets ▾ », atteignable maintenant, permet d'en masquer. Une disposition empilée serait une story à part.
 - `McpWeb.hold` (`tests/test_mcp.py`) a la même forme de boucle sans borne ; hors demande, non modifié.
+
+## Revue
+
+### Passe 1 (2026-12-31, SHA revu dbd0009d, CI verte)
+
+Branche à jour de `origin/main` (aucun commit d'écart).
+
+| Constat | Étiquette, gravité | Source | Suite |
+|---|---|---|---|
+| Glossaire ouvert sous 840 px : « Annuler » recouvert pendant ses dix secondes | Important, medium | second avis 1 | Corrigé : le bandeau passe au-dessus du glossaire. Les menus de la barre n'ont pas le défaut : en ouvrir un ferme le glossaire (`floating.js`). E2E à 390 et 800 px |
+| Vue humain en mode focus : conversation de 0 px à 360 px, de 40 px à 390 px (1 px en projection), champ de message coupé à 360 px en projection | Important, medium | relecteur, second avis 6 | Corrigé sous 768 px : le volet grandit avec son contenu (139 px de conversation au moins), la page défile jusqu'à la barre. E2E à 360, 390 et 767 px, normal et projection |
+| `/rag#build` avant le catalogue : cadres vides et boutons sans effet | Important, low | second avis 3 | Corrigé : « Chargement… » seul dans l'onglet affiché. Le second rendu existait avant la story et ne coûte rien de visible : non modifié |
+| « Tout installer » : durée fausse après une veille ; minuterie sans fin si la lecture de l'état échoue | Important, low | second avis 4, relecteur | Corrigé : état relu au retour sur la page et après un trou de plus de 5 s ; minuterie arrêtée à la fin et sur échec, avec un nouvel essai toutes les 3 s. Fenêtre fermée, elle continue exprès : la page annonce les minutes |
+| E2E `_setup_activity` : fenêtre de 50 à 59 s | Nit, low | second avis 7 | Corrigé : la réponse simulée avance comme celle du serveur, marge de 20 s |
+| `s_glossary` : page Évaluation absente de la liste | Nit, low | revue de U7 | Corrigé |
+| Page Évaluation ouverte pendant une exécution, `GET /state` en échec : ni étape 2 ni annonce de fin | Pre-existing, low | revue de U7 | Corrigé à la demande de l'orchestrateur, avec E2E |
+| Glossaire au-dessus de la barre de 768 à 839 px | Nit, low | second avis 2 | Rejeté : voulu, la barre du haut y prend deux lignes |
+| `monotonic()` lu hors verrou | Nit, low | second avis 5 | Rejeté : le départ est lu sous le verrou, l'écart n'est pas observable |
+| Horloge remplacée dans `test_setup.py` | Nit, low | second avis 8 | Rejeté : l'horloge est une frontière externe, les valeurs attendues sont en dur |
+| Hors mode focus, à 360 et 390 px, Vue humain large de 27 à 60 px, champ de message hors de la fenêtre | Pre-existing, medium | relecteur | Reporté : disposition empilée, déjà dans « Reports » |
+
+Complexité : aucun constat.
+
+Proposé pour REVIEW.md : « Panneau flottant ou `z-index` changé : vérifier à 390 et 800 px que « Annuler » (`#d2-undo`) reste cliquable par-dessus ; barre qui change de hauteur : mesurer la conversation et le champ de message à 360 px, projection comprise. »
