@@ -5870,10 +5870,10 @@ body > .site-nav {
    Last in the file: wins over the older minimums above. From 1280 px the bar holds on one
    line: the scenario keeps about its first 15 characters, « Changer de modèle… » and « Évaluer
    l'agent » stay whole, the model's name keeps 11 characters (the whole names stay in the lists
-   and the tooltips). To make the room, from 1280 to 1480 px (to 1880 px in projection mode,
-   its texts being larger) the gauge puts its figures under its bar and its legend goes (each
-   segment's tooltip names its discipline). Under 1280 px (and from 1000 px) the bar takes a
-   second line rather than cut anything. */
+   and the tooltips). To make the room, from 1280 to 1440 px (to 1480 px with a chip linked, to
+   1880 px in projection mode, its texts being larger) the gauge puts its figures under its bar
+   and its legend goes (each segment's tooltip names its discipline). Under 1280 px (and from
+   1000 px) the bar takes a second line rather than cut anything. */
 @media (min-width: 1000px) {
   :is(:root, :root.projection) .top-bar:not(:has(.pane-chip.is-linked)) > select.scenario-picker {
     min-width: calc(8em + 1.25em + 2 * var(--spacing-3) + 2px);
@@ -5921,14 +5921,21 @@ body > .site-nav {
   }
 }
 
-/* « Réinitialiser » says its symbol up to 1800 px (its accessible name and tooltip unchanged). */
-@media (min-width: 1280px) and (max-width: 1800px) {
+/* « Réinitialiser » says its symbol up to 1600 px, and up to 1800 px with a chip linked (its
+   accessible name and tooltip unchanged). */
+@media (min-width: 1280px) and (max-width: 1600px) {
   :root:not(.projection) .top-bar .reset-word {
     display: none;
   }
 }
 
-@media (min-width: 1280px) and (max-width: 1480px) {
+@media (min-width: 1600.02px) and (max-width: 1800px) {
+  :root:not(.projection) .top-bar:has(.pane-chip.is-linked) .reset-word {
+    display: none;
+  }
+}
+
+@media (min-width: 1280px) and (max-width: 1440px) {
   :root:not(.projection) .top-bar > .gauge {
     display: grid;
     grid-template-columns: max-content;
@@ -5960,6 +5967,41 @@ body > .site-nav {
   }
 
   :root:not(.projection) .top-bar .gauge-bar {
+    min-width: 0;
+  }
+}
+
+/* The same, up to 1480 px, with a chip linked (the button that no longer gives way). */
+@media (min-width: 1440.02px) and (max-width: 1480px) {
+  :root:not(.projection) .top-bar:has(.pane-chip.is-linked) > .gauge {
+    display: grid;
+    grid-template-columns: max-content;
+    row-gap: 3px;
+    align-content: center;
+    min-width: max-content;
+  }
+
+  .top-bar:has(.pane-chip.is-linked) .gauge-figures {
+    font-size: var(--typography-label-font-size);
+  }
+
+  :root:not(.projection) .top-bar:has(.pane-chip.is-linked) .gauge-figures {
+    max-width: 22em;
+  }
+
+  .top-bar:has(.pane-chip.is-linked) .cache-gauge-bar {
+    width: 40px;
+  }
+
+  :root:not(.projection) .top-bar:has(.pane-chip.is-linked) .gauge-stack {
+    display: contents;
+  }
+
+  :root:not(.projection) .top-bar:has(.pane-chip.is-linked) .gauge-legend {
+    display: none;
+  }
+
+  :root:not(.projection) .top-bar:has(.pane-chip.is-linked) .gauge-bar {
     min-width: 0;
   }
 }
@@ -6745,9 +6787,10 @@ body > .site-nav {
   }
 }
 
-/* Projection mode, wider: « Réinitialiser » keeps its symbol, the room of the button above. */
+/* Projection mode, wider, a chip linked: « Réinitialiser » keeps its symbol, the room of the
+   button above. */
 @media (min-width: 1880px) and (max-width: 2000px) {
-  :root.projection .top-bar .reset-word {
+  :root.projection .top-bar:has(.pane-chip.is-linked) .reset-word {
     display: none;
   }
 }

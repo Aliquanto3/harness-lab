@@ -5480,7 +5480,8 @@ def _long_gauge_sentence(r: Run) -> None:
     """T12: the gauge saying its first tier (its longest sentence, written into the page:
     `clear_tool_results` plays the tier itself) keeps « Réinitialiser » in the window from 768 px,
     and shows « (60 %) » from 1280 to 1440 px, in the three languages; at 390 px, where the bar is
-    wider than the window anyway, the model menu's button does not widen it."""
+    wider than the window anyway, the model menu's button does not widen it. With no chip linked,
+    the wider windows keep the gauge's legend and, past 1600 px, « Réinitialiser » in words."""
     page = r.page
     viewport = page.viewport_size
     figures = page.locator("#gauge-figures")
@@ -5513,6 +5514,24 @@ def _long_gauge_sentence(r: Run) -> None:
                     not problems,
                     f"{width} × {height} en {mode}, jauge au premier palier : « Réinitialiser » "
                     "dans la fenêtre" + (", « (60 %) » lisible" if width >= 1280 else ""),
+                    "; ".join(problems),
+                )
+            # No chip linked: nothing gives way that fitted before T12.
+            wider = [(1920, 1080)]
+            if not projection_on:
+                wider += [(1470, 956), (1707, 960)]
+            for width, height in wider:
+                page.set_viewport_size({"width": width, "height": height})
+                time.sleep(0.3)
+                problems = _top_bar_problems(r, None)
+                if width > 1600 and not page.locator("#reset-button .reset-word").is_visible():
+                    problems.append("« Réinitialiser » réduit à son symbole")
+                if not page.locator("#gauge-legend").is_visible():
+                    problems.append("légende de la jauge absente")
+                r.check(
+                    not problems,
+                    f"{width} × {height} en {mode}, sans volet lié : légende de la jauge"
+                    + (" et « Réinitialiser » en toutes lettres" if width > 1600 else ""),
                     "; ".join(problems),
                 )
             page.set_viewport_size({"width": 390, "height": 844})
