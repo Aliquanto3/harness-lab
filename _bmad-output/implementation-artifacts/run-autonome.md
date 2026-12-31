@@ -103,3 +103,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 13:50 · U11 · review · passe 1 interrompue, correctif non testé poussé ; à finir · fcae3886
 - 2026-12-31 13:50 · U12 · CI · rouge (test_web_tokens : rgb( en dur dans pages.css, ubuntu et windows) · 55ea77db
 - 2026-12-31 13:50 · U1 · review · passe 1 (Opus) : 0 Important, 1 nit corrigé ; E2E à rejouer, CI attendue · 8353596d
+- 2026-12-31 13:51 · run · capitalisation · Proposé pour REVIEW.md : panneau flottant à 390 px, son en-tête et « Fermer » ne passent pas sous la barre du haut repliée · -
