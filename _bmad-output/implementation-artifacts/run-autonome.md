@@ -77,3 +77,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 13:05 · U1 · CI · verte avant revue · 301a164c
 - 2026-12-31 13:05 · U1 · review · lancé (Opus) · 301a164c
 - 2026-12-31 13:13 · U8 · second-avis · 1 medium (« Ralenti » non annoncé si le film arrive sur la couche clé par Suivant ou le curseur), 3 low ; revue dès la fin de la CI · 7a0b2f32
+- 2026-12-31 13:14 · U13 · dev · fini, 408 tests ciblés après la dernière retouche, 110 vérifications E2E · 28311bd9
