@@ -148,3 +148,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 15:45 · U11 · capitalisation · Proposé pour REVIEW.md : fausse clé d'un test, jamais quatre chiffres (une date ou une durée les contient au hasard) · -
 - 2026-12-31 15:55 · U12 · review · passe 1 (Opus) : 3 Important corrigés (couleur en dur, double bouton de reconnexion, focus perdu à la fermeture), 5 low corrigés ; 136 et 75 vérifications E2E, 0 échec ; passe 2 (Sonnet) sur le correctif après la CI · f58ab1c4
 - 2026-12-31 15:55 · U12 · recette · « Agrandir le schéma » absent ; à 1366 × 768, choix différent, le volet défile de 40 px · -
+- 2026-12-31 15:55 · U12 · capitalisation · Proposé pour REVIEW.md : dialog.js, E2E avec ouvreur redessiné ou disparu et bulle ouverte dedans ; un état « changé » se compare à la valeur en vigueur, jamais à un drapeau · -
