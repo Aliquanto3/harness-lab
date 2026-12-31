@@ -139,3 +139,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 15:41 · U13 · review · passe 1 (Opus) : 3 Important corrigés (briques estompées illisibles, 0,28 porté à 0,65 ; carte ouverte non mise à jour ; Raisonnement dit éteint à tort), 126 vérifications E2E ; passe 2 (Sonnet) sur le correctif à la fin de la CI · dc389f1c
 - 2026-12-31 15:41 · U13 · recette · écart à la maquette : briques estompées à 65 % au lieu de 28 %, pour rester lisibles ; à juger au vidéoprojecteur · -
 - 2026-12-31 15:41 · U13 · capitalisation · Proposé pour REVIEW.md : élément estompé mais cliquable, texte à 4,5:1 opacité comprise (_contrast_sweep saute opacity < 1) · -
+- 2026-12-31 15:42 · U14 · review · passe 1 (Opus) : 1 medium et 1 low corrigés (exemple signalé comme écrit à la main ; attention et place des mots), 64 vérifications E2E ; textes seuls, pas de passe 2, CI attendue · 5677afc0
