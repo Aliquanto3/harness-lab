@@ -31018,6 +31018,8 @@ def s_agent_eval(r: Run) -> None:
     detail = page.locator("#ev-detail")
     current_step = page.locator(".ev-steps [aria-current='step']")
     try:
+        r.goto_app()
+        r.wait_idle()
         r.api("DELETE", "/api/agent_eval/cases")
         if (r.state().get("context_window_state") or {}).get("configured") != 8192:
             _apply_window(r, 8192)
