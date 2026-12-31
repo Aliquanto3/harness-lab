@@ -242,3 +242,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 19:57 · U10 · recette · accolade à 390 px et en projection ; tableau du Raisonnement avec un vrai modèle qui raisonne ; énergie avec CodeCarbon ; en allemand à 390 px en projection le tableau coupe des mots · -
 - 2026-12-31 19:58 · U15 · review · #416, passe 1 lancée (Opus) pendant la CI · dbd0009d
 - 2026-12-31 20:00 · U10 · second-avis · 3 medium (chiffres perdus pour une réponse arrêtée ou en erreur), 4 low ; décision : aucune mesure connue ne disparaît ; revue lancée (Opus) · 6a95184d
+- 2026-12-31 20:21 · U10 · review · passe 1 (Opus) : 3 medium (chiffres perdus d'une réponse arrêtée ou en erreur) et 6 low corrigés ; 972 tests, 300 vérifications E2E, 0 échec ; choix validé : un appel refusé avant toute réponse n'a pas de tableau ; passe 2 et CI en cours · a61ca0b0
