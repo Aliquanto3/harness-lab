@@ -9,7 +9,7 @@ Spec : `_bmad-output/specs/spec-harness-lab-retours-2026-12-31/SPEC.md` (14 stor
 | Dans le run | Lot U (U1 à U15) | U15 : suite complète, version, cahier de recette T + U ; release publiée seulement après accord d'Anaël |
 | Hors run | Lots J à Q, lot I | en pause |
 
-Au plus 6 stories en développement (demande d’Anaël du 2026-12-31) à la fois ; 8 agents actifs au plus ; un seul E2E à la fois.
+Au plus 5 stories en développement et 7 agents actifs (poste saturé à 6 et 8 le 2026-12-31) ; un seul E2E à la fois.
 
 ## Règles
 
@@ -106,3 +106,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 13:51 · run · capitalisation · Proposé pour REVIEW.md : panneau flottant à 390 px, son en-tête et « Fermer » ne passent pas sous la barre du haut repliée · -
 - 2026-12-31 13:51 · U8 · review · passe 1 interrompue : 1 medium corrigé, 2 E2E à rejouer · c32c0982
 - 2026-12-31 13:51 · run · blocked · prêt pour le redémarrage : 8 branches poussées, 0 agent actif · -
+- 2026-12-31 14:42 · run · décision · reprise après redémarrage : 22,3 Go libres, pool 0,76 Go, quota jaune à 2 % (épuisement estimé le 2027-01-04) ; 5 développements, 7 agents au plus · 1f131250
