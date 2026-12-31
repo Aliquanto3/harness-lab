@@ -309,8 +309,13 @@
   color: inherit;
 }
 
+/* Dimmed, still readable: 0.65 is the least that keeps 4.5:1 in both themes, with the ink of
+   the text for a brick that is off too (the mock-up's 0.28 gave 1.5 to 2.4:1). The pale
+   border makes up for it: a brick kept, even off, has its discipline's. */
 .harness-map-brick.is-dimmed:not(:hover, :focus-visible, [aria-expanded="true"]) {
-  opacity: 0.28;
+  border-color: var(--color-line);
+  color: var(--color-ink);
+  opacity: 0.65;
 }
 
 @media (prefers-reduced-motion: no-preference) {

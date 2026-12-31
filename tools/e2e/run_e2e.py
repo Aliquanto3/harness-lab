@@ -15891,6 +15891,15 @@ def s_reasoning_locked(r: Run) -> None:
         )
         r.shot("t2-bandeau-impose")
         close_brick(r.page)
+        # U13: the harness map says the same: on, whatever the switch was.
+        r.page.locator("#harness-map-open").click()
+        on_map = r.page.locator('.harness-map-brick[data-brick="reasoning"]')
+        r.check(
+            on_map.inner_text().split() == ["Raisonnement", "Capacité"],
+            "carte : une brique imposée par le modèle n'est pas dite éteinte",
+            on_map.inner_text(),
+        )
+        r.page.locator("#harness-map-close").click()
     finally:
         # Entry A back whatever happened: the scenarios after this one play on it.
         if (r.state().get("active_model") or {}).get("ref") != MODEL_ENTRY_ID:
@@ -27418,6 +27427,46 @@ _MAP_FAULTS_JS = """() => {
 }"""
 
 
+# U13: the texts of the dimmed bricks under 4.5:1, the brick's opacity counted
+# (`_contrast_sweep` skips what is faded).
+_MAP_DIMMED_JS = """() => {
+  const rgb = (c) => c.match(/[\\d.]+/g).slice(0, 3).map(Number);
+  const lum = (c) => {
+    const l = c.map(v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2];
+  };
+  const low = [];
+  const dimmed = [...document.querySelectorAll('.harness-map-brick.is-dimmed')];
+  if (!dimmed.length) low.push('aucune brique estompée');
+  for (const e of dimmed) {
+    const under = rgb(getComputedStyle(e.closest('.harness-map-box')).backgroundColor);
+    const own = getComputedStyle(e);
+    const o = Number(own.opacity);
+    const seen = (c) => rgb(c).map((v, i) => v * o + under[i] * (1 - o));
+    if (o === 1) low.push(`${e.dataset.brick} pas estompée`);
+    for (const node of e.querySelectorAll('span')) {
+      const [a, b] = [lum(seen(getComputedStyle(node).color)), lum(seen(own.backgroundColor))];
+      const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      const text = [...node.childNodes].some(n => n.nodeType === 3);
+      if (text && ratio < 4.5) low.push(`${e.dataset.brick} ${ratio.toFixed(2)}`);
+    }
+  }
+  return low;
+}"""
+
+
+def _map_dimmed_unreadable(page: Page) -> list[str]:
+    """The faults of `_MAP_DIMMED_JS` under each role of the filter, back on « Tout »."""
+    faults = []
+    for role in ("guide", "sensor", "capability"):
+        page.locator(f'#harness-map-dialog [data-filter="{role}"]').click()
+        page.mouse.move(0, 0)
+        page.wait_for_timeout(250)  # the 150 ms fade
+        faults += [f"{role} : {fault}" for fault in page.evaluate(_MAP_DIMMED_JS)]
+    page.locator('#harness-map-dialog [data-filter="all"]').click()
+    return faults
+
+
 def s_harness_map_panel(r: Run) -> None:
     """U13: the map along a turn; its legend filters by role from the keyboard; a click on a
     brick opens the side panel, Escape gives the focus back; « Ouvrir cette brique » opens its
@@ -27473,6 +27522,33 @@ def s_harness_map_panel(r: Run) -> None:
             "Échap ferme le volet, pas la carte, et rend le focus à la brique",
             page.evaluate(active),
         )
+
+        # The open map follows the session: a switch, then the end of a module.
+        memory = brick("global_memory")
+        r.api("POST", "/api/intentions/brick", {"brick": "global_memory", "wanted": True})
+        expect(memory).to_contain_text("Guide", timeout=5000)
+        memory.click()
+        page.locator("#harness-map-detail-close").focus()
+        r.api("POST", "/api/intentions/brick", {"brick": "global_memory", "wanted": False})
+        expect(panel).to_contain_text("Cette brique apparaît au module 2", timeout=5000)
+        r.check(
+            memory.inner_text() == "À découvrir · module 2"
+            and page.evaluate(active) == "harness-map-detail-close",
+            "carte ouverte : une brique éteinte ailleurs change, le volet garde le focus",
+            f"{memory.inner_text()} / {page.evaluate(active)}",
+        )
+        page.keyboard.press("Escape")
+        modules = r.state()["scenario_changed"]["program"]["modules"]
+        done = [s["id"] for m in modules[:2] for s in m["scenarios"]]
+        r.api("POST", "/api/intentions/progress", {"journey_id": "full", "done": done})
+        expect(memory).to_contain_text("Éteinte", timeout=5000)
+        r.check(
+            page.evaluate(active) == "global_memory",
+            "carte ouverte : un module fait révèle ses briques, la brique garde le focus",
+            page.evaluate(active),
+        )
+        r.api("POST", "/api/intentions/progress", {"journey_id": "full", "done": []})
+        expect(memory).to_contain_text("À découvrir", timeout=5000)
         dialog.locator("#harness-map-show-all").click()
 
         # The filter, from the keyboard.
@@ -27613,6 +27689,10 @@ def s_harness_map_panel(r: Run) -> None:
                 brick(brick_id).click()
                 low += _contrast_sweep(r, ["#harness-map-grid", "#harness-map-detail"])
             r.check(not low, f"{theme} : contraste AA de la carte et du volet", str(low))
+            page.keyboard.press("Escape")
+            low = _map_dimmed_unreadable(page)
+            r.check(not low, f"{theme} : les briques estompées restent lisibles (AA)", str(low))
+            brick("reasoning").click()
             colours = {
                 b: r.css(brick(b), "border-top-color") for b in ("system_prompt", "rag", "tools")
             }
@@ -27648,8 +27728,17 @@ def s_harness_map_panel(r: Run) -> None:
                 not faults and seen, f"{mode} : rien de coupé, le volet est à l'écran", str(faults)
             )
             r.shot(f"u13-carte-{mode}")
+            covered = page.evaluate(
+                "() => { const e = document.getElementById('harness-map-close');"
+                " const b = e.getBoundingClientRect();"
+                " const x = b.left + b.width / 2, y = b.top + b.height / 2;"
+                " return document.elementFromPoint(x, y) !== e; }"
+            )
+            r.check(not covered, f"{mode} : « Fermer » n'est sous aucune barre")
             page.keyboard.press("Escape")
             r.check(page.evaluate(active) == "hooks", f"{mode} : focus rendu à la brique")
+            low = _map_dimmed_unreadable(page)
+            r.check(not low, f"{mode} : les briques estompées restent lisibles (AA)", str(low))
             page.keyboard.press("Escape")
             expect(dialog).to_be_hidden(timeout=5000)
             if mode == "projection":

@@ -21,7 +21,7 @@ import { feedBar } from "./bar.js";
 import { announceFloating, closeWhenOtherOpens, focusablesIn } from "./floating.js"; // D3 (K-08, K-09)
 import { bindSummary, detailItemId, onDetailChange, openDetail, refreshDetail } from "./detail-drawer.js"; // S16, S17
 import { askPrediction, forgetAnswers, forgetPredictions, loadQuiz, openQuiz, predictionFor, questionsOf, recapNode } from "./quiz.js"; // H3 (I-04, I-05)
-import { openHarnessMap, setupHarnessMap } from "./harness-map.js"; // V1.4-2, U13
+import { openHarnessMap, refreshHarnessMap, setupHarnessMap } from "./harness-map.js"; // V1.4-2, U13
 import { initToolbar } from "./toolbar.js"; // D3 (I-16): the bottom bar, a real toolbar
 import { installParts, installing } from "./install-hint.js"; // S13
 import { otherModelsLink } from "./other-models-link.js"; // J7
@@ -1318,6 +1318,7 @@ function render() {
   renderGuide(); // H1: after the chat and the cards, whose nodes it points at
   syncQuizChip(findScenario(store.scenarios?.active)); // H3: « Quiz du module », in the composer's row
   renderTrainerMode(); // H4
+  refreshHarnessMap(); // U13
 }
 
 function el(tag, className, text) {

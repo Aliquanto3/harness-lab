@@ -26,11 +26,13 @@ let host = null; // { bricks(), scenarios(), openBrick(id) }, given by the page
 let origin = null; // what opened the map, where the focus goes back
 let filter = "all";
 let selected = null; // the id of the brick the side panel tells
+let drawn = []; // the session's payloads the open map was drawn from
 // K7: « Tout afficher » is the page's choice (kept while the page lives), not the session's.
 let showAll = false;
 
 const rolesOf = (brick) => (brick.roles.length ? brick.roles : ["capability"]);
-const isOff = (brick) => !(brick.wanted && brick.available);
+// A model that always reasons keeps its brick on, whatever `wanted` (`always_text`, story 13).
+const isOff = (brick) => !(brick.always_text || (brick.wanted && brick.available));
 const isOffPath = (brick) => !showAll && !brick.first_module;
 const brickOf = (id) => host.bricks().find((b) => b.id === id);
 const brickButton = (id) => [...document.querySelectorAll(".harness-map-brick")].find((b) => b.dataset.brick === id);
@@ -297,7 +299,26 @@ function showAllButton() {
   return toggle;
 }
 
+const payloads = () => [host.bricks(), host.scenarios()];
+
+// Called at each render of the page (every 50 ms during a turn): the open map is drawn again
+// only when the session sent new bricks or scenarios (a turn that ends a module, a download).
+export function refreshHarnessMap() {
+  if (!$("harness-map-dialog").open || payloads().every((payload, i) => payload === drawn[i])) return;
+  drawn = payloads();
+  const active = document.activeElement;
+  const inPanel = $("harness-map-detail").contains(active);
+  const { id } = active;
+  const brickId = active.dataset.brick;
+  drawGrid();
+  drawPanel();
+  if (active.isConnected) return;
+  const twin = brickId ? brickButton(brickId) : inPanel && ($(id) ?? $("harness-map-detail"));
+  if (twin) twin.focus({ preventScroll: true });
+}
+
 function draw() {
+  drawn = payloads();
   const top = el("div", "harness-map-top");
   top.append(el("p", "harness-map-intro", t(`${MAP}.intro`)), showAllButton());
   const wrap = el("div", "harness-map-wrap");
