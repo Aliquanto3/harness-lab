@@ -225,3 +225,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 18:41 · U10 · dev · lancé (Sonnet), empilé sur la branche de U9 · 1a4af114
 - 2026-12-31 18:42 · U15 · dev · correctifs reportés lancés (Opus), branche fix/u15-reports : 390 px, « Tout installer », « Tout télécharger », test_mcp, projection_pages · 3e4bf8c4
 - 2026-12-31 19:03 · U7 · review · passe 1 (Opus) : 3 Important corrigés (eau partielle, comparaison de cas interrompus, serveur muet), 3 low ; 82 et 36 vérifications E2E, 0 échec ; passe 2 (Sonnet) lancée pendant la CI · c7cb9ec2
+- 2026-12-31 19:03 · U7 · capitalisation · Proposé pour REVIEW.md : une somme ou une comparaison affichée dit ce qui lui manque (appels sans mesure, essais non lancés ou en nombre différent) · -
