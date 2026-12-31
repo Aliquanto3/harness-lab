@@ -204,3 +204,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-31 00:50 · run · integration-local · parcours complet fini : 22 tranches vertes sur 26 au moins, model_catalog rejoué seul · 159c75ad
 - 2026-12-31 00:56 · run · integration-local · model_catalog rejoué seul deux fois : vert ; échec du parcours = aléa de l'outil de test (Route.fulfill) · efb8b274
 - 2026-12-31 01:08 · T12 · dev · fini : bouton lisible dès 840 px, « Premier palier » ne pousse plus Réinitialiser ; security_module et iam non reproduits (aléa probable) · adcea78d
+- 2026-12-31 01:08 · T12 · PR · #389 ouverte · adcea78d
