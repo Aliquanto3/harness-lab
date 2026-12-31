@@ -37,7 +37,7 @@ Cahier : `docs/recette/cahier-recette-lot-t-2026-12-30.html`.
 
 **Résultat** : les 11 stories (T1 à T11) et un correctif né du parcours complet (T12) sont sur `main` ; version 2.10.0 préparée (PR 391), publiée seulement après accord d'Anaël.
 
-**Mesures** : parcours complet de 123 scénarios en 26 tranches (23:47 à 00:49, avec d'autres agents) : 4 261 vérifications réussies, 17 en échec dans 4 scénarios. Bouton du modèle : vrai défaut de T5, corrigé (T12). `model_catalog` : vert deux fois seul. `security_module` et `iam` : non reproduits, cause non établie. Une session coupée deux fois (redémarrage à 21:12, coupure vers 21:46, reprise à 23:13) : aucun travail perdu.
+**Mesures** : parcours complet de 123 scénarios en 26 tranches (23:47 à 00:49, avec d'autres agents) : 4 261 vérifications réussies, 17 en échec dans 4 scénarios. Bouton du modèle : vrai défaut de T5, corrigé (T12). `model_catalog` : vert deux fois seul. `security_module` et `iam` : non reproduits, cause non établie. Lots 5, 7, 8, 13 et 17 rejoués sur `main` après T12 : 764 vérifications, 0 échec. Une session coupée deux fois (redémarrage à 21:12, coupure vers 21:46, reprise à 23:13) : aucun travail perdu.
 
 **Défauts connus, antérieurs au lot sauf mention**
 - Prompt système enregistré pendant « Évaluer l'agent » : écrasé à la fin de l'évaluation.
