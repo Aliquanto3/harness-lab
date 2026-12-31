@@ -23,3 +23,7 @@ status: 'review'
 
 - `search_more` qui échoue côté serveur (exception inattendue) répond 200 avec une liste vide : la page dit « Aucun autre modèle trouvé. » et l'erreur s'affiche dans ses contrôles. Comportement antérieur, dans la session.
 - À 390 px, la barre du bas débordait déjà : inchangé. « Réseau » et « ▾ » y restent entiers, le nom cède.
+
+## Vérifications
+
+- E2E, 0 échec : `diagnostic linked_view h5 ui_language barre_du_bas` (236 vérifications), puis `diagnostic model_switch model_search model_menu local_server model_catalog cache_module` (236). Les échecs du 2026-12-31 (« Test réussi » absent, « Envoyer » désactivé) ne se reproduisent pas sur le même code, poste moins chargé.

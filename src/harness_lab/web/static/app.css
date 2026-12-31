@@ -5936,7 +5936,7 @@ body > .site-nav {
   }
 
   /* Its texts stay larger than outside projection mode (13 px against 12), but not 15 and 18: at 1280
-     px the names, « Changer de modèle… » and « Évaluer l'agent » only then fit on one line. */
+     px the names, the model button and « Évaluer l'agent » only then fit on one line. */
   :root.projection .top-bar {
     --typography-label-font-size: 13px;
     --typography-number-font-size: 13px;
