@@ -679,6 +679,27 @@ suivants ne partent pas et les modèles finis restent. Ne sont pas compris, avec
 écrite : un modèle sous licence à accepter, un modèle dont un extra manque, et le classifieur de
 décision local quand une clé OpenRouter est enregistrée.
 
+### Tout installer
+
+Au premier lancement, s'il manque un composant (un [extra](installation.md#extras-optionnels)) ou un
+modèle, la page Modèles ouvre la fenêtre « Tout installer ». Elle liste ce qui manque avec les tailles, et
+rien ne part avant un clic. « Plus tard » ou Échap la ferme pour de bon ; le bouton « Tout installer »
+de la page la rouvre à tout moment. Fenêtre fermée, l'installation continue, et une ligne à côté de ce
+bouton dit où elle en est.
+
+HarnessLab installe d'abord les composants, un par un, puis les modèles : Qwen3.5-2B si aucun modèle
+de conversation n'est utilisable sur ce poste, le modèle témoin de l'Atelier LLM, puis ceux de
+l'onglet Autres modèles. La place est vérifiée avant le départ. Un échec n'arrête pas la suite : le bilan le nomme et
+propose « Réessayer ». Pendant l'installation, vous pouvez parcourir les pages, mais ni envoyer de
+message ni changer de modèle. « Arrêter » attend la fin du composant en cours ; pendant un modèle, il
+agit tout de suite et le fichier entamé est à reprendre depuis le début.
+
+Ne sont pas compris, avec leur raison écrite : un modèle sous licence à accepter, le classifieur de
+décision local quand une clé OpenRouter est enregistrée, et les deux plus grands modèles de l'Atelier
+LLM (1,0 et 2,2 Go), à télécharger depuis cet atelier.
+
+### Un même téléchargement partout
+
 Ce sont les mêmes boutons que dans les cartes du Harnais (brique RAG et son reranking, mode
 Composer de l'onglet 1, Construire, dans l'Atelier RAG, carte Garde-fous) : ils appellent le même téléchargement et montrent le
 même état. Chacun a un lien « Voir dans Autres modèles », qui ouvre l'onglet sur la carte du

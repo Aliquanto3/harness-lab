@@ -16,7 +16,9 @@
   <link rel="stylesheet" href="/static/pages.css" />
   <link rel="stylesheet" href="/static/diagnostic.css" />
   <link rel="stylesheet" href="/static/other-models.css" />
+  <link rel="stylesheet" href="/static/setup.css" />
   <script type="module" src="/static/other-models.js"></script>
+  <script type="module" src="/static/setup.js"></script>
 </head>
 <body class="annex-page">
   <!-- Lot D (D3, K-08): the first control to reach, before the bar; its target is the main content. -->
@@ -141,6 +143,8 @@
       <ul id="checks" class="diagnostic-list"><li class="loading-note" data-i18n="diagnostic.loading">Diagnostic en cours…</li></ul>
     </details>
 
+    <button type="button" id="setup-open" class="button-secondary" aria-haspopup="dialog" data-i18n="diagnostic.setup.open">Tout installer</button>
+    <span id="setup-status" class="welcome-reason" role="status"></span>
     <div class="welcome-harness">
       <button type="button" id="go-harness" class="button-primary" disabled data-i18n="diagnostic.welcome_harness_button">Aller au Harnais</button>
       <span id="go-harness-reason" class="welcome-reason" role="status"></span>
@@ -2577,6 +2581,7 @@
       showDetail(id, cardOf(id)?.querySelector(".model-card-head"));
       if (detailItemId() === id) document.querySelector(".model-card-detail input[data-key-input]")?.focus();
     }
+    document.addEventListener("setup-ended", () => loadDiagnostic()); // U6: Qwen may have arrived
     loadDiagnostic().then(openKeyFromHash).then(openStream);
   </script>
 </body>

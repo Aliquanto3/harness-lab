@@ -707,6 +707,17 @@ class WitnessModel(ModelFiles):
     """S3: `[llm_lab.witness]` of `harness-lab.toml`, the LLM workshop's witness model."""
 
 
+class SetupChatModel(ModelFiles):
+    """U6: `[setup.chat_model]` of `harness-lab.toml`, the installer's chat model (Qwen3.5-2B):
+    its size and sha256 are required, as `install.ps1` and `install.sh` check them."""
+
+    @model_validator(mode="after")
+    def _pinned(self) -> Self:
+        if any(not f.sha256 for f in self.files):
+            raise ValueError("files need a sha256")
+        return self
+
+
 class LayerModel(ModelFiles):
     """S24: one of `[[llm_lab.layer_models]]`, a larger model whose layers are read on the
     learner's text. Megabytes measured with `use_mmap=False`: `cost_mb` the peak of RSS its load
@@ -1956,6 +1967,21 @@ class Config:
                 ".".join(str(p) for p in e["loc"]) or "section" for e in exc.errors()
             )
             return None, _message("config.llm_witness.invalid", fields=fields)
+
+    @cached_property
+    def setup_chat_model(self) -> tuple[SetupChatModel | None, Message | None]:
+        """U6: the chat model « Tout installer » fetches (`[setup.chat_model]`), or why its
+        declaration is absent or invalid."""
+        raw = self.get("setup", "chat_model")
+        if raw is None:
+            return None, _message("config.setup_chat_model.absent")
+        try:
+            return SetupChatModel.model_validate(raw), None
+        except ValidationError as exc:
+            fields = ", ".join(
+                ".".join(str(p) for p in e["loc"]) or "section" for e in exc.errors()
+            )
+            return None, _message("config.setup_chat_model.invalid", fields=fields)
 
     @cached_property
     def llm_layer_models(self) -> tuple[list[LayerModel], list[Message]]:

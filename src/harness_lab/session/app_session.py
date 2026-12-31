@@ -290,6 +290,7 @@ from harness_lab.session.mcp_primitives import (
     PrimitiveRefused,
 )
 from harness_lab.session.refused import SendRefused
+from harness_lab.session.setup import CHAT_TARGET, Outcome, SetupQueue
 from harness_lab.skills import SkillsContent, SkillText, load_skills_content
 from harness_lab.subagent import SubagentContent, load_subagent_content
 from harness_lab.tools.executor import ToolExecutor
@@ -987,7 +988,7 @@ class CaseConfigSnapshot:
     auto_clear: bool = False  # P6: the short memory's automatic clearing, ticked by the learner
 
 
-class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
+class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQueue):
     """The only session once HarnessLab has a confirmed model."""
 
     def __init__(
@@ -1185,6 +1186,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         # S11: a model's layers read on the learner's text.
         self._layers = llm_layers.LayerLab(self._load_registry, self._install_stop)
         self._install_thread: threading.Thread | None = None
+        self._init_setup()  # U6: « Tout installer »
         self._rerank_model: RerankerModel | None = None  # J5: the brick's, active_models first
         self._declared_rerank_model: RerankerModel | None = (
             None  # J5: `[rag.reranker]`'s (workshop)
@@ -1542,6 +1544,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             # not the one downloading shows its « Télécharger » greyed with the progress.
             target = self._downloading_target if state == "download" else None
             batch = self._download_batch.progress() if target and self._download_batch else None
+            setup = self._setup.progress() if target and self._setup else None
         self._journal().emit(
             "session_state",
             {
@@ -1550,6 +1553,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                 "stoppable": stoppable,
                 "download_target": target,
                 "download_batch": batch,
+                "setup": setup,
                 "active_model": self.active_model(),
                 "language": language,
                 "language_locked": locked,
@@ -2525,25 +2529,33 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         `context_preview`. `None`: a local server only, no file to load. `name`: the
         candidate's readable name (an Ollama `model:tag`)."""
         choice = ModelChoice("file", model_path, name=name) if model_path else None
-        return self._executor.submit(self._boot, choice)
+        return self._submit_boot(choice)
 
     def boot_cloud(self, entry: CloudModel) -> Future[str]:
         """The launch's cloud model, prepared without any request (AD-21)."""
-        return self._executor.submit(self._boot, ModelChoice("cloud", entry.id, entry))
+        return self._submit_boot(ModelChoice("cloud", entry.id, entry))
 
     def boot_server(self, candidate: Any) -> Future[str]:
         """The launch's served model (story 18): `candidate` is its discovery candidate
         (`source = server`). Nothing is launched; no model loads in-process."""
-        return self._executor.submit(self._boot, ModelChoice.served(candidate))
+        return self._submit_boot(ModelChoice.served(candidate))
+
+    def _submit_boot(self, choice: ModelChoice | None) -> Future[str]:
+        with self._lock:
+            self._boot_pending = True  # U6: no « Tout installer » before the worker takes it
+        return self._executor.submit(self._boot, choice)
 
     def _boot(self, choice: ModelChoice | None) -> str:
         if choice is None:
+            with self._lock:
+                self._boot_pending = False
             self._set_state("idle", _NO_MODEL_FR)
             self._emit_architecture()
             self._emit_bricks()
             return "error"
         with self._lock:
             previous = self._active
+            self._boot_pending = False
             self.state, self.reason_text = "model_load", self._load_reason(choice)
             self._load_cancel = CancelToken()
         self._emit_state()
@@ -4762,23 +4774,36 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             self._local_meter.forget_failure()
 
     def _run_install_extra(self, extra: str, previous: str | None) -> None:
+        try:
+            [(_, failure)] = extras.run_installs(
+                [extra], cwd=config.repo_root(), environment=sys.prefix, stop=self._install_stop
+            )
+            outcome, _ = self._extra_settled(extra, failure)
+        except extras.InstallStopped:
+            return  # HarnessLab closes: no state left to give back
+        self._set_state("idle", previous)
+        if extra == "compression" and outcome in ("done", "restart_needed"):
+            self._request_compression_sync()  # the brick was wanted: its library loads now
+        self._emit_bricks()
+        self._emit_architecture()
+
+    def _extra_settled(self, extra: str, failure: str | None) -> tuple[Outcome, str | None]:
+        """What `uv sync` left of `extra` (`failure`: why it failed), read again, traced and kept
+        for its « Installer »: how it ended and its cause. The state is the caller's.
+        `InstallStopped` passes through: HarnessLab closes."""
         brick = extra if extra in ("compression", "guardrails") else None
         component = f"{brick or 'extras'}.install"
-        stop = self._install_stop
         broken: str | None = None
         try:
-            failure = extras.run_install(
-                extra, cwd=config.repo_root(), environment=sys.prefix, stop=stop
-            )
             if failure is None:
                 importlib.invalidate_caches()
-                broken = extras.load_error(extras.MODULES[extra], stop=stop)
+                broken = extras.load_error(extras.MODULES[extra], stop=self._install_stop)
                 if broken is None:
                     self._install_usable(extra)
                 else:
                     self._install_unusable(extra, "broken", broken)
         except extras.InstallStopped:
-            return  # HarnessLab closes: no state left to give back
+            raise
         except Exception as exc:  # noqa: BLE001 - AD-16: a state, never a stuck « download »
             failure = extras.safe_output(f"{type(exc).__name__}: {exc}")
         with scoped(brick=brick, component=component):
@@ -4792,26 +4817,23 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                     failure,
                     Message("install_extra.failed_effect"),
                 )
-            elif broken is not None:
+                return "failed", failure
+            if broken is not None:
                 self._error(
                     self._install_broken[extra], broken, Message("install_extra.failed_effect")
                 )
-            else:
-                key = "restart_needed" if self._extra_missing(extra) else "done"
-                if key == "restart_needed":
-                    self._install_reports[extra] = (key, None)
-                done_text = Message(
-                    f"install_extra.{key}",
-                )
-                self._journal().emit(
-                    "effect_applied",
-                    {"effect": "extra_installed", "lines": [self._text(done_text)]},
-                )
-        self._set_state("idle", previous)
-        if extra == "compression" and failure is None and broken is None:
-            self._request_compression_sync()  # the brick was wanted: its library loads now
-        self._emit_bricks()
-        self._emit_architecture()
+                return "broken", broken
+            key: Outcome = "restart_needed" if self._extra_missing(extra) else "done"
+            if key == "restart_needed":
+                self._install_reports[extra] = (key, None)
+            done_text = Message(
+                f"install_extra.{key}",
+            )
+            self._journal().emit(
+                "effect_applied",
+                {"effect": "extra_installed", "lines": [self._text(done_text)]},
+            )
+            return key, None
 
     def install_prompt_guard(self, token: str) -> str:
         """Story 13, class (b): saves the Hugging Face token (file, outside the repository,
@@ -9127,7 +9149,14 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
     def stop(self) -> bool:
         """Intention class (c): arms the turn's `CancelToken`; no effect outside a turn. A
         pending human validation is resolved as `cancelled`. Story 15: stops a download or an
-        index build. Lot E (E4): stops a model load at its next checkpoint."""
+        index build. Lot E (E4): stops a model load at its next checkpoint. U6: ends « Tout
+        installer », after the extra being installed."""
+        stopped = self._stop()
+        if stopped:
+            self._setup_stop_asked()
+        return stopped
+
+    def _stop(self) -> bool:
         if self._mcp_lab_stop():  # story 6 of 2026-09-30: the MCP workshop's exchange
             return True
         with self._lock:
@@ -9250,7 +9279,9 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         return reason
 
     def _batch_plan(
-        self, models: list[dict[str, Any]]
+        self,
+        models: list[dict[str, Any]],
+        unlocked_by: Callable[[dict[str, Any]], str | None] | None = None,
     ) -> tuple[list[download_batch.Item], list[dict[str, str]]]:
         def guardrail(target: str) -> config.GuardrailModel | None:
             kind, _, model_id = target.partition(":")
@@ -9276,6 +9307,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             resolve=resolve,
             licensed=licensed,
             lang=self._language,
+            unlocked_by=unlocked_by,
         )
 
     def _run_download_all(
@@ -9286,28 +9318,40 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         cancel: CancelToken,
         previous: str | None,
     ) -> None:
-        """The queue's thread: a model's failure is said and the next one starts."""
+        """The queue's thread."""
         try:
-            for index, item in enumerate(items, 1):
-                if cancel.cancelled:
-                    break
-                try:
-                    self._download_item(index, item, batch, dest, cancel)
-                except Exception as exc:  # noqa: BLE001 - AD-16: the queue goes on
-                    batch.failed.append(item.key)
-                    self._error(
-                        Message(
-                            "session.download.failed",
-                            noun=Message("session.download.batch_noun"),
-                        ),
-                        f"{type(exc).__name__}: {exc}",
-                    )
+            self._download_items(items, batch, dest, cancel, "session.download.batch_progress")
         finally:
             with self._lock:
                 batch.running, batch.stopped = False, cancel.cancelled
                 self._download_cancel = None
                 self._downloading_target = None
             self._end_download(previous)
+
+    def _download_items(
+        self,
+        items: list[download_batch.Item],
+        batch: download_batch.Batch,
+        dest: Path,
+        cancel: CancelToken,
+        progress_key: str,
+    ) -> None:
+        """The models one after the other: a failure is said and the next one starts."""
+        for index, item in enumerate(items, 1):
+            if cancel.cancelled:
+                break
+            try:
+                self._download_item(index, item, batch, dest, cancel, progress_key)
+            except Exception as exc:  # noqa: BLE001 - AD-16: the queue goes on
+                batch.failed.append(item.key)
+                self._error(
+                    Message(
+                        "session.download.failed",
+                        noun=Message("session.download.batch_noun"),
+                    ),
+                    f"{type(exc).__name__}: {exc}",
+                    Message("session.download.batch_failed_effect"),
+                )
 
     def _download_item(
         self,
@@ -9316,13 +9360,14 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         batch: download_batch.Batch,
         dest: Path,
         cancel: CancelToken,
+        progress_key: str,
     ) -> None:
         model, noun, scope = self._download_target(item.target)
         missing = download_module.missing_files(model.files, dest)
 
         def text(done: int, total: int) -> Message:
             return Message(
-                "session.download.batch_progress",
+                progress_key,
                 index=index,
                 count=len(batch.keys),
                 progress=self._download_fr(done, total, noun),
@@ -9421,6 +9466,11 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         the brick's scope; the workshop's (lot 5c-4, `rag_lab_embedding:<id>`,
         `rag_lab_reranker:<id>`) are traced outside it, so the RAG card does not show them.
         `KeyError` for an unknown target, `SendRefused` for a brick's model not declared."""
+        if target == CHAT_TARGET:  # U6: Qwen, as the installer fetches it
+            chat, invalid = self.cfg.setup_chat_model
+            if chat is None:
+                raise SendRefused(invalid or Message("config.setup_chat_model.absent"))
+            return chat, Message("setup.chat_noun"), {"brick": None, "component": "models.download"}
         if target == llm_witness.TARGET:  # S3: traced in the LLM workshop's context
             witness, invalid = self.cfg.llm_witness
             if witness is None:
@@ -9663,15 +9713,15 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                 self._prompt_guard_error = None
             self._want_injection()
 
-    def _end_download(self, previous: str | None) -> None:
-        """Back to `idle`, the files read again."""
+    def _end_download(self, previous: str | None, state: str = "idle") -> None:
+        """Back to `idle` (U6: or to the state the job found), the files read again."""
         try:
             # Lot 5c-4: the files read again before `idle`, which the RAG workshop answers by
             # reading its catalog again (its « Télécharger » then gone).
             self._rag_refresh()
         except Exception:  # noqa: BLE001 - AD-16: read again below, said by the card
             pass
-        self._set_state("idle", previous)
+        self._set_state(state, previous)
         try:
             self._rag_caught_up()
         except RuntimeError:  # the session is closing: nothing left to show

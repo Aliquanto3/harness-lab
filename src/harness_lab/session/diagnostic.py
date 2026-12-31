@@ -286,6 +286,9 @@ class DiagnosticSession:
         # probes; the thread probing in the background (`_background.on`), whose memory or
         # time failures leave the file « found », probed again when chosen.
         self._launch_boot: Any = None
+        # U6: « Tout installer » opened by itself, for this launch: kept in memory when
+        # settings.json cannot hold it (`None`: the file says).
+        self._setup_open: bool | None = None
         self._background = threading.local()
         self._lock = threading.Lock()
         self._tests = 0  # « Tester » runs, for their `diag.{n}` ids (AD-21)
@@ -586,9 +589,27 @@ class DiagnosticSession:
         LM Studio's folders on for discovery, once for the rest of the session, and
         refreshes the candidates of the last result without changing what is ready or
         blocking."""
+        return self._search_again(extended=True)
+
+    def chat_ready(self) -> bool | None:
+        """U6: whether a chat model of this workstation (a file or a local server's) is usable;
+        `None` while the launch's search has not said."""
+        result = self.last_result
+        if result is not None:
+            if any(c.status in ("found", "server") for c in result.candidates):
+                return True
+            if not self.searching:
+                return False
+        return None
+
+    def list_again(self) -> None:
+        """U6: a chat model was downloaded: the candidates read again, nothing else changed."""
+        self._search_again(extended=self._extended, keep=True)
+
+    def _search_again(self, *, extended: bool, keep: bool = False) -> DiagnosticResult:
         with self._lock:
             try:
-                self._extended = True
+                self._extended = extended
                 # No probe here: a probe loads full weights, possibly beside the active
                 # model, and many files may be found; the chosen one is probed when chosen.
                 candidates = self._discover(self.selected_model_path, probe_only=set())
@@ -609,7 +630,7 @@ class DiagnosticSession:
                 )
                 return self.last_result
             except Exception as exc:  # noqa: BLE001 - AD-16: never let the thread die silently
-                return self._handle_unexpected(exc)
+                return self._handle_unexpected(exc, keep=keep)
 
     def _discover(
         self,
@@ -1132,9 +1153,14 @@ class DiagnosticSession:
 
     def first_launch(self) -> bool:
         """AD-21: no `diagnostic_shown` in settings.json yet. Writes it, by the single
-        applier; a failed write is ignored (the next launch counts as first again)."""
-        if "diagnostic_shown" in config.read_settings():
+        applier; a failed write is ignored (the next launch counts as first again). U6:
+        `setup_seen: false` just before it: « Tout installer » opens until a choice is made. A
+        workstation that has `diagnostic_shown` without it is an older one: nothing opens."""
+        settings = config.read_settings()
+        if "diagnostic_shown" in settings:
             return False
+        if settings.get("setup_seen") is not True:
+            self._setup_open = True  # whatever the file accepts, for this launch
         path = config.settings_path()
         if path.exists():  # a hand-edited file that does not parse is never rewritten
             try:
@@ -1144,10 +1170,32 @@ class DiagnosticSession:
             if not valid:
                 return True
         try:
+            if "setup_seen" not in settings:
+                apply_setting(SettingWrite(key="setup_seen", value=False))
             apply_setting(SettingWrite(key="diagnostic_shown", value=True))
         except OSError:
             pass
         return True
+
+    def setup_waits(self) -> bool:
+        """U6: whether « Tout installer » opens by itself: no choice was made since the first
+        launch. Read only: showing the screen writes nothing."""
+        if self._setup_open is not None:
+            return self._setup_open
+        try:
+            return config.read_settings().get("setup_seen") is False
+        except OSError:
+            return False
+
+    def setup_chosen(self) -> None:
+        """U6: « Tout installer », « Plus tard » or the closing: kept in settings.json, else for
+        this launch only (a file that cannot be read or written is left as it is)."""
+        self._setup_open = False
+        try:
+            if config.read_settings().get("setup_seen") is not True:
+                apply_setting(SettingWrite(key="setup_seen", value=True))
+        except OSError:
+            pass
 
     # ---------- cloud models (story 11, AD-20, AD-21) ----------
 
