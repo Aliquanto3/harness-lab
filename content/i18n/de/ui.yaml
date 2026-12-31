@@ -1875,7 +1875,7 @@ mcp:
     at: "bei {time}"
   revision:
     next: "Diese Wahl gilt ab der nächsten Verbindung."
-    reconnect: "Neu verbinden"
+    next_open: "Diese Wahl gilt ab der nächsten Verbindung. „{button}“ wendet sie sofort an."
   servers:
     legend: "Server"
     local: "Lokal"

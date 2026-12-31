@@ -148,14 +148,13 @@
           <button type="button" class="mcp-button-primary" id="mcp-connect" data-i18n="mcp.servers.connect">Se connecter</button>
           <button type="button" class="mcp-button-secondary" id="mcp-stop" aria-disabled="true" data-i18n="mcp.servers.stop">Arrêter</button>
         </div>
+        <p class="mcp-revision-next" id="mcp-revision-next" role="status"></p>
         <p class="mcp-command-status" id="mcp-connect-status" role="status"></p>
         <!-- U12: the protocol's revision, a setting, stays in the window; what changed in the
              protocol and what MCP is for each open in a window of their own (dialog.js). -->
         <section class="mcp-protocol" id="mcp-protocol" aria-labelledby="mcp-protocol-title">
           <h3 class="mcp-protocol-title" id="mcp-protocol-title" data-text="g8_revision.legend_text"></h3>
           <div id="mcp-revision-slot"></div>
-          <p class="mcp-revision-next" id="mcp-revision-next" role="status"></p>
-          <button type="button" class="mcp-button-secondary" id="mcp-reconnect" hidden data-i18n="mcp.revision.reconnect">Se reconnecter</button>
         </section>
         <div class="mcp-help-buttons">
           <button type="button" class="mcp-button-secondary" id="mcp-changes" aria-haspopup="dialog"><span data-text="revisions.all_changes_text"></span></button>

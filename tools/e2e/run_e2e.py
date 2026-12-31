@@ -10091,9 +10091,69 @@ _MCP_NO_CUT_JS = """() => {
 }"""
 
 
+# U12: `static/dialog.js` alone, on the page: what the other pages rely on.
+_DIALOG_CONTRACT_JS = """async () => {
+  const { openDialog } = await import('/static/dialog.js');
+  const found = {};
+  const open = () => document.querySelectorAll('dialog.hl-dialog').length;
+  const focus = () => document.activeElement.id;
+  const escape = (on) => on.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  const para = (text) => Object.assign(document.createElement('p'), { textContent: text });
+  const button = () => Object.assign(document.createElement('button'),
+    { id: 'u12-opener', type: 'button', textContent: 'x' });
+  let opener = button();
+  document.body.append(opener);
+  // Redrawn while the window is open: the button of the same id gets the focus.
+  opener.focus();
+  openDialog({ title: 'a', body: para('a') });
+  opener.replaceWith(opener = button());
+  document.activeElement.blur();
+  escape(document.body);
+  found.redrawn = [open(), focus()];
+  // Opened from inside another: one window, then the focus on the first one's opener.
+  const inner = Object.assign(document.createElement('button'), { textContent: 'b' });
+  openDialog({ title: 'a', body: inner, opener });
+  inner.focus();
+  openDialog({ title: 'b', body: para('b') });
+  found.two = open();
+  document.querySelector('.hl-dialog-close').click();
+  found.second = [open(), focus()];
+  // A popover open inside is the first to close.
+  const tip = para('c');
+  tip.setAttribute('popover', '');
+  const box = document.createElement('div');
+  box.append(tip);
+  const dialog = openDialog({ title: 'c', body: box, opener });
+  tip.showPopover();
+  escape(dialog.querySelector('button'));
+  found.popover = open();
+  tip.hidePopover();
+  escape(dialog.querySelector('button'));
+  found.after = [open(), focus()];
+  // A body that fails leaves no window; an opener gone gives the focus to the content.
+  try { openDialog({ title: 'd', body: () => { throw new Error('d'); }, opener }); }
+  catch (error) { found.thrown = [error.message, open(), focus()]; }
+  openDialog({ title: 'e', body: para('e'), opener });
+  opener.remove();
+  document.querySelector('.hl-dialog-close').click();
+  found.gone = [open(), focus()];
+  return found;
+}"""
+_DIALOG_CONTRACT = {
+    "redrawn": [0, "u12-opener"],
+    "two": 1,
+    "second": [0, "u12-opener"],
+    "popover": 1,
+    "after": [0, "u12-opener"],
+    "thrown": ["d", 0, "u12-opener"],
+    "gone": [0, "main-content"],
+}
+
+
 def s_mcp_fenetres(r: Run) -> None:
     """U12: the two « ? » windows (cross, Escape, focus), the old link, the revision said to
-    apply to the next connection and « Se reconnecter », the blocked choice's reason; dark,
+    apply to the next connection and « Reconnecter » put forward, the blocked choice's reason; dark,
     projection and 390 px."""
     page = r.page
     errors: list[str] = []
@@ -10153,36 +10213,83 @@ def s_mcp_fenetres(r: Run) -> None:
         page.keyboard.press("Escape")
         r.check(window.count() == 0, "U12 : /mcp#mcp-purpose ouvre « À quoi ça sert ? »")
 
-        # The revision: said once changed, then « Se reconnecter » once connected.
+        found = page.evaluate(_DIALOG_CONTRACT_JS)
+        r.check(
+            found == _DIALOG_CONTRACT,
+            "U12 : `dialog.js` : ouvreur redessiné ou disparu, fenêtre suivante, bulle, erreur",
+            str(found),
+        )
+
+        # The revision: said while it differs from the last one asked for; « Reconnecter » alone.
         note = page.locator("#mcp-revision-next")
-        reconnect = page.locator("#mcp-reconnect")
+        connect = page.locator("#mcp-connect")
+        due = "e => e.classList.contains('is-due') && getComputedStyle(e).boxShadow !== 'none'"
+        stateless = page.locator('#mcp-revision-switch [data-value="stateless"]')
+        handshake = page.locator('#mcp-revision-switch [data-value="handshake"]')
+        later = "Ce choix s'appliquera à la prochaine connexion."
         page.locator('#mcp-servers input[value="local"]').check()
         r.check(
-            note.inner_text() == "" and reconnect.is_hidden(),
+            note.inner_text() == "" and not connect.evaluate(due),
             "U12 : rien à dire tant que le choix n'a pas changé",
         )
-        ended = _mcp_connect(r, "local")
-        r.check(ended["revision"] == "stateless", "U12 : connecté sans état", ended["revision"])
-        page.locator('#mcp-revision-switch [data-value="handshake"]').click()
+        handshake.click()
         r.check(
-            note.inner_text() == "Ce choix s'appliquera à la prochaine connexion."
-            and reconnect.is_visible()
-            and reconnect.inner_text() == "Se reconnecter",
-            "U12 : le changement est dit, « Se reconnecter » proposé",
+            note.inner_text() == later and connect.inner_text() == "Se connecter",
+            "U12 : pas encore connecté, le changement est dit",
             note.inner_text(),
         )
-        seq = r.ev.mark()
-        reconnect.click()
-        ended = r.ev.wait("mcp_lab_connect_ended", seq, timeout=30)["payload"]
-        expect(reconnect).to_be_hidden()
-        expect(page.locator('#mcp-seq li.mcp-row[data-method="initialize"]').first).to_be_attached()
+        stateless.click()
+        ended = _mcp_connect(r, "local")
+        r.check(ended["revision"] == "stateless", "U12 : connecté sans état", ended["revision"])
+        handshake.click()
         r.check(
-            ended["revision"] == "handshake"
-            and note.inner_text() == ""
-            and page.evaluate(active) == "mcp-connect",
-            "U12 : « Se reconnecter » montre la présentation dans « Les échanges »",
-            f"{ended['revision']} · {page.evaluate(active)}",
+            note.inner_text() == f"{later} « Reconnecter » l'applique tout de suite."
+            and connect.evaluate(due)
+            and page.get_by_role("button", name=re.compile("reconnecter", re.I)).count() == 1,
+            "U12 : connecté, le changement est dit et « Reconnecter », seul, est mis en avant",
+            note.inner_text(),
         )
+        r.shot("u12-reconnecter")
+        stateless.click()
+        r.check(
+            note.inner_text() == "" and not connect.evaluate(due),
+            "U12 : revenu à la révision connectée, plus rien à dire",
+            note.inner_text(),
+        )
+        handshake.click()
+        # Changed again while the request is on its way: the last choice is still to apply.
+        page.route(
+            "**/api/intentions/mcp_lab_connect", lambda route: (time.sleep(1), route.continue_())
+        )
+        seq = r.ev.mark()
+        connect.click()
+        stateless.click()
+        ended = r.ev.wait("mcp_lab_connect_ended", seq, timeout=30)["payload"]
+        page.unroute("**/api/intentions/mcp_lab_connect")
+        expect(page.locator('#mcp-seq li.mcp-row[data-method="initialize"]').first).to_be_attached()
+        expect(connect).to_have_attribute("aria-disabled", "false", timeout=10_000)
+        r.check(
+            ended["revision"] == "handshake" and "Reconnecter" in note.inner_text(),
+            "U12 : « Reconnecter » suit le choix ; changé pendant l'envoi, le choix reste dit",
+            f"{ended['revision']} · {note.inner_text()}",
+        )
+        _goto_mcp(r)
+        r.check(
+            "Reconnecter" in note.inner_text() and connect.evaluate(due),
+            "U12 : page rechargée, le choix diffère toujours de la connexion ouverte",
+            note.inner_text(),
+        )
+        page.set_viewport_size({"width": 1366, "height": 768})
+        fit = page.evaluate(_MCP_CONNECT_FIT_JS)
+        said = note.bounding_box()
+        r.check(
+            fit["lowest"] <= fit["bottom"] and said["y"] + said["height"] <= fit["bottom"],
+            "U12 : à 1366 × 768, « Reconnecter » et son message visibles sans défilement",
+            f"{fit} · {said}",
+        )
+        page.set_viewport_size({"width": 1440, "height": 900})
+        handshake.click()
+        r.check(note.inner_text() == "", "U12 : même révision que la connexion : rien à dire")
         page.locator('#mcp-servers input[value="datagouv"]').check()
         scope = page.locator("#mcp-revision-scope")
         r.check(
@@ -10217,6 +10324,8 @@ def s_mcp_fenetres(r: Run) -> None:
                 mode = f"{theme}{', projection' if projection else ''}, {width} px"
                 r.check(
                     box["x"] >= 0
+                    and box["y"] >= 0
+                    and box["y"] + box["height"] <= page.viewport_size["height"] + 1
                     and box["x"] + box["width"] <= width + 1
                     and wide <= 1
                     and not low,
@@ -10397,13 +10506,26 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
     )
 
     # (1a) S32: the four servers and the button seen without scrolling at 1366 × 768, whatever
-    # the sizes and hidden panes an older version kept (four panes, « arch » among them).
+    # the sizes and hidden panes an older version kept (four panes, « arch » among them). The
+    # connection a former scenario left open would say its own things (U12): closed first.
+    reset = r.api("POST", "/api/intentions/reset")
+    r.check(reset.status_code == 200, "/mcp : aucune connexion au départ", str(reset.status_code))
     page.evaluate(
         "localStorage.setItem('harness_lab.mcp.panes', JSON.stringify({hidden: ['arch', "
         "'servers'], sizes: {servers: 900, seq: 9, model: 0.1, arch: 400}}))"
     )
     page.set_viewport_size({"width": 1366, "height": 768})
     _goto_mcp(r)
+    # U12: a public server writes the reason of its blocked revision, the rest still in view.
+    page.locator('#mcp-servers input[value="datagouv"]').check()
+    public = page.evaluate(_MCP_CONNECT_FIT_JS)
+    r.check(
+        page.locator("#mcp-revision-scope").is_visible() and public["lowest"] <= public["bottom"],
+        "U12 : à 1366 × 768, serveur public choisi, les quatre serveurs et « Se connecter » "
+        "restent visibles sans défilement",
+        str(public),
+    )
+    page.locator('#mcp-servers input[value="local"]').check()
     fit = page.evaluate(_MCP_CONNECT_FIT_JS)
     r.check(
         fit["servers"] == 4 and fit["scroll"] <= fit["client"] and fit["lowest"] <= fit["bottom"],

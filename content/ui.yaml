@@ -1894,7 +1894,7 @@ mcp:
     at: "à {time}"
   revision:
     next: "Ce choix s'appliquera à la prochaine connexion."
-    reconnect: "Se reconnecter"
+    next_open: "Ce choix s'appliquera à la prochaine connexion. « {button} » l'applique tout de suite."
   servers:
     legend: "Serveur"
     local: "Local"

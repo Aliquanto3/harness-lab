@@ -79,7 +79,7 @@ const store = {
   docMode: "full", // « Documentation complète » | « Lazy loading »
   archView: "after",
   revision: "stateless", // G8: « Sans état (2026-07-28) » | « Avec poignée de main »
-  revisionChanged: false, // U12: changed since the last connection asked for
+  revisionAsked: "stateless", // U12: what the last connection to the glossary asked for
   restoring: false,
   announced: new Set(), // the phases and failures already said (status, alert)
   github: { status: "disconnected" }, // CAP-4: `GET /api/mcp_lab`'s `github`
@@ -1756,7 +1756,6 @@ const askedRevision = () => (isNetwork(store.selected) ? "handshake" : store.rev
 
 function setRevision(value) {
   if (!REVISIONS.includes(value) || isNetwork(store.selected)) return;
-  if (value !== store.revision) store.revisionChanged = true;
   store.revision = value;
   try {
     localStorage.setItem(REVISION_KEY, value);
@@ -1789,15 +1788,14 @@ function buildRevisionChoice() {
   renderRevisionChoice();
 }
 
-// U12: the choice applies to the next connection, said once it was changed; connected to the
-// glossary, « Se reconnecter » shows it at once in « Les échanges ».
+// U12: the choice applies to the next connection, said while it differs from the last one asked
+// for; connected to the glossary, « Reconnecter » shows it at once in « Les échanges ».
 function renderRevisionNext() {
-  const shown = store.revisionChanged && !isNetwork(store.selected);
-  const next = shown ? t("mcp.revision.next") : "";
+  const due = store.revision !== store.revisionAsked && !isNetwork(store.selected);
+  const open = store.openServer === store.selected;
+  const next = due ? t(open ? "mcp.revision.next_open" : "mcp.revision.next", { button: t("mcp.servers.reconnect") }) : "";
   if ($("mcp-revision-next").textContent !== next) $("mcp-revision-next").textContent = next;
-  const button = $("mcp-reconnect");
-  button.hidden = !(shown && store.openServer === store.selected);
-  setAvailable(button, idle() ? null : busyReason());
+  $("mcp-connect").classList.toggle("is-due", due);
 }
 
 function renderRevisionChoice() {
@@ -2509,7 +2507,6 @@ async function exchange(path, body, where) {
   renderControls();
   const answer = await post(path, body);
   store.pending = false;
-  if (where === "mcp-connect-status" && answer.ok) store.revisionChanged = false;
   if (!answer.ok) {
     following = null;
     commandStatus(refusalText(answer), true, where);
@@ -2630,6 +2627,11 @@ function newSeries(first) {
   stepper.clear();
 }
 
+// U12: the revision a connection to the glossary asked for (a public server has no choice).
+function noteRevision({ server, revision }) {
+  if (REVISIONS.includes(revision) && !isNetwork(server)) store.revisionAsked = revision;
+}
+
 function applyEnvelope(envelope) {
   // Story 9 (CAP-3, CAP-7, CAP-9): the bar's « Dépense » and « Journal », live, in O(1).
   feedBar(envelope);
@@ -2649,7 +2651,10 @@ function applyEnvelope(envelope) {
   const n = stepNumber(envelope.step_id);
   if (n === null) return null;
   const opens = envelope.kind === "mcp_lab_exchange_started" && envelope.payload.exchange === "connect" && !envelope.step_id.includes(".");
-  if (opens && n >= store.first) newSeries(n);
+  if (opens && n >= store.first) {
+    newSeries(n);
+    noteRevision(envelope.payload);
+  }
   if (n < store.first || !store.first) return null;
   keep(envelope);
   return "redraw";
@@ -2793,6 +2798,7 @@ async function refresh() {
     if (n !== null && n >= first) keep(envelope);
   }
   if (!store.envelopes.length && first) store.first = first;
+  if (body.open_server && store.envelopes[0]?.payload) noteRevision(store.envelopes[0].payload);
   if (store.model === null && store.envelopes[0]) {
     const server = store.envelopes[0].payload?.server;
     if (server && !body.open_server) store.selected = server;
@@ -2976,7 +2982,7 @@ async function main() {
   try {
     view = localStorage.getItem(ARCH_KEY) || "after";
     const revision = localStorage.getItem(REVISION_KEY);
-    if (REVISIONS.includes(revision)) store.revision = revision;
+    if (REVISIONS.includes(revision)) store.revision = store.revisionAsked = revision;
   } catch {
     // No storage: « Avec MCP », and the stateless revision (G8).
   }
@@ -2998,11 +3004,6 @@ async function main() {
   for (const id of ["mcp-changes", "mcp-purpose"]) prependPicto($(id), "help");
   $("mcp-changes").addEventListener("click", () => openHelp($("mcp-changes"), "mcp-changes-body", "revisions.all_changes_text"));
   $("mcp-purpose").addEventListener("click", openPurpose);
-  $("mcp-reconnect").addEventListener("click", () => {
-    if ($("mcp-reconnect").getAttribute("aria-disabled") === "true") return;
-    $("mcp-connect").focus(); // this button goes away with the connection
-    connect();
-  });
   window.addEventListener("hashchange", followHash);
   followHash();
   $("mcp-connect").addEventListener("click", connect);

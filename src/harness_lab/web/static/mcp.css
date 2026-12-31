@@ -575,6 +575,15 @@ body.mcp-page {
     var(--typography-label-line-height) var(--typography-label-font-family);
 }
 
+/* The revision changed: « Se connecter » or « Reconnecter » stands out, the message under it. */
+.mcp-button-primary.is-due:not([aria-disabled="true"]) {
+  box-shadow: 0 0 0 3px var(--color-primary);
+}
+
+.mcp-button-primary.is-due:focus-visible {
+  outline-offset: 5px; /* outside the ring */
+}
+
 .mcp-revision-next {
   margin: var(--spacing-1) 0;
   padding: var(--spacing-1) var(--spacing-2);
@@ -592,6 +601,12 @@ body.mcp-page {
 
 .mcp-protocol .mcp-revision {
   margin: 0;
+}
+
+/* The two names whole in the narrow window: less room on the sides, some above and under. */
+.mcp-protocol .mcp-switch button {
+  padding: var(--spacing-1) var(--spacing-2);
+  text-wrap: balance; /* the date on a line of its own */
 }
 
 .mcp-help-buttons {

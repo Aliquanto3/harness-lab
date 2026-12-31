@@ -3686,7 +3686,10 @@ body:has(> .detail-drawer:not([hidden])) > .d2-undo {
 }
 
 .hl-dialog::backdrop {
-  background: rgb(0 0 0 / 0.5);
+  background: light-dark(
+    color-mix(in srgb, var(--color-ink) 45%, transparent),
+    color-mix(in srgb, var(--color-surface) 75%, transparent)
+  );
 }
 
 /* The title and the cross stay in view while the content scrolls. */

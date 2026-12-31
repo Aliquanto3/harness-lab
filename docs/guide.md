@@ -851,7 +851,7 @@ une à une, quand elles interviennent. Sur un écran étroit, les fenêtres se s
   connecté.
 - **La révision du protocole**, réglée dans « Se connecter » : « Sans état (2026-07-28) » ou
   « Avec présentation (avant) », pour le glossaire seulement. Le choix vaut pour la prochaine
-  connexion, et la page le dit ; déjà connecté, « Se reconnecter » le montre tout de suite dans
+  connexion, et la page le dit ; déjà connecté, « Reconnecter », mis en avant, le montre tout de suite dans
   « Les échanges ». Le bouton « ? » « Ce qui a changé dans le protocole » ouvre une fenêtre avec
   le détail du choix et la liste datée des changements de MCP.
 - **La poignée de main** (révision « Avec présentation », et les services publics). Chaque message JSON-RPC tel qu'il passe sur le transport, capturé et
