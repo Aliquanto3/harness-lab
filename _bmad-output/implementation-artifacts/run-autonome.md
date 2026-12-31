@@ -31,6 +31,26 @@ Ceux du SPEC, section « Contrats partagés ».
 
 ## Recettes à faire par Anaël
 
+Cahier : `docs/recette/cahier-recette-lot-t-2026-12-30.html`.
+
+## Récapitulatif (2026-12-31)
+
+**Résultat** : les 11 stories (T1 à T11) et un correctif né du parcours complet (T12) sont sur `main` ; version 2.10.0 préparée (PR 391), publiée seulement après accord d'Anaël.
+
+**Mesures** : parcours complet de 123 scénarios en 26 tranches (23:47 à 00:49, avec d'autres agents) : 4 261 vérifications réussies, 17 en échec dans 4 scénarios. Bouton du modèle : vrai défaut de T5, corrigé (T12). `model_catalog` : vert deux fois seul. `security_module` et `iam` : non reproduits, cause non établie. Une session coupée deux fois (redémarrage à 21:12, coupure vers 21:46, reprise à 23:13) : aucun travail perdu.
+
+**Défauts connus, antérieurs au lot sauf mention**
+- Prompt système enregistré pendant « Évaluer l'agent » : écrasé à la fin de l'évaluation.
+- Prompt système vide accepté sans refus (non comparé à la 2.9.0).
+- Barre du bas à 840-911 px (zoom 150 %) : scénario et nom du modèle illisibles. Allemand : la page défile de 18 px à 840 px ; la barre du haut déborde en projection dans certains ordres de scénarios.
+- Atelier trop étroit à 390 px. Page Diagnostic : cause brute du fournisseur sous le message.
+- T12 : avec un volet lié ou en projection, « Réinitialiser » se réduit à « ⟲ » et la légende de la jauge disparaît plus tôt.
+- T6 : mémoire libérée dans un autre onglet, le bouton de téléchargement attend le prochain état.
+- T3, futur déploiement cloud : horloge du navigateur en retard, un brouillon tapé juste après « Réinitialiser » peut se perdre au rechargement.
+- E2E : `model_switch` échoue après `clavier_lecteur` (ordre). GIF et vidéo du README anciens.
+
+**Reste à Anaël** : accord de release ; PR 390 (`REVIEW.md`) ; recette dans `docs/recette/cahier-recette-lot-t-2026-12-30.html` (23 cas), plus la barre du bas de T12 avec un volet lié et au vidéoprojecteur ; ensuite reprise des lots J à Q.
+
 ## Brief
 
 - **Tâche du run** : « Lance le run autonome du lot T d'après le SPEC et stories.yaml, décisions validées. Suis run-autonome.md du kit et limites-poste.md. Fusionne chaque story quand sa revue et sa CI sont vertes. Ne m'arrête que pour une décision de produit ou une ressource à activer, et demande-moi avant de publier la release. »
