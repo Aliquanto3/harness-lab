@@ -2412,10 +2412,28 @@ def test_the_steps_fill_the_same_places_in_each_language(lang):
     assert {p: places(t) for p, t in other.items()} == {p: places(t) for p, t in french.items()}
 
 
-@pytest.mark.parametrize(("lang", "last"), [("fr", "de"), ("en", "of"), ("de", "den")])
-def test_the_hand_written_examples(lang, last):
+@pytest.mark.parametrize(
+    ("lang", "last", "by_hand", "position"),
+    [
+        (
+            "fr",
+            "de",
+            "Exemple écrit à la main, sans mesure :",
+            "L'attention reçoit donc aussi la place",
+        ),
+        (
+            "en",
+            "of",
+            "Example written by hand, not measured:",
+            "attention is also given the position",
+        ),
+        ("de", "den", "Beispiel von Hand, nicht gemessen:", "Die Attention erhält"),
+    ],
+)
+def test_the_hand_written_examples(lang, last, by_hand, position):
     """U14: the two beginnings end on the same word; the two sentences have the same words in
-    another order."""
+    another order. Step 2 says its example is not a measure, among measured figures, and that the
+    position is given to the attention (it does not see the order by itself)."""
     steps = llm_lab.load_lab_content(lang).stages.transfo.steps
     quoted = lambda t: re.findall(r"[«“„]\s*(.+?)\s*[»”“]", t)  # noqa: E731
     first, expected_a, second, expected_b = quoted(steps.sheets.alone_text)
@@ -2423,6 +2441,8 @@ def test_the_hand_written_examples(lang, last):
     assert first.split()[-1] == second.split()[-1] == last
     one, other = (s.lower().split() for s in quoted(steps.look.order_text))
     assert one != other and sorted(one) == sorted(other)
+    assert steps.look.order_text.startswith(by_hand)
+    assert position in steps.look.order_text
 
 
 def test_the_model_s_words_are_translated():

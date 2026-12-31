@@ -292,8 +292,9 @@ stages:
       look:
         name_text: "Attention"
         order_text: >-
-          „Anna ruft Ben an“ und „Ben ruft Anna an“: dieselben Wörter, andere Reihenfolge, anderer
-          Anruf. Also zählt auch der Platz jedes Wortes.
+          Beispiel von Hand, nicht gemessen: „Anna ruft Ben an“ und „Ben ruft Anna an“. Gleiche
+          Wörter, andere Reihenfolge, anderer Sinn. Die Attention erhält also auch den Platz jedes
+          Wortes.
         title_text: "Erstens: die Attention (Aufmerksamkeit)"
         text_text: >-
           Attention heißt, die anderen Wörter anzuschauen. Das ist Schicht {couche}. Der Vektor von

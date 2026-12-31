@@ -288,8 +288,9 @@ stages:
       look:
         name_text: "Attention"
         order_text: >-
-          “The dog chases the cat” and “The cat chases the dog”: same words, another order, another
-          scene. So the position of each word counts too.
+          Example written by hand, not measured: “The dog chases the cat” and “The cat chases the
+          dog”. Same words, another order, another meaning. So attention is also given the position
+          of each word.
         title_text: "First move: attention"
         text_text: >-
           Attention means looking at the other words. This is layer {couche}. The vector of
