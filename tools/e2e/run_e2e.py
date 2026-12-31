@@ -15845,6 +15845,11 @@ def s_context_window(r: Run) -> None:
             "barre de l'atelier : « Fenêtre de contexte : 4 096 tokens (conversation gardée). »",
         )
         # U2: a model whose cache follows the window (the fake Ollama) says what « Cache KV » is.
+        # Its blob has no vocabulary: a real tokenizer for this check only, the other scenarios
+        # start with it unloadable (a usable local model would be taken at the first launch).
+        blob = r.stack.data_dir / "ollama" / "blobs" / "sha256-e2egpu"
+        stub = blob.read_bytes()
+        blob.write_bytes((REPO / "tests" / "fixtures" / "tiny-llama.gguf").read_bytes())
         seq = r.ev.mark()
         _choose_model(r, OLLAMA_GPU_OPTION)
         r.ev.wait("model_load_ended", seq, timeout=30)
@@ -15862,6 +15867,7 @@ def s_context_window(r: Run) -> None:
         )
         r.shot("u2-cache-kv")
         page.click("#window-close")
+        blob.write_bytes(stub)
     finally:
         # (d) Back to the fake cloud A and to 4 096: `relaunch` expects them. A failure here
         # is its own check, never a mask over the one that led here.

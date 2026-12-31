@@ -270,8 +270,7 @@ def _write_ollama_blob(root: Path) -> None:
     blob = root / "blobs" / "sha256-e2egpu"
     manifest.parent.mkdir(parents=True, exist_ok=True)
     blob.parent.mkdir(parents=True, exist_ok=True)
-    # U2: a real tokenizer, so that the model can be chosen (« Cache KV » in « Fenêtre »).
-    blob.write_bytes((REPO / "tests" / "fixtures" / "tiny-llama.gguf").read_bytes())
+    blob.write_bytes(b"GGUF" + b"\0" * 60)
     layer = {"mediaType": "application/vnd.ollama.image.model", "digest": "sha256:e2egpu"}
     manifest.write_text(json.dumps({"layers": [layer]}), encoding="utf-8")
 
