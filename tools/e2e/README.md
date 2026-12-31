@@ -1009,10 +1009,10 @@ d'autres (story 21) :
   scénario (15 caractères au moins), bouton du modèle (« Réseau » en toutes
   lettres, 10 caractères du nom) et chiffres de la jauge lisibles, rien hors de la barre ni qui se chevauche.
 - `bar_footprint` (U5) : dépense et offre d'installation injectées dans `/api/state`. Bouton « 0,02 $ ·
-  0,13–0,28 g CO₂e (partiel) », tableau durée, coût, électricité, carbone, eau, cloud et local à part,
+  0,13–0,28 g CO₂e* (partiel) », « * » gardé à toutes les largeurs, tableau durée, coût, électricité, carbone, eau, cloud et local à part,
   mélange dit ; rien de mesurable : « non mesuré », raison et « Installer » (route répondue par le test,
   rien n'est téléchargé) ; sept pages de 360 à 1600 px, en et de, projection. `ui_language` et `raisons_grisees`
-  vérifient le total du bouton, jamais coupé de 840 à 1920 px.
+  vérifient le total du bouton, jamais coupé de 768 à 1920 px.
 - `parcours_guide` (lot H, H1) : le parcours guidé des quatre scénarios du module 1, moteur
   factice. Étapes cochées par la séance (tour, brique éteinte, prompt système) ou à la main ;
   « Faire cette étape » pour chaque type d'action (remplir, envoyer, éteindre, enregistrer le

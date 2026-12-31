@@ -1100,8 +1100,9 @@ n'arrête jamais un tour : l'appel n'a pas d'empreinte, avec la raison.
 détail de chaque appel (la méthode et ses limites dans l'infobulle), la somme du tour est dans son
 en-tête. Le bouton **Dépense** de la barre de navigation donne le coût et le carbone de la séance
 (« 0,02 $ · 0,3 g CO₂e ») ; son panneau les détaille dans un tableau : durée, coût, électricité,
-carbone, eau. Un appel sans mesure n'est jamais compté comme 0 : le total porte « (partiel) » et
-le panneau dit combien d'appels manquent, et pourquoi. Comme la dépense, ce total compte les
+carbone, eau. Un appel sans mesure n'est jamais compté comme 0 : le total porte « * » (et
+« (partiel) » quand la place suffit), le panneau dit combien d'appels manquent, et pourquoi. Le
+même signe marque un total qui additionne cloud et local, de périmètres différents. Comme la dépense, ce total compte les
 tours, le sous-agent, « Tester » et l'Atelier LLM, et seul un relancement le remet à zéro.
 Le total de la séance ne compte pas l'embedding, le reranking ni l'indexation de l'Atelier
 RAG : ils s'affichent dans les trois cartes de coûts de l'atelier (ci-dessous), à côté de la

@@ -289,7 +289,11 @@ function renderSpend() {
   amount.textContent = paid ? money(c.total_usd) : shortUsd(0);
   const total = footprintTotal(c);
   const carbon = $("bar-spend-carbon");
-  carbon.textContent = total.measured ? total.carbon : t("common.bar.spend.carbon_unmeasured");
+  // « * » at every width: the total leaves calls out, or adds two scopes up; its sentence, in the
+  // tooltip and the panel, starts with the same sign.
+  const marked = total.measured > 0 && (total.missing > 0 || total.mixed);
+  const grams = total.measured ? total.carbon : t("common.bar.spend.carbon_unmeasured");
+  carbon.textContent = `${grams}${marked ? "*" : ""}`;
   const partial = $("bar-spend-partial");
   partial.textContent = total.measured && total.missing ? t("common.bar.spend.partial") : "";
   partial.hidden = !partial.textContent;
@@ -317,7 +321,8 @@ function renderSpend() {
     "aria-label",
     [
       `${t("common.bar.spend.label")} ${amount.textContent}`,
-      `${carbon.textContent}${partial.textContent}`,
+      `${grams}${partial.textContent}`,
+      total.mixed ? t("common.bar.spend.mixed") : "",
       saved.textContent,
     ]
       .filter(Boolean)
@@ -368,8 +373,8 @@ function detailSentence(c) {
         calls: t("common.count.call", { count: total.measured }),
       }),
     );
-    if (total.mixed) sentences.push(t("main.consumption.mixed_sentence"));
-    if (total.missing) sentences.push(t("main.consumption.left_out_sentence", { calls: missing }));
+    if (total.mixed) sentences.push(`* ${t("main.consumption.mixed_sentence")}`);
+    if (total.missing) sentences.push(`* ${t("main.consumption.left_out_sentence", { calls: missing })}`);
   } else if (total.missing) {
     sentences.push(t("main.consumption.no_footprint_sentence", { calls: missing }));
   }
