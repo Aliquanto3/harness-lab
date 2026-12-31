@@ -6900,10 +6900,6 @@ body > .site-nav {
     max-width: none;
   }
 
-  .top-bar .pane-chip {
-    max-width: 100%;
-  }
-
   .top-bar > .d1-reason:is(#model-picker-d1-why, .c2-nav-reason),
   .top-bar > .top-status:not(:empty) {
     position: static;
@@ -6913,6 +6909,13 @@ body > .site-nav {
     border-radius: var(--rounded-md);
     white-space: normal;
     overflow-wrap: anywhere;
+  }
+
+  /* In focus mode, the only one where a phone reads a pane, the panes keep the height they had
+     over a bar of one line: the page scrolls down to the bar instead. */
+  body.focus-mode > .layout {
+    flex-shrink: 0;
+    min-height: calc(100vh - 14rem);
   }
 
   /* Upwards from the bar's top edge, whatever the line of their button, clear of the shared bar

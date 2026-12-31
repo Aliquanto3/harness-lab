@@ -35235,6 +35235,7 @@ def _rag_tab_before_catalog(r: Run) -> None:
         )
     finally:
         page.unroute("**/api/rag_lab")
+        r.goto_app()
 
 
 def _projection_pages(r: Run, lang: str) -> None:
