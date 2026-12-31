@@ -68,7 +68,7 @@ Existant : l'installateur pose tous les extras ; « Tout télécharger » (ongle
 - `run_install` ne prend qu'un extra à la fois : l'étendre à une liste. Faire relire la spec avant le code.
 
 ### U7. Onglet Évaluation (L)
-Maquette : [maquette-u7-evaluation.html](maquette-u7-evaluation.html) (**à valider par Anaël**). Cas, demandes et règles réels ; résultats inventés.
+Maquette : [maquette-u7-evaluation.html](maquette-u7-evaluation.html) (validée par Anaël le 2026-12-31). Cas, demandes et règles réels ; résultats inventés.
 - **Given** la barre du haut, **Then** un septième onglet « Évaluation » précède « Modèles » ; le bouton « Évaluer l'agent » quitte l'onglet Harnais. « En faire un cas » y reste et mène à l'onglet.
 - **Given** l'ouverture, **Then** la page dit à quoi elle sert, puis trois étapes : lancer les cas, lire les échecs, changer une chose et comparer.
 - **Given** un cas, **Then** on voit avant de lancer : la demande, les 12 briques (allumées ou éteintes), les outils permis, les règles, l'attendu et le défaut recherché. L'API `/cases` ne donne pas la liste des briques : l'ajouter.
@@ -112,7 +112,7 @@ Maquette : [maquette-u7-evaluation.html](maquette-u7-evaluation.html) (**à vali
 - Les schémas se redessinent à l'ouverture de la fenêtre (aujourd'hui à `toggle` de `#mcp-purpose`).
 
 ### U13. Carte du harnais (M)
-Maquette : [maquette-u13-carte-du-harnais.html](maquette-u13-carte-du-harnais.html) (**à valider par Anaël**).
+Maquette : [maquette-u13-carte-du-harnais.html](maquette-u13-carte-du-harnais.html) (validée par Anaël le 2026-12-31).
 - **Then** les 7 sous-systèmes sont placés selon le déroulé d'un tour : contexte, modèle, actions, puis la boucle ; la sécurité au-dessus, l'extensibilité en dessous.
 - **Then** la légende devient un filtre qui porte ses définitions : Guide, Capteur, Capacité. Chaque brique écrit son rôle ; sa couleur est celle de sa discipline.
 - **When** on clique une brique, **Then** un volet donne son résumé, où elle agit, son rôle, sa discipline, son module, et un bouton pour l'ouvrir dans le harnais. Pour un capteur, il précise « calculé » ou « déduit ».
@@ -129,7 +129,7 @@ Source : https://www.jonathanlhuang.com/llms/ (idées seulement, aucun texte rep
 1. U1, U2, U12 en parallèle, puis U3 (partage `app.js` avec U2).
 2. U4 après la fusion de C4 ; U5, U6, U8.
 3. U9, U10, U11, U14 à la suite (mêmes fichiers `llm.*`).
-4. U7 (après U5) et U13, une fois les maquettes validées.
+4. U7 (après U5) et U13 (maquettes validées).
 5. Suite complète, version, puis une seule recette pour les lots T et U. Les lots J à Q ensuite.
 
 ## Contraintes
