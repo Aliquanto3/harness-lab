@@ -205,13 +205,14 @@ body {
   max-height: calc(100vh - var(--spacing-top-bar-height) - var(--site-nav-height) - 5 * var(--spacing-gutter));
   overflow-y: auto;
   background: var(--color-surface-raised);
+  color: var(--color-ink); /* U2: not the bar's on-ink, unreadable on this surface */
   border: 1px solid var(--color-line-strong);
   border-radius: var(--rounded-md);
   list-style: none;
   margin: 0;
   padding: var(--spacing-2);
   box-shadow: 0 0 0 1px var(--color-line), 0 8px 24px color-mix(in srgb, var(--color-ink) 12%, transparent);
-  z-index: 10;
+  z-index: 30; /* U2: over the « Annuler » banner */
 }
 
 .pane-menu-list li {
@@ -2813,7 +2814,7 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   color: var(--color-ink-soft);
 }
 
-/* T1: the one reason of a brick off, at the head of its options, with its button. */
+/* T1: the one reason of a brick off, at the head of its options. */
 .brick-off {
   display: flex;
   flex-wrap: wrap;
@@ -4246,7 +4247,7 @@ p.brick-pending {
   transform: translateY(-50%);
 }
 
-.guide-action:disabled {
+.guide-action[aria-busy="true"] {
   cursor: progress;
 }
 
@@ -4282,6 +4283,52 @@ p.brick-pending {
 .guide-do .ico {
   margin: 0;
   vertical-align: -0.15em;
+}
+
+/* U3: the tour done, « Faire cette étape » becomes « Scénario suivant : {titre} » in its place,
+   a filled button; a long title is cut by an ellipsis (whole in its name and `title`). */
+.guide-do.is-next {
+  display: inline-block;
+  width: auto;
+  max-width: 100%;
+  min-height: 24px;
+  margin: 0 var(--spacing-1) 0 0;
+  padding: 0 var(--spacing-2);
+  overflow: hidden;
+  border: var(--spacing-stroke-min) solid var(--color-primary);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-primary);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.guide-do.is-next[hidden] {
+  display: none;
+}
+
+.guide-do.is-next::before {
+  content: none; /* the button is 24 px high by itself */
+}
+
+.guide-do.is-next .ico,
+.guide-next-label:empty {
+  display: none;
+}
+
+.guide-do.is-next[aria-disabled="true"] {
+  border-style: dashed;
+  cursor: not-allowed;
+}
+
+.guide-next-warning {
+  color: var(--color-ink-soft);
+}
+
+.guide-next-warning[hidden] {
+  display: none;
 }
 
 .guide-count:focus-visible,
@@ -5629,9 +5676,10 @@ body > .site-nav {
 .d2-undo {
   position: fixed;
   left: 50%;
-  bottom: var(--spacing-4, 1rem);
+  bottom: var(--spacing-4, 1rem); /* placeUndoBanner (app.js) puts it above the bar */
   transform: translateX(-50%);
-  z-index: 40;
+  z-index: 25; /* under the bar's lists and panels, which open upwards over it */
+  width: max-content;
   max-width: min(40rem, calc(100vw - 2rem));
 }
 
@@ -5653,6 +5701,49 @@ body > .site-nav {
   color: var(--color-on-button);
   border: 1px solid var(--color-button);
   cursor: pointer;
+}
+
+.d2-undo-close {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--spacing-hit-target-min);
+  min-height: var(--spacing-hit-target-min);
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-md);
+  cursor: pointer;
+}
+
+.d2-undo-close:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* U2: one block per compression variant, its title, description, then cost or reason. */
+.brick-variant-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+}
+
+.brick-variant {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spacing-1);
+}
+
+.brick-variant .guard-mode-option {
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-full);
+  padding-inline: var(--spacing-3);
+}
+
+.brick-variant > p {
+  margin: 0;
 }
 
 /* D2: the human validation's third answer is set apart, dashed, and comes last. */
