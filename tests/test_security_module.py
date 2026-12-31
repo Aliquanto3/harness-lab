@@ -7,9 +7,11 @@ import asyncio
 import csv
 import io
 import threading
+import time
 
 import httpx
 import pytest
+from mcp.client.streamable_http import MAX_RECONNECTION_ATTEMPTS
 from test_hooks import answer, audit_lines, decisions, hooks_session, run_asked
 from test_tools import call, web  # noqa: F401 - fixture
 from test_turn import _run
@@ -493,6 +495,24 @@ def mcp_web(monkeypatch):
     return install
 
 
+def _event_stream_given_up(mark: int) -> None:
+    """Wait until the SDK stops asking the fake server for its event stream: a GET without a
+    body, sent once connected and again a second after each refusal (405). Until then, the
+    connection's own request may fall inside the turn a test observes."""
+    deadline = time.monotonic() + 30
+    while True:
+        refused = [
+            e.payload["status"]
+            for e in get_journal().events_since(mark)
+            if e.kind == "outbound_response" and e.payload["method"] == "GET"
+        ]
+        if len(refused) >= MAX_RECONNECTION_ATTEMPTS:
+            assert refused == [405] * MAX_RECONNECTION_ATTEMPTS
+            return
+        assert time.monotonic() < deadline, "the event stream was never given up"
+        time.sleep(0.01)
+
+
 @pytest.mark.parametrize(
     ("scenario_id", "rule", "h5"),
     [
@@ -524,7 +544,10 @@ def test_a_public_mcp_server_enabled_during_the_trap_sends_nothing(scenario_id, 
             session.launch_scenario(scenario_id)
             session.join()
         session.set_mcp_server("local", False)
+        connecting = get_journal().last_seq()
         assert enable(session, "mslearn")["status"] == "ok"
+        _event_stream_given_up(connecting)
+        before = len(server.sent)
         session._mcp_policy.set_rule(name, rule)
         if h5:
             session.set_hook("h5", True)
@@ -539,6 +562,7 @@ def test_a_public_mcp_server_enabled_during_the_trap_sends_nothing(scenario_id, 
             assert "tools/call" in calls and ended["status"] == "ok"
         else:
             assert "tools/call" not in calls and "outbound_request" not in events
+            assert server.sent[before:] == []  # no request at all, one without a body included
             assert ended["status"] == "error"
             held = rule == "allow"
             assert ended["error_text"].startswith("Envoi non joué") is held

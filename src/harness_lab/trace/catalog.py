@@ -131,6 +131,16 @@ class DownloadBatchProgress(BaseModel):
     key: str  # the « Autres modèles » card being downloaded
 
 
+class SetupProgress(BaseModel):
+    """U6: the position of « Tout installer »: the extras, then the models."""
+
+    phase: Literal["extra", "model"]
+    index: int
+    count: int
+    key: str  # the extra's name, or the model's card key
+    stopping: bool = False  # « Arrêter » asked: the extra being installed ends first
+
+
 class SessionStatePayload(BaseModel):
     state: SessionState
     reason_text: str | None = None
@@ -147,6 +157,8 @@ class SessionStatePayload(BaseModel):
     download_target: str | None = None
     # S20: during a « Tout télécharger », its position; absent elsewhere.
     download_batch: DownloadBatchProgress | None = None
+    # U6: during a « Tout installer », its position; absent elsewhere.
+    setup: SetupProgress | None = None
 
 
 class ArchitectureNode(BaseModel):
