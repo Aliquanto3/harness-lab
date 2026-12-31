@@ -187,3 +187,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 17:25 · U15 · dev · à traiter : test_a_public_mcp_server_enabled_during_the_trap_sends_nothing, événement outbound_request en trop une fois (sans doute celui de tools/list livré en retard) : prouver la cause, corriger le test ou l'application · -
 - 2026-12-31 17:30 · U6 · CI · finie ; revue lancée (Opus) · e6e95cac
 - 2026-12-31 17:40 · U3 · review · passe 1 (Opus) : 1 medium (contrôle de l'avertissement) et 1 low (double demande) corrigés, 104 vérifications E2E, 0 échec ; pas de passe 2, CI attendue ; fusion après U2 · c8dfb24f
+- 2026-12-31 17:40 · U3 · capitalisation · Proposé pour REVIEW.md : deux clics pendant l'envoi ne font qu'une demande ; avertissement vérifié visible (elementFromPoint) à 390 px et en projection · -
