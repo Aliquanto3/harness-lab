@@ -212,3 +212,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-31 01:11 · run · report · leçons du lot T dans REVIEW.md, PR #390 à fusionner par Anaël · -
 - 2026-12-31 01:35 · T12 · review · passe 1 (Opus) : 4 Important corrigés (débordement à 390 et 768 px, palier illisible, Réinitialiser poussé avec un volet lié, tests manquants) · 67618a27
 - 2026-12-31 01:35 · T12 · recette · barre : ⟲ sans libellé jusqu'à 1800 px dans certains cas, légende de la jauge masquée plus tôt ; à juger à l'écran et au vidéoprojecteur · -
+- 2026-12-31 01:35 · T12 · review · passe 2 lancée (Sonnet) · 67618a27
