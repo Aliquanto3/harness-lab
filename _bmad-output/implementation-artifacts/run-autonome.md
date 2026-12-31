@@ -241,3 +241,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 19:57 · U10 · dev · fini, PR #417 (main dedans), 801 tests ciblés, 164 vérifications E2E, 0 échec ; second avis lancé (Haiku) · 6a95184d
 - 2026-12-31 19:57 · U10 · recette · accolade à 390 px et en projection ; tableau du Raisonnement avec un vrai modèle qui raisonne ; énergie avec CodeCarbon ; en allemand à 390 px en projection le tableau coupe des mots · -
 - 2026-12-31 19:58 · U15 · review · #416, passe 1 lancée (Opus) pendant la CI · dbd0009d
+- 2026-12-31 20:00 · U10 · second-avis · 3 medium (chiffres perdus pour une réponse arrêtée ou en erreur), 4 low ; décision : aucune mesure connue ne disparaît ; revue lancée (Opus) · 6a95184d
