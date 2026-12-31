@@ -28,3 +28,20 @@ Les deux réponses apparaissent dans le journal des événements de l'atelier, u
 
 - Coût et empreinte de ces deux appels : toujours non mesurés (aucun `model_call_*`).
 - Le mot « fiche » de la demande (« Invente la fiche d'un chat ») n'est pas le vocabulaire des vecteurs : laissé tel quel.
+
+## Revue
+
+### Passe 1 (2026-12-31, SHA revu 9ebdc73a, CI verte)
+
+La relecture porte sur 9ebdc73a. Son correctif fcae3886 a rendu la CI rouge (3 tests) ; les deux causes sont corrigées ci-dessous, la CI du nouveau push reste à lire.
+
+- **Important**, medium, CI : `applyEnvelope` appelle `structured.settle()`, absent du banc node de `test_llm_around.py` (2 tests en échec). Corrigé dans le banc ; un test vérifie que seul le retour à `idle` appelle `settle()`.
+- **Nit**, low, revue : une réponse dont l'événement de fin n'arrive jamais restait « en cours d'écriture » alors que la session était au repos. Corrigé (`settle()`), avec son test.
+- **Nit**, low, revue : même perte pendant que le POST n'a pas encore répondu, `settle()` ne fait rien et le bouton reste bloqué jusqu'au prochain retour au repos. Rejeté : il faut une fin non tracée et une démonstration entière plus courte que la réponse du POST.
+- **Pre-existing**, low, CI : `test_refresh_reads_the_list_with_the_providers_key` échoue au hasard. Aucune clé ne sort : le test cherche les 4 derniers caractères de la fausse clé (« 6789 »), trouvés dans les microsecondes de `fetched_at` (`12:54:22.116789`). Reproduit en figeant cette heure. Corrigé, car trivial : la fausse clé finit par des lettres, la vérification reste la même.
+- Complexité : 0 constat (160 tokens au plus par réponse, un ajout par fragment).
+- Vu à l'écran : anglais, allemand et français, normal et projection, de 390 à 1920 px, sans débordement. Langue refusée pendant une réponse, page rechargée puis relancée : conforme.
+
+Reste à voir en recette : le rythme de l'écriture avec un vrai modèle local (seul un faux serveur a servi ici).
+
+Proposé pour REVIEW.md : « Fausse clé d'un test qui cherche ses premiers ou derniers caractères : jamais quatre chiffres, une date ou une durée les contient au hasard. »
