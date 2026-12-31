@@ -68,3 +68,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 12:50 · run · décision · plafond porté à 5 développements (12,7 Go libres, pool 3,44 Go, à 4 développements) ; U4 avancée, zones de fichiers distinctes de U2 · -
 - 2026-12-31 12:50 · U4 · dev · lancé (Opus), sans cadrage · cc66c4d1
 - 2026-12-31 12:51 · run · décision · Anaël : U11 lancée en parallèle, 6 développements · -
+- 2026-12-31 12:51 · U11 · dev · lancé (Opus), sans cadrage · cc66c4d1
