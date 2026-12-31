@@ -205,3 +205,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 18:12 · U5 · review · passe 1 (Opus) : 3 medium corrigés (signe « * » sur un total partiel ou mêlé ; chiffres coupés à 768 px ; coupés en projection à 1620 px), 4 low corrigés ; 258 vérifications E2E, 0 échec ; passe 2 (Sonnet) lancée, avec barre_du_bas et h5 à rejouer · ad1ab7da
 - 2026-12-31 18:12 · U5 · capitalisation · Proposé pour REVIEW.md : route E2E avec route.fetch(), retirer par unroute_all(behavior=wait), jamais unroute seul · -
 - 2026-12-31 18:12 · U9 · second-avis · 1 medium (« Générer » n'emploie pas le tableau commun, critère 4 incomplet), 4 low ; revue après la fusion de U5 · 38443d3b
+- 2026-12-31 18:18 · U15 · decision · test du piège MCP : aucune fuite ; l'événement en trop est la réouverture d'un flux par le SDK (GET sans corps) ; test et affichage corrigés, 32 répétitions sans échec, PR #414 ; second avis lancé (Haiku) · 396a500a
