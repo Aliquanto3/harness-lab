@@ -174,7 +174,7 @@ terms:
     definition: "The share of cases that pass on every one of the k attempts. It measures reliability: it is the value that matters for an agent that must work every time."
   llm_judge:
     term: "LLM-as-a-judge"
-    definition: "A second model asked to grade a first one's answer. Convenient, but it also errs and varies from one attempt to the next; HarnessLab's agent does without it and checks facts of the journal, but the RAG workshop uses judges: in the Evaluate tab, and for the decisions under the threshold when the cascade to the SLM judge is on."
+    definition: "An LLM judge: a second model asked to grade a first one's answer. Convenient, but it also errs and varies from one attempt to the next; HarnessLab's agent does without it and checks facts of the journal, but the RAG workshop uses judges: in the Evaluate tab, and for the decisions under the threshold when the cascade to the SLM judge is on."
   guide:
     term: "Guide"
     definition: "A harness element that steers the model before it acts: a rule, instruction or example placed in the context (system prompt, memory, a tool's description). It frames ahead of time, it checks nothing afterwards."

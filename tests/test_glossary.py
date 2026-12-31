@@ -5,6 +5,7 @@ shared navigation."""
 from __future__ import annotations
 
 import re
+import unicodedata
 from pathlib import Path
 
 import pytest
@@ -312,15 +313,49 @@ def test_u1_titles_71_entries_and_no_demo_entry(lang):
     assert {key: terms[key]["term"] for key in U1_TITLES[lang]} == U1_TITLES[lang]
 
 
+# The names the glossary showed before U1, the parts of « LLM (grand modèle…) » apart.
+U1_OLD_NAMES = {
+    "fr": [
+        ("Harnais", "harness"),
+        ("grand modèle de langage", "llm"),
+        ("petit modèle de langage", "slm"),
+        ("Chargement paresseux", "lazy_loading"),
+        ("génération augmentée par la recherche", "rag"),
+        ("Extrait", "chunk"),
+        ("plongement", "embedding"),
+        ("Garde-fou", "guardrail"),
+        ("Injection de prompt", "prompt_injection"),
+        ("Rejeu", "replay"),
+        ("Démo", "benchmark"),
+        ("Banc d'essai", "benchmark"),
+        ("Juge LLM", "llm_judge"),
+    ],
+    "en": [("Demo", "benchmark"), ("LLM judge", "llm_judge")],
+    "de": [
+        ("großes Sprachmodell", "llm"),
+        ("kleines Sprachmodell", "slm"),
+        ("Leitplanke", "guardrail"),
+        ("Wiedergabe", "replay"),
+        ("Demo", "benchmark"),
+        ("LLM-Richter", "llm_judge"),
+    ],
+}
+
+
+def _fold(text: str) -> str:
+    """`fold` of glossary.js: without accents, in lower case."""
+    marks = (c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c))
+    return "".join(marks).lower()
+
+
 @pytest.mark.parametrize(
-    ("word", "key"),
-    [("extrait", "chunk"), ("vectorisation", "embedding"), ("démo", "benchmark"),
-     ("plongement", "embedding"), ("banc d'essai", "benchmark"), ("rejeu", "replay")],
-)  # fmt: skip
-def test_u1_the_old_words_still_find_the_term(word, key):
+    ("lang", "word", "key"),
+    [(lang, word, key) for lang, names in U1_OLD_NAMES.items() for word, key in names],
+)
+def test_u1_the_old_names_still_find_the_term(lang, word, key):
     # The search of glossary.js: the word anywhere in the title or the definition.
-    entry = glossary.load_terms("fr")[key]
-    assert word.lower() in f"{entry['term']} {entry['definition']}".lower()
+    entry = glossary.load_terms(lang)[key]
+    assert _fold(word) in _fold(f"{entry['term']} {entry['definition']}")
 
 
 def test_u1_top_k_tells_sampling_from_search():
