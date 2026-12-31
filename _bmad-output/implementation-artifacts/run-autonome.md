@@ -35,7 +35,7 @@ Cahier : `docs/recette/cahier-recette-lot-t-2026-12-30.html`.
 
 ## Récapitulatif (2026-12-31)
 
-**Résultat** : les 11 stories (T1 à T11) et un correctif né du parcours complet (T12) sont sur `main` ; version 2.10.0 préparée (PR 391), publiée seulement après accord d'Anaël.
+**Résultat** : les 11 stories (T1 à T11) et un correctif né du parcours complet (T12) sont sur `main` ; version 2.10.0 publiée le 2026-12-31 (tag `v2.10.0` sur 82acc34b, CI de `main` verte, accord d'Anaël).
 
 **Mesures** : parcours complet de 123 scénarios en 26 tranches (23:47 à 00:49, avec d'autres agents) : 4 261 vérifications réussies, 17 en échec dans 4 scénarios. Bouton du modèle : vrai défaut de T5, corrigé (T12). `model_catalog` : vert deux fois seul. `security_module` et `iam` : non reproduits, cause non établie. Lots 5, 7, 8, 13 et 17 rejoués sur `main` après T12 : 764 vérifications, 0 échec. Une session coupée deux fois (redémarrage à 21:12, coupure vers 21:46, reprise à 23:13) : aucun travail perdu.
 
@@ -49,7 +49,7 @@ Cahier : `docs/recette/cahier-recette-lot-t-2026-12-30.html`.
 - T3, futur déploiement cloud : horloge du navigateur en retard, un brouillon tapé juste après « Réinitialiser » peut se perdre au rechargement.
 - E2E : `model_switch` échoue après `clavier_lecteur` (ordre). GIF et vidéo du README anciens.
 
-**Reste à Anaël** : accord de release ; PR 390 (`REVIEW.md`) ; recette dans `docs/recette/cahier-recette-lot-t-2026-12-30.html` (23 cas), plus la barre du bas de T12 avec un volet lié et au vidéoprojecteur ; ensuite reprise des lots J à Q.
+**Reste à Anaël** : recette dans `docs/recette/cahier-recette-lot-t-2026-12-30.html` (23 cas), plus la barre du bas de T12 avec un volet lié et au vidéoprojecteur ; ensuite reprise des lots J à Q.
 
 ## Brief
 
