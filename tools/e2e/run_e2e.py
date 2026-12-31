@@ -5578,7 +5578,8 @@ def _long_gauge_sentence(r: Run) -> None:
     `clear_tool_results` plays the tier itself) keeps « Réinitialiser » in the window from 768 px,
     and shows « (60 %) » from 1280 to 1440 px, in the three languages; at 390 px, where the bar is
     wider than the window anyway, the model menu's button does not widen it. With no chip linked,
-    the wider windows keep the gauge's legend and, past 1600 px, « Réinitialiser » in words."""
+    the wider windows keep « Réinitialiser » in words past 1600 px, and the gauge's legend; in
+    projection mode the legend waits for 2300 px, its place taken by the figures (C4)."""
     page = r.page
     viewport = page.viewport_size
     figures = page.locator("#gauge-figures")
@@ -5630,19 +5631,22 @@ def _long_gauge_sentence(r: Run) -> None:
                 )
             # No chip linked: nothing gives way that fitted before T12.
             wider = [(1920, 1080)]
-            if not projection_on:
-                wider += [(1470, 956), (1707, 960)]
+            wider += [(2400, 1350)] if projection_on else [(1470, 956), (1707, 960)]
             for width, height in wider:
                 page.set_viewport_size({"width": width, "height": height})
                 time.sleep(0.3)
                 problems = _top_bar_problems(r, None)
                 if width > 1600 and not page.locator("#reset-button .reset-word").is_visible():
                     problems.append("« Réinitialiser » réduit à son symbole")
-                if not page.locator("#gauge-legend").is_visible():
+                legend = not projection_on or width > 2280
+                if legend and not page.locator("#gauge-legend").is_visible():
                     problems.append("légende de la jauge absente")
+                if not legend:
+                    problems += _full_hd_figures(r, "fr")
                 r.check(
                     not problems,
-                    f"{width} × {height} en {mode}, sans volet lié : légende de la jauge"
+                    f"{width} × {height} en {mode}, sans volet lié : "
+                    + ("légende de la jauge" if legend else "chiffres de la jauge lisibles")
                     + (" et « Réinitialiser » en toutes lettres" if width > 1600 else ""),
                     "; ".join(problems),
                 )
@@ -31124,6 +31128,14 @@ def s_raisons_grisees(r: Run) -> None:
 
     def reason_of(control_id: str) -> str:
         why = page.locator(f"#{control_id}-d1-why")
+        if control_id in ("scenario-picker", "reset-button"):  # C4: read, the model's is drawn
+            box = why.bounding_box() if why.count() == 1 else None
+            r.check(
+                box is not None and box["width"] <= 1 and box["height"] <= 1,
+                f"#{control_id} : raison présente, lue sans être dessinée",
+                str(box),
+            )
+            return _flat(why.text_content() or "")
         r.check(
             why.count() == 1 and why.is_visible(), f"#{control_id} : raison visible sans survol"
         )
@@ -31246,6 +31258,10 @@ _TURN_BAR_JS = """() => {
   const box = why?.getBoundingClientRect();
   if (!box || box.width < 50 || box.height < 10 || box.left < 0 || box.right > innerWidth
       || box.top < 0 || box.bottom > innerHeight) problems.push('aucune raison visible');
+  for (const id of ['scenario-picker', 'reset-button']) {
+    const other = document.getElementById(`${id}-d1-why`)?.getBoundingClientRect();
+    if (!other || other.width > 1 || other.height > 1) problems.push(`raison de #${id} dessinée`);
+  }
   const status = document.getElementById('top-status');
   if (box && status.textContent && status.getBoundingClientRect().top < box.bottom - 1) {
     problems.push('raison recouverte par le message de la barre');
@@ -31261,7 +31277,9 @@ _TURN_BAR_JS = """() => {
 def _turn_bar_at_every_width(r: Run) -> None:
     """C4: during a turn, from 840 to 1920 px, in fr, en and de, normal and projection mode, the
     page does not scroll sideways, « Réinitialiser » stays whole, one reason is drawn and each
-    greyed control of the bar keeps its own for a screen reader."""
+    greyed control of the bar keeps its own for a screen reader; the same at 1280 and 1920 px with
+    a pane hidden and linked and « Dépense » shown. At 1920 px in projection mode, at rest and
+    during the turn, the gauge's figures read up to « % », its first tier up to « (60 %) »."""
     page = r.page
     viewport = page.viewport_size
     for lang in ("fr", "en", "de"):
@@ -31270,6 +31288,15 @@ def _turn_bar_at_every_width(r: Run) -> None:
             r.launch("bare_llm")
             if projection:
                 _toggle_projection(page, stage=True)
+                page.set_viewport_size({"width": 1920, "height": 1080})
+                page.wait_for_timeout(300)
+                cut = _full_hd_figures(r, lang)
+                r.check(
+                    not cut,
+                    f"{lang}, 1920 × 1080 en projection, au repos : chiffres de la jauge jusqu'au "
+                    "« % », premier palier jusqu'à « (60 %) »",
+                    "; ".join(cut),
+                )
             seq = r.ev.mark()
             page.fill("#composer-input", "Explique le harnais [lent] [long]")
             page.press("#composer-input", "Enter")
@@ -31296,21 +31323,83 @@ def _turn_bar_at_every_width(r: Run) -> None:
                 status.evaluate("e => { e.textContent = 'Message de la barre' }")
                 found += [f"avec un message, {why}" for why in page.evaluate(_TURN_BAR_JS)]
                 status.evaluate("(e, t) => { e.textContent = t }", before)
+                if projection and width == 1920:
+                    found += _full_hd_figures(r, lang)
                 problems += [f"{width} px : {why}" for why in found]
+            problems += _turn_bar_linked(r, lang, projection)
             mode = "projection" if projection else "normal"
             r.check(
                 not problems and page.locator("#composer-stop").is_visible(),
                 f"{lang}, mode {mode}, pendant un tour, 840 à 1920 px : pas de défilement, "
-                "« Réinitialiser » entier, une raison visible, chaque commande décrite",
+                "« Réinitialiser » entier, une seule raison dessinée, chaque commande décrite, "
+                "avec un volet lié et « Dépense » aussi",
                 "; ".join(problems),
             )
             page.click("#composer-stop")
             r.ev.wait("turn_ended", seq)
             r.wait_idle()
             page.set_viewport_size(viewport)
+            page.keyboard.press("Escape")
+            page.locator("#pane-chips .pane-chip").first.click()
             if projection:
                 _toggle_projection(page)
     _switch_language(r, "fr")
+
+
+def _full_hd_figures(r: Run, lang: str) -> list[str]:
+    """C4: what the gauge's figures cut: the page's own, long numbers, the first tier's sentence
+    (written by the page's function, in one step: a gauge event may redraw them)."""
+    tier = _ui_catalogue(lang)["main.gauge.tier_clear"].format(percent=60)
+    end = tier[tier.index("(") : tier.index(")") + 1]
+    return r.page.evaluate(
+        f"""async ([tier, end]) => {{
+          const show = {_FIGURES_SHOW_JS};
+          const {{ writeGaugeFigures }} = await import('/static/app.js');
+          const f = document.getElementById('gauge-figures');
+          const nodes = [...f.childNodes];
+          const cut = [show(f, '%')];
+          writeGaugeFigures(f, '≈ 27 000 / 32 768 tokens · 82 %');
+          cut.push(show(f, '%'));
+          writeGaugeFigures(f, `≈ 2 700 / 4 096 tokens · 66 % · ${{tier}}`);
+          cut.push(show(f, '%'), show(f, end));
+          f.replaceChildren(...nodes);
+          return cut.filter(Boolean).map((why) => `chiffres de la jauge : ${{why}}`);
+        }}""",
+        [tier, end],
+    )
+
+
+def _turn_bar_linked(r: Run, lang: str, projection: bool) -> list[str]:
+    """C4: the turn's bar at 1280 and 1920 px, « Contexte LLM » hidden and linked by a click on the
+    model's plate, « Dépense » shown (its text set in the page); what is wrong."""
+    page = r.page
+    page.set_viewport_size({"width": 1920, "height": 1080})
+    if projection:
+        _set_projection_stage(page, False)  # the four panes: the plate and the pane to hide
+    page.locator('.pane[data-pane="ctx"] .pane-hide').click()
+    page.locator(
+        "#schema .arch-cloud-model, #schema .arch-server-model, #schema .arch-robots"
+    ).first.click()
+    problems = []
+    for width, height in ((1280, 720), (1920, 1080)):
+        page.set_viewport_size({"width": width, "height": height})
+        page.evaluate(
+            "() => { document.getElementById('bar-spend-amount').textContent = '≈ 0,0012 $'; }"
+        )
+        page.wait_for_timeout(300)
+        found = page.evaluate(_TURN_BAR_JS)
+        if not page.locator("#pane-chips .pane-chip.is-linked").count():
+            found.append("aucun volet lié")
+        if not page.locator("#bar-spend-toggle").is_visible():
+            found.append("« Dépense » absente")
+        if (scroll := page.evaluate(_H_SCROLL_JS)) > 1:
+            found.append(f"la page défile de {scroll} px ({page.evaluate(_WIDEST_JS)})")
+        if cut := _fully_visible(r, "#reset-button"):
+            found.append(f"« Réinitialiser » {cut}")
+        if projection and width == 1920:
+            found += _full_hd_figures(r, lang)
+        problems += [f"{width} px, volet lié et « Dépense » : {why}" for why in found]
+    return problems
 
 
 def s_effacement_annulable(r: Run) -> None:

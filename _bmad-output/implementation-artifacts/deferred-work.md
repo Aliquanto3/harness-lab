@@ -1146,6 +1146,11 @@
 - source_spec: T12 (2026-12-31)
   summary: Jauge au premier palier : « (60 %) » coupé sous 1280 px, de 1481 à environ 1600 px, et en projection au-delà de 1880 px. Avec un volet lié ou en projection, « Réinitialiser » se réduit à son symbole et la légende de la jauge disparaît plus tôt.
   evidence: Revue et E2E `h5` de T12 ; le contrôle ne couvre que 1280 à 1440 px.
+  closed: C4, PR 397 (2026-12-31), pour la projection au-delà de 1880 px seulement ; le reste est dans l'entrée suivante.
+
+- source_spec: C4 (2026-12-31)
+  summary: Jauge en mode normal, chiffres coupés par endroits. Au repos, à 1707 px (2560 px à 150 %) : « % » coupé en allemand, et « (60 %) » dans les trois langues ; « (60 %) » coupé aussi à 1800 px (fr, de) et 1840 px (de). Avec un volet lié : « % » coupé en allemand à 1707 et 1840 px, « (60 %) » jusqu'à 1900 px en français et 1980 px en allemand. Sous 1280 px, « (60 %) » non remesuré.
+  evidence: Mesuré dans Edge en revue de C4, identique sur `main`. Non corrigé : le mode normal ne devait pas changer.
 
 - source_spec: lot T (2026-12-31)
   summary: À 390 px, la barre du bas dépasse la fenêtre d'environ 260 px et les ateliers sont trop étroits.
@@ -1178,6 +1183,7 @@
 - source_spec: C2 (2026-12-31)
   summary: Sous 1200 px, le bouton « Affichage » se réduit à « ◐ FR » sans infobulle ; son nom accessible reste.
   evidence: Contrôle ciblé des corrections de revue. Prévu : story C4.
+  closed: C4, PR 397 (2026-12-31).
 
 - source_spec: C2 (2026-12-31)
   summary: /llm en projection à 911 px : 59 px de défilement (`span.dist-value`). Accueil à 640 px : 10 à 12 px.

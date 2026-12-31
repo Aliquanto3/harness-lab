@@ -50,6 +50,8 @@ Tests : E2E `raisons_grisees`, `h5`, `linked_view`, `barre_du_bas`, `ui_language
 
 **C4, `status: review`** : au-dessus de la barre, la raison de « Changer de modèle… » est la seule dessinée ; celles du scénario et de « Réinitialiser » sont masquées à l'œil, à toutes les largeurs, et restent lues (`aria-describedby`).
 
+En projection, de 1881 à 2280 px, les chiffres de la jauge passent sous sa barre, comme en dessous de 1880 px, sans réduire les textes de la barre. À 1920 px au repos, ils passent de 51 px à 309 en français, de 81 à 273 en anglais, de 0 à 323 en allemand ; « % » et « (60 %) » se lisent, avec ou sans volet lié. En échange, la légende de la jauge, exigée par T12 à 1920 px en projection, n'y est plus affichée (au survol de chaque segment) et revient au-delà de 2280 px ; « Réinitialiser » reste en toutes lettres à 1920 px sans volet lié. Le mode normal au repos ne change pas (positions identiques de 1280 à 2560 px).
+
 ## C3. Retours de la recette du lot T
 
 À remplir par Anaël après la recette (23 cas, plus la barre du bas avec un volet lié et au vidéoprojecteur).
@@ -57,3 +59,14 @@ Tests : E2E `raisons_grisees`, `h5`, `linked_view`, `barre_du_bas`, `ui_language
 ## Hors de ce lot
 
 Les autres défauts connus sont dans `deferred-work.md` (entrées du 2026-12-31) : téléphone à 390 px, cause brute du fournisseur, deux onglets, horloge du futur déploiement cloud, aléas des E2E, GIF et vidéo du README.
+
+## Revue
+
+### Passe 1 (2026-12-31, C4, SHA revu a3579119, CI en cours, aucun échec connu)
+
+- **Important** (medium, orchestrateur, défaut antérieur ajouté à la story) : en projection de 1881 à 2280 px, chiffres de la jauge coupés (0 à 81 px à 1920 px au repos). Corrigé : chiffres sous la barre jusqu'à 2280 px. Contrôle ajouté à `raisons_grisees` ; il échoue dans les trois langues sans le correctif.
+- **Important** (medium, second avis) : rien ne vérifiait que les raisons du scénario et de « Réinitialiser » ne sont pas dessinées. Corrigé : boîte de 1 px au plus, exigée à chaque largeur.
+- **Important** (medium, second avis) : ni volet lié ni « Dépense » pendant un tour. Corrigé : les deux ensemble à 1280 et 1920 px, trois langues, normal et projection.
+- **Nit** (low, second avis) : bordure de 2 px du scénario et du bouton du modèle. Rejeté : leur largeur mesurée ne change pas entre repos et tour ; seul « Réinitialiser » grandit de 2 px, compensés par la marge, qui disparaît au repos.
+- Vérifié sans défaut : le scénario et « Réinitialiser » ne se grisent que hors de l'état `idle`, où le bouton du modèle l'est toujours (chargement compris) ; une connexion perdue ne change pas cet état.
+- **Pre-existing** (low) : en mode normal, chiffres coupés par endroits de 1600 à 1980 px. Reporté dans `deferred-work.md`.
