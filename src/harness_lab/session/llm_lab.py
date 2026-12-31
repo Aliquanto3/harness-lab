@@ -162,8 +162,9 @@ class ReadingText(_Strict):
     tokens_text: str
     waiting_text: str
     first_token_text: str
-    read_rate_text: str
-    read_rate_unknown_text: str
+    read_rate_label_text: str
+    output_rate_label_text: str
+    rate_value_text: str
     sampling_text: str
 
 
@@ -181,7 +182,6 @@ class GenerationText(_Strict):
     empty_text: str
     count_text: PluralText  # correctif nuit du 2026-10-01 : « 1 tokens produits »
     fragments_text: PluralText
-    rate_text: str
     cloud_text: str
     server_text: str
     more_text: str
@@ -215,9 +215,9 @@ class LoadingBlocks(_Strict):
 class LoadingText(_Strict):
     blocks: LoadingBlocks
     total_time_text: str
-    shared_time_text: str
     unmeasured_text: str
     together_text: str
+    together_note_text: str
     detail_text: str
     empty_text: str
     running_text: str
@@ -239,9 +239,9 @@ class ReasoningText(_Strict):
     waiting_text: str
     not_run_text: str
     no_answer_text: str
-    figures_text: str
+    thinking_tokens_text: str
+    answer_tokens_text: str
     none_text: str
-    unmeasured_text: str
     running_text: str
     first_done_text: str
     first_failed_text: str

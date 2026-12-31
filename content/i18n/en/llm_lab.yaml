@@ -631,8 +631,9 @@ reading:
   tokens_text: "{tokens_phrase} to read, output reserve of {reserve_phrase}"
   waiting_text: "Reading the prompt… {duree}"
   first_token_text: "First token after {duree}"
-  read_rate_text: "Reading rate: {debit} tokens/s"
-  read_rate_unknown_text: "Reading rate: not reported by this engine."
+  read_rate_label_text: "Read speed"
+  output_rate_label_text: "Output speed"
+  rate_value_text: "{debit} tokens/s"
   sampling_text: "Sampling sent: {reglages}"
   prompt_label_text: "The prompt to send"
   follow_text: "This text follows the Input's (stage 1) as long as you do not change it."
@@ -654,7 +655,6 @@ generation:
   fragments_text:
     one: "{tokens} fragment received"
     other: "{tokens} fragments received"
-  rate_text: "Output rate: {debit} tokens/s"
   cloud_text: >-
     Cloud model: these are [[g:fragment|fragments]] received from the provider, not tokens one
     by one. The provider groups the tokens as it likes before sending them.
@@ -690,9 +690,9 @@ loading:
       name_text: "Ready"
       sub_text: "once per model"
   total_time_text: "in all: {duree}"
-  shared_time_text: "shared time"
   unmeasured_text: "time not measured"
-  together_text: "Read, place and reserve: {duree} for the three together (the engine does them in one call)."
+  together_text: "Measured together: {duree}"
+  together_note_text: "The engine reads the file, places the weights and reserves the context in one call."
   detail_text: "The detail HarnessLab measured"
   status:
     ok: "loaded"
@@ -713,9 +713,9 @@ reasoning:
   waiting_text: "Waiting for the first answer…"
   not_run_text: "The second answer did not happen."
   no_answer_text: "No answer."
-  figures_text: "Thinking: {reflexion} · Answer: {reponse} · Duration: {duree}"
+  thinking_tokens_text: "Thinking tokens"
+  answer_tokens_text: "Answer tokens"
   none_text: "none received"
-  unmeasured_text: "Tokens and duration not measured."
   running_text: "Without thinking first, then with it…"
   first_done_text: "First answer finished, the second one is running."
   first_failed_text: "The first answer failed, the second one is running."

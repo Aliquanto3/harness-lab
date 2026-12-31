@@ -46,6 +46,11 @@ class Node {
     return this.children.find((c) => c.dataset.step === step) ?? null;
   }
   focus() {}
+  // U10: what `footprintTable` asks of a table.
+  createTHead() { return this.appendChild(new Node()); }
+  createTBody() { return this.appendChild(new Node()); }
+  insertRow() { return this.appendChild(new Node()); }
+  insertCell() { return this.appendChild(new Node()); }
 }
 const nodes = {};
 const $ = (id) => (nodes[id] ??= new Node());
@@ -67,7 +72,7 @@ const text = (path, values = {}) => {
 };
 const t = (key) => key;
 // U5: the page's own footprint module, on the shipped texts (`t` above only names its key).
-const { measured, footprintLines } = await (async () => {
+const { measured, footprintNotes, footprintRows, footprintTable } = await (async () => {
   globalThis.document ??= {
     documentElement: { lang: "fr" }, createElement: el, createElementNS: () => el("svg", ""),
     readyState: "complete", querySelectorAll: () => [], querySelector: () => null,
@@ -81,6 +86,8 @@ const { measured, footprintLines } = await (async () => {
   return import("./static/footprint-table.js");
 })();
 const section = () => ({});
+const MEASURED_STATUSES = ["completed", "limit"];
+const pictoEl = (tag, className, name, value) => el(tag, className, value);
 const decimals = () => new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
 const READING_KEY = "reading";
 const store = {
@@ -102,12 +109,13 @@ FIELD = ("// ---------- S7: part B's own text ----------", "\n// ---------- ")
 LOAD = ("// ---------- section A: the model's load ----------", "\n// ---------- ")
 DURATION = ("const duration = (ms) =>", "\n\n")
 JOURNAL = ("function applyEnvelope(envelope) {", "\n}\n")
+BLOCK = ("function footprintBlock(", "\n}\n")
 
 
 def _run(tmp_path: Path, parts: list[tuple[str, str]], script: str, given=None):  # noqa: ANN001, ANN202
     """What `script` pushed in `out`, run after these parts of the page's code."""
     source = (STATIC_DIR / "llm.js").read_text(encoding="utf-8")
-    code = [_part(source, *part) + ("\n}\n" if part is JOURNAL else "\n") for part in parts]
+    code = [_part(source, *part) + ("\n}\n" if part in (JOURNAL, BLOCK) else "\n") for part in parts]
     path = tmp_path / "around.mjs"
     path.write_text(
         HARNESS + "\n".join(code) + script + "\nconsole.log(JSON.stringify(out));\n",
@@ -157,18 +165,27 @@ def test_a_real_load_s_time_is_the_one_the_blocks_show(tmp_path):
         """
 store.lastLoad = given;
 renderLastLoad();
-out.push($("loading-blocks").children.map((b) => b.children.at(-1).textContent));
-out.push($("loading-together").textContent, duration(given.at(-1).payload.duration_ms));
+const [group, ready] = $("loading-blocks").children;
+const [brace, inner] = group.children;
+out.push([...inner.children.map((b) => b.children.at(-1).textContent), ready.children.at(-1).textContent]);
+out.push(brace.textContent);
+out.push(duration(given.at(-1).payload.duration_ms));
 """,
         events,
     )
-    assert blocks == ["durée commune"] * 3 + [f"en tout : {total}"]
+    # U10: the three steps carry no time of their own, the brace says it once.
+    assert blocks == [  # each of the three: its title alone, then « Prêt » and its time
+        "Lire le fichiersur le disque",
+        "Placer en mémoireles poids du modèle",
+        "Réserver le contextesa mémoire de travail",
+        f"en tout : {total}",
+    ]
     shown = (
         f"{engine['duration_ms']:.0f} ms"
         if engine["duration_ms"] < 999.5
         else f"{engine['duration_ms'] / 1000:.1f} s"
     )
-    assert together.startswith(f"Lire, placer et réserver : {shown} pour les trois ensemble")
+    assert together == f"Mesurées ensemble : {shown}"
 
 
 @needs_node
@@ -418,7 +435,6 @@ const LANES = ["a", "b"];
 const compareLane = (id) => /\\.(a|b)$/.exec(id || "")?.[1] ?? null;
 const samplingFr = (trace) => `T ${trace.temperature}`;
 const samplingToSend = () => ({});
-const drawImpact = () => {};
 const refusalText = (answer) => answer.body.detail;
 const markBlocked = () => {};
 const busyReason = () => null;
@@ -433,9 +449,16 @@ const post = () => new Promise((resolve) => (reply = resolve));
 const status = () => $("twice-status").textContent;
 const side = (id) =>
   Object.fromEntries(
-    ["thought", "answer", "state", "figures", "note"].map((n) => [n, twiceNode(id, n).textContent])
+    ["thought", "answer", "state", "note"].map((n) => [n, twiceNode(id, n).textContent])
   );
 $("reading-prompt").value = "Combien ?";
+// U10: the common table's heading and rows, `null` while it is not shown.
+const table = () => {
+  const node = $("twice-footprint");
+  if (node.hidden) return null;
+  const [head, body] = node.children[0].children;
+  return [...head.children, ...body.children].map((r) => r.children.map((c) => c.textContent));
+};
 const start = async () => {
   const asked = compareReasoning();
   return async (id) => { reply({ ok: true, body: { request_id: id } }); await asked; };
@@ -450,7 +473,7 @@ def _twice(tmp_path, events, script):  # noqa: ANN001, ANN202
         if e.kind
         in ("llm_generation_started", "llm_token", "reasoning_cut", "llm_generation_ended")
     ]
-    return _run(tmp_path, [DURATION, FIELD, PART_C], TWICE + script, given)
+    return _run(tmp_path, [DURATION, FIELD, PART_C, BLOCK], TWICE + script, given)
 
 
 @needs_node
@@ -458,7 +481,7 @@ def test_part_c_shows_its_run_even_when_it_ends_before_the_click_s_answer(tmp_pa
     engine, session = _reasoning_session("")
     engine.outputs = ["Quatre.", "Je compte.\n</think>\n\nQuatre."]
     run, events = _compare_reasoning(session, reasoning=False, reasoning_b=True)
-    early, late, after = _twice(
+    early, late, after, again = _twice(
         tmp_path,
         events,
         f"""
@@ -466,21 +489,34 @@ const answer = await start();
 given.forEach(twiceEvent);  // all of it before the POST's answer: held
 out.push(status());
 await answer("{run}");
-out.push([status(), side("a"), side("b"), store.pending.twice]);
+out.push([status(), side("a"), side("b"), store.pending.twice, table()]);
 for (const e of given) {{  // stage 4's or another tab's run, afterwards
   const other = JSON.parse(JSON.stringify(e).replaceAll("{run}.", "llm99."));
   twiceEvent(other);
 }}
 out.push([status(), side("a").answer, side("b").answer]);
+await start();  // asked again, not answered yet: the former figures are gone
+out.push(table());
 """,
     )
     assert early == "Sans réflexion d'abord, puis avec…"
-    said, a, b, pending = late
+    said, a, b, pending, table = late
     assert said == "Les deux réponses sont là." and pending is None
     assert a["thought"] == "" and a["answer"] == "Quatre."
     assert a["note"] == "Aucune réflexion demandée ni reçue."
     assert b["thought"].startswith("Je compte.") and b["answer"] == "Quatre."
     assert after == [said, "Quatre.", "Quatre."]
+    ended = [e.payload for e in events if e.kind == "llm_generation_ended"]
+    head, reasoning, answered, duration, cost, *rest = table
+    assert head == ["", "Sans réflexion", "Avec réflexion"]
+    thought = ended[1]["reasoning_tokens"]
+    assert reasoning == ["Tokens de réflexion", "aucune reçue", f"{thought} tokens"]
+    assert answered == ["Tokens de réponse"] + [f"{e['answer_tokens']} tokens" for e in ended]
+    assert duration[0] == "Durée" and all(c.endswith(" s") for c in duration[1:])
+    assert cost == ["Coût", "0 $ d'API", "0 $ d'API"]
+    # CodeCarbon absent: « non mesuré », never a 0.
+    assert rest == [[name, "non mesuré", "non mesuré"] for name in ("Électricité", "Carbone", "Eau")]
+    assert again is None
 
 
 @needs_node
@@ -504,12 +540,12 @@ def test_part_c_stopped_during_the_first_answer_never_announces_the_second(tmp_p
 const answer = await start();
 await answer("{run}");
 const seen = given.map((e) => (twiceEvent(e), status()));
-out.push([...new Set(seen)], side("b"), store.pending.twice);
+out.push([...new Set(seen)], side("b"), [store.pending.twice, table()]);
 """,
     )
     assert seen == ["Sans réflexion d'abord, puis avec…", "Comparaison arrêtée."]
-    assert b["state"] == "La seconde réponse n'a pas eu lieu." and b["figures"] == ""
-    assert pending is None
+    assert b["state"] == "La seconde réponse n'a pas eu lieu."
+    assert pending == [None, None]  # no table of a stopped comparison
 
 
 @needs_node
@@ -523,14 +559,14 @@ def test_part_c_a_failed_first_answer_is_not_said_finished(tmp_path):
     end = next(e for e in failed if e.kind == "llm_generation_ended" and e.step_id == f"{broken}.a")
     assert end.payload["status"] == "error"
     end.payload["request_id"] = f"{run}.a"
-    seen, a, b = _twice(
+    seen, shown, b = _twice(
         tmp_path,
         [*first, end, *second],
         f"""
 const answer = await start();
 await answer("{run}");
 const seen = given.map((e) => (twiceEvent(e), status()));
-out.push([...new Set(seen)], side("a"), side("b"));
+out.push([...new Set(seen)], table(), side("b"));
 """,
     )
     assert seen == [
@@ -538,7 +574,7 @@ out.push([...new Set(seen)], side("a"), side("b"));
         "La première réponse a échoué, la seconde est en cours.",
         "Comparaison terminée avec une erreur.",
     ]
-    assert a["figures"] == "Tokens et durée non mesurés."
+    assert shown is None  # one answer failed: no half comparison
     assert b["answer"] == "Quatre."
 
 
@@ -629,9 +665,11 @@ def test_part_b_shows_the_reflection_and_why_an_answer_is_empty(tmp_path, output
         for e in _generate(session, "Combien ?")
         if e.kind in ("llm_generation_started", "llm_token", "llm_generation_ended")
     ]
+    seconds = events[-1]["payload"]["duration_ms"] / 1000  # as the table writes it, in French
+    took = f"{seconds:.1f}".removesuffix(".0").replace(".", ",") + " s"
     shown, said, hidden, thought, title, impact = _run(
         tmp_path,
-        [PART_B, PART_C],
+        [PART_B, PART_C, BLOCK],
         """
 Object.defineProperty(Node.prototype, "classList", {
   get() { return { toggle() {}, remove() {}, add() {} }; },
@@ -656,15 +694,22 @@ for (const { kind, payload } of given) {
 out.push($("reading-answer").textContent);
 out.push($("generate-status").textContent, $("reading-thinking").hidden);
 out.push($("reading-thought").textContent, $("reading-thinking-title").textContent);
-out.push($("generation-impact").children.map((c) => c.textContent));
+const [table, ...notes] = $("reading-measures").children;
+const rows = table.children.at(-1).children.map((r) => r.children.map((c) => c.textContent).join(" : "));
+out.push([...rows, ...notes.map((c) => c.textContent)]);
 """,
         events,
     )
     assert shown == answer
     assert said.startswith(status)
     assert impact == [  # U5: CodeCarbon absent (`conftest`), said with its reason, never a 0
+        "Débit de lecture : non mesuré",
+        "Débit de sortie : non mesuré",
+        "Durée : " + took,
+        "Coût : 0 $ d'API",
         "Électricité : non mesuré",
         "Carbone : non mesuré",
+        "Eau : non mesuré",
         "Empreinte locale indisponible : CodeCarbon n'est pas installé sur ce poste.",
     ]
     thinks = output.startswith("<think>")

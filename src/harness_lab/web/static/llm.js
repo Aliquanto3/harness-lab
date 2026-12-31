@@ -10,7 +10,7 @@
 import { createStepper, explain, light, svgEl } from "./diagram.js";
 import { locale, numberFormat, ready as textsReady, section, t } from "./i18n.js";
 import { feedBar } from "./bar.js";
-import { footprintLines, footprintNotes, footprintRows, footprintTable, measured } from "./footprint-table.js"; // U5, U9
+import { footprintNotes, footprintRows, footprintTable, measured } from "./footprint-table.js"; // U5, U9, U10
 import { announceFloating, closeWhenOtherOpens } from "./floating.js"; // D3 (K-08)
 import { markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
 import { createStructured } from "./llm-structured.js"; // G5
@@ -19,9 +19,6 @@ import { prependIcon as prependPicto, iconEl as pictoEl } from "./icons.js"; // 
 
 const $ = (id) => document.getElementById(id);
 const quote = (value) => t("common.format.quote", { text: value });
-// FinOps (CAP-6): same formatting as `app.js` and `bar.js`'s own `usd` (not shared: each
-// page's script stays standalone); the figures themselves come from the session.
-const usd = (n) => t("common.format.usd", { amount: numberFormat({ maximumSignificantDigits: 4 }).format(n) });
 
 // G5: the structured-output demonstration (`llm-structured.js`), built in `main`.
 let structured = { render() {}, event() {}, settle() {} };
@@ -1656,13 +1653,13 @@ function renderCompare(force = false) {
 // U9: U5's « coût et empreinte » table of what was generated, one column per measure (the
 // `llm_generation_ended` of a generation that reached its end: none for a stopped or failed
 // one), what it covers and, for a footprint not measured, why. Nothing without a measure.
-function footprintBlock(node, columns, measures) {
+function footprintBlock(node, columns, measures, extra = []) {
   node.hidden = !measures.length;
   node.replaceChildren();
   if (!measures.length) return;
   const why = measures.filter((m) => !measured(m)).map((m) => m.impact_note_text).filter(Boolean);
   node.append(
-    footprintTable({ columns, rows: footprintRows(measures) }),
+    footprintTable({ columns, rows: [...extra, ...footprintRows(measures)] }),
     ...[...footprintNotes(measures), ...new Set(why)].map((line) => el("p", "llm-note", line))
   );
 }
@@ -1953,18 +1950,15 @@ function renderGenerationStarted(p) {
   });
   $("reading-sampling").textContent = text("reading.sampling_text", { reglages: samplingFr(p.sampling) });
   $("reading-first-token").textContent = "";
-  $("reading-rate").textContent = "";
+  footprintBlock($("reading-measures"), [], []);
+  store.gen.outputTps = null;
   $("generation-tokens").replaceChildren();
   $("generation-count").textContent = "";
-  $("generation-rate").textContent = "";
   $("generation-empty").hidden = true;
   const unitNote = $("generation-cloud");
   unitNote.hidden = !store.gen.fragments;
   unitNote.textContent = text(p.exact ? "generation.server_text" : "generation.cloud_text");
   $("generation-more").textContent = "";
-  const impact = $("generation-impact");
-  impact.hidden = true;
-  impact.textContent = "";
   const status = $("generate-status");
   status.classList.remove("is-error");
   status.textContent = text("generation.running_text");
@@ -2011,9 +2005,7 @@ function renderCallEnded(p) {
   stopStopwatch();
   store.gen.first = true;
   $("reading-first-token").textContent = text("reading.first_token_text", { duree: duration(p.prompt_ms) });
-  if (p.output_tps !== null && p.output_tps !== undefined) {
-    $("generation-rate").textContent = text("generation.rate_text", { debit: decimals().format(p.output_tps) });
-  }
+  store.gen.outputTps = p.output_tps ?? null;
 }
 
 function renderGenerationEnded(p) {
@@ -2025,49 +2017,20 @@ function renderGenerationEnded(p) {
   const answered = Boolean(run.answer.trim());
   status.textContent = [text(`generation.status.${p.status}`), p.message_text, answered && why].filter(Boolean).join(" ");
   $("reading-thinking-title").textContent = text("reasoning.thought_title_text", { compte: channelCount(run, "reasoning_tokens") });
-  $("reading-rate").textContent = p.figures_text?.read_tps
-    ? text("reading.read_rate_text", { debit: p.figures_text.read_tps })
-    : store.gen.cloud
-      ? ""
-      : text("reading.read_rate_unknown_text");
   if (!$("generation-tokens").children.length) $("generation-empty").hidden = false;
   if (!answered) $("reading-answer").textContent = why || text("reading.no_answer_text");
-  drawImpact($("generation-impact"), p);
+  renderReadingMeasures(p);
 }
 
-// Story 16.2 (retours du 27/10, CAP-6): next to the debit, a cloud call's cost and footprint
-// (GreenOps/FinOps, already computed by `model_call_ended`, carried as is on this event); a
-// local call's energy and g CO₂e (CodeCarbon, Anaël's decision of 27/10).
-// U5: the electricity, the carbon and the water on their own lines; a call with no measure says
-// « non mesuré » and why, instead of nothing.
-// Story 17.2 (recette v1.7.0): a cloud call with no declared price (Gemma's free offer) is
-// `unpriced`, the bar's own rule (`unpriced_calls`), never recomputed here: « 0 $, offre
-// gratuite » instead of silence. A local call is never `unpriced` (it keeps its footprint).
-function drawImpact(node, p) {
-  const nodes = [];
-  if (p) {
-    const cost = costLine(p);
-    if (cost) nodes.push(el("span", "footprint-line", cost));
-    if (measured(p) || p.impact_note_text) nodes.push(...footprintLines(p));
-    if (!measured(p) && p.impact_note_text) nodes.push(el("span", "footprint-line", p.impact_note_text));
-  }
-  node.hidden = !nodes.length;
-  node.replaceChildren(...nodes);
-  node.title = p?.impact_note_text ?? "";
-}
-
-function costLine(p) {
-  if (p.cost_in_usd != null && p.cost_out_usd != null) {
-    const guess = p.cost_source === "estimate" ? "≈ " : "";
-    return t("main.cost.text", {
-      label: t("main.cost.call_label"),
-      input: `${guess}${usd(p.cost_in_usd)}`,
-      output: `${guess}${usd(p.cost_out_usd)}`,
-    });
-  }
-  // C3 (T5) : un modèle de la liste d'un fournisseur au prix inconnu n'est pas gratuit.
-  if (p.price_unknown) return t("main.cost.unknown_text");
-  return p.unpriced ? t("main.cost.free_text") : null;
+// U10: the rates, then the call's cost and footprint (Story 16.2, CAP-6: read back from
+// `model_call_ended`), one column; none for a stopped or failed call, as U9's.
+function renderReadingMeasures(p) {
+  const rate = (figure) => (figure === null || figure === undefined ? null : text("reading.rate_value_text", { debit: figure }));
+  const output = store.gen.outputTps;
+  footprintBlock($("reading-measures"), [{}], MEASURED_STATUSES.includes(p.status) ? [p] : [], [
+    { kind: "read_rate", icon: "book", label: text("reading.read_rate_label_text"), values: [rate(p.figures_text?.read_tps)] },
+    { kind: "output_rate", icon: "pencil", label: text("reading.output_rate_label_text"), values: [rate(output === null ? null : decimals().format(output))] },
+  ]);
 }
 
 async function generate() {
@@ -2121,9 +2084,8 @@ function appendLoadStep(p) {
   item.dataset.ms = String(p.duration_ms);
   item.append(el("span", "load-step-name", STEP_NAMES[p.step] || p.step));
   item.append(el("span", "", p.label_text));
-  item.append(
-    el("span", "load-step-time", t("llm.step_time", { duration: duration(p.duration_ms), elapsed: duration(p.elapsed_ms) }))
-  );
+  const time = t("llm.step_time", { duration: duration(p.duration_ms), elapsed: duration(p.elapsed_ms) });
+  item.append(pictoEl("span", "load-step-time load-duration", "clock", time));
   $("loading-steps").append(item);
   $("loading-detail").hidden = false; // open or folded: as the person left it
 }
@@ -2136,14 +2098,14 @@ const LOAD_BLOCKS = ["read", "place", "context", "ready"];
 function renderLoadBlocks(p) {
   const shown = Boolean(p) && p.status === "ok" && p.model.kind === "file";
   const list = $("loading-blocks");
-  const together = $("loading-together");
+  const note = $("loading-together");
   list.hidden = !shown;
-  together.hidden = !shown;
+  note.hidden = !shown;
   list.replaceChildren();
-  together.textContent = "";
   if (!shown) return;
   const engine = $("loading-steps").querySelector('[data-step="engine"]');
-  for (const id of LOAD_BLOCKS) {
+  note.hidden = !engine;
+  const block = (id, time) => {
     const item = el("li", "load-block");
     item.dataset.block = id;
     if (id !== "read") {
@@ -2151,19 +2113,26 @@ function renderLoadBlocks(p) {
       arrow.setAttribute("aria-hidden", "true");
       item.append(arrow);
     }
-    item.append(el("span", "load-block-name", text(`loading.blocks.${id}.name_text`)));
-    item.append(el("span", "load-block-sub", text(`loading.blocks.${id}.sub_text`)));
-    const time =
-      id === "ready"
-        ? text("loading.total_time_text", { duree: duration(p.duration_ms) })
-        : text(engine ? "loading.shared_time_text" : "loading.unmeasured_text");
-    item.append(el("span", "load-block-time", time));
-    list.append(item);
+    const title = el("span", "load-block-title");
+    title.append(el("span", "load-block-name", text(`loading.blocks.${id}.name_text`)));
+    title.append(el("span", "load-block-sub", text(`loading.blocks.${id}.sub_text`)));
+    item.append(title);
+    if (time) item.append(pictoEl("span", "load-block-time load-duration", "clock", time));
+    return item;
+  };
+  const together = LOAD_BLOCKS.slice(0, -1);
+  if (engine) {
+    // U10: the brace says the one measure once, before the three steps it covers.
+    const group = el("li", "load-group");
+    const inner = el("ol", "load-group-blocks");
+    inner.append(...together.map((id) => block(id)));
+    const duree = duration(Number(engine.dataset.ms));
+    group.append(pictoEl("p", "load-brace load-duration", "clock", text("loading.together_text", { duree })), inner);
+    list.append(group);
+  } else {
+    list.append(...together.map((id) => block(id, text("loading.unmeasured_text"))));
   }
-  together.textContent = engine
-    ? text("loading.together_text", { duree: duration(Number(engine.dataset.ms)) })
-    : "";
-  together.hidden = !engine;
+  list.append(block("ready", text("loading.total_time_text", { duree: duration(p.duration_ms) })));
 }
 
 // The measured steps: folded under the blocks, open when there are none.
@@ -2299,15 +2268,16 @@ function resetTwice() {
   store.twice.lanes = { a: lane(), b: lane() };
   $("twice-differs").hidden = true;
   for (const id of LANES) {
-    for (const name of ["sampling", "thought", "answer", "state", "figures", "note", "impact", "cut"]) {
+    for (const name of ["sampling", "thought", "answer", "state", "note", "cut"]) {
       const node = twiceNode(id, name);
       node.textContent = "";
-      if (name === "impact" || name === "cut") node.hidden = true;
+      if (name === "cut") node.hidden = true;
     }
     twiceNode(id, "state").classList.remove("is-error");
     twiceNode(id, "thinking").hidden = true;
   }
   twiceNode("b", "state").textContent = text("reasoning.waiting_text");
+  renderTwiceFootprint();
 }
 
 // What is said of a side's reflection: none asked, none received, or one that came anyway.
@@ -2317,17 +2287,27 @@ function twiceNote(id) {
   return lane.ended && lane.started && !lane.thinking.trim() ? text("reasoning.none_received_text") : "";
 }
 
-// A side's tokens and duration, as the session counted them; never made up.
-function twiceFigures(lane) {
-  const p = lane.ended;
-  // Nothing received from a failed call: nothing was measured to say.
-  if (!lane.started || (p.status === "error" && !p.reasoning_tokens && !p.answer_tokens))
-    return text("reasoning.unmeasured_text");
-  return text("reasoning.figures_text", {
-    reflexion: channelCount(lane, "reasoning_tokens"),
-    reponse: channelCount(lane, "answer_tokens"),
-    duree: duration(p.duration_ms),
+// U10: the common table under the two columns, « sans » then « avec » as above: only once both
+// answers reached their end (none for a stopped or failed one, never half a comparison).
+function renderTwiceFootprint() {
+  const sides = LANES.map((id) => store.twice.lanes[id]);
+  const done = sides.every((lane) => lane.started && MEASURED_STATUSES.includes(lane.ended?.status));
+  const lanes = done ? sides : [];
+  const tokens = (kind, icon, label) => ({
+    kind,
+    icon,
+    label: text(label),
+    values: lanes.map((lane) => channelCount(lane, kind)),
   });
+  footprintBlock(
+    $("twice-footprint"),
+    [{ label: text("reasoning.without_text") }, { label: text("reasoning.with_text") }],
+    lanes.map((lane) => lane.ended),
+    [
+      tokens("reasoning_tokens", "brain", "reasoning.thinking_tokens_text"),
+      tokens("answer_tokens", "chat", "reasoning.answer_tokens_text"),
+    ]
+  );
 }
 
 function twiceEnded(id, p) {
@@ -2342,8 +2322,6 @@ function twiceEnded(id, p) {
     ? text("reasoning.not_run_text")
     : [text(`generation.status.${p.status}`), p.message_text, answered && why].filter(Boolean).join(" ");
   if (!answered && !notRun) twiceNode(id, "answer").textContent = why || text("reasoning.no_answer_text");
-  twiceNode(id, "figures").textContent = notRun ? "" : twiceFigures(lane);
-  drawImpact(twiceNode(id, "impact"), p);
   if (id === "a") {
     if (p.status === "cancelled") return; // the second one's end says it
     $("twice-status").textContent = text(p.status === "error" ? "reasoning.first_failed_text" : "reasoning.first_done_text");
@@ -2354,6 +2332,7 @@ function twiceEnded(id, p) {
   const empty = LANES.some((x) => !store.twice.lanes[x].answer.trim());
   const said = statuses.includes("cancelled") ? "stopped" : statuses.includes("error") ? "failed" : empty ? "empty" : "done";
   $("twice-status").textContent = text(`reasoning.${said}_text`);
+  renderTwiceFootprint();
   store.pending.twice = null;
   renderBusy();
 }
@@ -2409,6 +2388,7 @@ async function compareReasoning() {
   const prompt = $("reading-prompt").value;
   const sampling = samplingToSend();
   status.textContent = text("reasoning.running_text");
+  footprintBlock($("twice-footprint"), [], []); // asked again: the former figures go at once
   Object.assign(store.twice, { id: null, asking: true, held: [] });
   store.pending.twice = "…";
   renderBusy();

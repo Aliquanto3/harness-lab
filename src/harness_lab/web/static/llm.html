@@ -400,7 +400,7 @@
       <!-- S7: the file load as four blocks and arrows; the engine does the first three in one
            call, so they share one measured time. -->
       <ol class="load-blocks" id="loading-blocks" hidden></ol>
-      <p class="llm-figure" id="loading-together" hidden></p>
+      <p class="llm-note" id="loading-together" data-text="loading.together_note_text" hidden></p>
       <details class="llm-primer" id="loading-detail" hidden>
         <summary data-text="loading.detail_text">Le détail mesuré</summary>
         <ol class="load-steps" id="loading-steps"></ol>
@@ -460,7 +460,6 @@
         </figure>
         <p class="llm-note" id="reading-sampling"></p>
         <p class="llm-figure" id="reading-first-token" role="status"></p>
-        <p class="llm-figure" id="reading-rate"></p>
         <p class="llm-note llm-legend" id="generation-legend">
           <span class="legend-swatch is-even" aria-hidden="true"></span><span class="legend-swatch is-odd" aria-hidden="true"></span>
           <span data-text="generation.legend_text"></span>
@@ -470,8 +469,7 @@
         <ol class="token-chips token-stream" id="generation-tokens" aria-label="Tokens produits" data-i18n-aria-label="llm.generated_list"></ol>
         <p class="llm-note" id="generation-empty" data-text="generation.empty_text"></p>
         <p class="llm-note" id="generation-more"></p>
-        <p class="llm-figure" id="generation-rate"></p>
-        <p class="llm-figure" id="generation-impact" hidden></p>
+        <div class="llm-footprint" id="reading-measures" hidden></div>
       </div>
     </section>
 
@@ -509,8 +507,6 @@
           <h4 class="llm-label" data-text="reasoning.answer_text">Réponse</h4>
           <p class="reasoning-lane-text twice-answer"></p>
           <p class="llm-status twice-state"></p>
-          <p class="llm-figure twice-figures"></p>
-          <p class="llm-figure twice-impact" hidden></p>
         </section>
         <section class="reasoning-lane" id="twice-b" aria-labelledby="twice-b-title">
           <h3 class="reasoning-lane-title" id="twice-b-title" data-text="reasoning.with_text">Avec réflexion</h3>
@@ -524,10 +520,9 @@
           <h4 class="llm-label" data-text="reasoning.answer_text">Réponse</h4>
           <p class="reasoning-lane-text twice-answer"></p>
           <p class="llm-status twice-state"></p>
-          <p class="llm-figure twice-figures"></p>
-          <p class="llm-figure twice-impact" hidden></p>
         </section>
         </div>
+        <div class="llm-footprint" id="twice-footprint" hidden></div>
       </div>
     </section>
     <section class="llm-section" id="sec-structured" aria-labelledby="sec-structured-title">

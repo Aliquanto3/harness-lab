@@ -2972,7 +2972,7 @@ def test_part_b_has_its_own_field_its_button_and_its_answer_inside():
         "reading-rendered",
         "window-diagram",
         "reading-first-token",
-        "generation-rate",
+        "reading-measures",
     ):
         assert f'id="{wanted}"' in part, wanted
     # No `maxlength`: a text too long is said beside the field, never cut silently.
