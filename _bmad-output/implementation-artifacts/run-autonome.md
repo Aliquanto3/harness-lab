@@ -127,3 +127,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 15:18 · U8 · CI · verte · c32c0982
 - 2026-12-31 15:18 · U8 · fusion · PR #401 MERGED · a894f541
 - 2026-12-31 15:18 · U8 · report · antérieur : en allemand et en projection, 6e valeur du tableau du vecteur coupée à 1600 et 1366 px (défile) ; à traiter dans U15 · -
+- 2026-12-31 15:26 · U4 · dev · fini, 921 tests ciblés, 472 vérifications E2E · c7323c64
