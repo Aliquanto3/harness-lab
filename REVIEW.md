@@ -22,3 +22,12 @@ Ce que la revue vérifie pour HarnessLab (un point manqué = défaut Important).
 - Valeurs, bornes et messages écrits en dur ; cas d'erreur couverts (hôte, licence 403, hors `idle`).
 - Tests lancés sous `env -u OPENROUTER_API_KEY` ; ciblés, jamais la suite complète en local.
 - `git grep` des symboles retirés dans `tests/` et `tools/` ; réaligner ce qui les cite.
+
+## Écran (défauts trouvés en revue du lot T)
+- Nouveau bouton : anneau `:focus-visible` avec `--color-focus`, vu en clair et en sombre. Pictogrammes par le jeu existant, jamais un caractère comme « ✕ » (`test_pictograms`).
+- Panneau flottant : Échap le ferme même après un clic dedans ; le focus revient au bouton d'ouverture, jamais perdu au nouveau rendu.
+- Contrôle ajouté ou changé dans la barre du bas : jouer `h5`, `linked_view` et `barre_du_bas` (840 à 1600 px, volet lié, projection).
+- Avertissement cloud : un champ ajouté s'affiche dans `openWarning` et dans `openCloudWarning`.
+- Message d'erreur : testé en entier, sans texte brut du fournisseur qui contredise le conseil donné.
+- Texte qui décrit un atelier : vérifié contre la fonction exécutée ; mot utile seulement dans un titre replié = introuvable par la recherche.
+- Faux état E2E : il change une entrée (mémoire libre, fichier absent), jamais le résultat du contrôle testé.
