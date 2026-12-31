@@ -137,3 +137,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 15:39 · U2 · report · à 390 px la page défile en largeur et la barre du bas est tronquée (vu aussi par U4, antérieur) : à traiter dans U15 · -
 - 2026-12-31 15:39 · U3 · dev · lancé (Sonnet), sans cadrage, empilé sur la branche de U2 · 1d536efa
 - 2026-12-31 15:41 · U13 · review · passe 1 (Opus) : 3 Important corrigés (briques estompées illisibles, 0,28 porté à 0,65 ; carte ouverte non mise à jour ; Raisonnement dit éteint à tort), 126 vérifications E2E ; passe 2 (Sonnet) sur le correctif à la fin de la CI · dc389f1c
+- 2026-12-31 15:41 · U13 · recette · écart à la maquette : briques estompées à 65 % au lieu de 28 %, pour rester lisibles ; à juger au vidéoprojecteur · -
