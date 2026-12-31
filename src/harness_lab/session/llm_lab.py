@@ -320,7 +320,8 @@ class CompareText(_Strict):
 class StructuredText(_Strict):
     """G5 (E-02, I-13): the structured-output demonstration."""
 
-    g5_title_text: str
+    g5_imposed_title_text: str  # U11: first block, the schema and its grammar
+    g5_answers_title_text: str  # U11: second block, the two answers
     g5_intro_text: str
     g5_prompt_label_text: str
     g5_prompt_text: str  # the request, the same twice
@@ -339,6 +340,13 @@ class StructuredText(_Strict):
     g5_empty_text: str
     g5_error_text: str
     g5_stopped_text: str
+    # U11: the state of one answer, under its title.
+    g5_waiting_text: str
+    g5_writing_text: str
+    g5_limit_text: str  # {count}
+    g5_answer_stopped_text: str
+    g5_answer_failed_text: str
+    g5_not_started_text: str
 
 
 class WindowText(_Strict):
@@ -409,9 +417,10 @@ class InputStage(_Strict):
 
 
 class TransfoSheets(StageStep):
-    """S9, step 1: each token has a sheet, and close words have sheets that look alike."""
+    """S9, step 1: each token has a vector, and close words have vectors that look alike."""
 
     name_text: str
+    alone_text: str  # U14: why the last word is not enough, an example by hand
     choose_text: str
     question_text: str
     scale_text: str
@@ -421,9 +430,10 @@ class TransfoSheets(StageStep):
 
 
 class TransfoLook(StageStep):
-    """Step 2: the last token's sheet takes from the words before it."""
+    """Step 2, attention: the last token's vector takes from the words before it."""
 
     name_text: str
+    order_text: str  # U14: the same words in another order
     added_text: str
     addition_text: str
     before_text: str
@@ -434,7 +444,7 @@ class TransfoLook(StageStep):
 
 
 class TransfoCompute(StageStep):
-    """Step 3: the sheet completed from what it already holds."""
+    """Step 3: the vector completed from what it already holds."""
 
     name_text: str
     added_text: str
@@ -458,7 +468,7 @@ class TransfoPhases(_Strict):
 
 
 class TransfoLayers(StageStep):
-    """Step 4: the same sheet, layer after layer, read after the one chosen."""
+    """Step 4: the same vector, layer after layer, read after the one chosen."""
 
     name_text: str
     choose_text: str
@@ -470,9 +480,11 @@ class TransfoLayers(StageStep):
 
 
 class TransfoHide(StageStep):
-    """Step 5: the country, or « ville », hidden in one layer at a time."""
+    """U8: an experiment outside the numbered steps, the country or « ville » hidden in one
+    layer at a time; the model does nothing of the kind when it answers."""
 
     name_text: str
+    next_text: str  # its name in « Suivant : … »
     choose_text: str
     button_text: str
     headline_text: str
@@ -491,7 +503,7 @@ class TransfoFilmGroups(_Strict):
 
 
 class TransfoFilm(StageStep):
-    """Step 6 (S10): every gesture of every layer, played one after the other."""
+    """Step 5 (S10): every gesture of every layer, played one after the other."""
 
     name_text: str
     play_text: str
@@ -505,6 +517,7 @@ class TransfoFilm(StageStep):
     normal_text: str
     fast_text: str
     legend_text: str
+    slowed_text: str  # U8: over the drawing while the film is slowed
     slow_cities_text: str
     slow_decisive_text: str
     reading_text: str
@@ -555,7 +568,7 @@ class TransfoFacts(_Strict):
 
 
 class TransfoMore(_Strict):
-    """S10, folded under the steps: the only place of the stage with the real names."""
+    """S10, folded under the steps: the names the steps leave out, and their origin."""
 
     summary_text: str
     new_tab_text: str
@@ -578,7 +591,7 @@ class TransfoPhrases(_Strict):
 
 
 class TransfoMine(_Strict):
-    """S11: the learner's own text, read on this PC, in « 28 fois » and « Le film »."""
+    """S11: the learner's own text, read on this PC, in « Répétition » and « Le film »."""
 
     tag_text: str
     source_text: str
@@ -608,7 +621,7 @@ class TransfoMine(_Strict):
 
 
 class TransfoStage(_Strict):
-    """2 TRANSFORMATION (S9, S10): six steps on the measures recorded in the witness model
+    """2 TRANSFORMATION (S9, S10): five steps and an experiment on the witness model's measures
     (`content/llm_transformation.json`), whose words and figures the page fills in."""
 
     title_text: str
@@ -629,7 +642,7 @@ class TransfoStage(_Strict):
     before_text: str
     after_text: str
     word_text: str  # a word of a reading: « Londres (London) »
-    sheet_word_text: str  # a word whose sheet is compared: « dog (chien) »
+    sheet_word_text: str  # a word whose vector is compared: « dog (chien) »
     no_space_text: str
     blank_text: str  # a token of blanks or zero-width characters only
     broken_text: str  # a token that cuts a character in two

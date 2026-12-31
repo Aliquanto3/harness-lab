@@ -616,6 +616,7 @@ Vérifications ajoutées aux scénarios existants :
 
 ## Atelier RAG (story 30)
 
+- `mcp_fenetres` (U12) : les deux boutons « ? » de « Se connecter » et leurs fenêtres (croix, Échap après un clic sur un texte, Tab gardé dedans, focus rendu), l'adresse `/mcp#mcp-purpose`, le choix de révision annoncé tant qu'il diffère de la connexion, « Reconnecter » mis en avant, le contrat de `dialog.js` (ouvreur redessiné ou disparu, deuxième fenêtre, bulle, erreur), la raison du choix bloqué pour un serveur public ; clair, sombre, projection et 390 px (captures `u12-*`).
 - `mcp_sans_coupure` (F5, P-03) : `/mcp` avec le glossaire connecté, en fr puis de, à 1280 × 720 et 1440 × 900, mode normal et projection : volets serveurs, tableau et schéma sans texte qui déborde, sans mot coupé en son milieu (un retour après un tiret ou un souligné n'en est pas un) et sans boîtes de texte qui se chevauchent ; transports « sur ce poste (stdio) » / « par Internet (HTTP) » et « chargement à la demande » en libellé principal. Finit en français, mode normal.
 - `detail_drawer` (S16) : `detail-drawer.js` seul sur une page de test : flèches et Échap, flèches laissées au champ, résumé au survol et au clavier par-dessus la page, redessin qui garde élément, défilement, focus et saisie.
 - `brick_colours` (T2) : contour des 12 briques dans la couleur de la légende, fond teinté si allumée (clair et sombre), survol sans déplacement ; bandeau du tiroir : couleur, nom, interrupteur jumeau de celui du panneau (clavier, clic, « Activer », réponse en cours), focus gardé ; brique indisponible bloquée avec la même raison ; trois langues, 390 px, projection.
@@ -1023,6 +1024,11 @@ d'autres (story 21) :
   mouvement réduit ; mesures réécrites à 3 couches sans `key_layers` ; « Pour aller plus loin »
   replié puis ouvert, aucune requête vers ses sources ; contrastes AA clair et sombre, 1366 × 768,
   390 px, projection, en fr, en et de ; captures `s10-*.jpg`.
+  U14 (`_transfo_examples`) : les exemples écrits des pas 1 et 2, en fr, en et de, à 1600 × 900,
+  1366 × 768 et 390 px, clair et sombre ; `llm_screen` les vérifie aussi sans témoin.
+  U8 (`_film_slowed`) : « Ralenti : lisez ce qui se passe ici » sur les couches clés seulement, son
+  texte encadré, dit une fois par couche au lecteur d'écran, effacé en pause ; il ne couvre rien et sa
+  flèche va au texte (à droite, ou en bas sous 900 px), de 390 à 1600 px ; captures `u8-*.jpg`.
   S11 : « Essayer avec mon texte », témoin absent pour de vrai puis routes simulées (document à
   3 couches, dont une sans trait) : raison du bouton grisé, lecture, retour au pays, texte modifié ou
   trop long, les deux pas en fr, en et de, 1366 et 390 px, projection comprise.

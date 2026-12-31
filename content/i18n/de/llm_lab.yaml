@@ -5,8 +5,8 @@ title_text: "LLM-Werkstatt: das Innere des Modells"
 intro_text: >-
   Ein LLM (Large Language Model, großes Sprachmodell) ist das Modell, das den Text schreibt. Hier
   gibt es keinen Baustein: keinen System-Prompt, keinen Verlauf, kein Tool, kein Gedächtnis. Wir
-  sehen, was das Modell selbst tut: den Text in Tokens zerlegen, jedem seinen Steckbrief aus
-  Zahlen geben (einen „Vektor“) und dann eine Antwort erzeugen, Token für Token. Eingabe, Ausgabe
+  sehen, was das Modell selbst tut: den Text in Tokens zerlegen, jedem einen Vektor geben
+  (eine Liste von Zahlen) und dann eine Antwort erzeugen, Token für Token. Eingabe, Ausgabe
   und Generierung rechnen mit dem Referenzmodell, einem kleinen festen Modell; die Transformation
   zeigt Messwerte, die vorab in demselben Modell aufgenommen wurden; „Rund um das Modell“ nutzt
   das aktive Modell der Werkstatt, ohne dessen Gespräch anzutasten.
@@ -154,7 +154,7 @@ stages:
     title_text: "Transformation"
     subtitle_text: "was jede Schicht (eine Rechenstufe) aus dem Satz macht"
     tag_text: "Vorab gemessen · nicht live"
-    link_text: "der Steckbrief des letzten Tokens wird mit dem ganzen Vokabular verglichen"
+    link_text: "der Vektor des letzten Tokens wird mit dem ganzen Vokabular verglichen"
     source_text: >-
       Werte vorab gemessen, am {date}, in {modele}, dem Referenzmodell, klein und fest (Datei
       {fichier}), an drei festen Sätzen. Für sie wird nichts live berechnet, und das aktive
@@ -171,8 +171,8 @@ stages:
     next_text: "Weiter: {pas}"
     restart_text: "Zurück zum ersten Schritt"
     phrase_label_text: "Satz: {phrase}"
-    sheet_title_text: "Steckbrief von {dernier}: die ersten {n} Zahlen von {largeur}"
-    sheet_label_text: "Auszug aus dem Steckbrief von {dernier}"
+    sheet_title_text: "Vektor von {dernier}: die ersten {n} Zahlen von {largeur}"
+    sheet_label_text: "Auszug aus dem Vektor von {dernier}"
     before_text: "Vorher"
     after_text: "Nachher"
     word_text: "{traduction} ({mot})"
@@ -182,8 +182,8 @@ stages:
     broken_text: "(unvollständiges Zeichen)"
     city_word_text: "ville (Stadt)"
     added_text: >-
-      In Wirklichkeit liest das Modell den Steckbrief nur einmal, nach Schicht {couches}: Die
-      Lesungen dazwischen wurden für diese Seite hinzugefügt.
+      In Wirklichkeit liest das Modell den Vektor nur einmal, nach Schicht {couches}: Die Lesungen
+      dazwischen wurden für diese Seite hinzugefügt.
     fragments_text: >-
       Ein Token ist nicht immer ein ganzes Wort: Manche Zeilen sind Wortteile oder Zeichen.
     phrases:
@@ -263,43 +263,50 @@ stages:
         zeichnen.
     steps:
       sheets:
-        name_text: "Steckbriefe"
-        title_text: "Jedes Wortstück wird zu einem Steckbrief"
+        name_text: "Vektoren"
+        alone_text: >-
+          Das letzte Wort allein reicht nicht, um das nächste zu erraten. Nach „Die Biene sammelt den“
+          schreiben Sie wohl „Nektar“, nach „Der Bäcker knetet den“ wohl „Teig“. Dabei ist das letzte Wort
+          dasselbe.
+        title_text: "Jedes Wortstück wird zu einem Vektor"
         text_text: >-
           Das Modell arbeitet nicht mit Wörtern, sondern mit Zahlen. Es ersetzt jedes Wortstück
-          (Token) durch einen Steckbrief: eine Liste von {largeur} Zahlen, im Training eingestellt.
-          Eine Zahl allein bedeutet nichts. Wichtig ist, dass verwandte Wörter ähnliche Steckbriefe
-          haben.
+          (Token) durch einen Vektor: eine Liste von {largeur} Zahlen, im Training eingestellt. Eine
+          Zahl allein bedeutet nichts. Wichtig ist, dass verwandte Wörter ähnliche Vektoren haben.
         choose_text: "Ein Wort wählen"
-        question_text: "Welchen Steckbriefen ähnelt der von {mot}?"
+        question_text: "Welchen Vektoren ähnelt der von {mot}?"
         scale_text: >-
-          1: gleiche Steckbriefe. Um 0: keine Ähnlichkeit. Gemessen im Modell, das vor allem
-          Englisch kennt.
+          1: größte Ähnlichkeit. Um 0: keine Ähnlichkeit. Gemessen im Modell, das vor allem Englisch
+          kennt.
         start_text: >-
-          Um den Satz fortzusetzen, liest das Modell nur den letzten Steckbrief, den von {dernier}.
-          Am Anfang sagt er nichts über {pays}: Die richtige Stadt ist so nicht zu finden.
+          Um den Satz fortzusetzen, liest das Modell nur den letzten Vektor, den von {dernier}. Am
+          Anfang sagt er nichts über {pays}: Die richtige Stadt ist so nicht zu finden.
         read_text: >-
-          Den Steckbrief lesen heißt, ihn mit einer Referenzliste zu vergleichen, getrennt
-          von den Steckbriefen des Satzes: ein Eintrag je Token, das das Modell kennt. Je
-          besser ein Token passt, desto wahrscheinlicher wird es geschrieben.
+          Den Vektor lesen heißt, ihn mit einer Referenzliste zu vergleichen, getrennt von den
+          Vektoren des Satzes: ein Eintrag je Token, das das Modell kennt. Je besser ein Token
+          passt, desto wahrscheinlicher wird es geschrieben.
         need_text: >-
-          {pays} muss also in diesen Steckbrief gelangen. Das ist die Arbeit der {couches}
-          Schichten. Jede tut zwei Dinge: die Wörter davor anschauen, dann aus dem eigenen
-          Steckbrief rechnen.
+          {pays} muss also in diesen Vektor gelangen. Das ist die Arbeit der {couches} Schichten.
+          Jede tut zwei Dinge: die Wörter davor anschauen (die Attention), dann allein aus diesem
+          Vektor rechnen.
       look:
-        name_text: "Schauen"
-        title_text: "Erstens: die anderen Wörter anschauen"
+        name_text: "Attention"
+        order_text: >-
+          Beispiel von Hand, nicht gemessen: „Anna ruft Ben an“ und „Ben ruft Anna an“. Gleiche
+          Wörter, andere Reihenfolge, anderer Sinn. Die Attention erhält also auch den Platz jedes
+          Wortes.
+        title_text: "Erstens: die Attention (Aufmerksamkeit)"
         text_text: >-
-          Das ist Schicht {couche}. Der Steckbrief von {dernier} holt Informationen aus
-          den früheren Steckbriefen (dicker Strich: mehr davon). Der größte Teil geht, wie
-          oft, an das allererste Token: Das sagt wenig über den Satz. Unter dem Rest liegt
-          {cible} vorn, mit {p}.
+          Attention heißt, die anderen Wörter anzuschauen. Das ist Schicht {couche}. Der Vektor von
+          {dernier} holt Informationen aus den früheren Vektoren (dicker Strich: mehr davon). Der
+          größte Teil geht, wie oft, an das allererste Token: Das sagt wenig über den Satz. Unter
+          dem Rest liegt {cible} vorn, mit {p}.
         added_text: "Was er genommen hat"
         addition_text: >-
-          Achten Sie nur auf die Addition: Nichts wird ersetzt, die Schicht fügt dem Steckbrief
-          Zahlen hinzu.
+          Achten Sie nur auf die Addition: Nichts wird ersetzt, die Schicht fügt dem Vektor Zahlen
+          hinzu.
         before_text: "Vorher gelesen"
-        after_text: "Nach dem Schauen gelesen"
+        after_text: "Nach der Attention gelesen"
         change_text: >-
           Davor lag {avant} vorn, mit {p_avant}. Danach liegt {apres} vorn, mit {p_apres}.
         note_text: >-
@@ -315,21 +322,21 @@ stages:
         title_text: "Zweitens: allein rechnen"
         text_text: >-
           Immer noch Schicht {couche}. Diesmal schaut {dernier} niemanden an. Eine im Training
-          gelernte Rechnung geht von dem aus, was der Steckbrief schon enthält, und fügt weitere
-          Zahlen hinzu.
+          gelernte Rechnung geht von dem aus, was der Vektor schon enthält, und fügt weitere Zahlen
+          hinzu.
         added_text: "Was die Rechnung hinzufügt"
         before_text: "Vor der Rechnung gelesen"
         after_text: "Danach gelesen"
         changed_text: >-
-          Nach dem Schauen führte der Steckbrief vor allem zu {premier} und {second}. Nach dem
-          Rechnen liegt {reponse} vorn, mit {p}.
+          Nach der Attention führte der Vektor vor allem zu {premier} und {second}. Nach dem Rechnen
+          liegt {reponse} vorn, mit {p}.
         kept_text: >-
-          Bei {pays} lag {reponse} schon nach dem Schauen vorn, mit {p_avant}, und bleibt es nach
+          Bei {pays} lag {reponse} schon nach der Attention vorn, mit {p_avant}, und bleibt es nach
           der Rechnung, mit {p_apres}.
         try_text: "Wählen Sie {autre}, um zu sehen, wie das Rechnen die Antwort ändert."
         not_final_text: >-
-          Das ist noch nicht die endgültige Antwort: Der Steckbrief ändert sich bis
-          Schicht {couches}, und {reponse} endet bei {p}, weiter vorn.
+          Das ist noch nicht die endgültige Antwort: Der Vektor ändert sich bis Schicht {couches},
+          und {reponse} endet bei {p}, weiter vorn.
         learned_text: >-
           Niemand hat diese Antwort ins Programm geschrieben: Sie kommt aus Einstellungen, die im
           Training gefunden wurden.
@@ -337,14 +344,14 @@ stages:
           Das ist noch nicht die endgültige Antwort: Bei Schicht {couches} endet {reponse}
           bei {p}, und vorn liegt {tete}, mit {p_tete}.
       layers:
-        name_text: "{couches}-mal"
-        title_text: "Derselbe Steckbrief, {couches}-mal ergänzt"
+        name_text: "Wiederholung ({couches} Schichten)"
+        title_text: "Derselbe Vektor, {couches}-mal ergänzt"
         text_text: >-
           Alle Schichten tun diese zwei Dinge, jede mit eigenen Einstellungen. Die gelesene Antwort
-          ändert sich, weil sich der Steckbrief zwischen zwei Lesungen geändert hat. Die Art, ihn zu
+          ändert sich, weil sich der Vektor zwischen zwei Lesungen geändert hat. Die Art, ihn zu
           lesen, bleibt gleich.
-        choose_text: "Wählen Sie eine Schicht, um den Steckbrief dort zu lesen"
-        read_text: "Steckbrief nach Schicht {couche} gelesen"
+        choose_text: "Wählen Sie eine Schicht, um den Vektor dort zu lesen"
+        read_text: "Vektor nach Schicht {couche} gelesen"
         one_text: "Schicht {de}"
         pair_text: "Schichten {de} und {a}"
         range_text: "Schichten {de} bis {a}"
@@ -356,15 +363,17 @@ stages:
           cities_text: >-
             Namen großer Städte kommen an, aber die richtige liegt noch nicht vorn, sondern {tete}.
           answer_text: >-
-            Die richtige Stadt liegt vorn: {reponse}, am Ausgang mit {p}. Der nächste Schritt prüft,
-            was das Land daran ändert.
+            Die richtige Stadt liegt vorn: {reponse}, am Ausgang mit {p}. Das Experiment „ein Wort
+            verbergen“ zeigt, was das Land daran ändert.
       hide:
-        name_text: "Der Test"
-        title_text: "Und wenn man ihm ein Wort verbirgt?"
+        name_text: "Experiment: ein Wort verbergen"
+        next_text: "ein Wort verbergen"
+        title_text: "Experiment: Und wenn man ihm ein Wort verbirgt?"
         text_text: >-
           {dernier} darf {mot} in einer einzigen Schicht nicht anschauen, dann läuft die Rechnung zu
-          Ende. Jeder Balken zeigt die endgültige Wahrscheinlichkeit von {reponse}, je nach Schicht,
-          in der das Wort verborgen ist.
+          Ende. Das Modell tut das nicht, wenn es antwortet: Das Experiment zeigt, wo dieses Wort
+          zählt. Jeder Balken zeigt die endgültige Wahrscheinlichkeit von {reponse}, je nach
+          Schicht, in der das Wort verborgen ist.
         choose_text: "Das verborgene Wort wählen"
         button_text: "{mot} verbergen"
         headline_text: >-
@@ -380,15 +389,15 @@ stages:
           meisten.
         city_effect_text: >-
           In jeder Schicht bleibt {reponse} zwischen {min} und {max}, gegenüber {p}, wenn nichts
-          verborgen ist: Keine Schicht ist entscheidend. In diesem Test ändert das Verbergen dieses
-          Wortes die Antwort viel weniger als das Verbergen des Landes in Schicht {couche}.
+          verborgen ist: Keine Schicht ist entscheidend. In diesem Experiment ändert das Verbergen
+          dieses Wortes die Antwort viel weniger als das Verbergen des Landes in Schicht {couche}.
         note_text: "Eine andere Art von Satz oder ein anderes Modell könnte eine andere entscheidende Schicht ergeben."
       film:
         name_text: "Der Film"
         title_text: "Der Film: {couches} Schichten, {gestes} Schritte"
         text_text: >-
-          Sie kennen beides, Schauen und Rechnen. Hier läuft alles nacheinander ab, am Steckbrief von
-          {dernier}. Um einen Schritt in Ruhe zu lesen, halten Sie den Film an.
+          Sie kennen beides, die Attention und das Rechnen. Hier läuft alles nacheinander ab, am
+          Vektor von {dernier}. Um einen Schritt in Ruhe zu lesen, halten Sie den Film an.
         play_text: "Film starten"
         pause_text: "Pause"
         again_text: "Film noch einmal ansehen"
@@ -399,33 +408,36 @@ stages:
         slow_text: "Langsam"
         normal_text: "Normal"
         fast_text: "Schnell"
-        legend_text: "Jede Säule ist eine Schicht: oben Schauen, unten Rechnen."
+        legend_text: "Jede Säule ist eine Schicht: oben die Attention, unten das Rechnen."
+        slowed_text: "Verlangsamt: Lesen Sie, was hier passiert"
         slow_cities_text: "Verlangsamt in Schicht {couche}, wo ein Stadtname nach vorn kommt."
         slow_decisive_text: >-
           Verlangsamt in Schicht {couche}, wo das Verbergen von {pays} die Antwort am meisten ändert.
-        reading_text: "Was der Steckbrief ergäbe, wenn man ihn jetzt läse"
+        reading_text: "Was der Vektor ergäbe, wenn man ihn jetzt läse"
         others_text: "Alle anderen Tokens"
         others_named_text: "Alle anderen Tokens, darunter {mot} ({p})"
         lead_text: "Vorn in der Lesung: {mot}, mit {p}."
         start_text: "Start"
-        start_effect_text: "Der Steckbrief von {dernier}, wie das Training ihn eingestellt hat, vor jeder Schicht."
-        look_text: "Schicht {couche} von {couches}: schauen"
+        start_effect_text: >-
+          Der Vektor von {dernier}, wie das Training ihn eingestellt hat, vor jeder Schicht.
+        look_text: "Schicht {couche} von {couches}: Attention"
         look_effect_text: >-
           Das erste Token bekommt am meisten. Dickster Strich: {cible}, {p} des Rests.
         decisive_text: >-
-          Das ist die Schicht aus dem Test: Ist {pays} hier verborgen, endet {reponse} bei {p_cache}
-          statt bei {p}.
+          Das ist die entscheidende Schicht des Experiments: Ist {pays} hier verborgen, endet
+          {reponse} bei {p_cache} statt bei {p}.
         compute_text: "Schicht {couche} von {couches}: rechnen"
-        compute_effect_text: "{dernier} schaut niemanden an: Eine Rechnung fügt dem Steckbrief Zahlen hinzu."
+        compute_effect_text: >-
+          {dernier} schaut niemanden an: Eine Rechnung fügt dem Vektor Zahlen hinzu.
         cities_text: "Das ist eine Stadt, aber noch nicht die richtige."
         end_text: "Ende: ein Wort mehr"
         end_effect_text: >-
-          Diesmal liest das Modell den Steckbrief wirklich: {reponse} liegt vorn, mit {p}. Der Film
-          fügt dieses wahrscheinlichste Wort an den Satz an. Für das nächste beginnt alles von vorn.
+          Diesmal liest das Modell den Vektor wirklich: {reponse} liegt vorn, mit {p}. Der Film fügt
+          dieses wahrscheinlichste Wort an den Satz an. Für das nächste beginnt alles von vorn.
         note_text: >-
-          Die anderen Wörter tun gleichzeitig dasselbe, jedes an seinem Steckbrief. Ein Wort schaut nie
-          die an, die nach ihm kommen. Wie bei „Schauen“ wird das allererste Token weggelassen. Der
-          Film ist stark verlangsamt.
+          Die anderen Wörter tun gleichzeitig dasselbe, jedes an seinem Vektor. Ein Wort schaut nie
+          die an, die nach ihm kommen. Wie bei „Attention“ wird das allererste Token weggelassen.
+          Der Film ist stark verlangsamt.
         groups:
           city_text: "Ein Wort für „Stadt“"
         look_effect_other_text: >-
@@ -437,10 +449,6 @@ stages:
       new_tab_text: "öffnet in einem neuen Tab"
       names_title_text: "Die echten Namen"
       names:
-        - screen_text: "Der Steckbrief"
-          name_text: "ein Vektor"
-        - screen_text: "Schauen"
-          name_text: "die Attention (Aufmerksamkeit)"
         - screen_text: "Rechnen"
           name_text: "das Feed-Forward-Netz, oder MLP"
         - screen_text: "Das Ganze"
@@ -463,7 +471,7 @@ stages:
           facts:
             - fact_text: >-
                 Ein Bild lässt sich in kleine Quadrate zerlegen. Jedes Quadrat bekommt einen
-                Steckbrief, und dieselben zwei Dinge geschehen damit.
+                Vektor, und dieselben zwei Dinge geschehen damit.
               link_text: "Artikel von 2020"
               url: "https://arxiv.org/abs/2010.11929"
             - fact_text: "Ein Ton ebenso, sobald er als Bild seiner Frequenzen gezeichnet ist."
@@ -476,14 +484,13 @@ stages:
               url: "https://arxiv.org/abs/2102.03334"
   output:
     title_text: "Ausgabe"
-    subtitle_text: >-
-      vom Steckbrief (einem „Vektor“) zum nächsten Token
+    subtitle_text: "vom Vektor zum nächsten Token"
     tag_text: "Echt · Referenzmodell: {modele}"
     steps:
       logits:
         title_text: "Logits."
         text_text: >-
-          Der Steckbrief des letzten Tokens wird mit jedem Token des Vokabulars
+          Der Vektor des letzten Tokens wird mit jedem Token des Vokabulars
           verglichen: je ein Wert (die Logits), in eine Wahrscheinlichkeit umgerechnet.
           Das Modell hat noch nichts gewählt.
       draw:
@@ -829,7 +836,8 @@ window:
     ist, wird nicht gesendet.
 
 structured:
-  g5_title_text: "Das Format der Antwort vorgeben"
+  g5_imposed_title_text: "Was vorgegeben wird"
+  g5_answers_title_text: "Was das Modell antwortet"
   g5_intro_text: >-
     Ein freies Modell antwortet, wie es will: Ein Programm, das seine Antwort liest, kann sich
     auf kein Format verlassen. Hier wird dem lokalen Modell dieselbe Anfrage zweimal gestellt.
@@ -843,7 +851,7 @@ structured:
   g5_free_title_text: "Freie Antwort"
   g5_constrained_title_text: "Durch die Grammatik eingeschränkte Antwort"
   g5_schema_title_text: "Das erwartete Schema"
-  g5_grammar_title_text: "Die GBNF-Grammatik, die der Engine übergeben wird"
+  g5_grammar_title_text: "Die daraus abgeleitete GBNF-Grammatik, die der Engine übergeben wird"
   g5_valid_text: "Gültiges JSON: Alle Felder des Schemas sind vorhanden."
   g5_not_json_text: "Das ist kein JSON: Ein Programm könnte es nicht lesen."
   g5_invalid_text: "JSON gelesen, aber {details}."
@@ -852,7 +860,13 @@ structured:
   g5_extra_text: "Felder außerhalb des Schemas: {fields}"
   g5_empty_text: "Keine Antwort."
   g5_error_text: "Die Demonstration konnte nicht abgeschlossen werden: {reason}"
-  g5_stopped_text: "Angehalten."
+  g5_stopped_text: "Demonstration angehalten: Der bereits empfangene Text bleibt sichtbar."
+  g5_waiting_text: "Wartet auf das Ende der freien Antwort."
+  g5_writing_text: "Antwort wird geschrieben…"
+  g5_limit_text: "Antwort bei {count} Tokens abgeschnitten, der Höchstlänge dieser Demonstration."
+  g5_answer_stopped_text: "Antwort vor ihrem Ende angehalten: kein Urteil."
+  g5_answer_failed_text: "Antwort durch einen Fehler unterbrochen: kein Urteil."
+  g5_not_started_text: "Diese Antwort hat nicht begonnen."
 
 # F7: das freiwillige Vorspiel « Was ist ein LLM? » (gleiche Schlüssel wie content/llm_lab.yaml).
 primer:

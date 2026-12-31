@@ -496,23 +496,28 @@ sous l'étape explique le pas affiché. La Transformation a ses propres boutons.
   et … »). La Sortie calcule avec le même témoin sur ce texte, quel que soit le modèle actif ; sans
   lui, les deux montrent un exemple enregistré et proposent de le télécharger. Le texte du
   champ et les réglages de la Sortie sont gardés par le navigateur.
-- **Transformation.** Six pas, un clic sur leur nom ou sur « Précédent » et « Suivant ». Les
-  valeurs ont été mesurées à l'avance dans le modèle témoin (Granite 4.0 350M) sur trois phrases :
-  la capitale de la France, de l'Italie, de l'Espagne. Rien n'est calculé en direct pour elles, et
+- **Transformation.** Cinq pas et une expérience, un clic sur leur nom ou sur « Précédent » et
+  « Suivant ». Les valeurs ont été mesurées à l'avance dans le modèle témoin (Granite 4.0 350M) sur
+  trois phrases : la capitale de la France, de l'Italie, de l'Espagne. Rien n'est calculé en direct pour elles, et
   changer de modèle n'y change rien ; quand le texte de l'Entrée est différent, une ligne le dit.
-  1. **Des fiches** : chaque token devient une liste de nombres ; des mots proches ont des fiches
-     qui se ressemblent.
-  2. **Regarder** : à la couche 27, la fiche du dernier token prend des informations dans celles
-     des mots précédents. Plus le trait est épais, plus elle en prend ; le plus épais vient du pays.
-  3. **Calculer** : la fiche se complète seule. Avec l'Italie, c'est ce geste qui met Rome en tête.
-  4. **28 fois** : cliquez une couche pour lire la fiche à cet endroit. Ces lectures
-     intermédiaires sont ajoutées pour la page : le modèle ne lit la fiche qu'à la fin.
-  5. **Le test** : on cache le pays, ou « ville », à une seule couche ; une barre par couche
-     donne la probabilité finale de la bonne réponse.
-  6. **Le film** : tous les gestes à la suite, avec pause, geste par geste, curseur et trois
-     vitesses. Il ralentit aux couches 25 et 27 ; à la fin, le mot trouvé rejoint la phrase.
+  1. **Des vecteurs** : chaque token devient un vecteur, une liste de nombres ; des mots proches
+     ont des vecteurs qui se ressemblent. Un exemple montre que le dernier mot seul ne suffit pas à
+     deviner la suite.
+  2. **L'attention** : à la couche 27, le vecteur du dernier token prend des informations dans ceux
+     des mots précédents. Plus le trait est épais, plus il en prend ; le plus épais vient du pays.
+     Deux phrases aux mêmes mots dans un autre ordre rappellent que la place de chaque mot compte.
+  3. **Calculer** : le vecteur se complète seul. Avec l'Italie, c'est ce geste qui met Rome en tête.
+  4. **Répétition (28 couches)** : cliquez une couche pour lire le vecteur à cet endroit. Ces
+     lectures intermédiaires sont ajoutées pour la page : le modèle ne lit le vecteur qu'à la fin.
+  5. **Le film** : tous les gestes à la suite, avec pause, geste par geste, curseur et trois
+     vitesses. Il ralentit aux couches 25 et 27, où « Ralenti : lisez ce qui se passe ici » désigne
+     le texte ; à la fin, le mot trouvé rejoint la phrase.
 
-  Dans **28 fois** et **Le film**, « Essayer avec mon texte » lit les couches du modèle témoin sur
+  Entre les pas 4 et 5, **Expérience : cacher un mot** ne porte pas de numéro : le modèle ne fait pas
+  cela quand il répond. On cache le pays, ou « ville », à une seule couche ; une barre par couche
+  donne la probabilité finale de la bonne réponse.
+
+  Dans **Répétition** et **Le film**, « Essayer avec mon texte » lit les couches du modèle témoin sur
   le texte de l'Entrée, sur ce PC : 64 tokens au plus, sinon la page le dit et ne coupe rien. À
   l'ouverture du pas, HarnessLab vérifie d'abord, dans un programme à part (environ une seconde),
   que le moteur se lit bien. Ensuite, chaque lecture doit redonner la sortie du moteur à un point
@@ -523,7 +528,7 @@ sous l'étape explique le pas affiché. La Transformation a ses propres boutons.
   sont souvent sans rapport avec le texte : elles ne disent pas ce que le modèle « pense ».
 
   Granite 4.0 350M, le modèle témoin, lit ce texte par défaut. Deux modèles plus grands peuvent le
-  remplacer, pour ce texte seulement : Granite 4.0 1B et Granite 4.2 3B, de 40 couches chacun (le quatrième pas s'appelle alors « 40 fois »). Un
+  remplacer, pour ce texte seulement : Granite 4.0 1B et Granite 4.2 3B, de 40 couches chacun (le quatrième pas s'appelle alors « Répétition (40 couches) »). Un
   modèle trop gros pour le budget mémoire est grisé avec la mémoire qui manque. Un modèle absent
   propose son téléchargement, qui ne part jamais seul. À la première lecture, HarnessLab vérifie le
   fichier puis le charge : une dizaine de secondes, plus si le disque est lent. « Arrêter » attend
@@ -533,8 +538,8 @@ sous l'étape explique le pas affiché. La Transformation a ses propres boutons.
 
   Le tout premier token, qui reçoit à la couche 27 la plus grande part du regard dans les trois
   phrases, est laissé de côté dans le dessin et dans les pourcentages. Sous l'étape, « Pour aller
-  plus loin », replié, donne les vrais noms (« attention », « Transformer »), leur origine et leurs
-  usages hors du texte, avec leurs sources.
+  plus loin », replié, donne les autres noms (« feed-forward », « Transformer »), l'origine de
+  l'attention et du Transformer, et leurs usages hors du texte, avec leurs sources.
 - **Sortie.** Trois pas, qui mettent en valeur une partie de l'étape à la fois :
   - **Logits** : le vecteur du dernier token est comparé à chaque token du vocabulaire ; les
     six candidats les plus probables après la fin du texte, en barres, avec leur probabilité.
@@ -620,8 +625,13 @@ second sous-onglet, disent ce qui entoure le calcul, avec le modèle actif :
   la seconde n'a pas eu lieu ; une erreur d'un côté laisse l'autre. Une réflexion écrite malgré la
   consigne est montrée, et une réponse vide ou coupée à cause de la réflexion est expliquée. En local, le harnais coupe la réflexion au budget. Une page rechargée ou un
   autre onglet ne montre pas une comparaison en cours.
-- **D. Imposer le format.** La démonstration de sortie structurée : la même demande, libre puis
-  contrainte par une grammaire GBNF, côte à côte.
+- **D. Imposer le format.** La démonstration de sortie structurée, en deux blocs. « Ce qu'on
+  impose » : le schéma attendu, puis la grammaire GBNF qui en est tirée. « Ce que le modèle
+  répond » : la même demande, libre puis contrainte par la grammaire. Les deux réponses
+  s'écrivent au fil de l'eau, l'une après l'autre, côte à côte (l'une sous l'autre sur un écran
+  étroit) ; le verdict arrive à la fin de chacune, sur son texte entier. « Arrêter » ou une erreur
+  garde le texte déjà reçu, sans verdict sur la réponse interrompue. Une page rechargée ou un
+  autre onglet ne montre pas une démonstration en cours.
 
 Les textes de la page sont dans `content/llm_lab.yaml`. Les événements de l'écran sont tracés
 dans le contexte `llm` : le journal des événements de l'atelier les liste, aucun volet ne les
@@ -849,9 +859,11 @@ une à une, quand elles interviennent. Sur un écran étroit, les fenêtres se s
   ferme la précédente. Un serveur injoignable est marqué « injoignable », avec la raison ; le
   glossaire, local, reste disponible. La version du protocole négociée s'écrit sous le serveur
   connecté.
-- **La révision du protocole**, repliée dans « Se connecter » : « Sans état (2026-07-28) » ou
-  « Avec présentation (avant) », pour le glossaire seulement ; « Tout ce qui a changé » donne le
-  détail du choix et la liste datée des changements de MCP.
+- **La révision du protocole**, réglée dans « Se connecter » : « Sans état (2026-07-28) » ou
+  « Avec présentation (avant) », pour le glossaire seulement. Le choix vaut pour la prochaine
+  connexion, et la page le dit ; déjà connecté, « Reconnecter », mis en avant, le montre tout de suite dans
+  « Les échanges ». Le bouton « ? » « Ce qui a changé dans le protocole » ouvre une fenêtre avec
+  le détail du choix et la liste datée des changements de MCP.
 - **La poignée de main** (révision « Avec présentation », et les services publics). Chaque message JSON-RPC tel qu'il passe sur le transport, capturé et
   non reconstitué : `initialize` et la réponse du serveur (nom, version, capacités),
   `notifications/initialized`, `tools/list`, puis `resources/list` et `prompts/list` quand le
@@ -902,8 +914,8 @@ une à une, quand elles interviennent. Sur un écran étroit, les fenêtres se s
   contexte : le résultat réinjecté (borné comme un résultat d'outil), le contenu d'une ressource,
   les messages d'un prompt, et ce que chaque appel au modèle a lu (« Lu par le modèle : N tokens,
   gabarit compris », sans prompt système).
-- **L'architecture**, repliée sous « À quoi ça sert ? » dans « Se connecter » ; « Agrandir le
-  schéma » la montre sur toute la page (Échap pour revenir). « Avec MCP » : où tourne chaque pièce, sur le poste de travail ou sur le
+- **L'architecture**, dans la fenêtre du bouton « ? » « À quoi ça sert ? » de « Se connecter »
+  (croix ou Échap pour la fermer ; l'adresse `/mcp#mcp-purpose` l'ouvre). « Avec MCP » : où tourne chaque pièce, sur le poste de travail ou sur le
   réseau, de part et d'autre de la frontière du poste, avec le transport de chaque fil ; un clic
   sur une pièce l'explique, comme dans « Les échanges ». « Avant MCP » : un schéma de principe, rien
   n'est capturé (une intégration à écrire et à maintenir par outil).

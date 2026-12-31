@@ -917,12 +917,13 @@ def create_app(
         return {"request_id": request_id}
 
     @app.post("/api/llm_lab/structured")
-    def llm_lab_structured() -> dict[str, object]:
+    def llm_lab_structured() -> dict[str, str]:
         """G5 (E-02, I-13), in `idle` only: the demonstration's request answered free, then
-        bound to a GBNF grammar by the local engine, the constrained answer checked against
-        the schema by the session; 409 when refused or failed, with why."""
+        bound to a GBNF grammar by the local engine. U11: returns the request's id at once,
+        the two answers come by the stream (`llm{n}.free`, `llm{n}.bound`), each checked
+        against the schema by the session at its end; 409 when refused, with why."""
         try:
-            return shown(app_session.llm_structured())
+            return {"request_id": app_session.llm_structured()}
         except SendRefused as refused:
             raise HTTPException(
                 status_code=409, detail=t("web.refused_now", reason=refused.reason_text)

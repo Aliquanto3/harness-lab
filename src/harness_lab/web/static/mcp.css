@@ -561,7 +561,62 @@ body.mcp-page {
   display: none;
 }
 
-/* S32: what is folded in « Se connecter » (the protocol's revision, what MCP is for). */
+/* U12: the protocol's revision (a setting) and the two buttons that open the windows. */
+/* Kept tight: the servers and the button stay in view at 1366 × 768 (S32). */
+.mcp-protocol {
+  margin: var(--spacing-1) 0 0;
+  padding-top: var(--spacing-1);
+  border-top: 1px solid var(--color-line);
+}
+
+.mcp-protocol-title {
+  margin: 0 0 var(--spacing-1);
+  font: var(--typography-label-font-weight) var(--typography-label-font-size) /
+    var(--typography-label-line-height) var(--typography-label-font-family);
+}
+
+/* The revision changed: « Se connecter » or « Reconnecter » stands out, the message under it. */
+.mcp-button-primary.is-due:not([aria-disabled="true"]) {
+  box-shadow: 0 0 0 3px var(--color-primary);
+}
+
+.mcp-button-primary.is-due:focus-visible {
+  outline-offset: 5px; /* outside the ring */
+}
+
+.mcp-revision-next {
+  margin: var(--spacing-1) 0;
+  padding: var(--spacing-1) var(--spacing-2);
+  border-left: var(--spacing-1) solid var(--color-primary);
+  background: var(--color-primary-soft);
+  border-radius: var(--rounded-sm);
+}
+
+.mcp-revision-next:empty {
+  position: absolute; /* kept in the page for the live region, without a room */
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.mcp-protocol .mcp-revision {
+  margin: 0;
+}
+
+/* The two names whole in the narrow window: less room on the sides, some above and under. */
+.mcp-protocol .mcp-switch button {
+  padding: var(--spacing-1) var(--spacing-2);
+  text-wrap: balance; /* the date on a line of its own */
+}
+
+.mcp-help-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-1);
+  margin: var(--spacing-1) 0 0;
+}
+
+/* What is folded in the third window. */
 .mcp-fold {
   margin: var(--spacing-1) 0;
   border-top: 1px solid var(--color-line);
