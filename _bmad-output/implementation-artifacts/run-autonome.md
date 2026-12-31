@@ -210,3 +210,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-31 01:08 · T12 · report · antérieur : à 840-911 px (zoom 150 %), scénario et nom du modèle illisibles dans la barre ; allemand à 840 px, page qui défile de 18 px ; allemand en projection, barre du haut qui déborde · -
 - 2026-12-31 01:11 · T12 · second-avis · 0 high, 4 medium à mesurer à l'écran, 3 low ; revue lancée (Opus) · adcea78d
 - 2026-12-31 01:11 · run · report · leçons du lot T dans REVIEW.md, PR #390 à fusionner par Anaël · -
+- 2026-12-31 01:35 · T12 · review · passe 1 (Opus) : 4 Important corrigés (débordement à 390 et 768 px, palier illisible, Réinitialiser poussé avec un volet lié, tests manquants) · 67618a27
