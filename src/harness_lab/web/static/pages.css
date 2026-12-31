@@ -703,7 +703,8 @@ span.turn-group-footprint .ico,
   }
 }
 
-@media (width > 1400px) and (max-width: 1600px) {
+/* U5: up to 1760 px (1600 px before), or the cost and the carbon are cut just over 1600 px. */
+@media (width > 1400px) and (max-width: 1760px) {
   :root.projection .site-nav {
     gap: var(--spacing-1);
     padding: 0 var(--spacing-2);
@@ -770,13 +771,6 @@ span.turn-group-footprint .ico,
 @media (width < 1500px) {
   :root:lang(de) #bar-spend-partial,
   :root:lang(de) #bar-spend-toggle > .bar-button-label {
-    display: none;
-  }
-}
-
-/* In German, projected, just over 1600 px: the bar has its wide gaps back. */
-@media (width < 1680px) {
-  :root.projection:lang(de) #bar-spend-partial {
     display: none;
   }
 }

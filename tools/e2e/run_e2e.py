@@ -12472,7 +12472,22 @@ def _spend_in_bar(r: Run, lang: str) -> None:
         if projection:
             _toggle_projection(page)
         problems = []
-        for width in (768, 840, 911, 1100, 1152, 1200, 1280, 1401, 1440, 1536, 1600, 1620, 1920):
+        for width in (
+            768,
+            840,
+            911,
+            1100,
+            1152,
+            1200,
+            1280,
+            1401,
+            1440,
+            1536,
+            1600,
+            1620,
+            1761,
+            1920,
+        ):
             page.set_viewport_size({"width": width, "height": 900})
             page.evaluate(_SPEND_LONGEST_JS, partial)
             time.sleep(0.3)
