@@ -336,6 +336,23 @@ return { zero: one(zero), empty: one({}), free: one({ hosting: "network", unpric
     ]
 
 
+@needs_node
+def test_a_sum_that_leaves_calls_out_of_its_cost_or_water_says_so(tmp_path):
+    """Review: a call of unknown price is not in the amount; the water has its own count."""
+    rows = _js(
+        tmp_path,
+        """
+const cloud = { hosting: "network", calls: 3, water_measured: 2, unmeasured_calls: 0, cost_in_usd: 0.01, cost_out_usd: 0.01,
+  price_unknown: true, energy_wh_min: 1, energy_wh_max: 1, gco2e_min: 1, gco2e_max: 1, water_l_min: 0.002, water_l_max: 0.004 };
+const whole = { ...cloud, price_unknown: false, water_measured: 3 };
+return read(table.footprintTable({ columns: [{ label: "A" }, { label: "B" }], rows: table.footprintRows([cloud, whole]) })).rows;
+""",
+    )
+    assert rows[1][3:] == ["0,02 $ (partiel)", "0,02 $"]
+    assert rows[2][3:] == ["1 Wh", "1 Wh"]
+    assert rows[4][3:] == ["2–4 mL (partiel)", "2–4 mL"]
+
+
 # ---------- the pages ----------
 
 

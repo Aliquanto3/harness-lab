@@ -166,6 +166,7 @@ common:
       not_counted: "non compté ({calls}, prix inconnu)"
       carbon_unmeasured: "CO₂e non mesuré"
       partial: " (partiel)"
+      mixed: "cloud et local additionnés"
       cache:
         conversation: "Cette conversation"
         launch: "Depuis le lancement"

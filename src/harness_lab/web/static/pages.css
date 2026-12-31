@@ -754,7 +754,7 @@ span.turn-group-footprint .ico,
 }
 
 /* U5: the cost and the carbon are never cut. What gives way first is « (partiel) », kept in the
-   button's name, its tooltip and the panel; then, in German, the button's word. */
+   button's name, its tooltip and the panel (the carbon's « * » stays); then, in German, the button's word. */
 @media (width < 1200px) {
   #bar-spend-partial {
     display: none;

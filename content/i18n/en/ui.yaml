@@ -155,6 +155,7 @@ common:
       not_counted: "not counted ({calls}, unknown price)"
       carbon_unmeasured: "CO₂e not measured"
       partial: " (partial)"
+      mixed: "cloud and local added up"
       cache:
         conversation: "This conversation"
         launch: "Since launch"

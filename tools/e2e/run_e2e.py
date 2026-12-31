@@ -12447,7 +12447,7 @@ def _narrow_language_bar(r: Run, lang: str) -> None:
 # cut of its total (never: the economy's chip gives way first).
 _SPEND_LONGEST_JS = """(partial) => { const q = (i) => document.getElementById(i);
   q('bar-spend-amount').textContent = '≈ 0,0012 $';
-  q('bar-spend-carbon').textContent = '0,035–0,23 g CO₂e';
+  q('bar-spend-carbon').textContent = '0,035–0,23 g CO₂e*';
   q('bar-spend-partial').textContent = partial; q('bar-spend-partial').hidden = false;
 }"""
 _SPEND_CUT_JS = """() => { const button = document.getElementById('bar-spend-toggle');
@@ -12488,7 +12488,7 @@ def _spend_in_bar(r: Run, lang: str) -> None:
             found = _site_nav_problems(r)
             if not shown[0]:
                 found.append("« Dépense » absente")
-            if width >= 840 and (cut := page.evaluate(_SPEND_CUT_JS)):
+            if cut := page.evaluate(_SPEND_CUT_JS):
                 found.append(cut)
             if not shown[1]:
                 found.append("« Activité » vide")
@@ -12498,7 +12498,7 @@ def _spend_in_bar(r: Run, lang: str) -> None:
         r.check(
             not problems,
             f"{lang}, mode {'projection' if projection else 'normal'}, « Dépense » affichée, de "
-            "768 à 1920 px : barre commune entière, coût et carbone entiers dès 840 px, "
+            "768 à 1920 px : barre commune entière, coût et carbone entiers, "
             "« Activité » visible, aucun défilement",
             "; ".join(problems),
         )
@@ -16701,10 +16701,9 @@ def _gemini_footprint(r: Run, calls: list[dict]) -> None:
     r.check(
         text.startswith("Empreinte estimée :")
         and any(mark in text for mark in ("–", "≤", "<"))  # a range, or under 0,001
-        and "Électricité : " in text
-        and "Carbone : " in text
-        and " g CO₂e" in text
-        and "Eau : " in text
+        and re.search(r"Électricité : [^:]*\d Wh", text)
+        and re.search(r"Carbone : [^:]*\d g CO₂e", text)
+        and re.search(r"Eau : [^:]*\d m?L", text)
         and "architecture non publiée" in title,
         "GreenOps : électricité, carbone et eau sur leurs lignes dans le corps de l'appel, "
         "avertissements d'EcoLogits en français dans l'infobulle",
@@ -17112,7 +17111,9 @@ def _corrected_price(r: Run) -> None:
             title,
         )
     finally:
-        page.unroute("**/api/diagnostic")
+        # The page may be reading it again: a handler still in its `fetch` when the route goes
+        # would fail in the next scenario (« Route is already handled »).
+        page.unroute_all(behavior="wait")
 
 
 # ---------- story 29: the « LLM nu » screen ----------
@@ -27273,10 +27274,11 @@ def s_bar_footprint(r: Run) -> None:
         expect(toggle).to_be_visible(timeout=5000)
         total = _flat(page.locator(".bar-spend-total").inner_text())
         r.check(
-            total == "0,02 $ · 0,13–0,28 g CO₂e (partiel)"
+            total == "0,02 $ · 0,13–0,28 g CO₂e* (partiel)"
             and (toggle.get_attribute("aria-label") or "").startswith(
-                "Dépense 0,02 $ · 0,13–0,28 g CO₂e (partiel)"
-            ),
+                "Dépense 0,02 $ · 0,13–0,28 g CO₂e (partiel) · cloud et local additionnés"
+            )
+            and "* Ce total mêle deux périmètres" in (toggle.get_attribute("title") or ""),
             "U5 : le bouton donne le coût et le carbone de la séance, « (partiel) » compris",
             f"{total!r} · {toggle.get_attribute('aria-label')!r}",
         )
@@ -27356,6 +27358,9 @@ def s_bar_footprint(r: Run) -> None:
                        return [b.left, b.right - innerWidth, b.bottom - innerHeight,
                                p.scrollWidth - p.clientWidth].map(Math.round); }"""
                 )
+                mark = _flat(page.locator(".bar-spend-total").inner_text())
+                if "g CO₂e*" not in mark:  # « (partiel) » may be gone, never its sign
+                    problems.append(f"{path} {width} × {height} : « * » absent ({mark})")
                 if box[0] < 0 or box[1] > 0 or box[2] > 0 or box[3] > 1:
                     problems.append(f"{path} {width} × {height} : {box}")
                 if (path, width) == ("/llm", 390):
@@ -27369,8 +27374,8 @@ def s_bar_footprint(r: Run) -> None:
             "; ".join(problems),
         )
         for lang, wanted, local in (
-            ("en", "$0.02 · 0.13–0.28 g CO₂e (partial)", "$0 of API"),
-            ("de", "0,02 $ · 0,13–0,28 g CO₂e (teilweise)", "0 $ API-Kosten"),
+            ("en", "$0.02 · 0.13–0.28 g CO₂e* (partial)", "$0 of API"),
+            ("de", "0,02 $ · 0,13–0,28 g CO₂e* (teilweise)", "0 $ API-Kosten"),
         ):
             _switch_language(r, lang)
             total = _flat(page.locator(".bar-spend-total").inner_text())
@@ -27386,8 +27391,7 @@ def s_bar_footprint(r: Run) -> None:
             page.keyboard.press("Escape")
             _toggle_projection(page)
     finally:
-        page.unroute("**/api/state", fake_state)
-        page.unroute("**/api/intentions/install_extra", fake_install)
+        page.unroute_all(behavior="wait")  # a panel just opened reads `/api/state` again
         page.set_viewport_size({"width": 1600, "height": 1000})
         r.goto_app()
         _switch_language(r, "fr")
@@ -32863,7 +32867,8 @@ def _turn_bar_linked(r: Run, lang: str, projection: bool) -> list[str]:
         "#schema .arch-cloud-model, #schema .arch-server-model, #schema .arch-robots"
     ).first.click()
     problems = []
-    for width, height in ((840, 500), (1000, 700), (1280, 720), (1600, 900), (1920, 1080)):
+    sizes = ((768, 1024), (840, 500), (1000, 700), (1280, 720), (1600, 900), (1920, 1080))
+    for width, height in sizes:
         page.set_viewport_size({"width": width, "height": height})
         page.evaluate(_SPEND_LONGEST_JS, _ui_catalogue(lang)["common.bar.spend.partial"])
         page.wait_for_timeout(300)
