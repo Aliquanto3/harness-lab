@@ -27810,6 +27810,91 @@ SECURITY_FAKE_JOURNAL = {
 }
 
 
+# U15: '' when the control is whole in the window and nothing lies over its centre; else why.
+_REACHABLE_JS = """(n) => {
+  const b = n.getBoundingClientRect();
+  if (!b.width || !b.height) return 'absent';
+  if (b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight) {
+    return `hors de la fenêtre (${[b.left, b.top, b.right, b.bottom].map(Math.round)})`;
+  }
+  const over = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+  return over && n.contains(over) ? '' : `recouvert par ${over?.id || over?.className}`;
+}"""
+
+
+def _narrow_windows(r: Run) -> None:
+    """U15: at 390 px the shared bar takes several lines: the glossary's « Fermer » stays in view
+    and closes it on the six pages, and so do the harness map's, « Tout installer »'s and the
+    shortcuts' windows, normal and in projection."""
+    page = r.page
+    problems = []
+
+    def close(what: str, opener: str, button: str, box: str) -> None:
+        page.locator(opener).click()
+        expect(page.locator(box)).to_be_visible(timeout=10_000)
+        if why := page.locator(button).evaluate(_REACHABLE_JS):
+            problems.append(f"{what} : {why}")
+        left, right = page.locator(box).evaluate(
+            "n => { const b = n.getBoundingClientRect(); return [b.left, b.right]; }"
+        )
+        if left < 0 or right > 390:
+            problems.append(f"{what} : fenêtre de {left:.0f} à {right:.0f} px")
+        page.locator(button).click(timeout=5000)
+        if page.locator(box).is_visible():
+            problems.append(f"{what} : « Fermer » sans effet")
+
+    page.set_viewport_size({"width": 390, "height": 844})
+    try:
+        for projection in (False, True):
+            mode = "projection" if projection else "normal"
+            page.goto(f"{r.stack.app_url}/")
+            if _projection_on(page) != projection:
+                _toggle_projection(page)
+            for path in ("", "llm", "rag", "mcp", "security", "diagnostic"):
+                page.goto(f"{r.stack.app_url}/{path}")
+                where = f"{path or 'index'}, {mode}"
+                expect(page.locator("#glossary-toggle")).to_have_attribute(
+                    "aria-label", "Glossaire", timeout=10_000
+                )
+                close(
+                    f"glossaire ({where})",
+                    "#glossary-toggle",
+                    "#glossary-close",
+                    "#glossary-panel",
+                )
+                if path == "":
+                    expect(page.locator("#harness-map-open")).to_be_enabled(timeout=10_000)
+                    close(
+                        f"carte du harnais ({mode})",
+                        "#harness-map-open",
+                        "#harness-map-close",
+                        "#harness-map-dialog",
+                    )
+                    _open_display(page)
+                    close(
+                        f"raccourcis ({mode})",
+                        "#shortcuts-open",
+                        "#shortcuts-close",
+                        "#shortcuts-dialog",
+                    )
+                if path == "diagnostic":
+                    close(
+                        f"« Tout installer » ({mode})",
+                        "#setup-open",
+                        ".hl-dialog-close",
+                        ".hl-dialog",
+                    )
+    finally:
+        if _projection_on(page):
+            _toggle_projection(page)
+    r.check(
+        not problems,
+        "U15 : à 390 px, « Fermer » du glossaire (six pages) et des autres fenêtres visible et "
+        "cliquable, projection comprise",
+        " | ".join(problems),
+    )
+
+
 def s_glossary(r: Run) -> None:
     """V1.5 story 6 (CAP-6): the glossary opens from « Glossaire » in the navigation of each of
     the six pages (40 to 71 terms, a search that filters, Escape closes and gives the focus
@@ -27950,6 +28035,7 @@ def s_glossary(r: Run) -> None:
         )
     finally:
         page.unroute("**/api/glossary")
+    _narrow_windows(r)
 
 
 def _security_tabs(r: Run) -> None:
