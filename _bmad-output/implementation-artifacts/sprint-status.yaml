@@ -12,7 +12,7 @@ development_status:
   u8-llm-transformation: review
   u9-llm-sortie-generation: backlog
   u10-llm-chargement-lecture-raisonnement: backlog
-  u11-llm-imposer-le-format: in-progress
+  u11-llm-imposer-le-format: review
   u12-mcp-se-connecter: in-progress
   u13-carte-du-harnais: review
   u14-emprunts-article: in-progress
