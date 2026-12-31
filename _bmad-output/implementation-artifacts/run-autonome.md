@@ -252,3 +252,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 20:38 · U10 · review · passe 2 (Sonnet) : aucun Important, 972 tests ; CI verte · a61ca0b0
 - 2026-12-31 20:38 · U10 · CI · verte · a61ca0b0
 - 2026-12-31 20:38 · U10 · fusion · PR #417 MERGED · 1d925233
+- 2026-12-31 20:48 · U15 · e2e · tranche 7, security_module : course dans le contrôle, pas dans le lot (la page montre l'état du serveur, puis repasse un instant par les états passés du flux ; le contrôle s'arrêtait au premier affichage) ; à stabiliser dans la PR de version · 87b31ef1
