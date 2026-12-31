@@ -28095,7 +28095,7 @@ _REACHABLE_JS = """(n) => {
 
 def _narrow_windows(r: Run) -> None:
     """U15: at 390 px the shared bar takes several lines: the glossary's « Fermer » stays in view
-    and closes it on the six pages, and so do the harness map's, « Tout installer »'s and the
+    and closes it on the seven pages, and so do the harness map's, « Tout installer »'s and the
     shortcuts' windows, normal and in projection."""
     page = r.page
     problems = []
@@ -28121,7 +28121,7 @@ def _narrow_windows(r: Run) -> None:
             page.goto(f"{r.stack.app_url}/")
             if _projection_on(page) != projection:
                 _toggle_projection(page)
-            for path in ("", "llm", "rag", "mcp", "security", "diagnostic"):
+            for path in ("", "llm", "rag", "mcp", "security", "evaluation", "diagnostic"):
                 page.goto(f"{r.stack.app_url}/{path}")
                 where = f"{path or 'index'}, {mode}"
                 expect(page.locator("#glossary-toggle")).to_have_attribute(
@@ -28160,7 +28160,7 @@ def _narrow_windows(r: Run) -> None:
             _toggle_projection(page)
     r.check(
         not problems,
-        "U15 : à 390 px, « Fermer » du glossaire (six pages) et des autres fenêtres visible et "
+        "U15 : à 390 px, « Fermer » du glossaire (sept pages) et des autres fenêtres visible et "
         "cliquable, projection comprise",
         " | ".join(problems),
     )

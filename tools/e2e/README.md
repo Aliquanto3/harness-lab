@@ -1011,7 +1011,7 @@ d'autres (story 21) :
   la même fenêtre en anglais et en allemand. `uv` et les téléchargements échouent, simulés : rien n'est
   installé. Les autres scénarios ferment cette fenêtre par l'API au départ. Captures `u6-*.jpg`.
   U15 : barre animée et durée d'un composant, immobile en mouvement réduit, une annonce par minute.
-- U15, écrans étroits : `glossary` ferme le glossaire à 390 px sur les six pages, la carte du harnais,
+- U15, écrans étroits : `glossary` ferme le glossaire à 390 px sur les sept pages, la carte du harnais,
   les raccourcis et « Tout installer » ; `barre_du_bas` vérifie la barre de 360 à 767 px, au repos et
   pendant un tour, en trois langues ; `projection_pages` retient `/api/rag_lab` et vérifie que
   `/rag#build` ouvre Construire sans l'attendre.
