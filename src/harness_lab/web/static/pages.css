@@ -237,20 +237,20 @@
   }
 }
 
-/* Lot C (C3): in projection mode under 1200 px (a 1280 or 1366 px window zoomed to 150 %, 840 to
+/* Lot C (C3): in projection mode under 1280 px (C2: 1200 px before; a 1280 or 1366 px window zoomed to 150 %, 840 to
    911 px; 1152 px in German), the bar's texts × 9/7 pushed the page sideways by 34 to 105 px:
    the bar keeps the normal ramp there (tokens.css), the page's own texts keep the projection's. */
-@media (width < 1200px) {
+@media (width < 1280px) {
   :root.projection .site-nav {
     --typography-label-font-size: 12px;
     --typography-heading-font-size: 18px;
   }
 }
 
-/* Under 1100 px (a 1280 px window zoomed to 125 % and narrower), the bar tightens and the
+/* Under 1200 px (C2: 1100 px before, « Dépense » pushed the page), the bar tightens and the
    menu's face keeps the theme's symbol and the language's code (its accessible name and its
    panel unchanged): the five links stay whole. */
-@media (width < 1100px) {
+@media (width < 1200px) {
   .display-menu-word {
     display: none;
   }
@@ -598,6 +598,98 @@
 
   .glossary-icon {
     display: inline;
+  }
+}
+
+/* C2: on the six pages, « Dépense » shown never pushes « Affichage ▾ » out of the bar. The words
+   of the tools go first (their symbols, names and tooltips stay), then the gaps; last, the
+   economy's chip is cut, whole in its tooltip, its button's name and the panel. */
+@media (width < 1200px) {
+  .glossary-word {
+    display: none;
+  }
+
+  .glossary-icon {
+    display: inline;
+  }
+}
+
+@media (max-width: 1400px) {
+  :root.projection .glossary-word {
+    display: none;
+  }
+
+  :root.projection .glossary-icon {
+    display: inline;
+  }
+}
+
+@media (width > 1400px) and (max-width: 1600px) {
+  :root.projection .site-nav {
+    gap: var(--spacing-1);
+    padding: 0 var(--spacing-2);
+  }
+
+  :root.projection .display-menu-word {
+    display: none;
+  }
+}
+
+@media (width >= 640px) {
+  .bar-group,
+  #bar-spend-toggle {
+    min-width: 0;
+  }
+
+  #bar-log-toggle {
+    flex: none;
+  }
+
+  .bar-spend-saved {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+@media (width >= 640px) and (width < 1000px) {
+  .site-nav > a.site-nav-brand {
+    margin-right: 0;
+  }
+
+  .site-nav .bar-button,
+  .site-nav .display-menu-toggle {
+    gap: var(--spacing-1);
+    padding: 0 var(--spacing-1);
+  }
+
+  :root:lang(de) .site-nav > a:not(.site-nav-brand) {
+    font-size: var(--typography-label-font-size);
+  }
+}
+
+@media (width >= 640px) and (width < 880px) {
+  .site-nav {
+    gap: 2px;
+  }
+}
+
+/* No room for the chip there: the amount alone. */
+@media (width >= 640px) and (width < 840px) {
+  .bar-spend-saved {
+    display: none;
+  }
+}
+
+/* « Activité » without its word (under 1100 px) was an empty pill: its pictogram stands for it. */
+.bar-button > .ico {
+  display: none;
+  margin: 0;
+}
+
+@media (width < 1100px) {
+  .bar-button > .ico {
+    display: block;
   }
 }
 
@@ -2482,6 +2574,18 @@ body.stage-mode .right .pane-hide {
   .pane-chips > .pane-chip.is-linked {
     flex-shrink: 1;
     min-width: 0;
+    text-overflow: ellipsis;
+  }
+}
+
+/* C2: beside app.css's rules of the bar from 840 to 999 px. */
+@media (width >= 840px) and (width < 1000px) {
+  /* The chips of hidden panes give their room, their name whole in their tooltip. */
+  .top-bar .pane-chips > .pane-chip,
+  .top-bar .pane-chips > .pane-chip.is-linked {
+    flex-shrink: 1000000;
+    min-width: 2.5rem;
+    padding-inline: var(--spacing-1);
     text-overflow: ellipsis;
   }
 }

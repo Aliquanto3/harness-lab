@@ -253,6 +253,7 @@ function renderSpend() {
     saved.textContent = [saved.textContent, notCounted].filter(Boolean).join(" · ");
   }
   saved.hidden = !saved.textContent;
+  saved.title = `${saved.textContent}\n${detailSentence(c)}`; // C2: whole over its cut text
   toggle.setAttribute(
     "aria-label",
     [`${t("common.bar.spend.label")} ${amount.textContent}`, saved.textContent].filter(Boolean).join(" · "),
@@ -607,6 +608,7 @@ function renderLogBadge() {
     "aria-label",
     n === 0 ? t("common.bar.log.aria_label_zero") : t("common.bar.log.aria_label", { count: n }),
   );
+  toggle.title = t("common.bar.log.label"); // C2: its word, hidden under 1100 px
 }
 
 // Story 1 (CAP-2): « Sécurité seulement » ne garde que les décisions de sécurité.
@@ -831,6 +833,7 @@ function bind() {
     event.preventDefault();
     closeAll($(open.toggle));
   });
+  if ($("bar-log-toggle")) prependIcon($("bar-log-toggle"), "clock"); // C2: drawn without its word
   restoreModelCalls();
   addEventListener("pagehide", saveModelCalls); // once per page, never per event
   ready.then(refresh);

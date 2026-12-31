@@ -6895,6 +6895,13 @@ body > .site-nav {
     display: none;
   }
 
+  /* During a turn, these two sentences pushed « Réinitialiser » out of the window: the model
+     button's, the same, shows over the bar; theirs stay linked by `aria-describedby`. */
+  .top-bar > #scenario-picker-d1-why,
+  .top-bar > #reset-button-d1-why {
+    display: none;
+  }
+
   .top-bar > .model-indicator > .hosting-tag-network {
     flex: 0 0 auto;
     padding: var(--spacing-1);
@@ -6910,56 +6917,5 @@ body > .site-nav {
 
   .top-bar > .model-indicator > .model-indicator-name {
     flex: 1 1 0;
-  }
-
-  /* The chips of hidden panes give their room, their name whole in their tooltip. */
-  .top-bar .pane-chips > .pane-chip,
-  .top-bar .pane-chips > .pane-chip.is-linked {
-    flex-shrink: 1000000;
-    min-width: 2.5rem;
-    padding-inline: var(--spacing-1);
-    text-overflow: ellipsis;
-  }
-}
-
-/* C2: from 840 to 999 px the shared bar at the head pushed the page sideways once « Dépense »
-   shows (« Affichage ▾ » out by 11 px at 840, more in German): it tightens, and in German its
-   links take the label's size. */
-@media (width >= 840px) and (width < 1000px) {
-  .site-nav {
-    gap: 2px;
-    padding: 0 var(--spacing-1);
-  }
-
-  .site-nav > a {
-    padding: 0;
-  }
-
-  .site-nav > a.site-nav-brand {
-    margin-right: 0;
-  }
-
-  .site-nav .bar-button,
-  .site-nav .display-menu-toggle {
-    gap: var(--spacing-1);
-    padding: 0 var(--spacing-1);
-  }
-
-  :root:lang(de) .site-nav > a:not(.site-nav-brand) {
-    font-size: var(--typography-label-font-size);
-  }
-}
-
-/* C2: projection mode in German from 1401 to 1480 px, « Affichage ▾ » was pushed out of the
-   shared bar (27 px at 1440): as under 1400 px, its face keeps its symbol and its code, and the
-   bar tightens. */
-@media (width > 1400px) and (width <= 1480px) {
-  :root.projection:lang(de) .site-nav {
-    gap: var(--spacing-1);
-    padding: 0 var(--spacing-2);
-  }
-
-  :root.projection:lang(de) .display-menu-word {
-    display: none;
   }
 }

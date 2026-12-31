@@ -2560,8 +2560,8 @@ async function replayLast() {
 // ---------- context gauge (top bar) ----------
 
 // C2: the unit in a span of its own, which a narrow bar stops drawing (app.css); it stays in the
-// text, for the screen reader and the tooltip.
-function writeGaugeFigures(figures, text) {
+// text, for the screen reader and the tooltip. Exported for the E2E (long numbers).
+export function writeGaugeFigures(figures, text) {
   const unit = text.match(/ tokens(?= )/i);
   if (!unit) {
     figures.textContent = text;
