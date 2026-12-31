@@ -200,3 +200,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 18:06 · U6 · review · passe 2 (Opus) : aucun Important, 3 tests ajoutés (deux refus, disque plein), 450 tests ciblés ; CI attendue · 7fb65b8b
 - 2026-12-31 18:06 · U15 · dev · à traiter : « Arrêter » de « Tout télécharger » doit dire que le fichier en cours est effacé, comme « Tout installer » · -
 - 2026-12-31 18:07 · U9 · dev · fini, PR #412 (contient U5, U2, U4), 978 tests ciblés, 316 vérifications E2E ; second avis lancé (Haiku) · 38443d3b
+- 2026-12-31 18:07 · U9 · recette · avec un vrai modèle local et CodeCarbon : chiffres des trois tableaux ; lisibilité de « Le texte jusqu'ici » en projection · -
