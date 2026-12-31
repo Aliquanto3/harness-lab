@@ -5,7 +5,7 @@ title_text: "LLM workshop: inside the model"
 intro_text: >-
   An LLM (Large Language Model) is the model that writes the text. No bricks here: no system
   prompt, no history, no tools, no memory. We look at what the model does by itself: split the
-  text into tokens, give each one its sheet of numbers (a “vector”), then produce an answer, token
+  text into tokens, give each one a vector (a list of numbers), then produce an answer, token
   by token. The Input, the Output and the Generation calculate with the reference model, a small
   fixed model; the Transformation shows measurements made in advance in that same model; “Around
   the model” uses the workshop's active model, without touching its conversation.
@@ -152,7 +152,7 @@ stages:
     title_text: "Transformation"
     subtitle_text: "what each layer (a stage of computation) does with the sentence"
     tag_text: "Measured in advance · not live"
-    link_text: "the last token's sheet is compared with the whole vocabulary"
+    link_text: "the last token's vector is compared with the whole vocabulary"
     source_text: >-
       Values measured in advance, on {date}, in {modele}, the reference model, small and fixed
       (file {fichier}), on three fixed sentences. Nothing is computed live for them, and the
@@ -169,8 +169,8 @@ stages:
     next_text: "Next: {pas}"
     restart_text: "Back to the first step"
     phrase_label_text: "Sentence: {phrase}"
-    sheet_title_text: "Sheet of {dernier}: the first {n} numbers out of {largeur}"
-    sheet_label_text: "Extract of the sheet of {dernier}"
+    sheet_title_text: "Vector of {dernier}: the first {n} numbers out of {largeur}"
+    sheet_label_text: "Extract of the vector of {dernier}"
     before_text: "Before"
     after_text: "After"
     word_text: "{traduction} ({mot})"
@@ -180,7 +180,7 @@ stages:
     broken_text: "(incomplete character)"
     city_word_text: "ville (city)"
     added_text: >-
-      In reality, the model reads the sheet only once, after layer {couches}: the readings in
+      In reality, the model reads the vector only once, after layer {couches}: the readings in
       between are added for this page.
     fragments_text: >-
       A token is not always a whole word: some lines are pieces of words or signs.
@@ -260,40 +260,41 @@ stages:
         No line here: the very first token is left out, and nothing is left to draw before {dernier}.
     steps:
       sheets:
-        name_text: "Sheets"
-        title_text: "Each piece of a word becomes a sheet"
+        name_text: "Vectors"
+        title_text: "Each piece of a word becomes a vector"
         text_text: >-
           The model does not handle words, but numbers. It replaces each piece of a word (token)
-          with a sheet: a list of {largeur} numbers, set during training. One number alone means
-          nothing. What matters is that related words have sheets that look alike.
+          with a vector: a list of {largeur} numbers, set during training. One number alone means
+          nothing. What matters is that related words have vectors that look alike.
         choose_text: "Choose a word"
-        question_text: "Which sheets look like the one of {mot}?"
+        question_text: "Which vectors look like the one of {mot}?"
         scale_text: >-
-          1: identical sheets. Around 0: no likeness. Measured in the model, which mostly knows
+          1: the closest likeness. Around 0: no likeness. Measured in the model, which mostly knows
           English.
         start_text: >-
-          To write what comes next, the model reads only the last sheet, the one of {dernier}. At
+          To write what comes next, the model reads only the last vector, the one of {dernier}. At
           the start, it says nothing about {pays}: there is no way to find the right city.
         read_text: >-
-          Reading the sheet means comparing it with a reference list, separate from the
-          sheets of the sentence: one entry for each token the model knows. The better a
-          token matches, the more likely it is to be written.
+          Reading the vector means comparing it with a reference list, separate from the vectors of
+          the sentence: one entry for each token the model knows. The better a token matches, the
+          more likely it is to be written.
         need_text: >-
-          So {pays} has to reach this sheet. That is the work of the {couches} layers. Each one
-          makes two moves: look at the words before, then compute from its own sheet.
+          So {pays} has to reach this vector. That is the work of the {couches} layers. Each one
+          makes two moves: look at the words before (attention), then compute from this vector
+          alone.
       look:
-        name_text: "Look"
-        title_text: "First move: look at the other words"
+        name_text: "Attention"
+        title_text: "First move: attention"
         text_text: >-
-          This is layer {couche}. The sheet of {dernier} takes information from the
-          earlier sheets (thick line: it takes more). The largest share goes to the very
-          first token, as often: that says little about the sentence. Among the rest,
-          {cible} comes first, with {p}.
+          Attention means looking at the other words. This is layer {couche}. The vector of
+          {dernier} takes information from the earlier vectors (thick line: it takes more). The
+          largest share goes to the very first token, as often: that says little about the sentence.
+          Among the rest, {cible} comes first, with {p}.
         added_text: "What it took"
         addition_text: >-
-          Just look at the addition: nothing is replaced, the layer adds numbers to the sheet.
+          Just look at the addition: nothing is replaced, the layer adds numbers to the vector.
         before_text: "Read before"
-        after_text: "Read after looking"
+        after_text: "Read after attention"
         change_text: >-
           Before this move, {avant} was in the lead, at {p_avant}. After it, {apres} is, at
           {p_apres}.
@@ -310,33 +311,33 @@ stages:
         title_text: "Second move: compute, alone"
         text_text: >-
           Still layer {couche}. This time, {dernier} looks at no one. A computation learned during
-          training starts from what the sheet already holds and adds more numbers to it.
+          training starts from what the vector already holds and adds more numbers to it.
         added_text: "What the computation adds"
         before_text: "Read before computing"
         after_text: "Read after"
         changed_text: >-
-          After the first move, the sheet led mostly to {premier} and {second}. After the second,
+          After the first move, the vector led mostly to {premier} and {second}. After the second,
           {reponse} takes the lead, at {p}.
         kept_text: >-
           With {pays}, {reponse} was already in the lead after the first move, at {p_avant}, and
           stays there after the computation, at {p_apres}.
         try_text: "Choose {autre} to see this second move change the answer."
         not_final_text: >-
-          This is not the final answer yet: the sheet changes up to layer {couches}, and
-          {reponse} ends at {p}, still first.
+          This is not the final answer yet: the vector changes up to layer {couches}, and {reponse}
+          ends at {p}, still first.
         learned_text: >-
           Nobody wrote this answer in the program: it comes from settings found during training.
         not_final_behind_text: >-
           This is not the final answer yet: at layer {couches}, {reponse} ends at {p}, and
           {tete} comes first, at {p_tete}.
       layers:
-        name_text: "{couches} times"
-        title_text: "The same sheet, completed {couches} times"
+        name_text: "Repetition ({couches} layers)"
+        title_text: "The same vector, completed {couches} times"
         text_text: >-
           All the layers make these two moves, each with its own settings. The answer read changes
-          because the sheet changed between two readings. The way it is read stays the same.
-        choose_text: "Choose a layer to read the sheet at that point"
-        read_text: "Sheet read after layer {couche}"
+          because the vector changed between two readings. The way it is read stays the same.
+        choose_text: "Choose a layer to read the vector at that point"
+        read_text: "Vector read after layer {couche}"
         one_text: "Layer {de}"
         pair_text: "Layers {de} and {a}"
         range_text: "Layers {de} to {a}"
@@ -348,14 +349,16 @@ stages:
           cities_text: >-
             Names of large cities arrive, but the right one is not in the lead yet: {tete} is.
           answer_text: >-
-            The right city takes the lead: {reponse}, at {p} at the output. The next step tests what
-            the country changes to it.
+            The right city takes the lead: {reponse}, at {p} at the output. The experiment “hide a
+            word” shows what the country changes to it.
       hide:
-        name_text: "The test"
-        title_text: "What if a word is hidden from it?"
+        name_text: "Experiment: hide a word"
+        next_text: "hide a word"
+        title_text: "Experiment: what if a word is hidden from it?"
         text_text: >-
           {dernier} is kept from looking at {mot} in a single layer, then the computation goes on to
-          the end. Each bar gives the final probability of {reponse} for the layer where the word is
+          the end. The model does not do this when it answers: the experiment shows where this word
+          counts. Each bar gives the final probability of {reponse} for the layer where the word is
           hidden.
         choose_text: "Choose the hidden word"
         button_text: "Hide {mot}"
@@ -371,15 +374,15 @@ stages:
           this sentence, layer {couche} is therefore where looking at the country counts most.
         city_effect_text: >-
           Whatever the layer, {reponse} stays between {min} and {max}, against {p} with nothing
-          hidden: no layer is decisive. In this test, hiding this word changes the answer far less
-          than hiding the country in layer {couche}.
+          hidden: no layer is decisive. In this experiment, hiding this word changes the answer far
+          less than hiding the country in layer {couche}.
         note_text: "Another kind of sentence or another model could give another decisive layer."
       film:
         name_text: "The film"
         title_text: "The film: {couches} layers, {gestes} moves"
         text_text: >-
-          You know each move. Here they are one after the other, on the sheet of {dernier}. To
-          read a move at your own pace, pause the film.
+          You know each move. Here they are one after the other, on the vector of {dernier}. To read
+          a move at your own pace, pause the film.
         play_text: "Play the film"
         pause_text: "Pause"
         again_text: "Watch again"
@@ -390,32 +393,34 @@ stages:
         slow_text: "Slow"
         normal_text: "Normal"
         fast_text: "Fast"
-        legend_text: "One column per layer: look above, compute below."
+        legend_text: "One column per layer: attention above, computation below."
+        slowed_text: "Slowed down: read what happens here"
         slow_cities_text: "Slowed down at layer {couche}, where the name of a city takes the lead."
         slow_decisive_text: "Slowed down at layer {couche}, where hiding {pays} changes the answer most."
-        reading_text: "What the sheet would give if it were read now"
+        reading_text: "What the vector would give if it were read now"
         others_text: "All the other tokens"
         others_named_text: "All the other tokens, including {mot} ({p})"
         lead_text: "Leading the reading: {mot}, at {p}."
         start_text: "Start"
-        start_effect_text: "The sheet of {dernier} as training set it, before any layer."
-        look_text: "Layer {couche} of {couches}: look"
+        start_effect_text: "The vector of {dernier} as training set it, before any layer."
+        look_text: "Layer {couche} of {couches}: attention"
         look_effect_text: >-
           The first token takes the most. Thickest line: {cible}, {p} of the rest.
         decisive_text: >-
-          This is the layer of the test: if {pays} is hidden here, {reponse} ends at {p_cache}
-          instead of {p}.
+          This is the decisive layer of the experiment: if {pays} is hidden here, {reponse} ends at
+          {p_cache} instead of {p}.
         compute_text: "Layer {couche} of {couches}: compute"
-        compute_effect_text: "{dernier} looks at no one: a computation adds numbers to its sheet."
+        compute_effect_text: "{dernier} looks at no one: a computation adds numbers to its vector."
         cities_text: "It is a city, but not the right one yet."
         end_text: "End: one more word"
         end_effect_text: >-
-          This time, the model really reads the sheet: {reponse} is in the lead, at {p}. The film adds
-          this word, the most likely one, to the sentence. To find the next one, it all starts again.
+          This time, the model really reads the vector: {reponse} is in the lead, at {p}. The film
+          adds this word, the most likely one, to the sentence. To find the next one, it all starts
+          again.
         note_text: >-
-          The other words make the same moves at the same time, each on its own sheet. A word never
-          looks at those after it. As in “Look”, the very first token is left out. The film is slowed
-          down a lot.
+          The other words make the same moves at the same time, each on its own vector. A word never
+          looks at those after it. As in “Attention”, the very first token is left out. The film is
+          slowed down a lot.
         groups:
           city_text: "A word for “city”"
         look_effect_other_text: >-
@@ -427,10 +432,6 @@ stages:
       new_tab_text: "opens in a new tab"
       names_title_text: "The real names"
       names:
-        - screen_text: "The sheet"
-          name_text: "a vector"
-        - screen_text: "Look"
-          name_text: "attention"
         - screen_text: "Compute"
           name_text: "the feed-forward network, or MLP"
         - screen_text: "The whole"
@@ -452,7 +453,7 @@ stages:
         - title_text: "Not only text"
           facts:
             - fact_text: >-
-                An image can be cut into small squares. Each square gets a sheet, and the same moves
+                An image can be cut into small squares. Each square gets a vector, and the same moves
                 apply.
               link_text: "2020 paper"
               url: "https://arxiv.org/abs/2010.11929"
@@ -465,14 +466,13 @@ stages:
               url: "https://arxiv.org/abs/2102.03334"
   output:
     title_text: "Output"
-    subtitle_text: >-
-      from the sheet (a “vector”) to the next token
+    subtitle_text: "from the vector to the next token"
     tag_text: "Real · reference model: {modele}"
     steps:
       logits:
         title_text: "Logits."
         text_text: >-
-          The last token's sheet is compared with each token of the vocabulary: one score
+          The last token's vector is compared with each token of the vocabulary: one score
           each (the logits), turned into a probability. The model has chosen nothing yet.
       draw:
         title_text: "Draw."

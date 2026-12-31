@@ -188,7 +188,7 @@
     </section>
     <p class="llm-stage-link" data-text="stages.input.link_text"></p>
 
-    <!-- S9, S10: six steps on recorded measures, the film last; S11: two of them also on the
+    <!-- S9, S10: five steps and an experiment on recorded measures, the film last; S11: two also on the
          learner's text (llm-transfo.js). -->
     <section class="llm-stage" id="stage-transfo" aria-labelledby="stage-transfo-title">
       <header class="llm-stage-head">
@@ -206,7 +206,7 @@
           <div class="llm-transfo-country">
             <span class="llm-label" id="transfo-country-label" data-text="stages.transfo.country_label_text"></span>
             <div class="llm-transfo-choices" id="transfo-countries" role="group" aria-labelledby="transfo-country-label"></div>
-            <!-- S11: « 28 fois » and « Le film » only. -->
+            <!-- S11: « Répétition » and « Le film » only. -->
             <button type="button" class="llm-transfo-choice" id="transfo-mine" aria-pressed="false" hidden></button>
           </div>
         </div>
@@ -224,6 +224,8 @@
         <p class="llm-transfo-step-text" id="transfo-step-text"></p>
         <div class="llm-transfo-sentence">
           <div class="llm-transfo-stack">
+            <!-- U8: « Ralenti », over the film's drawing; the screen reader has it from the status. -->
+            <p class="llm-transfo-slow" id="transfo-slow" aria-hidden="true" hidden></p>
             <div class="llm-transfo-phrase" id="transfo-phrase" role="region" tabindex="0"></div>
             <p class="llm-note" id="transfo-translation"></p>
           </div>
@@ -232,7 +234,7 @@
         </div>
         <div class="llm-transfo-view" id="transfo-view"></div>
         <div class="llm-transfo-nav">
-          <button type="button" class="llm-button-secondary" id="transfo-prev" data-text="stages.transfo.prev_text"></button>
+          <button type="button" class="llm-button-secondary" id="transfo-prev"></button>
           <button type="button" class="llm-button-primary" id="transfo-next"></button>
         </div>
         <p class="llm-sr-only" id="transfo-status" role="status"></p>

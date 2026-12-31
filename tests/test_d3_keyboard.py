@@ -211,11 +211,13 @@ def test_the_transformation_is_walked_with_the_keyboard():
 
 
 def test_the_film_is_silent_while_it_plays_and_stops_out_of_sight():
-    """S10: a gesture is said on a pause or a step, never by the timer; the timer stops with the
-    step, the sub-tab, the page."""
+    """S10: a gesture is said on a pause or a step, never by the timer, but for a key layer (U8),
+    once; the timer stops with the step, the sub-tab, the page."""
     source = _js("llm-transfo.js")
     tick = source.split("self.timer = setTimeout(", 1)[1].split("}, hold", 1)[0]
     assert tick.count("speak()") == 1 and tick.index("else {") < tick.index("speak()")  # the end
+    assert tick.count("tellSlow()") == 1 and tick.index("tellSlow()") < tick.index("else {")
+    assert "if (slowedOn() === told) return;" in source
     assert "function renderStep() {\n  pauseFilm();" in source
     assert 'if (!$("transfo-phrase").clientWidth) pauseFilm();' in source
     assert "document.hidden && pauseFilm()" in source

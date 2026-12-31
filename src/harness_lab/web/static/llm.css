@@ -746,6 +746,21 @@ body.llm-page {
   box-shadow: inset 0 0 0 var(--spacing-stroke-min) var(--color-primary);
 }
 
+/* U8: the experiment, between two steps without being one. */
+.llm-transfo-step.is-aside {
+  border-style: dashed;
+}
+
+/* U8: the arrow before a label, or after it (`.ico` keeps its room on the other side). */
+#transfo-prev .ico {
+  margin-inline-end: 0.3em;
+}
+
+#transfo-next .ico,
+.llm-transfo-slow .ico {
+  margin-inline: 0.3em 0;
+}
+
 .llm-transfo-step-title {
   margin: var(--spacing-3) 0 var(--spacing-1);
   font: var(--typography-heading-font-weight) calc(var(--typography-heading-font-size) * 1.15) / var(--typography-heading-line-height)
@@ -1069,8 +1084,32 @@ s.llm-transfo-token {
   margin-bottom: var(--spacing-3);
 }
 
-.llm-transfo-now[hidden] {
+.llm-transfo-now[hidden],
+.llm-transfo-slow[hidden] {
   display: none;
+}
+
+/* U8: the message has its own line over the arcs, kept while it is not shown; its arrow ends at
+   the text it points to, outlined without a change of size. Nothing moves nor blinks. */
+.llm-transfo-slow {
+  justify-self: end;
+  margin: 0;
+  padding: 2px var(--spacing-3);
+  background: var(--color-primary-soft);
+  color: var(--color-ink);
+  border: var(--spacing-stroke-min) solid var(--color-primary);
+  border-radius: var(--rounded-sm);
+  font: 700 var(--typography-body-sm-font-size) / var(--typography-body-sm-line-height)
+    var(--typography-body-sm-font-family);
+  visibility: hidden;
+}
+
+.llm-transfo-slow.is-on {
+  visibility: visible;
+}
+
+.llm-transfo-now.is-slowed {
+  outline: var(--spacing-stroke-min) solid var(--color-primary);
 }
 
 .llm-transfo-now p {
@@ -1178,6 +1217,17 @@ s.llm-transfo-token {
 
   .llm-transfo-now {
     min-height: 11.5em;
+  }
+
+  /* The text is under the sentence: so is the message, its arrow downwards. */
+  .llm-transfo-slow {
+    order: 1;
+    justify-self: start;
+    margin-bottom: var(--spacing-2);
+  }
+
+  .llm-transfo-slow .ico {
+    transform: rotate(90deg);
   }
 
   /* The bars before the notes: they move with the film. */
