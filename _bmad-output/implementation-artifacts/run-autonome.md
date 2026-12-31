@@ -259,3 +259,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 21:01 · U15 · e2e · tranche 12, ui_language : défaut réel, total « Dépense » coupé en français à 1401 px et à 1440 px en projection (croisement U5 et U7) ; correctif lancé (hl-w6, fix/depense-1440) · 87b31ef1
 - 2026-12-31 21:01 · VERSION · dev · release/v2.11.0 (hl-w4) : contrôle security_module stabilisé, 3 passages sur 3 verts · -
 - 2026-12-31 21:06 · U15-CORRECTIFS · CI · verte · 778fd1f3
+- 2026-12-31 21:06 · U15-CORRECTIFS · fusion · PR #416 MERGED · a844bff6
