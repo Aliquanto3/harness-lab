@@ -2559,6 +2559,17 @@ async function replayLast() {
 
 // ---------- context gauge (top bar) ----------
 
+// C2: the unit in a span of its own, which a narrow bar stops drawing (app.css); it stays in the
+// text, for the screen reader and the tooltip. Exported for the E2E (long numbers).
+export function writeGaugeFigures(figures, text) {
+  const unit = text.match(/ tokens(?= )/i);
+  if (!unit) {
+    figures.textContent = text;
+    return;
+  }
+  figures.replaceChildren(text.slice(0, unit.index), el("span", "gauge-unit", unit[0]), text.slice(unit.index + unit[0].length));
+}
+
 function renderGauge() {
   const bar = document.getElementById("gauge-bar");
   const figures = document.getElementById("gauge-figures");
@@ -2626,7 +2637,7 @@ function renderGauge() {
   }
   if (p.uncertain_text) text += ` · ${p.uncertain_text}`;
   if (gauge.preview) text += ` · ${t("main.gauge.next_turn")}`;
-  figures.textContent = text;
+  writeGaugeFigures(figures, text);
   if (p.overflow || p.near_limit) prependPicto(figures, "warn"); // C6: the sign, the words stay
   else if (p.gauge_tier === "clear") prependPicto(figures, "info"); // P7: first tier, sign and words
   figures.title = text; // story 33: cut on a narrow window, whole in the tooltip
@@ -2888,10 +2899,12 @@ function renderModelIndicator() {
   const tag = el("span", network ? "hosting-tag-network" : "hosting-tag-local");
   tag.append(t(network ? "main.hosting.network" : "main.hosting.local"));
   if (network || served) tag.append(el("span", "model-indicator-provider", ` · ${model.provider}`));
-  button.replaceChildren(tag, el("span", "model-indicator-name", model.label));
+  const name = el("span", "model-indicator-name", model.label);
+  button.replaceChildren(tag, name);
   button.title = served
     ? t("main.model.served_title", { provider: model.provider, url: model.server_url })
     : model.warning_text ?? t("main.model.local_title", { model: model.label });
+  name.title = `${model.label}\n${button.title}`; // C2: the name whole, over its cut text
   button.setAttribute("aria-label", t("main.model.active_label", { model: model.label, title: button.title }));
 }
 
@@ -4358,10 +4371,11 @@ function renderScenarioControls(state) {
   const active = store.scenarios?.active ?? "";
   if (picker.value !== active) picker.value = active;
   setUnavailable(picker, idle ? null : t("common.unavailable_outside_turn")); // D1 (K-02)
+  picker.title = picker.selectedOptions[0]?.textContent ?? ""; // C2: whole over its cut name
   renderScenarioNav(idle, reason);
   const reset = document.getElementById("reset-button");
   setUnavailable(reset, idle ? null : t("common.unavailable_outside_turn"));
-  if (idle) reset.title = t("main.top_bar.reset_title");
+  reset.title = idle ? t("main.top_bar.reset_title") : t("main.top_bar.reset"); // C2: named as « ⟲ »
   // E003: a lost connection first, whatever the page last heard (a load, a reset…).
   const lost = store.connectionLost ? t("main.top_bar.connection_lost") : null;
   const topText = lost ?? modelLoadText() ?? store.topStatus ?? "";
