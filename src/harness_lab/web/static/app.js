@@ -1966,8 +1966,8 @@ function variantParts(variants) {
     block.append(button, description);
     if (option.note_text) block.appendChild(el("p", "brick-note", option.note_text));
     if (selected) {
-      // Its `warning_text` says the reason already, under the three.
-      if (!option.available && !variants.warning_text) block.appendChild(el("p", "brick-reason", option.reason_text));
+      // Its `warning_text` says the reason already, under the three, unless it says something else.
+      if (option.reason_text && !variants.warning_text?.includes(option.reason_text)) block.appendChild(el("p", "brick-reason", option.reason_text));
     } else {
       const reason = !option.available ? option.reason_text : !idle ? store.sessionState?.reason_text || t("common.busy") : null;
       if (reason) setUnavailable(button, reason, { after: block.lastElementChild }); // D1
@@ -2462,7 +2462,10 @@ function undoBanner() {
     box.setAttribute("aria-live", "polite");
     document.body.appendChild(box);
     const sizes = new ResizeObserver(placeUndoBanner); // the bar grows when it wraps
-    for (const node of [box, document.body, document.querySelector(".top-bar")]) sizes.observe(node);
+    const bar = document.querySelector(".top-bar");
+    for (const node of [box, document.body, bar]) sizes.observe(node);
+    // A greyed control's reason or the status message, written while the banner is shown.
+    new MutationObserver(placeUndoBanner).observe(bar, { childList: true, characterData: true, subtree: true });
     window.addEventListener("resize", placeUndoBanner);
     window.addEventListener("scroll", placeUndoBanner, true);
   }
@@ -2498,17 +2501,25 @@ function hideUndoBanner() {
   }
 }
 
-// Above the bottom bar, whatever its height, never over its controls: under it when the page
-// is scrolled so far that no room is left above, at the window's bottom edge when it is out of view.
+// Above the bottom bar, whatever its height, never over its controls nor over the notes drawn on
+// its top edge (a greyed control's reason, the status message): under it when the page is scrolled
+// so far that no room is left above, at the window's bottom edge when it is out of view.
 function placeUndoBanner() {
   const box = document.getElementById("d2-undo");
   if (!box?.firstChild) return;
   const gap = 8;
-  const bar = document.querySelector(".top-bar").getBoundingClientRect();
+  const node = document.querySelector(".top-bar");
+  const bar = node.getBoundingClientRect();
   const visible = bar.height > 0 && bar.top < innerHeight && bar.bottom > 0;
-  const under = visible && bar.top < box.offsetHeight + gap;
+  const { left, right } = box.getBoundingClientRect();
+  let edge = bar.top;
+  for (const note of node.querySelectorAll(".d1-reason, .top-status")) {
+    const r = note.getBoundingClientRect(); // 1 px wide at most: read, not drawn
+    if (note.textContent && r.width > 1 && r.left < right && r.right > left) edge = Math.min(edge, r.top);
+  }
+  const under = visible && edge < box.offsetHeight + gap;
   box.style.top = under ? `${bar.bottom + gap}px` : "auto";
-  box.style.bottom = under ? "auto" : `${visible ? innerHeight - bar.top + gap : gap}px`;
+  box.style.bottom = under ? "auto" : `${visible ? innerHeight - edge + gap : gap}px`;
 }
 
 // `onUndone`: what the page itself puts back once the session has.
@@ -2533,6 +2544,7 @@ async function undoErase() {
   if (undoOffer.busy) return; // a double click sends one undo, not a 409 after the success
   undoOffer.busy = true;
   clearTimeout(undoOffer.timer);
+  const { onUndone } = undoOffer; // the cross, clicked before the answer, forgets the offer
   // The button leaves with the answer: the keyboard's focus goes to the composer.
   const hadFocus = document.getElementById("d2-undo")?.contains(document.activeElement);
   let text;
@@ -2540,7 +2552,7 @@ async function undoErase() {
     const response = await postIntention(UNDO_PATH, {});
     if (response.ok) {
       text = t("main.d2_undo.done");
-      undoOffer.onUndone?.();
+      onUndone?.();
     } else {
       const body = await response.json().catch(() => ({}));
       text = typeof body.detail === "string" ? body.detail : t("common.action_refused");
@@ -2884,7 +2896,7 @@ function subCostNode(done) {
   return node;
 }
 
-// FinOps (CAP-7, disclosure-row): the local KV-cache's own line, « Mémoire de contexte :
+// FinOps (CAP-7, disclosure-row): the local KV-cache's own line, « Cache KV :
 // 1 820 tokens repris sans recalcul · environ 21 s évitées », absent when the server sent no
 // `timings` (an older llama-server, or no engine access at all: Ollama, the in-process one).
 // Its three figures are the call's first generation's: `prompt_tokens` is that generation's
