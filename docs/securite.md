@@ -100,7 +100,7 @@ Les compteurs, le journal et la carte « Trio létal » se mettent à jour en di
 scénarios est relu quand vous revenez sur la page. Rien n'est grisé en attendant un scénario : une
 ligne dit seulement que rien n'est encore noté.
 
-Le bouton **Activité** est dans la barre de navigation des six pages. Son compteur rouge
+Le bouton **Activité** est dans la barre de navigation des sept pages. Son compteur rouge
 compte les refus et les blocages de la séance. Il ne revient à zéro qu'au redémarrage de
 HarnessLab, comme le journal de sécurité. Un clic ouvre les 5 derniers événements (outil, garde-fou ou hook,
 décision, raison). Il liste aussi les appels de modèle (filtre « Sécurité seulement »). Le lien « Journal de sécurité (page Sécurité) » ouvre la page Sécurité sur son onglet « Le journal ».

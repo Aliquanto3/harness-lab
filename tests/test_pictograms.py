@@ -199,7 +199,7 @@ def test_pictogram_is_aria_hidden_and_the_label_stays_written() -> None:
     assert 'setAttribute("aria-hidden", "true")' in icons_js
     assert 'setAttribute("focusable", "false")' in icons_js
     # the common bar: the drawing is added by i18n.js, the word « Modèles » is written
-    for page in ("index", "llm", "rag", "mcp", "security", "diagnostic"):
+    for page in ("index", "llm", "rag", "mcp", "security", "evaluation", "diagnostic"):
         html = (STATIC / f"{page}.html").read_text(encoding="utf-8")
         link = re.search(r'<a href="/diagnostic"[^>]*>(.*?)</a>', html, flags=re.S).group(1)
         tag = re.search(r'<a href="/diagnostic"[^>]*>', html).group(0)

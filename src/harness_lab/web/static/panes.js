@@ -2,7 +2,7 @@
 // Harnais so the workshops (the MCP one first) lay out their panes the same way: hide (« — »),
 // focus (⛶), gutter handles (mouse, arrow keys, double click back to the defaults), the chips
 // « + Nom du volet » of the hidden panes and the layout remembered by the browser (the
-// projection mode is site-nav.js's since lot C, C3: the six pages offer it). Rules in pages.css (`pane-*`, `:root.projection`), texts in ui.yaml
+// projection mode is site-nav.js's since lot C, C3: the seven pages offer it). Rules in pages.css (`pane-*`, `:root.projection`), texts in ui.yaml
 // (`common.panes`). Call after i18n.js's `ready`.
 //
 // The layout this module drives (classes and attributes the page writes):

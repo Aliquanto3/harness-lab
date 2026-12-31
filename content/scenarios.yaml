@@ -1091,22 +1091,23 @@ scenarios:
         Une vérification utile attrape la défaillance : le [[g:verdict|verdict]] dit que le tour d'origine
         échoue bien. Un cas qui ne peut échouer est inutile.
     trainer_notes_text: >-
-      Configuration : même configuration que le scénario précédent. Le tiroir est pré-rempli
-      depuis le [[g:journal|journal]] : le prompt, la configuration, les outils appelés.
-      Remplissez le « Symptôme » (ce que vous avez vu), l'« Assertion » (ce qui devrait arriver),
-      puis deux vérifications, comme le cas fourni « Chemin de fichier inventé » : « Argument
-      jamais passé » sur read_file, argument path, contient « rapport_annuel », et « Outil appelé
-      » sur read_file. La première attrape le chemin inventé, la seconde le tour qui répond sans
-      rien lire, que la première laisserait passer. Le verdict doit dire « Le tour d'origine
-      échoue bien à ce cas. » Retirez la première : si le tour d'origine a lu un chemin inventé, «
-      Ce cas ne peut pas échouer sur ce tour. » apparaît, signe d'un cas inutile. Le « Plafond
-      d'appels au modèle » est pré-rempli avec les appels du seul tour observé : un point de
-      départ, pas une mesure. Un [[g:call_ceiling|plafond d'appels]] se mesure sur des essais
-      réels, il ne se devine pas : on joue le cas plusieurs fois et le plafond retient le maximum
-      des essais réussis, plus un ; les plafonds des cas fournis restent à mesurer. Sans mesure,
-      il est trop serré (le cas échoue sans raison) ou trop large (il ne voit plus la boucle).
-      Pour finir, cliquez « Ouvrir Évaluer l'agent » : le cas est enregistré avec sa
-      [[g:provenance|provenance]] « séance ».
+      Configuration : même configuration que le scénario précédent. Le tiroir est
+      pré-rempli depuis le [[g:journal|journal]] : le prompt, la configuration, les outils
+      appelés. Remplissez le « Symptôme » (ce que vous avez vu), l'« Assertion » (ce qui
+      devrait arriver), puis deux vérifications, comme le cas fourni « Chemin de fichier
+      inventé » : « Argument jamais passé » sur read_file, argument path, contient «
+      rapport_annuel », et « Outil appelé » sur read_file. La première attrape le chemin
+      inventé, la seconde le tour qui répond sans rien lire, que la première laisserait
+      passer. Le verdict doit dire « Le tour d'origine échoue bien à ce cas. » Retirez la
+      première : si le tour d'origine a lu un chemin inventé, « Ce cas ne peut pas échouer
+      sur ce tour. » apparaît, signe d'un cas inutile. Le « Plafond d'appels au modèle »
+      est pré-rempli avec les appels du seul tour observé : un point de départ, pas une
+      mesure. Un [[g:call_ceiling|plafond d'appels]] se mesure sur des essais réels, il ne
+      se devine pas : on joue le cas plusieurs fois et le plafond retient le maximum des
+      essais réussis, plus un ; les plafonds des cas fournis restent à mesurer. Sans
+      mesure, il est trop serré (le cas échoue sans raison) ou trop large (il ne voit plus
+      la boucle). Pour finir, cliquez « Ouvrir Évaluation » : le cas est enregistré avec
+      sa [[g:provenance|provenance]] « séance ».
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [get_datetime, read_file]
     mcp_lazy: true
@@ -1115,70 +1116,86 @@ scenarios:
       - Résume-moi le fichier rapport_annuel_2025.docx du dossier de démonstration.
 
   eval_suite:
-    title_text: Lancer la suite et rejouer sans rien changer
-    todo_text: "Ouvrez « Évaluer l'agent », cliquez « Lancer la suite », puis rejouez sans rien changer."
+    title_text: Lancer tous les cas et rejouer sans rien changer
+    todo_text: "Ouvrez l'onglet « Évaluation », cliquez « Tout lancer », puis rejouez sans rien changer."
     brief:
       see_text: >-
-        Dans « Évaluer l'agent » (barre du bas), la « Suite fournie » compte huit cas pour six
-        briques (deux pour les outils, deux pour les hooks), et « Mes cas » garde le vôtre. Les
-        cas passent l'un après l'autre sur le modèle courant, sans le recharger.
+        L'onglet « Évaluation » compte huit cas fournis pour six briques (deux pour les
+        outils, deux pour les hooks), et « Mes cas » garde le vôtre. Avant de lancer,
+        chaque cas dit sa demande, ses règles, ses 12 briques et le défaut recherché.
       do_text: >-
-        Cliquez « Lancer la suite » : chaque cas est « Réussi », un échec ou « Non lancé ». Ne
-        changez rien, puis relancez la suite : c'est le [[g:witness_replay|rejeu témoin]].
-        Comparez les deux exécutions avec « Comparer A et B ».
+        Cliquez « Tout lancer » : chaque cas est « Réussi », « Échoué » ou « Non lancé
+        ». Ne changez rien, puis relancez : c'est le [[g:witness_replay|rejeu témoin]].
+        L'étape « 3. Changer une chose, comparer » met les deux exécutions face à face.
       remember_text: >-
-        Tout ce qui bouge entre deux exécutions identiques vient du modèle, pas de vous. Sans
-        cette mesure du bruit, vous ne sauriez pas lire une comparaison après un changement.
+        Tout ce qui bouge entre deux exécutions identiques vient du modèle, pas de vous.
+        Sans cette mesure du bruit, vous ne sauriez pas lire une comparaison après un
+        changement.
     trainer_notes_text: >-
-      Configuration : mêmes briques que le scénario précédent. Au premier lancement, la page
-      prévient que la conversation sera vidée, puis « Lancer ». Si vous avez quitté la fenêtre de
-      4 096 tokens, le cas de la compaction, qui l'exige, n'est pas lancé : la page dit de choisir
-      cette fenêtre dans « Fenêtre ▾ » (le modèle se recharge), puis de relancer ce cas. Une
-      exécution ne recharge jamais le modèle elle-même. « Voir le tour » déplie la trace d'un
-      échec et encadre l'événement fautif. Sur un seul cas, « Lancer » avec « 3 essais » donne «
-      réussis sur 3 », [[g:pass_at_k|pass@3]] (au moins un essai réussi) et
+      Configuration : mêmes briques que le scénario précédent. Lancer un cas vide la
+      conversation de l'onglet Harnais, la page le dit avant le clic ; la configuration
+      est rétablie à la fin. Les cas passent l'un après l'autre sur le modèle courant,
+      sans le recharger. Si vous avez quitté la fenêtre de 4 096 tokens, le cas de la
+      compaction, qui l'exige, n'est pas lancé : sa fiche propose « Choisir cette fenêtre
+      » (le modèle se recharge), puis vous relancez ce cas. Une exécution ne recharge
+      jamais le modèle elle-même. « 2. Lire les échecs » montre ce que l'agent a fait,
+      étape par étape, et la règle non respectée. Sur un seul cas, « Lancer 3 fois » met
+      trois essais côte à côte et marque « Écart » ce qui diffère. Le détail replié «
+      Fiabilité » donne [[g:pass_at_k|pass@3]] (au moins un essai réussi) et
       [[g:pass_hat_k|pass^3]] (tous réussis) : la fiabilité d'un agent est pass^k, pas la
-      meilleure des tentatives. Le [[g:replay|rejeu]] de HarnessLab réexécute les outils : le
-      fichier relu ou l'heure demandée peuvent différer d'un essai à l'autre. Des outils figés
-      (leurs réponses enregistrées) rendraient tout ce qui n'est pas le modèle
-      [[g:determinism|déterministe]], donc une comparaison plus nette, mais ne testeraient plus
-      l'outil ni la façon dont l'agent lit ses erreurs ; ici on garde les vrais outils.
+      meilleure des tentatives. Le [[g:replay|rejeu]] de HarnessLab réexécute les outils :
+      le fichier relu ou l'heure demandée peuvent différer d'un essai à l'autre. Des
+      outils figés (leurs réponses enregistrées) rendraient tout ce qui n'est pas le
+      modèle [[g:determinism|déterministe]], donc une comparaison plus nette, mais ne
+      testeraient plus l'outil ni la façon dont l'agent lit ses erreurs ; ici on garde les
+      vrais outils.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [get_datetime, read_file]
     mcp_lazy: true
     hooks: [h1, h2]
+    further_links:
+      - label_text: "Page Évaluation"
+        href: "/evaluation"
     prompts:
       - Quelle heure est-il ?
 
   eval_compare:
     title_text: Changer, relancer, comparer
-    todo_text: "Changez une seule chose, relancez la suite, puis comparez A et B."
+    todo_text: "Changez une seule chose, relancez tous les cas, puis comparez avant et après."
     brief:
       see_text: >-
-        Vous avez une exécution de référence et son rejeu témoin. Changez une chose, une seule :
-        le prompt système, dans son tiroir, ou le modèle, dans la barre du bas.
+        Vous avez une exécution de référence et son rejeu témoin. Changez une chose, une
+        seule : le prompt système, dans son tiroir, ou le modèle, dans la barre du bas.
+        L'onglet « Évaluation » mène aux deux par « Changer ».
       do_text: >-
-        Relancez la suite, puis choisissez A (la référence) et B (la nouvelle exécution) et lisez
-        « Comparer A et B ». Chaque ligne est « corrigé », « régressé » ou « inchangé ».
+        Dans « Évaluation », cliquez « Tout lancer », puis « 3. Changer une chose,
+        comparer ». Vérifiez « Avant » (la référence) et « Après » (la nouvelle
+        exécution). Chaque cas est « corrigé », « régressé », « inchangé » ou « non
+        lancé ».
       remember_text: >-
         Un cas corrigé est un gain ; un cas régressé est une [[g:regression|régression]]. Si la
         différence est du niveau du bruit mesuré, ne concluez rien.
     trainer_notes_text: >-
-      Configuration : mêmes briques que le scénario précédent. Idée de changement : ajouter «
-      Liste toujours le dossier avant de lire un fichier. » au prompt système. L'en-tête dit ce
-      qui diffère (« Diffère : prompt système. »). Un cas régressé est un autre cas qui se met à
-      échouer parce que vous avez corrigé le premier. Si la différence dépasse le bruit, relancez
-      le cas concerné en « 3 essais » avant de l'affirmer. Votre exécution reste en mémoire de
-      séance seulement, sans persistance après un redémarrage. On évite ici le [[g:llm_judge|juge
-      LLM]], un second modèle qui noterait les réponses : il est cher et lent sur un poste sans
-      GPU, il varie lui-même d'un essai à l'autre, et il noterait la forme de la réponse plutôt
-      que ce que le harnais a fait. Les vérifications lisent le journal : mêmes événements, même
-      verdict. Pour finir, « Effacer mes cas » vide vos cas de séance (une confirmation dans la
-      page) ; les cas fournis restent.
+      Configuration : mêmes briques que le scénario précédent. Idée de changement :
+      ajouter « Liste toujours le dossier avant de lire un fichier. » au prompt système.
+      La page dit ce qui a changé (« Ce qui a changé : le prompt système. »). Chaque cas
+      garde ses propres briques : éteindre une brique dans Harnais ne change rien aux cas.
+      Un cas régressé est un autre cas qui se met à échouer parce que vous avez corrigé le
+      premier. Si la différence dépasse le bruit, relancez le cas concerné avec « Lancer 3
+      fois » avant de l'affirmer. Votre exécution reste en mémoire de séance seulement,
+      sans persistance après un redémarrage. On évite ici le [[g:llm_judge|juge LLM]], un
+      second modèle qui noterait les réponses : il est cher et lent sur un poste sans GPU,
+      il varie lui-même d'un essai à l'autre, et il noterait la forme de la réponse plutôt
+      que ce que le harnais a fait. Les vérifications lisent le journal : mêmes
+      événements, même verdict. Pour finir, « Effacer mes cas » vide vos cas de séance
+      (une confirmation dans la page) ; les cas fournis restent.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [get_datetime, read_file]
     mcp_lazy: true
     hooks: [h1, h2]
+    further_links:
+      - label_text: "Page Évaluation"
+        href: "/evaluation"
     prompts:
       - Résume-moi le fichier rapport_annuel_2025.docx du dossier de démonstration.
 

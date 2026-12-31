@@ -256,6 +256,17 @@
   }
 }
 
+/* U7: seven tabs. Between 640 and 840 px, the bar takes two lines rather than cover its own
+   buttons; from 840 px it holds on one line. */
+@media (width >= 640px) and (width < 840px) {
+  .site-nav {
+    flex-wrap: wrap;
+    row-gap: var(--spacing-1);
+    height: auto;
+    padding-block: var(--spacing-1);
+  }
+}
+
 /* Story 17.1: under 640 px (360 px phone), the links, « Dépense », « Journal » and the menu
    wrap onto several lines instead of pushing the page sideways (the flyouts stay anchored to
    the bar's right edge, inside the window). */
@@ -680,7 +691,7 @@ span.turn-group-footprint .ico,
   }
 }
 
-/* C2: on the six pages, « Dépense » shown never pushes « Affichage ▾ » out of the bar. The words
+/* C2: on the seven pages, « Dépense » shown never pushes « Affichage ▾ » out of the bar. The words
    of the tools go first (their symbols, names and tooltips stay), then the gaps; last, the
    economy's chip is cut, whole in its tooltip, its button's name and the panel. */
 @media (width < 1200px) {
@@ -788,16 +799,8 @@ span.turn-group-footprint .ico,
   }
 }
 
-/* No room for the chip there: the cost and the carbon alone; with « Dépense » shown, the buttons
-   go to a second line when the first one would cut them (a tablet upright, 768 px). */
+/* No room for the chip there: the cost and the carbon alone (the bar is on two lines, U7). */
 @media (width >= 640px) and (width < 840px) {
-  .site-nav:has(#bar-spend-toggle:not([hidden])) {
-    flex-wrap: wrap;
-    row-gap: var(--spacing-1);
-    height: auto;
-    padding-block: var(--spacing-1);
-  }
-
   .bar-spend-saved {
     display: none;
   }
@@ -3469,7 +3472,7 @@ dialog#cloud-warning {
   vertical-align: middle;
 }
 
-/* Lot D (D3, K-08): « Aller au contenu », the first control of the six pages, out of the window
+/* Lot D (D3, K-08): « Aller au contenu », the first control of the seven pages, out of the window
    until it takes the focus; its target (`#main-content`) shows no ring when it gets it. */
 .skip-link {
   position: fixed;
