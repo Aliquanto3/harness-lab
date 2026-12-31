@@ -666,8 +666,11 @@ reading:
   tokens_text: "{tokens_phrase} à lire, réserve de sortie de {reserve_phrase}"
   waiting_text: "Lecture du prompt… {duree}"
   first_token_text: "Premier token après {duree}"
-  read_rate_text: "Débit de lecture : {debit} tokens/s"
-  read_rate_unknown_text: "Débit de lecture : non communiqué par ce moteur."
+  read_rate_label_text: "Débit de lecture"
+  output_rate_label_text: "Débit de sortie"
+  rate_value_text: "{debit} tokens/s"
+  stopped_column_text: "Réponse interrompue"
+  failed_column_text: "Réponse en erreur"
   sampling_text: "Échantillonnage envoyé : {reglages}"
   prompt_label_text: "Le prompt à envoyer"
   follow_text: "Ce texte suit celui de l'Entrée (étape 1) tant que vous ne le modifiez pas."
@@ -690,7 +693,6 @@ generation:
   fragments_text:
     one: "{tokens} fragment reçu"
     other: "{tokens} fragments reçus"
-  rate_text: "Débit de sortie : {debit} tokens/s"
   cloud_text: >-
     Modèle cloud : ce sont des [[g:fragment|fragments]] reçus du fournisseur, pas des tokens un
     par un. Le fournisseur regroupe les tokens comme il veut avant de les envoyer.
@@ -727,9 +729,9 @@ loading:
       name_text: "Prêt"
       sub_text: "une seule fois par modèle"
   total_time_text: "en tout : {duree}"
-  shared_time_text: "durée commune"
   unmeasured_text: "durée non mesurée"
-  together_text: "Lire, placer et réserver : {duree} pour les trois ensemble (le moteur les fait en un seul appel)."
+  together_text: "Mesurées ensemble : {duree}"
+  together_note_text: "Le moteur lit le fichier, place les poids et réserve le contexte en un seul appel."
   detail_text: "Le détail mesuré par HarnessLab"
   status:
     ok: "chargé"
@@ -750,9 +752,12 @@ reasoning:
   waiting_text: "En attente de la première réponse…"
   not_run_text: "La seconde réponse n'a pas eu lieu."
   no_answer_text: "Aucune réponse."
-  figures_text: "Réflexion : {reflexion} · Réponse : {reponse} · Durée : {duree}"
+  thinking_tokens_text: "Tokens de réflexion"
+  answer_tokens_text: "Tokens de réponse"
+  stopped_column_text: "{colonne} (interrompue)"
+  failed_column_text: "{colonne} (en erreur)"
+  not_run_column_text: "{colonne} (n'a pas eu lieu)"
   none_text: "aucune reçue"
-  unmeasured_text: "Tokens et durée non mesurés."
   running_text: "Sans réflexion d'abord, puis avec…"
   first_done_text: "Première réponse terminée, la seconde est en cours."
   first_failed_text: "La première réponse a échoué, la seconde est en cours."

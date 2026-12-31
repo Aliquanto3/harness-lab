@@ -953,10 +953,14 @@ s.llm-transfo-token {
     var(--typography-code-line-height) var(--typography-code-font-family);
 }
 
+/* The names give way before the numbers, all six of them in sight (German, projection). */
+.llm-transfo-sheet td:last-child {
+  padding-right: 0;
+}
+
 .llm-transfo-sheet th {
-  padding: 2px var(--spacing-3) 2px 0;
+  padding: 2px var(--spacing-2) 2px 0;
   text-align: left;
-  white-space: nowrap;
   font: var(--typography-label-font-weight) var(--typography-label-font-size) /
     var(--typography-label-line-height) var(--typography-label-font-family);
 }
@@ -1558,7 +1562,9 @@ s.llm-transfo-token {
   display: none;
 }
 
-/* A narrow screen: every cell wraps, both columns stay whole. */
+/* A narrow screen: a row's name goes above its compared values, so that no word is cut (German,
+   projection); a lone column keeps its value on the right while there is room. The OUTPUT's own
+   table is laid out below. */
 @media (max-width: 600px) {
   .llm-footprint .footprint-table th,
   .llm-footprint .footprint-table td {
@@ -1566,6 +1572,40 @@ s.llm-transfo-token {
     white-space: normal;
     overflow-wrap: anywhere;
     hyphens: auto;
+  }
+
+  .llm-footprint:not(#step-footprint) :is(.footprint-table, thead, tbody) {
+    display: block;
+  }
+
+  .llm-footprint:not(#step-footprint) tr {
+    display: flex;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  .llm-footprint:not(#step-footprint) :is(th, td) {
+    flex: 1 1 0;
+    border-bottom: 0;
+  }
+
+  /* The empty corner takes a line of no height: still there, it keeps the headings on their
+     columns for a screen reader. */
+  .llm-footprint:not(#step-footprint) thead td {
+    flex-basis: 100%;
+    padding-block: 0;
+  }
+
+  .llm-footprint:not(#step-footprint) tbody :is(th, td) {
+    flex-basis: auto;
+  }
+
+  .llm-footprint:not(#step-footprint) thead + tbody th {
+    flex-basis: 100%;
+  }
+
+  .llm-footprint:not(#step-footprint) thead + tbody td {
+    flex-basis: 0;
   }
 }
 
@@ -1810,19 +1850,21 @@ s.llm-transfo-token {
 
 .load-steps {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  max-width: 44rem;
   gap: var(--spacing-2);
   margin: var(--spacing-2) 0;
   padding: 0;
   list-style: none;
 }
 
+/* U10: the title on the left (its name in bold, what was done under it), the duration on the
+   right. */
 .load-step {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-1);
-  flex: 1 1 12rem;
-  max-width: 22rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--spacing-1) var(--spacing-3);
+  overflow-wrap: anywhere;
   padding: var(--spacing-2) var(--spacing-3);
   background: var(--color-surface);
   border: 1px solid var(--color-line);
@@ -1831,15 +1873,30 @@ s.llm-transfo-token {
 }
 
 .load-step-name {
-  color: var(--color-ink-soft);
-  font: var(--typography-label-font-weight) var(--typography-label-font-size) /
-    var(--typography-label-line-height) var(--typography-label-font-family);
-  text-transform: uppercase;
+  font: var(--typography-heading-font-weight) var(--typography-body-font-size) /
+    var(--typography-heading-line-height) var(--typography-heading-font-family);
+}
+
+.load-step > span:not(.load-step-name, .load-step-time) {
+  grid-column: 1;
 }
 
 .load-step-time {
-  font: var(--typography-number-font-weight) var(--typography-number-font-size) /
-    var(--typography-number-line-height) var(--typography-number-font-family);
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+
+/* U10: a measured duration: smaller and grey (AA on the surface, both themes), its clock. */
+.load-duration {
+  color: var(--color-ink-soft);
+  font: var(--typography-number-font-weight) var(--typography-body-sm-font-size) /
+    var(--typography-body-sm-line-height) var(--typography-number-font-family);
+  text-align: right;
+}
+
+.load-duration .ico {
+  margin-inline-end: 0.3em;
 }
 
 .load-memory {
@@ -2790,13 +2847,57 @@ s.llm-transfo-token {
 
 /* ---------- S7: part A's blocks and arrows, part B's answer and cloud notice ---------- */
 
+/* U10: one step under the other, the three measured together held by a brace on their right. */
 .load-blocks {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  --load-time-column: 15rem;
+  display: flex;
+  flex-direction: column;
   gap: var(--spacing-5);
+  max-width: 44rem;
   margin: var(--spacing-3) 0 var(--spacing-2);
   padding: 0;
   list-style: none;
+}
+
+.load-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--load-time-column);
+  column-gap: var(--spacing-2);
+}
+
+.load-group-blocks {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The brace is a shape (a bracket with its two ends) and a sentence: never a colour alone. */
+.load-brace {
+  grid-area: 1 / 2;
+  display: flex;
+  align-items: center;
+  margin: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.load-brace::before {
+  content: "";
+  flex: none;
+  align-self: stretch;
+  width: 0.6rem;
+  margin-inline-end: var(--spacing-2);
+  border: 2px solid var(--color-ink-soft);
+  border-left: 0;
+  border-radius: 0 var(--rounded-sm) var(--rounded-sm) 0;
+}
+
+.load-brace .ico {
+  flex: none;
 }
 
 .load-blocks[hidden] {
@@ -2806,8 +2907,9 @@ s.llm-transfo-token {
 .load-block {
   position: relative;
   display: flex;
-  flex-direction: column;
-  gap: var(--spacing-1);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-3);
   padding: var(--spacing-3);
   background: var(--color-surface);
   border: 1px solid var(--color-ink-soft);
@@ -2815,19 +2917,24 @@ s.llm-transfo-token {
   overflow-wrap: anywhere;
 }
 
-/* The arrow sits in the gap before its block: right on a wide page, down when stacked. */
+/* The arrow sits in the gap above its block, on the side of the titles. */
 .load-block-arrow {
   position: absolute;
-  top: 50%;
-  right: 100%;
-  width: var(--spacing-5);
-  transform: translateY(-50%);
-  text-align: center;
+  bottom: 100%;
+  left: var(--spacing-5);
+  line-height: var(--spacing-5);
   font-weight: 700;
 }
 
 .load-block-arrow::before {
-  content: "\2192";
+  content: "\2193";
+}
+
+.load-block-title {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  min-width: 0;
 }
 
 .load-block-name {
@@ -2839,29 +2946,37 @@ s.llm-transfo-token {
   color: var(--color-ink-soft);
 }
 
-.load-block-time {
-  margin-top: auto;
-  font: var(--typography-number-font-weight) var(--typography-number-font-size) /
-    var(--typography-number-line-height) var(--typography-number-font-family);
-}
-
-@media (max-width: 800px) {
-  .load-blocks {
+/* A narrow screen has no room for a sentence beside the blocks (it would cut its words): the
+   sentence goes above the three, the bracket stays on their right. */
+@media (max-width: 600px) {
+  .load-group {
     grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--spacing-2);
   }
 
-  .load-block-arrow {
-    top: auto;
-    right: auto;
-    bottom: 100%;
-    left: 50%;
-    width: auto;
-    transform: translateX(-50%);
-    line-height: var(--spacing-5);
+  .load-brace {
+    grid-area: 1 / 1;
   }
 
-  .load-block-arrow::before {
-    content: "\2193";
+  .load-brace::before {
+    content: none;
+  }
+
+  .load-group-blocks {
+    grid-area: 2 / 1;
+    position: relative;
+    padding-right: 1.1rem;
+  }
+
+  .load-group-blocks::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    right: 0;
+    width: 0.6rem;
+    border: 2px solid var(--color-ink-soft);
+    border-left: 0;
+    border-radius: 0 var(--rounded-sm) var(--rounded-sm) 0;
   }
 }
 
