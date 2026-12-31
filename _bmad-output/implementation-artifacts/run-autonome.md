@@ -231,3 +231,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 19:12 · U9 · review · passe 1 (Opus) : aucun Important (« Générer » avait déjà son tableau), 5 low corrigés ; 245 vérifications E2E, 0 échec ; fusion dès CI verte · caa6ddef
 - 2026-12-31 19:13 · U9 · capitalisation · Proposé pour REVIEW.md : clic qui change des réglages avant sa requête, tester le refus 409, réglages et résultats reviennent · -
 - 2026-12-31 19:23 · U7 · CI · verte · c7cb9ec2
+- 2026-12-31 19:23 · U7 · fusion · PR #413 MERGED · 646978d0
