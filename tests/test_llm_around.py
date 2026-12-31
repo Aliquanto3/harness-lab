@@ -64,6 +64,8 @@ const text = (path, values = {}) => {
   return raw.replace(/\\{(\\w+)\\}/g, (all, k) => values[k] ?? all);
 };
 const t = (key) => key;
+const measured = () => false; // footprint-table.js, tested by test_footprint_table.py
+const footprintLines = () => [];
 const section = () => ({});
 const decimals = () => new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
 const READING_KEY = "reading";
@@ -374,7 +376,7 @@ const LANES = ["a", "b"];
 const compareLane = (id) => /\\.(a|b)$/.exec(id || "")?.[1] ?? null;
 const samplingFr = (trace) => `T ${trace.temperature}`;
 const samplingToSend = () => ({});
-const impactLine = () => ({ line: "", note: "" });
+const drawImpact = () => {};
 const refusalText = (answer) => answer.body.detail;
 const markBlocked = () => {};
 const busyReason = () => null;

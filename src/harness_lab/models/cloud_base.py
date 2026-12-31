@@ -33,7 +33,7 @@ from pydantic import SecretStr
 from harness_lab.cloud import usd_price_fr
 from harness_lab.config import DEFAULT_EUR_PER_USD, CloudModel, CloudPricing, estimate_tokens
 from harness_lab.greenops import Impact, cloud_impacts
-from harness_lab.messages import KeyedError, Lazy, Message, render
+from harness_lab.messages import KeyedError, Lazy, Message, missing_extra, render
 from harness_lab.models.engine import CancelToken, EngineSnapshot
 from harness_lab.net.factory import create_client
 from harness_lab.net.guard import find_blocked
@@ -519,6 +519,20 @@ def _cached_tokens(usage: dict[str, Any]) -> tuple[int, int]:
 # included: neither « Vider la conversation » nor « Réinitialiser » resets them, only a
 # relaunch. Never written to disk.
 _spend_lock = threading.Lock()
+# U5: the footprint is summed apart for each hosting (`network`: EcoLogits, `local`: CodeCarbon),
+# whose scopes differ. `calls`: every call, `measured` those with an energy and emissions,
+# `water_measured` those with a water figure; `why`, the reason of the last one without.
+_HOSTINGS = ("network", "local")
+_FOOTPRINT_RANGES = ("energy_wh", "gco2e", "water_l")
+_EMPTY_FOOTPRINT: dict[str, Any] = {
+    "calls": 0,
+    "measured": 0,
+    "water_measured": 0,
+    "duration_ms": 0,
+    "timed": 0,
+    "why": None,
+    **{f"{name}_{bound}": 0.0 for name in _FOOTPRINT_RANGES for bound in ("min", "max")},
+}
 _EMPTY: dict[str, Any] = {
     "in": 0.0,
     "out": 0.0,
@@ -529,6 +543,7 @@ _EMPTY: dict[str, Any] = {
     "g_min": 0.0,
     "g_max": 0.0,
     "impact_calls": 0,
+    "footprint": {hosting: dict(_EMPTY_FOOTPRINT) for hosting in _HOSTINGS},
     # Story 9 (CAP-7, bar-flyout « Bilan de la séance »): the session's economies, summed as
     # they are computed per call (cache) or per compression pass, never re-derived from the
     # journal (O(1) per event, not a walk of a structure that grows with the session).
@@ -592,6 +607,44 @@ def _add_cells(reg: dict[str, Any], cells: dict[str, Any] | None, priced: bool) 
         reg["local_read_calls"] += 1
 
 
+def _add_footprint(part: dict[str, Any], impact: Impact | None, duration_ms: int | None) -> None:
+    """U5: one call into its hosting's part; a call with no measure is counted, never as 0."""
+    part["calls"] += 1
+    if duration_ms is not None:
+        part["duration_ms"] += duration_ms
+        part["timed"] += 1
+    if impact is None or not impact.measured:
+        part["why"] = impact.note_text if impact is not None else None
+        return
+    part["measured"] += 1
+    names = ["energy_wh", "gco2e"]
+    if impact.water_l_min is not None:
+        part["water_measured"] += 1
+        names.append("water_l")
+    for name in names:
+        for bound in ("min", "max"):
+            part[f"{name}_{bound}"] += getattr(impact, f"{name}_{bound}")
+
+
+def _footprint_payload(part: dict[str, Any], lang: str) -> dict[str, Any]:
+    """A hosting's part as `FootprintPart` carries it: `None` where no call was measured."""
+
+    def ranged(name: str, count: int) -> dict[str, float | None]:
+        return {f"{name}_{b}": part[f"{name}_{b}"] if count else None for b in ("min", "max")}
+
+    return {
+        "calls": part["calls"],
+        "measured": part["measured"],
+        "water_measured": part["water_measured"],
+        "duration_ms": part["duration_ms"] if part["timed"] else None,
+        **ranged("energy_wh", part["measured"]),
+        **ranged("gco2e", part["measured"]),
+        **ranged("water_l", part["water_measured"]),
+        "unmeasured_text": render(part["why"], lang) if part["why"] else None,
+        "unmeasured_install": missing_extra(part["why"]),
+    }
+
+
 def _accumulate(
     reg: dict[str, Any],
     cost: CallCost | None,
@@ -602,7 +655,11 @@ def _accumulate(
     cache: dict[str, Any] | None,
     ring: dict[str, float] | None,
     price_unknown: bool = False,
+    hosting: str | None = None,
+    duration_ms: int | None = None,
 ) -> None:
+    if hosting is not None:
+        _add_footprint(reg["footprint"][hosting], impact, duration_ms)
     if price_unknown:
         reg["unknown_price_calls"] += 1
     if cost is not None:
@@ -662,7 +719,7 @@ def _cache_part(reg: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _spend_payload(eur_per_usd: float) -> dict[str, Any]:
+def _spend_payload(eur_per_usd: float, lang: str = "fr") -> dict[str, Any]:
     total = _spend["in"] + _spend["out"]
     return {
         **_cache_part(_spend),
@@ -680,6 +737,7 @@ def _spend_payload(eur_per_usd: float) -> dict[str, Any]:
         "gco2e_min": _spend["g_min"],
         "gco2e_max": _spend["g_max"],
         "impact_calls": _spend["impact_calls"],
+        "footprint": {h: _footprint_payload(_spend["footprint"][h], lang) for h in _HOSTINGS},
         "cache_saved_usd": _spend["cache_saved_usd"],
         "compression_saved_usd": _spend["compression_saved_usd"],
         "kv_time_saved_s": _spend["kv_time_saved_s"],
@@ -699,6 +757,9 @@ def record_spend(
     ring: dict[str, float] | None = None,
     in_conversation: bool = False,
     price_unknown: bool = False,
+    hosting: str | None = None,
+    duration_ms: int | None = None,
+    lang: str = "fr",
 ) -> dict[str, Any]:
     """Adds one call's cost (a cloud call with prices) and its footprint (GreenOps, when
     estimated; a local call has one and no cost) to the session's registry; returns the
@@ -710,7 +771,9 @@ def record_spend(
     V1.3 CAP-3: `cache` (the call's five `cache_*` fields of `model_call_ended`) and `ring`
     (its cost by post, `cost_ring`, a priced call only) join them too; `in_conversation` (a
     call of a turn) adds the call to « Cette conversation » as well as to the session. C3
-    (T5): `price_unknown`, a call of a catalog model with no price, counted apart."""
+    (T5): `price_unknown`, a call of a catalog model with no price, counted apart. U5:
+    `hosting` (`network` or `local`, a call that gave an output) and `duration_ms` count it in
+    the footprint of its hosting, measured or not (`impact.note_text` then says why, in `lang`)."""
     with _spend_lock:
         args = (
             cost,
@@ -721,19 +784,21 @@ def record_spend(
             cache,
             ring,
             price_unknown,
+            hosting,
+            duration_ms,
         )
         _accumulate(_spend, *args)
         if in_conversation:
             _accumulate(_spend_conv, *args)
-        payload = _spend_payload(eur_per_usd)
+        payload = _spend_payload(eur_per_usd, lang)
         if emit is not None:
             emit(payload)
         return payload
 
 
-def session_spend(eur_per_usd: float) -> dict[str, Any] | None:
+def session_spend(eur_per_usd: float, lang: str = "fr") -> dict[str, Any] | None:
     """The session's spend and footprint as `consumption_updated` carries them; `None`
-    before a paid call or a call with a footprint."""
+    before the first call that gave an output."""
     with _spend_lock:
         counted = (
             _spend["calls"]
@@ -741,8 +806,9 @@ def session_spend(eur_per_usd: float) -> dict[str, Any] | None:
             or _spend["kv_time_saved_s"]
             or _spend["cache_calls"]
             or _spend["unknown_price_calls"]
+            or any(part["calls"] for part in _spend["footprint"].values())
         )
-        return _spend_payload(eur_per_usd) if counted else None
+        return _spend_payload(eur_per_usd, lang) if counted else None
 
 
 def reset_conversation_spend(
@@ -775,10 +841,10 @@ def restore_conversation_spend(snapshot: dict[str, Any]) -> None:
         _spend_conv.update(copy.deepcopy(snapshot))
 
 
-def emit_spend(eur_per_usd: float, emit: Callable[[dict[str, Any]], Any]) -> None:
+def emit_spend(eur_per_usd: float, emit: Callable[[dict[str, Any]], Any], lang: str = "fr") -> None:
     """The current totals, emitted under the lock (same order as `record_spend`)."""
     with _spend_lock:
-        emit(_spend_payload(eur_per_usd))
+        emit(_spend_payload(eur_per_usd, lang))
 
 
 def session_cap_error(entry: CloudModel, max_session_usd: float | None) -> ProviderError | None:
@@ -1391,8 +1457,11 @@ def run_call(
         if isinstance(entry, CloudModel) and produced:
             out.impact = cloud_impacts(entry, out.output_tokens, payload["duration_ms"] / 1000)
             payload |= out.impact.fields(lang)
+        remote = isinstance(entry, CloudModel) and produced  # U5: counted in the footprint
+        if remote:
+            payload["hosting"] = "network"
         journal.emit("model_call_ended", payload, actor="model")
-        impact = out.impact if out.impact is not None and out.impact.estimated else None
+        impact = out.impact
         # Story 9 (CAP-7): the cache's net signed saving joins the session's running total,
         # only when its prices are declared (`cache_priced`): an unknown net is not a 0.
         priced = cache is not None and cache["cache_priced"]
@@ -1411,6 +1480,9 @@ def run_call(
                 ring=ring,
                 in_conversation=current().turn_id is not None,
                 price_unknown=price_unknown,
+                hosting="network" if remote else None,
+                duration_ms=payload["duration_ms"],
+                lang=lang,
             )
 
     try:

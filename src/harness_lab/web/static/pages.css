@@ -334,6 +334,9 @@
   gap: var(--spacing-3);
   box-sizing: border-box; /* story 17.1: its padding inside the width, or 19 px out at 360 px */
   width: min(460px, calc(100vw - 2 * var(--spacing-4)));
+  /* U5: the « Bilan », longer with its table, scrolls in itself: the workshops' pages do not. */
+  max-height: calc(100dvh - var(--spacing-hit-target-min) - 3 * var(--spacing-4));
+  overflow-y: auto;
   white-space: normal; /* story 1 (CAP-1): `.site-nav` keeps its links on one line, not this text */
   padding: var(--spacing-3);
   background: var(--color-surface-raised);
@@ -386,6 +389,56 @@
   font-size: var(--typography-body-sm-font-size);
   color: var(--color-ink-soft);
   overflow-wrap: anywhere;
+}
+
+/* U5: « 0,02 $ · 0,3 g CO₂e », never cut: the economy's chip gives way before it. */
+.bar-spend-total {
+  flex: none;
+}
+
+/* U5: the « coût et empreinte » table (footprint-table.js), on every page, and one call's lines. */
+.footprint-table {
+  width: 100%;
+  border-collapse: collapse;
+  font: var(--typography-body-font-weight) var(--typography-body-sm-font-size) /
+    var(--typography-body-sm-line-height) var(--typography-body-font-family);
+}
+
+.footprint-table th,
+.footprint-table td {
+  padding: var(--spacing-1);
+  border-bottom: 1px solid var(--color-line);
+  color: var(--color-ink);
+  font-weight: inherit;
+  text-align: right;
+  vertical-align: top;
+}
+
+.footprint-table th[scope="row"] {
+  text-align: left;
+  white-space: nowrap;
+}
+
+.footprint-table thead th {
+  font-weight: var(--typography-label-font-weight);
+}
+
+.footprint-table td.is-unmeasured {
+  color: var(--color-ink-soft);
+}
+
+.footprint-line {
+  display: block;
+}
+
+.bar-spend-footprint {
+  display: grid;
+  gap: var(--spacing-1);
+}
+
+.bar-spend-footprint[hidden],
+#bar-spend-missing[hidden] {
+  display: none;
 }
 
 .bar-flyout-empty {
@@ -671,6 +724,13 @@
 @media (width >= 640px) and (width < 880px) {
   .site-nav {
     gap: 2px;
+  }
+}
+
+/* U5: « (partiel) » stays in the button's name, its tooltip and the panel. */
+@media (width < 1200px) {
+  #bar-spend-partial {
+    display: none;
   }
 }
 

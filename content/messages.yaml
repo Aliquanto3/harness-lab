@@ -40,7 +40,12 @@ session:
     cost_paid: "Appels payants : {count}, pour {total} $ (entrée {input} $, sortie {output} $)."
     cost_free: "Appels à 0 $, offre gratuite (aucun prix déclaré) : {count}."
     cost_unknown: "Appels sans prix connu, non comptés : {count}."
-    cost_footprint: "Empreinte estimée : {energy} Wh et {grams} g de CO₂e, sur {count} appels."
+    cost_energy_wh_network: "Électricité estimée, modèles cloud : {value} Wh (appels mesurés : {count})."
+    cost_gco2e_network: "Carbone estimé, modèles cloud, fabrication des serveurs comprise : {value} g CO₂e (appels mesurés : {count})."
+    cost_water_l_network: "Eau estimée, modèles cloud, sans la fabrication des serveurs : {value} L (appels mesurés : {count})."
+    cost_energy_wh_local: "Électricité estimée, modèles locaux : {value} Wh (appels mesurés : {count})."
+    cost_gco2e_local: "Carbone estimé, modèles locaux, électricité seule : {value} g CO₂e (appels mesurés : {count})."
+    cost_unmeasured: "Appels sans mesure d'empreinte, hors de ces chiffres : {count}."
     footer: "Ce mémo ne contient ni vos questions, ni les réponses du modèle, ni clé, ni chemin de fichier."
   translation_invalid:
     message: "Un fichier traduit ({lang}) sous content/i18n/{lang}/ est invalide."

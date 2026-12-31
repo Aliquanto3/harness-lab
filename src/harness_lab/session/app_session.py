@@ -7749,7 +7749,9 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         if touched:
             journal = self._journal()
             emit_spend(
-                self.cfg.eur_per_usd, lambda spend: journal.emit("consumption_updated", spend)
+                self.cfg.eur_per_usd,
+                lambda spend: journal.emit("consumption_updated", spend),
+                self._language,
             )
 
     # ---------- V1.4 story 4 (CAP-5): compaction and sliding window ----------
@@ -10277,6 +10279,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                         lambda spend: journal.emit("consumption_updated", spend),
                         compression_saved_usd=saved_usd,
                         in_conversation=current().turn_id is not None,
+                        lang=self._language,
                     )
         if first and state.rag_excerpts:
             state = replace(state, rag_excerpts=tuple(excerpts), rag_compressed=tuple(was))
@@ -11415,6 +11418,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                 | kv_fields
                 | cache_cells
                 | impact.fields(self._language)
+                | ({} if reason == "error" and first_at is None else {"hosting": "local"})
                 # S13: a footprint missing for want of CodeCarbon offers « Installer ».
                 | ({} if impact.estimated else {"impact_install": missing_extra(impact.note_text)}),
                 actor="model",
@@ -11427,7 +11431,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                 kv_time_saved_s = kv_fields["kv_cache_tokens"] / rate
             # V1.3 CAP-3: its cache cells join the bilan (not a call refused before any output).
             counted = None if reason == "error" and first_at is None else cache_cells
-            self._count_impact(impact, kv_time_saved_s, counted)
+            self._count_impact(impact, kv_time_saved_s, counted, _ms(ended - started))
             # Story 7 (CAP-7): this call's own tokens, for the sub-agent's dedicated line
             # (within a turn only, like `_count_impact`: the labs have none).
             if current().turn_id is not None:
@@ -11676,10 +11680,20 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         """GreenOps: `turn_ended`'s footprint fields, the sums of the turn's estimated
         footprints (min and max, sub-agent included); none when no call of the turn had one.
         Story 7: also used on a slice of `_turn_impacts` for the sub-agent's own line."""
-        impacts = [i for i in (self._turn_impacts if impacts is None else impacts) if i.estimated]
+        everything = self._turn_impacts if impacts is None else impacts
+        impacts = [i for i in everything if i.estimated]
+        missing = len(everything) - sum(i.measured for i in everything)
+        # U5: said beside the sums, which leave these calls out (never counted as 0).
+        left_out = {"unmeasured_calls": missing} if missing else {}
         if not impacts:
-            return {}
-        return {
+            return left_out
+        water = [i for i in impacts if i.water_l_min is not None]
+        if water:
+            left_out |= {
+                "water_l_min": sum(i.water_l_min for i in water),
+                "water_l_max": sum(i.water_l_max for i in water),
+            }
+        return left_out | {
             "energy_wh_min": sum(i.energy_wh_min for i in impacts),
             "energy_wh_max": sum(i.energy_wh_max for i in impacts),
             "gco2e_min": sum(i.gco2e_min for i in impacts),
@@ -11691,32 +11705,38 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         impact: Impact,
         kv_time_saved_s: float | None = None,
         cache: dict[str, Any] | None = None,
+        duration_ms: int | None = None,
     ) -> None:
         """GreenOps: a local call's estimated footprint joins the session's registry (then
         `consumption_updated`) and, within a turn, the turn's sums; a local call costs
         nothing. Story 9 (CAP-7): `kv_time_saved_s` (the call's own KV-cache reuse, when the
-        engine said one) joins the running total too, even without an estimated footprint."""
+        engine said one) joins the running total too, even without an estimated footprint. U5:
+        a call that gave an output (`cache`) is counted even unmeasured, with its duration."""
         estimated = impact.estimated
         if not estimated and kv_time_saved_s is None and cache is None:
             return
-        if estimated and current().turn_id is not None:  # the « LLM nu » screen has no turn
+        # The « LLM nu » screen has no turn.
+        if (estimated or cache is not None) and current().turn_id is not None:
             self._turn_impacts.append(impact)
         journal = self._journal()
         record_spend(
             None,
             self.cfg.eur_per_usd,
             lambda spend: journal.emit("consumption_updated", spend),
-            impact=impact if estimated else None,
+            impact=impact,
             kv_time_saved_s=kv_time_saved_s,
             cache=cache,
             in_conversation=current().turn_id is not None,
+            hosting=None if cache is None else "local",
+            duration_ms=duration_ms,
+            lang=self._language,
         )
 
     def consumption(self) -> dict[str, Any] | None:
         """FinOps, `/api/state`: the session's API spend (and GreenOps footprint) as the last
         `consumption_updated` says it, for a reloaded page; `None` before the first paid call
         or call with a footprint."""
-        return session_spend(self.cfg.eur_per_usd)
+        return session_spend(self.cfg.eur_per_usd, self._language)
 
     def _call_model_chat(
         self,
@@ -11760,7 +11780,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                 self._turn_costs.append(error.cost)
                 if scope.turn_id is not None:  # Q14: a billed call is a call made
                     self._turn_summary["model_calls"] += 1
-            if error.impact is not None and error.impact.estimated:  # GreenOps, likewise
+            if error.impact is not None:  # GreenOps, likewise
                 self._turn_impacts.append(error.impact)
             effect_text = Message("delegation.error.effect" if in_sub else "session.turn.over")
             effect_text = error_effect or effect_text
@@ -11768,7 +11788,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             return _ModelOutput("error", message_text=error.message_text)
         if call.cost is not None:
             self._turn_costs.append(call.cost)
-        if call.impact is not None and call.impact.estimated:  # GreenOps
+        if call.impact is not None:  # GreenOps, measured or not (U5)
             self._turn_impacts.append(call.impact)
         prompt_tokens = int((call.usage or {}).get("prompt_tokens") or 0)
         # Story 7 (CAP-7): this call's own tokens, for the sub-agent's dedicated line.
@@ -13240,8 +13260,8 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                 if call:
                     for key in (
                         "cost_in_usd", "cost_out_usd", "cost_source", "energy_wh_min",
-                        "energy_wh_max", "gco2e_min", "gco2e_max", "impact_method",
-                        "impact_note_text",
+                        "energy_wh_max", "gco2e_min", "gco2e_max", "water_l_min",
+                        "water_l_max", "impact_method", "impact_note_text", "hosting",
                     ):  # fmt: skip
                         if call.get(key) is not None:
                             ended[key] = call[key]
@@ -14959,6 +14979,17 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             CallCost(answer.cost_usd, 0.0, "api"),
             self.cfg.eur_per_usd,
             lambda spend: journal.emit("consumption_updated", spend),
+            # U5: a paid call EcoLogits knows nothing of: counted as not measured, never as 0.
+            impact=Impact(
+                greenops.ECOLOGITS,
+                Message(
+                    "greenops.cloud.not_matched",
+                    model=answer.model_returned or rag_decision.ALLOWED_HOSTS[0],
+                ),
+            ),
+            hosting="network",
+            duration_ms=answer.latency_ms,
+            lang=self._language,
         )
 
     def _rag_lab_compressor(self) -> tuple[Compressor | None, Message | str | None]:

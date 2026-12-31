@@ -4,7 +4,7 @@
 
 // Languages (2/5): every text of the page comes from `content/ui.yaml` through `t()`, in the
 // session's language; the formats of numbers, amounts and dates follow it.
-import { dateTimeFormat, joinList, numberFormat as intlNumber, rangeText, ready as textsReady, section, t } from "./i18n.js";
+import { dateTimeFormat, joinList, numberFormat as intlNumber, ready as textsReady, section, t } from "./i18n.js";
 // Story 2 (2026-09-30): « Affichage ▾ » and the language picker, shared by the five pages.
 import {
   languageChanging,
@@ -18,6 +18,7 @@ import { icon as picto, iconEl as pictoEl, prependIcon as prependPicto } from ".
 import { createStage } from "./stage.js";
 import { trifectaView } from "./trifecta.js"; // E1
 import { feedBar } from "./bar.js";
+import { carbonText, energyText, footprintLines, measured } from "./footprint-table.js"; // U5
 import { announceFloating, closeWhenOtherOpens, focusablesIn } from "./floating.js"; // D3 (K-08, K-09)
 import { bindSummary, detailItemId, onDetailChange, openDetail, refreshDetail } from "./detail-drawer.js"; // S16, S17
 import { askPrediction, forgetAnswers, forgetPredictions, loadQuiz, openQuiz, predictionFor, questionsOf, recapNode } from "./quiz.js"; // H3 (I-04, I-05)
@@ -813,7 +814,7 @@ function applyEnvelope(envelope) {
         // FinOps: the turn's cost as the session summed it, when it cost something.
         turn.cost = p.cost_in_usd != null ? p : null;
         // GreenOps: its footprint likewise, when one of its calls had one.
-        turn.footprint = p.energy_wh_min != null ? p : null;
+        turn.footprint = p.energy_wh_min != null || p.unmeasured_calls ? p : null;
         // Q14: what it called and read; absent from a log that predates it (« non mesuré »).
         turn.summary = p.summary ?? null;
         announce(turn, p.duration_ms);
@@ -2750,7 +2751,19 @@ function costText(cost, label = t("main.cost.call_label")) {
 // GreenOps: « Empreinte estimée : 0,11 Wh · 0,046 g CO₂e » (a call), « empreinte estimée … » (a
 // turn's head), a range when EcoLogits gives one; from the footprint fields.
 function footprintText(p, label = t("main.footprint.call_label")) {
-  return `${label}${rangeText(p.energy_wh_min, p.energy_wh_max, "Wh")} · ${rangeText(p.gco2e_min, p.gco2e_max, "g CO₂e")}`;
+  return `${label}${energyText(p.energy_wh_min, p.energy_wh_max)} · ${carbonText(p.gco2e_min, p.gco2e_max)}`;
+}
+
+// U5: a turn's electricity and carbon in its head, apart, « (partiel) » when some of its calls
+// have no measure; « non mesuré » when none has one.
+function turnFootprint(p, kind) {
+  if (!p) return null;
+  const known = measured(p);
+  if (!known && kind === "energy") return null; // said once, beside the carbon's pictogram
+  const [low, high] = kind === "energy" ? [p.energy_wh_min, p.energy_wh_max] : [p.gco2e_min, p.gco2e_max];
+  let value = known ? (kind === "energy" ? energyText : carbonText)(low, high) : t("common.footprint.not_measured");
+  if (known && p.unmeasured_calls) value = t("common.footprint.partial", { value });
+  return t(`main.footprint.turn_${kind}`, { value });
 }
 
 // GreenOps: a call's footprint line, the method and its limits (or why there is none, the
@@ -2758,8 +2771,9 @@ function footprintText(p, label = t("main.footprint.call_label")) {
 // nothing of it.
 function footprintNode(ended) {
   if (ended?.energy_wh_min == null && !ended?.impact_note_text) return null;
-  const known = ended.energy_wh_min != null;
-  const node = el("div", `token-counter footprint${known ? " number" : " is-unavailable"}`, known ? footprintText(ended) : t("main.footprint.unavailable"));
+  const known = measured(ended);
+  const node = el("div", `token-counter footprint${known ? " number" : " is-unavailable"}`, t(known ? "main.footprint.call_label" : "main.footprint.unavailable"));
+  if (known) node.append(...footprintLines(ended)); // U5: the carbon on its own line
   if (ended.impact_note_text) node.title = ended.impact_note_text;
   if (ended.impact_install !== "greenops") return node;
   const wrap = el("div", "footprint-install");
@@ -2817,7 +2831,7 @@ function subCostNode(done) {
   const parts = [];
   if (tokens) parts.push(t("main.orch.sub.cost_tokens", { tokens: fmt(tokens) }));
   if (done.cost_in_usd != null) parts.push(`${guess}${usd(done.cost_in_usd + done.cost_out_usd)}`);
-  if (done.energy_wh_min != null) parts.push(rangeText(done.energy_wh_min, done.energy_wh_max, "Wh"));
+  if (measured(done)) parts.push(energyText(done.energy_wh_min, done.energy_wh_max), carbonText(done.gco2e_min, done.gco2e_max));
   if (!parts.length) return null;
   const node = el("details", "token-counter number disclosure-row");
   const kv = el("dl", "kv");
@@ -2830,11 +2844,10 @@ function subCostNode(done) {
       el("dd", "", side(done.output_tokens, done.cost_out_usd))
     );
   }
-  if (done.energy_wh_min != null) {
-    kv.append(
-      el("dt", "", t("main.orch.sub.cost_footprint")),
-      el("dd", "", `${rangeText(done.energy_wh_min, done.energy_wh_max, "Wh")} · ${rangeText(done.gco2e_min, done.gco2e_max, "g CO₂e")}`)
-    );
+  if (measured(done)) {
+    const figures = el("dd", "", "");
+    figures.append(...footprintLines(done));
+    kv.append(el("dt", "", t("main.orch.sub.cost_footprint")), figures);
   }
   node.append(el("summary", "", t("main.orch.sub.cost_line", { detail: parts.join(" · ") })), kv);
   return node;
@@ -7257,17 +7270,18 @@ function fillGroup(node, open, rowNodes) {
 }
 
 function headParts(node, parts) {
-  // The head's spans, created once: [className, text] each, `null` text hides the span.
+  // The head's spans, created once: [className, text, pictogram?] each, `null` text hides it.
   node.parts ||= parts.map(([className]) => {
     const span = el("span", className);
     node.head.appendChild(span);
     return span;
   });
-  parts.forEach(([className, text], i) => {
+  parts.forEach(([className, text, symbol], i) => {
     const span = node.parts[i];
     if (span.className !== className) span.className = className;
     span.hidden = text === null;
     setText(span, text ?? "");
+    if (symbol && !span.querySelector("svg")) prependPicto(span, symbol); // `setText` dropped it
   });
 }
 
@@ -7471,13 +7485,14 @@ function renderSteps() {
       duration === null ? null : seconds(duration),
       t("main.orch.sub.calls", { calls: plural(calls, "call") }),
       turn.cost ? costText(turn.cost, t("main.cost.turn_label")) : null,
-      turn.footprint ? footprintText(turn.footprint, t("main.footprint.turn_label")) : null,
     ];
     headParts(node, [
       ["turn-group-title", t("main.turn.name", { n: String(i + 1) })],
       [`turn-group-status ${statusClass}`, statusLabel],
       ["turn-group-replay", turn.replayOf ? t("main.chat.replay_badge") : null],
       ["turn-group-figures", figures.filter(Boolean).join(" · ")],
+      ["turn-group-footprint is-energy", turnFootprint(turn.footprint, "energy"), "bolt"],
+      ["turn-group-footprint is-carbon", turnFootprint(turn.footprint, "carbon"), "leaf"],
       ["turn-group-message", quote(turn.message)],
     ]);
     node.head.title = turn.message;
