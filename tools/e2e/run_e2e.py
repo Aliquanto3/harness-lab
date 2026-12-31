@@ -17592,6 +17592,18 @@ def _llm_screen(r: Run) -> None:
         "témoin absent : « Découper » grisé avec sa raison, les colonnes de l'exemple seulement",
         status,
     )
+    # U14: the two examples are written by hand, shown without any model on this PC.
+    page.wait_for_selector("#transfo-stage:not([hidden])")
+    wrong = _u14_examples(r, "fr")
+    wrong += _lab_overflow_390(page) + _u14_examples(r, "fr")
+    _lab_leave_390(page)
+    page.locator("#transfo-walk button").nth(0).click()
+    r.check(
+        not wrong,
+        "TRANSFORMATION sans témoin : les exemples des pas 1 et 2 affichés, à 390 px aussi",
+        str(wrong[:4]),
+    )
+
     event = _api_tokenize(r, "Bonjour tout le monde")
     r.check(
         event["payload"]["exact"] is False
@@ -20088,6 +20100,60 @@ _FILM_STATE_JS = """() => {
 }"""
 
 
+def _transfo_examples(r: Run) -> None:
+    """U14: the two examples (the last word alone, the same words in another order), in the three
+    languages, both themes, at 1366 × 768, 1600 × 900 and 390 px, projection included."""
+    page = r.page
+    problems = []
+    stage_height = "document.getElementById('stage-transfo').offsetHeight"
+    for lang in ("fr", "en", "de"):
+        page.set_viewport_size({"width": 1366, "height": 768})
+        r.goto_app()
+        _switch_language(r, lang)
+        page.goto(f"{r.stack.app_url}/llm")
+        page.wait_for_selector("#transfo-stage:not([hidden])")
+        page.locator("#transfo-countries button").nth(2).click()  # the longest sentence
+        for width, height in ((1600, 900), (1366, 768), (390, 844)):
+            page.set_viewport_size({"width": width, "height": height})
+            for projection in (False, True) if width == 390 else (False,):
+                page.evaluate(
+                    "p => document.documentElement.classList.toggle('projection', p)", projection
+                )
+                problems += _u14_examples(r, lang)
+                for number in (1, 2):
+                    page.locator("#transfo-walk button").nth(number - 1).click()
+                    over = page.evaluate(
+                        "(() => { const s = document.getElementById('stage-transfo');"
+                        " return [s.scrollWidth - s.clientWidth,"
+                        " Math.round(s.getBoundingClientRect().right - innerWidth)]; })()"
+                    )
+                    tall = page.evaluate(stage_height)
+                    if max(over) > 0:
+                        problems.append(f"{lang} {width} {projection} pas {number} déborde {over}")
+                    if width > 390 and tall > height:
+                        problems.append(f"{lang} {width} pas {number} : {tall} px")
+                    if not projection:
+                        r.shot_element(f"u14-{lang}-{width}-pas{number}", "#stage-transfo")
+            page.evaluate("document.documentElement.classList.remove('projection')")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    r.goto_app()
+    _switch_language(r, "fr")
+    _film_open(r)
+    for theme in ("light", "dark"):
+        _pick_theme(page, theme)
+        for number in (1, 2):
+            page.locator("#transfo-walk button").nth(number - 1).click()
+            problems += [f"{theme} {number} {x}" for x in _contrast_sweep(r, ["#stage-transfo"])]
+            r.shot_element(f"u14-{theme}-pas{number}", "#stage-transfo")
+    _pick_theme(page, "system")
+    r.check(
+        not problems,
+        "les deux exemples des pas 1 et 2, en fr, en et de : affichés en entier, contrastes AA,"
+        " pas entiers à 1366 × 768 et 1600 × 900, rien ne déborde à 390 px (projection comprise)",
+        str(problems[:8]),
+    )
+
+
 def s_llm_transfo_film(r: Run) -> None:
     """S10: the last step of the TRANSFORMATION, the film, on the recorded measures, then on three
     layers without `key_layers` (a word outside the bars in front), then on the learner's text
@@ -20110,6 +20176,7 @@ def s_llm_transfo_film(r: Run) -> None:
         _film_my_text(r)
         _film_larger_models(r)  # S24
         _film_looks(r, asked)
+        _transfo_examples(r)  # U14
     finally:
         page.remove_listener("pageerror", on_error)
         page.remove_listener("request", on_request)
@@ -20118,6 +20185,20 @@ def s_llm_transfo_film(r: Run) -> None:
         page.set_viewport_size({"width": 1600, "height": 1000})
         r.goto_app()
     r.check(not errors, "le film : aucune erreur JavaScript", str(errors)[:300])
+
+
+def _u14_examples(r: Run, lang: str) -> list[str]:
+    """U14: what is wrong with the two examples written by hand, in steps 1 and 2, in `lang`."""
+    page = r.page
+    steps = _content(lang, "llm_lab.yaml")["stages"]["transfo"]["steps"]
+    wrong = []
+    for number, step, key in ((1, "sheets", "alone_text"), (2, "look", "order_text")):
+        page.locator("#transfo-walk button").nth(number - 1).click()
+        shown = page.locator("#transfo-view .llm-transfo-example")
+        got = [" ".join(_plain(x).split()) for x in shown.all_inner_texts()]
+        if got != [" ".join(_plain(steps[step][key]).split())] or not shown.first.is_visible():
+            wrong.append(f"{lang} pas {number} : {got}")
+    return wrong
 
 
 def _film_open(r: Run) -> None:

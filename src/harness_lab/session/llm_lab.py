@@ -412,6 +412,7 @@ class TransfoSheets(StageStep):
     """S9, step 1: each token has a vector, and close words have vectors that look alike."""
 
     name_text: str
+    alone_text: str  # U14: why the last word is not enough, an example by hand
     choose_text: str
     question_text: str
     scale_text: str
@@ -424,6 +425,7 @@ class TransfoLook(StageStep):
     """Step 2, attention: the last token's vector takes from the words before it."""
 
     name_text: str
+    order_text: str  # U14: the same words in another order
     added_text: str
     addition_text: str
     before_text: str

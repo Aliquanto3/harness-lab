@@ -863,6 +863,12 @@ s.llm-transfo-token {
   margin: 0;
 }
 
+/* U14: an example written by hand, set apart from what the step measured. */
+.llm-transfo-view .llm-transfo-example {
+  padding-left: var(--spacing-3);
+  border-left: 3px solid var(--color-line);
+}
+
 .llm-transfo-columns {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
