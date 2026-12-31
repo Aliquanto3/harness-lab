@@ -7,7 +7,7 @@ development_status:
   u3-scenario-suivant: done
   u4-choix-du-modele: done
   u5-depense-et-empreinte: review
-  u6-tout-installer: review
+  u6-tout-installer: done
   u7-onglet-evaluation: review
   u8-llm-transformation: done
   u9-llm-sortie-generation: review
