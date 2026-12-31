@@ -16,7 +16,7 @@ status: 'review'
 | Menu | les modèles locaux inutilisables n'y sont plus. Restent : un modèle cloud sans clé (« Ajouter la clé ») ou indisponible, avec sa raison. Une ligne qui le devient sous le pointeur reste jusqu'à ce que le pointeur sorte (T5) |
 | Actif devenu incompatible | absent du menu, toujours nommé dans la barre : son nom vient de la session, pas de la liste |
 | Menu vide | une phrase et « Gérer les modèles », qui prend le focus ; ni filtre ni liste |
-| `search_more` | page Modèles, onglet LLM, sous les modèles locaux : en cours, trouvé, rien trouvé, refus, liste illisible. Route inchangée, un seul appelant |
+| `search_more` | page Modèles, onglet LLM, à côté du titre des modèles locaux (les cartes ne descendent pas) : en cours, trouvé, rien trouvé, refus, liste illisible. Route inchangée, un seul appelant |
 | CSS | les minimums successifs de l'indicateur et du bouton (stories 11 à T12) sont retirés pour un seul jeu de règles |
 
 ## Reports

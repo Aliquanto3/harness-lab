@@ -204,7 +204,15 @@
     <p id="models-view-error" class="models-error" role="alert" hidden></p>
 
     <section class="models-zone" aria-labelledby="candidates-title">
-      <h2 id="candidates-title" data-i18n="diagnostic.candidates_title" data-icon="laptop">Modèles locaux détectés</h2>
+      <div class="zone-head">
+        <h2 id="candidates-title" data-i18n="diagnostic.candidates_title" data-icon="laptop">Modèles locaux détectés</h2>
+        <!-- U4: the Hugging Face cache and LM Studio's folders, never read at launch. -->
+        <div class="search-more">
+          <button type="button" id="search-more" class="button-secondary" aria-describedby="search-more-help" data-i18n="diagnostic.search_more.button">Chercher d'autres modèles sur ce PC</button>
+          <p id="search-more-help" data-i18n="diagnostic.search_more.help">Dans le cache Hugging Face et les dossiers de LM Studio, qui ne sont pas lus au lancement.</p>
+          <p id="search-more-status" role="status"></p>
+        </div>
+      </div>
       <!-- Story 3 of 2026-09-30: until the `model` check, the search and its probes, never
            « Aucun candidat trouvé. » -->
       <p id="models-summary" class="models-summary" hidden></p>
@@ -214,13 +222,6 @@
         <progress id="candidates-progress" class="search-bar" max="1" value="0" aria-labelledby="candidates-progress-text" hidden></progress>
       </div>
       <div id="candidates" class="model-groups"><p class="models-zone-note loading-note" data-i18n="diagnostic.loading">Diagnostic en cours…</p></div>
-      <!-- U4: the Hugging Face cache and LM Studio's folders, never read at launch. -->
-      <div class="local-more">
-      <div class="search-more">
-        <button type="button" id="search-more" class="button-secondary" aria-describedby="search-more-help" data-i18n="diagnostic.search_more.button">Chercher d'autres modèles sur ce PC</button>
-        <p id="search-more-help" data-i18n="diagnostic.search_more.help">Dans le cache Hugging Face et les dossiers de LM Studio, qui ne sont pas lus au lancement.</p>
-        <p id="search-more-status" role="status"></p>
-      </div>
       <details id="select-model" open>
         <summary data-i18n="models.view.add_file">Ajouter un fichier…</summary>
         <p id="model-path-label" data-i18n="diagnostic.path_label">Ou indiquez le chemin d'un fichier GGUF :</p>
@@ -229,7 +230,6 @@
           <button id="submit-path" type="button" class="button-primary" data-i18n="diagnostic.path_button">Choisir ce fichier</button>
         </div>
       </details>
-      </div>
       <p id="select-model-status" role="status"></p>
     </section>
 

@@ -350,8 +350,8 @@ sur la page Modèles. Pour ce test de présence, seuls le dossier des modèles, 
 explicites (dont le modèle enregistré dans `settings.json`) et Ollama (un appel à son serveur
 local et son dossier `~/.ollama/models`) sont lus. Le cache Hugging Face et LM Studio ne sont
 pas parcourus au démarrage : cela évite qu'une installation chargée de modèles fige le premier
-lancement. Pour les ajouter, cliquez sur « Chercher d'autres modèles sur ce PC », sous les modèles
-locaux de la page Modèles : la recherche liste les fichiers trouvés sans les
+lancement. Pour les ajouter, cliquez sur « Chercher d'autres modèles sur ce PC », à côté du titre
+« Modèles locaux détectés » de la page Modèles : la recherche liste les fichiers trouvés sans les
 tester, et le fichier que vous choisissez est testé à ce moment-là. Si aucun modèle n'est
 trouvé, la page Modèles propose de saisir le chemin d'un fichier `.gguf` à la main
 (partage, clé USB, cache Hugging Face, LM Studio). Avec plusieurs modèles utilisables,
