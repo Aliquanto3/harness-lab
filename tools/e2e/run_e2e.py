@@ -32173,8 +32173,8 @@ def s_barre_du_bas(r: Run) -> None:
     """Lot C (C2): at 1280 x 720 and 1440 x 900, in fr and de, normal and projection mode, the
     bottom bar holds on one line, with the scenario's and the model's names readable (U4: one
     button for the model, « Réseau » in words) and « Évaluer l'agent » whole. At 1152 and
-    1024 px it takes two lines
-    at most, nothing cut or overlapping. The keyboard contract (arrows, Home, End) holds."""
+    1024 px it takes two lines at most, nothing cut or overlapping. The keyboard contract
+    (arrows, Home, End) holds."""
     page = r.page
     options = page.eval_on_selector_all(
         "#scenario-picker option", "os => os.map(o => [o.value, o.textContent.trim()])"

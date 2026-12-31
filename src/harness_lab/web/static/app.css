@@ -4489,6 +4489,19 @@ p.brick-pending {
   font-weight: 600;
 }
 
+/* Under 840 px the button is tighter, its text at 12 px in projection mode too, so that the bar
+   holds in the window from 768 px. */
+@media (width < 840px) {
+  :is(:root, :root.projection) .model-picker {
+    --typography-label-font-size: 12px;
+    padding: 0 var(--spacing-1);
+  }
+
+  .model-picker.is-network {
+    min-width: 182px;
+  }
+}
+
 /* Under 768 px the bar is wider than the window whatever it does: the name gives way, not to
    widen it more; « Réseau » and « ▾ » stay. */
 @media (width < 768px) {
