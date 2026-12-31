@@ -95,3 +95,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 13:27 · U12 · PR · #405 ouverte · 55ea77db
 - 2026-12-31 13:27 · U12 · second-avis · lancé (Haiku) · 55ea77db
 - 2026-12-31 13:27 · U12 · décision · deux boutons voisins « Reconnecter » et « Se reconnecter » : à réunir en un seul pendant la revue · -
+- 2026-12-31 13:32 · U11 · CI · verte avant revue · 9ebdc73a
