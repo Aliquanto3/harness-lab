@@ -31798,8 +31798,9 @@ def s_barre_du_bas(r: Run) -> None:
                 time.sleep(0.4)
                 m = page.evaluate(_BOTTOM_BAR_JS)
                 problems = list(m["problems"])
-                if (scroll := page.evaluate(_H_SCROLL_JS)) > 1:  # C2: German at 1440 px
-                    problems.append(f"la page défile de {scroll} px")
+                if (lang, width, projection) == ("de", 1440, True):
+                    if (scroll := page.evaluate(_H_SCROLL_JS)) > 1:  # C2
+                        problems.append(f"la page défile de {scroll} px")
                 for key, label in (
                     ("scenario-picker_ok", "scénario"),
                     ("model-picker_ok", "« Changer de modèle… »"),

@@ -6922,26 +6922,31 @@ body > .site-nav {
   }
 }
 
-/* C2: under 1000 px in German, the shared bar at the head pushed the page sideways
-   (« Affichage ▾ » out by 18 px at 840): its links and buttons tighten. */
+/* C2: from 840 to 999 px the shared bar at the head pushed the page sideways once « Dépense »
+   shows (« Affichage ▾ » out by 11 px at 840, more in German): it tightens, and in German its
+   links take the label's size. */
 @media (width >= 840px) and (width < 1000px) {
-  :root:lang(de) .site-nav {
+  .site-nav {
     gap: 2px;
     padding: 0 var(--spacing-1);
   }
 
-  :root:lang(de) .site-nav > a {
+  .site-nav > a {
     padding: 0;
   }
 
-  :root:lang(de) .site-nav > a.site-nav-brand {
+  .site-nav > a.site-nav-brand {
     margin-right: 0;
   }
 
-  :root:lang(de) .site-nav .bar-button,
-  :root:lang(de) .site-nav .display-menu-toggle {
+  .site-nav .bar-button,
+  .site-nav .display-menu-toggle {
     gap: var(--spacing-1);
     padding: 0 var(--spacing-1);
+  }
+
+  :root:lang(de) .site-nav > a:not(.site-nav-brand) {
+    font-size: var(--typography-label-font-size);
   }
 }
 
