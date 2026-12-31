@@ -20,7 +20,7 @@ Sur un réseau d'entreprise, tapez d'abord `$env:UV_SYSTEM_CERTS = "1"`. En cas 
 | 2 | Atelier Harnais | Scénario « LLM nu » (en bas à gauche), suivre sa consigne | Le modèle ne connaît pas l'heure |
 | 3 | Atelier Harnais | Allumer la brique Outils, reposer la même question | Appel de `get_datetime` visible pas à pas ; les quatre volets restent cohérents |
 | 4 | Atelier Harnais | Enchaîner 2 ou 3 scénarios du programme (mémoire, RAG, skills…) | Consignes claires, prompts proposés utiles |
-| 5 | Atelier LLM | « Dans le modèle » : « Découper en tokens », les six pas de la Transformation, film compris, puis « Générer » | On dit avec ses mots ce que font « regarder » et « calculer » |
+| 5 | Atelier LLM | « Dans le modèle » : « Découper en tokens », les cinq pas de la Transformation, expérience et film compris, puis « Générer » | On dit avec ses mots ce que font « L'attention » et « Calculer » |
 | 6 | Atelier RAG | Lire « 0 Découvrir », puis dans « 1 Construire » : télécharger les modèles demandés, appliquer un préréglage, poser une question | Étapes d'indexation et de requête compréhensibles ; coûts affichés |
 | 7 | Atelier MCP | « Se connecter » au glossaire, puis « Exécuter l'outil » | Les messages JSON-RPC se suivent |
 | 8 | Sécurité | « Piéger l'agent » (les trois scénarios), puis « Piéger le RAG » | On sait ce qu'il faut faire et ce qu'on a appris |
