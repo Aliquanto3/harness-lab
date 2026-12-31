@@ -2281,6 +2281,8 @@ diagnostic:
     retry: "Réessayer"
     report_title: "Bilan de l'installation"
     ended: "Installation terminée : le bilan est affiché."
+    report_waits: "L'installation est finie : ouvrez « Tout installer » pour lire le bilan."
+    missing_waits: "Il manque des composants ou des modèles : ouvrez « Tout installer »."
     load_failed: "L'état de l'installation n'a pas pu être lu."
     request_failed: "HarnessLab ne répond pas : vérifiez qu'il est lancé."
   other_models:

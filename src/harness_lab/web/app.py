@@ -2358,15 +2358,11 @@ def create_app(
     @app.get("/api/setup")
     def setup_state() -> dict[str, object]:
         """U6: what « Tout installer » would take, takes or took (`AppSession.setup_view`), and
-        `open`: whether its screen shows by itself. Read only, no network."""
+        `open`: whether its window shows by itself (something missing, no choice made yet).
+        Read only, no network."""
         view = app_session.setup_view()
-        report = view["report"]
-        opened = (
-            view["progress"] is not None
-            or (report is not None and not report["dismissed"])
-            or (view["missing"] and report is None and session.setup_waits())
-        )
-        return shown(view | {"open": opened})
+        idle = view["progress"] is None and view["report"] is None
+        return shown(view | {"open": idle and view["missing"] and session.setup_waits()})
 
     @app.post("/api/intentions/install_all")
     def install_all() -> dict[str, object]:

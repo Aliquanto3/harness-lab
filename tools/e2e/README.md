@@ -999,8 +999,8 @@ d'autres (story 21) :
   vérification, 0 token ; « Recompiler » puis « Rétablir » ; Effacement (`wiki_pages` mesuré,
   « effacé » après la recompilation) ; en puis de ; capture `89-atelier-rag-wiki.jpg`.
 - `setup_screen` (lot U, U6), premier de la liste, avant tout choix de modèle : « Tout installer » au
-  premier lancement, sans prendre le focus ; « Plus tard », bouton de la page, clavier et Échap ;
-  progression, page rechargée, bilan avec échecs, « Réessayer », « Arrêter » pendant un composant ;
+  premier lancement, dans la fenêtre commune (focus gardé dedans) ; « Plus tard », bouton de la page, clavier et Échap ;
+  progression, page rechargée (ligne à côté du bouton), bilan avec échecs, « Réessayer », « Arrêter » pendant un composant ;
   390 px, sombre, projection, en et de. `uv` et les téléchargements échouent, simulés : rien n'est
   installé. Les autres scénarios ferment cet écran par l'API au départ. Captures `u6-*.jpg`.
 - `barre_du_bas` (lot C, C2) : barre du bas avec le scénario le plus long, en fr et de, normal et

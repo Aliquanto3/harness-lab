@@ -36362,8 +36362,8 @@ def _om_batch_and_key(r: Run) -> None:
 def _setup_fits(r: Run, what: str) -> None:
     """Nothing of « Tout installer » runs out of its box, nor the page out of the window."""
     wide = r.page.evaluate(
-        "() => { const box = document.querySelector('#setup').getBoundingClientRect();"
-        " const out = [...document.querySelectorAll('#setup *')].filter(e => {"
+        "() => { const box = document.querySelector('.hl-dialog').getBoundingClientRect();"
+        " const out = [...document.querySelectorAll('.hl-dialog *')].filter(e => {"
         " const b = e.getBoundingClientRect(); return b.width && b.right > box.right + 1; });"
         " return { out: out.map(e => e.className || e.tagName),"
         " page: document.documentElement.scrollWidth - innerWidth }; }"
@@ -36372,8 +36372,8 @@ def _setup_fits(r: Run, what: str) -> None:
 
 
 def s_setup_screen(r: Run) -> None:
-    """U6: « Tout installer » on a new workstation, before any choice of model: the screen opens
-    by itself without the focus, « Plus tard » keeps it closed, the button of the page opens it
+    """U6: « Tout installer » on a new workstation, before any choice of model: the window opens
+    by itself, « Plus tard » keeps it closed, the button of the page opens it
     again; a run whose `uv` and downloads fail (`launch_app.py`, `harness_lab_e2e.py`): the
     progress, the page read again in the middle, « Arrêter », the outcome with its failures and
     « Réessayer ». 390 px, keyboard, dark, projection, `en` and `de`. Nothing is installed."""
@@ -36381,7 +36381,8 @@ def s_setup_screen(r: Run) -> None:
     posts: list[str] = []
     page.on("request", lambda q: posts.append(q.url) if q.method == "POST" else None)
     _goto_diagnostic(r)
-    box, opener = page.locator("#setup"), page.locator("#setup-open")
+    box, opener = page.locator(".hl-dialog"), page.locator("#setup-open")
+    status = page.locator("#setup-status")
     expect(box).to_be_visible(timeout=20_000)
     start = box.locator(".setup-start")
     expect(start).to_be_enabled(timeout=30_000)
@@ -36402,14 +36403,11 @@ def s_setup_screen(r: Run) -> None:
         "U6 : les sources et ce qui attend sont dits avant le clic",
     )
     r.check(
-        page.evaluate("() => !document.querySelector('#setup').contains(document.activeElement)")
-        and page.locator("dialog[open]").count() == 0
-        and posts == [],
-        "U6 : l'écran ne prend pas le focus, rien ne part sans clic",
+        posts == [] and box.locator("summary").count() == 0,
+        "U6 : rien ne part sans clic ; aucun repli dans la fenêtre (piège de focus)",
         str(posts),
     )
     out = box.locator(".setup-excluded")
-    out.locator("summary").click()
     r.check(
         "Atelier LLM" in out.inner_text()
         and "Licence à accepter" in out.inner_text()
@@ -36417,21 +36415,27 @@ def s_setup_screen(r: Run) -> None:
         "U6 : la licence et les deux grands modèles sont signalés, avec leur lien",
         out.inner_text()[:300],
     )
-    out.locator("summary").click()
+    # Tab goes round inside the window, both ways.
+    box.locator(".setup-later").focus()
+    page.keyboard.press("Tab")
+    first = page.evaluate("() => document.activeElement.className")
+    page.keyboard.press("Shift+Tab")
+    r.check(
+        "hl-dialog-close" in first
+        and "setup-later" in page.evaluate("() => document.activeElement.className"),
+        "U6 : au clavier, le focus tourne dans la fenêtre",
+        first,
+    )
     _setup_fits(r, "1600 px")
     r.shot("u6-tout-installer")
 
     page.evaluate("() => document.documentElement.setAttribute('data-theme', 'dark')")
     r.shot("u6-tout-installer-sombre")
     page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
-    page.click("#display-menu-toggle")
-    page.click("#projection-toggle")
-    page.keyboard.press("Escape")
+    page.evaluate("() => document.getElementById('projection-toggle').click()")
     _setup_fits(r, "projection")
     r.shot("u6-tout-installer-projection")
-    page.click("#display-menu-toggle")
-    page.click("#projection-toggle")
-    page.keyboard.press("Escape")
+    page.evaluate("() => document.getElementById('projection-toggle').click()")
     page.set_viewport_size({"width": 390, "height": 844})
     _setup_fits(r, "390 px")
     r.shot("u6-tout-installer-390")
@@ -36441,8 +36445,7 @@ def s_setup_screen(r: Run) -> None:
     expect(box).to_be_hidden()
     r.poll(lambda: r.api("GET", "/api/setup").json()["open"] is False, 5)
     r.check(
-        page.evaluate("() => document.activeElement.id") == "setup-open"
-        and opener.get_attribute("aria-expanded") == "false",
+        page.evaluate("() => document.activeElement.id") == "setup-open",
         "U6 : « Plus tard » ferme l'écran, le focus va au bouton « Tout installer »",
     )
     _goto_diagnostic(r)
@@ -36453,7 +36456,6 @@ def s_setup_screen(r: Run) -> None:
     opener.focus()
     page.keyboard.press("Enter")
     expect(box).to_be_visible()
-    r.poll(lambda: page.evaluate("() => document.activeElement.id") == "setup-title", 5)
     box.locator("p").first.click()
     page.keyboard.press("Escape")
     expect(box).to_be_hidden()
@@ -36472,17 +36474,24 @@ def s_setup_screen(r: Run) -> None:
     expect(position).to_contain_text(f"Composant 1 sur {len(view['extras'])}", timeout=10_000)
     r.check(
         box.locator(".setup-stop").inner_text() == "Arrêter après ce composant"
-        and position.inner_text() == page.locator("#setup-live").inner_text(),
+        and position.inner_text() == box.locator("[role=status]").text_content(),
         "U6 : la progression dit le composant, l'annonce est la même",
         position.inner_text(),
     )
     r.shot("u6-progression")
     page.reload()
-    expect(position).to_contain_text("Composant", timeout=20_000)
-    r.check(box.is_visible(), "U6 : la page rechargée retrouve la progression")
+    expect(status).to_contain_text("Composant", timeout=20_000)
+    r.check(
+        not box.is_visible(),
+        "U6 : la page rechargée dit la progression à côté du bouton, sans fenêtre",
+        status.inner_text(),
+    )
+    r.shot("u6-progression-page")
+    opener.click()
+    expect(position).to_contain_text("Composant", timeout=10_000)
 
     expect(position).to_contain_text("Modèle 1 sur", timeout=60_000)
-    first = page.locator("#setup-live").inner_text()
+    first = box.locator("[role=status]").text_content() or ""
     r.check(
         "%" not in first and box.locator(".setup-stop").inner_text() == "Arrêter",
         "U6 : puis les modèles ; l'annonce ne lit pas le pourcentage",
@@ -36524,6 +36533,9 @@ def s_setup_screen(r: Run) -> None:
         if p.get("setup")
     }
     expect(report).to_contain_text("Arrêté", timeout=10_000)
+    page.reload()
+    expect(status).to_contain_text("ouvrez « Tout installer »", timeout=20_000)
+    r.check(not box.is_visible(), "U6 : le bilan non lu est signalé à côté du bouton")
     r.check(places == {("extra", 1)}, "U6 : « Arrêter » : rien ne part après", str(places))
 
     for lang, title, later in (
@@ -36532,6 +36544,7 @@ def s_setup_screen(r: Run) -> None:
     ):
         changed = r.api("POST", "/api/intentions/language", {"language": lang})
         _goto_diagnostic(r)
+        opener.click()
         expect(box).to_be_visible(timeout=20_000)
         body = box.inner_text()
         r.check(
@@ -36549,7 +36562,8 @@ def s_setup_screen(r: Run) -> None:
         page.set_viewport_size({"width": 1600, "height": 1000})
     r.api("POST", "/api/intentions/language", {"language": "fr"})
     _goto_diagnostic(r)
-    box.locator(".setup-close").click()
+    opener.click()
+    box.locator(".hl-dialog-close").click()
     expect(box).to_be_hidden()
 
 

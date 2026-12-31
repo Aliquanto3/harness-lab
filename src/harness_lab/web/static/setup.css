@@ -1,54 +1,11 @@
-/* U6: « Tout installer » on the Modèles page (setup.js). Tokens of tokens.css only; the buttons
-   are the common template of pages.css. */
+/* U6: the content of « Tout installer » (setup.js), in the window of dialog.js (`.hl-dialog`).
+   Tokens of tokens.css only; the buttons are the common template of pages.css. */
 .setup {
-  margin: var(--spacing-3) 0;
-  padding: var(--spacing-3) var(--spacing-4);
-  background: var(--color-surface-raised);
-  border: var(--spacing-stroke-min) solid var(--color-line-strong);
-  border-radius: var(--rounded-md);
   overflow-wrap: anywhere;
-}
-
-.setup[hidden] {
-  display: none;
 }
 
 .setup p {
   margin: 0 0 var(--spacing-2);
-}
-
-.setup-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--spacing-3);
-  margin-bottom: var(--spacing-2);
-}
-
-.annex-page .setup-head > h2 {
-  margin: 0;
-}
-
-.setup-close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  min-width: 44px;
-  min-height: 44px;
-  color: var(--color-ink);
-  background: none;
-  border: 0;
-  border-radius: var(--rounded-md);
-  cursor: pointer;
-}
-
-.setup-close:focus-visible,
-.setup-head > h2:focus-visible,
-.setup-excluded > summary:focus-visible,
-.setup-list a:focus-visible {
-  outline: var(--spacing-stroke-min) solid var(--color-focus);
-  outline-offset: 2px;
 }
 
 .setup-groups {

@@ -141,15 +141,13 @@
       <ul id="checks" class="diagnostic-list"><li class="loading-note" data-i18n="diagnostic.loading">Diagnostic en cours…</li></ul>
     </details>
 
-    <button type="button" id="setup-open" class="button-secondary" aria-expanded="false" aria-controls="setup" data-i18n="diagnostic.setup.open">Tout installer</button>
+    <button type="button" id="setup-open" class="button-secondary" aria-haspopup="dialog" data-i18n="diagnostic.setup.open">Tout installer</button>
+    <span id="setup-status" class="welcome-reason" role="status"></span>
     <div class="welcome-harness">
       <button type="button" id="go-harness" class="button-primary" disabled data-i18n="diagnostic.welcome_harness_button">Aller au Harnais</button>
       <span id="go-harness-reason" class="welcome-reason" role="status"></span>
     </div>
     </div>
-    <!-- U6: « Tout installer » (setup.js): what is missing, the progress, the outcome. -->
-    <section id="setup" class="setup" aria-labelledby="setup-title" hidden></section>
-    <p id="setup-live" class="visually-hidden" role="status" aria-live="polite"></p>
     <!-- S19: the choice or the test under way, then its outcome, while its card's drawer is closed. -->
     <div id="models-activity" class="models-activity" hidden>
       <span id="models-activity-text" role="status"></span>

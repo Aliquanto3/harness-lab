@@ -2260,6 +2260,8 @@ diagnostic:
     retry: "Try again"
     report_title: "Installation outcome"
     ended: "Installation finished: the outcome is shown."
+    report_waits: "The installation has ended: open “Install everything” to read the outcome."
+    missing_waits: "Components or models are missing: open “Install everything”."
     load_failed: "The state of the installation could not be read."
     request_failed: "HarnessLab does not answer: check that it is running."
   other_models:

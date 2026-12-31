@@ -738,10 +738,11 @@ def test_accepting_is_a_choice_too(world, start):
     app.diagnostic.first_launch()
     app.post("install_all")
     assert _settings()["setup_seen"] is True
-    assert app.wait()["open"] is True  # its outcome, until it is closed
+    view = app.wait()  # its outcome is said to be read, until it is closed
+    assert view["open"] is False and view["report"]["dismissed"] is False
     app.post("setup_later")
     view = app.view()
-    assert view["open"] is False and view["report"] is not None
+    assert view["open"] is False and view["report"]["dismissed"] is True
 
 
 def test_a_refused_start_is_no_choice(world, start, monkeypatch):
