@@ -35184,6 +35184,7 @@ def s_projection_pages(r: Run) -> None:
     « 4 volets » reached by Tab, their focus visible. Always ends in French, out of projection."""
     page = r.page
     try:
+        _rag_tab_before_catalog(r)
         for lang in ("fr", "de"):
             _projection_pages(r, lang)
         _projection_stage(r)
@@ -35193,6 +35194,47 @@ def s_projection_pages(r: Run) -> None:
         if _projection_on(page):
             _toggle_projection(page)
         page.set_viewport_size({"width": 1600, "height": 1000})
+
+
+def _rag_tab_before_catalog(r: Run) -> None:
+    """U15: `/rag#build` shows « Construire » while the workshop's catalog is still on its way, and
+    a tab pressed then stays open once it is there; an anchor of the address is kept."""
+    page = r.page
+    held: list[Any] = []
+    build, compare = page.locator("#rag-panel-build"), page.locator("#rag-panel-compare")
+
+    def release() -> None:
+        while held:
+            held.pop().continue_()
+        page.wait_for_function("() => document.body.dataset.ragReady === 'true'", timeout=30_000)
+
+    page.route("**/api/rag_lab", lambda route: held.append(route))
+    try:
+        page.goto("about:blank")
+        page.goto(f"{r.stack.app_url}/rag#build")
+        r.poll(lambda: bool(held), 10)
+        early = (build.is_visible(), page.locator("#rag-panel-discover").is_visible())
+        page.click("#rag-tab-compare")
+        pressed = (compare.is_visible(), page.url.endswith("/rag#compare"), len(held))
+        release()
+        r.check(
+            early == (True, False) and pressed == (True, True, 1) and compare.is_visible(),
+            "U15 : /rag#build avant l'arrivée du catalogue : « Construire » affiché ; l'onglet "
+            "cliqué alors reste ouvert",
+            f"{early} {pressed}",
+        )
+        page.goto("about:blank")
+        page.goto(f"{r.stack.app_url}/rag#rag-costs-title")
+        r.poll(lambda: bool(held), 10)
+        early_build = build.is_visible()
+        release()
+        r.check(
+            early_build and page.evaluate("() => document.activeElement.id") == "rag-costs-title",
+            "U15 : une adresse de section attend le catalogue puis y mène",
+            page.evaluate("() => document.activeElement.id"),
+        )
+    finally:
+        page.unroute("**/api/rag_lab")
 
 
 def _projection_pages(r: Run, lang: str) -> None:
