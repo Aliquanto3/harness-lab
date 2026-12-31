@@ -247,3 +247,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 20:21 · U10 · capitalisation · Proposé pour REVIEW.md : mesure déplacée d'une ligne vers un tableau, vérifier aussi l'appel arrêté, en erreur et refusé ; un coût connu ne disparaît jamais · -
 - 2026-12-31 20:27 · U15 · review · passe 1 (Opus) : 2 medium (« Annuler » masqué par le glossaire ; conversation écrasée en mode focus sur téléphone) et des low corrigés ; 1217 tests, 279 vérifications E2E, 0 échec ; passe 2 et CI en cours · 2f8ea40e
 - 2026-12-31 20:27 · U15 · report · hors mode focus à 360 et 390 px, la Vue humain fait 27 à 60 px et le champ de message sort de l'écran (antérieur) : disposition empilée, story à part à proposer · -
+- 2026-12-31 20:27 · U15 · capitalisation · Proposé pour REVIEW.md : panneau flottant ou z-index changé, « Annuler » reste cliquable à 390 et 800 px ; barre qui change de hauteur, mesurer conversation et champ à 360 px · -
