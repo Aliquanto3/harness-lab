@@ -192,3 +192,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 17:42 · U15 · dev · correctif avancé, à part : test du piège MCP instable, cause à prouver (Opus), branche fix/test-piege-mcp · 22829cd8
 - 2026-12-31 17:42 · U2 · CI · verte · 429e1370
 - 2026-12-31 17:42 · U2 · fusion · PR #408 MERGED · 58610e61
+- 2026-12-31 17:57 · U3 · CI · verte · c8dfb24f
