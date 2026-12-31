@@ -3728,7 +3728,8 @@ _SITE_NAV_PROBLEMS_JS = """() => {
   const items = [...nav.children].filter(e => e.checkVisibility());
   const links = items.filter(e => e.tagName === 'A').map(e => e.getAttribute('href'));
   const order = links.join(' ');
-  if (order !== '/ / /llm /rag /mcp /security /evaluation /diagnostic') problems.push(`liens ${order}`);
+  if (order !== '/ / /llm /rag /mcp /security /evaluation /diagnostic')
+    problems.push(`liens ${order}`);
   if (!items.some(e => e.id === 'display-menu')) problems.push('« Affichage ▾ » absent');
   for (const e of [...items, document.getElementById('display-menu-toggle')]) {
     if (!e) continue;
@@ -31548,8 +31549,8 @@ def s_evaluation_page(r: Run) -> None:
                 if projection:
                     _toggle_projection(page)
                 problems = []
-                for width in (360, 390, 640, 720, 768, 840, 880, 911, 1000, 1024, 1100, 1152, 1200, 1280,
-                              1366, 1400, 1440, 1500, 1600):  # fmt: skip
+                for width in (360, 390, 640, 720, 768, 840, 880, 911, 1000, 1024, 1100, 1152, 1200,
+                              1280, 1366, 1400, 1440, 1500, 1600, 1700):  # fmt: skip
                     page.set_viewport_size({"width": width, "height": 800})
                     page.wait_for_timeout(60)
                     if found := page.evaluate(_SEVEN_TABS_JS):
