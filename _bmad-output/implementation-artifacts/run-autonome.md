@@ -216,3 +216,4 @@ Ceux du SPEC, section « Contrats partagés ».
 - 2026-12-31 02:01 · T12 · review · passe 2 (Sonnet) : 1 Important corrigé (textes perdus sans volet lié) ; règle CSS bornée et testée par 3 cas, relue par l'orchestrateur, pas de passe 3 ; CI attendue · 75650aad
 - 2026-12-31 02:22 · T12 · CI · verte · 75650aad
 - 2026-12-31 02:22 · T12 · fusion · PR #389 MERGED · e2b47ee6
+- 2026-12-31 02:23 · T11 · PR · version 2.10.0, #391 (notes assemblées, 12 fragments) ; rejeu des lots 5, 7, 8, 13, 17 sur main lancé · e2b47ee6
