@@ -159,3 +159,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 16:08 · U11 · CI · verte · 223a5e89
 - 2026-12-31 16:08 · U11 · fusion · PR #403 MERGED · 00eb8ef4
 - 2026-12-31 16:08 · U12 · CI · verte ; passe 2 lancée (Sonnet) sur le correctif · f58ab1c4
+- 2026-12-31 16:11 · U12 · review · passe 2 (Sonnet) : 0 Important, 2 low laissés (choix après rechargement sans connexion ; focus d'une 2e fenêtre sans ouvreur), 565 tests ciblés · f58ab1c4
