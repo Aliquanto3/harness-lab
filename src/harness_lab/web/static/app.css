@@ -6722,3 +6722,27 @@ body > .site-nav {
     max-width: 16em;
   }
 }
+
+/* The room the button no longer gives, with a chip linked, comes from the gauge's bar and legend
+   (where the legend shows), not from the model's name. */
+@media (min-width: 1440.02px) and (max-width: 1700px) {
+  :root:not(.projection) .top-bar:has(.pane-chip.is-linked) .gauge-stack {
+    width: 250px;
+  }
+}
+
+/* From 1280 px the model keeps about six characters of its name too, and the scenario a few
+   letters: the figures of the gauge (whole in their tooltip) give last. */
+@media (min-width: 1280px) {
+  .top-bar:has(.pane-chip.is-linked) > .model-indicator {
+    min-width: 8.5rem;
+  }
+
+  .top-bar:has(.pane-chip.is-linked) > select.scenario-picker {
+    min-width: 6rem;
+  }
+
+  .top-bar:has(.pane-chip.is-linked) > .model-indicator > .model-indicator-name {
+    min-width: 4.2em;
+  }
+}
