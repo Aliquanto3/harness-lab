@@ -5090,6 +5090,27 @@ def s_linked_view(r: Run) -> None:
                 or f"puce « {chip.inner_text()} » coupée de {chip_cut} px ; chiffres de la "
                 f"jauge sur {figures} px",
             )
+        # U4: a tablet upright, the chip linked: the network model's name gives way, never
+        # « Réseau », « ▾ » nor « Réinitialiser ».
+        for width, height in ((768, 1024), (800, 1024)):
+            page.set_viewport_size({"width": width, "height": height})
+            time.sleep(0.3)
+            if "· lié" not in chip.inner_text():
+                node("Calculatrice").click()
+                time.sleep(0.3)
+            problems = [w for w in _model_picker_problems(r) if ": nom" not in w]
+            if "· lié" not in chip.inner_text():
+                problems.append(f"puce « {chip.inner_text()} » sans « · lié »")
+            if cut := _fully_visible(r, "#reset-button"):
+                problems.append(f"« Réinitialiser » {cut}")
+            if (scroll := page.evaluate(_H_SCROLL_JS)) > 1:
+                problems.append(f"la page défile de {scroll} px")
+            r.check(
+                not problems,
+                f"{width} × {height} en {mode}, volet lié : « Réseau », « ▾ » et « Réinitialiser » "
+                "entiers dans la fenêtre, aucun défilement horizontal",
+                "; ".join(problems),
+            )
     # 1280 px zoomed to 125 % (1024 CSS px; a real Edge window's frame leaves about 1005):
     # the legend stays shown, whole and clear of « Fenêtre ▾ ».
     for width in (1024, 1005):

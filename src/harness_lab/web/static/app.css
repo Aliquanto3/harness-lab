@@ -4502,6 +4502,14 @@ p.brick-pending {
   }
 }
 
+/* A chip linked, which never gives way: the network model's name does, a few letters stay (« Réseau »
+   and « ▾ » whole), so that « Réinitialiser » stays in the window from 768 px. */
+@media (width >= 768px) and (width < 840px) {
+  .top-bar:has(.pane-chip.is-linked) > .model-picker.is-network {
+    min-width: 150px;
+  }
+}
+
 /* Under 768 px the bar is wider than the window whatever it does: the name gives way, not to
    widen it more; « Réseau » and « ▾ » stay. */
 @media (width < 768px) {
