@@ -101,7 +101,7 @@
     </div>
   </nav>
 
-  <main class="rag-main" id="main-content" tabindex="-1">
+  <main class="rag-main is-loading" id="main-content" tabindex="-1">
     <header class="rag-header">
       <h1 id="rag-title">Atelier RAG : chercher puis répondre</h1>
       <p class="rag-error" id="rag-content-error" role="alert" hidden></p>
@@ -128,6 +128,8 @@
 
     <!-- S26: « 0 Découvrir », drawn by rag-discover.js; its fixed texts by `data-text`. -->
     <div id="rag-panel-discover" class="rag-panel rag-disc" role="tabpanel" aria-labelledby="rag-tab-discover">
+      <!-- U15: alone in the panel shown until the catalog is there (rag.js moves, then removes it). -->
+      <p class="rag-note" id="rag-loading" role="status" data-i18n="rag.f6_loading">Chargement…</p>
       <p class="rag-disc-lead" data-text="discover.lead_text"></p>
       <div class="rag-disc-pair">
         <section class="rag-disc-card" aria-labelledby="rag-disc-alone">

@@ -2320,12 +2320,16 @@ function tabFromHash() {
 // An address `#<title id>` (a link of the row opened in a new tab) opens Build and goes to that section.
 function setTabAndAnchor() {
   const id = location.hash.replace(/^#/, "");
+  if (!store.mounted) {
+    showTab(tabFromHash()); // the address stays whole: read again once the catalog is there
+    return;
+  }
   setTab(tabFromHash());
   if (BUILD_IDS.includes(id)) jumpTo(id);
 }
 
-function setTab(tab, { focus = false } = {}) {
-  if (!TAB_IDS.includes(tab)) tab = "discover";
+// The tab pressed and its panel, nothing drawn in it.
+function showTab(tab, focus = false) {
   store.tab = tab;
   for (const button of document.querySelectorAll("#rag-tabs [data-tab]")) {
     const on = button.dataset.tab === tab;
@@ -2337,8 +2341,15 @@ function setTab(tab, { focus = false } = {}) {
     const panel = $(`rag-panel-${id}`);
     if (panel) panel.hidden = id !== tab;
   }
+  if (!store.mounted) $(`rag-panel-${tab}`).prepend($("rag-loading"));
+}
+
+function setTab(tab, { focus = false } = {}) {
+  if (!TAB_IDS.includes(tab)) tab = "discover";
+  showTab(tab, focus);
   const hash = location.hash.startsWith(`#${tab}/`) ? location.hash : `#${tab}`; // S31
   history.replaceState(null, "", tab === "discover" ? location.pathname + location.search : hash);
+  if (!store.mounted) return; // the catalog is not there: `main` draws the tab of the address
   if (tab === "build") redraw(); // the views were hidden: drawn again
   tabHook(tab, "show");
   renderAnchors();
@@ -2494,6 +2505,7 @@ async function refresh() {
     const alert = $("rag-content-error");
     alert.hidden = false;
     alert.textContent = t("rag.unavailable", { cause: error.message });
+    if (!store.mounted) $("rag-loading").hidden = true; // U15: the failure alone
     return null;
   }
   store.content = body.content;
@@ -2574,6 +2586,10 @@ function keepFrameReachable(frame) {
 
 async function main() {
   if (leaveForSecurity()) return; // before anything is asked
+  // U15: the tab of the address and the tabs' clicks, without waiting for the catalog: `/rag#build`
+  // showed « Découvrir » until it came (over a second on a first opening).
+  wireTabs();
+  setTabAndAnchor();
   await textsReady; // the page's texts and formats in the session's language (languages 4/5)
   const mode = stored(MODE_KEY);
   if (MODES.includes(mode)) store.mode = mode;
@@ -2613,8 +2629,9 @@ async function main() {
   const question = $("rag-question");
   question.value = stored(QUESTION_KEY) ?? (text("default_question_text") || "");
   question.addEventListener("input", () => keep(QUESTION_KEY, question.value));
-  wireTabs();
   store.mounted = true;
+  $("rag-loading").remove();
+  $("main-content").classList.remove("is-loading");
   everyTab("mount");
   everyTab("render");
   setTabAndAnchor();
