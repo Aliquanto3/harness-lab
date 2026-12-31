@@ -60,3 +60,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 12:46 · U6 · attente humaine · fiche relue et corrigée (11 constats) ; 2 questions de produit posées, non bloquantes avant la fusion de U6 · —
 - 2026-12-31 12:47 · U6 · décision · Anaël : Qwen3.5-2B et le témoin inclus, pas les deux plus grands ; fiche complétée · —
 - 2026-12-31 12:48 · U6 · décision · CodeCarbon (greenops) nommé dans la fiche, avec un test dédié, à la demande d'Anaël · —
+- 2026-12-31 12:49 · U1 · dev · fini, 767 tests ciblés, 102 vérifications E2E · 301a164c
