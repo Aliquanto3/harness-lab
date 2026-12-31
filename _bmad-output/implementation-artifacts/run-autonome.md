@@ -219,3 +219,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 18:35 · U15 · fusion · PR #414 MERGED · 87c74c0e
 - 2026-12-31 18:38 · U5 · review · passe 2 (Sonnet) : aucun Important, 139 vérifications E2E, 0 échec ; 2 low laissés · ad1ab7da
 - 2026-12-31 18:38 · U5 · CI · verte · ad1ab7da
+- 2026-12-31 18:38 · U5 · fusion · PR #409 MERGED · 3e4bf8c4
