@@ -111,3 +111,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 14:42 · U8 · CI · verte, fin de la passe 1 relancée (Opus) · c32c0982
 - 2026-12-31 14:42 · U11 · CI · rouge (3 groupes), fin de la passe 1 relancée (Opus) · fcae3886
 - 2026-12-31 14:42 · U12 · review · lancé (Opus), corrige d'abord la CI · 55ea77db
+- 2026-12-31 14:42 · U13 · review · passe 1 reprise (Opus) · 28311bd9
