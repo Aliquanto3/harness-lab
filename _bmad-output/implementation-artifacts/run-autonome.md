@@ -107,3 +107,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 13:51 · U8 · review · passe 1 interrompue : 1 medium corrigé, 2 E2E à rejouer · c32c0982
 - 2026-12-31 13:51 · run · blocked · prêt pour le redémarrage : 8 branches poussées, 0 agent actif · -
 - 2026-12-31 14:42 · run · décision · reprise après redémarrage : 22,3 Go libres, pool 0,76 Go, quota jaune à 2 % (épuisement estimé le 2027-01-04) ; 5 développements, 7 agents au plus · 1f131250
+- 2026-12-31 14:42 · U1 · CI · verte · 8353596d
