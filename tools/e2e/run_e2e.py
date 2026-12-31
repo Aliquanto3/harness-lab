@@ -31183,7 +31183,7 @@ def s_raisons_grisees(r: Run) -> None:
             page.locator(f"#{control_id}").get_attribute("aria-disabled") == "true"
             and reason_of(control_id) == "Disponible hors d'un tour."
             and reachable(control_id),
-            f"#{control_id} pendant un tour : raison écrite à côté, atteignable au clavier",
+            f"#{control_id} pendant un tour : raison dans son nœud, atteignable au clavier",
         )
     # C2: on a narrow bar, one sentence over it for all three; « Réinitialiser » stays in view.
     viewport = page.viewport_size
@@ -31227,6 +31227,90 @@ def s_raisons_grisees(r: Run) -> None:
         and page.locator("#model-picker").get_attribute("aria-disabled") is None,
         "tour fini : plus de raison, le menu des modèles redevient actif",
     )
+    _turn_bar_at_every_width(r)
+
+
+# C4: the bar's greyed controls during a turn, their description and where it is drawn.
+_TURN_BAR_JS = """() => {
+  const problems = [];
+  const greyed = [...document.querySelectorAll('.top-bar [aria-disabled="true"]')];
+  for (const id of ['scenario-picker', 'model-picker', 'reset-button']) {
+    if (!greyed.some((e) => e.id === id)) problems.push(`#${id} non grisé`);
+  }
+  for (const e of greyed) {
+    const said = (e.getAttribute('aria-describedby') || '').split(' ')
+      .map((i) => document.getElementById(i)?.textContent.trim() ?? '').join('');
+    if (!said) problems.push(`#${e.id} sans raison lue`);
+  }
+  const why = document.getElementById('model-picker-d1-why');
+  const box = why?.getBoundingClientRect();
+  if (!box || box.width < 50 || box.height < 10 || box.left < 0 || box.right > innerWidth
+      || box.top < 0 || box.bottom > innerHeight) problems.push('aucune raison visible');
+  const status = document.getElementById('top-status');
+  if (box && status.textContent && status.getBoundingClientRect().top < box.bottom - 1) {
+    problems.push('raison recouverte par le message de la barre');
+  }
+  const display = document.getElementById('display-menu-toggle');
+  if (!display.title || display.title !== display.getAttribute('aria-label')) {
+    problems.push(`« Affichage » sans son nom au survol (${display.title})`);
+  }
+  return problems;
+}"""
+
+
+def _turn_bar_at_every_width(r: Run) -> None:
+    """C4: during a turn, from 840 to 1920 px, in fr, en and de, normal and projection mode, the
+    page does not scroll sideways, « Réinitialiser » stays whole, one reason is drawn and each
+    greyed control of the bar keeps its own for a screen reader."""
+    page = r.page
+    viewport = page.viewport_size
+    for lang in ("fr", "en", "de"):
+        _switch_language(r, lang)
+        for projection in (False, True):
+            r.launch("bare_llm")
+            if projection:
+                _toggle_projection(page, stage=True)
+            seq = r.ev.mark()
+            page.fill("#composer-input", "Explique le harnais [lent] [long]")
+            page.press("#composer-input", "Enter")
+            r.ev.wait("model_first_token", seq, timeout=20)
+            problems = []
+            for width, height in (
+                (840, 500),
+                (1000, 700),
+                (1280, 720),
+                (1440, 900),
+                (1600, 900),
+                (1920, 1080),
+            ):
+                page.set_viewport_size({"width": width, "height": height})
+                page.wait_for_timeout(300)
+                found = page.evaluate(_TURN_BAR_JS)
+                if (scroll := page.evaluate(_H_SCROLL_JS)) > 1:
+                    found.append(f"la page défile de {scroll} px")
+                if cut := _fully_visible(r, "#reset-button"):
+                    found.append(f"« Réinitialiser » {cut}")
+                # A message in the bar (set in the page): the reason moves above it.
+                status = page.locator("#top-status")
+                before = status.text_content()
+                status.evaluate("e => { e.textContent = 'Message de la barre' }")
+                found += [f"avec un message, {why}" for why in page.evaluate(_TURN_BAR_JS)]
+                status.evaluate("(e, t) => { e.textContent = t }", before)
+                problems += [f"{width} px : {why}" for why in found]
+            mode = "projection" if projection else "normal"
+            r.check(
+                not problems and page.locator("#composer-stop").is_visible(),
+                f"{lang}, mode {mode}, pendant un tour, 840 à 1920 px : pas de défilement, "
+                "« Réinitialiser » entier, une raison visible, chaque commande décrite",
+                "; ".join(problems),
+            )
+            page.click("#composer-stop")
+            r.ev.wait("turn_ended", seq)
+            r.wait_idle()
+            page.set_viewport_size(viewport)
+            if projection:
+                _toggle_projection(page)
+    _switch_language(r, "fr")
 
 
 def s_effacement_annulable(r: Run) -> None:

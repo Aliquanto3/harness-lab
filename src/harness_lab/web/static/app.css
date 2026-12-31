@@ -4541,6 +4541,25 @@ p.brick-pending {
   bottom: calc(100% + 1.25 * var(--typography-body-sm-font-size) + 5 * var(--spacing-1));
 }
 
+/* C4: greyed with the model button, the list and « Réinitialiser » leave the one drawn sentence
+   to it: theirs, which widened the page during a turn, are read (`aria-describedby`), not drawn. */
+.top-bar > #scenario-picker-d1-why,
+.top-bar > #reset-button-d1-why {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* C4: its dashes, thicker, take no more room (the German bar is full in projection). */
+.top-bar > #reset-button[data-d1] {
+  margin-left: -2px;
+}
+
 /* T5: the menu, in the top layer; its place and its height are model-menu.js's. */
 .model-menu {
   position: fixed;
@@ -6892,13 +6911,6 @@ body > .site-nav {
 
   .top-bar > .cache-gauge,
   .top-bar .reset-word {
-    display: none;
-  }
-
-  /* During a turn, these two sentences pushed « Réinitialiser » out of the window: the model
-     button's, the same, shows over the bar; theirs stay linked by `aria-describedby`. */
-  .top-bar > #scenario-picker-d1-why,
-  .top-bar > #reset-button-d1-why {
     display: none;
   }
 

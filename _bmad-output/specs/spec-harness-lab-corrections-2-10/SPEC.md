@@ -48,6 +48,8 @@ Pendant qu'une réponse se génère, les boutons grisés de la barre du bas ajou
 
 Tests : E2E `raisons_grisees`, `h5`, `linked_view`, `barre_du_bas`, `ui_language`, `clavier_lecteur`.
 
+**C4, `status: review`** : au-dessus de la barre, la raison de « Changer de modèle… » est la seule dessinée ; celles du scénario et de « Réinitialiser » sont masquées à l'œil, à toutes les largeurs, et restent lues (`aria-describedby`).
+
 ## C3. Retours de la recette du lot T
 
 À remplir par Anaël après la recette (23 cas, plus la barre du bas avec un volet lié et au vidéoprojecteur).
