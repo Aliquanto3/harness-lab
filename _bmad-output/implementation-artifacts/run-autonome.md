@@ -271,3 +271,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 22:23 · U15 · second-avis · #419 : aucun medium, 4 low laissés (antérieurs ou test) ; retouche, pas de revue ; fusion dès CI verte · f67106f3
 - 2026-12-31 22:41 · U15-RAG · CI · verte · f67106f3
 - 2026-12-31 22:41 · U15-RAG · fusion · PR #419 MERGED · 3eb6c2fd
+- 2026-12-31 22:58 · U15 · review · #418, passe 1 (Opus) : 3 medium (« 2 Ablehnungen » coupait encore le total ; mots réduits sans nécessité en projection ; contrôle pendant un tour) et 6 low corrigés ; 581 vérifications E2E, 759 tests, 0 échec ; passe 2 et CI en cours · a79fdcfb
