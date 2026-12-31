@@ -13723,6 +13723,7 @@ LLAMA_FILE = "faux-llama-server.gguf"
 LLAMA_OPTION = f"Local · llama-server · {LLAMA_FILE}"
 # Story 25: the fake Ollama's `details` give its size, 0.6B (and its publisher, Qwen).
 OLLAMA_OPTION = "Local · Ollama · faux-ollama:latest"
+OLLAMA_GPU_OPTION = "Local · Ollama · faux-ollama-gpu:latest"
 
 
 def s_local_server(r: Run) -> None:
@@ -15845,7 +15846,7 @@ def s_context_window(r: Run) -> None:
         )
         # U2: a model whose cache follows the window (the fake Ollama) says what « Cache KV » is.
         seq = r.ev.mark()
-        _choose_model(r, OLLAMA_OPTION)
+        _choose_model(r, OLLAMA_GPU_OPTION)
         r.ev.wait("model_load_ended", seq, timeout=30)
         r.wait_idle()
         _window_panel(r)
@@ -31551,7 +31552,12 @@ def _undo_over_bar(r: Run) -> None:
     size = page.viewport_size
     sizes = ((390, 844), (840, 700), (1280, 720), (1600, 900), (1920, 1080))
 
-    def reset() -> None:
+    def reset(width: int, height: int) -> None:
+        # A reset of the default state offers no undo: a scenario first, at a desktop width.
+        page.set_viewport_size({"width": 1600, "height": 900})
+        r.launch("short_memory")
+        page.set_viewport_size({"width": width, "height": height})
+        time.sleep(0.3)
         page.click("#reset-button")
         expect(page.locator("#d2-undo-button")).to_be_visible(timeout=5000)
 
@@ -31573,21 +31579,18 @@ def _undo_over_bar(r: Run) -> None:
                 _toggle_projection(page)
             mode = "projection" if projection else "normal"
             for width, height in sizes:
-                page.set_viewport_size({"width": width, "height": height})
-                time.sleep(0.3)
-                reset()
+                reset(width, height)
                 look(f"{mode} {width}")
                 page.locator("#d2-undo .d2-undo-close").click()
             if projection:
                 page.set_viewport_size({"width": 1600, "height": 900})
                 _toggle_projection(page)
         for width, height in ((1280, 720), (390, 844)):
-            page.set_viewport_size({"width": width, "height": height})
-            reset()
+            reset(width, height)
             seq = r.ev.mark()
             page.fill("#composer-input", "Explique le harnais [lent] [long]")
             page.press("#composer-input", "Enter")
-            r.ev.wait("model_first_token", seq, timeout=20)
+            r.ev.wait("turn_started", seq, timeout=20)
             look(f"pendant un tour {width}")
             r.check(
                 not r.ev.since(seq, "turn_ended") and page.locator(".d2-undo-box").count() == 1,
