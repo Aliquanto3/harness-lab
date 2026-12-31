@@ -179,3 +179,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 17:04 · U2 · review · passe 1 (Opus) : 2 Important corrigés (bandeau sur les raisons des commandes grisées ; croix pendant l'annulation qui perdait le brouillon), 243 vérifications E2E, 0 échec ; passe 2 (Sonnet) lancée pendant la CI · 429e1370
 - 2026-12-31 17:04 · U2 · report · antérieurs, low : aller sur RAG et revenir perd le bandeau « Annuler » ; à 390 px, raison et message d'état se chevauchent · -
 - 2026-12-31 17:04 · U2 · capitalisation · Proposé pour REVIEW.md : élément flottant près de la barre du bas, ne couvre ni commandes ni .d1-reason ni .top-status, à 390 px aussi · -
+- 2026-12-31 17:09 · U6 · dev · fini, PR #411, contient U4 ; tests ciblés et E2E verts, uv et téléchargements simulés ; second avis lancé (Haiku) · e6e95cac
