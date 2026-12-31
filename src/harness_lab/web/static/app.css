@@ -2832,7 +2832,7 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   color: var(--color-ink-soft);
 }
 
-/* T1: the one reason of a brick off, at the head of its options, with its button. */
+/* T1: the one reason of a brick off, at the head of its options. */
 .brick-off {
   display: flex;
   flex-wrap: wrap;

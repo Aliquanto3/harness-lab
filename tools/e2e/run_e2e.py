@@ -32812,7 +32812,8 @@ def _turn_bar_linked(r: Run, lang: str, projection: bool) -> list[str]:
     return problems
 
 
-# U2: the bar's controls the banner's box lies over, and whether the box is out of the window.
+# U2: the bar's controls and drawn notes (a greyed control's reason, the status message) the
+# banner's box lies over, whether the box is out of the window, and the notes seen.
 _UNDO_OVERLAP_JS = """() => {
   const b = document.querySelector('.d2-undo-box').getBoundingClientRect();
   const over = [...document.querySelectorAll(
@@ -32822,8 +32823,17 @@ _UNDO_OVERLAP_JS = """() => {
       && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top
       && r.bottom > 0 && r.top < innerHeight; })
     .map((e) => e.id || e.className);
+  const notes = [...document.querySelectorAll('.top-bar .d1-reason, .top-bar > .top-status')]
+    .filter((e) => e.checkVisibility() && e.textContent.trim() && e.offsetWidth > 1);
+  for (const e of notes) {
+    const r = e.getBoundingClientRect();
+    if (r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top) {
+      over.push(`« ${e.textContent.trim()} »`);
+    }
+  }
   const out = b.left < 0 || b.right > innerWidth + 1 || b.top < 0 || b.bottom > innerHeight + 1;
-  return { over, out, box: [b.left, b.top, b.right, b.bottom].map(Math.round) };
+  return { over, out, box: [b.left, b.top, b.right, b.bottom].map(Math.round),
+    notes: notes.map((e) => e.id || e.className) };
 }"""
 
 
@@ -32861,11 +32871,37 @@ def _undo_cross(r: Run) -> None:
         "croix : le bandeau part sans annuler, focus gardé",
         f"focus {focus}",
     )
+    # The cross clicked before the undo's answer: the undo still puts the prompt's draft back.
+    draft = "Un brouillon gardé"
+    open_brick(page, "system_prompt")
+    page.fill("#system-prompt-text", "Réponds en deux mots.")
+    page.click("#system-prompt-save")
+    expect(page.locator("#system-prompt-status")).to_contain_text("enregistré", timeout=5000)
+    page.fill("#system-prompt-text", draft)
+    page.click("#system-prompt-reset")
+    expect(page.locator("#d2-undo-button")).to_be_visible(timeout=5000)
+    seq = r.ev.mark()
+    page.evaluate(
+        "() => { document.getElementById('d2-undo-button').click();"
+        " document.querySelector('.d2-undo-close').click(); }"
+    )
+    r.ev.wait("clear_undone", seq, timeout=10)
+    back, _ = r.poll(lambda: page.input_value("#system-prompt-text") == draft, 5)
+    r.check(
+        back,
+        "croix pendant l'annulation : le brouillon remplacé revient",
+        page.input_value("#system-prompt-text"),
+    )
+    page.click("#system-prompt-discard")
+    page.click("#system-prompt-reset")
+    expect(page.locator("#system-prompt-status")).to_contain_text("rétabli", timeout=5000)
+    close_brick(page)
 
 
 def _undo_over_bar(r: Run) -> None:
     """U2: from 390 to 1920 px, projection included, the banner lies over no control of the
-    bottom bar; a sent message ends the offer, so no turn runs under it."""
+    bottom bar nor over its notes, a pane linked and « Dépense » shown too; a turn started in
+    another tab writes its reason clear of it; a message sent here ends the offer."""
     page = r.page
     size = page.viewport_size
     sizes = ((390, 844), (840, 700), (1280, 720), (1600, 900), (1920, 1080))
@@ -32879,13 +32915,42 @@ def _undo_over_bar(r: Run) -> None:
         page.click("#reset-button")
         expect(page.locator("#d2-undo-button")).to_be_visible(timeout=5000)
 
-    def look(where: str) -> None:
+    def linked(mode: str) -> None:
+        # « Contexte LLM » hidden and linked, « Dépense » shown: a reset or a cleared conversation
+        # drops the link, the default prompt put back from the drawer keeps it.
+        page.set_viewport_size({"width": 1600, "height": 900})
+        r.launch("short_memory")
+        r.send("Je m'appelle Pascal.")
+        _set_projection_stage(page, False)  # the four panes: the one to hide
+        page.locator('.pane[data-pane="ctx"] .pane-hide').click()
+        page.locator(
+            "#schema .arch-cloud-model, #schema .arch-server-model, #schema .arch-robots"
+        ).first.click()
+        open_brick(page, "system_prompt")
+        page.fill("#system-prompt-text", "Réponds en deux mots.")
+        page.click("#system-prompt-save")
+        expect(page.locator("#system-prompt-status")).to_contain_text("enregistré", timeout=5000)
+        page.click("#system-prompt-reset")
+        expect(page.locator("#d2-undo-button")).to_be_visible(timeout=5000)
+        close_brick(page)
+        for width, height in ((390, 844), (1280, 720), (1600, 900)):
+            page.set_viewport_size({"width": width, "height": height})
+            where = f"{mode} {width}, volet lié et « Dépense »"
+            look(where, notes=False)
+            if not page.locator("#pane-chips .pane-chip.is-linked").count():
+                problems.append(f"{where} : aucun volet lié")
+            if not page.locator("#bar-spend-toggle").is_visible():
+                problems.append(f"{where} : « Dépense » absente")
+        page.locator("#d2-undo .d2-undo-close").click()
+        _reload_with_panes(r, None)
+
+    def look(where: str, notes: bool = True) -> None:
         time.sleep(0.3)
         for end in (False, True):  # the page scrolled to its foot too (narrow widths)
             page.evaluate("end => window.scrollTo(0, end ? 1e6 : 0)", end)
             time.sleep(0.2)
             seen = page.evaluate(_UNDO_OVERLAP_JS)
-            if not seen["over"] and not seen["out"]:
+            if (seen["notes"] or not notes) and not seen["over"] and not seen["out"]:
                 continue
             problems.append(f"{where}{', en bas de page' if end else ''} : {seen}")
         page.evaluate("() => window.scrollTo(0, 0)")
@@ -32900,9 +32965,25 @@ def _undo_over_bar(r: Run) -> None:
                 reset(width, height)
                 look(f"{mode} {width}")
                 page.locator("#d2-undo .d2-undo-close").click()
+            linked(mode)
             if projection:
                 page.set_viewport_size({"width": 1600, "height": 900})
                 _toggle_projection(page)
+        # Another tab sends a message: the model button's reason comes under a banner already there.
+        for width, height in ((1600, 900), (390, 844)):
+            reset(width, height)
+            seq = r.ev.mark()
+            page.evaluate(
+                "() => fetch('/api/intentions/send', {method: 'POST',"
+                " headers: {'Content-Type': 'application/json'},"
+                " body: JSON.stringify({message: 'Explique le harnais [lent] [long]'})})"
+            )
+            r.ev.wait("turn_started", seq, timeout=20)
+            expect(page.locator("#model-picker-d1-why")).to_be_visible(timeout=5000)
+            look(f"tour d'un autre onglet, {width}")
+            page.evaluate("() => document.getElementById('composer-stop').click()")
+            r.ev.wait("turn_ended", seq, timeout=30)
+            r.wait_idle()
         # A turn never shares the screen with the offer: sending a message ends it (D2).
         reset(390, 844)
         seq = r.ev.mark()
@@ -32919,8 +33000,8 @@ def _undo_over_bar(r: Run) -> None:
         r.wait_idle()
         r.check(
             not problems,
-            "bandeau « Annuler » : sur aucune commande de la barre, de 390 à 1920 px et en "
-            "projection",
+            "bandeau « Annuler » : sur aucune commande ni aucune raison de la barre, de 390 à "
+            "1920 px et en projection",
             " | ".join(problems),
         )
     finally:
