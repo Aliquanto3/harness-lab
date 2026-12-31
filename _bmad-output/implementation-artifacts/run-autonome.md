@@ -177,3 +177,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 17:04 · U4 · CI · verte · 2904f12a
 - 2026-12-31 17:04 · U4 · fusion · PR #407 MERGED · 22829cd8
 - 2026-12-31 17:04 · U2 · review · passe 1 (Opus) : 2 Important corrigés (bandeau sur les raisons des commandes grisées ; croix pendant l'annulation qui perdait le brouillon), 243 vérifications E2E, 0 échec ; passe 2 (Sonnet) lancée pendant la CI · 429e1370
+- 2026-12-31 17:04 · U2 · report · antérieurs, low : aller sur RAG et revenir perd le bandeau « Annuler » ; à 390 px, raison et message d'état se chevauchent · -
