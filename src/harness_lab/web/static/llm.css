@@ -1442,7 +1442,7 @@ s.llm-transfo-token {
    button never leaves the screen. */
 .llm-output-drawzone {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   align-items: center;
   gap: var(--spacing-3);
 }
@@ -1451,23 +1451,33 @@ s.llm-transfo-token {
   grid-template-columns: minmax(0, 1fr);
 }
 
+.llm-output-sofar {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
 .llm-output-sofar[hidden] {
   display: none;
 }
 
 .llm-output-sofar .llm-label {
-  margin: 0 0 var(--spacing-1);
+  flex: 0 1 5rem;
+  margin: 0;
 }
 
 .llm-step-text {
-  max-height: 8rem;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  max-height: 5rem;
   overflow-y: auto;
-  padding: var(--spacing-2) var(--spacing-3);
+  padding: var(--spacing-1) var(--spacing-3);
   border: 1px solid var(--color-line);
   border-radius: var(--rounded-md);
   background: var(--color-surface-raised);
   color: var(--color-ink);
-  font: var(--typography-code-font-weight) var(--typography-body-font-size) / 1.9 var(--typography-code-font-family);
+  font: var(--typography-code-font-weight) var(--typography-body-font-size) / 1.6 var(--typography-code-font-family);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -1498,7 +1508,42 @@ s.llm-transfo-token {
   white-space: nowrap;
 }
 
+/* The part's title beside its row, not above it: a line saved (the stage fits the screen). */
+#part-token {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--spacing-4);
+}
+
+#part-token > * {
+  flex: 0 0 100%;
+  min-width: 0;
+}
+
+#part-token > .llm-output-title {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+#part-token > .llm-output-drawzone {
+  flex: 1 1 32rem;
+}
+
+#part-token > [hidden],
+#part-token > #llm-step-status:empty {
+  display: none;
+}
+
+#llm-step-raw {
+  margin-block: 0;
+}
+
 @media (max-width: 900px) {
+  #part-token > .llm-output-drawzone {
+    flex-basis: 100%;
+  }
+
   .llm-output-drawzone {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1511,6 +1556,51 @@ s.llm-transfo-token {
 
 .llm-footprint[hidden] {
   display: none;
+}
+
+/* One draw, one column: its rows side by side, so that the OUTPUT still fits the screen. */
+#step-footprint {
+  margin-top: var(--spacing-1);
+}
+
+@media (max-width: 600px) {
+  #step-footprint th,
+  #step-footprint td {
+    white-space: normal;
+  }
+}
+
+#step-footprint .footprint-table,
+#step-footprint tbody {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-1) var(--spacing-4);
+}
+
+#step-footprint tr {
+  display: flex;
+  align-items: baseline;
+  gap: var(--spacing-1);
+}
+
+#step-footprint th,
+#step-footprint td {
+  padding: 0;
+  border: 0;
+  color: var(--color-ink-soft);
+  white-space: nowrap;
+}
+
+#step-footprint td {
+  color: var(--color-ink);
+}
+
+#step-footprint td.is-unmeasured {
+  color: var(--color-ink-soft);
+}
+
+#step-footprint .llm-note {
+  margin: var(--spacing-1) 0 0;
 }
 
 .llm-output-history {
@@ -2800,4 +2890,8 @@ s.llm-transfo-token {
 
 #reading-problem:empty {
   display: none;
+}
+
+#part-token .llm-output-drawrow {
+  row-gap: 0;
 }

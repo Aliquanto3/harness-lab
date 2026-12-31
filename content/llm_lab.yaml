@@ -620,7 +620,7 @@ vectorization:
 
 sampling:
   reset_text: "Réinitialiser les réglages"
-  start_text: "Au départ : A à la température {a}, B à {b}, le reste aux valeurs du harnais."
+  start_text: "Au départ : température {a} (A) et {b} (B)."
   view_label_text: "Affichage des réglages"
   view_essential_text: "Essentiel"
   view_full_text: "Complet"
@@ -838,7 +838,7 @@ compare:
   limit_text: "Texte coupé à 40 tokens, la longueur maximale de cette comparaison."
   end_text: "Le modèle a tiré son token de fin : pour lui, le texte s'arrête là."
   twice_zero_button_text: "Deux fois à température 0"
-  twice_zero_intro_text: "Le même texte, A puis B, avec les réglages A et la température à 0 : les réglages B ne servent pas. Le verdict, sous les deux textes, dit s'ils sont identiques ou à partir de quel mot ils diffèrent."
+  twice_zero_intro_text: "Le même texte, A puis B, avec les réglages A et la température à 0 : B reprend les autres réglages de A, et les deux curseurs passent à 0. Le verdict, sous les deux textes, dit s'ils sont identiques ou à partir de quel mot ils diffèrent."
   twice_zero_running_text: "Deux générations à température 0 : A, puis B…"
   twice_zero_verdict_label_text: "Verdict :"
 

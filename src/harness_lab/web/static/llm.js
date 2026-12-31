@@ -909,9 +909,8 @@ function renderSampling() {
     $("compare-a-settings").append(samplingRow(name, store.values, "lane-a", () => settingMoved(name), false));
   }
   const [a, b] = LANES.map((lane) => decimals().format(startValues(lane).temperature));
-  $("sampling-defaults").textContent = [text("sampling.start_text", { a, b }), sampling.defaults_text]
-    .filter(Boolean)
-    .join(" ");
+  // U9: what « Réinitialiser les réglages » gives back.
+  $("sampling-defaults").textContent = text("sampling.start_text", { a, b });
   renderCompareSettings();
   renderView();
 }

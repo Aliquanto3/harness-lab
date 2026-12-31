@@ -600,7 +600,7 @@ vectorization:
 
 sampling:
   reset_text: "Einstellungen zurücksetzen"
-  start_text: "Zu Beginn: A mit Temperatur {a}, B mit {b}, der Rest mit den Werten des Harness."
+  start_text: "Zu Beginn: Temperatur {a} (A) und {b} (B)."
   view_label_text: "Anzeige der Einstellungen"
   view_essential_text: "Wesentlich"
   view_full_text: "Vollständig"
@@ -816,7 +816,7 @@ compare:
   limit_text: "Text bei 40 Tokens abgeschnitten, der Höchstlänge dieses Vergleichs."
   end_text: "Das Modell hat sein End-Token gezogen: Für das Modell endet der Text hier."
   twice_zero_button_text: "Zweimal bei Temperatur 0"
-  twice_zero_intro_text: "Derselbe Text, A dann B, mit den Einstellungen A und Temperatur 0: Die Einstellungen B zählen nicht. Das Urteil unter den beiden Texten sagt, ob sie identisch sind oder ab welchem Wort sie sich unterscheiden."
+  twice_zero_intro_text: "Derselbe Text, A dann B, mit den Einstellungen A und Temperatur 0: B übernimmt die anderen Einstellungen von A, und beide Regler gehen auf 0. Das Urteil unter den beiden Texten sagt, ob sie identisch sind oder ab welchem Wort sie sich unterscheiden."
   twice_zero_running_text: "Zwei Generierungen bei Temperatur 0: A, dann B…"
   twice_zero_verdict_label_text: "Urteil:"
 
