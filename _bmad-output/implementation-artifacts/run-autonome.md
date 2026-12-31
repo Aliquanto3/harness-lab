@@ -202,3 +202,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 18:07 · U9 · dev · fini, PR #412 (contient U5, U2, U4), 978 tests ciblés, 316 vérifications E2E ; second avis lancé (Haiku) · 38443d3b
 - 2026-12-31 18:07 · U9 · recette · avec un vrai modèle local et CodeCarbon : chiffres des trois tableaux ; lisibilité de « Le texte jusqu'ici » en projection · -
 - 2026-12-31 18:07 · U10 · dev · en attente du redémarrage du PC (pool noyau 4,4 Go) · -
+- 2026-12-31 18:12 · U5 · review · passe 1 (Opus) : 3 medium corrigés (signe « * » sur un total partiel ou mêlé ; chiffres coupés à 768 px ; coupés en projection à 1620 px), 4 low corrigés ; 258 vérifications E2E, 0 échec ; passe 2 (Sonnet) lancée, avec barre_du_bas et h5 à rejouer · ad1ab7da
