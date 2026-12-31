@@ -2974,7 +2974,7 @@ function startSequence() {
 
 async function main() {
   await textsReady; // the page's texts and formats in the session's language
-  // Lot C (C3): the projection mode is site-nav.js's (the six pages); the wires follow it.
+  // Lot C (C3): the projection mode is site-nav.js's (the seven pages); the wires follow it.
   onProjectionChange(() => layer?.schedule());
   startPanes();
   startSequence();

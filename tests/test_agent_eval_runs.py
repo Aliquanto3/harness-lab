@@ -165,15 +165,36 @@ def test_compare_runs_the_four_changes_and_the_order():
         "fixed",
         "unchanged",
     )
-    assert (rows["w"].change, rows["w"].absent_from, rows["w"].a) == ("absent", "a", "not_run")
-    assert (rows["v"].change, rows["v"].absent_from, rows["v"].b) == ("absent", "b", None)
-    assert (rows["n"].change, rows["n"].absent_from, rows["n"].a) == ("absent", "a", None)
+    assert (rows["w"].change, rows["w"].absent_from, rows["w"].a) == ("not_run", "a", "not_run")
+    assert (rows["v"].change, rows["v"].absent_from, rows["v"].b) == ("not_run", "b", None)
+    assert (rows["n"].change, rows["n"].absent_from, rows["n"].a) == ("not_run", "a", None)
 
 
-def test_compare_runs_not_run_on_both_sides_is_unchanged():
+def test_compare_runs_not_run_on_both_sides_compares_nothing():
     a, b = make_run("r1", {"w": "not_run"}), make_run("r2", {"w": "not_run"})
     (row,) = runs.compare_runs(a, b).rows
-    assert (row.change, row.absent_from) == ("unchanged", None)
+    assert (row.change, row.absent_from) == ("not_run", None)
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "change", "uneven"),
+    [
+        (("passed",), ("failed",), "regressed", False),
+        (("passed",) * 3, ("failed", "failed", "passed"), "regressed", False),
+        (("failed",), ("passed",) * 3, "fixed", True),  # 1 try against 3
+        (("failed",) * 3, ("passed", "not_run", "not_run"), "fixed", True),  # stopped
+        (("passed", "not_run", "not_run"),) * 2 + ("unchanged", True),  # stopped twice
+        (("passed",), ("passed", "not_run", "not_run"), "unchanged", True),
+        (("not_run",) * 3, ("passed",), "not_run", False),  # nothing compared
+    ],
+)
+def test_compare_runs_says_when_the_tries_are_uneven(before, after, change, uneven):
+    a, b = make_run("r1", {}), make_run("r2", {})
+    a.cases, b.cases = [result(*before, k=len(before))], [result(*after, k=len(after))]
+    (row,) = runs.compare_runs(a, b).rows
+    assert (row.change, row.uneven) == (change, uneven)
+    tries = row.b_tries
+    assert (tries.k, tries.ran) == (len(after), len(after) - after.count("not_run"))
 
 
 @pytest.mark.parametrize(

@@ -2065,6 +2065,11 @@ def create_app(
     def security_page() -> FileResponse:
         return FileResponse(STATIC_DIR / "security.html")
 
+    @app.get("/evaluation")
+    def evaluation_page() -> FileResponse:
+        """U7: the cases, their runs and the comparison (`/api/agent_eval/*`)."""
+        return FileResponse(STATIC_DIR / "evaluation.html")
+
     @app.post("/api/intentions/guardrail_mode")
     def guardrail_mode(intention: GuardrailModeIntention) -> dict[str, bool]:
         """CAP-5, class (a): a guardrail's mode, effective from the next check."""
@@ -2197,7 +2202,7 @@ def create_app(
         return {"started": True}
 
     register_agent_case_routes(app, app_session)  # V1.5 story 3: « En faire un cas »
-    register_agent_eval_routes(app, app_session)  # V1.5 story 4: « Évaluer l'agent »
+    register_agent_eval_routes(app, app_session)  # V1.5 story 4: « Évaluation »
 
     @app.post("/api/intentions/clear_cache")
     def clear_cache() -> dict[str, bool]:

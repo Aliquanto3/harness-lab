@@ -1061,7 +1061,7 @@ def test_the_d1_inert_button_is_opaque_and_drawn_with_a_dashed_strong_border():
 def test_ok_states_use_the_soft_green_not_the_gold():
     expectations = {
         "diagnostic.css": ".diagnostic-list > li.ok {",
-        "agent-eval.css": ".ae-status.passed {",
+        "evaluation.css": '.ev-compare tr[data-change="fixed"] > * {',
         "agent-case-form.css": ".ae-verdict.fails {",
         "mcp.css": ".mcp-risk-chip {",
     }

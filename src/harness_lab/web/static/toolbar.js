@@ -9,7 +9,7 @@
 //   gauge): the stops are read again at each change, never kept in a list.
 
 const ITEMS =
-  "#scenario-prev, #scenario-next, #cache-gauge, #window-toggle, #agent-eval-toggle, .pane-chip, #pane-menu-toggle, " +
+  "#scenario-prev, #scenario-next, #cache-gauge, #window-toggle, .pane-chip, #pane-menu-toggle, " +
   "#model-picker, #reset-button";
 
 export function initToolbar(bar) {

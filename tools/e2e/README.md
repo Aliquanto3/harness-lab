@@ -812,15 +812,21 @@ haut) :
   « échoue bien » puis « ne peut pas échouer » sans appel au modèle, « Abandonner les
   modifications ? », l'erreur sous un symptôme vide, le cas écrit dans `agent_cases.json`
   (provenance `séance`) et intact après « Vider la conversation » et « Réinitialiser », la note
-  d'un tour arrêté, le tiroir en anglais et en allemand, « Ouvrir Évaluer l'agent » proposé après
+  d'un tour arrêté, le tiroir en anglais et en allemand, « Ouvrir Évaluation » proposé après
   l'enregistrement ; capture `agent-case-form.jpg`.
-- `agent_eval` (story 4, « Évaluer l'agent ») : « Ouvrir Évaluer l'agent » depuis le tiroir (le cas
-  dans « Mes cas »), le bouton de la barre et Échap, la suite après l'avertissement du premier
-  lancement (« Réussi », « Échoué », « Non lancé » pour la fenêtre : la séance passe à 8 192, le
-  cas Talvane demande 4 096), les badges « Cas : … », la trace de l'échec, 3 essais, deux
-  exécutions comparées après un changement de prompt système puis un rejeu témoin, « Arrêter »
-  pendant le cas de séance (« [lent] »), la configuration rétablie, « Effacer mes cas », la vue en
-  anglais et en allemand ; capture `agent-eval.jpg`. Finit en français, à 4 096, prompt par défaut.
+- `agent_eval` (U7, onglet « Évaluation ») : « Ouvrir Évaluation » depuis le tiroir (le cas choisi
+  dans « Mes cas »), ce qu'un cas joue avant tout lancement (demande, règles, 12 briques, attendu,
+  défaut), l'effet sur la conversation dit avant le clic, le prompt système en entier, un tour en
+  cours qui rend les lancements inertes, tous les cas (« Réussi », « Échoué », « Non lancé » pour la
+  fenêtre : la séance passe à 8 192, le cas Talvane demande 4 096), le badge « Cas : … » du Harnais,
+  3 essais côte à côte (« Écart », règles, coût et empreinte, pass@3 et pass^3 repliés, journal),
+  1 essai comparé à 3 (« à confirmer »), deux exécutions comparées après un changement de prompt système puis un rejeu témoin, « Arrêter »
+  pendant le cas de séance (« [lent] »), la configuration rétablie, « Effacer mes cas » ; capture
+  `evaluation-essais.jpg`. Finit en français, à 4 096, prompt par défaut.
+- `evaluation_page` (U7) : la barre du haut à sept onglets, « Dépense » et les refus affichés, en
+  fr, en et de, normal et projection, de 360 à 1600 px (une ligne dès 840 px) ; la page en clair,
+  sombre, projection et à 390 px, le cas choisi amené sous les yeux, les anneaux de focus ;
+  captures `evaluation-normal`, `-projection`, `-sombre` et `-390`.
 
 ## Déclencheurs du faux modèle
 
@@ -1006,12 +1012,12 @@ d'autres (story 21) :
   installé. Les autres scénarios ferment cette fenêtre par l'API au départ. Captures `u6-*.jpg`.
 - `barre_du_bas` (lot C, C2) : barre du bas avec le scénario le plus long, en fr et de, normal et
   projection ; à 1440 × 900 et 1280 × 720 sur une ligne, à 1152 et 1024 px sur deux lignes au plus ;
-  scénario (15 caractères au moins), « Évaluer l'agent », bouton du modèle (« Réseau » en toutes
+  scénario (15 caractères au moins), bouton du modèle (« Réseau » en toutes
   lettres, 10 caractères du nom) et chiffres de la jauge lisibles, rien hors de la barre ni qui se chevauche.
 - `bar_footprint` (U5) : dépense et offre d'installation injectées dans `/api/state`. Bouton « 0,02 $ ·
   0,13–0,28 g CO₂e* (partiel) », « * » gardé à toutes les largeurs, tableau durée, coût, électricité, carbone, eau, cloud et local à part,
   mélange dit ; rien de mesurable : « non mesuré », raison et « Installer » (route répondue par le test,
-  rien n'est téléchargé) ; six pages de 360 à 1600 px, en et de, projection. `ui_language` et `raisons_grisees`
+  rien n'est téléchargé) ; sept pages de 360 à 1600 px, en et de, projection. `ui_language` et `raisons_grisees`
   vérifient le total du bouton, jamais coupé de 768 à 1920 px.
 - `parcours_guide` (lot H, H1) : le parcours guidé des quatre scénarios du module 1, moteur
   factice. Étapes cochées par la séance (tour, brique éteinte, prompt système) ou à la main ;

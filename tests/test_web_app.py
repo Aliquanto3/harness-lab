@@ -55,7 +55,8 @@ def test_diagnostic_route_still_works(monkeypatch, tmp_path):
 
 # Story 2 (2026-09-30): the bar shared by the five pages, in a fixed order.
 # Lot 3 of 2026-10-04: /models redirects to « Diagnostic et modèles ».
-SITE_PAGES = ("/", "/llm", "/rag", "/mcp", "/security", "/diagnostic")  # story 10: /security
+# Story 10: /security; U7: /evaluation.
+SITE_PAGES = ("/", "/llm", "/rag", "/mcp", "/security", "/evaluation", "/diagnostic")
 BAR_PAGES = SITE_PAGES
 
 
@@ -78,7 +79,7 @@ def _site_nav(page: str) -> str:
 
 
 def test_every_page_opens_on_the_same_shared_bar(monkeypatch, tmp_path):
-    """Story 2 (2026-09-30): the same `nav.site-nav` at the head of the six pages, but for
+    """Story 2 (2026-09-30): the same `nav.site-nav` at the head of the seven pages, but for
     `aria-current` (one, on the page's own link): the brand, then the pages in a fixed order,
     then « Affichage ▾ » with the theme, the language and (lot C, C3) the projection mode. No
     `.page-tabs`, « ← Atelier » nor « Ouvrir HarnessLab » left."""
@@ -115,13 +116,13 @@ def test_every_page_opens_on_the_same_shared_bar(monkeypatch, tmp_path):
         # C4: reduced to its symbol, « Affichage » keeps its name on hover.
         assert 'title="Affichage" data-i18n-title="common.display.menu"' in nav, path
         assert nav.index("/diagnostic") < nav.index('id="display-menu"'), path
-        # Lot C (C3, K-03): the projection mode on the six pages, in « Affichage ▾ », after the
+        # Lot C (C3, K-03): the projection mode on the seven pages, in « Affichage ▾ », after the
         # language (site-nav.js applies it); one copy of the bar, so no page lacks it.
         assert nav.count('id="projection-toggle"') == 1, path
         assert nav.index('id="language-picker"') < nav.index('id="projection-toggle"'), path
         assert 'data-i18n="main.projection.name"' in nav, path
         navs[path] = nav.replace(' aria-current="page"', "")
-    assert len(set(navs.values())) == 1, "the five copies of the bar differ"
+    assert len(set(navs.values())) == 1, "the seven copies of the bar differ"
 
 
 def test_the_main_screen_bar_is_under_the_panes(monkeypatch, tmp_path):

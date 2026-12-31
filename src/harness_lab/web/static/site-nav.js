@@ -1,6 +1,6 @@
 // Corrections of 2026-09-30, story 2: the navigation bar shared by the five pages
 // (`nav.site-nav`, the same static HTML in each), and its « Affichage ▾ » menu: the theme
-// (theme.js), the language and the projection mode. One implementation for the six pages,
+// (theme.js), the language and the projection mode. One implementation for the seven pages,
 // loaded after i18n.js; app.js and mcp.js import it.
 //
 // - The menu: opened and closed by its face, closed by a click outside it and by Escape (the
@@ -10,7 +10,7 @@
 //   (`POST /api/intentions/language`), the page reloads in the new language on success, and a
 //   refusal is said under the picker.
 // - The projection mode (story 34, lot C C3): every text a notch larger (the ramp × 9/7, in
-//   pages.css), on the six pages, remembered by the browser under `harness_lab.projection`
+//   pages.css), on the seven pages, remembered by the browser under `harness_lab.projection`
 //   (theme.js applies it before the first render): switched once, every page follows. The reset
 //   leaves it, like the panes' layout. A page that lays itself out again on a change
 //   (the schemas' wires, the Harnais's stage) listens with `onProjectionChange`.
@@ -124,7 +124,7 @@ function buildShortcuts() {
     what.textContent = t(`common.d3_ui.shortcuts.r${row}_what`);
     list.append(keys, what);
   }
-  // K1: what can be clicked, the same on the six pages. Texts: `common.k1_ui.clickable`.
+  // K1: what can be clicked, the same on the seven pages. Texts: `common.k1_ui.clickable`.
   const clickableTitle = document.createElement("h3");
   clickableTitle.className = "clickable-title";
   clickableTitle.textContent = t("common.k1_ui.clickable.title");

@@ -18,7 +18,7 @@ from harness_lab import config, glossary
 CONTENT = config.content_dir()
 STATIC = config.repo_root() / "src" / "harness_lab" / "web" / "static"
 TRANSLATED = ("en", "de")
-PAGES = ("index", "llm", "rag", "mcp", "security", "diagnostic")
+PAGES = ("index", "llm", "rag", "mcp", "security", "evaluation", "diagnostic")
 # The glossaries themselves (and the MCP demo's) are not citing texts.
 NOT_CITING = ("glossary.yaml", "mcp_local/glossary.yaml")
 
