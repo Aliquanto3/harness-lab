@@ -1736,6 +1736,17 @@ class LlmTokenPayload(BaseModel):
     parts: list[LlmTokenPart] = []
 
 
+class LlmFormatCheck(BaseModel):
+    """U11: « Imposer le format », a whole answer read against the schema by the session
+    (`llm_structured.validate`)."""
+
+    parsed: bool
+    missing: list[str] = []
+    wrong_type: list[str] = []
+    extra: list[str] = []
+    valid: bool
+
+
 class LlmGenerationEndedPayload(BaseModel):
     """How the screen's generation ended; `read_tps` the prompt's read rate (`evaluated_tokens
     / prompt_ms`, `None` when the engine does not say), the tokens of each channel.
@@ -1774,6 +1785,9 @@ class LlmGenerationEndedPayload(BaseModel):
     twice_zero_verdict: Literal["identical", "different", "no_text"] | None = None
     twice_zero_word: int | None = None
     twice_zero_text: str | None = None
+    # U11: « Imposer le format » only (`llm{n}.free`, `llm{n}.bound`), the verdict on the whole
+    # answer; `None` when it was stopped or failed.
+    format_check: LlmFormatCheck | None = None
 
 
 class LlmLayersEndedPayload(BaseModel):

@@ -17460,11 +17460,170 @@ def s_llm_screen(r: Run) -> None:
             _pick_model(r, A_LABEL)
 
 
+# U11: what the two answers show at each change (their text, their verdict).
+_STRUCTURED_WATCH_JS = """() => {
+  const lanes = document.getElementById('structured-lanes');
+  const read = (id) => [
+    document.querySelector(`#${id} pre`).textContent,
+    document.querySelector(`#${id} .structured-verdict`).textContent,
+  ];
+  window.__structured = [];
+  window.__structuredWatch?.disconnect();
+  window.__structuredWatch = new MutationObserver(() =>
+    window.__structured.push([...read('structured-free'), ...read('structured-bound')]));
+  window.__structuredWatch.observe(lanes, { subtree: true, childList: true, characterData: true });
+}"""
+
+
+def _structured_pace(r: Run, **pace: float) -> None:
+    """U11: how the fake llama-server streams (`delay`, `cut_after`); nothing: as before."""
+    httpx.post(
+        f"{r.stack.llama_url}/_e2e/completion", json=pace, timeout=5, trust_env=False
+    ).raise_for_status()
+
+
+def _structured_live(r: Run) -> None:
+    """U11: the answers written as they come, « Arrêter », a server that falls, a new run."""
+    page = r.page
+    button = page.locator("#structured-button")
+    stop = page.locator("#structured-stop-button")
+    status = page.locator("#structured-status")
+    free, bound = page.locator("#structured-free"), page.locator("#structured-bound")
+    page.evaluate(_STRUCTURED_WATCH_JS)
+    r.check(stop.is_disabled(), "imposer le format : « Arrêter » inactif au repos")
+    button.click()
+    expect(bound.locator(".structured-verdict")).to_contain_text("JSON valide", timeout=20_000)
+    expect(button).not_to_have_attribute("aria-disabled", "true", timeout=10_000)
+    seen = page.evaluate("window.__structured")
+    whole_free, whole_bound = seen[-1][0], seen[-1][2]
+    partial_free = {s[0] for s in seen if s[0] and s[0] != whole_free}
+    partial_bound = {s[2] for s in seen if s[2] and s[2] != whole_bound}
+    r.check(
+        len(partial_free) >= 3
+        and len(partial_bound) >= 3
+        and all(whole_free.startswith(x) for x in partial_free)
+        and all(whole_bound.startswith(x) for x in partial_bound),
+        "les deux réponses s'écrivent au fil de l'eau",
+        f"{len(partial_free)} puis {len(partial_bound)} états intermédiaires",
+    )
+    r.check(
+        all(s[0] == whole_free and s[1] for s in seen if s[2])
+        and not any(s[1] for s in seen if s[0] != whole_free)
+        and not any(s[3] for s in seen if s[2] != whole_bound),
+        "l'une après l'autre, chaque verdict seulement à la fin de sa réponse",
+        str(seen[-1]),
+    )
+    # The heads stand out by size and weight, no underline nor line.
+    heads = page.evaluate(
+        """() => ['structured-group-title', 'structured-title'].flatMap((name) =>
+          [...document.querySelectorAll('#structured .' + name)].map((n) => {
+            const s = getComputedStyle(n);
+            const body = getComputedStyle(document.body);
+            return [parseFloat(s.fontSize) > parseFloat(body.fontSize), Number(s.fontWeight) >= 700,
+              s.textDecorationLine, s.borderBottomWidth];
+          }))"""
+    )
+    r.check(
+        len(heads) == 6 and all(h == [True, True, "none", "0px"] for h in heads),
+        "titres plus grands et plus gras que le texte, sans soulignement",
+        str(heads),
+    )
+    box = {
+        x: page.locator(f"#structured-{x}").bounding_box()
+        for x in ("imposed", "answers", "schema", "grammar", "free", "bound")
+    }
+    arrow = page.locator(".structured-arrow").bounding_box()
+    r.check(
+        box["imposed"]["y"] + box["imposed"]["height"] <= box["answers"]["y"]
+        and box["schema"]["x"] + box["schema"]["width"] <= arrow["x"]
+        and arrow["x"] + arrow["width"] <= box["grammar"]["x"]
+        and box["free"]["x"] + box["free"]["width"] <= box["bound"]["x"]
+        and abs(box["free"]["y"] - box["bound"]["y"]) < 1,
+        "deux blocs ; schéma, flèche, grammaire ; libre et contrainte côte à côte",
+        str(box),
+    )
+    problems = []
+    for theme in ("light", "dark"):
+        _pick_theme(page, theme)
+        problems += _contrast_sweep(r, ["#sec-structured"])
+        r.shot(f"llm-structured-{theme}", full_page=True)
+    _pick_theme(page, "system")
+    problems += _lab_overflow_390(page)
+    ys = [
+        page.locator(s).bounding_box()
+        for s in ("#structured-schema", ".structured-arrow", "#structured-grammar")
+        + ("#structured-free", "#structured-bound")
+    ]
+    r.shot("llm-structured-390-projection", full_page=True)
+    _lab_leave_390(page)
+    r.check(
+        not problems
+        and all(a["y"] + a["height"] <= b["y"] for a, b in zip(ys, ys[1:], strict=False)),
+        "contrastes AA en clair et sombre ; à 390 px, tout s'empile sans débordement",
+        str(problems[:6]),
+    )
+    try:
+        # « Arrêter » by keyboard, during the free answer: its text stays, no verdict; the
+        # second answer never leaves.
+        _structured_pace(r, delay=0.25)
+        seq = r.ev.mark()
+        button.click()
+        expect(free.locator("pre")).not_to_be_empty(timeout=10_000)
+        waiting = bound.locator(".structured-state").inner_text()
+        expect(stop).to_be_enabled(timeout=5000)
+        stop.focus()
+        page.keyboard.press("Enter")
+        expect(status).to_contain_text("Démonstration arrêtée", timeout=10_000)
+        expect(button).not_to_have_attribute("aria-disabled", "true", timeout=10_000)
+        kept = free.locator("pre").inner_text()
+        r.check(
+            waiting == "En attente de la fin de la réponse libre."
+            and kept
+            and whole_free.startswith(kept)
+            and kept != whole_free
+            and free.locator(".structured-verdict").inner_text() == ""
+            and bound.locator(".structured-state").inner_text() == "Cette réponse n'a pas commencé."
+            and len(r.ev.since(seq, "llm_generation_started")) == 1,
+            "« Arrêter » : le texte reçu reste, sans verdict, la seconde réponse ne part pas",
+            kept,
+        )
+        # The server falls in the middle of each answer.
+        _structured_pace(r, cut_after=3)
+        button.click()
+        expect(bound.locator(".structured-state")).to_contain_text(
+            "interrompue par une erreur", timeout=10_000
+        )
+        expect(button).not_to_have_attribute("aria-disabled", "true", timeout=10_000)
+        texts = [x.locator("pre").inner_text() for x in (free, bound)]
+        verdicts = [x.locator(".structured-verdict").inner_text() for x in (free, bound)]
+        r.check(
+            texts == [whole_free[:12], whole_bound[:12]]
+            and verdicts == ["", ""]
+            and "is-error" in (status.get_attribute("class") or ""),
+            "serveur coupé : le texte reçu reste, aucun verdict, l'erreur est dite",
+            f"{texts} · {status.inner_text()}",
+        )
+    finally:
+        _structured_pace(r)
+    button.click()
+    expect(bound.locator(".structured-verdict")).to_contain_text("JSON valide", timeout=20_000)
+    expect(button).not_to_have_attribute("aria-disabled", "true", timeout=10_000)
+    r.check(
+        free.locator("pre").inner_text() == whole_free
+        and bound.locator("pre").inner_text() == whole_bound
+        and status.inner_text() == ""
+        and button.get_attribute("aria-disabled") is None,
+        "relance : les deux réponses entières, sans fragment des précédentes",
+        free.locator("pre").inner_text()[:60],
+    )
+
+
 def s_llm_structured(r: Run) -> None:
     """G5: the « LLM nu » screen's structured-output demonstration. On the fake cloud A the
     button is greyed with its reason written beside it (no imposed format reaches a cloud
     model); on the fake llama-server the same request is answered free, then bound to the
-    GBNF grammar the page shows: both side by side, the constrained one validated."""
+    GBNF grammar the page shows: both side by side, the constrained one validated. U11: the
+    answers as they come (`_structured_live`)."""
     page = r.page
     page.set_viewport_size({"width": 1600, "height": 1000})
     r.goto_app()
@@ -17501,6 +17660,10 @@ def s_llm_structured(r: Run) -> None:
         )
         button.click()
         expect(page.locator("#structured-lanes")).to_be_visible(timeout=20_000)
+        expect(page.locator("#structured-bound .structured-verdict")).to_contain_text(
+            "JSON", timeout=20_000
+        )
+        expect(button).not_to_have_attribute("aria-disabled", "true", timeout=10_000)
         sent = [
             c["body"]
             for c in r.stack.local_requests(r.stack.llama_url)
@@ -17527,6 +17690,7 @@ def s_llm_structured(r: Run) -> None:
             f"{free[:50]!r} · {bound} · {verdict}",
         )
         r.shot("llm-structured")
+        _structured_live(r)
     finally:
         if "/llm" in page.url or not page.url.startswith(r.stack.app_url):
             r.goto_app()

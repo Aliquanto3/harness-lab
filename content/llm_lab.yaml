@@ -848,7 +848,8 @@ window:
     d'un token. Un prompt plus long que sa part n'est pas envoyé.
 
 structured:
-  g5_title_text: "Imposer le format de la réponse"
+  g5_imposed_title_text: "Ce qu'on impose"
+  g5_answers_title_text: "Ce que le modèle répond"
   g5_intro_text: >-
     Un modèle libre répond comme il veut : un programme qui lit sa réponse ne peut pas compter
     sur un format. Ici, la même demande est posée deux fois au modèle local. D'abord sans
@@ -862,7 +863,7 @@ structured:
   g5_free_title_text: "Réponse libre"
   g5_constrained_title_text: "Réponse contrainte par la grammaire"
   g5_schema_title_text: "Le schéma attendu"
-  g5_grammar_title_text: "La grammaire GBNF transmise au moteur"
+  g5_grammar_title_text: "La grammaire GBNF qui en est tirée, transmise au moteur"
   g5_valid_text: "JSON valide : tous les champs du schéma sont présents."
   g5_not_json_text: "Ce n'est pas du JSON : un programme ne pourrait pas la lire."
   g5_invalid_text: "JSON lu, mais {details}."
@@ -871,7 +872,13 @@ structured:
   g5_extra_text: "champs hors schéma : {fields}"
   g5_empty_text: "Aucune réponse."
   g5_error_text: "La démonstration n'a pas pu aller au bout : {reason}"
-  g5_stopped_text: "Arrêtée."
+  g5_stopped_text: "Démonstration arrêtée : le texte déjà reçu reste affiché."
+  g5_waiting_text: "En attente de la fin de la réponse libre."
+  g5_writing_text: "Réponse en cours d'écriture…"
+  g5_limit_text: "Réponse coupée à {count} tokens, la longueur maximale de cette démonstration."
+  g5_answer_stopped_text: "Réponse arrêtée avant sa fin : pas de verdict."
+  g5_answer_failed_text: "Réponse interrompue par une erreur : pas de verdict."
+  g5_not_started_text: "Cette réponse n'a pas commencé."
 
 # F7 (décision 6 c) : le préliminaire facultatif « Qu'est-ce qu'un LLM ? », un parcours de
 # 30 minutes dans cet atelier, hors du décompte du programme. Aucune mécanique propre : il
