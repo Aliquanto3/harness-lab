@@ -1061,8 +1061,9 @@ async function fetchDistribution() {
     renderDistributionIdle();
     return;
   }
-  if (store.dist.lost) {
-    // A generation of stage 4 replaced the session's memory: the witness reads again.
+  if (store.dist.lost || store.pending.compare !== null) {
+    // A generation of stage 4 replaced the session's memory (U9: or is about to, its first event
+    // not here yet): the witness reads again.
     store.dist.wanted = Boolean(witnessBusy()) || anyPending();
     if (store.dist.wanted) return;
     const reason = stepReason(); // nothing can be read again (the limit of added tokens)
@@ -1807,6 +1808,7 @@ async function compareRun({ twice = false } = {}) {
   status.textContent = text(twice ? "compare.twice_zero_running_text" : "compare.running_text");
   // U9: the sliders first, then what they show is sent: both at 0, B with A's other settings
   // (the session's own rule for `twice_zero`).
+  const before = [store.values, store.valuesB];
   if (twice) showSettings({ ...store.values, temperature: 0 }, { ...store.values, temperature: 0 });
   footprintBlock($("compare-footprint"), [], []);
   Object.assign(store.compare, { asking: true, held: [] });
@@ -1825,6 +1827,10 @@ async function compareRun({ twice = false } = {}) {
     status.classList.add("is-error");
     status.textContent = refusalText(answer);
     store.pending.compare = null;
+    if (twice) showSettings(...before); // U9: nothing was generated at 0, the settings come back
+    else if (store.dist.wanted) scheduleDistribution(0); // a setting moved meanwhile
+    store.dist.wanted = false;
+    renderCompareFootprint(); // the last run's texts are still shown, their table too
     renderBusy();
     refreshWitness(); // refused because it left: no event says so
     return;
