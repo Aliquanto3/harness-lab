@@ -2395,6 +2395,7 @@ diagnostic:
       make_active_not_idle: "Possible seulement au repos : attendez la fin du tour ou du chargement en cours."
       batch_start: "Tout télécharger"
       batch_stop_named: "Arrêter « Tout télécharger »"
+      batch_stop_note: "« Arrêter » efface le fichier en cours de téléchargement ; ce qui est fini reste."
       batch_excluded: "Non compris dans « Tout télécharger » ({count})"
       batch_excluded_item: "{name} : {reason}"
       batch_failed: "Le téléchargement a échoué pendant « Tout télécharger ». Le détail est dans le journal des événements (en bas d'Orchestration)."

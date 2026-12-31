@@ -674,7 +674,7 @@ des événements, en bas d'Orchestration.
 
 En tête de l'onglet, « Tout télécharger » prend les modèles un par un, après avoir écrit leur nombre
 et la taille totale, et après avoir vérifié la place pour le tout. La page dit où elle en est (par exemple 2 sur 4), un échec
-n'arrête pas la suite et il est nommé à la fin ; « Arrêter » arrête le fichier en cours, les
+n'arrête pas la suite et il est nommé à la fin ; « Arrêter » efface le fichier en cours (la page le dit avant le clic), les
 suivants ne partent pas et les modèles finis restent. Ne sont pas compris, avec leur raison
 écrite : un modèle sous licence à accepter, un modèle dont un extra manque, et le classifieur de
 décision local quand une clé OpenRouter est enregistrée.

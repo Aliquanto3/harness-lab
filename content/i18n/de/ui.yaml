@@ -2374,6 +2374,7 @@ diagnostic:
       make_active_not_idle: "Nur im Ruhezustand möglich: Warten Sie das Ende des laufenden Durchgangs oder Ladens ab."
       batch_start: "Alle herunterladen"
       batch_stop_named: "„Alle herunterladen“ anhalten"
+      batch_stop_note: "„Anhalten“ löscht die Datei, die gerade heruntergeladen wird; was fertig ist, bleibt erhalten."
       batch_excluded: "Nicht in „Alle herunterladen“ enthalten ({count})"
       batch_excluded_item: "{name}: {reason}"
       batch_failed: "Der Download ist während „Alle herunterladen“ fehlgeschlagen. Details stehen im Ereignisprotokoll (unten in Orchestration)."

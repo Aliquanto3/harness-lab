@@ -37375,6 +37375,15 @@ def _om_batch_and_key(r: Run) -> None:
         "S20 : le nombre et la taille totale écrits avant « Tout télécharger »",
         str(batch["header_text"]),
     )
+    note = band.locator(".om-batch-note")
+    r.check(
+        note.is_visible()
+        and note.inner_text()
+        == "« Arrêter » efface le fichier en cours de téléchargement ; ce qui est fini reste."
+        and "om-batch-stop-note" in (start.get_attribute("aria-describedby") or ""),
+        "U15 : avant « Tout télécharger », la page dit ce qu'« Arrêter » efface",
+        note.inner_text(),
+    )
     out = band.locator(".om-batch-out")
     if batch["excluded"]:
         out.locator("summary").click()

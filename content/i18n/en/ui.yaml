@@ -2374,6 +2374,7 @@ diagnostic:
       make_active_not_idle: "Only possible when idle: wait for the current turn or load to end."
       batch_start: "Download all"
       batch_stop_named: "Stop “Download all”"
+      batch_stop_note: "“Stop” deletes the file being downloaded; what is finished stays."
       batch_excluded: "Not included in “Download all” ({count})"
       batch_excluded_item: "{name}: {reason}"
       batch_failed: "The download failed during “Download all”. The detail is in the event log (bottom of Orchestration)."
