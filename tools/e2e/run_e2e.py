@@ -18718,6 +18718,7 @@ def _lab_u10_languages(r: Run) -> None:
     }
     try:
         for lang, (brace, speed, heads) in expected.items():
+            r.goto_app()  # `_switch_language` waits on the workshop's page, not on /llm
             _switch_language(r, lang)
             page.route("**/api/llm_lab", _file_load)
             try:
@@ -18741,6 +18742,7 @@ def _lab_u10_languages(r: Run) -> None:
             r.check(rows.get("head") == heads, said, str(rows))
             _lab_looks(r, "#twice-footprint", f"raisonnement-{lang}")
     finally:
+        r.goto_app()
         _switch_language(r, "fr")
 
 
