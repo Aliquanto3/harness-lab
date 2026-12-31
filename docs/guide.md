@@ -501,9 +501,11 @@ sous l'étape explique le pas affiché. La Transformation a ses propres boutons.
   trois phrases : la capitale de la France, de l'Italie, de l'Espagne. Rien n'est calculé en direct pour elles, et
   changer de modèle n'y change rien ; quand le texte de l'Entrée est différent, une ligne le dit.
   1. **Des vecteurs** : chaque token devient un vecteur, une liste de nombres ; des mots proches
-     ont des vecteurs qui se ressemblent.
+     ont des vecteurs qui se ressemblent. Un exemple montre que le dernier mot seul ne suffit pas à
+     deviner la suite.
   2. **L'attention** : à la couche 27, le vecteur du dernier token prend des informations dans ceux
      des mots précédents. Plus le trait est épais, plus il en prend ; le plus épais vient du pays.
+     Deux phrases aux mêmes mots dans un autre ordre rappellent que la place de chaque mot compte.
   3. **Calculer** : le vecteur se complète seul. Avec l'Italie, c'est ce geste qui met Rome en tête.
   4. **Répétition (28 couches)** : cliquez une couche pour lire le vecteur à cet endroit. Ces
      lectures intermédiaires sont ajoutées pour la page : le modèle ne lit le vecteur qu'à la fin.

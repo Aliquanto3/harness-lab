@@ -3,17 +3,21 @@ registry; the labels of the 7 subsystems and of the roles exist in fr, en and de
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
+
 import pytest
 from fake_engine import FakeEngine, booted_session
 from pydantic import ValidationError
 
-from harness_lab import ui_texts
+from harness_lab import glossary, ui_texts
 from harness_lab.bricks.contract import SUBSYSTEMS, BrickDeclaration, Component
 from harness_lab.bricks.registry import BRICKS
 from harness_lab.trace.catalog import BrickState
 from harness_lab.trace.journal import get_journal
 
 LANGS = ["fr", "en", "de"]
+STATIC = Path(__file__).resolve().parents[1] / "src" / "harness_lab" / "web" / "static"
 ROLE_KEYS = ["guide", "sensor_computed", "sensor_inferred", "capability"]
 
 
@@ -206,3 +210,51 @@ def test_the_k7_texts_exist_in_each_language(lang):
     assert "{n}" in texts["k7_to_discover"]
     for key in ("k7_fills_up", "k7_show_all", "k7_off_path"):
         assert texts[key].strip(), (lang, key)
+
+
+# ---------- U13: the map along a turn, its filter and its side panel ----------
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_the_roles_of_the_map_are_written_as_in_the_glossary(lang):
+    roles = ui_texts.load_ui_texts(lang)["main"]["harness_map"]["roles"]
+    terms = {key: term["term"] for key, term in glossary.load_terms(lang).items()}
+    for role in ("guide", "sensor_computed", "sensor_inferred"):
+        assert roles[role] == terms[role], (lang, role)
+
+
+def test_the_roles_are_named_with_a_capital_in_french():
+    assert ui_texts.load_ui_texts("fr")["main"]["harness_map"]["roles"] == {
+        "guide": "Guide",
+        "sensor": "Capteur",
+        "sensor_computed": "Capteur calculé",
+        "sensor_inferred": "Capteur déduit",
+        "capability": "Capacité",
+        "guide_sensor": "Guide et capteur",
+    }
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_every_brick_finds_the_texts_harness_map_js_composes(lang):
+    # harness-map.js builds these keys from the registry's fields: a new combination of roles
+    # or a new subsystem must have its text.
+    texts = ui_texts.load_ui_texts(lang)["main"]["harness_map"]
+    for brick in BRICKS:
+        roles = list(brick.roles) or ["capability"]
+        assert texts["roles"]["_".join(roles)].strip(), (lang, brick.id)
+        assert texts["where"][brick.subsystem].strip(), (lang, brick.id)
+        for role in roles:
+            assert texts["filter"][f"{role}_text"].strip(), (lang, brick.id)
+        if brick.sensor_kind:
+            assert texts["detail"][f"sensor_{brick.sensor_kind}"].strip(), (lang, brick.id)
+    # Which of its roles is which: said for a brick that has several, and for it alone.
+    assert set(texts["detail"]["notes"]) == {b.id for b in BRICKS if len(b.roles) > 1}
+    assert "{count}" in texts["filter"]["all_text"]
+    assert "{n}" in texts["detail"]["module_value"] and "{title}" in texts["detail"]["module_value"]
+
+
+def test_the_script_of_the_map_names_no_brick():
+    # The roles, disciplines and modules are read from the session, never copied in the script.
+    script = (STATIC / "harness-map.js").read_text(encoding="utf-8")
+    names = {b.id for b in BRICKS} - set(SUBSYSTEMS)  # « tools » is a subsystem too
+    assert {n for n in names if re.search(rf"[\"'`]{n}[\"'`]", script)} == set()

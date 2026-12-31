@@ -16021,6 +16021,15 @@ def s_reasoning_locked(r: Run) -> None:
         )
         r.shot("t2-bandeau-impose")
         close_brick(r.page)
+        # U13: the harness map says the same: on, whatever the switch was.
+        r.page.locator("#harness-map-open").click()
+        on_map = r.page.locator('.harness-map-brick[data-brick="reasoning"]')
+        r.check(
+            on_map.inner_text().split() == ["Raisonnement", "Capacité"],
+            "carte : une brique imposée par le modèle n'est pas dite éteinte",
+            on_map.inner_text(),
+        )
+        r.page.locator("#harness-map-close").click()
     finally:
         # Entry A back whatever happened: the scenarios after this one play on it.
         if (r.state().get("active_model") or {}).get("ref") != MODEL_ENTRY_ID:
@@ -17713,6 +17722,18 @@ def _llm_screen(r: Run) -> None:
         "témoin absent : « Découper » grisé avec sa raison, les colonnes de l'exemple seulement",
         status,
     )
+    # U14: the two examples are written by hand, shown without any model on this PC.
+    page.wait_for_selector("#transfo-stage:not([hidden])")
+    wrong = _u14_examples(r, "fr")
+    wrong += _lab_overflow_390(page) + _u14_examples(r, "fr")
+    _lab_leave_390(page)
+    page.locator("#transfo-walk button").nth(0).click()
+    r.check(
+        not wrong,
+        "TRANSFORMATION sans témoin : les exemples des pas 1 et 2 affichés, à 390 px aussi",
+        str(wrong[:4]),
+    )
+
     event = _api_tokenize(r, "Bonjour tout le monde")
     r.check(
         event["payload"]["exact"] is False
@@ -20209,6 +20230,60 @@ _FILM_STATE_JS = """() => {
 }"""
 
 
+def _transfo_examples(r: Run) -> None:
+    """U14: the two examples (the last word alone, the same words in another order), in the three
+    languages, both themes, at 1366 × 768, 1600 × 900 and 390 px, projection included."""
+    page = r.page
+    problems = []
+    stage_height = "document.getElementById('stage-transfo').offsetHeight"
+    for lang in ("fr", "en", "de"):
+        page.set_viewport_size({"width": 1366, "height": 768})
+        r.goto_app()
+        _switch_language(r, lang)
+        page.goto(f"{r.stack.app_url}/llm")
+        page.wait_for_selector("#transfo-stage:not([hidden])")
+        page.locator("#transfo-countries button").nth(2).click()  # the longest sentence
+        for width, height in ((1600, 900), (1366, 768), (390, 844)):
+            page.set_viewport_size({"width": width, "height": height})
+            for projection in (False, True) if width == 390 else (False,):
+                page.evaluate(
+                    "p => document.documentElement.classList.toggle('projection', p)", projection
+                )
+                problems += _u14_examples(r, lang)
+                for number in (1, 2):
+                    page.locator("#transfo-walk button").nth(number - 1).click()
+                    over = page.evaluate(
+                        "(() => { const s = document.getElementById('stage-transfo');"
+                        " return [s.scrollWidth - s.clientWidth,"
+                        " Math.round(s.getBoundingClientRect().right - innerWidth)]; })()"
+                    )
+                    tall = page.evaluate(stage_height)
+                    if max(over) > 0:
+                        problems.append(f"{lang} {width} {projection} pas {number} déborde {over}")
+                    if width > 390 and tall > height:
+                        problems.append(f"{lang} {width} pas {number} : {tall} px")
+                    if not projection:
+                        r.shot_element(f"u14-{lang}-{width}-pas{number}", "#stage-transfo")
+            page.evaluate("document.documentElement.classList.remove('projection')")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    r.goto_app()
+    _switch_language(r, "fr")
+    _film_open(r)
+    for theme in ("light", "dark"):
+        _pick_theme(page, theme)
+        for number in (1, 2):
+            page.locator("#transfo-walk button").nth(number - 1).click()
+            problems += [f"{theme} {number} {x}" for x in _contrast_sweep(r, ["#stage-transfo"])]
+            r.shot_element(f"u14-{theme}-pas{number}", "#stage-transfo")
+    _pick_theme(page, "system")
+    r.check(
+        not problems,
+        "les deux exemples des pas 1 et 2, en fr, en et de : affichés en entier, contrastes AA,"
+        " pas entiers à 1366 × 768 et 1600 × 900, rien ne déborde à 390 px (projection comprise)",
+        str(problems[:8]),
+    )
+
+
 def s_llm_transfo_film(r: Run) -> None:
     """S10: the last step of the TRANSFORMATION, the film, on the recorded measures, then on three
     layers without `key_layers` (a word outside the bars in front), then on the learner's text
@@ -20231,6 +20306,7 @@ def s_llm_transfo_film(r: Run) -> None:
         _film_my_text(r)
         _film_larger_models(r)  # S24
         _film_looks(r, asked)
+        _transfo_examples(r)  # U14
     finally:
         page.remove_listener("pageerror", on_error)
         page.remove_listener("request", on_request)
@@ -20239,6 +20315,20 @@ def s_llm_transfo_film(r: Run) -> None:
         page.set_viewport_size({"width": 1600, "height": 1000})
         r.goto_app()
     r.check(not errors, "le film : aucune erreur JavaScript", str(errors)[:300])
+
+
+def _u14_examples(r: Run, lang: str) -> list[str]:
+    """U14: what is wrong with the two examples written by hand, in steps 1 and 2, in `lang`."""
+    page = r.page
+    steps = _content(lang, "llm_lab.yaml")["stages"]["transfo"]["steps"]
+    wrong = []
+    for number, step, key in ((1, "sheets", "alone_text"), (2, "look", "order_text")):
+        page.locator("#transfo-walk button").nth(number - 1).click()
+        shown = page.locator("#transfo-view .llm-transfo-example")
+        got = [" ".join(_plain(x).split()) for x in shown.all_inner_texts()]
+        if got != [" ".join(_plain(steps[step][key]).split())] or not shown.first.is_visible():
+            wrong.append(f"{lang} pas {number} : {got}")
+    return wrong
 
 
 def _film_open(r: Run) -> None:
@@ -27716,6 +27806,359 @@ def s_harness_map(r: Run) -> None:
     page.keyboard.press("Escape")
     expect(dialog).to_be_hidden(timeout=5000)
     r.api("POST", "/api/intentions/progress", {"journey_id": "full", "done": []})
+
+
+# U13: what does not fit on the open map: a text wider than its box, a brick or a filter out of
+# the map's scrolling body, a zone drawn over another.
+_MAP_FAULTS_JS = """() => {
+  const body = document.getElementById('harness-map-body');
+  const faults = [];
+  const wide = body.scrollWidth - body.clientWidth;
+  if (wide > 1) faults.push(`carte +${wide} px`);
+  const nodes = body.querySelectorAll(
+    'button, .harness-map-box, .harness-map-name, .harness-map-detail');
+  for (const e of nodes) {
+    const name = e.dataset.brick || e.dataset.subsystem || e.id || e.textContent.trim();
+    if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth) faults.push(`${name} coupé`);
+  }
+  const boxes = [...body.querySelectorAll('.harness-map-box')]
+    .map(e => [e.dataset.subsystem, e.getBoundingClientRect()]);
+  for (const [a, p] of boxes) for (const [b, q] of boxes) {
+    if (a < b && p.left < q.right - 1 && q.left < p.right - 1
+      && p.top < q.bottom - 1 && q.top < p.bottom - 1) {
+      faults.push(`${a} sur ${b}`);
+    }
+  }
+  return faults;
+}"""
+
+
+# U13: the texts of the dimmed bricks under 4.5:1, the brick's opacity counted
+# (`_contrast_sweep` skips what is faded).
+_MAP_DIMMED_JS = """() => {
+  const rgb = (c) => c.match(/[\\d.]+/g).slice(0, 3).map(Number);
+  const lum = (c) => {
+    const l = c.map(v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2];
+  };
+  const low = [];
+  const dimmed = [...document.querySelectorAll('.harness-map-brick.is-dimmed')];
+  if (!dimmed.length) low.push('aucune brique estompée');
+  for (const e of dimmed) {
+    const under = rgb(getComputedStyle(e.closest('.harness-map-box')).backgroundColor);
+    const own = getComputedStyle(e);
+    const o = Number(own.opacity);
+    const seen = (c) => rgb(c).map((v, i) => v * o + under[i] * (1 - o));
+    if (o === 1) low.push(`${e.dataset.brick} pas estompée`);
+    for (const node of e.querySelectorAll('span')) {
+      const [a, b] = [lum(seen(getComputedStyle(node).color)), lum(seen(own.backgroundColor))];
+      const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      const text = [...node.childNodes].some(n => n.nodeType === 3);
+      if (text && ratio < 4.5) low.push(`${e.dataset.brick} ${ratio.toFixed(2)}`);
+    }
+  }
+  return low;
+}"""
+
+
+def _map_dimmed_unreadable(page: Page) -> list[str]:
+    """The faults of `_MAP_DIMMED_JS` under each role of the filter, back on « Tout »."""
+    faults = []
+    for role in ("guide", "sensor", "capability"):
+        page.locator(f'#harness-map-dialog [data-filter="{role}"]').click()
+        page.mouse.move(0, 0)
+        page.wait_for_timeout(250)  # the 150 ms fade
+        faults += [f"{role} : {fault}" for fault in page.evaluate(_MAP_DIMMED_JS)]
+    page.locator('#harness-map-dialog [data-filter="all"]').click()
+    return faults
+
+
+def s_harness_map_panel(r: Run) -> None:
+    """U13: the map along a turn; its legend filters by role from the keyboard; a click on a
+    brick opens the side panel, Escape gives the focus back; « Ouvrir cette brique » opens its
+    drawer; three languages, light, dark, projection and 390 px."""
+    page = r.page
+    dialog = page.locator("#harness-map-dialog")
+    panel = page.locator("#harness-map-detail")
+    active = "() => document.activeElement.dataset.brick || document.activeElement.id"
+
+    def brick(brick_id: str):
+        return dialog.locator(f'.harness-map-brick[data-brick="{brick_id}"]')
+
+    def open_map(everything: bool = False) -> None:
+        page.locator("#harness-map-open").click()
+        expect(dialog).to_be_visible(timeout=5000)
+        show_all = dialog.locator("#harness-map-show-all")
+        if (show_all.get_attribute("aria-pressed") == "true") != everything:
+            show_all.click()
+
+    try:
+        page.set_viewport_size({"width": 1600, "height": 900})
+        r.api("POST", "/api/intentions/progress", {"journey_id": "full", "done": []})
+        r.launch("harness_map")
+        r.api("POST", "/api/intentions/brick", {"brick": "mcp", "wanted": False})
+        page.wait_for_timeout(500)
+        open_map()
+
+        # The places, along a turn.
+        at = page.evaluate(
+            "() => Object.fromEntries([...document.querySelectorAll('.harness-map-box')].map(e => {"
+            " const b = e.getBoundingClientRect(); "
+            " return [e.dataset.subsystem, [b.left, b.top]]; }))"
+        )
+        r.check(
+            at["memory"][0] < at["llm"][0] < at["tools"][0] == at["orchestration"][0]
+            and at["security"][1] < at["memory"][1] < at["loop"][1] < at["extensibility"][1],
+            "carte : contexte, modèle, actions, la boucle ; sécurité dessus, extensibilité dessous",
+            str(at),
+        )
+
+        # An undiscovered brick: its panel only says when it appears.
+        brick("mcp").click()
+        text = panel.inner_text()
+        r.check(
+            "Cette brique apparaît au module 4, « MCP »." in text
+            and page.locator("#harness-map-open-brick").count() == 0,
+            "volet : une brique à découvrir ne dit que son module",
+            text,
+        )
+        page.keyboard.press("Escape")
+        r.check(
+            dialog.is_visible() and page.evaluate(active) == "mcp",
+            "Échap ferme le volet, pas la carte, et rend le focus à la brique",
+            page.evaluate(active),
+        )
+
+        # The open map follows the session: a switch, then the end of a module.
+        memory = brick("global_memory")
+        r.api("POST", "/api/intentions/brick", {"brick": "global_memory", "wanted": True})
+        expect(memory).to_contain_text("Guide", timeout=5000)
+        memory.click()
+        page.locator("#harness-map-detail-close").focus()
+        r.api("POST", "/api/intentions/brick", {"brick": "global_memory", "wanted": False})
+        expect(panel).to_contain_text("Cette brique apparaît au module 2", timeout=5000)
+        r.check(
+            memory.inner_text() == "À découvrir · module 2"
+            and page.evaluate(active) == "harness-map-detail-close",
+            "carte ouverte : une brique éteinte ailleurs change, le volet garde le focus",
+            f"{memory.inner_text()} / {page.evaluate(active)}",
+        )
+        page.keyboard.press("Escape")
+        modules = r.state()["scenario_changed"]["program"]["modules"]
+        done = [s["id"] for m in modules[:2] for s in m["scenarios"]]
+        r.api("POST", "/api/intentions/progress", {"journey_id": "full", "done": done})
+        expect(memory).to_contain_text("Éteinte", timeout=5000)
+        r.check(
+            page.evaluate(active) == "global_memory",
+            "carte ouverte : un module fait révèle ses briques, la brique garde le focus",
+            page.evaluate(active),
+        )
+        r.api("POST", "/api/intentions/progress", {"journey_id": "full", "done": []})
+        expect(memory).to_contain_text("À découvrir", timeout=5000)
+        dialog.locator("#harness-map-show-all").click()
+
+        # The filter, from the keyboard.
+        states = r.bricks()
+        shown = "ns => ns.filter(n => !n.classList.contains('is-dimmed')).map(n => n.dataset.brick)"
+        pressed = (
+            "ns => ns.filter(n => n.getAttribute('aria-pressed') === 'true')"
+            ".map(n => n.dataset.filter)"
+        )
+        dialog.locator('[data-filter="all"]').focus()
+        wrong = []
+        for role in ("guide", "sensor", "capability"):
+            page.keyboard.press("Tab")
+            page.keyboard.press("Space")
+            kept = set(dialog.locator(".harness-map-brick").evaluate_all(shown))
+            wanted = {k for k, b in states.items() if role in (b["roles"] or ["capability"])}
+            on = dialog.locator(".harness-map-filter-choice").evaluate_all(pressed)
+            if kept != wanted or on != [role]:
+                wrong.append(f"{role}: {kept} / {wanted}, {on}")
+        r.check(
+            not wrong, "filtre au clavier : chaque rôle garde ses briques, aria-pressed", str(wrong)
+        )
+        filters = dialog.locator(".harness-map-filter").inner_text()
+        r.check(
+            all(
+                w in filters
+                for w in (
+                    "Oriente le modèle avant qu'il agisse",
+                    "Observe, puis bloque ou corrige",
+                    "Permet au modèle de faire plus",
+                    "Les 12 briques",
+                )
+            ),
+            "filtre : il porte les définitions de la légende",
+            filters,
+        )
+        r.shot("u13-carte-filtre")
+        dialog.locator('[data-filter="all"]').click()
+        r.check(
+            dialog.locator(".harness-map-brick.is-dimmed").count() == 0,
+            "« Tout » rend les 12 briques",
+        )
+
+        # The panel: the facts of the session, the role and the state in words.
+        brick("guardrails").focus()
+        page.keyboard.press("Enter")
+        text = panel.inner_text()
+        r.check(
+            all(
+                w in text
+                for w in (
+                    states["guardrails"]["summary_text"],
+                    "Sécurité et permissions",
+                    "Capteur déduit",
+                    "C'est un modèle qui juge",
+                    "arness engineering",
+                    "module 6, « Sécurité »",
+                )
+            )
+            and page.evaluate(active) == "harness-map-detail"
+            and brick("guardrails").get_attribute("aria-expanded") == "true",
+            "volet : résumé, lieu, rôle déduit, discipline, module ; le focus y entre",
+            text,
+        )
+        brick("hooks").click()
+        text = panel.inner_text()
+        r.check(
+            "Guide" in text and "Capteur calculé" in text and "Une règle fixe décide." in text,
+            "volet Hooks : guide et capteur calculé",
+            text,
+        )
+        r.check(
+            "Guide et capteur" in brick("hooks").inner_text()
+            and "Capacité" in brick("mcp").inner_text()
+            and "Éteinte" in brick("mcp").inner_text(),
+            "carte : le rôle et l'état éteint sont écrits sur la brique",
+            brick("mcp").inner_text(),
+        )
+        panel.locator("dt").first.click()  # a text, no control
+        page.keyboard.press("Escape")
+        r.check(
+            dialog.is_visible() and page.evaluate(active) == "hooks",
+            "Échap après un clic dans le volet : le focus revient à la brique",
+            page.evaluate(active),
+        )
+        brick("rag").click()
+        page.locator("#harness-map-detail-close").click()
+        r.check(page.evaluate(active) == "rag", "la croix du volet rend le focus à la brique")
+        page.keyboard.press("Escape")
+        expect(dialog).to_be_hidden(timeout=5000)
+        r.check(
+            page.evaluate(active) == "harness-map-open",
+            "un second Échap ferme la carte, focus rendu",
+        )
+
+        # « Ouvrir cette brique dans le harnais ».
+        open_map(everything=True)
+        brick("rag").click()
+        page.locator("#harness-map-open-brick").click()
+        expect(dialog).to_be_hidden(timeout=5000)
+        drawer = page.locator("#detail-drawer")
+        expect(drawer).to_be_visible(timeout=5000)
+        page.wait_for_timeout(300)
+        r.check(
+            drawer.locator('.brick-detail[data-brick="rag"]').count() == 1
+            and page.evaluate("() => !!document.activeElement.closest('#detail-drawer')"),
+            "« Ouvrir cette brique » : la carte se ferme, le tiroir de la brique a le focus",
+        )
+        close_brick(page)
+
+        # The three languages: the 12 bricks in view at 1600 x 900, nothing cut.
+        for lang in ("fr", "en", "de"):
+            if lang != "fr":
+                _switch_language(r, lang)
+            open_map(everything=True)
+            brick("hooks").click()
+            faults = page.evaluate(_MAP_FAULTS_JS)
+            faults += page.evaluate(
+                "() => { const v = document.getElementById('harness-map-body')"
+                ".getBoundingClientRect();"
+                " return [...document.querySelectorAll('.harness-map-brick')].filter(e => {"
+                " const b = e.getBoundingClientRect();"
+                " return b.top < v.top || b.bottom > v.bottom + 1;"
+                " }).map(e => `${e.dataset.brick} hors de l'écran`); }"
+            )
+            r.check(not faults, f"{lang} : les 12 briques à l'écran à 1600 x 900", str(faults))
+            r.shot(f"u13-carte-{lang}")
+            page.keyboard.press("Escape")
+            page.keyboard.press("Escape")
+            expect(dialog).to_be_hidden(timeout=5000)
+        _switch_language(r, "fr")
+
+        for theme in ("light", "dark"):
+            page.emulate_media(color_scheme=theme)
+            open_map(everything=True)
+            low = _contrast_sweep(r, ["#harness-map-dialog"])
+            for brick_id in ("system_prompt", "rag", "guardrails", "reasoning"):
+                brick(brick_id).click()
+                low += _contrast_sweep(r, ["#harness-map-grid", "#harness-map-detail"])
+            r.check(not low, f"{theme} : contraste AA de la carte et du volet", str(low))
+            page.keyboard.press("Escape")
+            low = _map_dimmed_unreadable(page)
+            r.check(not low, f"{theme} : les briques estompées restent lisibles (AA)", str(low))
+            brick("reasoning").click()
+            colours = {
+                b: r.css(brick(b), "border-top-color") for b in ("system_prompt", "rag", "tools")
+            }
+            expected = {
+                "system_prompt": r.token_color("--color-discipline-prompt"),
+                "rag": r.token_color("--color-discipline-context"),
+                "tools": r.token_color("--color-discipline-harness"),
+            }
+            r.check(
+                colours == expected, f"{theme} : couleur = discipline", f"{colours} / {expected}"
+            )
+            r.shot(f"u13-carte-{theme}")
+            page.keyboard.press("Escape")
+            page.keyboard.press("Escape")
+            expect(dialog).to_be_hidden(timeout=5000)
+        page.emulate_media(color_scheme="light")
+
+        for mode, width in (("projection", 1600), ("390", 390)):
+            page.set_viewport_size({"width": 1600, "height": 900})
+            if mode == "projection":
+                _toggle_projection(page)
+            open_map(everything=True)
+            page.set_viewport_size({"width": width, "height": 900})
+            brick("hooks").click()
+            page.wait_for_timeout(200)
+            faults = page.evaluate(_MAP_FAULTS_JS)
+            seen = page.evaluate(
+                "() => { const b = document.getElementById('harness-map-detail-title')"
+                ".getBoundingClientRect();"
+                " return b.top >= 0 && b.bottom <= innerHeight; }"
+            )
+            r.check(
+                not faults and seen, f"{mode} : rien de coupé, le volet est à l'écran", str(faults)
+            )
+            r.shot(f"u13-carte-{mode}")
+            covered = page.evaluate(
+                "() => { const e = document.getElementById('harness-map-close');"
+                " const b = e.getBoundingClientRect();"
+                " const x = b.left + b.width / 2, y = b.top + b.height / 2;"
+                " return document.elementFromPoint(x, y) !== e; }"
+            )
+            r.check(not covered, f"{mode} : « Fermer » n'est sous aucune barre")
+            page.keyboard.press("Escape")
+            r.check(page.evaluate(active) == "hooks", f"{mode} : focus rendu à la brique")
+            low = _map_dimmed_unreadable(page)
+            r.check(not low, f"{mode} : les briques estompées restent lisibles (AA)", str(low))
+            page.keyboard.press("Escape")
+            expect(dialog).to_be_hidden(timeout=5000)
+            if mode == "projection":
+                _toggle_projection(page)
+    finally:
+        page.emulate_media(color_scheme="light")
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        if dialog.is_visible():
+            page.locator("#harness-map-close").click()
+        if page.evaluate("() => document.documentElement.classList.contains('projection')"):
+            _toggle_projection(page)
+        if r.state().get("language") != "fr":
+            _switch_language(r, "fr")
+        close_brick(page)
 
 
 def _k7_empty(page: Page) -> set[str]:
@@ -35550,6 +35993,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("mcp_sans_coupure", s_mcp_sans_coupure),  # F5 (P-03): /mcp without cut words
     ("compression", s_compression),
     ("harness_map", s_harness_map),
+    ("harness_map_panel", s_harness_map_panel),  # U13: the filter and the side panel
     ("compaction", s_compaction),  # V1.4 story 4 (CAP-5)
     ("clear_tool_results", s_clear_tool_results),  # P7
     ("sliding_window", s_sliding_window),
