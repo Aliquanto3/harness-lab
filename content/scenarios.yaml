@@ -1056,7 +1056,7 @@ scenarios:
         pas. Dépliez le tour dans Orchestration et regardez les appels d'outil. Envoyez ensuite le
         deuxième prompt, qui réussit normalement.
       remember_text: >-
-        Un tour réussi est une [[g:demo|démo]] : il montre ce que le harnais peut faire une fois.
+        Un tour réussi est une démo : il montre ce que le harnais peut faire une fois.
         Un [[g:benchmark|banc d'essai]] demande s'il le fait à chaque fois, et attrape la
         [[g:regression|régression]].
     trainer_notes_text: >-
