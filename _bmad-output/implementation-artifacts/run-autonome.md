@@ -58,3 +58,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 12:43 · U5 · décision · eau affichée pour le cloud (EcoLogits, usage seul), « non mesuré » en local · cc66c4d1
 - 2026-12-31 12:43 · U6 · dev · fiche écrite, relecture lancée (Opus) avant le code · cc66c4d1
 - 2026-12-31 12:46 · U6 · attente humaine · fiche relue et corrigée (11 constats) ; 2 questions de produit posées, non bloquantes avant la fusion de U6 · —
+- 2026-12-31 12:47 · U6 · décision · Anaël : Qwen3.5-2B et le témoin inclus, pas les deux plus grands ; fiche complétée · —

@@ -32,3 +32,8 @@ Source : `_bmad-output/specs/spec-harness-lab-retours-2026-12-31/SPEC.md`, secti
 
 ## Tests
 Inventaire (rien ne manque, tout manque, licence exclue, cloud, modèle débloqué par un extra) ; départ en `diagnostic` sans modèle et retour au même état, refus pendant le diagnostic de lancement ; ordre extras puis modèles et recalcul ; échec d'un extra au milieu ; disque plein (un volume, deux volumes) ; arrêt dans chaque phase ; fermeture ; seconde demande refusée ; `setup_seen` (deux boutons, fermeture, page fermée sans choix, poste ancien, fichier illisible) ; aucune requête avant le clic ; origine refusée. E2E : écran, « Plus tard », progression, bilan avec échec, accès depuis Modèles, 390 px, clavier, trois langues. `uv` et le réseau toujours simulés.
+
+## Décisions d'Anaël (2026-12-31), qui priment sur ce qui précède
+- « Tout installer » prend aussi le modèle de conversation Qwen3.5-2B (1,3 Go) : cible de téléchargement épinglée (révision, taille, sha256), mêmes valeurs que l'installateur, avec un test qui compare les deux. Un modèle de conversation déjà présent et utilisable : ne pas le prendre. Une fois posé, il devient utilisable sans relancer si la session sait le charger, sinon l'écran dit quoi faire.
+- Il prend aussi le témoin de l'Atelier LLM (378 Mo). Les deux plus grands (1,0 et 2,2 Go) restent à télécharger depuis l'Atelier : l'écran le signale.
+- « Tout télécharger » (onglet Modèles) ne change pas.
