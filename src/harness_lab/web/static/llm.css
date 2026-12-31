@@ -627,12 +627,19 @@ body.llm-page {
 
 /* ---------- 2. TRANSFORMATION (S9): the walk, the sentence, its views ---------- */
 
+/* U8: the two notes run on as one: the names of the steps take a second line at 1366 px, where
+   the film holds in the screen. */
+#transfo-source,
+#transfo-other:not([hidden]) {
+  display: inline;
+}
+
 .llm-transfo-top {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--spacing-2) var(--spacing-5);
+  gap: var(--spacing-1) var(--spacing-5);
   margin: var(--spacing-2) 0;
 }
 
@@ -744,6 +751,21 @@ body.llm-page {
 .llm-transfo-choice[aria-pressed="true"] {
   background: var(--color-primary-soft);
   box-shadow: inset 0 0 0 var(--spacing-stroke-min) var(--color-primary);
+}
+
+/* U8: the experiment, between two steps without being one. */
+.llm-transfo-step.is-aside {
+  border-style: dashed;
+}
+
+/* U8: the arrow before a label, or after it (`.ico` keeps its room on the other side). */
+#transfo-prev .ico {
+  margin-inline-end: 0.3em;
+}
+
+#transfo-next .ico,
+.llm-transfo-slow .ico {
+  margin-inline: 0.3em 0;
 }
 
 .llm-transfo-step-title {
@@ -1069,8 +1091,32 @@ s.llm-transfo-token {
   margin-bottom: var(--spacing-3);
 }
 
-.llm-transfo-now[hidden] {
+.llm-transfo-now[hidden],
+.llm-transfo-slow[hidden] {
   display: none;
+}
+
+/* U8: the message has its own line over the arcs, kept while it is not shown; its arrow ends at
+   the text it points to, outlined without a change of size. Nothing moves nor blinks. */
+.llm-transfo-slow {
+  justify-self: end;
+  margin: 0;
+  padding: 0 var(--spacing-3);
+  background: var(--color-primary-soft);
+  color: var(--color-ink);
+  border: var(--spacing-stroke-min) solid var(--color-primary);
+  border-radius: var(--rounded-sm);
+  font: 700 var(--typography-body-sm-font-size) / var(--typography-body-sm-line-height)
+    var(--typography-body-sm-font-family);
+  visibility: hidden;
+}
+
+.llm-transfo-slow.is-on {
+  visibility: visible;
+}
+
+.llm-transfo-now.is-slowed {
+  outline: var(--spacing-stroke-min) solid var(--color-primary);
 }
 
 .llm-transfo-now p {
@@ -1131,6 +1177,27 @@ s.llm-transfo-token {
   font-weight: 700;
 }
 
+/* U8: beside the text, the message shares its line with the translation, over the arcs. */
+@media (min-width: 901px) {
+  .llm-transfo-stack:has(> .llm-transfo-slow:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .llm-transfo-stack > .llm-transfo-slow {
+    grid-area: 1 / 2;
+  }
+
+  .llm-transfo-stack:has(> .llm-transfo-slow:not([hidden])) > #transfo-translation {
+    grid-area: 1 / 1;
+    margin: 0;
+  }
+
+  .llm-transfo-stack:has(> .llm-transfo-slow:not([hidden])) > .llm-transfo-phrase {
+    grid-area: 2 / 1 / auto / -1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .llm-transfo-phrase.is-playing .llm-transfo-arc {
     animation: none;
@@ -1178,6 +1245,17 @@ s.llm-transfo-token {
 
   .llm-transfo-now {
     min-height: 11.5em;
+  }
+
+  /* The text is under the sentence: so is the message, its arrow downwards. */
+  .llm-transfo-slow {
+    order: 1;
+    justify-self: start;
+    margin-bottom: var(--spacing-2);
+  }
+
+  .llm-transfo-slow .ico {
+    transform: rotate(90deg);
   }
 
   /* The bars before the notes: they move with the film. */
