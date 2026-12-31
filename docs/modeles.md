@@ -120,11 +120,11 @@ l'explique.
 Un seul modèle est en mémoire à la fois : l'ancien est libéré avant le
 chargement du nouveau (et avant la sonde d'un fichier jamais chargé). Avant de libérer quoi que
 ce soit, HarnessLab estime le coût du nouveau modèle (mémoire mesurée par la sonde, sinon taille
-du fichier, plus son cache de contexte et une marge) et refuse le changement, chiffres à
+du fichier, plus son cache KV et une marge) et refuse le changement, chiffres à
 l'appui, s'il dépasse le budget ; le modèle actif reste alors chargé. La sonde charge le
 fichier une fois, dans un processus à part, avec un contexte de la taille de la fenêtre, et lui
-fait lire un premier lot de 512 tokens : la mémoire qu'elle mesure comprend ses poids, le cache
-de contexte de toute la fenêtre (llama.cpp le réserve et l'initialise en créant le contexte) et
+fait lire un premier lot de 512 tokens : la mémoire qu'elle mesure comprend ses poids, le cache KV
+de toute la fenêtre (llama.cpp le réserve et l'initialise en créant le contexte) et
 les tampons de calcul d'un lot. Cela prend quelques dizaines de secondes de plus, une seule fois
 par fichier ; un fichier sondé par une version précédente de HarnessLab est mesuré de nouveau au
 lancement s'il est le modèle enregistré, sinon quand on le choisit. Une sonde à court de
@@ -189,7 +189,7 @@ Elle se règle dans la barre du bas, par le bouton « Fenêtre 4 096 ▾ » just
 **4 096, 8 192 ou 16 384 tokens** (par exemple quand les trois serveurs MCP en lazy loading font
 déborder 4 096 tokens après le chargement d'une documentation). Le panneau donne, pour chaque
 choix et pour le modèle actif, ce que la fenêtre coûte :
-- **le cache de contexte** en mémoire (la taille d'un token du cache, lue par la sonde ou dans
+- **le cache KV** en mémoire (la taille d'un token du cache, lue par la sonde ou dans
   l'en-tête du fichier, multipliée par la fenêtre, en f16 : une borne haute) ; « réservé par
   llama-server (-c N), inchangé » pour un modèle de llama-server, « chez le fournisseur, aucune
   mémoire sur ce poste » pour un modèle cloud ;
@@ -356,12 +356,12 @@ messages au format chat. L'échantillonnage est celui du modèle en processus (t
 d'un modèle Ollama y est ouvert, sans les poids). Le budget `[memory]` compte le modèle servi :
 - déjà en mémoire (le modèle de llama-server, un modèle qu'Ollama a déjà chargé) : compté pour
   ce qu'il occupe, jamais refusé, puisque le choisir n'ajoute rien. Pour llama-server, c'est la
-  taille de son fichier plus son cache de contexte pour tout son contexte (`n_ctx`, lu dans
+  taille de son fichier plus son cache KV pour tout son contexte (`n_ctx`, lu dans
   `/props`), la taille d'un token du cache étant lue dans l'en-tête du fichier GGUF (sans les
   poids, sans llama.cpp) ; si HarnessLab ne peut pas lire ce fichier, le chiffre affiché le dit
   et ne compte que la taille du fichier. Pour Ollama, la mémoire qu'il annonce (`/api/ps`) ;
-- pas encore chargé par Ollama : compté pour la taille de son fichier plus son cache de
-  contexte (f16) à la fenêtre, lu dans l'en-tête du fichier (la ligne du diagnostic), plus la
+- pas encore chargé par Ollama : compté pour la taille de son fichier plus son cache KV
+  (f16) à la fenêtre, lu dans l'en-tête du fichier (la ligne du diagnostic), plus la
   marge `load_margin_mb` au moment du choix (elle couvre aussi le tokenizer), et refusé,
   chiffres à l'appui, s'il dépasse le budget. Jamais la mémoire mesurée par la sonde de son
   fichier : elle mesure llama-cpp-python dans un processus de HarnessLab (tampons de calcul
