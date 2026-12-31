@@ -1231,7 +1231,43 @@ def s_system_prompt(r: Run) -> None:
         "« Rétablir » : « Prompt par défaut rétabli. », « Enregistrer » désactivé",
         status.inner_text() or "(aucun message)",
     )
+    _blank_prompt_restores_default(r)
     close_brick(r.page)
+
+
+def _blank_prompt_restores_default(r: Run) -> None:
+    """C1: saving an emptied field, or spaces only, says the default text is back and offers
+    « Annuler », which puts the custom prompt back, never the blank draft."""
+    page = r.page
+    field = page.locator("#system-prompt-text")
+    status = page.locator("#system-prompt-status")
+    save = page.locator("#system-prompt-save")
+    undo = page.locator("#d2-undo-button")
+    default = r.bricks_state()["system_prompt"]["text"]
+    for custom, blank, name in (
+        ("Réponds en deux mots.", "", "champ vidé"),
+        ("Réponds en trois mots.", "  \n   ", "espaces seuls"),
+    ):
+        field.fill(custom)
+        save.click()
+        expect(status).to_have_text("Prompt système enregistré.", timeout=5000)
+        r.check(undo.count() == 0, f"{name}, texte non vide avant : pas d'« Annuler »")
+        field.fill(blank)
+        save.click()
+        expect(status).to_have_text("Prompt par défaut rétabli.", timeout=5000)
+        expect(field).to_have_value(default, timeout=5000)
+        r.check(
+            r.bricks_state()["system_prompt"]["is_default"] and undo.is_visible(),
+            f"{name} : texte par défaut dans le champ et la séance, « Annuler » proposé",
+        )
+        undo.click()
+        expect(page.locator("#d2-undo")).to_contain_text("Annulé", timeout=5000)
+        expect(field).to_have_value(custom, timeout=5000)
+        r.check(
+            r.bricks_state()["system_prompt"]["text"] == custom and save.is_disabled(),
+            f"{name}, « Annuler » : le prompt personnalisé dans la séance et le champ, "
+            "sans brouillon vide",
+        )
 
 
 def _default_compare_pair(r: Run) -> None:

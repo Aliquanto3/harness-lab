@@ -40,9 +40,9 @@ Cahier : `docs/recette/cahier-recette-lot-t-2026-12-30.html`.
 **Mesures** : parcours complet de 123 scénarios en 26 tranches (23:47 à 00:49, avec d'autres agents) : 4 261 vérifications réussies, 17 en échec dans 4 scénarios. Bouton du modèle : vrai défaut de T5, corrigé (T12). `model_catalog` : vert deux fois seul. `security_module` et `iam` : non reproduits, cause non établie. Lots 5, 7, 8, 13 et 17 rejoués sur `main` après T12 : 764 vérifications, 0 échec. Une session coupée deux fois (redémarrage à 21:12, coupure vers 21:46, reprise à 23:13) : aucun travail perdu.
 
 **Défauts connus, antérieurs au lot sauf mention**
-- Prompt système enregistré pendant « Évaluer l'agent » : écrasé à la fin de l'évaluation.
-- Prompt système vide accepté sans refus (non comparé à la 2.9.0).
-- Barre du bas à 840-911 px (zoom 150 %) : scénario et nom du modèle illisibles. Allemand : la page défile de 18 px à 840 px ; la barre du haut déborde en projection dans certains ordres de scénarios.
+- ~~Prompt système enregistré pendant « Évaluer l'agent » : écrasé.~~ Constat faux, rejoué le 2026-12-31 : l'enregistrement est refusé avec son motif, le texte tapé est gardé.
+- Prompt système enregistré vide : le texte par défaut est remis (voulu, comme en 2.9.0) ; seul le message est trompeur (fiche `spec-harness-lab-corrections-2-10`).
+- Barre du bas à 840-911 px (zoom 150 %) : scénario et nom du modèle illisibles. Allemand : la page défile de 18 px à 840 px (menu d'affichage de la barre du haut) ; la barre du haut déborde en projection dans certains ordres de scénarios.
 - Atelier trop étroit à 390 px. Page Diagnostic : cause brute du fournisseur sous le message.
 - T12 : avec un volet lié ou en projection, « Réinitialiser » se réduit à « ⟲ » et la légende de la jauge disparaît plus tôt.
 - T6 : mémoire libérée dans un autre onglet, le bouton de téléchargement attend le prochain état.
