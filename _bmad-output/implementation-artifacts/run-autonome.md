@@ -162,3 +162,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 16:11 · U12 · review · passe 2 (Sonnet) : 0 Important, 2 low laissés (choix après rechargement sans connexion ; focus d'une 2e fenêtre sans ouvreur), 565 tests ciblés · f58ab1c4
 - 2026-12-31 16:11 · U12 · CI · verte · f58ab1c4
 - 2026-12-31 16:11 · U12 · fusion · PR #405 MERGED · 102b5bf5
+- 2026-12-31 16:45 · U5 · dev · fini, PR #409 empilée sur U4, tests ciblés et E2E verts ; second avis lancé (Haiku) · 08bf397f
