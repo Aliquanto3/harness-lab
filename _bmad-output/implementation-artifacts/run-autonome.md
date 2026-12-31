@@ -117,3 +117,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 14:44 · U1 · CI · verte · 8353596d
 - 2026-12-31 14:44 · U1 · fusion · PR #399 MERGED · e3d5ac53
 - 2026-12-31 14:44 · U1 · recette · E2E rejoués : 102 vérifications, 0 échec · 8353596d
+- 2026-12-31 14:44 · U14 · dev · relancé (Sonnet, agent neuf) · 631e34fc
