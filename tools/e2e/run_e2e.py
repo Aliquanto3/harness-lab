@@ -4937,7 +4937,7 @@ def s_linked_view(r: Run) -> None:
     r.shot("39-mode-projection")
     # Lot K (A1): a selection shown on a hidden pane's chip, whole with 10 px to spare (the
     # fonts of Windows are wider than the container's), the bar on one line, « Réinitialiser »
-    # whole and the gauge's legend never under « Fenêtre ▾ », at four widths, projection mode
+    # whole and the gauge's legend never under « Fenêtre ▾ », at six widths, projection mode
     # then normal mode; at 1024 px (1280 px zoomed to 125 %), the bar and the legend only.
     node("Calculatrice").click()
     page.locator('.pane[data-pane="ctx"] .pane-hide').click()
@@ -4947,7 +4947,8 @@ def s_linked_view(r: Run) -> None:
         if not projection_on:
             _toggle_projection(page)
         mode = "mode projection" if projection_on else "mode normal"
-        for width, height in ((1280, 720), (1366, 768), (1440, 900), (1600, 1000)):
+        widths = ((1280, 720), (1366, 768), (1440, 900), (1600, 1000), (1707, 960), (1920, 1080))
+        for width, height in widths:  # T12: 1707, a 2560 px screen at 150 %
             page.set_viewport_size({"width": width, "height": height})
             time.sleep(0.3)
             if "· lié" not in chip.inner_text():  # a click in the bar may clear the selection
@@ -5460,43 +5461,75 @@ def s_h5(r: Run) -> None:
     _long_gauge_sentence(r)
 
 
+# T12: '' when the gauge's figures show `end`, the last of what must be read (« (60 %) »), inside
+# their box (two lines at most); else why.
+_FIGURES_SHOW_JS = """(f, end) => {
+  const node = [...f.childNodes].find((n) => n.nodeType === 3 && n.data.includes(end));
+  if (!node) return `« ${end} » absent`;
+  const range = document.createRange();
+  range.setStart(node, node.data.indexOf(end));
+  range.setEnd(node, node.data.indexOf(end) + end.length);
+  const box = f.getBoundingClientRect();
+  const out = [...range.getClientRects()].some(
+    (c) => c.right > box.right + 1 || c.bottom > box.bottom + 1);
+  return out ? `« ${end} » coupé` : '';
+}"""
+
+
 def _long_gauge_sentence(r: Run) -> None:
-    """T12: at 1280 px, the gauge saying its first tier (its longest sentence, written into the
-    page: `clear_tool_results` plays the tier itself) keeps « Réinitialiser » in the window."""
+    """T12: the gauge saying its first tier (its longest sentence, written into the page:
+    `clear_tool_results` plays the tier itself) keeps « Réinitialiser » in the window from 768 px,
+    and shows « (60 %) » from 1280 to 1440 px, in the three languages; at 390 px, where the bar is
+    wider than the window anyway, the model menu's button does not widen it."""
     page = r.page
     viewport = page.viewport_size
-    words = _ui_catalogue("fr")["main.gauge.tier_clear"].format(percent=60)
     figures = page.locator("#gauge-figures")
     before = figures.inner_html()
-    for projection_on in (False, True):
-        if projection_on:
+    sentences = [
+        (lang, _ui_catalogue(lang)["main.gauge.tier_clear"].format(percent=60))
+        for lang in ("fr", "en", "de")
+    ]
+    projected = False
+    try:
+        for projection_on in (False, True):
+            if projection_on:
+                _toggle_projection(page)
+                projected = True
+            mode = "mode projection" if projection_on else "mode normal"
+            for width, height in ((1440, 900), (1366, 768), (1280, 720), (840, 433), (768, 1024)):
+                page.set_viewport_size({"width": width, "height": height})
+                time.sleep(0.3)
+                problems = []
+                for lang, words in sentences if width >= 1280 else sentences[:1]:
+                    text = f"≈ 2 700 / 4 096 tokens · 66 % · {words}"
+                    figures.evaluate("(e, t) => { e.textContent = t; }", text)
+                    time.sleep(0.2)
+                    found = _top_bar_problems(r, None)
+                    end = words[words.index("(") : words.index(")") + 1]
+                    if width >= 1280 and (why := figures.evaluate(_FIGURES_SHOW_JS, end)):
+                        found.append(why)
+                    problems += [f"{lang} : {why}" for why in found]
+                r.check(
+                    not problems,
+                    f"{width} × {height} en {mode}, jauge au premier palier : « Réinitialiser » "
+                    "dans la fenêtre" + (", « (60 %) » lisible" if width >= 1280 else ""),
+                    "; ".join(problems),
+                )
+            page.set_viewport_size({"width": 390, "height": 844})
+            time.sleep(0.3)
+            button = page.locator("#model-picker").bounding_box()["width"]
+            reset = page.locator("#reset-button").bounding_box()["width"]
+            r.check(
+                button <= 48 and reset <= 60,
+                f"390 × 844 en {mode} : le bouton du menu des modèles n'élargit pas la barre, "
+                "« Réinitialiser » en symbole",
+                f"{button:.0f} px, {reset:.0f} px",
+            )
+    finally:
+        page.set_viewport_size(viewport)
+        if projected:
             _toggle_projection(page)
-        page.set_viewport_size({"width": 1280, "height": 720})
-        time.sleep(0.3)
-        figures.evaluate("(e, t) => { e.textContent = t; }", f"≈ 2 700 / 4 096 tokens · {words}")
-        time.sleep(0.3)
-        problems = _top_bar_problems(r, None)
-        if cut := _fully_visible(r, "#reset-button"):
-            problems.append(f"« Réinitialiser » {cut}")
-        scroll = page.evaluate(
-            "() => document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth"
-        )
-        if scroll > 1:
-            problems.append(f"la page défile de {scroll} px en largeur")
-        if not figures.evaluate(
-            "(e) => e.scrollWidth > e.clientWidth"
-            " && getComputedStyle(e).textOverflow === 'ellipsis'"
-        ):
-            problems.append("phrase de la jauge non abrégée")
-        mode = "mode projection" if projection_on else "mode normal"
-        r.check(
-            not problems,
-            f"1280 × 720 en {mode}, jauge au premier palier : « Réinitialiser » dans la fenêtre",
-            "; ".join(problems),
-        )
-    _toggle_projection(page)
-    figures.evaluate("(e, h) => { e.innerHTML = h; }", before)
-    page.set_viewport_size(viewport)
+        figures.evaluate("(e, h) => { e.innerHTML = h; }", before)
 
 
 class _Requests(list):
