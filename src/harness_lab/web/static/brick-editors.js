@@ -236,7 +236,8 @@ function syncPrompt(brick) {
   setGone(reset, "disabled", !brick.available, text);
 }
 
-// `text` null: the default one, whose undo puts back the draft it replaced too.
+// `text` null or blank: the default one, whose undo puts back the draft it replaced too,
+// unless that draft is the emptied field.
 async function savePrompt(text) {
   const sent = store.promptDraft;
   let failure = t("main.drawer.save_no_answer");
@@ -254,11 +255,13 @@ async function savePrompt(text) {
     if (store.promptDraft === sent) store.promptDraft = null;
     else if (store.promptDraft) store.promptDraft.base = lines(saved.text); // typed on meanwhile
     promptAlert = null;
-    const note = text === null ? t("main.drawer.default_restored") : t("main.drawer.saved");
+    // `is_default` too: what counts as blank is the session's say.
+    const restored = text === null || (saved.is_default && !text.trim());
+    const note = restored ? t("main.drawer.default_restored") : t("main.drawer.saved");
     promptNote = shown === PROMPT ? { text: note, of: lines(saved.text) } : null;
-    if (text === null && saved.undo) {
+    if (restored && saved.undo) {
       offerUndo("default_prompt", () => {
-        if (!sent || store.promptDraft) return;
+        if (!sent?.text.trim() || store.promptDraft) return;
         store.promptDraft = sent;
         promptNote = null;
         changed();
