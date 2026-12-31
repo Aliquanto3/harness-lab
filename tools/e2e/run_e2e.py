@@ -18714,7 +18714,7 @@ def _example_draw(r: Run, where: str) -> None:
         f"{where} : un réglage bougé efface la puce d'exemple et ses marques, l'historique reste",
         page.inner_text("#llm-step-history"),
     )
-    # « Revenir aux valeurs du harnais » moves every setting: the chip and its marks go too.
+    # « Réinitialiser les réglages » moves every setting: the chip and its marks go too.
     page.click("#llm-step-button")
     expect(page.locator("#llm-step-drawn .llm-output-chip.is-example")).to_have_count(
         1, timeout=5000
@@ -18725,7 +18725,7 @@ def _example_draw(r: Run, where: str) -> None:
     expect(page.locator("#distribution-bars .dist-row.is-chosen")).to_have_count(0, timeout=5000)
     r.check(
         page.locator("#logits-bars .dist-row.is-chosen").count() == 0,
-        f"{where} : « Revenir aux valeurs du harnais » efface la puce d'exemple et ses marques",
+        f"{where} : « Réinitialiser les réglages » efface la puce d'exemple et ses marques",
     )
     _set_lab_sampling(r)
 
@@ -18848,6 +18848,21 @@ def _lab_sofar(r: Run) -> None:
         "Sortie : le tirage a son tableau, « 0 $ d'API », rien de mesuré n'est écrit 0",
         str(rows),
     )
+    # The browser's own accessibility tree: laid out in a row, it is still a table read aloud.
+    cdp = page.context.new_cdp_session(page)
+    nodes = cdp.send("Accessibility.getFullAXTree")["nodes"]
+    cdp.detach()
+    said = [
+        (n["role"]["value"], n.get("name", {}).get("value", ""))
+        for n in nodes
+        if not n["ignored"] and n.get("role", {}).get("value") in ("table", "rowheader")
+    ]
+    r.check(
+        ("table", "Coût et empreinte") in said
+        and sum(role == "rowheader" for role, _ in said) >= len(_FOOTPRINT_KINDS),
+        "Sortie : au lecteur d'écran, le tableau reste un tableau, ses lignes nommées",
+        str(said),
+    )
     page.fill("#llm-prompt", "une ligne de texte assez longue\n" * 40)
     box = page.locator("#llm-step-text")
     size = box.evaluate(
@@ -18898,6 +18913,46 @@ def _lab_twice_and_reset(r: Run) -> None:
         "« Deux fois à température 0 » : curseurs de A et B à 0 à l'écran, B reprend les autres"
         " réglages de A, ce qui part est ce qui est affiché",
         f"affiché {shown} · envoyé {sent}",
+    )
+    # The text cut, its candidates kept; then a click refused: the settings come back, and
+    # nothing is asked of the session's candidates while the request is on its way.
+    seq = r.ev.mark()
+    page.click("#tokenize-button")
+    r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"].endswith(".step"), 30)
+    expect(twice).to_be_enabled(timeout=10_000)
+    page.locator("#lane-a-temperature").fill("0.9")
+    page.locator("#lane-a-temperature").dispatch_event("change")
+    page.locator("#compare-temperature").fill("1.2")
+    page.locator("#compare-temperature").dispatch_event("change")
+    page.wait_for_timeout(400)  # the bars of these moves asked for
+
+    def refuse(route) -> None:  # noqa: ANN001
+        time.sleep(0.4)
+        route.fulfill(status=409, json={"detail": "Refus (e2e)."})
+
+    page.route("**/api/intentions/llm_compare", refuse)
+    try:
+        page.evaluate("performance.clearResourceTimings()")
+        twice.click()
+        expect(page.locator("#compare-status")).to_have_text("Refus (e2e).", timeout=5000)
+    finally:
+        page.unroute_all(behavior="wait")
+    page.wait_for_timeout(400)
+    asked = page.evaluate(
+        """() => { const all = performance.getEntriesByType('resource');
+          const sent = all.find(e => e.name.endsWith('/llm_compare'));
+          const bars = all.filter(e => e.name.endsWith('/llm_lab/distribution'));
+          return [bars.filter(e => e.startTime < sent.responseEnd).length, bars.length]; }"""
+    )
+    back = [float(page.input_value(f"#{x}-temperature")) for x in ("sampling", "lane-a", "compare")]
+    r.check(
+        back == [0.9, 0.9, 1.2]
+        and asked[0] == 0
+        and asked[1] >= 1
+        and _table_rows(page, "#compare-footprint").get("head") == ["Réglage A", "Réglage B"],
+        "« Deux fois à température 0 » refusé : les réglages d'avant reviennent, les barres"
+        " attendent la réponse, les textes encore affichés gardent leur tableau",
+        f"{back} · {asked}",
     )
     for button in ("#compare-reset", "#sampling-reset"):
         page.locator("#lane-a-temperature").fill("1.1")
