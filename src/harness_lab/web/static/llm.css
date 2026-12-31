@@ -1553,6 +1553,14 @@ s.llm-transfo-token {
   }
 }
 
+/* U15: in projection mode the draw's table, beside its settings, pushed the page sideways up to
+   970 px: under them, as at 900 px. */
+@media (width > 900px) and (width < 1000px) {
+  :root.projection .llm-output-draw {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* U9: U5's table under what a generation produced. */
 .llm-footprint {
   margin-top: var(--spacing-3);

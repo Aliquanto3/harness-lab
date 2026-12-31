@@ -12591,6 +12591,76 @@ def _spend_in_bar(r: Run, lang: str) -> None:
     page.set_viewport_size(viewport)
 
 
+# U15: around each threshold of the shared bar (pages.css), and the usual windows.
+_SPEND_WIDTHS = (
+    *(768, 840, 879, 880, 901, 911, 939, 940, 999, 1000, 1019, 1020, 1099, 1100, 1152, 1169, 1170),
+    *(1200, 1240, 1279, 1280, 1319, 1320, 1339, 1340, 1366, 1400, 1401, 1439, 1440, 1499, 1500),
+    *(1536, 1539, 1540, 1560, 1561, 1600, 1609, 1610, 1680, 1760, 1761, 1840, 1841, 1920),
+)
+# U15: the longest range, then a long total with a count of refusals on « Activité ».
+_SPEND_TOTALS = (("≈ 0,0012 $", "0,035–0,23 g CO₂e*", 0), ("≈ 12,34 $", "310–850 g CO₂e*", 12))
+_SPEND_TOTAL_JS = """([amount, carbon, refusals, partial, chip]) => {
+  const q = (i) => document.getElementById(i);
+  const set = (i, text) => { q(i).textContent = text; q(i).hidden = !text; };
+  set('bar-spend-amount', amount); set('bar-spend-carbon', carbon);
+  set('bar-spend-partial', partial); set('bar-spend-saved', chip);
+  set('bar-log-count', refusals ? String(refusals) : '');
+  const out = [];
+  if (!q('bar-spend-toggle').checkVisibility()) out.push('« Dépense » absente');
+  const right = q('bar-spend-toggle').getBoundingClientRect().right;
+  if (q('bar-spend-saved').getBoundingClientRect().right > right + 1)
+    out.push('pastille hors du bouton « Dépense »');
+  if (![...q('bar-log-toggle').children].some((e) => e.getBoundingClientRect().width > 8))
+    out.push('« Activité » vide');
+  return out; }"""
+
+
+def _spend_on_pages(r: Run, lang: str) -> None:
+    """U15: on the seven pages (the main one has 32 px more for its bar), from 768 to 1920 px,
+    normal and projection mode: the cost and the carbon whole, the shared bar whole, no scroll."""
+    page = r.page
+    viewport = page.viewport_size
+    texts = _ui_catalogue(lang)
+    chip = texts["common.bar.spend.time_saved"].format(seconds="12,3")
+    partial = texts["common.bar.spend.partial"]
+    for projection in (False, True):
+        if projection:
+            _toggle_projection(page)
+        problems = []
+        measured = 0
+        for path in ("/", "/llm", "/rag", "/mcp", "/security", "/evaluation", "/diagnostic"):
+            page.goto(f"{r.stack.app_url}{path}")
+            expect(page.locator("#bar-spend-toggle")).to_be_visible(timeout=10_000)
+            page.evaluate("() => document.fonts.ready.then(() => true)")
+            mode = page.evaluate("() => document.documentElement.classList.contains('projection')")
+            if mode != projection:
+                problems.append(f"{path} : mode projection {mode}")
+            for width in _SPEND_WIDTHS:
+                page.set_viewport_size({"width": width, "height": 900})
+                for amount, carbon, refusals in _SPEND_TOTALS:
+                    found = page.evaluate(
+                        _SPEND_TOTAL_JS, [amount, carbon, refusals, partial, chip]
+                    )
+                    found += _site_nav_problems(r)
+                    if cut := page.evaluate(_SPEND_CUT_JS):
+                        found.append(cut)
+                    if (scroll := page.evaluate(_H_SCROLL_JS)) > 1:
+                        found.append(f"défile de {scroll} px ({page.evaluate(_WIDEST_JS)})")
+                    problems += [f"{path} {width} px, {amount} : {why}" for why in found]
+                    measured += 1
+        r.check(
+            not problems,
+            f"{lang}, mode {'projection' if projection else 'normal'}, sept pages, de 768 à "
+            "1920 px : coût et carbone entiers dans « Dépense », barre commune entière, "
+            "« Activité » visible, aucun défilement",
+            "; ".join(problems[:12]) or f"{measured} mesures",
+        )
+        page.set_viewport_size(viewport)
+        r.goto_app()
+        if projection:
+            _toggle_projection(page)
+
+
 def _ui_route_down(r: Run) -> None:
     """Matrix « Route injoignable »: `/api/ui_texts` aborted, the page reloaded: the HTML keeps
     its French, `t()` gives the key and says so in the console. Then the route back."""
@@ -12655,6 +12725,7 @@ def _ui_language(r: Run) -> None:
         _readable_bar(r, lang)
         _narrow_language_bar(r, lang)
         _spend_in_bar(r, lang)
+        _spend_on_pages(r, lang)
     r.shot_element("ui-language-de-barre", ".top-bar")
     r.shot_element("ui-language-de-barre-commune", ".site-nav")
     _ui_route_down(r)

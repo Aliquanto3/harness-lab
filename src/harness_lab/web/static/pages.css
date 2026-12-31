@@ -215,8 +215,10 @@
    « Dépense » with its economy chip), 1257 px for 1230 in German, 1382 px for 1262 in German
    projection mode. Up to 1400 px (app.css's threshold too) it tightens its gaps, its padding and
    its buttons'; nothing is hidden, « Dépense » stays whole in every language. This rule sets
-   the gap for every width below, the 1100 px one above only adds to it. */
-@media (max-width: 1400px) {
+   the gap for every width below, the 1100 px one above only adds to it.
+   U15: up to 1560 px (1400 px before): the seventh tab (U7) and the carbon (U5) together cut the
+   button's total from 1401 to 1496 px. */
+@media (max-width: 1560px) {
   .site-nav {
     gap: var(--spacing-1);
     padding: 0 var(--spacing-2);
@@ -247,10 +249,10 @@
   }
 }
 
-/* Under 1200 px (C2: 1100 px before, « Dépense » pushed the page), the bar tightens and the
+/* Under 1280 px (C2: 1200 px; U15: the seventh tab and the carbon), the bar tightens and the
    menu's face keeps the theme's symbol and the language's code (its accessible name and its
-   panel unchanged): the five links stay whole. */
-@media (width < 1200px) {
+   panel unchanged): the links stay whole. */
+@media (width < 1280px) {
   .display-menu-word {
     display: none;
   }
@@ -693,8 +695,8 @@ span.turn-group-footprint .ico,
 
 /* C2: on the seven pages, « Dépense » shown never pushes « Affichage ▾ » out of the bar. The words
    of the tools go first (their symbols, names and tooltips stay), then the gaps; last, the
-   economy's chip is cut, whole in its tooltip, its button's name and the panel. */
-@media (width < 1200px) {
+   economy's chip is cut, whole in its tooltip, its button's name and the panel. U15: 1280 px. */
+@media (width < 1280px) {
   .glossary-word {
     display: none;
   }
@@ -704,7 +706,7 @@ span.turn-group-footprint .ico,
   }
 }
 
-@media (max-width: 1400px) {
+@media (width < 1440px) {
   :root.projection .glossary-word {
     display: none;
   }
@@ -714,8 +716,9 @@ span.turn-group-footprint .ico,
   }
 }
 
-/* U5: up to 1760 px (1600 px before), or the cost and the carbon are cut just over 1600 px. */
-@media (width > 1400px) and (max-width: 1760px) {
+/* U5: up to 1760 px (1600 px before), or the cost and the carbon are cut just over 1600 px.
+   U15: up to 1840 px, for German with the count of refusals. */
+@media (width > 1400px) and (max-width: 1840px) {
   :root.projection .site-nav {
     gap: var(--spacing-1);
     padding: 0 var(--spacing-2);
@@ -767,13 +770,13 @@ span.turn-group-footprint .ico,
 
 /* U5: the cost and the carbon are never cut. What gives way first is « (partiel) », kept in the
    button's name, its tooltip and the panel (the carbon's « * » stays); then, in German, the button's word. */
-@media (width < 1240px) {
+@media (width < 1340px) {
   #bar-spend-partial {
     display: none;
   }
 }
 
-@media (width < 1440px) {
+@media (width < 1610px) {
   :root.projection #bar-spend-partial {
     display: none;
   }
@@ -786,8 +789,49 @@ span.turn-group-footprint .ico,
   }
 }
 
-/* Under 1100 px, the carbon goes under the cost, in the button's own height. */
-@media (width < 1100px) {
+/* U15: in projection mode, the tabs take the size of the bar's other labels (still above the
+   normal mode's) before any word goes; the chip, no longer readable there, goes at 1280 px. */
+@media (width >= 1280px) and (width < 1540px) {
+  :root.projection .site-nav > a:not(.site-nav-brand) {
+    font-size: var(--typography-label-font-size);
+  }
+}
+
+@media (width >= 1280px) and (width < 1320px) {
+  :root.projection .bar-spend-saved {
+    display: none;
+  }
+}
+
+/* U15: from 840 px, the bar on one line: no room for the chip, and the tabs at the labels' size
+   (German's already are). */
+@media (width >= 840px) and (width < 940px) {
+  .site-nav {
+    padding: 0 var(--spacing-1);
+  }
+
+  .bar-group {
+    gap: var(--spacing-1);
+  }
+
+  .site-nav > a:not(.site-nav-brand) {
+    font-size: var(--typography-label-font-size);
+  }
+
+  .bar-spend-saved {
+    display: none;
+  }
+}
+
+@media (width >= 1000px) and (width < 1020px) {
+  :root:lang(de) .site-nav > a:not(.site-nav-brand) {
+    font-size: var(--typography-label-font-size);
+  }
+}
+
+/* Under 1170 px (U15: 1100 px before), the carbon goes under the cost, in the button's own
+   height. */
+@media (width < 1170px) {
   .bar-spend-total {
     display: grid;
     line-height: 1.15;
