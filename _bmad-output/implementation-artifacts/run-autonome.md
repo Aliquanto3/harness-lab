@@ -265,3 +265,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 21:19 · RECETTE · fusion · PR #415 MERGED · f2a8b1d8
 - 2026-12-31 21:45 · U15 · dev · PR #418 : total « Dépense » entier de 768 à 1920 px sur sept pages (cause : U5 et U7 ensemble) ; l'Atelier LLM en projection ne défile plus en largeur vers 911 px ; second avis lancé · 6ee35004
 - 2026-12-31 21:48 · U15 · second-avis · #418 : 3 medium, 3 low ; revue lancée (Opus) · 6ee35004
+- 2026-12-31 22:02 · U15 · e2e · tranche 25, rag_lab_decision : échec intermittent, clic « Ajouter » sans effet dans Construire ; 3 rejeux isolés verts, cause en recherche (hl-w1, fix/rag-ajout-etape) · 87b31ef1
