@@ -2906,9 +2906,37 @@ s.llm-transfo-token {
   color: var(--color-ink-soft);
 }
 
+/* A narrow screen has no room for a sentence beside the blocks (it would cut its words): the
+   sentence goes above the three, the bracket stays on their right. */
 @media (max-width: 600px) {
-  .load-blocks {
-    --load-time-column: 7.5rem;
+  .load-group {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--spacing-2);
+  }
+
+  .load-brace {
+    grid-area: 1 / 1;
+  }
+
+  .load-brace::before {
+    content: none;
+  }
+
+  .load-group-blocks {
+    grid-area: 2 / 1;
+    position: relative;
+    padding-right: 1.1rem;
+  }
+
+  .load-group-blocks::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    right: 0;
+    width: 0.6rem;
+    border: 2px solid var(--color-ink-soft);
+    border-left: 0;
+    border-radius: 0 var(--rounded-sm) var(--rounded-sm) 0;
   }
 }
 

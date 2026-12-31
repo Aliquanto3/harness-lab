@@ -115,7 +115,9 @@ BLOCK = ("function footprintBlock(", "\n}\n")
 def _run(tmp_path: Path, parts: list[tuple[str, str]], script: str, given=None):  # noqa: ANN001, ANN202
     """What `script` pushed in `out`, run after these parts of the page's code."""
     source = (STATIC_DIR / "llm.js").read_text(encoding="utf-8")
-    code = [_part(source, *part) + ("\n}\n" if part in (JOURNAL, BLOCK) else "\n") for part in parts]
+    code = [
+        _part(source, *part) + ("\n}\n" if part in (JOURNAL, BLOCK) else "\n") for part in parts
+    ]
     path = tmp_path / "around.mjs"
     path.write_text(
         HARNESS + "\n".join(code) + script + "\nconsole.log(JSON.stringify(out));\n",
@@ -167,7 +169,8 @@ store.lastLoad = given;
 renderLastLoad();
 const [group, ready] = $("loading-blocks").children;
 const [brace, inner] = group.children;
-out.push([...inner.children.map((b) => b.children.at(-1).textContent), ready.children.at(-1).textContent]);
+const last = (b) => b.children.at(-1).textContent;
+out.push([...inner.children.map(last), last(ready)]);
 out.push(brace.textContent);
 out.push(duration(given.at(-1).payload.duration_ms));
 """,
@@ -515,7 +518,9 @@ out.push(table());
     assert duration[0] == "Durée" and all(c.endswith(" s") for c in duration[1:])
     assert cost == ["Coût", "0 $ d'API", "0 $ d'API"]
     # CodeCarbon absent: « non mesuré », never a 0.
-    assert rest == [[name, "non mesuré", "non mesuré"] for name in ("Électricité", "Carbone", "Eau")]
+    assert rest == [
+        [name, "non mesuré", "non mesuré"] for name in ("Électricité", "Carbone", "Eau")
+    ]
     assert again is None
 
 
@@ -695,7 +700,8 @@ out.push($("reading-answer").textContent);
 out.push($("generate-status").textContent, $("reading-thinking").hidden);
 out.push($("reading-thought").textContent, $("reading-thinking-title").textContent);
 const [table, ...notes] = $("reading-measures").children;
-const rows = table.children.at(-1).children.map((r) => r.children.map((c) => c.textContent).join(" : "));
+const line = (r) => r.children.map((c) => c.textContent).join(" : ");
+const rows = table.children.at(-1).children.map(line);
 out.push([...rows, ...notes.map((c) => c.textContent)]);
 """,
         events,

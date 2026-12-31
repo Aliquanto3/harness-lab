@@ -17320,13 +17320,9 @@ def _file_load(route) -> None:  # noqa: ANN001
     route.fulfill(response=response, json=body)
 
 
-def _table_rows(page: Page, root: str) -> dict[str, list[str]]:
-    """U10: the cells of each row of the footprint table inside `root`, by the row's kind."""
-    rows = page.eval_on_selector_all(
-        f"{root} .footprint-table tbody tr",
-        "rows => rows.map(r => [r.dataset.kind, [...r.cells].slice(1).map(c => c.textContent)])",
-    )
-    return {kind: [_plain(cell) for cell in cells] for kind, cells in rows}
+def _plain_rows(page: Page, host: str) -> dict[str, list[str]]:
+    """U10: `_table_rows`, its no-break spaces made plain."""
+    return {k: [_plain(c) for c in cells] for k, cells in _table_rows(page, host).items()}
 
 
 def _lab_looks(r: Run, target: str, name: str) -> None:
@@ -17485,14 +17481,11 @@ def _lab_compare(r: Run) -> None:
             " mêmes réglages",
             str(columns),
         )
-        rows = _table_rows(page, "#twice-footprint")
-        heads = [
-            _plain(h) for h in page.locator("#twice-footprint thead th").all_inner_texts()
-        ]
+        rows = _plain_rows(page, "#twice-footprint")
+        heads = rows.get("head")
         r.check(
             heads == ["Sans réflexion", "Avec réflexion"]
-            and list(rows)[:4]
-            == ["reasoning_tokens", "answer_tokens", "duration", "cost"]
+            and list(rows)[:5] == ["head", "reasoning_tokens", "answer_tokens", "duration", "cost"]
             and rows["reasoning_tokens"][0] == "aucune reçue"
             and "fragment" in rows["reasoning_tokens"][1]  # a served model: the stream's pieces
             and all("fragment" in c for c in rows["answer_tokens"])
@@ -17501,7 +17494,7 @@ def _lab_compare(r: Run) -> None:
             and all(c == "non mesuré" or "Wh" in c for c in rows["energy"]),
             "raisonnement : un tableau commun sous les colonnes, tokens, durée, coût local et"
             " empreinte, sans puis avec",
-            f"{heads} · {rows}",
+            str(rows),
         )
         _lab_looks(r, "#twice-body", "raisonnement")
         r.check(
@@ -17638,15 +17631,19 @@ def _lab_around(r: Run) -> None:
         page.set_viewport_size({"width": 390, "height": 844})
         time.sleep(0.3)
         tall = [blocks.nth(i).bounding_box() for i in range(4)]
+        label = brace.bounding_box()  # above the three, one line or two, never a cut word
+        above = label["y"] + label["height"] <= tall[0]["y"] + 1 and label["width"] > 200
         over = page.evaluate(
             "document.documentElement.scrollWidth - document.documentElement.clientWidth"
         )
         page.set_viewport_size({"width": 1600, "height": 1000})
         r.check(
             all(a["y"] + a["height"] <= b["y"] for a, b in zip(tall, tall[1:], strict=False))
-            and over <= 0,
-            "à 390 px les blocs restent de haut en bas, sans débordement",
-            f"débordement {over}",
+            and over <= 0
+            and above,
+            "à 390 px les blocs restent de haut en bas, la phrase de l'accolade au-dessus, sans"
+            " débordement",
+            f"débordement {over} · {label}",
         )
     finally:
         page.unroute("**/api/llm_lab")
@@ -18643,7 +18640,7 @@ def _llm_screen(r: Run) -> None:
     )
     _lab_tab(page, "around")
     first = page.inner_text("#reading-first-token")
-    rate = _table_rows(page, "#reading-measures").get("output_rate", [""])[0]
+    rate = _plain_rows(page, "#reading-measures").get("output_rate", [""])[0]
     r.check(
         ended["payload"]["status"] == "completed"
         and first.startswith("Premier token après")
@@ -18663,6 +18660,7 @@ def _llm_screen(r: Run) -> None:
         answer[:80],
     )
     _generation_extras(r, ended["payload"], "longuement", "llama-server")
+    _lab_looks(r, "#reading-measures", "lecture")
     _lab_tab(page, "inside")
     _lab_questions_and_window(r)
     light = _contrast_sweep(r, ["main"])
@@ -18687,6 +18685,8 @@ def _llm_screen(r: Run) -> None:
         f"{bubbles} → {page.locator('#chat .bubble').count()}",
     )
 
+    _lab_u10_languages(r)
+
     # (7) Back to the fake cloud A: no memory on this workstation.
     _pick_model(r, A_LABEL)
     _goto_lab(r)
@@ -18702,6 +18702,46 @@ def _llm_screen(r: Run) -> None:
 
 
 _LAB_SAMPLING = {"temperature": 0.2, "top_k": 5, "top_p": 0.9, "min_p": 0.05}
+
+
+def _lab_u10_languages(r: Run) -> None:
+    """U10 in `en` and `de`: the brace, the reading's table and the common table of part C, in
+    the language, whole at 390 px and in projection. Always ends in French."""
+    page = r.page
+    expected = {
+        "en": ("Measured together: 1.2 s", "Read speed", ["Without thinking", "With thinking"]),
+        "de": (
+            "Zusammen gemessen: 1,2 s",
+            "Lesegeschwindigkeit",
+            ["Ohne Nachdenken", "Mit Nachdenken"],
+        ),
+    }
+    try:
+        for lang, (brace, speed, heads) in expected.items():
+            _switch_language(r, lang)
+            page.route("**/api/llm_lab", _file_load)
+            try:
+                page.goto(f"{r.stack.app_url}/llm")
+                expect(page.locator("body[data-lab-ready]")).to_be_attached(timeout=10_000)
+                _lab_tab(page, "around")
+                said = _plain(page.inner_text("#loading-blocks .load-brace"))
+                r.check(said == brace, f"{lang} : l'accolade du chargement", said)
+                _lab_looks(r, "#sec-loading", f"chargement-{lang}")
+            finally:
+                page.unroute("**/api/llm_lab")
+            page.click("#generate-button")
+            expect(page.locator("#reading-measures")).to_be_visible(timeout=30_000)
+            table = page.inner_text("#reading-measures")
+            r.check(speed in table, f"{lang} : le tableau de la lecture", table[:120])
+            _lab_looks(r, "#reading-measures", f"lecture-{lang}")
+            page.click("#twice-button")
+            expect(page.locator("#twice-footprint")).to_be_visible(timeout=30_000)
+            rows = _plain_rows(page, "#twice-footprint")
+            said = f"{lang} : le tableau commun du raisonnement"
+            r.check(rows.get("head") == heads, said, str(rows))
+            _lab_looks(r, "#twice-footprint", f"raisonnement-{lang}")
+    finally:
+        _switch_language(r, "fr")
 
 
 def _candidates_unavailable(r: Run, name: str, where: str) -> None:
@@ -19381,7 +19421,7 @@ def _generation_extras(r: Run, payload: dict[str, Any], sent: str, label: str) -
         f"{rendered[:80]!r} · {legend[:80]!r}",
     )
     measures = page.locator("#reading-measures")
-    rows = _table_rows(page, "#reading-measures")
+    rows = _plain_rows(page, "#reading-measures")
     cells = {kind: values[0] for kind, values in rows.items()}
     text = measures.inner_text() if measures.is_visible() else ""
     local = payload.get("hosting") == "local"
