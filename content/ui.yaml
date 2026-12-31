@@ -1605,7 +1605,7 @@ main:
       sensor_computed: "Une règle fixe décide."
       sensor_inferred: "C'est un modèle qui juge : il peut se tromper."
       notes:  # by brick id: what its roles are, when it has more than one
-        hooks: "L'injection de contexte (H3) ajoute une consigne : c'est le guide. Le garde-fou (H1) bloque une lecture interdite : c'est le capteur."
+        hooks: "H3 ajoute une consigne (guide), H1 bloque une lecture interdite (capteur)."
   outbound_summary:
     no_turn: "Aucun tour affiché : rien n'a quitté le poste pendant un tour."
     at_turn: "Au tour {n}"

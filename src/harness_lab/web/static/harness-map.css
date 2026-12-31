@@ -42,6 +42,10 @@
   cursor: pointer;
 }
 
+:is(.harness-map-show-all, .harness-map-filter-choice, .harness-map-brick) {
+  font-family: inherit;
+}
+
 .harness-map-dialog button:focus-visible,
 .harness-map-dialog a:focus-visible,
 .harness-map-detail:focus-visible {
@@ -225,7 +229,8 @@
 
 .harness-map-brick {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  /* The name is never overlapped: short of room, the role and the state take two lines. */
+  grid-template-columns: auto minmax(min-content, 1fr) auto;
   gap: 0 var(--spacing-2);
   align-items: center;
   width: 100%;

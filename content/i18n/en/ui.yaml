@@ -1592,7 +1592,7 @@ main:
       sensor_computed: "A fixed rule decides."
       sensor_inferred: "A model judges: it can be wrong."
       notes:  # by brick id: what its roles are, when it has more than one
-        hooks: "Context injection (H3) adds an instruction: that is the guide. The guardrail (H1) blocks a forbidden read: that is the sensor."
+        hooks: "H3 adds an instruction (guide), H1 blocks a forbidden read (sensor)."
   outbound_summary:
     no_turn: "No turn shown: nothing left the workstation during a turn."
     at_turn: "At turn {n}"

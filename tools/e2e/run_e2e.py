@@ -27448,7 +27448,8 @@ def s_harness_map_panel(r: Run) -> None:
         # The places, along a turn.
         at = page.evaluate(
             "() => Object.fromEntries([...document.querySelectorAll('.harness-map-box')].map(e => {"
-            " const b = e.getBoundingClientRect(); return [e.dataset.subsystem, [b.left, b.top]]; }))"
+            " const b = e.getBoundingClientRect(); "
+            " return [e.dataset.subsystem, [b.left, b.top]]; }))"
         )
         r.check(
             at["memory"][0] < at["llm"][0] < at["tools"][0] == at["orchestration"][0]
