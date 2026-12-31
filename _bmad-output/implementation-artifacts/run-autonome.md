@@ -267,3 +267,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 21:48 · U15 · second-avis · #418 : 3 medium, 3 low ; revue lancée (Opus) · 6ee35004
 - 2026-12-31 22:02 · U15 · e2e · tranche 25, rag_lab_decision : échec intermittent, clic « Ajouter » sans effet dans Construire ; 3 rejeux isolés verts, cause en recherche (hl-w1, fix/rag-ajout-etape) · 87b31ef1
 - 2026-12-31 22:06 · U15 · e2e · parcours complet : 131 scénarios, 4740 vérifications réussies, 5 en échec (3 causes : contrôle Sécurité corrigé, total « Dépense » #418, clic « Ajouter » du RAG en recherche) ; tranches 7, 12 et 25 à rejouer sur la version finale · 87b31ef1
+- 2026-12-31 22:20 · U15 · dev · PR #419 : palette du RAG recréée à chaque redessin (retour de /api/diagnostic après l'ouverture), clic ou choix perdu ; antérieur au lot ; 217 vérifications E2E, 1095 tests, 0 échec ; retouche, second avis lancé · f67106f3
