@@ -53,8 +53,8 @@ Le menu **Affichage ▾**, à droite, règle le thème, la [langue](#langue) et 
   MCP, skills, hooks, garde-fous, sous-agent, compression) est une ligne, au contour de la couleur
   de sa discipline (celle de la légende) et au fond teinté si elle est allumée : son interrupteur
   et son nom, avec un résumé au survol ou au focus. Le bandeau de son tiroir reprend cette couleur,
-  écrit la discipline et porte le même interrupteur ; brique éteinte, ses options sont en attente,
-  avec un bouton « Activer ». La ligne dit aussi « Sort du poste » si une option
+  écrit la discipline et porte le même interrupteur ; brique éteinte, ses options sont en attente
+  et une phrase renvoie à l'interrupteur de l'en-tête. La ligne dit aussi « Sort du poste » si une option
   activée en sort, « À installer », « Au prochain message » et « Imposé par ce modèle ». Un clic
   sur le nom ouvre la carte de la brique dans un tiroir à droite : options, garde-fous,
   permissions, téléchargements, puis l'explication (en bref, gain et coût, fonctionnement,
@@ -193,9 +193,11 @@ ligne tienne sur une rangée. L'élément à utiliser est entouré
 (contour plein et pointillé) ; quand il est caché, c'est le bouton qui l'ouvre qui l'est (« ⋯ »
 pour « Rejouer le dernier prompt »). Chaque étape se coche seule quand l'action est faite (tour
 terminé, brique éteinte, prompt système enregistré) ; une étape de lecture se coche à la main
-dans la liste qu'ouvre le compteur. En fin de parcours, la ligne dit « Parcours terminé. Passez
-au scénario suivant. » et la flèche « Scénario suivant » est entourée : rien ne change de
-scénario tout seul.
+dans la liste qu'ouvre le compteur. En fin de parcours, le
+bouton « Faire cette étape » devient « Scénario suivant : {titre} » :
+il fait comme la flèche « Scénario suivant » de la barre du bas, dans le parcours choisi, et
+prévient à côté que la conversation sera vidée. Au dernier scénario du parcours, la ligne le dit,
+sans bouton. Rien ne change de scénario tout seul.
 
 Pour le formateur :
 
