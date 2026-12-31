@@ -2053,6 +2053,11 @@ def create_app(
     def security_page() -> FileResponse:
         return FileResponse(STATIC_DIR / "security.html")
 
+    @app.get("/evaluation")
+    def evaluation_page() -> FileResponse:
+        """U7: the cases, their runs and the comparison (`/api/agent_eval/*`)."""
+        return FileResponse(STATIC_DIR / "evaluation.html")
+
     @app.post("/api/intentions/guardrail_mode")
     def guardrail_mode(intention: GuardrailModeIntention) -> dict[str, bool]:
         """CAP-5, class (a): a guardrail's mode, effective from the next check."""

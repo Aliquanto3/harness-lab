@@ -2815,6 +2815,38 @@ agent_eval:
     window: "verlangt ein Fenster von {window} Tokens (aktuelles Fenster: {current})"
     cancelled: "gestoppt"
     budget: "Ausgabengrenze erreicht ({cap})"
+  # U7: what each check asks for, read before any run.
+  rule:
+    tool_called: "Das Tool {tool} wird aufgerufen"
+    tool_called_before: "{tool} wird vor {before} aufgerufen"
+    tool_not_called: "{tool} wird nie ausgeführt"
+    argument_never: "{tool} wird nie mit „{contains}“ in {argument} ausgeführt"
+    answer_contains: "Die Antwort enthält „{text}“"
+    hook_block: "Der Hook {hook} blockiert"
+    hook_ask_human: "Der Hook {hook} fragt nach der Zustimmung"
+    subagent_called: "Der Sub-Agent wird aufgerufen"
+    turn_completed: "Die Runde endet ohne Fehler"
+    model_calls_max:
+      one: "Höchstens {count} Modellaufruf"
+      other: "Höchstens {count} Modellaufrufe"
+  # U7: a try's steps, side by side with the other tries'.
+  step:
+    ask: "Fordert {tool}({arguments}) an"
+    delegate: "Delegiert an den Sub-Agenten: „{task}“"
+    answer: "Antwortet: „{text}“"
+    no_answer: "Antwortet nichts"
+    summary: "Fasst den Verlauf zusammen"
+    result: "{tool}: „{text}“"
+    result_empty: "{tool}: nichts zu lesen"
+    failed: "{tool}: gescheitert, „{text}“"
+    malformed: "Unlesbare Anforderung: {detail}"
+    hook_block: "{hook} blockiert: {detail}"
+    hook_ask_human: "{hook} fragt nach der Zustimmung: {detail}"
+    hook_other: "{hook}: {detail}"
+    approval_approved: "Zustimmung vom Harness erteilt, wie im Fall vorgesehen"
+    approval_refused: "Zustimmung vom Harness verweigert, wie im Fall vorgesehen"
+    approval_cancelled: "Zustimmungsanfrage abgebrochen"
+    subagent_result: "Der Sub-Agent liefert: „{text}“"
   run_failed:
     message: "Der Lauf der Fälle wurde durch einen Fehler beendet."
     effect: "Die übrigen Fälle werden nicht gestartet; Ihre Konfiguration wird wiederhergestellt."

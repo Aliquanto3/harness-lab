@@ -165,15 +165,15 @@ def test_compare_runs_the_four_changes_and_the_order():
         "fixed",
         "unchanged",
     )
-    assert (rows["w"].change, rows["w"].absent_from, rows["w"].a) == ("absent", "a", "not_run")
-    assert (rows["v"].change, rows["v"].absent_from, rows["v"].b) == ("absent", "b", None)
-    assert (rows["n"].change, rows["n"].absent_from, rows["n"].a) == ("absent", "a", None)
+    assert (rows["w"].change, rows["w"].absent_from, rows["w"].a) == ("not_run", "a", "not_run")
+    assert (rows["v"].change, rows["v"].absent_from, rows["v"].b) == ("not_run", "b", None)
+    assert (rows["n"].change, rows["n"].absent_from, rows["n"].a) == ("not_run", "a", None)
 
 
-def test_compare_runs_not_run_on_both_sides_is_unchanged():
+def test_compare_runs_not_run_on_both_sides_compares_nothing():
     a, b = make_run("r1", {"w": "not_run"}), make_run("r2", {"w": "not_run"})
     (row,) = runs.compare_runs(a, b).rows
-    assert (row.change, row.absent_from) == ("unchanged", None)
+    assert (row.change, row.absent_from) == ("not_run", None)
 
 
 @pytest.mark.parametrize(

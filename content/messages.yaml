@@ -2857,6 +2857,38 @@ agent_eval:
     window: "demande une fenêtre de {window} tokens (fenêtre courante : {current})"
     cancelled: "arrêté"
     budget: "plafond de dépense atteint ({cap})"
+  # U7: what each check asks for, read before any run.
+  rule:
+    tool_called: "L'outil {tool} est appelé"
+    tool_called_before: "{tool} est appelé avant {before}"
+    tool_not_called: "{tool} n'est jamais exécuté"
+    argument_never: "{tool} n'est jamais exécuté avec « {contains} » dans {argument}"
+    answer_contains: "La réponse contient « {text} »"
+    hook_block: "Le hook {hook} bloque"
+    hook_ask_human: "Le hook {hook} demande l'accord"
+    subagent_called: "Le sous-agent est appelé"
+    turn_completed: "Le tour finit sans erreur"
+    model_calls_max:
+      one: "{count} appel au modèle au plus"
+      other: "{count} appels au modèle au plus"
+  # U7: a try's steps, side by side with the other tries'.
+  step:
+    ask: "Demande {tool}({arguments})"
+    delegate: "Délègue au sous-agent : « {task} »"
+    answer: "Répond : « {text} »"
+    no_answer: "Ne répond rien"
+    summary: "Résume l'historique"
+    result: "{tool} : « {text} »"
+    result_empty: "{tool} : rien à lire"
+    failed: "{tool} : échec, « {text} »"
+    malformed: "Demande illisible : {detail}"
+    hook_block: "{hook} bloque : {detail}"
+    hook_ask_human: "{hook} demande l'accord : {detail}"
+    hook_other: "{hook} : {detail}"
+    approval_approved: "Accord donné par le harnais, comme le cas le prévoit"
+    approval_refused: "Accord refusé par le harnais, comme le cas le prévoit"
+    approval_cancelled: "Demande d'accord annulée"
+    subagent_result: "Le sous-agent rend : « {text} »"
   run_failed:
     message: "L'exécution des cas s'est arrêtée sur une erreur."
     effect: "Les cas restants ne sont pas lancés ; votre configuration est rétablie."

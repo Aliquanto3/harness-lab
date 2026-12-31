@@ -8975,6 +8975,12 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         """A brick's label in the session's language (its id when unknown)."""
         return self._label(brick_id)
 
+    def brick_catalog(self) -> list[tuple[str, str, str]]:
+        """U7: every brick's id, label and category, by category (prompt, context, harness)."""
+        order = {"prompt": 0, "context": 1, "harness": 2}
+        rows = [(b.id, self._label(b.id), b.category) for b in self._bricks.values()]
+        return sorted(rows, key=lambda row: order.get(row[2], len(order)))
+
     def case_config_snapshot(self) -> CaseConfigSnapshot:
         """The configuration a run restores at its end, frozen; in `agent_eval` only."""
         with self._lock:

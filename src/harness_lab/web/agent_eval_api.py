@@ -1,8 +1,9 @@
 """The routes of « Évaluer l'agent » (V1.5 CAP-4) and their HTTP guard.
 
 `register_agent_eval_routes(app, app_session)` installs, under `/api/agent_eval/`, the list
-of the cases, their deletion, the launch of a run, its progress, a run, a try's trace and
-the comparison of two runs. Errors: `{"detail": <text in the session's language>}`.
+of the cases, their deletion, the launch of a run, its progress, a run, a try's trace, the tries
+of a case side by side and the comparison of two runs. Errors: `{"detail": <text in the
+session's language>}`.
 
 The guard: during a run, every `POST`, `PUT`, `PATCH` or `DELETE` under `/api/` is refused
 in 409 (`agent_eval.refused.running`), but `POST /api/intentions/stop`. The intentions of
@@ -111,6 +112,18 @@ def register_agent_eval_routes(app: FastAPI, app_session: AppSession) -> None:
             return runner.trace(run_id, case_id, trial).model_dump(mode="json")
         except KeyError:
             raise keyed(404, "unknown_trial") from None
+
+    @app.get(f"{PREFIX}/runs/{{run_id}}/side_by_side")
+    def side_by_side(run_id: str, case_id: str) -> dict[str, Any]:
+        """U7: the tries of one case, step by step, their rules, cost and footprint."""
+        try:
+            runner.run(run_id)
+        except KeyError:
+            raise keyed(404, "unknown_run") from None
+        try:
+            return runner.side_by_side(run_id, case_id).model_dump(mode="json")
+        except KeyError:
+            raise keyed(404, "unknown_case") from None
 
     @app.get(f"{PREFIX}/compare")
     def compare(a: str, b: str) -> dict[str, Any]:

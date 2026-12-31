@@ -114,6 +114,24 @@ class _Journal:
         )
 
 
+def rule_text(kind: str, params: dict[str, Any], lang: str) -> str:
+    """U7: what a check asks for, readable before any run (`CheckVerdict`'s kind and params)."""
+    if kind == "model_calls_max":
+        return msg("agent_eval.rule.model_calls_max", lang, count=params["max"])
+    if kind == "tool_called" and params.get("before"):
+        return msg("agent_eval.rule.tool_called_before", lang, **params)
+    if kind == "hook_decided":
+        hook = str(params["hook"]).upper()
+        return msg(f"agent_eval.rule.hook_{params['decision']}", lang, hook=hook)
+    return msg(f"agent_eval.rule.{kind}", lang, **params)
+
+
+def rules_of(case: AgentCase, lang: str) -> list[str]:
+    """The case's rules in `verify`'s order, the cap last."""
+    rules = [rule_text(c.kind, _params(c), lang) for c in case.checks]
+    return [*rules, rule_text("model_calls_max", {"max": case.max_model_calls}, lang)]
+
+
 def _params(check: Check) -> dict[str, Any]:
     return check.model_dump(exclude={"kind"}, exclude_none=True)
 

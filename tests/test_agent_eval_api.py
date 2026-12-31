@@ -82,6 +82,28 @@ def test_cases_lists_the_provided_and_the_session_cases(make):
     assert mine["brick_label_text"] and mine["origin_turn_id"] is None
 
 
+def test_a_case_says_all_it_plays_before_any_run(make):
+    """U7: the prompt, the twelve bricks on or off, the tools, the rules."""
+    _, client = make([case("u1", history=[{"user": "a", "assistant": "b"}])])
+
+    body = client.get(f"{API}/cases").json()
+
+    mine = body["session"][0]
+    assert mine["prompt"] == "Quelle heure est-il ?" and mine["history_count"] == 1
+    assert mine["tools"] == ["get_datetime"]
+    assert mine["rules"] == ["L'outil get_datetime est appelé", "3 appels au modèle au plus"]
+    for listed in [*body["provided"], mine]:
+        bricks = listed["bricks"]
+        assert len(bricks) == 12 and len({b["id"] for b in bricks}) == 12
+        assert all(b["label_text"] for b in bricks)
+        assert [b["category"] for b in bricks] == ["prompt"] + ["context"] * 5 + ["harness"] * 6
+    assert {b["id"] for b in mine["bricks"] if b["on"]} == {
+        "short_memory",
+        "system_prompt",
+        "tools",
+    }
+
+
 def test_an_unreadable_session_file_is_said_and_the_provided_cases_stay(make):
     _, client = make()
     config.agent_cases_path().write_text("{pas du json", encoding="utf-8")
@@ -137,6 +159,40 @@ def test_a_run_from_its_launch_to_its_result(make):
     assert [r["run_id"] for r in state["runs"]] == [run_id]
     assert state["header"]["system_prompt"]["is_default"] is True
     assert len(state["header"]["system_prompt"]["start_text"]) <= 60
+    assert state["header"]["system_prompt"]["text"].startswith("Tu es l'assistant de démo")
+    assert state["window"] == 16384 and state["busy_text"] is None  # U7
+
+
+def test_the_tries_of_a_case_side_by_side(make):
+    """U7: the steps, the rules and the measure of each try, then the whole's."""
+    outputs = [GD, "Il est 10 h.", "Je ne sais pas.", GD, "Il est 11 h."]
+    _, client = make([case("u1")], outputs=outputs)
+    run_id = client.post(f"{API}/runs", json={"case_id": "u1", "k": 3}, headers=HEADERS).json()[
+        "run_id"
+    ]
+    finished(client, run_id)
+    path = f"{API}/runs/{run_id}/side_by_side"
+
+    body = client.get(path, params={"case_id": "u1"}).json()
+
+    assert [t["status"] for t in body["trials"]] == ["passed", "failed", "passed"]
+    assert [r["actor"] for r in body["steps"]] == ["model", "harness", "model"]
+    assert [c["differs"] for c in body["steps"][0]["cells"]] == [False, True, False]
+    assert body["steps"][0]["cells"][1]["text"] is None
+    answers = [c["text"] for c in body["steps"][2]["cells"]]
+    assert answers[1] == "Répond : « Je ne sais pas. »"
+    assert body["steps"][2]["cells"][1]["faults"] == ["L'outil get_datetime est appelé"]
+    assert body["rules"][0]["cells"][1] == {
+        "passed": False,
+        "reason_text": "get_datetime jamais appelé",
+    }
+    # A local model with no footprint measured: said so, never 0.
+    assert body["total"]["hosting"] == "local" and body["total"]["cost_in_usd"] is None
+    assert body["total"]["unmeasured_calls"] == 5 and body["total"]["energy_wh_min"] is None
+    gone = client.get(f"{API}/runs/r999999/side_by_side", params={"case_id": "u1"})
+    assert (gone.status_code, gone.json()["detail"]) == (404, fr("unknown_run"))
+    unknown = client.get(path, params={"case_id": "u9"})
+    assert (unknown.status_code, unknown.json()["detail"]) == (404, fr("unknown_case"))
 
 
 @pytest.mark.parametrize(
@@ -179,7 +235,8 @@ def test_the_guard_refuses_every_change_during_a_run_but_stop(make):
             kwargs = {"json": body, "headers": HEADERS} if body is not None else {}
             answer = getattr(client, method)(path, **kwargs)
             assert (answer.status_code, answer.json()["detail"]) == (409, fr("running")), path
-        assert client.get(f"{API}/state").status_code == 200
+        state = client.get(f"{API}/state")
+        assert state.status_code == 200 and state.json()["busy_text"] == fr("running")  # U7
         assert "hooks" not in session._wanted  # nothing slipped in
         stopped = client.post("/api/intentions/stop", json={}, headers=HEADERS)
         assert stopped.status_code == 200 and stopped.json() == {"stopping": True}
