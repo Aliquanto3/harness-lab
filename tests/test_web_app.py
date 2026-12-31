@@ -112,6 +112,8 @@ def test_every_page_opens_on_the_same_shared_bar(monkeypatch, tmp_path):
         assert 'data-i18n-aria-label="common.links.pages" data-i18n-links>' in nav
         for control in ('id="display-menu"', 'id="theme-picker"', 'id="language-picker"'):
             assert control in nav, (path, control)
+        # C4: reduced to its symbol, « Affichage » keeps its name on hover.
+        assert 'title="Affichage" data-i18n-title="common.display.menu"' in nav, path
         assert nav.index("/diagnostic") < nav.index('id="display-menu"'), path
         # Lot C (C3, K-03): the projection mode on the six pages, in « Affichage ▾ », after the
         # language (site-nav.js applies it); one copy of the bar, so no page lacks it.

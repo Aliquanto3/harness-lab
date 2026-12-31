@@ -4541,6 +4541,25 @@ p.brick-pending {
   bottom: calc(100% + 1.25 * var(--typography-body-sm-font-size) + 5 * var(--spacing-1));
 }
 
+/* C4: greyed with the model button, the list and « Réinitialiser » leave the one drawn sentence
+   to it: theirs, which widened the page during a turn, are read (`aria-describedby`), not drawn. */
+.top-bar > #scenario-picker-d1-why,
+.top-bar > #reset-button-d1-why {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* C4: its dashes, thicker, take no more room (the German bar is full in projection). */
+.top-bar > #reset-button[data-d1] {
+  margin-left: -2px;
+}
+
 /* T5: the menu, in the top layer; its place and its height are model-menu.js's. */
 .model-menu {
   position: fixed;
@@ -5871,7 +5890,7 @@ body > .site-nav {
    line: the scenario keeps about its first 15 characters, « Changer de modèle… » and « Évaluer
    l'agent » stay whole, the model's name keeps 11 characters (the whole names stay in the lists
    and the tooltips). To make the room, from 1280 to 1440 px (to 1480 px with a chip linked, to
-   1880 px in projection mode, its texts being larger) the gauge puts its figures under its bar
+   2280 px in projection mode, its texts being larger) the gauge puts its figures under its bar
    and its legend goes (each segment's tooltip names its discipline). Under 1280 px (and from
    1000 px) the bar takes a second line rather than cut anything. */
 @media (min-width: 1000px) {
@@ -6795,6 +6814,41 @@ body > .site-nav {
   }
 }
 
+/* C4: projection mode past 1880 px (a Full HD projector): the figures stay under the bar, up to
+   the width where they hold beside it, a tier's sentence and a chip linked included, in the three
+   languages. The bar's texts keep their projection size; the legend waits for that width (each
+   segment's tooltip names its discipline). */
+@media (min-width: 1880.02px) and (max-width: 2280px) {
+  :root.projection .top-bar > .gauge {
+    display: grid;
+    grid-template-columns: max-content;
+    row-gap: 3px;
+    align-content: center;
+    min-width: max-content;
+  }
+
+  :root.projection .top-bar .gauge-stack {
+    display: contents;
+  }
+
+  :root.projection .top-bar .gauge-bar {
+    min-width: 0;
+  }
+
+  :root.projection .top-bar .gauge-legend {
+    display: none;
+  }
+
+  :root.projection .top-bar .gauge-figures {
+    max-width: 22em;
+    font-size: var(--typography-label-font-size);
+  }
+
+  :root.projection .top-bar .cache-gauge-bar {
+    width: 28px;
+  }
+}
+
 /* 1280 px, a chip linked: a tier's two lines are narrower (« · verknüpft » is the longest chip). */
 @media (min-width: 1280px) and (max-width: 1365.98px) {
   :is(:root, :root.projection) .top-bar:has(.pane-chip.is-linked) .gauge-figures {
@@ -6892,13 +6946,6 @@ body > .site-nav {
 
   .top-bar > .cache-gauge,
   .top-bar .reset-word {
-    display: none;
-  }
-
-  /* During a turn, these two sentences pushed « Réinitialiser » out of the window: the model
-     button's, the same, shows over the bar; theirs stay linked by `aria-describedby`. */
-  .top-bar > #scenario-picker-d1-why,
-  .top-bar > #reset-button-d1-why {
     display: none;
   }
 
