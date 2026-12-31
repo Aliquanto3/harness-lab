@@ -234,3 +234,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 19:23 · U7 · fusion · PR #413 MERGED · 646978d0
 - 2026-12-31 19:28 · U9 · CI · verte · caa6ddef
 - 2026-12-31 19:29 · U9 · fusion · PR #412 MERGED · 883d5fe9
+- 2026-12-31 19:38 · U15 · dev · cahier de recette T + U rédigé, 40 cas, PR #415 ; quatre cas à vérifier après la fusion de U10 et des correctifs · 978f1791
