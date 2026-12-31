@@ -119,7 +119,7 @@ class Events:
 
 
 # T1: the one sentence at the head of the options of a brick off.
-PARENT_OFF = "Brique éteinte : ces réglages sont en attente."
+PARENT_OFF = "Brique éteinte : ces réglages sont en attente. L'interrupteur de l'en-tête l'allume."
 
 
 def open_brick(page: Page, brick_id: str):
@@ -1062,7 +1062,7 @@ def _parent_off_cards(r: Run, lazy_on: httpx.Response) -> None:
             )
     close_brick(r.page)
     _parent_off_width(r)
-    _parent_off_activate(r)
+    _parent_off_switch(r)
 
 
 # T1: the lines a name takes, one `top` per line box of its text.
@@ -1105,29 +1105,23 @@ def _parent_off_width(r: Run) -> None:
         r.page.set_viewport_size(size)
 
 
-def _parent_off_activate(r: Run) -> None:
-    """T1: « Activer » turns the brick on: the reason goes, the options can be set, and the
-    focus is on the first of them. Reached by the keyboard, it shows the focus ring of the page."""
-    ring = r.page.evaluate(_CSS_COLOR_JS, "--color-focus")
+def _parent_off_switch(r: Run) -> None:
+    """U2: no « Activer » in the drawer's body; the header's switch turns the brick on: the
+    reason goes, the options can be set."""
     for brick_id in ("tools", "short_memory"):
         card = r.bricks()[brick_id]
         label = card["label_text"]
-        r.check(not card["wanted"], f"{label} : éteinte avant « Activer »")
+        r.check(not card["wanted"], f"{label} : éteinte avant l'interrupteur")
         detail = r.detail(label)
-        button = detail.get_by_role("button", name=f"Activer {label}")
-        detail.locator("details.brick-options > summary").focus()
-        r.page.keyboard.press("Tab")
-        outline = button.evaluate(
-            "b => { const s = getComputedStyle(b);"
-            " return [b === document.activeElement, s.outlineStyle, s.outlineColor]; }"
-        )
         r.check(
-            outline == [True, "solid", ring],
-            f"« Activer {label} » : atteint par Tab, anneau de focus de la page",
-            str(outline),
+            detail.get_by_role("button", name=f"Activer {label}").count() == 0
+            and detail.locator(".brick-off button").count() == 0,
+            f"{label} éteinte : aucun bouton « Activer » dans le corps du tiroir",
         )
+        header = r.page.locator("#detail-drawer header .brick-toggle")
         seq = r.ev.mark()
-        r.page.keyboard.press("Enter")
+        header.focus()
+        r.page.keyboard.press("Space")
         r.ev.wait("bricks_changed", seq, timeout=10)
         first = detail.locator(".brick-options .brick-toggle").first
         lit, _ = r.poll(
@@ -1138,11 +1132,11 @@ def _parent_off_activate(r: Run) -> None:
             ),
             5,
         )
-        focused = first.evaluate("t => t === document.activeElement")
+        focused = header.evaluate("t => t === document.activeElement")
         r.check(
             lit and focused and r.bricks()[brick_id]["wanted"],
-            f"« Activer {label} » : brique allumée, phrase partie, options réglables, "
-            "focus sur la première",
+            f"{label} : interrupteur de l'en-tête, brique allumée, phrase partie, options "
+            "réglables, focus en place",
             f"phrase partie {lit} · focus {focused}",
         )
         close_brick(r.page)
@@ -4505,6 +4499,48 @@ def _press(r: Run, key: str, times: int = 1) -> None:
         r.page.keyboard.press(key)
 
 
+# U2: the worst contrast of the « Volets » list's words against its own ground.
+_PANE_MENU_CONTRAST_JS = """() => {
+  const list = document.querySelector('#pane-menu-list');
+  const lum = (c) => { const [r, g, b] = c.match(/[\\d.]+/g).slice(0, 3).map((v) => {
+      const x = Number(v) / (c.startsWith('color(') ? 1 : 255);
+      return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const ground = lum(getComputedStyle(list).backgroundColor);
+  const words = [...list.querySelectorAll('label, a')].filter((e) => e.checkVisibility());
+  return [words.length, Math.min(...words.map((e) => {
+    const [x, y] = [lum(getComputedStyle(e).color), ground].sort((p, q) => q - p);
+    return (x + 0.05) / (y + 0.05); }))];
+}"""
+
+
+def _pane_menu_contrast(r: Run) -> None:
+    """U2: the « Volets » list reads in light, dark and projection (not the bar's white text)."""
+    page = r.page
+    try:
+        for projection in (False, True):
+            if projection:
+                _toggle_projection(page)
+            for theme in ("light", "dark"):
+                page.emulate_media(color_scheme=theme)
+                page.locator("#pane-menu-toggle").click()
+                expect(page.locator("#pane-menu-list")).to_be_visible(timeout=5000)
+                r.rest_pointer()
+                count, ratio = page.evaluate(_PANE_MENU_CONTRAST_JS)
+                where = f"{theme}{', projection' if projection else ''}"
+                r.check(
+                    count >= 4 and ratio >= 4.5,
+                    f"liste « Volets », {where} : contraste d'au moins 4,5",
+                    f"{count} libellés · {ratio:.2f}",
+                )
+                r.shot(f"u2-volets-{theme}{'-projection' if projection else ''}")
+                page.keyboard.press("Escape")
+            if projection:
+                _toggle_projection(page)
+    finally:
+        page.emulate_media(color_scheme="light")
+
+
 def s_panes(r: Run) -> None:
     """E033 (restes différés, story 6): the gutter handles by keyboard (16 px a press): only
     the two neighbours move, each stops at its minimum, the schema's handle moves its height
@@ -4520,6 +4556,7 @@ def s_panes(r: Run) -> None:
     top = ["bricks", "human", "ctx", "orch"]
     try:
         _reload_with_panes(r, None)
+        _pane_menu_contrast(r)
         base = _pane_sizes(r)
         handle = page.locator('.pane-resize-handle[data-handle="human"]')
         handle.focus()
@@ -11400,6 +11437,36 @@ def _mcp_fake_failures(seq: int) -> list[dict[str, Any]]:
     return envelopes
 
 
+def _compression_variant_cards(r: Run) -> None:
+    """U2: each of the three variants has its capitalised title and its description, a greyed
+    one its reason as well."""
+    card = r.detail("Compression")
+    blocks = card.locator(".brick-variant")
+    expect(blocks).to_have_count(3, timeout=10_000)
+    titles = blocks.locator("[role=radio]").all_inner_texts()
+    said = blocks.locator(".brick-variant-description").all_inner_texts()
+    options = r.bricks()["compression"]["variants"]["options"]
+    r.check(
+        titles == ["Règles (Headroom)", "Surprise", "Résumé"]
+        and said == [o["description_text"] for o in options]
+        and all(said),
+        "variantes : un titre avec majuscule et une description chacune",
+        f"{titles} · {said}",
+    )
+    reasons = [
+        (o["reason_text"], blocks.nth(i).inner_text())
+        for i, o in enumerate(options)
+        if not o["available"]
+    ]
+    r.check(
+        all(reason in text for reason, text in reasons if reason),
+        "une variante indisponible ajoute sa raison sous sa description",
+        str(reasons),
+    )
+    r.shot("u2-compression-variantes")
+    close_brick(r.page)
+
+
 def s_compression(r: Run) -> None:
     """Story 20: a turn without then with the compression (Headroom, the real library), the
     step with the tokens before and after, the compressed segment and the total without
@@ -11414,6 +11481,7 @@ def s_compression(r: Run) -> None:
         in r.page.locator("#scenario-info-popover").text_content(),
         "compression : RAG non voulu, la consigne donne le rejeu en secours (CAP-5)",
     )
+    _compression_variant_cards(r)
     brick = r.bricks()["compression"]
     if not brick["available"] and (brick.get("install") or {}).get("extra") == "compression":
         # headroom-ai absent (the `compression` extra, or `--no-headroom`): a clean skip.
@@ -14076,6 +14144,7 @@ LLAMA_FILE = "faux-llama-server.gguf"
 LLAMA_OPTION = f"Local · llama-server · {LLAMA_FILE}"
 # Story 25: the fake Ollama's `details` give its size, 0.6B (and its publisher, Qwen).
 OLLAMA_OPTION = "Local · Ollama · faux-ollama:latest"
+OLLAMA_GPU_OPTION = "Local · Ollama · faux-ollama-gpu:latest"
 
 
 def s_local_server(r: Run) -> None:
@@ -16065,8 +16134,9 @@ def s_context_window(r: Run) -> None:
             " | ".join(row.split("\n")[1] if "\n" in row else row for row in rows),
         )
         r.check(
-            all("chez le fournisseur" in row for row in rows)
-            and all("Tient dans le budget" in row for row in rows),
+            all("Cache KV : chez le fournisseur" in row for row in rows)
+            and all("Tient dans le budget" in row for row in rows)
+            and page.locator("#window-kv-help").is_hidden(),
             "modèle cloud : cache « chez le fournisseur », chaque choix tient dans le budget",
             " | ".join(row.replace("\n", " · ") for row in rows),
         )
@@ -16152,6 +16222,10 @@ def s_context_window(r: Run) -> None:
             "son -c",
             row.inner_text().replace("\n", " · "),
         )
+        r.check(
+            page.locator("#window-kv-help").is_hidden(),
+            "llama-server : sa réserve ne suit pas la fenêtre, pas de phrase « Cache KV »",
+        )
         r.shot("45-fenetre-contexte-reglage")
         page.click("#window-close")
         expect(page.locator("#window-panel")).to_be_hidden(timeout=5000)
@@ -16192,6 +16266,30 @@ def s_context_window(r: Run) -> None:
             True,
             "barre de l'atelier : « Fenêtre de contexte : 4 096 tokens (conversation gardée). »",
         )
+        # U2: a model whose cache follows the window (the fake Ollama) says what « Cache KV » is.
+        # Its blob has no vocabulary: a real tokenizer for this check only, the other scenarios
+        # start with it unloadable (a usable local model would be taken at the first launch).
+        blob = r.stack.data_dir / "ollama" / "blobs" / "sha256-e2egpu"
+        stub = blob.read_bytes()
+        blob.write_bytes((REPO / "tests" / "fixtures" / "tiny-llama.gguf").read_bytes())
+        seq = r.ev.mark()
+        _choose_model(r, OLLAMA_GPU_OPTION)
+        r.ev.wait("model_load_ended", seq, timeout=30)
+        r.wait_idle()
+        _window_panel(r)
+        said = page.locator("#window-kv-help")
+        rows = page.locator("#window-choices .window-choice").all_inner_texts()
+        r.check(
+            said.is_visible()
+            and said.inner_text()
+            == "Cache KV : mémoire réservée pour la fenêtre pleine, proportionnelle à sa taille."
+            and all("Cache KV : " in row for row in rows),
+            "panneau « Fenêtre » : « Cache KV » et sa phrase",
+            " | ".join(row.replace("\n", " · ") for row in rows),
+        )
+        r.shot("u2-cache-kv")
+        page.click("#window-close")
+        blob.write_bytes(stub)
     finally:
         # (d) Back to the fake cloud A and to 4 096: `relaunch` expects them. A failure here
         # is its own check, never a mask over the one that led here.
@@ -32636,6 +32734,202 @@ def _turn_bar_linked(r: Run, lang: str, projection: bool) -> list[str]:
     return problems
 
 
+# U2: the bar's controls and drawn notes (a greyed control's reason, the status message) the
+# banner's box lies over, whether the box is out of the window, and the notes seen.
+_UNDO_OVERLAP_JS = """() => {
+  const b = document.querySelector('.d2-undo-box').getBoundingClientRect();
+  const over = [...document.querySelectorAll(
+      '.top-bar button, .top-bar select, .top-bar a[href], .top-bar [tabindex]')]
+    .filter((e) => e.checkVisibility())
+    .filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0
+      && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top
+      && r.bottom > 0 && r.top < innerHeight; })
+    .map((e) => e.id || e.className);
+  const notes = [...document.querySelectorAll('.top-bar .d1-reason, .top-bar > .top-status')]
+    .filter((e) => e.checkVisibility() && e.textContent.trim() && e.offsetWidth > 1);
+  for (const e of notes) {
+    const r = e.getBoundingClientRect();
+    if (r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top) {
+      over.push(`« ${e.textContent.trim()} »`);
+    }
+  }
+  const out = b.left < 0 || b.right > innerWidth + 1 || b.top < 0 || b.bottom > innerHeight + 1;
+  return { over, out, box: [b.left, b.top, b.right, b.bottom].map(Math.round),
+    notes: notes.map((e) => e.id || e.className) };
+}"""
+
+
+def _undo_cross(r: Run) -> None:
+    """U2: the banner's cross, reached by the keyboard, closes it without undoing; the focus
+    goes back to the control that erased."""
+    page = r.page
+    r.launch("short_memory")
+    r.send("Je m'appelle Pascal.")
+    page.click("#clear-conversation")
+    expect(page.locator("#d2-undo-button")).to_be_visible(timeout=5000)
+    page.locator("#d2-undo-button").focus()
+    page.keyboard.press("Tab")
+    ring = page.evaluate(_CSS_COLOR_JS, "--color-focus")
+    close = page.locator("#d2-undo .d2-undo-close")
+    seen = close.evaluate(
+        "b => { const s = getComputedStyle(b); return [b === document.activeElement,"
+        " s.outlineStyle, s.outlineColor, b.getAttribute('aria-label'),"
+        " b.querySelector('use')?.getAttribute('href')]; }"
+    )
+    r.check(
+        seen == [True, "solid", ring, "Fermer", "/static/icons.svg#i-cross"],
+        "croix du bandeau : atteinte par Tab, anneau de focus, « Fermer », pictogramme du jeu",
+        str(seen),
+    )
+    seq = r.ev.mark()
+    page.keyboard.press("Enter")
+    expect(page.locator("#d2-undo .d2-undo-box")).to_have_count(0, timeout=2000)
+    focus = page.evaluate("() => document.activeElement?.id")
+    time.sleep(0.5)
+    r.check(
+        "Pascal" not in page.inner_text("#chat")
+        and not r.ev.since(seq, "clear_undone")
+        and focus in ("clear-conversation", "composer-input"),
+        "croix : le bandeau part sans annuler, focus gardé",
+        f"focus {focus}",
+    )
+    # The cross clicked before the undo's answer: the undo still puts the prompt's draft back.
+    draft = "Un brouillon gardé"
+    open_brick(page, "system_prompt")
+    page.fill("#system-prompt-text", "Réponds en deux mots.")
+    page.click("#system-prompt-save")
+    expect(page.locator("#system-prompt-status")).to_contain_text("enregistré", timeout=5000)
+    page.fill("#system-prompt-text", draft)
+    page.click("#system-prompt-reset")
+    expect(page.locator("#d2-undo-button")).to_be_visible(timeout=5000)
+    seq = r.ev.mark()
+    page.evaluate(
+        "() => { document.getElementById('d2-undo-button').click();"
+        " document.querySelector('.d2-undo-close').click(); }"
+    )
+    r.ev.wait("clear_undone", seq, timeout=10)
+    back, _ = r.poll(lambda: page.input_value("#system-prompt-text") == draft, 5)
+    r.check(
+        back,
+        "croix pendant l'annulation : le brouillon remplacé revient",
+        page.input_value("#system-prompt-text"),
+    )
+    page.click("#system-prompt-discard")
+    page.click("#system-prompt-reset")
+    expect(page.locator("#system-prompt-status")).to_contain_text("rétabli", timeout=5000)
+    close_brick(page)
+
+
+def _undo_over_bar(r: Run) -> None:
+    """U2: from 390 to 1920 px, projection included, the banner lies over no control of the
+    bottom bar nor over its notes, a pane linked and « Dépense » shown too; a turn started in
+    another tab writes its reason clear of it; a message sent here ends the offer."""
+    page = r.page
+    size = page.viewport_size
+    sizes = ((390, 844), (840, 700), (1280, 720), (1600, 900), (1920, 1080))
+
+    def reset(width: int, height: int) -> None:
+        # A reset of the default state offers no undo: a scenario first, at a desktop width.
+        page.set_viewport_size({"width": 1600, "height": 900})
+        r.launch("short_memory")
+        page.set_viewport_size({"width": width, "height": height})
+        time.sleep(0.3)
+        page.click("#reset-button")
+        expect(page.locator("#d2-undo-button")).to_be_visible(timeout=5000)
+
+    def linked(mode: str) -> None:
+        # « Contexte LLM » hidden and linked, « Dépense » shown: a reset or a cleared conversation
+        # drops the link, the default prompt put back from the drawer keeps it.
+        page.set_viewport_size({"width": 1600, "height": 900})
+        r.launch("short_memory")
+        r.send("Je m'appelle Pascal.")
+        _set_projection_stage(page, False)  # the four panes: the one to hide
+        page.locator('.pane[data-pane="ctx"] .pane-hide').click()
+        page.locator(
+            "#schema .arch-cloud-model, #schema .arch-server-model, #schema .arch-robots"
+        ).first.click()
+        open_brick(page, "system_prompt")
+        page.fill("#system-prompt-text", "Réponds en deux mots.")
+        page.click("#system-prompt-save")
+        expect(page.locator("#system-prompt-status")).to_contain_text("enregistré", timeout=5000)
+        page.click("#system-prompt-reset")
+        expect(page.locator("#d2-undo-button")).to_be_visible(timeout=5000)
+        close_brick(page)
+        for width, height in ((390, 844), (1280, 720), (1600, 900)):
+            page.set_viewport_size({"width": width, "height": height})
+            where = f"{mode} {width}, volet lié et « Dépense »"
+            look(where, notes=False)
+            if not page.locator("#pane-chips .pane-chip.is-linked").count():
+                problems.append(f"{where} : aucun volet lié")
+            if not page.locator("#bar-spend-toggle").is_visible():
+                problems.append(f"{where} : « Dépense » absente")
+        page.locator("#d2-undo .d2-undo-close").click()
+        _reload_with_panes(r, None)
+
+    def look(where: str, notes: bool = True) -> None:
+        time.sleep(0.3)
+        for end in (False, True):  # the page scrolled to its foot too (narrow widths)
+            page.evaluate("end => window.scrollTo(0, end ? 1e6 : 0)", end)
+            time.sleep(0.2)
+            seen = page.evaluate(_UNDO_OVERLAP_JS)
+            if (seen["notes"] or not notes) and not seen["over"] and not seen["out"]:
+                continue
+            problems.append(f"{where}{', en bas de page' if end else ''} : {seen}")
+        page.evaluate("() => window.scrollTo(0, 0)")
+
+    problems: list[str] = []
+    try:
+        for projection in (False, True):
+            if projection:
+                _toggle_projection(page)
+            mode = "projection" if projection else "normal"
+            for width, height in sizes:
+                reset(width, height)
+                look(f"{mode} {width}")
+                page.locator("#d2-undo .d2-undo-close").click()
+            linked(mode)
+            if projection:
+                page.set_viewport_size({"width": 1600, "height": 900})
+                _toggle_projection(page)
+        # Another tab sends a message: the model button's reason comes under a banner already there.
+        for width, height in ((1600, 900), (390, 844)):
+            reset(width, height)
+            seq = r.ev.mark()
+            page.evaluate(
+                "() => fetch('/api/intentions/send', {method: 'POST',"
+                " headers: {'Content-Type': 'application/json'},"
+                " body: JSON.stringify({message: 'Explique le harnais [lent] [long]'})})"
+            )
+            r.ev.wait("turn_started", seq, timeout=20)
+            expect(page.locator("#model-picker-d1-why")).to_be_visible(timeout=5000)
+            look(f"tour d'un autre onglet, {width}")
+            page.evaluate("() => document.getElementById('composer-stop').click()")
+            r.ev.wait("turn_ended", seq, timeout=30)
+            r.wait_idle()
+        # A turn never shares the screen with the offer: sending a message ends it (D2).
+        reset(390, 844)
+        seq = r.ev.mark()
+        page.fill("#composer-input", "Explique le harnais [lent] [long]")
+        page.press("#composer-input", "Enter")
+        expect(page.locator("#d2-undo .d2-undo-box")).to_have_count(0, timeout=2000)
+        r.ev.wait("turn_started", seq, timeout=20)
+        r.check(
+            not r.ev.since(seq, "turn_ended") and page.locator(".d2-undo-box").count() == 0,
+            "envoyer un message ferme le bandeau « Annuler », absent pendant le tour",
+        )
+        page.evaluate("() => document.getElementById('composer-stop').click()")
+        r.ev.wait("turn_ended", seq, timeout=30)
+        r.wait_idle()
+        r.check(
+            not problems,
+            "bandeau « Annuler » : sur aucune commande ni aucune raison de la barre, de 390 à "
+            "1920 px et en projection",
+            " | ".join(problems),
+        )
+    finally:
+        page.set_viewport_size(size)
+
+
 def s_effacement_annulable(r: Run) -> None:
     """Lot D (D2): « Vider la conversation », « Réinitialiser » and « Rétablir le prompt par
     défaut » are undone by the banner's « Annuler » (10 s, no dialog); the human validation's
@@ -32710,6 +33004,8 @@ def s_effacement_annulable(r: Run) -> None:
         "au bout de 10 s : le bandeau part et la route refuse proprement",
         str(late),
     )
+    _undo_cross(r)
+    _undo_over_bar(r)
     # 4. The human validation: « Refuser » has the focus, « Autoriser et ne plus demander » is last.
     r.launch("network_tools")
     r.set_brick("Hooks", True)
@@ -34896,22 +35192,12 @@ def s_brick_colours(r: Run) -> None:
         _header_follows(r, "hooks", "panneau, clic", row.click, "toggle:hooks")
         if r.bricks()["hooks"]["wanted"]:
             r.set_brick("Hooks", False)
-        # T1's button: the three agree.
-        activate = page.locator("#detail-drawer .brick-activate")
-        first = page.locator("#detail-drawer .brick-options .brick-toggle").first
-        expect(activate).to_be_visible(timeout=5000)
-        first_key = first.get_attribute("data-focus-key")
-        _header_follows(r, "hooks", "« Activer »", activate.click, first_key)
-        r.check(activate.count() == 0, "« Activer » : parti, la brique est allumée")
-        header_toggle.focus()
-        _header_follows(
-            r,
-            "hooks",
-            "bandeau, extinction",
-            lambda: page.keyboard.press("Space"),
-            "drawer-toggle:hooks",
+        # U2: no « Activer » in the drawer's body, the header's switch is the only command.
+        r.check(
+            page.locator("#detail-drawer .brick-activate").count() == 0
+            and page.locator("#detail-drawer .brick-off-why").inner_text() == PARENT_OFF,
+            "Hooks éteinte : la phrase renvoie à l'interrupteur, aucun bouton « Activer »",
         )
-        expect(activate).to_be_visible(timeout=5000)
 
         # During an answer: the redraws of the turn leave the focus on the header's switch.
         seq = r.ev.mark()

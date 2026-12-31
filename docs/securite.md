@@ -297,7 +297,7 @@ Les économies du harnais se voient maintenant en tokens et en dollars. Détail 
   l'Orchestration donne le montant économisé en dollars, quand il est connu.
 - **Sous-agent** : une ligne dédiée (tokens, coût, empreinte) apparaît sous « Délégation au
   sous-agent ». Elle est déjà comprise dans le total du tour : ne l'ajoutez pas.
-- **Mémoire de contexte locale (KV-cache)** : un modèle local garde en mémoire le début de la
+- **Cache KV (mémoire de contexte locale)** : un modèle local garde en mémoire le début de la
   conversation déjà lu. Une ligne « *n* tokens repris sans recalcul · environ *x* s évitées »
   apparaît alors dans le compteur de l'appel.
 - **Bilan de la séance** : le bouton **Dépense** de la barre de navigation affiche « Dépense … $

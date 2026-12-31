@@ -1802,9 +1802,9 @@ function updateBrickStatuses() {
   if (brick) setText(line, brickStatus(brick));
 }
 
-// T1: why the options of a brick off are inert, said once at the head of their list, with the
-// button that turns it on (the switch's intention). An unavailable brick has no button, and its
-// reason is already the drawer's `brick-reason`: nothing to add then.
+// T1: why the options of a brick off are inert, said once at the head of their list. U2: the
+// header's switch is the only way to turn the brick on. An unavailable brick's reason is
+// already the drawer's `brick-reason`: nothing to add then.
 function parentOffNote(brick, id) {
   if (!brick.available && brick.reason_text) return null;
   const note = el("div", "brick-off");
@@ -1814,17 +1814,6 @@ function parentOffNote(brick, id) {
   const why = el("p", "brick-off-why", text);
   why.id = id;
   note.appendChild(why);
-  if (brick.available) {
-    const button = el("button", "brick-edit brick-activate", t("main.bricks.activate", { brick: brick.label_text }));
-    button.type = "button";
-    button.dataset.focusKey = `activate:${brick.id}`;
-    button.addEventListener("click", () => {
-      // The button goes away with the brick on: the focus moves to the first option, which stays.
-      button.closest(".brick-options, .brick-suboption").querySelector(".brick-toggle").focus();
-      setBrick(brick.id, true);
-    });
-    note.appendChild(button);
-  }
   return note;
 }
 
@@ -1951,14 +1940,15 @@ function rerankParts(brick, offWhy = null) {
 function variantParts(variants) {
   const box = el("div", "brick-variants");
   box.appendChild(el("p", "brick-note", variants.label_text));
-  const group = el("div", "guard-mode-switch");
+  const group = el("div", "brick-variant-list");
   group.setAttribute("role", "radiogroup");
   group.setAttribute("aria-label", variants.label_text);
-  const notes = [];
   const idle = store.sessionState?.state === "idle";
   for (const option of variants.options) {
     const selected = option.id === variants.active;
-    const button = el("button", "guard-mode-option", option.label_text);
+    // U2: each variant keeps its title and description; a reason or a cost is added under them.
+    const block = el("div", "brick-variant");
+    const button = el("button", "guard-mode-option", option.title_text);
     button.type = "button";
     button.setAttribute("role", "radio");
     button.setAttribute("aria-checked", String(selected));
@@ -1968,14 +1958,21 @@ function variantParts(variants) {
     button.addEventListener("click", () => {
       if (!selected) ragAction("/api/intentions/select_other_model", { category: "compression", id: option.id });
     });
-    group.appendChild(button);
-    const reason = !option.available ? option.reason_text : !idle ? store.sessionState?.reason_text || t("common.busy") : null;
-    if (reason && !selected) setUnavailable(button, reason, { after: group });
-    if (selected && option.note_text) notes.push(option.note_text);
-    else if (!reason && option.note_text) notes.push(`${option.label_text} : ${option.note_text}`);
+    const description = el("p", "brick-note brick-variant-description", option.description_text);
+    description.id = `brick-variant-${option.id}`;
+    describedBy(button, description.id, true);
+    block.append(button, description);
+    if (option.note_text) block.appendChild(el("p", "brick-note", option.note_text));
+    if (selected) {
+      // Its `warning_text` says the reason already, under the three, unless it says something else.
+      if (option.reason_text && !variants.warning_text?.includes(option.reason_text)) block.appendChild(el("p", "brick-reason", option.reason_text));
+    } else {
+      const reason = !option.available ? option.reason_text : !idle ? store.sessionState?.reason_text || t("common.busy") : null;
+      if (reason) setUnavailable(button, reason, { after: block.lastElementChild }); // D1
+    }
+    group.appendChild(block);
   }
   box.appendChild(group);
-  for (const note of notes) box.appendChild(el("p", "brick-note", note));
   box.append(...installOffer(variants.install)); // S13: Headroom, while another variant serves
   if (variants.warning_text) box.appendChild(el("p", "brick-reason", variants.warning_text));
   if (variants.compare) box.appendChild(comparePanel(variants.compare)); // J16
@@ -2444,7 +2441,7 @@ function revealBricksPane() {
 
 const UNDO_PATH = "/api/intentions/undo";
 const UNDO_MS = 10000; // the server accepts the undo for 10 s (plus a margin)
-const undoOffer = { kind: null, onUndone: null, timer: null, busy: false };
+const undoOffer = { kind: null, onUndone: null, timer: null, busy: false, opener: null };
 
 // The front's own view of an erasure (what the panes hide), put back by `clear_undone`.
 function frontSnapshot() {
@@ -2462,25 +2459,72 @@ function undoBanner() {
     box.setAttribute("role", "status");
     box.setAttribute("aria-live", "polite");
     document.body.appendChild(box);
+    const sizes = new ResizeObserver(placeUndoBanner); // the bar grows when it wraps
+    const bar = document.querySelector(".top-bar");
+    for (const node of [box, document.body, bar]) sizes.observe(node);
+    // A greyed control's reason or the status message, written while the banner is shown.
+    new MutationObserver(placeUndoBanner).observe(bar, { childList: true, characterData: true, subtree: true });
+    window.addEventListener("resize", placeUndoBanner);
+    window.addEventListener("scroll", placeUndoBanner, true);
   }
   return box;
 }
 
 function showUndoBanner(...children) {
   const inner = el("div", "d2-undo-box");
-  inner.append(...children);
+  const close = el("button", "d2-undo-close");
+  close.type = "button";
+  close.setAttribute("aria-label", t("common.close"));
+  close.title = t("common.close");
+  close.appendChild(picto("cross"));
+  close.addEventListener("click", hideUndoBanner);
+  inner.append(...children, close);
   undoBanner().replaceChildren(inner);
+  placeUndoBanner();
 }
 
+// Also the cross: the banner leaves without undoing. The focus it held goes back to the control
+// that erased, else to the composer, else to « Réinitialiser » (always in the bar).
 function hideUndoBanner() {
   clearTimeout(undoOffer.timer);
-  Object.assign(undoOffer, { kind: null, onUndone: null, timer: null });
+  const hadFocus = document.getElementById("d2-undo")?.contains(document.activeElement);
+  const { opener } = undoOffer;
+  Object.assign(undoOffer, { kind: null, onUndone: null, timer: null, opener: null });
   document.getElementById("d2-undo")?.replaceChildren();
+  if (!hadFocus) return;
+  for (const target of [opener, document.getElementById("composer-input"), document.getElementById("reset-button")]) {
+    if (!target?.isConnected || target === document.body) continue;
+    target.focus();
+    if (document.activeElement === target) return;
+  }
+}
+
+// Above the bottom bar, whatever its height, never over its controls nor over the notes drawn on
+// its top edge (a greyed control's reason, the status message): under it when the page is scrolled
+// so far that no room is left above, at the window's bottom edge when it is out of view.
+function placeUndoBanner() {
+  const box = document.getElementById("d2-undo");
+  if (!box?.firstChild) return;
+  const gap = 8;
+  const node = document.querySelector(".top-bar");
+  const bar = node.getBoundingClientRect();
+  const visible = bar.height > 0 && bar.top < innerHeight && bar.bottom > 0;
+  const { left, right } = box.getBoundingClientRect();
+  let edge = bar.top;
+  for (const note of node.querySelectorAll(".d1-reason, .top-status")) {
+    const r = note.getBoundingClientRect(); // 1 px wide at most: read, not drawn
+    if (note.textContent && r.width > 1 && r.left < right && r.right > left) edge = Math.min(edge, r.top);
+  }
+  const under = visible && edge < box.offsetHeight + gap;
+  box.style.top = under ? `${bar.bottom + gap}px` : "auto";
+  box.style.bottom = under ? "auto" : `${visible ? innerHeight - edge + gap : gap}px`;
 }
 
 // `onUndone`: what the page itself puts back once the session has.
 function offerUndo(kind, onUndone = null) {
   clearTimeout(undoOffer.timer);
+  const active = document.activeElement;
+  if (!document.getElementById("d2-undo")?.contains(active)) undoOffer.opener = active;
   const button = el("button", "d2-undo-button", t("main.d2_undo.button"));
   button.type = "button";
   button.id = "d2-undo-button";
@@ -2498,6 +2542,7 @@ async function undoErase() {
   if (undoOffer.busy) return; // a double click sends one undo, not a 409 after the success
   undoOffer.busy = true;
   clearTimeout(undoOffer.timer);
+  const { onUndone } = undoOffer; // the cross, clicked before the answer, forgets the offer
   // The button leaves with the answer: the keyboard's focus goes to the composer.
   const hadFocus = document.getElementById("d2-undo")?.contains(document.activeElement);
   let text;
@@ -2505,7 +2550,7 @@ async function undoErase() {
     const response = await postIntention(UNDO_PATH, {});
     if (response.ok) {
       text = t("main.d2_undo.done");
-      undoOffer.onUndone?.();
+      onUndone?.();
     } else {
       const body = await response.json().catch(() => ({}));
       text = typeof body.detail === "string" ? body.detail : t("common.action_refused");
@@ -2849,7 +2894,7 @@ function subCostNode(done) {
   return node;
 }
 
-// FinOps (CAP-7, disclosure-row): the local KV-cache's own line, « Mémoire de contexte :
+// FinOps (CAP-7, disclosure-row): the local KV-cache's own line, « Cache KV :
 // 1 820 tokens repris sans recalcul · environ 21 s évitées », absent when the server sent no
 // `timings` (an older llama-server, or no engine access at all: Ollama, the in-process one).
 // Its three figures are the call's first generation's: `prompt_tokens` is that generation's

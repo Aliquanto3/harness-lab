@@ -313,6 +313,19 @@ def test_the_default_step_still_says_headroom_and_the_card_lists_three_variants(
         ("surprisal", "surprise", True),
         ("abstractive", "résumé", True),
     ]
+    # U2: the card's title, capitalised, and a description each variant always has.
+    assert [o["title_text"] for o in options["options"]] == [
+        "Règles (Headroom)",
+        "Surprise",
+        "Résumé",
+    ]
+    assert [o["description_text"] for o in options["options"]] == [
+        "Headroom raccourcit le texte par des règles, sans modèle : surtout le JSON et les"
+        " journaux, la prose passe telle quelle.",
+        "Le modèle chargé lit le texte et retire les tokens les plus prévisibles ; les mots à"
+        " chiffres et les sigles sont gardés.",
+        "Le modèle actif réécrit chaque texte en plus court.",
+    ]
     assert options["warning_text"] is None
     content = load_compression_content()
     assert content.step_title_for("rules", "x") == "Compression (Headroom)"
@@ -497,6 +510,8 @@ def test_criterion_2_with_a_cloud_llm_the_surprisal_is_greyed_and_the_summary_sh
         "Un modèle cloud (Groq) est actif : seul un modèle local lu par HarnessLab donne les"
         " probabilités du texte."
     )
+    # U2: the reason is added, the description stays.
+    assert options["surprisal"]["description_text"].startswith("Le modèle chargé lit le texte")
     assert (
         options["abstractive"]["available"] is True
         and options["abstractive"]["reason_text"] is None
@@ -600,7 +615,7 @@ def test_every_new_text_exists_in_the_three_languages_with_the_same_variables():
     from harness_lab import messages
 
     keys = [k for k in messages.load_messages("fr") if k.startswith("compression.variants.")]
-    assert len(keys) == 27
+    assert len(keys) == 33
     for lang in ("en", "de"):
         for key in keys:
             assert messages.variables(messages.load_messages(lang)[key]) == messages.variables(
