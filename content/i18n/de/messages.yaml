@@ -39,7 +39,12 @@ session:
     cost_paid: "Kostenpflichtige Aufrufe: {count}, für {total} $ (Eingabe {input} $, Ausgabe {output} $)."
     cost_free: "Aufrufe zu 0 $, Gratisangebot (kein Preis angegeben): {count}."
     cost_unknown: "Aufrufe ohne bekannten Preis, nicht gezählt: {count}."
-    cost_footprint: "Geschätzter Fußabdruck: {energy} Wh und {grams} g CO₂e, bei {count} Aufrufen."
+    cost_energy_wh_network: "Geschätzter Strom, Cloud-Modelle: {value} Wh (gemessene Aufrufe: {count})."
+    cost_gco2e_network: "Geschätzter Kohlenstoff, Cloud-Modelle, Herstellung der Server eingeschlossen: {value} g CO₂e (gemessene Aufrufe: {count})."
+    cost_water_l_network: "Geschätztes Wasser, Cloud-Modelle, ohne Herstellung der Server: {value} L (gemessene Aufrufe: {count})."
+    cost_energy_wh_local: "Geschätzter Strom, lokale Modelle: {value} Wh (gemessene Aufrufe: {count})."
+    cost_gco2e_local: "Geschätzter Kohlenstoff, lokale Modelle, nur Strom: {value} g CO₂e (gemessene Aufrufe: {count})."
+    cost_unmeasured: "Aufrufe ohne gemessenen Fußabdruck, nicht in diesen Zahlen: {count}."
     footer: "Dieses Memo enthält weder Ihre Fragen noch die Antworten des Modells, keinen Schlüssel und keinen Dateipfad."
   translation_invalid:
     message: "Eine übersetzte Datei ({lang}) unter content/i18n/{lang}/ ist ungültig."

@@ -1961,6 +1961,13 @@ body.stage-mode.focus-mode .right {
   white-space: nowrap;
 }
 
+/* U5: the turn's electricity and carbon, each with its pictogram. */
+.turn-group-footprint {
+  font: var(--typography-number-font-weight) var(--typography-label-font-size) /
+    var(--typography-number-line-height) var(--typography-number-font-family);
+  white-space: nowrap;
+}
+
 .turn-group-message {
   order: 10;
   flex: 1 0 100%;

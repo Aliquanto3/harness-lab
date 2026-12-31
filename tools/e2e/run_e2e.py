@@ -12511,23 +12511,57 @@ def _narrow_language_bar(r: Run, lang: str) -> None:
     page.set_viewport_size(viewport)
 
 
+# U5: the button's longest usual texts, « ≈ 0,0012 $ · 0,035–0,23 g CO₂e (partiel) », then what is
+# cut of its total (never: the economy's chip gives way first).
+_SPEND_LONGEST_JS = """(partial) => { const q = (i) => document.getElementById(i);
+  q('bar-spend-amount').textContent = '≈ 0,0012 $';
+  q('bar-spend-carbon').textContent = '0,035–0,23 g CO₂e*';
+  q('bar-spend-partial').textContent = partial; q('bar-spend-partial').hidden = false;
+}"""
+_SPEND_CUT_JS = """() => { const button = document.getElementById('bar-spend-toggle');
+  const total = button.querySelector('.bar-spend-total');
+  const [b, t] = [button, total].map((e) => e.getBoundingClientRect());
+  if (!t.width) return 'total du bouton « Dépense » absent';
+  if (t.left < b.left - 1 || t.right > b.right + 1 || b.right > innerWidth + 1
+      || total.scrollWidth > total.clientWidth + 1 || t.height > 30)
+    return `total du bouton « Dépense » coupé (${Math.round(t.left)}-${Math.round(t.right)} dans ` +
+      `${Math.round(b.left)}-${Math.round(b.right)}, haut ${Math.round(t.height)})`;
+  return ''; }"""
+
+
 def _spend_in_bar(r: Run, lang: str) -> None:
     """C2: « Dépense » shown with its longest usual texts, « Affichage ▾ » stays in the shared bar
     and the page does not scroll sideways; under 1100 px « Activité » keeps a visible face."""
     page = r.page
     viewport = page.viewport_size
     chip = _ui_catalogue(lang)["common.bar.spend.time_saved"].format(seconds="12,3")
+    partial = _ui_catalogue(lang)["common.bar.spend.partial"]
     for projection in (False, True):
         if projection:
             _toggle_projection(page)
         problems = []
-        for width in (768, 840, 911, 1100, 1152, 1200, 1280, 1401, 1440, 1536, 1600):
+        for width in (
+            768,
+            840,
+            911,
+            1100,
+            1152,
+            1200,
+            1280,
+            1401,
+            1440,
+            1536,
+            1600,
+            1620,
+            1761,
+            1920,
+        ):
             page.set_viewport_size({"width": width, "height": 900})
+            page.evaluate(_SPEND_LONGEST_JS, partial)
             time.sleep(0.3)
             shown = page.evaluate(
                 """(chip) => { const q = (i) => document.getElementById(i);
                   const saved = q('bar-spend-saved');
-                  q('bar-spend-amount').textContent = '≈ 0,0012 $';
                   saved.textContent = chip; saved.hidden = false;
                   const face = [...q('bar-log-toggle').children]
                     .some((e) => e.getBoundingClientRect().width > 8);
@@ -12537,6 +12571,8 @@ def _spend_in_bar(r: Run, lang: str) -> None:
             found = _site_nav_problems(r)
             if not shown[0]:
                 found.append("« Dépense » absente")
+            if cut := page.evaluate(_SPEND_CUT_JS):
+                found.append(cut)
             if not shown[1]:
                 found.append("« Activité » vide")
             if (scroll := page.evaluate(_H_SCROLL_JS)) > 1:
@@ -12545,7 +12581,8 @@ def _spend_in_bar(r: Run, lang: str) -> None:
         r.check(
             not problems,
             f"{lang}, mode {'projection' if projection else 'normal'}, « Dépense » affichée, de "
-            "768 à 1600 px : barre commune entière, « Activité » visible, aucun défilement",
+            "768 à 1920 px : barre commune entière, coût et carbone entiers, "
+            "« Activité » visible, aucun défilement",
             "; ".join(problems),
         )
         if projection:
@@ -16547,17 +16584,24 @@ def _signature_replayed(r: Run, bodies: list[dict], calls: list[dict], what: str
     )
 
 
-def _spend_panel(r: Run) -> tuple[str, str]:
+def _footprint_rows(r: Run) -> dict[str, list[str]]:
+    """U5: the panel's table, open: each row's kind (and `head`), its cells' texts; {} without."""
+    return r.page.locator("#bar-spend-footprint").evaluate(
+        """host => Object.fromEntries([...host.querySelectorAll('.footprint-table tr')].map(tr => [
+             tr.dataset.kind ?? 'head', [...tr.children].slice(1).map(c => c.textContent)]))"""
+    )
+
+
+def _spend_panel(r: Run) -> tuple[str, dict[str, list[str]]]:
     """Story 9: opens the « Dépense » flyout, reads its sentence (`#bar-spend-detail`) and its
-    footprint line (`#bar-spend-footprint`, '' when hidden), closes it again (Échap)."""
+    table (U5: `_footprint_rows`), closes it again (Échap)."""
     page = r.page
     panel = page.locator("#bar-spend-panel")
     if not panel.is_visible():
         page.locator("#bar-spend-toggle").click()
     expect(panel).to_be_visible(timeout=3000)
     detail = page.locator("#bar-spend-detail").inner_text()
-    line = page.locator("#bar-spend-footprint")
-    footprint = line.inner_text() if line.is_visible() else ""
+    footprint = _footprint_rows(r)
     page.keyboard.press("Escape")
     expect(panel).to_be_hidden(timeout=3000)
     return detail, footprint
@@ -16608,9 +16652,9 @@ def _gemini_costs(r: Run, calls: list[dict]) -> None:
         and ", soit " in title
         and "€" not in title
         and detail == title
-        and (not green or (footprint.strip()[:1].isdigit() and footprint.endswith(" g CO₂e"))),
+        and (not green or " g CO₂e" in footprint["carbon"][0]),
         "FinOps : « Dépense … $ » dans la barre commune, la phrase entière (en dollars, sans €) en "
-        "infobulle et dans son panneau « Bilan de la séance » (la feuille et l'empreinte)",
+        "infobulle et dans son panneau « Bilan de la séance » (le tableau et son carbone)",
         f"{text!r} · {title} · {footprint!r} · {spend}",
     )
     cap = r.state().get("max_session_usd")
@@ -16694,7 +16738,14 @@ def _session_footprint(r: Run, what: str) -> None:
     page = r.page
     head = page.locator("#orch-scroll .turn-group .turn-group-figures").last.inner_text()
     r.check(
-        "empreinte estimée " in head, f"GreenOps ({what}) : la somme du tour dans son en-tête", head
+        "empreinte estimée " not in head
+        and page.locator("#orch-scroll .turn-group .is-energy").last.inner_text().endswith(" Wh")
+        and page.locator("#orch-scroll .turn-group .is-carbon")
+        .last.inner_text()
+        .endswith(" g CO₂e")
+        and page.locator("#orch-scroll .turn-group .is-carbon svg").count() >= 1,
+        f"GreenOps ({what}) : la somme du tour dans son en-tête, électricité et carbone à part",
+        head,
     )
     top = page.locator("#bar-spend-toggle")
     expect(top).to_be_visible(timeout=5000)
@@ -16706,10 +16757,10 @@ def _session_footprint(r: Run, what: str) -> None:
         and " g CO₂e" in title
         and detail == title
         and spend.get("impact_calls", 0) >= 1
-        and grams.strip()[:1].isdigit()
-        and grams.endswith(" g CO₂e"),
-        f"GreenOps ({what}) : l'empreinte de la séance dans le panneau « Bilan de la séance » du "
-        "bouton Dépense, la feuille sur sa propre ligne (sa phrase en infobulle)",
+        and any(" Wh" in cell for cell in grams["energy"])
+        and any(" g CO₂e" in cell for cell in grams["carbon"]),
+        f"GreenOps ({what}) : l'empreinte de la séance dans le tableau du « Bilan de la séance », "
+        "le carbone sur sa propre ligne (sa phrase en infobulle)",
         f"{grams!r} · {title} · {spend.get('impact_calls')}",
     )
     # The bar whole with the session's block, at every width of the themes' check, in normal
@@ -16761,12 +16812,13 @@ def _gemini_footprint(r: Run, calls: list[dict]) -> None:
     )
     text, title = _footprint_line(r)
     r.check(
-        text.startswith("Empreinte estimée : ")
+        text.startswith("Empreinte estimée :")
         and any(mark in text for mark in ("–", "≤", "<"))  # a range, or under 0,001
-        and " Wh · " in text
-        and text.endswith(" g CO₂e")
+        and re.search(r"Électricité : [^:]*\d Wh", text)
+        and re.search(r"Carbone : [^:]*\d g CO₂e", text)
+        and re.search(r"Eau : [^:]*\d m?L", text)
         and "architecture non publiée" in title,
-        "GreenOps : « Empreinte estimée : a–b Wh · c–d g CO₂e » dans le corps de l'appel, "
+        "GreenOps : électricité, carbone et eau sur leurs lignes dans le corps de l'appel, "
         "avertissements d'EcoLogits en français dans l'infobulle",
         f"{text} · {title[:160]}",
     )
@@ -16775,7 +16827,7 @@ def _gemini_footprint(r: Run, calls: list[dict]) -> None:
 
 def _local_footprint(r: Run, calls: list[dict]) -> None:
     """GreenOps: the fake llama-server runs in another process: CodeCarbon on the whole
-    machine, « poste entier » in the tooltip; without the `greenops` extra, « indisponible »
+    machine, « poste entier » in the tooltip; without the `greenops` extra, « non mesurée »
     and « Installer » beside it."""
     # `--no-greenops`: HarnessLab plays the extra absent (`harness_lab_e2e.py`).
     installed = (
@@ -16790,8 +16842,10 @@ def _local_footprint(r: Run, calls: list[dict]) -> None:
         detail, amounts = _spend_panel(r)
         r.check(
             amount == "0 $"
-            and amounts.strip()[:1].isdigit()
-            and amounts.endswith(" g CO₂e")
+            and amounts["head"] == ["Local"]
+            and amounts["cost"] == ["0 $ d'API"]
+            and amounts["water"] == ["non mesuré"]
+            and " g CO₂e" in amounts["carbon"][0]
             and title.startswith("Empreinte estimée de la séance : ")
             and "$" not in title
             and detail == title,
@@ -16811,8 +16865,9 @@ def _local_footprint(r: Run, calls: list[dict]) -> None:
             str([(c.get("impact_method"), c.get("energy_wh_min")) for c in calls]),
         )
         r.check(
-            text.startswith("Empreinte estimée : ")
-            and " Wh · " in text
+            text.startswith("Empreinte estimée :")
+            and "Électricité : " in text
+            and "Carbone : " in text
             and text.endswith(" g CO₂e")
             and "poste entier" in title
             and "estimation (TDP × charge, sans droits administrateur)" in title,
@@ -16826,10 +16881,10 @@ def _local_footprint(r: Run, calls: list[dict]) -> None:
             bool(calls)
             and all("energy_wh_min" not in c for c in calls)
             and all("pas installé" in n and "uv sync" not in n for n in notes)
-            and text == "Empreinte estimée : indisponible"
+            and text == "Empreinte estimée : non mesurée"
             and "pas installé" in title
             and "uv sync" not in title,
-            "GreenOps sans l'extra : empreinte locale « indisponible », phrase simple en infobulle",
+            "GreenOps sans l'extra : empreinte locale « non mesurée », phrase simple en infobulle",
             f"{text} · {title[:160]}",
         )
         buttons = r.page.locator(".footprint-install button.install-button")  # S13
@@ -17169,7 +17224,9 @@ def _corrected_price(r: Run) -> None:
             title,
         )
     finally:
-        page.unroute("**/api/diagnostic")
+        # The page may be reading it again: a handler still in its `fetch` when the route goes
+        # would fail in the next scenario (« Route is already handled »).
+        page.unroute_all(behavior="wait")
 
 
 # ---------- story 29: the « LLM nu » screen ----------
@@ -19072,8 +19129,11 @@ def _generation_extras(r: Run, payload: dict[str, Any], sent: str, label: str) -
     free = bool(payload.get("unpriced"))
     energy = payload.get("energy_wh_min") is not None
     carbon = payload.get("gco2e_min") is not None
+    # U5: no measure is said, with its reason, instead of nothing.
+    said = bool(payload.get("impact_note_text"))
     r.check(
-        impact.is_visible() == (priced or free or energy)
+        impact.is_visible() == (priced or free or energy or said)
+        and ("non mesuré" in text) == (said and not energy)
         and ("Coût" in text) == (priced or free)
         and ("offre gratuite" in text) == free
         and ("Wh" in text) == energy
@@ -27183,6 +27243,10 @@ BAR_FAKE_SPEND = {
     "gco2e_min": 0.0,
     "gco2e_max": 0.0,
     "impact_calls": 0,
+    "footprint": {
+        "network": {"calls": 2, "measured": 0, "duration_ms": 4200},
+        "local": {"calls": 0, "measured": 0},
+    },
     "cache_saved_usd": 0.029,
     "compression_saved_usd": 0.0,
     "kv_time_saved_s": 0.0,
@@ -27241,6 +27305,209 @@ def s_bar_panels(r: Run) -> None:
     _goto_mcp(r)
     _bar_open_close(r, "bar-log-toggle", "bar-log-panel", "Journal (MCP)")
     r.goto_app()
+
+
+# U5: a session of cloud and local calls, one local call left out for want of CodeCarbon.
+BAR_MIXED_FOOTPRINT = BAR_FAKE_SPEND | {
+    "total_in_usd": 0.008,
+    "total_out_usd": 0.012,
+    "total_usd": 0.02,
+    "impact_calls": 3,
+    "footprint": {
+        "network": {
+            "calls": 2, "measured": 2, "water_measured": 2, "duration_ms": 4200,
+            "energy_wh_min": 0.35, "energy_wh_max": 1.2, "gco2e_min": 0.1, "gco2e_max": 0.25,
+            "water_l_min": 0.0014, "water_l_max": 0.0051, "unmeasured_text": None,
+        },
+        "local": {
+            "calls": 2, "measured": 1, "water_measured": 0, "duration_ms": 9300,
+            "energy_wh_min": 0.6, "energy_wh_max": 0.6, "gco2e_min": 0.025, "gco2e_max": 0.025,
+            "water_l_min": None, "water_l_max": None, "unmeasured_install": "greenops",
+            "unmeasured_text": "Empreinte locale indisponible : CodeCarbon n'est pas installé sur "
+            "ce poste.",
+        },
+    },
+}  # fmt: skip
+# U5: local calls alone, none measured.
+BAR_UNMEASURED = BAR_FAKE_SPEND | {
+    "total_in_usd": 0.0, "total_out_usd": 0.0, "total_usd": 0.0, "total_eur": 0.0, "calls": 0,
+    "cache_saved_usd": 0.0, "saved_calls": 0,
+    "footprint": {
+        "network": {"calls": 0, "measured": 0},
+        "local": BAR_MIXED_FOOTPRINT["footprint"]["local"]
+        | {"measured": 0, "calls": 2}
+        | dict.fromkeys(("energy_wh_min", "energy_wh_max", "gco2e_min", "gco2e_max")),
+    },
+}  # fmt: skip
+BAR_INSTALL_OFFER = {
+    "extra": "greenops",
+    "label_text": "Installer (150 Mo)",
+    "source_text": "Téléchargé depuis PyPI après ce clic.",
+    "notice_text": None,
+    "cause_text": None,
+    "restart": False,
+}
+
+
+def s_bar_footprint(r: Run) -> None:
+    """U5: the button's « 0,02 $ · … g CO₂e » and the panel's table (cost, electricity, carbon,
+    water): cloud and local apart and the mix said, a call left out never a 0; then nothing
+    measurable, with its reason and CodeCarbon's « Installer », which sends nothing before the
+    click. Spend and offer injected into `/api/state` (the bar's own source), the installation's
+    route answered by the test: nothing is downloaded. The six pages, three languages, dark,
+    projection, 360 and 390 px."""
+    page = r.page
+    given = {"spend": BAR_MIXED_FOOTPRINT}
+    asked: list[dict] = []
+
+    def fake_state(route) -> None:  # noqa: ANN001
+        response = route.fetch()
+        body = response.json()
+        bricks = (body.get("bricks_changed") or {}) | {"greenops_install": BAR_INSTALL_OFFER}
+        body |= {"consumption_updated": given["spend"], "bricks_changed": bricks}
+        route.fulfill(response=response, json=body)
+
+    def fake_install(route) -> None:  # noqa: ANN001
+        asked.append(route.request.post_data_json)
+        route.fulfill(status=409, json={"detail": "Refus joué par le test."})
+
+    def opened() -> dict[str, list[str]]:
+        page.locator("#bar-spend-toggle").click()
+        expect(page.locator("#bar-spend-panel")).to_be_visible(timeout=3000)
+        expect(page.locator("#bar-spend-footprint .footprint-table")).to_be_visible(timeout=3000)
+        return _footprint_rows(r)
+
+    r.goto_app()
+    r.wait_idle()
+    page.route("**/api/state", fake_state)
+    page.route("**/api/intentions/install_extra", fake_install)
+    try:
+        r.goto_app()
+        toggle = page.locator("#bar-spend-toggle")
+        expect(toggle).to_be_visible(timeout=5000)
+        total = _flat(page.locator(".bar-spend-total").inner_text())
+        r.check(
+            total == "0,02 $ · 0,13–0,28 g CO₂e* (partiel)"
+            and (toggle.get_attribute("aria-label") or "").startswith(
+                "Dépense 0,02 $ · 0,13–0,28 g CO₂e (partiel) · cloud et local additionnés"
+            )
+            and "* Ce total mêle deux périmètres" in (toggle.get_attribute("title") or ""),
+            "U5 : le bouton donne le coût et le carbone de la séance, « (partiel) » compris",
+            f"{total!r} · {toggle.get_attribute('aria-label')!r}",
+        )
+        rows = opened()
+        r.check(
+            rows
+            == {
+                "head": ["Cloud", "Local"],
+                "duration": ["4,2 s", "9,3 s"],
+                "cost": ["0,02 $", "0 $ d'API"],
+                "energy": ["0,35–1,2 Wh", "0,6 Wh (partiel)"],
+                "carbon": ["0,1–0,25 g CO₂e", "0,025 g CO₂e (partiel)"],
+                "water": ["1,4–5,1 mL", "non mesuré"],
+            }
+            and page.locator("#bar-spend-footprint tbody svg.ico").count() == 5,
+            "U5 : tableau à pictogrammes, cloud et local à part, fourchettes gardées, eau locale "
+            "« non mesuré »",
+            str(rows),
+        )
+        said = _flat(page.locator("#bar-spend-panel").inner_text())
+        r.check(
+            "Ce total mêle deux périmètres" in said
+            and "sans la fabrication des serveurs" in said
+            and "Hors de ce total : 1 appel sans mesure." in said
+            and "Local : 1 appel sans mesure, hors des totaux." in said,
+            "U5 : le mélange, le périmètre de l'eau et l'appel non mesuré sont dits",
+            said,
+        )
+        r.shot("u5-depense-tableau")
+        page.evaluate("() => document.documentElement.setAttribute('data-theme', 'dark')")
+        r.shot("u5-depense-tableau-sombre")
+        page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
+        page.keyboard.press("Escape")
+        # Nothing measurable: the reason and the offer; no request before the click.
+        given["spend"] = BAR_UNMEASURED
+        r.goto_app()
+        total = _flat(page.locator(".bar-spend-total").inner_text())
+        rows = opened()
+        block = page.locator("#bar-spend-missing")
+        said = _flat(block.inner_text())
+        r.check(
+            total == "0 $ · CO₂e non mesuré"
+            and rows["energy"] == rows["carbon"] == rows["water"] == ["non mesuré"]
+            and rows["cost"] == ["0 $ d'API"]
+            and "Local : 2 appels sans mesure" in said
+            and "CodeCarbon n'est pas installé" in said
+            and "Installer (150 Mo)" in said
+            and not asked,
+            "U5 : rien de mesurable : « non mesuré », la raison et « Installer », rien n'est "
+            "demandé avant le clic",
+            f"{total!r} · {rows} · {said!r} · {asked}",
+        )
+        r.shot("u5-depense-rien-de-mesurable")
+        button = block.locator("button.install-button")
+        button.focus()
+        page.keyboard.press("Enter")
+        expect(block).to_contain_text("Refus joué par le test.", timeout=5000)
+        r.check(
+            asked == [{"extra": "greenops"}]
+            and page.evaluate("() => !!document.activeElement.closest('#bar-spend-missing')"),
+            "U5 : « Installer » demande l'extra greenops, le refus est dit, le focus reste dans le "
+            "panneau",
+            str(asked),
+        )
+        page.keyboard.press("Escape")
+        # Every page, and the narrow windows.
+        given["spend"] = BAR_MIXED_FOOTPRINT
+        problems = []
+        for path in ("/", "/llm", "/rag", "/mcp", "/security", "/diagnostic"):
+            for width, height in ((360, 800), (390, 844), (840, 500), (1600, 900)):
+                page.set_viewport_size({"width": width, "height": height})
+                page.goto(f"{r.stack.app_url}{path}")
+                expect(toggle).to_be_visible(timeout=10_000)
+                opened()
+                box = page.locator("#bar-spend-panel").evaluate(
+                    """p => { const b = p.getBoundingClientRect();
+                       return [b.left, b.right - innerWidth, b.bottom - innerHeight,
+                               p.scrollWidth - p.clientWidth].map(Math.round); }"""
+                )
+                mark = _flat(page.locator(".bar-spend-total").inner_text())
+                if "g CO₂e*" not in mark:  # « (partiel) » may be gone, never its sign
+                    problems.append(f"{path} {width} × {height} : « * » absent ({mark})")
+                if box[0] < 0 or box[1] > 0 or box[2] > 0 or box[3] > 1:
+                    problems.append(f"{path} {width} × {height} : {box}")
+                if (path, width) == ("/llm", 390):
+                    r.shot("u5-depense-390")
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        r.goto_app()
+        r.check(
+            not problems,
+            "U5 : sur les six pages, de 360 à 1600 px, le panneau tient dans la fenêtre et rien "
+            "n'y dépasse en largeur",
+            "; ".join(problems),
+        )
+        for lang, wanted, local in (
+            ("en", "$0.02 · 0.13–0.28 g CO₂e* (partial)", "$0 of API"),
+            ("de", "0,02 $ · 0,13–0,28 g CO₂e* (teilweise)", "0 $ API-Kosten"),
+        ):
+            _switch_language(r, lang)
+            total = _flat(page.locator(".bar-spend-total").inner_text())
+            _toggle_projection(page)
+            rows = opened()
+            out = _bar_overflows(r, "bar-spend-panel")
+            r.check(
+                total == wanted and rows["cost"][1] == local and not out,
+                f"U5 : {lang}, nombres au format de la langue, panneau entier en projection",
+                f"{total!r} · {rows} · {out}",
+            )
+            r.shot(f"u5-depense-projection-{lang}")
+            page.keyboard.press("Escape")
+            _toggle_projection(page)
+    finally:
+        page.unroute_all(behavior="wait")  # a panel just opened reads `/api/state` again
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        r.goto_app()
+        _switch_language(r, "fr")
 
 
 # Story 1 (CAP-1): a session whose only calls had no declared price (Gemma): `calls` 0.
@@ -33011,7 +33278,7 @@ def _turn_bar_at_every_width(r: Run) -> None:
                 not problems and page.locator("#composer-stop").is_visible(),
                 f"{lang}, mode {mode}, pendant un tour, 840 à 1920 px : pas de défilement, "
                 "« Réinitialiser » entier, une seule raison dessinée, chaque commande décrite, "
-                "avec un volet lié et « Dépense » aussi",
+                "avec un volet lié et « Dépense » aussi (dès 768 px)",
                 "; ".join(problems),
             )
             page.click("#composer-stop")
@@ -33060,17 +33327,20 @@ def _turn_bar_linked(r: Run, lang: str, projection: bool) -> list[str]:
         "#schema .arch-cloud-model, #schema .arch-server-model, #schema .arch-robots"
     ).first.click()
     problems = []
-    for width, height in ((1280, 720), (1920, 1080)):
+    sizes = ((768, 1024), (840, 500), (1000, 700), (1280, 720), (1600, 900), (1920, 1080))
+    for width, height in sizes:
         page.set_viewport_size({"width": width, "height": height})
-        page.evaluate(
-            "() => { document.getElementById('bar-spend-amount').textContent = '≈ 0,0012 $'; }"
-        )
+        page.evaluate(_SPEND_LONGEST_JS, _ui_catalogue(lang)["common.bar.spend.partial"])
         page.wait_for_timeout(300)
         found = page.evaluate(_TURN_BAR_JS)
         if not page.locator("#pane-chips .pane-chip.is-linked").count():
             found.append("aucun volet lié")
         if not page.locator("#bar-spend-toggle").is_visible():
             found.append("« Dépense » absente")
+        elif cut := page.evaluate(_SPEND_CUT_JS):
+            found.append(cut)
+        # U4: under 840 px with a chip linked, the network model's name gives way.
+        found += [w for w in _model_picker_problems(r) if width >= 840 or ": nom" not in w]
         if (scroll := page.evaluate(_H_SCROLL_JS)) > 1:
             found.append(f"la page défile de {scroll} px ({page.evaluate(_WIDEST_JS)})")
         if cut := _fully_visible(r, "#reset-button"):
@@ -37367,6 +37637,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("llm_transfo_film", s_llm_transfo_film),  # S10: the film of the TRANSFORMATION
     ("relaunch", s_relaunch),
     ("bar_panels", s_bar_panels),  # story 9 (V1.1 vague 2): the barre commune's two flyouts
+    ("bar_footprint", s_bar_footprint),  # U5: cost and footprint table, mix, nothing measurable
     ("bar_journal", s_bar_journal),  # story 1 (27/10, CAP-1, CAP-2): Bilan and Journal
     ("cache_bilan", s_cache_bilan),  # V1.3 story 4 (CAP-3): the bilan's two columns
     ("glossary", s_glossary),  # V1.5 story 6 (CAP-6): le glossaire du harnais

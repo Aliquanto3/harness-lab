@@ -8,8 +8,9 @@
 // `content/llm_lab.yaml`, read in the session's language by `GET /api/llm_lab`.
 
 import { createStepper, explain, light, svgEl } from "./diagram.js";
-import { locale, numberFormat, rangeText, ready as textsReady, section, t } from "./i18n.js";
+import { locale, numberFormat, ready as textsReady, section, t } from "./i18n.js";
 import { feedBar } from "./bar.js";
+import { footprintLines, measured } from "./footprint-table.js"; // U5
 import { announceFloating, closeWhenOtherOpens } from "./floating.js"; // D3 (K-08)
 import { markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
 import { createStructured } from "./llm-structured.js"; // G5
@@ -1633,10 +1634,7 @@ function drawLaneState(id, lane) {
   nodes.status.classList.toggle("is-error", Boolean(lane?.error));
   nodes.status.textContent = lane ? lane.status : "";
   if (!lane || (lane.ended && !lane.tokens.length)) nodes.text.textContent = text("compare.empty_text");
-  const { line, note } = lane?.impact ? impactLine(lane.impact) : { line: "", note: "" };
-  nodes.impact.hidden = !line;
-  nodes.impact.textContent = line;
-  nodes.impact.title = note;
+  drawImpact(nodes.impact, lane?.impact);
 }
 
 // One token of a lane's text: what was decoded (a dot for a part of a character, its bytes
@@ -1940,47 +1938,42 @@ function renderGenerationEnded(p) {
       : text("reading.read_rate_unknown_text");
   if (!$("generation-tokens").children.length) $("generation-empty").hidden = false;
   if (!answered) $("reading-answer").textContent = why || text("reading.no_answer_text");
-  renderImpact(p);
+  drawImpact($("generation-impact"), p);
 }
 
 // Story 16.2 (retours du 27/10, CAP-6): next to the debit, a cloud call's cost and footprint
 // (GreenOps/FinOps, already computed by `model_call_ended`, carried as is on this event); a
-// local call's energy and g CO₂e (CodeCarbon, Anaël's decision of 27/10). Nothing shown
-// without a footprint nor a cost.
+// local call's energy and g CO₂e (CodeCarbon, Anaël's decision of 27/10).
+// U5: the electricity, the carbon and the water on their own lines; a call with no measure says
+// « non mesuré » and why, instead of nothing.
 // Story 17.2 (recette v1.7.0): a cloud call with no declared price (Gemma's free offer) is
 // `unpriced`, the bar's own rule (`unpriced_calls`), never recomputed here: « 0 $, offre
 // gratuite » instead of silence. A local call is never `unpriced` (it keeps its footprint).
-function renderImpact(p) {
-  const node = $("generation-impact");
-  const { line, note } = impactLine(p);
-  node.hidden = !line;
-  node.textContent = line;
-  node.title = note;
+function drawImpact(node, p) {
+  const nodes = [];
+  if (p) {
+    const cost = costLine(p);
+    if (cost) nodes.push(el("span", "footprint-line", cost));
+    if (measured(p) || p.impact_note_text) nodes.push(...footprintLines(p));
+    if (!measured(p) && p.impact_note_text) nodes.push(el("span", "footprint-line", p.impact_note_text));
+  }
+  node.hidden = !nodes.length;
+  node.replaceChildren(...nodes);
+  node.title = p?.impact_note_text ?? "";
 }
 
-function impactLine(p) {
-  const parts = [];
+function costLine(p) {
   if (p.cost_in_usd != null && p.cost_out_usd != null) {
     const guess = p.cost_source === "estimate" ? "≈ " : "";
-    parts.push(
-      t("main.cost.text", {
-        label: t("main.cost.call_label"),
-        input: `${guess}${usd(p.cost_in_usd)}`,
-        output: `${guess}${usd(p.cost_out_usd)}`,
-      })
-    );
-  } else if (p.price_unknown) {
-    // C3 (T5) : un modèle de la liste d'un fournisseur au prix inconnu n'est pas gratuit.
-    parts.push(t("main.cost.unknown_text"));
-  } else if (p.unpriced) {
-    parts.push(t("main.cost.free_text"));
+    return t("main.cost.text", {
+      label: t("main.cost.call_label"),
+      input: `${guess}${usd(p.cost_in_usd)}`,
+      output: `${guess}${usd(p.cost_out_usd)}`,
+    });
   }
-  if (p.energy_wh_min != null) {
-    const energy = rangeText(p.energy_wh_min, p.energy_wh_max, "Wh");
-    const gco2e = p.gco2e_min != null ? ` · ${rangeText(p.gco2e_min, p.gco2e_max, "g CO₂e")}` : "";
-    parts.push(`${t("main.footprint.call_label")}${energy}${gco2e}`);
-  }
-  return { line: parts.join(" · "), note: p.impact_note_text || "" };
+  // C3 (T5) : un modèle de la liste d'un fournisseur au prix inconnu n'est pas gratuit.
+  if (p.price_unknown) return t("main.cost.unknown_text");
+  return p.unpriced ? t("main.cost.free_text") : null;
 }
 
 async function generate() {
@@ -2256,11 +2249,7 @@ function twiceEnded(id, p) {
     : [text(`generation.status.${p.status}`), p.message_text, answered && why].filter(Boolean).join(" ");
   if (!answered && !notRun) twiceNode(id, "answer").textContent = why || text("reasoning.no_answer_text");
   twiceNode(id, "figures").textContent = notRun ? "" : twiceFigures(lane);
-  const { line, note } = impactLine(p);
-  const impact = twiceNode(id, "impact");
-  impact.hidden = !line;
-  impact.textContent = line;
-  impact.title = note;
+  drawImpact(twiceNode(id, "impact"), p);
   if (id === "a") {
     if (p.status === "cancelled") return; // the second one's end says it
     $("twice-status").textContent = text(p.status === "error" ? "reasoning.first_failed_text" : "reasoning.first_done_text");

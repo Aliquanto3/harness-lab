@@ -1037,8 +1037,9 @@ conversion se règle dans `[finops] eur_per_usd` (euros pour un dollar, 0,86 par
 
 ## GreenOps, empreinte estimée des appels au modèle
 
-HarnessLab estime, pour chaque appel au modèle, l'énergie consommée (Wh) et les émissions (g CO₂e),
-puis les additionne par tour et par séance, sans aucun appel réseau.
+HarnessLab estime, pour chaque appel au modèle, l'énergie consommée (Wh), les émissions (g CO₂e) et,
+pour un modèle cloud, l'eau (mL ou L), puis les additionne par tour et par séance, sans aucun appel
+réseau.
 
 **Modèle cloud : méthode EcoLogits.** La bibliothèque `ecologits` (dépendance normale, son cœur
 seul : aucun SDK n'est instrumenté) estime l'impact d'un appel à partir de ses tokens de sortie
@@ -1066,10 +1067,16 @@ GPU, ni un fichier `emissions.csv`.
 
 **Deux périmètres différents.** Le chiffre local ne compte que l'électricité consommée pendant
 l'appel (kWh × 41,4 g/kWh), sans la fabrication du poste. Le chiffre cloud d'EcoLogits est un
-cycle de vie : l'électricité des serveurs et une part de leur fabrication. Les deux s'additionnent
-dans la séance, mais ne se comparent pas terme à terme.
+cycle de vie : l'électricité des serveurs et une part de leur fabrication. Le tableau de la séance
+les donne dans deux colonnes ; le bouton **Dépense** les additionne, et le panneau dit alors que ce
+total mêle deux périmètres.
 
-Sans l'extra, la ligne « Empreinte indisponible » d'un appel local propose « Installer (150 Mo) ».
+**Eau.** Pour un modèle cloud, EcoLogits donne aussi l'eau consommée, en litres : l'usage seul
+(centre de données et production de l'électricité), sans la fabrication des serveurs. En local,
+CodeCarbon ne la donne pas : « non mesuré ».
+
+Sans l'extra, un appel local dit « Empreinte estimée : non mesurée » et propose « Installer (150 Mo) »,
+comme le panneau du bouton **Dépense**.
 
 Sinon, l'installeur en une commande l'ajoute : relancez-le. La commande ci-dessous ne vaut que pour
 une installation faite à la main ([Windows](installation.md#windows)) : après l'installeur, elle
@@ -1084,14 +1091,17 @@ de paquets. Dès qu'un modèle local est prêt, CodeCarbon s'importe en arrière
 en mémoire, `[greenops] codecarbon_cost_mb = 80` comptés une fois, à vie, par le budget mémoire)
 et détecte le processeur (quelques secondes, une seule fois ; un appel qui commence avant la fin
 de cette préparation l'attend). Sans l'extra, ou si le budget le
-refuse, tout le reste fonctionne : l'empreinte locale est « indisponible », et l'infobulle en
+refuse, tout le reste fonctionne : l'empreinte locale est « non mesurée », et l'infobulle en
 donne la raison (l'extra absent, ou le refus du budget). Une estimation qui échoue
 n'arrête jamais un tour : l'appel n'a pas d'empreinte, avec la raison.
 
-**Affichage.** « Empreinte estimée : 0,11 Wh · 0,046 g CO₂e » dans le détail de chaque appel
-(la méthode et ses limites dans l'infobulle), la somme du tour dans son en-tête, et l'empreinte
-de la séance dans le panneau du bouton **Dépense** de la barre de navigation
-(« 🍃 0,12 g CO₂e »), la phrase entière dans l'infobulle. Comme la dépense, ce total compte les
+**Affichage.** L'électricité, le carbone et l'eau ont chacun leur ligne et leur pictogramme dans le
+détail de chaque appel (la méthode et ses limites dans l'infobulle), la somme du tour est dans son
+en-tête. Le bouton **Dépense** de la barre de navigation donne le coût et le carbone de la séance
+(« 0,02 $ · 0,3 g CO₂e ») ; son panneau les détaille dans un tableau : durée, coût, électricité,
+carbone, eau. Un appel sans mesure n'est jamais compté comme 0 : le total porte « * » (et
+« (partiel) » quand la place suffit), le panneau dit combien d'appels manquent, et pourquoi. Le
+même signe marque un total qui additionne cloud et local, de périmètres différents. Comme la dépense, ce total compte les
 tours, le sous-agent, « Tester » et l'Atelier LLM, et seul un relancement le remet à zéro.
 Le total de la séance ne compte pas l'embedding, le reranking ni l'indexation de l'Atelier
 RAG : ils s'affichent dans les trois cartes de coûts de l'atelier (ci-dessous), à côté de la
