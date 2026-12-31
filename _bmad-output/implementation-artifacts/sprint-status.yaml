@@ -9,7 +9,7 @@ development_status:
   u5-depense-et-empreinte: backlog
   u6-tout-installer: backlog
   u7-onglet-evaluation: backlog
-  u8-llm-transformation: backlog
+  u8-llm-transformation: in-progress
   u9-llm-sortie-generation: backlog
   u10-llm-chargement-lecture-raisonnement: backlog
   u11-llm-imposer-le-format: backlog
