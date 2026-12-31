@@ -51,3 +51,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 
 - 2026-12-31 12:42 · run · décision · run du lot U lancé sur main cc66c4d1 ; 13,4 Go libres, pool 3,30 Go, quota vert (7 jours : 1 %) ; U1, U2, U12, U8 · cc66c4d1
 - 2026-12-31 12:42 · U1 · dev · lancé (Sonnet), sans cadrage · cc66c4d1
+- 2026-12-31 12:42 · U2 · dev · lancé (Sonnet), sans cadrage · cc66c4d1
