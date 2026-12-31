@@ -31910,8 +31910,10 @@ def s_parcours_guide(r: Run) -> None:
     r.check(
         _flat(step.inner_text()) == "Parcours terminé. Passez au scénario suivant."
         and _flat(count.inner_text()) == "3 étapes faites"
-        and _guide_target(page) == ["scenario-next"],
-        "coche à la main : parcours terminé, la flèche « Scénario suivant » est désignée",
+        and _guide_target(page) == []
+        and page.locator("#guide-do").is_visible()
+        and _flat(page.locator("#guide-do").inner_text()).startswith("Scénario suivant : "),
+        "coche à la main : parcours terminé, le bouton propose la suite, rien n'est désigné",
         _flat(step.inner_text()),
     )
     r.check(
@@ -32137,6 +32139,351 @@ def s_parcours_guide(r: Run) -> None:
     _close_more(page)
     time.sleep(0.3)
     r.check(page.locator("#guide").is_visible(), "case « Parcours guidé » : le parcours revient")
+
+
+# U3: the fake changes an input only, the programme the page reads (the « Découverte » journey
+# ends on « LLM nu », a guided scenario), while `sessionStorage.u3_last` is set.
+_U3_LAST_JOURNEY_JS = """
+(() => {
+  const alter = (value) => {
+    if (sessionStorage.getItem('u3_last') !== '1') return value;
+    for (const p of [value?.program, value?.scenario_changed?.program, value?.payload?.program]) {
+      const journey = p?.journeys?.find((j) => j.id === 'discovery');
+      if (journey) journey.scenarios = ['system_prompt', 'bare_llm'];
+    }
+    return value;
+  };
+  const parse = JSON.parse;
+  JSON.parse = (...args) => alter(parse(...args));
+  const json = Response.prototype.json;
+  Response.prototype.json = async function () { return alter(await json.call(this)); };
+})();
+"""
+
+
+# The share of a text really drawn on screen: its lines' boxes, probed at five points each (a
+# clipped, covered or off-screen text answers another element).
+_U3_SEEN_JS = """(id) => {
+  const node = document.getElementById(id);
+  const range = document.createRange();
+  range.selectNodeContents(node);
+  let seen = 0, all = 0;
+  for (const b of range.getClientRects()) {
+    for (const x of [0.02, 0.25, 0.5, 0.75, 0.98]) {
+      all += 1;
+      const hit = document.elementFromPoint(b.left + b.width * x, b.top + b.height / 2);
+      if (hit && (hit === node || node.contains(hit))) seen += 1;
+    }
+  }
+  return all ? seen / all : 0;
+}"""
+
+# How many pixels of the tour's line the « Annuler » banner covers (0: none).
+_U3_COVERED_JS = """() => {
+  const b = document.querySelector('.d2-undo-box').getBoundingClientRect();
+  return Math.max(0, ...['guide-do', 'guide-next-warning'].map((id) => {
+    const g = document.getElementById(id).getBoundingClientRect();
+    const w = Math.min(b.right, g.right) - Math.max(b.left, g.left);
+    const h = Math.min(b.bottom, g.bottom) - Math.max(b.top, g.top);
+    return w > 0 && h > 0 ? Math.round(w * h) : 0;
+  }));
+}"""
+
+
+def s_scenario_suivant(r: Run) -> None:
+    """U3: the tour done, « Faire cette étape » becomes « Scénario suivant : {titre} » in its
+    place: warning read with it, same effect as the arrow in the journey chosen, focus kept, no
+    launch by a double click, greyed during a turn, long title cut at 390 px in German and in
+    projection, end message and no button after the journey's last scenario."""
+    page = r.page
+    page.set_viewport_size({"width": 1600, "height": 900})
+    _switch_language(r, "fr")
+    r.api("POST", "/api/intentions/guide_enabled", {"enabled": True})
+    r.api("POST", "/api/intentions/progress", {"journey_id": "full", "done": []})
+    titles = {
+        k: v["title_text"] for k, v in _scenarios_yaml()["scenarios"].items() if "title_text" in v
+    }
+    button = page.locator("#guide-do")
+    warning = page.locator("#guide-next-warning")
+    active = lambda: r.state()["scenario_changed"]["active"]  # noqa: E731
+    focused = lambda: page.evaluate("() => document.activeElement.id")  # noqa: E731
+
+    def finish(scenario: str, last: int) -> None:
+        # Launching the scenario already active announces no tour: another one first.
+        if active() == scenario:
+            r.launch("system_prompt")  # in the full programme and in « Découverte »
+        seq = r.ev.mark()
+        r.launch(scenario)
+        _guide_wait(r, seq, 0)
+        seq = r.ev.mark()
+        r.api("POST", "/api/intentions/guide_mark", {"step": last, "done": True})
+        _guide_wait(r, seq, None)
+
+    # 1. The tour done: the button's new role, its warning, no halo.
+    finish("bare_llm", 2)
+    wanted = f"Scénario suivant : {titles['short_memory']}"
+    r.check(
+        button.is_visible()
+        and _flat(button.inner_text()) == wanted
+        and button.get_attribute("aria-label") == wanted
+        and button.get_attribute("title") == wanted
+        and warning.is_visible()
+        and _flat(warning.inner_text()) == "La conversation sera vidée."
+        and button.get_attribute("aria-describedby") == "guide-next-warning"
+        and _guide_target(page) == [],
+        "étapes finies : le bouton nomme la suite, l'avertissement est visible et lu, sans halo",
+        _flat(button.inner_text()),
+    )
+    r.shot("u3-scenario-suivant")
+    _pick_theme(page, "dark")
+    time.sleep(0.3)
+    r.shot("u3-scenario-suivant-sombre")
+    _pick_theme(page, "system")
+
+    # 2. A double click on the last step's « Faire »: the second one launches nothing.
+    seq = r.ev.mark()
+    r.launch("reasoning")
+    _guide_wait(r, seq, 0)
+    r.send("Bonjour [raisonne]")
+    r.send("Encore bonjour")  # « Comparer deux tours » needs two
+    seq = r.ev.mark()
+    r.api("POST", "/api/intentions/guide_mark", {"step": 3, "done": True})
+    _guide_wait(r, seq, 4)
+    seq = r.ev.mark()
+    button.dblclick()
+    _guide_wait(r, seq, None)
+    time.sleep(0.5)
+    r.check(
+        active() == "reasoning" and _flat(button.inner_text()).startswith("Scénario suivant : "),
+        "double clic sur la dernière étape : le scénario suivant n'est pas lancé",
+        str(active()),
+    )
+    page.locator("#ctx").get_by_role("button", name="Fermer").click()
+
+    # 3. During a turn: greyed with the arrow's own reason, a click does nothing.
+    finish("bare_llm", 2)
+    seq = r.ev.mark()
+    r.api("POST", "/api/intentions/send", {"message": "[lent] Bonjour"})
+    r.wait_turn_started(seq, "tour lent")
+    time.sleep(0.3)
+    why = page.locator("#guide-do-d1-why")
+    r.check(
+        button.get_attribute("aria-disabled") == "true"
+        and page.locator("#scenario-next").get_attribute("aria-disabled") == "true"
+        and why.is_visible()
+        and why.inner_text() == page.locator("#scenario-next-d1-why").text_content(),
+        "pendant un tour : le bouton est bloqué comme la flèche, même raison écrite",
+    )
+    button.click(force=True)
+    r.ev.wait("turn_ended", seq, timeout=60)
+    r.wait_idle()
+    r.check(
+        active() == "bare_llm" and button.get_attribute("aria-disabled") is None,
+        "clic pendant le tour sans effet ; le bouton revient à la fin du tour",
+        str(active()),
+    )
+
+    # 4. Keyboard: Enter launches the next one, the focus stays on the button.
+    button.focus()
+    seq = r.ev.mark()
+    page.keyboard.press("Enter")
+    _guide_wait(r, seq, 0)
+    ok, _ = r.poll(lambda: focused() == "guide-do", 5)
+    r.check(
+        active() == "short_memory"
+        and ok
+        and button.get_attribute("aria-label") == "Faire cette étape"
+        and button.get_attribute("aria-describedby") is None
+        and warning.is_hidden()
+        and r.state()["scenario_changed"]["progress"]["journey"] == "full",
+        "Entrée : scénario suivant lancé, le focus reste sur le bouton redevenu « Faire »",
+        f"{active()} {focused()}",
+    )
+
+    # 4a. Enter held down: the repeats do not run the new scenario's first step (a message sent).
+    finish("bare_llm", 2)
+    button.focus()
+    seq = r.ev.mark()
+    page.keyboard.down("Enter")
+    _guide_wait(r, seq, 0)
+    for _ in range(5):
+        page.keyboard.down("Enter")  # already down: a repeated keydown
+        time.sleep(0.05)
+    page.keyboard.up("Enter")
+    time.sleep(0.5)
+    r.check(
+        active() == "short_memory" and not r.ev.since(seq, "turn_started"),
+        "Entrée maintenue : un seul scénario lancé, sa première étape ne part pas",
+        str(active()),
+    )
+
+    # 4b. Two separate clicks while the launch is under way: one request.
+    finish("bare_llm", 2)
+    held: list[Any] = []
+    page.route("**/api/intentions/scenario", lambda route: held.append(route))
+    try:
+        button.click()
+        time.sleep(0.7)  # longer than a double click: `detail` is 1 again
+        busy = button.get_attribute("aria-busy")
+        button.click()
+        time.sleep(0.3)
+        sent = len(held)
+        seq = r.ev.mark()
+        for route in held:
+            route.continue_()
+        _guide_wait(r, seq, 0)
+    finally:
+        page.unroute("**/api/intentions/scenario")
+    r.check(
+        sent == 1 and busy == "true" and active() == "short_memory",
+        "deux clics séparés pendant l'envoi : une seule demande",
+        f"{sent} {busy} {active()}",
+    )
+    r.check(
+        button.get_attribute("aria-busy") == "false",
+        "lancement fini : le bouton n'est plus occupé",
+    )
+
+    # 4c. The next scenario has no tour: the focus goes to the message field.
+    finish("reasoning", 4)  # the last of module 1
+    button.focus()
+    page.keyboard.press("Enter")
+    ok, _ = r.poll(lambda: focused() == "composer-input", 5)
+    r.check(
+        ok and active() not in ("reasoning", None) and page.locator("#guide").is_hidden(),
+        "scénario suivant sans parcours guidé : le focus va au champ de message",
+        f"{active()} {focused()}",
+    )
+
+    # 4d. The « Annuler » banner (U2) shown at the same time leaves the button and warning free.
+    # Erasing starts the tour again: it is finished again while the banner is still there.
+    alone = page.locator('.pane[data-pane="human"] [data-action="focus"]')
+    for width, height in ((1600, 900), (1280, 720), (390, 844)):
+        page.set_viewport_size({"width": width, "height": height})
+        if width == 390:
+            alone.click()  # the pane alone, as a phone shows it
+        finish("bare_llm", 2)
+        r.send("Bonjour")
+        seq = r.ev.mark()
+        page.click("#clear-conversation")
+        expect(page.locator("#d2-undo-button")).to_be_visible(timeout=5000)
+        r.api("POST", "/api/intentions/guide_mark", {"step": 2, "done": True})
+        _guide_wait(r, seq, None)
+        button.scroll_into_view_if_needed()
+        time.sleep(0.3)
+        covered = page.evaluate(_U3_COVERED_JS)
+        r.shot(f"u3-annuler-{width}")
+        r.check(
+            warning.is_visible()
+            and _flat(button.inner_text()) == wanted
+            and page.locator("#d2-undo-button").is_visible()
+            and covered == 0,
+            f"{width} px : le bandeau « Annuler » ne couvre ni le bouton ni l'avertissement",
+            str(covered),
+        )
+        page.locator("#d2-undo .d2-undo-close").click()
+    alone.click()
+    page.set_viewport_size({"width": 1600, "height": 900})
+
+    # 5. The journey chosen decides what comes next, as for the arrow.
+    r.api("POST", "/api/intentions/progress", {"journey_id": "discovery", "done": []})
+    finish("bare_llm", 2)
+    r.check(
+        _flat(button.inner_text()) == f"Scénario suivant : {titles['system_prompt']}",
+        "parcours Découverte : après LLM nu vient Prompt système",
+        _flat(button.inner_text()),
+    )
+    seq = r.ev.mark()
+    button.click()
+    _guide_wait(r, seq, 0)
+    r.check(active() == "system_prompt", "clic : le scénario nommé est lancé", str(active()))
+
+    # 6. Long title cut: 390 px in German, then projection.
+    page.set_viewport_size({"width": 1280, "height": 720})
+    finish("bare_llm", 2)
+    height = page.evaluate("() => document.getElementById('chat').getBoundingClientRect().height")
+    r.check(height >= 138, "1280 x 720 : la conversation garde ses 138 px", str(height))
+    r.shot("u3-scenario-suivant-1280")
+    page.set_viewport_size({"width": 1600, "height": 900})
+    _switch_language(r, "de")
+    finish("bare_llm", 2)
+    page.set_viewport_size({"width": 390, "height": 844})
+    focus = page.locator('.pane[data-pane="human"] [data-action="focus"]')
+    focus.click()
+    time.sleep(0.5)
+    fits = (
+        "() => { const n = document.getElementById('guide-do');"
+        " const b = n.getBoundingClientRect();"
+        " const g = document.getElementById('guide').getBoundingClientRect();"
+        " const wide = () => document.documentElement.scrollWidth;"
+        " const shown = wide(); n.style.display = 'none';"
+        " const without = wide(); n.style.display = '';"
+        " return [b.width, b.left - g.left, g.right - b.right, without - shown]; }"
+    )
+    text = _flat(button.inner_text())
+    box = page.evaluate(fits)
+    r.check(
+        text.startswith("Nächstes Szenario: ")
+        and button.get_attribute("aria-label") == text
+        and _flat(warning.inner_text()) == "Die Unterhaltung wird geleert."
+        and box[0] > 24
+        and min(box[1:]) >= -1,
+        "390 px, allemand : le bouton tient dans la ligne, sans élargir la page",
+        f"{text} {box}",
+    )
+    button.scroll_into_view_if_needed()
+    seen = page.evaluate(_U3_SEEN_JS, "guide-next-warning")
+    r.check(seen == 1, "390 px, allemand : l'avertissement se lit en entier à l'écran", str(seen))
+    r.shot("u3-scenario-suivant-390-de")
+    # A title longer than any shipped one: the rendered label alone is lengthened.
+    page.evaluate(
+        "() => { document.querySelector('#guide-do .guide-next-label').textContent +="
+        " ' und ein sehr langer Titel'.repeat(4); }"
+    )
+    box = page.evaluate(fits)
+    cut = button.evaluate("n => [n.scrollWidth > n.clientWidth, getComputedStyle(n).textOverflow]")
+    r.check(
+        cut == [True, "ellipsis"] and min(box[1:]) >= -1,
+        "titre long : coupé par des points de suspension, sans sortir de la ligne",
+        f"{cut} {box}",
+    )
+    focus.click()
+    page.set_viewport_size({"width": 1600, "height": 900})
+    _toggle_projection(page, stage=True)
+    time.sleep(0.5)
+    box = page.evaluate(fits)
+    r.check(
+        button.is_visible() and box[0] > 24 and min(box[1:]) >= -1,
+        "projection : le bouton tient",
+        str(box),
+    )
+    seen = page.evaluate(_U3_SEEN_JS, "guide-next-warning")
+    r.check(seen == 1, "projection : l'avertissement se lit en entier à l'écran", str(seen))
+    r.shot("u3-scenario-suivant-projection")
+    _toggle_projection(page)
+    _switch_language(r, "fr")
+
+    # 7. The journey's last scenario: the end message, no dead button.
+    page.add_init_script(_U3_LAST_JOURNEY_JS)
+    page.evaluate("() => sessionStorage.setItem('u3_last', '1')")
+    try:
+        r.api("POST", "/api/intentions/progress", {"journey_id": "discovery", "done": []})
+        r.reload_app()
+        finish("bare_llm", 2)
+        r.check(
+            _flat(page.locator("#guide-step").inner_text())
+            == "Parcours terminé. C'était le dernier scénario du parcours."
+            and button.is_hidden()
+            and warning.is_hidden()
+            and _guide_target(page) == [],
+            "dernier scénario du parcours : message de fin, sans bouton",
+            _flat(page.locator("#guide-step").inner_text()),
+        )
+        r.shot("u3-dernier-du-parcours")
+    finally:
+        page.evaluate("() => sessionStorage.removeItem('u3_last')")
+        r.api("POST", "/api/intentions/progress", {"journey_id": "full", "done": []})
+        r.reload_app()
 
 
 def s_guide_question(r: Run) -> None:
@@ -36984,6 +37331,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("scenario_todo", s_scenario_todo),  # lot A (A1): la ligne « À faire »
     ("parcours_eclair", s_parcours_eclair),  # lot H (H2): parcours courts et progression
     ("parcours_guide", s_parcours_guide),  # lot H (H1): le parcours guidé du module 1
+    ("scenario_suivant", s_scenario_suivant),  # U3: « Scénario suivant » à la fin du parcours
     ("guide_question", s_guide_question),  # lot H (H7): réponses tirées des contenus
     ("barre_du_bas", s_barre_du_bas),  # lot C (C2): barre du bas sans troncature
     ("entete_vue_humain", s_entete_vue_humain),  # lot C (C1): en-tête compact, menu « ⋯ »

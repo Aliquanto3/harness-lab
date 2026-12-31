@@ -4247,7 +4247,7 @@ p.brick-pending {
   transform: translateY(-50%);
 }
 
-.guide-action:disabled {
+.guide-action[aria-busy="true"] {
   cursor: progress;
 }
 
@@ -4283,6 +4283,52 @@ p.brick-pending {
 .guide-do .ico {
   margin: 0;
   vertical-align: -0.15em;
+}
+
+/* U3: the tour done, « Faire cette étape » becomes « Scénario suivant : {titre} » in its place,
+   a filled button; a long title is cut by an ellipsis (whole in its name and `title`). */
+.guide-do.is-next {
+  display: inline-block;
+  width: auto;
+  max-width: 100%;
+  min-height: 24px;
+  margin: 0 var(--spacing-1) 0 0;
+  padding: 0 var(--spacing-2);
+  overflow: hidden;
+  border: var(--spacing-stroke-min) solid var(--color-primary);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-primary);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.guide-do.is-next[hidden] {
+  display: none;
+}
+
+.guide-do.is-next::before {
+  content: none; /* the button is 24 px high by itself */
+}
+
+.guide-do.is-next .ico,
+.guide-next-label:empty {
+  display: none;
+}
+
+.guide-do.is-next[aria-disabled="true"] {
+  border-style: dashed;
+  cursor: not-allowed;
+}
+
+.guide-next-warning {
+  color: var(--color-ink-soft);
+}
+
+.guide-next-warning[hidden] {
+  display: none;
 }
 
 .guide-count:focus-visible,
