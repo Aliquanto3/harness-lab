@@ -239,3 +239,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 19:53 · U15 · report · à 390 px, volets côte à côte très étroits, boutons coupés (« Volets » permet d'en masquer) ; hors lot U · -
 - 2026-12-31 19:57 · U15 · second-avis · #416 : 1 medium (glossaire au-dessus du bandeau « Annuler » sur petit écran), 7 low ; revue dès la fin de la CI · dbd0009d
 - 2026-12-31 19:57 · U10 · dev · fini, PR #417 (main dedans), 801 tests ciblés, 164 vérifications E2E, 0 échec ; second avis lancé (Haiku) · 6a95184d
+- 2026-12-31 19:57 · U10 · recette · accolade à 390 px et en projection ; tableau du Raisonnement avec un vrai modèle qui raisonne ; énergie avec CodeCarbon ; en allemand à 390 px en projection le tableau coupe des mots · -
