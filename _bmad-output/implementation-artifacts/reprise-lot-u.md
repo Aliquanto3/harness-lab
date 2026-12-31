@@ -18,3 +18,6 @@ Code, textes et tests écrits, main fusionné. D'abord : dernière passe E2E en 
 
 ## CI de U12
 `tests/test_web_tokens.py::test_static_files_w…` : `rgb(` écrit en dur dans `pages.css` (fond de `.hl-dialog`), à remplacer par une variable de `tokens.css`.
+
+## Détail U1 (8353596d)
+Revue passe 1 FINIE : 0 Important, 1 nit corrigé. Reste seulement : CI de 8353596d, et E2E `glossary guide_question harness_map` jamais rejoués ; puis fusion. Défaut antérieur (medium) à traiter en correctif à part ou dans U15 : à 390 px, la barre du haut sur 3 lignes couvre l'en-tête et « Fermer » du glossaire.
