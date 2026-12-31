@@ -491,6 +491,8 @@ stages:
         text_text: >-
           The engine draws a token by these chances. Added at the end, it is read again with
           everything else to draw the next one: that is the whole generation.
+    sofar_label_text: "The text so far"
+    sofar_last_text: "latest"
     logits_title_text: "Logits"
     logits_text: "one score per token of the vocabulary, turned into a probability: the 6 most probable after “{fin}”"
     logits_start_text: "one score per token of the vocabulary, turned into a probability: the 6 most probable at the start of the answer"
@@ -584,7 +586,8 @@ vectorization:
     layers_only_caption_text: "{couches} layers"
 
 sampling:
-  reset_text: "Back to the harness values"
+  reset_text: "Reset the settings"
+  start_text: "At the start: A at temperature {a}, B at {b}, the rest at the harness values."
   view_label_text: "Settings display"
   view_essential_text: "Essential"
   view_full_text: "Full"

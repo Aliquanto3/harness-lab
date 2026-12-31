@@ -295,7 +295,7 @@
               <p class="llm-note" id="sampling-view-note" hidden></p>
               <div class="sampling-controls is-compact" id="sampling-controls"></div>
               <div class="llm-actions">
-                <button type="button" id="sampling-reset" class="llm-button-secondary" data-text="sampling.reset_text">Revenir aux valeurs du harnais</button>
+                <button type="button" id="sampling-reset" class="llm-button-secondary" data-text="sampling.reset_text">Réinitialiser les réglages</button>
                 <span class="llm-note" id="sampling-defaults"></span>
               </div>
             </div>
@@ -316,6 +316,11 @@
         <p class="llm-output-arrow" data-text="stages.output.arrow_draw_text"></p>
         <section class="llm-output-part" id="part-token" aria-labelledby="part-token-title">
           <h3 class="llm-output-title" id="part-token-title" data-text="stages.output.token_title_text">Token tiré</h3>
+          <div class="llm-output-drawzone">
+          <div class="llm-output-sofar" id="llm-step-sofar" hidden>
+            <p class="llm-label" id="llm-step-sofar-label" data-text="stages.output.sofar_label_text">Le texte jusqu'ici</p>
+            <div class="llm-step-text" id="llm-step-text" tabindex="0" role="group" aria-labelledby="llm-step-sofar-label"></div>
+          </div>
           <div class="llm-output-drawrow">
             <button type="button" id="llm-step-button" class="llm-button-primary" data-text="stages.output.draw_button_text">Tirer le token suivant</button>
             <span class="llm-output-drawn" id="llm-step-drawn"></span>
@@ -323,8 +328,10 @@
             <button type="button" id="llm-step-undo" class="llm-button-secondary" data-text="stages.output.undo_text" disabled>Retirer le dernier</button>
             <span class="llm-output-history" id="llm-step-history"></span>
           </div>
+          </div>
           <p class="llm-note" id="llm-step-raw" data-text="stages.output.raw_text"></p>
           <p class="llm-status" id="llm-step-status" role="status" aria-live="polite"></p>
+          <div class="llm-footprint" id="step-footprint" hidden></div>
         </section>
       </div>
       <p class="llm-stage-caption" id="output-caption" aria-live="polite"></p>
@@ -343,6 +350,7 @@
         <div class="llm-actions">
           <button type="button" id="compare-button" class="llm-button-primary" data-text="generation.button_text">Générer</button>
           <button type="button" id="stop-button" class="llm-button-secondary" data-text="generation.stop_text" disabled>Arrêter</button>
+          <button type="button" id="compare-reset" class="llm-button-secondary" data-text="sampling.reset_text">Réinitialiser les réglages</button>
           <span class="llm-status" id="compare-status" role="status" aria-live="polite"></span>
         </div>
         <p class="llm-note llm-output-example-note" id="compare-note"></p>
@@ -356,7 +364,6 @@
             <p class="compare-lane-sampling"></p>
             <p class="compare-lane-text"></p>
             <p class="compare-lane-status" role="status"></p>
-            <p class="compare-lane-impact llm-figure" hidden></p>
           </section>
           <section class="compare-lane" id="compare-b" aria-labelledby="compare-b-title">
             <h3 class="compare-lane-title" id="compare-b-title" data-text="compare.lane_b_text">Réglage B</h3>
@@ -365,9 +372,10 @@
             <p class="compare-lane-sampling"></p>
             <p class="compare-lane-text"></p>
             <p class="compare-lane-status" role="status"></p>
-            <p class="compare-lane-impact llm-figure" hidden></p>
           </section>
         </div>
+        <!-- U9: the two texts' cost and footprint, once both are over. -->
+        <div class="llm-footprint" id="compare-footprint" hidden></div>
         <p class="llm-note" id="compare-read" data-text="compare.read_text"></p>
         <p class="llm-note" data-text="compare.hover_text"></p>
         <!-- K4: « Deux fois à température 0 », the same comparison with A and B at 0. -->

@@ -514,6 +514,8 @@ stages:
         text_text: >-
           Le moteur tire un token selon ces chances. Ajouté à la suite, il est relu avec tout
           le reste pour tirer le suivant : c'est toute la génération.
+    sofar_label_text: "Le texte jusqu'ici"
+    sofar_last_text: "dernier"
     logits_title_text: "Logits"
     logits_text: "un score par token du vocabulaire, ramené en probabilité : les 6 plus probables après « {fin} »"
     logits_start_text: "un score par token du vocabulaire, ramené en probabilité : les 6 plus probables au début de la réponse"
@@ -617,7 +619,8 @@ vectorization:
     layers_only_caption_text: "{couches} couches"
 
 sampling:
-  reset_text: "Revenir aux valeurs du harnais"
+  reset_text: "Réinitialiser les réglages"
+  start_text: "Au départ : A à la température {a}, B à {b}, le reste aux valeurs du harnais."
   view_label_text: "Affichage des réglages"
   view_essential_text: "Essentiel"
   view_full_text: "Complet"

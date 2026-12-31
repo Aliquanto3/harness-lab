@@ -503,6 +503,8 @@ stages:
         text_text: >-
           Die Engine zieht ein Token nach diesen Chancen. Angehängt, wird es mit allem anderen
           erneut gelesen, um das nächste zu ziehen: das ist die ganze Generierung.
+    sofar_label_text: "Der Text bisher"
+    sofar_last_text: "zuletzt"
     logits_title_text: "Logits"
     logits_text: "ein Wert pro Token des Vokabulars, in eine Wahrscheinlichkeit umgerechnet: die 6 wahrscheinlichsten nach „{fin}“"
     logits_start_text: "ein Wert pro Token des Vokabulars, in eine Wahrscheinlichkeit umgerechnet: die 6 wahrscheinlichsten am Anfang der Antwort"
@@ -597,7 +599,8 @@ vectorization:
     layers_only_caption_text: "{couches} Schichten"
 
 sampling:
-  reset_text: "Zurück zu den Werten des Harness"
+  reset_text: "Einstellungen zurücksetzen"
+  start_text: "Zu Beginn: A mit Temperatur {a}, B mit {b}, der Rest mit den Werten des Harness."
   view_label_text: "Anzeige der Einstellungen"
   view_essential_text: "Wesentlich"
   view_full_text: "Vollständig"
