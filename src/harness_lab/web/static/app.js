@@ -2452,7 +2452,7 @@ function undoBanner() {
     box.setAttribute("role", "status");
     box.setAttribute("aria-live", "polite");
     document.body.appendChild(box);
-    const sizes = new ResizeObserver(placeUndoBanner); // the bar grows during a turn or a wrap
+    const sizes = new ResizeObserver(placeUndoBanner); // the bar grows when it wraps
     for (const node of [box, document.body, document.querySelector(".top-bar")]) sizes.observe(node);
     window.addEventListener("resize", placeUndoBanner);
     window.addEventListener("scroll", placeUndoBanner, true);

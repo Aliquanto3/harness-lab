@@ -31546,8 +31546,8 @@ def _undo_cross(r: Run) -> None:
 
 
 def _undo_over_bar(r: Run) -> None:
-    """U2: from 390 to 1920 px, projection and a running turn included, the banner lies over
-    no control of the bottom bar."""
+    """U2: from 390 to 1920 px, projection included, the banner lies over no control of the
+    bottom bar; a sent message ends the offer, so no turn runs under it."""
     page = r.page
     size = page.viewport_size
     sizes = ((390, 844), (840, 700), (1280, 720), (1600, 900), (1920, 1080))
@@ -31585,25 +31585,24 @@ def _undo_over_bar(r: Run) -> None:
             if projection:
                 page.set_viewport_size({"width": 1600, "height": 900})
                 _toggle_projection(page)
-        for width, height in ((1280, 720), (390, 844)):
-            reset(width, height)
-            seq = r.ev.mark()
-            page.fill("#composer-input", "Explique le harnais [lent] [long]")
-            page.press("#composer-input", "Enter")
-            r.ev.wait("turn_started", seq, timeout=20)
-            look(f"pendant un tour {width}")
-            r.check(
-                not r.ev.since(seq, "turn_ended") and page.locator(".d2-undo-box").count() == 1,
-                f"{width} px : bandeau mesuré pendant le tour",
-            )
-            page.evaluate("() => document.getElementById('composer-stop').click()")
-            r.ev.wait("turn_ended", seq, timeout=30)
-            r.wait_idle()
-            page.locator("#d2-undo .d2-undo-close").click()
+        # A turn never shares the screen with the offer: sending a message ends it (D2).
+        reset(390, 844)
+        seq = r.ev.mark()
+        page.fill("#composer-input", "Explique le harnais [lent] [long]")
+        page.press("#composer-input", "Enter")
+        expect(page.locator("#d2-undo .d2-undo-box")).to_have_count(0, timeout=2000)
+        r.ev.wait("turn_started", seq, timeout=20)
+        r.check(
+            not r.ev.since(seq, "turn_ended") and page.locator(".d2-undo-box").count() == 0,
+            "envoyer un message ferme le bandeau « Annuler », absent pendant le tour",
+        )
+        page.evaluate("() => document.getElementById('composer-stop').click()")
+        r.ev.wait("turn_ended", seq, timeout=30)
+        r.wait_idle()
         r.check(
             not problems,
-            "bandeau « Annuler » : sur aucune commande de la barre, de 390 à 1920 px, en "
-            "projection et pendant un tour",
+            "bandeau « Annuler » : sur aucune commande de la barre, de 390 à 1920 px et en "
+            "projection",
             " | ".join(problems),
         )
     finally:
