@@ -1018,6 +1018,9 @@ d'autres (story 21) :
   mouvement réduit ; mesures réécrites à 3 couches sans `key_layers` ; « Pour aller plus loin »
   replié puis ouvert, aucune requête vers ses sources ; contrastes AA clair et sombre, 1366 × 768,
   390 px, projection, en fr, en et de ; captures `s10-*.jpg`.
+  U8 (`_film_slowed`) : « Ralenti : lisez ce qui se passe ici » sur les couches clés seulement, son
+  texte encadré, dit une fois par couche au lecteur d'écran, effacé en pause ; il ne couvre rien et sa
+  flèche va au texte (à droite, ou en bas sous 900 px), de 390 à 1600 px ; captures `u8-*.jpg`.
   S11 : « Essayer avec mon texte », témoin absent pour de vrai puis routes simulées (document à
   3 couches, dont une sans trait) : raison du bouton grisé, lecture, retour au pays, texte modifié ou
   trop long, les deux pas en fr, en et de, 1366 et 390 px, projection comprise.

@@ -1,4 +1,4 @@
-"""S11: the layers of the witness read on the learner's own text (« 28 fois », « Le film »).
+"""S11: the layers of the witness read on the learner's own text (« Répétition », « Le film »).
 S24: or of a larger model; each call receives the one to read (`Witness`), whose failures are
 its own.
 
