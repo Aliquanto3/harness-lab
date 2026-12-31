@@ -255,3 +255,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 20:48 · U15 · e2e · tranche 7, security_module : course dans le contrôle, pas dans le lot (la page montre l'état du serveur, puis repasse un instant par les états passés du flux ; le contrôle s'arrêtait au premier affichage) ; à stabiliser dans la PR de version · 87b31ef1
 - 2026-12-31 20:48 · U15 · report · page Sécurité : à l'ouverture, la carte du trio repasse un instant par ses états passés (relecture du flux), antérieur, low · -
 - 2026-12-31 20:49 · U15 · review · passe 2 (Sonnet) : 1 low corrigé (« Chargement… » restait sous le message d'indisponibilité du RAG), 1090 tests, 81 vérifications E2E ; CI à attendre · 778fd1f3
+- 2026-12-31 20:49 · U15 · report · téléphone, mode focus : la conversation ne suit sans doute plus seule la réponse (lu, non joué) ; nouvel essai de « Tout installer » sans test · -
