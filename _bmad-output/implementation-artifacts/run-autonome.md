@@ -91,3 +91,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 13:20 · U11 · second-avis · 0 medium, 2 low (écran bloqué « en cours » si une exception empêche l'événement de fin ; cause brute du serveur local affichée) ; revue dès la fin de la CI · 9ebdc73a
 - 2026-12-31 13:22 · U8 · CI · verte avant revue · 7a0b2f32
 - 2026-12-31 13:22 · U8 · review · lancé (Opus) · 7a0b2f32
+- 2026-12-31 13:27 · U12 · dev · fini, 704 tests ciblés, 321 vérifications E2E · 55ea77db
