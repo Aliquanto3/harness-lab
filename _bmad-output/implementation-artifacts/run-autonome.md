@@ -171,3 +171,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 16:50 · U4 · report · à 390 px, la page (déjà trop large de 260 px sur main) gagne 52 px en modèle distant : correctif de U15 · -
 - 2026-12-31 16:50 · U4 · capitalisation · Proposé pour REVIEW.md : barre du bas, mesurer aussi 768 px volet lié et modèle distant ; comparer à main avant de relever un seuil E2E · -
 - 2026-12-31 16:56 · U3 · dev · fini, PR #410 empilée sur U2, 671 tests ciblés, E2E verts ; second avis lancé (Haiku) · 5cced563
+- 2026-12-31 16:56 · U3 · recette · seuls les 4 scénarios du module 1 ont un parcours guidé, donc le bouton « Scénario suivant » ; les autres gardent la flèche · -
