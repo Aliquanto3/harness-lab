@@ -215,3 +215,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 18:28 · U6 · CI · verte · 7fb65b8b
 - 2026-12-31 18:28 · U6 · fusion · PR #411 MERGED · 9e6b447e
 - 2026-12-31 18:28 · U7 · second-avis · 1 medium (total d'eau partiel non dit), 3 low dont la comparaison d'un cas interrompu ; revue après le redémarrage · e00fea11
+- 2026-12-31 18:35 · U15 · CI · verte · 396a500a
