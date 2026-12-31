@@ -1146,7 +1146,7 @@ def test_saved_hf_cache_model_still_boots_without_the_extended_search(monkeypatc
 
 
 def test_search_more_lists_hf_cache_without_probing_and_keeps_it(monkeypatch, tmp_path):
-    """CAP-4: « Ajouter d'autres modèles… » lists the Hugging Face cache, probes nothing (a
+    """CAP-4: « Chercher d'autres modèles » lists the Hugging Face cache, probes nothing (a
     probe loads full weights; the chosen file is probed when chosen) and stays on."""
     hf_file = _hf_gguf(monkeypatch, tmp_path)
     session, app = _build(monkeypatch, tmp_path, models=("a.gguf",))

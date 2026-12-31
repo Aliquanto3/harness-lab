@@ -418,20 +418,23 @@ Vérifications ajoutées aux scénarios existants :
 
 ## Sélecteur regroupé et tableau des capacités (story 25)
 
-- `model_menu` (T5) : le menu « Changer de modèle… ». Flèches, Début, Fin, filtre et Échap sans
+- `model_menu` (T5, U4) : le menu du bouton du modèle. Flèches, Début, Fin, filtre et Échap sans
   aucune demande à la session ; clic sur le modèle actif sans rechargement ; Entrée sur un modèle
   cloud : avertissement, rien ne part ; une ligne devenue inutilisable ou retirée sous le pointeur
   (réponse de `/api/diagnostic` retenue puis modifiée) ne bouge pas, et son clic ne charge rien et
   le dit ; un fichier local (sonde lente) chargé d'un clic, puis « Arrêter » ; un tour en cours
   ferme et bloque le menu, raison écrite ; menu entier en clair, sombre, projection et 390 px ; clé
-  manquante : page Modèles, focus sur le champ de la clé. Captures `t5-menu-*.jpg`, non commitées.
-- `local_server` : le faux Ollama est marqué « Incompatible », sa raison écrite ; le faux
-  llama-server, une fois actif, « Actif ».
+  manquante : page Modèles, focus sur le champ de la clé ; un modèle local incompatible absent du menu ;
+  menu vide : une phrase et « Gérer les modèles », qui a le focus. Captures `t5-menu-*.jpg`, non commitées.
+- `model_search` (U4) : « Chercher d'autres modèles sur ce PC », page Modèles : en cours (une seule
+  demande, focus gardé), trouvé, rien trouvé, refus, liste illisible (réponses simulées) ; clair,
+  sombre, projection et 390 px. Captures `u4-*.jpg`, non commitées.
+- `local_server` : le faux Ollama, incompatible, n'est pas dans le menu ; le faux llama-server, une
+  fois actif, « Actif », et son bouton montre l'écran, sans « Réseau ».
 - `model_catalog`, joué après `local_server` : trois groupes, « Sur ce poste », « Réseau : le texte
   sort du poste » et « À configurer : clé API manquante » (les modèles sans clé, et eux seuls),
   chacun dans l'ordre de la session (éditeur, puis taille) ; logos locaux affichés, initiale à
-  défaut ; « Tableau des modèles et de leurs capacités… », « Ajouter d'autres modèles… » et
-  « Autre fichier ou clé API… » en bas. Le premier mène à `/diagnostic` : onglet « 🛠️ Modèles » courant,
+  défaut ; un seul lien en bas, « Gérer les modèles », qui mène à `/diagnostic` : onglet « 🛠️ Modèles » courant,
   « 🛠️ Modèles » vers `/diagnostic` (mêmes onglets) ; lignes du faux llama-server (Qwen, outils « oui », « activable »,
   « 4 096 tokens »), de R (« toujours »), de `harness-lab-fake` (« jamais », « actif »), du faux
   Ollama (« inconnu », raison « introuvable » visible), « RÉSEAU » sur chaque ligne cloud,
@@ -997,8 +1000,8 @@ d'autres (story 21) :
   « effacé » après la recompilation) ; en puis de ; capture `89-atelier-rag-wiki.jpg`.
 - `barre_du_bas` (lot C, C2) : barre du bas avec le scénario le plus long, en fr et de, normal et
   projection ; à 1440 × 900 et 1280 × 720 sur une ligne, à 1152 et 1024 px sur deux lignes au plus ;
-  scénario (15 caractères au moins), « Changer de modèle… », « Évaluer l'agent », nom du modèle
-  (10 caractères) et chiffres de la jauge lisibles, rien hors de la barre ni qui se chevauche.
+  scénario (15 caractères au moins), « Évaluer l'agent », bouton du modèle (« Réseau » en toutes
+  lettres, 10 caractères du nom) et chiffres de la jauge lisibles, rien hors de la barre ni qui se chevauche.
 - `parcours_guide` (lot H, H1) : le parcours guidé des quatre scénarios du module 1, moteur
   factice. Étapes cochées par la séance (tour, brique éteinte, prompt système) ou à la main ;
   « Faire cette étape » pour chaque type d'action (remplir, envoyer, éteindre, enregistrer le

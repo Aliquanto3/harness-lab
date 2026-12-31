@@ -101,7 +101,7 @@ def test_launch_skips_hf_cache_and_lm_studio(monkeypatch, tmp_path):
 
 
 def test_extended_search_reads_hf_cache_and_lm_studio(monkeypatch, tmp_path):
-    """CAP-4: `extended=True` (the « Ajouter d'autres modèles » button) reads them."""
+    """CAP-4: `extended=True` (« Chercher d'autres modèles sur ce PC ») reads them."""
     monkeypatch.setenv("HARNESS_LAB_DATA_DIR", str(tmp_path))
     hf_cache = tmp_path / "hf-cache"
     hf_cache.mkdir()
