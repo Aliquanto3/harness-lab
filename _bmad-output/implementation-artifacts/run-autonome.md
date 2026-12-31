@@ -277,3 +277,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 23:20 · U15 · review · #418, passe 2 (Sonnet) : aucun Important, 706 tests ; CI verte · a79fdcfb
 - 2026-12-31 23:20 · U15-DEPENSE · CI · verte · a79fdcfb
 - 2026-12-31 23:20 · U15-DEPENSE · fusion · PR #418 MERGED · 54c4f54a
+- 2026-12-31 23:21 · VERSION · pr · #420, version 2.11.0 sur main 54c4f54a ; CI et derniers E2E en cours ; tag et release après accord d'Anaël · e0ade3ab
