@@ -211,7 +211,7 @@ revisions:
   short_text: >-
     MCP entwickelt sich weiter. Vor Juli 2026 eröffneten Client und Server eine Sitzung, indem sie
     sich vorstellten. Seither steht jede Anfrage für sich.
-  all_changes_text: "Alles, was sich geändert hat"
+  all_changes_text: "Was sich im Protokoll geändert hat"
   title_text: "Was diese Werkstatt zeigt und was sich seither bei MCP geändert hat"
   consulted_text: "Abgerufen am 2026-12-19 auf modelcontextprotocol.io. Aktuelle Protokollversion: 2026-07-28."
   new_title_text: "Neu im Juli 2026 (Revision 2026-07-28)"

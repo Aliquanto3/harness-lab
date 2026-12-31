@@ -11,7 +11,9 @@ tool if the turn has one, a call to `get_datetime` for « heure » when the tool
 else « Réponse du faux llama-server au message : « … » ». With the reasoning on, « [réfléchis
 longtemps] » gives a reasoning longer than the budget (story 32: the harness cuts it).
 
-Debug routes: `GET /_e2e/requests` (the POST bodies received, newest last).
+Debug routes: `GET /_e2e/requests` (the POST bodies received, newest last); U11:
+`POST /_e2e/completion` `{"delay": s, "cut_after": n}`, the pause between two chunks, and the
+stream closed after `n` chunks without its end, as a server that falls (`{}`: back to normal).
 
 Run: `uv run python tools/e2e/fake_local_server.py --flavor llama_server --port 8081`.
 """
@@ -153,6 +155,7 @@ def workshop_plan(prompt: str, message: str) -> str | None:
 def create_app(flavor: str) -> Starlette:
     received: list[dict[str, Any]] = []
     previous: list[int] = []
+    pace: dict[str, Any] = {}  # U11: `POST /_e2e/completion`
 
     async def body_of(request: Request) -> dict[str, Any]:
         body = json.loads(await request.body() or b"{}")
@@ -196,6 +199,8 @@ def create_app(flavor: str) -> Starlette:
         if body.get("grammar"):  # G5: a constrained call answers inside its grammar
             output = '{"name": "Mimi", "age": 4, "color": "gris"}'
         size, delay = (1, 0) if output == LONG_REASONING else (4, CHUNK_DELAY_S)
+        delay = pace.get("delay", delay)
+        cut_after = pace.get("cut_after")
         chunks = [output[i : i + size] for i in range(0, len(output), size)]
 
         # Story 26: as a real llama-server, the prompt's read takes a moment and the last
@@ -213,7 +218,9 @@ def create_app(flavor: str) -> Starlette:
 
         async def stream():
             await asyncio.sleep(READ_DELAY_S)
-            for text in chunks:
+            for sent, text in enumerate(chunks):
+                if sent == cut_after:
+                    return
                 yield f"data: {json.dumps({'content': text, 'stop': False})}\n\n"
                 await asyncio.sleep(delay)
             end = {"content": "", "stop": True, "stop_type": "eos"}
@@ -221,6 +228,11 @@ def create_app(flavor: str) -> Starlette:
             yield f"data: {json.dumps(end)}\n\n"
 
         return StreamingResponse(stream(), media_type="text/event-stream")
+
+    async def set_pace(request: Request) -> JSONResponse:
+        pace.clear()
+        pace.update(json.loads(await request.body() or b"{}"))
+        return JSONResponse(pace)
 
     async def slots(request: Request) -> JSONResponse:
         # V1.3 story 3: `POST /slots/0?action=erase`, as the real llama-server: its prompt
@@ -266,6 +278,7 @@ def create_app(flavor: str) -> Starlette:
             Route("/tokenize", tokenize_route, methods=["POST"]),
             Route("/detokenize", detokenize_route, methods=["POST"]),
             Route("/completion", completion, methods=["POST"]),
+            Route("/_e2e/completion", set_pace, methods=["POST"]),
             Route("/slots/{slot:int}", slots, methods=["POST"]),
             Route("/slots", slot_list, methods=["GET"]),
         ]
