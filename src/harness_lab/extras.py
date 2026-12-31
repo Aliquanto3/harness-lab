@@ -11,7 +11,7 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
@@ -227,6 +227,37 @@ def run_install(
     if done.returncode == 0:
         return None
     return safe_output(done.stderr or done.stdout or "") or f"uv sync: code {done.returncode}"
+
+
+def run_installs(
+    names: Sequence[str],
+    *,
+    cwd: os.PathLike[str] | str,
+    environment: str,
+    stop: threading.Event | None = None,
+    before: Callable[[str], bool] = lambda extra: True,
+) -> Iterator[tuple[str, str | None]]:
+    """U6: `run_install` for a list, one `uv sync` each, in order: each extra with its failure
+    (`None`: done), which does not stop the next ones. The whole list is checked now, before
+    anything is started (`KeyError`). `before(extra)` announces one; `False` ends the list.
+    `InstallStopped` ends it too."""
+    for extra in names:
+        if extra not in EXTRAS_MB:
+            raise KeyError(extra)
+
+    def each() -> Iterator[tuple[str, str | None]]:
+        for extra in names:
+            if not before(extra):
+                return
+            try:
+                failure = run_install(extra, cwd=cwd, environment=environment, stop=stop)
+            except InstallStopped:
+                raise
+            except Exception as exc:  # noqa: BLE001 - AD-16: a failure said, the next one starts
+                failure = safe_output(f"{type(exc).__name__}: {exc}")
+            yield extra, failure
+
+    return each()
 
 
 def load_error(modules: Sequence[str], *, stop: threading.Event | None = None) -> str | None:

@@ -119,7 +119,7 @@ class Events:
 
 
 # T1: the one sentence at the head of the options of a brick off.
-PARENT_OFF = "Brique éteinte : ces réglages sont en attente."
+PARENT_OFF = "Brique éteinte : ces réglages sont en attente. L'interrupteur de l'en-tête l'allume."
 
 
 def open_brick(page: Page, brick_id: str):
@@ -621,7 +621,7 @@ def s_diagnostic(r: Run) -> None:
     r.check(ok, "diagnostic prêt", f"{took:.1f} s")
     page.locator('.site-nav > a[href="/"]:not(.site-nav-brand)').click()
     page.wait_for_url(f"{r.stack.app_url}/", timeout=10_000)
-    expect(page.locator("#model-indicator")).to_contain_text("harness-lab-fake", timeout=20_000)
+    expect(page.locator("#model-picker")).to_contain_text("harness-lab-fake", timeout=20_000)
     r.check(True, "l'indicateur de modèle de la barre de l'atelier montre le faux modèle")
     # Lot 1 of 2026-10-04 (D2): « Harnais » current, the full title in <title> and in a
     # visually hidden h1 (no height taken).
@@ -1062,7 +1062,7 @@ def _parent_off_cards(r: Run, lazy_on: httpx.Response) -> None:
             )
     close_brick(r.page)
     _parent_off_width(r)
-    _parent_off_activate(r)
+    _parent_off_switch(r)
 
 
 # T1: the lines a name takes, one `top` per line box of its text.
@@ -1105,29 +1105,23 @@ def _parent_off_width(r: Run) -> None:
         r.page.set_viewport_size(size)
 
 
-def _parent_off_activate(r: Run) -> None:
-    """T1: « Activer » turns the brick on: the reason goes, the options can be set, and the
-    focus is on the first of them. Reached by the keyboard, it shows the focus ring of the page."""
-    ring = r.page.evaluate(_CSS_COLOR_JS, "--color-focus")
+def _parent_off_switch(r: Run) -> None:
+    """U2: no « Activer » in the drawer's body; the header's switch turns the brick on: the
+    reason goes, the options can be set."""
     for brick_id in ("tools", "short_memory"):
         card = r.bricks()[brick_id]
         label = card["label_text"]
-        r.check(not card["wanted"], f"{label} : éteinte avant « Activer »")
+        r.check(not card["wanted"], f"{label} : éteinte avant l'interrupteur")
         detail = r.detail(label)
-        button = detail.get_by_role("button", name=f"Activer {label}")
-        detail.locator("details.brick-options > summary").focus()
-        r.page.keyboard.press("Tab")
-        outline = button.evaluate(
-            "b => { const s = getComputedStyle(b);"
-            " return [b === document.activeElement, s.outlineStyle, s.outlineColor]; }"
-        )
         r.check(
-            outline == [True, "solid", ring],
-            f"« Activer {label} » : atteint par Tab, anneau de focus de la page",
-            str(outline),
+            detail.get_by_role("button", name=f"Activer {label}").count() == 0
+            and detail.locator(".brick-off button").count() == 0,
+            f"{label} éteinte : aucun bouton « Activer » dans le corps du tiroir",
         )
+        header = r.page.locator("#detail-drawer header .brick-toggle")
         seq = r.ev.mark()
-        r.page.keyboard.press("Enter")
+        header.focus()
+        r.page.keyboard.press("Space")
         r.ev.wait("bricks_changed", seq, timeout=10)
         first = detail.locator(".brick-options .brick-toggle").first
         lit, _ = r.poll(
@@ -1138,11 +1132,11 @@ def _parent_off_activate(r: Run) -> None:
             ),
             5,
         )
-        focused = first.evaluate("t => t === document.activeElement")
+        focused = header.evaluate("t => t === document.activeElement")
         r.check(
             lit and focused and r.bricks()[brick_id]["wanted"],
-            f"« Activer {label} » : brique allumée, phrase partie, options réglables, "
-            "focus sur la première",
+            f"{label} : interrupteur de l'en-tête, brique allumée, phrase partie, options "
+            "réglables, focus en place",
             f"phrase partie {lit} · focus {focused}",
         )
         close_brick(r.page)
@@ -3734,7 +3728,8 @@ _SITE_NAV_PROBLEMS_JS = """() => {
   const items = [...nav.children].filter(e => e.checkVisibility());
   const links = items.filter(e => e.tagName === 'A').map(e => e.getAttribute('href'));
   const order = links.join(' ');
-  if (order !== '/ / /llm /rag /mcp /security /diagnostic') problems.push(`liens ${order}`);
+  if (order !== '/ / /llm /rag /mcp /security /evaluation /diagnostic')
+    problems.push(`liens ${order}`);
   if (!items.some(e => e.id === 'display-menu')) problems.push('« Affichage ▾ » absent');
   for (const e of [...items, document.getElementById('display-menu-toggle')]) {
     if (!e) continue;
@@ -3782,16 +3777,17 @@ _NARROW_NAME_PX = 120
 
 
 def _narrow_bar_problems(r: Run) -> list[str]:
-    """C2: from 840 to 911 px, the scenario's list and the model's indicator keep 120 px, the
+    """C2: from 840 to 911 px, the scenario's list and the model's button keep 120 px, the
     gauge's figures read up to « % », « Réinitialiser » stays in the window and the page does not
     scroll sideways."""
     page = r.page
     problems = []
-    for selector in ("#scenario-picker", "#model-indicator"):
+    for selector in ("#scenario-picker", "#model-picker"):
         box = page.locator(selector).bounding_box()
         width = box["width"] if box else 0
         if width < _NARROW_NAME_PX - 0.5:
             problems.append(f"{selector} sur {width:.0f} px (moins de {_NARROW_NAME_PX})")
+    problems += _model_picker_problems(r)
     if why := page.locator("#gauge-figures").evaluate(_FIGURES_SHOW_JS, "%"):
         problems.append(f"chiffres de la jauge : {why}")
     if cut := _fully_visible(r, "#reset-button"):
@@ -3807,21 +3803,11 @@ def _narrow_bar_names(r: Run) -> list[str]:
     return r.page.evaluate(
         """() => {
   const q = (s) => document.querySelector(s);
-  const picker = q('#scenario-picker'), link = q('#model-indicator');
-  const name = q('#model-indicator .model-indicator-name');
-  const tag = q('#model-indicator > :first-child'), reset = q('#reset-button');
+  const picker = q('#scenario-picker'), reset = q('#reset-button');
   const problems = [];
   const chosen = picker.selectedOptions[0]?.textContent ?? '';
   if (!chosen || picker.title !== chosen) problems.push(`scénario : ${picker.title}`);
-  if (!name.title.startsWith(name.textContent)) problems.push(`nom du modèle : ${name.title}`);
-  const label = link.getAttribute('aria-label') ?? '';
-  if (!label.includes(name.textContent)) problems.push(`nom accessible du modèle : ${label}`);
   if (!reset.getAttribute('aria-label') || !reset.title) problems.push('« ⟲ » sans son nom');
-  if (tag.classList.contains('hosting-tag-network')) {
-    const globe = getComputedStyle(tag, '::before');
-    if (parseFloat(globe.width) < 10 || globe.display === 'none') problems.push('globe absent');
-    if (getComputedStyle(tag).borderTopStyle !== 'dashed') problems.push('bord pointillé absent');
-  }
   const figures = q('#gauge-figures');
   if (!/tokens/i.test(figures.textContent)) problems.push('« tokens » retiré du texte lu');
   return problems;
@@ -3897,42 +3883,51 @@ def _bar_panels_problems(r: Run) -> list[str]:
     return problems
 
 
-# T12: the label of the model menu's button, whole or, under 1280 px only, abbreviated with an
-# ellipsis and at least six characters and « … » wide; its « ▾ » whole inside the button.
-_PICKER_LABEL_JS = """(whole) => {
+# U4: the model's one button. Where the model runs (« Réseau » in words with its globe, or the
+# monitor), at least ten characters of its name (or all of it) and « ▾ », each inside the button;
+# the whole name on hover and in the accessible name.
+_PICKER_LABEL_JS = """(network) => {
   const button = document.getElementById('model-picker');
   const label = button.querySelector('.model-picker-label');
+  const host = button.querySelector('.model-picker-host');
+  const name = button.querySelector('.model-picker-name');
   const arrow = button.lastElementChild;
-  const cs = getComputedStyle(label);
+  const cs = getComputedStyle(name);
   const ctx = document.createElement('canvas').getContext('2d');
   ctx.font = cs.font;
   const problems = [];
-  const text = label.textContent.trim();
-  if (text !== whole) problems.push(`libellé « ${text} »`);
-  const name = whole.replace('…', '');
-  if (!button.title.includes(name)) problems.push(`infobulle « ${button.title} »`);
-  const a = arrow.getBoundingClientRect(), b = button.getBoundingClientRect();
-  if (a.width === 0 || a.right > b.right + 1) problems.push('« ▾ » coupé');
-  if (label.scrollWidth <= label.clientWidth) return problems;
-  if (innerWidth >= 1280) {
-    problems.push(`libellé abrégé (${label.clientWidth} px sur ${label.scrollWidth})`);
-  }
-  const need = ctx.measureText(text.slice(0, 6) + '…').width;
-  if (label.clientWidth + 1 < need) {
-    problems.push(`${label.clientWidth} px lisibles sur ${Math.round(need)}`);
-  }
-  if (cs.textOverflow !== 'ellipsis' || cs.overflowX !== 'hidden') {
-    problems.push('abrégé sans points de suspension');
+  const b = button.getBoundingClientRect();
+  const inside = (e) => {
+    const r = e.getBoundingClientRect();
+    return r.width > 0 && r.left >= b.left - 1 && r.right <= b.right + 1;
+  };
+  const text = name.textContent.trim();
+  const said = button.getAttribute('aria-label') ?? '';
+  if (!said.includes(text)) problems.push(`nom accessible « ${said} »`);
+  if (!label.title.startsWith(text)) problems.push(`infobulle « ${label.title} »`);
+  if (!inside(arrow)) problems.push('« ▾ » coupé');
+  if (!host || !inside(host)) problems.push('hébergement absent ou coupé');
+  else if (button.classList.contains('is-network')) {
+    if (host.textContent !== network || host.scrollWidth > host.clientWidth + 1
+        || parseFloat(getComputedStyle(host).fontSize) < 11) {
+      problems.push(`« ${network} » illisible`);
+    }
+    if (!said.includes(network)) problems.push(`« ${network} » absent du nom accessible`);
+    const globe = getComputedStyle(host, '::before');
+    if (parseFloat(globe.width) < 10 || globe.display === 'none') problems.push('globe absent');
+    if (getComputedStyle(host).borderTopStyle !== 'dashed') problems.push('bord pointillé absent');
+  } else if (!host.querySelector('svg use[href$="#i-monitor"]')) problems.push('écran absent');
+  const need = Math.min(name.scrollWidth, ctx.measureText(text.slice(0, 10)).width);
+  if (name.clientWidth + 1 < need) {
+    problems.push(`nom : ${name.clientWidth} px lisibles sur ${Math.round(need)}`);
   }
   return problems;
 }"""
 
 
 def _model_picker_problems(r: Run) -> list[str]:
-    whole = _ui_catalogue(r.state()["language"])["main.model.picker_head"]
-    problems = r.page.evaluate(_PICKER_LABEL_JS, whole)
-    if r.page.get_by_role("button", name=whole).count() != 1:
-        problems.append(f"nom accessible autre que « {whole} »")
+    network = _ui_catalogue(r.state()["language"])["main.model.network"]
+    problems = r.page.evaluate(_PICKER_LABEL_JS, network)
     return [f"#model-picker : {why}" for why in problems]
 
 
@@ -4505,6 +4500,48 @@ def _press(r: Run, key: str, times: int = 1) -> None:
         r.page.keyboard.press(key)
 
 
+# U2: the worst contrast of the « Volets » list's words against its own ground.
+_PANE_MENU_CONTRAST_JS = """() => {
+  const list = document.querySelector('#pane-menu-list');
+  const lum = (c) => { const [r, g, b] = c.match(/[\\d.]+/g).slice(0, 3).map((v) => {
+      const x = Number(v) / (c.startsWith('color(') ? 1 : 255);
+      return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const ground = lum(getComputedStyle(list).backgroundColor);
+  const words = [...list.querySelectorAll('label, a')].filter((e) => e.checkVisibility());
+  return [words.length, Math.min(...words.map((e) => {
+    const [x, y] = [lum(getComputedStyle(e).color), ground].sort((p, q) => q - p);
+    return (x + 0.05) / (y + 0.05); }))];
+}"""
+
+
+def _pane_menu_contrast(r: Run) -> None:
+    """U2: the « Volets » list reads in light, dark and projection (not the bar's white text)."""
+    page = r.page
+    try:
+        for projection in (False, True):
+            if projection:
+                _toggle_projection(page)
+            for theme in ("light", "dark"):
+                page.emulate_media(color_scheme=theme)
+                page.locator("#pane-menu-toggle").click()
+                expect(page.locator("#pane-menu-list")).to_be_visible(timeout=5000)
+                r.rest_pointer()
+                count, ratio = page.evaluate(_PANE_MENU_CONTRAST_JS)
+                where = f"{theme}{', projection' if projection else ''}"
+                r.check(
+                    count >= 4 and ratio >= 4.5,
+                    f"liste « Volets », {where} : contraste d'au moins 4,5",
+                    f"{count} libellés · {ratio:.2f}",
+                )
+                r.shot(f"u2-volets-{theme}{'-projection' if projection else ''}")
+                page.keyboard.press("Escape")
+            if projection:
+                _toggle_projection(page)
+    finally:
+        page.emulate_media(color_scheme="light")
+
+
 def s_panes(r: Run) -> None:
     """E033 (restes différés, story 6): the gutter handles by keyboard (16 px a press): only
     the two neighbours move, each stops at its minimum, the schema's handle moves its height
@@ -4520,6 +4557,7 @@ def s_panes(r: Run) -> None:
     top = ["bricks", "human", "ctx", "orch"]
     try:
         _reload_with_panes(r, None)
+        _pane_menu_contrast(r)
         base = _pane_sizes(r)
         handle = page.locator('.pane-resize-handle[data-handle="human"]')
         handle.focus()
@@ -5090,6 +5128,27 @@ def s_linked_view(r: Run) -> None:
                 or f"puce « {chip.inner_text()} » coupée de {chip_cut} px ; chiffres de la "
                 f"jauge sur {figures} px",
             )
+        # U4: a tablet upright, the chip linked: the network model's name gives way, never
+        # « Réseau », « ▾ » nor « Réinitialiser ».
+        for width, height in ((768, 1024), (800, 1024)):
+            page.set_viewport_size({"width": width, "height": height})
+            time.sleep(0.3)
+            if "· lié" not in chip.inner_text():
+                node("Calculatrice").click()
+                time.sleep(0.3)
+            problems = [w for w in _model_picker_problems(r) if ": nom" not in w]
+            if "· lié" not in chip.inner_text():
+                problems.append(f"puce « {chip.inner_text()} » sans « · lié »")
+            if cut := _fully_visible(r, "#reset-button"):
+                problems.append(f"« Réinitialiser » {cut}")
+            if (scroll := page.evaluate(_H_SCROLL_JS)) > 1:
+                problems.append(f"la page défile de {scroll} px")
+            r.check(
+                not problems,
+                f"{width} × {height} en {mode}, volet lié : « Réseau », « ▾ » et « Réinitialiser » "
+                "entiers dans la fenêtre, aucun défilement horizontal",
+                "; ".join(problems),
+            )
     # 1280 px zoomed to 125 % (1024 CSS px; a real Edge window's frame leaves about 1005):
     # the legend stays shown, whole and clear of « Fenêtre ▾ ».
     for width in (1024, 1005):
@@ -5576,8 +5635,8 @@ _FIGURES_SHOW_JS = """(f, end) => {
 def _long_gauge_sentence(r: Run) -> None:
     """T12: the gauge saying its first tier (its longest sentence, written into the page:
     `clear_tool_results` plays the tier itself) keeps « Réinitialiser » in the window from 768 px,
-    and shows « (60 %) » from 1280 to 1440 px, in the three languages; at 390 px, where the bar is
-    wider than the window anyway, the model menu's button does not widen it. With no chip linked,
+    and shows « (60 %) » from 1280 to 1440 px, in the three languages; at 390 px (U15) every
+    control is whole in the window and the page does not scroll sideways. With no chip linked,
     the wider windows keep « Réinitialiser » in words past 1600 px, and the gauge's legend; in
     projection mode the legend waits for 2300 px, its place taken by the figures (C4)."""
     page = r.page
@@ -5651,20 +5710,58 @@ def _long_gauge_sentence(r: Run) -> None:
                     "; ".join(problems),
                 )
             page.set_viewport_size({"width": 390, "height": 844})
-            time.sleep(0.3)
-            button = page.locator("#model-picker").bounding_box()["width"]
-            reset = page.locator("#reset-button").bounding_box()["width"]
+            problems = []
+            for lang, words in sentences:
+                text = f"≈ 2 700 / 4 096 tokens · 66 % · {words}"
+                figures.evaluate("(e, t) => { e.textContent = t; }", text)
+                time.sleep(0.3)
+                problems += [f"{lang} : {why}" for why in _phone_bar_problems(r)]
+                if why := figures.evaluate(_FIGURES_SHOW_JS, "66 %"):
+                    problems.append(f"{lang} : {why}")
             r.check(
-                button <= 48 and reset <= 60,
-                f"390 × 844 en {mode} : le bouton du menu des modèles n'élargit pas la barre, "
-                "« Réinitialiser » en symbole",
-                f"{button:.0f} px, {reset:.0f} px",
+                not problems,
+                f"390 × 844 en {mode}, jauge au premier palier : commandes entières dans la "
+                "fenêtre, nom du modèle lisible, « 66 % » lisible, aucun défilement en largeur",
+                "; ".join(problems),
             )
     finally:
         page.set_viewport_size(viewport)
         if projected:
             _toggle_projection(page)
         figures.evaluate("(e, h) => { e.innerHTML = h; }", before)
+
+
+# U15: the notes of the bar that cover each other, a control, or leave the window.
+_NOTES_JS = """() => {
+  const seen = (e) => e.checkVisibility() && e.offsetWidth > 1 && e.offsetHeight > 1;
+  const notes = [...document.querySelectorAll('.top-bar > .d1-reason, .top-bar > .top-status')]
+    .filter((e) => seen(e) && e.textContent.trim());
+  const others = [...document.querySelectorAll('.top-bar button, .top-bar select, .pane')]
+    .filter((e) => seen(e));
+  const problems = [];
+  const cross = (a, b) => a.left < b.right - 1 && a.right > b.left + 1
+    && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+  notes.forEach((note, n) => {
+    const a = note.getBoundingClientRect(), name = note.id || note.className;
+    if (a.left < 0 || a.right > innerWidth || a.bottom > innerHeight) problems.push(`${name} sort`);
+    if (note.scrollWidth > note.clientWidth + 1) problems.push(`${name} coupé`);
+    for (const e of [...notes.slice(n + 1), ...others]) {
+      if (cross(a, e.getBoundingClientRect())) {
+        problems.push(`${name} sur ${e.id || e.dataset.pane || e.className}`);
+      }
+    }
+  });
+  return { problems, count: notes.length };
+}"""
+
+
+def _phone_bar_problems(r: Run) -> list[str]:
+    """U15: under 768 px, each control of the bar whole in the window, the page not scrolling
+    sideways, the notes clear of each other, of the controls and of the panes."""
+    problems = _top_bar_problems(r, None)
+    if (scroll := r.page.evaluate(_H_SCROLL_JS)) > 0:
+        problems.append(f"la page défile de {scroll} px ({r.page.evaluate(_WIDEST_JS)})")
+    return problems + r.page.evaluate(_NOTES_JS)["problems"]
 
 
 class _Requests(list):
@@ -6350,11 +6447,6 @@ def s_mcp_attach(r: Run) -> None:
             root.dataset.theme = c === "dark" ? "dark" : "light"; }""",
             classes,
         )
-        # The bar at the bottom already overflows at 390 px: « + MCP » adds nothing to it.
-        wide = "document.documentElement.scrollWidth"
-        toggle.evaluate("e => (e.style.display = 'none')")
-        alone = page.evaluate(wide)
-        toggle.evaluate("e => (e.style.display = '')")
         toggle.scroll_into_view_if_needed()
         toggle.click()
         box, line = panel.bounding_box(), field.bounding_box()
@@ -6364,10 +6456,10 @@ def s_mcp_attach(r: Run) -> None:
             and box["x"] + box["width"] <= width
             and box["y"] + box["height"] <= height
             and line["width"] >= 120
-            and page.evaluate(wide) <= alone
+            and page.evaluate(_H_SCROLL_JS) <= 0
             and panel.evaluate("e => e.scrollWidth <= e.clientWidth"),
             f"{name} : panneau entier dans la fenêtre, saisie lisible, sans défilement de côté",
-            f"{box} {line} page {alone} -> {page.evaluate(wide)}",
+            f"{box} {line} défile de {page.evaluate(_H_SCROLL_JS)} px",
         )
         r.shot(f"s35-{name}")
         page.keyboard.press("Escape")
@@ -7023,13 +7115,26 @@ def s_security_module(r: Run) -> None:
     card = page.locator("#sec-trifecta .trifecta")
     expect(card).to_be_visible(timeout=10_000)
     # The page's event stream replays the session's past `bricks_changed` (the injection_doc's
-    # card, then the trio's launch) before the last one: wait for it to settle (review E1, pass 2).
-    ok, _ = r.poll(lambda: card.get_attribute("data-count") == "2", 10)
-    go = card.locator(".trifecta-go")
+    # card, then the trio's launch) before the last one. The card first shows the server's state,
+    # so « 2 » alone may be read before that replay: the same reading must hold for a second.
+    readings: list[object] = []
+
+    def settled() -> bool:
+        readings.append(
+            page.evaluate(
+                "() => { const card = document.querySelector('#sec-trifecta .trifecta');"
+                " return [card?.dataset.count ?? '',"
+                " card?.querySelector('.trifecta-go')?.getAttribute('href') ?? '']; }"
+            )
+        )
+        page.wait_for_timeout(200)
+        return len(readings) >= 5 and all(seen == ["2", "/"] for seen in readings[-5:])
+
+    ok, _ = r.poll(settled, 15)
     r.check(
-        ok and go.count() > 0 and go.first.get_attribute("href") == "/",
+        ok,
         "page Sécurité : la même carte, à deux sur trois, son réglage sur l'écran Harnais",
-        f"{card.get_attribute('data-count')} {go.count()}",
+        f"{readings[-5:]}",
     )
     # S27, S37: a send that only the demonstration held is said so, blocked or not besides, and
     # never when nothing was held. The answer is altered on the way: the turns themselves are
@@ -9121,6 +9226,12 @@ def _goto_mcp(r: Run) -> None:
     expect(r.page.locator("body[data-mcp-ready]")).to_be_attached(timeout=15_000)
 
 
+def _mcp_window(r: Run, button: str) -> None:
+    """U12: the window opened by its button."""
+    r.page.locator(button).click()
+    expect(r.page.locator("dialog.hl-dialog[open]")).to_be_visible()
+
+
 def _mcp_rows(r: Run, kind: str | None = None) -> list[dict[str, str | None]]:
     """The arrows of the Séquence, in order: their kind, method, ends, and whether shown."""
     selector = "#mcp-seq li.mcp-row" + (f'[data-kind="{kind}"]' if kind else "")
@@ -9386,7 +9497,7 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
         link.inner_text() if link.count() else "absent",
     )
     ok, detail = _bar_fits(r)
-    r.check(ok, "barre commune entière avec six onglets, sur une ligne, à 1600 × 1000", detail)
+    r.check(ok, "barre commune entière avec sept onglets, sur une ligne, à 1600 × 1000", detail)
     workshop = open_brick(page, "mcp").locator('a.brick-workshop-link[href="/mcp"]')
     r.check(
         workshop.count() == 1 and workshop.inner_text().strip() == "Atelier MCP",
@@ -9438,25 +9549,24 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
         and page.locator("#mcp-model-fold").is_hidden(),
         "avant connexion : « Les échanges » vides, aucune colonne, aucune commande",
     )
-    folds = ("#mcp-revision-fold", "#mcp-revisions-fold", "#mcp-purpose")
     r.check(
-        all(page.locator(f"{fold}:not([open])").count() == 1 for fold in folds)
-        and page.locator("#mcp-revision-switch").is_hidden()
-        and page.locator("#mcp-arch-switch").is_hidden(),
-        "S32 : « Révision du protocole » et « À quoi ça sert ? » repliés à l'arrivée",
+        page.locator("dialog.hl-dialog").count() == 0
+        and page.locator("#mcp-revision-switch").is_visible()
+        and page.locator("#mcp-arch-switch").is_hidden()
+        and page.locator("#mcp-revisions").is_hidden(),
+        "U12 : la révision se règle dans la fenêtre 1 ; les deux explications sont fermées",
     )
-    page.locator("#mcp-purpose > summary").click()
+    _mcp_window(r, "#mcp-purpose")
     r.check(
-        page.locator("#mcp-arch-empty").is_visible()
-        and "un seul branchement suffit" in page.locator("#mcp-purpose").inner_text(),
-        "S32 : « À quoi ça sert ? » ouvre la phrase et le schéma, encore vide",
+        page.locator("dialog.hl-dialog #mcp-arch-empty").is_visible()
+        and "un seul branchement suffit" in page.locator("dialog.hl-dialog").inner_text(),
+        "U12 : « À quoi ça sert ? » ouvre la phrase et le schéma, encore vide",
     )
-    page.locator("#mcp-purpose > summary").click()
+    page.keyboard.press("Escape")
 
     # G1: the dated box (new in July 2026 / already existed), then the version read from the
     # connection once connected.
-    page.locator("#mcp-revision-fold > summary").click()
-    page.locator("#mcp-revisions-fold > summary").click()
+    _mcp_window(r, "#mcp-changes")
     box = page.locator("#mcp-revisions")
     box_text = box.inner_text()
     r.check(
@@ -9471,15 +9581,16 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
         "/mcp : encadré daté (nouveau en juillet 2026 / existait déjà), sans « obligatoire »",
         box_text[:200],
     )
+    page.keyboard.press("Escape")
     # (2a) G8: the revision choice, stateless (2026-07-28) by default; a public server keeps
     # the handshake, said in writing; the glossary reached without `initialize`.
     revision = page.locator("#mcp-revision-switch")
     page.evaluate("localStorage.removeItem('harness_lab.mcp.revision')")
     _goto_mcp(r)
-    page.locator("#mcp-revision-fold > summary").click()
-    page.locator("#mcp-revisions-fold > summary").click()
     checked = revision.locator('[aria-checked="true"]')
+    _mcp_window(r, "#mcp-changes")
     default_help = page.locator("#mcp-revision-help").inner_text()
+    page.keyboard.press("Escape")
     r.check(
         revision.is_visible()
         and checked.get_attribute("data-value") == "stateless"
@@ -9502,7 +9613,9 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     ended = _mcp_connect(r, "local")
     expect(page.locator('#mcp-seq li.mcp-row[data-key$=":lists"]')).to_be_attached(timeout=10_000)
     methods = [row["method"] for row in _mcp_rows(r, "rpc")]
+    _mcp_window(r, "#mcp-changes")
     why = page.locator("#mcp-revision-why").inner_text()  # S32: out of « Les échanges »
+    page.keyboard.press("Escape")
     r.check(
         ended["status"] == "ok"
         and ended["revision"] == "stateless"
@@ -9923,22 +10036,14 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
         "volets : « — » masque, la puce « + Ce que le harnais voit » réaffiche, ⛶ met "
         "« Les échanges » en focus, qui ne se masquent pas",
     )
-    page.locator("#mcp-purpose > summary").click()
-    enlarge = page.locator("#mcp-arch-enlarge")
-    enlarge.click()
+    _mcp_window(r, "#mcp-purpose")
     frame = page.locator("#mcp-arch-body")
+    expect(page.locator("#mcp-arch path.diagram-wire").first).to_be_attached()
     r.check(
-        enlarge.get_attribute("aria-pressed") == "true"
-        and frame.evaluate("e => e.scrollWidth <= e.clientWidth + 1")
+        frame.evaluate("e => e.scrollWidth <= e.clientWidth + 1")
         and page.locator('#mcp-arch [data-node="server-local"]').is_visible()
         and page.locator("#mcp-arch path.diagram-wire").count() > 0,
-        "S32 : « Agrandir le schéma » le montre entier, pièces et fils de la série",
-    )
-    page.keyboard.press("Escape")
-    r.check(
-        enlarge.get_attribute("aria-pressed") == "false"
-        and page.locator('.pane[data-pane="servers"].is-focused').count() == 0,
-        "S32 : Échap ramène les trois fenêtres",
+        "U12 : la fenêtre montre le schéma entier, pièces et fils de la série",
     )
     page.locator('#mcp-arch-switch [data-view="before"]').click()
     before_view = (
@@ -9967,6 +10072,7 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
         f"{github_shape} · {github_row.inner_text() if github_row.count() else '—'} · "
         f"pointillés : {dotted}",
     )
+    page.keyboard.press("Escape")
     r.check(not errors, "/mcp : aucune erreur JavaScript", str(errors)[:300])
 
     # (10) The brick, untouched by the workshop.
@@ -10020,7 +10126,9 @@ _MCP_CONNECT_FIT_JS = """() => {
 # width above the client width. Leaves the blocks that scroll on purpose (`pre`).
 _MCP_NO_CUT_JS = """() => {
   const problems = [];
-  const roots = ['servers', 'model']
+  // U12: the schema is in a window of its own, measured alone when it is open.
+  const open = document.querySelector('dialog.hl-dialog[open]');
+  const roots = open ? [open] : ['servers', 'model']
     .map(p => document.querySelector(`.pane[data-pane="${p}"]`)).filter(Boolean);
   const boxes = [];
   let measured = 0;
@@ -10088,6 +10196,263 @@ _MCP_NO_CUT_JS = """() => {
 }"""
 
 
+# U12: `static/dialog.js` alone, on the page: what the other pages rely on.
+_DIALOG_CONTRACT_JS = """async () => {
+  const { openDialog } = await import('/static/dialog.js');
+  const found = {};
+  const open = () => document.querySelectorAll('dialog.hl-dialog').length;
+  const focus = () => document.activeElement.id;
+  const escape = (on) => on.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  const para = (text) => Object.assign(document.createElement('p'), { textContent: text });
+  const button = () => Object.assign(document.createElement('button'),
+    { id: 'u12-opener', type: 'button', textContent: 'x' });
+  let opener = button();
+  document.body.append(opener);
+  // Redrawn while the window is open: the button of the same id gets the focus.
+  opener.focus();
+  openDialog({ title: 'a', body: para('a') });
+  opener.replaceWith(opener = button());
+  document.activeElement.blur();
+  escape(document.body);
+  found.redrawn = [open(), focus()];
+  // Opened from inside another: one window, then the focus on the first one's opener.
+  const inner = Object.assign(document.createElement('button'), { textContent: 'b' });
+  openDialog({ title: 'a', body: inner, opener });
+  inner.focus();
+  openDialog({ title: 'b', body: para('b') });
+  found.two = open();
+  document.querySelector('.hl-dialog-close').click();
+  found.second = [open(), focus()];
+  // A popover open inside is the first to close.
+  const tip = para('c');
+  tip.setAttribute('popover', '');
+  const box = document.createElement('div');
+  box.append(tip);
+  const dialog = openDialog({ title: 'c', body: box, opener });
+  tip.showPopover();
+  escape(dialog.querySelector('button'));
+  found.popover = open();
+  tip.hidePopover();
+  escape(dialog.querySelector('button'));
+  found.after = [open(), focus()];
+  // A body that fails leaves no window; an opener gone gives the focus to the content.
+  try { openDialog({ title: 'd', body: () => { throw new Error('d'); }, opener }); }
+  catch (error) { found.thrown = [error.message, open(), focus()]; }
+  openDialog({ title: 'e', body: para('e'), opener });
+  opener.remove();
+  document.querySelector('.hl-dialog-close').click();
+  found.gone = [open(), focus()];
+  return found;
+}"""
+_DIALOG_CONTRACT = {
+    "redrawn": [0, "u12-opener"],
+    "two": 1,
+    "second": [0, "u12-opener"],
+    "popover": 1,
+    "after": [0, "u12-opener"],
+    "thrown": ["d", 0, "u12-opener"],
+    "gone": [0, "main-content"],
+}
+
+
+def s_mcp_fenetres(r: Run) -> None:
+    """U12: the two « ? » windows (cross, Escape, focus), the old link, the revision said to
+    apply to the next connection and « Reconnecter » put forward, the blocked choice's reason; dark,
+    projection and 390 px."""
+    page = r.page
+    errors: list[str] = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    window = page.locator("dialog.hl-dialog")
+    active = "() => document.activeElement?.id || document.activeElement?.className"
+    inside = "() => !!document.activeElement.closest('dialog.hl-dialog')"
+    try:
+        page.set_viewport_size({"width": 1440, "height": 900})
+        _goto_mcp(r)
+        page.evaluate("localStorage.removeItem('harness_lab.mcp.revision')")
+        _goto_mcp(r)
+        for button, title, content in (
+            ("#mcp-changes", "Ce qui a changé dans le protocole", "#mcp-revisions"),
+            ("#mcp-purpose", "À quoi ça sert ?", "#mcp-arch-body"),
+        ):
+            opener = page.locator(button)
+            r.check(
+                opener.inner_text().strip() == title
+                and opener.locator("use").get_attribute("href").endswith("#i-help"),
+                f"U12 : bouton « {title} » à pictogramme « ? »",
+            )
+            _mcp_window(r, button)
+            r.check(
+                window.locator(".hl-dialog-title").inner_text() == title
+                and window.locator(content).is_visible()
+                and page.evaluate(inside),
+                f"U12 : « {title} » s'ouvre en fenêtre, le focus dedans",
+            )
+            for _ in range(12):
+                page.keyboard.press("Tab")
+            kept = page.evaluate(inside)
+            for _ in range(4):
+                page.keyboard.press("Shift+Tab")
+            r.check(kept and page.evaluate(inside), f"U12 : {title} : Tab reste dans la fenêtre")
+            window.locator(".hl-dialog-body p").first.click()
+            page.keyboard.press("Escape")
+            expect(window).to_have_count(0)
+            r.check(
+                page.evaluate(active) == button[1:] and page.locator(content).is_hidden(),
+                f"U12 : {title} : Échap après un clic sur un texte, focus rendu au bouton",
+                str(page.evaluate(active)),
+            )
+            opener.press("Enter")
+            window.locator(".hl-dialog-close").click()
+            expect(window).to_have_count(0)
+            r.check(
+                page.evaluate(active) == button[1:],
+                f"U12 : {title} : la croix ferme, focus rendu au bouton",
+            )
+
+        # The former fold's address still leads to the explanation.
+        _goto_mcp(r)
+        page.goto(f"{r.stack.app_url}/mcp#mcp-purpose")
+        page.reload()
+        expect(window.locator("#mcp-arch-body")).to_be_visible(timeout=15_000)
+        page.keyboard.press("Escape")
+        r.check(window.count() == 0, "U12 : /mcp#mcp-purpose ouvre « À quoi ça sert ? »")
+
+        found = page.evaluate(_DIALOG_CONTRACT_JS)
+        r.check(
+            found == _DIALOG_CONTRACT,
+            "U12 : `dialog.js` : ouvreur redessiné ou disparu, fenêtre suivante, bulle, erreur",
+            str(found),
+        )
+
+        # The revision: said while it differs from the last one asked for; « Reconnecter » alone.
+        note = page.locator("#mcp-revision-next")
+        connect = page.locator("#mcp-connect")
+        due = "e => e.classList.contains('is-due') && getComputedStyle(e).boxShadow !== 'none'"
+        stateless = page.locator('#mcp-revision-switch [data-value="stateless"]')
+        handshake = page.locator('#mcp-revision-switch [data-value="handshake"]')
+        later = "Ce choix s'appliquera à la prochaine connexion."
+        page.locator('#mcp-servers input[value="local"]').check()
+        r.check(
+            note.inner_text() == "" and not connect.evaluate(due),
+            "U12 : rien à dire tant que le choix n'a pas changé",
+        )
+        handshake.click()
+        r.check(
+            note.inner_text() == later and connect.inner_text() == "Se connecter",
+            "U12 : pas encore connecté, le changement est dit",
+            note.inner_text(),
+        )
+        stateless.click()
+        ended = _mcp_connect(r, "local")
+        r.check(ended["revision"] == "stateless", "U12 : connecté sans état", ended["revision"])
+        handshake.click()
+        r.check(
+            note.inner_text() == f"{later} « Reconnecter » l'applique tout de suite."
+            and connect.evaluate(due)
+            and page.get_by_role("button", name=re.compile("reconnecter", re.I)).count() == 1,
+            "U12 : connecté, le changement est dit et « Reconnecter », seul, est mis en avant",
+            note.inner_text(),
+        )
+        r.shot("u12-reconnecter")
+        stateless.click()
+        r.check(
+            note.inner_text() == "" and not connect.evaluate(due),
+            "U12 : revenu à la révision connectée, plus rien à dire",
+            note.inner_text(),
+        )
+        handshake.click()
+        # Changed again while the request is on its way: the last choice is still to apply.
+        page.route(
+            "**/api/intentions/mcp_lab_connect", lambda route: (time.sleep(1), route.continue_())
+        )
+        seq = r.ev.mark()
+        connect.click()
+        stateless.click()
+        ended = r.ev.wait("mcp_lab_connect_ended", seq, timeout=30)["payload"]
+        page.unroute("**/api/intentions/mcp_lab_connect")
+        expect(page.locator('#mcp-seq li.mcp-row[data-method="initialize"]').first).to_be_attached()
+        expect(connect).to_have_attribute("aria-disabled", "false", timeout=10_000)
+        r.check(
+            ended["revision"] == "handshake" and "Reconnecter" in note.inner_text(),
+            "U12 : « Reconnecter » suit le choix ; changé pendant l'envoi, le choix reste dit",
+            f"{ended['revision']} · {note.inner_text()}",
+        )
+        _goto_mcp(r)
+        r.check(
+            "Reconnecter" in note.inner_text() and connect.evaluate(due),
+            "U12 : page rechargée, le choix diffère toujours de la connexion ouverte",
+            note.inner_text(),
+        )
+        page.set_viewport_size({"width": 1366, "height": 768})
+        fit = page.evaluate(_MCP_CONNECT_FIT_JS)
+        said = note.bounding_box()
+        r.check(
+            fit["lowest"] <= fit["bottom"] and said["y"] + said["height"] <= fit["bottom"],
+            "U12 : à 1366 × 768, « Reconnecter » et son message visibles sans défilement",
+            f"{fit} · {said}",
+        )
+        page.set_viewport_size({"width": 1440, "height": 900})
+        handshake.click()
+        r.check(note.inner_text() == "", "U12 : même révision que la connexion : rien à dire")
+        page.locator('#mcp-servers input[value="datagouv"]').check()
+        scope = page.locator("#mcp-revision-scope")
+        r.check(
+            scope.is_visible()
+            and "Les services publics gardent la présentation" in scope.inner_text()
+            and page.locator('#mcp-revision-switch [data-value="stateless"]').get_attribute(
+                "aria-disabled"
+            )
+            == "true",
+            "U12 : serveur public, la raison du choix bloqué est écrite",
+        )
+        page.locator('#mcp-servers input[value="local"]').check()
+
+        # Dark, projection, 390 px: each window readable and inside the screen.
+        for button in ("#mcp-changes", "#mcp-purpose"):
+            for theme, projection, width in (
+                ("light", False, 1440),
+                ("dark", False, 1440),
+                ("light", True, 1440),
+                ("light", False, 390),
+            ):
+                page.set_viewport_size({"width": 1440, "height": 900})
+                _pick_theme(page, theme)
+                if projection:
+                    _toggle_projection(page)
+                page.set_viewport_size({"width": width, "height": 844 if width == 390 else 900})
+                _mcp_window(r, button)
+                time.sleep(0.2)
+                box = window.bounding_box()
+                wide = window.evaluate("e => e.scrollWidth - e.clientWidth")
+                low = _contrast_sweep(r, ["dialog.hl-dialog"])
+                mode = f"{theme}{', projection' if projection else ''}, {width} px"
+                r.check(
+                    box["x"] >= 0
+                    and box["y"] >= 0
+                    and box["y"] + box["height"] <= page.viewport_size["height"] + 1
+                    and box["x"] + box["width"] <= width + 1
+                    and wide <= 1
+                    and not low,
+                    f"U12 : {button} lisible ({mode})",
+                    f"{box} · {wide} · {low[:3]}",
+                )
+                r.shot(f"u12-{button[1:]}-{theme}-{int(projection)}-{width}")
+                page.keyboard.press("Escape")
+                page.set_viewport_size({"width": 1440, "height": 900})
+                if projection:
+                    _toggle_projection(page)
+        r.check(not errors, "/mcp : aucune erreur JavaScript", str(errors)[:300])
+    finally:
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        _goto_mcp(r)
+        page.evaluate("localStorage.removeItem('harness_lab.mcp.revision')")
+        _pick_theme(page, "system")
+        if page.evaluate("() => document.documentElement.classList.contains('projection')"):
+            _toggle_projection(page)
+        r.goto_app()
+
+
 def s_mcp_sans_coupure(r: Run) -> None:
     """F5 (P-03): `/mcp` with the glossary connected, in `fr` then `de`, at 1280 × 720 and
     1440 × 900, normal and projection mode: no overflow, no word cut, no overlap in the
@@ -10106,13 +10471,7 @@ def s_mcp_sans_coupure(r: Run) -> None:
             expect(page.locator("#mcp-model-fold")).to_be_visible(timeout=15_000)
             _mcp_item(r, "tools", "define_term").click()  # S33: a form open, measured too
             # S32: the folded contents are measured too, open.
-            for fold in (
-                "#mcp-revision-fold",
-                "#mcp-revisions-fold",
-                "#mcp-purpose",
-                "#mcp-model-fold",
-            ):
-                page.locator(f"{fold} > summary").click()
+            page.locator("#mcp-model-fold > summary").click()
             servers = page.locator("#mcp-servers").inner_text()
             lazy = page.locator("#mcp-doc-mode").inner_text()
             wanted = {
@@ -10140,13 +10499,17 @@ def s_mcp_sans_coupure(r: Run) -> None:
                         _toggle_projection(page)
                     time.sleep(0.4)
                     found = page.evaluate(_MCP_NO_CUT_JS)
-                    problems = found["problems"]
+                    _mcp_window(r, "#mcp-purpose")
+                    time.sleep(0.3)
+                    window = page.evaluate(_MCP_NO_CUT_JS)
+                    page.keyboard.press("Escape")
+                    problems = found["problems"] + window["problems"]
                     # The control must really measure: the table and the schema are shown.
                     r.check(
-                        found["measured"] > 20 and found["weights"] > 0 and found["nodes"] > 0,
+                        found["measured"] > 20 and found["weights"] > 0 and window["nodes"] > 0,
                         f"{lang}, {width} × {height}, {mode} : le contrôle mesure bien le "
                         "tableau des poids et le schéma (pas à vide)",
-                        str(found),
+                        f"{found} · {window}",
                     )
                     r.check(
                         not problems,
@@ -10248,13 +10611,26 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
     )
 
     # (1a) S32: the four servers and the button seen without scrolling at 1366 × 768, whatever
-    # the sizes and hidden panes an older version kept (four panes, « arch » among them).
+    # the sizes and hidden panes an older version kept (four panes, « arch » among them). The
+    # connection a former scenario left open would say its own things (U12): closed first.
+    reset = r.api("POST", "/api/intentions/reset")
+    r.check(reset.status_code == 200, "/mcp : aucune connexion au départ", str(reset.status_code))
     page.evaluate(
         "localStorage.setItem('harness_lab.mcp.panes', JSON.stringify({hidden: ['arch', "
         "'servers'], sizes: {servers: 900, seq: 9, model: 0.1, arch: 400}}))"
     )
     page.set_viewport_size({"width": 1366, "height": 768})
     _goto_mcp(r)
+    # U12: a public server writes the reason of its blocked revision, the rest still in view.
+    page.locator('#mcp-servers input[value="datagouv"]').check()
+    public = page.evaluate(_MCP_CONNECT_FIT_JS)
+    r.check(
+        page.locator("#mcp-revision-scope").is_visible() and public["lowest"] <= public["bottom"],
+        "U12 : à 1366 × 768, serveur public choisi, les quatre serveurs et « Se connecter » "
+        "restent visibles sans défilement",
+        str(public),
+    )
+    page.locator('#mcp-servers input[value="local"]').check()
     fit = page.evaluate(_MCP_CONNECT_FIT_JS)
     r.check(
         fit["servers"] == 4 and fit["scroll"] <= fit["client"] and fit["lowest"] <= fit["bottom"],
@@ -10593,19 +10969,19 @@ def _mcp_lab_page(r: Run, errors: list[str]) -> None:
     # G1: no connection any more, no version « lue dans la connexion ».
     version = page.locator("#mcp-version")
     expect(version).to_have_attribute("data-version", "", timeout=10_000)
-    # S32: back in « Révision du protocole », folded: seen once opened.
     folded_away = version.is_hidden()
-    page.locator("#mcp-revision-fold > summary").click()
+    _mcp_window(r, "#mcp-changes")
     waiting = version.inner_text()
     r.check(
         version.get_attribute("data-version") == ""
         and "s'affichera" in waiting
         and folded_away
         and version.is_visible()
-        and page.locator("#mcp-revision-fold #mcp-version").count() == 1,
+        and page.locator("dialog.hl-dialog #mcp-version").count() == 1,
         "/mcp : après la réinitialisation, plus de version affichée (texte d'attente)",
         waiting[:120],
     )
+    page.keyboard.press("Escape")
     revision_after = page.locator(chosen).get_attribute("data-value")
     stored = page.evaluate("localStorage.getItem('harness_lab.mcp.revision')")
     page.evaluate("localStorage.removeItem('harness_lab.mcp.revision')")
@@ -11107,6 +11483,36 @@ def _mcp_fake_failures(seq: int) -> list[dict[str, Any]]:
     return envelopes
 
 
+def _compression_variant_cards(r: Run) -> None:
+    """U2: each of the three variants has its capitalised title and its description, a greyed
+    one its reason as well."""
+    card = r.detail("Compression")
+    blocks = card.locator(".brick-variant")
+    expect(blocks).to_have_count(3, timeout=10_000)
+    titles = blocks.locator("[role=radio]").all_inner_texts()
+    said = blocks.locator(".brick-variant-description").all_inner_texts()
+    options = r.bricks()["compression"]["variants"]["options"]
+    r.check(
+        titles == ["Règles (Headroom)", "Surprise", "Résumé"]
+        and said == [o["description_text"] for o in options]
+        and all(said),
+        "variantes : un titre avec majuscule et une description chacune",
+        f"{titles} · {said}",
+    )
+    reasons = [
+        (o["reason_text"], blocks.nth(i).inner_text())
+        for i, o in enumerate(options)
+        if not o["available"]
+    ]
+    r.check(
+        all(reason in text for reason, text in reasons if reason),
+        "une variante indisponible ajoute sa raison sous sa description",
+        str(reasons),
+    )
+    r.shot("u2-compression-variantes")
+    close_brick(r.page)
+
+
 def s_compression(r: Run) -> None:
     """Story 20: a turn without then with the compression (Headroom, the real library), the
     step with the tokens before and after, the compressed segment and the total without
@@ -11121,6 +11527,7 @@ def s_compression(r: Run) -> None:
         in r.page.locator("#scenario-info-popover").text_content(),
         "compression : RAG non voulu, la consigne donne le rejeu en secours (CAP-5)",
     )
+    _compression_variant_cards(r)
     brick = r.bricks()["compression"]
     if not brick["available"] and (brick.get("install") or {}).get("extra") == "compression":
         # headroom-ai absent (the `compression` extra, or `--no-headroom`): a clean skip.
@@ -12030,9 +12437,8 @@ _READABLE_NAMES_JS = """() => {
   const problems = [];
   const names = {
     'sélecteur de scénario': document.getElementById('scenario-picker'),
-    'hébergement du modèle': document.querySelector('#model-indicator > :first-child'),
-    'nom du modèle': document.querySelector('#model-indicator .model-indicator-name'),
-    'menu des modèles': document.querySelector('#model-picker .model-picker-label'),
+    'hébergement du modèle': document.querySelector('#model-picker .model-picker-host'),
+    'nom du modèle': document.querySelector('#model-picker .model-picker-name'),
   };
   for (const [name, e] of Object.entries(names)) {
     if (!e || !e.checkVisibility()) { problems.push(`${name} absent`); continue; }
@@ -12042,7 +12448,7 @@ _READABLE_NAMES_JS = """() => {
     const padding = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
     let shown = e.clientWidth - padding;
     let text, full;
-    if (e.classList.contains('model-picker-label')) { // T12: no padding of its own
+    if (e.classList.contains('model-picker-name')) { // no padding of its own
       text = e.textContent;
       full = ctx.measureText(text).width;
     } else if (e.tagName === 'SELECT') {
@@ -12151,23 +12557,57 @@ def _narrow_language_bar(r: Run, lang: str) -> None:
     page.set_viewport_size(viewport)
 
 
+# U5: the button's longest usual texts, « ≈ 0,0012 $ · 0,035–0,23 g CO₂e (partiel) », then what is
+# cut of its total (never: the economy's chip gives way first).
+_SPEND_LONGEST_JS = """(partial) => { const q = (i) => document.getElementById(i);
+  q('bar-spend-amount').textContent = '≈ 0,0012 $';
+  q('bar-spend-carbon').textContent = '0,035–0,23 g CO₂e*';
+  q('bar-spend-partial').textContent = partial; q('bar-spend-partial').hidden = false;
+}"""
+_SPEND_CUT_JS = """() => { const button = document.getElementById('bar-spend-toggle');
+  const total = button.querySelector('.bar-spend-total');
+  const [b, t] = [button, total].map((e) => e.getBoundingClientRect());
+  if (!t.width) return 'total du bouton « Dépense » absent';
+  if (t.left < b.left - 1 || t.right > b.right + 1 || b.right > innerWidth + 1
+      || total.scrollWidth > total.clientWidth + 1 || t.height > 30)
+    return `total du bouton « Dépense » coupé (${Math.round(t.left)}-${Math.round(t.right)} dans ` +
+      `${Math.round(b.left)}-${Math.round(b.right)}, haut ${Math.round(t.height)})`;
+  return ''; }"""
+
+
 def _spend_in_bar(r: Run, lang: str) -> None:
     """C2: « Dépense » shown with its longest usual texts, « Affichage ▾ » stays in the shared bar
     and the page does not scroll sideways; under 1100 px « Activité » keeps a visible face."""
     page = r.page
     viewport = page.viewport_size
     chip = _ui_catalogue(lang)["common.bar.spend.time_saved"].format(seconds="12,3")
+    partial = _ui_catalogue(lang)["common.bar.spend.partial"]
     for projection in (False, True):
         if projection:
             _toggle_projection(page)
         problems = []
-        for width in (768, 840, 911, 1100, 1152, 1200, 1280, 1401, 1440, 1536, 1600):
+        for width in (
+            768,
+            840,
+            911,
+            1100,
+            1152,
+            1200,
+            1280,
+            1401,
+            1440,
+            1536,
+            1600,
+            1620,
+            1761,
+            1920,
+        ):
             page.set_viewport_size({"width": width, "height": 900})
+            page.evaluate(_SPEND_LONGEST_JS, partial)
             time.sleep(0.3)
             shown = page.evaluate(
                 """(chip) => { const q = (i) => document.getElementById(i);
                   const saved = q('bar-spend-saved');
-                  q('bar-spend-amount').textContent = '≈ 0,0012 $';
                   saved.textContent = chip; saved.hidden = false;
                   const face = [...q('bar-log-toggle').children]
                     .some((e) => e.getBoundingClientRect().width > 8);
@@ -12177,6 +12617,8 @@ def _spend_in_bar(r: Run, lang: str) -> None:
             found = _site_nav_problems(r)
             if not shown[0]:
                 found.append("« Dépense » absente")
+            if cut := page.evaluate(_SPEND_CUT_JS):
+                found.append(cut)
             if not shown[1]:
                 found.append("« Activité » vide")
             if (scroll := page.evaluate(_H_SCROLL_JS)) > 1:
@@ -12185,12 +12627,107 @@ def _spend_in_bar(r: Run, lang: str) -> None:
         r.check(
             not problems,
             f"{lang}, mode {'projection' if projection else 'normal'}, « Dépense » affichée, de "
-            "768 à 1600 px : barre commune entière, « Activité » visible, aucun défilement",
+            "768 à 1920 px : barre commune entière, coût et carbone entiers, "
+            "« Activité » visible, aucun défilement",
             "; ".join(problems),
         )
         if projection:
             _toggle_projection(page)
     page.set_viewport_size(viewport)
+
+
+# U15: around each threshold of the shared bar (pages.css), and the usual windows.
+_SPEND_WIDTHS = (
+    *(768, 840, 879, 880, 901, 911, 939, 940, 999, 1000, 1019, 1020, 1039, 1040, 1099, 1100),
+    *(1152, 1169, 1170, 1200, 1219, 1220, 1279, 1280, 1319, 1320, 1339, 1340, 1359, 1360, 1366),
+    *(1399, 1400, 1401, 1439, 1440, 1499, 1500, 1536, 1539, 1540, 1600, 1680, 1681, 1699, 1700),
+    *(1760, 1839, 1840, 1920, 2000, 2001),
+)
+# U15: the usual windows; the words that do not fit there beside « Dépense », in projection mode
+# only (« Glossaire », « Affichage »): everywhere else both are read whole.
+_BAR_WORD_WIDTHS = (1280, 1366, 1440, 1536, 1600, 1920)
+_BAR_WORDS_OUT = {
+    ("fr", 1280): ["glossary-word", "display-menu-word"],
+    ("en", 1280): ["glossary-word", "display-menu-word"],
+    ("de", 1280): ["display-menu-word"],
+    ("fr", 1366): ["display-menu-word"],
+    ("en", 1366): ["display-menu-word"],
+    ("de", 1366): ["display-menu-word"],
+}
+_BAR_WORDS_OUT_JS = """() => ['glossary-word', 'display-menu-word'].filter((c) =>
+  !document.querySelector(`.site-nav .${c}`).checkVisibility())"""
+# U15: the draw's table out of its column (/llm), in px.
+_DRAW_OUT_JS = """() => { const e = document.getElementById('distribution-body');
+  return e?.checkVisibility() ? e.scrollWidth - e.clientWidth : 0; }"""
+# U15: the longest usual total, with « 12 refus » on « Activité », written by the page's own code.
+_SPEND_WORST = ["≈ 0,0012 $", "0,035–0,23 g CO₂e*", 12]
+_SPEND_TOTAL_JS = """async ([amount, carbon, refusals, partial, chip]) => {
+  const { writeLogCount } = await import('/static/bar.js');
+  const q = (i) => document.getElementById(i);
+  const set = (i, text) => { q(i).textContent = text; q(i).hidden = !text; };
+  set('bar-spend-amount', amount); set('bar-spend-carbon', carbon);
+  set('bar-spend-partial', partial); set('bar-spend-saved', chip);
+  writeLogCount(q('bar-log-count'), refusals);
+  const out = [];
+  if (!q('bar-spend-toggle').checkVisibility()) out.push('« Dépense » absente');
+  const right = q('bar-spend-toggle').getBoundingClientRect().right;
+  if (q('bar-spend-saved').getBoundingClientRect().right > right + 1)
+    out.push('pastille hors du bouton « Dépense »');
+  if (![...q('bar-log-toggle').children].some((e) => e.getBoundingClientRect().width > 8))
+    out.push('« Activité » vide');
+  return out; }"""
+
+
+def _spend_on_pages(r: Run, lang: str) -> None:
+    """U15: on the seven pages (the main one has 32 px more for its bar), from 768 to 2001 px,
+    normal and projection mode: the cost and the carbon whole, the shared bar whole, no scroll,
+    « Glossaire » and « Affichage » in words where they fit, the draw's table in its column."""
+    page = r.page
+    viewport = page.viewport_size
+    texts = _ui_catalogue(lang)
+    chip = texts["common.bar.spend.time_saved"].format(seconds="12,3")
+    partial = texts["common.bar.spend.partial"]
+    for projection in (False, True):
+        if projection:
+            _toggle_projection(page)
+        problems = []
+        measured = 0
+        for path in ("/", "/llm", "/rag", "/mcp", "/security", "/evaluation", "/diagnostic"):
+            page.goto(f"{r.stack.app_url}{path}")
+            expect(page.locator("#bar-spend-toggle")).to_be_visible(timeout=10_000)
+            page.evaluate("() => document.fonts.ready.then(() => true)")
+            mode = page.evaluate("() => document.documentElement.classList.contains('projection')")
+            if mode != projection:
+                problems.append(f"{path} : mode projection {mode}")
+            for width in _SPEND_WIDTHS:
+                page.set_viewport_size({"width": width, "height": 900})
+                found = page.evaluate(_SPEND_TOTAL_JS, [*_SPEND_WORST, partial, chip])
+                found += _site_nav_problems(r)
+                if cut := page.evaluate(_SPEND_CUT_JS):
+                    found.append(cut)
+                if (scroll := page.evaluate(_H_SCROLL_JS)) > 1:
+                    found.append(f"défile de {scroll} px ({page.evaluate(_WIDEST_JS)})")
+                if projection and path == "/llm" and width > 900:
+                    if (out := page.evaluate(_DRAW_OUT_JS)) > 1:
+                        found.append(f"tableau du tirage hors de sa colonne ({out} px)")
+                if width in _BAR_WORD_WIDTHS:
+                    words = page.evaluate(_BAR_WORDS_OUT_JS)
+                    if words != (_BAR_WORDS_OUT.get((lang, width), []) if projection else []):
+                        found.append(f"mots réduits à leur symbole : {words}")
+                problems += [f"{path} {width} px : {why}" for why in found]
+                measured += 1
+        r.check(
+            not problems,
+            f"{lang}, mode {'projection' if projection else 'normal'}, sept pages, de 768 à "
+            "2001 px : coût et carbone entiers dans « Dépense », barre commune entière, "
+            "« Activité » visible, aucun défilement, « Glossaire » et « Affichage » en toutes "
+            "lettres là où ils tiennent",
+            "; ".join(problems[:12]) or f"{measured} mesures",
+        )
+        page.set_viewport_size(viewport)
+        r.goto_app()
+        if projection:
+            _toggle_projection(page)
 
 
 def _ui_route_down(r: Run) -> None:
@@ -12257,6 +12794,7 @@ def _ui_language(r: Run) -> None:
         _readable_bar(r, lang)
         _narrow_language_bar(r, lang)
         _spend_in_bar(r, lang)
+        _spend_on_pages(r, lang)
     r.shot_element("ui-language-de-barre", ".top-bar")
     r.shot_element("ui-language-de-barre-commune", ".site-nav")
     _ui_route_down(r)
@@ -13019,7 +13557,7 @@ def s_model_switch(r: Run) -> None:
     r.check(
         not r.ev.since(seq, "model_load_started")
         and len(r.fake_calls()) == calls
-        and "harness-lab-fake" in page.inner_text("#model-indicator"),
+        and "harness-lab-fake" in page.inner_text("#model-picker"),
         "« Annuler » : aucun changement, rien n'est parti avant l'accord",
     )
     r.check(_active_id(page) == "model-picker", "« Annuler » : le focus revient au bouton du menu")
@@ -13057,7 +13595,7 @@ def s_model_switch(r: Run) -> None:
     r.shot("22-changement-de-modele")
     ended = r.ev.wait("model_load_ended", seq, timeout=30)
     r.check(ended["payload"]["status"] == "ok", "chargement terminé", ended["payload"]["status"])
-    expect(page.locator("#model-indicator")).to_contain_text(SECOND_MODEL, timeout=10_000)
+    expect(page.locator("#model-picker")).to_contain_text(SECOND_MODEL, timeout=10_000)
     r.wait_idle()
     r.check("Je m'appelle Pascal." in page.inner_text("#chat"), "la conversation est conservée")
 
@@ -13105,7 +13643,7 @@ def s_model_switch(r: Run) -> None:
     body = page.inner_text("body")
     r.check("relancez HarnessLab pour l'utiliser" not in body, "diagnostic : jamais « relancez »")
     page.goto(f"{r.stack.app_url}/")
-    expect(page.locator("#model-indicator")).to_contain_text("harness-lab-fake", timeout=10_000)
+    expect(page.locator("#model-picker")).to_contain_text("harness-lab-fake", timeout=10_000)
     r.wait_idle()
 
     # Lot E (E4): « Arrêter » during the slow load of B (`launch_app.py`): A comes back.
@@ -13140,7 +13678,7 @@ def s_model_switch(r: Run) -> None:
     except AssertionError:
         ok = False
     r.check(ok, "barre de l'atelier : issue « Chargement arrêté »", top.inner_text())
-    expect(page.locator("#model-indicator")).to_contain_text("harness-lab-fake", timeout=10_000)
+    expect(page.locator("#model-picker")).to_contain_text("harness-lab-fake", timeout=10_000)
     active = r.state()["active_model"] or {}
     r.check(active.get("ref") == MODEL_ENTRY_ID, "le modèle précédent est actif", str(active))
     r.wait_idle()
@@ -13181,6 +13719,174 @@ _WHY_WHOLE_JS = """() => {
 
 def _entry_of(body: dict[str, Any], value: str) -> dict[str, Any]:
     return next(m for g in body["models"]["groups"] for m in g["models"] if m["value"] == value)
+
+
+def _listed(m: dict[str, Any]) -> bool:
+    """U4: the menu leaves the incompatible local models out."""
+    return m["usable"] or m["kind"] == "cloud"
+
+
+_SERVED_NAME = re.compile(r"^Changer de modèle\. Modèle actif, Local : .+ \(llama-server\)$")
+
+
+def _menu_without(r: Run) -> None:
+    """U4: the active model become incompatible leaves the menu, not the bar; a menu with no model
+    says so, in one sentence and its link, the focus on the link; it fills again when some come."""
+    page = r.page
+    button, menu = page.locator("#model-picker"), page.locator("#model-menu")
+    entry = f"file:{r.stack.data_dir / 'actif.gguf'}"
+    active = r.state()["active_model"]
+
+    def incompatible(body: dict[str, Any]) -> None:
+        group = next(g for g in body["models"]["groups"] if g["hosting"] == "local")
+        bad = dict(group["models"][0], value=entry, kind="file", name="actif.gguf")
+        group["models"].append(bad | {"usable": False, "disabled_text": "Mémoire insuffisante."})
+
+    _diagnostic_with(r, incompatible)
+    _model_rows(r)
+    rows = [x["value"] for x in _model_rows(r)]
+    page.unroute("**/api/diagnostic")
+    r.check(
+        bool(rows) and entry not in rows and active["label"] in button.inner_text(),
+        "modèle local incompatible : absent du menu",
+        str(rows),
+    )
+
+    def none(body: dict[str, Any]) -> None:
+        for group in body["models"]["groups"]:
+            group["models"] = [
+                dict(m, usable=False) for m in group["models"] if m["kind"] != "cloud"
+            ]
+
+    _diagnostic_with(r, none)
+    _open_model_menu(r)
+    said = page.locator("#model-menu-empty")
+    expect(said).to_be_visible(timeout=5000)
+    expect(said).to_have_text(
+        "Aucun modèle utilisable pour l'instant : ajoutez-en un sur la page Modèles."
+    )
+    r.check(
+        page.locator("#model-menu-filter").is_hidden()
+        and page.locator("#model-menu-list").is_hidden()
+        and page.locator("#model-menu a, #model-menu button").count() == 1
+        and _active_id(page) == "model-menu-manage"
+        and menu.get_attribute("aria-describedby") == "model-menu-empty",
+        "menu vide : une phrase et « Gérer les modèles », qui a le focus",
+        _active_id(page),
+    )
+    r.check(
+        active["label"] in button.inner_text() and "Réseau" in button.inner_text(),
+        "menu vide : la barre nomme toujours le modèle actif, avec « Réseau »",
+        button.inner_text(),
+    )
+    r.shot("u4-menu-vide")
+    page.keyboard.press("Escape")
+    r.check(
+        menu.is_hidden() and _active_id(page) == "model-picker",
+        "menu vide : Échap le ferme, le focus revient au bouton",
+    )
+    page.unroute("**/api/diagnostic")
+    _open_model_menu(r)
+    expect(page.locator("#model-menu-filter")).to_be_focused(timeout=5000)
+    r.check(said.is_hidden(), "des modèles reviennent : le filtre et la liste aussi")
+    _close_model_menu(r)
+
+
+def s_model_search(r: Run) -> None:
+    """U4: « Chercher d'autres modèles sur ce PC », on the Models page (moved from the menu): under
+    way, found, nothing found, refused, list unread. The answer is simulated: a real search reads
+    the machine's own folders."""
+    page = r.page
+    _goto_diagnostic(r)
+    button, said = page.locator("#search-more"), page.locator("#search-more-status")
+    expect(page.locator("#cloud-models .model-card").first).to_be_visible(timeout=20_000)
+    r.check(
+        button.inner_text() == "Chercher d'autres modèles sur ce PC" and said.inner_text() == "",
+        "page Modèles : le bouton de recherche",
+        button.inner_text(),
+    )
+
+    def more(body: dict[str, Any]) -> None:
+        group = next(g for g in body["models"]["groups"] if g["hosting"] == "local")
+        group["models"].append(dict(group["models"][0], value="file:/plus.gguf", name="plus.gguf"))
+
+    # Under way: held until the scenario has read the page.
+    held: list[Any] = []
+    page.route("**/api/intentions/search_more", lambda route: held.append(route))
+    _diagnostic_with(r, more)
+    button.focus()
+    page.keyboard.press("Enter")
+    expect(said).to_have_text("Recherche en cours…", timeout=5000)
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(300)
+    r.check(
+        len(held) == 1
+        and button.get_attribute("aria-disabled") == "true"
+        and _active_id(page) == "search-more",
+        "recherche en cours : dite, une seule demande, le focus reste sur le bouton",
+        f"{len(held)} · {_active_id(page)}",
+    )
+    held.pop().fulfill(status=200, json={"candidates": []})
+    expect(said).to_have_text("1 modèle ajouté à la liste.", timeout=10_000)
+    r.check(button.get_attribute("aria-disabled") is None, "trouvé : compté, le bouton revient")
+    page.unroute("**/api/diagnostic")
+    page.unroute("**/api/intentions/search_more")
+    page.reload()
+    expect(page.locator("#cloud-models .model-card").first).to_be_visible(timeout=20_000)
+
+    refused = "Refus d'essai."
+    unread = "Recherche faite, mais la liste n'a pas pu être relue : rechargez la page."
+    for status, broken, words in (
+        (200, False, "Aucun autre modèle trouvé."),
+        (409, False, refused),
+        (200, True, unread),
+    ):
+        page.route(
+            "**/api/intentions/search_more",
+            lambda route, _request, status=status: route.fulfill(
+                status=status, json={"candidates": [], "detail": refused}
+            ),
+        )
+        if broken:
+            page.route("**/api/diagnostic", lambda route: route.fulfill(status=500, body=""))
+        button.click()
+        expect(said).to_have_text(words, timeout=10_000)
+        r.check(True, f"recherche : « {words} »")
+        if broken:
+            page.unroute("**/api/diagnostic")
+        page.unroute("**/api/intentions/search_more")
+    r.check(
+        page.locator("#cloud-models .model-card").count() > 0,
+        "liste illisible : la page garde la précédente",
+    )
+
+    whole = """() => {
+      const problems = [];
+      for (const id of ['search-more', 'search-more-help', 'search-more-status']) {
+        const e = document.getElementById(id), b = e.getBoundingClientRect();
+        if (!b.width || b.left < 0 || b.right > innerWidth + 1
+            || e.scrollWidth > e.clientWidth + 1) {
+          problems.push(id);
+        }
+      }
+      return problems;
+    }"""
+    for case, width, theme, projection in (
+        ("clair", 1600, "light", False),
+        ("sombre", 1280, "dark", False),
+        ("projection", 1280, "light", True),
+        ("390", 390, "light", False),
+    ):
+        page.set_viewport_size({"width": width, "height": 900})
+        page.evaluate("t => { document.documentElement.dataset.theme = t; }", theme)
+        page.evaluate("p => document.documentElement.classList.toggle('projection', p)", projection)
+        button.scroll_into_view_if_needed()
+        button.focus()
+        problems = page.evaluate(whole)
+        r.check(not problems, f"{case} : la recherche tient dans la fenêtre", str(problems))
+        r.shot(f"u4-recherche-{case}")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    r.goto_app()
 
 
 def s_model_menu(r: Run) -> None:
@@ -13231,10 +13937,10 @@ def s_model_menu(r: Run) -> None:
     def rank(m: dict[str, Any]) -> int:
         return 0 if m["kind"] != "cloud" else 1 if keyed[m["ref"]] else 2
 
-    ordered = [m for g in session["models"]["groups"] for m in g["models"]]
+    ordered = [m for g in session["models"]["groups"] for m in g["models"] if _listed(m)]
     r.check(
         values == [m["value"] for m in sorted(ordered, key=rank)],
-        "trois groupes, chacun dans l'ordre de la session (éditeur, puis taille)",
+        "trois groupes, sans les modèles incompatibles, dans l'ordre de la session",
         str(values),
     )
     page.keyboard.press("Home")
@@ -13296,8 +14002,8 @@ def s_model_menu(r: Run) -> None:
     _open_model_menu(r)
     page.keyboard.press("Tab")
     r.check(
-        _active_id(page) == "model-menu-table",
-        "Tab : du filtre aux actions, la liste n'est pas un arrêt",
+        _active_id(page) == "model-menu-manage",
+        "Tab : du filtre à « Gérer les modèles », la liste n'est pas un arrêt",
         _active_id(page),
     )
     button.focus()
@@ -13425,47 +14131,8 @@ def s_model_menu(r: Run) -> None:
         page.unroute("**/api/diagnostic")
         slow.unlink(missing_ok=True)
 
-    # « Ajouter d'autres modèles… » (the answer simulated: a real search reads the machine's own
-    # folders), then the diagnostic's plain lists when the session could not build its table.
-    def more(body: dict[str, Any]) -> None:
-        group = next(g for g in body["models"]["groups"] if g["hosting"] == "local")
-        group["models"].append(dict(group["models"][0], value="file:/plus.gguf", name="plus.gguf"))
-
-    for status, change, said in (
-        (200, more, "1 modèle ajouté à la liste."),
-        (200, lambda body: None, "Aucun autre modèle trouvé."),
-        (409, lambda body: None, "Refus d'essai."),
-    ):
-        page.route(
-            "**/api/intentions/search_more",
-            lambda route, _request, status=status: route.fulfill(
-                status=status, json={"candidates": [], "detail": "Refus d'essai."}
-            ),
-        )
-        _model_rows(r)
-        _open_model_menu(r)
-        _diagnostic_with(r, change)
-        page.click("#model-menu-search")
-        expect(notice).to_have_text(said, timeout=10_000)
-        r.check(menu.is_visible(), f"« Ajouter d'autres modèles… » : « {said} », menu ouvert")
-        page.unroute("**/api/diagnostic")
-        page.unroute("**/api/intentions/search_more")
-        _close_model_menu(r)
-    _open_model_menu(r)
-    page.route(
-        "**/api/intentions/search_more",
-        lambda route: route.fulfill(status=200, json={"candidates": []}),
-    )
-    page.route("**/api/diagnostic", lambda route: route.fulfill(status=500, body=""))
-    page.click("#model-menu-search")
-    failed = "Liste des modèles indisponible : nouvel essai dans quelques secondes."
-    expect(notice).to_have_text(failed, timeout=10_000)
-    r.check(
-        True, "recherche faite, liste illisible : le menu le dit, jamais « aucun autre modèle »"
-    )
-    page.unroute("**/api/diagnostic")
-    page.unroute("**/api/intentions/search_more")
-    _close_model_menu(r)
+    _menu_without(r)
+    # The diagnostic's plain lists when the session could not build its table.
     _diagnostic_with(r, lambda body: body.pop("models"))
     _model_rows(r)  # the changed answer received: the next opening is drawn from it
     plain = _model_rows(r)
@@ -13655,6 +14322,7 @@ LLAMA_FILE = "faux-llama-server.gguf"
 LLAMA_OPTION = f"Local · llama-server · {LLAMA_FILE}"
 # Story 25: the fake Ollama's `details` give its size, 0.6B (and its publisher, Qwen).
 OLLAMA_OPTION = "Local · Ollama · faux-ollama:latest"
+OLLAMA_GPU_OPTION = "Local · Ollama · faux-ollama-gpu:latest"
 
 
 def s_local_server(r: Run) -> None:
@@ -13744,23 +14412,26 @@ def s_local_server(r: Run) -> None:
     )
     r.check(
         any(
-            x["label"] == OLLAMA_OPTION
-            and x["disabled"]
-            and x["state"] == "Incompatible"
-            and "n'a pas trouvé le fichier GGUF" in x["reason"]
-            for x in options
-        ),
-        "menu : le modèle Ollama incompatible est grisé, sa raison écrite",
+            m["value"].endswith(OLLAMA_OPTION.split(" · ")[-1]) and not m["usable"]
+            for g in r.api("GET", "/api/diagnostic").json()["models"]["groups"]
+            for m in g["models"]
+        )
+        and not any(x["label"] == OLLAMA_OPTION for x in options),
+        "menu : le modèle Ollama incompatible, connu de la session, n'y est pas (U4)",
     )
-    indicator = page.locator("#model-indicator")
-    expect(indicator).to_contain_text("Local · llama-server", timeout=10_000)
-    title = indicator.get_attribute("title") or ""
-    r.check(
-        "processus distinct de HarnessLab" in title and address in title,
-        "indicateur : « Local · llama-server », infobulle processus distinct",
-        title,
-    )
+    button = page.locator("#model-picker")
+    expect(button).to_have_accessible_name(_SERVED_NAME, timeout=10_000)
     r.wait_idle()
+    title = button.locator(".model-picker-label").get_attribute("title") or ""
+    problems = _model_picker_problems(r)
+    r.check(
+        "processus distinct de HarnessLab" in title
+        and address in title
+        and "Réseau" not in button.inner_text()
+        and not problems,
+        "bouton du modèle servi : l'écran, pas « Réseau » ; infobulle processus distinct",
+        f"{title} {problems}",
+    )
     box = page.locator("#schema .arch-zone-local .arch-server-model")
     expect(box).to_be_visible(timeout=10_000)
     r.check(
@@ -13882,7 +14553,7 @@ def s_local_server(r: Run) -> None:
     r.set_brick("Raisonnement", False)
 
     r.reload_app()
-    expect(page.locator("#model-indicator")).to_contain_text("Local · llama-server", timeout=10_000)
+    expect(page.locator("#model-picker")).to_have_accessible_name(_SERVED_NAME, timeout=10_000)
     expect(page.locator("#schema .arch-zone-local .arch-server-model .robot")).to_be_visible(
         timeout=10_000
     )
@@ -13895,7 +14566,7 @@ def s_local_server(r: Run) -> None:
     page.click("#cloud-warning-confirm")
     ended = r.ev.wait("model_load_ended", seq, timeout=30)
     r.check(ended["payload"]["status"] == "ok", "retour au modèle cloud depuis le modèle servi")
-    expect(page.locator("#model-indicator")).to_contain_text("harness-lab-fake", timeout=10_000)
+    expect(page.locator("#model-picker")).to_contain_text("harness-lab-fake", timeout=10_000)
     r.wait_idle()
 
     # The served model from the bottom bar's menu, then back again.
@@ -13911,17 +14582,17 @@ def s_local_server(r: Run) -> None:
     )
     ended = r.ev.wait("model_load_ended", seq, timeout=30)
     r.check(ended["payload"]["status"] == "ok", "menu : modèle servi prêt")
-    expect(page.locator("#model-indicator")).to_contain_text("Local · llama-server", timeout=10_000)
+    expect(page.locator("#model-picker")).to_have_accessible_name(_SERVED_NAME, timeout=10_000)
     r.wait_idle()
     seq = r.ev.mark()
     _choose_model(r, "RÉSEAU · Faux fournisseur (e2e) · harness-lab-fake")
     page.click("#cloud-warning-confirm")
     r.ev.wait("model_load_ended", seq, timeout=30)
-    expect(page.locator("#model-indicator")).to_contain_text("harness-lab-fake", timeout=10_000)
+    expect(page.locator("#model-picker")).to_contain_text("harness-lab-fake", timeout=10_000)
     r.wait_idle()
 
 
-PICK_MODELS_LABEL = "Tableau des modèles et de leurs capacités…"
+MANAGE_MODELS_LABEL = "Gérer les modèles"
 
 
 def _provider_option(card, model: str) -> dict[str, str]:
@@ -15089,7 +15760,7 @@ def s_cloud_catalog(r: Run) -> None:
 
 def s_model_catalog(r: Run) -> None:
     """Story 25, T5: the menu in three groups, each in the session's order (publisher, then
-    size), with its logos; the « Tableau des modèles » entry and the « Modèles » page
+    size), with its logos; the « Gérer les modèles » link and the « Modèles » page
     (capabilities as the cards say them after the load)."""
     page = r.page
     r.goto_app()
@@ -15104,14 +15775,14 @@ def s_model_catalog(r: Run) -> None:
         str(titles),
     )
     served = r.api("GET", "/api/diagnostic").json()
-    order = [m["value"] for g in served["models"]["groups"] for m in g["models"]]
+    order = [m["value"] for g in served["models"]["groups"] for m in g["models"] if _listed(m)]
     grouped = {
         g: [x["value"] for x in rows if x["group"] == g] for g in ("local", "network", "key")
     }
     r.check(
         sorted(order) == sorted(v for values in grouped.values() for v in values)
         and all(values == [v for v in order if v in values] for values in grouped.values()),
-        "menu : chaque modèle une fois, dans l'ordre de la session (éditeur, puis taille)",
+        "menu : chaque modèle utilisable une fois, dans l'ordre de la session",
         str(grouped),
     )
     keyless = [f"cloud:{m['id']}" for m in served["cloud"]["models"] if not m["key_set"]]
@@ -15124,18 +15795,16 @@ def s_model_catalog(r: Run) -> None:
     )
     local = [x["label"] for x in rows if x["group"] == "local"]
     r.check(
-        OLLAMA_OPTION in local
-        and LLAMA_OPTION in local
-        and local.index(OLLAMA_OPTION) < local.index(LLAMA_OPTION),
-        "menu : faux Ollama (0.6B, incompatible) avant le faux llama-server (taille inconnue)",
+        OLLAMA_OPTION not in local and LLAMA_OPTION in local,
+        "menu : le faux llama-server, sans le faux Ollama (incompatible)",
         str(local),
     )
-    ollama = next((x for x in rows if x["label"] == OLLAMA_OPTION), {})
+    llama_row = next((x for x in rows if x["label"] == LLAMA_OPTION), {})
     r.check(
-        ollama.get("detail") == "Ollama · 0,6\u00a0B · 0,9\u00a0Go"
-        and ollama.get("logo", "").endswith("/qwen.png"),
-        "menu : qui sert le modèle, sa taille et le logo de son éditeur",
-        str(ollama),
+        llama_row.get("detail", "").startswith("llama-server")
+        and (llama_row.get("logo") or "").endswith("/qwen.png"),
+        "menu : qui sert le modèle et le logo de son éditeur",
+        str(llama_row),
     )
     fake = next((x for x in rows if x["value"] == f"cloud:{MODEL_ENTRY_ID}"), {})
     r.check(
@@ -15150,15 +15819,15 @@ def s_model_catalog(r: Run) -> None:
     r.check(drawn, "menu : chaque logo est un fichier de l'application, affiché")
     actions = page.locator(".model-menu-action").all_inner_texts()
     r.check(
-        actions == [PICK_MODELS_LABEL, "Ajouter d'autres modèles…", "Autre fichier ou clé API…"],
-        "menu : ses trois actions, dont « Tableau des modèles… » et « Autre fichier ou clé API… »",
+        actions == [MANAGE_MODELS_LABEL],
+        "menu : un seul lien, « Gérer les modèles »",
         str(actions),
     )
     r.shot("43-modeles-selecteur")
 
-    # « Tableau des modèles… »: lot 3 of 2026-10-04, the « Modèles » page, same tab; `/models`
+    # « Gérer les modèles »: lot 3 of 2026-10-04, the « Modèles » page, same tab; `/models`
     # redirects there.
-    page.click("#model-menu-table")
+    page.click("#model-menu-manage")
     page.wait_for_url(f"{r.stack.app_url}/diagnostic", timeout=10_000)
     expect(page.locator("#cloud-models .model-card").first).to_be_visible(timeout=20_000)
     current = page.locator('.site-nav a[aria-current="page"]')
@@ -15167,7 +15836,7 @@ def s_model_catalog(r: Run) -> None:
         and page.locator('.site-nav a[href="/models"]').count() == 0
         and page.title() == "HarnessLab — Modèles"
         and page.locator("h1").inner_text() == "Modèles",
-        "« Tableau des modèles… » : la page « Modèles », « Modèles » courant",
+        "« Gérer les modèles » : la page « Modèles », « Modèles » courant",
         current.inner_text(),
     )
     page.goto(f"{r.stack.app_url}/models")
@@ -15643,8 +16312,9 @@ def s_context_window(r: Run) -> None:
             " | ".join(row.split("\n")[1] if "\n" in row else row for row in rows),
         )
         r.check(
-            all("chez le fournisseur" in row for row in rows)
-            and all("Tient dans le budget" in row for row in rows),
+            all("Cache KV : chez le fournisseur" in row for row in rows)
+            and all("Tient dans le budget" in row for row in rows)
+            and page.locator("#window-kv-help").is_hidden(),
             "modèle cloud : cache « chez le fournisseur », chaque choix tient dans le budget",
             " | ".join(row.replace("\n", " · ") for row in rows),
         )
@@ -15730,6 +16400,10 @@ def s_context_window(r: Run) -> None:
             "son -c",
             row.inner_text().replace("\n", " · "),
         )
+        r.check(
+            page.locator("#window-kv-help").is_hidden(),
+            "llama-server : sa réserve ne suit pas la fenêtre, pas de phrase « Cache KV »",
+        )
         r.shot("45-fenetre-contexte-reglage")
         page.click("#window-close")
         expect(page.locator("#window-panel")).to_be_hidden(timeout=5000)
@@ -15770,6 +16444,30 @@ def s_context_window(r: Run) -> None:
             True,
             "barre de l'atelier : « Fenêtre de contexte : 4 096 tokens (conversation gardée). »",
         )
+        # U2: a model whose cache follows the window (the fake Ollama) says what « Cache KV » is.
+        # Its blob has no vocabulary: a real tokenizer for this check only, the other scenarios
+        # start with it unloadable (a usable local model would be taken at the first launch).
+        blob = r.stack.data_dir / "ollama" / "blobs" / "sha256-e2egpu"
+        stub = blob.read_bytes()
+        blob.write_bytes((REPO / "tests" / "fixtures" / "tiny-llama.gguf").read_bytes())
+        seq = r.ev.mark()
+        _choose_model(r, OLLAMA_GPU_OPTION)
+        r.ev.wait("model_load_ended", seq, timeout=30)
+        r.wait_idle()
+        _window_panel(r)
+        said = page.locator("#window-kv-help")
+        rows = page.locator("#window-choices .window-choice").all_inner_texts()
+        r.check(
+            said.is_visible()
+            and said.inner_text()
+            == "Cache KV : mémoire réservée pour la fenêtre pleine, proportionnelle à sa taille."
+            and all("Cache KV : " in row for row in rows),
+            "panneau « Fenêtre » : « Cache KV » et sa phrase",
+            " | ".join(row.replace("\n", " · ") for row in rows),
+        )
+        r.shot("u2-cache-kv")
+        page.click("#window-close")
+        blob.write_bytes(stub)
     finally:
         # (d) Back to the fake cloud A and to 4 096: `relaunch` expects them. A failure here
         # is its own check, never a mask over the one that led here.
@@ -15834,7 +16532,7 @@ def s_relaunch(r: Run) -> None:
         + r.page.locator("#chat .bubble-model").last.inner_text()[:80].replace("\n", " "),
     )
     r.goto_app()
-    expect(r.page.locator("#model-indicator")).to_contain_text("harness-lab-fake", timeout=30_000)
+    expect(r.page.locator("#model-picker")).to_contain_text("harness-lab-fake", timeout=30_000)
     r.wait_idle()
     r.check(True, "relance : le faux modèle est repris sans passer par le diagnostic")
     ended = r.send("Bonjour")
@@ -15891,6 +16589,15 @@ def s_reasoning_locked(r: Run) -> None:
         )
         r.shot("t2-bandeau-impose")
         close_brick(r.page)
+        # U13: the harness map says the same: on, whatever the switch was.
+        r.page.locator("#harness-map-open").click()
+        on_map = r.page.locator('.harness-map-brick[data-brick="reasoning"]')
+        r.check(
+            on_map.inner_text().split() == ["Raisonnement", "Capacité"],
+            "carte : une brique imposée par le modèle n'est pas dite éteinte",
+            on_map.inner_text(),
+        )
+        r.page.locator("#harness-map-close").click()
     finally:
         # Entry A back whatever happened: the scenarios after this one play on it.
         if (r.state().get("active_model") or {}).get("ref") != MODEL_ENTRY_ID:
@@ -16018,17 +16725,24 @@ def _signature_replayed(r: Run, bodies: list[dict], calls: list[dict], what: str
     )
 
 
-def _spend_panel(r: Run) -> tuple[str, str]:
+def _footprint_rows(r: Run) -> dict[str, list[str]]:
+    """U5: the panel's table, open: each row's kind (and `head`), its cells' texts; {} without."""
+    return r.page.locator("#bar-spend-footprint").evaluate(
+        """host => Object.fromEntries([...host.querySelectorAll('.footprint-table tr')].map(tr => [
+             tr.dataset.kind ?? 'head', [...tr.children].slice(1).map(c => c.textContent)]))"""
+    )
+
+
+def _spend_panel(r: Run) -> tuple[str, dict[str, list[str]]]:
     """Story 9: opens the « Dépense » flyout, reads its sentence (`#bar-spend-detail`) and its
-    footprint line (`#bar-spend-footprint`, '' when hidden), closes it again (Échap)."""
+    table (U5: `_footprint_rows`), closes it again (Échap)."""
     page = r.page
     panel = page.locator("#bar-spend-panel")
     if not panel.is_visible():
         page.locator("#bar-spend-toggle").click()
     expect(panel).to_be_visible(timeout=3000)
     detail = page.locator("#bar-spend-detail").inner_text()
-    line = page.locator("#bar-spend-footprint")
-    footprint = line.inner_text() if line.is_visible() else ""
+    footprint = _footprint_rows(r)
     page.keyboard.press("Escape")
     expect(panel).to_be_hidden(timeout=3000)
     return detail, footprint
@@ -16079,9 +16793,9 @@ def _gemini_costs(r: Run, calls: list[dict]) -> None:
         and ", soit " in title
         and "€" not in title
         and detail == title
-        and (not green or (footprint.strip()[:1].isdigit() and footprint.endswith(" g CO₂e"))),
+        and (not green or " g CO₂e" in footprint["carbon"][0]),
         "FinOps : « Dépense … $ » dans la barre commune, la phrase entière (en dollars, sans €) en "
-        "infobulle et dans son panneau « Bilan de la séance » (la feuille et l'empreinte)",
+        "infobulle et dans son panneau « Bilan de la séance » (le tableau et son carbone)",
         f"{text!r} · {title} · {footprint!r} · {spend}",
     )
     cap = r.state().get("max_session_usd")
@@ -16165,7 +16879,14 @@ def _session_footprint(r: Run, what: str) -> None:
     page = r.page
     head = page.locator("#orch-scroll .turn-group .turn-group-figures").last.inner_text()
     r.check(
-        "empreinte estimée " in head, f"GreenOps ({what}) : la somme du tour dans son en-tête", head
+        "empreinte estimée " not in head
+        and page.locator("#orch-scroll .turn-group .is-energy").last.inner_text().endswith(" Wh")
+        and page.locator("#orch-scroll .turn-group .is-carbon")
+        .last.inner_text()
+        .endswith(" g CO₂e")
+        and page.locator("#orch-scroll .turn-group .is-carbon svg").count() >= 1,
+        f"GreenOps ({what}) : la somme du tour dans son en-tête, électricité et carbone à part",
+        head,
     )
     top = page.locator("#bar-spend-toggle")
     expect(top).to_be_visible(timeout=5000)
@@ -16177,10 +16898,10 @@ def _session_footprint(r: Run, what: str) -> None:
         and " g CO₂e" in title
         and detail == title
         and spend.get("impact_calls", 0) >= 1
-        and grams.strip()[:1].isdigit()
-        and grams.endswith(" g CO₂e"),
-        f"GreenOps ({what}) : l'empreinte de la séance dans le panneau « Bilan de la séance » du "
-        "bouton Dépense, la feuille sur sa propre ligne (sa phrase en infobulle)",
+        and any(" Wh" in cell for cell in grams["energy"])
+        and any(" g CO₂e" in cell for cell in grams["carbon"]),
+        f"GreenOps ({what}) : l'empreinte de la séance dans le tableau du « Bilan de la séance », "
+        "le carbone sur sa propre ligne (sa phrase en infobulle)",
         f"{grams!r} · {title} · {spend.get('impact_calls')}",
     )
     # The bar whole with the session's block, at every width of the themes' check, in normal
@@ -16232,12 +16953,13 @@ def _gemini_footprint(r: Run, calls: list[dict]) -> None:
     )
     text, title = _footprint_line(r)
     r.check(
-        text.startswith("Empreinte estimée : ")
+        text.startswith("Empreinte estimée :")
         and any(mark in text for mark in ("–", "≤", "<"))  # a range, or under 0,001
-        and " Wh · " in text
-        and text.endswith(" g CO₂e")
+        and re.search(r"Électricité : [^:]*\d Wh", text)
+        and re.search(r"Carbone : [^:]*\d g CO₂e", text)
+        and re.search(r"Eau : [^:]*\d m?L", text)
         and "architecture non publiée" in title,
-        "GreenOps : « Empreinte estimée : a–b Wh · c–d g CO₂e » dans le corps de l'appel, "
+        "GreenOps : électricité, carbone et eau sur leurs lignes dans le corps de l'appel, "
         "avertissements d'EcoLogits en français dans l'infobulle",
         f"{text} · {title[:160]}",
     )
@@ -16246,7 +16968,7 @@ def _gemini_footprint(r: Run, calls: list[dict]) -> None:
 
 def _local_footprint(r: Run, calls: list[dict]) -> None:
     """GreenOps: the fake llama-server runs in another process: CodeCarbon on the whole
-    machine, « poste entier » in the tooltip; without the `greenops` extra, « indisponible »
+    machine, « poste entier » in the tooltip; without the `greenops` extra, « non mesurée »
     and « Installer » beside it."""
     # `--no-greenops`: HarnessLab plays the extra absent (`harness_lab_e2e.py`).
     installed = (
@@ -16261,8 +16983,10 @@ def _local_footprint(r: Run, calls: list[dict]) -> None:
         detail, amounts = _spend_panel(r)
         r.check(
             amount == "0 $"
-            and amounts.strip()[:1].isdigit()
-            and amounts.endswith(" g CO₂e")
+            and amounts["head"] == ["Local"]
+            and amounts["cost"] == ["0 $ d'API"]
+            and amounts["water"] == ["non mesuré"]
+            and " g CO₂e" in amounts["carbon"][0]
             and title.startswith("Empreinte estimée de la séance : ")
             and "$" not in title
             and detail == title,
@@ -16282,8 +17006,9 @@ def _local_footprint(r: Run, calls: list[dict]) -> None:
             str([(c.get("impact_method"), c.get("energy_wh_min")) for c in calls]),
         )
         r.check(
-            text.startswith("Empreinte estimée : ")
-            and " Wh · " in text
+            text.startswith("Empreinte estimée :")
+            and "Électricité : " in text
+            and "Carbone : " in text
             and text.endswith(" g CO₂e")
             and "poste entier" in title
             and "estimation (TDP × charge, sans droits administrateur)" in title,
@@ -16297,10 +17022,10 @@ def _local_footprint(r: Run, calls: list[dict]) -> None:
             bool(calls)
             and all("energy_wh_min" not in c for c in calls)
             and all("pas installé" in n and "uv sync" not in n for n in notes)
-            and text == "Empreinte estimée : indisponible"
+            and text == "Empreinte estimée : non mesurée"
             and "pas installé" in title
             and "uv sync" not in title,
-            "GreenOps sans l'extra : empreinte locale « indisponible », phrase simple en infobulle",
+            "GreenOps sans l'extra : empreinte locale « non mesurée », phrase simple en infobulle",
             f"{text} · {title[:160]}",
         )
         buttons = r.page.locator(".footprint-install button.install-button")  # S13
@@ -16640,7 +17365,9 @@ def _corrected_price(r: Run) -> None:
             title,
         )
     finally:
-        page.unroute("**/api/diagnostic")
+        # The page may be reading it again: a handler still in its `fetch` when the route goes
+        # would fail in the next scenario (« Route is already handled »).
+        page.unroute_all(behavior="wait")
 
 
 # ---------- story 29: the « LLM nu » screen ----------
@@ -16732,6 +17459,48 @@ def _file_load(route) -> None:  # noqa: ANN001
         event("model_load_ended", {"model": model, "status": "ok", "duration_ms": 1300}),
     ]
     route.fulfill(response=response, json=body)
+
+
+def _plain_rows(page: Page, host: str) -> dict[str, list[str]]:
+    """U10: `_table_rows`, its no-break spaces made plain."""
+    return {k: [_plain(c) for c in cells] for k, cells in _table_rows(page, host).items()}
+
+
+def _lab_looks(r: Run, target: str, name: str) -> None:
+    """U10: `target` in both themes, in projection, at 390 px and on a 1366 × 768 screen: never
+    wider than the page, every contrast AA."""
+    page = r.page
+    problems = []
+    for width, height, classes, theme in (
+        (1600, 1000, "", "light"),
+        (1600, 1000, "", "dark"),
+        (1366, 768, "projection", "light"),
+        (1366, 768, "projection", "dark"),
+        (390, 844, "", "light"),
+        (390, 844, "projection", "dark"),
+    ):
+        page.set_viewport_size({"width": width, "height": height})
+        page.emulate_media(color_scheme=theme)
+        page.evaluate(
+            "c => document.documentElement.classList.toggle('projection', c)", bool(classes)
+        )
+        page.locator(target).scroll_into_view_if_needed()
+        time.sleep(0.3)
+        over = page.evaluate(
+            "document.documentElement.scrollWidth - document.documentElement.clientWidth"
+        )
+        faint = _contrast_sweep(r, [target])
+        if over > 0 or faint:
+            problems.append(f"{width} {classes} {theme} : débordement {over} {faint}")
+        r.shot(f"u10-{name}-{width}-{theme}{'-projection' if classes else ''}")
+    page.emulate_media(color_scheme="light")
+    page.evaluate("document.documentElement.classList.remove('projection')")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    r.check(
+        not problems,
+        f"{name} : deux thèmes, projection, 390 px, 1366 × 768, sans débordement, contrastes AA",
+        " · ".join(problems),
+    )
 
 
 def _lab_reasoning_mode(mode: str, why: str) -> Any:
@@ -16835,7 +17604,6 @@ def _lab_compare(r: Run) -> None:
             x: (
                 page.locator(f"#twice-{x} .twice-thought").text_content(),
                 page.locator(f"#twice-{x} .twice-answer").text_content(),
-                _plain(page.inner_text(f"#twice-{x} .twice-figures")),
                 page.inner_text(f"#twice-{x} .twice-sampling"),
             )
             for x in ("a", "b")
@@ -16848,15 +17616,28 @@ def _lab_compare(r: Run) -> None:
             and "Je réfléchis." in b[0]
             and "Réponse du faux llama-server" in a[1]
             and "Réponse du faux llama-server" in b[1]
-            and "Réflexion : aucune reçue" in a[2]
-            and "Durée" in a[2]
             and b[1].startswith("Réponse")  # no blank lines left above it
-            and "fragments" in b[2]  # a served model counts the stream's pieces
-            and a[3] == b[3],
+            and a[2] == b[2],
             "raisonnement : à gauche aucune réflexion, à droite la réflexion puis la réponse,"
-            " tokens, durée, mêmes réglages",
+            " mêmes réglages",
             str(columns),
         )
+        rows = _plain_rows(page, "#twice-footprint")
+        heads = rows.get("head")
+        r.check(
+            heads == ["Sans réflexion", "Avec réflexion"]
+            and list(rows)[:5] == ["head", "reasoning_tokens", "answer_tokens", "duration", "cost"]
+            and rows["reasoning_tokens"][0] == "aucune reçue"
+            and "fragment" in rows["reasoning_tokens"][1]  # a served model: the stream's pieces
+            and all("fragment" in c for c in rows["answer_tokens"])
+            and all(c.endswith(" s") for c in rows["duration"])
+            and rows["cost"] == ["0 $ d'API"] * 2
+            and all(c == "non mesuré" or "Wh" in c for c in rows["energy"]),
+            "raisonnement : un tableau commun sous les colonnes, tokens, durée, coût local et"
+            " empreinte, sans puis avec",
+            str(rows),
+        )
+        _lab_looks(r, "#twice-body", "raisonnement")
         r.check(
             "<b>gras</b>" in page.inner_text("#twice-question")
             and page.locator("#twice-question b").count() == 0,
@@ -16898,13 +17679,32 @@ def _lab_compare(r: Run) -> None:
     page.click("#twice-stop-button")
     expect(page.locator("#twice-status")).to_have_text("Comparaison arrêtée.", timeout=30_000)
     state_b = page.inner_text("#twice-b .twice-state")
+    rows = _plain_rows(page, "#twice-footprint")
     r.check(
         len(r.ev.since(seq, "llm_generation_started")) == 1
         and state_b == "La seconde réponse n'a pas eu lieu."
-        and page.inner_text("#twice-b .twice-figures") == ""
+        and rows.pop("head", None)
+        == ["Sans réflexion (interrompue)", "Avec réflexion (n'a pas eu lieu)"]
+        and "fragment" in rows["answer_tokens"][0]
+        and rows["cost"][0] == "0 $ d'API"
+        and {cells[1] for cells in rows.values()} == {"non mesuré"}
         and button.get_attribute("aria-disabled") is None,
-        "raisonnement : arrêt entre les deux, la première reste, la seconde n'a pas eu lieu",
-        state_b,
+        "raisonnement : arrêt entre les deux, la première garde ses chiffres, la seconde n'a pas"
+        " eu lieu",
+        f"{state_b} · {rows}",
+    )
+    # Part B stopped on the way: the figures known stay, said to be an interrupted answer's.
+    page.fill("#reading-prompt", "Raconte " + "très longuement " * 60)
+    seq = r.ev.mark()
+    page.click("#generate-button")
+    r.ev.wait("llm_token", seq, timeout=20)
+    page.click("#reading-stop-button")
+    expect(page.locator("#generate-status")).to_contain_text("arrêtée", timeout=30_000)
+    rows = _plain_rows(page, "#reading-measures")
+    r.check(
+        rows.get("head") == ["Réponse interrompue"] and rows["cost"] == ["0 $ d'API"],
+        "lecture : une réponse arrêtée garde ses chiffres, dits « Réponse interrompue »",
+        str(rows),
     )
     clause = "le gabarit n'a pas de variable de raisonnement"
     for mode, reason, why in (
@@ -16959,32 +17759,51 @@ def _lab_around(r: Run) -> None:
         expect(blocks).to_have_count(4, timeout=5000)
         wide = [blocks.nth(i).bounding_box() for i in range(4)]
         times = [_plain(t) for t in page.locator(".load-block-time").all_inner_texts()]
-        together = _plain(page.inner_text("#loading-together"))
+        brace = page.locator("#loading-blocks .load-brace")
+        said = _plain(brace.inner_text())
+        held = page.locator(".load-group-blocks .load-block")
+        top, bottom = held.first.bounding_box(), held.last.bounding_box()
+        side = brace.bounding_box()
+        spans = (
+            abs(side["y"] - top["y"]) < 1
+            and abs(side["y"] + side["height"] - bottom["y"] - bottom["height"]) < 1
+            and side["x"] >= top["x"] + top["width"]
+        )
         r.check(
             all(
-                a["x"] < b["x"] and abs(a["y"] - b["y"]) < 1
+                a["y"] + a["height"] <= b["y"] and abs(a["x"] - b["x"]) < 1
                 for a, b in zip(wide, wide[1:], strict=False)
             )
             and page.locator("#loading-blocks .load-block-arrow[aria-hidden=true]").count() == 3
-            and times == ["durée commune"] * 3 + ["en tout : 1,3 s"]
-            and "1,2 s" in together
+            and held.count() == 3
+            and spans
+            and said == "Mesurées ensemble : 1,2 s"
+            and times == ["en tout : 1,3 s"]
+            and _plain(page.inner_text("#loading-blocks")).count("1,2 s") == 1
+            and page.locator("#loading-blocks .load-duration .ico").count() == 2
+            and "1,2" not in page.inner_text("#loading-together")
             and page.locator("#loading-detail").get_attribute("open") is None,
-            "chargement d'un fichier : quatre blocs de gauche à droite, trois flèches, durées"
-            " mesurées seulement",
-            f"{times} · {together}",
+            "chargement d'un fichier : quatre blocs de haut en bas, une accolade sur les trois"
+            " mesurés ensemble, la durée dite une fois, avec son horloge",
+            f"{times} · {said} · {spans}",
         )
+        _lab_looks(r, "#sec-loading", "chargement")
         page.set_viewport_size({"width": 390, "height": 844})
         time.sleep(0.3)
         tall = [blocks.nth(i).bounding_box() for i in range(4)]
+        label = brace.bounding_box()  # above the three, one line or two, never a cut word
+        above = label["y"] + label["height"] <= tall[0]["y"] + 1 and label["width"] > 200
         over = page.evaluate(
             "document.documentElement.scrollWidth - document.documentElement.clientWidth"
         )
         page.set_viewport_size({"width": 1600, "height": 1000})
         r.check(
             all(a["y"] + a["height"] <= b["y"] for a, b in zip(tall, tall[1:], strict=False))
-            and over <= 0,
-            "à 390 px les blocs vont de haut en bas, sans débordement",
-            f"débordement {over}",
+            and over <= 0
+            and above,
+            "à 390 px les blocs restent de haut en bas, la phrase de l'accolade au-dessus, sans"
+            " débordement",
+            f"débordement {over} · {label}",
         )
     finally:
         page.unroute("**/api/llm_lab")
@@ -17460,11 +18279,181 @@ def s_llm_screen(r: Run) -> None:
             _pick_model(r, A_LABEL)
 
 
+# U11: what the two answers show at each change (their text, their verdict).
+_STRUCTURED_WATCH_JS = """() => {
+  const lanes = document.getElementById('structured-lanes');
+  const read = (id) => [
+    document.querySelector(`#${id} pre`).textContent,
+    document.querySelector(`#${id} .structured-verdict`).textContent,
+  ];
+  window.__structured = [];
+  window.__structuredWatch?.disconnect();
+  window.__structuredWatch = new MutationObserver(() =>
+    window.__structured.push([...read('structured-free'), ...read('structured-bound')]));
+  window.__structuredWatch.observe(lanes, { subtree: true, childList: true, characterData: true });
+}"""
+
+
+def _structured_pace(r: Run, **pace: float) -> None:
+    """U11: how the fake llama-server streams (`delay`, `cut_after`); nothing: as before."""
+    httpx.post(
+        f"{r.stack.llama_url}/_e2e/completion", json=pace, timeout=5, trust_env=False
+    ).raise_for_status()
+
+
+def _structured_live(r: Run) -> None:
+    """U11: the answers written as they come, « Arrêter », a server that falls, a new run."""
+    page = r.page
+    button = page.locator("#structured-button")
+    stop = page.locator("#structured-stop-button")
+    status = page.locator("#structured-status")
+    free, bound = page.locator("#structured-free"), page.locator("#structured-bound")
+    page.evaluate(_STRUCTURED_WATCH_JS)
+    r.check(stop.is_disabled(), "imposer le format : « Arrêter » inactif au repos")
+    button.click()
+    expect(bound.locator(".structured-verdict")).to_contain_text("JSON valide", timeout=20_000)
+    expect(button).not_to_have_attribute("aria-disabled", "true", timeout=10_000)
+    seen = page.evaluate("window.__structured")
+    whole_free, whole_bound = seen[-1][0], seen[-1][2]
+    partial_free = {s[0] for s in seen if s[0] and s[0] != whole_free}
+    partial_bound = {s[2] for s in seen if s[2] and s[2] != whole_bound}
+    r.check(
+        len(partial_free) >= 3
+        and len(partial_bound) >= 3
+        and all(whole_free.startswith(x) for x in partial_free)
+        and all(whole_bound.startswith(x) for x in partial_bound),
+        "les deux réponses s'écrivent au fil de l'eau",
+        f"{len(partial_free)} puis {len(partial_bound)} états intermédiaires",
+    )
+    r.check(
+        all(s[0] == whole_free and s[1] for s in seen if s[2])
+        and not any(s[1] for s in seen if s[0] != whole_free)
+        and not any(s[3] for s in seen if s[2] != whole_bound),
+        "l'une après l'autre, chaque verdict seulement à la fin de sa réponse",
+        str(seen[-1]),
+    )
+    # The heads stand out by size and weight, no underline nor line.
+    heads = page.evaluate(
+        """() => ['structured-group-title', 'structured-title'].flatMap((name) =>
+          [...document.querySelectorAll('#structured .' + name)].map((n) => {
+            const s = getComputedStyle(n);
+            const body = getComputedStyle(document.querySelector('#structured pre'));
+            return [parseFloat(s.fontSize) > parseFloat(body.fontSize),
+              Number(s.fontWeight) >= Number(body.fontWeight) + 300,
+              s.textDecorationLine, s.borderBottomWidth];
+          }))"""
+    )
+    r.check(
+        len(heads) == 6 and all(h == [True, True, "none", "0px"] for h in heads),
+        "titres plus grands et plus gras que le texte, sans soulignement",
+        str(heads),
+    )
+    box = {
+        x: page.locator(f"#structured-{x}").bounding_box()
+        for x in ("imposed", "answers", "schema", "grammar", "free", "bound")
+    }
+    arrow = page.locator(".structured-arrow").bounding_box()
+    r.check(
+        box["imposed"]["y"] + box["imposed"]["height"] <= box["answers"]["y"]
+        and box["schema"]["x"] + box["schema"]["width"] <= arrow["x"]
+        and arrow["x"] + arrow["width"] <= box["grammar"]["x"]
+        and box["free"]["x"] + box["free"]["width"] <= box["bound"]["x"]
+        and abs(box["free"]["y"] - box["bound"]["y"]) < 1,
+        "deux blocs ; schéma, flèche, grammaire ; libre et contrainte côte à côte",
+        str(box),
+    )
+    problems = []
+    for theme in ("light", "dark"):
+        _pick_theme(page, theme)
+        problems += _contrast_sweep(r, ["#sec-structured"])
+        r.shot(f"llm-structured-{theme}", full_page=True)
+    _pick_theme(page, "system")
+    problems += _lab_overflow_390(page)
+    ys = [
+        page.locator(s).bounding_box()
+        for s in ("#structured-schema", ".structured-arrow", "#structured-grammar")
+        + ("#structured-free", "#structured-bound")
+    ]
+    r.shot("llm-structured-390-projection", full_page=True)
+    cut = _table_cut(page, "#structured-footprint")
+    r.check(cut == 0, "à 390 px en projection, le tableau des deux réponses reste entier", str(cut))
+    _lab_leave_390(page)
+    r.check(
+        not problems
+        and all(a["y"] + a["height"] <= b["y"] for a, b in zip(ys, ys[1:], strict=False)),
+        "contrastes AA en clair et sombre ; à 390 px, tout s'empile sans débordement",
+        str(problems[:6]),
+    )
+    try:
+        # « Arrêter » by keyboard, during the free answer: its text stays, no verdict; the
+        # second answer never leaves.
+        _structured_pace(r, delay=0.25)
+        seq = r.ev.mark()
+        button.click()
+        expect(free.locator("pre")).not_to_be_empty(timeout=10_000)
+        waiting = bound.locator(".structured-state").inner_text()
+        expect(stop).to_be_enabled(timeout=5000)
+        stop.focus()
+        page.keyboard.press("Enter")
+        expect(status).to_contain_text("Démonstration arrêtée", timeout=10_000)
+        expect(button).not_to_have_attribute("aria-disabled", "true", timeout=10_000)
+        kept = free.locator("pre").inner_text()
+        r.check(
+            waiting == "En attente de la fin de la réponse libre."
+            and kept
+            and whole_free.startswith(kept)
+            and kept != whole_free
+            and free.locator(".structured-verdict").inner_text() == ""
+            and bound.locator(".structured-state").inner_text() == "Cette réponse n'a pas commencé."
+            and len(r.ev.since(seq, "llm_generation_started")) == 1,
+            "« Arrêter » : le texte reçu reste, sans verdict, la seconde réponse ne part pas",
+            kept,
+        )
+        r.check(
+            _table_rows(page, "#structured-footprint") == {},
+            "imposer le format arrêté : aucun tableau",
+        )
+        # The server falls in the middle of each answer.
+        _structured_pace(r, cut_after=3)
+        button.click()
+        expect(bound.locator(".structured-state")).to_contain_text(
+            "interrompue par une erreur", timeout=10_000
+        )
+        expect(button).not_to_have_attribute("aria-disabled", "true", timeout=10_000)
+        texts = [x.locator("pre").inner_text() for x in (free, bound)]
+        verdicts = [x.locator(".structured-verdict").inner_text() for x in (free, bound)]
+        r.check(
+            texts == [whole_free[:12], whole_bound[:12]]
+            and verdicts == ["", ""]
+            and "is-error" in (status.get_attribute("class") or ""),
+            "serveur coupé : le texte reçu reste, aucun verdict, l'erreur est dite",
+            f"{texts} · {status.inner_text()}",
+        )
+        r.check(
+            _table_rows(page, "#structured-footprint") == {},
+            "imposer le format en erreur : aucun tableau",
+        )
+    finally:
+        _structured_pace(r)
+    button.click()
+    expect(bound.locator(".structured-verdict")).to_contain_text("JSON valide", timeout=20_000)
+    expect(button).not_to_have_attribute("aria-disabled", "true", timeout=10_000)
+    r.check(
+        free.locator("pre").inner_text() == whole_free
+        and bound.locator("pre").inner_text() == whole_bound
+        and status.inner_text() == ""
+        and button.get_attribute("aria-disabled") is None,
+        "relance : les deux réponses entières, sans fragment des précédentes",
+        free.locator("pre").inner_text()[:60],
+    )
+
+
 def s_llm_structured(r: Run) -> None:
     """G5: the « LLM nu » screen's structured-output demonstration. On the fake cloud A the
     button is greyed with its reason written beside it (no imposed format reaches a cloud
     model); on the fake llama-server the same request is answered free, then bound to the
-    GBNF grammar the page shows: both side by side, the constrained one validated."""
+    GBNF grammar the page shows: both side by side, the constrained one validated. U11: the
+    answers as they come (`_structured_live`)."""
     page = r.page
     page.set_viewport_size({"width": 1600, "height": 1000})
     r.goto_app()
@@ -17501,6 +18490,10 @@ def s_llm_structured(r: Run) -> None:
         )
         button.click()
         expect(page.locator("#structured-lanes")).to_be_visible(timeout=20_000)
+        expect(page.locator("#structured-bound .structured-verdict")).to_contain_text(
+            "JSON", timeout=20_000
+        )
+        expect(button).not_to_have_attribute("aria-disabled", "true", timeout=10_000)
         sent = [
             c["body"]
             for c in r.stack.local_requests(r.stack.llama_url)
@@ -17526,7 +18519,16 @@ def s_llm_structured(r: Run) -> None:
             "libre et contraint côte à côte, la contrainte validée, session revenue en idle",
             f"{free[:50]!r} · {bound} · {verdict}",
         )
+        rows = _table_rows(page, "#structured-footprint")
+        r.check(
+            rows.get("head") == ["Réponse libre", "Réponse contrainte par la grammaire"]
+            and list(rows)[1:] == _FOOTPRINT_KINDS
+            and rows["cost"] == [_FREE_LOCAL] * 2,
+            "imposer le format : le tableau coût et empreinte des deux réponses",
+            str(rows),
+        )
         r.shot("llm-structured")
+        _structured_live(r)
     finally:
         if "/llm" in page.url or not page.url.startswith(r.stack.app_url):
             r.goto_app()
@@ -17583,6 +18585,18 @@ def _llm_screen(r: Run) -> None:
         "témoin absent : « Découper » grisé avec sa raison, les colonnes de l'exemple seulement",
         status,
     )
+    # U14: the two examples are written by hand, shown without any model on this PC.
+    page.wait_for_selector("#transfo-stage:not([hidden])")
+    wrong = _u14_examples(r, "fr")
+    wrong += _lab_overflow_390(page) + _u14_examples(r, "fr")
+    _lab_leave_390(page)
+    page.locator("#transfo-walk button").nth(0).click()
+    r.check(
+        not wrong,
+        "TRANSFORMATION sans témoin : les exemples des pas 1 et 2 affichés, à 390 px aussi",
+        str(wrong[:4]),
+    )
+
     event = _api_tokenize(r, "Bonjour tout le monde")
     r.check(
         event["payload"]["exact"] is False
@@ -17786,11 +18800,11 @@ def _llm_screen(r: Run) -> None:
     )
     _lab_tab(page, "around")
     first = page.inner_text("#reading-first-token")
-    rate = page.inner_text("#generation-rate")
+    rate = _plain_rows(page, "#reading-measures").get("output_rate", [""])[0]
     r.check(
         ended["payload"]["status"] == "completed"
         and first.startswith("Premier token après")
-        and rate.startswith("Débit de sortie"),
+        and rate.endswith("tokens/s"),
         "temps jusqu'au premier token puis débit affichés",
         f"{first} · {rate}",
     )
@@ -17806,6 +18820,7 @@ def _llm_screen(r: Run) -> None:
         answer[:80],
     )
     _generation_extras(r, ended["payload"], "longuement", "llama-server")
+    _lab_looks(r, "#reading-measures", "lecture")
     _lab_tab(page, "inside")
     _lab_questions_and_window(r)
     light = _contrast_sweep(r, ["main"])
@@ -17830,6 +18845,8 @@ def _llm_screen(r: Run) -> None:
         f"{bubbles} → {page.locator('#chat .bubble').count()}",
     )
 
+    _lab_u10_languages(r)
+
     # (7) Back to the fake cloud A: no memory on this workstation.
     _pick_model(r, A_LABEL)
     _goto_lab(r)
@@ -17845,6 +18862,102 @@ def _llm_screen(r: Run) -> None:
 
 
 _LAB_SAMPLING = {"temperature": 0.2, "top_k": 5, "top_p": 0.9, "min_p": 0.05}
+
+
+# The words of a block drawn on two lines or more: cut in the middle.
+_CUT_WORDS_JS = """host => {
+  const cut = [];
+  const walk = document.createTreeWalker(document.querySelector(host), NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) {
+    for (const m of walk.currentNode.data.matchAll(/[\\p{L}\\p{N}]+/gu)) {
+      const range = document.createRange();
+      range.setStart(walk.currentNode, m.index);
+      range.setEnd(walk.currentNode, m.index + m[0].length);
+      if (new Set([...range.getClientRects()].map(x => Math.round(x.top))).size > 1) cut.push(m[0]);
+    }
+  }
+  return cut;
+}"""
+
+
+def _lab_words_whole(r: Run, lang: str, host: str) -> None:
+    """U10: at 390 px in projection, no word of the table under `host` is cut."""
+    page = r.page
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.evaluate("document.documentElement.classList.add('projection')")
+    time.sleep(0.3)
+    cut = page.evaluate(_CUT_WORDS_JS, host)
+    past = _table_cut(page, host)
+    page.evaluate("document.documentElement.classList.remove('projection')")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    said = f"{lang}, 390 px, projection : {host}, aucun mot coupé"
+    r.check(not cut and past == 0, said, f"{cut} · {past} px")
+
+
+def _lab_vectors_whole(r: Run, lang: str) -> None:
+    """U8: the vector's table (TRANSFORMATION, steps 2 and 3) shows its six numbers whole in
+    projection, at 1600 and 1366 px."""
+    page = r.page
+    _lab_tab(page, "inside")
+    page.wait_for_selector("#transfo-stage:not([hidden])")
+    page.evaluate("document.documentElement.classList.add('projection')")
+    seen = []
+    for width, height in ((1600, 900), (1366, 768)):
+        page.set_viewport_size({"width": width, "height": height})
+        for number in (2, 3):
+            page.locator("#transfo-walk button").nth(number - 1).click()
+            sheet = page.locator("#transfo-view .llm-transfo-sheet").first
+            expect(sheet).to_be_visible()
+            seen.append(sheet.evaluate("n => n.scrollWidth - n.clientWidth"))
+    page.evaluate("document.documentElement.classList.remove('projection')")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    said = f"{lang}, projection : le tableau du vecteur entier (pas 2 et 3, 1600 et 1366 px)"
+    r.check(max(seen) <= 0, said, str(seen))
+
+
+def _lab_u10_languages(r: Run) -> None:
+    """U10 in `en` and `de`: the brace, the reading's table and the common table of part C, in
+    the language, whole at 390 px and in projection. Always ends in French."""
+    page = r.page
+    expected = {
+        "en": ("Measured together: 1.2 s", "Read speed", ["Without thinking", "With thinking"]),
+        "de": (
+            "Zusammen gemessen: 1,2 s",
+            "Lesegeschwindigkeit",
+            ["Ohne Nachdenken", "Mit Nachdenken"],
+        ),
+    }
+    try:
+        for lang, (brace, speed, heads) in expected.items():
+            r.goto_app()  # `_switch_language` waits on the workshop's page, not on /llm
+            _switch_language(r, lang)
+            page.route("**/api/llm_lab", _file_load)
+            try:
+                page.goto(f"{r.stack.app_url}/llm")
+                expect(page.locator("body[data-lab-ready]")).to_be_attached(timeout=10_000)
+                _lab_tab(page, "around")
+                said = _plain(page.inner_text("#loading-blocks .load-brace"))
+                r.check(said == brace, f"{lang} : l'accolade du chargement", said)
+                _lab_looks(r, "#sec-loading", f"chargement-{lang}")
+            finally:
+                page.unroute("**/api/llm_lab")
+            page.click("#generate-button")
+            expect(page.locator("#reading-measures")).to_be_visible(timeout=30_000)
+            table = page.inner_text("#reading-measures")
+            r.check(speed in table, f"{lang} : le tableau de la lecture", table[:120])
+            _lab_looks(r, "#reading-measures", f"lecture-{lang}")
+            page.click("#twice-button")
+            expect(page.locator("#twice-footprint")).to_be_visible(timeout=30_000)
+            rows = _plain_rows(page, "#twice-footprint")
+            said = f"{lang} : le tableau commun du raisonnement"
+            r.check(rows.get("head") == heads, said, str(rows))
+            _lab_looks(r, "#twice-footprint", f"raisonnement-{lang}")
+            _lab_words_whole(r, lang, "#twice-footprint")
+            _lab_words_whole(r, lang, "#reading-measures")
+            _lab_vectors_whole(r, lang)
+    finally:
+        r.goto_app()
+        _switch_language(r, "fr")
 
 
 def _candidates_unavailable(r: Run, name: str, where: str) -> None:
@@ -17933,7 +19046,7 @@ def _example_draw(r: Run, where: str) -> None:
         f"{where} : un réglage bougé efface la puce d'exemple et ses marques, l'historique reste",
         page.inner_text("#llm-step-history"),
     )
-    # « Revenir aux valeurs du harnais » moves every setting: the chip and its marks go too.
+    # « Réinitialiser les réglages » moves every setting: the chip and its marks go too.
     page.click("#llm-step-button")
     expect(page.locator("#llm-step-drawn .llm-output-chip.is-example")).to_have_count(
         1, timeout=5000
@@ -17944,7 +19057,7 @@ def _example_draw(r: Run, where: str) -> None:
     expect(page.locator("#distribution-bars .dist-row.is-chosen")).to_have_count(0, timeout=5000)
     r.check(
         page.locator("#logits-bars .dist-row.is-chosen").count() == 0,
-        f"{where} : « Revenir aux valeurs du harnais » efface la puce d'exemple et ses marques",
+        f"{where} : « Réinitialiser les réglages » efface la puce d'exemple et ses marques",
     )
     _set_lab_sampling(r)
 
@@ -18011,6 +19124,186 @@ def _lanes_started(r: Run, seq: int) -> list[dict[str, Any]]:
         for e in r.ev.since(seq, "llm_generation_started")
         if e["payload"]["request_id"].endswith((".a", ".b"))
     ]
+
+
+def _table_rows(page: Page, host: str) -> dict[str, list[str]]:
+    """U9: the « coût et empreinte » table under `host`: each row's kind (and `head`), its cells'
+    texts; {} while the host shows none."""
+    return page.locator(host).evaluate(
+        """host => host.hidden ? {} : Object.fromEntries(
+             [...host.querySelectorAll('.footprint-table tr')].map(tr => [
+               tr.dataset.kind ?? 'head', [...tr.children].slice(1).map(c => c.textContent)]))"""
+    )
+
+
+def _table_cut(page: Page, host: str) -> float:
+    """U9: by how many px the table under `host` runs past it or past the screen (the page's
+    own overflow does not see a clipped one); 0 when whole."""
+    return page.locator(host).evaluate(
+        """host => Math.max(0, ...[...host.querySelectorAll('.footprint-table')].map(table =>
+             Math.ceil(table.getBoundingClientRect().right
+               - Math.min(host.getBoundingClientRect().right, innerWidth) - 1)))"""
+    )
+
+
+_FOOTPRINT_KINDS = ["duration", "cost", "energy", "carbon", "water"]
+_FREE_LOCAL = "0 $ d'API"  # U9: a local model's cost
+
+
+def _lab_sofar(r: Run) -> None:
+    """U9, the OUTPUT on the witness: « Tirer » shows the text it extends with the drawn token
+    said « dernier », its table under it; a long text scrolls in its box, the button stays."""
+    page = r.page
+    step = page.locator("#llm-step-button")
+    expect(step).to_be_enabled(timeout=15_000)
+    seq = r.ev.mark()
+    step.click()
+    r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"].endswith(".step"), 30)
+    last = page.locator("#llm-step-text .llm-sofar-token.is-last")
+    expect(last).to_have_count(1, timeout=10_000)
+    drawn = page.locator("#llm-step-drawn .llm-output-chip").inner_text()
+    start = page.locator("#llm-step-text .llm-sofar-start").text_content().replace("\u200b", "")
+    border = last.evaluate("n => parseFloat(getComputedStyle(n).borderTopWidth)")
+    r.check(
+        start == _FRANCE.replace(" ", "␣")
+        and last.text_content().replace("\u200b", "") == drawn
+        and page.inner_text("#llm-step-text .llm-sofar-mark").lower() == "dernier"
+        and border >= 1,
+        "Sortie : le texte de départ (blancs dessinés) puis le token tiré, encadré, « dernier »",
+        f"{start!r} · {drawn!r} · cadre {border}",
+    )
+    rows = _table_rows(page, "#step-footprint")
+    r.check(
+        list(rows) == _FOOTPRINT_KINDS
+        and rows["cost"] == [_FREE_LOCAL]
+        and "0" != rows["energy"][0].strip(),
+        "Sortie : le tirage a son tableau, « 0 $ d'API », rien de mesuré n'est écrit 0",
+        str(rows),
+    )
+    # The browser's own accessibility tree: laid out in a row, it is still a table read aloud.
+    cdp = page.context.new_cdp_session(page)
+    nodes = cdp.send("Accessibility.getFullAXTree")["nodes"]
+    cdp.detach()
+    said = [
+        (n["role"]["value"], n.get("name", {}).get("value", ""))
+        for n in nodes
+        if not n["ignored"] and n.get("role", {}).get("value") in ("table", "rowheader")
+    ]
+    r.check(
+        ("table", "Coût et empreinte") in said
+        and sum(role == "rowheader" for role, _ in said) >= len(_FOOTPRINT_KINDS),
+        "Sortie : au lecteur d'écran, le tableau reste un tableau, ses lignes nommées",
+        str(said),
+    )
+    page.fill("#llm-prompt", "une ligne de texte assez longue\n" * 40)
+    box = page.locator("#llm-step-text")
+    size = box.evaluate(
+        "n => [n.scrollHeight, n.clientHeight, n.scrollTop + n.clientHeight >= n.scrollHeight - 2]"
+    )
+    step.scroll_into_view_if_needed()
+    place, field = step.bounding_box(), box.bounding_box()
+    height = page.viewport_size["height"]
+    r.check(
+        size[0] > size[1]
+        and size[2]
+        and field["height"] <= height / 3
+        and 0 <= place["y"] <= height - place["height"]
+        and "↵" in box.text_content()
+        and _table_rows(page, "#step-footprint") == {},
+        "Sortie : un long texte défile dans sa boîte, « Tirer » reste à l'écran, retours à la ligne"
+        " dessinés, plus de tableau pour un autre texte",
+        f"{size} · boîte {field['height']:.0f} px · bouton à {place['y']:.0f} px",
+    )
+    page.fill("#llm-prompt", _FRANCE)
+
+
+def _lab_twice_and_reset(r: Run) -> None:
+    """U9: « Deux fois à température 0 » puts both sliders at 0 on screen, B with A's other
+    settings, and sends what is shown; « Réinitialiser les réglages » gives the start back."""
+    page = r.page
+    twice, reset = page.locator("#twice-zero-button"), page.locator("#compare-reset")
+    page.click("#sampling-view-full")
+    page.locator("#lane-a-top_k").fill("5")
+    page.locator("#lane-a-top_k").dispatch_event("change")
+    page.locator("#compare-top_k").fill("33")
+    page.locator("#compare-top_k").dispatch_event("change")
+    expect(twice).to_be_enabled(timeout=10_000)
+    seq = r.ev.mark()
+    twice.click()
+    r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"].endswith(".b"), 30)
+    expect(twice).to_be_enabled(timeout=10_000)
+    names = ("temperature", "top_k", "top_p", "min_p")
+    shown = [
+        [float(page.input_value(f"#{prefix}-{name}")) for name in names]
+        for prefix in ("lane-a", "compare")
+    ]
+    sent = [[e["payload"]["sampling"][name] for name in names] for e in _lanes_started(r, seq)]
+    r.check(
+        shown[0] == shown[1] == sent[0] == sent[1]
+        and shown[0][:2] == [0, 5]
+        and float(page.input_value("#sampling-temperature")) == 0,
+        "« Deux fois à température 0 » : curseurs de A et B à 0 à l'écran, B reprend les autres"
+        " réglages de A, ce qui part est ce qui est affiché",
+        f"affiché {shown} · envoyé {sent}",
+    )
+    # The text cut, its candidates kept; then a click refused: the settings come back, and
+    # nothing is asked of the session's candidates while the request is on its way.
+    seq = r.ev.mark()
+    page.click("#tokenize-button")
+    r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"].endswith(".step"), 30)
+    expect(twice).to_be_enabled(timeout=10_000)
+    page.locator("#lane-a-temperature").fill("0.9")
+    page.locator("#lane-a-temperature").dispatch_event("change")
+    page.locator("#compare-temperature").fill("1.2")
+    page.locator("#compare-temperature").dispatch_event("change")
+    page.wait_for_timeout(400)  # the bars of these moves asked for
+
+    def refuse(route) -> None:  # noqa: ANN001
+        time.sleep(0.4)
+        route.fulfill(status=409, json={"detail": "Refus (e2e)."})
+
+    page.route("**/api/intentions/llm_compare", refuse)
+    try:
+        page.evaluate("performance.clearResourceTimings()")
+        twice.click()
+        expect(page.locator("#compare-status")).to_have_text("Refus (e2e).", timeout=5000)
+    finally:
+        page.unroute_all(behavior="wait")
+    page.wait_for_timeout(400)
+    asked = page.evaluate(
+        """() => { const all = performance.getEntriesByType('resource');
+          const sent = all.find(e => e.name.endsWith('/llm_compare'));
+          const bars = all.filter(e => e.name.endsWith('/llm_lab/distribution'));
+          return [bars.filter(e => e.startTime < sent.responseEnd).length, bars.length]; }"""
+    )
+    back = [float(page.input_value(f"#{x}-temperature")) for x in ("sampling", "lane-a", "compare")]
+    r.check(
+        back == [0.9, 0.9, 1.2]
+        and asked[0] == 0
+        and asked[1] >= 1
+        and _table_rows(page, "#compare-footprint").get("head") == ["Réglage A", "Réglage B"],
+        "« Deux fois à température 0 » refusé : les réglages d'avant reviennent, les barres"
+        " attendent la réponse, les textes encore affichés gardent leur tableau",
+        f"{back} · {asked}",
+    )
+    for button in ("#compare-reset", "#sampling-reset"):
+        page.locator("#lane-a-temperature").fill("1.1")
+        page.locator("#lane-a-temperature").dispatch_event("change")
+        page.locator("#compare-temperature").fill("0.4")
+        page.locator("#compare-temperature").dispatch_event("change")
+        page.locator(button).click()
+        back = [
+            float(page.input_value(f"#{prefix}-{name}"))
+            for prefix in ("sampling", "lane-a", "compare")
+            for name in ("temperature", "top_k")
+        ]
+        r.check(
+            back == [0.2, 20, 0.2, 20, 1.5, 20]
+            and reset.inner_text() == "Réinitialiser les réglages",
+            f"« Réinitialiser les réglages » ({button}) : A à 0,2, B à 1,5, top-k du harnais",
+            str(back),
+        )
+    page.click("#sampling-view-essential")
 
 
 def _lab_generation(r: Run) -> None:
@@ -18100,6 +19393,7 @@ def _lab_generation(r: Run) -> None:
             "A et B aux mêmes réglages : dit ; A et l'étape 3 bougent ensemble",
             page.input_value("#lane-a-temperature"),
         )
+        _lab_sofar(r)
         expect(button).to_be_enabled(timeout=10_000)
         seq = r.ev.mark()
         button.click()
@@ -18120,6 +19414,14 @@ def _lab_generation(r: Run) -> None:
             "« Générer » : le texte de l'Entrée continué par A puis B, chacun sous ses réglages,"
             " côte à côte",
             f"{_lane_text(page, 'a')!r} · {_lane_text(page, 'b')!r} · {boxes}",
+        )
+        rows = _table_rows(page, "#compare-footprint")
+        r.check(
+            rows.get("head") == ["Réglage A", "Réglage B"]
+            and list(rows)[1:] == _FOOTPRINT_KINDS
+            and rows["cost"] == [_FREE_LOCAL] * 2,
+            "« Générer » : le tableau coût et empreinte sous les deux textes, A et B",
+            str(rows),
         )
         r.shot("64-llm-nu-comparaison", full_page=True)
         token = page.locator("#compare-b .lane-token").nth(1)
@@ -18215,6 +19517,19 @@ def _lab_generation(r: Run) -> None:
         refused = r.api("POST", "/api/intentions/send", {"message": "Pendant la comparaison"})
         expect(page.locator("#generate-button")).to_be_disabled(timeout=5000)
         r.ev.wait("llm_token", seq, lambda p: p["request_id"] == f"{rid}.b", 30)
+        during = []
+        for theme in ("light", "dark"):
+            _pick_theme(page, theme)
+            during += _lab_overflow_390(page)
+            r.shot(f"u9-pendant-390-{theme}")
+            _lab_leave_390(page)
+        _pick_theme(page, "system")
+        r.check(
+            not during and _table_rows(page, "#compare-footprint") == {},
+            "pendant une génération, à 390 px et en projection, clair et sombre : aucun"
+            " débordement, pas encore de tableau",
+            str(during),
+        )
         page.locator("#stop-button").click()
         r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"] == f"{rid}.b", 30)
         expect(button).to_be_enabled(timeout=10_000)
@@ -18231,6 +19546,12 @@ def _lab_generation(r: Run) -> None:
             "« Arrêter » pendant B : les deux colonnes gardent leur texte, A coupé à 40 tokens",
             f"{ended} · {statuses}",
         )
+        rows = _table_rows(page, "#compare-footprint")
+        r.check(
+            rows.get("head") == ["Réglage A"],
+            "B arrêté : le tableau ne porte que A, arrivé à son terme",
+            str(rows),
+        )
         # « Arrêter » during A: B is never started.
         seq = r.ev.mark()
         button.click()
@@ -18245,6 +19566,10 @@ def _lab_generation(r: Run) -> None:
             and page.inner_text("#compare-b .compare-lane-status") == "Génération arrêtée.",
             "« Arrêter » pendant A : B n'est pas lancée",
             page.inner_text("#compare-b .compare-lane-status"),
+        )
+        r.check(
+            _table_rows(page, "#compare-footprint") == {},
+            "« Arrêter » pendant A : aucun tableau",
         )
 
         # K4: « Deux fois à température 0 ».
@@ -18272,10 +19597,18 @@ def _lab_generation(r: Run) -> None:
             f"{verdict[:80]!r} · {shown[:80]!r} · sous les voies : {below}",
         )
 
+        _lab_twice_and_reset(r)
+        cut = _lab_overflow_390(page) + [_table_cut(page, "#compare-footprint")]  # projection
+        _lab_leave_390(page)
+        r.check(
+            cut == [0] and _table_rows(page, "#compare-footprint") != {},
+            "à 390 px en projection, le tableau de A et B reste entier",
+            str(cut),
+        )
         problems = []
         for theme in ("light", "dark"):
             _pick_theme(page, theme)
-            problems += _contrast_sweep(r, ["#sec-generation"])
+            problems += _contrast_sweep(r, ["#sec-generation", "#part-token"])
         _pick_theme(page, "system")
         problems += _lab_overflow_390(page)
         widths = page.locator("#sampling-controls input[type=range]:visible").evaluate_all(
@@ -18358,22 +19691,33 @@ def _generation_extras(r: Run, payload: dict[str, Any], sent: str, label: str) -
         f"{label} : prompt envoyé et légende des couleurs en partie B",
         f"{rendered[:80]!r} · {legend[:80]!r}",
     )
-    impact = page.locator("#generation-impact")
-    text = impact.inner_text() if impact.is_visible() else ""
+    measures = page.locator("#reading-measures")
+    rows = _plain_rows(page, "#reading-measures")
+    cells = {kind: values[0] for kind, values in rows.items()}
+    text = measures.inner_text() if measures.is_visible() else ""
+    local = payload.get("hosting") == "local"
     priced = payload.get("cost_in_usd") is not None
     # Story 17.2: a cloud entry with no `pricing` (the fake cloud A, Gemma) says « 0 $, offre
     # gratuite » instead of nothing.
     free = bool(payload.get("unpriced"))
     energy = payload.get("energy_wh_min") is not None
     carbon = payload.get("gco2e_min") is not None
+    # U5: no measure is said, with its reason, instead of nothing.
+    said = bool(payload.get("impact_note_text"))
+    money = cells.get("cost", "")
     r.check(
-        impact.is_visible() == (priced or free or energy)
-        and ("Coût" in text) == (priced or free)
-        and ("offre gratuite" in text) == free
-        and ("Wh" in text) == energy
-        and ("g CO₂e" in text) == carbon,
-        f"{label} : coût et empreinte à côté du débit, tels que l'événement les porte",
-        f"{text!r} · coût {priced} · gratuit {free} · énergie {energy} · CO₂e {carbon}",
+        measures.is_visible()
+        and list(cells)[:4] == ["read_rate", "output_rate", "duration", "cost"]
+        and measures.locator("tbody th .ico").count() == len(cells)
+        and ("offre gratuite" in money) == free
+        and (money == "0 $ d'API") == (local and not priced)
+        and (not priced or "$" in money)
+        and ("Wh" in cells["energy"]) == energy
+        and (cells["energy"] == "non mesuré") == (not energy)
+        and ("g CO₂e" in cells["carbon"]) == carbon
+        and (not said or energy or _plain(payload["impact_note_text"]) in _plain(text)),
+        f"{label} : débit, coût et empreinte dans le tableau, tels que l'événement les porte",
+        f"{cells} · coût {priced} · gratuit {free} · énergie {energy} · CO₂e {carbon}",
     )
 
 
@@ -19068,7 +20412,7 @@ class _LoopLab(_LiveLab):
 def s_llm_loop(r: Run) -> None:
     """Lot 6 of 2026-10-04: /llm's first three stages, without an engine in process
     (`_LoopLab`): the INPUT step by step (text, tokens, ids, in aligned columns), the
-    TRANSFORMATION's six steps on its recorded measures (S9, S10), the OUTPUT (a
+    TRANSFORMATION's steps on its recorded measures (S9, S10), the OUTPUT (a
     setting's help, a simulated step drawn, the chances following a setting, « Ajouter à la
     suite » then « Retirer le dernier »); each stage within the screen at 1600 × 1000 and
     1366 × 768; no JavaScript error. On the fake cloud A, whose `/api/llm_lab` is rewritten;
@@ -19844,8 +21188,8 @@ def _transfo_heights(r: Run) -> list[int]:
 
 
 def _llm_loop_transfo(r: Run) -> None:
-    """S9: the TRANSFORMATION's first five steps on its recorded measures (the film:
-    `llm_transfo_film`), the look of the six. Every figure expected is
+    """S9: the TRANSFORMATION's steps and its experiment on its recorded measures (the film:
+    `llm_transfo_film`), the look of the six views. Every figure expected is
     read in `content/llm_transformation.json`, never written here."""
     page = r.page
     measures = json.loads((REPO / "content" / "llm_transformation.json").read_text("utf-8"))
@@ -19861,7 +21205,35 @@ def _llm_loop_transfo(r: Run) -> None:
     page.fill("#llm-prompt", typed)
     r.check(said and quiet, "TRANSFORMATION : une ligne dit que le texte de l'INPUT est différent")
 
-    # S11: « Essayer avec mon texte » in steps 4 and 6 only.
+    # U8: the experiment bears no number, the film follows the fourth step; the arrows.
+    walk = [_plain(x) for x in page.locator("#transfo-walk button").all_inner_texts()]
+    drawn = "bs => bs.map(b => [...b.childNodes].map(n => n.nodeType === 3 ? 'texte'"
+    drawn += " : n.querySelector('use').getAttribute('href').split('#')[1]))"
+    _transfo_step(page, 4)
+    arrows = page.locator("#transfo-prev, #transfo-next").evaluate_all(drawn)
+    onward = _plain(page.inner_text("#transfo-next"))
+    _transfo_step(page, 6)
+    restart = page.locator("#transfo-next").evaluate_all(drawn)
+    layers = measures["model"]["layers"]
+    r.check(
+        walk
+        == [
+            "1. Des vecteurs",
+            "2. L'attention",
+            "3. Calculer",
+            f"4. Répétition ({layers} couches)",
+            "Expérience : cacher un mot",
+            "5. Le film",
+        ]
+        and arrows == [["i-arrow-left", "texte"], ["texte", "i-arrow-right"]]
+        and onward == "Suivant : cacher un mot"
+        and restart == [["texte"]],
+        "les pas numérotés de 1 à 5, l'expérience sans numéro ; une flèche à « Précédent » et à"
+        " « Suivant »",
+        f"{walk} {arrows} {onward} {restart}",
+    )
+
+    # S11: « Essayer avec mon texte » in « Répétition » and « Le film » only.
     offered = []
     for number in range(1, 7):
         _transfo_step(page, number)
@@ -19869,11 +21241,11 @@ def _llm_loop_transfo(r: Run) -> None:
     _transfo_step(page, 1)
     r.check(
         offered == [False, False, False, True, False, True],
-        "« Essayer avec mon texte » : dans « 28 fois » et « Le film » seulement",
+        "« Essayer avec mon texte » : dans « Répétition » et « Le film » seulement",
         str(offered),
     )
 
-    # 1. The sheets: the words by likeness, no line of numbers.
+    # 1. The vectors: the words by likeness, no line of numbers.
     near = rows("#transfo-view")
     r.check(
         [word for word, _ in near[:2]] == ["France", "London (Londres)"]
@@ -19887,7 +21259,7 @@ def _llm_loop_transfo(r: Run) -> None:
     first = rows("#transfo-view")[0]
     r.check(first[0] == "Tuesday (mardi)", "pas 1, « Monday » : Tuesday en tête", str(first))
 
-    # 2. Look: the thickest arc from the country, the reading before and after.
+    # 2. Attention: the thickest arc from the country, the reading before and after.
     page.click("#transfo-next")
     focused = page.evaluate("document.activeElement.id")
     arcs = page.locator("#transfo-phrase path").evaluate_all(
@@ -19938,7 +21310,7 @@ def _llm_loop_transfo(r: Run) -> None:
         str(wrong[:3]),
     )
 
-    # 5. The country hidden: a bar per layer, the decisive one the lowest.
+    # The experiment, the country hidden: a bar per layer, the decisive one the lowest.
     page.click("#transfo-next")
     bars = page.locator("#transfo-view .llm-transfo-cols li").evaluate_all(
         "ls => ls.map(l => [l.querySelector('i').getBoundingClientRect().height,"
@@ -19952,8 +21324,10 @@ def _llm_loop_transfo(r: Run) -> None:
         and [i for i, bar in enumerate(bars) if bar[1]] == [26]
         and _plain(bars[26][2]) == f"Caché à la couche 27 : {percent(hidden)}"
         and page.locator("#transfo-phrase s").all_inner_texts() == ["France"]
-        and _plain(page.inner_text("#transfo-next")) == "Suivant : Le film",
-        "pas 5 : 28 barres, la couche décisive la plus basse, le pays barré",
+        and _plain(page.inner_text("#transfo-next")) == "Suivant : Le film"
+        and "Le modèle ne fait pas cela quand il répond"
+        in _plain(page.inner_text("#transfo-step-text")),
+        "expérience : 28 barres, la couche décisive la plus basse, le pays barré",
         str(bars[24:]),
     )
     page.locator("#transfo-view button", has_text="ville").click()
@@ -19961,7 +21335,7 @@ def _llm_loop_transfo(r: Run) -> None:
         page.locator("#transfo-phrase s").all_inner_texts() == ["ville"]
         and page.locator("#transfo-view .is-low").count() == 0
         and "aucune couche n'est décisive" in _plain(page.inner_text("#transfo-view")),
-        "pas 5, « ville » caché : aucune barre basse",
+        "expérience, « ville » caché : aucune barre basse",
     )
     r.shot_element("71-llm-boucle-transformation", "#stage-transfo")
 
@@ -20043,14 +21417,70 @@ _FILM_STATE_JS = """() => {
     arcs: document.querySelectorAll('#transfo-phrase path').length,
     done: document.querySelectorAll('.llm-transfo-track .is-done').length,
     playing: at('#transfo-phrase').classList.contains('is-playing'),
+    slowed: getComputedStyle(at('#transfo-slow')).visibility === 'visible'
+      && at('#transfo-slow').getClientRects().length > 0,
   };
 }"""
 
 
+def _transfo_examples(r: Run) -> None:
+    """U14: the two examples (the last word alone, the same words in another order), in the three
+    languages, both themes, at 1366 × 768, 1600 × 900 and 390 px, projection included."""
+    page = r.page
+    problems = []
+    stage_height = "document.getElementById('stage-transfo').offsetHeight"
+    for lang in ("fr", "en", "de"):
+        page.set_viewport_size({"width": 1366, "height": 768})
+        r.goto_app()
+        _switch_language(r, lang)
+        page.goto(f"{r.stack.app_url}/llm")
+        page.wait_for_selector("#transfo-stage:not([hidden])")
+        page.locator("#transfo-countries button").nth(2).click()  # the longest sentence
+        for width, height in ((1600, 900), (1366, 768), (390, 844)):
+            page.set_viewport_size({"width": width, "height": height})
+            for projection in (False, True) if width == 390 else (False,):
+                page.evaluate(
+                    "p => document.documentElement.classList.toggle('projection', p)", projection
+                )
+                problems += _u14_examples(r, lang)
+                for number in (1, 2):
+                    page.locator("#transfo-walk button").nth(number - 1).click()
+                    over = page.evaluate(
+                        "(() => { const s = document.getElementById('stage-transfo');"
+                        " return [s.scrollWidth - s.clientWidth,"
+                        " Math.round(s.getBoundingClientRect().right - innerWidth)]; })()"
+                    )
+                    tall = page.evaluate(stage_height)
+                    if max(over) > 0:
+                        problems.append(f"{lang} {width} {projection} pas {number} déborde {over}")
+                    if width > 390 and tall > height:
+                        problems.append(f"{lang} {width} pas {number} : {tall} px")
+                    if not projection:
+                        r.shot_element(f"u14-{lang}-{width}-pas{number}", "#stage-transfo")
+            page.evaluate("document.documentElement.classList.remove('projection')")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    r.goto_app()
+    _switch_language(r, "fr")
+    _film_open(r)
+    for theme in ("light", "dark"):
+        _pick_theme(page, theme)
+        for number in (1, 2):
+            page.locator("#transfo-walk button").nth(number - 1).click()
+            problems += [f"{theme} {number} {x}" for x in _contrast_sweep(r, ["#stage-transfo"])]
+            r.shot_element(f"u14-{theme}-pas{number}", "#stage-transfo")
+    _pick_theme(page, "system")
+    r.check(
+        not problems,
+        "les deux exemples des pas 1 et 2, en fr, en et de : affichés en entier, contrastes AA,"
+        " pas entiers à 1366 × 768 et 1600 × 900, rien ne déborde à 390 px (projection comprise)",
+        str(problems[:8]),
+    )
+
+
 def s_llm_transfo_film(r: Run) -> None:
-    """S10: step 6 of the TRANSFORMATION, the film, on the recorded measures, then on three
+    """S10: the last step of the TRANSFORMATION, the film, on the recorded measures, then on three
     layers without `key_layers` (a word outside the bars in front), then on the learner's text
-    (S11, « 28 fois » too); « Pour aller plus loin ».
+    (S11, « Répétition » too); « Ralenti » (U8); « Pour aller plus loin ».
     The film's timer is held by the scenario (`_FILM_TIMERS_JS`): nothing waits for real."""
     page = r.page
     page.set_viewport_size({"width": 1600, "height": 1000})
@@ -20063,11 +21493,13 @@ def s_llm_transfo_film(r: Run) -> None:
     try:
         _film_plays(r)
         _film_stops(r)
+        _film_slowed(r)  # U8
         _film_reduced_motion(r)
         _film_other_measures(r)
         _film_my_text(r)
         _film_larger_models(r)  # S24
         _film_looks(r, asked)
+        _transfo_examples(r)  # U14
     finally:
         page.remove_listener("pageerror", on_error)
         page.remove_listener("request", on_request)
@@ -20076,6 +21508,20 @@ def s_llm_transfo_film(r: Run) -> None:
         page.set_viewport_size({"width": 1600, "height": 1000})
         r.goto_app()
     r.check(not errors, "le film : aucune erreur JavaScript", str(errors)[:300])
+
+
+def _u14_examples(r: Run, lang: str) -> list[str]:
+    """U14: what is wrong with the two examples written by hand, in steps 1 and 2, in `lang`."""
+    page = r.page
+    steps = _content(lang, "llm_lab.yaml")["stages"]["transfo"]["steps"]
+    wrong = []
+    for number, step, key in ((1, "sheets", "alone_text"), (2, "look", "order_text")):
+        page.locator("#transfo-walk button").nth(number - 1).click()
+        shown = page.locator("#transfo-view .llm-transfo-example")
+        got = [" ".join(_plain(x).split()) for x in shown.all_inner_texts()]
+        if got != [" ".join(_plain(steps[step][key]).split())] or not shown.first.is_visible():
+            wrong.append(f"{lang} pas {number} : {got}")
+    return wrong
 
 
 def _film_open(r: Run) -> None:
@@ -20102,7 +21548,7 @@ def _film_plays(r: Run) -> None:
         and not start["waiting"]
         and start["lead"] == ["« de »"]
         and _plain(page.inner_text("#transfo-step-title")) == "Le film : 28 couches, 56 gestes",
-        "pas 6 : le film attend au départ, rien ne part seul",
+        "le film attend au départ, rien ne part seul",
         str(start),
     )
 
@@ -20117,14 +21563,18 @@ def _film_plays(r: Run) -> None:
         looks = now["position"] % 2 == 1 and now["position"] < 57
         if now["values"] != want or len(now["lead"]) != 1 or (now["arcs"] > 0) != looks:
             wrong.append((now, want))
-        if now["position"] < 57 and (now["status"] or now["play"] != "Pause"):
+        # U8: said on the two key layers only, once for their two gestures.
+        key = now["position"] in (49, 50, 53, 54)
+        if now["position"] < 57 and (bool(now["status"]) != key or now["play"] != "Pause"):
             wrong.append(now)
+        if now["slowed"] != key:
+            wrong.append(("ralenti", now))
         if now["done"] != min(now["position"], 56):
             wrong.append(("piste", now["position"], now["done"]))
     end = state()
     r.check(
         seen == list(range(1, 58)) and not wrong,
-        "le film passe par les 56 gestes, avec les mesures, sans annonce pendant la lecture",
+        "le film passe par les 56 gestes, avec les mesures, sans annonce hors des couches clés",
         str(wrong[:2]),
     )
     r.check(
@@ -20160,7 +21610,7 @@ def _film_plays(r: Run) -> None:
     r.check(
         (first["position"], first["play"], first["added"]) == (0, "Pause", "")
         and (paused["position"], paused["play"], paused["waiting"]) == (3, "Lancer le film", False)
-        and paused["status"].startswith("Couche 2 sur 28 : regarder")
+        and paused["status"].startswith("Couche 2 sur 28 : l'attention")
         and (stepped["position"], stepped["play"], stepped["waiting"])
         == (4, "Lancer le film", False)
         and stepped["status"].startswith("Couche 2 sur 28 : calculer")
@@ -20213,8 +21663,8 @@ def _film_plays(r: Run) -> None:
         and "Plus gros trait : « France », 38 % du reste." in key["text"]
         and key["lead"] == ["Paris"]
         and page.get_attribute("#transfo-film-position", "aria-valuetext").replace("\u00a0", " ")
-        == "Couche 27 sur 28 : regarder",
-        "le curseur au clavier mène partout ; la couche décisive cite le test",
+        == "Couche 27 sur 28 : l'attention",
+        "le curseur au clavier mène partout ; la couche décisive cite l'expérience",
         str(key),
     )
     r.shot_element("s10-film-couche-27", "#stage-transfo")
@@ -20268,6 +21718,162 @@ def _film_stops(r: Run) -> None:
         all(started) and not any(left.values()) and label == "Lancer le film",
         "la minuterie s'arrête avec le pas, le sous-onglet, la fenêtre cachée et la page",
         f"{started} {left} {label}",
+    )
+
+
+_FILM_SLOWED_JS = """() => {
+  const box = (e) => e.getBoundingClientRect();
+  const at = (selector) => document.querySelector(selector);
+  const slow = at('#transfo-slow');
+  const [mine, text, stage] = [slow, at('#transfo-now'), at('#stage-transfo')].map(box);
+  const meets = (other) => mine.left < other.right - 1 && other.left < mine.right - 1
+    && mine.top < other.bottom - 1 && other.top < mine.bottom - 1;
+  const parts = ['#transfo-phrase', '#transfo-translation', '#transfo-now', '#transfo-step-text'];
+  return {
+    shown: getComputedStyle(slow).visibility === 'visible' && mine.width > 0,
+    text: slow.textContent.replace(/[\\u00a0\\u202f]/g, ' '),
+    muted: slow.getAttribute('aria-hidden'),
+    hides: parts.filter((part) => meets(box(at(part)))),
+    out: mine.left < stage.left || mine.right > Math.min(stage.right, innerWidth),
+    beside: text.left >= mine.right - 1 && text.left - mine.right < 40,
+    above: text.top >= mine.bottom - 1 && text.top - mine.bottom < 40,
+    down: getComputedStyle(slow.querySelector('svg')).transform !== 'none',
+    outlined: getComputedStyle(at('#transfo-now')).outlineStyle === 'solid',
+    phrase: Math.round(box(at('#transfo-phrase')).top - stage.top),
+    moving: [slow, at('#transfo-now')].some((e) => e.getAnimations({ subtree: true }).length > 0),
+  };
+}"""
+
+
+def _film_slowed(r: Run) -> None:
+    """U8: « Ralenti : lisez ce qui se passe ici », over the drawing while the film is slowed:
+    it points to the text, covers nothing, moves nothing, and is said once per key layer."""
+    page = r.page
+    look = lambda: page.evaluate(_FILM_SLOWED_JS)  # noqa: E731
+    status = lambda: page.evaluate(_FILM_STATE_JS)["status"]  # noqa: E731
+    tick = lambda: page.evaluate("window.__film.tick()")  # noqa: E731
+
+    def play_from(position: int) -> None:
+        page.locator("#transfo-film-position").fill(str(position))
+        page.click("#transfo-film-play")
+
+    _film_open(r)
+    page.evaluate(
+        "() => { window.__said = []; new MutationObserver(() => {"
+        " const text = document.getElementById('transfo-status').textContent;"
+        " if (text) window.__said.push(text.replace(/[\\u00a0\\u202f]/g, ' ')); })"
+        ".observe(document.getElementById('transfo-status'), { childList: true }); }"
+    )
+    play_from(47)
+    page.evaluate("window.__said = []")
+    before = look()
+    tick()
+    tick()
+    on = look()
+    r.shot_element("u8-ralenti", "#stage-transfo")
+    for _ in range(7):
+        tick()
+    said = page.evaluate("window.__said")
+    after = look()
+    message = "Ralenti : lisez ce qui se passe ici"
+    r.check(
+        not before["shown"]
+        and on["shown"]
+        and not after["shown"]
+        and (on["text"], on["muted"]) == (message, "true")
+        and on["outlined"]
+        and not after["outlined"]
+        and before["phrase"] == on["phrase"] == after["phrase"],
+        "« Ralenti » : montré sur la couche clé, le texte désigné encadré, la phrase ne bouge pas",
+        f"{before} {on} {after}",
+    )
+    r.check(
+        len(said) == 2
+        and said[0].startswith(f"{message}. Couche 25 sur 28 : l'attention. ")
+        and said[1].startswith(f"{message}. Couche 27 sur 28 : l'attention. "),
+        "lecteur d'écran : dit une fois par couche clé, avec le texte désigné",
+        str(said),
+    )
+
+    # Paused on it: the film is not slowed any more; going on does not say it again.
+    page.locator("#transfo-film-position").fill("52")
+    page.click("#transfo-film-play")
+    tick()
+    page.click("#transfo-film-play")
+    paused, paused_said = look(), status()
+    page.click("#transfo-film-play")
+    going_on = (look()["shown"], status())
+    tick()
+    second = (look()["shown"], status())
+    r.check(
+        not paused["shown"]
+        and paused_said.startswith("Couche 27 sur 28 : l'attention. ")
+        and going_on == second == (True, ""),
+        "en pause, le message s'efface ; à la reprise il revient sans être redit",
+        f"{paused} {paused_said} {going_on} {second}",
+    )
+
+    # Started on a key layer reached by hand: said too, and again after a detour by hand.
+    page.click("#transfo-film-play")
+    by_hand = {}
+    for way, start, key, layer in (
+        ("curseur", 49, None, 25),
+        ("Suivant", 52, "#transfo-film-next", 27),
+        ("Précédent", 51, "#transfo-film-prev", 25),
+        ("détour", 51, "#transfo-film-prev", 25),
+    ):
+        page.locator("#transfo-film-position").fill(str(start))
+        if key:
+            page.click(key)
+        page.click("#transfo-film-play")
+        got = status()
+        by_hand[way] = got.startswith(f"{message}. Couche {layer} sur 28 : ") or got
+        page.click("#transfo-film-play")
+    r.check(
+        set(by_hand.values()) == {True},
+        "film lancé sur une couche clé atteinte à la main : « Ralenti » est dit aussi",
+        str(by_hand),
+    )
+
+    problems = []
+    for theme in ("light", "dark"):
+        _pick_theme(page, theme)
+        play_from(53)
+        problems += [f"{theme} {x}" for x in _contrast_sweep(r, ["#stage-transfo"])]
+        r.shot_element(f"u8-ralenti-{theme}", "#stage-transfo")
+    _pick_theme(page, "system")
+    page.emulate_media(reduced_motion="reduce")
+    for lang in ("fr", "en", "de"):
+        page.set_viewport_size({"width": 1366, "height": 768})
+        r.goto_app()
+        _switch_language(r, lang)
+        _film_open(r)
+        page.locator("#transfo-countries button").nth(2).click()  # the longest sentence
+        for width, height in ((1600, 900), (1366, 768), (920, 800), (840, 800), (390, 844)):
+            page.set_viewport_size({"width": width, "height": height})
+            for projection in ("true", "false"):
+                page.evaluate(
+                    f"document.documentElement.classList.toggle('projection', {projection})"
+                )
+                for position in (49, 53):
+                    play_from(position)
+                    page.wait_for_timeout(50)
+                    got = look()
+                    pointed = got["above"] and got["down"] if width <= 900 else got["beside"]
+                    if got["down"] != (width <= 900) or not pointed or not got["shown"]:
+                        problems.append(f"{lang} {width} {projection} {position} flèche {got}")
+                    if got["hides"] or got["out"] or got["moving"]:
+                        problems.append(f"{lang} {width} {projection} {position} {got}")
+            r.shot_element(f"u8-ralenti-{lang}-{width}", "#stage-transfo")
+    page.emulate_media(reduced_motion="no-preference")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    r.goto_app()
+    _switch_language(r, "fr")
+    r.check(
+        not problems,
+        "« Ralenti » : ne couvre rien, sa flèche va au texte, immobile en mouvement réduit,"
+        " contrastes AA, de 390 à 1600 px, projection comprise, en fr, en et de",
+        str(problems[:5]),
     )
 
 
@@ -20334,7 +21940,8 @@ def _film_other_measures(r: Run) -> None:
         and end["position"] == 7
         and end["lead"] == ["Tous les autres tokens, dont « habit » (35 %)"]
         and delays == [1200] + [480] * 6
-        and "Ralenti" not in page.inner_text("#transfo-view"),
+        and "Ralenti" not in page.inner_text("#transfo-view")
+        and page.locator("#transfo-slow").is_hidden(),
         "d'autres mesures (3 couches, sans couche clé) : longueur, barres et rythme les suivent",
         f"{title} {names} {delays} {end}",
     )
@@ -20384,7 +21991,7 @@ def _my_text_document(more: int = 0, **model: Any) -> dict[str, Any]:
 
 
 def _film_my_text(r: Run) -> None:
-    """S11: « Essayer avec mon texte » in « 28 fois » and « Le film ». The witness absent for
+    """S11: « Essayer avec mon texte » in « Répétition » and « Le film ». The witness absent for
     real first, then its routes simulated: the end of a reading is given to the page's module."""
     page = r.page
     plain = lambda selector: _plain(page.inner_text(selector))  # noqa: E731
@@ -20504,7 +22111,7 @@ def _film_my_text(r: Run) -> None:
         )
         r.shot_element("s11-film-mon-texte", "#stage-transfo")
 
-        # « 28 fois »: what the readings say, no span and no right answer.
+        # « Répétition »: what the readings say, no span and no right answer.
         step(4)
         facts, whole = plain("#transfo-mine-facts"), plain("#transfo-view")
         buttons = page.locator("#transfo-view .llm-transfo-layers button")
@@ -20520,7 +22127,7 @@ def _film_my_text(r: Run) -> None:
             and page.locator("#transfo-view .llm-transfo-phases").count() == 0
             and "bonne" not in whole
             and "ne disent pas ce que le modèle « pense »" in whole,
-            "« 28 fois » sur mon texte : des mesures, la note, ni tranche ni « bonne » réponse",
+            "« Répétition » sur mon texte : des mesures, la note, ni tranche ni « bonne » réponse",
             f"{facts} | {whole[:400]}",
         )
         r.shot_element("s11-couches-mon-texte", "#stage-transfo")
@@ -20860,12 +22467,12 @@ def _film_larger_models(r: Run) -> None:
             and blocked == "true"
             and title == "Le film : 40 couches, 80 gestes"
             and (track, slider, buttons) == (40, "81", 40)
-            and "4. 40 fois" in walk
+            and "4. Répétition (40 couches)" in walk
             and tag == "CALCULÉ SUR CE PC · GRANITE 4.0 1B (IBM, GGUF Q4_K_M)"
             and "(fichier 1b.gguf)" in source
             and "témoin" not in source
             and not re.search(r"\b(28|56|57)\b", layers),
-            "un modèle de 40 couches : « 40 fois », le film et l'étiquette le disent",
+            "un modèle de 40 couches : le nom du pas 4, le film et l'étiquette le disent",
             f"{sent} {running} {title} {track} {slider} {buttons} {walk} {tag} {source}",
         )
 
@@ -20957,7 +22564,7 @@ def _film_looks(r: Run, asked: list[str]) -> None:
     r.check(
         folded
         and all(year in said for year in ("2014", "2017", "2022"))
-        and not re.search("attention|transformer", outside, re.I)
+        and not re.search("transformer", outside, re.I)
         and links == [["_blank", "noopener noreferrer"]] * 6,
         "« Pour aller plus loin » replié ; ouvert, il cite 2014, 2017 et 2022, sources à l'appui",
         f"{folded} {links} {said[:300]}",
@@ -21282,7 +22889,8 @@ def _llm_loop_heights(r: Run) -> None:
         steps = _transfo_heights(r)
         r.check(
             all(h <= height for h in steps),
-            f"TRANSFORMATION : chacun des six pas tient dans l'écran à {width} × {height}",
+            "TRANSFORMATION : chacun des cinq pas et l'expérience tiennent dans l'écran à"
+            f" {width} × {height}",
             str(steps),
         )
         for _, selector in (("input", "#stage-input"), ("output", "#stage-output")):
@@ -22392,12 +24000,90 @@ def s_rag_lab_decision(r: Run) -> None:
     to a decision API: the scenario never runs a cloud option. Back to `/`."""
     page = r.page
     page.set_viewport_size({"width": 1600, "height": 1000})
-    _goto_rag_lab(r)
     try:
+        _rag_palette_kept(r)
+        _goto_rag_lab(r)
         _rag_lab_decision(r)
     finally:
         page.evaluate("localStorage.removeItem('harness_lab.ragLab')")
         r.goto_app()
+
+
+def _redrawn_by(r: Run, held: list[Any]) -> None:
+    """Waits for a held answer, lets it go, then waits for the redraw it causes: the sequence's
+    first line, marked before, is another one."""
+    page = r.page
+    for _ in range(300):
+        if held:
+            break
+        page.wait_for_timeout(100)  # Playwright's own wait: the routes are served meanwhile
+    assert held, "aucune réponse retenue : le redessin n'a pas été provoqué"
+    page.evaluate("document.querySelector('#rag-seq-build li').dataset.e2eBefore = '1'")
+    while held:
+        held.pop(0).continue_()
+    expect(page.locator("#rag-seq-build li").first).not_to_have_attribute(
+        "data-e2e-before", "1", timeout=15_000
+    )
+
+
+def _rag_palette_kept(r: Run) -> None:
+    """« Ajouter un composant » outlives a redraw the user did not ask for. The answer that
+    causes it is held, then let go at the worst moment: `/api/diagnostic` (the page's opening)
+    between the press and the release of « Ajouter »; `/api/rag_lab` (the window changed)
+    between the choice and the click, here by the keyboard."""
+    page = r.page
+    select = page.locator("#rag-palette-a select")
+    add = page.locator("#rag-palette-a .rag-palette-add")
+    held: list[Any] = []
+
+    page.route("**/api/diagnostic", lambda route: held.append(route))
+    try:
+        _goto_rag_lab(r)
+        _rag_mode(r, "compose")
+        select.select_option(label="Passage filter")
+        add.scroll_into_view_if_needed()
+        box = add.bounding_box()
+        page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        page.mouse.down()
+        _redrawn_by(r, held)
+        after = add.bounding_box()
+        page.mouse.up()
+        kinds = _chain_kinds(r)
+        r.check(
+            "passage_filter" in kinds,
+            "« Ajouter » relâché après le redessin de l'ouverture : l'étape choisie est ajoutée",
+            f"{kinds} · {box} · {after}",
+        )
+    finally:
+        page.unroute_all(behavior="wait")
+
+    page.locator("#rag-reset-chain").click()
+    window = r.state()["context_window_state"]["configured"]
+    page.route("**/api/rag_lab", lambda route: held.append(route))
+    try:
+        select.select_option(label="Passage filter")
+        add.focus()
+        r.api(
+            "POST", "/api/intentions/context_window", {"window": 8192 if window != 8192 else 4096}
+        )
+        _redrawn_by(r, held)
+        kept = page.evaluate(
+            "() => [document.querySelector('#rag-palette-a select').value,"
+            " document.activeElement.classList.contains('rag-palette-add')]"
+        )
+        page.keyboard.press("Enter")
+        kinds = _chain_kinds(r)
+        r.check(
+            kept == ["passage_filter", True] and "passage_filter" in kinds,
+            "catalogue relu entre le choix et le clic : étape choisie et focus gardés, Entrée "
+            "ajoute l'étape à la chaîne",
+            f"{kept} · {kinds}",
+        )
+    finally:
+        page.unroute_all(behavior="wait")
+        r.poll(lambda: r.state()["session_state"]["state"] == "idle", 30)
+        r.api("POST", "/api/intentions/context_window", {"window": window})
+        r.poll(lambda: r.state()["session_state"]["state"] == "idle", 30)
 
 
 def _decision_focus(r: Run, step: str) -> list[dict[str, Any]]:
@@ -26213,6 +27899,10 @@ BAR_FAKE_SPEND = {
     "gco2e_min": 0.0,
     "gco2e_max": 0.0,
     "impact_calls": 0,
+    "footprint": {
+        "network": {"calls": 2, "measured": 0, "duration_ms": 4200},
+        "local": {"calls": 0, "measured": 0},
+    },
     "cache_saved_usd": 0.029,
     "compression_saved_usd": 0.0,
     "kv_time_saved_s": 0.0,
@@ -26271,6 +27961,210 @@ def s_bar_panels(r: Run) -> None:
     _goto_mcp(r)
     _bar_open_close(r, "bar-log-toggle", "bar-log-panel", "Journal (MCP)")
     r.goto_app()
+
+
+# U5: a session of cloud and local calls, one local call left out for want of CodeCarbon.
+BAR_MIXED_FOOTPRINT = BAR_FAKE_SPEND | {
+    "total_in_usd": 0.008,
+    "total_out_usd": 0.012,
+    "total_usd": 0.02,
+    "impact_calls": 3,
+    "footprint": {
+        "network": {
+            "calls": 2, "measured": 2, "water_measured": 2, "duration_ms": 4200,
+            "energy_wh_min": 0.35, "energy_wh_max": 1.2, "gco2e_min": 0.1, "gco2e_max": 0.25,
+            "water_l_min": 0.0014, "water_l_max": 0.0051, "unmeasured_text": None,
+        },
+        "local": {
+            "calls": 2, "measured": 1, "water_measured": 0, "duration_ms": 9300,
+            "energy_wh_min": 0.6, "energy_wh_max": 0.6, "gco2e_min": 0.025, "gco2e_max": 0.025,
+            "water_l_min": None, "water_l_max": None, "unmeasured_install": "greenops",
+            "unmeasured_text": "Empreinte locale indisponible : CodeCarbon n'est pas installé sur "
+            "ce poste.",
+        },
+    },
+}  # fmt: skip
+# U5: local calls alone, none measured.
+BAR_UNMEASURED = BAR_FAKE_SPEND | {
+    "total_in_usd": 0.0, "total_out_usd": 0.0, "total_usd": 0.0, "total_eur": 0.0, "calls": 0,
+    "cache_saved_usd": 0.0, "saved_calls": 0,
+    "footprint": {
+        "network": {"calls": 0, "measured": 0},
+        "local": BAR_MIXED_FOOTPRINT["footprint"]["local"]
+        | {"measured": 0, "calls": 2}
+        | dict.fromkeys(("energy_wh_min", "energy_wh_max", "gco2e_min", "gco2e_max")),
+    },
+}  # fmt: skip
+BAR_INSTALL_OFFER = {
+    "extra": "greenops",
+    "label_text": "Installer (150 Mo)",
+    "source_text": "Téléchargé depuis PyPI après ce clic.",
+    "notice_text": None,
+    "cause_text": None,
+    "restart": False,
+}
+
+
+def s_bar_footprint(r: Run) -> None:
+    """U5: the button's « 0,02 $ · … g CO₂e » and the panel's table (cost, electricity, carbon,
+    water): cloud and local apart and the mix said, a call left out never a 0; then nothing
+    measurable, with its reason and CodeCarbon's « Installer », which sends nothing before the
+    click. Spend and offer injected into `/api/state` (the bar's own source), the installation's
+    route answered by the test: nothing is downloaded. The seven pages, three languages, dark,
+    projection, 360 and 390 px."""
+    page = r.page
+    page.set_viewport_size({"width": 1600, "height": 1000})  # « (partiel) » shown from 1340 px
+    given = {"spend": BAR_MIXED_FOOTPRINT}
+    asked: list[dict] = []
+
+    def fake_state(route) -> None:  # noqa: ANN001
+        response = route.fetch()
+        body = response.json()
+        bricks = (body.get("bricks_changed") or {}) | {"greenops_install": BAR_INSTALL_OFFER}
+        body |= {"consumption_updated": given["spend"], "bricks_changed": bricks}
+        route.fulfill(response=response, json=body)
+
+    def fake_install(route) -> None:  # noqa: ANN001
+        asked.append(route.request.post_data_json)
+        route.fulfill(status=409, json={"detail": "Refus joué par le test."})
+
+    def opened() -> dict[str, list[str]]:
+        page.locator("#bar-spend-toggle").click()
+        expect(page.locator("#bar-spend-panel")).to_be_visible(timeout=3000)
+        expect(page.locator("#bar-spend-footprint .footprint-table")).to_be_visible(timeout=3000)
+        return _footprint_rows(r)
+
+    r.goto_app()
+    r.wait_idle()
+    page.route("**/api/state", fake_state)
+    page.route("**/api/intentions/install_extra", fake_install)
+    try:
+        r.goto_app()
+        toggle = page.locator("#bar-spend-toggle")
+        expect(toggle).to_be_visible(timeout=5000)
+        total = _flat(page.locator(".bar-spend-total").inner_text())
+        r.check(
+            total == "0,02 $ · 0,13–0,28 g CO₂e* (partiel)"
+            and (toggle.get_attribute("aria-label") or "").startswith(
+                "Dépense 0,02 $ · 0,13–0,28 g CO₂e (partiel) · cloud et local additionnés"
+            )
+            and "* Ce total mêle deux périmètres" in (toggle.get_attribute("title") or ""),
+            "U5 : le bouton donne le coût et le carbone de la séance, « (partiel) » compris",
+            f"{total!r} · {toggle.get_attribute('aria-label')!r}",
+        )
+        rows = opened()
+        r.check(
+            rows
+            == {
+                "head": ["Cloud", "Local"],
+                "duration": ["4,2 s", "9,3 s"],
+                "cost": ["0,02 $", "0 $ d'API"],
+                "energy": ["0,35–1,2 Wh", "0,6 Wh (partiel)"],
+                "carbon": ["0,1–0,25 g CO₂e", "0,025 g CO₂e (partiel)"],
+                "water": ["1,4–5,1 mL", "non mesuré"],
+            }
+            and page.locator("#bar-spend-footprint tbody svg.ico").count() == 5,
+            "U5 : tableau à pictogrammes, cloud et local à part, fourchettes gardées, eau locale "
+            "« non mesuré »",
+            str(rows),
+        )
+        said = _flat(page.locator("#bar-spend-panel").inner_text())
+        r.check(
+            "Ce total mêle deux périmètres" in said
+            and "sans la fabrication des serveurs" in said
+            and "Hors de ce total : 1 appel sans mesure." in said
+            and "Local : 1 appel sans mesure, hors des totaux." in said,
+            "U5 : le mélange, le périmètre de l'eau et l'appel non mesuré sont dits",
+            said,
+        )
+        r.shot("u5-depense-tableau")
+        page.evaluate("() => document.documentElement.setAttribute('data-theme', 'dark')")
+        r.shot("u5-depense-tableau-sombre")
+        page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
+        page.keyboard.press("Escape")
+        # Nothing measurable: the reason and the offer; no request before the click.
+        given["spend"] = BAR_UNMEASURED
+        r.goto_app()
+        total = _flat(page.locator(".bar-spend-total").inner_text())
+        rows = opened()
+        block = page.locator("#bar-spend-missing")
+        said = _flat(block.inner_text())
+        r.check(
+            total == "0 $ · CO₂e non mesuré"
+            and rows["energy"] == rows["carbon"] == rows["water"] == ["non mesuré"]
+            and rows["cost"] == ["0 $ d'API"]
+            and "Local : 2 appels sans mesure" in said
+            and "CodeCarbon n'est pas installé" in said
+            and "Installer (150 Mo)" in said
+            and not asked,
+            "U5 : rien de mesurable : « non mesuré », la raison et « Installer », rien n'est "
+            "demandé avant le clic",
+            f"{total!r} · {rows} · {said!r} · {asked}",
+        )
+        r.shot("u5-depense-rien-de-mesurable")
+        button = block.locator("button.install-button")
+        button.focus()
+        page.keyboard.press("Enter")
+        expect(block).to_contain_text("Refus joué par le test.", timeout=5000)
+        r.check(
+            asked == [{"extra": "greenops"}]
+            and page.evaluate("() => !!document.activeElement.closest('#bar-spend-missing')"),
+            "U5 : « Installer » demande l'extra greenops, le refus est dit, le focus reste dans le "
+            "panneau",
+            str(asked),
+        )
+        page.keyboard.press("Escape")
+        # Every page, and the narrow windows.
+        given["spend"] = BAR_MIXED_FOOTPRINT
+        problems = []
+        for path in ("/", "/llm", "/rag", "/mcp", "/security", "/evaluation", "/diagnostic"):
+            for width, height in ((360, 800), (390, 844), (840, 500), (1600, 900)):
+                page.set_viewport_size({"width": width, "height": height})
+                page.goto(f"{r.stack.app_url}{path}")
+                expect(toggle).to_be_visible(timeout=10_000)
+                opened()
+                box = page.locator("#bar-spend-panel").evaluate(
+                    """p => { const b = p.getBoundingClientRect();
+                       return [b.left, b.right - innerWidth, b.bottom - innerHeight,
+                               p.scrollWidth - p.clientWidth].map(Math.round); }"""
+                )
+                mark = _flat(page.locator(".bar-spend-total").inner_text())
+                if "g CO₂e*" not in mark:  # « (partiel) » may be gone, never its sign
+                    problems.append(f"{path} {width} × {height} : « * » absent ({mark})")
+                if box[0] < 0 or box[1] > 0 or box[2] > 0 or box[3] > 1:
+                    problems.append(f"{path} {width} × {height} : {box}")
+                if (path, width) == ("/llm", 390):
+                    r.shot("u5-depense-390")
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        r.goto_app()
+        r.check(
+            not problems,
+            "U5 : sur les sept pages, de 360 à 1600 px, le panneau tient dans la fenêtre et rien "
+            "n'y dépasse en largeur",
+            "; ".join(problems),
+        )
+        for lang, wanted, local in (
+            ("en", "$0.02 · 0.13–0.28 g CO₂e* (partial)", "$0 of API"),
+            ("de", "0,02 $ · 0,13–0,28 g CO₂e* (teilweise)", "0 $ API-Kosten"),
+        ):
+            _switch_language(r, lang)
+            total = _flat(page.locator(".bar-spend-total").inner_text())
+            _toggle_projection(page)
+            rows = opened()
+            out = _bar_overflows(r, "bar-spend-panel")
+            r.check(
+                total == wanted and rows["cost"][1] == local and not out,
+                f"U5 : {lang}, nombres au format de la langue, panneau entier en projection",
+                f"{total!r} · {rows} · {out}",
+            )
+            r.shot(f"u5-depense-projection-{lang}")
+            page.keyboard.press("Escape")
+            _toggle_projection(page)
+    finally:
+        page.unroute_all(behavior="wait")  # a panel just opened reads `/api/state` again
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        r.goto_app()
+        _switch_language(r, "fr")
 
 
 # Story 1 (CAP-1): a session whose only calls had no declared price (Gemma): `calls` 0.
@@ -26573,15 +28467,100 @@ SECURITY_FAKE_JOURNAL = {
 }
 
 
+# U15: '' when the control is whole in the window and nothing lies over its centre; else why.
+_REACHABLE_JS = """(n) => {
+  const b = n.getBoundingClientRect();
+  if (!b.width || !b.height) return 'absent';
+  if (b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight) {
+    return `hors de la fenêtre (${[b.left, b.top, b.right, b.bottom].map(Math.round)})`;
+  }
+  const over = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+  return over && n.contains(over) ? '' : `recouvert par ${over?.id || over?.className}`;
+}"""
+
+
+def _narrow_windows(r: Run) -> None:
+    """U15: at 390 px the shared bar takes several lines: the glossary's « Fermer » stays in view
+    and closes it on the seven pages, and so do the harness map's, « Tout installer »'s and the
+    shortcuts' windows, normal and in projection."""
+    page = r.page
+    problems = []
+
+    def close(what: str, opener: str, button: str, box: str) -> None:
+        page.locator(opener).click()
+        expect(page.locator(box)).to_be_visible(timeout=10_000)
+        if why := page.locator(button).evaluate(_REACHABLE_JS):
+            problems.append(f"{what} : {why}")
+        left, right = page.locator(box).evaluate(
+            "n => { const b = n.getBoundingClientRect(); return [b.left, b.right]; }"
+        )
+        if left < 0 or right > 390:
+            problems.append(f"{what} : fenêtre de {left:.0f} à {right:.0f} px")
+        page.locator(button).click(timeout=5000)
+        if page.locator(box).is_visible():
+            problems.append(f"{what} : « Fermer » sans effet")
+
+    page.set_viewport_size({"width": 390, "height": 844})
+    try:
+        for projection in (False, True):
+            mode = "projection" if projection else "normal"
+            page.goto(f"{r.stack.app_url}/")
+            if _projection_on(page) != projection:
+                _toggle_projection(page)
+            for path in ("", "llm", "rag", "mcp", "security", "evaluation", "diagnostic"):
+                page.goto(f"{r.stack.app_url}/{path}")
+                where = f"{path or 'index'}, {mode}"
+                expect(page.locator("#glossary-toggle")).to_have_attribute(
+                    "aria-label", "Glossaire", timeout=10_000
+                )
+                close(
+                    f"glossaire ({where})",
+                    "#glossary-toggle",
+                    "#glossary-close",
+                    "#glossary-panel",
+                )
+                if path == "":
+                    expect(page.locator("#harness-map-open")).to_be_enabled(timeout=10_000)
+                    close(
+                        f"carte du harnais ({mode})",
+                        "#harness-map-open",
+                        "#harness-map-close",
+                        "#harness-map-dialog",
+                    )
+                    _open_display(page)
+                    close(
+                        f"raccourcis ({mode})",
+                        "#shortcuts-open",
+                        "#shortcuts-close",
+                        "#shortcuts-dialog",
+                    )
+                if path == "diagnostic":
+                    close(
+                        f"« Tout installer » ({mode})",
+                        "#setup-open",
+                        ".hl-dialog-close",
+                        ".hl-dialog",
+                    )
+    finally:
+        if _projection_on(page):
+            _toggle_projection(page)
+    r.check(
+        not problems,
+        "U15 : à 390 px, « Fermer » du glossaire (sept pages) et des autres fenêtres visible et "
+        "cliquable, projection comprise",
+        " | ".join(problems),
+    )
+
+
 def s_glossary(r: Run) -> None:
     """V1.5 story 6 (CAP-6): the glossary opens from « Glossaire » in the navigation of each of
-    the six pages (40 to 60 terms, a search that filters, Escape closes and gives the focus
+    the seven pages (40 to 71 terms, a search that filters, Escape closes and gives the focus
     back), and a citation `[[g:key|text]]` in a text of the page becomes a button that opens
     the glossary on that term (an unknown key stays plain text). The citation is written into
     the page, as the briques' and scenarios' texts will be."""
     page = r.page
     page.set_viewport_size({"width": 1400, "height": 900})
-    for path in ("", "llm", "rag", "mcp", "security", "diagnostic"):
+    for path in ("", "llm", "rag", "mcp", "security", "evaluation", "diagnostic"):
         name = path or "index"
         page.goto(f"{r.stack.app_url}/{path}")
         toggle = page.locator("#glossary-toggle")
@@ -26592,8 +28571,8 @@ def s_glossary(r: Run) -> None:
         expect(panel).to_be_visible(timeout=10_000)
         expect(page.locator("#glossary-list dt").first).to_be_visible(timeout=10_000)
         count = page.locator("#glossary-list dt").count()
-        # Same ceiling as tests/test_glossary.py (16.2 and 16.5 brought the glossary to 62).
-        r.check(40 <= count <= 70, f"Glossaire ({name}) : 40 à 70 termes", str(count))
+        # Same ceiling as tests/test_glossary.py (U1: 71 terms).
+        r.check(40 <= count <= 71, f"Glossaire ({name}) : 40 à 71 termes", str(count))
         r.check(
             toggle.get_attribute("aria-expanded") == "true",
             f"Glossaire ({name}) : le bouton se dit ouvert",
@@ -26606,6 +28585,15 @@ def s_glossary(r: Run) -> None:
                 "Glossaire : la recherche « plafond » filtre les termes (noms et définitions)",
                 str(names),
             )
+            # U1: the words of the former titles (and of « Démo ») still find their term.
+            for word, key in (
+                ("extrait", "chunk"),
+                ("vectorisation", "embedding"),
+                ("démo", "benchmark"),
+            ):
+                page.locator("#glossary-search").fill(word)
+                found = page.locator(f"#glossary-term-{key}").count()
+                r.check(found == 1, f"Glossaire : « {word} » trouve {key}", str(found))
             page.locator("#glossary-search").fill("zzzz")
             empty = page.locator(".glossary-empty").inner_text()
             r.check(empty == "Aucun terme ne correspond.", "Glossaire : aucun résultat", empty)
@@ -26704,6 +28692,7 @@ def s_glossary(r: Run) -> None:
         )
     finally:
         page.unroute("**/api/glossary")
+    _narrow_windows(r)
 
 
 def _security_tabs(r: Run) -> None:
@@ -27382,6 +29371,359 @@ def s_harness_map(r: Run) -> None:
     page.keyboard.press("Escape")
     expect(dialog).to_be_hidden(timeout=5000)
     r.api("POST", "/api/intentions/progress", {"journey_id": "full", "done": []})
+
+
+# U13: what does not fit on the open map: a text wider than its box, a brick or a filter out of
+# the map's scrolling body, a zone drawn over another.
+_MAP_FAULTS_JS = """() => {
+  const body = document.getElementById('harness-map-body');
+  const faults = [];
+  const wide = body.scrollWidth - body.clientWidth;
+  if (wide > 1) faults.push(`carte +${wide} px`);
+  const nodes = body.querySelectorAll(
+    'button, .harness-map-box, .harness-map-name, .harness-map-detail');
+  for (const e of nodes) {
+    const name = e.dataset.brick || e.dataset.subsystem || e.id || e.textContent.trim();
+    if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth) faults.push(`${name} coupé`);
+  }
+  const boxes = [...body.querySelectorAll('.harness-map-box')]
+    .map(e => [e.dataset.subsystem, e.getBoundingClientRect()]);
+  for (const [a, p] of boxes) for (const [b, q] of boxes) {
+    if (a < b && p.left < q.right - 1 && q.left < p.right - 1
+      && p.top < q.bottom - 1 && q.top < p.bottom - 1) {
+      faults.push(`${a} sur ${b}`);
+    }
+  }
+  return faults;
+}"""
+
+
+# U13: the texts of the dimmed bricks under 4.5:1, the brick's opacity counted
+# (`_contrast_sweep` skips what is faded).
+_MAP_DIMMED_JS = """() => {
+  const rgb = (c) => c.match(/[\\d.]+/g).slice(0, 3).map(Number);
+  const lum = (c) => {
+    const l = c.map(v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2];
+  };
+  const low = [];
+  const dimmed = [...document.querySelectorAll('.harness-map-brick.is-dimmed')];
+  if (!dimmed.length) low.push('aucune brique estompée');
+  for (const e of dimmed) {
+    const under = rgb(getComputedStyle(e.closest('.harness-map-box')).backgroundColor);
+    const own = getComputedStyle(e);
+    const o = Number(own.opacity);
+    const seen = (c) => rgb(c).map((v, i) => v * o + under[i] * (1 - o));
+    if (o === 1) low.push(`${e.dataset.brick} pas estompée`);
+    for (const node of e.querySelectorAll('span')) {
+      const [a, b] = [lum(seen(getComputedStyle(node).color)), lum(seen(own.backgroundColor))];
+      const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      const text = [...node.childNodes].some(n => n.nodeType === 3);
+      if (text && ratio < 4.5) low.push(`${e.dataset.brick} ${ratio.toFixed(2)}`);
+    }
+  }
+  return low;
+}"""
+
+
+def _map_dimmed_unreadable(page: Page) -> list[str]:
+    """The faults of `_MAP_DIMMED_JS` under each role of the filter, back on « Tout »."""
+    faults = []
+    for role in ("guide", "sensor", "capability"):
+        page.locator(f'#harness-map-dialog [data-filter="{role}"]').click()
+        page.mouse.move(0, 0)
+        page.wait_for_timeout(250)  # the 150 ms fade
+        faults += [f"{role} : {fault}" for fault in page.evaluate(_MAP_DIMMED_JS)]
+    page.locator('#harness-map-dialog [data-filter="all"]').click()
+    return faults
+
+
+def s_harness_map_panel(r: Run) -> None:
+    """U13: the map along a turn; its legend filters by role from the keyboard; a click on a
+    brick opens the side panel, Escape gives the focus back; « Ouvrir cette brique » opens its
+    drawer; three languages, light, dark, projection and 390 px."""
+    page = r.page
+    dialog = page.locator("#harness-map-dialog")
+    panel = page.locator("#harness-map-detail")
+    active = "() => document.activeElement.dataset.brick || document.activeElement.id"
+
+    def brick(brick_id: str):
+        return dialog.locator(f'.harness-map-brick[data-brick="{brick_id}"]')
+
+    def open_map(everything: bool = False) -> None:
+        page.locator("#harness-map-open").click()
+        expect(dialog).to_be_visible(timeout=5000)
+        show_all = dialog.locator("#harness-map-show-all")
+        if (show_all.get_attribute("aria-pressed") == "true") != everything:
+            show_all.click()
+
+    try:
+        page.set_viewport_size({"width": 1600, "height": 900})
+        r.api("POST", "/api/intentions/progress", {"journey_id": "full", "done": []})
+        r.launch("harness_map")
+        r.api("POST", "/api/intentions/brick", {"brick": "mcp", "wanted": False})
+        page.wait_for_timeout(500)
+        open_map()
+
+        # The places, along a turn.
+        at = page.evaluate(
+            "() => Object.fromEntries([...document.querySelectorAll('.harness-map-box')].map(e => {"
+            " const b = e.getBoundingClientRect(); "
+            " return [e.dataset.subsystem, [b.left, b.top]]; }))"
+        )
+        r.check(
+            at["memory"][0] < at["llm"][0] < at["tools"][0] == at["orchestration"][0]
+            and at["security"][1] < at["memory"][1] < at["loop"][1] < at["extensibility"][1],
+            "carte : contexte, modèle, actions, la boucle ; sécurité dessus, extensibilité dessous",
+            str(at),
+        )
+
+        # An undiscovered brick: its panel only says when it appears.
+        brick("mcp").click()
+        text = panel.inner_text()
+        r.check(
+            "Cette brique apparaît au module 4, « MCP »." in text
+            and page.locator("#harness-map-open-brick").count() == 0,
+            "volet : une brique à découvrir ne dit que son module",
+            text,
+        )
+        page.keyboard.press("Escape")
+        r.check(
+            dialog.is_visible() and page.evaluate(active) == "mcp",
+            "Échap ferme le volet, pas la carte, et rend le focus à la brique",
+            page.evaluate(active),
+        )
+
+        # The open map follows the session: a switch, then the end of a module.
+        memory = brick("global_memory")
+        r.api("POST", "/api/intentions/brick", {"brick": "global_memory", "wanted": True})
+        expect(memory).to_contain_text("Guide", timeout=5000)
+        memory.click()
+        page.locator("#harness-map-detail-close").focus()
+        r.api("POST", "/api/intentions/brick", {"brick": "global_memory", "wanted": False})
+        expect(panel).to_contain_text("Cette brique apparaît au module 2", timeout=5000)
+        r.check(
+            memory.inner_text() == "À découvrir · module 2"
+            and page.evaluate(active) == "harness-map-detail-close",
+            "carte ouverte : une brique éteinte ailleurs change, le volet garde le focus",
+            f"{memory.inner_text()} / {page.evaluate(active)}",
+        )
+        page.keyboard.press("Escape")
+        modules = r.state()["scenario_changed"]["program"]["modules"]
+        done = [s["id"] for m in modules[:2] for s in m["scenarios"]]
+        r.api("POST", "/api/intentions/progress", {"journey_id": "full", "done": done})
+        expect(memory).to_contain_text("Éteinte", timeout=5000)
+        r.check(
+            page.evaluate(active) == "global_memory",
+            "carte ouverte : un module fait révèle ses briques, la brique garde le focus",
+            page.evaluate(active),
+        )
+        r.api("POST", "/api/intentions/progress", {"journey_id": "full", "done": []})
+        expect(memory).to_contain_text("À découvrir", timeout=5000)
+        dialog.locator("#harness-map-show-all").click()
+
+        # The filter, from the keyboard.
+        states = r.bricks()
+        shown = "ns => ns.filter(n => !n.classList.contains('is-dimmed')).map(n => n.dataset.brick)"
+        pressed = (
+            "ns => ns.filter(n => n.getAttribute('aria-pressed') === 'true')"
+            ".map(n => n.dataset.filter)"
+        )
+        dialog.locator('[data-filter="all"]').focus()
+        wrong = []
+        for role in ("guide", "sensor", "capability"):
+            page.keyboard.press("Tab")
+            page.keyboard.press("Space")
+            kept = set(dialog.locator(".harness-map-brick").evaluate_all(shown))
+            wanted = {k for k, b in states.items() if role in (b["roles"] or ["capability"])}
+            on = dialog.locator(".harness-map-filter-choice").evaluate_all(pressed)
+            if kept != wanted or on != [role]:
+                wrong.append(f"{role}: {kept} / {wanted}, {on}")
+        r.check(
+            not wrong, "filtre au clavier : chaque rôle garde ses briques, aria-pressed", str(wrong)
+        )
+        filters = dialog.locator(".harness-map-filter").inner_text()
+        r.check(
+            all(
+                w in filters
+                for w in (
+                    "Oriente le modèle avant qu'il agisse",
+                    "Observe, puis bloque ou corrige",
+                    "Permet au modèle de faire plus",
+                    "Les 12 briques",
+                )
+            ),
+            "filtre : il porte les définitions de la légende",
+            filters,
+        )
+        r.shot("u13-carte-filtre")
+        dialog.locator('[data-filter="all"]').click()
+        r.check(
+            dialog.locator(".harness-map-brick.is-dimmed").count() == 0,
+            "« Tout » rend les 12 briques",
+        )
+
+        # The panel: the facts of the session, the role and the state in words.
+        brick("guardrails").focus()
+        page.keyboard.press("Enter")
+        text = panel.inner_text()
+        r.check(
+            all(
+                w in text
+                for w in (
+                    states["guardrails"]["summary_text"],
+                    "Sécurité et permissions",
+                    "Capteur déduit",
+                    "C'est un modèle qui juge",
+                    "arness engineering",
+                    "module 6, « Sécurité »",
+                )
+            )
+            and page.evaluate(active) == "harness-map-detail"
+            and brick("guardrails").get_attribute("aria-expanded") == "true",
+            "volet : résumé, lieu, rôle déduit, discipline, module ; le focus y entre",
+            text,
+        )
+        brick("hooks").click()
+        text = panel.inner_text()
+        r.check(
+            "Guide" in text and "Capteur calculé" in text and "Une règle fixe décide." in text,
+            "volet Hooks : guide et capteur calculé",
+            text,
+        )
+        r.check(
+            "Guide et capteur" in brick("hooks").inner_text()
+            and "Capacité" in brick("mcp").inner_text()
+            and "Éteinte" in brick("mcp").inner_text(),
+            "carte : le rôle et l'état éteint sont écrits sur la brique",
+            brick("mcp").inner_text(),
+        )
+        panel.locator("dt").first.click()  # a text, no control
+        page.keyboard.press("Escape")
+        r.check(
+            dialog.is_visible() and page.evaluate(active) == "hooks",
+            "Échap après un clic dans le volet : le focus revient à la brique",
+            page.evaluate(active),
+        )
+        brick("rag").click()
+        page.locator("#harness-map-detail-close").click()
+        r.check(page.evaluate(active) == "rag", "la croix du volet rend le focus à la brique")
+        page.keyboard.press("Escape")
+        expect(dialog).to_be_hidden(timeout=5000)
+        r.check(
+            page.evaluate(active) == "harness-map-open",
+            "un second Échap ferme la carte, focus rendu",
+        )
+
+        # « Ouvrir cette brique dans le harnais ».
+        open_map(everything=True)
+        brick("rag").click()
+        page.locator("#harness-map-open-brick").click()
+        expect(dialog).to_be_hidden(timeout=5000)
+        drawer = page.locator("#detail-drawer")
+        expect(drawer).to_be_visible(timeout=5000)
+        page.wait_for_timeout(300)
+        r.check(
+            drawer.locator('.brick-detail[data-brick="rag"]').count() == 1
+            and page.evaluate("() => !!document.activeElement.closest('#detail-drawer')"),
+            "« Ouvrir cette brique » : la carte se ferme, le tiroir de la brique a le focus",
+        )
+        close_brick(page)
+
+        # The three languages: the 12 bricks in view at 1600 x 900, nothing cut.
+        for lang in ("fr", "en", "de"):
+            if lang != "fr":
+                _switch_language(r, lang)
+            open_map(everything=True)
+            brick("hooks").click()
+            faults = page.evaluate(_MAP_FAULTS_JS)
+            faults += page.evaluate(
+                "() => { const v = document.getElementById('harness-map-body')"
+                ".getBoundingClientRect();"
+                " return [...document.querySelectorAll('.harness-map-brick')].filter(e => {"
+                " const b = e.getBoundingClientRect();"
+                " return b.top < v.top || b.bottom > v.bottom + 1;"
+                " }).map(e => `${e.dataset.brick} hors de l'écran`); }"
+            )
+            r.check(not faults, f"{lang} : les 12 briques à l'écran à 1600 x 900", str(faults))
+            r.shot(f"u13-carte-{lang}")
+            page.keyboard.press("Escape")
+            page.keyboard.press("Escape")
+            expect(dialog).to_be_hidden(timeout=5000)
+        _switch_language(r, "fr")
+
+        for theme in ("light", "dark"):
+            page.emulate_media(color_scheme=theme)
+            open_map(everything=True)
+            low = _contrast_sweep(r, ["#harness-map-dialog"])
+            for brick_id in ("system_prompt", "rag", "guardrails", "reasoning"):
+                brick(brick_id).click()
+                low += _contrast_sweep(r, ["#harness-map-grid", "#harness-map-detail"])
+            r.check(not low, f"{theme} : contraste AA de la carte et du volet", str(low))
+            page.keyboard.press("Escape")
+            low = _map_dimmed_unreadable(page)
+            r.check(not low, f"{theme} : les briques estompées restent lisibles (AA)", str(low))
+            brick("reasoning").click()
+            colours = {
+                b: r.css(brick(b), "border-top-color") for b in ("system_prompt", "rag", "tools")
+            }
+            expected = {
+                "system_prompt": r.token_color("--color-discipline-prompt"),
+                "rag": r.token_color("--color-discipline-context"),
+                "tools": r.token_color("--color-discipline-harness"),
+            }
+            r.check(
+                colours == expected, f"{theme} : couleur = discipline", f"{colours} / {expected}"
+            )
+            r.shot(f"u13-carte-{theme}")
+            page.keyboard.press("Escape")
+            page.keyboard.press("Escape")
+            expect(dialog).to_be_hidden(timeout=5000)
+        page.emulate_media(color_scheme="light")
+
+        for mode, width in (("projection", 1600), ("390", 390)):
+            page.set_viewport_size({"width": 1600, "height": 900})
+            if mode == "projection":
+                _toggle_projection(page)
+            open_map(everything=True)
+            page.set_viewport_size({"width": width, "height": 900})
+            brick("hooks").click()
+            page.wait_for_timeout(200)
+            faults = page.evaluate(_MAP_FAULTS_JS)
+            seen = page.evaluate(
+                "() => { const b = document.getElementById('harness-map-detail-title')"
+                ".getBoundingClientRect();"
+                " return b.top >= 0 && b.bottom <= innerHeight; }"
+            )
+            r.check(
+                not faults and seen, f"{mode} : rien de coupé, le volet est à l'écran", str(faults)
+            )
+            r.shot(f"u13-carte-{mode}")
+            covered = page.evaluate(
+                "() => { const e = document.getElementById('harness-map-close');"
+                " const b = e.getBoundingClientRect();"
+                " const x = b.left + b.width / 2, y = b.top + b.height / 2;"
+                " return document.elementFromPoint(x, y) !== e; }"
+            )
+            r.check(not covered, f"{mode} : « Fermer » n'est sous aucune barre")
+            page.keyboard.press("Escape")
+            r.check(page.evaluate(active) == "hooks", f"{mode} : focus rendu à la brique")
+            low = _map_dimmed_unreadable(page)
+            r.check(not low, f"{mode} : les briques estompées restent lisibles (AA)", str(low))
+            page.keyboard.press("Escape")
+            expect(dialog).to_be_hidden(timeout=5000)
+            if mode == "projection":
+                _toggle_projection(page)
+    finally:
+        page.emulate_media(color_scheme="light")
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        if dialog.is_visible():
+            page.locator("#harness-map-close").click()
+        if page.evaluate("() => document.documentElement.classList.contains('projection')"):
+            _toggle_projection(page)
+        if r.state().get("language") != "fr":
+            _switch_language(r, "fr")
+        close_brick(page)
 
 
 def _k7_empty(page: Page) -> set[str]:
@@ -28125,9 +30467,8 @@ def s_agent_case(r: Run) -> None:
     drawer.get_by_role("button", name="Enregistrer").click()
     expect(drawer.locator(".ae-saved")).to_have_text("Cas enregistré.", timeout=5000)
     r.check(
-        drawer.get_by_role("button", name="Ouvrir Évaluer l'agent").count() == 1,
-        "cas enregistré : « Ouvrir Évaluer l'agent » proposé (la vue de la story 4 s'est "
-        "enregistrée)",
+        drawer.get_by_role("button", name="Ouvrir Évaluation").count() == 1,
+        "cas enregistré : « Ouvrir Évaluation » proposé (la vue de la story 4 s'est enregistrée)",
     )
     saved_file = r.stack.data_dir / "agent_cases.json"
     cases = json.loads(saved_file.read_text(encoding="utf-8"))["cases"]
@@ -28266,7 +30607,7 @@ def s_cache_module(r: Run) -> None:
     seq = r.ev.mark()
     _choose_model(r, LLAMA_OPTION)
     r.ev.wait("model_load_ended", seq, timeout=30)
-    expect(page.locator("#model-indicator")).to_contain_text("Local · llama-server", timeout=10_000)
+    expect(page.locator("#model-picker")).to_have_accessible_name(_SERVED_NAME, timeout=10_000)
     r.wait_idle()
     try:
         _cache_module_steps(r)
@@ -29493,7 +31834,7 @@ def _eval_state(r: Run) -> dict[str, Any]:
 
 def _eval_finished(r: Run, runs_before: int, timeout: float = 120) -> dict[str, Any]:
     """Waits for the run launched after `runs_before` runs to end and the session to rest,
-    then for the view to list it; returns `GET /state`."""
+    then for the page to say so; returns `GET /state`."""
     done, _ = r.poll(
         lambda: (
             (s := _eval_state(r))["current"] is None
@@ -29505,37 +31846,45 @@ def _eval_finished(r: Run, runs_before: int, timeout: float = 120) -> dict[str, 
     )
     if not done:
         raise TimeoutError(f"exécution non finie en {timeout:g} s")
-    state = _eval_state(r)
-    rows = r.page.locator("#agent-eval-panel table.ae-table:not([data-role]) tbody tr")
-    expect(rows).to_have_count(len(state["runs"]), timeout=10000)
-    expect(r.page.locator("#agent-eval-panel .ae-progress")).to_have_count(0, timeout=10000)
-    return state
+    expect(r.page.locator(".ev-progress")).to_have_count(0, timeout=10000)
+    expect(r.page.locator("[data-focus-key='run-all']")).not_to_have_attribute(
+        "aria-disabled", "true", timeout=10000
+    )
+    return _eval_state(r)
 
 
 def _eval_case(r: Run, case_id: str):
-    return r.page.locator(f"#agent-eval-panel .ae-case[data-case-id='{case_id}']")
+    return r.page.locator(f"#ev-list .ev-case[data-case-id='{case_id}']")
+
+
+def _goto_evaluation(r: Run, query: str = "") -> None:
+    r.page.goto(f"{r.stack.app_url}/evaluation{query}")
+    expect(r.page.locator("#ev-list .ev-case").first).to_be_visible(timeout=10000)
+    expect(r.page.locator("#ev-settings dl")).to_be_visible(timeout=10000)
 
 
 def s_agent_eval(r: Run) -> None:
-    """V1.5 story 4 (CAP-4): « Évaluer l'agent ». From the story 3's form to the view (« Ouvrir
-    Évaluer l'agent », the case in « Mes cas »), the toggle of the top bar, the suite with the
-    first-run warning, a passed, a failed and a « Non lancé » for the window (the session at
-    8 192, the Talvane case asks 4 096), the badges of the Vue humain, the failure's trace, 3
-    tries on one case, two runs compared after a change of the system prompt, then a control
-    rerun, « Arrêter » during a run, the configuration restored, « Effacer mes cas », the view
-    in English and German; capture `agent-eval.jpg`. Ends in French, at 4 096, prompt default."""
+    """U7 (V1.5 story 4 before): the tab « Évaluation ». From « En faire un cas » to the tab, the
+    case chosen; what a case plays before any run (request, rules, 12 bricks, expected, fault);
+    the warning before the click; every case run, a passed, a failed and a « Non lancé » for the
+    window (the session at 8 192, the Talvane case asks 4 096); the badges of the Vue humain;
+    three tries side by side, their rules, cost and journal; two runs compared after a change of
+    the system prompt, then a control rerun; « Arrêter »; the configuration restored; « Effacer
+    mes cas ». Ends in French, at 4 096, prompt default."""
     page = r.page
-    panel = page.locator("#agent-eval-panel")
-    toggle = page.locator("#agent-eval-toggle")
     saved_file = r.stack.data_dir / "agent_cases.json"
     pirate = "Réponds toujours en une phrase, comme un pirate."
+    run_all = page.locator("[data-focus-key='run-all']")
+    detail = page.locator("#ev-detail")
+    current_step = page.locator(".ev-steps [aria-current='step']")
     try:
-        # Review: the cases another scenario saved (agent_case) would be « Mes cas » here too.
+        r.goto_app()
+        r.wait_idle()
         r.api("DELETE", "/api/agent_eval/cases")
         if (r.state().get("context_window_state") or {}).get("configured") != 8192:
             _apply_window(r, 8192)
         r.launch("native_tools")
-        # 1. From the form to the view. « [lent] »: the case's turn is slow (step 7's stop).
+        # 1. From the form to the tab. « [lent] »: the case's turn is slow (step 7's stop).
         r.send("Quelle heure est-il ? [lent]")
         _case_button(r).click()
         drawer = page.locator(".ae-drawer")
@@ -29548,282 +31897,340 @@ def s_agent_eval(r: Run) -> None:
         drawer.get_by_role("button", name="Enregistrer").click()
         expect(drawer.locator(".ae-saved")).to_have_text("Cas enregistré.", timeout=5000)
         case_id = json.loads(saved_file.read_text(encoding="utf-8"))["cases"][0]["id"]
-        drawer.get_by_role("button", name="Ouvrir Évaluer l'agent").click()
-        expect(panel).to_be_visible(timeout=5000)
+        drawer.get_by_role("button", name="Ouvrir Évaluation").click()
+        page.wait_for_url(f"**/evaluation?case={case_id}", timeout=10000)
         mine = _eval_case(r, case_id)
-        expect(mine).to_be_visible(timeout=10000)
+        expect(mine).to_have_attribute("aria-current", "true", timeout=10000)
+        expect(detail.locator("h2").first).to_have_text("L'heure lente")
         r.check(
-            drawer.count() == 0
-            and toggle.get_attribute("aria-pressed") == "true"
-            and "is-highlighted" in (mine.get_attribute("class") or "")
-            and panel.locator(".ae-group", has_text="Mes cas").count() == 1
-            and "séance" in mine.inner_text(),
-            "« Ouvrir Évaluer l'agent » ouvre la vue, le cas dans « Mes cas », mis en évidence",
-            mine.inner_text()[:200],
+            page.locator(".site-nav a[aria-current=page]").inner_text() == "Évaluation"
+            and page.locator("#ev-list .ev-case").count() == 9
+            and _flat(mine.locator(".ev-status").inner_text()) == "Pas lancé"
+            and "Votre cas, tiré du" in detail.inner_text(),
+            "« En faire un cas » mène à l'onglet Évaluation, le cas choisi, « Pas lancé »",
+            _flat(detail.inner_text())[:200],
         )
-        # 2. The toggle of the top bar; the Vue humain stays.
-        human = page.locator('.pane[data-pane="human"]')
-        ctx = page.locator('.pane[data-pane="ctx"]')
-        orch = page.locator('.pane[data-pane="orch"]')
+        # 2. Before any run: what the case plays, and what a launch does to the conversation.
+        _eval_case(r, "heure_get_datetime").click()
+        said = _flat(detail.inner_text())
+        bricks = detail.locator(".ev-bricks li")
         r.check(
-            human.is_visible() and ctx.is_hidden() and orch.is_hidden(),
-            "vue ouverte : elle couvre Contexte LLM et Orchestration, la Vue humain reste",
+            current_step.get_attribute("data-step") == "1"
+            and all(
+                title in said
+                for title in (
+                    "La demande envoyée à l'agent",
+                    "Les règles vérifiées dans le journal",
+                    "Les 12 briques pour ce cas",
+                    "Outils permis : ",
+                    "Ce qu'on attend",
+                    "Le défaut recherché",
+                )
+            )
+            and bricks.count() == 12
+            and 0 < detail.locator(".ev-bricks li.is-on").count() < 12
+            and said.count(" : éteinte") == 12 - detail.locator(".ev-bricks li.is-on").count(),
+            "avant de lancer : demande, règles, 12 briques allumées ou éteintes, outils, attendu, "
+            "défaut",
+            said[:400],
         )
-        toggle.click()
-        expect(panel).to_have_count(0, timeout=5000)
+        note = page.locator("#ev-launch-note")
         r.check(
-            toggle.get_attribute("aria-pressed") == "false"
-            and ctx.is_visible()
-            and orch.is_visible(),
-            "bouton de la barre : la vue se ferme, les deux volets reviennent",
+            note.is_visible()
+            and "vide la conversation de l'onglet Harnais" in note.inner_text()
+            and "rétablie à la fin" in note.inner_text()
+            and page.locator("[aria-describedby~='ev-launch-note']").count() == 3
+            and "règles fixes sur le journal, sans LLM" in page.locator("#ev-settings").inner_text()
+            and _eval_state(r)["runs"] == [],
+            "l'effet sur la conversation est dit avant le clic et relié aux trois lancements ; "
+            "« règles fixes sur le journal, sans LLM » en tête",
         )
-        toggle.click()
-        expect(panel).to_be_visible(timeout=5000)
-        panel.locator("h3").focus()
-        page.keyboard.press("Escape")
-        expect(panel).to_have_count(0, timeout=5000)
+        read = page.locator("[data-focus-key='prompt']")
+        read.focus()
+        page.keyboard.press("Enter")
+        prompt = page.locator("#ev-prompt")
+        whole = _eval_state(r)["header"]["system_prompt"]["text"]
         r.check(
-            page.evaluate("() => document.activeElement.id") == "agent-eval-toggle",
-            "Échap dans la vue la ferme et rend le focus au bouton",
+            _flat(prompt.inner_text()) == _flat(whole)
+            and read.get_attribute("aria-expanded") == "true"
+            and page.evaluate("document.activeElement.dataset.focusKey") == "prompt",
+            "« Lire en entier » : le prompt système complet, au clavier, le focus reste",
+            prompt.inner_text()[:120],
         )
-        # 2b. Review: the page reloaded during a turn, « Lancer la suite » waits for the session
-        # (its state comes from `/api/state`, not from a live `session_state`).
+        read.click()
+        # 2b. The page opened during a turn: the launches wait for the session, the reason written.
+        r.goto_app()
+        r.wait_idle()
         seq = r.ev.mark()
         page.fill("#composer-input", "Quelle heure est-il ? [lent]")
         page.press("#composer-input", "Enter")
         r.wait_turn_started(seq, "l'envoi")
-        r.reload_app()
-        toggle.click()
-        suite = panel.get_by_role("button", name="Lancer la suite")
-        expect(suite).to_be_visible(timeout=10000)
-        disabled = suite.is_disabled()
+        _goto_evaluation(r)
+        blocked = run_all.get_attribute("aria-disabled")
+        why = page.locator("#ev-list .d1-reason").all_inner_texts()
         busy = (r.state().get("session_state") or {}).get("state")
         r.check(
-            busy != "idle" and disabled,
-            "rechargement pendant un tour : « Lancer la suite » désactivé tant que le tour dure",
-            f"session : {busy} · désactivé : {disabled}",
+            busy != "idle" and blocked == "true" and any(t.strip() for t in why),
+            "pendant un tour : « Tout lancer » inerte, la raison écrite à côté",
+            f"session : {busy} · {blocked} · {why}",
         )
         r.ev.wait("turn_ended", seq, timeout=60)
-        expect(suite).to_be_enabled(timeout=10000)
-        toggle.click()
-        expect(panel).to_have_count(0, timeout=5000)
-        toggle.click()
-        expect(panel.locator(".ae-case")).to_have_count(9, timeout=10000)
-        r.check(
-            "Lancez la suite pour obtenir une première exécution." in panel.inner_text()
-            and "Démonstration, pas un banc" in panel.inner_text(),
-            "vue vide : bandeau et « Lancez la suite… »",
-        )
-        # 3. The suite: the first-run warning, then the run.
-        panel.get_by_role("button", name="Lancer la suite").click()
-        warning = panel.locator(".ae-confirm")
-        expect(warning).to_contain_text("La conversation sera vidée", timeout=5000)
-        r.check(_eval_state(r)["runs"] == [], "avertissement du premier lancement : rien de lancé")
-        warning.get_by_role("button", name="Lancer").click()
-        progress = panel.locator(".ae-progress")
+        expect(run_all).not_to_have_attribute("aria-disabled", "true", timeout=10000)
+        # 3. Every case, once.
+        seq = r.ev.mark()
+        run_all.click()
+        progress = page.locator(".ev-progress")
         expect(progress).to_contain_text(re.compile(r"Cas \d sur 9"), timeout=10000)
-        reason = page.locator("#composer-reason")
-        expect(reason).to_contain_text("Évaluation de l'agent en cours", timeout=5000)
         r.check(
-            progress.get_attribute("role") == "status"
-            and page.locator("#composer-input").is_disabled()
-            and "Évaluation de l'agent en cours" in reason.inner_text()
-            and page.locator("#composer-stop").is_visible()
-            and panel.get_by_role("button", name="Lancer la suite").is_disabled(),
-            "en cours : barre « Cas n sur 9 », compositeur désactivé avec la raison, « Arrêter » "
-            "visible, « Lancer la suite » désactivé",
-            reason.inner_text(),
+            re.match(r"Cas \d sur 9 : ", page.locator("#ev-live[role=status]").inner_text())
+            and run_all.get_attribute("aria-disabled") == "true"
+            and current_step.get_attribute("data-step") == "2",
+            "en cours : « Cas n sur 9 », « Arrêter », les lancements inertes, étape 2",
+            _flat(progress.inner_text()),
         )
+        # The Harnais during the run: the turns name their case; back on the page, the run goes on.
+        r.goto_app()
         badge = page.locator("#chat .ae-badge").first
-        expect(badge).to_contain_text("Cas : ", timeout=30000)
+        expect(badge).to_contain_text(re.compile(r"^Cas : [^_]+$"), timeout=30000)
         r.check(
-            True, "Vue humain : les tours des cas portent le badge « Cas : … »", badge.inner_text()
+            page.locator("#composer-input").is_disabled(),
+            "Harnais pendant l'exécution : le badge « Cas : titre », le compositeur inactif",
+            badge.inner_text(),
         )
+        _goto_evaluation(r)
         state = _eval_finished(r, 0)
         heure = _eval_case(r, "heure_get_datetime")
         talvane = _eval_case(r, "code_talvane_apres_compaction")
         r.check(
-            heure.locator(".ae-status").inner_text() == "Réussi"
-            and mine.locator(".ae-status").inner_text() == "Échoué"
-            and "Outil non appelé" in mine.inner_text(),
-            "suite : heure_get_datetime « Réussi », le cas de séance « Échoué » avec sa "
-            "vérification",
-            mine.inner_text()[:200],
+            _flat(heure.locator(".ev-status").inner_text()) == "Réussi"
+            and _flat(mine.locator(".ev-status").inner_text()) == "Échoué"
+            and _flat(talvane.locator(".ev-status").inner_text()) == "Non lancé",
+            "tous les cas : heure « Réussi », le cas de séance « Échoué », Talvane « Non lancé »",
+            _flat(page.locator("#ev-list").inner_text()),
         )
+        shown = page.locator("#ev-list .ev-case[aria-current]")
+        expect(detail.locator("[data-role=tries]")).to_be_visible(timeout=10000)
         r.check(
-            talvane.locator(".ae-status").inner_text() == "Non lancé"
-            and re.search(r"4\s096", talvane.inner_text())
-            and "Fenêtre ▾" in talvane.inner_text(),
-            "code_talvane_apres_compaction « Non lancé » : la fenêtre exigée et le conseil",
-            talvane.inner_text()[:240],
+            _flat(shown.locator(".ev-status").inner_text()) == "Échoué"
+            and "non respectée" in detail.inner_text()
+            and "Règle non respectée ici : " in detail.inner_text(),
+            "à la fin, la page montre un cas échoué : la règle, sa raison, l'étape fautive",
+            _flat(detail.locator("[data-role=tries]").inner_text())[:400],
         )
-        # 4. The failure's trace.
-        show = mine.get_by_role("button", name="Voir le tour")
-        show.click()
-        trace = mine.locator("ol.ae-trace")
-        expect(trace).to_be_visible(timeout=5000)
+        talvane.click()
+        expect(detail.locator("[data-role=window]")).to_be_visible(timeout=5000)
+        window_text = detail.locator("[data-role=window]").inner_text()
         r.check(
-            trace.locator("li.fault").count() == 1
-            and "(événement fautif)" in trace.locator("li.fault").inner_text()
-            and mine.get_by_role("button", name="Masquer le tour").get_attribute("aria-expanded")
-            == "true",
-            "« Voir le tour » sur l'échec : la trace dépliée, un élément fautif",
-            trace.inner_text()[:300],
+            re.search(r"4\s096", window_text)
+            and re.search(r"8\s192", window_text)
+            and "Choisir cette fenêtre (le modèle se recharge)" in _flat(window_text)
+            and "Ce cas n'a pas été lancé : " in detail.inner_text(),
+            "Talvane « Non lancé » : la fenêtre exigée, la vôtre et « Choisir cette fenêtre »",
+            _flat(window_text),
         )
-        # 5. Three tries on one case.
+        # 4. Three tries of one case.
+        _goto_evaluation(r, f"?case={case_id}")
         runs = len(state["runs"])
-        heure.locator("select").select_option("3")
-        heure.get_by_role("button", name="Lancer").click()
-        _eval_finished(r, runs)
-        expect(heure.locator(".ae-dots i")).to_have_count(3, timeout=5000)
+        page.locator("[data-focus-key='run-3']").click()
+        expect(progress).to_contain_text(re.compile(r"Essai \d sur 3"), timeout=10000)
+        state = _eval_finished(r, runs)
+        tries = detail.locator("[data-role=tries]")
+        expect(tries.locator("thead th")).to_have_count(3, timeout=10000)
+        side = r.api(
+            "GET",
+            f"/api/agent_eval/runs/{state['runs'][-1]['run_id']}/side_by_side?case_id={case_id}",
+        ).json()
+        heads = [_flat(t) for t in tries.locator("thead th").all_inner_texts()]
+        verdicts = tries.locator("tbody").last.locator("tr:not(.ev-section) td").all_inner_texts()
+        marked = tries.locator("td.is-differs")
+        wanted = sum(bool(c and c["differs"]) for row in side["steps"] for c in row["cells"])
         r.check(
-            heure.locator(".ae-dots i.ok").count() == 3
-            and "3 réussis sur 3 · pass@3 : oui · pass^3 : oui" in heure.inner_text(),
-            "3 essais : trois ronds, « 3 réussis sur 3 · pass@3 : oui · pass^3 : oui »",
-            heure.inner_text()[:240],
+            heads == [f"Essai {n} Échoué" for n in (1, 2, 3)]
+            and _flat(mine.locator(".ev-status").inner_text()) == "0 sur 3"
+            and len(verdicts) == 3 * len(side["rules"])
+            and all("respectée" in v for v in verdicts)
+            and marked.count() == wanted
+            and "Que des échecs" in detail.inner_text(),
+            "3 essais côte à côte : un verdict par règle et par essai, « 0 sur 3 »",
+            f"{heads} · {wanted} écart(s) · {verdicts}",
         )
-        # 6. The system prompt changed, the suite again, A and B compared.
-        open_brick(page, "system_prompt")
+        table = detail.locator(".ev-cost .footprint-table")
+        cost = _flat(table.inner_text())
+        r.check(
+            all(word in cost for word in ("Essai 1", "Essai 3", "Total", "Durée", "Coût"))
+            and re.search(r"[ÉE]lectricité.*(Wh|non mesuré)", cost)
+            and re.search(r"[Cc]arbone.*(CO₂e|non mesuré)", cost),
+            "durée, coût, électricité et carbone de chaque essai et du total, « non mesuré » sinon",
+            cost,
+        )
+        fold = detail.locator("details[data-fold=reliability]")
+        r.check(
+            fold.get_attribute("open") is None
+            and _flat(fold.locator("summary").inner_text()) == "Fiabilité : pass@3 et pass^3",
+            "pass@3 et pass^3 dans un détail replié",
+        )
+        fold.locator("summary").click()
+        journal = detail.locator("details[data-fold=journal]")
+        journal.locator("summary").click()
+        expect(journal.locator(".ev-journal ol")).to_have_count(3, timeout=10000)
+        r.check(
+            "pass@3 : non." in fold.inner_text()
+            and "pass^3 : non." in fold.inner_text()
+            and journal.locator("li.is-fault").count() == 3
+            and "(événement fautif)" in journal.locator("li.is-fault").first.inner_text(),
+            "les détails dépliés : pass@3 et pass^3 « non », le journal des 3 essais, la faute "
+            "marquée",
+            _flat(fold.inner_text()),
+        )
+        r.shot("evaluation-essais")
+
+        # 4b. The fake model plays the same thing each time: the server's answer is given here a
+        # second try that departs (its last step missing) and a third with no call.
+        def departing(route) -> None:  # noqa: ANN001
+            response = route.fetch()
+            body = response.json()
+            cells = body["steps"][-1]["cells"]
+            cells[1] = {"text": None, "differs": True, "faults": []}
+            for row in body["steps"] + body["rules"]:
+                row["cells"][2] = None
+            body["trials"][2] |= {"status": "not_run", "measure": None, "has_trace": False}
+            route.fulfill(response=response, json=body)
+
+        page.route("**/side_by_side?*", departing)
+        try:
+            _goto_evaluation(r, f"?case={case_id}")
+            expect(marked).to_have_count(1, timeout=10000)
+            text = _flat(marked.inner_text())
+            r.check(
+                text == "Écart Rien à cette étape"
+                and marked.locator("svg.ico").count() == 1
+                and r.css(marked, "outline-style") == "dashed"
+                and "« Écart » : " in detail.inner_text()
+                and "Essai non lancé" in tries.inner_text(),
+                "un essai qui s'éloigne : le mot « Écart », un drapeau et un cadre en tirets",
+                text,
+            )
+            marked.scroll_into_view_if_needed()
+            r.shot("evaluation-ecart")
+        finally:
+            page.unroute("**/side_by_side?*", departing)
+        # 4c. One try before, three after: the comparison says that it is only a hint.
+        page.locator(".ev-steps [data-step='3']").click()
+        row = page.locator(f"#ev-compare tr[data-case-id='{case_id}']")
+        expect(row).to_be_visible(timeout=10000)
+        said = _flat(row.inner_text())
+        r.check(
+            "Essais lancés : 1 sur 1 ; réussis : 0" in said
+            and "Essais lancés : 3 sur 3 ; réussis : 0" in said
+            and "à confirmer : essais inégaux ou incomplets" in said
+            and "1 cas n'a pas le même nombre d'essais"
+            in page.locator("#ev-compare .ev-note").inner_text(),
+            "1 essai contre 3 : la comparaison dit que l'effet n'est qu'une indication",
+            said,
+        )
+        r.shot("evaluation-essais-inegaux")
+        page.locator(".ev-steps [data-step='1']").click()
+        # 5. The system prompt changed from the page's own link, every case again, compared.
+        page.locator("#ev-settings a[href='/?open=model']").click()
+        expect(page.locator("#model-picker")).to_have_attribute(
+            "aria-expanded", "true", timeout=10000
+        )
+        r.check("open=" not in page.url, "« Changer » ouvre le menu du modèle", page.url)
+        _goto_evaluation(r)
+        page.locator("#ev-settings a[href='/?open=system_prompt']").click()
+        expect(page.locator("#system-prompt-text")).to_be_visible(timeout=10000)
         page.fill("#system-prompt-text", pirate)
         page.click("#system-prompt-save")
         expect(page.locator("#system-prompt-status")).to_contain_text(
             "Prompt système enregistré", timeout=5000
         )
+        r.check("open=" not in page.url, "« Changer » ouvre le tiroir du prompt système", page.url)
         close_brick(page)
-        page.mouse.move(0, 0)
-        page.wait_for_timeout(1200)  # the view reads its header again at most once a second
-        panel.locator("h3").hover()
-        expect(panel.locator(".ae-head").first).to_contain_text("(modifié)", timeout=10000)
-        state = _eval_state(r)
-        runs = len(state["runs"])
-        panel.get_by_role("button", name="Lancer la suite").click()
-        state = _eval_finished(r, runs)
-        suites = [x["run_id"] for x in state["runs"] if x["scope"] == "suite"]
-        panel.locator(f"input[name='agent-eval-pick-a'][value='{suites[0]}']").check()
-        panel.locator(f"input[name='agent-eval-pick-b'][value='{suites[1]}']").check()
-        panel.get_by_role("button", name="Comparer A et B").click()
-        compared = panel.locator("table.ae-table[data-role='comparison']")
-        expect(compared).to_be_visible(timeout=5000)
-        head = compared.locator("xpath=preceding-sibling::p[1]")
-        r.check(
-            head.inner_text() == "Diffère : prompt système."
-            and compared.locator("tbody tr").count() == 9,
-            "A et B : « Diffère : prompt système. », une ligne par cas",
-            head.inner_text(),
+        _goto_evaluation(r)
+        expect(page.locator("#ev-settings")).to_contain_text("modifié", timeout=10000)
+        compared = page.locator("#ev-compare [data-role=comparison]")
+        step3 = page.locator(".ev-steps [data-step='3']")
+        for differs in ("Ce qui a changé : le prompt système.", "Rejeu témoin : "):
+            runs = len(_eval_state(r)["runs"])
+            run_all.click()
+            state = _eval_finished(r, runs)
+            step3.click()
+            expect(compared).to_be_visible(timeout=10000)
+            suites = [x["run_id"] for x in state["runs"] if x["scope"] == "suite"]
+            picked = [
+                page.locator(f"[data-focus-key='pick:{side}']").input_value()
+                for side in ("before", "after")
+            ]
+            effects = [_flat(t) for t in compared.locator("tbody td:last-child").all_inner_texts()]
+            headline = _flat(page.locator("#ev-compare .ev-big").inner_text())
+            counted = [effects.count("corrigé"), effects.count("régressé")]
+            r.check(
+                picked == suites[-2:]
+                and differs in page.locator("#ev-compare").inner_text()
+                and len(effects) == 9
+                and set(effects) <= {"corrigé", "régressé", "inchangé", "non lancé"}
+                and "non lancé" in effects
+                and (counted == [0, 0]) == (headline == "Aucun cas n'a changé de résultat"),
+                f"« {differs} » : les deux dernières exécutions face à face, chaque cas classé",
+                f"{headline} · {effects}",
+            )
+            if differs.startswith("Ce qui"):
+                r.shot("evaluation-comparaison")
+            page.locator(".ev-steps [data-step='1']").click()
+        # 6. One run twice: said, no table.
+        step3.click()
+        page.locator("[data-focus-key='pick:before']").select_option(suites[-1])
+        expect(page.locator("#ev-compare")).to_contain_text(
+            "Choisissez deux exécutions différentes."
         )
-        changes = compared.locator("tbody td:last-child").all_inner_texts()
-        r.check(
-            all(c in ("régressé", "corrigé", "inchangé") for c in changes)
-            and "inchangé" in changes,
-            "chaque ligne dit « régressé », « corrigé » ou « inchangé »",
-            ", ".join(changes),
-        )
-        # A control rerun: the same suite twice without a change.
-        state = _eval_state(r)
-        runs = len(state["runs"])
-        panel.get_by_role("button", name="Lancer la suite").click()
-        state = _eval_finished(r, runs)
-        suites = [x["run_id"] for x in state["runs"] if x["scope"] == "suite"]
-        panel.locator(f"input[name='agent-eval-pick-a'][value='{suites[1]}']").check()
-        panel.locator(f"input[name='agent-eval-pick-b'][value='{suites[2]}']").check()
-        panel.get_by_role("button", name="Comparer A et B").click()
-        expect(compared).to_be_visible(timeout=5000)
-        r.check(
-            head.inner_text().startswith("Rejeu témoin : ce qui change ici vient du modèle"),
-            "deux exécutions sans changement : la ligne de rejeu témoin",
-            head.inner_text(),
-        )
-        # 7. « Arrêter »: during the last case (the slow one), then nothing is left to run.
+        r.check(compared.count() == 0, "la même exécution deux fois : la page le dit")
+        page.locator(".ev-steps [data-step='1']").click()
+        # 7. « Arrêter »: during the last case (the slow one).
         runs = len(state["runs"])
         seq = r.ev.mark()
-        panel.get_by_role("button", name="Lancer la suite").click()
+        run_all.click()
         r.ev.wait("turn_started", seq, lambda p: p.get("case_id") == case_id, 120)
         expect(progress).to_contain_text("Cas 9 sur 9", timeout=10000)
         progress.get_by_role("button", name="Arrêter").click()
         expect(progress).to_contain_text("Arrêt demandé…", timeout=5000)
-        page.wait_for_timeout(1500)  # a poll or two after the click
-        focused = page.evaluate(
-            "() => document.activeElement.dataset.focusKey || document.activeElement.id"
-        )
-        r.check(
-            focused in ("progress", "agent-eval-title"),
-            "« Arrêter » : le focus reste dans la vue (la barre, puis le titre), pas sur la page",
-            focused,
-        )
         state = _eval_finished(r, runs)
-        focused = page.evaluate("() => document.activeElement.id || document.activeElement.tagName")
+        mine.click()
+        focused = page.evaluate("() => document.activeElement.dataset.focusKey")
         r.check(
-            focused == "agent-eval-title",
-            "fin de l'exécution arrêtée : la barre disparue, le focus passe au titre de la vue",
-            focused,
+            state["runs"][-1]["status"] == "cancelled"
+            and _flat(mine.locator(".ev-status").inner_text()) == "Non lancé"
+            and page.locator("#ev-live").inner_text() == "Exécution arrêtée."
+            and focused == f"case:{case_id}",
+            "« Arrêter » : le cas restant « Non lancé », la fin dite au lecteur d'écran",
+            f"{_flat(mine.inner_text())} · {focused}",
         )
-        last = state["runs"][-1]
-        r.check(
-            last["status"] == "cancelled"
-            and mine.locator(".ae-status").inner_text() == "Non lancé"
-            and "arrêté" in mine.inner_text().lower(),
-            "« Arrêter » : le cas restant « Non lancé », « arrêté », exécution marquée",
-            mine.inner_text()[:200],
-        )
-        row = panel.locator(f"tr[data-run-id='{last['run_id']}']")
-        r.check(
-            "· arrêtée" in row.inner_text(),
-            "la ligne de l'exécution dit « arrêtée »",
-            row.inner_text(),
-        )
-        # 8. The configuration restored.
         r.check(
             r.bricks_state()["system_prompt"]["is_default"] is False,
-            "configuration rétablie : le prompt système modifié reste",
+            "configuration rétablie après l'arrêt : le prompt système modifié reste",
         )
-        open_brick(page, "system_prompt")
-        r.check(
-            page.input_value("#system-prompt-text") == pirate, "le tiroir montre le texte modifié"
-        )
-        close_brick(page)
-        # 9. « Effacer mes cas ».
-        panel.get_by_role("button", name="Effacer mes cas").click()
-        confirm = panel.locator(".ae-confirm")
+        # 8. « Effacer mes cas ».
+        page.locator("[data-focus-key='clear']").click()
+        confirm = page.locator(".ev-confirm")
         expect(confirm).to_contain_text(
-            "Effacer le cas de séance ? Les cas fournis restent.", timeout=5000
+            "Effacer votre cas ? Les cas fournis restent.", timeout=5000
         )
-        r.check(confirm.get_attribute("role") == "alert", "confirmation dans la page (role=alert)")
+        r.check(
+            confirm.get_attribute("role") == "alert"
+            and page.evaluate("document.activeElement.dataset.focusKey") == "clear-no",
+            "« Effacer mes cas » demande une confirmation dans la page, le focus sur « Annuler »",
+        )
         confirm.get_by_role("button", name="Effacer").click()
         expect(mine).to_have_count(0, timeout=5000)
         r.check(
             json.loads(saved_file.read_text(encoding="utf-8")) == {"version": 1, "cases": []}
-            and panel.locator(".ae-case").count() == 8
-            and "Aucun cas de séance" in panel.inner_text()
-            and panel.locator("table.ae-table:not([data-role]) tbody tr").count()
-            == len(state["runs"]),
-            "« Effacer mes cas » : « Mes cas » vide, les fournis et les exécutions restent",
+            and page.locator("#ev-list .ev-case").count() == 8
+            and "Aucun. Dans Harnais, « En faire un cas »" in page.locator("#ev-list").inner_text(),
+            "« Mes cas » vide, les cas fournis restent",
         )
-        r.shot("agent-eval")
-        # 10. English, then German.
-        for lang, title, banner, passed in (
-            ("en", "Evaluate the agent", "A demonstration, not a benchmark", "Passed"),
-            ("de", "Agent bewerten", "Eine Demonstration, kein Benchmark", "Bestanden"),
-        ):
-            _switch_language(r, lang)
-            toggle.click()
-            expect(panel.locator(".ae-case")).to_have_count(8, timeout=10000)
-            r.check(
-                panel.locator("h3").inner_text() == title
-                and toggle.inner_text() == title
-                and banner in panel.inner_text()
-                and _eval_case(r, "heure_get_datetime").locator(".ae-status").inner_text()
-                == passed,
-                f"vue en {lang} : titre, bandeau et statuts traduits",
-                panel.inner_text()[:200],
-            )
-            toggle.click()
     finally:
         try:
-            if page.locator("#agent-eval-panel").count():
-                toggle.click()
-            if r.state().get("language") != "fr":
-                _switch_language(r, "fr")
             r.api("POST", "/api/intentions/stop", {})
+            r.goto_app()
             r.wait_idle(120)
             r.api("DELETE", "/api/agent_eval/cases")
             if not r.bricks_state()["system_prompt"]["is_default"]:
@@ -29833,7 +32240,181 @@ def s_agent_eval(r: Run) -> None:
             if (r.state().get("context_window_state") or {}).get("configured") != 4096:
                 _apply_window(r, 4096)
         except Exception as exc:  # noqa: BLE001 - reported, the scenario's own error kept
-            r.check(False, "nettoyage : français, 4 096, prompt par défaut", repr(exc))
+            r.check(False, "nettoyage : 4 096, prompt par défaut", repr(exc))
+
+
+# The shared bar: its content wider than its box, its links cut, two controls one over another,
+# a control out of the bar or of the window.
+_SEVEN_TABS_JS = """() => {
+  const nav = document.querySelector('nav.site-nav');
+  const bar = nav.getBoundingClientRect();
+  const seen = [...nav.querySelectorAll(':scope > a, .bar-button, .display-menu-toggle, '
+    + '.glossary-button, #glossary-toggle')].filter((e) => e.getClientRects().length);
+  const name = (e) => e.id || e.textContent.trim();
+  const out = [];
+  for (const [what, e] of [['barre', nav], ['page', document.scrollingElement]])
+    if (e.scrollWidth > e.clientWidth + 1) out.push(`${what} +${e.scrollWidth - e.clientWidth}`);
+  const tabs = nav.querySelectorAll(':scope > a:not(.site-nav-brand)').length;
+  if (tabs !== 7) out.push(`${tabs} onglets`);
+  seen.forEach((e, i) => {
+    const b = e.getBoundingClientRect();
+    if (e.matches('a') && e.scrollWidth > e.clientWidth + 1) out.push(`${name(e)} coupé`);
+    if (b.left < 0 || b.right > innerWidth + 1 || b.top < bar.top - 1 || b.bottom > bar.bottom + 1)
+      out.push(`${name(e)} hors de la barre`);
+    for (const f of seen.slice(i + 1)) {
+      if (e.contains(f) || f.contains(e)) continue;
+      const c = f.getBoundingClientRect();
+      if (b.left < c.right - 1 && c.left < b.right - 1
+        && b.top < c.bottom - 1 && c.top < b.bottom - 1)
+        out.push(`${name(e)} sur ${name(f)}`);
+    }
+  });
+  const main = document.querySelector('#main-content').getBoundingClientRect();
+  if (main.top < bar.bottom - 1) out.push('la barre recouvre la page');
+  return out;
+}"""
+
+
+def _evaluation_during_run(r: Run) -> None:
+    """U15: the page opened during a run while the server does not answer: once it does, the page
+    goes to the results and says the end."""
+    page = r.page
+    page.route("**/api/agent_eval/state", lambda route: route.abort())
+    page.goto(f"{r.stack.app_url}/evaluation")
+    expect(page.locator("#ev-messages [role=alert]")).to_be_visible(timeout=10000)
+    before = len(_eval_state(r)["runs"])
+    r.api("POST", "/api/agent_eval/runs", {"case_id": None, "k": 1})
+    page.unroute("**/api/agent_eval/state")
+    expect(page.locator(".ev-progress")).to_be_visible(timeout=10000)
+    step = page.locator(".ev-steps [aria-current='step']").get_attribute("data-step")
+    _eval_finished(r, before)
+    said = page.locator("#ev-live").text_content()
+    r.check(
+        step == "2" and said.startswith("Exécution finie : "),
+        "page ouverte pendant une exécution, serveur muet : à la reprise, étape 2, puis la "
+        "fin annoncée",
+        f"étape {step}, {said!r}",
+    )
+
+
+def s_evaluation_page(r: Run) -> None:
+    """U7: the shared bar with its seven tabs, « Dépense » and the refusals shown (injected into
+    `/api/state`), in three languages, normal and projection, from 840 to 1 600 px on one line, and
+    at 390 and 360 px; then the page Évaluation itself: light, dark, projection, 390 px, the case
+    under the list, the keyboard's focus rings."""
+    page = r.page
+
+    def fake_state(route) -> None:  # noqa: ANN001
+        response = route.fetch()
+        body = response.json() | {
+            "consumption_updated": BAR_MIXED_FOOTPRINT,
+            "security_journal_preview": BAR_FAKE_SECURITY,
+        }
+        route.fulfill(response=response, json=body)
+
+    page.route("**/api/state", fake_state)
+    try:
+        for lang, label in (("fr", "Évaluation"), ("en", "Evaluation"), ("de", "Bewertung")):
+            r.goto_app()
+            _switch_language(r, lang)
+            _goto_evaluation(r)
+            expect(page.locator("#bar-spend-toggle")).to_be_visible(timeout=10000)
+            tabs = page.locator(".site-nav > a:not(.site-nav-brand)").all_inner_texts()
+            r.check(
+                len(tabs) == 7 and tabs[5] == label,
+                f"{lang} : sept onglets, « {label} » avant « Modèles »",
+                str(tabs),
+            )
+            for projection in (False, True):
+                if projection:
+                    _toggle_projection(page)
+                problems = []
+                for width in (360, 390, 640, 720, 768, 840, 880, 911, 1000, 1024, 1100, 1152, 1200,
+                              1280, 1366, 1400, 1440, 1500, 1600, 1700):  # fmt: skip
+                    page.set_viewport_size({"width": width, "height": 800})
+                    page.wait_for_timeout(60)
+                    if found := page.evaluate(_SEVEN_TABS_JS):
+                        problems.append(f"{width} : {found}")
+                    height = page.locator("nav.site-nav").bounding_box()["height"]
+                    if width >= 840 and height > 60:
+                        problems.append(f"{width} : barre haute de {height:.0f} px")
+                mode = "projection" if projection else "normal"
+                r.check(
+                    not problems,
+                    f"{lang}, mode {mode} : sept onglets, « Dépense » et les refus, sur une ligne "
+                    "dès 840 px, rien de recouvert à 390 px",
+                    " | ".join(problems),
+                )
+                if lang == "fr":
+                    page.set_viewport_size({"width": 1600, "height": 900})
+                    r.shot(f"evaluation-{mode}")
+            _toggle_projection(page)
+            page.set_viewport_size({"width": 1600, "height": 900})
+        r.goto_app()
+        _switch_language(r, "fr")
+        # The first reads fail: no launch without its warning, then the page recovers by itself.
+        run_all = page.locator("[data-focus-key='run-all']")
+        page.route("**/api/agent_eval/state", lambda route: route.abort())
+        page.goto(f"{r.stack.app_url}/evaluation?case=code_talvane_apres_compaction")
+        expect(run_all).to_be_visible(timeout=10000)
+        blind = run_all.get_attribute("aria-disabled"), page.locator("#ev-launch-note").count()
+        page.unroute("**/api/agent_eval/state")
+        expect(run_all).not_to_have_attribute("aria-disabled", "true", timeout=10000)
+        page.route("**/api/agent_eval/cases", lambda route: route.abort(), times=1)
+        page.goto(f"{r.stack.app_url}/evaluation?case=code_talvane_apres_compaction")
+        chosen = _eval_case(r, "code_talvane_apres_compaction")
+        expect(chosen).to_have_attribute("aria-current", "true", timeout=10000)
+        r.check(
+            blind == ("true", 0) and page.locator("#ev-launch-note").is_visible(),
+            "serveur muet à l'ouverture : aucun lancement sans l'avertissement, puis la page se "
+            "remet seule, le cas de l'adresse gardé",
+            str(blind),
+        )
+        _evaluation_during_run(r)
+        _goto_evaluation(r)
+        page.evaluate("() => document.documentElement.setAttribute('data-theme', 'dark')")
+        r.shot("evaluation-sombre")
+        page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.emulate_media(reduced_motion="reduce")
+        last = page.locator("#ev-list .ev-case").last
+        last.click()
+        page.wait_for_timeout(300)
+        top = page.locator("#ev-detail").evaluate("e => e.getBoundingClientRect().top")
+        scroll = page.evaluate(_H_SCROLL_JS)
+        r.check(
+            scroll <= 1
+            and 0 <= top < 300
+            and page.locator("#ev-detail h2").first.inner_text()
+            == last.locator(".ev-case-title").inner_text(),
+            "390 px : le cas choisi vient sous les yeux, rien ne dépasse en largeur",
+            f"défilement {scroll}, haut du cas {top:.0f}, {page.evaluate(_WIDEST_JS)}",
+        )
+        r.shot("evaluation-390")
+        page.set_viewport_size({"width": 1600, "height": 900})
+        rings = {}
+        for key in ("run-all", "run-3", "prompt", "case:heure_get_datetime"):
+            for theme in ("light", "dark"):
+                page.evaluate(
+                    f"() => document.documentElement.setAttribute('data-theme', '{theme}')"
+                )
+                target = page.locator(f"[data-focus-key='{key}']")
+                target.focus()
+                page.keyboard.press("Shift+Tab")
+                page.keyboard.press("Tab")
+                rings[f"{key} {theme}"] = r.css(target, "outline-style") == "solid" and r.css(
+                    target, "outline-color"
+                ) == r.token_color("--color-focus")
+        page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
+        r.check(all(rings.values()), "anneau de focus visible, en clair et en sombre", str(rings))
+    finally:
+        page.unroute("**/api/state", fake_state)
+        page.emulate_media(reduced_motion="no-preference")
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        if _projection_on(page):
+            _toggle_projection(page)
+        r.goto_app()
+        _switch_language(r, "fr")
 
 
 # inner_text ignores an ellipsis or a clip: the line must show its whole text.
@@ -30578,8 +33159,10 @@ def s_parcours_guide(r: Run) -> None:
     r.check(
         _flat(step.inner_text()) == "Parcours terminé. Passez au scénario suivant."
         and _flat(count.inner_text()) == "3 étapes faites"
-        and _guide_target(page) == ["scenario-next"],
-        "coche à la main : parcours terminé, la flèche « Scénario suivant » est désignée",
+        and _guide_target(page) == []
+        and page.locator("#guide-do").is_visible()
+        and _flat(page.locator("#guide-do").inner_text()).startswith("Scénario suivant : "),
+        "coche à la main : parcours terminé, le bouton propose la suite, rien n'est désigné",
         _flat(step.inner_text()),
     )
     r.check(
@@ -30807,6 +33390,349 @@ def s_parcours_guide(r: Run) -> None:
     r.check(page.locator("#guide").is_visible(), "case « Parcours guidé » : le parcours revient")
 
 
+# U3: the fake changes an input only, the programme the page reads (the « Découverte » journey
+# ends on « LLM nu », a guided scenario), while `sessionStorage.u3_last` is set.
+_U3_LAST_JOURNEY_JS = """
+(() => {
+  const alter = (value) => {
+    if (sessionStorage.getItem('u3_last') !== '1') return value;
+    for (const p of [value?.program, value?.scenario_changed?.program, value?.payload?.program]) {
+      const journey = p?.journeys?.find((j) => j.id === 'discovery');
+      if (journey) journey.scenarios = ['system_prompt', 'bare_llm'];
+    }
+    return value;
+  };
+  const parse = JSON.parse;
+  JSON.parse = (...args) => alter(parse(...args));
+  const json = Response.prototype.json;
+  Response.prototype.json = async function () { return alter(await json.call(this)); };
+})();
+"""
+
+
+# The share of a text really drawn on screen: its lines' boxes, probed at five points each (a
+# clipped, covered or off-screen text answers another element).
+_U3_SEEN_JS = """(id) => {
+  const node = document.getElementById(id);
+  const range = document.createRange();
+  range.selectNodeContents(node);
+  let seen = 0, all = 0;
+  for (const b of range.getClientRects()) {
+    for (const x of [0.02, 0.25, 0.5, 0.75, 0.98]) {
+      all += 1;
+      const hit = document.elementFromPoint(b.left + b.width * x, b.top + b.height / 2);
+      if (hit && (hit === node || node.contains(hit))) seen += 1;
+    }
+  }
+  return all ? seen / all : 0;
+}"""
+
+# How many pixels of the tour's line the « Annuler » banner covers (0: none).
+_U3_COVERED_JS = """() => {
+  const b = document.querySelector('.d2-undo-box').getBoundingClientRect();
+  return Math.max(0, ...['guide-do', 'guide-next-warning'].map((id) => {
+    const g = document.getElementById(id).getBoundingClientRect();
+    const w = Math.min(b.right, g.right) - Math.max(b.left, g.left);
+    const h = Math.min(b.bottom, g.bottom) - Math.max(b.top, g.top);
+    return w > 0 && h > 0 ? Math.round(w * h) : 0;
+  }));
+}"""
+
+
+def s_scenario_suivant(r: Run) -> None:
+    """U3: the tour done, « Faire cette étape » becomes « Scénario suivant : {titre} » in its
+    place: warning read with it, same effect as the arrow in the journey chosen, focus kept, no
+    launch by a double click, greyed during a turn, long title cut at 390 px in German and in
+    projection, end message and no button after the journey's last scenario."""
+    page = r.page
+    page.set_viewport_size({"width": 1600, "height": 900})
+    _switch_language(r, "fr")
+    r.api("POST", "/api/intentions/guide_enabled", {"enabled": True})
+    r.api("POST", "/api/intentions/progress", {"journey_id": "full", "done": []})
+    titles = {
+        k: v["title_text"] for k, v in _scenarios_yaml()["scenarios"].items() if "title_text" in v
+    }
+    button = page.locator("#guide-do")
+    warning = page.locator("#guide-next-warning")
+    active = lambda: r.state()["scenario_changed"]["active"]  # noqa: E731
+    focused = lambda: page.evaluate("() => document.activeElement.id")  # noqa: E731
+
+    def finish(scenario: str, last: int) -> None:
+        # Launching the scenario already active announces no tour: another one first.
+        if active() == scenario:
+            r.launch("system_prompt")  # in the full programme and in « Découverte »
+        seq = r.ev.mark()
+        r.launch(scenario)
+        _guide_wait(r, seq, 0)
+        seq = r.ev.mark()
+        r.api("POST", "/api/intentions/guide_mark", {"step": last, "done": True})
+        _guide_wait(r, seq, None)
+
+    # 1. The tour done: the button's new role, its warning, no halo.
+    finish("bare_llm", 2)
+    wanted = f"Scénario suivant : {titles['short_memory']}"
+    r.check(
+        button.is_visible()
+        and _flat(button.inner_text()) == wanted
+        and button.get_attribute("aria-label") == wanted
+        and button.get_attribute("title") == wanted
+        and warning.is_visible()
+        and _flat(warning.inner_text()) == "La conversation sera vidée."
+        and button.get_attribute("aria-describedby") == "guide-next-warning"
+        and _guide_target(page) == [],
+        "étapes finies : le bouton nomme la suite, l'avertissement est visible et lu, sans halo",
+        _flat(button.inner_text()),
+    )
+    r.shot("u3-scenario-suivant")
+    _pick_theme(page, "dark")
+    time.sleep(0.3)
+    r.shot("u3-scenario-suivant-sombre")
+    _pick_theme(page, "system")
+
+    # 2. A double click on the last step's « Faire »: the second one launches nothing.
+    seq = r.ev.mark()
+    r.launch("reasoning")
+    _guide_wait(r, seq, 0)
+    r.send("Bonjour [raisonne]")
+    r.send("Encore bonjour")  # « Comparer deux tours » needs two
+    seq = r.ev.mark()
+    r.api("POST", "/api/intentions/guide_mark", {"step": 3, "done": True})
+    _guide_wait(r, seq, 4)
+    seq = r.ev.mark()
+    button.dblclick()
+    _guide_wait(r, seq, None)
+    time.sleep(0.5)
+    r.check(
+        active() == "reasoning" and _flat(button.inner_text()).startswith("Scénario suivant : "),
+        "double clic sur la dernière étape : le scénario suivant n'est pas lancé",
+        str(active()),
+    )
+    page.locator("#ctx").get_by_role("button", name="Fermer").click()
+
+    # 3. During a turn: greyed with the arrow's own reason, a click does nothing.
+    finish("bare_llm", 2)
+    seq = r.ev.mark()
+    r.api("POST", "/api/intentions/send", {"message": "[lent] Bonjour"})
+    r.wait_turn_started(seq, "tour lent")
+    time.sleep(0.3)
+    why = page.locator("#guide-do-d1-why")
+    r.check(
+        button.get_attribute("aria-disabled") == "true"
+        and page.locator("#scenario-next").get_attribute("aria-disabled") == "true"
+        and why.is_visible()
+        and why.inner_text() == page.locator("#scenario-next-d1-why").text_content(),
+        "pendant un tour : le bouton est bloqué comme la flèche, même raison écrite",
+    )
+    button.click(force=True)
+    r.ev.wait("turn_ended", seq, timeout=60)
+    r.wait_idle()
+    r.check(
+        active() == "bare_llm" and button.get_attribute("aria-disabled") is None,
+        "clic pendant le tour sans effet ; le bouton revient à la fin du tour",
+        str(active()),
+    )
+
+    # 4. Keyboard: Enter launches the next one, the focus stays on the button.
+    button.focus()
+    seq = r.ev.mark()
+    page.keyboard.press("Enter")
+    _guide_wait(r, seq, 0)
+    ok, _ = r.poll(lambda: focused() == "guide-do", 5)
+    r.check(
+        active() == "short_memory"
+        and ok
+        and button.get_attribute("aria-label") == "Faire cette étape"
+        and button.get_attribute("aria-describedby") is None
+        and warning.is_hidden()
+        and r.state()["scenario_changed"]["progress"]["journey"] == "full",
+        "Entrée : scénario suivant lancé, le focus reste sur le bouton redevenu « Faire »",
+        f"{active()} {focused()}",
+    )
+
+    # 4a. Enter held down: the repeats do not run the new scenario's first step (a message sent).
+    finish("bare_llm", 2)
+    button.focus()
+    seq = r.ev.mark()
+    page.keyboard.down("Enter")
+    _guide_wait(r, seq, 0)
+    for _ in range(5):
+        page.keyboard.down("Enter")  # already down: a repeated keydown
+        time.sleep(0.05)
+    page.keyboard.up("Enter")
+    time.sleep(0.5)
+    r.check(
+        active() == "short_memory" and not r.ev.since(seq, "turn_started"),
+        "Entrée maintenue : un seul scénario lancé, sa première étape ne part pas",
+        str(active()),
+    )
+
+    # 4b. Two separate clicks while the launch is under way: one request.
+    finish("bare_llm", 2)
+    held: list[Any] = []
+    page.route("**/api/intentions/scenario", lambda route: held.append(route))
+    try:
+        button.click()
+        time.sleep(0.7)  # longer than a double click: `detail` is 1 again
+        busy = button.get_attribute("aria-busy")
+        button.click()
+        time.sleep(0.3)
+        sent = len(held)
+        seq = r.ev.mark()
+        for route in held:
+            route.continue_()
+        _guide_wait(r, seq, 0)
+    finally:
+        page.unroute("**/api/intentions/scenario")
+    r.check(
+        sent == 1 and busy == "true" and active() == "short_memory",
+        "deux clics séparés pendant l'envoi : une seule demande",
+        f"{sent} {busy} {active()}",
+    )
+    r.check(
+        button.get_attribute("aria-busy") == "false",
+        "lancement fini : le bouton n'est plus occupé",
+    )
+
+    # 4c. The next scenario has no tour: the focus goes to the message field.
+    finish("reasoning", 4)  # the last of module 1
+    button.focus()
+    page.keyboard.press("Enter")
+    ok, _ = r.poll(lambda: focused() == "composer-input", 5)
+    r.check(
+        ok and active() not in ("reasoning", None) and page.locator("#guide").is_hidden(),
+        "scénario suivant sans parcours guidé : le focus va au champ de message",
+        f"{active()} {focused()}",
+    )
+
+    # 4d. The « Annuler » banner (U2) shown at the same time leaves the button and warning free.
+    # Erasing starts the tour again: it is finished again while the banner is still there.
+    alone = page.locator('.pane[data-pane="human"] [data-action="focus"]')
+    for width, height in ((1600, 900), (1280, 720), (390, 844)):
+        page.set_viewport_size({"width": width, "height": height})
+        if width == 390:
+            alone.click()  # the pane alone, as a phone shows it
+        finish("bare_llm", 2)
+        r.send("Bonjour")
+        seq = r.ev.mark()
+        page.click("#clear-conversation")
+        expect(page.locator("#d2-undo-button")).to_be_visible(timeout=5000)
+        r.api("POST", "/api/intentions/guide_mark", {"step": 2, "done": True})
+        _guide_wait(r, seq, None)
+        button.scroll_into_view_if_needed()
+        time.sleep(0.3)
+        covered = page.evaluate(_U3_COVERED_JS)
+        r.shot(f"u3-annuler-{width}")
+        r.check(
+            warning.is_visible()
+            and _flat(button.inner_text()) == wanted
+            and page.locator("#d2-undo-button").is_visible()
+            and covered == 0,
+            f"{width} px : le bandeau « Annuler » ne couvre ni le bouton ni l'avertissement",
+            str(covered),
+        )
+        page.locator("#d2-undo .d2-undo-close").click()
+    alone.click()
+    page.set_viewport_size({"width": 1600, "height": 900})
+
+    # 5. The journey chosen decides what comes next, as for the arrow.
+    r.api("POST", "/api/intentions/progress", {"journey_id": "discovery", "done": []})
+    finish("bare_llm", 2)
+    r.check(
+        _flat(button.inner_text()) == f"Scénario suivant : {titles['system_prompt']}",
+        "parcours Découverte : après LLM nu vient Prompt système",
+        _flat(button.inner_text()),
+    )
+    seq = r.ev.mark()
+    button.click()
+    _guide_wait(r, seq, 0)
+    r.check(active() == "system_prompt", "clic : le scénario nommé est lancé", str(active()))
+
+    # 6. Long title cut: 390 px in German, then projection.
+    page.set_viewport_size({"width": 1280, "height": 720})
+    finish("bare_llm", 2)
+    height = page.evaluate("() => document.getElementById('chat').getBoundingClientRect().height")
+    r.check(height >= 138, "1280 x 720 : la conversation garde ses 138 px", str(height))
+    r.shot("u3-scenario-suivant-1280")
+    page.set_viewport_size({"width": 1600, "height": 900})
+    _switch_language(r, "de")
+    finish("bare_llm", 2)
+    page.set_viewport_size({"width": 390, "height": 844})
+    focus = page.locator('.pane[data-pane="human"] [data-action="focus"]')
+    focus.click()
+    time.sleep(0.5)
+    fits = (
+        "() => { const n = document.getElementById('guide-do');"
+        " const b = n.getBoundingClientRect();"
+        " const g = document.getElementById('guide').getBoundingClientRect();"
+        " const d = document.documentElement;"
+        " return [b.width, b.left - g.left, g.right - b.right, d.clientWidth - d.scrollWidth]; }"
+    )
+    text = _flat(button.inner_text())
+    box = page.evaluate(fits)
+    r.check(
+        text.startswith("Nächstes Szenario: ")
+        and button.get_attribute("aria-label") == text
+        and _flat(warning.inner_text()) == "Die Unterhaltung wird geleert."
+        and box[0] > 24
+        and min(box[1:]) >= -1,
+        "390 px, allemand : le bouton tient dans la ligne, sans élargir la page",
+        f"{text} {box}",
+    )
+    button.scroll_into_view_if_needed()
+    seen = page.evaluate(_U3_SEEN_JS, "guide-next-warning")
+    r.check(seen == 1, "390 px, allemand : l'avertissement se lit en entier à l'écran", str(seen))
+    r.shot("u3-scenario-suivant-390-de")
+    # A title longer than any shipped one: the rendered label alone is lengthened.
+    page.evaluate(
+        "() => { document.querySelector('#guide-do .guide-next-label').textContent +="
+        " ' und ein sehr langer Titel'.repeat(4); }"
+    )
+    box = page.evaluate(fits)
+    cut = button.evaluate("n => [n.scrollWidth > n.clientWidth, getComputedStyle(n).textOverflow]")
+    r.check(
+        cut == [True, "ellipsis"] and min(box[1:]) >= -1,
+        "titre long : coupé par des points de suspension, sans sortir de la ligne",
+        f"{cut} {box}",
+    )
+    focus.click()
+    page.set_viewport_size({"width": 1600, "height": 900})
+    _toggle_projection(page, stage=True)
+    time.sleep(0.5)
+    box = page.evaluate(fits)
+    r.check(
+        button.is_visible() and box[0] > 24 and min(box[1:]) >= -1,
+        "projection : le bouton tient",
+        str(box),
+    )
+    seen = page.evaluate(_U3_SEEN_JS, "guide-next-warning")
+    r.check(seen == 1, "projection : l'avertissement se lit en entier à l'écran", str(seen))
+    r.shot("u3-scenario-suivant-projection")
+    _toggle_projection(page)
+    _switch_language(r, "fr")
+
+    # 7. The journey's last scenario: the end message, no dead button.
+    page.add_init_script(_U3_LAST_JOURNEY_JS)
+    page.evaluate("() => sessionStorage.setItem('u3_last', '1')")
+    try:
+        r.api("POST", "/api/intentions/progress", {"journey_id": "discovery", "done": []})
+        r.reload_app()
+        finish("bare_llm", 2)
+        r.check(
+            _flat(page.locator("#guide-step").inner_text())
+            == "Parcours terminé. C'était le dernier scénario du parcours."
+            and button.is_hidden()
+            and warning.is_hidden()
+            and _guide_target(page) == [],
+            "dernier scénario du parcours : message de fin, sans bouton",
+            _flat(page.locator("#guide-step").inner_text()),
+        )
+        r.shot("u3-dernier-du-parcours")
+    finally:
+        page.evaluate("() => sessionStorage.removeItem('u3_last')")
+        r.api("POST", "/api/intentions/progress", {"journey_id": "full", "done": []})
+        r.reload_app()
+
+
 def s_guide_question(r: Run) -> None:
     """H7: « Une question ? », answered from the guide, the glossary and the bricks' sheets
     without any model. From the guided tour's line at 1280 x 720 (the conversation keeps its
@@ -30894,7 +33820,7 @@ def s_guide_question(r: Run) -> None:
     page.locator("#ask-input").fill("à quoi sert le reranking")
     page.keyboard.press("Enter")
     expect(page.locator("#ask-results .ask-source").first).to_have_text(
-        "Glossaire : Reranking", timeout=10_000
+        "Glossaire : Reranking (reclassement)", timeout=10_000
     )
     guide_sources = [_flat(s) for s in page.locator("#ask-results .ask-source").all_inner_texts()]
     r.check(
@@ -30917,7 +33843,7 @@ def s_guide_question(r: Run) -> None:
     current = page.locator("#glossary-list dt.glossary-current")
     expect(current).to_have_count(1, timeout=5000)
     r.check(
-        current.inner_text() == "Reranking"
+        current.inner_text() == "Reranking (reclassement)"
         and page.evaluate("() => document.activeElement?.dataset?.term") == "reranking",
         "source « Glossaire : … » : le terme montré dans la liste, le focus dessus",
     )
@@ -31277,13 +34203,16 @@ _TURN_BAR_JS = """() => {
 def _turn_bar_at_every_width(r: Run) -> None:
     """C4: during a turn, from 840 to 1920 px, in fr, en and de, normal and projection mode, the
     page does not scroll sideways, « Réinitialiser » stays whole, one reason is drawn and each
-    greyed control of the bar keeps its own for a screen reader; the same at 1280 and 1920 px with
-    a pane hidden and linked and « Dépense » shown. At 1920 px in projection mode, at rest and
-    during the turn, the gauge's figures read up to « % », its first tier up to « (60 %) »."""
+    greyed control of the bar keeps its own for a screen reader; U15: « Dépense » shown, the shared
+    bar whole, the cost and the carbon too; the same with a pane hidden and linked. At
+    1920 px in projection mode, at rest and during the turn, the gauge's figures read up to « % »,
+    its first tier up to « (60 %) »."""
     page = r.page
     viewport = page.viewport_size
     for lang in ("fr", "en", "de"):
         _switch_language(r, lang)
+        chip = _ui_catalogue(lang)["common.bar.spend.time_saved"].format(seconds="12,3")
+        partial = _ui_catalogue(lang)["common.bar.spend.partial"]
         for projection in (False, True):
             r.launch("bare_llm")
             if projection:
@@ -31304,15 +34233,23 @@ def _turn_bar_at_every_width(r: Run) -> None:
             problems = []
             for width, height in (
                 (840, 500),
+                (911, 512),
                 (1000, 700),
                 (1280, 720),
+                (1366, 768),
                 (1440, 900),
+                (1536, 864),
                 (1600, 900),
                 (1920, 1080),
             ):
                 page.set_viewport_size({"width": width, "height": height})
                 page.wait_for_timeout(300)
                 found = page.evaluate(_TURN_BAR_JS)
+                # U15: « Dépense » shown
+                found += page.evaluate(_SPEND_TOTAL_JS, [*_SPEND_WORST, partial, chip])
+                found += _site_nav_problems(r)
+                if cut := page.evaluate(_SPEND_CUT_JS):
+                    found.append(cut)
                 if (scroll := page.evaluate(_H_SCROLL_JS)) > 1:
                     found.append(f"la page défile de {scroll} px")
                 if cut := _fully_visible(r, "#reset-button"):
@@ -31332,7 +34269,8 @@ def _turn_bar_at_every_width(r: Run) -> None:
                 not problems and page.locator("#composer-stop").is_visible(),
                 f"{lang}, mode {mode}, pendant un tour, 840 à 1920 px : pas de défilement, "
                 "« Réinitialiser » entier, une seule raison dessinée, chaque commande décrite, "
-                "avec un volet lié et « Dépense » aussi",
+                "« Dépense » affichée et barre commune entières, avec un volet lié aussi "
+                "(dès 768 px)",
                 "; ".join(problems),
             )
             page.click("#composer-stop")
@@ -31381,17 +34319,20 @@ def _turn_bar_linked(r: Run, lang: str, projection: bool) -> list[str]:
         "#schema .arch-cloud-model, #schema .arch-server-model, #schema .arch-robots"
     ).first.click()
     problems = []
-    for width, height in ((1280, 720), (1920, 1080)):
+    sizes = ((768, 1024), (840, 500), (1000, 700), (1280, 720), (1600, 900), (1920, 1080))
+    for width, height in sizes:
         page.set_viewport_size({"width": width, "height": height})
-        page.evaluate(
-            "() => { document.getElementById('bar-spend-amount').textContent = '≈ 0,0012 $'; }"
-        )
+        page.evaluate(_SPEND_LONGEST_JS, _ui_catalogue(lang)["common.bar.spend.partial"])
         page.wait_for_timeout(300)
         found = page.evaluate(_TURN_BAR_JS)
         if not page.locator("#pane-chips .pane-chip.is-linked").count():
             found.append("aucun volet lié")
         if not page.locator("#bar-spend-toggle").is_visible():
             found.append("« Dépense » absente")
+        elif cut := page.evaluate(_SPEND_CUT_JS):
+            found.append(cut)
+        # U4: under 840 px with a chip linked, the network model's name gives way.
+        found += [w for w in _model_picker_problems(r) if width >= 840 or ": nom" not in w]
         if (scroll := page.evaluate(_H_SCROLL_JS)) > 1:
             found.append(f"la page défile de {scroll} px ({page.evaluate(_WIDEST_JS)})")
         if cut := _fully_visible(r, "#reset-button"):
@@ -31400,6 +34341,232 @@ def _turn_bar_linked(r: Run, lang: str, projection: bool) -> list[str]:
             found += _full_hd_figures(r, lang)
         problems += [f"{width} px, volet lié et « Dépense » : {why}" for why in found]
     return problems
+
+
+# U2: the bar's controls and drawn notes (a greyed control's reason, the status message) the
+# banner's box lies over, whether the box is out of the window, and the notes seen.
+_UNDO_OVERLAP_JS = """() => {
+  const b = document.querySelector('.d2-undo-box').getBoundingClientRect();
+  const over = [...document.querySelectorAll(
+      '.top-bar button, .top-bar select, .top-bar a[href], .top-bar [tabindex]')]
+    .filter((e) => e.checkVisibility())
+    .filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0
+      && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top
+      && r.bottom > 0 && r.top < innerHeight; })
+    .map((e) => e.id || e.className);
+  const notes = [...document.querySelectorAll('.top-bar .d1-reason, .top-bar > .top-status')]
+    .filter((e) => e.checkVisibility() && e.textContent.trim() && e.offsetWidth > 1);
+  for (const e of notes) {
+    const r = e.getBoundingClientRect();
+    if (r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top) {
+      over.push(`« ${e.textContent.trim()} »`);
+    }
+  }
+  const out = b.left < 0 || b.right > innerWidth + 1 || b.top < 0 || b.bottom > innerHeight + 1;
+  return { over, out, box: [b.left, b.top, b.right, b.bottom].map(Math.round),
+    notes: notes.map((e) => e.id || e.className) };
+}"""
+
+
+def _undo_cross(r: Run) -> None:
+    """U2: the banner's cross, reached by the keyboard, closes it without undoing; the focus
+    goes back to the control that erased."""
+    page = r.page
+    r.launch("short_memory")
+    r.send("Je m'appelle Pascal.")
+    page.click("#clear-conversation")
+    expect(page.locator("#d2-undo-button")).to_be_visible(timeout=5000)
+    page.locator("#d2-undo-button").focus()
+    page.keyboard.press("Tab")
+    ring = page.evaluate(_CSS_COLOR_JS, "--color-focus")
+    close = page.locator("#d2-undo .d2-undo-close")
+    seen = close.evaluate(
+        "b => { const s = getComputedStyle(b); return [b === document.activeElement,"
+        " s.outlineStyle, s.outlineColor, b.getAttribute('aria-label'),"
+        " b.querySelector('use')?.getAttribute('href')]; }"
+    )
+    r.check(
+        seen == [True, "solid", ring, "Fermer", "/static/icons.svg#i-cross"],
+        "croix du bandeau : atteinte par Tab, anneau de focus, « Fermer », pictogramme du jeu",
+        str(seen),
+    )
+    seq = r.ev.mark()
+    page.keyboard.press("Enter")
+    expect(page.locator("#d2-undo .d2-undo-box")).to_have_count(0, timeout=2000)
+    focus = page.evaluate("() => document.activeElement?.id")
+    time.sleep(0.5)
+    r.check(
+        "Pascal" not in page.inner_text("#chat")
+        and not r.ev.since(seq, "clear_undone")
+        and focus in ("clear-conversation", "composer-input"),
+        "croix : le bandeau part sans annuler, focus gardé",
+        f"focus {focus}",
+    )
+    # The cross clicked before the undo's answer: the undo still puts the prompt's draft back.
+    draft = "Un brouillon gardé"
+    open_brick(page, "system_prompt")
+    page.fill("#system-prompt-text", "Réponds en deux mots.")
+    page.click("#system-prompt-save")
+    expect(page.locator("#system-prompt-status")).to_contain_text("enregistré", timeout=5000)
+    page.fill("#system-prompt-text", draft)
+    page.click("#system-prompt-reset")
+    expect(page.locator("#d2-undo-button")).to_be_visible(timeout=5000)
+    seq = r.ev.mark()
+    page.evaluate(
+        "() => { document.getElementById('d2-undo-button').click();"
+        " document.querySelector('.d2-undo-close').click(); }"
+    )
+    r.ev.wait("clear_undone", seq, timeout=10)
+    back, _ = r.poll(lambda: page.input_value("#system-prompt-text") == draft, 5)
+    r.check(
+        back,
+        "croix pendant l'annulation : le brouillon remplacé revient",
+        page.input_value("#system-prompt-text"),
+    )
+    page.click("#system-prompt-discard")
+    page.click("#system-prompt-reset")
+    expect(page.locator("#system-prompt-status")).to_contain_text("rétabli", timeout=5000)
+    close_brick(page)
+
+
+def _undo_over_glossary(r: Run) -> None:
+    """U15: on a narrow window the glossary covers the page: « Annuler » stays over it and works,
+    and « Fermer » stays reachable."""
+    page = r.page
+    problems = []
+    for width in (390, 800):
+        page.set_viewport_size({"width": 1600, "height": 900})
+        r.launch("short_memory")
+        page.set_viewport_size({"width": width, "height": 844})
+        time.sleep(0.3)
+        page.click("#reset-button")
+        undo = page.locator("#d2-undo-button")
+        expect(undo).to_be_visible(timeout=5000)
+        page.locator("#glossary-toggle").click()
+        expect(page.locator("#glossary-panel")).to_be_visible(timeout=5000)
+        for button in (undo, page.locator("#glossary-close")):
+            if why := button.evaluate(_REACHABLE_JS):
+                problems.append(f"{width} px : {why}")
+        seq = r.ev.mark()
+        undo.click(timeout=3000)
+        r.ev.wait("clear_undone", seq, timeout=10)
+        page.locator("#glossary-close").click()
+    page.set_viewport_size({"width": 1600, "height": 900})
+    r.check(
+        not problems,
+        "U15 : 390 et 800 px, glossaire ouvert : « Annuler » et « Fermer » atteignables",
+        "; ".join(problems),
+    )
+
+
+def _undo_over_bar(r: Run) -> None:
+    """U2: from 390 to 1920 px, projection included, the banner lies over no control of the
+    bottom bar nor over its notes, a pane linked and « Dépense » shown too; a turn started in
+    another tab writes its reason clear of it; a message sent here ends the offer."""
+    page = r.page
+    size = page.viewport_size
+    sizes = ((390, 844), (840, 700), (1280, 720), (1600, 900), (1920, 1080))
+
+    def reset(width: int, height: int) -> None:
+        # A reset of the default state offers no undo: a scenario first, at a desktop width.
+        page.set_viewport_size({"width": 1600, "height": 900})
+        r.launch("short_memory")
+        page.set_viewport_size({"width": width, "height": height})
+        time.sleep(0.3)
+        page.click("#reset-button")
+        expect(page.locator("#d2-undo-button")).to_be_visible(timeout=5000)
+
+    def linked(mode: str) -> None:
+        # « Contexte LLM » hidden and linked, « Dépense » shown: a reset or a cleared conversation
+        # drops the link, the default prompt put back from the drawer keeps it.
+        page.set_viewport_size({"width": 1600, "height": 900})
+        r.launch("short_memory")
+        r.send("Je m'appelle Pascal.")
+        _set_projection_stage(page, False)  # the four panes: the one to hide
+        page.locator('.pane[data-pane="ctx"] .pane-hide').click()
+        page.locator(
+            "#schema .arch-cloud-model, #schema .arch-server-model, #schema .arch-robots"
+        ).first.click()
+        open_brick(page, "system_prompt")
+        page.fill("#system-prompt-text", "Réponds en deux mots.")
+        page.click("#system-prompt-save")
+        expect(page.locator("#system-prompt-status")).to_contain_text("enregistré", timeout=5000)
+        page.click("#system-prompt-reset")
+        expect(page.locator("#d2-undo-button")).to_be_visible(timeout=5000)
+        close_brick(page)
+        for width, height in ((390, 844), (1280, 720), (1600, 900)):
+            page.set_viewport_size({"width": width, "height": height})
+            where = f"{mode} {width}, volet lié et « Dépense »"
+            look(where, notes=False)
+            if not page.locator("#pane-chips .pane-chip.is-linked").count():
+                problems.append(f"{where} : aucun volet lié")
+            if not page.locator("#bar-spend-toggle").is_visible():
+                problems.append(f"{where} : « Dépense » absente")
+        page.locator("#d2-undo .d2-undo-close").click()
+        _reload_with_panes(r, None)
+
+    def look(where: str, notes: bool = True) -> None:
+        time.sleep(0.3)
+        for end in (False, True):  # the page scrolled to its foot too (narrow widths)
+            page.evaluate("end => window.scrollTo(0, end ? 1e6 : 0)", end)
+            time.sleep(0.2)
+            seen = page.evaluate(_UNDO_OVERLAP_JS)
+            if (seen["notes"] or not notes) and not seen["over"] and not seen["out"]:
+                continue
+            problems.append(f"{where}{', en bas de page' if end else ''} : {seen}")
+        page.evaluate("() => window.scrollTo(0, 0)")
+
+    problems: list[str] = []
+    try:
+        for projection in (False, True):
+            if projection:
+                _toggle_projection(page)
+            mode = "projection" if projection else "normal"
+            for width, height in sizes:
+                reset(width, height)
+                look(f"{mode} {width}")
+                page.locator("#d2-undo .d2-undo-close").click()
+            linked(mode)
+            if projection:
+                page.set_viewport_size({"width": 1600, "height": 900})
+                _toggle_projection(page)
+        # Another tab sends a message: the model button's reason comes under a banner already there.
+        for width, height in ((1600, 900), (390, 844)):
+            reset(width, height)
+            seq = r.ev.mark()
+            page.evaluate(
+                "() => fetch('/api/intentions/send', {method: 'POST',"
+                " headers: {'Content-Type': 'application/json'},"
+                " body: JSON.stringify({message: 'Explique le harnais [lent] [long]'})})"
+            )
+            r.ev.wait("turn_started", seq, timeout=20)
+            expect(page.locator("#model-picker-d1-why")).to_be_visible(timeout=5000)
+            look(f"tour d'un autre onglet, {width}")
+            page.evaluate("() => document.getElementById('composer-stop').click()")
+            r.ev.wait("turn_ended", seq, timeout=30)
+            r.wait_idle()
+        # A turn never shares the screen with the offer: sending a message ends it (D2).
+        reset(390, 844)
+        seq = r.ev.mark()
+        page.fill("#composer-input", "Explique le harnais [lent] [long]")
+        page.press("#composer-input", "Enter")
+        expect(page.locator("#d2-undo .d2-undo-box")).to_have_count(0, timeout=2000)
+        r.ev.wait("turn_started", seq, timeout=20)
+        r.check(
+            not r.ev.since(seq, "turn_ended") and page.locator(".d2-undo-box").count() == 0,
+            "envoyer un message ferme le bandeau « Annuler », absent pendant le tour",
+        )
+        page.evaluate("() => document.getElementById('composer-stop').click()")
+        r.ev.wait("turn_ended", seq, timeout=30)
+        r.wait_idle()
+        r.check(
+            not problems,
+            "bandeau « Annuler » : sur aucune commande ni aucune raison de la barre, de 390 à "
+            "1920 px et en projection",
+            " | ".join(problems),
+        )
+    finally:
+        page.set_viewport_size(size)
 
 
 def s_effacement_annulable(r: Run) -> None:
@@ -31476,6 +34643,9 @@ def s_effacement_annulable(r: Run) -> None:
         "au bout de 10 s : le bandeau part et la route refuse proprement",
         str(late),
     )
+    _undo_cross(r)
+    _undo_over_bar(r)
+    _undo_over_glossary(r)
     # 4. The human validation: « Refuser » has the focus, « Autoriser et ne plus demander » is last.
     r.launch("network_tools")
     r.set_brick("Hooks", True)
@@ -31603,7 +34773,7 @@ def _drawer_cycle(r: Run, brick_id: str, field: str, name: str) -> None:
 
 def s_clavier_lecteur(r: Run) -> None:
     """Lot D (D3: K-08, K-09, H-16, K-14, I-16): the pages by keyboard and screen reader. The
-    « Aller au contenu » link on the six pages, one floating panel at a time, the two drawers
+    « Aller au contenu » link on the seven pages, one floating panel at a time, the two drawers
     keeping the focus, the « Mode focus » buttons named after their pane, the bottom bar as a
     toolbar with its arrow keys, the shortcuts' memo, the Sécurité scroll under « réduire les
     animations »."""
@@ -31611,7 +34781,7 @@ def s_clavier_lecteur(r: Run) -> None:
     base = r.stack.app_url
 
     # 1. « Aller au contenu » is the first Tab stop of each page, shown at the focus.
-    for path in ("/", "/llm", "/rag", "/mcp", "/security", "/diagnostic"):
+    for path in ("/", "/llm", "/rag", "/mcp", "/security", "/evaluation", "/diagnostic"):
         page.goto(f"{base}{path}")
         page.wait_for_load_state("load")
         expect(page.locator("nav.site-nav")).to_be_visible(timeout=10_000)
@@ -31703,16 +34873,16 @@ def s_clavier_lecteur(r: Run) -> None:
     stops = page.evaluate(
         "() => [...document.querySelectorAll("
         "'.top-bar #scenario-prev, .top-bar #scenario-next, .top-bar #cache-gauge, "
-        ".top-bar #window-toggle, .top-bar #agent-eval-toggle, "
-        ".top-bar .pane-chip, .top-bar #pane-menu-toggle, .top-bar #model-indicator, "
+        ".top-bar #window-toggle, "
+        ".top-bar .pane-chip, .top-bar #pane-menu-toggle, "
         ".top-bar #model-picker, .top-bar #reset-button')]"
         ".filter(e => !e.hidden && !e.closest('[hidden]')).map(e => e.id || e.className)"
     )
     tabbable = page.evaluate(
         "[...document.querySelectorAll('.top-bar #scenario-prev, .top-bar #scenario-next, "
         ".top-bar #cache-gauge, .top-bar #window-toggle, "
-        ".top-bar #agent-eval-toggle, .top-bar .pane-chip, .top-bar #pane-menu-toggle, "
-        ".top-bar #model-indicator, .top-bar #model-picker, .top-bar #reset-button')]"
+        ".top-bar .pane-chip, .top-bar #pane-menu-toggle, "
+        ".top-bar #model-picker, .top-bar #reset-button')]"
         ".filter(e => e.getAttribute('tabindex') === '0').length"
     )
     r.check(
@@ -31865,8 +35035,8 @@ def s_clavier_lecteur(r: Run) -> None:
     _security_law(r)  # S29: both criteria again, the date set, by mouse and keyboard
 
 
-# Lot C (C2, H-05): the bottom bar never cuts the scenario's and the model's names, nor
-# « Changer de modèle… » and « Évaluer l'agent »; one line from 1280 px, two at most under.
+# Lot C (C2, H-05): the bottom bar never cuts the scenario's and the model's names;
+# one line from 1280 px, two at most under.
 _BOTTOM_BAR_JS = """() => {
   const bar = document.querySelector('.top-bar');
   const ctx = document.createElement('canvas').getContext('2d');
@@ -31920,20 +35090,6 @@ _BOTTOM_BAR_JS = """() => {
     out[id + '_ok'] = room + 1 >= enough;
   };
   select('scenario-picker', 'scénario', 14);
-  select('model-picker', 'menu des modèles', 0);
-  const eval_ = document.getElementById('agent-eval-toggle');
-  out.eval_ok = eval_.scrollWidth <= eval_.clientWidth + 1
-    && getComputedStyle(eval_.querySelector('.agent-eval-word')).display !== 'none';
-  out.eval = `${eval_.scrollWidth}/${eval_.clientWidth}`;
-  const ind = document.getElementById('model-indicator');
-  const name = ind.querySelector('.model-indicator-name');
-  out.indicator = ind.checkVisibility() && name
-    ? `${name.textContent.trim()} ${name.scrollWidth}/${name.clientWidth}` : 'absent';
-  ctx.font = name ? getComputedStyle(name).font : ctx.font;
-  out.indicator_ok = !ind.checkVisibility() || !name
-    || name.clientWidth + 1 >= Math.min(
-      name.scrollWidth, ctx.measureText(name.textContent.trim().slice(0, 10)).width
-    );
   const figures = document.getElementById('gauge-figures');
   const gauge = document.getElementById('gauge');
   out.figures_ok = figures.scrollWidth <= figures.clientWidth + 1
@@ -32049,11 +35205,130 @@ def _arch_zone_labels(r: Run) -> None:
     _switch_language(r, "fr")
 
 
+# U15: the message field and « Envoyer » under the pointer, and the conversation's end in view once
+# scrolled to: '' when all is, else what is wrong.
+_PHONE_CHAT_JS = """() => {
+  const chat = document.getElementById('chat');
+  chat.scrollTop = chat.scrollHeight;
+  document.getElementById('composer-input').scrollIntoView({ block: 'nearest' });
+  const problems = [];
+  const box = chat.getBoundingClientRect(), last = chat.lastElementChild.getBoundingClientRect();
+  if (chat.clientHeight < 130) problems.push(`conversation de ${chat.clientHeight} px`);
+  if (last.bottom > box.bottom + 1 || last.bottom < box.top + 10) {
+    problems.push('fin hors du cadre');
+  }
+  const seen = (what, x, y, node) => {
+    const over = document.elementFromPoint(x, y);
+    if (!over || !node.contains(over)) problems.push(`${what} : ${over?.id || over?.className}`);
+  };
+  seen('fin', box.left + box.width / 2, box.bottom - 4, chat);
+  for (const id of ['composer-input', 'composer-send']) {
+    const node = document.getElementById(id), b = node.getBoundingClientRect();
+    for (const y of [b.top + 4, b.bottom - 4]) seen(id, b.left + b.width / 2, y, node);
+  }
+  const layout = document.querySelector('.layout'), bar = document.querySelector('.top-bar');
+  const low = Math.max(...[...layout.querySelectorAll('.pane')]
+    .map((p) => p.getBoundingClientRect().bottom));
+  if (low > bar.getBoundingClientRect().top + 1) problems.push('volets sous la barre');
+  return problems.join(', ');
+}"""
+
+
+def _phone_reading(r: Run) -> None:
+    """U15: « Vue humain » in focus mode, the bar on several lines: the message field and the end
+    of a long conversation in view at 360, 390 and 767 px, normal and projection."""
+    page = r.page
+    page.set_viewport_size({"width": 1600, "height": 900})
+    r.launch("short_memory")
+    r.send("Bonjour [long]")
+    for projection in (False, True):
+        page.set_viewport_size({"width": 1600, "height": 900})
+        if projection:
+            _toggle_projection(page, stage=True)
+        page.locator('.pane[data-pane="human"] .pane-focus').click()
+        problems = []
+        for width, height in ((360, 800), (390, 844), (767, 1024)):
+            page.set_viewport_size({"width": width, "height": height})
+            time.sleep(0.3)
+            if why := page.evaluate(_PHONE_CHAT_JS):
+                problems.append(f"{width} px : {why}")
+        mode = "projection" if projection else "normal"
+        r.check(
+            not problems,
+            f"U15 : mode {mode}, Vue humain en mode focus, 360 à 767 px : champ de message et "
+            "fin de la conversation visibles",
+            "; ".join(problems),
+        )
+        page.set_viewport_size({"width": 1600, "height": 900})
+        page.locator('.pane[data-pane="human"] .pane-focus').click()
+    _toggle_projection(page)
+
+
+def _phone_bar(r: Run) -> None:
+    """U15: from 360 to 767 px, in fr, en and de, normal and projection: the bar wraps inside the
+    window, at rest and during a turn started elsewhere, a status message included; its two panels
+    open whole. From 768 px the bar keeps its one line of 56 px (72 in projection)."""
+    page = r.page
+    for lang in ("fr", "en", "de"):
+        page.set_viewport_size({"width": 1600, "height": 900})
+        _switch_language(r, lang)
+        r.launch("short_memory")
+        for projection in (False, True):
+            page.set_viewport_size({"width": 1600, "height": 900})
+            if projection:
+                _toggle_projection(page, stage=True)
+            mode = f"{lang}, mode {'projection' if projection else 'normal'}"
+            problems = []
+            for width, height in ((360, 800), (390, 844), (640, 900), (767, 1024)):
+                page.set_viewport_size({"width": width, "height": height})
+                time.sleep(0.3)
+                found = _phone_bar_problems(r) + _bar_panels_problems(r)
+                problems += [f"{width} px : {why}" for why in found]
+            page.set_viewport_size({"width": 768, "height": 1024})
+            time.sleep(0.3)
+            tall = page.locator(".top-bar").evaluate("n => n.offsetHeight")
+            if tall != (72 if projection else 56):
+                problems.append(f"768 px : barre de {tall} px")
+            r.check(
+                not problems,
+                f"U15 : {mode}, 360 à 767 px : barre du bas entière, panneaux dans la fenêtre, "
+                "aucun défilement en largeur ; à 768 px, une ligne comme avant",
+                "; ".join(problems),
+            )
+            page.set_viewport_size({"width": 390, "height": 844})
+            seq = r.ev.mark()
+            r.api("POST", "/api/intentions/send", {"message": "[lent] Bonjour [long]"})
+            r.wait_turn_started(seq, "tour lent")
+            expect(page.locator("#model-picker-d1-why")).to_be_visible(timeout=5000)
+            during = _phone_bar_problems(r)
+            # A message of the session beside the reasons, measured at once: the page's next
+            # render writes its own.
+            notes = page.evaluate(
+                "() => { document.getElementById('top-status').textContent ="
+                f" 'Le modèle demandé est déjà actif : rien à charger.'; return ({_NOTES_JS})(); }}"
+            )
+            during += notes["problems"]
+            if lang == "fr":
+                r.shot(f"u15-barre-390-{'projection' if projection else 'normal'}")
+            r.api("POST", "/api/intentions/stop", {})
+            r.ev.wait("turn_ended", seq, timeout=60)
+            r.wait_idle()
+            r.check(
+                not during and notes["count"] == 3,
+                f"U15 : {mode}, 390 px pendant un tour : raisons et message d'état l'un sous "
+                "l'autre, sans rien recouvrir",
+                f"{during} {notes}",
+            )
+        page.set_viewport_size({"width": 1600, "height": 900})
+        _toggle_projection(page)
+
+
 def s_barre_du_bas(r: Run) -> None:
     """Lot C (C2): at 1280 x 720 and 1440 x 900, in fr and de, normal and projection mode, the
-    bottom bar holds on one line, with the scenario's and the model's names readable,
-    « Changer de modèle… » and « Évaluer l'agent » whole. At 1152 and 1024 px it takes two lines
-    at most, nothing cut or overlapping. The keyboard contract (arrows, Home, End) holds."""
+    bottom bar holds on one line, with the scenario's and the model's names readable (U4: one
+    button for the model, « Réseau » in words). At 1152 and
+    1024 px it takes two lines at most, nothing cut or overlapping. The keyboard contract
+    (arrows, Home, End) holds."""
     page = r.page
     options = page.eval_on_selector_all(
         "#scenario-picker option", "os => os.map(o => [o.value, o.textContent.trim()])"
@@ -32076,15 +35351,12 @@ def s_barre_du_bas(r: Run) -> None:
                 page.set_viewport_size({"width": width, "height": height})
                 time.sleep(0.4)
                 m = page.evaluate(_BOTTOM_BAR_JS)
-                problems = list(m["problems"])
+                problems = list(m["problems"]) + _model_picker_problems(r)
                 if (lang, width, projection) == ("de", 1440, True):
                     if (scroll := page.evaluate(_H_SCROLL_JS)) > 1:  # C2
                         problems.append(f"la page défile de {scroll} px")
                 for key, label in (
                     ("scenario-picker_ok", "scénario"),
-                    ("model-picker_ok", "« Changer de modèle… »"),
-                    ("eval_ok", "« Évaluer l'agent »"),
-                    ("indicator_ok", "nom du modèle"),
                     ("figures_ok", "chiffres de la jauge"),
                 ):
                     if not m.get(key):
@@ -32096,6 +35368,17 @@ def s_barre_du_bas(r: Run) -> None:
                     f"{lang}, {width} × {height}, mode {mode} : barre du bas sur {lines} ligne(s) "
                     "au plus, noms lisibles, boutons entiers, rien ne se chevauche",
                     f"{problems} {m}",
+                )
+            for width, height in ((1600, 900), (1920, 1080)):  # U4: up to a Full HD screen
+                page.set_viewport_size({"width": width, "height": height})
+                time.sleep(0.4)
+                problems = _top_bar_problems(r, None)
+                if (scroll := page.evaluate(_H_SCROLL_JS)) > 1:
+                    problems.append(f"la page défile de {scroll} px")
+                r.check(
+                    not problems,
+                    f"{lang}, {width} × {height}, mode {mode} : bouton du modèle entier",
+                    "; ".join(problems),
                 )
             for width, height in ((840, 433), (853, 433), (911, 512)):
                 page.set_viewport_size({"width": width, "height": height})
@@ -32114,13 +35397,15 @@ def s_barre_du_bas(r: Run) -> None:
                 )
             if projection:
                 _toggle_projection(page)
+    _phone_bar(r)
+    _phone_reading(r)
     _bottom_bar_arrows(r)
     _arch_zone_labels(r)
     page.set_viewport_size({"width": 1280, "height": 720})
     _switch_language(r, "fr")
 
 
-# ---------- lot C (C3): projection mode on the six pages, two panes on stage ----------
+# ---------- lot C (C3): projection mode on the seven pages, two panes on stage ----------
 
 # Lot C (C3): what pushes the page wider than the window, the deepest elements first.
 _WIDEST_JS = """() => { const w = document.documentElement.clientWidth;
@@ -32130,7 +35415,16 @@ _WIDEST_JS = """() => { const w = document.documentElement.clientWidth;
             + `.${[...n.classList].join(".")} → ${Math.round(n.getBoundingClientRect().right)}`)
         .join(" ; "); }"""
 # S26: /rag opens « Découvrir »; its widest tab, Construire, has its own address.
-_PROJECTION_PAGES = ("/", "/llm", "/rag", "/rag#build", "/mcp", "/security", "/diagnostic")
+_PROJECTION_PAGES = (
+    "/",
+    "/llm",
+    "/rag",
+    "/rag#build",
+    "/mcp",
+    "/security",
+    "/evaluation",
+    "/diagnostic",
+)
 _H_SCROLL_JS = (
     "() => { const s = document.scrollingElement; return s.scrollWidth - s.clientWidth; }"
 )
@@ -32851,7 +36145,7 @@ def s_trainer_mode(r: Run) -> None:
 
 def s_projection_pages(r: Run) -> None:
     """Lot C (C3, K-03, H-06, I-18, decision 13 b). At 1280 x 720, in fr and de: « Mode
-    projection » in « Affichage ▾ » on the six pages, the same toggle, remembered from one page
+    projection » in « Affichage ▾ » on the seven pages, the same toggle, remembered from one page
     to the next, the page in projection (texts at 18 px) without horizontal scroll. On the
     Harnais in projection: the Vue humain and Contexte LLM on stage, Orchestration and the
     schema in the strip, the bricks column shown; a click in the strip replaces the second pane;
@@ -32861,6 +36155,7 @@ def s_projection_pages(r: Run) -> None:
     « 4 volets » reached by Tab, their focus visible. Always ends in French, out of projection."""
     page = r.page
     try:
+        _rag_tab_before_catalog(r)
         for lang in ("fr", "de"):
             _projection_pages(r, lang)
         _projection_stage(r)
@@ -32870,6 +36165,72 @@ def s_projection_pages(r: Run) -> None:
         if _projection_on(page):
             _toggle_projection(page)
         page.set_viewport_size({"width": 1600, "height": 1000})
+
+
+def _rag_tab_before_catalog(r: Run) -> None:
+    """U15: `/rag#build` shows « Construire » while the workshop's catalog is still on its way, and
+    a tab pressed then stays open once it is there; an anchor of the address is kept."""
+    page = r.page
+    held: list[Any] = []
+    build, compare = page.locator("#rag-panel-build"), page.locator("#rag-panel-compare")
+
+    def release() -> None:
+        while held:
+            held.pop().continue_()
+        page.wait_for_function("() => document.body.dataset.ragReady === 'true'", timeout=30_000)
+
+    page.route("**/api/rag_lab", lambda route: held.append(route))
+    try:
+        page.goto("about:blank")
+        page.goto(f"{r.stack.app_url}/rag#build")
+        r.poll(lambda: bool(held), 10)
+        early = (build.is_visible(), page.locator("#rag-panel-discover").is_visible())
+        alone = (build.inner_text().strip(), page.locator("#rag-run").is_visible())
+        page.click("#rag-tab-compare")
+        pressed = (compare.is_visible(), page.url.endswith("/rag#compare"), len(held))
+        moved = compare.inner_text().strip()
+        release()
+        r.check(
+            alone == ("Chargement…", False)
+            and moved == "Chargement…"
+            and page.locator("#rag-loading").count() == 0,
+            "U15 : avant le catalogue, l'onglet dit « Chargement… », sans cadre vide ni bouton",
+            f"{alone} {moved!r}",
+        )
+        r.check(
+            early == (True, False) and pressed == (True, True, 1) and compare.is_visible(),
+            "U15 : /rag#build avant l'arrivée du catalogue : « Construire » affiché ; l'onglet "
+            "cliqué alors reste ouvert",
+            f"{early} {pressed}",
+        )
+        page.goto("about:blank")
+        page.goto(f"{r.stack.app_url}/rag#rag-costs-title")
+        r.poll(lambda: bool(held), 10)
+        early_build = build.is_visible()
+        release()
+        r.check(
+            early_build and page.evaluate("() => document.activeElement.id") == "rag-costs-title",
+            "U15 : une adresse de section attend le catalogue puis y mène",
+            page.evaluate("() => document.activeElement.id"),
+        )
+        page.goto("about:blank")
+        page.goto(f"{r.stack.app_url}/rag#build")
+        r.poll(lambda: bool(held), 10)
+        held.pop().fulfill(status=500)
+        expect(page.locator("#rag-content-error")).to_be_visible(timeout=10000)
+        failed = (page.locator("#rag-loading").is_visible(), build.inner_text().strip())
+        # Asked again by itself: waited through the page, which lets the route be handled.
+        r.poll(lambda: page.wait_for_timeout(100) or bool(held), 10)
+        release()
+        r.check(
+            failed == (False, "") and page.locator("#rag-run").is_visible(),
+            "U15 : catalogue en échec : « Chargement… » s'efface devant le message ; au nouvel "
+            "essai réussi, l'onglet s'affiche",
+            str(failed),
+        )
+    finally:
+        page.unroute("**/api/rag_lab")
+        r.goto_app()
 
 
 def _projection_pages(r: Run, lang: str) -> None:
@@ -33662,22 +37023,12 @@ def s_brick_colours(r: Run) -> None:
         _header_follows(r, "hooks", "panneau, clic", row.click, "toggle:hooks")
         if r.bricks()["hooks"]["wanted"]:
             r.set_brick("Hooks", False)
-        # T1's button: the three agree.
-        activate = page.locator("#detail-drawer .brick-activate")
-        first = page.locator("#detail-drawer .brick-options .brick-toggle").first
-        expect(activate).to_be_visible(timeout=5000)
-        first_key = first.get_attribute("data-focus-key")
-        _header_follows(r, "hooks", "« Activer »", activate.click, first_key)
-        r.check(activate.count() == 0, "« Activer » : parti, la brique est allumée")
-        header_toggle.focus()
-        _header_follows(
-            r,
-            "hooks",
-            "bandeau, extinction",
-            lambda: page.keyboard.press("Space"),
-            "drawer-toggle:hooks",
+        # U2: no « Activer » in the drawer's body, the header's switch is the only command.
+        r.check(
+            page.locator("#detail-drawer .brick-activate").count() == 0
+            and page.locator("#detail-drawer .brick-off-why").inner_text() == PARENT_OFF,
+            "Hooks éteinte : la phrase renvoie à l'interrupteur, aucun bouton « Activer »",
         )
-        expect(activate).to_be_visible(timeout=5000)
 
         # During an answer: the redraws of the turn leave the focus on the header's switch.
         seq = r.ev.mark()
@@ -35062,6 +38413,15 @@ def _om_batch_and_key(r: Run) -> None:
         "S20 : le nombre et la taille totale écrits avant « Tout télécharger »",
         str(batch["header_text"]),
     )
+    note = band.locator(".om-batch-note")
+    r.check(
+        note.is_visible()
+        and note.inner_text()
+        == "« Arrêter » efface le fichier en cours de téléchargement ; ce qui est fini reste."
+        and "om-batch-stop-note" in (start.get_attribute("aria-describedby") or ""),
+        "U15 : avant « Tout télécharger », la page dit ce qu'« Arrêter » efface",
+        note.inner_text(),
+    )
     out = band.locator(".om-batch-out")
     if batch["excluded"]:
         out.locator("summary").click()
@@ -35146,9 +38506,366 @@ def _om_batch_and_key(r: Run) -> None:
         page.unroute("**/api/other_models")
 
 
+def _setup_fits(r: Run, what: str) -> None:
+    """Nothing of « Tout installer » runs out of its box, nor the page out of the window."""
+    wide = r.page.evaluate(
+        "() => { const box = document.querySelector('.hl-dialog').getBoundingClientRect();"
+        " const out = [...document.querySelectorAll('.hl-dialog *')].filter(e => {"
+        " const b = e.getBoundingClientRect(); return b.width && b.right > box.right + 1; });"
+        " return { out: out.map(e => e.className || e.tagName),"
+        " page: document.documentElement.scrollWidth - innerWidth }; }"
+    )
+    r.check(wide["out"] == [] and wide["page"] <= 0, f"U6 : {what} : rien ne déborde", str(wide))
+
+
+# U15: `window.__clocks`, the intervals of one second still running (only while asked for: the
+# init script stays for the pages after).
+_COUNT_CLOCKS_JS = """(() => {
+  if (!location.host || sessionStorage.getItem('e2e-clocks') !== '1') return;
+  const [set, clear] = [window.setInterval, window.clearInterval];
+  window.__clocks = new Set();
+  window.setInterval = (work, ms, ...rest) => {
+    const id = set(work, ms, ...rest);
+    if (ms === 1000) window.__clocks.add(id);
+    return id;
+  };
+  window.clearInterval = (id) => { window.__clocks.delete(id); clear(id); };
+})();"""
+
+
+def _setup_activity(r: Run, box: Any) -> None:
+    """U15: during a component, a moving bar (still when motion is reduced) and the time since it
+    began, written each second; the live region says the minutes only. At rest, the answer of the
+    server is edited to a component begun 100 s before the window opens, and counted on as the
+    server does (the value itself: `tests/test_setup.py`). Back in view, the page reads it again;
+    at the end, its clock stops."""
+    page = r.page
+    bar, timer = box.locator(".setup-activity"), box.locator(".setup-elapsed")
+    said = box.locator("[role=status]")
+
+    def late(route: Any) -> None:
+        response = route.fetch()
+        body = response.json()
+        body["progress"] = (
+            first | {"elapsed_s": int(time.monotonic() - begun[0])} if begun else None
+        )
+        body["report"] = None
+        route.fulfill(response=response, json=body)
+
+    begun = [time.monotonic() - 100]
+    first = {
+        "phase": "extra",
+        "index": 1,
+        "count": 6,
+        "key": "compression",
+        "stopping": False,
+        "position_text": "Composant 1 sur 6 : Headroom",
+        "stop_text": "Arrêter après ce composant",
+        "stop_note_text": None,
+    }
+    page.route("**/api/setup", late)
+    # The clocks of a second running in the page, counted from its load.
+    page.evaluate("() => sessionStorage.setItem('e2e-clocks', '1')")
+    page.add_init_script(_COUNT_CLOCKS_JS)
+    try:
+        page.reload()
+        status = page.locator("#setup-status")
+        expect(status).to_have_text(
+            "Composant 1 sur 6 : Headroom, en cours depuis 1 minute", timeout=20_000
+        )
+        begun[0] = time.monotonic() - 100
+        page.locator("#setup-open").click()
+        expect(timer).to_have_text(re.compile(r"^Installation en cours depuis 1 min [45]\d s\.$"))
+        page.evaluate(
+            "() => { window.__said = [];"
+            " const n = document.querySelector('.hl-dialog [role=status]');"
+            " new MutationObserver(() => window.__said.push(n.textContent))"
+            ".observe(n, {childList: true, characterData: true, subtree: true}); }"
+        )
+        moving = r.css(bar, "animation-name")
+        page.emulate_media(reduced_motion="reduce")
+        still = r.css(bar, "animation-name")
+        page.emulate_media(reduced_motion="no-preference")
+        page.set_viewport_size({"width": 390, "height": 844})
+        _setup_fits(r, "composant en cours, 390 px")
+        r.shot("u15-composant-390")
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        page.evaluate("() => document.documentElement.setAttribute('data-theme', 'dark')")
+        r.shot("u15-composant-sombre")
+        page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
+        r.check(
+            bar.is_visible()
+            and bar.get_attribute("aria-hidden") == "true"
+            and (moving, still) == ("setup-activity", "none"),
+            "U15 : composant en cours : barre animée, immobile en mouvement réduit",
+            f"{moving} {still}",
+        )
+        expect(timer).to_have_text(
+            re.compile(r"^Installation en cours depuis 2 min \d\d s\.$"), timeout=40_000
+        )
+        spoken = page.evaluate("() => [...new Set(window.__said)]")
+        r.check(
+            said.text_content() == "Composant 1 sur 6 : Headroom, en cours depuis 2 minutes"
+            and spoken == ["Composant 1 sur 6 : Headroom, en cours depuis 2 minutes"]
+            and timer.get_attribute("role") == "timer",
+            "U15 : la durée avance chaque seconde ; le lecteur d'écran n'entend que les minutes",
+            str(spoken),
+        )
+        clocks = [page.evaluate("() => window.__clocks.size")]
+        begun[0] -= 600  # the page's clock stood still for ten minutes
+        page.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
+        expect(timer).to_have_text(
+            re.compile(r"^Installation en cours depuis 1[23] min \d\d s\.$"), timeout=5000
+        )
+        clocks.append(page.evaluate("() => window.__clocks.size"))
+        begun.clear()
+        page.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
+        expect(timer).to_have_count(0, timeout=5000)
+        clocks.append(page.evaluate("() => window.__clocks.size"))
+        r.check(
+            clocks[0] == clocks[1] == clocks[2] + 1,
+            "U15 : de retour sur la page, la durée est relue ; à la fin, la minuterie s'arrête",
+            str(clocks),
+        )
+    finally:
+        page.unroute("**/api/setup")
+        page.evaluate("() => sessionStorage.removeItem('e2e-clocks')")
+    page.keyboard.press("Escape")
+
+
+def s_setup_screen(r: Run) -> None:
+    """U6: « Tout installer » on a new workstation, before any choice of model: the window opens
+    by itself, « Plus tard » keeps it closed, the button of the page opens it
+    again; a run whose `uv` and downloads fail (`launch_app.py`, `harness_lab_e2e.py`): the
+    progress, the page read again in the middle, « Arrêter », the outcome with its failures and
+    « Réessayer ». 390 px, keyboard, dark, projection, `en` and `de`. Nothing is installed."""
+    page = r.page
+    posts: list[str] = []
+    page.on("request", lambda q: posts.append(q.url) if q.method == "POST" else None)
+    _goto_diagnostic(r)
+    box, opener = page.locator(".hl-dialog"), page.locator("#setup-open")
+    status = page.locator("#setup-status")
+    expect(box).to_be_visible(timeout=20_000)
+    start = box.locator(".setup-start")
+    expect(start).to_be_enabled(timeout=30_000)
+    view = r.api("GET", "/api/setup").json()
+    text = box.inner_text()
+    r.check(
+        view["open"] is True
+        and view["missing"] is True
+        and all(e["name_text"] in text and e["size_text"] in text for e in view["extras"])
+        and all(m["name_text"] in text and m["size_text"] in text for m in view["models"])
+        and start.inner_text() == view["start_text"],
+        "U6 : poste neuf : l'écran s'ouvre et liste composants et modèles avec leur taille",
+        view["start_text"] or "",
+    )
+    r.check(
+        all(host in text for host in ("pypi.org", "github.com", "huggingface.co"))
+        and "ni envoyer de message ni changer de modèle" in text,
+        "U6 : les sources et ce qui attend sont dits avant le clic",
+    )
+    r.check(
+        [url for url in posts if not url.endswith("cloud_catalog_refresh")] == []  # the page's own
+        and box.locator("summary").count() == 0,
+        "U6 : rien ne part sans clic ; aucun repli dans la fenêtre (piège de focus)",
+        str(posts),
+    )
+    out = box.locator(".setup-excluded")
+    r.check(
+        "Atelier LLM" in out.inner_text()
+        and "Licence à accepter" in out.inner_text()
+        and out.locator('a[href="/llm"]').count() == 2,
+        "U6 : la licence et les deux grands modèles sont signalés, avec leur lien",
+        out.inner_text()[:300],
+    )
+    # Tab goes round inside the window, both ways.
+    box.locator(".setup-later").focus()
+    page.keyboard.press("Tab")
+    first = page.evaluate("() => document.activeElement.className")
+    page.keyboard.press("Shift+Tab")
+    r.check(
+        "hl-dialog-close" in first
+        and "setup-later" in page.evaluate("() => document.activeElement.className"),
+        "U6 : au clavier, le focus tourne dans la fenêtre",
+        first,
+    )
+    _setup_fits(r, "1600 px")
+    r.shot("u6-tout-installer")
+
+    page.evaluate("() => document.documentElement.setAttribute('data-theme', 'dark')")
+    r.shot("u6-tout-installer-sombre")
+    page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
+    page.evaluate("() => document.getElementById('projection-toggle').click()")
+    _setup_fits(r, "projection")
+    r.shot("u6-tout-installer-projection")
+    page.evaluate("() => document.getElementById('projection-toggle').click()")
+    page.set_viewport_size({"width": 390, "height": 844})
+    _setup_fits(r, "390 px")
+    r.shot("u6-tout-installer-390")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+
+    # « Ouvrir » of a model left out: its card, not covered by the window opening again.
+    out.locator('a[href*="cible=guardrail"]').click()
+    expect(page.locator("#setup-status")).to_contain_text("Il manque", timeout=20_000)
+    r.check(
+        not box.is_visible() and "cible=guardrail" in page.url,
+        "U6 : « Ouvrir » mène à la carte du modèle, sans que la fenêtre la recouvre",
+        page.url,
+    )
+    page.goto("about:blank")
+    _goto_diagnostic(r)
+    expect(box).to_be_visible(timeout=20_000)
+
+    box.locator(".setup-later").click()
+    expect(box).to_be_hidden()
+    r.poll(lambda: r.api("GET", "/api/setup").json()["open"] is False, 5)
+    r.check(
+        page.evaluate("() => document.activeElement.id") == "setup-open",
+        "U6 : « Plus tard » ferme l'écran, le focus va au bouton « Tout installer »",
+    )
+    _goto_diagnostic(r)
+    expect(page.locator(".model-card").first).to_be_visible(timeout=20_000)
+    r.check(not box.is_visible(), "U6 : après « Plus tard », l'écran ne revient pas tout seul")
+
+    # By the keyboard: opened, closed by Escape after a click inside, opened again, started.
+    opener.focus()
+    page.keyboard.press("Enter")
+    expect(box).to_be_visible()
+    box.locator("p:not(.visually-hidden)").first.click()
+    page.keyboard.press("Escape")
+    expect(box).to_be_hidden()
+    r.check(
+        page.evaluate("() => document.activeElement.id") == "setup-open",
+        "U6 : au clavier : Échap ferme même après un clic dedans, le focus revient au bouton",
+    )
+    page.keyboard.press("Enter")
+    expect(start).to_be_enabled(timeout=20_000)
+    start.focus()
+    ring = r.css(start, "outline-style")
+    r.check(ring != "none", "U6 : le bouton a son anneau de focus au clavier", ring)
+    seq = r.ev.mark()
+    page.keyboard.press("Enter")
+    position = box.locator(".setup-position")
+    expect(position).to_contain_text(f"Composant 1 sur {len(view['extras'])}", timeout=10_000)
+    r.check(
+        box.locator(".setup-stop").inner_text() == "Arrêter après ce composant"
+        and position.inner_text() == box.locator("[role=status]").text_content(),
+        "U6 : la progression dit le composant, l'annonce est la même",
+        position.inner_text(),
+    )
+    r.check(
+        box.locator(".setup-activity").is_visible()
+        and re.fullmatch(
+            r"Installation en cours depuis \d s\.", box.locator(".setup-elapsed").inner_text()
+        )
+        is not None,
+        "U15 : le composant en cours montre une activité et sa durée",
+        box.locator(".setup-elapsed").inner_text(),
+    )
+    r.shot("u6-progression")
+    page.reload()
+    expect(status).to_contain_text("Composant", timeout=20_000)
+    r.check(
+        not box.is_visible(),
+        "U6 : la page rechargée dit la progression à côté du bouton, sans fenêtre",
+        status.inner_text(),
+    )
+    r.shot("u6-progression-page")
+    opener.click()
+    expect(position).to_contain_text("Composant", timeout=10_000)
+
+    expect(position).to_contain_text("Modèle 1 sur", timeout=60_000)
+    first = box.locator("[role=status]").text_content() or ""
+    r.check(
+        "%" not in first
+        and box.locator(".setup-stop").inner_text() == "Arrêter"
+        and "efface le fichier en cours" in box.inner_text(),
+        "U6 : puis les modèles ; l'annonce ne lit pas le pourcentage ; « Arrêter » dit son effet",
+        first,
+    )
+    report = box.locator(".setup-report")
+    expect(report).to_be_visible(timeout=60_000)
+    states = [e["payload"]["state"] for e in r.ev.since(seq, "session_state")]
+    r.check(
+        set(states[:-1]) == {"download"} and states[-1] == "diagnostic",
+        "U6 : un seul travail, puis l'état d'avant (aucun modèle choisi)",
+        str(sorted(set(states))),
+    )
+    said = report.inner_text()
+    r.check(
+        "Échec : CodeCarbon." in said
+        and "Modèles en échec" in said
+        and "journal des événements" in said
+        and "S3cretProxy" not in page.content(),
+        "U6 : le bilan nomme les échecs, le mot de passe du proxy masqué",
+        said[:300],
+    )
+    r.check(
+        start.inner_text() == "Réessayer"
+        and all(e["name_text"] in box.inner_text() for e in view["extras"]),
+        "U6 : « Réessayer » pour ce qui manque encore",
+    )
+    r.shot("u6-bilan", full_page=True)
+
+    # « Arrêter » during the first component: it ends, nothing else starts.
+    seq = r.ev.mark()
+    start.click()
+    box.locator(".setup-stop").click()
+    expect(box.locator(".setup-stop")).to_be_disabled(timeout=5000)
+    expect(box.locator("[role=status]")).to_have_text("Arrêt demandé…", timeout=5000)
+    r.ev.wait("session_state", seq, lambda p: p["state"] == "diagnostic", 30)
+    places = {
+        (p["setup"]["phase"], p["setup"]["index"])
+        for p in (e["payload"] for e in r.ev.since(seq, "session_state"))
+        if p.get("setup")
+    }
+    expect(report).to_contain_text("Arrêté", timeout=10_000)
+    page.reload()
+    expect(status).to_contain_text("ouvrez « Tout installer »", timeout=20_000)
+    r.check(not box.is_visible(), "U6 : le bilan non lu est signalé à côté du bouton")
+    r.check(places == {("extra", 1)}, "U6 : « Arrêter » : rien ne part après", str(places))
+    _setup_activity(r, box)
+
+
+def s_setup_languages(r: Run) -> None:
+    """U6: the window in English and in German, whole at 390 px. After `diagnostic`: the
+    language changes only at rest, so after a first choice of model. Ends in French."""
+    page = r.page
+    box, opener = page.locator(".hl-dialog"), page.locator("#setup-open")
+    try:
+        for lang, title, laters in (
+            ("en", "Install everything", ("Later", "Close")),
+            ("de", "Alles installieren", ("Später", "Schließen")),
+        ):
+            r.goto_app()  # `_switch_language` starts from the main screen
+            _switch_language(r, lang)
+            _goto_diagnostic(r)
+            opener.click()
+            expect(box).to_be_visible(timeout=20_000)
+            body = box.inner_text()
+            r.check(
+                box.locator("h2").inner_text() == title
+                and box.locator(".setup-later").inner_text() in laters
+                and "diagnostic.setup" not in body
+                and "CodeCarbon" in body
+                and "Échec" not in body
+                and "l'empreinte" not in body,
+                f"U6 : {lang} : la fenêtre dans la langue de la séance",
+                body[:160],
+            )
+            page.set_viewport_size({"width": 390, "height": 844})
+            _setup_fits(r, f"{lang}, 390 px")
+            page.set_viewport_size({"width": 1600, "height": 1000})
+    finally:
+        r.goto_app()
+        _switch_language(r, "fr")
+
+
 SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
+    ("setup_screen", s_setup_screen),  # U6: before any choice of model, as `diagnostic_accueil`
     ("diagnostic_accueil", s_diagnostic_accueil),  # A3: before `diagnostic`, which chooses a model
     ("diagnostic", s_diagnostic),
+    ("setup_languages", s_setup_languages),  # U6: once a model is chosen
     ("other_models", s_other_models),  # J3: the Modèles page's tabs
     ("cloud_catalog", s_cloud_catalog),  # C5b: the providers' cards
     ("programme", s_programme),
@@ -35213,9 +38930,11 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("rag_lab_wiki", s_rag_lab_wiki),  # V1.2 story 14
     ("mcp_lab", s_mcp_lab),  # story 6 (2026-09-30): captures 61 and 62
     ("mcp_lab_page", s_mcp_lab_page),  # restes du 2026-10-01: /mcp on its own side
+    ("mcp_fenetres", s_mcp_fenetres),  # U12
     ("mcp_sans_coupure", s_mcp_sans_coupure),  # F5 (P-03): /mcp without cut words
     ("compression", s_compression),
     ("harness_map", s_harness_map),
+    ("harness_map_panel", s_harness_map_panel),  # U13: the filter and the side panel
     ("compaction", s_compaction),  # V1.4 story 4 (CAP-5)
     ("clear_tool_results", s_clear_tool_results),  # P7
     ("sliding_window", s_sliding_window),
@@ -35230,13 +38949,14 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("scenario_todo", s_scenario_todo),  # lot A (A1): la ligne « À faire »
     ("parcours_eclair", s_parcours_eclair),  # lot H (H2): parcours courts et progression
     ("parcours_guide", s_parcours_guide),  # lot H (H1): le parcours guidé du module 1
+    ("scenario_suivant", s_scenario_suivant),  # U3: « Scénario suivant » à la fin du parcours
     ("guide_question", s_guide_question),  # lot H (H7): réponses tirées des contenus
     ("barre_du_bas", s_barre_du_bas),  # lot C (C2): barre du bas sans troncature
     ("entete_vue_humain", s_entete_vue_humain),  # lot C (C1): en-tête compact, menu « ⋯ »
     ("trainer_mode", s_trainer_mode),  # lot H (H4): mode formateur, fenêtre des notes
     ("memo", s_memo),  # lot H (H5): mémo de séance téléchargé, sans conversation
     ("quiz_prediction", s_quiz_prediction),  # lot H (H3): quiz de fin de module, prédiction
-    ("projection_pages", s_projection_pages),  # lot C (C3): projection sur six pages, scène
+    ("projection_pages", s_projection_pages),  # lot C (C3): projection sur sept pages, scène
     ("finitions_communes", s_finitions_communes),  # lot C (C5): boutons, cartes, briques, numéros
     ("accueil_harnais", s_accueil_harnais),  # lot A (A2): la carte « Commencez ici »
     ("raisons_grisees", s_raisons_grisees),  # lot D (D1): raison écrite à côté des options grisées
@@ -35248,6 +38968,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("stream_resync", s_stream_resync),
     ("stream_lost", s_stream_lost),  # restes différés, story 2 (E003)
     ("model_switch", s_model_switch),
+    ("model_search", s_model_search),  # U4: « Chercher d'autres modèles sur ce PC »
     ("model_menu", s_model_menu),  # T5: the menu's keyboard, its states, its local load
     ("reasoning_locked", s_reasoning_locked),
     ("reasoning_dropped", s_reasoning_dropped),  # finition V1 (#28, #35)
@@ -35264,13 +38985,15 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("llm_transfo_film", s_llm_transfo_film),  # S10: the film of the TRANSFORMATION
     ("relaunch", s_relaunch),
     ("bar_panels", s_bar_panels),  # story 9 (V1.1 vague 2): the barre commune's two flyouts
+    ("bar_footprint", s_bar_footprint),  # U5: cost and footprint table, mix, nothing measurable
     ("bar_journal", s_bar_journal),  # story 1 (27/10, CAP-1, CAP-2): Bilan and Journal
     ("cache_bilan", s_cache_bilan),  # V1.3 story 4 (CAP-3): the bilan's two columns
     ("glossary", s_glossary),  # V1.5 story 6 (CAP-6): le glossaire du harnais
     ("security_page", s_security_page),  # story 10 (V1.1 vague 2): la page Sécurité, flux 1
     ("claude_cache", s_claude_cache),  # V1.3 story 5: le cache de prompt de Claude
     ("cache_module", s_cache_module),  # V1.3 story 6: le module « Cache »
-    ("agent_eval", s_agent_eval),  # V1.5 story 4 (CAP-4): « Évaluer l'agent »
+    ("agent_eval", s_agent_eval),  # V1.5 story 4 (CAP-4), U7: the tab « Évaluation »
+    ("evaluation_page", s_evaluation_page),  # U7: seven tabs, the page's displays
 ]
 
 
@@ -35339,6 +39062,8 @@ def main() -> int:
         )
         page.on("pageerror", lambda e: console.append(f"pageerror: {e}"))
         run = Run(page, stack, Events(stack.app_url))
+        if not any(name == "setup_screen" for name, _ in chosen):
+            run.api("POST", "/api/intentions/setup_later", {})  # U6: its screen closed
         for name, scenario in chosen:
             run.current = name
             print(f"== {name}")

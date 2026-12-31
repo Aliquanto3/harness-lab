@@ -290,6 +290,7 @@ from harness_lab.session.mcp_primitives import (
     PrimitiveRefused,
 )
 from harness_lab.session.refused import SendRefused
+from harness_lab.session.setup import CHAT_TARGET, Outcome, SetupQueue
 from harness_lab.skills import SkillsContent, SkillText, load_skills_content
 from harness_lab.subagent import SubagentContent, load_subagent_content
 from harness_lab.tools.executor import ToolExecutor
@@ -987,7 +988,7 @@ class CaseConfigSnapshot:
     auto_clear: bool = False  # P6: the short memory's automatic clearing, ticked by the learner
 
 
-class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
+class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQueue):
     """The only session once HarnessLab has a confirmed model."""
 
     def __init__(
@@ -1185,6 +1186,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         # S11: a model's layers read on the learner's text.
         self._layers = llm_layers.LayerLab(self._load_registry, self._install_stop)
         self._install_thread: threading.Thread | None = None
+        self._init_setup()  # U6: « Tout installer »
         self._rerank_model: RerankerModel | None = None  # J5: the brick's, active_models first
         self._declared_rerank_model: RerankerModel | None = (
             None  # J5: `[rag.reranker]`'s (workshop)
@@ -1542,6 +1544,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             # not the one downloading shows its « Télécharger » greyed with the progress.
             target = self._downloading_target if state == "download" else None
             batch = self._download_batch.progress() if target and self._download_batch else None
+            setup = self._setup.progress() if target and self._setup else None
         self._journal().emit(
             "session_state",
             {
@@ -1550,6 +1553,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                 "stoppable": stoppable,
                 "download_target": target,
                 "download_batch": batch,
+                "setup": setup,
                 "active_model": self.active_model(),
                 "language": language,
                 "language_locked": locked,
@@ -2525,25 +2529,33 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         `context_preview`. `None`: a local server only, no file to load. `name`: the
         candidate's readable name (an Ollama `model:tag`)."""
         choice = ModelChoice("file", model_path, name=name) if model_path else None
-        return self._executor.submit(self._boot, choice)
+        return self._submit_boot(choice)
 
     def boot_cloud(self, entry: CloudModel) -> Future[str]:
         """The launch's cloud model, prepared without any request (AD-21)."""
-        return self._executor.submit(self._boot, ModelChoice("cloud", entry.id, entry))
+        return self._submit_boot(ModelChoice("cloud", entry.id, entry))
 
     def boot_server(self, candidate: Any) -> Future[str]:
         """The launch's served model (story 18): `candidate` is its discovery candidate
         (`source = server`). Nothing is launched; no model loads in-process."""
-        return self._executor.submit(self._boot, ModelChoice.served(candidate))
+        return self._submit_boot(ModelChoice.served(candidate))
+
+    def _submit_boot(self, choice: ModelChoice | None) -> Future[str]:
+        with self._lock:
+            self._boot_pending = True  # U6: no « Tout installer » before the worker takes it
+        return self._executor.submit(self._boot, choice)
 
     def _boot(self, choice: ModelChoice | None) -> str:
         if choice is None:
+            with self._lock:
+                self._boot_pending = False
             self._set_state("idle", _NO_MODEL_FR)
             self._emit_architecture()
             self._emit_bricks()
             return "error"
         with self._lock:
             previous = self._active
+            self._boot_pending = False
             self.state, self.reason_text = "model_load", self._load_reason(choice)
             self._load_cancel = CancelToken()
         self._emit_state()
@@ -3549,6 +3561,13 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             "hosting": active.kind if active else None,
             "read_tps": round(tps, 1) if tps else None,
             "read_note_text": note,
+            # U2: not said where the cache does not follow the window (cloud, llama-server).
+            "kv_help_text": (
+                None
+                if active is not None
+                and (not local or (active.kind == "server" and active.provider == "llama-server"))
+                else self._t("session.window.kv_help")
+            ),
             "locked_text": self._locked_fr(active.entry if active else None),
             # S23: from the entry's API, never guessed from the model's name.
             "claude_model_active": bool(
@@ -4755,23 +4774,36 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             self._local_meter.forget_failure()
 
     def _run_install_extra(self, extra: str, previous: str | None) -> None:
+        try:
+            [(_, failure)] = extras.run_installs(
+                [extra], cwd=config.repo_root(), environment=sys.prefix, stop=self._install_stop
+            )
+            outcome, _ = self._extra_settled(extra, failure)
+        except extras.InstallStopped:
+            return  # HarnessLab closes: no state left to give back
+        self._set_state("idle", previous)
+        if extra == "compression" and outcome in ("done", "restart_needed"):
+            self._request_compression_sync()  # the brick was wanted: its library loads now
+        self._emit_bricks()
+        self._emit_architecture()
+
+    def _extra_settled(self, extra: str, failure: str | None) -> tuple[Outcome, str | None]:
+        """What `uv sync` left of `extra` (`failure`: why it failed), read again, traced and kept
+        for its « Installer »: how it ended and its cause. The state is the caller's.
+        `InstallStopped` passes through: HarnessLab closes."""
         brick = extra if extra in ("compression", "guardrails") else None
         component = f"{brick or 'extras'}.install"
-        stop = self._install_stop
         broken: str | None = None
         try:
-            failure = extras.run_install(
-                extra, cwd=config.repo_root(), environment=sys.prefix, stop=stop
-            )
             if failure is None:
                 importlib.invalidate_caches()
-                broken = extras.load_error(extras.MODULES[extra], stop=stop)
+                broken = extras.load_error(extras.MODULES[extra], stop=self._install_stop)
                 if broken is None:
                     self._install_usable(extra)
                 else:
                     self._install_unusable(extra, "broken", broken)
         except extras.InstallStopped:
-            return  # HarnessLab closes: no state left to give back
+            raise
         except Exception as exc:  # noqa: BLE001 - AD-16: a state, never a stuck « download »
             failure = extras.safe_output(f"{type(exc).__name__}: {exc}")
         with scoped(brick=brick, component=component):
@@ -4785,26 +4817,23 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                     failure,
                     Message("install_extra.failed_effect"),
                 )
-            elif broken is not None:
+                return "failed", failure
+            if broken is not None:
                 self._error(
                     self._install_broken[extra], broken, Message("install_extra.failed_effect")
                 )
-            else:
-                key = "restart_needed" if self._extra_missing(extra) else "done"
-                if key == "restart_needed":
-                    self._install_reports[extra] = (key, None)
-                done_text = Message(
-                    f"install_extra.{key}",
-                )
-                self._journal().emit(
-                    "effect_applied",
-                    {"effect": "extra_installed", "lines": [self._text(done_text)]},
-                )
-        self._set_state("idle", previous)
-        if extra == "compression" and failure is None and broken is None:
-            self._request_compression_sync()  # the brick was wanted: its library loads now
-        self._emit_bricks()
-        self._emit_architecture()
+                return "broken", broken
+            key: Outcome = "restart_needed" if self._extra_missing(extra) else "done"
+            if key == "restart_needed":
+                self._install_reports[extra] = (key, None)
+            done_text = Message(
+                f"install_extra.{key}",
+            )
+            self._journal().emit(
+                "effect_applied",
+                {"effect": "extra_installed", "lines": [self._text(done_text)]},
+            )
+            return key, None
 
     def install_prompt_guard(self, token: str) -> str:
         """Story 13, class (b): saves the Hugging Face token (file, outside the repository,
@@ -7749,7 +7778,9 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         if touched:
             journal = self._journal()
             emit_spend(
-                self.cfg.eur_per_usd, lambda spend: journal.emit("consumption_updated", spend)
+                self.cfg.eur_per_usd,
+                lambda spend: journal.emit("consumption_updated", spend),
+                self._language,
             )
 
     # ---------- V1.4 story 4 (CAP-5): compaction and sliding window ----------
@@ -8973,6 +9004,12 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         """A brick's label in the session's language (its id when unknown)."""
         return self._label(brick_id)
 
+    def brick_catalog(self) -> list[tuple[str, str, str]]:
+        """U7: every brick's id, label and category, by category (prompt, context, harness)."""
+        order = {"prompt": 0, "context": 1, "harness": 2}
+        rows = [(b.id, self._label(b.id), b.category) for b in self._bricks.values()]
+        return sorted(rows, key=lambda row: order.get(row[2], len(order)))
+
     def case_config_snapshot(self) -> CaseConfigSnapshot:
         """The configuration a run restores at its end, frozen; in `agent_eval` only."""
         with self._lock:
@@ -9112,7 +9149,14 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
     def stop(self) -> bool:
         """Intention class (c): arms the turn's `CancelToken`; no effect outside a turn. A
         pending human validation is resolved as `cancelled`. Story 15: stops a download or an
-        index build. Lot E (E4): stops a model load at its next checkpoint."""
+        index build. Lot E (E4): stops a model load at its next checkpoint. U6: ends « Tout
+        installer », after the extra being installed."""
+        stopped = self._stop()
+        if stopped:
+            self._setup_stop_asked()
+        return stopped
+
+    def _stop(self) -> bool:
         if self._mcp_lab_stop():  # story 6 of 2026-09-30: the MCP workshop's exchange
             return True
         with self._lock:
@@ -9235,7 +9279,9 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         return reason
 
     def _batch_plan(
-        self, models: list[dict[str, Any]]
+        self,
+        models: list[dict[str, Any]],
+        unlocked_by: Callable[[dict[str, Any]], str | None] | None = None,
     ) -> tuple[list[download_batch.Item], list[dict[str, str]]]:
         def guardrail(target: str) -> config.GuardrailModel | None:
             kind, _, model_id = target.partition(":")
@@ -9261,6 +9307,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             resolve=resolve,
             licensed=licensed,
             lang=self._language,
+            unlocked_by=unlocked_by,
         )
 
     def _run_download_all(
@@ -9271,28 +9318,40 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         cancel: CancelToken,
         previous: str | None,
     ) -> None:
-        """The queue's thread: a model's failure is said and the next one starts."""
+        """The queue's thread."""
         try:
-            for index, item in enumerate(items, 1):
-                if cancel.cancelled:
-                    break
-                try:
-                    self._download_item(index, item, batch, dest, cancel)
-                except Exception as exc:  # noqa: BLE001 - AD-16: the queue goes on
-                    batch.failed.append(item.key)
-                    self._error(
-                        Message(
-                            "session.download.failed",
-                            noun=Message("session.download.batch_noun"),
-                        ),
-                        f"{type(exc).__name__}: {exc}",
-                    )
+            self._download_items(items, batch, dest, cancel, "session.download.batch_progress")
         finally:
             with self._lock:
                 batch.running, batch.stopped = False, cancel.cancelled
                 self._download_cancel = None
                 self._downloading_target = None
             self._end_download(previous)
+
+    def _download_items(
+        self,
+        items: list[download_batch.Item],
+        batch: download_batch.Batch,
+        dest: Path,
+        cancel: CancelToken,
+        progress_key: str,
+    ) -> None:
+        """The models one after the other: a failure is said and the next one starts."""
+        for index, item in enumerate(items, 1):
+            if cancel.cancelled:
+                break
+            try:
+                self._download_item(index, item, batch, dest, cancel, progress_key)
+            except Exception as exc:  # noqa: BLE001 - AD-16: the queue goes on
+                batch.failed.append(item.key)
+                self._error(
+                    Message(
+                        "session.download.failed",
+                        noun=Message("session.download.batch_noun"),
+                    ),
+                    f"{type(exc).__name__}: {exc}",
+                    Message("session.download.batch_failed_effect"),
+                )
 
     def _download_item(
         self,
@@ -9301,13 +9360,14 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         batch: download_batch.Batch,
         dest: Path,
         cancel: CancelToken,
+        progress_key: str,
     ) -> None:
         model, noun, scope = self._download_target(item.target)
         missing = download_module.missing_files(model.files, dest)
 
         def text(done: int, total: int) -> Message:
             return Message(
-                "session.download.batch_progress",
+                progress_key,
                 index=index,
                 count=len(batch.keys),
                 progress=self._download_fr(done, total, noun),
@@ -9406,6 +9466,11 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         the brick's scope; the workshop's (lot 5c-4, `rag_lab_embedding:<id>`,
         `rag_lab_reranker:<id>`) are traced outside it, so the RAG card does not show them.
         `KeyError` for an unknown target, `SendRefused` for a brick's model not declared."""
+        if target == CHAT_TARGET:  # U6: Qwen, as the installer fetches it
+            chat, invalid = self.cfg.setup_chat_model
+            if chat is None:
+                raise SendRefused(invalid or Message("config.setup_chat_model.absent"))
+            return chat, Message("setup.chat_noun"), {"brick": None, "component": "models.download"}
         if target == llm_witness.TARGET:  # S3: traced in the LLM workshop's context
             witness, invalid = self.cfg.llm_witness
             if witness is None:
@@ -9648,15 +9713,15 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                 self._prompt_guard_error = None
             self._want_injection()
 
-    def _end_download(self, previous: str | None) -> None:
-        """Back to `idle`, the files read again."""
+    def _end_download(self, previous: str | None, state: str = "idle") -> None:
+        """Back to `idle` (U6: or to the state the job found), the files read again."""
         try:
             # Lot 5c-4: the files read again before `idle`, which the RAG workshop answers by
             # reading its catalog again (its « Télécharger » then gone).
             self._rag_refresh()
         except Exception:  # noqa: BLE001 - AD-16: read again below, said by the card
             pass
-        self._set_state("idle", previous)
+        self._set_state(state, previous)
         try:
             self._rag_caught_up()
         except RuntimeError:  # the session is closing: nothing left to show
@@ -10277,6 +10342,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                         lambda spend: journal.emit("consumption_updated", spend),
                         compression_saved_usd=saved_usd,
                         in_conversation=current().turn_id is not None,
+                        lang=self._language,
                     )
         if first and state.rag_excerpts:
             state = replace(state, rag_excerpts=tuple(excerpts), rag_compressed=tuple(was))
@@ -11415,6 +11481,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                 | kv_fields
                 | cache_cells
                 | impact.fields(self._language)
+                | ({} if reason == "error" and first_at is None else {"hosting": "local"})
                 # S13: a footprint missing for want of CodeCarbon offers « Installer ».
                 | ({} if impact.estimated else {"impact_install": missing_extra(impact.note_text)}),
                 actor="model",
@@ -11427,7 +11494,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                 kv_time_saved_s = kv_fields["kv_cache_tokens"] / rate
             # V1.3 CAP-3: its cache cells join the bilan (not a call refused before any output).
             counted = None if reason == "error" and first_at is None else cache_cells
-            self._count_impact(impact, kv_time_saved_s, counted)
+            self._count_impact(impact, kv_time_saved_s, counted, _ms(ended - started))
             # Story 7 (CAP-7): this call's own tokens, for the sub-agent's dedicated line
             # (within a turn only, like `_count_impact`: the labs have none).
             if current().turn_id is not None:
@@ -11676,10 +11743,20 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         """GreenOps: `turn_ended`'s footprint fields, the sums of the turn's estimated
         footprints (min and max, sub-agent included); none when no call of the turn had one.
         Story 7: also used on a slice of `_turn_impacts` for the sub-agent's own line."""
-        impacts = [i for i in (self._turn_impacts if impacts is None else impacts) if i.estimated]
+        everything = self._turn_impacts if impacts is None else impacts
+        impacts = [i for i in everything if i.estimated]
+        missing = len(everything) - sum(i.measured for i in everything)
+        # U5: said beside the sums, which leave these calls out (never counted as 0).
+        left_out = {"unmeasured_calls": missing} if missing else {}
         if not impacts:
-            return {}
-        return {
+            return left_out
+        water = [i for i in impacts if i.water_l_min is not None]
+        if water:
+            left_out |= {
+                "water_l_min": sum(i.water_l_min for i in water),
+                "water_l_max": sum(i.water_l_max for i in water),
+            }
+        return left_out | {
             "energy_wh_min": sum(i.energy_wh_min for i in impacts),
             "energy_wh_max": sum(i.energy_wh_max for i in impacts),
             "gco2e_min": sum(i.gco2e_min for i in impacts),
@@ -11691,32 +11768,38 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
         impact: Impact,
         kv_time_saved_s: float | None = None,
         cache: dict[str, Any] | None = None,
+        duration_ms: int | None = None,
     ) -> None:
         """GreenOps: a local call's estimated footprint joins the session's registry (then
         `consumption_updated`) and, within a turn, the turn's sums; a local call costs
         nothing. Story 9 (CAP-7): `kv_time_saved_s` (the call's own KV-cache reuse, when the
-        engine said one) joins the running total too, even without an estimated footprint."""
+        engine said one) joins the running total too, even without an estimated footprint. U5:
+        a call that gave an output (`cache`) is counted even unmeasured, with its duration."""
         estimated = impact.estimated
         if not estimated and kv_time_saved_s is None and cache is None:
             return
-        if estimated and current().turn_id is not None:  # the « LLM nu » screen has no turn
+        # The « LLM nu » screen has no turn.
+        if (estimated or cache is not None) and current().turn_id is not None:
             self._turn_impacts.append(impact)
         journal = self._journal()
         record_spend(
             None,
             self.cfg.eur_per_usd,
             lambda spend: journal.emit("consumption_updated", spend),
-            impact=impact if estimated else None,
+            impact=impact,
             kv_time_saved_s=kv_time_saved_s,
             cache=cache,
             in_conversation=current().turn_id is not None,
+            hosting=None if cache is None else "local",
+            duration_ms=duration_ms,
+            lang=self._language,
         )
 
     def consumption(self) -> dict[str, Any] | None:
         """FinOps, `/api/state`: the session's API spend (and GreenOps footprint) as the last
         `consumption_updated` says it, for a reloaded page; `None` before the first paid call
         or call with a footprint."""
-        return session_spend(self.cfg.eur_per_usd)
+        return session_spend(self.cfg.eur_per_usd, self._language)
 
     def _call_model_chat(
         self,
@@ -11760,7 +11843,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                 self._turn_costs.append(error.cost)
                 if scope.turn_id is not None:  # Q14: a billed call is a call made
                     self._turn_summary["model_calls"] += 1
-            if error.impact is not None and error.impact.estimated:  # GreenOps, likewise
+            if error.impact is not None:  # GreenOps, likewise
                 self._turn_impacts.append(error.impact)
             effect_text = Message("delegation.error.effect" if in_sub else "session.turn.over")
             effect_text = error_effect or effect_text
@@ -11768,7 +11851,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             return _ModelOutput("error", message_text=error.message_text)
         if call.cost is not None:
             self._turn_costs.append(call.cost)
-        if call.impact is not None and call.impact.estimated:  # GreenOps
+        if call.impact is not None:  # GreenOps, measured or not (U5)
             self._turn_impacts.append(call.impact)
         prompt_tokens = int((call.usage or {}).get("prompt_tokens") or 0)
         # Story 7 (CAP-7): this call's own tokens, for the sub-agent's dedicated line.
@@ -12934,6 +13017,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             "reason_text": reason,
             "schema": llm_structured.SCHEMA,
             "grammar": llm_structured.GRAMMAR,
+            "max_tokens": llm_structured.MAX_TOKENS,
         }
 
     def _structured_reason(self) -> Message | None:
@@ -12948,17 +13032,15 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             return Message("session.llm_lab.structured.no_grammar")
         return None
 
-    def llm_structured(self) -> dict[str, Any]:
-        """`POST /api/llm_lab/structured` (G5): the demonstration's request answered by the
-        active local engine twice, free then bound to `llm_structured.GRAMMAR` (the grammar
-        reaches `engine.complete`, as the RAG judge's), the constrained answer read against
-        the schema here (AD-1). Accepted in `idle` only (`SendRefused`), the session in
-        `llm_lab` while it runs, « Arrêter » stops it; the main context's engine state is put
-        back as after any workshop call. Neither event nor turn: the answers are returned."""
+    def llm_structured(self) -> str:
+        """`POST /api/llm_lab/structured` (G5, U11): the demonstration's request answered by
+        the active local engine twice, `llm{n}.free` then `llm{n}.bound` (bound to
+        `llm_structured.GRAMMAR`), one after the other on the worker, under one `llm_lab`
+        state. Accepted in `idle` only (`SendRefused`); « Arrêter » stops the whole
+        demonstration. Returns `llm{n}`; the answers come by the journal, as a comparison's."""
         content, error_text = self._lab_content()
         if content is None:
             raise SendRefused(error_text or Message("session.llm_lab.content_invalid"))
-        prompt = content.structured.g5_prompt_text
         with self._memory_lock, self._lock:
             # Checked under the lock, as `_lab_begin`'s: no switch to a cloud model in between.
             reason = self._structured_reason()
@@ -12966,60 +13048,145 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                 raise SendRefused(reason)
             request_id, cancel, _ = self._lab_begin(False, False)
         self._emit_state()
+        self._executor.submit(
+            self._run_structured, request_id, content.structured.g5_prompt_text, cancel
+        )
+        return request_id
+
+    def _run_structured(self, request_id: str, prompt: str, cancel: CancelToken) -> None:
+        """The free answer, then the constrained one, the same rendered request both times. A
+        failed first answer does not prevent the second, « Arrêter » does (it then ends
+        `cancelled` without starting). The main context's engine state is put back and the
+        session goes back to `idle` once, after both."""
         saved, touched = None, False
         try:
             with self._lock:
                 engine, caps = self._engine, self._caps
             assert engine is not None and caps is not None
-            meta = engine.metadata()
-            template_vars: dict[str, Any] = {}
-            if caps.reasoning_variable:
-                template_vars[caps.reasoning_variable] = False
-            rendered = render_context(
-                engine,
-                caps.chat_template or "",
-                [{"role": "user", "content": Part(SegmentKind.USER_MESSAGE, prompt)}],
-                call_id=request_id,
-                special_tokens=meta.special_tokens,
-                bos_token=meta.bos_token,
-                eos_token=meta.eos_token,
-                add_generation_prompt=True,
-                **template_vars,
-                lang=self._language,
-            )
             saved, touched = self._save_main_state(), True
-            answers: list[str] = []
-            for grammar in (None, llm_structured.GRAMMAR):
-                if cancel.cancelled:
-                    break
-                kwargs = {} if grammar is None else {"grammar": grammar}
-                pieces = engine.complete(
-                    rendered.ids, (), llm_structured.MAX_TOKENS, cancel, **kwargs
+            for lane, grammar in (("free", None), ("bound", llm_structured.GRAMMAR)):
+                self._structured_answer(
+                    f"{request_id}.{lane}", engine, caps, prompt, grammar, cancel
                 )
-                answers.append("".join(fragment.text for fragment in pieces).strip())
-            if cancel.cancelled:
-                return {"cancelled": True, "prompt": prompt}
-            return {
-                "cancelled": False,
-                "prompt": prompt,
-                "free": answers[0],
-                "constrained": answers[1],
-                "free_check": llm_structured.validate(answers[0]),
-                "check": llm_structured.validate(answers[1]),
-                "grammar": llm_structured.GRAMMAR,
-            }
-        except SendRefused:
-            raise
-        except Exception as exc:  # noqa: BLE001 - AD-16: the screen's call never breaks
-            failed = Message("session.llm_lab.structured.failed")
-            self._error(failed, exc, Message("session.llm_lab.still_usable"))
-            raise SendRefused(failed) from exc
+        except Exception as exc:  # noqa: BLE001 - AD-16: the state still comes back
+            self._error(
+                Message("session.llm_lab.end_untraced"),
+                exc,
+                Message("session.llm_lab.back_to_idle"),
+            )
         finally:
             try:
                 if touched:
                     self._lab_restore(saved, "llm")
             finally:
                 self._lab_release(request_id)
+
+    def _structured_answer(
+        self,
+        answer_id: str,
+        engine: Any,
+        caps: Any,
+        prompt: str,
+        grammar: str | None,
+        cancel: CancelToken,
+    ) -> None:
+        """One answer of the demonstration: `llm_generation_started`, one `llm_token` per
+        fragment of text, `llm_generation_ended`. Only an answer the model ended, or cut at
+        `llm_structured.MAX_TOKENS`, carries `format_check`, read by the session on the whole
+        text (AD-1): a stopped or failed one proves nothing. U9: its footprint is measured and
+        counted as any local call's, and carried on its end event."""
+        journal = self._journal()
+        started = time.monotonic()
+        ended: dict[str, Any] = {"request_id": answer_id, "status": "cancelled"}
+        measure: greenops.Measure | None = None
+        rendered = None
+        pieces: list[str] = []
+        output_tokens = 0
+        with scoped(**self._lab_scope(answer_id), origin="model", trigger="user"):
+            try:
+                if cancel.cancelled:
+                    return
+                meta = engine.metadata()
+                template_vars: dict[str, Any] = {}
+                if caps.reasoning_variable:
+                    template_vars[caps.reasoning_variable] = False
+                rendered = render_context(
+                    engine,
+                    caps.chat_template or "",
+                    [{"role": "user", "content": Part(SegmentKind.USER_MESSAGE, prompt)}],
+                    call_id=answer_id,
+                    special_tokens=meta.special_tokens,
+                    bos_token=meta.bos_token,
+                    eos_token=meta.eos_token,
+                    add_generation_prompt=True,
+                    **template_vars,
+                    lang=self._language,
+                )
+                tokens = len(rendered.ids)
+                with self._lock:
+                    served = self._active is not None and self._active.kind == "server"
+                started_payload = LlmGenerationStartedPayload(
+                    request_id=answer_id,
+                    prompt=prompt,
+                    rendered=rendered.prompt,
+                    prompt_tokens=tokens,
+                    exact=True,
+                    sampling=self._sampling_trace(None),  # type: ignore[arg-type]
+                    reserve=llm_structured.MAX_TOKENS,
+                    phase_label=self._t("session.llm_lab.reading", tokens=self._n(tokens)),
+                    unit="fragment" if served else "token",
+                    figures_text={"prompt_tokens": self._n(tokens)},
+                )
+                journal.emit("llm_generation_started", started_payload.model_dump(mode="json"))
+                stop_reason = None
+                kwargs = {} if grammar is None else {"grammar": grammar}
+                measure = self._local_meter.start(machine=served)
+                for fragment in engine.complete(
+                    rendered.ids, (), llm_structured.MAX_TOKENS, cancel, **kwargs
+                ):
+                    output_tokens = fragment.output_tokens
+                    stop_reason = fragment.stop_reason or stop_reason
+                    if not fragment.text:
+                        continue  # bytes held back, or the end alone
+                    payload = LlmTokenPayload(
+                        request_id=answer_id,
+                        index=len(pieces),
+                        token_id=fragment.token_id,
+                        text=fragment.text,
+                        channel="text",
+                        elapsed_ms=_ms(time.monotonic() - started),
+                        parts=[{"channel": "text", "text": fragment.text}],  # type: ignore[list-item]
+                    )
+                    pieces.append(fragment.text)
+                    journal.emit("llm_token", payload.model_dump(mode="json"), actor="model")
+                if cancel.cancelled or stop_reason == "cancelled":
+                    return
+                if stop_reason == "error":
+                    raise RuntimeError("the engine ended its answer on an error")
+                ended["status"] = "limit" if stop_reason == "length" else "completed"
+                ended["format_check"] = llm_structured.validate("".join(pieces).strip())
+            except Exception as exc:  # noqa: BLE001 - AD-16: the screen's call never breaks
+                ended["status"] = "error"
+                ended["message_text"] = (
+                    (getattr(exc, "message", None) or exc.message_text)
+                    if isinstance(exc, ServerError)
+                    else Message("session.llm_lab.structured.failed")
+                )
+                self._error(ended["message_text"], exc, Message("session.llm_lab.still_usable"))
+            finally:
+                ended["duration_ms"] = _ms(time.monotonic() - started)
+                ended["answer_tokens"] = output_tokens
+                ended["figures_text"] = {"answer_tokens": self._n(output_tokens)}
+                if measure is not None:
+                    impact = measure.stop()  # the tracker never left running
+                    if output_tokens:  # none for a call without output, as a turn's
+                        ended |= impact.fields(self._language) | {"hosting": "local"}
+                        cells = self._local_cache_cells(None, _evaluated(engine), len(rendered.ids))
+                        self._count_impact(impact, None, cells, ended["duration_ms"])
+                payload_end = LlmGenerationEndedPayload.model_validate(
+                    in_language(ended, self._language)
+                )
+                journal.emit("llm_generation_ended", payload_end.model_dump(mode="json"))
 
     def _lab_candidates(self) -> dict[str, Any]:
         """`lab_state().candidates` (story 29, increment 4): the candidates' probabilities are
@@ -13240,8 +13407,8 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
                 if call:
                     for key in (
                         "cost_in_usd", "cost_out_usd", "cost_source", "energy_wh_min",
-                        "energy_wh_max", "gco2e_min", "gco2e_max", "impact_method",
-                        "impact_note_text",
+                        "energy_wh_max", "gco2e_min", "gco2e_max", "water_l_min",
+                        "water_l_max", "impact_method", "impact_note_text", "hosting",
                     ):  # fmt: skip
                         if call.get(key) is not None:
                             ended[key] = call[key]
@@ -14959,6 +15126,17 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives):
             CallCost(answer.cost_usd, 0.0, "api"),
             self.cfg.eur_per_usd,
             lambda spend: journal.emit("consumption_updated", spend),
+            # U5: a paid call EcoLogits knows nothing of: counted as not measured, never as 0.
+            impact=Impact(
+                greenops.ECOLOGITS,
+                Message(
+                    "greenops.cloud.not_matched",
+                    model=answer.model_returned or rag_decision.ALLOWED_HOSTS[0],
+                ),
+            ),
+            hosting="network",
+            duration_ms=answer.latency_ms,
+            lang=self._language,
         )
 
     def _rag_lab_compressor(self) -> tuple[Compressor | None, Message | str | None]:

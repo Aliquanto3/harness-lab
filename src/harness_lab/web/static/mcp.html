@@ -29,13 +29,14 @@
     <a href="/rag" title="Atelier RAG : chercher puis répondre (découpage, embedding, base vectorielle, recherche, reranking)" data-i18n-title="common.links.rag_title">RAG</a>
     <a href="/mcp" title="Atelier MCP : le protocole MCP à manipuler (poignée de main JSON-RPC, documentation des outils, appel)" data-i18n-title="common.links.mcp_title" aria-current="page">MCP</a>
     <a href="/security" title="Sécurité : matrice des risques, contrôles actifs, journal de sécurité complet et limites du harnais" data-i18n-title="common.links.security_title">Sécurité</a>
+    <a href="/evaluation" title="Évaluation : rejouer des cas de l'agent, lire les échecs, comparer avant et après un changement" data-i18n-title="common.links.evaluation_title">Évaluation</a>
     <a href="/diagnostic" title="Modèles : les modèles installés, leurs capacités, le téléchargement et le diagnostic de la machine" data-i18n-title="common.b2_ui.diagnostic_title" data-icon="wrench">Modèles</a>
     <!-- Story 9 (CAP-7, CAP-9): the barre commune's two buttons and their flyouts (bar.js),
          the same static HTML on the five pages. -->
     <div class="bar-group">
       <button type="button" id="bar-spend-toggle" class="bar-button" aria-haspopup="true" aria-expanded="false" aria-controls="bar-spend-panel" hidden>
         <span class="bar-button-label" data-i18n="common.bar.spend.label">Dépense</span>
-        <span class="bar-spend-amount" id="bar-spend-amount"></span>
+        <span class="bar-spend-total"><span class="bar-spend-amount" id="bar-spend-amount"></span><span class="bar-spend-dot"> · </span><span id="bar-spend-carbon"></span><span id="bar-spend-partial" hidden></span></span>
         <span class="bar-spend-saved" id="bar-spend-saved" hidden></span>
       </button>
       <button type="button" id="bar-log-toggle" class="bar-button" aria-haspopup="true" aria-expanded="false" aria-controls="bar-log-panel">
@@ -47,13 +48,14 @@
           <h2 data-i18n="common.bar.spend.panel_title">Bilan de la séance</h2>
           <button type="button" class="bar-flyout-link" data-href="/" data-i18n="common.bar.spend.detail_link">Détail par appel</button>
         </div>
+        <div class="bar-spend-footprint" id="bar-spend-footprint" hidden></div>
+        <div class="install-slot" id="bar-spend-missing" hidden></div>
         <div class="bar-savings-bars" id="bar-savings-bars"></div>
         <div class="bar-savings-legend">
           <span data-i18n="common.bar.spend.legend_input">Entrée</span>
           <span data-i18n="common.bar.spend.legend_output">Sortie</span>
         </div>
         <p class="bar-flyout-note" id="bar-spend-summary"></p>
-        <p class="bar-flyout-note number" id="bar-spend-footprint" hidden></p>
         <p class="bar-flyout-note" id="bar-spend-detail"></p>
       </div>
       <div class="bar-flyout" id="bar-log-panel" role="group" aria-label="Derniers événements" data-i18n-aria-label="common.bar.log.panel_title" hidden>
@@ -148,21 +150,28 @@
           <button type="button" class="mcp-button-primary" id="mcp-connect" data-i18n="mcp.servers.connect">Se connecter</button>
           <button type="button" class="mcp-button-secondary" id="mcp-stop" aria-disabled="true" data-i18n="mcp.servers.stop">Arrêter</button>
         </div>
+        <p class="mcp-revision-next" id="mcp-revision-next" role="status"></p>
         <p class="mcp-command-status" id="mcp-connect-status" role="status"></p>
-        <!-- S32: the protocol's versions, out of « Les échanges »: a short text and the choice
-             (built by mcp.js), the full list of changes one level lower. -->
-        <details class="mcp-fold" id="mcp-revision-fold">
-          <summary data-text="g8_revision.legend_text"></summary>
-          <p class="mcp-note" data-text="revisions.short_text"></p>
+        <!-- U12: the protocol's revision, a setting, stays in the window; what changed in the
+             protocol and what MCP is for each open in a window of their own (dialog.js). -->
+        <section class="mcp-protocol" id="mcp-protocol" aria-labelledby="mcp-protocol-title">
+          <h3 class="mcp-protocol-title" id="mcp-protocol-title" data-text="g8_revision.legend_text"></h3>
           <div id="mcp-revision-slot"></div>
+        </section>
+        <div class="mcp-help-buttons">
+          <button type="button" class="mcp-button-secondary" id="mcp-changes" aria-haspopup="dialog"><span data-text="revisions.all_changes_text"></span></button>
+          <button type="button" class="mcp-button-secondary" id="mcp-purpose" aria-haspopup="dialog"><span data-text="purpose.title_text"></span></button>
+        </div>
+        <!-- The two windows' contents, hidden here: dialog.js shows them, then puts them back. -->
+        <div id="mcp-changes-body" hidden>
+          <p class="mcp-note" data-text="revisions.short_text"></p>
+          <!-- Here until connected; then on the connected server's card (mcp.js). -->
           <div id="mcp-version-home">
             <p class="mcp-version" id="mcp-version"></p>
             <p class="mcp-note" id="mcp-revision-fallback" hidden></p>
           </div>
-          <details class="mcp-fold" id="mcp-revisions-fold">
-            <summary data-text="revisions.all_changes_text"></summary>
-            <p class="mcp-note" id="mcp-revision-help"></p>
-            <p class="mcp-note" id="mcp-revision-why"><strong data-text="g8_revision.why_label_text"></strong> <span data-text="g8_revision.why_text"></span></p>
+          <p class="mcp-note" id="mcp-revision-help"></p>
+          <p class="mcp-note" id="mcp-revision-why"><strong data-text="g8_revision.why_label_text"></strong> <span data-text="g8_revision.why_text"></span></p>
             <aside class="mcp-revisions" id="mcp-revisions" aria-labelledby="mcp-revisions-title">
               <h3 class="mcp-revisions-title" id="mcp-revisions-title" data-text="revisions.title_text"></h3>
               <p class="mcp-revisions-date" data-text="revisions.consulted_text"></p>
@@ -177,12 +186,9 @@
                 </section>
               </div>
             </aside>
-          </details>
-        </details>
-        <!-- S32: the former « Architecture » pane, its two schemas kept as they were; wider than
-             the window, they scroll in their frame or fill the page with « Agrandir ». -->
-        <details class="mcp-fold" id="mcp-purpose">
-          <summary data-text="purpose.title_text"></summary>
+        </div>
+        <!-- S32: the former « Architecture » pane, its two schemas kept as they were. -->
+        <div id="mcp-purpose-body" hidden>
           <p class="mcp-note" data-text="purpose.lead_text"></p>
           <p class="mcp-note" data-text="purpose.sandbox_text"></p>
           <p class="mcp-note" data-i18n="mcp.arch.lead">Où tourne chaque pièce, et par quel transport :</p>
@@ -191,7 +197,6 @@
               <button type="button" role="radio" aria-checked="false" data-view="before" data-i18n="mcp.arch.before">Avant MCP</button>
               <button type="button" role="radio" aria-checked="true" data-view="after" data-i18n="mcp.arch.after">Avec MCP</button>
             </div>
-            <button type="button" class="mcp-link" id="mcp-arch-enlarge" aria-pressed="false" data-i18n="mcp.arch.enlarge">Agrandir le schéma</button>
           </div>
           <div class="mcp-arch-scroll" id="mcp-arch-body" role="region" tabindex="0" aria-label="Architecture" data-i18n-aria-label="mcp.arch.title">
             <div class="mcp-arch-frame">
@@ -199,7 +204,7 @@
               <div class="mcp-arch mcp-arch-before" id="mcp-arch-before" hidden></div>
             </div>
           </div>
-        </details>
+        </div>
       </div>
     </section>
 

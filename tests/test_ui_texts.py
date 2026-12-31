@@ -33,6 +33,7 @@ SECTIONS = {
     "models",
     "security",
     "trainer",
+    "evaluation",
 }  # story 10; H4: « trainer », the notes window
 # Each page and its scripts (its inline `<script type="module">` included).
 # Story 2 (2026-09-30): each loads site-nav.js, the shared bar's menu.
@@ -44,10 +45,11 @@ PAGES = {
         (
             "app.js",
             "agent-case-form.js",
-            "agent-eval.js",
+            "agent-eval-badge.js",
             "brick-editors.js",  # T3
             "composer-field.js",  # S35
             "diagram.js",
+            "harness-map.js",  # U13
             "mcp-attach.js",  # S35
             "panes.js",
             "permissions.js",  # P5: the permission table of the Hooks card
@@ -63,6 +65,11 @@ PAGES = {
     "diagnostic.html": ("diagnostic", ("site-nav.js",)),
     # Story 10: the page Sécurité.
     "security.html": ("security", ("security.js", "site-nav.js")),
+    # U7: the page Évaluation (its own keys go through `te`, see test_agent_eval_ui.py).
+    "evaluation.html": (
+        "evaluation",
+        ("evaluation.js", "evaluation-case.js", "evaluation-ui.js", "site-nav.js"),
+    ),
 }
 
 
@@ -199,7 +206,7 @@ def test_every_key_of_the_page_is_in_french_and_the_html_says_it(name):
 
 
 def test_every_page_loads_i18n_js_after_theme_js():
-    for name in ("index", "llm", "rag", "mcp", "security", "diagnostic"):
+    for name in ("index", "llm", "rag", "mcp", "security", "evaluation", "diagnostic"):
         page = (STATIC / f"{name}.html").read_text(encoding="utf-8")
         theme = page.index('<script src="/static/theme.js"></script>')
         module = page.index('<script type="module" src="/static/i18n.js"></script>')
@@ -237,8 +244,9 @@ def test_each_page_awaits_the_texts_and_shares_the_navigation(name):
     links = re.findall(r'<a href="/(\w*)"( class="site-nav-brand")?[^>]*>([^<]+)</a>', nav)
     assert [(href, text) for href, brand, text in links if brand] == [("", "HarnessLab")], name
     named = [(href or "home", text) for href, brand, text in links if not brand]
-    # Lot 1 of 2026-10-04 (D2): five tabs, « Modèles » out of the bar; story 10: a sixth tab.
-    expected = ["home", "llm", "rag", "mcp", "security", "diagnostic"]
+    # Lot 1 of 2026-10-04 (D2): five tabs, « Modèles » out of the bar; story 10: a sixth tab;
+    # U7: a seventh.
+    expected = ["home", "llm", "rag", "mcp", "security", "evaluation", "diagnostic"]
     assert [href for href, _ in named] == expected, name
     for link, text in named:
         assert FRENCH["common"]["links"][link] == text, (name, link)
@@ -258,6 +266,7 @@ def test_i18n_names_the_links_by_their_address_the_brand_aside():
         "/rag": "rag",
         "/mcp": "mcp",
         "/security": "security",
+        "/evaluation": "evaluation",
     }
     assert ":not(.site-nav-brand)" in script
     # Lot 1 of 2026-10-04 (D2): the short names of the bar, in each language.

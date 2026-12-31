@@ -16,7 +16,9 @@
   <link rel="stylesheet" href="/static/pages.css" />
   <link rel="stylesheet" href="/static/diagnostic.css" />
   <link rel="stylesheet" href="/static/other-models.css" />
+  <link rel="stylesheet" href="/static/setup.css" />
   <script type="module" src="/static/other-models.js"></script>
+  <script type="module" src="/static/setup.js"></script>
 </head>
 <body class="annex-page">
   <!-- Lot D (D3, K-08): the first control to reach, before the bar; its target is the main content. -->
@@ -31,13 +33,14 @@
     <a href="/rag" title="Atelier RAG : chercher puis répondre (découpage, embedding, base vectorielle, recherche, reranking)" data-i18n-title="common.links.rag_title">RAG</a>
     <a href="/mcp" title="Atelier MCP : le protocole MCP à manipuler (poignée de main JSON-RPC, documentation des outils, appel)" data-i18n-title="common.links.mcp_title">MCP</a>
     <a href="/security" title="Sécurité : matrice des risques, contrôles actifs, journal de sécurité complet et limites du harnais" data-i18n-title="common.links.security_title">Sécurité</a>
+    <a href="/evaluation" title="Évaluation : rejouer des cas de l'agent, lire les échecs, comparer avant et après un changement" data-i18n-title="common.links.evaluation_title">Évaluation</a>
     <a href="/diagnostic" aria-current="page" title="Modèles : les modèles installés, leurs capacités, le téléchargement et le diagnostic de la machine" data-i18n-title="common.b2_ui.diagnostic_title" data-icon="wrench">Modèles</a>
     <!-- Story 9 (CAP-7, CAP-9): the barre commune's two buttons and their flyouts (bar.js),
          the same static HTML on the five pages. -->
     <div class="bar-group">
       <button type="button" id="bar-spend-toggle" class="bar-button" aria-haspopup="true" aria-expanded="false" aria-controls="bar-spend-panel" hidden>
         <span class="bar-button-label" data-i18n="common.bar.spend.label">Dépense</span>
-        <span class="bar-spend-amount" id="bar-spend-amount"></span>
+        <span class="bar-spend-total"><span class="bar-spend-amount" id="bar-spend-amount"></span><span class="bar-spend-dot"> · </span><span id="bar-spend-carbon"></span><span id="bar-spend-partial" hidden></span></span>
         <span class="bar-spend-saved" id="bar-spend-saved" hidden></span>
       </button>
       <button type="button" id="bar-log-toggle" class="bar-button" aria-haspopup="true" aria-expanded="false" aria-controls="bar-log-panel">
@@ -49,13 +52,14 @@
           <h2 data-i18n="common.bar.spend.panel_title">Bilan de la séance</h2>
           <button type="button" class="bar-flyout-link" data-href="/" data-i18n="common.bar.spend.detail_link">Détail par appel</button>
         </div>
+        <div class="bar-spend-footprint" id="bar-spend-footprint" hidden></div>
+        <div class="install-slot" id="bar-spend-missing" hidden></div>
         <div class="bar-savings-bars" id="bar-savings-bars"></div>
         <div class="bar-savings-legend">
           <span data-i18n="common.bar.spend.legend_input">Entrée</span>
           <span data-i18n="common.bar.spend.legend_output">Sortie</span>
         </div>
         <p class="bar-flyout-note" id="bar-spend-summary"></p>
-        <p class="bar-flyout-note number" id="bar-spend-footprint" hidden></p>
         <p class="bar-flyout-note" id="bar-spend-detail"></p>
       </div>
       <div class="bar-flyout" id="bar-log-panel" role="group" aria-label="Derniers événements" data-i18n-aria-label="common.bar.log.panel_title" hidden>
@@ -139,6 +143,8 @@
       <ul id="checks" class="diagnostic-list"><li class="loading-note" data-i18n="diagnostic.loading">Diagnostic en cours…</li></ul>
     </details>
 
+    <button type="button" id="setup-open" class="button-secondary" aria-haspopup="dialog" data-i18n="diagnostic.setup.open">Tout installer</button>
+    <span id="setup-status" class="welcome-reason" role="status"></span>
     <div class="welcome-harness">
       <button type="button" id="go-harness" class="button-primary" disabled data-i18n="diagnostic.welcome_harness_button">Aller au Harnais</button>
       <span id="go-harness-reason" class="welcome-reason" role="status"></span>
@@ -204,7 +210,15 @@
     <p id="models-view-error" class="models-error" role="alert" hidden></p>
 
     <section class="models-zone" aria-labelledby="candidates-title">
-      <h2 id="candidates-title" data-i18n="diagnostic.candidates_title" data-icon="laptop">Modèles locaux détectés</h2>
+      <div class="zone-head">
+        <h2 id="candidates-title" data-i18n="diagnostic.candidates_title" data-icon="laptop">Modèles locaux détectés</h2>
+        <!-- U4: the Hugging Face cache and LM Studio's folders, never read at launch. -->
+        <div class="search-more">
+          <button type="button" id="search-more" class="button-secondary" aria-describedby="search-more-help" data-i18n="diagnostic.search_more.button">Chercher d'autres modèles sur ce PC</button>
+          <p id="search-more-help" data-i18n="diagnostic.search_more.help">Dans le cache Hugging Face et les dossiers de LM Studio, qui ne sont pas lus au lancement.</p>
+          <p id="search-more-status" role="status"></p>
+        </div>
+      </div>
       <!-- Story 3 of 2026-09-30: until the `model` check, the search and its probes, never
            « Aucun candidat trouvé. » -->
       <p id="models-summary" class="models-summary" hidden></p>
@@ -2349,6 +2363,43 @@
       if (path) chooseModel({ kind: "file", ref: path });
     });
 
+    // U4 (CAP-4): turns on, for the rest of the session, the search of the Hugging Face cache and
+    // LM Studio's folders; the next `/api/diagnostic` lists what it found. Says how many sources
+    // came, or why it failed; never « no other model » when the list could not be read again.
+    const localSources = () =>
+      new Set((body?.models?.groups ?? []).flatMap((g) => g.models).filter((m) => m.kind !== "cloud").map((m) => m.value).concat([...candidates.keys()]));
+    let searchingMore = false;
+    async function searchMore() {
+      if (searchingMore) return;
+      searchingMore = true;
+      const button = $("search-more");
+      markBlocked(button, true); // not `disabled`: it keeps the focus
+      const say = (text) => { $("search-more-status").textContent = text; };
+      say(t("diagnostic.search_more.searching"));
+      const before = localSources();
+      try {
+        const { ok, body: answer } = await post("/api/intentions/search_more", {});
+        if (!ok) {
+          say(answer.detail || t("diagnostic.search_more.refused"));
+          return;
+        }
+        loadDiagnostic();
+        while (loading) await loading; // a reading begun before the search gives one more
+        if (loadFailed) {
+          say(t("diagnostic.search_more.unread"));
+          return;
+        }
+        const added = [...localSources()].filter((value) => !before.has(value)).length;
+        say(added ? t("diagnostic.search_more.found", { count: added }) : t("diagnostic.search_more.found_none"));
+      } catch (error) {
+        say(t("diagnostic.failed", { cause: error.message }));
+      } finally {
+        searchingMore = false;
+        markBlocked(button, false);
+      }
+    }
+    $("search-more").addEventListener("click", searchMore);
+
     // ---------- filters and sort: presentation, nothing asked of the server ----------
 
     function setHosting(value) {
@@ -2370,13 +2421,14 @@
     // One `/api/diagnostic` request at a time; the calls made meanwhile give one more.
     let loading = null;
     let loadAgain = false;
+    let loadFailed = false; // the last one's outcome
     function loadDiagnostic() {
       if (loading) {
         loadAgain = true;
         return loading;
       }
       loading = fetchDiagnostic()
-        .catch(() => {}) // the next event or intention reads it again
+        .catch(() => { loadFailed = true; }) // the next event or intention reads it again
         .finally(() => {
           loading = null;
           if (loadAgain) {
@@ -2389,7 +2441,9 @@
 
     async function fetchDiagnostic() {
       const response = await fetch("/api/diagnostic");
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const answer = await response.json();
+      loadFailed = false;
       if (historyUpTo === null) historyUpTo = answer.seq ?? 0;
       body = answer;
       if (!viewChosen) modelsView = answer.models_view === "detailed" ? "detailed" : "compact";
@@ -2527,6 +2581,7 @@
       showDetail(id, cardOf(id)?.querySelector(".model-card-head"));
       if (detailItemId() === id) document.querySelector(".model-card-detail input[data-key-input]")?.focus();
     }
+    document.addEventListener("setup-ended", () => loadDiagnostic()); // U6: Qwen may have arrived
     loadDiagnostic().then(openKeyFromHash).then(openStream);
   </script>
 </body>

@@ -29,13 +29,14 @@
     <a href="/rag" title="Atelier RAG : chercher puis répondre (découpage, embedding, base vectorielle, recherche, reranking)" data-i18n-title="common.links.rag_title">RAG</a>
     <a href="/mcp" title="Atelier MCP : le protocole MCP à manipuler (poignée de main JSON-RPC, documentation des outils, appel)" data-i18n-title="common.links.mcp_title">MCP</a>
     <a href="/security" title="Sécurité : matrice des risques, contrôles actifs, journal de sécurité complet et limites du harnais" data-i18n-title="common.links.security_title">Sécurité</a>
+    <a href="/evaluation" title="Évaluation : rejouer des cas de l'agent, lire les échecs, comparer avant et après un changement" data-i18n-title="common.links.evaluation_title">Évaluation</a>
     <a href="/diagnostic" title="Modèles : les modèles installés, leurs capacités, le téléchargement et le diagnostic de la machine" data-i18n-title="common.b2_ui.diagnostic_title" data-icon="wrench">Modèles</a>
     <!-- Story 9 (CAP-7, CAP-9): the barre commune's two buttons and their flyouts (bar.js),
          the same static HTML on the five pages. -->
     <div class="bar-group">
       <button type="button" id="bar-spend-toggle" class="bar-button" aria-haspopup="true" aria-expanded="false" aria-controls="bar-spend-panel" hidden>
         <span class="bar-button-label" data-i18n="common.bar.spend.label">Dépense</span>
-        <span class="bar-spend-amount" id="bar-spend-amount"></span>
+        <span class="bar-spend-total"><span class="bar-spend-amount" id="bar-spend-amount"></span><span class="bar-spend-dot"> · </span><span id="bar-spend-carbon"></span><span id="bar-spend-partial" hidden></span></span>
         <span class="bar-spend-saved" id="bar-spend-saved" hidden></span>
       </button>
       <button type="button" id="bar-log-toggle" class="bar-button" aria-haspopup="true" aria-expanded="false" aria-controls="bar-log-panel">
@@ -47,13 +48,14 @@
           <h2 data-i18n="common.bar.spend.panel_title">Bilan de la séance</h2>
           <button type="button" class="bar-flyout-link" data-href="/" data-i18n="common.bar.spend.detail_link">Détail par appel</button>
         </div>
+        <div class="bar-spend-footprint" id="bar-spend-footprint" hidden></div>
+        <div class="install-slot" id="bar-spend-missing" hidden></div>
         <div class="bar-savings-bars" id="bar-savings-bars"></div>
         <div class="bar-savings-legend">
           <span data-i18n="common.bar.spend.legend_input">Entrée</span>
           <span data-i18n="common.bar.spend.legend_output">Sortie</span>
         </div>
         <p class="bar-flyout-note" id="bar-spend-summary"></p>
-        <p class="bar-flyout-note number" id="bar-spend-footprint" hidden></p>
         <p class="bar-flyout-note" id="bar-spend-detail"></p>
       </div>
       <div class="bar-flyout" id="bar-log-panel" role="group" aria-label="Derniers événements" data-i18n-aria-label="common.bar.log.panel_title" hidden>
@@ -188,7 +190,7 @@
     </section>
     <p class="llm-stage-link" data-text="stages.input.link_text"></p>
 
-    <!-- S9, S10: six steps on recorded measures, the film last; S11: two of them also on the
+    <!-- S9, S10: five steps and an experiment on recorded measures, the film last; S11: two also on the
          learner's text (llm-transfo.js). -->
     <section class="llm-stage" id="stage-transfo" aria-labelledby="stage-transfo-title">
       <header class="llm-stage-head">
@@ -206,7 +208,7 @@
           <div class="llm-transfo-country">
             <span class="llm-label" id="transfo-country-label" data-text="stages.transfo.country_label_text"></span>
             <div class="llm-transfo-choices" id="transfo-countries" role="group" aria-labelledby="transfo-country-label"></div>
-            <!-- S11: « 28 fois » and « Le film » only. -->
+            <!-- S11: « Répétition » and « Le film » only. -->
             <button type="button" class="llm-transfo-choice" id="transfo-mine" aria-pressed="false" hidden></button>
           </div>
         </div>
@@ -224,6 +226,8 @@
         <p class="llm-transfo-step-text" id="transfo-step-text"></p>
         <div class="llm-transfo-sentence">
           <div class="llm-transfo-stack">
+            <!-- U8: « Ralenti », over the film's drawing; the screen reader has it from the status. -->
+            <p class="llm-transfo-slow" id="transfo-slow" aria-hidden="true" hidden></p>
             <div class="llm-transfo-phrase" id="transfo-phrase" role="region" tabindex="0"></div>
             <p class="llm-note" id="transfo-translation"></p>
           </div>
@@ -232,7 +236,7 @@
         </div>
         <div class="llm-transfo-view" id="transfo-view"></div>
         <div class="llm-transfo-nav">
-          <button type="button" class="llm-button-secondary" id="transfo-prev" data-text="stages.transfo.prev_text"></button>
+          <button type="button" class="llm-button-secondary" id="transfo-prev"></button>
           <button type="button" class="llm-button-primary" id="transfo-next"></button>
         </div>
         <p class="llm-sr-only" id="transfo-status" role="status"></p>
@@ -292,7 +296,7 @@
               <p class="llm-note" id="sampling-view-note" hidden></p>
               <div class="sampling-controls is-compact" id="sampling-controls"></div>
               <div class="llm-actions">
-                <button type="button" id="sampling-reset" class="llm-button-secondary" data-text="sampling.reset_text">Revenir aux valeurs du harnais</button>
+                <button type="button" id="sampling-reset" class="llm-button-secondary" data-text="sampling.reset_text">Réinitialiser les réglages</button>
                 <span class="llm-note" id="sampling-defaults"></span>
               </div>
             </div>
@@ -313,6 +317,11 @@
         <p class="llm-output-arrow" data-text="stages.output.arrow_draw_text"></p>
         <section class="llm-output-part" id="part-token" aria-labelledby="part-token-title">
           <h3 class="llm-output-title" id="part-token-title" data-text="stages.output.token_title_text">Token tiré</h3>
+          <div class="llm-output-drawzone">
+          <div class="llm-output-sofar" id="llm-step-sofar" hidden>
+            <p class="llm-label" id="llm-step-sofar-label" data-text="stages.output.sofar_label_text">Le texte jusqu'ici</p>
+            <div class="llm-step-text" id="llm-step-text" tabindex="0" role="group" aria-labelledby="llm-step-sofar-label"></div>
+          </div>
           <div class="llm-output-drawrow">
             <button type="button" id="llm-step-button" class="llm-button-primary" data-text="stages.output.draw_button_text">Tirer le token suivant</button>
             <span class="llm-output-drawn" id="llm-step-drawn"></span>
@@ -320,8 +329,10 @@
             <button type="button" id="llm-step-undo" class="llm-button-secondary" data-text="stages.output.undo_text" disabled>Retirer le dernier</button>
             <span class="llm-output-history" id="llm-step-history"></span>
           </div>
+          </div>
           <p class="llm-note" id="llm-step-raw" data-text="stages.output.raw_text"></p>
           <p class="llm-status" id="llm-step-status" role="status" aria-live="polite"></p>
+          <div class="llm-footprint" id="step-footprint" hidden></div>
         </section>
       </div>
       <p class="llm-stage-caption" id="output-caption" aria-live="polite"></p>
@@ -340,6 +351,7 @@
         <div class="llm-actions">
           <button type="button" id="compare-button" class="llm-button-primary" data-text="generation.button_text">Générer</button>
           <button type="button" id="stop-button" class="llm-button-secondary" data-text="generation.stop_text" disabled>Arrêter</button>
+          <button type="button" id="compare-reset" class="llm-button-secondary" data-text="sampling.reset_text">Réinitialiser les réglages</button>
           <span class="llm-status" id="compare-status" role="status" aria-live="polite"></span>
         </div>
         <p class="llm-note llm-output-example-note" id="compare-note"></p>
@@ -353,7 +365,6 @@
             <p class="compare-lane-sampling"></p>
             <p class="compare-lane-text"></p>
             <p class="compare-lane-status" role="status"></p>
-            <p class="compare-lane-impact llm-figure" hidden></p>
           </section>
           <section class="compare-lane" id="compare-b" aria-labelledby="compare-b-title">
             <h3 class="compare-lane-title" id="compare-b-title" data-text="compare.lane_b_text">Réglage B</h3>
@@ -362,9 +373,10 @@
             <p class="compare-lane-sampling"></p>
             <p class="compare-lane-text"></p>
             <p class="compare-lane-status" role="status"></p>
-            <p class="compare-lane-impact llm-figure" hidden></p>
           </section>
         </div>
+        <!-- U9: the two texts' cost and footprint, once both are over. -->
+        <div class="llm-footprint" id="compare-footprint" hidden></div>
         <p class="llm-note" id="compare-read" data-text="compare.read_text"></p>
         <p class="llm-note" data-text="compare.hover_text"></p>
         <!-- K4: « Deux fois à température 0 », the same comparison with A and B at 0. -->
@@ -389,7 +401,7 @@
       <!-- S7: the file load as four blocks and arrows; the engine does the first three in one
            call, so they share one measured time. -->
       <ol class="load-blocks" id="loading-blocks" hidden></ol>
-      <p class="llm-figure" id="loading-together" hidden></p>
+      <p class="llm-note" id="loading-together" data-text="loading.together_note_text" hidden></p>
       <details class="llm-primer" id="loading-detail" hidden>
         <summary data-text="loading.detail_text">Le détail mesuré</summary>
         <ol class="load-steps" id="loading-steps"></ol>
@@ -449,7 +461,6 @@
         </figure>
         <p class="llm-note" id="reading-sampling"></p>
         <p class="llm-figure" id="reading-first-token" role="status"></p>
-        <p class="llm-figure" id="reading-rate"></p>
         <p class="llm-note llm-legend" id="generation-legend">
           <span class="legend-swatch is-even" aria-hidden="true"></span><span class="legend-swatch is-odd" aria-hidden="true"></span>
           <span data-text="generation.legend_text"></span>
@@ -459,8 +470,7 @@
         <ol class="token-chips token-stream" id="generation-tokens" aria-label="Tokens produits" data-i18n-aria-label="llm.generated_list"></ol>
         <p class="llm-note" id="generation-empty" data-text="generation.empty_text"></p>
         <p class="llm-note" id="generation-more"></p>
-        <p class="llm-figure" id="generation-rate"></p>
-        <p class="llm-figure" id="generation-impact" hidden></p>
+        <div class="llm-footprint" id="reading-measures" hidden></div>
       </div>
     </section>
 
@@ -498,8 +508,6 @@
           <h4 class="llm-label" data-text="reasoning.answer_text">Réponse</h4>
           <p class="reasoning-lane-text twice-answer"></p>
           <p class="llm-status twice-state"></p>
-          <p class="llm-figure twice-figures"></p>
-          <p class="llm-figure twice-impact" hidden></p>
         </section>
         <section class="reasoning-lane" id="twice-b" aria-labelledby="twice-b-title">
           <h3 class="reasoning-lane-title" id="twice-b-title" data-text="reasoning.with_text">Avec réflexion</h3>
@@ -513,10 +521,9 @@
           <h4 class="llm-label" data-text="reasoning.answer_text">Réponse</h4>
           <p class="reasoning-lane-text twice-answer"></p>
           <p class="llm-status twice-state"></p>
-          <p class="llm-figure twice-figures"></p>
-          <p class="llm-figure twice-impact" hidden></p>
         </section>
         </div>
+        <div class="llm-footprint" id="twice-footprint" hidden></div>
       </div>
     </section>
     <section class="llm-section" id="sec-structured" aria-labelledby="sec-structured-title">

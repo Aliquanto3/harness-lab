@@ -418,20 +418,23 @@ Vérifications ajoutées aux scénarios existants :
 
 ## Sélecteur regroupé et tableau des capacités (story 25)
 
-- `model_menu` (T5) : le menu « Changer de modèle… ». Flèches, Début, Fin, filtre et Échap sans
+- `model_menu` (T5, U4) : le menu du bouton du modèle. Flèches, Début, Fin, filtre et Échap sans
   aucune demande à la session ; clic sur le modèle actif sans rechargement ; Entrée sur un modèle
   cloud : avertissement, rien ne part ; une ligne devenue inutilisable ou retirée sous le pointeur
   (réponse de `/api/diagnostic` retenue puis modifiée) ne bouge pas, et son clic ne charge rien et
   le dit ; un fichier local (sonde lente) chargé d'un clic, puis « Arrêter » ; un tour en cours
   ferme et bloque le menu, raison écrite ; menu entier en clair, sombre, projection et 390 px ; clé
-  manquante : page Modèles, focus sur le champ de la clé. Captures `t5-menu-*.jpg`, non commitées.
-- `local_server` : le faux Ollama est marqué « Incompatible », sa raison écrite ; le faux
-  llama-server, une fois actif, « Actif ».
+  manquante : page Modèles, focus sur le champ de la clé ; un modèle local incompatible absent du menu ;
+  menu vide : une phrase et « Gérer les modèles », qui a le focus. Captures `t5-menu-*.jpg`, non commitées.
+- `model_search` (U4) : « Chercher d'autres modèles sur ce PC », page Modèles : en cours (une seule
+  demande, focus gardé), trouvé, rien trouvé, refus, liste illisible (réponses simulées) ; clair,
+  sombre, projection et 390 px. Captures `u4-*.jpg`, non commitées.
+- `local_server` : le faux Ollama, incompatible, n'est pas dans le menu ; le faux llama-server, une
+  fois actif, « Actif », et son bouton montre l'écran, sans « Réseau ».
 - `model_catalog`, joué après `local_server` : trois groupes, « Sur ce poste », « Réseau : le texte
   sort du poste » et « À configurer : clé API manquante » (les modèles sans clé, et eux seuls),
   chacun dans l'ordre de la session (éditeur, puis taille) ; logos locaux affichés, initiale à
-  défaut ; « Tableau des modèles et de leurs capacités… », « Ajouter d'autres modèles… » et
-  « Autre fichier ou clé API… » en bas. Le premier mène à `/diagnostic` : onglet « 🛠️ Modèles » courant,
+  défaut ; un seul lien en bas, « Gérer les modèles », qui mène à `/diagnostic` : onglet « 🛠️ Modèles » courant,
   « 🛠️ Modèles » vers `/diagnostic` (mêmes onglets) ; lignes du faux llama-server (Qwen, outils « oui », « activable »,
   « 4 096 tokens »), de R (« toujours »), de `harness-lab-fake` (« jamais », « actif »), du faux
   Ollama (« inconnu », raison « introuvable » visible), « RÉSEAU » sur chaque ligne cloud,
@@ -613,9 +616,10 @@ Vérifications ajoutées aux scénarios existants :
 
 ## Atelier RAG (story 30)
 
+- `mcp_fenetres` (U12) : les deux boutons « ? » de « Se connecter » et leurs fenêtres (croix, Échap après un clic sur un texte, Tab gardé dedans, focus rendu), l'adresse `/mcp#mcp-purpose`, le choix de révision annoncé tant qu'il diffère de la connexion, « Reconnecter » mis en avant, le contrat de `dialog.js` (ouvreur redessiné ou disparu, deuxième fenêtre, bulle, erreur), la raison du choix bloqué pour un serveur public ; clair, sombre, projection et 390 px (captures `u12-*`).
 - `mcp_sans_coupure` (F5, P-03) : `/mcp` avec le glossaire connecté, en fr puis de, à 1280 × 720 et 1440 × 900, mode normal et projection : volets serveurs, tableau et schéma sans texte qui déborde, sans mot coupé en son milieu (un retour après un tiret ou un souligné n'en est pas un) et sans boîtes de texte qui se chevauchent ; transports « sur ce poste (stdio) » / « par Internet (HTTP) » et « chargement à la demande » en libellé principal. Finit en français, mode normal.
 - `detail_drawer` (S16) : `detail-drawer.js` seul sur une page de test : flèches et Échap, flèches laissées au champ, résumé au survol et au clavier par-dessus la page, redessin qui garde élément, défilement, focus et saisie.
-- `brick_colours` (T2) : contour des 12 briques dans la couleur de la légende, fond teinté si allumée (clair et sombre), survol sans déplacement ; bandeau du tiroir : couleur, nom, interrupteur jumeau de celui du panneau (clavier, clic, « Activer », réponse en cours), focus gardé ; brique indisponible bloquée avec la même raison ; trois langues, 390 px, projection.
+- `brick_colours` (T2) : contour des 12 briques dans la couleur de la légende, fond teinté si allumée (clair et sombre), survol sans déplacement ; bandeau du tiroir : couleur, nom, interrupteur jumeau de celui du panneau (clavier, clic, réponse en cours), sans bouton « Activer » dans le corps, focus gardé ; brique indisponible bloquée avec la même raison ; trois langues, 390 px, projection.
 - `brick_editors` (T3) : prompt système et mémoire globale modifiés dans le tiroir : enregistrement employé au tour suivant, brouillon gardé (autre brique, fermeture, rechargement) et signalé, erreur et refus, texte par défaut et « Annuler » ; pendant une réponse, saisie, sélection, défilements et composition (CDP) gardés ; « Tout effacer » et sa confirmation en vue sur un écran bas ; « Réinitialiser » efface les brouillons, stockage de l'onglet compris ; trois langues, clair, sombre, 390 px, projection, clavier.
 - `brick_text` (T4) : explication des 12 briques dans leur tiroir, en trois langues : titres dans l'ordre, sections repliées closes, gras, après les réglages ; ancien format, HTML et `**` non fermé tels quels ; section dépliée au clavier et gardée au nouveau rendu ; contraste en clair et en sombre, projection et 390 px sans débordement.
 - `brick_panel` (S17) : à 1600 × 900, les 12 briques sans défilement (`network_tools`, puis `bare_llm`), le survol ne déplace aucune ligne, l'interrupteur n'ouvre rien, le nom ouvre le détail, un redessin garde tiroir, défilement et focus, un texte non enregistré (prompt, mémoire) laisse passer à une autre brique et reste au retour, « Annuler » par-dessus, la raison entière reliée à chaque interrupteur bloqué, projection et 390 px sans débordement. Une option de carte se touche par `open_brick(page, id)` (ou `r.detail(nom)`, `r.set_option`) ; `close_brick(page)` avant un clic à droite de la page.
@@ -808,15 +812,21 @@ haut) :
   « échoue bien » puis « ne peut pas échouer » sans appel au modèle, « Abandonner les
   modifications ? », l'erreur sous un symptôme vide, le cas écrit dans `agent_cases.json`
   (provenance `séance`) et intact après « Vider la conversation » et « Réinitialiser », la note
-  d'un tour arrêté, le tiroir en anglais et en allemand, « Ouvrir Évaluer l'agent » proposé après
+  d'un tour arrêté, le tiroir en anglais et en allemand, « Ouvrir Évaluation » proposé après
   l'enregistrement ; capture `agent-case-form.jpg`.
-- `agent_eval` (story 4, « Évaluer l'agent ») : « Ouvrir Évaluer l'agent » depuis le tiroir (le cas
-  dans « Mes cas »), le bouton de la barre et Échap, la suite après l'avertissement du premier
-  lancement (« Réussi », « Échoué », « Non lancé » pour la fenêtre : la séance passe à 8 192, le
-  cas Talvane demande 4 096), les badges « Cas : … », la trace de l'échec, 3 essais, deux
-  exécutions comparées après un changement de prompt système puis un rejeu témoin, « Arrêter »
-  pendant le cas de séance (« [lent] »), la configuration rétablie, « Effacer mes cas », la vue en
-  anglais et en allemand ; capture `agent-eval.jpg`. Finit en français, à 4 096, prompt par défaut.
+- `agent_eval` (U7, onglet « Évaluation ») : « Ouvrir Évaluation » depuis le tiroir (le cas choisi
+  dans « Mes cas »), ce qu'un cas joue avant tout lancement (demande, règles, 12 briques, attendu,
+  défaut), l'effet sur la conversation dit avant le clic, le prompt système en entier, un tour en
+  cours qui rend les lancements inertes, tous les cas (« Réussi », « Échoué », « Non lancé » pour la
+  fenêtre : la séance passe à 8 192, le cas Talvane demande 4 096), le badge « Cas : … » du Harnais,
+  3 essais côte à côte (« Écart », règles, coût et empreinte, pass@3 et pass^3 repliés, journal),
+  1 essai comparé à 3 (« à confirmer »), deux exécutions comparées après un changement de prompt système puis un rejeu témoin, « Arrêter »
+  pendant le cas de séance (« [lent] »), la configuration rétablie, « Effacer mes cas » ; capture
+  `evaluation-essais.jpg`. Finit en français, à 4 096, prompt par défaut.
+- `evaluation_page` (U7) : la barre du haut à sept onglets, « Dépense » et les refus affichés, en
+  fr, en et de, normal et projection, de 360 à 1600 px (une ligne dès 840 px) ; la page en clair,
+  sombre, projection et à 390 px, le cas choisi amené sous les yeux, les anneaux de focus ;
+  captures `evaluation-normal`, `-projection`, `-sombre` et `-390`.
 
 ## Déclencheurs du faux modèle
 
@@ -900,7 +910,7 @@ d'autres (story 21) :
   « Avec contexte » (chaque contexte marqué « précalculé · heuristique, sans LLM ») ;
   « Reconstruire » avec le faux modèle (contextes « reconstruits », méthode `llm`, relus après
   rechargement), puis « Rétablir les contextes livrés » ; capture `64-atelier-rag-decoupage.jpg`.
-- `rag_lab_decision`, V1.2 story 8 (CAP-6), après `rag` et `rag_rerank` : les trois étapes de System One dans la palette ; « Passage filter » (score du faux reranker), seuil du banc (2 %) et cascade désactivée par défaut ; cascade activée, seuil 99 % puis 1 % : le faux modèle répond « oui » en juge, l'auteur d'au moins une décision change ; auteur, probabilité et seuil dans le focus ; options cloud grisées sans `OPENROUTER_API_KEY` (aucune option cloud n'est lancée) ; « Grounding check » ajouté après la génération, la raison du classifieur local indisponible ; capture `90-atelier-rag-system-one.jpg`.
+- `rag_lab_decision`, V1.2 story 8 (CAP-6), après `rag` et `rag_rerank` : d'abord la palette « Ajouter » pendant un redessin de la page (réponses de `/api/diagnostic` et de `/api/rag_lab` retenues puis relâchées : clic, choix et focus gardés) ; les trois étapes de System One dans la palette ; « Passage filter » (score du faux reranker), seuil du banc (2 %) et cascade désactivée par défaut ; cascade activée, seuil 99 % puis 1 % : le faux modèle répond « oui » en juge, l'auteur d'au moins une décision change ; auteur, probabilité et seuil dans le focus ; options cloud grisées sans `OPENROUTER_API_KEY` (aucune option cloud n'est lancée) ; « Grounding check » ajouté après la génération, la raison du classifieur local indisponible ; capture `90-atelier-rag-system-one.jpg`.
 - `rag_lab_context`, V1.2 story 7 (CAP-5), après `rag` et `rag_rerank` : les quatre options du
   contexte ; « Budget » à 450 tokens (deux passages entiers, un « coupé », deux « écartés »,
   jauge du budget) et le prompt final en parties (consigne, contexte, question) retrouvé dans le
@@ -994,10 +1004,29 @@ d'autres (story 21) :
   par une règle, sans modèle » et son estimation ; « Ajouter » : pages recompilées puis
   vérification, 0 token ; « Recompiler » puis « Rétablir » ; Effacement (`wiki_pages` mesuré,
   « effacé » après la recompilation) ; en puis de ; capture `89-atelier-rag-wiki.jpg`.
+- `setup_screen` (lot U, U6), premier de la liste, avant tout choix de modèle : « Tout installer » au
+  premier lancement, dans la fenêtre commune (focus gardé dedans) ; « Plus tard », bouton de la page, clavier et Échap ;
+  progression, page rechargée (ligne à côté du bouton), bilan avec échecs, « Réessayer », « Arrêter » pendant un composant ;
+  390 px, sombre, projection. `setup_languages`, après `diagnostic` (la langue ne change qu'au repos) :
+  la même fenêtre en anglais et en allemand. `uv` et les téléchargements échouent, simulés : rien n'est
+  installé. Les autres scénarios ferment cette fenêtre par l'API au départ. Captures `u6-*.jpg`.
+  U15 : barre animée et durée d'un composant, immobile en mouvement réduit, une annonce par minute,
+  durée relue au retour sur la page, minuterie arrêtée à la fin.
+- U15, écrans étroits : `glossary` ferme le glossaire à 390 px sur les sept pages, la carte du harnais,
+  les raccourcis et « Tout installer » ; `barre_du_bas` vérifie la barre de 360 à 767 px, au repos et
+  pendant un tour, en trois langues, puis la Vue humain en mode focus (champ de message et fin de la
+  conversation visibles) ; `effacement_annulable` clique « Annuler » par-dessus le glossaire ouvert ;
+  `evaluation_page` ouvre la page pendant une exécution, serveur muet ; `projection_pages` retient
+  `/api/rag_lab` et vérifie que `/rag#build` ouvre Construire sans l'attendre, « Chargement… » seul.
 - `barre_du_bas` (lot C, C2) : barre du bas avec le scénario le plus long, en fr et de, normal et
   projection ; à 1440 × 900 et 1280 × 720 sur une ligne, à 1152 et 1024 px sur deux lignes au plus ;
-  scénario (15 caractères au moins), « Changer de modèle… », « Évaluer l'agent », nom du modèle
-  (10 caractères) et chiffres de la jauge lisibles, rien hors de la barre ni qui se chevauche.
+  scénario (15 caractères au moins), bouton du modèle (« Réseau » en toutes
+  lettres, 10 caractères du nom) et chiffres de la jauge lisibles, rien hors de la barre ni qui se chevauche.
+- `bar_footprint` (U5) : dépense et offre d'installation injectées dans `/api/state`. Bouton « 0,02 $ ·
+  0,13–0,28 g CO₂e* (partiel) », « * » gardé à toutes les largeurs, tableau durée, coût, électricité, carbone, eau, cloud et local à part,
+  mélange dit ; rien de mesurable : « non mesuré », raison et « Installer » (route répondue par le test,
+  rien n'est téléchargé) ; sept pages de 360 à 1600 px, en et de, projection. `ui_language` et `raisons_grisees`
+  vérifient le total du bouton, jamais coupé de 768 à 1920 px.
 - `parcours_guide` (lot H, H1) : le parcours guidé des quatre scénarios du module 1, moteur
   factice. Étapes cochées par la séance (tour, brique éteinte, prompt système) ou à la main ;
   « Faire cette étape » pour chaque type d'action (remplir, envoyer, éteindre, enregistrer le
@@ -1007,6 +1036,11 @@ d'autres (story 21) :
   (contour de 4 px) ; thème sombre, `forced-colors` (contour `Highlight`), `prefers-reduced-motion`
   (aucune lueur) ; « Masquer le parcours » gardé par « Réinitialiser », réaffiché depuis « ⋯ ».
   Captures `h1-parcours-*.jpg`.
+- `scenario_suivant` (U3) : parcours guidé fini, le bouton « Scénario suivant : {titre} » et son
+  avertissement lus en entier (390 px en allemand, projection) ; double clic, deux clics séparés
+  pendant l'envoi (une seule demande), Entrée maintenue ; bloqué pendant un tour ; focus gardé, ou
+  rendu au champ si la suite n'a pas de parcours ; bandeau « Annuler » affiché en même temps ;
+  titre long coupé ; dernier scénario du parcours. Captures `u3-*.jpg`.
 - `llm_transfo_film` (lot S, S10), après `llm_loop`, sans modèle : le pas « Le film » sur les mesures
   livrées. Le scénario tient la minuterie du film (`_FILM_TIMERS_JS`) : rien n'attend la durée
   réelle. Les 57 positions et leurs chiffres, le ralenti sur les seules couches clés, le mot ajouté,
@@ -1015,6 +1049,11 @@ d'autres (story 21) :
   mouvement réduit ; mesures réécrites à 3 couches sans `key_layers` ; « Pour aller plus loin »
   replié puis ouvert, aucune requête vers ses sources ; contrastes AA clair et sombre, 1366 × 768,
   390 px, projection, en fr, en et de ; captures `s10-*.jpg`.
+  U14 (`_transfo_examples`) : les exemples écrits des pas 1 et 2, en fr, en et de, à 1600 × 900,
+  1366 × 768 et 390 px, clair et sombre ; `llm_screen` les vérifie aussi sans témoin.
+  U8 (`_film_slowed`) : « Ralenti : lisez ce qui se passe ici » sur les couches clés seulement, son
+  texte encadré, dit une fois par couche au lecteur d'écran, effacé en pause ; il ne couvre rien et sa
+  flèche va au texte (à droite, ou en bas sous 900 px), de 390 à 1600 px ; captures `u8-*.jpg`.
   S11 : « Essayer avec mon texte », témoin absent pour de vrai puis routes simulées (document à
   3 couches, dont une sans trait) : raison du bouton grisé, lecture, retour au pays, texte modifié ou
   trop long, les deux pas en fr, en et de, 1366 et 390 px, projection comprise.

@@ -734,6 +734,15 @@ async function stopDownload(model) {
 
 // ---------- « Tout télécharger » (S20) ----------
 
+// U15: what « Arrêter » does to the file under way, said before the start and beside « Arrêter ».
+const STOP_NOTE_ID = "om-batch-stop-note";
+
+function stopNote() {
+  const note = node("p", "om-batch-note", t(`${T}.cards.batch_stop_note`));
+  note.id = STOP_NOTE_ID;
+  return note;
+}
+
 function drawBatch() {
   const batch = view.data?.batch;
   if (!view.built || !batch) return;
@@ -754,8 +763,9 @@ function drawBatch() {
       const stop = node("button", "button-secondary om-batch-stop", t(`${T}.cards.stop`));
       stop.type = "button";
       stop.setAttribute("aria-label", t(`${T}.cards.batch_stop_named`));
+      stop.setAttribute("aria-describedby", STOP_NOTE_ID);
       stop.addEventListener("click", () => stopDownload(null));
-      parts.push(stop);
+      parts.push(stop, stopNote());
     }
   } else {
     if (batch.summary) {
@@ -766,8 +776,9 @@ function drawBatch() {
     if (batch.count) {
       const all = node("button", "button-primary om-batch-start", t(`${T}.cards.batch_start`));
       all.type = "button";
+      all.setAttribute("aria-describedby", STOP_NOTE_ID);
       all.addEventListener("click", () => startAll());
-      parts.push(node("p", "om-batch-header", batch.header_text), all);
+      parts.push(node("p", "om-batch-header", batch.header_text), all, stopNote());
     }
   }
   if (view.batchError) {
@@ -833,11 +844,17 @@ async function saveKey() {
 
 // ---------- the stream (relayed by the page) ----------
 
+// The place in the queue running: « Tout télécharger »'s, or « Tout installer »'s (U6).
+const placeOf = (session) => {
+  const at = session?.download_batch ?? session?.setup;
+  return at ? `${at.phase ?? ""}${at.index}` : undefined;
+};
+
 document.addEventListener("models-stream", (event) => {
   const { kind, payload, live } = event.detail;
   if (kind === "session_state") {
     const before = view.session?.state;
-    const position = view.session?.download_batch?.index;
+    const position = placeOf(view.session);
     view.session = payload;
     // The download ended (here or elsewhere, tab open or not): no card is « in flight » now.
     if (before === "download" && payload.state !== "download" && !view.launching) view.activeKey = null;
@@ -845,7 +862,7 @@ document.addEventListener("models-stream", (event) => {
     updateProgress(true);
     // A download started or ended, here or elsewhere (the RAG workshop): the list is read again.
     // S20: « Tout télécharger » going to its next model too.
-    if (live && view.open && ((payload.state === "download") !== (before === "download") || payload.download_batch?.index !== position)) refresh();
+    if (live && view.open && ((payload.state === "download") !== (before === "download") || placeOf(payload) !== position)) refresh();
     // J6: an index build ended: the active embedding's card is « Actif » without the button now.
     if (live && view.open && before === "index_build" && payload.state !== "index_build") {
       refresh();
@@ -863,7 +880,7 @@ document.addEventListener("models-stream", (event) => {
   // runs (the failure and the stop are written before the session goes back to `idle`).
   // S20: during « Tout télécharger », a failure is said by the queue's outcome (`batch`), so that
   // it cannot land on the next model's card.
-  if (!live || !view.activeKey || !busy() || view.session?.download_batch) return;
+  if (!live || !view.activeKey || !busy() || view.session?.download_batch || view.session?.setup) return;
   if (kind === "harness_error") {
     // The cause may name a folder or an address: it stays in the event log (decision 10).
     const text = [payload.message_text, t(`${T}.cards.failed_detail`)].filter(Boolean).join(" ");

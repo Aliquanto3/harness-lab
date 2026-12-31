@@ -254,8 +254,13 @@
 }
 
 .om-batch > .om-batch-summary,
+.om-batch-note,
 .om-batch-out[open] {
   flex: 1 1 100%;
+}
+
+.om-batch-note {
+  color: var(--color-ink-soft);
 }
 
 .om-batch-out > summary {

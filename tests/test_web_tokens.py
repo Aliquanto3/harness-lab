@@ -1016,12 +1016,15 @@ def test_ok_and_to_confirm_are_readable_with_their_text():
         assert _contrast(palette["warning-line"], palette["warning-soft"]) >= 4.5, theme
 
 
-_DISABLED_RULE = re.compile(r"([^{}]*(?::disabled|aria-disabled=\"true\")[^{}]*)\{([^{}]*)\}")
+# Anchored after a brace: without it, a long run of text is scanned again from each character.
+_ANCHORED_RULE = re.compile(r"(?<![^{}])([^{}]+)\{([^{}]*)\}")
+_DISABLED = re.compile(r":disabled|aria-disabled=\"true\"")
 
 
 def _disabled_rules(text: str) -> list[tuple[str, str]]:
     text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
-    return [(sel.strip(), body) for sel, body in _DISABLED_RULE.findall(text)]
+    rules = _ANCHORED_RULE.findall(text)
+    return [(sel.strip(), body) for sel, body in rules if _DISABLED.search(sel)]
 
 
 def test_a_disabled_button_keeps_its_text_readable():
@@ -1058,7 +1061,7 @@ def test_the_d1_inert_button_is_opaque_and_drawn_with_a_dashed_strong_border():
 def test_ok_states_use_the_soft_green_not_the_gold():
     expectations = {
         "diagnostic.css": ".diagnostic-list > li.ok {",
-        "agent-eval.css": ".ae-status.passed {",
+        "evaluation.css": '.ev-compare tr[data-change="fixed"] > * {',
         "agent-case-form.css": ".ae-verdict.fails {",
         "mcp.css": ".mcp-risk-chip {",
     }

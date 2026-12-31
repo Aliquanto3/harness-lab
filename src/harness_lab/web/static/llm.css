@@ -627,12 +627,19 @@ body.llm-page {
 
 /* ---------- 2. TRANSFORMATION (S9): the walk, the sentence, its views ---------- */
 
+/* U8: the two notes run on as one: the names of the steps take a second line at 1366 px, where
+   the film holds in the screen. */
+#transfo-source,
+#transfo-other:not([hidden]) {
+  display: inline;
+}
+
 .llm-transfo-top {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--spacing-2) var(--spacing-5);
+  gap: var(--spacing-1) var(--spacing-5);
   margin: var(--spacing-2) 0;
 }
 
@@ -746,6 +753,21 @@ body.llm-page {
   box-shadow: inset 0 0 0 var(--spacing-stroke-min) var(--color-primary);
 }
 
+/* U8: the experiment, between two steps without being one. */
+.llm-transfo-step.is-aside {
+  border-style: dashed;
+}
+
+/* U8: the arrow before a label, or after it (`.ico` keeps its room on the other side). */
+#transfo-prev .ico {
+  margin-inline-end: 0.3em;
+}
+
+#transfo-next .ico,
+.llm-transfo-slow .ico {
+  margin-inline: 0.3em 0;
+}
+
 .llm-transfo-step-title {
   margin: var(--spacing-3) 0 var(--spacing-1);
   font: var(--typography-heading-font-weight) calc(var(--typography-heading-font-size) * 1.15) / var(--typography-heading-line-height)
@@ -841,6 +863,12 @@ s.llm-transfo-token {
   margin: 0;
 }
 
+/* U14: an example written by hand, set apart from what the step measured. */
+.llm-transfo-view .llm-transfo-example {
+  padding-left: var(--spacing-3);
+  border-left: 3px solid var(--color-line);
+}
+
 .llm-transfo-columns {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -925,10 +953,14 @@ s.llm-transfo-token {
     var(--typography-code-line-height) var(--typography-code-font-family);
 }
 
+/* The names give way before the numbers, all six of them in sight (German, projection). */
+.llm-transfo-sheet td:last-child {
+  padding-right: 0;
+}
+
 .llm-transfo-sheet th {
-  padding: 2px var(--spacing-3) 2px 0;
+  padding: 2px var(--spacing-2) 2px 0;
   text-align: left;
-  white-space: nowrap;
   font: var(--typography-label-font-weight) var(--typography-label-font-size) /
     var(--typography-label-line-height) var(--typography-label-font-family);
 }
@@ -1069,8 +1101,32 @@ s.llm-transfo-token {
   margin-bottom: var(--spacing-3);
 }
 
-.llm-transfo-now[hidden] {
+.llm-transfo-now[hidden],
+.llm-transfo-slow[hidden] {
   display: none;
+}
+
+/* U8: the message has its own line over the arcs, kept while it is not shown; its arrow ends at
+   the text it points to, outlined without a change of size. Nothing moves nor blinks. */
+.llm-transfo-slow {
+  justify-self: end;
+  margin: 0;
+  padding: 0 var(--spacing-3);
+  background: var(--color-primary-soft);
+  color: var(--color-ink);
+  border: var(--spacing-stroke-min) solid var(--color-primary);
+  border-radius: var(--rounded-sm);
+  font: 700 var(--typography-body-sm-font-size) / var(--typography-body-sm-line-height)
+    var(--typography-body-sm-font-family);
+  visibility: hidden;
+}
+
+.llm-transfo-slow.is-on {
+  visibility: visible;
+}
+
+.llm-transfo-now.is-slowed {
+  outline: var(--spacing-stroke-min) solid var(--color-primary);
 }
 
 .llm-transfo-now p {
@@ -1131,6 +1187,27 @@ s.llm-transfo-token {
   font-weight: 700;
 }
 
+/* U8: beside the text, the message shares its line with the translation, over the arcs. */
+@media (min-width: 901px) {
+  .llm-transfo-stack:has(> .llm-transfo-slow:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .llm-transfo-stack > .llm-transfo-slow {
+    grid-area: 1 / 2;
+  }
+
+  .llm-transfo-stack:has(> .llm-transfo-slow:not([hidden])) > #transfo-translation {
+    grid-area: 1 / 1;
+    margin: 0;
+  }
+
+  .llm-transfo-stack:has(> .llm-transfo-slow:not([hidden])) > .llm-transfo-phrase {
+    grid-area: 2 / 1 / auto / -1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .llm-transfo-phrase.is-playing .llm-transfo-arc {
     animation: none;
@@ -1178,6 +1255,17 @@ s.llm-transfo-token {
 
   .llm-transfo-now {
     min-height: 11.5em;
+  }
+
+  /* The text is under the sentence: so is the message, its arrow downwards. */
+  .llm-transfo-slow {
+    order: 1;
+    justify-self: start;
+    margin-bottom: var(--spacing-2);
+  }
+
+  .llm-transfo-slow .ico {
+    transform: rotate(90deg);
   }
 
   /* The bars before the notes: they move with the film. */
@@ -1352,6 +1440,226 @@ s.llm-transfo-token {
 
 .llm-output-drawrow [hidden] {
   display: none;
+}
+
+/* U9: the text « Tirer » extends, beside the button; a long one scrolls in its own box, so the
+   button never leaves the screen. */
+.llm-output-drawzone {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: center;
+  gap: var(--spacing-3);
+}
+
+.llm-output-drawzone:has(> [hidden]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.llm-output-sofar {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.llm-output-sofar[hidden] {
+  display: none;
+}
+
+.llm-output-sofar .llm-label {
+  flex: 0 1 5rem;
+  margin: 0;
+}
+
+.llm-step-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  max-height: 5rem;
+  overflow-y: auto;
+  padding: var(--spacing-1) var(--spacing-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--rounded-md);
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  font: var(--typography-code-font-weight) var(--typography-body-font-size) / 1.6 var(--typography-code-font-family);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.llm-step-text:focus-visible {
+  outline: var(--spacing-stroke-min) solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.llm-sofar-token {
+  border-bottom: 1px dotted var(--color-ink-soft);
+  background: var(--color-produced-soft);
+}
+
+/* The last one: a frame, bold and the word « dernier », never the colour alone. */
+.llm-sofar-token.is-last {
+  padding: 0 2px;
+  border: var(--spacing-stroke-min) solid var(--color-ink);
+  border-radius: var(--rounded-sm);
+  font-weight: 700;
+}
+
+.llm-sofar-mark {
+  margin-left: var(--spacing-1);
+  color: var(--color-ink-soft);
+  font: var(--typography-label-font-weight) var(--typography-label-font-size) / 1 var(--typography-body-font-family);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* The part's title beside its row, not above it: a line saved (the stage fits the screen). */
+#part-token {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--spacing-4);
+}
+
+#part-token > * {
+  flex: 0 0 100%;
+  min-width: 0;
+}
+
+#part-token > .llm-output-title {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+#part-token > .llm-output-drawzone {
+  flex: 1 1 32rem;
+}
+
+#part-token > [hidden],
+#part-token > #llm-step-status:empty {
+  display: none;
+}
+
+#llm-step-raw {
+  margin-block: 0;
+}
+
+@media (max-width: 900px) {
+  #part-token > .llm-output-drawzone {
+    flex-basis: 100%;
+  }
+
+  .llm-output-drawzone {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* U15: in projection mode the draw's table, beside its settings, pushed the page sideways up to
+   970 px, and out of its own column up to 1032 px: under them, as at 900 px. */
+@media (width > 900px) and (width < 1040px) {
+  :root.projection .llm-output-draw {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* U9: U5's table under what a generation produced. */
+.llm-footprint {
+  margin-top: var(--spacing-3);
+}
+
+.llm-footprint[hidden] {
+  display: none;
+}
+
+/* A narrow screen: a row's name goes above its compared values, so that no word is cut (German,
+   projection); a lone column keeps its value on the right while there is room. The OUTPUT's own
+   table is laid out below. */
+@media (max-width: 600px) {
+  .llm-footprint .footprint-table th,
+  .llm-footprint .footprint-table td {
+    padding-inline: 2px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+
+  .llm-footprint:not(#step-footprint) :is(.footprint-table, thead, tbody) {
+    display: block;
+  }
+
+  .llm-footprint:not(#step-footprint) tr {
+    display: flex;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  .llm-footprint:not(#step-footprint) :is(th, td) {
+    flex: 1 1 0;
+    border-bottom: 0;
+  }
+
+  /* The empty corner takes a line of no height: still there, it keeps the headings on their
+     columns for a screen reader. */
+  .llm-footprint:not(#step-footprint) thead td {
+    flex-basis: 100%;
+    padding-block: 0;
+  }
+
+  .llm-footprint:not(#step-footprint) tbody :is(th, td) {
+    flex-basis: auto;
+  }
+
+  .llm-footprint:not(#step-footprint) thead + tbody th {
+    flex-basis: 100%;
+  }
+
+  .llm-footprint:not(#step-footprint) thead + tbody td {
+    flex-basis: 0;
+  }
+}
+
+/* One draw, one column: its rows side by side, so that the OUTPUT still fits the screen. */
+#step-footprint {
+  margin-top: var(--spacing-1);
+}
+
+@media (max-width: 600px) {
+  #step-footprint th,
+  #step-footprint td {
+    white-space: normal;
+  }
+}
+
+#step-footprint .footprint-table,
+#step-footprint tbody {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-1) var(--spacing-4);
+}
+
+#step-footprint tr {
+  display: flex;
+  align-items: baseline;
+  gap: var(--spacing-1);
+}
+
+#step-footprint th,
+#step-footprint td {
+  padding: 0;
+  border: 0;
+  color: var(--color-ink-soft);
+  white-space: nowrap;
+}
+
+#step-footprint td {
+  color: var(--color-ink);
+}
+
+#step-footprint td.is-unmeasured {
+  color: var(--color-ink-soft);
+}
+
+#step-footprint .llm-note {
+  margin: var(--spacing-1) 0 0;
 }
 
 .llm-output-history {
@@ -1550,19 +1858,21 @@ s.llm-transfo-token {
 
 .load-steps {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  max-width: 44rem;
   gap: var(--spacing-2);
   margin: var(--spacing-2) 0;
   padding: 0;
   list-style: none;
 }
 
+/* U10: the title on the left (its name in bold, what was done under it), the duration on the
+   right. */
 .load-step {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-1);
-  flex: 1 1 12rem;
-  max-width: 22rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--spacing-1) var(--spacing-3);
+  overflow-wrap: anywhere;
   padding: var(--spacing-2) var(--spacing-3);
   background: var(--color-surface);
   border: 1px solid var(--color-line);
@@ -1571,15 +1881,30 @@ s.llm-transfo-token {
 }
 
 .load-step-name {
-  color: var(--color-ink-soft);
-  font: var(--typography-label-font-weight) var(--typography-label-font-size) /
-    var(--typography-label-line-height) var(--typography-label-font-family);
-  text-transform: uppercase;
+  font: var(--typography-heading-font-weight) var(--typography-body-font-size) /
+    var(--typography-heading-line-height) var(--typography-heading-font-family);
+}
+
+.load-step > span:not(.load-step-name, .load-step-time) {
+  grid-column: 1;
 }
 
 .load-step-time {
-  font: var(--typography-number-font-weight) var(--typography-number-font-size) /
-    var(--typography-number-line-height) var(--typography-number-font-family);
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+
+/* U10: a measured duration: smaller and grey (AA on the surface, both themes), its clock. */
+.load-duration {
+  color: var(--color-ink-soft);
+  font: var(--typography-number-font-weight) var(--typography-body-sm-font-size) /
+    var(--typography-body-sm-line-height) var(--typography-number-font-family);
+  text-align: right;
+}
+
+.load-duration .ico {
+  margin-inline-end: 0.3em;
 }
 
 .load-memory {
@@ -2140,10 +2465,6 @@ s.llm-transfo-token {
     var(--typography-body-sm-line-height) var(--typography-body-sm-font-family);
 }
 
-.compare-lane-impact {
-  margin: var(--spacing-1) 0 0;
-}
-
 @media (max-width: 900px) {
   .compare-lanes {
     grid-template-columns: 1fr;
@@ -2243,10 +2564,55 @@ s.llm-transfo-token {
 
 /* ---------- G5: structured-output demonstration (section D), tokens only ---------- */
 
-.structured {
-  margin: var(--spacing-4) 0 0;
-  padding-top: var(--spacing-3);
-  border-top: 1px solid var(--color-line);
+/* U11: two blocks, one under the other; their titles stand out by size and weight, no line. */
+.structured-group {
+  margin-top: var(--spacing-5);
+}
+
+.structured-group-title {
+  margin: 0 0 var(--spacing-2);
+  font: 700 calc(var(--typography-body-font-size) * 1.2) / var(--typography-heading-line-height)
+    var(--typography-heading-font-family);
+}
+
+.structured-title {
+  margin: 0 0 var(--spacing-1);
+  font: 700 calc(var(--typography-body-font-size) * 1.07) / var(--typography-heading-line-height)
+    var(--typography-heading-font-family);
+}
+
+/* The schema, an arrow, the grammar derived from it: side by side, stacked when narrow. */
+.structured-specs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: var(--spacing-2) var(--spacing-3);
+}
+
+.structured-spec {
+  background: var(--color-surface);
+  border: 1px solid var(--color-ink-soft);
+}
+
+.structured-arrow {
+  align-self: center;
+  font-size: calc(var(--typography-body-font-size) * 1.5);
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+}
+
+.structured-arrow::before {
+  content: "\2192";
+}
+
+@media (max-width: 900px) {
+  .structured-specs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .structured-arrow::before {
+    content: "\2193";
+  }
 }
 
 .structured-prompt {
@@ -2265,14 +2631,17 @@ s.llm-transfo-token {
   margin: var(--spacing-2) 0;
 }
 
+/* Shown whole (an answer is at most 160 tokens): no inner scroll while it is written. */
 .structured-pre {
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  max-height: 14rem;
-  overflow: auto;
-  font: var(--typography-number-font-weight) var(--typography-body-sm-font-size) /
-    var(--typography-number-line-height) var(--typography-number-font-family);
+  font: var(--typography-code-font-weight) var(--typography-code-font-size) /
+    var(--typography-code-line-height) var(--typography-code-font-family);
+}
+
+.structured-lane .structured-pre {
+  min-height: 3em;
 }
 
 .structured-lane.is-valid {
@@ -2486,13 +2855,57 @@ s.llm-transfo-token {
 
 /* ---------- S7: part A's blocks and arrows, part B's answer and cloud notice ---------- */
 
+/* U10: one step under the other, the three measured together held by a brace on their right. */
 .load-blocks {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  --load-time-column: 15rem;
+  display: flex;
+  flex-direction: column;
   gap: var(--spacing-5);
+  max-width: 44rem;
   margin: var(--spacing-3) 0 var(--spacing-2);
   padding: 0;
   list-style: none;
+}
+
+.load-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--load-time-column);
+  column-gap: var(--spacing-2);
+}
+
+.load-group-blocks {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The brace is a shape (a bracket with its two ends) and a sentence: never a colour alone. */
+.load-brace {
+  grid-area: 1 / 2;
+  display: flex;
+  align-items: center;
+  margin: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.load-brace::before {
+  content: "";
+  flex: none;
+  align-self: stretch;
+  width: 0.6rem;
+  margin-inline-end: var(--spacing-2);
+  border: 2px solid var(--color-ink-soft);
+  border-left: 0;
+  border-radius: 0 var(--rounded-sm) var(--rounded-sm) 0;
+}
+
+.load-brace .ico {
+  flex: none;
 }
 
 .load-blocks[hidden] {
@@ -2502,8 +2915,9 @@ s.llm-transfo-token {
 .load-block {
   position: relative;
   display: flex;
-  flex-direction: column;
-  gap: var(--spacing-1);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-3);
   padding: var(--spacing-3);
   background: var(--color-surface);
   border: 1px solid var(--color-ink-soft);
@@ -2511,19 +2925,24 @@ s.llm-transfo-token {
   overflow-wrap: anywhere;
 }
 
-/* The arrow sits in the gap before its block: right on a wide page, down when stacked. */
+/* The arrow sits in the gap above its block, on the side of the titles. */
 .load-block-arrow {
   position: absolute;
-  top: 50%;
-  right: 100%;
-  width: var(--spacing-5);
-  transform: translateY(-50%);
-  text-align: center;
+  bottom: 100%;
+  left: var(--spacing-5);
+  line-height: var(--spacing-5);
   font-weight: 700;
 }
 
 .load-block-arrow::before {
-  content: "\2192";
+  content: "\2193";
+}
+
+.load-block-title {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  min-width: 0;
 }
 
 .load-block-name {
@@ -2535,29 +2954,37 @@ s.llm-transfo-token {
   color: var(--color-ink-soft);
 }
 
-.load-block-time {
-  margin-top: auto;
-  font: var(--typography-number-font-weight) var(--typography-number-font-size) /
-    var(--typography-number-line-height) var(--typography-number-font-family);
-}
-
-@media (max-width: 800px) {
-  .load-blocks {
+/* A narrow screen has no room for a sentence beside the blocks (it would cut its words): the
+   sentence goes above the three, the bracket stays on their right. */
+@media (max-width: 600px) {
+  .load-group {
     grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--spacing-2);
   }
 
-  .load-block-arrow {
-    top: auto;
-    right: auto;
-    bottom: 100%;
-    left: 50%;
-    width: auto;
-    transform: translateX(-50%);
-    line-height: var(--spacing-5);
+  .load-brace {
+    grid-area: 1 / 1;
   }
 
-  .load-block-arrow::before {
-    content: "\2193";
+  .load-brace::before {
+    content: none;
+  }
+
+  .load-group-blocks {
+    grid-area: 2 / 1;
+    position: relative;
+    padding-right: 1.1rem;
+  }
+
+  .load-group-blocks::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    right: 0;
+    width: 0.6rem;
+    border: 2px solid var(--color-ink-soft);
+    border-left: 0;
+    border-radius: 0 var(--rounded-sm) var(--rounded-sm) 0;
   }
 }
 
@@ -2597,4 +3024,8 @@ s.llm-transfo-token {
 
 #reading-problem:empty {
   display: none;
+}
+
+#part-token .llm-output-drawrow {
+  row-gap: 0;
 }

@@ -1,5 +1,6 @@
 // S9: the TRANSFORMATION of the « LLM nu » screen, told in steps on three fixed sentences:
-// sheets, look, compute, layer after layer, a word hidden, then the film of every gesture (S10).
+// vectors (`sheets` in the code), attention (`look`), compute, layer after layer, an experiment
+// without a number (U8: a word hidden), then the film of every gesture (S10).
 //
 // The figures come from `GET /api/llm_lab/transformation`, the measures recorded in the witness
 // model (AD-1), and every number or word a text quotes is read there. S11: two steps (`LIVE_STEPS`)
@@ -9,6 +10,7 @@
 
 import { svgEl } from "./diagram.js";
 import { dateTimeFormat, numberFormat, t } from "./i18n.js";
+import { icon } from "./icons.js";
 import { describedBy, markBlocked } from "./reasons.js";
 
 let $, el, text, quote, visibleBlanks, store, page;
@@ -274,6 +276,7 @@ function stepSheets() {
     columns(
       near,
       stack(
+        paragraph(say("sheets.alone_text"), "llm-transfo-example"),
         paragraph(say("sheets.start_text", { dernier: lastWord(), pays: quote(countryName()) })),
         paragraph(say("sheets.read_text")),
         paragraph(say("sheets.need_text", { pays: quote(countryName()), couches: integer(layerCount()) }))
@@ -312,6 +315,7 @@ function stepLook() {
         )
       )
     ),
+    paragraph(say("look.order_text"), "llm-transfo-example"),
     paragraph(
       say("look.note_text", { tetes: integer(measures.model.heads), p: percent(layer.attention[0]), dernier: lastWord() }),
       "llm-note"
@@ -545,7 +549,7 @@ function stepHide() {
   return values();
 }
 
-// ---------- step 6: the film ----------
+// ---------- step 5: the film ----------
 
 // All the film plays, in one place: its readings (the start, then two gestures per layer), its
 // bars, the layers it slows down on (none when `key_layers` is absent) and the thickest arcs.
@@ -715,7 +719,18 @@ function drawFilm() {
     )
   );
 
+  // U8: the message over the drawing while the film is slowed; its place is kept all along the
+  // film, so that nothing moves. The status says it, with the text it points to (`tellSlow`).
+  const slow = $("transfo-slow");
+  slow.replaceChildren(el("span", "", say("film.slowed_text")), icon("arrow-right"));
+  slow.hidden = !source.cities && !source.decisive;
+
   const self = { timer: 0 };
+  // The key layer the film is slowed on, or 0: never when it is still.
+  const slowedOn = () => {
+    const { layer } = filmFrame(source, view.position);
+    return self.timer && isKeyLayer(source, layer) ? layer : 0;
+  };
   const show = () => {
     const { position } = view;
     const frame = filmFrame(source, position);
@@ -738,17 +753,33 @@ function drawFilm() {
   const refresh = () => {
     play.textContent = say(self.timer ? "film.pause_text" : view.position === source.last ? "film.again_text" : "film.play_text");
     $("transfo-phrase").classList.toggle("is-playing", Boolean(self.timer));
+    slow.classList.toggle("is-on", slowedOn() > 0);
+    $("transfo-now").classList.toggle("is-slowed", slowedOn() > 0);
   };
   // Said out of the film only: a sentence twice a second could not be followed.
   const speak = () => announce(`${heading.textContent}. ${effect.textContent}`);
+  // U8: but for a key layer, once when the film slows down on it or starts there, and not again at
+  // its second gesture nor when the film goes on after a pause there.
+  let told = 0;
+  const tellSlow = () => {
+    if (slowedOn() === told) return;
+    told = slowedOn();
+    announce(told ? `${say("film.slowed_text")}. ${heading.textContent}. ${effect.textContent}` : "");
+  };
+  // Moved by hand to another layer: what was told of the last one no longer counts.
+  const leaveTold = () => {
+    if (filmFrame(source, view.position).layer !== told) told = 0;
+  };
   const wait = () => {
     const { layer } = filmFrame(source, view.position);
     const hold = view.position === 0 ? HOLD_MS.start : isKeyLayer(source, layer) ? HOLD_MS.key : HOLD_MS.gesture;
     self.timer = setTimeout(() => {
       view.position += 1;
       show();
-      if (view.position < source.last) wait();
-      else {
+      if (view.position < source.last) {
+        wait();
+        tellSlow();
+      } else {
         self.timer = 0;
         speak();
       }
@@ -766,6 +797,7 @@ function drawFilm() {
     const position = Math.min(source.last, Math.max(0, view.position + by));
     if (position === view.position) return;
     view.position = position;
+    leaveTold();
     show();
     refresh();
     speak();
@@ -781,11 +813,13 @@ function drawFilm() {
     }
     announce("");
     wait();
+    tellSlow();
     refresh();
   });
   slider.addEventListener("input", () => {
     self.pause();
     view.position = Number(slider.value);
+    leaveTold();
     show();
     refresh();
     announce(effect.textContent); // the slider says its own position
@@ -820,7 +854,7 @@ const STEPS = [
   { key: "look", draw: stepLook },
   { key: "compute", draw: stepCompute },
   { key: "layers", draw: stepLayers },
-  { key: "hide", draw: stepHide },
+  { key: "hide", draw: stepHide, aside: true }, // U8: an experiment, not a step of the model
   { key: "film", draw: drawFilm },
 ];
 
@@ -828,7 +862,11 @@ const STEPS = [
 
 const stepName = (step) => say(`${step.key}.name_text`, { couches: integer(layerCount()) });
 
-const walkLabel = (i) => `${integer(i + 1)}. ${stepName(STEPS[i])}`;
+// The experiment bears no number: the steps after it follow those before.
+const walkLabel = (i) => {
+  if (STEPS[i].aside) return stepName(STEPS[i]);
+  return `${integer(STEPS.slice(0, i + 1).filter(({ aside }) => !aside).length)}. ${stepName(STEPS[i])}`;
+};
 
 function describe(values) {
   const { key } = STEPS[view.step];
@@ -841,10 +879,12 @@ function renderStep() {
   film = null;
   $("transfo-phrase").classList.remove("is-playing");
   $("transfo-now").hidden = true;
+  $("transfo-now").classList.remove("is-slowed");
+  $("transfo-slow").hidden = true;
   $("transfo-status").textContent = "";
   describe(STEPS[view.step].draw());
   [...$("transfo-walk").children].forEach((node, i) => {
-    node.textContent = walkLabel(i); // S24: « 28 fois » follows the model shown
+    node.textContent = walkLabel(i); // S24: the count of layers follows the model shown
     if (i === view.step) node.setAttribute("aria-current", "step");
     else node.removeAttribute("aria-current");
   });
@@ -853,7 +893,11 @@ function renderStep() {
   renderMine();
   const next = STEPS[view.step + 1];
   $("transfo-prev").disabled = view.step === 0;
-  $("transfo-next").textContent = next ? s("next_text", { pas: stepName(next) }) : s("restart_text");
+  $("transfo-prev").replaceChildren(icon("arrow-left"), s("prev_text"));
+  if (next) {
+    const pas = next.aside ? say(`${next.key}.next_text`) : stepName(next);
+    $("transfo-next").replaceChildren(s("next_text", { pas }), icon("arrow-right"));
+  } else $("transfo-next").textContent = s("restart_text");
 }
 
 function goTo(index) {
@@ -871,7 +915,7 @@ function goTo(index) {
 function renderWalk() {
   $("transfo-walk").replaceChildren(
     ...STEPS.map((_, i) => {
-      const node = el("button", "llm-transfo-step", walkLabel(i));
+      const node = el("button", `llm-transfo-step${STEPS[i].aside ? " is-aside" : ""}`, walkLabel(i));
       node.type = "button";
       node.addEventListener("click", () => goTo(i));
       return node;

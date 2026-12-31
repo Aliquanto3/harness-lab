@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="/static/tokens.css" />
   <link rel="stylesheet" href="/static/pages.css" />
   <link rel="stylesheet" href="/static/app.css" />
+  <link rel="stylesheet" href="/static/harness-map.css" />
 </head>
 <body>
   <!-- Lot D (D3, K-08): the first control to reach, before the bar; its target is the page's title. -->
@@ -29,13 +30,14 @@
     <a href="/rag" title="Atelier RAG : chercher puis répondre (découpage, embedding, base vectorielle, recherche, reranking)" data-i18n-title="common.links.rag_title">RAG</a>
     <a href="/mcp" title="Atelier MCP : le protocole MCP à manipuler (poignée de main JSON-RPC, documentation des outils, appel)" data-i18n-title="common.links.mcp_title">MCP</a>
     <a href="/security" title="Sécurité : matrice des risques, contrôles actifs, journal de sécurité complet et limites du harnais" data-i18n-title="common.links.security_title">Sécurité</a>
+    <a href="/evaluation" title="Évaluation : rejouer des cas de l'agent, lire les échecs, comparer avant et après un changement" data-i18n-title="common.links.evaluation_title">Évaluation</a>
     <a href="/diagnostic" title="Modèles : les modèles installés, leurs capacités, le téléchargement et le diagnostic de la machine" data-i18n-title="common.b2_ui.diagnostic_title" data-icon="wrench">Modèles</a>
     <!-- Story 9 (CAP-7, CAP-9): the barre commune's two buttons and their flyouts (bar.js),
          the same static HTML on the five pages. -->
     <div class="bar-group">
       <button type="button" id="bar-spend-toggle" class="bar-button" aria-haspopup="true" aria-expanded="false" aria-controls="bar-spend-panel" hidden>
         <span class="bar-button-label" data-i18n="common.bar.spend.label">Dépense</span>
-        <span class="bar-spend-amount" id="bar-spend-amount"></span>
+        <span class="bar-spend-total"><span class="bar-spend-amount" id="bar-spend-amount"></span><span class="bar-spend-dot"> · </span><span id="bar-spend-carbon"></span><span id="bar-spend-partial" hidden></span></span>
         <span class="bar-spend-saved" id="bar-spend-saved" hidden></span>
       </button>
       <button type="button" id="bar-log-toggle" class="bar-button" aria-haspopup="true" aria-expanded="false" aria-controls="bar-log-panel">
@@ -47,13 +49,14 @@
           <h2 data-i18n="common.bar.spend.panel_title">Bilan de la séance</h2>
           <button type="button" class="bar-flyout-link" data-href="/" data-i18n="common.bar.spend.detail_link">Détail par appel</button>
         </div>
+        <div class="bar-spend-footprint" id="bar-spend-footprint" hidden></div>
+        <div class="install-slot" id="bar-spend-missing" hidden></div>
         <div class="bar-savings-bars" id="bar-savings-bars"></div>
         <div class="bar-savings-legend">
           <span data-i18n="common.bar.spend.legend_input">Entrée</span>
           <span data-i18n="common.bar.spend.legend_output">Sortie</span>
         </div>
         <p class="bar-flyout-note" id="bar-spend-summary"></p>
-        <p class="bar-flyout-note number" id="bar-spend-footprint" hidden></p>
         <p class="bar-flyout-note" id="bar-spend-detail"></p>
       </div>
       <div class="bar-flyout" id="bar-log-panel" role="group" aria-label="Derniers événements" data-i18n-aria-label="common.bar.log.panel_title" hidden>
@@ -203,6 +206,7 @@
               <p class="guide-line"><button type="button" id="guide-count" class="guide-count" aria-expanded="false" aria-controls="guide-steps"></button>
                 <span class="guide-step" id="guide-step"></span>
                 <button type="button" id="guide-do" class="guide-action guide-do" aria-label="Faire cette étape" title="Faire cette étape" data-i18n-aria-label="main.h1_guide.do" data-i18n-title="main.h1_guide.do"></button>
+                <span class="guide-next-warning" id="guide-next-warning" data-i18n="main.h1_guide.next_warning" hidden>La conversation sera vidée.</span>
                 <!-- R6: icon only (C6 « fermer »), so the line stays one row; the name is the aria-label and the title. -->
                 <button type="button" id="guide-hide" class="guide-action guide-hide" aria-label="Masquer le parcours" title="Masquer le parcours" data-i18n-aria-label="main.h1_guide.hide" data-i18n-title="main.h1_guide.hide"></button>
                 <!-- H7: a question answered from the guide, the glossary and the bricks' sheets
@@ -298,7 +302,7 @@
 
   <!-- Story 2 (2026-09-30): the main screen's controls, under the panes (its historical
        name kept); its lists and panels open upwards. -->
-  <header class="top-bar" role="toolbar" aria-label="Barre du bas : scénario, jauge, fenêtre, évaluation de l'agent, volets, modèle, réinitialisation" data-i18n-aria-label="common.b2_ui.toolbar_label">
+  <header class="top-bar" role="toolbar" aria-label="Barre du bas : scénario, jauge, fenêtre, volets, modèle, réinitialisation" data-i18n-aria-label="common.b2_ui.toolbar_label">
     <select id="scenario-picker" class="scenario-picker" aria-label="Scénario" data-i18n-aria-label="main.top_bar.scenario"></select>
     <!-- Lot C (C2): « previous / next scenario » in the program's order, beside the picker; a
          greyed arrow's reason is written by reasons.js (setUnavailable). -->
@@ -321,8 +325,6 @@
     </div>
     <!-- Story 16.9 (CAP-7): the « Fenêtre » button and its panel, built by window-picker.js. -->
     <div class="window-picker" id="window-picker"></div>
-    <!-- V1.5 story 4 (CAP-4): « Évaluer l'agent », a panel over Contexte LLM and Orchestration. -->
-    <button type="button" id="agent-eval-toggle" class="agent-eval-toggle" aria-pressed="false" title="Évaluer l'agent" data-i18n-title="main.agent_eval.title" aria-label="Évaluer l'agent" data-i18n-aria-label="main.agent_eval.toggle"><span class="agent-eval-icon" aria-hidden="true"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/icons.svg#i-check"/></svg></span><span class="agent-eval-word" data-i18n="main.agent_eval.toggle">Évaluer l'agent</span></button>
     <div class="pane-chips" id="pane-chips"></div>
     <div class="pane-menu">
       <button id="pane-menu-toggle" type="button" aria-haspopup="true" aria-expanded="false" title="Volets" data-i18n-title="main.panes.menu" aria-label="Volets" data-i18n-aria-label="main.panes.menu">
@@ -330,8 +332,7 @@
       </button>
       <ul id="pane-menu-list" class="pane-menu-list" hidden></ul>
     </div>
-    <a class="model-indicator" id="model-indicator" href="/diagnostic" hidden></a>
-    <button type="button" id="model-picker" class="model-picker"><span class="model-picker-label" data-i18n="main.model.picker_head">Changer de modèle…</span> <span aria-hidden="true">▾</span></button>
+    <button type="button" id="model-picker" class="model-picker"><span class="model-picker-label"><span class="model-picker-name" data-i18n="main.model.picker_head">Choisir un modèle</span></span> <span aria-hidden="true">▾</span></button>
     <span class="top-status" id="top-status" role="status" aria-live="polite"></span>
     <button type="button" id="reset-button" class="reset-button" aria-label="Réinitialiser" data-i18n-aria-label="main.top_bar.reset"><span aria-hidden="true">⟲</span><span class="reset-word"> <span data-i18n="main.top_bar.reset">Réinitialiser</span></span></button>
   </header>

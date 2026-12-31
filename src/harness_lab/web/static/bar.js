@@ -25,7 +25,9 @@
 
 import { announceFloating, closeWhenOtherOpens } from "./floating.js";
 import { prependIcon } from "./icons.js"; // C6
-import { dateTimeFormat, has, numberFormat, rangeText, ready, t } from "./i18n.js";
+import { carbonText, energyText, footprintLines, footprintNotes, footprintRows, footprintTable, usdText as shortUsd } from "./footprint-table.js"; // U5
+import { dateTimeFormat, has, numberFormat, ready, t } from "./i18n.js";
+import { installParts } from "./install-hint.js"; // S13
 
 const $ = (id) => document.getElementById(id);
 
@@ -43,6 +45,12 @@ let model = null; // `{label, hosting}` the stream last named, in `seq` order
 let modelAt = 0; // the `seq` of the envelope that named it (0: none yet)
 let saved = null; // the previous page's calls, merged once `/api/state` confirms its process
 let instanceId = null; // the journal's process, `/api/state`'s
+// U5: « Installer » CodeCarbon from the panel: the session's offer (`undefined`: not known yet,
+// null: nothing to install) and its state, both as of `installSeq`; a refused click's reason.
+let installOffer;
+let sessionState = null;
+let installSeq = 0;
+let installError = null;
 
 const LOG_KEPT = 500; // the same order of magnitude as `SecurityJournal` (`_KEPT`)
 const LOG_PREVIEW = 5;
@@ -51,13 +59,20 @@ const STORAGE_KEY = "harness_lab.bar.log"; // this browser tab only, across its 
 // conversation.
 const TAB_OF = { llm: "tab_llm", rag_lab: "tab_rag", mcp_lab: "tab_mcp", diag: "tab_models" };
 // What a page that listens by name (EventSource) adds for the Journal's model calls.
-export const BAR_MODEL_KINDS = ["model_call_ended", "session_state", "turn_started"];
+export const BAR_MODEL_KINDS = ["model_call_ended", "session_state", "turn_started", "bricks_changed"];
 
 const modelOf = (active) => (active ? { label: active.label, hosting: active.hosting } : null);
 
 export function feedBar(envelope) {
   const kind = envelope.kind;
   const payload = envelope.payload;
+  if ((kind === "session_state" || kind === "bricks_changed") && envelope.seq > installSeq) {
+    installSeq = envelope.seq;
+    if (kind === "session_state") sessionState = payload;
+    else installOffer = payload.greenops_install ?? null;
+    renderMissing();
+  }
+  if (kind === "bricks_changed") return;
   if (kind === "session_state" || kind === "turn_started") {
     // AD-12: the model of the calls that follow, as the stream said it then.
     if (payload.active_model !== undefined && envelope.seq > modelAt) {
@@ -105,16 +120,15 @@ function modelCallEntry(envelope, payload, modele) {
     tokens_in: payload.prompt_tokens,
     tokens_out: payload.output_tokens,
     cout_usd: payload.cost_in_usd != null && payload.cost_out_usd != null ? payload.cost_in_usd + payload.cost_out_usd : null,
-    empreinte:
-      payload.impact_method != null
-        ? {
-            energy_wh_min: payload.energy_wh_min,
-            energy_wh_max: payload.energy_wh_max,
-            gco2e_min: payload.gco2e_min,
-            gco2e_max: payload.gco2e_max,
-            impact_method: payload.impact_method,
-          }
-        : null,
+    mesure: {
+      hosting: payload.hosting,
+      energy_wh_min: payload.energy_wh_min,
+      energy_wh_max: payload.energy_wh_max,
+      gco2e_min: payload.gco2e_min,
+      gco2e_max: payload.gco2e_max,
+      water_l_min: payload.water_l_min,
+      water_l_max: payload.water_l_max,
+    },
     duree_ms: payload.duration_ms,
   };
 }
@@ -186,6 +200,11 @@ async function refresh() {
       deniedCount = preview.denied_count;
       mergeSecurityEntries(preview.entries);
     }
+    if ((body.seq ?? 0) >= installSeq) {
+      installSeq = body.seq ?? 0;
+      sessionState = body.session_state ?? sessionState;
+      if (body.bricks_changed) installOffer = body.bricks_changed.greenops_install ?? null;
+    }
   } catch {
     // Kept as it was: a page briefly unreachable shows the last known state, not a blank one.
   }
@@ -203,10 +222,6 @@ function mergeSecurityEntries(entries) {
 
 // ---------- formatting (figures are the session's; this only shapes them) ----------
 
-const shortUsd = (n) =>
-  n > 0 && n < 0.00005
-    ? t("common.format.usd_below", { amount: numberFormat({ maximumFractionDigits: 4 }).format(0.0001) })
-    : t("common.format.usd", { amount: numberFormat({ maximumFractionDigits: 4 }).format(n) });
 const usd = (n) => t("common.format.usd", { amount: numberFormat({ maximumSignificantDigits: 4 }).format(n) });
 // AD-4: « ≈ » on every amount of a session whose spend is (partly) estimated.
 const guess = () => (consumption?.approx ? "≈ " : "");
@@ -214,6 +229,44 @@ const money = (n) => `${guess()}${shortUsd(n)}`;
 const kvSeconds = (s) => numberFormat({ maximumFractionDigits: 1 }).format(s);
 
 // ---------- « Dépense » ----------
+
+// U5: the hostings the session called, each as a measure of footprint-table.js: the cloud's
+// (EcoLogits) and the local one (CodeCarbon) are never one sum in the table.
+function footprintColumns(c) {
+  const network = c.footprint?.network;
+  const local = c.footprint?.local;
+  const columns = [];
+  if (network?.calls > 0) {
+    columns.push({
+      ...network,
+      hosting: "network",
+      unmeasured_calls: network.calls - network.measured,
+      cost_in_usd: c.calls > 0 ? c.total_in_usd : null,
+      cost_out_usd: c.calls > 0 ? c.total_out_usd : null,
+      cost_source: c.approx ? "estimate" : "api",
+      price_unknown: (c.unknown_price_calls ?? 0) > 0,
+      unpriced: freeCalls(c) > 0,
+    });
+  }
+  if (local?.calls > 0) {
+    columns.push({ ...local, hosting: "local", unmeasured_calls: local.calls - local.measured });
+  }
+  return columns;
+}
+
+// What the button and its sentence say: the measured calls of both, and how many are left out.
+function footprintTotal(c) {
+  const columns = footprintColumns(c);
+  const known = columns.filter((m) => m.measured > 0);
+  const sum = (field) => known.reduce((total, m) => total + m[field], 0);
+  return {
+    measured: sum("measured"),
+    missing: columns.reduce((total, m) => total + m.unmeasured_calls, 0),
+    mixed: known.length > 1,
+    energy: energyText(sum("energy_wh_min"), sum("energy_wh_max")),
+    carbon: carbonText(sum("gco2e_min"), sum("gco2e_max")),
+  };
+}
 
 // The session's net economy, signed (a cache write may cost more than its reads saved), or
 // null when nothing priced was measured (never a fabricated « économisé 0 $ »).
@@ -234,6 +287,16 @@ function renderSpend() {
   // `pricing` (Gemma) a `calls === 0` mais `unpriced_calls > 0` : 0 $ + l'offre gratuite,
   // jamais confondu avec un vrai 0 $.
   amount.textContent = paid ? money(c.total_usd) : shortUsd(0);
+  const total = footprintTotal(c);
+  const carbon = $("bar-spend-carbon");
+  // « * » at every width: the total leaves calls out, or adds two scopes up; its sentence, in the
+  // tooltip and the panel, starts with the same sign.
+  const marked = total.measured > 0 && (total.missing > 0 || total.mixed);
+  const grams = total.measured ? total.carbon : t("common.bar.spend.carbon_unmeasured");
+  carbon.textContent = `${grams}${marked ? "*" : ""}`;
+  const partial = $("bar-spend-partial");
+  partial.textContent = total.measured && total.missing ? t("common.bar.spend.partial") : "";
+  partial.hidden = !partial.textContent;
   const saved = $("bar-spend-saved");
   const net = economy(c);
   if (paid && net !== null) {
@@ -256,7 +319,14 @@ function renderSpend() {
   saved.title = `${saved.textContent}\n${detailSentence(c)}`; // C2: whole over its cut text
   toggle.setAttribute(
     "aria-label",
-    [`${t("common.bar.spend.label")} ${amount.textContent}`, saved.textContent].filter(Boolean).join(" · "),
+    [
+      `${t("common.bar.spend.label")} ${amount.textContent}`,
+      `${grams}${partial.textContent}`,
+      total.mixed ? t("common.bar.spend.mixed") : "",
+      saved.textContent,
+    ]
+      .filter(Boolean)
+      .join(" · "),
   );
   toggle.title = detailSentence(c);
   renderSpendPanel();
@@ -273,7 +343,9 @@ function freeCalls(c) {
 // conversion.
 function detailSentence(c) {
   const paid = c.calls > 0;
-  const green = (c.impact_calls ?? 0) > 0;
+  const total = footprintTotal(c);
+  const green = total.measured > 0;
+  const missing = t("main.consumption.unmeasured_calls", { count: total.missing });
   const sentences = [];
   if (paid) {
     sentences.push(
@@ -296,11 +368,15 @@ function detailSentence(c) {
   if (green) {
     sentences.push(
       t("main.consumption.footprint_sentence", {
-        energy: rangeText(c.energy_wh_min, c.energy_wh_max, "Wh"),
-        grams: rangeText(c.gco2e_min, c.gco2e_max, "g CO₂e"),
-        calls: t("common.count.call", { count: c.impact_calls }),
+        energy: total.energy,
+        grams: total.carbon,
+        calls: t("common.count.call", { count: total.measured }),
       }),
     );
+    if (total.mixed) sentences.push(`* ${t("main.consumption.mixed_sentence")}`);
+    if (total.missing) sentences.push(`* ${t("main.consumption.left_out_sentence", { calls: missing })}`);
+  } else if (total.missing) {
+    sentences.push(t("main.consumption.no_footprint_sentence", { calls: missing }));
   }
   sentences.push(paid && green ? t("main.consumption.reset_totals") : t("main.consumption.reset_total"));
   return sentences.join(" ");
@@ -361,16 +437,87 @@ function renderSpendPanel() {
   notCountedText.textContent = t("common.spend_help.not_counted_text");
   notCounted.append(notCountedTitle, notCountedText);
   help.replaceChildren(meaning, notCounted);
-  const footprint = $("bar-spend-footprint");
-  const green = (c.impact_calls ?? 0) > 0;
-  if (footprint) {
-    footprint.textContent = green ? `${rangeText(c.energy_wh_min, c.energy_wh_max, "Wh")} · ${rangeText(c.gco2e_min, c.gco2e_max, "g CO₂e")}` : "";
-    if (green) prependIcon(footprint, "leaf");
-    footprint.hidden = !green;
-  }
+  renderFootprint(c);
   const detail = $("bar-spend-detail");
   if (detail) detail.textContent = detailSentence(c);
   renderCacheBilan(c);
+}
+
+// U5: the session's cost, electricity, carbon and water, cloud and local side by side, then what
+// the figures cover. « Installer » below is a separate block, redrawn only when it changes.
+function renderFootprint(c) {
+  const host = $("bar-spend-footprint");
+  if (!host) return;
+  const measures = footprintColumns(c);
+  host.hidden = !measures.length;
+  if (!measures.length) return host.replaceChildren();
+  const columns = measures.map((m) => ({ label: t(`common.footprint.${m.hosting}`) }));
+  const notes = footprintNotes(measures).map((text) => {
+    const note = document.createElement("p");
+    note.className = "bar-flyout-note";
+    note.textContent = text;
+    return note;
+  });
+  host.replaceChildren(footprintTable({ columns, rows: footprintRows(measures) }), ...notes);
+  renderMissing();
+}
+
+// The calls with no measure: how many, why, and CodeCarbon's « Installer » when that is what the
+// local ones lack. Nothing is downloaded before the click.
+function renderMissing() {
+  const host = $("bar-spend-missing");
+  if (!host) return;
+  const missing = (consumption ? footprintColumns(consumption) : []).filter((m) => m.unmeasured_calls > 0);
+  const lacking = missing.some((m) => m.hosting === "local" && m.unmeasured_install === "greenops");
+  const offer = lacking ? installOffer : null;
+  const sig = JSON.stringify([missing, offer, sessionState?.state, sessionState?.reason_text, sessionState?.download_target, installError]);
+  if (host.dataset.sig === sig) return;
+  host.dataset.sig = sig;
+  const focused = host.contains(document.activeElement);
+  const lines = missing.map((m) => {
+    const installed = m.unmeasured_install === "greenops" && installOffer === null;
+    const why = installed ? t("common.footprint.installed_since") : m.unmeasured_text;
+    return [
+      t("common.footprint.missing", {
+        hosting: t(`common.footprint.${m.hosting}`),
+        calls: t("main.consumption.unmeasured_calls", { count: m.unmeasured_calls }),
+      }),
+      why,
+    ]
+      .filter(Boolean)
+      .join(" ");
+  });
+  if (installError && offer) lines.push(installError);
+  host.replaceChildren(
+    ...lines.map((text) => {
+      const note = document.createElement("p");
+      note.className = "bar-flyout-note";
+      note.textContent = text;
+      return note;
+    }),
+    ...installParts(offer, { session: sessionState, onInstall: installExtra, focusKey: "bar-install-greenops" }),
+  );
+  host.hidden = !host.children.length;
+  // The clicked button gives way to the progress: the focus stays in the panel, never lost.
+  if (focused) (host.querySelector("button:not(:disabled)") ?? $("bar-spend-toggle")).focus();
+}
+
+async function installExtra(extra) {
+  installError = null;
+  try {
+    const answer = await fetch("/api/intentions/install_extra", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ extra }),
+    });
+    if (!answer.ok) {
+      const detail = (await answer.json().catch(() => null))?.detail;
+      installError = typeof detail === "string" ? detail : t("common.refused_http", { status: String(answer.status) });
+    }
+  } catch {
+    installError = t("common.unreachable");
+  }
+  renderMissing();
 }
 
 function savingsBar(label, amount, scale) {
@@ -597,18 +744,26 @@ function renderLog() {
   renderLogPanel();
 }
 
+// U15: « 2 refus »: the figure, then its word apart, hidden on a narrow bar (pages.css).
+export function writeLogCount(count, n) {
+  const said = t("common.bar.log.count", { count: n });
+  const word = document.createElement("span");
+  word.className = "bar-log-word";
+  word.textContent = said.replace(/^[\d\s.,]+/, " ");
+  count.replaceChildren(said.slice(0, said.length - word.textContent.length), word);
+  count.hidden = n === 0;
+}
+
 function renderLogBadge() {
   const toggle = $("bar-log-toggle");
   if (!toggle) return;
-  const count = $("bar-log-count");
   const n = deniedCount;
-  count.textContent = t("common.bar.log.count", { count: n });
-  count.hidden = n === 0;
-  toggle.setAttribute(
-    "aria-label",
-    n === 0 ? t("common.bar.log.aria_label_zero") : t("common.bar.log.aria_label", { count: n }),
-  );
-  toggle.title = t("common.bar.log.label"); // C2: its word, hidden under 1100 px
+  writeLogCount($("bar-log-count"), n);
+  const name =
+    n === 0 ? t("common.bar.log.aria_label_zero") : t("common.bar.log.aria_label", { count: n });
+  toggle.setAttribute("aria-label", name);
+  // C2: its word, hidden under 1100 px; U15: the count's word too.
+  toggle.title = n === 0 ? t("common.bar.log.label") : name;
 }
 
 // Story 1 (CAP-2): « Sécurité seulement » ne garde que les décisions de sécurité.
@@ -669,15 +824,11 @@ function modelText(modele) {
   return modele ? `${modele.label} (${t(`main.hosting.${modele.hosting}`)})` : DASH();
 }
 
-function footprintText(empreinte) {
-  if (!empreinte) return DASH(); // Décision Q4 : « — » seulement sans mesure
-  return `${rangeText(empreinte.energy_wh_min, empreinte.energy_wh_max, "Wh")} · ${rangeText(empreinte.gco2e_min, empreinte.gco2e_max, "g CO₂e")}`;
-}
-
 // A local model costs nothing: « local », the free tier being an API's with no price.
 function costText(coutUsd, modele) {
   if (coutUsd != null) return usd(coutUsd); // dollars, like the bar's amount (never a USD figure with a € sign)
-  return `${shortUsd(0)} (${modele?.hosting === "local" ? t("main.hosting.local") : t("common.bar.log.free_tier")})`;
+  if (modele?.hosting === "local") return t("common.footprint.cost_local", { zero: shortUsd(0) });
+  return `${shortUsd(0)} (${t("common.bar.log.free_tier")})`;
 }
 
 function modelCallRow(entry) {
@@ -702,10 +853,9 @@ function modelCallRow(entry) {
     tokens_in: numberFormat({}).format(entry.tokens_in),
     tokens_out: numberFormat({}).format(entry.tokens_out),
     cost: costText(entry.cout_usd, entry.modele),
-    footprint: footprintText(entry.empreinte),
     duration: numberFormat({ maximumFractionDigits: 1 }).format(entry.duree_ms / 1000),
   });
-  body.append(p);
+  body.append(p, ...footprintLines(entry.mesure ?? {})); // U5: « non mesuré » without a measure
   button.addEventListener("click", () => {
     body.hidden = !body.hidden;
     button.setAttribute("aria-expanded", String(!body.hidden));
@@ -774,6 +924,11 @@ function closeAll(returnFocus = null) {
   returnFocus?.focus();
 }
 
+// U5: a panel longer than what is left under the bar (one line or several) scrolls in itself.
+function fitPanel(panel) {
+  panel.style.maxHeight = `${Math.max(160, innerHeight - panel.getBoundingClientRect().top - 8)}px`;
+}
+
 function openPanel(toggleId, panelId) {
   const toggle = $(toggleId);
   const panel = $(panelId);
@@ -782,6 +937,7 @@ function openPanel(toggleId, panelId) {
   closeAll();
   if (!opening) return; // it was the open one: the toggle above just closed it
   panel.hidden = false;
+  fitPanel(panel);
   toggle.setAttribute("aria-expanded", "true");
   announceFloating(toggleId); // D3: one floating panel at a time, the others close
   refresh(); // fresh figures each time a panel opens (the four pages with no live feed)
@@ -832,6 +988,9 @@ function bind() {
     if (!open) return;
     event.preventDefault();
     closeAll($(open.toggle));
+  });
+  addEventListener("resize", () => {
+    for (const { panel } of PANELS) if ($(panel) && !$(panel).hidden) fitPanel($(panel));
   });
   if ($("bar-log-toggle")) prependIcon($("bar-log-toggle"), "clock"); // C2: drawn without its word
   restoreModelCalls();

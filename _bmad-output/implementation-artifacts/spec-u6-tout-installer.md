@@ -1,3 +1,10 @@
+---
+title: 'U6 : Tout installer dès le début'
+type: 'feature'
+created: '2026-12-31'
+status: 'review'
+---
+
 # U6. Tout installer dès le début
 
 Source : `_bmad-output/specs/spec-harness-lab-retours-2026-12-31/SPEC.md`, section U6 et décision D2. Risque : écrit dans l'environnement Python et télécharge plusieurs Go. Dépend de U4 (onglet Modèles).
@@ -38,3 +45,57 @@ Inventaire (rien ne manque, tout manque, licence exclue, cloud, modèle débloqu
 - Il prend aussi le témoin de l'Atelier LLM (378 Mo). Les deux plus grands (1,0 et 2,2 Go) restent à télécharger depuis l'Atelier : l'écran le signale.
 - « Tout télécharger » (onglet Modèles) ne change pas.
 - **CodeCarbon** (extra `greenops`, 150 Mo) fait partie de « Tout installer » (rappel d'Anaël du 2026-12-31, qui a dû l'installer à la main depuis l'application). L'écran nomme chaque composant par ce qu'il apporte (« CodeCarbon : l'empreinte des modèles locaux »), pas seulement par « GreenOps ». Test dédié : `greenops` absent → listé, installé par la file, puis un appel local est mesuré sans relancer HarnessLab.
+
+## Réalisé et écarts
+
+| Point | Choix |
+|---|---|
+| File | `session/setup.py` (`SetupQueue`), à part d'`app_session.py` ; état `download` d'un bout à l'autre |
+| `run_install` | inchangé ; `extras.run_installs` à côté : liste validée en entier, puis un résultat par extra |
+| Écran | fenêtre commune `dialog.js`, donc modale : à l'ouverture elle prend le focus (écart au point 2), mais ne s'ouvre seule que si rien sur la page ne l'a. Rien de replié dedans (`trapTab` ignore `summary`) |
+| Fenêtre fermée | une ligne à côté du bouton « Tout installer » dit la progression, un bilan non lu ou ce qui manque ; la fenêtre ne se rouvre pas seule en cours de travail |
+| Reprise après redémarrage du diagnostic | la raison de `session_state` déclenche une nouvelle lecture, sinon le bouton restait grisé |
+| Qwen3.5-2B | `[setup.chat_model]` d'`harness-lab.toml`, comparé à l'installateur par un test ; posé, il paraît dans la liste et se choisit d'un clic, sans relancer. Un modèle cloud actif ne dispense pas de le prendre |
+
+## Reports
+
+- « `.part` conservé » (point 7) : `download_files` efface le fichier entamé et n'a pas de reprise ; laissé tel quel, la documentation le dit.
+- La langue ne se change qu'à l'état `idle` : avant le premier choix de modèle, la fenêtre reste dans la langue des réglages. Règle antérieure.
+- `trapTab` (`floating.js`) ne compte pas `summary` : contourné ici, à corriger à part.
+
+## Revue
+
+### Passe 1 (2026-12-31, SHA revu e6e95cac, CI verte)
+
+U4 fusionné dans `main` : `git merge origin/main` sans conflit avant les correctifs.
+
+- Important, high, relecteur, corrigé : `_run_install_all` appelait `_error` sans son troisième argument. Une erreur imprévue tuait le fil et la session restait en `download` jusqu'au redémarrage. Test : `test_an_unforeseen_error_is_never_told_as_a_success`.
+- Important, medium, relecteur, corrigé : même appel fautif dans `_download_items` (déjà présent dans « Tout télécharger », file commune). Une erreur imprévue sur un modèle arrêtait la suite. Test : `test_an_unforeseen_failure_of_a_model_does_not_stop_the_next_ones`.
+- Important, medium, relecteur, corrigé : après une erreur imprévue, le bilan ne disait que les réussites. Il a maintenant une ligne d'échec (`setup.report.crashed`).
+- Important, medium, relecteur, corrigé : rien à l'écran ne disait qu'« Arrêter » efface le fichier en cours. C'est dit avant le clic et dans le bilan, fr/en/de.
+- Nit, low, relecteur, corrigé : « Ouvrir » d'un modèle non compris rechargeait la page, et la fenêtre du premier lancement se rouvrait sur la carte visée. Pas d'ouverture seule sur un lien `?cible=` ou `#cle=`. E2E `setup_screen`.
+- Nit, low, relecteur, corrigé : « Arrêt demandé… » n'était pas annoncé au lecteur d'écran.
+- Second avis 1, medium, en partie : `uv_program` n'est plus remplacé (`UV` et `PATH` vidés). Le reste est une frontière système (`uv`, disque, volume, écriture du fichier, version d'un paquet, CodeCarbon) : gardé.
+- Second avis 2, Nit, low, corrigé : attentes des tests bornées à 10 s.
+- Second avis 3, rejeté : la fiche parle du bilan de « Tout télécharger », qu'un autre travail efface ; celui de « Tout installer » doit rester (point 8, `test_the_outcome_outlives_another_job`).
+- Second avis 4, Nit, low, corrigé : `_mcp_lab_stop` n'agit qu'à l'état `mcp_lab`, donc hors de la file ; il ne restait qu'une course très brève. L'arrêt n'est annoncé que si le jeton de la file est armé. Test ajouté.
+- Second avis 5, rejeté : `guardrails` est à la fois l'extra et l'identifiant de la brique dans `_bricks`.
+- Nit, low, relecteur, corrigé : fermeture pendant un modèle non testée. Test ajouté.
+- Nit, low, relecteur, reporté : pendant un composant (jusqu'à 10 min), l'écran n'a aucun signe d'activité ni durée indicative.
+- Complexité : 0 constat (inventaire relu à chaque étape, pas à chaque pourcentage).
+
+### Passe 2 (2026-12-31, SHA revu 022785ff, CI en cours au moment de la revue)
+
+Limitée aux correctifs de la passe 1 (051f94de). `origin/main` (U3) fusionné sans conflit. Aucun constat Important, aucun code d'application changé.
+
+- Vérifié : tous les appels à `_error` de `src/` (relevé par `ast`) ont leurs trois arguments ; plus aucun appel fautif.
+- Vérifié : une erreur provoquée dans la remise en état (relecture du RAG, schéma, chargement de Headroom) laisse l'état `diagnostic` et sa raison revenus, « Arrêter » désarmé et le bilan lisible.
+- Vérifié : bilans après erreur imprévue, arrêt et réussite partielle ; course d'« Arrêter » ; textes fr/en/de sur le fichier effacé. Le correctif de `_error` et celui de la course, retirés un par un, font échouer leur test.
+- Nit, low, relecteur, corrigé : trois cas sans test. `test_refused_while_an_extra_is_being_installed`, `test_refused_while_download_all_runs`, `test_a_disk_that_fills_up_midway_fails_that_model_only`.
+- Pre-existing, low, relecteur, reporté : une erreur autre que `RuntimeError` dans la relecture qui suit le retour de l'état (`_end_download`) finit le fil sans trace au journal ; Headroom peut alors attendre le prochain lancement. Rien ne reste bloqué.
+- Pre-existing, low, relecteur, reporté : « Arrêter » de « Tout télécharger » ne dit pas que le fichier en cours est effacé.
+- Complexité : 0 constat.
+
+À essayer pour de vrai (`uv` et réseau toujours simulés ici) : les six `uv sync` sur un poste sans extra, extra déjà chargé par Windows, premier tour avec CodeCarbon puis Qwen sans relancer, arrêt et fermeture pendant un gros fichier.
+
+Proposé pour REVIEW.md : « Branche `except` d'un fil de travail : la faire échouer pour de vrai dans un test ; l'état revient et le bilan dit l'échec. »

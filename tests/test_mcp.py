@@ -472,6 +472,76 @@ def test_offline_server_is_unavailable_others_work_and_rechecking_retries(loop, 
     session.close()
 
 
+class ReopenedStream(McpWeb):
+    """The event stream the SDK opens by itself (GET) is refused only once a tool is called,
+    and the call answered only once the SDK has opened it again. A wait that outlasts
+    `WAIT_S` raises: the test fails instead of hanging."""
+
+    WAIT_S = 20.0
+
+    def requests(self, http_method: str, body: bytes = b"") -> int:
+        return sum(r.method == http_method and body in r.content for r in list(self.sent))
+
+    async def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        response = await super().__call__(request)
+        if request.method == "GET":
+            await self.until(lambda: self.requests("POST", b"tools/call"), "tools/call")
+        elif b"tools/call" in request.content:
+            await self.until(lambda: self.requests("GET") >= 2, "a second GET")
+        return response
+
+    async def until(self, met, what: str) -> None:
+        deadline = time.monotonic() + self.WAIT_S
+        while not met():
+            if time.monotonic() > deadline:
+                raise TimeoutError(f"{what} never came in {self.WAIT_S} s")
+            await asyncio.sleep(0.01)
+
+
+def test_event_stream_opened_again_during_a_call_is_not_the_calls_request(loop, web):
+    """The SDK's own GET, sent while a tool runs, is the connection's: the step of the turn
+    shows what the tool sends out, nothing else."""
+    server = web(ReopenedStream(MSLEARN_TOOLS))
+    session = mcp_session(loop, [call("mslearn__microsoft_docs_search", query="x"), "Voilà."])
+    session.set_mcp_server("local", False)
+    enable(session, "mslearn")
+    mark = get_journal().last_seq()
+
+    events = _run(session, "Cherche")
+
+    assert events["tool_ended"][0]["status"] == "ok" and server.requests("GET") == 2
+    sent = [
+        (e.payload["method"], e.turn_id, e.step_id, e.component)
+        for e in since(mark, "outbound_request")
+    ]
+    assert sent == [
+        ("POST", "t1", "t1.main.s2", "mcp.mslearn"),
+        ("GET", None, None, "mcp.mslearn"),
+    ]
+    refusals = {(e.payload["status"], e.turn_id) for e in since(mark, "outbound_response")}
+    assert refusals == {(405, None)}
+    session.close()
+
+
+def test_the_reopened_stream_gives_up_instead_of_hanging():
+    stream = ReopenedStream(MSLEARN_TOOLS)
+    stream.WAIT_S = 0.05
+    request = httpx2.Request("GET", "https://learn.microsoft.com/api/mcp")
+    with pytest.raises(TimeoutError, match=r"^tools/call never came in 0\.05 s$"):
+        asyncio.run(stream(request))
+
+
+def test_a_resumed_answer_keeps_the_scope_of_its_call(loop):
+    server = mcp_servers(config.Config(values={}))["mslearn"]
+    conn = connection.McpConnection(server, loop, connect_timeout=1, call_timeout=1)
+
+    def scope_of(headers: dict[str, str]):
+        return conn._scope_of(httpx2.Request("GET", server.url, headers=headers))
+
+    assert scope_of({}) is conn.idle_scope
+    assert scope_of({"Last-Event-ID": "7"}) is None  # the scope of the call in progress
+
+
 def test_host_outside_the_list_is_refused_before_anything_is_sent(loop, web):
     server = web(McpWeb(MSLEARN_TOOLS))
     session = mcp_session(loop, urls={"mslearn": "https://mcp.example.test/mcp"})

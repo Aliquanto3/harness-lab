@@ -18,8 +18,8 @@ vous avez lancé (Ollama, llama-server) ou un modèle cloud. Pour obtenir le mod
 
 Le modèle se change sans relancer HarnessLab, entre deux tours (pas pendant un tour ni une
 validation) :
-- **Barre du bas** : le menu « Changer de modèle… », à droite de l'indicateur de modèle, liste
-  les fichiers GGUF du poste, les modèles d'un serveur local déjà lancé et les modèles cloud
+- **Barre du bas** : le bouton qui porte le nom du modèle actif (avec « Réseau » s'il est distant)
+  ouvre un menu. Il liste les fichiers GGUF du poste, les modèles d'un serveur local déjà lancé et les modèles cloud
   déclarés. Un clic sur un modèle local le charge aussitôt ; « Arrêter » rend le modèle précédent.
   Un modèle cloud ouvre d'abord son avertissement, et rien n'est envoyé avant votre accord. Un
   modèle dont la clé manque ouvre la page Modèles, au champ de cette clé.
@@ -71,18 +71,19 @@ modèle, qui le sert et sa taille. Les lignes sont en trois groupes :
 - « À configurer : clé API manquante » : un modèle cloud sans clé.
 
 Le champ du haut filtre la liste. Au clavier, les flèches, Début et Fin la parcourent sans rien
-charger, Entrée choisit et Échap ferme. Un modèle inutilisable reste listé, avec sa raison.
-Pendant un tour ou un chargement, le menu est bloqué et dit pourquoi. Au bas du menu,
-« Ajouter d'autres modèles… » cherche aussi dans le cache Hugging Face et les dossiers de LM Studio,
-jamais lus au lancement, et « Autre fichier ou clé API… » ouvre la page Modèles.
+charger, Entrée choisit et Échap ferme. Un modèle local incompatible
+n'y figure pas : la page Modèles le montre, avec sa raison. S'il est actif, la barre le nomme
+toujours. Pendant un tour ou un chargement, le menu est bloqué et dit pourquoi. Au bas du menu,
+« Gérer les modèles » ouvre la page Modèles : clé API, chemin d'un fichier, et « Chercher d'autres
+modèles sur ce PC », qui lit aussi le cache Hugging Face et les dossiers de LM Studio, jamais lus au
+lancement.
 
 Dans chaque groupe, les modèles sont rangés par éditeur, puis du plus petit au plus grand ;
 la taille en paramètres (« 2 B ») est lue dans l'en-tête du fichier, dans les détails d'Ollama ou
 dans le nom. L'éditeur est reconnu par `content/models/publishers.yaml`
 (architecture, puis nom) ; un modèle inconnu va dans « Autres éditeurs ».
 
-**Tableau des modèles.** Au bas du menu, « Tableau des modèles et de leurs capacités… » ouvre la
-page « Modèles »
+**Tableau des modèles.** Au bas du menu, « Gérer les modèles » ouvre la page « Modèles »
 (`/diagnostic` ; l'ancienne adresse `/models` y redirige). Une carte par modèle, groupée par
 éditeur : un même fichier trouvé sous plusieurs sources (le fichier d'Ollama et le modèle
 qu'Ollama sert, une copie dans le cache Hugging Face et dans LM Studio…) n'a qu'une carte,
@@ -119,11 +120,11 @@ l'explique.
 Un seul modèle est en mémoire à la fois : l'ancien est libéré avant le
 chargement du nouveau (et avant la sonde d'un fichier jamais chargé). Avant de libérer quoi que
 ce soit, HarnessLab estime le coût du nouveau modèle (mémoire mesurée par la sonde, sinon taille
-du fichier, plus son cache de contexte et une marge) et refuse le changement, chiffres à
+du fichier, plus son cache KV et une marge) et refuse le changement, chiffres à
 l'appui, s'il dépasse le budget ; le modèle actif reste alors chargé. La sonde charge le
 fichier une fois, dans un processus à part, avec un contexte de la taille de la fenêtre, et lui
-fait lire un premier lot de 512 tokens : la mémoire qu'elle mesure comprend ses poids, le cache
-de contexte de toute la fenêtre (llama.cpp le réserve et l'initialise en créant le contexte) et
+fait lire un premier lot de 512 tokens : la mémoire qu'elle mesure comprend ses poids, le cache KV
+de toute la fenêtre (llama.cpp le réserve et l'initialise en créant le contexte) et
 les tampons de calcul d'un lot. Cela prend quelques dizaines de secondes de plus, une seule fois
 par fichier ; un fichier sondé par une version précédente de HarnessLab est mesuré de nouveau au
 lancement s'il est le modèle enregistré, sinon quand on le choisit. Une sonde à court de
@@ -188,7 +189,7 @@ Elle se règle dans la barre du bas, par le bouton « Fenêtre 4 096 ▾ » just
 **4 096, 8 192 ou 16 384 tokens** (par exemple quand les trois serveurs MCP en lazy loading font
 déborder 4 096 tokens après le chargement d'une documentation). Le panneau donne, pour chaque
 choix et pour le modèle actif, ce que la fenêtre coûte :
-- **le cache de contexte** en mémoire (la taille d'un token du cache, lue par la sonde ou dans
+- **le cache KV** en mémoire (la taille d'un token du cache, lue par la sonde ou dans
   l'en-tête du fichier, multipliée par la fenêtre, en f16 : une borne haute) ; « réservé par
   llama-server (-c N), inchangé » pour un modèle de llama-server, « chez le fournisseur, aucune
   mémoire sur ce poste » pour un modèle cloud ;
@@ -355,12 +356,12 @@ messages au format chat. L'échantillonnage est celui du modèle en processus (t
 d'un modèle Ollama y est ouvert, sans les poids). Le budget `[memory]` compte le modèle servi :
 - déjà en mémoire (le modèle de llama-server, un modèle qu'Ollama a déjà chargé) : compté pour
   ce qu'il occupe, jamais refusé, puisque le choisir n'ajoute rien. Pour llama-server, c'est la
-  taille de son fichier plus son cache de contexte pour tout son contexte (`n_ctx`, lu dans
+  taille de son fichier plus son cache KV pour tout son contexte (`n_ctx`, lu dans
   `/props`), la taille d'un token du cache étant lue dans l'en-tête du fichier GGUF (sans les
   poids, sans llama.cpp) ; si HarnessLab ne peut pas lire ce fichier, le chiffre affiché le dit
   et ne compte que la taille du fichier. Pour Ollama, la mémoire qu'il annonce (`/api/ps`) ;
-- pas encore chargé par Ollama : compté pour la taille de son fichier plus son cache de
-  contexte (f16) à la fenêtre, lu dans l'en-tête du fichier (la ligne du diagnostic), plus la
+- pas encore chargé par Ollama : compté pour la taille de son fichier plus son cache KV
+  (f16) à la fenêtre, lu dans l'en-tête du fichier (la ligne du diagnostic), plus la
   marge `load_margin_mb` au moment du choix (elle couvre aussi le tokenizer), et refusé,
   chiffres à l'appui, s'il dépasse le budget. Jamais la mémoire mesurée par la sonde de son
   fichier : elle mesure llama-cpp-python dans un processus de HarnessLab (tampons de calcul
@@ -526,7 +527,7 @@ GPT-6.1 Sol figure en commentaire dans `harness-lab.toml` (il raisonne toujours)
 
 ### Revenir au modèle local
 
-Cliquez sur un fichier GGUF dans le menu « Changer de modèle… » de la barre du bas, ou
+Cliquez sur un fichier GGUF dans le menu des modèles de la barre du bas, ou
 cliquez, page Modèles, sur la carte d'un fichier puis sur « Choisir ce modèle » : le modèle local est
 rechargé sans relance, conversation gardée.
 
@@ -607,7 +608,7 @@ conversation). Une ligne de l'onglet LLM y renvoie, avec le nombre de modèles s
 Chaque modèle a sa carte : sa taille, son hébergement et son état (« Actif », « Disponible »,
 « À télécharger », « Téléchargement en cours » ou « Indisponible », avec la raison). Son nom ouvre
 un tiroir de détail : son rôle, qui s'en sert, sa mémoire et sa licence. Les cartes sont rangées en cinq catégories :
-- **Embedding** (plongement) : transforme un texte en nombres pour retrouver les extraits
+- **Embedding** (vectorisation) : transforme un texte en nombres pour retrouver les extraits
   proches. Il sert à la recherche (RAG, la recherche dans les documents avant de répondre).
 - **Reranking** (second tri) : relit chaque extrait trouvé avec la question et les remet dans
   l'ordre de leur utilité.
@@ -673,10 +674,32 @@ des événements, en bas d'Orchestration.
 
 En tête de l'onglet, « Tout télécharger » prend les modèles un par un, après avoir écrit leur nombre
 et la taille totale, et après avoir vérifié la place pour le tout. La page dit où elle en est (par exemple 2 sur 4), un échec
-n'arrête pas la suite et il est nommé à la fin ; « Arrêter » arrête le fichier en cours, les
+n'arrête pas la suite et il est nommé à la fin ; « Arrêter » efface le fichier en cours (la page le dit avant le clic), les
 suivants ne partent pas et les modèles finis restent. Ne sont pas compris, avec leur raison
 écrite : un modèle sous licence à accepter, un modèle dont un extra manque, et le classifieur de
 décision local quand une clé OpenRouter est enregistrée.
+
+### Tout installer
+
+Au premier lancement, s'il manque un composant (un [extra](installation.md#extras-optionnels)) ou un
+modèle, la page Modèles ouvre la fenêtre « Tout installer ». Elle liste ce qui manque avec les tailles, et
+rien ne part avant un clic. « Plus tard » ou Échap la ferme pour de bon ; le bouton « Tout installer »
+de la page la rouvre à tout moment. Fenêtre fermée, l'installation continue, et une ligne à côté de ce
+bouton dit où elle en est.
+
+HarnessLab installe d'abord les composants, un par un, puis les modèles : Qwen3.5-2B si aucun modèle
+de conversation n'est utilisable sur ce poste, le modèle témoin de l'Atelier LLM, puis ceux de
+l'onglet Autres modèles. La place est vérifiée avant le départ. Un échec n'arrête pas la suite : le bilan le nomme et
+propose « Réessayer ». Pendant l'installation, vous pouvez parcourir les pages, mais ni envoyer de
+message ni changer de modèle. « Arrêter » attend la fin du composant en cours ; pendant un modèle, il
+agit tout de suite et le fichier entamé est à reprendre depuis le début. Un composant n'a pas de
+pourcentage : une barre animée et la durée écoulée montrent que l'installation continue.
+
+Ne sont pas compris, avec leur raison écrite : un modèle sous licence à accepter, le classifieur de
+décision local quand une clé OpenRouter est enregistrée, et les deux plus grands modèles de l'Atelier
+LLM (1,0 et 2,2 Go), à télécharger depuis cet atelier.
+
+### Un même téléchargement partout
 
 Ce sont les mêmes boutons que dans les cartes du Harnais (brique RAG et son reranking, mode
 Composer de l'onglet 1, Construire, dans l'Atelier RAG, carte Garde-fous) : ils appellent le même téléchargement et montrent le

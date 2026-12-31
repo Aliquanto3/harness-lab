@@ -971,7 +971,7 @@ scenarios:
         the turn in Orchestration and look at the tool calls. Then send the second prompt, which
         normally succeeds.
       remember_text: >-
-        A successful turn is a [[g:demo|demo]]: it shows what the harness can do once. A
+        A successful turn is a demo: it shows what the harness can do once. A
         [[g:benchmark|benchmark]] asks whether it does it every time, and catches the
         [[g:regression|regression]].
     trainer_notes_text: >-
@@ -1006,21 +1006,22 @@ scenarios:
         A useful check catches the failure: the [[g:verdict|verdict]] must say that the original
         turn does fail this case. A case that can never fail is useless.
     trainer_notes_text: >-
-      Setup: same configuration as the previous scenario. The drawer is pre-filled from the
-      [[g:journal|journal]]: the prompt, the configuration, the tools called. Fill in the
-      “Symptom” (what you saw) and the “Assertion” (what should happen), then two checks, like the
-      provided case “Invented file path”: “Argument never passed” on read_file, argument path,
-      contains “rapport_annuel”, and “Tool called” on read_file. The first catches the invented
-      path, the second the turn that answers without reading anything, which the first would let
-      through. The verdict must say “The original turn does fail this case.” Remove the first one:
-      if the original turn read an invented path, “This case cannot fail on this turn.” appears,
-      the sign of a useless case. The “Model-call limit” is pre-filled with the calls of the
-      single observed turn: a starting point, not a measurement. A [[g:call_ceiling|call limit]]
-      is measured on real runs, it is not guessed: you play the case several times and the limit
-      keeps the maximum of the successful runs, plus one; the limits of the provided cases remain
-      to be measured. Without a measurement, it is too tight (the case fails for no reason) or too
-      wide (it no longer sees the loop). To finish, click “Open Evaluate the agent”: the case is
-      saved with its [[g:provenance|provenance]] “session”.
+      Setup: same configuration as the previous scenario. The drawer is pre-filled from
+      the [[g:journal|journal]]: the prompt, the configuration, the tools called. Fill in
+      the “Symptom” (what you saw) and the “Assertion” (what should happen), then two
+      checks, like the provided case “Invented file path”: “Argument never passed” on
+      read_file, argument path, contains “rapport_annuel”, and “Tool called” on read_file.
+      The first catches the invented path, the second the turn that answers without
+      reading anything, which the first would let through. The verdict must say “The
+      original turn does fail this case.” Remove the first one: if the original turn read
+      an invented path, “This case cannot fail on this turn.” appears, the sign of a
+      useless case. The “Model-call limit” is pre-filled with the calls of the single
+      observed turn: a starting point, not a measurement. A [[g:call_ceiling|call limit]]
+      is measured on real runs, it is not guessed: you play the case several times and the
+      limit keeps the maximum of the successful runs, plus one; the limits of the provided
+      cases remain to be measured. Without a measurement, it is too tight (the case fails
+      for no reason) or too wide (it no longer sees the loop). To finish, click “Open
+      Evaluation”: the case is saved with its [[g:provenance|provenance]] “session”.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [get_datetime, read_file]
     mcp_lazy: true
@@ -1029,68 +1030,84 @@ scenarios:
       - Summarize the file rapport_annuel_2025.docx from the demo folder.
 
   eval_suite:
-    title_text: Run the suite and replay without changing anything
-    todo_text: "Open “Evaluate the agent”, click “Run the suite”, then replay without changing anything."
+    title_text: Run every case and replay without changing anything
+    todo_text: "Open the “Evaluation” tab, click “Run all”, then replay without changing anything."
     brief:
       see_text: >-
-        In “Evaluate the agent” (bottom bar), the “Provided suite” has eight cases for six bricks
-        (two for the tools, two for the hooks), and “My cases” keeps yours. The cases run one
-        after the other on the current model, without reloading it.
+        The “Evaluation” tab has eight provided cases for six bricks (two for the tools,
+        two for the hooks), and “My cases” keeps yours. Before any run, each case states
+        its request, its rules, its 12 bricks and the fault it looks for.
       do_text: >-
-        Click “Run the suite”: each case is “Passed”, a failure or “Not run”. Change nothing, then
-        run the suite again: this is the [[g:witness_replay|witness replay]]. Compare the two runs
-        with “Compare A and B”.
+        Click “Run all”: each case is “Passed”, “Failed” or “Not run”. Change nothing,
+        then run again: this is the [[g:witness_replay|witness replay]]. Step “3. Change
+        one thing, compare” puts the two runs face to face.
       remember_text: >-
-        Everything that moves between two identical runs comes from the model, not from you.
-        Without this measure of the noise, you could not read a comparison after a change.
+        Everything that moves between two identical runs comes from the model, not from
+        you. Without this measure of the noise, you could not read a comparison after a
+        change.
     trainer_notes_text: >-
-      Setup: same bricks as the previous scenario. At the first run, the page warns that the
-      conversation will be cleared, then “Run”. If you left the 4,096-token window, the compaction
-      case, which requires it, is not run: the page says to choose that window in “Window ▾” (the
-      model reloads), then to run that case again. A run never reloads the model itself. “Show the
-      turn” unfolds the trace of a failure and frames the faulty event. On a single case, “Run”
-      with “3 tries” gives “passed out of 3”, [[g:pass_at_k|pass@3]] (at least one successful try)
-      and [[g:pass_hat_k|pass^3]] (all successful): an agent's reliability is pass^k, not the best
-      of the attempts. HarnessLab's [[g:replay|replay]] reruns the tools: the file read again or
-      the time requested may differ from one try to the next. Frozen tools (their answers
-      recorded) would make everything that is not the model [[g:determinism|deterministic]], so a
-      sharper comparison, but they would no longer test the tool nor the way the agent reads its
+      Setup: same bricks as the previous scenario. Running a case empties the conversation
+      of the Harness tab, the page says so before the click; the configuration is restored
+      at the end. The cases run one after the other on the current model, without
+      reloading it. If you left the 4,096-token window, the compaction case, which
+      requires it, is not run: its sheet offers “Choose this window” (the model reloads),
+      then you run that case again. A run never reloads the model itself. “2. Read the
+      failures” shows what the agent did, step by step, and the rule that was broken. On a
+      single case, “Run 3 times” puts three tries side by side and marks what differs with
+      “Differs”. The folded “Reliability” detail gives [[g:pass_at_k|pass@3]] (at least
+      one successful try) and [[g:pass_hat_k|pass^3]] (all successful): an agent's
+      reliability is pass^k, not the best of the attempts. HarnessLab's
+      [[g:replay|replay]] reruns the tools: the file read again or the time requested may
+      differ from one try to the next. Frozen tools (their answers recorded) would make
+      everything that is not the model [[g:determinism|deterministic]], so a sharper
+      comparison, but they would no longer test the tool nor the way the agent reads its
       errors; here we keep the real tools.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [get_datetime, read_file]
     mcp_lazy: true
     hooks: [h1, h2]
+    further_links:
+      - label_text: "Evaluation page"
+        href: "/evaluation"
     prompts:
       - What time is it?
 
   eval_compare:
     title_text: Change, rerun, compare
-    todo_text: "Change one thing only, rerun the suite, then compare A and B."
+    todo_text: "Change one thing only, rerun every case, then compare before and after."
     brief:
       see_text: >-
-        You have a reference run and its witness replay. Change one thing, only one: the system
-        prompt, in its drawer, or the model with “Change model…”.
+        You have a reference run and its witness replay. Change one thing, only one: the
+        system prompt, in its drawer, or the model, in the bottom bar. The “Evaluation”
+        tab leads to both with “Change”.
       do_text: >-
-        Run the suite again, then choose A (the reference) and B (the new run) and read “Compare A
-        and B”. Each line is “fixed”, “regressed” or “unchanged”.
+        In “Evaluation”, click “Run all”, then “3. Change one thing, compare”. Check
+        “Before” (the reference) and “After” (the new run). Each case is “fixed”,
+        “regressed”, “unchanged” or “not run”.
       remember_text: >-
         A fixed case is a gain; a regressed case is a [[g:regression|regression]]. If the
         difference is at the level of the measured noise, conclude nothing.
     trainer_notes_text: >-
-      Setup: same bricks as the previous scenario. Idea for a change: add “Always list the folder
-      before reading a file.” to the system prompt. The header says what differs (“Differs: system
-      prompt.”). A regressed case is another case that starts failing because you fixed the first
-      one. If the difference exceeds the noise, run the case concerned again with “3 tries” before
-      stating it. Your run stays in session memory only, with no persistence after a restart. The
-      [[g:llm_judge|LLM judge]] is avoided here, a second model that would grade the answers: it
-      is expensive and slow on a workstation without a GPU, it varies itself from one try to the
-      next, and it would grade the form of the answer rather than what the harness did. The checks
-      read the journal: same events, same verdict. To finish, “Clear my cases” empties your
-      session cases (a confirmation in the page); the provided cases stay.
+      Setup: same bricks as the previous scenario. Idea for a change: add “Always list the
+      folder before reading a file.” to the system prompt. The page says what changed
+      (“What changed: the system prompt.”). Each case keeps its own bricks: switching a
+      brick off in Harness changes nothing for the cases. A regressed case is another case
+      that starts failing because you fixed the first one. If the difference exceeds the
+      noise, run the case concerned again with “Run 3 times” before stating it. Your run
+      stays in session memory only, with no persistence after a restart. The
+      [[g:llm_judge|LLM judge]] is avoided here, a second model that would grade the
+      answers: it is expensive and slow on a workstation without a GPU, it varies itself
+      from one try to the next, and it would grade the form of the answer rather than what
+      the harness did. The checks read the journal: same events, same verdict. To finish,
+      “Clear my cases” empties your session cases (a confirmation in the page); the
+      provided cases stay.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [get_datetime, read_file]
     mcp_lazy: true
     hooks: [h1, h2]
+    further_links:
+      - label_text: "Evaluation page"
+        href: "/evaluation"
     prompts:
       - Summarize the file rapport_annuel_2025.docx from the demo folder.
 

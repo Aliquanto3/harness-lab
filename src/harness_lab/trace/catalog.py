@@ -131,6 +131,16 @@ class DownloadBatchProgress(BaseModel):
     key: str  # the « Autres modèles » card being downloaded
 
 
+class SetupProgress(BaseModel):
+    """U6: the position of « Tout installer »: the extras, then the models."""
+
+    phase: Literal["extra", "model"]
+    index: int
+    count: int
+    key: str  # the extra's name, or the model's card key
+    stopping: bool = False  # « Arrêter » asked: the extra being installed ends first
+
+
 class SessionStatePayload(BaseModel):
     state: SessionState
     reason_text: str | None = None
@@ -147,6 +157,8 @@ class SessionStatePayload(BaseModel):
     download_target: str | None = None
     # S20: during a « Tout télécharger », its position; absent elsewhere.
     download_batch: DownloadBatchProgress | None = None
+    # U6: during a « Tout installer », its position; absent elsewhere.
+    setup: SetupProgress | None = None
 
 
 class ArchitectureNode(BaseModel):
@@ -276,6 +288,9 @@ class TurnEndedPayload(BaseModel):
     energy_wh_max: float | None = None
     gco2e_min: float | None = None
     gco2e_max: float | None = None
+    water_l_min: float | None = None  # U5: litres, use only (no manufacturing); never local
+    water_l_max: float | None = None
+    unmeasured_calls: int | None = None  # U5: calls left out of these sums, when some are
     # Story 5: the answer after its output guardrails, when it was withheld from the live
     # stream (`model_call_started.withheld`); empty when blocked. Absent otherwise.
     text: str | None = None
@@ -426,6 +441,8 @@ class ContextWindowStatePayload(BaseModel):
     hosting: Literal["file", "server", "cloud"] | None = None
     read_tps: float | None = None
     read_note_text: str
+    # U2: what the « Cache KV » lines are, when they follow the window.
+    kv_help_text: str | None = None
     locked_text: str | None = None
     # V1.3 story 5: Claude's prompt cache setting (`off`, `5m`, `1h`), why it is greyed
     # (no Claude key), and its one-line note. S23: `claude_model_active`, the active model
@@ -601,8 +618,11 @@ class ModelCallEndedPayload(BaseModel):
     energy_wh_max: float | None = None
     gco2e_min: float | None = None
     gco2e_max: float | None = None
+    water_l_min: float | None = None  # U5: litres, use only (no manufacturing); never local
+    water_l_max: float | None = None
     impact_method: Literal["ecologits", "codecarbon"] | None = None
     impact_note_text: str | None = None
+    hosting: Literal["network", "local"] | None = None  # U5: absent without any output
     impact_install: str | None = None  # S13: the extra whose absence leaves no footprint
     # Story 7 (CAP-7, « Mémoire de contexte »): the first generation's own prompt-cache reuse
     # on a `llama-server` engine (finops.md); absent when the server sent no `timings`. The
@@ -661,6 +681,33 @@ class SpendColumn(BaseModel):
     unknown_price_calls: int = 0  # C3 (T5): calls of a model whose price is unknown
 
 
+class FootprintPart(BaseModel):
+    """U5: the session's calls of one hosting and the sums of the measured ones, in Wh, g CO₂e
+    and litres (min and max), `None` when none was. `calls` - `measured`: the calls left out of
+    the sums; `unmeasured_text` says why the last of them has no measure."""
+
+    calls: int = 0
+    measured: int = 0
+    water_measured: int = 0
+    duration_ms: int | None = None
+    energy_wh_min: float | None = None
+    energy_wh_max: float | None = None
+    gco2e_min: float | None = None
+    gco2e_max: float | None = None
+    water_l_min: float | None = None
+    water_l_max: float | None = None
+    unmeasured_text: str | None = None
+    unmeasured_install: str | None = None  # the extra whose absence is that reason (S13)
+
+
+class FootprintByHosting(BaseModel):
+    """U5: never one sum: the cloud's is a life cycle (EcoLogits), the local one the electricity
+    alone (CodeCarbon)."""
+
+    network: FootprintPart = FootprintPart()
+    local: FootprintPart = FootprintPart()
+
+
 class ConsumptionUpdatedPayload(BaseModel):
     """FinOps: the session's API spend after a paid call (turns, sub-agent, « Tester », « LLM
     nu »), in dollars; reset by a relaunch only. `approx`: one of its calls was estimated.
@@ -680,6 +727,7 @@ class ConsumptionUpdatedPayload(BaseModel):
     gco2e_min: float = 0.0
     gco2e_max: float = 0.0
     impact_calls: int = 0
+    footprint: FootprintByHosting = FootprintByHosting()  # U5: by hosting, what the bar shows
     # Story 9 (CAP-7, bar-flyout « Bilan de la séance »): the session's running economies,
     # summed as each is computed (never re-derived by walking the journal). `cache_saved_usd`:
     # the cloud cache's net signed total (a write may cost more than a read saves).
@@ -1491,6 +1539,9 @@ class SubagentEndedPayload(BaseModel):
     energy_wh_max: float | None = None
     gco2e_min: float | None = None
     gco2e_max: float | None = None
+    water_l_min: float | None = None  # U5: litres, use only (no manufacturing); never local
+    water_l_max: float | None = None
+    unmeasured_calls: int | None = None
     # Spec v2-agents (L1, emitted by P3, shown by P4): the role's reports refused and asked
     # again (empty, or no tool called when the role requires one), and why.
     report_retries: int = 0
@@ -1736,6 +1787,17 @@ class LlmTokenPayload(BaseModel):
     parts: list[LlmTokenPart] = []
 
 
+class LlmFormatCheck(BaseModel):
+    """U11: « Imposer le format », a whole answer read against the schema by the session
+    (`llm_structured.validate`)."""
+
+    parsed: bool
+    missing: list[str] = []
+    wrong_type: list[str] = []
+    extra: list[str] = []
+    valid: bool
+
+
 class LlmGenerationEndedPayload(BaseModel):
     """How the screen's generation ended; `read_tps` the prompt's read rate (`evaluated_tokens
     / prompt_ms`, `None` when the engine does not say), the tokens of each channel.
@@ -1766,14 +1828,20 @@ class LlmGenerationEndedPayload(BaseModel):
     energy_wh_max: float | None = None
     gco2e_min: float | None = None
     gco2e_max: float | None = None
+    water_l_min: float | None = None  # U5: litres, use only (no manufacturing); never local
+    water_l_max: float | None = None
     impact_method: str | None = None
     impact_note_text: str | None = None
+    hosting: Literal["network", "local"] | None = None
     # K4: « Deux fois à température 0 », on B's end only: the verdict the session computed
     # (never the page; `no_text`: neither answer has text to compare), the first word that
     # differs (1-based) and its sentence.
     twice_zero_verdict: Literal["identical", "different", "no_text"] | None = None
     twice_zero_word: int | None = None
     twice_zero_text: str | None = None
+    # U11: « Imposer le format » only (`llm{n}.free`, `llm{n}.bound`), the verdict on the whole
+    # answer; `None` when it was stopped or failed.
+    format_check: LlmFormatCheck | None = None
 
 
 class LlmLayersEndedPayload(BaseModel):

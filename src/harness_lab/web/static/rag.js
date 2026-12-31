@@ -20,7 +20,7 @@
 // `t()`, its formats from the language (`i18n.js`); the workshop's texts stay those of
 // `content/rag_lab.yaml`, read in the session's language by `GET /api/rag_lab`.
 
-import { prependIcon as prependPicto } from "./icons.js"; // C6 (K-06, I-17)
+import { iconEl, prependIcon as prependPicto } from "./icons.js"; // C6 (K-06, I-17)
 import { $, el } from "./dom.js"; // S28
 import { createStepper, light, svgEl, wire, wireLayer } from "./diagram.js";
 import { numberFormat, ready as textsReady, t } from "./i18n.js";
@@ -531,13 +531,20 @@ function moveButtons(index) {
   return box;
 }
 
+// The list drawn in the palette. The page redraws by itself (its opening once the local models
+// are read, the catalog read again): the same list stays in place, with the stage chosen, the
+// focus and a click under way.
+let paletteDrawn = null;
+
 function renderPalette() {
   const box = $("rag-palette-a");
+  const composed = store.mode === "compose" && store.catalog ? chain() : null;
+  const present = new Set(composed?.stages.map((s) => s.kind));
+  const absent = composed ? store.catalog.stages.filter((s) => (s.movable || s.check) && !present.has(s.kind)) : [];
+  const offered = JSON.stringify(absent.map((s) => [s.kind, s.label_text]));
+  if (offered === paletteDrawn) return;
+  paletteDrawn = offered;
   box.replaceChildren();
-  const pipeline = chain();
-  if (!pipeline || !store.catalog || store.mode !== "compose") return;
-  const present = new Set(pipeline.stages.map((s) => s.kind));
-  const absent = store.catalog.stages.filter((s) => (s.movable || s.check) && !present.has(s.kind));
   if (!absent.length) return;
   const label = el("label", "rag-palette-label");
   label.append(el("span", null, text("add_text") || t("rag.add")));
@@ -551,6 +558,7 @@ function renderPalette() {
   const add = el("button", "rag-button-secondary rag-palette-add", text("add_button_text") || t("rag.add_button"));
   add.type = "button";
   add.addEventListener("click", () => {
+    const pipeline = chain(); // the one in force at the click: a reset replaces it
     const info = store.catalog.stages.find((s) => s.kind === select.value);
     // V1.2 story 8 (CAP-6): a cloud option is only ever chosen by hand, never by default: when
     // the local one is unavailable, it is added anyway and says why (and what to download).
@@ -1809,9 +1817,9 @@ function keepRunCosts(summary) {
 const fmtSig = (x) => numberFormat().format(Number(x.toPrecision(3)));
 const fmtRange = (low, high) => (low === high || high === null ? fmtSig(low) : `${fmtSig(low)}–${fmtSig(high)}`);
 
-function costRow(card, label, value) {
+function costRow(card, label, value, symbol) {
   const row = el("div", "rag-cost-row");
-  row.append(el("dt", "", label), el("dd", "number", value));
+  row.append(symbol ? iconEl("dt", "", symbol, label) : el("dt", "", label), el("dd", "number", value));
   card.append(row);
 }
 
@@ -1823,9 +1831,9 @@ function costFigures(summary) {
   const usd = summary.usd === null ? none : summary.usd === 0 ? `0 $ (${text("costs.local_free_text")})` : `${fmtSig(summary.usd)} $`;
   costRow(dl, text("costs.usd_text"), usd);
   const wh = summary.energy_wh_min === null ? none : `${fmtRange(summary.energy_wh_min, summary.energy_wh_max)} Wh`;
-  costRow(dl, text("costs.energy_text"), wh);
+  costRow(dl, text("costs.energy_text"), wh, "bolt");
   const g = summary.gco2e_min === null ? none : `${fmtRange(summary.gco2e_min, summary.gco2e_max)} g`;
-  costRow(dl, text("costs.gco2e_text"), g);
+  costRow(dl, text("costs.gco2e_text"), g, "leaf");
   return dl;
 }
 
@@ -2320,12 +2328,16 @@ function tabFromHash() {
 // An address `#<title id>` (a link of the row opened in a new tab) opens Build and goes to that section.
 function setTabAndAnchor() {
   const id = location.hash.replace(/^#/, "");
+  if (!store.mounted) {
+    showTab(tabFromHash()); // the address stays whole: read again once the catalog is there
+    return;
+  }
   setTab(tabFromHash());
   if (BUILD_IDS.includes(id)) jumpTo(id);
 }
 
-function setTab(tab, { focus = false } = {}) {
-  if (!TAB_IDS.includes(tab)) tab = "discover";
+// The tab pressed and its panel, nothing drawn in it.
+function showTab(tab, focus = false) {
   store.tab = tab;
   for (const button of document.querySelectorAll("#rag-tabs [data-tab]")) {
     const on = button.dataset.tab === tab;
@@ -2337,8 +2349,15 @@ function setTab(tab, { focus = false } = {}) {
     const panel = $(`rag-panel-${id}`);
     if (panel) panel.hidden = id !== tab;
   }
+  if (!store.mounted) $(`rag-panel-${tab}`).prepend($("rag-loading"));
+}
+
+function setTab(tab, { focus = false } = {}) {
+  if (!TAB_IDS.includes(tab)) tab = "discover";
+  showTab(tab, focus);
   const hash = location.hash.startsWith(`#${tab}/`) ? location.hash : `#${tab}`; // S31
   history.replaceState(null, "", tab === "discover" ? location.pathname + location.search : hash);
+  if (!store.mounted) return; // the catalog is not there: `main` draws the tab of the address
   if (tab === "build") redraw(); // the views were hidden: drawn again
   tabHook(tab, "show");
   renderAnchors();
@@ -2494,6 +2513,7 @@ async function refresh() {
     const alert = $("rag-content-error");
     alert.hidden = false;
     alert.textContent = t("rag.unavailable", { cause: error.message });
+    if (!store.mounted) $("rag-loading").hidden = true; // U15: the failure alone
     return null;
   }
   store.content = body.content;
@@ -2574,6 +2594,10 @@ function keepFrameReachable(frame) {
 
 async function main() {
   if (leaveForSecurity()) return; // before anything is asked
+  // U15: the tab of the address and the tabs' clicks, without waiting for the catalog: `/rag#build`
+  // showed « Découvrir » until it came (over a second on a first opening).
+  wireTabs();
+  setTabAndAnchor();
   await textsReady; // the page's texts and formats in the session's language (languages 4/5)
   const mode = stored(MODE_KEY);
   if (MODES.includes(mode)) store.mode = mode;
@@ -2613,8 +2637,9 @@ async function main() {
   const question = $("rag-question");
   question.value = stored(QUESTION_KEY) ?? (text("default_question_text") || "");
   question.addEventListener("input", () => keep(QUESTION_KEY, question.value));
-  wireTabs();
   store.mounted = true;
+  $("rag-loading").remove();
+  $("main-content").classList.remove("is-loading");
   everyTab("mount");
   everyTab("render");
   setTabAndAnchor();

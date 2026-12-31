@@ -517,7 +517,7 @@ def test_the_folded_texts_of_the_first_window():
     assert content.g8_revision.network_text == (
         "Ce choix vaut pour le glossaire. Les services publics gardent la présentation."
     )
-    assert content.revisions.all_changes_text == "Tout ce qui a changé"
+    assert content.revisions.all_changes_text == "Ce qui a changé dans le protocole"
     assert content.purpose.title_text == "À quoi ça sert ?"
     sandbox = {"fr": "bac à sable", "en": "sandbox", "de": "Sandbox"}
     for language, word in sandbox.items():

@@ -205,13 +205,14 @@ body {
   max-height: calc(100vh - var(--spacing-top-bar-height) - var(--site-nav-height) - 5 * var(--spacing-gutter));
   overflow-y: auto;
   background: var(--color-surface-raised);
+  color: var(--color-ink); /* U2: not the bar's on-ink, unreadable on this surface */
   border: 1px solid var(--color-line-strong);
   border-radius: var(--rounded-md);
   list-style: none;
   margin: 0;
   padding: var(--spacing-2);
   box-shadow: 0 0 0 1px var(--color-line), 0 8px 24px color-mix(in srgb, var(--color-ink) 12%, transparent);
-  z-index: 10;
+  z-index: 30; /* U2: over the « Annuler » banner */
 }
 
 .pane-menu-list li {
@@ -473,25 +474,7 @@ body.stage-mode.focus-mode .right {
   min-width: 8rem;
 }
 
-.top-bar > .model-indicator {
-  flex: 0 1000000 auto;
-  min-width: 6rem;
-  overflow: hidden;
-}
-
-.top-bar > .model-indicator > * {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* Story 34: the model picker gives way with the names (its list keeps the whole labels), and
-   under 1400 px the bar tightens its gaps. */
-.top-bar > .model-picker {
-  flex: 0 1000000 auto;
-  min-width: 5rem;
-}
-
+/* Story 34: under 1400 px the bar tightens its gaps. */
 @media (max-width: 1400px) {
   .top-bar {
     gap: var(--spacing-2);
@@ -1978,6 +1961,13 @@ body.stage-mode.focus-mode .right {
   white-space: nowrap;
 }
 
+/* U5: the turn's electricity and carbon, each with its pictogram. */
+.turn-group-footprint {
+  font: var(--typography-number-font-weight) var(--typography-label-font-size) /
+    var(--typography-number-line-height) var(--typography-number-font-family);
+  white-space: nowrap;
+}
+
 .turn-group-message {
   order: 10;
   flex: 1 0 100%;
@@ -2831,7 +2821,7 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   color: var(--color-ink-soft);
 }
 
-/* T1: the one reason of a brick off, at the head of its options, with its button. */
+/* T1: the one reason of a brick off, at the head of its options. */
 .brick-off {
   display: flex;
   flex-wrap: wrap;
@@ -4264,7 +4254,7 @@ p.brick-pending {
   transform: translateY(-50%);
 }
 
-.guide-action:disabled {
+.guide-action[aria-busy="true"] {
   cursor: progress;
 }
 
@@ -4300,6 +4290,52 @@ p.brick-pending {
 .guide-do .ico {
   margin: 0;
   vertical-align: -0.15em;
+}
+
+/* U3: the tour done, « Faire cette étape » becomes « Scénario suivant : {titre} » in its place,
+   a filled button; a long title is cut by an ellipsis (whole in its name and `title`). */
+.guide-do.is-next {
+  display: inline-block;
+  width: auto;
+  max-width: 100%;
+  min-height: 24px;
+  margin: 0 var(--spacing-1) 0 0;
+  padding: 0 var(--spacing-2);
+  overflow: hidden;
+  border: var(--spacing-stroke-min) solid var(--color-primary);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-primary);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.guide-do.is-next[hidden] {
+  display: none;
+}
+
+.guide-do.is-next::before {
+  content: none; /* the button is 24 px high by itself */
+}
+
+.guide-do.is-next .ico,
+.guide-next-label:empty {
+  display: none;
+}
+
+.guide-do.is-next[aria-disabled="true"] {
+  border-style: dashed;
+  cursor: not-allowed;
+}
+
+.guide-next-warning {
+  color: var(--color-ink-soft);
+}
+
+.guide-next-warning[hidden] {
+  display: none;
 }
 
 .guide-count:focus-visible,
@@ -4388,30 +4424,7 @@ p.brick-pending {
   cursor: pointer;
 }
 
-/* ---------- story 11: model indicator, cloud model in the schema, Contexte LLM banner ---------- */
-
-.model-indicator {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-xs, 4px);
-  min-height: var(--spacing-hit-target-min, 32px);
-  color: inherit;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.model-indicator[hidden] {
-  display: none;
-}
-
-.model-indicator:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-.model-indicator-name {
-  font-weight: 600;
-}
+/* ---------- story 11: cloud model in the schema, Contexte LLM banner ---------- */
 
 /* Story 33: the cloud model's box is an ink plate, a dashed yellow border and 🌐 in its name. */
 .arch-cloud-model {
@@ -4469,18 +4482,10 @@ p.brick-pending {
     min-width: 6rem;
   }
 
-  .top-bar > .model-indicator {
-    min-width: 5rem;
-  }
-
   /* In projection mode at 1280 px, the button takes room the chip « · lié » needs: the
-     names and the model picker give a little more, the button tightens. */
+     scenario's name gives a little more, the button tightens. */
   :root.projection .top-bar > select.scenario-picker {
     min-width: 3.5rem; /* story 31: 4.5rem before the theme picker */
-  }
-
-  :root.projection .top-bar > .model-picker {
-    min-width: 3rem; /* story 31: 4rem before the theme picker */
   }
 
   :root.projection .window-toggle {
@@ -4490,15 +4495,16 @@ p.brick-pending {
 
 /* ---------- story 17: model picker, hot switch (DESIGN.md > model-picker) ---------- */
 
-/* T5: a neutral button, « Changer de modèle… », that opens the menu. T12: its label alone is
-   abbreviated (« … »), the « ▾ » stays; the whole name is its accessible name and its tooltip. */
+/* U4: one neutral button that says the active model (where it runs, its name, « ▾ ») and opens
+   the menu. The name alone is abbreviated (« … »), after about ten characters: whole in the
+   tooltip and the accessible name. A network model keeps « Réseau » in words at every width. */
 .model-picker {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 0.25em;
+  gap: 0.3em;
+  min-width: calc(9em + 2 * var(--spacing-2) + 2px);
   min-height: var(--spacing-hit-target-min);
-  max-width: 10rem; /* story 33: room for the gauge's legend */
+  max-width: 20rem;
   white-space: nowrap;
   padding: 0 var(--spacing-2);
   background: var(--color-surface-raised);
@@ -4510,10 +4516,64 @@ p.brick-pending {
   cursor: pointer;
 }
 
+.model-picker.is-network {
+  min-width: calc(14em + 2 * var(--spacing-2) + 16px);
+}
+
 .model-picker-label {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.3em;
+  min-width: 0;
+}
+
+.model-picker-host {
+  flex: none;
+}
+
+.model-picker-host.hosting-tag-network {
+  padding: 1px 6px;
+}
+
+.model-picker-name {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+/* Under 840 px the button is tighter, its text at 12 px in projection mode too, so that the bar
+   holds in the window from 768 px. */
+@media (width < 840px) {
+  :is(:root, :root.projection) .model-picker {
+    --typography-label-font-size: 12px;
+    padding: 0 var(--spacing-1);
+  }
+
+  .model-picker.is-network {
+    min-width: 182px;
+  }
+}
+
+/* A chip linked, which never gives way: the network model's name does, a few letters stay (« Réseau »
+   and « ▾ » whole), so that « Réinitialiser » stays in the window from 768 px. */
+@media (width >= 768px) and (width < 840px) {
+  .top-bar:has(.pane-chip.is-linked) > .model-picker.is-network {
+    min-width: 150px;
+  }
+}
+
+/* Under 768 px the bar wraps (U15, last section of this file) and the button takes the free room
+   of its line: its minimum gives way first. */
+@media (width < 768px) {
+  .model-picker {
+    min-width: 5rem;
+  }
+
+  .model-picker.is-network {
+    min-width: calc(8em + 2 * var(--spacing-2) + 16px);
+  }
 }
 
 .model-picker:focus-visible {
@@ -4682,6 +4742,12 @@ p.brick-pending {
   text-align: right;
   font: var(--typography-label-font-weight) var(--typography-label-font-size) /
     var(--typography-label-line-height) var(--typography-label-font-family);
+}
+
+.model-menu-empty {
+  flex: none;
+  margin: 0;
+  padding: var(--spacing-3) var(--spacing-2);
 }
 
 .model-menu-notice {
@@ -5092,8 +5158,7 @@ body .arch .arch-robots .robot.is-selection-linked {
   min-width: calc(300px + var(--spacing-3));
 }
 
-:root.projection .top-bar > .scenario-picker,
-:root.projection .top-bar > .model-indicator {
+:root.projection .top-bar > .scenario-picker {
   min-width: 5rem;
 }
 
@@ -5114,20 +5179,8 @@ body .arch .arch-robots .robot.is-selection-linked {
     min-width: 4rem;
   }
 
-  .top-bar > .model-indicator {
-    min-width: 4rem;
-  }
-
   :root.projection .top-bar > select.scenario-picker {
     min-width: 3rem;
-  }
-
-  :root.projection .top-bar > .model-indicator {
-    min-width: 3rem;
-  }
-
-  :root.projection .top-bar > .model-picker {
-    min-width: 2.5rem;
   }
 }
 
@@ -5139,8 +5192,7 @@ body .arch .arch-robots .robot.is-selection-linked {
 }
 
 @media (max-width: 1400px) {
-  .top-bar > .scenario-picker,
-  .top-bar > .model-indicator {
+  .top-bar > .scenario-picker {
     min-width: 3rem;
   }
 
@@ -5158,7 +5210,6 @@ body .arch .arch-robots .robot.is-selection-linked {
    tooltip), then the other chips (whole in their tooltip), then the gauge's figures (whole
    in their tooltip); the same order in projection mode. The gauge never goes under its bar
    and legend, so the « Fenêtre » button never covers the legend. */
-.top-bar > .model-indicator,
 .top-bar > .model-picker,
 .top-bar > .scenario-picker {
   flex-shrink: 1000000000; /* factors ≥ 1, far apart: each group gives way almost alone */
@@ -5174,13 +5225,8 @@ body .arch .arch-robots .robot.is-selection-linked {
    takes the room of « · lié »). In projection mode, the bar of under 1400 px applies up to
    1600 px: short labels. */
 @media (max-width: 1600px) {
-  .top-bar > .scenario-picker,
-  .top-bar > .model-indicator {
+  .top-bar > .scenario-picker {
     min-width: 4rem;
-  }
-
-  .top-bar > .model-picker {
-    min-width: 3rem;
   }
 
   :root.projection .top-bar {
@@ -5195,15 +5241,9 @@ body .arch .arch-robots .robot.is-selection-linked {
     padding: 0 var(--spacing-1);
   }
 
-  :root.projection .top-bar > select.scenario-picker,
-  :root.projection .top-bar > .model-indicator {
+  :root.projection .top-bar > select.scenario-picker {
     min-width: 3rem;
   }
-
-  :root.projection .top-bar > .model-picker {
-    min-width: 2.5rem;
-  }
-
 }
 
 /* In projection mode under 1400 px, the names give their last pixels and the gaps tighten (as
@@ -5215,10 +5255,6 @@ body .arch .arch-robots .robot.is-selection-linked {
 
   :root.projection .top-bar > select.scenario-picker {
     min-width: 2.5rem;
-  }
-
-  :root.projection .top-bar > .model-indicator {
-    min-width: 2rem;
   }
 }
 
@@ -5264,38 +5300,20 @@ body .arch .arch-robots .robot.is-selection-linked {
   .top-bar > .scenario-picker {
     min-width: 3rem;
   }
-
-  .top-bar > .model-indicator {
-    min-width: 2rem;
-  }
-
-  .top-bar > .model-picker {
-    min-width: 2.5rem;
-  }
 }
 
 /* ---------- languages (1/5): room in the top bar ----------
    Under 1100 px the names give a few more pixels (their whole text stays in the list and the
    tooltip). */
 @media (min-width: 1000px) and (max-width: 1100px) {
-  .top-bar > .scenario-picker,
-  .top-bar > .model-indicator {
+  .top-bar > .scenario-picker {
     min-width: 3rem;
-  }
-
-  .top-bar > .model-picker {
-    min-width: 2.5rem;
   }
 }
 
 @media (max-width: 1100px) {
-  :root.projection .top-bar > select.scenario-picker,
-  :root.projection .top-bar > .model-picker {
+  :root.projection .top-bar > select.scenario-picker {
     min-width: 2rem;
-  }
-
-  :root.projection .top-bar > .model-indicator {
-    min-width: 1.5rem;
   }
 }
 
@@ -5314,44 +5332,12 @@ body .arch .arch-robots .robot.is-selection-linked {
   :is(:root, :root.projection) .top-bar:not(:has(.pane-chip.is-linked)) > select.scenario-picker {
     min-width: calc(4.2em + 1.25em + 2 * var(--spacing-3) + 2px);
   }
-
-  :is(:root, :root.projection) .top-bar:not(:has(.pane-chip.is-linked)) > button.model-picker {
-    min-width: calc(4.2em + 1.25em + 2 * var(--spacing-2) + 2px);
-  }
-
-  /* Its two pieces keep their minimum (the chip in the label's size, its globe included, with
-     its padding and border), the gap between them besides. */
-  :is(:root, :root.projection) .top-bar:not(:has(.pane-chip.is-linked)) > .model-indicator {
-    min-width: calc(
-      7 * var(--typography-label-font-size) + 2 * var(--spacing-2) + 2px + 4.2em +
-        var(--spacing-xs, 4px) + 1px
-    );
-  }
-
-  .top-bar:not(:has(.pane-chip.is-linked)) > .model-indicator > .hosting-tag-local,
-  .top-bar:not(:has(.pane-chip.is-linked)) > .model-indicator > .hosting-tag-network {
-    box-sizing: content-box;
-    min-width: 7em;
-  }
-
-  .top-bar:not(:has(.pane-chip.is-linked)) > .model-indicator > .model-indicator-name {
-    min-width: 4.2em;
-  }
-}
-
-/* Room for them: under 1700 px the model's chip keeps its hosting (« RÉSEAU »), its provider
-   staying in the tooltip. */
-@media (max-width: 1700px) {
-  .top-bar .model-indicator-provider {
-    display: none;
-  }
 }
 
 /* The gauge's figures stay whole at 1280 px in every language (German's are the longest):
    under 1400 px they take the label's size, « Volets ▾ » says « ▤ ▾ » and, in projection
    mode, « Réinitialiser » says « ⟲ » (their accessible names and tooltips unchanged). */
-.pane-menu-icon,
-.agent-eval-icon {
+.pane-menu-icon {
   display: none;
 }
 
@@ -5360,13 +5346,11 @@ body .arch .arch-robots .robot.is-selection-linked {
     font-size: var(--typography-label-font-size);
   }
 
-  .pane-menu-icon,
-  .agent-eval-icon {
+  .pane-menu-icon {
     display: inline;
   }
 
-  .pane-menu-word,
-  .agent-eval-word {
+  .pane-menu-word {
     display: none;
   }
 
@@ -5389,110 +5373,6 @@ body .arch .arch-robots .robot.is-selection-linked {
    spans the column as the panes do. */
 body > .site-nav {
   margin: 0;
-}
-
-/* V1.4-2: the harness map, a full-screen variant of the audit dialog. */
-.harness-map-dialog {
-  width: calc(100vw - 2 * var(--spacing-pane-padding));
-  max-width: none;
-  height: calc(100vh - 2 * var(--spacing-pane-padding));
-  max-height: none;
-}
-
-.harness-map-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--spacing-2);
-}
-
-.harness-map-body {
-  flex: 1;
-  overflow: auto;
-}
-
-.harness-map-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--spacing-2);
-  margin: var(--spacing-2) 0;
-}
-
-.harness-map-box {
-  padding: var(--spacing-2);
-  background: var(--color-surface);
-  border: 1px solid var(--color-line-strong);
-  border-radius: var(--rounded-md);
-}
-
-.harness-map-box-title {
-  margin: 0 0 var(--spacing-1);
-  font-size: var(--typography-body-font-size);
-}
-
-.harness-map-brick {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-1);
-  padding: 2px 0;
-}
-
-.harness-map-brick.is-off {
-  opacity: 0.45;
-}
-
-.harness-map-name {
-  flex: 1;
-}
-
-/* K7: an empty place, told in words ("À découvrir · module n"); the dashed outline and the
-   italic are only its look. */
-.harness-map-brick.is-empty {
-  padding: 2px var(--spacing-1);
-  border: 1px dashed var(--color-line-strong);
-  border-radius: var(--rounded-md);
-  font-style: italic;
-}
-
-.harness-map-show-all {
-  margin: var(--spacing-1) 0;
-}
-
-/* K7: a brick no module of the chosen journey lights, named and told in words. */
-.harness-map-off-path {
-  color: var(--color-ink-soft);
-  font-size: var(--typography-label-font-size);
-  font-style: italic;
-}
-
-.harness-map-discipline {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--color-discipline-harness);
-}
-
-.harness-map-discipline[data-discipline="prompt"] {
-  background: var(--color-discipline-prompt);
-}
-
-.harness-map-discipline[data-discipline="context"] {
-  background: var(--color-discipline-context);
-}
-
-.harness-map-core {
-  margin: var(--spacing-1) 0 0;
-  font-style: italic;
-}
-
-.harness-map-foot {
-  padding: var(--spacing-1) var(--spacing-pane-padding);
-}
-
-@media (max-width: 640px) {
-  .harness-map-grid {
-    grid-template-columns: 1fr;
-  }
 }
 
 /* ---------- V1.3 story 2: the last call's cache, beside the context bar ---------- */
@@ -5800,9 +5680,10 @@ body > .site-nav {
 .d2-undo {
   position: fixed;
   left: 50%;
-  bottom: var(--spacing-4, 1rem);
+  bottom: var(--spacing-4, 1rem); /* placeUndoBanner (app.js) puts it above the bar */
   transform: translateX(-50%);
-  z-index: 40;
+  z-index: 25; /* under the bar's lists and panels, which open upwards over it */
+  width: max-content;
   max-width: min(40rem, calc(100vw - 2rem));
 }
 
@@ -5824,6 +5705,49 @@ body > .site-nav {
   color: var(--color-on-button);
   border: 1px solid var(--color-button);
   cursor: pointer;
+}
+
+.d2-undo-close {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--spacing-hit-target-min);
+  min-height: var(--spacing-hit-target-min);
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-md);
+  cursor: pointer;
+}
+
+.d2-undo-close:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* U2: one block per compression variant, its title, description, then cost or reason. */
+.brick-variant-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+}
+
+.brick-variant {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spacing-1);
+}
+
+.brick-variant .guard-mode-option {
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-full);
+  padding-inline: var(--spacing-3);
+}
+
+.brick-variant > p {
+  margin: 0;
 }
 
 /* D2: the human validation's third answer is set apart, dashed, and comes last. */
@@ -5887,9 +5811,8 @@ body > .site-nav {
 
 /* ---------- lot C (C2, H-05): the bottom bar never cuts what names things ----------
    Last in the file: wins over the older minimums above. From 1280 px the bar holds on one
-   line: the scenario keeps about its first 15 characters, « Changer de modèle… » and « Évaluer
-   l'agent » stay whole, the model's name keeps 11 characters (the whole names stay in the lists
-   and the tooltips). To make the room, from 1280 to 1440 px (to 1480 px with a chip linked, to
+   line: the scenario keeps about its first 15 characters, the
+   model's button keeps its minimum (the whole names stay in the lists and the tooltips). To make the room, from 1280 to 1440 px (to 1480 px with a chip linked, to
    2280 px in projection mode, its texts being larger) the gauge puts its figures under its bar
    and its legend goes (each segment's tooltip names its discipline). Under 1280 px (and from
    1000 px) the bar takes a second line rather than cut anything. */
@@ -5898,45 +5821,11 @@ body > .site-nav {
     min-width: calc(8em + 1.25em + 2 * var(--spacing-3) + 2px);
   }
 
-  :is(:root, :root.projection) .top-bar:not(:has(.pane-chip.is-linked)) > button.model-picker {
-    /* Its label and its « ▾ », « Changer de modèle… » (« Modell wechseln… » in German). */
-    min-width: calc(11.2em + 1.25em + 2 * var(--spacing-2) + 2px);
-    max-width: 16em;
-  }
-
-  /* « Modell wechseln… » and « Change model… » are shorter than the French label. */
-  :root:lang(de) .top-bar:not(:has(.pane-chip.is-linked)) > button.model-picker,
-  :root:lang(en) .top-bar:not(:has(.pane-chip.is-linked)) > button.model-picker {
-    min-width: calc(9.8em + 1.25em + 2 * var(--spacing-2) + 2px);
-  }
-
-  :is(:root, :root.projection) .top-bar:not(:has(.pane-chip.is-linked)) > .model-indicator {
-    min-width: calc(
-      7 * var(--typography-label-font-size) + 2 * var(--spacing-2) + 2px + 6em +
-        var(--spacing-xs, 4px) + 1px
-    );
-  }
-
-  .top-bar:not(:has(.pane-chip.is-linked)) > .model-indicator > .model-indicator-name {
-    min-width: 6em;
-  }
-
   /* A shorter cache bar from 1000 to 1700 px: the room for the figures of the gauge. */
   @media (max-width: 1700px) {
     .top-bar .cache-gauge-bar {
       width: 40px;
     }
-  }
-}
-
-@media (min-width: 1000px) {
-  /* « Évaluer l'agent » says its words from 1000 px (the ✓ alone told nothing). */
-  .top-bar .agent-eval-icon {
-    display: none;
-  }
-
-  .top-bar .agent-eval-word {
-    display: inline;
   }
 }
 
@@ -6035,7 +5924,7 @@ body > .site-nav {
   }
 
   /* Its texts stay larger than outside projection mode (13 px against 12), but not 15 and 18: at 1280
-     px the names, « Changer de modèle… » and « Évaluer l'agent » only then fit on one line. */
+     px the names and the model button only then fit on one line. */
   :root.projection .top-bar {
     --typography-label-font-size: 13px;
     --typography-number-font-size: 13px;
@@ -6084,15 +5973,9 @@ body > .site-nav {
     row-gap: var(--spacing-1);
   }
 
-  .top-bar > .scenario-picker,
-  .top-bar > .model-picker,
-  .top-bar > .model-indicator {
+  .top-bar > .scenario-picker {
     flex: 0 0 auto;
     max-width: 16rem;
-  }
-
-  .top-bar > .model-picker {
-    max-width: 14em;
   }
 
   /* Its list and its panel open upwards from the bar's top edge, whatever the line of their
@@ -6769,29 +6652,10 @@ body > .site-nav {
   cursor: pointer;
 }
 
-/* ---------- T12: the model menu's button stays readable ----------
-   Last in the file: wins over the older minimums above. From 768 px its label keeps about six
-   characters, « … » and the « ▾ »; from 1280 px it never gives way (the names, the chips and the
-   gauge do). Under 768 px the bar is wider than the window whatever it does: the older minimums
-   stay, not to widen it more. */
-@media (min-width: 768px) {
-  :is(:root, :root.projection) .top-bar > button.model-picker {
-    min-width: calc(6em + 2 * var(--spacing-2) + 2px);
-  }
-}
-
-/* Under 840 px « Réinitialiser » says its symbol (its accessible name unchanged): the room of the
-   button above, so that the bar holds in the window from 768 px. */
+/* Under 840 px « Réinitialiser » says its symbol (its accessible name unchanged), so that the bar holds in the window from 768 px. */
 @media (width < 840px) {
   .top-bar .reset-word {
     display: none;
-  }
-}
-
-@media (min-width: 1280px) {
-  .top-bar > button.model-picker {
-    flex-shrink: 0;
-    max-width: 16em;
   }
 }
 
@@ -6806,8 +6670,7 @@ body > .site-nav {
   }
 }
 
-/* Projection mode, wider, a chip linked: « Réinitialiser » keeps its symbol, the room of the
-   button above. */
+/* Projection mode, wider, a chip linked: « Réinitialiser » keeps its symbol. */
 @media (min-width: 1880px) and (max-width: 2000px) {
   :root.projection .top-bar:has(.pane-chip.is-linked) .reset-word {
     display: none;
@@ -6856,53 +6719,41 @@ body > .site-nav {
   }
 }
 
-/* The room the button no longer gives, with a chip linked, comes from the gauge's bar and legend
-   (where the legend shows), not from the model's name. */
+/* With a chip linked, the room comes from the gauge's bar and legend (where the legend shows),
+   not from the model's name. */
 @media (min-width: 1480.02px) and (max-width: 1700px) {
   :root:not(.projection) .top-bar:has(.pane-chip.is-linked) .gauge-stack {
     width: 250px;
   }
 }
 
-/* From 1280 px the model keeps about six characters of its name too, and the scenario a few
-   letters: the figures of the gauge (whole in their tooltip) give last. */
+/* From 1280 px the scenario keeps a few letters: the figures of the gauge (whole in their tooltip) give last. */
 @media (min-width: 1280px) {
-  .top-bar:has(.pane-chip.is-linked) > .model-indicator {
-    min-width: 8.5rem;
-  }
-
   .top-bar:has(.pane-chip.is-linked) > select.scenario-picker {
     min-width: 6rem;
-  }
-
-  .top-bar:has(.pane-chip.is-linked) > .model-indicator > .model-indicator-name {
-    min-width: 4.2em;
   }
 }
 
 /* ---------- C2: the bar from 840 to 999 px (1280 and 1366 px zoomed to 150 %) ----------
-   Last in the file: wins over the older minimums above. The scenario and the model's indicator
-   keep 120 px: the gauge narrows to 118 px with its figures under its bar (without « tokens »,
-   still read and in their tooltip), the cache gauge goes, « Modell wechseln… » takes 104 px,
-   « Réinitialiser » says its symbol, the network chip its globe (never its colour alone: the
-   dashed edge and the globe stay, the words are in the accessible name and the tooltip). */
+   Last in the file: wins over the older minimums above. The scenario keeps 120 px and the
+   model's button 228 px (« Réseau » in words, U4): the gauge narrows to 118 px with its figures
+   under its bar (without « tokens », still read and in their tooltip), the cache gauge goes,
+   « Réinitialiser » says its symbol. */
 @media (width >= 840px) and (width < 1000px) {
   :is(:root, :root.projection) .top-bar {
     --typography-label-font-size: 12px;
     --typography-number-font-size: 12px;
   }
 
-  :is(:root, :root.projection) .top-bar > select.scenario-picker,
-  :is(:root, :root.projection) .top-bar > .model-indicator {
+  :is(:root, :root.projection) .top-bar > select.scenario-picker {
     flex: 1 1 0;
     min-width: 120px;
     max-width: 16rem;
   }
 
   :is(:root, :root.projection) .top-bar > button.model-picker {
-    flex: 0 0 104px;
-    min-width: 104px;
-    max-width: 104px;
+    flex: 1 1 0;
+    min-width: 228px;
   }
 
   :is(:root, :root.projection) .top-bar > #gauge {
@@ -6948,21 +6799,138 @@ body > .site-nav {
   .top-bar .reset-word {
     display: none;
   }
+}
 
-  .top-bar > .model-indicator > .hosting-tag-network {
-    flex: 0 0 auto;
-    padding: var(--spacing-1);
-    font-size: 0;
+/* ---------- U15: the projection's strip under 768 px ----------
+   One button by line, its title cut (whole in its tooltip): side by side in the narrow column,
+   the titles pushed the page sideways. */
+@media (width < 768px) {
+  .stage-strip {
+    flex-wrap: wrap;
+    gap: var(--spacing-1);
   }
 
-  .top-bar > .model-indicator > .hosting-tag-network::before {
-    display: block;
-    width: 14px;
-    height: 14px;
-    margin: 0;
+  .stage-strip-item {
+    flex: 1 1 100%;
   }
 
-  .top-bar > .model-indicator > .model-indicator-name {
+  .stage-strip-title {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .stage-strip-sub {
+    display: none;
+  }
+}
+
+/* ---------- U15: the bar under 768 px (a phone) ----------
+   It wraps instead of leaving the window: the gauge on its own line, the scenario and its
+   neighbours, then the panes, the model and « Réinitialiser ». The notes (why a control is
+   greyed, the status message) are lines of the bar, one under the other, not over its edge where
+   they covered each other. Only what takes no focus is moved (`order`). */
+@media (width < 768px) {
+  :is(:root, :root.projection) .top-bar {
+    flex-wrap: wrap;
+    flex-basis: auto;
+    height: auto;
+    min-height: var(--spacing-top-bar-height);
+    margin-top: 0;
+    padding: var(--spacing-1) var(--spacing-2);
+    gap: var(--spacing-1);
+  }
+
+  :is(:root, :root.projection) .top-bar > #gauge {
+    order: -1;
+    flex: 1 1 calc(100% - 40px - var(--spacing-1)); /* the cache gauge beside it */
+    gap: var(--spacing-2);
+    min-width: 0;
+  }
+
+  .top-bar > .cache-gauge {
+    order: -1;
+  }
+
+  :is(:root, :root.projection) .top-bar .gauge-stack {
     flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+  }
+
+  .top-bar .gauge-bar {
+    min-width: 0;
+  }
+
+  /* Two lines at most, as from 840 to 999 px. */
+  .top-bar .gauge-figures {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    flex: 0 1 auto;
+    max-width: 60%;
+    white-space: normal;
+    line-height: 1.2;
+  }
+
+  :is(:root, :root.projection) .top-bar > select.scenario-picker {
+    flex: 1 1 10rem;
+    min-width: 0;
+    max-width: none;
+  }
+
+  /* A basis that keeps ten letters of its name: it goes to the next line rather than shrink. */
+  :is(:root, :root.projection) .top-bar > button.model-picker {
+    flex: 1 1 12rem;
+    max-width: none;
+  }
+
+  .top-bar > .d1-reason:is(#model-picker-d1-why, .c2-nav-reason),
+  .top-bar > .top-status:not(:empty) {
+    position: static;
+    order: -2;
+    flex: 1 1 100%;
+    max-width: 100%;
+    border-radius: var(--rounded-md);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  /* In focus mode, the only one where a phone reads a pane, the panes keep the height they had
+     over a bar of one line: the page scrolls down to the bar instead. */
+  body.focus-mode > .layout {
+    flex-shrink: 0;
+    min-height: calc(100vh - 14rem);
+  }
+
+  /* « Vue humain » alone grows with its content: the conversation keeps its 139 px (`.chat`) and
+     the message field stays whole, whatever the lines of the headers around them. */
+  body.focus-mode:has(.pane[data-pane="human"].is-focused) :is(.layout, .right, .top-row),
+  body.focus-mode .pane[data-pane="human"].is-focused {
+    flex: 1 0 auto !important; /* over the focused pane's own */
+    min-height: auto;
+  }
+
+  /* Upwards from the bar's top edge, whatever the line of their button, clear of the shared bar
+     on its three or four lines. */
+  .top-bar .pane-menu,
+  .top-bar .window-picker {
+    position: static;
+  }
+
+  .top-bar .pane-menu-list,
+  .top-bar .window-panel {
+    max-height: max(12rem, calc(100vh - 23rem));
+  }
+
+  .top-bar .pane-menu-list {
+    right: var(--spacing-2);
+    bottom: calc(100% + var(--spacing-1));
+  }
+
+  .top-bar .window-panel {
+    left: 0;
+    bottom: calc(100% + var(--spacing-2));
   }
 }

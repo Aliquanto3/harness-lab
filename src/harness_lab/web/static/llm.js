@@ -8,8 +8,9 @@
 // `content/llm_lab.yaml`, read in the session's language by `GET /api/llm_lab`.
 
 import { createStepper, explain, light, svgEl } from "./diagram.js";
-import { locale, numberFormat, rangeText, ready as textsReady, section, t } from "./i18n.js";
+import { locale, numberFormat, ready as textsReady, section, t } from "./i18n.js";
 import { feedBar } from "./bar.js";
+import { footprintNotes, footprintRows, footprintTable, measured } from "./footprint-table.js"; // U5, U9, U10
 import { announceFloating, closeWhenOtherOpens } from "./floating.js"; // D3 (K-08)
 import { markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
 import { createStructured } from "./llm-structured.js"; // G5
@@ -18,12 +19,9 @@ import { prependIcon as prependPicto, iconEl as pictoEl } from "./icons.js"; // 
 
 const $ = (id) => document.getElementById(id);
 const quote = (value) => t("common.format.quote", { text: value });
-// FinOps (CAP-6): same formatting as `app.js` and `bar.js`'s own `usd` (not shared: each
-// page's script stays standalone); the figures themselves come from the session.
-const usd = (n) => t("common.format.usd", { amount: numberFormat({ maximumSignificantDigits: 4 }).format(n) });
 
 // G5: the structured-output demonstration (`llm-structured.js`), built in `main`.
-let structured = { render() {} };
+let structured = { render() {}, event() {}, settle() {} };
 
 const store = {
   content: null,
@@ -37,7 +35,7 @@ const store = {
   serverInstance: null,
   lastSeq: 0,
   // compare: `llm{n}.b`, story 5; step: `llm{n}.step`, lot 6 (the OUTPUT's draw)
-  pending: { tokenize: null, generate: null, compare: null, step: null, twice: null },
+  pending: { tokenize: null, generate: null, compare: null, step: null, twice: null, structured: null },
   // S8, part C: the comparison this page asked (`id` "llm{n}", its two lanes), the envelopes
   // held while the POST has not said its id (`asking`), and what its two calls cost.
   twice: { id: null, asking: false, held: [], lanes: null, cost: { model: null, text: null } },
@@ -85,6 +83,7 @@ const store = {
     forText: null,
     prompt: null,
     drawn: null,
+    measure: null, // U9: the last draw's `llm_generation_ended`
     history: [],
     status: "",
     error: false,
@@ -895,12 +894,10 @@ function renderSampling() {
   const sampling = store.sampling;
   if (!sampling) return;
   if (!store.values) {
-    // S6: nothing chosen yet, the workshop starts cool (settings A of stage 4 are these).
-    const saved = { temperature: A_TEMPERATURE, ...loadSampling() };
+    const start = startValues("a");
+    const saved = loadSampling();
     store.values = {};
-    for (const name of SAMPLING_ORDER) {
-      store.values[name] = clampSetting(name, saved[name] ?? sampling.defaults[name]);
-    }
+    for (const name of SAMPLING_ORDER) store.values[name] = clampSetting(name, saved?.[name] ?? start[name]);
   }
   box.replaceChildren();
   $("compare-a-settings").replaceChildren();
@@ -908,7 +905,9 @@ function renderSampling() {
     box.append(samplingRow(name, store.values, "sampling", () => settingMoved(name), true));
     $("compare-a-settings").append(samplingRow(name, store.values, "lane-a", () => settingMoved(name), false));
   }
-  $("sampling-defaults").textContent = sampling.defaults_text || "";
+  const [a, b] = LANES.map((lane) => decimals().format(startValues(lane).temperature));
+  // U9: what « Réinitialiser les réglages » gives back.
+  $("sampling-defaults").textContent = text("sampling.start_text", { a, b });
   renderCompareSettings();
   renderView();
 }
@@ -927,12 +926,24 @@ function settingMoved(name) {
   renderSameSettings();
 }
 
-function resetSampling() {
+// The settings a lane starts with, and « Réinitialiser les réglages » gives back: the harness's,
+// the temperature apart (S6: the workshop starts cool, settings A are the OUTPUT's).
+const startValues = (lane) => ({ ...store.sampling.defaults, temperature: START_TEMPERATURE[lane] });
+
+// The settings of both lanes changed at once: kept, shown again, the bars asked again.
+function showSettings(a, b) {
   clearDrawn(); // correction F: every setting moved, the token drawn goes (a draw in flight too)
-  store.values = { ...store.sampling.defaults };
+  store.values = a;
+  store.valuesB = b;
   saveSampling();
+  saveSamplingB();
   renderSampling();
   scheduleDistribution();
+}
+
+function resetSampling() {
+  if (!store.sampling) return;
+  showSettings(startValues("a"), startValues("b"));
 }
 
 // What « Envoyer ce prompt » sends: the settings the model takes; the others keep the harness's value.
@@ -1050,8 +1061,9 @@ async function fetchDistribution() {
     renderDistributionIdle();
     return;
   }
-  if (store.dist.lost) {
-    // A generation of stage 4 replaced the session's memory: the witness reads again.
+  if (store.dist.lost || store.pending.compare !== null) {
+    // A generation of stage 4 replaced the session's memory (U9: or is about to, its first event
+    // not here yet): the witness reads again.
     store.dist.wanted = Boolean(witnessBusy()) || anyPending();
     if (store.dist.wanted) return;
     const reason = stepReason(); // nothing can be read again (the limit of added tokens)
@@ -1236,6 +1248,7 @@ function clearDrawn() {
   store.step.ticket += 1; // correction F: a draw in the example in flight is stale
   if (!store.step.drawn) return;
   store.step.drawn = null;
+  store.step.measure = null; // U9: the table was this token's
   unmarkStepToken();
   renderStep();
 }
@@ -1250,7 +1263,50 @@ function unmarkStepToken() {
   }
 }
 
+// U9: beside « Tirer », the text it extends: the INPUT's (the example's in the example), then
+// the tokens added and the one drawn, the last one framed and said « dernier ». Blanks are
+// drawn (␣, ↵) and a long text scrolls inside its box, which follows its end.
+function renderSoFar() {
+  const step = store.step;
+  const example = exampleMode();
+  const prompt = $("llm-prompt").value;
+  const start = example
+    ? exampleTokens()
+        .map((token) => token.text)
+        .join("")
+    : prompt;
+  const tokens = example ? [] : [...step.added];
+  const drawnHere = step.drawn && (example ? step.drawn.example : !step.drawn.example && step.prompt === prompt);
+  if (drawnHere) tokens.push(step.drawn);
+  const box = $("llm-step-sofar");
+  box.hidden = !start;
+  const key = JSON.stringify([start, tokens.map((token) => token.text)]);
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  const shown = (value) => value.replace(/[ \n\r\t]/g, (c) => BLANKS[c] + (c === "\n" ? "\n" : "\u200b"));
+  const nodes = [el("span", "llm-sofar-start", shown(start))];
+  tokens.forEach((token, index) => {
+    const last = index === tokens.length - 1;
+    nodes.push(el("span", last ? "llm-sofar-token is-last" : "llm-sofar-token", shown(token.text)));
+    if (last) nodes.push(el("span", "llm-sofar-mark", text("stages.output.sofar_last_text")));
+  });
+  const body = $("llm-step-text");
+  body.replaceChildren(...nodes);
+  body.scrollTop = body.scrollHeight;
+}
+
+// U9: the drawn token's cost and footprint; none in the example, which calls no model.
+function renderStepFootprint() {
+  const node = $("step-footprint");
+  const measure = exampleMode() ? null : store.step.measure;
+  if (node.shownMeasure === measure) return;
+  node.shownMeasure = measure;
+  footprintBlock(node, [{}], measure ? [measure] : []);
+}
+
 function renderStep() {
+  renderSoFar();
+  renderStepFootprint();
   renderTransfoNote(); // S11: the TRANSFORMATION's button waits for the same requests
   const step = store.step;
   const example = exampleMode();
@@ -1311,6 +1367,7 @@ async function drawExample() {
   store.step.ticket += 1;
   const ticket = store.step.ticket;
   store.step.drawing = true;
+  store.step.measure = null;
   setStepStatus("");
   const answer = await post("/api/llm_lab/example_draw", { sampling: outputSampling() });
   store.step.drawing = false;
@@ -1351,6 +1408,7 @@ async function drawStep() {
   // only; the session reads them and draws nothing. « Tirer » draws.
   const candidatesOnly = store.auto === "step";
   store.pending.step = "…";
+  store.step.measure = null;
   setStepStatus(text(candidatesOnly ? "stages.output.reading_text" : "stages.output.running_text"));
   renderBusy();
   const answer = await post("/api/intentions/llm_step", {
@@ -1408,6 +1466,7 @@ function undoStep() {
   if (!store.step.added.length) return;
   store.step.added.pop();
   store.step.drawn = null;
+  store.step.measure = null;
   store.step.history = [];
   store.step.status = "";
   inputChanged();
@@ -1415,9 +1474,11 @@ function undoStep() {
 
 // A text changed in the INPUT: what was added and drawn belonged to the old one.
 function clearSteps() {
-  if (!store.step.added.length && !store.step.drawn && !store.step.history.length) return;
+  const { added, drawn, history, measure } = store.step;
+  if (!added.length && !drawn && !history.length && !measure) return;
   store.step.added = [];
   store.step.drawn = null;
+  store.step.measure = null;
   store.step.history = [];
   store.step.status = "";
   store.step.forText = null;
@@ -1461,6 +1522,9 @@ function stepEvent(kind, p) {
     }
     store.answered.add(p.request_id);
     store.pending.step = null;
+    // U9: a token drawn (or the end token) has its table, a stopped or failed draw none.
+    const drawnForText = !p.candidates_only && store.step.prompt === $("llm-prompt").value;
+    store.step.measure = drawnForText && MEASURED_STATUSES.includes(p.status) ? p : null;
     if (p.status === "error") setStepStatus([text("generation.status.error"), p.message_text].filter(Boolean).join(" "), true);
     else if (p.status === "cancelled" && !store.step.drawn) setStepStatus(text("generation.status.cancelled"));
     else if (p.candidates_only) setStepStatus(""); // nothing drawn: no « token de fin » either
@@ -1484,10 +1548,10 @@ function keptForStep() {
 // span per token, its candidates in the popover. The page follows the run whose id its own
 // POST answered: another tab's events, and late ones, never fill a column.
 
-const A_TEMPERATURE = 0.2; // settings A, and the OUTPUT's, when nothing was chosen yet
-const B_TEMPERATURE = 1.5;
+const START_TEMPERATURE = { a: 0.2, b: 1.5 }; // `startValues`
 const SAMPLING_B_KEY = "harness_lab.llm.sampling_b_witness";
 const LANES = ["a", "b"];
+const MEASURED_STATUSES = ["completed", "limit"]; // U9: the generations the table speaks of
 
 function saveSamplingB() {
   try {
@@ -1507,7 +1571,7 @@ function renderCompareSettings() {
     } catch {
       saved = null;
     }
-    const first = { ...sampling.defaults, temperature: B_TEMPERATURE };
+    const first = startValues("b");
     store.valuesB = {};
     for (const name of SAMPLING_ORDER) {
       store.valuesB[name] = clampSetting(name, saved?.[name] ?? first[name]);
@@ -1584,6 +1648,34 @@ function renderCompare(force = false) {
     else drawLane(id, own ? run.lanes[id] : null);
   }
   renderVerdict(own ? run.verdict : "");
+  renderCompareFootprint();
+}
+
+// U9: U5's « coût et empreinte » table of what was generated, one column per measure (a
+// `llm_generation_ended`; the caller leaves out the ones it does not show), what it covers and,
+// for a footprint not measured, why. Nothing without a measure. `extra` (U10): the screen's own
+// rows, above.
+function footprintBlock(node, columns, measures, extra = []) {
+  node.hidden = !measures.length;
+  node.replaceChildren();
+  if (!measures.length) return;
+  const why = measures.filter((m) => !measured(m)).map((m) => m.impact_note_text).filter(Boolean);
+  node.append(
+    footprintTable({ columns, rows: [...extra, ...footprintRows(measures)] }),
+    ...[...footprintNotes(measures), ...new Set(why)].map((line) => el("p", "llm-note", line))
+  );
+}
+
+// The comparison's table, once both lanes are over and while their texts are the ones shown.
+function renderCompareFootprint() {
+  const run = store.compare;
+  const done = store.compareShown === `run ${run.id}` && LANES.every((id) => run.lanes?.[id].ended);
+  const lanes = done ? LANES.filter((id) => run.lanes[id].measure) : [];
+  footprintBlock(
+    $("compare-footprint"),
+    lanes.map((id) => ({ label: text(`compare.lane_${id}_text`) })),
+    lanes.map((id) => run.lanes[id].measure)
+  );
 }
 
 function renderVerdict(verdict) {
@@ -1600,7 +1692,7 @@ function exampleLane(id) {
     status: laneEndText(lane.status),
     error: false,
     ended: true,
-    impact: null,
+    measure: null,
     tokens: lane.tokens.map((token, index) => ({ ...token, index })),
   };
 }
@@ -1617,7 +1709,6 @@ function laneNodes(id) {
     sampling: box.querySelector(".compare-lane-sampling"),
     text: box.querySelector(".compare-lane-text"),
     status: box.querySelector(".compare-lane-status"),
-    impact: box.querySelector(".compare-lane-impact"),
   };
 }
 
@@ -1633,10 +1724,6 @@ function drawLaneState(id, lane) {
   nodes.status.classList.toggle("is-error", Boolean(lane?.error));
   nodes.status.textContent = lane ? lane.status : "";
   if (!lane || (lane.ended && !lane.tokens.length)) nodes.text.textContent = text("compare.empty_text");
-  const { line, note } = lane?.impact ? impactLine(lane.impact) : { line: "", note: "" };
-  nodes.impact.hidden = !line;
-  nodes.impact.textContent = line;
-  nodes.impact.title = note;
 }
 
 // One token of a lane's text: what was decoded (a dot for a part of a character, its bytes
@@ -1680,7 +1767,7 @@ function laneEvent(envelope) {
       status: [laneEndText(p.status), p.message_text].filter(Boolean).join(" "),
       error: p.status === "error",
       ended: true,
-      impact: run.twice ? p : null, // K4: each column's footprint, as before
+      measure: MEASURED_STATUSES.includes(p.status) ? p : null, // U9
     });
     if (id === "b") {
       run.verdict = p.twice_zero_text || "";
@@ -1694,6 +1781,7 @@ function laneEvent(envelope) {
     if (envelope.kind === "llm_generation_started") drawLane(id, lane);
     else drawLaneState(id, lane);
     renderVerdict(run.verdict);
+    renderCompareFootprint();
   }
   if (id === "b" && envelope.kind === "llm_generation_ended") {
     renderBusy();
@@ -1719,6 +1807,11 @@ async function compareRun({ twice = false } = {}) {
   }
   status.classList.remove("is-error");
   status.textContent = text(twice ? "compare.twice_zero_running_text" : "compare.running_text");
+  // U9: the sliders first, then what they show is sent: both at 0, B with A's other settings
+  // (the session's own rule for `twice_zero`).
+  const before = [store.values, store.valuesB];
+  if (twice) showSettings({ ...store.values, temperature: 0 }, { ...store.values, temperature: 0 });
+  footprintBlock($("compare-footprint"), [], []);
   Object.assign(store.compare, { asking: true, held: [] });
   store.pending.compare = "…";
   renderBusy();
@@ -1735,15 +1828,18 @@ async function compareRun({ twice = false } = {}) {
     status.classList.add("is-error");
     status.textContent = refusalText(answer);
     store.pending.compare = null;
+    if (twice) showSettings(...before); // U9: nothing was generated at 0, the settings come back
+    else if (store.dist.wanted) scheduleDistribution(0); // a setting moved meanwhile
+    store.dist.wanted = false;
+    renderCompareFootprint(); // the last run's texts are still shown, their table too
     renderBusy();
     refreshWitness(); // refused because it left: no event says so
     return;
   }
-  const lane = (waiting) => ({ sampling: null, status: waiting, error: false, ended: false, impact: null, tokens: [] });
+  const lane = (waiting) => ({ sampling: null, status: waiting, error: false, ended: false, measure: null, tokens: [] });
   Object.assign(store.compare, {
     id: answer.body.request_id,
     prompt,
-    twice,
     verdict: "",
     lanes: { a: lane(text("generation.running_text")), b: lane(text("compare.waiting_text")) },
   });
@@ -1861,18 +1957,15 @@ function renderGenerationStarted(p) {
   });
   $("reading-sampling").textContent = text("reading.sampling_text", { reglages: samplingFr(p.sampling) });
   $("reading-first-token").textContent = "";
-  $("reading-rate").textContent = "";
+  footprintBlock($("reading-measures"), [], []);
+  store.gen.outputTps = null;
   $("generation-tokens").replaceChildren();
   $("generation-count").textContent = "";
-  $("generation-rate").textContent = "";
   $("generation-empty").hidden = true;
   const unitNote = $("generation-cloud");
   unitNote.hidden = !store.gen.fragments;
   unitNote.textContent = text(p.exact ? "generation.server_text" : "generation.cloud_text");
   $("generation-more").textContent = "";
-  const impact = $("generation-impact");
-  impact.hidden = true;
-  impact.textContent = "";
   const status = $("generate-status");
   status.classList.remove("is-error");
   status.textContent = text("generation.running_text");
@@ -1919,9 +2012,7 @@ function renderCallEnded(p) {
   stopStopwatch();
   store.gen.first = true;
   $("reading-first-token").textContent = text("reading.first_token_text", { duree: duration(p.prompt_ms) });
-  if (p.output_tps !== null && p.output_tps !== undefined) {
-    $("generation-rate").textContent = text("generation.rate_text", { debit: decimals().format(p.output_tps) });
-  }
+  store.gen.outputTps = p.output_tps ?? null;
 }
 
 function renderGenerationEnded(p) {
@@ -1933,54 +2024,22 @@ function renderGenerationEnded(p) {
   const answered = Boolean(run.answer.trim());
   status.textContent = [text(`generation.status.${p.status}`), p.message_text, answered && why].filter(Boolean).join(" ");
   $("reading-thinking-title").textContent = text("reasoning.thought_title_text", { compte: channelCount(run, "reasoning_tokens") });
-  $("reading-rate").textContent = p.figures_text?.read_tps
-    ? text("reading.read_rate_text", { debit: p.figures_text.read_tps })
-    : store.gen.cloud
-      ? ""
-      : text("reading.read_rate_unknown_text");
   if (!$("generation-tokens").children.length) $("generation-empty").hidden = false;
   if (!answered) $("reading-answer").textContent = why || text("reading.no_answer_text");
-  renderImpact(p);
+  renderReadingMeasures(p);
 }
 
-// Story 16.2 (retours du 27/10, CAP-6): next to the debit, a cloud call's cost and footprint
-// (GreenOps/FinOps, already computed by `model_call_ended`, carried as is on this event); a
-// local call's energy and g CO₂e (CodeCarbon, Anaël's decision of 27/10). Nothing shown
-// without a footprint nor a cost.
-// Story 17.2 (recette v1.7.0): a cloud call with no declared price (Gemma's free offer) is
-// `unpriced`, the bar's own rule (`unpriced_calls`), never recomputed here: « 0 $, offre
-// gratuite » instead of silence. A local call is never `unpriced` (it keeps its footprint).
-function renderImpact(p) {
-  const node = $("generation-impact");
-  const { line, note } = impactLine(p);
-  node.hidden = !line;
-  node.textContent = line;
-  node.title = note;
-}
-
-function impactLine(p) {
-  const parts = [];
-  if (p.cost_in_usd != null && p.cost_out_usd != null) {
-    const guess = p.cost_source === "estimate" ? "≈ " : "";
-    parts.push(
-      t("main.cost.text", {
-        label: t("main.cost.call_label"),
-        input: `${guess}${usd(p.cost_in_usd)}`,
-        output: `${guess}${usd(p.cost_out_usd)}`,
-      })
-    );
-  } else if (p.price_unknown) {
-    // C3 (T5) : un modèle de la liste d'un fournisseur au prix inconnu n'est pas gratuit.
-    parts.push(t("main.cost.unknown_text"));
-  } else if (p.unpriced) {
-    parts.push(t("main.cost.free_text"));
-  }
-  if (p.energy_wh_min != null) {
-    const energy = rangeText(p.energy_wh_min, p.energy_wh_max, "Wh");
-    const gco2e = p.gco2e_min != null ? ` · ${rangeText(p.gco2e_min, p.gco2e_max, "g CO₂e")}` : "";
-    parts.push(`${t("main.footprint.call_label")}${energy}${gco2e}`);
-  }
-  return { line: parts.join(" · "), note: p.impact_note_text || "" };
+// U10: the rates, then the call's cost and footprint (Story 16.2, CAP-6: read back from
+// `model_call_ended`), one column. A stopped or failed call keeps the figures known of it (its
+// cost above all), under a heading that says so.
+function renderReadingMeasures(p) {
+  const rate = (figure) => (figure === null || figure === undefined ? null : text("reading.rate_value_text", { debit: figure }));
+  const output = store.gen.outputTps;
+  const cut = cutShort(p);
+  footprintBlock($("reading-measures"), [cut ? { label: text(`reading.${cut}_column_text`) } : {}], callKnown(p) ? [p] : [], [
+    { kind: "read_rate", icon: "book", label: text("reading.read_rate_label_text"), values: [rate(p.figures_text?.read_tps)] },
+    { kind: "output_rate", icon: "pencil", label: text("reading.output_rate_label_text"), values: [rate(output === null ? null : decimals().format(output))] },
+  ]);
 }
 
 async function generate() {
@@ -2034,9 +2093,8 @@ function appendLoadStep(p) {
   item.dataset.ms = String(p.duration_ms);
   item.append(el("span", "load-step-name", STEP_NAMES[p.step] || p.step));
   item.append(el("span", "", p.label_text));
-  item.append(
-    el("span", "load-step-time", t("llm.step_time", { duration: duration(p.duration_ms), elapsed: duration(p.elapsed_ms) }))
-  );
+  const time = t("llm.step_time", { duration: duration(p.duration_ms), elapsed: duration(p.elapsed_ms) });
+  item.append(pictoEl("span", "load-step-time load-duration", "clock", time));
   $("loading-steps").append(item);
   $("loading-detail").hidden = false; // open or folded: as the person left it
 }
@@ -2049,14 +2107,14 @@ const LOAD_BLOCKS = ["read", "place", "context", "ready"];
 function renderLoadBlocks(p) {
   const shown = Boolean(p) && p.status === "ok" && p.model.kind === "file";
   const list = $("loading-blocks");
-  const together = $("loading-together");
+  const note = $("loading-together");
   list.hidden = !shown;
-  together.hidden = !shown;
+  note.hidden = !shown;
   list.replaceChildren();
-  together.textContent = "";
   if (!shown) return;
   const engine = $("loading-steps").querySelector('[data-step="engine"]');
-  for (const id of LOAD_BLOCKS) {
+  note.hidden = !engine;
+  const block = (id, time) => {
     const item = el("li", "load-block");
     item.dataset.block = id;
     if (id !== "read") {
@@ -2064,19 +2122,26 @@ function renderLoadBlocks(p) {
       arrow.setAttribute("aria-hidden", "true");
       item.append(arrow);
     }
-    item.append(el("span", "load-block-name", text(`loading.blocks.${id}.name_text`)));
-    item.append(el("span", "load-block-sub", text(`loading.blocks.${id}.sub_text`)));
-    const time =
-      id === "ready"
-        ? text("loading.total_time_text", { duree: duration(p.duration_ms) })
-        : text(engine ? "loading.shared_time_text" : "loading.unmeasured_text");
-    item.append(el("span", "load-block-time", time));
-    list.append(item);
+    const title = el("span", "load-block-title");
+    title.append(el("span", "load-block-name", text(`loading.blocks.${id}.name_text`)));
+    title.append(el("span", "load-block-sub", text(`loading.blocks.${id}.sub_text`)));
+    item.append(title);
+    if (time) item.append(pictoEl("span", "load-block-time load-duration", "clock", time));
+    return item;
+  };
+  const together = LOAD_BLOCKS.slice(0, -1);
+  if (engine) {
+    // U10: the brace says the one measure once, before the three steps it covers.
+    const group = el("li", "load-group");
+    const inner = el("ol", "load-group-blocks");
+    inner.append(...together.map((id) => block(id)));
+    const duree = duration(Number(engine.dataset.ms));
+    group.append(pictoEl("p", "load-brace load-duration", "clock", text("loading.together_text", { duree })), inner);
+    list.append(group);
+  } else {
+    list.append(...together.map((id) => block(id, text("loading.unmeasured_text"))));
   }
-  together.textContent = engine
-    ? text("loading.together_text", { duree: duration(Number(engine.dataset.ms)) })
-    : "";
-  together.hidden = !engine;
+  list.append(block("ready", text("loading.total_time_text", { duree: duration(p.duration_ms) })));
 }
 
 // The measured steps: folded under the blocks, open when there are none.
@@ -2160,6 +2225,13 @@ function reflectionSays({ started, ended, thinking, answer }) {
   return ended.status === "completed" && thought ? text("reasoning.thought_only_text") : "";
 }
 
+// Parts B and C (U10): what stopped a call before its end, `null` for one that reached it.
+const cutShort = (p) => ({ cancelled: "stopped", error: "failed" })[p.status] ?? null;
+
+// Something was measured of the call: it reached its end, or gave an output, or was billed
+// (`hosting` is on every call that counts in « Dépense »). Not one refused before any answer.
+const callKnown = (p) => !cutShort(p) || Boolean(p.hosting || p.reasoning_tokens || p.answer_tokens);
+
 // A channel's tokens (fragments for a stream), as the session counted them.
 function channelCount({ started, ended }, name) {
   if (!ended[name]) return text("reasoning.none_text");
@@ -2212,15 +2284,16 @@ function resetTwice() {
   store.twice.lanes = { a: lane(), b: lane() };
   $("twice-differs").hidden = true;
   for (const id of LANES) {
-    for (const name of ["sampling", "thought", "answer", "state", "figures", "note", "impact", "cut"]) {
+    for (const name of ["sampling", "thought", "answer", "state", "note", "cut"]) {
       const node = twiceNode(id, name);
       node.textContent = "";
-      if (name === "impact" || name === "cut") node.hidden = true;
+      if (name === "cut") node.hidden = true;
     }
     twiceNode(id, "state").classList.remove("is-error");
     twiceNode(id, "thinking").hidden = true;
   }
   twiceNode("b", "state").textContent = text("reasoning.waiting_text");
+  renderTwiceFootprint();
 }
 
 // What is said of a side's reflection: none asked, none received, or one that came anyway.
@@ -2230,17 +2303,33 @@ function twiceNote(id) {
   return lane.ended && lane.started && !lane.thinking.trim() ? text("reasoning.none_received_text") : "";
 }
 
-// A side's tokens and duration, as the session counted them; never made up.
-function twiceFigures(lane) {
-  const p = lane.ended;
-  // Nothing received from a failed call: nothing was measured to say.
-  if (!lane.started || (p.status === "error" && !p.reasoning_tokens && !p.answer_tokens))
-    return text("reasoning.unmeasured_text");
-  return text("reasoning.figures_text", {
-    reflexion: channelCount(lane, "reasoning_tokens"),
-    reponse: channelCount(lane, "answer_tokens"),
-    duree: duration(p.duration_ms),
+// U10: the common table under the two columns, « sans » then « avec » as above, once both answers
+// are over, however they ended. A side cut short says so in its heading and keeps the figures
+// known of it; the rest is « non mesuré ».
+function renderTwiceFootprint() {
+  const sides = LANES.map((id) => store.twice.lanes[id]);
+  const lanes = sides.every((lane) => lane.ended) ? sides : [];
+  const heading = (lane, name) => {
+    const cut = cutShort(lane.ended);
+    const why = cut === "stopped" && !lane.started ? "not_run" : cut;
+    return { label: why ? text(`reasoning.${why}_column_text`, { colonne: text(name) }) : text(name) };
+  };
+  const names = ["reasoning.without_text", "reasoning.with_text"];
+  const tokens = (kind, icon, label) => ({
+    kind,
+    icon,
+    label: text(label),
+    values: lanes.map((lane) => (callKnown(lane.ended) ? channelCount(lane, kind) : null)),
   });
+  footprintBlock(
+    $("twice-footprint"),
+    lanes.map((lane, at) => heading(lane, names[at])),
+    lanes.map((lane) => (callKnown(lane.ended) ? lane.ended : {})),
+    [
+      tokens("reasoning_tokens", "brain", "reasoning.thinking_tokens_text"),
+      tokens("answer_tokens", "chat", "reasoning.answer_tokens_text"),
+    ]
+  );
 }
 
 function twiceEnded(id, p) {
@@ -2255,12 +2344,6 @@ function twiceEnded(id, p) {
     ? text("reasoning.not_run_text")
     : [text(`generation.status.${p.status}`), p.message_text, answered && why].filter(Boolean).join(" ");
   if (!answered && !notRun) twiceNode(id, "answer").textContent = why || text("reasoning.no_answer_text");
-  twiceNode(id, "figures").textContent = notRun ? "" : twiceFigures(lane);
-  const { line, note } = impactLine(p);
-  const impact = twiceNode(id, "impact");
-  impact.hidden = !line;
-  impact.textContent = line;
-  impact.title = note;
   if (id === "a") {
     if (p.status === "cancelled") return; // the second one's end says it
     $("twice-status").textContent = text(p.status === "error" ? "reasoning.first_failed_text" : "reasoning.first_done_text");
@@ -2271,6 +2354,7 @@ function twiceEnded(id, p) {
   const empty = LANES.some((x) => !store.twice.lanes[x].answer.trim());
   const said = statuses.includes("cancelled") ? "stopped" : statuses.includes("error") ? "failed" : empty ? "empty" : "done";
   $("twice-status").textContent = text(`reasoning.${said}_text`);
+  renderTwiceFootprint();
   store.pending.twice = null;
   renderBusy();
 }
@@ -2326,6 +2410,7 @@ async function compareReasoning() {
   const prompt = $("reading-prompt").value;
   const sampling = samplingToSend();
   status.textContent = text("reasoning.running_text");
+  footprintBlock($("twice-footprint"), [], []); // asked again: the former figures go at once
   Object.assign(store.twice, { id: null, asking: true, held: [] });
   store.pending.twice = "…";
   renderBusy();
@@ -2341,6 +2426,7 @@ async function compareReasoning() {
   if (!answer.ok) {
     status.classList.add("is-error");
     status.textContent = refusalText(answer);
+    if (store.twice.lanes) renderTwiceFootprint(); // the former answers stay shown: so do their figures
     store.pending.twice = null;
     renderBusy();
     return;
@@ -2515,6 +2601,7 @@ function applyEnvelope(envelope) {
     // S7: at rest, no generation is running: the button never stays blocked.
     if (p.state === "idle" && store.pending.generate !== "…") store.pending.generate = null;
     if (p.state === "idle" && store.pending.twice !== "…") store.pending.twice = null; // S8
+    if (p.state === "idle") structured.settle(); // U11
     renderModel();
     renderBusy();
     refreshWitness(); // S5: a download's progress; a release of the witness emits nothing
@@ -2547,6 +2634,8 @@ function applyEnvelope(envelope) {
   // S5: a generation, of stage 4 or of part B, replaces the session's memory of the
   // candidates: the OUTPUT reads them again when a setting moves, and says so.
   if (envelope.kind === "llm_generation_started") store.dist.lost = true;
+  // U11: « Imposer le format », `llm{n}.free` then `llm{n}.bound`, in part D only.
+  if (/\.(free|bound)$/.test(p.request_id || envelope.step_id || "")) return structured.event(envelope);
   if (compareLane(p.request_id || envelope.step_id)) {
     compareEvent(envelope);
     twiceEvent(envelope); // S8: each part follows its own run's id only
@@ -2879,7 +2968,7 @@ async function main() {
   buildSteppers();
   await startTransfo(); // S9: drawn before the page says it is ready
   bindTabs();
-  structured = createStructured({ store, text, post, busyReason, anyPending, renderBusy }); // G5
+  structured = createStructured({ store, text, post, refusalText, busyReason, anyPending, renderBusy, stop: stopGeneration, footprint: footprintBlock }); // G5, U9
   structured.render();
   $("tokenize-button").addEventListener("click", tokenize);
   $("llm-step-button").addEventListener("click", drawStep);
@@ -2894,7 +2983,7 @@ async function main() {
     $(`${prefix}witness-download`).addEventListener("click", downloadWitness);
     $(`${prefix}witness-stop`).addEventListener("click", stopGeneration);
   }
-  $("sampling-reset").addEventListener("click", resetSampling);
+  for (const id of ["sampling-reset", "compare-reset"]) $(id).addEventListener("click", resetSampling);
   for (const id of ["essential", "full"]) $(`sampling-view-${id}`).addEventListener("click", () => setView(id));
   $("compare-button").addEventListener("click", () => compareRun());
   $("twice-zero-button").addEventListener("click", () => compareRun({ twice: true }));

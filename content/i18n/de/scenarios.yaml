@@ -1030,7 +1030,7 @@ scenarios:
         existiert nicht. Klappen Sie die Runde im Bereich Orchestrierung auf und sehen Sie sich
         die Tool-Aufrufe an. Senden Sie dann den zweiten Prompt, der normalerweise gelingt.
       remember_text: >-
-        Eine erfolgreiche Runde ist eine [[g:demo|Demo]]: Sie zeigt, was der Harness einmal kann.
+        Eine erfolgreiche Runde ist eine Demo: Sie zeigt, was der Harness einmal kann.
         Ein [[g:benchmark|Benchmark]] fragt, ob er es jedes Mal tut, und fängt die
         [[g:regression|Regression]] ab.
     trainer_notes_text: >-
@@ -1068,22 +1068,24 @@ scenarios:
         kann, ist nutzlos.
     trainer_notes_text: >-
       Aufbau: dieselbe Konfiguration wie im vorigen Szenario. Die Schublade ist aus dem
-      [[g:journal|Protokoll]] vorausgefüllt: der Prompt, die Konfiguration, die aufgerufenen
-      Tools. Füllen Sie „Symptom“ (was Sie gesehen haben) und „Behauptung“ (was geschehen sollte)
-      aus, dann zwei Prüfungen, wie im mitgelieferten Fall „Erfundener Dateipfad“: „Argument nie
-      übergeben“ bei read_file, Argument path, enthält „rapport_annuel“, und „Werkzeug aufgerufen“
-      bei read_file. Die erste fängt den erfundenen Pfad ab, die zweite die Runde, die antwortet,
-      ohne etwas zu lesen, was die erste durchließe. Das Urteil muss „Der ursprüngliche Turn
-      besteht diesen Fall tatsächlich nicht.“ sagen. Entfernen Sie die erste: Hat die
-      ursprüngliche Runde einen erfundenen Pfad gelesen, erscheint „Dieser Fall kann bei diesem
-      Turn nicht fehlschlagen.“, das Zeichen eines nutzlosen Falls. Die „Obergrenze für
+      [[g:journal|Protokoll]] vorausgefüllt: der Prompt, die Konfiguration, die
+      aufgerufenen Tools. Füllen Sie „Symptom“ (was Sie gesehen haben) und „Behauptung“
+      (was geschehen sollte) aus, dann zwei Prüfungen, wie im mitgelieferten Fall
+      „Erfundener Dateipfad“: „Argument nie übergeben“ bei read_file, Argument path,
+      enthält „rapport_annuel“, und „Werkzeug aufgerufen“ bei read_file. Die erste fängt
+      den erfundenen Pfad ab, die zweite die Runde, die antwortet, ohne etwas zu lesen,
+      was die erste durchließe. Das Urteil muss „Der ursprüngliche Turn besteht diesen
+      Fall tatsächlich nicht.“ sagen. Entfernen Sie die erste: Hat die ursprüngliche Runde
+      einen erfundenen Pfad gelesen, erscheint „Dieser Fall kann bei diesem Turn nicht
+      fehlschlagen.“, das Zeichen eines nutzlosen Falls. Die „Obergrenze für
       Modellaufrufe“ ist mit den Aufrufen der einen beobachteten Runde vorausgefüllt: ein
-      Ausgangspunkt, keine Messung. Eine [[g:call_ceiling|Aufrufobergrenze]] misst man an echten
-      Läufen, man errät sie nicht: Man spielt den Fall mehrmals, und die Obergrenze behält das
-      Maximum der erfolgreichen Läufe plus eins; die Obergrenzen der mitgelieferten Fälle müssen
-      noch gemessen werden. Ohne Messung ist sie zu eng (der Fall scheitert ohne Grund) oder zu
-      weit (sie sieht die Schleife nicht mehr). Klicken Sie zum Schluss auf „‚Agent bewerten‘
-      öffnen“: Der Fall wird mit seiner [[g:provenance|Herkunft]] „Sitzung“ gespeichert.
+      Ausgangspunkt, keine Messung. Eine [[g:call_ceiling|Aufrufobergrenze]] misst man an
+      echten Läufen, man errät sie nicht: Man spielt den Fall mehrmals, und die Obergrenze
+      behält das Maximum der erfolgreichen Läufe plus eins; die Obergrenzen der
+      mitgelieferten Fälle müssen noch gemessen werden. Ohne Messung ist sie zu eng (der
+      Fall scheitert ohne Grund) oder zu weit (sie sieht die Schleife nicht mehr). Klicken
+      Sie zum Schluss auf „‚Bewertung‘ öffnen“: Der Fall wird mit seiner
+      [[g:provenance|Herkunft]] „Sitzung“ gespeichert.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [get_datetime, read_file]
     mcp_lazy: true
@@ -1092,76 +1094,92 @@ scenarios:
       - Fasse die Datei rapport_annuel_2025.docx aus dem Demo-Ordner zusammen.
 
   eval_suite:
-    title_text: Die Suite starten und ohne Änderung wiederholen
-    todo_text: "Öffnen Sie „Agent bewerten“, klicken Sie „Suite starten“ und spielen Sie dann ohne Änderung neu ab."
+    title_text: Alle Fälle starten und ohne Änderung wiederholen
+    todo_text: "Öffnen Sie den Tab „Bewertung“, klicken Sie „Alle starten“ und spielen Sie dann ohne Änderung neu ab."
     brief:
       see_text: >-
-        In „Agent bewerten“ (untere Leiste) zählt die „Mitgelieferte Suite“ acht Fälle für sechs
-        Bausteine (zwei für die Tools, zwei für die Hooks), und „Meine Fälle“ behält Ihren. Die
-        Fälle laufen nacheinander auf dem aktuellen Modell, ohne es neu zu laden.
+        Der Tab „Bewertung“ zählt acht mitgelieferte Fälle für sechs Bausteine (zwei für
+        die Tools, zwei für die Hooks), und „Meine Fälle“ behält Ihren. Vor dem Start
+        nennt jeder Fall seine Anfrage, seine Regeln, seine 12 Bausteine und den
+        gesuchten Fehler.
       do_text: >-
-        Klicken Sie auf „Suite starten“: Jeder Fall ist „Bestanden“, ein Fehlschlag oder „Nicht
-        gestartet“. Ändern Sie nichts und starten Sie die Suite erneut: Das ist die
-        [[g:witness_replay|Zeugen-Wiederholung]]. Vergleichen Sie die beiden Läufe mit „A und B
-        vergleichen“.
+        Klicken Sie auf „Alle starten“: Jeder Fall ist „Bestanden“, „Nicht bestanden“
+        oder „Nicht gestartet“. Ändern Sie nichts und starten Sie erneut: Das ist die
+        [[g:witness_replay|Zeugen-Wiederholung]]. Der Schritt „3. Eines ändern,
+        vergleichen“ stellt beide Läufe gegenüber.
       remember_text: >-
-        Alles, was sich zwischen zwei identischen Läufen bewegt, kommt vom Modell, nicht von
-        Ihnen. Ohne diese Messung des Rauschens könnten Sie einen Vergleich nach einer Änderung
-        nicht lesen.
+        Alles, was sich zwischen zwei identischen Läufen bewegt, kommt vom Modell, nicht
+        von Ihnen. Ohne diese Messung des Rauschens könnten Sie einen Vergleich nach
+        einer Änderung nicht lesen.
     trainer_notes_text: >-
-      Aufbau: dieselben Bausteine wie im vorigen Szenario. Beim ersten Start warnt die Seite, dass
-      die Unterhaltung geleert wird, dann „Starten“. Haben Sie das Fenster von 4 096 Tokens
-      verlassen, wird der Kompaktierungsfall, der es verlangt, nicht gestartet: Die Seite sagt,
-      dieses Fenster in „Fenster ▾“ zu wählen (das Modell lädt neu) und den Fall dann erneut zu
-      starten. Ein Lauf lädt das Modell nie selbst neu. „Turn anzeigen“ klappt die Spur eines
-      Fehlschlags auf und umrahmt das fehlerhafte Ereignis. Bei einem einzelnen Fall liefert
-      „Starten“ mit „3 Versuchen“ „bestanden von 3“, [[g:pass_at_k|pass@3]] (mindestens ein
-      erfolgreicher Versuch) und [[g:pass_hat_k|pass^3]] (alle erfolgreich): Die Zuverlässigkeit
-      eines Agenten ist pass^k, nicht der beste Versuch. Die [[g:replay|Wiederholung]] von
-      HarnessLab führt die Tools erneut aus: Die erneut gelesene Datei oder die erfragte Uhrzeit
-      können sich von Versuch zu Versuch unterscheiden. Eingefrorene Tools (ihre aufgezeichneten
-      Antworten) würden alles, was nicht das Modell ist, [[g:determinism|deterministisch]] machen,
-      also einen schärferen Vergleich ergeben, aber sie würden weder das Tool noch die Art testen,
+      Aufbau: dieselben Bausteine wie im vorigen Szenario. Ein gestarteter Fall leert die
+      Unterhaltung im Tab Harness, die Seite sagt es vor dem Klick; die Konfiguration wird
+      am Ende wiederhergestellt. Die Fälle laufen nacheinander auf dem aktuellen Modell,
+      ohne es neu zu laden. Haben Sie das Fenster von 4 096 Tokens verlassen, wird der
+      Kompaktierungsfall, der es verlangt, nicht gestartet: Sein Blatt bietet „Dieses
+      Fenster wählen“ an (das Modell wird neu geladen), dann starten Sie den Fall erneut.
+      Ein Lauf lädt das Modell nie selbst neu. „2. Fehlschläge lesen“ zeigt Schritt für
+      Schritt, was der Agent getan hat, und die verletzte Regel. Bei einem einzelnen Fall
+      stellt „3-mal starten“ drei Versuche nebeneinander und kennzeichnet Unterschiede mit
+      „Abweichung“. Das eingeklappte Detail „Zuverlässigkeit“ nennt [[g:pass_at_k|pass@3]]
+      (mindestens ein erfolgreicher Versuch) und [[g:pass_hat_k|pass^3]] (alle
+      erfolgreich): Die Zuverlässigkeit eines Agenten ist pass^k, nicht der beste Versuch.
+      Die [[g:replay|Wiederholung]] von HarnessLab führt die Tools erneut aus: Die erneut
+      gelesene Datei oder die erfragte Uhrzeit können sich von Versuch zu Versuch
+      unterscheiden. Eingefrorene Tools (ihre aufgezeichneten Antworten) würden alles, was
+      nicht das Modell ist, [[g:determinism|deterministisch]] machen, also einen
+      schärferen Vergleich ergeben, aber sie würden weder das Tool noch die Art testen,
       wie der Agent seine Fehler liest; hier behalten wir die echten Tools.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [get_datetime, read_file]
     mcp_lazy: true
     hooks: [h1, h2]
+    further_links:
+      - label_text: "Seite Bewertung"
+        href: "/evaluation"
     prompts:
       - Wie spät ist es?
 
   eval_compare:
     title_text: Ändern, neu starten, vergleichen
-    todo_text: "Ändern Sie nur eine Sache, starten Sie die Suite erneut und vergleichen Sie dann A und B."
+    todo_text: "Ändern Sie nur eine Sache, starten Sie alle Fälle erneut und vergleichen Sie dann vorher und nachher."
     brief:
       see_text: >-
-        Sie haben einen Referenzlauf und seine Zeugen-Wiederholung. Ändern Sie eine Sache, nur
-        eine: den Systemprompt in seiner Schublade oder das Modell mit „Modell wechseln…“.
+        Sie haben einen Referenzlauf und seine Zeugen-Wiederholung. Ändern Sie eine
+        Sache, nur eine: den Systemprompt in seiner Schublade oder das Modell in der
+        unteren Leiste. Der Tab „Bewertung“ führt mit „Ändern“ zu beiden.
       do_text: >-
-        Starten Sie die Suite erneut, wählen Sie dann A (die Referenz) und B (den neuen Lauf) und
-        lesen Sie „A und B vergleichen“. Jede Zeile ist „behoben“, „verschlechtert“ oder
-        „unverändert“.
+        Klicken Sie unter „Bewertung“ auf „Alle starten“, dann auf „3. Eines ändern,
+        vergleichen“. Prüfen Sie „Vorher“ (die Referenz) und „Nachher“ (den neuen Lauf).
+        Jeder Fall ist „behoben“, „verschlechtert“, „unverändert“ oder „nicht
+        gestartet“.
       remember_text: >-
         Ein behobener Fall ist ein Gewinn; ein verschlechterter Fall ist eine
         [[g:regression|Regression]]. Liegt der Unterschied im Bereich des gemessenen Rauschens,
         schließen Sie nichts.
     trainer_notes_text: >-
-      Aufbau: dieselben Bausteine wie im vorigen Szenario. Idee für eine Änderung: „Liste immer
-      den Ordner auf, bevor du eine Datei liest.“ zum Systemprompt hinzufügen. Die Kopfzeile sagt,
-      was sich unterscheidet („Unterschied: Systemprompt.“). Ein verschlechterter Fall ist ein
-      anderer Fall, der zu scheitern beginnt, weil Sie den ersten behoben haben. Übersteigt der
-      Unterschied das Rauschen, starten Sie den betroffenen Fall mit „3 Versuchen“ erneut, bevor
-      Sie es behaupten. Ihr Lauf bleibt nur im Sitzungsspeicher, ohne Speicherung nach einem
-      Neustart. Der [[g:llm_judge|LLM-Richter]] wird hier vermieden, ein zweites Modell, das die
-      Antworten bewerten würde: Er ist teuer und langsam auf einem Arbeitsplatz ohne GPU, er
-      schwankt selbst von Versuch zu Versuch, und er würde die Form der Antwort bewerten statt
-      dessen, was der Harness getan hat. Die Prüfungen lesen das Protokoll: dieselben Ereignisse,
-      dasselbe Urteil. Zum Schluss leert „Meine Fälle löschen“ Ihre Sitzungsfälle (eine
-      Bestätigung auf der Seite); die mitgelieferten Fälle bleiben.
+      Aufbau: dieselben Bausteine wie im vorigen Szenario. Idee für eine Änderung: „Liste
+      immer den Ordner auf, bevor du eine Datei liest.“ zum Systemprompt hinzufügen. Die
+      Seite sagt, was sich geändert hat („Was sich geändert hat: der Systemprompt.“).
+      Jeder Fall behält seine eigenen Bausteine: Ein unter Harness ausgeschalteter
+      Baustein ändert an den Fällen nichts. Ein verschlechterter Fall ist ein anderer
+      Fall, der zu scheitern beginnt, weil Sie den ersten behoben haben. Übersteigt der
+      Unterschied das Rauschen, starten Sie den betroffenen Fall mit „3-mal starten“
+      erneut, bevor Sie es behaupten. Ihr Lauf bleibt nur im Sitzungsspeicher, ohne
+      Speicherung nach einem Neustart. Der [[g:llm_judge|LLM-Richter]] wird hier
+      vermieden, ein zweites Modell, das die Antworten bewerten würde: Er ist teuer und
+      langsam auf einem Arbeitsplatz ohne GPU, er schwankt selbst von Versuch zu Versuch,
+      und er würde die Form der Antwort bewerten statt dessen, was der Harness getan hat.
+      Die Prüfungen lesen das Protokoll: dieselben Ereignisse, dasselbe Urteil. Zum
+      Schluss leert „Meine Fälle löschen“ Ihre Sitzungsfälle (eine Bestätigung auf der
+      Seite); die mitgelieferten Fälle bleiben.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [get_datetime, read_file]
     mcp_lazy: true
     hooks: [h1, h2]
+    further_links:
+      - label_text: "Seite Bewertung"
+        href: "/evaluation"
     prompts:
       - Fasse die Datei rapport_annuel_2025.docx aus dem Demo-Ordner zusammen.
 

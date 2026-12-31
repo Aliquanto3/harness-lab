@@ -1,5 +1,5 @@
 // V1.5 story 6 (CAP-6): the harness glossary, opened by « Glossaire » in the navigation shared by
-// the six pages (`#glossary-toggle`), read from `GET /api/glossary` (the setting's language).
+// the seven pages (`#glossary-toggle`), read from `GET /api/glossary` (the setting's language).
 //
 // Citation syntax, shared with `harness_lab.glossary.CITATION`: a text of a brick or of a scenario
 // cites a term with `[[g:key]]` (shown as the term's name) or `[[g:key|displayed text]]`. Wherever

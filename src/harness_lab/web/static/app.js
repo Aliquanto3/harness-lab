@@ -4,7 +4,7 @@
 
 // Languages (2/5): every text of the page comes from `content/ui.yaml` through `t()`, in the
 // session's language; the formats of numbers, amounts and dates follow it.
-import { dateTimeFormat, joinList, numberFormat as intlNumber, rangeText, ready as textsReady, section, t } from "./i18n.js";
+import { dateTimeFormat, joinList, numberFormat as intlNumber, ready as textsReady, section, t } from "./i18n.js";
 // Story 2 (2026-09-30): « Affichage ▾ » and the language picker, shared by the five pages.
 import {
   languageChanging,
@@ -18,9 +18,11 @@ import { icon as picto, iconEl as pictoEl, prependIcon as prependPicto } from ".
 import { createStage } from "./stage.js";
 import { trifectaView } from "./trifecta.js"; // E1
 import { feedBar } from "./bar.js";
+import { carbonText, energyText, footprintLines, measured } from "./footprint-table.js"; // U5
 import { announceFloating, closeWhenOtherOpens, focusablesIn } from "./floating.js"; // D3 (K-08, K-09)
 import { bindSummary, detailItemId, onDetailChange, openDetail, refreshDetail } from "./detail-drawer.js"; // S16, S17
 import { askPrediction, forgetAnswers, forgetPredictions, loadQuiz, openQuiz, predictionFor, questionsOf, recapNode } from "./quiz.js"; // H3 (I-04, I-05)
+import { openHarnessMap, refreshHarnessMap, setupHarnessMap } from "./harness-map.js"; // V1.4-2, U13
 import { initToolbar } from "./toolbar.js"; // D3 (I-16): the bottom bar, a real toolbar
 import { installParts, installing } from "./install-hint.js"; // S13
 import { otherModelsLink } from "./other-models-link.js"; // J7
@@ -38,7 +40,7 @@ import { createModelMenu, modelEntries } from "./model-menu.js"; // T5
 import { closeWindowPanel, createWindowPicker, handleWindowState, renderWindowPicker, windowPanelOpen } from "./window-picker.js";
 // V1.5 story 3: « En faire un cas » on a finished turn.
 import { canMakeCase, openCaseForm } from "./agent-case-form.js";
-import { caseBadge, sessionStateChanged } from "./agent-eval.js"; // V1.5 story 4
+import { caseBadge } from "./agent-eval-badge.js"; // V1.5 story 4; U7: the page is /evaluation
 import { structuredText } from "./structured-text.js"; // T4: a brick's explanation
 import { permissionParts } from "./permissions.js"; // P5: the permission table of the Hooks card
 import { closeAsk, fillField, focusField, initField, setFieldReady, setFieldText } from "./composer-field.js"; // S35
@@ -59,8 +61,6 @@ const store = {
   // ({ model, startedAt }), and the model menu's list (`GET /api/diagnostic`).
   modelLoad: null,
   modelList: null,
-  // Whether the model menu's list failed to load.
-  modelListError: false,
   // Story 26: the last `context_window_state` (the window and its choices, as the session
   // computed them, AD-1); the panel's choice waiting for « Appliquer » and its last refusal
   // (UI state only).
@@ -362,9 +362,6 @@ function applyEnvelope(envelope) {
       }
       if (!isLive(envelope)) break;
       store.sessionState = p;
-      // V1.5 story 4: « Évaluer l'agent » follows the application session only (the diagnostic
-      // session's states carry no `active_model`: it runs beside, it blocks no case run).
-      if (p.active_model !== undefined) sessionStateChanged(p);
       // The diagnostic session's own states carry no model: the last known one stays.
       if (p.active_model !== undefined) store.activeModel = p.active_model;
       if (p.state === "idle") store.composerError = null;
@@ -815,7 +812,7 @@ function applyEnvelope(envelope) {
         // FinOps: the turn's cost as the session summed it, when it cost something.
         turn.cost = p.cost_in_usd != null ? p : null;
         // GreenOps: its footprint likewise, when one of its calls had one.
-        turn.footprint = p.energy_wh_min != null ? p : null;
+        turn.footprint = p.energy_wh_min != null || p.unmeasured_calls ? p : null;
         // Q14: what it called and read; absent from a log that predates it (« non mesuré »).
         turn.summary = p.summary ?? null;
         announce(turn, p.duration_ms);
@@ -1317,6 +1314,7 @@ function render() {
   renderGuide(); // H1: after the chat and the cards, whose nodes it points at
   syncQuizChip(findScenario(store.scenarios?.active)); // H3: « Quiz du module », in the composer's row
   renderTrainerMode(); // H4
+  refreshHarnessMap(); // U13
 }
 
 function el(tag, className, text) {
@@ -1401,6 +1399,19 @@ function launchFromQuery() {
   scenarioIntention("/api/intentions/scenario", { scenario_id: id }, t("main.scenario.no_answer"));
 }
 
+// The page Évaluation's « Changer »: `/?open=model` opens the model menu, `/?open=<brick>` the
+// brick's drawer, once: the address drops the parameter.
+function openFromQuery() {
+  const params = new URLSearchParams(location.search);
+  const target = params.get("open");
+  if (!target) return;
+  params.delete("open");
+  const rest = params.toString();
+  history.replaceState(null, "", `${location.pathname}${rest ? `?${rest}` : ""}${location.hash}`);
+  if (target === "model") document.getElementById("model-picker").click();
+  else goToBrick(target);
+}
+
 const brickRow = (brickId) => document.querySelector(`#bricks article.brick-card[data-brick="${cssEscape(brickId)}"]`);
 
 // « Aller au réglage »: the brick's drawer on its first option. A brick off (or without options)
@@ -1418,6 +1429,13 @@ function goToBrick(brickId) {
   openBrickDetail(brickId);
   // The browser scrolls the focused option into view; without options, the drawer's own focus.
   document.querySelector("#detail-drawer .brick-options .brick-toggle, #detail-drawer .brick-suboption .brick-toggle")?.focus();
+}
+
+// U13: the harness map's « Ouvrir cette brique dans le harnais »: its row in view, its drawer open.
+function openBrickFromMap(brickId) {
+  revealBricksPane();
+  brickRow(brickId)?.scrollIntoView({ block: "nearest" });
+  openBrickDetail(brickId);
 }
 
 // ---------- bricks panel: a row per brick, its detail in the drawer (S17) ----------
@@ -1795,9 +1813,9 @@ function updateBrickStatuses() {
   if (brick) setText(line, brickStatus(brick));
 }
 
-// T1: why the options of a brick off are inert, said once at the head of their list, with the
-// button that turns it on (the switch's intention). An unavailable brick has no button, and its
-// reason is already the drawer's `brick-reason`: nothing to add then.
+// T1: why the options of a brick off are inert, said once at the head of their list. U2: the
+// header's switch is the only way to turn the brick on. An unavailable brick's reason is
+// already the drawer's `brick-reason`: nothing to add then.
 function parentOffNote(brick, id) {
   if (!brick.available && brick.reason_text) return null;
   const note = el("div", "brick-off");
@@ -1807,17 +1825,6 @@ function parentOffNote(brick, id) {
   const why = el("p", "brick-off-why", text);
   why.id = id;
   note.appendChild(why);
-  if (brick.available) {
-    const button = el("button", "brick-edit brick-activate", t("main.bricks.activate", { brick: brick.label_text }));
-    button.type = "button";
-    button.dataset.focusKey = `activate:${brick.id}`;
-    button.addEventListener("click", () => {
-      // The button goes away with the brick on: the focus moves to the first option, which stays.
-      button.closest(".brick-options, .brick-suboption").querySelector(".brick-toggle").focus();
-      setBrick(brick.id, true);
-    });
-    note.appendChild(button);
-  }
   return note;
 }
 
@@ -1944,14 +1951,15 @@ function rerankParts(brick, offWhy = null) {
 function variantParts(variants) {
   const box = el("div", "brick-variants");
   box.appendChild(el("p", "brick-note", variants.label_text));
-  const group = el("div", "guard-mode-switch");
+  const group = el("div", "brick-variant-list");
   group.setAttribute("role", "radiogroup");
   group.setAttribute("aria-label", variants.label_text);
-  const notes = [];
   const idle = store.sessionState?.state === "idle";
   for (const option of variants.options) {
     const selected = option.id === variants.active;
-    const button = el("button", "guard-mode-option", option.label_text);
+    // U2: each variant keeps its title and description; a reason or a cost is added under them.
+    const block = el("div", "brick-variant");
+    const button = el("button", "guard-mode-option", option.title_text);
     button.type = "button";
     button.setAttribute("role", "radio");
     button.setAttribute("aria-checked", String(selected));
@@ -1961,14 +1969,21 @@ function variantParts(variants) {
     button.addEventListener("click", () => {
       if (!selected) ragAction("/api/intentions/select_other_model", { category: "compression", id: option.id });
     });
-    group.appendChild(button);
-    const reason = !option.available ? option.reason_text : !idle ? store.sessionState?.reason_text || t("common.busy") : null;
-    if (reason && !selected) setUnavailable(button, reason, { after: group });
-    if (selected && option.note_text) notes.push(option.note_text);
-    else if (!reason && option.note_text) notes.push(`${option.label_text} : ${option.note_text}`);
+    const description = el("p", "brick-note brick-variant-description", option.description_text);
+    description.id = `brick-variant-${option.id}`;
+    describedBy(button, description.id, true);
+    block.append(button, description);
+    if (option.note_text) block.appendChild(el("p", "brick-note", option.note_text));
+    if (selected) {
+      // Its `warning_text` says the reason already, under the three, unless it says something else.
+      if (option.reason_text && !variants.warning_text?.includes(option.reason_text)) block.appendChild(el("p", "brick-reason", option.reason_text));
+    } else {
+      const reason = !option.available ? option.reason_text : !idle ? store.sessionState?.reason_text || t("common.busy") : null;
+      if (reason) setUnavailable(button, reason, { after: block.lastElementChild }); // D1
+    }
+    group.appendChild(block);
   }
   box.appendChild(group);
-  for (const note of notes) box.appendChild(el("p", "brick-note", note));
   box.append(...installOffer(variants.install)); // S13: Headroom, while another variant serves
   if (variants.warning_text) box.appendChild(el("p", "brick-reason", variants.warning_text));
   if (variants.compare) box.appendChild(comparePanel(variants.compare)); // J16
@@ -2437,7 +2452,7 @@ function revealBricksPane() {
 
 const UNDO_PATH = "/api/intentions/undo";
 const UNDO_MS = 10000; // the server accepts the undo for 10 s (plus a margin)
-const undoOffer = { kind: null, onUndone: null, timer: null, busy: false };
+const undoOffer = { kind: null, onUndone: null, timer: null, busy: false, opener: null };
 
 // The front's own view of an erasure (what the panes hide), put back by `clear_undone`.
 function frontSnapshot() {
@@ -2455,25 +2470,72 @@ function undoBanner() {
     box.setAttribute("role", "status");
     box.setAttribute("aria-live", "polite");
     document.body.appendChild(box);
+    const sizes = new ResizeObserver(placeUndoBanner); // the bar grows when it wraps
+    const bar = document.querySelector(".top-bar");
+    for (const node of [box, document.body, bar]) sizes.observe(node);
+    // A greyed control's reason or the status message, written while the banner is shown.
+    new MutationObserver(placeUndoBanner).observe(bar, { childList: true, characterData: true, subtree: true });
+    window.addEventListener("resize", placeUndoBanner);
+    window.addEventListener("scroll", placeUndoBanner, true);
   }
   return box;
 }
 
 function showUndoBanner(...children) {
   const inner = el("div", "d2-undo-box");
-  inner.append(...children);
+  const close = el("button", "d2-undo-close");
+  close.type = "button";
+  close.setAttribute("aria-label", t("common.close"));
+  close.title = t("common.close");
+  close.appendChild(picto("cross"));
+  close.addEventListener("click", hideUndoBanner);
+  inner.append(...children, close);
   undoBanner().replaceChildren(inner);
+  placeUndoBanner();
 }
 
+// Also the cross: the banner leaves without undoing. The focus it held goes back to the control
+// that erased, else to the composer, else to « Réinitialiser » (always in the bar).
 function hideUndoBanner() {
   clearTimeout(undoOffer.timer);
-  Object.assign(undoOffer, { kind: null, onUndone: null, timer: null });
+  const hadFocus = document.getElementById("d2-undo")?.contains(document.activeElement);
+  const { opener } = undoOffer;
+  Object.assign(undoOffer, { kind: null, onUndone: null, timer: null, opener: null });
   document.getElementById("d2-undo")?.replaceChildren();
+  if (!hadFocus) return;
+  for (const target of [opener, document.getElementById("composer-input"), document.getElementById("reset-button")]) {
+    if (!target?.isConnected || target === document.body) continue;
+    target.focus();
+    if (document.activeElement === target) return;
+  }
+}
+
+// Above the bottom bar, whatever its height, never over its controls nor over the notes drawn on
+// its top edge (a greyed control's reason, the status message): under it when the page is scrolled
+// so far that no room is left above, at the window's bottom edge when it is out of view.
+function placeUndoBanner() {
+  const box = document.getElementById("d2-undo");
+  if (!box?.firstChild) return;
+  const gap = 8;
+  const node = document.querySelector(".top-bar");
+  const bar = node.getBoundingClientRect();
+  const visible = bar.height > 0 && bar.top < innerHeight && bar.bottom > 0;
+  const { left, right } = box.getBoundingClientRect();
+  let edge = bar.top;
+  for (const note of node.querySelectorAll(".d1-reason, .top-status")) {
+    const r = note.getBoundingClientRect(); // 1 px wide at most: read, not drawn
+    if (note.textContent && r.width > 1 && r.left < right && r.right > left) edge = Math.min(edge, r.top);
+  }
+  const under = visible && edge < box.offsetHeight + gap;
+  box.style.top = under ? `${bar.bottom + gap}px` : "auto";
+  box.style.bottom = under ? "auto" : `${visible ? innerHeight - edge + gap : gap}px`;
 }
 
 // `onUndone`: what the page itself puts back once the session has.
 function offerUndo(kind, onUndone = null) {
   clearTimeout(undoOffer.timer);
+  const active = document.activeElement;
+  if (!document.getElementById("d2-undo")?.contains(active)) undoOffer.opener = active;
   const button = el("button", "d2-undo-button", t("main.d2_undo.button"));
   button.type = "button";
   button.id = "d2-undo-button";
@@ -2491,6 +2553,7 @@ async function undoErase() {
   if (undoOffer.busy) return; // a double click sends one undo, not a 409 after the success
   undoOffer.busy = true;
   clearTimeout(undoOffer.timer);
+  const { onUndone } = undoOffer; // the cross, clicked before the answer, forgets the offer
   // The button leaves with the answer: the keyboard's focus goes to the composer.
   const hadFocus = document.getElementById("d2-undo")?.contains(document.activeElement);
   let text;
@@ -2498,7 +2561,7 @@ async function undoErase() {
     const response = await postIntention(UNDO_PATH, {});
     if (response.ok) {
       text = t("main.d2_undo.done");
-      undoOffer.onUndone?.();
+      onUndone?.();
     } else {
       const body = await response.json().catch(() => ({}));
       text = typeof body.detail === "string" ? body.detail : t("common.action_refused");
@@ -2749,10 +2812,22 @@ function costText(cost, label = t("main.cost.call_label")) {
   return t("main.cost.text", { label, input: `${guess}${usd(cost.cost_in_usd)}`, output: `${guess}${usd(cost.cost_out_usd)}` });
 }
 
-// GreenOps: « Empreinte estimée : 0,11 Wh · 0,046 g CO₂e » (a call), « empreinte estimée … » (a
-// turn's head), a range when EcoLogits gives one; from the footprint fields.
+// GreenOps: « 0,11 Wh · 0,046 g CO₂e » on one line, for the technical journal only (elsewhere:
+// `footprintLines`), a range when EcoLogits gives one; from the footprint fields.
 function footprintText(p, label = t("main.footprint.call_label")) {
-  return `${label}${rangeText(p.energy_wh_min, p.energy_wh_max, "Wh")} · ${rangeText(p.gco2e_min, p.gco2e_max, "g CO₂e")}`;
+  return `${label}${energyText(p.energy_wh_min, p.energy_wh_max)} · ${carbonText(p.gco2e_min, p.gco2e_max)}`;
+}
+
+// U5: a turn's electricity and carbon in its head, apart, « (partiel) » when some of its calls
+// have no measure; « non mesuré » when none has one.
+function turnFootprint(p, kind) {
+  if (!p) return null;
+  const known = measured(p);
+  if (!known && kind === "energy") return null; // said once, beside the carbon's pictogram
+  const [low, high] = kind === "energy" ? [p.energy_wh_min, p.energy_wh_max] : [p.gco2e_min, p.gco2e_max];
+  let value = known ? (kind === "energy" ? energyText : carbonText)(low, high) : t("common.footprint.not_measured");
+  if (known && p.unmeasured_calls) value = t("common.footprint.partial", { value });
+  return t(`main.footprint.turn_${kind}`, { value });
 }
 
 // GreenOps: a call's footprint line, the method and its limits (or why there is none, the
@@ -2760,8 +2835,9 @@ function footprintText(p, label = t("main.footprint.call_label")) {
 // nothing of it.
 function footprintNode(ended) {
   if (ended?.energy_wh_min == null && !ended?.impact_note_text) return null;
-  const known = ended.energy_wh_min != null;
-  const node = el("div", `token-counter footprint${known ? " number" : " is-unavailable"}`, known ? footprintText(ended) : t("main.footprint.unavailable"));
+  const known = measured(ended);
+  const node = el("div", `token-counter footprint${known ? " number" : " is-unavailable"}`, t(known ? "main.footprint.call_label" : "main.footprint.unavailable"));
+  if (known) node.append(...footprintLines(ended)); // U5: the carbon on its own line
   if (ended.impact_note_text) node.title = ended.impact_note_text;
   if (ended.impact_install !== "greenops") return node;
   const wrap = el("div", "footprint-install");
@@ -2819,7 +2895,7 @@ function subCostNode(done) {
   const parts = [];
   if (tokens) parts.push(t("main.orch.sub.cost_tokens", { tokens: fmt(tokens) }));
   if (done.cost_in_usd != null) parts.push(`${guess}${usd(done.cost_in_usd + done.cost_out_usd)}`);
-  if (done.energy_wh_min != null) parts.push(rangeText(done.energy_wh_min, done.energy_wh_max, "Wh"));
+  if (measured(done)) parts.push(energyText(done.energy_wh_min, done.energy_wh_max), carbonText(done.gco2e_min, done.gco2e_max));
   if (!parts.length) return null;
   const node = el("details", "token-counter number disclosure-row");
   const kv = el("dl", "kv");
@@ -2832,17 +2908,16 @@ function subCostNode(done) {
       el("dd", "", side(done.output_tokens, done.cost_out_usd))
     );
   }
-  if (done.energy_wh_min != null) {
-    kv.append(
-      el("dt", "", t("main.orch.sub.cost_footprint")),
-      el("dd", "", `${rangeText(done.energy_wh_min, done.energy_wh_max, "Wh")} · ${rangeText(done.gco2e_min, done.gco2e_max, "g CO₂e")}`)
-    );
+  if (measured(done)) {
+    const figures = el("dd", "", "");
+    figures.append(...footprintLines(done));
+    kv.append(el("dt", "", t("main.orch.sub.cost_footprint")), figures);
   }
   node.append(el("summary", "", t("main.orch.sub.cost_line", { detail: parts.join(" · ") })), kv);
   return node;
 }
 
-// FinOps (CAP-7, disclosure-row): the local KV-cache's own line, « Mémoire de contexte :
+// FinOps (CAP-7, disclosure-row): the local KV-cache's own line, « Cache KV :
 // 1 820 tokens repris sans recalcul · environ 21 s évitées », absent when the server sent no
 // `timings` (an older llama-server, or no engine access at all: Ollama, the in-process one).
 // Its three figures are the call's first generation's: `prompt_tokens` is that generation's
@@ -2882,30 +2957,47 @@ function kvCacheNode(ended) {
   return node;
 }
 
-// The model indicator (EXPERIENCE.md model-indicator): tag, name; tooltip = the cloud warning.
+// U4: the bar's one model button (EXPERIENCE.md model-indicator, model-picker): a pictogram, the
+// active model's name and « ▾ »; a network model says « Réseau » in words. The active model is
+// named here whatever the menu lists. Whole in the tooltip and the accessible name.
 function renderModelIndicator() {
   renderModelPicker();
-  const button = document.getElementById("model-indicator");
+  const button = document.getElementById("model-picker");
   const model = store.activeModel;
-  button.hidden = !model;
-  if (!model) return;
-  const network = model.hosting === "network";
-  const served = model.kind === "server"; // story 18: a local server's model
-  const key = JSON.stringify(model);
+  const key = JSON.stringify(model ?? null);
   if (button.dataset.key === key) return;
   button.dataset.key = key;
-  // Languages (2/5): the provider in a span of its own, which a narrow bar drops (app.css);
-  // it stays in the tooltip and the accessible name.
-  const tag = el("span", network ? "hosting-tag-network" : "hosting-tag-local");
-  tag.append(t(network ? "main.hosting.network" : "main.hosting.local"));
-  if (network || served) tag.append(el("span", "model-indicator-provider", ` · ${model.provider}`));
-  const name = el("span", "model-indicator-name", model.label);
-  button.replaceChildren(tag, name);
-  button.title = served
-    ? t("main.model.served_title", { provider: model.provider, url: model.server_url })
-    : model.warning_text ?? t("main.model.local_title", { model: model.label });
-  name.title = `${model.label}\n${button.title}`; // C2: the name whole, over its cut text
-  button.setAttribute("aria-label", t("main.model.active_label", { model: model.label, title: button.title }));
+  const network = model?.hosting === "network";
+  button.classList.toggle("is-network", network);
+  const label = button.querySelector(".model-picker-label");
+  const name = el("span", "model-picker-name", model?.label ?? t("main.model.picker_head"));
+  label.title = modelPickerTitle(); // said during a turn too, when the button's own gives way (D1)
+  if (!model) {
+    label.replaceChildren(name);
+    button.removeAttribute("aria-label");
+    return;
+  }
+  const host = el("span", network ? "model-picker-host hosting-tag-network" : "model-picker-host");
+  host.append(network ? t("main.model.network") : picto("monitor"));
+  label.replaceChildren(host, name);
+  button.setAttribute(
+    "aria-label",
+    t("main.model.active_label", {
+      hosting: t(network ? "main.model.network" : "main.hosting.local"),
+      model: model.provider ? `${model.label} (${model.provider})` : model.label,
+    })
+  );
+}
+
+// The name whole, where the model runs (the cloud warning for a network one), what a click does.
+function modelPickerTitle() {
+  const model = store.activeModel;
+  if (!model) return t("main.model.picker_title");
+  const where =
+    model.kind === "server" // story 18: a local server's model
+      ? t("main.model.served_title", { provider: model.provider, url: model.server_url })
+      : model.warning_text ?? t("main.model.local_title");
+  return [model.label, where, t("main.model.picker_title")].join("\n");
 }
 
 // ---------- story 17: model picker (EXPERIENCE.md model-picker), hot switch ----------
@@ -2927,9 +3019,7 @@ async function loadModelList() {
     const response = await fetch("/api/diagnostic");
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     store.modelList = await response.json();
-    store.modelListError = false;
   } catch {
-    store.modelListError = true;
     modelListRetry = setTimeout(loadModelList, 5000);
   }
   renderModelPicker();
@@ -2961,7 +3051,7 @@ function initModelMenu() {
         entries: menuEntries,
         active: modelKey(store.activeModel),
         blocked: modelMenuBlocked(),
-        title: t("main.model.picker_title"),
+        title: modelPickerTitle(),
       };
     },
     onOpen: loadModelList,
@@ -2979,35 +3069,11 @@ function initModelMenu() {
       const card = providerId ? `provider:${providerId}` : `card:cloud:${ref}`;
       window.location.href = `/diagnostic#cle=${encodeURIComponent(card)}`;
     },
-    onSearch: searchMore,
   });
 }
 
 function renderModelPicker() {
   modelMenu?.render();
-}
-
-// CAP-4: « Ajouter d'autres modèles… » turns on, for the rest of the session, the search
-// of the Hugging Face cache and LM Studio's folders (never read at launch); the next
-// `/api/diagnostic` lists what it found, so the menu is simply redrawn from it. Resolves to why
-// it failed, else `null`.
-async function searchMore() {
-  store.topStatus = null;
-  let failure = null;
-  try {
-    const response = await postIntention("/api/intentions/search_more", {});
-    if (!response.ok) {
-      const answer = await response.json().catch(() => ({}));
-      failure = answer.detail || t("main.model.switch_refused");
-    }
-  } catch (error) {
-    failure = t("main.request_failed", { error: error.message });
-  }
-  store.topStatus = failure;
-  await loadModelList();
-  render();
-  // The list could not be read again: nothing says that there is no other model.
-  return failure ?? (store.modelListError ? t("main.model.list_unavailable") : null);
 }
 
 async function selectModel(body) {
@@ -4008,7 +4074,9 @@ const GUIDE_FRONT_CONDITIONS = ["prompt_filled", "compare_opened"];
 let guideDrawn = null; // the key of the line last drawn
 let guideItemsFor = null; // the scenario and language whose step list is built
 let guideTargetNode = null;
-let guideBusy = false; // « Faire cette étape » under way: a second click sends nothing
+let guideBusy = false; // « Faire cette étape » or « Scénario suivant » under way: a second click sends nothing
+let guideNavBlock = null; // why the scenario arrows are greyed outside a turn's end, else null
+let guideRefocus = null; // the scenario left by « Scénario suivant », to give the focus back
 
 // The active scenario's tour, when the session's last state is about it; `null` otherwise.
 function guideState() {
@@ -4019,8 +4087,13 @@ function guideState() {
   return { g, scenario };
 }
 
+// The line once every step is done: with no next scenario in the journey, it says so.
+function guideFinished() {
+  return t(scenarioTarget(1) ? "main.h1_guide.finished" : "main.h1_guide.finished_last");
+}
+
 function guideLine({ g, scenario }) {
-  if (g.current === null) return t("main.h1_guide.finished");
+  if (g.current === null) return guideFinished();
   return t("main.h1_guide.step", {
     n: String(g.current + 1),
     total: String(g.steps.length),
@@ -4056,7 +4129,7 @@ const guideVisible = (node) => Boolean(node?.isConnected && node.getClientRects(
 function guideTargetElement(state) {
   if (!state) return null;
   const { g, scenario } = state;
-  if (g.current === null) return document.getElementById("scenario-next");
+  if (g.current === null) return null; // U3: the line's own button leads to the next scenario
   const [name, arg] = scenario.guide_steps[g.current].target.split(":");
   const byId = (id) => document.getElementById(id);
   let node = null;
@@ -4131,7 +4204,7 @@ function renderGuide() {
   if (note) note.hidden = !shown;
   const toggle = document.getElementById("guide-enabled");
   toggle.checked = store.guide ? store.guide.enabled : true;
-  const key = shown ? JSON.stringify([scenario.id, state.g.steps, state.g.current, store.language?.language]) : null;
+  const key = shown ? JSON.stringify([scenario.id, state.g.steps, state.g.current, store.language?.language, scenarioTarget(1)]) : null;
   const fresh = key !== guideDrawn;
   if (fresh) {
     guideDrawn = key;
@@ -4142,8 +4215,7 @@ function renderGuide() {
         buildGuideItems(state);
       }
       const step = state.g.current === null ? null : scenario.guide_steps[state.g.current];
-      document.getElementById("guide-step").textContent = step ? scenario.do_steps_text?.[state.g.current] ?? "" : t("main.h1_guide.finished");
-      document.getElementById("guide-do").hidden = !step?.action;
+      document.getElementById("guide-step").textContent = step ? scenario.do_steps_text?.[state.g.current] ?? "" : guideFinished();
       const count = document.getElementById("guide-count");
       count.textContent = guideCount(state);
       count.title = t("main.h1_guide.see_all", { total: String(state.g.steps.length) });
@@ -4164,8 +4236,68 @@ function renderGuide() {
       box.checked = Boolean(state.g.steps[i]?.done);
     });
   }
-  document.getElementById("guide-do").disabled = guideBusy;
+  renderGuideButton(shown ? state : null);
   applyGuideTarget(shown ? state : null, fresh);
+}
+
+// U3: one button, two roles. A step with an action: « Faire cette étape ». Every step done:
+// « Scénario suivant : {titre} », the arrow's own `stepScenario(1)`, greyed as the arrow during
+// a turn, with its warning written beside it; after the journey's last scenario, no button.
+// Never `disabled`: a disabled button loses the keyboard focus.
+function renderGuideButton(state) {
+  const button = document.getElementById("guide-do");
+  const warning = document.getElementById("guide-next-warning");
+  const label = button.querySelector(".guide-next-label");
+  const finished = Boolean(state) && state.g.current === null;
+  const target = finished ? findScenario(scenarioTarget(1)) : null;
+  const step = state && !finished ? state.scenario.guide_steps[state.g.current] : null;
+  const name = target ? t("main.h1_guide.next", { title: target.title_text }) : t("main.h1_guide.do");
+  button.hidden = !target && !step?.action;
+  button.classList.toggle("is-next", Boolean(target));
+  button.setAttribute("aria-label", name);
+  button.setAttribute("aria-busy", String(guideBusy));
+  label.textContent = target ? name : "";
+  warning.hidden = !target;
+  // The button says where to go: the « Parcours terminé » sentence stays for a screen reader
+  // only, or the line would take the conversation under its 138 px (rule C1).
+  document.getElementById("guide-step").classList.toggle("sr-only", Boolean(target));
+  if (target) button.setAttribute("aria-describedby", warning.id);
+  else button.removeAttribute("aria-describedby");
+  setUnavailable(button, target ? guideNavBlock : null, { after: warning });
+  if (!target || !guideNavBlock) button.title = name; // `setUnavailable` drops the title
+  restoreGuideFocus(button);
+}
+
+// The button clicked keeps the focus on the scenario it launched; hidden there (a first step
+// with no action, a scenario without a tour), the focus goes to the nearest thing to do.
+function restoreGuideFocus(button) {
+  const scenario = findScenario(store.scenarios?.active);
+  if (!guideRefocus || !scenario || scenario.id === guideRefocus) return;
+  const toured = Boolean(scenario.guide_steps?.length) && store.guide?.enabled !== false;
+  if (toured && !guideState()) return; // the new scenario's tour is not there yet
+  guideRefocus = null;
+  if (document.activeElement !== button && document.activeElement !== document.body) return;
+  if (!toured) focusField();
+  else if (button.hidden) document.getElementById("guide-count").focus();
+  else button.focus();
+}
+
+async function guideButton(event) {
+  // The second click of a double click: the button may just have changed its role.
+  if (event.detail > 1) return;
+  const button = event.currentTarget;
+  if (!button.classList.contains("is-next")) return guideDo();
+  if (guideBusy) return; // the launch is under way: a second click sends nothing
+  guideBusy = true;
+  button.setAttribute("aria-busy", "true");
+  guideRefocus = document.activeElement === button ? store.scenarios?.active ?? null : null;
+  try {
+    await stepScenario(1);
+    if (store.composerError) guideRefocus = null; // refused: nothing was left
+  } finally {
+    guideBusy = false;
+    render();
+  }
 }
 
 // « Faire cette étape »: the existing intention first (send, brick, prompt, replay), its
@@ -4174,7 +4306,7 @@ async function guideDo() {
   const state = guideState();
   if (guideBusy || !state || state.g.current === null) return;
   guideBusy = true;
-  document.getElementById("guide-do").disabled = true;
+  document.getElementById("guide-do").setAttribute("aria-busy", "true");
   try {
     await guideDoStep(state);
   } finally {
@@ -4235,7 +4367,10 @@ async function guideDoStep(state) {
 
 function initGuide() {
   document.getElementById("guide-hide").append(picto("eye-off"));
-  document.getElementById("guide-do").append(picto("send"));
+  const button = document.getElementById("guide-do");
+  button.append(picto("send"), el("span", "guide-next-label"));
+  // A key held down repeats the click: the role may have changed in between.
+  button.addEventListener("keydown", (event) => event.repeat && event.preventDefault());
   document.getElementById("guide-ask").append(picto("search"));
   const count = document.getElementById("guide-count");
   count.addEventListener("click", () => {
@@ -4243,7 +4378,7 @@ function initGuide() {
     count.setAttribute("aria-expanded", String(open));
     document.getElementById("guide-steps").hidden = !open;
   });
-  document.getElementById("guide-do").addEventListener("click", guideDo);
+  button.addEventListener("click", guideButton);
   document.getElementById("guide-hide").addEventListener("click", () => guidePost("/api/intentions/guide_enabled", { enabled: false }));
   const toggle = document.getElementById("guide-enabled");
   toggle.addEventListener("change", () => guidePost("/api/intentions/guide_enabled", { enabled: toggle.checked }));
@@ -4305,13 +4440,18 @@ function renderScenarioNav(idle, busyReason) {
   }
 }
 
-function stepScenario(delta) {
+// The scenario an arrow leads to, in the order shown (the first one with none of it active).
+function scenarioTarget(delta) {
   const order = scenarioOrder();
   const active = store.scenarios?.active ?? "";
   const index = active ? order.indexOf(active) : -1;
-  const target = order[index < 0 ? 0 : index + delta];
+  return order[index < 0 ? 0 : index + delta] ?? null;
+}
+
+function stepScenario(delta) {
+  const target = scenarioTarget(delta);
   if (!target) return;
-  scenarioIntention("/api/intentions/scenario", { scenario_id: target }, t("main.scenario.no_answer"));
+  return scenarioIntention("/api/intentions/scenario", { scenario_id: target }, t("main.scenario.no_answer"));
 }
 
 function renderScenarioControls(state) {
@@ -4373,6 +4513,7 @@ function renderScenarioControls(state) {
   setUnavailable(picker, idle ? null : t("common.unavailable_outside_turn")); // D1 (K-02)
   picker.title = picker.selectedOptions[0]?.textContent ?? ""; // C2: whole over its cut name
   renderScenarioNav(idle, reason);
+  guideNavBlock = idle ? null : reason;
   const reset = document.getElementById("reset-button");
   setUnavailable(reset, idle ? null : t("common.unavailable_outside_turn"));
   reset.title = idle ? t("main.top_bar.reset_title") : t("main.top_bar.reset"); // C2: named as « ⟲ »
@@ -5817,7 +5958,7 @@ function readText(summary) {
 }
 
 // Q14: the cost row's value: dollars of a priced turn; for a cloud turn without them, what its
-// calls said (`price_unknown`, `unpriced`, as `renderImpact` reads them); « — » otherwise.
+// calls said (`price_unknown`, `unpriced`, as `drawImpact` of llm.js reads them); « — » otherwise.
 function compareCost(turn) {
   if (turn.cost) return costText(turn.cost, "");
   const ended = turn.steps.filter((s) => s.type === "call").map((s) => s.ended ?? {});
@@ -6002,7 +6143,7 @@ function callBody(turn, step) {
   // FinOps (CAP-7): the local KV-cache's own line, absent when the server sent no `timings`.
   const kv = kvCacheNode(ended);
   if (kv) nodes.push(kv);
-  // GreenOps: its footprint (cloud: EcoLogits, local: CodeCarbon), or « indisponible ».
+  // GreenOps: its footprint (cloud: EcoLogits, local: CodeCarbon), or « non mesurée ».
   const footprint = footprintNode(ended);
   if (footprint) nodes.push(footprint);
   if (ended && ended.stop_reason !== "stop") {
@@ -7268,17 +7409,18 @@ function fillGroup(node, open, rowNodes) {
 }
 
 function headParts(node, parts) {
-  // The head's spans, created once: [className, text] each, `null` text hides the span.
+  // The head's spans, created once: [className, text, pictogram?] each, `null` text hides it.
   node.parts ||= parts.map(([className]) => {
     const span = el("span", className);
     node.head.appendChild(span);
     return span;
   });
-  parts.forEach(([className, text], i) => {
+  parts.forEach(([className, text, symbol], i) => {
     const span = node.parts[i];
     if (span.className !== className) span.className = className;
     span.hidden = text === null;
     setText(span, text ?? "");
+    if (symbol && !span.querySelector("svg")) prependPicto(span, symbol); // `setText` dropped it
   });
 }
 
@@ -7482,13 +7624,14 @@ function renderSteps() {
       duration === null ? null : seconds(duration),
       t("main.orch.sub.calls", { calls: plural(calls, "call") }),
       turn.cost ? costText(turn.cost, t("main.cost.turn_label")) : null,
-      turn.footprint ? footprintText(turn.footprint, t("main.footprint.turn_label")) : null,
     ];
     headParts(node, [
       ["turn-group-title", t("main.turn.name", { n: String(i + 1) })],
       [`turn-group-status ${statusClass}`, statusLabel],
       ["turn-group-replay", turn.replayOf ? t("main.chat.replay_badge") : null],
       ["turn-group-figures", figures.filter(Boolean).join(" · ")],
+      ["turn-group-footprint is-energy", turnFootprint(turn.footprint, "energy"), "bolt"],
+      ["turn-group-footprint is-carbon", turnFootprint(turn.footprint, "carbon"), "leaf"],
       ["turn-group-message", quote(turn.message)],
     ]);
     node.head.title = turn.message;
@@ -8638,152 +8781,6 @@ function drawSchemaWires({ height, box }) {
   return parts;
 }
 
-// ---------- harness map (V1.4-2): the bricks in the paper's 7 subsystems ----------
-
-const HARNESS_SUBSYSTEMS = ["loop", "llm", "tools", "memory", "security", "orchestration", "extensibility"];
-const HARNESS_CORE = ["loop", "llm", "orchestration"]; // subsystems the harness core fills
-let harnessMapOrigin = null;
-
-function harnessRoleMarks(brick) {
-  const marks = [];
-  if (brick.roles.includes("guide")) marks.push(["◆", t("main.harness_map.roles.guide")]);
-  if (brick.roles.includes("sensor")) {
-    const kind = brick.sensor_kind === "inferred" ? "sensor_inferred" : "sensor_computed";
-    marks.push([brick.sensor_kind === "inferred" ? "◎" : "◉", t(`main.harness_map.roles.${kind}`)]);
-  }
-  if (!marks.length) marks.push(["·", t("main.harness_map.roles.capability")]);
-  return marks;
-}
-
-// K7: « Tout afficher » is the page's choice (kept while the page lives), not the session's.
-let harnessMapShowAll = false;
-
-// K7: a brick is named once the first module of the path shown that turns it on is done
-// (`scenario_changed.modules_done`, computed by the session), or when it is on; before that,
-// its place is empty. The core's bricks stay named, and so does a brick no module of the path
-// lights (no module will reveal it: the map says it is outside this path).
-function harnessBrickDiscovered(brick) {
-  if (harnessMapShowAll || !brick.first_module || HARNESS_CORE.includes(brick.subsystem)) return true;
-  if (brick.wanted && brick.available) return true;
-  return (store.scenarios?.modules_done ?? []).includes(brick.first_module);
-}
-
-function drawHarnessMap() {
-  const bricks = store.bricks?.bricks ?? [];
-  const body = document.getElementById("harness-map-body");
-  const grid = el("div", "harness-map-grid");
-  for (const id of HARNESS_SUBSYSTEMS) {
-    const box = el("section", "harness-map-box");
-    box.dataset.subsystem = id;
-    box.append(el("h4", "harness-map-box-title", t(`main.harness_map.subsystems.${id}`)));
-    for (const brick of bricks.filter((b) => b.subsystem === id)) {
-      const row = el("div", "harness-map-brick");
-      row.dataset.brick = brick.id;
-      if (!harnessBrickDiscovered(brick)) {
-        // An empty place, told in words (a dashed outline is only its look).
-        row.classList.add("is-empty");
-        row.append(el("span", "harness-map-name", t("main.harness_map.k7_to_discover", { n: brick.first_module })));
-        box.append(row);
-        continue;
-      }
-      const off = !(brick.wanted && brick.available);
-      if (off) row.classList.add("is-off");
-      const marks = harnessRoleMarks(brick);
-      const symbol = el("span", "harness-map-role", marks.map((m) => m[0]).join(""));
-      symbol.setAttribute("aria-hidden", "true");
-      row.append(symbol);
-      const name = el("span", "harness-map-name", brick.label_text);
-      row.append(name);
-      if (!harnessMapShowAll && !brick.first_module) {
-        row.classList.add("is-off-path");
-        row.append(el("span", "harness-map-off-path", t("main.harness_map.k7_off_path")));
-      }
-      const badge = el("span", "harness-map-discipline");
-      badge.dataset.discipline = brick.category;
-      badge.title = brick.category_text;
-      badge.setAttribute("role", "img");
-      badge.setAttribute("aria-label", brick.category_text);
-      row.append(badge);
-      const spoken = marks.map((m) => m[1]).join(", ") + (off ? `, ${t("main.harness_map.off_badge")}` : "");
-      row.append(el("span", "sr-only", ` (${spoken})`));
-      box.append(row);
-    }
-    if (HARNESS_CORE.includes(id)) {
-      const core = el("p", "harness-map-core", t(`main.harness_map.core.${id}`));
-      core.title = t("main.harness_map.core_label");
-      box.append(core);
-    }
-    grid.append(box);
-  }
-  const hadFocus = document.activeElement?.id === "harness-map-show-all";
-  const toggle = el("button", "harness-map-show-all", t("main.harness_map.k7_show_all"));
-  toggle.type = "button";
-  toggle.id = "harness-map-show-all";
-  toggle.setAttribute("aria-pressed", String(harnessMapShowAll));
-  toggle.addEventListener("click", () => {
-    harnessMapShowAll = !harnessMapShowAll;
-    drawHarnessMap();
-  });
-  body.replaceChildren(
-    el("p", "drawer-help", t("main.harness_map.intro")),
-    el("p", "drawer-help", t("main.harness_map.k7_fills_up")),
-    toggle,
-    el("p", "drawer-help", t("main.harness_map.legend_roles")),
-    el("p", "drawer-help", t("main.harness_map.legend_discipline")),
-    grid,
-    el("p", "drawer-help", t("main.harness_map.off_note")),
-    el("p", "drawer-help", t("main.harness_map.not_shown")),
-    harnessMapSources()
-  );
-  if (hadFocus) toggle.focus();
-}
-
-// CAP-3 (2026-10-27): the two sources as links opened in a new tab (URLs checked by hand,
-// not translated: `[[g:…]]` citations are for terms, not for raw links).
-function harnessMapSources() {
-  const p = el("p", "drawer-help harness-map-sources");
-  p.append(`${t("main.harness_map.sources_label")} `);
-  const arxiv = el("a", "", t("main.harness_map.source_arxiv"));
-  arxiv.href = "https://arxiv.org/abs/2609.00006";
-  arxiv.target = "_blank";
-  arxiv.rel = "noopener";
-  const fowler = el("a", "", t("main.harness_map.source_fowler"));
-  fowler.href = "https://martinfowler.com/articles/harness-engineering.html";
-  fowler.target = "_blank";
-  fowler.rel = "noopener";
-  p.append(arxiv, " ; ", fowler, ".");
-  return p;
-}
-
-function openHarnessMap(origin) {
-  if (!store.bricks) return;
-  harnessMapOrigin = origin;
-  drawHarnessMap();
-  const popover = document.getElementById("scenario-info-popover");
-  const fromGuide = popover.contains(origin);
-  if (fromGuide && popover.matches(":popover-open")) popover.hidePopover();
-  if (fromGuide) harnessMapOrigin = document.getElementById("scenario-info");
-  const dialog = document.getElementById("harness-map-dialog");
-  if (!dialog.open) dialog.showModal();
-}
-
-function setupHarnessMap() {
-  const dialog = document.getElementById("harness-map-dialog");
-  const open = document.getElementById("harness-map-open");
-  open.addEventListener("click", () => openHarnessMap(open));
-  document.getElementById("harness-map-close").addEventListener("click", () => dialog.close());
-  // Escape (native), « Fermer » or a click on the backdrop: the focus goes back to the opener.
-  // A legend term (`[[g:…]]`, CAP-3) opens the glossary panel, which the modal map would keep
-  // inert under its backdrop: close the map first (runs before glossary.js's document handler).
-  dialog.addEventListener("click", (event) => {
-    if (event.target === dialog || event.target.closest?.(".glossary-cite")) dialog.close();
-  });
-  dialog.addEventListener("close", () => {
-    harnessMapOrigin?.focus();
-    harnessMapOrigin = null;
-  });
-}
-
 // ---------- audit log: the whole file, read only (story 8) ----------
 
 async function openAudit() {
@@ -8915,7 +8912,7 @@ async function boot() {
   document.getElementById("follow-live").addEventListener("click", followLive);
   document.getElementById("event-log-head").addEventListener("click", toggleJournal);
   initToolbar(document.querySelector(".top-bar")); // D3 (I-16)
-  setupHarnessMap();
+  setupHarnessMap({ bricks: () => store.bricks?.bricks ?? [], scenarios: () => store.scenarios, openBrick: openBrickFromMap });
   document.getElementById("audit-close").addEventListener("click", () =>
     document.getElementById("audit-dialog").close()
   );
@@ -8964,7 +8961,6 @@ async function boot() {
     store.liveFrom = body.seq ?? 0;
     store.sessionState = body.session_state;
     // V1.5 story 4 (review): the view's buttons follow a turn already going at the load too.
-    if (body.session_state && body.session_state.active_model !== undefined) sessionStateChanged(body.session_state);
     store.activeModel = body.active_model ?? null;
     store.architecture = body.architecture_changed || { nodes: [], edges: [] };
     store.bricks = body.bricks_changed;
@@ -8991,9 +8987,10 @@ async function boot() {
     // AD-16: a failed boot fetch still lets the live stream take over.
   }
   render();
-  loadModelList();
+  const models = loadModelList();
   restoreProgress(); // H2: before any write of the progress kept by the browser
   launchFromQuery(); // E1
+  models.then(openFromQuery); // U7: the menu opens once its list is read
 
   // Replay the whole journal: a reload rebuilds past and in-progress turns (AD-1). Once it
   // reaches the snapshot's tip, the page says so (`data-journal-replayed`, read by the E2E run).

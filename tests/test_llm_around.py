@@ -11,6 +11,7 @@ import subprocess
 import time
 from pathlib import Path
 
+import httpx
 import pytest
 from fake_engine import FakeEngine
 from test_cloud import Provider, _cloud_session, delta, sse
@@ -19,6 +20,7 @@ from test_model_switch import Tracker, _files, _session
 
 from harness_lab.session import llm_lab
 from harness_lab.trace.journal import get_journal
+from harness_lab.ui_texts import load_ui_texts
 from harness_lab.web.app import STATIC_DIR
 
 # In the CI, node missing is a failure: these tests are part B's only ones there.
@@ -38,12 +40,18 @@ class Node {
   set textContent(value) { this.own = value; this.children = []; }
   setAttribute(name, value) { this.attributes[name] = value; }
   append(...nodes) { this.children.push(...nodes); }
+  appendChild(node) { this.children.push(node); return node; }
   replaceChildren(...nodes) { this.own = ""; this.children = nodes; }
   querySelector(query) {
     const step = query.match(/data-step="(\\w+)"/)[1];
     return this.children.find((c) => c.dataset.step === step) ?? null;
   }
   focus() {}
+  // U10: what `footprintTable` asks of a table.
+  createTHead() { return this.appendChild(new Node()); }
+  createTBody() { return this.appendChild(new Node()); }
+  insertRow() { return this.appendChild(new Node()); }
+  insertCell() { return this.appendChild(new Node()); }
 }
 const nodes = {};
 const $ = (id) => (nodes[id] ??= new Node());
@@ -57,13 +65,28 @@ globalThis.localStorage = {
   getItem: (k) => kept[k] ?? null, setItem: (k, v) => (kept[k] = v),
   removeItem: (k) => delete kept[k],
 };
-const { content, given } = JSON.parse(readFileSync(0, "utf8"));
+const { content, given, uiTexts } = JSON.parse(readFileSync(0, "utf8"));
 const text = (path, values = {}) => {
   const found = path.split(".").reduce((o, k) => o?.[k], content) ?? "";
   const raw = typeof found === "object" ? found[values.count === 1 ? "one" : "other"] : found;
   return raw.replace(/\\{(\\w+)\\}/g, (all, k) => values[k] ?? all);
 };
 const t = (key) => key;
+// U5: the page's own footprint module, on the shipped texts (`t` above only names its key).
+const { measured, footprintNotes, footprintRows, footprintTable, pictoEl } = await (async () => {
+  globalThis.document ??= {
+    documentElement: { lang: "fr" }, createElement: el, createElementNS: () => el("svg", ""),
+    readyState: "complete", querySelectorAll: () => [], querySelector: () => null,
+    addEventListener() {}, getElementById: () => null,
+  };
+  globalThis.addEventListener ??= () => {};
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: true, json: async () => uiTexts });
+  await (await import("./static/i18n.js")).ready;
+  globalThis.fetch = real;
+  const { iconEl } = await import("./static/icons.js");
+  return { ...(await import("./static/footprint-table.js")), pictoEl: iconEl };
+})();
 const section = () => ({});
 const decimals = () => new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
 const READING_KEY = "reading";
@@ -71,6 +94,8 @@ const store = {
   content, textLimit: 2000, activeModel: null, session: {}, dist: {}, load: { timer: null },
   pending: { generate: null }, reading: { own: false, cost: { model: null, text: null } },
 };
+// U11: part D is its own module (`llm-structured.js`, run whole in `test_llm_structured`).
+const structured = { settled: 0, event() {}, settle() { this.settled += 1; } };
 const out = [];
 """
 
@@ -84,20 +109,30 @@ FIELD = ("// ---------- S7: part B's own text ----------", "\n// ---------- ")
 LOAD = ("// ---------- section A: the model's load ----------", "\n// ---------- ")
 DURATION = ("const duration = (ms) =>", "\n\n")
 JOURNAL = ("function applyEnvelope(envelope) {", "\n}\n")
+BLOCK = ("function footprintBlock(", "\n}\n")
 
 
 def _run(tmp_path: Path, parts: list[tuple[str, str]], script: str, given=None):  # noqa: ANN001, ANN202
     """What `script` pushed in `out`, run after these parts of the page's code."""
     source = (STATIC_DIR / "llm.js").read_text(encoding="utf-8")
-    code = [_part(source, *part) + ("\n}\n" if part is JOURNAL else "\n") for part in parts]
+    code = [
+        _part(source, *part) + ("\n}\n" if part in (JOURNAL, BLOCK) else "\n") for part in parts
+    ]
     path = tmp_path / "around.mjs"
     path.write_text(
         HARNESS + "\n".join(code) + script + "\nconsole.log(JSON.stringify(out));\n",
         encoding="utf-8",
     )
+    static = tmp_path / "static"
+    static.mkdir(exist_ok=True)
+    (static / "package.json").write_text('{"type": "module"}', encoding="utf-8")
+    for name in ("footprint-table.js", "i18n.js", "icons.js"):
+        shutil.copy(STATIC_DIR / name, static / name)
+    texts = {"language": "fr", "texts": load_ui_texts("fr")}
+    lab = llm_lab.load_lab_content("fr").model_dump()
     done = subprocess.run(
         [shutil.which("node") or "node", str(path)],
-        input=json.dumps({"content": llm_lab.load_lab_content("fr").model_dump(), "given": given}),
+        input=json.dumps({"content": lab, "given": given, "uiTexts": texts}),
         capture_output=True,
         encoding="utf-8",
         timeout=60,
@@ -132,18 +167,28 @@ def test_a_real_load_s_time_is_the_one_the_blocks_show(tmp_path):
         """
 store.lastLoad = given;
 renderLastLoad();
-out.push($("loading-blocks").children.map((b) => b.children.at(-1).textContent));
-out.push($("loading-together").textContent, duration(given.at(-1).payload.duration_ms));
+const [group, ready] = $("loading-blocks").children;
+const [brace, inner] = group.children;
+const last = (b) => b.children.at(-1).textContent;
+out.push([...inner.children.map(last), last(ready)]);
+out.push(brace.textContent);
+out.push(duration(given.at(-1).payload.duration_ms));
 """,
         events,
     )
-    assert blocks == ["durée commune"] * 3 + [f"en tout : {total}"]
+    # U10: the three steps carry no time of their own, the brace says it once.
+    assert blocks == [  # each of the three: its title alone, then « Prêt » and its time
+        "Lire le fichiersur le disque",
+        "Placer en mémoireles poids du modèle",
+        "Réserver le contextesa mémoire de travail",
+        f"en tout : {total}",
+    ]
     shown = (
         f"{engine['duration_ms']:.0f} ms"
         if engine["duration_ms"] < 999.5
         else f"{engine['duration_ms'] / 1000:.1f} s"
     )
-    assert together.startswith(f"Lire, placer et réserver : {shown} pour les trois ensemble")
+    assert together == f"Mesurées ensemble : {shown}"
 
 
 @needs_node
@@ -322,6 +367,25 @@ applyEnvelope(idle);
 
 
 @needs_node
+def test_back_to_rest_and_only_then_part_d_is_settled(tmp_path):
+    """U11: an answer whose end never came is closed by the session's `idle`, not before."""
+    running, rest = _run(
+        tmp_path,
+        [JOURNAL],
+        """
+function feedBar() {}
+function renderModel() {}
+function refreshWitness() {}
+function renderBusy() { out.push(structured.settled); }
+for (const state of ["llm_lab", "idle"]) {
+  applyEnvelope({ seq: 1, kind: "session_state", payload: { state, reason_text: null } });
+}
+""",
+    )
+    assert (running, rest) == (0, 1)
+
+
+@needs_node
 def test_part_c_s_greyed_button_says_a_whole_sentence(tmp_path):
     """The capabilities' reason is a clause, or already whole sentences; without a model, the
     page's own line says it."""
@@ -374,7 +438,6 @@ const LANES = ["a", "b"];
 const compareLane = (id) => /\\.(a|b)$/.exec(id || "")?.[1] ?? null;
 const samplingFr = (trace) => `T ${trace.temperature}`;
 const samplingToSend = () => ({});
-const impactLine = () => ({ line: "", note: "" });
 const refusalText = (answer) => answer.body.detail;
 const markBlocked = () => {};
 const busyReason = () => null;
@@ -389,9 +452,21 @@ const post = () => new Promise((resolve) => (reply = resolve));
 const status = () => $("twice-status").textContent;
 const side = (id) =>
   Object.fromEntries(
-    ["thought", "answer", "state", "figures", "note"].map((n) => [n, twiceNode(id, n).textContent])
+    ["thought", "answer", "state", "note"].map((n) => [n, twiceNode(id, n).textContent])
   );
 $("reading-prompt").value = "Combien ?";
+// U10: the common table's heading and rows, `null` while it is not shown.
+const table = () => {
+  const node = $("twice-footprint");
+  if (node.hidden) return null;
+  const [head, body] = node.children[0].children;
+  return [...head.children, ...body.children].map((r) => r.children.map((c) => c.textContent));
+};
+const refuse = async () => {
+  const asked = compareReasoning();
+  reply({ ok: false, body: { detail: "Refus de test." } });
+  await asked;
+};
 const start = async () => {
   const asked = compareReasoning();
   return async (id) => { reply({ ok: true, body: { request_id: id } }); await asked; };
@@ -406,7 +481,7 @@ def _twice(tmp_path, events, script):  # noqa: ANN001, ANN202
         if e.kind
         in ("llm_generation_started", "llm_token", "reasoning_cut", "llm_generation_ended")
     ]
-    return _run(tmp_path, [DURATION, FIELD, PART_C], TWICE + script, given)
+    return _run(tmp_path, [DURATION, FIELD, PART_C, BLOCK], TWICE + script, given)
 
 
 @needs_node
@@ -414,7 +489,7 @@ def test_part_c_shows_its_run_even_when_it_ends_before_the_click_s_answer(tmp_pa
     engine, session = _reasoning_session("")
     engine.outputs = ["Quatre.", "Je compte.\n</think>\n\nQuatre."]
     run, events = _compare_reasoning(session, reasoning=False, reasoning_b=True)
-    early, late, after = _twice(
+    early, late, after, refused, again = _twice(
         tmp_path,
         events,
         f"""
@@ -422,21 +497,39 @@ const answer = await start();
 given.forEach(twiceEvent);  // all of it before the POST's answer: held
 out.push(status());
 await answer("{run}");
-out.push([status(), side("a"), side("b"), store.pending.twice]);
+out.push([status(), side("a"), side("b"), store.pending.twice, table()]);
 for (const e of given) {{  // stage 4's or another tab's run, afterwards
   const other = JSON.parse(JSON.stringify(e).replaceAll("{run}.", "llm99."));
   twiceEvent(other);
 }}
 out.push([status(), side("a").answer, side("b").answer]);
+const figures = JSON.stringify(table());
+await refuse();  // the former answers are still there, their figures too
+out.push(status() === "Refus de test." && JSON.stringify(table()) === figures);
+await start();  // asked again, not answered yet: the former figures are gone
+out.push(table());
 """,
     )
     assert early == "Sans réflexion d'abord, puis avec…"
-    said, a, b, pending = late
+    said, a, b, pending, table = late
     assert said == "Les deux réponses sont là." and pending is None
     assert a["thought"] == "" and a["answer"] == "Quatre."
     assert a["note"] == "Aucune réflexion demandée ni reçue."
     assert b["thought"].startswith("Je compte.") and b["answer"] == "Quatre."
     assert after == [said, "Quatre.", "Quatre."]
+    ended = [e.payload for e in events if e.kind == "llm_generation_ended"]
+    head, reasoning, answered, duration, cost, *rest = table
+    assert head == ["", "Sans réflexion", "Avec réflexion"]
+    thought = ended[1]["reasoning_tokens"]
+    assert reasoning == ["Tokens de réflexion", "aucune reçue", f"{thought} tokens"]
+    assert answered == ["Tokens de réponse"] + [f"{e['answer_tokens']} tokens" for e in ended]
+    assert duration[0] == "Durée" and all(c.endswith(" s") for c in duration[1:])
+    assert cost == ["Coût", "0 $ d'API", "0 $ d'API"]
+    # CodeCarbon absent: « non mesuré », never a 0.
+    assert rest == [
+        [name, "non mesuré", "non mesuré"] for name in ("Électricité", "Carbone", "Eau")
+    ]
+    assert refused is True and again is None
 
 
 @needs_node
@@ -460,12 +553,21 @@ def test_part_c_stopped_during_the_first_answer_never_announces_the_second(tmp_p
 const answer = await start();
 await answer("{run}");
 const seen = given.map((e) => (twiceEvent(e), status()));
-out.push([...new Set(seen)], side("b"), store.pending.twice);
+out.push([...new Set(seen)], side("b"), [store.pending.twice, table()]);
 """,
     )
     assert seen == ["Sans réflexion d'abord, puis avec…", "Comparaison arrêtée."]
-    assert b["state"] == "La seconde réponse n'a pas eu lieu." and b["figures"] == ""
-    assert pending is None
+    assert b["state"] == "La seconde réponse n'a pas eu lieu."
+    assert pending[0] is None
+    # The first answer's figures stay, its heading says it was cut; the second never ran.
+    head, reasoning, answered, took, cost, *rest = pending[1]
+    assert head == ["", "Sans réflexion (interrompue)", "Avec réflexion (n'a pas eu lieu)"]
+    count = next(e.payload for e in events if e.kind == "llm_generation_ended")["answer_tokens"]
+    assert count > 0 and answered[1].startswith(f"{count} token")
+    assert reasoning[1] == "aucune reçue" and took[1].endswith(" s") and cost[1] == "0 $ d'API"
+    # Never « 0 s » nor « aucune reçue » for an answer that did not happen.
+    assert [row[2] for row in pending[1][1:]] == ["non mesuré"] * 7
+    assert all(row[1] == "non mesuré" for row in rest)
 
 
 @needs_node
@@ -479,14 +581,14 @@ def test_part_c_a_failed_first_answer_is_not_said_finished(tmp_path):
     end = next(e for e in failed if e.kind == "llm_generation_ended" and e.step_id == f"{broken}.a")
     assert end.payload["status"] == "error"
     end.payload["request_id"] = f"{run}.a"
-    seen, a, b = _twice(
+    seen, shown, b = _twice(
         tmp_path,
         [*first, end, *second],
         f"""
 const answer = await start();
 await answer("{run}");
 const seen = given.map((e) => (twiceEvent(e), status()));
-out.push([...new Set(seen)], side("a"), side("b"));
+out.push([...new Set(seen)], table(), side("b"));
 """,
     )
     assert seen == [
@@ -494,7 +596,10 @@ out.push([...new Set(seen)], side("a"), side("b"));
         "La première réponse a échoué, la seconde est en cours.",
         "Comparaison terminée avec une erreur.",
     ]
-    assert a["figures"] == "Tokens et durée non mesurés."
+    # One answer failed before any output: nothing known of it, the other keeps its figures.
+    assert shown[0] == ["", "Sans réflexion (en erreur)", "Avec réflexion"]
+    assert [row[1] for row in shown[1:]] == ["non mesuré"] * 7
+    assert shown[2][2].endswith(" tokens") and shown[4][2] == "0 $ d'API"
     assert b["answer"] == "Quatre."
 
 
@@ -563,6 +668,26 @@ PART_B = (
 )
 
 
+# The page around part B: what its functions take from the rest of the file.
+READING = """
+Object.defineProperty(Node.prototype, "classList", {
+  get() { return { toggle() {}, remove() {}, add() {} }; },
+});
+const samplingFr = () => "";
+const quote = (value) => value;
+const visibleBlanks = (value) => value;
+const usd = String;
+store.gen = {};
+store.win = {};
+$("window-diagram").hidden = true;
+Node.prototype.querySelector = () => new Node();
+Node.prototype.querySelectorAll = () => [0, 1].map(() => Object.assign(new Node(), { style: {} }));
+Object.assign(globalThis.document, { querySelector: () => null });
+function renderWindow() {}
+function windowToken() {}
+"""
+
+
 @needs_node
 @pytest.mark.parametrize(
     ("output", "answer", "status"),
@@ -585,25 +710,13 @@ def test_part_b_shows_the_reflection_and_why_an_answer_is_empty(tmp_path, output
         for e in _generate(session, "Combien ?")
         if e.kind in ("llm_generation_started", "llm_token", "llm_generation_ended")
     ]
-    shown, said, hidden, thought, title = _run(
+    seconds = events[-1]["payload"]["duration_ms"] / 1000  # as the table writes it, in French
+    took = f"{seconds:.1f}".removesuffix(".0").replace(".", ",") + " s"
+    shown, said, hidden, thought, title, impact = _run(
         tmp_path,
-        [PART_B, PART_C],
-        """
-Object.defineProperty(Node.prototype, "classList", {
-  get() { return { toggle() {}, remove() {}, add() {} }; },
-});
-const samplingFr = () => "";
-const quote = (value) => value;
-const visibleBlanks = (value) => value;
-const usd = String;
-store.gen = {};
-store.win = {};
-$("window-diagram").hidden = true;
-Node.prototype.querySelector = () => new Node();
-Node.prototype.querySelectorAll = () => [0, 1].map(() => Object.assign(new Node(), { style: {} }));
-globalThis.document = { querySelector: () => null };
-function renderWindow() {}
-function windowToken() {}
+        [PART_B, PART_C, BLOCK],
+        READING
+        + """
 for (const { kind, payload } of given) {
   if (kind === "llm_generation_started") renderGenerationStarted(payload);
   else if (kind === "llm_token") renderToken(payload);
@@ -612,12 +725,85 @@ for (const { kind, payload } of given) {
 out.push($("reading-answer").textContent);
 out.push($("generate-status").textContent, $("reading-thinking").hidden);
 out.push($("reading-thought").textContent, $("reading-thinking-title").textContent);
+const [table, ...notes] = $("reading-measures").children;
+const line = (r) => r.children.map((c) => c.textContent).join(" : ");
+const rows = table.children.at(-1).children.map(line);
+out.push([...rows, ...notes.map((c) => c.textContent)]);
 """,
         events,
     )
     assert shown == answer
     assert said.startswith(status)
+    assert impact == [  # U5: CodeCarbon absent (`conftest`), said with its reason, never a 0
+        "Débit de lecture : non mesuré",
+        "Débit de sortie : non mesuré",
+        "Durée : " + took,
+        "Coût : 0 $ d'API",
+        "Électricité : non mesuré",
+        "Carbone : non mesuré",
+        "Eau : non mesuré",
+        "Empreinte locale indisponible : CodeCarbon n'est pas installé sur ce poste.",
+    ]
     thinks = output.startswith("<think>")
     assert hidden is not thinks and bool(thought) is thinks
     if thinks:
         assert title.startswith("Réflexion avant la réponse : ") and "aucune" not in title
+
+
+def _cut_stream(how: str):  # noqa: ANN202
+    """A priced cloud model cut after its first words: « Arrêter », or the connection lost."""
+    held = {}
+
+    def stream():  # noqa: ANN202
+        yield sse(delta(content="Quatre.")).split(b"data: [DONE]")[0]
+        if how == "error":
+            raise httpx.ReadError("coupure de test")
+        held["session"].stop()
+        yield sse(delta(content=" Cinq."))
+
+    answer = httpx.Response(200, content=stream(), headers={"content-type": "text/event-stream"})
+    held["session"] = _cloud_session("mistral", Provider(answer))
+    return held["session"]
+
+
+@needs_node
+@pytest.mark.parametrize(
+    ("how", "status", "heading"),
+    [
+        ("stop", "cancelled", "Réponse interrompue"),
+        ("error", "error", "Réponse en erreur"),
+    ],
+)
+def test_part_b_keeps_the_known_figures_of_a_call_cut_short(tmp_path, how, status, heading):
+    """U10: a paid call stopped or failed on the way is billed: its cost stays on the screen."""
+    events = [
+        {"kind": e.kind, "step_id": e.step_id, "payload": e.payload}
+        for e in _generate(_cut_stream(how), "Combien ?")
+        if e.kind in ("llm_generation_started", "llm_token", "llm_generation_ended")
+    ]
+    end = events[-1]["payload"]
+    assert end["status"] == status and end["cost_in_usd"] > 0
+    refused = end | {"hosting": None, "cost_in_usd": None, "cost_out_usd": None}
+    refused |= {"reasoning_tokens": 0, "answer_tokens": 0, "status": "error"}
+    table, nothing = _run(
+        tmp_path,
+        [PART_B, PART_C, BLOCK],
+        READING
+        + """
+for (const { kind, payload } of given.events) {
+  if (kind === "llm_generation_started") renderGenerationStarted(payload);
+  else if (kind === "llm_token") renderToken(payload);
+  else renderGenerationEnded(payload);
+}
+const [head, body] = $("reading-measures").children[0].children;
+out.push([...head.children, ...body.children].map((r) => r.children.map((c) => c.textContent)));
+renderGenerationEnded(given.refused);
+out.push($("reading-measures").hidden);
+""",
+        {"events": events, "refused": refused},
+    )
+    rows = dict(table)
+    assert rows[""] == heading
+    assert rows["Coût"].endswith(" $") and any(c in "123456789" for c in rows["Coût"])
+    assert rows["Débit de lecture"] == "non mesuré" and rows["Durée"].endswith(" s")
+    assert nothing is True  # refused before any answer: nothing known, no table of gaps

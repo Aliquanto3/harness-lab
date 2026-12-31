@@ -73,16 +73,30 @@ def _cost_lines(consumption: dict[str, Any] | None, lang: str) -> list[str]:
         lines.append(msg("session.memo.cost_free", lang, count=free))
     if unknown > 0:
         lines.append(msg("session.memo.cost_unknown", lang, count=unknown))
-    if c.get("impact_calls", 0) > 0:
-        lines.append(
-            msg(
-                "session.memo.cost_footprint",
-                lang,
-                energy=_range(c["energy_wh_min"], c["energy_wh_max"], lang),
-                grams=_range(c["gco2e_min"], c["gco2e_max"], lang),
-                count=c["impact_calls"],
+    return lines + _footprint_lines(c.get("footprint") or {}, lang)
+
+
+def _footprint_lines(footprint: dict[str, Any], lang: str) -> list[str]:
+    """U5: the electricity, the carbon and the water of each hosting on their own lines (two
+    scopes, never one sum), then the calls left out for want of a measure."""
+    lines: list[str] = []
+    missing = 0
+    for hosting in ("network", "local"):
+        part = footprint.get(hosting) or {}
+        missing += part.get("calls", 0) - part.get("measured", 0)
+        for name in ("energy_wh", "gco2e", "water_l"):
+            if part.get(f"{name}_min") is None:
+                continue
+            lines.append(
+                msg(
+                    f"session.memo.cost_{name}_{hosting}",
+                    lang,
+                    value=_range(part[f"{name}_min"], part[f"{name}_max"], lang),
+                    count=part["water_measured" if name == "water_l" else "measured"],
+                )
             )
-        )
+    if missing:
+        lines.append(msg("session.memo.cost_unmeasured", lang, count=missing))
     return lines
 
 

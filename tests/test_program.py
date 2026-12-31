@@ -901,13 +901,13 @@ def test_module_10_evaluates_the_agent_in_45_minutes_and_the_programme_totals_8h
     assert module.scenarios == ["eval_fail", "eval_case", "eval_suite", "eval_compare"]
     texts = {i: content.scenarios[i].full_text for i in module.scenarios}
     assert "En faire un cas" in texts["eval_case"] and "Enregistrer" in texts["eval_case"]
-    assert "Lancer la suite" in texts["eval_suite"] and "rejeu témoin" not in texts["eval_fail"]
+    assert "Tout lancer" in texts["eval_suite"] and "rejeu témoin" not in texts["eval_fail"]
     assert "[[g:witness_replay|rejeu témoin]]" in texts["eval_suite"]
     assert "réexécute les outils" in texts["eval_suite"] and "outils figés" in texts["eval_suite"]
     assert "[[g:llm_judge|juge LLM]]" in texts["eval_compare"]
-    assert "Comparer A et B" in texts["eval_compare"]
+    assert "3. Changer une chose, comparer" in texts["eval_compare"]
     assert "il ne se devine pas" in texts["eval_case"]
-    assert "[[g:demo|démo]]" in texts["eval_fail"] and "[[g:regression|" in texts["eval_fail"]
+    assert "est une démo :" in texts["eval_fail"] and "[[g:regression|" in texts["eval_fail"]
     # The hook of module 1: the agent fits in a few lines, the rest is the harness.
     assert "l'agent tient en quelques lignes" in content.scenarios["bare_llm"].full_text
     assert "L'agent tient en quelques lignes" in content.scenarios["eval_fail"].full_text

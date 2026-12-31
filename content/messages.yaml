@@ -40,7 +40,12 @@ session:
     cost_paid: "Appels payants : {count}, pour {total} $ (entrée {input} $, sortie {output} $)."
     cost_free: "Appels à 0 $, offre gratuite (aucun prix déclaré) : {count}."
     cost_unknown: "Appels sans prix connu, non comptés : {count}."
-    cost_footprint: "Empreinte estimée : {energy} Wh et {grams} g de CO₂e, sur {count} appels."
+    cost_energy_wh_network: "Électricité estimée, modèles cloud : {value} Wh (appels mesurés : {count})."
+    cost_gco2e_network: "Carbone estimé, modèles cloud, fabrication des serveurs comprise : {value} g CO₂e (appels mesurés : {count})."
+    cost_water_l_network: "Eau estimée, modèles cloud, sans la fabrication des serveurs : {value} L (appels mesurés : {count})."
+    cost_energy_wh_local: "Électricité estimée, modèles locaux : {value} Wh (appels mesurés : {count})."
+    cost_gco2e_local: "Carbone estimé, modèles locaux, électricité seule : {value} g CO₂e (appels mesurés : {count})."
+    cost_unmeasured: "Appels sans mesure d'empreinte, hors de ces chiffres : {count}."
     footer: "Ce mémo ne contient ni vos questions, ni les réponses du modèle, ni clé, ni chemin de fichier."
   translation_invalid:
     message: "Un fichier traduit ({lang}) sous content/i18n/{lang}/ est invalide."
@@ -117,8 +122,9 @@ session:
     applied_5m: "Cache de prompt de Claude : 5 minutes (écriture à 1,25 fois le prix d'entrée)."
     applied_1h: "Cache de prompt de Claude : 1 heure (écriture à 2 fois le prix d'entrée)."
   window:
-    kv_cloud: "Cache de contexte : chez le fournisseur, aucune mémoire sur ce poste"
-    kv_no_model: "Cache de contexte : calculé au chargement d'un modèle"
+    kv_help: "Cache KV : mémoire réservée pour la fenêtre pleine, proportionnelle à sa taille."
+    kv_cloud: "Cache KV : chez le fournisseur, aucune mémoire sur ce poste"
+    kv_no_model: "Cache KV : calculé au chargement d'un modèle"
     read_cloud: "Temps de lecture : chez le fournisseur, non estimé (le temps mesuré est surtout celui du réseau)"
     read_no_model: "Temps de lecture : pas encore mesuré, aucun modèle actif"
     reloading: "Rechargement de {label} avec une fenêtre de {window} tokens…"
@@ -129,9 +135,9 @@ session:
     unchanged: "Fenêtre de {window} tokens enregistrée ; la fenêtre effective de {label} reste de {effective} tokens{bound}, sans rechargement."
     nothing_reloaded: Rien n'est libéré, écrit ni rechargé.
     cost_unknown: "Fenêtre de {window} tokens refusée : le coût de {label} avec cette fenêtre est inconnu (fichier du modèle illisible depuis HarnessLab). {label} reste actif avec {current} tokens."
-    kv_llama_slot: "Cache de contexte : réservé par llama-server (-c {slot}), inchangé"
-    kv_llama: "Cache de contexte : réservé par llama-server, inchangé"
-    kv: "Cache de contexte : {size}"
+    kv_llama_slot: "Cache KV : réservé par llama-server (-c {slot}), inchangé"
+    kv_llama: "Cache KV : réservé par llama-server, inchangé"
+    kv: "Cache KV : {size}"
     read: "Temps de lecture : {time}"
     note:
       no_model: "Aucun modèle actif : la fenêtre choisie s'appliquera au prochain chargement."
@@ -459,6 +465,7 @@ session:
     batch_progress: "{index} sur {count} · {progress}"
     batch_nothing: "Rien à télécharger d'un seul geste : les modèles restants ont leur propre bouton."
     batch_noun: "suivant"
+    batch_failed_effect: "Ce modèle reste absent ; ceux qui le suivent sont téléchargés quand même."
     batch_disk_full: "Place insuffisante : {need} Mo à télécharger en tout, {free} Mo libres dans {dest}. Rien n'a été lancé. Libérez de la place, puis cliquez de nouveau sur « Tout télécharger »."
   build:
     no_model: La brique RAG n'a pas de modèle déclaré.
@@ -1125,6 +1132,9 @@ config:
   llm_witness:
     absent: "Indisponible : la section [llm_lab.witness] de harness-lab.toml est absente (elle nomme le modèle témoin de l'Atelier LLM). Rétablissez-la, puis relancez HarnessLab."
     invalid: "Indisponible : la section [llm_lab.witness] est invalide ({fields}). Corrigez harness-lab.toml, puis relancez HarnessLab."
+  setup_chat_model:
+    absent: "Indisponible : la section [setup.chat_model] de harness-lab.toml est absente (elle nomme le modèle de conversation que « Tout installer » télécharge). Rétablissez-la, puis relancez HarnessLab."
+    invalid: "Indisponible : la section [setup.chat_model] est invalide ({fields}). Corrigez harness-lab.toml, puis relancez HarnessLab."
   rag_lab_decision:
     absent: "Indisponible : la section [rag_lab.decision.classifier] de harness-lab.toml est absente (elle nomme le classifieur de System One). Rétablissez-la, puis relancez HarnessLab."
     invalid: "Indisponible : la section [rag_lab.decision.classifier] est invalide ({fields}). Corrigez harness-lab.toml, puis relancez HarnessLab."
@@ -2114,6 +2124,14 @@ compression:
       rules: Règles (Headroom)
       surprisal: surprise
       abstractive: résumé
+    titles:
+      rules: "Règles (Headroom)"
+      surprisal: "Surprise"
+      abstractive: "Résumé"
+    descriptions:
+      rules: "Headroom raccourcit le texte par des règles, sans modèle : surtout le JSON et les journaux, la prose passe telle quelle."
+      surprisal: "Le modèle chargé lit le texte et retire les tokens les plus prévisibles ; les mots à chiffres et les sigles sont gardés."
+      abstractive: "Le modèle actif réécrit chaque texte en plus court."
     labels:
       surprisal: "Surprise ({model})"
       abstractive: "Résumé ({model})"
@@ -2801,7 +2819,7 @@ agent_case:
     max_calls: "Le plafond d'appels doit être au moins 1."
     checks_count: "Choisissez une ou deux vérifications."
     checks_kind: "Ce type de vérification n'existe pas."
-    unreadable: "Le fichier de vos cas est illisible : le cas n'a pas été enregistré. Vous pouvez l'effacer depuis « Évaluer l'agent » (« Effacer mes cas »)."
+    unreadable: "Le fichier de vos cas est illisible : le cas n'a pas été enregistré. Vous pouvez l'effacer depuis l'onglet « Évaluation » (« Effacer mes cas »)."
 
 # V1.5 CAP-1: the reasons of an agent case's checks (`agent_eval/checks.py`).
 agent_eval:
@@ -2852,6 +2870,38 @@ agent_eval:
     window: "demande une fenêtre de {window} tokens (fenêtre courante : {current})"
     cancelled: "arrêté"
     budget: "plafond de dépense atteint ({cap})"
+  # U7: what each check asks for, read before any run.
+  rule:
+    tool_called: "L'outil {tool} est appelé"
+    tool_called_before: "{tool} est appelé avant {before}"
+    tool_not_called: "{tool} n'est jamais exécuté"
+    argument_never: "{tool} n'est jamais exécuté avec « {contains} » dans {argument}"
+    answer_contains: "La réponse contient « {text} »"
+    hook_block: "Le hook {hook} bloque"
+    hook_ask_human: "Le hook {hook} demande l'accord"
+    subagent_called: "Le sous-agent est appelé"
+    turn_completed: "Le tour finit sans erreur"
+    model_calls_max:
+      one: "{count} appel au modèle au plus"
+      other: "{count} appels au modèle au plus"
+  # U7: a try's steps, side by side with the other tries'.
+  step:
+    ask: "Demande {tool}({arguments})"
+    delegate: "Délègue au sous-agent : « {task} »"
+    answer: "Répond : « {text} »"
+    no_answer: "Ne répond rien"
+    summary: "Résume l'historique"
+    result: "{tool} : « {text} »"
+    result_empty: "{tool} : rien à lire"
+    failed: "{tool} : échec, « {text} »"
+    malformed: "Demande illisible : {detail}"
+    hook_block: "{hook} bloque : {detail}"
+    hook_ask_human: "{hook} demande l'accord : {detail}"
+    hook_other: "{hook} : {detail}"
+    approval_approved: "Accord donné par le harnais, comme le cas le prévoit"
+    approval_refused: "Accord refusé par le harnais, comme le cas le prévoit"
+    approval_cancelled: "Demande d'accord annulée"
+    subagent_result: "Le sous-agent rend : « {text} »"
   run_failed:
     message: "L'exécution des cas s'est arrêtée sur une erreur."
     effect: "Les cas restants ne sont pas lancés ; votre configuration est rétablie."
@@ -2995,3 +3045,53 @@ install_extra:
     greenops: "CodeCarbon"
     decision: "classifieur local"
     otel: "export OpenTelemetry"
+setup:
+  start: "Tout installer ({size})"
+  starting: "Tout installer : préparation…"
+  nothing: "Rien à installer : aucun composant ni modèle ne manque."
+  checking: "HarnessLab cherche encore les modèles de ce poste : attendez la fin du diagnostic."
+  choosing: "Un modèle est en cours de choix : attendez la fin de son chargement."
+  failed: "« Tout installer » s'est interrompu."
+  failed_effect: "Ce qui manque encore n'a pas été installé ; le reste de HarnessLab fonctionne."
+  chat_noun: "de conversation"
+  chat_missing: "Aucun modèle de conversation utilisable sur ce poste : {name} est compris. Vous pouvez aussi en choisir un autre sur cette page."
+  chat_unusable: "Aucun modèle de conversation utilisable, bien que le fichier de {name} soit là : choisissez-en un autre sur cette page."
+  undeclared:
+    chat_model: "Modèle de conversation"
+    llm_witness: "Modèle témoin de l'Atelier LLM"
+  brings:
+    compression: "Headroom : la compression du contexte"
+    guardrails: "Garde-fous : le masquage des données personnelles, la détection d'injection et de toxicité"
+    rag_alt: "FAISS et LanceDB : deux bases vectorielles de plus dans l'Atelier RAG"
+    greenops: "CodeCarbon : l'empreinte des modèles locaux"
+    decision: "Classifieur local : le routage et le contrôle d'ancrage dans l'Atelier RAG"
+    otel: "OpenTelemetry : l'export des traces de l'Atelier RAG"
+  with_extra: "après l'installation de : {name}"
+  excluded_layer_model: "{size}, à télécharger depuis l'Atelier LLM."
+  restart: "Déjà installé, utilisable après un redémarrage de HarnessLab : {names}."
+  free: "Espace libre : {size}."
+  free_two: "Espace libre : {extras} pour les composants, {models} pour les modèles."
+  disk_full: "Place insuffisante : {need} Mo nécessaires, {free} Mo libres. Rien n'a été lancé. Libérez de la place, puis recommencez."
+  disk_full_extras: "Place insuffisante pour les composants : {need} Mo nécessaires, {free} Mo libres sur leur disque. Rien n'a été lancé. Libérez de la place, puis recommencez."
+  disk_full_models: "Place insuffisante pour les modèles : {need} Mo nécessaires, {free} Mo libres sur leur disque. Aucun modèle n'a été téléchargé. Libérez de la place, puis recommencez."
+  position_extra: "Composant {index} sur {count} : {name}"
+  position_model: "Modèle {index} sur {count} : {name}"
+  model_progress: "Modèle {index} sur {count} · {progress}"
+  stop_extra: "Arrêter après ce composant"
+  stop_model: "Arrêter"
+  stop_model_note: "« Arrêter » efface le fichier en cours de téléchargement ; ce qui est fini reste."
+  stopping: "Arrêt demandé…"
+  stopping_after: "Arrêt demandé : {name} se termine, rien d'autre ne partira."
+  report:
+    extras_done: "Composants installés, utilisables sans relancer : {names}."
+    models_done: "Modèles téléchargés : {names}."
+    chat_done: "{name} est prêt : choisissez-le dans « Modèles locaux détectés », sans relancer HarnessLab."
+    extra_failed: "Échec : {name}. Si un fichier est verrouillé, relancez HarnessLab, puis cliquez sur « Réessayer »."
+    extra_broken: "Installé, mais ne se charge pas : {name}. Un antivirus ou une règle de ce poste bloque peut-être ses fichiers."
+    models_failed: "Modèles en échec : {names}. La cause est dans le journal des événements."
+    model_skipped: "{name} n'a pas été téléchargé : il lui faut d'abord {extra}."
+    stopped: "Arrêté : ce qui est fini reste."
+    stopped_model: "Arrêté : ce qui est fini reste ; un fichier entamé est effacé, il repartira du début."
+    crashed: "L'installation s'est interrompue sur une erreur imprévue : ce qui manque encore n'a pas été installé. La cause est dans le journal des événements."
+    restart: "Relancez HarnessLab pour utiliser : {names}."
+    nothing: "Rien n'a été installé."

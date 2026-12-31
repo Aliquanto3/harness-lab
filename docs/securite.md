@@ -100,7 +100,7 @@ Les compteurs, le journal et la carte « Trio létal » se mettent à jour en di
 scénarios est relu quand vous revenez sur la page. Rien n'est grisé en attendant un scénario : une
 ligne dit seulement que rien n'est encore noté.
 
-Le bouton **Activité** est dans la barre de navigation des six pages. Son compteur rouge
+Le bouton **Activité** est dans la barre de navigation des sept pages. Son compteur rouge
 compte les refus et les blocages de la séance. Il ne revient à zéro qu'au redémarrage de
 HarnessLab, comme le journal de sécurité. Un clic ouvre les 5 derniers événements (outil, garde-fou ou hook,
 décision, raison). Il liste aussi les appels de modèle (filtre « Sécurité seulement »). Le lien « Journal de sécurité (page Sécurité) » ouvre la page Sécurité sur son onglet « Le journal ».
@@ -297,12 +297,13 @@ Les économies du harnais se voient maintenant en tokens et en dollars. Détail 
   l'Orchestration donne le montant économisé en dollars, quand il est connu.
 - **Sous-agent** : une ligne dédiée (tokens, coût, empreinte) apparaît sous « Délégation au
   sous-agent ». Elle est déjà comprise dans le total du tour : ne l'ajoutez pas.
-- **Mémoire de contexte locale (KV-cache)** : un modèle local garde en mémoire le début de la
+- **Cache KV (mémoire de contexte locale)** : un modèle local garde en mémoire le début de la
   conversation déjà lu. Une ligne « *n* tokens repris sans recalcul · environ *x* s évitées »
   apparaît alors dans le compteur de l'appel.
-- **Bilan de la séance** : le bouton **Dépense** de la barre de navigation affiche « Dépense … $
-  · économisé … $ ». Il dit « surcoût du cache … $ » si le cache a coûté plus qu'il n'a
-  rapporté. En séance locale, sans coût, il dit le temps de calcul évité. Un clic ouvre le
-  « Bilan de la séance » : deux barres (sans optimisation, coût réel), le pourcentage
-  économisé, la part du cache et de la compression, et un lien « Détail par appel ». Sans
-  économie chiffrée, il dit « Aucune économie mesurée pour l'instant ».
+- **Bilan de la séance** : le bouton **Dépense** de la barre de navigation donne le coût et le
+  carbone de la séance (« 0,02 $ · 0,3 g CO₂e »), puis « économisé … $ ». Il dit « surcoût du
+  cache … $ » si le cache a coûté plus qu'il n'a rapporté. En séance locale, sans coût, il dit le
+  temps de calcul évité. Un clic ouvre le « Bilan de la séance » : le tableau coût et empreinte,
+  deux barres (sans optimisation, coût réel), le pourcentage économisé, la part du cache et de la
+  compression, et un lien « Détail par appel ». Sans économie chiffrée, il dit « Aucune économie
+  mesurée pour l'instant ».

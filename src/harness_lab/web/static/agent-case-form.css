@@ -224,6 +224,18 @@
   margin-top: auto;
 }
 
+/* « Cas : titre », over a turn a case played (agent-eval-badge.js). */
+.ae-badge {
+  display: inline-block;
+  align-self: flex-start;
+  margin-bottom: var(--spacing-1);
+  padding: 2px var(--spacing-2);
+  border-radius: var(--rounded-full);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-deep);
+  font: var(--typography-label-font-weight) var(--typography-label-font-size) / 1.2 var(--typography-label-font-family);
+}
+
 @media (max-width: 60rem) {
   .ae-check {
     grid-template-columns: 1fr;

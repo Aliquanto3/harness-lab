@@ -22,9 +22,9 @@ modèles (local, serveur, cloud), voir [Modèles](modeles.md).
 
 ![L'atelier après un tour avec la brique Outils : briques à gauche, Vue humain, Contexte LLM, Orchestration et Schéma d'architecture](assets/atelier.jpg)
 
-La barre de navigation, en haut de chaque page, mène aux six onglets ; le titre complet de
+La barre de navigation, en haut de chaque page, mène aux sept onglets ; le titre complet de
 chaque écran est celui de l'onglet du navigateur et de la page. Elle porte aussi, à droite, deux
-boutons communs aux six pages : **Dépense** (coût et économies de la séance, voir
+boutons communs aux sept pages : **Dépense** (coût et économies de la séance, voir
 [FinOps visible](securite.md#finops-visible-cache-compression-sous-agent-et-mémoire-de-contexte-locale))
 et **Activité** (compteur des refus et blocages, voir
 [Page Sécurité et bouton Activité](securite.md#page-sécurité-et-bouton-activité)).
@@ -36,11 +36,12 @@ et **Activité** (compteur des refus et blocages, voir
 | **RAG** | Atelier RAG | `/rag` | Une chaîne RAG à monter et exécuter pièce par pièce (voir [Atelier RAG](#atelier-rag)) |
 | **MCP** | Atelier MCP | `/mcp` | Le protocole MCP entre le harnais et un serveur, dont le bloc GitHub (voir [Atelier MCP](#atelier-mcp) et [Sécurité](securite.md)) |
 | **Sécurité** | Page Sécurité | `/security` | La matrice de risques des outils, les contrôles actifs et le journal, pour un RSSI (voir [Sécurité, garde-fous et FinOps visible](securite.md)) |
+| **Évaluation** | Évaluation de l'agent | `/evaluation` | Des demandes types rejouées et vérifiées par des règles : ce que l'agent réussit, où il échoue, ce qu'un changement de modèle ou de prompt corrige ou casse (module 10). Lancer un cas vide la conversation du Harnais ; la configuration est rétablie à la fin |
 | **🛠️ Modèles** | Modèles | `/diagnostic` | Les vérifications du lancement, le choix du modèle et les clés API (voir [l'installation](installation.md#premier-lancement-et-diagnostic)) |
 
 Le tableau des modèles et de leurs capacités est la page Modèles elle-même (voir
 [Changer de modèle](modeles.md#changer-de-modèle)) : une carte par modèle, locaux puis cloud,
-par éditeur ; l'entrée « Tableau des modèles et de leurs capacités… » du menu de la barre
+par éditeur ; le lien « Gérer les modèles » du menu de la barre
 du bas y mène, et
 l'ancienne adresse `/models` y redirige.
 
@@ -53,8 +54,8 @@ Le menu **Affichage ▾**, à droite, règle le thème, la [langue](#langue) et 
   MCP, skills, hooks, garde-fous, sous-agent, compression) est une ligne, au contour de la couleur
   de sa discipline (celle de la légende) et au fond teinté si elle est allumée : son interrupteur
   et son nom, avec un résumé au survol ou au focus. Le bandeau de son tiroir reprend cette couleur,
-  écrit la discipline et porte le même interrupteur ; brique éteinte, ses options sont en attente,
-  avec un bouton « Activer ». La ligne dit aussi « Sort du poste » si une option
+  écrit la discipline et porte le même interrupteur ; brique éteinte, ses options sont en attente
+  et une phrase renvoie à l'interrupteur de l'en-tête. La ligne dit aussi « Sort du poste » si une option
   activée en sort, « À installer », « Au prochain message » et « Imposé par ce modèle ». Un clic
   sur le nom ouvre la carte de la brique dans un tiroir à droite : options, garde-fous,
   permissions, téléchargements, puis l'explication (en bref, gain et coût, fonctionnement,
@@ -87,7 +88,7 @@ Le menu **Affichage ▾**, à droite, règle le thème, la [langue](#langue) et 
 La **barre du bas** porte le sélecteur de scénario, la jauge de la fenêtre de contexte (tokens
 utilisés, par catégorie), le réglage
 [Fenêtre ▾](modeles.md#fenêtre-de-contexte), le menu « Volets » pour masquer ou réafficher un
-volet, le modèle actif avec « Changer de modèle… », et « Réinitialiser ». La dépense et
+volet, le bouton du modèle actif (« Réseau » s'il est distant), qui ouvre le menu des modèles, et « Réinitialiser ». La dépense et
 l'empreinte estimées sont dans le bouton **Dépense** de la barre de navigation (voir
 [FinOps visible](securite.md#finops-visible-cache-compression-sous-agent-et-mémoire-de-contexte-locale)).
 
@@ -134,7 +135,7 @@ Le sélecteur de scénario de la barre du bas liste onze modules, dans l'ordre d
 | 7. Sous-agent | 45 min | sous-agent |
 | 8. Contexte long | 45 min | compression du contexte, compaction et fenêtre glissante |
 | 9. Cache | 30 min | lire le cache, casser le préfixe, cache de Claude (facultatif) |
-| 10. Évaluer l'agent | 45 min | faire échouer l'agent, transformer l'échec en cas, lancer la suite et rejouer sans rien changer, changer, relancer, comparer |
+| 10. Évaluer l'agent | 45 min | faire échouer l'agent, transformer l'échec en cas, lancer tous les cas et rejouer sans rien changer, changer, relancer, comparer |
 | 11. Conclusion | 30 min | carte du harnais |
 
 Le groupe « Annexe » du sélecteur, hors du tronc commun et hors de ces 8 h, propose « RAG avec
@@ -193,9 +194,11 @@ ligne tienne sur une rangée. L'élément à utiliser est entouré
 (contour plein et pointillé) ; quand il est caché, c'est le bouton qui l'ouvre qui l'est (« ⋯ »
 pour « Rejouer le dernier prompt »). Chaque étape se coche seule quand l'action est faite (tour
 terminé, brique éteinte, prompt système enregistré) ; une étape de lecture se coche à la main
-dans la liste qu'ouvre le compteur. En fin de parcours, la ligne dit « Parcours terminé. Passez
-au scénario suivant. » et la flèche « Scénario suivant » est entourée : rien ne change de
-scénario tout seul.
+dans la liste qu'ouvre le compteur. En fin de parcours, le
+bouton « Faire cette étape » devient « Scénario suivant : {titre} » :
+il fait comme la flèche « Scénario suivant » de la barre du bas, dans le parcours choisi, et
+prévient à côté que la conversation sera vidée. Au dernier scénario du parcours, la ligne le dit,
+sans bouton. Rien ne change de scénario tout seul.
 
 Pour le formateur :
 
@@ -496,23 +499,28 @@ sous l'étape explique le pas affiché. La Transformation a ses propres boutons.
   et … »). La Sortie calcule avec le même témoin sur ce texte, quel que soit le modèle actif ; sans
   lui, les deux montrent un exemple enregistré et proposent de le télécharger. Le texte du
   champ et les réglages de la Sortie sont gardés par le navigateur.
-- **Transformation.** Six pas, un clic sur leur nom ou sur « Précédent » et « Suivant ». Les
-  valeurs ont été mesurées à l'avance dans le modèle témoin (Granite 4.0 350M) sur trois phrases :
-  la capitale de la France, de l'Italie, de l'Espagne. Rien n'est calculé en direct pour elles, et
+- **Transformation.** Cinq pas et une expérience, un clic sur leur nom ou sur « Précédent » et
+  « Suivant ». Les valeurs ont été mesurées à l'avance dans le modèle témoin (Granite 4.0 350M) sur
+  trois phrases : la capitale de la France, de l'Italie, de l'Espagne. Rien n'est calculé en direct pour elles, et
   changer de modèle n'y change rien ; quand le texte de l'Entrée est différent, une ligne le dit.
-  1. **Des fiches** : chaque token devient une liste de nombres ; des mots proches ont des fiches
-     qui se ressemblent.
-  2. **Regarder** : à la couche 27, la fiche du dernier token prend des informations dans celles
-     des mots précédents. Plus le trait est épais, plus elle en prend ; le plus épais vient du pays.
-  3. **Calculer** : la fiche se complète seule. Avec l'Italie, c'est ce geste qui met Rome en tête.
-  4. **28 fois** : cliquez une couche pour lire la fiche à cet endroit. Ces lectures
-     intermédiaires sont ajoutées pour la page : le modèle ne lit la fiche qu'à la fin.
-  5. **Le test** : on cache le pays, ou « ville », à une seule couche ; une barre par couche
-     donne la probabilité finale de la bonne réponse.
-  6. **Le film** : tous les gestes à la suite, avec pause, geste par geste, curseur et trois
-     vitesses. Il ralentit aux couches 25 et 27 ; à la fin, le mot trouvé rejoint la phrase.
+  1. **Des vecteurs** : chaque token devient un vecteur, une liste de nombres ; des mots proches
+     ont des vecteurs qui se ressemblent. Un exemple montre que le dernier mot seul ne suffit pas à
+     deviner la suite.
+  2. **L'attention** : à la couche 27, le vecteur du dernier token prend des informations dans ceux
+     des mots précédents. Plus le trait est épais, plus il en prend ; le plus épais vient du pays.
+     Deux phrases aux mêmes mots dans un autre ordre rappellent que la place de chaque mot compte.
+  3. **Calculer** : le vecteur se complète seul. Avec l'Italie, c'est ce geste qui met Rome en tête.
+  4. **Répétition (28 couches)** : cliquez une couche pour lire le vecteur à cet endroit. Ces
+     lectures intermédiaires sont ajoutées pour la page : le modèle ne lit le vecteur qu'à la fin.
+  5. **Le film** : tous les gestes à la suite, avec pause, geste par geste, curseur et trois
+     vitesses. Il ralentit aux couches 25 et 27, où « Ralenti : lisez ce qui se passe ici » désigne
+     le texte ; à la fin, le mot trouvé rejoint la phrase.
 
-  Dans **28 fois** et **Le film**, « Essayer avec mon texte » lit les couches du modèle témoin sur
+  Entre les pas 4 et 5, **Expérience : cacher un mot** ne porte pas de numéro : le modèle ne fait pas
+  cela quand il répond. On cache le pays, ou « ville », à une seule couche ; une barre par couche
+  donne la probabilité finale de la bonne réponse.
+
+  Dans **Répétition** et **Le film**, « Essayer avec mon texte » lit les couches du modèle témoin sur
   le texte de l'Entrée, sur ce PC : 64 tokens au plus, sinon la page le dit et ne coupe rien. À
   l'ouverture du pas, HarnessLab vérifie d'abord, dans un programme à part (environ une seconde),
   que le moteur se lit bien. Ensuite, chaque lecture doit redonner la sortie du moteur à un point
@@ -523,7 +531,7 @@ sous l'étape explique le pas affiché. La Transformation a ses propres boutons.
   sont souvent sans rapport avec le texte : elles ne disent pas ce que le modèle « pense ».
 
   Granite 4.0 350M, le modèle témoin, lit ce texte par défaut. Deux modèles plus grands peuvent le
-  remplacer, pour ce texte seulement : Granite 4.0 1B et Granite 4.2 3B, de 40 couches chacun (le quatrième pas s'appelle alors « 40 fois »). Un
+  remplacer, pour ce texte seulement : Granite 4.0 1B et Granite 4.2 3B, de 40 couches chacun (le quatrième pas s'appelle alors « Répétition (40 couches) »). Un
   modèle trop gros pour le budget mémoire est grisé avec la mémoire qui manque. Un modèle absent
   propose son téléchargement, qui ne part jamais seul. À la première lecture, HarnessLab vérifie le
   fichier puis le charge : une dizaine de secondes, plus si le disque est lent. « Arrêter » attend
@@ -533,8 +541,8 @@ sous l'étape explique le pas affiché. La Transformation a ses propres boutons.
 
   Le tout premier token, qui reçoit à la couche 27 la plus grande part du regard dans les trois
   phrases, est laissé de côté dans le dessin et dans les pourcentages. Sous l'étape, « Pour aller
-  plus loin », replié, donne les vrais noms (« attention », « Transformer »), leur origine et leurs
-  usages hors du texte, avec leurs sources.
+  plus loin », replié, donne les autres noms (« feed-forward », « Transformer »), l'origine de
+  l'attention et du Transformer, et leurs usages hors du texte, avec leurs sources.
 - **Sortie.** Trois pas, qui mettent en valeur une partie de l'étape à la fois :
   - **Logits** : le vecteur du dernier token est comparé à chaque token du vocabulaire ; les
     six candidats les plus probables après la fin du texte, en barres, avec leur probabilité.
@@ -544,12 +552,17 @@ sous l'étape explique le pas affiché. La Transformation a ses propres boutons.
     « ? »). À chaque mouvement, la session recalcule, sans nouvelle génération, qui reste en
     lice et la chance de chacun d'être tiré : un candidat écarté est marqué (« écarté
     (top-p) »), la probabilité du modèle ne bouge pas, et le reste du vocabulaire n'est pas
-    tiré ici. « Revenir aux valeurs du harnais » remet celles que l'atelier envoie toujours
-    (température 0,7, top-k 20, top-p 0,8, min-p 0). Bouger un réglage efface le token tiré :
+    tiré ici. « Réinitialiser les réglages » remet les valeurs de départ : A à la température 0,2,
+    B (étape 4) à 1,5, le reste aux valeurs du harnais (top-k 20, top-p 0,8, min-p 0). Bouger un réglage efface le token tiré :
     il l'avait été avec d'autres réglages.
   - **Token tiré** : « 🎲 Tirer le token suivant » fait tirer un seul token au moteur, avec les
     réglages affichés ; les Logits et le Tirage montrent alors ses vrais candidats, sa ligne
-    marquée, et « derniers tirages » rappelle les derniers tokens tirés au même endroit.
+    marquée, et « derniers tirages » rappelle les derniers tokens tirés au même endroit. À côté du
+    bouton, « Le texte jusqu'ici » montre le texte de départ, les tokens ajoutés et le token tiré,
+    le dernier encadré et marqué « dernier », les blancs dessinés (␣, ↵) ; un long texte défile dans
+    sa boîte. Sous le bouton, un tableau donne la durée, le coût (« 0 $ d'API », le témoin est
+    local), l'électricité et le carbone du tirage ; dans l'exemple, ou après un arrêt ou une erreur,
+    pas de tableau.
     « ↺ Ajouter à la suite » l'ajoute à l'Entrée, en colonne marquée, pour tirer le suivant :
     c'est toute la génération, un token à la fois. « Retirer le dernier » enlève le dernier
     ajouté ; 64 ajouts au plus, et changer le texte les efface. Ce pas lit le texte tel quel,
@@ -584,12 +597,16 @@ second sous-onglet, disent ce qui entoure le calcul, avec le modèle actif :
   enregistrés avec lui, marqués « Exemple ».
   - **Deux fois à température 0.** Le même texte, A puis B, avec les réglages A et la température
     à 0 ; le verdict, sous les deux colonnes, dit si les textes sont identiques ou à partir de
-    quel mot ils diffèrent.
+    quel mot ils diffèrent. Les curseurs de A et de B passent à 0 à l'écran, B reprend les autres
+    réglages de A : ce qui part est ce qui est affiché.
+  - **Coût et empreinte.** Après chaque génération, un tableau sous les deux colonnes donne, pour A
+    et B, la durée, le coût, l'électricité et le carbone (une valeur absente se lit « non
+    mesuré »). Un texte arrêté ou en erreur n'y a pas de colonne.
 - **A. Chargement du modèle.** L'écran montre le dernier chargement fait dans l'atelier. Pour un
-  fichier chargé par HarnessLab, quatre blocs reliés par des flèches (lire le fichier, placer en
-  mémoire, réserver le contexte, prêt), l'un sous l'autre sur un écran étroit. Le moteur fait les
-  trois premiers en un seul appel : une seule durée mesurée, pour les trois ensemble, et la durée
-  totale sur « Prêt ». « Le détail mesuré par HarnessLab » (libération, sonde, budget, moteur,
+  fichier chargé par HarnessLab, quatre blocs l'un sous l'autre, reliés par des flèches (lire le
+  fichier, placer en mémoire, réserver le contexte, prêt). Le moteur fait les trois premiers en un
+  seul appel : une accolade les réunit et dit leur durée une fois (« Mesurées ensemble »), et la
+  durée totale est sur « Prêt ». « Le détail mesuré par HarnessLab » (libération, sonde, budget, moteur,
   prêt) est replié. Pour un modèle d'Ollama ou de llama-server, un modèle cloud ou un chargement
   qui n'a pas abouti, pas de blocs : les étapes et la phrase sur la mémoire. Un chargement en
   cours se suit en direct.
@@ -603,9 +620,11 @@ second sous-onglet, disent ce qui entoure le calcul, avec le modèle actif :
   s'affichent avant le clic. La section montre ensuite la réponse, le texte envoyé (pour un modèle
   cloud, le corps JSON envoyé au fournisseur, qui applique le gabarit chez lui), son nombre de
   tokens et la réserve de sortie, le schéma « La fenêtre, token après token », l'échantillonnage
-  envoyé, le temps jusqu'au premier token, les débits et les tokens de la réponse (des fragments
-  pour un modèle cloud, les morceaux du flux pour un serveur), avec le coût et l'empreinte de
-  l'appel. « Arrêter » interrompt. Pendant la génération, l'atelier attend ; sa conversation n'en
+  envoyé, le temps jusqu'au premier token et les tokens de la réponse (des fragments pour un modèle
+  cloud, les morceaux du flux pour un serveur), puis un tableau : débits de lecture et de sortie,
+  durée, coût et empreinte de l'appel. « Arrêter » interrompt ; le tableau d'une réponse
+  interrompue ou en erreur garde ses chiffres connus, le coût d'un appel cloud surtout, et son
+  titre le dit ; le reste est « non mesuré ». Un appel refusé avant toute réponse n'a pas de tableau. Pendant la génération, l'atelier attend ; sa conversation n'en
   reçoit rien, et l'état du moteur est restauré pour le tour suivant. Une page rechargée pendant une
   réponse ne la montre pas en partie : renvoyez le prompt. HarnessLab ne demande pas de réflexion
   ici, même si la brique est active dans l'atelier. Une réflexion reçue quand même est repliée sous
@@ -613,15 +632,24 @@ second sous-onglet, disent ce qui entoure le calcul, avec le modèle actif :
 - **C. Raisonnement.** « Comparer sans et avec réflexion » pose deux fois au modèle actif le texte
   de la partie B : sans réflexion puis avec, avec les mêmes réglages de tirage (seuls changent la
   réflexion et la réserve de sortie, 1 536 tokens quand le modèle raisonne). Deux colonnes, l'une
-  sous l'autre sur un écran étroit, montrent la réflexion, la réponse, les tokens (des fragments
-  pour un modèle cloud) et la durée ; ce qui n'a pas été mesuré est dit. Le bouton est grisé, avec
+  sous l'autre sur un écran étroit, montrent la réflexion et la réponse. Quand les deux ont pris
+  fin, même arrêtées ou en erreur, un tableau commun aligne les tokens de réflexion et de réponse
+  (des fragments pour un modèle cloud), la durée, le coût et l'empreinte ; une colonne interrompue,
+  en erreur ou qui n'a pas eu lieu le dit dans son titre, et ce qui n'a pas été mesuré est dit. Le bouton est grisé, avec
   la raison, pour un modèle qui raisonne toujours ou jamais, ou dont on ne le sait pas. Un modèle cloud annonce deux appels
   payants (ou un prix non déclaré) avant le clic. « Arrêter » garde la première réponse et dit que
   la seconde n'a pas eu lieu ; une erreur d'un côté laisse l'autre. Une réflexion écrite malgré la
   consigne est montrée, et une réponse vide ou coupée à cause de la réflexion est expliquée. En local, le harnais coupe la réflexion au budget. Une page rechargée ou un
   autre onglet ne montre pas une comparaison en cours.
-- **D. Imposer le format.** La démonstration de sortie structurée : la même demande, libre puis
-  contrainte par une grammaire GBNF, côte à côte.
+- **D. Imposer le format.** La démonstration de sortie structurée, en deux blocs. « Ce qu'on
+  impose » : le schéma attendu, puis la grammaire GBNF qui en est tirée. « Ce que le modèle
+  répond » : la même demande, libre puis contrainte par la grammaire. Les deux réponses
+  s'écrivent au fil de l'eau, l'une après l'autre, côte à côte (l'une sous l'autre sur un écran
+  étroit) ; le verdict arrive à la fin de chacune, sur son texte entier. « Arrêter » ou une erreur
+  garde le texte déjà reçu, sans verdict sur la réponse interrompue. Une page rechargée ou un
+  autre onglet ne montre pas une démonstration en cours. À la fin, un tableau donne la durée, le
+  coût (« 0 $ d'API »), l'électricité et le carbone des deux réponses, comptées dans « Dépense »
+  comme les autres appels locaux.
 
 Les textes de la page sont dans `content/llm_lab.yaml`. Les événements de l'écran sont tracés
 dans le contexte `llm` : le journal des événements de l'atelier les liste, aucun volet ne les
@@ -849,9 +877,11 @@ une à une, quand elles interviennent. Sur un écran étroit, les fenêtres se s
   ferme la précédente. Un serveur injoignable est marqué « injoignable », avec la raison ; le
   glossaire, local, reste disponible. La version du protocole négociée s'écrit sous le serveur
   connecté.
-- **La révision du protocole**, repliée dans « Se connecter » : « Sans état (2026-07-28) » ou
-  « Avec présentation (avant) », pour le glossaire seulement ; « Tout ce qui a changé » donne le
-  détail du choix et la liste datée des changements de MCP.
+- **La révision du protocole**, réglée dans « Se connecter » : « Sans état (2026-07-28) » ou
+  « Avec présentation (avant) », pour le glossaire seulement. Le choix vaut pour la prochaine
+  connexion, et la page le dit ; déjà connecté, « Reconnecter », mis en avant, le montre tout de suite dans
+  « Les échanges ». Le bouton « ? » « Ce qui a changé dans le protocole » ouvre une fenêtre avec
+  le détail du choix et la liste datée des changements de MCP.
 - **La poignée de main** (révision « Avec présentation », et les services publics). Chaque message JSON-RPC tel qu'il passe sur le transport, capturé et
   non reconstitué : `initialize` et la réponse du serveur (nom, version, capacités),
   `notifications/initialized`, `tools/list`, puis `resources/list` et `prompts/list` quand le
@@ -902,8 +932,8 @@ une à une, quand elles interviennent. Sur un écran étroit, les fenêtres se s
   contexte : le résultat réinjecté (borné comme un résultat d'outil), le contenu d'une ressource,
   les messages d'un prompt, et ce que chaque appel au modèle a lu (« Lu par le modèle : N tokens,
   gabarit compris », sans prompt système).
-- **L'architecture**, repliée sous « À quoi ça sert ? » dans « Se connecter » ; « Agrandir le
-  schéma » la montre sur toute la page (Échap pour revenir). « Avec MCP » : où tourne chaque pièce, sur le poste de travail ou sur le
+- **L'architecture**, dans la fenêtre du bouton « ? » « À quoi ça sert ? » de « Se connecter »
+  (croix ou Échap pour la fermer ; l'adresse `/mcp#mcp-purpose` l'ouvre). « Avec MCP » : où tourne chaque pièce, sur le poste de travail ou sur le
   réseau, de part et d'autre de la frontière du poste, avec le transport de chaque fil ; un clic
   sur une pièce l'explique, comme dans « Les échanges ». « Avant MCP » : un schéma de principe, rien
   n'est capturé (une intégration à écrire et à maintenir par outil).
@@ -1023,8 +1053,9 @@ conversion se règle dans `[finops] eur_per_usd` (euros pour un dollar, 0,86 par
 
 ## GreenOps, empreinte estimée des appels au modèle
 
-HarnessLab estime, pour chaque appel au modèle, l'énergie consommée (Wh) et les émissions (g CO₂e),
-puis les additionne par tour et par séance, sans aucun appel réseau.
+HarnessLab estime, pour chaque appel au modèle, l'énergie consommée (Wh), les émissions (g CO₂e) et,
+pour un modèle cloud, l'eau (mL ou L), puis les additionne par tour et par séance, sans aucun appel
+réseau.
 
 **Modèle cloud : méthode EcoLogits.** La bibliothèque `ecologits` (dépendance normale, son cœur
 seul : aucun SDK n'est instrumenté) estime l'impact d'un appel à partir de ses tokens de sortie
@@ -1052,10 +1083,16 @@ GPU, ni un fichier `emissions.csv`.
 
 **Deux périmètres différents.** Le chiffre local ne compte que l'électricité consommée pendant
 l'appel (kWh × 41,4 g/kWh), sans la fabrication du poste. Le chiffre cloud d'EcoLogits est un
-cycle de vie : l'électricité des serveurs et une part de leur fabrication. Les deux s'additionnent
-dans la séance, mais ne se comparent pas terme à terme.
+cycle de vie : l'électricité des serveurs et une part de leur fabrication. Le tableau de la séance
+les donne dans deux colonnes ; le bouton **Dépense** les additionne, et le panneau dit alors que ce
+total mêle deux périmètres.
 
-Sans l'extra, la ligne « Empreinte indisponible » d'un appel local propose « Installer (150 Mo) ».
+**Eau.** Pour un modèle cloud, EcoLogits donne aussi l'eau consommée, en litres : l'usage seul
+(centre de données et production de l'électricité), sans la fabrication des serveurs. En local,
+CodeCarbon ne la donne pas : « non mesuré ».
+
+Sans l'extra, un appel local dit « Empreinte estimée : non mesurée » et propose « Installer (150 Mo) »,
+comme le panneau du bouton **Dépense**.
 
 Sinon, l'installeur en une commande l'ajoute : relancez-le. La commande ci-dessous ne vaut que pour
 une installation faite à la main ([Windows](installation.md#windows)) : après l'installeur, elle
@@ -1070,14 +1107,17 @@ de paquets. Dès qu'un modèle local est prêt, CodeCarbon s'importe en arrière
 en mémoire, `[greenops] codecarbon_cost_mb = 80` comptés une fois, à vie, par le budget mémoire)
 et détecte le processeur (quelques secondes, une seule fois ; un appel qui commence avant la fin
 de cette préparation l'attend). Sans l'extra, ou si le budget le
-refuse, tout le reste fonctionne : l'empreinte locale est « indisponible », et l'infobulle en
+refuse, tout le reste fonctionne : l'empreinte locale est « non mesurée », et l'infobulle en
 donne la raison (l'extra absent, ou le refus du budget). Une estimation qui échoue
 n'arrête jamais un tour : l'appel n'a pas d'empreinte, avec la raison.
 
-**Affichage.** « Empreinte estimée : 0,11 Wh · 0,046 g CO₂e » dans le détail de chaque appel
-(la méthode et ses limites dans l'infobulle), la somme du tour dans son en-tête, et l'empreinte
-de la séance dans le panneau du bouton **Dépense** de la barre de navigation
-(« 🍃 0,12 g CO₂e »), la phrase entière dans l'infobulle. Comme la dépense, ce total compte les
+**Affichage.** L'électricité, le carbone et l'eau ont chacun leur ligne et leur pictogramme dans le
+détail de chaque appel (la méthode et ses limites dans l'infobulle), la somme du tour est dans son
+en-tête. Le bouton **Dépense** de la barre de navigation donne le coût et le carbone de la séance
+(« 0,02 $ · 0,3 g CO₂e ») ; son panneau les détaille dans un tableau : durée, coût, électricité,
+carbone, eau. Un appel sans mesure n'est jamais compté comme 0 : le total porte « * » (et
+« (partiel) » quand la place suffit), le panneau dit combien d'appels manquent, et pourquoi. Le
+même signe marque un total qui additionne cloud et local, de périmètres différents. Comme la dépense, ce total compte les
 tours, le sous-agent, « Tester » et l'Atelier LLM, et seul un relancement le remet à zéro.
 Le total de la séance ne compte pas l'embedding, le reranking ni l'indexation de l'Atelier
 RAG : ils s'affichent dans les trois cartes de coûts de l'atelier (ci-dessous), à côté de la

@@ -633,6 +633,9 @@ def create_app(
     app_session = app_session or AppSession(session.cfg)
     # Languages (3/5): the diagnostic's cloud texts follow the session's language.
     session.language = lambda: app_session.language
+    # U6: « Tout installer » reads the diagnostic's list of chat models, and refreshes it.
+    app_session.chat_ready = session.chat_ready
+    app_session.chat_arrived = session.list_again
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -914,12 +917,13 @@ def create_app(
         return {"request_id": request_id}
 
     @app.post("/api/llm_lab/structured")
-    def llm_lab_structured() -> dict[str, object]:
+    def llm_lab_structured() -> dict[str, str]:
         """G5 (E-02, I-13), in `idle` only: the demonstration's request answered free, then
-        bound to a GBNF grammar by the local engine, the constrained answer checked against
-        the schema by the session; 409 when refused or failed, with why."""
+        bound to a GBNF grammar by the local engine. U11: returns the request's id at once,
+        the two answers come by the stream (`llm{n}.free`, `llm{n}.bound`), each checked
+        against the schema by the session at its end; 409 when refused, with why."""
         try:
-            return shown(app_session.llm_structured())
+            return {"request_id": app_session.llm_structured()}
         except SendRefused as refused:
             raise HTTPException(
                 status_code=409, detail=t("web.refused_now", reason=refused.reason_text)
@@ -1620,6 +1624,15 @@ def create_app(
         saved once it succeeded. A cloud model needs the warning's confirmation and a key
         (AD-21)."""
         _diagnostic_class_b()
+        try:
+            with app_session.choosing_model():  # U6: no « Tout installer » in the middle
+                return _choose_model(intention)
+        except SendRefused as refused:
+            raise HTTPException(
+                status_code=409, detail=render(refused.reason_text, app_session.language)
+            ) from None
+
+    def _choose_model(intention: SelectModelIntention) -> dict[str, object]:
         ref = intention.ref or intention.path or ""
         catalog = intention.kind == "cloud" and bool(intention.provider and intention.model)
         if catalog:
@@ -1678,8 +1691,8 @@ def create_app(
 
     @app.post("/api/intentions/search_more")
     def search_more() -> dict[str, object]:
-        """CAP-4: the « Ajouter d'autres modèles » button. Turns on, for the rest of the
-        session, the search of the Hugging Face cache and LM Studio's folders, skipped at
+        """CAP-4: « Chercher d'autres modèles sur ce PC » (Models page): turns on, for the rest of
+        the session, the search of the Hugging Face cache and LM Studio's folders, skipped at
         launch; the next `/api/diagnostic` lists what it found."""
         _diagnostic_class_b()
         result = session.search_more()
@@ -2052,6 +2065,11 @@ def create_app(
     def security_page() -> FileResponse:
         return FileResponse(STATIC_DIR / "security.html")
 
+    @app.get("/evaluation")
+    def evaluation_page() -> FileResponse:
+        """U7: the cases, their runs and the comparison (`/api/agent_eval/*`)."""
+        return FileResponse(STATIC_DIR / "evaluation.html")
+
     @app.post("/api/intentions/guardrail_mode")
     def guardrail_mode(intention: GuardrailModeIntention) -> dict[str, bool]:
         """CAP-5, class (a): a guardrail's mode, effective from the next check."""
@@ -2184,7 +2202,7 @@ def create_app(
         return {"started": True}
 
     register_agent_case_routes(app, app_session)  # V1.5 story 3: « En faire un cas »
-    register_agent_eval_routes(app, app_session)  # V1.5 story 4: « Évaluer l'agent »
+    register_agent_eval_routes(app, app_session)  # V1.5 story 4: « Évaluation »
 
     @app.post("/api/intentions/clear_cache")
     def clear_cache() -> dict[str, bool]:
@@ -2341,6 +2359,36 @@ def create_app(
             "started": True,
             "reason_text": shown(reason_text),
         }
+
+    @app.get("/api/setup")
+    def setup_state() -> dict[str, object]:
+        """U6: what « Tout installer » would take, takes or took (`AppSession.setup_view`), and
+        `open`: whether its window shows by itself (something missing, no choice made yet).
+        Read only, no network."""
+        view = app_session.setup_view()
+        idle = view["progress"] is None and view["report"] is None
+        return shown(view | {"open": idle and view["missing"] and session.setup_waits()})
+
+    @app.post("/api/intentions/install_all")
+    def install_all() -> dict[str, object]:
+        """Class (b), U6: « Tout installer »: the missing extras, then the missing models. 409
+        with the reason outside `idle` and a finished diagnostic without a model, with nothing
+        to take, or without the room. « Arrêter » ends it."""
+        try:
+            reason_text = app_session.install_all()
+        except SendRefused as refused:
+            raise HTTPException(
+                status_code=409, detail=render(refused.reason_text, app_session.language)
+            ) from None
+        session.setup_chosen()
+        return {"started": True, "reason_text": shown(reason_text)}
+
+    @app.post("/api/intentions/setup_later")
+    def setup_later() -> dict[str, bool]:
+        """Class (a), U6: « Plus tard », or the screen closed: it opens by itself no more."""
+        session.setup_chosen()
+        app_session.setup_dismissed()
+        return {"accepted": True}
 
     @app.post("/api/intentions/build_rag_index")
     def build_rag_index() -> dict[str, object]:
