@@ -86,3 +86,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 13:17 · U11 · dev · fini, 939 tests ciblés, 294 vérifications E2E · 9ebdc73a
 - 2026-12-31 13:17 · U11 · PR · #403 ouverte · 9ebdc73a
 - 2026-12-31 13:17 · U11 · second-avis · lancé (Haiku) · 9ebdc73a
+- 2026-12-31 13:17 · U11 · recette · avec un vrai modèle local, regarder les deux réponses s'écrire puis « Arrêter » pendant chacune · -
