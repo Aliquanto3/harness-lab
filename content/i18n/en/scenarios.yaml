@@ -971,7 +971,7 @@ scenarios:
         the turn in Orchestration and look at the tool calls. Then send the second prompt, which
         normally succeeds.
       remember_text: >-
-        A successful turn is a [[g:demo|demo]]: it shows what the harness can do once. A
+        A successful turn is a demo: it shows what the harness can do once. A
         [[g:benchmark|benchmark]] asks whether it does it every time, and catches the
         [[g:regression|regression]].
     trainer_notes_text: >-

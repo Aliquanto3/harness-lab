@@ -1030,7 +1030,7 @@ scenarios:
         existiert nicht. Klappen Sie die Runde im Bereich Orchestrierung auf und sehen Sie sich
         die Tool-Aufrufe an. Senden Sie dann den zweiten Prompt, der normalerweise gelingt.
       remember_text: >-
-        Eine erfolgreiche Runde ist eine [[g:demo|Demo]]: Sie zeigt, was der Harness einmal kann.
+        Eine erfolgreiche Runde ist eine Demo: Sie zeigt, was der Harness einmal kann.
         Ein [[g:benchmark|Benchmark]] fragt, ob er es jedes Mal tut, und fängt die
         [[g:regression|Regression]] ab.
     trainer_notes_text: >-

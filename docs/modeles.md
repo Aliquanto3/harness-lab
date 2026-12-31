@@ -608,7 +608,7 @@ conversation). Une ligne de l'onglet LLM y renvoie, avec le nombre de modèles s
 Chaque modèle a sa carte : sa taille, son hébergement et son état (« Actif », « Disponible »,
 « À télécharger », « Téléchargement en cours » ou « Indisponible », avec la raison). Son nom ouvre
 un tiroir de détail : son rôle, qui s'en sert, sa mémoire et sa licence. Les cartes sont rangées en cinq catégories :
-- **Embedding** (plongement) : transforme un texte en nombres pour retrouver les extraits
+- **Embedding** (vectorisation) : transforme un texte en nombres pour retrouver les extraits
   proches. Il sert à la recherche (RAG, la recherche dans les documents avant de répondre).
 - **Reranking** (second tri) : relit chaque extrait trouvé avec la question et les remet dans
   l'ordre de leur utilité.

@@ -907,7 +907,7 @@ def test_module_10_evaluates_the_agent_in_45_minutes_and_the_programme_totals_8h
     assert "[[g:llm_judge|juge LLM]]" in texts["eval_compare"]
     assert "Comparer A et B" in texts["eval_compare"]
     assert "il ne se devine pas" in texts["eval_case"]
-    assert "[[g:demo|démo]]" in texts["eval_fail"] and "[[g:regression|" in texts["eval_fail"]
+    assert "est une démo :" in texts["eval_fail"] and "[[g:regression|" in texts["eval_fail"]
     # The hook of module 1: the agent fits in a few lines, the rest is the harness.
     assert "l'agent tient en quelques lignes" in content.scenarios["bare_llm"].full_text
     assert "L'agent tient en quelques lignes" in content.scenarios["eval_fail"].full_text
