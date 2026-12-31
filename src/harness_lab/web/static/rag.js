@@ -531,13 +531,20 @@ function moveButtons(index) {
   return box;
 }
 
+// The list drawn in the palette. The page redraws by itself (its opening once the local models
+// are read, the catalog read again): the same list stays in place, with the stage chosen, the
+// focus and a click under way.
+let paletteDrawn = null;
+
 function renderPalette() {
   const box = $("rag-palette-a");
+  const composed = store.mode === "compose" && store.catalog ? chain() : null;
+  const present = new Set(composed?.stages.map((s) => s.kind));
+  const absent = composed ? store.catalog.stages.filter((s) => (s.movable || s.check) && !present.has(s.kind)) : [];
+  const offered = JSON.stringify(absent.map((s) => [s.kind, s.label_text]));
+  if (offered === paletteDrawn) return;
+  paletteDrawn = offered;
   box.replaceChildren();
-  const pipeline = chain();
-  if (!pipeline || !store.catalog || store.mode !== "compose") return;
-  const present = new Set(pipeline.stages.map((s) => s.kind));
-  const absent = store.catalog.stages.filter((s) => (s.movable || s.check) && !present.has(s.kind));
   if (!absent.length) return;
   const label = el("label", "rag-palette-label");
   label.append(el("span", null, text("add_text") || t("rag.add")));
@@ -551,6 +558,7 @@ function renderPalette() {
   const add = el("button", "rag-button-secondary rag-palette-add", text("add_button_text") || t("rag.add_button"));
   add.type = "button";
   add.addEventListener("click", () => {
+    const pipeline = chain(); // the one in force at the click: a reset replaces it
     const info = store.catalog.stages.find((s) => s.kind === select.value);
     // V1.2 story 8 (CAP-6): a cloud option is only ever chosen by hand, never by default: when
     // the local one is unavailable, it is added anyway and says why (and what to download).
