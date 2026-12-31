@@ -238,3 +238,4 @@ Cahier : `docs/recette/cahier-recette-lot-t-2026-12-30.html`.
 - 2026-12-31 02:22 · T12 · fusion · PR #389 MERGED · e2b47ee6
 - 2026-12-31 02:23 · T11 · PR · version 2.10.0, #391 (notes assemblées, 12 fragments) ; rejeu des lots 5, 7, 8, 13, 17 sur main lancé · e2b47ee6
 - 2026-12-31 02:23 · run · integration-local · récapitulatif écrit ; reste CI de la version, rejeu, accord de release · e2b47ee6
+- 2026-12-31 02:33 · run · integration-local · lots 5, 7, 8, 13, 17 rejoués sur main : 764 vérifications, 0 échec · e2b47ee6
