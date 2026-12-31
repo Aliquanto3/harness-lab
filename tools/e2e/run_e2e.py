@@ -17539,13 +17539,32 @@ def _lab_compare(r: Run) -> None:
     page.click("#twice-stop-button")
     expect(page.locator("#twice-status")).to_have_text("Comparaison arrêtée.", timeout=30_000)
     state_b = page.inner_text("#twice-b .twice-state")
+    rows = _plain_rows(page, "#twice-footprint")
     r.check(
         len(r.ev.since(seq, "llm_generation_started")) == 1
         and state_b == "La seconde réponse n'a pas eu lieu."
-        and page.locator("#twice-footprint").is_hidden()
+        and rows.pop("head", None)
+        == ["Sans réflexion (interrompue)", "Avec réflexion (n'a pas eu lieu)"]
+        and "fragment" in rows["answer_tokens"][0]
+        and rows["cost"][0] == "0 $ d'API"
+        and {cells[1] for cells in rows.values()} == {"non mesuré"}
         and button.get_attribute("aria-disabled") is None,
-        "raisonnement : arrêt entre les deux, la première reste, la seconde n'a pas eu lieu",
-        state_b,
+        "raisonnement : arrêt entre les deux, la première garde ses chiffres, la seconde n'a pas"
+        " eu lieu",
+        f"{state_b} · {rows}",
+    )
+    # Part B stopped on the way: the figures known stay, said to be an interrupted answer's.
+    page.fill("#reading-prompt", "Raconte " + "très longuement " * 60)
+    seq = r.ev.mark()
+    page.click("#generate-button")
+    r.ev.wait("llm_token", seq, timeout=20)
+    page.click("#reading-stop-button")
+    expect(page.locator("#generate-status")).to_contain_text("arrêtée", timeout=30_000)
+    rows = _plain_rows(page, "#reading-measures")
+    r.check(
+        rows.get("head") == ["Réponse interrompue"] and rows["cost"] == ["0 $ d'API"],
+        "lecture : une réponse arrêtée garde ses chiffres, dits « Réponse interrompue »",
+        str(rows),
     )
     clause = "le gabarit n'a pas de variable de raisonnement"
     for mode, reason, why in (
@@ -18705,6 +18724,57 @@ def _llm_screen(r: Run) -> None:
 _LAB_SAMPLING = {"temperature": 0.2, "top_k": 5, "top_p": 0.9, "min_p": 0.05}
 
 
+# The words of a block drawn on two lines or more: cut in the middle.
+_CUT_WORDS_JS = """host => {
+  const cut = [];
+  const walk = document.createTreeWalker(document.querySelector(host), NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) {
+    for (const m of walk.currentNode.data.matchAll(/[\\p{L}\\p{N}]+/gu)) {
+      const range = document.createRange();
+      range.setStart(walk.currentNode, m.index);
+      range.setEnd(walk.currentNode, m.index + m[0].length);
+      if (new Set([...range.getClientRects()].map(x => Math.round(x.top))).size > 1) cut.push(m[0]);
+    }
+  }
+  return cut;
+}"""
+
+
+def _lab_words_whole(r: Run, lang: str, host: str) -> None:
+    """U10: at 390 px in projection, no word of the table under `host` is cut."""
+    page = r.page
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.evaluate("document.documentElement.classList.add('projection')")
+    time.sleep(0.3)
+    cut = page.evaluate(_CUT_WORDS_JS, host)
+    past = _table_cut(page, host)
+    page.evaluate("document.documentElement.classList.remove('projection')")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    said = f"{lang}, 390 px, projection : {host}, aucun mot coupé"
+    r.check(not cut and past == 0, said, f"{cut} · {past} px")
+
+
+def _lab_vectors_whole(r: Run, lang: str) -> None:
+    """U8: the vector's table (TRANSFORMATION, steps 2 and 3) shows its six numbers whole in
+    projection, at 1600 and 1366 px."""
+    page = r.page
+    _lab_tab(page, "inside")
+    page.wait_for_selector("#transfo-stage:not([hidden])")
+    page.evaluate("document.documentElement.classList.add('projection')")
+    seen = []
+    for width, height in ((1600, 900), (1366, 768)):
+        page.set_viewport_size({"width": width, "height": height})
+        for number in (2, 3):
+            page.locator("#transfo-walk button").nth(number - 1).click()
+            sheet = page.locator("#transfo-view .llm-transfo-sheet").first
+            expect(sheet).to_be_visible()
+            seen.append(sheet.evaluate("n => n.scrollWidth - n.clientWidth"))
+    page.evaluate("document.documentElement.classList.remove('projection')")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    said = f"{lang}, projection : le tableau du vecteur entier (pas 2 et 3, 1600 et 1366 px)"
+    r.check(max(seen) <= 0, said, str(seen))
+
+
 def _lab_u10_languages(r: Run) -> None:
     """U10 in `en` and `de`: the brace, the reading's table and the common table of part C, in
     the language, whole at 390 px and in projection. Always ends in French."""
@@ -18742,6 +18812,9 @@ def _lab_u10_languages(r: Run) -> None:
             said = f"{lang} : le tableau commun du raisonnement"
             r.check(rows.get("head") == heads, said, str(rows))
             _lab_looks(r, "#twice-footprint", f"raisonnement-{lang}")
+            _lab_words_whole(r, lang, "#twice-footprint")
+            _lab_words_whole(r, lang, "#reading-measures")
+            _lab_vectors_whole(r, lang)
     finally:
         r.goto_app()
         _switch_language(r, "fr")

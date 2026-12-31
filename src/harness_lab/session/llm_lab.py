@@ -165,6 +165,8 @@ class ReadingText(_Strict):
     read_rate_label_text: str
     output_rate_label_text: str
     rate_value_text: str
+    stopped_column_text: str
+    failed_column_text: str
     sampling_text: str
 
 
@@ -241,6 +243,9 @@ class ReasoningText(_Strict):
     no_answer_text: str
     thinking_tokens_text: str
     answer_tokens_text: str
+    stopped_column_text: str
+    failed_column_text: str
+    not_run_column_text: str
     none_text: str
     running_text: str
     first_done_text: str

@@ -1651,9 +1651,10 @@ function renderCompare(force = false) {
   renderCompareFootprint();
 }
 
-// U9: U5's « coût et empreinte » table of what was generated, one column per measure (the
-// `llm_generation_ended` of a generation that reached its end: none for a stopped or failed
-// one), what it covers and, for a footprint not measured, why. Nothing without a measure.
+// U9: U5's « coût et empreinte » table of what was generated, one column per measure (a
+// `llm_generation_ended`; the caller leaves out the ones it does not show), what it covers and,
+// for a footprint not measured, why. Nothing without a measure. `extra` (U10): the screen's own
+// rows, above.
 function footprintBlock(node, columns, measures, extra = []) {
   node.hidden = !measures.length;
   node.replaceChildren();
@@ -2029,11 +2030,13 @@ function renderGenerationEnded(p) {
 }
 
 // U10: the rates, then the call's cost and footprint (Story 16.2, CAP-6: read back from
-// `model_call_ended`), one column; none for a stopped or failed call, as U9's.
+// `model_call_ended`), one column. A stopped or failed call keeps the figures known of it (its
+// cost above all), under a heading that says so.
 function renderReadingMeasures(p) {
   const rate = (figure) => (figure === null || figure === undefined ? null : text("reading.rate_value_text", { debit: figure }));
   const output = store.gen.outputTps;
-  footprintBlock($("reading-measures"), [{}], MEASURED_STATUSES.includes(p.status) ? [p] : [], [
+  const cut = cutShort(p);
+  footprintBlock($("reading-measures"), [cut ? { label: text(`reading.${cut}_column_text`) } : {}], callKnown(p) ? [p] : [], [
     { kind: "read_rate", icon: "book", label: text("reading.read_rate_label_text"), values: [rate(p.figures_text?.read_tps)] },
     { kind: "output_rate", icon: "pencil", label: text("reading.output_rate_label_text"), values: [rate(output === null ? null : decimals().format(output))] },
   ]);
@@ -2222,6 +2225,13 @@ function reflectionSays({ started, ended, thinking, answer }) {
   return ended.status === "completed" && thought ? text("reasoning.thought_only_text") : "";
 }
 
+// Parts B and C (U10): what stopped a call before its end, `null` for one that reached it.
+const cutShort = (p) => ({ cancelled: "stopped", error: "failed" })[p.status] ?? null;
+
+// Something was measured of the call: it reached its end, or gave an output, or was billed
+// (`hosting` is on every call that counts in « Dépense »). Not one refused before any answer.
+const callKnown = (p) => !cutShort(p) || Boolean(p.hosting || p.reasoning_tokens || p.answer_tokens);
+
 // A channel's tokens (fragments for a stream), as the session counted them.
 function channelCount({ started, ended }, name) {
   if (!ended[name]) return text("reasoning.none_text");
@@ -2293,22 +2303,28 @@ function twiceNote(id) {
   return lane.ended && lane.started && !lane.thinking.trim() ? text("reasoning.none_received_text") : "";
 }
 
-// U10: the common table under the two columns, « sans » then « avec » as above: only once both
-// answers reached their end (none for a stopped or failed one, never half a comparison).
+// U10: the common table under the two columns, « sans » then « avec » as above, once both answers
+// are over, however they ended. A side cut short says so in its heading and keeps the figures
+// known of it; the rest is « non mesuré ».
 function renderTwiceFootprint() {
   const sides = LANES.map((id) => store.twice.lanes[id]);
-  const done = sides.every((lane) => lane.started && MEASURED_STATUSES.includes(lane.ended?.status));
-  const lanes = done ? sides : [];
+  const lanes = sides.every((lane) => lane.ended) ? sides : [];
+  const heading = (lane, name) => {
+    const cut = cutShort(lane.ended);
+    const why = cut === "stopped" && !lane.started ? "not_run" : cut;
+    return { label: why ? text(`reasoning.${why}_column_text`, { colonne: text(name) }) : text(name) };
+  };
+  const names = ["reasoning.without_text", "reasoning.with_text"];
   const tokens = (kind, icon, label) => ({
     kind,
     icon,
     label: text(label),
-    values: lanes.map((lane) => channelCount(lane, kind)),
+    values: lanes.map((lane) => (callKnown(lane.ended) ? channelCount(lane, kind) : null)),
   });
   footprintBlock(
     $("twice-footprint"),
-    [{ label: text("reasoning.without_text") }, { label: text("reasoning.with_text") }],
-    lanes.map((lane) => lane.ended),
+    lanes.map((lane, at) => heading(lane, names[at])),
+    lanes.map((lane) => (callKnown(lane.ended) ? lane.ended : {})),
     [
       tokens("reasoning_tokens", "brain", "reasoning.thinking_tokens_text"),
       tokens("answer_tokens", "chat", "reasoning.answer_tokens_text"),
@@ -2410,6 +2426,7 @@ async function compareReasoning() {
   if (!answer.ok) {
     status.classList.add("is-error");
     status.textContent = refusalText(answer);
+    if (store.twice.lanes) renderTwiceFootprint(); // the former answers stay shown: so do their figures
     store.pending.twice = null;
     renderBusy();
     return;

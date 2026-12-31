@@ -603,10 +603,10 @@ second sous-onglet, disent ce qui entoure le calcul, avec le modèle actif :
     et B, la durée, le coût, l'électricité et le carbone (une valeur absente se lit « non
     mesuré »). Un texte arrêté ou en erreur n'y a pas de colonne.
 - **A. Chargement du modèle.** L'écran montre le dernier chargement fait dans l'atelier. Pour un
-  fichier chargé par HarnessLab, quatre blocs reliés par des flèches (lire le fichier, placer en
-  mémoire, réserver le contexte, prêt), l'un sous l'autre sur un écran étroit. Le moteur fait les
-  trois premiers en un seul appel : une seule durée mesurée, pour les trois ensemble, et la durée
-  totale sur « Prêt ». « Le détail mesuré par HarnessLab » (libération, sonde, budget, moteur,
+  fichier chargé par HarnessLab, quatre blocs l'un sous l'autre, reliés par des flèches (lire le
+  fichier, placer en mémoire, réserver le contexte, prêt). Le moteur fait les trois premiers en un
+  seul appel : une accolade les réunit et dit leur durée une fois (« Mesurées ensemble »), et la
+  durée totale est sur « Prêt ». « Le détail mesuré par HarnessLab » (libération, sonde, budget, moteur,
   prêt) est replié. Pour un modèle d'Ollama ou de llama-server, un modèle cloud ou un chargement
   qui n'a pas abouti, pas de blocs : les étapes et la phrase sur la mémoire. Un chargement en
   cours se suit en direct.
@@ -620,9 +620,11 @@ second sous-onglet, disent ce qui entoure le calcul, avec le modèle actif :
   s'affichent avant le clic. La section montre ensuite la réponse, le texte envoyé (pour un modèle
   cloud, le corps JSON envoyé au fournisseur, qui applique le gabarit chez lui), son nombre de
   tokens et la réserve de sortie, le schéma « La fenêtre, token après token », l'échantillonnage
-  envoyé, le temps jusqu'au premier token, les débits et les tokens de la réponse (des fragments
-  pour un modèle cloud, les morceaux du flux pour un serveur), avec le coût et l'empreinte de
-  l'appel. « Arrêter » interrompt. Pendant la génération, l'atelier attend ; sa conversation n'en
+  envoyé, le temps jusqu'au premier token et les tokens de la réponse (des fragments pour un modèle
+  cloud, les morceaux du flux pour un serveur), puis un tableau : débits de lecture et de sortie,
+  durée, coût et empreinte de l'appel. « Arrêter » interrompt ; le tableau d'une réponse
+  interrompue ou en erreur garde ses chiffres connus, le coût d'un appel cloud surtout, et son
+  titre le dit ; le reste est « non mesuré ». Un appel refusé avant toute réponse n'a pas de tableau. Pendant la génération, l'atelier attend ; sa conversation n'en
   reçoit rien, et l'état du moteur est restauré pour le tour suivant. Une page rechargée pendant une
   réponse ne la montre pas en partie : renvoyez le prompt. HarnessLab ne demande pas de réflexion
   ici, même si la brique est active dans l'atelier. Une réflexion reçue quand même est repliée sous
@@ -630,8 +632,10 @@ second sous-onglet, disent ce qui entoure le calcul, avec le modèle actif :
 - **C. Raisonnement.** « Comparer sans et avec réflexion » pose deux fois au modèle actif le texte
   de la partie B : sans réflexion puis avec, avec les mêmes réglages de tirage (seuls changent la
   réflexion et la réserve de sortie, 1 536 tokens quand le modèle raisonne). Deux colonnes, l'une
-  sous l'autre sur un écran étroit, montrent la réflexion, la réponse, les tokens (des fragments
-  pour un modèle cloud) et la durée ; ce qui n'a pas été mesuré est dit. Le bouton est grisé, avec
+  sous l'autre sur un écran étroit, montrent la réflexion et la réponse. Quand les deux ont pris
+  fin, même arrêtées ou en erreur, un tableau commun aligne les tokens de réflexion et de réponse
+  (des fragments pour un modèle cloud), la durée, le coût et l'empreinte ; une colonne interrompue,
+  en erreur ou qui n'a pas eu lieu le dit dans son titre, et ce qui n'a pas été mesuré est dit. Le bouton est grisé, avec
   la raison, pour un modèle qui raisonne toujours ou jamais, ou dont on ne le sait pas. Un modèle cloud annonce deux appels
   payants (ou un prix non déclaré) avant le clic. « Arrêter » garde la première réponse et dit que
   la seconde n'a pas eu lieu ; une erreur d'un côté laisse l'autre. Une réflexion écrite malgré la

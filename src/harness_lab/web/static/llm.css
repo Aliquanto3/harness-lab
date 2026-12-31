@@ -953,10 +953,14 @@ s.llm-transfo-token {
     var(--typography-code-line-height) var(--typography-code-font-family);
 }
 
+/* The names give way before the numbers, all six of them in sight (German, projection). */
+.llm-transfo-sheet td:last-child {
+  padding-right: 0;
+}
+
 .llm-transfo-sheet th {
-  padding: 2px var(--spacing-3) 2px 0;
+  padding: 2px var(--spacing-2) 2px 0;
   text-align: left;
-  white-space: nowrap;
   font: var(--typography-label-font-weight) var(--typography-label-font-size) /
     var(--typography-label-line-height) var(--typography-label-font-family);
 }
@@ -1558,7 +1562,9 @@ s.llm-transfo-token {
   display: none;
 }
 
-/* A narrow screen: every cell wraps, both columns stay whole. */
+/* A narrow screen: a row's name goes above its compared values, so that no word is cut (German,
+   projection); a lone column keeps its value on the right while there is room. The OUTPUT's own
+   table is laid out below. */
 @media (max-width: 600px) {
   .llm-footprint .footprint-table th,
   .llm-footprint .footprint-table td {
@@ -1566,6 +1572,40 @@ s.llm-transfo-token {
     white-space: normal;
     overflow-wrap: anywhere;
     hyphens: auto;
+  }
+
+  .llm-footprint:not(#step-footprint) :is(.footprint-table, thead, tbody) {
+    display: block;
+  }
+
+  .llm-footprint:not(#step-footprint) tr {
+    display: flex;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  .llm-footprint:not(#step-footprint) :is(th, td) {
+    flex: 1 1 0;
+    border-bottom: 0;
+  }
+
+  /* The empty corner takes a line of no height: still there, it keeps the headings on their
+     columns for a screen reader. */
+  .llm-footprint:not(#step-footprint) thead td {
+    flex-basis: 100%;
+    padding-block: 0;
+  }
+
+  .llm-footprint:not(#step-footprint) tbody :is(th, td) {
+    flex-basis: auto;
+  }
+
+  .llm-footprint:not(#step-footprint) thead + tbody th {
+    flex-basis: 100%;
+  }
+
+  .llm-footprint:not(#step-footprint) thead + tbody td {
+    flex-basis: 0;
   }
 }
 
