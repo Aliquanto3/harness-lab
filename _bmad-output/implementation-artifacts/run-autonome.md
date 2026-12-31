@@ -130,3 +130,4 @@ Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U1
 - 2026-12-31 15:26 · U4 · dev · fini, 921 tests ciblés, 472 vérifications E2E · c7323c64
 - 2026-12-31 15:26 · U4 · PR · #407 ouverte ; second avis lancé (Haiku) · c7323c64
 - 2026-12-31 15:26 · U4 · recette · fournisseur absent de la barre (survol seulement) ; modèles cloud sans clé gardés au menu avec leur raison · -
+- 2026-12-31 15:26 · U5 · dev · lancé (Opus), sans cadrage, empilé sur la branche de U4 · c7323c64
