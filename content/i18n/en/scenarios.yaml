@@ -308,7 +308,7 @@ scenarios:
       - "In Orchestration, open the outbound data."
     guide_steps:
       - {target: "chip:0", done_when: "tool_called:public_holidays", action: "send:0"}
-      - {target: "step:outbound", done_when: "step_opened:outbound", action: "open_step:outbound"}
+      - {target: "step:outbound", done_when: "step_opened:outbound", action: "open_step:outbound", needs: "tools.public_holidays"}
     brief:
       see_text: >-
         The [[g:tool|network tools]] are added to the local tools. Their node is drawn in the Network zone of

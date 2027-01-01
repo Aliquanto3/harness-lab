@@ -184,22 +184,29 @@ plus gros fait seul le lien entre la demande et l'outil, ce qui se montre avec u
 Si le modèle ne fait pas l'appel attendu, la consigne donne en secours « ⋯ › Rejouer le
 dernier prompt », et dit quoi montrer s'il ne vient toujours pas : l'appel reste toujours au modèle.
 
-### Parcours guidé (module 1)
+### Parcours guidé (modules 1 à 4)
 
-Les quatre scénarios du module 1 ont un parcours guidé, affiché par défaut sous les prompts
+Les douze scénarios des modules 1 à 4 ont un parcours guidé, affiché par défaut sous les prompts
 suggérés, à la place de la ligne « À faire » : « Étape 2 sur 4 · Envoyez le second prompt. »,
 suivi de trois boutons à pictogramme (« Faire cette étape », « Masquer le parcours » et
 « Une question ? »), dont le nom s'affiche au survol et se lit au lecteur d'écran, pour que la
 ligne tienne sur une rangée. L'élément à utiliser est entouré
 (contour plein et pointillé) ; quand il est caché, c'est le bouton qui l'ouvre qui l'est (« ⋯ »
 pour « Rejouer le dernier prompt »). Chaque étape se coche seule quand l'action est faite (tour
-terminé, brique éteinte, prompt système enregistré) ; une étape de lecture se valide par le
+terminé, brique éteinte ou rallumée, outil appelé par le modèle, étape dépliée dans
+Orchestration, conversation vidée, carte ouverte) ; une étape de lecture se valide par le
 bouton « C'est lu, étape suivante » (ou à la main dans la liste qu'ouvre le compteur). En fin de
 parcours, ou dès la dernière étape quand elle est à lire, le bouton devient
 « Scénario suivant : {titre} » :
 il fait comme la flèche « Scénario suivant » de la barre du bas, dans le parcours choisi, et
 prévient à côté que la conversation sera vidée. Au dernier scénario du parcours, la ligne le dit,
 sans bouton. Rien ne change de scénario tout seul.
+
+Un petit modèle local répond souvent sans appeler l'outil attendu. La ligne le dit (« Le modèle
+n'a pas appelé Calculatrice. ») et propose « Rejouer le prompt » ou « Passer cette étape ». Une
+étape impossible (brique à installer, modèle sans raisonnement) donne sa raison et le même bouton
+« Passer cette étape » ; un réseau absent est dit, et l'étape reste à faire. Quand une étape
+demande de vider la conversation, le parcours continue ; sinon, vider le relance au début.
 
 Pour le formateur :
 
@@ -210,8 +217,8 @@ Pour le formateur :
   le prompt, éteindre la brique, enregistrer l'exemple de prompt système « Réponds toujours en
   une phrase, comme un pirate. », rejouer, déplier le raisonnement, ouvrir « Comparer deux
   tours ») et l'écrit au Journal : « Étape faite à votre place : 3 sur 4, … ». Un envoi passe
-  par le modèle comme un envoi à la main ; refusé pendant un tour, l'étape reste ouverte avec
-  la raison sous le champ.
+  par le modèle comme un envoi à la main ; pendant un tour, le
+  bouton est grisé, la raison sous le champ.
 - Le parcours n'appelle aucun modèle de lui-même et ne touche ni au cache, ni à la dépense, ni
   aux compteurs. En projection, le bandeau en tête de page reprend l'étape en cours.
 

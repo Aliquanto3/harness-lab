@@ -1041,6 +1041,15 @@ d'autres (story 21) :
   pendant l'envoi (une seule demande), Entrée maintenue ; bloqué pendant un tour ; focus gardé, ou
   rendu au champ si la suite n'a pas de parcours ; bandeau « Annuler » affiché en même temps ;
   titre long coupé ; dernier scénario du parcours. Captures `u3-*.jpg`.
+- `parcours_outils`, `parcours_rag_mcp` (V7) : les huit scénarios des modules 2 à 4 par clics
+  seulement, chacun lancé par « Scénario suivant » ; à chaque étape sa phrase, son bouton sous la
+  souris, l'élément désigné, 138 px de conversation. Le premier refait les étapes par les gestes de
+  l'apprenant et annule le vidage. Le second sans `rag` avant lui : modèle d'embedding absent, la
+  raison et « Passer cette étape » ; avec `rag` avant : toutes les étapes se font.
+- `parcours_sans_outil` (V7) : le faux modèle répond sans outil ni réflexion (`/_e2e/plain`) :
+  « Le modèle n'a pas appelé… », « Rejouer le prompt », « Passer cette étape », jusqu'au scénario
+  suivant ; clavier, sombre, 1280 et 390 px.
+- `parcours_etroit` (V7) : les huit parcours à 390 px et en projection. Captures `v7-*.jpg`.
 - `llm_transfo_film` (lot S, S10), après `llm_loop`, sans modèle : le pas « Le film » sur les mesures
   livrées. Le scénario tient la minuterie du film (`_FILM_TIMERS_JS`) : rien n'attend la durée
   réelle. Les 57 positions et leurs chiffres, le ralenti sur les seules couches clés, le mot ajouté,

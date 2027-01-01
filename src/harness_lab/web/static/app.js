@@ -1071,8 +1071,27 @@ const panes = createPanes({
       ...(awaiting ? { title: t("main.panes.awaiting") } : {}),
     };
   },
-  onChange: () => render(),
+  onChange: () => {
+    backToTour();
+    render();
+  },
 });
+
+// V7: on a narrow screen the five panes side by side are unreadable. The tour, followed in the
+// Vue humain alone, then shows alone the pane a step opens; leaving it (⛶, Échap) goes back.
+let tourPane = null;
+
+function tourAlone(paneId) {
+  if (!window.matchMedia("(max-width: 1024px)").matches) return;
+  tourPane = paneId === "human" ? null : paneId;
+  panes.focused = paneId;
+}
+
+function backToTour() {
+  if (tourPane === null || panes.focused === tourPane) return;
+  if (panes.focused === null) panes.focused = "human";
+  tourPane = null;
+}
 
 function showPane(paneId) {
   panes.show(paneId);
@@ -4462,6 +4481,7 @@ async function guideDoStep(state) {
   if (now.role === "replay" && (name !== "send" || shownTurns().at(-1)?.message === scenario.prompts[Number(arg)])) name = "replay";
   store.composerError = null;
   let refusal = null;
+  const alone = store.focusedPane === "human";
   // What opens over the page would be closed by this very click, still on its way up.
   if (name.startsWith("open_")) await new Promise((resolve) => setTimeout(resolve));
   try {
@@ -4533,6 +4553,7 @@ async function guideDoStep(state) {
   } catch {
     refusal = t("main.h1_guide.no_answer");
   }
+  if (alone && store.focusedPane === null) tourAlone({ open_step: "orch", open_compare: "ctx" }[name] ?? "human");
   if (refusal) {
     // V7: said in the tour's line, whose button becomes « Passer cette étape »: no dead end.
     store.composerError = null;
@@ -9159,8 +9180,10 @@ async function boot() {
       // does its next job.
       const stale = store.selection !== null;
       if (stale) Object.assign(store, { selection: null, selectionKeys: null });
-      if (store.focusedPane !== null) store.focusedPane = null;
-      else if (!stale) return;
+      if (store.focusedPane !== null) {
+        store.focusedPane = null;
+        backToTour();
+      } else if (!stale) return;
       render();
     }
   });

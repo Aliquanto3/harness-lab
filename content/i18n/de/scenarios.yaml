@@ -324,7 +324,7 @@ scenarios:
       - "Öffnen Sie in der Orchestrierung die ausgehenden Daten."
     guide_steps:
       - {target: "chip:0", done_when: "tool_called:public_holidays", action: "send:0"}
-      - {target: "step:outbound", done_when: "step_opened:outbound", action: "open_step:outbound"}
+      - {target: "step:outbound", done_when: "step_opened:outbound", action: "open_step:outbound", needs: "tools.public_holidays"}
     brief:
       see_text: >-
         Die [[g:tool|Netzwerk-Tools]] kommen zu den lokalen Tools hinzu. Ihr Knoten ist im Schema in der Zone
