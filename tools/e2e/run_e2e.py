@@ -7053,7 +7053,12 @@ def s_security_module(r: Run) -> None:
         time.sleep(0.4)
         m = page.evaluate(measure_js)
         r.check(
-            m["sameRow"] and not m["bandShown"] and m["without"] - m["chat"] <= 22,
+            # V8: the tour says the « À faire » text in its own line: the band is alone in the
+            # row, still a single line (26 px).
+            m["sameRow"]
+            and not m["bandShown"]
+            and m["row"] <= 28
+            and m["without"] - m["chat"] <= m["row"],
             f"trio létal, {width} x {height} : la bande repliée tient dans la ligne « À faire »",
             str(m),
         )
