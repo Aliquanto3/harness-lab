@@ -25,7 +25,9 @@ order, it says which steps are done. Rules:
 
 The first step not done that waits for the session stops the evaluation: a later one is not
 checked before it. A step the page signals, or a `manual` one, does not stop it. A step done
-checks the earlier ones too (doing step 3 means steps 1 and 2 were passed).
+checks the earlier ones too (doing step 3 means steps 1 and 2 were passed). A tick counts for the
+moments it passes: after « Passer cette étape » on the first prompt never sent, the second one is
+still « turn_completed:2 », once sent.
 
 `missed` says that the current step waits for a tool and that the last turn ended without it: a
 small local model often answers by itself, which is no error.
@@ -246,6 +248,7 @@ def _replay(conditions: Sequence[str], facts: Sequence[Fact]) -> list[int | None
             if 0 <= index < len(done_at):
                 if on:
                     check(index, seq)
+                    _credit(parsed[: index + 1], counts)
                 else:
                     done_at[index:] = [None] * (len(done_at) - index)
         for key in happened:
@@ -266,6 +269,20 @@ def _replay(conditions: Sequence[str], facts: Sequence[Fact]) -> list[int | None
                 if name not in NON_BLOCKING:
                     break
     return done_at
+
+
+def _credit(passed: Sequence[tuple[str, str | int | None]], counts: Counter[str]) -> None:
+    """A tick passed these steps: the turns and the runs they wait for count as made, or the
+    `n` of a later step would ask for one more."""
+    turns = 0
+    for name, arg in passed:
+        if CONDITIONS[name] == "count":
+            counts[name] = max(counts[name], int(arg or 0))
+            turns = max(turns, int(arg or 0)) if name.startswith("turn_") else turns
+        elif name in TOOL_CONDITIONS:
+            turns += 1
+    for name in ("turn_completed", "turn_ended"):
+        counts[name] = max(counts[name], turns)
 
 
 def _previous(done_at: Sequence[int | None], j: int) -> int:

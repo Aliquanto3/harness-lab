@@ -36206,6 +36206,14 @@ def s_scenario_suivant(r: Run) -> None:
         r.reload_app()
 
 
+# Where what the step opened starts, in the part of Orchestration on screen.
+_V7_OPENED_JS = """(outbound) => {
+  const box = document.getElementById('orch-scroll').getBoundingClientRect();
+  const step = document.querySelector('#orch-scroll .turn-step.is-selected');
+  const node = outbound ? step?.querySelector('.outbound-payload[open]') : step;
+  const top = node?.getBoundingClientRect().top - box.top;
+  return node && { top: Math.round(top), height: box.height };
+}"""
 _V7_LINE_JS = """() => {
   const button = document.getElementById('guide-do');
   const text = (id) => {
@@ -36264,6 +36272,16 @@ def _v7_walk(r: Run, scenario: str, roles: list[str], where: str = "") -> list[d
             page.keyboard.press("Escape")  # the card read, the learner closes it
         opened = page.locator('.pane.is-focused:not([data-pane="human"]) [data-action="focus"]')
         if opened.count():  # 390 px: the pane the step opened, alone; its own button goes back
+            action = _scenarios_yaml()["scenarios"][scenario]["guide_steps"][index].get(
+                "action", ""
+            )
+            if action.startswith("open_step"):
+                seen = page.evaluate(_V7_OPENED_JS, action.endswith("outbound"))
+                r.check(
+                    seen is not None and -2 <= seen["top"] < seen["height"] - 60,
+                    f"{where}{scenario}, étape {index + 1} : l'étape dépliée est sous les yeux",
+                    str(seen),
+                )
             opened.click()
     line = _v7_line(r)
     page.locator("#guide-do").scroll_into_view_if_needed()
@@ -36389,6 +36407,42 @@ def s_parcours_rag_mcp(r: Run) -> None:
         f"{down['why']} · {node['reason_text']}",
     )
     r.shot("v7-mcp-lazy-fini")
+
+    # The first two steps ticked without sending anything: one sending checks the third.
+    r.launch("mcp_lazy")
+    page.click("#guide-count")
+    page.click("#guide-check-1")
+    r.poll(lambda: _v7_line(r)["count"] == "Étape 3 sur 3", 5)
+    page.click("#guide-count")
+    _guide_click(r)
+    r.check(
+        _v7_line(r)["role"] == "next",
+        "premier prompt passé sans l'envoyer : le second, envoyé une fois, coche l'étape",
+        str(_v7_line(r)),
+    )
+
+    # Another scenario launched while the session's answer to a step is on its way.
+    r.launch("rag")
+    held: list[tuple[Any, Any]] = []
+    page.route("**/api/intentions/brick", lambda route: held.append((route, route.fetch())))
+    page.click("#guide-do")
+    r.poll(lambda: bool(held), 10)
+    page.select_option("#scenario-picker", "bare_llm")
+    r.poll(lambda: _v7_line(r)["count"] == "Étape 1 sur 3", 15)
+    seq = r.ev.mark()
+    for route, answer in held:
+        route.fulfill(response=answer)
+    page.wait_for_function(
+        "() => document.getElementById('guide-do').getAttribute('aria-busy') !== 'true'"
+    )
+    page.unroute_all(behavior="wait")
+    time.sleep(0.5)
+    late = [e for e in r.ev.items if e["kind"] == "guide_action" and e["seq"] > seq]
+    r.check(
+        held and not late and _v7_line(r)["count"] == "Étape 1 sur 3",
+        "scénario changé pendant une étape : rien n'est coché ni écrit au Journal pour le nouveau",
+        f"{late} {_v7_line(r)}",
+    )
     page.click("#clear-conversation")
 
 
@@ -36436,6 +36490,15 @@ def s_parcours_sans_outil(r: Run) -> None:
         )
         for width, height in ((1280, 720), (390, 844)):
             page.set_viewport_size({"width": width, "height": height})
+            if height == 720:  # the prompts hidden: the counter that brings them back is shown
+                ok, _ = r.poll(
+                    lambda: (
+                        page.locator("#guide-count.guide-target").count() == 1
+                        and page.locator("#suggested-prompts").is_hidden()
+                    ),
+                    5,
+                )
+                r.check(ok, "prompts cachés à 720 px de haut : le compteur est désigné")
             alone = page.locator('.pane[data-pane="human"] [data-action="focus"]')
             if width == 390:
                 alone.click()

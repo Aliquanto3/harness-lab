@@ -8,6 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from fake_engine import scenario_ids
 from pydantic import ValidationError
 
 from harness_lab import scenarios as scenarios_module
@@ -167,9 +168,7 @@ def test_an_unknown_brick_in_a_step_is_refused_by_the_loader(tmp_path, monkeypat
 
 
 def _real(lang: str) -> ScenariosContent:
-    from test_i18n import _known_ids
-
-    return load_scenarios(_known_ids(), lang)
+    return load_scenarios(scenario_ids(), lang)
 
 
 @pytest.mark.parametrize("lang", ["fr", "en", "de"])
