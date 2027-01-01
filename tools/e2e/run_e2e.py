@@ -41957,9 +41957,9 @@ def _v9_eval(r: Run, language: str, where: str, narrow: bool = False) -> None:
     page.click("#ev-guide-do")
     page.wait_for_url(f"{r.stack.app_url}/", timeout=20000)
     r.wait_idle()
-    first = _v9_texts(language, "data_flows")[0]
+    first = _v9_texts(language, "harness_map")[0]
     ok, _ = r.poll(lambda: _v7_line(r)["step"] == first, 20)
-    r.check(ok, f"{where}« Scénario suivant » revient à Harnais, sur « Où vont mes données ? »",
+    r.check(ok, f"{where}« Scénario suivant » revient à Harnais, sur « Carte du harnais »",
             str(_v7_line(r)))  # fmt: skip
 
 

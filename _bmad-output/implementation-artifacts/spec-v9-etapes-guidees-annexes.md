@@ -1,0 +1,30 @@
+---
+title: 'V9 : étapes guidées, cache, évaluation, conclusion, métiers, annexes'
+type: 'feature'
+created: '2027-01-01'
+status: 'review'
+---
+
+Section V9 de `_bmad-output/specs/spec-harness-lab-retours-2027-01-01/SPEC.md`. Moteur : `spec-v7-etapes-guidees-moteur.md`.
+
+## Contenu
+
+Les seize scénarios ont `do_steps_text` (12 mots au plus) et `guide_steps` en fr, en, de.
+
+## Moteur et page Évaluation
+
+- Une action de plus, `open_eval_compare` (étape 3 de la page Évaluation) ; aucun terme renommé.
+- `evaluation-guide.js` : la ligne d'étape de `/evaluation`, pour un scénario dont une étape vise `page:/evaluation`. Elle lit `/api/state`, agit par les boutons de la page (« Tout lancer », étape 3), enregistre le prompt système, lance le scénario suivant.
+- `guide_payload` : pendant une exécution de cas (sans scénario actif), le dernier état émis reste lisible.
+- Essai arrêté : l'appel sans réponse n'est plus écrit « Le modèle ne répond rien » ; avec du raisonnement, l'étape s'intitule « Réflexion interrompue ».
+
+## Choix
+
+- `cache_claude` : quatre étapes facultatives, la première dit qu'il faut une clé ; « Scénario suivant » est offert d'emblée.
+- Les gestes sans condition observable (« En faire un cas », « Journal d'audit », lectures) sont des étapes `manual`.
+- `eval_compare` change le prompt système (phrase du formateur ajoutée au prompt par défaut), pas le modèle.
+
+## Reports
+
+- Sur la page Évaluation, pas de liste cochable ni de « Masquer le parcours » (réglage dans « ⋯ » de Harnais).
+- Aucune condition ne voit un cas enregistré ni le journal d'audit ouvert.

@@ -133,6 +133,8 @@ async function arrive() {
   setTimeout(read, 0);
 }
 
+const pause = () => new Promise((resolve) => setTimeout(resolve, POLL_MS));
+
 const refuse = (shown, why) => {
   refused = { scenario: shown.scenario.id, step: shown.g.current, why };
 };
@@ -165,15 +167,23 @@ async function act(shown, line) {
       window.dispatchEvent(new Event("focus"));
     }
   } else if (step.done_when.startsWith("eval_run_ended")) {
-    const all = document.querySelector("[data-focus-key='run-all']");
-    if (!all || all.getAttribute("aria-disabled") === "true") {
-      refuse(shown, run?.busy_text ?? te("no_answer"));
+    // The page may not have heard yet that the previous run is over: waited for a while.
+    const button = () => document.querySelector("[data-focus-key='run-all']");
+    const free = () => button() && button().getAttribute("aria-disabled") !== "true";
+    for (let waited = 0; !free() && waited < 5; waited += 1) await pause();
+    if (!free()) {
+      const why = (button()?.getAttribute("aria-describedby") ?? "").split(" ").map((id) => $(id)?.textContent ?? "");
+      refuse(shown, run?.busy_text || why.join(" ").trim() || te("no_answer"));
       return;
     }
+    const all = button();
+    const refusal = () => document.querySelector("#ev-messages .ev-alert")?.textContent;
+    const before = refusal();
     all.click();
-    await new Promise((resolve) => setTimeout(resolve, POLL_MS));
-    const alert = document.querySelector("#ev-messages .ev-alert");
-    if (alert) refuse(shown, alert.textContent);
+    await pause();
+    // A refusal of this click: not a passing silence of the server, which the page says itself.
+    const alert = refusal();
+    if (alert && alert !== before && alert !== te("no_answer")) refuse(shown, alert);
   }
 }
 
