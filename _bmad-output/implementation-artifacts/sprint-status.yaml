@@ -1,19 +1,18 @@
-# Statuts du run autonome du lot U (spec-harness-lab-retours-2026-12-31), dérivés du journal de run-autonome.md.
-# Lot T, terminé : sprint-status-lot-t-2026-12-30.yaml. Run J à Q, en pause : sprint-status-j-q-2026-12-20.yaml.
-last_updated: 2026-12-31 23:50
+# Statuts du run autonome du lot V (spec-harness-lab-retours-2027-01-01), dérivés du journal de run-autonome.md.
+# Lot U, terminé : sprint-status-lot-u-2026-12-31.yaml. Run J à Q, en pause : sprint-status-j-q-2026-12-20.yaml.
+last_updated: 2027-01-01 12:50
 development_status:
-  u1-glossaire: done
-  u2-harnais-petits-defauts: done
-  u3-scenario-suivant: done
-  u4-choix-du-modele: done
-  u5-depense-et-empreinte: done
-  u6-tout-installer: done
-  u7-onglet-evaluation: done
-  u8-llm-transformation: done
-  u9-llm-sortie-generation: done
-  u10-llm-chargement-lecture-raisonnement: done
-  u11-llm-imposer-le-format: done
-  u12-mcp-se-connecter: done
-  u13-carte-du-harnais: done
-  u14-emprunts-article: done
-  u15-suite-complete-version-recette-mixte: done
+  v1-scenario-suivant: backlog
+  v2-icones-couleur-tableau: backlog
+  v3-bilan-de-la-seance: backlog
+  v4-barre-du-haut-affichage: backlog
+  v5-orchestration-chiffres: backlog
+  v6-contexte-compression: backlog
+  v7-etapes-moteur-modules-2-4: backlog
+  v8-etapes-modules-5-8: backlog
+  v9-etapes-autres-scenarios: backlog
+  v10-llm-transformation: backlog
+  v11-llm-sortie-generation: backlog
+  v12-mcp-protocole: backlog
+  v13-evaluation-reponses: backlog
+  v14-recette-par-preuves-mixte: backlog
