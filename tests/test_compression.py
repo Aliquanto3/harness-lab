@@ -407,7 +407,10 @@ def test_compressor_failure_keeps_the_original_and_the_turn_ends():
 
     assert events["turn_ended"][0]["status"] == "completed"
     ended = events["compression_ended"][0]
-    assert ended["status"] == "error" and "ValueError" in ended["error_text"]
+    assert ended["status"] == "error"
+    assert ended["error_text"] == (
+        "Résultat de l'outil « read_file » : la compression a échoué. format inattendu."
+    )
     assert not ended["items"][0]["changed"] and ended["saved_tokens"] == 0
     assert any("compression" in e["message_text"] for e in events["harness_error"])
     [result] = _kind(events["context_rendered"][1], "tool_result")

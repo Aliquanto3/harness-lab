@@ -23,11 +23,18 @@ from harness_lab.session import active_models, compression_choice
 from harness_lab.session.refused import SendRefused
 from harness_lab.trace.scope import current, scoped
 
+# V6: under this room (or the text's own size, if smaller), a summary is not even asked.
+MIN_SUMMARY_ROOM = 64
+
 
 class CompressionVariants:
     def _compression_variant(self) -> str:
         """`active_models.compression` (a choice the file refused first), else `rules`."""
         return compression_choice.resolve(self.cfg, self._active_unsaved).active
+
+    def _variant_title(self, variant: str) -> str:
+        """The variant's name where it opens a sentence or a title (`names`: mid-sentence)."""
+        return self._t(f"compression.variants.titles.{variant}")
 
     def _variant_name(self, variant: str) -> str:
         return self._t(f"compression.variants.names.{variant}")
@@ -85,7 +92,7 @@ class CompressionVariants:
                 {
                     "id": variant,
                     "label_text": self._variant_name(variant),
-                    "title_text": self._t(f"compression.variants.titles.{variant}"),
+                    "title_text": self._variant_title(variant),
                     "description_text": self._t(f"compression.variants.descriptions.{variant}"),
                     "available": state.available,
                     "reason_text": shown(state.reason),
@@ -115,7 +122,7 @@ class CompressionVariants:
         is released and the brick loads the new one (no model to load: nothing more in memory)."""
         if variant not in compression_choice.VARIANTS:
             raise KeyError(variant)
-        name = self._variant_name(variant)
+        name, title = self._variant_name(variant), self._variant_title(variant)
         reason = self.variant_states()[variant].reason
         if reason is not None:
             raise SendRefused(reason)
@@ -124,17 +131,18 @@ class CompressionVariants:
                 raise SendRefused(self._refusal_reason())
             choice = compression_choice.resolve(self.cfg, self._active_unsaved)
             if choice.active == variant and choice.stale is None:
-                return Message("other_models.active.already", model=name)
+                return Message("other_models.active.already", model=title)
         failed = active_models.record("compression", variant, self._active_unsaved)
         if failed is not None:
-            not_saved = Message("other_models.active.not_saved", model=name)
+            not_saved = Message("other_models.active.not_saved", model=title)
             self._error(Message("session.settings.unwritable"), failed, not_saved)
         self._release_compressor()
         self._request_compression_sync()
         self._emit_bricks()
         self._emit_architecture()
         key = "compression_applied" if failed is None else "not_saved"
-        return Message(f"other_models.active.{key}", model=name)
+        # « La variante « surprise » … » names it mid-sentence; « Surprise sert … » opens it.
+        return Message(f"other_models.active.{key}", model=name if failed is None else title)
 
     def _surprisal_reason(self) -> Message | None:
         with self._lock:
@@ -182,8 +190,9 @@ class CompressionVariants:
 
     def _rewrite_text(self, text: str) -> str:
         """The « résumé » call: `content/prompts/compression_summary.md` then `text`, no tools,
-        no reasoning, the answer bounded to `compaction_max_tokens`; the compaction's way
-        (render, gauge, call), local or cloud (its cost counted by the call). Raises when the
+        no reasoning, the answer bounded to the text's own tokens (a longer one would be
+        refused anyway), less when the window leaves less; the compaction's way (render, gauge,
+        call), local or cloud (its cost counted by the call). Raises when the
         call gave no text: the compressor's caller keeps the original and says why (AD-16). A
         summary cut at its bound (`limit`) is refused too: a text cut short is not a summary. A stop
         gives the text back as it was (nothing to say). After a call that failed in this turn
@@ -195,7 +204,7 @@ class CompressionVariants:
             raise KeyedError("compression.variants.reasons.no_model")
         prompt = config.content_file("prompts/compression_summary.md", self._language)
         owner = ("compression", "compression.compressor")
-        bound = self.cfg.compaction_max_tokens
+        bound = max(1, self._count_tokens(text.strip(), uncapped=True)[0])
         messages = [
             {
                 "role": "system",
@@ -213,6 +222,12 @@ class CompressionVariants:
         call_id = f"{current().step_id}.r{self._rewrites}"
         with scoped(call_id=call_id):
             rendered, payload = self._render_summary(messages, call_id, bound)
+            if payload["overflow"]:
+                # The text's own size does not fit beside it: what the window leaves.
+                room = self._window - (getattr(rendered, "raw_total", None) or payload["used"])
+                if room >= min(bound, MIN_SUMMARY_ROOM):
+                    bound = min(bound, room)
+                    rendered, payload = self._render_summary(messages, call_id, bound)
             if payload["overflow"]:
                 raise KeyedError("compression.variants.too_long")
             self._journal().emit("context_rendered", payload)

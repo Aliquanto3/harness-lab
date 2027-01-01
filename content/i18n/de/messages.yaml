@@ -515,7 +515,8 @@ session:
     unavailable_effect: "Der Baustein „Kompression“ ist nicht verfügbar; der Rest von HarnessLab funktioniert."
     load_failed_reason: "Nicht verfügbar: Headroom konnte nicht geladen werden ({kind}: {cause}). Bitten Sie Ihren Trainer, es neu zu installieren, und starten Sie HarnessLab dann neu."
     close_failed: Der Kompressor konnte nicht geschlossen werden.
-    text_failed: "{source}: Die Komprimierung ist fehlgeschlagen ({kind}: {cause})."
+    text_failed: "{source}: Die Komprimierung ist fehlgeschlagen. {cause}"
+    text_failed_unknown: "{source}: Die Komprimierung ist fehlgeschlagen."
     failed:
       message: Die Komprimierung eines Textes ist fehlgeschlagen.
       effect: "Der Originaltext geht unverändert hinaus; die Runde geht weiter."
@@ -2163,7 +2164,8 @@ compression:
     cloud_notice: "Geht an {provider} ({hosting}): Der Text mit {chars} Zeichen wird unverändert zum Zusammenfassen gesendet. Geschätzte Kosten: etwa {cost}. Ohne Ihre Zustimmung wird nichts gesendet."
     cloud_notice_unpriced: "Geht an {provider} ({hosting}): Der Text mit {chars} Zeichen wird unverändert zum Zusammenfassen gesendet. Der Preis dieses Modells ist nicht angegeben: Kosten unbekannt. Ohne Ihre Zustimmung wird nichts gesendet."
     empty: "Diese Variante hat keinen Text zurückgegeben. Der Text bleibt unverändert."
-    failed: "Diese Variante ist fehlgeschlagen ({kind}: {cause}). Der Text bleibt unverändert."
+    failed: "Diese Variante ist fehlgeschlagen. {cause} Der Text bleibt unverändert."
+    failed_unknown: "Diese Variante ist fehlgeschlagen. Der Text bleibt unverändert."
     no_content: "Die Komprimierungstexte sind ungültig: Es gibt nichts zu vergleichen."
 
 # `guardrails/availability.py` (story 4, CAP-5): why the brick cannot be used yet.

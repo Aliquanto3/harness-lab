@@ -279,6 +279,17 @@ class Lazy:
         return f"Lazy({self})"
 
 
+def sentence(value: Any) -> Lazy:
+    """`value` as a full sentence in the language it is rendered in, closed by one mark, so a
+    text that follows it never doubles a full stop; empty when there is nothing to say."""
+
+    def text(lang: str, value: Any = value) -> str:
+        said_ = render(value, lang).strip().rstrip(" :;,")
+        return said_ if not said_ or said_.endswith((".", "!", "?", "…")) else f"{said_}."
+
+    return Lazy(text)
+
+
 # The separators of a number, by language: thousands, then decimals. French groups with a
 # narrow no-break space (U+202F); a module that wrote another space keeps its own for `fr`.
 _SEPARATORS = {"fr": (" ", ","), "en": (",", "."), "de": (".", ",")}

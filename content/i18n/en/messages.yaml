@@ -513,7 +513,8 @@ session:
     unavailable_effect: "The “Compression” brick is unavailable; the rest of HarnessLab works."
     load_failed_reason: "Unavailable: Headroom could not be loaded ({kind}: {cause}). Ask your trainer to reinstall it, then restart HarnessLab."
     close_failed: The compressor could not be closed.
-    text_failed: "{source}: compression failed ({kind}: {cause})."
+    text_failed: "{source}: compression failed. {cause}"
+    text_failed_unknown: "{source}: compression failed."
     failed:
       message: Compressing a text failed.
       effect: "The original text goes out as it is; the turn goes on."
@@ -2160,7 +2161,8 @@ compression:
     cloud_notice: "Goes to {provider} ({hosting}): the {chars}-character text is sent as it is to be summarised. Estimated cost: about {cost}. Nothing is sent before you agree."
     cloud_notice_unpriced: "Goes to {provider} ({hosting}): the {chars}-character text is sent as it is to be summarised. This model's price is not declared: cost unknown. Nothing is sent before you agree."
     empty: "This variant gave back no text. The text stays as it was."
-    failed: "This variant failed ({kind}: {cause}). The text stays as it was."
+    failed: "This variant failed. {cause} The text stays as it was."
+    failed_unknown: "This variant failed. The text stays as it was."
     no_content: "The compression texts are invalid: there is nothing to compare."
 
 # `guardrails/availability.py` (story 4, CAP-5): why the brick cannot be used yet.

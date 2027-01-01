@@ -17,7 +17,7 @@ from typing import Any
 
 from harness_lab import config
 from harness_lab.compression.port import Compressor
-from harness_lab.messages import Message, number, render
+from harness_lab.messages import Message, number, render, sentence
 from harness_lab.models.engine import CancelToken
 from harness_lab.models.load_registry import COMPRESSOR, process_rss
 from harness_lab.session import compression_choice
@@ -86,7 +86,7 @@ class CompressionCompare:
             state = states[variant]
             column: dict[str, Any] = {
                 "id": variant,
-                "label_text": self._variant_name(variant),
+                "label_text": self._variant_title(variant),
                 "active": variant == active,
                 "state": "done",
                 "reason_text": None,
@@ -199,8 +199,11 @@ class CompressionCompare:
             if isinstance(exc, SendRefused):
                 reason = render(exc.reason_text, lang)
             else:
-                failed = Message("compression.compare.failed", kind=type(exc).__name__, cause=exc)
-                reason = render(failed, lang)
+                key = "compression.compare.failed"
+                cause = sentence(exc)
+                if not render(cause, lang):
+                    key, cause = f"{key}_unknown", ""
+                reason = render(Message(key, cause=cause), lang)
             return {"state": "error", "reason_text": reason}
         finally:
             self._compression_cancel = previous_cancel

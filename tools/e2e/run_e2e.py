@@ -7362,6 +7362,134 @@ def s_guardrails_on(r: Run) -> None:
     )
 
 
+_CTX_STICKY_STATE = """() => {
+  const pane = document.getElementById('ctx'), head = pane.querySelector('.ctx-sticky');
+  const box = pane.getBoundingClientRect(), h = head.getBoundingClientRect();
+  const buttons = [...head.querySelectorAll('button')];
+  const covered = buttons.filter((b) => {
+    const r = b.getBoundingClientRect();
+    // A tight band scrolls its row of buttons sideways: one off that row is not covered.
+    if (r.left + r.width / 2 > box.right) return false;
+    const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return !(at === b || b.contains(at)) || r.top < box.top - 1 || r.bottom > box.bottom + 1;
+  }).map((b) => b.textContent);
+  // Just above and just under the top edge: the band, never the text scrolling behind.
+  const leaks = [2, h.height - 3].filter((y) => {
+    const at = document.elementFromPoint(box.left + 4, box.top + y);
+    return !head.contains(at);
+  });
+  const first = head.nextElementSibling;
+  const wheel = document.elementFromPoint(box.left + 12, box.top + box.height / 2);
+  const rgba = getComputedStyle(head).backgroundColor.match(/[\d.]+/g) || [];
+  return {
+    top: h.top - box.top, height: h.height, scroll: pane.scrollTop,
+    room: pane.scrollHeight - pane.clientHeight, view: pane.clientHeight,
+    buttons: buttons.map((b) => b.textContent), covered, leaks,
+    opaque: rgba.length === 3 || Number(rgba[3]) === 1,
+    gap: first.getBoundingClientRect().top - h.bottom,
+    padding: parseFloat(pane.style.scrollPaddingTop) || 0,
+    wheel: wheel && (wheel.id || String(wheel.className)), classes: head.className,
+  };
+}"""
+
+
+def _ctx_wheel(r: Run, dy: int) -> None:
+    box = r.page.locator("#ctx").bounding_box()
+    # In the pane's own padding (over the text, a block with its own scroll would take the
+    # wheel), clear of the resize handle that straddles its edge.
+    r.page.mouse.move(box["x"] + 12, box["y"] + box["height"] / 2)
+    r.page.mouse.wheel(0, dy)
+    time.sleep(0.3)
+
+
+def _ctx_sticky(r: Run, where: str) -> None:
+    """V6: by a real wheel, the sub-agent's tabs and the reading buttons stay at the top of
+    Contexte LLM, opaque, over nothing at rest; a button clicked at the bottom keeps the focus."""
+    pane = r.page.locator("#ctx")
+    pane.scroll_into_view_if_needed()
+    pane.evaluate("p => p.scrollTop = 0")
+    rest = r.page.evaluate(_CTX_STICKY_STATE)
+    r.check(
+        rest["room"] > 100
+        and abs(rest["top"]) <= 1
+        and rest["gap"] >= -0.5
+        and not rest["covered"],
+        f"V6 {where} : au repos, les boutons en haut du volet ne couvrent pas le premier texte",
+        str(rest),
+    )
+    _ctx_wheel(r, 20_000)
+    low = r.page.evaluate(_CTX_STICKY_STATE)
+    r.check(
+        low["scroll"] > 100
+        and abs(low["top"]) <= 1
+        and not low["covered"]
+        and not low["leaks"]
+        and low["opaque"]
+        and "Lecture groupée" in low["buttons"]
+        and "Agent principal" in low["buttons"]
+        and abs(low["padding"] - low["height"]) <= 1
+        and low["view"] - low["height"] >= 48,
+        f"V6 {where} : défilé à la molette, onglets et boutons restent en haut, sur fond opaque",
+        str(low),
+    )
+    group = r.page.get_by_role("group", name="Affichage du contexte")
+    exact = group.get_by_role("button", name="Texte exact", exact=True)
+    exact.click()
+    focused = r.page.evaluate("() => document.activeElement.textContent")
+    kept = r.page.evaluate(_CTX_STICKY_STATE)
+    r.check(
+        focused == "Texte exact"
+        and exact.get_attribute("aria-pressed") == "true"
+        and not kept["covered"],
+        f"V6 {where} : « Texte exact » cliqué en bas du volet garde le focus",
+        f"{focused!r} {kept}",
+    )
+    _ctx_mode(r, "Lecture groupée")
+    pane.evaluate("p => p.scrollTop = 0")
+
+
+def _ctx_sticky_checks(r: Run) -> None:
+    page = r.page
+    try:
+        page.set_viewport_size({"width": 1440, "height": 900})
+        for theme in ("light", "dark"):
+            page.emulate_media(color_scheme=theme)
+            _ctx_sticky(r, f"1440 {theme}")
+        page.emulate_media(color_scheme="light")
+        focus = page.locator('.pane[data-pane="ctx"] .pane-focus')
+        focus.click()
+        _ctx_sticky(r, "1440 volet pleine hauteur")
+        r.shot("v6-contexte-boutons-figes")
+        page.set_viewport_size({"width": 390, "height": 844})
+        time.sleep(0.5)
+        _ctx_sticky(r, "390 volet pleine hauteur")
+        page.set_viewport_size({"width": 1440, "height": 900})
+        time.sleep(0.5)
+        focus.click()
+        _toggle_projection(page)
+        time.sleep(0.3)
+        _ctx_sticky(r, "1440 projection")
+        _toggle_projection(page)
+        time.sleep(0.3)
+        # Five panes side by side on a phone: too short for a frozen band, which then scrolls.
+        page.set_viewport_size({"width": 390, "height": 844})
+        time.sleep(0.5)
+        narrow = page.evaluate(
+            "() => { const p = document.getElementById('ctx'), h = p.querySelector('.ctx-sticky');"
+            " return {view: p.clientHeight, height: h.offsetHeight,"
+            " position: getComputedStyle(h).position}; }"
+        )
+        r.check(
+            narrow["position"]
+            == ("static" if narrow["view"] - narrow["height"] < 48 else "sticky"),
+            "V6 390, cinq volets : le bandeau ne reste figé que s'il laisse de quoi lire",
+            str(narrow),
+        )
+    finally:
+        page.emulate_media(color_scheme="light")
+        page.set_viewport_size({"width": 1600, "height": 1000})
+
+
 def s_subagent(r: Run) -> None:
     """Story 19: delegation by the model; the switch of Contexte LLM, the
     delegation line and its child lines in Orchestration, the second robot of the schema."""
@@ -7516,6 +7644,7 @@ def s_subagent(r: Run) -> None:
         "« Voir le contexte du sous-agent » sélectionne son onglet",
     )
     r.shot("19-sous-agent-delegation")
+    _ctx_sticky_checks(r)
 
     # The next turn delegates again (by the model): the tabs are redrawn, main selected.
     ended = r.send(_prompts("subagent")[0])
@@ -11771,6 +11900,12 @@ def _compression_compare(r: Run, *, headroom: bool) -> None:
         and "comparer ne la change pas" in panel.inner_text(),
         "Comparer : trois colonnes, le texte comparé est dit",
         panel.inner_text()[:300],
+    )
+    titles = panel.locator(".compare-col h5").all_text_contents()
+    r.check(
+        titles == ["Règles (Headroom)", "Surprise", "Résumé"],
+        "V6 Comparer : les titres des colonnes prennent la majuscule",
+        str(titles),
     )
     rules = columns["rules"]
     rules_state = rules.get_attribute("data-state")

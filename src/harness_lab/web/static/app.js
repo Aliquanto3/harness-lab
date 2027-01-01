@@ -4969,12 +4969,32 @@ function ctxKey(shown) {
 let renderedCtxKey = null;
 // The running call's nodes, patched in place at each delta: `{ owner, answer, reasoning, raw }`.
 let ctxLive = null;
+// V6: the sticky buttons' height, so that an element focused or scrolled to stays under them.
+// A short pane (a phone) packs them tighter; too short to leave some reading under them (five
+// panes side by side on a phone), it lets them scroll away with the text instead of covering it.
+function fitCtxSticky() {
+  const pane = document.getElementById("ctx");
+  const head = pane.querySelector(":scope > .ctx-sticky");
+  if (!head) return;
+  head.classList.remove("is-tight", "is-static");
+  let room = pane.clientHeight - head.offsetHeight;
+  if (room < 80) {
+    head.classList.add("is-tight");
+    room = pane.clientHeight - head.offsetHeight;
+    head.classList.toggle("is-static", room < 48);
+  }
+  pane.style.scrollPaddingTop = room < 48 ? "" : `${head.offsetHeight}px`;
+}
+// In the next frame: a size changed inside the observer's own call is reported as a loop.
+const ctxStickySize = new ResizeObserver(() => requestAnimationFrame(fitCtxSticky));
 
 function renderContext() {
   const pane = document.getElementById("ctx");
   if (store.compare) {
     renderedCtxKey = null;
     ctxLive = null;
+    ctxStickySize.disconnect();
+    pane.style.scrollPaddingTop = "";
     renderCompare(pane);
     return;
   }
@@ -4989,6 +5009,7 @@ function renderContext() {
     const scroll = pane.scrollTop;
     ctxLive = null;
     renderContextBody(pane, shown);
+    fitCtxSticky(); // before the next frame: the rebuilt band never shows at the wrong size
     pane.scrollTop = scroll;
     if (focusKey) quietFocus(pane.querySelector(`[data-focus-key="${cssEscape(focusKey)}"]`));
   }
@@ -5002,6 +5023,8 @@ function renderContext() {
 }
 
 function renderContextBody(pane, shown) {
+  ctxStickySize.disconnect();
+  pane.style.scrollPaddingTop = "";
   pane.innerHTML = "";
   if (!shown) {
     pane.appendChild(emptyNote(cleared() ? clearedText() : noTurnText()));
@@ -5009,17 +5032,23 @@ function renderContextBody(pane, shown) {
   }
   const { turn, subs, owner, chat } = shown;
   // Story 19: « Agent principal » / « Sous-agent sub1 », one tab per sub-agent (story 22);
-  // what follows is the selected tab's panel.
+  // what follows is the selected tab's panel. V6: the tabs and the reading buttons stay
+  // together at the top of the pane while it scrolls.
+  const head = el("div", "ctx-sticky");
+  pane.appendChild(head);
+  ctxStickySize.observe(pane);
+  ctxStickySize.observe(head);
   if (subs.length) {
     const tabs = ctxViewSwitch(turn, subs, owner === turn ? null : owner);
     const panel = el("div", "ctx-view-panel");
     panel.id = "ctx-view-panel";
     panel.setAttribute("role", "tabpanel");
     panel.setAttribute("aria-labelledby", tabs.querySelector("[aria-selected='true']").id);
-    pane.append(tabs, panel);
+    head.appendChild(tabs);
+    pane.appendChild(panel);
     pane = panel;
   }
-  pane.appendChild(ctxModeSwitch(chat, owner));
+  head.appendChild(ctxModeSwitch(chat, owner));
   const p = owner.context;
   if (owner === turn) {
     if (chat) {
