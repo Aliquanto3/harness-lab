@@ -19,6 +19,7 @@ Les seize scénarios ont `do_steps_text` (12 mots au plus) et `guide_steps` en f
 - Défaut corrigé (`guide.missed`) : le tour dont l'appel d'outil valide une étape ne dit plus que l'outil de la suivante n'a pas été appelé (`soc`).
 - Défaut corrigé (`app.js`, `revealInPane`) : le troisième prompt ou une carte de brique désignés sont amenés dans leur volet (Orchestration exclue).
 - Essai arrêté : l'appel sans réponse n'est plus écrit « Le modèle ne répond rien » ; avec du raisonnement, l'étape s'intitule « Réflexion interrompue ».
+- Cadre du parcours (`app.css`) : autour de la réponse et de la carte H5, collées aux bords de la conversation qui défile, il est dessiné dans leur marge intérieure ; aucun message ne bouge (E2E `parcours_guide`, 1600 et 390 px).
 
 ## Choix
 
