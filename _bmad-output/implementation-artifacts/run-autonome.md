@@ -112,3 +112,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 15:14 · V5 · décision · en-tête de tour à 1920 px en projection, phrase des coûts coupée à droite (antérieur) : pris par V5 · -
 - 2027-01-01 15:17 · V12 · CI · verte · f178989e
 - 2027-01-01 15:17 · V12 · fusion · PR #426 MERGED · 33e902ef
+- 2027-01-01 15:20 · V10 · review · passe 1 (Opus) : 3 medium corrigés (« Mon texte » grisé redevient gris ; E2E complété ; trois vitesses sur une ligne à 390 px), 218 vérifications E2E, 0 échec ; fusion dès CI verte · ecb864ab
