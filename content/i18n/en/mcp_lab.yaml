@@ -227,7 +227,10 @@ revisions:
 g8_revision:
   legend_text: "Protocol revision"
   stateless_label_text: "Stateless (2026-07-28)"
-  handshake_label_text: "With an introduction (before)"
+  handshake_label_text: "Handshake (before)"
+  choose_text: >-
+    The MCP protocol changed in July 2026. Choose the version, then connect to the glossary
+    above: the difference shows in “The exchanges”.
   stateless_help_text: >-
     Revision 2026-07-28: no handshake, no session. The client calls server/discover, then every
     request carries its version and the client's capabilities in _meta. If the server does not
@@ -237,7 +240,7 @@ g8_revision:
     Previous revision (up to 2025-11-25): the handshake (initialize then notifications/initialized)
     opens a session before any request. The choice applies to the next connection.
   network_text: >-
-    This choice applies to the glossary. Public services keep the introduction.
+    This choice applies to the glossary. Public services keep the handshake.
   why_label_text: "Why no handshake?"
   why_text: >-
     In revision 2026-07-28, the protocol is stateless: no more initialize or

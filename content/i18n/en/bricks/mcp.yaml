@@ -24,12 +24,12 @@ explanation_text:
       - "MCP stands for Model Context Protocol: a standard tool-exchange protocol."
       - "**The tools** are chosen by the model. **The resources and the prompts** are chosen by you, with the “+ MCP” button beside the message field."
       - "A resource is sent with your message. A prompt writes the message for you, without sending it."
-  - title_text: "Going further: full documentation or loading on demand"
+  - title_text: "Going further: full documentation or lazy loading"
     fold: true
     blocks:
       - - "With **full documentation**, the documentation of every tool enters the context. The gauge shows how much room it takes, server by server."
         - "With **[[g:lazy_loading|lazy loading]]**, the model only sees one line per tool, in the load_tool_doc meta-tool (a tool that loads the others' documentation). The harness loads a tool's documentation only when the model asks for it."
-      - "Ticking “Loading on demand” shows at once in the gauge the difference in tokens between the two modes."
+      - "Ticking “Lazy loading” shows at once in the gauge the difference in tokens between the two modes."
       - "Once loaded, a tool's documentation answers the call during the turn, then stays loaded until “Clear the conversation”:"
       - - "with a local model, it stays in the history, like any tool result, so that the engine reuses its cache;"
         - "with a cloud model, it joins the list of tools from the next call (the history keeps only a short stub of it)."

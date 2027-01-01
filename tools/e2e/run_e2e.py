@@ -9612,7 +9612,7 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
         and checked.get_attribute("data-value") == "stateless"
         and "2026-07-28" in checked.inner_text()
         and "server/discover" in default_help,
-        "G8 : choix de révision visible, « Sans état (2026-07-28) » par défaut, aide écrite",
+        "G8 : choix de révision visible, « Stateless (2026-07-28) » par défaut, aide écrite",
         f"{checked.get_attribute('data-value')} · {default_help[:80]}",
     )
     page.locator('#mcp-servers input[value="datagouv"]').check()
@@ -9621,8 +9621,8 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     r.check(
         stateless.get_attribute("aria-disabled") == "true"
         and checked.get_attribute("data-value") == "handshake"
-        and "services publics gardent la présentation" in help_text,
-        "G8 : serveur public, la présentation gardée, la raison écrite (pas au seul survol)",
+        and "services publics gardent le handshake" in help_text,
+        "G8 : serveur public, le handshake gardé, la raison écrite (pas au seul survol)",
         help_text[:120],
     )
     page.locator('#mcp-servers input[value="local"]').check()
@@ -9641,7 +9641,7 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
         and "notifications/initialized" not in methods
         and page.locator("#mcp-version").get_attribute("data-version") == "2026-07-28"
         and ended["protocol_version"] == "2026-07-28"
-        and why.startswith("Pourquoi pas de poignée de main ?")
+        and why.startswith("Pourquoi pas de handshake ?")
         and page.locator("#mcp-seq .mcp-phase-why").last.is_hidden(),
         "G8 : glossaire en révision 2026-07-28 sans état : server/discover, ni initialize ni "
         "notifications/initialized ; version affichée 2026-07-28, lue dans la connexion",
@@ -10415,7 +10415,7 @@ def s_mcp_fenetres(r: Run) -> None:
         scope = page.locator("#mcp-revision-scope")
         r.check(
             scope.is_visible()
-            and "Les services publics gardent la présentation" in scope.inner_text()
+            and "Les services publics gardent le handshake" in scope.inner_text()
             and page.locator('#mcp-revision-switch [data-value="stateless"]').get_attribute(
                 "aria-disabled"
             )
@@ -10469,6 +10469,182 @@ def s_mcp_fenetres(r: Run) -> None:
         r.goto_app()
 
 
+def s_mcp_protocole(r: Run) -> None:
+    """V12: « Stateless (2026-07-28) » and « Handshake (avant) », the grey text under them
+    before any click, readable in light, dark, projection and at 390 px; by real clicks, each
+    choice then shows its own opening in « Les échanges ». `en` and `de` say it too."""
+    page = r.page
+    why = page.locator("#mcp-revision-choose")
+    buttons = page.locator("#mcp-revision-switch button")
+    stateless = page.locator('#mcp-revision-switch [data-value="stateless"]')
+    handshake = page.locator('#mcp-revision-switch [data-value="handshake"]')
+    said = (
+        "Le protocole MCP a évolué en juillet 2026. Choisissez la version, puis connectez-vous "
+        "au glossaire ci-dessus : la différence se voit dans « Les échanges »."
+    )
+
+    def methods() -> list[str | None]:
+        return [row["method"] for row in _mcp_rows(r, "rpc")]
+
+    def opening() -> str:
+        return " ".join(page.locator("#mcp-seq .mcp-phase-title").first.inner_text().split())
+
+    def names() -> list[str]:
+        return [" ".join(name.split()) for name in buttons.all_inner_texts()]
+
+    try:
+        page.set_viewport_size({"width": 1440, "height": 900})
+        reset = r.api("POST", "/api/intentions/reset")
+        r.check(reset.status_code == 200, "V12 : aucune connexion au départ")
+        _goto_mcp(r)
+        page.evaluate("localStorage.removeItem('harness_lab.mcp.revision')")
+        _goto_mcp(r)
+        r.check(
+            names() == ["Stateless (2026-07-28)", "Handshake (avant)"]
+            and why.is_visible()
+            and why.inner_text() == said
+            and page.locator("#mcp-t-seq").inner_text() == "Les échanges",
+            "V12 : les deux noms et le texte gris, avant tout clic ; il nomme le bon volet",
+            f"{names()} · {why.inner_text()}",
+        )
+        for theme, projection, width in (
+            ("light", False, 1440),
+            ("dark", False, 1440),
+            ("light", True, 1440),
+            ("light", False, 390),
+        ):
+            page.set_viewport_size({"width": 1440, "height": 900})
+            _pick_theme(page, theme)
+            if projection:
+                _toggle_projection(page)
+            page.set_viewport_size({"width": width, "height": 844 if width == 390 else 900})
+            why.scroll_into_view_if_needed()
+            time.sleep(0.2)
+            low = _contrast_sweep(r, ["#mcp-protocol"])
+            box = why.bounding_box()
+            mode = f"{theme}{', projection' if projection else ''}, {width} px"
+            r.check(
+                not low
+                and box["x"] >= 0
+                and box["x"] + box["width"] <= width + 1
+                and why.evaluate("e => e.scrollWidth <= e.clientWidth"),
+                f"V12 : texte gris lisible et entier ({mode})",
+                f"{box} · {low[:3]}",
+            )
+            r.shot(f"v12-choix-{theme}-{int(projection)}-{width}")
+            if projection:
+                page.set_viewport_size({"width": 1440, "height": 900})
+                _toggle_projection(page)
+        page.set_viewport_size({"width": 1440, "height": 900})
+        _pick_theme(page, "light")
+
+        # The keyboard moves the choice (radio group).
+        stateless.focus()
+        page.keyboard.press("ArrowRight")
+        r.check(
+            handshake.get_attribute("aria-checked") == "true",
+            "V12 : au clavier, → choisit « Handshake »",
+        )
+        _mcp_connect(r, "local")
+        expect(page.locator('#mcp-seq li.mcp-row[data-method="initialize"]').first).to_be_visible()
+        seen = methods()
+        r.check(
+            "notifications/initialized" in seen
+            and "server/discover" not in seen
+            and "Handshake · Glossaire HarnessLab" in opening(),
+            "V12 : « Handshake » puis « Se connecter » : initialize dans « Les échanges »",
+            str(seen),
+        )
+        r.shot("v12-echanges-handshake")
+        stateless.click()
+        r.check(
+            page.locator("#mcp-revision-next").inner_text()
+            == "Ce choix s'appliquera à la prochaine connexion. "
+            "« Reconnecter » l'applique tout de suite.",
+            "V12 : le message « prochaine connexion » reste",
+        )
+        _mcp_connect(r, "local")
+        expect(
+            page.locator('#mcp-seq li.mcp-row[data-method="server/discover"]').first
+        ).to_be_visible(timeout=15_000)
+        seen = methods()
+        r.check(
+            "initialize" not in seen
+            and "notifications/initialized" not in seen
+            and "Stateless · Glossaire HarnessLab" in opening()
+            and "Handshake" not in opening(),
+            "V12 : « Stateless » puis « Reconnecter » : server/discover, sans initialize",
+            str(seen),
+        )
+        r.shot("v12-echanges-stateless")
+
+        for lang, other, pane in (
+            ("en", "Handshake (before)", "“The exchanges”"),
+            ("de", "Handshake (vorher)", "„Der Austausch“"),
+        ):
+            r.goto_app()
+            _switch_language(r, lang)
+            _goto_mcp(r)
+            r.check(
+                names() == ["Stateless (2026-07-28)", other]
+                and why.is_visible()
+                and pane in why.inner_text(),
+                f"V12 : {lang} : les deux noms et le texte gris",
+                f"{names()} · {why.inner_text()}",
+            )
+            r.shot(f"v12-choix-{lang}")
+            # The longer labels: whole at 390 px, at 1366 × 768 and in dark projection.
+            for theme, projection, width, height in (
+                ("light", False, 1366, 768),
+                ("dark", True, 1366, 768),
+                ("dark", False, 390, 844),
+            ):
+                page.set_viewport_size({"width": 1440, "height": 900})
+                _pick_theme(page, theme)
+                if projection:
+                    _toggle_projection(page)
+                page.set_viewport_size({"width": width, "height": height})
+                time.sleep(0.3)
+                mode = f"{theme}{', projection' if projection else ''}, {width} px"
+                cut = page.locator(
+                    "#mcp-revision-switch button, #mcp-revision-choose, .mcp-help-buttons button"
+                ).evaluate_all(
+                    """nodes => nodes.filter(e => { const b = e.getBoundingClientRect();
+                      return !b.width || b.left < 0 || b.right > innerWidth + 1
+                        || e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1;
+                    }).map(e => e.textContent.trim())"""
+                )
+                low = _contrast_sweep(r, ["#mcp-protocol"])
+                r.check(
+                    not cut and not low,
+                    f"V12 : {lang} : boutons et texte gris entiers et lisibles ({mode})",
+                    f"{cut} · {low[:3]}",
+                )
+                if width == 1366 and not projection:
+                    fit = page.evaluate(_MCP_CONNECT_FIT_JS)
+                    r.check(
+                        fit["scroll"] <= fit["client"] + 1,
+                        f"V12 : {lang} : « Se connecter » sans défilement à 1366 × 768",
+                        str(fit),
+                    )
+                why.scroll_into_view_if_needed()
+                r.shot(f"v12-choix-{lang}-{theme}-{int(projection)}-{width}")
+                if projection:
+                    page.set_viewport_size({"width": 1440, "height": 900})
+                    _toggle_projection(page)
+            page.set_viewport_size({"width": 1440, "height": 900})
+            _pick_theme(page, "light")
+    finally:
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        if page.evaluate("() => document.documentElement.classList.contains('projection')"):
+            _toggle_projection(page)
+        r.goto_app()
+        _pick_theme(page, "light")
+        page.evaluate("localStorage.removeItem('harness_lab.mcp.revision')")
+        if r.state().get("language") != "fr":
+            _switch_language(r, "fr")
+
+
 def s_mcp_sans_coupure(r: Run) -> None:
     """F5 (P-03): `/mcp` with the glossary connected, in `fr` then `de`, at 1280 × 720 and
     1440 × 900, normal and projection mode: no overflow, no word cut, no overlap in the
@@ -10491,11 +10667,15 @@ def s_mcp_sans_coupure(r: Run) -> None:
             servers = page.locator("#mcp-servers").inner_text()
             lazy = page.locator("#mcp-doc-mode").inner_text()
             wanted = {
-                "fr": ("sur ce poste (stdio)", "par Internet (HTTP)", "chargement à la demande"),
+                "fr": (
+                    "sur ce poste (stdio)",
+                    "par Internet (HTTP)",
+                    "Lazy loading (chargement à la demande)",
+                ),
                 "de": (
                     "auf diesem Rechner (stdio)",
                     "über das Internet (HTTP)",
-                    "Laden bei Bedarf",
+                    "Lazy Loading (Laden bei Bedarf)",
                 ),
             }[lang]
             r.check(
@@ -10504,7 +10684,7 @@ def s_mcp_sans_coupure(r: Run) -> None:
                 and wanted[2].lower() in lazy.lower()
                 and "Streamable" not in servers,
                 f"{lang} : transports en mots simples, nom technique en second ; "
-                "« chargement à la demande » en libellé principal",
+                "« Lazy loading (chargement à la demande) » en libellé",
                 f"{servers[:200]} ¦ {lazy}",
             )
             for width, height in ((1280, 720), (1440, 900)):
@@ -39368,6 +39548,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("mcp_lab", s_mcp_lab),  # story 6 (2026-09-30): captures 61 and 62
     ("mcp_lab_page", s_mcp_lab_page),  # restes du 2026-10-01: /mcp on its own side
     ("mcp_fenetres", s_mcp_fenetres),  # U12
+    ("mcp_protocole", s_mcp_protocole),  # V12
     ("mcp_sans_coupure", s_mcp_sans_coupure),  # F5 (P-03): /mcp without cut words
     ("compression", s_compression),
     ("harness_map", s_harness_map),

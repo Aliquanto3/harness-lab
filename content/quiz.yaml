@@ -77,7 +77,7 @@ modules:
         - "Elle efface la mémoire courte."
       answer: 1
       explanation_text: "Chaque description d'outil est du texte lu par le modèle à chaque tour."
-    - question_text: "Que change le chargement à la demande (lazy loading) ?"
+    - question_text: "Que change le lazy loading (chargement à la demande) ?"
       options_text:
         - "Le modèle devient plus gros."
         - "Les outils sont supprimés."
