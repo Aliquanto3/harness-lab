@@ -54,3 +54,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 13:00 · V1 · dev · lancé (Sonnet), sans cadrage · 1439c8d0
 - 2027-01-01 13:00 · V2 · dev · lancé (Opus), sans cadrage · 1439c8d0
 - 2027-01-01 13:00 · V6 · dev · lancé (Sonnet), sans cadrage · 1439c8d0
+- 2027-01-01 13:00 · V12 · dev · lancé (Sonnet), sans cadrage · 1439c8d0
