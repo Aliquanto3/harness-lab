@@ -2123,7 +2123,7 @@ compression:
     notes:
       surprisal_local: "Stays on the workstation, no cost. Slower than the rules: the model reads the whole text."
       abstractive_local: "Stays on the workstation, no cost. Slower than the rules: the model writes one summary per text."
-      abstractive_cloud: "Every compressed text goes to {provider} ({hosting}). Estimated cost: about {cost} per text of {chars} characters."
+      abstractive_cloud: "Every compressed text goes to {provider} ({hosting}). Estimated cost: up to about {cost} per text of {chars} characters."
       abstractive_unpriced: "Every compressed text goes to {provider} ({hosting}). This model's price is not declared: cost unknown."
     stale: "The chosen variant ({id}) does not exist: the rules serve instead."
     unusable_now: "The chosen variant cannot serve with the active model: {reason} Texts go out uncompressed."
@@ -2158,7 +2158,7 @@ compression:
     tokens_value: "{before} → {after}"
     ratio_value: "{percent} less"
     ratio_none: "no gain"
-    cloud_notice: "Goes to {provider} ({hosting}): the {chars}-character text is sent as it is to be summarised. Estimated cost: about {cost}. Nothing is sent before you agree."
+    cloud_notice: "Goes to {provider} ({hosting}): the {chars}-character text is sent as it is to be summarised. Estimated cost: up to about {cost}. Nothing is sent before you agree."
     cloud_notice_unpriced: "Goes to {provider} ({hosting}): the {chars}-character text is sent as it is to be summarised. This model's price is not declared: cost unknown. Nothing is sent before you agree."
     empty: "This variant gave back no text. The text stays as it was."
     failed: "This variant failed. {cause} The text stays as it was."

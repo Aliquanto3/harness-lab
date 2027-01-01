@@ -58,6 +58,7 @@ class CompressionVariants:
                 rules_reason=self._compression_missing,
                 chars_per_token=self.cfg.chars_per_token,
                 lang=self._language,
+                ratio=self._ratio,
             )
             for variant in compression_choice.VARIANTS
         }

@@ -122,7 +122,7 @@ class CompressionCompare:
         cloud = self._cloud
         assert cloud is not None
         where = {"provider": cloud.provider, "hosting": cloud.hosting_text, "chars": self._n(chars)}
-        usd = compression_choice.estimate_usd(cloud, chars, self.cfg.chars_per_token)
+        usd = compression_choice.estimate_usd(cloud, chars, self.cfg.chars_per_token, self._ratio)
         if usd is None:
             return self._t("compression.compare.cloud_notice_unpriced", **where)
         cost = compression_choice.cost_text(usd, self._language)

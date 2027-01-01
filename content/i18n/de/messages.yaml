@@ -2126,7 +2126,7 @@ compression:
     notes:
       surprisal_local: "Bleibt auf dem Rechner, keine Kosten. Langsamer als die Regeln: Das Modell liest den ganzen Text."
       abstractive_local: "Bleibt auf dem Rechner, keine Kosten. Langsamer als die Regeln: Das Modell schreibt pro Text eine Zusammenfassung."
-      abstractive_cloud: "Jeder komprimierte Text geht an {provider} ({hosting}). Geschätzte Kosten: etwa {cost} pro Text von {chars} Zeichen."
+      abstractive_cloud: "Jeder komprimierte Text geht an {provider} ({hosting}). Geschätzte Kosten: bis zu etwa {cost} pro Text von {chars} Zeichen."
       abstractive_unpriced: "Jeder komprimierte Text geht an {provider} ({hosting}). Der Preis dieses Modells ist nicht angegeben: Kosten unbekannt."
     stale: "Die gewählte Variante ({id}) existiert nicht: Stattdessen gelten die Regeln."
     unusable_now: "Die gewählte Variante kann mit dem aktiven Modell nicht arbeiten: {reason} Die Texte gehen unkomprimiert hinaus."
@@ -2161,7 +2161,7 @@ compression:
     tokens_value: "{before} → {after}"
     ratio_value: "{percent} weniger"
     ratio_none: "kein Gewinn"
-    cloud_notice: "Geht an {provider} ({hosting}): Der Text mit {chars} Zeichen wird unverändert zum Zusammenfassen gesendet. Geschätzte Kosten: etwa {cost}. Ohne Ihre Zustimmung wird nichts gesendet."
+    cloud_notice: "Geht an {provider} ({hosting}): Der Text mit {chars} Zeichen wird unverändert zum Zusammenfassen gesendet. Geschätzte Kosten: bis zu etwa {cost}. Ohne Ihre Zustimmung wird nichts gesendet."
     cloud_notice_unpriced: "Geht an {provider} ({hosting}): Der Text mit {chars} Zeichen wird unverändert zum Zusammenfassen gesendet. Der Preis dieses Modells ist nicht angegeben: Kosten unbekannt. Ohne Ihre Zustimmung wird nichts gesendet."
     empty: "Diese Variante hat keinen Text zurückgegeben. Der Text bleibt unverändert."
     failed: "Diese Variante ist fehlgeschlagen. {cause} Der Text bleibt unverändert."

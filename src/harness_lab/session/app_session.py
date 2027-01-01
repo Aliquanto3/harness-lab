@@ -10382,7 +10382,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             ):
                 self._error(
                     Message("session.compression.failed.message"),
-                    exc.message if isinstance(exc, KeyedError) else exc,  # V6: no class name
+                    render(cause, self._language),  # V6: in a sentence, no class name
                     Message("session.compression.failed.effect"),
                 )
             self._compression_error_turn = turn

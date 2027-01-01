@@ -24,3 +24,21 @@ Source : section V6 de `spec-harness-lab-retours-2027-01-01/SPEC.md` (R09, R12).
 
 ## Reports
 - Les autres échecs (`harness_error`) gardent « Classe: texte » (`session.cause`).
+
+## Revue
+
+### Passe 1 (2027-01-01, SHA revu 5f217708, CI verte)
+
+Branche à jour avec `origin/main` (1439c8d0), pas de rebase.
+
+| Constat | Étiquette | Sévérité | Source | Suite |
+|---|---|---|---|---|
+| Coût annoncé d'un résumé cloud : réponse supposée de moitié, alors que la limite envoyée est la taille du texte ; le ratio de tokens appris du fournisseur était aussi oublié | Important | medium | second avis 2 | Corrigé : maximum (réponse aussi longue que le texte, ratio compris), « jusqu'à environ ». Test sur le corps réellement envoyé |
+| « Cette variante a échoué. format inattendu. » : minuscule après un point, figée par les tests | Important | medium | second avis 4 | Corrigé : `messages.sentence` met la majuscule, sauf à un identifiant, un chemin ou une URL |
+| `harness_error.cause` gardait la classe d'une exception sans clé (`ValueError: …`) | Important | medium | second avis 1 | Corrigé : même phrase que le texte de l'étape. Test |
+| Plancher `min(bound, 64)` | Nit | low | second avis 3 | Rejeté : un texte de 64 tokens ou moins ne déborde que si la place est inférieure à sa taille ; les deux écritures refusent alors |
+| Taille de fenêtre de l'E2E non rendue | Nit | low | second avis 5 | Corrigé |
+| Clavier, vue liée, « Corps JSON » à 390 px, échec du résumé en trois langues : sans E2E | Nit | low | revue | Ajoutés (`subagent`, `compression`) ; le faux serveur sait couper un résumé (`/_e2e/summary_cut`) |
+| « Cause : {cause}. » double le point si la cause en a un (notices RAG et garde-fous, `main.bricks.notice_cause`) | Pre-existing | low | revue | Reporté : hors Compression |
+
+Complexité : 0 constat.

@@ -438,7 +438,7 @@ def test_criterion_3_a_failing_llm_keeps_the_original_text_and_the_trace_says_wh
         "Résultat de l'outil « read_file » : la compression a échoué"
     )
     assert item["error_text"] == (
-        "Résultat de l'outil « read_file » : la compression a échoué. moteur en panne."
+        "Résultat de l'outil « read_file » : la compression a échoué. Moteur en panne."
     )
     assert item["error_text"] in ended["error_text"]
     assert events["harness_error"]  # the failed call, said apart
@@ -518,13 +518,14 @@ def test_criterion_2_with_a_cloud_llm_the_surprisal_is_greyed_and_the_summary_sh
         options["abstractive"]["available"] is True
         and options["abstractive"]["reason_text"] is None
     )
-    # 2 000 characters = 500 tokens + 120 of instruction in, 250 out, at 0,33 / 0,71 $ per Mtok.
-    expected = (620 * 0.33 + 250 * 0.71) / 1_000_000
+    # 2 000 characters = 500 tokens + 120 of instruction in, at most 500 out (V6: the
+    # call's limit), at 0,33 / 0,71 $ per Mtok.
+    expected = (620 * 0.33 + 500 * 0.71) / 1_000_000
     assert compression_choice.estimate_usd(entry, 2000, 4.0) == pytest.approx(expected)
     note = options["abstractive"]["note_text"].replace("\u202f", " ").replace("\xa0", " ")
     assert note == (
-        "Chaque texte compressé part vers Groq (États-Unis (Groq)). Coût estimé : environ"
-        " 0,00038 $ par texte de 2 000 caractères."
+        "Chaque texte compressé part vers Groq (États-Unis (Groq)). Coût estimé : jusqu'à"
+        " environ 0,00056 $ par texte de 2 000 caractères."
     )
     # The tab says the same and offers « Rendre actif » for the summary only.
     cards = {m["key"]: m for m in session.other_models_view()["models"]}
