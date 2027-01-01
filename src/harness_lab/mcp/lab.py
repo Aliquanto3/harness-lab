@@ -186,6 +186,7 @@ class RevisionChoiceText(_Strict):
     legend_text: str = Field(min_length=1)
     stateless_label_text: str = Field(min_length=1)
     handshake_label_text: str = Field(min_length=1)
+    choose_text: str = Field(min_length=1)
     stateless_help_text: str = Field(min_length=1)
     handshake_help_text: str = Field(min_length=1)
     network_text: str = Field(min_length=1)
