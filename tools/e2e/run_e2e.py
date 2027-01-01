@@ -7379,7 +7379,7 @@ _CTX_STICKY_STATE = """() => {
     return !head.contains(at);
   });
   const first = head.nextElementSibling;
-  const wheel = document.elementFromPoint(box.left + 12, box.top + box.height / 2);
+  const wheel = document.elementFromPoint(box.left + box.width / 2, box.top + 6);
   const rgba = getComputedStyle(head).backgroundColor.match(/[\d.]+/g) || [];
   return {
     top: h.top - box.top, height: h.height, scroll: pane.scrollTop,
@@ -7395,9 +7395,9 @@ _CTX_STICKY_STATE = """() => {
 
 def _ctx_wheel(r: Run, dy: int) -> None:
     box = r.page.locator("#ctx").bounding_box()
-    # In the pane's own padding (over the text, a block with its own scroll would take the
-    # wheel), clear of the resize handle that straddles its edge.
-    r.page.mouse.move(box["x"] + 12, box["y"] + box["height"] / 2)
+    # Over the top of the pane: lower, a block with its own scroll would take the wheel, and
+    # the resize handles straddle the pane's sides.
+    r.page.mouse.move(box["x"] + box["width"] / 2, box["y"] + 6)
     r.page.mouse.wheel(0, dy)
     time.sleep(0.3)
 
