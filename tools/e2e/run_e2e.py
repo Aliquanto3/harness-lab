@@ -12,6 +12,7 @@ logs to the data dir (printed with `--keep`). Exit code 1 when a check failed.
 from __future__ import annotations
 
 import argparse
+import base64
 import contextlib
 import importlib.util
 import json
@@ -16905,6 +16906,227 @@ def _signature_replayed(r: Run, bodies: list[dict], calls: list[dict], what: str
     )
 
 
+# V2: the five measures, one colour each, in both themes (docs: DESIGN.md, `measure-*`).
+_MEASURE_COLORS = {
+    "light": {
+        "duration": "#4F5A68",
+        "cost": "#8A3FA0",
+        "energy": "#9A6B00",
+        "carbon": "#1B7043",
+        "water": "#1769C2",
+    },
+    "dark": {
+        "duration": "#A3ADBA",
+        "cost": "#D3A4E6",
+        "energy": "#F0D27A",
+        "carbon": "#8CC7A0",
+        "water": "#8DB0F7",
+    },
+}
+_BOLT_FILL = {"light": "#FFD84D", "dark": "#F0D27A"}
+
+# Each measure's pictogram drawn under `host`: its kind, its colour, the first opaque ground
+# behind it, the text beside it; then, for each table, the fonts of its figures and the space
+# between two columns, from the longest text of one to the longest of the next (the texts, not
+# the cells).
+_MEASURE_LOOK_JS = """host => {
+  const textBox = cell => {
+    const walk = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+    const boxes = [];
+    while (walk.nextNode()) {
+      const range = document.createRange();
+      range.selectNodeContents(walk.currentNode);
+      boxes.push(...[...range.getClientRects()].filter(b => b.width));
+    }
+    return boxes.length
+      ? [Math.min(...boxes.map(b => b.left)), Math.max(...boxes.map(b => b.right))] : null;
+  };
+  const ground = node => {
+    for (let n = node; n; n = n.parentElement) {
+      const c = getComputedStyle(n).backgroundColor;
+      if (c !== 'rgba(0, 0, 0, 0)') return c;
+    }
+    return 'rgb(255, 255, 255)';
+  };
+  const icons = [...host.querySelectorAll('svg.ico')].filter(s => s.checkVisibility())
+    .map(s => ({
+      symbol: s.querySelector('use').getAttribute('href').split('#i-')[1],
+      kind: [...s.classList].find(c => /^measure-(?!icon)/.test(c))?.slice(8) ?? null,
+      color: getComputedStyle(s).color, ground: ground(s),
+      text: s.parentElement.textContent.trim(),
+    }));
+  const tables = [...host.querySelectorAll('.footprint-table')].filter(t => t.checkVisibility())
+    .map(table => {
+      const rows = [...table.rows].map(row => [...row.cells].map(textBox));
+      // The OUTPUT's own table is one line of measures: no columns there.
+      const inline = getComputedStyle(table).display !== 'table';
+      const gaps = (inline ? [] : rows[0].slice(1)).map((_, at) =>
+        Math.min(...rows.map(r => r[at + 1]).filter(Boolean).map(b => b[0]))
+        - Math.max(...rows.map(r => r[at]).filter(Boolean).map(b => b[1])));
+      const fonts = [...table.querySelectorAll('tbody :is(th, td)')].map(c => {
+        const s = getComputedStyle(c);
+        return `${s.fontFamily.split(',')[0]} ${s.fontWeight} ${s.fontVariantNumeric}`; });
+      const heads = [...table.querySelectorAll('thead th')]
+        .map(c => getComputedStyle(c).fontWeight);
+      return { gaps, fonts: [...new Set(fonts)], heads: [...new Set(heads)],
+               past: table.getBoundingClientRect().right
+                 - table.parentElement.getBoundingClientRect().right };
+    });
+  return { icons, tables };
+}"""
+
+# In a screenshot of the bolt, how far the pixel nearest to `fill` is from it, and the one at the
+# centre: what `--measure-fill` really draws (the path is in icons.svg, out of reach of
+# `getComputedStyle`).
+_BOLT_PIXELS_JS = """async ([png, fill]) => {
+  const image = new Image();
+  image.src = `data:image/png;base64,${png}`;
+  await image.decode();
+  const canvas = document.createElement('canvas');
+  [canvas.width, canvas.height] = [image.width, image.height];
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(image, 0, 0);
+  const { data, width, height } = ctx.getImageData(0, 0, image.width, image.height);
+  const far = at => Math.max(...fill.map((v, i) => Math.abs(v - data[at + i])));
+  const centre = 4 * (Math.floor(height / 2) * width + Math.floor(width / 2));
+  let near = 255;
+  for (let at = 0; at < data.length; at += 4) near = Math.min(near, far(at));
+  return [near, far(centre)];
+}"""
+
+
+def _rgb(color: str) -> tuple[int, ...]:
+    """`#RRGGBB` or `rgb(r, g, b)`."""
+    if color.startswith("#"):
+        return tuple(int(color[i : i + 2], 16) for i in (1, 3, 5))
+    return tuple(int(float(n)) for n in re.findall(r"[\d.]+", color)[:3])
+
+
+def _ratio(a: str, b: str) -> float:
+    """WCAG contrast of two opaque colours."""
+
+    def light(color: str) -> float:
+        c = [v / 255 for v in _rgb(color)]
+        c = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in c]
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+
+    high, low = sorted((light(a), light(b)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+def _measures_look(
+    r: Run, host: str, what: str, kinds: set[str], *, close: bool = True, shot: str = ""
+) -> None:
+    """V2: under `host`, the measures `kinds` have their pictogram in their one colour (4,1:1 on
+    the ground really behind it), their name written beside it, the bolt filled in yellow; a
+    table's figures in Atkinson, aligned, its headings alone in bold. At 1920 px, in both themes
+    and in projection; `close`: 32 px at most between two columns. At 390 px, the table keeps
+    the whole width; from 601 to 900 px, it never goes past its card."""
+    page = r.page
+    size = page.viewport_size
+    before = page.evaluate(
+        "() => [document.documentElement.getAttribute('data-theme'),"
+        " document.documentElement.classList.contains('projection')]"
+    )
+    problems: list[str] = []
+    gaps: list[float] = []
+    page.set_viewport_size({"width": 1920, "height": 1080})
+    try:
+        for theme, projection in (
+            ("light", False),
+            ("dark", False),
+            ("light", True),
+            ("dark", True),
+        ):
+            page.evaluate(
+                "([t, p]) => { document.documentElement.setAttribute('data-theme', t);"
+                " document.documentElement.classList.toggle('projection', p); }",
+                [theme, projection],
+            )
+            page.wait_for_timeout(400)  # the layout's transitions
+            where = f"{theme}{', projection' if projection else ''}"
+            place = page.locator(host).last
+            seen = place.evaluate(_MEASURE_LOOK_JS)
+            icons = [i for i in seen["icons"] if i["kind"] or i["symbol"] in _MEASURE_SYMBOLS]
+            if {i["kind"] for i in icons} != kinds:
+                problems.append(f"{where} : mesures {sorted(str(i['kind']) for i in icons)}")
+            for icon in icons:
+                wanted = _MEASURE_COLORS[theme].get(icon["kind"] or "")
+                ratio = _ratio(icon["color"], icon["ground"])
+                if not wanted or _rgb(icon["color"]) != _rgb(wanted):
+                    problems.append(f"{where} : {icon['symbol']} en {icon['color']}")
+                if ratio < 4.095:  # 4.1, rounded as in the spec
+                    problems.append(f"{where} : {icon['kind']} à {ratio:.2f}:1")
+                if not re.search(r"[^\W\d]{2}", icon["text"]):
+                    problems.append(f"{where} : {icon['kind']} sans texte")
+            if "energy" in kinds:
+                bolt = place.locator("svg.measure-icon.measure-energy").last
+                bolt.scroll_into_view_if_needed()
+                png = base64.b64encode(bolt.screenshot()).decode()
+                near, centre = page.evaluate(_BOLT_PIXELS_JS, [png, list(_rgb(_BOLT_FILL[theme]))])
+                # At 14 px the outline takes part of the centre; white would be 178 away.
+                if near > 40 or centre > 90:
+                    problems.append(f"{where} : fond de l'éclair à {near} et {centre}")
+            for table in seen["tables"]:
+                gaps += table["gaps"]
+                if table["fonts"] != ['"Atkinson Hyperlegible" 400 tabular-nums']:
+                    problems.append(f"{where} : police {table['fonts']}")
+                if table["heads"] not in ([], ["600"]):
+                    problems.append(f"{where} : en-têtes {table['heads']}")
+                if table["past"] > 1:
+                    problems.append(f"{where} : tableau dépassé de {table['past']:.0f} px")
+                # `close` or not, two texts never touch.
+                if not all(8 <= gap <= (32 if close else 2000) for gap in table["gaps"]):
+                    problems.append(f"{where} : écarts {[round(g, 1) for g in table['gaps']]}")
+            if shot and theme == "light" and not projection:
+                r.shot(shot)
+        if seen["tables"]:  # 390 px: the former layout, the table over its place's whole width
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.evaluate("() => document.documentElement.classList.remove('projection')")
+            page.wait_for_timeout(400)
+            short = page.locator(host).last.evaluate(
+                """host => [...host.querySelectorAll('.footprint-table')].map(t =>
+                     Math.round(t.parentElement.clientWidth - t.getBoundingClientRect().width))"""
+            )
+            if any(gap > 1 for gap in short):
+                problems.append(f"390 px : tableau plus étroit que sa place de {short} px")
+            for width in (601, 768, 900):  # a card narrower than the screen: no column is cut
+                page.set_viewport_size({"width": width, "height": 900})
+                for projection in (False, True):
+                    page.evaluate(
+                        "p => document.documentElement.classList.toggle('projection', p)",
+                        projection,
+                    )
+                    page.wait_for_timeout(400)
+                    past = page.locator(host).last.evaluate(
+                        """host => Math.max(...[...host.querySelectorAll('table')].map(t =>
+                             t.getBoundingClientRect().right
+                             - t.parentElement.getBoundingClientRect().right))"""
+                    )
+                    if past > 1:
+                        where = f"{width} px{', projection' if projection else ''}"
+                        problems.append(f"{where} : tableau dépassé de {past:.0f} px")
+    finally:
+        page.evaluate(
+            "([t, p]) => { const e = document.documentElement;"
+            " if (t) e.setAttribute('data-theme', t); else e.removeAttribute('data-theme');"
+            " e.classList.toggle('projection', p); }",
+            before,
+        )
+        page.set_viewport_size(size)
+        page.wait_for_timeout(300)
+    r.check(
+        not problems,
+        f"V2, {what} : icônes de mesure à leur couleur, éclair à fond jaune"
+        f"{', colonnes à 32 px au plus' if close and gaps else ''} (1920 px, clair, sombre,"
+        f" projection{' ; 390 à 900 px' if gaps else ''})",
+        " · ".join(problems[:8]),
+    )
+
+
+_MEASURE_SYMBOLS = {"coin", "bolt", "leaf", "drop"}
+
+
 def _footprint_rows(r: Run) -> dict[str, list[str]]:
     """U5: the panel's table, open: each row's kind (and `head`), its cells' texts; {} without."""
     return r.page.locator("#bar-spend-footprint").evaluate(
@@ -17068,6 +17290,12 @@ def _session_footprint(r: Run, what: str) -> None:
         f"GreenOps ({what}) : la somme du tour dans son en-tête, électricité et carbone à part",
         head,
     )
+    _measures_look(
+        r,
+        "#orch-scroll .turn-group-head:has(.is-energy)",
+        f"en-tête du tour ({what})",
+        {"energy", "carbon"},
+    )
     top = page.locator("#bar-spend-toggle")
     expect(top).to_be_visible(timeout=5000)
     title = top.get_attribute("title") or ""
@@ -17142,6 +17370,12 @@ def _gemini_footprint(r: Run, calls: list[dict]) -> None:
         "GreenOps : électricité, carbone et eau sur leurs lignes dans le corps de l'appel, "
         "avertissements d'EcoLogits en français dans l'infobulle",
         f"{text} · {title[:160]}",
+    )
+    _measures_look(
+        r,
+        "#orch-scroll .token-counter.footprint:visible",
+        "lignes d'un appel",
+        {"energy", "carbon", "water"},
     )
     _session_footprint(r, "faux Gemini")
 
@@ -17818,6 +18052,13 @@ def _lab_compare(r: Run) -> None:
             str(rows),
         )
         _lab_looks(r, "#twice-body", "raisonnement")
+        _measures_look(
+            r,
+            "#twice-footprint",
+            "Raisonnement",
+            {"duration", "cost", "energy", "carbon", "water"},
+            shot="v2-raisonnement",
+        )
         r.check(
             "<b>gras</b>" in page.inner_text("#twice-question")
             and page.locator("#twice-question b").count() == 0,
@@ -17968,6 +18209,7 @@ def _lab_around(r: Run) -> None:
             f"{times} · {said} · {spans}",
         )
         _lab_looks(r, "#sec-loading", "chargement")
+        _measures_look(r, "#sec-loading", "durées du chargement", {"duration"})
         page.set_viewport_size({"width": 390, "height": 844})
         time.sleep(0.3)
         tall = [blocks.nth(i).bounding_box() for i in range(4)]
@@ -18707,6 +18949,13 @@ def s_llm_structured(r: Run) -> None:
             "imposer le format : le tableau coût et empreinte des deux réponses",
             str(rows),
         )
+        _measures_look(
+            r,
+            "#structured-footprint",
+            "Imposer le format",
+            {"duration", "cost", "energy", "carbon", "water"},
+            shot="v2-format",
+        )
         r.shot("llm-structured")
         _structured_live(r)
     finally:
@@ -19001,6 +19250,13 @@ def _llm_screen(r: Run) -> None:
     )
     _generation_extras(r, ended["payload"], "longuement", "llama-server")
     _lab_looks(r, "#reading-measures", "lecture")
+    _measures_look(
+        r,
+        "#reading-measures",
+        "Lecture",
+        {"duration", "cost", "energy", "carbon", "water"},
+        shot="v2-lecture",
+    )
     _lab_tab(page, "inside")
     _lab_questions_and_window(r)
     light = _contrast_sweep(r, ["main"])
@@ -19132,6 +19388,12 @@ def _lab_u10_languages(r: Run) -> None:
             said = f"{lang} : le tableau commun du raisonnement"
             r.check(rows.get("head") == heads, said, str(rows))
             _lab_looks(r, "#twice-footprint", f"raisonnement-{lang}")
+            _measures_look(
+                r,
+                "#twice-footprint",
+                f"Raisonnement, {lang}",
+                {"duration", "cost", "energy", "carbon", "water"},
+            )
             _lab_words_whole(r, lang, "#twice-footprint")
             _lab_words_whole(r, lang, "#reading-measures")
             _lab_vectors_whole(r, lang)
@@ -19359,6 +19621,14 @@ def _lab_sofar(r: Run) -> None:
         and "0" != rows["energy"][0].strip(),
         "Sortie : le tirage a son tableau, « 0 $ d'API », rien de mesuré n'est écrit 0",
         str(rows),
+    )
+    _measures_look(
+        r,
+        "#step-footprint",
+        "Sortie",
+        {"duration", "cost", "energy", "carbon", "water"},
+        close=False,
+        shot="v2-sortie",
     )
     # The browser's own accessibility tree: laid out in a row, it is still a table read aloud.
     cdp = page.context.new_cdp_session(page)
@@ -19602,6 +19872,13 @@ def _lab_generation(r: Run) -> None:
             and rows["cost"] == [_FREE_LOCAL] * 2,
             "« Générer » : le tableau coût et empreinte sous les deux textes, A et B",
             str(rows),
+        )
+        _measures_look(
+            r,
+            "#compare-footprint",
+            "Génération",
+            {"duration", "cost", "energy", "carbon", "water"},
+            shot="v2-generation",
         )
         r.shot("64-llm-nu-comparaison", full_page=True)
         token = page.locator("#compare-b .lane-token").nth(1)
@@ -27831,6 +28108,40 @@ def _rag_lab_costs(r: Run) -> None:
         build.inner_text()[:200],
     )
     r.shot("60-atelier-rag-couts", full_page=True)
+    _measures_look(
+        r,
+        '#rag-cost-cards [data-phase="query"]',
+        "coûts du RAG",
+        {"duration", "cost", "energy", "carbon"},
+        shot="v2-rag",
+    )
+    size = page.viewport_size
+    split: dict[str, list[str]] = {}
+    for width, projection in ((390, False), (390, True), (900, False), (900, True)):
+        page.set_viewport_size({"width": width, "height": 900})
+        page.evaluate("p => document.documentElement.classList.toggle('projection', p)", projection)
+        page.wait_for_timeout(400)
+        # A name on two lines, or a value out of its card.
+        split[f"{width}{' projection' if projection else ''}"] = page.locator(
+            "#rag-cost-cards .rag-cost-row"
+        ).evaluate_all(
+            """rows => rows.filter(row => {
+                 const range = document.createRange();
+                 range.selectNodeContents(row.firstElementChild.lastChild);
+                 const name = range.getBoundingClientRect();
+                 const icon = row.querySelector('dt svg')?.getBoundingClientRect();
+                 return (icon && (icon.bottom <= name.top || icon.top >= name.bottom))
+                   || row.scrollWidth > row.clientWidth + 1;
+               }).map(row => row.textContent)"""
+        )
+    page.evaluate("() => document.documentElement.classList.remove('projection')")
+    page.set_viewport_size(size)
+    page.wait_for_timeout(300)
+    r.check(
+        not any(split.values()),
+        "V2, coûts du RAG : icône sur la ligne de son nom, valeur dans la carte (390, 900 px)",
+        str(split),
+    )
 
     def measure(operation: str) -> dict[str, Any]:
         seq = r.ev.mark()
@@ -28258,6 +28569,13 @@ def s_bar_footprint(r: Run) -> None:
             said,
         )
         r.shot("u5-depense-tableau")
+        _measures_look(
+            r,
+            "#bar-spend-footprint",
+            "bilan de la séance",
+            {"duration", "cost", "energy", "carbon", "water"},
+            close=False,
+        )
         page.evaluate("() => document.documentElement.setAttribute('data-theme', 'dark')")
         r.shot("u5-depense-tableau-sombre")
         page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
@@ -32243,6 +32561,10 @@ def s_agent_eval(r: Run) -> None:
             "durée, coût, électricité et carbone de chaque essai et du total, « non mesuré » sinon",
             cost,
         )
+        kinds = {"duration", "cost", "energy", "carbon"}  # no water row without a figure
+        if table.locator('tr[data-kind="water"]').count():
+            kinds.add("water")
+        _measures_look(r, ".ev-cost", "Évaluation", kinds, shot="v2-evaluation")
         fold = detail.locator("details[data-fold=reliability]")
         r.check(
             fold.get_attribute("open") is None
