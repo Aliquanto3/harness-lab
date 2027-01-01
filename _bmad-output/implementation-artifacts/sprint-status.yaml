@@ -2,7 +2,7 @@
 # Lot U, terminé : sprint-status-lot-u-2026-12-31.yaml. Run J à Q, en pause : sprint-status-j-q-2026-12-20.yaml.
 last_updated: 2027-01-01 15:08
 development_status:
-  v1-scenario-suivant: in-progress
+  v1-scenario-suivant: review
   v2-icones-couleur-tableau: review
   v3-bilan-de-la-seance: in-progress
   v4-barre-du-haut-affichage: backlog
