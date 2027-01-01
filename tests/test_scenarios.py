@@ -503,7 +503,7 @@ def test_the_payload_carries_the_blocks_filled_and_the_notes():
     rerank = next(s for s in entries if s["id"] == "rag_rerank")
     assert set(rerank["brief"]) == BRIEF_KEYS
     assert "{" not in " ".join(rerank["brief"].values()) + rerank["trainer_notes_text"]
-    assert rerank["do_steps_text"] is None
+    assert rerank["do_steps_text"][0] == "Envoyez le premier prompt."  # V9: its tour
     assert all(e["trainer_notes_text"] and "description_text" not in e for e in entries)
     session.close()
 

@@ -37460,7 +37460,7 @@ def s_parcours_securite(r: Run) -> None:
 
 def _v9_long_reason(r: Run) -> None:
     """V9 (rule C1): without the `guardrails` extra, the reason at 1280 x 720 leaves 138 px of
-    conversation at every step: three rows that scroll, by the keyboard too; the counter shows
+    conversation at every step: two rows that scroll, by the keyboard too; the counter shows
     it whole."""
     page = r.page
     box = """() => { const w = document.getElementById('guide-why');
@@ -43078,6 +43078,8 @@ def _v9_eval_fail(r: Run, language: str, where: str) -> None:
 def _v9_eval(r: Run, language: str, where: str, narrow: bool = False) -> None:
     page = r.page
     _v9_eval_fail(r, language, where)
+    if narrow:  # the page was loaded again: « Vue humain » alone, as at the start
+        page.locator('.pane[data-pane="human"] [data-action="focus"]').click()
     r.launch("bare_llm")
     r.launch("eval_case")
     texts = _v9_texts(language, "eval_case")
@@ -43161,7 +43163,23 @@ def _v9_eval_theme_keyboard(r: Run) -> None:
     r.shot("v9-eval-sombre")
     page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
     page.emulate_media(reduced_motion="no-preference")
-    page.goto(page.url.removesuffix("/evaluation") + "/")
+    # Its first step unticked in another tab: the page, still open, does it again on a click.
+    texts = _v9_texts("fr", "eval_suite")
+    second = page.context.browser.new_context(locale="fr-FR")
+    other = second.new_page()
+    other.goto(f"{r.stack.app_url}/")
+    other.click("#guide-count")
+    other.click("#guide-check-0")
+    back, _ = r.poll(lambda: _v9_eval_line(r)["step"] == texts[0], 10)
+    second.close()
+    page.click("#ev-guide-do")
+    ok, _ = r.poll(lambda: _v9_eval_line(r)["step"] == texts[1], 10)
+    r.check(
+        back and ok,
+        "étape « Ouvrez Évaluation » décochée ailleurs : le bouton de la page la refait",
+        str(_v9_eval_line(r)),
+    )
+    page.goto(page.url.split("/evaluation")[0] + "/")
     r.wait_idle()
 
 
