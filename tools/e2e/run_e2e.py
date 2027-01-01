@@ -7458,6 +7458,11 @@ def s_subagent(r: Run) -> None:
         f"{kinds} · {bold}",
     )
     _unfold_step(r, "Répond")
+    # Without a cost, the clock is the only element of its span: it keeps its gap.
+    gap = page.locator("#orch-scroll .turn-group-figures .ico").last.evaluate(
+        "i => parseFloat(getComputedStyle(i).marginInlineEnd)"
+    )
+    r.check(gap > 2, "V5 : en-tête de tour sans coût, l'horloge ne touche pas la durée", f"{gap}")
     written = _step(r, "Répond").locator('.turn-step-body .call-figures tr[data-kind="written"] td')
     r.check(
         re.fullmatch(r"(≈ )?[\d\s]+ tokens, [\d\s]+ par seconde", written.inner_text()) is not None,
@@ -17179,9 +17184,8 @@ def _gemini_costs(r: Run, calls: list[dict]) -> None:
     _unfold_step(r, "Appelle le modèle")
     amount, cost = _call_cost(_step(r, "Appelle le modèle"))
     r.check(
-        amount.endswith(" $")
-        and re.fullmatch(r"entrée \S+ \$ · sortie \S+ \$", cost) is not None,
-        "FinOps : le coût dans le tableau de l'appel, « entrée … $ · sortie … $ » écrit dessous",
+        amount.endswith(" $") and re.fullmatch(r"entrée \S+ \$ · sortie \S+ \$", cost) is not None,
+        "FinOps : le coût dans le tableau de l'appel, entrée et sortie écrites dessous",
         f"{amount} · {cost}",
     )
     head = page.locator("#orch-scroll .turn-group .turn-group-figures").last.inner_text()
@@ -17267,9 +17271,9 @@ def _call_cost(step) -> tuple[str, str]:
     """V5: the cost of a call's table, and its input and output parts, written under it."""
     row = step.locator('.turn-step-body .call-figures tr[data-kind="cost"]')
     expect(row).to_have_count(1, timeout=5000)
-    parts = row.locator("td .call-cost-parts")
-    expect(parts).to_be_visible(timeout=5000)
-    return row.locator("td").inner_text().split("\n")[0], parts.inner_text()
+    parts = row.locator("td .call-cost-part:visible")
+    expect(parts).to_have_count(2, timeout=5000)
+    return row.locator("td").inner_text().split("\n")[0], " · ".join(parts.all_inner_texts())
 
 
 # The texts of a step's body heavier than 400, its titles (`.label`), badges and buttons apart.
@@ -17677,9 +17681,7 @@ def s_priced_estimate(r: Run) -> None:
         _unfold_step(r, "Appelle le modèle")
         amount, cost = _call_cost(_step(r, "Appelle le modèle"))
         r.check(
-            amount.startswith("≈ ")
-            and cost.startswith("entrée ≈ ")
-            and " $ · sortie ≈ " in cost,
+            amount.startswith("≈ ") and cost.startswith("entrée ≈ ") and " $ · sortie ≈ " in cost,
             "E135 : « ≈ » devant le coût de l'appel et devant chaque montant de son détail",
             f"{amount} · {cost}",
         )

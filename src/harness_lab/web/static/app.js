@@ -2858,7 +2858,13 @@ function figuresTable(measure, { read, written }) {
   ];
   const table = footprintTable({ columns: [{}], rows });
   for (const row of table.rows) {
-    if (row.dataset.kind === "cost" && measure.cost_in_usd != null) row.cells[1].append(el("span", "call-cost-parts", costText(measure, "")));
+    if (row.dataset.kind === "cost" && measure.cost_in_usd != null) {
+      const guess = approx(measure.cost_source === "estimate");
+      row.cells[1].append(
+        el("span", "call-cost-part", t("main.cost.input_part", { amount: `${guess}${usd(measure.cost_in_usd)}` })),
+        el("span", "call-cost-part", t("main.cost.output_part", { amount: `${guess}${usd(measure.cost_out_usd)}` }))
+      );
+    }
     if (["energy", "carbon", "water"].includes(row.dataset.kind) && measure.impact_note_text) row.title = measure.impact_note_text;
   }
   const node = el("div", "call-figures");

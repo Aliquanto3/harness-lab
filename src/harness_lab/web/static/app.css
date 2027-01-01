@@ -1964,10 +1964,12 @@ body.stage-mode.focus-mode .right {
   text-align: right;
 }
 
-/* V5: « entrée … $ · sortie … $ », under the cost of a call's table. */
-.call-cost-parts {
+/* V5: « entrée … $ » then « sortie … $ », under the cost of a call's table; small enough for
+   the German words in the narrow pane of a 1366 px screen. */
+.call-cost-part {
   display: block;
   color: var(--color-ink-soft);
+  font-size: var(--typography-label-font-size);
 }
 
 /* U5: the turn's electricity and carbon, each with its pictogram. */

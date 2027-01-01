@@ -1241,6 +1241,8 @@ main:
   cost:
     call_label: "Coût estimé : "
     text: "{label}entrée {input} · sortie {output}"
+    input_part: "entrée {amount}"
+    output_part: "sortie {amount}"
     turn_label: "coût estimé "
     free_text: "Coût estimé : 0 $, offre gratuite (aucun prix déclaré)."
     unknown_text: "Coût non compté : prix inconnu (modèle de la liste du fournisseur, hors du total et du plafond de dépense)."
