@@ -11,7 +11,7 @@ development_status:
   v7-etapes-moteur-modules-2-4: in-progress
   v8-etapes-modules-5-8: backlog
   v9-etapes-autres-scenarios: backlog
-  v10-llm-transformation: review
+  v10-llm-transformation: done
   v11-llm-sortie-generation: review
   v12-mcp-protocole: done
   v13-evaluation-reponses: review
