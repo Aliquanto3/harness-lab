@@ -75,6 +75,12 @@ colors:
   picto-tile: '#1D5BC2'
   picto-bars: '#FFFFFF'
   picto-dot: '#E0B54A'
+  measure-duration: '#4F5A68'
+  measure-cost: '#8A3FA0'
+  measure-energy: '#9A6B00'
+  measure-energy-fill: '#FFD84D'
+  measure-carbon: '#1B7043'
+  measure-water: '#1769C2'
   primary-dark: '#8DB0F7'
   primary-deep-dark: '#B3CBFA'
   primary-soft-dark: '#1A2742'
@@ -140,6 +146,12 @@ colors:
   picto-tile-dark: '#3B6FD0'
   picto-bars-dark: '#0A1733'
   picto-dot-dark: '#F0D27A'
+  measure-duration-dark: '#A3ADBA'
+  measure-cost-dark: '#D3A4E6'
+  measure-energy-dark: '#F0D27A'
+  measure-energy-fill-dark: '#F0D27A'
+  measure-carbon-dark: '#8CC7A0'
+  measure-water-dark: '#8DB0F7'
 typography:
   # Base ; le mode projection (story 34, NFR-9) multiplie toute la rampe par 9/7, dans app.css.
   # Story 2 of 2026-09-30: a notch lower (19 → 18 px), under the shared bar.
@@ -962,6 +974,7 @@ components:
 > | disciplines `prompt`, `context`, `harness`, `network`, `neutral` | `cat-1`, `cat-3`, `cat-4`, `cat-2`, `cat-7` | leurs fonds doux | `primaire-doux`, `succes-doux`, hors charte (rose pâle, T2), `accent-doux`, `surface-alt` |
 > | segments `system-prompt`, `global-memory`, `tool-descriptions`, `history`, `rag`, `tool-results`, `message`, `free` | `cat-1`, `cat-8`, `cat-6`, `cat-7`, `cat-2`, `cat-5`, `cat-4`, `surface-alt` | `produced-soft` / `reasoning-soft` | `surface-alt` / `accent-doux` |
 > | `json-key` / `json-string` / `json-literal` | `primaire-vif` / `alerte-texte` / `succes` | `logo-tile` / `picto-*` | `sur-encre` / `pictogramme-*` |
+> | `measure-duration` / `measure-cost` / `measure-energy`, `measure-energy-fill` / `measure-carbon` / `measure-water` | hors charte (V2 du 2027-01-01) : gris, violet, jaune (trait et fond de l'éclair), vert, bleu | emploi | icône d'une mesure seulement, par `measureIcon(kind)` ; le nom de la mesure reste écrit |
 
 # HarnessLab — Design Spine
 

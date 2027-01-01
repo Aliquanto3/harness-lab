@@ -20,11 +20,12 @@
 // `t()`, its formats from the language (`i18n.js`); the workshop's texts stay those of
 // `content/rag_lab.yaml`, read in the session's language by `GET /api/rag_lab`.
 
-import { iconEl, prependIcon as prependPicto } from "./icons.js"; // C6 (K-06, I-17)
+import { prependIcon as prependPicto } from "./icons.js"; // C6 (K-06, I-17)
 import { $, el } from "./dom.js"; // S28
 import { createStepper, light, svgEl, wire, wireLayer } from "./diagram.js";
 import { numberFormat, ready as textsReady, t } from "./i18n.js";
 import { feedBar } from "./bar.js";
+import { measureIcon } from "./footprint-table.js"; // V2
 import { installParts } from "./install-hint.js"; // S13
 import { otherModelsLink } from "./other-models-link.js"; // J7
 import { markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
@@ -1817,9 +1818,11 @@ function keepRunCosts(summary) {
 const fmtSig = (x) => numberFormat().format(Number(x.toPrecision(3)));
 const fmtRange = (low, high) => (low === high || high === null ? fmtSig(low) : `${fmtSig(low)}–${fmtSig(high)}`);
 
-function costRow(card, label, value, symbol) {
+function costRow(card, label, value, kind) {
   const row = el("div", "rag-cost-row");
-  row.append(symbol ? iconEl("dt", "", symbol, label) : el("dt", "", label), el("dd", "number", value));
+  const name = el("dt", "", label);
+  if (kind) name.prepend(measureIcon(kind));
+  row.append(name, el("dd", "number", value));
   card.append(row);
 }
 
@@ -1827,13 +1830,13 @@ function costFigures(summary) {
   const dl = el("dl", "rag-cost-figures");
   const none = text("costs.not_measured_text");
   costRow(dl, text("costs.tokens_text"), typeof summary.tokens === "number" ? fmtInt(summary.tokens) : none);
-  costRow(dl, text("costs.duration_text"), typeof summary.duration_ms === "number" ? `${fmtInt(summary.duration_ms)} ms` : none);
+  costRow(dl, text("costs.duration_text"), typeof summary.duration_ms === "number" ? `${fmtInt(summary.duration_ms)} ms` : none, "duration");
   const usd = summary.usd === null ? none : summary.usd === 0 ? `0 $ (${text("costs.local_free_text")})` : `${fmtSig(summary.usd)} $`;
-  costRow(dl, text("costs.usd_text"), usd);
+  costRow(dl, text("costs.usd_text"), usd, "cost");
   const wh = summary.energy_wh_min === null ? none : `${fmtRange(summary.energy_wh_min, summary.energy_wh_max)} Wh`;
-  costRow(dl, text("costs.energy_text"), wh, "bolt");
+  costRow(dl, text("costs.energy_text"), wh, "energy");
   const g = summary.gco2e_min === null ? none : `${fmtRange(summary.gco2e_min, summary.gco2e_max)} g`;
-  costRow(dl, text("costs.gco2e_text"), g, "leaf");
+  costRow(dl, text("costs.gco2e_text"), g, "carbon");
   return dl;
 }
 

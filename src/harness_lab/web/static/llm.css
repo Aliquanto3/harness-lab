@@ -753,6 +753,17 @@ body.llm-page {
   box-shadow: inset 0 0 0 var(--spacing-stroke-min) var(--color-primary);
 }
 
+/* V10: « Mon texte » stands out from the recorded sentences, chosen or not; chosen, it keeps the
+   blue ring of the others. Greyed, it looks like any option that cannot act (`[data-d1]`). */
+#transfo-mine:not([aria-disabled="true"]) {
+  background: var(--color-ok-soft);
+  border-color: var(--color-state-ok);
+}
+
+#transfo-mine:not([aria-disabled="true"]):hover {
+  border-color: var(--color-ink);
+}
+
 /* U8: the experiment, between two steps without being one. */
 .llm-transfo-step.is-aside {
   border-style: dashed;
@@ -1073,6 +1084,31 @@ s.llm-transfo-token {
   min-width: var(--spacing-hit-target-min);
 }
 
+/* V10: the arrows of a speed, close to each other. */
+#transfo-film-speeds .ico {
+  margin-inline-end: 0;
+}
+
+#transfo-film-speeds .ico:last-of-type {
+  margin-inline-end: 0.3em;
+}
+
+/* V10: the three speeds side by side on a phone, their arrows closer (the glyph has blank sides);
+   the larger type of the projection may still wrap. */
+@media (max-width: 600px) {
+  #transfo-film-speeds {
+    gap: var(--spacing-1);
+  }
+
+  #transfo-film-speeds .llm-transfo-choice {
+    padding: 0 var(--spacing-1);
+  }
+
+  #transfo-film-speeds .ico + .ico {
+    margin-inline-start: -0.4em;
+  }
+}
+
 .llm-transfo-film-controls [aria-disabled="true"] {
   color: var(--color-ink-soft);
   border-style: dashed;
@@ -1112,9 +1148,9 @@ s.llm-transfo-token {
   justify-self: end;
   margin: 0;
   padding: 0 var(--spacing-3);
-  background: var(--color-primary-soft);
+  background: var(--color-accent-soft);
   color: var(--color-ink);
-  border: var(--spacing-stroke-min) solid var(--color-primary);
+  border: var(--spacing-stroke-min) solid var(--color-accent);
   border-radius: var(--rounded-sm);
   font: 700 var(--typography-body-sm-font-size) / var(--typography-body-sm-line-height)
     var(--typography-body-sm-font-family);
@@ -1126,7 +1162,8 @@ s.llm-transfo-token {
 }
 
 .llm-transfo-now.is-slowed {
-  outline: var(--spacing-stroke-min) solid var(--color-primary);
+  background: var(--color-accent-soft);
+  outline: var(--spacing-stroke-min) solid var(--color-accent);
 }
 
 .llm-transfo-now p {
@@ -1496,9 +1533,15 @@ s.llm-transfo-token {
   background: var(--color-produced-soft);
 }
 
-/* The last one: a frame, bold and the word « dernier », never the colour alone. */
+/* The last one: a frame, bold and the word « dernier », never the colour alone. V11: one box
+   (`inline-block`), which goes to the next line whole, its blank included; longer than a line,
+   it wraps inside the frame. */
 .llm-sofar-token.is-last {
+  display: inline-block;
+  box-sizing: border-box;
+  max-width: 100%;
   padding: 0 2px;
+  line-height: 1.4;
   border: var(--spacing-stroke-min) solid var(--color-ink);
   border-radius: var(--rounded-sm);
   font-weight: 700;
@@ -2444,6 +2487,18 @@ s.llm-transfo-token {
 .compare-lane-sampling:empty,
 .compare-lane-status:empty {
   display: none;
+}
+
+/* V11: side by side, a lane not started (B waiting for A, or « Arrêter » during A) keeps the
+   height of its « T … » line: the two texts stay level. */
+@media (min-width: 901px) {
+  .compare-lanes:has(.compare-lane-sampling:not(:empty)) .compare-lane-sampling:empty {
+    display: block;
+  }
+
+  .compare-lane-sampling:empty::before {
+    content: "\200b";
+  }
 }
 
 .compare-lane-status {

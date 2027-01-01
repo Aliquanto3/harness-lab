@@ -12,6 +12,7 @@ logs to the data dir (printed with `--keep`). Exit code 1 when a check failed.
 from __future__ import annotations
 
 import argparse
+import base64
 import contextlib
 import importlib.util
 import itertools
@@ -25,7 +26,7 @@ import threading
 import time
 import traceback
 import zipfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -9597,7 +9598,7 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
         and checked.get_attribute("data-value") == "stateless"
         and "2026-07-28" in checked.inner_text()
         and "server/discover" in default_help,
-        "G8 : choix de révision visible, « Sans état (2026-07-28) » par défaut, aide écrite",
+        "G8 : choix de révision visible, « Stateless (2026-07-28) » par défaut, aide écrite",
         f"{checked.get_attribute('data-value')} · {default_help[:80]}",
     )
     page.locator('#mcp-servers input[value="datagouv"]').check()
@@ -9606,8 +9607,8 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     r.check(
         stateless.get_attribute("aria-disabled") == "true"
         and checked.get_attribute("data-value") == "handshake"
-        and "services publics gardent la présentation" in help_text,
-        "G8 : serveur public, la présentation gardée, la raison écrite (pas au seul survol)",
+        and "services publics gardent le handshake" in help_text,
+        "G8 : serveur public, le handshake gardé, la raison écrite (pas au seul survol)",
         help_text[:120],
     )
     page.locator('#mcp-servers input[value="local"]').check()
@@ -9626,7 +9627,7 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
         and "notifications/initialized" not in methods
         and page.locator("#mcp-version").get_attribute("data-version") == "2026-07-28"
         and ended["protocol_version"] == "2026-07-28"
-        and why.startswith("Pourquoi pas de poignée de main ?")
+        and why.startswith("Pourquoi pas de handshake ?")
         and page.locator("#mcp-seq .mcp-phase-why").last.is_hidden(),
         "G8 : glossaire en révision 2026-07-28 sans état : server/discover, ni initialize ni "
         "notifications/initialized ; version affichée 2026-07-28, lue dans la connexion",
@@ -10400,7 +10401,7 @@ def s_mcp_fenetres(r: Run) -> None:
         scope = page.locator("#mcp-revision-scope")
         r.check(
             scope.is_visible()
-            and "Les services publics gardent la présentation" in scope.inner_text()
+            and "Les services publics gardent le handshake" in scope.inner_text()
             and page.locator('#mcp-revision-switch [data-value="stateless"]').get_attribute(
                 "aria-disabled"
             )
@@ -10454,6 +10455,182 @@ def s_mcp_fenetres(r: Run) -> None:
         r.goto_app()
 
 
+def s_mcp_protocole(r: Run) -> None:
+    """V12: « Stateless (2026-07-28) » and « Handshake (avant) », the grey text under them
+    before any click, readable in light, dark, projection and at 390 px; by real clicks, each
+    choice then shows its own opening in « Les échanges ». `en` and `de` say it too."""
+    page = r.page
+    why = page.locator("#mcp-revision-choose")
+    buttons = page.locator("#mcp-revision-switch button")
+    stateless = page.locator('#mcp-revision-switch [data-value="stateless"]')
+    handshake = page.locator('#mcp-revision-switch [data-value="handshake"]')
+    said = (
+        "Le protocole MCP a évolué en juillet 2026. Choisissez la version, puis connectez-vous "
+        "au glossaire ci-dessus : la différence se voit dans « Les échanges »."
+    )
+
+    def methods() -> list[str | None]:
+        return [row["method"] for row in _mcp_rows(r, "rpc")]
+
+    def opening() -> str:
+        return " ".join(page.locator("#mcp-seq .mcp-phase-title").first.inner_text().split())
+
+    def names() -> list[str]:
+        return [" ".join(name.split()) for name in buttons.all_inner_texts()]
+
+    try:
+        page.set_viewport_size({"width": 1440, "height": 900})
+        reset = r.api("POST", "/api/intentions/reset")
+        r.check(reset.status_code == 200, "V12 : aucune connexion au départ")
+        _goto_mcp(r)
+        page.evaluate("localStorage.removeItem('harness_lab.mcp.revision')")
+        _goto_mcp(r)
+        r.check(
+            names() == ["Stateless (2026-07-28)", "Handshake (avant)"]
+            and why.is_visible()
+            and why.inner_text() == said
+            and page.locator("#mcp-t-seq").inner_text() == "Les échanges",
+            "V12 : les deux noms et le texte gris, avant tout clic ; il nomme le bon volet",
+            f"{names()} · {why.inner_text()}",
+        )
+        for theme, projection, width in (
+            ("light", False, 1440),
+            ("dark", False, 1440),
+            ("light", True, 1440),
+            ("light", False, 390),
+        ):
+            page.set_viewport_size({"width": 1440, "height": 900})
+            _pick_theme(page, theme)
+            if projection:
+                _toggle_projection(page)
+            page.set_viewport_size({"width": width, "height": 844 if width == 390 else 900})
+            why.scroll_into_view_if_needed()
+            time.sleep(0.2)
+            low = _contrast_sweep(r, ["#mcp-protocol"])
+            box = why.bounding_box()
+            mode = f"{theme}{', projection' if projection else ''}, {width} px"
+            r.check(
+                not low
+                and box["x"] >= 0
+                and box["x"] + box["width"] <= width + 1
+                and why.evaluate("e => e.scrollWidth <= e.clientWidth"),
+                f"V12 : texte gris lisible et entier ({mode})",
+                f"{box} · {low[:3]}",
+            )
+            r.shot(f"v12-choix-{theme}-{int(projection)}-{width}")
+            if projection:
+                page.set_viewport_size({"width": 1440, "height": 900})
+                _toggle_projection(page)
+        page.set_viewport_size({"width": 1440, "height": 900})
+        _pick_theme(page, "light")
+
+        # The keyboard moves the choice (radio group).
+        stateless.focus()
+        page.keyboard.press("ArrowRight")
+        r.check(
+            handshake.get_attribute("aria-checked") == "true",
+            "V12 : au clavier, → choisit « Handshake »",
+        )
+        _mcp_connect(r, "local")
+        expect(page.locator('#mcp-seq li.mcp-row[data-method="initialize"]').first).to_be_visible()
+        seen = methods()
+        r.check(
+            "notifications/initialized" in seen
+            and "server/discover" not in seen
+            and "Handshake · Glossaire HarnessLab" in opening(),
+            "V12 : « Handshake » puis « Se connecter » : initialize dans « Les échanges »",
+            str(seen),
+        )
+        r.shot("v12-echanges-handshake")
+        stateless.click()
+        r.check(
+            page.locator("#mcp-revision-next").inner_text()
+            == "Ce choix s'appliquera à la prochaine connexion. "
+            "« Reconnecter » l'applique tout de suite.",
+            "V12 : le message « prochaine connexion » reste",
+        )
+        _mcp_connect(r, "local")
+        expect(
+            page.locator('#mcp-seq li.mcp-row[data-method="server/discover"]').first
+        ).to_be_visible(timeout=15_000)
+        seen = methods()
+        r.check(
+            "initialize" not in seen
+            and "notifications/initialized" not in seen
+            and "Stateless · Glossaire HarnessLab" in opening()
+            and "Handshake" not in opening(),
+            "V12 : « Stateless » puis « Reconnecter » : server/discover, sans initialize",
+            str(seen),
+        )
+        r.shot("v12-echanges-stateless")
+
+        for lang, other, pane in (
+            ("en", "Handshake (before)", "“The exchanges”"),
+            ("de", "Handshake (vorher)", "„Der Austausch“"),
+        ):
+            r.goto_app()
+            _switch_language(r, lang)
+            _goto_mcp(r)
+            r.check(
+                names() == ["Stateless (2026-07-28)", other]
+                and why.is_visible()
+                and pane in why.inner_text(),
+                f"V12 : {lang} : les deux noms et le texte gris",
+                f"{names()} · {why.inner_text()}",
+            )
+            r.shot(f"v12-choix-{lang}")
+            # The longer labels: whole at 390 px, at 1366 × 768 and in dark projection.
+            for theme, projection, width, height in (
+                ("light", False, 1366, 768),
+                ("dark", True, 1366, 768),
+                ("dark", False, 390, 844),
+            ):
+                page.set_viewport_size({"width": 1440, "height": 900})
+                _pick_theme(page, theme)
+                if projection:
+                    _toggle_projection(page)
+                page.set_viewport_size({"width": width, "height": height})
+                time.sleep(0.3)
+                mode = f"{theme}{', projection' if projection else ''}, {width} px"
+                cut = page.locator(
+                    "#mcp-revision-switch button, #mcp-revision-choose, .mcp-help-buttons button"
+                ).evaluate_all(
+                    """nodes => nodes.filter(e => { const b = e.getBoundingClientRect();
+                      return !b.width || b.left < 0 || b.right > innerWidth + 1
+                        || e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1;
+                    }).map(e => e.textContent.trim())"""
+                )
+                low = _contrast_sweep(r, ["#mcp-protocol"])
+                r.check(
+                    not cut and not low,
+                    f"V12 : {lang} : boutons et texte gris entiers et lisibles ({mode})",
+                    f"{cut} · {low[:3]}",
+                )
+                if width == 1366 and not projection:
+                    fit = page.evaluate(_MCP_CONNECT_FIT_JS)
+                    r.check(
+                        fit["scroll"] <= fit["client"] + 1,
+                        f"V12 : {lang} : « Se connecter » sans défilement à 1366 × 768",
+                        str(fit),
+                    )
+                why.scroll_into_view_if_needed()
+                r.shot(f"v12-choix-{lang}-{theme}-{int(projection)}-{width}")
+                if projection:
+                    page.set_viewport_size({"width": 1440, "height": 900})
+                    _toggle_projection(page)
+            page.set_viewport_size({"width": 1440, "height": 900})
+            _pick_theme(page, "light")
+    finally:
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        if page.evaluate("() => document.documentElement.classList.contains('projection')"):
+            _toggle_projection(page)
+        r.goto_app()
+        _pick_theme(page, "light")
+        page.evaluate("localStorage.removeItem('harness_lab.mcp.revision')")
+        if r.state().get("language") != "fr":
+            _switch_language(r, "fr")
+
+
 def s_mcp_sans_coupure(r: Run) -> None:
     """F5 (P-03): `/mcp` with the glossary connected, in `fr` then `de`, at 1280 × 720 and
     1440 × 900, normal and projection mode: no overflow, no word cut, no overlap in the
@@ -10476,11 +10653,15 @@ def s_mcp_sans_coupure(r: Run) -> None:
             servers = page.locator("#mcp-servers").inner_text()
             lazy = page.locator("#mcp-doc-mode").inner_text()
             wanted = {
-                "fr": ("sur ce poste (stdio)", "par Internet (HTTP)", "chargement à la demande"),
+                "fr": (
+                    "sur ce poste (stdio)",
+                    "par Internet (HTTP)",
+                    "Lazy loading (chargement à la demande)",
+                ),
                 "de": (
                     "auf diesem Rechner (stdio)",
                     "über das Internet (HTTP)",
-                    "Laden bei Bedarf",
+                    "Lazy Loading (Laden bei Bedarf)",
                 ),
             }[lang]
             r.check(
@@ -10489,7 +10670,7 @@ def s_mcp_sans_coupure(r: Run) -> None:
                 and wanted[2].lower() in lazy.lower()
                 and "Streamable" not in servers,
                 f"{lang} : transports en mots simples, nom technique en second ; "
-                "« chargement à la demande » en libellé principal",
+                "« Lazy loading (chargement à la demande) » en libellé",
                 f"{servers[:200]} ¦ {lazy}",
             )
             for width, height in ((1280, 720), (1440, 900)):
@@ -16726,6 +16907,227 @@ def _signature_replayed(r: Run, bodies: list[dict], calls: list[dict], what: str
     )
 
 
+# V2: the five measures, one colour each, in both themes (docs: DESIGN.md, `measure-*`).
+_MEASURE_COLORS = {
+    "light": {
+        "duration": "#4F5A68",
+        "cost": "#8A3FA0",
+        "energy": "#9A6B00",
+        "carbon": "#1B7043",
+        "water": "#1769C2",
+    },
+    "dark": {
+        "duration": "#A3ADBA",
+        "cost": "#D3A4E6",
+        "energy": "#F0D27A",
+        "carbon": "#8CC7A0",
+        "water": "#8DB0F7",
+    },
+}
+_BOLT_FILL = {"light": "#FFD84D", "dark": "#F0D27A"}
+
+# Each measure's pictogram drawn under `host`: its kind, its colour, the first opaque ground
+# behind it, the text beside it; then, for each table, the fonts of its figures and the space
+# between two columns, from the longest text of one to the longest of the next (the texts, not
+# the cells).
+_MEASURE_LOOK_JS = """host => {
+  const textBox = cell => {
+    const walk = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+    const boxes = [];
+    while (walk.nextNode()) {
+      const range = document.createRange();
+      range.selectNodeContents(walk.currentNode);
+      boxes.push(...[...range.getClientRects()].filter(b => b.width));
+    }
+    return boxes.length
+      ? [Math.min(...boxes.map(b => b.left)), Math.max(...boxes.map(b => b.right))] : null;
+  };
+  const ground = node => {
+    for (let n = node; n; n = n.parentElement) {
+      const c = getComputedStyle(n).backgroundColor;
+      if (c !== 'rgba(0, 0, 0, 0)') return c;
+    }
+    return 'rgb(255, 255, 255)';
+  };
+  const icons = [...host.querySelectorAll('svg.ico')].filter(s => s.checkVisibility())
+    .map(s => ({
+      symbol: s.querySelector('use').getAttribute('href').split('#i-')[1],
+      kind: [...s.classList].find(c => /^measure-(?!icon)/.test(c))?.slice(8) ?? null,
+      color: getComputedStyle(s).color, ground: ground(s),
+      text: s.parentElement.textContent.trim(),
+    }));
+  const tables = [...host.querySelectorAll('.footprint-table')].filter(t => t.checkVisibility())
+    .map(table => {
+      const rows = [...table.rows].map(row => [...row.cells].map(textBox));
+      // The OUTPUT's own table is one line of measures: no columns there.
+      const inline = getComputedStyle(table).display !== 'table';
+      const gaps = (inline ? [] : rows[0].slice(1)).map((_, at) =>
+        Math.min(...rows.map(r => r[at + 1]).filter(Boolean).map(b => b[0]))
+        - Math.max(...rows.map(r => r[at]).filter(Boolean).map(b => b[1])));
+      const fonts = [...table.querySelectorAll('tbody :is(th, td)')].map(c => {
+        const s = getComputedStyle(c);
+        return `${s.fontFamily.split(',')[0]} ${s.fontWeight} ${s.fontVariantNumeric}`; });
+      const heads = [...table.querySelectorAll('thead th')]
+        .map(c => getComputedStyle(c).fontWeight);
+      return { gaps, fonts: [...new Set(fonts)], heads: [...new Set(heads)],
+               past: table.getBoundingClientRect().right
+                 - table.parentElement.getBoundingClientRect().right };
+    });
+  return { icons, tables };
+}"""
+
+# In a screenshot of the bolt, how far the pixel nearest to `fill` is from it, and the one at the
+# centre: what `--measure-fill` really draws (the path is in icons.svg, out of reach of
+# `getComputedStyle`).
+_BOLT_PIXELS_JS = """async ([png, fill]) => {
+  const image = new Image();
+  image.src = `data:image/png;base64,${png}`;
+  await image.decode();
+  const canvas = document.createElement('canvas');
+  [canvas.width, canvas.height] = [image.width, image.height];
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(image, 0, 0);
+  const { data, width, height } = ctx.getImageData(0, 0, image.width, image.height);
+  const far = at => Math.max(...fill.map((v, i) => Math.abs(v - data[at + i])));
+  const centre = 4 * (Math.floor(height / 2) * width + Math.floor(width / 2));
+  let near = 255;
+  for (let at = 0; at < data.length; at += 4) near = Math.min(near, far(at));
+  return [near, far(centre)];
+}"""
+
+
+def _rgb(color: str) -> tuple[int, ...]:
+    """`#RRGGBB` or `rgb(r, g, b)`."""
+    if color.startswith("#"):
+        return tuple(int(color[i : i + 2], 16) for i in (1, 3, 5))
+    return tuple(int(float(n)) for n in re.findall(r"[\d.]+", color)[:3])
+
+
+def _ratio(a: str, b: str) -> float:
+    """WCAG contrast of two opaque colours."""
+
+    def light(color: str) -> float:
+        c = [v / 255 for v in _rgb(color)]
+        c = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in c]
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+
+    high, low = sorted((light(a), light(b)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+def _measures_look(
+    r: Run, host: str, what: str, kinds: set[str], *, close: bool = True, shot: str = ""
+) -> None:
+    """V2: under `host`, the measures `kinds` have their pictogram in their one colour (4,1:1 on
+    the ground really behind it), their name written beside it, the bolt filled in yellow; a
+    table's figures in Atkinson, aligned, its headings alone in bold. At 1920 px, in both themes
+    and in projection; `close`: 32 px at most between two columns. At 390 px, the table keeps
+    the whole width; from 601 to 900 px, it never goes past its card."""
+    page = r.page
+    size = page.viewport_size
+    before = page.evaluate(
+        "() => [document.documentElement.getAttribute('data-theme'),"
+        " document.documentElement.classList.contains('projection')]"
+    )
+    problems: list[str] = []
+    gaps: list[float] = []
+    page.set_viewport_size({"width": 1920, "height": 1080})
+    try:
+        for theme, projection in (
+            ("light", False),
+            ("dark", False),
+            ("light", True),
+            ("dark", True),
+        ):
+            page.evaluate(
+                "([t, p]) => { document.documentElement.setAttribute('data-theme', t);"
+                " document.documentElement.classList.toggle('projection', p); }",
+                [theme, projection],
+            )
+            page.wait_for_timeout(400)  # the layout's transitions
+            where = f"{theme}{', projection' if projection else ''}"
+            place = page.locator(host).last
+            seen = place.evaluate(_MEASURE_LOOK_JS)
+            icons = [i for i in seen["icons"] if i["kind"] or i["symbol"] in _MEASURE_SYMBOLS]
+            if {i["kind"] for i in icons} != kinds:
+                problems.append(f"{where} : mesures {sorted(str(i['kind']) for i in icons)}")
+            for icon in icons:
+                wanted = _MEASURE_COLORS[theme].get(icon["kind"] or "")
+                ratio = _ratio(icon["color"], icon["ground"])
+                if not wanted or _rgb(icon["color"]) != _rgb(wanted):
+                    problems.append(f"{where} : {icon['symbol']} en {icon['color']}")
+                if ratio < 4.095:  # 4.1, rounded as in the spec
+                    problems.append(f"{where} : {icon['kind']} à {ratio:.2f}:1")
+                if not re.search(r"[^\W\d]{2}", icon["text"]):
+                    problems.append(f"{where} : {icon['kind']} sans texte")
+            if "energy" in kinds:
+                bolt = place.locator("svg.measure-icon.measure-energy").last
+                bolt.scroll_into_view_if_needed()
+                png = base64.b64encode(bolt.screenshot()).decode()
+                near, centre = page.evaluate(_BOLT_PIXELS_JS, [png, list(_rgb(_BOLT_FILL[theme]))])
+                # At 14 px the outline takes part of the centre; white would be 178 away.
+                if near > 40 or centre > 90:
+                    problems.append(f"{where} : fond de l'éclair à {near} et {centre}")
+            for table in seen["tables"]:
+                gaps += table["gaps"]
+                if table["fonts"] != ['"Atkinson Hyperlegible" 400 tabular-nums']:
+                    problems.append(f"{where} : police {table['fonts']}")
+                if table["heads"] not in ([], ["600"]):
+                    problems.append(f"{where} : en-têtes {table['heads']}")
+                if table["past"] > 1:
+                    problems.append(f"{where} : tableau dépassé de {table['past']:.0f} px")
+                # `close` or not, two texts never touch.
+                if not all(8 <= gap <= (32 if close else 2000) for gap in table["gaps"]):
+                    problems.append(f"{where} : écarts {[round(g, 1) for g in table['gaps']]}")
+            if shot and theme == "light" and not projection:
+                r.shot(shot)
+        if seen["tables"]:  # 390 px: the former layout, the table over its place's whole width
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.evaluate("() => document.documentElement.classList.remove('projection')")
+            page.wait_for_timeout(400)
+            short = page.locator(host).last.evaluate(
+                """host => [...host.querySelectorAll('.footprint-table')].map(t =>
+                     Math.round(t.parentElement.clientWidth - t.getBoundingClientRect().width))"""
+            )
+            if any(gap > 1 for gap in short):
+                problems.append(f"390 px : tableau plus étroit que sa place de {short} px")
+            for width in (601, 768, 900):  # a card narrower than the screen: no column is cut
+                page.set_viewport_size({"width": width, "height": 900})
+                for projection in (False, True):
+                    page.evaluate(
+                        "p => document.documentElement.classList.toggle('projection', p)",
+                        projection,
+                    )
+                    page.wait_for_timeout(400)
+                    past = page.locator(host).last.evaluate(
+                        """host => Math.max(...[...host.querySelectorAll('table')].map(t =>
+                             t.getBoundingClientRect().right
+                             - t.parentElement.getBoundingClientRect().right))"""
+                    )
+                    if past > 1:
+                        where = f"{width} px{', projection' if projection else ''}"
+                        problems.append(f"{where} : tableau dépassé de {past:.0f} px")
+    finally:
+        page.evaluate(
+            "([t, p]) => { const e = document.documentElement;"
+            " if (t) e.setAttribute('data-theme', t); else e.removeAttribute('data-theme');"
+            " e.classList.toggle('projection', p); }",
+            before,
+        )
+        page.set_viewport_size(size)
+        page.wait_for_timeout(300)
+    r.check(
+        not problems,
+        f"V2, {what} : icônes de mesure à leur couleur, éclair à fond jaune"
+        f"{', colonnes à 32 px au plus' if close and gaps else ''} (1920 px, clair, sombre,"
+        f" projection{' ; 390 à 900 px' if gaps else ''})",
+        " · ".join(problems[:8]),
+    )
+
+
+_MEASURE_SYMBOLS = {"coin", "bolt", "leaf", "drop"}
+
+
 def _footprint_rows(r: Run) -> dict[str, list[str]]:
     """U5: the panel's table, open: each row's kind (and `head`), its cells' texts; {} without."""
     return r.page.locator("#bar-spend-footprint").evaluate(
@@ -16889,6 +17291,12 @@ def _session_footprint(r: Run, what: str) -> None:
         f"GreenOps ({what}) : la somme du tour dans son en-tête, électricité et carbone à part",
         head,
     )
+    _measures_look(
+        r,
+        "#orch-scroll .turn-group-head:has(.is-energy)",
+        f"en-tête du tour ({what})",
+        {"energy", "carbon"},
+    )
     top = page.locator("#bar-spend-toggle")
     expect(top).to_be_visible(timeout=5000)
     title = top.get_attribute("title") or ""
@@ -16963,6 +17371,12 @@ def _gemini_footprint(r: Run, calls: list[dict]) -> None:
         "GreenOps : électricité, carbone et eau sur leurs lignes dans le corps de l'appel, "
         "avertissements d'EcoLogits en français dans l'infobulle",
         f"{text} · {title[:160]}",
+    )
+    _measures_look(
+        r,
+        "#orch-scroll .token-counter.footprint:visible",
+        "lignes d'un appel",
+        {"energy", "carbon", "water"},
     )
     _session_footprint(r, "faux Gemini")
 
@@ -17639,6 +18053,13 @@ def _lab_compare(r: Run) -> None:
             str(rows),
         )
         _lab_looks(r, "#twice-body", "raisonnement")
+        _measures_look(
+            r,
+            "#twice-footprint",
+            "Raisonnement",
+            {"duration", "cost", "energy", "carbon", "water"},
+            shot="v2-raisonnement",
+        )
         r.check(
             "<b>gras</b>" in page.inner_text("#twice-question")
             and page.locator("#twice-question b").count() == 0,
@@ -17789,6 +18210,7 @@ def _lab_around(r: Run) -> None:
             f"{times} · {said} · {spans}",
         )
         _lab_looks(r, "#sec-loading", "chargement")
+        _measures_look(r, "#sec-loading", "durées du chargement", {"duration"})
         page.set_viewport_size({"width": 390, "height": 844})
         time.sleep(0.3)
         tall = [blocks.nth(i).bounding_box() for i in range(4)]
@@ -18528,6 +18950,13 @@ def s_llm_structured(r: Run) -> None:
             "imposer le format : le tableau coût et empreinte des deux réponses",
             str(rows),
         )
+        _measures_look(
+            r,
+            "#structured-footprint",
+            "Imposer le format",
+            {"duration", "cost", "energy", "carbon", "water"},
+            shot="v2-format",
+        )
         r.shot("llm-structured")
         _structured_live(r)
     finally:
@@ -18822,6 +19251,13 @@ def _llm_screen(r: Run) -> None:
     )
     _generation_extras(r, ended["payload"], "longuement", "llama-server")
     _lab_looks(r, "#reading-measures", "lecture")
+    _measures_look(
+        r,
+        "#reading-measures",
+        "Lecture",
+        {"duration", "cost", "energy", "carbon", "water"},
+        shot="v2-lecture",
+    )
     _lab_tab(page, "inside")
     _lab_questions_and_window(r)
     light = _contrast_sweep(r, ["main"])
@@ -18953,6 +19389,12 @@ def _lab_u10_languages(r: Run) -> None:
             said = f"{lang} : le tableau commun du raisonnement"
             r.check(rows.get("head") == heads, said, str(rows))
             _lab_looks(r, "#twice-footprint", f"raisonnement-{lang}")
+            _measures_look(
+                r,
+                "#twice-footprint",
+                f"Raisonnement, {lang}",
+                {"duration", "cost", "energy", "carbon", "water"},
+            )
             _lab_words_whole(r, lang, "#twice-footprint")
             _lab_words_whole(r, lang, "#reading-measures")
             _lab_vectors_whole(r, lang)
@@ -19181,6 +19623,14 @@ def _lab_sofar(r: Run) -> None:
         "Sortie : le tirage a son tableau, « 0 $ d'API », rien de mesuré n'est écrit 0",
         str(rows),
     )
+    _measures_look(
+        r,
+        "#step-footprint",
+        "Sortie",
+        {"duration", "cost", "energy", "carbon", "water"},
+        close=False,
+        shot="v2-sortie",
+    )
     # The browser's own accessibility tree: laid out in a row, it is still a table read aloud.
     cdp = page.context.new_cdp_session(page)
     nodes = cdp.send("Accessibility.getFullAXTree")["nodes"]
@@ -19216,6 +19666,224 @@ def _lab_sofar(r: Run) -> None:
         f"{size} · boîte {field['height']:.0f} px · bouton à {place['y']:.0f} px",
     )
     page.fill("#llm-prompt", _FRANCE)
+
+
+# V11: the drawn token's frame as laid out in « Le texte jusqu'ici »: the lines its text takes,
+# where it sits in the box's content, what it runs past.
+_SOFAR_FRAME = """frame => {
+  const box = document.querySelector('#llm-step-text'), style = getComputedStyle(box);
+  const left = box.getBoundingClientRect().left + box.clientLeft + parseFloat(style.paddingLeft);
+  const right = box.getBoundingClientRect().left + box.clientLeft + box.clientWidth
+    - parseFloat(style.paddingRight);
+  const range = document.createRange();
+  range.selectNodeContents(frame);
+  const tops = [...range.getClientRects()].filter(x => x.width > 0.5).map(x => Math.round(x.top));
+  const rect = frame.getBoundingClientRect();
+  return {
+    text: frame.textContent.replaceAll('\\u200b', ''),
+    rects: frame.getClientRects().length,
+    lines: new Set(tops).size,
+    below: rect.top - box.querySelector('.llm-sofar-start').getClientRects()[0].top,
+    indent: rect.left - left,
+    past: rect.right - right,
+    height: rect.height / parseFloat(style.lineHeight),
+    sideways: box.scrollWidth - box.clientWidth,
+  };
+}"""
+
+# V11: how many characters of the code font one line of the box holds.
+_SOFAR_COLUMNS = """box => {
+  const style = getComputedStyle(box), probe = document.createElement('span');
+  probe.textContent = 'x'.repeat(10);
+  box.append(probe);
+  const cell = probe.getBoundingClientRect().width / 10;
+  probe.remove();
+  const inner = box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  return Math.floor(inner / cell);
+}"""
+
+
+def _lab_sofar_draw(r: Run, token: str, spare: int) -> tuple[dict[str, Any], int]:
+    """V11: a text leaving `spare` characters at the end of its line, then « Tirer », the fake
+    witness drawing `token`: the frame's measures and the line's length."""
+    page = r.page
+    page.fill("#llm-prompt", "x")
+    columns = page.locator("#llm-step-text").evaluate(_SOFAR_COLUMNS)
+    _lab_tokenize(r, "x" * (columns - spare))  # « Tirer » extends the text last cut
+    (r.stack.data_dir / "e2e-witness-token").write_bytes(token.encode("utf-8"))
+    step = page.locator("#llm-step-button")
+    expect(step).to_be_enabled(timeout=15_000)
+    seq = r.ev.mark()
+    step.click()
+    r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"].endswith(".step"), 30)
+    frame = page.locator("#llm-step-text .llm-sofar-token.is-last")
+    expect(frame).to_have_count(1, timeout=10_000)
+    expect(step).to_be_enabled(timeout=10_000)
+    return frame.evaluate(_SOFAR_FRAME), columns
+
+
+def _lab_sofar_frame(r: Run) -> None:
+    """V11 (retour du 2027-01-01): the drawn token's frame goes to the line whole, its blank
+    included; a token longer than a line, a line break and a space alone; 390 px, projection."""
+    page = r.page
+    order = r.stack.data_dir / "e2e-witness-token"
+
+    def whole(where: str) -> None:
+        got, _ = _lab_sofar_draw(r, " Paris", 3)
+        r.check(
+            got["text"] == "␣Paris"
+            and got["rects"] == 1
+            and got["lines"] == 1
+            and got["below"] > 10
+            and abs(got["indent"]) < 2
+            and got["past"] <= 0.5,
+            f"Sortie ({where}) : en bout de ligne, le cadre passe entier à la ligne, espace"
+            " comprise",
+            str(got),
+        )
+        r.shot_element(f"v11-cadre-{where}", "#llm-step-sofar")
+
+    def long(where: str) -> None:
+        page.fill("#llm-prompt", "x")
+        columns = page.locator("#llm-step-text").evaluate(_SOFAR_COLUMNS)
+        got, _ = _lab_sofar_draw(r, "a" * (2 * columns + 5), 8)
+        r.check(
+            got["rects"] == 1
+            and got["lines"] >= 3
+            and got["below"] > 10
+            and abs(got["indent"]) < 2
+            and got["past"] <= 0.5
+            and got["sideways"] <= 0,
+            f"Sortie ({where}) : un token plus long que la ligne se replie dans un seul cadre,"
+            " sans déborder",
+            str(got),
+        )
+        r.shot_element(f"v11-token-long-{where}", "#llm-step-sofar")
+
+    try:
+        whole("1600")
+        long("1600")
+        got, _ = _lab_sofar_draw(r, "\n", 8)
+        r.check(
+            got["text"].rstrip() == "↵"
+            and got["rects"] == 1
+            and got["lines"] == 1
+            and got["height"] < 1.4
+            and abs(got["below"]) < 10,
+            "Sortie : un token « retour à la ligne » garde un cadre d'une ligne, « ↵ »",
+            str(got),
+        )
+        got, _ = _lab_sofar_draw(r, " ", 0)
+        r.check(
+            got["text"] == "␣"
+            and got["rects"] == 1
+            and got["lines"] == 1
+            and got["below"] > 10
+            and abs(got["indent"]) < 2,
+            "Sortie : une espace seule en bout de ligne passe à la ligne dans son cadre",
+            str(got),
+        )
+        _toggle_projection(page)
+        whole("projection")
+        long("projection")
+        page.set_viewport_size({"width": 390, "height": 844})
+        whole("390-projection")
+        _toggle_projection(page)
+        whole("390")
+        long("390")
+    finally:
+        order.unlink(missing_ok=True)
+        if page.evaluate("document.documentElement.classList.contains('projection')"):
+            _toggle_projection(page)
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        page.fill("#llm-prompt", _FRANCE)
+
+
+# V11: settings A and B measured against each other, and the sentence about A.
+_LANES_PLACES = """() => {
+  const lane = id => document.querySelector(`#compare-${id}`);
+  const parts = ['.sampling-controls', '.compare-lane-sampling', '.compare-lane-text',
+    '.lane-token', '.compare-lane-status'];
+  const a = lane('a').getBoundingClientRect(), b = lane('b').getBoundingClientRect();
+  const note = document.querySelector('#sec-generation [data-text="compare.shared_text"]');
+  const said = note.getBoundingClientRect();
+  return {
+    deltas: parts.map(s => Math.abs(lane('a').querySelector(s).getBoundingClientRect().top
+      - lane('b').querySelector(s).getBoundingClientRect().top)),
+    side: Math.abs(a.top - b.top) < 0.5 && a.right <= b.left,
+    stacked: b.top >= a.bottom,
+    above: said.height > 0 && said.bottom <= Math.min(a.top, b.top),
+    inside: !!note.closest('.compare-lane'),
+    said: note.textContent,
+  };
+}"""
+
+
+# V11 (review): the two « T … » lines and the two texts, B without settings of its own.
+_LANES_STOPPED = """() => {
+  const box = (id, part) => document.querySelector(`#compare-${id} ${part}`)
+    .getBoundingClientRect();
+  const line = '.compare-lane-sampling', text = '.compare-lane-text';
+  return {
+    settings: document.querySelector(`#compare-b ${line}`).textContent,
+    line: Math.abs(box('a', line).top - box('b', line).top),
+    text: Math.abs(box('a', text).top - box('b', text).top),
+    reserved: box('b', line).height,
+  };
+}"""
+
+
+def _lab_lanes_aligned(r: Run) -> None:
+    """V11: the sentence about settings A above the two columns; their « T … » lines and texts
+    at the same height, in three languages, at 1280, 1440 and 1920 px; stacked at 390 px.
+    Always ends in French."""
+    page = r.page
+    try:
+        for lang in ("fr", "en", "de"):
+            if lang != "fr":
+                r.goto_app()  # `_switch_language` waits on the workshop's page, not on /llm
+                _switch_language(r, lang)
+            _goto_lab(r)
+            page.fill("#llm-prompt", _FRANCE)
+            button = page.locator("#compare-button")
+            expect(button).to_be_enabled(timeout=15_000)
+            seq = r.ev.mark()
+            button.click()
+            r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"].endswith(".b"), 30)
+            expect(button).to_be_enabled(timeout=10_000)
+            expect(page.locator("#compare-b .lane-token").first).to_be_visible(timeout=10_000)
+            sentence = _content(lang, "llm_lab.yaml")["compare"]["shared_text"]
+            for width in (1280, 1440, 1920):
+                page.set_viewport_size({"width": width, "height": 900})
+                for view in ("full", "essential"):
+                    page.click(f"#sampling-view-{view}")
+                    got = page.evaluate(_LANES_PLACES)
+                    r.check(
+                        got["side"]
+                        and max(got["deltas"]) < 0.5
+                        and got["above"]
+                        and not got["inside"]
+                        and got["said"] == sentence,
+                        f"étape 4 ({lang}, {width} px, {view}) : la phrase sur A au-dessus des"
+                        " deux colonnes, réglages, « T … » et textes alignés",
+                        str(got),
+                    )
+                if lang == "fr" and width == 1440:
+                    r.shot_element("v11-reglages-a-b", "#compare-lanes")
+            page.set_viewport_size({"width": 390, "height": 844})
+            got = page.evaluate(_LANES_PLACES)
+            r.check(
+                got["stacked"] and got["above"] and got["said"] == sentence,
+                f"étape 4 ({lang}, 390 px) : la phrase, puis A, puis B en dessous",
+                str(got),
+            )
+            page.set_viewport_size({"width": 1600, "height": 1000})
+    finally:
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        if r.state().get("language") != "fr":
+            r.goto_app()
+            _switch_language(r, "fr")
+        _goto_lab(r)
 
 
 def _lab_twice_and_reset(r: Run) -> None:
@@ -19424,6 +20092,13 @@ def _lab_generation(r: Run) -> None:
             "« Générer » : le tableau coût et empreinte sous les deux textes, A et B",
             str(rows),
         )
+        _measures_look(
+            r,
+            "#compare-footprint",
+            "Génération",
+            {"duration", "cost", "energy", "carbon", "water"},
+            shot="v2-generation",
+        )
         r.shot("64-llm-nu-comparaison", full_page=True)
         token = page.locator("#compare-b .lane-token").nth(1)
         popover = page.locator("#candidates-popover")
@@ -19557,9 +20232,29 @@ def _lab_generation(r: Run) -> None:
         seq = r.ev.mark()
         button.click()
         r.ev.wait("llm_token", seq, timeout=30)
+        expect(page.locator("#compare-a .lane-token").first).to_be_visible(timeout=5_000)
+        places = [page.evaluate(_LANES_STOPPED)]  # B waits for A
         page.locator("#stop-button").click()
         r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"].endswith(".b"), 30)
         expect(button).to_be_enabled(timeout=10_000)
+        for width in (1280, 1600):
+            page.set_viewport_size({"width": width, "height": 1000})
+            places.append(page.evaluate(_LANES_STOPPED))
+        r.check(
+            all(p["settings"] == "" and max(p["line"], p["text"]) < 0.5 for p in places),
+            "« Arrêter » pendant A : les textes de A et B restent à la même hauteur, avant et"
+            " après l'arrêt",
+            str(places),
+        )
+        r.shot_element("v11-arret-pendant-a", "#compare-lanes")
+        page.set_viewport_size({"width": 390, "height": 844})
+        stacked = page.evaluate(_LANES_STOPPED)
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        r.check(
+            stacked["reserved"] == 0,
+            "« Arrêter » pendant A, à 390 px : aucune ligne vide réservée dans B, sous A",
+            str(stacked),
+        )
         r.check(
             len(_lanes_started(r, seq)) == 1
             and _lane_tokens(page, "a") >= 1
@@ -19654,6 +20349,8 @@ def _lab_generation(r: Run) -> None:
             " réelles de retour",
             f"{page.inner_text('#input-tag')} · {_lane_tokens(page, 'a')}",
         )
+        _lab_sofar_frame(r)
+        _lab_lanes_aligned(r)
         r.check(
             len(r.fake_calls()) == calls,
             "étape 4 : aucune requête au fournisseur du modèle actif",
@@ -21495,6 +22192,7 @@ def s_llm_transfo_film(r: Run) -> None:
         _film_plays(r)
         _film_stops(r)
         _film_slowed(r)  # U8
+        _v10_looks(r)
         _film_reduced_motion(r)
         _film_other_measures(r)
         _film_my_text(r)
@@ -21589,9 +22287,9 @@ def _film_plays(r: Run) -> None:
         str(end),
     )
     delays = page.evaluate("window.__film.delays")
-    slow = [i for i, delay in enumerate(delays) if delay == 5000]
+    slow = [i for i, delay in enumerate(delays) if delay == 9000]
     r.check(
-        delays[0] == 1200 and slow == [49, 50, 53, 54] and set(delays) == {1200, 480, 5000},
+        delays[0] == 1200 and slow == [49, 50, 53, 54] and set(delays) == {1200, 480, 9000},
         "le film ralentit sur les deux gestes des couches 25 et 27, seulement",
         str(delays),
     )
@@ -21878,6 +22576,158 @@ def _film_slowed(r: Run) -> None:
     )
 
 
+# V10: the background of `selector` is the colour of the token, whatever the theme.
+_V10_FILLED_JS = """([selector, token]) => {
+  const probe = document.body.appendChild(document.createElement('i'));
+  probe.style.background = `var(--color-${token})`;
+  const wanted = getComputedStyle(probe).backgroundColor;
+  probe.remove();
+  return getComputedStyle(document.querySelector(selector)).backgroundColor === wanted;
+}"""
+
+
+# V10: on how many lines the speeds are, and by how much they leave the window.
+_V10_SPEEDS_JS = """() => {
+  const boxes = [...document.querySelectorAll('#transfo-film-speeds button')]
+    .map(b => b.getBoundingClientRect());
+  return [new Set(boxes.map(b => Math.round(b.top))).size,
+    Math.round(Math.max(...boxes.map(b => b.right)) - innerWidth)];
+}"""
+
+
+def _v10_screens(r: Run) -> Iterator[str]:
+    """V10: light, dark, projection, then 390 px wide; the name of each, and 1600 px at the end."""
+    page = r.page
+    for name, theme, projection, width in (
+        ("light-1600", "light", False, 1600),
+        ("dark-1600", "dark", False, 1600),
+        ("light-projection", "light", True, 1600),
+        ("light-390", "light", False, 390),
+    ):
+        _pick_theme(page, theme)
+        if projection:
+            _toggle_projection(page)
+        page.set_viewport_size({"width": width, "height": 900})
+        yield name
+        page.set_viewport_size({"width": 1600, "height": 900})
+        if projection:
+            _toggle_projection(page)
+    _pick_theme(page, "system")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+
+
+def _v10_mine(r: Run, state: str) -> None:
+    """V10: « Mon texte », « choisi » (light green, blue ring), « libre » (light green) or « grisé »
+    (the look of any option that cannot act: page colour, dashed border, soft ink)."""
+    page = r.page
+    problems = []
+    for screen in _v10_screens(r):
+        token = "surface" if state == "grisé" else "ok-soft"
+        filled = page.evaluate(_V10_FILLED_JS, ["#transfo-mine", token])
+        ring, border = page.locator("#transfo-mine").evaluate(
+            "e => { const s = getComputedStyle(e); return [s.boxShadow, s.borderTopStyle]; }"
+        )
+        poor = _contrast_sweep(r, ["#transfo-mine"])
+        if (
+            not filled
+            or (ring != "none") != (state == "choisi")
+            or (border == "dashed") != (state == "grisé")
+            or poor
+        ):
+            problems.append(f"{screen} fond={filled} contour={ring} bord={border} {poor}")
+        r.shot_element(f"v10-mon-texte-{state.replace('é', 'e')}-{screen}", "#stage-transfo")
+    what = {
+        "choisi": "choisi : fond vert clair et contour bleu",
+        "libre": "non choisi : fond vert clair, sans contour",
+        "grisé": "grisé : ni vert ni contour, bord tireté",
+    }[state]
+    r.check(
+        not problems,
+        f"« Mon texte » {what}, contraste AA en clair, sombre, projection et à 390 px",
+        str(problems),
+    )
+
+
+def _v10_looks(r: Run) -> None:
+    """V10: one, two and three arrows on the speeds, 9 s on a key gesture at « Normal », the
+    message and the text it points to on the same light yellow."""
+    page = r.page
+    page.set_viewport_size({"width": 1600, "height": 900})
+    _film_open(r)
+    speeds = page.locator("#transfo-film-speeds button")
+    arrows = [
+        [b.locator("svg.ico[aria-hidden=true] use[href$='#i-play']").count(), b.inner_text()]
+        for b in speeds.all()
+    ]
+    named = [
+        page.get_by_role("button", name=name, exact=True).count()
+        for name in ("Lent", "Normal", "Rapide")
+    ]
+    r.check(
+        arrows == [[1, "Lent"], [2, "Normal"], [3, "Rapide"]] and named == [1, 1, 1],
+        "Lent, Normal, Rapide : une, deux et trois flèches, muettes pour le lecteur d'écran",
+        f"{arrows} {named}",
+    )
+
+    def play_key() -> None:
+        page.locator("#transfo-film-position").fill("49")
+        page.click("#transfo-film-play")
+
+    delays = []
+    for name in ("Lent", "Normal", "Rapide"):
+        page.get_by_role("button", name=name, exact=True).click()
+        play_key()
+        delays.append(page.evaluate("window.__film.delays.at(-1)"))
+        page.click("#transfo-film-play")
+    r.check(
+        delays == [19800, 9000, 3600],
+        "un geste de couche clé : 19,8 s, 9 s et 3,6 s selon la vitesse",
+        str(delays),
+    )
+
+    page.get_by_role("button", name="Normal", exact=True).click()
+    problems = []
+    for screen in _v10_screens(r):
+        play_key()
+        yellow = [
+            page.evaluate(_V10_FILLED_JS, [selector, "accent-soft"])
+            for selector in ("#transfo-slow", "#transfo-now")
+        ]
+        poor = _contrast_sweep(r, ["#transfo-slow", "#transfo-now", "#transfo-film-speeds"])
+        rows, over = page.evaluate(_V10_SPEEDS_JS)
+        shown = page.locator("#transfo-slow").is_visible()
+        if yellow != [True, True] or poor or rows != 1 or over > 0 or not shown:
+            problems.append(f"{screen} {yellow} lignes={rows} {over} {shown} {poor}")
+        r.shot_element(f"v10-ralenti-{screen}", "#stage-transfo")
+        page.click("#transfo-film-play")
+    r.check(
+        not problems,
+        "« Ralenti » et le texte désigné : même fond jaune clair ; les trois vitesses côte à côte ;"
+        " contraste AA en clair, sombre, projection et à 390 px",
+        str(problems),
+    )
+
+    wrapped = []
+    for lang in ("en", "de", "fr"):
+        page.set_viewport_size({"width": 1366, "height": 768})
+        r.goto_app()
+        _switch_language(r, lang)
+        _film_open(r)
+        page.set_viewport_size({"width": 390, "height": 844})
+        for projection in ("true", "false"):
+            page.evaluate(f"document.documentElement.classList.toggle('projection', {projection})")
+            rows, over = page.evaluate(_V10_SPEEDS_JS)
+            # The larger type of the projection may wrap (German), never leave the window.
+            if (rows != 1 and projection == "false") or over > 0:
+                wrapped.append(f"{lang} projection={projection} lignes={rows} dépasse={over}")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    r.check(
+        not wrapped,
+        "390 px : les trois vitesses côte à côte en fr, en et de ; en projection, rien ne dépasse",
+        str(wrapped),
+    )
+
+
 def _film_reduced_motion(r: Run) -> None:
     page = r.page
     page.emulate_media(reduced_motion="reduce")
@@ -22009,6 +22859,7 @@ def _film_my_text(r: Run) -> None:
         "témoin absent : « Essayer avec mon texte » grisé avec sa raison, le film mesuré reste",
         plain("#transfo-mine-status"),
     )
+    _v10_mine(r, "grisé")
 
     answer: dict[str, Any] = {"available": False, "reason_text": "Moteur changé (e2e).",
                               "token_limit": 64, "read": False}  # fmt: skip
@@ -22111,6 +22962,7 @@ def _film_my_text(r: Run) -> None:
             f"{bare} {arcs} {last}",
         )
         r.shot_element("s11-film-mon-texte", "#stage-transfo")
+        _v10_mine(r, "choisi")
 
         # « Répétition »: what the readings say, no span and no right answer.
         step(4)
@@ -22151,6 +23003,8 @@ def _film_my_text(r: Run) -> None:
             "un pays ou un autre pas ramène à la phrase mesurée ; la lecture est gardée",
             f"{country} {again} {third}",
         )
+        page.locator("#transfo-countries button", has_text="France").click()
+        _v10_mine(r, "libre")
 
         # The application reset: the reading is gone with the next check.
         answer["read"] = False
@@ -27652,6 +28506,40 @@ def _rag_lab_costs(r: Run) -> None:
         build.inner_text()[:200],
     )
     r.shot("60-atelier-rag-couts", full_page=True)
+    _measures_look(
+        r,
+        '#rag-cost-cards [data-phase="query"]',
+        "coûts du RAG",
+        {"duration", "cost", "energy", "carbon"},
+        shot="v2-rag",
+    )
+    size = page.viewport_size
+    split: dict[str, list[str]] = {}
+    for width, projection in ((390, False), (390, True), (900, False), (900, True)):
+        page.set_viewport_size({"width": width, "height": 900})
+        page.evaluate("p => document.documentElement.classList.toggle('projection', p)", projection)
+        page.wait_for_timeout(400)
+        # A name on two lines, or a value out of its card.
+        split[f"{width}{' projection' if projection else ''}"] = page.locator(
+            "#rag-cost-cards .rag-cost-row"
+        ).evaluate_all(
+            """rows => rows.filter(row => {
+                 const range = document.createRange();
+                 range.selectNodeContents(row.firstElementChild.lastChild);
+                 const name = range.getBoundingClientRect();
+                 const icon = row.querySelector('dt svg')?.getBoundingClientRect();
+                 return (icon && (icon.bottom <= name.top || icon.top >= name.bottom))
+                   || row.scrollWidth > row.clientWidth + 1;
+               }).map(row => row.textContent)"""
+        )
+    page.evaluate("() => document.documentElement.classList.remove('projection')")
+    page.set_viewport_size(size)
+    page.wait_for_timeout(300)
+    r.check(
+        not any(split.values()),
+        "V2, coûts du RAG : icône sur la ligne de son nom, valeur dans la carte (390, 900 px)",
+        str(split),
+    )
 
     def measure(operation: str) -> dict[str, Any]:
         seq = r.ev.mark()
@@ -28079,6 +28967,13 @@ def s_bar_footprint(r: Run) -> None:
             said,
         )
         r.shot("u5-depense-tableau")
+        _measures_look(
+            r,
+            "#bar-spend-footprint",
+            "bilan de la séance",
+            {"duration", "cost", "energy", "carbon", "water"},
+            close=False,
+        )
         page.evaluate("() => document.documentElement.setAttribute('data-theme', 'dark')")
         r.shot("u5-depense-tableau-sombre")
         page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
@@ -32064,6 +32959,10 @@ def s_agent_eval(r: Run) -> None:
             "durée, coût, électricité et carbone de chaque essai et du total, « non mesuré » sinon",
             cost,
         )
+        kinds = {"duration", "cost", "energy", "carbon"}  # no water row without a figure
+        if table.locator('tr[data-kind="water"]').count():
+            kinds.add("water")
+        _measures_look(r, ".ev-cost", "Évaluation", kinds, shot="v2-evaluation")
         fold = detail.locator("details[data-fold=reliability]")
         r.check(
             fold.get_attribute("open") is None
@@ -39172,6 +40071,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("mcp_lab", s_mcp_lab),  # story 6 (2026-09-30): captures 61 and 62
     ("mcp_lab_page", s_mcp_lab_page),  # restes du 2026-10-01: /mcp on its own side
     ("mcp_fenetres", s_mcp_fenetres),  # U12
+    ("mcp_protocole", s_mcp_protocole),  # V12
     ("mcp_sans_coupure", s_mcp_sans_coupure),  # F5 (P-03): /mcp without cut words
     ("compression", s_compression),
     ("harness_map", s_harness_map),

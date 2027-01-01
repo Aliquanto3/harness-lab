@@ -823,7 +823,7 @@ g4_state_of_art:
     title_text: 'A2A et MCP : agent vers agent, agent vers outil'
     summary_text: "Deux protocoles : MCP relie un agent à ses outils, A2A à d'autres agents."
     body_text: 'MCP relie un agent à ses outils et à ses données. A2A (Agent2Agent) relie un agent à d''autres agents, qui restent des boîtes noires les uns pour les autres. Les deux protocoles sont ouverts et se complètent, ils ne se remplacent pas. Dans sa version de juillet 2026, MCP n''a plus de phase d''initialisation en deux messages ni de session côté serveur.'
-    shows_text: 'L''atelier montre MCP, c''est-à-dire l''accès d''un agent à des outils ; il ne montre pas A2A. L''atelier MCP nomme la version du protocole qu''il utilise, et son encadré daté sépare ce qui a changé en juillet 2026 (dont le retrait de la poignée de main initialize et notifications/initialized) : voir cet encadré.'
+    shows_text: 'L''atelier montre MCP, c''est-à-dire l''accès d''un agent à des outils ; il ne montre pas A2A. L''atelier MCP nomme la version du protocole qu''il utilise, et son encadré daté sépare ce qui a changé en juillet 2026 (dont le retrait du handshake initialize et notifications/initialized) : voir cet encadré.'
     facts:
     - text: 'A2A est un protocole ouvert d''échange entre agents : ils collaborent sans partager leur mémoire, leurs outils ni leur logique interne.'
       url: https://a2a-protocol.org/latest/

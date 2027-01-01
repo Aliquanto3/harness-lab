@@ -100,7 +100,12 @@
 .ev-tag { display: table; margin-bottom: var(--spacing-1); font: var(--typography-label-font-weight) var(--typography-label-font-size) / 1.4 var(--typography-label-font-family); }
 .ev-fault { display: block; margin-top: var(--spacing-1); color: var(--color-state-error); font-weight: 700; font-size: var(--typography-body-sm-font-size); }
 :is(.ev-tag, .ev-fault) .ico:only-child { margin-right: var(--spacing-1); }
-.ev-cost { display: grid; gap: var(--spacing-2); overflow-x: auto; }
+.ev-cost { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--spacing-2); overflow-x: auto; container-type: inline-size; }
+/* V2: a narrow card, whatever the screen: the columns close up so that « Total » stays in view. */
+@container (width < 520px) {
+  .ev-cost .footprint-table { width: 100%; }
+  .ev-cost .footprint-table :is(td, thead th) { padding-inline-start: var(--spacing-1); }
+}
 .ev-fold summary { width: fit-content; min-height: var(--spacing-hit-target-min); align-content: center; cursor: pointer; }
 .ev-fold p { margin-bottom: var(--spacing-1); }
 .ev-journal { margin-top: var(--spacing-2); }

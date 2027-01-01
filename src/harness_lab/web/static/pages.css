@@ -431,7 +431,8 @@
   padding: var(--spacing-1);
   border-bottom: 1px solid var(--color-line);
   color: var(--color-ink);
-  font-weight: inherit;
+  font: inherit; /* V2: `.number` is Sora, which only exists in bold */
+  font-variant-numeric: tabular-nums;
   text-align: right;
   vertical-align: top;
 }
@@ -449,8 +450,53 @@
   color: var(--color-ink-soft);
 }
 
+/* V2: the table takes its content's width, so that two columns stay close (28 px between their
+   longest texts); narrow screens and the bar's panel keep the whole width. */
+@media (width > 600px) {
+  .footprint-table {
+    width: max-content;
+    max-width: 100%;
+  }
+
+  .footprint-table td,
+  .footprint-table thead th {
+    padding-inline-start: var(--spacing-5);
+  }
+
+  .bar-spend-footprint .footprint-table {
+    width: 100%;
+  }
+
+  .bar-spend-footprint .footprint-table :is(td, thead th) {
+    padding-inline-start: var(--spacing-1);
+  }
+}
+
 .footprint-line {
   display: block;
+}
+
+/* V2: a measure's pictogram, the same colour on every page (`measureIcon`, footprint-table.js).
+   `--measure-fill` is read by the bolt inside icons.svg. */
+.measure-icon.measure-duration {
+  color: var(--color-measure-duration);
+}
+
+.measure-icon.measure-cost {
+  color: var(--color-measure-cost);
+}
+
+.measure-icon.measure-energy {
+  --measure-fill: var(--color-measure-energy-fill);
+  color: var(--color-measure-energy);
+}
+
+.measure-icon.measure-carbon {
+  color: var(--color-measure-carbon);
+}
+
+.measure-icon.measure-water {
+  color: var(--color-measure-water);
 }
 
 /* A text is no element: `.ico:only-child` would take the gap for a pictogram alone. */

@@ -69,7 +69,7 @@ modules:
         - "It erases the short memory."
       answer: 1
       explanation_text: "Each tool description is text the model reads at every turn."
-    - question_text: "What does loading on demand (lazy loading) change?"
+    - question_text: "What does lazy loading (loading on demand) change?"
       options_text:
         - "The model gets bigger."
         - "The tools are removed."

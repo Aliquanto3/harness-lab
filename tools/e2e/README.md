@@ -617,7 +617,8 @@ Vérifications ajoutées aux scénarios existants :
 ## Atelier RAG (story 30)
 
 - `mcp_fenetres` (U12) : les deux boutons « ? » de « Se connecter » et leurs fenêtres (croix, Échap après un clic sur un texte, Tab gardé dedans, focus rendu), l'adresse `/mcp#mcp-purpose`, le choix de révision annoncé tant qu'il diffère de la connexion, « Reconnecter » mis en avant, le contrat de `dialog.js` (ouvreur redessiné ou disparu, deuxième fenêtre, bulle, erreur), la raison du choix bloqué pour un serveur public ; clair, sombre, projection et 390 px (captures `u12-*`).
-- `mcp_sans_coupure` (F5, P-03) : `/mcp` avec le glossaire connecté, en fr puis de, à 1280 × 720 et 1440 × 900, mode normal et projection : volets serveurs, tableau et schéma sans texte qui déborde, sans mot coupé en son milieu (un retour après un tiret ou un souligné n'en est pas un) et sans boîtes de texte qui se chevauchent ; transports « sur ce poste (stdio) » / « par Internet (HTTP) » et « chargement à la demande » en libellé principal. Finit en français, mode normal.
+- `mcp_protocole` (V12) : « Stateless (2026-07-28) » et « Handshake (avant) », le texte gris visible avant tout clic (clair, sombre, projection, 390 px), puis par de vrais clics l'ouverture propre à chaque choix dans « Les échanges » ; en et de, aussi à 1366 × 768 sans défilement, en projection sombre et à 390 px (captures `v12-*`).
+- `mcp_sans_coupure` (F5, P-03) : `/mcp` avec le glossaire connecté, en fr puis de, à 1280 × 720 et 1440 × 900, mode normal et projection : volets serveurs, tableau et schéma sans texte qui déborde, sans mot coupé en son milieu (un retour après un tiret ou un souligné n'en est pas un) et sans boîtes de texte qui se chevauchent ; transports « sur ce poste (stdio) » / « par Internet (HTTP) » et « Lazy loading (chargement à la demande) » en libellé. Finit en français, mode normal.
 - `detail_drawer` (S16) : `detail-drawer.js` seul sur une page de test : flèches et Échap, flèches laissées au champ, résumé au survol et au clavier par-dessus la page, redessin qui garde élément, défilement, focus et saisie.
 - `brick_colours` (T2) : contour des 12 briques dans la couleur de la légende, fond teinté si allumée (clair et sombre), survol sans déplacement ; bandeau du tiroir : couleur, nom, interrupteur jumeau de celui du panneau (clavier, clic, réponse en cours), sans bouton « Activer » dans le corps, focus gardé ; brique indisponible bloquée avec la même raison ; trois langues, 390 px, projection.
 - `brick_editors` (T3) : prompt système et mémoire globale modifiés dans le tiroir : enregistrement employé au tour suivant, brouillon gardé (autre brique, fermeture, rechargement) et signalé, erreur et refus, texte par défaut et « Annuler » ; pendant une réponse, saisie, sélection, défilements et composition (CDP) gardés ; « Tout effacer » et sa confirmation en vue sur un écran bas ; « Réinitialiser » efface les brouillons, stockage de l'onglet compris ; trois langues, clair, sombre, 390 px, projection, clavier.
@@ -1054,6 +1055,10 @@ d'autres (story 21) :
   U8 (`_film_slowed`) : « Ralenti : lisez ce qui se passe ici » sur les couches clés seulement, son
   texte encadré, dit une fois par couche au lecteur d'écran, effacé en pause ; il ne couvre rien et sa
   flèche va au texte (à droite, ou en bas sous 900 px), de 390 à 1600 px ; captures `u8-*.jpg`.
+  V10 (`_v10_looks`) : « Mon texte » sur fond vert clair, choisi (contour bleu) ou non ; message et
+  texte désigné sur le même fond jaune clair ; une, deux et trois flèches muettes ; 9 s par geste
+  clé en « Normal » ; « Mon texte » grisé sans vert ; les trois vitesses côte à côte à 390 px ; clair,
+  sombre, projection et 390 px ; captures `v10-*.jpg`.
   S11 : « Essayer avec mon texte », témoin absent pour de vrai puis routes simulées (document à
   3 couches, dont une sans trait) : raison du bouton grisé, lecture, retour au pays, texte modifié ou
   trop long, les deux pas en fr, en et de, 1366 et 390 px, projection comprise.

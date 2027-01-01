@@ -24,7 +24,7 @@ const ARC_WIDTH = 22; // the stroke of an arc that would take everything
 const SPEEDS = { slow: 2.2, normal: 1, fast: 0.4 }; // the film's, as a factor of its delays
 // How long a position stays shown. A key gesture brings a sentence of its own: time to read it at
 // « Normal », and the whole text at « Lent »; the others follow the bars, « Pause » lets them be read.
-const HOLD_MS = { start: 1200, gesture: 480, key: 5000 };
+const HOLD_MS = { start: 1200, gesture: 480, key: 9000 };
 
 let measures = null; // the recorded document, once read
 // S11: the learner's text. `reading`: the last one read, or null; `wanted`: shown rather than a
@@ -710,13 +710,16 @@ function drawFilm() {
   next.id = "transfo-film-next";
   const speeds = choices(say("film.speed_text"));
   speeds.id = "transfo-film-speeds";
+  // One, two and three arrows, slow to fast: for the eye only, the name stays the word.
   speeds.append(
-    ...Object.keys(SPEEDS).map((key) =>
-      button(say(`film.${key}_text`), key, key === view.speed, () => {
+    ...Object.keys(SPEEDS).map((key, i) => {
+      const node = button(say(`film.${key}_text`), key, key === view.speed, () => {
         view.speed = key;
         press(speeds, key);
-      })
-    )
+      });
+      node.prepend(...Array.from({ length: i + 1 }, () => icon("play")));
+      return node;
+    })
   );
 
   // U8: the message over the drawing while the film is slowed; its place is kept all along the

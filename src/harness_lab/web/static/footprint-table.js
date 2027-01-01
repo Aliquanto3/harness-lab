@@ -38,6 +38,10 @@
 // A sum of several calls has the same fields, summed field by field; never add a cloud measure
 // to a local one without `footprintNotes`, which says that their scopes differ.
 //
+// measureIcon(kind) → the pictogram of a measure in its colour (V2): `kind` among duration, cost,
+// energy, carbon and water. The only way to colour one (`--color-measure-*`, pages.css); always
+// next to the measure's written name.
+//
 // footprintNotes(measures) → the sentences to write under the table: what the carbon and the
 // water cover, and the mix of the two scopes.
 
@@ -45,6 +49,8 @@ import { numberFormat, rangeText, t } from "./i18n.js";
 import { icon } from "./icons.js";
 
 const ICONS = { duration: "clock", cost: "coin", energy: "bolt", carbon: "leaf", water: "drop" };
+
+export const measureIcon = (kind) => icon(ICONS[kind], `measure-icon measure-${kind}`);
 
 const notMeasured = () => t("common.footprint.not_measured");
 
@@ -97,8 +103,8 @@ export function footprintTable({ columns, rows, label }) {
     line.dataset.kind = row.kind;
     const name = document.createElement("th");
     name.scope = "row";
-    const symbol = row.icon ?? ICONS[row.kind];
-    if (symbol) name.append(icon(symbol));
+    if (row.icon) name.append(icon(row.icon));
+    else if (row.kind in ICONS) name.append(measureIcon(row.kind));
     name.append(row.label ?? t(`common.footprint.${row.kind}`));
     line.append(name);
     columns.forEach((_, at) => {
@@ -163,7 +169,7 @@ export function footprintLines(measure) {
       const line = document.createElement("span");
       line.className = "footprint-line";
       line.dataset.kind = kind;
-      line.append(icon(ICONS[kind]), t("common.footprint.line", { name: t(`common.footprint.${kind}`), value: cellText(kind, values[0]) }));
+      line.append(measureIcon(kind), t("common.footprint.line", { name: t(`common.footprint.${kind}`), value: cellText(kind, values[0]) }));
       return line;
     });
 }
