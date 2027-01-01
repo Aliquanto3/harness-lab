@@ -48,7 +48,9 @@
 # (élément désigné), `done_when` (condition de cochage) et `action` (« Faire cette étape »),
 # vocabulaire fermé de `session/guide.py`, jamais traduit ; une étape sans `action` a
 # quand même un bouton si elle se lit (`done_when: manual`) ; sinon elle déclare
-# `learner_decides: true` (décision laissée à l'apprenant, sans bouton) ; `guide_system_prompt_text` : le
+# `learner_decides: true` (décision laissée à l'apprenant, sans bouton) ; `needs` (V7) : la brique
+# ou le composant (`rag`, `mcp.datagouv`) dont l'absence est dite dans la ligne ; `optional: true`
+# (V7) : étapes finales seulement, « facultatif » dans la phrase ; `guide_system_prompt_text` : le
 # prompt système qu'enregistre l'action `set_system_prompt` ;
 # `todo_text` : la ligne « À faire » fixe de A1.
 # `stage_pane` (module) : le second volet en scène en mode projection (C3), à côté de la Vue
