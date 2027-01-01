@@ -935,8 +935,10 @@ main:
       other: "{count} tools described to the model in the context: {tokens} tokens."
     time: "Time: {time}"
     call:
-      rate: "Rate: {tps} tokens/s"
-      ended: "Input: {input} tokens · Output: {output} tokens · Time: {time}{rate}"
+      read_label: "Read"
+      written_label: "Written"
+      tokens: "{tokens} tokens"
+      written_rate: "{tokens} tokens, {rate} per second"
       running: "Input: {input} tokens · Output: … · Time:"
       running_suffix: "(running)"
       input: "Input: {input} tokens"
@@ -1182,11 +1184,6 @@ main:
       result: "Result (the only thing that comes back to the main context)"
       error_instead: "Error reinjected in place of the result"
       show_context: "See the sub-agent's context"
-      cost_line: "Sub-agent: {detail}"
-      cost_tokens: "{tokens} tokens"
-      cost_input: "Input"
-      cost_output: "Output"
-      cost_footprint: "Footprint"
   outbound:
     label: "Outbound data"
     request: "Request"
@@ -1235,7 +1232,6 @@ main:
     free_text: "Estimated cost: $0, free offer (no declared price)."
     unknown_text: "Cost not counted: unknown price (a model of the provider's list, outside the total and the spending cap)."
   footprint:
-    call_label: "Estimated footprint: "
     unavailable: "Estimated footprint: not measured"
     turn_energy: "estimated electricity {value}"
     turn_carbon: "estimated carbon {value}"

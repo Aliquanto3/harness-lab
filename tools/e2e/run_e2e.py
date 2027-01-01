@@ -7449,6 +7449,14 @@ def s_subagent(r: Run) -> None:
     body = line.locator("xpath=following-sibling::div[contains(@class,'turn-step-body')]")
     expect(body).to_contain_text("Économie pour le contexte principal", timeout=5000)
     r.check(True, "l'étape dépliée donne tâche, tokens restés, réinjectés et économisés")
+    rows = body.locator(".call-figures tr[data-kind]")
+    kinds = [rows.nth(i).get_attribute("data-kind") for i in range(rows.count())]
+    bold = body.evaluate(_BOLD_TEXTS_JS)
+    r.check(
+        kinds[:6] == ["read", "written", "duration", "cost", "energy", "carbon"] and not bold,
+        "V5 : les chiffres du sous-agent dans le tableau commun, sans gras hors des titres",
+        f"{kinds} · {bold}",
+    )
 
     # Contexte LLM (story 22): tabs « Agent principal » / « Sous-agent subN », the main one
     # selected after the turn; each shows its context with its total.
@@ -16966,14 +16974,14 @@ def _gemini_costs(r: Run, calls: list[dict]) -> None:
         str([(c.get("cost_in_usd"), c.get("cost_out_usd"), c.get("cost_source")) for c in calls]),
     )
     _unfold_step(r, "Appelle le modèle")
-    counters = (
-        _step(r, "Appelle le modèle").locator(".turn-step-body .token-counter").all_inner_texts()
-    )
-    cost = next((t for t in counters if t.startswith("Coût estimé : ")), "")
+    amount, cost = _call_cost(_step(r, "Appelle le modèle"))
     r.check(
-        cost.startswith("Coût estimé : entrée ") and " $ · sortie " in cost and "≈" not in cost,
-        "FinOps : « Coût estimé : entrée … $ · sortie … $ » dans le corps de l'appel",
-        cost or str(counters),
+        amount.endswith(" $")
+        and cost.startswith("Coût estimé : entrée ")
+        and " $ · sortie " in cost
+        and "≈" not in amount + cost,
+        "FinOps : le coût dans le tableau de l'appel, « entrée … $ · sortie … $ » en infobulle",
+        f"{amount} · {cost}",
     )
     head = page.locator("#orch-scroll .turn-group .turn-group-figures").last.inner_text()
     r.check(
@@ -17054,8 +17062,24 @@ def _gemini_costs(r: Run, calls: list[dict]) -> None:
     r.goto_app()
 
 
+def _call_cost(step) -> tuple[str, str]:
+    """V5: the cost cell of a call's table, and its row's tooltip (input and output parts)."""
+    row = step.locator('.turn-step-body .call-figures tr[data-kind="cost"]')
+    expect(row).to_have_count(1, timeout=5000)
+    return row.locator("td").inner_text(), row.get_attribute("title") or ""
+
+
+# The texts of a step's body heavier than 400, its titles (`.label`) and buttons apart.
+_BOLD_TEXTS_JS = """body => [...body.querySelectorAll('*')]
+  .filter(e => !e.closest('.label, button, pre, .step-badge')
+    && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())
+    && e.getClientRects().length && +getComputedStyle(e).fontWeight > 400)
+  .map(e => e.textContent.trim().slice(0, 40))"""
+
+
 def _footprint_line(r: Run) -> tuple[str, str]:
-    """GreenOps: the « Empreinte estimée » line of the last call's body, and its tooltip.
+    """GreenOps: the footprint in the last call's body, and its tooltip: the call's table (V5),
+    or, without any measure, the « Empreinte estimée : non mesurée » line under it.
 
     E141 (restes différés, story 6): `Run.send` returns on the `turn_ended` the stream thread
     read, maybe before the page rendered it. The step « Appelle le modèle », still current
@@ -17064,18 +17088,22 @@ def _footprint_line(r: Run) -> tuple[str, str]:
     render folds it) until its footprint is rendered; no fixed delay."""
     _turn_rendered_ended(r, timeout=5)
     step = _step(r, "Appelle le modèle")
+    figures = step.locator(".turn-step-body .call-figures")
     line = step.locator(".turn-step-body .footprint")
 
     def rendered() -> bool:
         if not step.locator(".turn-step-body").count():
             step.locator(".turn-step-line").click()
-        return line.count() > 0
+        return figures.count() > 0
 
     ok, _ = r.poll(rendered, 5)  # the former `wait_for`'s bound, no longer
     if not ok:
         body = step.locator(".turn-step-body")
         return "", " | ".join(body.all_inner_texts())
-    return line.first.inner_text(), line.first.get_attribute("title") or ""
+    if line.count():
+        return line.first.inner_text(), line.first.get_attribute("title") or ""
+    carbon = figures.first.locator('tr[data-kind="carbon"]')
+    return figures.first.inner_text(), carbon.get_attribute("title") or ""
 
 
 def _session_footprint(r: Run, what: str) -> None:
@@ -17152,6 +17180,51 @@ def _session_footprint(r: Run, what: str) -> None:
     )
 
 
+def _head_figures_look(r: Run) -> None:
+    """V5: the turn head's duration and cost have their pictogram and are in the text font, each
+    head line on one line, inside the head, at 390 px and in projection."""
+    page = r.page
+    size = page.viewport_size
+    head = page.locator("#orch-scroll .turn-group .turn-group-head").last
+    seen = []
+    try:
+        for width, projection in ((size["width"], False), (390, False), (size["width"], True)):
+            page.set_viewport_size({"width": width, "height": size["height"]})
+            page.evaluate(
+                "p => document.documentElement.classList.toggle('projection', p)", projection
+            )
+            page.wait_for_timeout(400)
+            seen.append(
+                head.evaluate(
+                    """h => {
+                      const f = h.querySelector('.turn-group-figures'), s = getComputedStyle(f);
+                      return { icons: [...f.querySelectorAll('svg.measure-icon')]
+                          .map(i => i.getAttribute('class').match(/measure-(?!icon)(\\w+)/)[1]),
+                        font: `${s.fontFamily.split(',')[0]} ${s.fontWeight}`,
+                        lines: f.getClientRects().length,
+                        tall: f.getBoundingClientRect().height > 1.9 * parseFloat(s.lineHeight),
+                        past: Math.round(f.getBoundingClientRect().right
+                          - h.getBoundingClientRect().right) }; }"""
+                )
+            )
+    finally:
+        page.evaluate("() => document.documentElement.classList.remove('projection')")
+        page.set_viewport_size(size)
+        page.wait_for_timeout(300)
+    r.check(
+        all(
+            s["icons"] == ["duration", "cost"]
+            and s["font"] == '"Atkinson Hyperlegible" 400'
+            and not s["tall"]
+            for s in seen
+        )
+        and seen[0]["past"] <= 0,
+        "V5 : en-tête de tour, icônes de durée et de coût, police de texte, une ligne "
+        "(large, 390 px, projection)",
+        str(seen),
+    )
+
+
 def _gemini_footprint(r: Run, calls: list[dict]) -> None:
     """GreenOps: EcoLogits' range on each call of the fake Gemini (the preset's `impacts`), its
     line in the call's body, its warnings in French in the tooltip."""
@@ -17165,22 +17238,37 @@ def _gemini_footprint(r: Run, calls: list[dict]) -> None:
     )
     text, title = _footprint_line(r)
     r.check(
-        text.startswith("Empreinte estimée :")
+        text.startswith("Lu")
         and any(mark in text for mark in ("–", "≤", "<"))  # a range, or under 0,001
-        and re.search(r"Électricité : [^:]*\d Wh", text)
-        and re.search(r"Carbone : [^:]*\d g CO₂e", text)
-        and re.search(r"Eau : [^:]*\d m?L", text)
+        and re.search(r"Écrit\s[^\n]*\d tokens, \d+ par seconde", text)
+        and re.search(r"Durée\s[^\n]*\d s", text)
+        and re.search(r"Coût\s[^\n]*\d \$", text)
+        and re.search(r"Électricité\s[^\n]*\d Wh", text)
+        and re.search(r"Carbone\s[^\n]*\d g CO₂e", text)
+        and re.search(r"Eau\s[^\n]*\d m?L", text)
         and "architecture non publiée" in title,
-        "GreenOps : électricité, carbone et eau sur leurs lignes dans le corps de l'appel, "
+        "GreenOps : lu, écrit, durée, coût, électricité, carbone et eau dans le tableau de l'appel, "
         "avertissements d'EcoLogits en français dans l'infobulle",
         f"{text} · {title[:160]}",
     )
     _measures_look(
         r,
-        "#orch-scroll .token-counter.footprint:visible",
-        "lignes d'un appel",
-        {"energy", "carbon", "water"},
+        "#orch-scroll .turn-step-body .call-figures:visible",
+        "tableau d'un appel",
+        {"duration", "cost", "energy", "carbon", "water"},
     )
+    body = _step(r, "Appelle le modèle").locator(".turn-step-body")
+    bold = body.evaluate(_BOLD_TEXTS_JS)
+    r.check(not bold, "V5 : dans « Appelle le modèle », seuls les titres sont en gras", str(bold))
+    _unfold_step(r, "Répond")
+    answer = _step(r, "Répond").locator(".turn-step-body")
+    bold = answer.evaluate(_BOLD_TEXTS_JS)
+    r.check(
+        answer.locator(".call-figures tr[data-kind]").count() == 7 and not bold,
+        "V5 : « Répond » a le même tableau, sans gras hors des titres",
+        f"{answer.inner_text()[:200]} · {bold}",
+    )
+    _head_figures_look(r)
     _session_footprint(r, "faux Gemini")
 
 
@@ -17224,13 +17312,13 @@ def _local_footprint(r: Run, calls: list[dict]) -> None:
             str([(c.get("impact_method"), c.get("energy_wh_min")) for c in calls]),
         )
         r.check(
-            text.startswith("Empreinte estimée :")
-            and "Électricité : " in text
-            and "Carbone : " in text
+            text.startswith("Lu")
+            and "Électricité" in text
+            and "Carbone" in text
             and text.endswith(" g CO₂e")
             and "poste entier" in title
             and "estimation (TDP × charge, sans droits administrateur)" in title,
-            "GreenOps : « Empreinte estimée » dans le corps de l'appel local, « poste entier » et "
+            "GreenOps : électricité et carbone dans le tableau de l'appel local, « poste entier » et "
             "« estimation (TDP × charge…) » dans l'infobulle",
             f"{text} · {title[:160]}",
         )
@@ -17361,16 +17449,13 @@ def s_priced_estimate(r: Run) -> None:
         )
         _turn_rendered_ended(r, ended["turn_id"])
         _unfold_step(r, "Appelle le modèle")
-        counters = (
-            _step(r, "Appelle le modèle")
-            .locator(".turn-step-body .token-counter")
-            .all_inner_texts()
-        )
-        cost = next((t for t in counters if t.startswith("Coût estimé : ")), "")
+        amount, cost = _call_cost(_step(r, "Appelle le modèle"))
         r.check(
-            cost.startswith("Coût estimé : entrée ≈ ") and " $ · sortie ≈ " in cost,
-            "E135 : « ≈ » devant chaque montant sur la ligne de coût de l'appel",
-            cost or str(counters),
+            amount.startswith("≈ ")
+            and cost.startswith("Coût estimé : entrée ≈ ")
+            and " $ · sortie ≈ " in cost,
+            "E135 : « ≈ » devant le coût de l'appel et devant chaque montant de son détail",
+            f"{amount} · {cost}",
         )
         head = _turn_group(r, ended["turn_id"]).locator(".turn-group-figures").inner_text()
         r.check(

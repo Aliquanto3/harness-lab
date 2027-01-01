@@ -935,8 +935,10 @@ main:
       other: "{count} Tools, dem Modell im Kontext beschrieben: {tokens} Tokens."
     time: "Zeit: {time}"
     call:
-      rate: "Durchsatz: {tps} Tokens/s"
-      ended: "Eingabe: {input} Tokens · Ausgabe: {output} Tokens · Zeit: {time}{rate}"
+      read_label: "Gelesen"
+      written_label: "Geschrieben"
+      tokens: "{tokens} Tokens"
+      written_rate: "{tokens} Tokens, {rate} pro Sekunde"
       running: "Eingabe: {input} Tokens · Ausgabe: … · Zeit:"
       running_suffix: "(läuft)"
       input: "Eingabe: {input} Tokens"
@@ -1182,11 +1184,6 @@ main:
       result: "Ergebnis (kommt als Einziges in den Hauptkontext zurück)"
       error_instead: "Statt des Ergebnisses eingespeister Fehler"
       show_context: "Kontext des Sub-Agenten anzeigen"
-      cost_line: "Sub-Agent: {detail}"
-      cost_tokens: "{tokens} Tokens"
-      cost_input: "Eingabe"
-      cost_output: "Ausgabe"
-      cost_footprint: "Fußabdruck"
   outbound:
     label: "Ausgehende Daten"
     request: "Anfrage"
@@ -1235,7 +1232,6 @@ main:
     free_text: "Geschätzte Kosten: 0 $, kostenloses Angebot (kein angegebener Preis)."
     unknown_text: "Kosten nicht gezählt: Preis unbekannt (Modell aus der Liste des Anbieters, außerhalb der Summe und der Ausgabengrenze der Sitzung)."
   footprint:
-    call_label: "Geschätzter Fußabdruck: "
     unavailable: "Geschätzter Fußabdruck: nicht gemessen"
     turn_energy: "geschätzter Strom {value}"
     turn_carbon: "geschätzter Kohlenstoff {value}"
