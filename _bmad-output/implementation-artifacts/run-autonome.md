@@ -143,3 +143,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 15:41 · V11 · CI · verte · 46576167
 - 2027-01-01 15:41 · V11 · fusion · PR #429 MERGED · 503d278b
 - 2027-01-01 15:43 · V13 · corrections après revue · 3 points corrigés, 1022 tests, 90 vérifications E2E, 0 échec ; second avis sur ces corrections avant fusion · 744be4dd
+- 2027-01-01 15:43 · V13 · décision · essai arrêté : ne plus écrire « Le modèle ne répond rien » avant « Tour arrêté avant la fin », confié à V9 · -
