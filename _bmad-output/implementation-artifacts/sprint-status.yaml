@@ -13,6 +13,6 @@ development_status:
   v9-etapes-autres-scenarios: backlog
   v10-llm-transformation: in-progress
   v11-llm-sortie-generation: backlog
-  v12-mcp-protocole: in-progress
+  v12-mcp-protocole: review
   v13-evaluation-reponses: review
   v14-recette-par-preuves-mixte: backlog

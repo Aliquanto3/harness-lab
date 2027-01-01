@@ -67,3 +67,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 13:52 · V2 · second-avis · 1 medium (seuil de contraste relâché sur fonds doux), 2 low (horloge non contrôlée ; 601 à 900 px) ; revue dès la fin de la CI · a052de31
 - 2027-01-01 13:54 · V13 · second-avis · 1 medium (essai arrêté : étapes montrées d'un côté seulement), 2 low ; revue dès la fin de la CI · b95e3b10
 - 2027-01-01 13:55 · V12 · dev · fini, 777 + 684 tests ciblés, 277 vérifications E2E · abb85547
+- 2027-01-01 13:55 · V12 · PR · #426 ouverte ; second avis lancé (Haiku) · abb85547
