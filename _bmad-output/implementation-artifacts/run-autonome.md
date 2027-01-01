@@ -192,3 +192,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 18:23 · V8 · dev · codée, E2E 218 + 226 + 174, 0 échec ; 1 échec security_page joué après d'autres (déjà vu sur main à V4), PR 435 · ca58b508
 - 2027-01-01 18:23 · V8 · écart · compaction : les trois prompts du scénario ne débordent pas avec le faux modèle, l'E2E allonge le troisième ; débordement réel à vérifier en revue · -
 - 2027-01-01 18:23 · V8 · recette · garde-fous en anglais : « Block » arrête aussi le prompt du document piégé (faux positif sur un lieu), ce qui contredit « no guardrail reacts » · -
+- 2027-01-01 18:28 · V8 · second avis · 2 high, 2 medium, 3 low ; revue lancée sans attendre la CI · ca58b508
