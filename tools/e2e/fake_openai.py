@@ -532,9 +532,20 @@ def plan_reply(body: dict[str, Any]) -> Reply:
     return reply
 
 
+_SUMMARY = {"cut": False}  # `POST /_e2e/summary_cut`
+# The opening words of `prompts/compression_summary.md`, in the three languages.
+_SUMMARY_PROMPTS = (
+    "Tu es le module de compression de HarnessLab",
+    "You are HarnessLab's compression module",
+    "Du bist das Komprimierungsmodul von HarnessLab",
+)
+
+
 def _script(body: dict[str, Any]) -> Reply:
     """The script, whatever the provider's shape."""
     messages = [m for m in body.get("messages") or [] if isinstance(m, dict)]
+    if _SUMMARY["cut"] and str(messages[0].get("content", "")).startswith(_SUMMARY_PROMPTS):
+        return Reply(text=_LONG_HARNESS, finish="length")
     offered = tool_names(body)
     user, after = turn_slice(messages)
     low = user.lower()
@@ -1012,6 +1023,11 @@ def create_app() -> Starlette:
         headers = {"content-length": str(size)}
         return StreamingResponse(chunks(), media_type="application/octet-stream", headers=headers)
 
+    async def summary_cut(request: Request) -> JSONResponse:
+        """V6: the compression's summary stops at the output limit, in any language."""
+        _SUMMARY["cut"] = bool(json.loads(await request.body()).get("cut"))
+        return JSONResponse(_SUMMARY)
+
     async def model_file(_: Request) -> Response:
         if not model["ready"]:
             return JSONResponse({"error": "fichier indisponible (e2e)"}, status_code=503)
@@ -1057,6 +1073,7 @@ def create_app() -> Starlette:
             Route("/_e2e/catalog_fail", catalog_fail, methods=["POST"]),
             Route("/v1/messages", messages, methods=["POST"]),
             Route("/_e2e/requests", requests_log),
+            Route("/_e2e/summary_cut", summary_cut, methods=["POST"]),
             Route("/_e2e/reset", reset, methods=["POST"]),
             Route("/_e2e/model.gguf", model_file),
             Route("/_e2e/model_ready", model_ready, methods=["POST"]),

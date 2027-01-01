@@ -1146,7 +1146,43 @@ body.stage-mode.focus-mode .right {
   display: flex;
   flex-wrap: wrap;
   gap: var(--spacing-1);
-  margin-bottom: var(--spacing-2);
+}
+
+/* V6: the sub-agent's tabs and the reading buttons stay at the top of Contexte LLM while it
+   scrolls, as a frozen row. The negative margins make up for the pane's own padding, so the
+   opaque band reaches its edges and nothing shows above it. */
+.ctx-sticky {
+  position: sticky;
+  top: calc(-1 * var(--spacing-pane-padding));
+  z-index: 3;
+  margin: calc(-1 * var(--spacing-pane-padding)) calc(-1 * var(--spacing-pane-padding)) var(--spacing-2);
+  padding: var(--spacing-pane-padding) var(--spacing-pane-padding) var(--spacing-1);
+  background: var(--color-surface-raised);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.ctx-sticky.is-tight {
+  margin-bottom: var(--spacing-1);
+  padding-top: var(--spacing-1);
+}
+
+.ctx-sticky.is-tight .ctx-view-switch {
+  margin-bottom: 0;
+}
+
+/* One row, scrolled sideways at need; the padding keeps the focus ring whole. */
+.ctx-sticky.is-tight .ctx-view-mode {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding: var(--spacing-1) var(--spacing-1) 0;
+}
+
+.ctx-sticky.is-tight .ctx-mode-button {
+  flex: none;
+}
+
+.ctx-sticky.is-static {
+  position: static;
 }
 
 .ctx-mode-button {
