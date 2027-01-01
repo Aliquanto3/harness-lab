@@ -170,3 +170,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 16:36 · V9 · décision · V8 et V9 développées en parallèle, empilées sur V7 (scénarios distincts) ; V9 porte le test « tout scénario a un parcours » et reprend V8 avant son dernier push · -
 - 2027-01-01 16:43 · V7 · second avis · 0 medium, 0 high, 6 low ; revue lancée sans attendre la CI · 76f625c7
 - 2027-01-01 16:49 · V4 · dev · codée, 792 tests et 311 vérifications E2E après fusion de main, 0 échec, PR 434 · 4dc44688
+- 2027-01-01 16:49 · V4 · décision · nouveau module nav-fit.js (mesure de la largeur, remplace une douzaine de seuils) ; « prix inconnu » écrit dans le bouton plutôt que « 0 $ » · -
