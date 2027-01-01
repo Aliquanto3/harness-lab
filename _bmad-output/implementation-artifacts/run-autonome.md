@@ -179,3 +179,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 16:56 · V7 · CI · rouge, 7 échecs dans test_content_language.py (registre de test sans l'outil search_documents), corrigé pendant la revue · 76f625c7
 - 2027-01-01 17:18 · V7 · revue passe 1 · 1 high (CI rouge), 2 medium, 1 low corrigés ; E2E 189 + 113, 0 échec ; second avis sur les corrections avant fusion · be11da11
 - 2027-01-01 17:18 · V7 · Proposé pour REVIEW.md · volet ouvert seul à 390 px : l'élément annoncé est visible dedans (mesurer sa position), pas seulement ouvert · -
+- 2027-01-01 17:18 · V7 · recette · native_tools à 390 px ; petit modèle réel qui n'appelle pas l'outil ; global_memory, vider puis Annuler ; rag en allemand, index construit ; 1366 × 650 : conversation de 102 px en fin de parcours · -
