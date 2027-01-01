@@ -185,3 +185,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 17:36 · V4 · recette · barre à 1280 px après un vrai message, en projection et en allemand ; bilan après un modèle gratuit ou au prix inconnu · -
 - 2027-01-01 17:36 · V4 · CI · verte · 4dc44688
 - 2027-01-01 17:36 · V4 · fusion · PR #434 MERGED · 2e1b1c7e
+- 2027-01-01 17:36 · V14 · décision · script de captures écrit dès maintenant sur main (29 lignes sur 30), rejoué sur la main finale ; seules ces dernières captures servent de preuves · -
