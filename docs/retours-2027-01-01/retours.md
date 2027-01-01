@@ -23,7 +23,7 @@ Les six messages de retours du 2026-12-29 au 2026-12-31 ont été comparés au c
 |---|---|---|---|---|---|
 | R01 | Général | S'assurer que tous les retours sont pris en compte | V14, ce registre | à faire | |
 | R02 | Dépense | Icônes en couleur dans le tableau | V2 | codé (PR 424) | à prendre |
-| R03 | Dépense | Audit, puis remise en forme du reste du bilan | V3 | audit fait | |
+| R03 | Dépense | Audit, puis remise en forme du reste du bilan | V3 | codé (PR 430) | à prendre |
 | R04 | Affichage | Le texte « Videz d'abord la conversation » sort de la boîte | V4 | à faire | |
 | R05 | Barre du haut | Audit de la mise en forme | V4 | audit fait | |
 | R06 | Barre du haut | Icône de « Modèles » : pertinente ? la bonne ? | V4 | à faire | |
