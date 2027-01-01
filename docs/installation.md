@@ -369,7 +369,7 @@ scénarios, les ateliers), voir le [guide d'utilisation](guide.md).
 - Si HarnessLab tourne déjà, la commande ouvre l'interface principale quand l'instance est prête,
   sinon la page Modèles.
 - La page Modèles reste accessible par « Gérer les modèles », dans le menu des modèles de la barre du bas, et par le lien
-  « 🛠️ Modèles » de la barre de navigation, en haut de chaque page.
+  « Modèles » de la barre de navigation, en haut de chaque page.
 
 ### Premier lancement long sur un poste qui a beaucoup de modèles
 

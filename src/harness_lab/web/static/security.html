@@ -28,19 +28,21 @@
     <a href="/llm" title="Atelier LLM : l'intérieur d'un modèle (tokens, vecteurs, génération token par token)" data-i18n-title="common.links.llm_title">LLM</a>
     <a href="/rag" title="Atelier RAG : chercher puis répondre (découpage, embedding, base vectorielle, recherche, reranking)" data-i18n-title="common.links.rag_title">RAG</a>
     <a href="/mcp" title="Atelier MCP : le protocole MCP à manipuler (handshake JSON-RPC, documentation des outils, appel)" data-i18n-title="common.links.mcp_title">MCP</a>
+    <span class="site-nav-sep" aria-hidden="true"></span>
     <a href="/security" title="Sécurité : matrice des risques, contrôles actifs, journal de sécurité complet et limites du harnais" data-i18n-title="common.links.security_title" aria-current="page">Sécurité</a>
     <a href="/evaluation" title="Évaluation : rejouer des cas de l'agent, lire les échecs, comparer avant et après un changement" data-i18n-title="common.links.evaluation_title">Évaluation</a>
-    <a href="/diagnostic" title="Modèles : les modèles installés, leurs capacités, le téléchargement et le diagnostic de la machine" data-i18n-title="common.b2_ui.diagnostic_title" data-icon="wrench">Modèles</a>
+    <span class="site-nav-sep" aria-hidden="true"></span>
+    <a href="/diagnostic" title="Modèles : les modèles installés, leurs capacités, le téléchargement et le diagnostic de la machine" data-i18n-title="common.b2_ui.diagnostic_title">Modèles</a>
     <!-- Story 9 (CAP-7, CAP-9): the barre commune's two buttons and their flyouts (bar.js),
          the same static HTML on the five pages. -->
     <div class="bar-group">
       <button type="button" id="bar-spend-toggle" class="bar-button" aria-haspopup="true" aria-expanded="false" aria-controls="bar-spend-panel" hidden>
-        <span class="bar-button-label" data-i18n="common.bar.spend.label">Dépense</span>
-        <span class="bar-spend-total"><span class="bar-spend-amount" id="bar-spend-amount"></span><span class="bar-spend-dot"> · </span><span id="bar-spend-carbon"></span><span id="bar-spend-partial" hidden></span></span>
-        <span class="bar-spend-saved" id="bar-spend-saved" hidden></span>
+        <span class="bar-button-label bar-spend-label" data-i18n="common.bar.spend.label">Dépense</span>
+        <span class="bar-spend-total"><span class="bar-spend-figure" data-measure="cost"><span id="bar-spend-amount"></span></span><span class="bar-spend-figure" data-measure="carbon"><span id="bar-spend-carbon"></span><span id="bar-spend-partial" hidden></span></span></span>
       </button>
       <button type="button" id="bar-log-toggle" class="bar-button" aria-haspopup="true" aria-expanded="false" aria-controls="bar-log-panel">
-        <span class="bar-button-label" data-i18n="common.bar.log.label">Activité</span>
+        <svg class="ico" aria-hidden="true" focusable="false"><use href="/static/icons.svg#i-scroll"/></svg>
+        <span class="bar-button-label bar-log-label" data-i18n="common.bar.log.label">Activité</span>
         <span class="bar-log-count" id="bar-log-count" hidden></span>
       </button>
       <div class="bar-flyout" id="bar-spend-panel" role="group" aria-label="Bilan de la séance" data-i18n-aria-label="common.bar.spend.panel_title" hidden>
@@ -79,9 +81,9 @@
         <button type="button" class="bar-flyout-link" id="bar-log-more" hidden data-i18n="common.bar.log.more">Voir plus</button>
       </div>
     </div>
-    <button type="button" id="glossary-toggle" class="bar-button glossary-toggle" aria-haspopup="dialog" aria-expanded="false" aria-label="Glossaire" data-i18n-aria-label="common.glossary.button" title="Glossaire du harnais" data-i18n-title="common.glossary.title"><span class="glossary-icon" aria-hidden="true">?</span><span class="glossary-word" data-i18n="common.glossary.button">Glossaire</span></button>
+    <button type="button" id="glossary-toggle" class="bar-button glossary-toggle" aria-haspopup="dialog" aria-expanded="false" aria-label="Glossaire" data-i18n-aria-label="common.glossary.button" title="Glossaire du harnais" data-i18n-title="common.glossary.title"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/icons.svg#i-book"/></svg><span class="glossary-word" data-i18n="common.glossary.button">Glossaire</span></button>
     <div class="display-menu" id="display-menu">
-      <button type="button" id="display-menu-toggle" class="display-menu-toggle" aria-haspopup="true" aria-expanded="false" aria-controls="display-menu-panel" title="Affichage" data-i18n-title="common.display.menu" aria-label="Affichage" data-i18n-aria-label="common.display.menu"><span class="display-menu-symbol" data-theme-symbol aria-hidden="true">◐</span> <span class="display-menu-word" data-i18n="common.display.menu">Affichage</span> <span class="language-picker-code" id="language-picker-code" aria-hidden="true">FR</span> ▾</button>
+      <button type="button" id="display-menu-toggle" class="display-menu-toggle" aria-haspopup="true" aria-expanded="false" aria-controls="display-menu-panel" title="Affichage" data-i18n-title="common.display.menu" aria-label="Affichage" data-i18n-aria-label="common.display.menu"><svg class="ico display-menu-symbol" data-theme-symbol aria-hidden="true" focusable="false"><use href="/static/icons.svg#i-contrast"/></svg><span class="display-menu-word" data-i18n="common.display.menu">Affichage</span><span class="language-picker-code" id="language-picker-code" aria-hidden="true">FR</span></button>
       <div id="display-menu-panel" class="display-menu-panel" role="group" aria-label="Affichage" data-i18n-aria-label="common.display.menu" hidden>
         <label class="display-menu-row"><span class="display-menu-label" data-i18n="common.display.theme">Thème</span>
           <span class="theme-picker-box" id="theme-picker-box">

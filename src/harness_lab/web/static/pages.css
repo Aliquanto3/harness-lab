@@ -50,6 +50,14 @@
   border-bottom-color: var(--color-primary);
 }
 
+/* V4: the workshops, the controls, the models: a decorative rule between two groups. */
+.site-nav-sep {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  background: var(--color-line-strong);
+}
+
 /* 2.0.0: the logotype's pictogram (charte générique), decorative, before the name. */
 .site-nav-logo {
   flex: none;
@@ -94,24 +102,11 @@
 }
 
 /* ---------- « Affichage ▾ » (languages 2/5), at the right of the bar ----------
-   Its face says the theme's symbol and the language's code; its panel lies on surface-raised,
+   Its face says the theme's pictogram and the language's code; its panel lies on surface-raised,
    each control with its name, whole in every language. */
 .display-menu {
   position: relative;
   margin-left: auto;
-}
-
-.display-menu-toggle {
-  min-height: var(--spacing-hit-target-min);
-  padding: 0 var(--spacing-3);
-  background: var(--color-surface);
-  color: var(--color-ink);
-  border: 1px solid var(--color-line-strong);
-  border-radius: var(--rounded-md);
-  font: var(--typography-label-font-weight) var(--typography-label-font-size) /
-    var(--typography-label-line-height) var(--typography-label-font-family);
-  white-space: nowrap;
-  cursor: pointer;
 }
 
 .display-menu-panel {
@@ -158,6 +153,20 @@
   border-radius: var(--rounded-md);
   white-space: normal;
   font-size: var(--typography-body-sm-font-size);
+}
+
+/* Why a list is blocked: on its own line, in the width of the rows, which it never widens. */
+.display-menu-panel .d1-reason {
+  display: block;
+  box-sizing: border-box;
+  width: 0;
+  min-width: 100%;
+  max-width: none;
+  margin: 0;
+  white-space: normal;
+  overflow-wrap: break-word;
+  font: var(--typography-body-font-weight) var(--typography-body-sm-font-size) /
+    var(--typography-body-sm-line-height) var(--typography-body-font-family);
 }
 
 .display-menu-alert[hidden] {
@@ -211,33 +220,66 @@
   box-shadow: inset 0 0 0 var(--spacing-stroke-min) var(--color-primary);
 }
 
-/* D2: at 1280 px the bar overflowed: 1312 px for 1262 in projection mode (labels × 1.2,
-   « Dépense » with its economy chip), 1257 px for 1230 in German, 1382 px for 1262 in German
-   projection mode. The bar tightens its gaps, its padding and its buttons' up to 1680 px (U15;
-   1400 px before): the seventh tab (U7) and the carbon (U5) together cut the button's total from
-   1401 to 1496 px. This rule sets the gap for every width below, the 1100 px one above only adds
-   to it. */
-@media (max-width: 1680px) {
-  .site-nav {
-    gap: var(--spacing-1);
-    padding: 0 var(--spacing-2);
-  }
-
-  .site-nav > a {
-    padding: 0 2px;
-  }
-
-  .site-nav .bar-button {
-    padding: 0 var(--spacing-2);
-  }
+/* V4: what the bar gives up when its texts do not fit, in this order, as many steps as needed
+   (`data-fit`, measured by nav-fit.js); the tabs and the amounts stay readable, the words of the
+   tools give way first to their pictograms (names and tooltips unchanged). */
+.site-nav[data-fit~="tight"] {
+  gap: var(--spacing-1);
+  padding-inline: var(--spacing-2);
 }
 
-/* Projection mode (labels × 1.2): the menu's face keeps its symbol and its code (its accessible
-   name and panel unchanged) only where its word does not fit beside « Dépense ». */
-@media (width < 1440px) {
-  :root.projection .display-menu-word {
-    display: none;
-  }
+.site-nav[data-fit~="tight"] > a {
+  padding: 0 2px;
+}
+
+.site-nav[data-fit~="tight"] > a.site-nav-brand {
+  margin-right: var(--spacing-1);
+}
+
+.site-nav[data-fit~="tight"] .bar-group {
+  gap: var(--spacing-1);
+}
+
+.site-nav[data-fit~="tight"] .bar-spend-total {
+  gap: 6px;
+}
+
+.site-nav[data-fit~="tight"] :is(.bar-button, .display-menu-toggle) {
+  gap: var(--spacing-1);
+  padding: 0 var(--spacing-2);
+}
+
+.site-nav[data-fit~="partial"] #bar-spend-partial,
+.site-nav[data-fit~="display"] .display-menu-word,
+.site-nav[data-fit~="glossary"] .glossary-word,
+.site-nav[data-fit~="log"] .bar-log-label,
+.site-nav[data-fit~="refusals"] .bar-log-word,
+.site-nav[data-fit~="spend"] .bar-spend-label {
+  display: none;
+}
+
+.site-nav[data-fit~="tabs"] > a:not(.site-nav-brand) {
+  font-size: var(--typography-label-font-size);
+}
+
+/* The carbon under the cost, in the button's own height. */
+.site-nav[data-fit~="stack"] .bar-spend-total {
+  display: grid;
+  gap: 0;
+  line-height: 1.15;
+}
+
+.site-nav[data-fit~="dense"] {
+  gap: 2px;
+  padding-inline: var(--spacing-1);
+}
+
+.site-nav[data-fit~="dense"] > a.site-nav-brand {
+  margin-right: 0;
+}
+
+.site-nav[data-fit~="dense"] :is(.bar-button, .display-menu-toggle) {
+  padding: 0 var(--spacing-1);
 }
 
 /* Lot C (C3): in projection mode under 1280 px (C2: 1200 px before; a 1280 or 1366 px window zoomed to 150 %, 840 to
@@ -250,15 +292,6 @@
   }
 }
 
-/* Under 1280 px (C2: 1200 px; U15: the seventh tab and the carbon), the bar tightens and the
-   menu's face keeps the theme's symbol and the language's code (its accessible name and its
-   panel unchanged): the links stay whole. */
-@media (width < 1280px) {
-  .display-menu-word {
-    display: none;
-  }
-}
-
 /* U7: seven tabs. Between 640 and 840 px, the bar takes two lines rather than cover its own
    buttons; from 840 px it holds on one line. */
 @media (width >= 640px) and (width < 840px) {
@@ -267,6 +300,26 @@
     row-gap: var(--spacing-1);
     height: auto;
     padding-block: var(--spacing-1);
+  }
+
+  :root:lang(de) .site-nav > a:not(.site-nav-brand) {
+    font-size: var(--typography-label-font-size);
+  }
+}
+
+/* The very last pixels: German at 840 px with the longest amounts. */
+.site-nav[data-fit~="rules"] > .site-nav-sep {
+  display: none;
+}
+
+.site-nav[data-fit~="rules"] .bar-spend-total {
+  font-size: var(--typography-label-font-size);
+}
+
+/* V4: on several lines, a rule between two groups could end a line: none. */
+@media (width < 840px) {
+  .site-nav-sep {
+    display: none;
   }
 }
 
@@ -281,7 +334,7 @@
     padding-block: var(--spacing-1);
   }
 
-  /* U5: the cost, the carbon and the chip on two lines at need. */
+  /* U5: the cost and the carbon on two lines at need. */
   .bar-group,
   #bar-spend-toggle {
     flex-wrap: wrap;
@@ -307,11 +360,20 @@
 }
 
 /* One auto margin only, or the free space would split and leave « Affichage ▾ » adrift. */
-.bar-group + .display-menu {
+.bar-group ~ .display-menu {
   margin-left: 0;
 }
 
-.bar-button {
+/* On several lines, « Affichage » may start one: at the right end, so its panel, which opens to
+   the left, stays in the window. */
+@media (width < 840px) {
+  .bar-group ~ .display-menu {
+    margin-left: auto;
+  }
+}
+
+.bar-button,
+.display-menu-toggle {
   display: inline-flex;
   align-items: center;
   gap: var(--spacing-2);
@@ -328,17 +390,29 @@
   cursor: pointer;
 }
 
-.bar-button[aria-expanded="true"] {
+/* V4: the bar's tools in the text face, soft: the tabs keep Sora, the amounts the dark ink. */
+.site-nav :is(.bar-button, .display-menu-toggle) {
+  font: var(--typography-body-font-weight) calc(var(--typography-label-font-size) * 13 / 12) /
+    var(--typography-label-line-height) var(--typography-body-font-family);
+}
+
+:is(.bar-button, .display-menu-toggle)[aria-expanded="true"] {
   color: var(--color-ink);
   box-shadow: inset 0 0 0 var(--spacing-stroke-min) var(--color-primary);
 }
 
-.bar-spend-saved {
-  padding: 0 var(--spacing-2);
-  background: var(--color-accent-soft);
+:is(.bar-button, .display-menu-toggle) > .ico {
+  margin: 0; /* the button's own gap */
+}
+
+/* The language of « Affichage », apart from its word. */
+.language-picker-code {
+  padding: 1px var(--spacing-1);
   color: var(--color-ink);
-  border-radius: var(--rounded-full);
-  font-weight: var(--typography-label-font-weight);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-sm);
+  font: var(--typography-label-font-weight) calc(var(--typography-label-font-size) * 11 / 12) /
+    var(--typography-label-line-height) var(--typography-label-font-family);
 }
 
 .bar-log-count {
@@ -414,9 +488,23 @@
   overflow-wrap: anywhere;
 }
 
-/* U5: « 0,02 $ · 0,3 g CO₂e », never cut: the economy's chip gives way before it. */
+/* U5, V4: the cost and the carbon, each after its measure's pictogram, never cut: dark ink and
+   bold, apart from the soft word « Dépense ». */
 .bar-spend-total {
-  flex: none;
+  display: inline-flex;
+  gap: var(--spacing-2);
+  color: var(--color-ink);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.bar-spend-figure {
+  display: inline-flex;
+  align-items: center;
+}
+
+#bar-spend-partial {
+  margin-inline-start: 0.3em;
 }
 
 /* U5: the « coût et empreinte » table (footprint-table.js), on every page, and one call's lines. */
@@ -534,9 +622,9 @@ span.turn-group-figures .ico,
   color: var(--color-ink-soft);
 }
 
-/* V3: the session's bilan reads like its table, in the text face; `.site-nav` is Sora, which only
-   exists in bold. Bold is for the titles, the columns' headings and the savings' result. */
-#bar-spend-panel {
+/* V3, V4: both panels read like the bilan's table, in the text face; `.site-nav` is Sora, which
+   only exists in bold. Bold is for the titles, the columns' headings and the savings' result. */
+.bar-flyout {
   font: var(--typography-body-font-weight) var(--typography-body-sm-font-size) /
     var(--typography-body-sm-line-height) var(--typography-body-font-family);
 }
@@ -652,8 +740,14 @@ span.turn-group-figures .ico,
   background: transparent;
   color: var(--color-ink);
   border: 0;
+  font: inherit;
   text-align: left;
   cursor: pointer;
+}
+
+/* V4: the decision is a word in a colour; bold stays the panel's title's. */
+.bar-log-row .status-chip {
+  font: inherit;
 }
 
 /* Story 16.7 (CAP-10): a single affordance for every disclosure row built of a
@@ -750,204 +844,6 @@ span.turn-group-figures .ico,
 .status-chip-off {
   background: var(--color-surface);
   color: var(--color-ink-soft);
-}
-
-/* « Glossaire » says « ? » under 1100 px, like the two buttons above (accessible name and tooltip
-   unchanged): the bar then fits a 1260 px window zoomed to 150 %. */
-.glossary-icon {
-  display: none;
-}
-
-@media (width < 1100px) {
-  .bar-button-label,
-  .glossary-word {
-    display: none;
-  }
-
-  .glossary-icon {
-    display: inline;
-  }
-}
-
-/* C2: on the seven pages, « Dépense » shown never pushes « Affichage ▾ » out of the bar. The words
-   of the tools go first (their symbols, names and tooltips stay), then the gaps; last, the
-   economy's chip is cut, whole in its tooltip, its button's name and the panel. U15: 1220 px. */
-@media (width < 1220px) {
-  .glossary-word {
-    display: none;
-  }
-
-  .glossary-icon {
-    display: inline;
-  }
-}
-
-/* U15: in projection mode the bar's texts grow back at 1280 px: the word fits
-   at 1360 px (in German, whose « Ausgaben » is hidden there, from 1280 px). */
-@media (width >= 1280px) and (width < 1360px) {
-  :root.projection:not(:lang(de)) .glossary-word {
-    display: none;
-  }
-
-  :root.projection:not(:lang(de)) .glossary-icon {
-    display: inline;
-  }
-}
-
-/* U5: up to 1760 px (1600 px before), or the cost and the carbon are cut just over 1600 px.
-   U15: up to 2000 px, for German with « 2 Ablehnungen » on a 1920 px projector. */
-@media (width > 1400px) and (max-width: 2000px) {
-  :root.projection .site-nav {
-    gap: var(--spacing-1);
-    padding: 0 var(--spacing-2);
-  }
-}
-
-@media (width >= 640px) {
-  .bar-group,
-  #bar-spend-toggle {
-    min-width: 0;
-  }
-
-  #bar-log-toggle {
-    flex: none;
-  }
-
-  .bar-spend-saved {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-}
-
-@media (width >= 640px) and (width < 1000px) {
-  .site-nav > a.site-nav-brand {
-    margin-right: 0;
-  }
-
-  .site-nav .bar-button,
-  .site-nav .display-menu-toggle {
-    gap: var(--spacing-1);
-    padding: 0 var(--spacing-1);
-  }
-
-  :root:lang(de) .site-nav > a:not(.site-nav-brand) {
-    font-size: var(--typography-label-font-size);
-  }
-}
-
-@media (width >= 640px) and (width < 880px) {
-  .site-nav {
-    gap: 2px;
-  }
-}
-
-/* U5: the cost and the carbon are never cut. What gives way first is « (partiel) », kept in the
-   button's name, its tooltip and the panel (the carbon's « * » stays); then, in German, the button's word. */
-@media (width < 1340px) {
-  #bar-spend-partial {
-    display: none;
-  }
-}
-
-@media (width < 1700px) {
-  :root.projection #bar-spend-partial {
-    display: none;
-  }
-}
-
-/* U15: « 2 refus » keeps its figure; its word (« Ablehnungen » alone takes 93 px) stays in the
-   button's name and tooltip. Under 840 px, the bar has two lines (U7): nothing to hide. */
-@media (width >= 840px) and (width < 1400px) {
-  .bar-log-word {
-    display: none;
-  }
-}
-
-@media (width >= 840px) and (width < 1840px) {
-  :root.projection .bar-log-word {
-    display: none;
-  }
-}
-
-@media (width < 1500px) {
-  :root:lang(de) #bar-spend-partial,
-  :root:lang(de) #bar-spend-toggle > .bar-button-label {
-    display: none;
-  }
-}
-
-/* U15: in projection mode, the tabs take the size of the bar's other labels (still above the
-   normal mode's) before any word goes; the chip, no longer readable there, goes at 1280 px. */
-@media (width >= 1280px) and (width < 1540px) {
-  :root.projection .site-nav > a:not(.site-nav-brand) {
-    font-size: var(--typography-label-font-size);
-  }
-}
-
-@media (width >= 1280px) and (width < 1320px) {
-  :root.projection .bar-spend-saved {
-    display: none;
-  }
-}
-
-/* U15: from 840 px, the bar on one line: no room for the chip, and the tabs at the labels' size
-   (German's already are). */
-@media (width >= 840px) and (width < 940px) {
-  .site-nav {
-    padding: 0 var(--spacing-1);
-  }
-
-  .bar-group {
-    gap: var(--spacing-1);
-  }
-
-  .site-nav > a:not(.site-nav-brand) {
-    font-size: var(--typography-label-font-size);
-  }
-
-  .bar-spend-saved {
-    display: none;
-  }
-}
-
-@media (width >= 1000px) and (width < 1020px) {
-  :root:lang(de) .site-nav > a:not(.site-nav-brand) {
-    font-size: var(--typography-label-font-size);
-  }
-}
-
-/* Under 1170 px (U15: 1100 px before), the carbon goes under the cost, in the button's own
-   height. */
-@media (width < 1170px) {
-  .bar-spend-total {
-    display: grid;
-    line-height: 1.15;
-    text-align: center;
-  }
-
-  .bar-spend-dot {
-    display: none;
-  }
-}
-
-/* No room for the chip there: the cost and the carbon alone (the bar is on two lines, U7). */
-@media (width >= 640px) and (width < 840px) {
-  .bar-spend-saved {
-    display: none;
-  }
-}
-
-/* « Activité » without its word (under 1100 px) was an empty pill: its pictogram stands for it. */
-.bar-button > .ico {
-  display: none;
-  margin: 0;
-}
-
-@media (width < 1100px) {
-  .bar-button > .ico {
-    display: block;
-  }
 }
 
 /* ---------- Story 3 of 2026-09-30: what the annex pages share ----------

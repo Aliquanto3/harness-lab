@@ -11,7 +11,7 @@
 (() => {
   const KEY = "harness_lab.theme";
   const CHOICES = ["system", "light", "dark"];
-  const SYMBOLS = { system: "◐", light: "☀", dark: "☾" };
+  const SYMBOLS = { system: "contrast", light: "sun", dark: "moon" }; // icons.svg
 
   const read = () => {
     try {
@@ -38,13 +38,13 @@
     }
   };
 
-  // Each picker shows the choice, and the compact face (index.html) its symbol.
+  // Each picker shows the choice, and the face of « Affichage » its pictogram.
   const show = (choice) => {
     for (const picker of document.querySelectorAll("select[data-theme-picker]")) {
       picker.value = choice;
     }
     for (const symbol of document.querySelectorAll("[data-theme-symbol]")) {
-      symbol.textContent = SYMBOLS[choice];
+      symbol.querySelector("use").setAttribute("href", `/static/icons.svg#i-${SYMBOLS[choice]}`);
     }
   };
 
