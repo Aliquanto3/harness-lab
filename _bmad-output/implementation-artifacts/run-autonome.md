@@ -104,3 +104,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 15:07 · run · décision · verrou E2E porté à 2 places, dans l'ordre d'arrivée : 7 parcours en attente, V1 bloquée 41 min, processeur à 37 % ; ports libres et dossiers temporaires distincts vérifiés dans stack.py ; retour à une place si des échecs de charge apparaissent · -
 - 2027-01-01 15:08 · V1 · dev · fini, 208 + 633 + 354 tests ciblés, E2E verts (scenario_suivant 58/0) · ecc23578
 - 2027-01-01 15:08 · V1 · PR · #431 ouverte ; second avis lancé (Haiku) · ecc23578
+- 2027-01-01 15:08 · V7 · décision · critère ajouté : une action refusée laisse toujours un bouton (trouvé par V1, modèle sans raisonnement) · -
