@@ -22,7 +22,7 @@ Les six messages de retours du 2026-12-29 au 2026-12-31 ont été comparés au c
 | N° | Où | Demande | Story | État | Preuve |
 |---|---|---|---|---|---|
 | R01 | Général | S'assurer que tous les retours sont pris en compte | V14, ce registre | à faire | |
-| R02 | Dépense | Icônes en couleur dans le tableau | V2 | à faire | |
+| R02 | Dépense | Icônes en couleur dans le tableau | V2 | codé (PR 424) | à prendre |
 | R03 | Dépense | Audit, puis remise en forme du reste du bilan | V3 | audit fait | |
 | R04 | Affichage | Le texte « Videz d'abord la conversation » sort de la boîte | V4 | à faire | |
 | R05 | Barre du haut | Audit de la mise en forme | V4 | audit fait | |
@@ -39,14 +39,14 @@ Les six messages de retours du 2026-12-29 au 2026-12-31 ont été comparés au c
 | R16 | LLM, Transformation | Ralentir encore un peu plus | V10 | à faire | |
 | R17 | LLM, Transformation | Une, deux et trois flèches sur Lent, Normal, Rapide | V10 | à faire | |
 | R18 | LLM, Sortie | Le token encadré ne se coupe plus en deux lignes | V11 | à faire | |
-| R19 | LLM, Sortie | Icônes en couleur | V2 | à faire | |
+| R19 | LLM, Sortie | Icônes en couleur | V2 | codé (PR 424) | à prendre |
 | R20 | LLM, Génération | Résultats A et B alignés | V11 | à faire | |
-| R21 | LLM, Génération | Icônes en couleur | V2 | à faire | |
-| R22 | LLM, Génération | Colonnes du tableau rapprochées | V2 | à faire | |
-| R23 | LLM, Lecture | Icônes en couleur, les mêmes qu'ailleurs | V2 | à faire | |
-| R24 | LLM, Lecture | Colonnes rapprochées | V2 | à faire | |
-| R25 | LLM, Raisonnement | Icônes en couleur et colonnes rapprochées | V2 | à faire | |
-| R26 | LLM, Format | Icônes en couleur et colonnes rapprochées | V2 | à faire | |
+| R21 | LLM, Génération | Icônes en couleur | V2 | codé (PR 424) | à prendre |
+| R22 | LLM, Génération | Colonnes du tableau rapprochées | V2 | codé (PR 424) | à prendre |
+| R23 | LLM, Lecture | Icônes en couleur, les mêmes qu'ailleurs | V2 | codé (PR 424) | à prendre |
+| R24 | LLM, Lecture | Colonnes rapprochées | V2 | codé (PR 424) | à prendre |
+| R25 | LLM, Raisonnement | Icônes en couleur et colonnes rapprochées | V2 | codé (PR 424) | à prendre |
+| R26 | LLM, Format | Icônes en couleur et colonnes rapprochées | V2 | codé (PR 424) | à prendre |
 | R27 | MCP | Petit texte gris : pourquoi choisir la version du protocole | V12 | codé (PR 426) | à prendre |
 | R28 | MCP | Termes anglais pour les deux versions | V12 | codé (PR 426) | à prendre |
 | R29 | Évaluation | Comprendre ce qu'on est censé y faire | V13 | à faire | |
