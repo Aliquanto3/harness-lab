@@ -33,3 +33,6 @@ Anaël : « les scénarios du module 1 disposent de ce système d'étapes. Aucun
 - Table de cas pour `evaluate` : chaque condition nouvelle, outil absent, outil appelé trop tôt, vidage attendu ou non, annulation, décochage.
 - Contenu : chaque scénario équipé, trois langues, 12 mots, bouton ou décision déclarée à chaque étape.
 - E2E, par clics seulement : les huit scénarios de bout en bout jusqu'à « Scénario suivant » ; un tour sans l'outil attendu ; l'extra absent ; 390 px et projection.
+
+## Ajout après V1 (obligatoire)
+Une action refusée ne laisse jamais l'apprenant sans bouton. Exemple trouvé par V1 : avec un modèle qui ne raisonne pas, « Dépliez le raisonnement » refuse, et seule la case cachée derrière « Étape 3 sur 3 » débloque la suite. C'est le défaut d'origine (R10) sous une autre forme. Après un refus, la ligne dit pourquoi et le bouton devient « Passer cette étape » (ou « Scénario suivant » à la dernière). E2E par clics, avec le faux modèle sans réflexion.
