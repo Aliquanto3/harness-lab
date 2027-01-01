@@ -208,3 +208,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 19:25 · V9 · à savoir · à la fusion de V8, revealInPane existe des deux côtés : garder une seule copie ; compaction a changé de prompts et de conditions · -
 - 2027-01-01 19:25 · V8 · recette · trio : la consigne dit « H1 ou H5 », la carte écrit les noms complets ; à 1366 px il faut défiler jusqu'à « Refuser » ; compaction à jouer avec un vrai modèle · -
 - 2027-01-01 19:30 · V11 · CI · verte · 3e82ffae
+- 2027-01-01 19:30 · V11 · fusion · PR #436 MERGED · 840f50a9
