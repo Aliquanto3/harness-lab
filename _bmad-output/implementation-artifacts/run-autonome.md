@@ -164,3 +164,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 16:26 · V1 · fusion · PR #431 MERGED · 1b0e18b8
 - 2027-01-01 16:34 · V5 · CI · verte · 3b76ab91
 - 2027-01-01 16:34 · V5 · fusion · PR #432 MERGED · fe54d624
+- 2027-01-01 16:36 · V7 · dev · codée, 904 tests, E2E 0 échec, PR 433 · 76f625c7
