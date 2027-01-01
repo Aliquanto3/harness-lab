@@ -22,34 +22,34 @@ Les six messages de retours du 2026-12-29 au 2026-12-31 ont été comparés au c
 | N° | Où | Demande | Story | État | Preuve |
 |---|---|---|---|---|---|
 | R01 | Général | S'assurer que tous les retours sont pris en compte | V14, ce registre | à faire | |
-| R02 | Dépense | Icônes en couleur dans le tableau | V2 | codé (PR 424) | à prendre |
-| R03 | Dépense | Audit, puis remise en forme du reste du bilan | V3 | codé (PR 430) | à prendre |
-| R04 | Affichage | Le texte « Videz d'abord la conversation » sort de la boîte | V4 | codé (PR 434) | à prendre |
-| R05 | Barre du haut | Audit de la mise en forme | V4 | codé (PR 434) | à prendre |
-| R06 | Barre du haut | Icône de « Modèles » : pertinente ? la bonne ? | V4 | codé (PR 434) | à prendre |
-| R07 | Barre du haut | Faut-il de la couleur ? | V4 | codé (PR 434) | à prendre |
-| R08 | Barre du haut | Montants de « Dépense » distincts du titre, ou hors du bloc | V4 | codé (PR 434) | à prendre |
-| R09 | Compression | Majuscules des titres « Surprise » et « Résumé » | V6 | codé (PR 428) | à prendre |
-| R10 | Vue humain | Bouton « Scénario suivant » visible en fin de scénario | V1 | codé (PR 431) | à prendre |
-| R11 | Vue humain | Étapes guidées dans tous les modules | V7, V8, V9 | codé (PR 437) | à prendre |
-| R12 | Contexte LLM | Boutons de lecture figés en haut au défilement | V6 | codé (PR 428) | à prendre |
-| R13 | Orchestration | « Répond » : mise en forme des chiffres, icônes en couleur, moins de gras | V5 | codé (PR 432) | à prendre |
-| R14 | LLM, Transformation | « Mon texte » sur fond vert clair | V10 | codé (PR 427) | à prendre |
-| R15 | LLM, Transformation | « Ralenti… » sur fond orange ou jaune clair | V10 | codé (PR 427) | à prendre |
-| R16 | LLM, Transformation | Ralentir encore un peu plus | V10 | codé (PR 427) | à prendre |
-| R17 | LLM, Transformation | Une, deux et trois flèches sur Lent, Normal, Rapide | V10 | codé (PR 427) | à prendre |
-| R18 | LLM, Sortie | Le token encadré ne se coupe plus en deux lignes | V11 | codé (PR 429) | à prendre |
-| R19 | LLM, Sortie | Icônes en couleur | V2 | codé (PR 424) | à prendre |
-| R20 | LLM, Génération | Résultats A et B alignés | V11 | codé (PR 429) | à prendre |
-| R21 | LLM, Génération | Icônes en couleur | V2 | codé (PR 424) | à prendre |
-| R22 | LLM, Génération | Colonnes du tableau rapprochées | V2 | codé (PR 424) | à prendre |
-| R23 | LLM, Lecture | Icônes en couleur, les mêmes qu'ailleurs | V2 | codé (PR 424) | à prendre |
-| R24 | LLM, Lecture | Colonnes rapprochées | V2 | codé (PR 424) | à prendre |
-| R25 | LLM, Raisonnement | Icônes en couleur et colonnes rapprochées | V2 | codé (PR 424) | à prendre |
-| R26 | LLM, Format | Icônes en couleur et colonnes rapprochées | V2 | codé (PR 424) | à prendre |
-| R27 | MCP | Petit texte gris : pourquoi choisir la version du protocole | V12 | codé (PR 426) | à prendre |
-| R28 | MCP | Termes anglais pour les deux versions | V12 | codé (PR 426) | à prendre |
-| R29 | Évaluation | Comprendre ce qu'on est censé y faire | V13 | codé (PR 425) | à prendre |
-| R30 | Évaluation | Lire le texte de chaque essai, mis en forme, pour comparer | V13 | codé (PR 425) | à prendre |
+| R02 | Dépense | Icônes en couleur dans le tableau | V2 | fait | R02, confirmée par le juge |
+| R03 | Dépense | Audit, puis remise en forme du reste du bilan | V3 | codé (PR 430) | confirmée par le juge ; capture à reprendre après V15 et V16 |
+| R04 | Affichage | Le texte « Videz d'abord la conversation » sort de la boîte | V4 | fait | R04, confirmée par le juge |
+| R05 | Barre du haut | Audit de la mise en forme | V4 | fait | R05-a, b, c, confirmée par le juge |
+| R06 | Barre du haut | Icône de « Modèles » : pertinente ? la bonne ? | V4 | fait | R06, confirmée par le juge |
+| R07 | Barre du haut | Faut-il de la couleur ? | V4 | fait | R07-a, b, confirmée par le juge |
+| R08 | Barre du haut | Montants de « Dépense » distincts du titre, ou hors du bloc | V4 | fait | R08, confirmée par le juge |
+| R09 | Compression | Majuscules des titres « Surprise » et « Résumé » | V6 | fait | R09, confirmée par le juge |
+| R10 | Vue humain | Bouton « Scénario suivant » visible en fin de scénario | V1 | fait | R10, confirmée par le juge |
+| R11 | Vue humain | Étapes guidées dans tous les modules | V7, V8, V9 | codé (PR 437) | confirmée par le juge ; capture à reprendre après V15 et V16 |
+| R12 | Contexte LLM | Boutons de lecture figés en haut au défilement | V6 | fait | R12-a, b, confirmée par le juge |
+| R13 | Orchestration | « Répond » : mise en forme des chiffres, icônes en couleur, moins de gras | V5 | rouverte par le juge, correction V15 | icônes « Lu » et « Écrit » noires |
+| R14 | LLM, Transformation | « Mon texte » sur fond vert clair | V10 | fait | R14, R14-b, confirmée par le juge |
+| R15 | LLM, Transformation | « Ralenti… » sur fond orange ou jaune clair | V10 | fait | R15, confirmée par le juge |
+| R16 | LLM, Transformation | Ralentir encore un peu plus | V10 | fait | R16, confirmée par le juge |
+| R17 | LLM, Transformation | Une, deux et trois flèches sur Lent, Normal, Rapide | V10 | fait | R17, confirmée par le juge |
+| R18 | LLM, Sortie | Le token encadré ne se coupe plus en deux lignes | V11 | rouverte par le juge, correction V15 | un token qui n'est plus le dernier se coupe encore |
+| R19 | LLM, Sortie | Icônes en couleur | V2 | codé (PR 424) | confirmée par le juge ; capture à reprendre après V15 et V16 |
+| R20 | LLM, Génération | Résultats A et B alignés | V11 | codé (PR 429) | confirmée par le juge ; capture à reprendre après V15 et V16 |
+| R21 | LLM, Génération | Icônes en couleur | V2 | codé (PR 424) | confirmée par le juge ; capture à reprendre après V15 et V16 |
+| R22 | LLM, Génération | Colonnes du tableau rapprochées | V2 | codé (PR 424) | confirmée par le juge ; capture à reprendre après V15 et V16 |
+| R23 | LLM, Lecture | Icônes en couleur, les mêmes qu'ailleurs | V2 | rouverte par le juge, correction V15 | icônes des deux débits noires |
+| R24 | LLM, Lecture | Colonnes rapprochées | V2 | codé (PR 424) | confirmée par le juge ; capture à reprendre après V15 et V16 |
+| R25 | LLM, Raisonnement | Icônes en couleur et colonnes rapprochées | V2 | rouverte par le juge, correction V15 | icônes des tokens de réflexion et de réponse noires |
+| R26 | LLM, Format | Icônes en couleur et colonnes rapprochées | V2 | codé (PR 424) | confirmée par le juge ; capture à reprendre après V15 et V16 |
+| R27 | MCP | Petit texte gris : pourquoi choisir la version du protocole | V12 | codé (PR 426) | confirmée par le juge ; capture à reprendre après V15 et V16 |
+| R28 | MCP | Termes anglais pour les deux versions | V12 | fait | R28-a, b, confirmée par le juge |
+| R29 | Évaluation | Comprendre ce qu'on est censé y faire | V13 | fait | R29, confirmée par le juge |
+| R30 | Évaluation | Lire le texte de chaque essai, mis en forme, pour comparer | V13 | codé (PR 425) | confirmée par le juge ; capture à reprendre après V15 et V16 |
 
 Trouvés en plus : le message d'échec de « Résumé » montre un nom interne (`KeyedError`), et sa limite de 256 tokens peut le faire échouer sur le texte d'exemple (V6).
