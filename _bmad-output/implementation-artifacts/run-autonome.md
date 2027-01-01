@@ -203,3 +203,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 19:22 · V9 · dev · code complet poussé (e855d4d3), PR non ouverte ; 37 scénarios sur 37 ont un parcours ; E2E 157/0 et 160/0 · e855d4d3
 - 2027-01-01 19:22 · V9 · reste · fusionner V8 corrigée puis main ; rejouer parcours_v9_evaluation en entier, parcours_guide, sans_outil, rag_mcp, evaluation_page, evaluation_reponses, harness_map, cache_bilan, c1_tous_scenarios ; spec ; PR ; supprimer hl-outils/tmp/V9 · -
 - 2027-01-01 19:22 · V8 · à corriger · sans l'extra guardrails, parcours_securite et parcours_etroit_58 expirent après guardrails_on étape 2, aussi sur ca58b508 seule : vérifier qu'il n'y a pas d'impasse pour l'apprenant · ca58b508
+- 2027-01-01 19:25 · V8 · revue passe 1 · 1 high (compaction) et 3 medium corrigés, poussés ; NE PAS FUSIONNER encore · e5b4c998
