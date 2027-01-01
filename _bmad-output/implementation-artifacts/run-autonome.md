@@ -227,3 +227,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 21:57 · RUN · parcours complet · main 28a79091 : 30 tranches, 143 scénarios, 1 tranche en échec (c1, guardrails_on à 1280 × 720), corrigé par V9 ; à rejouer après sa fusion avec les parcours et l'évaluation · 28a79091
 - 2027-01-01 22:07 · V9 · CI · verte · 79dd40c6
 - 2027-01-01 22:07 · V9 · fusion · PR #437 MERGED · c0706c08
+- 2027-01-01 22:07 · V14 · preuves · captures définitives lancées sur main c0706c08 (hl-w4) vers docs/retours-2027-01-01/preuves ; E2E touchés par V9 rejoués en parallèle (hl-w10) · c0706c08
