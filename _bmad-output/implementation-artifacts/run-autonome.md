@@ -175,3 +175,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 16:49 · V4 · recette · barre à 1280 et 1440 px ; « Affichage » après un message ; pictogrammes d'Activité et de Glossaire · -
 - 2027-01-01 16:53 · V4 · second avis · 2 medium, 3 low ; revue lancée sans attendre la CI · 4dc44688
 - 2027-01-01 16:55 · MAIN · suite complète · verte avec 9 stories réunies, Windows et Ubuntu · fe54d624
+- 2027-01-01 16:55 · MAIN · reporté · test_api_diagnostic_lo… (tests/test_web_app.py) a échoué une fois sur 1b0e18b8, Ubuntu : il suppose une requête rapide, l'exécuteur était lent ; vert sur le commit suivant · 1b0e18b8
