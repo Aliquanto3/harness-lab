@@ -160,3 +160,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 16:14 · V13 · fusion · PR #425 MERGED · 025d7944
 - 2027-01-01 16:23 · V3 · CI · verte · b98f251a
 - 2027-01-01 16:23 · V3 · fusion · PR #430 MERGED · e8be02b7
+- 2027-01-01 16:26 · V1 · CI · verte · c9cf76b3
