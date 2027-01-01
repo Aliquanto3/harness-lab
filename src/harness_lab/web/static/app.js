@@ -4250,6 +4250,14 @@ function guideRow(type) {
 
 const guideVisible = (node) => Boolean(node?.isConnected && node.getClientRects().length);
 
+// V8: at 390 px a pane reduced to its header keeps its content's boxes, clipped to nothing.
+function guideFolded(node) {
+  for (let box = node.parentElement; box && !box.matches(".pane"); box = box.parentElement) {
+    if (!box.clientHeight && getComputedStyle(box).overflowY !== "visible") return true;
+  }
+  return false;
+}
+
 // The element the current step names, else its opener when it is hidden (« ⋯ » closed, a pane
 // out of view: the « Volets » menu), else nothing; the step's text names the place anyway.
 function guideTargetElement(state) {
@@ -4285,9 +4293,7 @@ function guideTargetElement(state) {
   else if (name === "clear_cache") node = inMore("clear-cache");
   else if (name === "step") {
     const line = railNodes.get(guideRow(arg)?.row.key)?.line;
-    // V9: at 390 px the pane may be too short to hold the line at all: its title then.
-    const shows = guideVisible(line) && document.getElementById("orch-scroll").clientHeight >= line.offsetHeight;
-    node = shows ? line : paneTitle("orch");
+    node = guideVisible(line) ? line : paneTitle("orch");
   }
   else if (name === "orchestration") node = paneTitle("orch");
   else if (name === "context") node = paneTitle("ctx");
@@ -4301,6 +4307,9 @@ function guideTargetElement(state) {
   else if (name === "map") node = byId("harness-map-open");
   else if (name === "spend") node = byId("bar-spend-toggle");
   else if (name === "page") node = document.querySelector(`.site-nav a[href="${arg}"]`);
+  const pane = node?.closest("[data-pane]");
+  // V8: in a folded pane, its title: the element itself cannot be seen nor scrolled to.
+  if (pane && guideVisible(node) && guideFolded(node)) return pane.querySelector(".pane-title");
   if (!node || guideVisible(node)) return node ?? null;
   // V7: the prompts hidden on a short screen (app.css): the counter's list brings them back.
   if (name === "chip" && guideVisible(byId("guide-count"))) return byId("guide-count");
@@ -4309,7 +4318,8 @@ function guideTargetElement(state) {
 }
 
 function revealInPane(node) {
-  const pane = node.closest("[data-pane]");
+  // Never Orchestration: the step just opened stays under the eyes (V7).
+  const pane = node.closest('[data-pane]:not([data-pane="orch"])');
   for (let box = pane && node.parentElement; box && pane.contains(box); box = box.parentElement) {
     const [a, b] = [node.getBoundingClientRect(), box.getBoundingClientRect()];
     if (box.scrollHeight > box.clientHeight && (a.top < b.top || a.bottom > b.bottom)) box.scrollTop += a.top - b.top;

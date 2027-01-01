@@ -1070,6 +1070,12 @@ d'autres (story 21) :
   « Le modèle n'a pas appelé… », « Rejouer le prompt », « Passer cette étape », jusqu'au scénario
   suivant ; clavier, sombre, 1280 et 390 px.
 - `parcours_etroit` (V7) : les huit parcours à 390 px et en projection. Captures `v7-*.jpg`.
+- `parcours_securite`, `parcours_contexte` (V8) : les neuf scénarios des modules 5 à 8 par clics,
+  `Refuser` puis `Autoriser` sur la carte H5, « Compacter » puis « Fenêtre glissante » sur la carte de
+  débordement. Le troisième prompt de la compaction est tapé allongé : les réponses du faux modèle
+  sont trop courtes pour remplir la fenêtre. Garde-fous et compression : avec leur extra, sinon les
+  étapes concernées se passent.
+- `parcours_etroit_58` (V8) : les neuf parcours à 390 px et en projection. Captures `v8-*.jpg`.
 - `llm_transfo_film` (lot S, S10), après `llm_loop`, sans modèle : le pas « Le film » sur les mesures
   livrées. Le scénario tient la minuterie du film (`_FILM_TIMERS_JS`) : rien n'attend la durée
   réelle. Les 57 positions et leurs chiffres, le ralenti sur les seules couches clés, le mot ajouté,

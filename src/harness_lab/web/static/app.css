@@ -4418,6 +4418,9 @@ p.brick-pending {
   .pane-body-human:has(.guide-step:not(.sr-only) ~ .guide-do.is-next):has(.guide-count[aria-expanded="false"])
     .suggested-prompts:not(:focus-within),
   .pane-body-human:has(.guide-why:not([hidden])):has(.guide-count[aria-expanded="false"])
+    .suggested-prompts:not(:focus-within),
+  /* V8: the trio's band takes a row too, beside a button with its text. */
+  .pane-body-human:has(.trifecta-summary:not([hidden])):has(.guide-do:is(.is-read, .is-next)):has(.guide-count[aria-expanded="false"])
     .suggested-prompts:not(:focus-within) {
     display: none;
   }
