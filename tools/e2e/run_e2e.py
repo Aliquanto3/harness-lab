@@ -35661,6 +35661,29 @@ def _guide_target(page: Page) -> list[str]:
     )
 
 
+def _guide_frame(page: Page) -> dict:
+    """V9: how far the answer's dashed frame goes past the conversation, which cuts it, and
+    where the messages sit against its two edges."""
+    return page.evaluate(
+        """() => {
+          const chat = document.getElementById('chat');
+          const node = chat.querySelector('.bubble-model.guide-target');
+          node.classList.remove('guide-glow');
+          node.scrollIntoView({block: 'nearest'});
+          const s = getComputedStyle(node);
+          const out = Math.max(0, parseFloat(s.outlineOffset) + parseFloat(s.outlineWidth));
+          const [n, c] = [node.getBoundingClientRect(), chat.getBoundingClientRect()];
+          const user = chat.querySelector('.bubble-user').getBoundingClientRect();
+          const cut = Math.max(c.left - (n.left - out), n.right + out - c.right,
+            c.top - (n.top - out), n.bottom + out - c.bottom);
+          return {style: s.outlineStyle, width: s.outlineWidth,
+            inset: s.boxShadow.includes('inset'), cut: Math.max(0, Math.round(cut)),
+            left: Math.round(n.left - c.left), right: Math.round(c.right - user.right),
+            deep: -parseFloat(s.outlineOffset) <= parseFloat(s.paddingTop)};
+        }"""
+    )
+
+
 def _guide_do(r: Run, step_text: str, turn: bool = False) -> None:
     """« Faire cette étape »: the journal says it, a turn runs when the step sends."""
     seq = r.ev.mark()
@@ -35844,6 +35867,33 @@ def s_parcours_guide(r: Run) -> None:
         "étape 3 (lecture) : pas de « Faire », la dernière réponse est désignée",
         str(_guide_target(page)),
     )
+    # V9: the frame is whole, not cut by the conversation's edges, and no message moved.
+    whole = {
+        "style": "dashed",
+        "width": "3px",
+        "inset": True,
+        "cut": 0,
+        "left": 0,
+        "right": 0,
+        "deep": True,
+    }
+    for width, height in ((390, 844), (1600, 1000)):
+        page.set_viewport_size({"width": width, "height": height})
+        time.sleep(0.4)
+        # At 390 px the five panes side by side leave no room to any: « Vue humain » alone.
+        focus = page.locator('.pane[data-pane="human"] [data-action="focus"]')
+        if width == 390:
+            focus.click()
+        page.wait_for_selector("#chat .bubble-model.guide-target", timeout=5000)
+        frame = _guide_frame(page)
+        r.check(
+            frame == whole,
+            f"{width} px : le cadre en pointillés de la réponse est entier, messages à leur place",
+            str(frame),
+        )
+        r.shot(f"v9-cadre-reponse-{width}")
+        if width == 390:
+            focus.click()
     count.click()
     items = page.locator("#guide-steps li")
     r.check(

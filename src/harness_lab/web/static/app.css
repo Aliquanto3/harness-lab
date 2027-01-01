@@ -4480,6 +4480,30 @@ p.brick-pending {
   }
 }
 
+/* V9: the answer and H5's card touch the edges of the conversation, which scrolls and so cuts
+   what is drawn around them: their frame is drawn inside their own padding, no message moves. */
+.chat > :is(.bubble, .approval-card).guide-target {
+  outline-offset: -7px;
+  box-shadow: inset 0 0 0 2px var(--color-accent);
+}
+
+:root.projection .chat > :is(.bubble, .approval-card).guide-target {
+  outline-offset: -8px;
+}
+
+.chat > :is(.bubble, .approval-card).guide-target.guide-glow {
+  animation-name: guide-glow-inside;
+}
+
+@keyframes guide-glow-inside {
+  from {
+    box-shadow: inset 0 0 0 2px var(--color-accent);
+  }
+  to {
+    box-shadow: inset 0 0 0 9px transparent;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .guide-target.guide-glow {
     animation: none;
