@@ -232,11 +232,20 @@
   padding: 0 2px;
 }
 
-.site-nav[data-fit~="tight"] > .site-nav-sep {
-  margin: 0 2px;
+.site-nav[data-fit~="tight"] > a.site-nav-brand {
+  margin-right: var(--spacing-1);
+}
+
+.site-nav[data-fit~="tight"] .bar-group {
+  gap: var(--spacing-1);
+}
+
+.site-nav[data-fit~="tight"] .bar-spend-total {
+  gap: 6px;
 }
 
 .site-nav[data-fit~="tight"] :is(.bar-button, .display-menu-toggle) {
+  gap: var(--spacing-1);
   padding: 0 var(--spacing-2);
 }
 
@@ -269,16 +278,7 @@
   margin-right: 0;
 }
 
-.site-nav[data-fit~="dense"] > .site-nav-sep {
-  margin: 0;
-}
-
-.site-nav[data-fit~="dense"] .bar-group {
-  gap: var(--spacing-1);
-}
-
 .site-nav[data-fit~="dense"] :is(.bar-button, .display-menu-toggle) {
-  gap: var(--spacing-1);
   padding: 0 var(--spacing-1);
 }
 
@@ -305,6 +305,15 @@
   :root:lang(de) .site-nav > a:not(.site-nav-brand) {
     font-size: var(--typography-label-font-size);
   }
+}
+
+/* The very last pixels: German at 840 px with the longest amounts. */
+.site-nav[data-fit~="rules"] > .site-nav-sep {
+  display: none;
+}
+
+.site-nav[data-fit~="rules"] .bar-spend-total {
+  font-size: var(--typography-label-font-size);
 }
 
 /* V4: on several lines, a rule between two groups could end a line: none. */
@@ -351,7 +360,7 @@
 }
 
 /* One auto margin only, or the free space would split and leave « Affichage ▾ » adrift. */
-.bar-group + .display-menu {
+.bar-group ~ .display-menu {
   margin-left: 0;
 }
 

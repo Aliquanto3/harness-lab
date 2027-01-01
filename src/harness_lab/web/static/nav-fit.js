@@ -3,20 +3,25 @@
 // so it is measured, never guessed from the window's width. Loaded by site-nav.js, on the seven
 // pages.
 //
-// `data-fit` on the bar lists the steps taken, in order, only as many as needed; each one is a
-// rule of pages.css (`.site-nav[data-fit~="…"]`):
+// `data-fit` on the bar lists the steps taken, in order, only as many as needed (a word given up
+// comes back if a later step made room for it); each one is a rule of pages.css (`.site-nav[data-fit~="…"]`):
 //   tight     the gaps and the paddings;
 //   partial   « (partiel) », whose « * » stays;
+//   refusals  the word of « 2 refus », its figure stays beside « Activité »;
 //   display, glossary, log   the words of « Affichage », « Glossaire », « Activité »: their
 //             pictograms, their names and their tooltips stay;
-//   refusals  the word of « 2 refus », its figure stays;
 //   spend     the word « Dépense »: the cost and the carbon stay;
+//   stack     the carbon under the cost (in large projected letters, two lines are higher than the
+//             bar: the tabs first);
 //   tabs      the tabs, at the size of the bar's other labels;
-//   stack     the carbon under the cost;
-//   dense     the last pixels.
+//   dense     narrower gaps again;
+//   rules     the rules between the groups, the amounts at the labels' size: the last pixels.
 // Under 840 px the bar takes several lines (pages.css): always the same steps there.
 
-const STEPS = ["tight", "partial", "display", "glossary", "log", "refusals", "spend", "tabs", "stack", "dense"];
+const WORDS = ["tight", "partial", "refusals", "display", "glossary", "log", "spend"];
+const STEPS = [...WORDS, "stack", "tabs", "dense", "rules"];
+const STEPS_LARGE = [...WORDS, "tabs", "stack", "dense", "rules"];
+const LARGE = "(width >= 1280px)"; // the projection mode's own sizes start there (pages.css)
 const ONE_LINE_PX = 840;
 const TWO_LINES_PX = 640;
 const WRAPPED = ["tight", "partial", "display", "glossary", "log", "spend", "stack"];
@@ -38,10 +43,20 @@ function fitNav() {
     nav.dataset.fit = [...WRAPPED, ...(atLeast(TWO_LINES_PX) ? ["dense"] : [])].join(" ");
     return;
   }
-  for (let taken = 0; taken <= STEPS.length; taken += 1) {
-    nav.dataset.fit = STEPS.slice(0, taken).join(" ");
-    if (fits()) return;
+  const large = document.documentElement.classList.contains("projection") && matchMedia(LARGE).matches;
+  const steps = large ? STEPS_LARGE : STEPS;
+  const fitsWith = (taken) => {
+    nav.dataset.fit = taken.join(" ");
+    return fits();
+  };
+  let count = 0;
+  while (!fitsWith(steps.slice(0, count)) && count < steps.length) count += 1;
+  let taken = steps.slice(0, count);
+  for (const word of WORDS.slice(1).reverse()) {
+    const without = taken.filter((step) => step !== word);
+    if (without.length < taken.length && fitsWith(without)) taken = without;
   }
+  nav.dataset.fit = taken.join(" ");
 }
 
 if (nav) {
