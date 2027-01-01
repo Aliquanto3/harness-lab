@@ -83,3 +83,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 14:09 · V10 · second-avis · 2 medium (« Mon texte » grisé reste vert ; projection et 390 px non contrôlés), 2 low ; revue dès la fin de la CI · a904f3b3
 - 2027-01-01 14:09 · V11 · dev · lancé (Sonnet), sans cadrage, empilé sur la branche de V2, worktree hl-w9 · a052de31
 - 2027-01-01 14:16 · V12 · CI · verte avant revue · abb85547
+- 2027-01-01 14:16 · run · décision · 8e agent admis pour la revue de V12 (processeur 11 %, 13,6 Go libres, pool 2,72 Go ; travail de texte surtout) · -
