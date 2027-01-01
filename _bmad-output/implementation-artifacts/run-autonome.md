@@ -145,3 +145,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 15:43 · V13 · corrections après revue · 3 points corrigés, 1022 tests, 90 vérifications E2E, 0 échec ; second avis sur ces corrections avant fusion · 744be4dd
 - 2027-01-01 15:43 · V13 · décision · essai arrêté : ne plus écrire « Le modèle ne répond rien » avant « Tour arrêté avant la fin », confié à V9 · -
 - 2027-01-01 15:46 · V13 · second avis sur corrections · 0 medium, 0 high, 4 low non bloquants ; à fusionner dès CI verte · 744be4dd
+- 2027-01-01 15:57 · V6 · CI · verte · 337b5473
