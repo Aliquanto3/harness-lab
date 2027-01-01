@@ -963,8 +963,10 @@ main:
       other: "{count} outils décrits au modèle dans le contexte : {tokens} tokens."
     time: "Temps : {time}"
     call:
-      rate: "Débit : {tps} tokens/s"
-      ended: "Entrée : {input} tokens · Sortie : {output} tokens · Temps : {time}{rate}"
+      read_label: "Lu"
+      written_label: "Écrit"
+      tokens: "{tokens} tokens"
+      written_rate: "{tokens} tokens, {rate} par seconde"
       running: "Entrée : {input} tokens · Sortie : … · Temps :"
       running_suffix: "(en cours)"
       input: "Entrée : {input} tokens"
@@ -1210,11 +1212,6 @@ main:
       result: "Résultat (seul à revenir dans le contexte principal)"
       error_instead: "Erreur réinjectée à la place du résultat"
       show_context: "Voir le contexte du sous-agent"
-      cost_line: "Sous-agent : {detail}"
-      cost_tokens: "{tokens} tokens"
-      cost_input: "Entrée"
-      cost_output: "Sortie"
-      cost_footprint: "Empreinte"
   outbound:
     label: "Données sortantes"
     request: "Requête"
@@ -1259,11 +1256,12 @@ main:
   cost:
     call_label: "Coût estimé : "
     text: "{label}entrée {input} · sortie {output}"
+    input_part: "entrée {amount}"
+    output_part: "sortie {amount}"
     turn_label: "coût estimé "
     free_text: "Coût estimé : 0 $, offre gratuite (aucun prix déclaré)."
     unknown_text: "Coût non compté : prix inconnu (modèle de la liste du fournisseur, hors du total et du plafond de dépense)."
   footprint:
-    call_label: "Empreinte estimée : "
     unavailable: "Empreinte estimée : non mesurée"
     turn_energy: "électricité estimée {value}"
     turn_carbon: "carbone estimé {value}"
