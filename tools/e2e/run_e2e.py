@@ -17216,6 +17216,8 @@ def _head_figures_look(r: Run) -> None:
     try:
         for width in (size["width"], 1920, 390):
             if width == 390:
+                # Projection off first: in the room's stage the pane has no « Mode focus ».
+                page.evaluate("() => document.documentElement.classList.remove('projection')")
                 focus.click()  # the five panes side by side leave no room to any
             for projection in (False, True):
                 page.set_viewport_size({"width": width, "height": size["height"]})
