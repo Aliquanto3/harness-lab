@@ -156,3 +156,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 16:10 · V5 · revue passe 1 · 2 Important corrigés (détail entrée/sortie écrit à l'écran, horloge collée à la durée), 529 tests après fusion de main, 126 vérifications E2E avant · 3b76ab91
 - 2027-01-01 16:10 · V5 · à surveiller · E2E priced_estimate a échoué une fois sur « Z4 : le titre n'affiche pas (0) » (page Modèles), instable, cause non établie ; à regarder au parcours complet · -
 - 2027-01-01 16:10 · V5 · recette · les deux lignes « entrée / sortie » sous le coût ; en allemand à 1366 px le « $ » d'un très petit montant passe à la ligne ; résumé à droite du titre d'étape en gras · -
+- 2027-01-01 16:14 · V13 · CI · verte · 744be4dd
