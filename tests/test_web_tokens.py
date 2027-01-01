@@ -1087,7 +1087,7 @@ def test_the_film_of_the_transformation_stands_out_and_lets_read():
     same light yellow, 9 s on a gesture of a key layer."""
     css = (STATIC_DIR / "llm.css").read_text(encoding="utf-8").replace("\r\n", "\n")
     for selector, token in (
-        ("#transfo-mine {", "ok-soft"),
+        ('#transfo-mine:not([aria-disabled="true"]) {', "ok-soft"),
         (".llm-transfo-slow {\n  justify-self", "accent-soft"),
         (".llm-transfo-now.is-slowed {", "accent-soft"),
     ):

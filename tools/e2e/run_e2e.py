@@ -24,7 +24,7 @@ import threading
 import time
 import traceback
 import zipfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -21888,25 +21888,64 @@ _V10_FILLED_JS = """([selector, token]) => {
 }"""
 
 
-def _v10_mine(r: Run, chosen: bool) -> None:
-    """V10: « Mon texte » on the light green, chosen (with the blue ring) or not."""
+# V10: on how many lines the speeds are, and by how much they leave the window.
+_V10_SPEEDS_JS = """() => {
+  const boxes = [...document.querySelectorAll('#transfo-film-speeds button')]
+    .map(b => b.getBoundingClientRect());
+  return [new Set(boxes.map(b => Math.round(b.top))).size,
+    Math.round(Math.max(...boxes.map(b => b.right)) - innerWidth)];
+}"""
+
+
+def _v10_screens(r: Run) -> Iterator[str]:
+    """V10: light, dark, projection, then 390 px wide; the name of each, and 1600 px at the end."""
+    page = r.page
+    for name, theme, projection, width in (
+        ("light-1600", "light", False, 1600),
+        ("dark-1600", "dark", False, 1600),
+        ("light-projection", "light", True, 1600),
+        ("light-390", "light", False, 390),
+    ):
+        _pick_theme(page, theme)
+        if projection:
+            _toggle_projection(page)
+        page.set_viewport_size({"width": width, "height": 900})
+        yield name
+        page.set_viewport_size({"width": 1600, "height": 900})
+        if projection:
+            _toggle_projection(page)
+    _pick_theme(page, "system")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+
+
+def _v10_mine(r: Run, state: str) -> None:
+    """V10: « Mon texte », « choisi » (light green, blue ring), « libre » (light green) or « grisé »
+    (the look of any option that cannot act: page colour, dashed border, soft ink)."""
     page = r.page
     problems = []
-    for theme in ("light", "dark"):
-        _pick_theme(page, theme)
-        green = page.evaluate(_V10_FILLED_JS, ["#transfo-mine", "ok-soft"])
-        ring = page.locator("#transfo-mine").evaluate("e => getComputedStyle(e).boxShadow")
+    for screen in _v10_screens(r):
+        token = "surface" if state == "grisé" else "ok-soft"
+        filled = page.evaluate(_V10_FILLED_JS, ["#transfo-mine", token])
+        ring, border = page.locator("#transfo-mine").evaluate(
+            "e => { const s = getComputedStyle(e); return [s.boxShadow, s.borderTopStyle]; }"
+        )
         poor = _contrast_sweep(r, ["#transfo-mine"])
-        if not green or (ring != "none") != chosen or poor:
-            problems.append(f"{theme} vert={green} contour={ring} {poor}")
-        r.shot_element(f"v10-mon-texte-{'choisi' if chosen else 'libre'}-{theme}", "#stage-transfo")
-    _pick_theme(page, "system")
-    what = "choisi : fond vert clair et contour bleu"
-    if not chosen:
-        what = "non choisi : fond vert clair, sans contour"
+        if (
+            not filled
+            or (ring != "none") != (state == "choisi")
+            or (border == "dashed") != (state == "grisé")
+            or poor
+        ):
+            problems.append(f"{screen} fond={filled} contour={ring} bord={border} {poor}")
+        r.shot_element(f"v10-mon-texte-{state.replace('é', 'e')}-{screen}", "#stage-transfo")
+    what = {
+        "choisi": "choisi : fond vert clair et contour bleu",
+        "libre": "non choisi : fond vert clair, sans contour",
+        "grisé": "grisé : ni vert ni contour, bord tireté",
+    }[state]
     r.check(
         not problems,
-        f"« Mon texte » {what}, contraste AA en clair et sombre",
+        f"« Mon texte » {what}, contraste AA en clair, sombre, projection et à 390 px",
         str(problems),
     )
 
@@ -21950,49 +21989,45 @@ def _v10_looks(r: Run) -> None:
 
     page.get_by_role("button", name="Normal", exact=True).click()
     problems = []
-    for theme, projection, width in (
-        ("light", False, 1600),
-        ("dark", False, 1600),
-        ("light", True, 1600),
-        ("light", False, 390),
-    ):
-        page.set_viewport_size({"width": 1600, "height": 900})
-        _pick_theme(page, theme)
-        if projection:
-            _toggle_projection(page)
-        page.set_viewport_size({"width": width, "height": 900})
+    for screen in _v10_screens(r):
         play_key()
         yellow = [
             page.evaluate(_V10_FILLED_JS, [selector, "accent-soft"])
             for selector in ("#transfo-slow", "#transfo-now")
         ]
         poor = _contrast_sweep(r, ["#transfo-slow", "#transfo-now", "#transfo-film-speeds"])
-        over = page.evaluate(
-            "(() => { const s = document.getElementById('transfo-film-speeds');"
-            " return Math.round(s.getBoundingClientRect().right - innerWidth); })()"
-        )
-        if (
-            yellow != [True, True]
-            or poor
-            or over > 0
-            or not page.locator("#transfo-slow").is_visible()
-        ):
-            problems.append(f"{theme} {projection} {width} {yellow} {over} {poor}")
-        suffix = f"{theme}-{'projection' if projection else width}"
-        r.shot_element(f"v10-ralenti-{suffix}", "#stage-transfo")
+        rows, over = page.evaluate(_V10_SPEEDS_JS)
+        shown = page.locator("#transfo-slow").is_visible()
+        if yellow != [True, True] or poor or rows != 1 or over > 0 or not shown:
+            problems.append(f"{screen} {yellow} lignes={rows} {over} {shown} {poor}")
+        r.shot_element(f"v10-ralenti-{screen}", "#stage-transfo")
         page.click("#transfo-film-play")
-        if projection:
-            page.set_viewport_size({"width": 1600, "height": 900})
-            _toggle_projection(page)
-    page.set_viewport_size({"width": 1600, "height": 900})
-    _pick_theme(page, "system")
     r.check(
         not problems,
-        "« Ralenti » et le texte désigné : même fond jaune clair, contraste AA en clair, sombre,"
-        " projection et à 390 px",
+        "« Ralenti » et le texte désigné : même fond jaune clair ; les trois vitesses côte à côte ;"
+        " contraste AA en clair, sombre, projection et à 390 px",
         str(problems),
     )
+
+    wrapped = []
+    for lang in ("en", "de", "fr"):
+        page.set_viewport_size({"width": 1366, "height": 768})
+        r.goto_app()
+        _switch_language(r, lang)
+        _film_open(r)
+        page.set_viewport_size({"width": 390, "height": 844})
+        for projection in ("true", "false"):
+            page.evaluate(f"document.documentElement.classList.toggle('projection', {projection})")
+            rows, over = page.evaluate(_V10_SPEEDS_JS)
+            # The larger type of the projection may wrap (German), never leave the window.
+            if (rows != 1 and projection == "false") or over > 0:
+                wrapped.append(f"{lang} projection={projection} lignes={rows} dépasse={over}")
     page.set_viewport_size({"width": 1600, "height": 1000})
+    r.check(
+        not wrapped,
+        "390 px : les trois vitesses côte à côte en fr, en et de ; en projection, rien ne dépasse",
+        str(wrapped),
+    )
 
 
 def _film_reduced_motion(r: Run) -> None:
@@ -22126,6 +22161,7 @@ def _film_my_text(r: Run) -> None:
         "témoin absent : « Essayer avec mon texte » grisé avec sa raison, le film mesuré reste",
         plain("#transfo-mine-status"),
     )
+    _v10_mine(r, "grisé")
 
     answer: dict[str, Any] = {"available": False, "reason_text": "Moteur changé (e2e).",
                               "token_limit": 64, "read": False}  # fmt: skip
@@ -22228,7 +22264,7 @@ def _film_my_text(r: Run) -> None:
             f"{bare} {arcs} {last}",
         )
         r.shot_element("s11-film-mon-texte", "#stage-transfo")
-        _v10_mine(r, chosen=True)
+        _v10_mine(r, "choisi")
 
         # « Répétition »: what the readings say, no span and no right answer.
         step(4)
@@ -22270,7 +22306,7 @@ def _film_my_text(r: Run) -> None:
             f"{country} {again} {third}",
         )
         page.locator("#transfo-countries button", has_text="France").click()
-        _v10_mine(r, chosen=False)
+        _v10_mine(r, "libre")
 
         # The application reset: the reading is gone with the next check.
         answer["read"] = False
