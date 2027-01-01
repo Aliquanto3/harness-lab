@@ -129,3 +129,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 15:30 · V2 · CI · verte · f2a19476
 - 2027-01-01 15:30 · V2 · fusion · PR #424 MERGED · c4420941
 - 2027-01-01 15:30 · V5 · dev · fini, 799 + 755 tests ciblés, E2E verts ; captures non regardées par le dev · 4fbc2aa3
+- 2027-01-01 15:30 · V5 · PR · #432 ouverte (contient V2) ; second avis lancé (Haiku) · 4fbc2aa3
