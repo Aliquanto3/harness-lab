@@ -33559,10 +33559,11 @@ def s_scenario_suivant(r: Run) -> None:
                 _flat(count.inner_text()) == "Étape 3 sur 3"
                 and _flat(step.inner_text())
                 == "Lisez la réponse : le modèle a-t-il inventé l'heure ?"
-                and page.evaluate(_U3_SEEN_JS, "guide-step") == 1
+                and page.evaluate(_U3_SEEN_JS, "guide-step") >= 0.9  # 1 probe: the space
                 and _flat(warning.inner_text()) == "La conversation sera vidée.",
                 "LLM nu, étape 3 sur 3 : la consigne de lecture reste à l'écran",
-                _flat(step.inner_text()),
+                f"{count.inner_text()!r} {step.inner_text()!r} {warning.inner_text()!r} "
+                f"{page.evaluate(_U3_SEEN_JS, 'guide-step')}",
             )
             for width, height, shot in (
                 (1440, 900, "v1-lecture-1440"),

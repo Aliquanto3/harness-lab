@@ -4342,6 +4342,15 @@ p.brick-pending {
   display: none;
 }
 
+/* V1 (rule C1): on a short screen, a last step still to read shows its instruction AND « Scénario
+   suivant » with its warning: the suggested prompts, nothing left to send, give their row back to
+   the conversation (138 px at 1280 x 720). */
+@media (max-height: 800px) {
+  .pane-body-human:has(.guide-step:not(.sr-only) ~ .guide-do.is-next) .suggested-prompts {
+    display: none;
+  }
+}
+
 .guide-count:focus-visible,
 .guide-action:focus-visible {
   outline: var(--spacing-stroke-min) solid var(--color-focus);
