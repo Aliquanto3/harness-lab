@@ -28575,6 +28575,18 @@ def s_bar_footprint(r: Run) -> None:
             said,
         )
         r.shot("u5-depense-tableau")
+        # V3: the scopes are in the method, one click away.
+        page.locator("#bar-spend-method > summary").click()
+        method = _flat(page.locator("#bar-spend-method-body").inner_text())
+        r.check(
+            "Carbone, cloud : cycle de vie estimé par EcoLogits" in method
+            and "Carbone, local : électricité seule" in method
+            and "sans la fabrication des serveurs" in method
+            and "Cloud et local n'ont pas le même périmètre" in method,
+            "U5 : les périmètres du carbone et de l'eau sont dits dans la méthode dépliée",
+            method,
+        )
+        page.locator("#bar-spend-method > summary").click()
         _measures_look(
             r,
             "#bar-spend-footprint",
@@ -28967,6 +28979,7 @@ def s_cache_bilan(r: Run) -> None:
         "déplié et le focus dessus",
         f"pendant le tour={during} redessiné={redrawn} déplié, focus={kept}",
     )
+    r.shot("v3-bilan-vrai-tour")
     page.keyboard.press("Escape")
     r.check(
         page.evaluate("() => document.activeElement.id") == "bar-spend-toggle",
@@ -29069,8 +29082,8 @@ SPEND_STATES: dict[str, dict[str, Any]] = {
     },
     "prix inconnu, total partiel": {
         "spend": SPEND_CLOUD | {"unknown_price_calls": 1, "unpriced_calls": 1},
-        "bars": ["0,049 $", "0,02 $"],
-        "savings": "59 % économisés, soit 0,029 $, grâce au cache de prompt.",
+        "bars": ["0,049 $*", "0,02 $*"],
+        "savings": "59 % économisés, soit 0,029 $*, grâce au cache de prompt.",
         "says": [
             "* Non compté : 1 appel d'un modèle au prix inconnu, hors du total et du plafond de "
             "dépense."
