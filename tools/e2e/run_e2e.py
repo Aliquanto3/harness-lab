@@ -7457,6 +7457,13 @@ def s_subagent(r: Run) -> None:
         "V5 : les chiffres du sous-agent dans le tableau commun, sans gras hors des titres",
         f"{kinds} · {bold}",
     )
+    _unfold_step(r, "Répond")
+    written = _step(r, "Répond").locator('.turn-step-body .call-figures tr[data-kind="written"] td')
+    r.check(
+        re.fullmatch(r"(≈ )?[\d\s]+ tokens, [\d\s]+ par seconde", written.inner_text()) is not None,
+        "V5 : « Écrit » donne les tokens et le débit",
+        written.inner_text(),
+    )
 
     # Contexte LLM (story 22): tabs « Agent principal » / « Sous-agent subN », the main one
     # selected after the turn; each shows its context with its total.
@@ -17214,6 +17221,7 @@ def _head_figures_look(r: Run) -> None:
     r.check(
         all(
             s["icons"] == ["duration", "cost"]
+            and s["lines"] == 1
             and s["font"] == '"Atkinson Hyperlegible" 400'
             and not s["tall"]
             for s in seen
@@ -17240,7 +17248,7 @@ def _gemini_footprint(r: Run, calls: list[dict]) -> None:
     r.check(
         text.startswith("Lu")
         and any(mark in text for mark in ("–", "≤", "<"))  # a range, or under 0,001
-        and re.search(r"Écrit\s[^\n]*\d tokens, \d+ par seconde", text)
+        and re.search(r"Écrit\s[^\n]*\d tokens", text)
         and re.search(r"Durée\s[^\n]*\d s", text)
         and re.search(r"Coût\s[^\n]*\d \$", text)
         and re.search(r"Électricité\s[^\n]*\d Wh", text)
@@ -17251,6 +17259,9 @@ def _gemini_footprint(r: Run, calls: list[dict]) -> None:
         "avertissements d'EcoLogits en français dans l'infobulle",
         f"{text} · {title[:160]}",
     )
+    # Orchestration alone: at 390 px the five panes side by side leave no room to any.
+    focus = r.page.locator("section[data-pane='orch'] .pane-focus")
+    focus.click()
     _measures_look(
         r,
         "#orch-scroll .turn-step-body .call-figures:visible",
@@ -17269,6 +17280,7 @@ def _gemini_footprint(r: Run, calls: list[dict]) -> None:
         f"{answer.inner_text()[:200]} · {bold}",
     )
     _head_figures_look(r)
+    focus.click()
     _session_footprint(r, "faux Gemini")
 
 
