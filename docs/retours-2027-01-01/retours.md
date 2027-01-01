@@ -49,7 +49,7 @@ Les six messages de retours du 2026-12-29 au 2026-12-31 ont été comparés au c
 | R26 | LLM, Format | Icônes en couleur et colonnes rapprochées | V2 | codé (PR 424) | à prendre |
 | R27 | MCP | Petit texte gris : pourquoi choisir la version du protocole | V12 | codé (PR 426) | à prendre |
 | R28 | MCP | Termes anglais pour les deux versions | V12 | codé (PR 426) | à prendre |
-| R29 | Évaluation | Comprendre ce qu'on est censé y faire | V13 | à faire | |
-| R30 | Évaluation | Lire le texte de chaque essai, mis en forme, pour comparer | V13 | à faire | |
+| R29 | Évaluation | Comprendre ce qu'on est censé y faire | V13 | codé (PR 425) | à prendre |
+| R30 | Évaluation | Lire le texte de chaque essai, mis en forme, pour comparer | V13 | codé (PR 425) | à prendre |
 
 Trouvés en plus : le message d'échec de « Résumé » montre un nom interne (`KeyedError`), et sa limite de 256 tokens peut le faire échouer sur le texte d'exemple (V6).
