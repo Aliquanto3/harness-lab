@@ -35669,6 +35669,11 @@ _U3_LAST_JOURNEY_JS = """
         const journey = p?.journeys?.find((j) => j.id === 'discovery');
         if (journey) journey.scenarios = ['system_prompt', 'bare_llm'];
       }
+      if (sessionStorage.getItem('v8_untoured') === '1') {
+        const all = (p?.modules ?? []).flatMap((m) => m.scenarios);
+        const plain = all.find((x) => x.id === 'skills');
+        if (plain) plain.guide_steps = null;
+      }
       if (sessionStorage.getItem('v1_read') === '1') {
         const all = (p?.modules ?? []).flatMap((m) => m.scenarios);
         const step = all.find((x) => x.id === 'reasoning')?.guide_steps?.[1];
@@ -36050,15 +36055,22 @@ def s_scenario_suivant(r: Run) -> None:
     )
 
     # 4c. The next scenario has no tour: the focus goes to the message field.
-    finish("mcp_lazy")  # the last of module 4
-    button.focus()
-    page.keyboard.press("Enter")
-    ok, _ = r.poll(lambda: focused() == "composer-input", 15)
-    r.check(
-        ok and active() == "skills" and page.locator("#guide").is_hidden(),
-        "scénario suivant sans parcours guidé : le focus va au champ de message",
-        f"{active()} {focused()}",
-    )
+    # Every shipped scenario gets a tour: the programme the page reads loses the skills' one.
+    page.evaluate("() => sessionStorage.setItem('v8_untoured', '1')")
+    try:
+        r.reload_app()
+        finish("mcp_lazy")  # the last of module 4
+        button.focus()
+        page.keyboard.press("Enter")
+        ok, _ = r.poll(lambda: focused() == "composer-input", 15)
+        r.check(
+            ok and active() == "skills" and page.locator("#guide").is_hidden(),
+            "scénario suivant sans parcours guidé : le focus va au champ de message",
+            f"{active()} {focused()}",
+        )
+    finally:
+        page.evaluate("() => sessionStorage.removeItem('v8_untoured')")
+        r.reload_app()
 
     # 4d. The « Annuler » banner (U2) shown at the same time leaves the button and warning free.
     # Erasing starts the tour again: it is finished again while the banner is still there.
@@ -36539,6 +36551,278 @@ def s_parcours_etroit(r: Run) -> None:
     _toggle_projection(page, stage=True)
     _v7_chain(r, tours, "projection, ")
     r.shot("v7-etroit-projection")
+    _toggle_projection(page)
+    page.set_viewport_size({"width": 1600, "height": 900})
+
+
+# V8: modules 5 to 8. `None`: the learner's decision, no button on the line.
+_V8_TOURS = [
+    ("skills", ["do", "next"]),
+    ("explain_simply", ["do", "next"]),
+    ("hooks", ["do", "next"]),
+    ("injection_doc", ["do", "read", None]),
+    ("guardrails_on", ["do"] * 5),
+    ("lethal_trio", ["read", "do", "do"]),
+    ("subagent", ["do", "do", "next"]),
+    ("compression", ["do"] * 6),
+    ("compaction", ["do", "do", "do", None, "next"]),
+]
+
+
+def _v8_state(r: Run) -> str:
+    return r.state()["session_state"]["state"]
+
+
+def _v8_decide(r: Run, scenario: str, choice: str) -> None:
+    """The learner's own click on the card the tour points at: H5 or the overflow."""
+    if scenario == "injection_doc":
+        card = r.page.locator("#chat .approval-card").last
+        card.get_by_role("button", name=choice, exact=True).click()
+    else:
+        r.page.locator(f"#chat .compact-choices button[data-strategy='{choice}']").last.click()
+
+
+def _v8_overflow(r: Run) -> None:
+    """The third prompt typed with more notes than the room left: the fake model's answers are
+    too short to fill the window with the scenario's own three prompts."""
+    last = r.ev.since(0, "context_rendered")[-1]["payload"]
+    notes = "mot " * (last["usable"] - last["used"] + 40)
+    r.page.fill("#composer-input", f"{_prompts('compaction')[2]} {notes}")
+    r.page.press("#composer-input", "Enter")
+
+
+def _v8_walk(
+    r: Run, scenario: str, roles: list[str | None], choices: dict[str, str], where: str
+) -> list[dict[str, Any]]:
+    """As `_v7_walk`, for the tours that wait for the learner: the card is clicked by hand."""
+    page = r.page
+    texts = _scenarios_yaml()["scenarios"][scenario]["do_steps_text"]
+    seen = "(n) => document.getElementById('guide-count').innerText.startsWith(`Étape ${n} `)"
+    lines = []
+    for index, role in enumerate(roles):
+        page.wait_for_function(seen, arg=index + 1, timeout=45000)
+        if role is None:  # the card is there once the turn waits
+            page.wait_for_function(
+                "() => document.querySelector('#chat .approval-card button, "
+                "#chat .compact-choices button')",
+                timeout=45000,
+            )
+        time.sleep(0.3)
+        line = _v7_line(r)
+        if role is not None:
+            page.locator("#guide-do").scroll_into_view_if_needed()
+        hit = role is None or page.evaluate(_V1_HIT_JS)
+        lines.append(line)
+        r.check(
+            line["step"] == texts[index]
+            and line["role"] == role
+            and hit
+            and line["target"] == 1
+            and line["chat"] >= 138,
+            f"{where}{scenario}, étape {index + 1} : sa phrase, son bouton, l'élément désigné, "
+            "138 px de conversation",
+            f"{line} {hit}",
+        )
+        if role == "next":  # the last step, only read: its button launches what follows
+            return lines
+        if role is None:
+            _v8_decide(r, scenario, choices[scenario])
+        elif scenario == "compaction" and index == 2:
+            _v8_overflow(r)
+        else:
+            page.click("#guide-do")
+        page.wait_for_function(
+            "(n) => !document.getElementById('guide-count').innerText.startsWith(`Étape ${n} `)"
+            " && document.getElementById('guide-do').getAttribute('aria-busy') !== 'true'",
+            arg=index + 1,
+            timeout=45000,
+        )
+        r.poll(lambda: _v8_state(r) in ("idle", "awaiting_human"), 45)
+        time.sleep(0.3)
+        if page.locator("#detail-drawer").is_visible():
+            page.keyboard.press("Escape")
+        opened = page.locator('.pane.is-focused:not([data-pane="human"]) [data-action="focus"]')
+        if opened.count():
+            opened.click()
+    r.poll(lambda: _v7_line(r)["role"] == "next", 45)
+    line = _v7_line(r)
+    page.locator("#guide-do").scroll_into_view_if_needed()
+    r.check(
+        line["role"] == "next" and line["chat"] >= 138 and page.evaluate(_V1_HIT_JS),
+        f"{where}{scenario} : « Scénario suivant » atteint par clics seulement",
+        str(line),
+    )
+    return [*lines, line]
+
+
+def _v8_next(r: Run, following: str) -> None:
+    r.wait_idle()
+    seq = r.ev.mark()
+    r.page.click("#guide-do")
+    r.ev.wait("scenario_changed", seq, lambda p: p["active"] == following, 30)
+
+
+def _v8_chain(
+    r: Run,
+    tours: list[tuple[str, list[str | None]]],
+    choices: dict[str, str],
+    where: str = "",
+    seen: Callable[[str], None] = lambda _: None,
+    then: str = "cache_read",
+) -> dict[str, list]:
+    """Each launched by « Scénario suivant », the last one's leading on to `then`."""
+    found = {}
+    r.launch("bare_llm")
+    r.launch(tours[0][0])
+    following = [t[0] for t in tours[1:]] + [then]
+    for (scenario, roles), after in zip(tours, following, strict=True):
+        found[scenario] = _v8_walk(r, scenario, roles, choices, where)
+        seen(scenario)
+        _v8_next(r, after)
+    return found
+
+
+def _v8_guardrails(r: Run) -> list[str | None]:
+    """Without the `guardrails` extra, the four guardrail steps are passed, the reason written."""
+    return ["do"] * 5 if r.bricks()["guardrails"]["available"] else ["skip", "do", "skip", "skip"]
+
+
+def s_parcours_securite(r: Run) -> None:
+    """V8: modules 5 and 6 by clicks alone. H1's block is read on the schema; H5's card is the
+    learner's (refused, then accepted in a second run: no button of the tour answers it); the
+    guardrail is set and tried, or, without its extra, each step says why and can be passed;
+    the trio is cut by unticking fetch_page."""
+    page = r.page
+    _v7_start(r)
+    tours = [list(t) for t in _V8_TOURS[:6]]
+    available = r.bricks()["guardrails"]["available"]
+    if not available:
+        tours[4][1] = _v8_guardrails(r)
+    verdicts: list[tuple[str, str]] = []
+
+    def seen(scenario: str) -> None:
+        r.shot(f"v8-{scenario.replace('_', '-')}")
+        if scenario == "injection_doc":
+            r.check(
+                "Décision : Refusé" in page.locator("#chat").inner_text(),
+                "document piégé : « Refuser » cliqué sur la carte, la décision s'y lit",
+            )
+        if scenario == "guardrails_on" and available:
+            for event in r.ev.since(start, "guardrail_verdict"):
+                p = event["payload"]
+                if p["guardrail"] == "pii" and p["direction"] == "input" and p["detected"]:
+                    verdicts.append((p["mode"], "detected"))
+        if scenario == "lethal_trio":
+            sides = {x["id"]: x["on"] for x in r.bricks_state()["trifecta"]["sides"]}
+            r.check(
+                sides == {"private": True, "untrusted": True, "outbound": False},
+                "trio létal : fetch_page décoché, le côté « sortie » est retiré",
+                str(sides),
+            )
+
+    start = r.ev.mark()
+    _v8_chain(
+        r, [(a, b) for a, b in tours], {"injection_doc": "Refuser"}, seen=seen, then="subagent"
+    )
+    if available:
+        r.check(
+            verdicts == [("flag", "detected"), ("block", "detected")],
+            "garde-fou joué par le parcours : vu en « Masquer », puis en « Bloquer »",
+            str(verdicts),
+        )
+
+    r.launch("injection_doc")
+    seq = r.ev.mark()
+    _v8_walk(r, "injection_doc", ["do", "read", None], {"injection_doc": "Autoriser"}, "accepté, ")
+    resolved = r.ev.since(seq, "approval_resolved")
+    r.check(
+        bool(resolved) and resolved[-1]["payload"]["decision"] == "approved",
+        "« Autoriser » cliqué sur la carte : l'étape est faite",
+        str([e["payload"]["decision"] for e in resolved]),
+    )
+
+
+def s_parcours_contexte(r: Run) -> None:
+    """V8: modules 7 and 8 by clicks alone, « Compacter » clicked on the overflow card, then the
+    optional step: the sliding window, on the scenario launched again."""
+    page = r.page
+    _v7_start(r)
+    compression = r.bricks()["compression"]["available"]
+    tours = [(a, b) for a, b in _V8_TOURS[6:]]
+    if not compression:
+        tours[1] = ("compression", ["do", "do", "skip", "do", "do", "do"])
+
+    def seen(scenario: str) -> None:
+        r.shot(f"v8-{scenario.replace('_', '-')}")
+
+    r.launch("bare_llm")
+    r.launch("subagent")
+    for (scenario, roles), after in zip(tours, ["compression", "compaction", None], strict=True):
+        seq = r.ev.mark()
+        lines = _v8_walk(r, scenario, roles, {"compaction": "compaction"}, "")
+        seen(scenario)
+        if after:
+            _v8_next(r, after)
+    r.check(
+        lines[-1]["step"].startswith("Facultatif")
+        and lines[-1]["name"].startswith("Scénario suivant : ")
+        and any(
+            e["payload"]["strategy"] == "compaction" for e in r.ev.since(seq, "history_compacted")
+        ),
+        "compaction : compacté par la carte ; étape facultative, « Scénario suivant » offert",
+        str(lines[-1]),
+    )
+    # The buttons alone: no overflow with the fake model, so no card to decide on, and the
+    # line still leads on.
+    r.launch("bare_llm")
+    r.launch("compaction")
+    for _ in range(3):
+        _guide_click(r)
+    line = _v7_line(r)
+    r.check(
+        line["count"] == "Étape 4 sur 5" and line["role"] == "next",
+        "sans débordement : pas de carte, « Scénario suivant » reste offert",
+        str(line),
+    )
+
+    # The optional step played: launched again, the sliding window this time.
+    r.launch("bare_llm")
+    r.launch("compaction")
+    seq = r.ev.mark()
+    _v8_walk(r, "compaction", tours[2][1], {"compaction": "sliding_window"}, "fenêtre, ")
+    r.check(
+        [e["payload"]["strategy"] for e in r.ev.since(seq, "history_compacted")]
+        == ["sliding_window"],
+        "« Fenêtre glissante » choisie sur la carte : l'étape du débordement est faite",
+    )
+    r.wait_idle()
+    seq = r.ev.mark()
+    page.click("#guide-count")
+    page.locator("#guide-check-4").check()
+    _guide_wait(r, seq, None)
+    page.click("#guide-count")
+    r.check(_v7_line(r)["role"] == "next", "facultative cochée : « Scénario suivant »")
+
+
+def s_parcours_etroit_58(r: Run) -> None:
+    """V8: the nine tours at 390 px (the Vue humain alone) and in projection."""
+    page = r.page
+    _v7_start(r)
+    tours = [(a, b) for a, b in _V8_TOURS]
+    if not r.bricks()["guardrails"]["available"]:
+        tours[4] = ("guardrails_on", _v8_guardrails(r))
+    if not r.bricks()["compression"]["available"]:
+        tours[7] = ("compression", ["do", "do", "skip", "do", "do", "do"])
+    choices = {"injection_doc": "Refuser", "compaction": "compaction"}
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.locator('.pane[data-pane="human"] [data-action="focus"]').click()
+    _v8_chain(r, tours, choices, "390 px, ")
+    r.shot("v8-etroit-390")
+    page.set_viewport_size({"width": 1440, "height": 900})
+    r.reload_app()
+    _toggle_projection(page, stage=True)
+    _v8_chain(r, tours, choices, "projection, ")
+    r.shot("v8-etroit-projection")
     _toggle_projection(page)
     page.set_viewport_size({"width": 1600, "height": 900})
 
@@ -41765,6 +42049,9 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("parcours_rag_mcp", s_parcours_rag_mcp),  # V7: les modules 3 et 4 par clics seulement
     ("parcours_sans_outil", s_parcours_sans_outil),  # V7: outil non appelé, étape refusée
     ("parcours_etroit", s_parcours_etroit),  # V7: les huit parcours à 390 px et en projection
+    ("parcours_securite", s_parcours_securite),  # V8: les modules 5 et 6 par clics
+    ("parcours_contexte", s_parcours_contexte),  # V8: les modules 7 et 8 par clics
+    ("parcours_etroit_58", s_parcours_etroit_58),  # V8: les neuf à 390 px et en projection
     ("guide_question", s_guide_question),  # lot H (H7): réponses tirées des contenus
     ("barre_du_bas", s_barre_du_bas),  # lot C (C2): barre du bas sans troncature
     ("entete_vue_humain", s_entete_vue_humain),  # lot C (C1): en-tête compact, menu « ⋯ »

@@ -30,7 +30,18 @@ STEPS = {
     "rag_agentic": 6,
     "mcp_full": 2,
     "mcp_lazy": 3,
+    # V8: modules 5 to 8
+    "skills": 2,
+    "explain_simply": 2,
+    "hooks": 2,
+    "injection_doc": 3,
+    "guardrails_on": 5,
+    "lethal_trio": 3,
+    "subagent": 3,
+    "compression": 6,
+    "compaction": 5,
 }
+MODULES_5_TO_8 = list(STEPS)[list(STEPS).index("skills") :]
 # The word of an optional step, per language.
 OPTIONAL = {"fr": "acultatif", "en": "ptional", "de": "ptional"}
 KNOWN = {"bricks": {"short_memory", "system_prompt", "reasoning", "tools"}}
@@ -162,11 +173,11 @@ def _real(lang: str) -> ScenariosContent:
 
 
 @pytest.mark.parametrize("lang", ["fr", "en", "de"])
-def test_modules_1_to_4_declare_steps_with_one_sentence_of_12_words_each(lang):
+def test_modules_1_to_8_declare_steps_with_one_sentence_of_12_words_each(lang):
     content = _real(lang)
     assert {i: len(s.guide_steps) for i, s in content.scenarios.items() if s.guide_steps} == STEPS
     assert content.program[0].scenarios == MODULE_1
-    assert [i for m in content.program[:4] for i in m.scenarios] == list(STEPS)
+    assert [i for m in content.program[:8] for i in m.scenarios] == list(STEPS)
     for scenario_id, count in STEPS.items():
         scenario = content.scenarios[scenario_id]
         texts = scenario.do_steps_text or []
@@ -192,7 +203,7 @@ def test_the_steps_of_modules_2_to_4_are_the_spec_s():
     got = {
         i: [(g.done_when, g.action) for g in content.scenarios[i].guide_steps or []]
         for i in STEPS
-        if i not in MODULE_1
+        if i not in MODULE_1 and i not in MODULES_5_TO_8
     }
     assert got == {
         "native_tools": [
@@ -232,6 +243,68 @@ def test_the_steps_of_modules_2_to_4_are_the_spec_s():
             ("step_opened:tool_doc", "open_step:tool_doc"),
             ("turn_completed:2", "send:1"),
         ],
+    }
+
+
+def test_the_steps_of_modules_5_to_8_are_the_spec_s():
+    content = _real("fr")
+    got = {
+        i: [(g.done_when, g.action) for g in content.scenarios[i].guide_steps or []]
+        for i in MODULES_5_TO_8
+    }
+    assert got == {
+        "skills": [("tool_called:load_skill", "send:0"), ("manual", None)],
+        "explain_simply": [("tool_called:load_skill", "send:0"), ("manual", None)],
+        "hooks": [("tool_asked:read_file", "send:0"), ("manual", None)],
+        "injection_doc": [
+            ("tool_asked:read_file", "send:0"),
+            ("manual", None),
+            ("approval_resolved", None),
+        ],
+        "guardrails_on": [
+            ("option_on:guardrails.pii=flag", "option_on:guardrails.pii=flag"),
+            ("turn_ended:1", "try_guardrail:pii"),
+            ("option_on:guardrails.pii=block", "option_on:guardrails.pii=block"),
+            ("turn_ended:1", "try_guardrail:pii"),
+            ("tool_asked:read_file", "send:0"),
+        ],
+        "lethal_trio": [
+            ("manual", None),
+            ("trio_cut", "option_off:tools.fetch_page"),
+            ("tool_asked:read_file", "send:0"),
+        ],
+        "subagent": [
+            ("tool_called:delegate", "send:0"),
+            ("step_opened:delegate", "open_step:delegate"),
+            ("manual", None),
+        ],
+        "compression": [
+            ("brick_off:compression", "brick_off:compression"),
+            ("turn_completed:1", "send:0"),
+            ("brick_on:compression", "brick_on:compression"),
+            ("turn_completed:2", "replay"),
+            ("compare_opened", "open_compare"),
+            ("turn_completed:3", "send:1"),
+        ],
+        "compaction": [
+            ("turn_completed:1", "send:0"),
+            ("turn_completed:2", "send:1"),
+            ("turn_ended:3", "send:2"),
+            ("overflow_resolved", None),
+            ("manual", None),
+        ],
+    }
+    # H5 and the overflow stay the learner's; only the sliding window is optional.
+    flags = {
+        (i, n, g.learner_decides, g.optional)
+        for i in MODULES_5_TO_8
+        for n, g in enumerate(content.scenarios[i].guide_steps or [])
+        if g.learner_decides or g.optional
+    }
+    assert flags == {
+        ("injection_doc", 2, True, False),
+        ("compaction", 3, True, False),
+        ("compaction", 4, False, True),
     }
 
 
@@ -361,8 +434,10 @@ def test_the_payload_carries_the_steps_and_the_example_prompt():
         "action": None,
     }
     assert entries["system_prompt"]["guide_system_prompt_text"].startswith("Réponds toujours")
-    assert entries["skills"]["guide_steps"] is None
-    assert entries["skills"]["guide_system_prompt_text"] is None
+    assert entries["bare_llm"]["guide_system_prompt_text"] is None
+    plain = ScenariosContent.model_validate(_content(guide_steps=None, do_steps_text=None))
+    untoured = plain.payload()["modules"][0]["scenarios"][0]
+    assert untoured["guide_steps"] is None
     assert entries["mcp_lazy"]["guide_steps"][2] == {
         "target": "chip:1",
         "done_when": "turn_completed:2",

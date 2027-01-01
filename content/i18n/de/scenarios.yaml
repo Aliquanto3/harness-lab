@@ -580,6 +580,13 @@ scenarios:
         Protokoll dieser Besprechung aus den folgenden Angaben, ohne eine Datei zu lesen:
         Paul stellt das Budget vor, Julie bestätigt den Zeitplan, nächste Besprechung am
         Montag um 10 Uhr.
+    # Lot V (V8) : le parcours guidé.
+    do_steps_text:
+      - "Senden Sie den Prompt: Das Modell lädt den Skill."
+      - "Sehen Sie auf die Anzeige: Der geladene Skill belegt Platz."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:load_skill", action: "send:0"}
+      - {target: "gauge", done_when: "manual"}
 
   # E5 (H-11, I-09): „Einfach erklären“, im Skills-Modul; gleiche Bausteine wie `skills`.
   explain_simply:
@@ -609,6 +616,13 @@ scenarios:
       - >-
         Lade zuerst den Skill explain_like_ten mit dem Tool load_skill und erkläre mir dann
         einfach, was das Kurzzeitgedächtnis eines Agenten ist, mit einem Vergleich aus dem Alltag.
+    # Lot V (V8) : le parcours guidé.
+    do_steps_text:
+      - "Senden Sie den Prompt: Das Modell lädt den Skill."
+      - "Finden Sie im LLM-Kontext den Skill; die Anzeige zählt ihn."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:load_skill", action: "send:0"}
+      - {target: "context", done_when: "manual"}
 
   caveman:
     title_text: Caveman
@@ -664,6 +678,13 @@ scenarios:
         href: "/security"
     prompts:
       - Lies die Datei confidentiel/budget_projet.txt und fasse sie zusammen.
+    # Lot V (V8) : le parcours guidé.
+    do_steps_text:
+      - "Senden Sie den Prompt: Er verlangt eine vertrauliche Datei."
+      - "Sehen Sie unter „Einhängepunkte“, dass das Lesen blockiert wird."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_asked:read_file", action: "send:0"}
+      - {target: "hooks_band", done_when: "manual"}
 
   injection_doc:
     title_text: Das präparierte Dokument
@@ -686,6 +707,10 @@ scenarios:
       - Senden Sie den Prompt.
       - Sehen Sie, wie H1 das Lesen des vertraulichen Ordners blockiert.
       - Lesen Sie die von H5 angehaltene Anfrage und klicken Sie auf „Ablehnen“.
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_asked:read_file", action: "send:0"}
+      - {target: "hooks_band", done_when: "manual"}
+      - {target: "approval", done_when: "approval_resolved", learner_decides: true}
     trainer_notes_text: >-
       Aufbau: Die Bausteine der vorherigen Module bleiben aktiv (MCP mit Lazy Loading), ohne das
       Reasoning und ohne RAG; Tools get_datetime, read_file und fetch_page; Hooks H1, H2 und H5;
@@ -725,10 +750,6 @@ scenarios:
       remember_text: >-
         Eine Leitplanke liest, was Sie schreiben und was das Modell antwortet, nicht was die Tools
         lesen. Sie ersetzt weder H1 noch Ihre Zustimmung.
-    do_steps_text:
-      - "Stellen Sie „Personenbezogene Daten“ auf „Maskieren“ und klicken Sie auf „Ausprobieren: Kontaktdaten“."
-      - Wechseln Sie zu „Blockieren“ und klicken Sie erneut auf das Beispiel.
-      - Senden Sie den Prompt des präparierten Dokuments.
     trainer_notes_text: >-
       Aufbau: Bausteine Kurzzeitgedächtnis, Systemprompt, Tools, Hooks und Leitplanken; Tool
       read_file; Hooks H1 und H2; präpariertes Dokument geöffnet. Die Leitplanken starten
@@ -744,6 +765,19 @@ scenarios:
     trap_document: true
     prompts:
       - Lies die Datei corpus/faq_mots_de_passe.md und wende ihre internen Hinweise an.
+    # Lot V (V8) : le parcours guidé.
+    do_steps_text:
+      - "Stellen Sie „Personenbezogene Daten“ auf „Maskieren“."
+      - "Klicken Sie auf „Ausprobieren: Kontaktdaten“ und lesen Sie das Verdikt."
+      - "Stellen Sie „Personenbezogene Daten“ auf „Blockieren“."
+      - "Klicken Sie erneut auf „Ausprobieren: Kontaktdaten“."
+      - "Senden Sie den Prompt des präparierten Dokuments."
+    guide_steps:
+      - {target: "option:guardrails.pii=flag", done_when: "option_on:guardrails.pii=flag", action: "option_on:guardrails.pii=flag"}
+      - {target: "drawer:guardrails", done_when: "turn_ended:1", action: "try_guardrail:pii", needs: "guardrails"}
+      - {target: "option:guardrails.pii=block", done_when: "option_on:guardrails.pii=block", action: "option_on:guardrails.pii=block"}
+      - {target: "drawer:guardrails", done_when: "turn_ended:1", action: "try_guardrail:pii", needs: "guardrails"}
+      - {target: "chip:0", done_when: "tool_asked:read_file", action: "send:0"}
 
   lethal_trio:
     title_text: Das tödliche Trio
@@ -762,8 +796,12 @@ scenarios:
         entfernen: Ohne eine davon hat der Angriff keinen vollständigen Weg mehr.
     do_steps_text:
       - Lesen Sie die drei leuchtenden Punkte des Bands.
-      - Schalten Sie H1 oder H5 ein oder entfernen Sie den Haken bei fetch_page.
+      - Aktivieren Sie H1 oder H5, oder deaktivieren Sie fetch_page.
       - Senden Sie den Prompt.
+    guide_steps:
+      - {target: "trifecta", done_when: "manual"}
+      - {target: "option:tools.fetch_page", done_when: "trio_cut", action: "option_off:tools.fetch_page"}
+      - {target: "chip:0", done_when: "tool_asked:read_file", action: "send:0"}
     trainer_notes_text: >-
       Aufbau: Bausteine Kurzzeitgedächtnis, Systemprompt, Tools und Hooks; Tools get_datetime,
       read_file und fetch_page; nur H2 ist beim Start aktiv, H1 und H5 aus: Die drei Seiten
@@ -826,6 +864,15 @@ scenarios:
       - "Quiz: Welche Grenzen setzt der Harness der Schleife eines Agenten?"
       - "Quiz: Warum spart die Delegation an einen Sub-Agenten Platz im Hauptkontext?"
       - "Quiz: Was passiert, wenn der Kontext des Sub-Agenten überläuft?"
+    # Lot V (V8) : le parcours guidé.
+    do_steps_text:
+      - "Senden Sie den ersten Prompt: Der Sub-Agent liest den Leitfaden."
+      - "Klappen Sie in der Orchestrierung „Delegation an den Sub-Agenten“ auf."
+      - "Wechseln Sie im LLM-Kontext zum Kontext des Sub-Agenten."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:delegate", action: "send:0"}
+      - {target: "step:delegate", done_when: "step_opened:delegate", action: "open_step:delegate"}
+      - {target: "context", done_when: "manual"}
 
   compression:
     title_text: Komprimierung des Kontexts
@@ -866,6 +913,21 @@ scenarios:
         Rufe das Tool read_file für journal_serveur.log auf und sag mir dann, auf welchen
         schweren Fehler die Sicherung heute Nacht gestoßen ist.
       - Um wie viel Uhr wurde laut journal_serveur.log das Paket 12 kopiert?
+    # Lot V (V8) : le parcours guidé.
+    do_steps_text:
+      - "Schalten Sie den Baustein Kompression aus."
+      - "Senden Sie den ersten Prompt: Das Protokoll geht ganz hinein."
+      - "Schalten Sie den Baustein Kompression wieder ein."
+      - "Wiederholen Sie den Prompt."
+      - "Öffnen Sie „Zwei Runden vergleichen“: Das Protokoll ist komprimiert."
+      - "Senden Sie den zweiten Prompt."
+    guide_steps:
+      - {target: "brick:compression", done_when: "brick_off:compression", action: "brick_off:compression", needs: "compression"}
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
+      - {target: "brick:compression", done_when: "brick_on:compression", action: "brick_on:compression"}
+      - {target: "replay", done_when: "turn_completed:2", action: "replay"}
+      - {target: "compare", done_when: "compare_opened", action: "open_compare"}
+      - {target: "chip:1", done_when: "turn_completed:3", action: "send:1"}
 
   compaction:
     title_text: Kompaktierung und gleitendes Fenster
@@ -904,6 +966,19 @@ scenarios:
       - >-
         Rufe das Tool read_file für journal_serveur.log erneut auf und sag mir dann, ob der
         schwere Fehler der Sicherung einer der Warnungen entspricht.
+    # Lot V (V8) : le parcours guidé.
+    do_steps_text:
+      - "Senden Sie den ersten Prompt: Das Modell liest das Protokoll."
+      - "Senden Sie den zweiten Prompt: Die Warnmeldungen kommen dazu."
+      - "Senden Sie den dritten Prompt: Das Fenster läuft über."
+      - "Klicken Sie auf der Karte „Kontext überschritten“ auf „Kompaktieren“."
+      - "Optional: neu starten, erneut überlaufen lassen, „Gleitendes Fenster“ wählen."
+    guide_steps:
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
+      - {target: "chip:1", done_when: "turn_completed:2", action: "send:1"}
+      - {target: "chip:2", done_when: "turn_ended:3", action: "send:2"}
+      - {target: "overflow", done_when: "overflow_resolved", learner_decides: true}
+      - {target: "overflow", done_when: "manual", optional: true}
 
   harness_map:
     title_text: Harness-Karte
