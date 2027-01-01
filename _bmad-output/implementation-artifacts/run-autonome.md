@@ -195,3 +195,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 18:28 · V8 · second avis · 2 high, 2 medium, 3 low ; revue lancée sans attendre la CI · ca58b508
 - 2027-01-01 18:28 · V8 · décision · lethal_trio : l'apprenant choisit lui-même le côté à couper, pas de bouton qui le fait à sa place ; compaction : le débordement doit arriver avec les prompts livrés, quel que soit le modèle, si le contenu du scénario le permet · -
 - 2027-01-01 18:34 · V14 · essai · 28 demandes capturées par clics, hl-outils/preuves/essai ; R18 rouverte (« dernier » seul à la ligne), correction sur fix/v11-dernier-colle ; R09 et R14 à recapturer dans l'état d'Anaël · -
+- 2027-01-01 18:34 · V14 · recette · le choix de version MCP ne vaut que pour le glossaire, le texte gris le dit · -
