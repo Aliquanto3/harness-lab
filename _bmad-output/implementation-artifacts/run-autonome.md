@@ -101,3 +101,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 14:59 · V6 · review · lancé (Opus) · 5f217708
 - 2027-01-01 15:06 · V11 · CI · verte avant revue · e7051803
 - 2027-01-01 15:06 · V11 · review · lancé (Opus) · e7051803
+- 2027-01-01 15:07 · run · décision · verrou E2E porté à 2 places, dans l'ordre d'arrivée : 7 parcours en attente, V1 bloquée 41 min, processeur à 37 % ; ports libres et dossiers temporaires distincts vérifiés dans stack.py ; retour à une place si des échecs de charge apparaissent · -
