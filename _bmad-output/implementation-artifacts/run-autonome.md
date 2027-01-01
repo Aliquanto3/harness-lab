@@ -113,3 +113,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 15:17 · V12 · CI · verte · f178989e
 - 2027-01-01 15:17 · V12 · fusion · PR #426 MERGED · 33e902ef
 - 2027-01-01 15:20 · V10 · review · passe 1 (Opus) : 3 medium corrigés (« Mon texte » grisé redevient gris ; E2E complété ; trois vitesses sur une ligne à 390 px), 218 vérifications E2E, 0 échec ; fusion dès CI verte · ecb864ab
+- 2027-01-01 15:20 · V10 · recette · « Mon texte » indisponible est grisé, non vert ; à 390 px en projection, les trois vitesses peuvent passer sur deux lignes en allemand · -
