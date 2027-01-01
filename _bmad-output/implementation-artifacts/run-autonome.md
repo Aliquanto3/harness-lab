@@ -139,3 +139,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 15:37 · V6 · revue passe 1 · 3 medium corrigés et couverts par tests, 200 + 248 + 116 vérifications E2E, 0 échec · 337b5473
 - 2027-01-01 15:37 · V6 · Proposé pour REVIEW.md · limite de sortie d'un appel payant changée : le coût annoncé avant l'envoi suit la même limite (test sur le corps envoyé) ; cause d'erreur insérée entre deux phrases : passer par messages.sentence · -
 - 2027-01-01 15:37 · V6 · reporté · « Cause : {cause}. » double le point dans les notices RAG et garde-fous (main.bricks.notice_cause), préexistant · -
+- 2027-01-01 15:37 · V6 · recette · figer le bandeau aussi avec la puce « volet lié » de la barre du bas, non testée · -
