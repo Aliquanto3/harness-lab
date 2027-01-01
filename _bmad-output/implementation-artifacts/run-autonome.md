@@ -86,3 +86,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 14:16 · run · décision · 8e agent admis pour la revue de V12 (processeur 11 %, 13,6 Go libres, pool 2,72 Go ; travail de texte surtout) · -
 - 2027-01-01 14:16 · V12 · review · lancé (Opus) · abb85547
 - 2027-01-01 14:26 · V10 · CI · verte avant revue ; revue dès qu'une place se libère (8 agents actifs) · a904f3b3
+- 2027-01-01 14:38 · V6 · dev · fini, 146 + 684 tests ciblés, E2E verts · 5f217708
