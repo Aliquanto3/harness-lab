@@ -239,3 +239,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 23:48 · V15 · CI · verte · 186662b2
 - 2027-01-01 23:48 · V15 · fusion · PR #439 MERGED · 3d6350e5
 - 2027-01-02 00:20 · RUN · pause · redémarrage demandé par Anaël ; V16 en WIP poussé, c1 à rejouer ; suite dans reprise-lot-v.md · -
+- 2027-01-02 00:24 · RUN · reprise · après redémarrage, agent V16 relancé · 1fb8223f
