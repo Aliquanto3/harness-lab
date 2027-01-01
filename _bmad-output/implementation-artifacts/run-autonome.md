@@ -115,3 +115,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 15:20 · V10 · review · passe 1 (Opus) : 3 medium corrigés (« Mon texte » grisé redevient gris ; E2E complété ; trois vitesses sur une ligne à 390 px), 218 vérifications E2E, 0 échec ; fusion dès CI verte · ecb864ab
 - 2027-01-01 15:20 · V10 · recette · « Mon texte » indisponible est grisé, non vert ; à 390 px en projection, les trois vitesses peuvent passer sur deux lignes en allemand · -
 - 2027-01-01 15:20 · V10 · capitalisation · Proposé pour REVIEW.md : bouton mis en couleur par son id : vérifier son état grisé, un sélecteur par id l'emporte sur la règle commune · -
+- 2027-01-01 15:21 · V13 · review · passe 1 (Opus) : 3 medium corrigés (arguments cloud et « Écart » ; exécution oubliée, bloc vide ; essai arrêté dit incomplet), 44/44 vérifications E2E · 94bf59a9
