@@ -16841,7 +16841,7 @@ def _measures_look(
     the ground really behind it), their name written beside it, the bolt filled in yellow; a
     table's figures in Atkinson, aligned, its headings alone in bold. At 1920 px, in both themes
     and in projection; `close`: 32 px at most between two columns. At 390 px, the table keeps
-    the whole width."""
+    the whole width; from 601 to 900 px, it never goes past its card."""
     page = r.page
     size = page.viewport_size
     before = page.evaluate(
@@ -16910,6 +16910,22 @@ def _measures_look(
             )
             if any(gap > 1 for gap in short):
                 problems.append(f"390 px : tableau plus étroit que sa place de {short} px")
+            for width in (601, 768, 900):  # a card narrower than the screen: no column is cut
+                page.set_viewport_size({"width": width, "height": 900})
+                for projection in (False, True):
+                    page.evaluate(
+                        "p => document.documentElement.classList.toggle('projection', p)",
+                        projection,
+                    )
+                    page.wait_for_timeout(400)
+                    past = page.locator(host).last.evaluate(
+                        """host => Math.max(...[...host.querySelectorAll('table')].map(t =>
+                             t.getBoundingClientRect().right
+                             - t.parentElement.getBoundingClientRect().right))"""
+                    )
+                    if past > 1:
+                        where = f"{width} px{', projection' if projection else ''}"
+                        problems.append(f"{where} : tableau dépassé de {past:.0f} px")
     finally:
         page.evaluate(
             "([t, p]) => { const e = document.documentElement;"
@@ -16923,7 +16939,7 @@ def _measures_look(
         not problems,
         f"V2, {what} : icônes de mesure à leur couleur, éclair à fond jaune"
         f"{', colonnes à 32 px au plus' if close and gaps else ''} (1920 px, clair, sombre,"
-        f" projection{' ; 390 px' if gaps else ''})",
+        f" projection{' ; 390 à 900 px' if gaps else ''})",
         " · ".join(problems[:8]),
     )
 
@@ -27922,6 +27938,33 @@ def _rag_lab_costs(r: Run) -> None:
         "coûts du RAG",
         {"duration", "cost", "energy", "carbon"},
         shot="v2-rag",
+    )
+    size = page.viewport_size
+    split: dict[str, list[str]] = {}
+    for width, projection in ((390, False), (390, True), (900, False), (900, True)):
+        page.set_viewport_size({"width": width, "height": 900})
+        page.evaluate("p => document.documentElement.classList.toggle('projection', p)", projection)
+        page.wait_for_timeout(400)
+        # A name on two lines, or a value out of its card.
+        split[f"{width}{' projection' if projection else ''}"] = page.locator(
+            "#rag-cost-cards .rag-cost-row"
+        ).evaluate_all(
+            """rows => rows.filter(row => {
+                 const range = document.createRange();
+                 range.selectNodeContents(row.firstElementChild.lastChild);
+                 const name = range.getBoundingClientRect();
+                 const icon = row.querySelector('dt svg')?.getBoundingClientRect();
+                 return (icon && (icon.bottom <= name.top || icon.top >= name.bottom))
+                   || row.scrollWidth > row.clientWidth + 1;
+               }).map(row => row.textContent)"""
+        )
+    page.evaluate("() => document.documentElement.classList.remove('projection')")
+    page.set_viewport_size(size)
+    page.wait_for_timeout(300)
+    r.check(
+        not any(split.values()),
+        "V2, coûts du RAG : icône sur la ligne de son nom, valeur dans la carte (390, 900 px)",
+        str(split),
     )
 
     def measure(operation: str) -> dict[str, Any]:
