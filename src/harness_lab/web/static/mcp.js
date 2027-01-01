@@ -78,7 +78,7 @@ const store = {
   item: null, // S33: the element tried in window 3, `{kind, index}` (`ask`: the model chooses)
   docMode: "full", // « Documentation complète » | « Lazy loading »
   archView: "after",
-  revision: "stateless", // G8: « Sans état (2026-07-28) » | « Avec poignée de main »
+  revision: "stateless", // G8: « Stateless (2026-07-28) » | « Handshake (avant) »
   revisionAsked: "stateless", // U12: what the last connection to the glossary asked for
   restoring: false,
   announced: new Set(), // the phases and failures already said (status, alert)
@@ -772,11 +772,15 @@ function outboundPayload(request) {
   return box;
 }
 
+// V12: a stateless opening has no handshake, except after a fallback, where it did take place
+// (known at the phase's end).
+const isStateless = (phase) => phase.start?.revision === "stateless" && !phase.end?.revision_fallback_text;
+
 function phaseTitle(phase) {
   const server = serverLabel(phase.server);
   switch (phase.exchange) {
     case "connect":
-      return t("mcp.phase.connect", { server });
+      return t(isStateless(phase) ? "mcp.phase.connect_stateless" : "mcp.phase.connect", { server });
     case "call":
       return t(phase.by === "model" ? "mcp.phase.call_model" : "mcp.phase.call_hand");
     case "read":
@@ -815,13 +819,11 @@ function phaseSummary(phase) {
 }
 
 // The texts of a phase's « Pourquoi ». « Par le modèle » is an `ask` without `of`: the phase
-// of a tool call. G8: a stateless opening has no handshake, except after a fallback, where it
-// did take place (known at the phase's end). S32: why it has none is a text on the protocol's
+// of a tool call. G8: a stateless opening (`isStateless`). S32: why it has none is a text on the protocol's
 // versions, kept in « Révision du protocole »: no « Pourquoi » here (null).
 function phaseWhyKey(phase) {
   const kind = phase.exchange === "ask" && phase.by === "model" ? "call" : phase.exchange;
-  const stateless = phase.start?.revision === "stateless" && !phase.end?.revision_fallback_text;
-  return kind === "connect" && stateless ? null : `phases.${kind}`;
+  return kind === "connect" && isStateless(phase) ? null : `phases.${kind}`;
 }
 
 function renderPhaseWhy(node, phase) {
@@ -1778,12 +1780,15 @@ function buildRevisionChoice() {
     setRevision,
     (value) => (value === "stateless" && isNetwork(store.selected) ? text("g8_revision.network_text") : null),
   );
+  // V12: why choose, and where the difference shows, said before any click.
+  const why = sentence("mcp-note", text("g8_revision.choose_text"));
+  why.id = "mcp-revision-choose";
   // The reason of the greyed choice, written for a public server (no room lost for the glossary,
   // S32); the detail of the revision chosen (`mcp-revision-help`) is in the window of changes.
   const scope = sentence("mcp-note", text("g8_revision.network_text"));
   scope.id = "mcp-revision-scope";
-  group.setAttribute("aria-describedby", scope.id);
-  box.append(group, scope);
+  group.setAttribute("aria-describedby", `${why.id} ${scope.id}`);
+  box.append(group, why, scope);
   $("mcp-revision-slot").append(box);
   renderRevisionChoice();
 }

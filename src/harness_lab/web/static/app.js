@@ -18,7 +18,7 @@ import { icon as picto, iconEl as pictoEl, prependIcon as prependPicto } from ".
 import { createStage } from "./stage.js";
 import { trifectaView } from "./trifecta.js"; // E1
 import { feedBar } from "./bar.js";
-import { carbonText, energyText, footprintLines, measured } from "./footprint-table.js"; // U5
+import { carbonText, energyText, footprintLines, measured, measureIcon } from "./footprint-table.js"; // U5
 import { announceFloating, closeWhenOtherOpens, focusablesIn } from "./floating.js"; // D3 (K-08, K-09)
 import { bindSummary, detailItemId, onDetailChange, openDetail, refreshDetail } from "./detail-drawer.js"; // S16, S17
 import { askPrediction, forgetAnswers, forgetPredictions, loadQuiz, openQuiz, predictionFor, questionsOf, recapNode } from "./quiz.js"; // H3 (I-04, I-05)
@@ -7438,18 +7438,18 @@ function fillGroup(node, open, rowNodes) {
 }
 
 function headParts(node, parts) {
-  // The head's spans, created once: [className, text, pictogram?] each, `null` text hides it.
+  // The head's spans, created once: [className, text, measure?] each, `null` text hides it.
   node.parts ||= parts.map(([className]) => {
     const span = el("span", className);
     node.head.appendChild(span);
     return span;
   });
-  parts.forEach(([className, text, symbol], i) => {
+  parts.forEach(([className, text, kind], i) => {
     const span = node.parts[i];
     if (span.className !== className) span.className = className;
     span.hidden = text === null;
     setText(span, text ?? "");
-    if (symbol && !span.querySelector("svg")) prependPicto(span, symbol); // `setText` dropped it
+    if (kind && !span.querySelector("svg")) span.prepend(measureIcon(kind)); // `setText` dropped it
   });
 }
 
@@ -7659,8 +7659,8 @@ function renderSteps() {
       [`turn-group-status ${statusClass}`, statusLabel],
       ["turn-group-replay", turn.replayOf ? t("main.chat.replay_badge") : null],
       ["turn-group-figures", figures.filter(Boolean).join(" · ")],
-      ["turn-group-footprint is-energy", turnFootprint(turn.footprint, "energy"), "bolt"],
-      ["turn-group-footprint is-carbon", turnFootprint(turn.footprint, "carbon"), "leaf"],
+      ["turn-group-footprint is-energy", turnFootprint(turn.footprint, "energy"), "energy"],
+      ["turn-group-footprint is-carbon", turnFootprint(turn.footprint, "carbon"), "carbon"],
       ["turn-group-message", quote(turn.message)],
     ]);
     node.head.title = turn.message;
