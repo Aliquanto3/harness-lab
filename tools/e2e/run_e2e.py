@@ -17133,7 +17133,7 @@ def _session_footprint(r: Run, what: str) -> None:
         r,
         "#orch-scroll .turn-group-head:has(.is-energy)",
         f"en-tête du tour ({what})",
-        {"energy", "carbon"},
+        {"duration", "energy", "carbon"} | ({"cost"} if "coût estimé" in head else set()),
     )
     top = page.locator("#bar-spend-toggle")
     expect(top).to_be_visible(timeout=5000)
