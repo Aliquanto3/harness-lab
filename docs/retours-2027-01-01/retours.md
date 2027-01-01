@@ -29,10 +29,10 @@ Les six messages de retours du 2026-12-29 au 2026-12-31 ont été comparés au c
 | R06 | Barre du haut | Icône de « Modèles » : pertinente ? la bonne ? | V4 | à faire | |
 | R07 | Barre du haut | Faut-il de la couleur ? | V4 | à faire | |
 | R08 | Barre du haut | Montants de « Dépense » distincts du titre, ou hors du bloc | V4 | à faire | |
-| R09 | Compression | Majuscules des titres « Surprise » et « Résumé » | V6 | à faire | |
+| R09 | Compression | Majuscules des titres « Surprise » et « Résumé » | V6 | codé (PR 428) | à prendre |
 | R10 | Vue humain | Bouton « Scénario suivant » visible en fin de scénario | V1 | à faire | |
 | R11 | Vue humain | Étapes guidées dans tous les modules | V7, V8, V9 | à faire | |
-| R12 | Contexte LLM | Boutons de lecture figés en haut au défilement | V6 | à faire | |
+| R12 | Contexte LLM | Boutons de lecture figés en haut au défilement | V6 | codé (PR 428) | à prendre |
 | R13 | Orchestration | « Répond » : mise en forme des chiffres, icônes en couleur, moins de gras | V5 | audit fait | |
 | R14 | LLM, Transformation | « Mon texte » sur fond vert clair | V10 | codé (PR 427) | à prendre |
 | R15 | LLM, Transformation | « Ralenti… » sur fond orange ou jaune clair | V10 | codé (PR 427) | à prendre |
