@@ -1,15 +1,19 @@
-# Statuts du run autonome du lot T (spec-harness-lab-retours-2026-12-30), dérivés du journal de run-autonome.md.
-# Lot S, terminé : sprint-status-lot-s-2026-12-29.yaml. Run J à Q, en pause : sprint-status-j-q-2026-12-20.yaml.
-last_updated: 2026-12-31 08:50
+# Statuts du run autonome du lot U (spec-harness-lab-retours-2026-12-31), dérivés du journal de run-autonome.md.
+# Lot T, terminé : sprint-status-lot-t-2026-12-30.yaml. Run J à Q, en pause : sprint-status-j-q-2026-12-20.yaml.
+last_updated: 2026-12-31 23:50
 development_status:
-  t1-options-brique-eteinte-lisibles: done
-  t2-couleur-disciplines-bandeau-tiroir: done
-  t3-editer-prompt-memoire-dans-tiroir: done
-  t4-titres-gras-textes-briques: done
-  t5-menu-modeles-logos-chargement-clic: done
-  t6-telecharger-temoin-etape-1: done
-  t7-rag-reference-fiche-bandeau-fleches: done
-  t8-rag-reference-grille-couleur: done
-  t9-mcp-colonnes-selon-etape: done
-  t10-ecarter-modeles-non-textuels-quota: done
-  t11-documentation-recette-version-mixte: done
+  u1-glossaire: done
+  u2-harnais-petits-defauts: done
+  u3-scenario-suivant: done
+  u4-choix-du-modele: done
+  u5-depense-et-empreinte: done
+  u6-tout-installer: done
+  u7-onglet-evaluation: done
+  u8-llm-transformation: done
+  u9-llm-sortie-generation: done
+  u10-llm-chargement-lecture-raisonnement: done
+  u11-llm-imposer-le-format: done
+  u12-mcp-se-connecter: done
+  u13-carte-du-harnais: done
+  u14-emprunts-article: done
+  u15-suite-complete-version-recette-mixte: done
