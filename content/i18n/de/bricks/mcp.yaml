@@ -30,7 +30,7 @@ explanation_text:
     blocks:
       - - "Mit **vollständiger Dokumentation** kommt die Dokumentation jedes Tools in den Kontext. Die Füllstandsanzeige zeigt, wie viel Platz sie einnimmt, Server für Server."
         - "Mit **[[g:lazy_loading|Lazy Loading]]** sieht das Modell nur eine Zeile pro Tool, im Meta-Tool load_tool_doc (ein Tool, das die Dokumentation der anderen lädt). Der Harness lädt eine Dokumentation erst, wenn das Modell sie anfordert."
-      - "Das Ankreuzen von „Laden bei Bedarf“ zeigt sofort in der Füllstandsanzeige den Token-Unterschied zwischen beiden Modi."
+      - "Das Ankreuzen von „Lazy Loading“ zeigt sofort in der Füllstandsanzeige den Token-Unterschied zwischen beiden Modi."
       - "Eine einmal geladene Dokumentation beantwortet den Aufruf während der Runde und bleibt dann bis „Unterhaltung leeren“ geladen:"
       - - "bei einem lokalen Modell bleibt sie im Verlauf, wie jedes Tool-Ergebnis, damit die Engine ihren Cache wiederverwendet;"
         - "bei einem Cloud-Modell kommt sie ab dem nächsten Aufruf in die Liste der Tools (der Verlauf behält davon nur einen kurzen Platzhalter)."

@@ -78,7 +78,7 @@ const store = {
   item: null, // S33: the element tried in window 3, `{kind, index}` (`ask`: the model chooses)
   docMode: "full", // « Documentation complète » | « Lazy loading »
   archView: "after",
-  revision: "stateless", // G8: « Sans état (2026-07-28) » | « Avec poignée de main »
+  revision: "stateless", // G8: « Stateless (2026-07-28) » | « Handshake (avant) »
   revisionAsked: "stateless", // U12: what the last connection to the glossary asked for
   restoring: false,
   announced: new Set(), // the phases and failures already said (status, alert)
@@ -1778,12 +1778,15 @@ function buildRevisionChoice() {
     setRevision,
     (value) => (value === "stateless" && isNetwork(store.selected) ? text("g8_revision.network_text") : null),
   );
+  // V12: why choose, and where the difference shows, said before any click.
+  const why = sentence("mcp-note", text("g8_revision.choose_text"));
+  why.id = "mcp-revision-choose";
   // The reason of the greyed choice, written for a public server (no room lost for the glossary,
   // S32); the detail of the revision chosen (`mcp-revision-help`) is in the window of changes.
   const scope = sentence("mcp-note", text("g8_revision.network_text"));
   scope.id = "mcp-revision-scope";
-  group.setAttribute("aria-describedby", scope.id);
-  box.append(group, scope);
+  group.setAttribute("aria-describedby", `${why.id} ${scope.id}`);
+  box.append(group, why, scope);
   $("mcp-revision-slot").append(box);
   renderRevisionChoice();
 }

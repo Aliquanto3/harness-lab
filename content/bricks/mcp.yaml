@@ -28,7 +28,7 @@ explanation_text:
     blocks:
       - - "En **documentation complète**, la documentation de chaque outil entre dans le contexte. La jauge montre ce qu'elle pèse, serveur par serveur."
         - "En **[[g:lazy_loading|lazy loading]]**, le modèle ne voit qu'une ligne par outil, dans le méta-outil load_tool_doc (un outil qui charge la documentation des autres). Le harnais ne charge une documentation que lorsque le modèle la demande."
-      - "Cocher « Chargement à la demande » montre aussitôt dans la jauge l'écart de tokens entre les deux modes."
+      - "Cocher « Lazy loading » montre aussitôt dans la jauge l'écart de tokens entre les deux modes."
       - "Une documentation chargée répond à l'appel pendant le tour, puis reste chargée jusqu'à « Vider la conversation » :"
       - - "avec un modèle local, elle reste dans l'historique, comme tout résultat d'outil, pour que le moteur réutilise son cache ;"
         - "avec un modèle cloud, elle rejoint la liste des outils dès l'appel suivant (l'historique n'en garde qu'un court talon)."

@@ -513,9 +513,9 @@ def test_the_folded_texts_of_the_first_window():
     from pydantic import ValidationError
 
     content = mcp_lab.load_lab_content("fr")
-    assert content.g8_revision.handshake_label_text == "Avec présentation (avant)"
+    assert content.g8_revision.handshake_label_text == "Handshake (avant)"
     assert content.g8_revision.network_text == (
-        "Ce choix vaut pour le glossaire. Les services publics gardent la présentation."
+        "Ce choix vaut pour le glossaire. Les services publics gardent le handshake."
     )
     assert content.revisions.all_changes_text == "Ce qui a changé dans le protocole"
     assert content.purpose.title_text == "À quoi ça sert ?"
@@ -529,6 +529,27 @@ def test_the_folded_texts_of_the_first_window():
     del data["purpose"]["lead_text"]
     with pytest.raises(ValidationError, match="purpose.lead_text"):
         mcp_lab.McpLabContent.model_validate(data)
+
+
+def test_the_revision_choice_says_why_in_the_three_languages():
+    """V12: « Stateless » and « Handshake » kept in English, the word in brackets translated;
+    the grey text names the glossary and the exchanges pane."""
+    expected = {
+        "fr": ("Handshake (avant)", "glossaire", "« Les échanges »"),
+        "en": ("Handshake (before)", "glossary", "“The exchanges”"),
+        "de": ("Handshake (vorher)", "Glossar", "„Der Austausch“"),
+    }
+    for language, (handshake, glossary, pane) in expected.items():
+        choice = mcp_lab.load_lab_content(language).g8_revision
+        assert choice.stateless_label_text == "Stateless (2026-07-28)"
+        assert choice.handshake_label_text == handshake
+        said = " ".join(choice.choose_text.split())
+        assert glossary in said and pane in said
+        assert "2026" in said
+    assert " ".join(mcp_lab.load_lab_content("fr").g8_revision.choose_text.split()) == (
+        "Le protocole MCP a évolué en juillet 2026. Choisissez la version, puis connectez-vous "
+        "au glossaire ci-dessus : la différence se voit dans « Les échanges »."
+    )
 
 
 def test_the_page_has_three_windows_and_keeps_every_block_of_the_former_panes():
