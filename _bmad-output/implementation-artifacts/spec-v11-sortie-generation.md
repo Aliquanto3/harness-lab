@@ -21,7 +21,7 @@ Story : `_bmad-output/specs/spec-harness-lab-retours-2027-01-01/SPEC.md`, V11. B
 ## Choix à connaître
 
 - Un token « retour à la ligne » se dessine « ↵ » dans un cadre d'une ligne : tant qu'il est le dernier, « dernier » reste à côté ; le saut de ligne apparaît quand un token le suit.
-- La mention « dernier » n'est pas dans le cadre : elle peut passer seule à la ligne.
+- Retouche R18 : le cadre et la mention « dernier » forment un seul bloc (`.llm-sofar-last`, `inline-flex`), qui passe à la ligne entier. Un token plus long que la ligne se replie dans son cadre, la mention à côté. E2E `_lab_sofar_mark` (fr, en, de ; 1600, 1280, 390 px). Remplace le point 3 de la revue ci-dessous (mention sous le cadre).
 
 ## Vérifications
 

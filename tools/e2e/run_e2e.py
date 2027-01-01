@@ -20099,7 +20099,22 @@ _SOFAR_FRAME = """frame => {
   range.selectNodeContents(frame);
   const tops = [...range.getClientRects()].filter(x => x.width > 0.5).map(x => Math.round(x.top));
   const rect = frame.getBoundingClientRect();
+  const mark = box.querySelector('.llm-sofar-mark'), said = mark.getBoundingClientRect();
   return {
+    mark: {
+      text: mark.textContent,
+      // On the frame's line: after it, and inside its height.
+      beside: said.left >= rect.right - 0.5 && said.top >= rect.top - 1
+        && said.bottom <= rect.bottom + 1,
+      past: said.right - right,
+      // In view in the box, which scrolls to its end.
+      seen: said.top >= box.getBoundingClientRect().top
+        && said.bottom <= box.getBoundingClientRect().bottom,
+      // An empty frame has no height to hold the word: after it, across it.
+      across: said.left >= rect.right - 0.5 && said.top < rect.bottom && said.bottom > rect.top,
+      top: said.top,
+      frame_top: rect.top,
+    },
     text: frame.textContent.replaceAll('\\u200b', ''),
     rects: frame.getClientRects().length,
     lines: new Set(tops).size,
@@ -20129,7 +20144,7 @@ def _lab_sofar_draw(r: Run, token: str, spare: int) -> tuple[dict[str, Any], int
     page = r.page
     page.fill("#llm-prompt", "x")
     columns = page.locator("#llm-step-text").evaluate(_SOFAR_COLUMNS)
-    _lab_tokenize(r, "x" * (columns - spare))  # « Tirer » extends the text last cut
+    _lab_tokenize(r, "x" * max(1, columns - spare))  # « Tirer » extends the text last cut
     (r.stack.data_dir / "e2e-witness-token").write_bytes(token.encode("utf-8"))
     step = page.locator("#llm-step-button")
     expect(step).to_be_enabled(timeout=15_000)
@@ -20156,7 +20171,8 @@ def _lab_sofar_frame(r: Run) -> None:
             and got["lines"] == 1
             and got["below"] > 10
             and abs(got["indent"]) < 2
-            and got["past"] <= 0.5,
+            and got["past"] <= 0.5
+            and got["mark"]["beside"],
             f"Sortie ({where}) : en bout de ligne, le cadre passe entier à la ligne, espace"
             " comprise",
             str(got),
@@ -20173,7 +20189,10 @@ def _lab_sofar_frame(r: Run) -> None:
             and got["below"] > 10
             and abs(got["indent"]) < 2
             and got["past"] <= 0.5
-            and got["sideways"] <= 0,
+            and got["sideways"] <= 0
+            and got["mark"]["beside"]
+            and got["mark"]["seen"]
+            and got["mark"]["past"] <= 0.5,
             f"Sortie ({where}) : un token plus long que la ligne se replie dans un seul cadre,"
             " sans déborder",
             str(got),
@@ -20183,7 +20202,7 @@ def _lab_sofar_frame(r: Run) -> None:
     try:
         whole("1600")
         long("1600")
-        got, _ = _lab_sofar_draw(r, "\n", 8)
+        got, _ = _lab_sofar_draw(r, "\n", 20)
         r.check(
             got["text"].rstrip() == "↵"
             and got["rects"] == 1
@@ -20216,6 +20235,57 @@ def _lab_sofar_frame(r: Run) -> None:
         if page.evaluate("document.documentElement.classList.contains('projection')"):
             _toggle_projection(page)
         page.set_viewport_size({"width": 1600, "height": 1000})
+        page.fill("#llm-prompt", _FRANCE)
+
+
+def _lab_sofar_mark(r: Run) -> None:
+    """V11 (R18): « dernier » stays on the line of the drawn token's frame, and the two go to the
+    next line together when they do not both fit; three languages, 1600, 1280 and 390 px.
+    Always ends in French."""
+    page = r.page
+    order = r.stack.data_dir / "e2e-witness-token"
+    try:
+        for lang in ("fr", "en", "de"):
+            if lang != "fr":
+                r.goto_app()
+                _switch_language(r, lang)
+            _goto_lab(r)
+            word = _content(lang, "llm_lab.yaml")["stages"]["output"]["sofar_last_text"]
+            for width in (1600, 1280, 390):
+                page.set_viewport_size({"width": width, "height": 900})
+                for token in (" Paris", " Lisbon"):
+                    # Room for both, for the frame alone, for neither.
+                    for spare, wraps in ((20, False), (len(token) + 2, True), (3, True)):
+                        got, _ = _lab_sofar_draw(r, token, spare)
+                        mark = got["mark"]
+                        r.check(
+                            mark["text"] == word
+                            and mark["beside"]
+                            and mark["past"] <= 0.5
+                            and got["rects"] == 1
+                            and got["lines"] == 1
+                            and (got["below"] > 10) == wraps
+                            and (not wraps or abs(got["indent"]) < 2),
+                            f"Sortie ({lang}, {width} px, {token!r}, {spare} caractères libres) :"
+                            f" « {word} » sur la ligne de son cadre, les deux à la ligne ensemble",
+                            str(got),
+                        )
+                    if lang == "fr" and token == " Lisbon":
+                        r.shot_element(f"v11-dernier-{width}", "#llm-step-sofar")
+            got, _ = _lab_sofar_draw(r, "", 8)
+            r.check(
+                got["text"] == "" and got["mark"]["across"] and got["mark"]["past"] <= 0.5,
+                f"Sortie ({lang}) : un token vide garde son cadre, « {word} » à côté",
+                str(got),
+            )
+            page.set_viewport_size({"width": 1600, "height": 1000})
+    finally:
+        order.unlink(missing_ok=True)
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        if r.state().get("language") != "fr":
+            r.goto_app()
+            _switch_language(r, "fr")
+        _goto_lab(r)
         page.fill("#llm-prompt", _FRANCE)
 
 
@@ -20770,6 +20840,7 @@ def _lab_generation(r: Run) -> None:
             f"{page.inner_text('#input-tag')} · {_lane_tokens(page, 'a')}",
         )
         _lab_sofar_frame(r)
+        _lab_sofar_mark(r)
         _lab_lanes_aligned(r)
         r.check(
             len(r.fake_calls()) == calls,
