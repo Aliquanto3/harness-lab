@@ -4147,7 +4147,9 @@ function guideObstacle(step) {
   const [action, arg = ""] = (step.action || "").split(":");
   const [condition, tool = ""] = step.done_when.split(":");
   const blocking = [];
+  // V16: a brick the step declares it needs (`needs`, never a server or an option) blocks it too.
   if (action === "brick_on") blocking.push(arg);
+  if (step.needs && !step.needs.includes(".")) blocking.push(step.needs);
   if (action === "option_on") blocking.push(arg.split(".")[0]);
   const needed = [];
   if (condition === "tool_called" || condition === "tool_asked") {
@@ -4180,7 +4182,8 @@ function guideNow(state) {
   if (refused && refused.scenario === scenario.id && refused.step === g.current && refused.moment === guideMoment())
     return offer("skip", refused.why, true);
   const obstacle = guideObstacle(step);
-  if (obstacle?.blocks) return offer("skip", obstacle.why);
+  // V16: one instruction only: the reason and its way out, never beside the step's sentence.
+  if (obstacle?.blocks) return offer("skip", obstacle.why, true);
   if (g.steps[g.current].missed) {
     const tool = toolLabel(step.done_when.split(":")[1]);
     return offer("replay", t("main.h1_guide.missed", { tool }), true);

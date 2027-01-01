@@ -105,8 +105,20 @@
 .ev-step { display: grid; gap: var(--spacing-1); }
 .ev-main .ev-step-name { color: var(--color-ink-soft); font-size: var(--typography-body-sm-font-size); overflow-wrap: anywhere; }
 .ev-main .ev-text { box-sizing: border-box; max-width: none; max-height: 24em; margin: 0; overflow: hidden auto; overflow-wrap: anywhere; white-space: pre-wrap; }
-.ev-main pre.ev-text { padding: var(--spacing-2); border-radius: var(--rounded-sm); background: var(--color-segment-free); font: var(--typography-code-font-weight) var(--typography-code-font-size) / 1.5 var(--typography-code-font-family); }
+.ev-main pre.ev-text { padding: var(--spacing-2); border-radius: var(--rounded-sm); font: var(--typography-code-font-weight) var(--typography-code-font-size) / 1.5 var(--typography-code-font-family); }
 .ev-main .ev-rich { white-space: normal; }
+/* V16: a text cut by its box says there is more: a scrollbar always drawn (never the overlay one,
+   gone at rest) and a shade on the edge past which it goes on, hidden once scrolled to it. */
+.ev-main .ev-text {
+  --ev-under: var(--color-surface-raised);
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-ink-soft) transparent;
+  background:
+    linear-gradient(transparent, var(--ev-under) 70%) bottom / 100% 3em no-repeat local,
+    linear-gradient(transparent, color-mix(in srgb, var(--color-ink) 24%, transparent)) bottom / 100% 1.25em no-repeat scroll,
+    var(--ev-under);
+}
+.ev-main pre.ev-text { --ev-under: var(--color-segment-free); }
 .ev-rich > :not(:last-child) { margin-bottom: var(--spacing-2); }
 .ev-rich :is(ul, ol) { margin-top: 0; padding-left: var(--spacing-5); }
 .ev-rich > :is(ul, ol):last-child { margin-bottom: 0; }

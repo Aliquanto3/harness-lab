@@ -21,7 +21,8 @@
 //            The rows are drawn in the order given; a row not given is not drawn.
 //   label    the table's name for a screen reader (« Coût et empreinte » by default).
 //   partialMark  the sign that replaces « (partiel) » where the screen explains it beside the
-//            table (« * », the bar's panel).
+//            table (the bar's panel): one sign, or one per row kind (`{ cost: "*", water: "‡" }`).
+//            The sign is hidden from a screen reader, which hears « (partiel) » in the cell.
 //
 // footprintRows(measures) → the five rows above, from one « measure » per column. A measure is
 // the server's common format: `model_call_ended`, `llm_generation_ended`, `turn_ended` and
@@ -68,7 +69,19 @@ export const waterText = (min, max) => (max < 1 ? rangeText(min * 1000, max * 10
 
 const RANGES = { energy: energyText, carbon: carbonText, water: waterText };
 
-const partialText = (text, mark) => (mark ? `${text}${mark}` : t("common.footprint.partial", { value: text }));
+const partialText = (text, mark) => (mark ? text : t("common.footprint.partial", { value: text }));
+
+// A sign that refers to a note written once beside the table: seen, and `said` read in its place.
+export function markNodes(sign, said = t("common.bar.spend.partial")) {
+  const mark = document.createElement("span");
+  mark.className = "partial-mark";
+  mark.setAttribute("aria-hidden", "true");
+  mark.textContent = sign;
+  const heard = document.createElement("span");
+  heard.className = "sr-only";
+  heard.textContent = said;
+  return [mark, heard];
+}
 
 function costText(cost, mark) {
   if (cost.local) return t("common.footprint.cost_local", { zero: usdText(0) });
@@ -115,7 +128,10 @@ export function footprintTable({ columns, rows, label, partialMark }) {
       const value = row.values[at];
       const cell = line.insertCell();
       cell.className = value === null || value === undefined ? "is-unmeasured" : "number";
-      cell.textContent = cellText(row.kind, value, partialMark);
+      const mark = typeof partialMark === "object" ? partialMark?.[row.kind] : partialMark;
+      cell.textContent = cellText(row.kind, value, mark);
+      const partial = value !== null && typeof value === "object" && value.partial && !value.local && !value.free && !value.unknown;
+      if (mark && partial) cell.append(...markNodes(mark));
     });
   }
   return table;

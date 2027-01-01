@@ -4312,7 +4312,7 @@ p.brick-pending {
 }
 
 .guide-count::after {
-  content: " ·";
+  content: "\00a0·";
   display: inline-block;
   text-decoration: none;
 }
@@ -4571,6 +4571,43 @@ p.brick-pending {
   }
 }
 
+/* V16: where the elements around it are closer than the frame is wide (a line of
+   Orchestration, a prompt in its scrolling row, the header's buttons, a brick's name), the same
+   rule as V9: the frame is drawn inside the element, so it covers no neighbour and no box cuts
+   it. Their padding is thinner than the answer's: the dashes alone, on the element's edge. */
+:is(.suggested-prompt, .turn-step-line, .brick-name, .pane-title, .arch-hook-strip, .compact-choices,
+  #clear-conversation, #more-actions, #compare-turns, #trifecta-toggle, #harness-map-open, #gauge-bar).guide-target {
+  outline-width: 3px;
+  outline-offset: -3px;
+  box-shadow: none;
+}
+
+/* Projected, 4 px as elsewhere; a line of Orchestration has 3 px around its texts. */
+:root.projection :is(.suggested-prompt, .brick-name, .pane-title, .arch-hook-strip, .compact-choices,
+  #clear-conversation, #more-actions, #compare-turns, #trifecta-toggle, #harness-map-open, #gauge-bar).guide-target {
+  outline-width: 4px;
+  outline-offset: -4px;
+}
+
+:root.projection .turn-step-line.guide-target {
+  outline-width: 3px;
+  outline-offset: -3px;
+}
+
+/* A name and a title have no padding of their own: 4 px beside their text for the frame, taken
+   back by the margin, nothing moves (4 px above and below too). */
+:is(.brick-name, .pane-title).guide-target {
+  margin: -4px;
+  padding: 4px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.suggested-prompt, .turn-step-line, .brick-name, .pane-title, .arch-hook-strip, .compact-choices,
+    #clear-conversation, #more-actions, #compare-turns, #trifecta-toggle, #harness-map-open, #gauge-bar).guide-target.guide-glow {
+    animation-name: guide-glow-inside;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .guide-target.guide-glow {
     animation: none;
@@ -4601,16 +4638,26 @@ p.brick-pending {
 
 .suggested-prompt {
   min-height: var(--spacing-hit-target-min);
-  padding: 0 var(--spacing-3);
+  /* V16: over several lines, the text keeps off the bubble's edge: a margin above and below,
+     and corners of half a one-line chip (a full pill's would cut into a tall one). */
+  padding: 6px var(--spacing-3);
   background: var(--color-surface-raised);
   color: var(--color-ink);
   border: 1px solid var(--color-line-strong);
-  border-radius: var(--rounded-full);
+  border-radius: calc(var(--spacing-hit-target-min) / 2);
   font: var(--typography-label-font-weight) var(--typography-label-font-size) /
     var(--typography-label-line-height) var(--typography-label-font-family);
   text-align: left;
   overflow-wrap: anywhere;
   cursor: pointer;
+}
+
+/* V16 (rule C1): in a narrow window the prompts take more lines, and 6 px around each would
+   leave the conversation under its 138 px (1280 x 1024, German). */
+@media (max-width: 1365px) {
+  .suggested-prompt {
+    padding-block: 1px;
+  }
 }
 
 /* ---------- story 11: cloud model in the schema, Contexte LLM banner ---------- */
@@ -6446,6 +6493,7 @@ body > .site-nav {
 
   .suggested-prompt {
     min-height: 24px;
+    padding-block: 0; /* one line, cut by an ellipsis: the row keeps C1's height */
   }
 
   /* WCAG 2.4.7: the strip clips what passes its box (it scrolls sideways), so the focus ring is

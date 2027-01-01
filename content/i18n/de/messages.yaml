@@ -61,7 +61,7 @@ session:
     section_invalid: Der Abschnitt [rag.embedding] ist ungültig.
     declaration_invalid: Die Deklaration des Embedding-Modells ist ungültig.
     build: "Klicken Sie auf der RAG-Karte auf „Index erstellen“"
-    download_then_build: "Laden Sie zuerst das Embedding-Modell herunter und klicken Sie dann auf „Index erstellen“"
+    download_then_build: "Laden Sie zuerst das Embedding-Modell herunter und klicken Sie dann auf der RAG-Karte auf „Index erstellen“"
     vec_unavailable: "Nicht verfügbar: Die Erweiterung sqlite-vec lässt sich in diesem Python nicht laden ({why}). Das RAG kann seinen Index nicht lesen; die anderen Bausteine funktionieren."
     index_absent: "Nicht verfügbar: Index fehlt ({path}). {build}."
     index_unreadable: "Nicht verfügbar: Der Index {path} ist unlesbar ({kind}). {build}, um ihn neu zu erstellen."
