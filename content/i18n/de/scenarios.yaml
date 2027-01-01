@@ -822,7 +822,7 @@ scenarios:
       - Senden Sie den Prompt.
     guide_steps:
       - {target: "trifecta", done_when: "manual"}
-      - {target: "option:tools.fetch_page", done_when: "trio_cut", action: "option_off:tools.fetch_page"}
+      - {target: "trifecta", done_when: "trio_cut", learner_decides: true}
       - {target: "chip:0", done_when: "tool_asked:read_file", action: "send:0"}
     trainer_notes_text: >-
       Aufbau: Bausteine Kurzzeitgedächtnis, Systemprompt, Tools und Hooks; Tools get_datetime,
@@ -973,31 +973,31 @@ scenarios:
       erneut ab; die Cache-Anzeige zeigt den nächsten Aufruf als Schreiben, Ursache
       „Kompaktierung“. Gleitendes Fenster: kein Modellaufruf, die ältesten Austausche werden
       entfernt („N Austausche entfernt“), Ursache „gleitendes Fenster“; vergleichen Sie, was das
-      Modell noch vom Protokoll weiß. Die Schaltfläche „Kompaktieren ▾“ neben „Unterhaltung
+      Modell noch von den Besprechungsnotizen weiß. Die Schaltfläche „Kompaktieren ▾“ neben „Unterhaltung
       leeren“ wendet dieselben Strategien auch ohne Überlauf an.
     bricks: [short_memory, system_prompt, tools]
     tools: [read_file]
     overflow_prompt: 3
     prompts:
       - >-
-        Rufe das Tool read_file für journal_serveur.log auf und sag mir dann, auf welchen
-        schweren Fehler die Sicherung heute Nacht gestoßen ist.
+        Rufe das Tool read_file für guide_harnais.md auf und sag mir dann in einem Satz, was
+        ein Agent-Harness ist.
       - >-
-        Rufe das Tool read_file für alertes_siem.log auf und sag mir dann, welche Warnung
-        die schwerste ist.
+        Rufe das Tool read_file für notes_reunion.txt auf und sag mir dann, wann die
+        Vorstellung stattfindet.
       - >-
-        Rufe das Tool read_file für journal_serveur.log erneut auf und sag mir dann, ob der
-        schwere Fehler der Sicherung einer der Warnungen entspricht.
+        Rufe das Tool read_file für guide_harnais.md erneut auf und sag mir dann, was die
+        Kompaktierung macht.
     # Lot V (V8) : le parcours guidé.
     do_steps_text:
-      - "Senden Sie den ersten Prompt: Das Modell liest das Protokoll."
-      - "Senden Sie den zweiten Prompt: Die Warnmeldungen kommen dazu."
+      - "Senden Sie den ersten Prompt: Das Modell liest den Leitfaden."
+      - "Senden Sie den zweiten Prompt: Die Besprechungsnotizen kommen dazu."
       - "Senden Sie den dritten Prompt: Das Fenster läuft über."
       - "Klicken Sie auf der Karte „Kontext überschritten“ auf „Kompaktieren“."
       - "Optional: neu starten, erneut überlaufen lassen, „Gleitendes Fenster“ wählen."
     guide_steps:
-      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
-      - {target: "chip:1", done_when: "turn_completed:2", action: "send:1"}
+      - {target: "chip:0", done_when: "tool_called:read_file", action: "send:0"}
+      - {target: "chip:1", done_when: "turn_ended:2", action: "send:1"}
       - {target: "chip:2", done_when: "turn_ended:3", action: "send:2"}
       - {target: "overflow", done_when: "overflow_resolved", learner_decides: true}
       - {target: "overflow", done_when: "manual", optional: true}

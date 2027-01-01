@@ -4189,9 +4189,10 @@ function guideNow(state) {
   if (step.action) return offer("do", why);
   if (step.done_when === "manual") return offer("read", why);
   // The learner's decision; the card it is about never came (the turn is over): no dead end.
+  // V8: no card to wait for (the side of the trio to remove): the step can be passed at once.
   const [target] = step.target.split(":");
   const waited = target === "approval" || target === "overflow";
-  const missing = waited && store.sessionState?.state === "idle" && shownTurns().length > 0 && !guideTargetElement(state);
+  const missing = !waited || (store.sessionState?.state === "idle" && shownTurns().length > 0 && !guideTargetElement(state));
   return offer(missing ? "skip" : null, why);
 }
 
@@ -4427,7 +4428,8 @@ function renderGuide() {
 // « C'est lu, étape suivante »; `replay`, with « Passer cette étape » beside it, as a small model
 // may never call the tool; `skip`: « Passer cette étape » in the button's place; `do`: the
 // pictogram « Faire cette étape ». No button when all is done in the journey's last scenario, nor
-// on the learner's decision (`learner_decides` in scenarios.yaml, a test checks it). Never
+// while a card waits for the learner's decision (`learner_decides` in scenarios.yaml, a test
+// checks it); a decision without a card (the trio) offers `skip` alone. Never
 // `disabled`: a disabled button loses the keyboard focus.
 function renderGuideButton(now) {
   const button = document.getElementById("guide-do");

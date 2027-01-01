@@ -4420,8 +4420,18 @@ p.brick-pending {
   .pane-body-human:has(.guide-why:not([hidden])):has(.guide-count[aria-expanded="false"])
     .suggested-prompts:not(:focus-within),
   /* V8: the trio's band takes a row too, beside a button with its text. */
-  .pane-body-human:has(.trifecta-summary:not([hidden])):has(.guide-do:is(.is-read, .is-next)):has(.guide-count[aria-expanded="false"])
+  .pane-body-human:has(.trifecta-summary:not([hidden])):has(.guide-do:is(.is-read, .is-skip, .is-next)):has(.guide-count[aria-expanded="false"])
     .suggested-prompts:not(:focus-within) {
+    display: none;
+  }
+}
+
+/* V8 (rule C1): while H5's card waits, the composer's reason and « Arrêter » take a row more: 132 px
+   of conversation at 1366 x 768 in German, 108 with the quiz's chip, which wraps the composer. No
+   prompt can be sent then: both give their row back until the card is answered. */
+@media (max-height: 800px) {
+  .pane-body-human:has(.approval-actions):has(.guide:not([hidden])):has(.guide-count[aria-expanded="false"])
+    :is(.suggested-prompts:not(:focus-within), .quiz-chip:not(:focus)) {
     display: none;
   }
 }

@@ -290,7 +290,7 @@ def test_the_steps_of_modules_5_to_8_are_the_spec_s():
         ],
         "lethal_trio": [
             ("manual", None),
-            ("trio_cut", "option_off:tools.fetch_page"),
+            ("trio_cut", None),
             ("tool_asked:read_file", "send:0"),
         ],
         "subagent": [
@@ -307,14 +307,15 @@ def test_the_steps_of_modules_5_to_8_are_the_spec_s():
             ("turn_completed:3", "send:1"),
         ],
         "compaction": [
-            ("turn_completed:1", "send:0"),
-            ("turn_completed:2", "send:1"),
+            ("tool_called:read_file", "send:0"),
+            ("turn_ended:2", "send:1"),
             ("turn_ended:3", "send:2"),
             ("overflow_resolved", None),
             ("manual", None),
         ],
     }
-    # H5 and the overflow stay the learner's; only the sliding window is optional.
+    # H5, the side of the trio to remove and the overflow stay the learner's; only the sliding
+    # window is optional.
     flags = {
         (i, n, g.learner_decides, g.optional)
         for i in MODULES_5_TO_8
@@ -323,6 +324,7 @@ def test_the_steps_of_modules_5_to_8_are_the_spec_s():
     }
     assert flags == {
         ("injection_doc", 2, True, False),
+        ("lethal_trio", 1, True, False),
         ("compaction", 3, True, False),
         ("compaction", 4, False, True),
     }
