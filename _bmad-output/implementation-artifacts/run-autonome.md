@@ -205,3 +205,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 19:22 · V8 · à corriger · sans l'extra guardrails, parcours_securite et parcours_etroit_58 expirent après guardrails_on étape 2, aussi sur ca58b508 seule : vérifier qu'il n'y a pas d'impasse pour l'apprenant · ca58b508
 - 2027-01-01 19:25 · V8 · revue passe 1 · 1 high (compaction) et 3 medium corrigés, poussés ; NE PAS FUSIONNER encore · e5b4c998
 - 2027-01-01 19:25 · V8 · reste · mcp_attach rouge (103 px de conversation au lieu de 137 à 1280 × 720 ; rejouer sur main d'abord) ; jouer guardrails_on, subagent, compression, clear_tool_results, compact_button, brick_editors, disciplines, parcours_contexte, parcours_langues_58, parcours_etroit_58 ; parcours sans l'extra guardrails ; CI de e5b4c998 · -
+- 2027-01-01 19:25 · V9 · à savoir · à la fusion de V8, revealInPane existe des deux côtés : garder une seule copie ; compaction a changé de prompts et de conditions · -
