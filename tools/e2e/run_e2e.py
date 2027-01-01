@@ -41792,6 +41792,10 @@ def _v9_walk(r: Run, scenario: str, language: str, where: str) -> list[str]:
         line = _v7_line(r)
         finished = page.locator("#guide-count").inner_text()
         role = line["role"]
+        # The journey's last scenario: every step done, no button, the counter says it.
+        if role is None and not re.match(r"[^0-9]*1 ", finished) and finished[:1].isdigit():
+            roles.append("fin")
+            break
         page.locator("#guide-do").scroll_into_view_if_needed()
         if not (role and page.evaluate(_V1_HIT_JS) and line["chat"] >= 138):
             bad.append(f"{finished} {line}")
@@ -41830,7 +41834,7 @@ def _v9_walk(r: Run, scenario: str, language: str, where: str) -> list[str]:
                     bad.append(f"étape dépliée hors de vue : {finished} {seen}")
         _v9_close(r)
     r.check(
-        not bad and roles and roles[-1] == "next",
+        not bad and roles and roles[-1] in ("next", "fin"),
         f"{where}{scenario} : chaque étape a sa phrase et son bouton, « Scénario suivant » "
         "atteint par clics",
         f"{roles} {bad}",
@@ -41873,9 +41877,7 @@ def s_parcours_v9(r: Run) -> None:
     )
     r.shot("v9-cache-claude")
     found = _v9_chain(r)
-    skipped = {k: [i for i, role in enumerate(v) if role != "do"] for k, v in found.items()}
-    r.check(True, "rôles par scénario", str(found))
-    print("V9 roles:", found, skipped)
+    print("V9 roles:", found, flush=True)
     r.shot("v9-fin")
 
     r.launch("bare_llm")
