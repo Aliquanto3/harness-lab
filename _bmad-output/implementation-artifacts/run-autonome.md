@@ -151,3 +151,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 16:06 · V3 · décision · V14 devra prouver R03 par de vrais tours sur le faux serveur cloud (cache, surcoût, prix inconnu) : l'E2E spend_bilan part d'une réponse /api/state préparée · -
 - 2027-01-01 16:06 · V3 · recette · libellés « Lecture cache » et « Écriture cache 5 min » gardés ; pied avec le plafond seul ; « Installer » sous la note ; bilan après un vrai échange cloud avec cache · -
 - 2027-01-01 16:08 · V1 · revue passe 1 · 1 medium corrigé (prompts suggérés perdus sous 800 px de haut), 103 vérifications E2E sur le code final, 0 échec · c9cf76b3
+- 2027-01-01 16:08 · V1 · Proposé pour REVIEW.md · élément masqué faute de place : un clic visible le ramène, il ne disparaît pas s'il a le focus, et la limite est mesurée (1366 × 768 compris), pas arrondie · -
