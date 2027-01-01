@@ -114,6 +114,15 @@
   <!-- U7: the seventh tab, the cases of the agent. What does not change is here; the settings, the
        cases, their tries and the comparison are drawn by evaluation.js from /api/agent_eval/*. -->
   <main class="ev-main" id="main-content" tabindex="-1">
+    <!-- V9: the guided tour's line (evaluation-guide.js), for a scenario with steps on this page. -->
+    <div class="ev-guide" id="ev-guide" role="group" aria-label="Parcours guidé" data-i18n-aria-label="main.h1_guide.toggle" hidden>
+      <span class="ev-guide-count" id="ev-guide-count"></span>
+      <span id="ev-guide-step"></span>
+      <span class="ev-guide-why" id="ev-guide-why"></span>
+      <button type="button" class="ev-button" id="ev-guide-do" hidden></button>
+      <span class="ev-soft" id="ev-guide-warning" data-i18n="main.h1_guide.next_warning" hidden>La conversation sera vidée.</span>
+    </div>
+    <p class="sr-only" id="ev-guide-live" aria-live="polite"></p>
     <h1 data-i18n="evaluation.title">L'agent marche-t-il encore après un changement ?</h1>
     <p class="ev-lede" data-i18n="evaluation.lede">Vous changez de modèle ou de prompt : tout semble aller, mais un cas qui passait peut échouer. Ici, des demandes types sont rejouées et vérifiées de la même façon à chaque fois.</p>
     <ol class="ev-steps" aria-label="Les trois étapes" data-i18n-aria-label="evaluation.steps.label">
@@ -134,5 +143,6 @@
   </main>
 
   <script type="module" src="/static/evaluation.js"></script>
+  <script type="module" src="/static/evaluation-guide.js"></script>
 </body>
 </html>

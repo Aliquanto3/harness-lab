@@ -8946,6 +8946,10 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         active, steps = self._guide_steps()
         with self._lock:
             enabled, facts = self._guide_enabled, list(self._guide_facts)
+            # V9: a run of agent cases has no scenario while it lasts; the tour, which nothing
+            # it does can check, stays as it was (the page Évaluation reads it then).
+            if self._eval_run is not None and self._guide_emitted is not None:
+                return self._guide_emitted | {"enabled": enabled}
         conditions = [s.done_when for s in steps]
         done = guide.evaluate(conditions, facts)
         missed = guide.missed(conditions, facts)  # V7: the last turn went without the tool

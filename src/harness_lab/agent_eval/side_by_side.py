@@ -111,6 +111,8 @@ def _short(step: RawStep, lang: str) -> tuple[Hashable, str]:
         return ("answer", True), msg("agent_eval.step.answer", lang, text=shown)
     if what == "no_answer" and data.get("withheld"):
         return ("answer", "withheld"), msg("agent_eval.transcript.withheld", lang)
+    if what == "no_answer" and data.get("cut"):
+        return ("answer", "cut"), msg("agent_eval.transcript.reasoning_cut", lang)
     if what == "no_answer":
         return ("answer", False), msg("agent_eval.step.no_answer", lang)
     if what == "summary":

@@ -81,6 +81,8 @@ def _step(raw: RawStep, lang: str) -> TranscriptStep:
         key = "delegate" if data["tool"] == "delegate" else f"ask_{who}"
         arguments = _arguments(data["arguments"])
         return titled("ask", key, tool=data["tool"], arguments=arguments, text=raw.said)
+    if what == "no_answer" and data.get("cut"):
+        return titled("answer", "reasoning_cut")
     if what == "no_answer":
         return titled("answer", "withheld" if data.get("withheld") else f"no_answer_{who}")
     if what in ("answer", "summary"):

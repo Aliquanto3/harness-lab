@@ -4475,6 +4475,24 @@ p.brick-pending {
   }
 }
 
+/* V9 (rule C1): a long reason (the guardrails' extra missing: 123 px of conversation in French, 107 in
+   German) keeps two rows and scrolls in them, a tab stop then (`syncCappedStrips`): nothing of it
+   is lost, and the list the counter opens shows it whole. */
+@media (max-height: 750px) {
+  .pane-body-human:has(.guide-count[aria-expanded="false"]) .guide-why.is-long:not([hidden]) {
+    display: inline-block;
+    max-height: 2lh;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    vertical-align: top;
+  }
+}
+
+.guide-why:focus-visible {
+  outline: var(--spacing-stroke-min) solid var(--color-focus);
+  outline-offset: -2px;
+}
+
 /* V8 (rule C1): while H5's card waits, the composer's reason and « Arrêter » take a row more: 132 px
    of conversation at 1366 x 768 in German, 108 with the quiz's chip, which wraps the composer. No
    prompt can be sent then: both give their row back until the card is answered. */
@@ -4526,6 +4544,30 @@ p.brick-pending {
   }
   to {
     box-shadow: 0 0 0 2px var(--color-accent), 0 0 0 12px transparent;
+  }
+}
+
+/* V9: the answer and H5's card touch the edges of the conversation, which scrolls and so cuts
+   what is drawn around them: their frame is drawn inside their own padding, no message moves. */
+.chat > :is(.bubble, .approval-card).guide-target {
+  outline-offset: -7px;
+  box-shadow: inset 0 0 0 2px var(--color-accent);
+}
+
+:root.projection .chat > :is(.bubble, .approval-card).guide-target {
+  outline-offset: -8px;
+}
+
+.chat > :is(.bubble, .approval-card).guide-target.guide-glow {
+  animation-name: guide-glow-inside;
+}
+
+@keyframes guide-glow-inside {
+  from {
+    box-shadow: inset 0 0 0 2px var(--color-accent);
+  }
+  to {
+    box-shadow: inset 0 0 0 9px transparent;
   }
 }
 

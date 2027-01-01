@@ -831,11 +831,6 @@ def test_every_scenario_fits_the_default_window_with_every_prompt(index, loop, w
         session.close()
 
 
-# The guide read by `compaction`, in characters per token: 3.2 (Phi-3.5) to 4.2 (Gemma 2) with
-# the tokenizers of seven small models, 3.9 with Qwen3.5's (review of V8, 2027-01-01).
-DENSE = 3.5
-
-
 class _DenseEngine(FakeEngine):
     """A local model that counts as a real tokenizer does on prose, and whose answers are long
     (« ~ », a token each)."""

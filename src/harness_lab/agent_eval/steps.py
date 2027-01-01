@@ -137,7 +137,23 @@ def read_steps(envelopes: Iterable[Envelope]) -> list[RawStep]:
             harness("error", env, cause=p.get("cause"), text=str(p.get("message_text", "")))
         elif kind == "turn_ended" and is_main(env) and p.get("status") != "completed":
             harness("ended", env, status=str(p.get("status", "")))
+            if p.get("status") == "cancelled":
+                _cut_short(steps)
     return steps
+
+
+def _cut_short(steps: list[RawStep]) -> None:
+    """V9: a stopped turn's last call wrote no answer because it was stopped, not because the
+    model had nothing to say: the step goes, or keeps its reasoning as « interrompue »."""
+    at = len(steps) - 1
+    while at >= 0 and steps[at].what in ("ended", "subagent"):
+        at -= 1
+    if at < 0 or steps[at].what != "no_answer" or steps[at].data.get("withheld"):
+        return
+    if steps[at].reasoning:
+        steps[at].data["cut"] = True
+    else:
+        del steps[at]
 
 
 def _never_ran(env: Envelope) -> bool:

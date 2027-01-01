@@ -168,3 +168,39 @@
   body.annex-page:has(.ev-main) { padding-inline: var(--spacing-3); }
   .ev-table tbody th { width: 110px; }
 }
+
+/* V9: the guided tour's line, kept in sight while the page scrolls. */
+.ev-guide {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+  margin-block-end: var(--space-3, 0.75rem);
+  padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
+  background: var(--color-surface);
+  border: 2px solid var(--color-focus);
+  border-radius: 8px;
+}
+
+.ev-guide[hidden],
+.ev-guide [hidden],
+.ev-guide-why:empty {
+  display: none;
+}
+
+.ev-guide-count {
+  font-weight: 700;
+}
+
+.ev-guide .ev-button {
+  white-space: normal;
+  text-align: start;
+}
+
+.ev-guide-target {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}

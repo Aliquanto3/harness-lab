@@ -2841,6 +2841,8 @@ trainer:
 
 # U7: the page Évaluation (evaluation.html, evaluation*.js).
 evaluation:
+  guide:
+    back: "In Harness weitermachen"
   page_title: "HarnessLab — Agentenbewertung"
   title: "Funktioniert der Agent nach einer Änderung noch?"
   lede: "Sie wechseln das Modell oder den Prompt: Alles scheint in Ordnung, doch ein zuvor bestandener Fall kann scheitern. Hier werden typische Anfragen erneut gespielt und jedes Mal gleich geprüft."

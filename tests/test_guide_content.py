@@ -8,9 +8,11 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+import yaml
 from fake_engine import scenario_ids
 from pydantic import ValidationError
 
+from harness_lab import config
 from harness_lab import scenarios as scenarios_module
 from harness_lab.scenarios import ScenariosContent, load_scenarios
 from harness_lab.session import guide
@@ -41,6 +43,25 @@ STEPS = {
     "subagent": 3,
     "compression": 6,
     "compaction": 5,
+}
+# V9: cache, evaluation, conclusion, trades, annexes.
+STEPS_V9 = {
+    "cache_read": 4,
+    "cache_prefix": 6,
+    "cache_claude": 4,
+    "eval_fail": 3,
+    "eval_case": 5,
+    "eval_suite": 5,
+    "eval_compare": 6,
+    "harness_map": 2,
+    "data_flows": 5,
+    "soc": 3,
+    "iam": 4,
+    "sovereignty": 6,
+    "rag_rerank": 5,
+    "caveman": 3,
+    "cache_expiry": 5,
+    "cache_bilan": 5,
 }
 MODULES_5_TO_8 = list(STEPS)[list(STEPS).index("skills") :]
 # The word of an optional step, per language.
@@ -174,10 +195,12 @@ def _real(lang: str) -> ScenariosContent:
 @pytest.mark.parametrize("lang", ["fr", "en", "de"])
 def test_modules_1_to_8_declare_steps_with_one_sentence_of_12_words_each(lang):
     content = _real(lang)
-    assert {i: len(s.guide_steps) for i, s in content.scenarios.items() if s.guide_steps} == STEPS
+    assert {i: len(s.guide_steps) for i, s in content.scenarios.items() if s.guide_steps} == (
+        STEPS | STEPS_V9
+    )
     assert content.program[0].scenarios == MODULE_1
     assert [i for m in content.program[:8] for i in m.scenarios] == list(STEPS)
-    for scenario_id, count in STEPS.items():
+    for scenario_id, count in (STEPS | STEPS_V9).items():
         scenario = content.scenarios[scenario_id]
         texts = scenario.do_steps_text or []
         assert len(texts) == count
@@ -462,3 +485,62 @@ def test_the_vocabulary_is_the_one_app_js_reads():
     assert found and re.findall(r'"(\w+)"', found.group(1)) == list(guide.STEP_TYPES)
     found = re.search(r"const GUIDE_FRONT_CONDITIONS = \[([^\]]*)\]", js)
     assert found and set(re.findall(r'"(\w+)"', found.group(1))) == guide.FRONT_CONDITIONS
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_every_scenario_present_or_future_has_a_tour(lang):
+    """V9: 37 scenarios today; a new one comes with its tour."""
+    content = _real(lang)
+    assert len(content.scenarios) >= 37
+    assert [i for i, s in content.scenarios.items() if not s.guide_steps] == []
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_the_steps_name_what_the_screen_shows(lang):
+    """V9: a step that names a pane, a field or a result uses the word written there."""
+    root = config.repo_root() / "content" / ("" if lang == "fr" else f"i18n/{lang}")
+    ui = yaml.safe_load((root / "ui.yaml").read_text(encoding="utf-8"))
+    content = _real(lang)
+
+    def step(scenario_id: str, n: int) -> str:
+        return (content.scenarios[scenario_id].do_steps_text or [])[n - 1]
+
+    panes = ui["main"]["pane_titles"]
+    assert panes["human"] in step("cache_expiry", 3)
+    assert panes["orch"] in step("eval_fail", 2) and panes["orch"] in step("rag_rerank", 2)
+    change = ui["evaluation"]["compare"]["change"]
+    assert [w for w in change.values() if w not in step("eval_compare", 6)] == []
+    # Both are required by « Enregistrer ».
+    fields = {"fr": "Symptôme et Assertion", "en": "Symptom and Assertion"}
+    assert fields.get(lang, "Symptom und Behauptung") in step("eval_case", 3)
+
+
+def test_the_evaluation_steps_lead_to_the_page_and_to_its_third_step():
+    content = _real("fr")
+
+    def steps(scenario_id: str) -> list[tuple[str, str | None]]:
+        return [(g.done_when, g.action) for g in content.scenarios[scenario_id].guide_steps or []]
+
+    go = ("manual", "open_page:/evaluation")
+    third = ("manual", "open_eval_compare")
+    run = lambda n: (f"eval_run_ended:{n}", "open_page:/evaluation")  # noqa: E731
+    assert steps("eval_case")[-1] == go
+    assert steps("eval_suite") == [go, run(1), run(2), third, ("manual", None)]
+    assert steps("eval_compare") == [
+        go,
+        run(1),
+        ("prompt_changed", "set_system_prompt"),
+        run(2),
+        third,
+        ("manual", None),
+    ]
+
+
+def test_the_steps_of_the_claude_cache_are_all_optional_and_say_what_is_missing():
+    """Without a key, the first step names it and « Scénario suivant » is offered at once."""
+    content = _real("fr")
+    scenario = content.scenarios["cache_claude"]
+    assert [g.optional for g in scenario.guide_steps or []] == [True] * 4
+    assert (scenario.do_steps_text or [])[0] == (
+        "Facultatif : sans clé Claude (page Modèles), passez à la suite."
+    )

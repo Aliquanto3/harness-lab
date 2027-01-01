@@ -2876,6 +2876,7 @@ agent_eval:
     delegate: "The model delegates to the sub-agent"
     answer_model: "The model answers"
     answer_subagent: "The sub-agent answers"
+    reasoning_cut: "Reasoning cut short"
     no_answer_model: "The model answers nothing"
     no_answer_subagent: "The sub-agent answers nothing"
     withheld: "Answer withheld by the guardrails"
