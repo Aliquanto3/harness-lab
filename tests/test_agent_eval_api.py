@@ -17,6 +17,7 @@ from harness_lab import config
 from harness_lab.agent_eval import store
 from harness_lab.agent_eval.cases import load_provided_cases
 from harness_lab.messages import msg
+from harness_lab.session.app_session import AppSession
 from harness_lab.session.diagnostic import DiagnosticSession
 from harness_lab.web.app import create_app
 
@@ -194,6 +195,20 @@ def test_the_tries_of_a_case_side_by_side(make):
     assert (gone.status_code, gone.json()["detail"]) == (404, fr("unknown_run"))
     unknown = client.get(path, params={"case_id": "u9"})
     assert (unknown.status_code, unknown.json()["detail"]) == (404, fr("unknown_case"))
+
+
+def test_the_state_says_when_a_model_has_to_be_chosen(make):
+    """V13: no model and none on its way; neither the launch's checks nor a model at work."""
+    _, client = make()
+    assert client.get(f"{API}/state").json()["needs_model"] is False
+    bare = AppSession(config.load_config())
+    try:
+        assert bare.state == "diagnostic" and bare.agent_eval.state().needs_model is False
+        bare.no_model_ready()
+        state = bare.agent_eval.state()
+        assert state.needs_model is True and state.header.model is None
+    finally:
+        bare.close()
 
 
 def test_the_whole_texts_of_the_tries_come_from_memory_only(make, caplog):

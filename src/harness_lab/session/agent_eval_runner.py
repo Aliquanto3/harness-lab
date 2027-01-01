@@ -101,6 +101,7 @@ class EvalState(BaseModel):
     current: Progress | None
     window: int  # U7: the window configured, for a case that asks for another
     busy_text: str | None  # U7: why nothing can be launched now (a turn, a load); `None`: idle
+    needs_model: bool  # V13: no model, and none on its way: the trainer has to choose one
     runs: list[runs.RunSummary]  # the oldest first
 
 
@@ -560,8 +561,17 @@ class AgentEvalRunner:
             current=current,
             window=session._window_state()["configured"],  # noqa: SLF001
             busy_text=self._busy_text(),
+            needs_model=self._needs_model(),
             runs=summaries,
         )
+
+    def _needs_model(self) -> bool:
+        session = self._session
+        if session.active_model() is not None:
+            return False
+        with session._lock:  # noqa: SLF001
+            state, reason = session.state, getattr(session.reason_text, "key", "")
+        return state == "idle" or reason == "session.state.no_model_ready"
 
     def _busy_text(self) -> str | None:
         session = self._session
