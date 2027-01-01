@@ -34,10 +34,10 @@ Les six messages de retours du 2026-12-29 au 2026-12-31 ont été comparés au c
 | R11 | Vue humain | Étapes guidées dans tous les modules | V7, V8, V9 | à faire | |
 | R12 | Contexte LLM | Boutons de lecture figés en haut au défilement | V6 | à faire | |
 | R13 | Orchestration | « Répond » : mise en forme des chiffres, icônes en couleur, moins de gras | V5 | audit fait | |
-| R14 | LLM, Transformation | « Mon texte » sur fond vert clair | V10 | à faire | |
-| R15 | LLM, Transformation | « Ralenti… » sur fond orange ou jaune clair | V10 | à faire | |
-| R16 | LLM, Transformation | Ralentir encore un peu plus | V10 | à faire | |
-| R17 | LLM, Transformation | Une, deux et trois flèches sur Lent, Normal, Rapide | V10 | à faire | |
+| R14 | LLM, Transformation | « Mon texte » sur fond vert clair | V10 | codé (PR 427) | à prendre |
+| R15 | LLM, Transformation | « Ralenti… » sur fond orange ou jaune clair | V10 | codé (PR 427) | à prendre |
+| R16 | LLM, Transformation | Ralentir encore un peu plus | V10 | codé (PR 427) | à prendre |
+| R17 | LLM, Transformation | Une, deux et trois flèches sur Lent, Normal, Rapide | V10 | codé (PR 427) | à prendre |
 | R18 | LLM, Sortie | Le token encadré ne se coupe plus en deux lignes | V11 | à faire | |
 | R19 | LLM, Sortie | Icônes en couleur | V2 | codé (PR 424) | à prendre |
 | R20 | LLM, Génération | Résultats A et B alignés | V11 | à faire | |
