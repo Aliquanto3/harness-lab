@@ -184,7 +184,7 @@ common:
         not_applicable: "not applicable locally"
         none: "—"
         signal: "Heavy writing in this conversation: the cache is being lost."
-        without_cache: "{column}, without cache: {amount} (over {calls} priced)"
+        without_cache: "{column}, without cache: {amount} (over {calls} with a price)"
         time_saved: "Time avoided locally"
         time_unmeasured: "Time avoided locally not measured: this engine does not report its speed."
         ring_title: "Where the money goes"

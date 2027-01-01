@@ -28723,9 +28723,10 @@ def s_cache_bilan(r: Run) -> None:
     page.fill("#composer-input", "Bonjour, comment ça va ? [lent]")
     page.press("#composer-input", "Enter")
     r.wait_turn_started(seq, "l'envoi")
-    page.locator("#bar-spend-toggle").click()
+    with page.expect_response("**/api/state"):  # the opening's own redraw, before the mark below
+        page.locator("#bar-spend-toggle").click()
     expect(page.locator("#bar-spend-panel")).to_be_visible(timeout=3000)
-    page.wait_for_load_state("networkidle")  # the opening's own `/api/state`
+    page.wait_for_timeout(100)
     fold = page.locator("#bar-spend-method > summary")
     fold.focus()
     page.keyboard.press("Enter")
@@ -28809,7 +28810,7 @@ SPEND_STATES: dict[str, dict[str, Any]] = {
         "spend": SPEND_CLOUD,
         "bars": ["0,049 $", "0,02 $"],
         "savings": "59 % économisés, soit 0,029 $, grâce au cache de prompt.",
-        "says": ["Conversation, sans cache : 0,015 $ (sur 1 appel chiffrés)"],
+        "says": ["Conversation, sans cache : 0,015 $ (sur 1 appel avec prix)"],
         "never": ["*", "Depuis le lancement, sans cache"],
         "launch": {
             "read": "8\u202f000 tokens", "write_5m": "402 tokens", "write_1h": "100 tokens",
@@ -28961,8 +28962,9 @@ def s_spend_bilan(r: Run) -> None:
     r.wait_idle()
     page.route("**/api/state", fake_state)
     try:
-        r.goto_app()
-        page.wait_for_load_state("networkidle")
+        with page.expect_response("**/api/state"):
+            r.goto_app()
+        page.wait_for_timeout(200)
         r.check(
             not page.locator("#bar-spend-toggle").is_visible(),
             "V3 : aucune dépense : pas de bouton « Dépense »",

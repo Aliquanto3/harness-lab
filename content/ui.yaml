@@ -195,7 +195,7 @@ common:
         not_applicable: "sans objet en local"
         none: "—"
         signal: "Beaucoup d'écriture dans cette conversation : le cache se perd."
-        without_cache: "{column}, sans cache : {amount} (sur {calls} chiffrés)"
+        without_cache: "{column}, sans cache : {amount} (sur {calls} avec prix)"
         time_saved: "Temps évité en local"
         time_unmeasured: "Temps évité en local non mesuré : ce moteur ne donne pas son débit."
         ring_title: "Où part l'argent"
