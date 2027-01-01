@@ -1533,9 +1533,15 @@ s.llm-transfo-token {
   background: var(--color-produced-soft);
 }
 
-/* The last one: a frame, bold and the word « dernier », never the colour alone. */
+/* The last one: a frame, bold and the word « dernier », never the colour alone. V11: one box
+   (`inline-block`), which goes to the next line whole, its blank included; longer than a line,
+   it wraps inside the frame. */
 .llm-sofar-token.is-last {
+  display: inline-block;
+  box-sizing: border-box;
+  max-width: 100%;
   padding: 0 2px;
+  line-height: 1.4;
   border: var(--spacing-stroke-min) solid var(--color-ink);
   border-radius: var(--rounded-sm);
   font-weight: 700;
@@ -2481,6 +2487,18 @@ s.llm-transfo-token {
 .compare-lane-sampling:empty,
 .compare-lane-status:empty {
   display: none;
+}
+
+/* V11: side by side, a lane not started (B waiting for A, or « Arrêter » during A) keeps the
+   height of its « T … » line: the two texts stay level. */
+@media (min-width: 901px) {
+  .compare-lanes:has(.compare-lane-sampling:not(:empty)) .compare-lane-sampling:empty {
+    display: block;
+  }
+
+  .compare-lane-sampling:empty::before {
+    content: "\200b";
+  }
 }
 
 .compare-lane-status {

@@ -19667,6 +19667,224 @@ def _lab_sofar(r: Run) -> None:
     page.fill("#llm-prompt", _FRANCE)
 
 
+# V11: the drawn token's frame as laid out in « Le texte jusqu'ici »: the lines its text takes,
+# where it sits in the box's content, what it runs past.
+_SOFAR_FRAME = """frame => {
+  const box = document.querySelector('#llm-step-text'), style = getComputedStyle(box);
+  const left = box.getBoundingClientRect().left + box.clientLeft + parseFloat(style.paddingLeft);
+  const right = box.getBoundingClientRect().left + box.clientLeft + box.clientWidth
+    - parseFloat(style.paddingRight);
+  const range = document.createRange();
+  range.selectNodeContents(frame);
+  const tops = [...range.getClientRects()].filter(x => x.width > 0.5).map(x => Math.round(x.top));
+  const rect = frame.getBoundingClientRect();
+  return {
+    text: frame.textContent.replaceAll('\\u200b', ''),
+    rects: frame.getClientRects().length,
+    lines: new Set(tops).size,
+    below: rect.top - box.querySelector('.llm-sofar-start').getClientRects()[0].top,
+    indent: rect.left - left,
+    past: rect.right - right,
+    height: rect.height / parseFloat(style.lineHeight),
+    sideways: box.scrollWidth - box.clientWidth,
+  };
+}"""
+
+# V11: how many characters of the code font one line of the box holds.
+_SOFAR_COLUMNS = """box => {
+  const style = getComputedStyle(box), probe = document.createElement('span');
+  probe.textContent = 'x'.repeat(10);
+  box.append(probe);
+  const cell = probe.getBoundingClientRect().width / 10;
+  probe.remove();
+  const inner = box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  return Math.floor(inner / cell);
+}"""
+
+
+def _lab_sofar_draw(r: Run, token: str, spare: int) -> tuple[dict[str, Any], int]:
+    """V11: a text leaving `spare` characters at the end of its line, then « Tirer », the fake
+    witness drawing `token`: the frame's measures and the line's length."""
+    page = r.page
+    page.fill("#llm-prompt", "x")
+    columns = page.locator("#llm-step-text").evaluate(_SOFAR_COLUMNS)
+    _lab_tokenize(r, "x" * (columns - spare))  # « Tirer » extends the text last cut
+    (r.stack.data_dir / "e2e-witness-token").write_bytes(token.encode("utf-8"))
+    step = page.locator("#llm-step-button")
+    expect(step).to_be_enabled(timeout=15_000)
+    seq = r.ev.mark()
+    step.click()
+    r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"].endswith(".step"), 30)
+    frame = page.locator("#llm-step-text .llm-sofar-token.is-last")
+    expect(frame).to_have_count(1, timeout=10_000)
+    expect(step).to_be_enabled(timeout=10_000)
+    return frame.evaluate(_SOFAR_FRAME), columns
+
+
+def _lab_sofar_frame(r: Run) -> None:
+    """V11 (retour du 2027-01-01): the drawn token's frame goes to the line whole, its blank
+    included; a token longer than a line, a line break and a space alone; 390 px, projection."""
+    page = r.page
+    order = r.stack.data_dir / "e2e-witness-token"
+
+    def whole(where: str) -> None:
+        got, _ = _lab_sofar_draw(r, " Paris", 3)
+        r.check(
+            got["text"] == "␣Paris"
+            and got["rects"] == 1
+            and got["lines"] == 1
+            and got["below"] > 10
+            and abs(got["indent"]) < 2
+            and got["past"] <= 0.5,
+            f"Sortie ({where}) : en bout de ligne, le cadre passe entier à la ligne, espace"
+            " comprise",
+            str(got),
+        )
+        r.shot_element(f"v11-cadre-{where}", "#llm-step-sofar")
+
+    def long(where: str) -> None:
+        page.fill("#llm-prompt", "x")
+        columns = page.locator("#llm-step-text").evaluate(_SOFAR_COLUMNS)
+        got, _ = _lab_sofar_draw(r, "a" * (2 * columns + 5), 8)
+        r.check(
+            got["rects"] == 1
+            and got["lines"] >= 3
+            and got["below"] > 10
+            and abs(got["indent"]) < 2
+            and got["past"] <= 0.5
+            and got["sideways"] <= 0,
+            f"Sortie ({where}) : un token plus long que la ligne se replie dans un seul cadre,"
+            " sans déborder",
+            str(got),
+        )
+        r.shot_element(f"v11-token-long-{where}", "#llm-step-sofar")
+
+    try:
+        whole("1600")
+        long("1600")
+        got, _ = _lab_sofar_draw(r, "\n", 8)
+        r.check(
+            got["text"].rstrip() == "↵"
+            and got["rects"] == 1
+            and got["lines"] == 1
+            and got["height"] < 1.4
+            and abs(got["below"]) < 10,
+            "Sortie : un token « retour à la ligne » garde un cadre d'une ligne, « ↵ »",
+            str(got),
+        )
+        got, _ = _lab_sofar_draw(r, " ", 0)
+        r.check(
+            got["text"] == "␣"
+            and got["rects"] == 1
+            and got["lines"] == 1
+            and got["below"] > 10
+            and abs(got["indent"]) < 2,
+            "Sortie : une espace seule en bout de ligne passe à la ligne dans son cadre",
+            str(got),
+        )
+        _toggle_projection(page)
+        whole("projection")
+        long("projection")
+        page.set_viewport_size({"width": 390, "height": 844})
+        whole("390-projection")
+        _toggle_projection(page)
+        whole("390")
+        long("390")
+    finally:
+        order.unlink(missing_ok=True)
+        if page.evaluate("document.documentElement.classList.contains('projection')"):
+            _toggle_projection(page)
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        page.fill("#llm-prompt", _FRANCE)
+
+
+# V11: settings A and B measured against each other, and the sentence about A.
+_LANES_PLACES = """() => {
+  const lane = id => document.querySelector(`#compare-${id}`);
+  const parts = ['.sampling-controls', '.compare-lane-sampling', '.compare-lane-text',
+    '.lane-token', '.compare-lane-status'];
+  const a = lane('a').getBoundingClientRect(), b = lane('b').getBoundingClientRect();
+  const note = document.querySelector('#sec-generation [data-text="compare.shared_text"]');
+  const said = note.getBoundingClientRect();
+  return {
+    deltas: parts.map(s => Math.abs(lane('a').querySelector(s).getBoundingClientRect().top
+      - lane('b').querySelector(s).getBoundingClientRect().top)),
+    side: Math.abs(a.top - b.top) < 0.5 && a.right <= b.left,
+    stacked: b.top >= a.bottom,
+    above: said.height > 0 && said.bottom <= Math.min(a.top, b.top),
+    inside: !!note.closest('.compare-lane'),
+    said: note.textContent,
+  };
+}"""
+
+
+# V11 (review): the two « T … » lines and the two texts, B without settings of its own.
+_LANES_STOPPED = """() => {
+  const box = (id, part) => document.querySelector(`#compare-${id} ${part}`)
+    .getBoundingClientRect();
+  const line = '.compare-lane-sampling', text = '.compare-lane-text';
+  return {
+    settings: document.querySelector(`#compare-b ${line}`).textContent,
+    line: Math.abs(box('a', line).top - box('b', line).top),
+    text: Math.abs(box('a', text).top - box('b', text).top),
+    reserved: box('b', line).height,
+  };
+}"""
+
+
+def _lab_lanes_aligned(r: Run) -> None:
+    """V11: the sentence about settings A above the two columns; their « T … » lines and texts
+    at the same height, in three languages, at 1280, 1440 and 1920 px; stacked at 390 px.
+    Always ends in French."""
+    page = r.page
+    try:
+        for lang in ("fr", "en", "de"):
+            if lang != "fr":
+                r.goto_app()  # `_switch_language` waits on the workshop's page, not on /llm
+                _switch_language(r, lang)
+            _goto_lab(r)
+            page.fill("#llm-prompt", _FRANCE)
+            button = page.locator("#compare-button")
+            expect(button).to_be_enabled(timeout=15_000)
+            seq = r.ev.mark()
+            button.click()
+            r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"].endswith(".b"), 30)
+            expect(button).to_be_enabled(timeout=10_000)
+            expect(page.locator("#compare-b .lane-token").first).to_be_visible(timeout=10_000)
+            sentence = _content(lang, "llm_lab.yaml")["compare"]["shared_text"]
+            for width in (1280, 1440, 1920):
+                page.set_viewport_size({"width": width, "height": 900})
+                for view in ("full", "essential"):
+                    page.click(f"#sampling-view-{view}")
+                    got = page.evaluate(_LANES_PLACES)
+                    r.check(
+                        got["side"]
+                        and max(got["deltas"]) < 0.5
+                        and got["above"]
+                        and not got["inside"]
+                        and got["said"] == sentence,
+                        f"étape 4 ({lang}, {width} px, {view}) : la phrase sur A au-dessus des"
+                        " deux colonnes, réglages, « T … » et textes alignés",
+                        str(got),
+                    )
+                if lang == "fr" and width == 1440:
+                    r.shot_element("v11-reglages-a-b", "#compare-lanes")
+            page.set_viewport_size({"width": 390, "height": 844})
+            got = page.evaluate(_LANES_PLACES)
+            r.check(
+                got["stacked"] and got["above"] and got["said"] == sentence,
+                f"étape 4 ({lang}, 390 px) : la phrase, puis A, puis B en dessous",
+                str(got),
+            )
+            page.set_viewport_size({"width": 1600, "height": 1000})
+    finally:
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        if r.state().get("language") != "fr":
+            r.goto_app()
+            _switch_language(r, "fr")
+        _goto_lab(r)
+
+
 def _lab_twice_and_reset(r: Run) -> None:
     """U9: « Deux fois à température 0 » puts both sliders at 0 on screen, B with A's other
     settings, and sends what is shown; « Réinitialiser les réglages » gives the start back."""
@@ -20013,9 +20231,29 @@ def _lab_generation(r: Run) -> None:
         seq = r.ev.mark()
         button.click()
         r.ev.wait("llm_token", seq, timeout=30)
+        expect(page.locator("#compare-a .lane-token").first).to_be_visible(timeout=5_000)
+        places = [page.evaluate(_LANES_STOPPED)]  # B waits for A
         page.locator("#stop-button").click()
         r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"].endswith(".b"), 30)
         expect(button).to_be_enabled(timeout=10_000)
+        for width in (1280, 1600):
+            page.set_viewport_size({"width": width, "height": 1000})
+            places.append(page.evaluate(_LANES_STOPPED))
+        r.check(
+            all(p["settings"] == "" and max(p["line"], p["text"]) < 0.5 for p in places),
+            "« Arrêter » pendant A : les textes de A et B restent à la même hauteur, avant et"
+            " après l'arrêt",
+            str(places),
+        )
+        r.shot_element("v11-arret-pendant-a", "#compare-lanes")
+        page.set_viewport_size({"width": 390, "height": 844})
+        stacked = page.evaluate(_LANES_STOPPED)
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        r.check(
+            stacked["reserved"] == 0,
+            "« Arrêter » pendant A, à 390 px : aucune ligne vide réservée dans B, sous A",
+            str(stacked),
+        )
         r.check(
             len(_lanes_started(r, seq)) == 1
             and _lane_tokens(page, "a") >= 1
@@ -20110,6 +20348,8 @@ def _lab_generation(r: Run) -> None:
             " réelles de retour",
             f"{page.inner_text('#input-tag')} · {_lane_tokens(page, 'a')}",
         )
+        _lab_sofar_frame(r)
+        _lab_lanes_aligned(r)
         r.check(
             len(r.fake_calls()) == calls,
             "étape 4 : aucune requête au fournisseur du modèle actif",
