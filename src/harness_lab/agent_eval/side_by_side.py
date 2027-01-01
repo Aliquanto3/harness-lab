@@ -5,10 +5,10 @@ Pure, like `runs.py`: it reads the envelopes the executor kept, never the sessio
 the clock. Nothing here judges: the verdicts are `verify`'s, the cost and the footprint are the
 sums of the calls' own measures (a call with none is counted apart, never as 0).
 
-A step is an action of the model (it asks for a tool, it answers), of the harness (a result, a
-hook, an agreement, a limit) or of the sub-agent. Two steps are « the same » when their `key` is:
-the tool and its arguments, the hook and its decision, the tool and its status. The wording of an
-answer, of a delegated task or of a tool's result changes at each try: it is shown, not compared.
+The steps are `steps.py`'s, their texts cut to a cell (`transcript.py` gives them whole). Two steps
+are « the same » when their `key` is: the tool and its arguments, the hook and its decision, the
+tool and its status. The wording of an answer, of a delegated task or of a tool's result changes at
+each try: it is shown, not compared.
 """
 
 from __future__ import annotations
@@ -22,10 +22,10 @@ from pydantic import BaseModel
 
 from harness_lab.agent_eval.checks import rule_text
 from harness_lab.agent_eval.runs import ANSWER_MAX, ARGUMENTS_MAX, MESSAGE_MAX, CaseResult, cut
+from harness_lab.agent_eval.steps import Actor, RawStep, broken_rules, mark_faults, read_steps
 from harness_lab.messages import msg
 from harness_lab.trace.envelope import Envelope
 
-Actor = Literal["model", "harness", "subagent"]
 RESULT_MAX = 160  # characters of a tool's result in a cell
 _SUMS = ("energy_wh", "gco2e", "water_l")
 
@@ -80,18 +80,13 @@ class _Step:
 # ---------- the steps of a try ----------
 
 
-def _main(env: Envelope) -> bool:
-    return env.context_id in (None, "main")
-
-
 def _normal(value: object) -> str:
     text = value if isinstance(value, str) else json.dumps(value, sort_keys=True, default=str)
     return " ".join(text.split()).casefold()
 
 
-def _asks(call: dict[str, Any], lang: str) -> tuple[Hashable, str]:
-    name = str(call.get("name") or "")
-    arguments = call.get("arguments")
+def _asks(data: dict[str, Any], lang: str) -> tuple[Hashable, str]:
+    name, arguments = data["tool"], data["arguments"]
     arguments = arguments if isinstance(arguments, dict) else {}
     if name == "delegate":
         task = cut(arguments.get("task", ""), MESSAGE_MAX)
@@ -101,110 +96,58 @@ def _asks(call: dict[str, Any], lang: str) -> tuple[Hashable, str]:
     return key, msg("agent_eval.step.ask", lang, tool=name, arguments=shown)
 
 
-def _hook(p: dict[str, Any], lang: str) -> tuple[Hashable, str]:
-    hook, decision = str(p.get("hook", "")), str(p.get("decision", ""))
-    name = decision if decision in ("block", "ask_human") else "other"
-    detail = cut(p.get("detail_text", ""), RESULT_MAX)
-    text = msg(f"agent_eval.step.hook_{name}", lang, hook=hook.upper(), detail=detail)
-    return ("hook", hook, decision), text
+def _short(step: RawStep, lang: str) -> tuple[Hashable, str]:
+    """A step's key (what is compared) and its text, cut to a cell."""
+    what, data = step.what, step.data
+    text = cut(data.get("text", ""), RESULT_MAX)
+    if what == "ask":
+        return _asks(data, lang)
+    if what == "answer":
+        shown = cut(data["text"], ANSWER_MAX)
+        return ("answer", True), msg("agent_eval.step.answer", lang, text=shown)
+    if what == "no_answer":
+        return ("answer", False), msg("agent_eval.step.no_answer", lang)
+    if what == "summary":
+        return ("summary",), msg("agent_eval.step.summary", lang)
+    if what == "result":
+        tool, status = data["tool"], data["status"]
+        name = "failed" if status != "ok" else "result" if text else "result_empty"
+        said = msg(f"agent_eval.step.{name}", lang, tool=tool, text=text)
+        return ("result", tool, status), said
+    if what == "malformed":
+        return ("malformed", _normal(text)), msg("agent_eval.step.malformed", lang, detail=text)
+    if what == "hook":
+        hook, decision = data["hook"], data["decision"]
+        name = decision if decision in ("block", "ask_human") else "other"
+        said = msg(f"agent_eval.step.hook_{name}", lang, hook=hook.upper(), detail=text)
+        return ("hook", hook, decision), said
+    if what == "approval":
+        decision = data["decision"]
+        return ("approval", decision), msg(f"agent_eval.step.approval_{decision}", lang)
+    if what == "guardrail":
+        return ("guardrail", data["guardrail"], data["direction"]), text
+    if what == "subagent":
+        status = data["status"]
+        if status == "completed":
+            said = msg("agent_eval.step.subagent_result", lang, text=text)
+        else:
+            said = msg("agent_eval.trace.subagent_ended", lang, status=status)
+        return ("subagent", status), said
+    if what == "compacted":
+        strategy = data["strategy"]
+        return ("compacted", strategy), msg("agent_eval.trace.compacted", lang, strategy=strategy)
+    if what == "limit":
+        return ("limit", data["limit"]), text
+    if what == "error":
+        message = cut(data["text"], MESSAGE_MAX)
+        return ("error", data["cause"]), msg("agent_eval.trace.error", lang, message=message)
+    status = data["status"]
+    return ("ended", status), msg("agent_eval.trace.ended", lang, status=status)
 
 
 def steps_of(envelopes: Iterable[Envelope], lang: str) -> list[_Step]:
-    """A try's steps, in the journal's order."""
-    events = sorted(envelopes, key=lambda e: e.seq)
-    started = {e.call_id: e.seq for e in events if e.kind == "model_call_started"}
-    compacting = {
-        e.turn_id
-        for e in events
-        if e.kind == "turn_started" and _main(e) and e.payload.get("kind") == "compaction"
-    }
-    tools: dict[str | None, str] = {}  # the tool under way, by context
-    steps: list[_Step] = []
-
-    def add(actor: Actor, key: Hashable, text: str, seq: int) -> None:
-        steps.append(_Step(actor, key, text, seq))
-
-    for env in events:
-        p, kind = env.payload, env.kind
-        if kind == "model_call_ended":
-            actor: Actor = "model" if _main(env) else "subagent"
-            # The cap's check points at the call's start: the step must not come after it.
-            seq = started.get(env.call_id, env.seq)
-            text = str(p.get("text") or "").strip()
-            calls = p.get("tool_calls") or []
-            for call in calls:
-                add(actor, *_asks(call, lang), seq)
-            if calls:
-                continue
-            if env.turn_id in compacting:
-                add(actor, ("summary",), msg("agent_eval.step.summary", lang), seq)
-            elif text:
-                shown = msg("agent_eval.step.answer", lang, text=cut(text, ANSWER_MAX))
-                add(actor, ("answer", True), shown, seq)
-            else:
-                add(actor, ("answer", False), msg("agent_eval.step.no_answer", lang), seq)
-        elif kind == "tool_started":
-            tools[env.context_id] = str(p.get("tool", ""))
-        elif kind == "tool_ended":
-            tool, status = tools.pop(env.context_id, ""), str(p.get("status", ""))
-            if tool == "delegate" and status == "ok":
-                continue  # `subagent_ended` says it
-            if status == "ok":
-                shown = cut(p.get("result") or "", RESULT_MAX)
-                name = "result" if shown else "result_empty"
-                text = msg(f"agent_eval.step.{name}", lang, tool=tool, text=shown)
-            else:
-                why = cut(p.get("error_text") or p.get("result") or status, RESULT_MAX)
-                text = msg("agent_eval.step.failed", lang, tool=tool, text=why)
-            add("harness", ("result", tool, status), text, env.seq)
-        elif kind == "tool_call_malformed":
-            detail = cut(p.get("detail_text", ""), RESULT_MAX)
-            text = msg("agent_eval.step.malformed", lang, detail=detail)
-            add("harness", ("malformed", _normal(detail)), text, env.seq)
-        elif kind == "hook_decided" and p.get("decision") != "allow":
-            add("harness", *_hook(p, lang), env.seq)
-        elif kind == "approval_resolved":
-            decision = str(p.get("decision", ""))
-            text = msg(f"agent_eval.step.approval_{decision}", lang)
-            add("harness", ("approval", decision), text, env.seq)
-        elif kind == "guardrail_verdict" and p.get("detected"):
-            text = cut(p.get("banner_text") or p.get("guardrail_text", ""), RESULT_MAX)
-            add("harness", ("guardrail", p.get("guardrail"), p.get("direction")), text, env.seq)
-        elif kind == "subagent_ended":
-            status = str(p.get("status", ""))
-            if status == "completed":
-                shown = cut(p.get("result", ""), RESULT_MAX)
-                text = msg("agent_eval.step.subagent_result", lang, text=shown)
-            else:
-                text = msg("agent_eval.trace.subagent_ended", lang, status=status)
-            add("harness", ("subagent", status), text, env.seq)
-        elif kind == "history_compacted":
-            strategy = str(p.get("strategy", ""))
-            text = msg("agent_eval.trace.compacted", lang, strategy=strategy)
-            add("harness", ("compacted", strategy), text, env.seq)
-        elif kind == "limit_reached":
-            limit = str(p.get("limit", ""))
-            add("harness", ("limit", limit), cut(p.get("message_text", limit), RESULT_MAX), env.seq)
-        elif kind == "harness_error":
-            text = msg(
-                "agent_eval.trace.error", lang, message=cut(p.get("message_text", ""), MESSAGE_MAX)
-            )
-            add("harness", ("error", p.get("cause")), text, env.seq)
-        elif kind == "turn_ended" and _main(env) and p.get("status") != "completed":
-            status = str(p.get("status", ""))
-            text = msg("agent_eval.trace.ended", lang, status=status)
-            add("harness", ("ended", status), text, env.seq)
-    return steps
-
-
-def _mark_faults(steps: list[_Step], broken: list[tuple[str, int | None]]) -> None:
-    """Each broken rule on the last step before the envelope that decided (the last step of all
-    when nothing decided)."""
-    if not steps:
-        return
-    for text, seq in broken:
-        before = [s for s in steps if seq is not None and s.seq <= seq]
-        (before or (steps if seq is None else steps[:1]))[-1].faults.append(text)
+    """A try's steps, in the journal's order (`steps.py`), cut to their cells."""
+    return [_Step(s.actor, *_short(s, lang), s.seq) for s in read_steps(envelopes)]
 
 
 # ---------- side by side ----------
@@ -337,10 +280,7 @@ def side_by_side(
             tries.append(None)
             continue
         steps = steps_of(envelopes.get(t.trial, []), lang)
-        broken = [
-            (rule_text(c.kind, c.params, lang), c.seq) for c in t.verdict.checks if not c.passed
-        ]
-        _mark_faults(steps, broken)
+        mark_faults(steps, broken_rules(t.verdict, lang))
         tries.append(steps)
     judged = next((t.verdict for t in trials if t.verdict is not None), None)
     rules = [

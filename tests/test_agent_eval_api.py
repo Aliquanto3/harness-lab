@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import threading
 import time
 
@@ -193,6 +194,47 @@ def test_the_tries_of_a_case_side_by_side(make):
     assert (gone.status_code, gone.json()["detail"]) == (404, fr("unknown_run"))
     unknown = client.get(path, params={"case_id": "u9"})
     assert (unknown.status_code, unknown.json()["detail"]) == (404, fr("unknown_case"))
+
+
+def test_the_whole_texts_of_the_tries_come_from_memory_only(make, caplog):
+    """V13: uncut, never on the disk nor in a log; 404 for an unknown run or case."""
+    caplog.set_level(logging.DEBUG)
+    html = "<script>alert(1)</script> "
+    answer = html + "Il est 10 h, **oui**.\n" * 20
+    session, client = make(
+        [case("u1")], outputs=[GD, answer, "Je ne sais pas.", GD, "Il est 11 h."]
+    )
+    run_id = client.post(f"{API}/runs", json={"case_id": "u1", "k": 3}, headers=HEADERS).json()[
+        "run_id"
+    ]
+    finished(client, run_id)
+    path = f"{API}/runs/{run_id}/transcript"
+
+    body = client.get(path, params={"case_id": "u1"}).json()
+
+    assert (body["run_id"], body["case_id"]) == (run_id, "u1")
+    assert body["prompt"] == case("u1").prompt
+    first, second, _ = body["trials"]
+    assert [t["status"] for t in body["trials"]] == ["passed", "failed", "passed"]
+    assert [t["forgotten"] for t in body["trials"]] == [False] * 3
+    assert [s["kind"] for s in first["steps"]] == ["ask", "result", "answer"]
+    assert (first["steps"][0]["tool"], first["steps"][0]["arguments"]) == ("get_datetime", "")
+    assert len(answer) > 300 and first["steps"][2]["text"] == answer
+    assert second["steps"][0]["text"] == "Je ne sais pas."
+    assert second["steps"][0]["faults"] == ["L'outil get_datetime est appelé"]
+    for file in config.data_dir().rglob("*"):
+        if file.is_file():
+            assert b"alert(1)" not in file.read_bytes(), file
+    assert "alert(1)" not in caplog.text
+    gone = client.get(f"{API}/runs/r999999/transcript", params={"case_id": "u1"})
+    assert (gone.status_code, gone.json()["detail"]) == (404, fr("unknown_run"))
+    unknown = client.get(path, params={"case_id": "u9"})
+    assert (unknown.status_code, unknown.json()["detail"]) == (404, fr("unknown_case"))
+
+    session.agent_eval._envelopes.clear()  # gone from memory while the run is still listed
+    forgotten = client.get(path, params={"case_id": "u1"})
+    assert forgotten.status_code == 200
+    assert [(t["forgotten"], t["steps"]) for t in forgotten.json()["trials"]] == [(True, [])] * 3
 
 
 @pytest.mark.parametrize(
