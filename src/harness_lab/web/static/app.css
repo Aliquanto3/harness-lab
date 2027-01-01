@@ -4300,7 +4300,8 @@ p.brick-pending {
   width: auto;
   max-width: 100%;
   min-height: 24px;
-  margin: 0 var(--spacing-1) 0 0;
+  /* V1: 4 px under it, so the 24 px hit areas of the row below do not cover its lower edge. */
+  margin: 0 var(--spacing-1) var(--spacing-1) 0;
   padding: 0 var(--spacing-2);
   overflow: hidden;
   border: var(--spacing-stroke-min) solid var(--color-primary);

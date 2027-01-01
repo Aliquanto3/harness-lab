@@ -32490,10 +32490,15 @@ def s_entete_vue_humain(r: Run) -> None:
                 f"{lang}, {width} x {height} : la conversation garde au moins 138 px",
                 str(m),
             )
+            # V1: « LLM nu » is then on its last step, to read: the instruction, « Scénario
+            # suivant » and its warning take four rows, not two; the 138 px still hold.
             r.check(
-                m["guide"] <= 41 and m["chat"] >= 140,  # 2 px of margin on C1's 138 px
+                m["guide"] <= 90
+                and m["chat"] >= 140  # 2 px of margin on C1's 138 px
+                and {b["id"] for b in m["buttons"]} == {"guide-do", "guide-hide", "guide-ask"}
+                and all(b["w"] >= 24 and b["hit"] for b in m["buttons"]),
                 f"{lang}, {width} x {height}, après le premier tour : la ligne du parcours "
-                "reste sur deux rangées au plus, la conversation garde une marge de 2 px",
+                "tient sur quatre rangées au plus, la conversation garde une marge de 2 px",
                 str(m),
             )
             r.shot_element(f"c1-entete-{lang}-{width}", "section[data-pane='human']")
