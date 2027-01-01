@@ -115,7 +115,7 @@
 .ev-rich a { color: var(--color-primary); }
 .ev-step .ev-fault { margin: 0; }
 .ev-reasoning summary { width: fit-content; min-height: var(--spacing-hit-target-min); align-content: center; color: var(--color-ink-soft); font-size: var(--typography-body-sm-font-size); cursor: pointer; }
-.ev-reasoning .ev-text { color: var(--color-ink-soft); font-size: var(--typography-body-sm-font-size); }
+.ev-main .ev-reasoning .ev-text { margin-top: var(--spacing-1); color: var(--color-ink-soft); font-size: var(--typography-body-sm-font-size); }
 .ev-pair { padding: var(--spacing-3) 0; border-block: 1px solid var(--color-line); scroll-margin-top: var(--spacing-3); }
 .ev-fold .ev-what { padding: var(--spacing-2) 0; }
 .ev-tries { overflow-x: auto; }

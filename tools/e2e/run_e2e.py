@@ -31992,6 +31992,7 @@ def s_evaluation_reponses(r: Run) -> None:
         marked = _evaluation_case(r, "Donne le calendrier. [markdown]", "Calendrier mis en forme")
         long_one = _evaluation_case(r, "Quelle heure est-il ? [long]", "Réponse longue")
         # 1. The long answer, whole, in its box; the fault on its step.
+        earlier = len(_eval_state(r)["runs"])  # another scenario's runs
         _evaluation_run(r, "run-3")
         expect(columns).to_have_count(3, timeout=10000)
         whole = " ".join([_LONG_HARNESS] * 6)
@@ -32086,13 +32087,13 @@ def s_evaluation_reponses(r: Run) -> None:
             "focus restent",
             str(kept),
         )
-        _eval_finished(r, 2)
+        _eval_finished(r, earlier + 2)
         # 4. Step 3: the long case before (three tries) and after (one).
         _eval_case(r, long_one).click()
         _evaluation_run(r, "run-1")
         page.locator(".ev-steps [data-step='3']").click()
         states = _eval_state(r)["runs"]
-        page.locator("[data-focus-key='pick:before']").select_option(states[0]["run_id"])
+        page.locator("[data-focus-key='pick:before']").select_option(states[earlier]["run_id"])
         page.locator("[data-focus-key='pick:after']").select_option(states[-1]["run_id"])
         opener = page.locator(f"#ev-compare [data-focus-key='open:{long_one}']")
         expect(opener).to_be_visible(timeout=10000)

@@ -24,3 +24,9 @@ Source : `_bmad-output/specs/spec-harness-lab-retours-2027-01-01/SPEC.md`, secti
 ## Reports
 
 - `evaluation.js` garde l'état et les requêtes, « Les réponses » est dans `evaluation-answers.js` : la ligne d'étape guidée (V9) peut s'ajouter sans toucher au second.
+- Défaut préexistant, non corrigé (« Ne bouge pas » : l'alignement et `/side_by_side`) : avec un modèle cloud, les arguments d'un outil arrivent en JSON (une chaîne) et `side_by_side` ne lit qu'un dictionnaire. Le tableau écrit donc `read_file()` sans chemin et ne marque pas « Écart » deux chemins différents. « Les réponses » montre les arguments.
+
+## Vérifié
+
+- E2E par le verrou : `agent_eval`, `evaluation_page`, `evaluation_reponses`, `barre_du_bas`, `disciplines`, `clavier_lecteur`, `ui_language`, `bar_footprint`.
+- « Exécution oubliée » n'a pas d'E2E : la page retire d'elle-même une exécution que le serveur ne liste plus. Cas couvert par les tests Python et par le rendu du module sous node.
