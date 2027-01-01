@@ -41763,6 +41763,16 @@ def _v9_close(r: Run) -> None:
         opened.click()
 
 
+# The element pointed at, when a pane holds it: on screen inside that pane.
+_V9_TARGET_SEEN_JS = """() => [...document.querySelectorAll('.guide-target')].every((node) => {
+  const pane = node.closest('[data-pane]');
+  if (!pane) return true;
+  const [a, b] = [node.getBoundingClientRect(), pane.getBoundingClientRect()];
+  return a.bottom > b.top && a.top < b.bottom && a.right > b.left && a.left < b.right
+    && a.bottom > 0 && a.top < innerHeight;
+})"""
+
+
 def _v9_walk(r: Run, scenario: str, language: str, where: str) -> list[str]:
     """From the first step of `scenario` to « Scénario suivant » or the journey's end: every step
     shows its sentence (or the reason in its place), its button under the mouse, 138 px of
@@ -41778,7 +41788,7 @@ def _v9_walk(r: Run, scenario: str, language: str, where: str) -> list[str]:
     time.sleep(0.3)
     roles: list[str] = []
     bad: list[str] = []
-    for _ in range(len(texts) + 2):
+    for _ in range(2 * len(texts) + 2):
         line = _v7_line(r)
         finished = page.locator("#guide-count").inner_text()
         role = line["role"]
@@ -41787,25 +41797,37 @@ def _v9_walk(r: Run, scenario: str, language: str, where: str) -> list[str]:
             bad.append(f"{finished} {line}")
         elif not (line["step"] in texts or line["why"] or role == "next"):
             bad.append(f"phrase absente : {line}")
+        if not page.evaluate(_V9_TARGET_SEEN_JS):
+            bad.append(f"élément désigné hors de son volet : {finished}")
         roles.append(role)
         if role == "next" or role is None:
             break
-        if role == "replay":
-            page.click("#guide-skip")
+        # « Rejouer le prompt » (the tool not called) would fail again: passed beside it.
+        page.click("#guide-skip" if role == "replay" else "#guide-do")
+        # The step is done, or the button offers another way on (a refusal, a turn without
+        # the tool): never the same offer, which would be a dead end.
+        try:
             page.wait_for_function(
-                "(before) => document.getElementById('guide-count').innerText !== before",
-                arg=finished,
+                "([count, name]) => (document.getElementById('guide-count').innerText !== count"
+                " || document.getElementById('guide-do').getAttribute('aria-label') !== name)"
+                " && document.getElementById('guide-do').getAttribute('aria-busy') !== 'true'",
+                arg=[finished, line["name"]],
                 timeout=30000,
             )
-            r.wait_idle()
-        else:
-            try:
-                _guide_click(r)
-            except PlaywrightTimeout:
-                # The button refused: it must now offer to pass, with the reason.
-                if _v7_line(r)["role"] != "skip":
-                    bad.append(f"bloqué : {_v7_line(r)}")
-                    break
+        except PlaywrightTimeout:
+            bad.append(f"bloqué : {_v7_line(r)}")
+            break
+        r.wait_idle()
+        time.sleep(0.3)
+        alone = page.locator('.pane.is-focused:not([data-pane="human"]) [data-action="focus"]')
+        done = page.locator("#guide-count").inner_text() != finished
+        if alone.count() and done and role == "do" and line["step"] in texts:
+            steps = _scenarios_yaml()["scenarios"][scenario]["guide_steps"]
+            action = steps[texts.index(line["step"])].get("action", "")
+            if action.startswith("open_step"):  # 390 px: the step opened is under the eyes
+                seen = page.evaluate(_V7_OPENED_JS, action.endswith("outbound"))
+                if not (seen and -2 <= seen["top"] < seen["height"] - 60):
+                    bad.append(f"étape dépliée hors de vue : {finished} {seen}")
         _v9_close(r)
     r.check(
         not bad and roles and roles[-1] == "next",

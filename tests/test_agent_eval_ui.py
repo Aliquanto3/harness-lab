@@ -166,12 +166,8 @@ def test_the_page_reuses_the_footprint_table_and_changes_only_the_window():
     # V9: the guided tour's line, on the learner's click alone: its own marks, the next
     # scenario, the system prompt a step saves; a run goes through the page's button.
     guide = SCRIPTS["evaluation-guide.js"]
-    assert set(re.findall(r"/api/intentions/(\w+)", guide)) == {
-        "guide_mark",
-        "guide_do",
-        "scenario",
-        "system_prompt",
-    }
+    assert set(re.findall(r"/api/intentions/(\w+)", guide)) == {"scenario", "system_prompt"}
+    assert set(re.findall(r'stepPost\("(\w+)"', guide)) == {"guide_mark", "guide_do"}
 
 
 def test_the_harness_keeps_the_badge_and_leads_to_the_tab():

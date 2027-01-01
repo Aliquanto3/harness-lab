@@ -304,7 +304,13 @@ def missed(conditions: Sequence[str], facts: Sequence[Fact]) -> int | None:
     at = current([d is not None for d in done_at])
     if at is None or parse(conditions[at], CONDITIONS)[0] not in TOOL_CONDITIONS:
         return None
-    since = facts[_previous(done_at, at) + 1 :]
+    previous = _previous(done_at, at)
+    started = max((i for i, f in enumerate(facts) if f[0] == "turn_start"), default=None)
+    # V9: the turn whose tool call checked the previous step is not one that went without this
+    # step's tool, however it ends (« envoyez le second prompt » was not sent yet).
+    if started is not None and started < previous:
+        return None
+    since = facts[previous + 1 :]
     last = next((f for f in reversed(since) if f[0] in ("turn_start", "turn", "turn_over")), None)
     return at if last in (("turn",), ("turn_over", "limit")) else None
 

@@ -1,6 +1,7 @@
 // Lot V (V9): the guided tour's line on the page Évaluation, for a scenario whose steps point at
 // it (`page:/evaluation`). The session computes the steps (`guide_changed`, read in
 // `/api/state`, AD-1); this page's buttons do them by their own controls, never in their place.
+// A tick or « fait » names its scenario: another may be launched meanwhile (404 then).
 import { ready, t } from "./i18n.js";
 import { API, getJson, sendJson, te } from "./evaluation-ui.js";
 
@@ -129,11 +130,14 @@ async function arrive() {
   const key = `${shown.scenario.id}|${shown.g.current}`;
   if (arrived.has(key)) return;
   arrived.add(key);
-  await sendJson("POST", "/api/intentions/guide_mark", { step: shown.g.current, done: true });
+  await stepPost("guide_mark", shown, { step: shown.g.current, done: true });
   setTimeout(read, 0);
 }
 
 const pause = () => new Promise((resolve) => setTimeout(resolve, POLL_MS));
+
+const stepPost = (intention, shown, body) =>
+  sendJson("POST", `/api/intentions/${intention}`, { ...body, scenario: shown.scenario.id });
 
 const refuse = (shown, why) => {
   refused = { scenario: shown.scenario.id, step: shown.g.current, why };
@@ -143,7 +147,7 @@ const said = (answer) => (typeof answer.body?.detail === "string" ? answer.body.
 
 async function act(shown, line) {
   const { g, step } = shown;
-  const mark = () => sendJson("POST", "/api/intentions/guide_mark", { step: g.current, done: true });
+  const mark = () => stepPost("guide_mark", shown, { step: g.current, done: true });
   if (line.role === "back") {
     // The step is Harnais's: its own line does it there.
     location.assign("/");
@@ -163,7 +167,7 @@ async function act(shown, line) {
     const answer = await sendJson("POST", "/api/intentions/system_prompt", { text: shown.scenario.guide_system_prompt_text });
     if (!answer.ok) refuse(shown, said(answer));
     else {
-      await sendJson("POST", "/api/intentions/guide_do", { step: g.current });
+      await stepPost("guide_do", shown, { step: g.current });
       window.dispatchEvent(new Event("focus"));
     }
   } else if (step.done_when.startsWith("eval_run_ended")) {
@@ -210,7 +214,7 @@ async function start() {
   $("ev-step-3").addEventListener("click", async () => {
     const shown = tour();
     if (shown?.step?.action !== "open_eval_compare") return;
-    await sendJson("POST", "/api/intentions/guide_do", { step: shown.g.current });
+    await stepPost("guide_do", shown, { step: shown.g.current });
     await read();
   });
   document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && read());

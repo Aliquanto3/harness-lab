@@ -335,3 +335,11 @@ def test_the_cache_cleared_and_an_evaluation_run_over_are_observed():
     session._end_eval_run()
     assert guide.evaluate(["eval_run_ended:1"], session._guide_facts) == [True]
     session.close()
+
+
+def test_the_turn_that_checked_the_previous_step_does_not_miss_the_next_tool():
+    """V9 (`soc`): two tool steps in a row; the first turn ends after checking the first one."""
+    conditions = ["tool_called:read_file", "tool_asked:read_file"]
+    first = [("turn_start",), ("tool", "read_file", True), ("turn",)]
+    assert guide.missed(conditions, first) is None
+    assert guide.missed(conditions, [*first, ("turn_start",), ("turn",)]) == 1
