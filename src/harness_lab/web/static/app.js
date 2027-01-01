@@ -4318,6 +4318,14 @@ function applyGuideTarget(state, fresh) {
     node.setAttribute("aria-current", "step");
     // One glow when the step changes, never on a rebuilt node (no blinking).
     if (fresh) node.classList.add("guide-glow");
+    // V9: a third or fourth prompt, out of the row that scrolls on a short screen (app.css),
+    // brought into it; the row alone moves, and only when the target changes.
+    if ((fresh || node !== guideTargetNode) && node.classList.contains("suggested-prompt")) {
+      const row = node.parentElement;
+      const [chip, box] = [node.getBoundingClientRect(), row.getBoundingClientRect()];
+      if (chip.right > box.right) row.scrollLeft += chip.left - box.left;
+      else if (chip.left < box.left) row.scrollLeft -= box.left - chip.left;
+    }
   }
   guideTargetNode = node;
 }

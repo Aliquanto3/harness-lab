@@ -1481,6 +1481,22 @@ def _cache_clear(r: Run) -> None:
     )
 
 
+def _v9_clear_cache(r: Run) -> None:
+    """V9: « Faire expirer le cache » by clicks, on an engine that can empty its cache: the third
+    step, « Vider le cache » by the tour's button, is done and the fourth offered."""
+    r.launch("bare_llm")
+    r.launch("cache_expiry")
+    for _ in range(3):
+        _guide_click(r)
+    line = _v7_line(r)
+    r.check(
+        line["count"] == "Étape 4 sur 5" and line["role"] == "do" and not line["why"],
+        "parcours : « Vider le cache » fait l'étape 3",
+        str(line),
+    )
+    r.page.click("#clear-conversation")
+
+
 def _cache_not_reused(r: Run) -> None:
     """Lot 1 of 2026-10-04, in local text mode (the ids of the fake llama-server, AD-4): the
     system message changed between two turns (« Prompt système » switched), the next turn's
@@ -15022,6 +15038,7 @@ def s_local_server(r: Run) -> None:
     _cache_not_reused(r)
     _cache_gauge(r)
     _cache_clear(r)
+    _v9_clear_cache(r)
     _compaction_cache(r)  # V1.4 story 4: causes « fenêtre glissante », « compaction »
 
     # Story 32: a reasoning cut by the harness stays one call; the harness's note sits
@@ -42220,7 +42237,7 @@ def _v9_chain(r: Run, language: str = "fr", where: str = "") -> dict[str, list[s
 def s_parcours_v9(r: Run) -> None:
     """V9: cache, harness map, trades and annexes by clicks alone at 1 600 px, each to
     « Scénario suivant »; the tool really called, the card really unticked, the map, the spend,
-    « Vider le cache », the outbound data; without a Claude key, the first step says what is
+    the outbound data (« Vider le cache » succeeding: `_v9_clear_cache`, in `serveur_local`); without a Claude key, the first step says what is
     missing and offers the next scenario."""
     page = r.page
     _v7_start(r)
@@ -42236,7 +42253,15 @@ def s_parcours_v9(r: Run) -> None:
     )
     r.shot("v9-cache-claude")
     found = _v9_chain(r)
-    print("V9 roles:", found, flush=True)
+    # In French the fake model calls the tools it is asked for. What it cannot do here: a file
+    # that does not exist, the public servers out of reach, a served model whose cache cannot be
+    # emptied, no reranking model: each is said, then passed or replayed, never a dead end.
+    odd = {k: v for k, v in found.items() if set(v) - {"do", "read", "next", "fin"}}
+    r.check(
+        set(odd) <= {"eval_fail", "iam", "sovereignty", "rag_rerank", "cache_expiry"},
+        "seuls les scénarios au serveur, au cache ou au modèle absents passent une étape",
+        str(odd),
+    )
     r.shot("v9-fin")
 
     r.launch("bare_llm")
@@ -42255,14 +42280,6 @@ def s_parcours_v9(r: Run) -> None:
     )
     r.shot("v9-depense")
     page.keyboard.press("Escape")
-    r.launch("cache_expiry")
-    for _ in range(3):
-        _guide_click(r)
-    r.check(
-        _v7_line(r)["count"] == "Étape 4 sur 5" and r.ev.since(0, "guide_action"),
-        "« Vider le cache » : étape faite",
-        str(_v7_line(r)),
-    )
     page.click("#clear-conversation")
 
 
