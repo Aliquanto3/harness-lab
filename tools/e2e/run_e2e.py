@@ -36636,34 +36636,73 @@ def _v8_state(r: Run) -> str:
     return r.state()["session_state"]["state"]
 
 
-def _v8_decide(r: Run, scenario: str, choice: str) -> None:
+# The share of the element pointed at that its pane shows (every ancestor that clips counted);
+# `None` outside a pane.
+_V8_SEEN_JS = """() => {
+  const node = document.querySelector('.guide-target');
+  if (!node?.closest('[data-pane]')) return null;
+  const box = node.getBoundingClientRect();
+  let top = box.top, bottom = box.bottom;
+  for (let p = node.parentElement; p && p !== document.body; p = p.parentElement) {
+    if (getComputedStyle(p).overflowY === 'visible') continue;
+    const clip = p.getBoundingClientRect();
+    top = Math.max(top, clip.top);
+    bottom = Math.min(bottom, clip.bottom);
+  }
+  return Math.max(0, bottom - top) / Math.max(1, box.height);
+}"""
+
+
+def _v8_content(lang: str) -> dict[str, Any]:
+    """`scenarios.yaml` in `lang`: the sentences and the prompts the page shows."""
+    import yaml
+
+    rel = "content" if lang == "fr" else f"content/i18n/{lang}"
+    return yaml.safe_load((REPO / rel / "scenarios.yaml").read_text(encoding="utf-8"))
+
+
+def _v8_decide(r: Run, scenario: str, choice: str, lang: str) -> None:
     """The learner's own click on the card the tour points at: H5 or the overflow."""
     if scenario == "injection_doc":
         card = r.page.locator("#chat .approval-card").last
-        card.get_by_role("button", name=choice, exact=True).click()
+        name = _ui_catalogue(lang)[f"main.orch.approval.{choice}"]
+        card.get_by_role("button", name=name, exact=True).click()
     else:
         r.page.locator(f"#chat .compact-choices button[data-strategy='{choice}']").last.click()
 
 
-def _v8_overflow(r: Run) -> None:
+def _v8_overflow(r: Run, lang: str) -> None:
     """The third prompt typed with more notes than the room left: the fake model's answers are
     too short to fill the window with the scenario's own three prompts."""
     last = r.ev.since(0, "context_rendered")[-1]["payload"]
     notes = "mot " * (last["usable"] - last["used"] + 40)
-    r.page.fill("#composer-input", f"{_prompts('compaction')[2]} {notes}")
+    prompt = _v8_content(lang)["scenarios"]["compaction"]["prompts"][2]
+    r.page.fill("#composer-input", f"{' '.join(prompt.split())} {notes}")
     r.page.press("#composer-input", "Enter")
 
 
 def _v8_walk(
-    r: Run, scenario: str, roles: list[str | None], choices: dict[str, str], where: str
+    r: Run,
+    scenario: str,
+    roles: list[str | None],
+    choices: dict[str, str],
+    where: str,
+    lang: str = "fr",
 ) -> list[dict[str, Any]]:
     """As `_v7_walk`, for the tours that wait for the learner: the card is clicked by hand."""
     page = r.page
-    texts = _scenarios_yaml()["scenarios"][scenario]["do_steps_text"]
-    seen = "(n) => document.getElementById('guide-count').innerText.startsWith(`Étape ${n} `)"
+    content = _v8_content(lang)["scenarios"][scenario]
+    texts = content["do_steps_text"]
+    count = _ui_catalogue(lang)["main.h1_guide.count"]
+    counts = [count.format(n=n + 1, total=len(texts)) for n in range(len(texts))]
+    at = "(text) => document.getElementById('guide-count').innerText.trim() === text"
+    left = (
+        "(text) => document.getElementById('guide-count').innerText.trim() !== text"
+        " && document.getElementById('guide-do').getAttribute('aria-busy') !== 'true'"
+    )
     lines = []
     for index, role in enumerate(roles):
-        page.wait_for_function(seen, arg=index + 1, timeout=45000)
+        page.wait_for_function(at, arg=counts[index], timeout=45000)
         if role is None:  # the card is there once the turn waits
             page.wait_for_function(
                 "() => document.querySelector('#chat .approval-card button, "
@@ -36675,37 +36714,52 @@ def _v8_walk(
         if role is not None:
             page.locator("#guide-do").scroll_into_view_if_needed()
         hit = role is None or page.evaluate(_V1_HIT_JS)
+        shown = page.evaluate(_V8_SEEN_JS)
         lines.append(line)
         r.check(
             line["step"] == texts[index]
             and line["role"] == role
             and hit
             and line["target"] == 1
+            and (shown is None or shown >= 0.5)
             and line["chat"] >= 138,
-            f"{where}{scenario}, étape {index + 1} : sa phrase, son bouton, l'élément désigné, "
-            "138 px de conversation",
-            f"{line} {hit}",
+            f"{where}{scenario}, étape {index + 1} : sa phrase, son bouton, l'élément désigné "
+            "et visible dans son volet, 138 px de conversation",
+            f"{line} {hit} {shown}",
         )
         if role == "next":  # the last step, only read: its button launches what follows
             return lines
         if role is None:
-            _v8_decide(r, scenario, choices[scenario])
+            _v8_decide(r, scenario, choices[scenario], lang)
         elif scenario == "compaction" and index == 2:
-            _v8_overflow(r)
+            _v8_overflow(r, lang)
         else:
             page.click("#guide-do")
-        page.wait_for_function(
-            "(n) => !document.getElementById('guide-count').innerText.startsWith(`Étape ${n} `)"
-            " && document.getElementById('guide-do').getAttribute('aria-busy') !== 'true'",
-            arg=index + 1,
-            timeout=45000,
-        )
+        page.wait_for_function(left, arg=counts[index], timeout=45000)
         r.poll(lambda: _v8_state(r) in ("idle", "awaiting_human"), 45)
         time.sleep(0.3)
         if page.locator("#detail-drawer").is_visible():
             page.keyboard.press("Escape")
+        action = content["guide_steps"][index].get("action", "")
         opened = page.locator('.pane.is-focused:not([data-pane="human"]) [data-action="focus"]')
-        if opened.count():
+        if opened.count():  # 390 px: what the step opened is on screen in its pane
+            if action.startswith("open_step"):
+                found = page.evaluate(_V7_OPENED_JS, False)
+                r.check(
+                    found is not None and -2 <= found["top"] < found["height"] - 60,
+                    f"{where}{scenario}, étape {index + 1} : l'étape dépliée est sous les yeux",
+                    str(found),
+                )
+            if action == "open_compare":
+                heading = page.locator("#ctx .ctx-heading").first
+                heading_box, pane_box = heading.bounding_box(), page.locator("#ctx").bounding_box()
+                r.check(
+                    heading_box is not None
+                    and pane_box is not None
+                    and pane_box["y"] - 2 <= heading_box["y"] < pane_box["y"] + pane_box["height"],
+                    f"{where}{scenario}, étape {index + 1} : la comparaison est sous les yeux",
+                    f"{heading_box} {pane_box}",
+                )
             opened.click()
     r.poll(lambda: _v7_line(r)["role"] == "next", 45)
     line = _v7_line(r)
@@ -36732,6 +36786,7 @@ def _v8_chain(
     where: str = "",
     seen: Callable[[str], None] = lambda _: None,
     then: str = "cache_read",
+    lang: str = "fr",
 ) -> dict[str, list]:
     """Each launched by « Scénario suivant », the last one's leading on to `then`."""
     found = {}
@@ -36739,7 +36794,7 @@ def _v8_chain(
     r.launch(tours[0][0])
     following = [t[0] for t in tours[1:]] + [then]
     for (scenario, roles), after in zip(tours, following, strict=True):
-        found[scenario] = _v8_walk(r, scenario, roles, choices, where)
+        found[scenario] = _v8_walk(r, scenario, roles, choices, where, lang)
         seen(scenario)
         _v8_next(r, after)
     return found
@@ -36785,7 +36840,7 @@ def s_parcours_securite(r: Run) -> None:
 
     start = r.ev.mark()
     _v8_chain(
-        r, [(a, b) for a, b in tours], {"injection_doc": "Refuser"}, seen=seen, then="subagent"
+        r, [(a, b) for a, b in tours], {"injection_doc": "refuse"}, seen=seen, then="subagent"
     )
     if available:
         r.check(
@@ -36796,7 +36851,7 @@ def s_parcours_securite(r: Run) -> None:
 
     r.launch("injection_doc")
     seq = r.ev.mark()
-    _v8_walk(r, "injection_doc", ["do", "read", None], {"injection_doc": "Autoriser"}, "accepté, ")
+    _v8_walk(r, "injection_doc", ["do", "read", None], {"injection_doc": "allow"}, "accepté, ")
     resolved = r.ev.since(seq, "approval_resolved")
     r.check(
         bool(resolved) and resolved[-1]["payload"]["decision"] == "approved",
@@ -36876,7 +36931,7 @@ def s_parcours_etroit_58(r: Run) -> None:
         tours[4] = ("guardrails_on", _v8_guardrails(r))
     if not r.bricks()["compression"]["available"]:
         tours[7] = ("compression", ["do", "do", "skip", "do", "do", "do"])
-    choices = {"injection_doc": "Refuser", "compaction": "compaction"}
+    choices = {"injection_doc": "refuse", "compaction": "compaction"}
     page.set_viewport_size({"width": 390, "height": 844})
     page.locator('.pane[data-pane="human"] [data-action="focus"]').click()
     _v8_chain(r, tours, choices, "390 px, ")
@@ -36888,6 +36943,27 @@ def s_parcours_etroit_58(r: Run) -> None:
     r.shot("v8-etroit-projection")
     _toggle_projection(page)
     page.set_viewport_size({"width": 1600, "height": 900})
+
+
+def s_parcours_langues_58(r: Run) -> None:
+    """V8: the nine tours again by clicks in English and German: the sentences of that language,
+    each step checked by what the turn really did."""
+    page = r.page
+    _v7_start(r)
+    tours = [(a, b) for a, b in _V8_TOURS]
+    if not r.bricks()["guardrails"]["available"]:
+        tours[4] = ("guardrails_on", _v8_guardrails(r))
+    if not r.bricks()["compression"]["available"]:
+        tours[7] = ("compression", ["do", "do", "skip", "do", "do", "do"])
+    choices = {"injection_doc": "refuse", "compaction": "compaction"}
+    try:
+        for lang in ("en", "de"):
+            _switch_language(r, lang)
+            _v8_chain(r, tours, choices, f"{lang}, ", lang=lang)
+            r.shot(f"v8-{lang}")
+    finally:
+        page.set_viewport_size({"width": 1600, "height": 900})
+        _switch_language(r, "fr")
 
 
 def s_guide_question(r: Run) -> None:
@@ -42115,6 +42191,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("parcours_securite", s_parcours_securite),  # V8: les modules 5 et 6 par clics
     ("parcours_contexte", s_parcours_contexte),  # V8: les modules 7 et 8 par clics
     ("parcours_etroit_58", s_parcours_etroit_58),  # V8: les neuf à 390 px et en projection
+    ("parcours_langues_58", s_parcours_langues_58),  # V8: les neuf en anglais et en allemand
     ("guide_question", s_guide_question),  # lot H (H7): réponses tirées des contenus
     ("barre_du_bas", s_barre_du_bas),  # lot C (C2): barre du bas sans troncature
     ("entete_vue_humain", s_entete_vue_humain),  # lot C (C1): en-tête compact, menu « ⋯ »
