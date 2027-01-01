@@ -87,3 +87,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 14:16 · V12 · review · lancé (Opus) · abb85547
 - 2027-01-01 14:26 · V10 · CI · verte avant revue ; revue dès qu'une place se libère (8 agents actifs) · a904f3b3
 - 2027-01-01 14:38 · V6 · dev · fini, 146 + 684 tests ciblés, E2E verts · 5f217708
+- 2027-01-01 14:38 · V6 · PR · #428 ouverte ; second avis lancé (Haiku) · 5f217708
