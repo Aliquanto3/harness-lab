@@ -120,3 +120,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 15:21 · V9 · décision · après les trois réponses, rien ne mène à l'étape 3 de la page Évaluation (revue V13) : la ligne d'étape guidée doit le faire · -
 - 2027-01-01 15:21 · V13 · capitalisation · Proposé pour REVIEW.md : données venues d'un modèle : tester aussi le format cloud (arguments en JSON, plusieurs outils dans un même appel) ; un 404 pendant que la page est ouverte s'affiche, jamais un bloc vide · -
 - 2027-01-01 15:26 · V1 · CI · verdict reçu, revue lancée (Opus) · ecc23578
+- 2027-01-01 15:28 · V11 · review · passe 1 (Opus) : 1 medium corrigé (A arrêté : B gardait 30 px d'écart), 4 nits jugés, 210 vérifications E2E, 0 échec ; règle CSS couverte par l'E2E, pas de passe 2 ; fusion après V2 dès CI verte · 46576167
