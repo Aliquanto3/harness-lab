@@ -171,3 +171,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 16:43 · V7 · second avis · 0 medium, 0 high, 6 low ; revue lancée sans attendre la CI · 76f625c7
 - 2027-01-01 16:49 · V4 · dev · codée, 792 tests et 311 vérifications E2E après fusion de main, 0 échec, PR 434 · 4dc44688
 - 2027-01-01 16:49 · V4 · décision · nouveau module nav-fit.js (mesure de la largeur, remplace une douzaine de seuils) ; « prix inconnu » écrit dans le bouton plutôt que « 0 $ » · -
+- 2027-01-01 16:49 · V4 · reporté · page Modèles en projection à 360 px : « Chercher d'autres modèles sur ce PC » dépasse de 11 à 41 px, sur main aussi ; security_page échoue joué après h5 et mcp_lab, sur main aussi · -
