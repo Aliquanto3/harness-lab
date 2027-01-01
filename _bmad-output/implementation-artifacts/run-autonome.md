@@ -231,3 +231,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 22:22 · V14 · preuves · R02 à R30 capturées par vrais clics sur main c0706c08 (modèles simulés) ; R18 reprise (le script sautait « Découper ») ; juge neuf lancé · c0706c08
 - 2027-01-01 22:50 · V14 · juge · 25 confirmées sur 29 ; R13, R18, R23, R25 rouvertes ; deux stories ajoutées : V15 (icônes des tokens, tokens jamais coupés), V16 (bilan partiel, cadre du guidage, RAG, texte MCP) · c0706c08
 - 2027-01-01 22:50 · V15 · décision · icônes lu, écrit, débits, réflexion, réponse : une sixième couleur commune « tokens », au lieu de demander à Anaël ; sa demande disait « en couleur au lieu de noir » · -
+- 2027-01-01 22:50 · V13 · reporté · page Évaluation : deux listes 1-2-3 l'une sous l'autre, réponses affichées deux fois après l'exécution ; à juger par Anaël en recette · -
