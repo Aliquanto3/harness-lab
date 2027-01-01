@@ -229,3 +229,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 22:07 · V9 · fusion · PR #437 MERGED · c0706c08
 - 2027-01-01 22:07 · V14 · preuves · captures définitives lancées sur main c0706c08 (hl-w4) vers docs/retours-2027-01-01/preuves ; E2E touchés par V9 rejoués en parallèle (hl-w10) · c0706c08
 - 2027-01-01 22:22 · V14 · preuves · R02 à R30 capturées par vrais clics sur main c0706c08 (modèles simulés) ; R18 reprise (le script sautait « Découper ») ; juge neuf lancé · c0706c08
+- 2027-01-01 22:50 · V14 · juge · 25 confirmées sur 29 ; R13, R18, R23, R25 rouvertes ; deux stories ajoutées : V15 (icônes des tokens, tokens jamais coupés), V16 (bilan partiel, cadre du guidage, RAG, texte MCP) · c0706c08
