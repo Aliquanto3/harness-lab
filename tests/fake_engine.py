@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import threading
 import time
 from collections.abc import Iterator, Sequence
@@ -239,6 +240,16 @@ class FakeEngine:
 
     def close(self) -> None:
         pass
+
+
+@functools.lru_cache(maxsize=1)
+def scenario_ids() -> dict[str, set[str]]:
+    """The ids `load_scenarios` checks at startup, from the session's own registries: a tour's
+    step that names an unknown tool, hook, skill or guardrail fails the tests too."""
+    session = booted_session(FakeEngine())
+    known = session._scenario_known()
+    session.close()
+    return known
 
 
 def booted_session(

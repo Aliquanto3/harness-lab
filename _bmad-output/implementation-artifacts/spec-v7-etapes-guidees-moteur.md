@@ -57,3 +57,18 @@ Moteur et contenu : `tests/test_guide*.py`. Par clics : `parcours_outils`, `parc
 - V8 : `s_scenario_suivant` (4c) se sert de `skills`, encore sans parcours ; à déplacer quand V8 l'équipe.
 - V8 et V9 : `open_map`, `open_spend`, `open_page`, `try_guardrail`, `eval_run_ended`, `approval_resolved` et `overflow_resolved` n'ont pas encore de scénario livré, donc pas d'E2E par clics ; le moteur est couvert par les tests Python.
 - À 390 px, hors parcours, cinq volets ouverts côte à côte restent illisibles (existant).
+
+## Revue
+
+### Passe 1 (2027-01-01, SHA revu 76f625c7, CI rouge corrigée dans la passe)
+
+- Important, high, CI : `test_content_language.py` chargeait les scénarios avec un registre partiel (7 échecs). Corrigé : `fake_engine.scenario_ids()` rend les registres de la session, comme au démarrage, pour les quatre fichiers qui appellent `load_scenarios` ; un nom faux dans une étape échoue désormais en test (constat 4 du second avis).
+- Important, medium, revue : premier prompt passé ou coché sans envoi, puis le second envoyé une fois : `turn_completed:2` n'était jamais coché avant un second envoi (`mcp_lazy`, `global_memory`). Corrigé : les étapes de tour ou d'outil passées à la main comptent (`guide._credit`).
+- Important, medium, revue : à 390 px, le volet Orchestration s'ouvrait seul mais l'étape dépliée était hors de vue. Corrigé, E2E `parcours_etroit` (4 échecs sans le correctif).
+- Important, low, second avis 1 : scénario changé pendant qu'une étape se fait, le numéro d'étape valait pour le nouveau. Corrigé : `guide_mark` et `guide_do` reçoivent `scenario` (facultatif), 404 s'il n'est plus actif ; test et E2E.
+- Nit, low, revue : sous 750 px de haut, les prompts cachés faisaient désigner le menu des volets. Corrigé : le compteur, qui les ramène, est désigné.
+- Nit, low, revue : un refus restait « Passer cette étape » après un changement d'état de la séance (modèle chargé). Corrigé : il tient jusqu'au prochain tour ou changement d'état.
+- Nit, low, revue : « Rejouer le prompt » d'une étape sans action cochait l'étape (aucun scénario livré). Corrigé.
+- Nit, low, second avis 2 : un signal de page reçu entre l'effacement et « Annuler » est perdu. Rejeté : l'annulation rend l'état d'avant, comme demandé.
+- Second avis 3 : voulu par la fiche. Second avis 5 : écarté, `brick_on` est joué avec `rag` avant le scénario. Second avis 6 : écarté, rien de perdu.
+- Complexité : 0 constat (les faits repartent à zéro à chaque lancement, un fait « briques » identique n'est pas ajouté).

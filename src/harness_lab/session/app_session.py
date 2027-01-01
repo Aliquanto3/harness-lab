@@ -8921,12 +8921,17 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         last = next((f for f in reversed(self._guide_facts) if f[0] == "bricks"), None)
         self._guide_facts = [last] if last is not None else []
 
-    def _guide_observe(self, fact: guide.Fact, *, force: bool = False) -> None:
+    def _guide_observe(
+        self, fact: guide.Fact, *, force: bool = False, scenario_id: str | None = None
+    ) -> None:
         """A fact for `guide.evaluate`, then the state again. An agent cases' run changes the
         configuration on its own: nothing it does checks a step. A `bricks` fact equal to the
         last one recorded adds nothing (the cards are emitted often). `force`: emitted even
-        when unchanged (a box the learner unticked, that the session ticks again)."""
+        when unchanged (a box the learner unticked, that the session ticks again).
+        `scenario_id`: the one the page was showing; `KeyError` once another is launched."""
         with self._lock:
+            if scenario_id is not None and scenario_id != self._active_scenario:
+                raise KeyError(scenario_id)
             if self._eval_run is not None:
                 return
             if fact[0] == "bricks":
@@ -8986,36 +8991,38 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             self._trainer_mode = enabled
         self._journal().emit("trainer_mode_changed", {"enabled": enabled}, scope=TraceScope())
 
-    def _guide_step(self, step: int) -> tuple[str, Any, int]:
+    def _guide_step(self, step: int, scenario_id: str | None) -> tuple[str, Any, int]:
         """The active scenario's id, its step `step` and the number of steps; `KeyError`
-        without a scenario or such a step."""
+        without a scenario or such a step, or when the page's `scenario_id` is not the active
+        one (launched while an action was under way: its step is not the one meant)."""
         active, steps = self._guide_steps()
-        if active is None or not 0 <= step < len(steps):
+        if active is None or not 0 <= step < len(steps) or scenario_id not in (None, active):
             raise KeyError(step)
         return active, steps[step], len(steps)
 
-    def guide_mark(self, step: int, done: bool) -> None:
-        """Class (a): a step ticked or unticked by hand. `KeyError` on an unknown step."""
-        self._guide_step(step)
+    def guide_mark(self, step: int, done: bool, scenario_id: str | None = None) -> None:
+        """Class (a): a step ticked or unticked by hand. `KeyError` on an unknown step, or one
+        of a scenario left since."""
+        self._guide_step(step, scenario_id)
         # Always emitted: an untick the session overrides (a turn, a brick still off) must
         # reach the page, whose box was unticked locally.
-        self._guide_observe(("mark", step, done), force=True)
+        self._guide_observe(("mark", step, done), force=True, scenario_id=scenario_id)
 
-    def guide_signal(self, condition: str) -> None:
+    def guide_signal(self, condition: str, scenario_id: str | None = None) -> None:
         """Class (a): a condition only the page sees (`prompt_filled:i`, `compare_opened`).
         `ValueError` on any other condition."""
         name, _ = guide.parse(condition, guide.CONDITIONS)
         if name not in guide.FRONT_CONDITIONS:
             raise ValueError(condition)
-        self._guide_observe(("signal", condition))
+        self._guide_observe(("signal", condition), scenario_id=scenario_id)
 
-    def guide_do(self, step: int) -> None:
+    def guide_do(self, step: int, scenario_id: str | None = None) -> None:
         """Class (a): « Faire cette étape », once the page ran the existing intention (send,
         brick, prompt, replay) and it was accepted: the Journal says the step was done for the
         learner. A step the session cannot see done (reading, unfolding, filling the field,
         opening the comparison) is checked here. No model call, nor cache, spend or counter.
-        `KeyError` on an unknown step."""
-        active, target, total = self._guide_step(step)
+        `KeyError` on an unknown step, or one of a scenario left since."""
+        active, target, total = self._guide_step(step, scenario_id)
         scenario = self._scenarios.scenarios[active] if self._scenarios else None
         texts = (scenario.do_steps_text if scenario else None) or []
         text = texts[step] if step < len(texts) else ""
@@ -9032,7 +9039,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         )
         name, _ = guide.parse(target.done_when, guide.CONDITIONS)
         if name in guide.NON_BLOCKING:
-            self._guide_observe(("mark", step, True))
+            self._guide_observe(("mark", step, True), scenario_id=active)
 
     def system_prompt_state(self) -> tuple[str, bool]:
         """The system prompt of the next turn, and whether it is the default one."""
