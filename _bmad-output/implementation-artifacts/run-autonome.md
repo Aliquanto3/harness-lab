@@ -154,3 +154,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 16:08 · V1 · Proposé pour REVIEW.md · élément masqué faute de place : un clic visible le ramène, il ne disparaît pas s'il a le focus, et la limite est mesurée (1366 × 768 compris), pas arrondie · -
 - 2027-01-01 16:08 · V1 · recette · à 1366 × 650 la conversation fait 91 px de haut (107 avant le lot) · -
 - 2027-01-01 16:10 · V5 · revue passe 1 · 2 Important corrigés (détail entrée/sortie écrit à l'écran, horloge collée à la durée), 529 tests après fusion de main, 126 vérifications E2E avant · 3b76ab91
+- 2027-01-01 16:10 · V5 · à surveiller · E2E priced_estimate a échoué une fois sur « Z4 : le titre n'affiche pas (0) » (page Modèles), instable, cause non établie ; à regarder au parcours complet · -
