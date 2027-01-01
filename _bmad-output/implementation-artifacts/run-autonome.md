@@ -124,3 +124,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 15:28 · V11 · capitalisation · Proposé pour REVIEW.md : colonnes comparées côte à côte : mesurer l'alignement aussi quand l'une attend, est arrêtée ou n'a pas démarré · -
 - 2027-01-01 15:29 · V3 · dev · fini, tests ciblés et 9 scénarios E2E verts · 29beff35
 - 2027-01-01 15:29 · V3 · PR · #430 ouverte (contient V2) ; second avis lancé (Haiku) · 29beff35
+- 2027-01-01 15:29 · V3 · recette · le plafond s'écrit seul (« 5 $ »), la maquette montrait « 0,02 $ sur 5 $ » : la spec interdit un chiffre répété ; « Où part l'argent » est replié · -
