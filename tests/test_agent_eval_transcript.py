@@ -254,3 +254,38 @@ def test_nothing_else_of_the_envelopes_comes_out():
     told_all = told(j)
     assert told_all.trials[0].steps[0].arguments == 'path="."'
     assert "HIDDEN" not in told_all.model_dump_json()
+
+
+@pytest.mark.parametrize(
+    ("lang", "cut", "ended"),
+    [
+        ("fr", "Réflexion interrompue", "Tour arrêté avant la fin"),
+        ("en", "Reasoning cut short", "Turn stopped before its end"),
+        ("de", "Überlegung abgebrochen", "Runde vor dem Ende gestoppt"),
+    ],
+)
+def test_a_stopped_try_never_says_the_model_answers_nothing(lang, cut, ended):
+    """V9: the call that was stopped wrote nothing: no « Le modèle ne répond rien » before the
+    end of the turn; its reasoning, when there is one, stays under « interrompue »."""
+
+    def stopped(reasoning: str) -> Try:
+        j = Try()
+        j.start()
+        j.said("", reasoning=reasoning)
+        j.end(status="cancelled")
+        return j
+
+    def end_of(j: Try) -> list[tuple[str, str]]:
+        (trial,) = told(j, lang=lang, stop_requested=True).trials
+        return [(s.title_text, s.reasoning or "") for s in trial.steps]
+
+    assert end_of(stopped("")) == [(ended, "")]
+    assert [s.text for s in steps_of(stopped("").envs, lang)] == [ended]
+    assert end_of(stopped("je cherche")) == [(cut, "je cherche"), (ended, "")]
+    assert [s.text for s in steps_of(stopped("je cherche").envs, lang)] == [cut, ended]
+    # A turn that went to its end with nothing to say still says it.
+    silent = Try()
+    silent.start()
+    silent.said("")
+    silent.end(text="")
+    assert len(steps_of(silent.envs, lang)) == 1

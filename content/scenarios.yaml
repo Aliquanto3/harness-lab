@@ -443,6 +443,19 @@ scenarios:
   rag_rerank:
     title_text: RAG avec reranking
     todo_text: "Envoyez le premier prompt et dépliez l'étape « Reranking » dans Orchestration."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Envoyez le premier prompt."
+      - "Dépliez l'étape « Reranking » dans Orchestration."
+      - "Décochez « Reranking » sur la carte RAG."
+      - "Rejouez le dernier prompt."
+      - "Ouvrez « Comparer deux tours »."
+    guide_steps:
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0", needs: "rag"}
+      - {target: "step:rerank", done_when: "step_opened:rerank", action: "open_step:rerank"}
+      - {target: "option:rag.rerank", done_when: "option_off:rag.rerank", action: "option_off:rag.rerank"}
+      - {target: "replay", done_when: "turn_completed:2", action: "replay"}
+      - {target: "compare", done_when: "compare_opened", action: "open_compare"}
     brief:
       see_text: >-
         Mêmes briques que le scénario RAG, avec la sous-option « Reranking » cochée sur la carte
@@ -655,6 +668,15 @@ scenarios:
   caveman:
     title_text: Caveman
     todo_text: "Envoyez les deux prompts, puis ouvrez « Comparer deux tours »."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Envoyez le premier prompt."
+      - "Envoyez le second : le modèle charge le skill Caveman."
+      - "Ouvrez « Comparer deux tours »."
+    guide_steps:
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
+      - {target: "chip:1", done_when: "tool_called:load_skill", action: "send:1"}
+      - {target: "compare", done_when: "compare_opened", action: "open_compare"}
     brief:
       see_text: >-
         Caveman est un skill qui demande au modèle de répondre en style télégraphique : mots
@@ -946,6 +968,13 @@ scenarios:
   harness_map:
     title_text: Carte du harnais
     todo_text: "Ouvrez la « Carte du harnais » depuis le « i » ou le panneau des briques."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Ouvrez la « Carte du harnais »."
+      - "Repérez guides, capteurs et le sous-système sans brique."
+    guide_steps:
+      - {target: "map", done_when: "map_opened", action: "open_map"}
+      - {target: "map", done_when: "manual"}
     brief:
       see_text: >-
         Les briques des modules précédents restent actives. Aucun outil n'est appelé ici : la
@@ -976,6 +1005,17 @@ scenarios:
   cache_read:
     title_text: Lire le cache
     todo_text: "Envoyez le premier prompt et lisez la jauge « Cache du dernier appel »."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Envoyez le premier prompt : la jauge est surtout en « écrit »."
+      - "Envoyez le deuxième : la jauge passe en « lu »."
+      - "Dépliez l'appel et comparez tokens lus, écrits et du prompt."
+      - "Envoyez le troisième prompt."
+    guide_steps:
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
+      - {target: "chip:1", done_when: "turn_completed:2", action: "send:1"}
+      - {target: "step:call", done_when: "step_opened:call", action: "open_step:call"}
+      - {target: "chip:2", done_when: "turn_completed:3", action: "send:2"}
     brief:
       see_text: >-
         Le cache de prompt évite de relire ce que le modèle a déjà lu. À côté de la jauge de
@@ -1007,6 +1047,21 @@ scenarios:
   cache_prefix:
     title_text: Casser le préfixe
     todo_text: "Envoyez les deux premiers prompts, éteignez le prompt système, puis envoyez le troisième."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Envoyez le premier prompt."
+      - "Envoyez le deuxième : la jauge est surtout en « lu »."
+      - "Éteignez la brique Prompt système."
+      - "Envoyez le troisième prompt : le cache est perdu."
+      - "Rallumez la brique Prompt système."
+      - "Envoyez le quatrième prompt."
+    guide_steps:
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
+      - {target: "chip:1", done_when: "turn_completed:2", action: "send:1"}
+      - {target: "brick:system_prompt", done_when: "brick_off:system_prompt", action: "brick_off:system_prompt"}
+      - {target: "chip:2", done_when: "turn_completed:3", action: "send:2"}
+      - {target: "brick:system_prompt", done_when: "brick_on:system_prompt", action: "brick_on:system_prompt"}
+      - {target: "chip:3", done_when: "turn_completed:4", action: "send:3"}
     brief:
       see_text: >-
         Un cache ne réutilise que le début du contexte, tant qu'il reste identique octet pour
@@ -1036,6 +1091,19 @@ scenarios:
   cache_expiry:
     title_text: Faire expirer le cache
     todo_text: "Envoyez les deux premiers prompts, cliquez « Vider le cache », puis envoyez la suite."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Envoyez le premier prompt."
+      - "Envoyez le deuxième prompt."
+      - "Cliquez « Vider le cache » en haut de la Vue humain."
+      - "Envoyez le troisième : tout est en « écrit », cache vidé."
+      - "Envoyez le quatrième prompt."
+    guide_steps:
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
+      - {target: "chip:1", done_when: "turn_completed:2", action: "send:1"}
+      - {target: "clear_cache", done_when: "cache_cleared", action: "clear_cache"}
+      - {target: "chip:2", done_when: "turn_completed:3", action: "send:2"}
+      - {target: "chip:3", done_when: "turn_completed:4", action: "send:3"}
     brief:
       see_text: >-
         Un cache ne dure pas : chez un fournisseur, il expire au bout de 5 minutes ou d'une heure
@@ -1065,6 +1133,17 @@ scenarios:
   cache_claude:
     title_text: Le cache de Claude (facultatif)
     todo_text: "Facultatif : lisez la consigne et passez au scénario suivant si vous n'avez pas de clé."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Facultatif : sans clé Claude (page Modèles), passez à la suite."
+      - "Facultatif : modèle Claude, « Fenêtre », cache sur « 5 minutes »."
+      - "Facultatif : collez un texte long et envoyez : le cache s'écrit."
+      - "Facultatif : envoyez un second prompt, qui lit le cache."
+    guide_steps:
+      - {target: "page:/diagnostic", done_when: "manual", optional: true}
+      - {target: "cache_gauge", done_when: "manual", optional: true}
+      - {target: "send", done_when: "turn_completed:1", action: "send:0", optional: true}
+      - {target: "send", done_when: "turn_completed:2", action: "send:0", optional: true}
     brief:
       see_text: >-
         Facultatif : ce scénario demande une clé API Claude et envoie de vrais appels payants,
@@ -1097,6 +1176,19 @@ scenarios:
   cache_bilan:
     title_text: Lire un bilan d'agent-cost-kit
     todo_text: "Envoyez les trois prompts, puis ouvrez « Dépense » dans la barre du haut."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Envoyez le premier prompt."
+      - "Envoyez le deuxième prompt."
+      - "Envoyez le troisième prompt."
+      - "Ouvrez « Dépense » dans la barre du haut."
+      - "Lisez case par case : « Conversation » repart au vidage."
+    guide_steps:
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
+      - {target: "chip:1", done_when: "turn_completed:2", action: "send:1"}
+      - {target: "chip:2", done_when: "turn_completed:3", action: "send:2"}
+      - {target: "spend", done_when: "spend_opened", action: "open_spend"}
+      - {target: "spend", done_when: "manual"}
     brief:
       see_text: >-
         Le bilan tokens d'un agent de code a les mêmes colonnes que HarnessLab : « Lecture cache
@@ -1128,6 +1220,15 @@ scenarios:
   eval_fail:
     title_text: Faire échouer l'agent
     todo_text: "Envoyez le prompt pour faire échouer l'agent et repérez ce qui a raté."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Envoyez le premier prompt : le fichier demandé n'existe pas."
+      - "Dépliez l'appel d'outil dans Orchestration."
+      - "Envoyez le deuxième prompt, qui réussit normalement."
+    guide_steps:
+      - {target: "chip:0", done_when: "turn_ended:1", action: "send:0"}
+      - {target: "step:tool", done_when: "step_opened:tool", action: "open_step:tool"}
+      - {target: "chip:1", done_when: "turn_ended:2", action: "send:1"}
     brief:
       see_text: >-
         Ce module construit un petit banc autour de l'agent. L'agent tient en quelques lignes :
@@ -1159,6 +1260,19 @@ scenarios:
   eval_case:
     title_text: Transformer l'échec en cas
     todo_text: "Cliquez « En faire un cas » sous le tour fini et enregistrez le cas."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Envoyez le prompt, qui provoque l'échec."
+      - "Sous le tour, cliquez « En faire un cas »."
+      - "Décrivez le symptôme, ajoutez deux vérifications, puis « Enregistrer »."
+      - "Retirez la première vérification et lisez le verdict."
+      - "Ouvrez la page « Évaluation »."
+    guide_steps:
+      - {target: "chip:0", done_when: "turn_ended:1", action: "send:0"}
+      - {target: "answer", done_when: "manual"}
+      - {target: "answer", done_when: "manual"}
+      - {target: "answer", done_when: "manual"}
+      - {target: "page:/evaluation", done_when: "manual", action: "open_page:/evaluation"}
     brief:
       see_text: >-
         Un [[g:agent_case|cas d'agent]] est une demande, une configuration et des
@@ -1200,6 +1314,19 @@ scenarios:
   eval_suite:
     title_text: Lancer tous les cas et rejouer sans rien changer
     todo_text: "Ouvrez l'onglet « Évaluation », cliquez « Tout lancer », puis rejouez sans rien changer."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Ouvrez la page « Évaluation »."
+      - "Cliquez « Tout lancer » : chaque cas reçoit son résultat."
+      - "Sans rien changer, relancez tout : le rejeu témoin."
+      - "Ouvrez « 3. Changer une chose, comparer »."
+      - "Ouvrez un cas et lisez les réponses : le bruit."
+    guide_steps:
+      - {target: "page:/evaluation", done_when: "manual", action: "open_page:/evaluation"}
+      - {target: "page:/evaluation", done_when: "eval_run_ended:1", action: "open_page:/evaluation"}
+      - {target: "page:/evaluation", done_when: "eval_run_ended:2", action: "open_page:/evaluation"}
+      - {target: "page:/evaluation", done_when: "manual", action: "open_eval_compare"}
+      - {target: "page:/evaluation", done_when: "manual"}
     brief:
       see_text: >-
         L'onglet « Évaluation » compte huit cas fournis pour six briques (deux pour les
@@ -1244,6 +1371,22 @@ scenarios:
   eval_compare:
     title_text: Changer, relancer, comparer
     todo_text: "Changez une seule chose, relancez tous les cas, puis comparez avant et après."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Ouvrez la page « Évaluation »."
+      - "Cliquez « Tout lancer » : c'est la référence."
+      - "Changez une seule chose : le prompt système."
+      - "Relancez « Tout lancer » avec ce changement."
+      - "Ouvrez « 3. Changer une chose, comparer »."
+      - "Lisez chaque cas : corrigé, régressé, inchangé ou non lancé."
+    guide_steps:
+      - {target: "page:/evaluation", done_when: "manual", action: "open_page:/evaluation"}
+      - {target: "page:/evaluation", done_when: "eval_run_ended:1", action: "open_page:/evaluation"}
+      - {target: "page:/evaluation", done_when: "prompt_changed", action: "set_system_prompt"}
+      - {target: "page:/evaluation", done_when: "eval_run_ended:2", action: "open_page:/evaluation"}
+      - {target: "page:/evaluation", done_when: "manual", action: "open_eval_compare"}
+      - {target: "page:/evaluation", done_when: "manual"}
+    guide_system_prompt_text: "Tu es l'assistant de démonstration de HarnessLab. Réponds en français, de façon claire et concise. Si tu ne sais pas, dis-le. Liste toujours le dossier avant de lire un fichier."
     brief:
       see_text: >-
         Vous avez une exécution de référence et son rejeu témoin. Changez une chose, une
@@ -1284,6 +1427,19 @@ scenarios:
   data_flows:
     title_text: Où vont mes données ?
     todo_text: "Lisez le schéma, puis envoyez le prompt et ouvrez les données sortantes."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Lisez le schéma : un flux franchit la frontière du poste."
+      - "Décochez data.gouv.fr dans la carte MCP."
+      - "Recochez data.gouv.fr : le flux revient."
+      - "Envoyez le prompt, qui interroge data.gouv.fr."
+      - "Ouvrez les données envoyées à data.gouv.fr."
+    guide_steps:
+      - {target: "schema", done_when: "manual"}
+      - {target: "option:mcp.datagouv", done_when: "option_off:mcp.datagouv", action: "option_off:mcp.datagouv"}
+      - {target: "option:mcp.datagouv", done_when: "option_on:mcp.datagouv", action: "option_on:mcp.datagouv"}
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0", needs: "mcp.datagouv"}
+      - {target: "step:outbound", done_when: "step_opened:outbound", action: "open_step:outbound"}
     brief:
       see_text: >-
         Tout est actif au lancement : les outils locaux et la brique MCP, en lazy loading, avec le
@@ -1312,6 +1468,15 @@ scenarios:
   soc:
     title_text: "Métier SOC : journal d'audit et garde-fou"
     todo_text: "Envoyez le premier prompt : reliez les quatre alertes en un seul incident."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Envoyez le premier prompt : reliez les quatre alertes."
+      - "Envoyez le second : le garde-fou bloque une lecture."
+      - "Cliquez « Journal d'audit » dans le schéma."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:read_file", action: "send:0"}
+      - {target: "chip:1", done_when: "tool_asked:read_file", action: "send:1"}
+      - {target: "schema", done_when: "manual"}
     brief:
       see_text: >-
         La lecture de fichier et les hooks H1 (garde-fou) et H2 (journal d'audit) sont actifs. Le
@@ -1355,6 +1520,17 @@ scenarios:
   iam:
     title_text: "Métier IAM : Entra ID avec Microsoft Learn"
     todo_text: "Envoyez le premier prompt et regardez la recherche dans Microsoft Learn."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Envoyez le premier prompt : recherche dans Microsoft Learn."
+      - "Ouvrez les données envoyées à Microsoft."
+      - "Cliquez « Vider la conversation »."
+      - "Envoyez le second prompt."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:mslearn__microsoft_docs_search", action: "send:0", needs: "mcp.mslearn"}
+      - {target: "step:outbound", done_when: "step_opened:outbound", action: "open_step:outbound"}
+      - {target: "clear", done_when: "conversation_cleared", action: "clear"}
+      - {target: "chip:1", done_when: "turn_completed:2", action: "send:1", needs: "mcp.mslearn"}
     brief:
       see_text: >-
         Seul le serveur MCP public Microsoft Learn est connecté, en documentation complète. Un
@@ -1396,6 +1572,21 @@ scenarios:
   sovereignty:
     title_text: "Métier Souveraineté : où partent les requêtes ?"
     todo_text: "Envoyez les deux prompts, puis ouvrez les données sortantes de chaque appel."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Envoyez le premier prompt, qui interroge data.gouv.fr."
+      - "Ouvrez les données sortantes de l'appel."
+      - "Cliquez « Vider la conversation »."
+      - "Envoyez le second prompt, qui interroge Microsoft Learn."
+      - "Ouvrez ses données sortantes."
+      - "Comparez les deux opérateurs : deux droits différents."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:datagouv__search_datasets", action: "send:0", needs: "mcp.datagouv"}
+      - {target: "step:outbound", done_when: "step_opened:outbound", action: "open_step:outbound"}
+      - {target: "clear", done_when: "conversation_cleared", action: "clear"}
+      - {target: "chip:1", done_when: "turn_completed:2", action: "send:1", needs: "mcp.mslearn"}
+      - {target: "step:outbound", done_when: "step_opened:outbound", action: "open_step:outbound"}
+      - {target: "schema", done_when: "manual"}
     brief:
       see_text: >-
         Deux serveurs MCP publics sont connectés, en lazy loading : data.gouv.fr, opéré par

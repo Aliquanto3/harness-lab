@@ -2879,6 +2879,7 @@ agent_eval:
     delegate: "Das Modell delegiert an den Sub-Agenten"
     answer_model: "Das Modell antwortet"
     answer_subagent: "Der Sub-Agent antwortet"
+    reasoning_cut: "Überlegung abgebrochen"
     no_answer_model: "Das Modell antwortet nichts"
     no_answer_subagent: "Der Sub-Agent antwortet nichts"
     withheld: "Antwort von den Guardrails zurückgehalten"

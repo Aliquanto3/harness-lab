@@ -17,6 +17,7 @@ STATIC = config.repo_root() / "src" / "harness_lab" / "web" / "static"
 MODULES = (
     "evaluation.js",
     "evaluation-answers.js",
+    "evaluation-guide.js",
     "evaluation-case.js",
     "evaluation-compare.js",
     "evaluation-ui.js",
@@ -160,8 +161,17 @@ def test_the_data_never_go_through_html():
 
 def test_the_page_reuses_the_footprint_table_and_changes_only_the_window():
     assert 'from "./footprint-table.js"' in SCRIPTS["evaluation-case.js"]
-    intentions = set(re.findall(r"/api/intentions/(\w+)", SCRIPT))
-    assert intentions == {"stop", "context_window"}
+    own = "\n".join(text for name, text in SCRIPTS.items() if name != "evaluation-guide.js")
+    assert set(re.findall(r"/api/intentions/(\w+)", own)) == {"stop", "context_window"}
+    # V9: the guided tour's line, on the learner's click alone: its own marks, the next
+    # scenario, the system prompt a step saves; a run goes through the page's button.
+    guide = SCRIPTS["evaluation-guide.js"]
+    assert set(re.findall(r"/api/intentions/(\w+)", guide)) == {
+        "guide_mark",
+        "guide_do",
+        "scenario",
+        "system_prompt",
+    }
 
 
 def test_the_harness_keeps_the_badge_and_leads_to_the_tab():

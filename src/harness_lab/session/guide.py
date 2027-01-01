@@ -131,6 +131,8 @@ ACTIONS: dict[str, ArgKind] = {
     "open_map": None,
     "open_spend": None,
     "open_page": "page",
+    # V9: step 3 of the page Évaluation (the comparison and its answers).
+    "open_eval_compare": None,
 }
 # Conditions the page signals (`guide_mark` with `signal`): the first ones count even before
 # their step's turn, the others (an opening) once the previous step is done.

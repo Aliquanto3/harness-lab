@@ -1,0 +1,212 @@
+// Lot V (V9): the guided tour's line on the page Évaluation, for a scenario whose steps point at
+// it (`page:/evaluation`). The session computes the steps (`guide_changed`, read in
+// `/api/state`, AD-1); this page's buttons do them by their own controls, never in their place.
+import { ready, t } from "./i18n.js";
+import { API, getJson, sendJson, te } from "./evaluation-ui.js";
+
+const HERE = "page:/evaluation";
+const POLL_MS = 1000;
+const $ = (id) => document.getElementById(id);
+
+let state = null; // the last `/api/state`
+let run = null; // `GET /api/agent_eval/state`, read for a step that launches a run
+let refused = null; // the step that could not be done, and why
+let busy = false; // a click under way: a second one sends nothing
+let timer = null;
+let reading = false;
+const arrived = new Set(); // « Ouvrez Évaluation » steps already marked
+
+function program() {
+  const found = state?.scenario_changed?.program;
+  if (!found) return [];
+  return [...found.modules.flatMap((m) => m.scenarios), ...found.transverse, ...(found.annex ?? [])];
+}
+
+// The tour this page shows, or null: hidden, no step here, or a state about another scenario.
+function tour() {
+  const g = state?.guide_changed;
+  if (!g?.enabled) return null;
+  const scenario = program().find((s) => s.id === g.scenario);
+  const steps = scenario?.guide_steps;
+  if (!steps?.some((s) => s.target === HERE) || g.steps.length !== steps.length) return null;
+  return { g, scenario, step: g.current === null ? null : steps[g.current] };
+}
+
+// The scenario after this one, in the order shown (the journey chosen, else the programme).
+function following(id) {
+  const chosen = state.scenario_changed.progress?.journey;
+  const journey = state.scenario_changed.program.journeys?.find((j) => j.id === chosen);
+  const order = journey ? journey.scenarios : program().map((s) => s.id);
+  const at = order.indexOf(id);
+  return at < 0 ? null : (program().find((s) => s.id === order[at + 1]) ?? null);
+}
+
+// What the line says and its button offers. `role`: `next`, `read`, `do`, `skip` (the step
+// cannot be done, its reason said), `back` (the step is done in Harnais), `null` (a run under way).
+function now({ g, scenario, step }) {
+  const next = following(scenario.id);
+  const idle = state.session_state?.state === "idle";
+  if (!step) return { role: next ? "next" : null, next, text: t(`main.h1_guide.${next ? "finished" : "finished_last"}`), why: "" };
+  const text = scenario.do_steps_text?.[g.current] ?? "";
+  const line = (role, why = "") => ({ role, next: role === "next" ? next : null, text, why });
+  if (refused?.scenario === scenario.id && refused.step === g.current) return line("skip", refused.why);
+  if (step.target !== HERE) return line("back");
+  if (step.done_when.startsWith("eval_run_ended")) {
+    if (!idle) return line(null, state.session_state?.reason_text ?? te("busy"));
+    if (run?.needs_model) return line("skip", te("start.no_model"));
+    return line("do", run?.busy_text ?? "");
+  }
+  if (step.action) return line("do");
+  return line(g.current === scenario.guide_steps.length - 1 && next ? "next" : "read");
+}
+
+// The control of the page the current step is about.
+function targetOf(step) {
+  if (!step || step.target !== HERE) return null;
+  if (step.done_when.startsWith("eval_run_ended")) return document.querySelector("[data-focus-key='run-all']");
+  if (step.action === "open_eval_compare") return $("ev-step-3");
+  return null;
+}
+
+function draw() {
+  const shown = tour();
+  const box = $("ev-guide");
+  box.hidden = !shown;
+  const line = shown ? now(shown) : null;
+  const target = targetOf(shown?.step);
+  for (const node of document.querySelectorAll(".ev-guide-target")) if (node !== target) node.classList.remove("ev-guide-target");
+  target?.classList.add("ev-guide-target");
+  if (!shown) return;
+  const total = String(shown.g.steps.length);
+  const count = shown.step
+    ? t("main.h1_guide.count", { n: String(shown.g.current + 1), total })
+    : t("main.h1_guide.count_done", { total });
+  set($("ev-guide-count"), count);
+  set($("ev-guide-step"), line.text);
+  set($("ev-guide-why"), line.why);
+  const button = $("ev-guide-do");
+  button.hidden = !line.role;
+  button.dataset.role = line.role ?? "";
+  if (line.role) {
+    const name = line.role === "next" ? t("main.h1_guide.next", { title: line.next.title_text })
+      : line.role === "back" ? te("guide.back") : t(`main.h1_guide.${line.role}`);
+    set(button, name);
+  }
+  // « Scénario suivant » waits for the session to be at rest, as the arrow of Harnais.
+  const blocked = line.role === "next" && state.session_state?.state !== "idle";
+  button.setAttribute("aria-disabled", String(blocked || busy));
+  if (blocked) set($("ev-guide-why"), state.session_state?.reason_text ?? "");
+  $("ev-guide-warning").hidden = line.role !== "next";
+  set($("ev-guide-live"), [count, line.text, line.why].filter(Boolean).join(" "));
+}
+
+const set = (node, text) => {
+  if (node.textContent !== text) node.textContent = text;
+};
+
+async function read() {
+  if (reading) return;
+  reading = true;
+  clearTimeout(timer);
+  const answer = await getJson("/api/state");
+  if (answer.ok) state = answer.body;
+  const shown = state && tour();
+  if (shown?.step?.done_when.startsWith("eval_run_ended")) {
+    const found = await getJson(`${API}/state`);
+    if (found.ok) run = found.body;
+  }
+  reading = false;
+  await arrive();
+  draw();
+  // Followed while the line is on screen; else the next return to the page reads again.
+  if (!answer.ok || shown) timer = setTimeout(() => document.visibilityState === "visible" && read(), POLL_MS);
+}
+
+// « Ouvrez la page Évaluation »: being here does it, however one came.
+async function arrive() {
+  const shown = state && tour();
+  if (shown?.step?.action !== "open_page:/evaluation" || shown.step.done_when !== "manual") return;
+  const key = `${shown.scenario.id}|${shown.g.current}`;
+  if (arrived.has(key)) return;
+  arrived.add(key);
+  await sendJson("POST", "/api/intentions/guide_mark", { step: shown.g.current, done: true });
+  setTimeout(read, 0);
+}
+
+const refuse = (shown, why) => {
+  refused = { scenario: shown.scenario.id, step: shown.g.current, why };
+};
+
+const said = (answer) => (typeof answer.body?.detail === "string" ? answer.body.detail : t("common.action_refused"));
+
+async function act(shown, line) {
+  const { g, step } = shown;
+  const mark = () => sendJson("POST", "/api/intentions/guide_mark", { step: g.current, done: true });
+  if (line.role === "back") {
+    // The step is Harnais's: its own line does it there.
+    location.assign("/");
+  } else if (line.role === "next") {
+    if (step) await mark();
+    const answer = await sendJson("POST", "/api/intentions/scenario", { scenario_id: line.next.id });
+    if (!answer.ok) refuse(shown, said(answer));
+    else if (line.next.guide_steps?.[0]?.action === "open_page:/evaluation") {
+      window.dispatchEvent(new Event("focus")); // the page reads its cases and runs again
+    } else location.assign("/");
+  } else if (line.role === "read" || line.role === "skip") {
+    refused = null;
+    await mark();
+  } else if (step.action === "open_eval_compare") {
+    $("ev-step-3").click(); // its listener below says the step done
+  } else if (step.action === "set_system_prompt") {
+    const answer = await sendJson("POST", "/api/intentions/system_prompt", { text: shown.scenario.guide_system_prompt_text });
+    if (!answer.ok) refuse(shown, said(answer));
+    else {
+      await sendJson("POST", "/api/intentions/guide_do", { step: g.current });
+      window.dispatchEvent(new Event("focus"));
+    }
+  } else if (step.done_when.startsWith("eval_run_ended")) {
+    const all = document.querySelector("[data-focus-key='run-all']");
+    if (!all || all.getAttribute("aria-disabled") === "true") {
+      refuse(shown, run?.busy_text ?? te("no_answer"));
+      return;
+    }
+    all.click();
+    await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+    const alert = document.querySelector("#ev-messages .ev-alert");
+    if (alert) refuse(shown, alert.textContent);
+  }
+}
+
+async function onClick(event) {
+  const button = event.currentTarget;
+  const shown = tour();
+  if (event.detail > 1 || busy || !shown || button.getAttribute("aria-disabled") === "true") return;
+  busy = true;
+  button.setAttribute("aria-busy", "true");
+  try {
+    await act(shown, now(shown));
+  } finally {
+    busy = false;
+    button.removeAttribute("aria-busy");
+    await read();
+    if (!button.hidden && document.activeElement === document.body) button.focus();
+  }
+}
+
+async function start() {
+  await ready;
+  $("ev-guide-do").addEventListener("click", onClick);
+  // The learner's own click on step 3 does the step too.
+  $("ev-step-3").addEventListener("click", async () => {
+    const shown = tour();
+    if (shown?.step?.action !== "open_eval_compare") return;
+    await sendJson("POST", "/api/intentions/guide_do", { step: shown.g.current });
+    await read();
+  });
+  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && read());
+  window.addEventListener("focus", read);
+  window.addEventListener("pageshow", (event) => event.persisted && read());
+  await read();
+}
+
+start();

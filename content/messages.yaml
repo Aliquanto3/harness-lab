@@ -2921,6 +2921,7 @@ agent_eval:
     delegate: "Le modèle délègue au sous-agent"
     answer_model: "Le modèle répond"
     answer_subagent: "Le sous-agent répond"
+    reasoning_cut: "Réflexion interrompue"
     no_answer_model: "Le modèle ne répond rien"
     no_answer_subagent: "Le sous-agent ne répond rien"
     withheld: "Réponse retenue par les garde-fous"

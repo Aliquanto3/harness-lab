@@ -2866,6 +2866,8 @@ trainer:
 
 # U7: the page Évaluation (evaluation.html, evaluation*.js).
 evaluation:
+  guide:
+    back: "Continuer dans Harnais"
   page_title: "HarnessLab — Évaluation de l'agent"
   title: "L'agent marche-t-il encore après un changement ?"
   lede: "Vous changez de modèle ou de prompt : tout semble aller, mais un cas qui passait peut échouer. Ici, des demandes types sont rejouées et vérifiées de la même façon à chaque fois."
