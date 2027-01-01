@@ -181,3 +181,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 17:18 · V7 · Proposé pour REVIEW.md · volet ouvert seul à 390 px : l'élément annoncé est visible dedans (mesurer sa position), pas seulement ouvert · -
 - 2027-01-01 17:18 · V7 · recette · native_tools à 390 px ; petit modèle réel qui n'appelle pas l'outil ; global_memory, vider puis Annuler ; rag en allemand, index construit ; 1366 × 650 : conversation de 102 px en fin de parcours · -
 - 2027-01-01 17:20 · V7 · second avis sur corrections · 2 medium probables sur les étapes passées à la main : effet voulu (une étape peut se cocher un tour trop tôt, jamais de blocage), 4 low ; fusion dès CI verte · be11da11
+- 2027-01-01 17:36 · V4 · revue passe 1 · 0 medium, 0 high, rien à corriger ; 792 tests ; E2E 124 + 225 + 210, 1 échec instable (projection_pages, held.pop, test RAG), vert au rejeu · 4dc44688
