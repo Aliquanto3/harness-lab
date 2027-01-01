@@ -65,8 +65,8 @@ terms:
     term: "MCP-Server"
     definition: "Ein Programm, das Werkzeuge, Ressourcen oder Prompts nach dem MCP-Protokoll bereitstellt. Das Harness verbindet sich als Client, listet die Werkzeuge auf und ruft sie dann auf."
   lazy_loading:
-    term: "Lazy Loading (verzögertes Laden)"
-    definition: "Dem Modell nur Namen und eine kurze Beschreibung der Werkzeuge geben und die vollständige Dokumentation nur für die laden, die es wählt. Das spart Kontextfenster."
+    term: "Lazy Loading (Laden bei Bedarf)"
+    definition: "Dem Modell nur Namen und eine kurze Beschreibung der Werkzeuge geben und die vollständige Dokumentation nur für die laden, die es wählt. Das spart Kontextfenster. Man sagt auch „verzögertes Laden“."
   skill:
     term: "Skill"
     definition: "Ein Ordner mit Anweisungen, den das Modell bei Bedarf lädt, statt sie dauerhaft im Systemprompt zu halten. Nur seine Beschreibung bleibt im Kontext, solange er nicht benutzt wird."

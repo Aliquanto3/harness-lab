@@ -521,8 +521,8 @@ sous l'étape explique le pas affiché. La Transformation a ses propres boutons.
   4. **Répétition (28 couches)** : cliquez une couche pour lire le vecteur à cet endroit. Ces
      lectures intermédiaires sont ajoutées pour la page : le modèle ne lit le vecteur qu'à la fin.
   5. **Le film** : tous les gestes à la suite, avec pause, geste par geste, curseur et trois
-     vitesses. Il ralentit aux couches 25 et 27, où « Ralenti : lisez ce qui se passe ici » désigne
-     le texte ; à la fin, le mot trouvé rejoint la phrase.
+     vitesses (une, deux et trois flèches). Il ralentit aux couches 25 et 27, où « Ralenti : lisez
+     ce qui se passe ici » désigne le texte, sur fond jaune (environ une minute en « Normal ») ; à la fin, le mot trouvé rejoint la phrase.
 
   Entre les pas 4 et 5, **Expérience : cacher un mot** ne porte pas de numéro : le modèle ne fait pas
   cela quand il répond. On cache le pays, ou « ville », à une seule couche ; une barre par couche
@@ -885,15 +885,15 @@ une à une, quand elles interviennent. Sur un écran étroit, les fenêtres se s
   ferme la précédente. Un serveur injoignable est marqué « injoignable », avec la raison ; le
   glossaire, local, reste disponible. La version du protocole négociée s'écrit sous le serveur
   connecté.
-- **La révision du protocole**, réglée dans « Se connecter » : « Sans état (2026-07-28) » ou
-  « Avec présentation (avant) », pour le glossaire seulement. Le choix vaut pour la prochaine
+- **La révision du protocole**, réglée dans « Se connecter » : « Stateless (2026-07-28) » ou
+  « Handshake (avant) », pour le glossaire seulement ; un texte gris dit dessous pourquoi choisir. Le choix vaut pour la prochaine
   connexion, et la page le dit ; déjà connecté, « Reconnecter », mis en avant, le montre tout de suite dans
   « Les échanges ». Le bouton « ? » « Ce qui a changé dans le protocole » ouvre une fenêtre avec
   le détail du choix et la liste datée des changements de MCP.
-- **La poignée de main** (révision « Avec présentation », et les services publics). Chaque message JSON-RPC tel qu'il passe sur le transport, capturé et
+- **Le handshake** (révision « Handshake », et les services publics). Chaque message JSON-RPC tel qu'il passe sur le transport, capturé et
   non reconstitué : `initialize` et la réponse du serveur (nom, version, capacités),
   `notifications/initialized`, `tools/list`, puis `resources/list` et `prompts/list` quand le
-  serveur annonce des ressources et des prompts. « Pourquoi une poignée de main ? » l'explique
+  serveur annonce des ressources et des prompts. « Pourquoi un handshake ? » l'explique
   par une analogie, le restaurant.
 - **Les échanges.** Une colonne par acteur : « Utilisateur », le modèle (« SLM local », ou le
   modèle cloud et son fournisseur), « Hôte HarnessLab », « Client MCP », « Serveur MCP » et
@@ -903,7 +903,7 @@ une à une, quand elles interviennent. Sur un écran étroit, les fenêtres se s
   un clic l'ouvre : ce que fait la méthode, le JSON du message et, pour un serveur public, la
   requête HTTP sortante
   (« 🌐 RÉSEAU · Données sortantes », en-têtes et corps). Les flèches sont regroupées par
-  phase (« Poignée de main · … », « Appel d'outil · à la main »…), les phases passées repliées.
+  phase (« Handshake · … » ou « Stateless · … » selon la révision, « Appel d'outil · à la main »…), les phases passées repliées.
   ◀ ▶ parcourent les flèches une à une ; « Suivre le direct » revient à la dernière, et
   « ↓ N nouveaux messages » signale celles arrivées pendant une relecture.
 - **Ce que le harnais voit.** Pendant la connexion, une phrase dit ce que le harnais demande et à
@@ -931,8 +931,8 @@ une à une, quand elles interviennent. Sur un écran étroit, les fenêtres se s
   - **Prompts** (« Vous choisissez »). « Remplir le prompt » (`prompts/get`, `explain_term` pour
     le glossaire) montre ses messages, puis « Envoyer au modèle » les envoie comme les vôtres.
 - **Ce que le modèle reçoit exactement**, replié sous les colonnes. Le bloc « outils » du contexte
-  avec ce serveur, au choix en « Documentation complète » ou en « Chargement à la demande (lazy
-  loading) » : son poids total, puis, pour chaque outil, son nom vu par le modèle
+  avec ce serveur, au choix en « Documentation complète » ou en « Lazy loading (chargement à la
+  demande) » : son poids total, puis, pour chaque outil, son nom vu par le modèle
   (`{serveur}__{outil}`) et son poids en tokens (en lazy loading, sa ligne dans le catalogue de
   `load_tool_doc`, et la définition de `load_tool_doc`), compté par le modèle chargé, sinon
   estimé ; « Voir le JSON envoyé au modèle » montre le bloc tel quel. Ressources et prompts n'y

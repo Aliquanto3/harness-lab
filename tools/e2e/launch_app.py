@@ -32,6 +32,7 @@ import time
 from pathlib import Path
 
 from harness_lab import config
+from harness_lab.models.engine import Fragment
 from harness_lab.session import app_session, diagnostic, llm_witness
 
 SLOW_REF = "fake_b"
@@ -92,6 +93,13 @@ class _WitnessFake(FakeEngine):
     and long (past the comparison's limit), for « Arrêter » to be pressed."""
 
     def complete(self, prompt_ids, *args, **kwargs):  # noqa: ANN001, ANN002, ANN003, ANN201
+        # V11: while `e2e-witness-token` is there, a single-token call draws its whole text
+        # (blanks and line breaks kept), where the scripted output gives one character.
+        order = config.data_dir() / "e2e-witness-token"
+        if args[1] == 1 and order.exists():  # stop, max_tokens
+            drawn = order.read_bytes().decode("utf-8")
+            whole = Fragment(drawn, 1, piece=drawn.encode("utf-8"), token_id=ord("P"))
+            return (fragment for fragment in (whole, Fragment("", 1, "length")))
         slow = b"[lent]" in bytes(i for i in prompt_ids if i < 256)
         self.output, self.delay = ("Paris " * 10, 0.12) if slow else ("Paris", 0.0)
         return super().complete(prompt_ids, *args, **kwargs)

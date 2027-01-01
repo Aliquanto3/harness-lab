@@ -69,7 +69,7 @@ modules:
         - "Sie löscht das Kurzzeitgedächtnis."
       answer: 1
       explanation_text: "Jede Werkzeugbeschreibung ist Text, den das Modell in jeder Runde liest."
-    - question_text: "Was ändert das Laden bei Bedarf (Lazy Loading)?"
+    - question_text: "Was ändert Lazy Loading (Laden bei Bedarf)?"
       options_text:
         - "Das Modell wird größer."
         - "Die Werkzeuge werden entfernt."

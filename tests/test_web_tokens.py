@@ -308,6 +308,35 @@ _THEME_PAIRS = [
 ]
 
 
+_MEASURES = ["duration", "cost", "energy", "carbon", "water"]
+# V2: the grounds a measure's pictogram is drawn on (the page, a card).
+_MEASURE_GROUNDS = ["surface", "surface-raised"]
+
+
+def test_the_five_measures_have_their_colour_and_its_contrast():
+    """V2: the values of the spec, one per measure and theme; 4.1:1 on the grounds a measure is
+    drawn on, 3:1 (a mark) on every other soft one."""
+    palettes = _palettes()
+    assert {
+        theme: [palette[f"measure-{m}"] for m in [*_MEASURES, "energy-fill"]]
+        for theme, palette in palettes.items()
+    } == {
+        "clair": ["#4F5A68", "#8A3FA0", "#9A6B00", "#1B7043", "#1769C2", "#FFD84D"],
+        "sombre": ["#A3ADBA", "#D3A4E6", "#F0D27A", "#8CC7A0", "#8DB0F7", "#F0D27A"],
+    }
+    failures = [
+        f"{theme} : {m} sur {bg} : {ratio:.3f}"
+        for theme, palette in palettes.items()
+        for m in _MEASURES
+        for bg in _TEXT_BACKGROUNDS
+        if (ratio := _contrast(palette[f"measure-{m}"], palette[bg]))
+        < (4.1 if bg in _MEASURE_GROUNDS else 3.0)
+    ]
+    assert not failures, failures
+    # The bolt's outline stays readable against its own yellow.
+    assert _contrast(palettes["clair"]["measure-energy"], "#FFD84D") >= 3.0
+
+
 def test_both_themes_meet_wcag_aa():
     failures = []
     for theme, palette in _palettes().items():
@@ -360,8 +389,16 @@ def test_the_contrast_check_catches_a_weak_pair():
 
 # The colours of HarnessLab the generic charte v2.1 does not publish (gaps to report to its
 # maintainers): the soft green of « OK, réussi, faible, Autoriser » (C4, decision 3 a) and the
-# pale pink of harness engineering (T2: `surface-alt`, in its place, was the neutral ground too).
-_HARNESSLAB_ONLY = {"ok-soft", "discipline-harness-soft"}
+# pale pink of harness engineering (T2: `surface-alt`, in its place, was the neutral ground too);
+# the measures' pictograms (V2, values decided on 2027-01-01).
+_HARNESSLAB_ONLY = {
+    "ok-soft",
+    "discipline-harness-soft",
+    "measure-cost",
+    "measure-energy",
+    "measure-energy-fill",
+    "measure-water",
+}
 
 
 def test_every_color_comes_from_a_charte_v21_value():
@@ -1080,6 +1117,22 @@ def test_ok_states_use_the_soft_green_not_the_gold():
     assert "ok-soft" not in base[: base.index("}")]
     connected = mcp[mcp.index('.mcp-chip[data-status="connected"] {') :]
     assert "var(--color-ok-soft)" in connected[: connected.index("}")]
+
+
+def test_the_film_of_the_transformation_stands_out_and_lets_read():
+    """V10: « Mon texte » on the light green, the slowed message and the text it points to on the
+    same light yellow, 9 s on a gesture of a key layer."""
+    css = (STATIC_DIR / "llm.css").read_text(encoding="utf-8").replace("\r\n", "\n")
+    for selector, token in (
+        ('#transfo-mine:not([aria-disabled="true"]) {', "ok-soft"),
+        (".llm-transfo-slow {\n  justify-self", "accent-soft"),
+        (".llm-transfo-now.is-slowed {", "accent-soft"),
+    ):
+        body = css[css.index(selector) :]
+        assert f"background: var(--color-{token});" in body[: body.index("}")], selector
+    js = (STATIC_DIR / "llm-transfo.js").read_text(encoding="utf-8")
+    assert "const HOLD_MS = { start: 1200, gesture: 480, key: 9000 };" in js
+    assert "const SPEEDS = { slow: 2.2, normal: 1, fast: 0.4 };" in js
 
 
 def test_no_text_is_written_in_the_muted_or_line_grey():

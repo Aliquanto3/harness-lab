@@ -216,7 +216,7 @@ revisions:
   consulted_text: "Abgerufen am 2026-12-19 auf modelcontextprotocol.io. Aktuelle Protokollversion: 2026-07-28."
   new_title_text: "Neu im Juli 2026 (Revision 2026-07-28)"
   new_items:
-    - "Zustandsloser Modus: Der Handshake (initialize und notifications/initialized) entfällt, ebenso die Sitzung und der Header Mcp-Session-Id. Es ist eine Entfernung, keine Option."
+    - "Stateless-Modus: Der Handshake (initialize und notifications/initialized) entfällt, ebenso die Sitzung und der Header Mcp-Session-Id. Es ist eine Entfernung, keine Option."
     - "server/discover: Jeder Server muss es umsetzen; der Client ruft es auf, wenn er möchte."
     - "Jede Anfrage trägt ihre Version und die Fähigkeiten des Clients in _meta (io.modelcontextprotocol/protocolVersion und io.modelcontextprotocol/clientCapabilities); über HTTP steht die Version zusätzlich im Header MCP-Protocol-Version."
     - "Anfragen mit mehreren Hin-und-Her-Schritten (MRTR) ersetzen die vom Server ausgelösten Anfragen."
@@ -231,8 +231,11 @@ revisions:
 # G8: die Wahl der Revision in der Werkstatt (lokaler Glossar-Server).
 g8_revision:
   legend_text: "Protokollrevision"
-  stateless_label_text: "Zustandslos (2026-07-28)"
-  handshake_label_text: "Mit Vorstellung (vorher)"
+  stateless_label_text: "Stateless (2026-07-28)"
+  handshake_label_text: "Handshake (vorher)"
+  choose_text: >-
+    Das MCP-Protokoll wurde im Juli 2026 geändert. Version wählen, dann oben mit dem Glossar
+    verbinden: Der Unterschied zeigt sich in „Der Austausch“.
   stateless_help_text: >-
     Revision 2026-07-28: kein Handshake, keine Sitzung. Der Client ruft server/discover auf,
     danach trägt jede Anfrage ihre Version und die Fähigkeiten des Clients in _meta. Kennt der
@@ -242,10 +245,10 @@ g8_revision:
     Vorherige Revision (bis 2025-11-25): Der Handshake (initialize, dann notifications/initialized)
     öffnet eine Sitzung vor jeder Anfrage. Die Wahl gilt für die nächste Verbindung.
   network_text: >-
-    Diese Wahl gilt für das Glossar. Öffentliche Dienste behalten die Vorstellung.
+    Diese Wahl gilt für das Glossar. Öffentliche Dienste behalten den Handshake.
   why_label_text: "Warum kein Handshake?"
   why_text: >-
-    In Revision 2026-07-28 ist das Protokoll zustandslos: kein initialize und kein
+    In Revision 2026-07-28 ist das Protokoll stateless: kein initialize und kein
     notifications/initialized mehr, keine Sitzung mehr. Der Client fragt den Server, was er
     anbietet (server/discover), danach stellt sich jede Anfrage selbst vor, mit ihrer Version
     und den Fähigkeiten des Clients in _meta. Wie im Restaurant: Man verlangt die Karte, ohne
