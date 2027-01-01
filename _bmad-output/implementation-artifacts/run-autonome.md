@@ -209,3 +209,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 19:25 · V8 · recette · trio : la consigne dit « H1 ou H5 », la carte écrit les noms complets ; à 1366 px il faut défiler jusqu'à « Refuser » ; compaction à jouer avec un vrai modèle · -
 - 2027-01-01 19:30 · V11 · CI · verte · 3e82ffae
 - 2027-01-01 19:30 · V11 · fusion · PR #436 MERGED · 840f50a9
+- 2027-01-01 19:38 · RUN · reprise effective · après redémarrage, état vérifié, rien de perdu ; V8 (fin de revue) et V9 (fin de dev) relancées en parallèle · 840f50a9
