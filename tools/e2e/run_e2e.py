@@ -21494,6 +21494,7 @@ def s_llm_transfo_film(r: Run) -> None:
         _film_plays(r)
         _film_stops(r)
         _film_slowed(r)  # U8
+        _v10_looks(r)
         _film_reduced_motion(r)
         _film_other_measures(r)
         _film_my_text(r)
@@ -21588,9 +21589,9 @@ def _film_plays(r: Run) -> None:
         str(end),
     )
     delays = page.evaluate("window.__film.delays")
-    slow = [i for i, delay in enumerate(delays) if delay == 5000]
+    slow = [i for i, delay in enumerate(delays) if delay == 9000]
     r.check(
-        delays[0] == 1200 and slow == [49, 50, 53, 54] and set(delays) == {1200, 480, 5000},
+        delays[0] == 1200 and slow == [49, 50, 53, 54] and set(delays) == {1200, 480, 9000},
         "le film ralentit sur les deux gestes des couches 25 et 27, seulement",
         str(delays),
     )
@@ -21877,6 +21878,116 @@ def _film_slowed(r: Run) -> None:
     )
 
 
+# V10: the background of `selector` is the colour of the token, whatever the theme.
+_V10_FILLED_JS = """([selector, token]) => {
+  const probe = document.body.appendChild(document.createElement('i'));
+  probe.style.background = `var(--color-${token})`;
+  const wanted = getComputedStyle(probe).backgroundColor;
+  probe.remove();
+  return getComputedStyle(document.querySelector(selector)).backgroundColor === wanted;
+}"""
+
+
+def _v10_mine(r: Run, chosen: bool) -> None:
+    """V10: « Mon texte » on the light green, chosen (with the blue ring) or not."""
+    page = r.page
+    problems = []
+    for theme in ("light", "dark"):
+        _pick_theme(page, theme)
+        green = page.evaluate(_V10_FILLED_JS, ["#transfo-mine", "ok-soft"])
+        ring = page.locator("#transfo-mine").evaluate("e => getComputedStyle(e).boxShadow")
+        poor = _contrast_sweep(r, ["#transfo-mine"])
+        if not green or (ring != "none") != chosen or poor:
+            problems.append(f"{theme} vert={green} contour={ring} {poor}")
+        r.shot_element(f"v10-mon-texte-{'choisi' if chosen else 'libre'}-{theme}", "#stage-transfo")
+    _pick_theme(page, "system")
+    r.check(
+        not problems,
+        f"« Mon texte » {'choisi : fond vert clair et contour bleu' if chosen else 'non choisi : fond vert clair, sans contour'},"
+        " contraste AA en clair et sombre",
+        str(problems),
+    )
+
+
+def _v10_looks(r: Run) -> None:
+    """V10: one, two and three arrows on the speeds, 9 s on a key gesture at « Normal », the
+    message and the text it points to on the same light yellow."""
+    page = r.page
+    page.set_viewport_size({"width": 1600, "height": 900})
+    _film_open(r)
+    speeds = page.locator("#transfo-film-speeds button")
+    arrows = [
+        [b.locator("svg.ico[aria-hidden=true] use[href$='#i-play']").count(), b.inner_text()]
+        for b in speeds.all()
+    ]
+    named = [
+        page.get_by_role("button", name=name, exact=True).count()
+        for name in ("Lent", "Normal", "Rapide")
+    ]
+    r.check(
+        arrows == [[1, "Lent"], [2, "Normal"], [3, "Rapide"]] and named == [1, 1, 1],
+        "Lent, Normal, Rapide : une, deux et trois flèches, muettes pour le lecteur d'écran",
+        f"{arrows} {named}",
+    )
+
+    def play_key() -> None:
+        page.locator("#transfo-film-position").fill("49")
+        page.click("#transfo-film-play")
+
+    delays = []
+    for name in ("Lent", "Normal", "Rapide"):
+        page.get_by_role("button", name=name, exact=True).click()
+        play_key()
+        delays.append(page.evaluate("window.__film.delays.at(-1)"))
+        page.click("#transfo-film-play")
+    r.check(
+        delays == [19800, 9000, 3600],
+        "un geste de couche clé : 19,8 s, 9 s et 3,6 s selon la vitesse",
+        str(delays),
+    )
+
+    page.get_by_role("button", name="Normal", exact=True).click()
+    problems = []
+    for theme, projection, width in (
+        ("light", False, 1600),
+        ("dark", False, 1600),
+        ("light", True, 1600),
+        ("light", False, 390),
+    ):
+        page.set_viewport_size({"width": 1600, "height": 900})
+        _pick_theme(page, theme)
+        if projection:
+            _toggle_projection(page)
+        page.set_viewport_size({"width": width, "height": 900})
+        play_key()
+        yellow = [
+            page.evaluate(_V10_FILLED_JS, [selector, "accent-soft"])
+            for selector in ("#transfo-slow", "#transfo-now")
+        ]
+        poor = _contrast_sweep(r, ["#transfo-slow", "#transfo-now", "#transfo-film-speeds"])
+        over = page.evaluate(
+            "(() => { const s = document.getElementById('transfo-film-speeds');"
+            " return Math.round(s.getBoundingClientRect().right - innerWidth); })()"
+        )
+        if yellow != [True, True] or poor or over > 0 or not page.locator("#transfo-slow").is_visible():
+            problems.append(f"{theme} {projection} {width} {yellow} {over} {poor}")
+        suffix = f"{theme}-{'projection' if projection else width}"
+        r.shot_element(f"v10-ralenti-{suffix}", "#stage-transfo")
+        page.click("#transfo-film-play")
+        if projection:
+            page.set_viewport_size({"width": 1600, "height": 900})
+            _toggle_projection(page)
+    page.set_viewport_size({"width": 1600, "height": 900})
+    _pick_theme(page, "system")
+    r.check(
+        not problems,
+        "« Ralenti » et le texte désigné : même fond jaune clair, contraste AA en clair, sombre,"
+        " projection et à 390 px",
+        str(problems),
+    )
+    page.set_viewport_size({"width": 1600, "height": 1000})
+
+
 def _film_reduced_motion(r: Run) -> None:
     page = r.page
     page.emulate_media(reduced_motion="reduce")
@@ -22110,6 +22221,7 @@ def _film_my_text(r: Run) -> None:
             f"{bare} {arcs} {last}",
         )
         r.shot_element("s11-film-mon-texte", "#stage-transfo")
+        _v10_mine(r, chosen=True)
 
         # « Répétition »: what the readings say, no span and no right answer.
         step(4)
@@ -22150,6 +22262,8 @@ def _film_my_text(r: Run) -> None:
             "un pays ou un autre pas ramène à la phrase mesurée ; la lecture est gardée",
             f"{country} {again} {third}",
         )
+        page.locator("#transfo-countries button", has_text="France").click()
+        _v10_mine(r, chosen=False)
 
         # The application reset: the reading is gone with the next check.
         answer["read"] = False

@@ -1082,6 +1082,22 @@ def test_ok_states_use_the_soft_green_not_the_gold():
     assert "var(--color-ok-soft)" in connected[: connected.index("}")]
 
 
+def test_the_film_of_the_transformation_stands_out_and_lets_read():
+    """V10: « Mon texte » on the light green, the slowed message and the text it points to on the
+    same light yellow, 9 s on a gesture of a key layer."""
+    css = (STATIC_DIR / "llm.css").read_text(encoding="utf-8").replace("\r\n", "\n")
+    for selector, token in (
+        ("#transfo-mine {", "ok-soft"),
+        (".llm-transfo-slow {\n  justify-self", "accent-soft"),
+        (".llm-transfo-now.is-slowed {", "accent-soft"),
+    ):
+        body = css[css.index(selector) :]
+        assert f"background: var(--color-{token});" in body[: body.index("}")], selector
+    js = (STATIC_DIR / "llm-transfo.js").read_text(encoding="utf-8")
+    assert "const HOLD_MS = { start: 1200, gesture: 480, key: 9000 };" in js
+    assert "const SPEEDS = { slow: 2.2, normal: 1, fast: 0.4 };" in js
+
+
 def test_no_text_is_written_in_the_muted_or_line_grey():
     offenders = []
     for path in _static_sources():
