@@ -240,3 +240,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 23:48 · V15 · fusion · PR #439 MERGED · 3d6350e5
 - 2027-01-02 00:20 · RUN · pause · redémarrage demandé par Anaël ; V16 en WIP poussé, c1 à rejouer ; suite dans reprise-lot-v.md · -
 - 2027-01-02 00:24 · RUN · reprise · après redémarrage, agent V16 relancé · 1fb8223f
+- 2027-01-02 00:26 · V17 · décision · demande d'Anaël du 2027-01-02 : GIF et vidéo du README, atelier.jpg, à l'interface du lot V ; scripts préparés maintenant, prise finale après la fusion de V16 · 3d6350e5
