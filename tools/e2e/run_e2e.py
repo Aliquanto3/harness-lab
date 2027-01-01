@@ -32438,6 +32438,10 @@ def s_entete_vue_humain(r: Run) -> None:
             guide: document.querySelector("#guide").getBoundingClientRect().height,  // H1
             // R6: the pictogram buttons of the tour's line (visible ones): width and the 24 px
             // high hit area (a transparent `::before`, tested by the element under the pointer).
+            // V1: the last step to read, its instruction on screen beside « Scénario suivant ».
+            reading: document.getElementById("guide-do").classList.contains("is-next")
+                && !document.getElementById("guide-step").classList.contains("sr-only"),
+            prompts: document.querySelector("#suggested-prompts").getClientRects().length > 0,
             buttons: ["guide-do", "guide-hide", "guide-ask"].map((id) => {
                 const b = document.getElementById(id).getBoundingClientRect();
                 const x = b.left + b.width / 2, y = b.top + b.height / 2;
@@ -32491,9 +32495,11 @@ def s_entete_vue_humain(r: Run) -> None:
                 str(m),
             )
             # V1: « LLM nu » is then on its last step, to read: the instruction, « Scénario
-            # suivant » and its warning take four rows, not two; the 138 px still hold.
+            # suivant » and its warning take four rows (82 px, 38 on `main` without the button),
+            # not two; the 138 px still hold. The 90 px are for that state alone.
             r.check(
-                m["guide"] <= 90
+                m["reading"]
+                and m["guide"] <= 90
                 and m["chat"] >= 140  # 2 px of margin on C1's 138 px
                 and {b["id"] for b in m["buttons"]} == {"guide-do", "guide-hide", "guide-ask"}
                 and all(b["w"] >= 24 and b["hit"] for b in m["buttons"]),
@@ -32502,6 +32508,40 @@ def s_entete_vue_humain(r: Run) -> None:
                 str(m),
             )
             r.shot_element(f"c1-entete-{lang}-{width}", "section[data-pane='human']")
+        # V1: a 1366 x 768 laptop keeps the suggested prompts; below 751 px of height they give
+        # their row back, and the counter's list brings them back, usable.
+        for width, height, kept in ((1366, 768, True), (1280, 751, True), (1280, 750, False)):
+            page.set_viewport_size({"width": width, "height": height})
+            time.sleep(0.4)
+            m = page.evaluate(measure_js)
+            r.check(
+                m["reading"] and m["prompts"] is kept and m["chat"] >= 140,
+                f"{lang}, {width} x {height}, dernière étape à lire : prompts suggérés "
+                f"{'gardés' if kept else 'repliés'}, la conversation garde 138 px",
+                str(m),
+            )
+        page.set_viewport_size({"width": 1280, "height": 720})
+        page.click("#guide-count")
+        chip = page.locator("#suggested-prompts .suggested-prompt").first
+        text = chip.inner_text()
+        chip.click()
+        r.check(
+            page.input_value("#composer-input") == text,
+            f"{lang}, 1280 x 720 : le compteur ramène les prompts suggérés, un clic remplit "
+            "le champ",
+            page.input_value("#composer-input"),
+        )
+        page.click("#guide-count")
+        expect(chip).to_be_hidden()
+        page.click("#guide-count")
+        chip.focus()
+        # The list folded under a focused prompt (the tour's state changing does the same).
+        page.evaluate("() => document.getElementById('guide-count').click()")
+        r.check(
+            chip.is_visible() and chip.evaluate("n => document.activeElement === n"),
+            f"{lang}, 1280 x 720 : un prompt qui a le focus reste affiché et le garde",
+        )
+        page.fill("#composer-input", "")
     page.set_viewport_size({"width": 1280, "height": 720})
     _switch_language(r, "fr")
     r.launch("bare_llm")
@@ -33719,8 +33759,11 @@ def s_scenario_suivant(r: Run) -> None:
     r.ev.wait("turn_ended", seq, timeout=60)
     r.wait_idle()
     r.check(
-        active() == "bare_llm" and button.get_attribute("aria-disabled") is None,
-        "clic pendant le tour sans effet ; le bouton revient à la fin du tour",
+        active() == "bare_llm"
+        and button.get_attribute("aria-disabled") is None
+        and _flat(count.inner_text()) == "Étape 3 sur 3"  # V1: the step is not ticked either
+        and not page.locator("#guide-check-2").is_checked(),
+        "clic pendant le tour sans effet, l'étape reste à lire ; le bouton revient ensuite",
         str(active()),
     )
 

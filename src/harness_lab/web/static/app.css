@@ -4344,10 +4344,12 @@ p.brick-pending {
 }
 
 /* V1 (rule C1): on a short screen, a last step still to read shows its instruction AND « Scénario
-   suivant » with its warning: the suggested prompts, nothing left to send, give their row back to
-   the conversation (138 px at 1280 x 720). */
-@media (max-height: 800px) {
-  .pane-body-human:has(.guide-step:not(.sr-only) ~ .guide-do.is-next) .suggested-prompts {
+   suivant » with its warning: the suggested prompts give their row back to the conversation
+   (138 px at 1280 x 720; from 751 px both fit). Never lost: the list the counter opens brings
+   them back, and a prompt that has the focus stays. */
+@media (max-height: 750px) {
+  .pane-body-human:has(.guide-step:not(.sr-only) ~ .guide-do.is-next):has(.guide-count[aria-expanded="false"])
+    .suggested-prompts:not(:focus-within) {
     display: none;
   }
 }
