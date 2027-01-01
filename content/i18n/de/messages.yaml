@@ -2860,6 +2860,16 @@ agent_eval:
     approval_refused: "Zustimmung vom Harness verweigert, wie im Fall vorgesehen"
     approval_cancelled: "Zustimmungsanfrage abgebrochen"
     subagent_result: "Der Sub-Agent liefert: „{text}“"
+    # V13: how a turn or a sub-agent ended, in words (the technical journal keeps the status).
+    ended_cancelled: "Runde vor dem Ende gestoppt"
+    ended_limit: "Runde gestoppt: Grenze erreicht"
+    ended_overflow: "Runde gestoppt: Der Kontext übersteigt das Fenster des Modells"
+    ended_error: "Runde durch einen Fehler gestoppt"
+    ended_blocked: "Runde vom Harness blockiert"
+    subagent_cancelled: "Sub-Agent vor dem Ende gestoppt"
+    subagent_limit: "Sub-Agent gestoppt: Grenze erreicht"
+    subagent_overflow: "Sub-Agent gestoppt: Der Kontext übersteigt das Fenster des Modells"
+    subagent_error: "Sub-Agent durch einen Fehler gestoppt"
   # V13: the titles of a try's steps when their whole texts are read.
   transcript:
     ask_model: "Das Modell fordert an"

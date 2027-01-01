@@ -82,8 +82,6 @@ def _step(raw: RawStep, lang: str) -> TranscriptStep:
         arguments = _arguments(data["arguments"])
         return titled("ask", key, tool=data["tool"], arguments=arguments, text=raw.said)
     if what == "no_answer":
-        if data.get("checked"):  # withheld until its guardrails' check, then shown
-            return titled("answer", f"answer_{who}", text=data["checked"])
         return titled("answer", "withheld" if data.get("withheld") else f"no_answer_{who}")
     if what in ("answer", "summary"):
         return titled("answer", f"answer_{who}" if what == "answer" else "summary")
@@ -102,11 +100,11 @@ def _step(raw: RawStep, lang: str) -> TranscriptStep:
     if what == "subagent":
         if data["status"] == "completed":
             return titled("result", "subagent_result")
-        return step("error", msg("agent_eval.trace.subagent_ended", lang, status=data["status"]))
+        return step("error", msg(f"agent_eval.step.subagent_{data['status']}", lang))
     if what == "compacted":
         return step("notice", msg("agent_eval.trace.compacted", lang, strategy=data["strategy"]))
     if what == "ended":
-        return step("notice", msg("agent_eval.trace.ended", lang, status=data["status"]))
+        return step("notice", msg(f"agent_eval.step.ended_{data['status']}", lang))
     return titled("error" if what == "error" else "notice", what)  # guardrail, limit, error
 
 

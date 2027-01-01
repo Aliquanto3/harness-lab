@@ -2902,6 +2902,16 @@ agent_eval:
     approval_refused: "Accord refusé par le harnais, comme le cas le prévoit"
     approval_cancelled: "Demande d'accord annulée"
     subagent_result: "Le sous-agent rend : « {text} »"
+    # V13: how a turn or a sub-agent ended, in words (the technical journal keeps the status).
+    ended_cancelled: "Tour arrêté avant la fin"
+    ended_limit: "Tour arrêté : limite atteinte"
+    ended_overflow: "Tour arrêté : le contexte dépasse la fenêtre du modèle"
+    ended_error: "Tour arrêté par une erreur"
+    ended_blocked: "Tour bloqué par le harnais"
+    subagent_cancelled: "Sous-agent arrêté avant la fin"
+    subagent_limit: "Sous-agent arrêté : limite atteinte"
+    subagent_overflow: "Sous-agent arrêté : le contexte dépasse la fenêtre du modèle"
+    subagent_error: "Sous-agent arrêté par une erreur"
   # V13: the titles of a try's steps when their whole texts are read.
   transcript:
     ask_model: "Le modèle demande"

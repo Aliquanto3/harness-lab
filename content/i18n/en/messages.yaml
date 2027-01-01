@@ -2857,6 +2857,16 @@ agent_eval:
     approval_refused: "Approval refused by the harness, as the case plans"
     approval_cancelled: "Approval request cancelled"
     subagent_result: "The sub-agent returns: “{text}”"
+    # V13: how a turn or a sub-agent ended, in words (the technical journal keeps the status).
+    ended_cancelled: "Turn stopped before its end"
+    ended_limit: "Turn stopped: limit reached"
+    ended_overflow: "Turn stopped: the context exceeds the model's window"
+    ended_error: "Turn stopped by an error"
+    ended_blocked: "Turn blocked by the harness"
+    subagent_cancelled: "Sub-agent stopped before its end"
+    subagent_limit: "Sub-agent stopped: limit reached"
+    subagent_overflow: "Sub-agent stopped: the context exceeds the model's window"
+    subagent_error: "Sub-agent stopped by an error"
   # V13: the titles of a try's steps when their whole texts are read.
   transcript:
     ask_model: "The model asks for"

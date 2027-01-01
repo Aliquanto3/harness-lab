@@ -74,6 +74,7 @@ class _Step:
     key: Hashable
     text: str
     seq: int  # where a failing check may point
+    ran: int | None = None  # an `ask`: where its tool started
     faults: list[str] = field(default_factory=list)
 
 
@@ -108,6 +109,8 @@ def _short(step: RawStep, lang: str) -> tuple[Hashable, str]:
     if what == "answer":
         shown = cut(data["text"], ANSWER_MAX)
         return ("answer", True), msg("agent_eval.step.answer", lang, text=shown)
+    if what == "no_answer" and data.get("withheld"):
+        return ("answer", "withheld"), msg("agent_eval.transcript.withheld", lang)
     if what == "no_answer":
         return ("answer", False), msg("agent_eval.step.no_answer", lang)
     if what == "summary":
@@ -134,7 +137,7 @@ def _short(step: RawStep, lang: str) -> tuple[Hashable, str]:
         if status == "completed":
             said = msg("agent_eval.step.subagent_result", lang, text=text)
         else:
-            said = msg("agent_eval.trace.subagent_ended", lang, status=status)
+            said = msg(f"agent_eval.step.subagent_{status}", lang)
         return ("subagent", status), said
     if what == "compacted":
         strategy = data["strategy"]
@@ -145,12 +148,12 @@ def _short(step: RawStep, lang: str) -> tuple[Hashable, str]:
         message = cut(data["text"], MESSAGE_MAX)
         return ("error", data["cause"]), msg("agent_eval.trace.error", lang, message=message)
     status = data["status"]
-    return ("ended", status), msg("agent_eval.trace.ended", lang, status=status)
+    return ("ended", status), msg(f"agent_eval.step.ended_{status}", lang)
 
 
 def steps_of(envelopes: Iterable[Envelope], lang: str) -> list[_Step]:
     """A try's steps, in the journal's order (`steps.py`), cut to their cells."""
-    return [_Step(s.actor, *_short(s, lang), s.seq) for s in read_steps(envelopes)]
+    return [_Step(s.actor, *_short(s, lang), s.seq, s.ran) for s in read_steps(envelopes)]
 
 
 # ---------- side by side ----------

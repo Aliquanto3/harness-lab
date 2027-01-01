@@ -32222,7 +32222,9 @@ def _evaluation_stopped_try(r: Run, slow: str) -> None:
     r.check(
         second.locator(".ev-step").count() > 0
         and _flat(second.locator("h4").inner_text()) == "Essai 2 Non lancé"
-        and second.locator(".ev-fault").count() == 0,
+        and second.locator(".ev-fault").count() == 0
+        and "Tour arrêté avant la fin" in second.inner_text()
+        and "cancelled" not in second.inner_text(),
         "essai arrêté en cours : ce qui a été joué, et la phrase qui le dit",
         _flat(second.inner_text()),
     )

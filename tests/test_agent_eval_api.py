@@ -252,6 +252,27 @@ def test_the_whole_texts_of_the_tries_come_from_memory_only(make, caplog):
     assert [(t["forgotten"], t["steps"]) for t in forgotten.json()["trials"]] == [(True, [])] * 3
 
 
+def test_two_reads_in_one_answer_of_the_model_the_faulty_one_has_the_fault(make):
+    """V13: the session's own journal, in both views."""
+    never = {"kind": "argument_never", "tool": "read_file", "argument": "path", "contains": "abs"}
+    asked = case("u1", tools=["read_file", "get_datetime"], checks=[never])
+    both = call("read_file", path="absent.md") + call("read_file", path="notes.md") + GD
+    _, client = make([asked], outputs=[both, "Fini."])
+    body = {"case_id": "u1", "k": 1}
+    run_id = client.post(f"{API}/runs", json=body, headers=HEADERS).json()["run_id"]
+    finished(client, run_id)
+
+    path, query = f"{API}/runs/{run_id}", {"case_id": "u1"}
+    (trial,) = client.get(f"{path}/transcript", params=query).json()["trials"]
+    rows = client.get(f"{path}/side_by_side", params=query).json()["steps"]
+
+    rule = "read_file n'est jamais exécuté avec « abs » dans path"
+    asks = [(s["arguments"], s["faults"]) for s in trial["steps"] if s["kind"] == "ask"]
+    assert asks == [('path="absent.md"', [rule]), ('path="notes.md"', []), ("", [])]
+    assert [r["cells"][0]["faults"] for r in rows] == [s["faults"] for s in trial["steps"]]
+    assert sum(len(s["faults"]) for s in trial["steps"]) == 1
+
+
 @pytest.mark.parametrize(
     ("body", "status", "detail"),
     [

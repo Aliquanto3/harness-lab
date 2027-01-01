@@ -139,11 +139,11 @@ def test_every_kind_of_step_has_its_title_its_kind_and_its_text():
         ("harness", "notice", "Le hook H5 demande l'accord"),
         ("harness", "notice", "Accord refusé par le harnais, comme le cas le prévoit"),
         ("harness", "error", "Le harnais ne peut pas lire la demande"),
-        ("harness", "error", "Sous-agent fini : limit"),
+        ("harness", "error", "Sous-agent arrêté : limite atteinte"),
         ("harness", "notice", "Limite atteinte"),
         ("harness", "error", "Erreur du harnais"),
         ("model", "answer", "Le modèle ne répond rien"),
-        ("harness", "notice", "Fin du tour : limit"),
+        ("harness", "notice", "Tour arrêté : limite atteinte"),
     ]
     assert [s.text for s in trial.steps] == [
         "Je délègue.",

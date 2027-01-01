@@ -44,11 +44,13 @@ class RawStep:
     data: dict[str, Any]
     said: str = ""  # an `ask`: what the model wrote with its request (the call's first step)
     reasoning: str = ""  # the call's, on its first step
+    ran: int | None = None  # an `ask`: the `seq` its tool started at, where a check points
     faults: list[str] = field(default_factory=list)
 
 
 class _Marked(Protocol):
     seq: int
+    ran: int | None
     faults: list[str]
 
 
@@ -73,15 +75,27 @@ def read_steps(envelopes: Iterable[Envelope]) -> list[RawStep]:
     }
     tools: dict[str | None, str] = {}  # the tool under way, by context
     steps: list[RawStep] = []
+    # The requests of the last call not handled yet, by context: the harness takes them in order.
+    asked: dict[str, list[RawStep]] = {}
 
     def harness(what: What, env: Envelope, **data: Any) -> None:
         steps.append(RawStep("harness", what, env.seq, data))
 
     for env in events:
         p, kind = env.payload, env.kind
+        waiting = asked.get(env.context_id or "main", [])
         if kind == "model_call_ended":
-            steps += _call(env, started.get(env.call_id), compacting, checked)
-        elif kind == "tool_started":
+            new = _call(env, started.get(env.call_id), compacting, checked)
+            asked[env.context_id or "main"] = [s for s in new if s.what == "ask"]
+            steps += new
+        elif _never_ran(env):
+            del waiting[:1]
+        if kind == "tool_started":
+            named = [s.data["tool"] for s in waiting]
+            if p.get("tool") in named:
+                at = named.index(p.get("tool"))
+                waiting[at].ran = env.seq
+                del waiting[: at + 1]
             tools[env.context_id] = str(p.get("tool", ""))
         elif kind == "tool_ended":
             tool, status = tools.pop(env.context_id, ""), str(p.get("status", ""))
@@ -126,6 +140,20 @@ def read_steps(envelopes: Iterable[Envelope]) -> list[RawStep]:
     return steps
 
 
+def _never_ran(env: Envelope) -> bool:
+    """The request at hand ends here: refused by the harness, a hook or the user."""
+    p = env.payload
+    return (
+        env.kind == "tool_call_malformed"
+        or (env.kind == "approval_resolved" and p.get("decision") == "refused")
+        or (
+            env.kind == "hook_decided"
+            and p.get("decision") == "block"
+            and p.get("point") == "before_tool"
+        )
+    )
+
+
 def _arguments(value: object) -> dict[str, Any] | str:
     """A request's arguments; a cloud model writes them as JSON, kept as is when unreadable."""
     if isinstance(value, str) and value.strip():
@@ -158,12 +186,15 @@ def _call(
     if asked:
         asked[0].said, asked[0].reasoning = text, reasoning
         return asked
+    withheld = not text.strip() and start is not None and bool(start.payload.get("withheld"))
+    if withheld and actor == "model":
+        text = checked.get(env.turn_id, "")  # shown once its guardrails had read it
     what: What = "answer" if text.strip() else "no_answer"
     if env.turn_id in compacting:
         what = "summary"
     data: dict[str, Any] = {"text": text}
-    if what == "no_answer" and start is not None and start.payload.get("withheld"):
-        data |= {"withheld": True, "checked": checked.get(env.turn_id, "")}
+    if what == "no_answer" and withheld:
+        data["withheld"] = True
     return [RawStep(actor, what, seq, data, reasoning=reasoning)]
 
 
@@ -176,10 +207,16 @@ def broken_rules(verdict: CaseVerdict, lang: str) -> list[tuple[str, int | None]
 
 
 def mark_faults(steps: Sequence[_Marked], broken: list[tuple[str, int | None]]) -> None:
-    """Each broken rule on the last step before the envelope that decided (the last step of all
-    when nothing decided)."""
+    """Each broken rule on the step that decided: the request whose tool started there, the first
+    step of the call that started there, else the last step before it (the last step of all when
+    nothing decided)."""
     if not steps:
         return
     for text, seq in broken:
-        before = [s for s in steps if seq is not None and s.seq <= seq]
-        (before or (steps if seq is None else steps[:1]))[-1].faults.append(text)
+        if seq is None:
+            steps[-1].faults.append(text)
+            continue
+        found = next((s for s in steps if s.ran == seq), None)
+        found = found or next((s for s in steps if s.seq == seq), None)
+        found = found or next((s for s in reversed(steps) if s.seq < seq), steps[0])
+        found.faults.append(text)
