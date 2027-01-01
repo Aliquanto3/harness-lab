@@ -19561,6 +19561,7 @@ def _lab_sofar_frame(r: Run) -> None:
             " sans déborder",
             str(got),
         )
+        r.shot_element(f"v11-token-long-{where}", "#llm-step-sofar")
 
     try:
         whole("1600")
@@ -19617,6 +19618,20 @@ _LANES_PLACES = """() => {
     above: said.height > 0 && said.bottom <= Math.min(a.top, b.top),
     inside: !!note.closest('.compare-lane'),
     said: note.textContent,
+  };
+}"""
+
+
+# V11 (review): the two « T … » lines and the two texts, B without settings of its own.
+_LANES_STOPPED = """() => {
+  const box = (id, part) => document.querySelector(`#compare-${id} ${part}`)
+    .getBoundingClientRect();
+  const line = '.compare-lane-sampling', text = '.compare-lane-text';
+  return {
+    settings: document.querySelector(`#compare-b ${line}`).textContent,
+    line: Math.abs(box('a', line).top - box('b', line).top),
+    text: Math.abs(box('a', text).top - box('b', text).top),
+    reserved: box('b', line).height,
   };
 }"""
 
@@ -20020,9 +20035,29 @@ def _lab_generation(r: Run) -> None:
         seq = r.ev.mark()
         button.click()
         r.ev.wait("llm_token", seq, timeout=30)
+        expect(page.locator("#compare-a .lane-token").first).to_be_visible(timeout=5_000)
+        places = [page.evaluate(_LANES_STOPPED)]  # B waits for A
         page.locator("#stop-button").click()
         r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"].endswith(".b"), 30)
         expect(button).to_be_enabled(timeout=10_000)
+        for width in (1280, 1600):
+            page.set_viewport_size({"width": width, "height": 1000})
+            places.append(page.evaluate(_LANES_STOPPED))
+        r.check(
+            all(p["settings"] == "" and max(p["line"], p["text"]) < 0.5 for p in places),
+            "« Arrêter » pendant A : les textes de A et B restent à la même hauteur, avant et"
+            " après l'arrêt",
+            str(places),
+        )
+        r.shot_element("v11-arret-pendant-a", "#compare-lanes")
+        page.set_viewport_size({"width": 390, "height": 844})
+        stacked = page.evaluate(_LANES_STOPPED)
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        r.check(
+            stacked["reserved"] == 0,
+            "« Arrêter » pendant A, à 390 px : aucune ligne vide réservée dans B, sous A",
+            str(stacked),
+        )
         r.check(
             len(_lanes_started(r, seq)) == 1
             and _lane_tokens(page, "a") >= 1

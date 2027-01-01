@@ -2452,6 +2452,18 @@ s.llm-transfo-token {
   display: none;
 }
 
+/* V11: side by side, a lane not started (B waiting for A, or « Arrêter » during A) keeps the
+   height of its « T … » line: the two texts stay level. */
+@media (min-width: 901px) {
+  .compare-lanes:has(.compare-lane-sampling:not(:empty)) .compare-lane-sampling:empty {
+    display: block;
+  }
+
+  .compare-lane-sampling:empty::before {
+    content: "\200b";
+  }
+}
+
 .compare-lane-status {
   margin: var(--spacing-1) 0 0;
   color: var(--color-ink-soft);
