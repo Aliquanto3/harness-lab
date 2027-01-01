@@ -80,3 +80,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 14:07 · V10 · PR · #427 ouverte ; second avis lancé (Haiku) · a904f3b3
 - 2027-01-01 14:07 · V10 · recette · juger si 9 s suffisent pour lire une couche clé ; à 390 px, « Rapide » passe à la ligne · -
 - 2027-01-01 14:07 · V14 · décision · réaligner docs/recette P-14 (cahier T + U) sur la durée du film de V10 · -
+- 2027-01-01 14:09 · V10 · second-avis · 2 medium (« Mon texte » grisé reste vert ; projection et 390 px non contrôlés), 2 low ; revue dès la fin de la CI · a904f3b3
