@@ -158,3 +158,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 16:10 · V5 · recette · les deux lignes « entrée / sortie » sous le coût ; en allemand à 1366 px le « $ » d'un très petit montant passe à la ligne ; résumé à droite du titre d'étape en gras · -
 - 2027-01-01 16:14 · V13 · CI · verte · 744be4dd
 - 2027-01-01 16:14 · V13 · fusion · PR #425 MERGED · 025d7944
+- 2027-01-01 16:23 · V3 · CI · verte · b98f251a
