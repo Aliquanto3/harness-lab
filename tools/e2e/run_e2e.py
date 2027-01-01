@@ -28812,7 +28812,7 @@ _DISPLAY_REASON_JS = """() => {
   const why = panel.querySelector('.d1-reason');
   if (!why) return [...out, 'aucune raison'];
   const [p, w] = [picker, why].map((e) => e.getBoundingClientRect());
-  if (w.top < p.bottom) out.push('la raison n\'est pas sous le réglage');
+  if (w.top < p.bottom) out.push('raison à côté du réglage');
   const next = why.nextElementSibling?.getBoundingClientRect();
   if (next && next.top < w.bottom) out.push('la raison partage sa ligne');
   if (!(picker.getAttribute('aria-describedby') ?? '').split(' ').includes(why.id))

@@ -364,6 +364,14 @@
   margin-left: 0;
 }
 
+/* On several lines, « Affichage » may start one: at the right end, so its panel, which opens to
+   the left, stays in the window. */
+@media (width < 840px) {
+  .bar-group ~ .display-menu {
+    margin-left: auto;
+  }
+}
+
 .bar-button,
 .display-menu-toggle {
   display: inline-flex;
