@@ -127,3 +127,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 15:29 · V3 · recette · le plafond s'écrit seul (« 5 $ »), la maquette montrait « 0,02 $ sur 5 $ » : la spec interdit un chiffre répété ; « Où part l'argent » est replié · -
 - 2027-01-01 15:29 · V4 · dev · lancé (Opus), fiche, empilé sur la branche de V3, worktree hl-w4 · 29beff35
 - 2027-01-01 15:30 · V2 · CI · verte · f2a19476
+- 2027-01-01 15:30 · V2 · fusion · PR #424 MERGED · c4420941
