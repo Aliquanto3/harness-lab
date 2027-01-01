@@ -43310,7 +43310,6 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("parcours_v9", s_parcours_v9),  # V9: les derniers parcours par clics
     ("parcours_v9_etroit", s_parcours_v9_etroit),
     ("parcours_v9_langues", s_parcours_v9_langues),
-    ("parcours_v9_evaluation", s_parcours_v9_evaluation),
     ("guide_question", s_guide_question),  # lot H (H7): réponses tirées des contenus
     ("barre_du_bas", s_barre_du_bas),  # lot C (C2): barre du bas sans troncature
     ("entete_vue_humain", s_entete_vue_humain),  # lot C (C1): en-tête compact, menu « ⋯ »
@@ -43358,6 +43357,8 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("agent_eval", s_agent_eval),  # V1.5 story 4 (CAP-4), U7: the tab « Évaluation »
     ("evaluation_page", s_evaluation_page),  # U7: seven tabs, the page's displays
     ("evaluation_reponses", s_evaluation_reponses),  # V13: the whole texts of the tries
+    # V9: after `agent_eval`, which starts from a session without any run.
+    ("parcours_v9_evaluation", s_parcours_v9_evaluation),
 ]
 
 
