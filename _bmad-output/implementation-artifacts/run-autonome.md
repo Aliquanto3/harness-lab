@@ -119,3 +119,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 15:21 · V13 · décision · corrigés avant fusion, même branche : faute écrite à la mauvaise étape quand le modèle demande plusieurs outils d'un coup (critère de la spec), réponse retenue dite « Ne répond rien », « cancelled » affiché tel quel · -
 - 2027-01-01 15:21 · V9 · décision · après les trois réponses, rien ne mène à l'étape 3 de la page Évaluation (revue V13) : la ligne d'étape guidée doit le faire · -
 - 2027-01-01 15:21 · V13 · capitalisation · Proposé pour REVIEW.md : données venues d'un modèle : tester aussi le format cloud (arguments en JSON, plusieurs outils dans un même appel) ; un 404 pendant que la page est ouverte s'affiche, jamais un bloc vide · -
+- 2027-01-01 15:26 · V1 · CI · verdict reçu, revue lancée (Opus) · ecc23578
