@@ -71,8 +71,8 @@ terms:
     term: "Serveur MCP"
     definition: "Un programme qui expose des outils, des ressources ou des prompts selon le protocole MCP. Le harnais s'y connecte en client, liste ses outils puis les appelle."
   lazy_loading:
-    term: "Lazy loading (chargement paresseux)"
-    definition: "Ne donner au modèle que le nom et une courte description des outils, et ne charger la documentation complète que de ceux qu'il choisit. Cela économise de la fenêtre de contexte."
+    term: "Lazy loading (chargement à la demande)"
+    definition: "Ne donner au modèle que le nom et une courte description des outils, et ne charger la documentation complète que de ceux qu'il choisit. Cela économise de la fenêtre de contexte. On dit aussi « chargement paresseux »."
   skill:
     term: "Skill"
     definition: "Un dossier d'instructions que le modèle charge à la demande, au lieu de les garder en permanence dans le prompt système. Seule sa description reste dans le contexte tant qu'il n'est pas utilisé."

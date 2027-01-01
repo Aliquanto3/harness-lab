@@ -65,7 +65,7 @@ terms:
     term: "MCP server"
     definition: "A program that exposes tools, resources or prompts following the MCP protocol. The harness connects to it as a client, lists its tools, then calls them."
   lazy_loading:
-    term: "Lazy loading"
+    term: "Lazy loading (loading on demand)"
     definition: "Giving the model only the name and a short description of the tools, and loading the full documentation only for those it picks. It saves context window."
   skill:
     term: "Skill"

@@ -267,7 +267,7 @@ U1_TITLES = {
         "llm": "LLM (Large Language Model)",
         "slm": "SLM (Small Language Model)",
         "rag": "RAG (Retrieval-Augmented Generation)",
-        "lazy_loading": "Lazy loading (chargement paresseux)",
+        "lazy_loading": "Lazy loading (chargement à la demande)",
         "embedding": "Embedding (vectorisation)",
         "llm_judge": "LLM-as-a-judge (juge LLM)",
         "chunk": "Chunk (extrait)",
@@ -286,6 +286,7 @@ U1_TITLES = {
     },
     "en": {
         "llm": "LLM (Large Language Model)",
+        "lazy_loading": "Lazy loading (loading on demand)",
         "guide": "Guide",
         "sensor_computed": "Computed sensor",
         "sensor_inferred": "Inferred sensor",
@@ -293,6 +294,7 @@ U1_TITLES = {
         "min_p": "Min-p",
     },
     "de": {
+        "lazy_loading": "Lazy Loading (Laden bei Bedarf)",
         "replay": "Replay (Wiedergabe)",
         "chunk": "Chunk (Auszug)",
         "embedding": "Embedding (Vektorisierung)",
@@ -334,6 +336,7 @@ U1_OLD_NAMES = {
     "de": [
         ("großes Sprachmodell", "llm"),
         ("kleines Sprachmodell", "slm"),
+        ("verzögertes Laden", "lazy_loading"),
         ("Leitplanke", "guardrail"),
         ("Wiedergabe", "replay"),
         ("Demo", "benchmark"),
