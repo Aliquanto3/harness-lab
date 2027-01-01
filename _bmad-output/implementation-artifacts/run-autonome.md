@@ -197,3 +197,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 18:34 · V14 · essai · 28 demandes capturées par clics, hl-outils/preuves/essai ; R18 rouverte (« dernier » seul à la ligne), correction sur fix/v11-dernier-colle ; R09 et R14 à recapturer dans l'état d'Anaël · -
 - 2027-01-01 18:34 · V14 · recette · le choix de version MCP ne vaut que pour le glossaire, le texte gris le dit · -
 - 2027-01-01 19:12 · V14 · essai · script complet : R09, R14 (état « Mon texte »), R11 (modules 1 à 8, fin de parcours) ; R18 échoue comme attendu sans la retouche ; modules 9 à 11 à jouer avec V9 · -
+- 2027-01-01 19:12 · V11 · retouche · « dernier » collé à son cadre (R18), 267 vérifications E2E, 0 échec, 21 échecs sans le correctif, PR 436 · 3e82ffae
