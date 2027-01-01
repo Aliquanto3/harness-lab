@@ -1,5 +1,5 @@
-// Lot V (V9): the guided tour's line on the page Évaluation, for a scenario whose steps point at
-// it (`page:/evaluation`). The session computes the steps (`guide_changed`, read in
+// Lot V (V9): the guided tour's line on the page Évaluation, for a scenario of the module whose
+// steps point at it (`page:/evaluation`): `eval_fail` too, played in Harnais, which it leads to. The session computes the steps (`guide_changed`, read in
 // `/api/state`, AD-1); this page's buttons do them by their own controls, never in their place.
 // A tick or « fait » names its scenario: another may be launched meanwhile (404 then).
 import { ready, t } from "./i18n.js";
@@ -14,7 +14,8 @@ let run = null; // `GET /api/agent_eval/state`, read for a step that launches a 
 let refused = null; // the step that could not be done, and why
 let busy = false; // a click under way: a second one sends nothing
 let timer = null;
-let reading = false;
+let reading = null; // the read under way, shared
+let again = false; // asked for meanwhile: read once more, what it has may be older
 const arrived = new Set(); // « Ouvrez Évaluation » steps already marked
 
 function program() {
@@ -23,13 +24,19 @@ function program() {
   return [...found.modules.flatMap((m) => m.scenarios), ...found.transverse, ...(found.annex ?? [])];
 }
 
-// The tour this page shows, or null: hidden, no step here, or a state about another scenario.
+// The scenarios this page shows the tour of: with a step here, and the others of their module.
+function aboutThisPage(scenario) {
+  const here = (s) => s.guide_steps?.some((step) => step.target === HERE);
+  return here(scenario) || state.scenario_changed.program.modules.some((m) => m.scenarios.some(here) && m.scenarios.some((s) => s.id === scenario.id));
+}
+
+// The tour this page shows, or null: hidden, not about this page, or a state about another scenario.
 function tour() {
   const g = state?.guide_changed;
   if (!g?.enabled) return null;
   const scenario = program().find((s) => s.id === g.scenario);
   const steps = scenario?.guide_steps;
-  if (!steps?.some((s) => s.target === HERE) || g.steps.length !== steps.length) return null;
+  if (!steps?.length || !aboutThisPage(scenario) || g.steps.length !== steps.length) return null;
   return { g, scenario, step: g.current === null ? null : steps[g.current] };
 }
 
@@ -47,10 +54,11 @@ function following(id) {
 function now({ g, scenario, step }) {
   const next = following(scenario.id);
   const idle = state.session_state?.state === "idle";
-  if (!step) return { role: next ? "next" : null, next, text: t(`main.h1_guide.${next ? "finished" : "finished_last"}`), why: "" };
+  const stopped = refused?.scenario === scenario.id && refused.step === g.current ? refused.why : "";
+  if (!step) return { role: next ? "next" : null, next, text: t(`main.h1_guide.${next ? "finished" : "finished_last"}`), why: stopped };
   const text = scenario.do_steps_text?.[g.current] ?? "";
   const line = (role, why = "") => ({ role, next: role === "next" ? next : null, text, why });
-  if (refused?.scenario === scenario.id && refused.step === g.current) return line("skip", refused.why);
+  if (stopped) return line("skip", stopped);
   if (step.target !== HERE) return line("back");
   if (step.done_when.startsWith("eval_run_ended")) {
     if (!idle) return line(null, state.session_state?.reason_text ?? te("busy"));
@@ -105,10 +113,25 @@ const set = (node, text) => {
   if (node.textContent !== text) node.textContent = text;
 };
 
-async function read() {
-  if (reading) return;
-  reading = true;
+// One read at a time; a click's own read never settles for an answer asked before it.
+function read() {
+  again = Boolean(reading);
+  reading ??= readAll().finally(() => (reading = null));
+  return reading;
+}
+
+async function readAll() {
   clearTimeout(timer);
+  let follow;
+  do {
+    again = false;
+    follow = await readOnce();
+  } while (again);
+  // Followed while the line is on screen; else the next return to the page reads again.
+  if (follow) timer = setTimeout(() => document.visibilityState === "visible" && read(), POLL_MS);
+}
+
+async function readOnce() {
   const answer = await getJson("/api/state");
   if (answer.ok) state = answer.body;
   const shown = state && tour();
@@ -116,11 +139,9 @@ async function read() {
     const found = await getJson(`${API}/state`);
     if (found.ok) run = found.body;
   }
-  reading = false;
   await arrive();
   draw();
-  // Followed while the line is on screen; else the next return to the page reads again.
-  if (!answer.ok || shown) timer = setTimeout(() => document.visibilityState === "visible" && read(), POLL_MS);
+  return !answer.ok || Boolean(shown);
 }
 
 // « Ouvrez la page Évaluation »: being here does it, however one came.
@@ -131,7 +152,7 @@ async function arrive() {
   if (arrived.has(key)) return;
   arrived.add(key);
   await stepPost("guide_mark", shown, { step: shown.g.current, done: true });
-  setTimeout(read, 0);
+  again = true;
 }
 
 const pause = () => new Promise((resolve) => setTimeout(resolve, POLL_MS));
@@ -148,6 +169,7 @@ const said = (answer) => (typeof answer.body?.detail === "string" ? answer.body.
 async function act(shown, line) {
   const { g, step } = shown;
   const mark = () => stepPost("guide_mark", shown, { step: g.current, done: true });
+  refused = null;
   if (line.role === "back") {
     // The step is Harnais's: its own line does it there.
     location.assign("/");
@@ -159,7 +181,6 @@ async function act(shown, line) {
       window.dispatchEvent(new Event("focus")); // the page reads its cases and runs again
     } else location.assign("/");
   } else if (line.role === "read" || line.role === "skip") {
-    refused = null;
     await mark();
   } else if (step.action === "open_eval_compare") {
     $("ev-step-3").click(); // its listener below says the step done
@@ -181,13 +202,16 @@ async function act(shown, line) {
       return;
     }
     const all = button();
-    const refusal = () => document.querySelector("#ev-messages .ev-alert")?.textContent;
+    // The line itself, not its text: the page draws it again for the same refusal twice.
+    const refusal = () => document.querySelector("#ev-messages .ev-alert");
     const before = refusal();
     all.click();
     await pause();
     // A refusal of this click: not a passing silence of the server, which the page says itself.
     const alert = refusal();
-    if (alert && alert !== before && alert !== te("no_answer")) refuse(shown, alert);
+    if (alert && alert !== before && alert.textContent !== te("no_answer")) refuse(shown, alert.textContent);
+  } else {
+    await mark(); // « Ouvrez la page Évaluation », unticked since or refused on arrival: one is here
   }
 }
 

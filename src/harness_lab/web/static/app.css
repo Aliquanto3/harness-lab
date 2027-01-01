@@ -4475,6 +4475,24 @@ p.brick-pending {
   }
 }
 
+/* V9 (rule C1): a long reason (the guardrails' extra missing: 123 px of conversation in French, 107 in
+   German) keeps three rows and scrolls in them, a tab stop then (`syncCappedStrips`): nothing of it
+   is lost, and the list the counter opens shows it whole. */
+@media (max-height: 750px) {
+  .pane-body-human:has(.guide-count[aria-expanded="false"]) .guide-why.is-long:not([hidden]) {
+    display: inline-block;
+    max-height: 3lh;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    vertical-align: top;
+  }
+}
+
+.guide-why:focus-visible {
+  outline: var(--spacing-stroke-min) solid var(--color-focus);
+  outline-offset: -2px;
+}
+
 /* V8 (rule C1): while H5's card waits, the composer's reason and « Arrêter » take a row more: 132 px
    of conversation at 1366 x 768 in German, 108 with the quiz's chip, which wraps the composer. No
    prompt can be sent then: both give their row back until the card is answered. */

@@ -8,9 +8,11 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+import yaml
 from fake_engine import scenario_ids
 from pydantic import ValidationError
 
+from harness_lab import config
 from harness_lab import scenarios as scenarios_module
 from harness_lab.scenarios import ScenariosContent, load_scenarios
 from harness_lab.session import guide
@@ -491,6 +493,26 @@ def test_every_scenario_present_or_future_has_a_tour(lang):
     content = _real(lang)
     assert len(content.scenarios) >= 37
     assert [i for i, s in content.scenarios.items() if not s.guide_steps] == []
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_the_steps_name_what_the_screen_shows(lang):
+    """V9: a step that names a pane, a field or a result uses the word written there."""
+    root = config.repo_root() / "content" / ("" if lang == "fr" else f"i18n/{lang}")
+    ui = yaml.safe_load((root / "ui.yaml").read_text(encoding="utf-8"))
+    content = _real(lang)
+
+    def step(scenario_id: str, n: int) -> str:
+        return (content.scenarios[scenario_id].do_steps_text or [])[n - 1]
+
+    panes = ui["main"]["pane_titles"]
+    assert panes["human"] in step("cache_expiry", 3)
+    assert panes["orch"] in step("eval_fail", 2) and panes["orch"] in step("rag_rerank", 2)
+    change = ui["evaluation"]["compare"]["change"]
+    assert [w for w in change.values() if w not in step("eval_compare", 6)] == []
+    # Both are required by « Enregistrer ».
+    fields = {"fr": "Symptôme et Assertion", "en": "Symptom and Assertion"}
+    assert fields.get(lang, "Symptom und Behauptung") in step("eval_case", 3)
 
 
 def test_the_evaluation_steps_lead_to_the_page_and_to_its_third_step():

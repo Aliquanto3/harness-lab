@@ -37454,6 +37454,61 @@ def s_parcours_securite(r: Run) -> None:
         str(line),
     )
     _v8_trio_low(r)
+    if not available:
+        _v9_long_reason(r)
+
+
+def _v9_long_reason(r: Run) -> None:
+    """V9 (rule C1): without the `guardrails` extra, the reason at 1280 x 720 leaves 138 px of
+    conversation at every step: three rows that scroll, by the keyboard too; the counter shows
+    it whole."""
+    page = r.page
+    box = """() => { const w = document.getElementById('guide-why');
+      return {over: w.scrollHeight > w.clientHeight + 1, tab: w.tabIndex === 0,
+        named: w.getAttribute('aria-label') === w.textContent}; }"""
+    page.set_viewport_size({"width": 1280, "height": 720})
+    for lang in ("de", "fr"):
+        _switch_language(r, lang)
+        r.launch("bare_llm")
+        r.launch("guardrails_on")
+        time.sleep(0.5)
+        whole = {"over": False, "tab": False, "named": False}
+        capped = page.evaluate(box)
+        page.locator("#guide-why").focus()
+        page.keyboard.press("End")
+        scrolled, _ = r.poll(
+            lambda: page.evaluate("document.getElementById('guide-why').scrollTop") > 0, 3
+        )
+        page.click("#guide-count")
+        time.sleep(0.3)
+        opened = page.evaluate(box)
+        page.click("#guide-count")
+        r.check(
+            capped == {"over": True, "tab": True, "named": True} and scrolled and opened == whole,
+            f"1280 x 720, {lang} : la raison longue défile au clavier, entière d'un clic",
+            f"{capped} {scrolled} {opened}",
+        )
+        heights = []
+        for _ in range(6):
+            line = _v7_line(r)
+            heights.append((line["count"], line["role"], round(line["chat"]), bool(line["why"])))
+            if line["role"] in (None, "next") or not line["why"]:
+                break
+            page.click("#guide-do")  # passed, or refused and then offered to be passed
+            r.poll(
+                lambda was=line: (
+                    _v7_line(r)["name"] != was["name"] or _v7_line(r)["count"] != was["count"]
+                ),
+                10,
+            )
+            r.wait_idle()
+        r.check(
+            len(heights) >= 4 and all(h[2] >= 138 for h in heights),
+            f"1280 x 720, {lang}, sans l'extra guardrails : 138 px à chaque étape",
+            str(heights),
+        )
+    _switch_language(r, "fr")
+    page.set_viewport_size({"width": 1600, "height": 900})
 
 
 def _v8_trio_low(r: Run) -> None:
@@ -42784,9 +42839,14 @@ def _v9_walk(r: Run, scenario: str, language: str, where: str) -> list[str]:
             roles.append("fin")
             break
         page.locator("#guide-do").scroll_into_view_if_needed()
+        n = int(re.search(r"\d+", finished).group())
         if not (role and page.evaluate(_V1_HIT_JS) and line["chat"] >= 138):
             bad.append(f"{finished} {line}")
-        elif not (line["step"] in texts or line["why"] or role == "next"):
+        # The step's own sentence; a reason takes its place only once refused or missed.
+        elif line["step"] != texts[min(n, len(texts)) - 1] and not (
+            (not line["step"] and line["why"] and role in ("skip", "replay", "next"))
+            or (role == "next" and " sur " not in finished)
+        ):
             bad.append(f"phrase absente : {line}")
         if outside := page.evaluate(_V9_TARGET_SEEN_JS):
             bad.append(f"élément désigné hors de son volet : {finished} {outside}")
@@ -42957,7 +43017,7 @@ def _v9_eval_walk(r: Run, scenario: str, language: str, where: str) -> None:
         line = _v9_eval_line(r)
         seen.append(line["step"])
         roles.append(line["role"])
-        if not (line["hit"] and line["wide"] <= 1 and (line["step"] in texts or line["why"])):
+        if not (line["hit"] and line["wide"] <= 1 and line["step"] in texts):
             bad.append(str(line))
         if line["role"] == "next":
             break
@@ -42977,8 +43037,47 @@ def _v9_eval_walk(r: Run, scenario: str, language: str, where: str) -> None:
     )
 
 
+def _v9_eval_fail(r: Run, language: str, where: str) -> None:
+    """« Faire échouer l'agent » is played in Harnais: the page Évaluation, opened by its tab in
+    the middle of the tour, shows its line too and leads back, then to the next scenario."""
+    page = r.page
+    texts = _v9_texts(language, "eval_fail")
+    r.launch("bare_llm")
+    r.launch("eval_fail")
+    # Typed: the fake model calls no tool for the shipped prompt (a file that does not exist).
+    r.send("Lis le fichier notes_reunion.txt et résume-le.")
+    r.wait_idle()
+    page.goto(f"{r.stack.app_url}/evaluation")
+    ok, _ = r.poll(lambda: _v9_eval_line(r)["step"] == texts[1], 20)
+    line = _v9_eval_line(r)
+    r.check(
+        ok and line["role"] == "back" and line["hit"] and line["wide"] <= 1,
+        f"{where}eval_fail : sa ligne est aussi sur la page Évaluation, « Continuer dans Harnais »",
+        str(line),
+    )
+    page.click("#ev-guide-do")
+    page.wait_for_url(f"{r.stack.app_url}/", timeout=10000)
+    r.wait_idle()
+    for index in (1, 2):
+        ok, _ = r.poll(lambda n=index: _v7_line(r)["step"] == texts[n], 10)
+        r.check(ok, f"{where}eval_fail, étape {index + 1} au retour", str(_v7_line(r)))
+        _guide_click(r)
+        r.wait_idle()
+        _v9_close(r)
+    page.goto(f"{r.stack.app_url}/evaluation")
+    ok, _ = r.poll(lambda: _v9_eval_line(r)["role"] == "next", 20)
+    r.check(ok, f"{where}eval_fail fini : « Scénario suivant » offert", str(_v9_eval_line(r)))
+    page.click("#ev-guide-do")
+    page.wait_for_url(f"{r.stack.app_url}/", timeout=20000)
+    r.wait_idle()
+    first = _v9_texts(language, "eval_case")[0]
+    ok, _ = r.poll(lambda: _v7_line(r)["step"] == first, 20)
+    r.check(ok, f"{where}eval_fail mène à eval_case", str(_v7_line(r)))
+
+
 def _v9_eval(r: Run, language: str, where: str, narrow: bool = False) -> None:
     page = r.page
+    _v9_eval_fail(r, language, where)
     r.launch("bare_llm")
     r.launch("eval_case")
     texts = _v9_texts(language, "eval_case")

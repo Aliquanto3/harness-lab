@@ -452,7 +452,7 @@ scenarios:
       - "Ouvrez « Comparer deux tours »."
     guide_steps:
       - {target: "chip:0", done_when: "turn_completed:1", action: "send:0", needs: "rag"}
-      - {target: "step:rerank", done_when: "step_opened:rerank", action: "open_step:rerank"}
+      - {target: "step:rerank", done_when: "step_opened:rerank", action: "open_step:rerank", needs: "rag.reranker"}
       - {target: "option:rag.rerank", done_when: "option_off:rag.rerank", action: "option_off:rag.rerank"}
       - {target: "replay", done_when: "turn_completed:2", action: "replay"}
       - {target: "compare", done_when: "compare_opened", action: "open_compare"}
@@ -1341,7 +1341,7 @@ scenarios:
     do_steps_text:
       - "Envoyez le prompt, qui provoque l'échec."
       - "Sous le tour, cliquez « En faire un cas »."
-      - "Décrivez le symptôme, ajoutez deux vérifications, puis « Enregistrer »."
+      - "Remplissez Symptôme et Assertion, ajoutez deux vérifications, puis « Enregistrer »."
       - "Retirez la première vérification et lisez le verdict."
       - "Ouvrez la page « Évaluation »."
     guide_steps:

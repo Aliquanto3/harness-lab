@@ -203,8 +203,8 @@ class Scenario(BaseModel):
                 return arg in native
             if kind != "option":
                 return True  # checked by `guide.parse`
-            if arg == "rag.rerank":
-                return True  # the RAG card's one option, always there
+            if arg in ("rag.rerank", "rag.reranker"):
+                return True  # the RAG card's one option, always there, and its model (`needs`)
             brick, _, option = arg.partition(".")
             if brick == "guardrails":
                 guardrail, _, mode = option.partition("=")

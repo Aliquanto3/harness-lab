@@ -388,7 +388,7 @@ scenarios:
       - "Open “Compare two turns”."
     guide_steps:
       - {target: "chip:0", done_when: "turn_completed:1", action: "send:0", needs: "rag"}
-      - {target: "step:rerank", done_when: "step_opened:rerank", action: "open_step:rerank"}
+      - {target: "step:rerank", done_when: "step_opened:rerank", action: "open_step:rerank", needs: "rag.reranker"}
       - {target: "option:rag.rerank", done_when: "option_off:rag.rerank", action: "option_off:rag.rerank"}
       - {target: "replay", done_when: "turn_completed:2", action: "replay"}
       - {target: "compare", done_when: "compare_opened", action: "open_compare"}
@@ -961,7 +961,7 @@ scenarios:
     # Lot V (V9) : le parcours guidé.
     do_steps_text:
       - "Open the “Harness map”."
-      - "Spot the guides, the sensors and the subsystem without bricks."
+      - "Spot the guides, the sensors and the subsystem without a brick."
     guide_steps:
       - {target: "map", done_when: "map_opened", action: "open_map"}
       - {target: "map", done_when: "manual"}
@@ -1084,7 +1084,7 @@ scenarios:
       - "Send the first prompt."
       - "Send the second prompt."
       - "Click “Clear the cache” at the top of the Human view."
-      - "Send the third: all “written”, cause: cache cleared."
+      - "Send the third: all “written”, cache cleared."
       - "Send the fourth prompt."
     guide_steps:
       - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
@@ -1250,7 +1250,7 @@ scenarios:
     do_steps_text:
       - "Send the prompt, which triggers the failure."
       - "Under the turn, click “Make it a case”."
-      - "Describe the symptom, add two checks, then “Save”."
+      - "Fill in Symptom and Assertion, add two checks, then “Save”."
       - "Remove the first check and read the verdict."
       - "Open the “Evaluation” page."
     guide_steps:
@@ -1454,7 +1454,7 @@ scenarios:
     # Lot V (V9) : le parcours guidé.
     do_steps_text:
       - "Send the first prompt: link the four alerts."
-      - "Send the second one: the guardrail blocks a read."
+      - "Send the second one: the guard blocks a read."
       - "Click “Audit log” in the diagram."
     guide_steps:
       - {target: "chip:0", done_when: "tool_called:read_file", action: "send:0"}

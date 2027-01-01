@@ -401,13 +401,13 @@ scenarios:
     # Lot V (V9) : le parcours guidé.
     do_steps_text:
       - "Senden Sie den ersten Prompt."
-      - "Klappen Sie in Orchestration den Schritt „Reranking“ auf."
+      - "Klappen Sie in der Orchestrierung den Schritt „Reranking“ auf."
       - "Deaktivieren Sie „Reranking“ auf der RAG-Karte."
       - "Wiederholen Sie den letzten Prompt."
       - "Öffnen Sie „Zwei Runden vergleichen“."
     guide_steps:
       - {target: "chip:0", done_when: "turn_completed:1", action: "send:0", needs: "rag"}
-      - {target: "step:rerank", done_when: "step_opened:rerank", action: "open_step:rerank"}
+      - {target: "step:rerank", done_when: "step_opened:rerank", action: "open_step:rerank", needs: "rag.reranker"}
       - {target: "option:rag.rerank", done_when: "option_off:rag.rerank", action: "option_off:rag.rerank"}
       - {target: "replay", done_when: "turn_completed:2", action: "replay"}
       - {target: "compare", done_when: "compare_opened", action: "open_compare"}
@@ -1008,7 +1008,7 @@ scenarios:
     # Lot V (V9) : le parcours guidé.
     do_steps_text:
       - "Öffnen Sie die „Harness-Karte“."
-      - "Finden Sie Guides, Sensoren und das Teilsystem ohne Baustein."
+      - "Finden Sie Guides, Sensoren und das Subsystem ohne Baustein."
     guide_steps:
       - {target: "map", done_when: "map_opened", action: "open_map"}
       - {target: "map", done_when: "manual"}
@@ -1137,7 +1137,7 @@ scenarios:
     do_steps_text:
       - "Senden Sie den ersten Prompt."
       - "Senden Sie den zweiten Prompt."
-      - "Klicken Sie oben in der Menschenansicht auf „Cache leeren“."
+      - "Klicken Sie oben in der Nutzeransicht auf „Cache leeren“."
       - "Senden Sie den dritten: alles „geschrieben“, Cache geleert."
       - "Senden Sie den vierten Prompt."
     guide_steps:
@@ -1268,7 +1268,7 @@ scenarios:
     # Lot V (V9) : le parcours guidé.
     do_steps_text:
       - "Senden Sie den ersten Prompt: Die verlangte Datei fehlt."
-      - "Klappen Sie in Orchestration den Werkzeugaufruf auf."
+      - "Klappen Sie in der Orchestrierung den Tool-Aufruf auf."
       - "Senden Sie den zweiten Prompt, der normalerweise gelingt."
     guide_steps:
       - {target: "chip:0", done_when: "turn_ended:1", action: "send:0"}
@@ -1309,7 +1309,7 @@ scenarios:
     do_steps_text:
       - "Senden Sie den Prompt, der den Fehlschlag auslöst."
       - "Klicken Sie unter der Runde auf „Als Fall speichern“."
-      - "Symptom beschreiben, zwei Prüfungen hinzufügen, dann „Speichern“."
+      - "Symptom und Behauptung ausfüllen, zwei Prüfungen hinzufügen, dann „Speichern“."
       - "Entfernen Sie die erste Prüfung und lesen Sie das Urteil."
       - "Öffnen Sie die Seite „Bewertung“."
     guide_steps:
@@ -1367,7 +1367,7 @@ scenarios:
     do_steps_text:
       - "Öffnen Sie die Seite „Bewertung“."
       - "Klicken Sie „Alle starten“: Jeder Fall erhält ein Ergebnis."
-      - "Nichts ändern, alles erneut starten: die Kontrollwiederholung."
+      - "Nichts ändern, alles erneut starten: die Zeugen-Wiederholung."
       - "Öffnen Sie „3. Eines ändern, vergleichen“."
       - "Fall öffnen und Antworten lesen: Das ist Rauschen."
     guide_steps:
@@ -1430,7 +1430,7 @@ scenarios:
       - "Ändern Sie nur eines: den System-Prompt."
       - "Starten Sie mit dieser Änderung erneut alle."
       - "Öffnen Sie „3. Eines ändern, vergleichen“."
-      - "Lesen Sie: korrigiert, verschlechtert, unverändert oder nicht gestartet."
+      - "Lesen Sie jeden Fall: behoben, verschlechtert, unverändert, nicht gestartet."
     guide_steps:
       - {target: "page:/evaluation", done_when: "manual", action: "open_page:/evaluation"}
       - {target: "page:/evaluation", done_when: "eval_run_ended:1", action: "open_page:/evaluation"}
@@ -1527,7 +1527,7 @@ scenarios:
     # Lot V (V9) : le parcours guidé.
     do_steps_text:
       - "Senden Sie den ersten Prompt: die vier Alarme verbinden."
-      - "Senden Sie den zweiten: Die Schutzregel blockiert ein Lesen."
+      - "Senden Sie den zweiten: Der Schutz blockiert ein Lesen."
       - "Klicken Sie im Schema auf „Audit-Protokoll“."
     guide_steps:
       - {target: "chip:0", done_when: "tool_called:read_file", action: "send:0"}

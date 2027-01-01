@@ -4391,6 +4391,7 @@ function renderGuide() {
   const why = document.getElementById("guide-why");
   why.hidden = !now?.why;
   setText(why, now?.why ?? "");
+  why.classList.toggle("is-long", why.textContent.length > 120); // rule C1: app.css caps it on a short screen
   // Read out once per change, the reason included.
   setText(document.getElementById("guide-live"), line);
   if (fresh) {
@@ -4556,7 +4557,8 @@ async function guideDoStep(state) {
       refusal = store.composerError;
     } else if (name === "open_step") {
       const found = guideRow(arg);
-      if (!found) refusal = t("main.h1_guide.no_step");
+      // V9: what the step needs is missing (the reranking model): said, not « envoyez d'abord ».
+      if (!found) refusal = guideObstacle(scenario.guide_steps[index])?.why ?? t("main.h1_guide.no_step");
       else {
         revealStep(found.turn, found.row.key, found.row.links ?? []);
         if (arg === "outbound") {
@@ -4860,6 +4862,8 @@ function syncCappedStrips() {
   const said = document.getElementById("composer-reason"); // S35: it may shrink to one line
   markScrollBox(said, () => said.textContent, null);
   markScrollBox(document.getElementById("mcp-joined"), () => t("main.mcp_attach.title"), "region"); // S35
+  const why = document.getElementById("guide-why"); // V9: a long reason, capped on a short screen
+  markScrollBox(why, () => why.textContent, "region");
   const unavailable = document.getElementById("scenario-unavailable");
   markScrollBox(unavailable, () => unavailable.querySelector("strong")?.textContent ?? "", null);
 }
@@ -4892,7 +4896,7 @@ function markScrollBox(box, name, role) {
 
 // The strips' sizes follow the window (the 999 px threshold, its width, the zoom) and their texts.
 const cappedStrips = new ResizeObserver(() => syncCappedStrips());
-for (const id of ["suggested-prompts", "scenario-todo-row", "scenario-todo", "trifecta-toggle", "scenario-unavailable", "mcp-joined", "composer-reason"]) {
+for (const id of ["suggested-prompts", "scenario-todo-row", "scenario-todo", "trifecta-toggle", "scenario-unavailable", "mcp-joined", "composer-reason", "guide-why"]) {
   const node = document.getElementById(id);
   if (node) cappedStrips.observe(node);
 }
