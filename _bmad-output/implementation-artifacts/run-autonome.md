@@ -134,3 +134,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 15:32 · V3 · décision · main fusionnée dans V3 (2bb0384b) et V5 (411a6c25), conflits dus à la fusion de V2 en un commit ; base commune prise à f2a19476, V5 sans aucun changement de contenu · -
 - 2027-01-01 15:33 · V3 · second avis · 2 medium, 4 low, revue lancée sans attendre la CI (fusion seulement si verte) · 2bb0384b
 - 2027-01-01 15:33 · V5 · second avis · 1 high, 2 medium, 3 low, revue lancée sans attendre la CI (fusion seulement si verte) · 411a6c25
+- 2027-01-01 15:34 · V10 · CI · verte · ecb864ab
