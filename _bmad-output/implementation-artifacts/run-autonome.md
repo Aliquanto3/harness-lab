@@ -123,3 +123,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 15:28 · V11 · review · passe 1 (Opus) : 1 medium corrigé (A arrêté : B gardait 30 px d'écart), 4 nits jugés, 210 vérifications E2E, 0 échec ; règle CSS couverte par l'E2E, pas de passe 2 ; fusion après V2 dès CI verte · 46576167
 - 2027-01-01 15:28 · V11 · capitalisation · Proposé pour REVIEW.md : colonnes comparées côte à côte : mesurer l'alignement aussi quand l'une attend, est arrêtée ou n'a pas démarré · -
 - 2027-01-01 15:29 · V3 · dev · fini, tests ciblés et 9 scénarios E2E verts · 29beff35
+- 2027-01-01 15:29 · V3 · PR · #430 ouverte (contient V2) ; second avis lancé (Haiku) · 29beff35
