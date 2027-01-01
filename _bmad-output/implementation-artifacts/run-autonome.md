@@ -206,3 +206,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 19:25 · V8 · revue passe 1 · 1 high (compaction) et 3 medium corrigés, poussés ; NE PAS FUSIONNER encore · e5b4c998
 - 2027-01-01 19:25 · V8 · reste · mcp_attach rouge (103 px de conversation au lieu de 137 à 1280 × 720 ; rejouer sur main d'abord) ; jouer guardrails_on, subagent, compression, clear_tool_results, compact_button, brick_editors, disciplines, parcours_contexte, parcours_langues_58, parcours_etroit_58 ; parcours sans l'extra guardrails ; CI de e5b4c998 · -
 - 2027-01-01 19:25 · V9 · à savoir · à la fusion de V8, revealInPane existe des deux côtés : garder une seule copie ; compaction a changé de prompts et de conditions · -
+- 2027-01-01 19:25 · V8 · recette · trio : la consigne dit « H1 ou H5 », la carte écrit les noms complets ; à 1366 px il faut défiler jusqu'à « Refuser » ; compaction à jouer avec un vrai modèle · -
