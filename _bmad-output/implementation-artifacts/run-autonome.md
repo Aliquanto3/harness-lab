@@ -111,3 +111,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 15:14 · V2 · capitalisation · Proposé pour REVIEW.md : tableau ou icône ajoutés dans une carte : mesurer le débordement à 601, 768 et 900 px, et l'icône sur la ligne de son nom · -
 - 2027-01-01 15:14 · V5 · décision · en-tête de tour à 1920 px en projection, phrase des coûts coupée à droite (antérieur) : pris par V5 · -
 - 2027-01-01 15:17 · V12 · CI · verte · f178989e
+- 2027-01-01 15:17 · V12 · fusion · PR #426 MERGED · 33e902ef
