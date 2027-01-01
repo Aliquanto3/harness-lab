@@ -235,3 +235,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 22:56 · RUN · parcours complet · scénarios touchés par V9 rejoués sur main c0706c08 : voir tmp/parcours-v9/bilan.txt, c1 vert · c0706c08
 - 2027-01-01 23:28 · V15 · dev · terminée, critères tenus, E2E 0 échec, PR 439 ; R20 : « 1.5 » venait du script de capture, pas de l'application · 186662b2
 - 2027-01-01 23:31 · V15 · second avis · 0 high, 0 medium, 4 low ; preuve R18 renforcée (tous les blocs) : échoue sur main, passe sur V15 ; revue lancée · 186662b2
+- 2027-01-01 23:34 · V15 · revue passe 1 · 0 medium ou high, aucun changement ; 1 px d'écart de ligne de base en projection laissé · 186662b2
