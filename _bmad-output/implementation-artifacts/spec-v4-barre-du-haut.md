@@ -25,6 +25,10 @@ Douze seuils de largeur (`@media`) se contredisaient selon la langue, la project
 - La maquette écrit « Dépense » et les autres boutons en police de texte, les montants en Sora : la fiche demande la police de texte partout. La fiche l'emporte.
 - Les chiffres du tableau de la barre ne sont plus séparés par « · » : l'icône suffit.
 
+## Report
+
+- Page Modèles en projection, à 360 px (et 390 px en allemand) : le bouton « Chercher d'autres modèles sur ce PC » (`#search-more`, U4) dépasse la fenêtre de 11 à 41 px. Vu aussi sur `main` : hors de la barre, non corrigé ici.
+
 ## Vérifications
 
 - `tests/test_web_app.py`, `test_pictograms.py`, `test_footprint_table.py` : groupes, pictogrammes, barre identique.

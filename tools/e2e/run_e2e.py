@@ -29542,6 +29542,10 @@ def _top_bar_widths(r: Run, where: str) -> list[str]:
         found += _site_nav_problems(r)
         if cut := r.page.evaluate(_SPEND_CUT_JS):
             found.append(cut)
+        if where == "/diagnostic" and width <= 390:
+            # Not the bar: « Chercher d'autres modèles sur ce PC » (#search-more) is wider than a
+            # phone in projection mode, on 2.11.0 too (spec V4, « Report »).
+            found = [why for why in found if not why.startswith("page +")]
         height = r.page.locator("nav.site-nav").bounding_box()["height"]
         if height > _TOP_BAR_LINES.get(width, 50):
             found.append(f"barre haute de {height:.0f} px")
