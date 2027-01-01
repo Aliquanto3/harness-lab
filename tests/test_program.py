@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 
 import pytest
-from fake_engine import FakeEngine, booted_session
+from fake_engine import FakeEngine, booted_session, scenario_ids
 from pydantic import SecretStr
 from test_cloud import GROQ_TEXT, SENTINEL, Provider
 from test_hooks import audit_lines, decisions, hooks_session
@@ -425,11 +425,7 @@ def test_subagent_summary_is_bounded_in_every_language(lang):
     """Finition V1 (#23, #29): the five-point summary overflowed the 512-token output reserve,
     the 2B's final answer (recette of 2026-10-02, R12) and Sonnet 5's sub-agent (S6 of
     2026-10-03). Prompt 1 bounds it."""
-    french = _content()
-    fields = ("bricks", "tools", "mcp_servers", "skills", "hooks")
-    known = {f: {i for s in french.scenarios.values() for i in getattr(s, f) or []} for f in fields}
-    known["tools"].add("search_documents")  # V7: ticked by `rag_agentic`'s tour, off at launch
-    prompt = scenarios.load_scenarios(known, lang).scenarios["subagent"].prompts[0]
+    prompt = scenarios.load_scenarios(scenario_ids(), lang).scenarios["subagent"].prompts[0]
     assert all(bound in prompt for bound in SUMMARY_BOUND[lang]), prompt
 
 

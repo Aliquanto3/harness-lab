@@ -92,6 +92,18 @@ def _event(name: str) -> tuple:
         (["spend_opened", "turn_completed:1"], [START, TURN], [True, True]),
         (["drawer_opened:rag"], [("signal", "drawer_opened:mcp")], [False]),
         (["drawer_opened:rag"], [("signal", "drawer_opened:rag")], [True]),
+        # a step passed by hand without its turn: the second prompt is checked by one sending
+        (
+            ["tool_called:x", "step_opened:tool_doc", "turn_completed:2"],
+            [("mark", 1, True), START, TURN],
+            [True, True, True],
+        ),
+        (
+            ["turn_completed:1", "turn_completed:2", "turn_completed:3"],
+            [("mark", 0, True), START, TURN],
+            [True, True, False],
+        ),
+        (["eval_run_ended:1", "eval_run_ended:2"], [("mark", 0, True)], [True, False]),
         # unticked by hand, a tool step whose call still holds is ticked again, as a turn is
         (["tool_called:x"], [_ran("x"), ("mark", 0, False)], [True]),
         (
@@ -236,6 +248,33 @@ def test_clearing_before_its_step_starts_the_tour_again():
     assert _steps(session)[0] == {"done": False, "missed": True}
     session.clear_conversation()
     assert _steps(session) == [{"done": False}] * 4
+    session.close()
+
+
+def test_an_action_over_after_another_scenario_was_launched_checks_nothing_there():
+    from test_bricks import HEADERS, _client
+
+    session = _launched([], "native_tools")
+    session.launch_scenario("agent_loop")  # while the step of « Outils natifs » was under way
+    session.join()
+    mark = get_journal().last_seq()
+    client = _client(session)
+    for intention, body in (
+        ("guide_mark", {"step": 1, "done": True}),
+        ("guide_mark", {"signal": "step_opened:tool"}),
+        ("guide_do", {"step": 1}),
+    ):
+        late = client.post(
+            f"/api/intentions/{intention}",
+            json={**body, "scenario": "native_tools"},
+            headers=HEADERS,
+        )
+        assert late.status_code == 404, intention
+    assert _steps(session) == [{"done": False}, {"done": False}]
+    assert not [e for e in get_journal().events_since(mark) if e.kind.startswith("guide_")]
+    shown = {"step": 1, "done": True, "scenario": "agent_loop"}
+    assert client.post("/api/intentions/guide_mark", json=shown, headers=HEADERS).is_success
+    assert _steps(session) == [{"done": True}, {"done": True}]
     session.close()
 
 
