@@ -96,3 +96,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 14:45 · V11 · recette · la mention « dernier » est hors du cadre et peut passer seule à la ligne · -
 - 2027-01-01 14:47 · V11 · second-avis · 1 medium (A arrêté : B remonte d'une ligne), 4 low ; revue dès la fin de la CI · e7051803
 - 2027-01-01 14:58 · V12 · review · passe 1 (Opus) : 5 medium (vocabulaire) et 2 nits corrigés, 193 vérifications E2E, 0 échec ; textes surtout, pas de passe 2, fusion dès CI verte · f178989e
+- 2027-01-01 14:58 · V12 · capitalisation · Proposé pour REVIEW.md : texte ajouté dans un volet qui doit tenir sans défilement : le mesurer à 1366 × 768 en fr, en et de, avec un message d'état affiché · -
