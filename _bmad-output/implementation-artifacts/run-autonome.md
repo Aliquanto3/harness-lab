@@ -184,3 +184,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 17:36 · V4 · revue passe 1 · 0 medium, 0 high, rien à corriger ; 792 tests ; E2E 124 + 225 + 210, 1 échec instable (projection_pages, held.pop, test RAG), vert au rejeu · 4dc44688
 - 2027-01-01 17:36 · V4 · recette · barre à 1280 px après un vrai message, en projection et en allemand ; bilan après un modèle gratuit ou au prix inconnu · -
 - 2027-01-01 17:36 · V4 · CI · verte · 4dc44688
+- 2027-01-01 17:36 · V4 · fusion · PR #434 MERGED · 2e1b1c7e
