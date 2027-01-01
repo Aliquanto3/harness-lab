@@ -4330,6 +4330,16 @@ p.brick-pending {
   display: none;
 }
 
+/* V1: the arrow of « Scénario suivant » (the mock-up's), after its label, in that role only. */
+.guide-do > .guide-next-label ~ .ico {
+  display: none;
+}
+
+.guide-do.is-next > .guide-next-label ~ .ico {
+  display: inline-block;
+  margin-left: 1px; /* « Kurzzeitgedächtnis » and its arrow fit at 1280 px, uncut */
+}
+
 .guide-do.is-next[aria-disabled="true"] {
   border-style: dashed;
   cursor: not-allowed;

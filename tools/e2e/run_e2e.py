@@ -33338,6 +33338,13 @@ def s_entete_vue_humain(r: Run) -> None:
             // R6: the pictogram buttons of the tour's line (visible ones): width and the 24 px
             // high hit area (a transparent `::before`, tested by the element under the pointer).
             // V1: the last step to read, its instruction on screen beside « Scénario suivant ».
+            arrow: (() => {  // its arrow, whole: no ellipsis
+                const n = document.getElementById("guide-do"), a = n.lastElementChild;
+                const s = getComputedStyle(n), box = a.getBoundingClientRect();
+                const end = n.getBoundingClientRect().right - parseFloat(s.paddingRight)
+                    - parseFloat(s.borderRightWidth);  // not `scrollWidth`, which rounds
+                return box.width > 0 && box.right <= end + 0.05;
+            })(),
             reading: document.getElementById("guide-do").classList.contains("is-next")
                 && !document.getElementById("guide-step").classList.contains("sr-only"),
             prompts: document.querySelector("#suggested-prompts").getClientRects().length > 0,
@@ -33398,6 +33405,7 @@ def s_entete_vue_humain(r: Run) -> None:
             # not two; the 138 px still hold. The 90 px are for that state alone.
             r.check(
                 m["reading"]
+                and m["arrow"]
                 and m["guide"] <= 90
                 and m["chat"] >= 140  # 2 px of margin on C1's 138 px
                 and {b["id"] for b in m["buttons"]} == {"guide-do", "guide-hide", "guide-ask"}

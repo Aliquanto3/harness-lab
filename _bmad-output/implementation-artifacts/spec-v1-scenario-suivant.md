@@ -41,6 +41,7 @@ Quatre stories fusionnées entre-temps (V12, V2, V10, V11) : `main` reprise avan
 - **Nit**, second avis 3, rejeté : l'étape à lire ne devient courante qu'à la fin du tour qui écrit la réponse ; la cocher pendant un tour suivant ne perd rien.
 - **Nit**, second avis 5, rejeté : si `guide_mark` échoue, le lancement du scénario suivant remet le parcours à zéro ; la case n'a plus d'effet.
 - **Nit**, second avis 6, rejeté : les contenus sont livrés avec l'application, le test sur `scenarios.yaml` en trois langues suffit.
-- **Pre-existing**, low, noté : sous 700 px de haut environ (1366 x 650, navigateur avec ses barres), la conversation passe sous 138 px : 107 px sur `main`, 91 px ici.
+- **Nit**, low, noté : sous 700 px de haut environ (1366 x 650, navigateur avec ses barres), la conversation passe sous 138 px : 107 px sur `main` déjà, 91 px ici (la ligne du bouton). Hors du critère (1440, 390, projection) et de la règle C1 (1280 x 720).
 - **Nit**, revue, corrigé : 21 captures sans rapport avec la story (diagnostic, projection) remises dans l'état de `main`.
+- **Nit**, revue, corrigé : la flèche de la maquette (partie 4) manquait après le titre du scénario suivant.
 - Complexité : 0 constat.

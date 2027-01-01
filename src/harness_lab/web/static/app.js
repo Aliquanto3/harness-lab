@@ -4380,7 +4380,7 @@ async function guideDoStep(state) {
 function initGuide() {
   document.getElementById("guide-hide").append(picto("eye-off"));
   const button = document.getElementById("guide-do");
-  button.append(picto("send"), el("span", "guide-next-label"));
+  button.append(picto("send"), el("span", "guide-next-label"), picto("arrow-right"));
   // A key held down repeats the click: the role may have changed in between.
   button.addEventListener("keydown", (event) => event.repeat && event.preventDefault());
   document.getElementById("guide-ask").append(picto("search"));
