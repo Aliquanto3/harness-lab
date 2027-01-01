@@ -68,3 +68,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 13:54 · V13 · second-avis · 1 medium (essai arrêté : étapes montrées d'un côté seulement), 2 low ; revue dès la fin de la CI · b95e3b10
 - 2027-01-01 13:55 · V12 · dev · fini, 777 + 684 tests ciblés, 277 vérifications E2E · abb85547
 - 2027-01-01 13:55 · V12 · PR · #426 ouverte ; second avis lancé (Haiku) · abb85547
+- 2027-01-01 13:55 · V12 · décision · les textes laissés de côté se corrigent dans la revue (« chargement paresseux » dans ui.yaml et le glossaire, « poignée de main » du RAG, journal « handshake terminé » en stateless) : la demande disait « partout » · -
