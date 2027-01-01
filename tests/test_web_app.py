@@ -109,6 +109,25 @@ def test_every_page_opens_on_the_same_shared_bar(monkeypatch, tmp_path):
         assert "site-nav-brand" not in current[current.rindex("<a ") :], path
         hrefs = re.findall(r'<a href="([^"]*)"', nav)
         assert hrefs == ["/", *BAR_PAGES], (path, hrefs)
+        # V4: two decorative rules, before « Sécurité » and before « Modèles »; no tab has a
+        # pictogram; each tool has one of the set, never a character.
+        sep = '<span class="site-nav-sep" aria-hidden="true"></span>'
+        groups = [re.findall(r'<a href="([^"]*)"', part) for part in nav.split(sep)]
+        assert groups == [
+            ["/", "/", "/llm", "/rag", "/mcp"],
+            ["/security", "/evaluation"],
+            ["/diagnostic"],
+        ], path
+        assert "data-icon" not in nav, path
+        for button, name in (
+            ("bar-log-toggle", "scroll"),
+            ("glossary-toggle", "book"),
+            ("display-menu-toggle", "contrast"),
+        ):
+            face = nav[nav.index(f'id="{button}"') :]
+            face = face[: face.index("</button>")]
+            assert re.findall(r'href="/static/icons\.svg#i-([\w-]+)"', face) == [name], path
+            assert not set("◐▾?") & set(re.sub(r"<[^>]*>", "", face)), (path, button)
         assert '<a href="/" class="site-nav-brand">HarnessLab</a>' in nav
         assert 'data-i18n-aria-label="common.links.pages" data-i18n-links>' in nav
         for control in ('id="display-menu"', 'id="theme-picker"', 'id="language-picker"'):

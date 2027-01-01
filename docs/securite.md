@@ -301,9 +301,10 @@ Les économies du harnais se voient maintenant en tokens et en dollars. Détail 
   conversation déjà lu. Une ligne « *n* tokens repris sans recalcul · environ *x* s évitées »
   apparaît alors dans le compteur de l'appel.
 - **Bilan de la séance** : le bouton **Dépense** de la barre de navigation donne le coût et le
-  carbone de la séance (« 0,02 $ · 0,3 g CO₂e »), puis « économisé … $ ». Il dit « surcoût du
-  cache … $ » si le cache a coûté plus qu'il n'a rapporté. En séance locale, sans coût, il dit le
-  temps de calcul évité. Un clic ouvre le « Bilan de la séance » : le tableau coût et empreinte,
+  carbone de la séance (« 0,02 $ » et « 0,3 g CO₂e », chacun avec son pictogramme), ou « prix
+  inconnu » quand aucun appel n'a de prix connu. Son infobulle dit en plus l'économie, le surcoût
+  du cache s'il a coûté plus qu'il n'a rapporté ou, en séance locale, le temps de calcul évité.
+  Un clic ouvre le « Bilan de la séance », qui les détaille : le tableau coût et empreinte,
   deux barres (sans cache ni compression, coût réel), le pourcentage économisé, la part du cache et
   de la compression, le tableau du cache de prompt, puis « Où part l'argent » et « Comment ces
   chiffres sont calculés », repliés, et un lien « Détail par appel ». Sans économie chiffrée, il
