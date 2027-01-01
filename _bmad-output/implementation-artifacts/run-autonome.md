@@ -65,3 +65,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 13:50 · V13 · décision · défaut antérieur à corriger dans la revue : arguments d'outil perdus dans l'alignement avec un modèle cloud, « Écart » non marqué ; il fausse la comparaison demandée (R30) · -
 - 2027-01-01 13:50 · V10 · dev · lancé (Sonnet), sans cadrage · 1439c8d0
 - 2027-01-01 13:52 · V2 · second-avis · 1 medium (seuil de contraste relâché sur fonds doux), 2 low (horloge non contrôlée ; 601 à 900 px) ; revue dès la fin de la CI · a052de31
+- 2027-01-01 13:54 · V13 · second-avis · 1 medium (essai arrêté : étapes montrées d'un côté seulement), 2 low ; revue dès la fin de la CI · b95e3b10
