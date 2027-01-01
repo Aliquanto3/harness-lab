@@ -110,3 +110,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 15:14 · V2 · review · passe 1 (Opus) : 1 medium (tableau d'Évaluation qui débordait de 601 à 900 px) et 2 low corrigés, 250 vérifications E2E, 0 échec ; défauts mesurés avec et sans correctif, pas de passe 2, fusion dès CI verte · f2a19476
 - 2027-01-01 15:14 · V2 · capitalisation · Proposé pour REVIEW.md : tableau ou icône ajoutés dans une carte : mesurer le débordement à 601, 768 et 900 px, et l'icône sur la ligne de son nom · -
 - 2027-01-01 15:14 · V5 · décision · en-tête de tour à 1920 px en projection, phrase des coûts coupée à droite (antérieur) : pris par V5 · -
+- 2027-01-01 15:17 · V12 · CI · verte · f178989e
