@@ -206,13 +206,11 @@ def test_the_payload_carries_the_steps_and_the_example_prompt():
         "target": "chip:0",
         "done_when": "prompt_filled:0",
         "action": "fill:0",
-        "learner_decides": False,
     }
     assert entries["bare_llm"]["guide_steps"][2] == {
         "target": "answer",
         "done_when": "manual",
         "action": None,
-        "learner_decides": False,
     }
     assert entries["system_prompt"]["guide_system_prompt_text"].startswith("Réponds toujours")
     assert entries["native_tools"]["guide_steps"] is None

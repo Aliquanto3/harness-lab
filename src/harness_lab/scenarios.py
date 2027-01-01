@@ -235,7 +235,9 @@ class ScenariosContent(BaseModel):
                 "todo_text": s.todo_text,
                 "prompts": s.prompts,
                 "further_links": [link.model_dump() for link in s.further_links],
-                "guide_steps": [g.model_dump() for g in s.guide_steps] if s.guide_steps else None,
+                "guide_steps": [g.model_dump(exclude={"learner_decides"}) for g in s.guide_steps]
+                if s.guide_steps
+                else None,
                 "guide_system_prompt_text": s.guide_system_prompt_text,
                 "show_trifecta": s.show_trifecta,  # E1
             }
