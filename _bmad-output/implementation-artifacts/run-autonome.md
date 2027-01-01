@@ -142,3 +142,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 15:37 · V6 · recette · figer le bandeau aussi avec la puce « volet lié » de la barre du bas, non testée · -
 - 2027-01-01 15:41 · V11 · CI · verte · 46576167
 - 2027-01-01 15:41 · V11 · fusion · PR #429 MERGED · 503d278b
+- 2027-01-01 15:43 · V13 · corrections après revue · 3 points corrigés, 1022 tests, 90 vérifications E2E, 0 échec ; second avis sur ces corrections avant fusion · 744be4dd
