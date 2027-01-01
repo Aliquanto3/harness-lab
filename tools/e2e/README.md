@@ -1066,6 +1066,10 @@ d'autres (story 21) :
   U8 (`_film_slowed`) : « Ralenti : lisez ce qui se passe ici » sur les couches clés seulement, son
   texte encadré, dit une fois par couche au lecteur d'écran, effacé en pause ; il ne couvre rien et sa
   flèche va au texte (à droite, ou en bas sous 900 px), de 390 à 1600 px ; captures `u8-*.jpg`.
+  V10 (`_v10_looks`) : « Mon texte » sur fond vert clair, choisi (contour bleu) ou non ; message et
+  texte désigné sur le même fond jaune clair ; une, deux et trois flèches muettes ; 9 s par geste
+  clé en « Normal » ; « Mon texte » grisé sans vert ; les trois vitesses côte à côte à 390 px ; clair,
+  sombre, projection et 390 px ; captures `v10-*.jpg`.
   S11 : « Essayer avec mon texte », témoin absent pour de vrai puis routes simulées (document à
   3 couches, dont une sans trait) : raison du bouton grisé, lecture, retour au pays, texte modifié ou
   trop long, les deux pas en fr, en et de, 1366 et 390 px, projection comprise.

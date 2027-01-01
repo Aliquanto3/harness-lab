@@ -45,3 +45,17 @@ Disparus : la coupe entrée et sortie des barres et sa légende (le détail par 
 
 - `tests/test_footprint_table.py` : signe du tableau, ordre du HTML, volets repliés, sept pages.
 - E2E `spend_bilan` (huit états, ordre, clavier, contraste, police, chiffres uniques, débordement), `cache_bilan` (vrais tours, panneau ouvert pendant un tour), `bar_panels`, `bar_footprint`, `bar_journal`, `gemini_shape`.
+
+## Revue
+
+### Passe 1 (2027-01-01, SHA revu 2bb0384b, CI verte)
+
+- Important, medium (second avis 1), corrigé : avec un appel au prix inconnu, les barres et les montants des économies ne portaient pas « * », alors que la case du coût le portait. E2E `spend_bilan`, état « prix inconnu, total partiel ».
+- Nit, low (second avis 5), corrigé : le périmètre de l'eau et du carbone n'était plus vérifié à l'écran depuis son passage dans la méthode. `bar_footprint` la déplie par un clic et le lit. La phrase « Ce total mêle deux périmètres » reste vérifiée dans l'infobulle.
+- Rejeté (second avis 2) : sans aucun chiffre d'eau, la case dit « non mesuré » ; il n'y a pas de total partiel à marquer.
+- Rejeté (second avis 4) : la maquette validée écrit le coût dans le tableau et dans la barre ; la règle vise les phrases.
+- Nit, low (second avis 3), non corrigé : quand « Où part l'argent » est affiché, les appels gratuits y sont comptés « sans prix déclaré », sans les mots « Offre gratuite ».
+- Nit, low (second avis 6), non corrigé : la coupe entrée et sortie des barres a disparu ; c'est dit ici, pas dans `changes/V3.md`.
+- Nit, low, non corrigé : les états chiffrés de `spend_bilan` viennent d'une réponse `/api/state` préparée ; le panneau est ouvert par de vrais clics, mais thème, projection et volets de la matrice de mesure sont posés par script. `cache_bilan` et `gemini_shape` passent par de vrais tours.
+- Pre-existing : « Activité » hérite encore de Sora 600 (voir Report).
+- Complexité : 0 constat. Fusion de `main` : l'écart ne contient que V3.

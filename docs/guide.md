@@ -513,8 +513,8 @@ sous l'étape explique le pas affiché. La Transformation a ses propres boutons.
   4. **Répétition (28 couches)** : cliquez une couche pour lire le vecteur à cet endroit. Ces
      lectures intermédiaires sont ajoutées pour la page : le modèle ne lit le vecteur qu'à la fin.
   5. **Le film** : tous les gestes à la suite, avec pause, geste par geste, curseur et trois
-     vitesses. Il ralentit aux couches 25 et 27, où « Ralenti : lisez ce qui se passe ici » désigne
-     le texte ; à la fin, le mot trouvé rejoint la phrase.
+     vitesses (une, deux et trois flèches). Il ralentit aux couches 25 et 27, où « Ralenti : lisez
+     ce qui se passe ici » désigne le texte, sur fond jaune (environ une minute en « Normal ») ; à la fin, le mot trouvé rejoint la phrase.
 
   Entre les pas 4 et 5, **Expérience : cacher un mot** ne porte pas de numéro : le modèle ne fait pas
   cela quand il répond. On cache le pays, ou « ville », à une seule couche ; une barre par couche

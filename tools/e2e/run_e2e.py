@@ -25,7 +25,7 @@ import threading
 import time
 import traceback
 import zipfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -7369,6 +7369,224 @@ def s_guardrails_on(r: Run) -> None:
     )
 
 
+_CTX_STICKY_STATE = """() => {
+  const pane = document.getElementById('ctx'), head = pane.querySelector('.ctx-sticky');
+  const box = pane.getBoundingClientRect(), h = head.getBoundingClientRect();
+  const buttons = [...head.querySelectorAll('button')];
+  const covered = buttons.filter((b) => {
+    const r = b.getBoundingClientRect();
+    // A tight band scrolls its row of buttons sideways: one off that row is not covered.
+    if (r.left + r.width / 2 > box.right) return false;
+    const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return !(at === b || b.contains(at)) || r.top < box.top - 1 || r.bottom > box.bottom + 1;
+  }).map((b) => b.textContent);
+  // Just above and just under the top edge: the band, never the text scrolling behind.
+  const leaks = [2, h.height - 3].filter((y) => {
+    const at = document.elementFromPoint(box.left + 4, box.top + y);
+    return !head.contains(at);
+  });
+  const first = head.nextElementSibling;
+  const wheel = document.elementFromPoint(box.left + box.width / 2, box.top + 6);
+  const rgba = getComputedStyle(head).backgroundColor.match(/[\d.]+/g) || [];
+  return {
+    top: h.top - box.top, height: h.height, scroll: pane.scrollTop,
+    room: pane.scrollHeight - pane.clientHeight, view: pane.clientHeight,
+    buttons: buttons.map((b) => b.textContent), covered, leaks,
+    opaque: rgba.length === 3 || Number(rgba[3]) === 1,
+    gap: first.getBoundingClientRect().top - h.bottom,
+    padding: parseFloat(pane.style.scrollPaddingTop) || 0,
+    wheel: wheel && (wheel.id || String(wheel.className)), classes: head.className,
+  };
+}"""
+
+
+def _ctx_wheel(r: Run, dy: int) -> None:
+    box = r.page.locator("#ctx").bounding_box()
+    # Over the top of the pane: lower, a block with its own scroll would take the wheel, and
+    # the resize handles straddle the pane's sides.
+    r.page.mouse.move(box["x"] + box["width"] / 2, box["y"] + 6)
+    r.page.mouse.wheel(0, dy)
+    time.sleep(0.3)
+
+
+def _ctx_sticky(r: Run, where: str) -> None:
+    """V6: by a real wheel, the sub-agent's tabs and the reading buttons stay at the top of
+    Contexte LLM, opaque, over nothing at rest; a button clicked at the bottom keeps the focus."""
+    pane = r.page.locator("#ctx")
+    pane.scroll_into_view_if_needed()
+    pane.evaluate("p => p.scrollTop = 0")
+    rest = r.page.evaluate(_CTX_STICKY_STATE)
+    r.check(
+        rest["room"] > 100
+        and abs(rest["top"]) <= 1
+        and rest["gap"] >= -0.5
+        and not rest["covered"],
+        f"V6 {where} : au repos, les boutons en haut du volet ne couvrent pas le premier texte",
+        str(rest),
+    )
+    _ctx_wheel(r, 20_000)
+    low = r.page.evaluate(_CTX_STICKY_STATE)
+    r.check(
+        low["scroll"] > 100
+        and abs(low["top"]) <= 1
+        and not low["covered"]
+        and not low["leaks"]
+        and low["opaque"]
+        and "Lecture groupée" in low["buttons"]
+        and "Agent principal" in low["buttons"]
+        and abs(low["padding"] - low["height"]) <= 1
+        and low["view"] - low["height"] >= 48,
+        f"V6 {where} : défilé à la molette, onglets et boutons restent en haut, sur fond opaque",
+        str(low),
+    )
+    group = r.page.get_by_role("group", name="Affichage du contexte")
+    exact = group.get_by_role("button", name="Texte exact", exact=True)
+    exact.click()
+    focused = r.page.evaluate("() => document.activeElement.textContent")
+    kept = r.page.evaluate(_CTX_STICKY_STATE)
+    r.check(
+        focused == "Texte exact"
+        and exact.get_attribute("aria-pressed") == "true"
+        and not kept["covered"],
+        f"V6 {where} : « Texte exact » cliqué en bas du volet garde le focus",
+        f"{focused!r} {kept}",
+    )
+    _ctx_mode(r, "Lecture groupée")
+    pane.evaluate("p => p.scrollTop = 0")
+
+
+_CTX_FOCUS_SEEN = """() => {
+  const pane = document.getElementById('ctx'), e = document.activeElement;
+  if (!pane.contains(e)) return null;
+  const head = pane.querySelector('.ctx-sticky'), h = head.getBoundingClientRect();
+  const r = e.getBoundingClientRect(), box = pane.getBoundingClientRect();
+  return { name: (e.getAttribute('aria-label') || e.textContent).trim().slice(0, 40),
+    band: head.contains(e), top: r.top - box.top, under: h.bottom - box.top,
+    hidden: !head.contains(e) && r.top < h.bottom - 1,
+    ring: getComputedStyle(e).outlineStyle };
+}"""
+
+
+def _ctx_keyboard(r: Run, where: str) -> None:
+    """V6: Tab goes through the band then the text, Maj+Tab comes back from the bottom; what
+    takes the focus is never under the band."""
+    page = r.page
+    pane = page.locator("#ctx")
+    pane.evaluate("p => p.scrollTop = 0")
+    page.locator('.pane[data-pane="ctx"] .pane-focus').focus()
+    steps: dict[str, list[dict[str, Any]]] = {"Tab": [], "Shift+Tab": []}
+    for key, seen in steps.items():
+        for _ in range(80):
+            page.keyboard.press(key)
+            at = page.evaluate(_CTX_FOCUS_SEEN)
+            if at is None:
+                if seen:
+                    break
+                continue
+            seen.append(at)
+    down, up = steps["Tab"], steps["Shift+Tab"]
+    band = ["Agent principal", "Lecture simple", "Lecture groupée", "Texte exact"]
+    names = [s["name"] for s in down if s["band"]]
+    back = [s["name"] for s in up if s["band"]]
+    r.check(
+        [n for n in names if n in band] == band
+        and back == names[::-1]
+        and len(down) > len(names)
+        and not any(s["hidden"] for s in down + up)
+        and all(s["ring"] == "solid" for s in down + up if s["band"]),
+        f"V6 {where} : Tab et Maj+Tab traversent le bandeau, rien de focalisé dessous",
+        f"{names} {back} {[s for s in down + up if s['hidden'] or s['ring'] == 'none'][:4]}",
+    )
+    pane.evaluate("p => p.scrollTop = 0")
+
+
+def _ctx_linked(r: Run) -> None:
+    """V6: a brick hovered dims the text it is not linked to, never the band above it."""
+    pane = r.page.locator("#ctx")
+    _ctx_wheel(r, 20_000)
+    r.card("Outils").locator(".brick-name").hover()
+    time.sleep(0.4)
+    state = r.page.evaluate(_CTX_STICKY_STATE)
+    dimmed = pane.evaluate(
+        "p => [document.body.classList.contains('linking'),"
+        " [...p.querySelectorAll('[data-links]')]"
+        ".filter(e => getComputedStyle(e).opacity < 1).length,"
+        " getComputedStyle(p.querySelector('.ctx-sticky')).opacity]"
+    )
+    r.check(
+        dimmed[0]
+        and dimmed[1] > 0
+        and dimmed[2] == "1"
+        and not state["leaks"]
+        and not state["covered"]
+        and state["opaque"],
+        "V6 vue liée : le texte s'estompe sous le bandeau, qui reste opaque et entier",
+        f"{dimmed} {state}",
+    )
+    r.rest_pointer()
+    time.sleep(0.3)
+    pane.evaluate("p => p.scrollTop = 0")
+
+
+def _ctx_sticky_checks(r: Run) -> None:
+    page = r.page
+    before = page.viewport_size
+    try:
+        page.set_viewport_size({"width": 1440, "height": 900})
+        for theme in ("light", "dark"):
+            page.emulate_media(color_scheme=theme)
+            _ctx_sticky(r, f"1440 {theme}")
+        page.emulate_media(color_scheme="light")
+        _ctx_keyboard(r, "1440")
+        _ctx_linked(r)
+        focus = page.locator('.pane[data-pane="ctx"] .pane-focus')
+        focus.click()
+        _ctx_sticky(r, "1440 volet pleine hauteur")
+        r.shot("v6-contexte-boutons-figes")
+        page.set_viewport_size({"width": 390, "height": 844})
+        time.sleep(0.5)
+        _ctx_sticky(r, "390 volet pleine hauteur")
+        _ctx_keyboard(r, "390 volet pleine hauteur")
+        # The last reading is off the tight row: chosen, it stays in view once redrawn.
+        _ctx_mode(r, "Corps JSON")
+        last = page.evaluate(
+            "() => { const e = document.activeElement, b = e.getBoundingClientRect();"
+            " const p = document.getElementById('ctx').getBoundingClientRect();"
+            " return [e.textContent, b.left >= p.left, b.right <= p.right + 1]; }"
+        )
+        r.check(
+            last == ["Corps JSON", True, True],
+            "V6 390 : « Corps JSON », au bout de la rangée, reste à l'écran une fois choisi",
+            str(last),
+        )
+        _ctx_mode(r, "Lecture groupée")
+        page.set_viewport_size({"width": 1440, "height": 900})
+        time.sleep(0.5)
+        focus.click()
+        _toggle_projection(page)
+        time.sleep(0.3)
+        _ctx_sticky(r, "1440 projection")
+        _toggle_projection(page)
+        time.sleep(0.3)
+        # Five panes side by side on a phone: too short for a frozen band, which then scrolls.
+        page.set_viewport_size({"width": 390, "height": 844})
+        time.sleep(0.5)
+        narrow = page.evaluate(
+            "() => { const p = document.getElementById('ctx'), h = p.querySelector('.ctx-sticky');"
+            " return {view: p.clientHeight, height: h.offsetHeight,"
+            " position: getComputedStyle(h).position}; }"
+        )
+        r.check(
+            narrow["position"]
+            == ("static" if narrow["view"] - narrow["height"] < 48 else "sticky"),
+            "V6 390, cinq volets : le bandeau ne reste figé que s'il laisse de quoi lire",
+            str(narrow),
+        )
+    finally:
+        page.emulate_media(color_scheme="light")
+        page.set_viewport_size(before)
+
+
 def s_subagent(r: Run) -> None:
     """Story 19: delegation by the model; the switch of Contexte LLM, the
     delegation line and its child lines in Orchestration, the second robot of the schema."""
@@ -7523,6 +7741,7 @@ def s_subagent(r: Run) -> None:
         "« Voir le contexte du sous-agent » sélectionne son onglet",
     )
     r.shot("19-sous-agent-delegation")
+    _ctx_sticky_checks(r)
 
     # The next turn delegates again (by the model): the tabs are redrawn, main selected.
     ended = r.send(_prompts("subagent")[0])
@@ -11959,6 +12178,12 @@ def _compression_compare(r: Run, *, headroom: bool) -> None:
         "Comparer : trois colonnes, le texte comparé est dit",
         panel.inner_text()[:300],
     )
+    titles = panel.locator(".compare-col h5").all_text_contents()
+    r.check(
+        titles == ["Règles (Headroom)", "Surprise", "Résumé"],
+        "V6 Comparer : les titres des colonnes prennent la majuscule",
+        str(titles),
+    )
     rules = columns["rules"]
     rules_state = rules.get_attribute("data-state")
     if not headroom:
@@ -12001,7 +12226,8 @@ def _compression_compare(r: Run, *, headroom: bool) -> None:
         grey.inner_text()[:200],
     )
     summary = columns["abstractive"]
-    if summary.get_attribute("data-state") == "confirm":
+    cloud_summary = summary.get_attribute("data-state") == "confirm"
+    if cloud_summary:
         r.check(
             "Part vers" in summary.inner_text()
             and "Rien n'est envoyé avant votre accord" in summary.inner_text()
@@ -12041,6 +12267,70 @@ def _compression_compare(r: Run, *, headroom: bool) -> None:
     panel.get_by_role("button", name="Fermer la comparaison").click()
     expect(panel).to_have_count(0, timeout=5000)
     close_brick(r.page)
+    if cloud_summary:
+        _compression_compare_failure(r)
+
+
+# V6: language, the columns' titles, and the failed summary's reason around its token figure.
+_COMPARE_FAILED = (
+    (
+        "fr",
+        ["Règles (Headroom)", "Surprise", "Résumé"],
+        "Cette variante a échoué. Le résumé a atteint la limite de ",
+        " tokens sans finir : un texte coupé n'est pas gardé. Le texte reste tel quel.",
+    ),
+    (
+        "en",
+        ["Rules (Headroom)", "Surprise", "Summary"],
+        "This variant failed. The summary reached the ",
+        "-token limit before it ended: a cut text is not kept. The text stays as it was.",
+    ),
+    (
+        "de",
+        ["Regeln (Headroom)", "Überraschung", "Zusammenfassung"],
+        "Diese Variante ist fehlgeschlagen. ",
+        " Der Text bleibt unverändert.",
+    ),
+)
+
+
+def _compression_compare_failure(r: Run) -> None:
+    """V6: « Comparer les variantes » by the screen in the three languages, its summary cut by
+    the (fake) provider: capitalised titles, the failure in sentences, no class name."""
+    _fake_post(r, "/_e2e/summary_cut", {"cut": True})
+    try:
+        _clear_conversation(r)
+        for lang, titles, opening, closing in _COMPARE_FAILED:
+            if _html_lang(r) != lang:
+                _pick_language(r, lang)
+            brick = r.bricks()["compression"]
+            card = r.detail(brick["label_text"])
+            button = card.locator('button[data-action="compression-compare"]')
+            expect(button).to_be_enabled(timeout=10_000)
+            button.click()
+            panel = card.locator(".compare-panel")
+            expect(panel).to_be_visible(timeout=30_000)
+            shown = panel.locator(".compare-col h5").all_text_contents()
+            summary = panel.locator('.compare-col[data-variant="abstractive"]')
+            summary.locator('button[data-action="compression-compare-confirm"]').click()
+            expect(summary).to_have_attribute("data-state", "error", timeout=30_000)
+            reason = summary.locator(".brick-reason").inner_text()
+            r.check(
+                shown == titles
+                and reason.startswith(opening)
+                and reason.endswith(closing)
+                and "Error" not in reason
+                and ".." not in reason
+                and not re.search(r"[.!?] [a-zà-ÿ]", reason),
+                f"V6 Comparer, {lang} : titres en majuscule, échec du résumé dit en phrases",
+                f"{shown} · {reason}",
+            )
+            r.shot(f"v6-comparer-echec-{lang}")
+            close_brick(r.page)
+    finally:
+        _fake_post(r, "/_e2e/summary_cut", {"cut": False})
+        if _html_lang(r) != "fr":
+            _pick_language(r, "fr")
 
 
 def s_busy_and_stop(r: Run) -> None:
@@ -19680,6 +19970,224 @@ def _lab_sofar(r: Run) -> None:
     page.fill("#llm-prompt", _FRANCE)
 
 
+# V11: the drawn token's frame as laid out in « Le texte jusqu'ici »: the lines its text takes,
+# where it sits in the box's content, what it runs past.
+_SOFAR_FRAME = """frame => {
+  const box = document.querySelector('#llm-step-text'), style = getComputedStyle(box);
+  const left = box.getBoundingClientRect().left + box.clientLeft + parseFloat(style.paddingLeft);
+  const right = box.getBoundingClientRect().left + box.clientLeft + box.clientWidth
+    - parseFloat(style.paddingRight);
+  const range = document.createRange();
+  range.selectNodeContents(frame);
+  const tops = [...range.getClientRects()].filter(x => x.width > 0.5).map(x => Math.round(x.top));
+  const rect = frame.getBoundingClientRect();
+  return {
+    text: frame.textContent.replaceAll('\\u200b', ''),
+    rects: frame.getClientRects().length,
+    lines: new Set(tops).size,
+    below: rect.top - box.querySelector('.llm-sofar-start').getClientRects()[0].top,
+    indent: rect.left - left,
+    past: rect.right - right,
+    height: rect.height / parseFloat(style.lineHeight),
+    sideways: box.scrollWidth - box.clientWidth,
+  };
+}"""
+
+# V11: how many characters of the code font one line of the box holds.
+_SOFAR_COLUMNS = """box => {
+  const style = getComputedStyle(box), probe = document.createElement('span');
+  probe.textContent = 'x'.repeat(10);
+  box.append(probe);
+  const cell = probe.getBoundingClientRect().width / 10;
+  probe.remove();
+  const inner = box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  return Math.floor(inner / cell);
+}"""
+
+
+def _lab_sofar_draw(r: Run, token: str, spare: int) -> tuple[dict[str, Any], int]:
+    """V11: a text leaving `spare` characters at the end of its line, then « Tirer », the fake
+    witness drawing `token`: the frame's measures and the line's length."""
+    page = r.page
+    page.fill("#llm-prompt", "x")
+    columns = page.locator("#llm-step-text").evaluate(_SOFAR_COLUMNS)
+    _lab_tokenize(r, "x" * (columns - spare))  # « Tirer » extends the text last cut
+    (r.stack.data_dir / "e2e-witness-token").write_bytes(token.encode("utf-8"))
+    step = page.locator("#llm-step-button")
+    expect(step).to_be_enabled(timeout=15_000)
+    seq = r.ev.mark()
+    step.click()
+    r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"].endswith(".step"), 30)
+    frame = page.locator("#llm-step-text .llm-sofar-token.is-last")
+    expect(frame).to_have_count(1, timeout=10_000)
+    expect(step).to_be_enabled(timeout=10_000)
+    return frame.evaluate(_SOFAR_FRAME), columns
+
+
+def _lab_sofar_frame(r: Run) -> None:
+    """V11 (retour du 2027-01-01): the drawn token's frame goes to the line whole, its blank
+    included; a token longer than a line, a line break and a space alone; 390 px, projection."""
+    page = r.page
+    order = r.stack.data_dir / "e2e-witness-token"
+
+    def whole(where: str) -> None:
+        got, _ = _lab_sofar_draw(r, " Paris", 3)
+        r.check(
+            got["text"] == "␣Paris"
+            and got["rects"] == 1
+            and got["lines"] == 1
+            and got["below"] > 10
+            and abs(got["indent"]) < 2
+            and got["past"] <= 0.5,
+            f"Sortie ({where}) : en bout de ligne, le cadre passe entier à la ligne, espace"
+            " comprise",
+            str(got),
+        )
+        r.shot_element(f"v11-cadre-{where}", "#llm-step-sofar")
+
+    def long(where: str) -> None:
+        page.fill("#llm-prompt", "x")
+        columns = page.locator("#llm-step-text").evaluate(_SOFAR_COLUMNS)
+        got, _ = _lab_sofar_draw(r, "a" * (2 * columns + 5), 8)
+        r.check(
+            got["rects"] == 1
+            and got["lines"] >= 3
+            and got["below"] > 10
+            and abs(got["indent"]) < 2
+            and got["past"] <= 0.5
+            and got["sideways"] <= 0,
+            f"Sortie ({where}) : un token plus long que la ligne se replie dans un seul cadre,"
+            " sans déborder",
+            str(got),
+        )
+        r.shot_element(f"v11-token-long-{where}", "#llm-step-sofar")
+
+    try:
+        whole("1600")
+        long("1600")
+        got, _ = _lab_sofar_draw(r, "\n", 8)
+        r.check(
+            got["text"].rstrip() == "↵"
+            and got["rects"] == 1
+            and got["lines"] == 1
+            and got["height"] < 1.4
+            and abs(got["below"]) < 10,
+            "Sortie : un token « retour à la ligne » garde un cadre d'une ligne, « ↵ »",
+            str(got),
+        )
+        got, _ = _lab_sofar_draw(r, " ", 0)
+        r.check(
+            got["text"] == "␣"
+            and got["rects"] == 1
+            and got["lines"] == 1
+            and got["below"] > 10
+            and abs(got["indent"]) < 2,
+            "Sortie : une espace seule en bout de ligne passe à la ligne dans son cadre",
+            str(got),
+        )
+        _toggle_projection(page)
+        whole("projection")
+        long("projection")
+        page.set_viewport_size({"width": 390, "height": 844})
+        whole("390-projection")
+        _toggle_projection(page)
+        whole("390")
+        long("390")
+    finally:
+        order.unlink(missing_ok=True)
+        if page.evaluate("document.documentElement.classList.contains('projection')"):
+            _toggle_projection(page)
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        page.fill("#llm-prompt", _FRANCE)
+
+
+# V11: settings A and B measured against each other, and the sentence about A.
+_LANES_PLACES = """() => {
+  const lane = id => document.querySelector(`#compare-${id}`);
+  const parts = ['.sampling-controls', '.compare-lane-sampling', '.compare-lane-text',
+    '.lane-token', '.compare-lane-status'];
+  const a = lane('a').getBoundingClientRect(), b = lane('b').getBoundingClientRect();
+  const note = document.querySelector('#sec-generation [data-text="compare.shared_text"]');
+  const said = note.getBoundingClientRect();
+  return {
+    deltas: parts.map(s => Math.abs(lane('a').querySelector(s).getBoundingClientRect().top
+      - lane('b').querySelector(s).getBoundingClientRect().top)),
+    side: Math.abs(a.top - b.top) < 0.5 && a.right <= b.left,
+    stacked: b.top >= a.bottom,
+    above: said.height > 0 && said.bottom <= Math.min(a.top, b.top),
+    inside: !!note.closest('.compare-lane'),
+    said: note.textContent,
+  };
+}"""
+
+
+# V11 (review): the two « T … » lines and the two texts, B without settings of its own.
+_LANES_STOPPED = """() => {
+  const box = (id, part) => document.querySelector(`#compare-${id} ${part}`)
+    .getBoundingClientRect();
+  const line = '.compare-lane-sampling', text = '.compare-lane-text';
+  return {
+    settings: document.querySelector(`#compare-b ${line}`).textContent,
+    line: Math.abs(box('a', line).top - box('b', line).top),
+    text: Math.abs(box('a', text).top - box('b', text).top),
+    reserved: box('b', line).height,
+  };
+}"""
+
+
+def _lab_lanes_aligned(r: Run) -> None:
+    """V11: the sentence about settings A above the two columns; their « T … » lines and texts
+    at the same height, in three languages, at 1280, 1440 and 1920 px; stacked at 390 px.
+    Always ends in French."""
+    page = r.page
+    try:
+        for lang in ("fr", "en", "de"):
+            if lang != "fr":
+                r.goto_app()  # `_switch_language` waits on the workshop's page, not on /llm
+                _switch_language(r, lang)
+            _goto_lab(r)
+            page.fill("#llm-prompt", _FRANCE)
+            button = page.locator("#compare-button")
+            expect(button).to_be_enabled(timeout=15_000)
+            seq = r.ev.mark()
+            button.click()
+            r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"].endswith(".b"), 30)
+            expect(button).to_be_enabled(timeout=10_000)
+            expect(page.locator("#compare-b .lane-token").first).to_be_visible(timeout=10_000)
+            sentence = _content(lang, "llm_lab.yaml")["compare"]["shared_text"]
+            for width in (1280, 1440, 1920):
+                page.set_viewport_size({"width": width, "height": 900})
+                for view in ("full", "essential"):
+                    page.click(f"#sampling-view-{view}")
+                    got = page.evaluate(_LANES_PLACES)
+                    r.check(
+                        got["side"]
+                        and max(got["deltas"]) < 0.5
+                        and got["above"]
+                        and not got["inside"]
+                        and got["said"] == sentence,
+                        f"étape 4 ({lang}, {width} px, {view}) : la phrase sur A au-dessus des"
+                        " deux colonnes, réglages, « T … » et textes alignés",
+                        str(got),
+                    )
+                if lang == "fr" and width == 1440:
+                    r.shot_element("v11-reglages-a-b", "#compare-lanes")
+            page.set_viewport_size({"width": 390, "height": 844})
+            got = page.evaluate(_LANES_PLACES)
+            r.check(
+                got["stacked"] and got["above"] and got["said"] == sentence,
+                f"étape 4 ({lang}, 390 px) : la phrase, puis A, puis B en dessous",
+                str(got),
+            )
+            page.set_viewport_size({"width": 1600, "height": 1000})
+    finally:
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        if r.state().get("language") != "fr":
+            r.goto_app()
+            _switch_language(r, "fr")
+        _goto_lab(r)
+
+
 def _lab_twice_and_reset(r: Run) -> None:
     """U9: « Deux fois à température 0 » puts both sliders at 0 on screen, B with A's other
     settings, and sends what is shown; « Réinitialiser les réglages » gives the start back."""
@@ -20026,9 +20534,29 @@ def _lab_generation(r: Run) -> None:
         seq = r.ev.mark()
         button.click()
         r.ev.wait("llm_token", seq, timeout=30)
+        expect(page.locator("#compare-a .lane-token").first).to_be_visible(timeout=5_000)
+        places = [page.evaluate(_LANES_STOPPED)]  # B waits for A
         page.locator("#stop-button").click()
         r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"].endswith(".b"), 30)
         expect(button).to_be_enabled(timeout=10_000)
+        for width in (1280, 1600):
+            page.set_viewport_size({"width": width, "height": 1000})
+            places.append(page.evaluate(_LANES_STOPPED))
+        r.check(
+            all(p["settings"] == "" and max(p["line"], p["text"]) < 0.5 for p in places),
+            "« Arrêter » pendant A : les textes de A et B restent à la même hauteur, avant et"
+            " après l'arrêt",
+            str(places),
+        )
+        r.shot_element("v11-arret-pendant-a", "#compare-lanes")
+        page.set_viewport_size({"width": 390, "height": 844})
+        stacked = page.evaluate(_LANES_STOPPED)
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        r.check(
+            stacked["reserved"] == 0,
+            "« Arrêter » pendant A, à 390 px : aucune ligne vide réservée dans B, sous A",
+            str(stacked),
+        )
         r.check(
             len(_lanes_started(r, seq)) == 1
             and _lane_tokens(page, "a") >= 1
@@ -20123,6 +20651,8 @@ def _lab_generation(r: Run) -> None:
             " réelles de retour",
             f"{page.inner_text('#input-tag')} · {_lane_tokens(page, 'a')}",
         )
+        _lab_sofar_frame(r)
+        _lab_lanes_aligned(r)
         r.check(
             len(r.fake_calls()) == calls,
             "étape 4 : aucune requête au fournisseur du modèle actif",
@@ -21964,6 +22494,7 @@ def s_llm_transfo_film(r: Run) -> None:
         _film_plays(r)
         _film_stops(r)
         _film_slowed(r)  # U8
+        _v10_looks(r)
         _film_reduced_motion(r)
         _film_other_measures(r)
         _film_my_text(r)
@@ -22058,9 +22589,9 @@ def _film_plays(r: Run) -> None:
         str(end),
     )
     delays = page.evaluate("window.__film.delays")
-    slow = [i for i, delay in enumerate(delays) if delay == 5000]
+    slow = [i for i, delay in enumerate(delays) if delay == 9000]
     r.check(
-        delays[0] == 1200 and slow == [49, 50, 53, 54] and set(delays) == {1200, 480, 5000},
+        delays[0] == 1200 and slow == [49, 50, 53, 54] and set(delays) == {1200, 480, 9000},
         "le film ralentit sur les deux gestes des couches 25 et 27, seulement",
         str(delays),
     )
@@ -22347,6 +22878,158 @@ def _film_slowed(r: Run) -> None:
     )
 
 
+# V10: the background of `selector` is the colour of the token, whatever the theme.
+_V10_FILLED_JS = """([selector, token]) => {
+  const probe = document.body.appendChild(document.createElement('i'));
+  probe.style.background = `var(--color-${token})`;
+  const wanted = getComputedStyle(probe).backgroundColor;
+  probe.remove();
+  return getComputedStyle(document.querySelector(selector)).backgroundColor === wanted;
+}"""
+
+
+# V10: on how many lines the speeds are, and by how much they leave the window.
+_V10_SPEEDS_JS = """() => {
+  const boxes = [...document.querySelectorAll('#transfo-film-speeds button')]
+    .map(b => b.getBoundingClientRect());
+  return [new Set(boxes.map(b => Math.round(b.top))).size,
+    Math.round(Math.max(...boxes.map(b => b.right)) - innerWidth)];
+}"""
+
+
+def _v10_screens(r: Run) -> Iterator[str]:
+    """V10: light, dark, projection, then 390 px wide; the name of each, and 1600 px at the end."""
+    page = r.page
+    for name, theme, projection, width in (
+        ("light-1600", "light", False, 1600),
+        ("dark-1600", "dark", False, 1600),
+        ("light-projection", "light", True, 1600),
+        ("light-390", "light", False, 390),
+    ):
+        _pick_theme(page, theme)
+        if projection:
+            _toggle_projection(page)
+        page.set_viewport_size({"width": width, "height": 900})
+        yield name
+        page.set_viewport_size({"width": 1600, "height": 900})
+        if projection:
+            _toggle_projection(page)
+    _pick_theme(page, "system")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+
+
+def _v10_mine(r: Run, state: str) -> None:
+    """V10: « Mon texte », « choisi » (light green, blue ring), « libre » (light green) or « grisé »
+    (the look of any option that cannot act: page colour, dashed border, soft ink)."""
+    page = r.page
+    problems = []
+    for screen in _v10_screens(r):
+        token = "surface" if state == "grisé" else "ok-soft"
+        filled = page.evaluate(_V10_FILLED_JS, ["#transfo-mine", token])
+        ring, border = page.locator("#transfo-mine").evaluate(
+            "e => { const s = getComputedStyle(e); return [s.boxShadow, s.borderTopStyle]; }"
+        )
+        poor = _contrast_sweep(r, ["#transfo-mine"])
+        if (
+            not filled
+            or (ring != "none") != (state == "choisi")
+            or (border == "dashed") != (state == "grisé")
+            or poor
+        ):
+            problems.append(f"{screen} fond={filled} contour={ring} bord={border} {poor}")
+        r.shot_element(f"v10-mon-texte-{state.replace('é', 'e')}-{screen}", "#stage-transfo")
+    what = {
+        "choisi": "choisi : fond vert clair et contour bleu",
+        "libre": "non choisi : fond vert clair, sans contour",
+        "grisé": "grisé : ni vert ni contour, bord tireté",
+    }[state]
+    r.check(
+        not problems,
+        f"« Mon texte » {what}, contraste AA en clair, sombre, projection et à 390 px",
+        str(problems),
+    )
+
+
+def _v10_looks(r: Run) -> None:
+    """V10: one, two and three arrows on the speeds, 9 s on a key gesture at « Normal », the
+    message and the text it points to on the same light yellow."""
+    page = r.page
+    page.set_viewport_size({"width": 1600, "height": 900})
+    _film_open(r)
+    speeds = page.locator("#transfo-film-speeds button")
+    arrows = [
+        [b.locator("svg.ico[aria-hidden=true] use[href$='#i-play']").count(), b.inner_text()]
+        for b in speeds.all()
+    ]
+    named = [
+        page.get_by_role("button", name=name, exact=True).count()
+        for name in ("Lent", "Normal", "Rapide")
+    ]
+    r.check(
+        arrows == [[1, "Lent"], [2, "Normal"], [3, "Rapide"]] and named == [1, 1, 1],
+        "Lent, Normal, Rapide : une, deux et trois flèches, muettes pour le lecteur d'écran",
+        f"{arrows} {named}",
+    )
+
+    def play_key() -> None:
+        page.locator("#transfo-film-position").fill("49")
+        page.click("#transfo-film-play")
+
+    delays = []
+    for name in ("Lent", "Normal", "Rapide"):
+        page.get_by_role("button", name=name, exact=True).click()
+        play_key()
+        delays.append(page.evaluate("window.__film.delays.at(-1)"))
+        page.click("#transfo-film-play")
+    r.check(
+        delays == [19800, 9000, 3600],
+        "un geste de couche clé : 19,8 s, 9 s et 3,6 s selon la vitesse",
+        str(delays),
+    )
+
+    page.get_by_role("button", name="Normal", exact=True).click()
+    problems = []
+    for screen in _v10_screens(r):
+        play_key()
+        yellow = [
+            page.evaluate(_V10_FILLED_JS, [selector, "accent-soft"])
+            for selector in ("#transfo-slow", "#transfo-now")
+        ]
+        poor = _contrast_sweep(r, ["#transfo-slow", "#transfo-now", "#transfo-film-speeds"])
+        rows, over = page.evaluate(_V10_SPEEDS_JS)
+        shown = page.locator("#transfo-slow").is_visible()
+        if yellow != [True, True] or poor or rows != 1 or over > 0 or not shown:
+            problems.append(f"{screen} {yellow} lignes={rows} {over} {shown} {poor}")
+        r.shot_element(f"v10-ralenti-{screen}", "#stage-transfo")
+        page.click("#transfo-film-play")
+    r.check(
+        not problems,
+        "« Ralenti » et le texte désigné : même fond jaune clair ; les trois vitesses côte à côte ;"
+        " contraste AA en clair, sombre, projection et à 390 px",
+        str(problems),
+    )
+
+    wrapped = []
+    for lang in ("en", "de", "fr"):
+        page.set_viewport_size({"width": 1366, "height": 768})
+        r.goto_app()
+        _switch_language(r, lang)
+        _film_open(r)
+        page.set_viewport_size({"width": 390, "height": 844})
+        for projection in ("true", "false"):
+            page.evaluate(f"document.documentElement.classList.toggle('projection', {projection})")
+            rows, over = page.evaluate(_V10_SPEEDS_JS)
+            # The larger type of the projection may wrap (German), never leave the window.
+            if (rows != 1 and projection == "false") or over > 0:
+                wrapped.append(f"{lang} projection={projection} lignes={rows} dépasse={over}")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    r.check(
+        not wrapped,
+        "390 px : les trois vitesses côte à côte en fr, en et de ; en projection, rien ne dépasse",
+        str(wrapped),
+    )
+
+
 def _film_reduced_motion(r: Run) -> None:
     page = r.page
     page.emulate_media(reduced_motion="reduce")
@@ -22478,6 +23161,7 @@ def _film_my_text(r: Run) -> None:
         "témoin absent : « Essayer avec mon texte » grisé avec sa raison, le film mesuré reste",
         plain("#transfo-mine-status"),
     )
+    _v10_mine(r, "grisé")
 
     answer: dict[str, Any] = {"available": False, "reason_text": "Moteur changé (e2e).",
                               "token_limit": 64, "read": False}  # fmt: skip
@@ -22580,6 +23264,7 @@ def _film_my_text(r: Run) -> None:
             f"{bare} {arcs} {last}",
         )
         r.shot_element("s11-film-mon-texte", "#stage-transfo")
+        _v10_mine(r, "choisi")
 
         # « Répétition »: what the readings say, no span and no right answer.
         step(4)
@@ -22620,6 +23305,8 @@ def _film_my_text(r: Run) -> None:
             "un pays ou un autre pas ramène à la phrase mesurée ; la lecture est gardée",
             f"{country} {again} {third}",
         )
+        page.locator("#transfo-countries button", has_text="France").click()
+        _v10_mine(r, "libre")
 
         # The application reset: the reading is gone with the next check.
         answer["read"] = False
@@ -28590,6 +29277,18 @@ def s_bar_footprint(r: Run) -> None:
             said,
         )
         r.shot("u5-depense-tableau")
+        # V3: the scopes are in the method, one click away.
+        page.locator("#bar-spend-method > summary").click()
+        method = _flat(page.locator("#bar-spend-method-body").inner_text())
+        r.check(
+            "Carbone, cloud : cycle de vie estimé par EcoLogits" in method
+            and "Carbone, local : électricité seule" in method
+            and "sans la fabrication des serveurs" in method
+            and "Cloud et local n'ont pas le même périmètre" in method,
+            "U5 : les périmètres du carbone et de l'eau sont dits dans la méthode dépliée",
+            method,
+        )
+        page.locator("#bar-spend-method > summary").click()
         _measures_look(
             r,
             "#bar-spend-footprint",
@@ -29295,6 +29994,7 @@ def s_cache_bilan(r: Run) -> None:
         "déplié et le focus dessus",
         f"pendant le tour={during} redessiné={redrawn} déplié, focus={kept}",
     )
+    r.shot("v3-bilan-vrai-tour")
     page.keyboard.press("Escape")
     r.check(
         page.evaluate("() => document.activeElement.id") == "bar-spend-toggle",
@@ -29397,8 +30097,8 @@ SPEND_STATES: dict[str, dict[str, Any]] = {
     },
     "prix inconnu, total partiel": {
         "spend": SPEND_CLOUD | {"unknown_price_calls": 1, "unpriced_calls": 1},
-        "bars": ["0,049 $", "0,02 $"],
-        "savings": "59 % économisés, soit 0,029 $, grâce au cache de prompt.",
+        "bars": ["0,049 $*", "0,02 $*"],
+        "savings": "59 % économisés, soit 0,029 $*, grâce au cache de prompt.",
         "says": [
             "* Non compté : 1 appel d'un modèle au prix inconnu, hors du total et du plafond de "
             "dépense."

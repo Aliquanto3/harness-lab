@@ -151,6 +151,7 @@ from harness_lab.messages import (
     number,
     render,
     said,
+    sentence,
 )
 from harness_lab.models import catalog as model_catalog
 from harness_lab.models import discovery as discovery_module
@@ -2257,7 +2258,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
     def _error(self, message_text: str, exc: BaseException | str, effect_text: str) -> None:
         """A `harness_error`: its texts (`Message`s, or a keyed exception as the cause) in
         the session's language; a third party's exception text stays as it is."""
-        if isinstance(exc, str):
+        if isinstance(exc, str | Message):
             cause = self._text(exc)
         elif isinstance(exc, KeyedError):
             kind = getattr(exc, "shown_name", type(exc).__name__)
@@ -10368,9 +10369,10 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             after_text = (result.text or "").strip()
             transforms = tuple(str(t) for t in (result.transforms or ()))
         except Exception as exc:  # noqa: BLE001 - AD-16: the original goes on
-            error_text = Message(
-                "session.compression.text_failed", source=source, kind=type(exc).__name__, cause=exc
-            )
+            key, cause = "session.compression.text_failed", sentence(exc)
+            if not render(cause, self._language):
+                key, cause = f"{key}_unknown", ""
+            error_text = Message(key, source=source, cause=cause)
             errors.append(error_text)
             # J14: one `harness_error` a turn (a variant failing text after text says it once),
             # none when the failed call traced its own; each text keeps its reason.
@@ -10380,7 +10382,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             ):
                 self._error(
                     Message("session.compression.failed.message"),
-                    exc,
+                    render(cause, self._language),  # V6: in a sentence, no class name
                     Message("session.compression.failed.effect"),
                 )
             self._compression_error_turn = turn

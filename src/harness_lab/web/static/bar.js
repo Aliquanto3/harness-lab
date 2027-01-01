@@ -428,23 +428,25 @@ function renderSavings(c) {
   // Exact arithmetic: what the session would have cost with no cache nor compression; above
   // the real cost when they saved, below it when the cache's writes cost more.
   const without = real + net;
+  // A call of unknown price is in none of these amounts: the table's « * », explained under it.
+  const sum = (n) => `${money(n)}${c.unknown_price_calls > 0 ? "*" : ""}`;
   const scale = Math.max(without, real) || 1;
   bars.replaceChildren(
-    savingsBar(t("common.bar.spend.without_optimization"), without, scale),
-    savingsBar(t("common.bar.spend.real_cost"), real, scale),
+    savingsBar(t("common.bar.spend.without_optimization"), sum(without), without / scale),
+    savingsBar(t("common.bar.spend.real_cost"), sum(real), real / scale),
   );
   const cache = c.cache_saved_usd ?? 0;
   const compression = c.compression_saved_usd ?? 0;
   if (net < 0) {
-    const said = [t("common.bar.spend.summary_overcost", { amount: money(-cache) })];
-    if (compression > 0) said.push(t("common.bar.spend.overcost_compression", { amount: money(compression) }));
+    const said = [t("common.bar.spend.summary_overcost", { amount: sum(-cache) })];
+    if (compression > 0) said.push(t("common.bar.spend.overcost_compression", { amount: sum(compression) }));
     result.textContent = said.join(" ");
   } else {
     const percent = Math.round((100 * net) / without);
     const strong = document.createElement("strong");
     strong.textContent = t("common.bar.spend.savings_percent", { percent: percent < 1 ? "< 1" : String(percent) });
     const cause = cache < 0 ? "savings_less" : !(compression > 0) ? "savings_cache" : cache > 0 ? "savings_both" : "savings_compression";
-    const amounts = { amount: money(net), cache: money(Math.abs(cache)), compression: money(compression) };
+    const amounts = { amount: sum(net), cache: sum(Math.abs(cache)), compression: sum(compression) };
     result.replaceChildren(strong, t(`common.bar.spend.${cause}`, amounts));
   }
   return new Set([money(real), money(without)]);
@@ -552,7 +554,7 @@ async function installExtra(extra) {
   renderMissing();
 }
 
-function savingsBar(label, amount, scale) {
+function savingsBar(label, text, share) {
   const row = document.createElement("div");
   row.className = "bar-savings-row";
   const name = document.createElement("span");
@@ -560,11 +562,11 @@ function savingsBar(label, amount, scale) {
   const track = document.createElement("span");
   track.className = "bar-savings-track";
   const fill = document.createElement("i");
-  fill.style.width = `${(100 * Math.max(0, amount)) / scale}%`;
+  fill.style.width = `${100 * Math.max(0, share)}%`;
   track.append(fill);
   const value = document.createElement("span");
   value.className = "bar-savings-value";
-  value.textContent = money(amount);
+  value.textContent = text;
   row.append(name, track, value);
   return row;
 }
