@@ -17304,6 +17304,7 @@ _MEASURE_COLORS = {
         "energy": "#9A6B00",
         "carbon": "#1B7043",
         "water": "#1769C2",
+        "tokens": "#A8431F",
     },
     "dark": {
         "duration": "#A3ADBA",
@@ -17311,6 +17312,7 @@ _MEASURE_COLORS = {
         "energy": "#F0D27A",
         "carbon": "#8CC7A0",
         "water": "#8DB0F7",
+        "tokens": "#EE9570",
     },
 }
 _BOLT_FILL = {"light": "#FFD84D", "dark": "#F0D27A"}
@@ -17344,6 +17346,7 @@ _MEASURE_LOOK_JS = """host => {
       kind: [...s.classList].find(c => /^measure-(?!icon)/.test(c))?.slice(8) ?? null,
       color: getComputedStyle(s).color, ground: ground(s),
       text: s.parentElement.textContent.trim(),
+      table: !!s.closest('.footprint-table'),
     }));
   const tables = [...host.querySelectorAll('.footprint-table')].filter(t => t.checkVisibility())
     .map(table => {
@@ -17437,7 +17440,12 @@ def _measures_look(
             where = f"{theme}{', projection' if projection else ''}"
             place = page.locator(host).last
             seen = place.evaluate(_MEASURE_LOOK_JS)
-            icons = [i for i in seen["icons"] if i["kind"] or i["symbol"] in _MEASURE_SYMBOLS]
+            # V15: in a table of figures every pictogram is a measure's: none is left black.
+            icons = [
+                i
+                for i in seen["icons"]
+                if i["table"] or i["kind"] or i["symbol"] in _MEASURE_SYMBOLS
+            ]
             if {i["kind"] for i in icons} != kinds:
                 problems.append(f"{where} : mesures {sorted(str(i['kind']) for i in icons)}")
             for icon in icons:
@@ -17858,7 +17866,7 @@ def _gemini_footprint(r: Run, calls: list[dict]) -> None:
         r,
         "#orch-scroll .turn-step-body .call-figures:visible",
         "tableau d'un appel",
-        {"duration", "cost", "energy", "carbon", "water"},
+        {"duration", "cost", "energy", "carbon", "water", "tokens"},
     )
     body = _step(r, "Appelle le modèle").locator(".turn-step-body")
     bold = body.evaluate(_BOLD_TEXTS_JS)
@@ -18547,7 +18555,7 @@ def _lab_compare(r: Run) -> None:
             r,
             "#twice-footprint",
             "Raisonnement",
-            {"duration", "cost", "energy", "carbon", "water"},
+            {"duration", "cost", "energy", "carbon", "water", "tokens"},
             shot="v2-raisonnement",
         )
         r.check(
@@ -19745,7 +19753,7 @@ def _llm_screen(r: Run) -> None:
         r,
         "#reading-measures",
         "Lecture",
-        {"duration", "cost", "energy", "carbon", "water"},
+        {"duration", "cost", "energy", "carbon", "water", "tokens"},
         shot="v2-lecture",
     )
     _lab_tab(page, "inside")
@@ -19883,7 +19891,7 @@ def _lab_u10_languages(r: Run) -> None:
                 r,
                 "#twice-footprint",
                 f"Raisonnement, {lang}",
-                {"duration", "cost", "energy", "carbon", "water"},
+                {"duration", "cost", "energy", "carbon", "water", "tokens"},
             )
             _lab_words_whole(r, lang, "#twice-footprint")
             _lab_words_whole(r, lang, "#reading-measures")
@@ -20356,6 +20364,99 @@ def _lab_sofar_mark(r: Run) -> None:
             r.goto_app()
             _switch_language(r, "fr")
         _goto_lab(r)
+        page.fill("#llm-prompt", _FRANCE)
+
+
+# V15: every added token's block in « Le texte jusqu'ici », the start's length swept over a whole
+# line so that each token is tried at each place of it: the blocks cut in two (a token wider than
+# the box alone may wrap), the most it was tried at, then what the box shows as it stands.
+_SOFAR_BLOCKS = """columns => {
+  const box = document.querySelector('#llm-step-text'), style = getComputedStyle(box);
+  const inner = box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  const start = box.querySelector('.llm-sofar-start'), own = start.textContent;
+  const probe = document.createElement('span');
+  probe.style.whiteSpace = 'pre';
+  box.append(probe);
+  const chips = [...box.querySelectorAll('.llm-sofar-token')];
+  const wide = chips.map(chip => {
+    probe.style.font = getComputedStyle(chip).font;
+    probe.textContent = chip.textContent.replaceAll('\\u200b', '');
+    return probe.getBoundingClientRect().width > inner - 8;
+  });
+  probe.remove();
+  const cut = () => chips.filter((chip, at) => {
+    if (wide[at]) return false;
+    const range = document.createRange();
+    range.selectNodeContents(chip);
+    const rects = [...range.getClientRects()].filter(x => x.width > 0.5);
+    return new Set(rects.map(x => Math.round(x.top))).size > 1;
+  }).map(chip => chip.textContent.replaceAll('\\u200b', ''));
+  const asShown = cut(), broken = new Set();
+  for (let more = 0; more <= columns; more++) {
+    start.textContent = own + 'x'.repeat(more);
+    cut().forEach(text => broken.add(text));
+  }
+  start.textContent = own;
+  return { asShown, broken: [...broken], blocks: chips.length, wide: wide.filter(Boolean).length,
+           sideways: box.scrollWidth - box.clientWidth };
+}"""
+
+_SOFAR_ADDED = (" Lisbon", ",", " une", " ville", "\n", " lumineuse", "a" * 150, " au", " Tage")
+
+
+def _lab_sofar_added(r: Run) -> None:
+    """V15 (R18): no added token is cut between two lines once another follows it; light, dark
+    and projection at 1600, 1366 and 390 px. The tokens are added by « Ajouter à la suite »."""
+    page = r.page
+    order = r.stack.data_dir / "e2e-witness-token"
+    step = page.locator("#llm-step-button")
+    try:
+        # « ␣ » fits at the end of the line, the word does not: the case of the report.
+        _lab_sofar_draw(r, _SOFAR_ADDED[0], 3)
+        for token in _SOFAR_ADDED[1:]:
+            page.locator("#llm-step-append").click()
+            order.write_bytes(token.encode("utf-8"))
+            expect(step).to_be_enabled(timeout=15_000)
+            seq = r.ev.mark()
+            step.click()
+            r.ev.wait("llm_generation_ended", seq, lambda p: p["request_id"].endswith(".step"), 30)
+            expect(step).to_be_enabled(timeout=10_000)
+        expect(page.locator("#llm-step-text .llm-sofar-token.is-last")).to_have_text(
+            re.compile("Tage"), timeout=10_000
+        )
+        for width in (1600, 1366, 390):
+            for theme, projection in (("light", False), ("dark", False), ("light", True)):
+                page.set_viewport_size({"width": width, "height": 900})
+                page.evaluate(
+                    "([t, p]) => { document.documentElement.setAttribute('data-theme', t);"
+                    " document.documentElement.classList.toggle('projection', p); }",
+                    [theme, projection],
+                )
+                page.wait_for_timeout(400)
+                columns = page.locator("#llm-step-text").evaluate(_SOFAR_COLUMNS)
+                got = page.evaluate(_SOFAR_BLOCKS, columns)
+                where = f"{width} px, {theme}{', projection' if projection else ''}"
+                r.check(
+                    got["blocks"] >= len(_SOFAR_ADDED)
+                    and got["wide"] >= 1
+                    and got["asShown"] == []
+                    and got["broken"] == []
+                    and got["sideways"] <= 0,
+                    f"Sortie ({where}) : aucun token ajouté n'est coupé entre deux lignes",
+                    str(got),
+                )
+                if theme == "light":
+                    r.shot_element(
+                        f"v15-tokens-{width}{'-projection' if projection else ''}",
+                        "#llm-step-sofar",
+                    )
+    finally:
+        order.unlink(missing_ok=True)
+        page.evaluate(
+            "() => { document.documentElement.removeAttribute('data-theme');"
+            " document.documentElement.classList.remove('projection'); }"
+        )
+        page.set_viewport_size({"width": 1600, "height": 1000})
         page.fill("#llm-prompt", _FRANCE)
 
 
@@ -20911,6 +21012,7 @@ def _lab_generation(r: Run) -> None:
         )
         _lab_sofar_frame(r)
         _lab_sofar_mark(r)
+        _lab_sofar_added(r)
         _lab_lanes_aligned(r)
         r.check(
             len(r.fake_calls()) == calls,

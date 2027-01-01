@@ -308,21 +308,22 @@ _THEME_PAIRS = [
 ]
 
 
-_MEASURES = ["duration", "cost", "energy", "carbon", "water"]
+_MEASURES = ["duration", "cost", "energy", "carbon", "water", "tokens"]
 # V2: the grounds a measure's pictogram is drawn on (the page, a card).
 _MEASURE_GROUNDS = ["surface", "surface-raised"]
 
 
-def test_the_five_measures_have_their_colour_and_its_contrast():
+def test_the_six_measures_have_their_colour_and_its_contrast():
     """V2: the values of the spec, one per measure and theme; 4.1:1 on the grounds a measure is
-    drawn on, 3:1 (a mark) on every other soft one."""
+    drawn on, 3:1 (a mark) on every other soft one. V15: the tokens' brick orange, 4.1:1 on
+    every ground, both themes."""
     palettes = _palettes()
     assert {
         theme: [palette[f"measure-{m}"] for m in [*_MEASURES, "energy-fill"]]
         for theme, palette in palettes.items()
     } == {
-        "clair": ["#4F5A68", "#8A3FA0", "#9A6B00", "#1B7043", "#1769C2", "#FFD84D"],
-        "sombre": ["#A3ADBA", "#D3A4E6", "#F0D27A", "#8CC7A0", "#8DB0F7", "#F0D27A"],
+        "clair": ["#4F5A68", "#8A3FA0", "#9A6B00", "#1B7043", "#1769C2", "#A8431F", "#FFD84D"],
+        "sombre": ["#A3ADBA", "#D3A4E6", "#F0D27A", "#8CC7A0", "#8DB0F7", "#EE9570", "#F0D27A"],
     }
     failures = [
         f"{theme} : {m} sur {bg} : {ratio:.3f}"
@@ -330,7 +331,7 @@ def test_the_five_measures_have_their_colour_and_its_contrast():
         for m in _MEASURES
         for bg in _TEXT_BACKGROUNDS
         if (ratio := _contrast(palette[f"measure-{m}"], palette[bg]))
-        < (4.1 if bg in _MEASURE_GROUNDS else 3.0)
+        < (4.1 if bg in _MEASURE_GROUNDS or m == "tokens" else 3.0)
     ]
     assert not failures, failures
     # The bolt's outline stays readable against its own yellow.
@@ -398,6 +399,7 @@ _HARNESSLAB_ONLY = {
     "measure-energy",
     "measure-energy-fill",
     "measure-water",
+    "measure-tokens",
 }
 
 

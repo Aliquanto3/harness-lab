@@ -16,8 +16,8 @@
 //              "energy"    { min, max, partial? }  in Wh; min = max for a single value, a range
 //              "carbon"    { min, max, partial? }  in g CO₂e      stays a range, `partial` when
 //              "water"     { min, max, partial? }  in litres      calls are left out of the sum
-//              any other   a text already formatted, with the row's own `label` and `icon` (a
-//                          symbol of icons.svg): tokens, debit…
+//              any other   a figure in tokens, already formatted, with the row's own `label` and
+//                          `icon` (a symbol of icons.svg), drawn in the tokens' colour (V15)
 //            The rows are drawn in the order given; a row not given is not drawn.
 //   label    the table's name for a screen reader (« Coût et empreinte » by default).
 //   partialMark  the sign that replaces « (partiel) » where the screen explains it beside the
@@ -43,7 +43,8 @@
 //
 // measureIcon(kind) → the pictogram of a measure in its colour (V2): `kind` among duration, cost,
 // energy, carbon and water. The only way to colour one (`--color-measure-*`, pages.css); always
-// next to the measure's written name.
+// next to the measure's written name. The sixth colour, tokens (V15), goes to the rows that
+// bring their own `icon` (read, written, rates, reflection, answer).
 //
 // footprintNotes(measures) → the sentences to write under the table: what the carbon and the
 // water cover, and the mix of the two scopes.
@@ -120,7 +121,7 @@ export function footprintTable({ columns, rows, label, partialMark }) {
     line.dataset.kind = row.kind;
     const name = document.createElement("th");
     name.scope = "row";
-    if (row.icon) name.append(icon(row.icon));
+    if (row.icon) name.append(icon(row.icon, "measure-icon measure-tokens"));
     else if (row.kind in ICONS) name.append(measureIcon(row.kind));
     name.append(row.label ?? t(`common.footprint.${row.kind}`));
     line.append(name);

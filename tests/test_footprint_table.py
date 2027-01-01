@@ -344,7 +344,7 @@ return { zero: one(zero), empty: one({}), free: one({ hosting: "network", unpric
     assert (
         got["icons"]
         == [
-            "ico",  # tokens: not a measure, the text's colour
+            measure + "tokens",  # V15: a row with its own icon
             *(measure + kind for kind in kinds),
             *(measure + kind for kind in kinds[2:]),
         ]
@@ -380,7 +380,7 @@ def test_a_measure_is_coloured_by_measure_icon_only():
     """V2: one rule per measure in pages.css (every page loads it), the bolt's ground read by
     icons.svg, and no screen that draws a measure's symbol by its own name."""
     css = (STATIC_DIR / "pages.css").read_text(encoding="utf-8")
-    for kind in ("duration", "cost", "energy", "carbon", "water"):
+    for kind in ("duration", "cost", "energy", "carbon", "water", "tokens"):
         rule = re.search(rf"\.measure-icon\.measure-{kind} \{{(.*?)\}}", css, re.S).group(1)
         assert re.search(rf"(?<![\w-])color: var\(--color-measure-{kind}\);", rule), rule
         assert ("--measure-fill: var(--color-measure-energy-fill);" in rule) == (kind == "energy")
