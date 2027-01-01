@@ -173,3 +173,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 16:49 · V4 · décision · nouveau module nav-fit.js (mesure de la largeur, remplace une douzaine de seuils) ; « prix inconnu » écrit dans le bouton plutôt que « 0 $ » · -
 - 2027-01-01 16:49 · V4 · reporté · page Modèles en projection à 360 px : « Chercher d'autres modèles sur ce PC » dépasse de 11 à 41 px, sur main aussi ; security_page échoue joué après h5 et mcp_lab, sur main aussi · -
 - 2027-01-01 16:49 · V4 · recette · barre à 1280 et 1440 px ; « Affichage » après un message ; pictogrammes d'Activité et de Glossaire · -
+- 2027-01-01 16:53 · V4 · second avis · 2 medium, 3 low ; revue lancée sans attendre la CI · 4dc44688
