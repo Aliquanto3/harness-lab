@@ -17247,7 +17247,7 @@ def _gemini_footprint(r: Run, calls: list[dict]) -> None:
         and re.search(r"Carbone\s[^\n]*\d g CO₂e", text)
         and re.search(r"Eau\s[^\n]*\d m?L", text)
         and "architecture non publiée" in title,
-        "GreenOps : lu, écrit, durée, coût, électricité, carbone et eau dans le tableau de l'appel, "
+        "GreenOps : lu, écrit, durée, coût, électricité, carbone et eau dans le tableau, "
         "avertissements d'EcoLogits en français dans l'infobulle",
         f"{text} · {title[:160]}",
     )
@@ -17318,7 +17318,7 @@ def _local_footprint(r: Run, calls: list[dict]) -> None:
             and text.endswith(" g CO₂e")
             and "poste entier" in title
             and "estimation (TDP × charge, sans droits administrateur)" in title,
-            "GreenOps : électricité et carbone dans le tableau de l'appel local, « poste entier » et "
+            "GreenOps : électricité et carbone dans le tableau local, « poste entier » et "
             "« estimation (TDP × charge…) » dans l'infobulle",
             f"{text} · {title[:160]}",
         )
