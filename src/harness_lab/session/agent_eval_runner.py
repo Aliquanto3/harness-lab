@@ -26,6 +26,7 @@ from harness_lab.agent_eval import runs, store
 from harness_lab.agent_eval.cases import AgentCase, ProvenanceSource, load_provided_cases
 from harness_lab.agent_eval.checks import rules_of
 from harness_lab.agent_eval.side_by_side import SideBySide, side_by_side
+from harness_lab.agent_eval.transcript import Transcript, transcript
 from harness_lab.messages import Message, msg, number, render
 from harness_lab.session.app_session import SendRefused
 from harness_lab.trace.envelope import Envelope
@@ -100,6 +101,7 @@ class EvalState(BaseModel):
     current: Progress | None
     window: int  # U7: the window configured, for a case that asks for another
     busy_text: str | None  # U7: why nothing can be launched now (a turn, a load); `None`: idle
+    needs_model: bool  # V13: no model, and none on its way: the trainer has to choose one
     runs: list[runs.RunSummary]  # the oldest first
 
 
@@ -559,8 +561,17 @@ class AgentEvalRunner:
             current=current,
             window=session._window_state()["configured"],  # noqa: SLF001
             busy_text=self._busy_text(),
+            needs_model=self._needs_model(),
             runs=summaries,
         )
+
+    def _needs_model(self) -> bool:
+        session = self._session
+        if session.active_model() is not None:
+            return False
+        with session._lock:  # noqa: SLF001
+            state, reason = session.state, getattr(session.reason_text, "key", "")
+        return state == "idle" or reason == "session.state.no_model_ready"
 
     def _busy_text(self) -> str | None:
         session = self._session
@@ -592,6 +603,15 @@ class AgentEvalRunner:
 
     def side_by_side(self, run_id: str, case_id: str) -> SideBySide:
         """U7: the case's tries of a run, step by step; `KeyError` for an unknown run or case."""
+        return side_by_side(run_id, *self._tries_of(run_id, case_id), self._session.language)
+
+    def transcript(self, run_id: str, case_id: str) -> Transcript:
+        """V13: the whole texts of the case's tries, from memory; `KeyError` as above."""
+        return transcript(run_id, *self._tries_of(run_id, case_id), self._session.language)
+
+    def _tries_of(
+        self, run_id: str, case_id: str
+    ) -> tuple[runs.CaseResult, dict[int, list[Envelope]]]:
         with self._lock:
             result = next((c for c in self._runs[run_id].cases if c.case_id == case_id), None)
             if result is None:
@@ -601,7 +621,7 @@ class AgentEvalRunner:
                 t.trial: list(self._envelopes.get((run_id, case_id, t.trial), []))
                 for t in result.trials
             }
-        return side_by_side(run_id, result, envelopes, self._session.language)
+        return result, envelopes
 
     def compare(self, a: str, b: str) -> runs.Comparison:
         """`KeyError` for an unknown run, `ValueError` for the same run twice."""

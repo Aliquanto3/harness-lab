@@ -1,7 +1,7 @@
 // U7: two runs of the page Évaluation, case by case: fixed, regressed, unchanged, not run. The
 // classes are the server's (`GET /compare`).
 import { icon } from "./icons.js";
-import { el, link, promptText, statusMark, te, timeText } from "./evaluation-ui.js";
+import { button, el, link, promptText, statusMark, te, timeText } from "./evaluation-ui.js";
 
 const EFFECTS = { fixed: "check", regressed: "warn" };
 
@@ -16,15 +16,16 @@ export function defaultPair(runs, casesOf) {
 }
 
 /** `runs`: the finished ones; `pick`: {before, after}; `comparison`: the server's body, null while
- * read, "same" for one run twice. */
-export function comparisonBlock({ runs, pick, comparison, onPick }) {
+ * read, "same" for one run twice; `opened`: V13, the case whose answers are read, `answers` its
+ * block; `onOpen(id)`: a case clicked. */
+export function comparisonBlock({ runs, pick, comparison, onPick, opened, answers, onOpen }) {
   const title = el("h2", "", te("compare.title"));
   title.id = "ev-compare-title";
   if (runs.length < 2) return [title, el("p", "", te("compare.need_two")), ...changeLinks(), el("p", "ev-soft", te("compare.bricks_note"))];
   const byId = new Map(runs.map((run) => [run.run_id, run]));
   const nodes = [title, pickers(runs, pick, onPick)];
   if (comparison === "same") nodes.push(el("p", "", te("compare.same_run")));
-  else if (comparison) nodes.push(...result(comparison, byId.get(comparison.a), byId.get(comparison.b)));
+  else if (comparison) nodes.push(...result(comparison, byId.get(comparison.a), byId.get(comparison.b), { opened, answers, onOpen }));
   nodes.push(...changeLinks(), el("p", "ev-soft", te("compare.bricks_note")));
   return nodes;
 }
@@ -78,7 +79,29 @@ function whatChanged(comparison) {
   return te(comparison.differs.length > 1 ? "compare.diff_both" : `compare.diff_${comparison.differs[0]}`);
 }
 
-function result(comparison, before, after) {
+function pairBox(answers) {
+  const box = el("div", "ev-pair");
+  box.id = "ev-pair";
+  box.append(answers);
+  return box;
+}
+
+/** V13: which try of a side is read, when its run has several. */
+export function tryPicker(side, trials, chosen, onTry) {
+  const select = el("select");
+  select.dataset.focusKey = `try:${side}`;
+  select.setAttribute("aria-label", te("answers.pick", { side: te(`compare.${side}`) }));
+  for (const { trial, status } of trials) {
+    const option = el("option", "", te("answers.option", { trial: String(trial), status: te(`status.${status}`) }));
+    option.value = String(trial);
+    select.append(option);
+  }
+  select.value = String(chosen);
+  select.addEventListener("change", () => onTry(Number(select.value)));
+  return select;
+}
+
+function result(comparison, before, after, { opened, answers, onOpen }) {
   const table = el("table", "ev-table");
   table.dataset.role = "comparison";
   const head = table.createTHead().insertRow();
@@ -99,8 +122,13 @@ function result(comparison, before, after) {
     const row = body.insertRow();
     row.dataset.caseId = line.case_id;
     row.dataset.change = line.change;
-    const name = el("th", "", line.title_text);
+    const name = el("th");
     name.scope = "row";
+    const open = button("ev-link", line.title_text, `open:${line.case_id}`, () => onOpen(line.case_id));
+    const shown = opened === line.case_id;
+    open.setAttribute("aria-expanded", String(shown));
+    if (shown) open.setAttribute("aria-controls", "ev-pair");
+    name.append(open);
     row.append(name);
     for (const [status, tries] of [[line.a, line.a_tries], [line.b, line.b_tries]]) {
       const cell = row.insertCell();
@@ -125,7 +153,9 @@ function result(comparison, before, after) {
     el("p", "ev-big", headline(comparison.rows)),
     ...(uneven ? [el("p", "ev-note", te("compare.uneven_note", { count: uneven }))] : []),
     el("p", "", whatChanged(comparison)),
+    el("p", "ev-soft", te("compare.open_hint")),
     scroller,
+    ...(comparison.rows.some((line) => line.case_id === opened) ? [pairBox(answers)] : []),
     el("p", "ev-soft", te("compare.caution")),
   ];
 }

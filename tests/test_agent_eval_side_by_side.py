@@ -3,6 +3,8 @@ where a broken rule shows, and the cost and footprint summed without inventing a
 
 from __future__ import annotations
 
+import json
+
 import pytest
 from test_agent_eval_checks import J, case
 from test_agent_eval_runs import env
@@ -11,6 +13,7 @@ from harness_lab.agent_eval import runs
 from harness_lab.agent_eval.checks import rules_of
 from harness_lab.agent_eval.runs import CaseResult
 from harness_lab.agent_eval.side_by_side import measure, side_by_side, steps_of
+from harness_lab.agent_eval.steps import broken_rules, mark_faults, read_steps
 
 NEVER = {
     "kind": "argument_never",
@@ -128,6 +131,126 @@ def test_a_broken_rule_shows_on_the_step_that_breaks_it_with_its_reason():
     assert [t.status for t in view.trials] == ["failed", "passed"]
 
 
+def one_call(*asked: tuple[str, dict], cloud: bool, skipped: int = 0) -> Try:
+    """Tools asked for in one call, run in order; a cloud model's arguments are a text. The first
+    `skipped` ones are refused before they run (one by the harness, the others by a hook)."""
+    j = Try()
+    j.start()
+    written = [{"name": n, "arguments": json.dumps(a) if cloud else a} for n, a in asked]
+    j.said("", tool_calls=written)
+    for at, (name, arguments) in enumerate(asked):
+        if at == 0 and skipped:
+            broken = {"raw": "r", "fragment": "f", "reaction": "retry", "detail_text": "refusé"}
+            env(j, "tool_call_malformed", broken)
+        elif at < skipped:
+            j.hook("h1", "block")
+        else:
+            j.ran(name, "ok", **arguments)
+    j.said("Fin.")
+    j.end(text="Fin.")
+    return j
+
+
+BAD, GOOD = ("read_file", {"path": "rapport.docx"}), ("read_file", {"path": "."})
+OTHER = ("get_datetime", {})
+
+
+@pytest.mark.parametrize("cloud", [False, True], ids=["local", "cloud"])
+@pytest.mark.parametrize(
+    ("asked", "skipped", "at"),
+    [
+        ((BAD, OTHER), 0, 0),
+        ((OTHER, BAD), 0, 1),
+        ((BAD, GOOD), 0, 0),
+        ((GOOD, BAD), 0, 1),
+        ((GOOD, BAD, GOOD), 0, 1),
+        ((BAD, BAD), 1, 1),  # the first one never ran: the second broke the rule
+        ((BAD, BAD, BAD, GOOD), 2, 2),
+    ],
+)
+def test_of_several_requests_in_one_call_the_faulty_one_has_the_fault(cloud, asked, skipped, at):
+    """V13: in the table as in « Les réponses »."""
+    j = one_call(*asked, cloud=cloud, skipped=skipped)
+    trial = runs.classify_trial(CASE, 1, j.envs, "fr")
+    never = "read_file n'est jamais exécuté avec « rapport » dans path"
+
+    table = [row.cells[0].faults for row in compared(j).steps]
+
+    steps = read_steps(j.envs)
+    mark_faults(steps, broken_rules(trial.verdict, "fr"))
+    assert table == [s.faults for s in steps]
+    assert [n for n, faults in enumerate(table) if faults] == [at]
+    assert table[at] == [never]
+
+
+@pytest.mark.parametrize("cloud", [False, True], ids=["local", "cloud"])
+def test_an_error_of_the_harness_keeps_its_fault_when_several_tools_were_asked_for(cloud):
+    """The fault is what came back, not a request."""
+    j = Try()
+    j.start()
+    asked = [{"name": n, "arguments": json.dumps(a) if cloud else a} for n, a in (GOOD, OTHER)]
+    j.said("", tool_calls=asked)
+    j.ran("read_file", "ok", path=".")
+    env(j, "harness_error", {"message_text": "Panne", "cause": "c"})
+    j.ran("get_datetime", "ok")
+    j.said("Fin.")
+    j.end(text="Fin.")
+    faulty = [(r.actor, r.cells[0]) for r in compared(j).steps if r.cells[0].faults]
+    ((actor, cell),) = faulty
+    assert actor == "harness" and "Panne" in cell.text
+    assert cell.faults == ["Le tour finit sans erreur"]
+
+
+def withheld(checked: str) -> Try:
+    j = Try()
+    j.start()
+    env(j, "model_call_started", {"phase_label": "p", "withheld": True}, "main", "c1")
+    ended = ENDED | {"text": "", "tool_calls": [], "duration_ms": 1}
+    env(j, "model_call_ended", ended, "main", "c1")
+    j.end(text=checked)
+    return j
+
+
+def test_an_answer_withheld_for_its_check_is_shown_and_compared_as_an_answer():
+    plain = Try()
+    plain.start()
+    plain.said("Sans contrôle.")
+    plain.end(text="Sans contrôle.")
+    silent = Try()
+    silent.start()
+    silent.said("")
+    silent.end(text="")
+    (row,) = compared(withheld("Vérifiée."), plain, silent).steps
+    assert texts(row) == ["Répond : « Vérifiée. »", "Répond : « Sans contrôle. »", texts(row)[2]]
+    assert marks(row) == [False, False, True]
+    (kept,) = compared(withheld(""), plain, plain).steps
+    assert texts(kept)[0] == "Réponse retenue par les garde-fous"
+    assert marks(kept) == [True, False, False]
+
+
+@pytest.mark.parametrize(
+    ("lang", "stopped"),
+    [
+        ("fr", ["Sous-agent arrêté avant la fin", "Tour arrêté avant la fin"]),
+        ("en", ["Sub-agent stopped before its end", "Turn stopped before its end"]),
+        ("de", ["Sub-Agent vor dem Ende gestoppt", "Runde vor dem Ende gestoppt"]),
+    ],
+)
+def test_the_end_of_a_turn_and_of_a_sub_agent_is_said_in_words(lang, stopped):
+    counts = dict.fromkeys(("context_tokens", "result_tokens", "saved_tokens", "calls"), 1)
+    said = {}
+    for status in ("cancelled", "limit", "overflow", "error", "blocked"):
+        j = Try()
+        j.start()
+        if status != "blocked":  # not a sub-agent's status
+            env(j, "subagent_ended", {"status": status, "result": "r"} | counts, "sub1")
+        j.end(status=status)
+        said[status] = [s.text for s in steps_of(j.envs, lang)]
+    assert said["cancelled"] == stopped
+    assert len({t for texts_ in said.values() for t in texts_}) == 9
+    assert not any("agent_eval" in t or "overflow" in t for ts in said.values() for t in ts)
+
+
 def test_a_loop_gets_its_own_rows_and_the_cap_is_broken_on_the_call_past_it():
     loop = Try()
     loop.start()
@@ -157,6 +280,39 @@ def test_three_different_actions_all_depart_and_the_case_of_letters_does_not():
     assert marks(view.steps[0]) == [True, True, True]
     same = compared(reading("Notes  A", "x"), reading("notes a", "x"))
     assert marks(same.steps[0]) == [False, False]
+
+
+def test_the_json_arguments_of_a_cloud_model_are_shown_and_compared():
+    """V13: a cloud call's `tool_calls` as `cloud_base.py` writes them: the arguments are a text."""
+
+    def cloud(arguments: str, name: str = "read_file") -> Try:
+        j = Try()
+        j.start()
+        asked = {"provider_id": "call_1", "name": name, "arguments": arguments}
+        j.said("", tool_calls=[asked], hosting="network")
+        j.end(text="")
+        return j
+
+    view = compared(
+        cloud('{"path": "notes.md", "n": 2}'),
+        cloud('{"path": "rapport.docx", "n": 2}'),
+        cloud('{"n":2,"path":"notes.md"}'),
+    )
+    assert texts(view.steps[0]) == [
+        "Demande read_file(path = notes.md, n = 2)",
+        "Demande read_file(path = rapport.docx, n = 2)",
+        "Demande read_file(n = 2, path = notes.md)",
+    ]
+    assert marks(view.steps[0]) == [False, True, False]  # the order of the keys is no departure
+
+    broken = compared(cloud('{"path": '), cloud('{"path": "a"}'), cloud('{"path": "a"}'))
+    assert texts(broken.steps[0])[0] == 'Demande read_file({"path":)'  # unreadable: as written
+    assert marks(broken.steps[0]) == [True, False, False]
+    none = compared(cloud("{}"), cloud(""))
+    assert texts(none.steps[0]) == ["Demande read_file()"] * 2
+    assert marks(none.steps[0]) == [False, False]
+    (task,) = compared(cloud('{"task": "Lire le guide"}', "delegate")).steps
+    assert "Lire le guide" in texts(task)[0]
 
 
 def test_a_try_not_run_is_neither_compared_nor_judged():
@@ -195,7 +351,7 @@ def test_the_steps_of_hooks_agreements_and_the_sub_agent():
         ("harness", "Accord refusé par le harnais, comme le cas le prévoit"),
         ("harness", "Demande illisible : argument inconnu"),
         ("model", "Ne répond rien"),
-        ("harness", "Fin du tour : limit"),
+        ("harness", "Tour arrêté : limite atteinte"),
     ]
 
 
