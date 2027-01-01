@@ -48,7 +48,9 @@
 # (élément désigné), `done_when` (condition de cochage) et `action` (« Faire cette étape »),
 # vocabulaire fermé de `session/guide.py`, jamais traduit ; une étape sans `action` a
 # quand même un bouton si elle se lit (`done_when: manual`) ; sinon elle déclare
-# `learner_decides: true` (décision laissée à l'apprenant, sans bouton) ; `guide_system_prompt_text` : le
+# `learner_decides: true` (décision laissée à l'apprenant, sans bouton) ; `needs` (V7) : la brique
+# ou le composant (`rag`, `mcp.datagouv`) dont l'absence est dite dans la ligne ; `optional: true`
+# (V7) : étapes finales seulement, « facultatif » dans la phrase ; `guide_system_prompt_text` : le
 # prompt système qu'enregistre l'action `set_system_prompt` ;
 # `todo_text` : la ligne « À faire » fixe de A1.
 # `stage_pane` (module) : le second volet en scène en mode projection (C3), à côté de la Vue
@@ -254,6 +256,17 @@ scenarios:
   global_memory:
     title_text: Mémoire globale
     todo_text: "Envoyez les deux prompts et suivez l'appel de l'outil remember."
+    # Lot V (V7) : le parcours guidé, comme au module 1.
+    do_steps_text:
+      - "Envoyez le premier prompt : le modèle appelle l'outil remember."
+      - "Videz la conversation."
+      - "Envoyez le second prompt."
+      - "Ouvrez la carte de la brique Mémoire globale."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:remember", action: "send:0"}
+      - {target: "clear", done_when: "conversation_cleared", action: "clear"}
+      - {target: "chip:1", done_when: "turn_completed:2", action: "send:1"}
+      - {target: "drawer:global_memory", done_when: "drawer_opened:global_memory", action: "open_drawer:global_memory"}
     brief:
       see_text: >-
         La [[g:memory|mémoire globale]] garde des informations d'une conversation à l'autre, dans le fichier
@@ -283,6 +296,15 @@ scenarios:
   native_tools:
     title_text: Outils natifs
     todo_text: "Envoyez un prompt et suivez le cycle d'appel d'outil dans Orchestration."
+    # Lot V (V7) : le parcours guidé, comme au module 1.
+    do_steps_text:
+      - "Envoyez le premier prompt : le modèle demande un outil."
+      - "Dans Orchestration, dépliez l'exécution de l'outil par le harnais."
+      - "Dépliez le résultat réinjecté dans le message."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:get_datetime", action: "send:0"}
+      - {target: "step:tool", done_when: "step_opened:tool", action: "open_step:tool"}
+      - {target: "step:reinject", done_when: "step_opened:reinject", action: "open_step:reinject"}
     brief:
       see_text: >-
         Les [[g:tool|outils]] locaux s'ajoutent aux briques précédentes. Le modèle ne les exécute pas
@@ -306,6 +328,13 @@ scenarios:
   agent_loop:
     title_text: La boucle de l'agent
     todo_text: "Envoyez le prompt, puis comptez les appels au modèle et les outils dans Orchestration."
+    # Lot V (V7) : le parcours guidé, comme au module 1.
+    do_steps_text:
+      - "Envoyez le prompt : il demande deux outils, l'heure puis un calcul."
+      - "Dans Orchestration, comptez les appels au modèle et les étapes d'outil."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:calculator", action: "send:0"}
+      - {target: "orchestration", done_when: "manual"}
     brief:
       see_text: >-
         Voici l'[[g:agent|agent]] à l'œuvre : [[g:agent_loop|une boucle]]. Le harnais appelle le modèle ; s'il demande un
@@ -336,6 +365,13 @@ scenarios:
   network_tools:
     title_text: Outils réseau
     todo_text: "Envoyez un prompt, puis ouvrez les données sortantes dans Orchestration."
+    # Lot V (V7) : le parcours guidé, comme au module 1.
+    do_steps_text:
+      - "Envoyez le prompt sur les jours fériés."
+      - "Dans Orchestration, ouvrez les données sortantes."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:public_holidays", action: "send:0"}
+      - {target: "step:outbound", done_when: "step_opened:outbound", action: "open_step:outbound", needs: "tools.public_holidays"}
     brief:
       see_text: >-
         Les [[g:tool|outils réseau]] s'ajoutent aux outils locaux. Leur nœud est dessiné dans la zone Réseau
@@ -360,6 +396,19 @@ scenarios:
   rag:
     title_text: RAG
     todo_text: "Envoyez le premier prompt brique RAG éteinte, puis rallumée."
+    # Lot V (V7) : le parcours guidé, comme au module 1.
+    do_steps_text:
+      - "Éteignez la brique RAG."
+      - "Envoyez le premier prompt : le modèle invente ou avoue ne pas savoir."
+      - "Rallumez la brique RAG."
+      - "Rejouez le prompt."
+      - "Ouvrez « Comparer deux tours » pour voir la différence."
+    guide_steps:
+      - {target: "brick:rag", done_when: "brick_off:rag", action: "brick_off:rag", needs: "rag"}
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
+      - {target: "brick:rag", done_when: "brick_on:rag", action: "brick_on:rag"}
+      - {target: "replay", done_when: "turn_completed:2", action: "replay"}
+      - {target: "compare", done_when: "compare_opened", action: "open_compare"}
     brief:
       see_text: >-
         Le corpus décrit Exemplia, une organisation imaginaire que le modèle ne connaît pas. La
@@ -420,6 +469,21 @@ scenarios:
   rag_agentic:
     title_text: RAG injecté ou recherche agentique
     todo_text: "Envoyez le premier prompt, comparez, puis cochez l'outil de recherche et rejouez."
+    # Lot V (V7) : le parcours guidé, comme au module 1.
+    do_steps_text:
+      - "Envoyez le premier prompt, brique RAG allumée et outil décoché."
+      - "Éteignez la brique RAG."
+      - "Éteignez la brique Mémoire courte."
+      - "Cochez l'outil « Recherche dans les documents » sur la carte Outils."
+      - "Envoyez le second prompt."
+      - "Ouvrez « Comparer deux tours » : comparez les appels et « Lu »."
+    guide_steps:
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0", needs: "rag"}
+      - {target: "brick:rag", done_when: "brick_off:rag", action: "brick_off:rag"}
+      - {target: "brick:short_memory", done_when: "brick_off:short_memory", action: "brick_off:short_memory"}
+      - {target: "option:tools.search_documents", done_when: "option_on:tools.search_documents", action: "option_on:tools.search_documents"}
+      - {target: "chip:1", done_when: "tool_called:search_documents", action: "send:1"}
+      - {target: "compare", done_when: "compare_opened", action: "open_compare"}
     brief:
       see_text: >-
         Mêmes briques que le scénario [[g:rag|RAG]], avec l'[[g:tool|outil]] « Recherche dans les documents » à cocher
@@ -446,6 +510,13 @@ scenarios:
   mcp_full:
     title_text: MCP en documentation complète
     todo_text: "Regardez la jauge, puis envoyez le prompt."
+    # Lot V (V7) : le parcours guidé, comme au module 1.
+    do_steps_text:
+      - "Envoyez le prompt qui nomme l'outil ; le tour est long."
+      - "Lisez dans Contexte LLM la place prise par la documentation."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:local__define_term", action: "send:0"}
+      - {target: "context", done_when: "manual"}
     brief:
       see_text: >-
         Le [[g:mcp_server|serveur MCP]] local et data.gouv.fr sont connectés, et la documentation complète de
@@ -480,6 +551,15 @@ scenarios:
   mcp_lazy:
     title_text: Lazy loading
     todo_text: "Envoyez le premier prompt et comparez la jauge au scénario précédent."
+    # Lot V (V7) : le parcours guidé, comme au module 1.
+    do_steps_text:
+      - "Envoyez le premier prompt : il demande l'outil local__define_term."
+      - "Dans Orchestration, dépliez le chargement de la documentation."
+      - "Envoyez le second prompt, qui interroge data.gouv.fr."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:local__define_term", action: "send:0"}
+      - {target: "step:tool_doc", done_when: "step_opened:tool_doc", action: "open_step:tool_doc"}
+      - {target: "chip:1", done_when: "turn_completed:2", action: "send:1", needs: "mcp.datagouv"}
     brief:
       see_text: >-
         Mêmes serveurs, en [[g:lazy_loading|lazy loading]] : seule une ligne par outil entre dans le [[g:context_window|contexte]].

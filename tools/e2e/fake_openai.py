@@ -31,6 +31,9 @@ story 16: `GET /_e2e/reranker.gguf` is the fake reranker's, served unless
 a 503 until `{"fail": false}`); `POST /_e2e/reranker_slow` (`{"slow": true}`) serves it a
 byte a second, for « Arrêter » (finition V1, 2026-10-04), until `{"slow": false}`.
 
+V7: `POST /_e2e/plain` (`{"on": true}`) makes the fake a model that answers by itself, without
+calling a tool nor reasoning, as a small one often does, until `{"on": false}`.
+
 C5b, the providers' model lists (`spec-c5b-cartes-fournisseurs-front.md`): `GET /catalog/v1/models`
 is an OpenAI-shaped list of `CATALOG_SIZE` chat models (`catalog-model-01`…) and one embedding
 model, the key `EXPECTED_KEY` required (a 401 otherwise, like a real provider);
@@ -956,6 +959,8 @@ def create_app() -> Starlette:
         received.append(body)
         counter["n"] += 1
         reply = plan_reply(body)
+        if plain["on"] and reply.status == 200:
+            reply = Reply(text="Je réponds de mémoire, sans outil.")
         if reply.status != 200:
             error = [{"error": reply.error}] if reply.error_list else {"error": reply.error}
             return JSONResponse(error, status_code=reply.status, headers=reply.headers)
@@ -1005,6 +1010,7 @@ def create_app() -> Starlette:
         return JSONResponse({"ok": True})
 
     model = {"ready": False, "slow": False, "reranker_fails": False, "reranker_slow": False}
+    plain = {"on": False}  # V7: no tool call, no reasoning
 
     def trickle(byte: bytes, size: int) -> StreamingResponse:
         """A file served a byte a second, for « Arrêter » during its download."""
@@ -1045,6 +1051,10 @@ def create_app() -> Starlette:
         model["reranker_slow"] = bool(json.loads(await request.body()).get("slow"))
         return JSONResponse({"slow": model["reranker_slow"]})
 
+    async def plain_model(request: Request) -> JSONResponse:
+        plain["on"] = bool(json.loads(await request.body()).get("on"))
+        return JSONResponse(plain)
+
     async def model_ready(request: Request) -> JSONResponse:
         body = await request.body()
         model["ready"], model["slow"] = True, bool(body and json.loads(body).get("slow"))
@@ -1070,6 +1080,7 @@ def create_app() -> Starlette:
             Route("/_e2e/reranker.gguf", reranker_file),
             Route("/_e2e/reranker_fail", reranker_fail, methods=["POST"]),
             Route("/_e2e/reranker_slow", reranker_slow, methods=["POST"]),
+            Route("/_e2e/plain", plain_model, methods=["POST"]),
         ]
     )
 

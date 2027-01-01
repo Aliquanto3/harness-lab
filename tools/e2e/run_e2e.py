@@ -36236,7 +36236,7 @@ def s_scenario_suivant(r: Run) -> None:
             )
         r.wait_idle()
     r.check(
-        active() == "native_tools" and page.locator("#guide").is_hidden(),
+        active() == "native_tools" and count.inner_text() == "Étape 1 sur 3",
         "module 1 parcouru par clics seulement, jusqu'au premier scénario du module 2",
         str(active()),
     )
@@ -36410,13 +36410,12 @@ def s_scenario_suivant(r: Run) -> None:
     )
 
     # 4c. The next scenario has no tour: the focus goes to the message field.
-    finish("reasoning")  # the last of module 1
-    page.locator("#ctx").get_by_role("button", name="Fermer").click()
+    finish("mcp_lazy")  # the last of module 4
     button.focus()
     page.keyboard.press("Enter")
-    ok, _ = r.poll(lambda: focused() == "composer-input", 5)
+    ok, _ = r.poll(lambda: focused() == "composer-input", 15)
     r.check(
-        ok and active() not in ("reasoning", None) and page.locator("#guide").is_hidden(),
+        ok and active() == "skills" and page.locator("#guide").is_hidden(),
         "scénario suivant sans parcours guidé : le focus va au champ de message",
         f"{active()} {focused()}",
     )
@@ -36553,6 +36552,418 @@ def s_scenario_suivant(r: Run) -> None:
         page.evaluate("() => sessionStorage.removeItem('u3_last')")
         r.api("POST", "/api/intentions/progress", {"journey_id": "full", "done": []})
         r.reload_app()
+
+
+# Where what the step opened starts, in the part of Orchestration on screen.
+_V7_OPENED_JS = """(outbound) => {
+  const box = document.getElementById('orch-scroll').getBoundingClientRect();
+  const step = document.querySelector('#orch-scroll .turn-step.is-selected');
+  const node = outbound ? step?.querySelector('.outbound-payload[open]') : step;
+  const top = node?.getBoundingClientRect().top - box.top;
+  return node && { top: Math.round(top), height: box.height };
+}"""
+_V7_LINE_JS = """() => {
+  const button = document.getElementById('guide-do');
+  const text = (id) => {
+    const node = document.getElementById(id);
+    return node.hidden ? '' : node.innerText.trim();
+  };
+  return {
+    role: ['next', 'read', 'replay', 'skip'].find((k) => button.classList.contains(`is-${k}`))
+      ?? (button.hidden ? null : 'do'),
+    name: button.getAttribute('aria-label'),
+    step: text('guide-step'), why: text('guide-why'), count: text('guide-count'),
+    skip: !document.getElementById('guide-skip').hidden,
+    target: document.querySelectorAll('.guide-target').length,
+    chat: document.getElementById('chat').getBoundingClientRect().height,
+  };
+}"""
+
+
+def _v7_line(r: Run) -> dict[str, Any]:
+    """The tour's line: its button's role, its texts, the element pointed at, the chat's height."""
+    return r.page.evaluate(_V7_LINE_JS)
+
+
+def _v7_walk(r: Run, scenario: str, roles: list[str], where: str = "") -> list[dict[str, Any]]:
+    """Clicks alone, from the first step of `scenario` (just launched) to « Scénario suivant »;
+    each step has its sentence, the button of `roles` under the mouse, and 138 px of chat."""
+    page = r.page
+    texts = _scenarios_yaml()["scenarios"][scenario]["do_steps_text"]
+    page.wait_for_function(
+        "(first) => document.getElementById('guide-step').innerText.trim() === first",
+        arg=texts[0],
+        timeout=45000,
+    )
+    r.wait_idle()
+    time.sleep(0.3)
+    lines = []
+    for index, role in enumerate(roles):
+        line = _v7_line(r)
+        page.locator("#guide-do").scroll_into_view_if_needed()
+        hit = page.evaluate(_V1_HIT_JS)
+        lines.append(line)
+        r.check(
+            line["step"] == texts[index]
+            and line["role"] == role
+            and hit
+            and line["target"] == 1
+            and line["chat"] >= 138,
+            f"{where}{scenario}, étape {index + 1} : sa phrase, son bouton, l'élément désigné, "
+            "138 px de conversation",
+            f"{line} {hit}",
+        )
+        if role == "next":  # the last step, only read: its button launches what follows
+            return lines
+        _guide_click(r)
+        if page.locator("#detail-drawer").is_visible():
+            page.keyboard.press("Escape")  # the card read, the learner closes it
+        opened = page.locator('.pane.is-focused:not([data-pane="human"]) [data-action="focus"]')
+        if opened.count():  # 390 px: the pane the step opened, alone; its own button goes back
+            action = _scenarios_yaml()["scenarios"][scenario]["guide_steps"][index].get(
+                "action", ""
+            )
+            if action.startswith("open_step"):
+                seen = page.evaluate(_V7_OPENED_JS, action.endswith("outbound"))
+                r.check(
+                    seen is not None and -2 <= seen["top"] < seen["height"] - 60,
+                    f"{where}{scenario}, étape {index + 1} : l'étape dépliée est sous les yeux",
+                    str(seen),
+                )
+            opened.click()
+    line = _v7_line(r)
+    page.locator("#guide-do").scroll_into_view_if_needed()
+    r.check(
+        line["role"] == "next" and line["chat"] >= 138 and page.evaluate(_V1_HIT_JS),
+        f"{where}{scenario} : « Scénario suivant » atteint par clics seulement",
+        str(line),
+    )
+    return [*lines, line]
+
+
+def _v7_chain(r: Run, tours: list[tuple[str, list[str]]], where: str = "") -> dict[str, list]:
+    """The scenarios one after the other, each launched by « Scénario suivant »."""
+    found = {}
+    r.launch("bare_llm" if tours[0][0] != "bare_llm" else "system_prompt")
+    r.launch(tours[0][0])
+    for (scenario, roles), following in itertools.zip_longest(tours, [t[0] for t in tours[1:]]):
+        found[scenario] = _v7_walk(r, scenario, roles, where)
+        if following is None:
+            break
+        seq = r.ev.mark()
+        r.page.click("#guide-do")
+        r.ev.wait("scenario_changed", seq, lambda p, s=following: p["active"] == s, 30)
+    return found
+
+
+_V7_TOOLS = [
+    ("native_tools", ["do"] * 3),
+    ("global_memory", ["do"] * 4),
+    ("agent_loop", ["do", "next"]),
+    ("network_tools", ["do"] * 2),
+]
+_V7_MCP = [("mcp_full", ["do", "next"]), ("mcp_lazy", ["do"] * 3)]
+
+
+def _v7_start(r: Run) -> None:
+    r.page.set_viewport_size({"width": 1600, "height": 900})
+    _switch_language(r, "fr")
+    r.api("POST", "/api/intentions/guide_enabled", {"enabled": True})
+    r.api("POST", "/api/intentions/progress", {"journey_id": "full", "done": []})
+    r.reload_app()
+
+
+def s_parcours_outils(r: Run) -> None:
+    """V7: module 2 by clicks alone, from « Outils natifs » to the end of « Outils réseau »: the
+    tool really called checks its step, « Dépliez » opens the step of Orchestration, clearing the
+    conversation goes on with the tour, the card of the global memory opens, the outbound data
+    show; the learner's own clicks check the same steps."""
+    page = r.page
+    _v7_start(r)
+    lines = _v7_chain(r, _V7_TOOLS)
+    opened = page.locator("#orch-scroll .turn-step-body .outbound-payload[open]")
+    r.check(
+        opened.count() >= 1 and opened.first.is_visible(),
+        "données sortantes : le bloc est ouvert à l'écran",
+        str(opened.count()),
+    )
+    r.check(
+        "Service injoignable" in lines["network_tools"][1]["why"],
+        "outils réseau : la ligne dit le réseau absent",
+        lines["network_tools"][1]["why"],
+    )
+    r.shot("v7-outils-reseau")
+
+    # The same steps by the learner's own gestures: a chip, Entrée, then the lines themselves.
+    r.launch("native_tools")
+    page.locator("#suggested-prompts .suggested-prompt").first.click()
+    seq = r.ev.mark()
+    page.press("#composer-input", "Enter")
+    r.ev.wait("turn_ended", seq, timeout=30)
+    r.wait_idle()
+    for name, count in (("Exécute l'outil", "Étape 3 sur 3"), ("Réinjecte", "3 étapes faites")):
+        page.locator("#orch-scroll .turn-step-line").filter(has_text=name).first.click()
+        ok, _ = r.poll(lambda c=count: _v7_line(r)["count"] == c, 5)
+        r.check(ok, f"clic sur « {name}… » dans Orchestration : {count}", str(_v7_line(r)))
+    r.shot("v7-outils-natifs-fini")
+
+    # « Annuler » after the step that clears: the step is to do again.
+    r.launch("global_memory")
+    _guide_click(r)
+    _guide_click(r)
+    r.check(_v7_line(r)["count"] == "Étape 3 sur 4", "vider fait l'étape 2, le parcours continue")
+    seq = r.ev.mark()
+    page.click("#d2-undo-button")
+    _guide_wait(r, seq, 1)
+    r.check(
+        _v7_line(r)["count"] == "Étape 2 sur 4" and page.locator("#chat .bubble-user").count() == 1,
+        "« Annuler » : la conversation revient, l'étape « Videz » aussi",
+        str(_v7_line(r)),
+    )
+
+
+def s_parcours_rag_mcp(r: Run) -> None:
+    """V7: modules 3 and 4 by clicks alone. Without the embedding model (`--only` without `rag`
+    before), « Rallumez la brique RAG » gives the card's reason and « Passer cette étape »; with
+    it, every step is done. data.gouv.fr out of reach: its reason is written, the step stays."""
+    page = r.page
+    _v7_start(r)
+    rag = r.bricks()["rag"]
+    again = "do" if rag["available"] else "skip"
+    lines = _v7_chain(
+        r,
+        [
+            ("rag", ["do", "do", again, "do", "do"]),
+            ("rag_agentic", ["do"] * 6),
+            *_V7_MCP,
+        ],
+    )
+    third = lines["rag"][2]
+    wanted = "Faire cette étape" if rag["available"] else "Passer cette étape"
+    r.check(
+        third["name"] == wanted
+        and third["why"] == ("" if rag["available"] else rag["reason_text"]),
+        f"RAG {'prêt' if rag['available'] else 'à installer'} : « {wanted} », la raison de la "
+        "carte dans la ligne",
+        str(third),
+    )
+    down = lines["mcp_lazy"][2]
+    node = next(n for n in r.state()["architecture_changed"]["nodes"] if n["id"] == "mcp.datagouv")
+    r.check(
+        not node["available"] and down["why"] == node["reason_text"],
+        "data.gouv.fr injoignable : la raison du schéma est dans la ligne, l'étape reste à faire",
+        f"{down['why']} · {node['reason_text']}",
+    )
+    r.shot("v7-mcp-lazy-fini")
+
+    # The first two steps ticked without sending anything: one sending checks the third.
+    r.launch("mcp_lazy")
+    page.click("#guide-count")
+    page.click("#guide-check-1")
+    r.poll(lambda: _v7_line(r)["count"] == "Étape 3 sur 3", 5)
+    page.click("#guide-count")
+    _guide_click(r)
+    r.check(
+        _v7_line(r)["role"] == "next",
+        "premier prompt passé sans l'envoyer : le second, envoyé une fois, coche l'étape",
+        str(_v7_line(r)),
+    )
+
+    # Another scenario launched while the session's answer to a step is on its way.
+    r.launch("rag")
+    held: list[tuple[Any, Any]] = []
+    page.route("**/api/intentions/brick", lambda route: held.append((route, route.fetch())))
+    page.click("#guide-do")
+    r.poll(lambda: bool(held), 10)
+    page.select_option("#scenario-picker", "bare_llm")
+    r.poll(lambda: _v7_line(r)["count"] == "Étape 1 sur 3", 15)
+    seq = r.ev.mark()
+    for route, answer in held:
+        route.fulfill(response=answer)
+    page.wait_for_function(
+        "() => document.getElementById('guide-do').getAttribute('aria-busy') !== 'true'"
+    )
+    page.unroute_all(behavior="wait")
+    time.sleep(0.5)
+    late = [e for e in r.ev.items if e["kind"] == "guide_action" and e["seq"] > seq]
+    r.check(
+        held and not late and _v7_line(r)["count"] == "Étape 1 sur 3",
+        "scénario changé pendant une étape : rien n'est coché ni écrit au Journal pour le nouveau",
+        f"{late} {_v7_line(r)}",
+    )
+    page.click("#clear-conversation")
+
+
+def s_parcours_sans_outil(r: Run) -> None:
+    """V7: the model answers without the tool (a small one often does): the line says it, the
+    button becomes « Rejouer le prompt », « Passer cette étape » beside it; the prompt is
+    replayed, and the tool called this time checks the step. A model that shows no reasoning:
+    the refusal is said in the line, « Passer cette étape » goes on. Dark theme, keyboard."""
+    page = r.page
+    _v7_start(r)
+    button = page.locator("#guide-do")
+    try:
+        _fake_post(r, "/_e2e/plain", {"on": True})
+        r.launch("native_tools")
+        page.click("#guide-do")
+        page.wait_for_function(
+            "() => document.getElementById('guide-do').classList.contains('is-replay')",
+            timeout=30000,
+        )
+        r.wait_idle()
+        time.sleep(0.3)
+        line = _v7_line(r)
+        r.check(
+            line["role"] == "replay"
+            and line["name"] == "Rejouer le prompt"
+            and _flat(button.inner_text()) == "Rejouer le prompt"
+            and line["why"] == "Le modèle n'a pas appelé Heure et date."
+            and line["step"] == ""
+            and line["count"] == "Étape 1 sur 3"
+            and line["skip"]
+            and line["chat"] >= 138,
+            "tour sans l'outil : la ligne le dit, « Rejouer le prompt » et « Passer cette étape »",
+            str(line),
+        )
+        r.shot("v7-sans-outil")
+        _pick_theme(page, "dark")
+        button.focus()
+        page.keyboard.press("Tab")
+        skip = page.locator("#guide-skip")
+        ring = [page.evaluate("() => document.activeElement.id"), r.css(skip, "outline-style")]
+        r.shot("v7-sans-outil-sombre")
+        _pick_theme(page, "system")
+        r.check(
+            ring == ["guide-skip", "solid"], "clavier : Tab va à « Passer cette étape »", str(ring)
+        )
+        for width, height in ((1280, 720), (390, 844)):
+            page.set_viewport_size({"width": width, "height": height})
+            if height == 720:  # the prompts hidden: the counter that brings them back is shown
+                ok, _ = r.poll(
+                    lambda: (
+                        page.locator("#guide-count.guide-target").count() == 1
+                        and page.locator("#suggested-prompts").is_hidden()
+                    ),
+                    5,
+                )
+                r.check(ok, "prompts cachés à 720 px de haut : le compteur est désigné")
+            alone = page.locator('.pane[data-pane="human"] [data-action="focus"]')
+            if width == 390:
+                alone.click()
+            time.sleep(0.4)
+            button.scroll_into_view_if_needed()
+            line = _v7_line(r)
+            r.shot(f"v7-sans-outil-{width}")
+            r.check(
+                line["chat"] >= 138 and page.evaluate(_V1_HIT_JS),
+                f"sans outil, {width} px : 138 px de conversation, bouton atteignable",
+                str(line),
+            )
+            if width == 390:
+                alone.click()
+        page.set_viewport_size({"width": 1600, "height": 900})
+
+        # Replayed, still without the tool: the same offer, never a dead end.
+        seq = r.ev.mark()
+        button.click()
+        started = r.ev.wait("turn_started", seq, timeout=15)
+        r.ev.wait("turn_ended", seq, timeout=30)
+        r.wait_idle()
+        ok, _ = r.poll(lambda: _v7_line(r)["role"] == "replay", 5)
+        r.check(
+            ok and started["payload"]["replay_of"] is not None,
+            "rejoué, toujours sans l'outil : même proposition",
+            str(_v7_line(r)),
+        )
+        _fake_post(r, "/_e2e/plain", {"on": False})
+        _guide_click(r)
+        line = _v7_line(r)
+        r.check(
+            line["count"] == "Étape 2 sur 3" and line["role"] == "do" and not line["skip"],
+            "rejoué, l'outil est appelé : l'étape est cochée",
+            str(line),
+        )
+
+        # « Passer cette étape » beside « Rejouer »: the steps of Orchestration are not there, each
+        # says why and can be passed, to the next scenario.
+        _fake_post(r, "/_e2e/plain", {"on": True})
+        r.launch("bare_llm")
+        r.launch("native_tools")
+        r.send("Bonjour")
+        ok, _ = r.poll(lambda: _v7_line(r)["skip"], 5)
+        page.click("#guide-skip")
+        r.poll(lambda: _v7_line(r)["count"] == "Étape 2 sur 3", 5)
+        passed = _v7_line(r)
+        r.check(
+            ok and passed["count"] == "Étape 2 sur 3" and passed["role"] == "do",
+            "« Passer cette étape » : l'étape suivante",
+            str(passed),
+        )
+        page.click("#guide-do")
+        r.poll(lambda: _v7_line(r)["role"] == "skip", 5)
+        absent = _v7_line(r)
+        r.check(
+            absent["role"] == "skip"
+            and absent["why"].startswith("Étape absente d'Orchestration")
+            and page.locator("#composer-reason").inner_text() == "",
+            "étape absente d'Orchestration : la raison dans la ligne, « Passer cette étape »",
+            str(absent),
+        )
+        _guide_click(r)
+        page.click("#guide-do")
+        r.poll(lambda: _v7_line(r)["role"] == "next", 5)
+        r.check(
+            _v7_line(r)["role"] == "next",
+            "refus à la dernière étape : « Scénario suivant »",
+            str(_v7_line(r)),
+        )
+
+        # The model without reasoning, the whole scenario by clicks (V1's dead end).
+        r.launch("reasoning")
+        _guide_click(r)
+        page.click("#guide-do")
+        r.poll(lambda: _v7_line(r)["role"] == "skip", 5)
+        line = _v7_line(r)
+        r.check(
+            line["role"] == "skip"
+            and _flat(button.inner_text()) == "Passer cette étape"
+            and line["why"] == "Ce modèle n'a montré aucun raisonnement."
+            and line["count"] == "Étape 2 sur 5"
+            and page.evaluate("() => document.activeElement.id") == "guide-do",
+            "modèle sans raisonnement : la ligne dit pourquoi, « Passer cette étape »",
+            str(line),
+        )
+        r.shot("v7-sans-raisonnement")
+        for _ in range(4):
+            _guide_click(r)
+        r.check(
+            _v7_line(r)["role"] == "next",
+            "modèle sans raisonnement : « Scénario suivant » atteint par clics",
+            str(_v7_line(r)),
+        )
+        page.locator("#ctx").get_by_role("button", name="Fermer").click()
+    finally:
+        _fake_post(r, "/_e2e/plain", {"on": False})
+
+
+def s_parcours_etroit(r: Run) -> None:
+    """V7: the tours of modules 2 to 4 again by clicks alone, at 390 px (the Vue humain alone)
+    and in projection: every step's button under the mouse, 138 px of conversation."""
+    page = r.page
+    _v7_start(r)
+    rag = ("rag", ["do", "do", "do" if r.bricks()["rag"]["available"] else "skip", "do", "do"])
+    tours = [*_V7_TOOLS, rag, ("rag_agentic", ["do"] * 6), *_V7_MCP]
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.locator('.pane[data-pane="human"] [data-action="focus"]').click()
+    _v7_chain(r, tours, "390 px, ")
+    r.shot("v7-etroit-390")
+    page.set_viewport_size({"width": 1440, "height": 900})
+    r.reload_app()
+    _toggle_projection(page, stage=True)
+    _v7_chain(r, tours, "projection, ")
+    r.shot("v7-etroit-projection")
+    _toggle_projection(page)
+    page.set_viewport_size({"width": 1600, "height": 900})
 
 
 def s_guide_question(r: Run) -> None:
@@ -41772,6 +42183,10 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("parcours_eclair", s_parcours_eclair),  # lot H (H2): parcours courts et progression
     ("parcours_guide", s_parcours_guide),  # lot H (H1): le parcours guidé du module 1
     ("scenario_suivant", s_scenario_suivant),  # U3: « Scénario suivant » à la fin du parcours
+    ("parcours_outils", s_parcours_outils),  # V7: le module 2 par clics seulement
+    ("parcours_rag_mcp", s_parcours_rag_mcp),  # V7: les modules 3 et 4 par clics seulement
+    ("parcours_sans_outil", s_parcours_sans_outil),  # V7: outil non appelé, étape refusée
+    ("parcours_etroit", s_parcours_etroit),  # V7: les huit parcours à 390 px et en projection
     ("guide_question", s_guide_question),  # lot H (H7): réponses tirées des contenus
     ("barre_du_bas", s_barre_du_bas),  # lot C (C2): barre du bas sans troncature
     ("entete_vue_humain", s_entete_vue_humain),  # lot C (C1): en-tête compact, menu « ⋯ »

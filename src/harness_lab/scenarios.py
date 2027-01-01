@@ -17,6 +17,11 @@ from harness_lab.bricks.contract import WorkshopLink
 from harness_lab.config import localized_path
 from harness_lab.session import guide
 
+GUARDRAIL_MODES = ("block", "flag", "off")
+# The registries a scenario's own lists are checked against (`load_scenarios`).
+_KINDS = guide.TARGETS | guide.CONDITIONS | guide.ACTIONS  # a text argument has one kind
+_FIELDS = ("bricks", "tools", "mcp_servers", "skills", "hooks")
+
 
 class ScenarioBrief(BaseModel):
     """Lot E (E3): the instructions in three short blocks, 60 to 120 words in all."""
@@ -39,6 +44,11 @@ class GuideStep(BaseModel):
     action: str | None = None
     # V1: no button on this step, the learner decides it themself (an approval, an overflow).
     learner_decides: bool = False
+    # V7: an optional step, always among the last ones: « Scénario suivant » is offered at once.
+    optional: bool = False
+    # V7: what the step needs to show something: a brick, or a tool or an MCP server
+    # (`rag`, `mcp.datagouv`). Unavailable, its reason is written in the tour's line.
+    needs: str | None = None
 
     @model_validator(mode="after")
     def _known_terms(self) -> GuideStep:
@@ -48,6 +58,9 @@ class GuideStep(BaseModel):
             guide.parse(self.action, guide.ACTIONS)
         if self.learner_decides and (self.action is not None or self.done_when == "manual"):
             raise ValueError("guide: `learner_decides` goes with no action and an observed step")
+        if guide.parse(self.done_when, guide.CONDITIONS)[0] in guide.DECISIONS:
+            if not self.learner_decides:
+                raise ValueError(f"guide: `{self.done_when}` needs `learner_decides`, no action")
         return self
 
     def terms(self) -> list[tuple[str, str | int | None]]:
@@ -57,6 +70,14 @@ class GuideStep(BaseModel):
         if self.action is not None:
             found.append(guide.parse(self.action, guide.ACTIONS))
         return found
+
+    def payload(self) -> dict[str, str | bool | None]:
+        """What the page reads; `optional` and `needs` only when declared."""
+        return (
+            {"target": self.target, "done_when": self.done_when, "action": self.action}
+            | ({"optional": True} if self.optional else {})
+            | ({"needs": self.needs} if self.needs else {})
+        )
 
 
 class Scenario(BaseModel):
@@ -96,8 +117,8 @@ class Scenario(BaseModel):
     # Lot A (A4): « Pour aller plus loin », links at the end of the instructions (workshop
     # pages); E3 and H1 read them from here, never from the free text.
     further_links: list[WorkshopLink] = []
-    # Lot H (H1): the guided tour's steps, as many as `do_steps_text`'s sentences (module 1
-    # for now); `guide_system_prompt_text`, the system prompt « Faire cette étape » saves.
+    # Lot H (H1): the guided tour's steps, as many as `do_steps_text`'s sentences;
+    # `guide_system_prompt_text`, the system prompt « Faire cette étape » saves.
     guide_steps: list[GuideStep] | None = None
     guide_system_prompt_text: str | None = None
     # K5: the scenario only makes sense with a cloud model (`cloud`), one that also declares its
@@ -136,6 +157,9 @@ class Scenario(BaseModel):
             return self
         if len(self.do_steps_text or []) != len(self.guide_steps):
             raise ValueError("`guide_steps` needs as many sentences in `do_steps_text`.")
+        optional = [step.optional for step in self.guide_steps]
+        if optional != sorted(optional):
+            raise ValueError("guide: the `optional` steps are the last ones.")
         for step in self.guide_steps:
             for name, arg in step.terms():
                 if name in ("chip", "prompt_filled", "fill", "send") and arg is not None:
@@ -147,13 +171,48 @@ class Scenario(BaseModel):
 
     def guide_bricks(self) -> list[str]:
         """The brick ids the guide names (checked against the registry by the loader)."""
-        steps = self.guide_steps or []
-        return [
-            str(arg)
-            for step in steps
-            for name, arg in step.terms()
-            if name in ("brick", "brick_off") and arg is not None
-        ]
+        return [arg for kind, arg in self._guide_args() if kind == "brick"]
+
+    def _guide_args(self) -> list[tuple[str, str]]:
+        """Each textual argument of the steps with its kind (`guide.ArgKind`), and `needs`."""
+        found = []
+        for step in self.guide_steps or []:
+            for name, arg in step.terms():
+                kind = _KINDS[name]
+                if isinstance(arg, str) and kind is not None:
+                    found.append((kind, arg))
+            if step.needs is not None:
+                found.append(("option" if "." in step.needs else "brick", step.needs))
+        return found
+
+    def guide_unknown(self, known: dict[str, set[str]]) -> list[str]:
+        """The arguments no registry of `known` has; a registry absent from `known` is not
+        checked. An MCP tool (`local__define_term`) is known by its server: its name comes from
+        the connection."""
+
+        def ok(kind: str, arg: str) -> bool:
+            if kind == "brick":
+                return arg in known.get("bricks", {arg})
+            if kind == "guardrail":
+                return arg in known.get("guardrails", {arg})
+            if kind == "tool":
+                server, mcp, _ = arg.partition("__")
+                if mcp:
+                    return server in known.get("mcp_servers", {server})
+                native = known.get("tools", {arg}) | known.get("harness_tools", {arg})
+                return arg in native
+            if kind != "option":
+                return True  # checked by `guide.parse`
+            if arg == "rag.rerank":
+                return True  # the RAG card's one option, always there
+            brick, _, option = arg.partition(".")
+            if brick == "guardrails":
+                guardrail, _, mode = option.partition("=")
+                return mode in GUARDRAIL_MODES and guardrail in known.get("guardrails", {guardrail})
+            field = {"mcp": "mcp_servers", "tools": "tools", "skills": "skills", "hooks": "hooks"}
+            return brick in field and option in known.get(field[brick], {option})
+
+        return [arg for kind, arg in self._guide_args() if not ok(kind, arg)]
 
 
 class Module(BaseModel):
@@ -235,9 +294,7 @@ class ScenariosContent(BaseModel):
                 "todo_text": s.todo_text,
                 "prompts": s.prompts,
                 "further_links": [link.model_dump() for link in s.further_links],
-                "guide_steps": [g.model_dump(exclude={"learner_decides"}) for g in s.guide_steps]
-                if s.guide_steps
-                else None,
+                "guide_steps": [g.payload() for g in s.guide_steps] if s.guide_steps else None,
                 "guide_system_prompt_text": s.guide_system_prompt_text,
                 "show_trifecta": s.show_trifecta,  # E1
             }
@@ -272,23 +329,20 @@ EMPTY_PROGRAM: dict[str, Any] = {"modules": [], "journeys": [], "transverse": []
 def load_scenarios(
     known: dict[str, set[str]], lang: str = config.DEFAULT_LANGUAGE
 ) -> ScenariosContent:
-    """`known` maps `bricks`, `tools`, `mcp_servers`, `skills` and `hooks` to their ids;
+    """`known` maps `bricks`, `tools`, `mcp_servers`, `skills` and `hooks` to their ids (and,
+    for the guided tour's steps, `harness_tools` and `guardrails`);
     `lang`, the session's language (languages 3/5, never `settings.json`'s). Raises on a
     missing or invalid file, or any unknown id."""
     path = localized_path(config.content_dir(), "scenarios.yaml", lang)
     content = ScenariosContent.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
     unknown = []
     for scenario_id, scenario in content.scenarios.items():
-        for field, ids in known.items():
+        for field in _FIELDS:
             wanted = getattr(scenario, field) or []
+            ids = known.get(field, set(wanted))
             unknown += [f"{scenario_id}.{field}: {i}" for i in wanted if i not in ids]
-        if "bricks" in known:  # H1: a step names a brick of the registry
-            bricks = known["bricks"]
-            unknown += [
-                f"{scenario_id}.guide_steps: {i}"
-                for i in scenario.guide_bricks()
-                if i not in bricks
-            ]
+        # H1, V7: what a step names is in the registries
+        unknown += [f"{scenario_id}.guide_steps: {i}" for i in scenario.guide_unknown(known)]
     referenced = [i for m in content.program for i in m.scenarios] + content.transverse
     referenced += content.annex
     unknown += [f"programme : {i}" for i in referenced if i not in content.scenarios]

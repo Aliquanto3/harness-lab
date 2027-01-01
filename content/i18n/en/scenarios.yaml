@@ -194,6 +194,17 @@ scenarios:
   global_memory:
     title_text: Global memory
     todo_text: "Send the two prompts and follow the call to the remember tool."
+    # Lot V (V7) : le parcours guidé, comme au module 1.
+    do_steps_text:
+      - "Send the first prompt: the model calls the remember tool."
+      - "Clear the conversation."
+      - "Send the second prompt."
+      - "Open the card of the Global memory brick."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:remember", action: "send:0"}
+      - {target: "clear", done_when: "conversation_cleared", action: "clear"}
+      - {target: "chip:1", done_when: "turn_completed:2", action: "send:1"}
+      - {target: "drawer:global_memory", done_when: "drawer_opened:global_memory", action: "open_drawer:global_memory"}
     brief:
       see_text: >-
         The [[g:memory|global memory]] keeps information from one conversation to the next, in the memory.json
@@ -222,6 +233,15 @@ scenarios:
   native_tools:
     title_text: Native tools
     todo_text: "Send a prompt and follow the tool-call cycle in Orchestration."
+    # Lot V (V7) : le parcours guidé, comme au module 1.
+    do_steps_text:
+      - "Send the first prompt: the model asks for a tool."
+      - "In Orchestration, unfold the run of the tool by the harness."
+      - "Unfold the result put back into the message."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:get_datetime", action: "send:0"}
+      - {target: "step:tool", done_when: "step_opened:tool", action: "open_step:tool"}
+      - {target: "step:reinject", done_when: "step_opened:reinject", action: "open_step:reinject"}
     brief:
       see_text: >-
         The local [[g:tool|tools]] are added to the previous bricks. The model does not run them itself: it
@@ -245,6 +265,13 @@ scenarios:
   agent_loop:
     title_text: The agent loop
     todo_text: "Send the prompt, then count the model calls and the tools in Orchestration."
+    # Lot V (V7) : le parcours guidé, comme au module 1.
+    do_steps_text:
+      - "Send the prompt: it asks for two tools, time then calculation."
+      - "In Orchestration, count the model calls and the tool steps."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:calculator", action: "send:0"}
+      - {target: "orchestration", done_when: "manual"}
     brief:
       see_text: >-
         Here is the [[g:agent|agent]] at work: [[g:agent_loop|a loop]]. The harness calls the model; if it asks for a tool,
@@ -275,6 +302,13 @@ scenarios:
   network_tools:
     title_text: Network tools
     todo_text: "Send a prompt, then open the outbound data in Orchestration."
+    # Lot V (V7) : le parcours guidé, comme au module 1.
+    do_steps_text:
+      - "Send the prompt about the public holidays."
+      - "In Orchestration, open the outbound data."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:public_holidays", action: "send:0"}
+      - {target: "step:outbound", done_when: "step_opened:outbound", action: "open_step:outbound", needs: "tools.public_holidays"}
     brief:
       see_text: >-
         The [[g:tool|network tools]] are added to the local tools. Their node is drawn in the Network zone of
@@ -299,6 +333,19 @@ scenarios:
   rag:
     title_text: RAG
     todo_text: "Send the first prompt with the RAG brick off, then on again."
+    # Lot V (V7) : le parcours guidé, comme au module 1.
+    do_steps_text:
+      - "Switch the RAG brick off."
+      - "Send the first prompt: the model invents or admits not knowing."
+      - "Switch the RAG brick back on."
+      - "Replay the prompt."
+      - "Open “Compare two turns” to see the difference."
+    guide_steps:
+      - {target: "brick:rag", done_when: "brick_off:rag", action: "brick_off:rag", needs: "rag"}
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
+      - {target: "brick:rag", done_when: "brick_on:rag", action: "brick_on:rag"}
+      - {target: "replay", done_when: "turn_completed:2", action: "replay"}
+      - {target: "compare", done_when: "compare_opened", action: "open_compare"}
     brief:
       see_text: >-
         The corpus describes Exemplia, an imaginary organisation that the model does not know. The
@@ -357,6 +404,21 @@ scenarios:
   rag_agentic:
     title_text: Injected RAG or agentic search
     todo_text: "Send the first prompt, compare, then tick the search tool and replay."
+    # Lot V (V7) : le parcours guidé, comme au module 1.
+    do_steps_text:
+      - "Send the first prompt, with the RAG brick on, the tool unticked."
+      - "Switch the RAG brick off."
+      - "Switch the Short-term memory brick off."
+      - "Tick the “Document search” tool on the Tools card."
+      - "Send the second prompt."
+      - "Open “Compare two turns”: compare the calls and “Read”."
+    guide_steps:
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0", needs: "rag"}
+      - {target: "brick:rag", done_when: "brick_off:rag", action: "brick_off:rag"}
+      - {target: "brick:short_memory", done_when: "brick_off:short_memory", action: "brick_off:short_memory"}
+      - {target: "option:tools.search_documents", done_when: "option_on:tools.search_documents", action: "option_on:tools.search_documents"}
+      - {target: "chip:1", done_when: "tool_called:search_documents", action: "send:1"}
+      - {target: "compare", done_when: "compare_opened", action: "open_compare"}
     brief:
       see_text: >-
         Same bricks as the [[g:rag|RAG]] scenario, with the “Document search” [[g:tool|tool]] to tick on the Tools
@@ -384,6 +446,13 @@ scenarios:
   mcp_full:
     title_text: MCP with full documentation
     todo_text: "Look at the gauge, then send the prompt."
+    # Lot V (V7) : le parcours guidé, comme au module 1.
+    do_steps_text:
+      - "Send the prompt that names the tool; the turn is long."
+      - "In LLM context, read the space the documentation takes."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:local__define_term", action: "send:0"}
+      - {target: "context", done_when: "manual"}
     brief:
       see_text: >-
         The local [[g:mcp_server|MCP server]] and data.gouv.fr are connected, and the full documentation of each
@@ -418,6 +487,15 @@ scenarios:
   mcp_lazy:
     title_text: Lazy loading
     todo_text: "Send the first prompt and compare the gauge with the previous scenario."
+    # Lot V (V7) : le parcours guidé, comme au module 1.
+    do_steps_text:
+      - "Send the first prompt: it asks for the local__define_term tool."
+      - "In Orchestration, unfold the loading of the documentation."
+      - "Send the second prompt, which queries data.gouv.fr."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:local__define_term", action: "send:0"}
+      - {target: "step:tool_doc", done_when: "step_opened:tool_doc", action: "open_step:tool_doc"}
+      - {target: "chip:1", done_when: "turn_completed:2", action: "send:1", needs: "mcp.datagouv"}
     brief:
       see_text: >-
         Same servers, with [[g:lazy_loading|lazy loading]]: only one line per tool enters the [[g:context_window|context]]. Compare the

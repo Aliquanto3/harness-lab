@@ -309,12 +309,14 @@ class GuideMarkIntention(BaseModel):
     step: int | None = None
     done: bool = True
     signal: str | None = None
+    scenario: str | None = None  # V7: the one the page shows; 404 once another is launched
 
 
 class GuideDoIntention(BaseModel):
     """Lot H (H1): « Faire cette étape », after the page's own intention was accepted."""
 
     step: int
+    scenario: str | None = None  # V7: as above
 
 
 class ApprovalIntention(BaseModel):
@@ -2310,9 +2312,9 @@ def create_app(
             raise HTTPException(status_code=422, detail=t("web.unknown.guide_step"))
         try:
             if intention.signal is not None:
-                app_session.guide_signal(intention.signal)
+                app_session.guide_signal(intention.signal, intention.scenario)
             else:
-                app_session.guide_mark(intention.step or 0, intention.done)
+                app_session.guide_mark(intention.step or 0, intention.done, intention.scenario)
         except KeyError:
             raise HTTPException(status_code=404, detail=t("web.unknown.guide_step")) from None
         except ValueError:
@@ -2323,7 +2325,7 @@ def create_app(
     def guide_do(intention: GuideDoIntention) -> dict[str, bool]:
         """Class (a), H1: writes « Étape faite à votre place » to the Journal; unknown: 404."""
         try:
-            app_session.guide_do(intention.step)
+            app_session.guide_do(intention.step, intention.scenario)
         except KeyError:
             raise HTTPException(status_code=404, detail=t("web.unknown.guide_step")) from None
         return {"accepted": True}

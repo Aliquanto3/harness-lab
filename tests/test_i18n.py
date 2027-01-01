@@ -14,7 +14,7 @@ from typing import get_args
 
 import pytest
 import yaml
-from fake_engine import FakeEngine, booted_session
+from fake_engine import FakeEngine, booted_session, scenario_ids
 from test_bricks import HEADERS, _client
 from test_mcp import enable, loop, mcp_session, wait_for  # noqa: F401 - fixture
 from test_tools import QWEN, _segments, call
@@ -151,13 +151,6 @@ def _placeholders(path: Path) -> set[str]:
 
 def _yaml(rel: str, lang: str) -> dict:
     return yaml.safe_load(config.content_file(rel, lang).read_text(encoding="utf-8"))
-
-
-def _known_ids() -> dict[str, set[str]]:
-    """Every id the French `scenarios.yaml` names, known (its own check is test_program's)."""
-    data = _yaml("scenarios.yaml", "fr")
-    fields = ("bricks", "tools", "mcp_servers", "skills", "hooks")
-    return {f: {i for s in data["scenarios"].values() for i in s.get(f) or []} for f in fields}
 
 
 def _shape(blocks: list) -> list:
@@ -373,8 +366,8 @@ def test_translated_file_mirrors_the_french_one(lang, rel):
             fr.workshop_link and fr.workshop_link.href
         )
     elif rel == "scenarios.yaml":
-        fr = load_scenarios(_known_ids(), "fr")
-        tr = load_scenarios(_known_ids(), lang)
+        fr = load_scenarios(scenario_ids(), "fr")
+        tr = load_scenarios(scenario_ids(), lang)
         assert [(m.duration_min, m.scenarios, m.stage_pane) for m in tr.program] == [
             (m.duration_min, m.scenarios, m.stage_pane) for m in fr.program
         ]

@@ -2097,7 +2097,22 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             },
         )
         # H1: `brick_off` and `prompt_changed` read the state the page was just sent.
-        self._guide_observe(("bricks", frozenset(wanted), text, text == self._default_prompt))
+        is_default = text == self._default_prompt
+        self._guide_observe(
+            ("bricks", frozenset(wanted), text, is_default, self._guide_options(bricks))
+        )
+
+    def _guide_options(self, cards: list[dict[str, Any]]) -> frozenset[str]:
+        """V7: what `option_on`, `option_off` and `trio_cut` read, from the cards just sent: the
+        options switched on, each guardrail's mode, `trio` while the three sides are lit."""
+        on = {f"{c['id']}.{o['id']}" for c in cards for o in c["options"] if o["enabled"]}
+        for card in cards:
+            on |= {f"guardrails.{g['id']}={g['mode']}" for g in card.get("guardrails", [])}
+            if (card.get("rerank") or {}).get("enabled"):
+                on.add("rag.rerank")
+        if trifecta(self._trifecta_config()).count == 3:
+            on.add("trio")
+        return frozenset(on)
 
     def _trifecta_config(self) -> TrifectaConfig:
         """E1: what the model is offered now, for the « trio létal » rule."""
@@ -7678,7 +7693,10 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             self._memory_snapshot = None  # N1: the next conversation reads the memory again
             self._cache_cause = "reset"
             self._overflowed, self._overflow_plans = None, {}  # V1.4 story 4: card stale
-            self._guide_restart()  # H1: the tour starts again, as at a launch
+            if self._guide_awaits("conversation_cleared"):  # V7: the step asks for it
+                self._guide_facts.append(("event", "conversation_cleared"))
+            else:
+                self._guide_restart()  # H1: the tour starts again, as at a launch
             spend_reset = reset_conversation_spend(self.cfg.eur_per_usd)
         self._journal().emit("conversation_cleared", {})
         self._emit_guide()
@@ -7984,6 +8002,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                 assert turn_id is not None
                 applied = self._run_compaction(turn_id, plan, message is None, cancel)
             if applied and message is not None:
+                self._guide_observe(("event", "overflow_resolved"))  # V7
                 self._emit_architecture()
                 self._start(message, chained=True, attachments=attachments)
                 resent = True
@@ -8331,6 +8350,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             self._cag_forget()  # V1.2 story 10: its state too
         if not cleared:
             raise SendRefused(Message("session.refused.cache_unsupported"))
+        self._guide_observe(("event", "cache_cleared"))  # V7
 
     # ---------- languages (1/5, AD-19) ----------
 
@@ -8536,6 +8556,9 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             "mcp_servers": set(self._mcp_servers),
             "skills": set(self._skill_ids()),
             "hooks": set(self._hook_ids()),
+            # V7: what only the guided tour's steps name.
+            "harness_tools": {LOAD_TOOL_DOC, LOAD_SKILL, REMEMBER, DELEGATE},
+            "guardrails": {"toxicity", "pii", "injection"},
         }
 
     def _load_scenarios(self) -> None:
@@ -8873,6 +8896,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             self._eval_run = None
             self.state, self.reason_text = "idle", None
         self._emit_state()
+        self._guide_observe(("event", "eval_run_ended"))  # V7
 
     # ---------- lot H (H1): the guided tour, without any model ----------
 
@@ -8883,6 +8907,13 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         scenario = self._scenarios.scenarios.get(active) if self._scenarios and active else None
         return active, list(scenario.guide_steps or []) if scenario else []
 
+    def _guide_awaits(self, moment: str) -> bool:
+        """Under `_lock`: the current step waits for `moment` (« Videz la conversation »)."""
+        active = self._active_scenario
+        scenario = self._scenarios.scenarios.get(active) if self._scenarios and active else None
+        steps = (scenario.guide_steps if scenario else None) or []
+        return guide.waits_for(moment, [s.done_when for s in steps], self._guide_facts)
+
     def _guide_restart(self) -> None:
         """Under `_lock`: the tour from its first step, the bricks as they stand (the last
         `bricks` fact kept, so `brick_off` still sees them and `prompt_changed` counts from
@@ -8890,12 +8921,17 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         last = next((f for f in reversed(self._guide_facts) if f[0] == "bricks"), None)
         self._guide_facts = [last] if last is not None else []
 
-    def _guide_observe(self, fact: guide.Fact, *, force: bool = False) -> None:
+    def _guide_observe(
+        self, fact: guide.Fact, *, force: bool = False, scenario_id: str | None = None
+    ) -> None:
         """A fact for `guide.evaluate`, then the state again. An agent cases' run changes the
         configuration on its own: nothing it does checks a step. A `bricks` fact equal to the
         last one recorded adds nothing (the cards are emitted often). `force`: emitted even
-        when unchanged (a box the learner unticked, that the session ticks again)."""
+        when unchanged (a box the learner unticked, that the session ticks again).
+        `scenario_id`: the one the page was showing; `KeyError` once another is launched."""
         with self._lock:
+            if scenario_id is not None and scenario_id != self._active_scenario:
+                raise KeyError(scenario_id)
             if self._eval_run is not None:
                 return
             if fact[0] == "bricks":
@@ -8910,11 +8946,15 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         active, steps = self._guide_steps()
         with self._lock:
             enabled, facts = self._guide_enabled, list(self._guide_facts)
-        done = guide.evaluate([s.done_when for s in steps], facts)
+        conditions = [s.done_when for s in steps]
+        done = guide.evaluate(conditions, facts)
+        missed = guide.missed(conditions, facts)  # V7: the last turn went without the tool
         return {
             "enabled": enabled,
             "scenario": active,
-            "steps": [{"done": d} for d in done],
+            "steps": [
+                {"done": d} | ({"missed": True} if i == missed else {}) for i, d in enumerate(done)
+            ],
             "current": guide.current(done),
         }
 
@@ -8947,36 +8987,38 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             self._trainer_mode = enabled
         self._journal().emit("trainer_mode_changed", {"enabled": enabled}, scope=TraceScope())
 
-    def _guide_step(self, step: int) -> tuple[str, Any, int]:
+    def _guide_step(self, step: int, scenario_id: str | None) -> tuple[str, Any, int]:
         """The active scenario's id, its step `step` and the number of steps; `KeyError`
-        without a scenario or such a step."""
+        without a scenario or such a step, or when the page's `scenario_id` is not the active
+        one (launched while an action was under way: its step is not the one meant)."""
         active, steps = self._guide_steps()
-        if active is None or not 0 <= step < len(steps):
+        if active is None or not 0 <= step < len(steps) or scenario_id not in (None, active):
             raise KeyError(step)
         return active, steps[step], len(steps)
 
-    def guide_mark(self, step: int, done: bool) -> None:
-        """Class (a): a step ticked or unticked by hand. `KeyError` on an unknown step."""
-        self._guide_step(step)
+    def guide_mark(self, step: int, done: bool, scenario_id: str | None = None) -> None:
+        """Class (a): a step ticked or unticked by hand. `KeyError` on an unknown step, or one
+        of a scenario left since."""
+        self._guide_step(step, scenario_id)
         # Always emitted: an untick the session overrides (a turn, a brick still off) must
         # reach the page, whose box was unticked locally.
-        self._guide_observe(("mark", step, done), force=True)
+        self._guide_observe(("mark", step, done), force=True, scenario_id=scenario_id)
 
-    def guide_signal(self, condition: str) -> None:
+    def guide_signal(self, condition: str, scenario_id: str | None = None) -> None:
         """Class (a): a condition only the page sees (`prompt_filled:i`, `compare_opened`).
         `ValueError` on any other condition."""
         name, _ = guide.parse(condition, guide.CONDITIONS)
         if name not in guide.FRONT_CONDITIONS:
             raise ValueError(condition)
-        self._guide_observe(("signal", condition))
+        self._guide_observe(("signal", condition), scenario_id=scenario_id)
 
-    def guide_do(self, step: int) -> None:
+    def guide_do(self, step: int, scenario_id: str | None = None) -> None:
         """Class (a): « Faire cette étape », once the page ran the existing intention (send,
         brick, prompt, replay) and it was accepted: the Journal says the step was done for the
         learner. A step the session cannot see done (reading, unfolding, filling the field,
         opening the comparison) is checked here. No model call, nor cache, spend or counter.
-        `KeyError` on an unknown step."""
-        active, target, total = self._guide_step(step)
+        `KeyError` on an unknown step, or one of a scenario left since."""
+        active, target, total = self._guide_step(step, scenario_id)
         scenario = self._scenarios.scenarios[active] if self._scenarios else None
         texts = (scenario.do_steps_text if scenario else None) or []
         text = texts[step] if step < len(texts) else ""
@@ -8993,7 +9035,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         )
         name, _ = guide.parse(target.done_when, guide.CONDITIONS)
         if name in guide.NON_BLOCKING:
-            self._guide_observe(("mark", step, True))
+            self._guide_observe(("mark", step, True), scenario_id=active)
 
     def system_prompt_state(self) -> tuple[str, bool]:
         """The system prompt of the next turn, and whether it is the default one."""
@@ -9929,6 +9971,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                     | self._case_tag(),
                     actor="user",
                 ).seq
+                self._guide_observe(("turn_start",))  # V7: « pas appelé » is over
                 state = self._auto_clear_tool_results(state)  # P6: before the first call
                 decided = self._hook("on_user_message", state)
                 if decided is not None and decided[1].injection:  # computed once for the turn
@@ -9988,6 +10031,8 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                 if status == "completed" and self._eval_run is None:
                     self._guide_observe(("turn",))  # H1: `turn_completed`
                     self._progress_turn()  # H2: the scenario is done
+                elif status in ("limit", "blocked", "overflow"):
+                    self._guide_observe(("turn_over", status))  # V7: `turn_ended`
                 with self._lock:
                     self._cancel = None
                     if self._turn_called:  # lot A: `abandoned` only for a turn that
@@ -10762,6 +10807,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             if result.decision == "block":  # not a new attempt (AD-10)
                 self._journal_hook_block(hook_id, call.name, result.rule_text)
                 self._turn_summary["tool_blocked"] += 1  # Q14: asked, never ran
+                self._guide_tool(call.name, False)
                 return result.detail_text, hook_id
             if result.arguments is not None:
                 call = replace(call, arguments=result.arguments)
@@ -10778,6 +10824,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                     self._journal_human_answer(hook_id, call.name, approved, held)
                 if answer == "refused":  # nothing sent; not a new attempt either
                     self._turn_summary["tool_blocked"] += 1  # Q14
+                    self._guide_tool(call.name, False)
                     return (
                         self._t(
                             "hooks.h5.refused", name=call.name, host=host(result.preview["url"])
@@ -10804,6 +10851,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             self._call_rules, self._human_allowed = outer, outer_allowed
         if text is not None:
             self._turn_summary["tool_calls"] += 1  # Q14: a call that ran, even to an error
+            self._guide_tool(call.name, True)
         if spec.is_mcp and text is not None:
             self._after_mcp_call(call.name, spec)
         if spec.network or spec.is_mcp:
@@ -10812,6 +10860,12 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             return None  # AD-11: a delegation stopped ends the turn, no other call
         self._hook("after_tool", state, call=call, spec=spec, result=text)
         return text, None
+
+    def _guide_tool(self, name: str, ran: bool) -> None:
+        """V7: a call of the main model over, for `tool_called` and `tool_asked` (`ran` false:
+        blocked by a hook or refused); a sub-agent's own calls are not the model's."""
+        if current().context_id == "main":
+            self._guide_observe(("tool", name, ran))
 
     def _journal_hook_block(self, hook_id: str, tool: str, rule: str | None) -> None:
         """S37: a hook's block of a tool call, in the security journal: the hook, the tool and
@@ -10931,6 +10985,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                 actor="user",
             )
         if decision != "cancelled":  # stopped: the turn ends, no flash back to `turn`
+            self._guide_observe(("event", "approval_resolved"))  # V7
             self._set_state("turn", self._turn_reason())
         if disable:  # off now, and for the rest of this turn despite its frozen state
             self._hooks_off.add(hook_id)
