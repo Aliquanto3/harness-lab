@@ -73,7 +73,7 @@ const text = (path, values = {}) => {
 };
 const t = (key) => key;
 // U5: the page's own footprint module, on the shipped texts (`t` above only names its key).
-const { measured, footprintNotes, footprintRows, footprintTable, pictoEl } = await (async () => {
+const common = await (async () => {
   globalThis.document ??= {
     documentElement: { lang: "fr" }, createElement: el, createElementNS: () => el("svg", ""),
     readyState: "complete", querySelectorAll: () => [], querySelector: () => null,
@@ -84,9 +84,9 @@ const { measured, footprintNotes, footprintRows, footprintTable, pictoEl } = awa
   globalThis.fetch = async () => ({ ok: true, json: async () => uiTexts });
   await (await import("./static/i18n.js")).ready;
   globalThis.fetch = real;
-  const { iconEl } = await import("./static/icons.js");
-  return { ...(await import("./static/footprint-table.js")), pictoEl: iconEl };
+  return await import("./static/footprint-table.js");
 })();
+const { measured, footprintNotes, footprintRows, footprintTable, measureIcon } = common;
 const section = () => ({});
 const decimals = () => new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
 const READING_KEY = "reading";

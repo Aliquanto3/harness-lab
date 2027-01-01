@@ -10,12 +10,12 @@
 import { createStepper, explain, light, svgEl } from "./diagram.js";
 import { locale, numberFormat, ready as textsReady, section, t } from "./i18n.js";
 import { feedBar } from "./bar.js";
-import { footprintNotes, footprintRows, footprintTable, measured } from "./footprint-table.js"; // U5, U9, U10
+import { footprintNotes, footprintRows, footprintTable, measured, measureIcon } from "./footprint-table.js"; // U5, U9, U10, V2
 import { announceFloating, closeWhenOtherOpens } from "./floating.js"; // D3 (K-08)
 import { markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
 import { createStructured } from "./llm-structured.js"; // G5
 import { initTransfo, reducedMotion, renderTransfo, renderTransfoNote, shownToken, startTransfo, transfoDownloadFailed, transfoEvent, transfoReset } from "./llm-transfo.js"; // S4, S9
-import { prependIcon as prependPicto, iconEl as pictoEl } from "./icons.js"; // C6 (K-06, I-17)
+import { prependIcon as prependPicto } from "./icons.js"; // C6 (K-06, I-17)
 
 const $ = (id) => document.getElementById(id);
 const quote = (value) => t("common.format.quote", { text: value });
@@ -2094,9 +2094,16 @@ function appendLoadStep(p) {
   item.append(el("span", "load-step-name", STEP_NAMES[p.step] || p.step));
   item.append(el("span", "", p.label_text));
   const time = t("llm.step_time", { duration: duration(p.duration_ms), elapsed: duration(p.elapsed_ms) });
-  item.append(pictoEl("span", "load-step-time load-duration", "clock", time));
+  item.append(durationEl("span", "load-step-time", time));
   $("loading-steps").append(item);
   $("loading-detail").hidden = false; // open or folded: as the person left it
+}
+
+// A load's measured duration, its clock before it.
+function durationEl(tag, className, value) {
+  const node = el(tag, `${className} load-duration`);
+  node.append(measureIcon("duration"), value);
+  return node;
 }
 
 // S7: a file loaded in this process, as blocks and arrows. The engine reads the file, places
@@ -2126,7 +2133,7 @@ function renderLoadBlocks(p) {
     title.append(el("span", "load-block-name", text(`loading.blocks.${id}.name_text`)));
     title.append(el("span", "load-block-sub", text(`loading.blocks.${id}.sub_text`)));
     item.append(title);
-    if (time) item.append(pictoEl("span", "load-block-time load-duration", "clock", time));
+    if (time) item.append(durationEl("span", "load-block-time", time));
     return item;
   };
   const together = LOAD_BLOCKS.slice(0, -1);
@@ -2136,7 +2143,7 @@ function renderLoadBlocks(p) {
     const inner = el("ol", "load-group-blocks");
     inner.append(...together.map((id) => block(id)));
     const duree = duration(Number(engine.dataset.ms));
-    group.append(pictoEl("p", "load-brace load-duration", "clock", text("loading.together_text", { duree })), inner);
+    group.append(durationEl("p", "load-brace", text("loading.together_text", { duree })), inner);
     list.append(group);
   } else {
     list.append(...together.map((id) => block(id, text("loading.unmeasured_text"))));

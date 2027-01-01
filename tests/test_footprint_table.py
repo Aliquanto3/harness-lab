@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -317,6 +318,10 @@ const zero = { hosting: "local", energy_wh_min: 0, energy_wh_max: 0, gco2e_min: 
 const one = (m) => read(table.footprintTable({ columns: [{}], rows: table.footprintRows([m]) }));
 return { zero: one(zero), empty: one({}), free: one({ hosting: "network", unpriced: true }),
   unknown: one({ hosting: "network", unpriced: true, price_unknown: true }), notes: table.footprintNotes([zero, {}]),
+  icons: [...table.footprintTable({ columns: [{}], rows: [{ kind: "tokens", label: "Tokens", icon: "calculator", values: [1] },
+      ...table.footprintRows([zero])] }).children[0].children.map((tr) => tr.children[0]),
+    ...table.footprintLines({ ...zero, water_l_min: 1, water_l_max: 1 })]
+    .map((n) => n.children.find((c) => c.tag === "svg").attributes.class),
   own: read(table.footprintTable({ columns: [{ label: "Sans" }, { label: "Avec" }], label: "Raisonnement",
     rows: [{ kind: "tokens", label: "Tokens", icon: "calculator", values: ["12"] }] })),
   lines: table.footprintLines({ ...zero, energy_wh_min: 0.0002, energy_wh_max: 0.2, gco2e_min: 1, gco2e_max: 1 })
@@ -334,6 +339,62 @@ return { zero: one(zero), empty: one({}), free: one({ hosting: "network", unpric
         ["Électricité : ≤ 0,2 Wh", "i-bolt"],
         ["Carbone : 1 g CO₂e", "i-leaf"],
     ]
+    measure = "ico measure-icon measure-"
+    kinds = ["duration", "cost", "energy", "carbon", "water"]
+    assert (
+        got["icons"]
+        == [
+            "ico",  # tokens: not a measure, the text's colour
+            *(measure + kind for kind in kinds),
+            *(measure + kind for kind in kinds[2:]),
+        ]
+    )
+
+
+@needs_node
+def test_measure_icon_gives_each_measure_its_symbol_and_class(tmp_path):
+    """V2: `measureIcon(kind)`, the contract of the other screens."""
+    got = _js(
+        tmp_path,
+        """
+return ["duration", "cost", "energy", "carbon", "water"].map((kind) => {
+  const svg = table.measureIcon(kind);
+  return [svg.attributes.class, svg.attributes["aria-hidden"], svg.children[0].attributes.href];
+});
+""",
+    )
+    symbols = {
+        "duration": "clock",
+        "cost": "coin",
+        "energy": "bolt",
+        "carbon": "leaf",
+        "water": "drop",
+    }
+    assert got == [
+        [f"ico measure-icon measure-{kind}", "true", f"/static/icons.svg#i-{symbol}"]
+        for kind, symbol in symbols.items()
+    ]
+
+
+def test_a_measure_is_coloured_by_measure_icon_only():
+    """V2: one rule per measure in pages.css (every page loads it), the bolt's ground read by
+    icons.svg, and no screen that draws a measure's symbol by its own name."""
+    css = (STATIC_DIR / "pages.css").read_text(encoding="utf-8")
+    for kind in ("duration", "cost", "energy", "carbon", "water"):
+        rule = re.search(rf"\.measure-icon\.measure-{kind} \{{(.*?)\}}", css, re.S).group(1)
+        assert re.search(rf"(?<![\w-])color: var\(--color-measure-{kind}\);", rule), rule
+        assert ("--measure-fill: var(--color-measure-energy-fill);" in rule) == (kind == "energy")
+    sprite = (STATIC_DIR / "icons.svg").read_text(encoding="utf-8")
+    assert sprite.count("var(--measure-fill, none)") == 1
+    assert 'id="i-bolt"' in sprite.split("var(--measure-fill, none)")[0].rsplit("<symbol", 1)[1]
+    for path in STATIC_DIR.glob("*"):
+        if path.suffix in {".js", ".css", ".html"} and path.name != "tokens.css":
+            text = path.read_text(encoding="utf-8")
+            if path.suffix == ".js" and path.name != "footprint-table.js":
+                assert not re.search(r"[\"'](?:coin|bolt|leaf|drop)[\"']", text), path.name
+                assert not re.search(r"#i-(?:coin|bolt|leaf|drop)\b", text), path.name
+            if path.name != "pages.css":
+                assert "var(--color-measure-" not in text, path.name
 
 
 @needs_node
