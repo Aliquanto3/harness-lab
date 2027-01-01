@@ -75,3 +75,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 14:06 · V2 · CI · verte avant revue · a052de31
 - 2027-01-01 14:06 · V2 · review · lancé (Opus) · a052de31
 - 2027-01-01 14:06 · V13 · CI · verte avant revue · b95e3b10
+- 2027-01-01 14:06 · V13 · review · lancé (Opus) · b95e3b10
