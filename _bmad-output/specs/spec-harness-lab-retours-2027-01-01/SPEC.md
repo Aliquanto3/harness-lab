@@ -3,13 +3,13 @@
 Retours sur la 2.11.0. Constats lus dans `main` 823da3e8 et vérifiés dans l'application avec le faux modèle quand c'est écrit « vu ». `static/` = `src/harness_lab/web/static/`.
 Registre des 30 demandes : `docs/retours-2027-01-01/retours.md`. Maquettes : [maquettes-lot-v.html](maquettes-lot-v.html).
 
-## À trancher par Anaël
+## Décisions d'Anaël (2027-01-01)
 
-| N° | Question | Recommandation |
+| N° | Question | Choix |
 |---|---|---|
 | D1 | Étapes guidées : tous les scénarios, ou le tronc commun d'abord | Tous (33), en trois stories |
-| D2 | Maquettes du bilan, de la barre du haut et de l'évaluation | Les valider telles quelles ; « Économisé… » quitte la barre pour le bilan |
-| D3 | MCP : « Stateless / Introduction » ou « Stateless / Handshake » | « Handshake » : le mot de la documentation MCP ; « Introduction » n'est que notre traduction |
+| D2 | Maquettes du bilan, de la barre du haut et de l'évaluation | Validées ; « Économisé… » quitte la barre pour le bilan |
+| D3 | MCP : « Stateless / Introduction » ou « Stateless / Handshake » | « Stateless / Handshake » |
 
 ## Audits
 
