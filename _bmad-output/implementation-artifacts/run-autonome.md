@@ -198,3 +198,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 18:34 · V14 · recette · le choix de version MCP ne vaut que pour le glossaire, le texte gris le dit · -
 - 2027-01-01 19:12 · V14 · essai · script complet : R09, R14 (état « Mon texte »), R11 (modules 1 à 8, fin de parcours) ; R18 échoue comme attendu sans la retouche ; modules 9 à 11 à jouer avec V9 · -
 - 2027-01-01 19:12 · V11 · retouche · « dernier » collé à son cadre (R18), 267 vérifications E2E, 0 échec, 21 échecs sans le correctif, PR 436 · 3e82ffae
+- 2027-01-01 19:21 · RUN · pause · redémarrage du PC demandé par Anaël ; V8 (revue, hl-w2) et V9 (dev, hl-w9) priés de commiter, pousser et rendre la main ; aucun nouvel agent avant la reprise · -
