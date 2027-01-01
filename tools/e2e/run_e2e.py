@@ -17069,9 +17069,9 @@ def _call_cost(step) -> tuple[str, str]:
     return row.locator("td").inner_text(), row.get_attribute("title") or ""
 
 
-# The texts of a step's body heavier than 400, its titles (`.label`) and buttons apart.
+# The texts of a step's body heavier than 400, its titles (`.label`), badges and buttons apart.
 _BOLD_TEXTS_JS = """body => [...body.querySelectorAll('*')]
-  .filter(e => !e.closest('.label, button, pre, .step-badge')
+  .filter(e => !e.closest('.label, button, pre, .step-badge, .trigger-badge-model')
     && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())
     && e.getClientRects().length && +getComputedStyle(e).fontWeight > 400)
   .map(e => e.textContent.trim().slice(0, 40))"""
