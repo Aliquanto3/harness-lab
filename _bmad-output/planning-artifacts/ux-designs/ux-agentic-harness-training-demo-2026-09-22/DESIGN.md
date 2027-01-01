@@ -81,6 +81,7 @@ colors:
   measure-energy-fill: '#FFD84D'
   measure-carbon: '#1B7043'
   measure-water: '#1769C2'
+  measure-tokens: '#A8431F'
   primary-dark: '#8DB0F7'
   primary-deep-dark: '#B3CBFA'
   primary-soft-dark: '#1A2742'
@@ -152,6 +153,7 @@ colors:
   measure-energy-fill-dark: '#F0D27A'
   measure-carbon-dark: '#8CC7A0'
   measure-water-dark: '#8DB0F7'
+  measure-tokens-dark: '#EE9570'
 typography:
   # Base ; le mode projection (story 34, NFR-9) multiplie toute la rampe par 9/7, dans app.css.
   # Story 2 of 2026-09-30: a notch lower (19 → 18 px), under the shared bar.
@@ -975,6 +977,7 @@ components:
 > | segments `system-prompt`, `global-memory`, `tool-descriptions`, `history`, `rag`, `tool-results`, `message`, `free` | `cat-1`, `cat-8`, `cat-6`, `cat-7`, `cat-2`, `cat-5`, `cat-4`, `surface-alt` | `produced-soft` / `reasoning-soft` | `surface-alt` / `accent-doux` |
 > | `json-key` / `json-string` / `json-literal` | `primaire-vif` / `alerte-texte` / `succes` | `logo-tile` / `picto-*` | `sur-encre` / `pictogramme-*` |
 > | `measure-duration` / `measure-cost` / `measure-energy`, `measure-energy-fill` / `measure-carbon` / `measure-water` | hors charte (V2 du 2027-01-01) : gris, violet, jaune (trait et fond de l'éclair), vert, bleu | emploi | icône d'une mesure seulement, par `measureIcon(kind)` ; le nom de la mesure reste écrit |
+> | `measure-tokens` | hors charte (V15 du 2027-01-01) : orange brique, distinct du jaune de l'électricité, 4,1:1 au moins sur tous les fonds de texte, clair et sombre | emploi | icône d'une ligne comptée en tokens (lu, écrit, débits, réflexion, réponse) dans `footprintTable` ; le nom de la mesure reste écrit |
 
 # HarnessLab — Design Spine
 

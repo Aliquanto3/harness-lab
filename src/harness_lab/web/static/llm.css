@@ -1528,7 +1528,12 @@ s.llm-transfo-token {
   outline-offset: 2px;
 }
 
+/* V15: one box per added token, which goes to the next line whole; alone wider than the box, it
+   wraps inside itself. */
 .llm-sofar-token {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: top;
   border-bottom: 1px dotted var(--color-ink-soft);
   background: var(--color-produced-soft);
 }

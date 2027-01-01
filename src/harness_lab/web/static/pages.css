@@ -588,6 +588,10 @@
   color: var(--color-measure-water);
 }
 
+.measure-icon.measure-tokens {
+  color: var(--color-measure-tokens);
+}
+
 /* A text is no element: `.ico:only-child` would take the gap for a pictogram alone. */
 .footprint-table th .ico,
 span.footprint-line .ico,
