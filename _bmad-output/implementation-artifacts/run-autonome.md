@@ -233,3 +233,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 22:50 · V15 · décision · icônes lu, écrit, débits, réflexion, réponse : une sixième couleur commune « tokens », au lieu de demander à Anaël ; sa demande disait « en couleur au lieu de noir » · -
 - 2027-01-01 22:50 · V13 · reporté · page Évaluation : deux listes 1-2-3 l'une sous l'autre, réponses affichées deux fois après l'exécution ; à juger par Anaël en recette · -
 - 2027-01-01 22:56 · RUN · parcours complet · scénarios touchés par V9 rejoués sur main c0706c08 : voir tmp/parcours-v9/bilan.txt, c1 vert · c0706c08
+- 2027-01-01 23:28 · V15 · dev · terminée, critères tenus, E2E 0 échec, PR 439 ; R20 : « 1.5 » venait du script de capture, pas de l'application · 186662b2
