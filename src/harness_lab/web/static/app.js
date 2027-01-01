@@ -2385,11 +2385,10 @@ function hookTrigger(step) {
   return ["before_tool", "after_tool"].includes(step.payload.point) ? step.trigger : null;
 }
 
-async function setOption(brickId, id, enabled) {
-  // A tool of the tools brick, a server of the MCP brick, the MCP documentation mode, a
-  // skill of the skills brick, or a hook of the hooks brick.
-  const [path, body] =
-    brickId === "rag_rerank"
+// A tool of the tools brick, a server of the MCP brick, the MCP documentation mode, a skill of
+// the skills brick, or a hook of the hooks brick: its intention and what it says.
+function optionIntention(brickId, id, enabled) {
+  return brickId === "rag_rerank"
       ? ["/api/intentions/rag_rerank", { enabled }]
       : brickId === "short_memory" && id === "short_memory.auto_clear" // P6: its one option
       ? ["/api/intentions/auto_clear", { enabled }]
@@ -2406,6 +2405,10 @@ async function setOption(brickId, id, enabled) {
           : brickId === "hooks"
             ? ["/api/intentions/hook", { hook: id, enabled }]
             : ["/api/intentions/tool", { tool: id, enabled }];
+}
+
+async function setOption(brickId, id, enabled) {
+  const [path, body] = optionIntention(brickId, id, enabled);
   try {
     const response = path ? await postIntention(path, body) : { ok: false };
     if (response.ok) return; // `bricks_changed` redraws the card
@@ -4067,15 +4070,21 @@ function renderScenarioTodo(scenario) {
 // points at the element to use (`guide-target`, `aria-current="step"`) and never moves the
 // focus, opens a menu or a pane by itself. The vocabulary is `session/guide.py`'s (a test
 // reads both lists).
-const GUIDE_TARGETS = ["chip", "send", "brick", "system_prompt_edit", "replay", "answer", "reasoning", "compare"];
-const GUIDE_ACTIONS = ["fill", "send", "brick_off", "set_system_prompt", "replay", "open_reasoning", "open_compare"];
-const GUIDE_FRONT_CONDITIONS = ["prompt_filled", "compare_opened"];
+const GUIDE_TARGETS = ["chip", "send", "brick", "system_prompt_edit", "replay", "answer", "reasoning", "compare", "drawer", "option", "clear", "clear_cache", "step", "orchestration", "context", "schema", "gauge", "cache_gauge", "hooks_band", "approval", "overflow", "trifecta", "map", "spend", "page"];
+const GUIDE_ACTIONS = ["fill", "send", "brick_off", "set_system_prompt", "replay", "open_reasoning", "open_compare", "brick_on", "option_on", "option_off", "try_guardrail", "clear", "clear_cache", "open_step", "open_drawer", "open_map", "open_spend", "open_page"];
+const GUIDE_FRONT_CONDITIONS = ["prompt_filled", "compare_opened", "step_opened", "drawer_opened", "map_opened", "spend_opened"];
+const GUIDE_STEP_TYPES = ["tool", "tool_doc", "reinject", "call", "delegate", "rag", "rerank", "compression", "hook", "outbound"];
+// Actions the session refuses outside `idle`: the button is greyed during a turn.
+const GUIDE_IDLE_ACTIONS = ["send", "replay", "clear", "clear_cache", "try_guardrail"];
+// The brick that offers a tool of the harness; any other tool is the tools brick's or a server's.
+const GUIDE_HARNESS_TOOLS = { remember: "global_memory", load_skill: "skills", load_tool_doc: "mcp", delegate: "subagent" };
 
 let guideDrawn = null; // the key of the line last drawn
 let guideItemsFor = null; // the scenario and language whose step list is built
 let guideTargetNode = null;
 let guideBusy = false; // « Faire cette étape » or « Scénario suivant » under way: a second click sends nothing
 let guideNavBlock = null; // why the scenario arrows are greyed outside a turn's end, else null
+let guideRefused = null; // V7: the action that could not be done, its step and why
 let guideRefocus = null; // the scenario left by « Scénario suivant », to give the focus back
 
 // The active scenario's tour, when the session's last state is about it; `null` otherwise.
@@ -4092,13 +4101,74 @@ function guideFinished() {
   return t(scenarioTarget(1) ? "main.h1_guide.finished" : "main.h1_guide.finished_last");
 }
 
-function guideLine({ g, scenario }) {
+// V7: what the current step needs and does not have, with the reason the session gives
+// elsewhere (the brick's card, the schema's node): `blocks` when the step cannot be done at all
+// (the brick to switch on, or that offers the tool), else the step stays to do.
+function guideObstacle(step) {
+  const brickWhy = (id) => {
+    const brick = store.bricks?.bricks.find((b) => b.id === id);
+    return brick && !brick.available ? brick.reason_text : null;
+  };
+  const nodeWhy = (id) => {
+    const node = (store.architecture?.nodes ?? []).find((n) => n.id === id);
+    return node && !node.available ? node.reason_text : null;
+  };
+  const [action, arg = ""] = (step.action || "").split(":");
+  const [condition, tool = ""] = step.done_when.split(":");
+  const blocking = [];
+  if (action === "brick_on") blocking.push(arg);
+  if (action === "option_on") blocking.push(arg.split(".")[0]);
+  const needed = [];
+  if (condition === "tool_called" || condition === "tool_asked") {
+    const server = tool.includes("__") ? tool.split("__")[0] : null;
+    blocking.push(server ? "mcp" : (GUIDE_HARNESS_TOOLS[tool] ?? "tools"));
+    needed.push(server ? `mcp.${server}` : `tools.${tool}`);
+  }
+  for (const id of blocking) if (brickWhy(id)) return { why: brickWhy(id), blocks: true };
+  if (step.needs) needed.push(step.needs);
+  const why = needed.map((id) => (id.includes(".") ? nodeWhy(id) : brickWhy(id))).find(Boolean);
+  return why ? { why, blocks: false } : null;
+}
+
+// V7: what the line says and offers now. `role`: `next` (the scenario that follows), `read`,
+// `do`, `replay` (the last turn went without the tool), `skip` (the step cannot be done: refused,
+// or its brick is missing), `null` (the learner decides); `text` the step's sentence, `why` the
+// reason beside it, in its place when the step is refused or missed.
+function guideNow(state) {
+  const { g, scenario } = state;
+  const next = findScenario(scenarioTarget(1)) ?? null;
+  if (g.current === null) return { role: next ? "next" : null, next, text: guideFinished(), why: "", finished: true };
+  const step = scenario.guide_steps[g.current];
+  const last = scenario.guide_steps.slice(g.current + 1).every((s) => s.optional);
+  const text = scenario.do_steps_text?.[g.current] ?? "";
+  const offer = (role, why = "", alone = false) => {
+    const leave = last && (role === "read" || role === "skip" || step.optional) && next;
+    return { role: leave ? "next" : role, next: leave ? next : null, text: alone ? "" : text, why, step };
+  };
+  const refused = guideRefused;
+  if (refused && refused.scenario === scenario.id && refused.step === g.current && refused.turns === store.turns.length)
+    return offer("skip", refused.why, true);
+  const obstacle = guideObstacle(step);
+  if (obstacle?.blocks) return offer("skip", obstacle.why);
+  if (g.steps[g.current].missed) {
+    const tool = toolLabel(step.done_when.split(":")[1]);
+    return offer("replay", t("main.h1_guide.missed", { tool }), true);
+  }
+  const why = obstacle?.why ?? "";
+  if (step.action) return offer("do", why);
+  if (step.done_when === "manual") return offer("read", why);
+  // The learner's decision; the card it is about never came (the turn is over): no dead end.
+  const [target] = step.target.split(":");
+  const waited = target === "approval" || target === "overflow";
+  const missing = waited && store.sessionState?.state === "idle" && shownTurns().length > 0 && !guideTargetElement(state);
+  return offer(missing ? "skip" : null, why);
+}
+
+const guideSaid = ({ text, why }) => [text, why].filter(Boolean).join(" ");
+
+function guideLine({ g }, now) {
   if (g.current === null) return guideFinished();
-  return t("main.h1_guide.step", {
-    n: String(g.current + 1),
-    total: String(g.steps.length),
-    text: scenario.do_steps_text?.[g.current] ?? "",
-  });
+  return t("main.h1_guide.step", { n: String(g.current + 1), total: String(g.steps.length), text: guideSaid(now) });
 }
 
 // The counter of the visible line, « Étape 2 sur 3 » (« 3 étapes faites » once finished).
@@ -4113,13 +4183,32 @@ function guidePost(path, body) {
   return fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
 }
 
-// A condition only the page sees (`prompt_filled:i`, `compare_opened`), sent when a step of
-// the tour still waits for it.
+// A condition only the page sees (`GUIDE_FRONT_CONDITIONS`), sent when a step of the tour
+// still waits for it.
 function guideSignal(condition) {
   const state = guideState();
   if (!state) return;
   const waiting = state.scenario.guide_steps.some((s, i) => s.done_when === condition && !state.g.steps[i].done);
   if (waiting) guidePost("/api/intentions/guide_mark", { signal: condition });
+}
+
+// V7: the types (`GUIDE_STEP_TYPES`) a line of Orchestration answers to; a sub-agent's: none.
+function guideRowKinds(row) {
+  if (row.sub) return [];
+  return [row.kind, row.outbound?.length ? "outbound" : null].filter((kind) => GUIDE_STEP_TYPES.includes(kind));
+}
+
+function guideStepOpened(kinds) {
+  for (const kind of kinds ?? []) guideSignal(`step_opened:${kind}`);
+}
+
+// The last line of that type in the conversation shown, with its turn.
+function guideRow(type) {
+  for (const turn of shownTurns().toReversed()) {
+    const row = turnRows(turn).findLast((r) => guideRowKinds(r).includes(type));
+    if (row) return { turn, row };
+  }
+  return null;
 }
 
 const guideVisible = (node) => Boolean(node?.isConnected && node.getClientRects().length);
@@ -4132,6 +4221,8 @@ function guideTargetElement(state) {
   if (g.current === null) return null; // U3: the line's own button leads to the next scenario
   const [name, arg] = scenario.guide_steps[g.current].target.split(":");
   const byId = (id) => document.getElementById(id);
+  const inMore = (id) => (byId("more-menu-panel").matches(":popover-open") ? byId(id) : byId("more-actions"));
+  const paneTitle = (id) => document.querySelector(`.pane[data-pane="${id}"] .pane-title`);
   let node = null;
   if (name === "chip") node = document.querySelectorAll("#suggested-prompts .suggested-prompt")[Number(arg)];
   else if (name === "send") node = byId("composer-send");
@@ -4142,10 +4233,35 @@ function guideTargetElement(state) {
     node = byId("system-prompt-text");
     if (!node || node.readOnly) node = byId("brick-name-system_prompt");
   }
-  else if (name === "replay") node = byId("more-menu-panel").matches(":popover-open") ? byId("replay-last") : byId("more-actions");
+  else if (name === "replay") node = inMore("replay-last");
   else if (name === "answer") node = [...document.querySelectorAll("#chat .bubble-model")].at(-1);
   else if (name === "reasoning") node = document.querySelector("#chat details.reasoning-block");
   else if (name === "compare") node = byId("compare-turns");
+  else if (name === "drawer") node = byId(`brick-name-${arg}`);
+  else if (name === "option") {
+    // The option itself while its brick's drawer is open, else the name that opens it.
+    const [brick, option] = [arg.split(".")[0], arg.slice(arg.indexOf(".") + 1)];
+    const key = arg === "rag.rerank" ? "option:rag:rerank" : brick === "guardrails" ? `guardmode:${option.replace("=", ":")}` : `option:${brick}:${option}`;
+    node = document.querySelector(`#detail-drawer [data-focus-key="${cssEscape(key)}"]`) ?? byId(`brick-name-${brick}`);
+  }
+  else if (name === "clear") node = byId("clear-conversation");
+  else if (name === "clear_cache") node = inMore("clear-cache");
+  else if (name === "step") {
+    const line = railNodes.get(guideRow(arg)?.row.key)?.line;
+    node = guideVisible(line) ? line : paneTitle("orch");
+  }
+  else if (name === "orchestration") node = paneTitle("orch");
+  else if (name === "context") node = paneTitle("ctx");
+  else if (name === "schema") node = paneTitle("schema");
+  else if (name === "gauge") node = byId("gauge-bar");
+  else if (name === "cache_gauge") node = byId("cache-gauge");
+  else if (name === "hooks_band") node = document.querySelector("#schema .arch-hook-strip");
+  else if (name === "approval") node = [...document.querySelectorAll("#chat .approval-card")].at(-1);
+  else if (name === "overflow") node = [...document.querySelectorAll("#chat .compact-choices")].at(-1);
+  else if (name === "trifecta") node = byId("trifecta-toggle");
+  else if (name === "map") node = byId("harness-map-open");
+  else if (name === "spend") node = byId("bar-spend-toggle");
+  else if (name === "page") node = document.querySelector(`.site-nav a[href="${arg}"]`);
   if (!node || guideVisible(node)) return node ?? null;
   const panes = byId("pane-menu-toggle");
   return node.closest("[data-pane]") && guideVisible(panes) ? panes : null;
@@ -4191,7 +4307,8 @@ function renderGuide() {
   const shown = Boolean(state?.g.enabled);
   const scenario = findScenario(store.scenarios?.active);
   const todoText = scenario?.todo_text ? `${t("main.scenario.scenario_todo_label")} ${scenario.todo_text}` : "";
-  const line = shown ? guideLine(state) : "";
+  const now = shown ? guideNow(state) : null;
+  const line = shown ? guideLine(state, now) : "";
   const todo = document.getElementById("scenario-todo");
   todo.hidden = shown || !todoText;
   scheduleCappedStrips(); // R9: the capped row's content changed
@@ -4206,6 +4323,12 @@ function renderGuide() {
   toggle.checked = store.guide ? store.guide.enabled : true;
   const key = shown ? JSON.stringify([scenario.id, state.g.steps, state.g.current, store.language?.language, scenarioTarget(1)]) : null;
   const fresh = key !== guideDrawn;
+  if (shown) setText(document.getElementById("guide-step"), now.text);
+  const why = document.getElementById("guide-why");
+  why.hidden = !now?.why;
+  setText(why, now?.why ?? "");
+  // Read out once per change, the reason included.
+  setText(document.getElementById("guide-live"), line);
   if (fresh) {
     guideDrawn = key;
     if (shown) {
@@ -4214,8 +4337,6 @@ function renderGuide() {
         guideItemsFor = itemsKey;
         buildGuideItems(state);
       }
-      const step = state.g.current === null ? null : scenario.guide_steps[state.g.current];
-      document.getElementById("guide-step").textContent = step ? scenario.do_steps_text?.[state.g.current] ?? "" : guideFinished();
       const count = document.getElementById("guide-count");
       count.textContent = guideCount(state);
       count.title = t("main.h1_guide.see_all", { total: String(state.g.steps.length) });
@@ -4224,9 +4345,6 @@ function renderGuide() {
         if (i === state.g.current) item.setAttribute("aria-current", "step");
         else item.removeAttribute("aria-current");
       });
-      document.getElementById("guide-live").textContent = line;
-    } else {
-      document.getElementById("guide-live").textContent = "";
     }
   }
   if (shown) {
@@ -4236,43 +4354,48 @@ function renderGuide() {
       box.checked = Boolean(state.g.steps[i]?.done);
     });
   }
-  renderGuideButton(shown ? state : null);
+  renderGuideButton(now);
   applyGuideTarget(shown ? state : null, fresh);
 }
 
-// U3 + V1: one button, its role given by the step's place and kind, never by the scenario.
-// A step with an action: « Faire cette étape ». A step only read (`manual`, no action): « C'est
-// lu, étape suivante » ticks it; the last one, and every step done: « Scénario suivant :
-// {titre} », the arrow's own `stepScenario(1)`, greyed as the arrow during a turn, with its
-// warning written beside it; after the journey's last scenario, no button once all is done.
-// A step the session observes without an action has no button: it is the learner's decision,
-// declared `learner_decides` in scenarios.yaml (a test checks it). Never `disabled`: a disabled button loses the keyboard focus.
-function renderGuideButton(state) {
+// U3 + V1 + V7: one button, its role given by the step's place, kind and state (`guideNow`),
+// never by the scenario. `next`: « Scénario suivant : {titre} », the arrow's own
+// `stepScenario(1)`, greyed as the arrow during a turn, its warning written beside it; `read`:
+// « C'est lu, étape suivante »; `replay`, with « Passer cette étape » beside it, as a small model
+// may never call the tool; `skip`: « Passer cette étape » in the button's place; `do`: the
+// pictogram « Faire cette étape ». No button when all is done in the journey's last scenario, nor
+// on the learner's decision (`learner_decides` in scenarios.yaml, a test checks it). Never
+// `disabled`: a disabled button loses the keyboard focus.
+function renderGuideButton(now) {
   const button = document.getElementById("guide-do");
+  const skip = document.getElementById("guide-skip");
   const warning = document.getElementById("guide-next-warning");
   const label = button.querySelector(".guide-next-label");
-  const finished = Boolean(state) && state.g.current === null;
-  const step = state && !finished ? state.scenario.guide_steps[state.g.current] : null;
-  const toRead = Boolean(step) && !step.action && step.done_when === "manual";
-  const last = Boolean(step) && state.g.current === state.g.steps.length - 1;
-  const target = finished || (toRead && last) ? findScenario(scenarioTarget(1)) : null;
-  const read = toRead && !target;
-  const name = target ? t("main.h1_guide.next", { title: target.title_text }) : t(read ? "main.h1_guide.read" : "main.h1_guide.do");
-  button.hidden = !target && !read && !step?.action;
-  button.classList.toggle("is-next", Boolean(target));
-  button.classList.toggle("is-read", read);
+  const role = now?.role ?? null;
+  const target = now?.next ?? null;
+  const name = target ? t("main.h1_guide.next", { title: target.title_text }) : t(`main.h1_guide.${role ?? "do"}`);
+  button.hidden = !role;
+  for (const kind of ["next", "read", "replay", "skip"]) button.classList.toggle(`is-${kind}`, role === kind);
   button.setAttribute("aria-label", name);
   button.setAttribute("aria-busy", String(guideBusy));
-  label.textContent = target || read ? name : "";
+  label.textContent = role && role !== "do" ? name : "";
   warning.hidden = !target;
+  const skipFocused = document.activeElement === skip;
+  skip.hidden = role !== "replay";
+  skip.textContent = t("main.h1_guide.skip");
+  if (skipFocused && skip.hidden) button.focus();
   // The button says where to go: the « Parcours terminé » sentence stays for a screen reader
   // only, or the line would take the conversation under its 138 px (rule C1).
   // On a last step still to read, its instruction stays on screen beside the button (V1).
-  document.getElementById("guide-step").classList.toggle("sr-only", finished && Boolean(target));
+  document.getElementById("guide-step").classList.toggle("sr-only", Boolean(now?.finished && target));
   if (target) button.setAttribute("aria-describedby", warning.id);
   else button.removeAttribute("aria-describedby");
   setUnavailable(button, target ? guideNavBlock : null, { after: warning });
-  if (!target || !guideNavBlock) button.title = name; // `setUnavailable` drops the title
+  // V7: what a turn refuses is greyed while one runs; the composer's line says the reason.
+  const [action] = (now?.step?.action || "").split(":");
+  const waits = Boolean(guideNavBlock) && (role === "replay" || (role === "do" && GUIDE_IDLE_ACTIONS.includes(action)));
+  if (waits) markBlocked(button, true, "composer-reason");
+  if (!target || !guideNavBlock) button.title = waits ? `${name}. ${guideNavBlock}` : name; // `setUnavailable` drops the title
   restoreGuideFocus(button);
 }
 
@@ -4301,8 +4424,10 @@ async function guideButton(event) {
   guideRefocus = document.activeElement === button ? store.scenarios?.active ?? null : null;
   try {
     // V1: the button offered on a last step still to read ticks it first.
-    const current = guideState()?.g.current ?? null;
-    if (current !== null) await guidePost("/api/intentions/guide_mark", { step: current, done: true });
+    // V7: an optional step left is not done, so not ticked.
+    const state = guideState();
+    const current = state?.g.current ?? null;
+    if (current !== null && !state.scenario.guide_steps[current].optional) await guidePost("/api/intentions/guide_mark", { step: current, done: true });
     await stepScenario(1);
     if (store.composerError) guideRefocus = null; // refused: nothing was left
   } finally {
@@ -4329,10 +4454,16 @@ async function guideDo() {
 async function guideDoStep(state) {
   const index = state.g.current;
   const { scenario } = state;
-  const [name, arg] = (scenario.guide_steps[index].action || "").split(":");
-  if (!name) return guidePost("/api/intentions/guide_mark", { step: index, done: true }); // V1: « C'est lu »
+  const now = guideNow(state);
+  let [name, arg] = (scenario.guide_steps[index].action || "").split(":");
+  // V1: « C'est lu »; V7: « Passer cette étape ».
+  if (!name || now.role === "skip") return guidePost("/api/intentions/guide_mark", { step: index, done: true });
+  // V7: the step's prompt again; replayed when it was the last one sent, else sent.
+  if (now.role === "replay" && (name !== "send" || shownTurns().at(-1)?.message === scenario.prompts[Number(arg)])) name = "replay";
   store.composerError = null;
   let refusal = null;
+  // What opens over the page would be closed by this very click, still on its way up.
+  if (name.startsWith("open_")) await new Promise((resolve) => setTimeout(resolve));
   try {
     let response = null;
     const input = document.getElementById("composer-input");
@@ -4345,8 +4476,42 @@ async function guideDoStep(state) {
       const prompt = scenario.prompts[Number(arg)];
       response = await postIntention("/api/intentions/send", { message: prompt });
       if (response.ok && input.value === prompt) setFieldText("");
-    } else if (name === "brick_off") {
-      response = await postIntention("/api/intentions/brick", { brick: arg, wanted: false });
+    } else if (name === "brick_off" || name === "brick_on") {
+      response = await postIntention("/api/intentions/brick", { brick: arg, wanted: name === "brick_on" });
+    } else if (name === "option_on" || name === "option_off") {
+      response = await guideOption(arg, name === "option_on");
+    } else if (name === "try_guardrail") {
+      const guardrail = store.bricks?.bricks.find((b) => b.id === "guardrails")?.guardrails?.find((g) => g.id === arg);
+      const example = guardrail?.examples.find((e) => e.id === "trigger");
+      if (example) response = await postIntention("/api/intentions/send", { message: example.message });
+      else refusal = guardrail?.install_text ?? t("common.action_refused");
+    } else if (name === "clear" || name === "clear_cache") {
+      await (name === "clear" ? clearConversation() : clearCache());
+      refusal = store.composerError;
+    } else if (name === "open_step") {
+      const found = guideRow(arg);
+      if (!found) refusal = t("main.h1_guide.no_step");
+      else {
+        revealStep(found.turn, found.row.key, found.row.links ?? []);
+        if (arg === "outbound") {
+          const block = railNodes.get(found.row.key)?.root.querySelector(".outbound-payload");
+          if (block) block.open = true;
+          block?.scrollIntoView({ block: "nearest" });
+        }
+      }
+    } else if (name === "open_drawer") {
+      if (brickRow(arg)) openBrickFromMap(arg);
+      else refusal = t("common.action_refused");
+    } else if (name === "open_map") {
+      openHarnessMap(document.getElementById("harness-map-open"));
+    } else if (name === "open_spend") {
+      const toggle = document.getElementById("bar-spend-toggle");
+      if (toggle.hidden) refusal = t("main.h1_guide.no_spend");
+      else if (document.getElementById("bar-spend-panel").hidden) toggle.click();
+    } else if (name === "open_page") {
+      await guidePost("/api/intentions/guide_do", { step: index }); // before leaving: the tour is the session's
+      location.assign(arg);
+      return;
     } else if (name === "set_system_prompt") {
       response = await postIntention("/api/intentions/system_prompt", { text: scenario.guide_system_prompt_text });
     } else if (name === "replay") {
@@ -4354,7 +4519,7 @@ async function guideDoStep(state) {
     } else if (name === "open_reasoning") {
       const block = document.querySelector("#chat details.reasoning-block");
       if (block) block.open = true;
-      else refusal = t("main.h1_guide.no_reasoning");
+      else refusal = t(shownTurns().length ? "main.h1_guide.no_reasoning_turn" : "main.h1_guide.no_reasoning");
     } else if (name === "open_compare") {
       if (shownTurns().length < 2) refusal = t("main.chat.compare_needs_two");
       else openCompare();
@@ -4369,12 +4534,24 @@ async function guideDoStep(state) {
     refusal = t("main.h1_guide.no_answer");
   }
   if (refusal) {
-    store.composerError = refusal;
+    // V7: said in the tour's line, whose button becomes « Passer cette étape »: no dead end.
+    store.composerError = null;
+    guideRefused = { scenario: scenario.id, step: index, turns: store.turns.length, why: refusal };
     render();
     return;
   }
   await guidePost("/api/intentions/guide_do", { step: index });
   render();
+}
+
+// `tools.search_documents`, `rag.rerank`, `guardrails.pii=block`: the intention its control sends.
+function guideOption(term, enabled) {
+  const [brick, option] = [term.split(".")[0], term.slice(term.indexOf(".") + 1)];
+  if (brick === "guardrails") {
+    const [guardrail, mode] = option.split("=");
+    return postIntention("/api/intentions/guardrail_mode", { guardrail, mode });
+  }
+  return postIntention(...optionIntention(brick === "rag" ? "rag_rerank" : brick, option, enabled));
 }
 
 function initGuide() {
@@ -4391,6 +4568,16 @@ function initGuide() {
     document.getElementById("guide-steps").hidden = !open;
   });
   button.addEventListener("click", guideButton);
+  const skip = document.getElementById("guide-skip");
+  skip.addEventListener("click", async (event) => {
+    const current = guideState()?.g.current ?? null;
+    if (event.detail > 1 || guideBusy || current === null) return;
+    await guidePost("/api/intentions/guide_mark", { step: current, done: true });
+  });
+  // V7: « Dépense » opened (bar.js toggles its panel on the same click).
+  document.getElementById("bar-spend-toggle").addEventListener("click", () => {
+    setTimeout(() => document.getElementById("bar-spend-panel").hidden || guideSignal("spend_opened"));
+  });
   document.getElementById("guide-hide").addEventListener("click", () => guidePost("/api/intentions/guide_enabled", { enabled: false }));
   const toggle = document.getElementById("guide-enabled");
   toggle.addEventListener("change", () => guidePost("/api/intentions/guide_enabled", { enabled: toggle.checked }));
@@ -6817,6 +7004,7 @@ function stepRows(turn, step, i, calls, rows) {
       if (index > 0 && results) {
         rows.push({
           key: `${key}:reinject`,
+          kind: "reinject",
           icon: "return",
           title: t("main.orch.rows.reinject"),
           actor: "harness",
@@ -6848,6 +7036,7 @@ function stepRows(turn, step, i, calls, rows) {
       }
       rows.push({
         key: `${key}:call`,
+        kind: "call",
         icon: turn.kind === "compaction" ? "note" : isFinal ? "chat" : "robot",
         // V1.4 story 4: the compaction turn's only call is the summary.
         title:
@@ -6896,6 +7085,7 @@ function stepRows(turn, step, i, calls, rows) {
       const net = step.outbound?.length ? hostOf(step.outbound[0].url) : null;
       rows.push({
         key,
+        kind: step.started.tool === "load_tool_doc" ? "tool_doc" : "tool",
         icon: harness ? { skills: "book", global_memory: "disk" }[step.brick] || "book" : "wrench",
         // Story 34: a verb; the tool's label follows, as a note.
         title: harness ? step.started.phase_label : net ? t("main.orch.rows.runs_tool_out") : t("main.orch.rows.runs_tool"),
@@ -6918,6 +7108,7 @@ function stepRows(turn, step, i, calls, rows) {
       if (step.approval) figure = step.resolved ? APPROVAL_FIGURES[step.resolved.decision] : t("main.orch.rows.pending");
       rows.push({
         key,
+        kind: "hook",
         icon: HOOK_ICONS[p.hook] || "hook",
         title: step.approval ? t("main.orch.approval.title") : `Hook ${p.hook.toUpperCase()} · ${p.hook_text}`,
         actor: step.approval ? "user" : "harness",
@@ -6973,6 +7164,7 @@ function stepRows(turn, step, i, calls, rows) {
       if (ended) figure = failed ? t("main.orch.error") : `${plural(ended.excerpts.length, "excerpt")} · ${seconds(ended.duration_ms)}`;
       rows.push({
         key,
+        kind: "rag",
         icon: "layers",
         title: t("main.orch.rows.rag_search"),
         actor: "harness",
@@ -6998,6 +7190,7 @@ function stepRows(turn, step, i, calls, rows) {
       }
       rows.push({
         key,
+        kind: "rerank",
         icon: "updown",
         title: t("main.orch.rows.rerank"),
         actor: "harness",
@@ -7014,6 +7207,7 @@ function stepRows(turn, step, i, calls, rows) {
       if (ended) figure = compressionFigure(ended);
       rows.push({
         key,
+        kind: "compression",
         icon: "compress",
         title: step.started.title_text,
         actor: "harness",
@@ -7118,6 +7312,7 @@ function delegateRow(turn, step, key) {
   const failed = Boolean(ended && !["ok", "cancelled"].includes(ended.status));
   return {
     key,
+    kind: "delegate",
     icon: "users",
     title: t("main.orch.sub.title"),
     actor: "model",
@@ -7316,6 +7511,7 @@ function stepNode(row, open, flags) {
       toggleStep(key);
       select(`step:${key}`, readLinks(root));
       if (store.selection === `step:${key}`) revealCall(readLinks(root)); // story 32
+      if (line.getAttribute("aria-expanded") === "true") guideStepOpened(railNodes.get(key)?.kinds); // V7
     });
     root.appendChild(line);
     node = { root, line, ...parts, body: null, bodySig: null };
@@ -7323,6 +7519,7 @@ function stepNode(row, open, flags) {
   }
   node.seen = true;
   node.sticky = Boolean(row.sticky);
+  node.kinds = guideRowKinds(row); // V7
   setText(node.tile, rowLetter(row));
   setPicto(node.icon, row.icon);
   if (node.tile.dataset.discipline !== row.discipline) node.tile.dataset.discipline = row.discipline;
@@ -7529,6 +7726,7 @@ function revealOutbound(componentId) {
   const blocks = [...(railNodes.get(row.key)?.root.querySelectorAll(".outbound-payload") ?? [])];
   for (const block of blocks) block.open = true;
   blocks[0]?.scrollIntoView({ block: "nearest" });
+  guideStepOpened(["outbound"]); // V7
 }
 
 function toggleTurn(id, open) {
@@ -8898,6 +9096,7 @@ async function boot() {
     editorShown(brickId); // T3
     const moved = brickId !== shownBrick; // a mere redraw keeps the reader's scroll, no glow
     shownBrick = brickId;
+    if (moved && brickId) guideSignal(`drawer_opened:${brickId}`); // V7
     applyGuideTarget(store.guide?.enabled ? guideState() : null, false);
     if (!moved || !guideTargetNode?.closest("#detail-drawer")) return;
     guideTargetNode.classList.add("guide-glow");
@@ -8924,7 +9123,7 @@ async function boot() {
   document.getElementById("follow-live").addEventListener("click", followLive);
   document.getElementById("event-log-head").addEventListener("click", toggleJournal);
   initToolbar(document.querySelector(".top-bar")); // D3 (I-16)
-  setupHarnessMap({ bricks: () => store.bricks?.bricks ?? [], scenarios: () => store.scenarios, openBrick: openBrickFromMap });
+  setupHarnessMap({ bricks: () => store.bricks?.bricks ?? [], scenarios: () => store.scenarios, openBrick: openBrickFromMap, opened: () => guideSignal("map_opened") });
   document.getElementById("audit-close").addEventListener("click", () =>
     document.getElementById("audit-dialog").close()
   );

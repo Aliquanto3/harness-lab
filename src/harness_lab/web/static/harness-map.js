@@ -356,6 +356,7 @@ export function openHarnessMap(opener) {
   if (fromGuide) origin = $("scenario-info");
   const dialog = $("harness-map-dialog");
   if (!dialog.open) dialog.showModal();
+  host.opened?.(); // V7: the guided tour's step
 }
 
 export function setupHarnessMap(page) {

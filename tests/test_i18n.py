@@ -157,7 +157,9 @@ def _known_ids() -> dict[str, set[str]]:
     """Every id the French `scenarios.yaml` names, known (its own check is test_program's)."""
     data = _yaml("scenarios.yaml", "fr")
     fields = ("bricks", "tools", "mcp_servers", "skills", "hooks")
-    return {f: {i for s in data["scenarios"].values() for i in s.get(f) or []} for f in fields}
+    known = {f: {i for s in data["scenarios"].values() for i in s.get(f) or []} for f in fields}
+    known["tools"] |= set(_yaml("tools.yaml", "fr")["tools"])  # V7: a tour may tick one
+    return known
 
 
 def _shape(blocks: list) -> list:

@@ -4295,7 +4295,9 @@ p.brick-pending {
 /* U3: the tour done, « Faire cette étape » becomes « Scénario suivant : {titre} » in its place
    (V1: or « C'est lu, étape suivante » on a step only read), a filled button; a long title is cut by an ellipsis (whole in its name and `title`). */
 .guide-do.is-next,
-.guide-do.is-read {
+.guide-do.is-read,
+.guide-do.is-replay,
+.guide-do.is-skip {
   display: inline-block;
   width: auto;
   max-width: 100%;
@@ -4315,17 +4317,23 @@ p.brick-pending {
 }
 
 .guide-do.is-next[hidden],
-.guide-do.is-read[hidden] {
+.guide-do.is-read[hidden],
+.guide-do.is-replay[hidden],
+.guide-do.is-skip[hidden] {
   display: none;
 }
 
 .guide-do.is-next::before,
-.guide-do.is-read::before {
+.guide-do.is-read::before,
+.guide-do.is-replay::before,
+.guide-do.is-skip::before {
   content: none; /* the button is 24 px high by itself */
 }
 
 .guide-do.is-next .ico,
 .guide-do.is-read .ico,
+.guide-do.is-replay .ico,
+.guide-do.is-skip .ico,
 .guide-next-label:empty {
   display: none;
 }
@@ -4339,6 +4347,7 @@ p.brick-pending {
   color: var(--color-ink-soft);
 }
 
+.guide-why[hidden],
 .guide-next-warning[hidden] {
   display: none;
 }
@@ -4347,7 +4356,8 @@ p.brick-pending {
    suivant » with its warning: the suggested prompts, nothing left to send, give their row back to
    the conversation (138 px at 1280 x 720). */
 @media (max-height: 800px) {
-  .pane-body-human:has(.guide-step:not(.sr-only) ~ .guide-do.is-next) .suggested-prompts {
+  .pane-body-human:has(.guide-step:not(.sr-only) ~ .guide-do.is-next) .suggested-prompts,
+  .pane-body-human:has(.guide-why:not([hidden])) .suggested-prompts {
     display: none;
   }
 }

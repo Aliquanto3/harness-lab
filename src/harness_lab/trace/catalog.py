@@ -1297,7 +1297,7 @@ class ScenarioEntry(BaseModel):
     do_steps_text: list[str] | None = None
     prompts: list[str]
     # Lot H (H1): the guided tour's steps (target, condition, action), technical.
-    guide_steps: list[dict[str, str | None]] | None = None
+    guide_steps: list[dict[str, str | bool | None]] | None = None
     guide_system_prompt_text: str | None = None
 
 
@@ -1357,7 +1357,10 @@ class HarnessResetPayload(BaseModel):
 
 
 class GuideStepState(BaseModel):
+    """`missed` (V7): the current step waits for a tool and the last turn ended without it."""
+
     done: bool
+    missed: bool = False
 
 
 class GuideChangedPayload(BaseModel):
