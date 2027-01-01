@@ -1533,13 +1533,19 @@ s.llm-transfo-token {
   background: var(--color-produced-soft);
 }
 
-/* The last one: a frame, bold and the word « dernier », never the colour alone. V11: one box
-   (`inline-block`), which goes to the next line whole, its blank included; longer than a line,
-   it wraps inside the frame. */
-.llm-sofar-token.is-last {
-  display: inline-block;
-  box-sizing: border-box;
+/* The last one: a frame, bold and the word « dernier », never the colour alone. V11: the two
+   are one box, which goes to the next line whole; longer than a line, the token wraps inside
+   its frame, beside the word. */
+.llm-sofar-last {
+  display: inline-flex;
+  /* The last line: the box scrolls to its end, where the word stays in view. */
+  align-items: last baseline;
   max-width: 100%;
+}
+
+.llm-sofar-token.is-last {
+  box-sizing: border-box;
+  min-width: 0;
   padding: 0 2px;
   line-height: 1.4;
   border: var(--spacing-stroke-min) solid var(--color-ink);
@@ -1548,6 +1554,7 @@ s.llm-transfo-token {
 }
 
 .llm-sofar-mark {
+  flex: none;
   margin-left: var(--spacing-1);
   color: var(--color-ink-soft);
   font: var(--typography-label-font-weight) var(--typography-label-font-size) / 1 var(--typography-body-font-family);
