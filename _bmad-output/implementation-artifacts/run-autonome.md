@@ -56,3 +56,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 13:00 · V6 · dev · lancé (Sonnet), sans cadrage · 1439c8d0
 - 2027-01-01 13:00 · V12 · dev · lancé (Sonnet), sans cadrage · 1439c8d0
 - 2027-01-01 13:00 · V13 · dev · lancé (Opus), fiche · 1439c8d0
+- 2027-01-01 13:49 · V2 · dev · fini, 684 + 669 tests ciblés, 9 scénarios E2E verts · a052de31
