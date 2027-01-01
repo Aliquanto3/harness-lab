@@ -7,6 +7,9 @@ the summary. No model is loaded, nothing leaves the machine.
 
 from __future__ import annotations
 
+import json
+import re
+
 import pytest
 from fake_engine import FakeEngine
 from pydantic import SecretStr
@@ -22,6 +25,7 @@ from test_turn import _run
 from harness_lab import config
 from harness_lab.compression.port import Compressed, load_compression_content
 from harness_lab.compression.surprisal import SurprisalCompressor
+from harness_lab.messages import sentence
 from harness_lab.models.openai_chat import session_spend
 from harness_lab.session import compression_choice
 from harness_lab.session.app_session import AppSession, SendRefused
@@ -157,8 +161,8 @@ def test_criterion_2_a_cloud_llm_says_what_leaves_and_its_cost_before_sending_an
     assert summary["state"] == "confirm" and summary["text"] is None
     assert plain(summary["notice_text"]) == (
         f"Part vers Groq (États-Unis (Groq)) : le texte de {len(EXAMPLE)} caractères est envoyé"
-        f" tel quel pour être résumé. Coût estimé : environ {plain(cost)}. Rien n'est envoyé"
-        " avant votre accord."
+        f" tel quel pour être résumé. Coût estimé : jusqu'à environ {plain(cost)}. Rien n'est"
+        " envoyé avant votre accord."
     )
     assert columns["rules"]["state"] == "done"
     # The click on « Envoyer et comparer »: only the summary, with the confirmation.
@@ -225,7 +229,7 @@ def test_a_failing_variant_is_its_own_column_with_its_reason_and_the_others_go_o
 
     assert columns["rules"]["state"] == "error"
     assert columns["rules"]["reason_text"] == (
-        "Cette variante a échoué (ValueError : format inattendu). Le texte reste tel quel."
+        "Cette variante a échoué. Format inattendu. Le texte reste tel quel."
     )
     assert columns["rules"]["text"] is None
     assert columns["abstractive"]["state"] == "done" and columns["abstractive"]["text"] == SUMMARY
@@ -443,3 +447,114 @@ def test_comparing_keeps_the_llm_screen_s_last_distribution():
 
     assert session._lab_top is kept
     session.close()
+
+
+def test_the_cost_announced_is_never_under_what_the_call_may_cost():
+    """V6: the answer may be as long as the text, and a provider that counts more tokens than
+    HarnessLab estimates (here 1.5 for one) raises the limit sent, so the notice's cost too."""
+    provider = Provider(sse(delta(content=SUMMARY), delta("stop")))
+    session, entry = cloud_session(provider)
+    session._ratios[entry.id] = 1.5
+
+    notice = session.compression_compare(("abstractive",))
+    [column] = notice["columns"]
+    session.compression_compare(("abstractive",), True, notice["text_id"])
+
+    [request] = provider.requests
+    body = json.loads(request.content)
+    limit = body[entry.max_tokens_field]
+    read = sum(len(m["content"]) for m in body["messages"]) / 4 * 1.5
+    worst = (read * 0.33 + limit * 0.71) / 1_000_000
+    shown = re.search(r"jusqu'à environ ([\d,]+)", plain(column["notice_text"]))
+    assert shown is not None
+    announced = float(shown[1].replace(",", "."))
+    assert announced >= worst * 0.97  # two significant digits shown
+    session.close()
+
+
+# ---------- V6: the titles, the failure said in sentences, the summary's limit ----------
+
+
+class Bounds(ProbEngine):
+    """`ProbEngine` that keeps the output limit each call was given."""
+
+    def __init__(self, **kw) -> None:  # noqa: ANN003
+        super().__init__(**kw)
+        self.bounds: list[int] = []
+
+    def complete(self, prompt_ids, stop, max_tokens, cancel, **kw):  # noqa: ANN001, ANN201
+        self.bounds.append(max_tokens)
+        return super().complete(prompt_ids, stop, max_tokens, cancel, **kw)
+
+
+def summary_of(text: str, window: int = 16384, output: str = SUMMARY) -> tuple[Bounds, dict]:
+    engine = Bounds(outputs=[output], template=QWEN.decode("utf-8"), architecture="qwen35")
+    session = AppSession(
+        config.Config(values={"context": {"window": window, "near_limit_ratio": 0.8}}),
+        engine_factory=lambda path, n_ctx: engine,
+        compressor_factory=Compressors(),
+    )
+    session.boot("fake.gguf").result()
+    session.set_brick("compression", True)
+    session.join()
+    session._compare_source = ("Résultat de l'outil « read_file »", text)
+    [column] = session.compression_compare(("abstractive",))["columns"]
+    session.close()
+    return engine, column
+
+
+def test_each_column_is_headed_by_the_variant_s_title_in_three_languages():
+    expected = {
+        "fr": ["Règles (Headroom)", "Surprise", "Résumé"],
+        "en": ["Rules (Headroom)", "Surprise", "Summary"],
+        "de": ["Regeln (Headroom)", "Überraschung", "Zusammenfassung"],
+    }
+    session = local_session(prob_engine([SUMMARY]))
+    for lang, titles in expected.items():
+        if lang != "fr":  # the session starts in French
+            session.set_language(lang)
+            session.join()
+        columns = session.compression_compare()["columns"]
+        assert [c["label_text"] for c in columns] == titles
+    session.close()
+
+
+def test_the_summary_s_limit_is_the_text_s_own_tokens_not_the_compaction_s():
+    engine, column = summary_of("ab " * 300)  # 899 bytes once stripped, one token each
+    assert engine.bounds == [899]
+    assert column["state"] == "done" and column["text"] == SUMMARY
+
+
+def test_the_summary_s_limit_stays_within_the_window():
+    engine, column = summary_of("ab " * 900, window=4096)  # 2699 tokens: no room for as many
+    [bound] = engine.bounds
+    assert bound == 4096 - len(engine.calls[0])
+    assert 64 <= bound < 2699
+    assert column["state"] == "done"
+
+
+def test_a_summary_with_no_room_left_is_not_asked_and_is_said_in_sentences():
+    engine, column = summary_of("ab " * 1400, window=4096)  # 4199 tokens: over the window
+    assert engine.bounds == []
+    assert column["reason_text"] == (
+        "Cette variante a échoué. Le texte à résumer ne tient pas dans la fenêtre du modèle."
+        " Le texte reste tel quel."
+    )
+
+
+@pytest.mark.parametrize(
+    ("raised", "closed"),
+    [
+        ("boom", "Boom."),
+        ("boom.", "Boom."),
+        ("boom !", "Boom !"),
+        ("boom :", "Boom."),
+        ("l'appel a échoué", "L'appel a échoué."),
+        ("état inconnu", "État inconnu."),
+        ("llama_decode returned -1", "llama_decode returned -1."),
+        ("c:/poids/a.bin est absent", "c:/poids/a.bin est absent."),
+        ("  ", ""),
+    ],
+)
+def test_a_failure_s_cause_is_a_sentence_closed_by_one_mark(raised: str, closed: str):
+    assert str(sentence(ValueError(raised))) == closed

@@ -520,7 +520,8 @@ session:
     unavailable_effect: "La brique « Compression » est indisponible ; le reste de HarnessLab fonctionne."
     load_failed_reason: "Indisponible : Headroom n'a pas pu être chargé ({kind}: {cause}). Demandez à votre formateur de le réinstaller, puis relancez HarnessLab."
     close_failed: Le compresseur n'a pas pu être fermé.
-    text_failed: "{source} : la compression a échoué ({kind}: {cause})."
+    text_failed: "{source} : la compression a échoué. {cause}"
+    text_failed_unknown: "{source} : la compression a échoué."
     failed:
       message: La compression d'un texte a échoué.
       effect: "Le texte d'origine part tel quel ; le tour continue."
@@ -2143,7 +2144,7 @@ compression:
     notes:
       surprisal_local: "Reste sur le poste, aucun coût. Plus lente que les règles : le modèle lit tout le texte."
       abstractive_local: "Reste sur le poste, aucun coût. Plus lent que les règles : le modèle écrit un résumé par texte."
-      abstractive_cloud: "Chaque texte compressé part vers {provider} ({hosting}). Coût estimé : environ {cost} par texte de {chars} caractères."
+      abstractive_cloud: "Chaque texte compressé part vers {provider} ({hosting}). Coût estimé : jusqu'à environ {cost} par texte de {chars} caractères."
       abstractive_unpriced: "Chaque texte compressé part vers {provider} ({hosting}). Le prix de ce modèle n'est pas déclaré : coût inconnu."
     stale: "La variante choisie ({id}) n'existe pas : les règles servent à la place."
     unusable_now: "La variante choisie ne peut pas servir avec le modèle actif : {reason} Les textes partent sans être compressés."
@@ -2178,10 +2179,11 @@ compression:
     tokens_value: "{before} → {after}"
     ratio_value: "{percent} de moins"
     ratio_none: "aucun gain"
-    cloud_notice: "Part vers {provider} ({hosting}) : le texte de {chars} caractères est envoyé tel quel pour être résumé. Coût estimé : environ {cost}. Rien n'est envoyé avant votre accord."
+    cloud_notice: "Part vers {provider} ({hosting}) : le texte de {chars} caractères est envoyé tel quel pour être résumé. Coût estimé : jusqu'à environ {cost}. Rien n'est envoyé avant votre accord."
     cloud_notice_unpriced: "Part vers {provider} ({hosting}) : le texte de {chars} caractères est envoyé tel quel pour être résumé. Le prix de ce modèle n'est pas déclaré : coût inconnu. Rien n'est envoyé avant votre accord."
     empty: "Cette variante n'a rendu aucun texte. Le texte reste tel quel."
-    failed: "Cette variante a échoué ({kind} : {cause}). Le texte reste tel quel."
+    failed: "Cette variante a échoué. {cause} Le texte reste tel quel."
+    failed_unknown: "Cette variante a échoué. Le texte reste tel quel."
     no_content: "Les textes de la compression sont invalides : il n'y a rien à comparer."
 
 # `guardrails/availability.py` (story 4, CAP-5): why the brick cannot be used yet.

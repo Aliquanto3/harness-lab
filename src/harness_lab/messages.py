@@ -279,6 +279,24 @@ class Lazy:
         return f"Lazy({self})"
 
 
+# A word of letters, as « l'appel » or « sous-agent », up to a space, a mark or the end.
+_PLAIN_WORD = re.compile(r"[^\W\d_]+(?:['’-][^\W\d_]+)*(?=[,;:.!?…]?(?:\s|$))")
+
+
+def sentence(value: Any) -> Lazy:
+    """`value` as a full sentence in the language it is rendered in, opened by a capital and
+    closed by one mark, so it reads between two others; empty when there is nothing to say. A
+    first word that is no plain word (`llama_decode`, a path, a URL) keeps its letters."""
+
+    def text(lang: str, value: Any = value) -> str:
+        said_ = str(render(value, lang)).strip().rstrip(" :;,")
+        if _PLAIN_WORD.match(said_):
+            said_ = said_[0].upper() + said_[1:]
+        return said_ if not said_ or said_.endswith((".", "!", "?", "…")) else f"{said_}."
+
+    return Lazy(text)
+
+
 # The separators of a number, by language: thousands, then decimals. French groups with a
 # narrow no-break space (U+202F); a module that wrote another space keeps its own for `fr`.
 _SEPARATORS = {"fr": (" ", ","), "en": (",", "."), "de": (".", ",")}

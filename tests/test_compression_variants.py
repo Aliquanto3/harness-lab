@@ -363,7 +363,7 @@ def test_an_unwritable_settings_file_is_never_rewritten_and_the_choice_holds_for
     config.settings_path().write_text("{not json", encoding="utf-8")
     answer = session.select_other_model("compression", "abstractive")
     assert answer == (
-        "résumé sert pour cette séance, mais le choix n'a pas pu être enregistré dans"
+        "Résumé sert pour cette séance, mais le choix n'a pas pu être enregistré dans"
         " settings.json."
     )
     assert config.settings_path().read_text(encoding="utf-8") == "{not json"
@@ -437,7 +437,9 @@ def test_criterion_3_a_failing_llm_keeps_the_original_text_and_the_trace_says_wh
     assert item["error_text"].startswith(
         "Résultat de l'outil « read_file » : la compression a échoué"
     )
-    assert item["error_text"].endswith("(RuntimeError: moteur en panne).")
+    assert item["error_text"] == (
+        "Résultat de l'outil « read_file » : la compression a échoué. Moteur en panne."
+    )
     assert item["error_text"] in ended["error_text"]
     assert events["harness_error"]  # the failed call, said apart
     [result] = [s for s in events["context_rendered"][-1]["segments"] if s["kind"] == "tool_result"]
@@ -516,13 +518,14 @@ def test_criterion_2_with_a_cloud_llm_the_surprisal_is_greyed_and_the_summary_sh
         options["abstractive"]["available"] is True
         and options["abstractive"]["reason_text"] is None
     )
-    # 2 000 characters = 500 tokens + 120 of instruction in, 250 out, at 0,33 / 0,71 $ per Mtok.
-    expected = (620 * 0.33 + 250 * 0.71) / 1_000_000
+    # 2 000 characters = 500 tokens + 120 of instruction in, at most 500 out (V6: the
+    # call's limit), at 0,33 / 0,71 $ per Mtok.
+    expected = (620 * 0.33 + 500 * 0.71) / 1_000_000
     assert compression_choice.estimate_usd(entry, 2000, 4.0) == pytest.approx(expected)
     note = options["abstractive"]["note_text"].replace("\u202f", " ").replace("\xa0", " ")
     assert note == (
-        "Chaque texte compressé part vers Groq (États-Unis (Groq)). Coût estimé : environ"
-        " 0,00038 $ par texte de 2 000 caractères."
+        "Chaque texte compressé part vers Groq (États-Unis (Groq)). Coût estimé : jusqu'à"
+        " environ 0,00056 $ par texte de 2 000 caractères."
     )
     # The tab says the same and offers « Rendre actif » for the summary only.
     cards = {m["key"]: m for m in session.other_models_view()["models"]}
@@ -734,7 +737,7 @@ def test_a_surprisal_that_cannot_read_lends_nothing():
 
 
 def test_a_summary_cut_at_its_bound_is_refused_and_the_original_kept():
-    long = "Résumé " + "très " * 120  # 600 characters: one token each, over the bound of 64
+    long = "x" * (len(ORIGINAL.encode("utf-8")) + 50)
     engine = prob_engine([call("read_file", path="journal_serveur.log"), long, "Disque plein."])
     session = AppSession(
         config.Config(
@@ -756,9 +759,16 @@ def test_a_summary_cut_at_its_bound_is_refused_and_the_original_kept():
 
     item = events["compression_ended"][0]["items"][0]
     assert item["changed"] is False and item["text_after"] is None
-    assert item["error_text"].endswith(
-        "(KeyedError: Le résumé a atteint la limite de 64 tokens sans finir : un texte coupé"
-        " n'est pas gardé.)."
+    bound = item["tokens_before"]  # V6: the text's own tokens, not the compaction's 64
+    assert bound > 64
+    assert item["error_text"] == (
+        "Résultat de l'outil « read_file » : la compression a échoué. Le résumé a atteint la"
+        f" limite de {bound} tokens sans finir : un texte coupé n'est pas gardé."
+    )
+    [failure] = events["harness_error"]
+    assert failure["cause"] == (
+        f"Le résumé a atteint la limite de {bound} tokens sans finir : un texte coupé n'est pas"
+        " gardé."
     )
     assert events["turn_ended"][0]["status"] == "completed"
     [result] = [s for s in events["context_rendered"][-1]["segments"] if s["kind"] == "tool_result"]
