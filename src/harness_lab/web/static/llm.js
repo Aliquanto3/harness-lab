@@ -1287,8 +1287,11 @@ function renderSoFar() {
   const nodes = [el("span", "llm-sofar-start", shown(start))];
   tokens.forEach((token, index) => {
     const last = index === tokens.length - 1;
-    nodes.push(el("span", last ? "llm-sofar-token is-last" : "llm-sofar-token", shown(token.text)));
-    if (last) nodes.push(el("span", "llm-sofar-mark", text("stages.output.sofar_last_text")));
+    const chip = el("span", last ? "llm-sofar-token is-last" : "llm-sofar-token", shown(token.text));
+    if (!last) return nodes.push(chip);
+    const tail = el("span", "llm-sofar-last"); // V11: the frame and « dernier » on one line
+    tail.append(chip, el("span", "llm-sofar-mark", text("stages.output.sofar_last_text")));
+    nodes.push(tail);
   });
   const body = $("llm-step-text");
   body.replaceChildren(...nodes);
