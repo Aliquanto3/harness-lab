@@ -6043,9 +6043,53 @@ def _attach_trio(r: Run) -> None:
             str(m),
         )
     page.click("#trifecta-toggle")
+    _attach_trio_tour(r)
     page.locator(".mcp-joined-remove").first.click()
     page.fill("#composer-input", "")
     page.set_viewport_size(size)
+
+
+def _attach_trio_tour(r: Run) -> None:
+    """V8: in that state the tour's line keeps one row: at each step its button, named, is under
+    the mouse; the counter brings back the whole sentence and the prompts, in one click."""
+    page = r.page
+    shown = """() => { const s = document.getElementById("guide-step");
+      const d = document.getElementById("guide-do");
+      return { row: document.querySelector(".guide-line").getBoundingClientRect().height,
+        whole: s.scrollWidth <= s.clientWidth || getComputedStyle(s).display === "inline",
+        label: d.querySelector(".guide-next-label").getClientRects().length,
+        prompts: document.getElementById("suggested-prompts").getClientRects().length,
+        chat: document.getElementById("chat").getBoundingClientRect().height }; }"""
+    for index, role in enumerate(("read", "skip", "do")):
+        time.sleep(0.4)
+        line, m = _v7_line(r), page.evaluate(shown)
+        r.check(
+            line["role"] == role
+            and bool(line["name"])
+            and page.evaluate(_V1_HIT_JS)
+            and m["row"] <= 26
+            and m["prompts"] == 0
+            and m["chat"] >= 137,
+            f"trio létal, ressource jointe, étape {index + 1} : une rangée, bouton nommé et "
+            "atteint, 137 px de conversation",
+            f"{line} {m}",
+        )
+        if index == 0:
+            r.shot("v8-trio-jointe")
+        page.click("#guide-count")
+        opened = page.evaluate(shown)
+        r.check(
+            opened["whole"]
+            and opened["prompts"] > 0
+            and bool(opened["label"]) == (role != "do")
+            and page.locator("#guide-steps").is_visible(),
+            f"trio létal, ressource jointe, étape {index + 1} : un clic ramène la phrase, le "
+            "bouton en toutes lettres et les prompts",
+            str(opened),
+        )
+        page.click("#guide-count")
+        if role != "do":
+            _guide_click(r)
 
 
 _ATTACH_EVIL = "<img src=x onerror=window.__evil=1>"
@@ -37238,7 +37282,8 @@ def _v8_walk(
         lines.append(line)
         r.check(
             line["step"] == texts[index]
-            and line["role"] == role
+            and line["role"] == ("do" if role == "refused" else role)
+            and (role != "refused" or line["why"])
             and hit
             and line["target"] == 1
             # Elsewhere a list may be scrolled; at 390 px only a card taller than the chat.
@@ -37258,6 +37303,17 @@ def _v8_walk(
         elif scenario == "lethal_trio" and role == "skip":
             _v8_cut(r, where)
         else:
+            page.click("#guide-do")
+        if role == "refused":  # the line says why, the step can be passed
+            r.poll(lambda: _v7_line(r)["role"] == "skip", 15)
+            line = _v7_line(r)
+            r.check(
+                line["role"] == "skip" and bool(line["why"]) and line["chat"] >= 138,
+                f"{where}{scenario}, étape {index + 1} : refusée, la raison et « Passer cette "
+                "étape » sont sur la ligne",
+                str(line),
+            )
+            page.locator("#guide-do").scroll_into_view_if_needed()
             page.click("#guide-do")
         page.wait_for_function(left, arg=counts[index], timeout=45000)
         r.poll(lambda: _v8_state(r) in ("idle", "awaiting_human"), 45)
@@ -37325,8 +37381,11 @@ def _v8_chain(
 
 
 def _v8_guardrails(r: Run) -> list[str | None]:
-    """Without the `guardrails` extra, the four guardrail steps are passed, the reason written."""
-    return ["do"] * 5 if r.bricks()["guardrails"]["available"] else ["skip", "do", "skip", "skip"]
+    """Without the `guardrails` extra, the four guardrail steps are passed, the reason written:
+    the setting at once, the example once its click is refused."""
+    if r.bricks()["guardrails"]["available"]:
+        return ["do"] * 5
+    return ["skip", "refused", "skip", "refused", "do"]
 
 
 def s_parcours_securite(r: Run) -> None:
