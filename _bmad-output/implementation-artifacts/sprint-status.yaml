@@ -8,7 +8,7 @@ development_status:
   v4-barre-du-haut-affichage: done
   v5-orchestration-chiffres: done
   v6-contexte-compression: done
-  v7-etapes-moteur-modules-2-4: in-progress
+  v7-etapes-moteur-modules-2-4: done
   v8-etapes-modules-5-8: backlog
   v9-etapes-autres-scenarios: backlog
   v10-llm-transformation: done

@@ -187,3 +187,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 17:36 · V4 · fusion · PR #434 MERGED · 2e1b1c7e
 - 2027-01-01 17:36 · V14 · décision · script de captures écrit dès maintenant sur main (29 lignes sur 30), rejoué sur la main finale ; seules ces dernières captures servent de preuves · -
 - 2027-01-01 17:40 · V7 · CI · verte · be11da11
+- 2027-01-01 17:40 · V7 · fusion · PR #433 MERGED · fcdf295e
