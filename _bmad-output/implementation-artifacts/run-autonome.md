@@ -225,3 +225,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 21:52 · V9 · recette · raison sur deux rangées à 1280 × 720 ; eval_fail et soc avec un vrai petit modèle ; cache_claude avec une clé ; à 390 px, recharger Harnais fait perdre « Vue humain » seule · -
 - 2027-01-01 21:54 · V9 · second avis sur corrections · 0 high, 0 medium, 7 low laissés ; fusion dès CI verte · 79dd40c6
 - 2027-01-01 21:57 · RUN · parcours complet · main 28a79091 : 30 tranches, 143 scénarios, 1 tranche en échec (c1, guardrails_on à 1280 × 720), corrigé par V9 ; à rejouer après sa fusion avec les parcours et l'évaluation · 28a79091
+- 2027-01-01 22:07 · V9 · CI · verte · 79dd40c6
