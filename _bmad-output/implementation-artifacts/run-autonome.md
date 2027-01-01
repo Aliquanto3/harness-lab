@@ -223,3 +223,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 20:32 · V14 · docs · REVIEW.md (58 lignes), P-14, 15 cas de recette du lot V, sur chore/v14-preuves ; PR à ouvrir pour Anaël après la fusion de V9 · 585a8ce5
 - 2027-01-01 21:52 · V9 · revue passe 1 · 8 medium corrigés, E2E 0 échec sans l'extra guardrails ; second avis sur corrections avant fusion ; squash obligatoire (captures dans l'historique de la branche) · 79dd40c6
 - 2027-01-01 21:52 · V9 · recette · raison sur deux rangées à 1280 × 720 ; eval_fail et soc avec un vrai petit modèle ; cache_claude avec une clé ; à 390 px, recharger Harnais fait perdre « Vue humain » seule · -
+- 2027-01-01 21:54 · V9 · second avis sur corrections · 0 high, 0 medium, 7 low laissés ; fusion dès CI verte · 79dd40c6
