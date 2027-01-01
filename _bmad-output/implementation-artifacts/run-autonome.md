@@ -73,3 +73,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 13:55 · V5 · dev · lancé (Sonnet), sans cadrage, empilé sur la branche de V2 · a052de31
 - 2027-01-01 13:57 · V12 · second-avis · 5 medium (textes restés à l'ancien vocabulaire, « handshake terminé » dit en stateless), 2 low ; revue dès la fin de la CI · abb85547
 - 2027-01-01 14:06 · V2 · CI · verte avant revue · a052de31
+- 2027-01-01 14:06 · V2 · review · lancé (Opus) · a052de31
