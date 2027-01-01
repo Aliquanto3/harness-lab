@@ -136,3 +136,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 15:33 · V5 · second avis · 1 high, 2 medium, 3 low, revue lancée sans attendre la CI (fusion seulement si verte) · 411a6c25
 - 2027-01-01 15:34 · V10 · CI · verte · ecb864ab
 - 2027-01-01 15:34 · V10 · fusion · PR #427 MERGED · d94cb7d2
+- 2027-01-01 15:37 · V6 · revue passe 1 · 3 medium corrigés et couverts par tests, 200 + 248 + 116 vérifications E2E, 0 échec · 337b5473
