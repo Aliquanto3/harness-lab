@@ -211,3 +211,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 19:30 · V11 · fusion · PR #436 MERGED · 840f50a9
 - 2027-01-01 19:38 · RUN · reprise effective · après redémarrage, état vérifié, rien de perdu ; V8 (fin de revue) et V9 (fin de dev) relancées en parallèle · 840f50a9
 - 2027-01-01 20:04 · V8 · revue, fin de passe 1 · mcp_attach corrigé (139 px), sans l'extra guardrails pas d'impasse (E2E corrigé), tous les E2E restants joués, 0 échec ; second avis sur corrections, puis fusion si CI verte · fe5f9fa1
+- 2027-01-01 20:04 · V8 · recette · trio à 1280 × 720 avec ressource MCP jointe : la flèche « Passer » est-elle claire ; garde-fous sur un poste sans l'extra ; compaction avec un modèle réel · -
