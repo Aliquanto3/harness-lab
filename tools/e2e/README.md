@@ -815,7 +815,8 @@ haut) :
   (provenance `séance`) et intact après « Vider la conversation » et « Réinitialiser », la note
   d'un tour arrêté, le tiroir en anglais et en allemand, « Ouvrir Évaluation » proposé après
   l'enregistrement ; capture `agent-case-form.jpg`.
-- `agent_eval` (U7, onglet « Évaluation ») : « Ouvrir Évaluation » depuis le tiroir (le cas choisi
+- `agent_eval` (U7, onglet « Évaluation ») : l'encadré « Par où commencer ? » (V13 : sans modèle,
+  en trois langues, clair, sombre, projection et 390 px, puis son premier clic ; il demande une application où rien n'a été lancé), « Ouvrir Évaluation » depuis le tiroir (le cas choisi
   dans « Mes cas »), ce qu'un cas joue avant tout lancement (demande, règles, 12 briques, attendu,
   défaut), l'effet sur la conversation dit avant le clic, le prompt système en entier, un tour en
   cours qui rend les lancements inertes, tous les cas (« Réussi », « Échoué », « Non lancé » pour la
@@ -828,6 +829,13 @@ haut) :
   fr, en et de, normal et projection, de 360 à 1600 px (une ligne dès 840 px) ; la page en clair,
   sombre, projection et à 390 px, le cas choisi amené sous les yeux, les anneaux de focus ;
   captures `evaluation-normal`, `-projection`, `-sombre` et `-390`.
+- `evaluation_reponses` (V13) : « Les réponses » par clics seulement, sur trois cas créés depuis le
+  Harnais (réponse longue, `[markdown]`, lente) : textes entiers qui défilent dans leur case, règle
+  non respectée à l'étape fautive, « Mis en forme » et « Texte brut », réflexion dépliée et focus
+  gardés pendant l'exécution, « Avant » et « Après » côte à côte à l'étape 3, ouverts au clavier, clair,
+  sombre, projection et 390 px, un essai arrêté en cours, l'anglais et l'allemand, et une exécution
+  oubliée (vingt autres lancées d'un second onglet : à garder en dernier, le serveur liste alors
+  son maximum) ; captures `evaluation-reponses*`, `evaluation-avant-apres` et `evaluation-oubliee`.
 
 ## Déclencheurs du faux modèle
 
@@ -1028,6 +1036,12 @@ d'autres (story 21) :
   mélange dit ; rien de mesurable : « non mesuré », raison et « Installer » (route répondue par le test,
   rien n'est téléchargé) ; sept pages de 360 à 1600 px, en et de, projection. `ui_language` et `raisons_grisees`
   vérifient le total du bouton, jamais coupé de 768 à 1920 px.
+- `spend_bilan` (V3) : le « Bilan de la séance » entier, huit états de séance donnés par `/api/state`
+  (local, cloud avec cache, les deux, surcoût, prix inconnu avec et sans montant, offre gratuite, total
+  partiel avec « Installer ») : barres et phrase des économies, tableau du cache, « Où part l'argent » et
+  la méthode repliés, ordre, clavier, contraste ; puis graisse et police de chaque texte, chiffres écrits
+  une fois, débordement, de 360 à 1920 px, clair, sombre, projection, trois langues. `cache_bilan` garde
+  le panneau ouvert pendant un tour.
 - `parcours_guide` (lot H, H1) : le parcours guidé des quatre scénarios du module 1, moteur
   factice. Étapes cochées par la séance (tour, brique éteinte, prompt système) ou à la main ;
   « Faire cette étape » pour chaque type d'action (remplir, envoyer, éteindre, enregistrer le

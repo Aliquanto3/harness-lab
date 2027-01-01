@@ -1013,8 +1013,8 @@ scenarios:
         The token report of a code agent has the same columns as HarnessLab: “Cache read”, “Cache
         write 5 min” or “1 h”, “Uncached” and “Output”.
       do_text: >-
-        Send the three prompts, then open “Spend” in the top bar. Read box by box: “This
-        conversation” counts since the last “Clear the conversation”.
+        Send the three prompts, then open “Spend” in the top bar. Read box by box:
+        “Conversation” counts since the last “Clear the conversation”.
       remember_text: >-
         The read is the biggest, which is normal: every call rereads the whole context already
         seen. A write that exceeds the read signals a lost cache, a broken prefix or an expired

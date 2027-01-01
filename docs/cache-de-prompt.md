@@ -21,8 +21,8 @@ La sortie (« Sortie ») est à part : le cache ne la touche pas.
 
 - La lecture domine l'écriture : chaque appel relit un contexte déjà vu.
 - L'écriture ne grossit que du message ajouté.
-- Une écriture qui dépasse la lecture signale un cache perdu. HarnessLab l'indique dans
-  « Cette conversation » (« beaucoup d'écriture : le cache se perd ») en retirant l'écriture
+- Une écriture qui dépasse la lecture signale un cache perdu. HarnessLab l'indique sous
+  le tableau (« Beaucoup d'écriture dans cette conversation : le cache se perd ») en retirant l'écriture
   d'amorçage du premier appel.
 
 ## Ce qui casse un cache

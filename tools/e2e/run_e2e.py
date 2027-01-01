@@ -17427,7 +17427,8 @@ def _footprint_rows(r: Run) -> dict[str, list[str]]:
 
 
 def _spend_panel(r: Run) -> tuple[str, dict[str, list[str]]]:
-    """Story 9: opens the « Dépense » flyout, reads its sentence (`#bar-spend-detail`) and its
+    """Story 9: opens the « Dépense » flyout, reads its foot (`#bar-spend-detail`: the cap and the
+    reset; V3: the whole sentence is the button's tooltip only) and its
     table (U5: `_footprint_rows`), closes it again (Échap)."""
     page = r.page
     panel = page.locator("#bar-spend-panel")
@@ -17485,10 +17486,11 @@ def _gemini_costs(r: Run, calls: list[dict]) -> None:
         and ", sortie " in title
         and ", soit " in title
         and "€" not in title
-        and detail == title
+        and detail.startswith("Plafond de dépense de la séance : ")
+        and text not in detail  # V3: the amount is the table's, not written twice
         and (not green or " g CO₂e" in footprint["carbon"][0]),
         "FinOps : « Dépense … $ » dans la barre commune, la phrase entière (en dollars, sans €) en "
-        "infobulle et dans son panneau « Bilan de la séance » (le tableau et son carbone)",
+        "infobulle, le plafond et le tableau dans son panneau « Bilan de la séance »",
         f"{text!r} · {title} · {footprint!r} · {spend}",
     )
     cap = r.state().get("max_session_usd")
@@ -17504,7 +17506,8 @@ def _gemini_costs(r: Run, calls: list[dict]) -> None:
         and "Plafond de dépense de la séance : " in title
         and f" $ sur {cap_text} $ ; une fois le plafond atteint, aucun appel payant ne part."
         in title
-        and title.endswith(reset),
+        and title.endswith(reset)
+        and detail.endswith(reset),
         "Finition V1 (#27) : le plafond de la séance dans l'infobulle de la dépense, "
         "et la phrase de remise à zéro au nombre des totaux affichés",
         f"{cap} · {title}",
@@ -17595,7 +17598,8 @@ def _session_footprint(r: Run, what: str) -> None:
     r.check(
         "Empreinte estimée de la séance : " in title
         and " g CO₂e" in title
-        and detail == title
+        and title.endswith(detail[detail.index("Seul un relancement") :])
+        and "Empreinte estimée" not in detail  # V3: its figures are the table's
         and spend.get("impact_calls", 0) >= 1
         and any(" Wh" in cell for cell in grams["energy"])
         and any(" g CO₂e" in cell for cell in grams["carbon"]),
@@ -17694,7 +17698,7 @@ def _local_footprint(r: Run, calls: list[dict]) -> None:
             and " g CO₂e" in amounts["carbon"][0]
             and title.startswith("Empreinte estimée de la séance : ")
             and "$" not in title
-            and detail == title,
+            and detail == "Seul un relancement de HarnessLab remet ce total à zéro.",
             "GreenOps : sans dépense, « Dépense 0 $ » et l'empreinte seule dans le panneau "
             "« Bilan de la séance » (ni « $ » dans sa phrase)",
             f"{amount!r} · {amounts!r} · {title[:120]}",
@@ -29126,13 +29130,13 @@ def s_bar_panels(r: Run) -> None:
         summary = page.locator("#bar-spend-summary").inner_text()
         rows = page.locator("#bar-savings-bars .bar-savings-row").all_inner_texts()
         page.keyboard.press("Escape")
-        # Without optimization = 0,033 + 0,029 = 0,062 $; 0,029 ÷ 0,062 ≈ 47 %.
+        # Without cache nor compression = 0,033 + 0,029 = 0,062 $; 0,029 ÷ 0,062 ≈ 47 %.
         r.check(
-            summary.startswith("47 % économisés : 0,029 $ grâce au cache de prompt")
+            summary == "47 % économisés, soit 0,029 $, grâce au cache de prompt."
             and len(rows) == 2
             and rows[0].endswith("0,062 $")
             and rows[1].endswith("0,033 $"),
-            "Dépense (Harnais) : bilan « sans optimisation 0,062 $ / coût réel 0,033 $ », 47 %",
+            "Dépense (Harnais) : bilan « sans cache 0,062 $ / coût réel 0,033 $ », 47 %",
             f"{summary!r} · {rows}",
         )
     finally:
@@ -29238,8 +29242,8 @@ def s_bar_footprint(r: Run) -> None:
                 "head": ["Cloud", "Local"],
                 "duration": ["4,2 s", "9,3 s"],
                 "cost": ["0,02 $", "0 $ d'API"],
-                "energy": ["0,35–1,2 Wh", "0,6 Wh (partiel)"],
-                "carbon": ["0,1–0,25 g CO₂e", "0,025 g CO₂e (partiel)"],
+                "energy": ["0,35–1,2 Wh", "0,6 Wh*"],
+                "carbon": ["0,1–0,25 g CO₂e", "0,025 g CO₂e*"],
                 "water": ["1,4–5,1 mL", "non mesuré"],
             }
             and page.locator("#bar-spend-footprint tbody svg.ico").count() == 5,
@@ -29249,14 +29253,28 @@ def s_bar_footprint(r: Run) -> None:
         )
         said = _flat(page.locator("#bar-spend-panel").inner_text())
         r.check(
-            "Ce total mêle deux périmètres" in said
-            and "sans la fabrication des serveurs" in said
-            and "Hors de ce total : 1 appel sans mesure." in said
-            and "Local : 1 appel sans mesure, hors des totaux." in said,
-            "U5 : le mélange, le périmètre de l'eau et l'appel non mesuré sont dits",
+            "* Le total affiché dans la barre additionne cloud et local, qui n'ont pas le même "
+            "périmètre."
+            in said
+            and "* Local : 1 appel sans mesure, hors des totaux. Empreinte locale indisponible"
+            in said
+            and "sans la fabrication des serveurs" not in said,
+            "U5 : le mélange et l'appel non mesuré sont dits sans déplier, chacun après « * »",
             said,
         )
         r.shot("u5-depense-tableau")
+        # V3: the scopes are in the method, one click away.
+        page.locator("#bar-spend-method > summary").click()
+        method = _flat(page.locator("#bar-spend-method-body").inner_text())
+        r.check(
+            "Carbone, cloud : cycle de vie estimé par EcoLogits" in method
+            and "Carbone, local : électricité seule" in method
+            and "sans la fabrication des serveurs" in method
+            and "Cloud et local n'ont pas le même périmètre" in method,
+            "U5 : les périmètres du carbone et de l'eau sont dits dans la méthode dépliée",
+            method,
+        )
+        page.locator("#bar-spend-method > summary").click()
         _measures_look(
             r,
             "#bar-spend-footprint",
@@ -29554,71 +29572,457 @@ def s_bar_journal(r: Run) -> None:
     r.goto_app()
 
 
-def _cache_bilan_columns(r: Run) -> dict[str, str]:
-    """V1.3 story 4: opens « Dépense », reads the cache bilan's two columns (title -> text),
-    closes it again (Échap)."""
+def _panel_table(r: Run, host: str) -> dict[str, dict[str, str]]:
+    """V3: a table of the open « Dépense » panel, one `{line: cell}` per column's title."""
+    return r.page.locator(f"{host} .bar-spend-table").evaluate(
+        """t => Object.fromEntries([...t.tHead.rows[0].cells].slice(1).map((th, at) => [
+             th.textContent, Object.fromEntries([...t.tBodies[0].rows].map(tr => [
+               tr.dataset.kind, tr.cells[at + 1].textContent]))]))"""
+    )
+
+
+def _cache_bilan_columns(r: Run) -> dict[str, dict[str, str]]:
+    """V1.3 story 4: opens « Dépense », reads the cache bilan's two columns, closes it again."""
     page = r.page
     panel = page.locator("#bar-spend-panel")
     if not panel.is_visible():
         page.locator("#bar-spend-toggle").click()
     expect(panel).to_be_visible(timeout=3000)
-    expect(page.locator("#bar-cache-bilan .bar-cache-col")).to_have_count(2, timeout=5000)
-    columns = {
-        col.locator("h3").inner_text(): col.inner_text()
-        for col in page.locator("#bar-cache-bilan .bar-cache-col").all()
-    }
+    expect(page.locator("#bar-cache-bilan thead th")).to_have_count(2, timeout=5000)
+    columns = _panel_table(r, "#bar-cache-bilan")
     page.keyboard.press("Escape")
     expect(panel).to_be_hidden(timeout=3000)
     return columns
 
 
 def s_cache_bilan(r: Run) -> None:
-    """V1.3 story 4 (CAP-3): the bilan's two columns on the fake model (a provider with no
-    `prompt_tokens_details` and no price: « non déclaré » cells, never 0; the exact local
-    sums are `tests/test_cache_bilan.py`'s). After two
-    questions, « Cette conversation » and « Depuis le lancement » show their reads and writes
-    (the uncached part has no meaning locally); « Vider la conversation » empties the first
-    column and leaves the second as it was."""
+    """V1.3 story 4 (CAP-3): the bilan's table on the fake model (a provider with no
+    `prompt_tokens_details` and no price: « non déclaré » cells, never 0; the exact local sums
+    are `tests/test_cache_bilan.py`'s). After two questions, « Conversation » and « Depuis le
+    lancement » show their reads and writes; « Vider la conversation » empties the first column
+    and leaves the second as it was. V3: the panel open and unfolded during a turn is redrawn
+    with its state and the focus kept."""
+    page = r.page
     r.goto_app()
     r.wait_idle()
     seq = r.ev.mark()
-    r.page.click("#clear-conversation")
+    page.click("#clear-conversation")
     r.ev.wait("conversation_cleared", seq, timeout=10)
     r.send("Bonjour, comment ça va ?")
     r.send("Bonjour, comment ça va ?")
     columns = _cache_bilan_columns(r)
-    conversation = columns.get("Cette conversation", "")
-    launch = columns.get("Depuis le lancement", "")
+    conversation = columns.get("Conversation", {})
+    launch = columns.get("Depuis le lancement", {})
     r.check(
-        list(columns) == ["Cette conversation", "Depuis le lancement"],
-        "bilan du cache : deux colonnes, « Cette conversation » puis « Depuis le lancement »",
+        list(columns) == ["Conversation", "Depuis le lancement"],
+        "bilan du cache : deux colonnes, « Conversation » puis « Depuis le lancement »",
         str(list(columns)),
     )
     r.check(
-        "Lecture cache" in conversation
-        and "Écriture cache 5 min" in conversation
-        and "Non caché" in conversation
-        and conversation.count("non déclaré") == 3
-        and "Hors anneau : 2 appels sans prix déclaré" in conversation,
-        "Cette conversation : le faux fournisseur ne détaille pas son cache, trois cases « non "
-        "déclaré » (jamais 0), deux appels hors anneau",
-        conversation.replace("\n", " | "),
+        conversation
+        == {"read": "non déclaré", "write_5m": "non déclaré", "uncached": "non déclaré"},
+        "Conversation : le faux fournisseur ne détaille pas son cache, trois cases « non déclaré » "
+        "(jamais 0), une ligne par mesure",
+        str(conversation),
     )
     r.check(
-        "Rien de compté" not in launch and "Lecture cache" in launch,
+        list(launch)[:3] == ["read", "write_5m", "uncached"] and "—" not in launch.values(),
         "Depuis le lancement : les cases du cache sont comptées aussi",
-        launch.replace("\n", " | "),
+        str(launch),
     )
     seq = r.ev.mark()
-    r.page.click("#clear-conversation")
+    page.click("#clear-conversation")
     r.ev.wait("conversation_cleared", seq, timeout=10)
     after = _cache_bilan_columns(r)
     r.check(
-        "Rien de compté" in after.get("Cette conversation", "")
+        set(after.get("Conversation", {"": ""}).values()) == {"—"}
         and after.get("Depuis le lancement") == launch,
         "après « Vider la conversation » : conversation à zéro, lancement inchangé",
-        str(after).replace("\n", " | "),
+        str(after),
     )
+    # A turn goes on while the panel is open, its method unfolded by the keyboard.
+    r.wait_idle()
+    seq = r.ev.mark()
+    page.fill("#composer-input", "Bonjour, comment ça va ? [lent]")
+    page.press("#composer-input", "Enter")
+    r.wait_turn_started(seq, "l'envoi")
+    with page.expect_response("**/api/state"):  # the opening's own redraw, before the mark below
+        page.locator("#bar-spend-toggle").click()
+    expect(page.locator("#bar-spend-panel")).to_be_visible(timeout=3000)
+    page.wait_for_timeout(100)
+    fold = page.locator("#bar-spend-method > summary")
+    fold.focus()
+    page.keyboard.press("Enter")
+    page.evaluate("() => { document.querySelector('#bar-spend-method-body p').dataset.old = '1'; }")
+    during = not r.ev.since(seq, "turn_ended")
+    r.ev.wait("turn_ended", seq)
+    redrawn, _ = r.poll(lambda: not page.locator("#bar-spend-method-body [data-old]").count(), 5)
+    kept = page.evaluate(
+        "() => [document.querySelector('#bar-spend-method').open,"
+        " document.activeElement === document.querySelector('#bar-spend-method > summary')]"
+    )
+    r.check(
+        during and redrawn and kept == [True, True],
+        "V3 : le panneau redessiné pendant un tour garde « Comment ces chiffres sont calculés » "
+        "déplié et le focus dessus",
+        f"pendant le tour={during} redessiné={redrawn} déplié, focus={kept}",
+    )
+    r.shot("v3-bilan-vrai-tour")
+    page.keyboard.press("Escape")
+    r.check(
+        page.evaluate("() => document.activeElement.id") == "bar-spend-toggle",
+        "V3 : Échap ferme le panneau et rend le focus au bouton",
+    )
+
+
+def _cells(read: int, write: int, hour: int = 0, calls: int = 2) -> dict[str, dict[str, int]]:
+    def cell(tokens: int, declared: int = calls) -> dict[str, int]:
+        return {"tokens": tokens, "declared": declared, "undeclared": 0}
+
+    return {
+        "read": cell(read), "write": cell(write), "write_1h": cell(hour, calls if hour else 0),
+        "uncached": cell(120),
+    }  # fmt: skip
+
+
+def _ring(**posts: float) -> dict[str, float]:
+    return dict.fromkeys(("read", "write_5m", "write_1h", "fresh", "out"), 0.0) | posts
+
+
+_NO_CELL = {"tokens": 0, "declared": 0, "undeclared": 0}
+# V3: the session's states as `consumption_updated` carries them, and what the panel then says.
+_CLOUD_PART = BAR_MIXED_FOOTPRINT["footprint"]["network"]
+_LOCAL_PART = BAR_MIXED_FOOTPRINT["footprint"]["local"] | {
+    "measured": 2, "unmeasured_install": None, "unmeasured_text": None,
+}  # fmt: skip
+_NO_PART = {"calls": 0, "measured": 0}
+_LOCAL_CACHE = {
+    "cache": _cells(900, 300) | {"uncached": _NO_CELL}, "cache_calls": 2, "local_read_calls": 2,
+    "kv_time_saved_s": 12.34, "cold_write_tokens": 300,
+}  # fmt: skip
+_CLOUD_CACHE = {
+    "cache": _cells(8000, 502, 100), "cache_calls": 2, "cache_priced_calls": 2,
+    "cold_write_tokens": 502, "ring_calls": 2, "unpriced_calls": 0,
+    "ring": _ring(read=0.002, write_5m=0.001, write_1h=0.001, fresh=0.004, out=0.012),
+}  # fmt: skip
+SPEND_LOCAL = BAR_UNMEASURED | _LOCAL_CACHE | {
+    "footprint": {"network": _NO_PART, "local": _LOCAL_PART},
+    "conversation": _LOCAL_CACHE | {"kv_time_saved_s": 4.0, "total_usd": 0.0},
+}  # fmt: skip
+SPEND_CLOUD = BAR_MIXED_FOOTPRINT | _CLOUD_CACHE | {
+    "footprint": {"network": _CLOUD_PART, "local": _NO_PART},
+    "conversation": _CLOUD_CACHE
+    | {"total_usd": 0.01, "cache_saved_usd": 0.005, "cache_priced_calls": 1, "ring_calls": 1,
+       "cache": _cells(2, 15, calls=1), "ring": _ring(fresh=0.004, out=0.006)},
+}  # fmt: skip
+# The conversation writes (2 000, 100 of priming) more than it reads (40), and a 1 h write.
+SPEND_OVERCOST = SPEND_CLOUD | {
+    "cache_saved_usd": -0.0045, "compression_saved_usd": 0.0015, "saved_calls": 2,
+    "conversation": SPEND_CLOUD["conversation"]
+    | {"cache_saved_usd": -0.0045, "cache": _cells(40, 2000), "cold_write_tokens": 100},
+}  # fmt: skip
+SPEND_STATES: dict[str, dict[str, Any]] = {
+    "local seul": {
+        "spend": SPEND_LOCAL,
+        "savings": "En local, le cache n'économise pas d'argent mais du temps de calcul, donné "
+        "ci-dessous.",
+        "says": [],
+        "never": ["*", "Plafond"],
+        "launch": {"read": "900 tokens", "write_5m": "300 tokens", "time_saved": "12,3 s"},
+    },
+    "cloud seul avec cache": {
+        "spend": SPEND_CLOUD,
+        "bars": ["0,049 $", "0,02 $"],
+        "savings": "59 % économisés, soit 0,029 $, grâce au cache de prompt.",
+        "says": ["Conversation, sans cache : 0,015 $ (sur 1 appel avec prix)"],
+        "never": ["*", "Depuis le lancement, sans cache"],
+        "launch": {
+            "read": "8\u202f000 tokens", "write_5m": "402 tokens", "write_1h": "100 tokens",
+            "uncached": "120 tokens",
+        },
+        "money": {
+            "ring": "", "read": "0,002 $ (10 %)", "write_5m": "0,001 $ (5 %)",
+            "write_1h": "0,001 $ (5 %)", "fresh": "0,004 $ (20 %)", "out": "0,012 $ (60 %)",
+        },
+    },
+    "cloud et local": {
+        "spend": BAR_MIXED_FOOTPRINT | _CLOUD_CACHE
+        | {"footprint": {"network": _CLOUD_PART, "local": _LOCAL_PART}, "kv_time_saved_s": 12.34,
+           "compression_saved_usd": 0.0015, "conversation": SPEND_CLOUD["conversation"]},
+        "bars": ["0,0505 $", "0,02 $"],
+        "savings": "60 % économisés, soit 0,0305 $ : 0,029 $ grâce au cache de prompt, 0,0015 $ "
+        "grâce à la compression.",
+        "says": ["* Le total affiché dans la barre additionne cloud et local"],
+        "never": ["sans mesure"],
+        "launch": {
+            "read": "8\u202f000 tokens", "write_5m": "402 tokens", "write_1h": "100 tokens",
+            "uncached": "120 tokens", "time_saved": "12,3 s",
+        },
+    },
+    "surcoût du cache": {
+        "spend": SPEND_OVERCOST,
+        "bars": ["0,017 $", "0,02 $"],
+        "savings": "Le cache de prompt a coûté 0,0045 $ de plus qu'il n'a fait économiser : ses "
+        "écritures coûtent plus cher que ses relectures n'ont rapporté. La compression, elle, a "
+        "économisé 0,0015 $.",
+        "says": ["Beaucoup d'écriture dans cette conversation : le cache se perd."],
+        "never": ["*", "économisés"],
+    },
+    "prix inconnu, total partiel": {
+        "spend": SPEND_CLOUD | {"unknown_price_calls": 1, "unpriced_calls": 1},
+        "bars": ["0,049 $*", "0,02 $*"],
+        "savings": "59 % économisés, soit 0,029 $*, grâce au cache de prompt.",
+        "says": [
+            "* Non compté : 1 appel d'un modèle au prix inconnu, hors du total et du plafond de "
+            "dépense."
+        ],
+        "never": [],
+        "cost": "0,02 $*",
+    },
+    "prix inconnu seul": {
+        "spend": BAR_UNMEASURED | {
+            "footprint": {"network": _CLOUD_PART, "local": _NO_PART},
+            "unknown_price_calls": 2, "unpriced_calls": 2,
+        },
+        "savings": "Aucune économie mesurée pour l'instant.",
+        "says": [],
+        "never": ["*", "Non compté : 2 appels"],  # the table says it, the count is in the method
+        "method": "Non compté : 2 appels d'un modèle au prix inconnu",
+        "cost": "non compté, prix inconnu",
+    },
+    "offre gratuite": {
+        "spend": BAR_UNMEASURED | {
+            "footprint": {"network": _CLOUD_PART, "local": _NO_PART}, "unpriced_calls": 2,
+        },
+        "savings": "Aucune économie mesurée pour l'instant.",
+        "says": [],
+        "never": ["*"],
+        "method": "Offre gratuite : 2 appels sans prix déclaré.",
+        "cost": "0 $, offre gratuite",
+    },
+    "total partiel, Installer": {
+        "spend": BAR_MIXED_FOOTPRINT,
+        "bars": ["0,049 $", "0,02 $"],
+        "savings": "59 % économisés, soit 0,029 $, grâce au cache de prompt.",
+        "says": [
+            "* Le total affiché dans la barre additionne cloud et local",
+            "* Local : 1 appel sans mesure, hors des totaux.",
+            "Installer (150 Mo)",
+        ],
+        "never": [],
+    },
+}  # fmt: skip
+
+# V3: what is wrong in the open panel: a bold or Sora text that is no title, heading nor the
+# savings' result; a text out of the panel; a figure of the table written again in a sentence.
+_SPEND_LOOK_JS = """() => {
+  const panel = document.getElementById('bar-spend-panel');
+  const box = panel.getBoundingClientRect();
+  const out = [];
+  if (box.left < 0 || box.right > innerWidth || box.bottom > innerHeight)
+    out.push(`panneau hors de la fenêtre (${[box.left, box.right, box.bottom].map(Math.round)})`);
+  if (panel.scrollWidth > panel.clientWidth) out.push('défilement de côté');
+  const walk = document.createTreeWalker(panel, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) {
+    const text = walk.currentNode.textContent.trim();
+    const node = walk.currentNode.parentElement;
+    if (!text || !node.checkVisibility()) continue;
+    const style = getComputedStyle(node);
+    const title = !!node.closest('h2, h3');
+    const bold = title || !!node.closest('thead th, #bar-spend-summary strong');
+    if ((Number(style.fontWeight) >= 600) !== bold)
+      out.push(`graisse ${style.fontWeight} : ${text}`);
+    if (!style.fontFamily.startsWith(title ? 'Sora' : '"Atkinson'))
+      out.push(`${style.fontFamily} : ${text}`);
+    const range = document.createRange();
+    range.selectNodeContents(walk.currentNode);
+    if ([...range.getClientRects()].some(b => b.right > box.right + 1 || b.left < box.left - 1))
+      out.push(`dépasse : ${text}`);
+  }
+  for (const td of panel.querySelectorAll('td:not(.is-unmeasured)'))
+    if (!getComputedStyle(td).fontVariantNumeric.includes('tabular-nums'))
+      out.push('chiffres non alignés');
+  const figure =
+    /\\$?\\d[\\d.,\\u202f]*(–[\\d.,]+)?\\s?(\\$|Wh|g CO₂e|mL|s\\b|tokens)?/gi;
+  const figures = nodes => new Set([...nodes].flatMap(n => n.textContent.match(figure) ?? [])
+    .map(f => f.trim()).filter(f => /[^\\d]$/.test(f) || f.startsWith('$')));
+  const cells = figures(panel.querySelectorAll('td'));
+  for (const f of figures(panel.querySelectorAll('p:not(.install-source)')))
+    if (cells.has(f)) out.push(`écrit deux fois : ${f}`);
+  return out;
+}"""
+
+
+def s_spend_bilan(r: Run) -> None:
+    """V3: the whole « Bilan de la séance », in each state of a session (given to the page by
+    `/api/state`, its own source), opened by clicks: the order, the results' words and figures,
+    what is folded, the keyboard; then the type, the figures written once and nothing out of the
+    panel, at four widths, in light, dark and projection, in the three languages."""
+    page = r.page
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    given: dict[str, Any] = {"spend": None}
+
+    def fake_state(route) -> None:  # noqa: ANN001
+        response = route.fetch()
+        body = response.json()
+        bricks = (body.get("bricks_changed") or {}) | {"greenops_install": BAR_INSTALL_OFFER}
+        body |= {"consumption_updated": given["spend"], "bricks_changed": bricks}
+        route.fulfill(response=response, json=body)
+
+    def opened(spend: dict[str, Any]) -> None:
+        """The panel opened by a click, drawn from `spend` (the opening reads `/api/state`)."""
+        given["spend"] = spend
+        if page.locator("#bar-spend-panel").is_visible():
+            page.keyboard.press("Escape")
+        with page.expect_response("**/api/state"):
+            page.locator("#bar-spend-toggle").click()
+        expect(page.locator("#bar-spend-panel")).to_be_visible(timeout=3000)
+        page.wait_for_timeout(100)
+
+    def text(selector: str) -> str:
+        return _flat(page.locator(selector).inner_text())
+
+    r.goto_app()
+    r.wait_idle()
+    page.route("**/api/state", fake_state)
+    try:
+        with page.expect_response("**/api/state"):
+            r.goto_app()
+        page.wait_for_timeout(200)
+        r.check(
+            not page.locator("#bar-spend-toggle").is_visible(),
+            "V3 : aucune dépense : pas de bouton « Dépense »",
+        )
+        given["spend"] = SPEND_CLOUD
+        r.goto_app()
+        expect(page.locator("#bar-spend-toggle")).to_be_visible(timeout=5000)
+        for what, state in SPEND_STATES.items():
+            opened(state["spend"])
+            said = text("#bar-spend-panel")
+            bars = page.locator("#bar-savings-bars .bar-savings-value").all_inner_texts()
+            problems = [f"« {w} » absent" for w in state["says"] if w not in said]
+            problems += [f"« {w} » présent" for w in state["never"] if w in said]
+            if text("#bar-spend-summary") != state["savings"]:
+                problems.append(text("#bar-spend-summary"))
+            if bars != state.get("bars", []):
+                problems.append(f"barres {bars}")
+            if "launch" in state:
+                launch = _panel_table(r, "#bar-cache-bilan")["Depuis le lancement"]
+                if launch != state["launch"]:
+                    problems.append(str(launch))
+            if "cost" in state and _footprint_rows(r)["cost"] != [state["cost"]]:
+                problems.append(str(_footprint_rows(r)["cost"]))
+            for fold in ("#bar-spend-money", "#bar-spend-method"):
+                if page.locator(fold).evaluate("d => d.open"):
+                    problems.append(f"{fold} déplié d'avance")
+            priced = (state["spend"].get("ring_calls") or 0) > 0
+            if page.locator("#bar-spend-money").is_visible() != priced:
+                problems.append("« Où part l'argent » à tort" if not priced else "sans anneau")
+            if priced:
+                page.locator("#bar-spend-money > summary").click()
+                money = _panel_table(r, "#bar-spend-money")["Depuis le lancement"]
+                if "money" in state and money != state["money"]:
+                    problems.append(str(money))
+                if page.locator("#bar-spend-money .bar-ring-svg").count() != 2:
+                    problems.append("deux anneaux attendus")
+            page.locator("#bar-spend-method > summary").click()
+            method = text("#bar-spend-method-body")
+            if state.get("method", "C'est une estimation, pas votre facture.") not in method:
+                problems.append(method)
+            r.shot(f"v3-bilan-{list(SPEND_STATES).index(what) + 1}")
+            if priced:
+                page.locator("#bar-spend-money > summary").click()
+            page.locator("#bar-spend-method > summary").click()
+            r.check(not problems, f"V3, bilan, {what} : résultats et méthode", " · ".join(problems))
+        # The order of the mock-up, read from the screen.
+        opened(SPEND_STATES["cloud et local"]["spend"] | {
+            "footprint": BAR_MIXED_FOOTPRINT["footprint"]})  # fmt: skip
+        tops = page.evaluate(
+            """() => ['h2', '#bar-spend-footprint table', '#bar-spend-missing',
+                 '#bar-spend-savings', '#bar-cache-bilan', '#bar-spend-money', '#bar-spend-method',
+                 '#bar-spend-detail'].map(s => document.querySelector(`#bar-spend-panel ${s}`)
+                 .getBoundingClientRect().top)"""
+        )
+        foot = text("#bar-spend-detail")
+        r.check(
+            tops == sorted(tops)
+            and foot.startswith("Plafond de dépense de la séance : ")
+            and foot.endswith("Seul un relancement de HarnessLab remet ces totaux à zéro."),
+            "V3 : tableau, appels non mesurés, économies, cache, où part l'argent, méthode, "
+            "plafond et remise à zéro, dans cet ordre",
+            f"{tops} · {foot}",
+        )
+        # The keyboard: the folds are reached by Tab, opened by Enter, with their ring.
+        seen = []
+        page.locator("#bar-spend-panel .bar-flyout-link").focus()
+        for _ in range(6):
+            page.keyboard.press("Tab")
+            fold = page.evaluate(
+                """() => { const n = document.activeElement;
+                   if (!n.matches('#bar-spend-panel summary')) return null;
+                   return [n.parentElement.id, getComputedStyle(n).outlineStyle]; }"""
+            )
+            if fold:
+                page.keyboard.press("Enter")
+                seen.append([*fold, page.locator(f"#{fold[0]}").evaluate("d => d.open")])
+        r.check(
+            seen == [["bar-spend-money", "solid", True], ["bar-spend-method", "solid", True]],
+            "V3 : au clavier, les deux volets repliés s'ouvrent, anneau de focus visible",
+            str(seen),
+        )
+        # Both folds stay open from one state to the next: their text is measured too.
+        page.evaluate("() => document.documentElement.setAttribute('data-theme', 'light')")
+        contrast = {"clair": _contrast_sweep(r, ["#bar-spend-panel"])}
+        page.evaluate("() => document.documentElement.setAttribute('data-theme', 'dark')")
+        contrast["sombre"] = _contrast_sweep(r, ["#bar-spend-panel"])
+        r.shot("v3-bilan-sombre")
+        r.check(not any(contrast.values()), "V3 : contraste AA, clair et sombre", str(contrast))
+        for lang in ("fr", "en", "de"):
+            given["spend"] = SPEND_CLOUD
+            page.set_viewport_size({"width": 1600, "height": 1000})
+            _switch_language(r, lang)
+            expect(page.locator("#bar-spend-toggle")).to_be_visible(timeout=5000)
+            problems = []
+            for what, state in SPEND_STATES.items():
+                page.set_viewport_size({"width": 1600, "height": 1000})
+                opened(state["spend"])
+                page.evaluate(
+                    "() => document.querySelectorAll('#bar-spend-panel details')"
+                    ".forEach(d => { d.open = true; })"
+                )
+                for width, height in ((360, 800), (390, 844), (1280, 720), (1920, 1080)):
+                    page.set_viewport_size({"width": width, "height": height})
+                    for theme, projection in (("light", False), ("dark", False), ("light", True)):
+                        page.evaluate(
+                            "([t, p]) => { const e = document.documentElement;"
+                            " e.setAttribute('data-theme', t);"
+                            " e.classList.toggle('projection', p); }",
+                            [theme, projection],
+                        )
+                        page.evaluate("() => dispatchEvent(new Event('resize'))")
+                        page.wait_for_timeout(30)
+                        bad = page.evaluate(_SPEND_LOOK_JS)
+                        mode = "projection" if projection else theme
+                        problems += [f"{what}, {width} px, {mode} : {b}" for b in bad]
+                        if (what, width, mode) == ("cloud et local", 390, "light"):
+                            r.shot(f"v3-bilan-390-{lang}")
+                        if (what, width, mode) == ("cloud et local", 1280, "projection"):
+                            r.shot(f"v3-bilan-projection-{lang}")
+                page.evaluate("() => document.documentElement.classList.remove('projection')")
+            r.check(
+                not problems,
+                f"V3 : {lang}, 360 à 1920 px, clair, sombre, projection : gras réservé aux titres "
+                "et au résultat, aucun chiffre du tableau répété en phrase, rien ne dépasse",
+                f"{len(problems)} : " + " · ".join(problems[:8]),
+            )
+    finally:
+        page.unroute_all(behavior="wait")
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        page.evaluate(
+            "() => { document.documentElement.removeAttribute('data-theme');"
+            " document.documentElement.classList.remove('projection'); }"
+        )
+        _switch_language(r, "fr")
 
 
 # A journal of the session as `/api/security_journal` would give it after flux 1's GitHub
@@ -33049,6 +33453,504 @@ def _goto_evaluation(r: Run, query: str = "") -> None:
     expect(r.page.locator("#ev-settings dl")).to_be_visible(timeout=10000)
 
 
+def _evaluation_start_displays(r: Run) -> None:
+    """V13: « Par où commencer ? » in the three languages, light, dark, in projection and at
+    390 px: readable, whole, the page never wider than the screen, a focus ring on its button."""
+    page = r.page
+    start = page.locator(".ev-start")
+    go = start.locator("[data-focus-key='start']")
+    titles = {"fr": "Par où commencer ?", "en": "Where to start?", "de": "Womit anfangen?"}
+    for lang, title in titles.items():
+        r.goto_app()
+        _switch_language(r, lang)
+        _goto_evaluation(r, "?case=heure_get_datetime")
+        expect(go).not_to_have_attribute("aria-disabled", "true", timeout=10000)
+        problems = []
+        if start.locator("h2").inner_text() != title or start.locator("li").count() != 3:
+            problems.append(_flat(start.inner_text()))
+        if go.inner_text() not in start.locator("li").first.inner_text():
+            problems.append(f"bouton non nommé : {go.inner_text()}")
+        for projection in (False, True):
+            if projection:
+                _toggle_projection(page)
+            for theme in ("light", "dark"):
+                page.evaluate(
+                    f"() => document.documentElement.setAttribute('data-theme', '{theme}')"
+                )
+                for width in (390, 1600):
+                    page.set_viewport_size({"width": width, "height": 900})
+                    page.wait_for_timeout(200)
+                    where = f"{theme} {width} {'projection' if projection else 'normal'}"
+                    if (scroll := page.evaluate(_H_SCROLL_JS)) > 1:
+                        problems.append(f"{where} : défile de {scroll} px")
+                    if weak := _contrast_sweep(r, [".ev-start"]):
+                        problems.append(f"{where} : {str(weak)[:200]}")
+                    if start.evaluate("e => e.scrollWidth > e.clientWidth + 1"):
+                        problems.append(f"{where} : texte coupé")
+                    go.focus()
+                    page.keyboard.press("Shift+Tab")
+                    page.keyboard.press("Tab")
+                    if r.css(go, "outline-color") != r.token_color("--color-focus"):
+                        problems.append(f"{where} : pas d'anneau de focus")
+                    if lang == "fr" and (projection, theme) in ((False, "dark"), (True, "light")):
+                        start.scroll_into_view_if_needed()
+                        mode = "projection" if projection else theme
+                        r.shot(f"evaluation-depart-{mode}-{width}")
+        page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
+        _toggle_projection(page)
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        r.check(
+            not problems,
+            f"{lang} : l'encadré de départ, clair, sombre, projection, 390 et 1600 px",
+            " | ".join(problems),
+        )
+    r.goto_app()
+    _switch_language(r, "fr")
+
+
+def _evaluation_first_click(r: Run) -> None:
+    """V13: nothing was ever run: one box says the three things to do and offers the first click;
+    without a model it leads to Modèles; the click plays the case three times, the box goes, the
+    three whole answers come above the table."""
+    page = r.page
+    start = page.locator(".ev-start")
+
+    def no_model(route) -> None:  # noqa: ANN001
+        response = route.fetch()
+        body = response.json() | {"needs_model": True, "busy_text": "Aucun modèle n'est prêt."}
+        body["header"]["model"] = None
+        route.fulfill(response=response, json=body)
+
+    page.route("**/api/agent_eval/state", no_model)
+    try:
+        _goto_evaluation(r, "?case=heure_get_datetime")
+        said = _flat(start.inner_text())
+        r.check(
+            "Il faut d'abord un modèle" in said
+            and start.locator("a[href='/diagnostic']").inner_text() == "Ouvrir Modèles"
+            and start.locator("button").count() == 0,
+            "sans modèle : l'encadré mène à Modèles au lieu de lancer",
+            said,
+        )
+    finally:
+        page.unroute_all(behavior="wait")
+    _evaluation_start_displays(r)
+    _goto_evaluation(r, "?case=heure_get_datetime")
+    go = start.locator("[data-focus-key='start']")
+    expect(go).not_to_have_attribute("aria-disabled", "true", timeout=10000)
+    lines = [_flat(t) for t in start.locator("li").all_inner_texts()]
+    filled = page.locator(".ev-main .ev-button.is-primary")
+    box = start.bounding_box()
+    r.check(
+        lines
+        == [
+            "Cliquez « Lancer 3 fois » sur ce cas.",
+            "Comparez les trois réponses.",
+            "Changez le modèle ou le prompt, relancez, comparez.",
+        ]
+        and "Cas choisi : Heure demandée" in start.inner_text()
+        and go.inner_text() == "Lancer 3 fois"
+        and filled.count() == 1
+        and box["y"] + box["height"] <= page.viewport_size["height"],
+        "aucune exécution : l'encadré dit les trois choses à faire, visible sans défiler ; son "
+        "bouton est le seul en avant",
+        f"{lines} · {filled.count()} bouton(s) plein(s) · {box}",
+    )
+    r.shot("evaluation-depart")
+    go.click()
+    expect(start).to_have_count(0, timeout=5000)
+    focused = page.evaluate("document.activeElement.id")
+    _eval_finished(r, 0)
+    columns = page.locator("#ev-detail .ev-answer")
+    expect(columns).to_have_count(3, timeout=10000)
+    names = [_flat(t) for t in columns.nth(0).locator(".ev-step-name").all_inner_texts()]
+    table = page.locator("#ev-detail [data-role=tries]").bounding_box()
+    r.check(
+        focused == "ev-detail"
+        and [_flat(t) for t in columns.locator("h4").all_inner_texts()]
+        == [f"Essai {n} Réussi" for n in (1, 2, 3)]
+        and names == ["Le modèle demande", "Le harnais rend get_datetime", "Le modèle répond"]
+        and columns.last.bounding_box()["y"] < table["y"]
+        and page.locator("#ev-detail details[data-fold=sheet]").get_attribute("open") is None
+        and start.count() == 0,
+        "le premier clic lance 3 essais, l'encadré disparaît ; « Les réponses » au-dessus du "
+        "tableau des règles",
+        f"{focused} · {names}",
+    )
+
+
+def _evaluation_case(r: Run, prompt: str, title: str) -> str:
+    """A case made through the screen from the turn `prompt`; its rule: no get_datetime. Returns
+    its id, the page Évaluation open on it."""
+    page = r.page
+    r.goto_app()
+    r.wait_idle()
+    r.send(prompt)
+    _case_button(r).click()
+    drawer = page.locator(".ae-drawer")
+    expect(drawer.locator("[data-field='title_text']")).to_be_focused(timeout=5000)
+    drawer.locator("[data-field='title_text']").fill(title)
+    drawer.locator("[data-field='symptom_text']").fill("Appelle l'outil")
+    drawer.locator("[data-field='assertion_text']").fill("Ne doit pas appeler get_datetime")
+    drawer.locator("select[data-field='checks.0.kind']").select_option("tool_not_called")
+    tool = drawer.locator("[data-field='checks.0.tool']")
+    if tool.evaluate("e => e.tagName") == "SELECT":
+        tool.select_option("get_datetime")
+    else:
+        tool.fill("get_datetime")
+    expect(drawer.locator(".ae-verdict")).to_have_class(
+        re.compile(r"\b(fails|passes|warns)\b"), timeout=5000
+    )
+    drawer.get_by_role("button", name="Enregistrer").click()
+    expect(drawer.locator(".ae-saved")).to_have_text("Cas enregistré.", timeout=5000)
+    drawer.get_by_role("button", name="Ouvrir Évaluation").click()
+    page.wait_for_url("**/evaluation?case=*", timeout=10000)
+    expect(page.locator("#ev-detail h2").first).to_have_text(title, timeout=10000)
+    return page.url.partition("case=")[2]
+
+
+def _evaluation_run(r: Run, key: str) -> None:
+    runs = len(_eval_state(r)["runs"])
+    button = r.page.locator(f"[data-focus-key='{key}']")
+    expect(button).not_to_have_attribute("aria-disabled", "true", timeout=10000)
+    button.click()
+    _eval_finished(r, runs)
+
+
+def _evaluation_stopped_try(r: Run, slow: str) -> None:
+    """V13: « Arrêter » during the second try: what it played is shown, and said to be cut short."""
+    page = r.page
+    runs = len(_eval_state(r)["runs"])
+    _eval_case(r, slow).click()
+    page.locator("[data-focus-key='run-3']").click()
+    expect(page.locator(".ev-progress")).to_contain_text("Essai 2 sur 3", timeout=40000)
+    page.wait_for_timeout(1000)
+    page.locator("[data-focus-key='stop']").click()
+    _eval_finished(r, runs)
+    second = page.locator("#ev-detail .ev-answer").nth(1)
+    expect(second).to_contain_text("Essai arrêté en cours de route", timeout=10000)
+    r.check(
+        second.locator(".ev-step").count() > 0
+        and _flat(second.locator("h4").inner_text()) == "Essai 2 Non lancé"
+        and second.locator(".ev-fault").count() == 0
+        and "Tour arrêté avant la fin" in second.inner_text()
+        and "cancelled" not in second.inner_text(),
+        "essai arrêté en cours : ce qui a été joué, et la phrase qui le dit",
+        _flat(second.inner_text()),
+    )
+
+
+def _evaluation_answers_translated(r: Run, case_id: str) -> None:
+    """V13: « Les réponses » in English and German: no French left in the block's own words."""
+    page = r.page
+    wanted = {
+        "en": ("The answers", "The request", "The model asks for", "The model answers", "Try 1"),
+        "de": ("Die Antworten", "Die Anfrage", "Das Modell fordert an", "Das Modell antwortet",
+               "Versuch 1"),
+    }  # fmt: skip
+    for lang, words in wanted.items():
+        r.goto_app()
+        _switch_language(r, lang)
+        _goto_evaluation(r, f"?case={case_id}")
+        block = page.locator("#ev-detail .ev-answers")
+        expect(block).to_be_visible(timeout=10000)
+        # The page's own words: the scripted request and answer are in French.
+        own = block.locator("h3, h4, button, .ev-step-name, .ev-fault")
+        said = _flat(" ".join(own.all_inner_texts()))
+        scrolls = []
+        for width in (390, 1600):
+            page.set_viewport_size({"width": width, "height": 900})
+            page.wait_for_timeout(200)
+            scrolls.append(page.evaluate(_H_SCROLL_JS))
+        r.check(
+            all(word in said for word in words)
+            and not any(w in said for w in ("Le modèle", "Le harnais", "Essai", "Texte", "Règle"))
+            and max(scrolls) <= 1,
+            f"{lang} : « Les réponses » traduites, sans défilement en largeur",
+            f"{scrolls} · {said[:300]}",
+        )
+        r.shot(f"evaluation-reponses-{lang}")
+    r.goto_app()
+    _switch_language(r, "fr")
+
+
+def _evaluation_forgotten(r: Run, shown: str, other: str) -> None:
+    """V13: the page stays open while twenty runs launched from a second tab push its own out of
+    the server's memory: a case clicked then says that its texts are gone, never an empty block.
+    Last: the server lists its maximum of runs from here on."""
+    page = r.page
+    _goto_evaluation(r, f"?case={shown}")
+    expect(page.locator("#ev-detail .ev-answer").first).to_be_visible(timeout=10000)
+    mine = {x["run_id"] for x in _eval_state(r)["runs"]}
+    context = page.context.browser.new_context()
+    try:
+        second = context.new_page()
+        second.goto(f"{r.stack.app_url}/evaluation?case=heure_get_datetime")
+        launch = second.locator("[data-focus-key='run-1']")
+        for _ in range(25):
+            if not mine & {x["run_id"] for x in _eval_state(r)["runs"]}:
+                break
+            last = _eval_state(r)["runs"][-1]["run_id"]
+            expect(launch).not_to_have_attribute("aria-disabled", "true", timeout=20000)
+            launch.click()
+            over, _ = r.poll(
+                lambda last=last: (
+                    (s := _eval_state(r))["current"] is None and s["runs"][-1]["run_id"] != last
+                ),
+                60,
+            )
+            if not over:
+                raise TimeoutError("exécution du second onglet non finie")
+        _eval_case(r, other).click()
+        said = page.locator("#ev-detail .ev-results")
+        expect(said).to_contain_text("Ces textes ne sont plus en mémoire", timeout=10000)
+        r.check(
+            not mine & {x["run_id"] for x in _eval_state(r)["runs"]}
+            and "relancez le cas pour les lire" in said.inner_text(),
+            "exécution oubliée par le serveur : l'écran le dit et dit quoi faire",
+            _flat(said.inner_text()),
+        )
+        r.shot("evaluation-oubliee")
+    finally:
+        context.close()
+
+
+def s_evaluation_reponses(r: Run) -> None:
+    """V13: « Les réponses », reached by clicks only: a long answer whole in its own box, which
+    the keyboard scrolls; the broken rule written on its step; « Mis en forme » and « Texte brut »,
+    kept from one case to another; what the reader opened, chose and focused kept while the run goes
+    on; step 3, a case before and after, one try a side; light, dark, projection, 390 px."""
+    from fake_openai import _LONG_HARNESS, MARKDOWN_SAMPLE
+
+    page = r.page
+    detail = page.locator("#ev-detail")
+    columns = detail.locator(".ev-answer")
+    texts = columns.locator(".ev-step:last-child .ev-text")
+    rich, raw = (page.locator(f"[data-focus-key='mode:{m}']") for m in ("rich", "raw"))
+    try:
+        r.goto_app()
+        r.wait_idle()
+        r.api("DELETE", "/api/agent_eval/cases")
+        r.launch("native_tools")
+        slow = _evaluation_case(r, "Quelle heure est-il ? [lent] [raisonne]", "Lente et réfléchie")
+        marked = _evaluation_case(r, "Donne le calendrier. [markdown]", "Calendrier mis en forme")
+        long_one = _evaluation_case(r, "Quelle heure est-il ? [long]", "Réponse longue")
+        # 1. The long answer, whole, in its box; the fault on its step.
+        earlier = len(_eval_state(r)["runs"])  # another scenario's runs
+        _evaluation_run(r, "run-3")
+        expect(columns).to_have_count(3, timeout=10000)
+        whole = " ".join([_LONG_HARNESS] * 6)
+        boxes = texts.evaluate_all(
+            "es => es.map((e) => ({ tab: e.tabIndex, role: e.getAttribute('role'),"
+            " name: e.getAttribute('aria-label'), h: e.clientHeight, all: e.scrollHeight }))"
+        )
+        r.check(
+            [t.strip() for t in texts.all_text_contents()] == [whole] * 3
+            and all(b["tab"] == 0 and b["role"] == "region" for b in boxes)
+            and [b["name"] for b in boxes] == [f"Le modèle répond, Essai {n}" for n in (1, 2, 3)]
+            and all(b["h"] < b["all"] and b["h"] <= 420 for b in boxes)
+            and columns.first.locator(".ev-step pre").first.get_attribute("tabindex") is None,
+            f"les trois réponses de {len(whole)} caractères sont entières, chacune défile dans sa "
+            "case, une région nommée ; un texte court n'en est pas une",
+            str(boxes),
+        )
+        tops = [b["y"] for b in (columns.nth(n).bounding_box() for n in range(3))]
+        faults = columns.locator(".ev-fault")
+        asks = columns.first.locator(".ev-step").first
+        r.check(
+            max(tops) - min(tops) <= 1
+            and faults.count() == 3
+            and asks.locator(".ev-fault svg.ico").count() == 1
+            and _flat(asks.locator(".ev-fault").inner_text())
+            == "Règle non respectée ici : get_datetime n'est jamais exécuté"
+            and "get_datetime()" in asks.inner_text(),
+            "trois essais côte à côte ; la règle non respectée est écrite, avec son pictogramme, à "
+            "l'étape fautive",
+            f"{tops} · {_flat(asks.inner_text())}",
+        )
+        texts.first.focus()
+        page.keyboard.press("End")
+        page.wait_for_timeout(400)
+        r.check(
+            texts.first.evaluate("e => e.scrollTop + e.clientHeight >= e.scrollHeight - 2"),
+            "la case défile au clavier jusqu'à la fin du texte",
+        )
+        texts.first.evaluate("e => { e.scrollTop = 0; }")
+        columns.first.scroll_into_view_if_needed()
+        r.shot("evaluation-reponses")
+        # 2. Formatted or exact, the choice kept from one case to another.
+        _eval_case(r, marked).click()
+        _evaluation_run(r, "run-1")
+        expect(columns).to_have_count(1, timeout=10000)
+        shown = columns.locator(".ev-rich")
+        r.check(
+            rich.get_attribute("aria-pressed") == "true"
+            and shown.locator("strong").first.inner_text() == "1er janvier :"
+            and shown.locator("li").count() > 3
+            and "<img src=x onerror=alert(1)><b>gras HTML</b>" in shown.inner_text()
+            and shown.locator("img, b").count() == 0
+            and shown.locator("a").count() == 1,
+            "« Mis en forme » : listes et gras ; le HTML du modèle reste du texte",
+            _flat(shown.inner_text())[:200],
+        )
+        raw.focus()
+        page.keyboard.press("Enter")
+        expect(raw).to_have_attribute("aria-pressed", "true", timeout=5000)
+        exact = texts.first.text_content()
+        r.check(
+            exact == MARKDOWN_SAMPLE
+            and columns.locator(".ev-rich").count() == 0
+            and page.evaluate("document.activeElement.dataset.focusKey") == "mode:raw",
+            "« Texte brut » : le texte exact du modèle, le focus reste sur la bascule",
+            exact[:80],
+        )
+        _eval_case(r, long_one).click()
+        expect(columns).to_have_count(3, timeout=10000)
+        r.check(
+            raw.get_attribute("aria-pressed") == "true" and detail.locator(".ev-rich").count() == 0,
+            "le choix « Texte brut » tient quand on change de cas, pour toutes les colonnes",
+        )
+        # 3. The page draws itself again while the run goes on.
+        _eval_case(r, slow).click()
+        page.locator("[data-focus-key='run-3']").click()
+        expect(columns).to_have_count(1, timeout=40000)
+        thought = columns.first.locator("details.ev-reasoning").first
+        closed = thought.get_attribute("open") is None
+        thought.locator("summary").focus()
+        page.keyboard.press("Enter")
+        kept = page.evaluate("document.activeElement.dataset.focusKey")
+        expect(columns).to_have_count(3, timeout=60000)
+        r.check(
+            closed
+            and thought.get_attribute("open") is not None
+            and "la question demande une réponse scriptée" in thought.inner_text()
+            and page.evaluate("document.activeElement.dataset.focusKey") == kept
+            and kept.endswith("|reasoning")
+            and raw.get_attribute("aria-pressed") == "true",
+            "pendant l'exécution : la réflexion, repliée d'abord, reste dépliée ; la bascule et le "
+            "focus restent",
+            str(kept),
+        )
+        _eval_finished(r, earlier + 2)
+        # 4. Step 3: the long case before (three tries) and after (one).
+        _eval_case(r, long_one).click()
+        _evaluation_run(r, "run-1")
+        page.locator(".ev-steps [data-step='3']").click()
+        states = _eval_state(r)["runs"]
+        page.locator("[data-focus-key='pick:before']").select_option(states[earlier]["run_id"])
+        page.locator("[data-focus-key='pick:after']").select_option(states[-1]["run_id"])
+        opener = page.locator(f"#ev-compare [data-focus-key='open:{long_one}']")
+        expect(opener).to_be_visible(timeout=10000)
+        opener.focus()
+        page.keyboard.press("Enter")
+        pair = page.locator("#ev-pair .ev-answer")
+        expect(pair).to_have_count(2, timeout=10000)
+        picker = page.locator("[data-focus-key='try:before']")
+        heads = [_flat(t) for t in pair.locator("h4").all_inner_texts()]
+        ends = pair.locator(".ev-step:last-child .ev-text")
+        boxes = [pair.nth(n).bounding_box() for n in (0, 1)]
+        r.check(
+            page.evaluate("document.activeElement.dataset.focusKey") == f"open:{long_one}",
+            "étape 3 : le cas s'ouvre au clavier (Entrée), le focus y reste",
+        )
+        r.check(
+            heads == ["Avant Échoué", "Après Échoué"]
+            and opener.get_attribute("aria-expanded") == "true"
+            and abs(boxes[0]["y"] - boxes[1]["y"]) <= 1
+            and boxes[1]["x"] > boxes[0]["x"] + boxes[0]["width"]
+            and ends.all_text_contents() == [whole] * 2
+            and picker.input_value() == "1"
+            and picker.locator("option").all_inner_texts()
+            == [f"Essai {n} : Échoué" for n in (1, 2, 3)]
+            and page.locator("[data-focus-key='try:after']").count() == 0,
+            "étape 3 : le cas s'ouvre sur ses réponses « Avant » et « Après » côte à côte, un "
+            "choix d'essai du seul côté qui en a trois",
+            f"{heads} · {boxes}",
+        )
+        ends.last.evaluate("e => { e.scrollTop = 120; }")
+        picker.select_option("2")
+        column = pair.first.get_attribute("data-column")
+        r.check(
+            column.endswith("|2")
+            and picker.input_value() == "2"
+            and ends.last.evaluate("e => e.scrollTop") == 120,
+            "un autre essai choisi d'un côté : l'autre garde sa position de défilement",
+            f"{column} · {ends.last.evaluate('e => e.scrollTop')}",
+        )
+        r.shot("evaluation-avant-apres")
+        # 5. The displays.
+        for theme in ("light", "dark"):
+            page.evaluate(f"() => document.documentElement.setAttribute('data-theme', '{theme}')")
+            page.wait_for_timeout(200)
+            weak = _contrast_sweep(r, ["#ev-compare"])
+            r.check(not weak, f"étape 3, {theme} : textes lisibles", str(weak)[:300])
+        page.locator(".ev-steps [data-step='2']").click()
+        _eval_case(r, slow).click()
+        expect(columns).to_have_count(3, timeout=10000)
+        for theme in ("dark", "light"):
+            page.evaluate(f"() => document.documentElement.setAttribute('data-theme', '{theme}')")
+            page.wait_for_timeout(200)
+            weak = _contrast_sweep(r, ["#ev-detail"])
+            target = columns.first.locator("summary").first
+            target.focus()
+            page.keyboard.press("Shift+Tab")
+            page.keyboard.press("Tab")
+            ring = r.css(target, "outline-color") == r.token_color("--color-focus")
+            r.check(
+                not weak and ring,
+                f"étape 2, {theme} : textes lisibles, anneau de focus visible",
+                f"{ring} · {str(weak)[:300]}",
+            )
+            columns.first.scroll_into_view_if_needed()
+            r.shot(f"evaluation-reponses-{theme}")
+        page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
+        _eval_case(r, long_one).click()
+        _toggle_projection(page)
+        problems = []
+        for width in (390, 800, 1280, 1600):
+            page.set_viewport_size({"width": width, "height": 900})
+            page.wait_for_timeout(200)
+            if (scroll := page.evaluate(_H_SCROLL_JS)) > 1:
+                problems.append(f"{width} : {scroll} px, {page.evaluate(_WIDEST_JS)}")
+            if width == 1600:
+                columns.first.scroll_into_view_if_needed()
+                r.shot("evaluation-reponses-projection")
+        _toggle_projection(page)
+        r.check(not problems, "projection : la page ne défile pas en largeur", str(problems))
+        _eval_case(r, slow).click()
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.wait_for_timeout(300)
+        spots = [columns.nth(n).bounding_box() for n in range(3)]
+        scroll = page.evaluate(_H_SCROLL_JS)
+        stacked = all(
+            b["y"] >= a["y"] + a["height"] for a, b in zip(spots, spots[1:], strict=False)
+        )
+        r.check(
+            scroll <= 1 and stacked and all(b["x"] >= 0 and b["width"] <= 390 for b in spots),
+            "390 px : les essais l'un sous l'autre, rien ne dépasse en largeur",
+            f"défilement {scroll}, {spots}",
+        )
+        columns.first.scroll_into_view_if_needed()
+        r.shot("evaluation-reponses-390")
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        _evaluation_stopped_try(r, slow)
+        _evaluation_answers_translated(r, long_one)
+        _evaluation_forgotten(r, long_one, marked)
+    finally:
+        try:
+            page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
+            page.set_viewport_size({"width": 1600, "height": 1000})
+            if _projection_on(page):
+                _toggle_projection(page)
+            r.api("POST", "/api/intentions/stop", {})
+            r.goto_app()
+            r.wait_idle(120)
+            _switch_language(r, "fr")
+            r.api("DELETE", "/api/agent_eval/cases")
+        except Exception as exc:  # noqa: BLE001 - reported, the scenario's own error kept
+            r.check(False, "nettoyage : affichage normal, aucun cas de séance", repr(exc))
+
+
 def s_agent_eval(r: Run) -> None:
     """U7 (V1.5 story 4 before): the tab « Évaluation ». From « En faire un cas » to the tab, the
     case chosen; what a case plays before any run (request, rules, 12 bricks, expected, fault);
@@ -33125,10 +34027,10 @@ def s_agent_eval(r: Run) -> None:
             note.is_visible()
             and "vide la conversation de l'onglet Harnais" in note.inner_text()
             and "rétablie à la fin" in note.inner_text()
-            and page.locator("[aria-describedby~='ev-launch-note']").count() == 3
+            and page.locator("[aria-describedby~='ev-launch-note']").count() == 4  # V13: the first
             and "règles fixes sur le journal, sans LLM" in page.locator("#ev-settings").inner_text()
             and _eval_state(r)["runs"] == [],
-            "l'effet sur la conversation est dit avant le clic et relié aux trois lancements ; "
+            "l'effet sur la conversation est dit avant le clic et relié aux quatre lancements ; "
             "« règles fixes sur le journal, sans LLM » en tête",
         )
         read = page.locator("[data-focus-key='prompt']")
@@ -33162,6 +34064,7 @@ def s_agent_eval(r: Run) -> None:
         )
         r.ev.wait("turn_ended", seq, timeout=60)
         expect(run_all).not_to_have_attribute("aria-disabled", "true", timeout=10000)
+        _evaluation_first_click(r)
         # 3. Every case, once.
         seq = r.ev.mark()
         run_all.click()
@@ -33184,7 +34087,7 @@ def s_agent_eval(r: Run) -> None:
             badge.inner_text(),
         )
         _goto_evaluation(r)
-        state = _eval_finished(r, 0)
+        state = _eval_finished(r, 1)
         heure = _eval_case(r, "heure_get_datetime")
         talvane = _eval_case(r, "code_talvane_apres_compaction")
         r.check(
@@ -33263,6 +34166,10 @@ def s_agent_eval(r: Run) -> None:
         journal = detail.locator("details[data-fold=journal]")
         journal.locator("summary").click()
         expect(journal.locator(".ev-journal ol")).to_have_count(3, timeout=10000)
+        r.check(
+            _flat(journal.locator("summary").inner_text()) == "Journal technique de chaque essai",
+            "le journal s'appelle « Journal technique de chaque essai »",
+        )
         r.check(
             "pass@3 : non." in fold.inner_text()
             and "pass^3 : non." in fold.inner_text()
@@ -40777,6 +41684,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("relaunch", s_relaunch),
     ("bar_panels", s_bar_panels),  # story 9 (V1.1 vague 2): the barre commune's two flyouts
     ("bar_footprint", s_bar_footprint),  # U5: cost and footprint table, mix, nothing measurable
+    ("spend_bilan", s_spend_bilan),  # V3: the whole bilan, state by state
     ("bar_journal", s_bar_journal),  # story 1 (27/10, CAP-1, CAP-2): Bilan and Journal
     ("cache_bilan", s_cache_bilan),  # V1.3 story 4 (CAP-3): the bilan's two columns
     ("glossary", s_glossary),  # V1.5 story 6 (CAP-6): le glossaire du harnais
@@ -40785,6 +41693,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("cache_module", s_cache_module),  # V1.3 story 6: le module « Cache »
     ("agent_eval", s_agent_eval),  # V1.5 story 4 (CAP-4), U7: the tab « Évaluation »
     ("evaluation_page", s_evaluation_page),  # U7: seven tabs, the page's displays
+    ("evaluation_reponses", s_evaluation_reponses),  # V13: the whole texts of the tries
 ]
 
 

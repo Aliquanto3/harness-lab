@@ -1072,7 +1072,7 @@ scenarios:
         „Cache-Schreiben 5 Min.“ oder „1 Std.“, „Nicht im Cache“ und „Ausgabe“.
       do_text: >-
         Senden Sie die drei Prompts und öffnen Sie dann „Ausgaben“ in der oberen Leiste. Lesen Sie
-        Feld für Feld: „Diese Unterhaltung“ zählt seit dem letzten „Unterhaltung leeren“.
+        Feld für Feld: „Unterhaltung“ zählt seit dem letzten „Unterhaltung leeren“.
       remember_text: >-
         Das Lesen ist der größte Posten, das ist normal: Jeder Aufruf liest den ganzen schon
         gesehenen Kontext erneut. Ein Schreiben, das das Lesen übersteigt, zeigt einen verlorenen

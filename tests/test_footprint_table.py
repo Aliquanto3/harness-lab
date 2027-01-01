@@ -416,6 +416,27 @@ return read(table.footprintTable({ columns: [{ label: "A" }, { label: "B" }], ro
     assert rows[4][3:] == ["2–4 mL (partiel)", "2–4 mL"]
 
 
+@needs_node
+def test_a_screen_that_explains_its_sign_writes_it_instead_of_partial(tmp_path):
+    """V3: the bar's panel marks « * » and says why below; a whole sum has no mark."""
+    rows = _js(
+        tmp_path,
+        """
+const cloud = { hosting: "network", calls: 3, water_measured: 2, unmeasured_calls: 0, cost_in_usd: 0.01, cost_out_usd: 0.01,
+  cost_source: "estimate", price_unknown: true, energy_wh_min: 1, energy_wh_max: 2, gco2e_min: 1, gco2e_max: 1, water_l_min: 0.002, water_l_max: 0.004 };
+const local = { hosting: "local", unmeasured_calls: 1, energy_wh_min: 0.6, energy_wh_max: 0.6, gco2e_min: 0.025, gco2e_max: 0.025 };
+return read(table.footprintTable({ columns: [{ label: "A" }, { label: "B" }], rows: table.footprintRows([cloud, local]), partialMark: "*" })).rows;
+""",
+    )
+    assert [row[3:] for row in rows] == [
+        ["non mesuré", "non mesuré"],
+        ["≈ 0,02 $*", "0 $ d'API"],
+        ["1–2 Wh", "0,6 Wh*"],
+        ["1 g CO₂e", "0,025 g CO₂e*"],
+        ["2–4 mL*", "non mesuré"],
+    ]
+
+
 # ---------- the pages ----------
 
 
@@ -426,6 +447,20 @@ def test_every_page_has_the_carbon_in_its_button_and_the_table_in_its_panel(page
     assert button.index('id="bar-spend-amount"') < button.index('id="bar-spend-carbon"')
     assert 'id="bar-spend-partial" hidden' in button
     panel = html[html.index('id="bar-spend-panel"') : html.index('id="bar-log-panel"')]
-    order = ["bar-spend-footprint", "bar-spend-missing", "bar-savings-bars", "bar-spend-detail"]
+    order = [
+        "bar-spend-footprint",
+        "bar-spend-missing",
+        "bar-savings-bars",
+        "bar-spend-summary",
+        "bar-cache-bilan",
+        "bar-spend-money",
+        "bar-spend-method",
+        "bar-spend-detail",
+    ]
     places = [panel.index(f'id="{name}"') for name in order]
     assert places == sorted(places)
+    # V3: the method and the split are folded; `bar.js` only redraws what they hold.
+    assert re.findall(r'<details class="bar-spend-fold" id="([\w-]+)"( hidden)?>', panel) == [
+        ("bar-spend-money", " hidden"),
+        ("bar-spend-method", ""),
+    ]
