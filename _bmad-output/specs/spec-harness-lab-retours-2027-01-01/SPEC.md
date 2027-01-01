@@ -187,3 +187,17 @@ V3, V4, V7 et V13 : chaîne complète, avec une courte fiche.
 ## Contraintes
 
 Celles du lot U et de `REVIEW.md` : trois langues dans la même story, clair, sombre et projection, 390 px, pas de dépendance nouvelle, fragment `changes/<ID>.md`, un E2E par nouvel élément visuel.
+
+## V16. Défauts d'écran vus par le juge des preuves (S)
+
+status: review
+
+Source : `preuves/jugement.md`, « Demandes oubliées » et « Autres défauts vus ».
+
+- **Then** dans le bilan, chaque note a son signe ; un décompte partiel du cache est écrit une fois, la cellule porte son renvoi, entendu « partiel ».
+- **Then** « 1 appel sur 3 » au singulier.
+- **Then** le cadre du guidage ne recouvre aucun texte et n'est pas rogné (mesuré par `parcours_outils`, `parcours_rag_mcp`, `parcours_etroit`).
+- **Then** une étape dont la brique (`needs`) est indisponible ne donne que la raison et « Passer cette étape ».
+- **Then** le texte du choix de version MCP nomme les serveurs non concernés.
+- **Then** marge dans les prompts sur plusieurs lignes, espace avant « · », texte coupé d'un essai signalé.
+- Report : les deux listes 1-2-3 de la page Évaluation, les icônes des mesures (V15).
