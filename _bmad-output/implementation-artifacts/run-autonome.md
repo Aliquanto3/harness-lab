@@ -220,3 +220,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 20:26 · V8 · fusion · PR #435 MERGED · 28a79091
 - 2027-01-01 20:26 · V9 · décision · commit pont a079a677 sur feat/v8-etapes-modules-5-8 (contenu = main), à fusionner au lieu de main · a079a677
 - 2027-01-01 20:26 · RUN · parcours complet · première passe sur main 28a79091 (13 stories), une place de verrou, 143 scénarios ; après V9, rejouer les échecs et ce que V9 touche · 28a79091
+- 2027-01-01 20:32 · V14 · docs · REVIEW.md (58 lignes), P-14, 15 cas de recette du lot V, sur chore/v14-preuves ; PR à ouvrir pour Anaël après la fusion de V9 · 585a8ce5
