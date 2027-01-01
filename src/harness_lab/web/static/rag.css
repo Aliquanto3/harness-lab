@@ -1410,7 +1410,9 @@ body.rag-page {
 }
 
 .rag-cost-row dt {
+  flex: none; /* V2: the value wraps, never the pictogram away from its name */
   color: var(--color-ink-soft);
+  white-space: nowrap;
 }
 
 .rag-cost-row dd {
