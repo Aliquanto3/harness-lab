@@ -218,3 +218,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 20:25 · V9 · second avis · 0 high, 1 medium, 3 low ; revue lancée sans attendre la CI · 3dff8f0c
 - 2027-01-01 20:25 · V8 · CI · verte · fe5f9fa1
 - 2027-01-01 20:26 · V8 · fusion · PR #435 MERGED · 28a79091
+- 2027-01-01 20:26 · V9 · décision · commit pont a079a677 sur feat/v8-etapes-modules-5-8 (contenu = main), à fusionner au lieu de main · a079a677
