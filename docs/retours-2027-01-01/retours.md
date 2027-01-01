@@ -33,7 +33,7 @@ Les six messages de retours du 2026-12-29 au 2026-12-31 ont été comparés au c
 | R10 | Vue humain | Bouton « Scénario suivant » visible en fin de scénario | V1 | codé (PR 431) | à prendre |
 | R11 | Vue humain | Étapes guidées dans tous les modules | V7, V8, V9 | à faire | |
 | R12 | Contexte LLM | Boutons de lecture figés en haut au défilement | V6 | codé (PR 428) | à prendre |
-| R13 | Orchestration | « Répond » : mise en forme des chiffres, icônes en couleur, moins de gras | V5 | audit fait | |
+| R13 | Orchestration | « Répond » : mise en forme des chiffres, icônes en couleur, moins de gras | V5 | codé (PR 432) | à prendre |
 | R14 | LLM, Transformation | « Mon texte » sur fond vert clair | V10 | codé (PR 427) | à prendre |
 | R15 | LLM, Transformation | « Ralenti… » sur fond orange ou jaune clair | V10 | codé (PR 427) | à prendre |
 | R16 | LLM, Transformation | Ralentir encore un peu plus | V10 | codé (PR 427) | à prendre |
