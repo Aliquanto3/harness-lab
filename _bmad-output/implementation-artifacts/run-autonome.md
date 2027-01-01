@@ -165,3 +165,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 16:34 · V5 · CI · verte · 3b76ab91
 - 2027-01-01 16:34 · V5 · fusion · PR #432 MERGED · fe54d624
 - 2027-01-01 16:36 · V7 · dev · codée, 904 tests, E2E 0 échec, PR 433 · 76f625c7
+- 2027-01-01 16:36 · V7 · écart · open_page, open_map, open_spend, try_guardrail, option_off, clear_cache, approval/overflow_resolved, eval_run_ended et étape optional sans E2E (aucun scénario livré ne s'en sert) : V8 et V9 doivent les jouer par clics · -
