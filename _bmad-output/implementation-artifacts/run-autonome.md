@@ -91,3 +91,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 14:38 · V6 · recette · Contexte LLM à 390 px (boutons à faire défiler en largeur) et en projection ; un résumé long avec un modèle local peut être nettement plus lent, sa limite suit le texte · -
 - 2027-01-01 14:38 · V10 · review · lancé (Opus) · a904f3b3
 - 2027-01-01 14:41 · V6 · second-avis · 2 medium (nom de classe encore dans un cas, coût estimé du résumé trop bas), 3 low ; revue dès la fin de la CI · 5f217708
+- 2027-01-01 14:45 · V11 · dev · fini, 755 + 481 tests ciblés, E2E verts ; écart A/B de 29 px ramené sous 0,5 px · e7051803
