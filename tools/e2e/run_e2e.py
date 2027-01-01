@@ -16778,7 +16778,9 @@ _MEASURE_LOOK_JS = """host => {
   const tables = [...host.querySelectorAll('.footprint-table')].filter(t => t.checkVisibility())
     .map(table => {
       const rows = [...table.rows].map(row => [...row.cells].map(textBox));
-      const gaps = rows[0].slice(1).map((_, at) =>
+      // The OUTPUT's own table is one line of measures: no columns there.
+      const inline = getComputedStyle(table).display !== 'table';
+      const gaps = (inline ? [] : rows[0].slice(1)).map((_, at) =>
         Math.min(...rows.map(r => r[at + 1]).filter(Boolean).map(b => b[0]))
         - Math.max(...rows.map(r => r[at]).filter(Boolean).map(b => b[1])));
       const fonts = [...table.querySelectorAll('tbody :is(th, td)')].map(c => {
@@ -16838,7 +16840,8 @@ def _measures_look(
     """V2: under `host`, the measures `kinds` have their pictogram in their one colour (4,1:1 on
     the ground really behind it), their name written beside it, the bolt filled in yellow; a
     table's figures in Atkinson, aligned, its headings alone in bold. At 1920 px, in both themes
-    and in projection; `close`: 32 px at most between two columns."""
+    and in projection; `close`: 32 px at most between two columns. At 390 px, the table keeps
+    the whole width."""
     page = r.page
     size = page.viewport_size
     before = page.evaluate(
@@ -16897,6 +16900,16 @@ def _measures_look(
                     problems.append(f"{where} : écarts {[round(g, 1) for g in table['gaps']]}")
             if shot and theme == "light" and not projection:
                 r.shot(shot)
+        if seen["tables"]:  # 390 px: the former layout, the table over its place's whole width
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.evaluate("() => document.documentElement.classList.remove('projection')")
+            page.wait_for_timeout(400)
+            short = page.locator(host).last.evaluate(
+                """host => [...host.querySelectorAll('.footprint-table')].map(t =>
+                     Math.round(t.parentElement.clientWidth - t.getBoundingClientRect().width))"""
+            )
+            if any(gap > 1 for gap in short):
+                problems.append(f"390 px : tableau plus étroit que sa place de {short} px")
     finally:
         page.evaluate(
             "([t, p]) => { const e = document.documentElement;"
@@ -16910,7 +16923,7 @@ def _measures_look(
         not problems,
         f"V2, {what} : icônes de mesure à leur couleur, éclair à fond jaune"
         f"{', colonnes à 32 px au plus' if close and gaps else ''} (1920 px, clair, sombre,"
-        " projection)",
+        f" projection{' ; 390 px' if gaps else ''})",
         " · ".join(problems[:8]),
     )
 
