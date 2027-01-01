@@ -37,6 +37,8 @@ class GuideStep(BaseModel):
     target: str
     done_when: str
     action: str | None = None
+    # V1: no button on this step, the learner decides it themself (an approval, an overflow).
+    learner_decides: bool = False
 
     @model_validator(mode="after")
     def _known_terms(self) -> GuideStep:
@@ -44,6 +46,8 @@ class GuideStep(BaseModel):
         guide.parse(self.done_when, guide.CONDITIONS)
         if self.action is not None:
             guide.parse(self.action, guide.ACTIONS)
+        if self.learner_decides and (self.action is not None or self.done_when == "manual"):
+            raise ValueError("guide: `learner_decides` goes with no action and an observed step")
         return self
 
     def terms(self) -> list[tuple[str, str | int | None]]:

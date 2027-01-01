@@ -78,6 +78,27 @@ def test_a_valid_guide_loads_and_its_terms_parse():
             "guide_system_prompt_text",
         ),
         ({"guide_steps": [{"target": "send", "done_when": "manual", "extra": "x"}] * 2}, "extra"),
+        (
+            {
+                "guide_steps": [{"target": "send", "done_when": "manual", "learner_decides": True}]
+                * 2
+            },
+            "`learner_decides` goes with no action",
+        ),
+        (
+            {
+                "guide_steps": [
+                    {
+                        "target": "send",
+                        "done_when": "turn_completed:1",
+                        "action": "send:0",
+                        "learner_decides": True,
+                    }
+                ]
+                * 2
+            },
+            "`learner_decides` goes with no action",
+        ),
     ],
 )
 def test_an_invalid_guide_is_refused_at_load(change, cause):
@@ -168,6 +189,16 @@ def test_the_french_steps_are_the_validated_ones():
     assert (content.scenarios["bare_llm"].guide_steps or [])[-1].action is None
 
 
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_every_step_has_a_button_unless_the_learner_decides(lang):
+    """V1: « Faire cette étape » (an action) or « C'est lu » / « Scénario suivant » (a step only
+    read); a step without a button must say it is the learner's decision."""
+    for scenario_id, scenario in _real(lang).scenarios.items():
+        for index, step in enumerate(scenario.guide_steps or []):
+            has_button = step.action is not None or step.done_when == "manual"
+            assert has_button != step.learner_decides, (lang, scenario_id, index)
+
+
 def test_the_payload_carries_the_steps_and_the_example_prompt():
     payload = _real("fr").payload()
     entries = {s["id"]: s for m in payload["modules"] for s in m["scenarios"]}
@@ -175,11 +206,13 @@ def test_the_payload_carries_the_steps_and_the_example_prompt():
         "target": "chip:0",
         "done_when": "prompt_filled:0",
         "action": "fill:0",
+        "learner_decides": False,
     }
     assert entries["bare_llm"]["guide_steps"][2] == {
         "target": "answer",
         "done_when": "manual",
         "action": None,
+        "learner_decides": False,
     }
     assert entries["system_prompt"]["guide_system_prompt_text"].startswith("Réponds toujours")
     assert entries["native_tools"]["guide_steps"] is None

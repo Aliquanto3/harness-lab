@@ -4292,9 +4292,10 @@ p.brick-pending {
   vertical-align: -0.15em;
 }
 
-/* U3: the tour done, « Faire cette étape » becomes « Scénario suivant : {titre} » in its place,
-   a filled button; a long title is cut by an ellipsis (whole in its name and `title`). */
-.guide-do.is-next {
+/* U3: the tour done, « Faire cette étape » becomes « Scénario suivant : {titre} » in its place
+   (V1: or « C'est lu, étape suivante » on a step only read), a filled button; a long title is cut by an ellipsis (whole in its name and `title`). */
+.guide-do.is-next,
+.guide-do.is-read {
   display: inline-block;
   width: auto;
   max-width: 100%;
@@ -4312,15 +4313,18 @@ p.brick-pending {
   vertical-align: middle;
 }
 
-.guide-do.is-next[hidden] {
+.guide-do.is-next[hidden],
+.guide-do.is-read[hidden] {
   display: none;
 }
 
-.guide-do.is-next::before {
+.guide-do.is-next::before,
+.guide-do.is-read::before {
   content: none; /* the button is 24 px high by itself */
 }
 
 .guide-do.is-next .ico,
+.guide-do.is-read .ico,
 .guide-next-label:empty {
   display: none;
 }

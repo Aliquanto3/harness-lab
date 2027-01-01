@@ -647,6 +647,7 @@ main:
     next: "Scénario suivant : {title}"
     next_warning: "La conversation sera vidée."
     do: "Faire cette étape"
+    read: "C'est lu, étape suivante"
     hide: "Masquer le parcours"
     see_all: "Voir les {total} étapes"
     info_note: "Les étapes sont sous les prompts."

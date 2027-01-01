@@ -634,6 +634,7 @@ main:
     next: "Nächstes Szenario: {title}"
     next_warning: "Die Unterhaltung wird geleert."
     do: "Schritt ausführen"
+    read: "Gelesen, nächster Schritt"
     hide: "Tour ausblenden"
     see_all: "Die {total} Schritte anzeigen"
     info_note: "Die Schritte stehen unter den Prompts."

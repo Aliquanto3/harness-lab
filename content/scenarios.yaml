@@ -46,7 +46,9 @@
 # `do_steps_text` (facultatif) : une phrase par étape de `do_text`, pour la progression de H1 ;
 # `guide_steps` (H1, facultatif) : autant d'étapes que `do_steps_text`, chacune avec `target`
 # (élément désigné), `done_when` (condition de cochage) et `action` (« Faire cette étape »),
-# vocabulaire fermé de `session/guide.py`, jamais traduit ; `guide_system_prompt_text` : le
+# vocabulaire fermé de `session/guide.py`, jamais traduit ; une étape sans `action` a
+# quand même un bouton si elle se lit (`done_when: manual`) ; sinon elle déclare
+# `learner_decides: true` (décision laissée à l'apprenant, sans bouton) ; `guide_system_prompt_text` : le
 # prompt système qu'enregistre l'action `set_system_prompt` ;
 # `todo_text` : la ligne « À faire » fixe de A1.
 # `stage_pane` (module) : le second volet en scène en mode projection (C3), à côté de la Vue
