@@ -51,5 +51,6 @@ Les six messages de retours du 2026-12-29 au 2026-12-31 ont été comparés au c
 | R28 | MCP | Termes anglais pour les deux versions | V12 | fait | R28-a, b, confirmée par le juge |
 | R29 | Évaluation | Comprendre ce qu'on est censé y faire | V13 | fait | R29, confirmée par le juge |
 | R30 | Évaluation | Lire le texte de chaque essai, mis en forme, pour comparer | V13 | codé (PR 425) | confirmée par le juge ; capture à reprendre après V15 et V16 |
+| R31 | README | GIF (et vidéo) à refaire avec la nouvelle interface, demandé le 2027-01-02 | V17 | à faire | |
 
 Trouvés en plus : le message d'échec de « Résumé » montre un nom interne (`KeyedError`), et sa limite de 256 tokens peut le faire échouer sur le texte d'exemple (V6).
