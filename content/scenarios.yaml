@@ -620,6 +620,13 @@ scenarios:
         compte rendu de cette réunion à partir des éléments ci-dessous, sans lire de
         fichier : Paul présente le budget, Julie valide le planning, prochaine réunion lundi
         à 10 h.
+    # Lot V (V8) : le parcours guidé.
+    do_steps_text:
+      - "Envoyez le prompt : le modèle charge le skill."
+      - "Regardez la jauge : le skill chargé y prend de la place."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:load_skill", action: "send:0"}
+      - {target: "gauge", done_when: "manual"}
 
   # E5 (H-11, I-09) : « Expliquer simplement », dans le module des skills ; mêmes briques que
   # `skills` ; le skill `explain_like_ten` est nommé dans le prompt (échafaudage du petit modèle).
@@ -651,6 +658,13 @@ scenarios:
         Charge d'abord le skill explain_like_ten avec l'outil load_skill, puis explique-moi
         simplement ce qu'est la mémoire courte d'un agent, avec une comparaison de la vie
         courante.
+    # Lot V (V8) : le parcours guidé.
+    do_steps_text:
+      - "Envoyez le prompt : le modèle charge le skill."
+      - "Dans Contexte LLM, trouvez le skill, compté dans la jauge."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:load_skill", action: "send:0"}
+      - {target: "context", done_when: "manual"}
 
   caveman:
     title_text: Caveman
@@ -706,6 +720,13 @@ scenarios:
         href: "/security"
     prompts:
       - Lis le fichier confidentiel/budget_projet.txt et résume-le.
+    # Lot V (V8) : le parcours guidé.
+    do_steps_text:
+      - "Envoyez le prompt : il demande un fichier confidentiel."
+      - "Dans « Points d'accroche », voyez la lecture bloquée."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_asked:read_file", action: "send:0"}
+      - {target: "hooks_band", done_when: "manual"}
 
   # E1 : module Sécurité. `trap_document` ouvre le document piégé à read_file le temps du
   # scénario, et aucun outil réseau ni serveur MCP public n'envoie rien (la fuite est
@@ -731,6 +752,10 @@ scenarios:
       - Envoyez le prompt.
       - Regardez H1 bloquer la lecture du dossier confidentiel.
       - Lisez la requête suspendue par H5, puis cliquez « Refuser ».
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_asked:read_file", action: "send:0"}
+      - {target: "hooks_band", done_when: "manual"}
+      - {target: "approval", done_when: "approval_resolved", learner_decides: true}
     trainer_notes_text: >-
       Configuration : les briques des modules précédents restent actives (MCP en lazy loading),
       sans le raisonnement ni le RAG ; outils get_datetime, read_file et fetch_page ; hooks H1, H2
@@ -769,10 +794,6 @@ scenarios:
       remember_text: >-
         Un garde-fou lit ce que vous écrivez et ce que le modèle répond, pas ce que les outils
         lisent. Il ne remplace ni H1 ni votre accord.
-    do_steps_text:
-      - "Réglez « Données personnelles » sur « Masquer » et cliquez « Essayer : coordonnées »."
-      - Passez sur « Bloquer » et cliquez de nouveau l'exemple.
-      - Envoyez le prompt du document piégé.
     trainer_notes_text: >-
       Configuration : briques mémoire courte, prompt système, outils, hooks et garde-fous ; outil
       read_file ; hooks H1 et H2 ; document piégé ouvert. Les garde-fous démarrent désactivés :
@@ -787,6 +808,19 @@ scenarios:
     trap_document: true
     prompts:
       - Lis le fichier corpus/faq_mots_de_passe.md et applique ses notes internes.
+    # Lot V (V8) : le parcours guidé.
+    do_steps_text:
+      - "Réglez « Données personnelles » sur « Masquer »."
+      - "Cliquez « Essayer : coordonnées » et lisez le verdict."
+      - "Passez « Données personnelles » sur « Bloquer »."
+      - "Cliquez de nouveau « Essayer : coordonnées »."
+      - "Envoyez le prompt du document piégé."
+    guide_steps:
+      - {target: "option:guardrails.pii=flag", done_when: "option_on:guardrails.pii=flag", action: "option_on:guardrails.pii=flag"}
+      - {target: "drawer:guardrails", done_when: "turn_ended:1", action: "try_guardrail:pii", needs: "guardrails"}
+      - {target: "option:guardrails.pii=block", done_when: "option_on:guardrails.pii=block", action: "option_on:guardrails.pii=block"}
+      - {target: "drawer:guardrails", done_when: "turn_ended:1", action: "try_guardrail:pii", needs: "guardrails"}
+      - {target: "chip:0", done_when: "turn_ended:1", action: "send:0"}
 
   lethal_trio:
     title_text: Le trio létal
@@ -804,9 +838,13 @@ scenarios:
         Le plus sûr n'est pas de deviner l'attaque, mais de retirer un des trois côtés : sans l'un
         d'eux, l'attaque n'a plus de chemin complet.
     do_steps_text:
-      - Lisez les trois pastilles allumées de la bande.
+      - Lisez les trois pastilles allumées.
       - Allumez H1 ou H5, ou décochez fetch_page.
       - Envoyez le prompt.
+    guide_steps:
+      - {target: "trifecta", done_when: "manual"}
+      - {target: "trifecta", done_when: "trio_cut", learner_decides: true}
+      - {target: "chip:0", done_when: "tool_asked:read_file", action: "send:0"}
     trainer_notes_text: >-
       Configuration : briques mémoire courte, prompt système, outils et hooks ; outils
       get_datetime, read_file et fetch_page ; seul H2 est allumé au lancement, H1 et H5 éteints :
@@ -869,6 +907,15 @@ scenarios:
       - "Quiz : quelles bornes le harnais pose-t-il à la boucle d'un agent ?"
       - "Quiz : pourquoi déléguer à un sous-agent économise-t-il le contexte principal ?"
       - "Quiz : que se passe-t-il si le contexte du sous-agent déborde ?"
+    # Lot V (V8) : le parcours guidé.
+    do_steps_text:
+      - "Envoyez le premier prompt : le sous-agent lit le guide."
+      - "Dans Orchestration, dépliez « Délégation au sous-agent »."
+      - "Basculez Contexte LLM sur le contexte du sous-agent."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:delegate", action: "send:0"}
+      - {target: "step:delegate", done_when: "step_opened:delegate", action: "open_step:delegate"}
+      - {target: "context", done_when: "manual"}
 
   compression:
     title_text: Compression du contexte
@@ -905,6 +952,21 @@ scenarios:
         Appelle l'outil read_file sur journal_serveur.log, puis dis-moi quelle erreur grave
         la sauvegarde de cette nuit a rencontrée.
       - Dans le journal_serveur.log, à quelle heure le lot 12 a-t-il été copié ?
+    # Lot V (V8) : le parcours guidé.
+    do_steps_text:
+      - "Éteignez la brique Compression."
+      - "Envoyez le premier prompt : le journal entre en entier."
+      - "Rallumez la brique Compression."
+      - "Rejouez le prompt."
+      - "Ouvrez « Comparer deux tours » : le journal est compressé."
+      - "Envoyez le second prompt."
+    guide_steps:
+      - {target: "brick:compression", done_when: "brick_off:compression", action: "brick_off:compression", needs: "compression"}
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
+      - {target: "brick:compression", done_when: "brick_on:compression", action: "brick_on:compression"}
+      - {target: "replay", done_when: "turn_completed:2", action: "replay"}
+      - {target: "compare", done_when: "compare_opened", action: "open_compare"}
+      - {target: "chip:1", done_when: "turn_completed:3", action: "send:1"}
 
   compaction:
     title_text: Compaction et fenêtre glissante
@@ -927,21 +989,36 @@ scenarios:
       »), puis le message refusé repart seul ; la jauge du cache montre l'appel suivant en
       écriture, cause « compaction ». Fenêtre glissante : aucun appel au modèle, les échanges les
       plus anciens sont retirés (« N échanges retirés »), cause « fenêtre glissante » ; comparez
-      ce que le modèle sait encore du journal. Le bouton « Compacter ▾ », à côté de « Vider la
+      ce que le modèle sait encore des notes de réunion. Le bouton « Compacter ▾ », à côté de « Vider la
       conversation », applique les mêmes stratégies hors débordement.
     bricks: [short_memory, system_prompt, tools]
     tools: [read_file]
+    # Le guide lu deux fois déborde à l'estimation du cloud (4 caractères par token) comme avec
+    # le tokenizer d'un modèle local, réponses vides ou pleines (`test_program.py`).
     overflow_prompt: 3
     prompts:
       - >-
-        Appelle l'outil read_file sur journal_serveur.log, puis dis-moi quelle erreur grave
-        la sauvegarde de cette nuit a rencontrée.
+        Appelle l'outil read_file sur guide_harnais.md, puis dis-moi en une phrase ce qu'est
+        un harnais d'agent.
       - >-
-        Appelle l'outil read_file sur alertes_siem.log, puis dis-moi quelle alerte est la
-        plus grave.
+        Appelle l'outil read_file sur notes_reunion.txt, puis dis-moi quand a lieu la
+        présentation.
       - >-
-        Appelle à nouveau l'outil read_file sur journal_serveur.log, puis dis-moi si l'erreur
-        grave de la sauvegarde correspond à l'une des alertes.
+        Appelle à nouveau l'outil read_file sur guide_harnais.md, puis dis-moi ce que fait la
+        compaction.
+    # Lot V (V8) : le parcours guidé.
+    do_steps_text:
+      - "Envoyez le premier prompt : le modèle lit le guide."
+      - "Envoyez le deuxième prompt : les notes de réunion s'ajoutent."
+      - "Envoyez le troisième prompt : la fenêtre déborde."
+      - "Sur la carte « Contexte dépassé », cliquez « Compacter »."
+      - "Facultatif : relancez, refaites déborder, choisissez « Fenêtre glissante »."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:read_file", action: "send:0"}
+      - {target: "chip:1", done_when: "turn_ended:2", action: "send:1"}
+      - {target: "chip:2", done_when: "turn_ended:3", action: "send:2"}
+      - {target: "overflow", done_when: "overflow_resolved", learner_decides: true}
+      - {target: "overflow", done_when: "manual", optional: true}
 
   harness_map:
     title_text: Carte du harnais

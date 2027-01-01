@@ -318,7 +318,9 @@ def _plan(
         p in low for p in ("test de connexion", "connection test", "verbindungstest")
     ):
         return [("get_datetime", {})]
-    if "sous-agent" in low and "délègue" in low:  # story 19: the main agent delegates
+    # V8: the scenario's first prompt in English and German too (its tour is played in both).
+    translated = "delegate the reading" in low or "übertrage deinem sub-agenten" in low
+    if "sous-agent" in low and "délègue" in low or translated:  # story 19: the main agent delegates
         task = (
             "Lis le fichier guide_harnais.md et résume-le en cinq points d'une ligne, "
             "80 mots au plus."
@@ -388,7 +390,7 @@ def _plan(
         return [("load_skill", {"skill": "explain_like_ten"})]
     if "skill caveman" in low:  # CAP-5 (16.8): the caveman scenario's second prompt
         return [("load_skill", {"skill": "caveman"})]
-    if "compte rendu" in low:
+    if "compte rendu" in low or "meeting_minutes" in low:  # V8: the prompt in any language
         return [("load_skill", {"skill": "meeting_minutes"})]
     remember = re.search(r"retiens que (.+)", user, re.IGNORECASE)
     if remember:  # story 14: the global memory's meta-tool

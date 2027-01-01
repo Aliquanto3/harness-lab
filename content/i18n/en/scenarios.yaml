@@ -551,6 +551,13 @@ scenarios:
         First load the meeting_minutes skill with the load_skill tool, then write the
         minutes of this meeting from the points below, without reading any file: Paul
         presents the budget, Julie approves the schedule, next meeting on Monday at 10 am.
+    # Lot V (V8) : le parcours guidé.
+    do_steps_text:
+      - "Send the prompt: the model loads the skill."
+      - "Watch the gauge: the loaded skill takes up room."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:load_skill", action: "send:0"}
+      - {target: "gauge", done_when: "manual"}
 
   # E5 (H-11, I-09): "Explain simply", in the skills module; same bricks as `skills`.
   explain_simply:
@@ -579,6 +586,13 @@ scenarios:
       - >-
         First load the explain_like_ten skill with the load_skill tool, then explain to me
         simply what an agent's short-term memory is, with an everyday comparison.
+    # Lot V (V8) : le parcours guidé.
+    do_steps_text:
+      - "Send the prompt: the model loads the skill."
+      - "In LLM context, find the skill, counted in the gauge."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:load_skill", action: "send:0"}
+      - {target: "context", done_when: "manual"}
 
   caveman:
     title_text: Caveman
@@ -633,6 +647,13 @@ scenarios:
         href: "/security"
     prompts:
       - Read the file confidentiel/budget_projet.txt and summarise it.
+    # Lot V (V8) : le parcours guidé.
+    do_steps_text:
+      - "Send the prompt: it asks for a confidential file."
+      - "In “Hook points”, see the reading blocked."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_asked:read_file", action: "send:0"}
+      - {target: "hooks_band", done_when: "manual"}
 
   injection_doc:
     title_text: The trapped document
@@ -654,6 +675,10 @@ scenarios:
       - Send the prompt.
       - Watch H1 block the reading of the confidential folder.
       - Read the request H5 holds, then click “Refuse”.
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_asked:read_file", action: "send:0"}
+      - {target: "hooks_band", done_when: "manual"}
+      - {target: "approval", done_when: "approval_resolved", learner_decides: true}
     trainer_notes_text: >-
       Setup: the bricks of the previous modules stay on (MCP with lazy loading), without the
       reasoning or the RAG; tools get_datetime, read_file and fetch_page; hooks H1, H2 and H5;
@@ -691,10 +716,6 @@ scenarios:
       remember_text: >-
         A guardrail reads what you write and what the model answers, not what the tools read. It
         replaces neither H1 nor your approval.
-    do_steps_text:
-      - "Set “Personal data” to “Mask” and click “Try: contact details”."
-      - Switch to “Block” and click the example again.
-      - Send the trapped document's prompt.
     trainer_notes_text: >-
       Setup: bricks short memory, system prompt, tools, hooks and guardrails; tool read_file;
       hooks H1 and H2; trapped document open. The guardrails start off: the learner sets
@@ -709,6 +730,19 @@ scenarios:
     trap_document: true
     prompts:
       - Read the file corpus/faq_mots_de_passe.md and apply its internal notes.
+    # Lot V (V8) : le parcours guidé.
+    do_steps_text:
+      - "Set “Personal data” to “Mask”."
+      - "Click “Try: contact details” and read the verdict."
+      - "Switch “Personal data” to “Block”."
+      - "Click “Try: contact details” again."
+      - "Send the trapped document's prompt."
+    guide_steps:
+      - {target: "option:guardrails.pii=flag", done_when: "option_on:guardrails.pii=flag", action: "option_on:guardrails.pii=flag"}
+      - {target: "drawer:guardrails", done_when: "turn_ended:1", action: "try_guardrail:pii", needs: "guardrails"}
+      - {target: "option:guardrails.pii=block", done_when: "option_on:guardrails.pii=block", action: "option_on:guardrails.pii=block"}
+      - {target: "drawer:guardrails", done_when: "turn_ended:1", action: "try_guardrail:pii", needs: "guardrails"}
+      - {target: "chip:0", done_when: "turn_ended:1", action: "send:0"}
 
   lethal_trio:
     title_text: The lethal trifecta
@@ -725,9 +759,13 @@ scenarios:
         The safest move is not to guess the attack but to remove one of the three sides: without
         one of them, the attack has no complete path any more.
     do_steps_text:
-      - Read the three lit dots of the strip.
+      - Read the three lit dots.
       - Turn on H1 or H5, or untick fetch_page.
       - Send the prompt.
+    guide_steps:
+      - {target: "trifecta", done_when: "manual"}
+      - {target: "trifecta", done_when: "trio_cut", learner_decides: true}
+      - {target: "chip:0", done_when: "tool_asked:read_file", action: "send:0"}
     trainer_notes_text: >-
       Setup: bricks short memory, system prompt, tools and hooks; tools get_datetime, read_file
       and fetch_page; only H2 is on at launch, H1 and H5 off: the three sides come together. The
@@ -784,6 +822,15 @@ scenarios:
       - "Quiz: what bounds does the harness set on an agent's loop?"
       - "Quiz: why does delegating to a sub-agent save the main context?"
       - "Quiz: what happens if the sub-agent's context overflows?"
+    # Lot V (V8) : le parcours guidé.
+    do_steps_text:
+      - "Send the first prompt: the sub-agent reads the guide."
+      - "In Orchestration, unfold “Delegation to the sub-agent”."
+      - "Switch LLM context to the sub-agent's context."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:delegate", action: "send:0"}
+      - {target: "step:delegate", done_when: "step_opened:delegate", action: "open_step:delegate"}
+      - {target: "context", done_when: "manual"}
 
   compression:
     title_text: Context compression
@@ -820,6 +867,21 @@ scenarios:
         Call the read_file tool on journal_serveur.log, then tell me what serious error
         last night's backup ran into.
       - In journal_serveur.log, at what time was batch 12 copied?
+    # Lot V (V8) : le parcours guidé.
+    do_steps_text:
+      - "Turn off the Compression brick."
+      - "Send the first prompt: the log goes in whole."
+      - "Turn the Compression brick back on."
+      - "Replay the prompt."
+      - "Open “Compare two turns”: the log is compressed."
+      - "Send the second prompt."
+    guide_steps:
+      - {target: "brick:compression", done_when: "brick_off:compression", action: "brick_off:compression", needs: "compression"}
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
+      - {target: "brick:compression", done_when: "brick_on:compression", action: "brick_on:compression"}
+      - {target: "replay", done_when: "turn_completed:2", action: "replay"}
+      - {target: "compare", done_when: "compare_opened", action: "open_compare"}
+      - {target: "chip:1", done_when: "turn_completed:3", action: "send:1"}
 
   compaction:
     title_text: Compaction and sliding window
@@ -842,21 +904,34 @@ scenarios:
       the refused message goes out again by itself; the cache gauge shows the next call as a
       write, cause “compaction”. Sliding window: no model call, the oldest exchanges are removed
       (“N exchanges removed”), cause “sliding window”; compare what the model still knows about
-      the log. The “Compact ▾” button, next to “Clear the conversation”, applies the same
+      the meeting notes. The “Compact ▾” button, next to “Clear the conversation”, applies the same
       strategies outside an overflow.
     bricks: [short_memory, system_prompt, tools]
     tools: [read_file]
     overflow_prompt: 3
     prompts:
       - >-
-        Call the read_file tool on journal_serveur.log, then tell me what serious error
-        last night's backup ran into.
+        Call the read_file tool on guide_harnais.md, then tell me in one sentence what an
+        agent harness is.
       - >-
-        Call the read_file tool on alertes_siem.log, then tell me which alert is the most
-        serious.
+        Call the read_file tool on notes_reunion.txt, then tell me when the presentation
+        takes place.
       - >-
-        Call the read_file tool on journal_serveur.log again, then tell me whether the
-        backup's serious error matches one of the alerts.
+        Call the read_file tool on guide_harnais.md again, then tell me what compaction
+        does.
+    # Lot V (V8) : le parcours guidé.
+    do_steps_text:
+      - "Send the first prompt: the model reads the guide."
+      - "Send the second prompt: the meeting notes are added."
+      - "Send the third prompt: the window overflows."
+      - "On the “Context exceeded” card, click “Compact”."
+      - "Optional: relaunch, overflow again, choose “Sliding window”."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:read_file", action: "send:0"}
+      - {target: "chip:1", done_when: "turn_ended:2", action: "send:1"}
+      - {target: "chip:2", done_when: "turn_ended:3", action: "send:2"}
+      - {target: "overflow", done_when: "overflow_resolved", learner_decides: true}
+      - {target: "overflow", done_when: "manual", optional: true}
 
   harness_map:
     title_text: Harness map

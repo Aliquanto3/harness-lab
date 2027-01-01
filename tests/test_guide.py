@@ -362,7 +362,9 @@ def test_guide_do_and_mark_refuse_an_unknown_step():
             session.guide_do(step)
         with pytest.raises(KeyError):
             session.guide_mark(step, True)
-    session.launch_scenario("skills")  # no steps yet (V8)
+    # A scenario without a tour: the test's own content, as every shipped one gets its steps.
+    session._scenarios.scenarios["skills"].guide_steps = None
+    session.launch_scenario("skills")
     session.join()
     with pytest.raises(KeyError):
         session.guide_mark(0, True)
