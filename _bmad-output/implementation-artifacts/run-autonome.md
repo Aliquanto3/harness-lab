@@ -168,3 +168,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 16:36 · V7 · écart · open_page, open_map, open_spend, try_guardrail, option_off, clear_cache, approval/overflow_resolved, eval_run_ended et étape optional sans E2E (aucun scénario livré ne s'en sert) : V8 et V9 doivent les jouer par clics · -
 - 2027-01-01 16:36 · V7 · recette · native_tools avec un petit modèle local ; mcp_lazy avec le réseau · -
 - 2027-01-01 16:36 · V9 · décision · V8 et V9 développées en parallèle, empilées sur V7 (scénarios distincts) ; V9 porte le test « tout scénario a un parcours » et reprend V8 avant son dernier push · -
+- 2027-01-01 16:43 · V7 · second avis · 0 medium, 0 high, 6 low ; revue lancée sans attendre la CI · 76f625c7
