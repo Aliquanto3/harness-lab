@@ -42617,7 +42617,8 @@ def _v9_chain(r: Run, language: str = "fr", where: str = "") -> dict[str, list[s
 def s_parcours_v9(r: Run) -> None:
     """V9: cache, harness map, trades and annexes by clicks alone at 1 600 px, each to
     « Scénario suivant »; the tool really called, the card really unticked, the map, the spend,
-    the outbound data (« Vider le cache » succeeding: `_v9_clear_cache`, in `serveur_local`); without a Claude key, the first step says what is
+    the outbound data (« Vider le cache » succeeding: `_v9_clear_cache`, in `local_server`);
+    without a Claude key, the first step says what is
     missing and offers the next scenario."""
     page = r.page
     _v7_start(r)
@@ -42649,15 +42650,12 @@ def s_parcours_v9(r: Run) -> None:
     page.click("#guide-do")
     expect(page.locator("#harness-map-dialog")).to_be_visible(timeout=5000)
     page.keyboard.press("Escape")
-    r.check(
-        _v7_line(r)["count"] == "Étape 2 sur 2", "carte du harnais : étape faite", str(_v7_line(r))
-    )
+    ok, _ = r.poll(lambda: _v7_line(r)["count"] == "Étape 2 sur 2", 10)
+    r.check(ok, "carte du harnais : étape faite", str(_v7_line(r)))
     r.launch("cache_bilan")
     for _ in range(4):
         _guide_click(r)
-    r.check(
-        page.locator("#bar-spend-panel").is_visible(), "« Dépense » ouverte par l'étape", ""
-    )
+    r.check(page.locator("#bar-spend-panel").is_visible(), "« Dépense » ouverte par l'étape", "")
     r.shot("v9-depense")
     page.keyboard.press("Escape")
     page.click("#clear-conversation")
@@ -42696,7 +42694,8 @@ _V9_EVAL_JS = """() => {
   const button = document.getElementById('ev-guide-do');
   const text = (id) => document.getElementById(id).innerText.trim();
   const b = button.getBoundingClientRect();
-  const hit = button.hidden ? null : document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+  const [x, y] = [b.left + b.width / 2, b.top + b.height / 2];
+  const hit = button.hidden ? null : document.elementFromPoint(x, y);
   return {
     shown: !document.getElementById('ev-guide').hidden,
     role: button.hidden ? null : button.dataset.role,
@@ -42791,9 +42790,7 @@ def _v9_eval(r: Run, language: str, where: str, narrow: bool = False) -> None:
     )
     _v9_eval_walk(r, "eval_suite", language, where)
     page.click("#ev-guide-do")
-    ok, _ = r.poll(
-        lambda: _v9_eval_line(r)["step"] == _v9_texts(language, "eval_compare")[1], 30
-    )
+    ok, _ = r.poll(lambda: _v9_eval_line(r)["step"] == _v9_texts(language, "eval_compare")[1], 30)
     r.check(ok, f"{where}eval_compare lancé sur la page", str(_v9_eval_line(r)))
     _v9_eval_walk(r, "eval_compare", language, where)
     r.shot(f"v9-eval-{language}-{'390' if narrow else 'large'}")
@@ -42804,6 +42801,38 @@ def _v9_eval(r: Run, language: str, where: str, narrow: bool = False) -> None:
     ok, _ = r.poll(lambda: _v7_line(r)["step"] == first, 20)
     r.check(ok, f"{where}« Scénario suivant » revient à Harnais, sur « Carte du harnais »",
             str(_v7_line(r)))  # fmt: skip
+
+
+def _v9_eval_theme_keyboard(r: Run) -> None:
+    """V9: the evaluation page's line in the dark theme, its button reached by Tab with a
+    visible focus ring, and reduced motion."""
+    page = r.page
+    r.launch("bare_llm")
+    r.launch("eval_suite")
+    page.goto(page.url.split("/")[0] + "//" + page.url.split("/")[2] + "/evaluation")
+    expect(page.locator("#ev-guide")).to_be_visible(timeout=10_000)
+    page.emulate_media(reduced_motion="reduce")
+    page.evaluate("() => document.documentElement.setAttribute('data-theme', 'dark')")
+    for _ in range(40):
+        page.keyboard.press("Tab")
+        if page.evaluate("() => document.activeElement.id") == "ev-guide-do":
+            break
+    seen = page.evaluate(
+        "() => { const b = document.activeElement;"
+        " const line = document.getElementById('ev-guide');"
+        " return [b.id, getComputedStyle(b).outlineStyle, getComputedStyle(b).outlineWidth,"
+        " getComputedStyle(line).color, getComputedStyle(line).backgroundColor]; }"
+    )
+    r.check(
+        seen[0] == "ev-guide-do" and seen[1] != "none" and seen[3] != seen[4],
+        "sombre, clavier : le bouton de la ligne atteint par Tab, anneau de focus visible",
+        str(seen),
+    )
+    r.shot("v9-eval-sombre")
+    page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
+    page.emulate_media(reduced_motion="no-preference")
+    page.goto(page.url.removesuffix("/evaluation") + "/")
+    r.wait_idle()
 
 
 def s_parcours_v9_evaluation(r: Run) -> None:
@@ -42826,6 +42855,7 @@ def s_parcours_v9_evaluation(r: Run) -> None:
         _toggle_projection(page, stage=True)
         _v9_eval(r, "fr", "projection, ")
         _toggle_projection(page)
+        _v9_eval_theme_keyboard(r)
     finally:
         page.set_viewport_size({"width": 1600, "height": 900})
         _switch_language(r, "fr")

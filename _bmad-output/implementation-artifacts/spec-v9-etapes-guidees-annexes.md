@@ -16,6 +16,8 @@ Les seize scénarios ont `do_steps_text` (12 mots au plus) et `guide_steps` en f
 - Une action de plus, `open_eval_compare` (étape 3 de la page Évaluation) ; aucun terme renommé.
 - `evaluation-guide.js` : la ligne d'étape de `/evaluation`, pour un scénario dont une étape vise `page:/evaluation`. Elle lit `/api/state`, agit par les boutons de la page (« Tout lancer », étape 3), enregistre le prompt système, lance le scénario suivant.
 - `guide_payload` : pendant une exécution de cas (sans scénario actif), le dernier état émis reste lisible.
+- Défaut corrigé (`guide.missed`) : le tour dont l'appel d'outil valide une étape ne dit plus que l'outil de la suivante n'a pas été appelé (`soc`).
+- Défaut corrigé (`app.js`, `revealInPane`) : le troisième prompt ou une carte de brique désignés sont amenés dans leur volet (Orchestration exclue).
 - Essai arrêté : l'appel sans réponse n'est plus écrit « Le modèle ne répond rien » ; avec du raisonnement, l'étape s'intitule « Réflexion interrompue ».
 
 ## Choix
@@ -26,5 +28,7 @@ Les seize scénarios ont `do_steps_text` (12 mots au plus) et `guide_steps` en f
 
 ## Reports
 
+- Serveur MCP hors réseau : la ligne dit « Le modèle n'a pas appelé … », pas la raison du serveur (comportement V7).
+- Modèle servi ou cloud sans vidage de cache : « Vider le cache » refuse, la raison est écrite, l'étape se passe.
 - Sur la page Évaluation, pas de liste cochable ni de « Masquer le parcours » (réglage dans « ⋯ » de Harnais).
 - Aucune condition ne voit un cas enregistré ni le journal d'audit ouvert.
