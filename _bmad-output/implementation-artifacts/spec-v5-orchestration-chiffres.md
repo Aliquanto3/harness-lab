@@ -17,7 +17,7 @@ Story : `_bmad-output/specs/spec-harness-lab-retours-2027-01-01/SPEC.md`, V5. Em
 | Sans mesure | « non mesuré » dans le tableau, puis la ligne « Empreinte estimée : non mesurée » avec « Installer » |
 | Sous-agent | même tableau pour la délégation (hébergement, « ≈ » et prix inconnu lus sur ses appels) ; « N appels · statut » et l'économie restent en texte |
 | Autres compteurs | texte normal |
-| En-tête de tour | police de texte, icônes de durée et de coût par `measureIcon` |
+| En-tête de tour | police de texte, icônes de durée et de coût par `measureIcon` ; la phrase passe à la ligne seulement quand elle est plus large que l'en-tête (elle était coupée à droite en projection) |
 
 ## Choix à connaître
 

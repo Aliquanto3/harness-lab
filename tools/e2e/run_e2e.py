@@ -17204,47 +17204,63 @@ def _session_footprint(r: Run, what: str) -> None:
 
 
 def _head_figures_look(r: Run) -> None:
-    """V5: the turn head's duration and cost have their pictogram and are in the text font, each
-    head line on one line, inside the head, at 390 px and in projection."""
+    """V5: the turn head's duration and cost have their pictogram and are in the text font;
+    nothing of the head passes its right edge, and the figures take a second line only when one
+    line is wider than the head. Five panes side by side at the scenario's size and 1920 px,
+    Orchestration alone at 390 px; normal and projection."""
     page = r.page
     size = page.viewport_size
+    focus = page.locator("section[data-pane='orch'] .pane-focus")
     head = page.locator("#orch-scroll .turn-group .turn-group-head").last
     seen = []
     try:
-        for width, projection in ((size["width"], False), (390, False), (size["width"], True)):
-            page.set_viewport_size({"width": width, "height": size["height"]})
-            page.evaluate(
-                "p => document.documentElement.classList.toggle('projection', p)", projection
-            )
-            page.wait_for_timeout(400)
-            seen.append(
-                head.evaluate(
-                    """h => {
-                      const f = h.querySelector('.turn-group-figures'), s = getComputedStyle(f);
-                      return { icons: [...f.querySelectorAll('svg.measure-icon')]
-                          .map(i => i.getAttribute('class').match(/measure-(?!icon)(\\w+)/)[1]),
-                        font: `${s.fontFamily.split(',')[0]} ${s.fontWeight}`,
-                        lines: f.getClientRects().length,
-                        tall: f.getBoundingClientRect().height > 1.9 * parseFloat(s.lineHeight),
-                        past: Math.round(f.getBoundingClientRect().right
-                          - h.getBoundingClientRect().right) }; }"""
+        for width in (size["width"], 1920, 390):
+            if width == 390:
+                focus.click()  # the five panes side by side leave no room to any
+            for projection in (False, True):
+                page.set_viewport_size({"width": width, "height": size["height"]})
+                page.evaluate(
+                    "p => document.documentElement.classList.toggle('projection', p)", projection
                 )
-            )
+                page.wait_for_timeout(400)
+                seen.append(
+                    head.evaluate(
+                        """h => {
+                          const f = h.querySelector('.turn-group-figures'), s = getComputedStyle(f);
+                          const edge = h.getBoundingClientRect().right;
+                          const tall = f.getBoundingClientRect().height
+                            > 1.9 * parseFloat(s.lineHeight);
+                          f.style.whiteSpace = 'nowrap';
+                          const needed = f.scrollWidth;
+                          f.style.whiteSpace = '';
+                          return { icons: [...f.querySelectorAll('svg.measure-icon')]
+                              .map(i => i.getAttribute('class').match(/measure-(?!icon)(\\w+)/)[1]),
+                            font: `${s.fontFamily.split(',')[0]} ${s.fontWeight}`,
+                            shown: h.checkVisibility(), tall,
+                            room: h.clientWidth - 16, needed,
+                            past: Math.round(Math.max(...[...h.children]
+                              .filter(c => c.checkVisibility()
+                                && !c.matches('.turn-group-message'))
+                              .map(c => c.getBoundingClientRect().left + c.scrollWidth)) - edge) };
+                        }"""
+                    )
+                )
     finally:
         page.evaluate("() => document.documentElement.classList.remove('projection')")
         page.set_viewport_size(size)
+        focus.click()
         page.wait_for_timeout(300)
     r.check(
         all(
-            s["icons"] == ["duration", "cost"]
-            and s["lines"] == 1
+            s["shown"]
+            and s["icons"] == ["duration", "cost"]
             and s["font"] == '"Atkinson Hyperlegible" 400'
-            and not s["tall"]
+            and (not s["tall"] or s["needed"] > s["room"])
+            and s["past"] <= 0
             for s in seen
-        )
-        and seen[0]["past"] <= 0,
-        "V5 : en-tête de tour, icônes de durée et de coût, police de texte, une ligne "
-        "(large, 390 px, projection)",
+        ),
+        "V5 : en-tête de tour, icônes de durée et de coût, police de texte, rien de coupé à droite "
+        "(large, 1920 px, 390 px ; normal et projection)",
         str(seen),
     )
 
@@ -17295,8 +17311,8 @@ def _gemini_footprint(r: Run, calls: list[dict]) -> None:
         "V5 : « Répond » a le même tableau, sans gras hors des titres",
         f"{answer.inner_text()[:200]} · {bold}",
     )
-    _head_figures_look(r)
     focus.click()
+    _head_figures_look(r)
     _session_footprint(r, "faux Gemini")
 
 

@@ -1954,13 +1954,14 @@ body.stage-mode.focus-mode .right {
   mask: url(/static/icons/cross.svg) center / contain no-repeat;
 }
 
-/* V5: the head's figures in the text font (Sora, `.number`'s, only exists in bold). */
+/* V5: the head's figures in the text font (Sora, `.number`'s, only exists in bold). One line
+   where they fit; wider than the head itself (projection), they wrap rather than be cut. */
 .turn-group-figures {
   margin-left: auto;
   font: var(--typography-body-font-weight) var(--typography-label-font-size) /
     var(--typography-number-line-height) var(--typography-body-font-family);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  text-align: right;
 }
 
 /* U5: the turn's electricity and carbon, each with its pictogram. */
