@@ -31863,6 +31863,339 @@ def _goto_evaluation(r: Run, query: str = "") -> None:
     expect(r.page.locator("#ev-settings dl")).to_be_visible(timeout=10000)
 
 
+def _evaluation_first_click(r: Run) -> None:
+    """V13: nothing was ever run: one box says the three things to do and offers the first click;
+    without a model it leads to Modèles; the click plays the case three times, the box goes, the
+    three whole answers come above the table."""
+    page = r.page
+    start = page.locator(".ev-start")
+
+    def no_model(route) -> None:  # noqa: ANN001
+        response = route.fetch()
+        body = response.json() | {"needs_model": True, "busy_text": "Aucun modèle n'est prêt."}
+        body["header"]["model"] = None
+        route.fulfill(response=response, json=body)
+
+    page.route("**/api/agent_eval/state", no_model)
+    try:
+        _goto_evaluation(r, "?case=heure_get_datetime")
+        said = _flat(start.inner_text())
+        r.check(
+            "Il faut d'abord un modèle" in said
+            and start.locator("a[href='/diagnostic']").inner_text() == "Ouvrir Modèles"
+            and start.locator("button").count() == 0,
+            "sans modèle : l'encadré mène à Modèles au lieu de lancer",
+            said,
+        )
+    finally:
+        page.unroute_all(behavior="wait")
+    _goto_evaluation(r, "?case=heure_get_datetime")
+    go = start.locator("[data-focus-key='start']")
+    expect(go).not_to_have_attribute("aria-disabled", "true", timeout=10000)
+    lines = [_flat(t) for t in start.locator("li").all_inner_texts()]
+    filled = page.locator(".ev-main .ev-button.is-primary")
+    box = start.bounding_box()
+    r.check(
+        lines
+        == [
+            "Cliquez « Lancer 3 fois » sur ce cas.",
+            "Comparez les trois réponses.",
+            "Changez le modèle ou le prompt, relancez, comparez.",
+        ]
+        and "Cas choisi : Heure demandée" in start.inner_text()
+        and go.inner_text() == "Lancer 3 fois"
+        and filled.count() == 1
+        and box["y"] + box["height"] <= page.viewport_size["height"],
+        "aucune exécution : l'encadré dit les trois choses à faire, visible sans défiler ; son "
+        "bouton est le seul en avant",
+        f"{lines} · {filled.count()} bouton(s) plein(s) · {box}",
+    )
+    r.shot("evaluation-depart")
+    go.click()
+    expect(start).to_have_count(0, timeout=5000)
+    focused = page.evaluate("document.activeElement.id")
+    _eval_finished(r, 0)
+    columns = page.locator("#ev-detail .ev-answer")
+    expect(columns).to_have_count(3, timeout=10000)
+    names = [_flat(t) for t in columns.nth(0).locator(".ev-step-name").all_inner_texts()]
+    table = page.locator("#ev-detail [data-role=tries]").bounding_box()
+    r.check(
+        focused == "ev-detail"
+        and [_flat(t) for t in columns.locator("h4").all_inner_texts()]
+        == [f"Essai {n} Réussi" for n in (1, 2, 3)]
+        and names == ["Le modèle demande", "Le harnais rend get_datetime", "Le modèle répond"]
+        and columns.last.bounding_box()["y"] < table["y"]
+        and page.locator("#ev-detail details[data-fold=sheet]").get_attribute("open") is None
+        and start.count() == 0,
+        "le premier clic lance 3 essais, l'encadré disparaît ; « Les réponses » au-dessus du "
+        "tableau des règles",
+        f"{focused} · {names}",
+    )
+
+
+def _evaluation_case(r: Run, prompt: str, title: str) -> str:
+    """A case made through the screen from the turn `prompt`; its rule: no get_datetime. Returns
+    its id, the page Évaluation open on it."""
+    page = r.page
+    r.goto_app()
+    r.wait_idle()
+    r.send(prompt)
+    _case_button(r).click()
+    drawer = page.locator(".ae-drawer")
+    expect(drawer.locator("[data-field='title_text']")).to_be_focused(timeout=5000)
+    drawer.locator("[data-field='title_text']").fill(title)
+    drawer.locator("[data-field='symptom_text']").fill("Appelle l'outil")
+    drawer.locator("[data-field='assertion_text']").fill("Ne doit pas appeler get_datetime")
+    drawer.locator("select[data-field='checks.0.kind']").select_option("tool_not_called")
+    tool = drawer.locator("[data-field='checks.0.tool']")
+    if tool.evaluate("e => e.tagName") == "SELECT":
+        tool.select_option("get_datetime")
+    else:
+        tool.fill("get_datetime")
+    expect(drawer.locator(".ae-verdict")).to_have_class(
+        re.compile(r"\b(fails|passes|warns)\b"), timeout=5000
+    )
+    drawer.get_by_role("button", name="Enregistrer").click()
+    expect(drawer.locator(".ae-saved")).to_have_text("Cas enregistré.", timeout=5000)
+    drawer.get_by_role("button", name="Ouvrir Évaluation").click()
+    page.wait_for_url("**/evaluation?case=*", timeout=10000)
+    expect(page.locator("#ev-detail h2").first).to_have_text(title, timeout=10000)
+    return page.url.partition("case=")[2]
+
+
+def _evaluation_run(r: Run, key: str) -> None:
+    runs = len(_eval_state(r)["runs"])
+    button = r.page.locator(f"[data-focus-key='{key}']")
+    expect(button).not_to_have_attribute("aria-disabled", "true", timeout=10000)
+    button.click()
+    _eval_finished(r, runs)
+
+
+def s_evaluation_reponses(r: Run) -> None:
+    """V13: « Les réponses », reached by clicks only: a long answer whole in its own box, which
+    the keyboard scrolls; the broken rule written on its step; « Mis en forme » and « Texte brut »,
+    kept from one case to another; what the reader opened, chose and focused kept while the run goes
+    on; step 3, a case before and after, one try a side; light, dark, projection, 390 px."""
+    from fake_openai import _LONG_HARNESS, MARKDOWN_SAMPLE
+
+    page = r.page
+    detail = page.locator("#ev-detail")
+    columns = detail.locator(".ev-answer")
+    texts = columns.locator(".ev-step:last-child .ev-text")
+    rich, raw = (page.locator(f"[data-focus-key='mode:{m}']") for m in ("rich", "raw"))
+    try:
+        r.goto_app()
+        r.wait_idle()
+        r.api("DELETE", "/api/agent_eval/cases")
+        r.launch("native_tools")
+        slow = _evaluation_case(r, "Quelle heure est-il ? [lent] [raisonne]", "Lente et réfléchie")
+        marked = _evaluation_case(r, "Donne le calendrier. [markdown]", "Calendrier mis en forme")
+        long_one = _evaluation_case(r, "Quelle heure est-il ? [long]", "Réponse longue")
+        # 1. The long answer, whole, in its box; the fault on its step.
+        _evaluation_run(r, "run-3")
+        expect(columns).to_have_count(3, timeout=10000)
+        whole = " ".join([_LONG_HARNESS] * 6)
+        boxes = texts.evaluate_all(
+            "es => es.map((e) => ({ tab: e.tabIndex, role: e.getAttribute('role'),"
+            " name: e.getAttribute('aria-label'), h: e.clientHeight, all: e.scrollHeight }))"
+        )
+        r.check(
+            [t.strip() for t in texts.all_text_contents()] == [whole] * 3
+            and all(b["tab"] == 0 and b["role"] == "region" for b in boxes)
+            and [b["name"] for b in boxes] == [f"Le modèle répond, Essai {n}" for n in (1, 2, 3)]
+            and all(b["h"] < b["all"] and b["h"] <= 420 for b in boxes)
+            and columns.first.locator(".ev-step pre").first.get_attribute("tabindex") is None,
+            f"les trois réponses de {len(whole)} caractères sont entières, chacune défile dans sa "
+            "case, une région nommée ; un texte court n'en est pas une",
+            str(boxes),
+        )
+        tops = [b["y"] for b in (columns.nth(n).bounding_box() for n in range(3))]
+        faults = columns.locator(".ev-fault")
+        asks = columns.first.locator(".ev-step").first
+        r.check(
+            max(tops) - min(tops) <= 1
+            and faults.count() == 3
+            and asks.locator(".ev-fault svg.ico").count() == 1
+            and _flat(asks.locator(".ev-fault").inner_text())
+            == "Règle non respectée ici : get_datetime n'est jamais exécuté"
+            and "get_datetime()" in asks.inner_text(),
+            "trois essais côte à côte ; la règle non respectée est écrite, avec son pictogramme, à "
+            "l'étape fautive",
+            f"{tops} · {_flat(asks.inner_text())}",
+        )
+        texts.first.focus()
+        page.keyboard.press("End")
+        page.wait_for_timeout(400)
+        r.check(
+            texts.first.evaluate("e => e.scrollTop + e.clientHeight >= e.scrollHeight - 2"),
+            "la case défile au clavier jusqu'à la fin du texte",
+        )
+        texts.first.evaluate("e => { e.scrollTop = 0; }")
+        columns.first.scroll_into_view_if_needed()
+        r.shot("evaluation-reponses")
+        # 2. Formatted or exact, the choice kept from one case to another.
+        _eval_case(r, marked).click()
+        _evaluation_run(r, "run-1")
+        expect(columns).to_have_count(1, timeout=10000)
+        shown = columns.locator(".ev-rich")
+        r.check(
+            rich.get_attribute("aria-pressed") == "true"
+            and shown.locator("strong").first.inner_text() == "1er janvier :"
+            and shown.locator("li").count() > 3
+            and "<img src=x onerror=alert(1)><b>gras HTML</b>" in shown.inner_text()
+            and shown.locator("img, b").count() == 0
+            and shown.locator("a").count() == 1,
+            "« Mis en forme » : listes et gras ; le HTML du modèle reste du texte",
+            _flat(shown.inner_text())[:200],
+        )
+        raw.focus()
+        page.keyboard.press("Enter")
+        expect(raw).to_have_attribute("aria-pressed", "true", timeout=5000)
+        exact = texts.first.text_content()
+        r.check(
+            exact == MARKDOWN_SAMPLE
+            and columns.locator(".ev-rich").count() == 0
+            and page.evaluate("document.activeElement.dataset.focusKey") == "mode:raw",
+            "« Texte brut » : le texte exact du modèle, le focus reste sur la bascule",
+            exact[:80],
+        )
+        _eval_case(r, long_one).click()
+        expect(columns).to_have_count(3, timeout=10000)
+        r.check(
+            raw.get_attribute("aria-pressed") == "true" and detail.locator(".ev-rich").count() == 0,
+            "le choix « Texte brut » tient quand on change de cas, pour toutes les colonnes",
+        )
+        # 3. The page draws itself again while the run goes on.
+        _eval_case(r, slow).click()
+        page.locator("[data-focus-key='run-3']").click()
+        expect(columns).to_have_count(1, timeout=40000)
+        thought = columns.first.locator("details.ev-reasoning").first
+        closed = thought.get_attribute("open") is None
+        thought.locator("summary").focus()
+        page.keyboard.press("Enter")
+        kept = page.evaluate("document.activeElement.dataset.focusKey")
+        expect(columns).to_have_count(3, timeout=60000)
+        r.check(
+            closed
+            and thought.get_attribute("open") is not None
+            and "la question demande une réponse scriptée" in thought.inner_text()
+            and page.evaluate("document.activeElement.dataset.focusKey") == kept
+            and kept.endswith("|reasoning")
+            and raw.get_attribute("aria-pressed") == "true",
+            "pendant l'exécution : la réflexion, repliée d'abord, reste dépliée ; la bascule et le "
+            "focus restent",
+            str(kept),
+        )
+        _eval_finished(r, 2)
+        # 4. Step 3: the long case before (three tries) and after (one).
+        _eval_case(r, long_one).click()
+        _evaluation_run(r, "run-1")
+        page.locator(".ev-steps [data-step='3']").click()
+        states = _eval_state(r)["runs"]
+        page.locator("[data-focus-key='pick:before']").select_option(states[0]["run_id"])
+        page.locator("[data-focus-key='pick:after']").select_option(states[-1]["run_id"])
+        opener = page.locator(f"#ev-compare [data-focus-key='open:{long_one}']")
+        expect(opener).to_be_visible(timeout=10000)
+        opener.click()
+        pair = page.locator("#ev-pair .ev-answer")
+        expect(pair).to_have_count(2, timeout=10000)
+        picker = page.locator("[data-focus-key='try:before']")
+        heads = [_flat(t) for t in pair.locator("h4").all_inner_texts()]
+        ends = pair.locator(".ev-step:last-child .ev-text")
+        boxes = [pair.nth(n).bounding_box() for n in (0, 1)]
+        r.check(
+            heads == ["Avant Échoué", "Après Échoué"]
+            and opener.get_attribute("aria-expanded") == "true"
+            and abs(boxes[0]["y"] - boxes[1]["y"]) <= 1
+            and boxes[1]["x"] > boxes[0]["x"] + boxes[0]["width"]
+            and ends.all_text_contents() == [whole] * 2
+            and picker.input_value() == "1"
+            and picker.locator("option").all_inner_texts()
+            == [f"Essai {n} : Échoué" for n in (1, 2, 3)]
+            and page.locator("[data-focus-key='try:after']").count() == 0,
+            "étape 3 : le cas s'ouvre sur ses réponses « Avant » et « Après » côte à côte, un "
+            "choix d'essai du seul côté qui en a trois",
+            f"{heads} · {boxes}",
+        )
+        ends.last.evaluate("e => { e.scrollTop = 120; }")
+        picker.select_option("2")
+        column = pair.first.get_attribute("data-column")
+        r.check(
+            column.endswith("|2")
+            and picker.input_value() == "2"
+            and ends.last.evaluate("e => e.scrollTop") == 120,
+            "un autre essai choisi d'un côté : l'autre garde sa position de défilement",
+            f"{column} · {ends.last.evaluate('e => e.scrollTop')}",
+        )
+        r.shot("evaluation-avant-apres")
+        # 5. The displays.
+        for theme in ("light", "dark"):
+            page.evaluate(f"() => document.documentElement.setAttribute('data-theme', '{theme}')")
+            page.wait_for_timeout(200)
+            weak = _contrast_sweep(r, ["#ev-compare"])
+            r.check(not weak, f"étape 3, {theme} : textes lisibles", str(weak)[:300])
+        page.locator(".ev-steps [data-step='2']").click()
+        _eval_case(r, slow).click()
+        expect(columns).to_have_count(3, timeout=10000)
+        for theme in ("dark", "light"):
+            page.evaluate(f"() => document.documentElement.setAttribute('data-theme', '{theme}')")
+            page.wait_for_timeout(200)
+            weak = _contrast_sweep(r, ["#ev-detail"])
+            target = columns.first.locator("summary").first
+            target.focus()
+            page.keyboard.press("Shift+Tab")
+            page.keyboard.press("Tab")
+            ring = r.css(target, "outline-color") == r.token_color("--color-focus")
+            r.check(
+                not weak and ring,
+                f"étape 2, {theme} : textes lisibles, anneau de focus visible",
+                f"{ring} · {str(weak)[:300]}",
+            )
+            columns.first.scroll_into_view_if_needed()
+            r.shot(f"evaluation-reponses-{theme}")
+        page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
+        _eval_case(r, long_one).click()
+        _toggle_projection(page)
+        problems = []
+        for width in (390, 800, 1280, 1600):
+            page.set_viewport_size({"width": width, "height": 900})
+            page.wait_for_timeout(200)
+            if (scroll := page.evaluate(_H_SCROLL_JS)) > 1:
+                problems.append(f"{width} : {scroll} px, {page.evaluate(_WIDEST_JS)}")
+            if width == 1600:
+                columns.first.scroll_into_view_if_needed()
+                r.shot("evaluation-reponses-projection")
+        _toggle_projection(page)
+        r.check(not problems, "projection : la page ne défile pas en largeur", str(problems))
+        _eval_case(r, slow).click()
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.wait_for_timeout(300)
+        spots = [columns.nth(n).bounding_box() for n in range(3)]
+        scroll = page.evaluate(_H_SCROLL_JS)
+        stacked = all(
+            b["y"] >= a["y"] + a["height"] for a, b in zip(spots, spots[1:], strict=False)
+        )
+        r.check(
+            scroll <= 1 and stacked and all(b["x"] >= 0 and b["width"] <= 390 for b in spots),
+            "390 px : les essais l'un sous l'autre, rien ne dépasse en largeur",
+            f"défilement {scroll}, {spots}",
+        )
+        columns.first.scroll_into_view_if_needed()
+        r.shot("evaluation-reponses-390")
+    finally:
+        try:
+            page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
+            page.set_viewport_size({"width": 1600, "height": 1000})
+            if _projection_on(page):
+                _toggle_projection(page)
+            r.api("POST", "/api/intentions/stop", {})
+            r.goto_app()
+            r.wait_idle(120)
+            r.api("DELETE", "/api/agent_eval/cases")
+        except Exception as exc:  # noqa: BLE001 - reported, the scenario's own error kept
+            r.check(False, "nettoyage : affichage normal, aucun cas de séance", repr(exc))
+
+
 def s_agent_eval(r: Run) -> None:
     """U7 (V1.5 story 4 before): the tab « Évaluation ». From « En faire un cas » to the tab, the
     case chosen; what a case plays before any run (request, rules, 12 bricks, expected, fault);
@@ -31939,10 +32272,10 @@ def s_agent_eval(r: Run) -> None:
             note.is_visible()
             and "vide la conversation de l'onglet Harnais" in note.inner_text()
             and "rétablie à la fin" in note.inner_text()
-            and page.locator("[aria-describedby~='ev-launch-note']").count() == 3
+            and page.locator("[aria-describedby~='ev-launch-note']").count() == 4  # V13: the first
             and "règles fixes sur le journal, sans LLM" in page.locator("#ev-settings").inner_text()
             and _eval_state(r)["runs"] == [],
-            "l'effet sur la conversation est dit avant le clic et relié aux trois lancements ; "
+            "l'effet sur la conversation est dit avant le clic et relié aux quatre lancements ; "
             "« règles fixes sur le journal, sans LLM » en tête",
         )
         read = page.locator("[data-focus-key='prompt']")
@@ -31976,6 +32309,7 @@ def s_agent_eval(r: Run) -> None:
         )
         r.ev.wait("turn_ended", seq, timeout=60)
         expect(run_all).not_to_have_attribute("aria-disabled", "true", timeout=10000)
+        _evaluation_first_click(r)
         # 3. Every case, once.
         seq = r.ev.mark()
         run_all.click()
@@ -31998,7 +32332,7 @@ def s_agent_eval(r: Run) -> None:
             badge.inner_text(),
         )
         _goto_evaluation(r)
-        state = _eval_finished(r, 0)
+        state = _eval_finished(r, 1)
         heure = _eval_case(r, "heure_get_datetime")
         talvane = _eval_case(r, "code_talvane_apres_compaction")
         r.check(
@@ -32073,6 +32407,10 @@ def s_agent_eval(r: Run) -> None:
         journal = detail.locator("details[data-fold=journal]")
         journal.locator("summary").click()
         expect(journal.locator(".ev-journal ol")).to_have_count(3, timeout=10000)
+        r.check(
+            _flat(journal.locator("summary").inner_text()) == "Journal technique de chaque essai",
+            "le journal s'appelle « Journal technique de chaque essai »",
+        )
         r.check(
             "pass@3 : non." in fold.inner_text()
             and "pass^3 : non." in fold.inner_text()
@@ -38994,6 +39332,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("cache_module", s_cache_module),  # V1.3 story 6: le module « Cache »
     ("agent_eval", s_agent_eval),  # V1.5 story 4 (CAP-4), U7: the tab « Évaluation »
     ("evaluation_page", s_evaluation_page),  # U7: seven tabs, the page's displays
+    ("evaluation_reponses", s_evaluation_reponses),  # V13: the whole texts of the tries
 ]
 
 

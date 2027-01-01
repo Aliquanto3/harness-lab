@@ -814,7 +814,8 @@ haut) :
   (provenance `séance`) et intact après « Vider la conversation » et « Réinitialiser », la note
   d'un tour arrêté, le tiroir en anglais et en allemand, « Ouvrir Évaluation » proposé après
   l'enregistrement ; capture `agent-case-form.jpg`.
-- `agent_eval` (U7, onglet « Évaluation ») : « Ouvrir Évaluation » depuis le tiroir (le cas choisi
+- `agent_eval` (U7, onglet « Évaluation ») : l'encadré « Par où commencer ? » (V13 : sans modèle,
+  puis son premier clic ; il demande une application où rien n'a été lancé), « Ouvrir Évaluation » depuis le tiroir (le cas choisi
   dans « Mes cas »), ce qu'un cas joue avant tout lancement (demande, règles, 12 briques, attendu,
   défaut), l'effet sur la conversation dit avant le clic, le prompt système en entier, un tour en
   cours qui rend les lancements inertes, tous les cas (« Réussi », « Échoué », « Non lancé » pour la
@@ -827,6 +828,11 @@ haut) :
   fr, en et de, normal et projection, de 360 à 1600 px (une ligne dès 840 px) ; la page en clair,
   sombre, projection et à 390 px, le cas choisi amené sous les yeux, les anneaux de focus ;
   captures `evaluation-normal`, `-projection`, `-sombre` et `-390`.
+- `evaluation_reponses` (V13) : « Les réponses » par clics seulement, sur trois cas créés depuis le
+  Harnais (réponse longue, `[markdown]`, lente) : textes entiers qui défilent dans leur case, règle
+  non respectée à l'étape fautive, « Mis en forme » et « Texte brut », réflexion dépliée et focus
+  gardés pendant l'exécution, « Avant » et « Après » côte à côte à l'étape 3, clair, sombre,
+  projection et 390 px ; captures `evaluation-reponses*` et `evaluation-avant-apres`.
 
 ## Déclencheurs du faux modèle
 

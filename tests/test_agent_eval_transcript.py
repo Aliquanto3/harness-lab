@@ -84,6 +84,24 @@ def test_a_call_with_a_text_and_requests_gives_both_and_its_reasoning_once():
     assert answer.reasoning is None
 
 
+@pytest.mark.parametrize(
+    ("given", "shown"),
+    [
+        ('{"path": "a b.txt", "n": 2}', 'path="a b.txt", n=2'),  # a cloud model's: JSON
+        ("{}", ""),
+        ('{"path": ', '{"path": '),
+        ("[1]", "[1]"),
+        (None, ""),
+    ],
+)
+def test_the_arguments_a_cloud_model_writes_as_json_read_like_the_others(given, shown):
+    j = Try()
+    j.start()
+    j.said("", tool_calls=[{"name": "read_file", "arguments": given}])
+    (step,) = told(j).trials[0].steps
+    assert step.arguments == shown
+
+
 def everything() -> Try:
     """A try with every kind of step."""
     j = Try()
