@@ -21901,10 +21901,12 @@ def _v10_mine(r: Run, chosen: bool) -> None:
             problems.append(f"{theme} vert={green} contour={ring} {poor}")
         r.shot_element(f"v10-mon-texte-{'choisi' if chosen else 'libre'}-{theme}", "#stage-transfo")
     _pick_theme(page, "system")
+    what = "choisi : fond vert clair et contour bleu"
+    if not chosen:
+        what = "non choisi : fond vert clair, sans contour"
     r.check(
         not problems,
-        f"« Mon texte » {'choisi : fond vert clair et contour bleu' if chosen else 'non choisi : fond vert clair, sans contour'},"
-        " contraste AA en clair et sombre",
+        f"« Mon texte » {what}, contraste AA en clair et sombre",
         str(problems),
     )
 
@@ -21969,7 +21971,12 @@ def _v10_looks(r: Run) -> None:
             "(() => { const s = document.getElementById('transfo-film-speeds');"
             " return Math.round(s.getBoundingClientRect().right - innerWidth); })()"
         )
-        if yellow != [True, True] or poor or over > 0 or not page.locator("#transfo-slow").is_visible():
+        if (
+            yellow != [True, True]
+            or poor
+            or over > 0
+            or not page.locator("#transfo-slow").is_visible()
+        ):
             problems.append(f"{theme} {projection} {width} {yellow} {over} {poor}")
         suffix = f"{theme}-{'projection' if projection else width}"
         r.shot_element(f"v10-ralenti-{suffix}", "#stage-transfo")
