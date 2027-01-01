@@ -12,9 +12,9 @@ einem Agenten aussieht, der suchen, lesen, rechnen oder schreiben kann, kommt au
 der es umgibt: dem Harness.
 
 Der Harness bereitet vor jedem Aufruf den Kontext vor, liest die Ausgabe des Modells, führt
-die angeforderten Aktionen aus und entscheidet, ob das Modell erneut aufgerufen werden muss.
-Zwei Agenten, die auf demselben Modell aufbauen, können sich daher sehr unterschiedlich
-verhalten: Der Unterschied liegt im Harness, nicht im Modell.
+die angeforderten Aktionen aus und entscheidet, ob ein neuer Aufruf nötig ist.
+Zwei Agenten auf demselben Modell können sich daher sehr unterschiedlich verhalten: Der
+Unterschied liegt im Harness, nicht im Modell.
 
 ## 2. Der Kontext, eine knappe Ressource
 
@@ -24,17 +24,17 @@ ist für die Antwort reserviert; der Rest teilt sich auf den System-Prompt, den 
 Unterhaltung, die Beschreibung der Tools, die gefundenen Dokumente und die Ergebnisse der
 Tools auf.
 
-Jedes gelesene Token kostet Rechenzeit, vor allem auf einem Computer ohne Grafikkarte: Ein
-doppelt so langer Kontext braucht ungefähr doppelt so lange zum Lesen. Ein guter Harness
-spart daher Kontext. Er nimmt nur auf, was der Aufgabe dient, entfernt, was nicht mehr
-dient, und fasst zusammen, was zu lang ist.
+Jedes gelesene Token kostet Rechenzeit, vor allem ohne Grafikkarte: Ein doppelt so langer
+Kontext braucht etwa doppelt so lange zum Lesen. Ein guter Harness spart daher Kontext. Er
+nimmt nur auf, was der Aufgabe dient, entfernt, was nicht mehr dient, und fasst zusammen,
+was zu lang ist.
 
 ## 3. Das Gedächtnis
 
 Das Kurzzeitgedächtnis speist die vorigen Wechsel bei jedem Aufruf wieder ein: Ohne es
 vergisst das Modell von einer Nachricht zur nächsten alles. Es wächst mit jeder Runde, bis
 es das Fenster füllt. Mehrere Strategien halten es in Grenzen: das gleitende Fenster, das
-nur die jüngsten Wechsel behält; die Verdichtung, die ältere Wechsel zusammenfasst; das
+nur die jüngsten Wechsel behält; die Kompaktierung, die ältere Wechsel zusammenfasst; das
 Entfernen alter Tool-Ergebnisse, die oft am umfangreichsten sind.
 
 Das globale Gedächtnis dagegen überdauert die Unterhaltung: Es ist eine Datei, die der
@@ -51,9 +51,8 @@ führt das Tool aus und speist sein Ergebnis in den Kontext ein. Das Modell selb
 nie etwas aus.
 
 Die Tool-Beschreibungen haben ihren Preis: Sie belegen bei jedem Aufruf Kontext, auch wenn
-das Tool nicht gebraucht wird. Bei Dutzenden von Tools werden diese Kosten enorm. Das Lazy
-Loading senkt sie: Der Harness gibt nur eine Zeile pro Tool an und lädt die vollständige
-Dokumentation erst, wenn das Modell sie anfordert.
+das Tool nicht gebraucht wird. Bei Dutzenden von Tools wird er enorm. Das Lazy Loading senkt
+ihn: eine Zeile pro Tool, die vollständige Dokumentation erst auf Anforderung des Modells.
 
 ## 5. Die Agentenschleife und ihre Grenzen
 
@@ -74,10 +73,9 @@ nicht das Modell.
 Ein Hook ist ein Stück Code, das der Harness an einem festen Punkt der Runde aufruft: beim
 Eingang der Nachricht, vor jedem Modellaufruf, vor und nach jedem Tool, am Ende der Runde.
 Ein Hook kann durchlassen, ändern, blockieren oder die Meinung eines Menschen einholen. Er
-dient als Schutzmechanismus (das Lesen eines sensiblen Ordners verbieten), als
-Audit-Protokoll, zur Kontextinjektion (das heutige Datum) oder zur menschlichen Freigabe vor
-jedem Netzwerkzugriff. Das Modell kann einen Hook nicht umgehen, da es nicht in der
-Entscheidungsschleife ist: Der Hook läuft vor oder nach ihm.
+dient als Schutzmechanismus (einen sensiblen Ordner sperren), als Audit-Protokoll, zur
+Kontextinjektion (das heutige Datum) oder zur menschlichen Freigabe vor jedem
+Netzwerkzugriff. Das Modell kann einen Hook nicht umgehen: Er läuft vor oder nach ihm.
 
 ## 7. Die Skills und das schrittweise Laden
 
@@ -97,17 +95,17 @@ bleibt dort für den Rest der Runde und danach im Verlauf der folgenden Runden.
 Der Harness kann die Teilaufgabe stattdessen an einen Sub-Agenten delegieren. Es ist
 dasselbe Modell, aber in einem eigenen Kontext aufgerufen: ein kurzer System-Prompt, die
 Aufgabe und einige Tools. Der Sub-Agent sieht weder die Unterhaltung noch den Haupt-Prompt.
-Er liest das Dokument, zieht das verlangte Ergebnis heraus, und nur dieses Ergebnis kommt in
-den Hauptkontext zurück. Die Ersparnis ist direkt: Die Tausende von Tokens des Dokuments
-bleiben im Kontext des Sub-Agenten, der nach Abschluss der Aufgabe verschwindet, und der
-Haupt-Agent erhält nur einige Hundert Tokens.
+Er liest das Dokument, zieht das verlangte Ergebnis heraus, und nur dieses kommt in den
+Hauptkontext zurück. Die Ersparnis ist direkt: Die Tausende von Tokens des Dokuments bleiben
+im Kontext des Sub-Agenten, der danach verschwindet, und der Haupt-Agent erhält nur einige
+Hundert Tokens.
 
 Auch die Delegation hat ihre Grenzen. Der Sub-Agent hat eigene Grenzen, enger als die der
 Hauptrunde. Läuft sein Kontext über oder kommt er zu keinem Ergebnis, speist der Harness
-einen ausdrücklichen Fehler ein, und die Hauptrunde läuft weiter. Und da das Modell dasselbe
-ist, macht Delegieren die Arbeit nicht intelligenter: Es macht sie für den Hauptkontext
-günstiger. Bei einem kleinen lokalen Modell werden die beiden Kontexte nacheinander von
-derselben Instanz gelesen, was man an der Dauer der Runde sieht.
+einen ausdrücklichen Fehler ein, und die Hauptrunde läuft weiter. Da das Modell dasselbe
+ist, wird die Arbeit nicht intelligenter, nur günstiger für den Hauptkontext. Ein kleines
+lokales Modell liest die beiden Kontexte nacheinander, was man an der Dauer der Runde
+sieht.
 
 ## 9. Wohin die Daten gehen
 
@@ -116,8 +114,8 @@ Harness, die Dateien und die lokalen Tools bleiben auf der Maschine. Ein Netzwer
 entsteht, sobald ein Tool einen öffentlichen Dienst abfragt, ein entfernter MCP-Server
 verbunden ist oder das Modell selbst in der Cloud gehostet wird. Im letzten Fall sendet
 jeder Aufruf den gesamten Kontext an den Anbieter, den Sub-Agenten eingeschlossen. Ein
-ehrlicher Harness zeigt diese Datenflüsse, zeigt ihren genauen Inhalt an und lässt sie vor
-dem Senden von einem Menschen freigeben.
+ehrlicher Harness zeigt diese Datenflüsse mit ihrem genauen Inhalt und lässt sie vor dem
+Senden von einem Menschen freigeben.
 
 ## 10. Prompt, Kontext und Harness: drei verschachtelte Disziplinen
 

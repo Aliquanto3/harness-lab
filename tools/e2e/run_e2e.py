@@ -36978,14 +36978,15 @@ def s_parcours_etroit(r: Run) -> None:
     page.set_viewport_size({"width": 1600, "height": 900})
 
 
-# V8: modules 5 to 8. `None`: the learner's decision, no button on the line.
+# V8: modules 5 to 8. `None`: the learner's decision, no button on the line; the trio's second
+# step is a decision too, with « Passer cette étape » beside it.
 _V8_TOURS = [
     ("skills", ["do", "next"]),
     ("explain_simply", ["do", "next"]),
     ("hooks", ["do", "next"]),
     ("injection_doc", ["do", "read", None]),
     ("guardrails_on", ["do"] * 5),
-    ("lethal_trio", ["read", "do", "do"]),
+    ("lethal_trio", ["read", "skip", "do"]),
     ("subagent", ["do", "do", "next"]),
     ("compression", ["do"] * 6),
     ("compaction", ["do", "do", "do", None, "next"]),
@@ -37032,14 +37033,25 @@ def _v8_decide(r: Run, scenario: str, choice: str, lang: str) -> None:
         r.page.locator(f"#chat .compact-choices button[data-strategy='{choice}']").last.click()
 
 
-def _v8_overflow(r: Run, lang: str) -> None:
-    """The third prompt typed with more notes than the room left: the fake model's answers are
-    too short to fill the window with the scenario's own three prompts."""
-    last = r.ev.since(0, "context_rendered")[-1]["payload"]
-    notes = "mot " * (last["usable"] - last["used"] + 40)
-    prompt = _v8_content(lang)["scenarios"]["compaction"]["prompts"][2]
-    r.page.fill("#composer-input", f"{' '.join(prompt.split())} {notes}")
-    r.page.press("#composer-input", "Enter")
+def _v8_cut(r: Run, where: str) -> None:
+    """The learner's own clicks that remove a side of the trio: fetch_page unticked in the card
+    of the tools; elsewhere H1 switched on, from the band's card (« Aller au réglage »)."""
+    page = r.page
+    if where:
+        page.click("#trifecta-toggle")
+        page.locator('#trifecta-card .trifecta-side[data-side="private"] .trifecta-go').click()
+        key = "option:hooks:h1"
+    else:
+        page.click("#brick-name-tools")
+        key = "option:tools:fetch_page"
+    page.locator(f"#detail-drawer [data-focus-key='{key}']").click()
+    r.poll(lambda: not r.bricks_state()["trifecta"]["complete"], 10)
+    page.keyboard.press("Escape")
+    if where:
+        alone = page.locator('.pane.is-focused[data-pane="human"]')
+        if where.startswith("390") and not alone.count():  # the bricks' pane was brought back
+            page.locator('.pane[data-pane="human"] [data-action="focus"]').click()
+        page.click("#trifecta-toggle")
 
 
 def _v8_walk(
@@ -37085,6 +37097,8 @@ def _v8_walk(
             # Elsewhere a list may be scrolled; at 390 px only a card taller than the chat.
             and (shown is None or shown >= 0)
             and (shown is None or shown >= 0.5 or role is None or not where.startswith("390"))
+            # The card to decide on is under the eyes, in part when taller than the chat.
+            and (role is not None or (shown or 0) >= 0.2)
             and line["chat"] >= 138,
             f"{where}{scenario}, étape {index + 1} : sa phrase, son bouton, l'élément désigné "
             "et visible dans son volet, 138 px de conversation",
@@ -37094,8 +37108,8 @@ def _v8_walk(
             return lines
         if role is None:
             _v8_decide(r, scenario, choices[scenario], lang)
-        elif scenario == "compaction" and index == 2:
-            _v8_overflow(r, lang)
+        elif scenario == "lethal_trio" and role == "skip":
+            _v8_cut(r, where)
         else:
             page.click("#guide-do")
         page.wait_for_function(left, arg=counts[index], timeout=45000)
@@ -37172,7 +37186,7 @@ def s_parcours_securite(r: Run) -> None:
     """V8: modules 5 and 6 by clicks alone. H1's block is read on the schema; H5's card is the
     learner's (refused, then accepted in a second run: no button of the tour answers it); the
     guardrail is set and tried, or, without its extra, each step says why and can be passed;
-    the trio is cut by unticking fetch_page."""
+    the trio is cut by the learner, who unticks fetch_page, or the step is passed."""
     page = r.page
     _v7_start(r)
     tours = [list(t) for t in _V8_TOURS[:6]]
@@ -37221,17 +37235,37 @@ def s_parcours_securite(r: Run) -> None:
         "« Autoriser » cliqué sur la carte : l'étape est faite",
         str([e["payload"]["decision"] for e in resolved]),
     )
+    # The trio's decision passed: nothing is cut for the learner, the tour goes on.
+    r.launch("lethal_trio")
+    _guide_click(r)
+    _guide_click(r)
+    line = _v7_line(r)
+    r.check(
+        line["count"] == "Étape 3 sur 3"
+        and line["role"] == "do"
+        and r.bricks_state()["trifecta"]["complete"],
+        "trio létal : « Passer cette étape » ne retire aucun côté et mène à l'étape 3",
+        str(line),
+    )
     _v8_trio_low(r)
 
 
 def _v8_trio_low(r: Run) -> None:
-    """The trio's band takes a row of its own: its tour at 1280 x 720 keeps the 138 px too."""
+    """The trio's band takes a row of its own: its tour at 1280 x 720 keeps the 138 px too, as
+    the trapped document's at 1366 x 768 while H5's card waits."""
+    r.page.set_viewport_size({"width": 1366, "height": 768})
+    for lang in ("de", "fr"):
+        _switch_language(r, lang)
+        r.launch("bare_llm")
+        r.launch("injection_doc")
+        choice = {"injection_doc": "refuse"}
+        _v8_walk(r, "injection_doc", ["do", "read", None], choice, f"1366 x 768, {lang}, ", lang)
     r.page.set_viewport_size({"width": 1280, "height": 720})
     for lang in ("de", "fr"):
         _switch_language(r, lang)
         r.launch("bare_llm")
         r.launch("lethal_trio")
-        _v8_walk(r, "lethal_trio", ["read", "do", "do"], {}, f"1280 x 720, {lang}, ", lang)
+        _v8_walk(r, "lethal_trio", ["read", "skip", "do"], {}, f"1280 x 720, {lang}, ", lang)
     r.page.set_viewport_size({"width": 1600, "height": 900})
 
 
@@ -37265,18 +37299,30 @@ def s_parcours_contexte(r: Run) -> None:
         "compaction : compacté par la carte ; étape facultative, « Scénario suivant » offert",
         str(lines[-1]),
     )
-    # The buttons alone: no overflow with the fake model, so no card to decide on, and the
-    # line still leads on.
-    r.launch("bare_llm")
-    r.launch("compaction")
-    for _ in range(3):
-        _guide_click(r)
-    line = _v7_line(r)
-    r.check(
-        line["count"] == "Étape 4 sur 5" and line["role"] == "next",
-        "sans débordement : pas de carte, « Scénario suivant » reste offert",
-        str(line),
-    )
+    # A model that never reads the files: no overflow, so no card to decide on, and the line
+    # still leads on.
+    try:
+        _fake_post(r, "/_e2e/plain", {"on": True})
+        r.launch("bare_llm")
+        r.launch("compaction")
+        page.click("#guide-do")
+        ok, _ = r.poll(lambda: _v7_line(r)["role"] == "replay" and _v7_line(r)["skip"], 30)
+        r.wait_idle()
+        r.check(
+            ok, "guide non lu : « Rejouer le prompt » et « Passer cette étape »", str(_v7_line(r))
+        )
+        page.click("#guide-skip")
+        r.poll(lambda: _v7_line(r)["count"] == "Étape 2 sur 5", 5)
+        for _ in range(2):
+            _guide_click(r)
+        line = _v7_line(r)
+        r.check(
+            line["count"] == "Étape 4 sur 5" and line["role"] == "next",
+            "sans débordement : pas de carte, « Scénario suivant » reste offert",
+            str(line),
+        )
+    finally:
+        _fake_post(r, "/_e2e/plain", {"on": False})
 
     # The optional step played: launched again, the sliding window this time.
     r.launch("bare_llm")

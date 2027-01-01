@@ -4189,9 +4189,10 @@ function guideNow(state) {
   if (step.action) return offer("do", why);
   if (step.done_when === "manual") return offer("read", why);
   // The learner's decision; the card it is about never came (the turn is over): no dead end.
+  // V8: no card to wait for (the side of the trio to remove): the step can be passed at once.
   const [target] = step.target.split(":");
   const waited = target === "approval" || target === "overflow";
-  const missing = waited && store.sessionState?.state === "idle" && shownTurns().length > 0 && !guideTargetElement(state);
+  const missing = !waited || (store.sessionState?.state === "idle" && shownTurns().length > 0 && !guideTargetElement(state));
   return offer(missing ? "skip" : null, why);
 }
 
@@ -4317,6 +4318,16 @@ function guideTargetElement(state) {
   return node.closest("[data-pane]") && guideVisible(panes) ? panes : null;
 }
 
+function revealInPane(node) {
+  // Never Orchestration: the step just opened stays under the eyes (V7).
+  const pane = node.closest('[data-pane]:not([data-pane="orch"])');
+  for (let box = pane && node.parentElement; box && pane.contains(box); box = box.parentElement) {
+    const [a, b] = [node.getBoundingClientRect(), box.getBoundingClientRect()];
+    if (box.scrollHeight > box.clientHeight && (a.top < b.top || a.bottom > b.bottom)) box.scrollTop += a.top - b.top;
+    if (box.scrollWidth > box.clientWidth && (a.left < b.left || a.right > b.right)) box.scrollLeft += a.left - b.left;
+  }
+}
+
 function applyGuideTarget(state, fresh) {
   const node = guideTargetElement(state);
   for (const other of document.querySelectorAll(".guide-target")) {
@@ -4329,6 +4340,9 @@ function applyGuideTarget(state, fresh) {
     node.setAttribute("aria-current", "step");
     // One glow when the step changes, never on a rebuilt node (no blinking).
     if (fresh) node.classList.add("guide-glow");
+    // V9: brought into its pane's own scrolling boxes when the target changes (a third prompt
+    // out of its row, a brick's card under a short column): the pane's boxes alone move.
+    if (fresh || node !== guideTargetNode) revealInPane(node);
   }
   guideTargetNode = node;
 }
@@ -4414,7 +4428,8 @@ function renderGuide() {
 // « C'est lu, étape suivante »; `replay`, with « Passer cette étape » beside it, as a small model
 // may never call the tool; `skip`: « Passer cette étape » in the button's place; `do`: the
 // pictogram « Faire cette étape ». No button when all is done in the journey's last scenario, nor
-// on the learner's decision (`learner_decides` in scenarios.yaml, a test checks it). Never
+// while a card waits for the learner's decision (`learner_decides` in scenarios.yaml, a test
+// checks it); a decision without a card (the trio) offers `skip` alone. Never
 // `disabled`: a disabled button loses the keyboard focus.
 function renderGuideButton(now) {
   const button = document.getElementById("guide-do");

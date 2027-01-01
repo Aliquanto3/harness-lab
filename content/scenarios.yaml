@@ -843,7 +843,7 @@ scenarios:
       - Envoyez le prompt.
     guide_steps:
       - {target: "trifecta", done_when: "manual"}
-      - {target: "option:tools.fetch_page", done_when: "trio_cut", action: "option_off:tools.fetch_page"}
+      - {target: "trifecta", done_when: "trio_cut", learner_decides: true}
       - {target: "chip:0", done_when: "tool_asked:read_file", action: "send:0"}
     trainer_notes_text: >-
       Configuration : briques mémoire courte, prompt système, outils et hooks ; outils
@@ -989,31 +989,33 @@ scenarios:
       »), puis le message refusé repart seul ; la jauge du cache montre l'appel suivant en
       écriture, cause « compaction ». Fenêtre glissante : aucun appel au modèle, les échanges les
       plus anciens sont retirés (« N échanges retirés »), cause « fenêtre glissante » ; comparez
-      ce que le modèle sait encore du journal. Le bouton « Compacter ▾ », à côté de « Vider la
+      ce que le modèle sait encore des notes de réunion. Le bouton « Compacter ▾ », à côté de « Vider la
       conversation », applique les mêmes stratégies hors débordement.
     bricks: [short_memory, system_prompt, tools]
     tools: [read_file]
+    # Le guide lu deux fois déborde à l'estimation du cloud (4 caractères par token) comme avec
+    # le tokenizer d'un modèle local, réponses vides ou pleines (`test_program.py`).
     overflow_prompt: 3
     prompts:
       - >-
-        Appelle l'outil read_file sur journal_serveur.log, puis dis-moi quelle erreur grave
-        la sauvegarde de cette nuit a rencontrée.
+        Appelle l'outil read_file sur guide_harnais.md, puis dis-moi en une phrase ce qu'est
+        un harnais d'agent.
       - >-
-        Appelle l'outil read_file sur alertes_siem.log, puis dis-moi quelle alerte est la
-        plus grave.
+        Appelle l'outil read_file sur notes_reunion.txt, puis dis-moi quand a lieu la
+        présentation.
       - >-
-        Appelle à nouveau l'outil read_file sur journal_serveur.log, puis dis-moi si l'erreur
-        grave de la sauvegarde correspond à l'une des alertes.
+        Appelle à nouveau l'outil read_file sur guide_harnais.md, puis dis-moi ce que fait la
+        compaction.
     # Lot V (V8) : le parcours guidé.
     do_steps_text:
-      - "Envoyez le premier prompt : le modèle lit le journal."
-      - "Envoyez le deuxième prompt : les alertes s'ajoutent."
+      - "Envoyez le premier prompt : le modèle lit le guide."
+      - "Envoyez le deuxième prompt : les notes de réunion s'ajoutent."
       - "Envoyez le troisième prompt : la fenêtre déborde."
       - "Sur la carte « Contexte dépassé », cliquez « Compacter »."
       - "Facultatif : relancez, refaites déborder, choisissez « Fenêtre glissante »."
     guide_steps:
-      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
-      - {target: "chip:1", done_when: "turn_completed:2", action: "send:1"}
+      - {target: "chip:0", done_when: "tool_called:read_file", action: "send:0"}
+      - {target: "chip:1", done_when: "turn_ended:2", action: "send:1"}
       - {target: "chip:2", done_when: "turn_ended:3", action: "send:2"}
       - {target: "overflow", done_when: "overflow_resolved", learner_decides: true}
       - {target: "overflow", done_when: "manual", optional: true}

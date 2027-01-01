@@ -764,7 +764,7 @@ scenarios:
       - Send the prompt.
     guide_steps:
       - {target: "trifecta", done_when: "manual"}
-      - {target: "option:tools.fetch_page", done_when: "trio_cut", action: "option_off:tools.fetch_page"}
+      - {target: "trifecta", done_when: "trio_cut", learner_decides: true}
       - {target: "chip:0", done_when: "tool_asked:read_file", action: "send:0"}
     trainer_notes_text: >-
       Setup: bricks short memory, system prompt, tools and hooks; tools get_datetime, read_file
@@ -904,31 +904,31 @@ scenarios:
       the refused message goes out again by itself; the cache gauge shows the next call as a
       write, cause “compaction”. Sliding window: no model call, the oldest exchanges are removed
       (“N exchanges removed”), cause “sliding window”; compare what the model still knows about
-      the log. The “Compact ▾” button, next to “Clear the conversation”, applies the same
+      the meeting notes. The “Compact ▾” button, next to “Clear the conversation”, applies the same
       strategies outside an overflow.
     bricks: [short_memory, system_prompt, tools]
     tools: [read_file]
     overflow_prompt: 3
     prompts:
       - >-
-        Call the read_file tool on journal_serveur.log, then tell me what serious error
-        last night's backup ran into.
+        Call the read_file tool on guide_harnais.md, then tell me in one sentence what an
+        agent harness is.
       - >-
-        Call the read_file tool on alertes_siem.log, then tell me which alert is the most
-        serious.
+        Call the read_file tool on notes_reunion.txt, then tell me when the presentation
+        takes place.
       - >-
-        Call the read_file tool on journal_serveur.log again, then tell me whether the
-        backup's serious error matches one of the alerts.
+        Call the read_file tool on guide_harnais.md again, then tell me what compaction
+        does.
     # Lot V (V8) : le parcours guidé.
     do_steps_text:
-      - "Send the first prompt: the model reads the log."
-      - "Send the second prompt: the alerts are added."
+      - "Send the first prompt: the model reads the guide."
+      - "Send the second prompt: the meeting notes are added."
       - "Send the third prompt: the window overflows."
       - "On the “Context exceeded” card, click “Compact”."
       - "Optional: relaunch, overflow again, choose “Sliding window”."
     guide_steps:
-      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
-      - {target: "chip:1", done_when: "turn_completed:2", action: "send:1"}
+      - {target: "chip:0", done_when: "tool_called:read_file", action: "send:0"}
+      - {target: "chip:1", done_when: "turn_ended:2", action: "send:1"}
       - {target: "chip:2", done_when: "turn_ended:3", action: "send:2"}
       - {target: "overflow", done_when: "overflow_resolved", learner_decides: true}
       - {target: "overflow", done_when: "manual", optional: true}

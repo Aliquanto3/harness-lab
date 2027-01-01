@@ -1072,8 +1072,8 @@ d'autres (story 21) :
 - `parcours_etroit` (V7) : les huit parcours à 390 px et en projection. Captures `v7-*.jpg`.
 - `parcours_securite`, `parcours_contexte` (V8) : les neuf scénarios des modules 5 à 8 par clics,
   `Refuser` puis `Autoriser` sur la carte H5, « Compacter » puis « Fenêtre glissante » sur la carte de
-  débordement. Le troisième prompt de la compaction est tapé allongé : les réponses du faux modèle
-  sont trop courtes pour remplir la fenêtre. Garde-fous et compression : avec leur extra, sinon les
+  débordement, qui vient avec les trois prompts livrés. Le trio est coupé par les clics de
+  l'apprenant (fetch_page décoché, ou H1 allumé depuis la bande). Garde-fous et compression : avec leur extra, sinon les
   étapes concernées se passent.
 - `parcours_etroit_58` (V8) : les neuf parcours à 390 px et en projection. Captures `v8-*.jpg`.
 - `llm_transfo_film` (lot S, S10), après `llm_loop`, sans modèle : le pas « Le film » sur les mesures

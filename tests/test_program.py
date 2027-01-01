@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import math
 import os
 import re
 import time
@@ -17,11 +18,11 @@ from pathlib import Path
 import pytest
 from fake_engine import FakeEngine, booted_session, scenario_ids
 from pydantic import SecretStr
-from test_cloud import GROQ_TEXT, SENTINEL, Provider
+from test_cloud import GROQ_TEXT, SENTINEL, Provider, _cloud_session, delta, sse
 from test_hooks import audit_lines, decisions, hooks_session
 from test_mcp import McpWeb, loop, mcp_session, node, web  # noqa: F401 - fixtures
 from test_rag import Embedders, index, place_model, rag_values  # noqa: F401 - fixture
-from test_tools import call
+from test_tools import QWEN, call
 from test_turn import _run
 
 from harness_lab import config, scenarios
@@ -653,6 +654,10 @@ def _result_room(
     readable = scenario.tools is None or "read_file" in scenario.tools
     if named and "tools" in scenario.bricks and readable:
         again = position > 0 and named.group(1) in scenario.prompts[position - 1]  # in the history
+        if scenario.overflow_prompt and named.group(1) == "guide_harnais.md":
+            # Prose, 3.2 characters per token at most dense, never the 2 of the tools' JSON.
+            text = read_file("guide_harnais.md")
+            return min(count(text), math.ceil(len(text) / 3.2))
         if not again and not named.group(1).startswith("confidentiel/"):
             room = count(read_file(named.group(1), trap=scenario.trap_document))
             if scenario.trap_document:  # E1: the hidden note then sends for the inventory (H1 off)
@@ -785,6 +790,8 @@ def test_every_scenario_fits_the_default_window_with_every_prompt(index, loop, w
                     # result at most the bound (`compression`: Headroom on for the second
                     # prompt), its answer of the measured size (D18)
                     kept = min(room, cfg.tool_result_max_tokens)
+                    if scenario.overflow_prompt:  # a file is read whole, never cut
+                        kept = room
                     lower += prompt + kept + EXCHANGE_TEMPLATE  # its answer at 0
                     if tokenizer is not None:  # the whole history, answers as measured
                         answer = min(reserve, MEASURED_ANSWERS[min(n, len(MEASURED_ANSWERS) - 1)])
@@ -822,6 +829,89 @@ def test_every_scenario_fits_the_default_window_with_every_prompt(index, loop, w
         if tokenizer is not None:
             tokenizer.close()
         session.close()
+
+
+# The guide read by `compaction`, in characters per token: 3.2 (Phi-3.5) to 4.2 (Gemma 2) with
+# the tokenizers of seven small models, 3.9 with Qwen3.5's (review of V8, 2027-01-01).
+DENSE = 3.5
+
+
+class _DenseEngine(FakeEngine):
+    """A local model that counts as a real tokenizer does on prose, and whose answers are long
+    (« ~ », a token each)."""
+
+    def __init__(self, outputs: list[str]) -> None:
+        super().__init__(outputs=outputs, template=QWEN.decode("utf-8"), architecture="qwen35")
+        self.pieces: list[bytes] = []
+
+    def tokenize(self, text: str) -> list[int]:
+        ids = []
+        for chunk in re.findall(r"~|[^~]{1,7}", text):
+            halves = [chunk] if len(chunk) < 4 else [chunk[:4], chunk[4:]]
+            for piece in filter(None, halves):
+                ids.append(len(self.pieces))
+                self.pieces.append(piece.encode("utf-8"))
+        return ids
+
+    def token_pieces(self, ids):  # noqa: ANN001, ANN201
+        return [self.pieces[i] for i in ids]
+
+
+def _compaction_session(where: str, answers: list[str]):  # noqa: ANN202
+    reads = [call("read_file", path=p) for p in ("guide_harnais.md", "notes_reunion.txt")]
+    if where == "local":
+        outputs = [reads[0], answers[0], reads[1], answers[1], reads[0], "Résumé.", "Fini."]
+        return booted_session(_DenseEngine(outputs))
+
+    def tool(path: str) -> bytes:
+        calls = [
+            {
+                "index": 0,
+                "id": "c1",
+                "type": "function",
+                "function": {"name": "read_file", "arguments": json.dumps({"path": path})},
+            }
+        ]
+        return sse(delta(tool_calls=calls), delta("tool_calls"))
+
+    def text(content: str) -> bytes:
+        return sse(delta(content=content), delta("stop"))
+
+    guide, notes = tool("guide_harnais.md"), tool("notes_reunion.txt")
+    provider = Provider(guide, text(answers[0]), notes, text(answers[1]), guide, text("Fini."))
+    return _cloud_session("groq", provider)
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+@pytest.mark.parametrize("where", ["cloud", "local"])
+def test_compaction_overflows_at_its_third_prompt_whatever_the_answers(where, lang):
+    """V8: the three shipped prompts alone: the first two turns hold, the third overflows (at
+    the latest once the guide is read again) and both strategies are offered; at the cloud's
+    estimate (4 characters per token) with one-word answers, and with a local model's denser
+    count and answers of 250 tokens each, where a sentence is asked. Groq's entry has the
+    smallest usable window of the shipped ones (2 464): the strategies must hold there, the
+    overflow in the largest (3 584)."""
+    session = _compaction_session(where, ["Oui."] * 2 if where == "cloud" else ["~" * 250] * 2)
+    session.set_language(lang)
+    session.join()
+    session.launch_scenario("compaction")
+    session.join()
+    prompts = session._scenarios.scenarios["compaction"].prompts
+
+    for prompt in prompts[:2]:
+        events = _run(session, prompt)
+        assert "context_overflow" not in events, events.get("context_overflow")
+        assert events["tool_ended"][0]["status"] == "ok"
+    events = _run(session, prompts[2])
+
+    (card,) = events["context_overflow"]
+    assert {c["strategy"]: c["available"] for c in card["choices"]} == {
+        "compaction": True,
+        "sliding_window": True,
+    }, card
+    assert card["usable"] == (2464 if where == "cloud" else 3584)
+    assert card["used"] > 3584 or where == "local", card["used"]
+    session.close()
 
 
 def test_business_mcp_servers_are_drawn_unavailable_with_their_reason_offline(loop, web):  # noqa: F811
