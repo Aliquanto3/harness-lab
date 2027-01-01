@@ -94,3 +94,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 14:45 · V11 · dev · fini, 755 + 481 tests ciblés, E2E verts ; écart A/B de 29 px ramené sous 0,5 px · e7051803
 - 2027-01-01 14:45 · V11 · PR · #429 ouverte (contient V2) ; second avis lancé (Haiku) · e7051803
 - 2027-01-01 14:45 · V11 · recette · la mention « dernier » est hors du cadre et peut passer seule à la ligne · -
+- 2027-01-01 14:47 · V11 · second-avis · 1 medium (A arrêté : B remonte d'une ligne), 4 low ; revue dès la fin de la CI · e7051803
