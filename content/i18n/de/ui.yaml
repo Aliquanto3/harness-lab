@@ -2973,6 +2973,7 @@ evaluation:
     region: "{title}, {column}"
     loading: "Antworten werden gelesen …"
     forgotten: "Die Texte dieses Versuchs sind nicht mehr im Speicher."
+    stopped: "Dieser Versuch wurde mittendrin gestoppt: Hier steht, was bis dahin gespielt wurde. Keine Regel wird geprüft."
     gone: "Diese Texte sind nicht mehr im Speicher: Starten Sie den Fall neu, um sie zu lesen."
     absent: "Dieser Fall wurde in diesem Lauf nicht gespielt."
     pick: "Gezeigter Versuch: {side}"

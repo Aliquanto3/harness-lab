@@ -53,7 +53,9 @@ function columnOf(column, { raw, opened, shared }) {
   if (detail) box.append(el("p", "ev-soft", detail));
   if (!shared && prompt) box.append(asked(prompt, `${key}|asked`));
   if (!trial) box.append(el("p", "ev-soft", note));
-  if (trial?.reason_text) box.append(el("p", "ev-soft", sentence(trial.reason_text)));
+  // « Non lancé » with steps below: it was stopped midway, and nothing judged it.
+  if (trial?.status === "not_run" && trial.steps.length) box.append(el("p", "ev-soft", te("answers.stopped")));
+  else if (trial?.reason_text) box.append(el("p", "ev-soft", sentence(trial.reason_text)));
   if (trial?.forgotten) box.append(el("p", "ev-soft", te("answers.forgotten")));
   (trial?.steps ?? []).forEach((step, at) => box.append(stepOf(step, { key: `${key}|${at}`, name, raw, opened })));
   return box;
@@ -120,7 +122,13 @@ function markLong(box) {
 }
 
 // The width, the projection or an unfolded reasoning changes what fits.
-const sizes = new ResizeObserver((entries) => entries.forEach((entry) => markLong(entry.target)));
+// A box redrawn away is told once more (its size is then 0): let go, not kept for a whole run.
+const sizes = new ResizeObserver((entries) => {
+  for (const { target } of entries) {
+    if (target.isConnected) markLong(target);
+    else sizes.unobserve(target);
+  }
+});
 
 /** To call once the block is in the page. */
 export function watchTexts(root) {

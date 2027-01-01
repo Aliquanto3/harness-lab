@@ -87,7 +87,10 @@ def _normal(value: object) -> str:
 
 def _asks(data: dict[str, Any], lang: str) -> tuple[Hashable, str]:
     name, arguments = data["tool"], data["arguments"]
-    arguments = arguments if isinstance(arguments, dict) else {}
+    if isinstance(arguments, str):  # unreadable: compared and shown as the model wrote it
+        shown = cut(arguments, ARGUMENTS_MAX)
+        key = ("ask", name) if name == "delegate" else ("ask", name, _normal(arguments))
+        return key, msg("agent_eval.step.ask", lang, tool=name, arguments=shown)
     if name == "delegate":
         task = cut(arguments.get("task", ""), MESSAGE_MAX)
         return ("ask", name), msg("agent_eval.step.delegate", lang, task=task)

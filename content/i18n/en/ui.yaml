@@ -2973,6 +2973,7 @@ evaluation:
     region: "{title}, {column}"
     loading: "Reading the answers…"
     forgotten: "The texts of this try are no longer in memory."
+    stopped: "This try was stopped midway: here is what was played before the stop. No rule is checked."
     gone: "These texts are no longer in memory: run the case again to read them."
     absent: "This case was not played in this run."
     pick: "Try shown: {side}"

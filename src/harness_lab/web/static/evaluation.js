@@ -377,7 +377,7 @@ function draw() {
   const statuses = allCases().map((found) => shownStatus(found.id));
   place("ev-list", [view.cases, statuses, view.caseId, busy, view.confirmClear, neverRun()], () => list(busy));
   const found = resultOf(view.caseId);
-  const shown = found && [found.run.run_id, found.run.status, found.result, view.tries?.key, view.traces.has(view.tries?.key), view.transcripts.has(view.tries?.key)];
+  const shown = found && [found.run.run_id, found.run.status, found.result, view.tries?.key, view.traces.has(view.tries?.key), view.transcripts.has(view.tries?.key), view.transcripts.get(triesKey(found)) === null];
   place("ev-detail", [view.raw, neverRun(), view.cases, view.caseId, view.step, busy, view.state?.window, shown, [...view.folds]], () => detail(busy));
   if (view.step === 3) {
     const pick = pair();
@@ -640,6 +640,8 @@ function results(found) {
     box.append(el("p", "", te("result.not_run", { reason: sentence(got.result.reason_text) })));
   } else if (answersShown(found)) {
     box.append(...triesBlock({ ...got, view: view.tries.body, answers: answers() }), ...folds(got.result, found));
+  } else {
+    box.append(reading(view.transcripts.get(triesKey(got)))); // on its way, or forgotten by the server
   }
   return [box];
 }

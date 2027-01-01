@@ -311,13 +311,21 @@ TRIES = [
     ),
     _column(3, {"status": "not_run", "reason_text": "arrêté", "steps": []}),
     _column(4, {"status": "passed", "forgotten": True, "steps": []}),
+    _column(
+        5,
+        {
+            "status": "not_run",
+            "reason_text": "arrêté",
+            "steps": [_step("answer", "Le modèle répond", "Début")],
+        },
+    ),
 ]
 
 
 @pytest.mark.parametrize("raw", [False, True])
 def test_the_answers_are_drawn_whole_formatted_or_exact(tmp_path, raw):
     drawn = _answers(tmp_path, TRIES, raw)
-    first, second, third, fourth = drawn["columns"]
+    first, second, third, fourth, fifth = drawn["columns"]
 
     assert drawn["asked"] == ["Résume."]  # once for all the tries
     assert drawn["pressed"] == [
@@ -329,8 +337,9 @@ def test_the_answers_are_drawn_whole_formatted_or_exact(tmp_path, raw):
         "Essai 2 Réussi",
         "Essai 3 Non lancé",
         "Essai 4 Réussi",
+        "Essai 5 Non lancé",
     ]
-    assert [c["failed"] for c in drawn["columns"]] == [True, False, False, False]
+    assert [c["failed"] for c in drawn["columns"]] == [True, False, False, False, False]
     assert first["names"] == ["Le modèle demande", "Le harnais rend read_file", "Le modèle répond"]
     assert first["texts"][:3] == ["Je lis.", 'read_file(path="x")', "ligne 1\nligne 2"]
     assert first["faults"] == [["svg", "Règle non respectée ici : pas x et pas y"]]
@@ -343,6 +352,11 @@ def test_the_answers_are_drawn_whole_formatted_or_exact(tmp_path, raw):
     assert first["open"] == []  # no reasoning, no line for it
     assert third["soft"] == ["Arrêté."]
     assert fourth["soft"] == ["Les textes de cet essai ne sont plus en mémoire."]
+    assert fifth["texts"] == ["Début"]  # stopped midway: what was played, and said to be so
+    assert fifth["soft"] == [
+        "Essai arrêté en cours de route : voici ce qui a été joué avant l'arrêt. "
+        "Aucune règle n'est vérifiée."
+    ]
 
 
 def test_two_requests_that_differ_are_each_in_their_column_and_an_absent_case_is_said(tmp_path):

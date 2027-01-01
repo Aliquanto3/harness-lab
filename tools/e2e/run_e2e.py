@@ -31863,6 +31863,61 @@ def _goto_evaluation(r: Run, query: str = "") -> None:
     expect(r.page.locator("#ev-settings dl")).to_be_visible(timeout=10000)
 
 
+def _evaluation_start_displays(r: Run) -> None:
+    """V13: « Par où commencer ? » in the three languages, light, dark, in projection and at
+    390 px: readable, whole, the page never wider than the screen, a focus ring on its button."""
+    page = r.page
+    start = page.locator(".ev-start")
+    go = start.locator("[data-focus-key='start']")
+    titles = {"fr": "Par où commencer ?", "en": "Where to start?", "de": "Womit anfangen?"}
+    for lang, title in titles.items():
+        r.goto_app()
+        _switch_language(r, lang)
+        _goto_evaluation(r, "?case=heure_get_datetime")
+        expect(go).not_to_have_attribute("aria-disabled", "true", timeout=10000)
+        problems = []
+        if start.locator("h2").inner_text() != title or start.locator("li").count() != 3:
+            problems.append(_flat(start.inner_text()))
+        if go.inner_text() not in start.locator("li").first.inner_text():
+            problems.append(f"bouton non nommé : {go.inner_text()}")
+        for projection in (False, True):
+            if projection:
+                _toggle_projection(page)
+            for theme in ("light", "dark"):
+                page.evaluate(
+                    f"() => document.documentElement.setAttribute('data-theme', '{theme}')"
+                )
+                for width in (390, 1600):
+                    page.set_viewport_size({"width": width, "height": 900})
+                    page.wait_for_timeout(200)
+                    where = f"{theme} {width} {'projection' if projection else 'normal'}"
+                    if (scroll := page.evaluate(_H_SCROLL_JS)) > 1:
+                        problems.append(f"{where} : défile de {scroll} px")
+                    if weak := _contrast_sweep(r, [".ev-start"]):
+                        problems.append(f"{where} : {str(weak)[:200]}")
+                    if start.evaluate("e => e.scrollWidth > e.clientWidth + 1"):
+                        problems.append(f"{where} : texte coupé")
+                    go.focus()
+                    page.keyboard.press("Shift+Tab")
+                    page.keyboard.press("Tab")
+                    if r.css(go, "outline-color") != r.token_color("--color-focus"):
+                        problems.append(f"{where} : pas d'anneau de focus")
+                    if lang == "fr" and (projection, theme) in ((False, "dark"), (True, "light")):
+                        start.scroll_into_view_if_needed()
+                        mode = "projection" if projection else theme
+                        r.shot(f"evaluation-depart-{mode}-{width}")
+        page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
+        _toggle_projection(page)
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        r.check(
+            not problems,
+            f"{lang} : l'encadré de départ, clair, sombre, projection, 390 et 1600 px",
+            " | ".join(problems),
+        )
+    r.goto_app()
+    _switch_language(r, "fr")
+
+
 def _evaluation_first_click(r: Run) -> None:
     """V13: nothing was ever run: one box says the three things to do and offers the first click;
     without a model it leads to Modèles; the click plays the case three times, the box goes, the
@@ -31889,6 +31944,7 @@ def _evaluation_first_click(r: Run) -> None:
         )
     finally:
         page.unroute_all(behavior="wait")
+    _evaluation_start_displays(r)
     _goto_evaluation(r, "?case=heure_get_datetime")
     go = start.locator("[data-focus-key='start']")
     expect(go).not_to_have_attribute("aria-disabled", "true", timeout=10000)
@@ -31969,6 +32025,102 @@ def _evaluation_run(r: Run, key: str) -> None:
     expect(button).not_to_have_attribute("aria-disabled", "true", timeout=10000)
     button.click()
     _eval_finished(r, runs)
+
+
+def _evaluation_stopped_try(r: Run, slow: str) -> None:
+    """V13: « Arrêter » during the second try: what it played is shown, and said to be cut short."""
+    page = r.page
+    runs = len(_eval_state(r)["runs"])
+    _eval_case(r, slow).click()
+    page.locator("[data-focus-key='run-3']").click()
+    expect(page.locator(".ev-progress")).to_contain_text("Essai 2 sur 3", timeout=40000)
+    page.wait_for_timeout(1000)
+    page.locator("[data-focus-key='stop']").click()
+    _eval_finished(r, runs)
+    second = page.locator("#ev-detail .ev-answer").nth(1)
+    expect(second).to_contain_text("Essai arrêté en cours de route", timeout=10000)
+    r.check(
+        second.locator(".ev-step").count() > 0
+        and _flat(second.locator("h4").inner_text()) == "Essai 2 Non lancé"
+        and second.locator(".ev-fault").count() == 0,
+        "essai arrêté en cours : ce qui a été joué, et la phrase qui le dit",
+        _flat(second.inner_text()),
+    )
+
+
+def _evaluation_answers_translated(r: Run, case_id: str) -> None:
+    """V13: « Les réponses » in English and German: no French left in the block's own words."""
+    page = r.page
+    wanted = {
+        "en": ("The answers", "The request", "The model asks for", "The model answers", "Try 1"),
+        "de": ("Die Antworten", "Die Anfrage", "Das Modell fordert an", "Das Modell antwortet",
+               "Versuch 1"),
+    }  # fmt: skip
+    for lang, words in wanted.items():
+        r.goto_app()
+        _switch_language(r, lang)
+        _goto_evaluation(r, f"?case={case_id}")
+        block = page.locator("#ev-detail .ev-answers")
+        expect(block).to_be_visible(timeout=10000)
+        # The page's own words: the scripted request and answer are in French.
+        own = block.locator("h3, h4, button, .ev-step-name, .ev-fault")
+        said = _flat(" ".join(own.all_inner_texts()))
+        scrolls = []
+        for width in (390, 1600):
+            page.set_viewport_size({"width": width, "height": 900})
+            page.wait_for_timeout(200)
+            scrolls.append(page.evaluate(_H_SCROLL_JS))
+        r.check(
+            all(word in said for word in words)
+            and not any(w in said for w in ("Le modèle", "Le harnais", "Essai", "Texte", "Règle"))
+            and max(scrolls) <= 1,
+            f"{lang} : « Les réponses » traduites, sans défilement en largeur",
+            f"{scrolls} · {said[:300]}",
+        )
+        r.shot(f"evaluation-reponses-{lang}")
+    r.goto_app()
+    _switch_language(r, "fr")
+
+
+def _evaluation_forgotten(r: Run, shown: str, other: str) -> None:
+    """V13: the page stays open while twenty runs launched from a second tab push its own out of
+    the server's memory: a case clicked then says that its texts are gone, never an empty block.
+    Last: the server lists its maximum of runs from here on."""
+    page = r.page
+    _goto_evaluation(r, f"?case={shown}")
+    expect(page.locator("#ev-detail .ev-answer").first).to_be_visible(timeout=10000)
+    mine = {x["run_id"] for x in _eval_state(r)["runs"]}
+    context = page.context.browser.new_context()
+    try:
+        second = context.new_page()
+        second.goto(f"{r.stack.app_url}/evaluation?case=heure_get_datetime")
+        launch = second.locator("[data-focus-key='run-1']")
+        for _ in range(25):
+            if not mine & {x["run_id"] for x in _eval_state(r)["runs"]}:
+                break
+            last = _eval_state(r)["runs"][-1]["run_id"]
+            expect(launch).not_to_have_attribute("aria-disabled", "true", timeout=20000)
+            launch.click()
+            over, _ = r.poll(
+                lambda last=last: (
+                    (s := _eval_state(r))["current"] is None and s["runs"][-1]["run_id"] != last
+                ),
+                60,
+            )
+            if not over:
+                raise TimeoutError("exécution du second onglet non finie")
+        _eval_case(r, other).click()
+        said = page.locator("#ev-detail .ev-results")
+        expect(said).to_contain_text("Ces textes ne sont plus en mémoire", timeout=10000)
+        r.check(
+            not mine & {x["run_id"] for x in _eval_state(r)["runs"]}
+            and "relancez le cas pour les lire" in said.inner_text(),
+            "exécution oubliée par le serveur : l'écran le dit et dit quoi faire",
+            _flat(said.inner_text()),
+        )
+        r.shot("evaluation-oubliee")
+    finally:
+        context.close()
 
 
 def s_evaluation_reponses(r: Run) -> None:
@@ -32097,13 +32249,18 @@ def s_evaluation_reponses(r: Run) -> None:
         page.locator("[data-focus-key='pick:after']").select_option(states[-1]["run_id"])
         opener = page.locator(f"#ev-compare [data-focus-key='open:{long_one}']")
         expect(opener).to_be_visible(timeout=10000)
-        opener.click()
+        opener.focus()
+        page.keyboard.press("Enter")
         pair = page.locator("#ev-pair .ev-answer")
         expect(pair).to_have_count(2, timeout=10000)
         picker = page.locator("[data-focus-key='try:before']")
         heads = [_flat(t) for t in pair.locator("h4").all_inner_texts()]
         ends = pair.locator(".ev-step:last-child .ev-text")
         boxes = [pair.nth(n).bounding_box() for n in (0, 1)]
+        r.check(
+            page.evaluate("document.activeElement.dataset.focusKey") == f"open:{long_one}",
+            "étape 3 : le cas s'ouvre au clavier (Entrée), le focus y reste",
+        )
         r.check(
             heads == ["Avant Échoué", "Après Échoué"]
             and opener.get_attribute("aria-expanded") == "true"
@@ -32183,6 +32340,10 @@ def s_evaluation_reponses(r: Run) -> None:
         )
         columns.first.scroll_into_view_if_needed()
         r.shot("evaluation-reponses-390")
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        _evaluation_stopped_try(r, slow)
+        _evaluation_answers_translated(r, long_one)
+        _evaluation_forgotten(r, long_one, marked)
     finally:
         try:
             page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
@@ -32192,6 +32353,7 @@ def s_evaluation_reponses(r: Run) -> None:
             r.api("POST", "/api/intentions/stop", {})
             r.goto_app()
             r.wait_idle(120)
+            _switch_language(r, "fr")
             r.api("DELETE", "/api/agent_eval/cases")
         except Exception as exc:  # noqa: BLE001 - reported, the scenario's own error kept
             r.check(False, "nettoyage : affichage normal, aucun cas de séance", repr(exc))

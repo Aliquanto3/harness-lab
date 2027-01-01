@@ -24,9 +24,25 @@ Source : `_bmad-output/specs/spec-harness-lab-retours-2027-01-01/SPEC.md`, secti
 ## Reports
 
 - `evaluation.js` garde l'état et les requêtes, « Les réponses » est dans `evaluation-answers.js` : la ligne d'étape guidée (V9) peut s'ajouter sans toucher au second.
-- Défaut préexistant, non corrigé (« Ne bouge pas » : l'alignement et `/side_by_side`) : avec un modèle cloud, les arguments d'un outil arrivent en JSON (une chaîne) et `side_by_side` ne lit qu'un dictionnaire. Le tableau écrit donc `read_file()` sans chemin et ne marque pas « Écart » deux chemins différents. « Les réponses » montre les arguments.
+- Arguments d'outil d'un modèle cloud perdus dans le tableau : corrigé en revue (ci-dessous).
 
 ## Vérifié
 
 - E2E par le verrou : `agent_eval`, `evaluation_page`, `evaluation_reponses`, `barre_du_bas`, `disciplines`, `clavier_lecteur`, `ui_language`, `bar_footprint`.
-- « Exécution oubliée » n'a pas d'E2E : la page retire d'elle-même une exécution que le serveur ne liste plus. Cas couvert par les tests Python et par le rendu du module sous node.
+- « Exécution oubliée » : E2E ajouté en revue (vingt exécutions lancées d'un second onglet).
+
+## Revue
+
+### Passe 1 (2027-01-01, SHA revu b95e3b10, CI verte)
+
+| Étiquette | Gravité | Source | Constat | Suite |
+|---|---|---|---|---|
+| Important | medium | orchestrateur | Modèle cloud : les arguments d'un outil (du JSON) manquaient dans le tableau, deux chemins différents n'étaient pas marqués « Écart » | corrigé dans `steps.py`, lu une fois pour les deux vues ; test au format cloud |
+| Important | medium | revue | Exécution oubliée par le serveur pendant que la page est ouverte : un bloc vide, sans un mot | corrigé (`evaluation.js`) : l'écran dit que les textes ne sont plus en mémoire ; E2E |
+| Important | medium | second avis 1 | Essai arrêté en cours : ses étapes sous « Non lancé » et « Arrêté. » seulement | étapes gardées (utiles), une phrase dit que l'essai est incomplet et non vérifié ; test et E2E |
+| Nit | low | second avis 3 | `ResizeObserver` : les cases redessinées n'étaient jamais relâchées | corrigé |
+| Pre-existing | medium | revue | Plusieurs outils demandés dans un même appel : la règle non respectée s'écrit sur une autre étape (dernière demande, ou résultat du premier outil), dans le tableau comme dans « Les réponses » | reporté : la règle est partagée avec `/side_by_side` (« Ne bouge pas »). Piste : viser la n-ième demande du même outil au lieu du dernier `seq` |
+| Pre-existing | low | second avis 2 | Réponse retenue puis vérifiée : « Les réponses » la montre, le tableau écrit « Ne répond rien » | reporté, même motif. Piste : dans `steps.py`, en faire une étape `answer` au texte vérifié |
+| Nit | low | revue | Un essai arrêté finit par « Fin du tour : cancelled » : un mot technique anglais, repris du journal (`agent_eval.trace.ended`) | reporté : texte partagé avec le journal technique |
+
+Complexité : 0 constat. E2E : `agent_eval` et `evaluation_page` sans échec, `evaluation_reponses` 44 sur 44 (après correction des vérifications ajoutées). Ajoutés : encadré de départ en trois langues, clair, sombre, projection, 390 et 1600 px ; cas ouvert au clavier à l'étape 3 ; essai arrêté ; anglais et allemand ; exécution oubliée.

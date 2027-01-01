@@ -9,6 +9,7 @@ hook, an agreement, a limit) or of the sub-agent. `data` holds the envelope's ow
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
@@ -125,6 +126,17 @@ def read_steps(envelopes: Iterable[Envelope]) -> list[RawStep]:
     return steps
 
 
+def _arguments(value: object) -> dict[str, Any] | str:
+    """A request's arguments; a cloud model writes them as JSON, kept as is when unreadable."""
+    if isinstance(value, str) and value.strip():
+        try:
+            read = json.loads(value)
+        except ValueError:
+            return value
+        return read if isinstance(read, dict) else value
+    return value if isinstance(value, dict) else {}
+
+
 def _call(
     env: Envelope, start: Envelope | None, compacting: set[str | None], checked: dict
 ) -> list[RawStep]:
@@ -139,7 +151,7 @@ def _call(
             actor,
             "ask",
             seq,
-            {"tool": str(call.get("name") or ""), "arguments": call.get("arguments")},
+            {"tool": str(call.get("name") or ""), "arguments": _arguments(call.get("arguments"))},
         )
         for call in p.get("tool_calls") or []
     ]

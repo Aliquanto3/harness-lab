@@ -53,16 +53,10 @@ class Transcript(BaseModel):
     trials: list[TrialTranscript]
 
 
-def _arguments(value: object) -> str:
-    """`k="v", n=2`; a cloud model's arguments are the JSON it wrote, kept as is when unreadable."""
+def _arguments(value: dict | str) -> str:
+    """`k="v", n=2`; the text the model wrote when it was unreadable."""
     if isinstance(value, str):
-        try:
-            read = json.loads(value)
-        except ValueError:
-            read = None
-        value = read if isinstance(read, dict) else value
-    if not isinstance(value, dict):
-        return str(value or "")
+        return value
     return ", ".join(
         f'{k}="{v}"' if isinstance(v, str) else f"{k}={json.dumps(v, ensure_ascii=False)}"
         for k, v in value.items()

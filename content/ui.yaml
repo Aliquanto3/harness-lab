@@ -2999,6 +2999,7 @@ evaluation:
     region: "{title}, {column}"
     loading: "Lecture des réponses…"
     forgotten: "Les textes de cet essai ne sont plus en mémoire."
+    stopped: "Essai arrêté en cours de route : voici ce qui a été joué avant l'arrêt. Aucune règle n'est vérifiée."
     gone: "Ces textes ne sont plus en mémoire : relancez le cas pour les lire."
     absent: "Ce cas n'a pas été joué dans cette exécution."
     pick: "Essai montré : {side}"

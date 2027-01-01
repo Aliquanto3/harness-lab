@@ -159,6 +159,39 @@ def test_three_different_actions_all_depart_and_the_case_of_letters_does_not():
     assert marks(same.steps[0]) == [False, False]
 
 
+def test_the_json_arguments_of_a_cloud_model_are_shown_and_compared():
+    """V13: a cloud call's `tool_calls` as `cloud_base.py` writes them: the arguments are a text."""
+
+    def cloud(arguments: str, name: str = "read_file") -> Try:
+        j = Try()
+        j.start()
+        asked = {"provider_id": "call_1", "name": name, "arguments": arguments}
+        j.said("", tool_calls=[asked], hosting="network")
+        j.end(text="")
+        return j
+
+    view = compared(
+        cloud('{"path": "notes.md", "n": 2}'),
+        cloud('{"path": "rapport.docx", "n": 2}'),
+        cloud('{"n":2,"path":"notes.md"}'),
+    )
+    assert texts(view.steps[0]) == [
+        "Demande read_file(path = notes.md, n = 2)",
+        "Demande read_file(path = rapport.docx, n = 2)",
+        "Demande read_file(n = 2, path = notes.md)",
+    ]
+    assert marks(view.steps[0]) == [False, True, False]  # the order of the keys is no departure
+
+    broken = compared(cloud('{"path": '), cloud('{"path": "a"}'), cloud('{"path": "a"}'))
+    assert texts(broken.steps[0])[0] == 'Demande read_file({"path":)'  # unreadable: as written
+    assert marks(broken.steps[0]) == [True, False, False]
+    none = compared(cloud("{}"), cloud(""))
+    assert texts(none.steps[0]) == ["Demande read_file()"] * 2
+    assert marks(none.steps[0]) == [False, False]
+    (task,) = compared(cloud('{"task": "Lire le guide"}', "delegate")).steps
+    assert "Lire le guide" in texts(task)[0]
+
+
 def test_a_try_not_run_is_neither_compared_nor_judged():
     view = compared(reading(".", "x"), None, reading(".", "y"))
     assert [t.status for t in view.trials] == ["passed", "not_run", "passed"]
