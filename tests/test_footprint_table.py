@@ -446,6 +446,12 @@ def test_every_page_has_the_carbon_in_its_button_and_the_table_in_its_panel(page
     button = html[html.index('id="bar-spend-toggle"') : html.index('id="bar-log-toggle"')]
     assert button.index('id="bar-spend-amount"') < button.index('id="bar-spend-carbon"')
     assert 'id="bar-spend-partial" hidden' in button
+    # V4: a figure per measure (`measureIcon` draws its pictogram); the economy is the bilan's.
+    assert re.findall(r'class="bar-spend-figure" data-measure="(\w+)"', button) == [
+        "cost",
+        "carbon",
+    ]
+    assert "bar-spend-saved" not in html
     panel = html[html.index('id="bar-spend-panel"') : html.index('id="bar-log-panel"')]
     order = [
         "bar-spend-footprint",

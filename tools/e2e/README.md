@@ -1031,7 +1031,12 @@ d'autres (story 21) :
   projection ; à 1440 × 900 et 1280 × 720 sur une ligne, à 1152 et 1024 px sur deux lignes au plus ;
   scénario (15 caractères au moins), bouton du modèle (« Réseau » en toutes
   lettres, 10 caractères du nom) et chiffres de la jauge lisibles, rien hors de la barre ni qui se chevauche.
-- `bar_footprint` (U5) : dépense et offre d'installation injectées dans `/api/state`. Bouton « 0,02 $ ·
+- `top_bar` (V4) : la barre du haut avec de vrais textes : un tour au faux Gemini tarifé, un tour sans
+  empreinte (« * », « (partiel) »), deux refus cliqués. En trois langues choisies dans le menu, normal et
+  projection, de 360 à 1920 px, sur les sept pages et pendant un tour : groupes, pictogrammes, rien de coupé
+  ni de recouvert, une ligne dès 840 px, aucun mot retiré là où il tient ; « Affichage » ouvert sur une
+  conversation non vide ; clavier, noms, couleurs, panneau « Activité ».
+- `bar_footprint` (U5) : dépense et offre d'installation injectées dans `/api/state`. Bouton « 0,02 $
   0,13–0,28 g CO₂e* (partiel) », « * » gardé à toutes les largeurs, tableau durée, coût, électricité, carbone, eau, cloud et local à part,
   mélange dit ; rien de mesurable : « non mesuré », raison et « Installer » (route répondue par le test,
   rien n'est téléchargé) ; sept pages de 360 à 1600 px, en et de, projection. `ui_language` et `raisons_grisees`

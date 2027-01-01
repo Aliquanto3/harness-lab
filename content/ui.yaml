@@ -154,6 +154,7 @@ common:
       saved: "économisé {amount}"
       overcost: "surcoût du cache {amount}"
       time_saved: "{seconds} s de calcul évitées"
+      price_unknown: "prix inconnu"
       panel_title: "Bilan de la séance"
       detail_link: "Détail par appel"
       without_optimization: "Sans cache ni compression"

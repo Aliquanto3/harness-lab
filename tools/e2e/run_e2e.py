@@ -3983,6 +3983,12 @@ def _top_bar_problems(r: Run, chip) -> list[str]:
     return problems
 
 
+def _theme_face(page: Page) -> str:
+    """V4: the pictogram of « Affichage » (icons.svg): « contrast » (Système), « sun », « moon »."""
+    href = page.locator("#display-menu-toggle [data-theme-symbol] use").get_attribute("href")
+    return (href or "").removeprefix("/static/icons.svg#i-")
+
+
 def _display_menu_picker(r: Run, words: str = "Système") -> str:
     """Languages (2/5): '' when « Affichage ▾ » shows the theme's symbol, opens on its three
     controls, each whole in the window, the theme picker with its words, and the keyboard
@@ -3990,7 +3996,7 @@ def _display_menu_picker(r: Run, words: str = "Système") -> str:
     « Système » after, the menu closed."""
     page = r.page
     problems = []
-    if (face := page.text_content(".display-menu-symbol")) != "◐":
+    if (face := _theme_face(page)) != "contrast":
         problems.append(f"face « {face} »")
     _open_display(page)
     cut = page.evaluate(
@@ -4008,8 +4014,8 @@ def _display_menu_picker(r: Run, words: str = "Système") -> str:
     picker.focus()
     page.keyboard.press("ArrowDown")
     time.sleep(0.2)
-    moved = (picker.input_value(), _theme_attr(r), page.text_content(".display-menu-symbol"))
-    if moved != ("light", "light", "☀"):
+    moved = (picker.input_value(), _theme_attr(r), _theme_face(page))
+    if moved != ("light", "light", "sun"):
         problems.append(f"au clavier : {moved}")
     picker.select_option("system")
     _close_display(page)
@@ -4327,9 +4333,9 @@ def _themes(r: Run, errors: list[str]) -> None:
     r.wait_replayed()
     time.sleep(0.3)
     picked = page.locator("#theme-picker").input_value()
-    face = page.text_content(".display-menu-symbol")
+    face = _theme_face(page)
     r.check(
-        picked == "light" and _theme_attr(r) == "light" and face == "☀",
+        picked == "light" and _theme_attr(r) == "light" and face == "sun",
         "« Sombre », /diagnostic, « Clair », « Précédent » : atelier clair, sélecteur sur "
         "« Clair »",
         f"sélecteur {picked}, data-theme {_theme_attr(r)}, face « {face} »",
@@ -13050,7 +13056,7 @@ def _narrow_language_bar(r: Run, lang: str) -> None:
 
 
 # U5: the button's longest usual texts, « ≈ 0,0012 $ · 0,035–0,23 g CO₂e (partiel) », then what is
-# cut of its total (never: the economy's chip gives way first).
+# cut of its total (never: the words of the bar give way first).
 _SPEND_LONGEST_JS = """(partial) => { const q = (i) => document.getElementById(i);
   q('bar-spend-amount').textContent = '≈ 0,0012 $';
   q('bar-spend-carbon').textContent = '0,035–0,23 g CO₂e*';
@@ -13072,7 +13078,6 @@ def _spend_in_bar(r: Run, lang: str) -> None:
     and the page does not scroll sideways; under 1100 px « Activité » keeps a visible face."""
     page = r.page
     viewport = page.viewport_size
-    chip = _ui_catalogue(lang)["common.bar.spend.time_saved"].format(seconds="12,3")
     partial = _ui_catalogue(lang)["common.bar.spend.partial"]
     for projection in (False, True):
         if projection:
@@ -13098,13 +13103,10 @@ def _spend_in_bar(r: Run, lang: str) -> None:
             page.evaluate(_SPEND_LONGEST_JS, partial)
             time.sleep(0.3)
             shown = page.evaluate(
-                """(chip) => { const q = (i) => document.getElementById(i);
-                  const saved = q('bar-spend-saved');
-                  saved.textContent = chip; saved.hidden = false;
+                """() => { const q = (i) => document.getElementById(i);
                   const face = [...q('bar-log-toggle').children]
                     .some((e) => e.getBoundingClientRect().width > 8);
-                  return [q('bar-spend-toggle').checkVisibility(), face]; }""",
-                chip,
+                  return [q('bar-spend-toggle').checkVisibility(), face]; }"""
             )
             found = _site_nav_problems(r)
             if not shown[0]:
@@ -13135,36 +13137,43 @@ _SPEND_WIDTHS = (
     *(1399, 1400, 1401, 1439, 1440, 1499, 1500, 1536, 1539, 1540, 1600, 1680, 1681, 1699, 1700),
     *(1760, 1839, 1840, 1920, 2000, 2001),
 )
-# U15: the usual windows; the words that do not fit there beside « Dépense », in projection mode
-# only (« Glossaire », « Affichage »): everywhere else both are read whole.
+# U15: the usual windows; V4: from these widths, « Glossaire » and « Affichage » are read whole
+# whatever the amounts, in normal and in projection mode.
 _BAR_WORD_WIDTHS = (1280, 1366, 1440, 1536, 1600, 1920)
-_BAR_WORDS_OUT = {
-    ("fr", 1280): ["glossary-word", "display-menu-word"],
-    ("en", 1280): ["glossary-word", "display-menu-word"],
-    ("de", 1280): ["display-menu-word"],
-    ("fr", 1366): ["display-menu-word"],
-    ("en", 1366): ["display-menu-word"],
-    ("de", 1366): ["display-menu-word"],
-}
+_BAR_WORDS_FROM = {False: 1440, True: 1920}
 _BAR_WORDS_OUT_JS = """() => ['glossary-word', 'display-menu-word'].filter((c) =>
   !document.querySelector(`.site-nav .${c}`).checkVisibility())"""
+# V4: each word given up, given back alone: the bar must not fit, or it was given up for nothing.
+_BAR_WORDS_NEEDLESS_JS = """() => {
+  const nav = document.querySelector('nav.site-nav');
+  const fit = nav.dataset.fit;
+  const out = [];
+  if (!matchMedia('(width >= 840px)').matches) return out;
+  const words = ['partial', 'refusals', 'display', 'glossary', 'log', 'spend'];
+  for (const word of fit.split(' ').filter((s) => words.includes(s))) {
+    nav.dataset.fit = fit.split(' ').filter((s) => s !== word).join(' ');
+    const pad = parseFloat(getComputedStyle(nav).paddingRight);
+    const end = nav.getBoundingClientRect().right - 1 - pad;
+    if (nav.lastElementChild.getBoundingClientRect().right <= end)
+      out.push(`« ${word} » retiré alors qu'il tient (${fit})`);
+  }
+  nav.dataset.fit = fit;
+  return out;
+}"""
 # U15: the draw's table out of its column (/llm), in px.
 _DRAW_OUT_JS = """() => { const e = document.getElementById('distribution-body');
   return e?.checkVisibility() ? e.scrollWidth - e.clientWidth : 0; }"""
 # U15: the longest usual total, with « 12 refus » on « Activité », written by the page's own code.
 _SPEND_WORST = ["≈ 0,0012 $", "0,035–0,23 g CO₂e*", 12]
-_SPEND_TOTAL_JS = """async ([amount, carbon, refusals, partial, chip]) => {
+_SPEND_TOTAL_JS = """async ([amount, carbon, refusals, partial]) => {
   const { writeLogCount } = await import('/static/bar.js');
   const q = (i) => document.getElementById(i);
   const set = (i, text) => { q(i).textContent = text; q(i).hidden = !text; };
   set('bar-spend-amount', amount); set('bar-spend-carbon', carbon);
-  set('bar-spend-partial', partial); set('bar-spend-saved', chip);
+  set('bar-spend-partial', partial);
   writeLogCount(q('bar-log-count'), refusals);
   const out = [];
   if (!q('bar-spend-toggle').checkVisibility()) out.push('« Dépense » absente');
-  const right = q('bar-spend-toggle').getBoundingClientRect().right;
-  if (q('bar-spend-saved').getBoundingClientRect().right > right + 1)
-    out.push('pastille hors du bouton « Dépense »');
   if (![...q('bar-log-toggle').children].some((e) => e.getBoundingClientRect().width > 8))
     out.push('« Activité » vide');
   return out; }"""
@@ -13177,7 +13186,6 @@ def _spend_on_pages(r: Run, lang: str) -> None:
     page = r.page
     viewport = page.viewport_size
     texts = _ui_catalogue(lang)
-    chip = texts["common.bar.spend.time_saved"].format(seconds="12,3")
     partial = texts["common.bar.spend.partial"]
     for projection in (False, True):
         if projection:
@@ -13193,7 +13201,7 @@ def _spend_on_pages(r: Run, lang: str) -> None:
                 problems.append(f"{path} : mode projection {mode}")
             for width in _SPEND_WIDTHS:
                 page.set_viewport_size({"width": width, "height": 900})
-                found = page.evaluate(_SPEND_TOTAL_JS, [*_SPEND_WORST, partial, chip])
+                found = page.evaluate(_SPEND_TOTAL_JS, [*_SPEND_WORST, partial])
                 found += _site_nav_problems(r)
                 if cut := page.evaluate(_SPEND_CUT_JS):
                     found.append(cut)
@@ -13204,8 +13212,9 @@ def _spend_on_pages(r: Run, lang: str) -> None:
                         found.append(f"tableau du tirage hors de sa colonne ({out} px)")
                 if width in _BAR_WORD_WIDTHS:
                     words = page.evaluate(_BAR_WORDS_OUT_JS)
-                    if words != (_BAR_WORDS_OUT.get((lang, width), []) if projection else []):
+                    if words and width >= _BAR_WORDS_FROM[projection]:
                         found.append(f"mots réduits à leur symbole : {words}")
+                found += page.evaluate(_BAR_WORDS_NEEDLESS_JS)
                 problems += [f"{path} {width} px : {why}" for why in found]
                 measured += 1
         r.check(
@@ -29236,11 +29245,17 @@ def s_bar_panels(r: Run) -> None:
         r.goto_app()
         expect(spend_toggle).to_be_visible(timeout=5000)
         amount = page.locator("#bar-spend-amount").inner_text()
-        saved = page.locator("#bar-spend-saved").inner_text()
+        face = _flat(spend_toggle.inner_text())
+        name = _flat(spend_toggle.get_attribute("aria-label") or "")
+        title = _flat(spend_toggle.get_attribute("title") or "")
+        # V4: the economy left the bar for the bilan; the name and the tooltip keep it.
         r.check(
-            amount == "0,033 $" and saved == "économisé 0,029 $",
-            "Dépense (Harnais) : « Dépense 0,033 $ · économisé 0,029 $ »",
-            f"{amount!r} · {saved!r}",
+            amount == "0,033 $"
+            and "économisé" not in face
+            and name == "Dépense 0,033 $ · CO₂e non mesuré · économisé 0,029 $"
+            and title.startswith("économisé 0,029 $ Dépense API estimée de la séance"),
+            "Dépense (Harnais) : « Dépense 0,033 $ » ; l'économie est dans le nom et l'infobulle",
+            f"{face!r} · {name!r} · {title!r}",
         )
         _bar_open_close(r, "bar-spend-toggle", "bar-spend-panel", "Dépense (Harnais)")
         spend_toggle.click()
@@ -29344,7 +29359,7 @@ def s_bar_footprint(r: Run) -> None:
         expect(toggle).to_be_visible(timeout=5000)
         total = _flat(page.locator(".bar-spend-total").inner_text())
         r.check(
-            total == "0,02 $ · 0,13–0,28 g CO₂e* (partiel)"
+            total == "0,02 $ 0,13–0,28 g CO₂e* (partiel)"
             and (toggle.get_attribute("aria-label") or "").startswith(
                 "Dépense 0,02 $ · 0,13–0,28 g CO₂e (partiel) · cloud et local additionnés"
             )
@@ -29411,7 +29426,7 @@ def s_bar_footprint(r: Run) -> None:
         block = page.locator("#bar-spend-missing")
         said = _flat(block.inner_text())
         r.check(
-            total == "0 $ · CO₂e non mesuré"
+            total == "0 $ CO₂e non mesuré"
             and rows["energy"] == rows["carbon"] == rows["water"] == ["non mesuré"]
             and rows["cost"] == ["0 $ d'API"]
             and "Local : 2 appels sans mesure" in said
@@ -29465,8 +29480,8 @@ def s_bar_footprint(r: Run) -> None:
             "; ".join(problems),
         )
         for lang, wanted, local in (
-            ("en", "$0.02 · 0.13–0.28 g CO₂e* (partial)", "$0 of API"),
-            ("de", "0,02 $ · 0,13–0,28 g CO₂e* (teilweise)", "0 $ API-Kosten"),
+            ("en", "$0.02 0.13–0.28 g CO₂e* (partial)", "$0 of API"),
+            ("de", "0,02 $ 0,13–0,28 g CO₂e* (teilweise)", "0 $ API-Kosten"),
         ):
             _switch_language(r, lang)
             total = _flat(page.locator(".bar-spend-total").inner_text())
@@ -29550,6 +29565,323 @@ def _bar_overflows(r: Run, panel: str) -> list[str]:
     )
 
 
+# V4: the seven pages, and the widths of the criteria.
+_BAR_PAGES = ("/", "/llm", "/rag", "/mcp", "/security", "/evaluation", "/diagnostic")
+_TOP_BAR_WIDTHS = (360, 390, 768, 800, 840, 1024, 1280, 1366, 1440, 1920)
+# The height of the bar of `main` (2.11.0) where it takes several lines, its longest at each
+# width, in the three languages, normal and projection: never more.
+_TOP_BAR_LINES = {360: 199, 390: 174, 768: 72, 800: 72}
+# What is wrong in the bar as it is: the rules between the groups, what each button shows, a text
+# out of its button, and a word given up although it fits.
+_TOP_BAR_JS = """() => {
+  const nav = document.querySelector('nav.site-nav');
+  const out = [];
+  const wide = matchMedia('(width >= 840px)').matches;
+  const seen = [...nav.children].filter((e) => e.checkVisibility());
+  const groups = seen.map((e) => e.matches('.site-nav-sep') ? '|' : e.getAttribute('href') ?? '')
+    .join(' ').trim();
+  // `rules`: German at 840 px with the longest amounts, the one place with no room for them.
+  const wanted = wide && !nav.dataset.fit.includes('rules')
+    ? '/ / /llm /rag /mcp | /security /evaluation | /diagnostic'
+    : '/ / /llm /rag /mcp /security /evaluation /diagnostic';
+  if (groups !== wanted) out.push(`groupes ${groups}`);
+  if (nav.querySelector(':scope > a .ico')) out.push('un onglet a un pictogramme');
+  for (const b of nav.querySelectorAll('.bar-button, .display-menu-toggle')) {
+    const box = b.getBoundingClientRect();
+    const icons = [...b.querySelectorAll('.ico')].filter((e) => e.checkVisibility()
+      && e.getBoundingClientRect().width > 10 && e.getAttribute('aria-hidden') === 'true');
+    if (icons.length !== (b.id === 'bar-spend-toggle' ? 2 : 1))
+      out.push(`${b.id} : ${icons.length} pictogrammes`);
+    if (/[◐☀☾▾?]/u.test(b.textContent)) out.push(`${b.id} : caractère pour pictogramme`);
+    const walk = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) {
+      const text = walk.currentNode;
+      if (!text.textContent.trim() || !text.parentElement.checkVisibility()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      for (const c of range.getClientRects())
+        if (c.left < box.left || c.right > box.right || c.top < box.top - 1
+          || c.bottom > box.bottom + 1) out.push(`${b.id} : « ${text.textContent} » dépasse`);
+    }
+  }
+  return out;
+}"""
+# The open menu: its box in the window, every text in the box, the reason under the blocked
+# list, alone on its line, and linked to it.
+_DISPLAY_REASON_JS = """() => {
+  const panel = document.getElementById('display-menu-panel');
+  const box = panel.getBoundingClientRect();
+  const out = [];
+  if (box.left < 0 || box.right > innerWidth || box.bottom > innerHeight)
+    out.push(`boîte hors de la fenêtre (${Math.round(box.left)}-${Math.round(box.right)})`);
+  const walk = document.createTreeWalker(panel, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) {
+    const node = walk.currentNode;
+    if (!node.textContent.trim() || !node.parentElement.checkVisibility()
+      || node.parentElement.closest('select')) continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    for (const c of range.getClientRects())
+      if (c.left < box.left || c.right > box.right || c.bottom > box.bottom)
+        out.push(`« ${node.textContent.slice(0, 20)}… » dépasse`);
+  }
+  const picker = document.getElementById('language-picker');
+  const why = panel.querySelector('.d1-reason');
+  if (!why) return [...out, 'aucune raison'];
+  const [p, w] = [picker, why].map((e) => e.getBoundingClientRect());
+  if (w.top < p.bottom) out.push('raison à côté du réglage');
+  const next = why.nextElementSibling?.getBoundingClientRect();
+  if (next && next.top < w.bottom) out.push('la raison partage sa ligne');
+  if (!(picker.getAttribute('aria-describedby') ?? '').split(' ').includes(why.id))
+    out.push('raison non reliée');
+  if (picker.getAttribute('aria-disabled') !== 'true') out.push('réglage non bloqué');
+  return out;
+}"""
+
+
+def _refuse_once(r: Run) -> None:
+    """A real refusal: H5 asks before the network tool, « Refuser » is clicked."""
+    r.send("Quels sont les jours fériés en France cette année ?", expect_approval=True)
+    seq = r.ev.mark()
+    card = r.page.locator("#chat .approval-card").last
+    card.get_by_role("button", name="Refuser", exact=True).click()
+    r.ev.wait("turn_ended", seq)
+    r.wait_idle()
+
+
+def _top_bar_widths(r: Run, where: str) -> list[str]:
+    """The shared bar of the open page at each width, with the texts the session gave it."""
+    problems = []
+    for width in _TOP_BAR_WIDTHS:
+        r.page.set_viewport_size({"width": width, "height": 900})
+        r.page.wait_for_timeout(60)
+        found = r.page.evaluate(_TOP_BAR_JS) + r.page.evaluate(_BAR_WORDS_NEEDLESS_JS)
+        found += r.page.evaluate(_SEVEN_TABS_JS)
+        found += _site_nav_problems(r)
+        if cut := r.page.evaluate(_SPEND_CUT_JS):
+            found.append(cut)
+        if where == "/diagnostic" and width <= 390:
+            # Not the bar: « Chercher d'autres modèles sur ce PC » (#search-more) is wider than a
+            # phone in projection mode, on 2.11.0 too (spec V4, « Report »).
+            found = [why for why in found if not why.startswith("page +")]
+        height = r.page.locator("nav.site-nav").bounding_box()["height"]
+        if height > _TOP_BAR_LINES.get(width, 50):
+            found.append(f"barre haute de {height:.0f} px")
+        problems += [f"{where} {width} px : {why}" for why in found]
+    return problems
+
+
+def _display_reason(r: Run, lang: str, mode: str) -> None:
+    """R04: « Affichage » opened by a click, the conversation not empty."""
+    page = r.page
+    problems = []
+    for width, height in ((390, 844), (1280, 720), (1920, 1080)):
+        page.set_viewport_size({"width": width, "height": height})
+        page.wait_for_timeout(100)
+        _open_display(page)
+        expect(page.locator("#language-picker")).to_have_attribute("aria-disabled", "true")
+        problems += [f"{width} px : {why}" for why in page.evaluate(_DISPLAY_REASON_JS)]
+        said = page_text_of(page.locator("#language-picker").get_attribute("aria-describedby"), r)
+        if _flat(said) != _ui_catalogue(lang)["common.language.locked"]:
+            problems.append(f"{width} px : « {said} »")
+        r.shot(f"v4-affichage-{width}-{mode}-{lang}")
+        page.keyboard.press("Escape")
+        if _active_id(page) != "display-menu-toggle":
+            problems.append(f"{width} px : Échap ne rend pas le focus")
+    r.check(
+        not problems,
+        f"V4 : {lang}, {mode}, conversation non vide : la raison du blocage tient dans la boîte "
+        "de « Affichage », sur sa propre ligne, reliée au réglage ; Échap rend le focus",
+        "; ".join(problems),
+    )
+
+
+def _top_bar_keyboard(r: Run) -> None:
+    """Tab through the bar: the order, a visible ring, and the accessible names."""
+    page = r.page
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.locator(".site-nav-brand").focus()
+    seen = []
+    for _ in range(12):
+        seen.append(
+            page.evaluate(
+                """() => { const e = document.activeElement, s = getComputedStyle(e);
+                   return [e.id || e.getAttribute('href'), s.outlineStyle,
+                           parseFloat(s.outlineWidth) >= 2]; }"""
+            )
+        )
+        page.keyboard.press("Tab")
+    order = ["/", "/", "/llm", "/rag", "/mcp", "/security", "/evaluation", "/diagnostic"]
+    order += ["bar-spend-toggle", "bar-log-toggle", "glossary-toggle", "display-menu-toggle"]
+    r.check(
+        [s[0] for s in seen] == order and all(s[1:] == ["solid", True] for s in seen),
+        "V4 : clavier : marque, onglets, Dépense, Activité, Glossaire, Affichage, focus visible",
+        str(seen),
+    )
+    refusals = r.state()["security_journal_preview"]["denied_count"]
+    for width in (1440, 840):  # in words, then as pictograms
+        page.set_viewport_size({"width": width, "height": 900})
+        names = [page.locator(f"#{i}").get_attribute("aria-label") for i in order[-3:]]
+        r.check(
+            names
+            == [
+                _ui_catalogue("fr")["common.bar.log.aria_label.other"].replace(
+                    "{count}", str(refusals)
+                ),
+                "Glossaire",
+                "Affichage",
+            ],
+            f"V4 : {width} px : noms des boutons pour un lecteur d'écran inchangés",
+            str(names),
+        )
+
+
+def _top_bar_look(r: Run) -> None:
+    """The amounts apart from their title, in the measures' colours, light and dark; the
+    « Activité » panel in the text face, bold for its title only."""
+    page = r.page
+    page.set_viewport_size({"width": 1440, "height": 900})
+    for theme in ("light", "dark"):
+        page.evaluate("(t) => document.documentElement.setAttribute('data-theme', t)", theme)
+        look = page.evaluate(
+            """() => { const s = (q) => getComputedStyle(document.querySelector(q));
+               const of = (q) => [s(q).color, s(q).fontWeight, s(q).fontFamily.split(',')[0]];
+               return { word: of('.bar-spend-label'), cost: of('#bar-spend-amount'),
+                        carbon: of('#bar-spend-carbon'),
+                        icons: [...document.querySelectorAll('.bar-spend-figure .ico')]
+                          .map((e) => getComputedStyle(e).color) }; }"""
+        )
+        ink, soft = r.token_color("--color-ink"), r.token_color("--color-ink-soft")
+        face = '"Atkinson Hyperlegible"'
+        r.check(
+            look
+            == {
+                "word": [soft, "400", face],
+                "cost": [ink, "700", face],
+                "carbon": [ink, "700", face],
+                "icons": [
+                    r.token_color("--color-measure-cost"),
+                    r.token_color("--color-measure-carbon"),
+                ],
+            },
+            f"V4 : {theme} : « Dépense » en texte doux, montants en encre foncée, icônes de coût "
+            "et de carbone à leur couleur",
+            str(look),
+        )
+        contrast = _contrast_sweep(r, ["nav.site-nav"])
+        r.check(not contrast, f"V4 : {theme} : contraste de la barre", "; ".join(contrast[:5]))
+        r.shot_element(f"v4-barre-{theme}", ".site-nav")
+    page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
+    page.locator("#bar-log-toggle").click()
+    expect(page.locator("#bar-log-panel .bar-log-row").first).to_be_visible(timeout=5000)
+    for head in page.locator("#bar-log-panel .bar-log-row-head").all()[:3]:
+        head.click()
+    bad = page.evaluate(_SPEND_LOOK_JS, "bar-log-panel")
+    r.check(
+        not bad,
+        "V4 : panneau « Activité » en police de texte, gras réservé au titre",
+        "; ".join(bad[:8]),
+    )
+    r.shot("v4-activite")
+    page.keyboard.press("Escape")
+
+
+def s_top_bar(r: Run) -> None:
+    """V4: the shared bar with what a real session writes in it: a priced cloud turn with its
+    footprint, another with none (« * », « (partiel) »), two refusals clicked. Then, in the three
+    languages chosen in the menu, normal and projection mode, from 360 to 1920 px: the seven pages
+    at rest and the Harnais during a turn, nothing over another, nothing cut, one line from
+    840 px, no word given up where it fits; « Affichage » opened on a conversation not empty; the
+    keyboard, the names, the look."""
+    page = r.page
+    r.goto_app()
+    try:
+        r.launch("bare_llm")
+        _pick_model(r, GEMINI_LABEL)
+        r.send("Bonjour")
+        _pick_model(r, PRICED_LABEL)
+        r.send("Bonjour")
+        r.launch("network_tools")
+        r.set_brick("Hooks", True)
+        r.set_option("Hooks", "Validation humaine", True)
+        _refuse_once(r)
+        _refuse_once(r)
+        refusals = r.state()["security_journal_preview"]["denied_count"]
+        r.check(refusals >= 2, "V4 : deux refus cliqués", str(refusals))
+        for lang in ("fr", "en", "de"):
+            if lang != "fr":
+                _clear_conversation(r)
+                _pick_language(r, lang)
+                r.goto_app()
+            r.wait_idle()
+            for projection in (False, True):
+                mode = "projection" if projection else "normal"
+                if projection:
+                    page.set_viewport_size({"width": 1600, "height": 1000})
+                    _toggle_projection(page)
+                problems = []
+                for path in _BAR_PAGES[1:]:
+                    page.goto(f"{r.stack.app_url}{path}")
+                    expect(page.locator("#bar-spend-toggle")).to_be_visible(timeout=10_000)
+                    page.evaluate("() => document.fonts.ready.then(() => true)")
+                    problems += _top_bar_widths(r, path)
+                page.set_viewport_size({"width": 1920, "height": 1080})
+                r.goto_app()
+                expect(page.locator("#bar-spend-toggle")).to_be_visible(timeout=10_000)
+                spend = _flat(page.locator("#bar-spend-toggle").inner_text())
+                log = _flat(page.locator("#bar-log-toggle").inner_text())
+                count = _ui_catalogue(lang)["common.bar.log.count.other"]
+                partial = _ui_catalogue(lang)["common.bar.spend.partial"].strip()
+                r.check(
+                    "≈" in spend
+                    and "CO₂e*" in spend
+                    and (projection or partial in spend)
+                    and log.endswith(count.replace("{count}", str(refusals))),
+                    f"V4 : {lang}, {mode}, 1920 px : vrais montants et vrais refus dans la barre",
+                    f"{spend!r} · {log!r}",
+                )
+                problems += _top_bar_widths(r, "/")
+                page.set_viewport_size({"width": 1600, "height": 1000})
+                seq = r.ev.mark()
+                page.fill("#composer-input", "Explique le harnais [lent] [long]")
+                page.press("#composer-input", "Enter")
+                r.ev.wait("model_first_token", seq, timeout=20)
+                problems += _top_bar_widths(r, "/ pendant un tour,")
+                running = not r.ev.since(seq, "turn_ended")
+                page.set_viewport_size({"width": 1600, "height": 1000})
+                if running:
+                    page.click("#composer-stop")
+                r.ev.wait("turn_ended", seq)
+                r.wait_idle()
+                r.check(
+                    running and not problems,
+                    f"V4 : {lang}, {mode}, 360 à 1920 px, sept pages et pendant un tour : onglets "
+                    "groupés, montants entiers, pictogrammes, rien de coupé ni de recouvert, une "
+                    "ligne dès 840 px, aucun mot réduit à son pictogramme là où il tient",
+                    f"tour en cours : {running} ; {len(problems)} : " + "; ".join(problems[:10]),
+                )
+                _display_reason(r, lang, mode)
+                for width in (390, 1280, 1440, 1920):
+                    page.set_viewport_size({"width": width, "height": 900})
+                    page.wait_for_timeout(60)
+                    r.shot_element(f"v4-barre-{width}-{mode}-{lang}", ".site-nav")
+                if lang == "fr" and not projection:
+                    _top_bar_keyboard(r)
+                    _top_bar_look(r)
+            page.set_viewport_size({"width": 1600, "height": 1000})
+            _toggle_projection(page)
+    finally:
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        r.goto_app()
+        if _projection_on(page):
+            _toggle_projection(page)
+        r.wait_idle()
+        _switch_language(r, "fr")
+        if (r.state().get("active_model") or {}).get("ref") != MODEL_ENTRY_ID:
+            _pick_model(r, A_LABEL)
+        r.launch("bare_llm")
+
+
 def s_bar_journal(r: Run) -> None:
     """Story 1 (CAP-1, CAP-2): the Bilan always shows an amount (0 + the free tier for a
     model with no price) and holds in its popup at 360 px; the Journal lists the model calls,
@@ -29581,16 +29913,16 @@ def s_bar_journal(r: Run) -> None:
         r.goto_app()
         expect(page.locator("#bar-spend-toggle")).to_be_visible(timeout=5000)
         amount = page.locator("#bar-spend-amount").inner_text()
-        saved = page.locator("#bar-spend-saved").inner_text()
+        saved = page.locator("#bar-spend-toggle").get_attribute("aria-label") or ""
         r.check(
-            amount == "0 $" and "Offre gratuite" in saved,
+            amount == "0 $" and "offre gratuite" in saved.lower(),
             "Bilan : un modèle sans prix affiche « 0 $ » et la mention d'offre gratuite",
             f"{amount!r} · {saved!r}",
         )
         # 17.1 (b): at 1272 px, the page Modèles holds the button and its badge (was 7 px over).
         page.set_viewport_size({"width": 1272, "height": 900})
         _goto_diagnostic(r)
-        expect(page.locator("#bar-spend-saved")).to_be_visible(timeout=5000)
+        expect(page.locator("#bar-spend-toggle")).to_be_visible(timeout=5000)
         box = page.locator("#bar-spend-toggle").evaluate(_BAR_IN_WINDOW)
         r.check(
             box["page"] <= box["win"],
@@ -29932,8 +30264,8 @@ SPEND_STATES: dict[str, dict[str, Any]] = {
 
 # V3: what is wrong in the open panel: a bold or Sora text that is no title, heading nor the
 # savings' result; a text out of the panel; a figure of the table written again in a sentence.
-_SPEND_LOOK_JS = """() => {
-  const panel = document.getElementById('bar-spend-panel');
+_SPEND_LOOK_JS = """(id) => {
+  const panel = document.getElementById(id ?? 'bar-spend-panel');
   const box = panel.getBoundingClientRect();
   const out = [];
   if (box.left < 0 || box.right > innerWidth || box.bottom > innerHeight)
@@ -29968,6 +30300,26 @@ _SPEND_LOOK_JS = """() => {
     if (cells.has(f)) out.push(`écrit deux fois : ${f}`);
   return out;
 }"""
+
+
+# V4: for each state, the button's figures, then the economy its name ends with and its tooltip
+# starts with (the bar itself no longer writes it, the panel's own words are checked below).
+SPEND_FACES: dict[str, tuple[str, str]] = {
+    "local seul": ("0 $ 0,025 g CO₂e", "12,3 s de calcul évitées"),
+    "cloud seul avec cache": ("0,02 $ 0,1–0,25 g CO₂e", "économisé 0,029 $"),
+    "cloud et local": ("0,02 $ 0,13–0,28 g CO₂e*", "économisé 0,0305 $"),
+    "surcoût du cache": ("0,02 $ 0,1–0,25 g CO₂e", "surcoût du cache 0,003 $"),
+    "prix inconnu, total partiel": (
+        "0,02 $* 0,1–0,25 g CO₂e",
+        "économisé 0,029 $ · non compté (1 appel, prix inconnu)",
+    ),
+    "prix inconnu seul": (
+        "prix inconnu 0,1–0,25 g CO₂e",
+        "non compté (2 appels, prix inconnu)",
+    ),
+    "offre gratuite": ("0 $ 0,1–0,25 g CO₂e", "Offre gratuite"),
+    "total partiel, Installer": ("0,02 $ 0,13–0,28 g CO₂e* (partiel)", "économisé 0,029 $"),
+}
 
 
 def s_spend_bilan(r: Run) -> None:
@@ -30019,6 +30371,14 @@ def s_spend_bilan(r: Run) -> None:
             bars = page.locator("#bar-savings-bars .bar-savings-value").all_inner_texts()
             problems = [f"« {w} » absent" for w in state["says"] if w not in said]
             problems += [f"« {w} » présent" for w in state["never"] if w in said]
+            face = text("#bar-spend-toggle .bar-spend-total")
+            name = page.locator("#bar-spend-toggle").get_attribute("aria-label") or ""
+            title = page.locator("#bar-spend-toggle").get_attribute("title") or ""
+            figures, economy = SPEND_FACES[what]
+            if face != figures:
+                problems.append(f"bouton « {face} »")
+            if economy and not (_flat(name).endswith(economy) and _flat(title).startswith(economy)):
+                problems.append(f"nom « {name} », infobulle « {title} »")
             if text("#bar-spend-summary") != state["savings"]:
                 problems.append(text("#bar-spend-summary"))
             if bars != state.get("bars", []):
@@ -37444,7 +37804,6 @@ def _turn_bar_at_every_width(r: Run) -> None:
     viewport = page.viewport_size
     for lang in ("fr", "en", "de"):
         _switch_language(r, lang)
-        chip = _ui_catalogue(lang)["common.bar.spend.time_saved"].format(seconds="12,3")
         partial = _ui_catalogue(lang)["common.bar.spend.partial"]
         for projection in (False, True):
             r.launch("bare_llm")
@@ -37479,7 +37838,7 @@ def _turn_bar_at_every_width(r: Run) -> None:
                 page.wait_for_timeout(300)
                 found = page.evaluate(_TURN_BAR_JS)
                 # U15: « Dépense » shown
-                found += page.evaluate(_SPEND_TOTAL_JS, [*_SPEND_WORST, partial, chip])
+                found += page.evaluate(_SPEND_TOTAL_JS, [*_SPEND_WORST, partial])
                 found += _site_nav_problems(r)
                 if cut := page.evaluate(_SPEND_CUT_JS):
                     found.append(cut)
@@ -42227,6 +42586,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("llm_transfo_film", s_llm_transfo_film),  # S10: the film of the TRANSFORMATION
     ("relaunch", s_relaunch),
     ("bar_panels", s_bar_panels),  # story 9 (V1.1 vague 2): the barre commune's two flyouts
+    ("top_bar", s_top_bar),  # V4: real amounts and refusals, seven pages, three languages
     ("bar_footprint", s_bar_footprint),  # U5: cost and footprint table, mix, nothing measurable
     ("spend_bilan", s_spend_bilan),  # V3: the whole bilan, state by state
     ("bar_journal", s_bar_journal),  # story 1 (27/10, CAP-1, CAP-2): Bilan and Journal
