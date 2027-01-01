@@ -18,7 +18,7 @@ import { icon as picto, iconEl as pictoEl, prependIcon as prependPicto } from ".
 import { createStage } from "./stage.js";
 import { trifectaView } from "./trifecta.js"; // E1
 import { feedBar } from "./bar.js";
-import { carbonText, energyText, footprintLines, measured, measureIcon } from "./footprint-table.js"; // U5
+import { carbonText, energyText, footprintRows, footprintTable, measured, measureIcon } from "./footprint-table.js"; // U5
 import { announceFloating, closeWhenOtherOpens, focusablesIn } from "./floating.js"; // D3 (K-08, K-09)
 import { bindSummary, detailItemId, onDetailChange, openDetail, refreshDetail } from "./detail-drawer.js"; // S16, S17
 import { askPrediction, forgetAnswers, forgetPredictions, loadQuiz, openQuiz, predictionFor, questionsOf, recapNode } from "./quiz.js"; // H3 (I-04, I-05)
@@ -2813,9 +2813,9 @@ function costText(cost, label = t("main.cost.call_label")) {
 }
 
 // GreenOps: « 0,11 Wh · 0,046 g CO₂e » on one line, for the technical journal only (elsewhere:
-// `footprintLines`), a range when EcoLogits gives one; from the footprint fields.
-function footprintText(p, label = t("main.footprint.call_label")) {
-  return `${label}${energyText(p.energy_wh_min, p.energy_wh_max)} · ${carbonText(p.gco2e_min, p.gco2e_max)}`;
+// the call table), a range when EcoLogits gives one; from the footprint fields.
+function footprintText(p) {
+  return `${energyText(p.energy_wh_min, p.energy_wh_max)} · ${carbonText(p.gco2e_min, p.gco2e_max)}`;
 }
 
 // U5: a turn's electricity and carbon in its head, apart, « (partiel) » when some of its calls
@@ -2830,14 +2830,12 @@ function turnFootprint(p, kind) {
   return t(`main.footprint.turn_${kind}`, { value });
 }
 
-// GreenOps: a call's footprint line, the method and its limits (or why there is none, the
-// command to install CodeCarbon included) in its tooltip; `null` for a call that says
-// nothing of it.
+// GreenOps: why a call has no footprint (the command to install CodeCarbon included), the
+// method and its limits in its tooltip; `null` for a measured call or one that says nothing
+// of it.
 function footprintNode(ended) {
-  if (ended?.energy_wh_min == null && !ended?.impact_note_text) return null;
-  const known = measured(ended);
-  const node = el("div", `token-counter footprint${known ? " number" : " is-unavailable"}`, t(known ? "main.footprint.call_label" : "main.footprint.unavailable"));
-  if (known) node.append(...footprintLines(ended)); // U5: the carbon on its own line
+  if (measured(ended ?? {}) || (ended?.energy_wh_min == null && !ended?.impact_note_text)) return null;
+  const node = el("div", "token-counter footprint is-unavailable", t("main.footprint.unavailable"));
   if (ended.impact_note_text) node.title = ended.impact_note_text;
   if (ended.impact_install !== "greenops") return node;
   const wrap = el("div", "footprint-install");
@@ -2845,6 +2843,33 @@ function footprintNode(ended) {
   slot.dataset.installSlot = "";
   wrap.append(node, slot);
   return wrap;
+}
+
+// V5: a call's figures, or a whole delegation's, in the common table: the tokens read and
+// written, then U5's rows (the water only when given). `measure`: the session's payload;
+// `read` and `written`: texts, `null` when not measured. The cost's input and output parts are
+// written under it (a tooltip alone is out of reach of the keyboard, of touch and of a room);
+// the footprint's method stays in its rows' tooltips.
+function figuresTable(measure, { read, written }) {
+  const rows = [
+    { kind: "read", icon: "scroll", label: t("main.orch.call.read_label"), values: [read] },
+    { kind: "written", icon: "pencil", label: t("main.orch.call.written_label"), values: [written] },
+    ...footprintRows([measure]).filter((row) => row.kind !== "water" || row.values[0]),
+  ];
+  const table = footprintTable({ columns: [{}], rows });
+  for (const row of table.rows) {
+    if (row.dataset.kind === "cost" && measure.cost_in_usd != null) {
+      const guess = approx(measure.cost_source === "estimate");
+      row.cells[1].append(
+        el("span", "call-cost-part", t("main.cost.input_part", { amount: `${guess}${usd(measure.cost_in_usd)}` })),
+        el("span", "call-cost-part", t("main.cost.output_part", { amount: `${guess}${usd(measure.cost_out_usd)}` }))
+      );
+    }
+    if (["energy", "carbon", "water"].includes(row.dataset.kind) && measure.impact_note_text) row.title = measure.impact_note_text;
+  }
+  const node = el("div", "call-figures");
+  node.append(table);
+  return node;
 }
 
 // FinOps (CAP-7, disclosure-row): the cloud cache's own line, « Cache de prompt : 10 240
@@ -2863,7 +2888,7 @@ function cacheNode(ended) {
       : net < 0
         ? t("main.orch.cache.cost", { read, cost: `${guess}${usd(-net)}` })
         : t("main.orch.cache.line", { read, saved: `${guess}${usd(net)}` });
-  const node = el("details", "token-counter number saving disclosure-row");
+  const node = el("details", "token-counter saving disclosure-row");
   const kv = el("dl", "kv");
   kv.append(
     el("dt", "", t("main.orch.cache.full")),
@@ -2885,36 +2910,21 @@ function cacheNode(ended) {
   return node;
 }
 
-// FinOps (CAP-7, disclosure-row): the sub-agent's own line, « Sous-agent : 3 210 tokens ·
-// 0,0134 $ · 0,3 Wh », tokens, cost and footprint of its own calls alone (finops.md); each
-// part only when known (a local sub-agent has no cost, a call billed then failed no tokens),
-// the line absent with none. Already inside the turn's total: never added to it.
-function subCostNode(done) {
-  const tokens = (done.input_tokens ?? 0) + (done.output_tokens ?? 0);
-  const guess = approx(done.cost_source === "estimate");
-  const parts = [];
-  if (tokens) parts.push(t("main.orch.sub.cost_tokens", { tokens: fmt(tokens) }));
-  if (done.cost_in_usd != null) parts.push(`${guess}${usd(done.cost_in_usd + done.cost_out_usd)}`);
-  if (measured(done)) parts.push(energyText(done.energy_wh_min, done.energy_wh_max), carbonText(done.gco2e_min, done.gco2e_max));
-  if (!parts.length) return null;
-  const node = el("details", "token-counter number disclosure-row");
-  const kv = el("dl", "kv");
-  const side = (n, cost) => [tokens ? fmt(n ?? 0) : null, cost != null ? `${guess}${usd(cost)}` : null].filter(Boolean).join(" · ");
-  if (tokens || done.cost_in_usd != null) {
-    kv.append(
-      el("dt", "", t("main.orch.sub.cost_input")),
-      el("dd", "", side(done.input_tokens, done.cost_in_usd)),
-      el("dt", "", t("main.orch.sub.cost_output")),
-      el("dd", "", side(done.output_tokens, done.cost_out_usd))
-    );
-  }
-  if (measured(done)) {
-    const figures = el("dd", "", "");
-    figures.append(...footprintLines(done));
-    kv.append(el("dt", "", t("main.orch.sub.cost_footprint")), figures);
-  }
-  node.append(el("summary", "", t("main.orch.sub.cost_line", { detail: parts.join(" · ") })), kv);
-  return node;
+// V5: a delegation's own figures (its calls alone, already inside the turn's total: never
+// added to it) in the common table. The hosting, the « ≈ » on the tokens and an unpriced model
+// are read from its calls; a figure not measured says « non mesuré ».
+function subFigures(turn, step) {
+  const done = step.sub.ended;
+  const calls = step.sub.steps.filter((s) => s.type === "call" && s.ended).map((s) => s.ended);
+  const guess = approx(calls.some((c) => c.usage_source === "estimate"));
+  const tokens = (n) => (n == null ? null : t("main.orch.call.tokens", { tokens: `${guess}${fmt(n)}` }));
+  const measure = {
+    ...done,
+    hosting: calls.find((c) => c.hosting)?.hosting ?? turn.model?.hosting,
+    unpriced: calls.some((c) => c.unpriced),
+    price_unknown: calls.some((c) => c.price_unknown),
+  };
+  return figuresTable(measure, { read: tokens(done.input_tokens), written: tokens(done.output_tokens) });
 }
 
 // FinOps (CAP-7, disclosure-row): the local KV-cache's own line, « Cache KV :
@@ -2928,7 +2938,7 @@ function kvCacheNode(ended) {
   const reused = ended.kv_cache_tokens;
   const pps = ended.kv_prompt_per_second;
   const recalculated = Math.max(0, ended.prompt_tokens - reused);
-  const node = el("details", "token-counter number saving disclosure-row");
+  const node = el("details", "token-counter saving disclosure-row");
   node.open = true; // flux 3: arrives déplié (sa seule ligne nouvelle, la saving la plus utile)
   const kv = el("dl", "kv");
   const rate = pps ? fmt(Math.round(pps)) : null;
@@ -4240,27 +4250,35 @@ function renderGuide() {
   applyGuideTarget(shown ? state : null, fresh);
 }
 
-// U3: one button, two roles. A step with an action: « Faire cette étape ». Every step done:
-// « Scénario suivant : {titre} », the arrow's own `stepScenario(1)`, greyed as the arrow during
-// a turn, with its warning written beside it; after the journey's last scenario, no button.
-// Never `disabled`: a disabled button loses the keyboard focus.
+// U3 + V1: one button, its role given by the step's place and kind, never by the scenario.
+// A step with an action: « Faire cette étape ». A step only read (`manual`, no action): « C'est
+// lu, étape suivante » ticks it; the last one, and every step done: « Scénario suivant :
+// {titre} », the arrow's own `stepScenario(1)`, greyed as the arrow during a turn, with its
+// warning written beside it; after the journey's last scenario, no button once all is done.
+// A step the session observes without an action has no button: it is the learner's decision,
+// declared `learner_decides` in scenarios.yaml (a test checks it). Never `disabled`: a disabled button loses the keyboard focus.
 function renderGuideButton(state) {
   const button = document.getElementById("guide-do");
   const warning = document.getElementById("guide-next-warning");
   const label = button.querySelector(".guide-next-label");
   const finished = Boolean(state) && state.g.current === null;
-  const target = finished ? findScenario(scenarioTarget(1)) : null;
   const step = state && !finished ? state.scenario.guide_steps[state.g.current] : null;
-  const name = target ? t("main.h1_guide.next", { title: target.title_text }) : t("main.h1_guide.do");
-  button.hidden = !target && !step?.action;
+  const toRead = Boolean(step) && !step.action && step.done_when === "manual";
+  const last = Boolean(step) && state.g.current === state.g.steps.length - 1;
+  const target = finished || (toRead && last) ? findScenario(scenarioTarget(1)) : null;
+  const read = toRead && !target;
+  const name = target ? t("main.h1_guide.next", { title: target.title_text }) : t(read ? "main.h1_guide.read" : "main.h1_guide.do");
+  button.hidden = !target && !read && !step?.action;
   button.classList.toggle("is-next", Boolean(target));
+  button.classList.toggle("is-read", read);
   button.setAttribute("aria-label", name);
   button.setAttribute("aria-busy", String(guideBusy));
-  label.textContent = target ? name : "";
+  label.textContent = target || read ? name : "";
   warning.hidden = !target;
   // The button says where to go: the « Parcours terminé » sentence stays for a screen reader
   // only, or the line would take the conversation under its 138 px (rule C1).
-  document.getElementById("guide-step").classList.toggle("sr-only", Boolean(target));
+  // On a last step still to read, its instruction stays on screen beside the button (V1).
+  document.getElementById("guide-step").classList.toggle("sr-only", finished && Boolean(target));
   if (target) button.setAttribute("aria-describedby", warning.id);
   else button.removeAttribute("aria-describedby");
   setUnavailable(button, target ? guideNavBlock : null, { after: warning });
@@ -4292,6 +4310,9 @@ async function guideButton(event) {
   button.setAttribute("aria-busy", "true");
   guideRefocus = document.activeElement === button ? store.scenarios?.active ?? null : null;
   try {
+    // V1: the button offered on a last step still to read ticks it first.
+    const current = guideState()?.g.current ?? null;
+    if (current !== null) await guidePost("/api/intentions/guide_mark", { step: current, done: true });
     await stepScenario(1);
     if (store.composerError) guideRefocus = null; // refused: nothing was left
   } finally {
@@ -4319,6 +4340,7 @@ async function guideDoStep(state) {
   const index = state.g.current;
   const { scenario } = state;
   const [name, arg] = (scenario.guide_steps[index].action || "").split(":");
+  if (!name) return guidePost("/api/intentions/guide_mark", { step: index, done: true }); // V1: « C'est lu »
   store.composerError = null;
   let refusal = null;
   try {
@@ -4368,7 +4390,7 @@ async function guideDoStep(state) {
 function initGuide() {
   document.getElementById("guide-hide").append(picto("eye-off"));
   const button = document.getElementById("guide-do");
-  button.append(picto("send"), el("span", "guide-next-label"));
+  button.append(picto("send"), el("span", "guide-next-label"), picto("arrow-right"));
   // A key held down repeats the click: the role may have changed in between.
   button.addEventListener("keydown", (event) => event.repeat && event.preventDefault());
   document.getElementById("guide-ask").append(picto("search"));
@@ -6146,26 +6168,28 @@ function catalogBody(context, tokens) {
 function callBody(turn, step) {
   const context = step.context;
   const ended = step.ended;
-  const counter = el("div", "token-counter number");
+  let counter;
   if (ended) {
-    // FR-30, FR-43: the rate (tokens/s) from the session; « ≈ » on what was estimated.
+    // V5: one table for the call. FR-30, FR-43: the rate (tokens/s) from the session; « ≈ » on
+    // what was estimated.
     const guess = approx(ended.usage_source === "estimate");
-    const rate = ended.output_tps != null ? ` · ${t("main.orch.call.rate", { tps: ended.output_tps })}` : "";
-    counter.textContent = t("main.orch.call.ended", {
-      input: `${guess}${fmt(ended.prompt_tokens)}`,
-      output: `${guess}${fmt(ended.output_tokens)}`,
-      time: seconds(ended.duration_ms),
-      rate,
+    const tokens = `${guess}${fmt(ended.output_tokens)}`;
+    // A call in error before any output says no hosting: its turn's model does.
+    counter = figuresTable({ ...ended, hosting: ended.hosting ?? turn.model?.hosting }, {
+      read: t("main.orch.call.tokens", { tokens: `${guess}${fmt(ended.prompt_tokens)}` }),
+      written:
+        ended.output_tps != null
+          ? t("main.orch.call.written_rate", { tokens, rate: fmt(ended.output_tps) })
+          : t("main.orch.call.tokens", { tokens }),
     });
   } else if (step.startedAt) {
     const input = `${context ? approxTotal(context) : ""}${fmt(context?.used ?? 0)}`;
+    counter = el("div", "token-counter");
     counter.append(`${t("main.orch.call.running", { input })} `, tick(step.startedAt), ` ${t("main.orch.call.running_suffix")}`);
   } else {
-    counter.textContent = t("main.orch.call.input", { input: `${context ? approxTotal(context) : ""}${fmt(context?.used ?? 0)}` });
+    counter = el("div", "token-counter", t("main.orch.call.input", { input: `${context ? approxTotal(context) : ""}${fmt(context?.used ?? 0)}` }));
   }
   const nodes = [el("p", "label", t("main.orch.call.label", { id: step.id ?? turn.id })), counter];
-  // FinOps: a cloud call with declared prices; never for a local model.
-  if (ended?.cost_in_usd != null) nodes.push(el("div", "token-counter number", costText(ended)));
   // FinOps (CAP-7): the cloud cache's own line, absent when this call had no cache.
   const cache = cacheNode(ended);
   if (cache) nodes.push(cache);
@@ -6197,12 +6221,12 @@ function toolBody(step) {
   nodes.push(el("pre", "step-code", formatCall(asked)));
   for (const request of step.outbound || []) nodes.push(outboundPayload(request));
   if (!ended) {
-    const running = el("div", "token-counter number", `${t("common.in_progress")} `);
+    const running = el("div", "token-counter", `${t("common.in_progress")} `);
     running.appendChild(tick(step.startedAt));
     nodes.push(running);
     return nodes;
   }
-  nodes.push(el("div", "token-counter number", t("main.orch.time", { time: seconds(ended.duration_ms) })));
+  nodes.push(el("div", "token-counter", t("main.orch.time", { time: seconds(ended.duration_ms) })));
   if (ended.status === "ok") {
     const cut = ended.truncated;
     if (cut) {
@@ -6236,7 +6260,7 @@ function resourceBody(step) {
   ];
   for (const request of step.outbound || []) nodes.push(outboundPayload(request));
   if (!ended) return nodes;
-  nodes.push(el("div", "token-counter number", t("main.orch.time", { time: seconds(ended.duration_ms) })));
+  nodes.push(el("div", "token-counter", t("main.orch.time", { time: seconds(ended.duration_ms) })));
   if (ended.status !== "ok") nodes.push(el("p", "", ended.error_text ?? ""));
   if (ended.reused) nodes.push(el("p", "", t("main.orch.resource.reused")));
   if (ended.truncated) {
@@ -6252,10 +6276,10 @@ function connectBody(step) {
   const nodes = [el("span", "step-badge is-mcp", "MCP"), el("p", "", step.started.phase_label)];
   for (const request of step.outbound || []) nodes.push(outboundPayload(request));
   if (!ended) {
-    nodes.push(el("div", "token-counter number", t("main.orch.connect.running")));
+    nodes.push(el("div", "token-counter", t("main.orch.connect.running")));
     return nodes;
   }
-  nodes.push(el("div", "token-counter number", t("main.orch.time", { time: seconds(ended.duration_ms) })));
+  nodes.push(el("div", "token-counter", t("main.orch.time", { time: seconds(ended.duration_ms) })));
   if (ended.status === "ok") {
     const count = ended.tools.length;
     nodes.push(el("p", "label", t("main.orch.connect.found", { count: String(count) })));
@@ -6352,7 +6376,7 @@ function ragBody(step) {
   const ended = step.ended;
   const nodes = [el("p", "label", t("main.orch.rag.query")), el("pre", "step-code", step.started.query)];
   if (!ended) {
-    const running = el("div", "token-counter number", `${step.started.phase_label} `);
+    const running = el("div", "token-counter", `${step.started.phase_label} `);
     running.appendChild(tick(step.startedAt));
     nodes.push(running);
     return nodes;
@@ -6360,7 +6384,7 @@ function ragBody(step) {
   nodes.push(el("p", "", t("main.orch.rag.placement", { placement: ended.placement_text })));
   // Story 16: the reranking enabled, but not applied to this turn, and why.
   if (ended.rerank_skipped_text) nodes.push(el("p", "bubble-note", ended.rerank_skipped_text));
-  nodes.push(el("div", "token-counter number", t("main.orch.time", { time: seconds(ended.duration_ms) })));
+  nodes.push(el("div", "token-counter", t("main.orch.time", { time: seconds(ended.duration_ms) })));
   if (ended.status === "error") {
     nodes.push(el("span", "step-badge", t("main.orch.error")), el("p", "", ended.error_text));
     return nodes;
@@ -6395,13 +6419,13 @@ function rerankBody(step) {
   const nodes = [el("p", "label", t("main.orch.rag.query")), el("pre", "step-code", step.started.query)];
   if (!ended) {
     const done = step.progress ? ` ${step.progress.done} / ${step.progress.total} ` : " ";
-    const running = el("div", "token-counter number", `${step.started.phase_label}${done}`);
+    const running = el("div", "token-counter", `${step.started.phase_label}${done}`);
     running.appendChild(tick(step.startedAt));
     nodes.push(running);
     return nodes;
   }
   nodes.push(el("p", "", t("main.orch.rag.placement", { placement: ended.placement_text })));
-  nodes.push(el("div", "token-counter number", t("main.orch.time", { time: seconds(ended.duration_ms) })));
+  nodes.push(el("div", "token-counter", t("main.orch.time", { time: seconds(ended.duration_ms) })));
   if (ended.status === "cancelled") {
     nodes.push(el("span", "step-badge", t("main.orch.stopped")), el("p", "", ended.error_text));
     return nodes;
@@ -6479,13 +6503,13 @@ function compressionBody(step) {
   // a candidate selects the compressor in the schema (CAP-4).
   const ended = step.ended;
   if (!ended) {
-    const running = el("div", "token-counter number", `${step.started.phase_label} `);
+    const running = el("div", "token-counter", `${step.started.phase_label} `);
     running.appendChild(tick(step.startedAt));
     return [running];
   }
   const lines = [
     el("p", "", t("main.orch.compression.decision", { count: ended.items.length, compressor: ended.compressor_text })),
-    el("div", "token-counter number", t("main.orch.compression.reduced", { figure: compressionFigure(ended), time: seconds(ended.duration_ms) })),
+    el("div", "token-counter", t("main.orch.compression.reduced", { figure: compressionFigure(ended), time: seconds(ended.duration_ms) })),
   ];
   const list = el("ol", "compression-items"); // each error once, under its own text
   for (const item of ended.items) {
@@ -7193,7 +7217,7 @@ function delegateBody(turn, step) {
     nodes.push(el("p", "", t("main.orch.sub.tools", { tools })));
   }
   if (!done) {
-    const running = el("div", "token-counter number", `${t("common.in_progress")} `);
+    const running = el("div", "token-counter", `${t("common.in_progress")} `);
     running.appendChild(tick(step.startedAt));
     nodes.push(running);
     return nodes;
@@ -7203,14 +7227,12 @@ function delegateBody(turn, step) {
   nodes.push(
     el(
       "div",
-      "token-counter number",
-      `${t("main.orch.sub.calls", { calls: plural(done.calls, "call") })} · ${t("main.orch.time", { time: seconds(done.duration_ms) })} · ${SUB_STATUS[done.status] ?? done.status}`
+      "token-counter",
+      `${t("main.orch.sub.calls", { calls: plural(done.calls, "call") })} · ${SUB_STATUS[done.status] ?? done.status}`
     ),
     el("p", "subagent-saving", `${subSaving(done)} ${t("main.orch.sub.full_context", { tokens: context })}`)
   );
-  // FinOps (CAP-7): this delegation's own tokens, cost and footprint, absent when it had none.
-  const cost = subCostNode(done);
-  if (cost) nodes.push(cost);
+  nodes.push(subFigures(turn, step));
   if (!cancelled) {
     nodes.push(
       el("p", "label", done.status === "completed" ? t("main.orch.sub.result") : t("main.orch.sub.error_instead")),
@@ -7439,6 +7461,8 @@ function fillGroup(node, open, rowNodes) {
 
 function headParts(node, parts) {
   // The head's spans, created once: [className, text, measure?] each, `null` text hides it.
+  // A text given as [measure | null, text] pairs is joined by « · », each measure with its
+  // pictogram before it (V5).
   node.parts ||= parts.map(([className]) => {
     const span = el("span", className);
     node.head.appendChild(span);
@@ -7448,6 +7472,14 @@ function headParts(node, parts) {
     const span = node.parts[i];
     if (span.className !== className) span.className = className;
     span.hidden = text === null;
+    if (Array.isArray(text)) {
+      const sig = JSON.stringify(text);
+      if (span.dataset.sig !== sig) {
+        span.dataset.sig = sig;
+        span.replaceChildren(...text.flatMap(([measure, part], at) => [at ? " · " : "", measure ? measureIcon(measure) : "", part]));
+      }
+      return;
+    }
     setText(span, text ?? "");
     if (kind && !span.querySelector("svg")) span.prepend(measureIcon(kind)); // `setText` dropped it
   });
@@ -7650,15 +7682,15 @@ function renderSteps() {
     const calls = turn.steps.filter((s) => s.type === "call" && s.startedAt).length;
     const duration = turnDuration(turn);
     const figures = [
-      duration === null ? null : seconds(duration),
-      t("main.orch.sub.calls", { calls: plural(calls, "call") }),
-      turn.cost ? costText(turn.cost, t("main.cost.turn_label")) : null,
+      duration === null ? null : ["duration", seconds(duration)],
+      [null, t("main.orch.sub.calls", { calls: plural(calls, "call") })],
+      turn.cost ? ["cost", costText(turn.cost, t("main.cost.turn_label"))] : null,
     ];
     headParts(node, [
       ["turn-group-title", t("main.turn.name", { n: String(i + 1) })],
       [`turn-group-status ${statusClass}`, statusLabel],
       ["turn-group-replay", turn.replayOf ? t("main.chat.replay_badge") : null],
-      ["turn-group-figures", figures.filter(Boolean).join(" · ")],
+      ["turn-group-figures", figures.filter(Boolean)],
       ["turn-group-footprint is-energy", turnFootprint(turn.footprint, "energy"), "energy"],
       ["turn-group-footprint is-carbon", turnFootprint(turn.footprint, "carbon"), "carbon"],
       ["turn-group-message", quote(turn.message)],
@@ -7810,7 +7842,7 @@ function eventSummary(group) {
         turnStatusOf(p.status)?.[1] ?? p.status,
         p.duration_ms == null ? null : seconds(p.duration_ms),
         p.cost_in_usd != null ? costText(p, "") : null,
-        p.energy_wh_min != null ? footprintText(p, "") : null,
+        p.energy_wh_min != null ? footprintText(p) : null,
       ]
         .filter(Boolean)
         .join(" · ");
@@ -7819,7 +7851,7 @@ function eventSummary(group) {
         p.calls
           ? `${t("main.cost.text", { label: "", input: `${approx(p.approx)}${usd(p.total_in_usd)}`, output: `${approx(p.approx)}${usd(p.total_out_usd)}` })} · ${plural(p.calls, "call")}`
           : null,
-        p.impact_calls ? t("main.log.footprint", { footprint: footprintText(p, ""), calls: plural(p.impact_calls, "call") }) : null,
+        p.impact_calls ? t("main.log.footprint", { footprint: footprintText(p), calls: plural(p.impact_calls, "call") }) : null,
       ]
         .filter(Boolean)
         .join(" · ") || plural(p.calls, "call"); // a total with no priced call (cache saving, reset)
@@ -7871,7 +7903,7 @@ function eventSummary(group) {
         .join(" · ");
     case "model_call_ended": {
       const evaluated = p.evaluated_tokens != null ? ` · ${t("main.log.evaluated", { tokens: p.evaluated_tokens })}` : "";
-      const footprint = p.energy_wh_min != null ? ` · ${footprintText(p, "")}` : "";
+      const footprint = p.energy_wh_min != null ? ` · ${footprintText(p)}` : "";
       return `${t("main.orch.rows.read", { tokens: fmt(p.prompt_tokens) })}${evaluated} · ${t("main.log.written", { tokens: p.output_tokens })} · ${seconds(p.duration_ms)} · ${p.stop_reason}${footprint}`;
     }
     case "tool_started":

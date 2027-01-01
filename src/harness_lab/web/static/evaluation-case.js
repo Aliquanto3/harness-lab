@@ -44,14 +44,15 @@ function tools(found) {
   return [el("p", "ev-soft", te("case.tools", { tools: found.tools.join(", ") }))];
 }
 
-/** The tries of a case: `run`, its `result` there, `view` the tries side by side. */
-export function triesBlock({ run, result, view }) {
+/** The tries of a case: `run`, its `result` there, `view` the tries side by side, `answers` their
+ * whole texts (V13), above the table. */
+export function triesBlock({ run, result, view, answers }) {
   const count = view.trials.length;
   const nodes = [el("h2", "", te("result.title", { count }))];
   const model = run.model?.label ?? te("settings.no_model");
   const prompt = promptText(run.system_prompt.is_default);
   nodes.push(el("p", "ev-soft", te("result.played", { time: timeText(run.started_at), model, prompt })));
-  nodes.push(el("p", "ev-sum", summary(result)));
+  nodes.push(el("p", "ev-sum", summary(result)), answers);
   if (view.steps.some((row) => row.cells.some((cell) => cell?.differs))) nodes.push(el("p", "ev-soft", te("result.legend")));
   if (result.ignored_ids?.length) nodes.push(el("p", "ev-soft", te("result.ignored", { ids: result.ignored_ids.join(", ") })));
   const scroller = el("div", "ev-tries");

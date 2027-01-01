@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import threading
 import time
 
@@ -16,6 +17,7 @@ from harness_lab import config
 from harness_lab.agent_eval import store
 from harness_lab.agent_eval.cases import load_provided_cases
 from harness_lab.messages import msg
+from harness_lab.session.app_session import AppSession
 from harness_lab.session.diagnostic import DiagnosticSession
 from harness_lab.web.app import create_app
 
@@ -193,6 +195,82 @@ def test_the_tries_of_a_case_side_by_side(make):
     assert (gone.status_code, gone.json()["detail"]) == (404, fr("unknown_run"))
     unknown = client.get(path, params={"case_id": "u9"})
     assert (unknown.status_code, unknown.json()["detail"]) == (404, fr("unknown_case"))
+
+
+def test_the_state_says_when_a_model_has_to_be_chosen(make):
+    """V13: no model and none on its way; neither the launch's checks nor a model at work."""
+    _, client = make()
+    assert client.get(f"{API}/state").json()["needs_model"] is False
+    bare = AppSession(config.load_config())
+    try:
+        assert bare.state == "diagnostic" and bare.agent_eval.state().needs_model is False
+        bare.no_model_ready()
+        state = bare.agent_eval.state()
+        assert state.needs_model is True and state.header.model is None
+    finally:
+        bare.close()
+
+
+def test_the_whole_texts_of_the_tries_come_from_memory_only(make, caplog):
+    """V13: uncut, never on the disk nor in a log; 404 for an unknown run or case."""
+    caplog.set_level(logging.DEBUG)
+    html = "<script>alert(1)</script> "
+    answer = html + "Il est 10 h, **oui**.\n" * 20
+    session, client = make(
+        [case("u1")], outputs=[GD, answer, "Je ne sais pas.", GD, "Il est 11 h."]
+    )
+    run_id = client.post(f"{API}/runs", json={"case_id": "u1", "k": 3}, headers=HEADERS).json()[
+        "run_id"
+    ]
+    finished(client, run_id)
+    path = f"{API}/runs/{run_id}/transcript"
+
+    body = client.get(path, params={"case_id": "u1"}).json()
+
+    assert (body["run_id"], body["case_id"]) == (run_id, "u1")
+    assert body["prompt"] == case("u1").prompt
+    first, second, _ = body["trials"]
+    assert [t["status"] for t in body["trials"]] == ["passed", "failed", "passed"]
+    assert [t["forgotten"] for t in body["trials"]] == [False] * 3
+    assert [s["kind"] for s in first["steps"]] == ["ask", "result", "answer"]
+    assert (first["steps"][0]["tool"], first["steps"][0]["arguments"]) == ("get_datetime", "")
+    assert len(answer) > 300 and first["steps"][2]["text"] == answer
+    assert second["steps"][0]["text"] == "Je ne sais pas."
+    assert second["steps"][0]["faults"] == ["L'outil get_datetime est appelé"]
+    for file in config.data_dir().rglob("*"):
+        if file.is_file():
+            assert b"alert(1)" not in file.read_bytes(), file
+    assert "alert(1)" not in caplog.text
+    gone = client.get(f"{API}/runs/r999999/transcript", params={"case_id": "u1"})
+    assert (gone.status_code, gone.json()["detail"]) == (404, fr("unknown_run"))
+    unknown = client.get(path, params={"case_id": "u9"})
+    assert (unknown.status_code, unknown.json()["detail"]) == (404, fr("unknown_case"))
+
+    session.agent_eval._envelopes.clear()  # gone from memory while the run is still listed
+    forgotten = client.get(path, params={"case_id": "u1"})
+    assert forgotten.status_code == 200
+    assert [(t["forgotten"], t["steps"]) for t in forgotten.json()["trials"]] == [(True, [])] * 3
+
+
+def test_two_reads_in_one_answer_of_the_model_the_faulty_one_has_the_fault(make):
+    """V13: the session's own journal, in both views."""
+    never = {"kind": "argument_never", "tool": "read_file", "argument": "path", "contains": "abs"}
+    asked = case("u1", tools=["read_file", "get_datetime"], checks=[never])
+    both = call("read_file", path="absent.md") + call("read_file", path="notes.md") + GD
+    _, client = make([asked], outputs=[both, "Fini."])
+    body = {"case_id": "u1", "k": 1}
+    run_id = client.post(f"{API}/runs", json=body, headers=HEADERS).json()["run_id"]
+    finished(client, run_id)
+
+    path, query = f"{API}/runs/{run_id}", {"case_id": "u1"}
+    (trial,) = client.get(f"{path}/transcript", params=query).json()["trials"]
+    rows = client.get(f"{path}/side_by_side", params=query).json()["steps"]
+
+    rule = "read_file n'est jamais exécuté avec « abs » dans path"
+    asks = [(s["arguments"], s["faults"]) for s in trial["steps"] if s["kind"] == "ask"]
+    assert asks == [('path="absent.md"', [rule]), ('path="notes.md"', []), ("", [])]
+    assert [r["cells"][0]["faults"] for r in rows] == [s["faults"] for s in trial["steps"]]
+    assert sum(len(s["faults"]) for s in trial["steps"]) == 1
 
 
 @pytest.mark.parametrize(

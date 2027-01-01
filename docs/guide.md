@@ -36,7 +36,7 @@ et **Activité** (compteur des refus et blocages, voir
 | **RAG** | Atelier RAG | `/rag` | Une chaîne RAG à monter et exécuter pièce par pièce (voir [Atelier RAG](#atelier-rag)) |
 | **MCP** | Atelier MCP | `/mcp` | Le protocole MCP entre le harnais et un serveur, dont le bloc GitHub (voir [Atelier MCP](#atelier-mcp) et [Sécurité](securite.md)) |
 | **Sécurité** | Page Sécurité | `/security` | La matrice de risques des outils, les contrôles actifs et le journal, pour un RSSI (voir [Sécurité, garde-fous et FinOps visible](securite.md)) |
-| **Évaluation** | Évaluation de l'agent | `/evaluation` | Des demandes types rejouées et vérifiées par des règles : ce que l'agent réussit, où il échoue, ce qu'un changement de modèle ou de prompt corrige ou casse (module 10). Lancer un cas vide la conversation du Harnais ; la configuration est rétablie à la fin |
+| **Évaluation** | Évaluation de l'agent | `/evaluation` | Des demandes types rejouées et vérifiées par des règles : ce que l'agent réussit, où il échoue, ce qu'un changement de modèle ou de prompt corrige ou casse (module 10). « Les réponses » donne côte à côte le texte entier de chaque essai, mis en forme ou brut. Lancer un cas vide la conversation du Harnais ; la configuration est rétablie à la fin |
 | **Modèles** | Modèles | `/diagnostic` | Les vérifications du lancement, le choix du modèle et les clés API (voir [l'installation](installation.md#premier-lancement-et-diagnostic)) |
 
 Le tableau des modèles et de leurs capacités est la page Modèles elle-même (voir
@@ -193,10 +193,12 @@ suivi de trois boutons à pictogramme (« Faire cette étape », « Masquer le p
 ligne tienne sur une rangée. L'élément à utiliser est entouré
 (contour plein et pointillé) ; quand il est caché, c'est le bouton qui l'ouvre qui l'est (« ⋯ »
 pour « Rejouer le dernier prompt »). Chaque étape se coche seule quand l'action est faite (tour
-terminé, brique éteinte, prompt système enregistré) ; une étape de lecture se coche à la main
-dans la liste qu'ouvre le compteur. En fin de parcours, le
-bouton « Faire cette étape » devient « Scénario suivant : {titre} » :
-il fait comme la flèche « Scénario suivant » de la barre du bas, dans le parcours choisi, et
+terminé, brique éteinte, prompt système enregistré) ; une étape de lecture se valide par le
+bouton « C'est lu, étape suivante » (ou à la main dans la liste qu'ouvre le compteur). En fin de
+parcours, ou dès la dernière étape quand elle est à lire, le bouton devient
+« Scénario suivant : {titre} ». Sur un écran bas (750 px ou moins), les prompts suggérés
+s'effacent sur cette dernière étape à lire ; un clic sur le compteur les ramène. Ce bouton
+fait comme la flèche « Scénario suivant » de la barre du bas, dans le parcours choisi, et
 prévient à côté que la conversation sera vidée. Au dernier scénario du parcours, la ligne le dit,
 sans bouton. Rien ne change de scénario tout seul.
 

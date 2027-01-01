@@ -15,6 +15,7 @@ import argparse
 import base64
 import contextlib
 import importlib.util
+import itertools
 import json
 import os
 import re
@@ -7673,6 +7674,26 @@ def s_subagent(r: Run) -> None:
     body = line.locator("xpath=following-sibling::div[contains(@class,'turn-step-body')]")
     expect(body).to_contain_text("Économie pour le contexte principal", timeout=5000)
     r.check(True, "l'étape dépliée donne tâche, tokens restés, réinjectés et économisés")
+    rows = body.locator(".call-figures tr[data-kind]")
+    kinds = [rows.nth(i).get_attribute("data-kind") for i in range(rows.count())]
+    bold = body.evaluate(_BOLD_TEXTS_JS)
+    r.check(
+        kinds[:6] == ["read", "written", "duration", "cost", "energy", "carbon"] and not bold,
+        "V5 : les chiffres du sous-agent dans le tableau commun, sans gras hors des titres",
+        f"{kinds} · {bold}",
+    )
+    _unfold_step(r, "Répond")
+    # Without a cost, the clock is the only element of its span: it keeps its gap.
+    gap = page.locator("#orch-scroll .turn-group-figures .ico").last.evaluate(
+        "i => parseFloat(getComputedStyle(i).marginInlineEnd)"
+    )
+    r.check(gap > 2, "V5 : en-tête de tour sans coût, l'horloge ne touche pas la durée", f"{gap}")
+    written = _step(r, "Répond").locator('.turn-step-body .call-figures tr[data-kind="written"] td')
+    r.check(
+        re.fullmatch(r"(≈ )?[\d\s]+ tokens, [\d\s]+ par seconde", written.inner_text()) is not None,
+        "V5 : « Écrit » donne les tokens et le débit",
+        written.inner_text(),
+    )
 
     # Contexte LLM (story 22): tabs « Agent principal » / « Sous-agent subN », the main one
     # selected after the turn; each shows its context with its total.
@@ -17462,14 +17483,11 @@ def _gemini_costs(r: Run, calls: list[dict]) -> None:
         str([(c.get("cost_in_usd"), c.get("cost_out_usd"), c.get("cost_source")) for c in calls]),
     )
     _unfold_step(r, "Appelle le modèle")
-    counters = (
-        _step(r, "Appelle le modèle").locator(".turn-step-body .token-counter").all_inner_texts()
-    )
-    cost = next((t for t in counters if t.startswith("Coût estimé : ")), "")
+    amount, cost = _call_cost(_step(r, "Appelle le modèle"))
     r.check(
-        cost.startswith("Coût estimé : entrée ") and " $ · sortie " in cost and "≈" not in cost,
-        "FinOps : « Coût estimé : entrée … $ · sortie … $ » dans le corps de l'appel",
-        cost or str(counters),
+        amount.endswith(" $") and re.fullmatch(r"entrée \S+ \$ · sortie \S+ \$", cost) is not None,
+        "FinOps : le coût dans le tableau de l'appel, entrée et sortie écrites dessous",
+        f"{amount} · {cost}",
     )
     head = page.locator("#orch-scroll .turn-group .turn-group-figures").last.inner_text()
     r.check(
@@ -17552,8 +17570,26 @@ def _gemini_costs(r: Run, calls: list[dict]) -> None:
     r.goto_app()
 
 
+def _call_cost(step) -> tuple[str, str]:
+    """V5: the cost of a call's table, and its input and output parts, written under it."""
+    row = step.locator('.turn-step-body .call-figures tr[data-kind="cost"]')
+    expect(row).to_have_count(1, timeout=5000)
+    parts = row.locator("td .call-cost-part:visible")
+    expect(parts).to_have_count(2, timeout=5000)
+    return row.locator("td").inner_text().split("\n")[0], " · ".join(parts.all_inner_texts())
+
+
+# The texts of a step's body heavier than 400, its titles (`.label`), badges and buttons apart.
+_BOLD_TEXTS_JS = """body => [...body.querySelectorAll('*')]
+  .filter(e => !e.closest('.label, button, pre, .step-badge, .trigger-badge-model')
+    && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())
+    && e.getClientRects().length && +getComputedStyle(e).fontWeight > 400)
+  .map(e => e.textContent.trim().slice(0, 40))"""
+
+
 def _footprint_line(r: Run) -> tuple[str, str]:
-    """GreenOps: the « Empreinte estimée » line of the last call's body, and its tooltip.
+    """GreenOps: the footprint in the last call's body, and its tooltip: the call's table (V5),
+    or, without any measure, the « Empreinte estimée : non mesurée » line under it.
 
     E141 (restes différés, story 6): `Run.send` returns on the `turn_ended` the stream thread
     read, maybe before the page rendered it. The step « Appelle le modèle », still current
@@ -17562,18 +17598,22 @@ def _footprint_line(r: Run) -> tuple[str, str]:
     render folds it) until its footprint is rendered; no fixed delay."""
     _turn_rendered_ended(r, timeout=5)
     step = _step(r, "Appelle le modèle")
+    figures = step.locator(".turn-step-body .call-figures")
     line = step.locator(".turn-step-body .footprint")
 
     def rendered() -> bool:
         if not step.locator(".turn-step-body").count():
             step.locator(".turn-step-line").click()
-        return line.count() > 0
+        return figures.count() > 0
 
     ok, _ = r.poll(rendered, 5)  # the former `wait_for`'s bound, no longer
     if not ok:
         body = step.locator(".turn-step-body")
         return "", " | ".join(body.all_inner_texts())
-    return line.first.inner_text(), line.first.get_attribute("title") or ""
+    if line.count():
+        return line.first.inner_text(), line.first.get_attribute("title") or ""
+    carbon = figures.first.locator('tr[data-kind="carbon"]')
+    return figures.first.inner_text(), carbon.get_attribute("title") or ""
 
 
 def _session_footprint(r: Run, what: str) -> None:
@@ -17596,7 +17636,7 @@ def _session_footprint(r: Run, what: str) -> None:
         r,
         "#orch-scroll .turn-group-head:has(.is-energy)",
         f"en-tête du tour ({what})",
-        {"energy", "carbon"},
+        {"duration", "energy", "carbon"} | ({"cost"} if "coût estimé" in head else set()),
     )
     top = page.locator("#bar-spend-toggle")
     expect(top).to_be_visible(timeout=5000)
@@ -17651,6 +17691,70 @@ def _session_footprint(r: Run, what: str) -> None:
     )
 
 
+def _head_figures_look(r: Run) -> None:
+    """V5: the turn head's duration and cost have their pictogram and are in the text font;
+    nothing of the head passes its right edge, and the figures take a second line only when one
+    line is wider than the head. Five panes side by side at the scenario's size and 1920 px,
+    Orchestration alone at 390 px; normal and projection."""
+    page = r.page
+    size = page.viewport_size
+    focus = page.locator("section[data-pane='orch'] .pane-focus")
+    head = page.locator("#orch-scroll .turn-group .turn-group-head").last
+    seen = []
+    try:
+        for width in (size["width"], 1920, 390):
+            if width == 390:
+                # Projection off first: in the room's stage the pane has no « Mode focus ».
+                page.evaluate("() => document.documentElement.classList.remove('projection')")
+                focus.click()  # the five panes side by side leave no room to any
+            for projection in (False, True):
+                page.set_viewport_size({"width": width, "height": size["height"]})
+                page.evaluate(
+                    "p => document.documentElement.classList.toggle('projection', p)", projection
+                )
+                page.wait_for_timeout(400)
+                seen.append(
+                    head.evaluate(
+                        """h => {
+                          const f = h.querySelector('.turn-group-figures'), s = getComputedStyle(f);
+                          const edge = h.getBoundingClientRect().right;
+                          const tall = f.getBoundingClientRect().height
+                            > 1.9 * parseFloat(s.lineHeight);
+                          f.style.whiteSpace = 'nowrap';
+                          const needed = f.scrollWidth;
+                          f.style.whiteSpace = '';
+                          return { icons: [...f.querySelectorAll('svg.measure-icon')]
+                              .map(i => i.getAttribute('class').match(/measure-(?!icon)(\\w+)/)[1]),
+                            font: `${s.fontFamily.split(',')[0]} ${s.fontWeight}`,
+                            shown: h.checkVisibility(), tall,
+                            room: h.clientWidth - 16, needed,
+                            past: Math.round(Math.max(...[...h.children]
+                              .filter(c => c.checkVisibility()
+                                && !c.matches('.turn-group-message'))
+                              .map(c => c.getBoundingClientRect().left + c.scrollWidth)) - edge) };
+                        }"""
+                    )
+                )
+    finally:
+        page.evaluate("() => document.documentElement.classList.remove('projection')")
+        page.set_viewport_size(size)
+        focus.click()
+        page.wait_for_timeout(300)
+    r.check(
+        all(
+            s["shown"]
+            and s["icons"] == ["duration", "cost"]
+            and s["font"] == '"Atkinson Hyperlegible" 400'
+            and (not s["tall"] or s["needed"] > s["room"])
+            and s["past"] <= 0
+            for s in seen
+        ),
+        "V5 : en-tête de tour, icônes de durée et de coût, police de texte, rien de coupé à droite "
+        "(large, 1920 px, 390 px ; normal et projection)",
+        str(seen),
+    )
+
+
 def _gemini_footprint(r: Run, calls: list[dict]) -> None:
     """GreenOps: EcoLogits' range on each call of the fake Gemini (the preset's `impacts`), its
     line in the call's body, its warnings in French in the tooltip."""
@@ -17664,22 +17768,41 @@ def _gemini_footprint(r: Run, calls: list[dict]) -> None:
     )
     text, title = _footprint_line(r)
     r.check(
-        text.startswith("Empreinte estimée :")
+        text.startswith("Lu")
         and any(mark in text for mark in ("–", "≤", "<"))  # a range, or under 0,001
-        and re.search(r"Électricité : [^:]*\d Wh", text)
-        and re.search(r"Carbone : [^:]*\d g CO₂e", text)
-        and re.search(r"Eau : [^:]*\d m?L", text)
+        and re.search(r"Écrit\s[^\n]*\d tokens", text)
+        and re.search(r"Durée\s[^\n]*\d s", text)
+        and re.search(r"Coût\s[^\n]*\d \$", text)
+        and re.search(r"Électricité\s[^\n]*\d Wh", text)
+        and re.search(r"Carbone\s[^\n]*\d g CO₂e", text)
+        and re.search(r"Eau\s[^\n]*\d m?L", text)
         and "architecture non publiée" in title,
-        "GreenOps : électricité, carbone et eau sur leurs lignes dans le corps de l'appel, "
+        "GreenOps : lu, écrit, durée, coût, électricité, carbone et eau dans le tableau, "
         "avertissements d'EcoLogits en français dans l'infobulle",
         f"{text} · {title[:160]}",
     )
+    # Orchestration alone: at 390 px the five panes side by side leave no room to any.
+    focus = r.page.locator("section[data-pane='orch'] .pane-focus")
+    focus.click()
     _measures_look(
         r,
-        "#orch-scroll .token-counter.footprint:visible",
-        "lignes d'un appel",
-        {"energy", "carbon", "water"},
+        "#orch-scroll .turn-step-body .call-figures:visible",
+        "tableau d'un appel",
+        {"duration", "cost", "energy", "carbon", "water"},
     )
+    body = _step(r, "Appelle le modèle").locator(".turn-step-body")
+    bold = body.evaluate(_BOLD_TEXTS_JS)
+    r.check(not bold, "V5 : dans « Appelle le modèle », seuls les titres sont en gras", str(bold))
+    _unfold_step(r, "Répond")
+    answer = _step(r, "Répond").locator(".turn-step-body")
+    bold = answer.evaluate(_BOLD_TEXTS_JS)
+    r.check(
+        answer.locator(".call-figures tr[data-kind]").count() == 7 and not bold,
+        "V5 : « Répond » a le même tableau, sans gras hors des titres",
+        f"{answer.inner_text()[:200]} · {bold}",
+    )
+    focus.click()
+    _head_figures_look(r)
     _session_footprint(r, "faux Gemini")
 
 
@@ -17723,13 +17846,13 @@ def _local_footprint(r: Run, calls: list[dict]) -> None:
             str([(c.get("impact_method"), c.get("energy_wh_min")) for c in calls]),
         )
         r.check(
-            text.startswith("Empreinte estimée :")
-            and "Électricité : " in text
-            and "Carbone : " in text
+            text.startswith("Lu")
+            and "Électricité" in text
+            and "Carbone" in text
             and text.endswith(" g CO₂e")
             and "poste entier" in title
             and "estimation (TDP × charge, sans droits administrateur)" in title,
-            "GreenOps : « Empreinte estimée » dans le corps de l'appel local, « poste entier » et "
+            "GreenOps : électricité et carbone dans le tableau local, « poste entier » et "
             "« estimation (TDP × charge…) » dans l'infobulle",
             f"{text} · {title[:160]}",
         )
@@ -17860,16 +17983,11 @@ def s_priced_estimate(r: Run) -> None:
         )
         _turn_rendered_ended(r, ended["turn_id"])
         _unfold_step(r, "Appelle le modèle")
-        counters = (
-            _step(r, "Appelle le modèle")
-            .locator(".turn-step-body .token-counter")
-            .all_inner_texts()
-        )
-        cost = next((t for t in counters if t.startswith("Coût estimé : ")), "")
+        amount, cost = _call_cost(_step(r, "Appelle le modèle"))
         r.check(
-            cost.startswith("Coût estimé : entrée ≈ ") and " $ · sortie ≈ " in cost,
-            "E135 : « ≈ » devant chaque montant sur la ligne de coût de l'appel",
-            cost or str(counters),
+            amount.startswith("≈ ") and cost.startswith("entrée ≈ ") and " $ · sortie ≈ " in cost,
+            "E135 : « ≈ » devant le coût de l'appel et devant chaque montant de son détail",
+            f"{amount} · {cost}",
         )
         head = _turn_group(r, ended["turn_id"]).locator(".turn-group-figures").inner_text()
         r.check(
@@ -33812,6 +33930,504 @@ def _goto_evaluation(r: Run, query: str = "") -> None:
     expect(r.page.locator("#ev-settings dl")).to_be_visible(timeout=10000)
 
 
+def _evaluation_start_displays(r: Run) -> None:
+    """V13: « Par où commencer ? » in the three languages, light, dark, in projection and at
+    390 px: readable, whole, the page never wider than the screen, a focus ring on its button."""
+    page = r.page
+    start = page.locator(".ev-start")
+    go = start.locator("[data-focus-key='start']")
+    titles = {"fr": "Par où commencer ?", "en": "Where to start?", "de": "Womit anfangen?"}
+    for lang, title in titles.items():
+        r.goto_app()
+        _switch_language(r, lang)
+        _goto_evaluation(r, "?case=heure_get_datetime")
+        expect(go).not_to_have_attribute("aria-disabled", "true", timeout=10000)
+        problems = []
+        if start.locator("h2").inner_text() != title or start.locator("li").count() != 3:
+            problems.append(_flat(start.inner_text()))
+        if go.inner_text() not in start.locator("li").first.inner_text():
+            problems.append(f"bouton non nommé : {go.inner_text()}")
+        for projection in (False, True):
+            if projection:
+                _toggle_projection(page)
+            for theme in ("light", "dark"):
+                page.evaluate(
+                    f"() => document.documentElement.setAttribute('data-theme', '{theme}')"
+                )
+                for width in (390, 1600):
+                    page.set_viewport_size({"width": width, "height": 900})
+                    page.wait_for_timeout(200)
+                    where = f"{theme} {width} {'projection' if projection else 'normal'}"
+                    if (scroll := page.evaluate(_H_SCROLL_JS)) > 1:
+                        problems.append(f"{where} : défile de {scroll} px")
+                    if weak := _contrast_sweep(r, [".ev-start"]):
+                        problems.append(f"{where} : {str(weak)[:200]}")
+                    if start.evaluate("e => e.scrollWidth > e.clientWidth + 1"):
+                        problems.append(f"{where} : texte coupé")
+                    go.focus()
+                    page.keyboard.press("Shift+Tab")
+                    page.keyboard.press("Tab")
+                    if r.css(go, "outline-color") != r.token_color("--color-focus"):
+                        problems.append(f"{where} : pas d'anneau de focus")
+                    if lang == "fr" and (projection, theme) in ((False, "dark"), (True, "light")):
+                        start.scroll_into_view_if_needed()
+                        mode = "projection" if projection else theme
+                        r.shot(f"evaluation-depart-{mode}-{width}")
+        page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
+        _toggle_projection(page)
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        r.check(
+            not problems,
+            f"{lang} : l'encadré de départ, clair, sombre, projection, 390 et 1600 px",
+            " | ".join(problems),
+        )
+    r.goto_app()
+    _switch_language(r, "fr")
+
+
+def _evaluation_first_click(r: Run) -> None:
+    """V13: nothing was ever run: one box says the three things to do and offers the first click;
+    without a model it leads to Modèles; the click plays the case three times, the box goes, the
+    three whole answers come above the table."""
+    page = r.page
+    start = page.locator(".ev-start")
+
+    def no_model(route) -> None:  # noqa: ANN001
+        response = route.fetch()
+        body = response.json() | {"needs_model": True, "busy_text": "Aucun modèle n'est prêt."}
+        body["header"]["model"] = None
+        route.fulfill(response=response, json=body)
+
+    page.route("**/api/agent_eval/state", no_model)
+    try:
+        _goto_evaluation(r, "?case=heure_get_datetime")
+        said = _flat(start.inner_text())
+        r.check(
+            "Il faut d'abord un modèle" in said
+            and start.locator("a[href='/diagnostic']").inner_text() == "Ouvrir Modèles"
+            and start.locator("button").count() == 0,
+            "sans modèle : l'encadré mène à Modèles au lieu de lancer",
+            said,
+        )
+    finally:
+        page.unroute_all(behavior="wait")
+    _evaluation_start_displays(r)
+    _goto_evaluation(r, "?case=heure_get_datetime")
+    go = start.locator("[data-focus-key='start']")
+    expect(go).not_to_have_attribute("aria-disabled", "true", timeout=10000)
+    lines = [_flat(t) for t in start.locator("li").all_inner_texts()]
+    filled = page.locator(".ev-main .ev-button.is-primary")
+    box = start.bounding_box()
+    r.check(
+        lines
+        == [
+            "Cliquez « Lancer 3 fois » sur ce cas.",
+            "Comparez les trois réponses.",
+            "Changez le modèle ou le prompt, relancez, comparez.",
+        ]
+        and "Cas choisi : Heure demandée" in start.inner_text()
+        and go.inner_text() == "Lancer 3 fois"
+        and filled.count() == 1
+        and box["y"] + box["height"] <= page.viewport_size["height"],
+        "aucune exécution : l'encadré dit les trois choses à faire, visible sans défiler ; son "
+        "bouton est le seul en avant",
+        f"{lines} · {filled.count()} bouton(s) plein(s) · {box}",
+    )
+    r.shot("evaluation-depart")
+    go.click()
+    expect(start).to_have_count(0, timeout=5000)
+    focused = page.evaluate("document.activeElement.id")
+    _eval_finished(r, 0)
+    columns = page.locator("#ev-detail .ev-answer")
+    expect(columns).to_have_count(3, timeout=10000)
+    names = [_flat(t) for t in columns.nth(0).locator(".ev-step-name").all_inner_texts()]
+    table = page.locator("#ev-detail [data-role=tries]").bounding_box()
+    r.check(
+        focused == "ev-detail"
+        and [_flat(t) for t in columns.locator("h4").all_inner_texts()]
+        == [f"Essai {n} Réussi" for n in (1, 2, 3)]
+        and names == ["Le modèle demande", "Le harnais rend get_datetime", "Le modèle répond"]
+        and columns.last.bounding_box()["y"] < table["y"]
+        and page.locator("#ev-detail details[data-fold=sheet]").get_attribute("open") is None
+        and start.count() == 0,
+        "le premier clic lance 3 essais, l'encadré disparaît ; « Les réponses » au-dessus du "
+        "tableau des règles",
+        f"{focused} · {names}",
+    )
+
+
+def _evaluation_case(r: Run, prompt: str, title: str) -> str:
+    """A case made through the screen from the turn `prompt`; its rule: no get_datetime. Returns
+    its id, the page Évaluation open on it."""
+    page = r.page
+    r.goto_app()
+    r.wait_idle()
+    r.send(prompt)
+    _case_button(r).click()
+    drawer = page.locator(".ae-drawer")
+    expect(drawer.locator("[data-field='title_text']")).to_be_focused(timeout=5000)
+    drawer.locator("[data-field='title_text']").fill(title)
+    drawer.locator("[data-field='symptom_text']").fill("Appelle l'outil")
+    drawer.locator("[data-field='assertion_text']").fill("Ne doit pas appeler get_datetime")
+    drawer.locator("select[data-field='checks.0.kind']").select_option("tool_not_called")
+    tool = drawer.locator("[data-field='checks.0.tool']")
+    if tool.evaluate("e => e.tagName") == "SELECT":
+        tool.select_option("get_datetime")
+    else:
+        tool.fill("get_datetime")
+    expect(drawer.locator(".ae-verdict")).to_have_class(
+        re.compile(r"\b(fails|passes|warns)\b"), timeout=5000
+    )
+    drawer.get_by_role("button", name="Enregistrer").click()
+    expect(drawer.locator(".ae-saved")).to_have_text("Cas enregistré.", timeout=5000)
+    drawer.get_by_role("button", name="Ouvrir Évaluation").click()
+    page.wait_for_url("**/evaluation?case=*", timeout=10000)
+    expect(page.locator("#ev-detail h2").first).to_have_text(title, timeout=10000)
+    return page.url.partition("case=")[2]
+
+
+def _evaluation_run(r: Run, key: str) -> None:
+    runs = len(_eval_state(r)["runs"])
+    button = r.page.locator(f"[data-focus-key='{key}']")
+    expect(button).not_to_have_attribute("aria-disabled", "true", timeout=10000)
+    button.click()
+    _eval_finished(r, runs)
+
+
+def _evaluation_stopped_try(r: Run, slow: str) -> None:
+    """V13: « Arrêter » during the second try: what it played is shown, and said to be cut short."""
+    page = r.page
+    runs = len(_eval_state(r)["runs"])
+    _eval_case(r, slow).click()
+    page.locator("[data-focus-key='run-3']").click()
+    expect(page.locator(".ev-progress")).to_contain_text("Essai 2 sur 3", timeout=40000)
+    page.wait_for_timeout(1000)
+    page.locator("[data-focus-key='stop']").click()
+    _eval_finished(r, runs)
+    second = page.locator("#ev-detail .ev-answer").nth(1)
+    expect(second).to_contain_text("Essai arrêté en cours de route", timeout=10000)
+    r.check(
+        second.locator(".ev-step").count() > 0
+        and _flat(second.locator("h4").inner_text()) == "Essai 2 Non lancé"
+        and second.locator(".ev-fault").count() == 0
+        and "Tour arrêté avant la fin" in second.inner_text()
+        and "cancelled" not in second.inner_text(),
+        "essai arrêté en cours : ce qui a été joué, et la phrase qui le dit",
+        _flat(second.inner_text()),
+    )
+
+
+def _evaluation_answers_translated(r: Run, case_id: str) -> None:
+    """V13: « Les réponses » in English and German: no French left in the block's own words."""
+    page = r.page
+    wanted = {
+        "en": ("The answers", "The request", "The model asks for", "The model answers", "Try 1"),
+        "de": ("Die Antworten", "Die Anfrage", "Das Modell fordert an", "Das Modell antwortet",
+               "Versuch 1"),
+    }  # fmt: skip
+    for lang, words in wanted.items():
+        r.goto_app()
+        _switch_language(r, lang)
+        _goto_evaluation(r, f"?case={case_id}")
+        block = page.locator("#ev-detail .ev-answers")
+        expect(block).to_be_visible(timeout=10000)
+        # The page's own words: the scripted request and answer are in French.
+        own = block.locator("h3, h4, button, .ev-step-name, .ev-fault")
+        said = _flat(" ".join(own.all_inner_texts()))
+        scrolls = []
+        for width in (390, 1600):
+            page.set_viewport_size({"width": width, "height": 900})
+            page.wait_for_timeout(200)
+            scrolls.append(page.evaluate(_H_SCROLL_JS))
+        r.check(
+            all(word in said for word in words)
+            and not any(w in said for w in ("Le modèle", "Le harnais", "Essai", "Texte", "Règle"))
+            and max(scrolls) <= 1,
+            f"{lang} : « Les réponses » traduites, sans défilement en largeur",
+            f"{scrolls} · {said[:300]}",
+        )
+        r.shot(f"evaluation-reponses-{lang}")
+    r.goto_app()
+    _switch_language(r, "fr")
+
+
+def _evaluation_forgotten(r: Run, shown: str, other: str) -> None:
+    """V13: the page stays open while twenty runs launched from a second tab push its own out of
+    the server's memory: a case clicked then says that its texts are gone, never an empty block.
+    Last: the server lists its maximum of runs from here on."""
+    page = r.page
+    _goto_evaluation(r, f"?case={shown}")
+    expect(page.locator("#ev-detail .ev-answer").first).to_be_visible(timeout=10000)
+    mine = {x["run_id"] for x in _eval_state(r)["runs"]}
+    context = page.context.browser.new_context()
+    try:
+        second = context.new_page()
+        second.goto(f"{r.stack.app_url}/evaluation?case=heure_get_datetime")
+        launch = second.locator("[data-focus-key='run-1']")
+        for _ in range(25):
+            if not mine & {x["run_id"] for x in _eval_state(r)["runs"]}:
+                break
+            last = _eval_state(r)["runs"][-1]["run_id"]
+            expect(launch).not_to_have_attribute("aria-disabled", "true", timeout=20000)
+            launch.click()
+            over, _ = r.poll(
+                lambda last=last: (
+                    (s := _eval_state(r))["current"] is None and s["runs"][-1]["run_id"] != last
+                ),
+                60,
+            )
+            if not over:
+                raise TimeoutError("exécution du second onglet non finie")
+        _eval_case(r, other).click()
+        said = page.locator("#ev-detail .ev-results")
+        expect(said).to_contain_text("Ces textes ne sont plus en mémoire", timeout=10000)
+        r.check(
+            not mine & {x["run_id"] for x in _eval_state(r)["runs"]}
+            and "relancez le cas pour les lire" in said.inner_text(),
+            "exécution oubliée par le serveur : l'écran le dit et dit quoi faire",
+            _flat(said.inner_text()),
+        )
+        r.shot("evaluation-oubliee")
+    finally:
+        context.close()
+
+
+def s_evaluation_reponses(r: Run) -> None:
+    """V13: « Les réponses », reached by clicks only: a long answer whole in its own box, which
+    the keyboard scrolls; the broken rule written on its step; « Mis en forme » and « Texte brut »,
+    kept from one case to another; what the reader opened, chose and focused kept while the run goes
+    on; step 3, a case before and after, one try a side; light, dark, projection, 390 px."""
+    from fake_openai import _LONG_HARNESS, MARKDOWN_SAMPLE
+
+    page = r.page
+    detail = page.locator("#ev-detail")
+    columns = detail.locator(".ev-answer")
+    texts = columns.locator(".ev-step:last-child .ev-text")
+    rich, raw = (page.locator(f"[data-focus-key='mode:{m}']") for m in ("rich", "raw"))
+    try:
+        r.goto_app()
+        r.wait_idle()
+        r.api("DELETE", "/api/agent_eval/cases")
+        r.launch("native_tools")
+        slow = _evaluation_case(r, "Quelle heure est-il ? [lent] [raisonne]", "Lente et réfléchie")
+        marked = _evaluation_case(r, "Donne le calendrier. [markdown]", "Calendrier mis en forme")
+        long_one = _evaluation_case(r, "Quelle heure est-il ? [long]", "Réponse longue")
+        # 1. The long answer, whole, in its box; the fault on its step.
+        earlier = len(_eval_state(r)["runs"])  # another scenario's runs
+        _evaluation_run(r, "run-3")
+        expect(columns).to_have_count(3, timeout=10000)
+        whole = " ".join([_LONG_HARNESS] * 6)
+        boxes = texts.evaluate_all(
+            "es => es.map((e) => ({ tab: e.tabIndex, role: e.getAttribute('role'),"
+            " name: e.getAttribute('aria-label'), h: e.clientHeight, all: e.scrollHeight }))"
+        )
+        r.check(
+            [t.strip() for t in texts.all_text_contents()] == [whole] * 3
+            and all(b["tab"] == 0 and b["role"] == "region" for b in boxes)
+            and [b["name"] for b in boxes] == [f"Le modèle répond, Essai {n}" for n in (1, 2, 3)]
+            and all(b["h"] < b["all"] and b["h"] <= 420 for b in boxes)
+            and columns.first.locator(".ev-step pre").first.get_attribute("tabindex") is None,
+            f"les trois réponses de {len(whole)} caractères sont entières, chacune défile dans sa "
+            "case, une région nommée ; un texte court n'en est pas une",
+            str(boxes),
+        )
+        tops = [b["y"] for b in (columns.nth(n).bounding_box() for n in range(3))]
+        faults = columns.locator(".ev-fault")
+        asks = columns.first.locator(".ev-step").first
+        r.check(
+            max(tops) - min(tops) <= 1
+            and faults.count() == 3
+            and asks.locator(".ev-fault svg.ico").count() == 1
+            and _flat(asks.locator(".ev-fault").inner_text())
+            == "Règle non respectée ici : get_datetime n'est jamais exécuté"
+            and "get_datetime()" in asks.inner_text(),
+            "trois essais côte à côte ; la règle non respectée est écrite, avec son pictogramme, à "
+            "l'étape fautive",
+            f"{tops} · {_flat(asks.inner_text())}",
+        )
+        texts.first.focus()
+        page.keyboard.press("End")
+        page.wait_for_timeout(400)
+        r.check(
+            texts.first.evaluate("e => e.scrollTop + e.clientHeight >= e.scrollHeight - 2"),
+            "la case défile au clavier jusqu'à la fin du texte",
+        )
+        texts.first.evaluate("e => { e.scrollTop = 0; }")
+        columns.first.scroll_into_view_if_needed()
+        r.shot("evaluation-reponses")
+        # 2. Formatted or exact, the choice kept from one case to another.
+        _eval_case(r, marked).click()
+        _evaluation_run(r, "run-1")
+        expect(columns).to_have_count(1, timeout=10000)
+        shown = columns.locator(".ev-rich")
+        r.check(
+            rich.get_attribute("aria-pressed") == "true"
+            and shown.locator("strong").first.inner_text() == "1er janvier :"
+            and shown.locator("li").count() > 3
+            and "<img src=x onerror=alert(1)><b>gras HTML</b>" in shown.inner_text()
+            and shown.locator("img, b").count() == 0
+            and shown.locator("a").count() == 1,
+            "« Mis en forme » : listes et gras ; le HTML du modèle reste du texte",
+            _flat(shown.inner_text())[:200],
+        )
+        raw.focus()
+        page.keyboard.press("Enter")
+        expect(raw).to_have_attribute("aria-pressed", "true", timeout=5000)
+        exact = texts.first.text_content()
+        r.check(
+            exact == MARKDOWN_SAMPLE
+            and columns.locator(".ev-rich").count() == 0
+            and page.evaluate("document.activeElement.dataset.focusKey") == "mode:raw",
+            "« Texte brut » : le texte exact du modèle, le focus reste sur la bascule",
+            exact[:80],
+        )
+        _eval_case(r, long_one).click()
+        expect(columns).to_have_count(3, timeout=10000)
+        r.check(
+            raw.get_attribute("aria-pressed") == "true" and detail.locator(".ev-rich").count() == 0,
+            "le choix « Texte brut » tient quand on change de cas, pour toutes les colonnes",
+        )
+        # 3. The page draws itself again while the run goes on.
+        _eval_case(r, slow).click()
+        page.locator("[data-focus-key='run-3']").click()
+        expect(columns).to_have_count(1, timeout=40000)
+        thought = columns.first.locator("details.ev-reasoning").first
+        closed = thought.get_attribute("open") is None
+        thought.locator("summary").focus()
+        page.keyboard.press("Enter")
+        kept = page.evaluate("document.activeElement.dataset.focusKey")
+        expect(columns).to_have_count(3, timeout=60000)
+        r.check(
+            closed
+            and thought.get_attribute("open") is not None
+            and "la question demande une réponse scriptée" in thought.inner_text()
+            and page.evaluate("document.activeElement.dataset.focusKey") == kept
+            and kept.endswith("|reasoning")
+            and raw.get_attribute("aria-pressed") == "true",
+            "pendant l'exécution : la réflexion, repliée d'abord, reste dépliée ; la bascule et le "
+            "focus restent",
+            str(kept),
+        )
+        _eval_finished(r, earlier + 2)
+        # 4. Step 3: the long case before (three tries) and after (one).
+        _eval_case(r, long_one).click()
+        _evaluation_run(r, "run-1")
+        page.locator(".ev-steps [data-step='3']").click()
+        states = _eval_state(r)["runs"]
+        page.locator("[data-focus-key='pick:before']").select_option(states[earlier]["run_id"])
+        page.locator("[data-focus-key='pick:after']").select_option(states[-1]["run_id"])
+        opener = page.locator(f"#ev-compare [data-focus-key='open:{long_one}']")
+        expect(opener).to_be_visible(timeout=10000)
+        opener.focus()
+        page.keyboard.press("Enter")
+        pair = page.locator("#ev-pair .ev-answer")
+        expect(pair).to_have_count(2, timeout=10000)
+        picker = page.locator("[data-focus-key='try:before']")
+        heads = [_flat(t) for t in pair.locator("h4").all_inner_texts()]
+        ends = pair.locator(".ev-step:last-child .ev-text")
+        boxes = [pair.nth(n).bounding_box() for n in (0, 1)]
+        r.check(
+            page.evaluate("document.activeElement.dataset.focusKey") == f"open:{long_one}",
+            "étape 3 : le cas s'ouvre au clavier (Entrée), le focus y reste",
+        )
+        r.check(
+            heads == ["Avant Échoué", "Après Échoué"]
+            and opener.get_attribute("aria-expanded") == "true"
+            and abs(boxes[0]["y"] - boxes[1]["y"]) <= 1
+            and boxes[1]["x"] > boxes[0]["x"] + boxes[0]["width"]
+            and ends.all_text_contents() == [whole] * 2
+            and picker.input_value() == "1"
+            and picker.locator("option").all_inner_texts()
+            == [f"Essai {n} : Échoué" for n in (1, 2, 3)]
+            and page.locator("[data-focus-key='try:after']").count() == 0,
+            "étape 3 : le cas s'ouvre sur ses réponses « Avant » et « Après » côte à côte, un "
+            "choix d'essai du seul côté qui en a trois",
+            f"{heads} · {boxes}",
+        )
+        ends.last.evaluate("e => { e.scrollTop = 120; }")
+        picker.select_option("2")
+        column = pair.first.get_attribute("data-column")
+        r.check(
+            column.endswith("|2")
+            and picker.input_value() == "2"
+            and ends.last.evaluate("e => e.scrollTop") == 120,
+            "un autre essai choisi d'un côté : l'autre garde sa position de défilement",
+            f"{column} · {ends.last.evaluate('e => e.scrollTop')}",
+        )
+        r.shot("evaluation-avant-apres")
+        # 5. The displays.
+        for theme in ("light", "dark"):
+            page.evaluate(f"() => document.documentElement.setAttribute('data-theme', '{theme}')")
+            page.wait_for_timeout(200)
+            weak = _contrast_sweep(r, ["#ev-compare"])
+            r.check(not weak, f"étape 3, {theme} : textes lisibles", str(weak)[:300])
+        page.locator(".ev-steps [data-step='2']").click()
+        _eval_case(r, slow).click()
+        expect(columns).to_have_count(3, timeout=10000)
+        for theme in ("dark", "light"):
+            page.evaluate(f"() => document.documentElement.setAttribute('data-theme', '{theme}')")
+            page.wait_for_timeout(200)
+            weak = _contrast_sweep(r, ["#ev-detail"])
+            target = columns.first.locator("summary").first
+            target.focus()
+            page.keyboard.press("Shift+Tab")
+            page.keyboard.press("Tab")
+            ring = r.css(target, "outline-color") == r.token_color("--color-focus")
+            r.check(
+                not weak and ring,
+                f"étape 2, {theme} : textes lisibles, anneau de focus visible",
+                f"{ring} · {str(weak)[:300]}",
+            )
+            columns.first.scroll_into_view_if_needed()
+            r.shot(f"evaluation-reponses-{theme}")
+        page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
+        _eval_case(r, long_one).click()
+        _toggle_projection(page)
+        problems = []
+        for width in (390, 800, 1280, 1600):
+            page.set_viewport_size({"width": width, "height": 900})
+            page.wait_for_timeout(200)
+            if (scroll := page.evaluate(_H_SCROLL_JS)) > 1:
+                problems.append(f"{width} : {scroll} px, {page.evaluate(_WIDEST_JS)}")
+            if width == 1600:
+                columns.first.scroll_into_view_if_needed()
+                r.shot("evaluation-reponses-projection")
+        _toggle_projection(page)
+        r.check(not problems, "projection : la page ne défile pas en largeur", str(problems))
+        _eval_case(r, slow).click()
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.wait_for_timeout(300)
+        spots = [columns.nth(n).bounding_box() for n in range(3)]
+        scroll = page.evaluate(_H_SCROLL_JS)
+        stacked = all(
+            b["y"] >= a["y"] + a["height"] for a, b in zip(spots, spots[1:], strict=False)
+        )
+        r.check(
+            scroll <= 1 and stacked and all(b["x"] >= 0 and b["width"] <= 390 for b in spots),
+            "390 px : les essais l'un sous l'autre, rien ne dépasse en largeur",
+            f"défilement {scroll}, {spots}",
+        )
+        columns.first.scroll_into_view_if_needed()
+        r.shot("evaluation-reponses-390")
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        _evaluation_stopped_try(r, slow)
+        _evaluation_answers_translated(r, long_one)
+        _evaluation_forgotten(r, long_one, marked)
+    finally:
+        try:
+            page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
+            page.set_viewport_size({"width": 1600, "height": 1000})
+            if _projection_on(page):
+                _toggle_projection(page)
+            r.api("POST", "/api/intentions/stop", {})
+            r.goto_app()
+            r.wait_idle(120)
+            _switch_language(r, "fr")
+            r.api("DELETE", "/api/agent_eval/cases")
+        except Exception as exc:  # noqa: BLE001 - reported, the scenario's own error kept
+            r.check(False, "nettoyage : affichage normal, aucun cas de séance", repr(exc))
+
+
 def s_agent_eval(r: Run) -> None:
     """U7 (V1.5 story 4 before): the tab « Évaluation ». From « En faire un cas » to the tab, the
     case chosen; what a case plays before any run (request, rules, 12 bricks, expected, fault);
@@ -33888,10 +34504,10 @@ def s_agent_eval(r: Run) -> None:
             note.is_visible()
             and "vide la conversation de l'onglet Harnais" in note.inner_text()
             and "rétablie à la fin" in note.inner_text()
-            and page.locator("[aria-describedby~='ev-launch-note']").count() == 3
+            and page.locator("[aria-describedby~='ev-launch-note']").count() == 4  # V13: the first
             and "règles fixes sur le journal, sans LLM" in page.locator("#ev-settings").inner_text()
             and _eval_state(r)["runs"] == [],
-            "l'effet sur la conversation est dit avant le clic et relié aux trois lancements ; "
+            "l'effet sur la conversation est dit avant le clic et relié aux quatre lancements ; "
             "« règles fixes sur le journal, sans LLM » en tête",
         )
         read = page.locator("[data-focus-key='prompt']")
@@ -33925,6 +34541,7 @@ def s_agent_eval(r: Run) -> None:
         )
         r.ev.wait("turn_ended", seq, timeout=60)
         expect(run_all).not_to_have_attribute("aria-disabled", "true", timeout=10000)
+        _evaluation_first_click(r)
         # 3. Every case, once.
         seq = r.ev.mark()
         run_all.click()
@@ -33947,7 +34564,7 @@ def s_agent_eval(r: Run) -> None:
             badge.inner_text(),
         )
         _goto_evaluation(r)
-        state = _eval_finished(r, 0)
+        state = _eval_finished(r, 1)
         heure = _eval_case(r, "heure_get_datetime")
         talvane = _eval_case(r, "code_talvane_apres_compaction")
         r.check(
@@ -34026,6 +34643,10 @@ def s_agent_eval(r: Run) -> None:
         journal = detail.locator("details[data-fold=journal]")
         journal.locator("summary").click()
         expect(journal.locator(".ev-journal ol")).to_have_count(3, timeout=10000)
+        r.check(
+            _flat(journal.locator("summary").inner_text()) == "Journal technique de chaque essai",
+            "le journal s'appelle « Journal technique de chaque essai »",
+        )
         r.check(
             "pass@3 : non." in fold.inner_text()
             and "pass^3 : non." in fold.inner_text()
@@ -34390,6 +35011,17 @@ def s_entete_vue_humain(r: Run) -> None:
             guide: document.querySelector("#guide").getBoundingClientRect().height,  // H1
             // R6: the pictogram buttons of the tour's line (visible ones): width and the 24 px
             // high hit area (a transparent `::before`, tested by the element under the pointer).
+            // V1: the last step to read, its instruction on screen beside « Scénario suivant ».
+            arrow: (() => {  // its arrow, whole: no ellipsis
+                const n = document.getElementById("guide-do"), a = n.lastElementChild;
+                const s = getComputedStyle(n), box = a.getBoundingClientRect();
+                const end = n.getBoundingClientRect().right - parseFloat(s.paddingRight)
+                    - parseFloat(s.borderRightWidth);  // not `scrollWidth`, which rounds
+                return box.width > 0 && box.right <= end + 0.05;
+            })(),
+            reading: document.getElementById("guide-do").classList.contains("is-next")
+                && !document.getElementById("guide-step").classList.contains("sr-only"),
+            prompts: document.querySelector("#suggested-prompts").getClientRects().length > 0,
             buttons: ["guide-do", "guide-hide", "guide-ask"].map((id) => {
                 const b = document.getElementById(id).getBoundingClientRect();
                 const x = b.left + b.width / 2, y = b.top + b.height / 2;
@@ -34442,13 +35074,55 @@ def s_entete_vue_humain(r: Run) -> None:
                 f"{lang}, {width} x {height} : la conversation garde au moins 138 px",
                 str(m),
             )
+            # V1: « LLM nu » is then on its last step, to read: the instruction, « Scénario
+            # suivant » and its warning take four rows (82 px, 38 on `main` without the button),
+            # not two; the 138 px still hold. The 90 px are for that state alone.
             r.check(
-                m["guide"] <= 41 and m["chat"] >= 140,  # 2 px of margin on C1's 138 px
+                m["reading"]
+                and m["arrow"]
+                and m["guide"] <= 90
+                and m["chat"] >= 140  # 2 px of margin on C1's 138 px
+                and {b["id"] for b in m["buttons"]} == {"guide-do", "guide-hide", "guide-ask"}
+                and all(b["w"] >= 24 and b["hit"] for b in m["buttons"]),
                 f"{lang}, {width} x {height}, après le premier tour : la ligne du parcours "
-                "reste sur deux rangées au plus, la conversation garde une marge de 2 px",
+                "tient sur quatre rangées au plus, la conversation garde une marge de 2 px",
                 str(m),
             )
             r.shot_element(f"c1-entete-{lang}-{width}", "section[data-pane='human']")
+        # V1: a 1366 x 768 laptop keeps the suggested prompts; below 751 px of height they give
+        # their row back, and the counter's list brings them back, usable.
+        for width, height, kept in ((1366, 768, True), (1280, 751, True), (1280, 750, False)):
+            page.set_viewport_size({"width": width, "height": height})
+            time.sleep(0.4)
+            m = page.evaluate(measure_js)
+            r.check(
+                m["reading"] and m["prompts"] is kept and m["chat"] >= 140,
+                f"{lang}, {width} x {height}, dernière étape à lire : prompts suggérés "
+                f"{'gardés' if kept else 'repliés'}, la conversation garde 138 px",
+                str(m),
+            )
+        page.set_viewport_size({"width": 1280, "height": 720})
+        page.click("#guide-count")
+        chip = page.locator("#suggested-prompts .suggested-prompt").first
+        text = chip.inner_text()
+        chip.click()
+        r.check(
+            page.input_value("#composer-input") == text,
+            f"{lang}, 1280 x 720 : le compteur ramène les prompts suggérés, un clic remplit "
+            "le champ",
+            page.input_value("#composer-input"),
+        )
+        page.click("#guide-count")
+        expect(chip).to_be_hidden()
+        page.click("#guide-count")
+        chip.focus()
+        # The list folded under a focused prompt (the tour's state changing does the same).
+        page.evaluate("() => document.getElementById('guide-count').click()")
+        r.check(
+            chip.is_visible() and chip.evaluate("n => document.activeElement === n"),
+            f"{lang}, 1280 x 720 : un prompt qui a le focus reste affiché et le garde",
+        )
+        page.fill("#composer-input", "")
     page.set_viewport_size({"width": 1280, "height": 720})
     _switch_language(r, "fr")
     r.launch("bare_llm")
@@ -35068,7 +35742,7 @@ def s_parcours_guide(r: Run) -> None:
     _guide_do(r, "2 sur 3, Envoyez le message.", turn=True)
     _guide_wait(r, seq, 2)
     r.check(
-        page.locator("#guide-do").is_hidden()
+        _flat(page.locator("#guide-do").inner_text()).startswith("Scénario suivant : ")
         and _guide_target(page) == ["div.bubble.bubble-model.guide-target"],
         "étape 3 (lecture) : pas de « Faire », la dernière réponse est désignée",
         str(_guide_target(page)),
@@ -35343,15 +36017,23 @@ def s_parcours_guide(r: Run) -> None:
     r.check(page.locator("#guide").is_visible(), "case « Parcours guidé » : le parcours revient")
 
 
-# U3: the fake changes an input only, the programme the page reads (the « Découverte » journey
-# ends on « LLM nu », a guided scenario), while `sessionStorage.u3_last` is set.
+# U3: the fake changes an input only, the programme the page reads, while `sessionStorage` says
+# so: `u3_last`, the « Découverte » journey ends on « LLM nu » (a guided scenario); `v1_read`,
+# the reasoning's second step (`manual`, as the session keeps it) loses its action, which makes
+# a step to read that is not the last one (no shipped scenario has one yet).
 _U3_LAST_JOURNEY_JS = """
 (() => {
   const alter = (value) => {
-    if (sessionStorage.getItem('u3_last') !== '1') return value;
     for (const p of [value?.program, value?.scenario_changed?.program, value?.payload?.program]) {
-      const journey = p?.journeys?.find((j) => j.id === 'discovery');
-      if (journey) journey.scenarios = ['system_prompt', 'bare_llm'];
+      if (sessionStorage.getItem('u3_last') === '1') {
+        const journey = p?.journeys?.find((j) => j.id === 'discovery');
+        if (journey) journey.scenarios = ['system_prompt', 'bare_llm'];
+      }
+      if (sessionStorage.getItem('v1_read') === '1') {
+        const all = (p?.modules ?? []).flatMap((m) => m.scenarios);
+        const step = all.find((x) => x.id === 'reasoning')?.guide_steps?.[1];
+        if (step) step.action = null;
+      }
     }
     return value;
   };
@@ -35361,6 +36043,53 @@ _U3_LAST_JOURNEY_JS = """
   Response.prototype.json = async function () { return alter(await json.call(this)); };
 })();
 """
+
+
+# V1: the element at the middle of `#guide-do` is the button itself (not covered, on screen).
+_V1_HIT_JS = """() => {
+  const node = document.getElementById('guide-do');
+  const b = node.getBoundingClientRect();
+  const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+  return Boolean(hit) && (hit === node || node.contains(hit));
+}"""
+
+
+def _guide_click(r: Run) -> None:
+    """One click on the tour's button, then the wait for the next step (a turn may run)."""
+    before = r.page.locator("#guide-count").inner_text()
+    r.page.click("#guide-do")
+    r.page.wait_for_function(
+        "(before) => document.getElementById('guide-count').innerText !== before"
+        " && document.getElementById('guide-do').getAttribute('aria-busy') !== 'true'",
+        arg=before,
+        timeout=30000,
+    )
+    r.wait_idle()
+    time.sleep(0.3)
+
+
+def _guide_walk(r: Run, clicks: int | None = None) -> int:
+    """Clicks « Faire cette étape » until the button offers to go on (`is-next`, `is-read`),
+    or `clicks` times; returns the number of clicks."""
+    done = 0
+    while done != clicks:
+        classes = r.page.locator("#guide-do").get_attribute("class") or ""
+        if clicks is None and ("is-next" in classes or "is-read" in classes):
+            break
+        if done >= 8:
+            raise RuntimeError("parcours guidé : le bouton ne propose jamais la suite")
+        _guide_click(r)
+        done += 1
+    return done
+
+
+def _guide_tick(r: Run, step: int) -> None:
+    """Ticks a step by hand in the list the counter opens, which closes after."""
+    seq = r.ev.mark()
+    r.page.click("#guide-count")
+    r.page.locator(f"#guide-check-{step}").check()
+    _guide_wait(r, seq, None)
+    r.page.click("#guide-count")
 
 
 # The share of a text really drawn on screen: its lines' boxes, probed at five points each (a
@@ -35396,7 +36125,9 @@ def s_scenario_suivant(r: Run) -> None:
     """U3: the tour done, « Faire cette étape » becomes « Scénario suivant : {titre} » in its
     place: warning read with it, same effect as the arrow in the journey chosen, focus kept, no
     launch by a double click, greyed during a turn, long title cut at 390 px in German and in
-    projection, end message and no button after the journey's last scenario."""
+    projection, end message and no button after the journey's last scenario.
+    V1: every step is reached by real clicks; module 1 walked by clicks alone; the last step,
+    only read, offers the next scenario; « C'est lu, étape suivante » on one that is not last."""
     page = r.page
     page.set_viewport_size({"width": 1600, "height": 900})
     _switch_language(r, "fr")
@@ -35410,19 +36141,151 @@ def s_scenario_suivant(r: Run) -> None:
     active = lambda: r.state()["scenario_changed"]["active"]  # noqa: E731
     focused = lambda: page.evaluate("() => document.activeElement.id")  # noqa: E731
 
-    def finish(scenario: str, last: int) -> None:
+    def finish(scenario: str) -> None:
+        """Clicks alone, until the button offers to go on."""
         # Launching the scenario already active announces no tour: another one first.
         if active() == scenario:
             r.launch("system_prompt")  # in the full programme and in « Découverte »
         seq = r.ev.mark()
         r.launch(scenario)
         _guide_wait(r, seq, 0)
+        _guide_walk(r)
+
+    count = page.locator("#guide-count")
+    step = page.locator("#guide-step")
+
+    # 0. Module 1 by clicks alone: each scenario reaches « Scénario suivant », which launches.
+    page.add_init_script(_U3_LAST_JOURNEY_JS)
+    r.reload_app()
+    if active() == "bare_llm":
+        r.launch("system_prompt")
+    r.launch("bare_llm")
+    module = ["bare_llm", "short_memory", "system_prompt", "reasoning", "native_tools"]
+    for (scenario, following), expected in zip(
+        itertools.pairwise(module), [2, 4, 3, 5], strict=True
+    ):
+        page.wait_for_function(
+            "() => !document.getElementById('guide').hidden"
+            " && document.getElementById('guide-count').innerText.startsWith('Étape 1 ')"
+        )
+        clicks = _guide_walk(r)
+        label = f"Scénario suivant : {titles[following]}"
+        r.check(
+            active() == scenario
+            and clicks == expected
+            and button.is_visible()
+            and _flat(button.inner_text()) == label
+            and warning.is_visible()
+            and page.evaluate(_V1_HIT_JS),
+            f"{scenario} : « {label} » atteint en {expected} clics, avec son avertissement",
+            f"{active()} {clicks} {_flat(button.inner_text())}",
+        )
+        if scenario == "bare_llm":
+            r.check(
+                _flat(count.inner_text()) == "Étape 3 sur 3"
+                and _flat(step.inner_text())
+                == "Lisez la réponse : le modèle a-t-il inventé l'heure ?"
+                and page.evaluate(_U3_SEEN_JS, "guide-step") >= 0.9  # 1 probe: the space
+                and _flat(warning.inner_text()) == "La conversation sera vidée.",
+                "LLM nu, étape 3 sur 3 : la consigne de lecture reste à l'écran",
+                f"{count.inner_text()!r} {step.inner_text()!r} {warning.inner_text()!r} "
+                f"{page.evaluate(_U3_SEEN_JS, 'guide-step')}",
+            )
+            for width, height, shot in (
+                (1440, 900, "v1-lecture-1440"),
+                (390, 844, "v1-lecture-390"),
+                (1440, 900, "v1-lecture-projection"),
+            ):
+                page.set_viewport_size({"width": width, "height": height})
+                alone = page.locator('.pane[data-pane="human"] [data-action="focus"]')
+                if width == 390:
+                    alone.click()
+                if shot.endswith("projection"):
+                    _toggle_projection(page, stage=True)
+                button.scroll_into_view_if_needed()
+                time.sleep(0.5)
+                chat = page.evaluate(
+                    "() => document.getElementById('chat').getBoundingClientRect().height"
+                )
+                hit = page.evaluate(_V1_HIT_JS)
+                r.shot(shot)
+                r.check(
+                    hit and chat >= 138 and page.evaluate(_U3_SEEN_JS, "guide-next-warning") == 1,
+                    f"{shot} : le bouton répond au clic, la conversation garde 138 px",
+                    f"{hit} {chat}",
+                )
+                if shot.endswith("projection"):
+                    _toggle_projection(page)
+                if width == 390:
+                    alone.click()
+            page.set_viewport_size({"width": 1600, "height": 900})
+        if scenario == "reasoning":
+            page.locator("#ctx").get_by_role("button", name="Fermer").click()
         seq = r.ev.mark()
-        r.api("POST", "/api/intentions/guide_mark", {"step": last, "done": True})
-        _guide_wait(r, seq, None)
+        button.click()
+        changed = r.ev.wait("scenario_changed", seq, lambda p, s=following: p["active"] == s, 30)
+        if scenario == "bare_llm":
+            ticked = [
+                e["payload"]
+                for e in r.ev.since(seq, "guide_changed")
+                if e["payload"]["scenario"] == "bare_llm" and e["payload"]["current"] is None
+            ]
+            r.check(
+                bool(ticked) and bool(changed),
+                "clic : la dernière étape est cochée, puis le scénario suivant est lancé",
+            )
+        r.wait_idle()
+    r.check(
+        active() == "native_tools" and page.locator("#guide").is_hidden(),
+        "module 1 parcouru par clics seulement, jusqu'au premier scénario du module 2",
+        str(active()),
+    )
+
+    # 0b. A step to read that is not the last: « C'est lu, étape suivante ».
+    page.evaluate("() => sessionStorage.setItem('v1_read', '1')")
+    try:
+        r.reload_app()
+        seq = r.ev.mark()
+        r.launch("reasoning")
+        _guide_wait(r, seq, 0)
+        _guide_walk(r, clicks=1)
+        r.check(
+            button.is_visible()
+            and _flat(button.inner_text()) == "C'est lu, étape suivante"
+            and button.get_attribute("aria-label") == "C'est lu, étape suivante"
+            and "is-read" in (button.get_attribute("class") or "")
+            and warning.is_hidden()
+            and page.evaluate(_V1_HIT_JS),
+            "étape à lire avant la fin : « C'est lu, étape suivante », sans avertissement",
+            _flat(button.inner_text()),
+        )
+        r.shot("v1-c-est-lu")
+        _pick_theme(page, "dark")
+        button.focus()
+        page.keyboard.press("Shift+Tab")
+        page.keyboard.press("Tab")
+        outline = r.css(button, "outline-style")
+        r.shot("v1-c-est-lu-sombre")
+        _pick_theme(page, "system")
+        button.focus()
+        seq = r.ev.mark()
+        page.keyboard.press("Enter")
+        _guide_wait(r, seq, 2)
+        r.check(
+            outline == "solid"
+            and focused() == "guide-do"
+            and _flat(count.inner_text()) == "Étape 3 sur 5"
+            and _flat(button.get_attribute("aria-label") or "") == "Faire cette étape",
+            "Entrée : l'étape lue est cochée, la suivante s'affiche, le focus reste",
+            f"{outline} {focused()} {_flat(count.inner_text())}",
+        )
+    finally:
+        page.evaluate("() => sessionStorage.removeItem('v1_read')")
+        r.reload_app()
 
     # 1. The tour done: the button's new role, its warning, no halo.
-    finish("bare_llm", 2)
+    finish("bare_llm")
+    _guide_tick(r, 2)
     wanted = f"Scénario suivant : {titles['short_memory']}"
     r.check(
         button.is_visible()
@@ -35446,11 +36309,7 @@ def s_scenario_suivant(r: Run) -> None:
     seq = r.ev.mark()
     r.launch("reasoning")
     _guide_wait(r, seq, 0)
-    r.send("Bonjour [raisonne]")
-    r.send("Encore bonjour")  # « Comparer deux tours » needs two
-    seq = r.ev.mark()
-    r.api("POST", "/api/intentions/guide_mark", {"step": 3, "done": True})
-    _guide_wait(r, seq, 4)
+    _guide_walk(r, clicks=4)  # « Comparer deux tours » is left
     seq = r.ev.mark()
     button.dblclick()
     _guide_wait(r, seq, None)
@@ -35463,9 +36322,10 @@ def s_scenario_suivant(r: Run) -> None:
     page.locator("#ctx").get_by_role("button", name="Fermer").click()
 
     # 3. During a turn: greyed with the arrow's own reason, a click does nothing.
-    finish("bare_llm", 2)
+    finish("bare_llm")
     seq = r.ev.mark()
-    r.api("POST", "/api/intentions/send", {"message": "[lent] Bonjour"})
+    page.fill("#composer-input", "[lent] Bonjour")
+    page.press("#composer-input", "Enter")
     r.wait_turn_started(seq, "tour lent")
     time.sleep(0.3)
     why = page.locator("#guide-do-d1-why")
@@ -35480,8 +36340,11 @@ def s_scenario_suivant(r: Run) -> None:
     r.ev.wait("turn_ended", seq, timeout=60)
     r.wait_idle()
     r.check(
-        active() == "bare_llm" and button.get_attribute("aria-disabled") is None,
-        "clic pendant le tour sans effet ; le bouton revient à la fin du tour",
+        active() == "bare_llm"
+        and button.get_attribute("aria-disabled") is None
+        and _flat(count.inner_text()) == "Étape 3 sur 3"  # V1: the step is not ticked either
+        and not page.locator("#guide-check-2").is_checked(),
+        "clic pendant le tour sans effet, l'étape reste à lire ; le bouton revient ensuite",
         str(active()),
     )
 
@@ -35503,7 +36366,7 @@ def s_scenario_suivant(r: Run) -> None:
     )
 
     # 4a. Enter held down: the repeats do not run the new scenario's first step (a message sent).
-    finish("bare_llm", 2)
+    finish("bare_llm")
     button.focus()
     seq = r.ev.mark()
     page.keyboard.down("Enter")
@@ -35520,7 +36383,7 @@ def s_scenario_suivant(r: Run) -> None:
     )
 
     # 4b. Two separate clicks while the launch is under way: one request.
-    finish("bare_llm", 2)
+    finish("bare_llm")
     held: list[Any] = []
     page.route("**/api/intentions/scenario", lambda route: held.append(route))
     try:
@@ -35547,7 +36410,8 @@ def s_scenario_suivant(r: Run) -> None:
     )
 
     # 4c. The next scenario has no tour: the focus goes to the message field.
-    finish("reasoning", 4)  # the last of module 1
+    finish("reasoning")  # the last of module 1
+    page.locator("#ctx").get_by_role("button", name="Fermer").click()
     button.focus()
     page.keyboard.press("Enter")
     ok, _ = r.poll(lambda: focused() == "composer-input", 5)
@@ -35564,13 +36428,13 @@ def s_scenario_suivant(r: Run) -> None:
         page.set_viewport_size({"width": width, "height": height})
         if width == 390:
             alone.click()  # the pane alone, as a phone shows it
-        finish("bare_llm", 2)
+        finish("bare_llm")
         r.send("Bonjour")
         seq = r.ev.mark()
         page.click("#clear-conversation")
         expect(page.locator("#d2-undo-button")).to_be_visible(timeout=5000)
-        r.api("POST", "/api/intentions/guide_mark", {"step": 2, "done": True})
-        _guide_wait(r, seq, None)
+        _guide_wait(r, seq, 0)  # erased: the tour starts again
+        _guide_tick(r, 2)  # a tick keeps the « Annuler » offer, a send would end it
         button.scroll_into_view_if_needed()
         time.sleep(0.3)
         covered = page.evaluate(_U3_COVERED_JS)
@@ -35589,7 +36453,7 @@ def s_scenario_suivant(r: Run) -> None:
 
     # 5. The journey chosen decides what comes next, as for the arrow.
     r.api("POST", "/api/intentions/progress", {"journey_id": "discovery", "done": []})
-    finish("bare_llm", 2)
+    finish("bare_llm")
     r.check(
         _flat(button.inner_text()) == f"Scénario suivant : {titles['system_prompt']}",
         "parcours Découverte : après LLM nu vient Prompt système",
@@ -35602,13 +36466,13 @@ def s_scenario_suivant(r: Run) -> None:
 
     # 6. Long title cut: 390 px in German, then projection.
     page.set_viewport_size({"width": 1280, "height": 720})
-    finish("bare_llm", 2)
+    finish("bare_llm")
     height = page.evaluate("() => document.getElementById('chat').getBoundingClientRect().height")
     r.check(height >= 138, "1280 x 720 : la conversation garde ses 138 px", str(height))
     r.shot("u3-scenario-suivant-1280")
     page.set_viewport_size({"width": 1600, "height": 900})
     _switch_language(r, "de")
-    finish("bare_llm", 2)
+    finish("bare_llm")
     page.set_viewport_size({"width": 390, "height": 844})
     focus = page.locator('.pane[data-pane="human"] [data-action="focus"]')
     focus.click()
@@ -35664,12 +36528,17 @@ def s_scenario_suivant(r: Run) -> None:
     _switch_language(r, "fr")
 
     # 7. The journey's last scenario: the end message, no dead button.
-    page.add_init_script(_U3_LAST_JOURNEY_JS)
     page.evaluate("() => sessionStorage.setItem('u3_last', '1')")
     try:
         r.api("POST", "/api/intentions/progress", {"journey_id": "discovery", "done": []})
         r.reload_app()
-        finish("bare_llm", 2)
+        finish("bare_llm")
+        r.check(
+            _flat(button.inner_text()) == "C'est lu, étape suivante" and warning.is_hidden(),
+            "dernier scénario du parcours : la dernière étape à lire se valide",
+            _flat(button.inner_text()),
+        )
+        _guide_click(r)
         r.check(
             _flat(page.locator("#guide-step").inner_text())
             == "Parcours terminé. C'était le dernier scénario du parcours."
@@ -40949,6 +41818,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("cache_module", s_cache_module),  # V1.3 story 6: le module « Cache »
     ("agent_eval", s_agent_eval),  # V1.5 story 4 (CAP-4), U7: the tab « Évaluation »
     ("evaluation_page", s_evaluation_page),  # U7: seven tabs, the page's displays
+    ("evaluation_reponses", s_evaluation_reponses),  # V13: the whole texts of the tries
 ]
 
 
