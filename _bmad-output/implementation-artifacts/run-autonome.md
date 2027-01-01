@@ -180,3 +180,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 17:18 · V7 · revue passe 1 · 1 high (CI rouge), 2 medium, 1 low corrigés ; E2E 189 + 113, 0 échec ; second avis sur les corrections avant fusion · be11da11
 - 2027-01-01 17:18 · V7 · Proposé pour REVIEW.md · volet ouvert seul à 390 px : l'élément annoncé est visible dedans (mesurer sa position), pas seulement ouvert · -
 - 2027-01-01 17:18 · V7 · recette · native_tools à 390 px ; petit modèle réel qui n'appelle pas l'outil ; global_memory, vider puis Annuler ; rag en allemand, index construit ; 1366 × 650 : conversation de 102 px en fin de parcours · -
+- 2027-01-01 17:20 · V7 · second avis sur corrections · 2 medium probables sur les étapes passées à la main : effet voulu (une étape peut se cocher un tour trop tôt, jamais de blocage), 4 low ; fusion dès CI verte · be11da11
