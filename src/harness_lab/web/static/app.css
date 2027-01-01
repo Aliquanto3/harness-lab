@@ -4451,6 +4451,10 @@ p.brick-pending {
       text-overflow: ellipsis;
     }
 
+    .guide-step {
+      margin-left: var(--spacing-1);
+    }
+
     .guide-do:is(.is-read, .is-skip) {
       width: 24px;
       margin: 0 0 0 var(--spacing-1);
