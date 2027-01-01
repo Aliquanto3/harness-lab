@@ -147,3 +147,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 15:46 · V13 · second avis sur corrections · 0 medium, 0 high, 4 low non bloquants ; à fusionner dès CI verte · 744be4dd
 - 2027-01-01 15:57 · V6 · CI · verte · 337b5473
 - 2027-01-01 15:57 · V6 · fusion · PR #428 MERGED · 8f34f5bc
+- 2027-01-01 16:06 · V3 · revue passe 1 · 1 medium corrigé (« * » des économies partielles), 742 + 491 tests, 220 vérifications E2E avant la fusion de main, 0 échec ; E2E non rejoués après · b98f251a
