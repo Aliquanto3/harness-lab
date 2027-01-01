@@ -75,19 +75,21 @@ def surprisal_reason(*, loaded: bool, active: Any, cloud: Any, can_measure: bool
     return None
 
 
-def estimate_usd(entry: Any, chars: int, chars_per_token: float) -> float | None:
-    """The cost of rewriting one text of `chars` characters with the cloud `entry`: its
-    prompt (the instruction and the text) and an answer half as long, at the declared prices;
-    `None` without declared prices."""
+def estimate_usd(
+    entry: Any, chars: int, chars_per_token: float, ratio: float = 1.0
+) -> float | None:
+    """The most rewriting one text of `chars` characters should cost with the cloud `entry`:
+    its prompt (the instruction and the text) and an answer as long as the text, the limit the
+    call is sent with (V6), at the declared prices; `None` without declared prices. `ratio`:
+    the provider's tokens for one estimated, as learned; one below 1 never lowers the cost."""
     pricing = entry.pricing
     if pricing is None:
         return None
-    tokens = max(1, round(chars / chars_per_token))
-    prompt = tokens + INSTRUCTION_TOKENS
+    ratio = max(1.0, ratio)
+    tokens = max(1, math.ceil(chars / chars_per_token * ratio))
+    prompt = tokens + math.ceil(INSTRUCTION_TOKENS * ratio)
     prices = effective_pricing(pricing, prompt)
-    return (
-        prompt * prices.input_usd_per_mtok + (tokens // 2) * prices.output_usd_per_mtok
-    ) / 1_000_000
+    return (prompt * prices.input_usd_per_mtok + tokens * prices.output_usd_per_mtok) / 1_000_000
 
 
 def cost_text(usd: float, lang: str) -> str:
@@ -109,9 +111,10 @@ def availability(
     rules_reason: Any,
     chars_per_token: float,
     lang: str,
+    ratio: float = 1.0,
 ) -> Availability:
     """`variant`'s state against the model loaded now. `rules_reason`: why Headroom cannot be
-    used (its own message), `None` when it can."""
+    used (its own message), `None` when it can; `ratio`: `estimate_usd`'s."""
     if variant == "rules":
         if rules_reason and not isinstance(rules_reason, Message):
             rules_reason = Message("common.verbatim", text=str(rules_reason))
@@ -126,7 +129,7 @@ def availability(
         return Availability(variant, Message("compression.variants.reasons.no_model"), None)
     if cloud is None:
         return Availability(variant, None, Message("compression.variants.notes.abstractive_local"))
-    usd = estimate_usd(cloud, TYPICAL_CHARS, chars_per_token)
+    usd = estimate_usd(cloud, TYPICAL_CHARS, chars_per_token, ratio)
     where = {"provider": cloud.provider, "hosting": cloud.hosting_text}
     if usd is None:
         return Availability(
