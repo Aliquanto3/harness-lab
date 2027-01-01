@@ -58,3 +58,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 13:00 · V13 · dev · lancé (Opus), fiche · 1439c8d0
 - 2027-01-01 13:49 · V2 · dev · fini, 684 + 669 tests ciblés, 9 scénarios E2E verts · a052de31
 - 2027-01-01 13:50 · V2 · PR · #424 ouverte ; second avis lancé (Haiku) · a052de31
+- 2027-01-01 13:50 · V5 · décision · ajout au périmètre : en-tête de tour (chiffres encore en Sora 600, durée et coût sans icône), signalé par V2 et nommé par aucune story · -
