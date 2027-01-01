@@ -193,3 +193,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 18:23 · V8 · écart · compaction : les trois prompts du scénario ne débordent pas avec le faux modèle, l'E2E allonge le troisième ; débordement réel à vérifier en revue · -
 - 2027-01-01 18:23 · V8 · recette · garde-fous en anglais : « Block » arrête aussi le prompt du document piégé (faux positif sur un lieu), ce qui contredit « no guardrail reacts » · -
 - 2027-01-01 18:28 · V8 · second avis · 2 high, 2 medium, 3 low ; revue lancée sans attendre la CI · ca58b508
+- 2027-01-01 18:28 · V8 · décision · lethal_trio : l'apprenant choisit lui-même le côté à couper, pas de bouton qui le fait à sa place ; compaction : le débordement doit arriver avec les prompts livrés, quel que soit le modèle, si le contenu du scénario le permet · -
