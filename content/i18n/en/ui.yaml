@@ -1917,6 +1917,7 @@ mcp:
     cloud: "Model · NETWORK · {provider}"
   phase:
     connect: "Handshake · {server}"
+    connect_stateless: "Stateless · {server}"
     call_hand: "Tool call · by hand"
     call_model: "Tool call · by the model"
     read: "Resource read · {uri}"

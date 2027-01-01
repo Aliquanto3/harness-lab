@@ -772,11 +772,15 @@ function outboundPayload(request) {
   return box;
 }
 
+// V12: a stateless opening has no handshake, except after a fallback, where it did take place
+// (known at the phase's end).
+const isStateless = (phase) => phase.start?.revision === "stateless" && !phase.end?.revision_fallback_text;
+
 function phaseTitle(phase) {
   const server = serverLabel(phase.server);
   switch (phase.exchange) {
     case "connect":
-      return t("mcp.phase.connect", { server });
+      return t(isStateless(phase) ? "mcp.phase.connect_stateless" : "mcp.phase.connect", { server });
     case "call":
       return t(phase.by === "model" ? "mcp.phase.call_model" : "mcp.phase.call_hand");
     case "read":
@@ -815,13 +819,11 @@ function phaseSummary(phase) {
 }
 
 // The texts of a phase's « Pourquoi ». « Par le modèle » is an `ask` without `of`: the phase
-// of a tool call. G8: a stateless opening has no handshake, except after a fallback, where it
-// did take place (known at the phase's end). S32: why it has none is a text on the protocol's
+// of a tool call. G8: a stateless opening (`isStateless`). S32: why it has none is a text on the protocol's
 // versions, kept in « Révision du protocole »: no « Pourquoi » here (null).
 function phaseWhyKey(phase) {
   const kind = phase.exchange === "ask" && phase.by === "model" ? "call" : phase.exchange;
-  const stateless = phase.start?.revision === "stateless" && !phase.end?.revision_fallback_text;
-  return kind === "connect" && stateless ? null : `phases.${kind}`;
+  return kind === "connect" && isStateless(phase) ? null : `phases.${kind}`;
 }
 
 function renderPhaseWhy(node, phase) {

@@ -1936,6 +1936,7 @@ mcp:
     cloud: "Modèle · RÉSEAU · {provider}"
   phase:
     connect: "Handshake · {server}"
+    connect_stateless: "Stateless · {server}"
     call_hand: "Appel d'outil · à la main"
     call_model: "Appel d'outil · par le modèle"
     read: "Lecture de ressource · {uri}"

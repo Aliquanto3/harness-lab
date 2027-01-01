@@ -895,7 +895,7 @@ une à une, quand elles interviennent. Sur un écran étroit, les fenêtres se s
   un clic l'ouvre : ce que fait la méthode, le JSON du message et, pour un serveur public, la
   requête HTTP sortante
   (« 🌐 RÉSEAU · Données sortantes », en-têtes et corps). Les flèches sont regroupées par
-  phase (« Handshake · … », « Appel d'outil · à la main »…), les phases passées repliées.
+  phase (« Handshake · … » ou « Stateless · … » selon la révision, « Appel d'outil · à la main »…), les phases passées repliées.
   ◀ ▶ parcourent les flèches une à une ; « Suivre le direct » revient à la dernière, et
   « ↓ N nouveaux messages » signale celles arrivées pendant une relecture.
 - **Ce que le harnais voit.** Pendant la connexion, une phrase dit ce que le harnais demande et à

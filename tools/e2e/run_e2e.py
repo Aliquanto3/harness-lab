@@ -10470,6 +10470,9 @@ def s_mcp_protocole(r: Run) -> None:
     def methods() -> list[str | None]:
         return [row["method"] for row in _mcp_rows(r, "rpc")]
 
+    def opening() -> str:
+        return " ".join(page.locator("#mcp-seq .mcp-phase-title").first.inner_text().split())
+
     def names() -> list[str]:
         return [" ".join(name.split()) for name in buttons.all_inner_texts()]
 
@@ -10530,7 +10533,9 @@ def s_mcp_protocole(r: Run) -> None:
         expect(page.locator('#mcp-seq li.mcp-row[data-method="initialize"]').first).to_be_visible()
         seen = methods()
         r.check(
-            "notifications/initialized" in seen and "server/discover" not in seen,
+            "notifications/initialized" in seen
+            and "server/discover" not in seen
+            and "Handshake · Glossaire HarnessLab" in opening(),
             "V12 : « Handshake » puis « Se connecter » : initialize dans « Les échanges »",
             str(seen),
         )
@@ -10548,7 +10553,10 @@ def s_mcp_protocole(r: Run) -> None:
         ).to_be_visible(timeout=15_000)
         seen = methods()
         r.check(
-            "initialize" not in seen and "notifications/initialized" not in seen,
+            "initialize" not in seen
+            and "notifications/initialized" not in seen
+            and "Stateless · Glossaire HarnessLab" in opening()
+            and "Handshake" not in opening(),
             "V12 : « Stateless » puis « Reconnecter » : server/discover, sans initialize",
             str(seen),
         )
