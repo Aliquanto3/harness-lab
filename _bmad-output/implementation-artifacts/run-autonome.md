@@ -99,3 +99,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 14:58 · V12 · capitalisation · Proposé pour REVIEW.md : texte ajouté dans un volet qui doit tenir sans défilement : le mesurer à 1366 × 768 en fr, en et de, avec un message d'état affiché · -
 - 2027-01-01 14:59 · V6 · CI · verte avant revue · 5f217708
 - 2027-01-01 14:59 · V6 · review · lancé (Opus) · 5f217708
+- 2027-01-01 15:06 · V11 · CI · verte avant revue · e7051803
