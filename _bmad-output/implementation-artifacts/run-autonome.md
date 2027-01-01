@@ -51,3 +51,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 ## Journal
 
 - 2027-01-01 13:00 · run · décision · CI de main vérifiée : suite complète verte sur 823da3e8 (18 min, Windows et Ubuntu), 1439c8d0 n'ajoute que des documents (CI verte) ; run du lot V lancé, 13,2 Go libres, pool 2,38 Go, quota vert (7 jours : 6 %) · 1439c8d0
+- 2027-01-01 13:00 · V1 · dev · lancé (Sonnet), sans cadrage · 1439c8d0
