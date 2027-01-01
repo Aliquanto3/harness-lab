@@ -38,9 +38,9 @@ Les six messages de retours du 2026-12-29 au 2026-12-31 ont été comparés au c
 | R15 | LLM, Transformation | « Ralenti… » sur fond orange ou jaune clair | V10 | codé (PR 427) | à prendre |
 | R16 | LLM, Transformation | Ralentir encore un peu plus | V10 | codé (PR 427) | à prendre |
 | R17 | LLM, Transformation | Une, deux et trois flèches sur Lent, Normal, Rapide | V10 | codé (PR 427) | à prendre |
-| R18 | LLM, Sortie | Le token encadré ne se coupe plus en deux lignes | V11 | à faire | |
+| R18 | LLM, Sortie | Le token encadré ne se coupe plus en deux lignes | V11 | codé (PR 429) | à prendre |
 | R19 | LLM, Sortie | Icônes en couleur | V2 | codé (PR 424) | à prendre |
-| R20 | LLM, Génération | Résultats A et B alignés | V11 | à faire | |
+| R20 | LLM, Génération | Résultats A et B alignés | V11 | codé (PR 429) | à prendre |
 | R21 | LLM, Génération | Icônes en couleur | V2 | codé (PR 424) | à prendre |
 | R22 | LLM, Génération | Colonnes du tableau rapprochées | V2 | codé (PR 424) | à prendre |
 | R23 | LLM, Lecture | Icônes en couleur, les mêmes qu'ailleurs | V2 | codé (PR 424) | à prendre |
