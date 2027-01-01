@@ -10558,6 +10558,7 @@ def s_mcp_protocole(r: Run) -> None:
             ("en", "Handshake (before)", "“The exchanges”"),
             ("de", "Handshake (vorher)", "„Der Austausch“"),
         ):
+            r.goto_app()
             _switch_language(r, lang)
             _goto_mcp(r)
             r.check(
