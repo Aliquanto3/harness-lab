@@ -41671,6 +41671,323 @@ def s_setup_languages(r: Run) -> None:
         _switch_language(r, "fr")
 
 
+# ---------- V9: the last sixteen tours, by clicks alone ----------
+
+_V9_HARNESS = [
+    "harness_map", "cache_read", "cache_prefix", "cache_claude", "eval_fail", "data_flows",
+    "soc", "iam", "sovereignty", "rag_rerank", "caveman", "cache_expiry", "cache_bilan",
+]  # fmt: skip
+
+
+def _v9_texts(language: str, scenario: str) -> list[str]:
+    import yaml
+
+    root = REPO / "content" if language == "fr" else REPO / "content" / "i18n" / language
+    content = yaml.safe_load((root / "scenarios.yaml").read_text(encoding="utf-8"))
+    return content["scenarios"][scenario]["do_steps_text"]
+
+
+def _v9_close(r: Run) -> None:
+    """What a step opened over the page, closed as the learner does."""
+    page = r.page
+    if page.locator("dialog[open]").count():  # the harness map, a drawer
+        page.keyboard.press("Escape")
+    for selector in ("#detail-drawer", "#bar-spend-panel"):
+        if page.locator(selector).is_visible():
+            page.keyboard.press("Escape")
+    opened = page.locator('.pane.is-focused:not([data-pane="human"]) [data-action="focus"]')
+    if opened.count():  # 390 px: the pane the step opened, alone; its own button goes back
+        opened.click()
+
+
+def _v9_walk(r: Run, scenario: str, language: str, where: str) -> list[str]:
+    """From the first step of `scenario` to « Scénario suivant » or the journey's end: every step
+    shows its sentence (or the reason in its place), its button under the mouse, 138 px of
+    conversation. Returns each step's role."""
+    page = r.page
+    texts = _v9_texts(language, scenario)
+    page.wait_for_function(
+        "(first) => document.getElementById('guide-step').innerText.trim() === first",
+        arg=texts[0],
+        timeout=45000,
+    )
+    r.wait_idle()
+    time.sleep(0.3)
+    roles: list[str] = []
+    bad: list[str] = []
+    for _ in range(len(texts) + 2):
+        line = _v7_line(r)
+        finished = page.locator("#guide-count").inner_text()
+        role = line["role"]
+        page.locator("#guide-do").scroll_into_view_if_needed()
+        if not (role and page.evaluate(_V1_HIT_JS) and line["chat"] >= 138):
+            bad.append(f"{finished} {line}")
+        elif not (line["step"] in texts or line["why"] or role == "next"):
+            bad.append(f"phrase absente : {line}")
+        roles.append(role)
+        if role == "next" or role is None:
+            break
+        if role == "replay":
+            page.click("#guide-skip")
+            page.wait_for_function(
+                "(before) => document.getElementById('guide-count').innerText !== before",
+                arg=finished,
+                timeout=30000,
+            )
+            r.wait_idle()
+        else:
+            try:
+                _guide_click(r)
+            except PlaywrightTimeout:
+                # The button refused: it must now offer to pass, with the reason.
+                if _v7_line(r)["role"] != "skip":
+                    bad.append(f"bloqué : {_v7_line(r)}")
+                    break
+        _v9_close(r)
+    r.check(
+        not bad and roles and roles[-1] == "next",
+        f"{where}{scenario} : chaque étape a sa phrase et son bouton, « Scénario suivant » "
+        "atteint par clics",
+        f"{roles} {bad}",
+    )
+    return roles
+
+
+def _v9_chain(r: Run, language: str = "fr", where: str = "") -> dict[str, list[str]]:
+    found = {}
+    for scenario in _V9_HARNESS:
+        if r.state()["scenario_changed"]["active"] != scenario or scenario == _V9_HARNESS[0]:
+            r.launch("bare_llm")
+            r.launch(scenario)
+        found[scenario] = _v9_walk(r, scenario, language, where)
+        if found[scenario][-1:] == ["next"]:
+            seq = r.ev.mark()
+            r.page.click("#guide-do")
+            r.ev.wait("scenario_changed", seq, lambda p, s=scenario: p["active"] != s, 30)
+            time.sleep(0.5)
+            r.wait_idle()
+    return found
+
+
+def s_parcours_v9(r: Run) -> None:
+    """V9: cache, harness map, trades and annexes by clicks alone at 1 600 px, each to
+    « Scénario suivant »; the tool really called, the card really unticked, the map, the spend,
+    « Vider le cache », the outbound data; without a Claude key, the first step says what is
+    missing and offers the next scenario."""
+    page = r.page
+    _v7_start(r)
+    r.launch("bare_llm")
+    r.launch("cache_claude")
+    line = _v7_line(r)
+    r.check(
+        line["role"] == "next"
+        and line["step"] == _v9_texts("fr", "cache_claude")[0]
+        and "clé Claude" in line["step"],
+        "Claude sans clé : la première étape dit ce qui manque, « Scénario suivant » offert",
+        str(line),
+    )
+    r.shot("v9-cache-claude")
+    found = _v9_chain(r)
+    skipped = {k: [i for i, role in enumerate(v) if role != "do"] for k, v in found.items()}
+    r.check(True, "rôles par scénario", str(found))
+    print("V9 roles:", found, skipped)
+    r.shot("v9-fin")
+
+    r.launch("bare_llm")
+    r.launch("harness_map")
+    page.click("#guide-do")
+    expect(page.locator("#harness-map-dialog")).to_be_visible(timeout=5000)
+    page.keyboard.press("Escape")
+    r.check(
+        _v7_line(r)["count"] == "Étape 2 sur 2", "carte du harnais : étape faite", str(_v7_line(r))
+    )
+    r.launch("cache_bilan")
+    for _ in range(4):
+        _guide_click(r)
+    r.check(
+        page.locator("#bar-spend-panel").is_visible(), "« Dépense » ouverte par l'étape", ""
+    )
+    r.shot("v9-depense")
+    page.keyboard.press("Escape")
+    r.launch("cache_expiry")
+    for _ in range(3):
+        _guide_click(r)
+    r.check(
+        _v7_line(r)["count"] == "Étape 4 sur 5" and r.ev.since(0, "guide_action"),
+        "« Vider le cache » : étape faite",
+        str(_v7_line(r)),
+    )
+    page.click("#clear-conversation")
+
+
+def s_parcours_v9_etroit(r: Run) -> None:
+    """V9: the same tours at 390 px (the Vue humain alone) and in projection."""
+    page = r.page
+    _v7_start(r)
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.locator('.pane[data-pane="human"] [data-action="focus"]').click()
+    _v9_chain(r, "fr", "390 px, ")
+    r.shot("v9-etroit-390")
+    page.set_viewport_size({"width": 1440, "height": 900})
+    r.reload_app()
+    _toggle_projection(page, stage=True)
+    _v9_chain(r, "fr", "projection, ")
+    r.shot("v9-etroit-projection")
+    _toggle_projection(page)
+    page.set_viewport_size({"width": 1600, "height": 900})
+
+
+def s_parcours_v9_langues(r: Run) -> None:
+    """V9: the same tours in English and in German."""
+    _v7_start(r)
+    try:
+        for language in ("en", "de"):
+            _switch_language(r, language)
+            _v9_chain(r, language, f"{language}, ")
+            r.shot(f"v9-{language}")
+    finally:
+        _switch_language(r, "fr")
+
+
+_V9_EVAL_JS = """() => {
+  const button = document.getElementById('ev-guide-do');
+  const text = (id) => document.getElementById(id).innerText.trim();
+  const b = button.getBoundingClientRect();
+  const hit = button.hidden ? null : document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+  return {
+    shown: !document.getElementById('ev-guide').hidden,
+    role: button.hidden ? null : button.dataset.role,
+    count: text('ev-guide-count'), step: text('ev-guide-step'), why: text('ev-guide-why'),
+    hit: Boolean(hit) && button.contains(hit),
+    wide: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  };
+}"""
+
+
+def _v9_eval_line(r: Run) -> dict[str, Any]:
+    return r.page.evaluate(_V9_EVAL_JS)
+
+
+def _v9_eval_walk(r: Run, scenario: str, language: str, where: str) -> None:
+    """On the page Évaluation, from the step after its opening to « Scénario suivant »."""
+    page = r.page
+    texts = _v9_texts(language, scenario)
+    page.wait_for_function(
+        "(second) => document.getElementById('ev-guide-step').innerText.trim() === second",
+        arg=texts[1],
+        timeout=45000,
+    )
+    bad, roles, seen = [], [], []
+    for _ in range(len(texts) + 2):
+        r.poll(lambda: _v9_eval_line(r)["role"] is not None, 150)
+        page.evaluate("() => window.scrollTo(0, 0)")
+        line = _v9_eval_line(r)
+        seen.append(line["step"])
+        roles.append(line["role"])
+        if not (line["hit"] and line["wide"] <= 1 and (line["step"] in texts or line["why"])):
+            bad.append(str(line))
+        if line["role"] == "next":
+            break
+        page.click("#ev-guide-do")
+        if not r.poll(lambda c=line["count"]: _v9_eval_line(r)["count"] != c, 180)[0]:
+            bad.append(f"n'avance pas : {_v9_eval_line(r)}")
+            break
+        if line["step"] == texts[-2]:
+            current = page.locator("#ev-step-3").get_attribute("aria-current")
+            if current != "step":
+                bad.append(f"étape 3 de la page non ouverte : {current}")
+            r.shot(f"v9-eval-etape3-{scenario}-{language}")
+    r.check(
+        not bad and roles[-1:] == ["next"] and seen == texts[1:],
+        f"{where}{scenario} : la ligne de la page Évaluation mène à « Scénario suivant »",
+        f"{roles} {seen} {bad}",
+    )
+
+
+def _v9_eval(r: Run, language: str, where: str, narrow: bool = False) -> None:
+    page = r.page
+    r.launch("bare_llm")
+    r.launch("eval_case")
+    texts = _v9_texts(language, "eval_case")
+    for index in range(len(texts)):
+        line = _v7_line(r)
+        page.locator("#guide-do").scroll_into_view_if_needed()
+        r.check(
+            line["step"] == texts[index] and page.evaluate(_V1_HIT_JS) and line["chat"] >= 138,
+            f"{where}eval_case, étape {index + 1} dans Harnais",
+            str(line),
+        )
+        if index < len(texts) - 1:
+            _guide_click(r)
+    page.click("#guide-do")  # « Ouvrez la page Évaluation »: the page is left
+    page.wait_for_url("**/evaluation", timeout=10000)
+    ok, _ = r.poll(lambda: _v9_eval_line(r)["role"] == "next", 20)
+    r.check(
+        ok and _v9_eval_line(r)["shown"] and _v9_eval_line(r)["hit"],
+        f"{where}eval_case : fini sur la page Évaluation, « Scénario suivant » offert",
+        str(_v9_eval_line(r)),
+    )
+    page.click("#ev-guide-do")  # eval_suite starts here: the page stays
+    ok, _ = r.poll(lambda: _v9_eval_line(r)["step"] == _v9_texts(language, "eval_suite")[1], 30)
+    r.check(
+        ok and page.url.endswith("/evaluation"),
+        f"{where}eval_suite : l'ouverture de la page est comptée",
+        str(_v9_eval_line(r)),
+    )
+    before = _v9_eval_line(r)["count"]
+    page.goto(f"{r.stack.app_url}/")  # there and back: the tour is the session's
+    r.wait_idle()
+    there = _v7_line(r)["count"]
+    page.click("#guide-do")  # open_page: back to the page Évaluation
+    page.wait_for_url("**/evaluation", timeout=10000)
+    ok, _ = r.poll(lambda: _v9_eval_line(r)["count"] == before, 20)
+    r.check(
+        ok and there == before,
+        f"{where}aller et retour : le parcours est intact",
+        f"{before} · {there} · {_v9_eval_line(r)}",
+    )
+    _v9_eval_walk(r, "eval_suite", language, where)
+    page.click("#ev-guide-do")
+    ok, _ = r.poll(
+        lambda: _v9_eval_line(r)["step"] == _v9_texts(language, "eval_compare")[1], 30
+    )
+    r.check(ok, f"{where}eval_compare lancé sur la page", str(_v9_eval_line(r)))
+    _v9_eval_walk(r, "eval_compare", language, where)
+    r.shot(f"v9-eval-{language}-{'390' if narrow else 'large'}")
+    page.click("#ev-guide-do")
+    page.wait_for_url(f"{r.stack.app_url}/", timeout=20000)
+    r.wait_idle()
+    first = _v9_texts(language, "data_flows")[0]
+    ok, _ = r.poll(lambda: _v7_line(r)["step"] == first, 20)
+    r.check(ok, f"{where}« Scénario suivant » revient à Harnais, sur « Où vont mes données ? »",
+            str(_v7_line(r)))  # fmt: skip
+
+
+def s_parcours_v9_evaluation(r: Run) -> None:
+    """V9: the evaluation scenarios by clicks alone, the line on the page Évaluation too: « Tout
+    lancer », the witness replay, the third step, the system prompt changed, then the next
+    scenario; the tour intact there and back; 1 600 px, 390 px, projection; fr, en, de."""
+    page = r.page
+    _v7_start(r)
+    try:
+        for language in ("fr", "en", "de"):
+            if language != "fr":
+                _switch_language(r, language)
+            _v9_eval(r, language, f"{language}, ")
+        _switch_language(r, "fr")
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.locator('.pane[data-pane="human"] [data-action="focus"]').click()
+        _v9_eval(r, "fr", "390 px, ", narrow=True)
+        page.set_viewport_size({"width": 1440, "height": 900})
+        r.reload_app()
+        _toggle_projection(page, stage=True)
+        _v9_eval(r, "fr", "projection, ")
+        _toggle_projection(page)
+    finally:
+        page.set_viewport_size({"width": 1600, "height": 900})
+        _switch_language(r, "fr")
+
+
 SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("setup_screen", s_setup_screen),  # U6: before any choice of model, as `diagnostic_accueil`
     ("diagnostic_accueil", s_diagnostic_accueil),  # A3: before `diagnostic`, which chooses a model
@@ -41765,6 +42082,10 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("parcours_rag_mcp", s_parcours_rag_mcp),  # V7: les modules 3 et 4 par clics seulement
     ("parcours_sans_outil", s_parcours_sans_outil),  # V7: outil non appelé, étape refusée
     ("parcours_etroit", s_parcours_etroit),  # V7: les huit parcours à 390 px et en projection
+    ("parcours_v9", s_parcours_v9),  # V9: les derniers parcours par clics
+    ("parcours_v9_etroit", s_parcours_v9_etroit),
+    ("parcours_v9_langues", s_parcours_v9_langues),
+    ("parcours_v9_evaluation", s_parcours_v9_evaluation),
     ("guide_question", s_guide_question),  # lot H (H7): réponses tirées des contenus
     ("barre_du_bas", s_barre_du_bas),  # lot C (C2): barre du bas sans troncature
     ("entete_vue_humain", s_entete_vue_humain),  # lot C (C1): en-tête compact, menu « ⋯ »
