@@ -141,3 +141,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 15:37 · V6 · reporté · « Cause : {cause}. » double le point dans les notices RAG et garde-fous (main.bricks.notice_cause), préexistant · -
 - 2027-01-01 15:37 · V6 · recette · figer le bandeau aussi avec la puce « volet lié » de la barre du bas, non testée · -
 - 2027-01-01 15:41 · V11 · CI · verte · 46576167
+- 2027-01-01 15:41 · V11 · fusion · PR #429 MERGED · 503d278b
