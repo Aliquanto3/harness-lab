@@ -105,3 +105,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 15:08 · V1 · dev · fini, 208 + 633 + 354 tests ciblés, E2E verts (scenario_suivant 58/0) · ecc23578
 - 2027-01-01 15:08 · V1 · PR · #431 ouverte ; second avis lancé (Haiku) · ecc23578
 - 2027-01-01 15:08 · V7 · décision · critère ajouté : une action refusée laisse toujours un bouton (trouvé par V1, modèle sans raisonnement) · -
+- 2027-01-01 15:08 · V7 · dev · lancé (Opus), fiche, empilé sur la branche de V1, worktree hl-w10 · ecc23578
