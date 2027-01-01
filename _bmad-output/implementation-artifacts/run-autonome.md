@@ -9,7 +9,7 @@ Spec : `_bmad-output/specs/spec-harness-lab-retours-2027-01-01/SPEC.md` (14 stor
 | Dans le run | Lot V (V1 à V14) | V14 : recette par preuves ; la 2.12.0 n'est **pas** publiée, arrêt avant |
 | Hors run | Lots J à Q, lot I | en pause |
 
-Au plus 5 stories en développement et 7 agents actifs (poste saturé à 6 et 8 le 2026-12-31) ; un seul E2E à la fois.
+Au plus 5 stories en développement et 7 agents actifs (poste saturé à 6 et 8 le 2026-12-31) ; deux E2E au plus, par le verrou.
 
 ## Règles
 
@@ -102,3 +102,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 15:06 · V11 · CI · verte avant revue · e7051803
 - 2027-01-01 15:06 · V11 · review · lancé (Opus) · e7051803
 - 2027-01-01 15:07 · run · décision · verrou E2E porté à 2 places, dans l'ordre d'arrivée : 7 parcours en attente, V1 bloquée 41 min, processeur à 37 % ; ports libres et dossiers temporaires distincts vérifiés dans stack.py ; retour à une place si des échecs de charge apparaissent · -
+- 2027-01-01 15:08 · V1 · dev · fini, 208 + 633 + 354 tests ciblés, E2E verts (scenario_suivant 58/0) · ecc23578
