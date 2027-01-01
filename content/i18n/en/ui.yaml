@@ -143,6 +143,7 @@ common:
       saved: "saved {amount}"
       overcost: "cache surcharge {amount}"
       time_saved: "{seconds} s of computing saved"
+      price_unknown: "unknown price"
       panel_title: "Session summary"
       detail_link: "Detail per call"
       without_optimization: "Without cache or compression"

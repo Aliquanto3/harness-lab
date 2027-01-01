@@ -143,6 +143,7 @@ common:
       saved: "gespart {amount}"
       overcost: "Mehrkosten des Cache {amount}"
       time_saved: "{seconds} s Rechenzeit gespart"
+      price_unknown: "Preis unbekannt"
       panel_title: "Bilanz der Sitzung"
       detail_link: "Detail je Aufruf"
       without_optimization: "Ohne Cache und Kompression"
