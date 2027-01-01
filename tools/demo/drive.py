@@ -1,12 +1,13 @@
 """Drive a running HarnessLab for the README demo: screenshots and a manifest per sequence.
 
-Six sequences, one folder each under `<frames>`: `main`, the « LLM nu » scenario then « Outils
-natifs » on the same prompt; `map`, the harness map of that conversation; `llm`, the Atelier LLM's
-three stages (INPUT, TRANSFORMATION, OUTPUT) on a sentence to complete; `rag`, the Atelier
-recherche documentaire's guided tour then its Fiches tab; `mcp`, the Atelier MCP's handshake with
-the local server; `security`, the Sécurité page. HarnessLab must already run on 127.0.0.1:8420, in
-French, with a local model loaded (see README.md next to this file). `--channel` picks the browser
-(`chrome` by default, `msedge` where Chrome is not installed).
+Seven sequences, one folder each under `<frames>`: `main`, the « LLM nu » scenario then « Outils
+natifs », played with the guided tour's « Faire cette étape », then the « Dépense » panel; `map`,
+the harness map of that conversation; `llm`, the Atelier LLM's three stages on a sentence to
+complete; `rag`, the Atelier RAG's guided tour then its Référence tab; `mcp`, the Atelier MCP's
+handshake with the local server; `evaluation`, one case played three times, the tries side by
+side; `security`, the Sécurité page. HarnessLab must already run (`--base`, by default
+http://127.0.0.1:8420), in French, with a model loaded (see README.md next to this file). Every
+highlight box and every number compose.py writes is measured or read here, on the page.
 """
 
 from __future__ import annotations
@@ -20,10 +21,10 @@ from pathlib import Path
 
 from playwright.sync_api import Page, sync_playwright
 
-BASE = "http://127.0.0.1:8420"
+BASE = "http://127.0.0.1:8420"  # `--base` changes it
 PROMPT = "Quelle heure est-il ?"
 LAB_PROMPT = "La capitale de la France est"  # a next token worth drawing, unlike « ↵ »
-VIEWPORT = {"width": 1600, "height": 900}  # compose.py's highlight boxes are in these pixels
+VIEWPORT = {"width": 1600, "height": 900}  # compose.py scales the measured boxes from it
 # The elements compose.py frames on the Atelier LLM, measured on each screenshot
 LAB_BOXES = {
     "chips": "#token-chips > li",
@@ -33,17 +34,37 @@ LAB_BOXES = {
 }
 MAIN_BOXES = {
     "picker": "#scenario-picker",
-    "gauge": "#cache-gauge",
+    "guide": "#suggested-prompts, #guide",
+    "guide_button": "#guide-do",
+    "ctx": "#ctx",
+    "tools_desc": "[data-demo=tools-desc]",  # marked by show_tools
+    "tool_cycle": "[data-demo=tool-step]",  # likewise
+    "schema_tools": "#schema .arch-group-tool",
     "spend": "#bar-spend-toggle",
-    "tools_desc": "[data-demo=tools-desc]",  # marked by show_tool_descriptions
+    "spend_panel": "#bar-spend-panel",
+}
+# Taller than the viewport: framed as far as it shows
+CLIPPED = {
+    "#rag-focus",
+    "#rag-sh-sheet .rag-sh-compliance",
+    "#ev-detail .ev-columns",
+    "#sec-limits .sec-limit:first-child",
 }
 SHEET_INDEX = 0  # which entry of the Fiches list the take opens
 MAP_BOXES = {"map": "#harness-map-body .harness-map-grid"}
-RAG_BOXES = {"seq": "#rag-seq", "arch": "#rag-arch", "focus": "#rag-focus", "tabs": "#rag-tabs"}
+RAG_BOXES = {
+    "focus": "#rag-focus",
+    "tabs": "#rag-tabs",
+    "sheet": "#rag-sh-sheet .rag-sh-compliance",
+}
 MCP_BOXES = {"seq": "#mcp-seq-body", "model": "#mcp-harness-body"}
+EVAL_BOXES = {
+    "launch": "#ev-start .ev-start",
+    "tries": "#ev-detail .ev-columns",
+}
 SEC_BOXES = {
-    "questions": "#sec-questions",
-    "control": "#sec-controls .sec-row:first-child",
+    "missions": "#sec-missions",
+    "path": "#sec-path",
     "limit": "#sec-limits .sec-limit:first-child",
 }
 
@@ -64,6 +85,7 @@ class Recorder:
         boxes = {name: element_box(self.page, selector) for name, selector in self.boxes.items()}
         boxes["answer"] = answer_box(self.page)
         entry["boxes"] = {name: box for name, box in boxes.items() if box}
+        entry["facts"] = self.page.evaluate(FACTS)
         self.manifest.append(entry)
 
     def hold(self, phase: str, seconds: float, every: float = 0.4) -> None:
@@ -85,6 +107,25 @@ class Recorder:
         )
 
 
+# What compose.py writes in a label, as the page says it (« ≈ » kept when the count is estimated).
+FACTS = r"""() => {
+  const text = (selector) => document.querySelector(selector)?.textContent.trim() ?? "";
+  const facts = {};
+  const context = text("#gauge-figures").match(/^(≈\s*)?([\d\s]+?)\s*\//);
+  if (context) facts.context_tokens = (context[1] ?? "") + context[2];
+  const tools = text("[data-demo=tools-desc]").match(/(≈\s*)?(\d[\d\s]*?)\s*tokens?/);
+  if (tools) facts.tools_tokens = (tools[1] ?? "") + tools[2];
+  const boxes = document.querySelectorAll("#harness-map-body .harness-map-box");
+  if (boxes.length) facts.subsystems = boxes.length;
+  const logits = text("#part-logits").match(/les (\d+) plus probables/);
+  if (logits) facts.logits = logits[1];
+  const tabs = [...document.querySelectorAll("#rag-tabs [role=tab]")];
+  if (tabs.length) facts.rag_tabs = tabs.map((tab) => [...tab.childNodes]
+    .filter((node) => node.nodeType === 3).map((node) => node.textContent.trim()).join(""));
+  return facts;
+}"""
+
+
 def answer_box(page: Page) -> list[float] | None:
     """The last model bubble, clipped to the visible chat: the answer moves with its length."""
     return page.evaluate(
@@ -101,11 +142,11 @@ def answer_box(page: Page) -> list[float] | None:
 
 
 def element_box(page: Page, selector: str) -> list[float] | None:
-    """The box around every shown match, if whole in the viewport (a cut frame reads badly)."""
+    """The box around every shown match, if whole in the viewport, unless CLIPPED."""
     return page.evaluate(
-        """(selector) => {
+        """([selector, clip]) => {
           const rects = [...document.querySelectorAll(selector)]
-            .filter((node) => node.offsetParent)
+            .filter((node) => node.getClientRects().length)
             .map((node) => node.getBoundingClientRect())
             .filter((r) => r.width);
           if (!rects.length) return null;
@@ -113,9 +154,11 @@ def element_box(page: Page, selector: str) -> list[float] | None:
             Math.min(...rects.map((r) => r.left)), Math.min(...rects.map((r) => r.top)),
             Math.max(...rects.map((r) => r.right)), Math.max(...rects.map((r) => r.bottom)),
           ];
-          return box[1] < 0 || box[3] > innerHeight ? null : box;
+          if (!clip) return box[1] < 0 || box[3] > innerHeight ? null : box;
+          const cut = [box[0], Math.max(box[1], 0), box[2], Math.min(box[3], innerHeight)];
+          return cut[3] - cut[1] > 40 ? cut : null;
         }""",
-        selector,
+        [selector, selector in CLIPPED],
     )
 
 
@@ -128,8 +171,8 @@ def session_state() -> str:
     return (api_state().get("session_state") or {}).get("state", "")
 
 
-def turn(rec: Recorder, phase: str, timeout: float = 300) -> None:
-    rec.page.keyboard.press("Enter")
+def turn(rec: Recorder, phase: str, send, timeout: float = 600) -> None:
+    send()
     start = time.time()
     while session_state() == "idle" and time.time() - start < 10:
         rec.shot(phase)
@@ -144,40 +187,86 @@ def turn(rec: Recorder, phase: str, timeout: float = 300) -> None:
     rec.hold(phase + "_done", 2.5)
 
 
+def guide_button(page: Page, kind: str) -> str:
+    """The guided tour's button, which must be in the expected role (`do` or `next`)."""
+    button = page.locator("#guide-do")
+    button.wait_for(timeout=15000)
+    page.wait_for_function(
+        """(kind) => {
+          const b = document.getElementById("guide-do");
+          return !b.hidden && b.getAttribute("aria-busy") !== "true"
+            && b.classList.contains("is-next") === (kind === "next");
+        }""",
+        arg=kind,
+        timeout=15000,
+    )
+    return "#guide-do"
+
+
 def main_sequence(page: Page, folder: Path) -> None:
     rec = Recorder(page, folder, MAIN_BOXES)
     page.goto(BASE + "/")
     page.wait_for_timeout(2500)
-    for scenario, prefix in (("bare_llm", "bare"), ("native_tools", "tools")):
-        page.select_option("#scenario-picker", scenario)
-        rec.hold(f"{prefix}_scenario", 2.5)
-        page.locator("#composer-input").click()
-        rec.type(PROMPT, f"{prefix}_type")
-        turn(rec, f"{prefix}_turn")
-    show_tool_descriptions(page)
+    page.select_option("#scenario-picker", "bare_llm")
+    page.wait_for_timeout(800)
+    guide_button(page, "do")
+    rec.hold("bare_scenario", 2)
+    page.click("#guide-do")  # fills the suggested prompt
+    page.wait_for_timeout(600)
+    guide_button(page, "do")
+    rec.hold("bare_filled", 1.2)
+    turn(rec, "bare_turn", lambda: page.click("#guide-do"))
+    guide_button(page, "next")
+    rec.hold("bare_next", 1)
+
+    page.select_option("#scenario-picker", "native_tools")
+    page.wait_for_timeout(1200)
+    guide_button(page, "do")
+    rec.hold("tools_scenario", 1.5)
+    turn(rec, "tools_turn", lambda: page.click("#guide-do"))
+    show_tools(page)
     rec.hold("tools_final", 2)
+    page.click("#bar-spend-toggle")
+    page.wait_for_selector("#bar-spend-panel", state="visible", timeout=10000)
+    page.wait_for_timeout(1200)
+    rec.hold("spend", 1)
+    page.keyboard.press("Escape")
     rec.save()
 
 
-def show_tool_descriptions(page: Page) -> None:
-    """Bring the tool descriptions into Contexte LLM's view and mark their heading.
+def show_tools(page: Page) -> None:
+    """Bring the tool call's steps into Orchestration's view and the tool descriptions into
+    Contexte LLM's, and mark both for measuring.
 
-    After a turn the pane sits at its end, and later calls fold what was already read
-    (« Déjà lu à l'appel précédent »): take the first unfolded heading, measured, not in pixels.
+    After a turn each pane sits at its end, and later calls fold what was already read
+    (« Déjà lu à l'appel précédent ») : the first unfolded heading is taken.
     """
-    page.evaluate(
+    called = page.evaluate(
         """() => {
+          const steps = [...document.querySelectorAll("#orch-scroll .turn-step")];
+          const title = (node) => node.querySelector(".turn-step-title")?.textContent ?? "";
+          const first = steps.findIndex((node) => /^Demande/.test(title(node)));
+          const last = steps.findIndex((node) => /^Réinjecte/.test(title(node)));
+          if (first < 0 || last < first) return false;
+          for (const node of steps.slice(first, last + 1)) node.dataset.demo = "tool-step";
+          const scroll = document.getElementById("orch-scroll");
+          scroll.scrollTop += steps[first].getBoundingClientRect().top
+            - scroll.getBoundingClientRect().top - 24;
           const label = [...document.querySelectorAll("#ctx .ctx-section-label")].find(
             (node) => !node.closest("details:not([open])")
-              && /^\\s*Descriptions d.outils · \\d/.test(node.textContent));
-          if (!label) return;
-          label.dataset.demo = "tools-desc";
-          const pane = document.getElementById("ctx");
-          const top = label.getBoundingClientRect().top - pane.getBoundingClientRect().top;
-          pane.scrollTop += top - pane.clientHeight * 0.3;
+              && /^\\s*Descriptions d.outils · /.test(node.textContent));
+          if (label) {
+            label.dataset.demo = "tools-desc";
+            const pane = document.getElementById("ctx");
+            pane.scrollTop += label.getBoundingClientRect().top
+              - pane.getBoundingClientRect().top - pane.clientHeight * 0.3;
+          }
+          return true;
         }"""
     )
-    page.wait_for_timeout(400)
+    if not called:
+        sys.exit("main : le modèle n'a pas appelé l'outil, refaites la prise `main`.")
+    page.wait_for_timeout(600)
 
 
 def map_sequence(page: Page, folder: Path) -> None:
@@ -212,6 +301,16 @@ def next_step(page: Page, stepper: str) -> None:
     page.wait_for_timeout(700)
 
 
+def rewind(page: Page, stepper: str) -> None:
+    """Back to the first step: a new text leaves the drawing whole."""
+    back = page.locator(f"#{stepper} .diagram-step-prev")
+    for _ in range(10):
+        if back.get_attribute("aria-disabled") == "true" or back.is_disabled():
+            return
+        back.click()
+        page.wait_for_timeout(150)
+
+
 def llm_sequence(page: Page, folder: Path) -> None:
     rec = Recorder(page, folder, LAB_BOXES)
     page.goto(BASE + "/llm")
@@ -223,6 +322,7 @@ def llm_sequence(page: Page, folder: Path) -> None:
     rec.type(LAB_PROMPT, "llm_type")
     page.locator("#tokenize-button").click()
     page.wait_for_timeout(1200)
+    rewind(page, "input-stepper")
     rec.hold("input_text", 1)
     next_step(page, "input-stepper")  # the tokens
     rec.hold("input_tokens", 1.2)
@@ -251,18 +351,23 @@ def rag_sequence(page: Page, folder: Path) -> None:
     for _ in range(5):  # Documents to Question: BUILD, then the start of RUN
         next_step(page, "rag-stepper")
         rec.hold("rag_steps", 0.6)
+    page.evaluate(
+        """() => window.scrollTo(0, document.getElementById("rag-focus")
+          .getBoundingClientRect().top + scrollY - 90)"""
+    )
+    page.wait_for_timeout(500)
     rec.hold("rag_done", 1.2)
+    page.evaluate("window.scrollTo(0, 0)")
     page.locator("#rag-tab-sheets").click()  # V1.2: the sheets, one of the five tabs
     page.wait_for_selector("#rag-sh-list .rag-sh-entry", timeout=15000)
+    page.wait_for_timeout(600)
+    rec.hold("rag_sheet_top", 0.8)
     page.locator("#rag-sh-list .rag-sh-entry[data-sheet-type=architecture]").nth(
         SHEET_INDEX
     ).click()
     page.wait_for_selector("#rag-sh-sheet .rag-sh-block", timeout=15000)
-    page.evaluate("window.scrollTo(0, 0)")
-    rec.hold("rag_sheet_top", 0.8)
     page.locator("#rag-sh-sheet .rag-sh-compliance > summary").click()  # folded (T7)
     page.locator("#rag-sh-sheet .rag-sh-block[data-block=compliance]").scroll_into_view_if_needed()
-    page.evaluate("window.scrollBy(0, -120)")  # the sheet's compliance grid, below its heading
     page.wait_for_timeout(500)
     rec.hold("rag_sheet", 1.2)
     rec.save()
@@ -280,22 +385,55 @@ def mcp_sequence(page: Page, folder: Path) -> None:
     rec.save()
 
 
+def evaluation_sequence(page: Page, folder: Path) -> None:
+    """The first case played three times: its tries side by side (no reply is judged here)."""
+    rec = Recorder(page, folder, EVAL_BOXES)
+    page.goto(BASE + "/evaluation")
+    launch = page.get_by_role("button", name="Lancer 3 fois").first
+    launch.wait_for(timeout=30000)
+    page.wait_for_timeout(1000)
+    launch.evaluate("(node) => node.dataset.demo = 'launch'")
+    rec.hold("eval_start", 1)
+    launch.click()
+    page.wait_for_timeout(3000)  # the run is on screen: a retake still shows the previous tries
+    page.wait_for_function(
+        """() => document.querySelector("#ev-progress").childElementCount === 0
+          && document.querySelectorAll("#ev-detail .ev-columns > article").length === 3""",
+        timeout=1_800_000,
+    )
+    page.wait_for_timeout(1000)
+    while session_state() != "idle":
+        time.sleep(1)
+    page.wait_for_timeout(1500)
+    page.evaluate(
+        """() => window.scrollTo(0, document.querySelector("#ev-detail .ev-answers")
+          .getBoundingClientRect().top + scrollY - 12)"""
+    )
+    page.wait_for_timeout(500)
+    rec.hold("eval_tries", 1)
+    rec.save()
+
+
 def security_sequence(page: Page, folder: Path) -> None:
     """V1.1 vague 2: the Sécurité page, a control then a limit unfolded in place."""
     rec = Recorder(page, folder, SEC_BOXES)
     page.goto(BASE + "/security")
-    page.wait_for_selector("#sec-questions .sec-question-card", timeout=15000)
+    page.wait_for_selector("#sec-missions li", timeout=15000)
     page.wait_for_timeout(1500)
     rec.hold("sec_intro", 1.5)
     page.locator("#sec-tab-controls").click()  # S27: a tab per part
-    page.locator("#sec-controls").scroll_into_view_if_needed()
-    page.locator("#sec-controls .disclosure-row-head").first.click()
-    page.wait_for_timeout(400)
+    page.wait_for_selector("#sec-path li", timeout=15000)
+    page.wait_for_timeout(600)
     rec.hold("sec_control", 1.5)
     page.locator("#sec-tab-limits").click()
     page.locator("#sec-limits").scroll_into_view_if_needed()
     page.locator("#sec-limits .disclosure-row-head").first.click()  # S29: its family
     page.locator("#sec-limits .sec-limit .disclosure-row-head").first.click()
+    page.wait_for_timeout(400)
+    page.evaluate(
+        """() => window.scrollBy(0, document.querySelector("#sec-limits .sec-limit")
+          .getBoundingClientRect().top - 260)"""
+    )
     page.wait_for_timeout(400)
     rec.hold("sec_limit", 1.5)
     rec.save()
@@ -308,6 +446,7 @@ if __name__ == "__main__":
         "llm": llm_sequence,
         "rag": rag_sequence,
         "mcp": mcp_sequence,
+        "evaluation": evaluation_sequence,
         "security": security_sequence,
     }
     parser = argparse.ArgumentParser(description="Capture HarnessLab for the README demo.")
@@ -316,12 +455,16 @@ if __name__ == "__main__":
         "sequence", nargs="*", choices=list(sequences), help="prises à refaire (toutes par défaut)"
     )
     parser.add_argument("--channel", default="chrome", help="chrome ou msedge")
+    parser.add_argument("--base", default=BASE, help=f"adresse de HarnessLab (défaut : {BASE})")
     args = parser.parse_args()
+    BASE = args.base.rstrip("/")
     state = api_state()
     if (state.get("session_state") or {}).get("language") != "fr":
         sys.exit("HarnessLab doit tourner en français (les libellés cherchés sont en français).")
     if session_state() != "idle":
         sys.exit("HarnessLab doit avoir un modèle chargé et attendre (état « idle »).")
+    # Said so that no take of a simulated model is published.
+    print(f"Modèle chargé : {(state.get('active_model') or {}).get('label', 'inconnu')}")
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel=args.channel)
         page = browser.new_page(viewport=VIEWPORT)
