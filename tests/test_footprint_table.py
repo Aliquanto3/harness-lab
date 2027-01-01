@@ -393,6 +393,8 @@ def test_a_measure_is_coloured_by_measure_icon_only():
             if path.suffix == ".js" and path.name != "footprint-table.js":
                 assert not re.search(r"[\"'](?:coin|bolt|leaf|drop)[\"']", text), path.name
                 assert not re.search(r"#i-(?:coin|bolt|leaf|drop)\b", text), path.name
+            if path.name in {"llm.js", "rag.js"}:  # elsewhere, a clock is also a state or a tool
+                assert not re.search(r"[\"']clock[\"']", text), path.name
             if path.name != "pages.css":
                 assert "var(--color-measure-" not in text, path.name
 
