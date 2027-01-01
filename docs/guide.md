@@ -24,7 +24,7 @@ modèles (local, serveur, cloud), voir [Modèles](modeles.md).
 
 La barre de navigation, en haut de chaque page, mène aux sept onglets ; le titre complet de
 chaque écran est celui de l'onglet du navigateur et de la page. Elle porte aussi, à droite, deux
-boutons communs aux sept pages : **Dépense** (coût et économies de la séance, voir
+boutons communs aux sept pages : **Dépense** (coût et carbone de la séance, voir
 [FinOps visible](securite.md#finops-visible-cache-compression-sous-agent-et-mémoire-de-contexte-locale))
 et **Activité** (compteur des refus et blocages, voir
 [Page Sécurité et bouton Activité](securite.md#page-sécurité-et-bouton-activité)).
@@ -37,7 +37,7 @@ et **Activité** (compteur des refus et blocages, voir
 | **MCP** | Atelier MCP | `/mcp` | Le protocole MCP entre le harnais et un serveur, dont le bloc GitHub (voir [Atelier MCP](#atelier-mcp) et [Sécurité](securite.md)) |
 | **Sécurité** | Page Sécurité | `/security` | La matrice de risques des outils, les contrôles actifs et le journal, pour un RSSI (voir [Sécurité, garde-fous et FinOps visible](securite.md)) |
 | **Évaluation** | Évaluation de l'agent | `/evaluation` | Des demandes types rejouées et vérifiées par des règles : ce que l'agent réussit, où il échoue, ce qu'un changement de modèle ou de prompt corrige ou casse (module 10). « Les réponses » donne côte à côte le texte entier de chaque essai, mis en forme ou brut. Lancer un cas vide la conversation du Harnais ; la configuration est rétablie à la fin |
-| **🛠️ Modèles** | Modèles | `/diagnostic` | Les vérifications du lancement, le choix du modèle et les clés API (voir [l'installation](installation.md#premier-lancement-et-diagnostic)) |
+| **Modèles** | Modèles | `/diagnostic` | Les vérifications du lancement, le choix du modèle et les clés API (voir [l'installation](installation.md#premier-lancement-et-diagnostic)) |
 
 Le tableau des modèles et de leurs capacités est la page Modèles elle-même (voir
 [Changer de modèle](modeles.md#changer-de-modèle)) : une carte par modèle, locaux puis cloud,
@@ -45,7 +45,7 @@ par éditeur ; le lien « Gérer les modèles » du menu de la barre
 du bas y mène, et
 l'ancienne adresse `/models` y redirige.
 
-Le menu **Affichage ▾**, à droite, règle le thème, la [langue](#langue) et le mode projection
+Le menu **Affichage**, à droite, règle le thème, la [langue](#langue) et le mode projection
 (tous les textes agrandis pour la salle).
 
 **L'atelier** se lit de gauche à droite :
@@ -953,9 +953,9 @@ des événements de l'atelier les liste, aucun volet ne les montre.
 
 ## Langue
 
-Le sélecteur de langue est dans le menu « Affichage ▾ », à droite de la barre de navigation
+Le sélecteur de langue est dans le menu « Affichage », à droite de la barre de navigation
 (avec le thème et le mode projection ; sa face montre le code de la langue, « FR »), et propose **Français**, **English** et **Deutsch**. Il ne s'ouvre que sur une conversation vide : après un
-échange, il est grisé et son infobulle demande de cliquer d'abord sur « Vider la conversation »
+échange, il est grisé et une ligne, juste dessous, demande de cliquer d'abord sur « Vider la conversation »
 ou « Réinitialiser ». Le choix est enregistré dans `settings.json` (`"language": "en"`), repris
 au lancement suivant, et la page se recharge dans la langue choisie.
 
@@ -1025,7 +1025,7 @@ revient à zéro qu'au relancement.
 
 **Affichage.** « Coût estimé : entrée … $ · sortie … $ » dans le détail de chaque appel
 (Orchestration), le total du tour dans son en-tête (« coût estimé … $ »), et le bouton
-**Dépense** de la barre de navigation (« Dépense … $ · économisé … $ »,
+**Dépense** de la barre de navigation (« Dépense … $ … g CO₂e »,
 [détail](securite.md#finops-visible-cache-compression-sous-agent-et-mémoire-de-contexte-locale))
 dès le premier appel payant : le total de la séance, entrée + sortie (arrondies au centième de
 cent), la phrase entière (4 chiffres significatifs, conversion en euros) dans l'infobulle. Ce

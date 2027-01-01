@@ -1,12 +1,12 @@
 // Corrections of 2026-09-30, story 2: the navigation bar shared by the five pages
-// (`nav.site-nav`, the same static HTML in each), and its « Affichage ▾ » menu: the theme
+// (`nav.site-nav`, the same static HTML in each), and its « Affichage » menu: the theme
 // (theme.js), the language and the projection mode. One implementation for the seven pages,
 // loaded after i18n.js; app.js and mcp.js import it.
 //
 // - The menu: opened and closed by its face, closed by a click outside it and by Escape (the
 //   focus back on its face); `setDisplayMenu(open, returnFocus)` for the page's own chain.
 // - The language picker: locked while the conversation is not empty (`language_locked`) or
-//   outside `idle`, with the reason in its tooltip; a choice is an intention
+//   outside `idle`, with the reason written under its row; a choice is an intention
 //   (`POST /api/intentions/language`), the page reloads in the new language on success, and a
 //   refusal is said under the picker.
 // - The projection mode (story 34, lot C C3): every text a notch larger (the ramp × 9/7, in
@@ -20,6 +20,7 @@
 
 import { announceFloating, closeWhenOtherOpens, trapTab } from "./floating.js";
 import { language, ready, t } from "./i18n.js";
+import "./nav-fit.js"; // V4: what the bar gives up when its texts do not fit
 import { isUnavailable, setUnavailable } from "./reasons.js";
 
 let changing = false; // the intention is on its way: the page reloads on success
@@ -96,7 +97,7 @@ export function setDisplayMenu(open, returnFocus = false) {
   }
 }
 
-// Lot D (D3, I-16): the keyboard shortcuts' memo. A command in « Affichage ▾ » (on every page,
+// Lot D (D3, I-16): the keyboard shortcuts' memo. A command in « Affichage » (on every page,
 // reachable by keyboard like the menu) opens a modal dialog listing the shortcuts the pages
 // really have; closed, the focus goes back to the menu's face. Texts: `common.d3_ui.shortcuts`.
 const SHORTCUT_ROWS = 8;
@@ -196,7 +197,7 @@ export function renderLanguagePicker(next = info) {
   if (code && code.textContent !== current.toUpperCase()) code.textContent = current.toUpperCase();
   if (!info) {
     picker.disabled = true;
-    setUnavailable(picker, "", { after: $("language-picker-box") ?? picker });
+    setUnavailable(picker, "", { after: picker.closest(".display-menu-row") ?? picker });
     return;
   }
   const locked = Boolean(info.language_locked);
@@ -210,7 +211,7 @@ export function renderLanguagePicker(next = info) {
   // D1b: locked or busy, the picker stays focusable (aria-disabled) with its reason written
   // beside it; only the request on its way really disables it.
   picker.disabled = changing;
-  setUnavailable(picker, reason, { after: $("language-picker-box") ?? picker });
+  setUnavailable(picker, reason, { after: picker.closest(".display-menu-row") ?? picker });
   const title = reason ? "" : t("common.language.help");
   if (!reason) picker.title = title;
   const box = $("language-picker-box");

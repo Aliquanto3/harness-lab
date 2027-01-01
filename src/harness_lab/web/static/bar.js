@@ -24,8 +24,7 @@
 //   panel carries what the gauge said (the euros, the cap, the footprint, the reset).
 
 import { announceFloating, closeWhenOtherOpens } from "./floating.js";
-import { prependIcon } from "./icons.js"; // C6
-import { carbonText, energyText, footprintLines, footprintNotes, footprintRows, footprintTable, usdText as shortUsd } from "./footprint-table.js"; // U5
+import { carbonText, energyText, footprintLines, footprintNotes, footprintRows, footprintTable, measureIcon, usdText as shortUsd } from "./footprint-table.js"; // U5
 import { dateTimeFormat, has, numberFormat, ready, t } from "./i18n.js";
 import { installParts } from "./install-hint.js"; // S13
 
@@ -282,11 +281,15 @@ function renderSpend() {
   if (!consumption) return;
   const c = consumption;
   const paid = c.calls > 0;
-  const amount = $("bar-spend-amount");
+  const unknown = c.unknown_price_calls ?? 0;
+  for (const figure of toggle.querySelectorAll(".bar-spend-figure")) {
+    if (!figure.querySelector(".ico")) figure.prepend(measureIcon(figure.dataset.measure));
+  }
   // Story 1 (CAP-1): a montant toujours affiché, jamais `c.calls > 0` seul : un modèle sans
-  // `pricing` (Gemma) a `calls === 0` mais `unpriced_calls > 0` : 0 $ + l'offre gratuite,
-  // jamais confondu avec un vrai 0 $.
-  amount.textContent = paid ? money(c.total_usd) : shortUsd(0);
+  // `pricing` (Gemma) a `calls === 0` mais `unpriced_calls > 0` : 0 $, l'offre gratuite dans le
+  // nom, l'infobulle et le bilan. V4 : jamais « 0 $ » quand aucun prix n'est connu.
+  const cost = paid ? money(c.total_usd) : unknown > 0 ? t("common.bar.spend.price_unknown") : shortUsd(0);
+  $("bar-spend-amount").textContent = `${cost}${paid && unknown > 0 ? "*" : ""}`;
   const total = footprintTotal(c);
   const carbon = $("bar-spend-carbon");
   // « * » at every width: the total leaves calls out, or adds two scopes up; its sentence, in the
@@ -297,39 +300,40 @@ function renderSpend() {
   const partial = $("bar-spend-partial");
   partial.textContent = total.measured && total.missing ? t("common.bar.spend.partial") : "";
   partial.hidden = !partial.textContent;
-  const saved = $("bar-spend-saved");
-  const net = economy(c);
-  if (paid && net !== null) {
-    saved.textContent =
-      net >= 0 ? t("common.bar.spend.saved", { amount: money(net) }) : t("common.bar.spend.overcost", { amount: money(-net) });
-  } else if (!paid && freeCalls(c) > 0) {
-    saved.textContent = t("common.bar.spend.free_tier");
-  } else if (c.kv_time_saved_s > 0) {
-    // A local session costs nothing: the time the KV-cache saved is its one economy.
-    saved.textContent = t("common.bar.spend.time_saved", { seconds: kvSeconds(c.kv_time_saved_s) });
-  } else {
-    saved.textContent = "";
-  }
-  // C3 (T5) : un modèle de catalogue à prix inconnu n'est pas une offre gratuite : « non compté ».
-  if ((c.unknown_price_calls ?? 0) > 0) {
-    const notCounted = t("common.bar.spend.not_counted", { calls: t("common.count.call", { count: c.unknown_price_calls }) });
-    saved.textContent = [saved.textContent, notCounted].filter(Boolean).join(" · ");
-  }
-  saved.hidden = !saved.textContent;
-  saved.title = `${saved.textContent}\n${detailSentence(c)}`; // C2: whole over its cut text
+  const saved = economyText(c);
   toggle.setAttribute(
     "aria-label",
     [
-      `${t("common.bar.spend.label")} ${amount.textContent}`,
+      `${t("common.bar.spend.label")} ${cost}`,
       `${grams}${partial.textContent}`,
       total.mixed ? t("common.bar.spend.mixed") : "",
-      saved.textContent,
+      saved,
     ]
       .filter(Boolean)
       .join(" · "),
   );
-  toggle.title = detailSentence(c);
+  toggle.title = [saved, detailSentence(c)].filter(Boolean).join("\n");
   renderSpendPanel();
+}
+
+// V4: the session's economy in a few words, in the button's name and tooltip; the bar itself no
+// longer writes it, the bilan gives it in full.
+function economyText(c) {
+  const net = economy(c);
+  const said = [];
+  if (c.calls > 0 && net !== null) {
+    said.push(t(net >= 0 ? "common.bar.spend.saved" : "common.bar.spend.overcost", { amount: money(Math.abs(net)) }));
+  } else if (!(c.calls > 0) && freeCalls(c) > 0) {
+    said.push(t("common.bar.spend.free_tier"));
+  } else if (c.kv_time_saved_s > 0) {
+    // A local session costs nothing: the time the KV-cache saved is its one economy.
+    said.push(t("common.bar.spend.time_saved", { seconds: kvSeconds(c.kv_time_saved_s) }));
+  }
+  // C3 (T5) : un modèle de catalogue à prix inconnu n'est pas une offre gratuite : « non compté ».
+  if ((c.unknown_price_calls ?? 0) > 0) {
+    said.push(t("common.bar.spend.not_counted", { calls: t("common.count.call", { count: c.unknown_price_calls }) }));
+  }
+  return said.join(" · ");
 }
 
 // C3 (T5) : les appels sans prix déclaré d'un modèle recommandé (offre gratuite), hors ceux
@@ -775,7 +779,7 @@ function renderLog() {
   renderLogPanel();
 }
 
-// U15: « 2 refus »: the figure, then its word apart, hidden on a narrow bar (pages.css).
+// U15: « 2 refus »: the figure, then its word apart, hidden where it does not fit (nav-fit.js).
 export function writeLogCount(count, n) {
   const said = t("common.bar.log.count", { count: n });
   const word = document.createElement("span");
@@ -793,7 +797,7 @@ function renderLogBadge() {
   const name =
     n === 0 ? t("common.bar.log.aria_label_zero") : t("common.bar.log.aria_label", { count: n });
   toggle.setAttribute("aria-label", name);
-  // C2: its word, hidden under 1100 px; U15: the count's word too.
+  // C2: its word, hidden where it does not fit; U15: the count's word too.
   toggle.title = n === 0 ? t("common.bar.log.label") : name;
 }
 
@@ -1023,7 +1027,6 @@ function bind() {
   addEventListener("resize", () => {
     for (const { panel } of PANELS) if ($(panel) && !$(panel).hidden) fitPanel($(panel));
   });
-  if ($("bar-log-toggle")) prependIcon($("bar-log-toggle"), "clock"); // C2: drawn without its word
   restoreModelCalls();
   addEventListener("pagehide", saveModelCalls); // once per page, never per event
   ready.then(refresh);
