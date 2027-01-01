@@ -197,8 +197,9 @@ terminé, brique éteinte ou rallumée, outil appelé par le modèle, étape dé
 Orchestration, conversation vidée, carte ouverte) ; une étape de lecture se valide par le
 bouton « C'est lu, étape suivante » (ou à la main dans la liste qu'ouvre le compteur). En fin de
 parcours, ou dès la dernière étape quand elle est à lire, le bouton devient
-« Scénario suivant : {titre} » :
-il fait comme la flèche « Scénario suivant » de la barre du bas, dans le parcours choisi, et
+« Scénario suivant : {titre} ». Sur un écran bas (750 px ou moins), les prompts suggérés
+s'effacent sur cette dernière étape à lire ; un clic sur le compteur les ramène. Ce bouton
+fait comme la flèche « Scénario suivant » de la barre du bas, dans le parcours choisi, et
 prévient à côté que la conversation sera vidée. Au dernier scénario du parcours, la ligne le dit,
 sans bouton. Rien ne change de scénario tout seul.
 
