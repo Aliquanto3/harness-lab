@@ -52,7 +52,7 @@ Ce que la revue vérifie pour HarnessLab (un point manqué = défaut Important).
 - Texte corrigé : à tous ses endroits d'affichage (`git grep` de la clé **et** du mot, trois langues). Une énumération du demandeur donne un critère par élément ; un « report » devient une story ou une question.
 - Hauteur et largeur : mesurer en fr, en et de à 1280 × 720, 1366 × 768 et 390 px, avec un message d'état affiché ; tableau ou icône dans une carte : aussi à 601, 768 et 900 px. Comparer à `main`.
 - Élément replié faute de place : un clic visible le ramène, il ne disparaît pas s'il a le focus. Élément désigné dans un volet : sa position est mesurée, il est visible, pas seulement le volet ouvert.
-- Parcours guidé : refus, outil non appelé, brique ou extra absent, réseau ou clé manquants laissent toujours une raison et un bouton. Le jouer aussi sans les extras.
+- Parcours guidé : refus, outil non appelé, brique ou extra absent, réseau ou clé manquants laissent toujours une raison et un bouton. Le jouer aussi sans les extras. Une consigne reprend les mots de `ui.yaml` dans les trois langues. E2E qui lance des cas d'évaluation : après `agent_eval`.
 - Bouton stylé par son id : vérifier son état grisé. Colonnes comparées : alignement mesuré quand l'une attend, est arrêtée ou n'a pas démarré.
 - Données venues d'un modèle : tester le format cloud (arguments en JSON, plusieurs outils dans un même appel). Un 404 page ouverte s'affiche, jamais un bloc vide.
 - Limite de sortie d'un appel payant changée : le coût annoncé suit la même limite (test sur le corps envoyé). Cause d'erreur insérée entre deux phrases : `messages.sentence`.
