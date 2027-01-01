@@ -31,7 +31,7 @@ Les six messages de retours du 2026-12-29 au 2026-12-31 ont été comparés au c
 | R08 | Barre du haut | Montants de « Dépense » distincts du titre, ou hors du bloc | V4 | codé (PR 434) | à prendre |
 | R09 | Compression | Majuscules des titres « Surprise » et « Résumé » | V6 | codé (PR 428) | à prendre |
 | R10 | Vue humain | Bouton « Scénario suivant » visible en fin de scénario | V1 | codé (PR 431) | à prendre |
-| R11 | Vue humain | Étapes guidées dans tous les modules | V7, V8, V9 | à faire | |
+| R11 | Vue humain | Étapes guidées dans tous les modules | V7, V8, V9 | codé (PR 437) | à prendre |
 | R12 | Contexte LLM | Boutons de lecture figés en haut au défilement | V6 | codé (PR 428) | à prendre |
 | R13 | Orchestration | « Répond » : mise en forme des chiffres, icônes en couleur, moins de gras | V5 | codé (PR 432) | à prendre |
 | R14 | LLM, Transformation | « Mon texte » sur fond vert clair | V10 | codé (PR 427) | à prendre |
