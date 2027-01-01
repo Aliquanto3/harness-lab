@@ -10577,6 +10577,47 @@ def s_mcp_protocole(r: Run) -> None:
                 f"{names()} · {why.inner_text()}",
             )
             r.shot(f"v12-choix-{lang}")
+            # The longer labels: whole at 390 px, at 1366 × 768 and in dark projection.
+            for theme, projection, width, height in (
+                ("light", False, 1366, 768),
+                ("dark", True, 1366, 768),
+                ("dark", False, 390, 844),
+            ):
+                page.set_viewport_size({"width": 1440, "height": 900})
+                _pick_theme(page, theme)
+                if projection:
+                    _toggle_projection(page)
+                page.set_viewport_size({"width": width, "height": height})
+                time.sleep(0.3)
+                mode = f"{theme}{', projection' if projection else ''}, {width} px"
+                cut = page.locator(
+                    "#mcp-revision-switch button, #mcp-revision-choose, .mcp-help-buttons button"
+                ).evaluate_all(
+                    """nodes => nodes.filter(e => { const b = e.getBoundingClientRect();
+                      return !b.width || b.left < 0 || b.right > innerWidth + 1
+                        || e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1;
+                    }).map(e => e.textContent.trim())"""
+                )
+                low = _contrast_sweep(r, ["#mcp-protocol"])
+                r.check(
+                    not cut and not low,
+                    f"V12 : {lang} : boutons et texte gris entiers et lisibles ({mode})",
+                    f"{cut} · {low[:3]}",
+                )
+                if width == 1366 and not projection:
+                    fit = page.evaluate(_MCP_CONNECT_FIT_JS)
+                    r.check(
+                        fit["scroll"] <= fit["client"] + 1,
+                        f"V12 : {lang} : « Se connecter » sans défilement à 1366 × 768",
+                        str(fit),
+                    )
+                why.scroll_into_view_if_needed()
+                r.shot(f"v12-choix-{lang}-{theme}-{int(projection)}-{width}")
+                if projection:
+                    page.set_viewport_size({"width": 1440, "height": 900})
+                    _toggle_projection(page)
+            page.set_viewport_size({"width": 1440, "height": 900})
+            _pick_theme(page, "light")
     finally:
         page.set_viewport_size({"width": 1600, "height": 1000})
         if page.evaluate("() => document.documentElement.classList.contains('projection')"):

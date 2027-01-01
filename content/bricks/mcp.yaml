@@ -23,7 +23,7 @@ explanation_text:
       - "MCP veut dire Model Context Protocol : un protocole standard d'échange d'outils."
       - "**Les outils** sont choisis par le modèle. **Les ressources et les prompts** le sont par vous, avec le bouton « + MCP » à côté de la saisie."
       - "Une ressource part avec votre message. Un prompt écrit le message à votre place, sans l'envoyer."
-  - title_text: "Pour aller plus loin : documentation complète ou à la demande"
+  - title_text: "Pour aller plus loin : documentation complète ou lazy loading"
     fold: true
     blocks:
       - - "En **documentation complète**, la documentation de chaque outil entre dans le contexte. La jauge montre ce qu'elle pèse, serveur par serveur."

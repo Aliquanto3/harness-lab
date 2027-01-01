@@ -923,8 +923,8 @@ une à une, quand elles interviennent. Sur un écran étroit, les fenêtres se s
   - **Prompts** (« Vous choisissez »). « Remplir le prompt » (`prompts/get`, `explain_term` pour
     le glossaire) montre ses messages, puis « Envoyer au modèle » les envoie comme les vôtres.
 - **Ce que le modèle reçoit exactement**, replié sous les colonnes. Le bloc « outils » du contexte
-  avec ce serveur, au choix en « Documentation complète » ou en « Chargement à la demande (lazy
-  loading) » : son poids total, puis, pour chaque outil, son nom vu par le modèle
+  avec ce serveur, au choix en « Documentation complète » ou en « Lazy loading (chargement à la
+  demande) » : son poids total, puis, pour chaque outil, son nom vu par le modèle
   (`{serveur}__{outil}`) et son poids en tokens (en lazy loading, sa ligne dans le catalogue de
   `load_tool_doc`, et la définition de `load_tool_doc`), compté par le modèle chargé, sinon
   estimé ; « Voir le JSON envoyé au modèle » montre le bloc tel quel. Ressources et prompts n'y

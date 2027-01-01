@@ -552,6 +552,18 @@ def test_the_revision_choice_says_why_in_the_three_languages():
     )
 
 
+def test_the_log_says_no_handshake_at_the_end_of_a_connection():
+    """V12: the event ends a stateless connection, a handshake or a failure alike."""
+    expected = {
+        "fr": "Atelier MCP : tentative de connexion terminée",
+        "en": "MCP workshop: connection attempt ended",
+        "de": "MCP-Werkstatt: Verbindungsversuch beendet",
+    }
+    for language, label in expected.items():
+        ui = yaml.safe_load(config.content_file("ui.yaml", language).read_text(encoding="utf-8"))
+        assert ui["main"]["log"]["kinds"]["mcp_lab_connect_ended"] == label
+
+
 def test_the_page_has_three_windows_and_keeps_every_block_of_the_former_panes():
     """S32: the commands are in the third window, the revisions and the two schemas folded in
     the first, nothing about versions in the second; the authorization is outside the windows,

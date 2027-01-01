@@ -1326,7 +1326,7 @@ main:
       llm_generation_ended: "LLM workshop: generation ended"
       llm_layers_ended: "LLM workshop: layers read on your text"
       mcp_lab_message: "MCP workshop: JSON-RPC message"
-      mcp_lab_connect_ended: "MCP workshop: handshake ended"
+      mcp_lab_connect_ended: "MCP workshop: connection attempt ended"
       mcp_lab_call_ended: "MCP workshop: call ended"
       mcp_lab_authorization_requested: "MCP workshop: approval requested"
       mcp_lab_authorization_resolved: "MCP workshop: approval resolved"

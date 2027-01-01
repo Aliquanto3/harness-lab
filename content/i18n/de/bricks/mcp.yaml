@@ -25,7 +25,7 @@ explanation_text:
       - "MCP steht für Model Context Protocol: ein Standardprotokoll für den Austausch von Tools."
       - "**Die Tools** wählt das Modell. **Die Ressourcen und die Prompts** wählen Sie, mit der Schaltfläche „+ MCP“ neben dem Nachrichtenfeld."
       - "Eine Ressource geht mit Ihrer Nachricht mit. Ein Prompt schreibt die Nachricht für Sie, ohne sie zu senden."
-  - title_text: "Mehr dazu: vollständige Dokumentation oder Laden bei Bedarf"
+  - title_text: "Mehr dazu: vollständige Dokumentation oder Lazy Loading"
     fold: true
     blocks:
       - - "Mit **vollständiger Dokumentation** kommt die Dokumentation jedes Tools in den Kontext. Die Füllstandsanzeige zeigt, wie viel Platz sie einnimmt, Server für Server."

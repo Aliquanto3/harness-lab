@@ -855,7 +855,7 @@ main:
         window_unset: "non exigée"
         not_kept: "Non repris par le cas : {options}. L'exécution gardera le réglage courant."
         option:
-          mcp_lazy: "chargement paresseux MCP"
+          mcp_lazy: "lazy loading MCP"
           rag_rerank: "reranking RAG"
           skills_history: "skill chargé lu dans l'historique"
           mcp_attachments: "ressource MCP jointe"
@@ -1339,7 +1339,7 @@ main:
       llm_generation_ended: "Atelier LLM : génération terminée"
       llm_layers_ended: "Atelier LLM : couches lues sur votre texte"
       mcp_lab_message: "Atelier MCP : message JSON-RPC"
-      mcp_lab_connect_ended: "Atelier MCP : handshake terminé"
+      mcp_lab_connect_ended: "Atelier MCP : tentative de connexion terminée"
       mcp_lab_call_ended: "Atelier MCP : appel terminé"
       mcp_lab_authorization_requested: "Atelier MCP : autorisation demandée"
       mcp_lab_authorization_resolved: "Atelier MCP : autorisation tranchée"

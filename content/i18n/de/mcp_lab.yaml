@@ -234,8 +234,8 @@ g8_revision:
   stateless_label_text: "Stateless (2026-07-28)"
   handshake_label_text: "Handshake (vorher)"
   choose_text: >-
-    Das MCP-Protokoll hat sich im Juli 2026 geändert. Wählen Sie die Version und verbinden Sie
-    sich dann oben mit dem Glossar: Der Unterschied zeigt sich in „Der Austausch“.
+    Das MCP-Protokoll wurde im Juli 2026 geändert. Version wählen, dann oben mit dem Glossar
+    verbinden: Der Unterschied zeigt sich in „Der Austausch“.
   stateless_help_text: >-
     Revision 2026-07-28: kein Handshake, keine Sitzung. Der Client ruft server/discover auf,
     danach trägt jede Anfrage ihre Version und die Fähigkeiten des Clients in _meta. Kennt der
