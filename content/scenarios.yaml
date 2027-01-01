@@ -1021,7 +1021,7 @@ scenarios:
         », « Écriture cache 5 min » ou « 1 h », « Non caché » et « Sortie ».
       do_text: >-
         Envoyez les trois prompts, puis ouvrez « Dépense » dans la barre du haut. Lisez case par
-        case : « Cette conversation » compte depuis le dernier « Vider la conversation ».
+        case : « Conversation » compte depuis le dernier « Vider la conversation ».
       remember_text: >-
         La lecture est la plus grosse, c'est normal : chaque appel relit tout le contexte déjà vu.
         Une écriture qui dépasse la lecture signale un cache perdu, préfixe cassé ou cache expiré.

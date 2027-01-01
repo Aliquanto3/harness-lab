@@ -54,13 +54,21 @@
         </div>
         <div class="bar-spend-footprint" id="bar-spend-footprint" hidden></div>
         <div class="install-slot" id="bar-spend-missing" hidden></div>
-        <div class="bar-savings-bars" id="bar-savings-bars"></div>
-        <div class="bar-savings-legend">
-          <span data-i18n="common.bar.spend.legend_input">Entrée</span>
-          <span data-i18n="common.bar.spend.legend_output">Sortie</span>
+        <div class="bar-spend-block" id="bar-spend-savings">
+          <h3 data-i18n="common.bar.spend.savings_title">Économies</h3>
+          <div class="bar-savings-bars" id="bar-savings-bars" hidden></div>
+          <p class="bar-savings-result" id="bar-spend-summary"></p>
         </div>
-        <p class="bar-flyout-note" id="bar-spend-summary"></p>
-        <p class="bar-flyout-note" id="bar-spend-detail"></p>
+        <div class="bar-spend-block" id="bar-cache-bilan" hidden></div>
+        <details class="bar-spend-fold" id="bar-spend-money" hidden>
+          <summary data-i18n="common.bar.spend.cache.ring_title">Où part l'argent</summary>
+          <div class="bar-spend-block" id="bar-spend-money-body"></div>
+        </details>
+        <details class="bar-spend-fold" id="bar-spend-method">
+          <summary data-i18n="common.bar.spend.method_title">Comment ces chiffres sont calculés</summary>
+          <div class="bar-spend-block" id="bar-spend-method-body"></div>
+        </details>
+        <p class="bar-flyout-note bar-spend-foot" id="bar-spend-detail"></p>
       </div>
       <div class="bar-flyout" id="bar-log-panel" role="group" aria-label="Derniers événements" data-i18n-aria-label="common.bar.log.panel_title" hidden>
         <div class="bar-flyout-head">

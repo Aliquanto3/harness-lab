@@ -1036,6 +1036,12 @@ d'autres (story 21) :
   mélange dit ; rien de mesurable : « non mesuré », raison et « Installer » (route répondue par le test,
   rien n'est téléchargé) ; sept pages de 360 à 1600 px, en et de, projection. `ui_language` et `raisons_grisees`
   vérifient le total du bouton, jamais coupé de 768 à 1920 px.
+- `spend_bilan` (V3) : le « Bilan de la séance » entier, huit états de séance donnés par `/api/state`
+  (local, cloud avec cache, les deux, surcoût, prix inconnu avec et sans montant, offre gratuite, total
+  partiel avec « Installer ») : barres et phrase des économies, tableau du cache, « Où part l'argent » et
+  la méthode repliés, ordre, clavier, contraste ; puis graisse et police de chaque texte, chiffres écrits
+  une fois, débordement, de 360 à 1920 px, clair, sombre, projection, trois langues. `cache_bilan` garde
+  le panneau ouvert pendant un tour.
 - `parcours_guide` (lot H, H1) : le parcours guidé des quatre scénarios du module 1, moteur
   factice. Étapes cochées par la séance (tour, brique éteinte, prompt système) ou à la main ;
   « Faire cette étape » pour chaque type d'action (remplir, envoyer, éteindre, enregistrer le

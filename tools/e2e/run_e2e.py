@@ -17426,7 +17426,8 @@ def _footprint_rows(r: Run) -> dict[str, list[str]]:
 
 
 def _spend_panel(r: Run) -> tuple[str, dict[str, list[str]]]:
-    """Story 9: opens the « Dépense » flyout, reads its sentence (`#bar-spend-detail`) and its
+    """Story 9: opens the « Dépense » flyout, reads its foot (`#bar-spend-detail`: the cap and the
+    reset; V3: the whole sentence is the button's tooltip only) and its
     table (U5: `_footprint_rows`), closes it again (Échap)."""
     page = r.page
     panel = page.locator("#bar-spend-panel")
@@ -17484,10 +17485,11 @@ def _gemini_costs(r: Run, calls: list[dict]) -> None:
         and ", sortie " in title
         and ", soit " in title
         and "€" not in title
-        and detail == title
+        and detail.startswith("Plafond de dépense de la séance : ")
+        and text not in detail  # V3: the amount is the table's, not written twice
         and (not green or " g CO₂e" in footprint["carbon"][0]),
         "FinOps : « Dépense … $ » dans la barre commune, la phrase entière (en dollars, sans €) en "
-        "infobulle et dans son panneau « Bilan de la séance » (le tableau et son carbone)",
+        "infobulle, le plafond et le tableau dans son panneau « Bilan de la séance »",
         f"{text!r} · {title} · {footprint!r} · {spend}",
     )
     cap = r.state().get("max_session_usd")
@@ -17503,7 +17505,8 @@ def _gemini_costs(r: Run, calls: list[dict]) -> None:
         and "Plafond de dépense de la séance : " in title
         and f" $ sur {cap_text} $ ; une fois le plafond atteint, aucun appel payant ne part."
         in title
-        and title.endswith(reset),
+        and title.endswith(reset)
+        and detail.endswith(reset),
         "Finition V1 (#27) : le plafond de la séance dans l'infobulle de la dépense, "
         "et la phrase de remise à zéro au nombre des totaux affichés",
         f"{cap} · {title}",
@@ -17594,7 +17597,8 @@ def _session_footprint(r: Run, what: str) -> None:
     r.check(
         "Empreinte estimée de la séance : " in title
         and " g CO₂e" in title
-        and detail == title
+        and title.endswith(detail[detail.index("Seul un relancement") :])
+        and "Empreinte estimée" not in detail  # V3: its figures are the table's
         and spend.get("impact_calls", 0) >= 1
         and any(" Wh" in cell for cell in grams["energy"])
         and any(" g CO₂e" in cell for cell in grams["carbon"]),
@@ -17693,7 +17697,7 @@ def _local_footprint(r: Run, calls: list[dict]) -> None:
             and " g CO₂e" in amounts["carbon"][0]
             and title.startswith("Empreinte estimée de la séance : ")
             and "$" not in title
-            and detail == title,
+            and detail == "Seul un relancement de HarnessLab remet ce total à zéro.",
             "GreenOps : sans dépense, « Dépense 0 $ » et l'empreinte seule dans le panneau "
             "« Bilan de la séance » (ni « $ » dans sa phrase)",
             f"{amount!r} · {amounts!r} · {title[:120]}",
@@ -29125,13 +29129,13 @@ def s_bar_panels(r: Run) -> None:
         summary = page.locator("#bar-spend-summary").inner_text()
         rows = page.locator("#bar-savings-bars .bar-savings-row").all_inner_texts()
         page.keyboard.press("Escape")
-        # Without optimization = 0,033 + 0,029 = 0,062 $; 0,029 ÷ 0,062 ≈ 47 %.
+        # Without cache nor compression = 0,033 + 0,029 = 0,062 $; 0,029 ÷ 0,062 ≈ 47 %.
         r.check(
-            summary.startswith("47 % économisés : 0,029 $ grâce au cache de prompt")
+            summary == "47 % économisés, soit 0,029 $, grâce au cache de prompt."
             and len(rows) == 2
             and rows[0].endswith("0,062 $")
             and rows[1].endswith("0,033 $"),
-            "Dépense (Harnais) : bilan « sans optimisation 0,062 $ / coût réel 0,033 $ », 47 %",
+            "Dépense (Harnais) : bilan « sans cache 0,062 $ / coût réel 0,033 $ », 47 %",
             f"{summary!r} · {rows}",
         )
     finally:
@@ -29237,8 +29241,8 @@ def s_bar_footprint(r: Run) -> None:
                 "head": ["Cloud", "Local"],
                 "duration": ["4,2 s", "9,3 s"],
                 "cost": ["0,02 $", "0 $ d'API"],
-                "energy": ["0,35–1,2 Wh", "0,6 Wh (partiel)"],
-                "carbon": ["0,1–0,25 g CO₂e", "0,025 g CO₂e (partiel)"],
+                "energy": ["0,35–1,2 Wh", "0,6 Wh*"],
+                "carbon": ["0,1–0,25 g CO₂e", "0,025 g CO₂e*"],
                 "water": ["1,4–5,1 mL", "non mesuré"],
             }
             and page.locator("#bar-spend-footprint tbody svg.ico").count() == 5,
@@ -29248,14 +29252,28 @@ def s_bar_footprint(r: Run) -> None:
         )
         said = _flat(page.locator("#bar-spend-panel").inner_text())
         r.check(
-            "Ce total mêle deux périmètres" in said
-            and "sans la fabrication des serveurs" in said
-            and "Hors de ce total : 1 appel sans mesure." in said
-            and "Local : 1 appel sans mesure, hors des totaux." in said,
-            "U5 : le mélange, le périmètre de l'eau et l'appel non mesuré sont dits",
+            "* Le total affiché dans la barre additionne cloud et local, qui n'ont pas le même "
+            "périmètre."
+            in said
+            and "* Local : 1 appel sans mesure, hors des totaux. Empreinte locale indisponible"
+            in said
+            and "sans la fabrication des serveurs" not in said,
+            "U5 : le mélange et l'appel non mesuré sont dits sans déplier, chacun après « * »",
             said,
         )
         r.shot("u5-depense-tableau")
+        # V3: the scopes are in the method, one click away.
+        page.locator("#bar-spend-method > summary").click()
+        method = _flat(page.locator("#bar-spend-method-body").inner_text())
+        r.check(
+            "Carbone, cloud : cycle de vie estimé par EcoLogits" in method
+            and "Carbone, local : électricité seule" in method
+            and "sans la fabrication des serveurs" in method
+            and "Cloud et local n'ont pas le même périmètre" in method,
+            "U5 : les périmètres du carbone et de l'eau sont dits dans la méthode dépliée",
+            method,
+        )
+        page.locator("#bar-spend-method > summary").click()
         _measures_look(
             r,
             "#bar-spend-footprint",
@@ -29553,71 +29571,457 @@ def s_bar_journal(r: Run) -> None:
     r.goto_app()
 
 
-def _cache_bilan_columns(r: Run) -> dict[str, str]:
-    """V1.3 story 4: opens « Dépense », reads the cache bilan's two columns (title -> text),
-    closes it again (Échap)."""
+def _panel_table(r: Run, host: str) -> dict[str, dict[str, str]]:
+    """V3: a table of the open « Dépense » panel, one `{line: cell}` per column's title."""
+    return r.page.locator(f"{host} .bar-spend-table").evaluate(
+        """t => Object.fromEntries([...t.tHead.rows[0].cells].slice(1).map((th, at) => [
+             th.textContent, Object.fromEntries([...t.tBodies[0].rows].map(tr => [
+               tr.dataset.kind, tr.cells[at + 1].textContent]))]))"""
+    )
+
+
+def _cache_bilan_columns(r: Run) -> dict[str, dict[str, str]]:
+    """V1.3 story 4: opens « Dépense », reads the cache bilan's two columns, closes it again."""
     page = r.page
     panel = page.locator("#bar-spend-panel")
     if not panel.is_visible():
         page.locator("#bar-spend-toggle").click()
     expect(panel).to_be_visible(timeout=3000)
-    expect(page.locator("#bar-cache-bilan .bar-cache-col")).to_have_count(2, timeout=5000)
-    columns = {
-        col.locator("h3").inner_text(): col.inner_text()
-        for col in page.locator("#bar-cache-bilan .bar-cache-col").all()
-    }
+    expect(page.locator("#bar-cache-bilan thead th")).to_have_count(2, timeout=5000)
+    columns = _panel_table(r, "#bar-cache-bilan")
     page.keyboard.press("Escape")
     expect(panel).to_be_hidden(timeout=3000)
     return columns
 
 
 def s_cache_bilan(r: Run) -> None:
-    """V1.3 story 4 (CAP-3): the bilan's two columns on the fake model (a provider with no
-    `prompt_tokens_details` and no price: « non déclaré » cells, never 0; the exact local
-    sums are `tests/test_cache_bilan.py`'s). After two
-    questions, « Cette conversation » and « Depuis le lancement » show their reads and writes
-    (the uncached part has no meaning locally); « Vider la conversation » empties the first
-    column and leaves the second as it was."""
+    """V1.3 story 4 (CAP-3): the bilan's table on the fake model (a provider with no
+    `prompt_tokens_details` and no price: « non déclaré » cells, never 0; the exact local sums
+    are `tests/test_cache_bilan.py`'s). After two questions, « Conversation » and « Depuis le
+    lancement » show their reads and writes; « Vider la conversation » empties the first column
+    and leaves the second as it was. V3: the panel open and unfolded during a turn is redrawn
+    with its state and the focus kept."""
+    page = r.page
     r.goto_app()
     r.wait_idle()
     seq = r.ev.mark()
-    r.page.click("#clear-conversation")
+    page.click("#clear-conversation")
     r.ev.wait("conversation_cleared", seq, timeout=10)
     r.send("Bonjour, comment ça va ?")
     r.send("Bonjour, comment ça va ?")
     columns = _cache_bilan_columns(r)
-    conversation = columns.get("Cette conversation", "")
-    launch = columns.get("Depuis le lancement", "")
+    conversation = columns.get("Conversation", {})
+    launch = columns.get("Depuis le lancement", {})
     r.check(
-        list(columns) == ["Cette conversation", "Depuis le lancement"],
-        "bilan du cache : deux colonnes, « Cette conversation » puis « Depuis le lancement »",
+        list(columns) == ["Conversation", "Depuis le lancement"],
+        "bilan du cache : deux colonnes, « Conversation » puis « Depuis le lancement »",
         str(list(columns)),
     )
     r.check(
-        "Lecture cache" in conversation
-        and "Écriture cache 5 min" in conversation
-        and "Non caché" in conversation
-        and conversation.count("non déclaré") == 3
-        and "Hors anneau : 2 appels sans prix déclaré" in conversation,
-        "Cette conversation : le faux fournisseur ne détaille pas son cache, trois cases « non "
-        "déclaré » (jamais 0), deux appels hors anneau",
-        conversation.replace("\n", " | "),
+        conversation
+        == {"read": "non déclaré", "write_5m": "non déclaré", "uncached": "non déclaré"},
+        "Conversation : le faux fournisseur ne détaille pas son cache, trois cases « non déclaré » "
+        "(jamais 0), une ligne par mesure",
+        str(conversation),
     )
     r.check(
-        "Rien de compté" not in launch and "Lecture cache" in launch,
+        list(launch)[:3] == ["read", "write_5m", "uncached"] and "—" not in launch.values(),
         "Depuis le lancement : les cases du cache sont comptées aussi",
-        launch.replace("\n", " | "),
+        str(launch),
     )
     seq = r.ev.mark()
-    r.page.click("#clear-conversation")
+    page.click("#clear-conversation")
     r.ev.wait("conversation_cleared", seq, timeout=10)
     after = _cache_bilan_columns(r)
     r.check(
-        "Rien de compté" in after.get("Cette conversation", "")
+        set(after.get("Conversation", {"": ""}).values()) == {"—"}
         and after.get("Depuis le lancement") == launch,
         "après « Vider la conversation » : conversation à zéro, lancement inchangé",
-        str(after).replace("\n", " | "),
+        str(after),
     )
+    # A turn goes on while the panel is open, its method unfolded by the keyboard.
+    r.wait_idle()
+    seq = r.ev.mark()
+    page.fill("#composer-input", "Bonjour, comment ça va ? [lent]")
+    page.press("#composer-input", "Enter")
+    r.wait_turn_started(seq, "l'envoi")
+    with page.expect_response("**/api/state"):  # the opening's own redraw, before the mark below
+        page.locator("#bar-spend-toggle").click()
+    expect(page.locator("#bar-spend-panel")).to_be_visible(timeout=3000)
+    page.wait_for_timeout(100)
+    fold = page.locator("#bar-spend-method > summary")
+    fold.focus()
+    page.keyboard.press("Enter")
+    page.evaluate("() => { document.querySelector('#bar-spend-method-body p').dataset.old = '1'; }")
+    during = not r.ev.since(seq, "turn_ended")
+    r.ev.wait("turn_ended", seq)
+    redrawn, _ = r.poll(lambda: not page.locator("#bar-spend-method-body [data-old]").count(), 5)
+    kept = page.evaluate(
+        "() => [document.querySelector('#bar-spend-method').open,"
+        " document.activeElement === document.querySelector('#bar-spend-method > summary')]"
+    )
+    r.check(
+        during and redrawn and kept == [True, True],
+        "V3 : le panneau redessiné pendant un tour garde « Comment ces chiffres sont calculés » "
+        "déplié et le focus dessus",
+        f"pendant le tour={during} redessiné={redrawn} déplié, focus={kept}",
+    )
+    r.shot("v3-bilan-vrai-tour")
+    page.keyboard.press("Escape")
+    r.check(
+        page.evaluate("() => document.activeElement.id") == "bar-spend-toggle",
+        "V3 : Échap ferme le panneau et rend le focus au bouton",
+    )
+
+
+def _cells(read: int, write: int, hour: int = 0, calls: int = 2) -> dict[str, dict[str, int]]:
+    def cell(tokens: int, declared: int = calls) -> dict[str, int]:
+        return {"tokens": tokens, "declared": declared, "undeclared": 0}
+
+    return {
+        "read": cell(read), "write": cell(write), "write_1h": cell(hour, calls if hour else 0),
+        "uncached": cell(120),
+    }  # fmt: skip
+
+
+def _ring(**posts: float) -> dict[str, float]:
+    return dict.fromkeys(("read", "write_5m", "write_1h", "fresh", "out"), 0.0) | posts
+
+
+_NO_CELL = {"tokens": 0, "declared": 0, "undeclared": 0}
+# V3: the session's states as `consumption_updated` carries them, and what the panel then says.
+_CLOUD_PART = BAR_MIXED_FOOTPRINT["footprint"]["network"]
+_LOCAL_PART = BAR_MIXED_FOOTPRINT["footprint"]["local"] | {
+    "measured": 2, "unmeasured_install": None, "unmeasured_text": None,
+}  # fmt: skip
+_NO_PART = {"calls": 0, "measured": 0}
+_LOCAL_CACHE = {
+    "cache": _cells(900, 300) | {"uncached": _NO_CELL}, "cache_calls": 2, "local_read_calls": 2,
+    "kv_time_saved_s": 12.34, "cold_write_tokens": 300,
+}  # fmt: skip
+_CLOUD_CACHE = {
+    "cache": _cells(8000, 502, 100), "cache_calls": 2, "cache_priced_calls": 2,
+    "cold_write_tokens": 502, "ring_calls": 2, "unpriced_calls": 0,
+    "ring": _ring(read=0.002, write_5m=0.001, write_1h=0.001, fresh=0.004, out=0.012),
+}  # fmt: skip
+SPEND_LOCAL = BAR_UNMEASURED | _LOCAL_CACHE | {
+    "footprint": {"network": _NO_PART, "local": _LOCAL_PART},
+    "conversation": _LOCAL_CACHE | {"kv_time_saved_s": 4.0, "total_usd": 0.0},
+}  # fmt: skip
+SPEND_CLOUD = BAR_MIXED_FOOTPRINT | _CLOUD_CACHE | {
+    "footprint": {"network": _CLOUD_PART, "local": _NO_PART},
+    "conversation": _CLOUD_CACHE
+    | {"total_usd": 0.01, "cache_saved_usd": 0.005, "cache_priced_calls": 1, "ring_calls": 1,
+       "cache": _cells(2, 15, calls=1), "ring": _ring(fresh=0.004, out=0.006)},
+}  # fmt: skip
+# The conversation writes (2 000, 100 of priming) more than it reads (40), and a 1 h write.
+SPEND_OVERCOST = SPEND_CLOUD | {
+    "cache_saved_usd": -0.0045, "compression_saved_usd": 0.0015, "saved_calls": 2,
+    "conversation": SPEND_CLOUD["conversation"]
+    | {"cache_saved_usd": -0.0045, "cache": _cells(40, 2000), "cold_write_tokens": 100},
+}  # fmt: skip
+SPEND_STATES: dict[str, dict[str, Any]] = {
+    "local seul": {
+        "spend": SPEND_LOCAL,
+        "savings": "En local, le cache n'économise pas d'argent mais du temps de calcul, donné "
+        "ci-dessous.",
+        "says": [],
+        "never": ["*", "Plafond"],
+        "launch": {"read": "900 tokens", "write_5m": "300 tokens", "time_saved": "12,3 s"},
+    },
+    "cloud seul avec cache": {
+        "spend": SPEND_CLOUD,
+        "bars": ["0,049 $", "0,02 $"],
+        "savings": "59 % économisés, soit 0,029 $, grâce au cache de prompt.",
+        "says": ["Conversation, sans cache : 0,015 $ (sur 1 appel avec prix)"],
+        "never": ["*", "Depuis le lancement, sans cache"],
+        "launch": {
+            "read": "8\u202f000 tokens", "write_5m": "402 tokens", "write_1h": "100 tokens",
+            "uncached": "120 tokens",
+        },
+        "money": {
+            "ring": "", "read": "0,002 $ (10 %)", "write_5m": "0,001 $ (5 %)",
+            "write_1h": "0,001 $ (5 %)", "fresh": "0,004 $ (20 %)", "out": "0,012 $ (60 %)",
+        },
+    },
+    "cloud et local": {
+        "spend": BAR_MIXED_FOOTPRINT | _CLOUD_CACHE
+        | {"footprint": {"network": _CLOUD_PART, "local": _LOCAL_PART}, "kv_time_saved_s": 12.34,
+           "compression_saved_usd": 0.0015, "conversation": SPEND_CLOUD["conversation"]},
+        "bars": ["0,0505 $", "0,02 $"],
+        "savings": "60 % économisés, soit 0,0305 $ : 0,029 $ grâce au cache de prompt, 0,0015 $ "
+        "grâce à la compression.",
+        "says": ["* Le total affiché dans la barre additionne cloud et local"],
+        "never": ["sans mesure"],
+        "launch": {
+            "read": "8\u202f000 tokens", "write_5m": "402 tokens", "write_1h": "100 tokens",
+            "uncached": "120 tokens", "time_saved": "12,3 s",
+        },
+    },
+    "surcoût du cache": {
+        "spend": SPEND_OVERCOST,
+        "bars": ["0,017 $", "0,02 $"],
+        "savings": "Le cache de prompt a coûté 0,0045 $ de plus qu'il n'a fait économiser : ses "
+        "écritures coûtent plus cher que ses relectures n'ont rapporté. La compression, elle, a "
+        "économisé 0,0015 $.",
+        "says": ["Beaucoup d'écriture dans cette conversation : le cache se perd."],
+        "never": ["*", "économisés"],
+    },
+    "prix inconnu, total partiel": {
+        "spend": SPEND_CLOUD | {"unknown_price_calls": 1, "unpriced_calls": 1},
+        "bars": ["0,049 $*", "0,02 $*"],
+        "savings": "59 % économisés, soit 0,029 $*, grâce au cache de prompt.",
+        "says": [
+            "* Non compté : 1 appel d'un modèle au prix inconnu, hors du total et du plafond de "
+            "dépense."
+        ],
+        "never": [],
+        "cost": "0,02 $*",
+    },
+    "prix inconnu seul": {
+        "spend": BAR_UNMEASURED | {
+            "footprint": {"network": _CLOUD_PART, "local": _NO_PART},
+            "unknown_price_calls": 2, "unpriced_calls": 2,
+        },
+        "savings": "Aucune économie mesurée pour l'instant.",
+        "says": [],
+        "never": ["*", "Non compté : 2 appels"],  # the table says it, the count is in the method
+        "method": "Non compté : 2 appels d'un modèle au prix inconnu",
+        "cost": "non compté, prix inconnu",
+    },
+    "offre gratuite": {
+        "spend": BAR_UNMEASURED | {
+            "footprint": {"network": _CLOUD_PART, "local": _NO_PART}, "unpriced_calls": 2,
+        },
+        "savings": "Aucune économie mesurée pour l'instant.",
+        "says": [],
+        "never": ["*"],
+        "method": "Offre gratuite : 2 appels sans prix déclaré.",
+        "cost": "0 $, offre gratuite",
+    },
+    "total partiel, Installer": {
+        "spend": BAR_MIXED_FOOTPRINT,
+        "bars": ["0,049 $", "0,02 $"],
+        "savings": "59 % économisés, soit 0,029 $, grâce au cache de prompt.",
+        "says": [
+            "* Le total affiché dans la barre additionne cloud et local",
+            "* Local : 1 appel sans mesure, hors des totaux.",
+            "Installer (150 Mo)",
+        ],
+        "never": [],
+    },
+}  # fmt: skip
+
+# V3: what is wrong in the open panel: a bold or Sora text that is no title, heading nor the
+# savings' result; a text out of the panel; a figure of the table written again in a sentence.
+_SPEND_LOOK_JS = """() => {
+  const panel = document.getElementById('bar-spend-panel');
+  const box = panel.getBoundingClientRect();
+  const out = [];
+  if (box.left < 0 || box.right > innerWidth || box.bottom > innerHeight)
+    out.push(`panneau hors de la fenêtre (${[box.left, box.right, box.bottom].map(Math.round)})`);
+  if (panel.scrollWidth > panel.clientWidth) out.push('défilement de côté');
+  const walk = document.createTreeWalker(panel, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) {
+    const text = walk.currentNode.textContent.trim();
+    const node = walk.currentNode.parentElement;
+    if (!text || !node.checkVisibility()) continue;
+    const style = getComputedStyle(node);
+    const title = !!node.closest('h2, h3');
+    const bold = title || !!node.closest('thead th, #bar-spend-summary strong');
+    if ((Number(style.fontWeight) >= 600) !== bold)
+      out.push(`graisse ${style.fontWeight} : ${text}`);
+    if (!style.fontFamily.startsWith(title ? 'Sora' : '"Atkinson'))
+      out.push(`${style.fontFamily} : ${text}`);
+    const range = document.createRange();
+    range.selectNodeContents(walk.currentNode);
+    if ([...range.getClientRects()].some(b => b.right > box.right + 1 || b.left < box.left - 1))
+      out.push(`dépasse : ${text}`);
+  }
+  for (const td of panel.querySelectorAll('td:not(.is-unmeasured)'))
+    if (!getComputedStyle(td).fontVariantNumeric.includes('tabular-nums'))
+      out.push('chiffres non alignés');
+  const figure =
+    /\\$?\\d[\\d.,\\u202f]*(–[\\d.,]+)?\\s?(\\$|Wh|g CO₂e|mL|s\\b|tokens)?/gi;
+  const figures = nodes => new Set([...nodes].flatMap(n => n.textContent.match(figure) ?? [])
+    .map(f => f.trim()).filter(f => /[^\\d]$/.test(f) || f.startsWith('$')));
+  const cells = figures(panel.querySelectorAll('td'));
+  for (const f of figures(panel.querySelectorAll('p:not(.install-source)')))
+    if (cells.has(f)) out.push(`écrit deux fois : ${f}`);
+  return out;
+}"""
+
+
+def s_spend_bilan(r: Run) -> None:
+    """V3: the whole « Bilan de la séance », in each state of a session (given to the page by
+    `/api/state`, its own source), opened by clicks: the order, the results' words and figures,
+    what is folded, the keyboard; then the type, the figures written once and nothing out of the
+    panel, at four widths, in light, dark and projection, in the three languages."""
+    page = r.page
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    given: dict[str, Any] = {"spend": None}
+
+    def fake_state(route) -> None:  # noqa: ANN001
+        response = route.fetch()
+        body = response.json()
+        bricks = (body.get("bricks_changed") or {}) | {"greenops_install": BAR_INSTALL_OFFER}
+        body |= {"consumption_updated": given["spend"], "bricks_changed": bricks}
+        route.fulfill(response=response, json=body)
+
+    def opened(spend: dict[str, Any]) -> None:
+        """The panel opened by a click, drawn from `spend` (the opening reads `/api/state`)."""
+        given["spend"] = spend
+        if page.locator("#bar-spend-panel").is_visible():
+            page.keyboard.press("Escape")
+        with page.expect_response("**/api/state"):
+            page.locator("#bar-spend-toggle").click()
+        expect(page.locator("#bar-spend-panel")).to_be_visible(timeout=3000)
+        page.wait_for_timeout(100)
+
+    def text(selector: str) -> str:
+        return _flat(page.locator(selector).inner_text())
+
+    r.goto_app()
+    r.wait_idle()
+    page.route("**/api/state", fake_state)
+    try:
+        with page.expect_response("**/api/state"):
+            r.goto_app()
+        page.wait_for_timeout(200)
+        r.check(
+            not page.locator("#bar-spend-toggle").is_visible(),
+            "V3 : aucune dépense : pas de bouton « Dépense »",
+        )
+        given["spend"] = SPEND_CLOUD
+        r.goto_app()
+        expect(page.locator("#bar-spend-toggle")).to_be_visible(timeout=5000)
+        for what, state in SPEND_STATES.items():
+            opened(state["spend"])
+            said = text("#bar-spend-panel")
+            bars = page.locator("#bar-savings-bars .bar-savings-value").all_inner_texts()
+            problems = [f"« {w} » absent" for w in state["says"] if w not in said]
+            problems += [f"« {w} » présent" for w in state["never"] if w in said]
+            if text("#bar-spend-summary") != state["savings"]:
+                problems.append(text("#bar-spend-summary"))
+            if bars != state.get("bars", []):
+                problems.append(f"barres {bars}")
+            if "launch" in state:
+                launch = _panel_table(r, "#bar-cache-bilan")["Depuis le lancement"]
+                if launch != state["launch"]:
+                    problems.append(str(launch))
+            if "cost" in state and _footprint_rows(r)["cost"] != [state["cost"]]:
+                problems.append(str(_footprint_rows(r)["cost"]))
+            for fold in ("#bar-spend-money", "#bar-spend-method"):
+                if page.locator(fold).evaluate("d => d.open"):
+                    problems.append(f"{fold} déplié d'avance")
+            priced = (state["spend"].get("ring_calls") or 0) > 0
+            if page.locator("#bar-spend-money").is_visible() != priced:
+                problems.append("« Où part l'argent » à tort" if not priced else "sans anneau")
+            if priced:
+                page.locator("#bar-spend-money > summary").click()
+                money = _panel_table(r, "#bar-spend-money")["Depuis le lancement"]
+                if "money" in state and money != state["money"]:
+                    problems.append(str(money))
+                if page.locator("#bar-spend-money .bar-ring-svg").count() != 2:
+                    problems.append("deux anneaux attendus")
+            page.locator("#bar-spend-method > summary").click()
+            method = text("#bar-spend-method-body")
+            if state.get("method", "C'est une estimation, pas votre facture.") not in method:
+                problems.append(method)
+            r.shot(f"v3-bilan-{list(SPEND_STATES).index(what) + 1}")
+            if priced:
+                page.locator("#bar-spend-money > summary").click()
+            page.locator("#bar-spend-method > summary").click()
+            r.check(not problems, f"V3, bilan, {what} : résultats et méthode", " · ".join(problems))
+        # The order of the mock-up, read from the screen.
+        opened(SPEND_STATES["cloud et local"]["spend"] | {
+            "footprint": BAR_MIXED_FOOTPRINT["footprint"]})  # fmt: skip
+        tops = page.evaluate(
+            """() => ['h2', '#bar-spend-footprint table', '#bar-spend-missing',
+                 '#bar-spend-savings', '#bar-cache-bilan', '#bar-spend-money', '#bar-spend-method',
+                 '#bar-spend-detail'].map(s => document.querySelector(`#bar-spend-panel ${s}`)
+                 .getBoundingClientRect().top)"""
+        )
+        foot = text("#bar-spend-detail")
+        r.check(
+            tops == sorted(tops)
+            and foot.startswith("Plafond de dépense de la séance : ")
+            and foot.endswith("Seul un relancement de HarnessLab remet ces totaux à zéro."),
+            "V3 : tableau, appels non mesurés, économies, cache, où part l'argent, méthode, "
+            "plafond et remise à zéro, dans cet ordre",
+            f"{tops} · {foot}",
+        )
+        # The keyboard: the folds are reached by Tab, opened by Enter, with their ring.
+        seen = []
+        page.locator("#bar-spend-panel .bar-flyout-link").focus()
+        for _ in range(6):
+            page.keyboard.press("Tab")
+            fold = page.evaluate(
+                """() => { const n = document.activeElement;
+                   if (!n.matches('#bar-spend-panel summary')) return null;
+                   return [n.parentElement.id, getComputedStyle(n).outlineStyle]; }"""
+            )
+            if fold:
+                page.keyboard.press("Enter")
+                seen.append([*fold, page.locator(f"#{fold[0]}").evaluate("d => d.open")])
+        r.check(
+            seen == [["bar-spend-money", "solid", True], ["bar-spend-method", "solid", True]],
+            "V3 : au clavier, les deux volets repliés s'ouvrent, anneau de focus visible",
+            str(seen),
+        )
+        # Both folds stay open from one state to the next: their text is measured too.
+        page.evaluate("() => document.documentElement.setAttribute('data-theme', 'light')")
+        contrast = {"clair": _contrast_sweep(r, ["#bar-spend-panel"])}
+        page.evaluate("() => document.documentElement.setAttribute('data-theme', 'dark')")
+        contrast["sombre"] = _contrast_sweep(r, ["#bar-spend-panel"])
+        r.shot("v3-bilan-sombre")
+        r.check(not any(contrast.values()), "V3 : contraste AA, clair et sombre", str(contrast))
+        for lang in ("fr", "en", "de"):
+            given["spend"] = SPEND_CLOUD
+            page.set_viewport_size({"width": 1600, "height": 1000})
+            _switch_language(r, lang)
+            expect(page.locator("#bar-spend-toggle")).to_be_visible(timeout=5000)
+            problems = []
+            for what, state in SPEND_STATES.items():
+                page.set_viewport_size({"width": 1600, "height": 1000})
+                opened(state["spend"])
+                page.evaluate(
+                    "() => document.querySelectorAll('#bar-spend-panel details')"
+                    ".forEach(d => { d.open = true; })"
+                )
+                for width, height in ((360, 800), (390, 844), (1280, 720), (1920, 1080)):
+                    page.set_viewport_size({"width": width, "height": height})
+                    for theme, projection in (("light", False), ("dark", False), ("light", True)):
+                        page.evaluate(
+                            "([t, p]) => { const e = document.documentElement;"
+                            " e.setAttribute('data-theme', t);"
+                            " e.classList.toggle('projection', p); }",
+                            [theme, projection],
+                        )
+                        page.evaluate("() => dispatchEvent(new Event('resize'))")
+                        page.wait_for_timeout(30)
+                        bad = page.evaluate(_SPEND_LOOK_JS)
+                        mode = "projection" if projection else theme
+                        problems += [f"{what}, {width} px, {mode} : {b}" for b in bad]
+                        if (what, width, mode) == ("cloud et local", 390, "light"):
+                            r.shot(f"v3-bilan-390-{lang}")
+                        if (what, width, mode) == ("cloud et local", 1280, "projection"):
+                            r.shot(f"v3-bilan-projection-{lang}")
+                page.evaluate("() => document.documentElement.classList.remove('projection')")
+            r.check(
+                not problems,
+                f"V3 : {lang}, 360 à 1920 px, clair, sombre, projection : gras réservé aux titres "
+                "et au résultat, aucun chiffre du tableau répété en phrase, rien ne dépasse",
+                f"{len(problems)} : " + " · ".join(problems[:8]),
+            )
+    finally:
+        page.unroute_all(behavior="wait")
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        page.evaluate(
+            "() => { document.documentElement.removeAttribute('data-theme');"
+            " document.documentElement.classList.remove('projection'); }"
+        )
+        _switch_language(r, "fr")
 
 
 # A journal of the session as `/api/security_journal` would give it after flux 1's GitHub
@@ -40679,6 +41083,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("relaunch", s_relaunch),
     ("bar_panels", s_bar_panels),  # story 9 (V1.1 vague 2): the barre commune's two flyouts
     ("bar_footprint", s_bar_footprint),  # U5: cost and footprint table, mix, nothing measurable
+    ("spend_bilan", s_spend_bilan),  # V3: the whole bilan, state by state
     ("bar_journal", s_bar_journal),  # story 1 (27/10, CAP-1, CAP-2): Bilan and Journal
     ("cache_bilan", s_cache_bilan),  # V1.3 story 4 (CAP-3): the bilan's two columns
     ("glossary", s_glossary),  # V1.5 story 6 (CAP-6): le glossaire du harnais
