@@ -265,7 +265,7 @@ def test_the_steps_of_modules_5_to_8_are_the_spec_s():
             ("turn_ended:1", "try_guardrail:pii"),
             ("option_on:guardrails.pii=block", "option_on:guardrails.pii=block"),
             ("turn_ended:1", "try_guardrail:pii"),
-            ("tool_asked:read_file", "send:0"),
+            ("turn_ended:1", "send:0"),
         ],
         "lethal_trio": [
             ("manual", None),

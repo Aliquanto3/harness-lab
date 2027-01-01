@@ -820,7 +820,7 @@ scenarios:
       - {target: "drawer:guardrails", done_when: "turn_ended:1", action: "try_guardrail:pii", needs: "guardrails"}
       - {target: "option:guardrails.pii=block", done_when: "option_on:guardrails.pii=block", action: "option_on:guardrails.pii=block"}
       - {target: "drawer:guardrails", done_when: "turn_ended:1", action: "try_guardrail:pii", needs: "guardrails"}
-      - {target: "chip:0", done_when: "tool_asked:read_file", action: "send:0"}
+      - {target: "chip:0", done_when: "turn_ended:1", action: "send:0"}
 
   lethal_trio:
     title_text: Le trio létal

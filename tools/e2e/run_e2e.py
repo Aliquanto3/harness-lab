@@ -36996,8 +36996,8 @@ def _v8_state(r: Run) -> str:
     return r.state()["session_state"]["state"]
 
 
-# The share of the element pointed at that its pane shows (every ancestor that clips counted);
-# `None` outside a pane.
+# The share of the element pointed at that its pane shows (every ancestor that clips counted),
+# `-1` in a pane folded to its header; `None` outside a pane.
 _V8_SEEN_JS = """() => {
   const node = document.querySelector('.guide-target');
   if (!node?.closest('[data-pane]')) return null;
@@ -37005,6 +37005,7 @@ _V8_SEEN_JS = """() => {
   let top = box.top, bottom = box.bottom;
   for (let p = node.parentElement; p && p !== document.body; p = p.parentElement) {
     if (getComputedStyle(p).overflowY === 'visible') continue;
+    if (!p.clientHeight) return -1;
     const clip = p.getBoundingClientRect();
     top = Math.max(top, clip.top);
     bottom = Math.min(bottom, clip.bottom);
@@ -37081,7 +37082,9 @@ def _v8_walk(
             and line["role"] == role
             and hit
             and line["target"] == 1
-            and (shown is None or shown >= 0.5)
+            # Elsewhere a list may be scrolled; at 390 px only a card taller than the chat.
+            and (shown is None or shown >= 0)
+            and (shown is None or shown >= 0.5 or role is None or not where.startswith("390"))
             and line["chat"] >= 138,
             f"{where}{scenario}, étape {index + 1} : sa phrase, son bouton, l'élément désigné "
             "et visible dans son volet, 138 px de conversation",

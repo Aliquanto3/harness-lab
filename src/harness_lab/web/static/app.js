@@ -4250,6 +4250,14 @@ function guideRow(type) {
 
 const guideVisible = (node) => Boolean(node?.isConnected && node.getClientRects().length);
 
+// V8: at 390 px a pane reduced to its header keeps its content's boxes, clipped to nothing.
+function guideFolded(node) {
+  for (let box = node.parentElement; box && !box.matches(".pane"); box = box.parentElement) {
+    if (!box.clientHeight && getComputedStyle(box).overflowY !== "visible") return true;
+  }
+  return false;
+}
+
 // The element the current step names, else its opener when it is hidden (« ⋯ » closed, a pane
 // out of view: the « Volets » menu), else nothing; the step's text names the place anyway.
 function guideTargetElement(state) {
@@ -4299,6 +4307,9 @@ function guideTargetElement(state) {
   else if (name === "map") node = byId("harness-map-open");
   else if (name === "spend") node = byId("bar-spend-toggle");
   else if (name === "page") node = document.querySelector(`.site-nav a[href="${arg}"]`);
+  const pane = node?.closest("[data-pane]");
+  // V8: in a folded pane, its title: the element itself cannot be seen nor scrolled to.
+  if (pane && guideVisible(node) && guideFolded(node)) return pane.querySelector(".pane-title");
   if (!node || guideVisible(node)) return node ?? null;
   // V7: the prompts hidden on a short screen (app.css): the counter's list brings them back.
   if (name === "chip" && guideVisible(byId("guide-count"))) return byId("guide-count");
