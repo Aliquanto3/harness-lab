@@ -149,3 +149,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 15:57 · V6 · fusion · PR #428 MERGED · 8f34f5bc
 - 2027-01-01 16:06 · V3 · revue passe 1 · 1 medium corrigé (« * » des économies partielles), 742 + 491 tests, 220 vérifications E2E avant la fusion de main, 0 échec ; E2E non rejoués après · b98f251a
 - 2027-01-01 16:06 · V3 · décision · V14 devra prouver R03 par de vrais tours sur le faux serveur cloud (cache, surcoût, prix inconnu) : l'E2E spend_bilan part d'une réponse /api/state préparée · -
+- 2027-01-01 16:06 · V3 · recette · libellés « Lecture cache » et « Écriture cache 5 min » gardés ; pied avec le plafond seul ; « Installer » sous la note ; bilan après un vrai échange cloud avec cache · -
