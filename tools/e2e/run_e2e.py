@@ -25,7 +25,7 @@ import threading
 import time
 import traceback
 import zipfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -21951,6 +21951,7 @@ def s_llm_transfo_film(r: Run) -> None:
         _film_plays(r)
         _film_stops(r)
         _film_slowed(r)  # U8
+        _v10_looks(r)
         _film_reduced_motion(r)
         _film_other_measures(r)
         _film_my_text(r)
@@ -22045,9 +22046,9 @@ def _film_plays(r: Run) -> None:
         str(end),
     )
     delays = page.evaluate("window.__film.delays")
-    slow = [i for i, delay in enumerate(delays) if delay == 5000]
+    slow = [i for i, delay in enumerate(delays) if delay == 9000]
     r.check(
-        delays[0] == 1200 and slow == [49, 50, 53, 54] and set(delays) == {1200, 480, 5000},
+        delays[0] == 1200 and slow == [49, 50, 53, 54] and set(delays) == {1200, 480, 9000},
         "le film ralentit sur les deux gestes des couches 25 et 27, seulement",
         str(delays),
     )
@@ -22334,6 +22335,158 @@ def _film_slowed(r: Run) -> None:
     )
 
 
+# V10: the background of `selector` is the colour of the token, whatever the theme.
+_V10_FILLED_JS = """([selector, token]) => {
+  const probe = document.body.appendChild(document.createElement('i'));
+  probe.style.background = `var(--color-${token})`;
+  const wanted = getComputedStyle(probe).backgroundColor;
+  probe.remove();
+  return getComputedStyle(document.querySelector(selector)).backgroundColor === wanted;
+}"""
+
+
+# V10: on how many lines the speeds are, and by how much they leave the window.
+_V10_SPEEDS_JS = """() => {
+  const boxes = [...document.querySelectorAll('#transfo-film-speeds button')]
+    .map(b => b.getBoundingClientRect());
+  return [new Set(boxes.map(b => Math.round(b.top))).size,
+    Math.round(Math.max(...boxes.map(b => b.right)) - innerWidth)];
+}"""
+
+
+def _v10_screens(r: Run) -> Iterator[str]:
+    """V10: light, dark, projection, then 390 px wide; the name of each, and 1600 px at the end."""
+    page = r.page
+    for name, theme, projection, width in (
+        ("light-1600", "light", False, 1600),
+        ("dark-1600", "dark", False, 1600),
+        ("light-projection", "light", True, 1600),
+        ("light-390", "light", False, 390),
+    ):
+        _pick_theme(page, theme)
+        if projection:
+            _toggle_projection(page)
+        page.set_viewport_size({"width": width, "height": 900})
+        yield name
+        page.set_viewport_size({"width": 1600, "height": 900})
+        if projection:
+            _toggle_projection(page)
+    _pick_theme(page, "system")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+
+
+def _v10_mine(r: Run, state: str) -> None:
+    """V10: « Mon texte », « choisi » (light green, blue ring), « libre » (light green) or « grisé »
+    (the look of any option that cannot act: page colour, dashed border, soft ink)."""
+    page = r.page
+    problems = []
+    for screen in _v10_screens(r):
+        token = "surface" if state == "grisé" else "ok-soft"
+        filled = page.evaluate(_V10_FILLED_JS, ["#transfo-mine", token])
+        ring, border = page.locator("#transfo-mine").evaluate(
+            "e => { const s = getComputedStyle(e); return [s.boxShadow, s.borderTopStyle]; }"
+        )
+        poor = _contrast_sweep(r, ["#transfo-mine"])
+        if (
+            not filled
+            or (ring != "none") != (state == "choisi")
+            or (border == "dashed") != (state == "grisé")
+            or poor
+        ):
+            problems.append(f"{screen} fond={filled} contour={ring} bord={border} {poor}")
+        r.shot_element(f"v10-mon-texte-{state.replace('é', 'e')}-{screen}", "#stage-transfo")
+    what = {
+        "choisi": "choisi : fond vert clair et contour bleu",
+        "libre": "non choisi : fond vert clair, sans contour",
+        "grisé": "grisé : ni vert ni contour, bord tireté",
+    }[state]
+    r.check(
+        not problems,
+        f"« Mon texte » {what}, contraste AA en clair, sombre, projection et à 390 px",
+        str(problems),
+    )
+
+
+def _v10_looks(r: Run) -> None:
+    """V10: one, two and three arrows on the speeds, 9 s on a key gesture at « Normal », the
+    message and the text it points to on the same light yellow."""
+    page = r.page
+    page.set_viewport_size({"width": 1600, "height": 900})
+    _film_open(r)
+    speeds = page.locator("#transfo-film-speeds button")
+    arrows = [
+        [b.locator("svg.ico[aria-hidden=true] use[href$='#i-play']").count(), b.inner_text()]
+        for b in speeds.all()
+    ]
+    named = [
+        page.get_by_role("button", name=name, exact=True).count()
+        for name in ("Lent", "Normal", "Rapide")
+    ]
+    r.check(
+        arrows == [[1, "Lent"], [2, "Normal"], [3, "Rapide"]] and named == [1, 1, 1],
+        "Lent, Normal, Rapide : une, deux et trois flèches, muettes pour le lecteur d'écran",
+        f"{arrows} {named}",
+    )
+
+    def play_key() -> None:
+        page.locator("#transfo-film-position").fill("49")
+        page.click("#transfo-film-play")
+
+    delays = []
+    for name in ("Lent", "Normal", "Rapide"):
+        page.get_by_role("button", name=name, exact=True).click()
+        play_key()
+        delays.append(page.evaluate("window.__film.delays.at(-1)"))
+        page.click("#transfo-film-play")
+    r.check(
+        delays == [19800, 9000, 3600],
+        "un geste de couche clé : 19,8 s, 9 s et 3,6 s selon la vitesse",
+        str(delays),
+    )
+
+    page.get_by_role("button", name="Normal", exact=True).click()
+    problems = []
+    for screen in _v10_screens(r):
+        play_key()
+        yellow = [
+            page.evaluate(_V10_FILLED_JS, [selector, "accent-soft"])
+            for selector in ("#transfo-slow", "#transfo-now")
+        ]
+        poor = _contrast_sweep(r, ["#transfo-slow", "#transfo-now", "#transfo-film-speeds"])
+        rows, over = page.evaluate(_V10_SPEEDS_JS)
+        shown = page.locator("#transfo-slow").is_visible()
+        if yellow != [True, True] or poor or rows != 1 or over > 0 or not shown:
+            problems.append(f"{screen} {yellow} lignes={rows} {over} {shown} {poor}")
+        r.shot_element(f"v10-ralenti-{screen}", "#stage-transfo")
+        page.click("#transfo-film-play")
+    r.check(
+        not problems,
+        "« Ralenti » et le texte désigné : même fond jaune clair ; les trois vitesses côte à côte ;"
+        " contraste AA en clair, sombre, projection et à 390 px",
+        str(problems),
+    )
+
+    wrapped = []
+    for lang in ("en", "de", "fr"):
+        page.set_viewport_size({"width": 1366, "height": 768})
+        r.goto_app()
+        _switch_language(r, lang)
+        _film_open(r)
+        page.set_viewport_size({"width": 390, "height": 844})
+        for projection in ("true", "false"):
+            page.evaluate(f"document.documentElement.classList.toggle('projection', {projection})")
+            rows, over = page.evaluate(_V10_SPEEDS_JS)
+            # The larger type of the projection may wrap (German), never leave the window.
+            if (rows != 1 and projection == "false") or over > 0:
+                wrapped.append(f"{lang} projection={projection} lignes={rows} dépasse={over}")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    r.check(
+        not wrapped,
+        "390 px : les trois vitesses côte à côte en fr, en et de ; en projection, rien ne dépasse",
+        str(wrapped),
+    )
+
+
 def _film_reduced_motion(r: Run) -> None:
     page = r.page
     page.emulate_media(reduced_motion="reduce")
@@ -22465,6 +22618,7 @@ def _film_my_text(r: Run) -> None:
         "témoin absent : « Essayer avec mon texte » grisé avec sa raison, le film mesuré reste",
         plain("#transfo-mine-status"),
     )
+    _v10_mine(r, "grisé")
 
     answer: dict[str, Any] = {"available": False, "reason_text": "Moteur changé (e2e).",
                               "token_limit": 64, "read": False}  # fmt: skip
@@ -22567,6 +22721,7 @@ def _film_my_text(r: Run) -> None:
             f"{bare} {arcs} {last}",
         )
         r.shot_element("s11-film-mon-texte", "#stage-transfo")
+        _v10_mine(r, "choisi")
 
         # « Répétition »: what the readings say, no span and no right answer.
         step(4)
@@ -22607,6 +22762,8 @@ def _film_my_text(r: Run) -> None:
             "un pays ou un autre pas ramène à la phrase mesurée ; la lecture est gardée",
             f"{country} {again} {third}",
         )
+        page.locator("#transfo-countries button", has_text="France").click()
+        _v10_mine(r, "libre")
 
         # The application reset: the reading is gone with the next check.
         answer["read"] = False
