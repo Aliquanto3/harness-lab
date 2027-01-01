@@ -17180,10 +17180,8 @@ def _gemini_costs(r: Run, calls: list[dict]) -> None:
     amount, cost = _call_cost(_step(r, "Appelle le modèle"))
     r.check(
         amount.endswith(" $")
-        and cost.startswith("Coût estimé : entrée ")
-        and " $ · sortie " in cost
-        and "≈" not in amount + cost,
-        "FinOps : le coût dans le tableau de l'appel, « entrée … $ · sortie … $ » en infobulle",
+        and re.fullmatch(r"entrée \S+ \$ · sortie \S+ \$", cost) is not None,
+        "FinOps : le coût dans le tableau de l'appel, « entrée … $ · sortie … $ » écrit dessous",
         f"{amount} · {cost}",
     )
     head = page.locator("#orch-scroll .turn-group .turn-group-figures").last.inner_text()
@@ -17266,10 +17264,12 @@ def _gemini_costs(r: Run, calls: list[dict]) -> None:
 
 
 def _call_cost(step) -> tuple[str, str]:
-    """V5: the cost cell of a call's table, and its row's tooltip (input and output parts)."""
+    """V5: the cost of a call's table, and its input and output parts, written under it."""
     row = step.locator('.turn-step-body .call-figures tr[data-kind="cost"]')
     expect(row).to_have_count(1, timeout=5000)
-    return row.locator("td").inner_text(), row.get_attribute("title") or ""
+    parts = row.locator("td .call-cost-parts")
+    expect(parts).to_be_visible(timeout=5000)
+    return row.locator("td").inner_text().split("\n")[0], parts.inner_text()
 
 
 # The texts of a step's body heavier than 400, its titles (`.label`), badges and buttons apart.
@@ -17678,7 +17678,7 @@ def s_priced_estimate(r: Run) -> None:
         amount, cost = _call_cost(_step(r, "Appelle le modèle"))
         r.check(
             amount.startswith("≈ ")
-            and cost.startswith("Coût estimé : entrée ≈ ")
+            and cost.startswith("entrée ≈ ")
             and " $ · sortie ≈ " in cost,
             "E135 : « ≈ » devant le coût de l'appel et devant chaque montant de son détail",
             f"{amount} · {cost}",

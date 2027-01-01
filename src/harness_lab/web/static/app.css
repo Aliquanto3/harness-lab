@@ -1964,6 +1964,12 @@ body.stage-mode.focus-mode .right {
   text-align: right;
 }
 
+/* V5: « entrée … $ · sortie … $ », under the cost of a call's table. */
+.call-cost-parts {
+  display: block;
+  color: var(--color-ink-soft);
+}
+
 /* U5: the turn's electricity and carbon, each with its pictogram. */
 .turn-group-footprint {
   font: var(--typography-body-font-weight) var(--typography-label-font-size) /

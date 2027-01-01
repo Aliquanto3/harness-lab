@@ -2847,8 +2847,9 @@ function footprintNode(ended) {
 
 // V5: a call's figures, or a whole delegation's, in the common table: the tokens read and
 // written, then U5's rows (the water only when given). `measure`: the session's payload;
-// `read` and `written`: texts, `null` when not measured. The cost's input and output parts and
-// the footprint's method stay in their rows' tooltips.
+// `read` and `written`: texts, `null` when not measured. The cost's input and output parts are
+// written under it (a tooltip alone is out of reach of the keyboard, of touch and of a room);
+// the footprint's method stays in its rows' tooltips.
 function figuresTable(measure, { read, written }) {
   const rows = [
     { kind: "read", icon: "scroll", label: t("main.orch.call.read_label"), values: [read] },
@@ -2857,7 +2858,7 @@ function figuresTable(measure, { read, written }) {
   ];
   const table = footprintTable({ columns: [{}], rows });
   for (const row of table.rows) {
-    if (row.dataset.kind === "cost" && measure.cost_in_usd != null) row.title = costText(measure);
+    if (row.dataset.kind === "cost" && measure.cost_in_usd != null) row.cells[1].append(el("span", "call-cost-parts", costText(measure, "")));
     if (["energy", "carbon", "water"].includes(row.dataset.kind) && measure.impact_note_text) row.title = measure.impact_note_text;
   }
   const node = el("div", "call-figures");
@@ -6126,7 +6127,8 @@ function callBody(turn, step) {
     // what was estimated.
     const guess = approx(ended.usage_source === "estimate");
     const tokens = `${guess}${fmt(ended.output_tokens)}`;
-    counter = figuresTable(ended, {
+    // A call in error before any output says no hosting: its turn's model does.
+    counter = figuresTable({ ...ended, hosting: ended.hosting ?? turn.model?.hosting }, {
       read: t("main.orch.call.tokens", { tokens: `${guess}${fmt(ended.prompt_tokens)}` }),
       written:
         ended.output_tps != null
