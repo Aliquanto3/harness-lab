@@ -131,3 +131,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 15:30 · V5 · dev · fini, 799 + 755 tests ciblés, E2E verts ; captures non regardées par le dev · 4fbc2aa3
 - 2027-01-01 15:30 · V5 · PR · #432 ouverte (contient V2) ; second avis lancé (Haiku) · 4fbc2aa3
 - 2027-01-01 15:30 · V5 · recette · détail du coût entrée/sortie et méthode de l'empreinte passés en infobulle dans Orchestration : dire si cela suffit · -
+- 2027-01-01 15:32 · V3 · décision · main fusionnée dans V3 (2bb0384b) et V5 (411a6c25), conflits dus à la fusion de V2 en un commit ; base commune prise à f2a19476, V5 sans aucun changement de contenu · -
