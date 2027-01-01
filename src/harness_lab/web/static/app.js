@@ -4285,7 +4285,9 @@ function guideTargetElement(state) {
   else if (name === "clear_cache") node = inMore("clear-cache");
   else if (name === "step") {
     const line = railNodes.get(guideRow(arg)?.row.key)?.line;
-    node = guideVisible(line) ? line : paneTitle("orch");
+    // V9: at 390 px the pane may be too short to hold the line at all: its title then.
+    const shows = guideVisible(line) && document.getElementById("orch-scroll").clientHeight >= line.offsetHeight;
+    node = shows ? line : paneTitle("orch");
   }
   else if (name === "orchestration") node = paneTitle("orch");
   else if (name === "context") node = paneTitle("ctx");
@@ -4306,6 +4308,15 @@ function guideTargetElement(state) {
   return node.closest("[data-pane]") && guideVisible(panes) ? panes : null;
 }
 
+function revealInPane(node) {
+  const pane = node.closest("[data-pane]");
+  for (let box = pane && node.parentElement; box && pane.contains(box); box = box.parentElement) {
+    const [a, b] = [node.getBoundingClientRect(), box.getBoundingClientRect()];
+    if (box.scrollHeight > box.clientHeight && (a.top < b.top || a.bottom > b.bottom)) box.scrollTop += a.top - b.top;
+    if (box.scrollWidth > box.clientWidth && (a.left < b.left || a.right > b.right)) box.scrollLeft += a.left - b.left;
+  }
+}
+
 function applyGuideTarget(state, fresh) {
   const node = guideTargetElement(state);
   for (const other of document.querySelectorAll(".guide-target")) {
@@ -4318,14 +4329,9 @@ function applyGuideTarget(state, fresh) {
     node.setAttribute("aria-current", "step");
     // One glow when the step changes, never on a rebuilt node (no blinking).
     if (fresh) node.classList.add("guide-glow");
-    // V9: a third or fourth prompt, out of the row that scrolls on a short screen (app.css),
-    // brought into it; the row alone moves, and only when the target changes.
-    if ((fresh || node !== guideTargetNode) && node.classList.contains("suggested-prompt")) {
-      const row = node.parentElement;
-      const [chip, box] = [node.getBoundingClientRect(), row.getBoundingClientRect()];
-      if (chip.right > box.right) row.scrollLeft += chip.left - box.left;
-      else if (chip.left < box.left) row.scrollLeft -= box.left - chip.left;
-    }
+    // V9: brought into its pane's own scrolling boxes when the target changes (a third prompt
+    // out of its row, a brick's card under a short column): the pane's boxes alone move.
+    if (fresh || node !== guideTargetNode) revealInPane(node);
   }
   guideTargetNode = node;
 }

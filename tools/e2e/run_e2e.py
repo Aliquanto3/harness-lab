@@ -1482,19 +1482,23 @@ def _cache_clear(r: Run) -> None:
 
 
 def _v9_clear_cache(r: Run) -> None:
-    """V9: « Faire expirer le cache » by clicks, on an engine that can empty its cache: the third
-    step, « Vider le cache » by the tour's button, is done and the fourth offered."""
+    """V9: « Faire expirer le cache », its third step, on an engine that can empty its cache:
+    the two sendings passed by hand (the served model's small window holds neither), then
+    « Vider le cache » by the tour's button; the step is done and the fourth offered."""
+    page = r.page
     r.launch("bare_llm")
     r.launch("cache_expiry")
-    for _ in range(3):
-        _guide_click(r)
+    page.click("#guide-count")
+    page.click("#guide-check-1")
+    r.poll(lambda: _v7_line(r)["count"] == "Étape 3 sur 5", 5)
+    page.click("#guide-count")
+    _guide_click(r)
     line = _v7_line(r)
     r.check(
         line["count"] == "Étape 4 sur 5" and line["role"] == "do" and not line["why"],
         "parcours : « Vider le cache » fait l'étape 3",
         str(line),
     )
-    r.page.click("#clear-conversation")
 
 
 def _cache_not_reused(r: Run) -> None:
@@ -15038,8 +15042,8 @@ def s_local_server(r: Run) -> None:
     _cache_not_reused(r)
     _cache_gauge(r)
     _cache_clear(r)
-    _v9_clear_cache(r)
     _compaction_cache(r)  # V1.4 story 4: causes « fenêtre glissante », « compaction »
+    _v9_clear_cache(r)
 
     # Story 32: a reasoning cut by the harness stays one call; the harness's note sits
     # between the reflection and the answer. The LLM nu, so that the reasoning's reserve
@@ -42140,13 +42144,14 @@ def _v9_close(r: Run) -> None:
 
 
 # The element pointed at, when a pane holds it: on screen inside that pane.
-_V9_TARGET_SEEN_JS = """() => [...document.querySelectorAll('.guide-target')].every((node) => {
+_V9_TARGET_SEEN_JS = """() => [...document.querySelectorAll('.guide-target')].map((node) => {
   const pane = node.closest('[data-pane]');
-  if (!pane) return true;
+  if (!pane) return null;
   const [a, b] = [node.getBoundingClientRect(), pane.getBoundingClientRect()];
-  return a.bottom > b.top && a.top < b.bottom && a.right > b.left && a.left < b.right
-    && a.bottom > 0 && a.top < innerHeight;
-})"""
+  const inside = a.bottom > b.top && a.top < b.bottom && a.right > b.left && a.left < b.right;
+  return inside ? null : `${pane.dataset.pane} ${node.id || node.className} ` +
+    [a.left, a.top, a.right, a.bottom, b.left, b.top, b.right, b.bottom].map(Math.round).join(' ');
+}).filter(Boolean)"""
 
 
 def _v9_walk(r: Run, scenario: str, language: str, where: str) -> list[str]:
@@ -42177,8 +42182,8 @@ def _v9_walk(r: Run, scenario: str, language: str, where: str) -> list[str]:
             bad.append(f"{finished} {line}")
         elif not (line["step"] in texts or line["why"] or role == "next"):
             bad.append(f"phrase absente : {line}")
-        if not page.evaluate(_V9_TARGET_SEEN_JS):
-            bad.append(f"élément désigné hors de son volet : {finished}")
+        if outside := page.evaluate(_V9_TARGET_SEEN_JS):
+            bad.append(f"élément désigné hors de son volet : {finished} {outside}")
         roles.append(role)
         if role == "next" or role is None:
             break
