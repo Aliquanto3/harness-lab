@@ -4240,27 +4240,35 @@ function renderGuide() {
   applyGuideTarget(shown ? state : null, fresh);
 }
 
-// U3: one button, two roles. A step with an action: « Faire cette étape ». Every step done:
-// « Scénario suivant : {titre} », the arrow's own `stepScenario(1)`, greyed as the arrow during
-// a turn, with its warning written beside it; after the journey's last scenario, no button.
-// Never `disabled`: a disabled button loses the keyboard focus.
+// U3 + V1: one button, its role given by the step's place and kind, never by the scenario.
+// A step with an action: « Faire cette étape ». A step only read (`manual`, no action): « C'est
+// lu, étape suivante » ticks it; the last one, and every step done: « Scénario suivant :
+// {titre} », the arrow's own `stepScenario(1)`, greyed as the arrow during a turn, with its
+// warning written beside it; after the journey's last scenario, no button once all is done.
+// A step the session observes without an action has no button: it is the learner's decision,
+// declared `learner_decides` in scenarios.yaml (a test checks it). Never `disabled`: a disabled button loses the keyboard focus.
 function renderGuideButton(state) {
   const button = document.getElementById("guide-do");
   const warning = document.getElementById("guide-next-warning");
   const label = button.querySelector(".guide-next-label");
   const finished = Boolean(state) && state.g.current === null;
-  const target = finished ? findScenario(scenarioTarget(1)) : null;
   const step = state && !finished ? state.scenario.guide_steps[state.g.current] : null;
-  const name = target ? t("main.h1_guide.next", { title: target.title_text }) : t("main.h1_guide.do");
-  button.hidden = !target && !step?.action;
+  const toRead = Boolean(step) && !step.action && step.done_when === "manual";
+  const last = Boolean(step) && state.g.current === state.g.steps.length - 1;
+  const target = finished || (toRead && last) ? findScenario(scenarioTarget(1)) : null;
+  const read = toRead && !target;
+  const name = target ? t("main.h1_guide.next", { title: target.title_text }) : t(read ? "main.h1_guide.read" : "main.h1_guide.do");
+  button.hidden = !target && !read && !step?.action;
   button.classList.toggle("is-next", Boolean(target));
+  button.classList.toggle("is-read", read);
   button.setAttribute("aria-label", name);
   button.setAttribute("aria-busy", String(guideBusy));
-  label.textContent = target ? name : "";
+  label.textContent = target || read ? name : "";
   warning.hidden = !target;
   // The button says where to go: the « Parcours terminé » sentence stays for a screen reader
   // only, or the line would take the conversation under its 138 px (rule C1).
-  document.getElementById("guide-step").classList.toggle("sr-only", Boolean(target));
+  // On a last step still to read, its instruction stays on screen beside the button (V1).
+  document.getElementById("guide-step").classList.toggle("sr-only", finished && Boolean(target));
   if (target) button.setAttribute("aria-describedby", warning.id);
   else button.removeAttribute("aria-describedby");
   setUnavailable(button, target ? guideNavBlock : null, { after: warning });
@@ -4292,6 +4300,9 @@ async function guideButton(event) {
   button.setAttribute("aria-busy", "true");
   guideRefocus = document.activeElement === button ? store.scenarios?.active ?? null : null;
   try {
+    // V1: the button offered on a last step still to read ticks it first.
+    const current = guideState()?.g.current ?? null;
+    if (current !== null) await guidePost("/api/intentions/guide_mark", { step: current, done: true });
     await stepScenario(1);
     if (store.composerError) guideRefocus = null; // refused: nothing was left
   } finally {
@@ -4319,6 +4330,7 @@ async function guideDoStep(state) {
   const index = state.g.current;
   const { scenario } = state;
   const [name, arg] = (scenario.guide_steps[index].action || "").split(":");
+  if (!name) return guidePost("/api/intentions/guide_mark", { step: index, done: true }); // V1: « C'est lu »
   store.composerError = null;
   let refusal = null;
   try {
@@ -4368,7 +4380,7 @@ async function guideDoStep(state) {
 function initGuide() {
   document.getElementById("guide-hide").append(picto("eye-off"));
   const button = document.getElementById("guide-do");
-  button.append(picto("send"), el("span", "guide-next-label"));
+  button.append(picto("send"), el("span", "guide-next-label"), picto("arrow-right"));
   // A key held down repeats the click: the role may have changed in between.
   button.addEventListener("keydown", (event) => event.repeat && event.preventDefault());
   document.getElementById("guide-ask").append(picto("search"));

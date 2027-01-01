@@ -15,6 +15,7 @@ import argparse
 import base64
 import contextlib
 import importlib.util
+import itertools
 import json
 import os
 import re
@@ -34533,6 +34534,17 @@ def s_entete_vue_humain(r: Run) -> None:
             guide: document.querySelector("#guide").getBoundingClientRect().height,  // H1
             // R6: the pictogram buttons of the tour's line (visible ones): width and the 24 px
             // high hit area (a transparent `::before`, tested by the element under the pointer).
+            // V1: the last step to read, its instruction on screen beside « Scénario suivant ».
+            arrow: (() => {  // its arrow, whole: no ellipsis
+                const n = document.getElementById("guide-do"), a = n.lastElementChild;
+                const s = getComputedStyle(n), box = a.getBoundingClientRect();
+                const end = n.getBoundingClientRect().right - parseFloat(s.paddingRight)
+                    - parseFloat(s.borderRightWidth);  // not `scrollWidth`, which rounds
+                return box.width > 0 && box.right <= end + 0.05;
+            })(),
+            reading: document.getElementById("guide-do").classList.contains("is-next")
+                && !document.getElementById("guide-step").classList.contains("sr-only"),
+            prompts: document.querySelector("#suggested-prompts").getClientRects().length > 0,
             buttons: ["guide-do", "guide-hide", "guide-ask"].map((id) => {
                 const b = document.getElementById(id).getBoundingClientRect();
                 const x = b.left + b.width / 2, y = b.top + b.height / 2;
@@ -34585,13 +34597,55 @@ def s_entete_vue_humain(r: Run) -> None:
                 f"{lang}, {width} x {height} : la conversation garde au moins 138 px",
                 str(m),
             )
+            # V1: « LLM nu » is then on its last step, to read: the instruction, « Scénario
+            # suivant » and its warning take four rows (82 px, 38 on `main` without the button),
+            # not two; the 138 px still hold. The 90 px are for that state alone.
             r.check(
-                m["guide"] <= 41 and m["chat"] >= 140,  # 2 px of margin on C1's 138 px
+                m["reading"]
+                and m["arrow"]
+                and m["guide"] <= 90
+                and m["chat"] >= 140  # 2 px of margin on C1's 138 px
+                and {b["id"] for b in m["buttons"]} == {"guide-do", "guide-hide", "guide-ask"}
+                and all(b["w"] >= 24 and b["hit"] for b in m["buttons"]),
                 f"{lang}, {width} x {height}, après le premier tour : la ligne du parcours "
-                "reste sur deux rangées au plus, la conversation garde une marge de 2 px",
+                "tient sur quatre rangées au plus, la conversation garde une marge de 2 px",
                 str(m),
             )
             r.shot_element(f"c1-entete-{lang}-{width}", "section[data-pane='human']")
+        # V1: a 1366 x 768 laptop keeps the suggested prompts; below 751 px of height they give
+        # their row back, and the counter's list brings them back, usable.
+        for width, height, kept in ((1366, 768, True), (1280, 751, True), (1280, 750, False)):
+            page.set_viewport_size({"width": width, "height": height})
+            time.sleep(0.4)
+            m = page.evaluate(measure_js)
+            r.check(
+                m["reading"] and m["prompts"] is kept and m["chat"] >= 140,
+                f"{lang}, {width} x {height}, dernière étape à lire : prompts suggérés "
+                f"{'gardés' if kept else 'repliés'}, la conversation garde 138 px",
+                str(m),
+            )
+        page.set_viewport_size({"width": 1280, "height": 720})
+        page.click("#guide-count")
+        chip = page.locator("#suggested-prompts .suggested-prompt").first
+        text = chip.inner_text()
+        chip.click()
+        r.check(
+            page.input_value("#composer-input") == text,
+            f"{lang}, 1280 x 720 : le compteur ramène les prompts suggérés, un clic remplit "
+            "le champ",
+            page.input_value("#composer-input"),
+        )
+        page.click("#guide-count")
+        expect(chip).to_be_hidden()
+        page.click("#guide-count")
+        chip.focus()
+        # The list folded under a focused prompt (the tour's state changing does the same).
+        page.evaluate("() => document.getElementById('guide-count').click()")
+        r.check(
+            chip.is_visible() and chip.evaluate("n => document.activeElement === n"),
+            f"{lang}, 1280 x 720 : un prompt qui a le focus reste affiché et le garde",
+        )
+        page.fill("#composer-input", "")
     page.set_viewport_size({"width": 1280, "height": 720})
     _switch_language(r, "fr")
     r.launch("bare_llm")
@@ -35211,7 +35265,7 @@ def s_parcours_guide(r: Run) -> None:
     _guide_do(r, "2 sur 3, Envoyez le message.", turn=True)
     _guide_wait(r, seq, 2)
     r.check(
-        page.locator("#guide-do").is_hidden()
+        _flat(page.locator("#guide-do").inner_text()).startswith("Scénario suivant : ")
         and _guide_target(page) == ["div.bubble.bubble-model.guide-target"],
         "étape 3 (lecture) : pas de « Faire », la dernière réponse est désignée",
         str(_guide_target(page)),
@@ -35486,15 +35540,23 @@ def s_parcours_guide(r: Run) -> None:
     r.check(page.locator("#guide").is_visible(), "case « Parcours guidé » : le parcours revient")
 
 
-# U3: the fake changes an input only, the programme the page reads (the « Découverte » journey
-# ends on « LLM nu », a guided scenario), while `sessionStorage.u3_last` is set.
+# U3: the fake changes an input only, the programme the page reads, while `sessionStorage` says
+# so: `u3_last`, the « Découverte » journey ends on « LLM nu » (a guided scenario); `v1_read`,
+# the reasoning's second step (`manual`, as the session keeps it) loses its action, which makes
+# a step to read that is not the last one (no shipped scenario has one yet).
 _U3_LAST_JOURNEY_JS = """
 (() => {
   const alter = (value) => {
-    if (sessionStorage.getItem('u3_last') !== '1') return value;
     for (const p of [value?.program, value?.scenario_changed?.program, value?.payload?.program]) {
-      const journey = p?.journeys?.find((j) => j.id === 'discovery');
-      if (journey) journey.scenarios = ['system_prompt', 'bare_llm'];
+      if (sessionStorage.getItem('u3_last') === '1') {
+        const journey = p?.journeys?.find((j) => j.id === 'discovery');
+        if (journey) journey.scenarios = ['system_prompt', 'bare_llm'];
+      }
+      if (sessionStorage.getItem('v1_read') === '1') {
+        const all = (p?.modules ?? []).flatMap((m) => m.scenarios);
+        const step = all.find((x) => x.id === 'reasoning')?.guide_steps?.[1];
+        if (step) step.action = null;
+      }
     }
     return value;
   };
@@ -35504,6 +35566,53 @@ _U3_LAST_JOURNEY_JS = """
   Response.prototype.json = async function () { return alter(await json.call(this)); };
 })();
 """
+
+
+# V1: the element at the middle of `#guide-do` is the button itself (not covered, on screen).
+_V1_HIT_JS = """() => {
+  const node = document.getElementById('guide-do');
+  const b = node.getBoundingClientRect();
+  const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+  return Boolean(hit) && (hit === node || node.contains(hit));
+}"""
+
+
+def _guide_click(r: Run) -> None:
+    """One click on the tour's button, then the wait for the next step (a turn may run)."""
+    before = r.page.locator("#guide-count").inner_text()
+    r.page.click("#guide-do")
+    r.page.wait_for_function(
+        "(before) => document.getElementById('guide-count').innerText !== before"
+        " && document.getElementById('guide-do').getAttribute('aria-busy') !== 'true'",
+        arg=before,
+        timeout=30000,
+    )
+    r.wait_idle()
+    time.sleep(0.3)
+
+
+def _guide_walk(r: Run, clicks: int | None = None) -> int:
+    """Clicks « Faire cette étape » until the button offers to go on (`is-next`, `is-read`),
+    or `clicks` times; returns the number of clicks."""
+    done = 0
+    while done != clicks:
+        classes = r.page.locator("#guide-do").get_attribute("class") or ""
+        if clicks is None and ("is-next" in classes or "is-read" in classes):
+            break
+        if done >= 8:
+            raise RuntimeError("parcours guidé : le bouton ne propose jamais la suite")
+        _guide_click(r)
+        done += 1
+    return done
+
+
+def _guide_tick(r: Run, step: int) -> None:
+    """Ticks a step by hand in the list the counter opens, which closes after."""
+    seq = r.ev.mark()
+    r.page.click("#guide-count")
+    r.page.locator(f"#guide-check-{step}").check()
+    _guide_wait(r, seq, None)
+    r.page.click("#guide-count")
 
 
 # The share of a text really drawn on screen: its lines' boxes, probed at five points each (a
@@ -35539,7 +35648,9 @@ def s_scenario_suivant(r: Run) -> None:
     """U3: the tour done, « Faire cette étape » becomes « Scénario suivant : {titre} » in its
     place: warning read with it, same effect as the arrow in the journey chosen, focus kept, no
     launch by a double click, greyed during a turn, long title cut at 390 px in German and in
-    projection, end message and no button after the journey's last scenario."""
+    projection, end message and no button after the journey's last scenario.
+    V1: every step is reached by real clicks; module 1 walked by clicks alone; the last step,
+    only read, offers the next scenario; « C'est lu, étape suivante » on one that is not last."""
     page = r.page
     page.set_viewport_size({"width": 1600, "height": 900})
     _switch_language(r, "fr")
@@ -35553,19 +35664,151 @@ def s_scenario_suivant(r: Run) -> None:
     active = lambda: r.state()["scenario_changed"]["active"]  # noqa: E731
     focused = lambda: page.evaluate("() => document.activeElement.id")  # noqa: E731
 
-    def finish(scenario: str, last: int) -> None:
+    def finish(scenario: str) -> None:
+        """Clicks alone, until the button offers to go on."""
         # Launching the scenario already active announces no tour: another one first.
         if active() == scenario:
             r.launch("system_prompt")  # in the full programme and in « Découverte »
         seq = r.ev.mark()
         r.launch(scenario)
         _guide_wait(r, seq, 0)
+        _guide_walk(r)
+
+    count = page.locator("#guide-count")
+    step = page.locator("#guide-step")
+
+    # 0. Module 1 by clicks alone: each scenario reaches « Scénario suivant », which launches.
+    page.add_init_script(_U3_LAST_JOURNEY_JS)
+    r.reload_app()
+    if active() == "bare_llm":
+        r.launch("system_prompt")
+    r.launch("bare_llm")
+    module = ["bare_llm", "short_memory", "system_prompt", "reasoning", "native_tools"]
+    for (scenario, following), expected in zip(
+        itertools.pairwise(module), [2, 4, 3, 5], strict=True
+    ):
+        page.wait_for_function(
+            "() => !document.getElementById('guide').hidden"
+            " && document.getElementById('guide-count').innerText.startsWith('Étape 1 ')"
+        )
+        clicks = _guide_walk(r)
+        label = f"Scénario suivant : {titles[following]}"
+        r.check(
+            active() == scenario
+            and clicks == expected
+            and button.is_visible()
+            and _flat(button.inner_text()) == label
+            and warning.is_visible()
+            and page.evaluate(_V1_HIT_JS),
+            f"{scenario} : « {label} » atteint en {expected} clics, avec son avertissement",
+            f"{active()} {clicks} {_flat(button.inner_text())}",
+        )
+        if scenario == "bare_llm":
+            r.check(
+                _flat(count.inner_text()) == "Étape 3 sur 3"
+                and _flat(step.inner_text())
+                == "Lisez la réponse : le modèle a-t-il inventé l'heure ?"
+                and page.evaluate(_U3_SEEN_JS, "guide-step") >= 0.9  # 1 probe: the space
+                and _flat(warning.inner_text()) == "La conversation sera vidée.",
+                "LLM nu, étape 3 sur 3 : la consigne de lecture reste à l'écran",
+                f"{count.inner_text()!r} {step.inner_text()!r} {warning.inner_text()!r} "
+                f"{page.evaluate(_U3_SEEN_JS, 'guide-step')}",
+            )
+            for width, height, shot in (
+                (1440, 900, "v1-lecture-1440"),
+                (390, 844, "v1-lecture-390"),
+                (1440, 900, "v1-lecture-projection"),
+            ):
+                page.set_viewport_size({"width": width, "height": height})
+                alone = page.locator('.pane[data-pane="human"] [data-action="focus"]')
+                if width == 390:
+                    alone.click()
+                if shot.endswith("projection"):
+                    _toggle_projection(page, stage=True)
+                button.scroll_into_view_if_needed()
+                time.sleep(0.5)
+                chat = page.evaluate(
+                    "() => document.getElementById('chat').getBoundingClientRect().height"
+                )
+                hit = page.evaluate(_V1_HIT_JS)
+                r.shot(shot)
+                r.check(
+                    hit and chat >= 138 and page.evaluate(_U3_SEEN_JS, "guide-next-warning") == 1,
+                    f"{shot} : le bouton répond au clic, la conversation garde 138 px",
+                    f"{hit} {chat}",
+                )
+                if shot.endswith("projection"):
+                    _toggle_projection(page)
+                if width == 390:
+                    alone.click()
+            page.set_viewport_size({"width": 1600, "height": 900})
+        if scenario == "reasoning":
+            page.locator("#ctx").get_by_role("button", name="Fermer").click()
         seq = r.ev.mark()
-        r.api("POST", "/api/intentions/guide_mark", {"step": last, "done": True})
-        _guide_wait(r, seq, None)
+        button.click()
+        changed = r.ev.wait("scenario_changed", seq, lambda p, s=following: p["active"] == s, 30)
+        if scenario == "bare_llm":
+            ticked = [
+                e["payload"]
+                for e in r.ev.since(seq, "guide_changed")
+                if e["payload"]["scenario"] == "bare_llm" and e["payload"]["current"] is None
+            ]
+            r.check(
+                bool(ticked) and bool(changed),
+                "clic : la dernière étape est cochée, puis le scénario suivant est lancé",
+            )
+        r.wait_idle()
+    r.check(
+        active() == "native_tools" and page.locator("#guide").is_hidden(),
+        "module 1 parcouru par clics seulement, jusqu'au premier scénario du module 2",
+        str(active()),
+    )
+
+    # 0b. A step to read that is not the last: « C'est lu, étape suivante ».
+    page.evaluate("() => sessionStorage.setItem('v1_read', '1')")
+    try:
+        r.reload_app()
+        seq = r.ev.mark()
+        r.launch("reasoning")
+        _guide_wait(r, seq, 0)
+        _guide_walk(r, clicks=1)
+        r.check(
+            button.is_visible()
+            and _flat(button.inner_text()) == "C'est lu, étape suivante"
+            and button.get_attribute("aria-label") == "C'est lu, étape suivante"
+            and "is-read" in (button.get_attribute("class") or "")
+            and warning.is_hidden()
+            and page.evaluate(_V1_HIT_JS),
+            "étape à lire avant la fin : « C'est lu, étape suivante », sans avertissement",
+            _flat(button.inner_text()),
+        )
+        r.shot("v1-c-est-lu")
+        _pick_theme(page, "dark")
+        button.focus()
+        page.keyboard.press("Shift+Tab")
+        page.keyboard.press("Tab")
+        outline = r.css(button, "outline-style")
+        r.shot("v1-c-est-lu-sombre")
+        _pick_theme(page, "system")
+        button.focus()
+        seq = r.ev.mark()
+        page.keyboard.press("Enter")
+        _guide_wait(r, seq, 2)
+        r.check(
+            outline == "solid"
+            and focused() == "guide-do"
+            and _flat(count.inner_text()) == "Étape 3 sur 5"
+            and _flat(button.get_attribute("aria-label") or "") == "Faire cette étape",
+            "Entrée : l'étape lue est cochée, la suivante s'affiche, le focus reste",
+            f"{outline} {focused()} {_flat(count.inner_text())}",
+        )
+    finally:
+        page.evaluate("() => sessionStorage.removeItem('v1_read')")
+        r.reload_app()
 
     # 1. The tour done: the button's new role, its warning, no halo.
-    finish("bare_llm", 2)
+    finish("bare_llm")
+    _guide_tick(r, 2)
     wanted = f"Scénario suivant : {titles['short_memory']}"
     r.check(
         button.is_visible()
@@ -35589,11 +35832,7 @@ def s_scenario_suivant(r: Run) -> None:
     seq = r.ev.mark()
     r.launch("reasoning")
     _guide_wait(r, seq, 0)
-    r.send("Bonjour [raisonne]")
-    r.send("Encore bonjour")  # « Comparer deux tours » needs two
-    seq = r.ev.mark()
-    r.api("POST", "/api/intentions/guide_mark", {"step": 3, "done": True})
-    _guide_wait(r, seq, 4)
+    _guide_walk(r, clicks=4)  # « Comparer deux tours » is left
     seq = r.ev.mark()
     button.dblclick()
     _guide_wait(r, seq, None)
@@ -35606,9 +35845,10 @@ def s_scenario_suivant(r: Run) -> None:
     page.locator("#ctx").get_by_role("button", name="Fermer").click()
 
     # 3. During a turn: greyed with the arrow's own reason, a click does nothing.
-    finish("bare_llm", 2)
+    finish("bare_llm")
     seq = r.ev.mark()
-    r.api("POST", "/api/intentions/send", {"message": "[lent] Bonjour"})
+    page.fill("#composer-input", "[lent] Bonjour")
+    page.press("#composer-input", "Enter")
     r.wait_turn_started(seq, "tour lent")
     time.sleep(0.3)
     why = page.locator("#guide-do-d1-why")
@@ -35623,8 +35863,11 @@ def s_scenario_suivant(r: Run) -> None:
     r.ev.wait("turn_ended", seq, timeout=60)
     r.wait_idle()
     r.check(
-        active() == "bare_llm" and button.get_attribute("aria-disabled") is None,
-        "clic pendant le tour sans effet ; le bouton revient à la fin du tour",
+        active() == "bare_llm"
+        and button.get_attribute("aria-disabled") is None
+        and _flat(count.inner_text()) == "Étape 3 sur 3"  # V1: the step is not ticked either
+        and not page.locator("#guide-check-2").is_checked(),
+        "clic pendant le tour sans effet, l'étape reste à lire ; le bouton revient ensuite",
         str(active()),
     )
 
@@ -35646,7 +35889,7 @@ def s_scenario_suivant(r: Run) -> None:
     )
 
     # 4a. Enter held down: the repeats do not run the new scenario's first step (a message sent).
-    finish("bare_llm", 2)
+    finish("bare_llm")
     button.focus()
     seq = r.ev.mark()
     page.keyboard.down("Enter")
@@ -35663,7 +35906,7 @@ def s_scenario_suivant(r: Run) -> None:
     )
 
     # 4b. Two separate clicks while the launch is under way: one request.
-    finish("bare_llm", 2)
+    finish("bare_llm")
     held: list[Any] = []
     page.route("**/api/intentions/scenario", lambda route: held.append(route))
     try:
@@ -35690,7 +35933,8 @@ def s_scenario_suivant(r: Run) -> None:
     )
 
     # 4c. The next scenario has no tour: the focus goes to the message field.
-    finish("reasoning", 4)  # the last of module 1
+    finish("reasoning")  # the last of module 1
+    page.locator("#ctx").get_by_role("button", name="Fermer").click()
     button.focus()
     page.keyboard.press("Enter")
     ok, _ = r.poll(lambda: focused() == "composer-input", 5)
@@ -35707,13 +35951,13 @@ def s_scenario_suivant(r: Run) -> None:
         page.set_viewport_size({"width": width, "height": height})
         if width == 390:
             alone.click()  # the pane alone, as a phone shows it
-        finish("bare_llm", 2)
+        finish("bare_llm")
         r.send("Bonjour")
         seq = r.ev.mark()
         page.click("#clear-conversation")
         expect(page.locator("#d2-undo-button")).to_be_visible(timeout=5000)
-        r.api("POST", "/api/intentions/guide_mark", {"step": 2, "done": True})
-        _guide_wait(r, seq, None)
+        _guide_wait(r, seq, 0)  # erased: the tour starts again
+        _guide_tick(r, 2)  # a tick keeps the « Annuler » offer, a send would end it
         button.scroll_into_view_if_needed()
         time.sleep(0.3)
         covered = page.evaluate(_U3_COVERED_JS)
@@ -35732,7 +35976,7 @@ def s_scenario_suivant(r: Run) -> None:
 
     # 5. The journey chosen decides what comes next, as for the arrow.
     r.api("POST", "/api/intentions/progress", {"journey_id": "discovery", "done": []})
-    finish("bare_llm", 2)
+    finish("bare_llm")
     r.check(
         _flat(button.inner_text()) == f"Scénario suivant : {titles['system_prompt']}",
         "parcours Découverte : après LLM nu vient Prompt système",
@@ -35745,13 +35989,13 @@ def s_scenario_suivant(r: Run) -> None:
 
     # 6. Long title cut: 390 px in German, then projection.
     page.set_viewport_size({"width": 1280, "height": 720})
-    finish("bare_llm", 2)
+    finish("bare_llm")
     height = page.evaluate("() => document.getElementById('chat').getBoundingClientRect().height")
     r.check(height >= 138, "1280 x 720 : la conversation garde ses 138 px", str(height))
     r.shot("u3-scenario-suivant-1280")
     page.set_viewport_size({"width": 1600, "height": 900})
     _switch_language(r, "de")
-    finish("bare_llm", 2)
+    finish("bare_llm")
     page.set_viewport_size({"width": 390, "height": 844})
     focus = page.locator('.pane[data-pane="human"] [data-action="focus"]')
     focus.click()
@@ -35807,12 +36051,17 @@ def s_scenario_suivant(r: Run) -> None:
     _switch_language(r, "fr")
 
     # 7. The journey's last scenario: the end message, no dead button.
-    page.add_init_script(_U3_LAST_JOURNEY_JS)
     page.evaluate("() => sessionStorage.setItem('u3_last', '1')")
     try:
         r.api("POST", "/api/intentions/progress", {"journey_id": "discovery", "done": []})
         r.reload_app()
-        finish("bare_llm", 2)
+        finish("bare_llm")
+        r.check(
+            _flat(button.inner_text()) == "C'est lu, étape suivante" and warning.is_hidden(),
+            "dernier scénario du parcours : la dernière étape à lire se valide",
+            _flat(button.inner_text()),
+        )
+        _guide_click(r)
         r.check(
             _flat(page.locator("#guide-step").inner_text())
             == "Parcours terminé. C'était le dernier scénario du parcours."

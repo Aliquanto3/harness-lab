@@ -4328,14 +4328,16 @@ p.brick-pending {
   vertical-align: -0.15em;
 }
 
-/* U3: the tour done, « Faire cette étape » becomes « Scénario suivant : {titre} » in its place,
-   a filled button; a long title is cut by an ellipsis (whole in its name and `title`). */
-.guide-do.is-next {
+/* U3: the tour done, « Faire cette étape » becomes « Scénario suivant : {titre} » in its place
+   (V1: or « C'est lu, étape suivante » on a step only read), a filled button; a long title is cut by an ellipsis (whole in its name and `title`). */
+.guide-do.is-next,
+.guide-do.is-read {
   display: inline-block;
   width: auto;
   max-width: 100%;
   min-height: 24px;
-  margin: 0 var(--spacing-1) 0 0;
+  /* V1: 4 px under it, so the 24 px hit areas of the row below do not cover its lower edge. */
+  margin: 0 var(--spacing-1) var(--spacing-1) 0;
   padding: 0 var(--spacing-2);
   overflow: hidden;
   border: var(--spacing-stroke-min) solid var(--color-primary);
@@ -4348,17 +4350,30 @@ p.brick-pending {
   vertical-align: middle;
 }
 
-.guide-do.is-next[hidden] {
+.guide-do.is-next[hidden],
+.guide-do.is-read[hidden] {
   display: none;
 }
 
-.guide-do.is-next::before {
+.guide-do.is-next::before,
+.guide-do.is-read::before {
   content: none; /* the button is 24 px high by itself */
 }
 
 .guide-do.is-next .ico,
+.guide-do.is-read .ico,
 .guide-next-label:empty {
   display: none;
+}
+
+/* V1: the arrow of « Scénario suivant » (the mock-up's), after its label, in that role only. */
+.guide-do > .guide-next-label ~ .ico {
+  display: none;
+}
+
+.guide-do.is-next > .guide-next-label ~ .ico {
+  display: inline-block;
+  margin-left: 1px; /* « Kurzzeitgedächtnis » and its arrow fit at 1280 px, uncut */
 }
 
 .guide-do.is-next[aria-disabled="true"] {
@@ -4372,6 +4387,17 @@ p.brick-pending {
 
 .guide-next-warning[hidden] {
   display: none;
+}
+
+/* V1 (rule C1): on a short screen, a last step still to read shows its instruction AND « Scénario
+   suivant » with its warning: the suggested prompts give their row back to the conversation
+   (138 px at 1280 x 720; from 751 px both fit). Never lost: the list the counter opens brings
+   them back, and a prompt that has the focus stays. */
+@media (max-height: 750px) {
+  .pane-body-human:has(.guide-step:not(.sr-only) ~ .guide-do.is-next):has(.guide-count[aria-expanded="false"])
+    .suggested-prompts:not(:focus-within) {
+    display: none;
+  }
 }
 
 .guide-count:focus-visible,

@@ -569,7 +569,10 @@ def _script(body: dict[str, Any]) -> Reply:
 
     delay = SLOW_DELAY_S if "[lent]" in low else CHUNK_DELAY_S
     reasoning = (
-        "Je réfléchis : la question demande une réponse scriptée." if "[raisonne]" in low else ""
+        "Je réfléchis : la question demande une réponse scriptée."
+        # V1: the reasoning scenario's own prompt too, for a run made of clicks alone.
+        if "[raisonne]" in low or "un train part de paris" in low
+        else ""
     )
 
     # A malformed call (AD-10): bad JSON first; once, or every time.

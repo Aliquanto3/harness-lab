@@ -193,10 +193,12 @@ suivi de trois boutons à pictogramme (« Faire cette étape », « Masquer le p
 ligne tienne sur une rangée. L'élément à utiliser est entouré
 (contour plein et pointillé) ; quand il est caché, c'est le bouton qui l'ouvre qui l'est (« ⋯ »
 pour « Rejouer le dernier prompt »). Chaque étape se coche seule quand l'action est faite (tour
-terminé, brique éteinte, prompt système enregistré) ; une étape de lecture se coche à la main
-dans la liste qu'ouvre le compteur. En fin de parcours, le
-bouton « Faire cette étape » devient « Scénario suivant : {titre} » :
-il fait comme la flèche « Scénario suivant » de la barre du bas, dans le parcours choisi, et
+terminé, brique éteinte, prompt système enregistré) ; une étape de lecture se valide par le
+bouton « C'est lu, étape suivante » (ou à la main dans la liste qu'ouvre le compteur). En fin de
+parcours, ou dès la dernière étape quand elle est à lire, le bouton devient
+« Scénario suivant : {titre} ». Sur un écran bas (750 px ou moins), les prompts suggérés
+s'effacent sur cette dernière étape à lire ; un clic sur le compteur les ramène. Ce bouton
+fait comme la flèche « Scénario suivant » de la barre du bas, dans le parcours choisi, et
 prévient à côté que la conversation sera vidée. Au dernier scénario du parcours, la ligne le dit,
 sans bouton. Rien ne change de scénario tout seul.
 

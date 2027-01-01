@@ -642,6 +642,7 @@ main:
     next: "Next scenario: {title}"
     next_warning: "The conversation will be emptied."
     do: "Do this step"
+    read: "Read, next step"
     hide: "Hide the tour"
     see_all: "See the {total} steps"
     info_note: "The steps are under the prompts."
