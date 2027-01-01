@@ -12,7 +12,7 @@ development_status:
   v8-etapes-modules-5-8: backlog
   v9-etapes-autres-scenarios: backlog
   v10-llm-transformation: review
-  v11-llm-sortie-generation: backlog
+  v11-llm-sortie-generation: in-progress
   v12-mcp-protocole: review
   v13-evaluation-reponses: review
   v14-recette-par-preuves-mixte: backlog
