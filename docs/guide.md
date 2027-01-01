@@ -458,8 +458,8 @@ d'agent-cost-kit » sont en annexe (hors du tronc commun) :
 | Faire expirer le cache (annexe) | Cliquer « ⋯ › Vider le cache » en haut du volet « Vue humain » | L'appel suivant réécrit tout, cause « cache vidé » ; la conversation reste intacte |
 | Le cache de Claude (facultatif) | Avec une clé : « Fenêtre de contexte », « Cache de prompt de Claude », 5 minutes puis 1 heure, avec un texte long collé | Écriture au premier appel, lecture ensuite ; ×1,25 ou ×2 sur l'écriture. Sans clé, le formateur décrit le geste ; aucun appel payant n'est lancé par le scénario |
 
-En annexe, « Lire un bilan d'agent-cost-kit » : ouvrir « Dépense », lire les colonnes « Cette
-conversation » et « Depuis le lancement » (lecture, écriture, non caché), qui portent les mêmes
+En annexe, « Lire un bilan d'agent-cost-kit » : ouvrir « Dépense », lire les colonnes
+« Conversation » et « Depuis le lancement » (lecture, écriture, non caché), qui portent les mêmes
 mots que le bilan d'agent-cost-kit.
 
 Aucun geste n'est scripté : la consigne de chaque scénario le décrit. La fiche

@@ -378,7 +378,8 @@
 .bar-flyout[hidden],
 .bar-button[hidden],
 .bar-savings-bars[hidden],
-.bar-savings-legend[hidden] {
+.bar-spend-block[hidden],
+.bar-spend-fold[hidden] {
   display: none;
 }
 
@@ -463,11 +464,11 @@
     padding-inline-start: var(--spacing-5);
   }
 
-  .bar-spend-footprint .footprint-table {
+  .bar-flyout .footprint-table {
     width: 100%;
   }
 
-  .bar-spend-footprint .footprint-table :is(td, thead th) {
+  .bar-flyout .footprint-table :is(td, thead th) {
     padding-inline-start: var(--spacing-1);
   }
 }
@@ -532,63 +533,90 @@ span.turn-group-footprint .ico,
   color: var(--color-ink-soft);
 }
 
+/* V3: the session's bilan reads like its table, in the text face; `.site-nav` is Sora, which only
+   exists in bold. Bold is for the titles, the columns' headings and the savings' result. */
+#bar-spend-panel {
+  font: var(--typography-body-font-weight) var(--typography-body-sm-font-size) /
+    var(--typography-body-sm-line-height) var(--typography-body-font-family);
+}
+
+.bar-spend-block {
+  display: grid;
+  gap: var(--spacing-1);
+}
+
+.bar-spend-block h3 {
+  margin: 0;
+  font: var(--typography-heading-font-weight) var(--typography-body-font-size) /
+    var(--typography-heading-line-height) var(--typography-heading-font-family);
+}
+
+/* « Cache-Schreiben 5 Min. » and two columns in a 360 px window: the name wraps, not the page. */
+.bar-spend-table th[scope="row"] {
+  white-space: normal;
+}
+
+.bar-spend-table .bar-ring-dot {
+  margin-inline-end: var(--spacing-1);
+}
+
+.bar-spend-fold > summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.bar-spend-fold > summary:focus-visible {
+  outline: var(--spacing-stroke-min) solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--rounded-sm);
+}
+
+.bar-spend-fold > .bar-spend-block {
+  margin-top: var(--spacing-2);
+}
+
+.bar-spend-foot {
+  padding-top: var(--spacing-2);
+  border-top: 1px solid var(--color-line);
+}
+
 .bar-savings-bars {
   display: grid;
-  gap: var(--spacing-2);
+  grid-template-columns: fit-content(45%) minmax(3rem, 1fr) auto;
+  gap: var(--spacing-1) var(--spacing-2);
 }
 
 .bar-savings-row {
   display: grid;
-  grid-template-columns: 7rem minmax(0, 1fr) auto;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: var(--spacing-2);
-  font-size: var(--typography-body-sm-font-size);
 }
 
 .bar-savings-track {
-  height: 1rem;
-  display: flex;
+  height: 12px;
   overflow: hidden;
-  background: var(--color-surface);
+  background: var(--color-segment-free);
   border-radius: var(--rounded-sm);
 }
 
 .bar-savings-track i {
   display: block;
   height: 100%;
-}
-
-.bar-savings-in {
   background: var(--color-primary);
 }
 
-.bar-savings-out {
-  background: var(--color-primary-deep);
+.bar-savings-value {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
-.bar-savings-legend {
-  display: flex;
-  gap: var(--spacing-3);
-  font-size: var(--typography-body-sm-font-size);
-  color: var(--color-ink-soft);
+.bar-savings-result {
+  margin: 0;
 }
 
-.bar-savings-legend span::before {
-  content: "";
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  margin-right: var(--spacing-1);
-  border-radius: var(--rounded-sm);
-  vertical-align: -1px;
-}
-
-.bar-savings-legend span:first-child::before {
-  background: var(--color-primary);
-}
-
-.bar-savings-legend span:last-child::before {
-  background: var(--color-primary-deep);
+.bar-savings-result strong {
+  font-weight: 700;
 }
 
 /* Story 1 (CAP-2): « Sécurité seulement » and the dépliable history's « Voir plus ». */
@@ -2847,63 +2875,18 @@ body.stage-mode .right .pane-hide {
   }
 }
 
-/* V1.3 CAP-3: the cache bilan's two columns and the ring « où part l'argent ». The ring's
-   colors are the existing segment tokens (light and dark variants included); the legend,
-   in text, carries the information, so the color is never alone. */
-.bar-cache-bilan {
-  display: grid;
-  gap: var(--spacing-2);
-}
-
-.bar-cache-bilan[hidden] {
-  display: none;
-}
-
-.bar-cache-title,
-.bar-cache-col h3,
-.bar-ring h4 {
-  margin: 0;
-  font-size: var(--typography-body-sm-font-size);
-}
-
-.bar-cache-cols {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: var(--spacing-3);
-}
-
-.bar-cache-col,
-.bar-ring {
-  display: grid;
-  gap: var(--spacing-1);
-  align-content: start;
-}
-
-.bar-cache-cells {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: var(--spacing-1) var(--spacing-2);
-  margin: 0;
-  font-size: var(--typography-body-sm-font-size);
-}
-
-.bar-cache-cells dd {
-  margin: 0;
-  text-align: right;
-}
-
+/* V1.3 CAP-3: the cache bilan's signal and the ring « où part l'argent ». The ring's colors are
+   the existing segment tokens (light and dark variants included); the table under it, in text,
+   carries the information, so the color is never alone. */
 .bar-cache-signal {
   margin: 0;
-  font-size: var(--typography-body-sm-font-size);
-  font-weight: 600;
-  color: var(--color-ink);
   border-left: 3px solid var(--color-segment-tool-results);
   padding-left: var(--spacing-2);
 }
 
 .bar-ring-svg {
-  width: 7rem;
-  height: 7rem;
+  width: 4rem;
+  height: 4rem;
 }
 
 .bar-ring-svg circle {
@@ -2912,21 +2895,6 @@ body.stage-mode .right .pane-hide {
 
 .bar-ring-track {
   stroke: var(--color-line);
-}
-
-.bar-ring-legend {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: var(--spacing-1);
-  font-size: var(--typography-body-sm-font-size);
-}
-
-.bar-ring-legend li {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-1);
 }
 
 .bar-ring-dot {

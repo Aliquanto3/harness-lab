@@ -290,7 +290,7 @@ function renderSpend() {
   const total = footprintTotal(c);
   const carbon = $("bar-spend-carbon");
   // « * » at every width: the total leaves calls out, or adds two scopes up; its sentence, in the
-  // tooltip and the panel, starts with the same sign.
+  // tooltip and the panel (never folded there), starts with the same sign.
   const marked = total.measured > 0 && (total.missing > 0 || total.mixed);
   const grams = total.measured ? total.carbon : t("common.bar.spend.carbon_unmeasured");
   carbon.textContent = `${grams}${marked ? "*" : ""}`;
@@ -382,83 +382,118 @@ function detailSentence(c) {
   return sentences.join(" ");
 }
 
+function note(text, className = "bar-flyout-note") {
+  const line = document.createElement("p");
+  line.className = className;
+  line.textContent = text;
+  return line;
+}
+
+// V3: the results first (the table, the calls left out, the economies, the cache), then the
+// method, folded. Each figure is written once; the whole sentence stays in the button's tooltip.
+// The two <details> are in the pages' HTML and only their content is redrawn: what is unfolded
+// stays so, and the focus with it, while a turn goes on.
 function renderSpendPanel() {
-  const bars = $("bar-savings-bars");
-  const summary = $("bar-spend-summary");
-  if (!bars || !summary || !consumption) return;
+  if (!$("bar-spend-method-body") || !consumption) return;
   const c = consumption;
-  const paid = c.calls > 0;
+  renderFootprint(c);
+  const shown = renderSavings(c);
+  renderCacheBilan(c, shown);
+  const split = renderMoney(c);
+  renderMethod(c, split);
+  const foot = [];
+  if (c.calls > 0 && maxSessionUsd != null) foot.push(t("common.bar.spend.cap_note", { cap: usd(maxSessionUsd) }));
+  const green = footprintTotal(c).measured > 0;
+  foot.push(c.calls > 0 && green ? t("main.consumption.reset_totals") : t("main.consumption.reset_total"));
+  $("bar-spend-detail").textContent = foot.join(" ");
+}
+
+// The two bars and their result, or one sentence. Returns the amounts now on screen, which the
+// cache's block does not write again.
+function renderSavings(c) {
+  const bars = $("bar-savings-bars");
+  const result = $("bar-spend-summary");
   const real = c.total_usd;
-  const net = economy(c);
+  const net = c.calls > 0 ? (economy(c) ?? 0) : 0;
+  bars.hidden = Math.abs(net) < 1e-12;
+  if (bars.hidden) {
+    bars.replaceChildren();
+    result.textContent = t(c.kv_time_saved_s > 0 ? "common.bar.spend.savings_local" : "common.bar.spend.summary_none");
+    return new Set([money(real)]);
+  }
   // Exact arithmetic: what the session would have cost with no cache nor compression; above
   // the real cost when they saved, below it when the cache's writes cost more.
-  const without = real + (net ?? 0);
+  const without = real + net;
   const scale = Math.max(without, real) || 1;
   bars.replaceChildren(
     savingsBar(t("common.bar.spend.without_optimization"), without, scale),
     savingsBar(t("common.bar.spend.real_cost"), real, scale),
   );
-  bars.hidden = !paid;
-  const legend = document.querySelector(".bar-savings-legend");
-  if (legend) legend.hidden = !paid;
-  const lines = [];
-  if (paid && net !== null && net < 0) {
-    lines.push(t("common.bar.spend.summary_overcost", { amount: money(-net) }));
-  } else if (paid && net !== null && without > 0) {
-    lines.push(
-      t("common.bar.spend.summary", {
-        percent: String(Math.round((100 * net) / without)),
-        cache: money(c.cache_saved_usd ?? 0),
-        compression: money(c.compression_saved_usd ?? 0),
-      }),
-    );
-  } else if (!(c.kv_time_saved_s > 0)) {
-    lines.push(t("common.bar.spend.summary_none"));
+  const cache = c.cache_saved_usd ?? 0;
+  const compression = c.compression_saved_usd ?? 0;
+  if (net < 0) {
+    const said = [t("common.bar.spend.summary_overcost", { amount: money(-cache) })];
+    if (compression > 0) said.push(t("common.bar.spend.overcost_compression", { amount: money(compression) }));
+    result.textContent = said.join(" ");
+  } else {
+    const percent = Math.round((100 * net) / without);
+    const strong = document.createElement("strong");
+    strong.textContent = t("common.bar.spend.savings_percent", { percent: percent < 1 ? "< 1" : String(percent) });
+    const cause = cache < 0 ? "savings_less" : !(compression > 0) ? "savings_cache" : cache > 0 ? "savings_both" : "savings_compression";
+    const amounts = { amount: money(net), cache: money(Math.abs(cache)), compression: money(compression) };
+    result.replaceChildren(strong, t(`common.bar.spend.${cause}`, amounts));
   }
-  if (c.kv_time_saved_s > 0) lines.push(t("common.bar.spend.summary_kv", { seconds: kvSeconds(c.kv_time_saved_s) }));
-  summary.textContent = lines.join(" ");
-  // B5: « Sans optimisation » said in words, always visible; what the estimate leaves out in
-  // a folded <details> (keyboard-reachable), so the 460 px panel stays short in every language.
-  let help = $("bar-spend-help");
-  if (!help) {
-    help = document.createElement("div");
-    help.id = "bar-spend-help";
-    help.className = "bar-flyout-note";
-    summary.after(help);
-  }
-  const meaning = document.createElement("p");
-  meaning.className = "bar-flyout-note";
-  meaning.textContent = t("common.spend_help.without_optimization");
-  const notCounted = document.createElement("details");
-  const notCountedTitle = document.createElement("summary");
-  notCountedTitle.textContent = t("common.spend_help.not_counted_title");
-  const notCountedText = document.createElement("p");
-  notCountedText.className = "bar-flyout-note";
-  notCountedText.textContent = t("common.spend_help.not_counted_text");
-  notCounted.append(notCountedTitle, notCountedText);
-  help.replaceChildren(meaning, notCounted);
-  renderFootprint(c);
-  const detail = $("bar-spend-detail");
-  if (detail) detail.textContent = detailSentence(c);
-  renderCacheBilan(c);
+  return new Set([money(real), money(without)]);
 }
 
+// The folded method: what the cost and the footprint cover, and what they leave out.
+function renderMethod(c, split) {
+  const total = footprintTotal(c);
+  const lines = [];
+  if (c.calls > 0) {
+    lines.push(t("common.bar.spend.method_cost", { calls: t("main.consumption.paid_calls", { count: c.calls }) }));
+  } else if (c.unknown_price_calls > 0) {
+    lines.push(unknownPrice(c)); // with an amount it is the « * » of the table, never folded
+  }
+  // Where the split is drawn, it counts them, column by column.
+  if (!split && freeCalls(c) > 0) {
+    lines.push(t("common.bar.spend.method_free", { calls: t("common.count.call", { count: freeCalls(c) }) }));
+  }
+  if (total.measured) {
+    lines.push(t("common.bar.spend.method_footprint", { calls: t("common.count.call", { count: total.measured }) }));
+  }
+  lines.push(...footprintNotes(footprintColumns(c)), t("common.spend_help.not_counted_text"));
+  $("bar-spend-method-body").replaceChildren(...lines.map((text) => note(text)));
+}
+
+const unknownPrice = (c) =>
+  t("main.consumption.not_counted_sentence", { calls: t("common.count.call", { count: c.unknown_price_calls }) });
+
 // U5: the session's cost, electricity, carbon and water, cloud and local side by side, then what
-// the figures cover. « Installer » below is a separate block, redrawn only when it changes.
+// each « * » means, the button's too. « Installer » below is a separate block, redrawn only when
+// it changes.
 function renderFootprint(c) {
   const host = $("bar-spend-footprint");
   if (!host) return;
   const measures = footprintColumns(c);
   host.hidden = !measures.length;
-  if (!measures.length) return host.replaceChildren();
-  const columns = measures.map((m) => ({ label: t(`common.footprint.${m.hosting}`) }));
-  const notes = footprintNotes(measures).map((text) => {
-    const note = document.createElement("p");
-    note.className = "bar-flyout-note";
-    note.textContent = text;
-    return note;
-  });
-  host.replaceChildren(footprintTable({ columns, rows: footprintRows(measures) }), ...notes);
+  if (measures.length) {
+    const columns = measures.map((m) => ({ label: t(`common.footprint.${m.hosting}`) }));
+    const notes = [];
+    if (c.calls > 0 && c.unknown_price_calls > 0) notes.push(unknownPrice(c));
+    const network = measures.find((m) => m.hosting === "network");
+    const dry = network?.water_measured > 0 ? network.calls - network.water_measured : 0;
+    if (dry > network?.unmeasured_calls) {
+      notes.push(t("common.bar.spend.water_left_out", { calls: t("common.count.call", { count: dry }) }));
+    }
+    if (footprintTotal(c).mixed) notes.push(t("common.bar.spend.mixed_note"));
+    host.replaceChildren(
+      footprintTable({ columns, rows: footprintRows(measures), partialMark: "*" }),
+      ...notes.map((text) => note(`* ${text}`)),
+    );
+  } else {
+    host.replaceChildren();
+  }
   renderMissing();
 }
 
@@ -468,33 +503,26 @@ function renderMissing() {
   const host = $("bar-spend-missing");
   if (!host) return;
   const missing = (consumption ? footprintColumns(consumption) : []).filter((m) => m.unmeasured_calls > 0);
+  // The sign of the totals that leave these calls out; no total, no sign.
+  const mark = consumption && footprintTotal(consumption).measured > 0 ? "* " : "";
   const lacking = missing.some((m) => m.hosting === "local" && m.unmeasured_install === "greenops");
   const offer = lacking ? installOffer : null;
-  const sig = JSON.stringify([missing, offer, sessionState?.state, sessionState?.reason_text, sessionState?.download_target, installError]);
+  const sig = JSON.stringify([missing, mark, offer, sessionState?.state, sessionState?.reason_text, sessionState?.download_target, installError]);
   if (host.dataset.sig === sig) return;
   host.dataset.sig = sig;
   const focused = host.contains(document.activeElement);
   const lines = missing.map((m) => {
     const installed = m.unmeasured_install === "greenops" && installOffer === null;
     const why = installed ? t("common.footprint.installed_since") : m.unmeasured_text;
-    return [
-      t("common.footprint.missing", {
-        hosting: t(`common.footprint.${m.hosting}`),
-        calls: t("main.consumption.unmeasured_calls", { count: m.unmeasured_calls }),
-      }),
-      why,
-    ]
-      .filter(Boolean)
-      .join(" ");
+    const left = t("common.footprint.missing", {
+      hosting: t(`common.footprint.${m.hosting}`),
+      calls: t("main.consumption.unmeasured_calls", { count: m.unmeasured_calls }),
+    });
+    return [`${mark}${left}`, why].filter(Boolean).join(" ");
   });
   if (installError && offer) lines.push(installError);
   host.replaceChildren(
-    ...lines.map((text) => {
-      const note = document.createElement("p");
-      note.className = "bar-flyout-note";
-      note.textContent = text;
-      return note;
-    }),
+    ...lines.map((text) => note(text)),
     ...installParts(offer, { session: sessionState, onInstall: installExtra, focusKey: "bar-install-greenops" }),
   );
   host.hidden = !host.children.length;
@@ -527,24 +555,17 @@ function savingsBar(label, amount, scale) {
   name.textContent = label;
   const track = document.createElement("span");
   track.className = "bar-savings-track";
-  const input = document.createElement("i");
-  input.className = "bar-savings-in";
-  const output = document.createElement("i");
-  output.className = "bar-savings-out";
-  const total = (consumption.total_in_usd ?? 0) + (consumption.total_out_usd ?? 0) || 1;
-  // The bar's own shares, from this session's cloud totals only (sub-agent calls already in
-  // them, never added again): entrée/sortie, the only split cheap enough to show honestly.
-  const length = Math.max(0, amount) / scale;
-  input.style.width = `${(100 * length * (consumption.total_in_usd ?? 0)) / total}%`;
-  output.style.width = `${(100 * length * (consumption.total_out_usd ?? 0)) / total}%`;
-  track.append(input, output);
+  const fill = document.createElement("i");
+  fill.style.width = `${(100 * Math.max(0, amount)) / scale}%`;
+  track.append(fill);
   const value = document.createElement("span");
+  value.className = "bar-savings-value";
   value.textContent = money(amount);
   row.append(name, track, value);
   return row;
 }
 
-// ---------- V1.3 CAP-3: the cache bilan, « Cette conversation » and « Depuis le lancement » ----------
+// ---------- V1.3 CAP-3: the cache bilan, « Conversation » and « Depuis le lancement » ----------
 
 // The ring's posts, in the order of agent-cost-kit's bilan; each has its own CSS class (the
 // `--color-segment-*` tokens, light and dark) and its text key.
@@ -552,189 +573,197 @@ const RING_POSTS = ["read", "write_5m", "write_1h", "fresh", "out"];
 const RING_TEXT = { read: "read", write_5m: "write_5m", write_1h: "write_1h", fresh: "uncached", out: "out" };
 const RING_GAP = 1; // units of the 100-unit circumference left between two segments
 
-// One cache cell of a column, as text: exact, partial (a mix of declared and undeclared
-// calls, never a sum shown as exact), « non déclaré » (never 0) or « sans objet » (a local
-// call has no uncached part).
-function cellText(cell, tokens, notApplicable) {
-  const declared = cell.declared ?? 0;
-  const undeclared = cell.undeclared ?? 0;
-  const count = numberFormat({}).format(tokens);
-  if (declared === 0 && undeclared === 0) {
-    return t(notApplicable ? "common.bar.spend.cache.not_applicable" : "common.bar.spend.cache.none");
+const spendColumns = (c) =>
+  [
+    { label: t("common.bar.spend.cache.conversation"), col: c.conversation },
+    { label: t("common.bar.spend.cache.launch"), col: c },
+  ].filter(({ col }) => col);
+
+// A table of the panel: one line per measure, a cell per column. A cell is `{ text }`, `{ node }`
+// or null (« — »); `soft`: a word instead of a figure. A line without any figure is left out.
+function spendTable(label, columns, rows) {
+  const table = document.createElement("table");
+  table.className = "footprint-table bar-spend-table";
+  table.setAttribute("aria-label", label);
+  const head = table.createTHead().insertRow();
+  head.append(document.createElement("td"));
+  for (const column of columns) {
+    const th = document.createElement("th");
+    th.scope = "col";
+    th.textContent = column.label;
+    head.append(th);
   }
-  if (declared === 0) return t("common.bar.spend.cache.undeclared");
-  if (undeclared === 0) return t("common.bar.spend.cache.value_exact", { tokens: count });
-  return t("common.bar.spend.cache.value_partial", { tokens: count, declared, total: declared + undeclared });
+  const body = table.createTBody();
+  for (const { kind, name, dot, cells } of rows) {
+    if (!cells.some((cell) => cell && !cell.soft)) continue;
+    const line = body.insertRow();
+    line.dataset.kind = kind;
+    const th = document.createElement(name ? "th" : "td");
+    if (name) th.scope = "row";
+    if (dot) {
+      const mark = document.createElement("i");
+      mark.className = `bar-ring-dot bar-ring-${dot}`;
+      mark.setAttribute("aria-hidden", "true");
+      th.append(mark);
+    }
+    th.append(name ?? "");
+    line.append(th);
+    for (const cell of cells) {
+      const td = line.insertCell();
+      if (!cell || cell.soft) td.className = "is-unmeasured";
+      td.append(cell?.node ?? cell?.text ?? t("common.bar.spend.cache.none"));
+    }
+  }
+  return body.children.length ? table : null;
+}
+
+// One cache cell of a column: exact, partial (a mix of declared and undeclared calls, never a
+// sum shown as exact), « non déclaré » (never 0), or nothing counted.
+function cacheCell(cell, tokens) {
+  const declared = cell?.declared ?? 0;
+  const undeclared = cell?.undeclared ?? 0;
+  if (declared === 0 && undeclared === 0) return null;
+  if (declared === 0) return { text: t("common.bar.spend.cache.undeclared") };
+  const count = numberFormat({}).format(tokens);
+  if (undeclared === 0) return { text: t("common.bar.spend.cache.value_exact", { tokens: count }) };
+  return { text: t("common.bar.spend.cache.value_partial", { tokens: count, declared, total: declared + undeclared }) };
 }
 
 // « Beaucoup d'écriture : le cache se perd »: the conversation's writes, the cache's priming
 // (its first declared write) left out, exceed its reads; exact sums on both sides only.
 function writeSignal(col) {
-  const { read, write } = col.cache;
-  if (!(write.declared > 0) || write.undeclared > 0 || read.undeclared > 0) return false;
+  const { read, write } = col?.cache ?? {};
+  if (!(write?.declared > 0) || write.undeclared > 0 || read.undeclared > 0) return false;
   return write.tokens - (col.cold_write_tokens ?? 0) > read.tokens;
 }
 
-function ringNode(col) {
-  const box = document.createElement("div");
-  box.className = "bar-ring";
-  const title = document.createElement("h4");
-  title.textContent = t("common.bar.spend.cache.ring_title");
-  box.append(title);
-  const total = RING_POSTS.reduce((sum, post) => sum + Math.max(0, col.ring[post] ?? 0), 0);
-  if (!(col.ring_calls > 0) || !(total > 0)) {
-    const none = document.createElement("p");
-    none.className = "bar-flyout-note";
-    none.textContent = t("common.bar.spend.cache.ring_none");
-    box.append(none);
-  } else {
-    const posts = RING_POSTS.filter((post) => post !== "write_1h" || col.ring[post] > 0);
-    const share = (post) => (100 * Math.max(0, col.ring[post] ?? 0)) / total;
-    const postName = (post) => t(`common.bar.spend.cache.${RING_TEXT[post]}`);
-    const biggest = posts.reduce((a, b) => (share(b) > share(a) ? b : a));
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", "0 0 42 42");
-    svg.setAttribute("class", "bar-ring-svg");
-    svg.setAttribute("role", "img");
-    svg.setAttribute(
-      "aria-label",
-      t("common.bar.spend.cache.ring_label", { post: postName(biggest), percent: String(Math.round(share(biggest))) }),
-    );
-    const circle = (cls, dash, offset) => {
-      const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-      c.setAttribute("class", cls);
-      c.setAttribute("cx", "21");
-      c.setAttribute("cy", "21");
-      c.setAttribute("r", "15.9155");
-      c.setAttribute("fill", "none");
-      if (dash) c.setAttribute("stroke-dasharray", dash);
-      if (offset !== undefined) c.setAttribute("stroke-dashoffset", String(offset));
-      return c;
-    };
-    svg.append(circle("bar-ring-track"));
-    const shown = posts.filter((post) => share(post) > 0);
-    let start = 0;
-    for (const post of shown) {
-      const length = share(post);
-      const gap = shown.length > 1 ? Math.min(RING_GAP, length) : 0;
-      svg.append(circle(`bar-ring-seg bar-ring-${post}`, `${length - gap} ${100 - length + gap}`, 25 - start));
-      start += length;
-    }
-    const legend = document.createElement("ul");
-    legend.className = "bar-ring-legend";
-    for (const post of posts) {
-      const item = document.createElement("li");
-      const dot = document.createElement("i");
-      dot.className = `bar-ring-dot bar-ring-${post}`;
-      dot.setAttribute("aria-hidden", "true");
-      const label = document.createElement("span");
-      label.textContent = t("common.bar.spend.cache.ring_item", {
-        post: postName(post),
-        amount: money(col.ring[post] ?? 0),
-        percent: String(Math.round(share(post))),
-      });
-      item.append(dot, label);
-      legend.append(item);
-    }
-    box.append(svg, legend);
-  }
-  if (col.unpriced_calls > 0) {
-    const note = document.createElement("p");
-    note.className = "bar-flyout-note";
-    note.textContent = t("common.bar.spend.cache.ring_unpriced", {
-      calls: t("common.count.call", { count: col.unpriced_calls }),
-    });
-    box.append(note);
-  }
-  return box;
+const timeUnmeasured = (col) => !(col.kv_time_saved_s > 0) && col.local_read_calls > 0;
+
+function timeCell(col) {
+  if (col.kv_time_saved_s > 0) return { text: `${kvSeconds(col.kv_time_saved_s)} s` };
+  return timeUnmeasured(col) ? { text: t("common.footprint.not_measured") } : null;
 }
 
-function cacheColumn(title, col, withSignal, showOneHour) {
-  const section = document.createElement("section");
-  section.className = "bar-cache-col";
+// `shown`: the amounts the savings already write, not repeated here.
+function renderCacheBilan(c, shown) {
+  const host = $("bar-cache-bilan");
+  const columns = spendColumns(c);
+  const row = (name, cellOf) => ({
+    kind: name,
+    name: t(`common.bar.spend.cache.${name}`),
+    cells: columns.map(({ col }) => cellOf(col)),
+  });
+  const cellsOf = (col) => col.cache ?? {};
+  const oneHour = columns.some(({ col }) => cellsOf(col).write_1h?.declared > 0);
+  const title = t("common.bar.spend.cache.title");
+  const table = spendTable(title, columns, [
+    row("read", (col) => cacheCell(cellsOf(col).read, cellsOf(col).read?.tokens)),
+    // The 5 min write is the write less its 1 h part (a provider without detail: all 5 min).
+    row("write_5m", (col) => {
+      const { write, write_1h: hour } = cellsOf(col);
+      return cacheCell(write, Math.max(0, (write?.tokens ?? 0) - (hour?.tokens ?? 0)));
+    }),
+    ...(oneHour ? [row("write_1h", (col) => cacheCell(cellsOf(col).write_1h, cellsOf(col).write_1h?.tokens))] : []),
+    row("uncached", (col) => {
+      const cell = cacheCell(cellsOf(col).uncached, cellsOf(col).uncached?.tokens);
+      // A local call has no uncached part.
+      return cell ?? (col.cache_calls > 0 ? { text: t("common.bar.spend.cache.not_applicable"), soft: true } : null);
+    }),
+    row("time_saved", timeCell),
+  ]);
+  const notes = [];
+  if (writeSignal(c.conversation)) {
+    const signal = note(t("common.bar.spend.cache.signal"), "bar-cache-signal");
+    signal.setAttribute("role", "status");
+    notes.push(signal);
+  }
+  if (columns.some(({ col }) => timeUnmeasured(col))) notes.push(note(t("common.bar.spend.cache.time_unmeasured")));
+  const written = new Set(shown);
+  for (const { label, col } of columns) {
+    if (!(col.cache_priced_calls > 0)) continue;
+    const amount = money(col.total_usd + col.cache_saved_usd);
+    if (written.has(amount)) continue;
+    written.add(amount);
+    const calls = t("common.count.call", { count: col.cache_priced_calls });
+    notes.push(note(t("common.bar.spend.cache.without_cache", { column: label, amount, calls })));
+  }
+  host.hidden = !table;
+  if (!table) return host.replaceChildren();
   const head = document.createElement("h3");
   head.textContent = title;
-  section.append(head);
-  if (!(col.cache_calls > 0) && !(col.ring_calls > 0)) {
-    const empty = document.createElement("p");
-    empty.className = "bar-flyout-note";
-    empty.textContent = t("common.bar.spend.cache.empty");
-    section.append(empty);
-    return section;
-  }
-  const cells = col.cache;
-  const list = document.createElement("dl");
-  list.className = "bar-cache-cells";
-  const row = (name, text) => {
-    const dt = document.createElement("dt");
-    dt.textContent = t(`common.bar.spend.cache.${name}`);
-    const dd = document.createElement("dd");
-    dd.className = "number";
-    dd.textContent = text;
-    list.append(dt, dd);
-  };
-  row("read", cellText(cells.read, cells.read.tokens, false));
-  // The 5 min write is the write less its 1 h part (a provider without detail: all 5 min).
-  row("write_5m", cellText(cells.write, Math.max(0, cells.write.tokens - cells.write_1h.tokens), false));
-  if (showOneHour) row("write_1h", cellText(cells.write_1h, cells.write_1h.tokens, false));
-  row("uncached", cellText(cells.uncached, cells.uncached.tokens, col.cache_calls > 0));
-  section.append(list);
-  if (withSignal && writeSignal(col)) {
-    const signal = document.createElement("p");
-    signal.className = "bar-cache-signal";
-    signal.setAttribute("role", "status");
-    signal.textContent = t("common.bar.spend.cache.signal");
-    section.append(signal);
-  }
-  const lines = [];
-  if (col.cache_priced_calls > 0) {
-    lines.push(
-      t("common.bar.spend.cache.without_cache", {
-        amount: money(col.total_usd + col.cache_saved_usd),
-        calls: t("common.count.call", { count: col.cache_priced_calls }),
-      }),
-    );
-  }
-  if (col.kv_time_saved_s > 0) {
-    lines.push(t("common.bar.spend.cache.time_saved", { seconds: kvSeconds(col.kv_time_saved_s) }));
-  } else if (col.local_read_calls > 0) {
-    lines.push(t("common.bar.spend.cache.time_unmeasured"));
-  }
-  for (const line of lines) {
-    const note = document.createElement("p");
-    note.className = "bar-flyout-note";
-    note.textContent = line;
-    section.append(note);
-  }
-  section.append(ringNode(col));
-  return section;
+  host.replaceChildren(head, table, ...notes);
 }
 
-function renderCacheBilan(c) {
-  const anchor = $("bar-spend-detail");
-  if (!anchor) return;
-  let host = $("bar-cache-bilan");
-  if (!host) {
-    host = document.createElement("div");
-    host.id = "bar-cache-bilan";
-    host.className = "bar-cache-bilan";
-    anchor.after(host);
+const ringTotal = (col) => (col.ring_calls > 0 ? RING_POSTS.reduce((sum, post) => sum + Math.max(0, col.ring?.[post] ?? 0), 0) : 0);
+const ringShare = (col, post) => (100 * Math.max(0, col.ring[post] ?? 0)) / ringTotal(col);
+const postName = (post) => t(`common.bar.spend.cache.${RING_TEXT[post]}`);
+
+function ringSvg(col) {
+  const share = (post) => ringShare(col, post);
+  const shown = RING_POSTS.filter((post) => share(post) > 0);
+  const biggest = shown.reduce((a, b) => (share(b) > share(a) ? b : a));
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 42 42");
+  svg.setAttribute("class", "bar-ring-svg");
+  svg.setAttribute("role", "img");
+  svg.setAttribute(
+    "aria-label",
+    t("common.bar.spend.cache.ring_label", { post: postName(biggest), percent: String(Math.round(share(biggest))) }),
+  );
+  const circle = (cls, dash, offset) => {
+    const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    c.setAttribute("class", cls);
+    c.setAttribute("cx", "21");
+    c.setAttribute("cy", "21");
+    c.setAttribute("r", "15.9155");
+    c.setAttribute("fill", "none");
+    if (dash) c.setAttribute("stroke-dasharray", dash);
+    if (offset !== undefined) c.setAttribute("stroke-dashoffset", String(offset));
+    return c;
+  };
+  svg.append(circle("bar-ring-track"));
+  let start = 0;
+  for (const post of shown) {
+    const length = share(post);
+    const gap = shown.length > 1 ? Math.min(RING_GAP, length) : 0;
+    svg.append(circle(`bar-ring-seg bar-ring-${post}`, `${length - gap} ${100 - length + gap}`, 25 - start));
+    start += length;
   }
-  const conversation = c.conversation;
-  const counted = (col) => col && (col.cache_calls > 0 || col.ring_calls > 0);
-  host.hidden = !counted(c) && !counted(conversation);
-  if (host.hidden) return host.replaceChildren();
-  const showOneHour = (c.cache?.write_1h?.declared ?? 0) > 0 || (conversation?.cache?.write_1h?.declared ?? 0) > 0;
-  const title = document.createElement("h3");
-  title.className = "bar-cache-title";
-  title.textContent = t("common.bar.spend.cache.title");
-  const columns = document.createElement("div");
-  columns.className = "bar-cache-cols";
-  if (conversation) {
-    columns.append(cacheColumn(t("common.bar.spend.cache.conversation"), conversation, true, showOneHour));
+  return svg;
+}
+
+// « Où part l'argent », folded: a ring and its posts in text, once a call is priced. Returns
+// whether it is drawn.
+function renderMoney(c) {
+  const host = $("bar-spend-money");
+  host.hidden = !(ringTotal(c) > 0);
+  const body = $("bar-spend-money-body");
+  if (host.hidden) {
+    body.replaceChildren();
+    return false;
   }
-  columns.append(cacheColumn(t("common.bar.spend.cache.launch"), c, false, showOneHour));
-  host.replaceChildren(title, columns);
+  const columns = spendColumns(c);
+  const row = (kind, name, dot, cellOf) => ({ kind, name, dot, cells: columns.map(({ col }) => cellOf(col)) });
+  const priced = (cellOf) => (col) => (ringTotal(col) > 0 ? cellOf(col) : null);
+  const posts = RING_POSTS.filter((post) => post !== "write_1h" || columns.some(({ col }) => col.ring?.write_1h > 0));
+  const table = spendTable(t("common.bar.spend.cache.ring_title"), columns, [
+    row("ring", null, null, (col) =>
+      ringTotal(col) > 0 ? { node: ringSvg(col) } : { text: t("common.bar.spend.cache.ring_none"), soft: true },
+    ),
+    ...posts.map((post) =>
+      row(post, postName(post), post, priced((col) => ({
+        text: t("common.bar.spend.cache.ring_item", {
+          amount: money(col.ring[post] ?? 0),
+          percent: String(Math.round(ringShare(col, post))),
+        }),
+      }))),
+    ),
+    row("unpriced", t("common.bar.spend.cache.ring_unpriced"), null, (col) =>
+      col.unpriced_calls > 0 ? { text: t("common.count.call", { count: col.unpriced_calls }) } : null,
+    ),
+  ]);
+  body.replaceChildren(table);
+  return true;
 }
 
 // ---------- « Journal » ----------

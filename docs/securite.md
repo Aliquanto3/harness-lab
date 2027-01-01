@@ -304,6 +304,7 @@ Les économies du harnais se voient maintenant en tokens et en dollars. Détail 
   carbone de la séance (« 0,02 $ · 0,3 g CO₂e »), puis « économisé … $ ». Il dit « surcoût du
   cache … $ » si le cache a coûté plus qu'il n'a rapporté. En séance locale, sans coût, il dit le
   temps de calcul évité. Un clic ouvre le « Bilan de la séance » : le tableau coût et empreinte,
-  deux barres (sans optimisation, coût réel), le pourcentage économisé, la part du cache et de la
-  compression, et un lien « Détail par appel ». Sans économie chiffrée, il dit « Aucune économie
-  mesurée pour l'instant ».
+  deux barres (sans cache ni compression, coût réel), le pourcentage économisé, la part du cache et
+  de la compression, le tableau du cache de prompt, puis « Où part l'argent » et « Comment ces
+  chiffres sont calculés », repliés, et un lien « Détail par appel ». Sans économie chiffrée, il
+  dit « Aucune économie mesurée pour l'instant ».

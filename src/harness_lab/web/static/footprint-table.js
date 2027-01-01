@@ -2,7 +2,7 @@
 // that show what calls cost (evaluation, LLM workshop). Formatting only: every figure is the
 // session's.
 //
-// footprintTable({ columns, rows, label }) → <table class="footprint-table">
+// footprintTable({ columns, rows, label, partialMark }) → <table class="footprint-table">
 //   columns  [{ label }], one per compared thing (Cloud and Local, trial 1 to 3, A and B). A
 //            single column with no `label` draws no heading row.
 //   rows     [{ kind, values, label?, icon? }], `values` holding one cell per column, in the
@@ -20,6 +20,8 @@
 //                          symbol of icons.svg): tokens, debit…
 //            The rows are drawn in the order given; a row not given is not drawn.
 //   label    the table's name for a screen reader (« Coût et empreinte » by default).
+//   partialMark  the sign that replaces « (partiel) » where the screen explains it beside the
+//            table (« * », the bar's panel).
 //
 // footprintRows(measures) → the five rows above, from one « measure » per column. A measure is
 // the server's common format: `model_call_ended`, `llm_generation_ended`, `turn_ended` and
@@ -66,24 +68,26 @@ export const waterText = (min, max) => (max < 1 ? rangeText(min * 1000, max * 10
 
 const RANGES = { energy: energyText, carbon: carbonText, water: waterText };
 
-function costText(cost) {
+const partialText = (text, mark) => (mark ? `${text}${mark}` : t("common.footprint.partial", { value: text }));
+
+function costText(cost, mark) {
   if (cost.local) return t("common.footprint.cost_local", { zero: usdText(0) });
   if (cost.free) return t("common.footprint.cost_free", { zero: usdText(0) });
   if (cost.unknown) return t("common.footprint.cost_unknown");
   const text = `${cost.approx ? "≈ " : ""}${usdText(cost.usd)}`;
-  return cost.partial ? t("common.footprint.partial", { value: text }) : text;
+  return cost.partial ? partialText(text, mark) : text;
 }
 
-function cellText(kind, value) {
+function cellText(kind, value, mark) {
   if (value === null || value === undefined) return notMeasured();
   if (kind === "duration") return `${numberFormat({ maximumFractionDigits: 1 }).format(value / 1000)} s`;
-  if (kind === "cost") return costText(value);
+  if (kind === "cost") return costText(value, mark);
   if (!(kind in RANGES)) return String(value);
   const text = RANGES[kind](value.min, value.max);
-  return value.partial ? t("common.footprint.partial", { value: text }) : text;
+  return value.partial ? partialText(text, mark) : text;
 }
 
-export function footprintTable({ columns, rows, label }) {
+export function footprintTable({ columns, rows, label, partialMark }) {
   const table = document.createElement("table");
   table.className = "footprint-table";
   table.setAttribute("aria-label", label ?? t("common.footprint.title"));
@@ -111,7 +115,7 @@ export function footprintTable({ columns, rows, label }) {
       const value = row.values[at];
       const cell = line.insertCell();
       cell.className = value === null || value === undefined ? "is-unmeasured" : "number";
-      cell.textContent = cellText(row.kind, value);
+      cell.textContent = cellText(row.kind, value, partialMark);
     });
   }
   return table;
