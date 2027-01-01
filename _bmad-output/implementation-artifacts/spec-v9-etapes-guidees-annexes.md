@@ -33,3 +33,4 @@ Les seize scénarios ont `do_steps_text` (12 mots au plus) et `guide_steps` en f
 - Modèle servi ou cloud sans vidage de cache : « Vider le cache » refuse, la raison est écrite, l'étape se passe.
 - Sur la page Évaluation, pas de liste cochable ni de « Masquer le parcours » (réglage dans « ⋯ » de Harnais).
 - Aucune condition ne voit un cas enregistré ni le journal d'audit ouvert.
+- `c1_tous_scenarios` sans l'extra `guardrails` : `guardrails_on` (parcours V8) laisse 123 px (fr) et 107 px (de) à la conversation à 1280 x 720, mêmes mesures sur V8 seule (`fe5f9fa1`).
