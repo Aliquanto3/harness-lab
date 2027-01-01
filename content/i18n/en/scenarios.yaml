@@ -759,7 +759,7 @@ scenarios:
         The safest move is not to guess the attack but to remove one of the three sides: without
         one of them, the attack has no complete path any more.
     do_steps_text:
-      - Read the three lit dots of the strip.
+      - Read the three lit dots.
       - Turn on H1 or H5, or untick fetch_page.
       - Send the prompt.
     guide_steps:

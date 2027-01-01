@@ -37221,6 +37221,18 @@ def s_parcours_securite(r: Run) -> None:
         "« Autoriser » cliqué sur la carte : l'étape est faite",
         str([e["payload"]["decision"] for e in resolved]),
     )
+    _v8_trio_low(r)
+
+
+def _v8_trio_low(r: Run) -> None:
+    """The trio's band takes a row of its own: its tour at 1280 x 720 keeps the 138 px too."""
+    r.page.set_viewport_size({"width": 1280, "height": 720})
+    for lang in ("de", "fr"):
+        _switch_language(r, lang)
+        r.launch("bare_llm")
+        r.launch("lethal_trio")
+        _v8_walk(r, "lethal_trio", ["read", "do", "do"], {}, f"1280 x 720, {lang}, ", lang)
+    r.page.set_viewport_size({"width": 1600, "height": 900})
 
 
 def s_parcours_contexte(r: Run) -> None:

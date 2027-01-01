@@ -795,7 +795,7 @@ scenarios:
         Am sichersten ist es nicht, den Angriff zu erraten, sondern eine der drei Seiten zu
         entfernen: Ohne eine davon hat der Angriff keinen vollständigen Weg mehr.
     do_steps_text:
-      - Lesen Sie die drei leuchtenden Punkte des Bands.
+      - Lesen Sie die drei leuchtenden Punkte.
       - Aktivieren Sie H1 oder H5, oder deaktivieren Sie fetch_page.
       - Senden Sie den Prompt.
     guide_steps:

@@ -838,7 +838,7 @@ scenarios:
         Le plus sûr n'est pas de deviner l'attaque, mais de retirer un des trois côtés : sans l'un
         d'eux, l'attaque n'a plus de chemin complet.
     do_steps_text:
-      - Lisez les trois pastilles allumées de la bande.
+      - Lisez les trois pastilles allumées.
       - Allumez H1 ou H5, ou décochez fetch_page.
       - Envoyez le prompt.
     guide_steps:

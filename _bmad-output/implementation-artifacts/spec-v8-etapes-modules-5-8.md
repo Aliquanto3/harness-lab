@@ -5,7 +5,7 @@ created: '2027-01-01'
 status: 'review'
 ---
 
-Story V8 de `_bmad-output/specs/spec-harness-lab-retours-2027-01-01/SPEC.md`. `content/scenarios.yaml` et `i18n/{en,de}`, vocabulaire de V7 (`spec-v7-etapes-guidees-moteur.md`). Un seul correctif du moteur (`app.js`, voir Choix) ; aucun nom du vocabulaire ne change.
+Story V8 de `_bmad-output/specs/spec-harness-lab-retours-2027-01-01/SPEC.md`. `content/scenarios.yaml` et `i18n/{en,de}`, vocabulaire de V7 (`spec-v7-etapes-guidees-moteur.md`). Deux correctifs d'écran (`app.js`, `app.css`, voir Choix) ; aucun nom du vocabulaire ne change.
 
 ## Parcours
 
@@ -28,7 +28,8 @@ Story V8 de `_bmad-output/specs/spec-harness-lab-retours-2027-01-01/SPEC.md`. `c
 
 - La bascule de Contexte LLM n'a pas de condition dans le vocabulaire : étape lue (`manual`).
 - Dernier envoi de `guardrails_on` : `turn_ended:1`, pas l'outil. En anglais, « Données personnelles » sur « Block » arrête le prompt du document piégé (faux positif « LIEU ») : un `tool_asked` laissait l'étape sans issue par le bouton.
-- À 390 px, un élément dans un volet réduit à son en-tête n'est pas visible : `guideTargetElement` désigne alors le titre du volet (seul changement du moteur).
+- À 390 px, un élément dans un volet réduit à son en-tête n'est pas visible : `guideTargetElement` désigne alors le titre du volet (seul changement de `app.js`).
+- Règle C1 : à 750 px de haut ou moins, `lethal_trio` (bande du trio et bouton avec texte) laissait 133 px à la conversation ; les prompts suggérés cèdent leur rangée, comme en V1.
 - Essais des garde-fous : `turn_ended:1`, un tour commencé après l'étape précédente suffit ; le bouton « Essayer » n'a pas de cible propre, la carte de la brique est désignée.
 - `compression`, envois : `turn_completed`, comme `rag` ; un petit modèle qui ne lit pas le journal valide quand même l'étape.
 
