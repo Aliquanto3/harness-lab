@@ -214,3 +214,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-01 20:04 · V8 · recette · trio à 1280 × 720 avec ressource MCP jointe : la flèche « Passer » est-elle claire ; garde-fous sur un poste sans l'extra ; compaction avec un modèle réel · -
 - 2027-01-01 20:06 · V8 · second avis sur corrections · 0 high, 1 medium accepté (estimation de tokens mesurée à 3,2 caractères pour un seul fichier), constante DENSE inutile dans tests/test_program.py à retirer avec V9 ; fusion dès CI verte · fe5f9fa1
 - 2027-01-01 20:22 · V9 · dev · terminée, 37 scénarios sur 37, E2E 0 échec hors 4 hérités de V8, PR 437 · 3dff8f0c
+- 2027-01-01 20:22 · V8 · à corriger · sans l'extra guardrails, guardrails_on à 1280 × 720 : 123 px de conversation (fr), 107 (de), 138 exigés ; confié à la revue de V9 · fe5f9fa1
