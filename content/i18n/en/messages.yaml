@@ -407,6 +407,16 @@ session:
     unknown_tools: "[subagent] tools names unknown tools: {tools}."
     known_tools: "Tools of the Tools brick: {tools}."
     ignored: "These names are ignored: the sub-agent only has the known and enabled tools."
+  # L2: why a model other than the active one cannot be called.
+  targets:
+    unavailable:
+      no_key: "Missing key for {provider}: save it in the LLM tab of the Models page to use “{model}”."
+      disabled: "“{model}” ({provider}) is disabled or no longer declared in HarnessLab's configuration."
+      two_local: "HarnessLab keeps only one local model in memory: a local model cannot be added to the active model."
+      no_tools: "“{model}” does not declare tool calling."
+      no_vision: "“{model}” does not declare image reading."
+      budget: "Session spending cap reached ({cap}): no paid call is sent."
+      unconfirmed: "“{model}” is a remote model: read and confirm its warning first."
   mcp:
     connecting: "Connecting to the MCP server {server}"
     no_loop: "Connection impossible: HarnessLab's asyncio loop has not started."

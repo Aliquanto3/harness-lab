@@ -31,6 +31,7 @@ from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import ExitStack, contextmanager
 from dataclasses import asdict, dataclass, field, replace
+from functools import partial
 from itertools import accumulate
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal, NamedTuple
@@ -293,6 +294,7 @@ from harness_lab.session.mcp_primitives import (
 )
 from harness_lab.session.refused import SendRefused
 from harness_lab.session.setup import CHAT_TARGET, Outcome, SetupQueue
+from harness_lab.session.targets import ACTIVE, ModelTarget
 from harness_lab.skills import SkillsContent, SkillText, load_skills_content
 from harness_lab.subagent import SubagentContent, load_subagent_content
 from harness_lab.tools.executor import ToolExecutor
@@ -316,6 +318,7 @@ from harness_lab.trace import otel as trace_otel
 from harness_lab.trace import tree as trace_tree
 from harness_lab.trace.catalog import (
     PAYLOAD_MODELS,
+    ActiveModel,
     LlmGenerationEndedPayload,
     LlmGenerationStartedPayload,
     LlmLayersEndedPayload,
@@ -716,6 +719,9 @@ class TurnState:
     # reasoning brick is effective (an off brick contributes nothing, AD-12); else `None`.
     resend: str | None = None
     resend_tags: tuple[str, str] = THINK_TAGS
+    # L2: the model the calls are for; `AppSession._targeted` sets it with what depends on it
+    # (`resend`, `resend_tags`).
+    target: ModelTarget = ACTIVE
 
 
 @dataclass(frozen=True)
@@ -727,6 +733,7 @@ class _SubContext:
     task: str
     prompt: str
     tools: tuple[str, ...]
+    target: ModelTarget = ACTIVE  # L2: the model it runs on, the active one by default
 
 
 @dataclass
@@ -1035,6 +1042,10 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             )
         )
         self._cloud: CloudModel | None = None  # the active cloud model: chat mode (AD-4)
+        # L2: the engines of the targets other than the active model, by `target_id`, opened at
+        # their first call and closed by `_close_aux_engines`.
+        self._aux_engines: dict[str, Engine] = {}
+        self._subagent_target: ModelTarget = ACTIVE  # L2: what the next delegation runs on
         self._window_source = "configured"
         # AD-4: the last real `usage.prompt_tokens / Σ estimates` of the main context, by
         # cloud model `id` (`_ratio` reads the active one's).
@@ -2337,6 +2348,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         self._release_compressor()  # story 20 (AD-8)
         for model in (*self._layer_models.values(), self._witness):  # S24, S3
             model.release()
+        self._close_aux_engines()
         if self._engine is not None:
             self._engine.close()
             self._engine = None
@@ -2385,14 +2397,18 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         """AD-4: the active cloud model's last `usage.prompt_tokens / Σ estimates`, kept by
         model `id`: a round trip through another model finds it again. The sub-agents'
         contexts keep one of their own, under `{id}#sub` (AD-11)."""
-        return self._ratios.get(self._ratio_id(), self.cfg.estimate_ratio)
+        return self._ratio_of(self._cloud)
 
     @_ratio.setter
     def _ratio(self, value: float) -> None:
-        self._ratios[self._ratio_id()] = value
+        self._ratios[self._ratio_id(self._cloud)] = value
 
-    def _ratio_id(self) -> str:
-        model = self._cloud.id if self._cloud is not None else ""
+    def _ratio_of(self, entry: CloudModel | None) -> float:
+        """`_ratio`, of the cloud model `entry` (L2: a call's own)."""
+        return self._ratios.get(self._ratio_id(entry), self.cfg.estimate_ratio)
+
+    def _ratio_id(self, entry: CloudModel | None) -> str:
+        model = entry.id if entry is not None else ""
         return f"{model}#sub" if self._ratio_key() == "sub" else model
 
     @property
@@ -3083,7 +3099,9 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
 
     def _release(self) -> None:
         """AD-8: the active model is closed and leaves the registry before anything loads;
-        the registry forgets it even when `close()` fails (raised afterwards)."""
+        the registry forgets it even when `close()` fails (raised afterwards). L2: the other
+        targets' engines are closed with it."""
+        self._close_aux_engines()
         with self._lock:
             engine = self._engine
             self._engine, self._caps, self._cloud, self._active = None, None, None, None
@@ -3210,6 +3228,109 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             self._window, self._window_source = window, source
             self._labels = labels
             self._active = ModelChoice("cloud", entry.id, entry)
+
+    # ---------- model targets (L2) ----------
+
+    def _target_entry(self, target: ModelTarget) -> CloudModel | None:
+        """The cloud model `target` calls, `None` for a local one."""
+        return self._cloud if target.kind == "active" else target.entry
+
+    def _target_available(self, target: ModelTarget) -> tuple[bool, Message | None]:
+        """Whether `target` can be called now, else why, without sending anything. What
+        depends on the use (`no_tools`, `no_vision`, `unconfirmed`) is the caller's."""
+        why = "session.targets.unavailable"
+        if target.kind == "active":
+            ready = self._engine is not None
+            return ready, None if ready else Message("session.availability.no_model")
+        entry = target.entry
+        if target.kind == "local" or entry is None:
+            return False, Message(f"{why}.two_local")
+        if self.cfg.cloud_model(entry.id) is None:
+            return False, Message(f"{why}.disabled", model=entry.model, provider=entry.provider)
+        if config.cloud_key(entry) is None:
+            return False, Message(f"{why}.no_key", model=entry.model, provider=entry.provider)
+        if (quota := config.cloud_unavailable_fr(entry)) is not None:
+            return False, quota
+        if session_cap_error(entry, self.cfg.max_session_usd) is not None:
+            cap = self.cfg.max_session_usd
+            return False, Message(
+                f"{why}.budget",
+                cap=Lazy(lambda lang: usd_price_fr(cap, lang)),
+            )
+        return True, None
+
+    def _target_model(self, target: ModelTarget) -> ActiveModel:
+        """AD-12: `target` as the events name a model. `ValueRefused` without one."""
+        entry = self._target_entry(target)
+        if entry is not None:
+            return ActiveModel(**active_model(entry, self._language))
+        if target.kind != "active":
+            raise ValueRefused("session.targets.unavailable.two_local")
+        model = self.active_model()
+        if model is None:
+            raise ValueRefused("session.availability.no_model")
+        return ActiveModel(**model)
+
+    def _target_engine(self, target: ModelTarget) -> tuple[Engine, Capabilities, CloudModel | None]:
+        """The engine of `target`, its capabilities and its cloud entry. A cloud model other
+        than the active one is opened by the session's factory at its first call, then kept
+        until `_close_aux_engines`; its key is read again at each call (AD-20), so that one
+        typed meanwhile is sent and one removed is not. `ValueRefused` when it cannot open."""
+        entry = target.entry
+        if target.kind == "active" or (
+            entry is not None and self._cloud is not None and entry.id == self._cloud.id
+        ):
+            if self._engine is None or self._caps is None:
+                raise ValueRefused("session.availability.no_model")
+            return self._engine, self._caps, self._cloud
+        if entry is None:
+            raise ValueRefused("session.targets.unavailable.two_local")
+        key = config.cloud_key(entry)
+        if key is None:
+            raise ValueRefused(
+                "session.targets.unavailable.no_key", model=entry.model, provider=entry.provider
+            )
+        engine = self._aux_engines.get(target.target_id)
+        if engine is None:
+            engine = self._aux_engines[target.target_id] = self._cloud_factory(entry, key)
+        elif hasattr(engine, "use_key"):
+            engine.use_key(key)
+        return engine, cloud_capabilities(entry), entry
+
+    def _target_window(self, target: ModelTarget) -> tuple[int, str]:
+        """AD-9: the window of a call's gauge and its source. Another cloud model takes its
+        own (`window`, else `context`, within its `tpm`), never the one configured for the
+        active model."""
+        entry = target.entry
+        if entry is None:
+            return self._window, self._window_source
+        window, source = config.cloud_window(entry, entry.context)
+        return window, "native" if source == "configured" else source
+
+    def _targeted(self, state: TurnState, target: ModelTarget) -> TurnState:
+        """`state` for calls to `target`: the reasoning goes back in the format of the model
+        called, by `build_turn_state`'s rule."""
+        if target.kind == "active" and state.target.kind == "active":
+            return state
+        entry = self._target_entry(target)
+        always = entry is not None and entry.always_reasons
+        return replace(
+            state,
+            target=target,
+            resend=self._resend(entry) if always or "reasoning" in state.effective else None,
+            resend_tags=self._resend_tags(entry),
+        )
+
+    def _close_aux_engines(self) -> None:
+        """Closes the engines opened for other targets: at a reset, a change of language or
+        of model, and the session's end, never during a turn. Takes no lock (a caller may
+        hold `_lock`) and never raises: the change that asked for it goes on."""
+        engines, self._aux_engines = self._aux_engines, {}
+        for target_id, engine in engines.items():
+            try:
+                engine.close()
+            except Exception:  # noqa: BLE001 - AD-16: the others are closed all the same
+                logging.getLogger(__name__).warning("%s: engine not closed", target_id)
 
     def use_api_key(self, model_id: str) -> bool:
         """Correction A (2026-10-05): after `set_api_key`, the active cloud model `model_id`
@@ -5342,9 +5463,15 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         """AD-6, AD-9: the model reasons in this turn: brick effective, or a cloud model
         that always reasons. In a sub-agent's context (AD-11), the brick counts only if it
         contributes to it (`contributes_to`): the reasoning brick does not, so the sub-agent
-        keeps the 512-token reserve and the room for its document."""
-        always = self._caps is not None and self._caps.reasoning_always
+        keeps the 512-token reserve and the room for its document. L2: read on the model the
+        state is for (`state.target`)."""
         brick_on = "reasoning" in state.effective
+        if state.target.entry is not None:
+            caps = cloud_capabilities(state.target.entry)
+            brick_on = brick_on and caps.reasoning
+        else:
+            caps = self._caps
+        always = caps is not None and caps.reasoning_always
         if self._ratio_key() == "sub":
             brick_on = brick_on and self._contributes("reasoning", "sub")
         return always or brick_on
@@ -5358,14 +5485,16 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         """AD-9: the output reserve of a turn (or of the preview), from its frozen state."""
         return output_reserve(self._reasoning_on(state))
 
-    def _resend(self) -> str | None:
+    @staticmethod
+    def _resend(entry: CloudModel | None) -> str | None:
         """AD-4, chat mode: the `format` the reasoning goes back in, when `resend` is set."""
-        reasoning = self._cloud.reasoning if self._cloud is not None else None
+        reasoning = entry.reasoning if entry is not None else None
         return reasoning.format if reasoning is not None and reasoning.resend else None
 
-    def _resend_tags(self) -> tuple[str, str]:
-        """The tags a `think_tags` reasoning goes back in: the active entry's."""
-        reasoning = self._cloud.reasoning if self._cloud is not None else None
+    @staticmethod
+    def _resend_tags(entry: CloudModel | None) -> tuple[str, str]:
+        """The tags a `think_tags` reasoning goes back in: the entry's."""
+        reasoning = entry.reasoning if entry is not None else None
         return tuple(reasoning.tags) if reasoning is not None else THINK_TAGS
 
     def _effective(self) -> frozenset[str]:
@@ -5475,10 +5604,10 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             rag_rerank_skipped_text=skipped,
             # A model that always reasons gets its reasoning back with the brick off too: a
             # signed block missing before its `tool_use` is a 400 (native providers 3/5).
-            resend=self._resend()
+            resend=self._resend(self._cloud)
             if "reasoning" in effective or (self._caps is not None and self._caps.reasoning_always)
             else None,
-            resend_tags=self._resend_tags(),
+            resend_tags=self._resend_tags(self._cloud),
         )
 
     # ---------- rendering ----------
@@ -5749,7 +5878,8 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         """
         messages: list[dict[str, Any]] = []
         resend = state.resend if chat else None
-        cloud_id = self._cloud.id if chat and self._cloud is not None else None
+        entry = self._target_entry(state.target)
+        cloud_id = entry.id if chat and entry is not None else None
         tags = state.resend_tags
         markers = self.cfg.cloud_markers if chat else ()
         wrap = None
@@ -5913,6 +6043,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             if brick.id in effective and self._contributes(brick.id, "sub")
             for message in contributions.get(brick.id, ())
         ]
+        entry = self._target_entry(sub.target)
         return [
             *head,
             *self._step_messages(
@@ -5921,7 +6052,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                 group="sub",
                 chat=chat,
                 resend=resend if chat else None,
-                cloud_id=self._cloud.id if chat and self._cloud is not None else None,
+                cloud_id=entry.id if chat and entry is not None else None,
                 tags=tags,
                 markers=self.cfg.cloud_markers if chat else (),
             ),
@@ -5935,14 +6066,25 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         steps: list[dict[str, Any]] | None = None,
         sub: _SubContext | None = None,
         read_before: list[Segment] | None = None,
+        target: ModelTarget = ACTIVE,
     ) -> tuple[RenderedContext | RenderedChat, dict[str, Any]]:
         """`sub`: a sub-agent's call (AD-11), rendered the same way from its own messages and
         tools (`_tool_definitions` reads only `tools` and `loadable`). `read_before` (story
         32): the segments of the previous call of the same context in the turn, whose common
-        prefix is « déjà lu »."""
-        assert self._engine is not None and self._caps is not None and self._labels is not None
-        if self._cloud is not None:
+        prefix is « déjà lu ». `target` (L2): the model the context is for, the active one by
+        default (a sub-agent's: its own `sub.target`); any other is a cloud model, so needs
+        no model loaded."""
+        state = self._targeted(state, target)
+        if target.kind != "active":
+            if target.entry is None:
+                raise ValueRefused("session.targets.unavailable.two_local")
+            if self._cloud_content is None:
+                self._cloud_content = self._localized(load_cloud_content)
+            if self._labels is None:
+                self._labels = self._load_labels()
+        if self._target_entry(target) is not None:
             return self._render_chat(state, message, call_id, steps, sub, read_before)
+        assert self._engine is not None and self._caps is not None and self._labels is not None
         meta = self._engine.metadata()
         template_vars: dict[str, Any] = {}
         if self._caps.reasoning_variable:  # AD-6: the brick sets the template's variable
@@ -5989,8 +6131,8 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
     ) -> tuple[RenderedChat, dict[str, Any]]:
         """AD-4, chat mode: `context` writes the body; before the call, the total is the
         estimates × `ratio` (the main one, or the sub-agents'), and only their raw sum can
-        block the call."""
-        entry, content = self._cloud, self._cloud_content
+        block the call. The model is `state.target`'s (L2)."""
+        entry, content = self._target_entry(state.target), self._cloud_content
         assert entry is not None and content is not None
         reserve = self._reserve_of(state)
         messages = (
@@ -6020,9 +6162,10 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         rendered.seen = seen_prefix(read_before, rendered.segments)
         payload = self._chat_gauge(
             rendered,
-            round(rendered.raw_total * self._ratio),
+            round(rendered.raw_total * self._ratio_of(entry)),
             "estimate",
             reserve,
+            state.target,
         )
         if not payload["overflow"] and payload["used"] > payload["usable"]:
             payload["uncertain_text"] = content.uncertain_text
@@ -6038,19 +6181,25 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         return {brick.id: brick.category for brick in self._bricks.values()}
 
     def _chat_gauge(
-        self, rendered: RenderedChat, total: int, source: str, reserve: int
+        self,
+        rendered: RenderedChat,
+        total: int,
+        source: str,
+        reserve: int,
+        target: ModelTarget = ACTIVE,
     ) -> dict[str, Any]:
         """The gauge fields of a chat call for `total`: before the call (`estimate`) or once
         `usage` came back (`api`); one function for both (AD-9)."""
         assert self._labels is not None
+        window, window_source = self._target_window(target)
         payload = gauge(
             with_total(rendered, total),
-            window=self._window,
+            window=window,
             reserve=reserve,
             near_limit_ratio=self.cfg.near_limit_ratio,
             clear_ratio=self.cfg.clear_ratio,  # P6: the first tier
             labels=self._labels,
-            window_source=self._window_source,
+            window_source=window_source,
             raw_used=rendered.raw_total,
             categories=self._categories(),
             seen=rendered.seen,  # story 32: the same « déjà lu » before and after the call
@@ -6689,10 +6838,10 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
     # ---------- sub-agent (story 19, AD-10, AD-11) ----------
 
     def _delegate(self, task: str) -> str:
-        """`delegate` (AD-25): runs the sub-agent in `sub{n}`, on the same engine, and returns
-        only its result. Always emits `subagent_started` then `subagent_ended`, with
-        `parent_step` the step of `delegate`; a failure raises `DelegationFailed` with its
-        status, and the main turn goes on."""
+        """`delegate` (AD-25): runs the sub-agent in `sub{n}`, on the same engine unless
+        another target is set (L2), and returns only its result. Always emits
+        `subagent_started` then `subagent_ended`, with `parent_step` the step of `delegate`; a
+        failure raises `DelegationFailed` with its status, and the main turn goes on."""
         ctx, text = self._turn_ctx, self._subagent_content
         if ctx is None or text is None:
             raise DelegationFailed("delegation.outside_turn", "error")
@@ -6701,7 +6850,9 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             raise DelegationFailed("delegation.empty_task", "error")
         state, cancel = ctx
         self._subs += 1
-        sub = _SubContext(f"sub{self._subs}", task, text.prompt, state.subagent_tools)
+        sub = _SubContext(
+            f"sub{self._subs}", task, text.prompt, state.subagent_tools, self._subagent_target
+        )
         journal = self._journal()
         started = time.monotonic()
         # `estimated`: chat mode, the context's figures not reconciled by `usage` (AD-4).
@@ -6714,7 +6865,9 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             len(self._turn_impacts),
             len(self._turn_call_tokens),
         )
-        saved = self._save_main_state()  # AD-11 (N2): the main context's cache, kept
+        # AD-11 (N2): the main context's cache, kept; L2: another target never touches it.
+        same = sub.target.kind == "active"
+        saved = self._save_main_state() if same else None
         # AD-11: every event of the sub-agent hangs on the step of `delegate`; the trigger
         # (model or user) is inherited.
         with scoped(
@@ -6736,7 +6889,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                     Message("delegation.error.message"), exc, Message("delegation.error.effect")
                 )
             finally:
-                restore_ms = self._restore_main_state(saved, figures["calls"])
+                restore_ms = self._restore_main_state(saved, figures["calls"]) if same else None
                 done = outcome.status == "completed"
                 failure = None if done else self._delegation_failure(outcome)
                 # What the main context reads: the result, or the error the executor
@@ -6843,13 +6996,19 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                 Message("session.subagent.ignored"),
             )
 
-    def _count_tokens(self, text: str, *, uncapped: bool = False) -> tuple[int, bool]:
+    def _count_tokens(
+        self, text: str, *, uncapped: bool = False, target: ModelTarget = ACTIVE
+    ) -> tuple[int, bool]:
         """AD-1: the tokens `text` takes in the main context: by the model's tokenizer
         locally; in chat mode (then `True`), the estimate scaled as `distribute` scales the
         main context's segments (AD-4): shrunk by a ratio below 1, never grown (a ratio above
         1 goes to the provider's segment), unless `uncapped` (lot B: a bound the provider's
-        count must respect). Never raises: an estimate then."""
+        count must respect). Never raises: an estimate then. L2: `target`, the model that
+        reads the text when it is not the active one."""
         estimate = config.estimate_tokens(text, self.cfg.chars_per_token)
+        if target.entry is not None:
+            ratio = self._ratio_of(target.entry)
+            return round(estimate * (ratio if uncapped else min(1.0, ratio))), True
         if self._cloud is not None or self._engine is None:
             ratio = self._ratios.get(self._cloud.id if self._cloud else "", self.cfg.estimate_ratio)
             return round(estimate * (ratio if uncapped else min(1.0, ratio))), True
@@ -6868,8 +7027,16 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         """AD-10, AD-11: the sub-agent's bounded loop, as the turn's (`_turn`) but in its own
         context: its calls on a counter of their own, the new attempts among them; the hooks
         `before_model_call`, `before_tool` and `after_tool`; no loading.
-        Fills `figures` (`calls`, `context_tokens`) as it goes."""
+        Fills `figures` (`calls`, `context_tokens`) as it goes. L2: on `sub.target`; one that
+        cannot be called fails the delegation with its reason, nothing sent."""
         journal = self._journal()
+        available, reason = self._target_available(sub.target)
+        if not available and reason is not None:
+            self._error(
+                Message("delegation.error.message"), reason, Message("delegation.error.effect")
+            )
+            return _SubOutcome("error", message_text=reason)
+        state = self._targeted(state, sub.target)
         turn_id, cid = current().turn_id or "", sub.context_id
         max_calls, max_retries = self.cfg.subagent_max_calls, self.cfg.tool_max_retries
         retries = step = 0
@@ -6888,7 +7055,9 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                 )
             step += 1
             with scoped(call_id=call_id, step_id=f"{turn_id}.{cid}.s{step}"):
-                rendered, payload = self._render(state, "", call_id, steps, sub, read_before)
+                rendered, payload = self._render(
+                    state, "", call_id, steps, sub, read_before, target=sub.target
+                )
                 read_before = rendered.segments
                 journal.emit("context_rendered", payload)
                 figures["context_tokens"] = payload["used"]
@@ -6908,7 +7077,12 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                     )
                 figures["calls"] += 1
                 out = self._call_model(
-                    rendered, cancel, sub.tools, payload["reserve"], self._reasoning_on(state)
+                    rendered,
+                    cancel,
+                    sub.tools,
+                    payload["reserve"],
+                    self._reasoning_on(state),
+                    target=sub.target,
                 )
             if out.reconciled is not None:  # chat mode: `usage` reconciled the figures (AD-4)
                 figures["context_tokens"] = out.reconciled["used"]
@@ -8434,6 +8608,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                 ) from None
             with self._lock:
                 self._language = language
+                self._close_aux_engines()  # L2: still `idle`, no call is using them
                 self._ui_texts = None  # never the former language's under the new code
                 self._cag_forget()  # V1.2 story 10: another corpus
                 if hasattr(self._engine, "language"):  # a served engine's own traces
@@ -8795,6 +8970,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         # V1.2 story 5: the workshop's questions, read by `follow_up`, are forgotten too.
         def apply() -> None:
             self._rag_lab_asked.clear()
+            self._close_aux_engines()  # L2: in `idle`, no call is using them
             self._permission_rules = self._provided_rules  # decision 7: the rules shipped
             # S11: the learner's text, forgotten before `harness_reset` tells the pages.
             self._layers.forget()
@@ -10850,7 +11026,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                     cancel,
                     effects,
                     apply=self._apply_now,
-                    bound=self._bound_result if bounded else None,
+                    bound=partial(self._bound_result, target=state.target) if bounded else None,
                     hold=self._hold_network,
                 )
         finally:
@@ -10896,7 +11072,9 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             in_scenario=True,
         )
 
-    def _bound_result(self, text: str) -> tuple[str, dict[str, Any] | None]:
+    def _bound_result(
+        self, text: str, target: ModelTarget = ACTIVE
+    ) -> tuple[str, dict[str, Any] | None]:
         """Lot B (N3): a network or MCP tool's result cut to `[tools] result_max_tokens`,
         before the compression. The longest prefix that fits with the mention (a bisection on
         the characters), back to its last line break when that is in its second half; the
@@ -10906,7 +11084,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         limit = self.cfg.tool_result_max_tokens
 
         def count(piece: str) -> tuple[int, bool]:
-            return self._count_tokens(piece, uncapped=True)
+            return self._count_tokens(piece, uncapped=True, target=target)
 
         total, estimated = count(text)
         if total <= limit:
@@ -11380,6 +11558,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         withhold: bool = False,
         error_effect: Message | None = None,
         witness: llm_witness.LabModel | None = None,
+        target: ModelTarget = ACTIVE,
     ) -> _ModelOutput:
         """One streamed call of at most `reserve` output tokens (AD-9); with tools on, its
         `<tool_call>` blocks are parsed, outside the reasoning (AD-6). `reasons`: the model
@@ -11392,10 +11571,12 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         (`_call_ids` untouched). Local engine only: the workshop's cloud calls go through
         `run_call` directly. J14: `error_effect`, what the `harness_error` of a failed call
         says happens next, when the turn goes on (a compression's rewrite). S3: `witness`,
-        the LLM workshop's witness called in place of the active model (a local render)."""
-        assert witness is not None or (self._engine is not None and self._caps is not None)
+        the LLM workshop's witness called in place of the active model (a local render). L2:
+        `target`, the model called, the one `rendered` was written for."""
         if isinstance(rendered, RenderedChat):
-            return self._call_model_chat(rendered, cancel, reserve, withhold, error_effect)
+            return self._call_model_chat(rendered, cancel, reserve, withhold, error_effect, target)
+        assert target.kind == "active"  # a local render never goes to another target
+        assert witness is not None or (self._engine is not None and self._caps is not None)
         # GreenOps: CodeCarbon started before the call, so that neither `prompt_ms` nor the
         # read rate counts its start; the whole machine for a served model (another process).
         # Stopped whatever happens (`stop` is idempotent: `end` stops it first).
@@ -11871,20 +12052,22 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         reserve: int,
         withhold: bool = False,
         error_effect: Message | None = None,
+        target: ModelTarget = ACTIVE,
     ) -> _ModelOutput:
         """AD-5, chat mode: the body sent as is, under `origin = model`; a provider's refusal
-        becomes `harness_error` (AD-16); `usage` reconciles the gauge (AD-4)."""
-        entry = self._cloud
+        becomes `harness_error` (AD-16); `usage` reconciles the gauge (AD-4). L2: to
+        `target`'s engine, its spend in the same registry and under the same cap."""
+        engine, _, entry = self._target_engine(target)
         assert entry is not None
         journal = self._journal()
         scope = current()
         step_id = scope.step_id or ""
-        total = round(rendered.raw_total * self._ratio)
+        total = round(rendered.raw_total * self._ratio_of(entry))
         in_sub = self._ratio_key() == "sub"
         try:
             with scoped(origin="model"):  # AD-15: traced with the call's scope, key masked
                 call = run_call(
-                    self._engine,
+                    engine,
                     ChatBody(rendered.body.encode("utf-8")),
                     cancel,
                     phase_label=self._t(
@@ -11896,7 +12079,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                     chars_per_token=self.cfg.chars_per_token,
                     call_id=lambda index: self._new_call_id(step_id, index),
                     lang=self._language,
-                    sampling_trace=self._sampling_trace(None),
+                    sampling_trace=self._sampling_trace(None, target=target),
                     eur_per_usd=self.cfg.eur_per_usd,
                     max_session_usd=self.cfg.max_session_usd,
                     withhold=withhold,
@@ -11922,10 +12105,11 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             self._turn_call_tokens.append((prompt_tokens, call.output_tokens))
             self._turn_summary["model_calls"] += 1
         if prompt_tokens:  # AD-4: `usage` is the total; the ratio learns from real calls only
-            payload = self._chat_gauge(rendered, prompt_tokens, "api", reserve)
+            payload = self._chat_gauge(rendered, prompt_tokens, "api", reserve, target)
             journal.emit("context_reconciled", payload | {"call_id": scope.call_id or ""})
             if rendered.raw_total:
-                self._ratio = min(1.5, max(0.8, prompt_tokens / rendered.raw_total))
+                learned = min(1.5, max(0.8, prompt_tokens / rendered.raw_total))
+                self._ratios[self._ratio_id(entry)] = learned
         if call.stop_reason == "cancelled":
             return _ModelOutput("cancelled")
         out = _ModelOutput(
@@ -12325,15 +12509,20 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
     _SAMPLING_NAMES = ("temperature", "top_k", "top_p", "min_p")
 
     def _sampling_trace(
-        self, sampling: Sampling | None, reasons: bool = False, local: bool = False
+        self,
+        sampling: Sampling | None,
+        reasons: bool = False,
+        local: bool = False,
+        target: ModelTarget = ACTIVE,
     ) -> dict[str, Any]:
         """`model_call_started.sampling` (story 29): a local engine always takes the four
         values, the harness's (`harness`) or the screen's (`screen`); a cloud model takes
         only what its entry declares, and only from the screen, else nothing is sent and the
         provider keeps its own (`provider`). Native providers 3/5 and 4/5: nothing either to a
         native API (Anthropic, Responses) while the model thinks (`reasons`, or an entry that
-        always reasons), which the note says. S3: `local`, the witness, whatever is active."""
-        cloud = self._cloud if not local else None
+        always reasons), which the note says. S3: `local`, the witness, whatever is active.
+        L2: `target`, the model called."""
+        cloud = self._target_entry(target) if not local else None
         if cloud is None:
             chosen = sampling or DEFAULT_SAMPLING
             return {
