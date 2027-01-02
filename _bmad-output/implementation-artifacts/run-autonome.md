@@ -595,3 +595,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2026-12-21 11:17 · run · fusion · cohérence du prix de Haiku (banc P0) : PR #320 MERGED fcbd6472, CI verte · fcbd6472
 - 2026-12-21 11:21 · run · fusion · sauvegarde du poste de dev : PR #319 MERGED d45d35fe (CI verte), liens vers la consolidation de l'audit réparés · d45d35fe
 - 2026-12-21 11:21 · run · fusion · PR d'état #318 fusionnée à la demande d'Anaël pendant la pause ; la reprise rouvrira une PR d'état depuis main · d45d35fe
+- 2027-01-02 13:28 · run · reprise · run J à Q repris, 19,4 Go de RAM libre, pool noyau 3,6 Go · 25f06cd0
