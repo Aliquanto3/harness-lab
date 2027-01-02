@@ -12,7 +12,7 @@ status: 'review'
 ## Correctif
 
 - Écriture : `config._replace_file` (PR 452, inchangé). Un refus garde le nouveau jeton en mémoire, et le fichier, périmé, est traité comme une suppression.
-- Suppression : `unlink`, sinon fichier vidé, essais répétés (1,05 s en tout, tous fichiers confondus). Refusée : fichier témoin vide `github_token.json.removed`, écrit avant l'attente ; au démarrage, témoin présent = jeton non repris, effacement retenté. Il est retiré après l'effacement ou une nouvelle connexion enregistrée. Si tout échoue, `state()` et la route donnent `token_file`, l'atelier MCP affiche l'avertissement (fr, en, de) et garde « Se déconnecter ». La mémoire est vidée avant tout accès au disque.
+- Suppression : `unlink`, sinon fichier vidé, essais répétés (1,05 s en tout, tous fichiers confondus). Refusée : fichier témoin vide `github_token.json.removed`, écrit avant l'attente ; au démarrage, témoin présent = jeton non repris, effacement retenté. Pendant l'enregistrement d'une nouvelle connexion, le témoin porte la date d'obtention du nouveau jeton (rien de secret), seul repris au démarrage. Il est retiré après l'effacement ou une nouvelle connexion enregistrée. Si tout échoue, `state()` et la route donnent `token_file`, l'atelier MCP affiche l'avertissement (fr, en, de) et garde « Se déconnecter ». La mémoire est vidée avant tout accès au disque.
 - `.tmp` restés (`github_token.tmp` et ceux de `_replace_file`) : effacés au chargement (18 ms au plus en tout) et à la déconnexion.
 - `_write_lock` ordonne les écritures et les suppressions, jamais pris par la lecture d'un jeton valide ; une écriture en retard ne ramène pas un jeton retiré.
 
@@ -41,3 +41,14 @@ Si le fichier et le témoin sont tous deux refusés (dossier protégé), le jeto
 - Vérifié sans défaut : ordre des verrous (`_write_lock` puis `_lock`, jamais l'inverse), déconnexion pendant un renouvellement ou une interrogation, aucun jeton ni chemin complet dans les réponses. Complexité : 0 constat.
 
 Proposé pour REVIEW.md : Secret effacé du disque : tester le redémarrage avec le fichier encore tenu, et une écriture refusée après l'effacement.
+
+### Passe 2 (2027-01-02, SHA revu 520350ad, CI non jouée sur ce SHA)
+
+CI verte sur `ecb77e4f` ; celle de `3e0aefd4` en file, `520350ad` (fusion de main, K10) non poussé avant les correctifs. Le prompt demande de ne pas attendre.
+
+- Important, medium, revue : arrêt entre l'enregistrement du nouveau jeton et le retrait du témoin, ou témoin tenu : le bon jeton était effacé au démarrage suivant. Corrigé : le témoin nomme le nouveau jeton avant l'écriture ; tests d'arrêt avant et après le remplacement, et témoin tenu.
+- Important, medium, revue : connexion ou renouvellement non enregistré, « Connecté » sans dire que la connexion serait perdue au redémarrage. Corrigé : `unsaved` dans `state()`, phrase fr, en, de, E2E par l'écran (connexion GitHub simulée dans `harness_lab_e2e.py`). L'attente de 1,05 s est gardée : un blocage plus long est désormais dit.
+- Nit, low, revue : jeton tenu un instant à la lecture du démarrage, ou illisible avec un témoin qui nomme un jeton. Corrigé avec le premier point : lecture retentée (18 ms), rien d'effacé si le fichier reste illisible.
+- K10 : `local_state()` suit la mémoire, puis le témoin ; aucun défaut. Test ajouté : déconnexion fichier tenu, puis redémarrage.
+- Verrous : ordre `_write_lock` puis `_lock` respecté, aucune attente sous `_lock`, routes en `def`, renouvellement par `to_thread`. Aucun défaut. Complexité : 0 constat.
+- Pre-existing, low, revue : le code de connexion (`#mcp-github-code`) reste affiché une fois connecté, `.mcp-code-box` l'emporte sur `hidden`. Non corrigé.

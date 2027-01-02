@@ -13,7 +13,8 @@ Decisions (this story, 2026-10-16):
   the time.
 - Removal: a disconnection deletes the file, else empties it; when Windows refuses both, a
   marker beside it keeps the token from being used at the next launch, and the state names the
-  file (`token_file`) so that the learner can act.
+  file (`token_file`) so that the learner can act. A connection that could not be saved works
+  until HarnessLab closes, and the state says so (`unsaved`).
 """
 
 from __future__ import annotations
@@ -76,15 +77,34 @@ def _token_file() -> Path:
 
 def _load(path: Path) -> GithubToken | None:
     try:
-        return GithubToken(**json.loads(path.read_text(encoding="utf-8")))
+        text = config._retry_locked(
+            lambda: path.read_text(encoding="utf-8"), config._READ_RETRY_DELAYS
+        )
+        return GithubToken(**json.loads(text))
     except (OSError, ValueError, TypeError):
         return None
 
 
 def _marker(path: Path) -> Path:
-    """The empty file that says `path` holds a token not to be used again: written when it can
-    be neither deleted nor emptied, removed once it is, or once a new token is saved."""
+    """The file that says `path` holds a token not to be used again: written when it can be
+    neither deleted nor emptied, removed once it is, or once a new token is saved. Empty, except
+    while a new token is being saved: it then names that one (`_name`), the only one to use."""
     return path.with_name(f"{path.name}.removed")
+
+
+def _name(token: GithubToken) -> str:
+    """What tells a token from another in the marker: its date, nothing secret."""
+    return repr(token.obtained_at)
+
+
+def _named(marker: Path, delays: tuple[float, ...] = ()) -> str | None:
+    """The token the marker names, "" for none (or an unreadable marker); `None`: no marker."""
+    try:
+        return config._retry_locked(lambda: marker.read_text(encoding="utf-8"), delays)
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError):
+        return ""
 
 
 def _erase(path: Path) -> bool:
@@ -126,29 +146,40 @@ def _remove(path: Path, delays: tuple[float, ...]) -> Path | None:
     marker = _marker(path)
     if not _erase(path):  # before any wait: HarnessLab may be stopped during it
         with contextlib.suppress(OSError):
-            marker.touch()
+            marker.write_bytes(b"")
     left = _erase_all([path, *_temporaries(path)], delays)
     if left != path:
         _erase_all([marker], config._READ_RETRY_DELAYS)
     return left
 
 
-def _save(path: Path, token: GithubToken | None) -> Path | None:
-    """Writes `token`, or removes it (`None`); the file that still holds a removed or replaced
-    one, else `None`."""
+def _save(path: Path, token: GithubToken | None) -> tuple[Path | None, bool]:
+    """Writes `token`, or removes it (`None`). The file that still holds a removed or replaced
+    one, else `None`; and whether the next launch will find `token`."""
     if token is None:
-        return _remove(path, config._REPLACE_RETRY_DELAYS)
+        return _remove(path, config._REPLACE_RETRY_DELAYS), True
+    marker = _marker(path)
+    if marker.exists():  # before the write: a stop at any time uses neither token wrongly
+        with contextlib.suppress(OSError):
+            config._retry_locked(
+                lambda: marker.write_text(_name(token), encoding="utf-8"),
+                config._READ_RETRY_DELAYS,
+            )
     try:
         config._replace_file(path, json.dumps(asdict(token)))
     except OSError:
         # Memory keeps the new token. The file's is out of date (GitHub revokes a refreshed
         # one) or was removed: it must not come back at the next launch.
-        return _remove(path, ())
-    with contextlib.suppress(OSError):  # left there, it costs a new connection, no more
-        config._retry_locked(
-            lambda: _marker(path).unlink(missing_ok=True), config._READ_RETRY_DELAYS
-        )
-    return _erase_all(_temporaries(path), ())
+        return _remove(path, ()), False
+    _unmark(marker)
+    saved = _named(marker, config._READ_RETRY_DELAYS) in (None, _name(token))
+    return _erase_all(_temporaries(path), ()), saved
+
+
+def _unmark(marker: Path) -> None:
+    """Deletes the marker of a saved token. Never emptied: it would then condemn that token."""
+    with contextlib.suppress(OSError):
+        config._retry_locked(lambda: marker.unlink(missing_ok=True), config._READ_RETRY_DELAYS)
 
 
 class _Bearer(httpx2.Auth):
@@ -184,11 +215,16 @@ class GithubAuth:
         self._token: GithubToken | None = None
         # The file a removal could not delete nor empty, if any.
         self._left: Path | None
-        if _marker(self._path).exists():  # removed by the learner: never used again
-            self._left = _remove(self._path, config._READ_RETRY_DELAYS)
-        else:
-            self._token = _load(self._path)
+        self._unsaved = False  # the token in memory could not be written
+        marker, token = _marker(self._path), _load(self._path)
+        named = _named(marker, config._READ_RETRY_DELAYS)
+        if named is None or (named and (token is None or named == _name(token))):
+            self._token = token
+            if token is not None:  # else the file is held: the next launch will tell
+                _unmark(marker)
             self._left = _erase_all(_temporaries(self._path), config._READ_RETRY_DELAYS)
+        else:  # removed by the learner: never used again
+            self._left = _remove(self._path, config._READ_RETRY_DELAYS)
         self._device: dict[str, Any] | None = None  # the device flow under way, if any
         self._error: str | None = None
         # Flow 4 (EXPERIENCE.md): the refresh refused, state « expiré » with « Se reconnecter ».
@@ -359,9 +395,9 @@ class GithubAuth:
             with self._lock:
                 if self._token is not token:
                     return
-            left = _save(self._path, token)
+            left, saved = _save(self._path, token)
             with self._lock:
-                self._left = left
+                self._left, self._unsaved = left, not saved
 
     def headers(self) -> dict[str, str] | None:
         """The MCP connection's extra headers, or `None` when there is no usable token (the
@@ -387,7 +423,7 @@ class GithubAuth:
         failed on the network (« erreur réseau », retried)."""
         with self._lock:
             token, device, error = self._token, self._device, self._error
-            expired, left = self._expired, self._left
+            expired, left, unsaved = self._expired, self._left, self._unsaved
         if device is not None:
             return {
                 "status": "waiting",
@@ -397,13 +433,14 @@ class GithubAuth:
         if token is not None:
             if token.expired:
                 return {"status": "error", "error_key": NETWORK_ERROR}
-            return {"status": "connected", "expires_in_s": token.expires_in_s}
+            state = {"status": "connected", "expires_in_s": token.expires_in_s}
+            return state | {"unsaved": True} if unsaved else state
         if error:
             state = {"status": "error", "error_key": error}
         else:
             state = {"status": "expired" if expired else "disconnected"}
         if left is not None:
             state["token_file"] = config.shown_path(left)
-            if left == self._path and not _marker(left).exists():  # the marker refused too
+            if left == self._path and _named(_marker(left)) != "":  # the marker refused too
                 state["token_resumes"] = True
         return state

@@ -44626,7 +44626,22 @@ def s_github_jeton(r: Run) -> None:
         warning.scroll_into_view_if_needed()
         r.shot_element("github-jeton-390", "#mcp-github")
         r.check(warning.evaluate(fits), "jeton resté : l'avertissement tient à 390 px")
+        # A new sign-in while the file is still held: it works, and is said not to be saved.
+        page.locator("#mcp-github-connect").click()
+        expect(page.locator("#mcp-github-chip")).to_have_attribute(
+            "data-status", "connected", timeout=15_000
+        )
+        expect(warning).to_contain_text("s. Cette connexion n'a pas pu être enregistrée")
+        r.check(
+            warning.evaluate(fits) and disconnect.is_visible() and "gho_e2e" not in page.content(),
+            "connexion non enregistrée : dite à l'écran, tient à 390 px",
+            warning.inner_text(),
+        )
+        r.shot_element("github-jeton-non-enregistre-390", "#mcp-github")
         page.set_viewport_size({"width": 1600, "height": 1000})
+        page.emulate_media(color_scheme="dark")
+        r.shot_element("github-jeton-non-enregistre-dark", "#mcp-github")
+        page.emulate_media(color_scheme="light")
     finally:
         kernel32.CloseHandle(handle)
     disconnect.focus()

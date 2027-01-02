@@ -147,6 +147,7 @@ def test_a_refused_write_keeps_the_connection_and_leaves_no_temporary(tmp_path, 
 
     assert connect(a) is True
     assert a.access_token() == "gho_token"
+    assert a.state()["unsaved"] is True  # the next launch will not find it: said
     handle.close()
     assert path.read_bytes() == before
     assert temporaries(tmp_path) == []
@@ -303,6 +304,66 @@ def test_a_connection_saved_after_a_held_removal_is_found_at_the_next_launch(
     assert [f.name for f in tmp_path.iterdir()] == ["github_token.json"]
 
 
+class Stopped(BaseException):
+    """The process killed at this point: no handler of the code runs its course."""
+
+
+@pytest.mark.parametrize("after_the_replace", [False, True])
+def test_a_stop_while_a_new_connection_is_saved_uses_the_right_token(
+    tmp_path, hold, monkeypatch, after_the_replace
+):
+    path = tmp_path / "github_token.json"
+    write(path)
+    a = auth(tmp_path)
+    with monkeypatch.context() as patched:
+        patched.setattr("time.sleep", lambda delay: None)
+        handle = hold(path)
+        a.disconnect()
+        handle.close()
+        replace = os.replace
+
+        def stopped(src, dst):
+            if after_the_replace:
+                replace(src, dst)
+            raise Stopped
+
+        patched.setattr(os, "replace", stopped)
+        with pytest.raises(Stopped):
+            connect(a)
+    files = [f for f in tmp_path.iterdir() if f != path]
+    assert [f.name for f in files] == ["github_token.json.removed"]
+    assert b"gho" not in files[0].read_bytes() and b"fake" not in files[0].read_bytes()
+
+    later = auth(tmp_path)
+    assert later.access_token() == ("gho_token" if after_the_replace else None)
+    left = ["github_token.json"] if after_the_replace else []
+    assert [f.name for f in tmp_path.iterdir()] == left
+    assert auth(tmp_path).access_token() == later.access_token()
+
+
+def test_a_held_marker_does_not_condemn_the_new_connection(tmp_path, hold, monkeypatch):
+    path = tmp_path / "github_token.json"
+    marker = tmp_path / "github_token.json.removed"
+    a = auth(tmp_path)
+    marker.touch()
+    monkeypatch.setattr("time.sleep", lambda delay: None)
+    handle = hold(marker, shared=True)  # written, but not deleted
+    assert connect(a) is True
+    assert "unsaved" not in a.state()
+    assert auth(tmp_path).access_token() == "gho_token"
+    handle.close()
+    assert auth(tmp_path).access_token() == "gho_token"
+    assert not marker.exists() and path.exists()
+
+
+@pytest.mark.parametrize("content", [b"", b"anything", b"\xff\xfe"])
+def test_a_marker_made_by_hand_removes_the_token(tmp_path, content):
+    write(tmp_path / "github_token.json")
+    (tmp_path / "github_token.json.removed").write_bytes(content)
+    assert auth(tmp_path).access_token() is None
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_a_refused_write_after_a_held_removal_keeps_the_old_token_out(tmp_path, hold, monkeypatch):
     path = tmp_path / "github_token.json"
     write(path)
@@ -326,6 +387,7 @@ def test_a_refused_write_of_a_refreshed_token_keeps_the_old_one_out(tmp_path, ho
     monkeypatch.setattr("time.sleep", lambda delay: None)
     handle = hold(path)
     assert a.access_token() == "gho_refreshed"
+    assert a.state()["status"] == "connected" and a.state()["unsaved"] is True
     handle.close()
     assert auth(tmp_path).state() == {"status": "disconnected"}
 
@@ -365,7 +427,7 @@ def test_a_marker_refused_too_is_said(tmp_path, hold, monkeypatch):
     def refused(self, *args, **kwargs):
         raise PermissionError(13, "Permission denied")
 
-    monkeypatch.setattr(Path, "touch", refused)  # a folder the system protects
+    monkeypatch.setattr(Path, "write_bytes", refused)  # a folder the system protects
     hold(path)
     a.disconnect()
     assert a.state() == {
@@ -452,3 +514,33 @@ def test_the_route_says_the_token_stayed_without_ever_giving_it(
     again = client.post("/api/intentions/github_disconnect", json={}, headers=HEADERS)
     assert again.json() == {"accepted": True}
     session.close()
+
+
+def test_the_security_page_never_believes_a_removed_connection(
+    loop,  # noqa: F811
+    data_dir,
+    hold,
+    monkeypatch,
+):
+    """K10: the challenge « github_write » follows the memory and the marker, not the file."""
+    path = github_auth._token_file()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    write(path)
+    monkeypatch.setattr("time.sleep", lambda delay: None)
+
+    def seen(client) -> tuple[str, bool]:
+        body = client.get("/api/security").json()
+        challenge = next(c for c in body["challenges"]["items"] if c["id"] == "github_write")
+        return body["controls"]["github"]["status"], challenge["unavailable_text"] is None
+
+    session = mcp_session(loop)
+    client = _client(session)
+    assert seen(client) == ("connected", True)
+    hold(path)
+    client.post("/api/intentions/github_disconnect", json={}, headers=HEADERS)
+    assert seen(client) == ("disconnected", False)
+    session.close()
+
+    restarted = mcp_session(loop)  # the file is still held, with its token
+    assert seen(_client(restarted)) == ("disconnected", False)
+    restarted.close()
