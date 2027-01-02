@@ -385,7 +385,9 @@ def test_the_main_agent_back_to_a_local_model_takes_the_sub_agent_back(bench):
     assert card()["target_id"] == "active"
     assert card()["note_text"] == (
         "Le sous-agent est revenu au même modèle que l'agent principal : l'agent principal est "
-        "maintenant local, et ce poste ne garde qu'un modèle local à la fois."
+        "maintenant local, et ce poste ne garde qu'un modèle local à la fois. Votre choix "
+        "« A » est mis de côté : il reviendra quand l'agent principal repassera sur un modèle "
+        "cloud, sauf si vous faites un autre choix d'ici là."
     )
     b.choose("active")
     assert card()["note_text"] is None

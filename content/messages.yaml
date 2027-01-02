@@ -433,7 +433,7 @@ session:
     same: "Même modèle que l'agent principal"
     chosen: "Le sous-agent utilisera « {label} » dès la prochaine délégation."
     chosen_same: "Le sous-agent utilise le même modèle que l'agent principal."
-    back_to_same: "Le sous-agent est revenu au même modèle que l'agent principal : l'agent principal est maintenant local, et ce poste ne garde qu'un modèle local à la fois."
+    back_to_same: "Le sous-agent est revenu au même modèle que l'agent principal : l'agent principal est maintenant local, et ce poste ne garde qu'un modèle local à la fois. Votre choix « {label} » est mis de côté : il reviendra quand l'agent principal repassera sur un modèle cloud, sauf si vous faites un autre choix d'ici là."
     load_failed: "Chargement de « {label} » impossible pour le sous-agent."
     load_failed_effect: "Le modèle de l'agent principal ne change pas."
     load_stopped: "Chargement arrêté : « {label} » n'est pas chargé pour le sous-agent."

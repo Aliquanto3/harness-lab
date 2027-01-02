@@ -427,7 +427,7 @@ session:
     same: "Same model as the main agent"
     chosen: "The sub-agent will use “{label}” from the next delegation."
     chosen_same: "The sub-agent uses the same model as the main agent."
-    back_to_same: "The sub-agent went back to the same model as the main agent: the main agent is now local, and this workstation keeps only one local model at a time."
+    back_to_same: "The sub-agent went back to the same model as the main agent: the main agent is now local, and this workstation keeps only one local model at a time. Your choice “{label}” is set aside: it comes back when the main agent returns to a cloud model, unless you make another choice before then."
     load_failed: "“{label}” could not be loaded for the sub-agent."
     load_failed_effect: "The main agent's model does not change."
     load_stopped: "Loading stopped: “{label}” is not loaded for the sub-agent."

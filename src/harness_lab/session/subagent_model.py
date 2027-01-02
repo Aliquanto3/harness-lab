@@ -573,7 +573,8 @@ class SubagentModel:
 
     def _back_to_same(self, chosen: ModelTarget) -> None:
         """Under `_lock`: `chosen`, a local model, set aside beside a local main agent."""
-        self._take_target(ACTIVE, Message("session.subagent.back_to_same"))
+        label = self._local_choice(chosen).label
+        self._take_target(ACTIVE, Message("session.subagent.back_to_same", label=label))
         self._subagent_aside = chosen
 
     def _reset_subagent(self) -> None:
