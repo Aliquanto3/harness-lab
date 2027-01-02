@@ -15,4 +15,7 @@ development_status:
   v11-llm-sortie-generation: done
   v12-mcp-protocole: done
   v13-evaluation-reponses: done
-  v14-recette-par-preuves-mixte: backlog
+  v14-recette-par-preuves-mixte: done
+  v15-couleur-tokens: done
+  v16-defauts-juge: done
+  v17-gif-readme: done

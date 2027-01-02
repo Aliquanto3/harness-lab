@@ -267,3 +267,4 @@ Quinze cas dans la section « Lot V » du cahier `docs/recette/cahier-recette-lo
 - 2027-01-02 03:41 · V14 · juge · quatrième passage : 33 lignes confirmées, R01 comprise · d38d2814
 - 2027-01-02 03:59 · V17 · CI · verte · d38d2814
 - 2027-01-02 04:00 · V17 · fusion · PR #441 MERGED · 00d341e9
+- 2027-01-02 04:00 · V17 · fusion · PR 441, CI verte ; run terminé, arrêt avant la 2.12.0 · 00d341e9
