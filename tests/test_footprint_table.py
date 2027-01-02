@@ -430,10 +430,31 @@ return read(table.footprintTable({ columns: [{ label: "A" }, { label: "B" }], ro
     )
     assert [row[3:] for row in rows] == [
         ["non mesuré", "non mesuré"],
-        ["≈ 0,02 $*", "0 $ d'API"],
-        ["1–2 Wh", "0,6 Wh*"],
-        ["1 g CO₂e", "0,025 g CO₂e*"],
-        ["2–4 mL*", "non mesuré"],
+        ["≈ 0,02 $* (partiel)", "0 $ d'API"],
+        ["1–2 Wh", "0,6 Wh* (partiel)"],
+        ["1 g CO₂e", "0,025 g CO₂e* (partiel)"],
+        ["2–4 mL* (partiel)", "non mesuré"],
+    ]
+
+
+@needs_node
+def test_each_kind_of_row_can_carry_its_own_sign_hidden_from_a_screen_reader(tmp_path):
+    """V16: one sign per note; the sign is not read, « (partiel) » is."""
+    got = _js(
+        tmp_path,
+        """
+const cloud = { hosting: "network", calls: 3, water_measured: 1, unmeasured_calls: 1, cost_in_usd: 0.01, cost_out_usd: 0.01,
+  price_unknown: true, energy_wh_min: 1, energy_wh_max: 1, gco2e_min: 1, gco2e_max: 1, water_l_min: 0.002, water_l_max: 0.004 };
+const node = table.footprintTable({ columns: [{ label: "A" }], rows: table.footprintRows([cloud]),
+  partialMark: { cost: "*", energy: "†", carbon: "†", water: "‡" } });
+const cells = node.children.find((c) => c.tag === "tbody").children.slice(1).map((tr) => tr.children[1]);
+return cells.map((td) => td.children.map((c) => (typeof c === "string" ? c
+  : [c.className, c.attributes["aria-hidden"] ?? null, c.textContent])));
+""",
+    )
+    assert got == [
+        [value, ["partial-mark", "true", sign], ["sr-only", None, " (partiel)"]]
+        for value, sign in (("0,02 $", "*"), ("1 Wh", "†"), ("1 g CO₂e", "†"), ("2–4 mL", "‡"))
     ]
 
 

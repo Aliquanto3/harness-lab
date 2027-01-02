@@ -187,3 +187,33 @@ V3, V4, V7 et V13 : chaîne complète, avec une courte fiche.
 ## Contraintes
 
 Celles du lot U et de `REVIEW.md` : trois langues dans la même story, clair, sombre et projection, 390 px, pas de dépendance nouvelle, fragment `changes/<ID>.md`, un E2E par nouvel élément visuel.
+
+## V16. Défauts d'écran vus par le juge des preuves (S)
+
+status: review
+
+Source : `preuves/jugement.md`, « Demandes oubliées » et « Autres défauts vus ».
+
+- **Then** dans le bilan, chaque note a son signe ; un décompte partiel du cache est écrit une fois, la cellule porte son renvoi, entendu « partiel ».
+- **Then** « 1 appel sur 3 » au singulier.
+- **Then** le cadre du guidage ne recouvre aucun texte et n'est pas rogné (mesuré par `parcours_outils`, `parcours_rag_mcp`, `parcours_etroit`).
+- **Then** une étape dont la brique (`needs`) est indisponible ne donne que la raison et « Passer cette étape ».
+- **Then** le texte du choix de version MCP nomme les serveurs non concernés.
+- **Then** marge dans les prompts sur plusieurs lignes, espace avant « · », texte coupé d'un essai signalé.
+- Report : les deux listes 1-2-3 de la page Évaluation, les icônes des mesures (V15).
+
+### Revue de V16
+
+#### Passe 1 (2027-01-02, SHA revu c69c198b, CI verte)
+
+- **Important**, medium, revue : sans index RAG (ou sans les extras garde-fous et compression), `parcours_v9` attendait 45 s la phrase que V16 remplace par la raison, et échouait ; les attentes de `_v8_walk` étaient périmées aussi. Corrigé (`run_e2e.py`).
+- **Important**, medium, second avis 1 : avec des appels sans mesure, le total de la barre ne porte que « † » et aucun chiffre ne portait « § ». Le bilan n'a pas de total (cloud et local y sont séparés) ; le nom accessible dit bien les deux. « †§ » ne tient pas (allemand, 840 px : 798 px pour 790). Corrigé : la phrase, qui nomme ce total, perd alors son signe.
+- **Important**, medium, second avis 2 : reranker absent, pas d'impasse (« Passer cette étape » venait après un clic refusé), mais deux consignes contradictoires. Corrigé : « Passer cette étape » d'emblée quand la ligne à déplier n'existe pas.
+- **Important**, medium, revue : à 1280 × 720, le cadre sur le compteur d'étapes (prompts masqués) recouvrait la raison ; en projection, celui de l'interrupteur était rogné et celui des volets, de « Dépense », du cache et des liens de pages touchait ses voisins. Corrigé.
+- **Nit**, low, second avis 4 : confirmé, la ligne d'une brique perdait 8 px sous le cadre, et le cadre d'un titre mordait sur son sous-titre. Corrigé. Le contrôle E2E ne voyait pas un cadre intérieur élargi par sa marge : corrigé aussi.
+- **Nit**, low, second avis 5 : confirmé. Le texte dit de choisir la version et de comparer « Les échanges », quatre lignes à 1366 × 768 dans les trois langues, sans défilement ajouté.
+- Rejeté, low, second avis 3 : rendu vérifié en clair et en sombre, pas d'ombre sur un texte court ni sur un texte lu jusqu'au bout.
+- Rejeté, low, second avis 6 : l'espace vient de `innerText` autour du texte masqué, pas de l'écran ; une étape `None` est contrôlée par le numéro et la phrase de la suivante.
+- Complexité : aucun constat (neuf signes de cache pour huit cellules au plus).
+
+Proposé pour REVIEW.md : « Ligne du parcours guidé changée : jouer `parcours_v9`, `parcours_contexte` et `parcours_securite` sans index ni extras, et le cadre à 1280 × 720, normal et projection. »

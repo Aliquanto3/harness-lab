@@ -191,7 +191,10 @@ common:
         uncached: "Non caché"
         out: "Sortie"
         value_exact: "{tokens} tokens"
-        value_partial: "≥ {tokens} tokens (partiel : {declared} appels sur {total})"
+        value_partial: "≥ {tokens} tokens"
+        partial_note:
+          one: "Partiel : {count} appel sur {total}."
+          other: "Partiel : {count} appels sur {total}."
         undeclared: "non déclaré"
         not_applicable: "sans objet en local"
         none: "—"

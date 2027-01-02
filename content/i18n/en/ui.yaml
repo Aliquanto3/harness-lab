@@ -180,7 +180,10 @@ common:
         uncached: "Uncached"
         out: "Output"
         value_exact: "{tokens} tokens"
-        value_partial: "≥ {tokens} tokens (partial: {declared} of {total} calls)"
+        value_partial: "≥ {tokens} tokens"
+        partial_note:
+          one: "Partial: {count} of {total} calls."
+          other: "Partial: {count} of {total} calls."
         undeclared: "not declared"
         not_applicable: "not applicable locally"
         none: "—"

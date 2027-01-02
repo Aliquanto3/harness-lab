@@ -180,7 +180,10 @@ common:
         uncached: "Nicht im Cache"
         out: "Ausgabe"
         value_exact: "{tokens} Tokens"
-        value_partial: "≥ {tokens} Tokens (teilweise: {declared} von {total} Aufrufen)"
+        value_partial: "≥ {tokens} Tokens"
+        partial_note:
+          one: "Teilweise: {count} von {total} Aufrufen."
+          other: "Teilweise: {count} von {total} Aufrufen."
         undeclared: "nicht angegeben"
         not_applicable: "lokal nicht zutreffend"
         none: "—"

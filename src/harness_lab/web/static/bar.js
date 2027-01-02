@@ -24,7 +24,7 @@
 //   panel carries what the gauge said (the euros, the cap, the footprint, the reset).
 
 import { announceFloating, closeWhenOtherOpens } from "./floating.js";
-import { carbonText, energyText, footprintLines, footprintNotes, footprintRows, footprintTable, measureIcon, usdText as shortUsd } from "./footprint-table.js"; // U5
+import { carbonText, energyText, footprintLines, footprintNotes, footprintRows, footprintTable, markNodes, measureIcon, usdText as shortUsd } from "./footprint-table.js"; // U5
 import { dateTimeFormat, has, numberFormat, ready, t } from "./i18n.js";
 import { installParts } from "./install-hint.js"; // S13
 
@@ -274,6 +274,18 @@ function economy(c) {
   return (c.cache_saved_usd ?? 0) + (c.compression_saved_usd ?? 0);
 }
 
+// V16: one sign per note of the bilan, the same on the figure and before the sentence that
+// explains it. The cache's partial counts have their own, numbered (`renderCacheBilan`).
+const SIGN = { price: "*", unmeasured: "†", water: "‡", mixed: "§" };
+// The bar's total has room for one sign: with calls left out it carries « † », and the sentence on
+// the two scopes, which names that total, goes without: no note's sign is missing from the figures.
+const mixedSign = (total) => (total.missing > 0 ? "" : `${SIGN.mixed} `);
+const CACHE_SIGNS = "¹²³⁴⁵⁶⁷⁸⁹";
+
+// A sentence holding amounts that carry « * »: the sign seen, « (partiel) » heard.
+const withMarks = (text) =>
+  text.split(SIGN.price).flatMap((part, at) => (at ? [...markNodes(SIGN.price), part] : [part]));
+
 function renderSpend() {
   const toggle = $("bar-spend-toggle");
   if (!toggle) return;
@@ -289,14 +301,15 @@ function renderSpend() {
   // `pricing` (Gemma) a `calls === 0` mais `unpriced_calls > 0` : 0 $, l'offre gratuite dans le
   // nom, l'infobulle et le bilan. V4 : jamais « 0 $ » quand aucun prix n'est connu.
   const cost = paid ? money(c.total_usd) : unknown > 0 ? t("common.bar.spend.price_unknown") : shortUsd(0);
-  $("bar-spend-amount").textContent = `${cost}${paid && unknown > 0 ? "*" : ""}`;
+  $("bar-spend-amount").textContent = `${cost}${paid && unknown > 0 ? SIGN.price : ""}`;
   const total = footprintTotal(c);
   const carbon = $("bar-spend-carbon");
-  // « * » at every width: the total leaves calls out, or adds two scopes up; its sentence, in the
-  // tooltip and the panel (never folded there), starts with the same sign.
-  const marked = total.measured > 0 && (total.missing > 0 || total.mixed);
+  // A sign at every width: the total leaves calls out, or adds two scopes up; each sentence, in
+  // the tooltip and the panel (never folded there), starts with its own sign.
+  // One sign only, the bar has no room for two (German at 840 px): what is left out first.
+  const marked = !total.measured ? "" : total.missing > 0 ? SIGN.unmeasured : total.mixed ? SIGN.mixed : "";
   const grams = total.measured ? total.carbon : t("common.bar.spend.carbon_unmeasured");
-  carbon.textContent = `${grams}${marked ? "*" : ""}`;
+  carbon.textContent = `${grams}${marked}`;
   const partial = $("bar-spend-partial");
   partial.textContent = total.measured && total.missing ? t("common.bar.spend.partial") : "";
   partial.hidden = !partial.textContent;
@@ -367,7 +380,8 @@ function detailSentence(c) {
     sentences.push(t("main.consumption.free_sentence", { calls: t("common.count.call", { count: freeCalls(c) }) }));
   }
   if ((c.unknown_price_calls ?? 0) > 0) {
-    sentences.push(t("main.consumption.not_counted_sentence", { calls: t("common.count.call", { count: c.unknown_price_calls }) }));
+    const said = t("main.consumption.not_counted_sentence", { calls: t("common.count.call", { count: c.unknown_price_calls }) });
+    sentences.push(paid ? `${SIGN.price} ${said}` : said);
   }
   if (green) {
     sentences.push(
@@ -377,8 +391,8 @@ function detailSentence(c) {
         calls: t("common.count.call", { count: total.measured }),
       }),
     );
-    if (total.mixed) sentences.push(`* ${t("main.consumption.mixed_sentence")}`);
-    if (total.missing) sentences.push(`* ${t("main.consumption.left_out_sentence", { calls: missing })}`);
+    if (total.mixed) sentences.push(`${mixedSign(total)}${t("main.consumption.mixed_sentence")}`);
+    if (total.missing) sentences.push(`${SIGN.unmeasured} ${t("main.consumption.left_out_sentence", { calls: missing })}`);
   } else if (total.missing) {
     sentences.push(t("main.consumption.no_footprint_sentence", { calls: missing }));
   }
@@ -429,7 +443,7 @@ function renderSavings(c) {
   // the real cost when they saved, below it when the cache's writes cost more.
   const without = real + net;
   // A call of unknown price is in none of these amounts: the table's « * », explained under it.
-  const sum = (n) => `${money(n)}${c.unknown_price_calls > 0 ? "*" : ""}`;
+  const sum = (n) => `${money(n)}${c.unknown_price_calls > 0 ? SIGN.price : ""}`;
   const scale = Math.max(without, real) || 1;
   bars.replaceChildren(
     savingsBar(t("common.bar.spend.without_optimization"), sum(without), without / scale),
@@ -440,14 +454,14 @@ function renderSavings(c) {
   if (net < 0) {
     const said = [t("common.bar.spend.summary_overcost", { amount: sum(-cache) })];
     if (compression > 0) said.push(t("common.bar.spend.overcost_compression", { amount: sum(compression) }));
-    result.textContent = said.join(" ");
+    result.replaceChildren(...withMarks(said.join(" ")));
   } else {
     const percent = Math.round((100 * net) / without);
     const strong = document.createElement("strong");
     strong.textContent = t("common.bar.spend.savings_percent", { percent: percent < 1 ? "< 1" : String(percent) });
     const cause = cache < 0 ? "savings_less" : !(compression > 0) ? "savings_cache" : cache > 0 ? "savings_both" : "savings_compression";
     const amounts = { amount: sum(net), cache: sum(Math.abs(cache)), compression: sum(compression) };
-    result.replaceChildren(strong, t(`common.bar.spend.${cause}`, amounts));
+    result.replaceChildren(strong, ...withMarks(t(`common.bar.spend.${cause}`, amounts)));
   }
   return new Set([money(real), money(without)]);
 }
@@ -476,7 +490,7 @@ const unknownPrice = (c) =>
   t("main.consumption.not_counted_sentence", { calls: t("common.count.call", { count: c.unknown_price_calls }) });
 
 // U5: the session's cost, electricity, carbon and water, cloud and local side by side, then what
-// each « * » means, the button's too. « Installer » below is a separate block, redrawn only when
+// each sign means, the button's too. « Installer » below is a separate block, redrawn only when
 // it changes.
 function renderFootprint(c) {
   const host = $("bar-spend-footprint");
@@ -486,16 +500,20 @@ function renderFootprint(c) {
   if (measures.length) {
     const columns = measures.map((m) => ({ label: t(`common.footprint.${m.hosting}`) }));
     const notes = [];
-    if (c.calls > 0 && c.unknown_price_calls > 0) notes.push(unknownPrice(c));
+    if (c.calls > 0 && c.unknown_price_calls > 0) notes.push([SIGN.price, unknownPrice(c)]);
     const network = measures.find((m) => m.hosting === "network");
     const dry = network?.water_measured > 0 ? network.calls - network.water_measured : 0;
+    let water = SIGN.unmeasured; // its own sign when it leaves out more calls than the energy
     if (dry > network?.unmeasured_calls) {
-      notes.push(t("common.bar.spend.water_left_out", { calls: t("common.count.call", { count: dry }) }));
+      water = SIGN.water;
+      notes.push([water, t("common.bar.spend.water_left_out", { calls: t("common.count.call", { count: dry }) })]);
     }
-    if (footprintTotal(c).mixed) notes.push(t("common.bar.spend.mixed_note"));
+    const total = footprintTotal(c);
+    if (total.mixed) notes.push([mixedSign(total), t("common.bar.spend.mixed_note")]);
+    const partialMark = { cost: SIGN.price, energy: SIGN.unmeasured, carbon: SIGN.unmeasured, water };
     host.replaceChildren(
-      footprintTable({ columns, rows: footprintRows(measures), partialMark: "*" }),
-      ...notes.map((text) => note(`* ${text}`)),
+      footprintTable({ columns, rows: footprintRows(measures), partialMark }),
+      ...notes.map(([sign, text]) => note(`${sign.trim()} ${text}`.trim())),
     );
   } else {
     host.replaceChildren();
@@ -510,7 +528,7 @@ function renderMissing() {
   if (!host) return;
   const missing = (consumption ? footprintColumns(consumption) : []).filter((m) => m.unmeasured_calls > 0);
   // The sign of the totals that leave these calls out; no total, no sign.
-  const mark = consumption && footprintTotal(consumption).measured > 0 ? "* " : "";
+  const mark = consumption && footprintTotal(consumption).measured > 0 ? `${SIGN.unmeasured} ` : "";
   const lacking = missing.some((m) => m.hosting === "local" && m.unmeasured_install === "greenops");
   const offer = lacking ? installOffer : null;
   const sig = JSON.stringify([missing, mark, offer, sessionState?.state, sessionState?.reason_text, sessionState?.download_target, installError]);
@@ -566,7 +584,7 @@ function savingsBar(label, text, share) {
   track.append(fill);
   const value = document.createElement("span");
   value.className = "bar-savings-value";
-  value.textContent = text;
+  value.replaceChildren(...withMarks(text));
   row.append(name, track, value);
   return row;
 }
@@ -625,14 +643,17 @@ function spendTable(label, columns, rows) {
 
 // One cache cell of a column: exact, partial (a mix of declared and undeclared calls, never a
 // sum shown as exact), « non déclaré » (never 0), or nothing counted.
-function cacheCell(cell, tokens) {
+function cacheCell(cell, tokens, partialSign) {
   const declared = cell?.declared ?? 0;
   const undeclared = cell?.undeclared ?? 0;
   if (declared === 0 && undeclared === 0) return null;
   if (declared === 0) return { text: t("common.bar.spend.cache.undeclared") };
   const count = numberFormat({}).format(tokens);
   if (undeclared === 0) return { text: t("common.bar.spend.cache.value_exact", { tokens: count }) };
-  return { text: t("common.bar.spend.cache.value_partial", { tokens: count, declared, total: declared + undeclared }) };
+  const { sign, said } = partialSign(declared, declared + undeclared);
+  const node = document.createElement("span");
+  node.append(t("common.bar.spend.cache.value_partial", { tokens: count }), ...markNodes(sign, ` (${said.replace(/\.$/, "")})`));
+  return { node };
 }
 
 // « Beaucoup d'écriture : le cache se perd »: the conversation's writes, the cache's priming
@@ -660,24 +681,35 @@ function renderCacheBilan(c, shown) {
     cells: columns.map(({ col }) => cellOf(col)),
   });
   const cellsOf = (col) => col.cache ?? {};
+  // One note, and one sign, per « how many calls of how many » met in the cells.
+  const partials = new Map();
+  const partialSign = (declared, total) => {
+    const key = `${declared}/${total}`;
+    if (!partials.has(key)) {
+      const said = t("common.bar.spend.cache.partial_note", { count: declared, total });
+      partials.set(key, { sign: CACHE_SIGNS[partials.size], said });
+    }
+    return partials.get(key);
+  };
+  const cache = (cell, tokens) => cacheCell(cell, tokens, partialSign);
   const oneHour = columns.some(({ col }) => cellsOf(col).write_1h?.declared > 0);
   const title = t("common.bar.spend.cache.title");
   const table = spendTable(title, columns, [
-    row("read", (col) => cacheCell(cellsOf(col).read, cellsOf(col).read?.tokens)),
+    row("read", (col) => cache(cellsOf(col).read, cellsOf(col).read?.tokens)),
     // The 5 min write is the write less its 1 h part (a provider without detail: all 5 min).
     row("write_5m", (col) => {
       const { write, write_1h: hour } = cellsOf(col);
-      return cacheCell(write, Math.max(0, (write?.tokens ?? 0) - (hour?.tokens ?? 0)));
+      return cache(write, Math.max(0, (write?.tokens ?? 0) - (hour?.tokens ?? 0)));
     }),
-    ...(oneHour ? [row("write_1h", (col) => cacheCell(cellsOf(col).write_1h, cellsOf(col).write_1h?.tokens))] : []),
+    ...(oneHour ? [row("write_1h", (col) => cache(cellsOf(col).write_1h, cellsOf(col).write_1h?.tokens))] : []),
     row("uncached", (col) => {
-      const cell = cacheCell(cellsOf(col).uncached, cellsOf(col).uncached?.tokens);
+      const cell = cache(cellsOf(col).uncached, cellsOf(col).uncached?.tokens);
       // A local call has no uncached part.
       return cell ?? (col.cache_calls > 0 ? { text: t("common.bar.spend.cache.not_applicable"), soft: true } : null);
     }),
     row("time_saved", timeCell),
   ]);
-  const notes = [];
+  const notes = [...partials.values()].map(({ sign, said }) => note(`${sign} ${said}`));
   if (writeSignal(c.conversation)) {
     const signal = note(t("common.bar.spend.cache.signal"), "bar-cache-signal");
     signal.setAttribute("role", "status");

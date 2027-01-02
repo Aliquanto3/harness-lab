@@ -503,6 +503,18 @@
   align-items: center;
 }
 
+/* V16: what a sign stands for, read and not seen (the bar's panel is on every page). */
+.bar-flyout .sr-only,
+#bar-spend-panel .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
 #bar-spend-partial {
   margin-inline-start: 0.3em;
 }

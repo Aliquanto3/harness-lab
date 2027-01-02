@@ -10779,8 +10779,8 @@ def s_mcp_protocole(r: Run) -> None:
     stateless = page.locator('#mcp-revision-switch [data-value="stateless"]')
     handshake = page.locator('#mcp-revision-switch [data-value="handshake"]')
     said = (
-        "Le protocole MCP a évolué en juillet 2026. Choisissez la version, puis connectez-vous "
-        "au glossaire ci-dessus : la différence se voit dans « Les échanges »."
+        "MCP a changé en juillet 2026 : choisissez la version, connectez le glossaire et comparez "
+        "« Les échanges ». data.gouv.fr, Microsoft Learn et GitHub restent en handshake."
     )
 
     def methods() -> list[str | None]:
@@ -13128,7 +13128,7 @@ def _narrow_language_bar(r: Run, lang: str) -> None:
 # cut of its total (never: the words of the bar give way first).
 _SPEND_LONGEST_JS = """(partial) => { const q = (i) => document.getElementById(i);
   q('bar-spend-amount').textContent = '≈ 0,0012 $';
-  q('bar-spend-carbon').textContent = '0,035–0,23 g CO₂e*';
+  q('bar-spend-carbon').textContent = '0,035–0,23 g CO₂e†';
   q('bar-spend-partial').textContent = partial; q('bar-spend-partial').hidden = false;
 }"""
 _SPEND_CUT_JS = """() => { const button = document.getElementById('bar-spend-toggle');
@@ -13233,7 +13233,7 @@ _BAR_WORDS_NEEDLESS_JS = """() => {
 _DRAW_OUT_JS = """() => { const e = document.getElementById('distribution-body');
   return e?.checkVisibility() ? e.scrollWidth - e.clientWidth : 0; }"""
 # U15: the longest usual total, with « 12 refus » on « Activité », written by the page's own code.
-_SPEND_WORST = ["≈ 0,0012 $", "0,035–0,23 g CO₂e*", 12]
+_SPEND_WORST = ["≈ 0,0012 $", "0,035–0,23 g CO₂e†", 12]
 _SPEND_TOTAL_JS = """async ([amount, carbon, refusals, partial]) => {
   const { writeLogCount } = await import('/static/bar.js');
   const q = (i) => document.getElementById(i);
@@ -29602,11 +29602,11 @@ def s_bar_footprint(r: Run) -> None:
         expect(toggle).to_be_visible(timeout=5000)
         total = _flat(page.locator(".bar-spend-total").inner_text())
         r.check(
-            total == "0,02 $ 0,13–0,28 g CO₂e* (partiel)"
+            total == "0,02 $ 0,13–0,28 g CO₂e† (partiel)"
             and (toggle.get_attribute("aria-label") or "").startswith(
                 "Dépense 0,02 $ · 0,13–0,28 g CO₂e (partiel) · cloud et local additionnés"
             )
-            and "* Ce total mêle deux périmètres" in (toggle.get_attribute("title") or ""),
+            and ". Ce total mêle deux périmètres" in (toggle.get_attribute("title") or ""),
             "U5 : le bouton donne le coût et le carbone de la séance, « (partiel) » compris",
             f"{total!r} · {toggle.get_attribute('aria-label')!r}",
         )
@@ -29617,8 +29617,8 @@ def s_bar_footprint(r: Run) -> None:
                 "head": ["Cloud", "Local"],
                 "duration": ["4,2 s", "9,3 s"],
                 "cost": ["0,02 $", "0 $ d'API"],
-                "energy": ["0,35–1,2 Wh", "0,6 Wh*"],
-                "carbon": ["0,1–0,25 g CO₂e", "0,025 g CO₂e*"],
+                "energy": ["0,35–1,2 Wh", "0,6 Wh† (partiel)"],
+                "carbon": ["0,1–0,25 g CO₂e", "0,025 g CO₂e† (partiel)"],
                 "water": ["1,4–5,1 mL", "non mesuré"],
             }
             and page.locator("#bar-spend-footprint tbody svg.ico").count() == 5,
@@ -29628,13 +29628,14 @@ def s_bar_footprint(r: Run) -> None:
         )
         said = _flat(page.locator("#bar-spend-panel").inner_text())
         r.check(
-            "* Le total affiché dans la barre additionne cloud et local, qui n'ont pas le même "
+            "§" not in said
+            and "Le total affiché dans la barre additionne cloud et local, qui n'ont pas le même "
             "périmètre."
             in said
-            and "* Local : 1 appel sans mesure, hors des totaux. Empreinte locale indisponible"
+            and "† Local : 1 appel sans mesure, hors des totaux. Empreinte locale indisponible"
             in said
             and "sans la fabrication des serveurs" not in said,
-            "U5 : le mélange et l'appel non mesuré sont dits sans déplier, chacun après « * »",
+            "U5 : le mélange et l'appel non mesuré sont dits sans déplier ; pas de « § » orphelin",
             said,
         )
         r.shot("u5-depense-tableau")
@@ -29708,8 +29709,8 @@ def s_bar_footprint(r: Run) -> None:
                                p.scrollWidth - p.clientWidth].map(Math.round); }"""
                 )
                 mark = _flat(page.locator(".bar-spend-total").inner_text())
-                if "g CO₂e*" not in mark:  # « (partiel) » may be gone, never its sign
-                    problems.append(f"{path} {width} × {height} : « * » absent ({mark})")
+                if "g CO₂e†" not in mark:  # « (partiel) » may be gone, never its sign
+                    problems.append(f"{path} {width} × {height} : « † » absent ({mark})")
                 if box[0] < 0 or box[1] > 0 or box[2] > 0 or box[3] > 1:
                     problems.append(f"{path} {width} × {height} : {box}")
                 if (path, width) == ("/llm", 390):
@@ -29723,8 +29724,8 @@ def s_bar_footprint(r: Run) -> None:
             "; ".join(problems),
         )
         for lang, wanted, local in (
-            ("en", "$0.02 0.13–0.28 g CO₂e* (partial)", "$0 of API"),
-            ("de", "0,02 $ 0,13–0,28 g CO₂e* (teilweise)", "0 $ API-Kosten"),
+            ("en", "$0.02 0.13–0.28 g CO₂e† (partial)", "$0 of API"),
+            ("de", "0,02 $ 0,13–0,28 g CO₂e† (teilweise)", "0 $ API-Kosten"),
         ):
             _switch_language(r, lang)
             total = _flat(page.locator(".bar-spend-total").inner_text())
@@ -30077,7 +30078,7 @@ def s_top_bar(r: Run) -> None:
                 partial = _ui_catalogue(lang)["common.bar.spend.partial"].strip()
                 r.check(
                     "≈" in spend
-                    and "CO₂e*" in spend
+                    and "CO₂e†" in spend
                     and (projection or partial in spend)
                     and log.endswith(count.replace("{count}", str(refusals))),
                     f"V4 : {lang}, {mode}, 1920 px : vrais montants et vrais refus dans la barre",
@@ -30444,7 +30445,7 @@ SPEND_STATES: dict[str, dict[str, Any]] = {
         "bars": ["0,0505 $", "0,02 $"],
         "savings": "60 % économisés, soit 0,0305 $ : 0,029 $ grâce au cache de prompt, 0,0015 $ "
         "grâce à la compression.",
-        "says": ["* Le total affiché dans la barre additionne cloud et local"],
+        "says": ["§ Le total affiché dans la barre additionne cloud et local"],
         "never": ["sans mesure"],
         "launch": {
             "read": "8\u202f000 tokens", "write_5m": "402 tokens", "write_1h": "100 tokens",
@@ -30462,14 +30463,14 @@ SPEND_STATES: dict[str, dict[str, Any]] = {
     },
     "prix inconnu, total partiel": {
         "spend": SPEND_CLOUD | {"unknown_price_calls": 1, "unpriced_calls": 1},
-        "bars": ["0,049 $*", "0,02 $*"],
-        "savings": "59 % économisés, soit 0,029 $*, grâce au cache de prompt.",
+        "bars": ["0,049 $* (partiel)", "0,02 $* (partiel)"],
+        "savings": "59 % économisés, soit 0,029 $* (partiel) , grâce au cache de prompt.",
         "says": [
             "* Non compté : 1 appel d'un modèle au prix inconnu, hors du total et du plafond de "
             "dépense."
         ],
         "never": [],
-        "cost": "0,02 $*",
+        "cost": "0,02 $* (partiel)",
     },
     "prix inconnu seul": {
         "spend": BAR_UNMEASURED | {
@@ -30497,8 +30498,8 @@ SPEND_STATES: dict[str, dict[str, Any]] = {
         "bars": ["0,049 $", "0,02 $"],
         "savings": "59 % économisés, soit 0,029 $, grâce au cache de prompt.",
         "says": [
-            "* Le total affiché dans la barre additionne cloud et local",
-            "* Local : 1 appel sans mesure, hors des totaux.",
+            "Le total affiché dans la barre additionne cloud et local",
+            "† Local : 1 appel sans mesure, hors des totaux.",
             "Installer (150 Mo)",
         ],
         "never": [],
@@ -30518,7 +30519,7 @@ _SPEND_LOOK_JS = """(id) => {
   while (walk.nextNode()) {
     const text = walk.currentNode.textContent.trim();
     const node = walk.currentNode.parentElement;
-    if (!text || !node.checkVisibility()) continue;
+    if (!text || !node.checkVisibility() || node.closest('.sr-only')) continue;
     const style = getComputedStyle(node);
     const title = !!node.closest('h2, h3');
     const bold = title || !!node.closest('thead th, #bar-spend-summary strong');
@@ -30550,7 +30551,7 @@ _SPEND_LOOK_JS = """(id) => {
 SPEND_FACES: dict[str, tuple[str, str]] = {
     "local seul": ("0 $ 0,025 g CO₂e", "12,3 s de calcul évitées"),
     "cloud seul avec cache": ("0,02 $ 0,1–0,25 g CO₂e", "économisé 0,029 $"),
-    "cloud et local": ("0,02 $ 0,13–0,28 g CO₂e*", "économisé 0,0305 $"),
+    "cloud et local": ("0,02 $ 0,13–0,28 g CO₂e§", "économisé 0,0305 $"),
     "surcoût du cache": ("0,02 $ 0,1–0,25 g CO₂e", "surcoût du cache 0,003 $"),
     "prix inconnu, total partiel": (
         "0,02 $* 0,1–0,25 g CO₂e",
@@ -30561,7 +30562,7 @@ SPEND_FACES: dict[str, tuple[str, str]] = {
         "non compté (2 appels, prix inconnu)",
     ),
     "offre gratuite": ("0 $ 0,1–0,25 g CO₂e", "Offre gratuite"),
-    "total partiel, Installer": ("0,02 $ 0,13–0,28 g CO₂e* (partiel)", "économisé 0,029 $"),
+    "total partiel, Installer": ("0,02 $ 0,13–0,28 g CO₂e† (partiel)", "économisé 0,029 $"),
 }
 
 
@@ -30611,7 +30612,8 @@ def s_spend_bilan(r: Run) -> None:
         for what, state in SPEND_STATES.items():
             opened(state["spend"])
             said = text("#bar-spend-panel")
-            bars = page.locator("#bar-savings-bars .bar-savings-value").all_inner_texts()
+            values = page.locator("#bar-savings-bars .bar-savings-value").all_inner_texts()
+            bars = [_flat(value) for value in values]
             problems = [f"« {w} » absent" for w in state["says"] if w not in said]
             problems += [f"« {w} » présent" for w in state["never"] if w in said]
             face = text("#bar-spend-toggle .bar-spend-total")
@@ -30654,6 +30656,58 @@ def s_spend_bilan(r: Run) -> None:
                 page.locator("#bar-spend-money > summary").click()
             page.locator("#bar-spend-method > summary").click()
             r.check(not problems, f"V3, bilan, {what} : résultats et méthode", " · ".join(problems))
+
+        # V16: an unknown price, calls with no measure and cells partial for two different counts.
+        def partial(tokens: int, declared: int) -> dict[str, int]:
+            return {"tokens": tokens, "declared": declared, "undeclared": 3 - declared}
+
+        cells = {
+            "read": partial(526, 2), "write": partial(484, 2), "write_1h": partial(0, 1),
+            "uncached": partial(2, 2),
+        }  # fmt: skip
+        opened(SPEND_CLOUD | {
+            "footprint": BAR_MIXED_FOOTPRINT["footprint"], "unknown_price_calls": 1,
+            "unpriced_calls": 1, "cache": cells,
+            "conversation": SPEND_CLOUD["conversation"] | {"cache": cells},
+        })  # fmt: skip
+        found = page.evaluate(
+            """() => { const panel = document.getElementById('bar-spend-panel');
+              const seen = (n) => [...n.childNodes].filter(c => !c.classList?.contains('sr-only'))
+                .map(c => c.textContent).join('').trim();
+              return {
+                cells: [...panel.querySelectorAll('#bar-cache-bilan tbody tr')].map(tr =>
+                  [tr.dataset.kind, ...[...tr.querySelectorAll('td')].map(td =>
+                    seen(td.firstElementChild ?? td))]),
+                heard: [...panel.querySelectorAll('#bar-cache-bilan td .sr-only')]
+                  .map(n => n.textContent),
+                notes: [...panel.querySelectorAll('#bar-cache-bilan p')].map(p => p.textContent),
+                signs: [...panel.querySelectorAll(
+                  '#bar-spend-footprint > p, #bar-spend-missing > p')]
+                  .map(p => p.textContent[0]).filter(c => '*†‡§'.includes(c)),
+                hidden: [...panel.querySelectorAll('.partial-mark')].every(m =>
+                  m.getAttribute('aria-hidden') === 'true'
+                  && m.nextElementSibling.classList.contains('sr-only')
+                  && m.nextElementSibling.getBoundingClientRect().width <= 1),
+              }; }"""
+        )
+        two, one = "Partiel : 2 appels sur 3", "Partiel : 1 appel sur 3"
+        r.check(
+            found["cells"]
+            == [
+                ["read", "≥ 526 tokens¹", "≥ 526 tokens¹"],
+                ["write_5m", "≥ 484 tokens¹", "≥ 484 tokens¹"],
+                ["write_1h", "≥ 0 tokens²", "≥ 0 tokens²"],
+                ["uncached", "≥ 2 tokens¹", "≥ 2 tokens¹"],
+            ]
+            and found["notes"][:2] == [f"¹ {two}.", f"² {one}."]
+            and found["heard"] == [f" ({two})"] * 4 + [f" ({one})"] * 2 + [f" ({two})"] * 2
+            and found["hidden"]
+            and found["signs"] == ["*", "†"],
+            "V16 : chaque compte partiel écrit une fois sous le tableau, les cellules portent son "
+            "signe (entendu « Partiel : … »), les notes ont chacune le leur",
+            str(found),
+        )
+        r.shot("v16-bilan-partiel")
         # The order of the mock-up, read from the screen.
         opened(SPEND_STATES["cloud et local"]["spend"] | {
             "footprint": BAR_MIXED_FOOTPRINT["footprint"]})  # fmt: skip
@@ -34496,6 +34550,17 @@ def s_evaluation_reponses(r: Run) -> None:
             "la case défile au clavier jusqu'à la fin du texte",
         )
         texts.first.evaluate("e => { e.scrollTop = 0; }")
+        more = texts.first.evaluate(
+            "e => { const s = getComputedStyle(e);"
+            " return [s.scrollbarColor, s.backgroundAttachment]; }"
+        )
+        r.check(
+            more[0] != "auto" and more[1].startswith("local, scroll"),
+            # Headless hides the scrollbars: its colour and the shade are what the page asks for.
+            "V16 : un texte coupé montre qu'il a une suite : barre de défilement colorée et ombre "
+            "sur le bord",
+            str(more),
+        )
         columns.first.scroll_into_view_if_needed()
         r.shot("evaluation-reponses")
         # 2. Formatted or exact, the choice kept from one case to another.
@@ -35807,6 +35872,152 @@ def _guide_target(page: Page) -> list[str]:
     )
 
 
+# V16: what the frame of the element the tour points at covers, or loses to a box that clips
+# it: every text, picture or bordered box drawn outside that element (and its own texts, when the
+# frame is drawn inside it) against the ring's band, as the page draws it.
+_V16_FRAME_JS = """() => [...document.querySelectorAll('.guide-target')].flatMap((node) => {
+  node.classList.remove('guide-glow');
+  const style = getComputedStyle(node);
+  const px = (v) => parseFloat(v) || 0;
+  const [width, offset] = [px(style.outlineWidth), px(style.outlineOffset)];
+  const spread = style.boxShadow === 'none' || style.boxShadow.includes('inset') ? 0 : 2;
+  const out = Math.max(offset + width, spread);
+  const at = node.getBoundingClientRect();
+  const grow = (r, by) =>
+    ({ left: r.left - by, top: r.top - by, right: r.right + by, bottom: r.bottom + by });
+  const cross = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5
+    && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+  // What of a box is on screen, once every scrolling box above it has cut it.
+  const seen = (box, from) => {
+    let cut = { left: box.left, top: box.top, right: box.right, bottom: box.bottom };
+    for (let up = from; up && up !== document.body; up = up.parentElement) {
+      const s = getComputedStyle(up);
+      const r = up.getBoundingClientRect();
+      if (s.overflowX !== 'visible')
+        [cut.left, cut.right] = [Math.max(cut.left, r.left), Math.min(cut.right, r.right)];
+      if (s.overflowY !== 'visible')
+        [cut.top, cut.bottom] = [Math.max(cut.top, r.top), Math.min(cut.bottom, r.bottom)];
+    }
+    return cut.right - cut.left > 1 && cut.bottom - cut.top > 1 ? cut : null;
+  };
+  const name = node.id || [node.tagName.toLowerCase(), ...node.classList].join('.');
+  const faults = [];
+  const whole = seen(at, node.parentElement);
+  if (!whole || whole.right - whole.left < at.width - 1
+      || whole.bottom - whole.top < at.height - 1) return [];
+  const ring = grow(at, out);
+  const drawn = seen(ring, node.parentElement);
+  const lost = Math.max(drawn.left - ring.left, drawn.top - ring.top,
+    ring.right - drawn.right, ring.bottom - drawn.bottom);
+  if (out > 0 && lost > 0.5) faults.push(`${name}: frame clipped by ${Math.round(lost)} px`);
+  const boxes = [];
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let text; (text = walker.nextNode()); ) {
+    const holder = text.parentElement;
+    if (!text.textContent.trim() || holder.closest('option, script, style, .sr-only')) continue;
+    if (!holder.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    const what = text.textContent.trim().slice(0, 30);
+    for (const r of range.getClientRects()) boxes.push({ r, holder, what, text: true });
+  }
+  for (const other of document.querySelectorAll('body *')) {
+    const s = getComputedStyle(other);
+    const framed = parseFloat(s.borderTopWidth) > 0 && parseFloat(s.borderLeftWidth) > 0
+      && !s.borderTopColor.endsWith(', 0)');
+    if (!(framed || other.matches('svg, img'))) continue;
+    if (!other.checkVisibility({ visibilityProperty: true })) continue;
+    const what = other.getAttribute('class') || other.tagName;
+    boxes.push({ r: other.getBoundingClientRect(), holder: other, what });
+  }
+  for (const { r, holder, what, text } of boxes) {
+    const shown = seen(r, text ? holder : holder.parentElement); // a text cut by its own box too
+    if (!shown || holder.contains(node) && holder !== node) continue;
+    // On screen there: not under a panel or a menu.
+    const middle = [(shown.left + shown.right) / 2, (shown.top + shown.bottom) / 2];
+    const top = document.elementFromPoint(...middle);
+    if (!top || !(holder.contains(top) || top.contains(holder))) continue;
+    if (node === holder || node.contains(holder)) {
+      // Inside: its own texts stay within the frame's inner edge; a text's box is its font's
+      // content area, with 2 px above and below the letters (1 px beside them).
+      const deep = Math.max(0, -offset);
+      const [side, cap] = [Math.max(0, deep - 1), Math.max(0, deep - 2)];
+      // Half a pixel of rounding.
+      const inner = { left: at.left + side - 0.5, right: at.right - side + 0.5,
+        top: at.top + cap - 0.5, bottom: at.bottom - cap + 0.5 };
+      const s = getComputedStyle(holder);
+      const edge = (side) => s.textOverflow === 'ellipsis'
+        ? px(s[`padding${side}`]) + px(s[`border${side}Width`]) : -Infinity;
+      const [from, to] = [at.left + edge('Left'), at.right - edge('Right')];
+      const [left, right] = holder === node && s.textOverflow === 'ellipsis'
+        ? [Math.max(r.left, from), Math.min(r.right, to)] : [r.left, r.right];
+      if (text && offset < 0 && (left < inner.left || right > inner.right
+          || r.top < inner.top || r.bottom > inner.bottom))
+      {
+        const room = [left - inner.left, r.top - inner.top,
+          inner.right - right, inner.bottom - r.bottom];
+        faults.push(`${name}: frame over its own « ${what} » (${room.map(Math.round)})`);
+      }
+    // A frame drawn inside counts too: its box may be spread by its own margin. A text's box has
+    // 2 px above and below its letters.
+    } else if (cross(
+      text ? { ...shown, top: shown.top + 2, bottom: shown.bottom - 2 } : shown, ring)) {
+      faults.push(`${name}: frame over « ${what} »`);
+    }
+  }
+  return [...new Set(faults)];
+})"""
+
+
+def _frame_faults(page: Page) -> list[str]:
+    """V16: what the tour's frame covers or loses, `[]` when nothing."""
+    return page.evaluate(_V16_FRAME_JS)
+
+
+# V16: the elements that move, by more than 0.3 px, when a brick's name or a title gets its frame.
+_V16_MOVED_JS = """() => [...document.querySelectorAll('.brick-name, h2.pane-title')]
+  .filter((n) => n.checkVisibility() && !n.classList.contains('guide-target')).flatMap((n) => {
+    const others = [...document.querySelectorAll('.pane *')].filter((o) => o !== n);
+    const boxes = () => others.map((o) => { const b = o.getBoundingClientRect();
+      return [b.left, b.top, b.width, b.height]; });
+    const before = boxes();
+    n.classList.add('guide-target');
+    const after = boxes();
+    n.classList.remove('guide-target');
+    const moved = before.filter((b, i) => b.some((v, k) => Math.abs(v - after[i][k]) > 0.3));
+    return moved.length ? [`${n.id || n.textContent}: ${moved.length}`] : [];
+  })"""
+
+
+def _frame_on_short_screens(r: Run) -> None:
+    """V16: 1280 x 720, normal and projected: the frame covers nothing, around a switch, a prompt
+    or (the prompts hidden by a reason) the counter; a name or a title framed moves nothing."""
+    page = r.page
+    page.set_viewport_size({"width": 1280, "height": 720})
+    for projection in (False, True):
+        if projection:
+            _toggle_projection(page, stage=True)
+        bad = []
+        for scenario in ("rag", "rag_agentic", "global_memory"):
+            r.launch("bare_llm")
+            r.launch(scenario)
+            r.wait_idle()
+            page.wait_for_timeout(400)
+            line = _v7_line(r)
+            if (found := _frame_faults(page)) or line["target"] != 1 or line["chat"] < 138:
+                bad.append(f"{scenario} : {found} {line}")
+        bad += page.evaluate(_V16_MOVED_JS)
+        r.check(
+            not bad,
+            f"V16 : 1280 × 720{', projection' if projection else ''} : le cadre ne recouvre rien, "
+            "n'est pas rogné et ne déplace rien ; 138 px de conversation",
+            "; ".join(bad),
+        )
+        if projection:
+            _toggle_projection(page)
+    page.set_viewport_size({"width": 1600, "height": 900})
+
+
 def _guide_frame(page: Page) -> dict:
     """V9: how far the answer's dashed frame goes past the conversation, which cuts it, and
     where the messages sit against its two edges."""
@@ -35991,6 +36202,29 @@ def s_parcours_guide(r: Run) -> None:
         and len(_guide_target(page)) == 1,
         "étape 1 : la puce du prompt est désignée (aria-current=step), elle seule",
         str(_guide_target(page)),
+    )
+    dot = count.evaluate("n => getComputedStyle(n, '::after').content")
+    r.check(dot == '"\u00a0·"', "V16 : une espace avant le point médian du compteur", repr(dot))
+    # V16: a prompt over several lines keeps a margin inside its bubble (a screen of 1000 px).
+    chip.evaluate("n => { n.dataset.was = n.textContent; n.textContent = 'mot '.repeat(60); }")
+    inside = chip.evaluate(
+        """n => { const range = document.createRange(); range.selectNodeContents(n);
+          const [box, lines] = [n.getBoundingClientRect(), [...range.getClientRects()]];
+          const round = (v) => Math.round(v);
+          return { lines: lines.length, top: round(lines[0].top - box.top),
+            bottom: round(box.bottom - lines.at(-1).bottom),
+            left: round(Math.min(...lines.map((l) => l.left)) - box.left),
+            right: round(box.right - Math.max(...lines.map((l) => l.right))),
+            radius: parseFloat(getComputedStyle(n).borderTopLeftRadius) }; }"""
+    )
+    chip.evaluate("n => { n.textContent = n.dataset.was; }")
+    r.check(
+        inside["lines"] >= 2
+        and min(inside["top"], inside["bottom"]) >= 6
+        and min(inside["left"], inside["right"]) >= 10
+        and inside["radius"] <= 24,
+        "V16 : un prompt sur plusieurs lignes garde une marge dans sa bulle",
+        str(inside),
     )
     r.shot("h1-parcours-etape-1")
     seq = r.ev.mark()
@@ -36896,21 +37130,32 @@ def _v7_walk(r: Run, scenario: str, roles: list[str], where: str = "") -> list[d
     page = r.page
     texts = _scenarios_yaml()["scenarios"][scenario]["do_steps_text"]
     page.wait_for_function(
-        "(first) => document.getElementById('guide-step').innerText.trim() === first",
-        arg=texts[0],
+        "(first) => first === null"
+        " ? !document.getElementById('guide-why').hidden"
+        " : document.getElementById('guide-step').innerText.trim() === first",
+        arg=None if roles[0] == "skip" else texts[0],
         timeout=45000,
     )
     r.wait_idle()
     time.sleep(0.3)
     lines = []
     for index, role in enumerate(roles):
+        if role is None:  # V16: the step ticked of itself
+            continue
         line = _v7_line(r)
         page.locator("#guide-do").scroll_into_view_if_needed()
         hit = page.evaluate(_V1_HIT_JS)
         lines.append(line)
+        faults = _frame_faults(page)
         r.check(
-            line["step"] == texts[index]
-            and line["role"] == role
+            not faults,
+            f"{where}{scenario}, étape {index + 1} : le cadre du guidage ne recouvre aucun texte "
+            "et n'est pas rogné",
+            "; ".join(faults[:6]),
+        )
+        r.check(
+            line["step"] == ("" if role == "skip" else texts[index])
+            and line["role"] == ("do" if role == "refused" else role)
             and hit
             and line["target"] == 1
             and line["chat"] >= 138,
@@ -36920,6 +37165,15 @@ def _v7_walk(r: Run, scenario: str, roles: list[str], where: str = "") -> list[d
         )
         if role == "next":  # the last step, only read: its button launches what follows
             return lines
+        if role == "refused":  # V16: the last step refused on the click: the way on is offered
+            page.click("#guide-do")
+            expect(page.locator("#guide-do.is-next")).to_be_visible(timeout=10000)
+            r.check(
+                _v7_line(r)["why"] == "Il faut au moins deux tours pour comparer.",
+                f"{where}{scenario}, étape {index + 1} : la raison du refus, et la suite offerte",
+                str(_v7_line(r)),
+            )
+            return [*lines, _v7_line(r)]
         _guide_click(r)
         if page.locator("#detail-drawer").is_visible():
             page.keyboard.press("Escape")  # the card read, the learner closes it
@@ -37034,23 +37288,29 @@ def s_parcours_rag_mcp(r: Run) -> None:
     page = r.page
     _v7_start(r)
     rag = r.bricks()["rag"]
-    again = "do" if rag["available"] else "skip"
+    ready = rag["available"]
+    again = "do" if ready else "skip"
     lines = _v7_chain(
         r,
         [
-            ("rag", ["do", "do", again, "do", "do"]),
-            ("rag_agentic", ["do"] * 6),
+            # Without the index, « Éteignez » is passed: the brick still wanted, « Rallumez » is
+            # ticked of itself (`None`: never shown).
+            ("rag", [again, "do", "do" if ready else None, "do", "do"]),
+            # Without the index, no first turn of RAG: nothing to compare at the last step.
+            ("rag_agentic", [again, "do", "do", "do", "do", "do" if ready else "refused"]),
             *_V7_MCP,
         ],
     )
-    third = lines["rag"][2]
-    wanted = "Faire cette étape" if rag["available"] else "Passer cette étape"
+    first = lines["rag"][0]
+    wanted = "Faire cette étape" if ready else "Passer cette étape"
     r.check(
-        third["name"] == wanted
-        and third["why"] == ("" if rag["available"] else rag["reason_text"]),
-        f"RAG {'prêt' if rag['available'] else 'à installer'} : « {wanted} », la raison de la "
-        "carte dans la ligne",
-        str(third),
+        (first["name"], first["step"], first["why"]) == (wanted, "Éteignez la brique RAG.", "")
+        if ready
+        else (first["name"], first["step"], first["why"]) == (wanted, "", rag["reason_text"])
+        and "sur la carte RAG" in first["why"],
+        f"RAG {'prêt' if ready else 'à installer'} : « {wanted} », une seule consigne (sans index, "
+        "la raison de la carte et le chemin pour la lever)",
+        str(first),
     )
     down = lines["mcp_lazy"][2]
     node = next(n for n in r.state()["architecture_changed"]["nodes"] if n["id"] == "mcp.datagouv")
@@ -37074,10 +37334,14 @@ def s_parcours_rag_mcp(r: Run) -> None:
         str(_v7_line(r)),
     )
 
+    _frame_on_short_screens(r)
+
     # Another scenario launched while the session's answer to a step is on its way.
     r.launch("rag")
     held: list[tuple[Any, Any]] = []
-    page.route("**/api/intentions/brick", lambda route: held.append((route, route.fetch())))
+    # Without the index the first step is passed (`guide_mark`): no brick to switch off.
+    sent = "brick" if r.bricks()["rag"]["available"] else "guide_mark"
+    page.route(f"**/api/intentions/{sent}", lambda route: held.append((route, route.fetch())))
     page.click("#guide-do")
     r.poll(lambda: bool(held), 10)
     page.select_option("#scenario-picker", "bare_llm")
@@ -37256,8 +37520,11 @@ def s_parcours_etroit(r: Run) -> None:
     and in projection: every step's button under the mouse, 138 px of conversation."""
     page = r.page
     _v7_start(r)
-    rag = ("rag", ["do", "do", "do" if r.bricks()["rag"]["available"] else "skip", "do", "do"])
-    tours = [*_V7_TOOLS, rag, ("rag_agentic", ["do"] * 6), *_V7_MCP]
+    ready = r.bricks()["rag"]["available"]
+    again = "do" if ready else "skip"  # V16: as in `parcours_rag_mcp`
+    rag = ("rag", [again, "do", "do" if ready else None, "do", "do"])
+    agentic = ("rag_agentic", [again, *["do"] * 4, "do" if ready else "refused"])
+    tours = [*_V7_TOOLS, rag, agentic, *_V7_MCP]
     page.set_viewport_size({"width": 390, "height": 844})
     page.locator('.pane[data-pane="human"] [data-action="focus"]').click()
     _v7_chain(r, tours, "390 px, ")
@@ -37284,6 +37551,11 @@ _V8_TOURS = [
     ("compression", ["do"] * 6),
     ("compaction", ["do", "do", "do", None, "next"]),
 ]
+
+
+# V16: without its extra, « Éteignez » is passed; the brick still wanted, « Rallumez » is ticked of
+# itself (`gone`: never shown).
+_V8_NO_COMPRESSION = ["skip", "do", "gone", "do", "do", "do"]
 
 
 def _v8_state(r: Run) -> str:
@@ -37368,6 +37640,8 @@ def _v8_walk(
     )
     lines = []
     for index, role in enumerate(roles):
+        if role == "gone":
+            continue
         page.wait_for_function(at, arg=counts[index], timeout=45000)
         if role is None:  # the card is there once the turn waits
             page.wait_for_function(
@@ -37381,11 +37655,12 @@ def _v8_walk(
             page.locator("#guide-do").scroll_into_view_if_needed()
         hit = role is None or page.evaluate(_V1_HIT_JS)
         shown = page.evaluate(_V8_SEEN_JS)
+        unavailable = role == "skip" and scenario != "lethal_trio"  # the trio's is a choice
         lines.append(line)
         r.check(
-            line["step"] == texts[index]
-            and line["role"] == ("do" if role == "refused" else role)
-            and (role != "refused" or line["why"])
+            # V16: a brick missing: the reason alone, in the sentence's place.
+            (not line["step"] and line["why"] if unavailable else line["step"] == texts[index])
+            and line["role"] == role
             and hit
             and line["target"] == 1
             # Elsewhere a list may be scrolled; at 390 px only a card taller than the chat.
@@ -37405,17 +37680,6 @@ def _v8_walk(
         elif scenario == "lethal_trio" and role == "skip":
             _v8_cut(r, where)
         else:
-            page.click("#guide-do")
-        if role == "refused":  # the line says why, the step can be passed
-            r.poll(lambda: _v7_line(r)["role"] == "skip", 15)
-            line = _v7_line(r)
-            r.check(
-                line["role"] == "skip" and bool(line["why"]) and line["chat"] >= 138,
-                f"{where}{scenario}, étape {index + 1} : refusée, la raison et « Passer cette "
-                "étape » sont sur la ligne",
-                str(line),
-            )
-            page.locator("#guide-do").scroll_into_view_if_needed()
             page.click("#guide-do")
         page.wait_for_function(left, arg=counts[index], timeout=45000)
         r.poll(lambda: _v8_state(r) in ("idle", "awaiting_human"), 45)
@@ -37483,11 +37747,11 @@ def _v8_chain(
 
 
 def _v8_guardrails(r: Run) -> list[str | None]:
-    """Without the `guardrails` extra, the four guardrail steps are passed, the reason written:
-    the setting at once, the example once its click is refused."""
+    """Without the `guardrails` extra, the four guardrail steps are passed at once, the
+    reason alone on the line (V16)."""
     if r.bricks()["guardrails"]["available"]:
         return ["do"] * 5
-    return ["skip", "refused", "skip", "refused", "do"]
+    return ["skip"] * 4 + ["do"]
 
 
 def s_parcours_securite(r: Run) -> None:
@@ -37640,7 +37904,7 @@ def s_parcours_contexte(r: Run) -> None:
     compression = r.bricks()["compression"]["available"]
     tours = [(a, b) for a, b in _V8_TOURS[6:]]
     if not compression:
-        tours[1] = ("compression", ["do", "do", "skip", "do", "do", "do"])
+        tours[1] = ("compression", _V8_NO_COMPRESSION)
 
     def seen(scenario: str) -> None:
         r.shot(f"v8-{scenario.replace('_', '-')}")
@@ -37714,7 +37978,7 @@ def s_parcours_etroit_58(r: Run) -> None:
     if not r.bricks()["guardrails"]["available"]:
         tours[4] = ("guardrails_on", _v8_guardrails(r))
     if not r.bricks()["compression"]["available"]:
-        tours[7] = ("compression", ["do", "do", "skip", "do", "do", "do"])
+        tours[7] = ("compression", _V8_NO_COMPRESSION)
     choices = {"injection_doc": "refuse", "compaction": "compaction"}
     page.set_viewport_size({"width": 390, "height": 844})
     page.locator('.pane[data-pane="human"] [data-action="focus"]').click()
@@ -37738,7 +38002,7 @@ def s_parcours_langues_58(r: Run) -> None:
     if not r.bricks()["guardrails"]["available"]:
         tours[4] = ("guardrails_on", _v8_guardrails(r))
     if not r.bricks()["compression"]["available"]:
-        tours[7] = ("compression", ["do", "do", "skip", "do", "do", "do"])
+        tours[7] = ("compression", _V8_NO_COMPRESSION)
     choices = {"injection_doc": "refuse", "compaction": "compaction"}
     try:
         for lang in ("en", "de"):
@@ -42924,7 +43188,10 @@ def _v9_walk(r: Run, scenario: str, language: str, where: str) -> list[str]:
     page = r.page
     texts = _v9_texts(language, scenario)
     page.wait_for_function(
-        "(first) => document.getElementById('guide-step').innerText.trim() === first",
+        "(first) => document.getElementById('guide-step').innerText.trim() === first"
+        # V16: the brick the first step needs is missing: its reason alone.
+        " || (document.getElementById('guide-do').classList.contains('is-skip')"
+        " && !document.getElementById('guide-why').hidden)",
         arg=texts[0],
         timeout=45000,
     )
@@ -43027,6 +43294,13 @@ def s_parcours_v9(r: Run) -> None:
     )
     r.shot("v9-cache-claude")
     found = _v9_chain(r)
+    # V16: the reranker missing, its line of Orchestration never comes: passed, never tried first.
+    if not r.bricks()["rag"]["available"] or not r.bricks()["rag"]["rerank"]["available"]:
+        r.check(
+            found["rag_rerank"][1] == "skip",
+            "RAG avec reranking, modèle absent : « Passer cette étape » d'emblée à l'étape 2",
+            str(found["rag_rerank"]),
+        )
     # In French the fake model calls the tools it is asked for. What it cannot do here: a file
     # that does not exist, the public servers out of reach, a served model whose cache cannot be
     # emptied, no reranking model: each is said, then passed or replayed, never a dead end.
