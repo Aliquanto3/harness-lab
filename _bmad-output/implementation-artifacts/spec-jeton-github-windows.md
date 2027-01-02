@@ -52,3 +52,12 @@ CI verte sur `ecb77e4f` ; celle de `3e0aefd4` en file, `520350ad` (fusion de mai
 - K10 : `local_state()` suit la mémoire, puis le témoin ; aucun défaut. Test ajouté : déconnexion fichier tenu, puis redémarrage.
 - Verrous : ordre `_write_lock` puis `_lock` respecté, aucune attente sous `_lock`, routes en `def`, renouvellement par `to_thread`. Aucun défaut. Complexité : 0 constat.
 - Pre-existing, low, revue : le code de connexion (`#mcp-github-code`) reste affiché une fois connecté, `.mcp-code-box` l'emporte sur `hidden`. Non corrigé.
+
+### Passe 3 (2027-01-02, SHA revu c61d735c, CI en file)
+
+Le prompt et les consignes du run demandent de ne pas attendre la CI. Delta relu : `520350ad..c61d735c`. 70 états du disque joués sous Windows (jeton ancien, nouveau, absent, tronqué ; témoin absent, vide, daté, tenu ; `.tmp` ; jeton tenu), chacun suivi d'un second démarrage.
+
+- Important, medium, revue : témoin tenu au démarrage, lu comme un témoin vide : un jeton bien enregistré (arrêt juste après l'enregistrement, ou témoin resté) était effacé. Corrigé : témoin illisible = jeton ni repris ni effacé, dit à l'écran (`token_file`, `token_resumes`), le démarrage suivant tranche. Après une déconnexion, un témoin illisible ne fait plus promettre que le jeton ne sera pas repris. Test dans les deux sens.
+- Dates : seule l'égalité compte, donc un recul d'horloge est sans effet ; JSON et `repr` rendent le même flottant ; l'intervalle d'interrogation de GitHub écarte deux jetons de même date. Aucun défaut.
+- Jeton d'une version antérieure, sans témoin : repris. `unsaved` s'efface après une écriture réussie, une déconnexion ou une expiration. Connexion simulée : seulement dans `tools/e2e/`, hors du paquet. Aucun défaut. Complexité : 0 constat.
+- Nit, low, revue : forme plus simple possible, non réécrite. Le témoin nommerait le jeton retiré, et non le nouveau : rien à écrire avant un enregistrement, et un témoin resté ne condamnerait jamais le nouveau jeton. Reste à traiter : le jeton retiré sans avoir pu être lu (date inconnue).

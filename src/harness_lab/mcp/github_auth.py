@@ -97,13 +97,20 @@ def _name(token: GithubToken) -> str:
     return repr(token.obtained_at)
 
 
-def _named(marker: Path, delays: tuple[float, ...] = ()) -> str | None:
-    """The token the marker names, "" for none (or an unreadable marker); `None`: no marker."""
+_UNREADABLE = "unreadable"  # the marker is held: it may name the token, or none
+
+
+def _named(marker: Path) -> str | None:
+    """The token the marker names, "" for none, `_UNREADABLE`; `None`: no marker."""
     try:
-        return config._retry_locked(lambda: marker.read_text(encoding="utf-8"), delays)
+        return config._retry_locked(
+            lambda: marker.read_text(encoding="utf-8"), config._READ_RETRY_DELAYS
+        )
     except FileNotFoundError:
         return None
-    except (OSError, ValueError):
+    except OSError:
+        return _UNREADABLE
+    except ValueError:
         return ""
 
 
@@ -172,7 +179,7 @@ def _save(path: Path, token: GithubToken | None) -> tuple[Path | None, bool]:
         # one) or was removed: it must not come back at the next launch.
         return _remove(path, ()), False
     _unmark(marker)
-    saved = _named(marker, config._READ_RETRY_DELAYS) in (None, _name(token))
+    saved = _named(marker) in (None, _name(token))
     return _erase_all(_temporaries(path), ()), saved
 
 
@@ -217,8 +224,13 @@ class GithubAuth:
         self._left: Path | None
         self._unsaved = False  # the token in memory could not be written
         marker, token = _marker(self._path), _load(self._path)
-        named = _named(marker, config._READ_RETRY_DELAYS)
-        if named is None or (named and (token is None or named == _name(token))):
+        named = _named(marker)
+        if named == _UNREADABLE and token is not None:
+            # Removed by the learner, or just saved: neither used nor erased, and said. The next
+            # launch will tell.
+            self._left = self._path
+            _erase_all(_temporaries(self._path), config._READ_RETRY_DELAYS)
+        elif named is None or (named and (token is None or named == _name(token))):
             self._token = token
             if token is not None:  # else the file is held: the next launch will tell
                 _unmark(marker)
@@ -441,6 +453,6 @@ class GithubAuth:
             state = {"status": "expired" if expired else "disconnected"}
         if left is not None:
             state["token_file"] = config.shown_path(left)
-            if left == self._path and _named(_marker(left)) != "":  # the marker refused too
+            if left == self._path and _named(_marker(left)) != "":  # no marker, or not sure
                 state["token_resumes"] = True
         return state

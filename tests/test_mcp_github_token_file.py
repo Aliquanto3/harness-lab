@@ -103,6 +103,11 @@ def hold(monkeypatch):
 
     if sys.platform != "win32":
         unlink, write_bytes, replace = Path.unlink, Path.write_bytes, os.replace
+        read_text = Path.read_text
+
+        def _read_text(self, *args, **kwargs):
+            refuse(self, shared_too=False)
+            return read_text(self, *args, **kwargs)
 
         def _unlink(self, missing_ok=False):
             refuse(self)
@@ -118,6 +123,7 @@ def hold(monkeypatch):
 
         monkeypatch.setattr(Path, "unlink", _unlink)
         monkeypatch.setattr(Path, "write_bytes", _write_bytes)
+        monkeypatch.setattr(Path, "read_text", _read_text)
         monkeypatch.setattr(os, "replace", _replace)
     yield start
     for handle in held:
@@ -354,6 +360,30 @@ def test_a_held_marker_does_not_condemn_the_new_connection(tmp_path, hold, monke
     handle.close()
     assert auth(tmp_path).access_token() == "gho_token"
     assert not marker.exists() and path.exists()
+
+
+@pytest.mark.parametrize("removed", [False, True])
+def test_a_marker_unreadable_at_launch_neither_erases_nor_uses_the_token(tmp_path, hold, removed):
+    """The marker may name this token (HarnessLab stopped right after saving it) or none (the
+    learner disconnected): held by an antivirus, it does not say which."""
+    path = tmp_path / "github_token.json"
+    marker = tmp_path / "github_token.json.removed"
+    saved = token()
+    path.write_text(json.dumps(asdict(saved)), encoding="utf-8")
+    marker.write_text("" if removed else repr(saved.obtained_at), encoding="utf-8")
+    handle = hold(marker)
+    a = auth(tmp_path)
+    assert a.access_token() is None
+    assert a.state() == {
+        "status": "disconnected",
+        "token_file": "github_token.json",
+        "token_resumes": True,
+    }
+    assert path.exists()
+    handle.close()
+    assert auth(tmp_path).access_token() == (None if removed else OLD)
+    assert path.exists() is not removed
+    assert not marker.exists()
 
 
 @pytest.mark.parametrize("content", [b"", b"anything", b"\xff\xfe"])
