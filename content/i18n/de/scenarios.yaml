@@ -1198,24 +1198,24 @@ scenarios:
     brief:
       see_text: >-
         Ein Modell merkt sich nichts: Bei jeder Nachricht schickt der Harness ihm die ganze
-        Unterhaltung erneut. Sie bezahlen also die alten Nachrichten bei jeder Runde noch einmal.
+        Unterhaltung erneut. Sie bezahlen also die alten Nachrichten noch einmal, manchmal dank des
+        Cache günstiger.
       do_text: >-
-        Senden Sie die vier Prompts der Reihe nach. Öffnen Sie „Ausgaben“, dann „Detail je Aufruf“,
-        und vergleichen Sie die Eingabe-Tokens des ersten und des letzten Aufrufs. Klicken Sie auf
-        „Unterhaltung leeren“ und senden Sie den ersten Prompt erneut: Die Eingabe ist wieder an
-        ihrem Ausgangspunkt.
+        Senden Sie die vier Prompts der Reihe nach. Klappen Sie in „Orchestrierung“ die erste Runde
+        auf und vergleichen Sie die Zeile „Gelesen“ des ersten und des letzten Aufrufs. Öffnen Sie
+        „Ausgaben“ für die Summe. Klicken Sie auf „Unterhaltung leeren“ und senden Sie den ersten
+        Prompt erneut: Die Eingabe ist wieder an ihrem Ausgangspunkt.
       remember_text: >-
         Je länger eine Unterhaltung ist, desto teurer ist jede Nachricht, auch eine kurze. Das Leeren
-        senkt den Preis des nächsten Aufrufs, nicht die bereits ausgegebene Summe. Die
-        Ausgabengrenze der Sitzung blockiert kostenpflichtige Aufrufe, sobald sie erreicht ist.
+        senkt den Preis des nächsten Aufrufs, nicht die ausgegebene Summe. Die Ausgabenobergrenze
+        blockiert kostenpflichtige Aufrufe, sobald sie erreicht ist.
     trainer_notes_text: >-
       Konfiguration: nur Kurzzeitgedächtnis und System-Prompt, mit einem Cloud-Modell, das seine
       Preise angibt: Die Aufrufe sind kostenpflichtig. Die von HarnessLab angezeigten Beträge sind
       Schätzungen anhand der angegebenen Preise, nennen Sie sie nicht aus dem Gedächtnis. Erklären
-      Sie die Ausgabengrenze der Sitzung (`max_session_usd` in harness-lab.toml), ohne sie zu
-      erreichen: Sie steht unten in der Bilanz „Ausgaben“. „Detail je Aufruf“ führt zurück zur Ansicht Harness: Die
-      Tokens jedes Aufrufs stehen in der Orchestration, wenn man die früheren Runden aufklappt, oder
-      unter „Aktivität“, Zeile für Zeile.
+      Sie die Ausgabenobergrenze der Sitzung (`max_session_usd` in harness-lab.toml), ohne sie zu
+      erreichen: Sie steht unten in der Bilanz „Ausgaben“. Die Tokens jedes Aufrufs stehen in der Orchestrierung, wenn man die früheren Runden
+      aufklappt, oder unter „Aktivität“, Zeile für Zeile.
     model_need: cloud_priced
     bricks: [short_memory, system_prompt]
     prompts:

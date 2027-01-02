@@ -475,7 +475,7 @@ BRIEF_KEYS = {"see_text", "do_text", "remember_text"}
 
 @pytest.mark.parametrize("lang", ["fr", "en", "de"])
 def test_every_scenario_has_three_blocks_of_the_right_length_and_no_description(lang):
-    from test_lexique import BANNED, VALIDATED
+    from test_lexique import BANNED
 
     path = config.localized_path(config.content_dir(), "scenarios.yaml", lang)
     scenarios = yaml.safe_load(path.read_text(encoding="utf-8"))["scenarios"]
@@ -490,7 +490,6 @@ def test_every_scenario_has_three_blocks_of_the_right_length_and_no_description(
         assert low <= words <= high, (lang, scenario_id, words)
         assert scenario["trainer_notes_text"].strip(), (lang, scenario_id)
         shown = [*brief.values(), scenario["trainer_notes_text"]]
-        shown = [t.replace(VALIDATED, "") for t in shown]
         for banned_lang, pattern, why in BANNED:
             if banned_lang == lang:
                 assert not any(re.search(pattern, t, re.I) for t in shown), (scenario_id, why)

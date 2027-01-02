@@ -39,8 +39,6 @@ BANNED = [
     ("de", r"Sitzungslimit|(?<!ausgaben)obergrenze der Sitzung", "« Ausgabenobergrenze » (Geld)"),
     ("de", r"„Vergleichen“", "drei « Vergleichen »: Runden, Einstellungen, Läufe"),
 ]
-# K6: Anaël validated this sentence of « La facture » word for word (2027-01-02, point 7).
-VALIDATED = "Le plafond de la séance bloque les appels payants une fois atteint."
 # The top bar holds « Dépense » and « Journal »; the bottom bar holds everything else.
 TOP_BAR = {
     "fr": re.compile(r"barre du haut", re.I),
@@ -94,7 +92,7 @@ def test_banned_names_are_gone_from_the_visible_texts(lang):
         for code, pattern, why in BANNED
         if code == lang
         for where, text in texts
-        if re.search(pattern, text.replace(VALIDATED, ""), re.I)
+        if re.search(pattern, text, re.I)
     ]
     assert not found, "\n".join(found[:10])
 

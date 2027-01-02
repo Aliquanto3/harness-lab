@@ -1232,22 +1232,23 @@ scenarios:
     brief:
       see_text: >-
         Un modèle ne se souvient de rien : à chaque envoi, le harnais lui renvoie toute la
-        conversation. Vous payez donc à nouveau les anciens messages, à chaque tour.
+        conversation. Vous payez donc à nouveau les anciens messages, parfois moins cher grâce au cache.
       do_text: >-
-        Envoyez les quatre prompts dans l'ordre. Ouvrez « Dépense », puis « Détail par appel », et
-        comparez les tokens d'entrée du premier et du dernier appel. Cliquez « Vider la
-        conversation », puis renvoyez le premier prompt : l'entrée est revenue à son point de départ.
+        Envoyez les quatre prompts dans l'ordre. Dans Orchestration, dépliez le premier tour et
+        comparez la ligne « Lu » du premier et du dernier appel. Ouvrez « Dépense » pour le total.
+        Cliquez « Vider la conversation », puis renvoyez le premier prompt : l'entrée est revenue à
+        son point de départ.
       remember_text: >-
         Plus une conversation est longue, plus chaque message coûte cher, même court. La vider fait
-        baisser le prix du prochain appel, pas le total déjà dépensé. Le plafond de la séance bloque
-        les appels payants une fois atteint.
+        baisser le prix du prochain appel, pas le total dépensé. Le plafond de dépense bloque les
+        appels payants une fois atteint.
     trainer_notes_text: >-
       Configuration : mémoire courte et prompt système seuls, avec un modèle cloud qui déclare ses
       prix : les appels sont payants. Les montants affichés par HarnessLab sont des estimations à
       partir des prix déclarés, ne les citez pas de mémoire. Le plafond de dépense de la séance
       (`max_session_usd` dans harness-lab.toml) s'explique sans l'atteindre : il est rappelé en
-      bas du bilan « Dépense ». « Détail par appel » ramène à l'écran Harnais : les tokens de chaque appel se lisent dans
-      Orchestration, en dépliant les tours précédents, ou dans « Activité », ligne par ligne.
+      bas du bilan « Dépense ». Les tokens de chaque appel se lisent dans Orchestration, en dépliant les tours précédents,
+      ou dans « Activité », ligne par ligne.
     model_need: cloud_priced
     bricks: [short_memory, system_prompt]
     prompts:

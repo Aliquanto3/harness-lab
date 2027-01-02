@@ -43607,6 +43607,28 @@ def _facture_inputs(r: Run, calls: int) -> list[int]:
     return sizes[::-1]
 
 
+def _facture_read(r: Run, turns: int) -> list[tuple[str, int]]:
+    """« Lu » of each turn's call, where the instructions send: each folded turn, then each
+    folded call, unfolded by clicks. The mark (« ≈ » on an estimate, none on a provider's
+    `usage`) and the tokens."""
+    groups = r.page.locator(_TURN_GROUPS)
+    expect(groups).to_have_count(turns, timeout=5000)
+    found = []
+    for index in range(turns):
+        group = groups.nth(index)
+        head = group.locator(":scope > .turn-group-head")
+        if head.get_attribute("aria-expanded") == "false":
+            head.click()
+        row = group.locator('.call-figures tr[data-kind="read"]')
+        if not row.is_visible():
+            group.locator(".turn-step-line").filter(has_text="Appelle le modèle").click()
+        expect(row).to_be_visible(timeout=5000)
+        said = re.search(r"Lu\s+(≈\s)?([\d\s]+?)\stokens", row.inner_text())
+        assert said, row.inner_text()
+        found.append(("≈ " if said[1] else "", int("".join(said[2].split()))))
+    return found
+
+
 def s_facture(r: Run) -> None:
     """K6: « La facture » by clicks alone. On a local model, K5's box and the first step say why
     and « Scénario suivant » is offered; on the fake priced cloud model, the input grows from a
@@ -43658,27 +43680,18 @@ def s_facture(r: Run) -> None:
         page.click("#bar-spend-toggle")
         expect(page.locator("#bar-spend-panel")).to_be_visible(timeout=5000)
         at(6)
-        page.locator("#bar-spend-panel .bar-flyout-link").click()  # « Détail par appel »
-        r.wait_replayed()
-        r.wait_idle()
-        r.shot("k6-detail-par-appel")
-        # The link leads to the Harnais: Orchestration has each turn's call and what it read,
-        # the earlier turns folded until their head is clicked.
-        groups = page.locator(_TURN_GROUPS)
-        for index in range(groups.count()):
-            head = groups.nth(index).locator(":scope > .turn-group-head")
-            if head.get_attribute("aria-expanded") == "false":
-                head.click()
-        shown = page.locator("#orch-scroll").inner_text()
-        read = [int("".join(n.split())) for n in re.findall(r"≈\s([\d\s]+?)\slus ·", shown)]
+        page.click("#bar-spend-toggle")  # the total read, closed again
+        read = _facture_read(r, 4)
         r.check(
-            len(read) == 4 and read == sorted(set(read)),
-            "La facture : après « Détail par appel », Orchestration montre chaque entrée",
+            [g for g, _ in read] == ["≈ "] * 4
+            and [n for _, n in read] == sorted({n for _, n in read}),
+            "La facture : « Lu » estimé, croissant",
             str(read),
         )
+        r.shot("k6-orchestration")
         sizes = _facture_inputs(r, 4)
         r.check(
-            sizes == read,
+            sizes == [n for _, n in read],
             "La facture : « Activité » redit les mêmes entrées, croissantes",
             str(sizes),
         )
@@ -43700,6 +43713,16 @@ def s_facture(r: Run) -> None:
         r.ev.wait("scenario_changed", seq, lambda p: p["active"] == "cache_claude", 30)
         r.check(True, "La facture : « Scénario suivant » mène au cache de Claude")
         r.wait_idle()
+        _pick_model(r, GEMINI_LABEL)  # priced, and it returns its `usage`: no « ≈ »
+        r.launch("invoice")
+        send(0)
+        send(1)
+        read = _facture_read(r, 2)
+        r.check(
+            [g for g, _ in read] == [""] * 2 and read[0][1] < read[1][1],
+            "La facture : « Lu » avec l'usage du fournisseur, croissant",
+            str(read),
+        )
     finally:
         _pick_model(r, back)
 

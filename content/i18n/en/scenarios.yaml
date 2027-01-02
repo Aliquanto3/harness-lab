@@ -1143,22 +1143,22 @@ scenarios:
     brief:
       see_text: >-
         A model remembers nothing: at each message, the harness sends it the whole conversation
-        again. So you pay for the old messages again, at every turn.
+        again. So you pay for the old messages again, sometimes less thanks to the cache.
       do_text: >-
-        Send the four prompts in order. Open “Spend”, then “Detail per call”, and compare the input
-        tokens of the first and the last call. Click “Clear the conversation”, then send the first
-        prompt again: the input is back to where it started.
+        Send the four prompts in order. In Orchestration, unfold the first turn and compare the
+        “Read” line of the first and the last call. Open “Spend” for the total. Click “Clear the
+        conversation”, then send the first prompt again: the input is back to where it started.
       remember_text: >-
         The longer a conversation is, the more each message costs, even a short one. Clearing it
-        lowers the price of the next call, not the total already spent. The session spending cap blocks
-        paid calls once it is reached.
+        lowers the price of the next call, not the total spent. The spending cap blocks paid calls
+        once it is reached.
     trainer_notes_text: >-
       Configuration: short-term memory and system prompt only, with a cloud model that declares its
       prices: the calls are paid. The amounts HarnessLab shows are estimates from the declared
       prices, do not quote them from memory. Explain the session spending cap (`max_session_usd` in
       harness-lab.toml) without reaching it: it is recalled at the bottom of the “Spend” summary.
-      “Detail per call” leads back to the Harness screen: the tokens of each call are read in
-      Orchestration, by unfolding the earlier turns, or in “Activity”, line by line.
+      The tokens of each call are read in Orchestration, by unfolding the earlier turns, or in
+      “Activity”, line by line.
     model_need: cloud_priced
     bricks: [short_memory, system_prompt]
     prompts:

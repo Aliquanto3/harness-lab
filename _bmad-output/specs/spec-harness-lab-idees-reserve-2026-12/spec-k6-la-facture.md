@@ -13,12 +13,8 @@ Story : entrée `K6` de `stories.yaml` ; textes français validés par Anaël le
 ## Fait
 
 - Scénario `invoice`, module « Cache » avant `cache_claude`, `model_need: cloud_priced`, mémoire courte et prompt système seuls ; surcouches en et de ; parcours guidé de huit étapes, toutes facultatives.
-- `tests/test_lexique.py` et `tests/test_scenarios.py` exceptent la phrase validée « Le plafond de la séance bloque les appels payants une fois atteint. » de la règle « plafond de dépense ».
 
 ## À savoir
 
-- « Détail par appel » (`.bar-flyout-link`, `data-href="/"`) recharge l'écran Harnais, sans vue propre : l'entrée de chaque appel se lit dans Orchestration, où les tours précédents sont repliés (l'apprenant déplie le premier pour comparer). Vérifié par l'E2E `facture` ; consigne validée reprise mot pour mot.
-
-## Reports
-
-- Dire dans la consigne de déplier le premier tour, ou faire du lien une vraie vue par appel (à trancher par Anaël).
+- Phrases corrigées par Anaël le 2027-01-02 (« Oui, corrige ») : la consigne envoie à Orchestration, premier tour déplié, ligne « Lu », puis à « Dépense » pour le total. Elle remplace le critère « Détail par appel » de la fiche (ce lien ne fait que recharger l'écran Harnais) ; l'exception de lexique n'a plus lieu d'être.
+- L'E2E `facture` lit la ligne « Lu » après dépliage par clics, coût estimé (« ≈ ») et usage renvoyé par le fournisseur. Déplier le tour ne suffit pas : la ligne « Lu » demande un clic de plus sur « Appelle le modèle », dont la ligne repliée dit déjà « N lus ».
