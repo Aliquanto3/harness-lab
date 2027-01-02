@@ -36,3 +36,11 @@ date: 2027-01-02
 - Nit, low, reviewer : les choix d'un débordement (« Continuer avec ») ne comptaient pas le rappel que le retrait de l'appel fait apparaître. Corrigé, sans test propre.
 - Complexité : 0 constat (12 tâches au plus ; l'historique est lu depuis la fin, une fois par tour).
 - Proposé pour REVIEW.md : « Texte ajouté au prompt par le harnais : dans un message existant, jamais un second `user` à la suite ; les arguments relus dans l'historique peuvent être ceux d'un appel refusé. »
+
+### Passe 2 (2027-01-02, SHA revu b34bfe75, CI en file ; celle de 47a482cb verte)
+- Aucun constat Important. Delta relu : correctifs de la passe 1 ; fusion de `main` sans conflit ni retouche.
+- Vérifié en exécutant : sans rappel, les contextes et corps envoyés sont identiques octet pour octet à ceux de `main` (sans brique, outils sans liste, liste vide, liste encore dans l'historique, appel refusé, corps Groq). Après une fenêtre glissante, trois tours donnent un seul rappel chacun, absent de l'historique et du message du tour ; « Rejouer » renvoie les mêmes octets.
+- Vérifié à la lecture : la validité d'un appel a une seule règle (`_todos_problem`), à l'écriture comme à la relecture ; l'affichage lit la liste écrite.
+- Ajouté : corps exact envoyé à Claude et à Gemini avec un rappel (un seul message `user`), segment et tokens compris.
+- Nit, medium, reviewer : une fois l'appel sorti de l'historique envoyé, le rappel étant dans le message sans être conservé, le moteur local relit à chaque tour depuis le message précédent (`prefix_not_reused`, cause `history`), tout le contexte sur un modèle hybride ; comme les extraits du RAG. Le texte de cette cause ne cite pas le rappel. Reporté : garder le rappel dans l'échange, comme le texte du hook H3, l'éviterait, mais il serait alors enregistré ; décision de l'orchestrateur.
+- Complexité : 0 constat.
