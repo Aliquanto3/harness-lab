@@ -30,7 +30,15 @@ Au plus 5 stories en développement et 7 agents actifs (poste saturé à 6 et 8 
 
 ## Recettes à faire par Anaël
 
-Au fil du journal (lignes « recette »), puis liste à la fin.
+Quinze cas dans la section « Lot V » du cahier `docs/recette/cahier-recette-lots-t-u-2026-12-31.html` (PR 438). À juger en priorité : le confort du mode ralenti (R16) et la clarté de la page Évaluation (R29 : deux listes 1-2-3, réponses affichées deux fois).
+
+## Récapitulatif du run (2027-01-01 13:00 au 2027-01-02)
+
+- **Livré** : V1 à V13, plus V15 et V16 (défauts trouvés par le juge des preuves), V17 (GIF du README, demandé le 2027-01-02) et un correctif de R18. Les 33 lignes du registre sont confirmées à l'écran par un juge neuf, d'après les messages d'origine.
+- **Ce que le juge a changé** : au premier passage, 25 lignes confirmées sur 29 ; quatre rouvertes, alors que les tests étaient verts. Il a aussi trouvé deux demandes sans ligne (R32, R33).
+- **Non publié** : la 2.12.0, sur consigne. Les notes sont dans `changes/`.
+- **Reporté** : double point dans « Cause : {cause}. » (notices RAG et garde-fous) ; page Modèles en projection à 360 px, un bouton dépasse ; deux listes sur la page Évaluation, à juger en recette ; trois phrases d'explication avec le français d'abord (`rag_lab.yaml`, `mcp_lab.yaml`).
+- **Tests qui dépendent de l'ordre, sur main aussi** : `mcp_fenetres` après `mcp_lab` sans `mcp_lab_page` ; `cache_bilan` après `local_server` ; `rag_lab_chunking` sans `rag` ni `rag_rerank` ; `security_page` après `h5` et `mcp_lab`. Instables : `test_api_diagnostic_lo…` sur Ubuntu, `parcours_guide` « Masquer le parcours » (un échec, cause inconnue).
 
 ## Brief
 
@@ -256,3 +264,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-02 02:38 · V16 · fusion · PR 440, CI verte ; E2E 27 scénarios, 3 échecs d'ordre prouvés aussi sur 3d6350e5 (mcp_lab puis mcp_fenetres ; local_server puis cache_bilan) ; lecture trop tôt des logos dans mcp_lab, corrigée dans V17
 - 2027-01-02 02:53 · V17 · dev, PR et captures · PR 441, prise avec Qwen3.5-2B, 70 s, 2,72 Mo · 6d1a865c
 - 2027-01-02 03:38 · V17 · correction · après juge : légende MCP, étiquette de fiche, termes anglais d'abord, test du programme sur le vrai calcul ; prise complète refaite · PR 441
+- 2027-01-02 03:41 · V14 · juge · quatrième passage : 33 lignes confirmées, R01 comprise · d38d2814
