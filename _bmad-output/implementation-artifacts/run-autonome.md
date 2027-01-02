@@ -698,3 +698,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 15:46 · jeton-github · second-avis · 1 high (fichier tenu : jeton repris au redémarrage), 3 medium, 2 low ; revue passe 1 lancée (Opus) · ecb77e4f
 - 2027-01-02 15:50 · P2 · review · passe 2 : 0 Important, corps Claude et Gemini testés ; accepté : le rappel fait relire la fin du contexte au moteur local (texte de la cause à compléter plus tard) ; fusion dès CI verte · 3ddee932
 - 2027-01-02 15:50 · J10 · décision · Anaël : accord redemandé seulement si le contenu change (A) ; à appliquer après la revue passe 1
+- 2027-01-02 15:57 · L3 · review · passe 2 : 2 medium corrigés (jamais de repli vers le cloud ; aller-retour cloud, local, cloud) ; passe 3 lancée · 0253a992
