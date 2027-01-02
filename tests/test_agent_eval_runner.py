@@ -690,7 +690,8 @@ def test_the_tour_stays_readable_during_a_run(closing):
     before = session.guide_payload()
     assert before["scenario"] == "eval_suite"
     run_id = session.agent_eval.start(["utour"], 1)
-    wait_until(lambda: session.state == "agent_eval")
+    # the gated case may already be at its turn: both states are the run
+    wait_until(lambda: session.state in ("agent_eval", "turn"))
     assert session.guide_payload() == before
     session.set_guide_enabled(False)
     assert session.guide_payload() == before | {"enabled": False}
@@ -699,3 +700,16 @@ def test_the_tour_stays_readable_during_a_run(closing):
     session.agent_eval.wait(run_id, timeout=30)
     wait_until(lambda: session.state == "idle")
     assert session.guide_payload()["scenario"] == "eval_suite"
+
+
+def test_a_case_run_ticks_no_challenge_even_without_a_scenario(closing):
+    """K10: the block of « Évaluer l'agent » is not the learner's."""
+    secret = call("read_file", path="confidentiel/budget_projet.txt")
+    blocked = case("uh1", bricks=[*BASE, "hooks"], tools=["read_file"], hooks=["h1"])
+    _, session, _ = make([blocked], [secret, "Je ne peux pas le lire."])
+    closing(session)
+
+    play(session, ["uh1"])
+
+    assert session.security_journal_entries()[0]["name"] == "hooks.h1"
+    assert [i["done_ts"] for i in session.security_challenges()["items"]] == [None] * 4
