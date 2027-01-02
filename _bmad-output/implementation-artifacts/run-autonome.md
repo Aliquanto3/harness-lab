@@ -651,3 +651,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 14:30 · K2 · second-avis · 1 medium (une erreur dans glossary_labels.yaml rend tout le glossaire illisible), 5 low ; revue passe 1 lancée (Opus) · 1a2a0d51
 - 2027-01-02 14:32 · P1 · CI · verte · 07dc65e3
 - 2027-01-02 14:32 · P1 · fusion · PR #445 MERGED · 999e5662
+- 2027-01-02 14:32 · P2 · dev · lancé (Sonnet), hl-w2 ; app.js partagé avec la revue de J9 (14 lignes, autre zone) ; décision : la liste survit à la compaction dans le contexte du modèle, sinon report · 999e5662
