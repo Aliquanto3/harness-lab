@@ -21,6 +21,7 @@ import { feedBar } from "./bar.js";
 import { carbonText, energyText, footprintRows, footprintTable, measured, measureIcon } from "./footprint-table.js"; // U5
 import { announceFloating, closeWhenOtherOpens, focusablesIn } from "./floating.js"; // D3 (K-08, K-09)
 import { bindSummary, detailItemId, onDetailChange, openDetail, refreshDetail } from "./detail-drawer.js"; // S16, S17
+import { subWhere } from "./subagent-where.js"; // L4
 import { confirmCloudTarget, refreshTargetPickers, renderTargetPicker } from "./targets.js"; // L4
 import { askPrediction, forgetAnswers, forgetPredictions, loadQuiz, openQuiz, predictionFor, questionsOf, recapNode } from "./quiz.js"; // H3 (I-04, I-05)
 import { openHarnessMap, refreshHarnessMap, setupHarnessMap } from "./harness-map.js"; // V1.4-2, U13
@@ -64,6 +65,8 @@ const store = {
   modelLoad: null,
   // L4: what the last choice of the sub-agent's model answered, in its drawer.
   subNotice: null,
+  // L4: how the last load of its model ended, in the top bar after `topStatus` (the main one's).
+  subStatus: null,
   modelList: null,
   // Story 26: the last `context_window_state` (the window and its choices, as the session
   // computed them, AD-1); the panel's choice waiting for « Appliquer » and its last refusal
@@ -451,10 +454,10 @@ function applyEnvelope(envelope) {
       }
       rememberProgress(p.progress); // H2: the learner's progress, kept by the browser
       // Lot E (E5): a refresh after a model load is no launch: the load's outcome stays.
-      if (p.active && !p.refresh) store.topStatus = null;
+      if (p.active && !p.refresh) store.topStatus = store.subStatus = null;
       break;
     case "harness_reset":
-      store.subNotice = null;
+      store.subNotice = store.subStatus = null;
       // Like `conversation_cleared`, but the panes go back to « Aucun tour », the MCP
       // connections seen so far stay in the harness preparation, and the event log restarts.
       if (isLive(envelope) && store.language) store.language.language_locked = false;
@@ -492,8 +495,10 @@ function applyEnvelope(envelope) {
         phaseLabel: own ? t("main.subagent.model.loading", { model: p.model.label }) : p.window ? p.phase_label : null,
         subagent: own,
       };
+      store.subNotice = store.subStatus = null;
+      if (own) break; // it may follow a load of the main agent's model: what that one said stays
       store.topStatus = null;
-      if (!own) store.compressionCompare = null; // J16: the columns were the previous model's
+      store.compressionCompare = null; // J16: the columns were the previous model's
       break;
     }
     case "model_load_ended":
@@ -502,13 +507,16 @@ function applyEnvelope(envelope) {
       if (isLive(envelope)) {
         const why = p.reason_text ?? null;
         const own = envelope.brick === "subagent";
-        store.topStatus = own && why && p.status === "error" ? t("main.subagent.model.load_failed", { reason: why }) : why;
-        if (own) store.subNotice = why;
+        if (!own) store.topStatus = why;
+        else {
+          store.subStatus = why && p.status === "error" ? t("main.subagent.model.load_failed", { reason: why }) : why;
+          store.subNotice = why;
+        }
       }
       scheduleModelList();
       break;
     case "turn_started":
-      store.topStatus = null;
+      store.topStatus = store.subStatus = null;
       store.subNotice = null;
       store.compare = null; // the new turn's live context shows in Contexte LLM
       store.ctxView = null; // story 22: each new turn opens on « Agent principal »
@@ -1732,8 +1740,12 @@ function sayOfSubagent(text) {
   if (node) setText(node, text ?? "");
 }
 
+let choosingSubagent = false; // a second click while the first one is asked makes no request
+
 // `confirmed: false` first: the session says whether this model's warning is still to confirm.
 async function chooseSubagentModel(row, confirmed = false) {
+  if (choosingSubagent) return;
+  choosingSubagent = true;
   sayOfSubagent(null);
   try {
     const response = await postIntention("/api/intentions/subagent_model", { target_id: row.target_id, confirmed });
@@ -1742,18 +1754,22 @@ async function chooseSubagentModel(row, confirmed = false) {
       // A load says its own end (`model_load_ended`).
       if (!answer.switching) sayOfSubagent(answer.message_text ?? null);
     } else if (answer.reason === "unconfirmed" && !confirmed) {
-      if (!store.modelList) await loadModelList();
+      const listed = () => store.modelList?.cloud?.models?.some((m) => `cloud:${m.id}` === row.target_id);
+      if (!listed()) await loadModelList();
       confirmCloudTarget({
         target: row,
         models: store.modelList?.cloud?.models,
         sentText: (provider) => t("main.subagent.model.sent_text", { provider }),
         opener: "subagent-model",
         openWarning: openCloudWarning,
+        refused: sayOfSubagent,
         confirm: () => chooseSubagentModel(row, true),
       });
     } else sayOfSubagent(answer.detail || t("main.subagent.model.refused"));
   } catch (error) {
     sayOfSubagent(t("main.request_failed", { error: error.message }));
+  } finally {
+    choosingSubagent = false;
   }
 }
 
@@ -3214,7 +3230,7 @@ function renderModelPicker() {
 }
 
 async function selectModel(body) {
-  store.topStatus = null;
+  store.topStatus = store.subStatus = null;
   try {
     const response = await postIntention("/api/intentions/select_model", body);
     const answer = await response.json().catch(() => ({}));
@@ -4921,7 +4937,7 @@ function renderScenarioControls(state) {
   reset.title = idle ? t("main.top_bar.reset_title") : t("main.top_bar.reset"); // C2: named as « ⟲ »
   // E003: a lost connection first, whatever the page last heard (a load, a reset…).
   const lost = store.connectionLost ? t("main.top_bar.connection_lost") : null;
-  const topText = lost ?? modelLoadText() ?? store.topStatus ?? "";
+  const topText = lost ?? modelLoadText() ?? [store.topStatus, store.subStatus].filter(Boolean).join(" ");
   setTopStatus(topText, lost ?? modelLoadTitle() ?? topText);
 
   // Vue humain: the active scenario's instructions behind the « i » of the header, then one
@@ -7590,28 +7606,6 @@ function subState(done) {
   return t("main.orch.sub.state_saved", { size, restored });
 }
 
-// L4: with a model of its own (`subagent_started.model`), what stayed on the workstation and
-// what left it, and to whom; `null` when nothing of that is to be said.
-function subWhere(turn, sub) {
-  const model = sub.started?.model;
-  if (!model) return null;
-  const done = sub.ended;
-  const main = turn.model;
-  const toMain = main?.hosting === "network";
-  const provider = model.provider;
-  if (!done.calls) return model.hosting === "network" ? t("main.subagent.model.nothing_sent", { provider }) : null;
-  const kept = `${approx(done.context_estimated)}${fmt(done.kept_tokens ?? 0)}`;
-  const result = `${approx(done.estimated)}${fmt(done.result_tokens)}`;
-  if (model.hosting !== "network") {
-    if (!toMain) return null;
-    if (done.status === "cancelled") return t("main.subagent.model.read_here_only", { kept });
-    return t("main.subagent.model.read_here_sent", { kept, result, provider: main.provider });
-  }
-  if (done.status !== "completed") return t("main.subagent.model.sent_stopped", { provider });
-  if (toMain) return t("main.subagent.model.sent_both", { kept, result, provider, main: main.provider });
-  return t("main.subagent.model.sent_back", { kept, result, provider });
-}
-
 // The delegation line's key figure once the sub-agent is done.
 function subFigure(done) {
   const guess = approx(done.estimated);
@@ -8849,12 +8843,15 @@ function modelLinkKeys(sub) {
 // Patched at each render, the schema not rebuilt: the calls come during a turn.
 function patchModelLinks(root) {
   const main = modelLinkKeys(false);
+  const own = modelLinkKeys(true);
   const plates = root.querySelectorAll(
     '.robot[data-component="core.model"], .arch-cloud-model, .arch-server-model'
   );
-  for (const plate of plates) setLinks(plate, main);
+  // L4: a box that holds the sub-agent's robot alone is its model's, not the main one's.
+  const ofSub = (plate) => plate.matches("div") && !plate.querySelector('[data-component="core.model"]');
+  for (const plate of plates) setLinks(plate, ofSub(plate) ? own : main);
   const sub = root.querySelector('.robot[data-component="core.model_sub"]');
-  if (sub) setLinks(sub, modelLinkKeys(true));
+  if (sub) setLinks(sub, own);
 }
 
 function renderSchema() {
@@ -9017,25 +9014,42 @@ function buildSchema(root, nodes, anyBrick, hooks, blocked, robotNodes) {
   if (!anyBrick) chips.appendChild(el("p", "arch-harness-empty", t("main.schema.no_brick")));
   // AD-12: a cloud model is drawn in the network zone, with its provider; a served model
   // (story 18) out of the harness frame, on the workstation, as the process it is.
-  const model = byId["core.model"];
-  const cloud = model?.hosting === "network";
-  const served = model?.process === "external";
-  // Story 19: the sub-agent's robot beside the model's, the same model in a second context.
-  const robotRow = el("div", "arch-robots");
-  robotRow.append(...robotNodes);
-  core.append(...(cloud || served ? [chips] : [robotRow, chips]));
+  // Story 19: the sub-agent's robot beside the model's, the same model in a second context. L4:
+  // a model that runs elsewhere, or at another provider, has its robot where it runs.
+  const homes = []; // { model, robots }, the main agent's first
+  for (const button of robotNodes) {
+    const model = byId[button.dataset.component];
+    const same = (other) => ["hosting", "process", "provider", "server_url"].every((key) => other.model?.[key] === model?.[key]);
+    const home = homes.find(same);
+    if (home) home.robots.push(button);
+    else homes.push({ model, robots: [button] });
+  }
+  const robotRow = ({ robots }) => {
+    const row = el("div", "arch-robots");
+    row.append(...robots);
+    return row;
+  };
+  const clouds = homes.filter(({ model }) => model?.hosting === "network");
+  const servers = homes.filter(({ model }) => model?.process === "external");
+  core.append(...homes.filter((home) => !clouds.includes(home) && !servers.includes(home)).map(robotRow), chips);
   frame.append(tag, core);
   if (hooks) frame.appendChild(hookStrip(hooks, byId, blocked));
 
   const local = el("div", "arch-zone arch-zone-local");
   const localRow = el("div", "arch-zone-row");
-  localRow.append(frame);
-  if (served) {
+  // L4: the boxes of two models are one above the other: side by side, they would squeeze the
+  // columns of the tools at 1280 px.
+  const homeCol = el("div", "arch-home-col");
+  homeCol.append(frame);
+  localRow.append(homeCol);
+  for (const home of servers) {
+    const { model } = home;
     const address = (model.server_url || "").replace(/^https?:\/\//, "");
     const box = el("div", "arch-server-model");
     box.title = t("main.schema.served_title", { provider: model.provider, address });
-    box.append(robotRow, pictoEl("span", "arch-node-name", "monitor", `${model.provider} · ${address}`));
-    localRow.appendChild(box);
+    box.append(robotRow(home), pictoEl("span", "arch-node-name", "monitor", `${model.provider} · ${address}`));
+    if (home.robots[0].dataset.component === "core.model") localRow.appendChild(box);
+    else homeCol.append(box);
   }
   localRow.append(...schemaColumns("local", nodes));
   local.append(pictoEl("span", "arch-zone-label", "monitor", t("main.schema.workstation")), localRow);
@@ -9046,11 +9060,16 @@ function buildSchema(root, nodes, anyBrick, hooks, blocked, robotNodes) {
   const network = el("div", "arch-zone arch-zone-network");
   const networkRow = el("div", "arch-zone-row");
   const networkCols = schemaColumns("network", nodes);
-  if (cloud) {
+  const cloudBoxes = clouds.map((home) => {
     const box = el("div", "arch-cloud-model");
-    box.title = t("main.schema.cloud_title", { provider: model.provider });
-    box.append(robotRow, pictoEl("span", "arch-node-name", "globe", model.provider));
-    networkCols.unshift(box);
+    box.title = t("main.schema.cloud_title", { provider: home.model.provider });
+    box.append(robotRow(home), pictoEl("span", "arch-node-name", "globe", home.model.provider));
+    return box;
+  });
+  if (cloudBoxes.length) {
+    const col = el("div", "arch-home-col");
+    col.append(...cloudBoxes);
+    networkCols.unshift(col);
   }
   if (networkCols.length) networkRow.append(...networkCols);
   else networkRow.appendChild(el("p", "arch-zone-empty", t("main.schema.no_network")));

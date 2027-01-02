@@ -115,11 +115,11 @@ def plan(prompt: str) -> str:
                 "</parameter>\n</function>\n</tool_call>"
             )
     # L4: a sub-agent on this server reads the file its task names.
-    if "sous-agent de HarnessLab" in prompt and "guide_harnais" in message:
+    if "sous-agent de HarnessLab" in prompt and "notes_reunion.txt" in message:
         if "<tool_response>" not in turn and "read_file" in prompt:
             return (
                 f"{thinking}<tool_call>\n<function=read_file>\n<parameter=path>\n"
-                "guide_harnais.md\n</parameter>\n</function>\n</tool_call>"
+                "notes_reunion.txt\n</parameter>\n</function>\n</tool_call>"
             )
     if "<tool_response>" in turn:
         result = turn.rsplit("<tool_response>", 1)[1].split("</tool_response>")[0].strip()

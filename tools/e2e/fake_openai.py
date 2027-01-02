@@ -327,6 +327,8 @@ def _plan(
             "Lis le fichier guide_harnais.md et résume-le en cinq points d'une ligne, "
             "80 mots au plus."
         )
+        if "notes_reunion.txt" in low:  # L4: short enough for the fake llama-server's window
+            task = "Lis le fichier notes_reunion.txt et résume-le en une phrase."
         if "page web" in low:  # the sub-agent fetches a page (H5 asks inside it)
             task = "Lis la page web https://fr.wikipedia.org/wiki/Paris et résume-la."
         for trigger in ("[lent]", DROP_TRIGGER):  # the sub-agent's call slow, or dropping

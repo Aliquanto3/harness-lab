@@ -646,6 +646,16 @@ def test_a_local_model_without_tool_calls_is_refused_once_read(bench):
 
     assert last("model_load_ended")["reason_text"] == "« C » ne déclare pas l'appel d'outils."
     assert b.tracker.open == set() and b.session._subagent_target is ACTIVE
+    assert b.session.load_errors() == []  # the model loads: no failure on the Models page
+
+
+def test_a_served_model_gone_keeps_its_whole_name(bench):
+    b = under_cloud(bench)
+    b.session._subagent_target = b.session._read_target("local:ollama/qwen2.5:3b")
+
+    b.session._emit_bricks()
+
+    assert row("local:ollama/qwen2.5:3b")["label_text"] == "qwen2.5:3b"
 
 
 def test_a_model_never_measured_is_probed_and_stop_ends_the_load(bench):

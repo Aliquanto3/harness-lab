@@ -4777,6 +4777,14 @@ h2.guide-target {
   color: var(--color-on-ink);
 }
 
+/* L4: the main agent's model and the sub-agent's own, one above the other. */
+.arch-home-col {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+}
+
 /* Story 18: a model served by a local server (Ollama, llama-server), outside the harness
    frame but on the workstation: a process of its own, local colours. */
 .arch-server-model {

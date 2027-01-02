@@ -14382,6 +14382,46 @@ def _sub_number(r: Run, n: int, estimated: bool) -> str:
     return f"≈ {text}" if estimated else text
 
 
+def _sub_schema_fits(
+    r: Run, name: str, before_it: list[list[str]] | None = None
+) -> list[list[str]]:
+    """The schema at 1600 then 1280 px: the columns over the boundary and the boxes over
+    another; with the sub-agent's model in a box of its own, the same as `before_it`."""
+    page = r.page
+    found: list[list[str]] = []
+    before = page.viewport_size
+    try:
+        for width, height in ((1600, 900), (1280, 720)):
+            page.set_viewport_size({"width": width, "height": height})
+            time.sleep(0.5)
+            over = page.evaluate(
+                """() => {
+  const box = (n) => n.getBoundingClientRect();
+  const edge = box(document.querySelector('#schema .arch-boundary')).left;
+  const parts = [...document.querySelectorAll('#schema .arch-zone-local .arch-group,'
+    + ' #schema .arch-cloud-model, #schema .arch-server-model, #schema .arch-harness')];
+  const cut = parts.filter((n) => n.closest('.arch-zone-local') && box(n).right > edge + 1);
+  const hit = parts.filter((a, i) => parts.slice(i + 1).some((b) => {
+    const [p, q] = [box(a), box(b)];
+    return p.left < q.right - 1 && q.left < p.right - 1
+      && p.top < q.bottom - 1 && q.top < p.bottom - 1;
+  }));
+  return [...cut, ...hit].map((n) => n.className);
+}"""
+            )
+            if before_it is not None:
+                r.check(
+                    over == before_it[len(found)],
+                    f"schéma {name}, {width} px : rien de plus ne se recouvre",
+                    str(over),
+                )
+            found.append(over)
+            r.shot(f"l4-schema-{name}-{width}")
+    finally:
+        page.set_viewport_size(before)
+    return found
+
+
 def s_subagent_model(r: Run) -> None:
     """L4: the sub-agent on another model: the choice in the drawer (greyed rows with their
     reason, by the keyboard), the cloud warning, then what Orchestration, Contexte LLM, the
@@ -14390,8 +14430,10 @@ def s_subagent_model(r: Run) -> None:
     llama_name = LLAMA_FILE.removesuffix(".gguf")
     r.launch("subagent")
     row = page.locator('#bricks article.brick-card[data-brick="subagent"]')
-    sub_robot = page.locator('#schema .robot[data-component="core.model_sub"]')
+    sub_robot_css = '.robot[data-component="core.model_sub"]'
+    sub_robot = page.locator(f"#schema {sub_robot_css}")
     b_value = f"cloud:{SECOND_ENTRY_ID}"
+    one_box = _sub_schema_fits(r, "meme-modele")
 
     rows = _sub_rows(r)
     r.check(
@@ -14461,6 +14503,7 @@ def s_subagent_model(r: Run) -> None:
     )
     r.shot("l4-avertissement-sous-agent")
     page.click("#cloud-warning-cancel")
+    expect(dialog).to_be_hidden(timeout=5000)
     r.check(
         _sub_card(r)["target_id"] == "active"
         and len(r.fake_calls()) == calls
@@ -14468,9 +14511,47 @@ def s_subagent_model(r: Run) -> None:
         "« Annuler » : rien ne change, rien n'est parti, focus sur le bouton",
         f"{_sub_card(r)['target_id']} · {_active_id(page)}",
     )
-    seq = r.ev.mark()
-    _sub_choose(r, b_value)
+    # The list of models without this one: said under the choice, not in the top bar.
+    top = page.locator("#top-status")
+
+    def without_b(route: Any) -> None:
+        response = route.fetch()
+        body = response.json()
+        models = body["cloud"]["models"]
+        body["cloud"]["models"] = [m for m in models if m["id"] != SECOND_ENTRY_ID]
+        route.fulfill(response=response, json=body)
+
+    page.route("**/api/diagnostic", without_b)
+    try:
+        with page.expect_response("**/api/diagnostic", timeout=30_000):
+            _sub_rows(r)
+        _sub_choose(r, b_value)
+        expect(page.locator("#subagent-model-notice")).to_have_text(
+            "Ce modèle n'est plus dans la liste : rouvrez le menu.", timeout=10_000
+        )
+        r.check(
+            dialog.is_hidden() and top.inner_text() == "" and _sub_card(r)["target_id"] == "active",
+            "modèle absent de la liste : dit sous le choix, rien ne change",
+            top.inner_text(),
+        )
+    finally:
+        page.unroute_all(behavior="wait")
+
+    # Two clicks on the row before the first answer: one request, one warning.
+    asked: list[str] = []
+    page.on(
+        "request",
+        lambda q: asked.append(q.url) if q.url.endswith("/api/intentions/subagent_model") else None,
+    )
+    _sub_rows(r)
+    page.evaluate(
+        "v => { const o = [...document.querySelectorAll('#subagent-model-menu [role=option]')]"
+        ".find(x => x.dataset.value === v); o.click(); o.click(); }",
+        b_value,
+    )
     expect(dialog).to_be_visible(timeout=5000)
+    r.check(len(asked) == 1, "double clic : une seule demande", str(asked))
+    seq = r.ev.mark()
     page.click("#cloud-warning-confirm")
     r.ev.wait("bricks_changed", seq, timeout=10)
     expect(page.locator("#subagent-model-button")).to_contain_text(SECOND_MODEL, timeout=5000)
@@ -14500,6 +14581,15 @@ def s_subagent_model(r: Run) -> None:
         and sub_robot.locator(".robot-model").inner_text() == SECOND_MODEL,
         "Orchestration et schéma nomment le modèle du sous-agent",
     )
+    boxes = page.locator("#schema .arch-zone-network .arch-cloud-model")
+    r.check(
+        [b.inner_text().split("\n")[-1] for b in boxes.all()]
+        == ["Faux fournisseur (e2e)", "Faux fournisseur B (e2e)"]
+        and boxes.nth(1).locator('[data-component="core.model_sub"]').count() == 1,
+        "schéma : chaque modèle cloud est chez son fournisseur",
+        str(boxes.all_inner_texts()),
+    )
+    _sub_schema_fits(r, "cloud", one_box)
     page.locator("#ctx").get_by_role("tab", name=re.compile(r"^Sous-agent sub\d+$")).click()
     expect(page.locator("#ctx .subagent-model-line")).to_have_text(
         f"Modèle du sous-agent : {SECOND_MODEL}", timeout=5000
@@ -14515,8 +14605,8 @@ def s_subagent_model(r: Run) -> None:
     llm = page.context.browser.new_page()
     llm.goto(f"{r.stack.app_url}/llm")
     total = llm.locator("#loading-total")
-    expect(llm.locator("#loading-total")).to_be_attached(timeout=15_000)
-    time.sleep(1)
+    expect(total).not_to_have_text("", timeout=15_000)
+    shown_load = total.text_content() + llm.locator("#loading-steps").text_content()
     seq = r.ev.mark()
     r.page.locator(f'#subagent-model-menu [role="option"][data-value={json.dumps(local)}]').click()
     loaded = r.ev.wait("model_load_ended", seq, timeout=30)
@@ -14529,7 +14619,7 @@ def s_subagent_model(r: Run) -> None:
     time.sleep(1)
     steps = total.text_content() + llm.locator("#loading-steps").text_content()
     r.check(
-        llama_name not in steps,
+        steps == shown_load and llama_name not in steps,
         "page LLM : le chargement du sous-agent n'est pas pris pour celui de l'agent principal",
         steps,
     )
@@ -14544,9 +14634,14 @@ def s_subagent_model(r: Run) -> None:
     )
     close_brick(page)
     seq = r.ev.mark()
-    ended = r.send(_prompts("subagent")[0])
-    r.check(ended["payload"]["status"] == "completed", "tour avec sous-agent local terminé")
+    # A short file: the fake llama-server counts one token per byte, the guide overflows it.
+    ended = r.send("Délègue à ton sous-agent la lecture du fichier notes_reunion.txt.")
     done = r.ev.since(seq, "subagent_ended")[-1]["payload"]
+    r.check(
+        ended["payload"]["status"] == done["status"] == "completed",
+        "tour et sous-agent local terminés",
+        f"{ended['payload']['status']} · {done['status']} · {done['result'][:200]}",
+    )
     kept = _sub_number(r, done["kept_tokens"], done["context_estimated"])
     result = _sub_number(r, done["result_tokens"], done["estimated"])
     body = _sub_step_body(r)
@@ -14557,6 +14652,36 @@ def s_subagent_model(r: Run) -> None:
         sub_robot.locator(".robot-model").inner_text() == llama_name,
         "schéma : le robot du sous-agent porte le nom du modèle local",
     )
+    r.check(
+        page.locator("#schema .arch-zone-local").locator(sub_robot_css).count() == 1
+        and page.locator('#schema .arch-zone-network [data-component="core.model"]').count() == 1,
+        "schéma : le robot du sous-agent local est sur le poste, celui du modèle cloud au réseau",
+    )
+    _sub_schema_fits(r, "local", one_box)
+
+    # A load of the main agent's model stopped: the sub-agent's own, loaded again right after,
+    # does not erase what the top bar says of it.
+    seq = r.ev.mark()
+    _choose_model(r, f"RÉSEAU · Faux fournisseur B (e2e) · {SECOND_MODEL}")
+    expect(dialog).to_be_visible(timeout=5000)
+    page.click("#cloud-warning-confirm")
+    r.ev.wait("model_load_started", seq, timeout=10)
+    page.locator("#composer-stop").click(timeout=5000)
+    r.poll(lambda: len(r.ev.since(seq, "model_load_ended")) == 2, 30)
+    r.wait_idle()
+    brands = [e["brick"] for e in r.ev.since(seq, "model_load_ended")]
+    r.check(brands[-1:] == ["subagent"], "le modèle local du sous-agent est rechargé", str(brands))
+    ok, _ = r.poll(
+        lambda: top.inner_text() == "Chargement arrêté : harness-lab-fake est de nouveau actif.",
+        5,
+    )
+    r.check(ok, "barre du haut : l'issue du modèle principal reste", top.inner_text())
+
+    # The page read again: the same choice, the same row.
+    page.reload()
+    expect(row.locator(".brick-submodel")).to_have_text(llama_name, timeout=15_000)
+    r.wait_idle()
+    r.check(True, "page rechargée : le modèle du sous-agent est toujours nommé")
 
     # The main agent back on a local model: the choice set aside is said, then taken back.
     seq = r.ev.mark()

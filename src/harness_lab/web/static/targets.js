@@ -117,9 +117,10 @@ onDetailChange(refreshTargetPickers);
 /** The cloud warning of the row `target` (`cloud:<id>`), in the page's window (`openWarning`:
  * `openCloudWarning`). `models`: the diagnostic's cloud models; `sentText(provider)`: what this
  * use sends, in place of the main model's; `opener`: the focus key that gets the focus back;
- * `confirm()`: « Utiliser ce modèle ». Nothing is chosen before. */
-export function confirmCloudTarget({ target, models, sentText, opener, openWarning, confirm }) {
+ * `confirm()`: « Utiliser ce modèle »; `refused(text)`: no warning to show, hence no choice
+ * (AD-21), said beside the picker. Nothing is chosen before. */
+export function confirmCloudTarget({ target, models, sentText, opener, openWarning, refused, confirm }) {
   const model = models?.find((m) => `cloud:${m.id}` === target.target_id);
-  const warning = model?.warning && { ...model.warning, sent_text: sentText(model.provider) };
-  openWarning(model && { ...model, warning, opener, confirm });
+  if (!model?.warning) return refused(t(model ? "main.model.warning_unavailable" : "main.model.gone"));
+  openWarning({ ...model, warning: { ...model.warning, sent_text: sentText(model.provider) }, opener, confirm });
 }
