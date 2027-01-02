@@ -413,6 +413,16 @@ session:
     unknown_tools: "[subagent] tools nomme des outils inconnus : {tools}."
     known_tools: "Outils de la brique Outils : {tools}."
     ignored: "Ces noms sont ignorés : le sous-agent n'a que les outils connus et activés."
+  # L2: why a model other than the active one cannot be called.
+  targets:
+    unavailable:
+      no_key: "Clé manquante pour {provider} : enregistrez-la dans l'onglet LLM de la page Modèles pour utiliser « {model} »."
+      disabled: "« {model} » ({provider}) est désactivé ou n'est plus déclaré dans la configuration de HarnessLab."
+      two_local: "HarnessLab ne garde qu'un modèle local en mémoire : un modèle local ne peut pas être ajouté au modèle actif."
+      no_tools: "« {model} » ne déclare pas l'appel d'outils."
+      no_vision: "« {model} » ne déclare pas la lecture d'images."
+      budget: "Plafond de dépense de la séance atteint ({cap}) : aucun appel payant ne part."
+      unconfirmed: "« {model} » est un modèle distant : lisez et confirmez d'abord son avertissement."
   mcp:
     connecting: "Connexion au serveur MCP {server}"
     no_loop: "Connexion impossible : la boucle asyncio de HarnessLab n'est pas démarrée."
