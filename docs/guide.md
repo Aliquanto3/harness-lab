@@ -367,6 +367,9 @@ uv run python scripts/build_rag_index.py --download       # télécharge d'abord
 uv run python scripts/build_rag_index.py --model C:\chemin\modele.gguf
 ```
 
+Le script n'envoie rien : l'index d'un embedding cloud se construit depuis la carte RAG ou la page
+Modèles ([un embedding cloud](modeles.md#un-embedding-cloud-pour-la-brique-rag)).
+
 `--model` n'accepte que le fichier déclaré (même taille, même sha256 s'il est renseigné).
 L'index garde l'identifiant, les dimensions et le fichier de son modèle, et une empreinte du
 corpus de sa langue : un autre modèle, un corpus modifié (ou celui d'une autre langue) ou un

@@ -665,6 +665,23 @@ disponible. »). Si l'index de ce modèle est déjà construit, la carte le dit 
 construit) et rien n'est à refaire. L'index du modèle de `[rag.embedding]` n'est jamais écrasé : les
 autres modèles ont leur propre fichier dans le dossier de données.
 
+### Un embedding cloud pour la brique RAG
+
+Trois cartes d'embedding sont hébergées hors du poste : `mistral-embed`, `gemini-embedding-001` et
+`text-embedding-3-small`, déclarées en `[[cloud.embeddings]]` dans `harness-lab.toml`, avec leur prix. Elles servent à
+la brique RAG seulement ; l'Atelier RAG les montre grisées.
+- **La clé** est celle du fournisseur, saisie dans l'onglet LLM. Sans elle, la carte est indisponible
+  et le dit.
+- **Ce qui part** : à la construction de l'index, les extraits des documents ouverts à tous ; ensuite,
+  chaque question posée avec la brique RAG. Un avertissement le dit avant « Rendre actif », et avant
+  « Reconstruire l'index » s'il n'a pas été confirmé dans la séance.
+- **Ce qui ne part pas** : les documents réservés aux RH. Ils ne sont pas indexés, la recherche ne les
+  trouve donc pas ; le tiroir de la brique RAG en donne le nombre.
+- **Jamais de relais local.** Sans clé, avec une clé refusée ou au plafond de dépense
+  (`max_session_usd`), la recherche est indisponible, avec la raison. L'index reste sur le disque et
+  ressert dès que la cause disparaît. Après une panne du réseau, la question suivante réessaie.
+- **La dépense** s'ajoute au total de la séance, et le plafond est vérifié avant chaque envoi.
+
 ### Télécharger un modèle
 
 Un modèle « À télécharger » a un bouton « Télécharger » sur sa carte, et « Arrêter » pendant le

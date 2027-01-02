@@ -10181,6 +10181,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                 return ended, "", ""
             servers = (a.server for a in attachments)
             state = replace(state, attachments=tuple(zip(servers, texts, strict=True)))
+        self._rag_cloud_catch_up()  # J9
         if "rag" in state.effective:  # story 15: once per turn, main context, before any call
             step += 1
             excerpts = self._rag_search(

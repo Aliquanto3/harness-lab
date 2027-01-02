@@ -130,7 +130,7 @@ class CloudEmbedder:
 
     def _batch(self, texts: list[str]) -> list[list[float]]:
         self._check()  # a refused call must not take the spacing's slot
-        if not pace(self.entry, self._cancel):
+        if self._cancel.cancelled or not pace(self.entry, self._cancel):
             raise EmbedderRefused("models.embedding.cloud_cancelled")
         self._check()  # again: either may have changed during the wait
         body = {"model": self.entry.model, "input": texts, "encoding_format": "float"}

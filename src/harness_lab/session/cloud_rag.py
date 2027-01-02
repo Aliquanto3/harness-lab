@@ -33,6 +33,7 @@ class CloudRag:
         self._rag_acknowledged: set[tuple[str, str, str]] = set()
         self._rag_refused: tuple[SecretStr, Any] | None = None  # the key refused, and the reason
         self._rag_outage: Any = None  # why the last call failed, until one succeeds
+        self._rag_stop_shown = False  # whether the card last said the search is stopped
         self._rag_excluded = 0  # documents the index leaves out
 
     def _cloud_embedder(
@@ -92,6 +93,11 @@ class CloudRag:
             self._emit_bricks()
             self._emit_architecture()
 
+    def _rag_cloud_catch_up(self: Any) -> None:
+        """At each turn: a key gone or the cap reached since the card was drawn is said there."""
+        if (self._rag_cloud_stop() is not None) != self._rag_stop_shown:
+            self._emit_bricks()
+
     def _rag_read_excluded(self: Any, model: Any) -> None:
         """After `_rag_refresh`: how many documents the index in service leaves out."""
         self._rag_excluded = 0
@@ -105,6 +111,7 @@ class CloudRag:
     def _rag_cloud_notes(self: Any) -> list[str]:
         """The drawer's lines: what leaves at each turn, the documents not indexed, the last
         outage."""
+        self._rag_stop_shown = self._rag_cloud_stop() is not None
         model = self._rag_model
         if not isinstance(model, CloudEmbedding):
             return []

@@ -14,16 +14,17 @@ explanation_text:
   - title_text: "Gain and cost"
     blocks:
       - - "**Gain**: the model answers from documents it never saw during training."
-        - "**Cost**: the excerpts take up context at every turn, and a second model is in memory."
+        - "**Cost**: the excerpts take up context at every turn, and a second model is in memory (or billed, with a cloud embedding)."
   - title_text: "How it works"
     blocks:
-      - - "**Turn** the question into a vector, with a small local [[g:embedding|embedding]] model."
+      - - "**Turn** the question into a vector, with a small [[g:embedding|embedding]] model, local by default."
         - "**Compare** this vector with those of the excerpts."
         - "**Place** the closest excerpts in the message."
   - title_text: "Limits"
     blocks:
       - - "“What about Lyon?” searches without the context of the previous turns, and often finds the wrong excerpts."
-        - "With a cloud model, **the excerpts go to the provider**. The index and the embedding model stay on the workstation."
+        - "With a cloud model, **the excerpts go to the provider**. The index stays on the workstation."
+        - "So does the embedding model, unless you make a cloud one active (Models page): each question then goes to its provider, and the documents reserved for HR are not indexed."
   - title_text: "Going further: searching by meaning"
     fold: true
     blocks:
