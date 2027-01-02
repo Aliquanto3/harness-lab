@@ -146,7 +146,7 @@ development_status:
   n8-compresser-memoire-conversation-modele-local: backlog
   q0-banc-mixte-lire-importer-indexer: done
   q1-mes-documents-import-lecture-bornee: done
-  q2-mes-documents-atelier-rag: done
+  q2-mes-documents-atelier-rag: review
   q3-autoriser-envoi-mes-documents-fournisseur: backlog
   q4-mes-documents-brique-rag-harnais: backlog
   q5-passages-suspects-signales-import: review
