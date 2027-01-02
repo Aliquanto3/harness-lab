@@ -247,3 +247,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-02 01:09 · V16 · recette · texte MCP court et marge des prompts sur écran étroit · -
 - 2027-01-02 01:11 · V17 · second avis · 2 medium (--base obligatoire, ffmpeg), 4 low ; corrections demandées au dev · 8eba0287
 - 2027-01-02 01:13 · V16 · second avis · 0 high, 2 medium, 6 low ; revue lancée · c69c198b
+- 2027-01-02 01:20 · V17 · dev · corrections du second avis faites, répétition réelle 70 s, 2,7 Mo, dépense mesurée ; prise finale après V16 · 5ff06509
