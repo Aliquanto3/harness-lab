@@ -648,3 +648,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 14:27 · K2 · dev · PR 451 ouverte ; E2E glossary 157/0 ; security_page une fois 188/1 puis 75/0 (intermittent supposé, aussi 75/0 sur main) ; second avis lancé · 1a2a0d51
 - 2027-01-02 14:27 · correctif-cles · dev · lancé (Sonnet), worktree hl-w9 : écriture de api_keys.json refusée sous Windows pendant une lecture · e0c902d8
 - 2027-01-02 14:27 · J9 · second-avis · 1 high (modèle retiré de la configuration : recherche locale), 3 medium (index gardé si le modèle distant change sous le même id, confirmation sans modèle ni empreinte, coût d'une construction interrompue non affiché), 3 low · f5592e55
+- 2027-01-02 14:30 · K2 · second-avis · 1 medium (une erreur dans glossary_labels.yaml rend tout le glossaire illisible), 5 low ; revue passe 1 lancée (Opus) · 1a2a0d51
