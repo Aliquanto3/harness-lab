@@ -24,7 +24,7 @@ Les points techniques 3, 4, 6 et 7 de l'amendement sont acceptés avec lui.
 
 **K6, corrections acceptées par Anaël le 2027-01-02 (« Oui, corrige »), elles remplacent les phrases du point 7**
 - Ce que vous allez voir, seconde phrase : « Vous payez donc à nouveau les anciens messages, parfois moins cher grâce au cache. »
-- À faire, deuxième phrase : « Dans Orchestration, dépliez le premier tour et comparez la ligne « Lu » du premier et du dernier appel. Ouvrez « Dépense » pour le total. »
+- À faire, deuxième phrase : « Dans Orchestration, dépliez le premier tour et comparez les tokens lus du premier et du dernier appel. Ouvrez « Dépense » pour le total. »
 - À retenir, deux dernières phrases : « La vider fait baisser le prix du prochain appel, pas le total dépensé. Le plafond de dépense bloque les appels payants une fois atteint. »
 
 **K2 (« Oui »)** : 12 libellés, clé `data-i18n` → terme du glossaire.
