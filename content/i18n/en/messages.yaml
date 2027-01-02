@@ -59,7 +59,7 @@ session:
     section_invalid: The [rag.embedding] section is invalid.
     declaration_invalid: The embedding model's declaration is invalid.
     build: Click “Build the index” on the RAG card
-    download_then_build: First download the embedding model, then click “Build the index”
+    download_then_build: First download the embedding model, then click “Build the index” on the RAG card
     vec_unavailable: "Unavailable: the sqlite-vec extension does not load in this Python ({why}). The RAG cannot read its index; the other bricks work."
     index_absent: "Unavailable: index missing ({path}). {build}."
     index_unreadable: "Unavailable: the index {path} is unreadable ({kind}). {build} to rebuild it."

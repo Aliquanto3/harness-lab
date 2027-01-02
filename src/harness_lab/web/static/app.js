@@ -4147,7 +4147,9 @@ function guideObstacle(step) {
   const [action, arg = ""] = (step.action || "").split(":");
   const [condition, tool = ""] = step.done_when.split(":");
   const blocking = [];
+  // V16: a brick the step declares it needs (`needs`, never a server or an option) blocks it too.
   if (action === "brick_on") blocking.push(arg);
+  if (step.needs && !step.needs.includes(".")) blocking.push(step.needs);
   if (action === "option_on") blocking.push(arg.split(".")[0]);
   const needed = [];
   if (condition === "tool_called" || condition === "tool_asked") {
@@ -4158,7 +4160,8 @@ function guideObstacle(step) {
   for (const id of blocking) if (brickWhy(id)) return { why: brickWhy(id), blocks: true };
   if (step.needs) needed.push(step.needs);
   const why = needed.map((id) => (id.includes(".") ? nodeWhy(id) : brickWhy(id))).find(Boolean);
-  return why ? { why, blocks: false } : null;
+  // V16: a line of Orchestration that never came, as what it needs is missing (the reranker).
+  return why ? { why, blocks: action === "open_step" && !guideRow(arg) } : null;
 }
 
 // V7: what the line says and offers now. `role`: `next` (the scenario that follows), `read`,
@@ -4180,7 +4183,8 @@ function guideNow(state) {
   if (refused && refused.scenario === scenario.id && refused.step === g.current && refused.moment === guideMoment())
     return offer("skip", refused.why, true);
   const obstacle = guideObstacle(step);
-  if (obstacle?.blocks) return offer("skip", obstacle.why);
+  // V16: one instruction only: the reason and its way out, never beside the step's sentence.
+  if (obstacle?.blocks) return offer("skip", obstacle.why, true);
   if (g.steps[g.current].missed) {
     const tool = toolLabel(step.done_when.split(":")[1]);
     return offer("replay", t("main.h1_guide.missed", { tool }), true);
@@ -4320,10 +4324,11 @@ function guideTargetElement(state) {
 
 function revealInPane(node) {
   // Never Orchestration: the step just opened stays under the eyes (V7).
+  const ring = 7; // V16: the frame around a switch (3 px apart, 4 px wide projected) is seen whole
   const pane = node.closest('[data-pane]:not([data-pane="orch"])');
   for (let box = pane && node.parentElement; box && pane.contains(box); box = box.parentElement) {
     const [a, b] = [node.getBoundingClientRect(), box.getBoundingClientRect()];
-    if (box.scrollHeight > box.clientHeight && (a.top < b.top || a.bottom > b.bottom)) box.scrollTop += a.top - b.top;
+    if (box.scrollHeight > box.clientHeight && (a.top - ring < b.top || a.bottom + ring > b.bottom)) box.scrollTop += a.top - ring - b.top;
     if (box.scrollWidth > box.clientWidth && (a.left < b.left || a.right > b.right)) box.scrollLeft += a.left - b.left;
   }
 }
