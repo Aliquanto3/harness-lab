@@ -720,3 +720,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 16:32 · L4 · dev · PR 458, E2E 184/0 ; second avis lancé · 4c755f2a
 - 2027-01-02 16:36 · L4 · second-avis · 2 medium (échec du modèle principal effacé de l'écran ; « est partie » dit à tort), 6 low ; revue passe 1 lancée (Opus) · 4c755f2a
 - 2027-01-02 16:36 · Q2 · CI · verte ; revue passe 1 en cours · 5c789978
+- 2027-01-02 16:37 · J10 · dev · accord unique par séance fait, E2E 45/0 et 64/0 ; second avis du delta lancé · ea47c3a6
