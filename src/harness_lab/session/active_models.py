@@ -190,7 +190,9 @@ def consent_id(model: CloudEmbedding, lang: str, chunks: list[Any], figures: Cor
     from harness_lab.rag import index as rag_index
 
     digest = rag_index.corpus_digest(chunks)
-    shown = "\x1f".join((model.id, model.declaration, lang, digest, repr(figures)))
+    # The title leaves with each excerpt and `corpus_digest`, kept in every index, ignores it.
+    titles = repr([chunk.title_text for chunk in chunks])
+    shown = "\x1f".join((model.id, model.declaration, lang, digest, titles, repr(figures)))
     return hashlib.sha256(shown.encode("utf-8")).hexdigest()
 
 

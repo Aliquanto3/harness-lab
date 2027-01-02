@@ -233,7 +233,38 @@ def test_the_figure_rows_in_each_language(lang, values):
     assert [r["key"] for r in rows] == ["excerpts", "recipient", "cost", "turn"]
     assert [r["icon"] for r in rows] == ["database", "building", "card", "send"]
     assert [rows[i]["value_text"] for i in (0, 2, 3)] == values
-    assert rows[1]["value_text"] == f"{entry.provider} ({entry.source.hosting_text})"
+    assert rows[1]["value_text"] == entry.source.hosting_text  # it opens with « Mistral AI »
+
+
+@pytest.mark.parametrize(
+    ("lang", "text"),
+    [
+        ("fr", "1 extrait, 0,00001 Mo de texte"),
+        ("en", "1 excerpt, 0.00001 MB of text"),
+        ("de", "1 Auszug, 0,00001 MB Text"),
+    ],
+)
+def test_a_single_excerpt_is_singular(lang, text):
+    entry = _embedding()
+    figures = corpus_figures(entry, _chunks()[:1], _cfg())
+    assert figure_rows(entry, figures, load_cloud_content(lang), lang)[0]["value_text"] == text
+
+
+@pytest.mark.parametrize(
+    ("hosting", "text"),
+    [
+        ("Acme, France ; point d'accès", "Acme, France ; point d'accès"),
+        ("États-Unis (Acme)", "Acme (États-Unis (Acme))"),
+        ("Acmeville, France", "Acme (Acmeville, France)"),
+    ],
+)
+def test_the_recipient_is_named_once(hosting, text):
+    shipped = _embedding()
+    source = shipped.source.model_copy(update={"provider": "Acme", "hosting_text": hosting})
+    entry = config.CloudEmbedding.declared(shipped.model_dump(), source)
+    figures = corpus_figures(entry, _chunks(), _cfg())
+    rows = figure_rows(entry, figures, load_cloud_content("fr"), "fr")
+    assert rows[1]["value_text"] == text
 
 
 @pytest.mark.parametrize("value", [None, "bientôt"])

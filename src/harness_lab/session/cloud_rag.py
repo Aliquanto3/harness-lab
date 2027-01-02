@@ -26,6 +26,16 @@ from harness_lab.session import active_models
 from harness_lab.session.compression_choice import cost_text
 
 
+def _told_apart(cost: float, left: float, lang: str) -> tuple[str, str]:
+    """A cost and the smaller amount left, with the decimals it takes for the two to differ."""
+    texts = cost_text(cost, lang), cost_text(left, lang)
+    for extra in range(1, 20):
+        if texts[0] != texts[1]:
+            break
+        texts = cost_text(cost, lang, extra), cost_text(left, lang, extra)
+    return texts
+
+
 class CloudRag:
     def _init_cloud_rag(self: Any) -> None:
         self._cloud_embedding_transport: Any = None  # tests: an `httpx.MockTransport`
@@ -171,15 +181,18 @@ class CloudRag:
             return None
         return Message(
             "other_models.cloud.over_cap",
-            cost=Lazy(lambda lang: cost_text(usd, lang)),
-            left=Lazy(lambda lang: cost_text(left, lang)),
+            cost=Lazy(lambda lang: _told_apart(usd, left, lang)[0]),
+            left=Lazy(lambda lang: _told_apart(usd, left, lang)[1]),
             cap=Lazy(lambda lang: cost_text(cap, lang)),
         )
 
     def _rag_build_refusal(
         self: Any, model: CloudEmbedding, acknowledged: bool, consent_id: str | None
     ) -> Message | None:
-        """Why a build may not send the corpus to `model`'s provider now."""
+        """Why a build may not send the corpus to `model`'s provider now. First what would stop
+        every batch (no key, the cap reached, even at a price of 0)."""
+        if (stopped := self._rag_cloud_reason()) is not None:
+            return stopped
         if self._rag_confirmation_needed(model):
             unconfirmed = self._rag_consent_refusal(model, acknowledged, consent_id)
             if unconfirmed is not None:

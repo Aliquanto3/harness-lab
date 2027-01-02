@@ -25,9 +25,27 @@ Composant réutilisable par Q3 : `cloud.figure_rows` rend des rangées de même 
 `provider_rows`, affichées par le tableau existant (`cloudWarningTable`, `warningTable`) ; Q3 y
 ajoute les siennes.
 
-## En attente
+## À faire : fréquence des confirmations (critères 2 et 3)
 
-Fréquence des confirmations (critères 2 et 3 de la fiche) : décision d'Anaël en cours. Le
-comportement de J9 reste (à chaque construction), décidé par la seule condition
-`CloudRag._rag_confirmation_needed`. Si elle rend un jour `False`, la page des « Autres
-modèles », qui pose la fenêtre dès que la carte a un `warning`, sera à réaligner.
+Décision d'Anaël du 2027-01-02 : un seul accord par séance pour le même modèle, la même langue et
+les mêmes documents (et le même prix, le même taux : le `consent_id`) ; redemandé si l'un change ou
+après un redémarrage. Plafond contrôlé à chaque construction. Implémentée après la passe 1, pas
+dans celle-ci : `CloudRag._rag_confirmation_needed` rend toujours `True`. Ce seul point ne suffit
+pas : mémoire de l'accord, `_select_embedding` et `warning` des cartes (`models/other_models.py`)
+sont à réaligner.
+
+## Revue
+
+### Passe 1 (2027-01-02, SHA revu 96b2345f, CI verte)
+
+- Important, medium, second avis, corrigé : le refus pouvait afficher deux montants identiques ; autant de décimales qu'il en faut pour les distinguer.
+- Important, low, second avis, corrigé : un échec de la seconde vérification laissait l'état `index_build` ; `idle` est rendu dans tous les cas.
+- Important, low, second avis, corrigé : le titre part avec l'extrait, mais `consent_id` l'ignorait ; il le couvre. `corpus_digest` inchangé, aucun index périmé.
+- Nit, low, second avis, corrigé en partie : plafond 0, prix 0 ou plafond atteint étaient déjà refusés à l'entrée de `build_rag_index` ; seule la seconde vérification ne les voyait pas, elle applique maintenant la même règle.
+- Nit, low, second avis, corrigé : le message de changement cite le taux de change.
+- Nit, low, second avis, corrigé : « 1 extrait » au singulier, en trois langues.
+- Nit, low, auteur, corrigé : destinataire nommé une fois quand l'hébergement commence par son nom.
+- Nit, low, revue, corrigé : la langue du fil de construction est lue avant la seconde vérification, non après.
+- Nit, low, revue, corrigé : `harness-lab.toml` dit de changer la date avec le taux (un taux changé seul garderait l'ancienne date).
+- Pre-existing, low, reporté : `corpus_digest` ignorant le titre, un titre changé seul ne périme pas l'index construit ; le couvrir périmerait les index livrés.
+- Complexité : 0 constat (avertissement calculé en moins de 10 ms, hors de la boucle web).

@@ -311,9 +311,10 @@ def number(value: float, lang: str, digits: int = 0) -> str:
     return text.replace(",", "\0").replace(".", point).replace("\0", group)
 
 
-def small_number(value: float, lang: str) -> str:
-    """A small amount with two significant digits, no trailing zero (« 0,00024 », « 0.021 »)."""
-    digits = 2 if value <= 0 else max(2, 1 - math.floor(math.log10(value)))
+def small_number(value: float, lang: str, extra: int = 0) -> str:
+    """A small amount with two significant digits, no trailing zero (« 0,00024 », « 0.021 »);
+    `extra`: as many decimals more."""
+    digits = extra + 2 if value <= 0 else extra + max(2, 1 - math.floor(math.log10(value)))
     body = number(value, lang, digits)
     point = _SEPARATORS[config.as_language(lang)][1]
     return body.rstrip("0").rstrip(point) if point in body else body

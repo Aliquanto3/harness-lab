@@ -92,9 +92,10 @@ def estimate_usd(
     return (prompt * prices.input_usd_per_mtok + tokens * prices.output_usd_per_mtok) / 1_000_000
 
 
-def cost_text(usd: float, lang: str) -> str:
-    """A small amount in dollars with two significant digits (« 0,00024 $ », « $0.00024 »)."""
-    body = small_number(usd, lang)
+def cost_text(usd: float, lang: str, extra: int = 0) -> str:
+    """A small amount in dollars with two significant digits (« 0,00024 $ », « $0.00024 »), and
+    `extra` decimals more."""
+    body = small_number(usd, lang, extra)
     return f"${body}" if lang == "en" else f"{body} $"
 
 

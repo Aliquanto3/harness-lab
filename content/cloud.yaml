@@ -69,6 +69,7 @@ embedding_warning:
       icon: "database"
       label_text: À l'indexation
       value_text: "{extraits} extraits, {mo} Mo de texte"
+      value_one_text: "{extraits} extrait, {mo} Mo de texte"
     recipient:
       icon: "building"
       label_text: Vers

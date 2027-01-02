@@ -10,6 +10,7 @@ import base64
 import copy
 import importlib.util
 import json
+import re
 import threading
 import time
 from dataclasses import replace
@@ -503,7 +504,7 @@ def test_the_card_says_what_leaves_the_price_and_carries_the_warning(index):  # 
     assert "puis vos questions" in warning["sent_text"]
     assert warning["figure_rows"][3]["label_text"] == "À chaque tour"
     assert warning["figure_rows"][3]["value_text"] == "la question, avec la brique RAG"
-    assert warning["figure_rows"][1]["value_text"].startswith("Mistral AI (")
+    assert warning["figure_rows"][1]["value_text"].startswith("Mistral AI, France ;")
     assert "documents réservés aux RH" in warning["unseen_text"]
     assert warning["confirm_text"] == "Utiliser ce modèle"
     assert warning["catalog_text"] == found["consequence_text"]
@@ -876,12 +877,16 @@ def test_what_the_warning_shows_has_its_own_id(index):  # noqa: ANN001
         active_models.consent_id(other, "fr", chunks, figures),
         active_models.consent_id(entry, "en", chunks, figures),
         active_models.consent_id(entry, "fr", chunks[1:], figures),
+        # The title leaves with the excerpt: another one of the same length is another text.
+        active_models.consent_id(
+            entry, "fr", [chunks[0]._replace(title_text="?"), *chunks[1:]], figures
+        ),
         # J10: another price, rate or rate date is something else to confirm.
         active_models.consent_id(entry, "fr", chunks, replace(figures, usd=figures.usd * 2)),
         active_models.consent_id(entry, "fr", chunks, replace(figures, eur_per_usd=0.9)),
         active_models.consent_id(entry, "fr", chunks, replace(figures, rate_checked=None)),
     }
-    assert len(ids) == 7
+    assert len(ids) == 8
 
 
 def test_a_build_dearer_than_what_is_left_of_the_cap_sends_nothing(index):  # noqa: ANN001
@@ -947,6 +952,76 @@ def test_a_change_between_the_check_and_the_build_state_is_seen(index):  # noqa:
     assert refused.status_code == 409
     assert refused.json()["detail"].startswith("Nothing was sent: what the warning showed has")
     assert provider.requests == [] and session.state == "idle"
+
+
+@pytest.mark.parametrize("margin", [1e-9, 1e-12])
+def test_the_refusal_never_shows_the_same_amount_twice(index, margin):  # noqa: ANN001
+    content, chunks = corpus_chunks()
+    cfg = cfg_for(index)
+    sent = outbound.sendable(content, chunks, "mistral")[0]
+    usd = corpus_figures(cfg.cloud_embeddings[0][0], sent, cfg).usd
+    provider = Embeddings()
+    give_key()
+    session, _ = session_for(values_for(index, cap=usd - margin), provider)
+    client = client_for(session)
+    assert choose(client).status_code == 200
+
+    detail = rebuild(client).json()["detail"]
+
+    found = re.search(r"environ ([\d,]+) \$ .* les ([\d,]+) \$ qui restent", detail)
+    cost, room = (float(text.replace(",", ".")) for text in found.groups())
+    assert cost > room, detail
+    assert provider.requests == []
+
+
+@pytest.mark.parametrize("price", [0.0, 0.1])
+def test_a_cap_reached_before_the_build_starts_refuses_it(index, price):  # noqa: ANN001
+    """The cap's own rule (a call refused once it is reached, even at a price of 0) is asked
+    with the estimate's: no build starts that every batch would refuse."""
+    provider = Embeddings()
+    give_key()
+    pricing = {"input_usd_per_mtok": price, "checked": "2027-01-02"}
+    session, _ = session_for(values_for(index, pricing=pricing), provider)
+    client = client_for(session)
+    assert choose(client).status_code == 200
+    enter = session._enter_rag_job
+
+    def spent_first(*args):  # noqa: ANN002, ANN202
+        record_spend(CallCost(5.0, 0.0, "api"), 0.86)
+        return enter(*args)
+
+    session._enter_rag_job = spent_first
+
+    refused = rebuild(client)
+
+    assert refused.status_code == 409
+    assert "Plafond de dépense de la séance atteint" in refused.json()["detail"]
+    assert provider.requests == [] and session.state == "idle"
+
+
+def test_a_failed_second_check_gives_the_state_back(index):  # noqa: ANN001
+    provider = Embeddings()
+    give_key()
+    session, _ = session_for(values_for(index), provider)
+    client = client_for(session)
+    assert choose(client).status_code == 200
+    confirmed = {"acknowledged": True, "consent_id": shown(client)}
+    enter, content = session._enter_rag_job, session._rag_content
+
+    def unreadable_corpus(*args):  # noqa: ANN002, ANN202
+        previous = enter(*args)
+        session._rag_content = object()
+        return previous
+
+    session._enter_rag_job = unreadable_corpus
+    with pytest.raises(AttributeError):
+        session.build_rag_index(**confirmed)
+    assert session.state == "idle" and provider.requests == []
+
+    session._enter_rag_job, session._rag_content = enter, content
+    assert rebuild(client, **confirmed).status_code == 200
+    wait_build(session)
+    assert provider.requests
 
 
 def test_the_warning_figures_are_those_of_what_is_sent(index):  # noqa: ANN001

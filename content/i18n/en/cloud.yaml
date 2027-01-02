@@ -61,6 +61,7 @@ embedding_warning:
       icon: "database"
       label_text: At indexing
       value_text: "{extraits} excerpts, {mo} MB of text"
+      value_one_text: "{extraits} excerpt, {mo} MB of text"
     recipient:
       icon: "building"
       label_text: To

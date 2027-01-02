@@ -3,6 +3,7 @@ builds from a declaration: the warning, the disclosure, `active_model` (AD-12, A
 
 from __future__ import annotations
 
+import re
 from datetime import date
 from functools import cache
 from typing import TYPE_CHECKING, Any
@@ -12,7 +13,7 @@ from pydantic import BaseModel, field_validator
 
 from harness_lab import config
 from harness_lab.config import CloudEmbedding, CloudModel
-from harness_lab.messages import msg, number, small_number
+from harness_lab.messages import msg, number, plural_form, small_number
 from harness_lab.models.engine import Sampling
 
 if TYPE_CHECKING:
@@ -66,6 +67,7 @@ class FigureRowText(BaseModel):
     icon: str
     label_text: str
     value_text: str
+    value_one_text: str | None = None  # `value_text` for a single excerpt
 
 
 class EmbeddingWarningText(BaseModel):
@@ -212,24 +214,31 @@ def figure_rows(
         body = small_number(value, lang)
         return f"€{body}" if lang == "en" else f"{body} €"
 
+    # A hosting that opens with the provider's name already says who receives: not named twice.
+    provider, hosting = entry.source.provider, entry.source.hosting_text
     dollars = small_number(figures.usd, lang)
     values = {
         "extraits": number(figures.excerpts, lang),
         "mo": small_number(figures.size_bytes / 1_000_000, lang),
-        "fournisseur": entry.source.provider,
-        "hebergement": entry.source.hosting_text,
+        "fournisseur": provider,
+        "hebergement": hosting,
         "euros": euros(figures.eur),
         "dollars": f"${dollars}" if lang == "en" else f"{dollars} $",
         "prix_le": day(figures.price_checked),
         "taux": euros(figures.eur_per_usd),
         "taux_le": day(figures.rate_checked),
     }
+    texts = {key: own.rows[key].value_text for key in FIGURE_KEYS}
+    if plural_form(figures.excerpts, lang) == "one":
+        texts["excerpts"] = own.rows["excerpts"].value_one_text or texts["excerpts"]
+    if re.match(rf"{re.escape(provider)}\b", hosting):
+        texts["recipient"] = "{hebergement}"
     return [
         {
             "key": key,
             "icon": own.rows[key].icon,
             "label_text": own.rows[key].label_text,
-            "value_text": own.rows[key].value_text.format(**values),
+            "value_text": texts[key].format(**values),
         }
         for key in FIGURE_KEYS
     ]

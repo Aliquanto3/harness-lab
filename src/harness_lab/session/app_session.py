@@ -10181,21 +10181,24 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         previous = self._enter_rag_job("index_build", self._build_fr(0, 0), cancel)
         # J10: checked again now that nothing can change any more (a language, a model or the
         # corpus may have changed since the check above).
-        model, content = self._rag_model, self._rag_content
-        if isinstance(model, config.CloudEmbedding):
-            refused = self._rag_build_refusal(model, acknowledged, consent_id)
-            if refused is not None:
-                with self._lock:
-                    self._download_cancel = None
-                self._set_state("idle", previous)
-                self._emit_bricks()
-                raise SendRefused(refused)
-        threading.Thread(
-            target=self._run_build,
-            args=(model, content, cancel, previous, self._language),
-            name="harness-lab-index-build",
-            daemon=True,
-        ).start()
+        try:
+            model, content, lang = self._rag_model, self._rag_content, self._language
+            if isinstance(model, config.CloudEmbedding):
+                refused = self._rag_build_refusal(model, acknowledged, consent_id)
+                if refused is not None:
+                    raise SendRefused(refused)
+            threading.Thread(
+                target=self._run_build,
+                args=(model, content, cancel, previous, lang),
+                name="harness-lab-index-build",
+                daemon=True,
+            ).start()
+        except BaseException:  # refused, or any failure: never left in `index_build`
+            with self._lock:
+                self._download_cancel = None
+            self._set_state("idle", previous)
+            self._emit_bricks()
+            raise
         return self._build_fr(0, 0)
 
     @staticmethod

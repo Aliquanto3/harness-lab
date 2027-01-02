@@ -3093,7 +3093,7 @@ other_models:
     unacknowledged: "Nichts wurde gesendet: Warnung nicht bestätigt. Lesen Sie, was den Arbeitsplatz verlässt, und bestätigen Sie dann."
     over_cap: "Nichts wurde gesendet: Das Indexieren würde etwa {cost} kosten (Schätzung), mehr als die {left}, die unter der Ausgabengrenze der Sitzung ({cap}) bleiben."
     brick_only: "In dieser Version dem RAG-Baustein vorbehalten."
-    changed: "Nichts wurde gesendet: Was die Warnung zeigte, hat sich geändert (Modell, Sprache, Korpus oder Preis). Lesen Sie sie erneut und bestätigen Sie dann."
+    changed: "Nichts wurde gesendet: Was die Warnung zeigte, hat sich geändert (Modell, Sprache, Korpus, Preis oder Wechselkurs). Lesen Sie sie erneut und bestätigen Sie dann."
     price: "Preis: {price} pro Million gesendeter Tokens, erhoben am {checked}"
   undeclared_roles:
     embedding: Embedding (aus dem Dateikopf gelesen)
