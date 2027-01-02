@@ -392,6 +392,25 @@ def test_the_system_refuses_memory_beyond_the_bound(monkeypatch):
     )
 
 
+def test_a_document_that_needs_too_much_memory_is_stopped_for_real():
+    """The real child and a real document: seven million paragraphs, one inside the other,
+    which the parser must all remember."""
+    started = time.monotonic()
+    assert refusal("a.docx", docx("<w:p>" * 7_000_000)) == (
+        "La lecture du document demandait trop de mémoire : elle a été arrêtée."
+    )
+    assert time.monotonic() - started < 25
+    assert nothing_written()
+
+
+def test_the_peak_is_the_childs_own():
+    """On Linux, `ru_maxrss` would give the peak of this process, kept across `exec`."""
+    held = bytearray(b"x") * (300 * 2**20)
+    peak = doc_reader.read_document(b"texte", "txt").peak_rss_mb
+    assert len(held) == 300 * 2**20
+    assert 1 < peak < 100
+
+
 def test_without_the_systems_bound_the_parent_kills_the_child(monkeypatch):
     class NoJob:
         def __init__(self, *_):

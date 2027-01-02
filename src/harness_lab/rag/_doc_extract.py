@@ -222,6 +222,9 @@ def extract(data: bytes, kind: str, max_chars: int) -> dict[str, Any]:
         return {"error": refused.code}
     except MemoryError:
         return {"error": "memory"}
+    except expat.ExpatError as exc:  # expat says itself that it has no memory left
+        no_memory = exc.code == expat.errors.codes[expat.errors.XML_ERROR_NO_MEMORY]
+        return {"error": "memory" if no_memory else "damaged"}
     except Exception:  # noqa: BLE001 - whatever a damaged file breaks; its text goes nowhere
         return {"error": "damaged"}
     return {"text": text, "tables": tables}
@@ -265,11 +268,15 @@ def peak_rss_mb() -> float:
         counters = Counters(cb=ctypes.sizeof(Counters))
         query(kernel.GetCurrentProcess(), ctypes.byref(counters), counters.cb)
         peak = counters.PeakWorkingSetSize
+    elif sys.platform == "linux":
+        # Not `ru_maxrss`: across `exec` it keeps the peak of the process that started this
+        # one. `VmHWM` belongs to this program's own memory.
+        with open("/proc/self/status", encoding="ascii", errors="replace") as status:
+            peak = next(int(x.split()[1]) * 1024 for x in status if x.startswith("VmHWM:"))
     else:
         import resource
 
-        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-        peak *= 1 if sys.platform == "darwin" else 1024  # bytes there, kilobytes elsewhere
+        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss  # bytes on macOS
     return round(peak / 1024 / 1024, 1)
 
 
