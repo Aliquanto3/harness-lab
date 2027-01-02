@@ -44556,6 +44556,183 @@ def s_todo_option(r: Run) -> None:
     )
 
 
+def s_todos(r: Run) -> None:
+    """P2: « Tâches de l'agent » above the latest answer, ticked by each `write_todos`;
+    each Orchestration step keeps its list; « Rejouer »,
+    the reload, « Vider », « Annuler » and « Réinitialiser » never leave a stale one; the list
+    recalled to the model is shown in Contexte LLM."""
+    page = r.page
+    panel = page.locator("#chat .todos")
+    states = panel.locator(".todos-item .todos-state")
+    ticked = ["Fait", "En cours", "À faire"]
+    _goto_diagnostic(r)
+    row = _card(r, f"server:llama_server/{LLAMA_FILE}")
+    expect(row).to_be_visible(timeout=20_000)
+    choose = _unfold(row).get_by_role("button", name="Choisir ce modèle")
+    if choose.count():  # no button when `todo_option` already chose it
+        seq = r.ev.mark()
+        choose.click()
+        ended = r.ev.wait("model_load_ended", seq, timeout=30)
+        r.check(ended["payload"]["status"] == "ok", "todos P2 : modèle local choisi")
+    r.goto_app()
+    r.launch("native_tools")
+    expect(panel).to_have_count(0)
+
+    def option() -> None:
+        detail = open_brick(page, "tools")
+        options = detail.locator("details.brick-options")
+        if options.get_attribute("open") is None:
+            options.locator("summary").click()
+        detail.locator(".brick-option-item", has_text="Liste de tâches").get_by_role(
+            "switch"
+        ).click()
+
+    option()
+    detail = page.locator(".brick-options")
+    for other in ("Calculatrice", "Lecture de fichier"):  # one token per byte
+        detail.locator(".brick-option-item", has_text=other).get_by_role("switch").click()
+    close_brick(page)
+    r.set_brick("Prompt système", False)
+    r.set_brick("Mémoire courte", False)
+
+    def fits(label: str) -> None:
+        page.locator("#chat").evaluate("(n) => { n.scrollTop = n.scrollHeight; }")
+        m = page.evaluate(
+            """() => { const all = (s) => [...document.querySelectorAll(s)];
+            const r = (s) => all(s).at(-1).getBoundingClientRect();
+            const c = r('#chat'), a = r('#chat .bubble-model');
+            const l = r('#chat .todos-list'), p = r('#chat .todos');
+            return {answer: a.top < c.bottom - 8 && a.bottom > c.top + 8, list: l.height,
+            wide: p.left >= c.left - 1 && p.right <= c.right + 1, view: innerHeight}; }"""
+        )
+        # The same page without the list: the conversation keeps its height to the pixel.
+        m["chat"] = page.evaluate(
+            """() => { const c = document.querySelector('#chat');
+            const p = c.querySelector('.todos'), before = c.clientHeight;
+            p.style.display = 'none'; const without = c.clientHeight;
+            p.style.display = ''; return [before, without]; }"""
+        )
+        r.check(
+            m["answer"]
+            and m["wide"]
+            and m["chat"][0] == m["chat"][1]
+            and m["list"] <= m["view"] * 0.25 + 1,
+            f"todos P2 : douze tâches, la liste reste bornée et la réponse à l'écran ({label})",
+            str(m),
+        )
+        r.shot(f"p2-todos-{label}")
+
+    focus = page.locator("section[data-pane='human'] button[data-action='focus']")
+    title = {"de": "Aufgaben des Agenten", "en": "The agent's tasks", "fr": "Tâches de l'agent"}
+    for lang, words in title.items():  # the language changes on an empty conversation only
+        r.api("POST", "/api/intentions/language", {"language": lang})
+        r.goto_app()
+        r.send("Continue, avec une longue liste.")
+        expect(panel.locator(".todos-title b")).to_have_text(words, timeout=5000)
+        expect(states).to_have_count(12)
+        for width, height in ((1280, 720), (1366, 768)):
+            page.set_viewport_size({"width": width, "height": height})
+            fits(f"{lang}-{width}")
+        focus.click()  # as on a phone: four panes at 390 px leave none of them readable
+        page.set_viewport_size({"width": 390, "height": 844})
+        fits(f"{lang}-390")
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        focus.click()
+        seq = r.ev.mark()
+        page.click("#clear-conversation")
+        r.ev.wait("conversation_cleared", seq)
+        r.wait_idle()
+    expect(panel).to_have_count(0, timeout=5000)
+
+    r.send("Prépare le compte rendu, avec une liste de tâches.")
+    expect(states).to_have_text(ticked, timeout=5000)
+    expect(panel.locator(".todos-title")).to_have_text("Tâches de l'agent 1 sur 3 faites")
+    expect(panel.locator(".todos-item svg.ico")).to_have_count(3)
+    r.check(
+        page.evaluate(
+            "() => document.querySelector('#chat .todos').nextElementSibling"
+            ".classList.contains('bubble-model')"
+        )
+        and panel.locator(".todos-list").get_attribute("tabindex") is None,
+        "todos P2 : la liste est au-dessus de la réponse, sans arrêt clavier inutile",
+    )
+    said = page.locator(".todos-live").inner_text()
+    r.check(
+        said == "Fait : Lire les notes. En cours : Relever les décisions. 1 sur 3 faites.",
+        "todos P2 : le lecteur d'écran n'entend que les tâches qui changent",
+        said,
+    )
+    r.shot("p2-todos")
+    steps = page.locator(
+        "#orch-scroll .turn-step", has=page.locator(".turn-step-title", has_text="Liste de tâches")
+    )
+    expect(steps).to_have_count(2)
+    seen = []
+    for i in range(2):
+        line = steps.nth(i).locator(".turn-step-line")
+        if line.get_attribute("aria-expanded") != "true":
+            line.click()
+        seen.append(steps.nth(i).locator(".todos-state").all_inner_texts())
+    r.check(
+        seen == [["En cours", "À faire", "À faire"], ticked],
+        "todos P2 : chaque étape d'Orchestration montre la liste de son appel",
+        str(seen),
+    )
+    r.shot("p2-todos-orchestration")
+
+    r.send("Merci.")
+    expect(page.locator("#ctx")).to_contain_text("rappelée par le harnais", timeout=5000)
+    expect(states).to_have_text(ticked)
+    r.check(True, "todos P2 : sans mémoire courte, la liste rappelée se lit dans « Contexte LLM »")
+
+    r.send("Continue, avec une longue liste.")
+    expect(states).to_have_count(12, timeout=5000)
+    expect(panel).to_contain_text("<b>Balise</b> à relire en entier")
+    expect(panel.locator(".todos-list b")).to_have_count(0)
+    listing = panel.locator(".todos-list")
+    expect(listing).to_have_attribute("tabindex", "0")
+
+    fits("1600")
+    page.emulate_media(color_scheme="dark", reduced_motion="reduce")
+    fits("sombre")
+    page.emulate_media(color_scheme="light", reduced_motion="no-preference")
+    # The guided tour's box alone fills a short Vue humain, with or without a list: hidden.
+    page.locator("#guide-hide").click()
+    page.set_viewport_size({"width": 1280, "height": 720})
+    _toggle_projection(page, stage=True)  # two panes on the stage, as a room sees it
+    fits("projection")
+    _toggle_projection(page)
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    listing.focus()
+    page.keyboard.press("Home")
+    page.keyboard.press("End")
+    r.check(
+        listing.evaluate("(n) => document.activeElement === n && n.scrollTop > 0"),
+        "todos P2 : la longue liste se parcourt au clavier",
+    )
+
+    option()  # off: the replayed turn writes nothing
+    close_brick(page)
+    r.replay()
+    expect(states).to_have_text(ticked, timeout=5000)
+    r.check(True, "todos P2 : « Rejouer » remet la liste d'avant le tour rejoué")
+    r.reload_app()
+    expect(states).to_have_text(ticked, timeout=10_000)
+    r.check(True, "todos P2 : au rechargement, la liste de la séance, pas celle d'un ancien appel")
+    seq = r.ev.mark()
+    page.click("#clear-conversation")
+    r.ev.wait("conversation_cleared", seq)
+    expect(panel).to_have_count(0, timeout=5000)
+    page.locator("#d2-undo-button").click()
+    expect(states).to_have_text(ticked, timeout=5000)
+    r.check(True, "todos P2 : « Vider » retire la liste, « Annuler » la remet")
+    seq = r.ev.mark()
+    page.click("#reset-button")
+    r.ev.wait("harness_reset", seq)
+    expect(panel).to_have_count(0, timeout=5000)
+    r.check(True, "todos P2 : « Réinitialiser » retire la liste")
+
+
 SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("setup_screen", s_setup_screen),  # U6: before any choice of model, as `diagnostic_accueil`
     ("diagnostic_accueil", s_diagnostic_accueil),  # A3: before `diagnostic`, which chooses a model
@@ -44710,6 +44887,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("security_challenges", s_security_challenges),  # K10: « Défis sans guide »
     ("facture", s_facture),  # K6: « La facture », local then priced cloud
     ("todo_option", s_todo_option),  # P1: the to-do list sub-option and its warning
+    ("todos", s_todos),  # P2: the list in the Vue humain
 ]
 
 

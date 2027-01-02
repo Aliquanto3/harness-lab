@@ -739,6 +739,8 @@ class TurnState:
     # reasoning brick is effective (an off brick contributes nothing, AD-12); else `None`.
     resend: str | None = None
     resend_tags: tuple[str, str] = THINK_TAGS
+    # P2: the to-do list the history sent no longer carries, recalled to the model.
+    todos_recall: str | None = None
     # L2: the model the calls are for; `AppSession._targeted` sets it with what depends on it
     # (`resend`, `resend_tags`).
     target: ModelTarget = ACTIVE
@@ -983,6 +985,22 @@ def _todos_problem(arguments: dict[str, Any]) -> Message | None:
         if status not in ("pending", "in_progress", "done"):
             return Message("todos.invalid.status", n=n, status=str(status))
     return None
+
+
+def _todos_read(history: list[Exchange], todos: list[dict[str, Any]]) -> bool:
+    """P2: whether the last valid `write_todos` call of `history` wrote the list `todos`. A
+    refused call stays in the history as the model wrote it: its items are checked again."""
+    for ex in reversed(history):
+        for step in reversed(ex.steps):
+            for call in reversed(step.get("tool_calls") or []):
+                arguments = call["arguments"]
+                items = arguments.get("items") if isinstance(arguments, dict) else None
+                if call["name"] != WRITE_TODOS or not isinstance(items, list):
+                    continue
+                if _todos_problem({"items": items}) is None:
+                    written = [(i["text"].strip(), i["status"]) for i in items]
+                    return written == [(t["text"], t["status"]) for t in todos]
+    return False
 
 
 def new_turn_summary() -> dict[str, Any]:
@@ -5731,7 +5749,9 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             asked = "rag" in effective and self._rag_rerank
             rerank = asked and self._reranker is not None
         skipped = self._rerank_skipped_fr() if asked and not rerank else None
+        sent = history if "short_memory" in effective else []
         return TurnState(
+            todos_recall=self._todos_recall(sent) if WRITE_TODOS in tools else None,
             history=tuple(history),
             system_prompt=prompt if prompt is not None else self._default_prompt,
             effective=effective,
@@ -6092,6 +6112,10 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         user = [*rag, *joined, Part(SegmentKind.USER_MESSAGE, message)]
         if state.injection:  # AD-13: added before the message, never rewriting it
             user.insert(0, Part(SegmentKind.HOOK_INJECTION, state.injection, "hooks", "hooks.h3"))
+        if state.todos_recall:  # P2: in this message, never one of its own: a strict template
+            label = self._t("todos.recall_label")  # refuses two `user` messages in a row; and
+            owner = ("tools", "core.harness")  # the turn's own `write_todos` come after it
+            user.insert(0, Part(SegmentKind.HISTORY, state.todos_recall, *owner, label=label))
         messages.append({"role": "user", "content": user})
         messages += self._step_messages(
             steps or [],
@@ -7021,6 +7045,23 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                 )
             )
         return specs
+
+    def todos(self) -> list[dict[str, Any]]:
+        """P2: the conversation's to-do list, as the page reads it back (`/api/todos`)."""
+        with self._lock:
+            return list(self._todos)
+
+    def _todos_recall(self, history: list[Exchange]) -> str | None:
+        """P2: the current list as recalled to the model, `None` when `history` (what is sent
+        of it) still carries the call that wrote it. One line per task, whatever its text."""
+        todos = self.todos()
+        if not todos or _todos_read(history, todos):
+            return None
+        lines = (
+            f"- {self._t('todos.status.' + t['status'])} : {' '.join(t['text'].split())}"
+            for t in todos
+        )
+        return "\n".join([self._t("todos.recall"), *lines])
 
     def _write_todos(self, items: list[dict[str, Any]]) -> str:
         """P1: `write_todos` replaces the conversation's to-do list (`items` checked by
@@ -8207,7 +8248,9 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                 kept = history[n - k :] if k else []
                 if compacted:
                     kept = [stub, *kept]
-                _, payload = self._render(replace(state, history=tuple(kept)), message, None, steps)
+                recall = self._todos_recall(kept) if WRITE_TODOS in state.tools else None
+                fewer = replace(state, history=tuple(kept), todos_recall=recall)
+                _, payload = self._render(fewer, message, None, steps)
                 if payload["overflow"]:
                     return False
                 return not compacted or payload["used"] + bound <= payload["usable"]
