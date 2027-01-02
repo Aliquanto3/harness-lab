@@ -5,9 +5,9 @@ raisonnement, mémoire, prompt système, outils, RAG, MCP, skills, hooks, sous-a
 compression du contexte et cache. Démonstrateur pédagogique local, qui tourne sur CPU, sans GPU ;
 interface en français, en anglais et en allemand.
 
-![Démonstration de HarnessLab : le LLM nu ne connaît pas l'heure ; avec la brique Outils, le modèle appelle get_datetime et chaque étape s'affiche ; puis la jauge du cache, la carte du harnais, les ateliers LLM, RAG et MCP, et la page Sécurité](docs/assets/harness-lab-demo.gif)
+![Démonstration de HarnessLab : le LLM nu ne connaît pas l'heure ; avec la brique Outils, le modèle appelle get_datetime et chaque étape s'affiche ; puis le bilan « Dépense », la carte du harnais, les ateliers LLM, RAG et MCP, et les pages Évaluation et Sécurité](docs/assets/harness-lab-demo.gif)
 
-*Même question, sans puis avec outils : le LLM nu avoue ne pas connaître l'heure ; avec les outils, il appelle `get_datetime` et chaque étape s'affiche. Puis la jauge du cache et la carte du harnais, l'Atelier LLM, l'Atelier RAG, l'Atelier MCP et la page Sécurité. [Version vidéo (MP4)](docs/assets/harness-lab-demo.mp4). [Captures à la charte v2.1, en clair et en sombre](docs/media/charte-v2/).*
+*Même question, sans puis avec outils, en suivant le parcours guidé : le LLM nu ne peut pas connaître l'heure ; avec les outils, il appelle `get_datetime` et chaque étape s'affiche. Puis le bilan « Dépense », la carte du harnais, l'Atelier LLM, l'Atelier RAG, l'Atelier MCP, la page Évaluation (trois essais côte à côte) et la page Sécurité. [Version vidéo (MP4)](docs/assets/harness-lab-demo.mp4). [Captures de l'interface précédente, en clair et en sombre](docs/media/charte-v2/).*
 
 ## Comment ça marche
 

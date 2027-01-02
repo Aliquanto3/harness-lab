@@ -9845,6 +9845,11 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     )
     # CAP-8: a logo per server, a local SVG (no network request), loaded; GitHub's white
     # Invertocat too, its dark-theme variant (hidden in the light theme).
+    # Read once every download has ended: an image that failed is `complete` too, 0 px wide.
+    page.wait_for_function(
+        "() => [...document.querySelectorAll('#mcp-servers .mcp-server-logo')]"
+        ".every(i => i.complete)"
+    )
     logos = page.locator("#mcp-servers .mcp-server-logo").evaluate_all(
         "items => items.map(i => [i.getAttribute('src'), i.naturalWidth > 0,"
         " getComputedStyle(i).display !== 'none'])"
@@ -25412,7 +25417,7 @@ def _rag_lab_chunking(r: Run) -> None:
             "Par paragraphes",
             "Par le sens (phrases)",
             "Parent-enfant",
-            "Avec contexte (contextual retrieval)",
+            "Contextual retrieval (avec contexte)",
         ],
         "les quatre options du découpage",
         str(select.locator("option").all_inner_texts()),
@@ -25435,7 +25440,7 @@ def _rag_lab_chunking(r: Run) -> None:
 
     _rag_mode(r, "compose")
     _seq_row(r, "chunking").locator("select.rag-option").select_option(
-        label="Avec contexte (contextual retrieval)"
+        label="Contextual retrieval (avec contexte)"
     )
     time.sleep(0.8)
     ended, seq = _rag_lab_run(r)
@@ -32418,15 +32423,15 @@ def s_compaction(r: Run) -> None:
         " : b.classList.contains('bubble-user') ? 'user' : 'model')"
     )
     r.check(
-        "Résumé (compaction)" in bubble.inner_text()
+        "Compaction (résumé)" in bubble.inner_text()
         and order[:1] == ["résumé"]
         and order.count("user") == 3,  # the kept exchange, the refused one, the resent one
-        "Vue humain : la bulle « Résumé (compaction) » à la place du premier échange résumé",
+        "Vue humain : la bulle « Compaction (résumé) » à la place du premier échange résumé",
         str(order),
     )
     ctx = page.locator("#ctx").inner_text()
     r.check(
-        "Résumé (compaction)" in ctx,
+        "Compaction (résumé)" in ctx,
         "Contexte LLM : le résumé avec son libellé, les échanges résumés masqués",
         ctx[:300].replace("\n", " | "),
     )

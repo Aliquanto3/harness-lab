@@ -1000,9 +1000,14 @@ def test_module_10_evaluates_the_agent_in_45_minutes_and_the_programme_totals_8h
     assert "6. Sécurité | 45 min" in guide  # E1
     assert "10. Évaluer l'agent | 45 min" in guide and "11. Conclusion | 30 min" in guide
     assert "onze modules (8 h)" in (root / "README.md").read_text("utf-8")
-    assert "11 modules de formation · 8 h" in (
-        (root / "tools" / "demo" / "compose.py").read_text("utf-8")
-    )
+    # The end card of the README's GIF counts them itself (V17). `compose.py` needs Pillow, which
+    # the project does not install: its function alone is run.
+    compose = (root / "tools" / "demo" / "compose.py").read_text("utf-8")
+    source = compose[compose.index("def program(") : compose.index("def build(")]
+    scope = {"ROOT": root, "re": re}
+    exec(source, scope)  # noqa: S102
+    assert scope["program"]() == (11, "8 h")
+    assert "{modules} modules de formation · {length}" in compose
 
 
 def test_explain_simply_sits_in_the_skills_module_and_familiar_examples_open_the_program():
