@@ -249,3 +249,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-02 01:13 · V16 · second avis · 0 high, 2 medium, 6 low ; revue lancée · c69c198b
 - 2027-01-02 01:20 · V17 · dev · corrections du second avis faites, répétition réelle 70 s, 2,7 Mo, dépense mesurée ; prise finale après V16 · 5ff06509
 - 2027-01-02 02:04 · V16 · revue passe 1 · 4 medium et 2 low corrigés, E2E 0 échec ; second avis sur corrections, CI et captures en parallèle · 8c445fb3
+- 2027-01-02 02:06 · V16 · second avis sur corrections · 1 medium écarté (choix de la revue : la barre n'a la place que d'un signe, la phrase du bilan nomme le total et le nom accessible dit les deux raisons), 4 low laissés · 8c445fb3
