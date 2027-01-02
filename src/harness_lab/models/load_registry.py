@@ -264,18 +264,20 @@ class LoadRegistry:
         slot: str = GENERATIVE,
         *,
         vram: VramFit | None = None,
+        rss: int | None = None,
     ) -> str | None:
         """The refusal (a `Message`, French as a text, its figures written in the language it
         is rendered in) when loading `label` into `slot` would exceed the budget, else
         `None`. A zero cost (a cloud model) is never refused: it only frees memory. B3 (F4):
         `vram`, an Ollama model not loaded yet that fits the most free card weighs only its
-        RAM part (`vram.ram`, the margin); else its whole cost is weighed in RAM, as before."""
+        RAM part (`vram.ram`, the margin); else its whole cost is weighed in RAM, as before.
+        L3: `rss`, HarnessLab's memory already read, for a list of models."""
         if vram is not None and vram.fits:
             cost_bytes = vram.ram  # the card holds the model: only its RAM part is weighed
         if cost_bytes <= 0:
             return None
         held = self._slots.get(slot)
-        without = self._without(held, releasable=False)
+        without = self._without(held, releasable=False, rss=rss)
         if without + cost_bytes <= self.budget_bytes:
             return None
         stays = Message("models.load_registry.stays", label=held.label) if held else ""
@@ -356,7 +358,9 @@ class LoadRegistry:
         (the previous one released): what it weighs without the model."""
         return self._rss()
 
-    def _without(self, held: _Grant | None, *, releasable: bool = True) -> int:
+    def _without(
+        self, held: _Grant | None, *, releasable: bool = True, rss: int | None = None
+    ) -> int:
         """HarnessLab's RSS without the slot's holder: its share comes off only when it is in
         this process (lot E, E3: a served model's memory was never in the RSS), and never
         below the RSS measured before its engine was created (story 24: mmap'd weights may
@@ -364,7 +368,7 @@ class LoadRegistry:
         model (embedding, reranker, caches) still counts; never above the RSS now (memory
         freed since the base was measured). S3, S24, `releasable=False`: without the LLM
         workshop's models either, which leave before a load that lacks memory (`make_room`)."""
-        rss = self._rss()
+        rss = self._rss() if rss is None else rss
         shares = {
             slot: self._share(grant)
             # A copy: the routes read this while the worker loads and releases.

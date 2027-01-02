@@ -310,6 +310,7 @@ from harness_lab.session.mcp_primitives import (
 )
 from harness_lab.session.refused import SendRefused
 from harness_lab.session.setup import CHAT_TARGET, Outcome, SetupQueue
+from harness_lab.session.subagent_model import LocalModel, SubagentModel
 from harness_lab.session.targets import ACTIVE, ModelTarget
 from harness_lab.skills import SkillsContent, SkillText, load_skills_content
 from harness_lab.subagent import SubagentContent, load_subagent_content
@@ -750,6 +751,8 @@ class TurnState:
     # reasoning brick is effective (an off brick contributes nothing, AD-12); else `None`.
     resend: str | None = None
     resend_tags: tuple[str, str] = THINK_TAGS
+    # P2: the to-do list the history sent no longer carries, recalled to the model.
+    todos_recall: str | None = None
     # L2: the model the calls are for; `AppSession._targeted` sets it with what depends on it
     # (`resend`, `resend_tags`).
     target: ModelTarget = ACTIVE
@@ -996,6 +999,22 @@ def _todos_problem(arguments: dict[str, Any]) -> Message | None:
     return None
 
 
+def _todos_read(history: list[Exchange], todos: list[dict[str, Any]]) -> bool:
+    """P2: whether the last valid `write_todos` call of `history` wrote the list `todos`. A
+    refused call stays in the history as the model wrote it: its items are checked again."""
+    for ex in reversed(history):
+        for step in reversed(ex.steps):
+            for call in reversed(step.get("tool_calls") or []):
+                arguments = call["arguments"]
+                items = arguments.get("items") if isinstance(arguments, dict) else None
+                if call["name"] != WRITE_TODOS or not isinstance(items, list):
+                    continue
+                if _todos_problem({"items": items}) is None:
+                    written = [(i["text"].strip(), i["status"]) for i in items]
+                    return written == [(t["text"], t["status"]) for t in todos]
+    return False
+
+
 def new_turn_summary() -> dict[str, Any]:
     """Story Q14: the counters of a turn that starts (`turn_ended.summary`)."""
     return {
@@ -1046,7 +1065,9 @@ class CaseConfigSnapshot:
     auto_clear: bool = False  # P6: the short memory's automatic clearing, ticked by the learner
 
 
-class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQueue, CloudRag):
+class AppSession(
+    CompressionVariants, CompressionCompare, McpPrimitives, SetupQueue, CloudRag, SubagentModel
+):
     """The only session once HarnessLab has a confirmed model."""
 
     def __init__(
@@ -1095,7 +1116,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         # L2: the engines of the targets other than the active model, by `target_id`, opened at
         # their first call and closed by `_close_aux_engines`.
         self._aux_engines: dict[str, Engine] = {}
-        self._subagent_target: ModelTarget = ACTIVE  # L2: what the next delegation runs on
+        self._init_subagent_model()  # L3: what the next delegation runs on
         self._window_source = "configured"
         # AD-4: the last real `usage.prompt_tokens / Σ estimates` of the main context, by
         # cloud model `id` (`_ratio` reads the active one's).
@@ -1732,17 +1753,20 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             }
             edges.append({"from": "core.harness", "to": "core.model", "crosses_boundary": False})
         nodes: list[dict[str, Any]] = [_CORE_HARNESS, model]
-        if any(b.id == "subagent" for b in wanted):  # AD-11: the same model, a second context
+        if any(b.id == "subagent" for b in wanted):  # AD-11: a second context, L3: its model
             available, reason_text = self._availability("subagent")
+            own = self._subagent_node()
             sub_model = {
-                **model,
+                **(_CORE_MODEL if own else model),
                 "id": "core.model_sub",
                 "label_text": self._t("session.architecture.model_sub"),
                 "available": available,
                 "reason_text": reason_text,
             }
+            sub_model |= own if available else {k: v for k, v in own.items() if k != "reason_text"}
             nodes.append(sub_model)
-            if self._cloud is not None:  # as `core.model`: an edge only across the boundary
+            # As `core.model`: an edge only across the boundary.
+            if sub_model["hosting"] == "network":
                 edges.append(
                     {"from": "core.harness", "to": "core.model_sub", "crosses_boundary": True}
                 )
@@ -2015,7 +2039,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         n = self.cfg.subagent_max_calls
         return {
             "limits_text": self._t("session.bricks.subagent_limits", count=n, tools=tools),
-        }
+        } | self._subagent_choice_card()  # L3
 
     def _outbound_fr(self, brick_id: str, content: BrickContent | None) -> str | None:
         """Story 23: the card's « what leaves the workstation, and where to read it », built
@@ -2426,6 +2450,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         for model in (*self._layer_models.values(), self._witness):  # S24, S3
             model.release()
         self._close_aux_engines()
+        self._unload_local()  # L3
         if self._engine is not None:
             self._engine.close()
             self._engine = None
@@ -2873,25 +2898,29 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                     }
                     | ({"memory": memory} if memory is not None else {}),
                 )
+            self._follow_main_model()  # L3: the sub-agent's local model, still in `model_load`
             self._set_state("idle", idle_text)
             # AD-6, AD-9, AD-12: capabilities, window and model changed with the load.
             self._emit_architecture()
             self._emit_bricks()
             self._emit_preview()
             self._emit_window_state()  # story 26: the choices' costs for the model now active
-            # Story 15 (AD-8): memory changed with the model; an embedding model the budget
-            # refused gets another chance.
-            with self._lock:
-                retry = "rag" in self._wanted and (
-                    self._rag_load_error is not None or self._rerank_load_error is not None
-                )
-            if retry:
-                self._request_rag_sync()
-            with self._lock:  # story 20: the same second chance for Headroom
-                retry = "compression" in self._wanted and self._compression_load_error is not None
-            if retry:
-                self._request_compression_sync()
+            self._retry_components()
         return status
+
+    def _retry_components(self) -> None:
+        """Story 15 (AD-8): memory changed with a model; an embedding model the budget refused
+        gets another chance."""
+        with self._lock:
+            retry = "rag" in self._wanted and (
+                self._rag_load_error is not None or self._rerank_load_error is not None
+            )
+        if retry:
+            self._request_rag_sync()
+        with self._lock:  # story 20: the same second chance for Headroom
+            retry = "compression" in self._wanted and self._compression_load_error is not None
+        if retry:
+            self._request_compression_sync()
 
     def _make_room(self, choice: ModelChoice, window: int | None) -> None:
         """S3, S24, on the worker, the active model released: the LLM workshop's models leave
@@ -3177,8 +3206,9 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
     def _release(self) -> None:
         """AD-8: the active model is closed and leaves the registry before anything loads;
         the registry forgets it even when `close()` fails (raised afterwards). L2: the other
-        targets' engines are closed with it."""
+        targets' engines are closed with it, L3: the sub-agent's local model too."""
         self._close_aux_engines()
+        self._unload_local()
         with self._lock:
             engine = self._engine
             self._engine, self._caps, self._cloud, self._active = None, None, None, None
@@ -3202,47 +3232,61 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         if choice.entry is not None:
             self._install_cloud(choice.entry, configured)
         else:
-            if choice.kind == "server":  # story 18: its adapter; nothing loads in-process
-                engine = self._server_factory(choice.server, n_ctx=configured)
-            else:
-                # Story 24: HarnessLab without the model, measured after the release and
-                # before the engine: the floor of any later refusal's remainder.
-                base = self._load_registry.baseline()
-                try:
-                    engine = self._engine_factory(choice.ref, n_ctx=configured)
-                except Exception as exc:  # lot E (E6): llama.cpp's message is the detail
-                    raise _LoadFailed(
-                        Message("session.load.failed.file"),
-                        probe_module.incompatible_fr(),
-                        detail=str(exc) or type(exc).__name__,
-                    ) from exc
-            try:
-                meta = engine.metadata()
-                caps = capabilities_for(meta)
-                if caps.incompatible_reason:
-                    raise _LoadFailed(
-                        Message("session.load.incompatible_model"),
-                        caps.incompatible_reason,
-                        caps.incompatible_reason,
-                    )
-                # AD-9: min(configured, native, the server's own context).
-                effective, source = window_for(meta, configured)
-                if hasattr(engine, "use_window"):  # `ollama_raw`: num_ctx = this window
-                    engine.use_window(effective)
-                labels = self._load_labels()
-            except BaseException:
-                engine.close()
-                raise
+            local = self._open_local(choice, configured)
+            base = local.base
             with self._lock:
-                self._engine, self._caps, self._cloud = engine, caps, None
-                if hasattr(engine, "language"):  # a served engine traces its own texts
-                    engine.language = self._language
-                self._model_name, self._meta = choice.label, meta
+                self._engine, self._caps, self._cloud = local.engine, local.caps, None
+                self._model_name, self._meta = choice.label, local.meta
                 self._read_warm = False  # story 26: its first call warms it up
-                self._window = effective
-                self._window_source = source
-                self._labels = labels
+                self._window = local.window
+                self._window_source = local.window_source
+                self._labels = local.labels
                 self._active = choice
+        self._grant_slot(choice, configured, window, base)
+
+    def _open_local(self, choice: ModelChoice, configured: int) -> LocalModel:
+        """The engine of the local or served `choice`, with what its calls need; raises on
+        failure, the engine closed first. L3: the active model's, or the sub-agent's own."""
+        base: int | None = None
+        if choice.kind == "server":  # story 18: its adapter; nothing loads in-process
+            engine = self._server_factory(choice.server, n_ctx=configured)
+        else:
+            # Story 24: HarnessLab without the model, measured after the release and
+            # before the engine: the floor of any later refusal's remainder.
+            base = self._load_registry.baseline()
+            try:
+                engine = self._engine_factory(choice.ref, n_ctx=configured)
+            except Exception as exc:  # lot E (E6): llama.cpp's message is the detail
+                raise _LoadFailed(
+                    Message("session.load.failed.file"),
+                    probe_module.incompatible_fr(),
+                    detail=str(exc) or type(exc).__name__,
+                ) from exc
+        try:
+            meta = engine.metadata()
+            caps = capabilities_for(meta)
+            if caps.incompatible_reason:
+                raise _LoadFailed(
+                    Message("session.load.incompatible_model"),
+                    caps.incompatible_reason,
+                    caps.incompatible_reason,
+                )
+            # AD-9: min(configured, native, the server's own context).
+            effective, source = window_for(meta, configured)
+            if hasattr(engine, "use_window"):  # `ollama_raw`: num_ctx = this window
+                engine.use_window(effective)
+            labels = self._load_labels()
+            if hasattr(engine, "language"):  # a served engine traces its own texts
+                engine.language = self._language
+        except BaseException:
+            engine.close()
+            raise
+        return LocalModel(choice, engine, caps, meta, effective, source, labels, base)
+
+    def _grant_slot(
+        self, choice: ModelChoice, configured: int, window: int | None, base: int | None
+    ) -> None:
+        """AD-8: `choice`, just opened, holds the generative slot."""
         # A cloud model is granted too (cost 0): the registry names the active model. Lot E
         # (E3): only a file's cost is in HarnessLab's RSS, never a served model's.
         in_process = choice.kind == "file"
@@ -3327,9 +3371,12 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         if target.kind == "active":
             ready = self._engine is not None
             return ready, None if ready else Message("session.availability.no_model")
+        if target.kind == "local":  # L3: the sub-agent's own, once loaded
+            reason = self._local_unavailable(target)
+            return reason is None, reason
         entry = target.entry
-        if target.kind == "local" or entry is None:
-            return False, Message(f"{why}.two_local")
+        if entry is None:  # L3: a setting that names nothing known any more
+            return False, Message(f"{why}.unknown", target=target.target_id)
         if self.cfg.cloud_model(entry.id) is None:
             return False, Message(f"{why}.disabled", model=entry.model, provider=entry.provider)
         if config.cloud_key(entry) is None:
@@ -3350,11 +3397,20 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         if entry is not None:
             return ActiveModel(**active_model(entry, self._language))
         if target.kind != "active":
-            raise ValueRefused("session.targets.unavailable.two_local")
+            local = self._loaded_local(target)
+            if local is None:
+                raise self._no_target(target)
+            return ActiveModel(**self._model_payload(local.choice))
         model = self.active_model()
         if model is None:
             raise ValueRefused("session.availability.no_model")
         return ActiveModel(**model)
+
+    def _no_target(self, target: ModelTarget) -> ValueRefused:
+        """Why `target` has neither engine nor cloud entry, to raise."""
+        _, reason = self._target_available(target)
+        assert isinstance(reason, Message)
+        return ValueRefused(reason)
 
     def _target_engine(self, target: ModelTarget) -> tuple[Engine, Capabilities, CloudModel | None]:
         """The engine of `target`, its capabilities and its cloud entry. A cloud model other
@@ -3368,7 +3424,10 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                 raise ValueRefused("session.availability.no_model")
             return self._engine, self._caps, self._cloud
         if entry is None:
-            raise ValueRefused("session.targets.unavailable.two_local")
+            local = self._loaded_local(target)
+            if local is None:
+                raise self._no_target(target)
+            return local.engine, local.caps, None
         key = config.cloud_key(entry)
         if key is None:
             raise ValueRefused(
@@ -3389,7 +3448,9 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         """AD-9: the window of a call's gauge and its source. Another cloud model takes its
         own (`window`, else `context`, within its `tpm`), never the one configured for the
         active model."""
-        entry = target.entry
+        entry, local = target.entry, self._loaded_local(target)
+        if local is not None:
+            return local.window, local.window_source
         if entry is None or self._is_active(target):
             return self._window, self._window_source
         window, source = config.cloud_window(entry, entry.context)
@@ -5628,7 +5689,8 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             caps = cloud_capabilities(state.target.entry)
             brick_on = brick_on and caps.reasoning
         else:
-            caps = self._caps
+            local = self._loaded_local(state.target)
+            caps = local.caps if local is not None else self._caps
         always = caps is not None and caps.reasoning_always
         if self._ratio_key() == "sub":
             brick_on = brick_on and self._contributes("reasoning", "sub")
@@ -5746,7 +5808,9 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             asked = "rag" in effective and self._rag_rerank
             rerank = asked and self._reranker is not None
         skipped = self._rerank_skipped_fr() if asked and not rerank else None
+        sent = history if "short_memory" in effective else []
         return TurnState(
+            todos_recall=self._todos_recall(sent) if WRITE_TODOS in tools else None,
             history=tuple(history),
             system_prompt=prompt if prompt is not None else self._default_prompt,
             effective=effective,
@@ -6107,6 +6171,10 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         user = [*rag, *joined, Part(SegmentKind.USER_MESSAGE, message)]
         if state.injection:  # AD-13: added before the message, never rewriting it
             user.insert(0, Part(SegmentKind.HOOK_INJECTION, state.injection, "hooks", "hooks.h3"))
+        if state.todos_recall:  # P2: in this message, never one of its own: a strict template
+            label = self._t("todos.recall_label")  # refuses two `user` messages in a row; and
+            owner = ("tools", "core.harness")  # the turn's own `write_todos` come after it
+            user.insert(0, Part(SegmentKind.HISTORY, state.todos_recall, *owner, label=label))
         messages.append({"role": "user", "content": user})
         messages += self._step_messages(
             steps or [],
@@ -6233,26 +6301,30 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         tools (`_tool_definitions` reads only `tools` and `loadable`). `read_before` (story
         32): the segments of the previous call of the same context in the turn, whose common
         prefix is « déjà lu ». `target` (L2): the model the context is for, the active one by
-        default (a sub-agent's: its own `sub.target`); any other is a cloud model, so needs
-        no model loaded."""
+        default (a sub-agent's: its own `sub.target`); a cloud one needs no model loaded, a
+        local one (L3) is the sub-agent's own."""
         state = self._targeted(state, target)
-        if target.kind != "active":
+        local = self._loaded_local(target)
+        if target.kind != "active" and local is None:
             if target.entry is None:
-                raise ValueRefused("session.targets.unavailable.two_local")
+                raise self._no_target(target)
             if self._cloud_content is None:
                 self._cloud_content = self._localized(load_cloud_content)
             if self._labels is None:
                 self._labels = self._load_labels()
         if self._target_entry(target) is not None:
             return self._render_chat(state, message, call_id, steps, sub, read_before)
-        assert self._engine is not None and self._caps is not None and self._labels is not None
-        meta = self._engine.metadata()
+        engine = local.engine if local is not None else self._engine
+        caps = local.caps if local is not None else self._caps
+        assert engine is not None and caps is not None and self._labels is not None
+        window, window_source = self._target_window(target)
+        meta = engine.metadata()
         template_vars: dict[str, Any] = {}
-        if self._caps.reasoning_variable:  # AD-6: the brick sets the template's variable
-            template_vars[self._caps.reasoning_variable] = self._reasoning_on(state)
+        if caps.reasoning_variable:  # AD-6: the brick sets the template's variable
+            template_vars[caps.reasoning_variable] = self._reasoning_on(state)
         rendered = render_context(
-            self._engine,
-            self._caps.chat_template or "",
+            engine,
+            caps.chat_template or "",
             self._sub_messages(sub, steps or [], state.effective)
             if sub
             else self._messages(state, message, steps),
@@ -6270,12 +6342,12 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         rendered.seen = seen_prefix(read_before, rendered.segments)
         payload = gauge(
             rendered.segments,
-            window=self._window,
+            window=window,
             reserve=self._reserve_of(state),
             near_limit_ratio=self.cfg.near_limit_ratio,
             clear_ratio=self.cfg.clear_ratio,  # P6: the first tier
             labels=self._labels,
-            window_source=self._window_source,
+            window_source=window_source,
             categories=self._categories(),
             seen=rendered.seen,
         )
@@ -7037,6 +7109,23 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             )
         return specs
 
+    def todos(self) -> list[dict[str, Any]]:
+        """P2: the conversation's to-do list, as the page reads it back (`/api/todos`)."""
+        with self._lock:
+            return list(self._todos)
+
+    def _todos_recall(self, history: list[Exchange]) -> str | None:
+        """P2: the current list as recalled to the model, `None` when `history` (what is sent
+        of it) still carries the call that wrote it. One line per task, whatever its text."""
+        todos = self.todos()
+        if not todos or _todos_read(history, todos):
+            return None
+        lines = (
+            f"- {self._t('todos.status.' + t['status'])} : {' '.join(t['text'].split())}"
+            for t in todos
+        )
+        return "\n".join([self._t("todos.recall"), *lines])
+
     def _write_todos(self, items: list[dict[str, Any]]) -> str:
         """P1: `write_todos` replaces the conversation's to-do list (`items` checked by
         `_todos_problem`); the harness numbers the tasks and the model reads one line back."""
@@ -7066,7 +7155,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         state, cancel = ctx
         self._subs += 1
         sub = _SubContext(
-            f"sub{self._subs}", task, text.prompt, state.subagent_tools, self._subagent_target
+            f"sub{self._subs}", task, text.prompt, state.subagent_tools, self._subagent_now()
         )
         journal = self._journal()
         started = time.monotonic()
@@ -7095,7 +7184,12 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         ):
             journal.emit(
                 "subagent_started",
-                {"task": task, "tools": list(sub.tools), "phase_label": text.phase_label_text},
+                {
+                    "task": task,
+                    "tools": list(sub.tools),
+                    "phase_label": text.phase_label_text,
+                    "model": self.subagent_model(sub.target),
+                },
             )
             try:
                 outcome = self._run_subagent(sub, state, cancel, figures)
@@ -7224,6 +7318,11 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         if target.entry is not None:
             ratio = self._ratio_of(target.entry)
             return round(estimate * (ratio if uncapped else min(1.0, ratio))), True
+        if (local := self._loaded_local(target)) is not None:
+            try:
+                return len(local.engine.tokenize(text)), False
+            except Exception:  # noqa: BLE001 - as below
+                return estimate, True
         if self._cloud is not None or self._engine is None:
             ratio = self._ratios.get(self._cloud.id if self._cloud else "", self.cfg.estimate_ratio)
             return round(estimate * (ratio if uncapped else min(1.0, ratio))), True
@@ -7245,8 +7344,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         Fills `figures` (`calls`, `context_tokens`) as it goes. L2: on `sub.target`; one that
         cannot be called fails the delegation with its reason, nothing sent."""
         journal = self._journal()
-        available, reason = self._target_available(sub.target)
-        if not available and reason is not None:
+        if (reason := self._subagent_unavailable(sub.target, sub.tools)) is not None:
             self._error(
                 Message("delegation.error.message"), reason, Message("delegation.error.effect")
             )
@@ -7279,7 +7377,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                 figures["kept_tokens"] = _kind_tokens(payload, SegmentKind.TOOL_RESULT)
                 figures["estimated"] = int(payload.get("usage_source") == "estimate")
                 if previous is not None:
-                    self._check_prefix(*previous, rendered.ids)
+                    self._check_prefix(*previous, rendered.ids, self._target_engine(sub.target)[0])
                 if payload["overflow"]:
                     self._emit_overflow(payload, getattr(rendered, "raw_total", None))
                     return _SubOutcome(
@@ -8187,6 +8285,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                 self._emit_memory()
         self._reconfigured(before, after)
         self._emit_guide()  # H1: the tour as it stood before the erasure
+        self._settle_local()  # L3
         return snap.kind
 
     def _emit_spend_reset(self, touched: bool) -> None:
@@ -8222,7 +8321,9 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                 kept = history[n - k :] if k else []
                 if compacted:
                     kept = [stub, *kept]
-                _, payload = self._render(replace(state, history=tuple(kept)), message, None, steps)
+                recall = self._todos_recall(kept) if WRITE_TODOS in state.tools else None
+                fewer = replace(state, history=tuple(kept), todos_recall=recall)
+                _, payload = self._render(fewer, message, None, steps)
                 if payload["overflow"]:
                     return False
                 return not compacted or payload["used"] + bound <= payload["usable"]
@@ -8836,6 +8937,8 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                 self._cag_forget()  # V1.2 story 10: another corpus
                 if hasattr(self._engine, "language"):  # a served engine's own traces
                     self._engine.language = language
+                if self._local_target and hasattr(self._local_target.engine, "language"):  # L3
+                    self._local_target.engine.language = language
             config.clear_content_caches()
             self._load_messages()  # languages (5/5): traced once, in the new language
             self._reload_texts()
@@ -9195,14 +9298,16 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         def apply() -> None:
             self._rag_lab_asked.clear()
             self._close_aux_engines()  # L2: in `idle`, no call is using them
-            self._subagent_target = ACTIVE  # L2: as at launch
+            self._reset_subagent()  # L3: as at launch, the target of the settings
             self._permission_rules = self._provided_rules  # decision 7: the rules shipped
             # S11: the learner's text, forgotten before `harness_reset` tells the pages.
             self._layers.forget()
 
         snap = self._reconfigure(None, apply, undo_kind="reset")
         self._mcp_lab_reset()
-        return snap is not None and self._undo_arm(snap)
+        undoable = snap is not None and self._undo_arm(snap)
+        self._settle_local()  # L3
+        return undoable
 
     def _reconfigure(
         self,
@@ -11643,10 +11748,12 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             {"limit": limit, "message_text": self._t(f"session.limits.{limit}", n=n)},
         )
 
-    def _check_prefix(self, previous_ids: list[int], raw: str, ids: list[int]) -> None:
-        """AD-4: within a turn, call n+1 should extend call n and its output (append only)."""
-        assert self._engine is not None
-        expected = previous_ids + self._engine.tokenize(raw)
+    def _check_prefix(
+        self, previous_ids: list[int], raw: str, ids: list[int], engine: Engine
+    ) -> None:
+        """AD-4: within a turn, call n+1 should extend call n and its output (append only).
+        `engine`: the one that answered them."""
+        expected = previous_ids + engine.tokenize(raw)
         common = _common_prefix(expected, ids)
         if common < len(expected):
             self._journal().emit(
@@ -11690,7 +11797,8 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         whose context stayed in the engine's cache, `subagent` at the next call."""
         ids, evicted = rendered.ids, self._cache_evicted
         if previous is not None and evicted is None:
-            self._check_prefix(*previous, ids)
+            assert self._engine is not None
+            self._check_prefix(*previous, ids, self._engine)
             return
         cause = None
         cleared = False
@@ -11876,14 +11984,19 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         `target`, the model called, the one `rendered` was written for."""
         if isinstance(rendered, RenderedChat):
             return self._call_model_chat(rendered, cancel, reserve, withhold, error_effect, target)
-        assert target.kind == "active"  # a local render never goes to another target
+        if (local := self._loaded_local(target)) is not None:  # L3: the sub-agent's own model
+            witness = local.lab()
+            error_effect = error_effect or Message("delegation.error.effect")
+        else:
+            assert target.kind == "active"  # a local render goes to the engine it was written for
         assert witness is not None or (self._engine is not None and self._caps is not None)
         # GreenOps: CodeCarbon started before the call, so that neither `prompt_ms` nor the
         # read rate counts its start; the whole machine for a served model (another process).
         # Stopped whatever happens (`stop` is idempotent: `end` stops it first).
         # Read once, the model loaded now (a swap waits for idle).
-        active = self._active if witness is None else None
-        measure = self._local_meter.start(machine=active is not None and active.kind == "server")
+        active = self._active
+        served = witness.served if witness else active is not None and active.kind == "server"
+        measure = self._local_meter.start(machine=served)
         try:
             return self._call_model_local(
                 rendered,
@@ -12108,8 +12221,8 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                 stop_reason = "cancelled"
             elif stop_reason == "cut":
                 assert budget is not None and tags  # a cut needs both
-                closure = self._reasoning_closure(tags[1])
-                ids = self._relaunch_ids(rendered.ids, "".join(raw), closure)
+                closure = self._reasoning_closure(tags[1], caps)
+                ids = self._relaunch_ids(rendered.ids, "".join(raw), closure, engine)
                 # AD-9: the room left after the prompt, the output and the closure.
                 limit = left = len(rendered.ids) + reserve - len(ids)
                 before = output_tokens
@@ -12140,7 +12253,9 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             effect = Message("session.turn.over")
             # E119: back once the turn ends; only a workshop turn goes back (`_turn_ctx`), the
             # « LLM nu » screen keeps the reason without a promise nor a pending way back.
-            if isinstance(error, UnsupportedArchitecture) and self._turn_ctx is not None:
+            # L3: nor the sub-agent's own model: the main one stays.
+            back_possible = self._turn_ctx is not None and witness is None
+            if isinstance(error, UnsupportedArchitecture) and back_possible:
                 with self._lock:
                     self._unsupported = error
                     back = self._way_back()
@@ -12199,34 +12314,36 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             )
         return out
 
-    def _reasoning_closure(self, closing_tag: str) -> str:
+    @staticmethod
+    def _reasoning_closure(closing_tag: str, caps: Capabilities) -> str:
         """Lot C (N4): what the harness writes to close a reasoning cut at the budget, the
         text the template writes between reasoning and answer (`reasoning_wrap`, Qwen3.5:
         `"\\n</think>\\n\\n"`), so that the answer goes on as the template renders it (AD-4);
         else the closing tag followed by a blank line."""
-        template = self._caps.chat_template if self._caps is not None else None
-        wrap = reasoning_wrap(template) if template else None
+        wrap = reasoning_wrap(caps.chat_template) if caps.chat_template else None
         if wrap is not None and closing_tag in wrap[1]:
             return wrap[1]
         return closing_tag + "\n\n"
 
-    def _relaunch_ids(self, prompt_ids: list[int], produced: str, closure: str) -> list[int]:
+    @staticmethod
+    def _relaunch_ids(
+        prompt_ids: list[int], produced: str, closure: str, engine: Engine
+    ) -> list[int]:
         """Lot C (AD-4): the ids of the relaunch after a cut reasoning. The engine's cached
         ids when they extend the prompt with bytes of what was produced, followed by the rest
         and the closure: nothing already evaluated is tokenized again, which a hybrid model
         would read again in full. Else the prompt followed by the output and the closure."""
-        assert self._engine is not None
-        cached = _engine_cached_ids(self._engine)
+        cached = _engine_cached_ids(engine)
         if cached is not None and cached[: len(prompt_ids)] == prompt_ids:
             try:
-                done = b"".join(self._engine.token_pieces(cached[len(prompt_ids) :]))
+                done = b"".join(engine.token_pieces(cached[len(prompt_ids) :]))
                 data = produced.encode("utf-8")
                 if data.startswith(done):
                     rest = data[len(done) :].decode("utf-8")  # a cut character: the fallback
-                    return cached + self._engine.tokenize(rest + closure)
+                    return cached + engine.tokenize(rest + closure)
             except Exception:  # noqa: BLE001 - AD-16: the ids of the output instead
                 pass
-        return list(prompt_ids) + self._engine.tokenize(produced + closure)
+        return list(prompt_ids) + engine.tokenize(produced + closure)
 
     @staticmethod
     def _local_cache_cells(
@@ -12917,7 +13034,8 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
     def _last_load(tip: int) -> list[dict[str, Any]]:
         """Story 29: the envelopes of the last model load up to `tip` (started, its steps,
         ended), read in the journal."""
-        events = [e for e in get_journal().all_events() if e.seq <= tip]
+        # L3: the sub-agent's own model is not the one this screen is about.
+        events = [e for e in get_journal().all_events() if e.seq <= tip and e.brick != "subagent"]
         start = next(
             (i for i in range(len(events) - 1, -1, -1) if events[i].kind == "model_load_started"),
             None,

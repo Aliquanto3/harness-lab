@@ -74,6 +74,7 @@ class Run(BaseModel):
     k: Literal[1, 3]
     language: Literal["fr", "en", "de"]
     model: ActiveModel | None = None
+    subagent_model: ActiveModel | None = None  # L3: `None`, the sub-agent ran on `model`
     system_prompt: SystemPrompt
     status: RunState = "running"
     error_text: str | None = None

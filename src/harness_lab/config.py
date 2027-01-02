@@ -2256,6 +2256,14 @@ class Config:
         return [str(t) for t in tools] if isinstance(tools, list) else []
 
     @property
+    def subagent_model(self) -> str:
+        """L3: the target the sub-agent runs on at launch (`session/targets.py`), `active` for
+        « same ». Anything else is kept as written: the session refuses what it cannot name,
+        and never runs another model in its place."""
+        value = str(self.get("subagent", "model", default="same")).strip()
+        return "active" if value in ("", "same") else value
+
+    @property
     def subagent_max_calls(self) -> int:
         """AD-10: the sub-agent's model calls per delegation, on a counter of its own."""
         return max(1, self._int("subagent", "max_calls", default=4))

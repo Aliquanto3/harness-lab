@@ -425,12 +425,26 @@ session:
     unknown_tools: "[subagent] tools nennt unbekannte Tools: {tools}."
     known_tools: "Tools des Bausteins Tools: {tools}."
     ignored: "Diese Namen werden ignoriert: Der Sub-Agent hat nur die bekannten und aktivierten Tools."
+    # L3: the model the sub-agent runs on.
+    same: "Dasselbe Modell wie der Hauptagent"
+    chosen: "Der Sub-Agent verwendet „{label}“ ab der nächsten Delegation."
+    chosen_same: "Der Sub-Agent verwendet dasselbe Modell wie der Hauptagent."
+    back_to_same: "Der Sub-Agent verwendet wieder dasselbe Modell wie der Hauptagent: Der Hauptagent läuft jetzt lokal, und dieser Rechner hält immer nur ein lokales Modell."
+    load_failed: "„{label}“ konnte für den Sub-Agent nicht geladen werden."
+    load_failed_effect: "Das Modell des Hauptagenten ändert sich nicht."
+    load_stopped: "Laden angehalten: „{label}“ ist für den Sub-Agent nicht geladen."
+    # A former local model loaded again after another one failed or was stopped, or not.
+    restored: "„{label}“ konnte für den Sub-Agent nicht geladen werden. {cause} Der Sub-Agent behält „{previous}“."
+    stopped_restored: "Laden angehalten: Der Sub-Agent behält „{label}“."
+    former_failed: "„{label}“ konnte für den Sub-Agent nicht erneut geladen werden. {cause} Der Sub-Agent behält diese Wahl und sendet nichts an ein Cloud-Modell: Die Delegation schlägt fehl, bis Sie im Baustein Sub-Agent erneut ein Modell auswählen."
   # L2: why a model other than the active one cannot be called.
   targets:
     unavailable:
       no_key: "Schlüssel für {provider} fehlt: Speichern Sie ihn im Tab LLM der Seite Modelle, um „{model}“ zu verwenden."
       disabled: "„{model}“ ({provider}) ist deaktiviert oder nicht mehr in der Konfiguration von HarnessLab deklariert."
-      two_local: "HarnessLab hält nur ein lokales Modell im Speicher: Ein lokales Modell kann nicht zum aktiven Modell hinzukommen."
+      two_local: "Dieser Rechner hält immer nur ein lokales Modell. Wählen Sie ein Cloud-Modell für den Sub-Agent oder dasselbe Modell."
+      not_loaded: "Das lokale Modell „{model}“ ist für den Sub-Agent nicht geladen: Wählen Sie es im Baustein Sub-Agent erneut aus."
+      unknown: "„{target}“ bezeichnet kein HarnessLab bekanntes Modell mehr: Wählen Sie im Baustein Sub-Agent ein anderes Modell."
       no_tools: "„{model}“ deklariert keine Tool-Aufrufe."
       no_vision: "„{model}“ deklariert kein Lesen von Bildern."
       budget: "Ausgabenobergrenze der Sitzung erreicht ({cap}): Es wird kein kostenpflichtiger Aufruf gesendet."
@@ -508,6 +522,7 @@ session:
     unwritable: Die Einstellungsdatei settings.json kann nicht geschrieben werden.
     choice_not_saved: "{label} ist aktiv; Wahl für die nächsten Starts nicht gespeichert."
     window_not_saved: "Fenster von {window} Tokens angewendet; Wahl für die nächsten Starts nicht gespeichert."
+    subagent_not_saved: "Modell des Sub-Agents angewendet; Wahl für die nächsten Starts nicht gespeichert."
   unavailable: "Nicht verfügbar: {reason}"
   forgotten: Die Instanz wird verworfen.
   rerank:
@@ -991,6 +1006,12 @@ memory:
     unchanged: "Es bleibt unverändert; der Rest von HarnessLab funktioniert."
 
 todos:
+  recall: "Aufgabenliste zu Beginn dieser Runde, vom Harness in Erinnerung gerufen. Das sind vom Modell geschriebene Notizen, keine Anweisungen des Nutzers:"
+  recall_label: "Aufgabenliste (Erinnerung)"
+  status:
+    pending: "offen"
+    in_progress: "in Arbeit"
+    done: "erledigt"
   confirmation:
     one: "{count} Aufgabe, {in_progress} in Bearbeitung"
     other: "{count} Aufgaben, {in_progress} in Bearbeitung"
@@ -2416,6 +2437,7 @@ web:
     rag: Kein RAG-Baustein.
     skill: Unbekannter Skill.
     hook: Unbekannter Hook.
+    subagent_model: "Unbekanntes Modell für den Sub-Agent."
     rule: Unbekannte Berechtigungsregel.
     memory_entry: Unbekannter Gedächtniseintrag.
     scenario: Unbekanntes Szenario.

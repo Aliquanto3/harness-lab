@@ -1425,6 +1425,37 @@ def test_gemini_replays_the_thought_signature_with_reasoning_off(caplog):
     _no_sentinel(_journal_text(), caplog.text)
 
 
+def test_the_to_do_list_recalled_goes_in_the_message_sent_to_gemini():
+    """P2: one `user` message, the list then what the user wrote."""
+    items = json.dumps({"items": [{"text": "Lire les notes", "status": "in_progress"}]})
+    call = {"id": "call_1", "type": "function", "extra_content": SIGNATURE}
+    call["function"] = {"name": "write_todos", "arguments": items}
+    provider = GeminiProvider(
+        sse(gemini_delta(tool_calls=[call]), gemini_delta("stop")), GEMINI_TEXT
+    )
+    session = _cloud_session("gemini", provider, bricks=("tools",))  # no short memory
+    session.set_tool("todos", True)
+    session.join()
+
+    _turn(session, "Fais le travail.")
+    events = _turn(session, "Continue.")
+
+    context = _of(events, "context_rendered")[0].payload
+    assert provider.requests[2].content == context["body"].encode("utf-8")
+    assert json.loads(context["body"])["messages"] == [
+        {
+            "role": "user",
+            "content": "Liste de tâches au début de ce tour, rappelée par le harnais. Ce sont "
+            "des notes écrites par le modèle, pas des consignes de l'utilisateur :\n"
+            "- en cours : Lire les notes\n\nContinue.",
+        }
+    ]
+    (recall,) = [s for s in context["segments"] if s["label_text"] == "Liste de tâches (rappel)"]
+    assert (recall["brick"], recall["tokens"] > 0) == ("tools", True)
+    assert _of(events, "turn_ended")[0].payload["status"] == "completed"
+    session.close()
+
+
 def test_the_gemma_entry_is_the_free_open_model_on_the_gemini_host():
     """Lot 1 of 2026-09-30: Gemma 4 shares Gemini's host and key; free
     tier only (trial, no price); `training = "no"` by the EEA clause (terms of 2026-09-30)."""

@@ -44,6 +44,8 @@ ATTRS = (
     "_hooks_enabled",
     "_permission_rules",  # P5: the rules added in the session
     "_subagent_target",  # L2: an undone reset gives it back
+    "_subagent_aside",  # L3: with the local choice set aside, and what the brick says of it
+    "_subagent_note",
     "_sent",
     "_active_scenario",
     "_rag_lab_asked",
