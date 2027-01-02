@@ -384,11 +384,11 @@ Règles de dépendance ajoutées :
   - Les bornes sont des réglages de session, modifiables dans l’interface (affichées sur la carte de la brique outils) et dans la configuration.
   - Atteindre une borne du contexte principal émet `limit_reached{limit}`, puis `turn_ended{status: limit}`. Pour la borne `sub_calls`, voir AD-11.
 
-### AD-11 — Sous-agent : même modèle, contexte minimal, pas un tour
+### AD-11 — Sous-agent : même modèle par défaut, contexte minimal, pas un tour
 
 - **Binds:** session, bricks, FR-29, NFR-1, NFR-2, FR-43
 - **Prevents:** une seconde instance du modèle ; des identifiants en collision ; un sous-agent qui hérite de tout le contexte principal et perd l’économie montrée.
-- **Rule:** Le sous-agent utilise la même instance du moteur, séquentiellement, avec `context_id = sub{n}` (numéroté par session). Ce n’est pas un tour.
+- **Rule:** Le sous-agent utilise par défaut le même modèle, donc la même instance du moteur, séquentiellement ; une cible cloud (`ModelTarget`, L2) passe par un moteur auxiliaire de la séance, sans copie de l’état principal, et aucun second modèle local n’est chargé. Il s’exécute avec `context_id = sub{n}` (numéroté par session). Ce n’est pas un tour.
   - **Hooks.** Il déclenche `before_model_call`, `before_tool` et `after_tool`, jamais `on_user_message` ni `on_turn_end`.
   - **Contexte.** Une brique déclare `contributes_to` (`main` seul par défaut). Le contexte du sous-agent contient :
     - le gabarit ;
