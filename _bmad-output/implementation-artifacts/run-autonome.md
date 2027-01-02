@@ -702,3 +702,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 15:57 · L4 · dev · lancé (Sonnet), hl-w7, sur main + L3 ; 16,1 Go libres, non paginé 5,46 Go · 413fa649
 - 2027-01-02 15:58 · K10 · CI · verte · aa15746d
 - 2027-01-02 15:58 · K10 · fusion · PR #449 MERGED · 22d14c7b
+- 2027-01-02 16:04 · L3 · review · passe 3 : 1 low corrigé, 3 nits reportés, E2E 80/0 ; fusion dès CI verte · 28ef4baf
