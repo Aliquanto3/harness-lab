@@ -7,7 +7,7 @@ status: 'review'
 
 ## Intention
 
-L'écran de L3 : choisir le modèle du sous-agent dans le tiroir de la brique, confirmer l'avertissement cloud, lire dans Orchestration, Contexte LLM et le schéma quel modèle a travaillé et ce qui est parti. Fiche L4 de `spec-harness-lab-v2-agents`, réalignement compris. Aucun code serveur.
+L'écran de L3 : choisir le modèle du sous-agent dans le tiroir de la brique, confirmer l'avertissement cloud, lire dans Orchestration, Contexte LLM et le schéma quel modèle a travaillé et ce qui est parti. Fiche L4 de `spec-harness-lab-v2-agents`, réalignement compris. Un seul code serveur, demandé par l'orchestrateur : la raison `back_to_same` nomme le modèle mis de côté et dit qu'il reviendra.
 
 ## Comportement
 
@@ -29,3 +29,7 @@ La fiche cite `setUnavailable` pour les options ; le réalignement demande le cl
 
 - `AppSession._last_load` rend le dernier chargement, sous-agent compris : après un tel chargement, la page LLM n'a plus les temps du modèle principal.
 - `_note_load_outcome` retient un refus propre au sous-agent (`no_tools`) comme un échec du modèle, montré sur la page Modèles.
+
+## Tests
+
+E2E `subagent_model` (nouveau), `subagent` réaligné, `model_switch` et `model_menu` rejoués ; `tests/test_subagent_target.py` pour la raison.
