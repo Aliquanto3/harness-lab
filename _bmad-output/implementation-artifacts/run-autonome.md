@@ -732,3 +732,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 16:50 · J10 · CI · rouge (test_web_app : champ consented absent de la liste attendue), transmis à la revue passe 2 · ea47c3a6
 - 2027-01-02 16:57 · J10 · review · passe 2 : CI corrigée, langue changée pendant l'envoi refusée, 4 low corrigés ; « Sort du poste » sur la ligne RAG confié à L4 ; fusion dès CI verte et E2E rejoués · f5eb6a1e
 - 2027-01-02 16:57 · J11 · dev · lancé (Sonnet), hl-w6, sur J10 relue ; textes à faire valider par Anaël avant la fusion ; 14,6 Go libres, non paginé 6,34 Go · f5eb6a1e
+- 2027-01-02 17:01 · J10 · E2E · rag_cloud 46/0, other_models 64/0 après fusion de main · f5eb6a1e
