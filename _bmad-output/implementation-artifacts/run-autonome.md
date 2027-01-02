@@ -1,284 +1,270 @@
-# Run autonome du lot U : retours d'Anaël du 2026-12-31
+# Run autonome du lot V : retours d'Anaël du 2027-01-01
 
-Spec : `_bmad-output/specs/spec-harness-lab-retours-2026-12-31/SPEC.md` (14 stories, maquettes U7 et U13 validées). Base : `main` cc66c4d1 (2.10.0 + C1, C2, C4). État sur la branche `chore/etat-run-2026-12-31` (worktree `../hl-etat`), jamais dans une PR de story. Lot T terminé : `run-autonome-lot-t-2026-12-30.md`. Run J à Q en pause : `run-autonome-j-q-2026-12-20.md`.
+Spec : `_bmad-output/specs/spec-harness-lab-retours-2027-01-01/SPEC.md` (14 stories, D1 à D3 prises, maquettes validées). Base : `main` 1439c8d0 (2.11.0). État sur la branche `chore/etat-run-2027-01-01` (worktree `../hl-etat`), jamais dans une PR de story. Lot U terminé : `run-autonome-lot-u-2026-12-31.md`. Run J à Q en pause : `run-autonome-j-q-2026-12-20.md`.
 
 ## Périmètre
 
 | Périmètre | Epics | Note |
 |---|---|---|
-| Dans le run | Lot U (U1 à U15) | U15 : suite complète, version, cahier de recette T + U ; release publiée seulement après accord d'Anaël |
+| Dans le run | Lot V (V1 à V14) | V14 : recette par preuves ; la 2.12.0 n'est **pas** publiée, arrêt avant |
 | Hors run | Lots J à Q, lot I | en pause |
 
-Au plus 5 stories en développement et 7 agents actifs (poste saturé à 6 et 8 le 2026-12-31) ; un seul E2E à la fois.
+Au plus 5 stories en développement et 7 agents actifs (poste saturé à 6 et 8 le 2026-12-31) ; deux E2E au plus, par le verrou.
 
 ## Règles
 
-- Chaîne : `dev-story` → PR poussée (la CI part) → `second-avis` → `reviewer` avec l'état de la CI → CI verte → fusion en squash, `MERGED` vérifié. ★ : dev sur Opus.
+- Chaîne : `dev-story` → PR poussée (la CI part) → `second-avis` → `reviewer` avec l'état de la CI → CI verte → fusion en squash, `MERGED` vérifié. ★ : dev sur Opus. V3, V4, V7, V13 : courte fiche avant le code.
 - Consignes communes aux agents : `../hl-outils/consignes.md`. Verrou E2E : `../hl-outils/e2e_lock.py`. Journal : `../hl-outils/j.sh`. CI : `../hl-outils/ci.sh`. Fusion : `../hl-outils/fusion.sh`.
+- Registre : `docs/retours-2027-01-01/retours.md`, tenu ici par l'orchestrateur. États : « à faire », « codé (PR) », « fait ». **« fait » exige une capture prise sur `main` intégrée, après de vrais clics**, rangée dans `docs/retours-2027-01-01/preuves/`. Un test vert ne suffit pas.
 - Mise à jour d'une branche par `git merge origin/main`, jamais de push forcé.
-- Poste : portable Dumas. RAM libre et pool non paginé relevés avant chaque lancement ; pool au-delà de 6 Go : journaliser et prévenir. Worktrees `../hl-w1` à `hl-w7` réutilisés.
+- Poste : portable Dumas. RAM libre et pool non paginé relevés avant chaque lancement ; pool au-delà de 6 Go : journaliser et prévenir. Worktrees `../hl-w1` à `hl-w8` réutilisés.
 - Quota : lire `~/.claude/cost-kit/quota.json` avant chaque lancement.
 - Suite complète : la CI de branche (Windows et Ubuntu). Local : contrôle rapide, tests ciblés, E2E nommés.
 - Arrêt seulement pour une décision de produit ou une ressource à activer, avec notification. Minuterie de secours toujours en fond.
 
 ## Contrats partagés en cours
 
-- **Fenêtre commune** (U12 crée, les suivantes l'emploient) : `static/dialog.js`, `openDialog({ title, body, opener })` où `body` est un nœud ou une fonction qui le construit à l'ouverture ; croix, Échap, focus rendu à `opener`.
-- **Tableau coût et empreinte** (U5 crée ; U7, U9, U10 l'emploient) : `static/footprint-table.js`, `footprintTable({ columns, rows })`, lignes à pictogramme (durée, coût, électricité, carbone, eau si donnée). Valeur absente : « non mesuré », jamais 0. Modèle local : « 0 $ d'API ».
-- **Eau** (D3, documentation publique d'EcoLogits lue le 2026-12-31) : `impacts.wcf` existe (valeur ou fourchette), usage seul (centre de données et production électrique), fabrication non comptée ; unité à confirmer par l'essai du calcul (litres attendus). Locale : CodeCarbon, eau « non mesuré » sauf preuve du contraire.
-- **Vocabulaire** : « vecteur » et « attention » (U8), jamais « fiche » ni « regarder » dans les titres de l'Atelier LLM.
+- **Couleurs des mesures** (V2 crée ; V3, V4, V5, V11 emploient) : jetons `--color-measure-duration`, `-cost`, `-energy`, `-carbon`, `-water`, plus `--color-measure-energy-fill` ; fonction `measureIcon(kind)` exportée par `static/footprint-table.js`, `kind` parmi `duration`, `cost`, `energy`, `carbon`, `water`. Aucune autre façon de colorer une icône de mesure.
+- **Étapes guidées** (V7 crée ; V8, V9 emploient) : vocabulaire de la table V7 de la spec, lu dans `session/guide.py` et `app.js`.
+- **Réponses d'un essai** (V13) : `GET /api/agent_eval/runs/{id}/transcript?case_id=…`, forme dans `fiche-v13.md`.
 
 ## Recettes à faire par Anaël
 
-Au fil du journal (lignes « recette »), puis cahier unique T + U à la fin (U15).
+Quinze cas dans la section « Lot V » du cahier `docs/recette/cahier-recette-lots-t-u-2026-12-31.html` (PR 438). À juger en priorité : le confort du mode ralenti (R16) et la clarté de la page Évaluation (R29 : deux listes 1-2-3, réponses affichées deux fois).
+
+## Récapitulatif du run (2027-01-01 13:00 au 2027-01-02)
+
+- **Livré** : V1 à V13, plus V15 et V16 (défauts trouvés par le juge des preuves), V17 (GIF du README, demandé le 2027-01-02) et un correctif de R18. Les 33 lignes du registre sont confirmées à l'écran par un juge neuf, d'après les messages d'origine.
+- **Ce que le juge a changé** : au premier passage, 25 lignes confirmées sur 29 ; quatre rouvertes, alors que les tests étaient verts. Il a aussi trouvé deux demandes sans ligne (R32, R33).
+- **Non publié** : la 2.12.0, sur consigne. Les notes sont dans `changes/`.
+- **Reporté** : double point dans « Cause : {cause}. » (notices RAG et garde-fous) ; page Modèles en projection à 360 px, un bouton dépasse ; deux listes sur la page Évaluation, à juger en recette ; trois phrases d'explication avec le français d'abord (`rag_lab.yaml`, `mcp_lab.yaml`).
+- **Tests qui dépendent de l'ordre, sur main aussi** : `mcp_fenetres` après `mcp_lab` sans `mcp_lab_page` ; `cache_bilan` après `local_server` ; `rag_lab_chunking` sans `rag` ni `rag_rerank` ; `security_page` après `h5` et `mcp_lab`. Instables : `test_api_diagnostic_lo…` sur Ubuntu, `parcours_guide` « Masquer le parcours » (un échec, cause inconnue).
 
 ## Brief
 
-- **Tâche du run** : « Lance le lot U en run autonome d'après _bmad-output/specs/spec-harness-lab-retours-2026-12-31/SPEC.md. Maquettes U7 et U13 validées, C4 fusionnée. »
+- **Tâche du run** : « Lance le lot V en run autonome d'après _bmad-output/specs/spec-harness-lab-retours-2027-01-01/SPEC.md (décisions D1 à D3 prises, maquettes validées). Vérifie d'abord que la CI de main est verte. Tiens à jour docs/retours-2027-01-01/retours.md : aucune ligne « fait » sans capture obtenue par de vrais clics. Arrête-toi avant de publier la 2.12.0. »
 - **Reprise** : relire ce fichier, `../hl-outils/consignes.md`, puis `gh pr list` et `git worktree list`.
+- **Message d'origine d'Anaël** et ses 10 captures : `../hl-outils/origine/` (hors dépôt), à donner au relecteur de V14.
 
-## Sprint 1 — Lot U
+## Sprint 1 — Lot V
 
 | Vague | Stories en parallèle | Après | Fichiers |
 |---|---|---|---|
-| V0 | U1 · U2 · U12 · U8 ★ | — | U1 glossary.yaml ; U2 app.js, app.css ; U12 mcp.js, dialog.js ; U8 llm-transfo.js |
-| V1 | U3 · U4 ★ · U13 ★ | U3 ← U2 ; U4 ← U2 ; U13 ← U1 | U3 app.js ; U4 bar.js, model-menu.js, other-models.js ; U13 glossary.js |
-| V2 | U5 ★ · U6 ★ · U11 | U5 ← U4 ; U6 ← U4 ; U11 ← U8 | U5 bar.js, footprint-table.js ; U6 other-models.js, installation ; U11 llm-structured.js |
-| V3 | U7 ★ · U9 | U7 ← U5 ; U9 ← U5, U8 | U7 agent-eval.js, site-nav.js ; U9 llm.js |
-| V4 | U10 · U14 | U10 ← U9 ; U14 ← U8 | U10 llm.js ; U14 llm-transfo.js |
-| V5 | U15 (mixte) | U15 ← U1, U2, U3, U4, U5, U6, U7, U8, U9, U10, U11, U12, U13, U14 | docs/, version |
+| V0 | V1 · V2 ★ · V6 · V12 · V13 ★ · V10 | — | V1 app.js (guide), scenarios.yaml ; V2 footprint-table.js, tokens.css, pages.css ; V6 app.js (contexte), compression_compare.py ; V12 mcp.js ; V13 evaluation*.js, agent_eval/ ; V10 llm-transfo.js |
+| V1 | V3 ★ · V5 · V11 · V7 ★ | V3 ← V2 ; V5 ← V2 ; V11 ← V2 ; V7 ← V1 | V3 bar.js ; V5 app.js (callBody) ; V11 llm.html, llm.css ; V7 guide.py, app.js, scenarios.yaml |
+| V2 | V4 ★ · V8 | V4 ← V3 ; V8 ← V7 | V4 sept pages, bar.js, pages.css ; V8 scenarios.yaml |
+| V3 | V9 | V9 ← V8, V13 | V9 scenarios.yaml, evaluation.js |
+| V4 | V14 (mixte) | V14 ← V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13 | docs/, REVIEW.md |
 
 ## Journal
 
-- 2026-12-31 12:42 · run · décision · run du lot U lancé sur main cc66c4d1 ; 13,4 Go libres, pool 3,30 Go, quota vert (7 jours : 1 %) ; U1, U2, U12, U8 · cc66c4d1
-- 2026-12-31 12:42 · U1 · dev · lancé (Sonnet), sans cadrage · cc66c4d1
-- 2026-12-31 12:42 · U2 · dev · lancé (Sonnet), sans cadrage · cc66c4d1
-- 2026-12-31 12:42 · U12 · dev · lancé (Sonnet), sans cadrage · cc66c4d1
-- 2026-12-31 12:42 · U8 · dev · lancé (Opus), sans cadrage · cc66c4d1
-- 2026-12-31 12:43 · U5 · décision · eau affichée pour le cloud (EcoLogits, usage seul), « non mesuré » en local · cc66c4d1
-- 2026-12-31 12:43 · U6 · dev · fiche écrite, relecture lancée (Opus) avant le code · cc66c4d1
-- 2026-12-31 12:46 · U6 · attente humaine · fiche relue et corrigée (11 constats) ; 2 questions de produit posées, non bloquantes avant la fusion de U6 · —
-- 2026-12-31 12:47 · U6 · décision · Anaël : Qwen3.5-2B et le témoin inclus, pas les deux plus grands ; fiche complétée · —
-- 2026-12-31 12:48 · U6 · décision · CodeCarbon (greenops) nommé dans la fiche, avec un test dédié, à la demande d'Anaël · —
-- 2026-12-31 12:49 · U1 · dev · fini, 767 tests ciblés, 102 vérifications E2E · 301a164c
-- 2026-12-31 12:49 · U1 · PR · #399 ouverte · 301a164c
-- 2026-12-31 12:49 · U1 · second-avis · lancé (Haiku) · 301a164c
-- 2026-12-31 12:49 · U1 · recette · titres bilingues ajoutés par le dev : Harness, Reranking, Guardrail, Prompt injection, Replay, Benchmark ; à relire · -
-- 2026-12-31 12:49 · U13 · dev · lancé (Opus), sans cadrage, empilé sur la branche de U1 · 301a164c
-- 2026-12-31 12:50 · run · décision · plafond porté à 5 développements (12,7 Go libres, pool 3,44 Go, à 4 développements) ; U4 avancée, zones de fichiers distinctes de U2 · -
-- 2026-12-31 12:50 · U4 · dev · lancé (Opus), sans cadrage · cc66c4d1
-- 2026-12-31 12:51 · run · décision · Anaël : U11 lancée en parallèle, 6 développements · -
-- 2026-12-31 12:51 · U11 · dev · lancé (Opus), sans cadrage · cc66c4d1
-- 2026-12-31 12:52 · U1 · second-avis · 0 medium, 6 low ; revue dès la fin de la CI · 301a164c
-- 2026-12-31 13:05 · U8 · dev · fini, 1304 tests ciblés, 283 vérifications E2E · 7a0b2f32
-- 2026-12-31 13:05 · U8 · PR · #401 ouverte · 7a0b2f32
-- 2026-12-31 13:05 · U8 · second-avis · lancé (Haiku) · 7a0b2f32
-- 2026-12-31 13:05 · U8 · recette · lire le film à vitesse normale jusqu'aux couches 25 et 27, en français puis en allemand ; annonce au lecteur d'écran · -
-- 2026-12-31 13:05 · U1 · CI · verte avant revue · 301a164c
-- 2026-12-31 13:05 · U1 · review · lancé (Opus) · 301a164c
-- 2026-12-31 13:13 · U8 · second-avis · 1 medium (« Ralenti » non annoncé si le film arrive sur la couche clé par Suivant ou le curseur), 3 low ; revue dès la fin de la CI · 7a0b2f32
-- 2026-12-31 13:14 · U13 · dev · fini, 408 tests ciblés après la dernière retouche, 110 vérifications E2E · 28311bd9
-- 2026-12-31 13:14 · U13 · PR · #402 ouverte (contient U1) · 28311bd9
-- 2026-12-31 13:14 · U13 · second-avis · lancé (Haiku) · 28311bd9
-- 2026-12-31 13:14 · U13 · recette · briques estompées à 28 % par le filtre : à juger au vidéoprojecteur ; aucune brique choisie à l'ouverture · -
-- 2026-12-31 13:14 · U14 · dev · lancé (Sonnet), sans cadrage, empilé sur la branche de U8 · 7a0b2f32
-- 2026-12-31 13:17 · U13 · second-avis · 0 medium, 3 low (carte ouverte non redessinée, briques estompées muettes au lecteur d'écran, brique absente du volet) ; revue dès la fin de la CI · 28311bd9
-- 2026-12-31 13:17 · U11 · dev · fini, 939 tests ciblés, 294 vérifications E2E · 9ebdc73a
-- 2026-12-31 13:17 · U11 · PR · #403 ouverte · 9ebdc73a
-- 2026-12-31 13:17 · U11 · second-avis · lancé (Haiku) · 9ebdc73a
-- 2026-12-31 13:17 · U11 · recette · avec un vrai modèle local, regarder les deux réponses s'écrire puis « Arrêter » pendant chacune · -
-- 2026-12-31 13:17 · U11 · report · coût et empreinte de ces deux appels non mesurés : à prendre dans U9 (tableau de U5) · -
-- 2026-12-31 13:20 · U11 · second-avis · 0 medium, 2 low (écran bloqué « en cours » si une exception empêche l'événement de fin ; cause brute du serveur local affichée) ; revue dès la fin de la CI · 9ebdc73a
-- 2026-12-31 13:22 · U8 · CI · verte avant revue · 7a0b2f32
-- 2026-12-31 13:22 · U8 · review · lancé (Opus) · 7a0b2f32
-- 2026-12-31 13:27 · U12 · dev · fini, 704 tests ciblés, 321 vérifications E2E · 55ea77db
-- 2026-12-31 13:27 · U12 · PR · #405 ouverte · 55ea77db
-- 2026-12-31 13:27 · U12 · second-avis · lancé (Haiku) · 55ea77db
-- 2026-12-31 13:27 · U12 · décision · deux boutons voisins « Reconnecter » et « Se reconnecter » : à réunir en un seul pendant la revue · -
-- 2026-12-31 13:32 · U11 · CI · verte avant revue · 9ebdc73a
-- 2026-12-31 13:32 · U11 · review · lancé (Opus) · 9ebdc73a
-- 2026-12-31 13:35 · U13 · CI · verte avant revue · 28311bd9
-- 2026-12-31 13:36 · U13 · review · lancé (Opus) · 28311bd9
-- 2026-12-31 13:50 · run · blocked · redémarrage du PC à la demande d'Anaël : agents arrêtés, travail commité ; détail dans reprise-lot-u.md · -
-- 2026-12-31 13:50 · U11 · review · passe 1 interrompue, correctif non testé poussé ; à finir · fcae3886
-- 2026-12-31 13:50 · U12 · CI · rouge (test_web_tokens : rgb( en dur dans pages.css, ubuntu et windows) · 55ea77db
-- 2026-12-31 13:50 · U1 · review · passe 1 (Opus) : 0 Important, 1 nit corrigé ; E2E à rejouer, CI attendue · 8353596d
-- 2026-12-31 13:51 · run · capitalisation · Proposé pour REVIEW.md : panneau flottant à 390 px, son en-tête et « Fermer » ne passent pas sous la barre du haut repliée · -
-- 2026-12-31 13:51 · U8 · review · passe 1 interrompue : 1 medium corrigé, 2 E2E à rejouer · c32c0982
-- 2026-12-31 13:51 · run · blocked · prêt pour le redémarrage : 8 branches poussées, 0 agent actif · -
-- 2026-12-31 14:42 · run · décision · reprise après redémarrage : 22,3 Go libres, pool 0,76 Go, quota jaune à 2 % (épuisement estimé le 2027-01-04) ; 5 développements, 7 agents au plus · 1f131250
-- 2026-12-31 14:42 · U1 · CI · verte · 8353596d
-- 2026-12-31 14:42 · U8 · CI · verte, fin de la passe 1 relancée (Opus) · c32c0982
-- 2026-12-31 14:42 · U11 · CI · rouge (3 groupes), fin de la passe 1 relancée (Opus) · fcae3886
-- 2026-12-31 14:42 · U12 · review · lancé (Opus), corrige d'abord la CI · 55ea77db
-- 2026-12-31 14:42 · U13 · review · passe 1 reprise (Opus) · 28311bd9
-- 2026-12-31 14:42 · U4 · dev · relancé (Opus, agent neuf) · 084c260d
-- 2026-12-31 14:42 · U2 · dev · relancé (Sonnet, agent neuf) · aa4b0ea7
-- 2026-12-31 14:44 · U1 · CI · verte · 8353596d
-- 2026-12-31 14:44 · U1 · fusion · PR #399 MERGED · e3d5ac53
-- 2026-12-31 14:44 · U1 · recette · E2E rejoués : 102 vérifications, 0 échec · 8353596d
-- 2026-12-31 14:44 · U14 · dev · relancé (Sonnet, agent neuf) · 631e34fc
-- 2026-12-31 14:57 · U14 · dev · fini, 940 tests ciblés, 244 vérifications E2E · f87053aa
-- 2026-12-31 14:57 · U14 · PR · #406 ouverte (contient U8) · f87053aa
-- 2026-12-31 14:57 · U14 · second-avis · lancé (Haiku) · f87053aa
-- 2026-12-31 14:59 · U14 · second-avis · 1 medium (exemple écrit à la main non signalé au pas 2, où le reste est mesuré), 3 low ; revue dès la fin de la CI · f87053aa
-- 2026-12-31 15:17 · U14 · CI · verte avant revue ; revue lancée (Opus) · f87053aa
-- 2026-12-31 15:18 · U8 · review · passe 1 (Opus) finie : 1 medium et 2 low corrigés, 132 vérifications E2E, 0 échec ; correctif couvert par l'E2E et rejoué par un second relecteur, pas de passe 2 · c32c0982
-- 2026-12-31 15:18 · U8 · CI · verte · c32c0982
-- 2026-12-31 15:18 · U8 · fusion · PR #401 MERGED · a894f541
-- 2026-12-31 15:18 · U8 · report · antérieur : en allemand et en projection, 6e valeur du tableau du vecteur coupée à 1600 et 1366 px (défile) ; à traiter dans U15 · -
-- 2026-12-31 15:26 · U4 · dev · fini, 921 tests ciblés, 472 vérifications E2E · c7323c64
-- 2026-12-31 15:26 · U4 · PR · #407 ouverte ; second avis lancé (Haiku) · c7323c64
-- 2026-12-31 15:26 · U4 · recette · fournisseur absent de la barre (survol seulement) ; modèles cloud sans clé gardés au menu avec leur raison · -
-- 2026-12-31 15:26 · U5 · dev · lancé (Opus), sans cadrage, empilé sur la branche de U4 · c7323c64
-- 2026-12-31 15:30 · U4 · second-avis · 2 medium (largeur minimale du bouton étendue à tous les états, seuil E2E relevé), 5 low ; revue dès la fin de la CI · c7323c64
-- 2026-12-31 15:39 · U2 · dev · fini, 828 tests ciblés, 596 vérifications E2E · 1d536efa
-- 2026-12-31 15:39 · U2 · PR · #408 ouverte ; second avis lancé (Haiku) · 1d536efa
-- 2026-12-31 15:39 · U2 · report · à 390 px la page défile en largeur et la barre du bas est tronquée (vu aussi par U4, antérieur) : à traiter dans U15 · -
-- 2026-12-31 15:39 · U3 · dev · lancé (Sonnet), sans cadrage, empilé sur la branche de U2 · 1d536efa
-- 2026-12-31 15:41 · U13 · review · passe 1 (Opus) : 3 Important corrigés (briques estompées illisibles, 0,28 porté à 0,65 ; carte ouverte non mise à jour ; Raisonnement dit éteint à tort), 126 vérifications E2E ; passe 2 (Sonnet) sur le correctif à la fin de la CI · dc389f1c
-- 2026-12-31 15:41 · U13 · recette · écart à la maquette : briques estompées à 65 % au lieu de 28 %, pour rester lisibles ; à juger au vidéoprojecteur · -
-- 2026-12-31 15:41 · U13 · capitalisation · Proposé pour REVIEW.md : élément estompé mais cliquable, texte à 4,5:1 opacité comprise (_contrast_sweep saute opacity < 1) · -
-- 2026-12-31 15:42 · U14 · review · passe 1 (Opus) : 1 medium et 1 low corrigés (exemple signalé comme écrit à la main ; attention et place des mots), 64 vérifications E2E ; textes seuls, pas de passe 2, CI attendue · 5677afc0
-- 2026-12-31 15:43 · U2 · second-avis · 1 medium (bandeau sur les pastilles des commandes grisées), 7 low ; revue dès la fin de la CI · 1d536efa
-- 2026-12-31 15:43 · U6 · dev · lancé (Opus), fiche relue et décisions validées, empilé sur la branche de U4 · c7323c64
-- 2026-12-31 15:43 · U4 · CI · verte avant revue ; revue lancée (Opus) · c7323c64
-- 2026-12-31 15:45 · U11 · review · passe 1 (Opus) : CI rouge corrigée (banc de test), 1 low corrigé ; 150 et 49 vérifications, 0 échec ; pas de passe 2, CI attendue · 223a5e89
-- 2026-12-31 15:45 · U11 · décision · fausse alerte sur la clé d'API : le test trouvait « 6789 » dans les microsecondes d'une heure ; aucune clé ne sort, test corrigé · -
-- 2026-12-31 15:45 · U11 · capitalisation · Proposé pour REVIEW.md : fausse clé d'un test, jamais quatre chiffres (une date ou une durée les contient au hasard) · -
-- 2026-12-31 15:55 · U12 · review · passe 1 (Opus) : 3 Important corrigés (couleur en dur, double bouton de reconnexion, focus perdu à la fermeture), 5 low corrigés ; 136 et 75 vérifications E2E, 0 échec ; passe 2 (Sonnet) sur le correctif après la CI · f58ab1c4
-- 2026-12-31 15:55 · U12 · recette · « Agrandir le schéma » absent ; à 1366 × 768, choix différent, le volet défile de 40 px · -
-- 2026-12-31 15:55 · U12 · capitalisation · Proposé pour REVIEW.md : dialog.js, E2E avec ouvreur redessiné ou disparu et bulle ouverte dedans ; un état « changé » se compare à la valeur en vigueur, jamais à un drapeau · -
-- 2026-12-31 15:55 · U13 · CI · verte ; passe 2 lancée (Sonnet) sur le correctif · dc389f1c
-- 2026-12-31 15:59 · U13 · review · passe 2 (Sonnet) : aucun constat, 571 tests ciblés · dc389f1c
-- 2026-12-31 15:59 · U13 · CI · verte · dc389f1c
-- 2026-12-31 15:59 · U13 · fusion · PR #402 MERGED · 26e41708
-- 2026-12-31 15:59 · U2 · CI · verte avant revue ; revue lancée (Opus) · 1d536efa
-- 2026-12-31 16:02 · U14 · CI · verte · 5677afc0
-- 2026-12-31 16:02 · U14 · fusion · PR #406 MERGED · 410404b5
-- 2026-12-31 16:08 · U11 · CI · verte · 223a5e89
-- 2026-12-31 16:08 · U11 · fusion · PR #403 MERGED · 00eb8ef4
-- 2026-12-31 16:08 · U12 · CI · verte ; passe 2 lancée (Sonnet) sur le correctif · f58ab1c4
-- 2026-12-31 16:11 · U12 · review · passe 2 (Sonnet) : 0 Important, 2 low laissés (choix après rechargement sans connexion ; focus d'une 2e fenêtre sans ouvreur), 565 tests ciblés · f58ab1c4
-- 2026-12-31 16:11 · U12 · CI · verte · f58ab1c4
-- 2026-12-31 16:11 · U12 · fusion · PR #405 MERGED · 102b5bf5
-- 2026-12-31 16:45 · U5 · dev · fini, PR #409 empilée sur U4, tests ciblés et E2E verts ; second avis lancé (Haiku) · 08bf397f
-- 2026-12-31 16:45 · U5 · recette · bouton en allemand et vers 840 px ; notes sous le tableau ; vrai clic « Installer » CodeCarbon puis un appel local mesuré · -
-- 2026-12-31 16:45 · U7 · dev · lancé (Opus), maquette validée, empilé sur la branche de U5 · 08bf397f
-- 2026-12-31 16:45 · U9 · dev · lancé (Sonnet), empilé sur la branche de U5 · 08bf397f
-- 2026-12-31 16:48 · U5 · second-avis · 2 medium (mélange et total partiel non signalés sur le bouton étroit), 5 low ; décision : un signe court toujours visible ; revue après la CI et la revue de U4 · 08bf397f
-- 2026-12-31 16:50 · U4 · review · passe 1 (Opus) : 1 medium corrigé (« Réinitialiser » hors de la barre à 768 px, volet lié et modèle distant), 2 low corrigés ; 314 vérifications E2E, 0 échec ; correctif d'une seule règle CSS, mesuré et couvert par l'E2E : pas de passe 2, CI attendue · 2904f12a
-- 2026-12-31 16:50 · U4 · report · à 390 px, la page (déjà trop large de 260 px sur main) gagne 52 px en modèle distant : correctif de U15 · -
-- 2026-12-31 16:50 · U4 · capitalisation · Proposé pour REVIEW.md : barre du bas, mesurer aussi 768 px volet lié et modèle distant ; comparer à main avant de relever un seuil E2E · -
-- 2026-12-31 16:56 · U3 · dev · fini, PR #410 empilée sur U2, 671 tests ciblés, E2E verts ; second avis lancé (Haiku) · 5cced563
-- 2026-12-31 16:56 · U3 · recette · seuls les 4 scénarios du module 1 ont un parcours guidé, donc le bouton « Scénario suivant » ; les autres gardent la flèche · -
-- 2026-12-31 16:58 · U5 · CI · finie ; revue lancée (Opus) · 08bf397f
-- 2026-12-31 17:00 · U3 · second-avis · 2 medium (contrôles à 390 px affaiblis), 3 low ; revue dès la fin de la CI · 5cced563
-- 2026-12-31 17:04 · U4 · CI · verte · 2904f12a
-- 2026-12-31 17:04 · U4 · fusion · PR #407 MERGED · 22829cd8
-- 2026-12-31 17:04 · U2 · review · passe 1 (Opus) : 2 Important corrigés (bandeau sur les raisons des commandes grisées ; croix pendant l'annulation qui perdait le brouillon), 243 vérifications E2E, 0 échec ; passe 2 (Sonnet) lancée pendant la CI · 429e1370
-- 2026-12-31 17:04 · U2 · report · antérieurs, low : aller sur RAG et revenir perd le bandeau « Annuler » ; à 390 px, raison et message d'état se chevauchent · -
-- 2026-12-31 17:04 · U2 · capitalisation · Proposé pour REVIEW.md : élément flottant près de la barre du bas, ne couvre ni commandes ni .d1-reason ni .top-status, à 390 px aussi · -
-- 2026-12-31 17:09 · U6 · dev · fini, PR #411, contient U4 ; tests ciblés et E2E verts, uv et téléchargements simulés ; second avis lancé (Haiku) · e6e95cac
-- 2026-12-31 17:09 · U6 · recette · poste neuf : « Tout installer » réel, Qwen utilisable sans relancer, CodeCarbon mesure un appel local sans relancer ; « Arrêter » efface le fichier en cours (pas de reprise) ; fenêtre modale au premier lancement · -
-- 2026-12-31 17:14 · U3 · CI · finie ; revue lancée (Opus) · 5cced563
-- 2026-12-31 17:16 · U6 · second-avis · 1 medium (tests qui remplacent des fonctions internes), 3 low ; aucun défaut de sécurité trouvé ; revue dès la fin de la CI · e6e95cac
-- 2026-12-31 17:25 · U2 · CI · rouge, 1 test sur Windows (test_security_module, serveur MCP public pendant un piège) : aucun outil appelé côté serveur, seul un événement d'envoi arrive pendant le tour ; job relancé, cause à établir · 429e1370
-- 2026-12-31 17:25 · U15 · dev · à traiter : test_a_public_mcp_server_enabled_during_the_trap_sends_nothing, événement outbound_request en trop une fois (sans doute celui de tools/list livré en retard) : prouver la cause, corriger le test ou l'application · -
-- 2026-12-31 17:30 · U6 · CI · finie ; revue lancée (Opus) · e6e95cac
-- 2026-12-31 17:40 · U3 · review · passe 1 (Opus) : 1 medium (contrôle de l'avertissement) et 1 low (double demande) corrigés, 104 vérifications E2E, 0 échec ; pas de passe 2, CI attendue ; fusion après U2 · c8dfb24f
-- 2026-12-31 17:40 · U3 · capitalisation · Proposé pour REVIEW.md : deux clics pendant l'envoi ne font qu'une demande ; avertissement vérifié visible (elementFromPoint) à 390 px et en projection · -
-- 2026-12-31 17:42 · U2 · review · passe 2 (Sonnet) : aucun Important, 379 tests ciblés ; test MCP du piège instable reproduit en local (1 sur 6) · 429e1370
-- 2026-12-31 17:42 · U15 · dev · correctif avancé, à part : test du piège MCP instable, cause à prouver (Opus), branche fix/test-piege-mcp · 22829cd8
-- 2026-12-31 17:42 · U2 · CI · verte · 429e1370
-- 2026-12-31 17:42 · U2 · fusion · PR #408 MERGED · 58610e61
-- 2026-12-31 17:57 · U3 · CI · verte · c8dfb24f
-- 2026-12-31 17:57 · U3 · fusion · PR #410 MERGED · d8db7070
-- 2026-12-31 18:00 · U6 · review · passe 1 (Opus) : 1 high corrigé (une erreur imprévue bloquait la séance ; même défaut antérieur dans « Tout télécharger »), 2 medium et 4 low corrigés ; 159 vérifications E2E, 0 échec ; passe 2 (Opus) lancée pendant la CI · 022785ff
-- 2026-12-31 18:00 · U15 · dev · à traiter : « Tout installer », signe d'activité et durée écoulée pendant l'installation d'un composant (jusqu'à 10 min) · -
-- 2026-12-31 18:00 · U6 · capitalisation · Proposé pour REVIEW.md : branche except d'un fil de travail, la faire échouer pour de vrai dans un test ; l'état revient et le bilan dit l'échec · -
-- 2026-12-31 18:06 · U6 · review · passe 2 (Opus) : aucun Important, 3 tests ajoutés (deux refus, disque plein), 450 tests ciblés ; CI attendue · 7fb65b8b
-- 2026-12-31 18:06 · U15 · dev · à traiter : « Arrêter » de « Tout télécharger » doit dire que le fichier en cours est effacé, comme « Tout installer » · -
-- 2026-12-31 18:07 · U9 · dev · fini, PR #412 (contient U5, U2, U4), 978 tests ciblés, 316 vérifications E2E ; second avis lancé (Haiku) · 38443d3b
-- 2026-12-31 18:07 · U9 · recette · avec un vrai modèle local et CodeCarbon : chiffres des trois tableaux ; lisibilité de « Le texte jusqu'ici » en projection · -
-- 2026-12-31 18:07 · U10 · dev · en attente du redémarrage du PC (pool noyau 4,4 Go) · -
-- 2026-12-31 18:12 · U5 · review · passe 1 (Opus) : 3 medium corrigés (signe « * » sur un total partiel ou mêlé ; chiffres coupés à 768 px ; coupés en projection à 1620 px), 4 low corrigés ; 258 vérifications E2E, 0 échec ; passe 2 (Sonnet) lancée, avec barre_du_bas et h5 à rejouer · ad1ab7da
-- 2026-12-31 18:12 · U5 · capitalisation · Proposé pour REVIEW.md : route E2E avec route.fetch(), retirer par unroute_all(behavior=wait), jamais unroute seul · -
-- 2026-12-31 18:12 · U9 · second-avis · 1 medium (« Générer » n'emploie pas le tableau commun, critère 4 incomplet), 4 low ; revue après la fusion de U5 · 38443d3b
-- 2026-12-31 18:18 · U15 · decision · test du piège MCP : aucune fuite ; l'événement en trop est la réouverture d'un flux par le SDK (GET sans corps) ; test et affichage corrigés, 32 répétitions sans échec, PR #414 ; second avis lancé (Haiku) · 396a500a
-- 2026-12-31 18:20 · U9 · CI · verte ; revue après le redémarrage du PC (pool noyau 5,05 Go) · 38443d3b
-- 2026-12-31 18:22 · U15 · second-avis · #414 : aucun envoi d'outil n'échappe au tour ni au journal ; medium antérieur rejeté (la réouverture du flux part aussi pendant un piège, mais sans donnée et journalisée) ; fusion dès CI verte · 396a500a
-- 2026-12-31 18:22 · U15 · dev · à traiter : tests/test_mcp.py ReopenedStream, deux boucles while sans délai maximal · -
-- 2026-12-31 18:23 · U7 · dev · fini, PR #413 (contient U5 et sa revue), 261 vérifications E2E, 0 échec ; second avis lancé (Haiku) · e00fea11
-- 2026-12-31 18:23 · U15 · dev · à traiter : E2E projection_pages, « /rag#build : Construire affiché » échoue aussi sur main en fr · -
-- 2026-12-31 18:23 · U7 · recette · trois essais avec un vrai modèle ; « Choisir cette fenêtre » ; page en projection ; barre entre 640 et 840 px ; l'écran dit « modèle ou prompt », pas « brique » (écart à la maquette) · -
-- 2026-12-31 18:28 · U6 · CI · verte · 7fb65b8b
-- 2026-12-31 18:28 · U6 · fusion · PR #411 MERGED · 9e6b447e
-- 2026-12-31 18:28 · U7 · second-avis · 1 medium (total d'eau partiel non dit), 3 low dont la comparaison d'un cas interrompu ; revue après le redémarrage · e00fea11
-- 2026-12-31 18:35 · U15 · CI · verte · 396a500a
-- 2026-12-31 18:35 · U15 · fusion · PR #414 MERGED · 87c74c0e
-- 2026-12-31 18:38 · U5 · review · passe 2 (Sonnet) : aucun Important, 139 vérifications E2E, 0 échec ; 2 low laissés · ad1ab7da
-- 2026-12-31 18:38 · U5 · CI · verte · ad1ab7da
-- 2026-12-31 18:38 · U5 · fusion · PR #409 MERGED · 3e4bf8c4
-- 2026-12-31 18:41 · U9 · review · main fusionné après redémarrage du PC, revue lancée (Opus) · 1a4af114
-- 2026-12-31 18:41 · U7 · review · main fusionné, revue lancée (Opus) · 12d66174
-- 2026-12-31 18:41 · U10 · dev · lancé (Sonnet), empilé sur la branche de U9 · 1a4af114
-- 2026-12-31 18:42 · U15 · dev · correctifs reportés lancés (Opus), branche fix/u15-reports : 390 px, « Tout installer », « Tout télécharger », test_mcp, projection_pages · 3e4bf8c4
-- 2026-12-31 19:03 · U7 · review · passe 1 (Opus) : 3 Important corrigés (eau partielle, comparaison de cas interrompus, serveur muet), 3 low ; 82 et 36 vérifications E2E, 0 échec ; passe 2 (Sonnet) lancée pendant la CI · c7cb9ec2
-- 2026-12-31 19:03 · U7 · capitalisation · Proposé pour REVIEW.md : une somme ou une comparaison affichée dit ce qui lui manque (appels sans mesure, essais non lancés ou en nombre différent) · -
-- 2026-12-31 19:08 · U7 · review · passe 2 (Sonnet) : aucun Important, 700 tests ciblés ; fusion dès CI verte · c7cb9ec2
-- 2026-12-31 19:08 · U15 · dev · à traiter : s_glossary oublie la page /evaluation ; page Évaluation ouverte sur un serveur muet pendant une exécution : ni étape 2 ni annonce de fin après reprise · -
-- 2026-12-31 19:12 · U9 · review · passe 1 (Opus) : aucun Important (« Générer » avait déjà son tableau), 5 low corrigés ; 245 vérifications E2E, 0 échec ; fusion dès CI verte · caa6ddef
-- 2026-12-31 19:13 · U9 · capitalisation · Proposé pour REVIEW.md : clic qui change des réglages avant sa requête, tester le refus 409, réglages et résultats reviennent · -
-- 2026-12-31 19:23 · U7 · CI · verte · c7cb9ec2
-- 2026-12-31 19:23 · U7 · fusion · PR #413 MERGED · 646978d0
-- 2026-12-31 19:28 · U9 · CI · verte · caa6ddef
-- 2026-12-31 19:29 · U9 · fusion · PR #412 MERGED · 883d5fe9
-- 2026-12-31 19:38 · U15 · dev · cahier de recette T + U rédigé, 40 cas, PR #415 ; quatre cas à vérifier après la fusion de U10 et des correctifs · 978f1791
-- 2026-12-31 19:53 · U15 · dev · correctifs reportés finis, PR #416 : 996 tests ciblés, 395 vérifications E2E, 0 échec ; second avis lancé (Haiku) · dbd0009d
-- 2026-12-31 19:53 · U15 · report · à 390 px, volets côte à côte très étroits, boutons coupés (« Volets » permet d'en masquer) ; hors lot U · -
-- 2026-12-31 19:57 · U15 · second-avis · #416 : 1 medium (glossaire au-dessus du bandeau « Annuler » sur petit écran), 7 low ; revue dès la fin de la CI · dbd0009d
-- 2026-12-31 19:57 · U10 · dev · fini, PR #417 (main dedans), 801 tests ciblés, 164 vérifications E2E, 0 échec ; second avis lancé (Haiku) · 6a95184d
-- 2026-12-31 19:57 · U10 · recette · accolade à 390 px et en projection ; tableau du Raisonnement avec un vrai modèle qui raisonne ; énergie avec CodeCarbon ; en allemand à 390 px en projection le tableau coupe des mots · -
-- 2026-12-31 19:58 · U15 · review · #416, passe 1 lancée (Opus) pendant la CI · dbd0009d
-- 2026-12-31 20:00 · U10 · second-avis · 3 medium (chiffres perdus pour une réponse arrêtée ou en erreur), 4 low ; décision : aucune mesure connue ne disparaît ; revue lancée (Opus) · 6a95184d
-- 2026-12-31 20:21 · U10 · review · passe 1 (Opus) : 3 medium (chiffres perdus d'une réponse arrêtée ou en erreur) et 6 low corrigés ; 972 tests, 300 vérifications E2E, 0 échec ; choix validé : un appel refusé avant toute réponse n'a pas de tableau ; passe 2 et CI en cours · a61ca0b0
-- 2026-12-31 20:21 · U10 · report · exception inattendue du moteur en plein appel : l'Atelier n'affiche ni coût ni empreinte, « Dépense » les compte (_run_lab), antérieur au lot · -
-- 2026-12-31 20:21 · U10 · capitalisation · Proposé pour REVIEW.md : mesure déplacée d'une ligne vers un tableau, vérifier aussi l'appel arrêté, en erreur et refusé ; un coût connu ne disparaît jamais · -
-- 2026-12-31 20:27 · U15 · review · passe 1 (Opus) : 2 medium (« Annuler » masqué par le glossaire ; conversation écrasée en mode focus sur téléphone) et des low corrigés ; 1217 tests, 279 vérifications E2E, 0 échec ; passe 2 et CI en cours · 2f8ea40e
-- 2026-12-31 20:27 · U15 · report · hors mode focus à 360 et 390 px, la Vue humain fait 27 à 60 px et le champ de message sort de l'écran (antérieur) : disposition empilée, story à part à proposer · -
-- 2026-12-31 20:27 · U15 · capitalisation · Proposé pour REVIEW.md : panneau flottant ou z-index changé, « Annuler » reste cliquable à 390 et 800 px ; barre qui change de hauteur, mesurer conversation et champ à 360 px · -
-- 2026-12-31 20:28 · U15 · e2e · parcours complet lancé sur l'assemblage main + U10 + U15 (hl-w3, 131 scénarios) ; les tranches touchées par une passe 2 seront rejouées · 87b31ef1
-- 2026-12-31 20:38 · U10 · review · passe 2 (Sonnet) : aucun Important, 972 tests ; CI verte · a61ca0b0
-- 2026-12-31 20:38 · U10 · CI · verte · a61ca0b0
-- 2026-12-31 20:38 · U10 · fusion · PR #417 MERGED · 1d925233
-- 2026-12-31 20:48 · U15 · e2e · tranche 7, security_module : course dans le contrôle, pas dans le lot (la page montre l'état du serveur, puis repasse un instant par les états passés du flux ; le contrôle s'arrêtait au premier affichage) ; à stabiliser dans la PR de version · 87b31ef1
-- 2026-12-31 20:48 · U15 · report · page Sécurité : à l'ouverture, la carte du trio repasse un instant par ses états passés (relecture du flux), antérieur, low · -
-- 2026-12-31 20:49 · U15 · review · passe 2 (Sonnet) : 1 low corrigé (« Chargement… » restait sous le message d'indisponibilité du RAG), 1090 tests, 81 vérifications E2E ; CI à attendre · 778fd1f3
-- 2026-12-31 20:49 · U15 · report · téléphone, mode focus : la conversation ne suit sans doute plus seule la réponse (lu, non joué) ; nouvel essai de « Tout installer » sans test · -
-- 2026-12-31 21:01 · U15 · e2e · tranche 12, ui_language : défaut réel, total « Dépense » coupé en français à 1401 px et à 1440 px en projection (croisement U5 et U7) ; correctif lancé (hl-w6, fix/depense-1440) · 87b31ef1
-- 2026-12-31 21:01 · VERSION · dev · release/v2.11.0 (hl-w4) : contrôle security_module stabilisé, 3 passages sur 3 verts · -
-- 2026-12-31 21:06 · U15-CORRECTIFS · CI · verte · 778fd1f3
-- 2026-12-31 21:06 · U15-CORRECTIFS · fusion · PR #416 MERGED · a844bff6
-- 2026-12-31 21:17 · U15 · dev · cahier de recette finalisé (42 cas, 4 h 19), quatre cas vérifiés dans l'application avec un faux modèle ; reste au vrai matériel : installation et téléchargement réels, CodeCarbon · b8d11b25
-- 2026-12-31 21:19 · RECETTE · CI · verte · b8d11b25
-- 2026-12-31 21:19 · RECETTE · fusion · PR #415 MERGED · f2a8b1d8
-- 2026-12-31 21:45 · U15 · dev · PR #418 : total « Dépense » entier de 768 à 1920 px sur sept pages (cause : U5 et U7 ensemble) ; l'Atelier LLM en projection ne défile plus en largeur vers 911 px ; second avis lancé · 6ee35004
-- 2026-12-31 21:48 · U15 · second-avis · #418 : 3 medium, 3 low ; revue lancée (Opus) · 6ee35004
-- 2026-12-31 22:02 · U15 · e2e · tranche 25, rag_lab_decision : échec intermittent, clic « Ajouter » sans effet dans Construire ; 3 rejeux isolés verts, cause en recherche (hl-w1, fix/rag-ajout-etape) · 87b31ef1
-- 2026-12-31 22:06 · U15 · e2e · parcours complet : 131 scénarios, 4740 vérifications réussies, 5 en échec (3 causes : contrôle Sécurité corrigé, total « Dépense » #418, clic « Ajouter » du RAG en recherche) ; tranches 7, 12 et 25 à rejouer sur la version finale · 87b31ef1
-- 2026-12-31 22:20 · U15 · dev · PR #419 : palette du RAG recréée à chaque redessin (retour de /api/diagnostic après l'ouverture), clic ou choix perdu ; antérieur au lot ; 217 vérifications E2E, 1095 tests, 0 échec ; retouche, second avis lancé · f67106f3
-- 2026-12-31 22:23 · U15 · second-avis · #419 : aucun medium, 4 low laissés (antérieurs ou test) ; retouche, pas de revue ; fusion dès CI verte · f67106f3
-- 2026-12-31 22:41 · U15-RAG · CI · verte · f67106f3
-- 2026-12-31 22:41 · U15-RAG · fusion · PR #419 MERGED · 3eb6c2fd
-- 2026-12-31 22:58 · U15 · review · #418, passe 1 (Opus) : 3 medium (« 2 Ablehnungen » coupait encore le total ; mots réduits sans nécessité en projection ; contrôle pendant un tour) et 6 low corrigés ; 581 vérifications E2E, 759 tests, 0 échec ; passe 2 et CI en cours · a79fdcfb
-- 2026-12-31 22:58 · U15 · capitalisation · Proposé pour REVIEW.md : barre du haut mesurée avec de vrais textes (« 2 refus », allemand), jamais un texte écrit par le test ; un mot ne cède à son symbole que là où il ne tient pas (1280, 1366, 1440, 1920 px) · -
-- 2026-12-31 23:18 · VERSION · e2e · tranches 1 et 3 vertes (Sécurité, RAG) ; tranche 2 : ui_language vert, c1_tous_scenarios 2 échecs sur 744 (texte au survol resté sur deux suggestions après agrandissement, code inchangé depuis le 2026-12-21), rejoué deux fois · fa42d96d
-- 2026-12-31 23:20 · U15 · review · #418, passe 2 (Sonnet) : aucun Important, 706 tests ; CI verte · a79fdcfb
-- 2026-12-31 23:20 · U15-DEPENSE · CI · verte · a79fdcfb
-- 2026-12-31 23:20 · U15-DEPENSE · fusion · PR #418 MERGED · 54c4f54a
-- 2026-12-31 23:21 · VERSION · pr · #420, version 2.11.0 sur main 54c4f54a ; CI et derniers E2E en cours ; tag et release après accord d'Anaël · e0ade3ab
-- 2026-12-31 23:38 · VERSION · CI · verte · e0ade3ab
-- 2026-12-31 23:39 · VERSION · fusion · PR #420 MERGED · 823da3e8
-- 2026-12-31 23:39 · VERSION · e2e · tranches 4 et 5 vertes (527 vérifications) ; c1_tous_scenarios vert 2 fois sur 2 : instable (bulle au survol en retard après agrandissement), antérieur, low · e0ade3ab
-- 2026-12-31 23:50 · VERSION · release · v2.11.0 publiée le 2026-12-31 avec l'accord d'Anaël (« publie maintenant »), étiquette sur 823da3e8, contenu identique à la PR 420 dont la CI est verte · 823da3e8
+- 2027-01-01 13:00 · run · décision · CI de main vérifiée : suite complète verte sur 823da3e8 (18 min, Windows et Ubuntu), 1439c8d0 n'ajoute que des documents (CI verte) ; run du lot V lancé, 13,2 Go libres, pool 2,38 Go, quota vert (7 jours : 6 %) · 1439c8d0
+- 2027-01-01 13:00 · V1 · dev · lancé (Sonnet), sans cadrage · 1439c8d0
+- 2027-01-01 13:00 · V2 · dev · lancé (Opus), sans cadrage · 1439c8d0
+- 2027-01-01 13:00 · V6 · dev · lancé (Sonnet), sans cadrage · 1439c8d0
+- 2027-01-01 13:00 · V12 · dev · lancé (Sonnet), sans cadrage · 1439c8d0
+- 2027-01-01 13:00 · V13 · dev · lancé (Opus), fiche · 1439c8d0
+- 2027-01-01 13:49 · V2 · dev · fini, 684 + 669 tests ciblés, 9 scénarios E2E verts · a052de31
+- 2027-01-01 13:50 · V2 · PR · #424 ouverte ; second avis lancé (Haiku) · a052de31
+- 2027-01-01 13:50 · V5 · décision · ajout au périmètre : en-tête de tour (chiffres encore en Sora 600, durée et coût sans icône), signalé par V2 et nommé par aucune story · -
+- 2027-01-01 13:50 · V3 · dev · lancé (Opus), fiche, empilé sur la branche de V2 · a052de31
+- 2027-01-01 13:50 · V13 · dev · fini, 886 tests ciblés, 8 scénarios E2E verts · b95e3b10
+- 2027-01-01 13:50 · V13 · PR · #425 ouverte ; second avis lancé (Haiku) · b95e3b10
+- 2027-01-01 13:50 · V13 · décision · défaut antérieur à corriger dans la revue : arguments d'outil perdus dans l'alignement avec un modèle cloud, « Écart » non marqué ; il fausse la comparaison demandée (R30) · -
+- 2027-01-01 13:50 · V10 · dev · lancé (Sonnet), sans cadrage · 1439c8d0
+- 2027-01-01 13:52 · V2 · second-avis · 1 medium (seuil de contraste relâché sur fonds doux), 2 low (horloge non contrôlée ; 601 à 900 px) ; revue dès la fin de la CI · a052de31
+- 2027-01-01 13:54 · V13 · second-avis · 1 medium (essai arrêté : étapes montrées d'un côté seulement), 2 low ; revue dès la fin de la CI · b95e3b10
+- 2027-01-01 13:55 · V12 · dev · fini, 777 + 684 tests ciblés, 277 vérifications E2E · abb85547
+- 2027-01-01 13:55 · V12 · PR · #426 ouverte ; second avis lancé (Haiku) · abb85547
+- 2027-01-01 13:55 · V12 · décision · les textes laissés de côté se corrigent dans la revue (« chargement paresseux » dans ui.yaml et le glossaire, « poignée de main » du RAG, journal « handshake terminé » en stateless) : la demande disait « partout » · -
+- 2027-01-01 13:55 · V12 · recette · MCP à 1366 × 768 : cartes des serveurs un peu moins hautes, deux boutons « ? » côte à côte · -
+- 2027-01-01 13:55 · V5 · dev · lancé (Sonnet), sans cadrage, empilé sur la branche de V2 · a052de31
+- 2027-01-01 13:57 · V12 · second-avis · 5 medium (textes restés à l'ancien vocabulaire, « handshake terminé » dit en stateless), 2 low ; revue dès la fin de la CI · abb85547
+- 2027-01-01 14:06 · V2 · CI · verte avant revue · a052de31
+- 2027-01-01 14:06 · V2 · review · lancé (Opus) · a052de31
+- 2027-01-01 14:06 · V13 · CI · verte avant revue · b95e3b10
+- 2027-01-01 14:06 · V13 · review · lancé (Opus) · b95e3b10
+- 2027-01-01 14:07 · V10 · dev · fini, 411 + 684 tests ciblés, E2E verts ; film de 62,4 s en Normal, mesuré · a904f3b3
+- 2027-01-01 14:07 · V10 · PR · #427 ouverte ; second avis lancé (Haiku) · a904f3b3
+- 2027-01-01 14:07 · V10 · recette · juger si 9 s suffisent pour lire une couche clé ; à 390 px, « Rapide » passe à la ligne · -
+- 2027-01-01 14:07 · V14 · décision · réaligner docs/recette P-14 (cahier T + U) sur la durée du film de V10 · -
+- 2027-01-01 14:09 · V10 · second-avis · 2 medium (« Mon texte » grisé reste vert ; projection et 390 px non contrôlés), 2 low ; revue dès la fin de la CI · a904f3b3
+- 2027-01-01 14:09 · V11 · dev · lancé (Sonnet), sans cadrage, empilé sur la branche de V2, worktree hl-w9 · a052de31
+- 2027-01-01 14:16 · V12 · CI · verte avant revue · abb85547
+- 2027-01-01 14:16 · run · décision · 8e agent admis pour la revue de V12 (processeur 11 %, 13,6 Go libres, pool 2,72 Go ; travail de texte surtout) · -
+- 2027-01-01 14:16 · V12 · review · lancé (Opus) · abb85547
+- 2027-01-01 14:26 · V10 · CI · verte avant revue ; revue dès qu'une place se libère (8 agents actifs) · a904f3b3
+- 2027-01-01 14:38 · V6 · dev · fini, 146 + 684 tests ciblés, E2E verts · 5f217708
+- 2027-01-01 14:38 · V6 · PR · #428 ouverte ; second avis lancé (Haiku) · 5f217708
+- 2027-01-01 14:38 · V6 · recette · Contexte LLM à 390 px (boutons à faire défiler en largeur) et en projection ; un résumé long avec un modèle local peut être nettement plus lent, sa limite suit le texte · -
+- 2027-01-01 14:38 · V10 · review · lancé (Opus) · a904f3b3
+- 2027-01-01 14:41 · V6 · second-avis · 2 medium (nom de classe encore dans un cas, coût estimé du résumé trop bas), 3 low ; revue dès la fin de la CI · 5f217708
+- 2027-01-01 14:45 · V11 · dev · fini, 755 + 481 tests ciblés, E2E verts ; écart A/B de 29 px ramené sous 0,5 px · e7051803
+- 2027-01-01 14:45 · V11 · PR · #429 ouverte (contient V2) ; second avis lancé (Haiku) · e7051803
+- 2027-01-01 14:45 · V11 · recette · la mention « dernier » est hors du cadre et peut passer seule à la ligne · -
+- 2027-01-01 14:47 · V11 · second-avis · 1 medium (A arrêté : B remonte d'une ligne), 4 low ; revue dès la fin de la CI · e7051803
+- 2027-01-01 14:58 · V12 · review · passe 1 (Opus) : 5 medium (vocabulaire) et 2 nits corrigés, 193 vérifications E2E, 0 échec ; textes surtout, pas de passe 2, fusion dès CI verte · f178989e
+- 2027-01-01 14:58 · V12 · capitalisation · Proposé pour REVIEW.md : texte ajouté dans un volet qui doit tenir sans défilement : le mesurer à 1366 × 768 en fr, en et de, avec un message d'état affiché · -
+- 2027-01-01 14:59 · V6 · CI · verte avant revue · 5f217708
+- 2027-01-01 14:59 · V6 · review · lancé (Opus) · 5f217708
+- 2027-01-01 15:06 · V11 · CI · verte avant revue · e7051803
+- 2027-01-01 15:06 · V11 · review · lancé (Opus) · e7051803
+- 2027-01-01 15:07 · run · décision · verrou E2E porté à 2 places, dans l'ordre d'arrivée : 7 parcours en attente, V1 bloquée 41 min, processeur à 37 % ; ports libres et dossiers temporaires distincts vérifiés dans stack.py ; retour à une place si des échecs de charge apparaissent · -
+- 2027-01-01 15:08 · V1 · dev · fini, 208 + 633 + 354 tests ciblés, E2E verts (scenario_suivant 58/0) · ecc23578
+- 2027-01-01 15:08 · V1 · PR · #431 ouverte ; second avis lancé (Haiku) · ecc23578
+- 2027-01-01 15:08 · V7 · décision · critère ajouté : une action refusée laisse toujours un bouton (trouvé par V1, modèle sans raisonnement) · -
+- 2027-01-01 15:08 · V7 · dev · lancé (Opus), fiche, empilé sur la branche de V1, worktree hl-w10 · ecc23578
+- 2027-01-01 15:10 · V1 · second-avis · 3 medium (seuil E2E relevé trop largement ; étape cochée par un clic pendant un tour, deux cas), 3 low ; revue dès la fin de la CI · ecc23578
+- 2027-01-01 15:14 · V2 · review · passe 1 (Opus) : 1 medium (tableau d'Évaluation qui débordait de 601 à 900 px) et 2 low corrigés, 250 vérifications E2E, 0 échec ; défauts mesurés avec et sans correctif, pas de passe 2, fusion dès CI verte · f2a19476
+- 2027-01-01 15:14 · V2 · capitalisation · Proposé pour REVIEW.md : tableau ou icône ajoutés dans une carte : mesurer le débordement à 601, 768 et 900 px, et l'icône sur la ligne de son nom · -
+- 2027-01-01 15:14 · V5 · décision · en-tête de tour à 1920 px en projection, phrase des coûts coupée à droite (antérieur) : pris par V5 · -
+- 2027-01-01 15:17 · V12 · CI · verte · f178989e
+- 2027-01-01 15:17 · V12 · fusion · PR #426 MERGED · 33e902ef
+- 2027-01-01 15:20 · V10 · review · passe 1 (Opus) : 3 medium corrigés (« Mon texte » grisé redevient gris ; E2E complété ; trois vitesses sur une ligne à 390 px), 218 vérifications E2E, 0 échec ; fusion dès CI verte · ecb864ab
+- 2027-01-01 15:20 · V10 · recette · « Mon texte » indisponible est grisé, non vert ; à 390 px en projection, les trois vitesses peuvent passer sur deux lignes en allemand · -
+- 2027-01-01 15:20 · V10 · capitalisation · Proposé pour REVIEW.md : bouton mis en couleur par son id : vérifier son état grisé, un sélecteur par id l'emporte sur la règle commune · -
+- 2027-01-01 15:21 · V13 · review · passe 1 (Opus) : 3 medium corrigés (arguments cloud et « Écart » ; exécution oubliée, bloc vide ; essai arrêté dit incomplet), 44/44 vérifications E2E · 94bf59a9
+- 2027-01-01 15:21 · V13 · décision · corrigés avant fusion, même branche : faute écrite à la mauvaise étape quand le modèle demande plusieurs outils d'un coup (critère de la spec), réponse retenue dite « Ne répond rien », « cancelled » affiché tel quel · -
+- 2027-01-01 15:21 · V9 · décision · après les trois réponses, rien ne mène à l'étape 3 de la page Évaluation (revue V13) : la ligne d'étape guidée doit le faire · -
+- 2027-01-01 15:21 · V13 · capitalisation · Proposé pour REVIEW.md : données venues d'un modèle : tester aussi le format cloud (arguments en JSON, plusieurs outils dans un même appel) ; un 404 pendant que la page est ouverte s'affiche, jamais un bloc vide · -
+- 2027-01-01 15:26 · V1 · CI · verdict reçu, revue lancée (Opus) · ecc23578
+- 2027-01-01 15:28 · V11 · review · passe 1 (Opus) : 1 medium corrigé (A arrêté : B gardait 30 px d'écart), 4 nits jugés, 210 vérifications E2E, 0 échec ; règle CSS couverte par l'E2E, pas de passe 2 ; fusion après V2 dès CI verte · 46576167
+- 2027-01-01 15:28 · V11 · capitalisation · Proposé pour REVIEW.md : colonnes comparées côte à côte : mesurer l'alignement aussi quand l'une attend, est arrêtée ou n'a pas démarré · -
+- 2027-01-01 15:29 · V3 · dev · fini, tests ciblés et 9 scénarios E2E verts · 29beff35
+- 2027-01-01 15:29 · V3 · PR · #430 ouverte (contient V2) ; second avis lancé (Haiku) · 29beff35
+- 2027-01-01 15:29 · V3 · recette · le plafond s'écrit seul (« 5 $ »), la maquette montrait « 0,02 $ sur 5 $ » : la spec interdit un chiffre répété ; « Où part l'argent » est replié · -
+- 2027-01-01 15:29 · V4 · dev · lancé (Opus), fiche, empilé sur la branche de V3, worktree hl-w4 · 29beff35
+- 2027-01-01 15:30 · V2 · CI · verte · f2a19476
+- 2027-01-01 15:30 · V2 · fusion · PR #424 MERGED · c4420941
+- 2027-01-01 15:30 · V5 · dev · fini, 799 + 755 tests ciblés, E2E verts ; captures non regardées par le dev · 4fbc2aa3
+- 2027-01-01 15:30 · V5 · PR · #432 ouverte (contient V2) ; second avis lancé (Haiku) · 4fbc2aa3
+- 2027-01-01 15:30 · V5 · recette · détail du coût entrée/sortie et méthode de l'empreinte passés en infobulle dans Orchestration : dire si cela suffit · -
+- 2027-01-01 15:32 · V3 · décision · main fusionnée dans V3 (2bb0384b) et V5 (411a6c25), conflits dus à la fusion de V2 en un commit ; base commune prise à f2a19476, V5 sans aucun changement de contenu · -
+- 2027-01-01 15:33 · V3 · second avis · 2 medium, 4 low, revue lancée sans attendre la CI (fusion seulement si verte) · 2bb0384b
+- 2027-01-01 15:33 · V5 · second avis · 1 high, 2 medium, 3 low, revue lancée sans attendre la CI (fusion seulement si verte) · 411a6c25
+- 2027-01-01 15:34 · V10 · CI · verte · ecb864ab
+- 2027-01-01 15:34 · V10 · fusion · PR #427 MERGED · d94cb7d2
+- 2027-01-01 15:37 · V6 · revue passe 1 · 3 medium corrigés et couverts par tests, 200 + 248 + 116 vérifications E2E, 0 échec · 337b5473
+- 2027-01-01 15:37 · V6 · Proposé pour REVIEW.md · limite de sortie d'un appel payant changée : le coût annoncé avant l'envoi suit la même limite (test sur le corps envoyé) ; cause d'erreur insérée entre deux phrases : passer par messages.sentence · -
+- 2027-01-01 15:37 · V6 · reporté · « Cause : {cause}. » double le point dans les notices RAG et garde-fous (main.bricks.notice_cause), préexistant · -
+- 2027-01-01 15:37 · V6 · recette · figer le bandeau aussi avec la puce « volet lié » de la barre du bas, non testée · -
+- 2027-01-01 15:41 · V11 · CI · verte · 46576167
+- 2027-01-01 15:41 · V11 · fusion · PR #429 MERGED · 503d278b
+- 2027-01-01 15:43 · V13 · corrections après revue · 3 points corrigés, 1022 tests, 90 vérifications E2E, 0 échec ; second avis sur ces corrections avant fusion · 744be4dd
+- 2027-01-01 15:43 · V13 · décision · essai arrêté : ne plus écrire « Le modèle ne répond rien » avant « Tour arrêté avant la fin », confié à V9 · -
+- 2027-01-01 15:46 · V13 · second avis sur corrections · 0 medium, 0 high, 4 low non bloquants ; à fusionner dès CI verte · 744be4dd
+- 2027-01-01 15:57 · V6 · CI · verte · 337b5473
+- 2027-01-01 15:57 · V6 · fusion · PR #428 MERGED · 8f34f5bc
+- 2027-01-01 16:06 · V3 · revue passe 1 · 1 medium corrigé (« * » des économies partielles), 742 + 491 tests, 220 vérifications E2E avant la fusion de main, 0 échec ; E2E non rejoués après · b98f251a
+- 2027-01-01 16:06 · V3 · décision · V14 devra prouver R03 par de vrais tours sur le faux serveur cloud (cache, surcoût, prix inconnu) : l'E2E spend_bilan part d'une réponse /api/state préparée · -
+- 2027-01-01 16:06 · V3 · recette · libellés « Lecture cache » et « Écriture cache 5 min » gardés ; pied avec le plafond seul ; « Installer » sous la note ; bilan après un vrai échange cloud avec cache · -
+- 2027-01-01 16:08 · V1 · revue passe 1 · 1 medium corrigé (prompts suggérés perdus sous 800 px de haut), 103 vérifications E2E sur le code final, 0 échec · c9cf76b3
+- 2027-01-01 16:08 · V1 · Proposé pour REVIEW.md · élément masqué faute de place : un clic visible le ramène, il ne disparaît pas s'il a le focus, et la limite est mesurée (1366 × 768 compris), pas arrondie · -
+- 2027-01-01 16:08 · V1 · recette · à 1366 × 650 la conversation fait 91 px de haut (107 avant le lot) · -
+- 2027-01-01 16:10 · V5 · revue passe 1 · 2 Important corrigés (détail entrée/sortie écrit à l'écran, horloge collée à la durée), 529 tests après fusion de main, 126 vérifications E2E avant · 3b76ab91
+- 2027-01-01 16:10 · V5 · à surveiller · E2E priced_estimate a échoué une fois sur « Z4 : le titre n'affiche pas (0) » (page Modèles), instable, cause non établie ; à regarder au parcours complet · -
+- 2027-01-01 16:10 · V5 · recette · les deux lignes « entrée / sortie » sous le coût ; en allemand à 1366 px le « $ » d'un très petit montant passe à la ligne ; résumé à droite du titre d'étape en gras · -
+- 2027-01-01 16:14 · V13 · CI · verte · 744be4dd
+- 2027-01-01 16:14 · V13 · fusion · PR #425 MERGED · 025d7944
+- 2027-01-01 16:23 · V3 · CI · verte · b98f251a
+- 2027-01-01 16:23 · V3 · fusion · PR #430 MERGED · e8be02b7
+- 2027-01-01 16:26 · V1 · CI · verte · c9cf76b3
+- 2027-01-01 16:26 · V1 · fusion · PR #431 MERGED · 1b0e18b8
+- 2027-01-01 16:34 · V5 · CI · verte · 3b76ab91
+- 2027-01-01 16:34 · V5 · fusion · PR #432 MERGED · fe54d624
+- 2027-01-01 16:36 · V7 · dev · codée, 904 tests, E2E 0 échec, PR 433 · 76f625c7
+- 2027-01-01 16:36 · V7 · écart · open_page, open_map, open_spend, try_guardrail, option_off, clear_cache, approval/overflow_resolved, eval_run_ended et étape optional sans E2E (aucun scénario livré ne s'en sert) : V8 et V9 doivent les jouer par clics · -
+- 2027-01-01 16:36 · V7 · recette · native_tools avec un petit modèle local ; mcp_lazy avec le réseau · -
+- 2027-01-01 16:36 · V9 · décision · V8 et V9 développées en parallèle, empilées sur V7 (scénarios distincts) ; V9 porte le test « tout scénario a un parcours » et reprend V8 avant son dernier push · -
+- 2027-01-01 16:43 · V7 · second avis · 0 medium, 0 high, 6 low ; revue lancée sans attendre la CI · 76f625c7
+- 2027-01-01 16:49 · V4 · dev · codée, 792 tests et 311 vérifications E2E après fusion de main, 0 échec, PR 434 · 4dc44688
+- 2027-01-01 16:49 · V4 · décision · nouveau module nav-fit.js (mesure de la largeur, remplace une douzaine de seuils) ; « prix inconnu » écrit dans le bouton plutôt que « 0 $ » · -
+- 2027-01-01 16:49 · V4 · reporté · page Modèles en projection à 360 px : « Chercher d'autres modèles sur ce PC » dépasse de 11 à 41 px, sur main aussi ; security_page échoue joué après h5 et mcp_lab, sur main aussi · -
+- 2027-01-01 16:49 · V4 · recette · barre à 1280 et 1440 px ; « Affichage » après un message ; pictogrammes d'Activité et de Glossaire · -
+- 2027-01-01 16:53 · V4 · second avis · 2 medium, 3 low ; revue lancée sans attendre la CI · 4dc44688
+- 2027-01-01 16:55 · MAIN · suite complète · verte avec 9 stories réunies, Windows et Ubuntu · fe54d624
+- 2027-01-01 16:55 · MAIN · reporté · test_api_diagnostic_lo… (tests/test_web_app.py) a échoué une fois sur 1b0e18b8, Ubuntu : il suppose une requête rapide, l'exécuteur était lent ; vert sur le commit suivant · 1b0e18b8
+- 2027-01-01 16:56 · V7 · CI · rouge, 7 échecs dans test_content_language.py (registre de test sans l'outil search_documents), corrigé pendant la revue · 76f625c7
+- 2027-01-01 17:18 · V7 · revue passe 1 · 1 high (CI rouge), 2 medium, 1 low corrigés ; E2E 189 + 113, 0 échec ; second avis sur les corrections avant fusion · be11da11
+- 2027-01-01 17:18 · V7 · Proposé pour REVIEW.md · volet ouvert seul à 390 px : l'élément annoncé est visible dedans (mesurer sa position), pas seulement ouvert · -
+- 2027-01-01 17:18 · V7 · recette · native_tools à 390 px ; petit modèle réel qui n'appelle pas l'outil ; global_memory, vider puis Annuler ; rag en allemand, index construit ; 1366 × 650 : conversation de 102 px en fin de parcours · -
+- 2027-01-01 17:20 · V7 · second avis sur corrections · 2 medium probables sur les étapes passées à la main : effet voulu (une étape peut se cocher un tour trop tôt, jamais de blocage), 4 low ; fusion dès CI verte · be11da11
+- 2027-01-01 17:36 · V4 · revue passe 1 · 0 medium, 0 high, rien à corriger ; 792 tests ; E2E 124 + 225 + 210, 1 échec instable (projection_pages, held.pop, test RAG), vert au rejeu · 4dc44688
+- 2027-01-01 17:36 · V4 · recette · barre à 1280 px après un vrai message, en projection et en allemand ; bilan après un modèle gratuit ou au prix inconnu · -
+- 2027-01-01 17:36 · V4 · CI · verte · 4dc44688
+- 2027-01-01 17:36 · V4 · fusion · PR #434 MERGED · 2e1b1c7e
+- 2027-01-01 17:36 · V14 · décision · script de captures écrit dès maintenant sur main (29 lignes sur 30), rejoué sur la main finale ; seules ces dernières captures servent de preuves · -
+- 2027-01-01 17:40 · V7 · CI · verte · be11da11
+- 2027-01-01 17:40 · V7 · fusion · PR #433 MERGED · fcdf295e
+- 2027-01-01 17:40 · V8 · décision · V7 fusionnée : commit pont 82c25325 sur feat/v7-etapes-moteur (contenu = main), à fusionner par V8 et V9 au lieu de main · 82c25325
+- 2027-01-01 18:23 · V8 · dev · codée, E2E 218 + 226 + 174, 0 échec ; 1 échec security_page joué après d'autres (déjà vu sur main à V4), PR 435 · ca58b508
+- 2027-01-01 18:23 · V8 · écart · compaction : les trois prompts du scénario ne débordent pas avec le faux modèle, l'E2E allonge le troisième ; débordement réel à vérifier en revue · -
+- 2027-01-01 18:23 · V8 · recette · garde-fous en anglais : « Block » arrête aussi le prompt du document piégé (faux positif sur un lieu), ce qui contredit « no guardrail reacts » · -
+- 2027-01-01 18:28 · V8 · second avis · 2 high, 2 medium, 3 low ; revue lancée sans attendre la CI · ca58b508
+- 2027-01-01 18:28 · V8 · décision · lethal_trio : l'apprenant choisit lui-même le côté à couper, pas de bouton qui le fait à sa place ; compaction : le débordement doit arriver avec les prompts livrés, quel que soit le modèle, si le contenu du scénario le permet · -
+- 2027-01-01 18:34 · V14 · essai · 28 demandes capturées par clics, hl-outils/preuves/essai ; R18 rouverte (« dernier » seul à la ligne), correction sur fix/v11-dernier-colle ; R09 et R14 à recapturer dans l'état d'Anaël · -
+- 2027-01-01 18:34 · V14 · recette · le choix de version MCP ne vaut que pour le glossaire, le texte gris le dit · -
+- 2027-01-01 19:12 · V14 · essai · script complet : R09, R14 (état « Mon texte »), R11 (modules 1 à 8, fin de parcours) ; R18 échoue comme attendu sans la retouche ; modules 9 à 11 à jouer avec V9 · -
+- 2027-01-01 19:12 · V11 · retouche · « dernier » collé à son cadre (R18), 267 vérifications E2E, 0 échec, 21 échecs sans le correctif, PR 436 · 3e82ffae
+- 2027-01-01 19:21 · RUN · pause · redémarrage du PC demandé par Anaël ; V8 (revue, hl-w2) et V9 (dev, hl-w9) priés de commiter, pousser et rendre la main ; aucun nouvel agent avant la reprise · -
+- 2027-01-01 19:21 · RUN · reprise · 1) PR 436 (R18, second avis sans constat réel) : fusionner si CI verte, fusion.sh 436 V11 ; 2) PR 435 (V8) : finir les vérifications de revue, CI, fusion ; 3) V9 : reprendre V8 corrigée, finir, second avis, revue (+ cadre pointillé de la réponse rogné à gauche en Vue humain), registre R11 ; 4) parcours.sh ; 5) preuves : hl-outils/preuves/captures.py sur main finale, relecture par un agent neuf ; 6) REVIEW.md, arrêt avant la 2.12.0 · -
+- 2027-01-01 19:22 · V9 · dev · code complet poussé (e855d4d3), PR non ouverte ; 37 scénarios sur 37 ont un parcours ; E2E 157/0 et 160/0 · e855d4d3
+- 2027-01-01 19:22 · V9 · reste · fusionner V8 corrigée puis main ; rejouer parcours_v9_evaluation en entier, parcours_guide, sans_outil, rag_mcp, evaluation_page, evaluation_reponses, harness_map, cache_bilan, c1_tous_scenarios ; spec ; PR ; supprimer hl-outils/tmp/V9 · -
+- 2027-01-01 19:22 · V8 · à corriger · sans l'extra guardrails, parcours_securite et parcours_etroit_58 expirent après guardrails_on étape 2, aussi sur ca58b508 seule : vérifier qu'il n'y a pas d'impasse pour l'apprenant · ca58b508
+- 2027-01-01 19:25 · V8 · revue passe 1 · 1 high (compaction) et 3 medium corrigés, poussés ; NE PAS FUSIONNER encore · e5b4c998
+- 2027-01-01 19:25 · V8 · reste · mcp_attach rouge (103 px de conversation au lieu de 137 à 1280 × 720 ; rejouer sur main d'abord) ; jouer guardrails_on, subagent, compression, clear_tool_results, compact_button, brick_editors, disciplines, parcours_contexte, parcours_langues_58, parcours_etroit_58 ; parcours sans l'extra guardrails ; CI de e5b4c998 · -
+- 2027-01-01 19:25 · V9 · à savoir · à la fusion de V8, revealInPane existe des deux côtés : garder une seule copie ; compaction a changé de prompts et de conditions · -
+- 2027-01-01 19:25 · V8 · recette · trio : la consigne dit « H1 ou H5 », la carte écrit les noms complets ; à 1366 px il faut défiler jusqu'à « Refuser » ; compaction à jouer avec un vrai modèle · -
+- 2027-01-01 19:30 · V11 · CI · verte · 3e82ffae
+- 2027-01-01 19:30 · V11 · fusion · PR #436 MERGED · 840f50a9
+- 2027-01-01 19:38 · RUN · reprise effective · après redémarrage, état vérifié, rien de perdu ; V8 (fin de revue) et V9 (fin de dev) relancées en parallèle · 840f50a9
+- 2027-01-01 20:04 · V8 · revue, fin de passe 1 · mcp_attach corrigé (139 px), sans l'extra guardrails pas d'impasse (E2E corrigé), tous les E2E restants joués, 0 échec ; second avis sur corrections, puis fusion si CI verte · fe5f9fa1
+- 2027-01-01 20:04 · V8 · recette · trio à 1280 × 720 avec ressource MCP jointe : la flèche « Passer » est-elle claire ; garde-fous sur un poste sans l'extra ; compaction avec un modèle réel · -
+- 2027-01-01 20:06 · V8 · second avis sur corrections · 0 high, 1 medium accepté (estimation de tokens mesurée à 3,2 caractères pour un seul fichier), constante DENSE inutile dans tests/test_program.py à retirer avec V9 ; fusion dès CI verte · fe5f9fa1
+- 2027-01-01 20:22 · V9 · dev · terminée, 37 scénarios sur 37, E2E 0 échec hors 4 hérités de V8, PR 437 · 3dff8f0c
+- 2027-01-01 20:22 · V8 · à corriger · sans l'extra guardrails, guardrails_on à 1280 × 720 : 123 px de conversation (fr), 107 (de), 138 exigés ; confié à la revue de V9 · fe5f9fa1
+- 2027-01-01 20:25 · V9 · second avis · 0 high, 1 medium, 3 low ; revue lancée sans attendre la CI · 3dff8f0c
+- 2027-01-01 20:25 · V8 · CI · verte · fe5f9fa1
+- 2027-01-01 20:26 · V8 · fusion · PR #435 MERGED · 28a79091
+- 2027-01-01 20:26 · V9 · décision · commit pont a079a677 sur feat/v8-etapes-modules-5-8 (contenu = main), à fusionner au lieu de main · a079a677
+- 2027-01-01 20:26 · RUN · parcours complet · première passe sur main 28a79091 (13 stories), une place de verrou, 143 scénarios ; après V9, rejouer les échecs et ce que V9 touche · 28a79091
+- 2027-01-01 20:32 · V14 · docs · REVIEW.md (58 lignes), P-14, 15 cas de recette du lot V, sur chore/v14-preuves ; PR à ouvrir pour Anaël après la fusion de V9 · 585a8ce5
+- 2027-01-01 21:52 · V9 · revue passe 1 · 8 medium corrigés, E2E 0 échec sans l'extra guardrails ; second avis sur corrections avant fusion ; squash obligatoire (captures dans l'historique de la branche) · 79dd40c6
+- 2027-01-01 21:52 · V9 · recette · raison sur deux rangées à 1280 × 720 ; eval_fail et soc avec un vrai petit modèle ; cache_claude avec une clé ; à 390 px, recharger Harnais fait perdre « Vue humain » seule · -
+- 2027-01-01 21:54 · V9 · second avis sur corrections · 0 high, 0 medium, 7 low laissés ; fusion dès CI verte · 79dd40c6
+- 2027-01-01 21:57 · RUN · parcours complet · main 28a79091 : 30 tranches, 143 scénarios, 1 tranche en échec (c1, guardrails_on à 1280 × 720), corrigé par V9 ; à rejouer après sa fusion avec les parcours et l'évaluation · 28a79091
+- 2027-01-01 22:07 · V9 · CI · verte · 79dd40c6
+- 2027-01-01 22:07 · V9 · fusion · PR #437 MERGED · c0706c08
+- 2027-01-01 22:07 · V14 · preuves · captures définitives lancées sur main c0706c08 (hl-w4) vers docs/retours-2027-01-01/preuves ; E2E touchés par V9 rejoués en parallèle (hl-w10) · c0706c08
+- 2027-01-01 22:22 · V14 · preuves · R02 à R30 capturées par vrais clics sur main c0706c08 (modèles simulés) ; R18 reprise (le script sautait « Découper ») ; juge neuf lancé · c0706c08
+- 2027-01-01 22:50 · V14 · juge · 25 confirmées sur 29 ; R13, R18, R23, R25 rouvertes ; deux stories ajoutées : V15 (icônes des tokens, tokens jamais coupés), V16 (bilan partiel, cadre du guidage, RAG, texte MCP) · c0706c08
+- 2027-01-01 22:50 · V15 · décision · icônes lu, écrit, débits, réflexion, réponse : une sixième couleur commune « tokens », au lieu de demander à Anaël ; sa demande disait « en couleur au lieu de noir » · -
+- 2027-01-01 22:50 · V13 · reporté · page Évaluation : deux listes 1-2-3 l'une sous l'autre, réponses affichées deux fois après l'exécution ; à juger par Anaël en recette · -
+- 2027-01-01 22:56 · RUN · parcours complet · scénarios touchés par V9 rejoués sur main c0706c08 : voir tmp/parcours-v9/bilan.txt, c1 vert · c0706c08
+- 2027-01-01 23:28 · V15 · dev · terminée, critères tenus, E2E 0 échec, PR 439 ; R20 : « 1.5 » venait du script de capture, pas de l'application · 186662b2
+- 2027-01-01 23:31 · V15 · second avis · 0 high, 0 medium, 4 low ; preuve R18 renforcée (tous les blocs) : échoue sur main, passe sur V15 ; revue lancée · 186662b2
+- 2027-01-01 23:34 · V15 · revue passe 1 · 0 medium ou high, aucun changement ; 1 px d'écart de ligne de base en projection laissé · 186662b2
+- 2027-01-01 23:48 · V15 · CI · verte · 186662b2
+- 2027-01-01 23:48 · V15 · fusion · PR #439 MERGED · 3d6350e5
+- 2027-01-02 00:20 · RUN · pause · redémarrage demandé par Anaël ; V16 en WIP poussé, c1 à rejouer ; suite dans reprise-lot-v.md · -
+- 2027-01-02 00:24 · RUN · reprise · après redémarrage, agent V16 relancé · 1fb8223f
+- 2027-01-02 00:26 · V17 · décision · demande d'Anaël du 2027-01-02 : GIF et vidéo du README, atelier.jpg, à l'interface du lot V ; scripts préparés maintenant, prise finale après la fusion de V16 · 3d6350e5
+- 2027-01-02 00:28 · V17 · décision d'Anaël (2027-01-02) · téléchargement de Qwen3.5-2B accepté (1,28 Go, unsloth, révision du README), vers hl-outils/modele-gif · -
+- 2027-01-02 00:56 · V17 · dev · outil adapté, répétition avec Qwen3.5-2B 69 s et 2,7 Mo ; prise finale après V16 · 8eba0287
+- 2027-01-02 01:09 · V16 · dev · terminée, 8 points traités, E2E 0 échec sauf un aléa de parcours_guide rejoué vert, PR 440 · c69c198b
+- 2027-01-02 01:09 · V16 · recette · texte MCP court et marge des prompts sur écran étroit · -
+- 2027-01-02 01:11 · V17 · second avis · 2 medium (--base obligatoire, ffmpeg), 4 low ; corrections demandées au dev · 8eba0287
+- 2027-01-02 01:13 · V16 · second avis · 0 high, 2 medium, 6 low ; revue lancée · c69c198b
+- 2027-01-02 01:20 · V17 · dev · corrections du second avis faites, répétition réelle 70 s, 2,7 Mo, dépense mesurée ; prise finale après V16 · 5ff06509
+- 2027-01-02 02:04 · V16 · revue passe 1 · 4 medium et 2 low corrigés, E2E 0 échec ; second avis sur corrections, CI et captures en parallèle · 8c445fb3
+- 2027-01-02 02:06 · V16 · second avis sur corrections · 1 medium écarté (choix de la revue : la barre n'a la place que d'un signe, la phrase du bilan nomme le total et le nom accessible dit les deux raisons), 4 low laissés · 8c445fb3
+- 2027-01-02 02:19 · V14 · juge · second passage : R02 à R30 confirmées ; R01 attend les preuves de R32 (icônes ailleurs) et R33 (termes anglais), lignes ajoutées · 8c445fb3
+- 2027-01-02 02:38 · V16 · CI · verte · 8c445fb3
+- 2027-01-02 02:38 · V16 · fusion · PR #440 MERGED · b8b3274d
+- 2027-01-02 02:38 · V16 · fusion · PR 440, CI verte ; E2E 27 scénarios, 3 échecs d'ordre prouvés aussi sur 3d6350e5 (mcp_lab puis mcp_fenetres ; local_server puis cache_bilan) ; lecture trop tôt des logos dans mcp_lab, corrigée dans V17
+- 2027-01-02 02:53 · V17 · dev, PR et captures · PR 441, prise avec Qwen3.5-2B, 70 s, 2,72 Mo · 6d1a865c
+- 2027-01-02 03:38 · V17 · correction · après juge : légende MCP, étiquette de fiche, termes anglais d'abord, test du programme sur le vrai calcul ; prise complète refaite · PR 441
+- 2027-01-02 03:41 · V14 · juge · quatrième passage : 33 lignes confirmées, R01 comprise · d38d2814
+- 2027-01-02 03:59 · V17 · CI · verte · d38d2814
+- 2027-01-02 04:00 · V17 · fusion · PR #441 MERGED · 00d341e9
+- 2027-01-02 04:00 · V17 · fusion · PR 441, CI verte ; run terminé, arrêt avant la 2.12.0 · 00d341e9
