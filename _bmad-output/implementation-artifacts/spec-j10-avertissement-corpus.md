@@ -25,14 +25,26 @@ Composant réutilisable par Q3 : `cloud.figure_rows` rend des rangées de même 
 `provider_rows`, affichées par le tableau existant (`cloudWarningTable`, `warningTable`) ; Q3 y
 ajoute les siennes.
 
-## À faire : fréquence des confirmations (critères 2 et 3)
+## Fréquence des confirmations (critères 2 et 3)
 
 Décision d'Anaël du 2027-01-02 : un seul accord par séance pour le même modèle, la même langue et
-les mêmes documents (et le même prix, le même taux : le `consent_id`) ; redemandé si l'un change ou
-après un redémarrage. Plafond contrôlé à chaque construction. Implémentée après la passe 1, pas
-dans celle-ci : `CloudRag._rag_confirmation_needed` rend toujours `True`. Ce seul point ne suffit
-pas : mémoire de l'accord, `_select_embedding` et `warning` des cartes (`models/other_models.py`)
-sont à réaligner.
+les mêmes documents ; redemandé si l'un change ou après un redémarrage. « Documents, modèle,
+langue » s'entend du `consent_id` tel quel, qui couvre aussi les titres, le prix et le taux de
+change (ajout de l'orchestrateur).
+
+| Cas | Résultat |
+|---|---|
+| Accords | `_rag_consents` (`consent_id` → id du modèle), posé dans `_init_cloud_rag`, en mémoire seule |
+| Construction confirmée | enregistrée après la seconde vérification, état pris ; échec ou « Arrêter » la gardent |
+| « Rendre actif » confirmé | vaut accord pour la construction du même contenu : pas deux fenêtres à la suite |
+| Contenu déjà accepté, y compris après un retour en arrière | ni `warning` (brique, cartes), ni confirmation dans la carte (`consented`) ; les routes passent sans `acknowledged` |
+| Page restée ouverte, sans fenêtre, et contenu changé | 409 « ce que montrait l'avertissement a changé », rien n'est envoyé |
+| Confirmation reçue pour un contenu déjà accepté | ignorée, jamais enregistrée : seul ce que la fenêtre montrait l'est |
+| « Réinitialiser », « Annuler » | ni effacé ni créé |
+| Plafond de la séance | contrôlé à chaque construction |
+
+Conséquence : « Rendre actif » sur un contenu déjà accepté agit au clic, sans le texte de
+conséquence avant ; le message qui suit le clic dit s'il faut reconstruire.
 
 ## Revue
 

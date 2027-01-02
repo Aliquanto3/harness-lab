@@ -9345,13 +9345,17 @@ def s_rag_cloud(r: Run) -> None:
         )
 
         # J10: the local embedding again, then the cloud one: accepted, nothing is asked.
-        local = page.locator('#other-models-root .om-card[data-key^="embedding:"]').filter(
-            has=page.locator(".om-activate")
+        local = _om_card(page, "embedding:fake-embedding")
+        if local.locator(".om-download").count():  # this scenario alone: not on the disk yet
+            httpx.post(f"{r.stack.fake_url}/_e2e/model_ready", timeout=5, trust_env=False)
+            local.locator(".om-download").click()
+        expect(local.locator(".om-activate")).to_be_visible(timeout=30_000)
+        expect(local.locator(".om-activate")).not_to_have_attribute(
+            "aria-disabled", "true", timeout=10_000
         )
-        local_key = local.first.get_attribute("data-key")
-        _om_card(page, local_key).locator(".om-activate").click()
-        _om_card(page, local_key).locator(".om-confirm-yes").click()
-        expect(_om_card(page, local_key).locator(".om-state")).to_have_text("Actif", timeout=15_000)
+        local.locator(".om-activate").click()
+        local.locator(".om-confirm-yes").click()
+        expect(local.locator(".om-state")).to_have_text("Actif", timeout=15_000)
         expect(button).to_be_visible(timeout=10_000)
         expect(button).not_to_have_attribute("aria-disabled", "true", timeout=10_000)
         count = len(embedded())
