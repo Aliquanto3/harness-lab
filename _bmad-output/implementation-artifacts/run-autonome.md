@@ -672,3 +672,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 15:02 · K10 · review · passe 1 : aucun Important, 4 nits corrigés (écritures GitHub par liste connue, refus dans l'atelier coché, noms des boutons Indice), E2E 94/0 ; recette : défi 2 avec garde-fous, défi 4 avec vraie connexion ; CI attendue · 9deeaa1f
 - 2027-01-02 15:03 · P2 · dev · PR 454 ouverte, E2E 46/0 et 103/0 ; rappel de la liste au modèle fait (compaction par résumé non testée) ; à 390 px environ deux lignes visibles ; second avis lancé · 47a482cb
 - 2027-01-02 15:06 · P2 · second-avis · 1 high (rappel de la liste : appel mal formé dans l'historique, séance peut-être bloquée), 3 medium, 3 low ; revue passe 1 lancée (Opus), rappel retirable s'il n'est pas sûr · 47a482cb
+- 2027-01-02 15:06 · correctif-cles · review · passe 1 : 2 medium corrigés (lecture interdite 18 ms au lieu d'1 s, verrou des réglages court), 2 low ; CI attendue · f84fe549
