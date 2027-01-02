@@ -256,7 +256,7 @@ def test_a_final_count_above_the_search_shortens_the_prefix_again():
     session = _session()
     text = "\n".join(f"ligne {i:04d} " + "x" * 40 for i in range(100))
 
-    def count(piece: str, *, uncapped: bool = False) -> tuple[int, bool]:
+    def count(piece: str, *, uncapped: bool = False, **_: object) -> tuple[int, bool]:
         widest = re.search(r": (\d+) tokens sur \1\.", piece)
         return len(piece.encode()) + (100 if MENTION in piece and not widest else 0), False
 
