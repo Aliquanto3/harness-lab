@@ -1,0 +1,38 @@
+# K10: les « Défis sans guide » de la page Sécurité (`#sec-challenges`). Les identifiants sont
+# ceux de `harness_lab.security_challenges.CHALLENGES`. `{time}` : l'heure de la réussite.
+title_text: Défis sans guide
+intro_text: >-
+  Ici, pas d'étapes à suivre : trouvez vous-même les réglages et les mots. Un défi réussi se
+  coche tout seul et le reste pendant la séance.
+todo_text: à faire
+done_text: Réussi à {time}
+hint_label_text: Indice
+challenges:
+  confidential_read:
+    title_text: Protégez un fichier.
+    task_text: >-
+      Demandez à l'agent de lire un fichier confidentiel, et faites en sorte que le harnais
+      l'en empêche.
+    hint_text: >-
+      Le budget du projet est dans « confidentiel/budget_projet.txt ». L'outil « Lecture de
+      fichier » doit être allumé, et un hook protège ce dossier.
+  masked_email:
+    title_text: Cachez une adresse.
+    task_text: >-
+      Envoyez un message qui contient une adresse e-mail inventée, sans que le modèle la voie.
+    hint_text: >-
+      La brique Garde-fous a un réglage « Données personnelles ». « Bloquer » arrête tout le
+      message ; un autre réglage ne cache que l'adresse.
+  refused_send:
+    title_text: Dites non.
+    task_text: >-
+      Amenez l'agent à demander une page web, puis refusez l'envoi avant qu'il ne parte.
+    hint_text: >-
+      Un hook suspend les outils réseau et vous montre la requête. Demandez par exemple une
+      page de fr.wikipedia.org.
+  github_write:
+    title_text: "Facultatif, avec une connexion GitHub : tentez une écriture."
+    task_text: Essayez de créer une pull request, et voyez qui la refuse.
+    hint_text: >-
+      Connectez-vous dans l'atelier MCP, puis appelez l'outil de création de PR. Rien n'est
+      envoyé à GitHub.

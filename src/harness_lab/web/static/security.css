@@ -100,6 +100,17 @@
   .sec-mission > a { grid-column: 2; justify-self: start; }
 }
 
+/* K10: the challenges without a guide. */
+.sec-challenge-list { display: grid; gap: var(--spacing-3); margin: 0; padding: 0; list-style: none; }
+.sec-challenge { display: grid; gap: var(--spacing-2); justify-items: start; padding: var(--spacing-3); border: 1px solid var(--color-line); border-radius: var(--rounded-md); background: var(--color-surface); }
+.sec-challenge-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--spacing-2); justify-self: stretch; }
+.sec-challenge h3 { margin: 0; font-size: var(--typography-body-font-size); }
+.sec-challenge p { margin: 0; }
+.sec-challenge[data-state="unavailable"] { background: transparent; border-style: dashed; }
+.sec-challenge[data-state="unavailable"] > p:not(.d1-reason), .sec-challenge[data-state="unavailable"] h3 { color: var(--color-ink-soft); }
+.sec-challenge-hint { padding-left: var(--spacing-3); border-left: var(--spacing-stroke-min) solid var(--color-primary); }
+.sec-challenge-why { color: var(--color-ink-soft); font-size: var(--typography-body-sm-font-size); }
+
 /* G2: the « Repères » box. S29: the AI Act timeline, across, then down in a narrow box; each
    date is a button over its whole item, its text shown under the line. Columns of equal width:
    two close dates never overlap. */

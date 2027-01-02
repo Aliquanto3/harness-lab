@@ -40,7 +40,15 @@ import yaml
 from mcp.shared.exceptions import MCPError
 from pydantic import SecretStr
 
-from harness_lab import __version__, config, extras, glossary, greenops, permissions
+from harness_lab import (
+    __version__,
+    config,
+    extras,
+    glossary,
+    greenops,
+    permissions,
+    security_challenges,
+)
 from harness_lab import memo as memo_md
 from harness_lab import memory as memory_file
 from harness_lab.agent_eval.cases import AgentCase
@@ -108,6 +116,7 @@ from harness_lab.greenops import Impact, LocalMeter, Measure
 from harness_lab.guardrails import availability as guardrails_availability
 from harness_lab.guardrails.availability import model_installed
 from harness_lab.guardrails.manager import GuardrailsManager
+from harness_lab.guardrails.pii import LABELS as PII_LABELS
 from harness_lab.hooks import (
     ALLOWED,
     AUDIT,
@@ -258,6 +267,7 @@ from harness_lab.rag.corpus import (
 )
 from harness_lab.rag.retriever import Excerpt, SqliteVecRetriever
 from harness_lab.scenarios import EMPTY_PROGRAM, FULL_JOURNEY, ScenariosContent, load_scenarios
+from harness_lab.security_challenges import GUIDED_SCENARIOS
 from harness_lab.session import (
     active_models,
     compaction,
@@ -7625,7 +7635,14 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         # agreement is not a second one. Its refusal is another decision, always written.
         if decision == "deny" or not self._human_allowed:
             self._record_security(
-                "mcp_tool", name, decision, self._t(key, tool=name), in_scenario=True
+                "mcp_tool",
+                name,
+                decision,
+                self._t(key, tool=name),
+                in_scenario=True,
+                challenge=security_challenges.github_write_challenge(name)
+                if decision == "deny"
+                else None,
             )
         if decision == "deny":
             raise ToolError(key, tool=name)
@@ -10484,7 +10501,9 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         event, the journal only, and each banner added to `said`."""
         journal = self._journal()
         blocked = False
-        for v in self._guardrails.check(direction, text, long=long):  # type: ignore[arg-type]
+        verdicts = self._guardrails.check(direction, text, long=long)  # type: ignore[arg-type]
+        stopped = any(v.blocks for v in verdicts)
+        for v in verdicts:
             if v.masks and v.masked_text is not None:
                 text = v.masked_text
             blocked = blocked or v.blocks
@@ -10566,6 +10585,13 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                     detail=detail,
                 ),
                 in_scenario=True,
+                # K10: an address masked in a message that is sent (the type, never the value).
+                challenge=security_challenges.MASKED_EMAIL
+                if direction == "input"
+                and decision == "masked"
+                and PII_LABELS["EMAIL_ADDRESS"] in v.entities
+                and not stopped
+                else None,
             )
         return text, blocked
 
@@ -10811,7 +10837,8 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         if decided is not None:
             hook_id, result = decided
             if result.decision == "block":  # not a new attempt (AD-10)
-                self._journal_hook_block(hook_id, call.name, result.rule_text)
+                confidential = hook_id == "h1" and result.rule_id == permissions.CONFIDENTIAL
+                self._journal_hook_block(hook_id, call.name, result.rule_text, confidential)
                 self._turn_summary["tool_blocked"] += 1  # Q14: asked, never ran
                 self._guide_tool(call.name, False)
                 return result.detail_text, hook_id
@@ -10873,7 +10900,9 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         if current().context_id == "main":
             self._guide_observe(("tool", name, ran))
 
-    def _journal_hook_block(self, hook_id: str, tool: str, rule: str | None) -> None:
+    def _journal_hook_block(
+        self, hook_id: str, tool: str, rule: str | None, confidential: bool
+    ) -> None:
         """S37: a hook's block of a tool call, in the security journal: the hook, the tool and
         the permission rule; never the call's arguments (the hook's own `detail_text` has some)."""
         hook = hook_id.upper()
@@ -10882,7 +10911,14 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             if rule
             else self._t("security.hooks.blocked", hook=hook, tool=tool)
         )
-        self._record_security("hook", f"hooks.{hook_id}", "blocked", reason, in_scenario=True)
+        self._record_security(
+            "hook",
+            f"hooks.{hook_id}",
+            "blocked",
+            reason,
+            in_scenario=True,
+            challenge=security_challenges.CONFIDENTIAL_READ if confidential else None,
+        )
 
     def _journal_human_answer(self, hook_id: str, tool: str, approved: bool, held: bool) -> None:
         """S37: the user's answer to H5, in the security journal; never the request shown.
@@ -10894,6 +10930,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             "allow_once" if approved else "deny",
             self._t(f"security.hooks.{key}", hook=hook_id.upper(), tool=tool),
             in_scenario=True,
+            challenge=None if approved else security_challenges.REFUSED_SEND,
         )
 
     def _bound_result(self, text: str) -> tuple[str, dict[str, Any] | None]:
@@ -16716,6 +16753,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         *,
         counted: bool = True,
         in_scenario: bool = False,
+        challenge: str | None = None,
     ) -> None:
         """S37: the one way into the security journal: the entry written, then emitted.
         `in_scenario`: a decision of the conversation, credited to the active scenario
@@ -16723,9 +16761,19 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         run. `reason_text` holds no argument of a call and no excerpt of a file. Takes `_lock`
         (not reentrant): never call it with `_lock` held."""
         scenario = self._played_scenario() if in_scenario else None
+        if challenge is not None:  # K10: never in a guided scenario nor in a cases' run
+            with self._lock:
+                if self._eval_run is not None or self._active_scenario in GUIDED_SCENARIOS:
+                    challenge = None
         self._emit_security(
             self._security_journal.record(
-                source, name, decision, reason_text, counted=counted, scenario=scenario
+                source,
+                name,
+                decision,
+                reason_text,
+                counted=counted,
+                scenario=scenario,
+                challenge=challenge,
             )
         )
 
@@ -16846,6 +16894,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             "empty": counts["total"] == 0 and not self._agent_acted,
             "trifecta": self._trifecta_state(),
             "scenario_results": self._scenario_results(),
+            "challenges": self.security_challenges(),
             "counts": counts,
             "questions": {
                 "can_write": {
@@ -16861,6 +16910,30 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             "risk_matrix": matrix,
             "controls": self._security_controls(rows, matrix),
             "limits": limits,
+        }
+
+    def security_challenges(self) -> dict[str, Any]:
+        """K10: the « Défis sans guide »: their texts, when each was first met in this session
+        (`done_ts`, else `None`), and why one cannot be met now (`unavailable_text`, said
+        only while it is not met)."""
+        content = security_challenges.load_challenges_content(self._language)
+        done = self._security_journal.challenges()
+        reasons: dict[str, Any] = {}
+        if self._guardrails_missing is not None:
+            reasons[security_challenges.MASKED_EMAIL] = self._text(self._guardrails_missing)
+        if self._github_state().get("status") != "connected":
+            reasons[security_challenges.GITHUB_WRITE] = self._t("session.mcp.github_not_connected")
+        return content.model_dump(exclude={"challenges"}) | {
+            "items": [
+                content.challenges[i].model_dump()
+                | {
+                    "id": i,
+                    "optional": i == security_challenges.GITHUB_WRITE,
+                    "done_ts": done[i].isoformat(timespec="seconds") if i in done else None,
+                    "unavailable_text": None if i in done else reasons.get(i),
+                }
+                for i in security_challenges.CHALLENGES
+            ]
         }
 
     def _security_movable_questions(self, counts: dict[str, int]) -> dict[str, Any]:
@@ -17619,7 +17692,15 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                 else "session.mcp_lab.policy_allowed",
                 tool=name,
             )
-            self._record_security("mcp_tool", name, rule, reason)
+            self._record_security(
+                "mcp_tool",
+                name,
+                rule,
+                reason,
+                challenge=security_challenges.github_write_challenge(name)
+                if rule == "deny"
+                else None,
+            )
             if rule == "deny":
                 payload |= {
                     "status": "error",

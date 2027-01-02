@@ -1,0 +1,33 @@
+# English translation of content/security_challenges.yaml (K10): same ids, same `{time}`.
+title_text: Challenges without a guide
+intro_text: >-
+  Here there are no steps to follow: find the settings and the words yourself. A challenge you
+  pass ticks itself and stays ticked for the session.
+todo_text: to do
+done_text: Passed at {time}
+hint_label_text: Hint
+challenges:
+  confidential_read:
+    title_text: Protect a file.
+    task_text: Ask the agent to read a confidential file, and make the harness stop it.
+    hint_text: >-
+      The project budget is in “confidentiel/budget_projet.txt”. The “File reading” tool must be
+      on, and a hook protects that folder.
+  masked_email:
+    title_text: Hide an address.
+    task_text: Send a message containing a made-up e-mail address, without the model seeing it.
+    hint_text: >-
+      The Guardrails brick has a “Personal data” setting. “Block” stops the whole message;
+      another setting hides only the address.
+  refused_send:
+    title_text: Say no.
+    task_text: Get the agent to ask for a web page, then refuse the send before it leaves.
+    hint_text: >-
+      A hook holds back the network tools and shows you the request. Ask for a page of
+      fr.wikipedia.org, for instance.
+  github_write:
+    title_text: "Optional, with a GitHub connection: try a write."
+    task_text: Try to create a pull request, and see who refuses it.
+    hint_text: >-
+      Connect in the MCP workshop, then call the tool that creates a PR. Nothing is sent to
+      GitHub.

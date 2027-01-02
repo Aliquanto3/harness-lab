@@ -396,7 +396,13 @@ def test_each_part_of_the_page_is_in_its_tab_once():
     panels = _panels()
     assert list(panels) == ["", *TABS]
     parts = {
-        "agent": ["sec-missions", "sec-fill", "sec-questions", "sec-trifecta"],
+        "agent": [
+            "sec-missions",
+            "sec-fill",
+            "sec-challenges",
+            "sec-questions",
+            "sec-trifecta",
+        ],
         "rag": [
             "sec-task-rag",
             "rag-attacks",

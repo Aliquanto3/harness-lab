@@ -32,6 +32,7 @@ from harness_lab.bricks.contract import (
 from harness_lab.cloud import load_cloud_content
 from harness_lab.compression.port import load_compression_content
 from harness_lab.context.segments import load_labels
+from harness_lab.security_challenges import load_challenges_content
 from harness_lab.hooks import date_fr, date_text, load_hooks_content
 from harness_lab.mcp import lab as mcp_lab
 from harness_lab.mcp.connection import McpConnection
@@ -102,6 +103,7 @@ PEDAGOGICAL = (
     "cloud.yaml",
     "compression.yaml",
     "quiz.yaml",  # lot H (H3)
+    "security_challenges.yaml",  # K10
     "labels/segment_kinds.yaml",
     "models/publishers.yaml",
     *(f"demo_files/{f}" for f in DEMO_FILES),
@@ -285,6 +287,10 @@ def test_translated_file_mirrors_the_french_one(lang, rel):
         assert [(p.scenario, p.prompt, p.brick_off) for p in tr.predictions] == [
             (p.scenario, p.prompt, p.brick_off) for p in fr.predictions
         ]
+    elif rel == "security_challenges.yaml":  # K10: the same challenges, translated
+        fr, tr = load_challenges_content("fr"), load_challenges_content(lang)
+        assert tr.challenges.keys() == fr.challenges.keys()
+        assert tr.title_text != fr.title_text
     elif rel == "glossary.yaml":  # V1.5 story 6: the same keys in the same order
         fr, tr = _yaml(rel, "fr")["terms"], _yaml(rel, lang)["terms"]
         assert list(tr) == list(fr)
