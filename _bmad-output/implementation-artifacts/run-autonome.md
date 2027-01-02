@@ -687,3 +687,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 15:32 · K10 · CI · rouge (test_the_tour_stays_readable_during_a_run : course du test, V9), 7022 autres verts ; attente corrigée, 26 verts ; CI relancée · aa15746d
 - 2027-01-02 15:32 · L3 · review · passe 1 : 2 medium corrigés (modèle local perdu, confirmation gardée), nits ; passe 2 lancée, règle unique : jamais de repli vers le cloud sans accord · 022354d4
 - 2027-01-02 15:32 · K2 · CI · verte · 832c2ab3
+- 2027-01-02 15:32 · K2 · fusion · PR #451 MERGED · c20d7add
