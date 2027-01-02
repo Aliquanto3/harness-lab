@@ -690,7 +690,8 @@ def test_the_tour_stays_readable_during_a_run(closing):
     before = session.guide_payload()
     assert before["scenario"] == "eval_suite"
     run_id = session.agent_eval.start(["utour"], 1)
-    wait_until(lambda: session.state == "agent_eval")
+    # the gated case may already be at its turn: both states are the run
+    wait_until(lambda: session.state in ("agent_eval", "turn"))
     assert session.guide_payload() == before
     session.set_guide_enabled(False)
     assert session.guide_payload() == before | {"enabled": False}
