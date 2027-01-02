@@ -14511,6 +14511,12 @@ def s_subagent_model(r: Run) -> None:
     local = next(
         x["value"] for x in _sub_rows(r) if x["group"] == "local" and x["name"] == llama_name
     )
+    # A second page, on the LLM workshop: the sub-agent's load is not its model's.
+    llm = page.context.new_page()
+    llm.goto(f"{r.stack.app_url}/llm")
+    total = llm.locator("#loading-total")
+    expect(llm.locator("#loading-total")).to_be_attached(timeout=15_000)
+    time.sleep(1)
     seq = r.ev.mark()
     r.page.locator(f'#subagent-model-menu [role="option"][data-value={json.dumps(local)}]').click()
     loaded = r.ev.wait("model_load_ended", seq, timeout=30)
@@ -14520,6 +14526,14 @@ def s_subagent_model(r: Run) -> None:
         str(loaded["payload"]),
     )
     r.wait_idle()
+    time.sleep(1)
+    steps = total.text_content() + llm.locator("#loading-steps").text_content()
+    r.check(
+        llama_name not in steps,
+        "page LLM : le chargement du sous-agent n'est pas pris pour celui de l'agent principal",
+        steps,
+    )
+    llm.close()
     expect(page.locator("#subagent-model-button")).to_contain_text(llama_name, timeout=5000)
     expect(page.locator("#model-picker")).to_contain_text("harness-lab-fake")
     r.check(
