@@ -1246,8 +1246,8 @@ scenarios:
       prix : les appels sont payants. Les montants affichés par HarnessLab sont des estimations à
       partir des prix déclarés, ne les citez pas de mémoire. Le plafond de dépense de la séance
       (`max_session_usd` dans harness-lab.toml) s'explique sans l'atteindre : il est rappelé en
-      bas du bilan « Dépense ». Les tokens de chaque appel se lisent aussi dans « Activité », en
-      dépliant chaque ligne.
+      bas du bilan « Dépense ». « Détail par appel » ramène à l'écran Harnais : les tokens de chaque appel se lisent dans
+      Orchestration, en dépliant les tours précédents, ou dans « Activité », ligne par ligne.
     model_need: cloud_priced
     bricks: [short_memory, system_prompt]
     prompts:

@@ -43662,10 +43662,24 @@ def s_facture(r: Run) -> None:
         r.wait_replayed()
         r.wait_idle()
         r.shot("k6-detail-par-appel")
+        # The link leads to the Harnais: Orchestration has each turn's call and what it read,
+        # the earlier turns folded until their head is clicked.
+        groups = page.locator(_TURN_GROUPS)
+        for index in range(groups.count()):
+            head = groups.nth(index).locator(":scope > .turn-group-head")
+            if head.get_attribute("aria-expanded") == "false":
+                head.click()
+        shown = page.locator("#orch-scroll").inner_text()
+        read = [int("".join(n.split())) for n in re.findall(r"≈\s([\d\s]+?)\slus ·", shown)]
+        r.check(
+            len(read) == 4 and read == sorted(set(read)),
+            "La facture : après « Détail par appel », Orchestration montre chaque entrée",
+            str(read),
+        )
         sizes = _facture_inputs(r, 4)
         r.check(
-            sizes == sorted(set(sizes)) and len(sizes) == 4,
-            "La facture : l'entrée grandit d'un appel à l'autre",
+            sizes == read,
+            "La facture : « Activité » redit les mêmes entrées, croissantes",
             str(sizes),
         )
         at(6)

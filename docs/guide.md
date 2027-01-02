@@ -465,7 +465,7 @@ d'agent-cost-kit » sont en annexe (hors du tronc commun) :
 | Lire le cache | Envoyer deux ou trois prompts de suite | La jauge « Cache du dernier appel », à côté de celle du contexte, passe de « écrit » à « lu » |
 | Casser le préfixe | Éteindre la brique Prompt système entre deux prompts | Tout est réécrit ; la cause « message système modifié » et l'étape « Cache non réutilisé » dans Orchestration |
 | Faire expirer le cache (annexe) | Cliquer « ⋯ › Vider le cache » en haut du volet « Vue humain » | L'appel suivant réécrit tout, cause « cache vidé » ; la conversation reste intacte |
-| La facture (facultatif sans modèle cloud avec prix) | Envoyer quatre prompts, ouvrir « Dépense », « Vider la conversation », renvoyer le premier prompt | Les tokens d'entrée grandissent d'un appel à l'autre, puis retombent après le vidage ; ils se lisent appel par appel dans « Activité » |
+| La facture (facultatif sans modèle cloud avec prix) | Envoyer quatre prompts, ouvrir « Dépense », « Vider la conversation », renvoyer le premier prompt | Les tokens d'entrée grandissent d'un appel à l'autre, puis retombent après le vidage ; ils se lisent appel par appel dans Orchestration (tours précédents dépliés) ou « Activité » |
 | Le cache de Claude (facultatif) | Avec une clé : « Fenêtre de contexte », « Cache de prompt de Claude », 5 minutes puis 1 heure, avec un texte long collé | Écriture au premier appel, lecture ensuite ; ×1,25 ou ×2 sur l'écriture. Sans clé, le formateur décrit le geste ; aucun appel payant n'est lancé par le scénario |
 
 En annexe, « Lire un bilan d'agent-cost-kit » : ouvrir « Dépense », lire les colonnes

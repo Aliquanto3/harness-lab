@@ -15,10 +15,10 @@ Story : entrée `K6` de `stories.yaml` ; textes français validés par Anaël le
 - Scénario `invoice`, module « Cache » avant `cache_claude`, `model_need: cloud_priced`, mémoire courte et prompt système seuls ; surcouches en et de ; parcours guidé de huit étapes, toutes facultatives.
 - `tests/test_lexique.py` et `tests/test_scenarios.py` exceptent la phrase validée « Le plafond de la séance bloque les appels payants une fois atteint. » de la règle « plafond de dépense ».
 
-## Écart à la fiche
+## À savoir
 
-- « Détail par appel » (`.bar-flyout-link`, `data-href="/"`) recharge l'écran Harnais et n'affiche aucun appel : les tokens d'entrée par appel se lisent dans « Activité », ligne dépliée. La consigne validée est reprise mot pour mot ; le critère « Détail par appel montre une entrée croissante » n'est pas rempli tel qu'écrit.
+- « Détail par appel » (`.bar-flyout-link`, `data-href="/"`) recharge l'écran Harnais, sans vue propre : l'entrée de chaque appel se lit dans Orchestration, où les tours précédents sont repliés (l'apprenant déplie le premier pour comparer). Vérifié par l'E2E `facture` ; consigne validée reprise mot pour mot.
 
 ## Reports
 
-- Faire montrer à « Détail par appel » les appels et leurs tokens, ou revoir la consigne (à trancher par Anaël).
+- Dire dans la consigne de déplier le premier tour, ou faire du lien une vraie vue par appel (à trancher par Anaël).

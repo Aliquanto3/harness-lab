@@ -1213,8 +1213,9 @@ scenarios:
       Preise angibt: Die Aufrufe sind kostenpflichtig. Die von HarnessLab angezeigten Beträge sind
       Schätzungen anhand der angegebenen Preise, nennen Sie sie nicht aus dem Gedächtnis. Erklären
       Sie die Ausgabengrenze der Sitzung (`max_session_usd` in harness-lab.toml), ohne sie zu
-      erreichen: Sie steht unten in der Bilanz „Ausgaben“. Die Tokens jedes Aufrufs lassen sich auch
-      unter „Aktivität“ lesen, wenn man jede Zeile aufklappt.
+      erreichen: Sie steht unten in der Bilanz „Ausgaben“. „Detail je Aufruf“ führt zurück zur Ansicht Harness: Die
+      Tokens jedes Aufrufs stehen in der Orchestration, wenn man die früheren Runden aufklappt, oder
+      unter „Aktivität“, Zeile für Zeile.
     model_need: cloud_priced
     bricks: [short_memory, system_prompt]
     prompts:

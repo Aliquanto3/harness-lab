@@ -1157,7 +1157,8 @@ scenarios:
       prices: the calls are paid. The amounts HarnessLab shows are estimates from the declared
       prices, do not quote them from memory. Explain the session spending cap (`max_session_usd` in
       harness-lab.toml) without reaching it: it is recalled at the bottom of the “Spend” summary.
-      The tokens of each call can also be read in “Activity”, by unfolding each line.
+      “Detail per call” leads back to the Harness screen: the tokens of each call are read in
+      Orchestration, by unfolding the earlier turns, or in “Activity”, line by line.
     model_need: cloud_priced
     bricks: [short_memory, system_prompt]
     prompts:
