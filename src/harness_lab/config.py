@@ -6,6 +6,7 @@ overrides in ``settings.json`` (data dir), written by the session only.
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import errno
 import hashlib
@@ -16,6 +17,7 @@ import os
 import re
 import sys
 import threading
+import time
 import tomllib
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -2405,13 +2407,37 @@ def merge_setting(key: str, entries: dict[str, Any]) -> None:
 def _write_settings(settings: dict[str, Any]) -> None:
     path = settings_path()
     with _SETTINGS_LOCK:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+        _replace_file(path, json.dumps(settings, ensure_ascii=False, indent=2))
+
+
+# About 1 s in all: Windows refuses to replace (or open) a file another handle holds.
+_LOCKED_RETRY_DELAYS = (0.01, 0.02, 0.04, 0.08, *(0.1,) * 9)
+
+
+def _retry_locked[T](action: Callable[[], T]) -> T:
+    """`action()`, tried again on `PermissionError`; the last one is raised as it is."""
+    for delay in _LOCKED_RETRY_DELAYS:
         try:
-            tmp.write_text(json.dumps(settings, ensure_ascii=False, indent=2), encoding="utf-8")
-            os.replace(tmp, path)
-        finally:
-            tmp.unlink(missing_ok=True)
+            return action()
+        except PermissionError:
+            time.sleep(delay)
+    return action()
+
+
+def _replace_file(path: Path, text: str) -> None:
+    """An atomic replace of `path` by `text`, which may hold a secret: no temporary file
+    keeps it after a failure. Raises OSError."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    try:
+        tmp.write_text(text, encoding="utf-8")
+        _retry_locked(lambda: os.replace(tmp, path))
+    finally:
+        try:
+            _retry_locked(lambda: tmp.unlink(missing_ok=True))
+        except OSError:  # held open: emptied at least, the first error is the one raised
+            with contextlib.suppress(OSError):
+                tmp.write_bytes(b"")
 
 
 def content_dir() -> Path:
@@ -2584,7 +2610,7 @@ def provider_key_slot(provider_id: str) -> str:
 
 def _api_keys() -> dict[str, Any]:
     try:
-        keys = json.loads(api_keys_path().read_text(encoding="utf-8"))
+        keys = json.loads(_retry_locked(lambda: api_keys_path().read_text(encoding="utf-8")))
     except (OSError, ValueError):
         return {}
     return keys if isinstance(keys, dict) else {}
@@ -2595,7 +2621,7 @@ def _api_keys_to_update() -> dict[str, Any]:
     or invalid file raises OSError: rewriting it from scratch would erase every other key."""
     path = api_keys_path()
     try:
-        keys = json.loads(path.read_text(encoding="utf-8"))
+        keys = json.loads(_retry_locked(lambda: path.read_text(encoding="utf-8")))
     except FileNotFoundError:
         return {}
     except ValueError:
@@ -2760,11 +2786,7 @@ def provider_key_host_changed(provider: CloudProvider, cfg: Config | None = None
 
 
 def _replace_api_keys(keys: dict[str, Any]) -> None:
-    path = api_keys_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(keys, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(tmp, path)
+    _replace_file(api_keys_path(), json.dumps(keys, ensure_ascii=False, indent=2))
 
 
 def write_api_key(slot: str, host: str, key: SecretStr) -> None:
@@ -2801,7 +2823,7 @@ def hf_token() -> SecretStr | None:
     """The file first, else `HF_TOKEN` (the variable `huggingface_hub` itself reads): `None`
     when neither gives one, which is what keeps the injection guardrail `not_installed`."""
     try:
-        saved = json.loads(hf_token_path().read_text(encoding="utf-8"))
+        saved = json.loads(_retry_locked(lambda: hf_token_path().read_text(encoding="utf-8")))
         key = saved.get("key") if isinstance(saved, dict) else None
     except (OSError, ValueError):
         key = None
@@ -2811,11 +2833,7 @@ def hf_token() -> SecretStr | None:
 
 def write_hf_token(key: SecretStr) -> None:
     """The only writer of `hf_token.json`: an atomic replace. Raises OSError on failure."""
-    path = hf_token_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps({"key": key.get_secret_value()}), encoding="utf-8")
-    os.replace(tmp, path)
+    _replace_file(hf_token_path(), json.dumps({"key": key.get_secret_value()}))
 
 
 def rag_lab_dir() -> Path:
