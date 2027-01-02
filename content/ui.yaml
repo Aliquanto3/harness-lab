@@ -2090,7 +2090,11 @@ mcp:
     disconnect: "Se déconnecter"
     waiting_text: "Ouvrez {uri} et saisissez ce code :"
     connected_text: "Connecté en lecture · expire dans {time}"
+    unsaved_text: "Cette connexion n'a pas pu être enregistrée sur ce poste (un autre programme tient le fichier, ou le disque le refuse) : elle sert jusqu'à la fermeture de HarnessLab, puis il faudra peut-être vous reconnecter."
     expired_text: "Le jeton (la preuve d'accès reçue de GitHub) a expiré : reconnectez-vous."
+    token_left_text: "Le jeton GitHub est resté sur ce poste, dans le fichier {file} du dossier de données : un autre programme le tient ouvert, ou le fichier est protégé. {next} Fermez ce programme (antivirus, éditeur), puis cliquez de nouveau sur « Se déconnecter », ou supprimez le fichier. Pour retirer l'accès du côté de GitHub : github.com, Settings, Applications, Authorized OAuth Apps."
+    token_left_ignored: "HarnessLab ne s'en servira plus et essaiera de nouveau de l'effacer au prochain démarrage."
+    token_left_resumes: "Il peut être repris au prochain démarrage."
     error_text: "Connexion à GitHub refusée."
     error:
       access_denied: "Connexion refusée sur github.com : relancez-la si c'était une erreur."

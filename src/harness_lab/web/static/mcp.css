@@ -385,6 +385,16 @@ body.mcp-page {
   border-radius: var(--rounded-sm);
 }
 
+/* The token left on disk by a disconnection: a warning, not a note. */
+.mcp-github .mcp-github-left {
+  padding: var(--spacing-1) var(--spacing-2);
+  border-left: var(--spacing-1) solid var(--color-warning-line);
+  border-radius: var(--rounded-sm);
+  color: var(--color-ink);
+  background: var(--color-warning-soft);
+  overflow-wrap: anywhere;
+}
+
 .mcp-github-head {
   display: flex;
   align-items: center;

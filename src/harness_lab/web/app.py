@@ -2164,10 +2164,11 @@ def create_app(
             ) from None
 
     @app.post("/api/intentions/github_disconnect")
-    def github_disconnect() -> dict[str, bool]:
-        """CAP-4: drops the token (and any open connection that used it)."""
-        app_session.github_disconnect()
-        return {"accepted": True}
+    def github_disconnect() -> dict[str, object]:
+        """CAP-4: drops the token (and any open connection that used it). `token_file`: the
+        file that still holds it, when it could be neither deleted nor emptied."""
+        left = app_session.github_disconnect()
+        return {"accepted": True} if left is None else {"accepted": True, "token_file": left}
 
     @app.get("/api/memo")
     def api_memo(lang: str | None = None) -> Response:
