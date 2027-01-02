@@ -690,3 +690,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 15:32 · K2 · fusion · PR #451 MERGED · c20d7add
 - 2027-01-02 15:35 · correctif-cles · CI · verte · f84fe549
 - 2027-01-02 15:35 · correctif-cles · fusion · PR #452 MERGED · ebd2b8b7
+- 2027-01-02 15:36 · jeton-github · dev · lancé (Sonnet), hl-w9, réutilise le correctif des clés ; 15,3 Go libres, non paginé 5,31 Go · ebd2b8b7
