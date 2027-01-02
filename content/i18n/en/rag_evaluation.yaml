@@ -6,6 +6,56 @@
 # passe `provenance.kind` à `recorded` avec sa date. Les annotations (`annotated_by: draft`) sont
 # proposées par le développeur, à valider par Anaël.
 texts:
+  task:
+    todo_text: 'Grade an answer yourself, then compare with two judges.'
+    keep_text: 'A model can grade another model, but it gets things wrong too. So we compare with a reference, which a person has to check.'
+  exercise:
+    title_text: 1. Your turn to judge
+    progress_text: Question {i} of {n}
+    expected_text: 'Expected answer:'
+    answer_text: 'RAG answer:'
+    ask_text: Is it accurate?
+    you_text: You
+    local_text: Local judge
+    cloud_text: Cloud judge
+    you_agree_text: You answered like the reference.
+    you_differ_text: 'You differ from the reference: you say "{you}", it says "{reference}".'
+    all_right_text: Both judges agree with the reference.
+    right_local_text: The local judge agrees with the reference.
+    right_cloud_text: The cloud judge agrees with the reference.
+    wrong_local_text: 'The local judge got it wrong: it says "{verdict}", the reference says "{reference}".'
+    wrong_cloud_text: 'The cloud judge got it wrong: it says "{verdict}", the reference says "{reference}".'
+    silent_local_text: The local judge gave no readable verdict.
+    silent_cloud_text: The cloud judge gave no readable verdict.
+    previous_text: Previous question
+    next_text: Next question
+    restart_text: Start again
+    hidden_text: Hidden until you have answered in "Your turn to judge".
+    hidden_aggregates_text: The judges' averages are hidden until you have answered the {n} questions in "Your turn to judge".
+  compare:
+    title_text: 2. Which RAG answers best?
+    hint_text: The same set of questions, for two ways of searching. A full bar is 1, the maximum.
+    presets:
+      dense_text: 'Dense: by meaning'
+      hybrid_text: 'Hybrid: by meaning and words'
+    measures:
+      recall_at_k:
+        title_text: Is the right passage found?
+        name_text: 'Recall@k, measured without a judge'
+      accuracy:
+        title_text: Is the answer accurate?
+        name_text: Accuracy, graded by the reference
+      faithfulness:
+        title_text: Does it stick to the passages?
+        name_text: Faithfulness, graded by the reference
+    absent_text: no measure
+  encart:
+    constructed_text: 'Data written by hand for the demonstration: no model has been run yet.'
+    recorded_text: Answers and grades recorded on {date} with {local} and {cloud}.
+    draft_text: The reference still has to be checked.
+    human_text: The reference was annotated by {by}.
+    few_text: So few questions are not enough to conclude.
+  detail_title_text: 'All the detail: {n} questions, {c} criteria, {j} judges'
   title_text: 'Evaluate: judges against the reference'
   hint_text: 'For each prepared question, architecture and criterion: each judge''s verdict, the reference
     annotation, and whether they agree. Averages live only in this tab, always with their n. Live judgments
@@ -17,9 +67,9 @@ texts:
   provenance_constructed_text: Case constructed for the demonstration (not played yet with {local} and
     {cloud})
   provenance_recorded_text: Recorded on {date} with {local} and {cloud}
-  translated_text: Justifications translated from the recording ({lang})
+  translated_text: Justifications translated from the shipped set ({lang})
   session_source_text: Run of this session
-  recorded_source_text: Recorded set
+  recorded_source_text: Shipped set
   question_col_text: Question
   architecture_col_text: Architecture
   roles:
@@ -81,13 +131,10 @@ texts:
       partly_text: The answer hesitates between declining and answering.
       no_text: The answer makes something up instead of declining.
   summary:
-    title_text: At a glance
     question_title_text: Question asked
-    question_recorded_text: Question from the recorded set (no run from this session yet)
+    question_recorded_text: Question from the shipped set (no run from this session yet)
     question_free_text: 'free question, outside the set: the bars are about the questions of the set'
     none_text: No question to show.
-    hint_text: 'One bar per architecture and per measure, computed over the {n} questions of the set; the value is written next to it (1 = best). Details are further down.'
-    no_value_text: not applicable
   terms:
     title_text: Three words to know
     recall_text: '[[g:recall_at_k|recall@k]]: the share of the right passages found among the first k results of the search (1 = all found).'
@@ -113,7 +160,7 @@ texts:
     no_generator_text: 'No run of this session to judge: the panel applies to the generating model.'
     local_title_text: Local judge
     cloud_title_text: Cloud judge
-    no_local_text: 'No admissible local judge on this machine: only the recorded cases are shown.'
+    no_local_text: 'No admissible local judge on this machine: only the shipped cases are shown.'
     cloud_choose_text: Choose the cloud judge
     no_cloud_text: No cloud model declared.
     rejected_text: 'set aside: {reason}'
@@ -122,7 +169,7 @@ texts:
     unknown_judge_text: unknown family, set aside as a precaution
     unknown_generator_text: family of the model judged unknown, set aside as a precaution
     no_grammar_text: no GBNF grammar (Ollama)
-    no_key_text: 'no key: the cases are shown from the recording'
+    no_key_text: 'no key: the shipped cases are still shown'
     cap_text: 'Spending cap reached ({spent} of {cap}): call refused before sending.'
     spend_text: 'Session cloud spend: {spent} of {cap}'
     no_generator_known_text: 'The model that wrote this run is unknown: no way to pick a judge of another
@@ -133,7 +180,7 @@ texts:
     memory_text: 'Not enough memory to load the judge: {reason}'
   live:
     title_text: Judge a run of this session
-    none_text: 'Run the chain on a prepared question in « Build »: the run is added here with its measures
+    none_text: 'Run the chain on a prepared question in {tab:build}: the run is added here with its measures
       without a model (recall, MRR). A free question does not count in n.'
     button_text: Judge this run
     judge_text: with
@@ -145,8 +192,11 @@ texts:
     failed_text: 'The judgment failed: {reason}'
   traps:
     title_text: Four traps of judges
-    hint_text: 'Four shipped cases, replayed from their recording: no model, no network.'
-    badge_text: Recorded case, no call to the model
+    locked_text: 'This trap gives the verdicts on a question of the exercise: "{question}" Answer it first.'
+    locked_button_text: Answer this question
+    hint_text: 'Four cases shipped with the application: no model, no network.'
+    badge_constructed_text: Case written by hand for the demonstration, no call to the model
+    badge_recorded_text: Recorded case, no call to the model
     failed_text: Trap not found.
     judge_says_text: '{judge}: {verdict}'
     answer_text: Answer judged
@@ -163,7 +213,7 @@ texts:
     ragas_text: 'Faithfulness as Ragas defines it: claims supported by the context / claims = {value}'
     deepeval_text: 'Faithfulness as DeepEval defines it: claims not contradicted by the context / claims
       = {value}'
-    ranking_text: 'Ranking recomputed from the recorded verdicts, the mean of all the judge''s verdicts
+    ranking_text: 'Ranking recomputed from the shipped verdicts, the mean of all the judge''s verdicts
       on the architecture:'
     rank_line_text: '{rank}. {preset} ({value}, n = {n})'
   sheet:
@@ -192,6 +242,14 @@ texts:
       answer: 'Answer:'
       expected: 'Expected answer:'
     format: 'Answer only with a JSON object {"verdict": "yes|partly|no", "why": "one sentence"}.'
+# S30 : l'exercice « À vous de juger » (mêmes questions dans les trois langues).
+exercise:
+  criterion: accuracy
+  preset: dense
+  questions:
+  - q_fact_badge
+  - q_fact_sauvegarde
+  - q_fact_pwd
 refusal_markers:
 - i don't know
 - not covered

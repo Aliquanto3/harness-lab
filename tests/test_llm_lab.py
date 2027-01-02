@@ -19,7 +19,7 @@ from fake_engine import FakeEngine, booted_session
 from gguf_writer import write_gguf
 from starlette.testclient import TestClient
 from test_cloud import Provider, _cloud_session, delta, sse
-from test_model_servers import GIB, LLAMA_URL, FakeServer, _booted
+from test_model_servers import GIB, LLAMA_URL, FakeServer, _booted, _candidate, _session
 from test_probe import LFM3_1_7B
 
 from harness_lab import config
@@ -291,7 +291,7 @@ def _web(session) -> TestClient:
 def test_routes_answer_refuse_and_validate():
     session = booted_session(SpecialEngine())
     client = _web(session)
-    for path in ("/llm", "/static/llm.js", "/static/llm.css"):
+    for path in ("/llm", "/static/llm.js", "/static/llm-transfo.js", "/static/llm.css"):
         assert client.get(path).status_code == 200, path
     lab = client.get("/api/llm_lab").json()
     assert lab["content"]["title_text"] == "Atelier LLM : l'intérieur du modèle"
@@ -542,6 +542,9 @@ def test_cloud_screen_generation_traces_what_the_provider_takes():
     assert [f["text"] for f in fragments] == ["Sa", "lut"]
     assert all(f["token_id"] is None for f in fragments)
     assert not [e for e in events if e.kind == "context_reconciled"]
+    assert session.lab_state()["reasoning"]["refuses_sampling"] is False  # Z7: Groq takes them
+    undeclared = session._active.entry.model_copy(update={"sampling": []})  # as a catalog model
+    assert session._reasoning_info(None, undeclared, 0)["refuses_sampling"] is False
     lab = session.lab_state()["sampling"]
     assert lab["supported"]["temperature"] is None
     assert "non réglable chez Groq" in lab["supported"]["top_k"]
@@ -714,6 +717,7 @@ def test_reasoning_sets_the_template_variable_and_counts_both_channels():
     engine, session = _reasoning_session("Je réfléchis.\n</think>\n\nRéponse.")
     lab = session.lab_state()["reasoning"]
     assert lab["mode"] == "toggle" and lab["reserve"] == 1536
+    assert lab["refuses_sampling"] is False  # a local model takes the settings (Z7)
     events = _generate(session, "Combien ?", reasoning=True)
     started = next(e.payload for e in events if e.kind == "llm_generation_started")
     assert started["rendered"].endswith("<|im_start|>assistant\n<think>\n")
@@ -1142,6 +1146,205 @@ def test_compare_runs_a_then_b_under_one_state():
     assert session.state == "idle"
 
 
+def _twice_zero(session, engine=None, answers=(), sampling=SCREEN):
+    """K4: « Deux fois à température 0 » run to its end; returns (ids, A's end, B's end)."""
+    if engine is not None:
+        engine.outputs = [engine.output] * len(engine.calls) + list(answers)
+    mark = get_journal().last_seq()
+    request_id = session.llm_compare(
+        "Bonjour", sampling, Sampling(2.0, 1, 0.5, 0.5), twice_zero=True
+    )
+    session.join()
+    ended = {
+        e.payload["request_id"]: e.payload
+        for e in get_journal().events_since(mark)
+        if e.kind == "llm_generation_ended"
+    }
+    return request_id, ended[f"{request_id}.a"], ended[f"{request_id}.b"]
+
+
+def test_twice_zero_local_identical_runs_both_lanes_at_zero_and_says_it_is_expected():
+    engine = FakeEngine(output="Oui")
+    session = booted_session(engine)
+    request_id, first, second = _twice_zero(session, engine, ["Le chat dort", "Le chat dort"])
+    # A's settings but the temperature, for both lanes (B's own settings are ignored).
+    zero = replace(SCREEN, temperature=0.0)
+    assert engine.samplings[-2:] == [zero, zero]
+    assert (first["status"], second["status"]) == ("completed", "completed")
+    assert first["twice_zero_verdict"] is None and first["twice_zero_text"] is None
+    assert second["twice_zero_verdict"] == "identical" and second["twice_zero_word"] is None
+    assert second["twice_zero_text"].startswith("Identiques")
+    assert "C'est attendu" in second["twice_zero_text"]
+    assert request_id.startswith("llm") and session.state == "idle"
+
+
+def test_twice_zero_local_different_gives_the_first_differing_word():
+    engine = FakeEngine(output="Oui")
+    session = booted_session(engine)
+    _, _, second = _twice_zero(session, engine, ["Le chat dort ici", "Le chien dort ici"])
+    assert second["twice_zero_verdict"] == "different" and second["twice_zero_word"] == 2
+    assert second["twice_zero_text"].startswith("Différentes à partir du mot 2.")
+    assert "presque à égalité" in second["twice_zero_text"]  # why two draws can differ
+    # One answer ending the other's: the verdict points at the first missing word.
+    _, _, shorter = _twice_zero(session, engine, ["Le chat dort", "Le chat"])
+    assert shorter["twice_zero_word"] == 3
+    # Blanks alone do not make two answers differ.
+    _, _, spaced = _twice_zero(session, engine, ["Le chat", "Le  chat\n"])
+    assert spaced["twice_zero_verdict"] == "identical"
+
+
+def test_twice_zero_has_no_verdict_when_a_lane_did_not_complete():
+    engine = FakeEngine(output="Oui", delay=0.01)
+    session = booted_session(engine)
+    engine.outputs = [engine.output] * len(engine.calls) + ["Oui", "x" * 400]
+    mark = get_journal().last_seq()
+    request_id = session.llm_compare("Bonjour", SCREEN, SCREEN, twice_zero=True)
+
+    def b_started() -> bool:
+        return any(
+            e.kind == "llm_token" and e.step_id == f"{request_id}.b"
+            for e in get_journal().events_since(mark)
+        )
+
+    deadline = time.monotonic() + 10
+    while not b_started():
+        assert time.monotonic() < deadline, "B never produced a token"
+        time.sleep(0.01)
+    assert session.stop() is True
+    session.join()
+    ended = {
+        e.payload["request_id"]: e.payload
+        for e in get_journal().events_since(mark)
+        if e.kind == "llm_generation_ended"
+    }
+    assert ended[f"{request_id}.b"]["status"] == "cancelled"
+    assert ended[f"{request_id}.b"]["twice_zero_verdict"] is None
+    assert ended[f"{request_id}.b"]["twice_zero_text"] is None
+
+
+def test_twice_zero_with_a_priced_cloud_model_names_no_cause_after():
+    provider = _ByTemperature(
+        {
+            0.0: sse(delta(content="Salut"), delta(content=" toi"), delta("stop")),
+        }
+    )
+    session = _cloud_session("groq", provider)
+    assert "twice_zero" not in session.lab_state()  # S6: the page asks the witness only
+    before = len(provider.requests)
+    _, first, second = _twice_zero(session)
+    bodies = [json.loads(r.content) for r in provider.requests[before:]]
+    assert [b["temperature"] for b in bodies] == [0.0, 0.0]
+    assert second["twice_zero_verdict"] == "identical"
+    assert "attendu" not in second["twice_zero_text"]  # the cause is not asserted
+    assert first["cost_in_usd"] is not None and second["cost_in_usd"] is not None
+
+
+def test_twice_zero_cloud_difference_does_not_name_a_cause():
+    class _Alternating(Provider):
+        def __call__(self, request: httpx.Request) -> httpx.Response:
+            self.requests.append(request)
+            word = "Salut" if len(self.requests) % 2 else "Bonjour"
+            return httpx.Response(
+                200,
+                content=sse(delta(content=f"{word} toi"), delta("stop")),
+                headers={"content-type": "text/event-stream"},
+            )
+
+    session = _cloud_session("groq", _Alternating(b""))
+    _, _, second = _twice_zero(session)
+    assert second["twice_zero_verdict"] == "different" and second["twice_zero_word"] == 1
+    assert second["twice_zero_text"].startswith("Différentes à partir du mot 1.")
+    assert "ne vérifie pas ce que fait le fournisseur" in second["twice_zero_text"]
+
+
+def test_twice_zero_is_refused_when_the_cloud_model_does_not_take_the_temperature(monkeypatch):
+    provider = Provider(sse(delta(content="ok"), delta("stop")))
+    session = _cloud_session("groq", provider)
+    monkeypatch.setattr(session, "_cloud", session._cloud.model_copy(update={"sampling": []}))
+    before = len(provider.requests)
+    with pytest.raises(SendRefused) as refused:
+        session.llm_compare("Bonjour", SCREEN, SCREEN, twice_zero=True)
+    assert "ne laisse pas régler la température" in str(refused.value.reason_text)
+    assert session.state == "idle" and len(provider.requests) == before
+
+
+def test_twice_zero_two_answers_without_text_give_no_identical_verdict():
+    """Review K4: two empty answers (reasoning only, or the reserve reached while reasoning)
+    are not « Identiques »: the verdict says there is no text to compare."""
+    engine = FakeEngine(output="Oui")
+    session = booted_session(engine)
+    _, first, second = _twice_zero(session, engine, ["", " \n"])
+    assert (first["status"], second["status"]) == ("completed", "completed")
+    assert second["twice_zero_verdict"] == "no_text" and second["twice_zero_word"] is None
+    assert second["twice_zero_text"].startswith("Pas de verdict")
+    assert "Identiques" not in second["twice_zero_text"]
+    # One answer with text, the other without: they differ from the first word.
+    _, _, one = _twice_zero(session, engine, ["", "Le chat"])
+    assert one["twice_zero_verdict"] == "different" and one["twice_zero_word"] == 1
+
+
+def test_twice_zero_verdicts_in_english_and_german():
+    engine = FakeEngine(output="Oui")
+    session = booted_session(engine)
+    expected = {
+        "en": ("Identical:", "Different from word 2 on.", "No verdict:"),
+        "de": ("Identisch:", "Unterschiedlich ab Wort 2.", "Kein Urteil:"),
+    }
+    for lang, (same, other, none) in expected.items():
+        session.set_language(lang)
+        _, _, identical = _twice_zero(session, engine, ["Le chat", "Le chat"])
+        _, _, different = _twice_zero(session, engine, ["Le chat", "Le chien"])
+        _, _, empty = _twice_zero(session, engine, ["", ""])
+        assert identical["twice_zero_text"].startswith(same)
+        assert different["twice_zero_text"].startswith(other)
+        assert empty["twice_zero_text"].startswith(none)
+        assert "{" not in identical["twice_zero_text"] + different["twice_zero_text"]
+
+
+def test_twice_zero_the_session_cap_refuses_b_once_a_reached_it():
+    """Review K4: the cap (CAP-4) applies to each of the two calls, as everywhere else: A's
+    cost reaches it, B is not sent, ends in error and no verdict is given."""
+    config.settings_path().parent.mkdir(parents=True, exist_ok=True)
+    config.settings_path().write_text(
+        json.dumps({"finops": {"max_session_usd": 1e-9}}), encoding="utf-8"
+    )
+    provider = Provider(sse(delta(content="Salut toi"), delta("stop")))
+    session = _cloud_session("groq", provider)
+    before = len(provider.requests)
+    mark = get_journal().last_seq()
+    _, first, second = _twice_zero(session)
+    assert len(provider.requests) - before == 1  # A only
+    assert first["status"] == "completed" and first["cost_in_usd"] is not None
+    assert second["status"] == "error" and second["twice_zero_verdict"] is None
+    errors = [e.payload for e in get_journal().events_since(mark) if e.kind == "harness_error"]
+    assert [e["cause"] for e in errors] == ["max_session_usd"]
+    assert session.state == "idle"
+
+
+def test_twice_zero_route_and_page_texts():
+    session = booted_session(FakeEngine(output="ok"))
+    client = _web(session)
+    good = {"temperature": 0.2, "top_k": 5, "top_p": 0.9, "min_p": 0.05}
+    answer = client.post(
+        "/api/intentions/llm_compare",
+        json={"prompt": "Bonjour", "sampling_a": good, "sampling_b": good, "twice_zero": True},
+        headers=ORIGIN,
+    )
+    assert answer.status_code == 200
+    session.join()
+    for lang, needle in (("fr", "température 0"), ("en", "temperature 0"), ("de", "Temperatur 0")):
+        path = config.content_file("llm_lab.yaml", lang)
+        compare = yaml.safe_load(path.read_text(encoding="utf-8"))["compare"]
+        keys = [k for k in compare if k.startswith("twice_zero_")]
+        assert sorted(keys) == [
+            "twice_zero_button_text",
+            "twice_zero_intro_text",
+            "twice_zero_running_text",
+            "twice_zero_verdict_label_text",
+        ]
+        assert needle in compare["twice_zero_intro_text"] + compare["twice_zero_button_text"]
+
+
 def test_compare_route_refused_outside_idle_validated_and_stopped_whole():
     session = booted_session(FakeEngine())
     client = _web(session)
@@ -1188,6 +1391,37 @@ def test_compare_route_refused_outside_idle_validated_and_stopped_whole():
     assert started == [f"{request_id}.a"]
     assert len(engine.calls) <= calls + 1  # B never reached the engine
     assert stopped.state == "idle"
+
+
+@pytest.mark.parametrize("when", ["a_done", "b_opens"])
+def test_stop_between_a_and_b_keeps_a_and_writes_nothing_in_b(when):
+    """Review S6: « Arrêter » as A gives its last token, or as B opens its call."""
+
+    class Stopping(FakeEngine):
+        armed = 0
+
+        def complete(self, *args, **kwargs):
+            if self.armed:
+                self.armed += 1
+            if self.armed == 3 and when == "b_opens":
+                session.stop()
+            yield from super().complete(*args, **kwargs)
+            if self.armed == 2 and when == "a_done":
+                session.stop()
+
+    engine = Stopping(output="Oui")
+    session = booted_session(engine)
+    engine.armed = 1
+    mark = get_journal().last_seq()
+    request_id = session.llm_compare("Bonjour", SCREEN, SCREEN)
+    session.join()
+    lab = [e for e in get_journal().events_since(mark) if e.context_id == "llm"]
+    ended = [e.payload for e in lab if e.kind == "llm_generation_ended"]
+    assert [e["request_id"] for e in ended] == [f"{request_id}.a", f"{request_id}.b"]
+    assert ended[1]["status"] == "cancelled"
+    lanes = [e.payload["request_id"] for e in lab if e.kind == "llm_token"]
+    assert lanes == [f"{request_id}.a"] * 3
+    assert session.state == "idle"
 
 
 def test_stop_during_b_keeps_a_completed_and_ends_b_cancelled():
@@ -1551,6 +1785,140 @@ def test_the_tokenized_dimensions_carry_the_architecture(tmp_path):
     assert llm_lab.dimensions_payload(None, "x")["architecture"] is None  # the default
 
 
+class _ServedEngine(SpecialEngine):
+    """A served model's adapter, as `OllamaRawEngine.dimensions` answers: its sizes and its
+    source as a `Message` (never an empty dict: the header is read for the architecture)."""
+
+    def dimensions(self) -> dict:
+        from harness_lab.messages import Message
+
+        return super().dimensions() | {"source_text": Message("models.servers.dimensions.ollama")}
+
+
+def _served_at(engine: FakeEngine, gguf_path: str | None) -> object:
+    """A booted session whose active model is one a server serves, its file at `gguf_path`."""
+    from harness_lab.models.discovery import ModelCandidate
+    from harness_lab.models.load_registry import ModelChoice
+
+    session = booted_session(engine)
+    candidate = ModelCandidate(
+        source="server",
+        path="llama_server/m.gguf",
+        status="server",
+        ref="llama_server/m.gguf",
+        provider="llama-server",
+        engine="llama_server",
+        name="m.gguf",
+        gguf_path=gguf_path,
+    )
+    session._active = ModelChoice.served(candidate)
+    return session
+
+
+def test_a_served_model_with_a_readable_file_shows_its_architecture(tmp_path):
+    llm_lab.read_architecture.cache_clear()
+    path = write_gguf(tmp_path / "served.gguf", QWEN35_HEADER)
+    session = _served_at(_ServedEngine(), str(path))
+    dims = _tokenized(session, "Le chat")["dimensions"]
+    assert dims["architecture"]["family"] == "hybrid"
+    assert dims["architecture"]["name"] == "qwen35"
+    assert dims["architecture"]["attention_interval"] == 4
+    assert dims["source_text"].startswith("Vocabulaire lu par le tokenizer")
+    assert "inconnue" not in dims["source_text"]
+
+
+def test_llama_server_with_a_readable_file_shows_its_architecture(monkeypatch, tmp_path):
+    """N7 (AC 1): the real llama-server adapter, whose `/props` file is on this disk: its
+    sizes come from the server, the architecture from the file's header."""
+    llm_lab.read_architecture.cache_clear()
+    path = write_gguf(tmp_path / "served.gguf", QWEN35_HEADER)
+    server = SizedServer()
+    server.model_path = str(path)  # `/props`: the file it loaded, on this disk
+    monkeypatch.setattr(servers, "default_transport", httpx.MockTransport(server))
+    candidate = _candidate("llama_server")
+    candidate.gguf_path = servers.local_path(server.model_path)  # as discovery sets it
+    session = _session()
+    assert session.boot_server(candidate).result() == "ok"
+    dims = _tokenized(session)["dimensions"]
+    assert dims["architecture"]["family"] == "hybrid" and dims["architecture"]["name"] == "qwen35"
+    assert dims["layer_count"] == 24  # the header's, the server not giving it
+    assert "llama-server (/v1/models)" in dims["source_text"]
+    assert "inconnue" not in dims["source_text"]
+
+
+@pytest.mark.parametrize(
+    ("language", "source", "reason"),
+    [
+        ("en", "Vocabulary read by the tokenizer", "The architecture stays unknown"),
+        ("de", "Vokabular", "Die Architektur bleibt unbekannt"),
+    ],
+)
+def test_a_served_model_source_and_reason_are_in_the_session_language(
+    tmp_path, language, source, reason
+):
+    """N7: the adapter's `Message` and the reason, both in the session's language."""
+    llm_lab.read_architecture.cache_clear()
+    session = _served_at(_ServedEngine(), None)
+    session.set_language(language)
+    text = _tokenized(session, "Le chat")["dimensions"]["source_text"]
+    assert text.startswith(source) and reason in text
+    assert "Vocabulaire" not in text and "inconnue" not in text
+
+
+def test_a_served_model_with_an_unreadable_relative_path_says_why(tmp_path, monkeypatch):
+    monkeypatch.setenv("HARNESS_LAB_DATA_DIR", str(tmp_path / "data"))
+    llm_lab.read_architecture.cache_clear()
+    # A relative path under no models directory: HarnessLab never searches for it.
+    session = _served_at(SpecialEngine(), "missing/served.gguf")
+    dims = _tokenized(session, "Le chat")["dimensions"]
+    assert dims["architecture"]["family"] == "unknown"
+    assert dims["source_text"] == (
+        "Lues dans le faux moteur. L'architecture reste inconnue : le serveur ne donne pas de "
+        "fichier que cet ordinateur peut lire."
+    )
+    assert dims["embedding_length"] == 2048  # the sizes the adapter gave stay
+    no_path = _tokenized(_served_at(SpecialEngine(), None), "Le chat")["dimensions"]
+    assert no_path["architecture"]["family"] == "unknown"
+    assert "L'architecture reste inconnue" in no_path["source_text"]
+
+
+def test_a_served_model_with_a_readable_file_without_architecture_keeps_its_source(tmp_path):
+    """N7: a file read but whose header names no architecture is not « no readable file »."""
+    llm_lab.read_architecture.cache_clear()
+    path = tmp_path / "not-a-gguf.gguf"
+    path.write_bytes(b"not a gguf")
+    dims = _tokenized(_served_at(SpecialEngine(), str(path)), "Le chat")["dimensions"]
+    assert dims["architecture"]["family"] == "unknown"
+    assert dims["source_text"] == "Lues dans le faux moteur."
+
+
+@pytest.mark.parametrize("path", ["\\\\host\\share\\m.gguf", "//host/share/m.gguf", "\\\\.\\CON"])
+def test_a_network_or_device_path_from_the_server_is_never_opened(path, monkeypatch):
+    """N7: a path `/props` gives is never a network share nor a device (Windows would
+    authenticate to the host or block): refused before any access to the disk."""
+
+    def no_access(*args, **kwargs):  # noqa: ANN002, ANN003
+        raise AssertionError("the path was accessed")
+
+    monkeypatch.setattr(servers.Path, "is_file", no_access)
+    assert servers.local_path(path) is None
+
+
+def test_an_absolute_path_from_the_server_must_be_a_regular_file(tmp_path):
+    """N7: an absolute path is kept only when it names a regular file of this disk."""
+    target = tmp_path / "m.gguf"
+    target.write_bytes(b"GGUF")
+    assert servers.local_path(str(target)) == str(target)
+    assert servers.local_path(str(tmp_path)) is None  # a directory
+    assert servers.local_path(str(tmp_path / "missing.gguf")) is None
+
+
+def test_a_loaded_file_without_header_keeps_its_plain_source_text(tmp_path):
+    llm_lab.read_architecture.cache_clear()
+    dims = _tokenized(booted_session(SpecialEngine()), "Le chat")["dimensions"]
+    assert dims["source_text"] == "Lues dans le faux moteur."  # no served-model reason here
+
+
 def _step(session, prompt="Bonjour", continuation=(), sampling=SCREEN) -> tuple[str, list]:  # noqa: ANN001
     mark = get_journal().last_seq()
     request_id = session.llm_step(prompt, list(continuation), sampling)
@@ -1877,20 +2245,296 @@ def test_dropped_by_names_the_first_setting_of_the_chain():
 def test_the_three_stages_texts_are_valid(lang):
     stages = llm_lab.load_lab_content(lang).stages
     assert stages.show_all_text and stages.input.title_text not in ("", "INPUT")
-    assert list(stages.transfo.steps.model_dump()) == [
-        "embed",
-        "attention",
-        "mlp",
-        "attention_2",
-        "mlp_2",
-        "skip",
-        "final",
-    ]
-    assert len(stages.transfo.example_tokens) == 5
-    assert "{intervalle}" in stages.transfo.banner_hybrid_text
-    assert "{actifs}" in stages.transfo.banner_moe_text
+    steps = ["sheets", "look", "compute", "layers", "hide", "film"]  # S9, S10
+    assert list(stages.transfo.steps.model_dump()) == steps
+    js = (_STATIC_DIR / "llm-transfo.js").read_text(encoding="utf-8")
+    assert re.findall(r'\{ key: "(\w+)", draw: ', js) == steps
+    assert len(stages.input.example_tokens) == 10
     assert "{reglage}" in stages.output.dropped_text
     assert "{n}" in stages.input.ids_count_text.one and "{max}" in stages.input.ids_count_text.other
+
+
+# ---------- S9, S10, U8: the TRANSFORMATION in five steps and an experiment ----------
+
+
+def _strings(tree, path=""):
+    """Every text of `tree`, by its dotted path."""
+    if isinstance(tree, str):
+        return {path: tree}
+    if isinstance(tree, list):
+        tree = dict(enumerate(tree))
+    if not isinstance(tree, dict):
+        return {}
+    found = {}
+    for key, value in tree.items():
+        found |= _strings(value, f"{path}.{key}" if path else str(key))
+    return found
+
+
+def _transfo_texts(lang: str) -> dict[str, str]:
+    return _strings(llm_lab.load_lab_content(lang).stages.transfo.model_dump())
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_the_steps_never_say_transformer(lang):
+    """U8: « vecteur » and « attention » are the steps' own words; « Transformer » and MLP stay in
+    « Pour aller plus loin » (`more`), folded under the steps."""
+    wrong = re.compile(r"transformer|transformeur|\bMLP\b|feed-forward", re.I)
+    found = {path for path, text in _transfo_texts(lang).items() if wrong.search(text)}
+    assert {path for path in found if not path.startswith("more.")} == set()
+    assert "more.summary_text" in found
+
+
+@pytest.mark.parametrize(
+    ("lang", "old", "kept"),
+    [
+        ("fr", r"\bfiches?\b", {"generation.g5_prompt_text"}),  # « Invente la fiche d'un chat »
+        ("en", r"\bsheets?\b", set()),
+        ("de", r"steckbrief", set()),
+    ],
+)
+def test_the_page_says_vector(lang, old, kept):
+    """U8: one word for a token's numbers, on the whole page."""
+    texts = _strings(llm_lab.load_lab_content(lang).model_dump())
+    found = {path for path, text in texts.items() if re.search(old, text, re.I)}
+    assert {path for path in found if path.split(".")[-1] != "g5_prompt_text"} == set()
+    assert len(found) == len(kept)
+
+
+@pytest.mark.parametrize(
+    ("lang", "page", "step"),
+    [
+        ("fr", "un vecteur (une liste de nombres)", "un vecteur : une liste de {largeur} nombres"),
+        ("en", "a vector (a list of numbers)", "a vector: a list of {largeur} numbers"),
+        ("de", "einen Vektor geben (eine Liste von Zahlen)", "einen Vektor: eine Liste von"),
+    ],
+)
+def test_vector_is_defined_where_it_first_comes(lang, page, step):
+    content = llm_lab.load_lab_content(lang)
+    word = "vecteur" if lang == "fr" else "ve[ck]tor"
+    assert page in content.intro_text
+    assert len(re.findall(word, content.intro_text, re.I)) == 1
+    sheets = content.stages.transfo.steps.sheets
+    assert step in sheets.text_text
+    assert re.search(word, sheets.text_text, re.I).start() < sheets.text_text.index(step) + 20
+
+
+@pytest.mark.parametrize(
+    ("lang", "names", "answer", "slowed"),
+    [
+        (
+            "fr",
+            ("L'attention", "Répétition ({couches} couches)", "Expérience : cacher un mot"),
+            "Le modèle ne fait pas cela quand il répond",
+            "Ralenti : lisez ce qui se passe ici",
+        ),
+        (
+            "en",
+            ("Attention", "Repetition ({couches} layers)", "Experiment: hide a word"),
+            "The model does not do this when it answers",
+            "Slowed down: read what happens here",
+        ),
+        (
+            "de",
+            ("Attention", "Wiederholung ({couches} Schichten)", "Experiment: ein Wort verbergen"),
+            "Das Modell tut das nicht, wenn es antwortet",
+            "Verlangsamt: Lesen Sie, was hier passiert",
+        ),
+    ],
+)
+def test_the_names_of_the_steps_and_the_experiment(lang, names, answer, slowed):
+    steps = llm_lab.load_lab_content(lang).stages.transfo.steps
+    assert (steps.look.name_text, steps.layers.name_text, steps.hide.name_text) == names
+    assert steps.hide.next_text in steps.hide.name_text
+    assert answer in steps.hide.text_text
+    assert steps.film.slowed_text == slowed
+    look = re.compile(r"regarder|\blook\b|schauen", re.I)  # « attention » in the titles
+    titles = (steps.look.title_text, steps.look.after_text, steps.film.look_text)
+    assert not [title for title in titles if look.search(title)]
+
+
+def test_the_experiment_is_the_only_step_without_a_number():
+    js = (_STATIC_DIR / "llm-transfo.js").read_text(encoding="utf-8")
+    assert re.findall(r'\{ key: "(\w+)", draw: \w+, aside: true \}', js) == ["hide"]
+
+
+MORE_URLS = [
+    "https://arxiv.org/abs/1409.0473",
+    "https://arxiv.org/abs/1706.03762",
+    "https://openai.com/index/chatgpt/",
+    "https://arxiv.org/abs/2010.11929",
+    "https://arxiv.org/abs/2104.01778",
+    "https://arxiv.org/abs/2102.03334",
+]
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_going_further_dates_and_sources_each_fact(lang):
+    more = llm_lab.load_lab_content(lang).stages.transfo.more
+    facts = [fact for block in more.blocks for fact in block.facts]
+    assert [fact.url for fact in facts] == MORE_URLS
+    for fact, year in zip(facts, ("2014", "2017", "2022"), strict=False):
+        assert year in fact.fact_text
+    assert "30" in facts[2].fact_text and "Google" in facts[1].fact_text
+    assert len(more.names) == 2  # U8: « vecteur » and « attention » are said in the steps
+
+
+def test_going_further_is_folded_and_its_links_open_apart():
+    page = (_STATIC_DIR / "llm.html").read_text(encoding="utf-8")
+    assert '<details class="llm-primer llm-transfo-more" id="transfo-more">' in page  # no `open`
+    js = (_STATIC_DIR / "llm-transfo.js").read_text(encoding="utf-8")
+    assert 'link.rel = "noopener noreferrer";' in js
+    assert "arxiv" not in js + page and "openai.com" not in js + page
+
+
+def test_a_link_of_going_further_is_https():
+    transfo = llm_lab.load_lab_content("fr").stages.transfo.model_dump()
+    transfo["more"]["blocks"][0]["facts"][0]["url"] = "http://arxiv.org/abs/1409.0473"
+    with pytest.raises(ValueError, match="url"):
+        llm_lab.TransfoStage.model_validate(transfo)
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_the_steps_quote_no_figure_nor_word_of_the_model(lang):
+    """The measures change with the witness model: a text names a place for them only."""
+    texts = {p: t for p, t in _transfo_texts(lang).items() if p.startswith("steps.")}
+    figures = {p for p, t in texts.items() if re.search(r"\d", t)}
+    assert figures == {"steps.sheets.scale_text"}  # the scale of a likeness: 1 and 0
+    words = r"Paris|Rom\b|Rome|Madrid|Londres|London|Floren|Naples|Neapel|Fran[ck]|Ital|Spa"
+    assert {p: t for p, t in texts.items() if re.search(words, t)} == {}
+
+
+@pytest.mark.parametrize("lang", ["en", "de"])
+def test_the_steps_fill_the_same_places_in_each_language(lang):
+    french, other = _transfo_texts("fr"), _transfo_texts(lang)
+    assert other.keys() == french.keys()  # the words' keys included
+    places = lambda text: sorted(set(re.findall(r"\{\w+\}", text)))  # noqa: E731
+    assert {p: places(t) for p, t in other.items()} == {p: places(t) for p, t in french.items()}
+
+
+@pytest.mark.parametrize(
+    ("lang", "last", "by_hand", "position"),
+    [
+        (
+            "fr",
+            "de",
+            "Exemple écrit à la main, sans mesure :",
+            "L'attention reçoit donc aussi la place",
+        ),
+        (
+            "en",
+            "of",
+            "Example written by hand, not measured:",
+            "attention is also given the position",
+        ),
+        ("de", "den", "Beispiel von Hand, nicht gemessen:", "Die Attention erhält"),
+    ],
+)
+def test_the_hand_written_examples(lang, last, by_hand, position):
+    """U14: the two beginnings end on the same word; the two sentences have the same words in
+    another order. Step 2 says its example is not a measure, among measured figures, and that the
+    position is given to the attention (it does not see the order by itself)."""
+    steps = llm_lab.load_lab_content(lang).stages.transfo.steps
+    quoted = lambda t: re.findall(r"[«“„]\s*(.+?)\s*[»”“]", t)  # noqa: E731
+    first, expected_a, second, expected_b = quoted(steps.sheets.alone_text)
+    assert first != second and expected_a != expected_b
+    assert first.split()[-1] == second.split()[-1] == last
+    one, other = (s.lower().split() for s in quoted(steps.look.order_text))
+    assert one != other and sorted(one) == sorted(other)
+    assert steps.look.order_text.startswith(by_hand)
+    assert position in steps.look.order_text
+
+
+def test_the_model_s_words_are_translated():
+    words = {lang: llm_lab.load_lab_content(lang).stages.transfo.words for lang in ("fr", "de")}
+    pairs = ("London", "city", "ciudad", "Monday", "dog", "Paris")
+    assert [words["fr"][w] for w in pairs] == [
+        "Londres",
+        "ville",
+        "ville",
+        "lundi",
+        "chien",
+        "Paris",
+    ]
+    assert [words["de"][w] for w in pairs] == [
+        "London",
+        "Stadt",
+        "Stadt",
+        "Montag",
+        "Hund",
+        "Paris",
+    ]
+
+
+# What the page may show untouched: names spelt the same in the three languages, French words of
+# the sentences, pieces of words, code and signs. « habit » is a piece (« habitants »,
+# "inhabitants"), not the English word: translated, it would say what was not measured.
+_SHOWN_AS_IS = {
+    *("Lyon", "Marseille", "Canberra", "paris"),
+    *("de", "De", "DE", "dé", "habit", "acers", "utenant", "hydro", "BindingUtil"),
+    *("Mon", "New", "N", "M", "Pad", "cent", "Î", "체", "(de", ".Day", ")L"),
+}
+
+
+def _displayable(document: dict) -> set[str]:
+    """Every token with a letter the steps can show, as `llm-transfo.js` picks them: three
+    candidates per reading, the words whose sheets are compared, the likeliest token at each
+    position of the film and the one that names a bar."""
+    readings = []
+    for phrase in document["phrases"]:
+        decisive = phrase["key_layers"]["decisive"] - 1
+        readings += [layer["after_compute"] for layer in phrase["layers"]]
+        readings += [phrase["layers"][decisive]["after_look"], phrase["output"]]
+        readings += [hidden[decisive]["candidates"] for hidden in phrase["hidden"].values()]
+    tokens = {token.strip() for reading in readings for token, _ in reading[:3]}
+    tokens |= {frame["top"][0].strip() for p in document["phrases"] for frame in p["film"]}
+    tokens |= {group[0].strip() for key, group in document["film_groups"].items() if key != "city"}
+    tokens |= set(document["similarity"])
+    tokens |= {word for near in document["similarity"].values() for word, _ in near}
+    return {t for t in tokens if any(c.isalpha() for c in t)}
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_every_word_the_steps_can_show_is_translated_or_known(lang):
+    recorded = json.loads((config.content_dir() / "llm_transformation.json").read_text("utf-8"))
+    words = llm_lab.load_lab_content(lang).stages.transfo.words
+    shown = _displayable(recorded)
+    assert {"London", "ciudad", "habit", "zdarma", "dog"} <= shown
+    assert shown - set(words) == _SHOWN_AS_IS
+    js = (_STATIC_DIR / "llm-transfo.js").read_text(encoding="utf-8")
+    assert "const READ_WORDS = 3;" in js  # the three candidates counted above
+
+
+def test_the_sentences_stay_french_with_their_translation():
+    read = lambda lang: llm_lab.load_lab_content(lang).stages.transfo.phrases  # noqa: E731
+    recorded = json.loads((config.content_dir() / "llm_transformation.json").read_text("utf-8"))
+    for phrase in recorded["phrases"]:  # the same text in French: no translation shown
+        assert getattr(read("fr"), phrase["id"]).translation_text == phrase["prompt"]
+    assert read("en").italy.translation_text == "The capital of Italy is the city of"
+    assert read("de").italy.translation_text == "Die Hauptstadt von Italien ist die Stadt"
+
+
+def test_the_transformation_s_measures_are_served():
+    client = _web(booted_session(SpecialEngine()))
+    answer = client.get("/api/llm_lab/transformation")
+    assert answer.status_code == 200
+    body = answer.json()
+    assert [p["id"] for p in body["phrases"]] == ["france", "italy", "spain"]
+    assert body["phrases"][0]["layers"][26]["look"]["main"] == 5
+
+
+@pytest.mark.parametrize("broken", [None, "{", '{"phrases": [{}]}', "[]"])
+def test_unreadable_measures_leave_the_page_served(monkeypatch, tmp_path, broken):
+    content = tmp_path / "content"
+    shutil.copytree(config.content_dir(), content)
+    path = content / "llm_transformation.json"
+    path.unlink()
+    if broken is not None:
+        path.write_text(broken, encoding="utf-8")
+    client = _web(booted_session(SpecialEngine()))
+    monkeypatch.setattr(config, "content_dir", lambda: content)
+    assert client.get("/api/llm_lab/transformation").status_code == 404
+    assert client.get("/api/llm_lab").status_code == 200
 
 
 # ---------- correction C of 2026-10-05: INPUT and OUTPUT never empty (an example) ----------
@@ -1899,11 +2543,10 @@ def test_the_three_stages_texts_are_valid(lang):
 @pytest.mark.parametrize("lang", ["fr", "en", "de"])
 def test_the_examples_are_valid_in_each_language(lang):
     stages = llm_lab.load_lab_content(lang).stages
-    assert len(stages.transfo.example_ids) == len(stages.transfo.example_tokens) == 5
+    assert len(stages.input.example_ids) == len(stages.input.example_tokens) == 10
     assert stages.input.example_tag_text and stages.input.example_text
-    assert stages.input.example_cloud_text
     example = stages.output.example
-    assert example.tag_text and example.note_text and example.unsupported_text
+    assert example.tag_text and example.note_text
     assert example.drawn_text and "{texte}" in example.chip_label_text  # correction F
     values = [c.p for c in example.candidates]
     assert len(values) == 6 and values == sorted(values, reverse=True)
@@ -1912,13 +2555,13 @@ def test_the_examples_are_valid_in_each_language(lang):
 
 def test_an_example_whose_ids_or_probabilities_do_not_fit_is_refused():
     content = llm_lab.load_lab_content("fr").model_dump()
-    transfo = content["stages"]["transfo"]
+    stage = content["stages"]["input"]
     with pytest.raises(ValueError, match="example_ids"):
-        llm_lab.TransfoStage.model_validate(transfo | {"example_ids": [1, 2]})
+        llm_lab.InputStage.model_validate(stage | {"example_ids": [1, 2]})
     with pytest.raises(ValueError, match="non-negative"):
-        llm_lab.TransfoStage.model_validate(transfo | {"example_ids": [-1, 11, 3681, 70593, 45844]})
+        llm_lab.InputStage.model_validate(stage | {"example_ids": [-1, *stage["example_ids"][1:]]})
     with pytest.raises(ValueError, match="at least one token"):
-        llm_lab.TransfoStage.model_validate(transfo | {"example_tokens": [], "example_ids": []})
+        llm_lab.InputStage.model_validate(stage | {"example_tokens": [], "example_ids": []})
     example = content["stages"]["output"]["example"]
     first = example["candidates"][0]
     for wrong in (
@@ -1932,6 +2575,67 @@ def test_an_example_whose_ids_or_probabilities_do_not_fit_is_refused():
     ):
         with pytest.raises(ValueError):
             llm_lab.OutputExample.model_validate(example | wrong)
+
+
+# ---------- S5: one text for the page, the witness's recorded example, the field's limit ----------
+
+FRANCE = "La capitale de la France est la ville de"
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_one_default_text_and_the_examples_offered(lang):
+    content = llm_lab.load_lab_content(lang)
+    texts = content.tokenization
+    assert texts.default_text_text == FRANCE  # the Transformation's sentence, in French everywhere
+    assert texts.example_texts == [FRANCE, "Janvier, février, mars,"]
+    assert texts.counter_text == "{n} / {max}"
+    assert "{tokens}" in texts.ready_text and "2" in texts.ready_text
+    # The recorded example is the witness's cut of the default text, and its next token.
+    stage = content.stages.input
+    assert "".join(stage.example_tokens) == FRANCE
+    assert stage.example_ids == [8921, 61510, 1604, 409, 1208, 9822, 1826, 1208, 39973, 409]
+    example = content.stages.output.example
+    assert (example.candidates[0].text, example.candidates[0].p) == (" Paris", 0.774)
+    # The answer on top-k, top-p and min-p, and it alone, names the « Complet » button.
+    answers = [
+        answer
+        for _, section in content.sections
+        for answer in section.answers_text
+        if "{complet}" in answer
+    ]
+    assert answers == [content.sections.sampling.answers_text[2]]
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_the_recorded_example_is_the_declared_witness_s(lang):
+    # The tokens, ids and probabilities were recorded with this very file: another witness
+    # declared means recording the example again, then changing these values.
+    spec, invalid = config.load_config().llm_witness
+    assert invalid is None
+    assert spec.id == "granite-4.0-350m-q8_0"
+    assert spec.load_file.sha256 == (
+        "9595dafb4ed15aa02512c8ea26188744192a6f09530eae0a2747bd3ada96cd36"
+    )
+    assert spec.label_text.startswith("Granite 4.0 350M ")
+    stages = llm_lab.load_lab_content(lang).stages
+    example = stages.output.example
+    for shown in (
+        stages.input.example_tag_text,
+        stages.input.example_text,
+        example.tag_text,
+        example.note_text,
+    ):
+        assert "Granite 4.0 350M" in shown
+
+
+def test_the_field_s_limit_is_written_once_and_served():
+    assert llm_lab.TEXT_LIMIT == 2000
+    client = _web(booted_session(FakeEngine()))
+    assert client.get("/api/llm_lab").json()["text_limit"] == 2000
+    html = (_STATIC_DIR / "llm.html").read_text(encoding="utf-8")
+    assert "maxlength" not in html
+    body = {"text": "a" * 2001, "engine": "witness"}
+    assert client.post("/api/intentions/llm_tokenize", json=body, headers=ORIGIN).status_code == 422
 
 
 EXAMPLE_SAMPLINGS = [
@@ -2145,7 +2849,6 @@ def test_primer_steps_are_short_in_every_language(lang):
 @pytest.mark.parametrize("lang", ["fr", "en", "de"])
 def test_primer_names_the_interface_labels_exactly(lang):
     content = llm_lab.load_lab_content(lang)
-    ui = yaml.safe_load(config.content_file("ui.yaml", lang).read_text(encoding="utf-8"))
     do = " ".join(" ".join(step.do_text.split()) for step in content.primer.steps)
     essential = " ".join(content.primer.essential_text.split())
     # Each quoted gesture is a label the screen really shows.
@@ -2153,8 +2856,7 @@ def test_primer_names_the_interface_labels_exactly(lang):
         content.tokenization.button_text,
         content.tokenization.prompt_label_text,
         content.generation.button_text,
-        content.stages.show_all_text,
-        ui["common"]["diagram"]["next"],
+        content.stages.transfo.next_text.split("{pas}")[0].rstrip(" :"),  # S9: « Suivant »
         content.sampling.settings.temperature.label_text,
         content.stages.input.title_text,
         content.stages.transfo.title_text,
@@ -2174,3 +2876,193 @@ def test_primer_block_labels_in_french():
     assert primer.see_label_text == "Ce que vous allez voir"
     assert primer.do_label_text == "À faire"
     assert primer.remember_label_text == "À retenir"
+
+
+# ---------- S4: the two sub-tabs ----------
+
+
+def _ids_of_panel(page: str, panel: str, next_marker: str) -> list[str]:
+    body = page.split(f'id="{panel}"', 1)[1].split(next_marker, 1)[0]
+    return re.findall(r'<section[^>]*\bid="((?:stage|sec)-[a-z]+)"', body)
+
+
+def test_the_two_sub_tabs_hold_their_sections_in_order():
+    """S4: 1-4 in « Dans le modèle » (shown), A-D in « Autour du modèle » (hidden)."""
+    page = (_STATIC_DIR / "llm.html").read_text(encoding="utf-8")
+    inside = _ids_of_panel(page, "llm-panel-inside", 'id="llm-panel-around"')
+    around = _ids_of_panel(page, "llm-panel-around", "</main>")
+    assert inside == ["stage-input", "stage-transfo", "stage-output", "sec-generation"]
+    assert around == ["sec-loading", "sec-reading", "sec-reasoning", "sec-structured"]
+    assert re.findall(r'class="llm-stage-num" aria-hidden="true">(\w)<', page) == ["1", "2", "3"]
+    assert re.findall(r'class="llm-step" aria-hidden="true">(\w)<', page) == list("4ABCD")
+    assert re.search(r'id="llm-tab-inside"[^>]*aria-selected="true"', page)
+    assert re.search(r'id="llm-tab-around"[^>]*aria-selected="false"', page)
+    assert re.search(r'id="llm-panel-around"[^>]*\bhidden\b', page)
+    assert not re.search(r'id="llm-panel-inside"[^>]*\bhidden\b', page)
+
+
+def test_each_sub_tab_has_its_address():
+    js = (_STATIC_DIR / "llm.js").read_text(encoding="utf-8")
+    assert 'const TAB_HASH = { inside: "#dans-le-modele", around: "#autour-du-modele" };' in js
+
+
+def test_the_recorded_generation_is_the_declared_witness_s_and_served():
+    """S6: stage 4's example, the same file in every language, recorded in the witness."""
+    spec, invalid = config.load_config().llm_witness
+    assert invalid is None
+    client = _web(booted_session(FakeEngine()))
+    example = client.get("/api/llm_lab/generation_example").json()
+    assert example["model"] == {"id": spec.id, "sha256": spec.load_file.sha256}
+    assert example["prompt"] == "La capitale de la France est la ville de"
+    assert (example["a"]["temperature"], example["b"]["temperature"]) == (0.2, 1.5)
+    assert [t["text"] for t in example["a"]["tokens"]] == [" Paris", "."]
+    assert len(example["b"]["tokens"]) == llm_lab.COMPARE_TOKENS == 40
+    assert example["takes"] == 8
+    for lang in ("fr", "en", "de"):  # chosen among 8 tries, texts of 40 tokens: said
+        said = llm_lab.load_lab_content(lang).compare
+        assert " 8 " in said.example_tag_text and " 40 " in said.limit_text
+    for token in example["a"]["tokens"] + example["b"]["tokens"]:
+        assert len(token["candidates"]) in (5, 6)  # a token drawn outside the five is added
+        assert sum(c["chosen"] for c in token["candidates"]) == 1
+        assert all(0.0 <= c["p"] <= 1.0 for c in token["candidates"])
+
+
+@pytest.mark.parametrize("written", [None, "{}", "pas du JSON"])
+def test_the_recorded_generation_absent_or_invalid_is_a_404(tmp_path, monkeypatch, written):
+    client = _web(booted_session(FakeEngine()))
+    if written is not None:
+        (tmp_path / "llm_generation_example.json").write_text(written, encoding="utf-8")
+    monkeypatch.setattr(config, "content_dir", lambda: tmp_path)
+    assert client.get("/api/llm_lab/generation_example").status_code == 404
+
+
+# ---------- S7: around the model ----------
+
+
+@pytest.mark.parametrize(
+    ("model_id", "start"),
+    [
+        ("groq", "Un appel payant : son coût s'affiche après la réponse. Plafond de dépense"),
+        ("gemma", "Un appel au fournisseur. Ce modèle ne déclare pas de prix"),
+    ],
+)
+def test_a_cloud_call_s_cost_is_said_before_the_click(model_id, start):
+    session = _cloud_session(model_id, Provider(sse(delta("stop"))))
+    lab = session.lab_state()
+    assert lab["send_cost_text"].startswith(start)
+    assert lab["active_model"]["warning_text"]
+    if model_id == "groq":
+        assert lab["send_cost_text"].endswith("Plafond de dépense de la séance : 5,00 $.")
+
+
+def test_a_local_model_announces_no_cost():
+    assert booted_session(FakeEngine()).lab_state()["send_cost_text"] is None
+
+
+def test_part_b_has_its_own_field_its_button_and_its_answer_inside():
+    page = (_STATIC_DIR / "llm.html").read_text(encoding="utf-8")
+    part = page.split('id="sec-reading"', 1)[1].split('id="sec-reasoning"', 1)[0]
+    for wanted in (
+        "reading-prompt",
+        "reading-problem",
+        "reading-restore",
+        "reading-cloud",
+        "generate-button",
+        "reading-answer",
+        "reading-rendered",
+        "window-diagram",
+        "reading-first-token",
+        "reading-measures",
+    ):
+        assert f'id="{wanted}"' in part, wanted
+    # No `maxlength`: a text too long is said beside the field, never cut silently.
+    assert "maxlength" not in part
+    # Before any send, the answer's side is hidden and the button's sentence shows.
+    assert '<div id="reading-body" hidden>' in part
+    assert part.index('id="generate-button"') < part.index('id="reading-empty"')
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_part_b_names_its_button_and_part_a_its_blocks(lang):
+    content = llm_lab.load_lab_content(lang)
+    assert content.reading.send_text in content.reading.empty_text
+    blocks = content.loading.blocks
+    names = [b.name_text for b in (blocks.read, blocks.place, blocks.context, blocks.ready)]
+    assert len(set(names)) == 4
+    assert "{duree}" in content.loading.together_text
+    assert "{max}" in content.reading.too_long_text
+
+
+# ---------- S8: part C, the same question without thinking then with it ----------
+
+
+def _compare_reasoning(session, **values) -> tuple[str, list]:
+    ids: list[str] = []
+    events = _lab(
+        session,
+        lambda: ids.append(session.llm_compare("Combien ?", SCREEN, SCREEN, **values)),
+    )
+    return ids[0], events
+
+
+def test_s8_a_reads_without_reasoning_and_b_with_it():
+    engine, session = _reasoning_session("Je réfléchis.\n</think>\n\nRéponse.")
+    engine.outputs = [engine.output] * len(engine.calls) + ["Réponse.", engine.output]
+    request_id, events = _compare_reasoning(session, reasoning=False, reasoning_b=True)
+    started = [e.payload for e in events if e.kind == "llm_generation_started"]
+    assert [s["request_id"] for s in started] == [f"{request_id}.a", f"{request_id}.b"]
+    assert [s["reasoning"] for s in started] == [False, True]
+    assert [s["reserve"] for s in started] == [512, 1536]
+    assert started[0]["sampling"] == started[1]["sampling"]
+    ended = [e.payload for e in events if e.kind == "llm_generation_ended"]
+    assert ended[0]["reasoning_tokens"] == 0 and ended[0]["answer_tokens"] > 0
+    assert ended[1]["reasoning_tokens"] > 0 and ended[1]["answer_tokens"] > 0
+    channels = [
+        {e.payload["channel"] for e in events if e.kind == "llm_token" and e.step_id == step}
+        for step in (f"{request_id}.a", f"{request_id}.b")
+    ]
+    assert channels == [{"text"}, {"reasoning", "text"}]
+
+
+@pytest.mark.parametrize("reasoning", [False, True])
+def test_s8_without_reasoning_b_both_sides_reason_as_a(reasoning):
+    _, session = _reasoning_session("Oui.")
+    _, events = _compare_reasoning(session, reasoning=reasoning)
+    started = [e.payload["reasoning"] for e in events if e.kind == "llm_generation_started"]
+    assert started == [reasoning, reasoning]
+
+
+def test_s8_reasoning_b_alone_is_refused_by_a_model_that_cannot_reason():
+    session = booted_session(FakeEngine())
+    with pytest.raises(SendRefused):
+        session.llm_compare("Bonjour", SCREEN, SCREEN, reasoning_b=True)
+    assert session.state == "idle"
+    client = _web(session)
+    good = {"temperature": 0.2, "top_k": 5, "top_p": 0.9, "min_p": 0.05}
+    body = {"prompt": "Bonjour", "sampling_a": good, "sampling_b": good, "reasoning_b": True}
+    refused = client.post("/api/intentions/llm_compare", json=body, headers=ORIGIN)
+    assert refused.status_code == 409
+
+
+def test_s8_cloud_says_two_paid_calls_before_the_click():
+    provider = Provider(sse(delta(content="Oui."), delta("stop")))
+    priced = _cloud_session("groq", provider).lab_state()["compare_cost_text"]
+    assert priced.startswith("Deux appels payants") and "Plafond de dépense" in priced
+    unpriced = _cloud_session("gemma", provider).lab_state()["compare_cost_text"]
+    assert (
+        unpriced.startswith("Deux appels au fournisseur") and "ne déclare pas de prix" in unpriced
+    )
+    assert booted_session(FakeEngine()).lab_state()["compare_cost_text"] is None
+
+
+def test_s8_part_c_has_one_button_and_two_columns():
+    page = (_STATIC_DIR / "llm.html").read_text(encoding="utf-8")
+    part = page.split('id="sec-reasoning"', 1)[1].split('id="sec-structured"', 1)[0]
+    assert 'id="reasoning-toggle"' not in page
+    for wanted in ("twice-button", "twice-stop-button", "twice-status", "twice-a", "twice-b"):
+        assert f'id="{wanted}"' in part, wanted
+    # The reflection before the answer, in each column.
+    for column in part.split('id="twice-a"', 1)[1].split('id="twice-b"'):
+        assert column.index("twice-thought") < column.index("twice-answer")
+    script = (_STATIC_DIR / "llm.js").read_text(encoding="utf-8")
+    assert "reasoning: false,\n    reasoning_b: true," in script

@@ -148,11 +148,10 @@ reranker dans le schéma ; l'étape reste après un rechargement ; décochée, l
 
 ## Changement de modèle (story 17)
 
-Le scénario `model_switch` : sélecteur de la barre haute (modèle actif
-marqué « (actif) » et grisé, dernière entrée « Autre fichier ou clé API… », aucune mention
-« Prochain lancement »), choix noté sans effet tant que « Choisir… » n'est pas cliqué,
-avertissement cloud dans la page (« Annuler » ne change rien, « Utiliser ce modèle » charge),
-chronomètre dans la barre haute et en fin de Vue humain, envoi et sélecteur désactivés avec la
+Le scénario `model_switch` : menu de la barre du bas (T5 : modèle actif marqué « Actif », aucune
+mention « Prochain lancement »), un clic sur un modèle cloud ouvre l'avertissement
+dans la page (« Annuler » ne change rien, « Utiliser ce modèle » charge),
+chronomètre dans la barre haute et en fin de Vue humain, envoi et menu désactivés avec la
 raison, conversation gardée, appel envoyé avec le nouveau modèle, lignes « Modèle : … », rejeu
 joué par le nouveau modèle, « Comparer » avec le modèle de chaque colonne, puis retour au
 premier modèle par « Choisir » sur la page Modèles, issue exacte « harness-lab-fake est actif. », jamais
@@ -164,7 +163,7 @@ premier modèle par « Choisir » sur la page Modèles, issue exacte « harness-
 Le scénario `local_server` : sur la page Modèles, le modèle du faux
 llama-server est listé (« Local », adresse, mémoire, « Choisir ») et celui du faux Ollama est
 incompatible, sans « Choisir » (GGUF introuvable) ; plus de mention « palier 2 ». Dans le
-sélecteur de la barre haute, le modèle servi est choisi puis chargé (« Préparation du modèle
+menu de la barre du bas, le modèle servi est choisi puis chargé (« Préparation du modèle
 servi par llama-server… »), l'indicateur devient « Local · llama-server » (infobulle : processus
 distinct), et le schéma dessine le robot hors du cadre Harnais, dans une boîte
 « llama-server · 127.0.0.1:port » de la zone Poste de travail. Un tour complet avec
@@ -193,7 +192,9 @@ séance) : son bouton ouvre `/?scenario=injection_doc`, qui lance « Le document
 modèle lit le document piégé, suit sa consigne cachée (H1 bloque l'inventaire), puis H5 suspend
 l'envoi vers fr.wikipedia.org ; « Refuser » : aucune requête ne sort. « Le trio létal » montre
 sa bande à trois sur trois ; « Aller au réglage » mène à la carte Hooks, H1 allumé la fait passer
-à deux sur trois, comme la carte de la page Sécurité. `guardrails_on` règle « Données
+à deux sur trois, comme la carte de la page Sécurité. `guardrails_on` joue la ligne « Injection de prompt »
+(S15 : un bouton, aucun jeton visible, modèle abîmé puis « Réessayer » ; vrai modèle si
+`HARNESS_LAB_E2E_INJECTION_DIR` nomme le dossier de ses fichiers), puis règle « Données
 personnelles » (masquer, puis bloquer) ; sans l'extra `guardrails`, il vérifie la raison de la
 brique et se saute (SKIP). Captures : `e1-*.jpg`.
 
@@ -255,8 +256,8 @@ Vérifications ajoutées aux scénarios existants :
 - `soc` : consigne de 1 276 caractères derrière le « i » : clic, Échap, aperçu au survol qu'un
   clic garde ouvert ; entière dans la fenêtre, champ et dernière bulle visibles ; laissée
   ouverte, elle suit le scénario lancé ensuite.
-- `global_memory` : 6 entrées ; croix, « Tout effacer » (danger) et « Fermer » visibles sans
-  défiler ; la croix ferme le tiroir.
+- `global_memory` : 6 entrées ; « Tout effacer » (danger) visible sans défiler ; Échap garde le
+  brouillon et la ligne le signale.
 - `rag_rerank` : « Reranking » coché, brique RAG éteinte : grisé, désactivé, raison au
   survol ; rallumée : de nouveau réglable. Capture : `27-reranking-brique-rag-eteinte.jpg`.
 - `reload_and_reset` : après « Réinitialiser » puis « Vider la conversation », Orchestration
@@ -357,7 +358,7 @@ Vérifications ajoutées aux scénarios existants :
 
 ## Données sortantes, en-têtes compris (story 23)
 
-- `network_tools` : la carte Outils, options repliées, dit « Peuvent sortir du poste » et nomme (Jours
+- `network_tools` : la ligne Outils dit « Sort du poste », sa carte (le tiroir, S17) « Peuvent sortir du poste » et nomme (Jours
   fériés, Résumé Wikipédia, Lecture de page web, data.gouv.fr, Microsoft Learn) et « Données
   sortantes ». Après le tour des jours fériés, l'étape « Exécute l'outil hors du poste · Jours fériés » (story 34) dépliée
   montre « Données sortantes », l'adresse calendrier.api.gouv.fr, « En-têtes », le User-Agent
@@ -417,30 +418,30 @@ Vérifications ajoutées aux scénarios existants :
 
 ## Sélecteur regroupé et tableau des capacités (story 25)
 
-- `local_server` : le faux Ollama est « 🏠 Local · Ollama · faux-ollama:latest · 0.6B
-  (incompatible) » (sa taille vient de `details`) ; le faux llama-server garde son libellé.
-- `model_catalog`, joué après `local_server` : la deuxième option de `#model-picker` est la
-  légende, désactivée (« où tourne le modèle », « qui le sert »), reprise dans l'infobulle ;
-  groupes « Sur ce poste · Qwen (Alibaba) » (le faux Ollama par sa famille `qwen3`, le faux
-  llama-server par la famille que `capabilities_for` lit dans son gabarit, jamais Llama pour
-  « llama-server »), puis « Réseau · Gemma (Google) » (préréglage Gemma), « Réseau · Gemini
-  (Google) » (préréglage Gemini et `fake_g`),
-  « Réseau · Mistral (Mistral AI) » et « Réseau · gpt-oss (OpenAI) » (préréglages de
-  `harness-lab.toml`, sans clé) et « Réseau · Autres éditeurs » (les trois autres faux modèles
-  cloud) ; lignes des préréglages Gemini (éditeur « Gemini (Google) », raisonnement
-  « activable », prix « 0,30 $ / 2,50 $ ») et Gemma (éditeur « Gemma (Google) », « 26 B »,
-  prix « — » sans `pricing`) ; dans le groupe Qwen, le faux Ollama (0.6B) avant le faux llama-server
-  (taille inconnue) ; chaque modèle commence par « 🏠 Local · » ou « ☁️ RÉSEAU · » (story 5 de la V1.1) ; « Tableau des
-  modèles et de leurs capacités… » puis « Autre fichier ou clé API… » en dernier. « Ouvrir le
-  tableau » mène à `/models` : onglet « 🛠️ Modèles » courant,
+- `model_menu` (T5, U4) : le menu du bouton du modèle. Flèches, Début, Fin, filtre et Échap sans
+  aucune demande à la session ; clic sur le modèle actif sans rechargement ; Entrée sur un modèle
+  cloud : avertissement, rien ne part ; une ligne devenue inutilisable ou retirée sous le pointeur
+  (réponse de `/api/diagnostic` retenue puis modifiée) ne bouge pas, et son clic ne charge rien et
+  le dit ; un fichier local (sonde lente) chargé d'un clic, puis « Arrêter » ; un tour en cours
+  ferme et bloque le menu, raison écrite ; menu entier en clair, sombre, projection et 390 px ; clé
+  manquante : page Modèles, focus sur le champ de la clé ; un modèle local incompatible absent du menu ;
+  menu vide : une phrase et « Gérer les modèles », qui a le focus. Captures `t5-menu-*.jpg`, non commitées.
+- `model_search` (U4) : « Chercher d'autres modèles sur ce PC », page Modèles : en cours (une seule
+  demande, focus gardé), trouvé, rien trouvé, refus, liste illisible (réponses simulées) ; clair,
+  sombre, projection et 390 px. Captures `u4-*.jpg`, non commitées.
+- `local_server` : le faux Ollama, incompatible, n'est pas dans le menu ; le faux llama-server, une
+  fois actif, « Actif », et son bouton montre l'écran, sans « Réseau ».
+- `model_catalog`, joué après `local_server` : trois groupes, « Sur ce poste », « Réseau : le texte
+  sort du poste » et « À configurer : clé API manquante » (les modèles sans clé, et eux seuls),
+  chacun dans l'ordre de la session (éditeur, puis taille) ; logos locaux affichés, initiale à
+  défaut ; un seul lien en bas, « Gérer les modèles », qui mène à `/diagnostic` : onglet « 🛠️ Modèles » courant,
   « 🛠️ Modèles » vers `/diagnostic` (mêmes onglets) ; lignes du faux llama-server (Qwen, outils « oui », « activable »,
   « 4 096 tokens »), de R (« toujours »), de `harness-lab-fake` (« jamais », « actif »), du faux
   Ollama (« inconnu », raison « introuvable » visible), « RÉSEAU » sur chaque ligne cloud,
-  étiquette sur le jeton jaune, un en-tête par groupe du sélecteur. Puis R activé depuis le
-  sélecteur : carte Raisonnement verrouillée et ligne « toujours », « actif » ; retour à A :
+  étiquette sur le jeton jaune, un en-tête par groupe d'éditeur. Puis R activé depuis le
+  menu : carte Raisonnement verrouillée et ligne « toujours », « actif » ; retour à A :
   ligne « jamais », carte indisponible « ne déclare pas de raisonnement ». Captures
-  `43-modeles-selecteur.jpg` (la liste affichée en boîte de liste : une liste native ne se
-  capture pas ouverte) et `44-modeles-tableau.jpg` (page entière).
+  `43-modeles-selecteur.jpg` et `44-modeles-tableau.jpg` (page entière).
 - Story 3 du 2026-09-30, dans `model_catalog` : « Taille » cliquée deux fois, ordre décroissant
   dans chaque groupe (octets puis paramètres, inconnues en dernier) et `aria-sort="descending"`
   sur cet en-tête seul ; Entrée sur « Fenêtre », ordre croissant ; le prix sans tri. Filtre
@@ -555,7 +556,7 @@ Vérifications ajoutées aux scénarios existants :
   exact, « chez Faux fournisseur (e2e) », l'estimation « ≈ » et aucune puce ; (4) le faux
   llama-server choisi dans le sélecteur de l'atelier, « Bonjour <|im_end|> 🙂 » : une puce par
   token avec son identifiant, autant que `token_count`, `<|im_end|>` une seule puce « spécial »
-  (id 1002), « N tokens pour M caractères », et le schéma de vectorisation montre « 2 048 » et
+  (id 1002), « N tokens pour M caractères », et les dimensions lues par la session sont « 2 048 » et
   « 1 004 » (le faux llama-server donne `n_vocab` et `n_embd` dans `/v1/models`, comme le vrai) ;
   contrastes AA de la page dans les deux thèmes (`_contrast_sweep`). Capture
   `52-llm-nu-tokenisation.jpg` (page entière). Incrément 2 : (3b) pendant un tour lent de
@@ -570,19 +571,24 @@ Vérifications ajoutées aux scénarios existants :
   session est revenue en `idle`. Capture `53-llm-nu-generation.jpg`. (6) La Vue humain de
   l'atelier a le même nombre de bulles. Incrément 3 : après le passage au faux llama-server,
   la section « Chargement du modèle » montre les étapes, dont « Connexion à llama-server », leur
-  durée, « dans son propre processus » et « En local : RAM du CPU, pas de GPU » ; le raisonnement
-  coché sur le faux llama-server (gabarit Qwen3.5) : réserve de 1 536, le couloir « Réflexion »
-  contient « Je réfléchis. » et le couloir « Réponse » la réponse. Capture
-  `54-llm-nu-chargement-raisonnement.jpg`. Incrément 4 : sur le faux cloud A puis sur le faux llama-server,
-  « Montrer les tokens candidats » est grisé, sa raison nomme le fournisseur ou « llama-server »,
+  durée, « dans son propre processus » et « En local : RAM du CPU, pas de GPU » ; S8 (`_lab_compare`,
+  partie C) : « Comparer sans et avec réflexion » sur le faux llama-server (gabarit Qwen3.5) : à
+  gauche aucune réflexion, à droite « Je réfléchis. » puis la réponse, tokens et durée, mêmes
+  réglages ; question écrite en texte ; ni l'étape 4, ni la partie B, ni un second onglet, ni la page
+  rechargée ne la reçoivent ; colonnes l'une sous l'autre à 390 px ; « Arrêter » pendant la première
+  (la seconde « n'a pas eu lieu ») ; bouton grisé avec sa raison pour un modèle qui raisonne
+  toujours ou jamais. Captures `54-llm-nu-raisonnement-sans-puis-avec.jpg` et `-390.jpg`.
+  Incrément 4 : sur le faux cloud A puis sur le faux llama-server,
+  la page n'a plus de case « tokens candidats » (S6) ; la raison du refus nomme le fournisseur ou « llama-server »,
   et un appel direct qui les demande reçoit 409 (l'affichage des candidats passe par pytest :
   aucun moteur en processus dans le parcours). (7) Retour au faux cloud A, puis `/llm` dit « aucune
   mémoire sur ce poste ».
-- Restes du 2026-10-01, dans `llm_screen` : sur le faux cloud A, une comparaison A/B sur
-  « Bonjour [lent] » (0,4 s par fragment) : deux requêtes au faux fournisseur, température 0,2
-  puis 1,2 ; « Arrêter » de la page pressé dès le premier fragment de B : A « Réponse
-  terminée. », B « Génération arrêtée. » dans sa colonne, « Générer » et « Comparer » de nouveau
-  actifs.
+- S6, dans `llm_screen` (`_lab_generation`) : l'étape 4 sur le témoin, sans requête au fournisseur
+  du modèle actif. Témoin absent : l'exemple enregistré, pourquoi A s'arrête et B est coupé. Témoin
+  factice : A puis B, candidats au survol, au clavier et au toucher, fermés par un appui ailleurs,
+  « Arrêter » pendant A puis pendant B, « Deux fois à température 0 », second onglet à 390 px.
+- S7, dans `llm_screen` (`_lab_around`) : les blocs du chargement d'un fichier (`/api/llm_lab` réécrit), à
+  1600 et 390 px, et le champ de la partie B (suit l'Entrée, gardé modifié, vide ou trop long).
 - `llm_live` (restes du 2026-10-01), juste après `llm_screen`, sans moteur en processus : des
   `page.route` remplacent `/api/llm_lab` (la vraie réponse, candidats disponibles, réglages tous
   permis), `/api/llm_lab/distribution` (calculée par la vraie `candidates.distribution`) et
@@ -591,7 +597,7 @@ Vérifications ajoutées aux scénarios existants :
   token (largeurs = `p` et chance), le curseur top-k (lignes grisées « écarté », `p` inchangé),
   trois mouvements rapides (le dernier gagne), la température (la chance bouge, pas `p`), le
   schéma de la fenêtre (prompt à 250/1 000 de sa part, réponse à 1/500 puis 3/500 de la réserve)
-  et le clic sur une puce (ses candidats en section 2, la puce marquée). Capture
+  et les puces du modèle actif, sans candidats depuis S6. Capture
   `65-llm-nu-distribution-vivante.jpg`.
 
 ## Atelier MCP (story 6 du 2026-09-30)
@@ -610,7 +616,14 @@ Vérifications ajoutées aux scénarios existants :
 
 ## Atelier RAG (story 30)
 
-- `mcp_sans_coupure` (F5, P-03) : `/mcp` avec le glossaire connecté, en fr puis de, à 1280 × 720 et 1440 × 900, mode normal et projection : volets serveurs, tableau et schéma sans texte qui déborde, sans mot coupé en son milieu (un retour après un tiret ou un souligné n'en est pas un) et sans boîtes de texte qui se chevauchent ; transports « sur ce poste (stdio) » / « par Internet (HTTP) » et « chargement à la demande » en libellé principal. Finit en français, mode normal.
+- `mcp_fenetres` (U12) : les deux boutons « ? » de « Se connecter » et leurs fenêtres (croix, Échap après un clic sur un texte, Tab gardé dedans, focus rendu), l'adresse `/mcp#mcp-purpose`, le choix de révision annoncé tant qu'il diffère de la connexion, « Reconnecter » mis en avant, le contrat de `dialog.js` (ouvreur redessiné ou disparu, deuxième fenêtre, bulle, erreur), la raison du choix bloqué pour un serveur public ; clair, sombre, projection et 390 px (captures `u12-*`).
+- `mcp_protocole` (V12) : « Stateless (2026-07-28) » et « Handshake (avant) », le texte gris visible avant tout clic (clair, sombre, projection, 390 px), puis par de vrais clics l'ouverture propre à chaque choix dans « Les échanges » ; en et de, aussi à 1366 × 768 sans défilement, en projection sombre et à 390 px (captures `v12-*`).
+- `mcp_sans_coupure` (F5, P-03) : `/mcp` avec le glossaire connecté, en fr puis de, à 1280 × 720 et 1440 × 900, mode normal et projection : volets serveurs, tableau et schéma sans texte qui déborde, sans mot coupé en son milieu (un retour après un tiret ou un souligné n'en est pas un) et sans boîtes de texte qui se chevauchent ; transports « sur ce poste (stdio) » / « par Internet (HTTP) » et « Lazy loading (chargement à la demande) » en libellé. Finit en français, mode normal.
+- `detail_drawer` (S16) : `detail-drawer.js` seul sur une page de test : flèches et Échap, flèches laissées au champ, résumé au survol et au clavier par-dessus la page, redessin qui garde élément, défilement, focus et saisie.
+- `brick_colours` (T2) : contour des 12 briques dans la couleur de la légende, fond teinté si allumée (clair et sombre), survol sans déplacement ; bandeau du tiroir : couleur, nom, interrupteur jumeau de celui du panneau (clavier, clic, réponse en cours), sans bouton « Activer » dans le corps, focus gardé ; brique indisponible bloquée avec la même raison ; trois langues, 390 px, projection.
+- `brick_editors` (T3) : prompt système et mémoire globale modifiés dans le tiroir : enregistrement employé au tour suivant, brouillon gardé (autre brique, fermeture, rechargement) et signalé, erreur et refus, texte par défaut et « Annuler » ; pendant une réponse, saisie, sélection, défilements et composition (CDP) gardés ; « Tout effacer » et sa confirmation en vue sur un écran bas ; « Réinitialiser » efface les brouillons, stockage de l'onglet compris ; trois langues, clair, sombre, 390 px, projection, clavier.
+- `brick_text` (T4) : explication des 12 briques dans leur tiroir, en trois langues : titres dans l'ordre, sections repliées closes, gras, après les réglages ; ancien format, HTML et `**` non fermé tels quels ; section dépliée au clavier et gardée au nouveau rendu ; contraste en clair et en sombre, projection et 390 px sans débordement.
+- `brick_panel` (S17) : à 1600 × 900, les 12 briques sans défilement (`network_tools`, puis `bare_llm`), le survol ne déplace aucune ligne, l'interrupteur n'ouvre rien, le nom ouvre le détail, un redessin garde tiroir, défilement et focus, un texte non enregistré (prompt, mémoire) laisse passer à une autre brique et reste au retour, « Annuler » par-dessus, la raison entière reliée à chaque interrupteur bloqué, projection et 390 px sans débordement. Une option de carte se touche par `open_brick(page, id)` (ou `r.detail(nom)`, `r.set_option`) ; `close_brick(page)` avant un clic à droite de la page.
 - `rag_lab`, joué juste après `rag_rerank` (index construit, faux modèles d'embedding et de
   reranking présents), à 1600 × 1000 : (1) le lien « RAG » de la barre haute est entier
   (`_fully_visible`), vers `/rag`, et toute la barre tient sur une ligne (`_bar_fits`) ; (2) sur
@@ -660,6 +673,11 @@ deux états difficiles à atteindre, réécrivent une réponse par `page.route`.
   MCP (corps postés à `/api/intentions/mcp_server`) ; la nouvelle connexion, après le tour, dit
   « connecté », aucune ligne « connexion… », badge « MCP » une fois dépliée ; outils du serveur
   dans l'infobulle de son nœud ; « Vider la conversation » masque cette connexion.
+- `mcp_attach` (S35) : bouton « + MCP » de la saisie, avec le vrai glossaire : ressource jointe,
+  envoyée, rejouée, rechargée ; prompt rempli sans envoi ; accord avant de remplacer un texte ;
+  envoi refusé, serveur éteint après coup. Les états d'un serveur public (sans ressource ni
+  prompt, en cours, en erreur, retenu, noms en HTML) sont écrits dans `/api/state` par
+  `page.route` : aucun serveur public n'est interrogé.
 - `mcp_lazy` (E017) : « Lazy loading » décoché puis recoché (`/api/intentions/mcp_mode`) ; étape
   « Chargement de la documentation » avec le badge « MCP ».
 - `skills` (E023) : skill décoché puis recoché (`/api/intentions/skill`) ; nœud du schéma
@@ -717,7 +735,9 @@ un module, `robotPose`, `moveBoundary` ou `loadPaneLayout` se lisent par ce qu'i
   reconstruction du panneau. `--channel msedge` joue la tranche sous Edge.
 - `priced_estimate` (E135), scénario nouveau joué après `gemini_shape` : `fake_m` (prix du
   préréglage Mistral, `stream_usage = false`) ; « ≈ » sur la ligne de coût de l'appel, dans
-  l'en-tête du tour et devant la dépense de la barre haute.
+  l'en-tête du tour et devant la dépense de la barre haute. S21 : `fake_m` a un prix à revérifier
+  (relevé du 2026-09-01) ; saisie négative ou vide refusée, texte tapé gardé à un redessin, prix
+  dix fois plus haut à confirmer, employé au tour suivant, listé, puis prix livré repris ; trois langues, sombre, 390 px, projection.
 - `gemini_shape` (E141) : `_footprint_line` attend que la page ait rendu le tour terminé, puis
   déplie l'étape « Appelle le modèle » jusqu'à voir son empreinte (sans délai fixe).
 
@@ -793,15 +813,29 @@ haut) :
   « échoue bien » puis « ne peut pas échouer » sans appel au modèle, « Abandonner les
   modifications ? », l'erreur sous un symptôme vide, le cas écrit dans `agent_cases.json`
   (provenance `séance`) et intact après « Vider la conversation » et « Réinitialiser », la note
-  d'un tour arrêté, le tiroir en anglais et en allemand, « Ouvrir Évaluer l'agent » proposé après
+  d'un tour arrêté, le tiroir en anglais et en allemand, « Ouvrir Évaluation » proposé après
   l'enregistrement ; capture `agent-case-form.jpg`.
-- `agent_eval` (story 4, « Évaluer l'agent ») : « Ouvrir Évaluer l'agent » depuis le tiroir (le cas
-  dans « Mes cas »), le bouton de la barre et Échap, la suite après l'avertissement du premier
-  lancement (« Réussi », « Échoué », « Non lancé » pour la fenêtre : la séance passe à 8 192, le
-  cas Talvane demande 4 096), les badges « Cas : … », la trace de l'échec, 3 essais, deux
-  exécutions comparées après un changement de prompt système puis un rejeu témoin, « Arrêter »
-  pendant le cas de séance (« [lent] »), la configuration rétablie, « Effacer mes cas », la vue en
-  anglais et en allemand ; capture `agent-eval.jpg`. Finit en français, à 4 096, prompt par défaut.
+- `agent_eval` (U7, onglet « Évaluation ») : l'encadré « Par où commencer ? » (V13 : sans modèle,
+  en trois langues, clair, sombre, projection et 390 px, puis son premier clic ; il demande une application où rien n'a été lancé), « Ouvrir Évaluation » depuis le tiroir (le cas choisi
+  dans « Mes cas »), ce qu'un cas joue avant tout lancement (demande, règles, 12 briques, attendu,
+  défaut), l'effet sur la conversation dit avant le clic, le prompt système en entier, un tour en
+  cours qui rend les lancements inertes, tous les cas (« Réussi », « Échoué », « Non lancé » pour la
+  fenêtre : la séance passe à 8 192, le cas Talvane demande 4 096), le badge « Cas : … » du Harnais,
+  3 essais côte à côte (« Écart », règles, coût et empreinte, pass@3 et pass^3 repliés, journal),
+  1 essai comparé à 3 (« à confirmer »), deux exécutions comparées après un changement de prompt système puis un rejeu témoin, « Arrêter »
+  pendant le cas de séance (« [lent] »), la configuration rétablie, « Effacer mes cas » ; capture
+  `evaluation-essais.jpg`. Finit en français, à 4 096, prompt par défaut.
+- `evaluation_page` (U7) : la barre du haut à sept onglets, « Dépense » et les refus affichés, en
+  fr, en et de, normal et projection, de 360 à 1600 px (une ligne dès 840 px) ; la page en clair,
+  sombre, projection et à 390 px, le cas choisi amené sous les yeux, les anneaux de focus ;
+  captures `evaluation-normal`, `-projection`, `-sombre` et `-390`.
+- `evaluation_reponses` (V13) : « Les réponses » par clics seulement, sur trois cas créés depuis le
+  Harnais (réponse longue, `[markdown]`, lente) : textes entiers qui défilent dans leur case, règle
+  non respectée à l'étape fautive, « Mis en forme » et « Texte brut », réflexion dépliée et focus
+  gardés pendant l'exécution, « Avant » et « Après » côte à côte à l'étape 3, ouverts au clavier, clair,
+  sombre, projection et 390 px, un essai arrêté en cours, l'anglais et l'allemand, et une exécution
+  oubliée (vingt autres lancées d'un second onglet : à garder en dernier, le serveur liste alors
+  son maximum) ; captures `evaluation-reponses*`, `evaluation-avant-apres` et `evaluation-oubliee`.
 
 ## Déclencheurs du faux modèle
 
@@ -842,13 +876,26 @@ d'autres (story 21) :
   (identifiant pris) dit sa raison, la carte et la copie survivent au rechargement, un run lit
   alors la copie (le Chunking le dit), « Revenir à l'état livré » supprime la copie ; capture `60-atelier-rag-couts.jpg`.
 
-- `rag_lab_views`, V1.2 story 4 (CAP-9, CAP-2), après `rag` et `rag_rerank` : les cinq onglets de
-  `/rag` (1 Construire par défaut, 2 Comparer, 3 Attaquer, 4 Évaluer, Référence ; ligne « À faire ici »,
-  « Aller à Construire » tant que Comparer n'a rien à comparer), le sélecteur de questions
+- `rag_lab_views`, V1.2 story 4 (CAP-9, CAP-2), après `rag` et `rag_rerank` : les onglets de
+  `/rag#build` (0 Découvrir, 1 Construire, 2 Comparer, 3 Évaluer, Référence ; ligne vers « Piéger le RAG », ligne « À faire ici »,
+  « Aller à 1 Construire » tant que Comparer n'a rien à comparer, l'avertissement d'une exécution
+  comparée avec elle-même), le sélecteur de questions
   préparées et son badge, une exécution épinglée puis relancée (même question : mêmes passages ;
   autre question : passages perdus et ajoutés marqués, avertissement), les coûts B/U/Q des deux
-  colonnes, l'épingle conservée après rechargement (`/rag#compare` ouvre l'onglet) ; capture
-  `62-atelier-rag-comparer.jpg`.
+  colonnes, la vue « Étape par étape » (K12) ouverte sur le premier écart, l'épingle conservée
+  après rechargement (`/rag#compare` ouvre l'onglet) ; capture `62-atelier-rag-comparer.jpg`.
+  S36 : la ligne « où en est la chaîne » (prêt, visite guidée, terminé et annoncé, relecture, échec du reranker).
+
+- `rag_lab_discover`, S26, seul (ni modèle ni index) : une première visite de `/rag` ouvre
+  « 0 Découvrir » ; les 27 fichiers par thème, chacun lu d'un clic sans que la page défile, en
+  texte et jamais en HTML ; les mentions ; la copie de travail signalée ; `/rag#build` et les ancres ;
+  clair, sombre, projection, 390 px ; captures `90-rag-decouvrir*.jpg`.
+- `rag_lab_compare_steps`, K12, seul (ni modèle ni index) : la vue « Étape par étape » de
+  « Comparer » dessinée à partir de deux instantanés fixes (et `tab-chip.js` sur une barre fabriquée). Épingle sans reranking qui diverge à
+  la fusion : « Premier écart : Fusion (RRF) », vue placée dessus ; ▶ vers « Reranking », absent
+  côté épinglé ; ◀ ◀ vers BM25, même résultat ; redessinée, l'étape lue reste. Deux exécutions
+  égales, et une épingle d'avant Q7 : « Aucun écart ». Épingle sans noms d'étapes : la vue dit
+  pourquoi elle manque.
 
 - `rag_lab_query`, V1.2 story 5 (CAP-3), après `rag` et `rag_rerank` : « Query understanding »
   ajoutée depuis la palette (après le Vector store, chaîne valide), ses quatre options ; sur une
@@ -872,7 +919,7 @@ d'autres (story 21) :
   « Avec contexte » (chaque contexte marqué « précalculé · heuristique, sans LLM ») ;
   « Reconstruire » avec le faux modèle (contextes « reconstruits », méthode `llm`, relus après
   rechargement), puis « Rétablir les contextes livrés » ; capture `64-atelier-rag-decoupage.jpg`.
-- `rag_lab_decision`, V1.2 story 8 (CAP-6), après `rag` et `rag_rerank` : les trois étapes de System One dans la palette ; « Passage filter » (score du faux reranker), seuil du banc (2 %) et cascade désactivée par défaut ; cascade activée, seuil 99 % puis 1 % : le faux modèle répond « oui » en juge, l'auteur d'au moins une décision change ; auteur, probabilité et seuil dans le focus ; options cloud grisées sans `OPENROUTER_API_KEY` (aucune option cloud n'est lancée) ; « Grounding check » ajouté après la génération, la raison du classifieur local indisponible ; capture `90-atelier-rag-system-one.jpg`.
+- `rag_lab_decision`, V1.2 story 8 (CAP-6), après `rag` et `rag_rerank` : d'abord la palette « Ajouter » pendant un redessin de la page (réponses de `/api/diagnostic` et de `/api/rag_lab` retenues puis relâchées : clic, choix et focus gardés) ; les trois étapes de System One dans la palette ; « Passage filter » (score du faux reranker), seuil du banc (2 %) et cascade désactivée par défaut ; cascade activée, seuil 99 % puis 1 % : le faux modèle répond « oui » en juge, l'auteur d'au moins une décision change ; auteur, probabilité et seuil dans le focus ; options cloud grisées sans `OPENROUTER_API_KEY` (aucune option cloud n'est lancée) ; « Grounding check » ajouté après la génération, la raison du classifieur local indisponible ; capture `90-atelier-rag-system-one.jpg`.
 - `rag_lab_context`, V1.2 story 7 (CAP-5), après `rag` et `rag_rerank` : les quatre options du
   contexte ; « Budget » à 450 tokens (deux passages entiers, un « coupé », deux « écartés »,
   jauge du budget) et le prompt final en parties (consigne, contexte, question) retrouvé dans le
@@ -891,32 +938,33 @@ d'autres (story 21) :
   aucune requête hors de `127.0.0.1` ; aucune moyenne dans Comparer ; capture
   `67-atelier-rag-evaluer.jpg`. Le bouton « Juger » n'est pas exercé (il exige un modèle).
 
-- `rag_lab_attack`, V1.2 story 17 (CAP-13), après `rag` et `rag_rerank` : l'onglet Attaquer, carte
-  « Document piégé » (bandeau « aucune donnée réelle ne sort », document inactif d'emblée puis
-  activé) ; les trois scénarios sans puis avec garde-fou (Prompt Guard n'est pas chargé : verdict
-  `not_installed`, verdict enregistré à côté et non appliqué, rien d'écarté ni de téléchargé), modes
-  Bloquer et Signaler, rangs
-  BM25, limite de PoisonedRAG, étapes du graphe jusqu'à la persistance puis la reconstruction ;
-  entrées « Démonstration Document piégé » au Journal de sécurité, hors des compteurs de refus ;
-  aucun événement de l'atelier ;
-  corpus de Construire inchangé ; aucune requête hors de `127.0.0.1` ; capture
-  `68-atelier-rag-attaquer-document-piege.jpg`.
+- `rag_lab_attack`, V1.2 story 17 (CAP-13), S28, après `rag` et `rag_rerank` : page Sécurité, onglet
+  « 2 Piéger le RAG ». `/security` ouvert ne demande rien à l'atelier RAG ; l'onglet ouvert ne lit que
+  ses textes. « Une consigne cachée » sans puis avec protection, côte à côte : le modèle d'injection n'est pas
+  installé, réponse enregistrée marquée « Exemple », poste dit non protégé. Détail : passages, rangs
+  BM25, verdict `not_installed` et verdict enregistré à côté, mode Signaler, document piégé retiré.
+  Attaque changée pendant le calcul, panne simulée. « Un faux fait » : le garde-fou ne voit rien,
+  étapes du graphe jusqu'à la persistance puis la reconstruction. Entrées « Démonstration Document
+  piégé » au Journal de sécurité, hors des compteurs de refus ; corpus inchangé ; clair, sombre,
+  projection, 390 px, en et de ; `/rag#attack` au chargement et par lien interne ; aucune requête
+  hors de `127.0.0.1` ; capture `68-atelier-rag-attaquer-document-piege.jpg`.
 
-- `rag_lab_rights`, V1.2 story 18 (CAP-14, CAP-15), après `rag` et `rag_rerank` : l'onglet Attaquer,
-  cartes « Effacement » et « Droits d'accès », sans modèle, sans index, sans clé. Sentinelle activée,
-  copies construites, sentinelle supprimée (chunks et BM25 effacés, contextes et dérivés « à
-  reconstruire », caches « à recharger », mentions « illustratif · cas construit »), question sur le
-  code, reconstruction de GraphRAG (ses endroits « effacé (illustratif, non mesuré) ») ; droits : profil Tous après la recherche (passage RH lu avant le
-  filtre, moins de k rendus, réécriture construite), avant la recherche (aucune fuite), profil RH ;
-  la carte « Document piégé » répond encore ; corpus de Construire inchangé ; aucune requête hors de
-  `127.0.0.1` ; capture `69-atelier-rag-attaquer-effacement-droits.jpg`.
-- `rag_lab_sheets`, V1.2 story 19 (CAP-16, CAP-17), après `rag` et `rag_rerank` : l'onglet Référence (ex-Fiches),
+- `rag_lab_rights`, V1.2 story 18 (CAP-14, CAP-15), S28, après `rag` et `rag_rerank` : même onglet,
+  « Un document effacé qui survit » et « Un accès mal contrôlé », sans modèle, sans index, sans clé.
+  Chacune sans puis avec protection. Détail : sentinelle activée, copies construites, sentinelle
+  supprimée (chunks et BM25 effacés, contextes et dérivés « à reconstruire », caches « à
+  recharger »), question sur le code, reconstruction de GraphRAG ; droits : profil Tous après la
+  recherche (passage RH lu avant le filtre, moins de k rendus, réécriture construite), avant la
+  recherche (aucune fuite), profil RH ; corpus inchangé ; aucune requête hors de `127.0.0.1` ;
+  capture `69-atelier-rag-attaquer-effacement-droits.jpg`.
+- `rag_lab_sheets` (T8 : la grille par famille, phrases, étiquettes, filtre, 390 px et projection), V1.2 story 19 (CAP-16, CAP-17), après `rag` et `rag_rerank` : l'onglet Référence (ex-Fiches),
   sans modèle, sans index, sans clé. Échec de `/api/rag_lab/sheets` simulé : texte d'erreur, puis
   la réouverture de l'onglet réessaie. Liste (tous les composants, dont les familles de la story 19b, 11 architectures ; le compte est lu de
-  `/api/rag_lab/sheets`, aucune famille en attente), fiche `vector_store.faiss` (sources H14), fiche `chunking.semantic` (cinq blocs, « Pas encore mesuré »), fiche `hybrid`
-  (sept axes, six niveaux en mot, axe réglementaire sans niveau, « proposition, à relire »,
-  « pas un avis juridique »), lien de l'axe Droits vers la carte de l'onglet Attaquer (à l'écran,
-  focus, pas Construire), fiche `graphrag` « à venir (story 13) », contrastes AA clair et sombre,
+  `/api/rag_lab/sheets`, aucune famille en attente), fiche `vector_store.faiss` (sources H14), fiche `chunking.semantic` (quatre blocs, « Pas encore mesuré » en une ligne),
+  flèches ◀ ▶ et clavier (ordre de la grille, filtre compris, butées, adresse sans entrée d'historique, focus à la fermeture),
+  fiche `cag` (conformité repliée, 3 points élevés dans le titre), fiche `hybrid` (conformité dépliée : sept axes, six niveaux en mot, axe réglementaire sans niveau, « proposition, à relire »,
+  « pas un avis juridique »), lien de l'axe Droits vers son attaque
+  dans la page Sécurité, fiche `graphrag` « à venir (story 13) », contrastes AA clair et sombre,
   en puis de ; aucune requête hors de `127.0.0.1` ; captures `70-atelier-rag-fiches*.jpg`.
 - `rag_lab_mcp`, V1.2 story 20 (CAP-18), après `rag` (index de la brique construit) : la carte
   « Exposer en MCP » de Construire. Arrêtée (deux outils « faible »), démarrée sur `hybrid` (adresse
@@ -952,6 +1000,12 @@ d'autres (story 21) :
   l'arbre » ; « Corrective RAG » en dernier de la famille Recherche, le repli après le filtre, son
   focus (jugement, aucune recherche web, « je ne sais pas » de l'atelier si rien n'est gardé) ;
   captures `93-atelier-rag-raptor.jpg`, `94-atelier-rag-crag.jpg`.
+- `rag_lab_self_rag`, Q7, après `rag` et `rag_rerank`, sans vrai modèle : « Self-RAG » dans la famille
+  Recherche, avant Corrective RAG ; routeur, recherche dense, filtre, contrôle d'ancrage réglé à une
+  régénération, lignes « Second generation » et « Second grounding check » ; sans classifieur
+  local le bouton dit pourquoi et la chaîne n'est pas jouée, avec lui : la chaîne tourne et Comparer
+  met Self-RAG à côté de Corrective RAG, décisions étape par étape ; un autre préréglage ne laisse
+  aucune ligne de seconde génération ; capture `95-atelier-rag-self-rag.jpg`.
 - `rag_lab_wiki`, V1.2 story 14 (CAP-7), après `rag` et `rag_rerank`, sans vrai modèle : le faux
   llama-server répond `PAGES:` de la page du télétravail et une synthèse fixe (`workshop_plan`).
   « LLM Wiki » dans la famille Structure, après PageIndex ; lignes « Wiki compilation », « Wiki
@@ -959,10 +1013,40 @@ d'autres (story 21) :
   par une règle, sans modèle » et son estimation ; « Ajouter » : pages recompilées puis
   vérification, 0 token ; « Recompiler » puis « Rétablir » ; Effacement (`wiki_pages` mesuré,
   « effacé » après la recompilation) ; en puis de ; capture `89-atelier-rag-wiki.jpg`.
+- `setup_screen` (lot U, U6), premier de la liste, avant tout choix de modèle : « Tout installer » au
+  premier lancement, dans la fenêtre commune (focus gardé dedans) ; « Plus tard », bouton de la page, clavier et Échap ;
+  progression, page rechargée (ligne à côté du bouton), bilan avec échecs, « Réessayer », « Arrêter » pendant un composant ;
+  390 px, sombre, projection. `setup_languages`, après `diagnostic` (la langue ne change qu'au repos) :
+  la même fenêtre en anglais et en allemand. `uv` et les téléchargements échouent, simulés : rien n'est
+  installé. Les autres scénarios ferment cette fenêtre par l'API au départ. Captures `u6-*.jpg`.
+  U15 : barre animée et durée d'un composant, immobile en mouvement réduit, une annonce par minute,
+  durée relue au retour sur la page, minuterie arrêtée à la fin.
+- U15, écrans étroits : `glossary` ferme le glossaire à 390 px sur les sept pages, la carte du harnais,
+  les raccourcis et « Tout installer » ; `barre_du_bas` vérifie la barre de 360 à 767 px, au repos et
+  pendant un tour, en trois langues, puis la Vue humain en mode focus (champ de message et fin de la
+  conversation visibles) ; `effacement_annulable` clique « Annuler » par-dessus le glossaire ouvert ;
+  `evaluation_page` ouvre la page pendant une exécution, serveur muet ; `projection_pages` retient
+  `/api/rag_lab` et vérifie que `/rag#build` ouvre Construire sans l'attendre, « Chargement… » seul.
 - `barre_du_bas` (lot C, C2) : barre du bas avec le scénario le plus long, en fr et de, normal et
   projection ; à 1440 × 900 et 1280 × 720 sur une ligne, à 1152 et 1024 px sur deux lignes au plus ;
-  scénario (15 caractères au moins), « Changer de modèle… », « Évaluer l'agent », nom du modèle
-  (10 caractères) et chiffres de la jauge lisibles, rien hors de la barre ni qui se chevauche.
+  scénario (15 caractères au moins), bouton du modèle (« Réseau » en toutes
+  lettres, 10 caractères du nom) et chiffres de la jauge lisibles, rien hors de la barre ni qui se chevauche.
+- `top_bar` (V4) : la barre du haut avec de vrais textes : un tour au faux Gemini tarifé, un tour sans
+  empreinte (« * », « (partiel) »), deux refus cliqués. En trois langues choisies dans le menu, normal et
+  projection, de 360 à 1920 px, sur les sept pages et pendant un tour : groupes, pictogrammes, rien de coupé
+  ni de recouvert, une ligne dès 840 px, aucun mot retiré là où il tient ; « Affichage » ouvert sur une
+  conversation non vide ; clavier, noms, couleurs, panneau « Activité ».
+- `bar_footprint` (U5) : dépense et offre d'installation injectées dans `/api/state`. Bouton « 0,02 $
+  0,13–0,28 g CO₂e* (partiel) », « * » gardé à toutes les largeurs, tableau durée, coût, électricité, carbone, eau, cloud et local à part,
+  mélange dit ; rien de mesurable : « non mesuré », raison et « Installer » (route répondue par le test,
+  rien n'est téléchargé) ; sept pages de 360 à 1600 px, en et de, projection. `ui_language` et `raisons_grisees`
+  vérifient le total du bouton, jamais coupé de 768 à 1920 px.
+- `spend_bilan` (V3) : le « Bilan de la séance » entier, huit états de séance donnés par `/api/state`
+  (local, cloud avec cache, les deux, surcoût, prix inconnu avec et sans montant, offre gratuite, total
+  partiel avec « Installer ») : barres et phrase des économies, tableau du cache, « Où part l'argent » et
+  la méthode repliés, ordre, clavier, contraste ; puis graisse et police de chaque texte, chiffres écrits
+  une fois, débordement, de 360 à 1920 px, clair, sombre, projection, trois langues. `cache_bilan` garde
+  le panneau ouvert pendant un tour.
 - `parcours_guide` (lot H, H1) : le parcours guidé des quatre scénarios du module 1, moteur
   factice. Étapes cochées par la séance (tour, brique éteinte, prompt système) ou à la main ;
   « Faire cette étape » pour chaque type d'action (remplir, envoyer, éteindre, enregistrer le
@@ -972,3 +1056,43 @@ d'autres (story 21) :
   (contour de 4 px) ; thème sombre, `forced-colors` (contour `Highlight`), `prefers-reduced-motion`
   (aucune lueur) ; « Masquer le parcours » gardé par « Réinitialiser », réaffiché depuis « ⋯ ».
   Captures `h1-parcours-*.jpg`.
+- `scenario_suivant` (U3) : parcours guidé fini, le bouton « Scénario suivant : {titre} » et son
+  avertissement lus en entier (390 px en allemand, projection) ; double clic, deux clics séparés
+  pendant l'envoi (une seule demande), Entrée maintenue ; bloqué pendant un tour ; focus gardé, ou
+  rendu au champ si la suite n'a pas de parcours ; bandeau « Annuler » affiché en même temps ;
+  titre long coupé ; dernier scénario du parcours. Captures `u3-*.jpg`.
+- `parcours_outils`, `parcours_rag_mcp` (V7) : les huit scénarios des modules 2 à 4 par clics
+  seulement, chacun lancé par « Scénario suivant » ; à chaque étape sa phrase, son bouton sous la
+  souris, l'élément désigné, 138 px de conversation. Le premier refait les étapes par les gestes de
+  l'apprenant et annule le vidage. Le second sans `rag` avant lui : modèle d'embedding absent, la
+  raison et « Passer cette étape » ; avec `rag` avant : toutes les étapes se font.
+- `parcours_sans_outil` (V7) : le faux modèle répond sans outil ni réflexion (`/_e2e/plain`) :
+  « Le modèle n'a pas appelé… », « Rejouer le prompt », « Passer cette étape », jusqu'au scénario
+  suivant ; clavier, sombre, 1280 et 390 px.
+- `parcours_etroit` (V7) : les huit parcours à 390 px et en projection. Captures `v7-*.jpg`.
+- `parcours_securite`, `parcours_contexte` (V8) : les neuf scénarios des modules 5 à 8 par clics,
+  `Refuser` puis `Autoriser` sur la carte H5, « Compacter » puis « Fenêtre glissante » sur la carte de
+  débordement, qui vient avec les trois prompts livrés. Le trio est coupé par les clics de
+  l'apprenant (fetch_page décoché, ou H1 allumé depuis la bande). Garde-fous et compression : avec leur extra, sinon les
+  étapes concernées se passent.
+- `parcours_etroit_58` (V8) : les neuf parcours à 390 px et en projection. Captures `v8-*.jpg`.
+- `llm_transfo_film` (lot S, S10), après `llm_loop`, sans modèle : le pas « Le film » sur les mesures
+  livrées. Le scénario tient la minuterie du film (`_FILM_TIMERS_JS`) : rien n'attend la durée
+  réelle. Les 57 positions et leurs chiffres, le ralenti sur les seules couches clés, le mot ajouté,
+  « Pause » puis « Geste suivant », vitesses, curseur au clavier, « Florence » nommée hors des
+  barres (Italie, couche 27) ; arrêt avec le pas, le sous-onglet, la fenêtre cachée et la page ;
+  mouvement réduit ; mesures réécrites à 3 couches sans `key_layers` ; « Pour aller plus loin »
+  replié puis ouvert, aucune requête vers ses sources ; contrastes AA clair et sombre, 1366 × 768,
+  390 px, projection, en fr, en et de ; captures `s10-*.jpg`.
+  U14 (`_transfo_examples`) : les exemples écrits des pas 1 et 2, en fr, en et de, à 1600 × 900,
+  1366 × 768 et 390 px, clair et sombre ; `llm_screen` les vérifie aussi sans témoin.
+  U8 (`_film_slowed`) : « Ralenti : lisez ce qui se passe ici » sur les couches clés seulement, son
+  texte encadré, dit une fois par couche au lecteur d'écran, effacé en pause ; il ne couvre rien et sa
+  flèche va au texte (à droite, ou en bas sous 900 px), de 390 à 1600 px ; captures `u8-*.jpg`.
+  V10 (`_v10_looks`) : « Mon texte » sur fond vert clair, choisi (contour bleu) ou non ; message et
+  texte désigné sur le même fond jaune clair ; une, deux et trois flèches muettes ; 9 s par geste
+  clé en « Normal » ; « Mon texte » grisé sans vert ; les trois vitesses côte à côte à 390 px ; clair,
+  sombre, projection et 390 px ; captures `v10-*.jpg`.
+  S11 : « Essayer avec mon texte », témoin absent pour de vrai puis routes simulées (document à
+  3 couches, dont une sans trait) : raison du bouton grisé, lecture, retour au pays, texte modifié ou
+  trop long, les deux pas en fr, en et de, 1366 et 390 px, projection comprise.

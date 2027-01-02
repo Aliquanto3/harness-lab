@@ -1,4 +1,4 @@
-"""V1.2 story 18 (CAP-14): the « Effacement » card of the Attack tab.
+"""V1.2 story 18 (CAP-14): the « Effacement » card of « Piéger le RAG » (page Sécurité).
 
 No model, no index, no network (the guard of `conftest.py` stays on). The statuses and counts
 are written by hand, measured at the spec's checkpoint on the real corpus; a difference is a
@@ -48,6 +48,7 @@ IN_WORKSHOP = (
     "graphrag",  # V1.2 story 13
     "raptor",  # V1.2 story 12
     "crag",
+    "self_rag",  # Q7
     "llm_wiki",  # V1.2 story 14
 )
 
@@ -307,7 +308,8 @@ def test_nothing_is_written_nor_changed(lang):
     assert workcopy.load(lang) == work
     shipped = (CONTENT / "rag.yaml").read_text(encoding="utf-8")
     assert re.search(
-        r"id: projet_talvane[^\n]*\n[^\n]*\n[^\n]*\n\s+audience: all\n\s+active: false", shipped
+        r"id: projet_talvane\n\s+topic: data\n[^\n]*\n[^\n]*\n\s+audience: all\n\s+active: false",
+        shipped,
     )
 
 
@@ -348,7 +350,7 @@ def test_the_three_languages_mirror_each_other(lang):
 @pytest.mark.parametrize("lang", LANGS)
 def test_constructed_places_cite_the_code_and_name_their_story(lang):
     content = erasure.load_erasure(lang)
-    assert len(content.architectures) == 11
+    assert len(content.architectures) == 12
     constructed = [p for p in content.places if p.provenance]
     assert {p.id for p in constructed} == {
         "cag_cache",
@@ -466,7 +468,7 @@ def test_endpoints_shapes_and_422():
     assert got.status_code == 200
     body = got.json()
     assert body["defaults"] == {"sentinel_active": False, "step": "idle", "rebuilt": []}
-    assert body["code"] == CODE and len(body["architectures"]) == 11
+    assert body["code"] == CODE and len(body["architectures"]) == 12
     assert "places" not in body  # no computation
     posted = client.post(
         "/api/rag_lab/erasure",
@@ -511,12 +513,11 @@ def test_the_page_script_has_no_colour_and_no_inner_html():
         "utf-8"
     )
     assert "innerHTML" not in code and "insertAdjacentHTML" not in code
-    assert 'registerTab("attack_erasure"' in code and 'registerTab("attack"' not in code
+    assert "export const erasureCard" in code and "registerTab" not in code
     assert not re.search(r"#[0-9a-fA-F]{3,8}\b|rgb\(|hsl\(", code)
-    css = (config.repo_root() / "src/harness_lab/web/static/rag.css").read_text("utf-8")
+    css = (config.repo_root() / "src/harness_lab/web/static/security.css").read_text("utf-8")
     block = css.split("V1.2 story 18")[1]
     assert not re.search(r"#[0-9a-fA-F]{3,8}\b|rgb\(|hsl\(", block)
-    html = (config.repo_root() / "src/harness_lab/web/static/rag.html").read_text("utf-8")
-    panel = html.split('id="rag-panel-attack"')[1].split('id="rag-panel-sheets"')[0]
-    assert "rag-soon" in panel and "rag-atk-soon" not in panel
-    assert "rag-attack-erasure.js" in html and "rag-attack-access.js" in html
+    html = (config.repo_root() / "src/harness_lab/web/static/security.html").read_text("utf-8")
+    panel = html.split('id="sec-panel-rag"')[1].split('id="sec-panel-controls"')[0]
+    assert "rag-era-banner" in panel and "rag-atk-soon" not in panel

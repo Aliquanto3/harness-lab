@@ -24,8 +24,9 @@
 //   panel carries what the gauge said (the euros, the cap, the footprint, the reset).
 
 import { announceFloating, closeWhenOtherOpens } from "./floating.js";
-import { prependIcon } from "./icons.js"; // C6
-import { dateTimeFormat, has, numberFormat, rangeText, ready, t } from "./i18n.js";
+import { carbonText, energyText, footprintLines, footprintNotes, footprintRows, footprintTable, markNodes, measureIcon, usdText as shortUsd } from "./footprint-table.js"; // U5
+import { dateTimeFormat, has, numberFormat, ready, t } from "./i18n.js";
+import { installParts } from "./install-hint.js"; // S13
 
 const $ = (id) => document.getElementById(id);
 
@@ -43,6 +44,12 @@ let model = null; // `{label, hosting}` the stream last named, in `seq` order
 let modelAt = 0; // the `seq` of the envelope that named it (0: none yet)
 let saved = null; // the previous page's calls, merged once `/api/state` confirms its process
 let instanceId = null; // the journal's process, `/api/state`'s
+// U5: « Installer » CodeCarbon from the panel: the session's offer (`undefined`: not known yet,
+// null: nothing to install) and its state, both as of `installSeq`; a refused click's reason.
+let installOffer;
+let sessionState = null;
+let installSeq = 0;
+let installError = null;
 
 const LOG_KEPT = 500; // the same order of magnitude as `SecurityJournal` (`_KEPT`)
 const LOG_PREVIEW = 5;
@@ -51,13 +58,20 @@ const STORAGE_KEY = "harness_lab.bar.log"; // this browser tab only, across its 
 // conversation.
 const TAB_OF = { llm: "tab_llm", rag_lab: "tab_rag", mcp_lab: "tab_mcp", diag: "tab_models" };
 // What a page that listens by name (EventSource) adds for the Journal's model calls.
-export const BAR_MODEL_KINDS = ["model_call_ended", "session_state", "turn_started"];
+export const BAR_MODEL_KINDS = ["model_call_ended", "session_state", "turn_started", "bricks_changed"];
 
 const modelOf = (active) => (active ? { label: active.label, hosting: active.hosting } : null);
 
 export function feedBar(envelope) {
   const kind = envelope.kind;
   const payload = envelope.payload;
+  if ((kind === "session_state" || kind === "bricks_changed") && envelope.seq > installSeq) {
+    installSeq = envelope.seq;
+    if (kind === "session_state") sessionState = payload;
+    else installOffer = payload.greenops_install ?? null;
+    renderMissing();
+  }
+  if (kind === "bricks_changed") return;
   if (kind === "session_state" || kind === "turn_started") {
     // AD-12: the model of the calls that follow, as the stream said it then.
     if (payload.active_model !== undefined && envelope.seq > modelAt) {
@@ -105,16 +119,15 @@ function modelCallEntry(envelope, payload, modele) {
     tokens_in: payload.prompt_tokens,
     tokens_out: payload.output_tokens,
     cout_usd: payload.cost_in_usd != null && payload.cost_out_usd != null ? payload.cost_in_usd + payload.cost_out_usd : null,
-    empreinte:
-      payload.impact_method != null
-        ? {
-            energy_wh_min: payload.energy_wh_min,
-            energy_wh_max: payload.energy_wh_max,
-            gco2e_min: payload.gco2e_min,
-            gco2e_max: payload.gco2e_max,
-            impact_method: payload.impact_method,
-          }
-        : null,
+    mesure: {
+      hosting: payload.hosting,
+      energy_wh_min: payload.energy_wh_min,
+      energy_wh_max: payload.energy_wh_max,
+      gco2e_min: payload.gco2e_min,
+      gco2e_max: payload.gco2e_max,
+      water_l_min: payload.water_l_min,
+      water_l_max: payload.water_l_max,
+    },
     duree_ms: payload.duration_ms,
   };
 }
@@ -186,6 +199,11 @@ async function refresh() {
       deniedCount = preview.denied_count;
       mergeSecurityEntries(preview.entries);
     }
+    if ((body.seq ?? 0) >= installSeq) {
+      installSeq = body.seq ?? 0;
+      sessionState = body.session_state ?? sessionState;
+      if (body.bricks_changed) installOffer = body.bricks_changed.greenops_install ?? null;
+    }
   } catch {
     // Kept as it was: a page briefly unreachable shows the last known state, not a blank one.
   }
@@ -203,10 +221,6 @@ function mergeSecurityEntries(entries) {
 
 // ---------- formatting (figures are the session's; this only shapes them) ----------
 
-const shortUsd = (n) =>
-  n > 0 && n < 0.00005
-    ? t("common.format.usd_below", { amount: numberFormat({ maximumFractionDigits: 4 }).format(0.0001) })
-    : t("common.format.usd", { amount: numberFormat({ maximumFractionDigits: 4 }).format(n) });
 const usd = (n) => t("common.format.usd", { amount: numberFormat({ maximumSignificantDigits: 4 }).format(n) });
 // AD-4: « ≈ » on every amount of a session whose spend is (partly) estimated.
 const guess = () => (consumption?.approx ? "≈ " : "");
@@ -215,12 +229,62 @@ const kvSeconds = (s) => numberFormat({ maximumFractionDigits: 1 }).format(s);
 
 // ---------- « Dépense » ----------
 
+// U5: the hostings the session called, each as a measure of footprint-table.js: the cloud's
+// (EcoLogits) and the local one (CodeCarbon) are never one sum in the table.
+function footprintColumns(c) {
+  const network = c.footprint?.network;
+  const local = c.footprint?.local;
+  const columns = [];
+  if (network?.calls > 0) {
+    columns.push({
+      ...network,
+      hosting: "network",
+      unmeasured_calls: network.calls - network.measured,
+      cost_in_usd: c.calls > 0 ? c.total_in_usd : null,
+      cost_out_usd: c.calls > 0 ? c.total_out_usd : null,
+      cost_source: c.approx ? "estimate" : "api",
+      price_unknown: (c.unknown_price_calls ?? 0) > 0,
+      unpriced: freeCalls(c) > 0,
+    });
+  }
+  if (local?.calls > 0) {
+    columns.push({ ...local, hosting: "local", unmeasured_calls: local.calls - local.measured });
+  }
+  return columns;
+}
+
+// What the button and its sentence say: the measured calls of both, and how many are left out.
+function footprintTotal(c) {
+  const columns = footprintColumns(c);
+  const known = columns.filter((m) => m.measured > 0);
+  const sum = (field) => known.reduce((total, m) => total + m[field], 0);
+  return {
+    measured: sum("measured"),
+    missing: columns.reduce((total, m) => total + m.unmeasured_calls, 0),
+    mixed: known.length > 1,
+    energy: energyText(sum("energy_wh_min"), sum("energy_wh_max")),
+    carbon: carbonText(sum("gco2e_min"), sum("gco2e_max")),
+  };
+}
+
 // The session's net economy, signed (a cache write may cost more than its reads saved), or
 // null when nothing priced was measured (never a fabricated « économisé 0 $ »).
 function economy(c) {
   if (!c.saved_calls) return null;
   return (c.cache_saved_usd ?? 0) + (c.compression_saved_usd ?? 0);
 }
+
+// V16: one sign per note of the bilan, the same on the figure and before the sentence that
+// explains it. The cache's partial counts have their own, numbered (`renderCacheBilan`).
+const SIGN = { price: "*", unmeasured: "†", water: "‡", mixed: "§" };
+// The bar's total has room for one sign: with calls left out it carries « † », and the sentence on
+// the two scopes, which names that total, goes without: no note's sign is missing from the figures.
+const mixedSign = (total) => (total.missing > 0 ? "" : `${SIGN.mixed} `);
+const CACHE_SIGNS = "¹²³⁴⁵⁶⁷⁸⁹";
+
+// A sentence holding amounts that carry « * »: the sign seen, « (partiel) » heard.
+const withMarks = (text) =>
+  text.split(SIGN.price).flatMap((part, at) => (at ? [...markNodes(SIGN.price), part] : [part]));
 
 function renderSpend() {
   const toggle = $("bar-spend-toggle");
@@ -229,36 +293,60 @@ function renderSpend() {
   if (!consumption) return;
   const c = consumption;
   const paid = c.calls > 0;
-  const amount = $("bar-spend-amount");
+  const unknown = c.unknown_price_calls ?? 0;
+  for (const figure of toggle.querySelectorAll(".bar-spend-figure")) {
+    if (!figure.querySelector(".ico")) figure.prepend(measureIcon(figure.dataset.measure));
+  }
   // Story 1 (CAP-1): a montant toujours affiché, jamais `c.calls > 0` seul : un modèle sans
-  // `pricing` (Gemma) a `calls === 0` mais `unpriced_calls > 0` : 0 $ + l'offre gratuite,
-  // jamais confondu avec un vrai 0 $.
-  amount.textContent = paid ? money(c.total_usd) : shortUsd(0);
-  const saved = $("bar-spend-saved");
+  // `pricing` (Gemma) a `calls === 0` mais `unpriced_calls > 0` : 0 $, l'offre gratuite dans le
+  // nom, l'infobulle et le bilan. V4 : jamais « 0 $ » quand aucun prix n'est connu.
+  const cost = paid ? money(c.total_usd) : unknown > 0 ? t("common.bar.spend.price_unknown") : shortUsd(0);
+  $("bar-spend-amount").textContent = `${cost}${paid && unknown > 0 ? SIGN.price : ""}`;
+  const total = footprintTotal(c);
+  const carbon = $("bar-spend-carbon");
+  // A sign at every width: the total leaves calls out, or adds two scopes up; each sentence, in
+  // the tooltip and the panel (never folded there), starts with its own sign.
+  // One sign only, the bar has no room for two (German at 840 px): what is left out first.
+  const marked = !total.measured ? "" : total.missing > 0 ? SIGN.unmeasured : total.mixed ? SIGN.mixed : "";
+  const grams = total.measured ? total.carbon : t("common.bar.spend.carbon_unmeasured");
+  carbon.textContent = `${grams}${marked}`;
+  const partial = $("bar-spend-partial");
+  partial.textContent = total.measured && total.missing ? t("common.bar.spend.partial") : "";
+  partial.hidden = !partial.textContent;
+  const saved = economyText(c);
+  toggle.setAttribute(
+    "aria-label",
+    [
+      `${t("common.bar.spend.label")} ${cost}`,
+      `${grams}${partial.textContent}`,
+      total.mixed ? t("common.bar.spend.mixed") : "",
+      saved,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  );
+  toggle.title = [saved, detailSentence(c)].filter(Boolean).join("\n");
+  renderSpendPanel();
+}
+
+// V4: the session's economy in a few words, in the button's name and tooltip; the bar itself no
+// longer writes it, the bilan gives it in full.
+function economyText(c) {
   const net = economy(c);
-  if (paid && net !== null) {
-    saved.textContent =
-      net >= 0 ? t("common.bar.spend.saved", { amount: money(net) }) : t("common.bar.spend.overcost", { amount: money(-net) });
-  } else if (!paid && freeCalls(c) > 0) {
-    saved.textContent = t("common.bar.spend.free_tier");
+  const said = [];
+  if (c.calls > 0 && net !== null) {
+    said.push(t(net >= 0 ? "common.bar.spend.saved" : "common.bar.spend.overcost", { amount: money(Math.abs(net)) }));
+  } else if (!(c.calls > 0) && freeCalls(c) > 0) {
+    said.push(t("common.bar.spend.free_tier"));
   } else if (c.kv_time_saved_s > 0) {
     // A local session costs nothing: the time the KV-cache saved is its one economy.
-    saved.textContent = t("common.bar.spend.time_saved", { seconds: kvSeconds(c.kv_time_saved_s) });
-  } else {
-    saved.textContent = "";
+    said.push(t("common.bar.spend.time_saved", { seconds: kvSeconds(c.kv_time_saved_s) }));
   }
   // C3 (T5) : un modèle de catalogue à prix inconnu n'est pas une offre gratuite : « non compté ».
   if ((c.unknown_price_calls ?? 0) > 0) {
-    const notCounted = t("common.bar.spend.not_counted", { calls: t("common.count.call", { count: c.unknown_price_calls }) });
-    saved.textContent = [saved.textContent, notCounted].filter(Boolean).join(" · ");
+    said.push(t("common.bar.spend.not_counted", { calls: t("common.count.call", { count: c.unknown_price_calls }) }));
   }
-  saved.hidden = !saved.textContent;
-  toggle.setAttribute(
-    "aria-label",
-    [`${t("common.bar.spend.label")} ${amount.textContent}`, saved.textContent].filter(Boolean).join(" · "),
-  );
-  toggle.title = detailSentence(c);
-  renderSpendPanel();
+  return said.join(" · ");
 }
 
 // C3 (T5) : les appels sans prix déclaré d'un modèle recommandé (offre gratuite), hors ceux
@@ -272,7 +360,9 @@ function freeCalls(c) {
 // conversion.
 function detailSentence(c) {
   const paid = c.calls > 0;
-  const green = (c.impact_calls ?? 0) > 0;
+  const total = footprintTotal(c);
+  const green = total.measured > 0;
+  const missing = t("main.consumption.unmeasured_calls", { count: total.missing });
   const sentences = [];
   if (paid) {
     sentences.push(
@@ -290,113 +380,216 @@ function detailSentence(c) {
     sentences.push(t("main.consumption.free_sentence", { calls: t("common.count.call", { count: freeCalls(c) }) }));
   }
   if ((c.unknown_price_calls ?? 0) > 0) {
-    sentences.push(t("main.consumption.not_counted_sentence", { calls: t("common.count.call", { count: c.unknown_price_calls }) }));
+    const said = t("main.consumption.not_counted_sentence", { calls: t("common.count.call", { count: c.unknown_price_calls }) });
+    sentences.push(paid ? `${SIGN.price} ${said}` : said);
   }
   if (green) {
     sentences.push(
       t("main.consumption.footprint_sentence", {
-        energy: rangeText(c.energy_wh_min, c.energy_wh_max, "Wh"),
-        grams: rangeText(c.gco2e_min, c.gco2e_max, "g CO₂e"),
-        calls: t("common.count.call", { count: c.impact_calls }),
+        energy: total.energy,
+        grams: total.carbon,
+        calls: t("common.count.call", { count: total.measured }),
       }),
     );
+    if (total.mixed) sentences.push(`${mixedSign(total)}${t("main.consumption.mixed_sentence")}`);
+    if (total.missing) sentences.push(`${SIGN.unmeasured} ${t("main.consumption.left_out_sentence", { calls: missing })}`);
+  } else if (total.missing) {
+    sentences.push(t("main.consumption.no_footprint_sentence", { calls: missing }));
   }
   sentences.push(paid && green ? t("main.consumption.reset_totals") : t("main.consumption.reset_total"));
   return sentences.join(" ");
 }
 
-function renderSpendPanel() {
-  const bars = $("bar-savings-bars");
-  const summary = $("bar-spend-summary");
-  if (!bars || !summary || !consumption) return;
-  const c = consumption;
-  const paid = c.calls > 0;
-  const real = c.total_usd;
-  const net = economy(c);
-  // Exact arithmetic: what the session would have cost with no cache nor compression; above
-  // the real cost when they saved, below it when the cache's writes cost more.
-  const without = real + (net ?? 0);
-  const scale = Math.max(without, real) || 1;
-  bars.replaceChildren(
-    savingsBar(t("common.bar.spend.without_optimization"), without, scale),
-    savingsBar(t("common.bar.spend.real_cost"), real, scale),
-  );
-  bars.hidden = !paid;
-  const legend = document.querySelector(".bar-savings-legend");
-  if (legend) legend.hidden = !paid;
-  const lines = [];
-  if (paid && net !== null && net < 0) {
-    lines.push(t("common.bar.spend.summary_overcost", { amount: money(-net) }));
-  } else if (paid && net !== null && without > 0) {
-    lines.push(
-      t("common.bar.spend.summary", {
-        percent: String(Math.round((100 * net) / without)),
-        cache: money(c.cache_saved_usd ?? 0),
-        compression: money(c.compression_saved_usd ?? 0),
-      }),
-    );
-  } else if (!(c.kv_time_saved_s > 0)) {
-    lines.push(t("common.bar.spend.summary_none"));
-  }
-  if (c.kv_time_saved_s > 0) lines.push(t("common.bar.spend.summary_kv", { seconds: kvSeconds(c.kv_time_saved_s) }));
-  summary.textContent = lines.join(" ");
-  // B5: « Sans optimisation » said in words, always visible; what the estimate leaves out in
-  // a folded <details> (keyboard-reachable), so the 460 px panel stays short in every language.
-  let help = $("bar-spend-help");
-  if (!help) {
-    help = document.createElement("div");
-    help.id = "bar-spend-help";
-    help.className = "bar-flyout-note";
-    summary.after(help);
-  }
-  const meaning = document.createElement("p");
-  meaning.className = "bar-flyout-note";
-  meaning.textContent = t("common.spend_help.without_optimization");
-  const notCounted = document.createElement("details");
-  const notCountedTitle = document.createElement("summary");
-  notCountedTitle.textContent = t("common.spend_help.not_counted_title");
-  const notCountedText = document.createElement("p");
-  notCountedText.className = "bar-flyout-note";
-  notCountedText.textContent = t("common.spend_help.not_counted_text");
-  notCounted.append(notCountedTitle, notCountedText);
-  help.replaceChildren(meaning, notCounted);
-  const footprint = $("bar-spend-footprint");
-  const green = (c.impact_calls ?? 0) > 0;
-  if (footprint) {
-    footprint.textContent = green ? `${rangeText(c.energy_wh_min, c.energy_wh_max, "Wh")} · ${rangeText(c.gco2e_min, c.gco2e_max, "g CO₂e")}` : "";
-    if (green) prependIcon(footprint, "leaf");
-    footprint.hidden = !green;
-  }
-  const detail = $("bar-spend-detail");
-  if (detail) detail.textContent = detailSentence(c);
-  renderCacheBilan(c);
+function note(text, className = "bar-flyout-note") {
+  const line = document.createElement("p");
+  line.className = className;
+  line.textContent = text;
+  return line;
 }
 
-function savingsBar(label, amount, scale) {
+// V3: the results first (the table, the calls left out, the economies, the cache), then the
+// method, folded. Each figure is written once; the whole sentence stays in the button's tooltip.
+// The two <details> are in the pages' HTML and only their content is redrawn: what is unfolded
+// stays so, and the focus with it, while a turn goes on.
+function renderSpendPanel() {
+  if (!$("bar-spend-method-body") || !consumption) return;
+  const c = consumption;
+  renderFootprint(c);
+  const shown = renderSavings(c);
+  renderCacheBilan(c, shown);
+  const split = renderMoney(c);
+  renderMethod(c, split);
+  const foot = [];
+  if (c.calls > 0 && maxSessionUsd != null) foot.push(t("common.bar.spend.cap_note", { cap: usd(maxSessionUsd) }));
+  const green = footprintTotal(c).measured > 0;
+  foot.push(c.calls > 0 && green ? t("main.consumption.reset_totals") : t("main.consumption.reset_total"));
+  $("bar-spend-detail").textContent = foot.join(" ");
+}
+
+// The two bars and their result, or one sentence. Returns the amounts now on screen, which the
+// cache's block does not write again.
+function renderSavings(c) {
+  const bars = $("bar-savings-bars");
+  const result = $("bar-spend-summary");
+  const real = c.total_usd;
+  const net = c.calls > 0 ? (economy(c) ?? 0) : 0;
+  bars.hidden = Math.abs(net) < 1e-12;
+  if (bars.hidden) {
+    bars.replaceChildren();
+    result.textContent = t(c.kv_time_saved_s > 0 ? "common.bar.spend.savings_local" : "common.bar.spend.summary_none");
+    return new Set([money(real)]);
+  }
+  // Exact arithmetic: what the session would have cost with no cache nor compression; above
+  // the real cost when they saved, below it when the cache's writes cost more.
+  const without = real + net;
+  // A call of unknown price is in none of these amounts: the table's « * », explained under it.
+  const sum = (n) => `${money(n)}${c.unknown_price_calls > 0 ? SIGN.price : ""}`;
+  const scale = Math.max(without, real) || 1;
+  bars.replaceChildren(
+    savingsBar(t("common.bar.spend.without_optimization"), sum(without), without / scale),
+    savingsBar(t("common.bar.spend.real_cost"), sum(real), real / scale),
+  );
+  const cache = c.cache_saved_usd ?? 0;
+  const compression = c.compression_saved_usd ?? 0;
+  if (net < 0) {
+    const said = [t("common.bar.spend.summary_overcost", { amount: sum(-cache) })];
+    if (compression > 0) said.push(t("common.bar.spend.overcost_compression", { amount: sum(compression) }));
+    result.replaceChildren(...withMarks(said.join(" ")));
+  } else {
+    const percent = Math.round((100 * net) / without);
+    const strong = document.createElement("strong");
+    strong.textContent = t("common.bar.spend.savings_percent", { percent: percent < 1 ? "< 1" : String(percent) });
+    const cause = cache < 0 ? "savings_less" : !(compression > 0) ? "savings_cache" : cache > 0 ? "savings_both" : "savings_compression";
+    const amounts = { amount: sum(net), cache: sum(Math.abs(cache)), compression: sum(compression) };
+    result.replaceChildren(strong, ...withMarks(t(`common.bar.spend.${cause}`, amounts)));
+  }
+  return new Set([money(real), money(without)]);
+}
+
+// The folded method: what the cost and the footprint cover, and what they leave out.
+function renderMethod(c, split) {
+  const total = footprintTotal(c);
+  const lines = [];
+  if (c.calls > 0) {
+    lines.push(t("common.bar.spend.method_cost", { calls: t("main.consumption.paid_calls", { count: c.calls }) }));
+  } else if (c.unknown_price_calls > 0) {
+    lines.push(unknownPrice(c)); // with an amount it is the « * » of the table, never folded
+  }
+  // Where the split is drawn, it counts them, column by column.
+  if (!split && freeCalls(c) > 0) {
+    lines.push(t("common.bar.spend.method_free", { calls: t("common.count.call", { count: freeCalls(c) }) }));
+  }
+  if (total.measured) {
+    lines.push(t("common.bar.spend.method_footprint", { calls: t("common.count.call", { count: total.measured }) }));
+  }
+  lines.push(...footprintNotes(footprintColumns(c)), t("common.spend_help.not_counted_text"));
+  $("bar-spend-method-body").replaceChildren(...lines.map((text) => note(text)));
+}
+
+const unknownPrice = (c) =>
+  t("main.consumption.not_counted_sentence", { calls: t("common.count.call", { count: c.unknown_price_calls }) });
+
+// U5: the session's cost, electricity, carbon and water, cloud and local side by side, then what
+// each sign means, the button's too. « Installer » below is a separate block, redrawn only when
+// it changes.
+function renderFootprint(c) {
+  const host = $("bar-spend-footprint");
+  if (!host) return;
+  const measures = footprintColumns(c);
+  host.hidden = !measures.length;
+  if (measures.length) {
+    const columns = measures.map((m) => ({ label: t(`common.footprint.${m.hosting}`) }));
+    const notes = [];
+    if (c.calls > 0 && c.unknown_price_calls > 0) notes.push([SIGN.price, unknownPrice(c)]);
+    const network = measures.find((m) => m.hosting === "network");
+    const dry = network?.water_measured > 0 ? network.calls - network.water_measured : 0;
+    let water = SIGN.unmeasured; // its own sign when it leaves out more calls than the energy
+    if (dry > network?.unmeasured_calls) {
+      water = SIGN.water;
+      notes.push([water, t("common.bar.spend.water_left_out", { calls: t("common.count.call", { count: dry }) })]);
+    }
+    const total = footprintTotal(c);
+    if (total.mixed) notes.push([mixedSign(total), t("common.bar.spend.mixed_note")]);
+    const partialMark = { cost: SIGN.price, energy: SIGN.unmeasured, carbon: SIGN.unmeasured, water };
+    host.replaceChildren(
+      footprintTable({ columns, rows: footprintRows(measures), partialMark }),
+      ...notes.map(([sign, text]) => note(`${sign.trim()} ${text}`.trim())),
+    );
+  } else {
+    host.replaceChildren();
+  }
+  renderMissing();
+}
+
+// The calls with no measure: how many, why, and CodeCarbon's « Installer » when that is what the
+// local ones lack. Nothing is downloaded before the click.
+function renderMissing() {
+  const host = $("bar-spend-missing");
+  if (!host) return;
+  const missing = (consumption ? footprintColumns(consumption) : []).filter((m) => m.unmeasured_calls > 0);
+  // The sign of the totals that leave these calls out; no total, no sign.
+  const mark = consumption && footprintTotal(consumption).measured > 0 ? `${SIGN.unmeasured} ` : "";
+  const lacking = missing.some((m) => m.hosting === "local" && m.unmeasured_install === "greenops");
+  const offer = lacking ? installOffer : null;
+  const sig = JSON.stringify([missing, mark, offer, sessionState?.state, sessionState?.reason_text, sessionState?.download_target, installError]);
+  if (host.dataset.sig === sig) return;
+  host.dataset.sig = sig;
+  const focused = host.contains(document.activeElement);
+  const lines = missing.map((m) => {
+    const installed = m.unmeasured_install === "greenops" && installOffer === null;
+    const why = installed ? t("common.footprint.installed_since") : m.unmeasured_text;
+    const left = t("common.footprint.missing", {
+      hosting: t(`common.footprint.${m.hosting}`),
+      calls: t("main.consumption.unmeasured_calls", { count: m.unmeasured_calls }),
+    });
+    return [`${mark}${left}`, why].filter(Boolean).join(" ");
+  });
+  if (installError && offer) lines.push(installError);
+  host.replaceChildren(
+    ...lines.map((text) => note(text)),
+    ...installParts(offer, { session: sessionState, onInstall: installExtra, focusKey: "bar-install-greenops" }),
+  );
+  host.hidden = !host.children.length;
+  // The clicked button gives way to the progress: the focus stays in the panel, never lost.
+  if (focused) (host.querySelector("button:not(:disabled)") ?? $("bar-spend-toggle")).focus();
+}
+
+async function installExtra(extra) {
+  installError = null;
+  try {
+    const answer = await fetch("/api/intentions/install_extra", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ extra }),
+    });
+    if (!answer.ok) {
+      const detail = (await answer.json().catch(() => null))?.detail;
+      installError = typeof detail === "string" ? detail : t("common.refused_http", { status: String(answer.status) });
+    }
+  } catch {
+    installError = t("common.unreachable");
+  }
+  renderMissing();
+}
+
+function savingsBar(label, text, share) {
   const row = document.createElement("div");
   row.className = "bar-savings-row";
   const name = document.createElement("span");
   name.textContent = label;
   const track = document.createElement("span");
   track.className = "bar-savings-track";
-  const input = document.createElement("i");
-  input.className = "bar-savings-in";
-  const output = document.createElement("i");
-  output.className = "bar-savings-out";
-  const total = (consumption.total_in_usd ?? 0) + (consumption.total_out_usd ?? 0) || 1;
-  // The bar's own shares, from this session's cloud totals only (sub-agent calls already in
-  // them, never added again): entrée/sortie, the only split cheap enough to show honestly.
-  const length = Math.max(0, amount) / scale;
-  input.style.width = `${(100 * length * (consumption.total_in_usd ?? 0)) / total}%`;
-  output.style.width = `${(100 * length * (consumption.total_out_usd ?? 0)) / total}%`;
-  track.append(input, output);
+  const fill = document.createElement("i");
+  fill.style.width = `${100 * Math.max(0, share)}%`;
+  track.append(fill);
   const value = document.createElement("span");
-  value.textContent = money(amount);
+  value.className = "bar-savings-value";
+  value.replaceChildren(...withMarks(text));
   row.append(name, track, value);
   return row;
 }
 
-// ---------- V1.3 CAP-3: the cache bilan, « Cette conversation » and « Depuis le lancement » ----------
+// ---------- V1.3 CAP-3: the cache bilan, « Conversation » and « Depuis le lancement » ----------
 
 // The ring's posts, in the order of agent-cost-kit's bilan; each has its own CSS class (the
 // `--color-segment-*` tokens, light and dark) and its text key.
@@ -404,189 +597,211 @@ const RING_POSTS = ["read", "write_5m", "write_1h", "fresh", "out"];
 const RING_TEXT = { read: "read", write_5m: "write_5m", write_1h: "write_1h", fresh: "uncached", out: "out" };
 const RING_GAP = 1; // units of the 100-unit circumference left between two segments
 
-// One cache cell of a column, as text: exact, partial (a mix of declared and undeclared
-// calls, never a sum shown as exact), « non déclaré » (never 0) or « sans objet » (a local
-// call has no uncached part).
-function cellText(cell, tokens, notApplicable) {
-  const declared = cell.declared ?? 0;
-  const undeclared = cell.undeclared ?? 0;
-  const count = numberFormat({}).format(tokens);
-  if (declared === 0 && undeclared === 0) {
-    return t(notApplicable ? "common.bar.spend.cache.not_applicable" : "common.bar.spend.cache.none");
+const spendColumns = (c) =>
+  [
+    { label: t("common.bar.spend.cache.conversation"), col: c.conversation },
+    { label: t("common.bar.spend.cache.launch"), col: c },
+  ].filter(({ col }) => col);
+
+// A table of the panel: one line per measure, a cell per column. A cell is `{ text }`, `{ node }`
+// or null (« — »); `soft`: a word instead of a figure. A line without any figure is left out.
+function spendTable(label, columns, rows) {
+  const table = document.createElement("table");
+  table.className = "footprint-table bar-spend-table";
+  table.setAttribute("aria-label", label);
+  const head = table.createTHead().insertRow();
+  head.append(document.createElement("td"));
+  for (const column of columns) {
+    const th = document.createElement("th");
+    th.scope = "col";
+    th.textContent = column.label;
+    head.append(th);
   }
-  if (declared === 0) return t("common.bar.spend.cache.undeclared");
-  if (undeclared === 0) return t("common.bar.spend.cache.value_exact", { tokens: count });
-  return t("common.bar.spend.cache.value_partial", { tokens: count, declared, total: declared + undeclared });
+  const body = table.createTBody();
+  for (const { kind, name, dot, cells } of rows) {
+    if (!cells.some((cell) => cell && !cell.soft)) continue;
+    const line = body.insertRow();
+    line.dataset.kind = kind;
+    const th = document.createElement(name ? "th" : "td");
+    if (name) th.scope = "row";
+    if (dot) {
+      const mark = document.createElement("i");
+      mark.className = `bar-ring-dot bar-ring-${dot}`;
+      mark.setAttribute("aria-hidden", "true");
+      th.append(mark);
+    }
+    th.append(name ?? "");
+    line.append(th);
+    for (const cell of cells) {
+      const td = line.insertCell();
+      if (!cell || cell.soft) td.className = "is-unmeasured";
+      td.append(cell?.node ?? cell?.text ?? t("common.bar.spend.cache.none"));
+    }
+  }
+  return body.children.length ? table : null;
+}
+
+// One cache cell of a column: exact, partial (a mix of declared and undeclared calls, never a
+// sum shown as exact), « non déclaré » (never 0), or nothing counted.
+function cacheCell(cell, tokens, partialSign) {
+  const declared = cell?.declared ?? 0;
+  const undeclared = cell?.undeclared ?? 0;
+  if (declared === 0 && undeclared === 0) return null;
+  if (declared === 0) return { text: t("common.bar.spend.cache.undeclared") };
+  const count = numberFormat({}).format(tokens);
+  if (undeclared === 0) return { text: t("common.bar.spend.cache.value_exact", { tokens: count }) };
+  const { sign, said } = partialSign(declared, declared + undeclared);
+  const node = document.createElement("span");
+  node.append(t("common.bar.spend.cache.value_partial", { tokens: count }), ...markNodes(sign, ` (${said.replace(/\.$/, "")})`));
+  return { node };
 }
 
 // « Beaucoup d'écriture : le cache se perd »: the conversation's writes, the cache's priming
 // (its first declared write) left out, exceed its reads; exact sums on both sides only.
 function writeSignal(col) {
-  const { read, write } = col.cache;
-  if (!(write.declared > 0) || write.undeclared > 0 || read.undeclared > 0) return false;
+  const { read, write } = col?.cache ?? {};
+  if (!(write?.declared > 0) || write.undeclared > 0 || read.undeclared > 0) return false;
   return write.tokens - (col.cold_write_tokens ?? 0) > read.tokens;
 }
 
-function ringNode(col) {
-  const box = document.createElement("div");
-  box.className = "bar-ring";
-  const title = document.createElement("h4");
-  title.textContent = t("common.bar.spend.cache.ring_title");
-  box.append(title);
-  const total = RING_POSTS.reduce((sum, post) => sum + Math.max(0, col.ring[post] ?? 0), 0);
-  if (!(col.ring_calls > 0) || !(total > 0)) {
-    const none = document.createElement("p");
-    none.className = "bar-flyout-note";
-    none.textContent = t("common.bar.spend.cache.ring_none");
-    box.append(none);
-  } else {
-    const posts = RING_POSTS.filter((post) => post !== "write_1h" || col.ring[post] > 0);
-    const share = (post) => (100 * Math.max(0, col.ring[post] ?? 0)) / total;
-    const postName = (post) => t(`common.bar.spend.cache.${RING_TEXT[post]}`);
-    const biggest = posts.reduce((a, b) => (share(b) > share(a) ? b : a));
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", "0 0 42 42");
-    svg.setAttribute("class", "bar-ring-svg");
-    svg.setAttribute("role", "img");
-    svg.setAttribute(
-      "aria-label",
-      t("common.bar.spend.cache.ring_label", { post: postName(biggest), percent: String(Math.round(share(biggest))) }),
-    );
-    const circle = (cls, dash, offset) => {
-      const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-      c.setAttribute("class", cls);
-      c.setAttribute("cx", "21");
-      c.setAttribute("cy", "21");
-      c.setAttribute("r", "15.9155");
-      c.setAttribute("fill", "none");
-      if (dash) c.setAttribute("stroke-dasharray", dash);
-      if (offset !== undefined) c.setAttribute("stroke-dashoffset", String(offset));
-      return c;
-    };
-    svg.append(circle("bar-ring-track"));
-    const shown = posts.filter((post) => share(post) > 0);
-    let start = 0;
-    for (const post of shown) {
-      const length = share(post);
-      const gap = shown.length > 1 ? Math.min(RING_GAP, length) : 0;
-      svg.append(circle(`bar-ring-seg bar-ring-${post}`, `${length - gap} ${100 - length + gap}`, 25 - start));
-      start += length;
-    }
-    const legend = document.createElement("ul");
-    legend.className = "bar-ring-legend";
-    for (const post of posts) {
-      const item = document.createElement("li");
-      const dot = document.createElement("i");
-      dot.className = `bar-ring-dot bar-ring-${post}`;
-      dot.setAttribute("aria-hidden", "true");
-      const label = document.createElement("span");
-      label.textContent = t("common.bar.spend.cache.ring_item", {
-        post: postName(post),
-        amount: money(col.ring[post] ?? 0),
-        percent: String(Math.round(share(post))),
-      });
-      item.append(dot, label);
-      legend.append(item);
-    }
-    box.append(svg, legend);
-  }
-  if (col.unpriced_calls > 0) {
-    const note = document.createElement("p");
-    note.className = "bar-flyout-note";
-    note.textContent = t("common.bar.spend.cache.ring_unpriced", {
-      calls: t("common.count.call", { count: col.unpriced_calls }),
-    });
-    box.append(note);
-  }
-  return box;
+const timeUnmeasured = (col) => !(col.kv_time_saved_s > 0) && col.local_read_calls > 0;
+
+function timeCell(col) {
+  if (col.kv_time_saved_s > 0) return { text: `${kvSeconds(col.kv_time_saved_s)} s` };
+  return timeUnmeasured(col) ? { text: t("common.footprint.not_measured") } : null;
 }
 
-function cacheColumn(title, col, withSignal, showOneHour) {
-  const section = document.createElement("section");
-  section.className = "bar-cache-col";
+// `shown`: the amounts the savings already write, not repeated here.
+function renderCacheBilan(c, shown) {
+  const host = $("bar-cache-bilan");
+  const columns = spendColumns(c);
+  const row = (name, cellOf) => ({
+    kind: name,
+    name: t(`common.bar.spend.cache.${name}`),
+    cells: columns.map(({ col }) => cellOf(col)),
+  });
+  const cellsOf = (col) => col.cache ?? {};
+  // One note, and one sign, per « how many calls of how many » met in the cells.
+  const partials = new Map();
+  const partialSign = (declared, total) => {
+    const key = `${declared}/${total}`;
+    if (!partials.has(key)) {
+      const said = t("common.bar.spend.cache.partial_note", { count: declared, total });
+      partials.set(key, { sign: CACHE_SIGNS[partials.size], said });
+    }
+    return partials.get(key);
+  };
+  const cache = (cell, tokens) => cacheCell(cell, tokens, partialSign);
+  const oneHour = columns.some(({ col }) => cellsOf(col).write_1h?.declared > 0);
+  const title = t("common.bar.spend.cache.title");
+  const table = spendTable(title, columns, [
+    row("read", (col) => cache(cellsOf(col).read, cellsOf(col).read?.tokens)),
+    // The 5 min write is the write less its 1 h part (a provider without detail: all 5 min).
+    row("write_5m", (col) => {
+      const { write, write_1h: hour } = cellsOf(col);
+      return cache(write, Math.max(0, (write?.tokens ?? 0) - (hour?.tokens ?? 0)));
+    }),
+    ...(oneHour ? [row("write_1h", (col) => cache(cellsOf(col).write_1h, cellsOf(col).write_1h?.tokens))] : []),
+    row("uncached", (col) => {
+      const cell = cache(cellsOf(col).uncached, cellsOf(col).uncached?.tokens);
+      // A local call has no uncached part.
+      return cell ?? (col.cache_calls > 0 ? { text: t("common.bar.spend.cache.not_applicable"), soft: true } : null);
+    }),
+    row("time_saved", timeCell),
+  ]);
+  const notes = [...partials.values()].map(({ sign, said }) => note(`${sign} ${said}`));
+  if (writeSignal(c.conversation)) {
+    const signal = note(t("common.bar.spend.cache.signal"), "bar-cache-signal");
+    signal.setAttribute("role", "status");
+    notes.push(signal);
+  }
+  if (columns.some(({ col }) => timeUnmeasured(col))) notes.push(note(t("common.bar.spend.cache.time_unmeasured")));
+  const written = new Set(shown);
+  for (const { label, col } of columns) {
+    if (!(col.cache_priced_calls > 0)) continue;
+    const amount = money(col.total_usd + col.cache_saved_usd);
+    if (written.has(amount)) continue;
+    written.add(amount);
+    const calls = t("common.count.call", { count: col.cache_priced_calls });
+    notes.push(note(t("common.bar.spend.cache.without_cache", { column: label, amount, calls })));
+  }
+  host.hidden = !table;
+  if (!table) return host.replaceChildren();
   const head = document.createElement("h3");
   head.textContent = title;
-  section.append(head);
-  if (!(col.cache_calls > 0) && !(col.ring_calls > 0)) {
-    const empty = document.createElement("p");
-    empty.className = "bar-flyout-note";
-    empty.textContent = t("common.bar.spend.cache.empty");
-    section.append(empty);
-    return section;
-  }
-  const cells = col.cache;
-  const list = document.createElement("dl");
-  list.className = "bar-cache-cells";
-  const row = (name, text) => {
-    const dt = document.createElement("dt");
-    dt.textContent = t(`common.bar.spend.cache.${name}`);
-    const dd = document.createElement("dd");
-    dd.className = "number";
-    dd.textContent = text;
-    list.append(dt, dd);
-  };
-  row("read", cellText(cells.read, cells.read.tokens, false));
-  // The 5 min write is the write less its 1 h part (a provider without detail: all 5 min).
-  row("write_5m", cellText(cells.write, Math.max(0, cells.write.tokens - cells.write_1h.tokens), false));
-  if (showOneHour) row("write_1h", cellText(cells.write_1h, cells.write_1h.tokens, false));
-  row("uncached", cellText(cells.uncached, cells.uncached.tokens, col.cache_calls > 0));
-  section.append(list);
-  if (withSignal && writeSignal(col)) {
-    const signal = document.createElement("p");
-    signal.className = "bar-cache-signal";
-    signal.setAttribute("role", "status");
-    signal.textContent = t("common.bar.spend.cache.signal");
-    section.append(signal);
-  }
-  const lines = [];
-  if (col.cache_priced_calls > 0) {
-    lines.push(
-      t("common.bar.spend.cache.without_cache", {
-        amount: money(col.total_usd + col.cache_saved_usd),
-        calls: t("common.count.call", { count: col.cache_priced_calls }),
-      }),
-    );
-  }
-  if (col.kv_time_saved_s > 0) {
-    lines.push(t("common.bar.spend.cache.time_saved", { seconds: kvSeconds(col.kv_time_saved_s) }));
-  } else if (col.local_read_calls > 0) {
-    lines.push(t("common.bar.spend.cache.time_unmeasured"));
-  }
-  for (const line of lines) {
-    const note = document.createElement("p");
-    note.className = "bar-flyout-note";
-    note.textContent = line;
-    section.append(note);
-  }
-  section.append(ringNode(col));
-  return section;
+  host.replaceChildren(head, table, ...notes);
 }
 
-function renderCacheBilan(c) {
-  const anchor = $("bar-spend-detail");
-  if (!anchor) return;
-  let host = $("bar-cache-bilan");
-  if (!host) {
-    host = document.createElement("div");
-    host.id = "bar-cache-bilan";
-    host.className = "bar-cache-bilan";
-    anchor.after(host);
+const ringTotal = (col) => (col.ring_calls > 0 ? RING_POSTS.reduce((sum, post) => sum + Math.max(0, col.ring?.[post] ?? 0), 0) : 0);
+const ringShare = (col, post) => (100 * Math.max(0, col.ring[post] ?? 0)) / ringTotal(col);
+const postName = (post) => t(`common.bar.spend.cache.${RING_TEXT[post]}`);
+
+function ringSvg(col) {
+  const share = (post) => ringShare(col, post);
+  const shown = RING_POSTS.filter((post) => share(post) > 0);
+  const biggest = shown.reduce((a, b) => (share(b) > share(a) ? b : a));
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 42 42");
+  svg.setAttribute("class", "bar-ring-svg");
+  svg.setAttribute("role", "img");
+  svg.setAttribute(
+    "aria-label",
+    t("common.bar.spend.cache.ring_label", { post: postName(biggest), percent: String(Math.round(share(biggest))) }),
+  );
+  const circle = (cls, dash, offset) => {
+    const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    c.setAttribute("class", cls);
+    c.setAttribute("cx", "21");
+    c.setAttribute("cy", "21");
+    c.setAttribute("r", "15.9155");
+    c.setAttribute("fill", "none");
+    if (dash) c.setAttribute("stroke-dasharray", dash);
+    if (offset !== undefined) c.setAttribute("stroke-dashoffset", String(offset));
+    return c;
+  };
+  svg.append(circle("bar-ring-track"));
+  let start = 0;
+  for (const post of shown) {
+    const length = share(post);
+    const gap = shown.length > 1 ? Math.min(RING_GAP, length) : 0;
+    svg.append(circle(`bar-ring-seg bar-ring-${post}`, `${length - gap} ${100 - length + gap}`, 25 - start));
+    start += length;
   }
-  const conversation = c.conversation;
-  const counted = (col) => col && (col.cache_calls > 0 || col.ring_calls > 0);
-  host.hidden = !counted(c) && !counted(conversation);
-  if (host.hidden) return host.replaceChildren();
-  const showOneHour = (c.cache?.write_1h?.declared ?? 0) > 0 || (conversation?.cache?.write_1h?.declared ?? 0) > 0;
-  const title = document.createElement("h3");
-  title.className = "bar-cache-title";
-  title.textContent = t("common.bar.spend.cache.title");
-  const columns = document.createElement("div");
-  columns.className = "bar-cache-cols";
-  if (conversation) {
-    columns.append(cacheColumn(t("common.bar.spend.cache.conversation"), conversation, true, showOneHour));
+  return svg;
+}
+
+// « Où part l'argent », folded: a ring and its posts in text, once a call is priced. Returns
+// whether it is drawn.
+function renderMoney(c) {
+  const host = $("bar-spend-money");
+  host.hidden = !(ringTotal(c) > 0);
+  const body = $("bar-spend-money-body");
+  if (host.hidden) {
+    body.replaceChildren();
+    return false;
   }
-  columns.append(cacheColumn(t("common.bar.spend.cache.launch"), c, false, showOneHour));
-  host.replaceChildren(title, columns);
+  const columns = spendColumns(c);
+  const row = (kind, name, dot, cellOf) => ({ kind, name, dot, cells: columns.map(({ col }) => cellOf(col)) });
+  const priced = (cellOf) => (col) => (ringTotal(col) > 0 ? cellOf(col) : null);
+  const posts = RING_POSTS.filter((post) => post !== "write_1h" || columns.some(({ col }) => col.ring?.write_1h > 0));
+  const table = spendTable(t("common.bar.spend.cache.ring_title"), columns, [
+    row("ring", null, null, (col) =>
+      ringTotal(col) > 0 ? { node: ringSvg(col) } : { text: t("common.bar.spend.cache.ring_none"), soft: true },
+    ),
+    ...posts.map((post) =>
+      row(post, postName(post), post, priced((col) => ({
+        text: t("common.bar.spend.cache.ring_item", {
+          amount: money(col.ring[post] ?? 0),
+          percent: String(Math.round(ringShare(col, post))),
+        }),
+      }))),
+    ),
+    row("unpriced", t("common.bar.spend.cache.ring_unpriced"), null, (col) =>
+      col.unpriced_calls > 0 ? { text: t("common.count.call", { count: col.unpriced_calls }) } : null,
+    ),
+  ]);
+  body.replaceChildren(table);
+  return true;
 }
 
 // ---------- « Journal » ----------
@@ -596,17 +811,26 @@ function renderLog() {
   renderLogPanel();
 }
 
+// U15: « 2 refus »: the figure, then its word apart, hidden where it does not fit (nav-fit.js).
+export function writeLogCount(count, n) {
+  const said = t("common.bar.log.count", { count: n });
+  const word = document.createElement("span");
+  word.className = "bar-log-word";
+  word.textContent = said.replace(/^[\d\s.,]+/, " ");
+  count.replaceChildren(said.slice(0, said.length - word.textContent.length), word);
+  count.hidden = n === 0;
+}
+
 function renderLogBadge() {
   const toggle = $("bar-log-toggle");
   if (!toggle) return;
-  const count = $("bar-log-count");
   const n = deniedCount;
-  count.textContent = t("common.bar.log.count", { count: n });
-  count.hidden = n === 0;
-  toggle.setAttribute(
-    "aria-label",
-    n === 0 ? t("common.bar.log.aria_label_zero") : t("common.bar.log.aria_label", { count: n }),
-  );
+  writeLogCount($("bar-log-count"), n);
+  const name =
+    n === 0 ? t("common.bar.log.aria_label_zero") : t("common.bar.log.aria_label", { count: n });
+  toggle.setAttribute("aria-label", name);
+  // C2: its word, hidden where it does not fit; U15: the count's word too.
+  toggle.title = n === 0 ? t("common.bar.log.label") : name;
 }
 
 // Story 1 (CAP-2): « Sécurité seulement » ne garde que les décisions de sécurité.
@@ -667,15 +891,11 @@ function modelText(modele) {
   return modele ? `${modele.label} (${t(`main.hosting.${modele.hosting}`)})` : DASH();
 }
 
-function footprintText(empreinte) {
-  if (!empreinte) return DASH(); // Décision Q4 : « — » seulement sans mesure
-  return `${rangeText(empreinte.energy_wh_min, empreinte.energy_wh_max, "Wh")} · ${rangeText(empreinte.gco2e_min, empreinte.gco2e_max, "g CO₂e")}`;
-}
-
 // A local model costs nothing: « local », the free tier being an API's with no price.
 function costText(coutUsd, modele) {
   if (coutUsd != null) return usd(coutUsd); // dollars, like the bar's amount (never a USD figure with a € sign)
-  return `${shortUsd(0)} (${modele?.hosting === "local" ? t("main.hosting.local") : t("common.bar.log.free_tier")})`;
+  if (modele?.hosting === "local") return t("common.footprint.cost_local", { zero: shortUsd(0) });
+  return `${shortUsd(0)} (${t("common.bar.log.free_tier")})`;
 }
 
 function modelCallRow(entry) {
@@ -700,10 +920,9 @@ function modelCallRow(entry) {
     tokens_in: numberFormat({}).format(entry.tokens_in),
     tokens_out: numberFormat({}).format(entry.tokens_out),
     cost: costText(entry.cout_usd, entry.modele),
-    footprint: footprintText(entry.empreinte),
     duration: numberFormat({ maximumFractionDigits: 1 }).format(entry.duree_ms / 1000),
   });
-  body.append(p);
+  body.append(p, ...footprintLines(entry.mesure ?? {})); // U5: « non mesuré » without a measure
   button.addEventListener("click", () => {
     body.hidden = !body.hidden;
     button.setAttribute("aria-expanded", String(!body.hidden));
@@ -772,6 +991,11 @@ function closeAll(returnFocus = null) {
   returnFocus?.focus();
 }
 
+// U5: a panel longer than what is left under the bar (one line or several) scrolls in itself.
+function fitPanel(panel) {
+  panel.style.maxHeight = `${Math.max(160, innerHeight - panel.getBoundingClientRect().top - 8)}px`;
+}
+
 function openPanel(toggleId, panelId) {
   const toggle = $(toggleId);
   const panel = $(panelId);
@@ -780,6 +1004,7 @@ function openPanel(toggleId, panelId) {
   closeAll();
   if (!opening) return; // it was the open one: the toggle above just closed it
   panel.hidden = false;
+  fitPanel(panel);
   toggle.setAttribute("aria-expanded", "true");
   announceFloating(toggleId); // D3: one floating panel at a time, the others close
   refresh(); // fresh figures each time a panel opens (the four pages with no live feed)
@@ -817,6 +1042,7 @@ function bind() {
   });
   for (const link of document.querySelectorAll(".bar-flyout-link[data-href]")) {
     link.addEventListener("click", () => {
+      closeAll(); // S27: a link to an address of the page already open does not reload it
       location.href = link.dataset.href;
     });
   }
@@ -829,6 +1055,9 @@ function bind() {
     if (!open) return;
     event.preventDefault();
     closeAll($(open.toggle));
+  });
+  addEventListener("resize", () => {
+    for (const { panel } of PANELS) if ($(panel) && !$(panel).hidden) fitPanel($(panel));
   });
   restoreModelCalls();
   addEventListener("pagehide", saveModelCalls); // once per page, never per event

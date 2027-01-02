@@ -10,6 +10,7 @@ import asyncio
 import json
 import threading
 import time
+from contextlib import contextmanager
 
 import httpx2
 import psutil
@@ -82,9 +83,12 @@ class McpWeb:
         self.list_delay = 0.0  # before answering `tools/list`
         self.error: dict | None = None  # a JSON-RPC error answering `tools/call`
         self.sent: list[httpx2.Request] = []
+        self.hold: threading.Event | None = None  # until set, no request is answered
 
     async def __call__(self, request: httpx2.Request) -> httpx2.Response:
         self.sent.append(request)
+        while self.hold is not None and not self.hold.is_set():
+            await asyncio.sleep(0.01)
         if self.offline:
             raise httpx2.ConnectError("no route", request=request)
         if request.method != "POST":
@@ -268,6 +272,83 @@ def test_local_server_lifecycle_call_and_shutdown(loop):
     assert local_servers() == []
 
 
+@contextmanager
+def held_loop(loop):
+    """The loop runs nothing inside the block: what it is given there waits, then runs in
+    order (a loop's thread left behind by the others, on a loaded machine)."""
+    held, release = threading.Event(), threading.Event()
+
+    def hold() -> None:
+        held.set()
+        release.wait(30)
+
+    loop.call_soon_threadsafe(hold)
+    assert held.wait(5)
+    try:
+        yield
+    finally:
+        release.set()
+
+
+def test_a_connection_closed_before_its_task_ran_ends_at_once(loop):
+    server = mcp_servers(config.Config(values={}))["local"]
+    conn = connection.McpConnection(server, loop, connect_timeout=60, call_timeout=60)
+    with held_loop(loop):
+        starting = asyncio.run_coroutine_threadsafe(conn.start(), loop)
+        conn.close(wait=False)
+
+    with pytest.raises(ConnectionError, match="^connexion fermée$"):  # not once timed out
+        starting.result(10)
+
+    assert conn._task.cancelled()  # never ran: no process was launched
+    assert local_servers() == []
+
+
+def test_a_call_queued_before_the_task_ran_fails_when_it_is_closed(loop):
+    server = mcp_servers(config.Config(values={}))["local"]
+    conn = connection.McpConnection(server, loop, connect_timeout=60, call_timeout=60)
+    with held_loop(loop):
+        starting = asyncio.run_coroutine_threadsafe(conn.start(), loop)
+        call = asyncio.run_coroutine_threadsafe(
+            conn._submit("call_tool", ("define_term", {}), conn.idle_scope), loop
+        )
+        conn.close(wait=False)
+
+    with pytest.raises(ConnectionError, match="^connexion fermée$"):  # not left waiting
+        call.result(10)
+    with pytest.raises(ConnectionError, match="^connexion fermée$"):
+        starting.result(10)
+
+
+def test_a_connection_closed_before_start_never_opens(loop):
+    server = mcp_servers(config.Config(values={}))["local"]
+    conn = connection.McpConnection(server, loop, connect_timeout=60, call_timeout=60)
+    conn.close()
+
+    with pytest.raises(ConnectionError, match="^connexion fermée$"):
+        asyncio.run_coroutine_threadsafe(conn.start(), loop).result(10)
+
+    assert conn._task is None and local_servers() == []
+
+
+def test_a_server_switched_off_at_once_does_not_delay_the_turn(loop):
+    session = mcp_session(loop, connect_timeout_s=60)
+    mark = get_journal().last_seq()
+    with held_loop(loop):
+        session.set_brick("mcp", True)
+        session.set_mcp_server("local", False)
+
+    started = time.monotonic()
+    events = _run(session, "Bonjour")
+
+    assert time.monotonic() - started < 10  # the turn waits for the connections under way
+    assert events["turn_ended"][0]["status"] == "completed"
+    (ended,) = [e.payload for e in since(mark, "mcp_connect_ended")]
+    assert (ended["server"], ended["status"], ended["tools"]) == ("local", "error", [])
+    assert ended["error_text"] == "Connexion abandonnée : le serveur a été désactivé."
+    session.close()
+
+
 # ---------- public servers: in-process HTTP ----------
 
 
@@ -280,8 +361,10 @@ def test_public_server_discovery_is_traced_and_weighs_in_the_gauge(loop, web):
     before = since(0, "context_preview")[-1].payload
     assert since(get_journal().last_seq(), "outbound_request") == []
     mark = get_journal().last_seq()
+    server.hold = threading.Event()  # an instant answer would end the connection first
     session.set_mcp_server("mslearn", True)
     assert node(session, "mcp.mslearn")["contact"] == "not_contacted"  # drawn, being contacted
+    server.hold.set()
 
     ended = wait_for(session, "mcp_connect_ended", mark)[-1]
 
@@ -387,6 +470,76 @@ def test_offline_server_is_unavailable_others_work_and_rechecking_retries(loop, 
     assert retried["status"] == "ok"
     assert node(session, "mcp.mslearn")["contact"] == "available"
     session.close()
+
+
+class ReopenedStream(McpWeb):
+    """The event stream the SDK opens by itself (GET) is refused only once a tool is called,
+    and the call answered only once the SDK has opened it again. A wait that outlasts
+    `WAIT_S` raises: the test fails instead of hanging."""
+
+    WAIT_S = 20.0
+
+    def requests(self, http_method: str, body: bytes = b"") -> int:
+        return sum(r.method == http_method and body in r.content for r in list(self.sent))
+
+    async def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        response = await super().__call__(request)
+        if request.method == "GET":
+            await self.until(lambda: self.requests("POST", b"tools/call"), "tools/call")
+        elif b"tools/call" in request.content:
+            await self.until(lambda: self.requests("GET") >= 2, "a second GET")
+        return response
+
+    async def until(self, met, what: str) -> None:
+        deadline = time.monotonic() + self.WAIT_S
+        while not met():
+            if time.monotonic() > deadline:
+                raise TimeoutError(f"{what} never came in {self.WAIT_S} s")
+            await asyncio.sleep(0.01)
+
+
+def test_event_stream_opened_again_during_a_call_is_not_the_calls_request(loop, web):
+    """The SDK's own GET, sent while a tool runs, is the connection's: the step of the turn
+    shows what the tool sends out, nothing else."""
+    server = web(ReopenedStream(MSLEARN_TOOLS))
+    session = mcp_session(loop, [call("mslearn__microsoft_docs_search", query="x"), "Voilà."])
+    session.set_mcp_server("local", False)
+    enable(session, "mslearn")
+    mark = get_journal().last_seq()
+
+    events = _run(session, "Cherche")
+
+    assert events["tool_ended"][0]["status"] == "ok" and server.requests("GET") == 2
+    sent = [
+        (e.payload["method"], e.turn_id, e.step_id, e.component)
+        for e in since(mark, "outbound_request")
+    ]
+    assert sent == [
+        ("POST", "t1", "t1.main.s2", "mcp.mslearn"),
+        ("GET", None, None, "mcp.mslearn"),
+    ]
+    refusals = {(e.payload["status"], e.turn_id) for e in since(mark, "outbound_response")}
+    assert refusals == {(405, None)}
+    session.close()
+
+
+def test_the_reopened_stream_gives_up_instead_of_hanging():
+    stream = ReopenedStream(MSLEARN_TOOLS)
+    stream.WAIT_S = 0.05
+    request = httpx2.Request("GET", "https://learn.microsoft.com/api/mcp")
+    with pytest.raises(TimeoutError, match=r"^tools/call never came in 0\.05 s$"):
+        asyncio.run(stream(request))
+
+
+def test_a_resumed_answer_keeps_the_scope_of_its_call(loop):
+    server = mcp_servers(config.Config(values={}))["mslearn"]
+    conn = connection.McpConnection(server, loop, connect_timeout=1, call_timeout=1)
+
+    def scope_of(headers: dict[str, str]):
+        return conn._scope_of(httpx2.Request("GET", server.url, headers=headers))
+
+    assert scope_of({}) is conn.idle_scope
+    assert scope_of({"Last-Event-ID": "7"}) is None  # the scope of the call in progress
 
 
 def test_host_outside_the_list_is_refused_before_anything_is_sent(loop, web):

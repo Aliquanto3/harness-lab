@@ -33,6 +33,7 @@ SECTIONS = {
     "models",
     "security",
     "trainer",
+    "evaluation",
 }  # story 10; H4: « trainer », the notes window
 # Each page and its scripts (its inline `<script type="module">` included).
 # Story 2 (2026-09-30): each loads site-nav.js, the shared bar's menu.
@@ -44,21 +45,31 @@ PAGES = {
         (
             "app.js",
             "agent-case-form.js",
-            "agent-eval.js",
+            "agent-eval-badge.js",
+            "brick-editors.js",  # T3
+            "composer-field.js",  # S35
             "diagram.js",
+            "harness-map.js",  # U13
+            "mcp-attach.js",  # S35
             "panes.js",
+            "permissions.js",  # P5: the permission table of the Hooks card
             "quiz.js",  # lot H (H3)
             "site-nav.js",
             "window-picker.js",
         ),
     ),
-    "llm.html": ("llm", ("llm.js", "site-nav.js")),
+    "llm.html": ("llm", ("llm.js", "llm-transfo.js", "site-nav.js")),
     "rag.html": ("rag", ("rag.js", "site-nav.js", "window-picker.js")),
     "mcp.html": ("mcp", ("mcp.js", "diagram.js", "panes.js", "site-nav.js")),  # story 6, lot 4
     # Lot 3 of 2026-10-04: « Diagnostic et modèles », story 25's table merged into it.
     "diagnostic.html": ("diagnostic", ("site-nav.js",)),
     # Story 10: the page Sécurité.
     "security.html": ("security", ("security.js", "site-nav.js")),
+    # U7: the page Évaluation (its own keys go through `te`, see test_agent_eval_ui.py).
+    "evaluation.html": (
+        "evaluation",
+        ("evaluation.js", "evaluation-case.js", "evaluation-ui.js", "site-nav.js"),
+    ),
 }
 
 
@@ -195,7 +206,7 @@ def test_every_key_of_the_page_is_in_french_and_the_html_says_it(name):
 
 
 def test_every_page_loads_i18n_js_after_theme_js():
-    for name in ("index", "llm", "rag", "mcp", "security", "diagnostic"):
+    for name in ("index", "llm", "rag", "mcp", "security", "evaluation", "diagnostic"):
         page = (STATIC / f"{name}.html").read_text(encoding="utf-8")
         theme = page.index('<script src="/static/theme.js"></script>')
         module = page.index('<script type="module" src="/static/i18n.js"></script>')
@@ -233,8 +244,9 @@ def test_each_page_awaits_the_texts_and_shares_the_navigation(name):
     links = re.findall(r'<a href="/(\w*)"( class="site-nav-brand")?[^>]*>([^<]+)</a>', nav)
     assert [(href, text) for href, brand, text in links if brand] == [("", "HarnessLab")], name
     named = [(href or "home", text) for href, brand, text in links if not brand]
-    # Lot 1 of 2026-10-04 (D2): five tabs, « Modèles » out of the bar; story 10: a sixth tab.
-    expected = ["home", "llm", "rag", "mcp", "security", "diagnostic"]
+    # Lot 1 of 2026-10-04 (D2): five tabs, « Modèles » out of the bar; story 10: a sixth tab;
+    # U7: a seventh.
+    expected = ["home", "llm", "rag", "mcp", "security", "evaluation", "diagnostic"]
     assert [href for href, _ in named] == expected, name
     for link, text in named:
         assert FRENCH["common"]["links"][link] == text, (name, link)
@@ -254,6 +266,7 @@ def test_i18n_names_the_links_by_their_address_the_brand_aside():
         "/rag": "rag",
         "/mcp": "mcp",
         "/security": "security",
+        "/evaluation": "evaluation",
     }
     assert ":not(.site-nav-brand)" in script
     # Lot 1 of 2026-10-04 (D2): the short names of the bar, in each language.
@@ -336,9 +349,8 @@ def test_the_models_filters_and_sort_keys_exist_in_every_language():
             "key_reenter",
         }, lang
         assert set(diagnostic["sections"]) == {
-            "sources",
+            "run_by",
             "diagnostic",
-            "file",
             "address",
             "capabilities",
             "data",
@@ -460,3 +472,67 @@ def test_tour_line_buttons_are_named_pictograms_in_each_language(lang):
             assert isinstance(_node(catalogue, attrs[data]), str), (button, data)
             assert _node(catalogue, attrs[data]).strip(), (button, data)
         assert "data-i18n" not in attrs, button  # text would wipe the pictogram
+
+
+def test_the_models_tabs_texts_exist_in_every_language():
+    """J3: the two tabs, the waiting sentence and the pointer line that replaced the folded
+    « Modèles spécialisés » section (whose texts are gone)."""
+    for lang in ("fr", *TRANSLATED):
+        catalogue = FRENCH if lang == "fr" else _read(CONTENT / "i18n" / lang / "ui.yaml")
+        tabs = catalogue["diagnostic"]["other_models"]["tabs"]
+        assert set(tabs) == {
+            "label",
+            "llm",
+            "llm_hint",
+            "others",
+            "others_hint",
+            "specialized_line",
+        }, lang
+        assert set(tabs["specialized_line"]) == {"one", "other"}, lang
+        assert all("{count}" in tabs["specialized_line"][k] for k in ("one", "other")), lang
+        assert "specialized" not in catalogue["models"], lang
+    assert FRENCH["diagnostic"]["other_models"]["tabs"]["others"] == "Autres modèles"
+
+
+def _flat_leaves(tree, prefix=""):
+    for key, value in tree.items():
+        if isinstance(value, dict):
+            yield from _flat_leaves(value, f"{prefix}{key}.")
+        else:
+            yield f"{prefix}{key}", value
+
+
+def test_the_other_models_tab_texts_match_in_every_language_and_the_script_uses_only_them():
+    """J4: filters, cards and undeclared section: the same keys and the same `{placeholders}`
+    in fr, en and de; every key the script reads exists; no file name and no `PC de dév.` in
+    the texts the learner reads."""
+    placeholders = re.compile(r"\{(\w+)\}")
+    trees = {}
+    for lang in ("fr", *TRANSLATED):
+        catalogue = FRENCH if lang == "fr" else _read(CONTENT / "i18n" / lang / "ui.yaml")
+        node = catalogue["diagnostic"]["other_models"]
+        assert {"tabs", "filters", "cards", "undeclared"} <= set(node), lang
+        assert "pending" not in node["tabs"], lang
+        trees[lang] = dict(_flat_leaves({k: node[k] for k in ("filters", "cards", "undeclared")}))
+    for lang in TRANSLATED:
+        assert set(trees[lang]) == set(trees["fr"]), lang
+        for key, text in trees[lang].items():
+            assert set(placeholders.findall(text)) == set(placeholders.findall(trees["fr"][key])), (
+                lang,
+                key,
+            )
+            assert text.strip(), (lang, key)
+    for key, text in trees["fr"].items():
+        assert "toml" not in text and "dév." not in text, key
+    script = (config.content_dir().parent / "src/harness_lab/web/static/other-models.js").read_text(
+        encoding="utf-8"
+    )
+    used = set(re.findall(r"\$\{T\}\.((?:filters|cards|undeclared)\.[\w.]+)", script))
+    assert used
+    plain = {key.removesuffix(".one").removesuffix(".other") for key in trees["fr"]}
+    for key in used:
+        if key.endswith("."):  # `cards.state.${model.state}`: checked below
+            continue
+        assert key in plain, key
+    for state in ("active", "available", "to_download", "downloading", "unavailable"):
+        assert f"cards.state.{state}" in trees["fr"], state

@@ -303,7 +303,39 @@ _THEME_PAIRS = [
         )
     ),
     ("picto-tile", "surface", 3.0),
+    # T2: a brick's outline, and its switch when on, against the row's own tinted ground.
+    *((f"discipline-{n}", f"discipline-{n}-soft", 3.0) for n in ("prompt", "context", "harness")),
 ]
+
+
+_MEASURES = ["duration", "cost", "energy", "carbon", "water", "tokens"]
+# V2: the grounds a measure's pictogram is drawn on (the page, a card).
+_MEASURE_GROUNDS = ["surface", "surface-raised"]
+
+
+def test_the_six_measures_have_their_colour_and_its_contrast():
+    """V2: the values of the spec, one per measure and theme; 4.1:1 on the grounds a measure is
+    drawn on, 3:1 (a mark) on every other soft one. V15: the tokens' brick orange, 4.1:1 on
+    every ground, both themes."""
+    palettes = _palettes()
+    assert {
+        theme: [palette[f"measure-{m}"] for m in [*_MEASURES, "energy-fill"]]
+        for theme, palette in palettes.items()
+    } == {
+        "clair": ["#4F5A68", "#8A3FA0", "#9A6B00", "#1B7043", "#1769C2", "#A8431F", "#FFD84D"],
+        "sombre": ["#A3ADBA", "#D3A4E6", "#F0D27A", "#8CC7A0", "#8DB0F7", "#EE9570", "#F0D27A"],
+    }
+    failures = [
+        f"{theme} : {m} sur {bg} : {ratio:.3f}"
+        for theme, palette in palettes.items()
+        for m in _MEASURES
+        for bg in _TEXT_BACKGROUNDS
+        if (ratio := _contrast(palette[f"measure-{m}"], palette[bg]))
+        < (4.1 if bg in _MEASURE_GROUNDS or m == "tokens" else 3.0)
+    ]
+    assert not failures, failures
+    # The bolt's outline stays readable against its own yellow.
+    assert _contrast(palettes["clair"]["measure-energy"], "#FFD84D") >= 3.0
 
 
 def test_both_themes_meet_wcag_aa():
@@ -316,6 +348,38 @@ def test_both_themes_meet_wcag_aa():
     assert not failures, failures
 
 
+def test_each_family_of_rag_sheets_has_its_readable_colour():
+    """T7: the banner of a sheet (`--on-family` on `--family`, text) and its titles (`--family` on
+    the raised surface), in both themes; seven families, seven colours. T8: in the grid, the same
+    pair draws the pictogram of a band, and `--family` the top edge of a card against the page."""
+    from harness_lab.rag.sheets import FAMILIES
+
+    css = (STATIC_DIR / "rag.css").read_text(encoding="utf-8")
+    rules = {
+        family: (fill, on)
+        for family, fill, on in re.findall(
+            r'\[data-family="(\w+)"\] \{ --family: var\(--color-([\w-]+)\);'
+            r" --on-family: var\(--color-([\w-]+)\); \}",
+            css,
+        )
+    }
+    assert tuple(rules) == FAMILIES
+    failures = []
+    for theme, palette in _palettes().items():
+        assert len({palette[fill] for fill, _ in rules.values()}) == len(FAMILIES), theme
+        for family, (fill, on) in rules.items():
+            for fg, bg in ((on, fill), (fill, "surface-raised")):
+                ratio = _contrast(palette[fg], palette[bg])
+                if ratio < 4.5:
+                    failures.append(f"{theme} : {family} : {fg} sur {bg} : {ratio:.2f}")
+            edge = _contrast(palette[fill], palette["surface"])
+            if edge < 3.0:
+                failures.append(f"{theme} : {family} : {fill} sur surface : {edge:.2f}")
+    assert not failures, failures
+    assert "border-top: 5px solid var(--family);" in css
+    assert "background: var(--family);\n  color: var(--on-family);" in css.replace("\r\n", "\n")
+
+
 def test_the_contrast_check_catches_a_weak_pair():
     """The check itself: ink-soft is not readable on its own background, which it flags."""
     palette = _palettes()["clair"]
@@ -324,9 +388,19 @@ def test_the_contrast_check_catches_a_weak_pair():
     assert round(_contrast(palette["surface"], palette["surface"]), 1) == 1.0
 
 
-# C4 (decision 3 a): the one colour of HarnessLab the generic charte v2.1 does not publish, the
-# soft green of « OK, réussi, faible, Autoriser » (a gap to report to the charte's maintainers).
-_HARNESSLAB_ONLY = {"ok-soft"}
+# The colours of HarnessLab the generic charte v2.1 does not publish (gaps to report to its
+# maintainers): the soft green of « OK, réussi, faible, Autoriser » (C4, decision 3 a) and the
+# pale pink of harness engineering (T2: `surface-alt`, in its place, was the neutral ground too);
+# the measures' pictograms (V2, values decided on 2027-01-01).
+_HARNESSLAB_ONLY = {
+    "ok-soft",
+    "discipline-harness-soft",
+    "measure-cost",
+    "measure-energy",
+    "measure-energy-fill",
+    "measure-water",
+    "measure-tokens",
+}
 
 
 def test_every_color_comes_from_a_charte_v21_value():
@@ -902,6 +976,55 @@ def test_the_gold_rule_sits_under_the_page_titles():
         assert re.findall(r"--color-title-rule: (#\w+);", block) == [value], name
 
 
+# ---------- T2: the colour of a discipline, on the rows and the drawer's header ----------
+
+
+def _rule_body(name: str, selector: str) -> str:
+    """The one rule of a selector, the media queries left out."""
+    css = _COMMENTS[".css"].sub("", (STATIC_DIR / name).read_text(encoding="utf-8"))
+    css = re.sub(r"^@media[^{]*\{.*?^\}", "", css, flags=re.S | re.M)
+    bodies = [b for sel, b in _RULE.findall(css) if " ".join(sel.split()) == selector]
+    assert len(bodies) == 1, (name, selector, len(bodies))
+    return bodies[0]
+
+
+def test_the_harness_soft_ground_is_a_pale_pink_apart_from_the_neutral_one():
+    expected = {"clair": "#FAE8F0", "sombre": "#33192A"}
+    for theme, palette in _palettes().items():
+        soft = palette["discipline-harness-soft"]
+        assert soft == expected[theme]
+        assert soft not in (palette["discipline-neutral-soft"], palette["surface-raised"])
+        red, green, blue = (int(soft[i : i + 2], 16) for i in (1, 3, 5))
+        assert red > blue > green, f"{theme}: {soft} is not a pink"
+    for name, block in _tokens_blocks().items():
+        value = _declarations(block)["--color-discipline-harness-soft"]
+        assert value == expected["sombre" if name == "root" else "clair"], name
+
+
+def test_the_soft_grounds_of_the_disciplines_all_differ_from_a_row_switched_off():
+    for theme, palette in _palettes().items():
+        grounds = [palette[f"discipline-{n}-soft"] for n in ("prompt", "context", "harness")]
+        assert len({*grounds, palette["surface-raised"]}) == 4, theme
+
+
+def test_a_brick_row_is_outlined_in_its_discipline_and_tinted_only_when_on():
+    row = _rule_body("app.css", ".brick-card")
+    assert "border: 1px solid var(--discipline);" in row
+    assert "background: var(--color-surface-raised);" in row
+    assert _rule_body("app.css", ".brick-card.is-active").split() == [
+        "background:",
+        "var(--discipline-soft);",
+    ]
+    hover = '.brick-card:hover, .brick-card:has(> .brick-line > .brick-name[aria-expanded="true"])'
+    assert _rule_body("app.css", hover).strip() == "box-shadow: 0 0 0 3px var(--discipline);"
+
+
+def test_only_a_header_with_a_discipline_is_coloured():
+    toned = _rule_body("pages.css", ".detail-drawer header[data-discipline]")
+    assert "background: var(--discipline);" in toned and "color: var(--on-discipline);" in toned
+    assert "--discipline" not in _rule_body("pages.css", ".detail-drawer header")
+
+
 # ---------- C4: state colours, readable secondary text, disabled buttons ----------
 
 
@@ -932,12 +1055,15 @@ def test_ok_and_to_confirm_are_readable_with_their_text():
         assert _contrast(palette["warning-line"], palette["warning-soft"]) >= 4.5, theme
 
 
-_DISABLED_RULE = re.compile(r"([^{}]*(?::disabled|aria-disabled=\"true\")[^{}]*)\{([^{}]*)\}")
+# Anchored after a brace: without it, a long run of text is scanned again from each character.
+_ANCHORED_RULE = re.compile(r"(?<![^{}])([^{}]+)\{([^{}]*)\}")
+_DISABLED = re.compile(r":disabled|aria-disabled=\"true\"")
 
 
 def _disabled_rules(text: str) -> list[tuple[str, str]]:
     text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
-    return [(sel.strip(), body) for sel, body in _DISABLED_RULE.findall(text)]
+    rules = _ANCHORED_RULE.findall(text)
+    return [(sel.strip(), body) for sel, body in rules if _DISABLED.search(sel)]
 
 
 def test_a_disabled_button_keeps_its_text_readable():
@@ -974,7 +1100,7 @@ def test_the_d1_inert_button_is_opaque_and_drawn_with_a_dashed_strong_border():
 def test_ok_states_use_the_soft_green_not_the_gold():
     expectations = {
         "diagnostic.css": ".diagnostic-list > li.ok {",
-        "agent-eval.css": ".ae-status.passed {",
+        "evaluation.css": '.ev-compare tr[data-change="fixed"] > * {',
         "agent-case-form.css": ".ae-verdict.fails {",
         "mcp.css": ".mcp-risk-chip {",
     }
@@ -993,6 +1119,22 @@ def test_ok_states_use_the_soft_green_not_the_gold():
     assert "ok-soft" not in base[: base.index("}")]
     connected = mcp[mcp.index('.mcp-chip[data-status="connected"] {') :]
     assert "var(--color-ok-soft)" in connected[: connected.index("}")]
+
+
+def test_the_film_of_the_transformation_stands_out_and_lets_read():
+    """V10: « Mon texte » on the light green, the slowed message and the text it points to on the
+    same light yellow, 9 s on a gesture of a key layer."""
+    css = (STATIC_DIR / "llm.css").read_text(encoding="utf-8").replace("\r\n", "\n")
+    for selector, token in (
+        ('#transfo-mine:not([aria-disabled="true"]) {', "ok-soft"),
+        (".llm-transfo-slow {\n  justify-self", "accent-soft"),
+        (".llm-transfo-now.is-slowed {", "accent-soft"),
+    ):
+        body = css[css.index(selector) :]
+        assert f"background: var(--color-{token});" in body[: body.index("}")], selector
+    js = (STATIC_DIR / "llm-transfo.js").read_text(encoding="utf-8")
+    assert "const HOLD_MS = { start: 1200, gesture: 480, key: 9000 };" in js
+    assert "const SPEEDS = { slow: 2.2, normal: 1, fast: 0.4 };" in js
 
 
 def test_no_text_is_written_in_the_muted_or_line_grey():
@@ -1017,6 +1159,13 @@ def test_security_and_diagnostic_pages_have_no_inline_style():
         pages = html.index('href="/static/pages.css"')
         assert html.index(f'href="/static/{name}.css"') > pages, name
         assert (STATIC_DIR / f"{name}.css").read_text(encoding="utf-8").strip(), name
+
+
+def test_the_compare_lanes_stay_hidden_when_the_page_hides_them():
+    """Z9: `display: grid` of the lanes beats the `hidden` attribute: the structured output's
+    two columns showed empty before any click."""
+    css = (STATIC_DIR / "llm.css").read_text(encoding="utf-8")
+    assert ".compare-lanes[hidden] {\n  display: none;\n}" in css
 
 
 def test_llm_css_writes_no_font_size_in_pixels():

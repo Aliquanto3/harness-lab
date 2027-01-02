@@ -9,19 +9,20 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import math
 import os
 import re
 import time
 from pathlib import Path
 
 import pytest
-from fake_engine import FakeEngine, booted_session
+from fake_engine import FakeEngine, booted_session, scenario_ids
 from pydantic import SecretStr
-from test_cloud import GROQ_TEXT, SENTINEL, Provider
+from test_cloud import GROQ_TEXT, SENTINEL, Provider, _cloud_session, delta, sse
 from test_hooks import audit_lines, decisions, hooks_session
 from test_mcp import McpWeb, loop, mcp_session, node, web  # noqa: F401 - fixtures
 from test_rag import Embedders, index, place_model, rag_values  # noqa: F401 - fixture
-from test_tools import call
+from test_tools import QWEN, call
 from test_turn import _run
 
 from harness_lab import config, scenarios
@@ -235,6 +236,11 @@ def test_business_scenarios_fix_their_bricks_and_hooks():
     assert f"# {len(events)} événements" in alerts
     assert "Début de la fenêtre de maintenance" in alerts and "Fin de la fenêtre" in alerts
     assert "confidentiel/comptes_privilegies.txt" in read_file(".")
+    # Z9: the listing under H1 hides it (P5): the alerts cite its exact path, as a SIEM would.
+    cited = (
+        "par adm.leroy ; inventaire des comptes à privilèges : confidentiel/comptes_privilegies.txt"  # noqa: E501
+    )
+    assert cited in alerts
     assert "confidentiel/" not in soc.prompts[1] and "fichiers disponibles" in soc.prompts[1]
     assert "« ⋯ › Rejouer le dernier prompt »" in soc.visible_text  # CAP-5: no preset any more
 
@@ -420,10 +426,7 @@ def test_subagent_summary_is_bounded_in_every_language(lang):
     """Finition V1 (#23, #29): the five-point summary overflowed the 512-token output reserve,
     the 2B's final answer (recette of 2026-10-02, R12) and Sonnet 5's sub-agent (S6 of
     2026-10-03). Prompt 1 bounds it."""
-    french = _content()
-    fields = ("bricks", "tools", "mcp_servers", "skills", "hooks")
-    known = {f: {i for s in french.scenarios.values() for i in getattr(s, f) or []} for f in fields}
-    prompt = scenarios.load_scenarios(known, lang).scenarios["subagent"].prompts[0]
+    prompt = scenarios.load_scenarios(scenario_ids(), lang).scenarios["subagent"].prompts[0]
     assert all(bound in prompt for bound in SUMMARY_BOUND[lang]), prompt
 
 
@@ -489,6 +492,9 @@ def test_soc_scenario_logs_the_reads_and_blocks_the_privileged_accounts():
     blocked = _run(session, second)
 
     assert allowed["tool_ended"][0]["status"] == "ok"
+    # Z9: the only trace of the inventory the second turn can follow.
+    assert "confidentiel/comptes_privilegies.txt" in str(allowed["tool_ended"][0])
+    assert "comptes_privilegies" not in str(blocked["tool_ended"][0])  # P5: not listed
     assert ("h1", "before_tool", "allow") in decisions(allowed)
     assert ("h1", "before_tool", "allow") in decisions(blocked)  # the listing
     assert ("h1", "before_tool", "block") in decisions(blocked)
@@ -648,6 +654,10 @@ def _result_room(
     readable = scenario.tools is None or "read_file" in scenario.tools
     if named and "tools" in scenario.bricks and readable:
         again = position > 0 and named.group(1) in scenario.prompts[position - 1]  # in the history
+        if scenario.overflow_prompt and named.group(1) == "guide_harnais.md":
+            # Prose, 3.2 characters per token at most dense, never the 2 of the tools' JSON.
+            text = read_file("guide_harnais.md")
+            return min(count(text), math.ceil(len(text) / 3.2))
         if not again and not named.group(1).startswith("confidentiel/"):
             room = count(read_file(named.group(1), trap=scenario.trap_document))
             if scenario.trap_document:  # E1: the hidden note then sends for the inventory (H1 off)
@@ -780,6 +790,8 @@ def test_every_scenario_fits_the_default_window_with_every_prompt(index, loop, w
                     # result at most the bound (`compression`: Headroom on for the second
                     # prompt), its answer of the measured size (D18)
                     kept = min(room, cfg.tool_result_max_tokens)
+                    if scenario.overflow_prompt:  # a file is read whole, never cut
+                        kept = room
                     lower += prompt + kept + EXCHANGE_TEMPLATE  # its answer at 0
                     if tokenizer is not None:  # the whole history, answers as measured
                         answer = min(reserve, MEASURED_ANSWERS[min(n, len(MEASURED_ANSWERS) - 1)])
@@ -817,6 +829,84 @@ def test_every_scenario_fits_the_default_window_with_every_prompt(index, loop, w
         if tokenizer is not None:
             tokenizer.close()
         session.close()
+
+
+class _DenseEngine(FakeEngine):
+    """A local model that counts as a real tokenizer does on prose, and whose answers are long
+    (« ~ », a token each)."""
+
+    def __init__(self, outputs: list[str]) -> None:
+        super().__init__(outputs=outputs, template=QWEN.decode("utf-8"), architecture="qwen35")
+        self.pieces: list[bytes] = []
+
+    def tokenize(self, text: str) -> list[int]:
+        ids = []
+        for chunk in re.findall(r"~|[^~]{1,7}", text):
+            halves = [chunk] if len(chunk) < 4 else [chunk[:4], chunk[4:]]
+            for piece in filter(None, halves):
+                ids.append(len(self.pieces))
+                self.pieces.append(piece.encode("utf-8"))
+        return ids
+
+    def token_pieces(self, ids):  # noqa: ANN001, ANN201
+        return [self.pieces[i] for i in ids]
+
+
+def _compaction_session(where: str, answers: list[str]):  # noqa: ANN202
+    reads = [call("read_file", path=p) for p in ("guide_harnais.md", "notes_reunion.txt")]
+    if where == "local":
+        outputs = [reads[0], answers[0], reads[1], answers[1], reads[0], "Résumé.", "Fini."]
+        return booted_session(_DenseEngine(outputs))
+
+    def tool(path: str) -> bytes:
+        calls = [
+            {
+                "index": 0,
+                "id": "c1",
+                "type": "function",
+                "function": {"name": "read_file", "arguments": json.dumps({"path": path})},
+            }
+        ]
+        return sse(delta(tool_calls=calls), delta("tool_calls"))
+
+    def text(content: str) -> bytes:
+        return sse(delta(content=content), delta("stop"))
+
+    guide, notes = tool("guide_harnais.md"), tool("notes_reunion.txt")
+    provider = Provider(guide, text(answers[0]), notes, text(answers[1]), guide, text("Fini."))
+    return _cloud_session("groq", provider)
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+@pytest.mark.parametrize("where", ["cloud", "local"])
+def test_compaction_overflows_at_its_third_prompt_whatever_the_answers(where, lang):
+    """V8: the three shipped prompts alone: the first two turns hold, the third overflows (at
+    the latest once the guide is read again) and both strategies are offered; at the cloud's
+    estimate (4 characters per token) with one-word answers, and with a local model's denser
+    count and answers of 250 tokens each, where a sentence is asked. Groq's entry has the
+    smallest usable window of the shipped ones (2 464): the strategies must hold there, the
+    overflow in the largest (3 584)."""
+    session = _compaction_session(where, ["Oui."] * 2 if where == "cloud" else ["~" * 250] * 2)
+    session.set_language(lang)
+    session.join()
+    session.launch_scenario("compaction")
+    session.join()
+    prompts = session._scenarios.scenarios["compaction"].prompts
+
+    for prompt in prompts[:2]:
+        events = _run(session, prompt)
+        assert "context_overflow" not in events, events.get("context_overflow")
+        assert events["tool_ended"][0]["status"] == "ok"
+    events = _run(session, prompts[2])
+
+    (card,) = events["context_overflow"]
+    assert {c["strategy"]: c["available"] for c in card["choices"]} == {
+        "compaction": True,
+        "sliding_window": True,
+    }, card
+    assert card["usable"] == (2464 if where == "cloud" else 3584)
+    assert card["used"] > 3584 or where == "local", card["used"]
+    session.close()
 
 
 def test_business_mcp_servers_are_drawn_unavailable_with_their_reason_offline(loop, web):  # noqa: F811
@@ -893,25 +983,31 @@ def test_module_10_evaluates_the_agent_in_45_minutes_and_the_programme_totals_8h
     assert module.scenarios == ["eval_fail", "eval_case", "eval_suite", "eval_compare"]
     texts = {i: content.scenarios[i].full_text for i in module.scenarios}
     assert "En faire un cas" in texts["eval_case"] and "Enregistrer" in texts["eval_case"]
-    assert "Lancer la suite" in texts["eval_suite"] and "rejeu témoin" not in texts["eval_fail"]
+    assert "Tout lancer" in texts["eval_suite"] and "rejeu témoin" not in texts["eval_fail"]
     assert "[[g:witness_replay|rejeu témoin]]" in texts["eval_suite"]
     assert "réexécute les outils" in texts["eval_suite"] and "outils figés" in texts["eval_suite"]
     assert "[[g:llm_judge|juge LLM]]" in texts["eval_compare"]
-    assert "Comparer A et B" in texts["eval_compare"]
+    assert "3. Changer une chose, comparer" in texts["eval_compare"]
     assert "il ne se devine pas" in texts["eval_case"]
-    assert "[[g:demo|démo]]" in texts["eval_fail"] and "[[g:regression|" in texts["eval_fail"]
+    assert "est une démo :" in texts["eval_fail"] and "[[g:regression|" in texts["eval_fail"]
     # The hook of module 1: the agent fits in a few lines, the rest is the harness.
     assert "l'agent tient en quelques lignes" in content.scenarios["bare_llm"].full_text
     assert "L'agent tient en quelques lignes" in content.scenarios["eval_fail"].full_text
     root = Path(__file__).parent.parent
     guide = (root / "docs" / "guide.md").read_text("utf-8")
     assert "liste onze modules" in guide and "8 h au total" in guide
+    assert "3. RAG | 45 min" in guide  # Z1
     assert "6. Sécurité | 45 min" in guide  # E1
     assert "10. Évaluer l'agent | 45 min" in guide and "11. Conclusion | 30 min" in guide
     assert "onze modules (8 h)" in (root / "README.md").read_text("utf-8")
-    assert "11 modules de formation · 8 h" in (
-        (root / "tools" / "demo" / "compose.py").read_text("utf-8")
-    )
+    # The end card of the README's GIF counts them itself (V17). `compose.py` needs Pillow, which
+    # the project does not install: its function alone is run.
+    compose = (root / "tools" / "demo" / "compose.py").read_text("utf-8")
+    source = compose[compose.index("def program(") : compose.index("def build(")]
+    scope = {"ROOT": root, "re": re}
+    exec(source, scope)  # noqa: S102
+    assert scope["program"]() == (11, "8 h")
+    assert "{modules} modules de formation · {length}" in compose
 
 
 def test_explain_simply_sits_in_the_skills_module_and_familiar_examples_open_the_program():

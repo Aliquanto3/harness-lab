@@ -31,7 +31,7 @@ from harness_lab import config
 from harness_lab.compression import env as compression_env
 from harness_lab.compression import headroom_adapter
 from harness_lab.compression.port import Compressed, CompressionContent
-from harness_lab.messages import install_command
+from harness_lab.messages import missing_extra
 from harness_lab.models.load_registry import COMPRESSOR, ModelChoice
 from harness_lab.session import app_session as app_session_module
 from harness_lab.session.app_session import AppSession
@@ -348,8 +348,8 @@ def test_headroom_missing_or_another_version_makes_the_brick_unavailable(monkeyp
     monkeypatch.setattr(headroom_adapter, "_find_spec", lambda name: None)
     reason = headroom_adapter.missing_fr()
     # B5b: a plain sentence for the learner, the command apart (`install_command`)
-    assert "uv sync" not in reason and "formateur" in reason and "0.38.0" in reason
-    assert install_command(reason) == "uv sync --extra compression --inexact"
+    assert "uv sync" not in reason and "formateur" not in reason and "0.38.0" in reason
+    assert missing_extra(reason) == "compression"
 
     engine = FakeEngine(output="Bonjour")
     session = AppSession(
@@ -360,14 +360,14 @@ def test_headroom_missing_or_another_version_makes_the_brick_unavailable(monkeyp
     compression = card(session)
     assert compression["wanted"] and not compression["available"]
     assert compression["reason_text"] == reason
-    assert compression["install_command"] == "uv sync --extra compression --inexact"
+    assert compression["install"]["extra"] == "compression"
     assert _run(session, "Bonjour")["turn_ended"][0]["status"] == "completed"
 
     monkeypatch.setattr(headroom_adapter, "_find_spec", lambda name: object())
     monkeypatch.setattr(headroom_adapter, "_version", lambda name: "0.39.0")
     other = headroom_adapter.missing_fr()
     assert "0.39.0" in other and "0.38.0" in other and "uv sync" not in other
-    assert install_command(other) == "uv sync --extra compression --inexact"
+    assert missing_extra(other) == "compression"
 
 
 def test_budget_refusal_loads_nothing():
@@ -407,9 +407,13 @@ def test_compressor_failure_keeps_the_original_and_the_turn_ends():
 
     assert events["turn_ended"][0]["status"] == "completed"
     ended = events["compression_ended"][0]
-    assert ended["status"] == "error" and "ValueError" in ended["error_text"]
+    assert ended["status"] == "error"
+    assert ended["error_text"] == (
+        "Résultat de l'outil « read_file » : la compression a échoué. Format inattendu."
+    )
     assert not ended["items"][0]["changed"] and ended["saved_tokens"] == 0
-    assert any("compression" in e["message_text"] for e in events["harness_error"])
+    [failure] = [e for e in events["harness_error"] if "compression" in e["message_text"]]
+    assert failure["cause"] == "Format inattendu."  # V6: no class name, whoever raised it
     [result] = _kind(events["context_rendered"][1], "tool_result")
     assert result["text"] == ORIGINAL and "compressed_from" not in result
     assert ended["items"][0]["text_after"] is None
@@ -545,12 +549,17 @@ def test_templates_with_an_unknown_placeholder_are_refused():
         "rag_source_text": "Extrait {n}",
         "unchanged_text": "Inchangé.",
         "limits_text": "Au moins {min_chars} caractères.",
+        "step_title_variant_text": "Compression ({variant})",
+        "unchanged_variant_text": "Inchangé, autre variante.",
+        "compare_example_text": "2026-09-21 02:00:00 INFO exemple",
     }
     CompressionContent.model_validate(good)
     with pytest.raises(ValueError, match="tool_source_text"):
         CompressionContent.model_validate(good | {"tool_source_text": "Outil {outil}"})
     with pytest.raises(ValueError, match="limits_text"):
         CompressionContent.model_validate(good | {"limits_text": "Seuil {"})
+    with pytest.raises(ValueError, match="step_title_variant_text"):
+        CompressionContent.model_validate(good | {"step_title_variant_text": "Compression ({nom})"})
 
 
 def test_switching_on_again_counts_the_library_once():
@@ -646,7 +655,7 @@ def test_schema_draws_the_compressor_in_the_harness_process():
 
 @pytest.mark.parametrize(
     ("above_tokens", "price_in"),
-    [(None, 0.15), (100, 0.60), (10_000_000, 0.15)],
+    [(None, 0.33), (100, 0.60), (10_000_000, 0.33)],
     ids=["no_tier", "long_tier", "under_the_tier"],
 )
 def test_chat_mode_sends_the_compressed_reply_with_estimated_tokens(above_tokens, price_in):

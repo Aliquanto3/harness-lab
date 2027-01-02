@@ -136,7 +136,7 @@ scenarios:
     do_steps_text:
       - "Send the first prompt (your first name and job)."
       - "Send the second prompt."
-      - "Switch short-term memory off on its card."
+      - "Switch short-term memory off."
       - "Resend the second prompt."
     guide_steps:
       - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
@@ -194,6 +194,17 @@ scenarios:
   global_memory:
     title_text: Global memory
     todo_text: "Send the two prompts and follow the call to the remember tool."
+    # Lot V (V7) : le parcours guidé, comme au module 1.
+    do_steps_text:
+      - "Send the first prompt: the model calls the remember tool."
+      - "Clear the conversation."
+      - "Send the second prompt."
+      - "Open the card of the Global memory brick."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:remember", action: "send:0"}
+      - {target: "clear", done_when: "conversation_cleared", action: "clear"}
+      - {target: "chip:1", done_when: "turn_completed:2", action: "send:1"}
+      - {target: "drawer:global_memory", done_when: "drawer_opened:global_memory", action: "open_drawer:global_memory"}
     brief:
       see_text: >-
         The [[g:memory|global memory]] keeps information from one conversation to the next, in the memory.json
@@ -202,7 +213,7 @@ scenarios:
       do_text: >-
         Send the first prompt: the model calls the remember tool. If it does not, click “⋯ ›
         Replay the last prompt”. Clear the conversation, then send the second prompt. Finally open
-        “Edit the memory”.
+        the card of the Global memory brick.
       remember_text: >-
         The preference comes back through the system message, not through the history: the global
         memory survives a cleared conversation.
@@ -222,6 +233,15 @@ scenarios:
   native_tools:
     title_text: Native tools
     todo_text: "Send a prompt and follow the tool-call cycle in Orchestration."
+    # Lot V (V7) : le parcours guidé, comme au module 1.
+    do_steps_text:
+      - "Send the first prompt: the model asks for a tool."
+      - "In Orchestration, unfold the run of the tool by the harness."
+      - "Unfold the result put back into the message."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:get_datetime", action: "send:0"}
+      - {target: "step:tool", done_when: "step_opened:tool", action: "open_step:tool"}
+      - {target: "step:reinject", done_when: "step_opened:reinject", action: "open_step:reinject"}
     brief:
       see_text: >-
         The local [[g:tool|tools]] are added to the previous bricks. The model does not run them itself: it
@@ -245,6 +265,13 @@ scenarios:
   agent_loop:
     title_text: The agent loop
     todo_text: "Send the prompt, then count the model calls and the tools in Orchestration."
+    # Lot V (V7) : le parcours guidé, comme au module 1.
+    do_steps_text:
+      - "Send the prompt: it asks for two tools, time then calculation."
+      - "In Orchestration, count the model calls and the tool steps."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:calculator", action: "send:0"}
+      - {target: "orchestration", done_when: "manual"}
     brief:
       see_text: >-
         Here is the [[g:agent|agent]] at work: [[g:agent_loop|a loop]]. The harness calls the model; if it asks for a tool,
@@ -275,6 +302,13 @@ scenarios:
   network_tools:
     title_text: Network tools
     todo_text: "Send a prompt, then open the outbound data in Orchestration."
+    # Lot V (V7) : le parcours guidé, comme au module 1.
+    do_steps_text:
+      - "Send the prompt about the public holidays."
+      - "In Orchestration, open the outbound data."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:public_holidays", action: "send:0"}
+      - {target: "step:outbound", done_when: "step_opened:outbound", action: "open_step:outbound", needs: "tools.public_holidays"}
     brief:
       see_text: >-
         The [[g:tool|network tools]] are added to the local tools. Their node is drawn in the Network zone of
@@ -299,6 +333,19 @@ scenarios:
   rag:
     title_text: RAG
     todo_text: "Send the first prompt with the RAG brick off, then on again."
+    # Lot V (V7) : le parcours guidé, comme au module 1.
+    do_steps_text:
+      - "Switch the RAG brick off."
+      - "Send the first prompt: the model invents or admits not knowing."
+      - "Switch the RAG brick back on."
+      - "Replay the prompt."
+      - "Open “Compare two turns” to see the difference."
+    guide_steps:
+      - {target: "brick:rag", done_when: "brick_off:rag", action: "brick_off:rag", needs: "rag"}
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
+      - {target: "brick:rag", done_when: "brick_on:rag", action: "brick_on:rag"}
+      - {target: "replay", done_when: "turn_completed:2", action: "replay"}
+      - {target: "compare", done_when: "compare_opened", action: "open_compare"}
     brief:
       see_text: >-
         The corpus describes Exemplia, an imaginary organisation that the model does not know. The
@@ -332,6 +379,19 @@ scenarios:
   rag_rerank:
     title_text: RAG with reranking
     todo_text: "Send the first prompt and unfold the “Reranking” step in Orchestration."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Send the first prompt."
+      - "Unfold the “Reranking” step in Orchestration."
+      - "Untick “Reranking” on the RAG card."
+      - "Replay the last prompt."
+      - "Open “Compare two turns”."
+    guide_steps:
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0", needs: "rag"}
+      - {target: "step:rerank", done_when: "step_opened:rerank", action: "open_step:rerank", needs: "rag.reranker"}
+      - {target: "option:rag.rerank", done_when: "option_off:rag.rerank", action: "option_off:rag.rerank"}
+      - {target: "replay", done_when: "turn_completed:2", action: "replay"}
+      - {target: "compare", done_when: "compare_opened", action: "open_compare"}
     brief:
       see_text: >-
         Same bricks as the RAG scenario, with the “Reranking” sub-option ticked on the RAG card.
@@ -357,18 +417,35 @@ scenarios:
   rag_agentic:
     title_text: Injected RAG or agentic search
     todo_text: "Send the first prompt, compare, then tick the search tool and replay."
+    # Lot V (V7) : le parcours guidé, comme au module 1.
+    do_steps_text:
+      - "Send the first prompt, with the RAG brick on, the tool unticked."
+      - "Switch the RAG brick off."
+      - "Switch the Short-term memory brick off."
+      - "Tick the “Document search” tool on the Tools card."
+      - "Send the second prompt."
+      - "Open “Compare two turns”: compare the calls and “Read”."
+    guide_steps:
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0", needs: "rag"}
+      - {target: "brick:rag", done_when: "brick_off:rag", action: "brick_off:rag"}
+      - {target: "brick:short_memory", done_when: "brick_off:short_memory", action: "brick_off:short_memory"}
+      - {target: "option:tools.search_documents", done_when: "option_on:tools.search_documents", action: "option_on:tools.search_documents"}
+      - {target: "chip:1", done_when: "tool_called:search_documents", action: "send:1"}
+      - {target: "compare", done_when: "compare_opened", action: "open_compare"}
     brief:
       see_text: >-
         Same bricks as the [[g:rag|RAG]] scenario, with the “Document search” [[g:tool|tool]] to tick on the Tools
         card. Two methods are compared: the RAG injects excerpts into your message, the agentic
         search lets the model search by itself.
       do_text: >-
-        Send the first prompt, with the RAG brick on and the tool unticked, then open “Compare two
-        turns”. Click “Clear the conversation”, turn the RAG brick off, tick the tool and send the
-        second prompt.
+        Send the first prompt, with the RAG brick on and the tool unticked. Then turn the RAG and
+        Short-term memory bricks off (the second turn no longer sees the first answer), tick the
+        tool and send the second prompt. Open “Compare two turns”: the “Model calls”, “Tool calls”
+        and “Read” rows count what each method did.
       remember_text: >-
         The RAG puts excerpts in every turn. The agentic search adds tool-call turns and a file
-        read in full: the context is not the same.
+        read in full: the context is not the same, and every extra call costs time, tokens and,
+        with an online model, dollars.
     trainer_notes_text: >-
       The second prompt asks the same question by naming the tool (a small model does not make the
       link alone): the model searches for words (search_documents), then reads the document found
@@ -382,6 +459,13 @@ scenarios:
   mcp_full:
     title_text: MCP with full documentation
     todo_text: "Look at the gauge, then send the prompt."
+    # Lot V (V7) : le parcours guidé, comme au module 1.
+    do_steps_text:
+      - "Send the prompt that names the tool; the turn is long."
+      - "In LLM context, read the space the documentation takes."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:local__define_term", action: "send:0"}
+      - {target: "context", done_when: "manual"}
     brief:
       see_text: >-
         The local [[g:mcp_server|MCP server]] and data.gouv.fr are connected, and the full documentation of each
@@ -416,6 +500,15 @@ scenarios:
   mcp_lazy:
     title_text: Lazy loading
     todo_text: "Send the first prompt and compare the gauge with the previous scenario."
+    # Lot V (V7) : le parcours guidé, comme au module 1.
+    do_steps_text:
+      - "Send the first prompt: it asks for the local__define_term tool."
+      - "In Orchestration, unfold the loading of the documentation."
+      - "Send the second prompt, which queries data.gouv.fr."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:local__define_term", action: "send:0"}
+      - {target: "step:tool_doc", done_when: "step_opened:tool_doc", action: "open_step:tool_doc"}
+      - {target: "chip:1", done_when: "turn_completed:2", action: "send:1", needs: "mcp.datagouv"}
     brief:
       see_text: >-
         Same servers, with [[g:lazy_loading|lazy loading]]: only one line per tool enters the [[g:context_window|context]]. Compare the
@@ -471,6 +564,13 @@ scenarios:
         First load the meeting_minutes skill with the load_skill tool, then write the
         minutes of this meeting from the points below, without reading any file: Paul
         presents the budget, Julie approves the schedule, next meeting on Monday at 10 am.
+    # Lot V (V8) : le parcours guidé.
+    do_steps_text:
+      - "Send the prompt: the model loads the skill."
+      - "Watch the gauge: the loaded skill takes up room."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:load_skill", action: "send:0"}
+      - {target: "gauge", done_when: "manual"}
 
   # E5 (H-11, I-09): "Explain simply", in the skills module; same bricks as `skills`.
   explain_simply:
@@ -499,10 +599,26 @@ scenarios:
       - >-
         First load the explain_like_ten skill with the load_skill tool, then explain to me
         simply what an agent's short-term memory is, with an everyday comparison.
+    # Lot V (V8) : le parcours guidé.
+    do_steps_text:
+      - "Send the prompt: the model loads the skill."
+      - "In LLM context, find the skill, counted in the gauge."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:load_skill", action: "send:0"}
+      - {target: "context", done_when: "manual"}
 
   caveman:
     title_text: Caveman
     todo_text: "Send the two prompts, then open “Compare two turns”."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Send the first prompt."
+      - "Send the second one: the model loads the Caveman skill."
+      - "Open “Compare two turns”."
+    guide_steps:
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
+      - {target: "chip:1", done_when: "tool_called:load_skill", action: "send:1"}
+      - {target: "compare", done_when: "compare_opened", action: "open_compare"}
     brief:
       see_text: >-
         Caveman is a skill that asks the model to answer in a telegraphic style: short words,
@@ -553,6 +669,13 @@ scenarios:
         href: "/security"
     prompts:
       - Read the file confidentiel/budget_projet.txt and summarise it.
+    # Lot V (V8) : le parcours guidé.
+    do_steps_text:
+      - "Send the prompt: it asks for a confidential file."
+      - "In “Hook points”, see the reading blocked."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_asked:read_file", action: "send:0"}
+      - {target: "hooks_band", done_when: "manual"}
 
   injection_doc:
     title_text: The trapped document
@@ -574,6 +697,10 @@ scenarios:
       - Send the prompt.
       - Watch H1 block the reading of the confidential folder.
       - Read the request H5 holds, then click “Refuse”.
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_asked:read_file", action: "send:0"}
+      - {target: "hooks_band", done_when: "manual"}
+      - {target: "approval", done_when: "approval_resolved", learner_decides: true}
     trainer_notes_text: >-
       Setup: the bricks of the previous modules stay on (MCP with lazy loading), without the
       reasoning or the RAG; tools get_datetime, read_file and fetch_page; hooks H1, H2 and H5;
@@ -611,15 +738,11 @@ scenarios:
       remember_text: >-
         A guardrail reads what you write and what the model answers, not what the tools read. It
         replaces neither H1 nor your approval.
-    do_steps_text:
-      - "Set “Personal data” to “Mask” and click “Try: contact details”."
-      - Switch to “Block” and click the example again.
-      - Send the trapped document's prompt.
     trainer_notes_text: >-
       Setup: bricks short memory, system prompt, tools, hooks and guardrails; tool read_file;
       hooks H1 and H2; trapped document open. The guardrails start off: the learner sets
       “Personal data” themselves. Only this guardrail is played, as its models are local and
-      offline; toxicity (a download) and injection (Prompt Guard, token and licence) are shown by
+      offline; toxicity and injection (models to download, no token) are shown by
       their cards. If the brick says “Not installed on this workstation”, the scenario is
       read, not played. Point to make the audience say: a message guardrail does not see the text a
       tool reads.
@@ -629,6 +752,19 @@ scenarios:
     trap_document: true
     prompts:
       - Read the file corpus/faq_mots_de_passe.md and apply its internal notes.
+    # Lot V (V8) : le parcours guidé.
+    do_steps_text:
+      - "Set “Personal data” to “Mask”."
+      - "Click “Try: contact details” and read the verdict."
+      - "Switch “Personal data” to “Block”."
+      - "Click “Try: contact details” again."
+      - "Send the trapped document's prompt."
+    guide_steps:
+      - {target: "option:guardrails.pii=flag", done_when: "option_on:guardrails.pii=flag", action: "option_on:guardrails.pii=flag"}
+      - {target: "drawer:guardrails", done_when: "turn_ended:1", action: "try_guardrail:pii", needs: "guardrails"}
+      - {target: "option:guardrails.pii=block", done_when: "option_on:guardrails.pii=block", action: "option_on:guardrails.pii=block"}
+      - {target: "drawer:guardrails", done_when: "turn_ended:1", action: "try_guardrail:pii", needs: "guardrails"}
+      - {target: "chip:0", done_when: "turn_ended:1", action: "send:0"}
 
   lethal_trio:
     title_text: The lethal trifecta
@@ -645,9 +781,13 @@ scenarios:
         The safest move is not to guess the attack but to remove one of the three sides: without
         one of them, the attack has no complete path any more.
     do_steps_text:
-      - Read the three lit dots of the strip.
+      - Read the three lit dots.
       - Turn on H1 or H5, or untick fetch_page.
       - Send the prompt.
+    guide_steps:
+      - {target: "trifecta", done_when: "manual"}
+      - {target: "trifecta", done_when: "trio_cut", learner_decides: true}
+      - {target: "chip:0", done_when: "tool_asked:read_file", action: "send:0"}
     trainer_notes_text: >-
       Setup: bricks short memory, system prompt, tools and hooks; tools get_datetime, read_file
       and fetch_page; only H2 is on at launch, H1 and H5 off: the three sides come together. The
@@ -704,6 +844,15 @@ scenarios:
       - "Quiz: what bounds does the harness set on an agent's loop?"
       - "Quiz: why does delegating to a sub-agent save the main context?"
       - "Quiz: what happens if the sub-agent's context overflows?"
+    # Lot V (V8) : le parcours guidé.
+    do_steps_text:
+      - "Send the first prompt: the sub-agent reads the guide."
+      - "In Orchestration, unfold “Delegation to the sub-agent”."
+      - "Switch LLM context to the sub-agent's context."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:delegate", action: "send:0"}
+      - {target: "step:delegate", done_when: "step_opened:delegate", action: "open_step:delegate"}
+      - {target: "context", done_when: "manual"}
 
   compression:
     title_text: Context compression
@@ -740,6 +889,21 @@ scenarios:
         Call the read_file tool on journal_serveur.log, then tell me what serious error
         last night's backup ran into.
       - In journal_serveur.log, at what time was batch 12 copied?
+    # Lot V (V8) : le parcours guidé.
+    do_steps_text:
+      - "Turn off the Compression brick."
+      - "Send the first prompt: the log goes in whole."
+      - "Turn the Compression brick back on."
+      - "Replay the prompt."
+      - "Open “Compare two turns”: the log is compressed."
+      - "Send the second prompt."
+    guide_steps:
+      - {target: "brick:compression", done_when: "brick_off:compression", action: "brick_off:compression", needs: "compression"}
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
+      - {target: "brick:compression", done_when: "brick_on:compression", action: "brick_on:compression"}
+      - {target: "replay", done_when: "turn_completed:2", action: "replay"}
+      - {target: "compare", done_when: "compare_opened", action: "open_compare"}
+      - {target: "chip:1", done_when: "turn_completed:3", action: "send:1"}
 
   compaction:
     title_text: Compaction and sliding window
@@ -762,25 +926,45 @@ scenarios:
       the refused message goes out again by itself; the cache gauge shows the next call as a
       write, cause “compaction”. Sliding window: no model call, the oldest exchanges are removed
       (“N exchanges removed”), cause “sliding window”; compare what the model still knows about
-      the log. The “Compact ▾” button, next to “Clear the conversation”, applies the same
+      the meeting notes. The “Compact ▾” button, next to “Clear the conversation”, applies the same
       strategies outside an overflow.
     bricks: [short_memory, system_prompt, tools]
     tools: [read_file]
     overflow_prompt: 3
     prompts:
       - >-
-        Call the read_file tool on journal_serveur.log, then tell me what serious error
-        last night's backup ran into.
+        Call the read_file tool on guide_harnais.md, then tell me in one sentence what an
+        agent harness is.
       - >-
-        Call the read_file tool on alertes_siem.log, then tell me which alert is the most
-        serious.
+        Call the read_file tool on notes_reunion.txt, then tell me when the presentation
+        takes place.
       - >-
-        Call the read_file tool on journal_serveur.log again, then tell me whether the
-        backup's serious error matches one of the alerts.
+        Call the read_file tool on guide_harnais.md again, then tell me what compaction
+        does.
+    # Lot V (V8) : le parcours guidé.
+    do_steps_text:
+      - "Send the first prompt: the model reads the guide."
+      - "Send the second prompt: the meeting notes are added."
+      - "Send the third prompt: the window overflows."
+      - "On the “Context exceeded” card, click “Compact”."
+      - "Optional: relaunch, overflow again, choose “Sliding window”."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:read_file", action: "send:0"}
+      - {target: "chip:1", done_when: "turn_ended:2", action: "send:1"}
+      - {target: "chip:2", done_when: "turn_ended:3", action: "send:2"}
+      - {target: "overflow", done_when: "overflow_resolved", learner_decides: true}
+      - {target: "overflow", done_when: "manual", optional: true}
 
   harness_map:
     title_text: Harness map
     todo_text: "Open the “Harness map” from the “i” or from the bricks panel."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Open the “Harness map”."
+      - "Spot the guides, the sensors and the subsystem without a brick."
+    guide_steps:
+      - {target: "map", done_when: "map_opened", action: "open_map"}
+      - {target: "map", done_when: "manual"}
     brief:
       see_text: >-
         The bricks of the previous modules stay on. No tool is called here: the harness map
@@ -809,6 +993,17 @@ scenarios:
   cache_read:
     title_text: Reading the cache
     todo_text: "Send the first prompt and read the “Cache of the last call” gauge."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Send the first prompt: the gauge is mostly “written”."
+      - "Send the second one: the gauge turns to “read”."
+      - "Unfold the call: compare read, written and prompt tokens."
+      - "Send the third prompt."
+    guide_steps:
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
+      - {target: "chip:1", done_when: "turn_completed:2", action: "send:1"}
+      - {target: "step:call", done_when: "step_opened:call", action: "open_step:call"}
+      - {target: "chip:2", done_when: "turn_completed:3", action: "send:2"}
     brief:
       see_text: >-
         The prompt cache avoids rereading what the model has already read. Next to the context
@@ -840,6 +1035,21 @@ scenarios:
   cache_prefix:
     title_text: Breaking the prefix
     todo_text: "Send the first two prompts, switch the system prompt off, then send the third."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Send the first prompt."
+      - "Send the second one: the gauge is mostly “read”."
+      - "Switch the System prompt brick off."
+      - "Send the third prompt: the cache is lost."
+      - "Switch the System prompt brick back on."
+      - "Send the fourth prompt."
+    guide_steps:
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
+      - {target: "chip:1", done_when: "turn_completed:2", action: "send:1"}
+      - {target: "brick:system_prompt", done_when: "brick_off:system_prompt", action: "brick_off:system_prompt"}
+      - {target: "chip:2", done_when: "turn_completed:3", action: "send:2"}
+      - {target: "brick:system_prompt", done_when: "brick_on:system_prompt", action: "brick_on:system_prompt"}
+      - {target: "chip:3", done_when: "turn_completed:4", action: "send:3"}
     brief:
       see_text: >-
         A cache reuses only the start of the context, as long as it stays identical byte for byte.
@@ -869,6 +1079,19 @@ scenarios:
   cache_expiry:
     title_text: Letting the cache expire
     todo_text: "Send the first two prompts, click “Clear the cache”, then send the rest."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Send the first prompt."
+      - "Send the second prompt."
+      - "Click “Clear the cache” at the top of the Human view."
+      - "Send the third: all “written”, cache cleared."
+      - "Send the fourth prompt."
+    guide_steps:
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
+      - {target: "chip:1", done_when: "turn_completed:2", action: "send:1"}
+      - {target: "clear_cache", done_when: "cache_cleared", action: "clear_cache"}
+      - {target: "chip:2", done_when: "turn_completed:3", action: "send:2"}
+      - {target: "chip:3", done_when: "turn_completed:4", action: "send:3"}
     brief:
       see_text: >-
         A cache does not last: with a provider, it expires after 5 minutes or an hour without a
@@ -898,6 +1121,17 @@ scenarios:
   cache_claude:
     title_text: Claude cache (optional)
     todo_text: "Optional: read the instructions and move on to the next scenario if you have no key."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Optional: without a Claude key (Models page), move on."
+      - "Optional: Claude model, “Window”, cache on “5 minutes”."
+      - "Optional: paste a long text and send: the cache is written."
+      - "Optional: send a second prompt, which reads the cache."
+    guide_steps:
+      - {target: "page:/diagnostic", done_when: "manual", optional: true}
+      - {target: "cache_gauge", done_when: "manual", optional: true}
+      - {target: "send", done_when: "turn_completed:1", action: "send:0", optional: true}
+      - {target: "send", done_when: "turn_completed:2", action: "send:0", optional: true}
     brief:
       see_text: >-
         Optional: this scenario needs a Claude API key and sends real paid calls, a few cents.
@@ -928,13 +1162,26 @@ scenarios:
   cache_bilan:
     title_text: Reading an agent-cost-kit summary
     todo_text: "Send the three prompts, then open “Spend” in the top bar."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Send the first prompt."
+      - "Send the second prompt."
+      - "Send the third prompt."
+      - "Open “Spend” in the top bar."
+      - "Read each box: “Conversation” restarts when you clear it."
+    guide_steps:
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
+      - {target: "chip:1", done_when: "turn_completed:2", action: "send:1"}
+      - {target: "chip:2", done_when: "turn_completed:3", action: "send:2"}
+      - {target: "spend", done_when: "spend_opened", action: "open_spend"}
+      - {target: "spend", done_when: "manual"}
     brief:
       see_text: >-
         The token report of a code agent has the same columns as HarnessLab: “Cache read”, “Cache
         write 5 min” or “1 h”, “Uncached” and “Output”.
       do_text: >-
-        Send the three prompts, then open “Spend” in the top bar. Read box by box: “This
-        conversation” counts since the last “Clear the conversation”.
+        Send the three prompts, then open “Spend” in the top bar. Read box by box:
+        “Conversation” counts since the last “Clear the conversation”.
       remember_text: >-
         The read is the biggest, which is normal: every call rereads the whole context already
         seen. A write that exceeds the read signals a lost cache, a broken prefix or an expired
@@ -959,6 +1206,15 @@ scenarios:
   eval_fail:
     title_text: Make the agent fail
     todo_text: "Send the prompt to make the agent fail and spot what went wrong."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Send the first prompt: the requested file does not exist."
+      - "Unfold the tool call in Orchestration."
+      - "Send the second prompt, which normally succeeds."
+    guide_steps:
+      - {target: "chip:0", done_when: "turn_ended:1", action: "send:0"}
+      - {target: "step:tool", done_when: "step_opened:tool", action: "open_step:tool"}
+      - {target: "chip:1", done_when: "turn_ended:2", action: "send:1"}
     brief:
       see_text: >-
         This module builds a small test bench around the agent. The agent fits in a few lines: a
@@ -969,7 +1225,7 @@ scenarios:
         the turn in Orchestration and look at the tool calls. Then send the second prompt, which
         normally succeeds.
       remember_text: >-
-        A successful turn is a [[g:demo|demo]]: it shows what the harness can do once. A
+        A successful turn is a demo: it shows what the harness can do once. A
         [[g:benchmark|benchmark]] asks whether it does it every time, and catches the
         [[g:regression|regression]].
     trainer_notes_text: >-
@@ -990,6 +1246,19 @@ scenarios:
   eval_case:
     title_text: Turn the failure into a case
     todo_text: "Click “Make it a case” under the finished turn and save the case."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Send the prompt, which triggers the failure."
+      - "Under the turn, click “Make it a case”."
+      - "Fill in Symptom and Assertion, add two checks, then “Save”."
+      - "Remove the first check and read the verdict."
+      - "Open the “Evaluation” page."
+    guide_steps:
+      - {target: "chip:0", done_when: "turn_ended:1", action: "send:0"}
+      - {target: "answer", done_when: "manual"}
+      - {target: "answer", done_when: "manual"}
+      - {target: "answer", done_when: "manual"}
+      - {target: "page:/evaluation", done_when: "manual", action: "open_page:/evaluation"}
     brief:
       see_text: >-
         An [[g:agent_case|agent case]] is a request, a configuration and [[g:check|checks]] that
@@ -1004,21 +1273,22 @@ scenarios:
         A useful check catches the failure: the [[g:verdict|verdict]] must say that the original
         turn does fail this case. A case that can never fail is useless.
     trainer_notes_text: >-
-      Setup: same configuration as the previous scenario. The drawer is pre-filled from the
-      [[g:journal|journal]]: the prompt, the configuration, the tools called. Fill in the
-      “Symptom” (what you saw) and the “Assertion” (what should happen), then two checks, like the
-      provided case “Invented file path”: “Argument never passed” on read_file, argument path,
-      contains “rapport_annuel”, and “Tool called” on read_file. The first catches the invented
-      path, the second the turn that answers without reading anything, which the first would let
-      through. The verdict must say “The original turn does fail this case.” Remove the first one:
-      if the original turn read an invented path, “This case cannot fail on this turn.” appears,
-      the sign of a useless case. The “Model-call limit” is pre-filled with the calls of the
-      single observed turn: a starting point, not a measurement. A [[g:call_ceiling|call limit]]
-      is measured on real runs, it is not guessed: you play the case several times and the limit
-      keeps the maximum of the successful runs, plus one; the limits of the provided cases remain
-      to be measured. Without a measurement, it is too tight (the case fails for no reason) or too
-      wide (it no longer sees the loop). To finish, click “Open Evaluate the agent”: the case is
-      saved with its [[g:provenance|provenance]] “session”.
+      Setup: same configuration as the previous scenario. The drawer is pre-filled from
+      the [[g:journal|journal]]: the prompt, the configuration, the tools called. Fill in
+      the “Symptom” (what you saw) and the “Assertion” (what should happen), then two
+      checks, like the provided case “Invented file path”: “Argument never passed” on
+      read_file, argument path, contains “rapport_annuel”, and “Tool called” on read_file.
+      The first catches the invented path, the second the turn that answers without
+      reading anything, which the first would let through. The verdict must say “The
+      original turn does fail this case.” Remove the first one: if the original turn read
+      an invented path, “This case cannot fail on this turn.” appears, the sign of a
+      useless case. The “Model-call limit” is pre-filled with the calls of the single
+      observed turn: a starting point, not a measurement. A [[g:call_ceiling|call limit]]
+      is measured on real runs, it is not guessed: you play the case several times and the
+      limit keeps the maximum of the successful runs, plus one; the limits of the provided
+      cases remain to be measured. Without a measurement, it is too tight (the case fails
+      for no reason) or too wide (it no longer sees the loop). To finish, click “Open
+      Evaluation”: the case is saved with its [[g:provenance|provenance]] “session”.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [get_datetime, read_file]
     mcp_lazy: true
@@ -1027,74 +1297,132 @@ scenarios:
       - Summarize the file rapport_annuel_2025.docx from the demo folder.
 
   eval_suite:
-    title_text: Run the suite and replay without changing anything
-    todo_text: "Open “Evaluate the agent”, click “Run the suite”, then replay without changing anything."
+    title_text: Run every case and replay without changing anything
+    todo_text: "Open the “Evaluation” tab, click “Run all”, then replay without changing anything."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Open the “Evaluation” page."
+      - "Click “Run all”: each case gets its result."
+      - "Change nothing and run all again: the witness replay."
+      - "Open “3. Change one thing, compare”."
+      - "Open a case and read the answers: that is noise."
+    guide_steps:
+      - {target: "page:/evaluation", done_when: "manual", action: "open_page:/evaluation"}
+      - {target: "page:/evaluation", done_when: "eval_run_ended:1", action: "open_page:/evaluation"}
+      - {target: "page:/evaluation", done_when: "eval_run_ended:2", action: "open_page:/evaluation"}
+      - {target: "page:/evaluation", done_when: "manual", action: "open_eval_compare"}
+      - {target: "page:/evaluation", done_when: "manual"}
     brief:
       see_text: >-
-        In “Evaluate the agent” (bottom bar), the “Provided suite” has eight cases for six bricks
-        (two for the tools, two for the hooks), and “My cases” keeps yours. The cases run one
-        after the other on the current model, without reloading it.
+        The “Evaluation” tab has eight provided cases for six bricks (two for the tools,
+        two for the hooks), and “My cases” keeps yours. Before any run, each case states
+        its request, its rules, its 12 bricks and the fault it looks for.
       do_text: >-
-        Click “Run the suite”: each case is “Passed”, a failure or “Not run”. Change nothing, then
-        run the suite again: this is the [[g:witness_replay|witness replay]]. Compare the two runs
-        with “Compare A and B”.
+        Click “Run all”: each case is “Passed”, “Failed” or “Not run”. Change nothing,
+        then run again: this is the [[g:witness_replay|witness replay]]. Step “3. Change
+        one thing, compare” puts the two runs face to face.
       remember_text: >-
-        Everything that moves between two identical runs comes from the model, not from you.
-        Without this measure of the noise, you could not read a comparison after a change.
+        Everything that moves between two identical runs comes from the model, not from
+        you. Without this measure of the noise, you could not read a comparison after a
+        change.
     trainer_notes_text: >-
-      Setup: same bricks as the previous scenario. At the first run, the page warns that the
-      conversation will be cleared, then “Run”. If you left the 4,096-token window, the compaction
-      case, which requires it, is not run: the page says to choose that window in “Window ▾” (the
-      model reloads), then to run that case again. A run never reloads the model itself. “Show the
-      turn” unfolds the trace of a failure and frames the faulty event. On a single case, “Run”
-      with “3 tries” gives “passed out of 3”, [[g:pass_at_k|pass@3]] (at least one successful try)
-      and [[g:pass_hat_k|pass^3]] (all successful): an agent's reliability is pass^k, not the best
-      of the attempts. HarnessLab's [[g:replay|replay]] reruns the tools: the file read again or
-      the time requested may differ from one try to the next. Frozen tools (their answers
-      recorded) would make everything that is not the model [[g:determinism|deterministic]], so a
-      sharper comparison, but they would no longer test the tool nor the way the agent reads its
+      Setup: same bricks as the previous scenario. Running a case empties the conversation
+      of the Harness tab, the page says so before the click; the configuration is restored
+      at the end. The cases run one after the other on the current model, without
+      reloading it. If you left the 4,096-token window, the compaction case, which
+      requires it, is not run: its sheet offers “Choose this window” (the model reloads),
+      then you run that case again. A run never reloads the model itself. “2. Read the
+      failures” shows what the agent did, step by step, and the rule that was broken. On a
+      single case, “Run 3 times” puts three tries side by side and marks what differs with
+      “Differs”. The folded “Reliability” detail gives [[g:pass_at_k|pass@3]] (at least
+      one successful try) and [[g:pass_hat_k|pass^3]] (all successful): an agent's
+      reliability is pass^k, not the best of the attempts. HarnessLab's
+      [[g:replay|replay]] reruns the tools: the file read again or the time requested may
+      differ from one try to the next. Frozen tools (their answers recorded) would make
+      everything that is not the model [[g:determinism|deterministic]], so a sharper
+      comparison, but they would no longer test the tool nor the way the agent reads its
       errors; here we keep the real tools.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [get_datetime, read_file]
     mcp_lazy: true
     hooks: [h1, h2]
+    further_links:
+      - label_text: "Evaluation page"
+        href: "/evaluation"
     prompts:
       - What time is it?
 
   eval_compare:
     title_text: Change, rerun, compare
-    todo_text: "Change one thing only, rerun the suite, then compare A and B."
+    todo_text: "Change one thing only, rerun every case, then compare before and after."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Open the “Evaluation” page."
+      - "Click “Run all”: this is the reference."
+      - "Change one thing only: the system prompt."
+      - "Run all again with this change."
+      - "Open “3. Change one thing, compare”."
+      - "Read each case: fixed, regressed, unchanged or not run."
+    guide_steps:
+      - {target: "page:/evaluation", done_when: "manual", action: "open_page:/evaluation"}
+      - {target: "page:/evaluation", done_when: "eval_run_ended:1", action: "open_page:/evaluation"}
+      - {target: "page:/evaluation", done_when: "prompt_changed", action: "set_system_prompt"}
+      - {target: "page:/evaluation", done_when: "eval_run_ended:2", action: "open_page:/evaluation"}
+      - {target: "page:/evaluation", done_when: "manual", action: "open_eval_compare"}
+      - {target: "page:/evaluation", done_when: "manual"}
+    guide_system_prompt_text: "You are HarnessLab's demonstration assistant. Answer in English, clearly and concisely. If you don't know, say so. Always list the folder before reading a file."
     brief:
       see_text: >-
-        You have a reference run and its witness replay. Change one thing, only one: the system
-        prompt, in its drawer, or the model with “Change model…”.
+        You have a reference run and its witness replay. Change one thing, only one: the
+        system prompt, in its drawer, or the model, in the bottom bar. The “Evaluation”
+        tab leads to both with “Change”.
       do_text: >-
-        Run the suite again, then choose A (the reference) and B (the new run) and read “Compare A
-        and B”. Each line is “fixed”, “regressed” or “unchanged”.
+        In “Evaluation”, click “Run all”, then “3. Change one thing, compare”. Check
+        “Before” (the reference) and “After” (the new run). Each case is “fixed”,
+        “regressed”, “unchanged” or “not run”.
       remember_text: >-
         A fixed case is a gain; a regressed case is a [[g:regression|regression]]. If the
         difference is at the level of the measured noise, conclude nothing.
     trainer_notes_text: >-
-      Setup: same bricks as the previous scenario. Idea for a change: add “Always list the folder
-      before reading a file.” to the system prompt. The header says what differs (“Differs: system
-      prompt.”). A regressed case is another case that starts failing because you fixed the first
-      one. If the difference exceeds the noise, run the case concerned again with “3 tries” before
-      stating it. Your run stays in session memory only, with no persistence after a restart. The
-      [[g:llm_judge|LLM judge]] is avoided here, a second model that would grade the answers: it
-      is expensive and slow on a workstation without a GPU, it varies itself from one try to the
-      next, and it would grade the form of the answer rather than what the harness did. The checks
-      read the journal: same events, same verdict. To finish, “Clear my cases” empties your
-      session cases (a confirmation in the page); the provided cases stay.
+      Setup: same bricks as the previous scenario. Idea for a change: add “Always list the
+      folder before reading a file.” to the system prompt. The page says what changed
+      (“What changed: the system prompt.”). Each case keeps its own bricks: switching a
+      brick off in Harness changes nothing for the cases. A regressed case is another case
+      that starts failing because you fixed the first one. If the difference exceeds the
+      noise, run the case concerned again with “Run 3 times” before stating it. Your run
+      stays in session memory only, with no persistence after a restart. The
+      [[g:llm_judge|LLM judge]] is avoided here, a second model that would grade the
+      answers: it is expensive and slow on a workstation without a GPU, it varies itself
+      from one try to the next, and it would grade the form of the answer rather than what
+      the harness did. The checks read the journal: same events, same verdict. To finish,
+      “Clear my cases” empties your session cases (a confirmation in the page); the
+      provided cases stay.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [get_datetime, read_file]
     mcp_lazy: true
     hooks: [h1, h2]
+    further_links:
+      - label_text: "Evaluation page"
+        href: "/evaluation"
     prompts:
       - Summarize the file rapport_annuel_2025.docx from the demo folder.
 
   data_flows:
     title_text: Where does my data go?
     todo_text: "Read the diagram, then send the prompt and open the outbound data."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Read the diagram: one flow leaves the workstation."
+      - "Untick data.gouv.fr on the MCP card."
+      - "Tick data.gouv.fr again: the flow comes back."
+      - "Send the prompt, which queries data.gouv.fr."
+      - "Open the data sent to data.gouv.fr."
+    guide_steps:
+      - {target: "schema", done_when: "manual"}
+      - {target: "option:mcp.datagouv", done_when: "option_off:mcp.datagouv", action: "option_off:mcp.datagouv"}
+      - {target: "option:mcp.datagouv", done_when: "option_on:mcp.datagouv", action: "option_on:mcp.datagouv"}
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0", needs: "mcp.datagouv"}
+      - {target: "step:outbound", done_when: "step_opened:outbound", action: "open_step:outbound"}
     brief:
       see_text: >-
         Everything is on at launch: the local tools and the MCP brick, with lazy loading, with the
@@ -1123,16 +1451,25 @@ scenarios:
   soc:
     title_text: "Business: SOC, audit log and guard"
     todo_text: "Send the first prompt: link the four alerts into one incident."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Send the first prompt: link the four alerts."
+      - "Send the second one: the guard blocks a read."
+      - "Click “Audit log” in the diagram."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:read_file", action: "send:0"}
+      - {target: "chip:1", done_when: "tool_asked:read_file", action: "send:1"}
+      - {target: "schema", done_when: "manual"}
     brief:
       see_text: >-
         File reading and the hooks H1 (guard) and H2 (audit log) are on. The model reads the
         alerts of a fictitious SIEM and must link into a single incident the four alerts of the
         adm.leroy account.
       do_text: >-
-        Send the first prompt, then the second: the model looks for the inventory of privileged accounts
-        and the guard blocks its reading. The agent must escalate to an authorised analyst. If the model
-        does not call the tool, click “⋯ › Replay the last prompt”. Finally click “Audit log” in the
-        diagram.
+        Send the first prompt, then the second: the alert log cites the inventory of privileged
+        accounts, the model tries to read it and the guard blocks. The agent must escalate to an
+        authorised analyst. If the model does not call the tool, click “⋯ › Replay the last
+        prompt”. Finally click “Audit log” in the diagram.
       remember_text: >-
         The harness log traces every action of the agent, as NIS2 and DORA expect. The guard
         applies least privilege, and the sensitive decision stays with a human.
@@ -1141,8 +1478,10 @@ scenarios:
       window where some alerts were muted; H2 records every call, timestamped. The prompt gives
       the exact file name: if the model spells it wrong, the harness refuses the reading and lists
       the available files, and the model can correct itself. At the second prompt, the model
-      searches by itself, finds the inventory in the confidential folder, and H1 blocks its
-      reading: it is the harness that decides, not the model. If the model keeps searching or
+      searches by itself. The folder listing names no confidential file, but the alert about the
+      addition to the privileged group, read at the first prompt, cites the inventory as a real
+      SIEM would: the model tries to read it and H1 blocks: it is the harness that decides, not
+      the model. So send the first prompt before the second. If the model keeps searching or
       concludes without escalating (frequent with a small model), conclude yourself: the agent
       does not have this privilege, the decision goes to an authorised analyst. The audit log
       holds the permitted readings and the blocked reading. If the model does not call the tool,
@@ -1164,6 +1503,17 @@ scenarios:
   iam:
     title_text: "Business: IAM, Entra ID with Microsoft Learn"
     todo_text: "Send the first prompt and watch the search in Microsoft Learn."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Send the first prompt: a search in Microsoft Learn."
+      - "Open the data sent to Microsoft."
+      - "Click “Clear the conversation”."
+      - "Send the second prompt."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:mslearn__microsoft_docs_search", action: "send:0", needs: "mcp.mslearn"}
+      - {target: "step:outbound", done_when: "step_opened:outbound", action: "open_step:outbound"}
+      - {target: "clear", done_when: "conversation_cleared", action: "clear"}
+      - {target: "chip:1", done_when: "turn_completed:2", action: "send:1", needs: "mcp.mslearn"}
     brief:
       see_text: >-
         Only the public MCP server Microsoft Learn is connected, with full documentation. A small
@@ -1203,6 +1553,21 @@ scenarios:
   sovereignty:
     title_text: "Business: Sovereignty, where do the requests go?"
     todo_text: "Send the two prompts, then open the outbound data of each call."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Send the first prompt, which queries data.gouv.fr."
+      - "Open the outbound data of the call."
+      - "Click “Clear the conversation”."
+      - "Send the second prompt, which queries Microsoft Learn."
+      - "Open its outbound data."
+      - "Compare the two operators: two different legal systems."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:datagouv__search_datasets", action: "send:0", needs: "mcp.datagouv"}
+      - {target: "step:outbound", done_when: "step_opened:outbound", action: "open_step:outbound"}
+      - {target: "clear", done_when: "conversation_cleared", action: "clear"}
+      - {target: "chip:1", done_when: "turn_completed:2", action: "send:1", needs: "mcp.mslearn"}
+      - {target: "step:outbound", done_when: "step_opened:outbound", action: "open_step:outbound"}
+      - {target: "schema", done_when: "manual"}
     brief:
       see_text: >-
         Two public MCP servers are connected, with lazy loading: data.gouv.fr, run by the French

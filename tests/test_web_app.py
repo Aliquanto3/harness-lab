@@ -55,7 +55,8 @@ def test_diagnostic_route_still_works(monkeypatch, tmp_path):
 
 # Story 2 (2026-09-30): the bar shared by the five pages, in a fixed order.
 # Lot 3 of 2026-10-04: /models redirects to « Diagnostic et modèles ».
-SITE_PAGES = ("/", "/llm", "/rag", "/mcp", "/security", "/diagnostic")  # story 10: /security
+# Story 10: /security; U7: /evaluation.
+SITE_PAGES = ("/", "/llm", "/rag", "/mcp", "/security", "/evaluation", "/diagnostic")
 BAR_PAGES = SITE_PAGES
 
 
@@ -78,7 +79,7 @@ def _site_nav(page: str) -> str:
 
 
 def test_every_page_opens_on_the_same_shared_bar(monkeypatch, tmp_path):
-    """Story 2 (2026-09-30): the same `nav.site-nav` at the head of the six pages, but for
+    """Story 2 (2026-09-30): the same `nav.site-nav` at the head of the seven pages, but for
     `aria-current` (one, on the page's own link): the brand, then the pages in a fixed order,
     then « Affichage ▾ » with the theme, the language and (lot C, C3) the projection mode. No
     `.page-tabs`, « ← Atelier » nor « Ouvrir HarnessLab » left."""
@@ -108,18 +109,39 @@ def test_every_page_opens_on_the_same_shared_bar(monkeypatch, tmp_path):
         assert "site-nav-brand" not in current[current.rindex("<a ") :], path
         hrefs = re.findall(r'<a href="([^"]*)"', nav)
         assert hrefs == ["/", *BAR_PAGES], (path, hrefs)
+        # V4: two decorative rules, before « Sécurité » and before « Modèles »; no tab has a
+        # pictogram; each tool has one of the set, never a character.
+        sep = '<span class="site-nav-sep" aria-hidden="true"></span>'
+        groups = [re.findall(r'<a href="([^"]*)"', part) for part in nav.split(sep)]
+        assert groups == [
+            ["/", "/", "/llm", "/rag", "/mcp"],
+            ["/security", "/evaluation"],
+            ["/diagnostic"],
+        ], path
+        assert "data-icon" not in nav, path
+        for button, name in (
+            ("bar-log-toggle", "scroll"),
+            ("glossary-toggle", "book"),
+            ("display-menu-toggle", "contrast"),
+        ):
+            face = nav[nav.index(f'id="{button}"') :]
+            face = face[: face.index("</button>")]
+            assert re.findall(r'href="/static/icons\.svg#i-([\w-]+)"', face) == [name], path
+            assert not set("◐▾?") & set(re.sub(r"<[^>]*>", "", face)), (path, button)
         assert '<a href="/" class="site-nav-brand">HarnessLab</a>' in nav
         assert 'data-i18n-aria-label="common.links.pages" data-i18n-links>' in nav
         for control in ('id="display-menu"', 'id="theme-picker"', 'id="language-picker"'):
             assert control in nav, (path, control)
+        # C4: reduced to its symbol, « Affichage » keeps its name on hover.
+        assert 'title="Affichage" data-i18n-title="common.display.menu"' in nav, path
         assert nav.index("/diagnostic") < nav.index('id="display-menu"'), path
-        # Lot C (C3, K-03): the projection mode on the six pages, in « Affichage ▾ », after the
+        # Lot C (C3, K-03): the projection mode on the seven pages, in « Affichage ▾ », after the
         # language (site-nav.js applies it); one copy of the bar, so no page lacks it.
         assert nav.count('id="projection-toggle"') == 1, path
         assert nav.index('id="language-picker"') < nav.index('id="projection-toggle"'), path
         assert 'data-i18n="main.projection.name"' in nav, path
         navs[path] = nav.replace(' aria-current="page"', "")
-    assert len(set(navs.values())) == 1, "the five copies of the bar differ"
+    assert len(set(navs.values())) == 1, "the seven copies of the bar differ"
 
 
 def test_the_main_screen_bar_is_under_the_panes(monkeypatch, tmp_path):
@@ -700,3 +722,67 @@ def test_the_main_screen_holds_the_projection_stage(monkeypatch, tmp_path):
     stage = client.get("/static/stage.js")
     assert stage.status_code == 200 and "export function createStage" in stage.text
     assert '"harness_lab.stage"' in stage.text
+
+
+def test_other_models_route_lists_the_registry_without_loading_anything(monkeypatch, tmp_path):
+    """J1: `GET /api/other_models` (SPEC contract 1): five categories, one card per model with
+    the contract's fields, nothing found on the disk of a new poste."""
+    client = _client(_build(monkeypatch, tmp_path))
+    answer = client.get("/api/other_models")
+    assert answer.status_code == 200
+    body = answer.json()
+    assert set(body) == {"batch", "categories", "models", "undeclared"}
+    assert [c["id"] for c in body["categories"]] == [
+        "embedding",
+        "reranking",
+        "decision",
+        "guardrail",
+        "compression",
+    ]
+    assert sum(c["count"] for c in body["categories"]) == len(body["models"])
+    fields = {
+        "key", "category", "name_text", "publisher_text", "role_text", "used_by", "files_mb",
+        "ram_mb", "ram_source", "license", "hosting", "provider_text", "state", "reason_text",
+        "download_target", "activable", "declared",
+        "consequence_text", "rebuild_index",  # J6
+        "key_env",  # Z4: the name of the variable the key came from, never the key
+    }  # fmt: skip
+    for card in body["models"]:
+        assert set(card) == fields
+        assert card["state"] in {"active", "available", "to_download", "downloading", "unavailable"}
+    keys = [card["key"] for card in body["models"]]
+    assert len(keys) == len(set(keys))
+    assert "decision:openrouter" in keys and "compression:rules" in keys
+    assert body["undeclared"] == []
+
+
+def test_the_models_page_has_two_tabs_and_a_second_panel(monkeypatch, tmp_path):
+    """J3: « LLM » (selected, holds the existing zones) and « Autres modèles » (hidden), the
+    welcome and the checks under them, for both; the tabs script and style are served."""
+    client = _client(_build(monkeypatch, tmp_path))
+    page = client.get("/diagnostic").text
+    assert 'id="models-tabs" role="tablist"' in page
+    assert 'id="models-tab-llm" data-tab="llm" aria-selected="true"' in page
+    assert 'id="models-tab-other" data-tab="other" aria-selected="false"' in page
+    assert (
+        'id="models-panel-other" role="tabpanel" aria-labelledby="models-tab-other" hidden' in page
+    )
+    tabs = page.index('id="models-tabs"')
+    # S19: at the top of the page, above what both tabs share.
+    assert page.index("<h1") < tabs < page.index('id="g3-price-alerts"')
+    assert tabs < page.index('id="welcome"') < page.index('id="checks-panel"')
+    assert page.index('id="checks-panel"') < page.index('id="models-panel-llm"')
+    assert page.index('id="filters-panel"') < page.index('id="candidates"')
+    assert page.index('id="candidates"') < page.index('id="models-panel-other"')
+    assert 'foldedNode("specialized"' not in page and "specializedOpen" not in page
+    script = client.get("/static/other-models.js")
+    assert script.status_code == 200
+    assert '"autres-modeles"' in script.text and "hashchange" in script.text
+    assert "ArrowRight" in script.text
+    assert client.get("/static/other-models.css").status_code == 200
+    # J4: the tab's root, no waiting sentence, and the stream's relay to the tab's script.
+    assert 'id="other-models-root"' in page and "other-models-pending" not in page
+    assert '"session_state", "harness_error", "effect_applied"' in page
+    assert '"models-stream"' in page and '"models-stream"' in script.text
+    assert '"/api/intentions/download_model"' in script.text
+    assert '"/api/intentions/stop"' in script.text

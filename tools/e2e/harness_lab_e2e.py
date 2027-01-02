@@ -13,7 +13,9 @@ Run by `stack.py`: `python tools/e2e/harness_lab_e2e.py --port N`.
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
+import time
 from pathlib import Path
 
 from harness_lab import cli  # installs the network guard before anything else
@@ -66,8 +68,52 @@ def _install_quota_trace() -> None:
     factory._traced = traced_or_marked
 
 
+def _install_workshop_reranker_stand_in() -> None:
+    """J5: Qwen3-Reranker's file is a sparse file of its declared size (the e2e run never
+    downloads 600 MB), so its declared sha256 cannot match: the check answers the declared
+    value for that one file name and reads every other file as before."""
+    from harness_lab.rag import index as rag_index
+
+    declared = {
+        "qwen3-reranker-0.6b-q8_0.gguf": (
+            "22c9979ce4fbcdc5acdc310c6641c32797eff1aa980b8f7a2db8a8ea23429a48"
+        ),
+        # J6: multilingual-e5-small, made the brick's embedding then rebuilt, the same way.
+        "multilingual-e5-small-q8_0.gguf": (
+            "e011debc1208e31bf7b6aebee2d9fc8bd2ca11694a77ed66ac9d0c9d0a877c93"
+        ),
+    }
+    read = rag_index.file_sha256
+
+    def sha_or_stand_in(path):  # noqa: ANN001, ANN202
+        return declared.get(Path(path).name) or read(path)
+
+    rag_index.file_sha256 = sha_or_stand_in
+
+
+_install_workshop_reranker_stand_in()
 _install_quota_trace()
-embedding.open_embedder = lambda model: FakeEmbedder(model_id=model.id)
+
+
+class _SizedEmbedder(FakeEmbedder):
+    """J6: the fake vectors padded with zeros to the model's declared dimensions (e5: 384), so
+    an index built by another declared model fits it."""
+
+    def __init__(self, model) -> None:  # noqa: ANN001
+        super().__init__(model_id=model.id)
+        self.dims = model.dims
+
+    def _sized(self, vectors):  # noqa: ANN001, ANN202
+        return [v + [0.0] * (self.dims - len(v)) for v in vectors]
+
+    def embed_queries(self, texts):  # noqa: ANN001, ANN201
+        return self._sized(super().embed_queries(texts))
+
+    def embed_passages(self, texts):  # noqa: ANN001, ANN201
+        return self._sized(super().embed_passages(texts))
+
+
+embedding.open_embedder = _SizedEmbedder
 reranker.open_reranker = lambda model: _E2EReranker(model_id=model.id)  # story 16
 
 if os.environ.get("HARNESS_LAB_E2E_NO_HEADROOM") == "1":
@@ -90,6 +136,20 @@ if os.environ.get("HARNESS_LAB_E2E_NO_GREENOPS") == "1":
 
     _green_find_spec = greenops._find_spec
     greenops._find_spec = lambda name: None if name == "codecarbon" else _green_find_spec(name)
+
+
+def _no_real_program(args, **kw):
+    """S13: an « Installer » clicked in a run never reaches uv: a slow failure instead, its
+    output holding a proxy password the screen must not show."""
+    time.sleep(4)
+    return subprocess.CompletedProcess(
+        args, 1, "", "error: Failed to fetch via http://jean:S3cretProxy@proxy.local:8080"
+    )
+
+
+from harness_lab import extras  # noqa: E402
+
+extras.run_program = _no_real_program
 
 if __name__ == "__main__":
     raise SystemExit(cli.main())

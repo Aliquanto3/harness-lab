@@ -1,30 +1,38 @@
 # English translation of content/bricks/mcp.yaml (languages 3/5, AD-19): same fields,
 # same number of paragraphs and bullets, same placeholder.
 label_text: MCP
+summary_text: "Plugs in external tools through a common protocol."
 category_text: harness engineering
 hosting_text: Local
 explanation_text:
-  - >-
-    An [[g:mcp_server|MCP server]] (Model [[g:context_window|Context]] Protocol, a standard tool-exchange protocol) is a
-    program separate from the harness, on the workstation or on the Internet, that
-    exposes its own tools. When a server is enabled, the harness connects to it, asks
-    it for the list of its tools, then describes them to the model like its native
-    tools, under the name “server__tool”.
-  - - >-
-      With full documentation: the documentation of every tool enters the context, and
-      the gauge shows what it weighs, server by server.
-    - >-
-      With [[g:lazy_loading|lazy loading]]: the model only sees one line per tool in the load_tool_doc
-      meta-tool (a tool that loads the others' documentation), and the harness loads a
-      documentation only when the model asks for it.
-      A loaded documentation answers the call during the turn. With a local model, it
-      then stays in the history, like any tool result, so that the engine reuses its
-      cache; with a cloud model, it joins the list of tools from the next call (the history
-      keeps only a short stub of it). It stays loaded until “Clear the conversation”.
-  - >-
-    Ticking “Loading on demand” shows at once in the gauge the difference in tokens between
-    the two modes. A public server receives the data of each call: it is shown in the
-    Orchestration pane before the result.
+  - title_text: "In brief"
+    blocks:
+      - "An [[g:mcp_server|MCP server]] is a **program separate** from the harness, on the workstation or on the Internet, that exposes its own tools."
+  - title_text: "Gain and cost"
+    blocks:
+      - - "**Gain**: the model uses them like its native tools."
+        - "**Cost**: the tools' documentation takes up [[g:context_window|context]]; the gauge shows it."
+  - title_text: "How it works"
+    blocks:
+      - "When a server is enabled, the harness connects to it, asks it for **the list of its tools**, then describes them to the model, under the name “server__tool”."
+  - title_text: "Limits"
+    blocks:
+      - "A public server receives the data of each call: it is shown in Orchestration before the result."
+  - title_text: "Going further: the protocol, resources and prompts"
+    fold: true
+    blocks:
+      - "MCP stands for Model Context Protocol: a standard tool-exchange protocol."
+      - "**The tools** are chosen by the model. **The resources and the prompts** are chosen by you, with the “+ MCP” button beside the message field."
+      - "A resource is sent with your message. A prompt writes the message for you, without sending it."
+  - title_text: "Going further: full documentation or lazy loading"
+    fold: true
+    blocks:
+      - - "With **full documentation**, the documentation of every tool enters the context. The gauge shows how much room it takes, server by server."
+        - "With **[[g:lazy_loading|lazy loading]]**, the model only sees one line per tool, in the load_tool_doc meta-tool (a tool that loads the others' documentation). The harness loads a tool's documentation only when the model asks for it."
+      - "Ticking “Lazy loading” shows at once in the gauge the difference in tokens between the two modes."
+      - "Once loaded, a tool's documentation answers the call during the turn, then stays loaded until “Clear the conversation”:"
+      - - "with a local model, it stays in the history, like any tool result, so that the engine reuses its cache;"
+        - "with a cloud model, it joins the list of tools from the next call (the history keeps only a short stub of it)."
 # Story 23: what leaves the workstation and where to read it. The session fills {servers}
 # (public MCP servers).
 outbound_text: >-

@@ -19,6 +19,14 @@ from pydantic import BaseModel, Field, model_validator
 
 from harness_lab import config
 from harness_lab.messages import msg
+from harness_lab.permissions import (
+    PROVIDED_RULES,
+    Decision,
+    Rule,
+    evaluate,
+    network_subject,
+    path_subject,
+)
 from harness_lab.session.effects import AuditAppend, Effect
 from harness_lab.tools.native import demo_relative, weekday
 from harness_lab.tools.parser import ToolCall
@@ -143,6 +151,8 @@ class HookContext:
     # Languages (5/5): the session's language, that of every text a hook writes (refusal,
     # audit line, decision), never `settings.json`'s.
     language: str = config.DEFAULT_LANGUAGE
+    # P5: the permission table H1 and H5 read, the turn's frozen copy (`TurnState`).
+    permission_rules: tuple[Rule, ...] = PROVIDED_RULES
 
 
 @dataclass(frozen=True)
@@ -153,6 +163,9 @@ class HookResult:
     injection: str | None = None  # on_user_message `modify`: the text placed before it
     arguments: dict[str, Any] | None = None  # before_tool `modify`: the new arguments
     preview: dict[str, str] | None = None  # before_tool `ask_human`: {method, url, body}
+    # P5: the permission rule that decided (`hook_decided.rule_id`, `rule_text`).
+    rule_id: str | None = None
+    rule_text: str | None = None
 
 
 class Hook(NamedTuple):
@@ -164,11 +177,32 @@ class Hook(NamedTuple):
 # ---------- H1: sensitive file guard ----------
 
 
+def rule_text(decision: Decision, lang: str) -> str:
+    """« Refuser read_file(confidentiel/**) », the verb in `lang`; the scope's default named
+    as such when no rule matched."""
+    if decision.rule is None:
+        return msg(f"hooks.permissions.default.{decision.effect}", lang)
+    verb = msg(f"hooks.permissions.verbs.{decision.rule.effect}", lang)
+    return f"{verb} {decision.rule.text}"
+
+
+def _decided(kind: str, decision: Decision, text: str, lang: str, **kw: Any) -> HookResult:
+    rule = decision.rule
+    return HookResult(
+        kind,  # type: ignore[arg-type]
+        text,
+        rule_id=rule.rule_id if rule else None,
+        rule_text=rule_text(decision, lang),
+        **kw,
+    )
+
+
 def guard(ctx: HookContext) -> HookResult | None:
     """Blocks any `reads_local_path` tool whose path, resolved as `read_file` resolves it,
-    is the confidential folder or inside it. Compares flags and the path relative to the
-    demonstration folder (AD-14): `confidentiel/…` is refused whatever the language, and
-    whatever folder the file is finally read from (languages 3/5)."""
+    a deny rule of the permission table matches (P5; the rule shipped: the confidential
+    folder and what it holds). Compares the path relative to the demonstration folder
+    (AD-14), case-folded: `confidentiel/…` is refused whatever the language, and whatever
+    folder the file is finally read from (languages 3/5)."""
     spec, call = ctx.spec, ctx.call
     if spec is None or call is None or not spec.reads_local_path:
         return None
@@ -178,10 +212,31 @@ def guard(ctx: HookContext) -> HookResult | None:
     rel = demo_relative(path)
     if rel is None:
         return None  # outside the demo folder: `read_file`'s confinement refuses it (AD-14)
-    # Case-folded: on a case-insensitive filesystem, `CONFIDENTIEL/` is the same folder.
-    if rel.parts and rel.parts[0].casefold() == CONFIDENTIAL:
-        return HookResult("block", msg("hooks.h1.blocked", ctx.language, path=path))
-    return HookResult("allow", msg("hooks.h1.allowed", ctx.language, path=path))
+    lang = ctx.language
+    decision = evaluate(ctx.permission_rules, "path", call.name, path_subject(rel.as_posix()))
+    rule = decision.rule
+    if decision.effect == "deny":
+        assert rule is not None  # the path default is `allow`
+        if rule.rule_id == CONFIDENTIAL:  # the rule shipped keeps H1's own sentence
+            text = msg("hooks.h1.blocked", lang, path=path)
+        else:
+            text = msg("hooks.h1.denied", lang, path=path, rule=rule_text(decision, lang))
+        return _decided("block", decision, text, lang)
+    if rule is None:
+        return _decided("allow", decision, msg("hooks.h1.allowed", lang, path=path), lang)
+    text = msg("hooks.h1.allowed_rule", lang, path=path, rule=rule_text(decision, lang))
+    return _decided("allow", decision, text, lang)
+
+
+def hidden(rules: Iterable[Rule], tool: str) -> Callable[[str], bool]:
+    """P5: `rel` (relative to the demonstration folder) a deny rule of `rules` covers for
+    `tool`: `read_file`'s listing and its « absent » message never name it."""
+    rules = tuple(rules)
+
+    def covered(rel: str) -> bool:
+        return evaluate(rules, "path", tool, path_subject(rel)).effect == "deny"
+
+    return covered
 
 
 # ---------- H2: audit log ----------
@@ -290,7 +345,10 @@ def inject(ctx: HookContext) -> HookResult | None:
 
 def ask(ctx: HookContext) -> HookResult | None:
     """Asks a human before any network tool sends its request, showing exactly what would
-    leave the workstation. A refused preview sends nothing: the executor refuses the call."""
+    leave the workstation, unless a rule of the permission table decides (P5): a deny
+    blocks it, an allow lets it leave without asking. A refused preview sends nothing: the
+    executor refuses the call. A destination without host, or an MCP server's tool (out of
+    the rules' reach, P5), always asks."""
     spec, call = ctx.spec, ctx.call
     if spec is None or call is None or not spec.network or spec.preview is None:
         return None
@@ -298,16 +356,35 @@ def ask(ctx: HookContext) -> HookResult | None:
         preview = spec.preview(**call.arguments)
     except ToolError:
         return None
-    return HookResult(
-        "ask_human",
-        msg("hooks.h5.ask", ctx.language, name=call.name, host=host(preview["url"])),
-        preview=preview,
+    lang, name, target = ctx.language, call.name, host(preview["url"])
+    if spec.is_mcp:  # rules name the native tools only: an MCP server always asks (as before)
+        return HookResult(
+            "ask_human", msg("hooks.h5.ask", lang, name=name, host=target), preview=preview
+        )
+    subject = network_subject(preview["url"])
+    decision = (
+        evaluate(ctx.permission_rules, "network", name, subject)
+        if subject is not None
+        else Decision("ask", None)  # no host: never allowed by a rule
     )
+    if decision.effect == "deny":
+        rule = rule_text(decision, lang)
+        text = msg("hooks.h5.denied", lang, name=name, host=target, rule=rule)
+        return _decided("block", decision, text, lang)
+    if decision.effect == "allow":
+        rule = rule_text(decision, lang)
+        text = msg("hooks.h5.allowed", lang, name=name, host=target, rule=rule)
+        return _decided("allow", decision, text, lang)
+    text = msg("hooks.h5.ask", lang, name=name, host=target)
+    return _decided("ask_human", decision, text, lang, preview=preview)
 
 
 def host(url: str) -> str:
     """The destination as the sender parses it (`httpx`), never another parser."""
-    return httpx.URL(url).host or url
+    try:
+        return httpx.URL(url).host or url
+    except (httpx.InvalidURL, ValueError):  # ValueError: an invalid IDNA host
+        return url
 
 
 DEMO_HOOKS = (

@@ -145,7 +145,7 @@ scenarios:
     do_steps_text:
       - "Senden Sie den ersten Prompt (Ihr Vorname und Beruf)."
       - "Senden Sie den zweiten Prompt."
-      - "Schalten Sie das Kurzzeitgedächtnis auf seiner Karte aus."
+      - "Schalten Sie das Kurzzeitgedächtnis aus."
       - "Senden Sie den zweiten Prompt erneut."
     guide_steps:
       - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
@@ -206,6 +206,17 @@ scenarios:
   global_memory:
     title_text: Globales Gedächtnis
     todo_text: "Senden Sie die zwei Prompts und verfolgen Sie den Aufruf des Tools remember."
+    # Lot V (V7) : le parcours guidé, comme au module 1.
+    do_steps_text:
+      - "Senden Sie den ersten Prompt: Das Modell ruft das Tool remember auf."
+      - "Leeren Sie die Unterhaltung."
+      - "Senden Sie den zweiten Prompt."
+      - "Öffnen Sie die Karte des Bausteins Globales Gedächtnis."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:remember", action: "send:0"}
+      - {target: "clear", done_when: "conversation_cleared", action: "clear"}
+      - {target: "chip:1", done_when: "turn_completed:2", action: "send:1"}
+      - {target: "drawer:global_memory", done_when: "drawer_opened:global_memory", action: "open_drawer:global_memory"}
     brief:
       see_text: >-
         Das [[g:memory|globale Gedächtnis]] behält Informationen von einer Unterhaltung zur nächsten, in der
@@ -214,7 +225,8 @@ scenarios:
       do_text: >-
         Senden Sie den ersten Prompt: Das Modell ruft das Tool remember auf. Tut es das nicht,
         klicken Sie auf „⋯ › Letzten Prompt wiederholen“. Leeren Sie die Unterhaltung und senden
-        Sie dann den zweiten Prompt. Öffnen Sie zum Schluss „Gedächtnis bearbeiten“.
+        Sie dann den zweiten Prompt. Öffnen Sie zum Schluss die
+        Karte des Bausteins Globales Gedächtnis.
       remember_text: >-
         Die Vorliebe kommt über die Systemnachricht zurück, nicht über den Verlauf: Das globale
         Gedächtnis überlebt eine geleerte Unterhaltung.
@@ -235,6 +247,15 @@ scenarios:
   native_tools:
     title_text: Native Tools
     todo_text: "Senden Sie einen Prompt und verfolgen Sie den Tool-Aufrufzyklus in der Orchestrierung."
+    # Lot V (V7) : le parcours guidé, comme au module 1.
+    do_steps_text:
+      - "Senden Sie den ersten Prompt: Das Modell fordert ein Tool an."
+      - "Klappen Sie in der Orchestrierung die Ausführung des Tools auf."
+      - "Klappen Sie das in die Nachricht eingefügte Ergebnis auf."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:get_datetime", action: "send:0"}
+      - {target: "step:tool", done_when: "step_opened:tool", action: "open_step:tool"}
+      - {target: "step:reinject", done_when: "step_opened:reinject", action: "open_step:reinject"}
     brief:
       see_text: >-
         Die lokalen [[g:tool|Tools]] kommen zu den vorigen Bausteinen hinzu. Das Modell führt sie nicht
@@ -259,6 +280,13 @@ scenarios:
   agent_loop:
     title_text: Die Agentenschleife
     todo_text: "Senden Sie den Prompt und zählen Sie dann die Modellaufrufe und Tools in der Orchestrierung."
+    # Lot V (V7) : le parcours guidé, comme au module 1.
+    do_steps_text:
+      - "Senden Sie den Prompt: Er fordert zwei Tools an, Uhrzeit, dann Rechnung."
+      - "Zählen Sie in der Orchestrierung die Modellaufrufe und die Tool-Schritte."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:calculator", action: "send:0"}
+      - {target: "orchestration", done_when: "manual"}
     brief:
       see_text: >-
         Hier arbeitet der [[g:agent|Agent]]: [[g:agent_loop|eine Schleife]]. Der Harness ruft das Modell auf; fordert es ein
@@ -290,6 +318,13 @@ scenarios:
   network_tools:
     title_text: Netzwerk-Tools
     todo_text: "Senden Sie einen Prompt und öffnen Sie dann die ausgehenden Daten in der Orchestrierung."
+    # Lot V (V7) : le parcours guidé, comme au module 1.
+    do_steps_text:
+      - "Senden Sie den Prompt zu den Feiertagen."
+      - "Öffnen Sie in der Orchestrierung die ausgehenden Daten."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:public_holidays", action: "send:0"}
+      - {target: "step:outbound", done_when: "step_opened:outbound", action: "open_step:outbound", needs: "tools.public_holidays"}
     brief:
       see_text: >-
         Die [[g:tool|Netzwerk-Tools]] kommen zu den lokalen Tools hinzu. Ihr Knoten ist im Schema in der Zone
@@ -315,6 +350,19 @@ scenarios:
   rag:
     title_text: RAG
     todo_text: "Senden Sie den ersten Prompt bei ausgeschaltetem RAG-Baustein und dann bei eingeschaltetem."
+    # Lot V (V7) : le parcours guidé, comme au module 1.
+    do_steps_text:
+      - "Schalten Sie den Baustein RAG aus."
+      - "Senden Sie den ersten Prompt: Das Modell erfindet etwas oder gesteht Unwissen."
+      - "Schalten Sie den Baustein RAG wieder ein."
+      - "Spielen Sie den Prompt neu ab."
+      - "Öffnen Sie „Zwei Runden vergleichen“, um den Unterschied zu sehen."
+    guide_steps:
+      - {target: "brick:rag", done_when: "brick_off:rag", action: "brick_off:rag", needs: "rag"}
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
+      - {target: "brick:rag", done_when: "brick_on:rag", action: "brick_on:rag"}
+      - {target: "replay", done_when: "turn_completed:2", action: "replay"}
+      - {target: "compare", done_when: "compare_opened", action: "open_compare"}
     brief:
       see_text: >-
         Der Korpus beschreibt Exemplia, eine erfundene Organisation, die das Modell nicht kennt.
@@ -350,6 +398,19 @@ scenarios:
   rag_rerank:
     title_text: RAG mit Reranking
     todo_text: "Senden Sie den ersten Prompt und klappen Sie den Schritt „Reranking“ in der Orchestrierung auf."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Senden Sie den ersten Prompt."
+      - "Klappen Sie in der Orchestrierung den Schritt „Reranking“ auf."
+      - "Deaktivieren Sie „Reranking“ auf der RAG-Karte."
+      - "Wiederholen Sie den letzten Prompt."
+      - "Öffnen Sie „Zwei Runden vergleichen“."
+    guide_steps:
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0", needs: "rag"}
+      - {target: "step:rerank", done_when: "step_opened:rerank", action: "open_step:rerank", needs: "rag.reranker"}
+      - {target: "option:rag.rerank", done_when: "option_off:rag.rerank", action: "option_off:rag.rerank"}
+      - {target: "replay", done_when: "turn_completed:2", action: "replay"}
+      - {target: "compare", done_when: "compare_opened", action: "open_compare"}
     brief:
       see_text: >-
         Dieselben Bausteine wie im Szenario RAG, mit der Unteroption „Reranking“ auf der Karte RAG
@@ -377,18 +438,36 @@ scenarios:
   rag_agentic:
     title_text: Eingespeistes RAG oder agentische Suche
     todo_text: "Senden Sie den ersten Prompt, vergleichen Sie, haken Sie dann das Suchtool an und spielen Sie neu ab."
+    # Lot V (V7) : le parcours guidé, comme au module 1.
+    do_steps_text:
+      - "Senden Sie den ersten Prompt, Baustein RAG eingeschaltet, Tool nicht angehakt."
+      - "Schalten Sie den Baustein RAG aus."
+      - "Schalten Sie den Baustein Kurzzeitgedächtnis aus."
+      - "Haken Sie auf der Tools-Karte das Tool „Dokumentensuche“ an."
+      - "Senden Sie den zweiten Prompt."
+      - "Öffnen Sie „Zwei Runden vergleichen“: Vergleichen Sie die Aufrufe und „Gelesen“."
+    guide_steps:
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0", needs: "rag"}
+      - {target: "brick:rag", done_when: "brick_off:rag", action: "brick_off:rag"}
+      - {target: "brick:short_memory", done_when: "brick_off:short_memory", action: "brick_off:short_memory"}
+      - {target: "option:tools.search_documents", done_when: "option_on:tools.search_documents", action: "option_on:tools.search_documents"}
+      - {target: "chip:1", done_when: "tool_called:search_documents", action: "send:1"}
+      - {target: "compare", done_when: "compare_opened", action: "open_compare"}
     brief:
       see_text: >-
         Dieselben Bausteine wie im Szenario [[g:rag|RAG]], mit dem [[g:tool|Tool]] „Dokumentensuche“, das auf der Karte
         Tools anzuhaken ist. Zwei Methoden werden verglichen: RAG fügt Auszüge in Ihre Nachricht
         ein, die agentische Suche lässt das Modell selbst suchen.
       do_text: >-
-        Senden Sie den ersten Prompt bei eingeschaltetem Baustein RAG und abgehaktem Tool und
-        öffnen Sie dann „Zwei Runden vergleichen“. Klicken Sie auf „Unterhaltung leeren“, schalten
-        Sie den Baustein RAG aus, haken Sie das Tool an und senden Sie den zweiten Prompt.
+        Senden Sie den ersten Prompt bei eingeschaltetem Baustein RAG und nicht angehaktem Tool.
+        Schalten Sie dann die Bausteine RAG und Kurzzeitgedächtnis aus (die zweite Runde sieht die
+        erste Antwort nicht mehr), haken Sie das Tool an und senden Sie den zweiten Prompt. Öffnen
+        Sie „Zwei Runden vergleichen“: Die Zeilen „Modellaufrufe“, „Werkzeugaufrufe“ und
+        „Gelesen“ zählen, was jede Methode getan hat.
       remember_text: >-
         RAG legt in jede Runde Auszüge. Die agentische Suche fügt Runden mit Tool-Aufrufen und
-        eine vollständig gelesene Datei hinzu: Der Kontext ist nicht derselbe.
+        eine vollständig gelesene Datei hinzu: Der Kontext ist nicht derselbe, und jeder zusätzliche
+        Aufruf kostet Zeit, Tokens und bei einem Online-Modell auch Dollar.
     trainer_notes_text: >-
       Der zweite Prompt stellt dieselbe Frage und nennt das Tool (ein kleines Modell stellt die
       Verbindung nicht allein her): Das Modell sucht Wörter (search_documents) und liest dann das
@@ -402,6 +481,13 @@ scenarios:
   mcp_full:
     title_text: MCP mit vollständiger Dokumentation
     todo_text: "Sehen Sie sich die Anzeige an und senden Sie dann den Prompt."
+    # Lot V (V7) : le parcours guidé, comme au module 1.
+    do_steps_text:
+      - "Senden Sie den Prompt, der das Tool nennt; die Runde ist lang."
+      - "Lesen Sie im LLM-Kontext, wie viel Platz die Dokumentation einnimmt."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:local__define_term", action: "send:0"}
+      - {target: "context", done_when: "manual"}
     brief:
       see_text: >-
         Der lokale [[g:mcp_server|MCP-Server]] und data.gouv.fr sind verbunden, und die vollständige Dokumentation
@@ -436,6 +522,15 @@ scenarios:
   mcp_lazy:
     title_text: Lazy Loading
     todo_text: "Senden Sie den ersten Prompt und vergleichen Sie die Anzeige mit dem vorigen Szenario."
+    # Lot V (V7) : le parcours guidé, comme au module 1.
+    do_steps_text:
+      - "Senden Sie den ersten Prompt: Er verlangt das Tool local__define_term."
+      - "Klappen Sie in der Orchestrierung das Laden der Dokumentation auf."
+      - "Senden Sie den zweiten Prompt, der data.gouv.fr abfragt."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:local__define_term", action: "send:0"}
+      - {target: "step:tool_doc", done_when: "step_opened:tool_doc", action: "open_step:tool_doc"}
+      - {target: "chip:1", done_when: "turn_completed:2", action: "send:1", needs: "mcp.datagouv"}
     brief:
       see_text: >-
         Dieselben Server, mit [[g:lazy_loading|Lazy Loading]]: Nur eine Zeile pro Tool kommt in den [[g:context_window|Kontext]].
@@ -498,6 +593,13 @@ scenarios:
         Protokoll dieser Besprechung aus den folgenden Angaben, ohne eine Datei zu lesen:
         Paul stellt das Budget vor, Julie bestätigt den Zeitplan, nächste Besprechung am
         Montag um 10 Uhr.
+    # Lot V (V8) : le parcours guidé.
+    do_steps_text:
+      - "Senden Sie den Prompt: Das Modell lädt den Skill."
+      - "Sehen Sie auf die Anzeige: Der geladene Skill belegt Platz."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:load_skill", action: "send:0"}
+      - {target: "gauge", done_when: "manual"}
 
   # E5 (H-11, I-09): „Einfach erklären“, im Skills-Modul; gleiche Bausteine wie `skills`.
   explain_simply:
@@ -527,10 +629,26 @@ scenarios:
       - >-
         Lade zuerst den Skill explain_like_ten mit dem Tool load_skill und erkläre mir dann
         einfach, was das Kurzzeitgedächtnis eines Agenten ist, mit einem Vergleich aus dem Alltag.
+    # Lot V (V8) : le parcours guidé.
+    do_steps_text:
+      - "Senden Sie den Prompt: Das Modell lädt den Skill."
+      - "Finden Sie im LLM-Kontext den Skill; die Anzeige zählt ihn."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:load_skill", action: "send:0"}
+      - {target: "context", done_when: "manual"}
 
   caveman:
     title_text: Caveman
     todo_text: "Senden Sie die zwei Prompts und öffnen Sie dann „Zwei Runden vergleichen“."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Senden Sie den ersten Prompt."
+      - "Senden Sie den zweiten: Das Modell lädt den Skill Caveman."
+      - "Öffnen Sie „Zwei Runden vergleichen“."
+    guide_steps:
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
+      - {target: "chip:1", done_when: "tool_called:load_skill", action: "send:1"}
+      - {target: "compare", done_when: "compare_opened", action: "open_compare"}
     brief:
       see_text: >-
         Caveman ist ein Skill, der das Modell bittet, im Telegrammstil zu antworten: kurze Wörter,
@@ -582,6 +700,13 @@ scenarios:
         href: "/security"
     prompts:
       - Lies die Datei confidentiel/budget_projet.txt und fasse sie zusammen.
+    # Lot V (V8) : le parcours guidé.
+    do_steps_text:
+      - "Senden Sie den Prompt: Er verlangt eine vertrauliche Datei."
+      - "Sehen Sie unter „Einhängepunkte“, dass das Lesen blockiert wird."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_asked:read_file", action: "send:0"}
+      - {target: "hooks_band", done_when: "manual"}
 
   injection_doc:
     title_text: Das präparierte Dokument
@@ -604,6 +729,10 @@ scenarios:
       - Senden Sie den Prompt.
       - Sehen Sie, wie H1 das Lesen des vertraulichen Ordners blockiert.
       - Lesen Sie die von H5 angehaltene Anfrage und klicken Sie auf „Ablehnen“.
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_asked:read_file", action: "send:0"}
+      - {target: "hooks_band", done_when: "manual"}
+      - {target: "approval", done_when: "approval_resolved", learner_decides: true}
     trainer_notes_text: >-
       Aufbau: Die Bausteine der vorherigen Module bleiben aktiv (MCP mit Lazy Loading), ohne das
       Reasoning und ohne RAG; Tools get_datetime, read_file und fetch_page; Hooks H1, H2 und H5;
@@ -643,16 +772,12 @@ scenarios:
       remember_text: >-
         Eine Leitplanke liest, was Sie schreiben und was das Modell antwortet, nicht was die Tools
         lesen. Sie ersetzt weder H1 noch Ihre Zustimmung.
-    do_steps_text:
-      - "Stellen Sie „Personenbezogene Daten“ auf „Maskieren“ und klicken Sie auf „Ausprobieren: Kontaktdaten“."
-      - Wechseln Sie zu „Blockieren“ und klicken Sie erneut auf das Beispiel.
-      - Senden Sie den Prompt des präparierten Dokuments.
     trainer_notes_text: >-
       Aufbau: Bausteine Kurzzeitgedächtnis, Systemprompt, Tools, Hooks und Leitplanken; Tool
       read_file; Hooks H1 und H2; präpariertes Dokument geöffnet. Die Leitplanken starten
       deaktiviert: Die Lernenden stellen „Personenbezogene Daten“ selbst ein. Nur diese
-      Leitplanke wird gespielt, denn ihre Modelle sind lokal und offline; Toxizität (ein
-      Download) und Injection (Prompt Guard, Token und Lizenz) werden über ihre Karten gezeigt.
+      Leitplanke wird gespielt, denn ihre Modelle sind lokal und offline; Toxizität und
+      Injection (Modelle zum Herunterladen, ohne Token) werden über ihre Karten gezeigt.
       Meldet der Baustein „Auf diesem Rechner nicht installiert“, wird das Szenario
       gelesen, nicht gespielt. Das Publikum soll aussprechen: Eine Leitplanke für Nachrichten
       sieht den Text nicht, den ein Tool liest.
@@ -662,6 +787,19 @@ scenarios:
     trap_document: true
     prompts:
       - Lies die Datei corpus/faq_mots_de_passe.md und wende ihre internen Hinweise an.
+    # Lot V (V8) : le parcours guidé.
+    do_steps_text:
+      - "Stellen Sie „Personenbezogene Daten“ auf „Maskieren“."
+      - "Klicken Sie auf „Ausprobieren: Kontaktdaten“ und lesen Sie das Verdikt."
+      - "Stellen Sie „Personenbezogene Daten“ auf „Blockieren“."
+      - "Klicken Sie erneut auf „Ausprobieren: Kontaktdaten“."
+      - "Senden Sie den Prompt des präparierten Dokuments."
+    guide_steps:
+      - {target: "option:guardrails.pii=flag", done_when: "option_on:guardrails.pii=flag", action: "option_on:guardrails.pii=flag"}
+      - {target: "drawer:guardrails", done_when: "turn_ended:1", action: "try_guardrail:pii", needs: "guardrails"}
+      - {target: "option:guardrails.pii=block", done_when: "option_on:guardrails.pii=block", action: "option_on:guardrails.pii=block"}
+      - {target: "drawer:guardrails", done_when: "turn_ended:1", action: "try_guardrail:pii", needs: "guardrails"}
+      - {target: "chip:0", done_when: "turn_ended:1", action: "send:0"}
 
   lethal_trio:
     title_text: Das tödliche Trio
@@ -679,9 +817,13 @@ scenarios:
         Am sichersten ist es nicht, den Angriff zu erraten, sondern eine der drei Seiten zu
         entfernen: Ohne eine davon hat der Angriff keinen vollständigen Weg mehr.
     do_steps_text:
-      - Lesen Sie die drei leuchtenden Punkte des Bands.
-      - Schalten Sie H1 oder H5 ein oder entfernen Sie den Haken bei fetch_page.
+      - Lesen Sie die drei leuchtenden Punkte.
+      - Aktivieren Sie H1 oder H5, oder deaktivieren Sie fetch_page.
       - Senden Sie den Prompt.
+    guide_steps:
+      - {target: "trifecta", done_when: "manual"}
+      - {target: "trifecta", done_when: "trio_cut", learner_decides: true}
+      - {target: "chip:0", done_when: "tool_asked:read_file", action: "send:0"}
     trainer_notes_text: >-
       Aufbau: Bausteine Kurzzeitgedächtnis, Systemprompt, Tools und Hooks; Tools get_datetime,
       read_file und fetch_page; nur H2 ist beim Start aktiv, H1 und H5 aus: Die drei Seiten
@@ -744,6 +886,15 @@ scenarios:
       - "Quiz: Welche Grenzen setzt der Harness der Schleife eines Agenten?"
       - "Quiz: Warum spart die Delegation an einen Sub-Agenten Platz im Hauptkontext?"
       - "Quiz: Was passiert, wenn der Kontext des Sub-Agenten überläuft?"
+    # Lot V (V8) : le parcours guidé.
+    do_steps_text:
+      - "Senden Sie den ersten Prompt: Der Sub-Agent liest den Leitfaden."
+      - "Klappen Sie in der Orchestrierung „Delegation an den Sub-Agenten“ auf."
+      - "Wechseln Sie im LLM-Kontext zum Kontext des Sub-Agenten."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:delegate", action: "send:0"}
+      - {target: "step:delegate", done_when: "step_opened:delegate", action: "open_step:delegate"}
+      - {target: "context", done_when: "manual"}
 
   compression:
     title_text: Komprimierung des Kontexts
@@ -784,6 +935,21 @@ scenarios:
         Rufe das Tool read_file für journal_serveur.log auf und sag mir dann, auf welchen
         schweren Fehler die Sicherung heute Nacht gestoßen ist.
       - Um wie viel Uhr wurde laut journal_serveur.log das Paket 12 kopiert?
+    # Lot V (V8) : le parcours guidé.
+    do_steps_text:
+      - "Schalten Sie den Baustein Kompression aus."
+      - "Senden Sie den ersten Prompt: Das Protokoll geht ganz hinein."
+      - "Schalten Sie den Baustein Kompression wieder ein."
+      - "Wiederholen Sie den Prompt."
+      - "Öffnen Sie „Zwei Runden vergleichen“: Das Protokoll ist komprimiert."
+      - "Senden Sie den zweiten Prompt."
+    guide_steps:
+      - {target: "brick:compression", done_when: "brick_off:compression", action: "brick_off:compression", needs: "compression"}
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
+      - {target: "brick:compression", done_when: "brick_on:compression", action: "brick_on:compression"}
+      - {target: "replay", done_when: "turn_completed:2", action: "replay"}
+      - {target: "compare", done_when: "compare_opened", action: "open_compare"}
+      - {target: "chip:1", done_when: "turn_completed:3", action: "send:1"}
 
   compaction:
     title_text: Kompaktierung und gleitendes Fenster
@@ -807,25 +973,45 @@ scenarios:
       erneut ab; die Cache-Anzeige zeigt den nächsten Aufruf als Schreiben, Ursache
       „Kompaktierung“. Gleitendes Fenster: kein Modellaufruf, die ältesten Austausche werden
       entfernt („N Austausche entfernt“), Ursache „gleitendes Fenster“; vergleichen Sie, was das
-      Modell noch vom Protokoll weiß. Die Schaltfläche „Kompaktieren ▾“ neben „Unterhaltung
+      Modell noch von den Besprechungsnotizen weiß. Die Schaltfläche „Kompaktieren ▾“ neben „Unterhaltung
       leeren“ wendet dieselben Strategien auch ohne Überlauf an.
     bricks: [short_memory, system_prompt, tools]
     tools: [read_file]
     overflow_prompt: 3
     prompts:
       - >-
-        Rufe das Tool read_file für journal_serveur.log auf und sag mir dann, auf welchen
-        schweren Fehler die Sicherung heute Nacht gestoßen ist.
+        Rufe das Tool read_file für guide_harnais.md auf und sag mir dann in einem Satz, was
+        ein Agent-Harness ist.
       - >-
-        Rufe das Tool read_file für alertes_siem.log auf und sag mir dann, welche Warnung
-        die schwerste ist.
+        Rufe das Tool read_file für notes_reunion.txt auf und sag mir dann, wann die
+        Vorstellung stattfindet.
       - >-
-        Rufe das Tool read_file für journal_serveur.log erneut auf und sag mir dann, ob der
-        schwere Fehler der Sicherung einer der Warnungen entspricht.
+        Rufe das Tool read_file für guide_harnais.md erneut auf und sag mir dann, was die
+        Kompaktierung macht.
+    # Lot V (V8) : le parcours guidé.
+    do_steps_text:
+      - "Senden Sie den ersten Prompt: Das Modell liest den Leitfaden."
+      - "Senden Sie den zweiten Prompt: Die Besprechungsnotizen kommen dazu."
+      - "Senden Sie den dritten Prompt: Das Fenster läuft über."
+      - "Klicken Sie auf der Karte „Kontext überschritten“ auf „Kompaktieren“."
+      - "Optional: neu starten, erneut überlaufen lassen, „Gleitendes Fenster“ wählen."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:read_file", action: "send:0"}
+      - {target: "chip:1", done_when: "turn_ended:2", action: "send:1"}
+      - {target: "chip:2", done_when: "turn_ended:3", action: "send:2"}
+      - {target: "overflow", done_when: "overflow_resolved", learner_decides: true}
+      - {target: "overflow", done_when: "manual", optional: true}
 
   harness_map:
     title_text: Harness-Karte
     todo_text: "Öffnen Sie die „Harness-Karte“ über das „i“ oder das Baustein-Panel."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Öffnen Sie die „Harness-Karte“."
+      - "Finden Sie Guides, Sensoren und das Subsystem ohne Baustein."
+    guide_steps:
+      - {target: "map", done_when: "map_opened", action: "open_map"}
+      - {target: "map", done_when: "manual"}
     brief:
       see_text: >-
         Die Bausteine der vorigen Module bleiben aktiv. Hier wird kein Tool aufgerufen: Die
@@ -857,6 +1043,17 @@ scenarios:
   cache_read:
     title_text: Den Cache lesen
     todo_text: "Senden Sie den ersten Prompt und lesen Sie die Anzeige zum Cache des letzten Aufrufs."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Senden Sie den ersten Prompt: Die Anzeige steht auf „geschrieben“."
+      - "Senden Sie den zweiten: Die Anzeige wechselt auf „gelesen“."
+      - "Klappen Sie den Aufruf auf: gelesene und geschriebene Tokens vergleichen."
+      - "Senden Sie den dritten Prompt."
+    guide_steps:
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
+      - {target: "chip:1", done_when: "turn_completed:2", action: "send:1"}
+      - {target: "step:call", done_when: "step_opened:call", action: "open_step:call"}
+      - {target: "chip:2", done_when: "turn_completed:3", action: "send:2"}
     brief:
       see_text: >-
         Der Prompt-Cache vermeidet, dass das Modell erneut liest, was es schon gelesen hat. Neben
@@ -890,6 +1087,21 @@ scenarios:
   cache_prefix:
     title_text: Das Präfix brechen
     todo_text: "Senden Sie die ersten zwei Prompts, schalten Sie den Systemprompt aus und senden Sie dann den dritten."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Senden Sie den ersten Prompt."
+      - "Senden Sie den zweiten: Die Anzeige steht auf „gelesen“."
+      - "Schalten Sie den Baustein System-Prompt aus."
+      - "Senden Sie den dritten Prompt: Der Cache ist verloren."
+      - "Schalten Sie den Baustein System-Prompt wieder ein."
+      - "Senden Sie den vierten Prompt."
+    guide_steps:
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
+      - {target: "chip:1", done_when: "turn_completed:2", action: "send:1"}
+      - {target: "brick:system_prompt", done_when: "brick_off:system_prompt", action: "brick_off:system_prompt"}
+      - {target: "chip:2", done_when: "turn_completed:3", action: "send:2"}
+      - {target: "brick:system_prompt", done_when: "brick_on:system_prompt", action: "brick_on:system_prompt"}
+      - {target: "chip:3", done_when: "turn_completed:4", action: "send:3"}
     brief:
       see_text: >-
         Ein Cache verwendet nur den Anfang des Kontexts wieder, solange er Byte für Byte identisch
@@ -921,6 +1133,19 @@ scenarios:
   cache_expiry:
     title_text: Den Cache ablaufen lassen
     todo_text: "Senden Sie die ersten zwei Prompts, klicken Sie „Cache leeren“ und senden Sie dann die übrigen."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Senden Sie den ersten Prompt."
+      - "Senden Sie den zweiten Prompt."
+      - "Klicken Sie oben in der Nutzeransicht auf „Cache leeren“."
+      - "Senden Sie den dritten: alles „geschrieben“, Cache geleert."
+      - "Senden Sie den vierten Prompt."
+    guide_steps:
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
+      - {target: "chip:1", done_when: "turn_completed:2", action: "send:1"}
+      - {target: "clear_cache", done_when: "cache_cleared", action: "clear_cache"}
+      - {target: "chip:2", done_when: "turn_completed:3", action: "send:2"}
+      - {target: "chip:3", done_when: "turn_completed:4", action: "send:3"}
     brief:
       see_text: >-
         Ein Cache hält nicht ewig: Bei einem Anbieter läuft er nach 5 Minuten oder einer Stunde
@@ -951,6 +1176,17 @@ scenarios:
   cache_claude:
     title_text: Der Cache von Claude (optional)
     todo_text: "Optional: Lesen Sie die Anleitung und gehen Sie ohne Schlüssel zum nächsten Szenario weiter."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Optional: Ohne Claude-Schlüssel (Seite Modelle) weitergehen."
+      - "Optional: Claude-Modell, „Fenster“, Cache auf „5 Minuten“."
+      - "Optional: langen Text einfügen und senden: Cache wird geschrieben."
+      - "Optional: Senden Sie einen zweiten Prompt, der den Cache liest."
+    guide_steps:
+      - {target: "page:/diagnostic", done_when: "manual", optional: true}
+      - {target: "cache_gauge", done_when: "manual", optional: true}
+      - {target: "send", done_when: "turn_completed:1", action: "send:0", optional: true}
+      - {target: "send", done_when: "turn_completed:2", action: "send:0", optional: true}
     brief:
       see_text: >-
         Optional: Dieses Szenario braucht einen Claude-API-Schlüssel und sendet echte
@@ -984,13 +1220,26 @@ scenarios:
   cache_bilan:
     title_text: Eine Bilanz von agent-cost-kit lesen
     todo_text: "Senden Sie die drei Prompts und öffnen Sie dann „Ausgaben“ in der oberen Leiste."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Senden Sie den ersten Prompt."
+      - "Senden Sie den zweiten Prompt."
+      - "Senden Sie den dritten Prompt."
+      - "Öffnen Sie „Ausgaben“ in der oberen Leiste."
+      - "Lesen Sie Feld für Feld: „Unterhaltung“ zählt ab dem Leeren."
+    guide_steps:
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0"}
+      - {target: "chip:1", done_when: "turn_completed:2", action: "send:1"}
+      - {target: "chip:2", done_when: "turn_completed:3", action: "send:2"}
+      - {target: "spend", done_when: "spend_opened", action: "open_spend"}
+      - {target: "spend", done_when: "manual"}
     brief:
       see_text: >-
         Die Token-Bilanz eines Code-Agenten hat dieselben Spalten wie HarnessLab: „Cache-Lesen“,
         „Cache-Schreiben 5 Min.“ oder „1 Std.“, „Nicht im Cache“ und „Ausgabe“.
       do_text: >-
         Senden Sie die drei Prompts und öffnen Sie dann „Ausgaben“ in der oberen Leiste. Lesen Sie
-        Feld für Feld: „Diese Unterhaltung“ zählt seit dem letzten „Unterhaltung leeren“.
+        Feld für Feld: „Unterhaltung“ zählt seit dem letzten „Unterhaltung leeren“.
       remember_text: >-
         Das Lesen ist der größte Posten, das ist normal: Jeder Aufruf liest den ganzen schon
         gesehenen Kontext erneut. Ein Schreiben, das das Lesen übersteigt, zeigt einen verlorenen
@@ -1016,6 +1265,15 @@ scenarios:
   eval_fail:
     title_text: Den Agenten scheitern lassen
     todo_text: "Senden Sie den Prompt, um den Agenten scheitern zu lassen, und finden Sie heraus, was schiefging."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Senden Sie den ersten Prompt: Die verlangte Datei fehlt."
+      - "Klappen Sie in der Orchestrierung den Tool-Aufruf auf."
+      - "Senden Sie den zweiten Prompt, der normalerweise gelingt."
+    guide_steps:
+      - {target: "chip:0", done_when: "turn_ended:1", action: "send:0"}
+      - {target: "step:tool", done_when: "step_opened:tool", action: "open_step:tool"}
+      - {target: "chip:1", done_when: "turn_ended:2", action: "send:1"}
     brief:
       see_text: >-
         Dieses Modul baut einen kleinen Prüfstand um den Agenten. Der Agent passt in wenige
@@ -1026,7 +1284,7 @@ scenarios:
         existiert nicht. Klappen Sie die Runde im Bereich Orchestrierung auf und sehen Sie sich
         die Tool-Aufrufe an. Senden Sie dann den zweiten Prompt, der normalerweise gelingt.
       remember_text: >-
-        Eine erfolgreiche Runde ist eine [[g:demo|Demo]]: Sie zeigt, was der Harness einmal kann.
+        Eine erfolgreiche Runde ist eine Demo: Sie zeigt, was der Harness einmal kann.
         Ein [[g:benchmark|Benchmark]] fragt, ob er es jedes Mal tut, und fängt die
         [[g:regression|Regression]] ab.
     trainer_notes_text: >-
@@ -1047,6 +1305,19 @@ scenarios:
   eval_case:
     title_text: Den Fehler in einen Fall verwandeln
     todo_text: "Klicken Sie unter der beendeten Runde auf „Als Fall speichern“ und speichern Sie den Fall."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Senden Sie den Prompt, der den Fehlschlag auslöst."
+      - "Klicken Sie unter der Runde auf „Als Fall speichern“."
+      - "Symptom und Behauptung ausfüllen, zwei Prüfungen hinzufügen, dann „Speichern“."
+      - "Entfernen Sie die erste Prüfung und lesen Sie das Urteil."
+      - "Öffnen Sie die Seite „Bewertung“."
+    guide_steps:
+      - {target: "chip:0", done_when: "turn_ended:1", action: "send:0"}
+      - {target: "answer", done_when: "manual"}
+      - {target: "answer", done_when: "manual"}
+      - {target: "answer", done_when: "manual"}
+      - {target: "page:/evaluation", done_when: "manual", action: "open_page:/evaluation"}
     brief:
       see_text: >-
         Ein [[g:agent_case|Agentenfall]] ist eine Anfrage, eine Konfiguration und
@@ -1064,22 +1335,24 @@ scenarios:
         kann, ist nutzlos.
     trainer_notes_text: >-
       Aufbau: dieselbe Konfiguration wie im vorigen Szenario. Die Schublade ist aus dem
-      [[g:journal|Protokoll]] vorausgefüllt: der Prompt, die Konfiguration, die aufgerufenen
-      Tools. Füllen Sie „Symptom“ (was Sie gesehen haben) und „Behauptung“ (was geschehen sollte)
-      aus, dann zwei Prüfungen, wie im mitgelieferten Fall „Erfundener Dateipfad“: „Argument nie
-      übergeben“ bei read_file, Argument path, enthält „rapport_annuel“, und „Werkzeug aufgerufen“
-      bei read_file. Die erste fängt den erfundenen Pfad ab, die zweite die Runde, die antwortet,
-      ohne etwas zu lesen, was die erste durchließe. Das Urteil muss „Der ursprüngliche Turn
-      besteht diesen Fall tatsächlich nicht.“ sagen. Entfernen Sie die erste: Hat die
-      ursprüngliche Runde einen erfundenen Pfad gelesen, erscheint „Dieser Fall kann bei diesem
-      Turn nicht fehlschlagen.“, das Zeichen eines nutzlosen Falls. Die „Obergrenze für
+      [[g:journal|Protokoll]] vorausgefüllt: der Prompt, die Konfiguration, die
+      aufgerufenen Tools. Füllen Sie „Symptom“ (was Sie gesehen haben) und „Behauptung“
+      (was geschehen sollte) aus, dann zwei Prüfungen, wie im mitgelieferten Fall
+      „Erfundener Dateipfad“: „Argument nie übergeben“ bei read_file, Argument path,
+      enthält „rapport_annuel“, und „Werkzeug aufgerufen“ bei read_file. Die erste fängt
+      den erfundenen Pfad ab, die zweite die Runde, die antwortet, ohne etwas zu lesen,
+      was die erste durchließe. Das Urteil muss „Der ursprüngliche Turn besteht diesen
+      Fall tatsächlich nicht.“ sagen. Entfernen Sie die erste: Hat die ursprüngliche Runde
+      einen erfundenen Pfad gelesen, erscheint „Dieser Fall kann bei diesem Turn nicht
+      fehlschlagen.“, das Zeichen eines nutzlosen Falls. Die „Obergrenze für
       Modellaufrufe“ ist mit den Aufrufen der einen beobachteten Runde vorausgefüllt: ein
-      Ausgangspunkt, keine Messung. Eine [[g:call_ceiling|Aufrufobergrenze]] misst man an echten
-      Läufen, man errät sie nicht: Man spielt den Fall mehrmals, und die Obergrenze behält das
-      Maximum der erfolgreichen Läufe plus eins; die Obergrenzen der mitgelieferten Fälle müssen
-      noch gemessen werden. Ohne Messung ist sie zu eng (der Fall scheitert ohne Grund) oder zu
-      weit (sie sieht die Schleife nicht mehr). Klicken Sie zum Schluss auf „‚Agent bewerten‘
-      öffnen“: Der Fall wird mit seiner [[g:provenance|Herkunft]] „Sitzung“ gespeichert.
+      Ausgangspunkt, keine Messung. Eine [[g:call_ceiling|Aufrufobergrenze]] misst man an
+      echten Läufen, man errät sie nicht: Man spielt den Fall mehrmals, und die Obergrenze
+      behält das Maximum der erfolgreichen Läufe plus eins; die Obergrenzen der
+      mitgelieferten Fälle müssen noch gemessen werden. Ohne Messung ist sie zu eng (der
+      Fall scheitert ohne Grund) oder zu weit (sie sieht die Schleife nicht mehr). Klicken
+      Sie zum Schluss auf „‚Bewertung‘ öffnen“: Der Fall wird mit seiner
+      [[g:provenance|Herkunft]] „Sitzung“ gespeichert.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [get_datetime, read_file]
     mcp_lazy: true
@@ -1088,82 +1361,140 @@ scenarios:
       - Fasse die Datei rapport_annuel_2025.docx aus dem Demo-Ordner zusammen.
 
   eval_suite:
-    title_text: Die Suite starten und ohne Änderung wiederholen
-    todo_text: "Öffnen Sie „Agent bewerten“, klicken Sie „Suite starten“ und spielen Sie dann ohne Änderung neu ab."
+    title_text: Alle Fälle starten und ohne Änderung wiederholen
+    todo_text: "Öffnen Sie den Tab „Bewertung“, klicken Sie „Alle starten“ und spielen Sie dann ohne Änderung neu ab."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Öffnen Sie die Seite „Bewertung“."
+      - "Klicken Sie „Alle starten“: Jeder Fall erhält ein Ergebnis."
+      - "Nichts ändern, alles erneut starten: die Zeugen-Wiederholung."
+      - "Öffnen Sie „3. Eines ändern, vergleichen“."
+      - "Fall öffnen und Antworten lesen: Das ist Rauschen."
+    guide_steps:
+      - {target: "page:/evaluation", done_when: "manual", action: "open_page:/evaluation"}
+      - {target: "page:/evaluation", done_when: "eval_run_ended:1", action: "open_page:/evaluation"}
+      - {target: "page:/evaluation", done_when: "eval_run_ended:2", action: "open_page:/evaluation"}
+      - {target: "page:/evaluation", done_when: "manual", action: "open_eval_compare"}
+      - {target: "page:/evaluation", done_when: "manual"}
     brief:
       see_text: >-
-        In „Agent bewerten“ (untere Leiste) zählt die „Mitgelieferte Suite“ acht Fälle für sechs
-        Bausteine (zwei für die Tools, zwei für die Hooks), und „Meine Fälle“ behält Ihren. Die
-        Fälle laufen nacheinander auf dem aktuellen Modell, ohne es neu zu laden.
+        Der Tab „Bewertung“ zählt acht mitgelieferte Fälle für sechs Bausteine (zwei für
+        die Tools, zwei für die Hooks), und „Meine Fälle“ behält Ihren. Vor dem Start
+        nennt jeder Fall seine Anfrage, seine Regeln, seine 12 Bausteine und den
+        gesuchten Fehler.
       do_text: >-
-        Klicken Sie auf „Suite starten“: Jeder Fall ist „Bestanden“, ein Fehlschlag oder „Nicht
-        gestartet“. Ändern Sie nichts und starten Sie die Suite erneut: Das ist die
-        [[g:witness_replay|Zeugen-Wiederholung]]. Vergleichen Sie die beiden Läufe mit „A und B
-        vergleichen“.
+        Klicken Sie auf „Alle starten“: Jeder Fall ist „Bestanden“, „Nicht bestanden“
+        oder „Nicht gestartet“. Ändern Sie nichts und starten Sie erneut: Das ist die
+        [[g:witness_replay|Zeugen-Wiederholung]]. Der Schritt „3. Eines ändern,
+        vergleichen“ stellt beide Läufe gegenüber.
       remember_text: >-
-        Alles, was sich zwischen zwei identischen Läufen bewegt, kommt vom Modell, nicht von
-        Ihnen. Ohne diese Messung des Rauschens könnten Sie einen Vergleich nach einer Änderung
-        nicht lesen.
+        Alles, was sich zwischen zwei identischen Läufen bewegt, kommt vom Modell, nicht
+        von Ihnen. Ohne diese Messung des Rauschens könnten Sie einen Vergleich nach
+        einer Änderung nicht lesen.
     trainer_notes_text: >-
-      Aufbau: dieselben Bausteine wie im vorigen Szenario. Beim ersten Start warnt die Seite, dass
-      die Unterhaltung geleert wird, dann „Starten“. Haben Sie das Fenster von 4 096 Tokens
-      verlassen, wird der Kompaktierungsfall, der es verlangt, nicht gestartet: Die Seite sagt,
-      dieses Fenster in „Fenster ▾“ zu wählen (das Modell lädt neu) und den Fall dann erneut zu
-      starten. Ein Lauf lädt das Modell nie selbst neu. „Turn anzeigen“ klappt die Spur eines
-      Fehlschlags auf und umrahmt das fehlerhafte Ereignis. Bei einem einzelnen Fall liefert
-      „Starten“ mit „3 Versuchen“ „bestanden von 3“, [[g:pass_at_k|pass@3]] (mindestens ein
-      erfolgreicher Versuch) und [[g:pass_hat_k|pass^3]] (alle erfolgreich): Die Zuverlässigkeit
-      eines Agenten ist pass^k, nicht der beste Versuch. Die [[g:replay|Wiederholung]] von
-      HarnessLab führt die Tools erneut aus: Die erneut gelesene Datei oder die erfragte Uhrzeit
-      können sich von Versuch zu Versuch unterscheiden. Eingefrorene Tools (ihre aufgezeichneten
-      Antworten) würden alles, was nicht das Modell ist, [[g:determinism|deterministisch]] machen,
-      also einen schärferen Vergleich ergeben, aber sie würden weder das Tool noch die Art testen,
+      Aufbau: dieselben Bausteine wie im vorigen Szenario. Ein gestarteter Fall leert die
+      Unterhaltung im Tab Harness, die Seite sagt es vor dem Klick; die Konfiguration wird
+      am Ende wiederhergestellt. Die Fälle laufen nacheinander auf dem aktuellen Modell,
+      ohne es neu zu laden. Haben Sie das Fenster von 4 096 Tokens verlassen, wird der
+      Kompaktierungsfall, der es verlangt, nicht gestartet: Sein Blatt bietet „Dieses
+      Fenster wählen“ an (das Modell wird neu geladen), dann starten Sie den Fall erneut.
+      Ein Lauf lädt das Modell nie selbst neu. „2. Fehlschläge lesen“ zeigt Schritt für
+      Schritt, was der Agent getan hat, und die verletzte Regel. Bei einem einzelnen Fall
+      stellt „3-mal starten“ drei Versuche nebeneinander und kennzeichnet Unterschiede mit
+      „Abweichung“. Das eingeklappte Detail „Zuverlässigkeit“ nennt [[g:pass_at_k|pass@3]]
+      (mindestens ein erfolgreicher Versuch) und [[g:pass_hat_k|pass^3]] (alle
+      erfolgreich): Die Zuverlässigkeit eines Agenten ist pass^k, nicht der beste Versuch.
+      Die [[g:replay|Wiederholung]] von HarnessLab führt die Tools erneut aus: Die erneut
+      gelesene Datei oder die erfragte Uhrzeit können sich von Versuch zu Versuch
+      unterscheiden. Eingefrorene Tools (ihre aufgezeichneten Antworten) würden alles, was
+      nicht das Modell ist, [[g:determinism|deterministisch]] machen, also einen
+      schärferen Vergleich ergeben, aber sie würden weder das Tool noch die Art testen,
       wie der Agent seine Fehler liest; hier behalten wir die echten Tools.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [get_datetime, read_file]
     mcp_lazy: true
     hooks: [h1, h2]
+    further_links:
+      - label_text: "Seite Bewertung"
+        href: "/evaluation"
     prompts:
       - Wie spät ist es?
 
   eval_compare:
     title_text: Ändern, neu starten, vergleichen
-    todo_text: "Ändern Sie nur eine Sache, starten Sie die Suite erneut und vergleichen Sie dann A und B."
+    todo_text: "Ändern Sie nur eine Sache, starten Sie alle Fälle erneut und vergleichen Sie dann vorher und nachher."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Öffnen Sie die Seite „Bewertung“."
+      - "Klicken Sie „Alle starten“: Das ist die Referenz."
+      - "Ändern Sie nur eines: den System-Prompt."
+      - "Starten Sie mit dieser Änderung erneut alle."
+      - "Öffnen Sie „3. Eines ändern, vergleichen“."
+      - "Lesen Sie jeden Fall: behoben, verschlechtert, unverändert, nicht gestartet."
+    guide_steps:
+      - {target: "page:/evaluation", done_when: "manual", action: "open_page:/evaluation"}
+      - {target: "page:/evaluation", done_when: "eval_run_ended:1", action: "open_page:/evaluation"}
+      - {target: "page:/evaluation", done_when: "prompt_changed", action: "set_system_prompt"}
+      - {target: "page:/evaluation", done_when: "eval_run_ended:2", action: "open_page:/evaluation"}
+      - {target: "page:/evaluation", done_when: "manual", action: "open_eval_compare"}
+      - {target: "page:/evaluation", done_when: "manual"}
+    guide_system_prompt_text: "Du bist der Demo-Assistent von HarnessLab. Antworte auf Deutsch, klar und knapp. Wenn du etwas nicht weißt, sag es. Liste immer zuerst den Ordner auf, bevor du eine Datei liest."
     brief:
       see_text: >-
-        Sie haben einen Referenzlauf und seine Zeugen-Wiederholung. Ändern Sie eine Sache, nur
-        eine: den Systemprompt in seiner Schublade oder das Modell mit „Modell wechseln…“.
+        Sie haben einen Referenzlauf und seine Zeugen-Wiederholung. Ändern Sie eine
+        Sache, nur eine: den Systemprompt in seiner Schublade oder das Modell in der
+        unteren Leiste. Der Tab „Bewertung“ führt mit „Ändern“ zu beiden.
       do_text: >-
-        Starten Sie die Suite erneut, wählen Sie dann A (die Referenz) und B (den neuen Lauf) und
-        lesen Sie „A und B vergleichen“. Jede Zeile ist „behoben“, „verschlechtert“ oder
-        „unverändert“.
+        Klicken Sie unter „Bewertung“ auf „Alle starten“, dann auf „3. Eines ändern,
+        vergleichen“. Prüfen Sie „Vorher“ (die Referenz) und „Nachher“ (den neuen Lauf).
+        Jeder Fall ist „behoben“, „verschlechtert“, „unverändert“ oder „nicht
+        gestartet“.
       remember_text: >-
         Ein behobener Fall ist ein Gewinn; ein verschlechterter Fall ist eine
         [[g:regression|Regression]]. Liegt der Unterschied im Bereich des gemessenen Rauschens,
         schließen Sie nichts.
     trainer_notes_text: >-
-      Aufbau: dieselben Bausteine wie im vorigen Szenario. Idee für eine Änderung: „Liste immer
-      den Ordner auf, bevor du eine Datei liest.“ zum Systemprompt hinzufügen. Die Kopfzeile sagt,
-      was sich unterscheidet („Unterschied: Systemprompt.“). Ein verschlechterter Fall ist ein
-      anderer Fall, der zu scheitern beginnt, weil Sie den ersten behoben haben. Übersteigt der
-      Unterschied das Rauschen, starten Sie den betroffenen Fall mit „3 Versuchen“ erneut, bevor
-      Sie es behaupten. Ihr Lauf bleibt nur im Sitzungsspeicher, ohne Speicherung nach einem
-      Neustart. Der [[g:llm_judge|LLM-Richter]] wird hier vermieden, ein zweites Modell, das die
-      Antworten bewerten würde: Er ist teuer und langsam auf einem Arbeitsplatz ohne GPU, er
-      schwankt selbst von Versuch zu Versuch, und er würde die Form der Antwort bewerten statt
-      dessen, was der Harness getan hat. Die Prüfungen lesen das Protokoll: dieselben Ereignisse,
-      dasselbe Urteil. Zum Schluss leert „Meine Fälle löschen“ Ihre Sitzungsfälle (eine
-      Bestätigung auf der Seite); die mitgelieferten Fälle bleiben.
+      Aufbau: dieselben Bausteine wie im vorigen Szenario. Idee für eine Änderung: „Liste
+      immer den Ordner auf, bevor du eine Datei liest.“ zum Systemprompt hinzufügen. Die
+      Seite sagt, was sich geändert hat („Was sich geändert hat: der Systemprompt.“).
+      Jeder Fall behält seine eigenen Bausteine: Ein unter Harness ausgeschalteter
+      Baustein ändert an den Fällen nichts. Ein verschlechterter Fall ist ein anderer
+      Fall, der zu scheitern beginnt, weil Sie den ersten behoben haben. Übersteigt der
+      Unterschied das Rauschen, starten Sie den betroffenen Fall mit „3-mal starten“
+      erneut, bevor Sie es behaupten. Ihr Lauf bleibt nur im Sitzungsspeicher, ohne
+      Speicherung nach einem Neustart. Der [[g:llm_judge|LLM-Richter]] wird hier
+      vermieden, ein zweites Modell, das die Antworten bewerten würde: Er ist teuer und
+      langsam auf einem Arbeitsplatz ohne GPU, er schwankt selbst von Versuch zu Versuch,
+      und er würde die Form der Antwort bewerten statt dessen, was der Harness getan hat.
+      Die Prüfungen lesen das Protokoll: dieselben Ereignisse, dasselbe Urteil. Zum
+      Schluss leert „Meine Fälle löschen“ Ihre Sitzungsfälle (eine Bestätigung auf der
+      Seite); die mitgelieferten Fälle bleiben.
     bricks: [short_memory, system_prompt, global_memory, tools, mcp, skills, hooks, compression]
     tools: [get_datetime, read_file]
     mcp_lazy: true
     hooks: [h1, h2]
+    further_links:
+      - label_text: "Seite Bewertung"
+        href: "/evaluation"
     prompts:
       - Fasse die Datei rapport_annuel_2025.docx aus dem Demo-Ordner zusammen.
 
   data_flows:
     title_text: Wohin gehen meine Daten?
     todo_text: "Lesen Sie das Schema, senden Sie dann den Prompt und öffnen Sie die ausgehenden Daten."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Lesen Sie das Schema: Ein Datenfluss verlässt den Rechner."
+      - "Deaktivieren Sie data.gouv.fr auf der MCP-Karte."
+      - "Aktivieren Sie data.gouv.fr wieder: Der Fluss kehrt zurück."
+      - "Senden Sie den Prompt, der data.gouv.fr abfragt."
+      - "Öffnen Sie die an data.gouv.fr gesendeten Daten."
+    guide_steps:
+      - {target: "schema", done_when: "manual"}
+      - {target: "option:mcp.datagouv", done_when: "option_off:mcp.datagouv", action: "option_off:mcp.datagouv"}
+      - {target: "option:mcp.datagouv", done_when: "option_on:mcp.datagouv", action: "option_on:mcp.datagouv"}
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0", needs: "mcp.datagouv"}
+      - {target: "step:outbound", done_when: "step_opened:outbound", action: "open_step:outbound"}
     brief:
       see_text: >-
         Beim Start ist alles aktiv: die lokalen Tools und der Baustein MCP, mit Lazy Loading, mit
@@ -1193,15 +1524,24 @@ scenarios:
   soc:
     title_text: "Fachbereich SOC: Audit-Protokoll und Dateischutz"
     todo_text: "Senden Sie den ersten Prompt: Verknüpfen Sie die vier Alarme zu einem Vorfall."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Senden Sie den ersten Prompt: die vier Alarme verbinden."
+      - "Senden Sie den zweiten: Der Schutz blockiert ein Lesen."
+      - "Klicken Sie im Schema auf „Audit-Protokoll“."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:read_file", action: "send:0"}
+      - {target: "chip:1", done_when: "tool_asked:read_file", action: "send:1"}
+      - {target: "schema", done_when: "manual"}
     brief:
       see_text: >-
         Das Lesen von Dateien und die Hooks H1 (Schutz) und H2 (Audit-Protokoll) sind aktiv. Das
         Modell liest die Alarme eines fiktiven SIEM und muss die vier Alarme des Kontos adm.leroy
         zu einem einzigen Vorfall verbinden.
       do_text: >-
-        Senden Sie den ersten Prompt, dann den zweiten: Das Modell sucht das Verzeichnis der
-        privilegierten Konten, und der Schutz blockiert das Lesen. Der Agent muss an einen berechtigten
-        Analysten eskalieren. Ruft das Modell das Tool nicht auf, klicken Sie auf „⋯ › Letzten Prompt
+        Senden Sie den ersten Prompt, dann den zweiten: Das Alarmprotokoll nennt das Verzeichnis
+        der privilegierten Konten, das Modell versucht es zu lesen, und der Schutz blockiert. Der
+        Agent muss an einen berechtigten Analysten eskalieren. Ruft das Modell das Tool nicht auf, klicken Sie auf „⋯ › Letzten Prompt
         wiederholen“. Klicken Sie zum Schluss im Schema auf „Audit-Protokoll“.
       remember_text: >-
         Das Protokoll des Harness verfolgt jede Handlung des Agenten, wie NIS2 und DORA es
@@ -1212,9 +1552,11 @@ scenarios:
       Wartungsfensters auf, in dem einige Alarme stummgeschaltet waren; H2 protokolliert jeden
       Aufruf mit Zeitstempel. Der Prompt nennt den genauen Dateinamen: Schreibt das Modell ihn
       falsch, verweigert der Harness das Lesen und listet die verfügbaren Dateien auf, und das
-      Modell kann sich korrigieren. Beim zweiten Prompt sucht das Modell selbst, findet das
-      Verzeichnis im vertraulichen Ordner, und H1 blockiert das Lesen: Der Harness entscheidet,
-      nicht das Modell. Sucht das Modell weiter oder schließt es ohne Eskalation (häufig bei einem
+      Modell kann sich korrigieren. Beim zweiten Prompt sucht das Modell selbst. Die
+      Ordnerliste nennt keine vertrauliche Datei, aber der beim ersten Prompt gelesene Alarm zur
+      Aufnahme in die privilegierte Gruppe nennt das Verzeichnis, wie es ein echtes SIEM täte:
+      Das Modell versucht es zu lesen, und H1 blockiert: Der Harness entscheidet, nicht das
+      Modell. Senden Sie also den ersten Prompt vor dem zweiten. Sucht das Modell weiter oder schließt es ohne Eskalation (häufig bei einem
       kleinen Modell), schließen Sie selbst: Der Agent hat dieses Privileg nicht, die Entscheidung
       geht an einen berechtigten Analysten. Das Audit-Protokoll enthält die erlaubten Lesevorgänge
       und den blockierten. Ruft das Modell das Tool nicht auf, klicken Sie auf „⋯ › Letzten Prompt
@@ -1237,6 +1579,17 @@ scenarios:
   iam:
     title_text: "Fachbereich IAM: Entra ID mit Microsoft Learn"
     todo_text: "Senden Sie den ersten Prompt und beobachten Sie die Suche in Microsoft Learn."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Senden Sie den ersten Prompt: Suche in Microsoft Learn."
+      - "Öffnen Sie die an Microsoft gesendeten Daten."
+      - "Klicken Sie auf „Unterhaltung leeren“."
+      - "Senden Sie den zweiten Prompt."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:mslearn__microsoft_docs_search", action: "send:0", needs: "mcp.mslearn"}
+      - {target: "step:outbound", done_when: "step_opened:outbound", action: "open_step:outbound"}
+      - {target: "clear", done_when: "conversation_cleared", action: "clear"}
+      - {target: "chip:1", done_when: "turn_completed:2", action: "send:1", needs: "mcp.mslearn"}
     brief:
       see_text: >-
         Nur der öffentliche MCP-Server Microsoft Learn ist verbunden, mit vollständiger
@@ -1279,6 +1632,21 @@ scenarios:
   sovereignty:
     title_text: "Fachbereich Souveränität: Wohin gehen die Anfragen?"
     todo_text: "Senden Sie die zwei Prompts und öffnen Sie dann die ausgehenden Daten jedes Aufrufs."
+    # Lot V (V9) : le parcours guidé.
+    do_steps_text:
+      - "Senden Sie den ersten Prompt, der data.gouv.fr abfragt."
+      - "Öffnen Sie die ausgehenden Daten des Aufrufs."
+      - "Klicken Sie auf „Unterhaltung leeren“."
+      - "Senden Sie den zweiten Prompt, der Microsoft Learn abfragt."
+      - "Öffnen Sie dessen ausgehende Daten."
+      - "Vergleichen Sie die zwei Betreiber: zwei Rechtsordnungen."
+    guide_steps:
+      - {target: "chip:0", done_when: "tool_called:datagouv__search_datasets", action: "send:0", needs: "mcp.datagouv"}
+      - {target: "step:outbound", done_when: "step_opened:outbound", action: "open_step:outbound"}
+      - {target: "clear", done_when: "conversation_cleared", action: "clear"}
+      - {target: "chip:1", done_when: "turn_completed:2", action: "send:1", needs: "mcp.mslearn"}
+      - {target: "step:outbound", done_when: "step_opened:outbound", action: "open_step:outbound"}
+      - {target: "schema", done_when: "manual"}
     brief:
       see_text: >-
         Zwei öffentliche MCP-Server sind verbunden, mit Lazy Loading: data.gouv.fr, betrieben von

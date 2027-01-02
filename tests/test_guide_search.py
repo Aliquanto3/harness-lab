@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from harness_lab import config, guide_search, ui_texts
+from harness_lab.bricks.contract import load_brick_content
 from harness_lab.guide_search import (
     Passage,
     build_index,
@@ -182,12 +183,59 @@ def test_glossary_passages_read_term_then_definition_in_the_language():
 
 def test_brick_passages_are_one_per_paragraph_or_bullet():
     passages = [p for p in guide_search.brick_passages("fr") if p.ref[0] == "compression"]
-    # compression.yaml: two paragraphs, three bullets, then three more paragraphs at least.
+    # compression.yaml: a paragraph, two bullets, how it works, one to try, the limits (T4; the
+    # titles and the doc link are no passages).
+    assert len(passages) == 6
     assert passages[0].text.startswith("La compression réduit ce qui entre dans le contexte")
-    assert passages[2].text.startswith("Gain : moins de tokens lus")
-    assert passages[3].text.startswith("Coût : ce qui est coupé est perdu pour le modèle.")
+    assert passages[1].text.startswith("Gain : moins de tokens lus")
+    assert passages[2].text.startswith("Coût : ce qui est coupé est perdu pour le modèle.")
     assert {p.ref for p in passages} == {("compression", "Compression")}
-    assert not any("[[g:" in p.text for p in guide_search.brick_passages("fr"))
+    assert not any("[[g:" in p.text or "**" in p.text for p in guide_search.brick_passages("fr"))
+
+
+@pytest.mark.parametrize(
+    ("lang", "query", "said"),
+    [
+        ("fr", "similarité cosinus", "Le score est une similarité cosinus."),
+        ("en", "cosine similarity", "The score is a cosine similarity."),
+        ("de", "Kosinus-Ähnlichkeit", "Der Score ist eine Kosinus-Ähnlichkeit."),
+    ],
+)
+def test_a_word_only_in_a_folded_section_is_found(lang, query, said):
+    """T4: read in the passage and by the question box; said nowhere in what is visible."""
+    sections = load_brick_content("rag", lang).explanation_text
+    word = query.split()[-1]
+    assert not any(word in str(s.blocks) for s in sections if not s.fold)
+    assert any(word in str(s.blocks) for s in sections if s.fold)
+    assert any(p.text.startswith(said) for p in guide_search.brick_passages(lang))
+    results = search(guide_search.index_for(lang), query)
+    assert "rag" in [r["source"].get("brick") for r in results]
+
+
+@pytest.mark.parametrize(
+    ("lang", "query", "brick", "said"),
+    [
+        ("fr", "économie du sous-agent", "subagent", "Économie : Orchestration compare"),
+        ("en", "sub-agent savings", "subagent", "Savings: Orchestration compares"),
+        ("de", "Ersparnis Sub-Agent", "subagent", "Ersparnis: Die Orchestrierung vergleicht"),
+        ("fr", "RAG injecté", "rag", "Le RAG injecté décide à votre place"),
+        ("en", "injected RAG", "rag", "Injected RAG decides for you"),
+        ("de", "eingespeiste RAG", "rag", "Das eingespeiste RAG entscheidet für Sie"),
+    ],
+)
+def test_the_subject_of_a_folded_section_is_said_in_its_text(lang, query, brick, said):
+    """T4: the titles are no passages, so what they announce is found by the text below."""
+    results = search(guide_search.index_for(lang), query)
+    found = [r for r in results if r["source"].get("brick") == brick]
+    assert any("".join(s["text"] for s in r["passage"]).startswith(said) for r in found)
+
+
+def test_the_old_format_gives_the_same_passages_as_sections():
+    old = ["Un **mot** en gras.", ["puce 1", "puce 2"], "Un ** seul."]
+    new = [{"title_text": "Titre", "blocks": old[:2], "fold": True}, old[2]]
+    assert guide_search._paragraphs(old) == guide_search._paragraphs(new)
+    assert guide_search.BOLD.sub(r"\1", old[0]) == "Un mot en gras."
+    assert guide_search.BOLD.sub(r"\1", old[2]) == "Un ** seul."
 
 
 @pytest.mark.parametrize("lang", TRANSLATED)

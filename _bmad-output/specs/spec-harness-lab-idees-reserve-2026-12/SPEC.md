@@ -1,6 +1,6 @@
 ---
 id: SPEC-harness-lab-idees-reserve-2026-12
-status: 'prête pour le run qui suivra les lots A à H ; décisions 1 à 10 retenues le 2026-12-20 (recommandations)'
+status: 'réalignée le 2027-01-02, K1, K3, K4, K5, K7, K11 et K12 livrées ; décisions 1 à 10 retenues le 2026-12-20, décision 11 (option a) le 2027-01-02'
 companions:
   - stories.yaml
 sources:
@@ -13,6 +13,21 @@ sources:
 > **Contrat canonique.** Ce SPEC et `stories.yaml` disent quoi construire, tester et valider pour le **lot K** : les idées de l'audit externe rangées « en réserve » par la spec des lots A à H. La consolidation (`docs/audit-externe/consolidation-2026-12-19.md`, § 5) donne l'origine de chaque idée (I-nn) ; les rapports (`docs/audit-externe/rapports/`) donnent sa forme première (antigravity-idea-nn, claude-code-nn, MN-nn). Les fichier:ligne cités sont relus sur `origin/main` b716c6a0 (v2.5.0 + D3), le 2026-12-20 : **le run A à H les déplacera**, chaque story relit ses points de départ avant de coder.
 
 # Lot K : les idées de l'audit gardées en réserve
+
+## Réalignement du 2027-01-02
+
+Les fiches ont été relues contre `main` de1f3e4e (v2.11.0, plus le lot V), en supposant la PR #443 fusionnée. Chaque fiche touchée porte un champ `realignment`, qui l'emporte sur son texte d'origine et se transmet avec elle à l'agent. Les numéros de ligne de ce SPEC sont périmés : chercher le symbole nommé. L'ordre de reprise est dans `_bmad-output/implementation-artifacts/run-autonome-j-q-2026-12-20.md`, « Réalignement du 2027-01-02 ».
+
+**Livrées :** K1, K3, K4, K5, K7, K11, K12. **Restent :** K2, K6, K8, K9, K10, K13, K14.
+
+- **Panneau des briques** : une ligne par brique et un tiroir (S17), plus de carte dépliée. La ligne porte l'état et ce qui bloque ; les choix, explications et coûts sont dans le tiroir (`app.js`, `brickLine` et `brickDetail`). Partout où ce SPEC dit « la carte » d'une brique, lire « le tiroir ».
+- **Parcours guidé** (lot V) : tout scénario porte `do_steps_text` et `guide_steps`, aux mots de `session/guide.py`. Un test l'exige.
+- **Volet « Journal »** : il s'appelle « Activité ». L'interface compte sept pages, avec Évaluation (U7).
+- **K10** : la page Sécurité a déjà une liste guidée « Les scénarios à jouer » (`#sec-missions`). K10 devient « Défis sans guide », sous d'autres noms (`#sec-challenges`) (gardée, décision 11).
+- **K8** : un volet que l'étape guidée désigne n'est jamais masqué.
+- **K4 et K11**, livrées, ont été dépassées depuis : la comparaison de l'atelier LLM se fait toujours sur le modèle témoin local, et « Attaquer » a quitté l'atelier RAG pour la page Sécurité.
+
+Ordre restant (`app.js`, une à la fois) : K6, K2 et K10 en parallèle → K9 → K8 → K13 → K14.
 
 ## Why
 
@@ -167,6 +182,12 @@ Les stories sont écrites selon la recommandation ; une réponse courte suffit (
 *Options.* a. Le garder (K12, M) : on voit à quelle étape (fusion, reranking) deux chaînes divergent, ce que les quatre lignes cachent. b. Abandon.
 *Recommandation.* **a**, en vague 3 ; c'est le cœur de l'atelier RAG (comparer des architectures).
 
+**11. « Trouve la faille » (K10) : garder les défis, ou retirer la story ? (ajoutée le 2027-01-02)**
+**Retenue par Anaël le 2027-01-02 : option a.**
+*Contexte.* Depuis l'écriture de K10, la page Sécurité propose « Les scénarios à jouer » : chaque bouton lance un scénario guidé et dit ensuite ce qui a été bloqué. Les trois missions de K10 recouvrent ces sujets.
+*Options.* a. Garder K10, recadrée : trois défis sans aucun guide, sous la liste actuelle, que l'apprenant réussit avec ses propres mots ; la séance les coche. Effort M. b. Retirer K10 : la liste guidée suffit, la page reste plus courte.
+*Recommandation.* **a** : la liste actuelle dit quoi faire ; le défi vérifie que l'apprenant sait le refaire seul. Si le run doit être raccourci, c'est la première à retirer.
+
 ## Success signal
 
 - Les douze idées de la réserve ont chacune une story livrée, une raison écrite d'être couvertes, ou une décision d'abandon d'Anaël.
@@ -180,3 +201,23 @@ Les stories sont écrites selon la recommandation ; une réponse courte suffit (
 - K5 : « Le cache de Claude » (`scenarios.yaml:524-547`) demande une clé Claude ; il pourrait prendre `model_need: cloud_priced`, mais la raison affichée dirait « modèle cloud » et non « Claude ». À garder tel quel, sauf avis contraire d'Anaël.
 - K3 : sur le serveur partagé (lot I), la mémoire de référence est celle du serveur ; le libellé dit « la mémoire réservée à HarnessLab », juste dans les deux cas.
 - K13 : en lot I, « Enregistrer comme exemple » devra être réservé au rôle formateur (un fichier de `data_dir()` est vu de toutes les séances).
+
+## Revue
+
+### K3 · Passe 1 (2026-12-21, SHA revu 3bff85ca, CI absente : branche non poussée, sur consigne)
+
+Rebasée sur origin/main (da90cafb, v2.7.0), sans conflit ; 1 commit avant et après.
+
+- Important · medium · second avis (1) · corrigé : le repère prenait `LoadRegistry.file_cost` sans le cache KV lu dans l'en-tête que le refus ajoute (`AppSession._cost`) ; un fichier jamais sondé était « Léger » à 28 % alors que le refus l'estime à 34 %. Le calcul du refus est factorisé dans `LoadRegistry.load_cost`, appelé par `_cost` ; la page prend `AppSession.card_cost`, qui appelle `_cost`.
+- Important · medium · second avis (2) · corrigé : même écart pour Ollama et llama-server (blob, KV à la fenêtre, marge ; mémoire dite par le serveur pour un modèle déjà chargé). `card_cost` passe par `_cost` ; mémoire inconnue (llama-server muet, blob illisible) : aucun repère plutôt que la marge seule.
+- Important · medium · second avis (3) · corrigé : le test comparait à `file_cost` (même formule que le code). Valeurs écrites en dur (2 752 Mio sur 8 192, « Moyen », 34 %) avec un en-tête qui porte un KV, un refus réel de `switch_model` pour « Trop lourd », Ollama chargé ou non.
+- Nit · low/medium · second avis (4) · corrigé : une carte à plusieurs sources a un « Choisir » par source, aucune n'est chargée au clic sur la carte ; l'infobulle dit « À partir de … selon la source choisie » quand les sources diffèrent.
+- Nit · low · second avis (5) · corrigé en partie : `read_settings` lu une fois par source fichier au lieu de deux ; mesuré 0,44 ms la lecture (40 entrées), gardé tel quel pour ne pas toucher `probe.probed_entry`, que le refus partage.
+- Nit · low · second avis (7) · corrigé : l'infobulle de « Lourd » ajoute que le chargement peut être refusé si HarnessLab occupe déjà une partie de la mémoire (le refus compte la mémoire déjà prise par HarnessLab).
+- Important · medium · second avis (8) · corrigé : confirmé à l'E2E (texte coupé par « … » en vue compacte à 1280 et 1600). Le repère a sa propre ligne sous la taille, à côté des pastilles qui couvrent les deux lignes (carte compacte pas plus haute : 16 cartes à 1600 x 900 tiennent, CA9) ; « Trop lourd » en vue compacte, phrase entière dans l'infobulle, l'intitulé de la carte et la vue détaillée.
+- Important · medium · second avis (10) · corrigé : `model_catalog` vérifie le repère réel du faux llama-server, puis le plus long (réponse réécrite), entier, dans la carte, sans la grandir, à 1280 x 720 et 1600 x 900, et en vue détaillée.
+- Nit · low · revue · corrigé : l'intitulé de la carte (`aria-label`, qui remplace son contenu) ne disait pas le repère ; il le dit avec la taille.
+- Nit · low · revue · corrigé : une estimation qui lève une exception emportait tout le tableau des modèles (`_models`) ; elle ne coûte plus que le repère de la carte (`_safe_cost`).
+- Pre-existing · low · revue · reporté : le juge local de l'atelier RAG (`_LocalJudge`) pèse un fichier par `file_cost` seul, sans le KV de l'en-tête ; il pourrait passer `load_cost`.
+- Pre-existing · medium · E2E · reporté : `model_catalog`, « sélecteur : groupes par hébergement puis éditeur » échoue déjà sur 3bff85ca, avant les correctifs, alors que K3 ne touche pas aux groupes (groupe « Réseau · Qwen (Alibaba) » en plus) ; à vérifier sur main.
+- Complexité : 0 constat (un appel d'estimation par source locale et par réponse, aucune structure qui grossit).

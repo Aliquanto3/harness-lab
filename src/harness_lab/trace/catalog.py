@@ -1,9 +1,9 @@
 """Event catalog (AD-2).
 
-Only the ``kind`` values actually emitted so far are listed here. The
-envelope itself (envelope.py) is already the full AD-2 shape; later stories
-add their own ``kind``/payload pairs to this catalog without ever changing
-the envelope.
+Every ``kind`` the application emits is listed here, plus the contracts laid
+ahead of their emitters (spec v2-agents, L1). The envelope itself
+(envelope.py) is already the full AD-2 shape; later stories add their own
+``kind``/payload pairs to this catalog without ever changing the envelope.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Actor = Literal["model", "harness", "user"]
 # Story 33: a context segment's discipline, its brick's category (AD-9).
@@ -123,6 +123,24 @@ class ActiveModel(BaseModel):
     server_url: str | None = None
 
 
+class DownloadBatchProgress(BaseModel):
+    """S20: the position of « Tout télécharger »."""
+
+    index: int
+    count: int
+    key: str  # the « Autres modèles » card being downloaded
+
+
+class SetupProgress(BaseModel):
+    """U6: the position of « Tout installer »: the extras, then the models."""
+
+    phase: Literal["extra", "model"]
+    index: int
+    count: int
+    key: str  # the extra's name, or the model's card key
+    stopping: bool = False  # « Arrêter » asked: the extra being installed ends first
+
+
 class SessionStatePayload(BaseModel):
     state: SessionState
     reason_text: str | None = None
@@ -134,6 +152,13 @@ class SessionStatePayload(BaseModel):
     # Story 13 review: during `download`/`index_build`, whether « Arrêter » acts (`false` for
     # `uv sync`, never interrupted midway); absent elsewhere.
     stoppable: bool | None = None
+    # J7 review: during `download`, the `download_model` target in flight (`None` for a job
+    # without one); `extra:<name>` while an extra installs (S13); absent elsewhere.
+    download_target: str | None = None
+    # S20: during a « Tout télécharger », its position; absent elsewhere.
+    download_batch: DownloadBatchProgress | None = None
+    # U6: during a « Tout installer », its position; absent elsewhere.
+    setup: SetupProgress | None = None
 
 
 class ArchitectureNode(BaseModel):
@@ -196,6 +221,15 @@ StopReason = Literal["stop", "length", "cancelled", "error"]
 Channel = Literal["reasoning", "text", "tool_call"]
 
 
+class AttachmentPayload(BaseModel):
+    """S34: an MCP resource joined to a message: its server, its address, its label (its title,
+    else its name, else its address, as the server listed it)."""
+
+    server: str
+    uri: str
+    label_text: str
+
+
 class TurnStartedPayload(BaseModel):
     replay_of: str | None = None
     message: str
@@ -208,6 +242,36 @@ class TurnStartedPayload(BaseModel):
     # outside a run.
     case_id: str | None = None
     run_id: str | None = None
+    # S34: the MCP resources joined to the message, apart from it (their text is in
+    # `context_rendered`).
+    attachments: list[AttachmentPayload] = []
+
+
+class TurnFileRead(BaseModel):
+    """Story Q14: a file the `read_file` tool read whole during the turn, and its tokens."""
+
+    path: str
+    tokens: int = 0
+
+
+class TurnSummaryPayload(BaseModel):
+    """Story Q14 (amends AD-2): what a turn called and read, counted by the session as the
+    turn runs. Every field has a default: a log written before it has no `summary`, which
+    is « not measured », never zero. `model_calls`: calls answered or billed (sub-agent
+    included); `tool_calls`: tool calls that ran, even to an error; `tool_blocked`: calls a hook
+    or the trainer refused before they ran; `rag_excerpts`: the excerpts of the RAG brick put
+    in the context, `rag_tokens` the tokens of that whole block (its intro included);
+    `searches`: calls of `search_documents`, `search_tokens` the tokens of their results;
+    `files`: whole files read. A compaction counts its one summary call."""
+
+    model_calls: int = 0
+    tool_calls: int = 0
+    tool_blocked: int = 0
+    rag_excerpts: int = 0
+    rag_tokens: int = 0
+    searches: int = 0
+    search_tokens: int = 0
+    files: list[TurnFileRead] = []
 
 
 class TurnEndedPayload(BaseModel):
@@ -224,9 +288,14 @@ class TurnEndedPayload(BaseModel):
     energy_wh_max: float | None = None
     gco2e_min: float | None = None
     gco2e_max: float | None = None
+    water_l_min: float | None = None  # U5: litres, use only (no manufacturing); never local
+    water_l_max: float | None = None
+    unmeasured_calls: int | None = None  # U5: calls left out of these sums, when some are
     # Story 5: the answer after its output guardrails, when it was withheld from the live
     # stream (`model_call_started.withheld`); empty when blocked. Absent otherwise.
     text: str | None = None
+    # Story Q14: the turn's calls and reads; absent from a log that predates it.
+    summary: TurnSummaryPayload | None = None
 
 
 class CompressedFromPayload(BaseModel):
@@ -321,6 +390,11 @@ class ContextWindowPayload(BaseModel):
     sections: list[ContextSection] = []
     seen_segments: int = 0
     seen_tokens: int = 0
+    # Spec v2-agents (L1, emitted by P6): the gauge's first tier, where the old tool results
+    # are cleared; `near_limit_ratio` stays the second. `None`: no such tier.
+    clear_ratio: float | None = None
+    # P7: where the gauge stands, `none`, `clear` (first tier reached) or `near` (second tier).
+    gauge_tier: Literal["none", "clear", "near"] | None = None
 
 
 class ContextReconciledPayload(ContextWindowPayload):
@@ -367,9 +441,13 @@ class ContextWindowStatePayload(BaseModel):
     hosting: Literal["file", "server", "cloud"] | None = None
     read_tps: float | None = None
     read_note_text: str
+    # U2: what the « Cache KV » lines are, when they follow the window.
+    kv_help_text: str | None = None
     locked_text: str | None = None
     # V1.3 story 5: Claude's prompt cache setting (`off`, `5m`, `1h`), why it is greyed
-    # (no Claude key), and its one-line note.
+    # (no Claude key), and its one-line note. S23: `claude_model_active`, the active model
+    # takes it (an `anthropic_messages` entry), the panel hides the setting otherwise.
+    claude_model_active: bool = False
     claude_cache: Literal["off", "5m", "1h"] = "off"
     claude_cache_locked_text: str | None = None
     claude_cache_note_text: str | None = None
@@ -380,12 +458,15 @@ class CompactionChoice(BaseModel):
     """V1.4 story 4 (CAP-5): one strategy offered on the main chat's short memory, with the
     exchanges it summarizes or removes (`count`) and, unavailable, why."""
 
-    strategy: Literal["compaction", "sliding_window"]
+    # Spec v2-agents (L1, P6): `clear_tool_results` removes the old tool results, no model call.
+    strategy: Literal["compaction", "sliding_window", "clear_tool_results"]
     available: bool
     count: int
     kept: int = 0  # the recent exchanges it keeps (« les 2 derniers échanges »)
     detail_text: str
     reason_text: str | None = None
+    # Spec v2-agents (L1, P6 computes, P7 shows): the estimated tokens it would free.
+    saved_tokens: int | None = None
 
 
 class CompactionStatePayload(BaseModel):
@@ -398,7 +479,7 @@ class HistoryCompactedPayload(BaseModel):
     """V1.4 story 4: a strategy applied to the main chat's history; `removed_turn_ids` left it
     (summarized or removed); `before_tokens` and `after_tokens`, the context's preview."""
 
-    strategy: Literal["compaction", "sliding_window"]
+    strategy: Literal["compaction", "sliding_window", "clear_tool_results"]  # L1 (P6)
     removed_turn_ids: list[str]
     summary_text: str | None = None
     before_tokens: int
@@ -537,8 +618,12 @@ class ModelCallEndedPayload(BaseModel):
     energy_wh_max: float | None = None
     gco2e_min: float | None = None
     gco2e_max: float | None = None
+    water_l_min: float | None = None  # U5: litres, use only (no manufacturing); never local
+    water_l_max: float | None = None
     impact_method: Literal["ecologits", "codecarbon"] | None = None
     impact_note_text: str | None = None
+    hosting: Literal["network", "local"] | None = None  # U5: absent without any output
+    impact_install: str | None = None  # S13: the extra whose absence leaves no footprint
     # Story 7 (CAP-7, « Mémoire de contexte »): the first generation's own prompt-cache reuse
     # on a `llama-server` engine (finops.md); absent when the server sent no `timings`. The
     # rate is absent too when that generation read under `READ_MIN_TOKENS` (no real rate).
@@ -596,6 +681,33 @@ class SpendColumn(BaseModel):
     unknown_price_calls: int = 0  # C3 (T5): calls of a model whose price is unknown
 
 
+class FootprintPart(BaseModel):
+    """U5: the session's calls of one hosting and the sums of the measured ones, in Wh, g CO₂e
+    and litres (min and max), `None` when none was. `calls` - `measured`: the calls left out of
+    the sums; `unmeasured_text` says why the last of them has no measure."""
+
+    calls: int = 0
+    measured: int = 0
+    water_measured: int = 0
+    duration_ms: int | None = None
+    energy_wh_min: float | None = None
+    energy_wh_max: float | None = None
+    gco2e_min: float | None = None
+    gco2e_max: float | None = None
+    water_l_min: float | None = None
+    water_l_max: float | None = None
+    unmeasured_text: str | None = None
+    unmeasured_install: str | None = None  # the extra whose absence is that reason (S13)
+
+
+class FootprintByHosting(BaseModel):
+    """U5: never one sum: the cloud's is a life cycle (EcoLogits), the local one the electricity
+    alone (CodeCarbon)."""
+
+    network: FootprintPart = FootprintPart()
+    local: FootprintPart = FootprintPart()
+
+
 class ConsumptionUpdatedPayload(BaseModel):
     """FinOps: the session's API spend after a paid call (turns, sub-agent, « Tester », « LLM
     nu »), in dollars; reset by a relaunch only. `approx`: one of its calls was estimated.
@@ -615,6 +727,7 @@ class ConsumptionUpdatedPayload(BaseModel):
     gco2e_min: float = 0.0
     gco2e_max: float = 0.0
     impact_calls: int = 0
+    footprint: FootprintByHosting = FootprintByHosting()  # U5: by hosting, what the bar shows
     # Story 9 (CAP-7, bar-flyout « Bilan de la séance »): the session's running economies,
     # summed as each is computed (never re-derived by walking the journal). `cache_saved_usd`:
     # the cloud cache's net signed total (a write may cost more than a read saves).
@@ -646,6 +759,31 @@ class SpecialTokenNeutralizedPayload(BaseModel):
 # ---------- story 4: bricks, system prompt, conversation (AD-3, AD-12, AD-17) ----------
 
 
+class McpResourceRow(BaseModel):
+    """S34: a resource a connected server of the MCP brick lists."""
+
+    uri: str
+    name: str
+    title: str | None = None
+    mime_type: str | None = None
+    description: str | None = None
+
+
+class McpPromptArgument(BaseModel):
+    name: str
+    description: str | None = None
+    required: bool = False
+
+
+class McpPromptRow(BaseModel):
+    """S34: a prompt a connected server of the MCP brick lists."""
+
+    name: str
+    title: str | None = None
+    description: str | None = None
+    arguments: list[McpPromptArgument] = []
+
+
 class BrickOption(BaseModel):
     """A sub-option of a brick card (story 5: one native tool)."""
 
@@ -657,6 +795,16 @@ class BrickOption(BaseModel):
     # AD-9 (E089), public MCP servers: the live tools drift from the versioned snapshot
     # beyond `[mcp] snapshot_drift_threshold` (None: no snapshot, or within it).
     drift_text: str | None = None
+    # Spec v2-agents (L1, P1): a warning written next to the option, which stays usable
+    # (e.g. a local model that plans unreliably).
+    note_text: str | None = None
+    # S34, the MCP brick's servers: their resources and prompts. The state is None without a
+    # connection, `held` while the trapped document keeps the network; a list is None when the
+    # server does not announce it or when it failed, `[]` when it is empty.
+    primitives_state: Literal["listing", "ok", "error", "held"] | None = None
+    primitives_text: str | None = None
+    resources: list[McpResourceRow] | None = None
+    prompts: list[McpPromptRow] | None = None
 
 
 class DownloadOffer(BaseModel):
@@ -715,6 +863,88 @@ class GuardrailCard(BaseModel):
     needs_token: bool = False
     # Story 13 review: « Built with Llama » under `injection` once installed (its licence).
     note_text: str | None = None
+    # J7: the toxicity classifier's « Télécharger » while its files are missing (the
+    # `guardrail:<id>` target of « Autres modèles »), and that target while it downloads.
+    download: dict[str, str] | None = None
+    download_target: str | None = None
+
+
+class TargetChoice(BaseModel):
+    """Spec v2-agents (L1): one model a brick card offers as a target (`ModelTarget`),
+    computed by the session; unavailable, `reason_text` says why
+    (`session.targets.unavailable.*`)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    target_id: str  # "active" | "cloud:{id}" | "local:{ref}"
+    label_text: str
+    hosting: Literal["local", "network"]
+    available: bool
+    reason_text: str | None = None
+    price_text: str | None = None
+
+
+# Spec v2-agents (L1): the rungs of the routing decision ladder (L5).
+RouteTier = Literal["rule", "classifier", "decision_api", "judge"]
+
+
+class RouteTierChoice(BaseModel):
+    """Spec v2-agents (L1; L5 computes, L6 shows): one rung offered on the routing card, with
+    « où vit la règle » (`where_text`) and, unavailable, why (e.g. the extra not installed)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    tier: RouteTier
+    label_text: str
+    where_text: str
+    available: bool
+    reason_text: str | None = None
+
+
+class AgentRoleCard(BaseModel):
+    """Spec v2-agents (L1; P3 reads the agents catalog, P4 and M2 show it): one role of
+    `content/agents/{role}.md` on a card, its description and its tools."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    role_id: str
+    label_text: str
+    description_text: str
+    tools: list[str]
+
+
+class PermissionRuleRow(BaseModel):
+    """Spec v2-agents (L1, P5): one row of the permission table on the Hooks card, in its
+    evaluation group (deny, then allow, then ask); `added`: added in the session, removable."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    rule_id: str
+    rule_text: str  # « Refuser read_file(confidentiel/**) »
+    effect: Literal["deny", "allow", "ask"]
+    added: bool = False
+
+
+class ExtraInstall(BaseModel):
+    """S13: « Installer (n Mo) » for a missing optional component. `source_text` says where
+    it is downloaded from; `notice_text` says how the
+    last attempt ended (`cause_text`: the end of uv's output, without any secret); `restart`:
+    installed, but usable only after HarnessLab is launched again."""
+
+    extra: str
+    label_text: str
+    source_text: str | None = None
+    notice_text: str | None = None
+    cause_text: str | None = None
+    restart: bool = False
+
+
+class ExplanationSection(BaseModel):
+    """T4: a titled part of a brick's explanation, paragraphs and bullet lists; `fold`: closed."""
+
+    title_text: str
+    blocks: list[str | list[str]]
+    fold: bool = False
 
 
 class BrickState(BaseModel):
@@ -727,11 +957,15 @@ class BrickState(BaseModel):
     subsystem: str | None = None
     roles: list[str] = []
     sensor_kind: str | None = None
+    # K7: the number (from 1) of the first module of the path shown (programme or journey) that
+    # turns the brick on; None when no module of that path lights it.
+    first_module: int | None = None
     # Story 33: « Ce que le modèle lit » (`reads`) or « Ce que le harnais fait » (`acts`).
     group: Literal["reads", "acts"] | None = None
+    summary_text: str = ""  # S16: empty in a journal of before, or without content
     category_text: str
     hosting_text: str
-    explanation_text: list[str | list[str]]
+    explanation_text: list[str | list[str] | ExplanationSection]
     wanted: bool
     available: bool
     reason_text: str | None = None
@@ -763,9 +997,22 @@ class BrickState(BaseModel):
     workshop_link: dict[str, str] | None = None
     # Story 5, `guardrails` brick only: one row per guardrail (mode switch, examples).
     guardrails: list[GuardrailCard] | None = None
-    # Story 13, `guardrails` brick only: a real « Installer » for its extra (pip packages),
-    # shown instead of the plain `reason_text` command while it is missing.
-    installable: bool = False
+    # S13: « Installer » while the brick's own extra is missing.
+    install: ExtraInstall | None = None
+    # Spec v2-agents (L1; L3, L5, M1): the model choices of a card (sub-agent, routing, team
+    # roles) and the chosen one (`ModelTarget.target_id`); `None` on the other cards.
+    target_choices: list[TargetChoice] | None = None
+    target_id: str | None = None
+    # The chosen target of each named slot when a card has several: routing `light` and
+    # `strong` (L5), each team role by `role_id` (M1); `target_id` stays the single one.
+    target_ids: dict[str, str] | None = None
+    # Routing card (L5, L6): its rungs and the configured one.
+    route_tiers: list[RouteTierChoice] | None = None
+    route_tier: RouteTier | None = None
+    # Sub-agent and team cards (P3, P4, M2): the roles of the agents catalog.
+    agent_roles: list[AgentRoleCard] | None = None
+    # Hooks card (P5): the permission table.
+    permission_rules: list[PermissionRuleRow] | None = None
 
 
 class SystemPromptState(BaseModel):
@@ -778,6 +1025,8 @@ class BricksChangedPayload(BaseModel):
     system_prompt: SystemPromptState
     # E1: the « Trio létal » card (`AppSession._trifecta_state`), recomputed at each change.
     trifecta: dict[str, Any] | None = None
+    # S13: « Installer » beside a local call's missing footprint; None once CodeCarbon is there.
+    greenops_install: ExtraInstall | None = None
 
 
 class ConversationClearedPayload(BaseModel):
@@ -851,6 +1100,8 @@ PrefixCause = Literal[
     "cache_cleared",  # V1.3 story 3: « Vider le cache » emptied the engine's memory
     "compaction",  # V1.4 story 4: the old exchanges summarized by the model
     "sliding_window",  # V1.4 story 4: the oldest exchanges removed, without a call
+    "clear_tool_results",  # P6: the old tool results cleared, without a call
+    "compression",  # J14: a compression variant read with the engine, its state not put back
 ]
 
 
@@ -904,6 +1155,31 @@ class McpConnectEndedPayload(BaseModel):
     drift_text: str | None = None
 
 
+class McpResourceStartedPayload(BaseModel):
+    """S34: a resource joined to the turn's message is about to be read (or reused)."""
+
+    server: str
+    uri: str
+    label_text: str
+
+
+class McpResourceEndedPayload(BaseModel):
+    """S34: its end. Never its text, which is in `context_rendered`. `reused`: the text read
+    by an earlier turn (a replay, a resend), the server not asked again."""
+
+    server: str
+    uri: str
+    label_text: str
+    status: Literal["ok", "error", "cancelled"]
+    error_text: str | None = None
+    mime_type: str | None = None
+    tokens: int | None = None
+    estimated: bool = False
+    truncated: ToolResultTruncated | None = None
+    reused: bool = False
+    duration_ms: int
+
+
 # ---------- story 8: hooks (AD-13, AD-23) ----------
 
 
@@ -922,6 +1198,9 @@ class HookDecidedPayload(BaseModel):
     # French labels from content/hooks.yaml, so the front formats without a table (AD-1).
     hook_text: str
     point_text: str
+    # Spec v2-agents (L1, emitted by P5): the permission rule that decided, when one did.
+    rule_id: str | None = None
+    rule_text: str | None = None
 
 
 class GuardrailVerdictPayload(BaseModel):
@@ -930,7 +1209,7 @@ class GuardrailVerdictPayload(BaseModel):
 
     guardrail: Literal["toxicity", "pii", "injection"]
     guardrail_text: str
-    direction: Literal["input", "output"]
+    direction: Literal["input", "output", "resource"]  # S34: a resource joined to the message
     direction_text: str
     mode: Literal["block", "flag", "off"]
     mode_text: str
@@ -943,6 +1222,7 @@ class GuardrailVerdictPayload(BaseModel):
     detail_text: str = ""
     # Toxicity scored only part of a very long text (`_MAX_WINDOWS`): said, never silent.
     partial: bool = False
+    model_id: str | None = None  # S15: the injection model that gave the verdict
     verdict_text: str
     # `None`: nothing worth a banner (mode active, nothing detected).
     banner_text: str | None = None
@@ -960,8 +1240,8 @@ class EffectAppliedPayload(BaseModel):
         "model_download",
         "model_download_stopped",
         "rag_index_write",
-        # Story 13: the brick's « Installer » (`uv sync --extra guardrails`), no secret in it.
-        "guardrails_extra_installed",
+        # S13: an « Installer » (`uv sync --extra X`), no secret in it.
+        "extra_installed",
     ]
     lines: list[str] = []
     # `memory_write` (story 14, AD-23): the change applied to `memory.json`.
@@ -1017,7 +1297,7 @@ class ScenarioEntry(BaseModel):
     do_steps_text: list[str] | None = None
     prompts: list[str]
     # Lot H (H1): the guided tour's steps (target, condition, action), technical.
-    guide_steps: list[dict[str, str | None]] | None = None
+    guide_steps: list[dict[str, str | bool | None]] | None = None
     guide_system_prompt_text: str | None = None
 
 
@@ -1077,7 +1357,10 @@ class HarnessResetPayload(BaseModel):
 
 
 class GuideStepState(BaseModel):
+    """`missed` (V7): the current step waits for a tool and the last turn ended without it."""
+
     done: bool
+    missed: bool = False
 
 
 class GuideChangedPayload(BaseModel):
@@ -1215,6 +1498,12 @@ class SubagentStartedPayload(BaseModel):
     task: str
     tools: list[str]  # the tools the sub-agent is offered
     phase_label: str
+    # Spec v2-agents (L1): the sub-agent's model, `None` the main agent's (L3); its role from
+    # the agents catalog (P3) and the team that started it (M1), `None` outside one.
+    model: ActiveModel | None = None
+    role_id: str | None = None
+    role_text: str | None = None
+    team_id: str | None = None
 
 
 class SubagentEndedPayload(BaseModel):
@@ -1253,6 +1542,13 @@ class SubagentEndedPayload(BaseModel):
     energy_wh_max: float | None = None
     gco2e_min: float | None = None
     gco2e_max: float | None = None
+    water_l_min: float | None = None  # U5: litres, use only (no manufacturing); never local
+    water_l_max: float | None = None
+    unmeasured_calls: int | None = None
+    # Spec v2-agents (L1, emitted by P3, shown by P4): the role's reports refused and asked
+    # again (empty, or no tool called when the role requires one), and why.
+    report_retries: int = 0
+    report_refused_text: str | None = None
 
 
 # ---------- story 15: simple RAG (AD-2, AD-22) ----------
@@ -1335,6 +1631,8 @@ class CompressionItem(BaseModel):
     changed: bool  # false: the compressor left it as it was (or did not shorten it)
     transforms: list[str] = []
     error_text: str | None = None
+    # J14: why a variant (surprise, résumé) left this text as it was, with its figures.
+    unchanged_text: str | None = None
 
 
 class CompressionStartedPayload(BaseModel):
@@ -1492,6 +1790,17 @@ class LlmTokenPayload(BaseModel):
     parts: list[LlmTokenPart] = []
 
 
+class LlmFormatCheck(BaseModel):
+    """U11: « Imposer le format », a whole answer read against the schema by the session
+    (`llm_structured.validate`)."""
+
+    parsed: bool
+    missing: list[str] = []
+    wrong_type: list[str] = []
+    extra: list[str] = []
+    valid: bool
+
+
 class LlmGenerationEndedPayload(BaseModel):
     """How the screen's generation ended; `read_tps` the prompt's read rate (`evaluated_tokens
     / prompt_ms`, `None` when the engine does not say), the tokens of each channel.
@@ -1522,8 +1831,33 @@ class LlmGenerationEndedPayload(BaseModel):
     energy_wh_max: float | None = None
     gco2e_min: float | None = None
     gco2e_max: float | None = None
+    water_l_min: float | None = None  # U5: litres, use only (no manufacturing); never local
+    water_l_max: float | None = None
     impact_method: str | None = None
     impact_note_text: str | None = None
+    hosting: Literal["network", "local"] | None = None
+    # K4: « Deux fois à température 0 », on B's end only: the verdict the session computed
+    # (never the page; `no_text`: neither answer has text to compare), the first word that
+    # differs (1-based) and its sentence.
+    twice_zero_verdict: Literal["identical", "different", "no_text"] | None = None
+    twice_zero_word: int | None = None
+    twice_zero_text: str | None = None
+    # U11: « Imposer le format » only (`llm{n}.free`, `llm{n}.bound`), the verdict on the whole
+    # answer; `None` when it was stopped or failed.
+    format_check: LlmFormatCheck | None = None
+
+
+class LlmLayersEndedPayload(BaseModel):
+    """S11: the witness's layers read on the learner's text, or why not. Never the text, its
+    tokens nor the readings (`GET /api/llm_lab/transformation/text`, in memory only)."""
+
+    request_id: str
+    model: str | None = None  # S24: the id of the one that read
+    status: Literal["completed", "cancelled", "limit", "error"]
+    duration_ms: int
+    token_count: int | None = None
+    message_text: str | None = None
+    figures_text: dict[str, str] = {}
 
 
 # ---------- story 30: the RAG workshop (AD-2, AD-22), context `rag_lab`, no turn ----------
@@ -1570,6 +1904,18 @@ class RagLabStageProgressPayload(BaseModel):
     total: int
     # B2 (2026-10-05): the part of the stage run apart (« index »: BM25's index, at BUILD;
     # its `kind` « lexical_index »), `None` for the stage itself.
+    part: str | None = None
+
+
+class RagLabModelLoadingPayload(BaseModel):
+    """S36: the step under way first loads a model (never guessed from its duration); the
+    same payload once it is loaded (`rag_lab_model_loaded`)."""
+
+    run_id: str
+    stage_id: str
+    kind: str
+    option: str
+    model_label: str
     part: str | None = None
 
 
@@ -1919,6 +2265,18 @@ class RagLabFallback(BaseModel):
     warnings: list[RagLabWarning] = []
 
 
+class RagLabSelfRag(BaseModel):
+    """Q7 (Self-RAG): the grounding check's regeneration: the first answer, the second one
+    (`None`: none written), what stands (`replaced`: the second answer; `abstained`: « je ne
+    sais pas »; `unchecked`: the second answer, its check impossible; `unavailable`: the first
+    answer, no second one) and the answer that stands."""
+
+    first_answer: str
+    second_answer: str | None = None
+    outcome: str
+    final_answer: str
+
+
 class RagLabWikiShown(BaseModel):
     """V1.2 story 14: a page of the index shown to the model (its title and synthesis cut)."""
 
@@ -2020,6 +2378,7 @@ class RagLabStageEndedPayload(BaseModel):
     # V1.2 story 12: RAPTOR's search on every level, Corrective RAG's fallback.
     raptor: RagLabRaptor | None = None
     fallback: RagLabFallback | None = None
+    self_rag: RagLabSelfRag | None = None  # Q7: Self-RAG's regeneration
     wiki: RagLabWiki | None = None  # V1.2 story 14
 
 
@@ -2098,6 +2457,10 @@ class McpLabMessagePayload(BaseModel):
     error: McpLabRpcError | None = None
     is_error: bool = False
     unsolicited: bool = False
+    # T9, what the columns of the page say at this message: the primitives an opening's answer
+    # announces; the names (a resource's address) a list's answer gives. `None` for any other.
+    announced: list[Literal["tools", "resources", "prompts"]] | None = None
+    listed: list[str] | None = None
 
 
 class McpLabExchangeStartedPayload(BaseModel):
@@ -2356,8 +2719,122 @@ class SecurityEventPayload(BaseModel):
     allow_once_count: int
     tool_denied_count: int
     guardrail_blocked_count: int
+    hook_blocked_count: int  # S37
     # The two cards an event moves, rendered here: one source for their texts.
     questions: dict[str, dict[str, Any]]
+
+
+# ---------- spec v2-agents, lots L, M and P (L1): routing, team, to-do list ----------
+# Contracts only, laid by L1 before any emitter (L5, M1, P1). Strict (`extra="forbid"`): a
+# story that needs a field adds it here, it does not slip it into a payload.
+
+
+class RouteDecidedPayload(BaseModel):
+    """L5: which model plays the turn and why. Context `main`, step `{turn}.route`, before the
+    turn's first `model_call_started`; every figure is the session's (AD-1)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    tier: RouteTier  # the decision ladder's configured rung
+    author: RouteTier  # the rung that decided (a cascade may hand over)
+    labels: list[str]
+    verdict: str
+    probability: float | None = None
+    threshold: float | None = None
+    below: bool  # the probability under the threshold
+    note: str | None = None
+    rule_text: str
+    chosen: ActiveModel
+    alternative: ActiveModel | None = None
+    alternative_cost_usd: float | None = None
+    decision_ms: int
+    decision_cost_usd: float | None = None
+    phase_label: str
+
+
+class TeamAgent(BaseModel):
+    """M1: one agent of a team, its role and its model (`None`: the active model)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    agent_id: str
+    role_text: str
+    model: ActiveModel | None = None
+    role_id: str | None = None  # its role in the agents catalog (P3), as `subagent_started`
+
+
+class TeamStartedPayload(BaseModel):
+    """M1: a team of agents starts on a task."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    team_id: str
+    task: str
+    agents: list[TeamAgent]
+    max_rounds: int
+    phase_label: str
+
+
+class TeamMessagePayload(BaseModel):
+    """M1: one message from an agent to another; `cut` when the hand-off was shortened to its
+    token bound, `a2a` the same message in the A2A format when it is shown."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    team_id: str
+    round: int
+    from_agent: str
+    to_agent: str
+    text: str
+    tokens: int
+    cut: bool
+    a2a: dict[str, Any] | None = None
+
+
+class TeamAgentTotals(BaseModel):
+    """M1: one agent's calls, tokens and cost over the team's run (no cost: a local model)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    agent_id: str
+    calls: int
+    input_tokens: int
+    output_tokens: int
+    cost_in_usd: float | None = None
+    cost_out_usd: float | None = None
+
+
+class TeamEndedPayload(BaseModel):
+    """M1: the team's outcome, its result and each agent's totals; `reason_text` says why it
+    stopped early (« Arrêter », the session's spending cap, an error), `None` when completed."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    team_id: str
+    status: Literal["completed", "limit", "error", "cancelled"]
+    rounds: int
+    result: str
+    per_agent: list[TeamAgentTotals]
+    duration_ms: int
+    reason_text: str | None = None
+
+
+class TodoItem(BaseModel):
+    """P1: one line of the agent's to-do list."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+    text: str
+    status: Literal["pending", "in_progress", "done"]
+
+
+class TodoUpdatedPayload(BaseModel):
+    """P1: the whole to-do list after the agent changed it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    items: list[TodoItem]
 
 
 # Maps each kind to its payload model, so `Envelope` can validate it.
@@ -2401,6 +2878,8 @@ PAYLOAD_MODELS: dict[str, type[BaseModel]] = {
     "context_prefill_ended": ContextPrefillEndedPayload,
     "mcp_connect_started": McpConnectStartedPayload,
     "mcp_connect_ended": McpConnectEndedPayload,
+    "mcp_resource_started": McpResourceStartedPayload,
+    "mcp_resource_ended": McpResourceEndedPayload,
     "hook_decided": HookDecidedPayload,
     "guardrail_verdict": GuardrailVerdictPayload,
     "effect_applied": EffectAppliedPayload,
@@ -2429,9 +2908,12 @@ PAYLOAD_MODELS: dict[str, type[BaseModel]] = {
     "llm_generation_started": LlmGenerationStartedPayload,
     "llm_token": LlmTokenPayload,
     "llm_generation_ended": LlmGenerationEndedPayload,
+    "llm_layers_ended": LlmLayersEndedPayload,
     "rag_lab_run_started": RagLabRunStartedPayload,
     "rag_lab_stage_started": RagLabStageStartedPayload,
     "rag_lab_stage_progress": RagLabStageProgressPayload,
+    "rag_lab_model_loading": RagLabModelLoadingPayload,
+    "rag_lab_model_loaded": RagLabModelLoadingPayload,
     "rag_lab_stage_ended": RagLabStageEndedPayload,
     "rag_lab_run_ended": RagLabRunEndedPayload,
     "mcp_lab_exchange_started": McpLabExchangeStartedPayload,
@@ -2447,4 +2929,10 @@ PAYLOAD_MODELS: dict[str, type[BaseModel]] = {
     "mcp_lab_authorization_requested": McpLabAuthorizationRequestedPayload,
     "mcp_lab_authorization_resolved": McpLabAuthorizationResolvedPayload,
     "security_event": SecurityEventPayload,
+    # Spec v2-agents (L1): contracts of lots L, M and P, emitted by L5, M1 and P1.
+    "route_decided": RouteDecidedPayload,
+    "team_started": TeamStartedPayload,
+    "team_message": TeamMessagePayload,
+    "team_ended": TeamEndedPayload,
+    "todo_updated": TodoUpdatedPayload,
 }

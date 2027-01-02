@@ -1,6 +1,6 @@
 ---
 id: SPEC-harness-lab-autres-modeles
-status: 'prête pour le run qui suivra les lots A à H ; décisions D1 à D9 tranchées le 2026-12-19, décision « cloud seulement » du 2026-12-20 intégrée ; quatre décisions nouvelles retenues le 2026-12-20 (recommandations)'
+status: 'réalignée le 2027-01-02, J1 à J7, J12 à J14 et J16 livrées ; décisions D1 à D9 tranchées le 2026-12-19, décision « cloud seulement » du 2026-12-20 intégrée ; quatre décisions nouvelles retenues le 2026-12-20 (recommandations)'
 created: '2026-12-20'
 companions:
   - stories.yaml
@@ -19,6 +19,21 @@ context:
 > **Contrat canonique.** Ce SPEC et `stories.yaml` disent quoi construire, tester et valider pour le lot J. Le cadrage (`cadrage-autres-modeles.md`) donne l'inventaire des modèles, les règles du « modèle actif », les tableaux des fournisseurs et des variantes de compression, et les décisions D1 à D9 : chaque story le cite par paragraphe (§ 1 à § 7). Ses identifiants AM-1 à AM-12d deviennent J1 à J16 (table ci-dessous). Les décisions tranchées ne se rouvrent pas ici ; ce qui les touche est en « Décisions à trancher ».
 
 # Lot J : page Modèles en deux onglets, « LLM » et « Autres modèles »
+
+## Réalignement du 2027-01-02
+
+Les fiches ont été relues contre `main` de1f3e4e (v2.11.0, plus le lot V), en supposant la PR #443 fusionnée. Chaque fiche touchée porte un champ `realignment`, qui l'emporte sur son texte d'origine et se transmet avec elle à l'agent. Les numéros de ligne de ce SPEC sont périmés : chercher le symbole nommé. L'ordre de reprise est dans `_bmad-output/implementation-artifacts/run-autonome-j-q-2026-12-20.md`, « Réalignement du 2027-01-02 ».
+
+**Livrées :** J1 à J7, J12 à J14, J16. **Restent :** J8 à J11 et J15.
+
+- **Panneau des briques** : une ligne par brique et un tiroir (S17), plus de carte dépliée. La ligne porte l'état et ce qui bloque ; les choix, explications et coûts sont dans le tiroir (`app.js`, `brickLine` et `brickDetail`). Partout où ce SPEC dit « la carte » d'une brique, lire « le tiroir ».
+- **Page Modèles** : lignes et tiroirs aussi (S19, S20) ; `#cloud-warning` s'ouvre depuis un tiroir.
+- **Modèle actif** : S15 a ajouté la catégorie `guardrail` (contrat 3 corrigé ci-dessous).
+- **J11 ne dépend plus de J15**, dont elle ne partageait que des fichiers.
+- **J15** : LLMLingua-2 écarté par le banc J13. Ne reste que le petit modèle de mesure, qui attend une mesure d'Anaël.
+- **Décision 4 et Q8** : pas de contradiction. J9 sert la brique ; Q8 ouvre l'atelier après la recette de J9 et J10, ce que la recommandation de la décision 4 prévoyait.
+
+Ordre restant : J8 validée → J9 → J10 → J11 ; J15 à part, si la mesure la retient.
 
 ## Why
 
@@ -83,7 +98,7 @@ Un epic par lot de livraison, chacun livrable seul.
    `{"categories": [{"id", "label_text", "count"}], "models": [OtherModel], "undeclared": [{"path", "role", "size_mb"}]}`.
    `OtherModel` : `key` (`<catégorie>:<id>`, unique), `category` (`embedding` | `reranking` | `decision` | `guardrail` | `compression`), `name_text`, `publisher_text`, `role_text`, `used_by` (liste de `{"where": "brick" | "rag_lab", "label_text"}`), `files_mb`, `ram_mb`, `ram_source` (`target` | `dev` | `null`), `license`, `hosting` (`local` | `cloud`), `provider_text` (cloud), `state` (`active` | `available` | `to_download` | `downloading` | `unavailable`), `reason_text`, `download_target` (ou `null`), `activable` (booléen, `false` jusqu'à J5), `declared` (booléen). Les textes viennent de `content/` (clés `other_models.*`), jamais du front. Chaque story qui ajoute une sorte de modèle passe par ce registre.
 2. **Cibles de téléchargement** : existantes `rag_embedding`, `rag_reranker`, `rag_lab_embedding:<id>`, `rag_lab_reranker:<id>`, `rag_lab_decision:<id>` (`app_session.py:7578-7626`) ; nouvelles `guardrail:<id>` (J2) et `compression:<id>` (J15). Une seule route : `POST /api/intentions/download_model` (`web/app.py:1837`).
-3. **Modèle actif** : `settings.json` → `active_models.{embedding|reranking|decision|compression}`, écrit par `SettingWrite(key="active_models", value={...}, merge=True)` (`session/effects.py:45-55`, `apply_setting`). Sans valeur, la déclaration de `harness-lab.toml` vaut. `guardrail_injection` et `guardrail_toxicity` sont réservés (D5), jamais écrits dans ce lot. Intention : `POST /api/intentions/select_other_model` `{category, id}`, classe (b) : acceptée en `idle` seulement, budget mémoire contrôlé avant de libérer l'ancien modèle (AD-8, `LoadRegistry.check_component`).
+3. **Modèle actif** : `settings.json` → `active_models.{embedding|reranking|decision|compression}`, écrit par `SettingWrite(key="active_models", value={...}, merge=True)` (`session/effects.py:45-55`, `apply_setting`). Sans valeur, la déclaration de `harness-lab.toml` vaut. `guardrail_injection` est écrit depuis S15 (catégorie `guardrail` de `select_other_model`, `session/active_models.py`) ; `guardrail_toxicity` reste réservé (D5). Intention : `POST /api/intentions/select_other_model` `{category, id}`, classe (b) : acceptée en `idle` seulement, budget mémoire contrôlé avant de libérer l'ancien modèle (AD-8, `LoadRegistry.check_component`).
 4. **Onglet** : ancre `#autres-modeles` (l'onglet LLM n'a pas d'ancre ou `#llm`) ; composant d'onglets commun livré par **C5** ; projection de **C3** respectée ; pictogrammes de **C6** ; raison des options grisées par `reasons.js` (`setUnavailable`, livré par **D1**).
 5. **Textes** : clés neuves sous `diagnostic.other_models.*` (onglet, cartes, filtres) et `other_models.*` dans `messages.yaml` (raisons, conséquences) ; surcouches `content/i18n/{en,de}/` dans la même story. Une story qui ajoute des textes neufs les range sous un sous-préfixe qui lui est propre (`diagnostic.other_models.j4_…` n'est pas exigé : un sous-préfixe par story suffit, par exemple `other_models.active.*` pour J5).
 6. **Cloud** (J9 à J11) : une entrée `[[cloud.embeddings]]` ou `[[cloud.rerankers]]` hérite d'un `provider_id` de `[[cloud.providers]]` comme `[[cloud.models]]`, et déclare `id`, `model`, `dims` (embedding), `max_tokens`, `pricing` (`input_usd_per_mtok`, `checked`). La clé `provider:<id>` d'`api_keys.json` sert et ne part que vers son fournisseur (AD-20). Tout appel passe par `net` (AD-15).
@@ -140,7 +155,7 @@ Au plus 3 stories en développement à la fois. Deux stories d'une même vague n
 | V4 | J9 ★ · J14 | J9 ← J6, J8 validé ; J14 ← J6, J13 |
 | V5 | J10 · J12 | J10 ← J9, J14 (`app_session.py`) ; J12 ← J7 |
 | V6 | J15 · J16 | J15 ← J14, J13, J9 (`config.py`, toml) ; J16 ← J14, J7 (`app.js`) |
-| V7 | J11 (mixte) | J11 ← J10, J15 (`config.py`, toml) ; selon Décision 1 |
+| V7 | J11 (mixte) | J11 ← J10 (J15 retirée le 2027-01-02) |
 
 Versions : lot J-local livré → version mineure suivante ; puis une mineure par lot (cloud, compression), tag annoté et release GitHub. Chemin critique : J1 → J4 → J5 → J6 → J9 → J10 → J11 (7 stories).
 
@@ -150,7 +165,7 @@ Versions : lot J-local livré → version mineure suivante ; puis une mineure pa
 - Des équivalents cloud des garde-fous (API de modération de Mistral ou d'OpenAI) : à cadrer plus tard ; aucune story ici.
 - Une catégorie « Moteurs de recherche » (D2 B).
 - Activer Kompress de Headroom, qui demande torch (D3 C).
-- Proposer l'embedding cloud dans l'atelier RAG (voir Décision à trancher 4).
+- Proposer l'embedding cloud dans l'atelier RAG : c'est Q8 (spec `v2-modeles-donnees`), après la recette de J9 et J10 (Décision 4).
 - Le serveur partagé : authentification, séances séparées, clés par personne, budget global (lot I).
 
 ## Success signal
@@ -192,6 +207,7 @@ Versions : lot J-local livré → version mineure suivante ; puis une mineure pa
 - A. Pas dans ce lot : les modèles cloud servent la brique seulement ; l'atelier les montre grisés avec la raison « réservé à la brique RAG dans cette version ».
 - B. Oui, avec le même avertissement chiffré par expérience. *Conséquence* : comparer local et cloud dans l'atelier (très parlant), mais deux stories de plus (`rag/lab.py`, `rag.js`, avertissement par expérience) et des documents importés qui partent hors du poste.
 - **Recommandation : A pour ce run, B à reprendre après la recette de J9 et J10.** Le cadrage ne prévoyait pas l'atelier dans AM-8 ; B double le périmètre de l'avertissement.
+- *Précision du 2027-01-02.* B est la story Q8 de la spec `v2-modeles-donnees`. Elle part après cette recette et passe par l'autorisation de Q3 pour les textes de l'apprenant.
 
 ## Open Questions
 
@@ -200,3 +216,35 @@ Versions : lot J-local livré → version mineure suivante ; puis une mineure pa
 - Offres d'embedding des fournisseurs (cadrage § 4, tableau « connaissances au 2026-12 ») : à relire sur la documentation de chacun au début de J9, OpenRouter compris ; un fournisseur non confirmé n'est pas déclaré.
 - Licence et format des modèles LLMLingua-2 (poids PyTorch, conversion ONNX existante ou non) : à établir par J13 ; sans ONNX sous licence compatible, J15 ne garde que le modèle de mesure (Décision 3) ou sort du run.
 - Index par langue (`rag_index.{lang}.sqlite`, `app_session.py:3322` `_rag_index_path`) : avec un embedding cloud, chaque langue indexée est un envoi de corpus ; J10 chiffre la langue en cours seulement et redemande pour une autre langue.
+
+## Revue
+
+### J3 · Passe 1 (2026-12-21, SHA revu e8653890, CI absente)
+Branche rebasée sur `origin/main` 447fdf19 (N0) ; non poussée (consigne de l'orchestrateur) : tests ciblés et E2E en local.
+Après les correctifs, rebasée de nouveau sur `origin/main` 26cc6897 (J1 #281, P0, L1) : seul conflit, deux tests ajoutés
+au même endroit de `tests/test_web_app.py` (les deux gardés) ; tests ciblés et textes rejoués après ce rebase.
+- Important · medium · second avis 1 · corrigé : seuil CA9 abaissé de 16 à 15 cartes. Les onglets passent sur la ligne
+  des contrôles (`.models-head-row`, à droite, alignés sur le bas du panneau, repli sous les contrôles en écran étroit) :
+  plus de ligne perdue, seuil remis à 16 ; E2E `diagnostic` : 17 cartes visibles sur 17 à 1600 × 900.
+- Important · medium · revue · corrigé : le lien d'évitement (`#main-content`) déclenchait `hashchange` et refermait
+  l'onglet « Autres modèles » ; une ancre qui n'est pas un onglet est ignorée. Vérifié dans l'E2E `other_models`.
+- Nit · low · second avis 2 · corrigé : commentaire « seize cartes » de `other-models.css` (de nouveau exact).
+- Nit · low · second avis 3 · corrigé : sélecteurs `.specialized-*` morts retirés de `pages.css`.
+- Nit · low · second avis 4 · corrigé : commentaires et docstrings qui citaient « Modèles spécialisés ».
+- Nit · low · second avis 5 · rejeté : `test_web_app` ne vérifie que la structure servie ; le comportement est couvert
+  par l'E2E `other_models`, rejoué (8 vérifications) avec `model_catalog` (ligne de renvoi, clic).
+- Nit · low · second avis 6 · rejeté : la ligne de renvoi compte ce que montrera l'autre onglet, où les filtres des LLM
+  ne s'appliquent pas.
+- Nit · low · second avis 7 · rejeté : « embedding » et « reranking » sont les noms des catégories du lot (SPEC
+  contrat 1) et deux entrées du glossaire.
+- Nit · low · second avis 8 · corrigé : fragment `changes/J3.md` sans « (à remplir) ».
+- Pre-existing · low · revue · noté : même défaut d'ancre étrangère dans `rag.js` (`tabFromHash` renvoie « build » sur
+  `#main-content`) ; hors story.
+- Pre-existing · low · revue · noté : E2E `model_catalog`, « sélecteur : groupes par hébergement puis éditeur » échoue
+  (groupe « Réseau · Qwen (Alibaba) » en plus, sélecteur de l'atelier, non touché par J3).
+- Complexité : 0 constat.
+
+### Passe 2 (2026-12-21, SHA revu 5d46a46f, CI absente)
+
+- Correctifs de la passe 1 : tenus (onglets dans `.models-head-row`, seuil CA9 à 16, ancres hors onglets ignorées, `.specialized-pointer` encore utilisé et conservé, aucun autre `.specialized-*` en usage).
+- Pre-existing, medium, E2E `model_catalog` : « sélecteur : groupes par hébergement puis éditeur » (groupe « Réseau · Qwen (Alibaba) » en trop) échoue à l'identique sur origin/main 26cc6897 (82 réussies, 1 en échec) : non corrigé dans J3.

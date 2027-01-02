@@ -1,15 +1,17 @@
 """Compose the README demo from drive.py's screenshots: captions, highlights, title and end cards.
 
-Writes `docs/assets/harness-lab-demo.gif` and `.mp4` with ffmpeg (the `PATH`'s, else the binary of
-the `imageio-ffmpeg` package when it is installed), and the guide's
-`docs/assets/atelier.jpg`. Fonts: Segoe UI and Segoe UI Emoji (Windows). A highlight is either
-named (measured by drive.py on each screenshot) or a box in the 1600 × 900 pixels of the
-screenshots: check those against the new screenshots whenever the layout changes.
+Writes `harness-lab-demo.gif`, `.mp4` and the guide's `atelier.jpg` into `docs/assets` (or `--out`)
+with ffmpeg (the `PATH`'s, else the binary of the `imageio-ffmpeg` package when it is installed).
+Fonts: Segoe UI and Segoe UI Emoji (Windows). Every highlight is a box drive.py measured on that
+very screenshot, and every number in a label is one it read there; the module count and the
+training's length come from `content/scenarios.yaml`.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -22,6 +24,7 @@ ASSETS = ROOT / "docs" / "assets"
 W, SCREEN_H, BAR = 1280, 720, 72
 H = SCREEN_H + BAR
 SCALE = W / 1600
+GIF_WIDTHS, GIF_MAX_BYTES = (1120, 1024, 960), 3_000_000
 # Charte générique v2.1 (dark frames): highlights in `primaire` and `alerte-texte` of the light
 # theme (white label on them), page `fond`, gold `accent`, secondary text `texte-attenue`.
 PRIMARY, DEEP, ACCENT, ORANGE, LAVENDER = "#1D5BC2", "#0F1318", "#E3C26B", "#9A4A00", "#A3ADBA"
@@ -51,7 +54,8 @@ def emoji(char: str, size: int) -> Image.Image:
     im = Image.new("RGBA", (260, 260), (0, 0, 0, 0))
     ImageDraw.Draw(im).text((60, 60), char, font=EMOJI, embedded_color=True)
     im = im.crop(im.getbbox())
-    return im.resize((size, int(size * im.height / im.width)), Image.LANCZOS)
+    scale = size / max(im.size)  # within a square: a tall one stays inside the banner
+    return im.resize((round(im.width * scale), round(im.height * scale)), Image.LANCZOS)
 
 
 def screen(path: Path) -> Image.Image:
@@ -79,6 +83,9 @@ def highlight(img: Image.Image, box, label: str, color: str = ORANGE, side: str 
     width = d.textlength(label, font=f)
     lx = min(max(x0, 8), W - width - 28)
     ly = y0 - 38 if side == "above" else y1 + 10
+    if side == "inside" and y1 - y0 > 80:  # the box's top right corner, where there is room
+        lx, ly = x1 - width - 30, y0 + 8
+    ly = min(max(ly, BAR + 4), H - 40)  # a box at the screen's edge keeps its label visible
     d.rounded_rectangle([lx, ly, lx + width + 20, ly + 32], radius=8, fill=color)
     d.text((lx + 10, ly + 16), label, font=f, fill="white", anchor="lm")
 
@@ -119,6 +126,13 @@ class Film:
             sys.exit(f"Aucune capture pour {sequence}/{name} : relancez drive.py.")
         return paths
 
+    def fact(self, path: Path, name: str):
+        """A figure drive.py read on that screenshot."""
+        value = self.entries[path].get("facts", {}).get(name)
+        if value is None:
+            sys.exit(f"« {name} » non lu sur {path} : refaites la prise avec drive.py.")
+        return value
+
     def add(self, img: Image.Image, seconds: float) -> None:
         self.shots.append((img, seconds))
 
@@ -127,15 +141,21 @@ class Film:
             img = screen(path)
             caption(img, step, text, icon)
             for box, *rest in highlights:
-                if isinstance(box, str):  # measured by drive.py on this very screenshot
-                    name, box = box, self.entries[path].get("boxes", {}).get(box)
-                    if box is None:  # not (whole) in view
-                        print(
-                            f"Cadre « {name} » non mesuré sur {path.name} : sauté.", file=sys.stderr
-                        )
-                        continue
+                name, box = box, self.entries[path].get("boxes", {}).get(box)
+                if box is None:  # not (whole) in view
+                    print(f"Cadre « {name} » non mesuré sur {path} : sauté.", file=sys.stderr)
+                    continue
                 highlight(img, box, *rest)
             self.add(img, total / len(paths))
+
+
+def program() -> tuple[int, str]:
+    """The number of modules of `content/scenarios.yaml`'s programme, and its length."""
+    text = (ROOT / "content" / "scenarios.yaml").read_text(encoding="utf-8")
+    block = re.search(r"^program:\n(.*?)^\S", text, re.S | re.M).group(1)
+    minutes = [int(m) for m in re.findall(r"duration_min: (\d+)", block)]
+    hours, rest = divmod(sum(minutes), 60)
+    return len(minutes), f"{hours} h" + (f" {rest:02d}" if rest else "")
 
 
 def build(frames: Path) -> Film:
@@ -150,215 +170,238 @@ def build(frames: Path) -> Film:
         ("🧩", "Briques activables"),
         ("🔍", "Tout est visible"),
     ]
-    film.add(card(title, badges), 2.8)
+    film.add(card(title, badges), 2.5)
 
-    def main(name: str) -> list[Path]:
-        return film.phase("main", name)
+    def seq(sequence: str):
+        return lambda name: film.phase(sequence, name)
 
-    bare = "Le LLM nu reçoit votre message, et rien d'autre"
+    main, harness_map, lab, rag, mcp, ev, sec = map(
+        seq, ("main", "map", "llm", "rag", "mcp", "evaluation", "security")
+    )
+
+    guided = "Parcours guidé : « Faire cette étape » fait la manipulation"
     film.run(
-        main("bare_scenario")[-2:],
+        main("bare_scenario")[-1:],
         "1",
         "Le LLM nu : toutes les briques éteintes",
-        1.4,
+        2.2,
         "🤖",
-        [("picker", "Scénario « LLM nu »")],
+        [("picker", "Scénario « LLM nu »"), ("guide_button", "Faire cette étape", PRIMARY)],
     )
-    film.run(main("bare_type"), "1", bare, 1.3, "🤖")
-    film.run(main("bare_turn"), "1", bare, 3.0, "🤖")
+    film.run(main("bare_filled")[-1:], "1", guided, 1.4, "🤖", [("guide", "L'étape en cours")])
+    film.run(main("bare_turn"), "1", "Le LLM nu reçoit votre message, et rien d'autre", 2.2, "🤖")
+    done = main("bare_turn_done")[-1:]
     film.run(
-        main("bare_turn_done")[-1:],
+        done,
         "1",
         "Sans outil, il ne peut pas connaître l'heure",
-        3.2,
+        2.8,
         "🤷",
         [
-            ("answer", "Réponse sans outil"),
-            ((740, 160, 1150, 566), "Contexte : 17 tokens", PRIMARY),
+            ("answer", "Réponse sans outil", ORANGE, "below"),
+            ("ctx", f"Contexte : {film.fact(done[0], 'context_tokens')} tokens", PRIMARY),
         ],
     )
-
     film.run(
-        main("tools_scenario")[-3:],
+        main("bare_next")[-1:],
+        "1",
+        "Puis « Scénario suivant » enchaîne le programme",
+        1.4,
+        "⏭",
+        [("guide", "Scénario suivant", PRIMARY)],
+    )
+    film.run(
+        main("bare_followed")[-1:],
+        "1",
+        "Puis « Scénario suivant » enchaîne le programme",
+        1.4,
+        "⏭",
+        [("picker", "Le scénario suivant est ouvert", PRIMARY)],
+    )
+    film.run(
+        main("tools_scenario")[-1:],
         "2",
         "On branche des briques : prompt système, mémoire, outils",
-        1.8,
+        2.0,
         "🧩",
-        [("picker", "Scénario « Outils natifs »")],
+        [("picker", "Scénario « Outils natifs »"), ("guide", "Même question", PRIMARY)],
     )
-    film.run(main("tools_type"), "2", "Même question, avec le harnais", 1.2, "🧩")
     film.run(
         main("tools_turn"),
         "2",
         "Le modèle demande un outil, le harnais l'exécute et réinjecte le résultat",
-        4.6,
+        3.5,
         "🔧",
     )
     final = main("tools_final")[-1:]
-    answer = ("answer", "Réponse avec l'outil")
-    done = "La bonne réponse, et chaque étape est visible"
-    film.run(final, "2", done, 1.6, "✅", [answer])
+    answer = ("answer", "Réponse avec l'outil", ORANGE, "below")
+    visible = "La réponse s'appuie sur l'outil, et chaque étape est visible"
+    film.run(final, "2", visible, 1.4, "✅", [answer])
     film.run(
         final,
         "2",
-        done,
-        4.0,
+        visible,
+        3.5,
         "✅",
         [
             answer,
-            ((1186, 200, 1580, 362), "Cycle d'appel de get_datetime", ORANGE, "below"),
-            ("tools_desc", "Descriptions d'outils : 271 tokens", PRIMARY),
-            ((476, 655, 626, 776), "Schéma : outils sur le poste", PRIMARY),
+            ("tool_cycle", "Le cycle d'appel de l'outil", ORANGE, "below"),
+            (
+                "tools_desc",
+                f"Descriptions d'outils : {film.fact(final[0], 'tools_tokens')} tokens",
+                PRIMARY,
+            ),
+            ("schema_tools", "Les outils, sur le schéma", PRIMARY),
         ],
     )
     film.run(
-        final,
+        main("spend")[-1:],
         "2",
-        "Chaque appel a un coût, et le cache du serveur est visible",
+        "« Dépense » : durée, coût et empreinte de la séance",
         3.0,
         "💶",
-        [
-            ("spend", "Bilan de la séance", ORANGE, "below"),
-            ("gauge", "Jauge du cache", PRIMARY, "above"),
-        ],
+        [("spend_panel", "Bilan de la séance, une couleur par mesure", PRIMARY, "below")],
     )
 
-    def harness_map(name: str) -> list[Path]:
-        return film.phase("map", name)
-
+    opened = harness_map("map_open")[-1:]
     film.run(
-        harness_map("map_open")[-1:],
+        opened,
         "3",
-        "La carte du harnais : sept sous-systèmes, vos briques à leur place",
-        3.6,
+        f"La carte du harnais : {film.fact(opened[0], 'subsystems')} sous-systèmes, "
+        "vos briques à leur place",
+        3.0,
         "🗺",
         [("map", "Les briques de la conversation, par sous-système", ORANGE, "below")],
     )
 
-    def lab(name: str) -> list[Path]:
-        return film.phase("llm", name)
-
     inside = "L'Atelier LLM : ce qui se passe dans le modèle"
-    film.run(lab("llm_intro")[-2:] + lab("llm_type"), "4", inside, 2.0, "🔬")
+    film.run(lab("llm_intro")[-1:] + lab("llm_type"), "4", inside, 2.0, "🔬")
     numbers = "Le texte devient des tokens, puis des nombres"
     film.run(
-        lab("input_text") + lab("input_tokens") + lab("input_ids")[:-1], "4", numbers, 2.0, "🔢"
+        lab("input_text") + lab("input_tokens") + lab("input_ids")[:-1], "4", numbers, 1.6, "🔢"
     )
     film.run(
         lab("input_ids")[-1:],
         "4",
         numbers,
-        2.2,
+        1.8,
         "🔢",
         [("chips", "Le modèle ne lit que ces nombres", ORANGE, "below")],
     )
     layers = "Chaque nombre devient un vecteur, que les couches transforment"
-    film.run(lab("transfo_scroll") + lab("transfo_embedding"), "4", layers, 2.0, "🧠")
+    film.run(lab("transfo_scroll") + lab("transfo_embedding"), "4", layers, 1.6, "🧠")
+    film.run(lab("transfo_attention")[-1:], "4", layers, 2.0, "🧠")
+    odds = "Une probabilité pour chaque token suivant"
+    film.run(lab("output_scroll") + lab("output_logits")[:-1], "4", odds, 1.2, "📊")
+    logits = lab("output_logits")[-1:]
     film.run(
-        lab("transfo_attention")[-1:],
+        logits,
         "4",
-        layers,
-        2.6,
-        "🧠",
-        [("facts", "Vraies dimensions du modèle chargé", PRIMARY)],
-    )
-    film.run(
-        lab("output_scroll") + lab("output_logits")[:-1],
-        "4",
-        "Une probabilité pour chaque token suivant",
-        1.4,
+        odds,
+        1.8,
         "📊",
-    )
-    film.run(
-        lab("output_logits")[-1:],
-        "4",
-        "Une probabilité pour chaque token suivant",
-        2.2,
-        "📊",
-        [("logits", "Les 6 plus probables, en direct", PRIMARY, "below")],
+        [("logits", f"Les {film.fact(logits[0], 'logits')} plus probables", PRIMARY, "below")],
     )
     film.run(
         lab("output_draw")[-1:],
         "4",
         "Puis un token est tiré au sort : c'est toute la génération",
-        3.0,
+        2.4,
         "🎲",
         [("token", "Token tiré selon ces chances")],
     )
 
-    def rag(name: str) -> list[Path]:
-        return film.phase("rag", name)
-
-    chain = "L'Atelier RAG : la chaîne RAG, étape par étape"
-    film.run(rag("rag_intro") + rag("rag_steps"), "5", chain, 3.0, "📚")
+    chain = "L'Atelier RAG : la chaîne de recherche, étape par étape"
+    film.run(rag("rag_intro") + rag("rag_steps"), "5", chain, 2.5, "📚")
     film.run(
         rag("rag_done")[-1:],
         "5",
         chain,
-        1.8,
+        1.5,
         "📚",
         [("focus", "Ce que fait chaque étape", PRIMARY, "below")],
     )
-    sheets = "Chaque architecture a sa fiche : coût, littérature, conformité"
+    sheets = "Chaque architecture a sa fiche, jusqu'à la conformité"
+    top = rag("rag_sheet_top")[-1:]
     film.run(
-        rag("rag_sheet_top")[-1:],
+        top,
+        "5",
+        sheets,
+        1.6,
+        "📋",
+        [("tabs", " · ".join(film.fact(top[0], "rag_tabs")), PRIMARY, "below")],
+    )
+    film.run(
+        rag("rag_sheet")[-1:],
         "5",
         sheets,
         1.8,
         "📋",
-        [
-            (
-                "tabs",
-                "Cinq onglets : 1 Construire, 2 Comparer les exécutions, 3 Attaquer, "
-                "4 Évaluer, Référence",
-                PRIMARY,
-                "below",
-            )
-        ],
+        [("sheet", "La conformité de l'architecture", PRIMARY, "below")],
     )
-    film.run(rag("rag_sheet")[-1:], "5", sheets, 2.0, "📋")
-
-    def mcp(name: str) -> list[Path]:
-        return film.phase("mcp", name)
 
     protocol = "L'Atelier MCP : le protocole, message par message"
-    film.run(mcp("mcp_intro") + mcp("mcp_handshake"), "6", protocol, 3.0, "🔌")
+    film.run(mcp("mcp_intro") + mcp("mcp_handshake"), "6", protocol, 2.5, "🔌")
     film.run(
         mcp("mcp_done")[-1:],
         "6",
         protocol,
-        2.2,
+        2.0,
         "🔌",
         [
             ("seq", "Les messages JSON-RPC, capturés", ORANGE, "below"),
-            ("model", "Le poids des outils en tokens", PRIMARY, "below"),
+            ("model", "Outils, ressources et prompts du serveur", PRIMARY, "below"),
         ],
     )
 
-    def sec(name: str) -> list[Path]:
-        return film.phase("security", name)
+    evaluation = "La page Évaluation : l'agent marche-t-il encore après un changement ?"
+    film.run(
+        ev("eval_start")[-1:],
+        "7",
+        evaluation,
+        1.8,
+        "🧪",
+        [("launch", "« Lancer 3 fois » : le même cas, trois essais", ORANGE, "inside")],
+    )
+    film.run(
+        ev("eval_tries")[-1:],
+        "7",
+        evaluation,
+        3.4,
+        "🧪",
+        [("tries", "Les trois essais, côte à côte", PRIMARY, "below")],
+    )
 
     security = "La page Sécurité : ce que le harnais contrôle, refuse et journalise"
     film.run(
-        sec("sec_intro") + sec("sec_control"),
-        "7",
+        sec("sec_intro")[-1:],
+        "8",
         security,
-        3.2,
+        1.8,
         "🛡",
-        [("questions", "Les questions d'un RSSI, calculées sur la séance", ORANGE, "below")],
+        [("missions", "Trois pièges à jouer dans le harnais", ORANGE, "inside")],
+    )
+    film.run(
+        sec("sec_control")[-1:],
+        "8",
+        security,
+        1.6,
+        "🛡",
+        [("path", "Les contrôles, dans l'ordre où ils s'appliquent", PRIMARY, "below")],
     )
     film.run(
         sec("sec_limit")[-1:],
-        "7",
+        "8",
         security,
-        2.2,
+        2.0,
         "🛡",
-        [("limit", "Ce que le harnais ne protège pas", PRIMARY, "above")],
+        [("limit", "Ce que le harnais ne protège pas", PRIMARY, "inside")],
     )
 
+    modules, length = program()
     end = [
         ("uv run harness-lab", "consolab.ttf", 64, ACCENT),
-        ("11 modules de formation · 8 h · 3 ateliers", "seguisb.ttf", 36, "white"),
+        (f"{modules} modules de formation · {length} · 3 ateliers", "seguisb.ttf", 36, "white"),
         (
             "Raisonnement · mémoire · outils · RAG · MCP · skills · hooks · sous-agent",
             "segoeui.ttf",
@@ -367,11 +410,11 @@ def build(frames: Path) -> Film:
         ),
     ]
     systems = [("🪟", "Windows"), ("🐧", "Linux"), ("🍎", "macOS (puce Apple)")]
-    film.add(card(end, systems), 3.5)
+    film.add(card(end, systems), 3.0)
     return film
 
 
-def render(film: Film, work: Path) -> None:
+def render(film: Film, work: Path, out: Path) -> None:
     if work.exists():
         shutil.rmtree(work)
     work.mkdir(parents=True)
@@ -395,29 +438,40 @@ def render(film: Film, work: Path) -> None:
         "-i",
         str(concat),
     ]
-    palette = (
-        "fps=10,split[a][b];[a]palettegen=max_colors=256:stats_mode=diff[p];"
-        "[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle"
-    )
-    gif = ASSETS / "harness-lab-demo.gif"
-    mp4 = ASSETS / "harness-lab-demo.mp4"
-    subprocess.run([*source, "-vf", palette, "-loop", "0", str(gif)], check=True)
+    out.mkdir(parents=True, exist_ok=True)
+    gif = out / "harness-lab-demo.gif"
+    mp4 = out / "harness-lab-demo.mp4"
+    for width in GIF_WIDTHS:  # the widest that fits: what the model writes changes the weight
+        palette = (
+            f"fps=10,scale={width}:-1:flags=lanczos,split[a][b];"
+            "[a]palettegen=max_colors=128:stats_mode=diff[p];"
+            "[b][p]paletteuse=dither=none:diff_mode=rectangle"
+        )
+        subprocess.run([*source, "-vf", palette, "-loop", "0", str(gif)], check=True)
+        if gif.stat().st_size <= GIF_MAX_BYTES:
+            break
+    else:
+        sys.exit(f"{gif} dépasse {GIF_MAX_BYTES / 1e6:.0f} Mo même à {width} px de large.")
     video = ["-vf", "fps=25,format=yuv420p", "-c:v", "libx264", "-crf", "23", "-preset", "slow"]
     subprocess.run([*source, *video, "-movflags", "+faststart", str(mp4)], check=True)
 
 
-def still(film: Film) -> None:
+def still(film: Film, out: Path) -> None:
     """The guide's picture of the atelier: the last screenshot after the tools turn, bare."""
     shot = Image.open(film.phase("main", "tools_final")[-1]).convert("RGB")
     shot = shot.resize((W, SCREEN_H), Image.LANCZOS)
-    shot.save(ASSETS / "atelier.jpg", quality=88, optimize=True, progressive=True)
+    shot.save(out / "atelier.jpg", quality=88, optimize=True, progressive=True)
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        sys.exit("usage : compose.py <dossier des captures>")
-    frames = Path(sys.argv[1])
-    film = build(frames)
-    render(film, frames / "composed")
-    still(film)
-    print(f"{len(film.shots)} images, {sum(s for _, s in film.shots):.1f} s -> {ASSETS}")
+    sys.stdout.reconfigure(encoding="utf-8")  # « CO₂ » into a file or a pipe, on Windows
+    parser = argparse.ArgumentParser(description="Compose the README demo.")
+    parser.add_argument("frames", type=Path, help="dossier des captures de drive.py")
+    parser.add_argument("--out", type=Path, default=ASSETS, help="défaut : docs/assets")
+    args = parser.parse_args()
+    film = build(args.frames)
+    render(film, args.frames / "composed", args.out)
+    still(film, args.out)
+    size = (args.out / "harness-lab-demo.gif").stat().st_size / 1e6
+    seconds = sum(s for _, s in film.shots)
+    print(f"{len(film.shots)} images, {seconds:.1f} s, GIF {size:.2f} Mo -> {args.out}")

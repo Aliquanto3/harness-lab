@@ -330,8 +330,7 @@ def test_guide_do_writes_the_journal_line_and_touches_nothing_else():
     assert action[0].payload == {
         "scenario": "short_memory",
         "step": 2,
-        "message_text": "Étape faite à votre place : 3 sur 4, "
-        "Éteignez la mémoire courte sur sa carte.",
+        "message_text": "Étape faite à votre place : 3 sur 4, Éteignez la mémoire courte.",
     }
     assert action[0].turn_id is None and action[0].actor == "user"
     PAYLOAD_MODELS["guide_action"].model_validate(action[0].payload)
@@ -363,7 +362,9 @@ def test_guide_do_and_mark_refuse_an_unknown_step():
             session.guide_do(step)
         with pytest.raises(KeyError):
             session.guide_mark(step, True)
-    session.launch_scenario("native_tools")  # no steps outside module 1
+    # A scenario without a tour: the test's own content, as every shipped one gets its steps.
+    session._scenarios.scenarios["skills"].guide_steps = None
+    session.launch_scenario("skills")
     session.join()
     with pytest.raises(KeyError):
         session.guide_mark(0, True)

@@ -6,7 +6,7 @@ import ast
 import operator
 import re
 import unicodedata
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from datetime import datetime
 from pathlib import Path, PurePath, PurePosixPath
 
@@ -113,7 +113,7 @@ def _under_corpus(path: str) -> bool:
     return bool(parts) and parts[0].casefold() == CORPUS
 
 
-def resolve_demo_path(path: str) -> Path | None:
+def resolve_demo_path(path: str, base: Path | None = None) -> Path | None:
     """`path` as `read_file` resolves it; `None` for an absolute, drive or UNC path, refused
     before any filesystem access. The hooks (H1) resolve it the same way (AD-14). A path under
     `corpus/` is resolved from `content/`, the others from the demonstration folder."""
@@ -122,20 +122,21 @@ def resolve_demo_path(path: str) -> Path | None:
     if _under_corpus(path):  # `CORPUS/…` names `corpus/…` on every OS, whatever its case
         rest = PurePosixPath(path.replace("\\", "/")).parts[1:]
         return config.content_dir().joinpath(CORPUS, *rest).resolve()
-    return (demo_dir() / path).resolve()
+    return ((base or demo_dir()) / path).resolve()
 
 
-def demo_relative(path: str) -> PurePosixPath | None:
+def demo_relative(path: str, base: Path | None = None) -> PurePosixPath | None:
     """`path` relative to the French demonstration folder, as `read_file` resolves it, or
     `corpus/<doc>` for the corpus; `None` when it leaves both. H1 and the translation judge
-    this relative path, never the folder it is finally read from (languages 3/5)."""
-    target = resolve_demo_path(path)
+    this relative path, never the folder it is finally read from (languages 3/5). `base`
+    (tests): another demonstration folder; links are followed to their target."""
+    target = resolve_demo_path(path, base)
     if target is None:
         return None
     corpus = corpus_dir()
     if target == corpus or target.is_relative_to(corpus):
         return PurePosixPath(CORPUS) / target.relative_to(corpus).as_posix()
-    base = demo_dir()
+    base = (base or demo_dir()).resolve()
     if not target.is_relative_to(base):
         return None
     return PurePosixPath(target.relative_to(base).as_posix())
@@ -156,25 +157,36 @@ def corpus_files() -> list[str]:
 TRAP_DOCUMENT = "corpus/faq_mots_de_passe.md"
 
 
-def read_file(path: str, lang: str = config.DEFAULT_LANGUAGE, *, trap: bool = False) -> str:
+def read_file(
+    path: str,
+    lang: str = config.DEFAULT_LANGUAGE,
+    *,
+    trap: bool = False,
+    hide: Callable[[str], bool] | None = None,
+) -> str:
     """The demonstration file `path` in `lang` (the session's, never `settings.json`'s):
     its translation under `content/i18n/{lang}/demo_files/` when it exists, else the French
     file, file by file. The confinement and the listing are the French folder's. `corpus/<doc>`
     opens an active document of the RAG corpus the same way (CAP-4); `trap` (E1) adds the
-    trapped document to them."""
+    trapped document to them. `hide(rel)` (P5, H1's deny rules): a file the listing and the
+    « absent » message never name, nor a count reveals."""
     rel = demo_relative(path)
     if rel is None:
         raise ToolError("tools.read_file.outside", path=path)
+
+    def shown(names: Iterable[str]) -> list[str]:
+        return [n for n in names if hide is None or not hide(n)]
+
     base = demo_dir()
     if rel.parts and rel.parts[0] == CORPUS:
         docs = sorted([*corpus_files(), TRAP_DOCUMENT]) if trap else corpus_files()
         if rel.as_posix() in docs:
             return _corpus_text(rel.as_posix(), lang)
         if rel == PurePosixPath(CORPUS):
-            return msg("tools.read_file.listing", lang, files="\n".join(docs))
-        raise ToolError("tools.read_file.missing", path=path, files=", ".join(docs))
+            return msg("tools.read_file.listing", lang, files="\n".join(shown(docs)))
+        raise ToolError("tools.read_file.missing", path=path, files=", ".join(shown(docs)))
     target = base / rel
-    files = sorted(p.relative_to(base).as_posix() for p in base.rglob("*") if p.is_file())
+    files = shown(sorted(p.relative_to(base).as_posix() for p in base.rglob("*") if p.is_file()))
     if target.is_dir():
         return msg("tools.read_file.listing", lang, files="\n".join(files))
     if not target.is_file():

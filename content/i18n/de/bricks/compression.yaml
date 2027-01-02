@@ -1,28 +1,25 @@
 # German translation of content/bricks/compression.yaml (languages 3/5, AD-19): same
 # fields, same paragraphs and lists.
 label_text: Kompression
+summary_text: "Kürzt große Ergebnisse, bevor das Modell sie liest."
 category_text: Context Engineering
 hosting_text: Lokal
 explanation_text:
-  - >-
-    Die [[g:compression|Kompression]] verkleinert, was in den Kontext gelangt: Vor dem Modellaufruf übergibt
-    der Harness große Tool-Ergebnisse und RAG-Auszüge an [[g:headroom|Headroom]], eine Bibliothek, die sie
-    kürzt, und sendet dann die kurze Fassung. [[g:caveman|Caveman]] dagegen verkleinert, was herauskommt.
-  - >-
-    Headroom läuft hier ohne Machine-Learning-Modell: Es kann strukturierten Text (JSON,
-    Protokolle) verkleinern und behält dabei die wichtigen Zeilen, etwa einen Fehler.
-    Fließtext dagegen geht unverändert durch: Bei RAG-Auszügen ist die Ersparnis oft null,
-    und der Schritt zeigt es.
-  - - "Nutzen: weniger gelesene Tokens, also ein schnelleres erstes Token und mehr Platz im Fenster."
-    - >-
-      Kosten: Was abgeschnitten wird, ist für das Modell verloren. Headroom schreibt
-      „Retrieve more“, damit ein Agent den Rest abrufen kann, aber HarnessLab stellt dieses
-      Abruf-Tool nicht bereit: eine Grenze, die es zu zeigen gilt.
-    - >-
-      Daten: Headroom läuft im Prozess des Harness, offline, ohne Telemetrie (keine
-      technischen Informationen gehen an einen externen Server); zum Komprimieren verlässt
-      nichts den Arbeitsplatz.
-  - >-
-    Ein vom Modell bereits gelesener Text wird nie umgeschrieben: Jedes Tool-Ergebnis wird
-    nur einmal komprimiert, unmittelbar vor dem Aufruf, der es liest, und der Verlauf behält
-    die Fassung, die das Modell gelesen hat.
+  - title_text: "Kurz gesagt"
+    blocks:
+      - "Die [[g:compression|Kompression]] verkleinert, **was in den Kontext gelangt**: [[g:headroom|Headroom]] kürzt große Tool-Ergebnisse und RAG-Auszüge ([[g:caveman|Caveman]] verkleinert, was herauskommt)."
+  - title_text: "Nutzen und Kosten"
+    blocks:
+      - - "**Nutzen**: weniger gelesene Tokens bei JSON oder Protokollen."
+        - "**Kosten**: Abgeschnittenes ist für das Modell verloren."
+  - title_text: "So funktioniert es"
+    blocks:
+      - "Mit Headroom **verlässt nichts den Arbeitsplatz**: offline, ohne Telemetrie."
+      - "Ausprobieren: im Szenario „Komprimierung des Kontexts“ die Runden mit und ohne vergleichen."
+  - title_text: "Grenzen"
+    blocks:
+      - "Fließtext bleibt unverändert. HarnessLab holt Abgeschnittenes nicht zurück."
+  - title_text: "Mehr dazu"
+    fold: true
+    blocks:
+      - "[[doc:guide.md#compression-du-contexte-headroom|Alle Details in der Dokumentation (auf Französisch, github.com, neuer Tab)]]"

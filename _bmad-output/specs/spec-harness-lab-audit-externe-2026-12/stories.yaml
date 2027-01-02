@@ -1,0 +1,581 @@
+# Stories des lots A à H, d'après la consolidation de l'audit externe du 2026-12-19 (§ 7 et
+# ses ajustements, § 8 pour les décisions). Effort : S, M ou L. Les constats et idées cités
+# (H-01, I-20…) sont détaillés dans docs/audit-externe/consolidation-2026-12-19.md.
+
+# ---------- Lot A : savoir quoi faire ----------
+- id: "A1"
+  title: Consigne visible au changement de scénario
+  description: >-
+    H-01, décision 2 b. Effort S. Une ligne « À faire : … » fixe, au-dessus des prompts
+    suggérés dans la Vue humain, à chaque scénario actif ; le « i » garde le détail. En mode
+    projection, la ligne devient un bandeau en tête de page. Sans scénario, rien ne s'affiche.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Sonnet. Point de départ : app.js:3225-3300 (bulle scenario-info) et EXPERIENCE.md, ligne
+    « Consigne du scénario ». Nouveau champ court par scénario (todo_text) dans
+    content/scenarios.yaml et surcouches en, de : une phrase d'action, pas la consigne
+    entière. Tient à 1280 × 720 sans masquer la réponse (E2E à 1280 × 720 et 1440 × 900, fr et
+    de). Ne pas encore faire les étapes « 1 sur 3 » (H1). Point de contrôle : les lignes
+    « À faire » relues par Anaël.
+
+- id: "A2"
+  title: Accueil du Harnais intégré à la page
+  description: >-
+    H-02, H-03, I-20. Effort S. Avant le premier tour et sans scénario, la Vue humain montre
+    une carte « Commencez ici · Module 1 · LLM nu » avec un bouton qui lance le scénario et un
+    lien « Explorer librement ». Texte vide de la Vue humain distinct de celui de Contexte LLM.
+    Flèches « scénario précédent / suivant » près du sélecteur.
+  invoke_dev_with: >-
+    Sonnet. Aucune fenêtre par-dessus (règle « aucune modale sur la zone de démo »). Texte vide
+    : ui.yaml:321 utilisé par app.js:1169, à séparer. Flèches désactivées aux bornes avec leur
+    raison écrite. E2E : premier lancement, bouton, flèches.
+
+- id: "A3"
+  title: Accueil de la page Modèles
+  description: >-
+    Mo-01. Effort S. Deux phrases d'accueil, un modèle marqué « pour débuter », filtres et
+    contrôles du poste repliés au premier lancement, bouton « Aller au Harnais » grisé avec sa
+    raison écrite tant qu'aucun modèle n'est actif, puis actif.
+  invoke_dev_with: >-
+    Sonnet. Page /diagnostic (diagnostic.html, diagnostic.js). Le modèle « pour débuter » vient
+    de la configuration (harness-lab.toml), pas d'une règle en dur dans le front (AD-1).
+    Premier lancement = aucun choix enregistré dans settings.json. E2E : poste neuf, puis
+    modèle activé.
+
+- id: "A4"
+  title: Ponts entre le programme et les ateliers
+  description: >-
+    H-09. Effort S. « Pour aller plus loin » en fin de consigne (LLM nu → atelier LLM, RAG →
+    atelier RAG, MCP → atelier MCP, Hooks → page Sécurité), lien de la carte RAG vers
+    l'atelier RAG, lien « Retour au Harnais » depuis chaque atelier.
+  invoke_dev_with: >-
+    Sonnet. content/scenarios.yaml (champ de liens, pas d'URL dans le texte libre),
+    content/bricks/rag.yaml, pages llm.html, rag.html, mcp.html, security.html ; surcouches en,
+    de. Pas la même vague que A1 (même fichier scenarios.yaml). Test : chaque lien vise une
+    route existante.
+
+- id: "A5"
+  title: Chemin conseillé dans l'atelier RAG
+  description: >-
+    R-01, consolidation § 6.1. Effort S. Onglets numérotés 1 Construire, 2 Comparer, 3
+    Attaquer, 4 Évaluer ; « Fiches » à droite sous le nom « Référence » ; une ligne « À faire
+    ici » en tête de chaque onglet ; bouton « Aller à Construire » quand Comparer est vide ;
+    rien de verrouillé.
+  invoke_dev_with: >-
+    Sonnet. rag.html, rag.js, content/rag_lab.yaml et surcouches. L'ordre change
+    (Évaluer passe après Attaquer) : réaligner les E2E rag_lab*. Onglet par défaut inchangé
+    (Construire).
+
+# ---------- Lot B : des textes justes, sans jargon interne ----------
+- id: "B1"
+  title: Plus de notes internes dans les textes visibles
+  description: >-
+    K-01. Effort M. Retirer des textes visibles (fr, en, de) « story n », « AD-n », « CAP-n »,
+    « NFR-n », « voir la story suivante », les commandes et chemins d'outils internes ; ajouter
+    un test qui les refuse dans content/ et ses surcouches.
+  invoke_dev_with: >-
+    Sonnet. Lignes de départ : messages.yaml:193, 459, 536, 800, 1739, 1743, 1758 ;
+    rag_attack.yaml:62, 145 ; rag_erasure.yaml:199, 215, 216 ; rag_sheets.yaml:16-17 ;
+    scenarios.yaml:371, 432, 528, 583 ; bricks/guardrails.yaml:18 ; et la mention « à
+    enregistrer avec Granite… » de RAG/Évaluer. Les commentaires YAML (#) restent permis. Le
+    test vise les valeurs de texte, pas les clés ni les commentaires. Vague V1, avant E3.
+
+- id: "B2"
+  title: Emplacements justes et un seul nom par objet
+  description: >-
+    H-15, K-11, K-16. Effort S. Plus de « barre du haut » pour des commandes du bas ; un nom par
+    objet (« Atelier RAG », « Harnais », « plafond d'appels » contre « plafond de dépense »,
+    trois « Comparer » distingués) ; plus de « page d'accueil » ; infobulle du lien « Modèles »
+    ; description (meta) de chaque page ; barre du bas balisée comme barre d'outils.
+  invoke_dev_with: >-
+    Sonnet. scenarios.yaml:598 ; messages.yaml:208, 219, 2012 ; ui.yaml:2163 ; index.html:279
+    (rôle de la barre du bas). Lexique arrêté dans le rapport, réutilisé par E3 et E4.
+
+- id: "B3"
+  title: Limites de sécurité justes
+  description: >-
+    S-01 à S-05, décisions 1 et 10. Effort S. Injection indirecte (les garde-fous ne lisent
+    que la conversation principale) ; Prompt Guard 22M et non 86M ; clés cloud et jeton
+    Hugging Face aussi stockés en clair ; droits du jeton GitHub dits de la même façon partout ;
+    pas de détection du passeport ; chiffres Llama Guard retirés s'ils restent introuvables ;
+    plus de mention « brouillon » ; « à dire au client » reformulé pour l'apprenant ; réglage
+    des outils MCP non nommés écrit dans docs/securite.md et la matrice.
+  invoke_dev_with: >-
+    Sonnet. messages.yaml:2330-2350 ; rag_attack.yaml:28 contre guardrails/injection.py:2-8 ;
+    config.py:2056, 2274 ; ui.yaml:2146, 2206 ; docs/securite.md:116, 142, 153 ;
+    mcp/policy.py:78-84 pour le réglage. Le coffre de Windows sans droits d'administrateur
+    n'est pas promis (à vérifier). Surcouches en, de.
+
+- id: "B4"
+  title: Justesse technique des textes
+  description: >-
+    P-02, R-06, L-03, D-02, D-03. Effort S. Quatre serveurs MCP dont GitHub (pas un service
+    public) ; « aucun vecteur dans la version simplifiée de l'atelier » pour RAPTOR et GraphRAG
+    ; similarité cosinus de −1 à 1 ; Corrective RAG sans la recherche web du papier ; Cursor
+    retiré des outils « par grep » ; température 0 identique en local, pas garanti en cloud ;
+    glossaire (juge LLM présent dans RAG/Évaluer, min-p) ; « Garde-fous » traduit en allemand.
+  invoke_dev_with: >-
+    Sonnet. mcp_lab.yaml:14-18 ; rag_lab.yaml:573, 586 ; bricks/rag.yaml:16-18, 57-60 ;
+    rag_sheets.yaml:600-607 ; llm_lab.yaml:389-392 ; glossary.yaml:46-48, 184-186 ;
+    i18n/de/ui.yaml:330, 2111 et i18n/de/messages.yaml:298, 309. Faits externes (RAPTOR,
+    GraphRAG, Cursor) relus à la source, sinon formulés sans les affirmer.
+
+- id: "B5"
+  title: Dépense et installation en mots simples
+  description: >-
+    Mo-02, S-06 (messages). Effort S. Le plafond de dépense expliqué par son sens, le réglage
+    dans un détail replié ; bilan Dépense lisible (« Hors anneau », « Sans optimisation »
+    expliqués, « ce que l'estimation ne compte pas ») ; composant absent : « Non installé sur ce
+    poste : demandez à votre formateur », la commande dans un détail « Pour l'installateur ».
+  invoke_dev_with: >-
+    Sonnet. ui.yaml:123, 155, 1833 ; les trois commandes `uv sync` des textes français de la
+    page Sécurité. Surcouches en, de.
+
+- id: "B6"
+  title: Documentation et captures de référence à jour
+  description: >-
+    D-01, K-15. Effort S. guide.md (onglet Fiches livré), modeles.md (cache d'Anthropic réglable
+    : désactivé, 5 minutes, 1 heure), guide-testeur.md (« Modèles » au lieu de « Diagnostic ») ;
+    captures de tools/e2e/screenshots/ régénérées, sans ancienne marque ni ancienne palette.
+  invoke_dev_with: >-
+    Sonnet. guide.md:383 ; modeles.md:468-469 contre harness-lab.toml:400-403 ;
+    guide-testeur.md:19. Captures en dernier dans la vague (après les autres stories de B), par
+    tranches de 4 à 6 scénarios E2E. À refaire avant tout nouvel audit.
+
+# ---------- Lot C : lisible à l'écran et en salle ----------
+- id: "C1"
+  title: En-tête compact de la Vue humain
+  description: >-
+    H-04. Effort M. Les actions secondaires de la Vue humain passent dans un menu « ⋯ » ;
+    l'en-tête a la même hauteur que celui des autres volets ; à 1280 × 720, la conversation
+    montre le prompt et une réponse courte entière.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Sonnet. index.html (en-tête du volet), app.js, pages.css. Menu au clavier (flèches, Échap
+    rend le focus). Mesure avant et après à 1280 × 720 et 1440 × 900, fr et de. Réaligner les
+    E2E qui cliquent ces boutons.
+
+- id: "C2"
+  title: Barre du bas sans troncature
+  description: >-
+    H-05. Effort M. Scénario et modèle toujours lisibles ; « Changer de modèle… » et « Évaluer
+    l'agent » jamais coupés ; à 1280 px la barre tient sur une ligne, le passage sur deux
+    lignes ne sert qu'en dessous.
+  invoke_dev_with: >-
+    Sonnet. index.html, pages.css, app.js. Suivi ouvert deferred-work.md:970 (aucune mesure
+    sous 1280 px). E2E à 1280 × 720, 1440 × 900, projection, fr et de.
+
+- id: "C3"
+  title: Mode projection sur les six pages et volets en scène
+  description: >-
+    K-03, H-06, I-18, décision 13 b. Effort L. Mode projection sur Harnais, LLM, RAG, MCP,
+    Sécurité et Modèles. Sur le Harnais, deux volets en scène (Vue humain et Contexte LLM par
+    défaut ; choix par défaut selon le module, par exemple Orchestration pour les hooks), les
+    autres en bandeau ouvrable d'un clic ; bouton « 4 volets » dans le bandeau de projection.
+    Hauteur de la bande du schéma adaptée à la hauteur de l'écran.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Opus. initProjection (app.js:7331, mcp.js:2601) à rendre commun (site-nav.js) ;
+    tests/test_web_app.py:120 fige aujourd'hui le périmètre à deux pages : le réaligner.
+    tokens.css:135, pages.css:2195 pour la bande. Volets en scène = état d'affichage, mémorisé
+    comme la disposition, non touché par « Réinitialiser ». Point de contrôle : maquette à
+    1280 × 720 validée par Anaël avant le code. Après C1 et C2.
+
+- id: "C4"
+  title: Couleurs d'état, contrastes et boutons désactivés
+  description: >-
+    K-04, K-05, K-07, décision 3 a. Effort S. Jeton vert doux propre à HarnessLab pour « OK,
+    réussi, faible, Autoriser » ; orange pour « à confirmer » ; texte secondaire lisible en
+    encre douce, le gris réservé au non-textuel ; bordures de volets et de cartes au trait
+    fort ; boutons désactivés sans transparence forte.
+  invoke_dev_with: >-
+    Sonnet. DESIGN.md, section « Après l'audit externe » (valeurs). tokens.css, app.css:2268,
+    2445, 2651, 4586 ; diagnostic.html:37-38. tests/test_web_tokens.py étendu aux nouveaux
+    jetons, dans les deux thèmes. Noter l'écart à la charte générique dans le rapport.
+
+- id: "C5"
+  title: Finitions et composants communs
+  description: >-
+    S-07, Mo-03, H-18, K-13. Effort M. Boutons de la page Sécurité dans leurs cartes, cartes
+    d'étapes de même hauteur ; noms de cartes de Modèles non tronqués, grille stable à
+    l'ouverture ; panneau des briques sans défilement horizontal ; numéros de volets stables ;
+    un gabarit de bouton et un style d'onglets communs ; styles en ligne de security.html et
+    diagnostic.html sortis dans les feuilles ; tailles de police de llm.css en jetons.
+  invoke_dev_with: >-
+    Sonnet. pages.css:649-658 ; security.html (78 lignes de style), diagnostic.html (95) ;
+    llm.css (14 tailles). Pas la même vague que C4 (mêmes feuilles).
+
+- id: "C6"
+  title: Pictogrammes au trait à la place des émojis porteurs de sens
+  description: >-
+    K-06, I-17, décision 3 a. Effort M. Un jeu de pictogrammes SVG locaux au trait : un par
+    brique, ✓ ⚠ ✕ pour les états, une personne pour « Demander » (même orange que « à
+    confirmer »). Les émojis porteurs de sens disparaissent de la barre commune, des cartes et
+    des étiquettes ; le lecteur d'écran lit le libellé, pas le pictogramme.
+  invoke_dev_with: >-
+    Sonnet. SVG sous static/, sans ressource internet. « 🛠️ Modèles » de la barre commune,
+    puces « 🌐 RÉSEAU » (le globe reste, dessiné au trait). Pictogrammes en aria-hidden, libellé
+    toujours écrit. Après C4.
+
+# ---------- Lot D : des gestes sûrs et des raisons visibles ----------
+- id: "D1"
+  title: Raison des options grisées écrite en clair
+  description: >-
+    K-02. Effort M. Chaque option désactivée reste atteignable au clavier et sa raison est
+    écrite à côté, sur le modèle de l'atelier MCP : langue, rejouer, compacter, vider le cache,
+    comparer, scénario, changer de modèle, lancer dans RAG, et les autres trouvées par
+    recherche de `disabled` avec `title`.
+  invoke_dev_with: >-
+    Sonnet. site-nav.js:79-84 (langue), app.js:1440 ; inventaire complet dans le rapport.
+    aria-disabled plutôt que disabled quand la raison doit rester lisible au focus. E2E :
+    raison visible sans survol.
+
+- id: "D2"
+  title: Effacements annulables et choix sûrs par défaut
+  description: >-
+    H-13, H-14, Mo-04. Effort S. « Réinitialiser », « Vider la conversation » et « Rétablir le
+    prompt par défaut » s'annulent pendant 10 s par un bandeau « Annuler » dans la page, sans
+    fenêtre. Dans la carte de validation humaine, « Refuser » est mis en avant et « Autoriser et
+    ne plus demander » est éloigné. Dans l'avertissement cloud, le focus va sur « Annuler ».
+  invoke_dev_with: >-
+    Sonnet. app.js:7365, 7377 ; app.js:5046-5054 (carte de validation) ; cloud-warning-confirm.
+    L'annulation rétablit l'état d'avant côté séance (conversation, briques, mémoire), pas
+    seulement l'affichage : contrat à annoncer dans le rapport. FR-39 reste « en un geste ».
+
+- id: "D3"
+  title: Accessibilité au clavier et au lecteur d'écran
+  description: >-
+    K-08, K-09, H-16, K-14, I-16. Effort M. Un seul panneau flottant ouvert à la fois ; focus
+    gardé dans les tiroirs « Modifier le prompt » et « Mémoire » ; lien « Aller au contenu » sur
+    les six pages ; boutons « Mode focus » nommés d'après leur volet ; défilement de la page
+    Sécurité qui respecte « réduire les animations » ; aide-mémoire des raccourcis ; puis les
+    points non vérifiés du § 4 de la consolidation, rejoués au clavier et au lecteur d'écran.
+  invoke_dev_with: >-
+    Sonnet. index.html:110, 118, 134, 192 ; app.js:1824 ; security.js:60. Pour chaque point du
+    § 4 : reproduit ou non, corrigé ou non, dans le rapport.
+
+- id: "D4"
+  title: Un nom par journal et un compteur juste
+  description: >-
+    K-10. Effort S. Le mot « Journal » ne désigne plus trois contenus ; le lien « Tout le
+    journal » dit où il mène ; la page Sécurité compte aussi les blocages des hooks, ou dit
+    clairement qu'elle ne les compte pas.
+  invoke_dev_with: >-
+    Sonnet. ui.yaml:160, 2195 ; mcp/security_log.py:1-4. Choix (compter ou l'écrire) annoncé
+    dans le rapport ; s'il faut une nouvelle entrée de journal de sécurité, elle ne stocke ni
+    prompt ni réponse.
+
+# ---------- Lot E : un programme complet ----------
+- id: "E1"
+  title: Module Sécurité
+  description: >-
+    H-08, S-06, S-09, I-11. Effort L. Un module qui se joue : un document piégé lu par un
+    outil, le blocage d'un fichier confidentiel par H1, une demande d'envoi suspendue par H5,
+    le refus de l'apprenant ; l'écran dit que les garde-fous ne lisent pas le document (S-02).
+    Puis la brique Garde-fous allumée (signaler, puis bloquer) et le trio létal (données
+    privées, contenu non fiable, sortie vers l'extérieur ; en retirer un). La page Sécurité
+    devient « à remplir » : « lancez tel scénario, puis revenez », avec un bouton direct.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Opus. content/scenarios.yaml (module, consignes au format de E3), document piégé du corpus
+    existant, hooks H1 et H5, brique guardrails, security.html. Rejouable avec le faux moteur
+    (test du scénario de bout en bout). Ne pas faire bloquer la consigne cachée d'un document
+    par les garde-fous (contraire au code, S-02). Sources du trio létal (Willison 2025-06-16 ;
+    Beurer-Kellner et al. 2025-06-10) relues avant d'écrire. Durées de docs/guide.md mises à
+    jour. Point de contrôle : déroulé validé par Anaël.
+
+- id: "E2"
+  title: Retouches de l'ordre du programme
+  description: >-
+    H-07, H-12, décision 6 c. Effort M. Mémoire globale après les outils natifs ; raisonnement
+    facultatif en fin de module 1 ; « agent » et « harnais » définis dès le premier scénario ;
+    scénario « La boucle de l'agent » ; Carte du harnais en conclusion ; « Lire un bilan
+    d'agent-cost-kit » en annexe, hors du tronc commun.
+  invoke_dev_with: >-
+    Sonnet. content/scenarios.yaml:70-140, 514-536 ; reprise par module (docs/guide.md:94-100,
+    briques actives au démarrage d'un module) ; tests du programme et tools/demo/compose.py ;
+    durées et total de docs/guide.md et du README. Corriger au passage le commentaire
+    scenarios.yaml:15 (H3). Le préliminaire « Qu'est-ce qu'un LLM ? » est F7, pas ici.
+
+- id: "E3"
+  title: Consignes en trois blocs
+  description: >-
+    H-10, décision 1 B. Effort M. Chaque consigne en « Ce que vous allez voir », « À faire »,
+    « À retenir », en français simple, 60 à 120 mots ; réglages et notes d'animation dans un
+    détail replié (ils iront au mode formateur, H4). La consigne de « LLM nu » prévoit les deux
+    cas : le modèle invente l'heure, ou avoue ne pas la savoir.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Sonnet, contenu. content/scenarios.yaml et surcouches en, de ; structure de champs (pas de
+    blocs dans un texte libre) pour que A1, H1 et H4 la lisent. Lexique de B2. Après B1 et A1.
+    Point de contrôle : trois consignes témoins relues par Anaël avant les autres.
+
+- id: "E4"
+  title: Glossaire relié et simple
+  description: >-
+    K-12, décision 1 B. Effort M. Liens vers le glossaire dans les modules 1 à 8 et sur les
+    cartes de briques ; termes ajoutés (LLM nu, brique, MRR, rappel@k, top-k, BM25, JSON-RPC,
+    OAuth) ; une phrase simple et une analogie par terme clé.
+  invoke_dev_with: >-
+    Sonnet, contenu. content/glossary.yaml et surcouches, syntaxe [[g:terme]] existante ;
+    content/bricks/ ; plafond de termes du test du glossaire à relever si besoin. Test :
+    terme cité existant.
+
+- id: "E5"
+  title: Scénario « Expliquer simplement » et exemples familiers
+  description: >-
+    H-11, I-09, décision 1 B. Effort S. Un scénario qui charge le skill explain_like_ten,
+    visible dans Contexte LLM et dans la jauge ; quelques exemples familiers (recette, club,
+    bibliothèque) dans les prompts suggérés des premiers modules.
+  invoke_dev_with: >-
+    Sonnet. content/skills/explain_like_ten/ existe ; content/scenarios.yaml et surcouches.
+    Pas de palier « Français simple ».
+
+- id: "E6"
+  title: Premier tour lisible
+  description: >-
+    H-17. Effort M. Au module 1, Contexte LLM montre d'abord une vue simple (consigne, vos
+    messages, réponse), le texte exact à un clic ; « Hors brique » expliqué là où il s'affiche.
+  invoke_dev_with: >-
+    Sonnet. Contexte LLM (app.js) ; libellé « Hors brique » de la jauge (EXPERIENCE.md). La vue
+    simple ne cache rien : le texte exact reste à un clic, et la règle « tout ce que fait le
+    harnais est visible » tient. Vérifier en local (gabarit en texte) et avec le faux
+    fournisseur cloud.
+
+# ---------- Lot F : des ateliers plus digestes ----------
+- id: "F1"
+  title: Introduction de l'atelier RAG en français
+  description: >-
+    R-02. Effort S. Introduction courte en français, terme anglais entre parenthèses, titre de
+    page court.
+  invoke_dev_with: >-
+    Sonnet. rag.html, content/rag_lab.yaml et surcouches.
+
+- id: "F2"
+  title: RAG / Évaluer ouvert sur la question
+  description: >-
+    R-03. Effort M. L'onglet s'ouvre sur la question posée et une synthèse en barres ; juges
+    écartés repliés ; rappel@k, MRR et grammaire GBNF expliqués en une phrase.
+  invoke_dev_with: >-
+    Sonnet. rag.js (vue Évaluer), content/rag_evaluation.yaml. Les moyennes restent permises
+    dans cette vue seulement (règle des agrégats).
+
+- id: "F3"
+  title: RAG / Attaquer en cartes-questions, Fiches sans codes internes
+  description: >-
+    R-04, R-05. Effort M. Attaquer en trois cartes-questions, chacune avec un badge « calculé
+    ici » ou « exemple simulé » ; Fiches sans codes d'hypothèses (H1, H12…), avec trois fiches
+    « à lire en premier ».
+  invoke_dev_with: >-
+    Sonnet. rag.html:328-425 ; rag_sheets.yaml:71-76, 123-128 (34 codes H), rag_lab.yaml (27).
+    Contrôles bruts du navigateur remplacés par les composants communs (C5).
+
+- id: "F4"
+  title: Atelier LLM plus simple
+  description: >-
+    L-01, L-02. Effort S à M. Réponses courtes aux « questions que vous vous posez » ; titres
+    en français (entrée, transformation, sortie) ; mode « essentiel » avec la température
+    seule ; accord « 1 autre candidat ».
+  invoke_dev_with: >-
+    Sonnet. llm.js:233-236 ; content/llm_lab.yaml:514 et surcouches. Vérifier d'abord si la
+    section répond déjà plus bas (L-01 en partie).
+
+- id: "F5"
+  title: Atelier MCP sans mots coupés
+  description: >-
+    P-03. Effort S. Plus de mots coupés ni de chevauchements dans le schéma et le tableau,
+    projection comprise ; « chargement à la demande » au lieu de « Lazy loading » ; transports
+    en mots simples (« sur ce poste », « par Internet »), le nom technique en second.
+  invoke_dev_with: >-
+    Sonnet. ui.yaml:1766 ; mcp.js, mcp.css. E2E en projection.
+
+- id: "F6"
+  title: RAG sans chemins locaux, chargement annoncé
+  description: >-
+    R-07. Effort S. Chemins de dossiers temporaires masqués ; « Chargement… » affiché pendant
+    les calculs ; GraphRAG résumé avant ses tableaux.
+  invoke_dev_with: >-
+    Sonnet. Reproduire d'abord en direct avec un index construit (non vérifié par l'audit) ;
+    s'il ne se reproduit pas, le dire et ne rien changer.
+
+- id: "F7"
+  title: Préliminaire facultatif « Qu'est-ce qu'un LLM ? »
+  description: >-
+    Décision 6 c. Effort S à M. Un parcours de 30 min dans l'atelier LLM, facultatif et hors
+    décompte du programme, proposé avant le module 1 (lien depuis l'accueil du Harnais).
+  invoke_dev_with: >-
+    Sonnet, contenu. Réutilise les étapes de l'atelier LLM et son mode « essentiel » (F4) ;
+    aucune nouvelle mécanique. Lien depuis la carte d'accueil (A2). Après F4.
+
+# ---------- Lot G : à jour fin 2026 ----------
+- id: "G1"
+  title: MCP, version nommée et encadré daté
+  description: >-
+    P-01, I-12, décision 7 a. Effort M. L'atelier nomme la version du protocole qu'il montre
+    (lue dans la connexion). Un encadré sépare « nouveau en juillet 2026 » de « existait déjà,
+    absent de l'atelier », d'après les faits vérifiés du SPEC.
+  invoke_dev_with: >-
+    Sonnet. mcp/connection.py:119 et mcp/lab.py:671 (mode="legacy") ; content/mcp_lab.yaml:20-25
+    et surcouches. L'encadré s'en tient au tableau « Faits MCP vérifiés pour G1 » du SPEC, avec
+    la date de consultation ; il ne présente pas la poignée de main comme obligatoire.
+
+- id: "G2"
+  title: Sécurité, repères AI Act et OWASP, trio létal
+  description: >-
+    S-08, S-09, I-14. Effort M. Encadré « Repères » : frise datée de l'AI Act (règlement (UE)
+    2026/1744, en vigueur le 27 juillet 2026 ; article 4 réécrit ; article 50 et son délai au
+    2 décembre 2026 ; haut risque au 2 décembre 2027 et au 2 août 2028), OWASP (Top 10 LLM, Top
+    10 agentique) cité dans chaque limite concernée ; carte « trio létal » calculée d'après les
+    briques actives ; fiches RGPD et AI Act reliées aux textes.
+  invoke_dev_with: >-
+    Sonnet. security.html, content/ ; rag_sheets.yaml:120. Dates de l'AI Act vérifiées le
+    2026-12-19 (consolidation S-08) : les reprendre telles quelles, relire EUR-Lex si la page
+    répond. OWASP relu à la source. Pas de colonne OWASP dans la matrice.
+  # ## Revue
+  # ### Passe 1 (2026-12-20, SHA revu b0039bb8, CI verte après correctifs, PR #261)
+  # - Important · medium · second avis 1 · corrigé 3857e71c : aucun test ; tests/test_security_landmarks.py (clés fr/en/de, dates ISO triées, sources, codes OWASP connus, liens EUR-Lex des fiches) et E2E security_page (frise <ol role=list> de 5 <time>, ligne « Repère OWASP » sur une limite concernée, absente ailleurs) et rag_lab_sheets.
+  # - Important · medium · second avis 2 · corrigé : guardrails_scope -> LLM01, github_token_storage -> LLM02 ; sandbox_not_isolated sans repère (son texte parle de contrôle de chemin, pas d'exécution de code : ASI05 non cité).
+  # - Important · medium · second avis 3 · corrigé : tool_name_only cite ASI02 et ASI04 (le texte parle d'un serveur MCP qui change de comportement), LLM04 retiré.
+  # - rejeté · medium · second avis 4 : pas de colonne OWASP dans la matrice, conforme à la story.
+  # - Important · medium · orchestrateur 5 · corrigé : frise sourcée sur EUR-Lex (2026/1744, consulté le 20 décembre 2026) au lieu de sites secondaires ; délai du 2 décembre 2026 précisé (marquage 50(2), systèmes déjà sur le marché) ; article 4 reformulé d'après le considérant 8 (« prendre des mesures pour soutenir »), la phrase non vérifiée « la Commission et les États membres les soutiennent » retirée.
+  # - Important · medium · story point 4 · corrigé : axe réglementaire des fiches RAG relié au RGPD, à l'AI Act et à l'omnibus (ELI EUR-Lex), fr/en/de ; CHANGELOG qui disait « restent sans lien » réaligné.
+  # - Nit · low · second avis 7 · corrigé : --typography-body-md-font-size inexistant -> --typography-body-font-size.
+  # - Nit · low · second avis 8 · corrigé : liens externes annoncés « nouvel onglet » (texte masqué ; aucun motif existant dans l'appli), role="list" sur la frise.
+  # - Pre-existing · E2E rag_lab rouge en local (étape embed_passages « en erreur · 2 ms », modèle d'embedding du poste) : hors diff, rag_lab_sheets et rag verts.
+  # - Complexité : 0 constat.
+
+- id: "G3"
+  title: Préréglages et prix à jour, alerte d'ancienneté
+  description: >-
+    Mo-05, décision 12 a. Effort S à M. Préréglage Claude sur Haiku 5.5 (palier de prix
+    éventuel géré) ; prix Groq ; Mistral présenté sans promesse d'hébergement européen sur son
+    point d'accès mondial ; EcoLogits à jour ; alerte quand un prix a été relevé il y a plus de
+    60 jours (champ `checked`).
+  invoke_dev_with: >-
+    Sonnet. harness-lab.toml:455-463, 556-562, 727-740. Chaque prix relu à sa source le jour
+    de la story (page de prix d'Anthropic d'abord), date de consultation dans `checked`.
+    Mise à jour d'EcoLogits = dépendance : accord d'Anaël.
+
+- id: "G4"
+  title: Fiches d'état de l'art
+  description: >-
+    E-01, E-04 à E-08, Mo-06, décision 11 a. Effort M. Fiches courtes : A2A et MCP (agent vers
+    agent, agent vers outil), planification, pilotage d'un ordinateur ou d'un navigateur,
+    identité de l'agent et confiance dans un serveur MCP tiers, mémoire durable (et mémoire
+    empoisonnée), choix du modèle et effort, coût par tâche réussie.
+  invoke_dev_with: >-
+    Sonnet, contenu. Format des fiches existantes (rag_sheets.yaml ou fiches de composant) ;
+    chaque fait daté et sourcé (A2A 1.0 à confirmer à la source). Aucune démonstration.
+
+- id: "G5"
+  title: Démonstration des sorties structurées
+  description: >-
+    E-02, I-13. Effort M. Forcer un format par schéma ou grammaire, montré dans l'atelier LLM
+    ou la brique Outils, avec la même réponse libre puis contrainte.
+  invoke_dev_with: >-
+    Sonnet. models/engine.py:534 (grammaire déjà utilisée par le juge RAG). Choix du lieu
+    (atelier LLM ou brique Outils) annoncé dans le rapport.
+
+- id: "G6"
+  title: Traces OpenTelemetry de la conversation principale
+  description: >-
+    E-03. Effort M. Un tour de la conversation principale exporte sa trace, sur demande
+    seulement et sans contenu par défaut, comme l'atelier RAG.
+  invoke_dev_with: >-
+    Sonnet. trace/otel.py:1-14. Noms des étapes relus dans les conventions GenAI
+    d'OpenTelemetry (à vérifier), version de la convention citée.
+
+- id: "G7"
+  title: Placement d'un skill chargé présenté comme un choix
+  description: >-
+    D-04, I-27. Effort S à M. Le texte dit que HarnessLab place le skill chargé dans le
+    message système (ce qui casse le cache) et que d'autres harnais le laissent dans
+    l'historique ; une option montre l'autre placement avec la jauge du cache.
+  invoke_dev_with: >-
+    Sonnet. bricks/skills.yaml:15-21 ; docs/cache-de-prompt.md:31-34. Source Anthropic « Tool
+    use with prompt caching » relue.
+  # ## Revue
+  # ### Passe 1 (2026-12-20, SHA revu baf00add, CI verte après correctifs, PR #255)
+  # - Important · high · second avis 1 · corrigé c5802a0a : en historique, fenêtre glissante ou compaction retirait le corps, le skill restait « chargé » et n'était plus lu nulle part ; il revient désormais dans le message système (`_skills_read`, `TurnState.skills_whole`), test.
+  # - Important · medium · second avis 2 · corrigé c5802a0a : décoché en historique, le corps restait entier ; seuls les skills chargés et cochés restent entiers, test (3e tour).
+  # - Important · medium · second avis 3 · corrigé : « D'autres harnais laissent donc » reformulé fr/en/de (mécanisme, puis « comme le font d'autres harnais ») ; sources non revérifiées en ligne (pas d'accès web), référence gardée.
+  # - Nit · low · second avis 4 · corrigé : effet sur la jauge mis au conditionnel (non mesuré).
+  # - Nit · low · second avis 5 · corrigé : « Prend effet au prochain tour » branché (`_sent_skills_history`, instantané, annulation), test.
+  # - Nit · low · second avis 6 · corrigé : `NotKept` reçoit `skills_history` (draft.py, ui.yaml fr/en/de), test.
+  # - Nit · low · second avis 7 · corrigé par 1 et 2.
+  # Complexité : 0 constat (`_skills_read` parcourt l'historique une fois par tour, comme `kept_docs`).
+
+- id: "G8"
+  title: MCP sans état sur le serveur local du glossaire
+  description: >-
+    Décision 7 b. Effort M ou L. L'atelier montre les deux échanges, avec poignée de main
+    (révision ancienne) et sans état (2026-07-28), sur le serveur local du glossaire lancé par
+    HarnessLab, sans attendre les serveurs publics.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Opus. Commencer par un essai d'une heure : la bibliothèque `mcp` 2.2.0 parle-t-elle le mode
+    sans état côté client et côté serveur ? Rapport d'essai, puis point de contrôle avec Anaël
+    avant de coder. mcp/connection.py:119, mcp/lab.py:671. Après G1.
+
+# ---------- Lot H : guide et outils du formateur ----------
+- id: "H1"
+  title: Parcours guidé scripté
+  description: >-
+    I-01, décisions 2 c et 4 a. Effort M. Un parcours sans modèle, désactivable, qui désigne
+    l'élément suivant et avance quand l'état change ; la consigne passe en étapes à cocher
+    (« 1 sur 3 »). Il ne clique jamais à la place de l'apprenant, sauf « Faire cette étape »,
+    écrit au Journal.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Opus. Étapes déclarées dans content/scenarios.yaml (blocs de E3), état de progression dans
+    la séance (AppSession), lecture des événements existants pour avancer ; aucune fenêtre
+    par-dessus la démo. Après E3 et C1. Point de contrôle : déroulé du module 1 validé par Anaël.
+
+- id: "H2"
+  title: Parcours éclair et progression sauvegardée
+  description: >-
+    I-02, I-03. Effort S à M. Parcours courts dans le sélecteur (éclair 45 min, découverte 15
+    min) ; modules faits et prochain module retenus.
+  invoke_dev_with: >-
+    Sonnet. Progression dans l'état de la séance, persistée avec les réglages de la séance,
+    jamais dans un état global (lot I). Parcours = listes de scénarios existants.
+
+- id: "H3"
+  title: Quiz de fin de module et « Prédire avant de voir »
+  description: >-
+    I-04, I-05. Effort S à M. Un quiz court sans IA à la fin de chaque module ; une question
+    « Que va-t-il se passer ? » avant d'envoyer certains prompts.
+  invoke_dev_with: >-
+    Sonnet, contenu. Questions dans content/ et surcouches ; aucune note conservée hors de la
+    séance.
+
+- id: "H4"
+  title: Mode formateur
+  description: >-
+    I-06, décision 8 b. Effort M. Un mode qui sépare les notes d'animation de la consigne
+    projetée : le formateur les voit, la salle non.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Sonnet. Notes d'animation = champ séparé des consignes (E3). État dans la séance. Point de
+    contrôle : où s'affichent les notes quand l'écran est projeté (même écran, autre onglet).
+
+- id: "H5"
+  title: Mémo de séance exporté
+  description: >-
+    I-07, décision 8 b. Effort S à M. Un mémo (scénarios faits, briques vues, termes, coût) à
+    télécharger, sans conversation ni secret par défaut. Ce n'est pas une relecture de séance.
+  invoke_dev_with: >-
+    Sonnet. Lit la progression de H2 et le bilan de dépense ; aucun prompt, aucune réponse,
+    aucune clé. Test : le mémo ne contient aucun texte de la conversation. Après H2.
+
+- id: "H7"
+  title: Réponses tirées des contenus du dépôt
+  description: >-
+    Décision 4 b. Effort M. Dans le parcours guidé, une question de l'apprenant reçoit des
+    extraits cités du guide, du glossaire et des fiches, trouvés par recherche, sans texte
+    inventé ni modèle.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Opus. Recherche lexicale existante (BM25 de l'atelier RAG) sur content/ et docs/, en
+    processus, sans modèle ; canal séparé : ni cache, ni journal du tour, ni compteurs. Ne lit
+    jamais les documents piégés du corpus. Après H1. Point de contrôle : périmètre indexé.

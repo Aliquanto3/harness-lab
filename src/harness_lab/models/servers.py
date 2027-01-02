@@ -1113,11 +1113,20 @@ def local_path(path: str | None) -> str | None:
     """A path that this disk's HarnessLab can read: an absolute path, as given (a server's
     own working directory may differ from HarnessLab's); a relative one only when it names a
     file under `config.models_dir()` (never HarnessLab's current directory, never a search by
-    name). `None` otherwise."""
+    name). `None` otherwise.
+
+    N7: the path comes from the server (`/props`): a network or device path (`\\\\host\\share`,
+    `\\\\.\\CON`, `//host`) is refused before any access (Windows would authenticate to that
+    host or block on the device), and an absolute path must be a regular file (no FIFO)."""
     if not path:
         return None
+    if path.startswith(("\\\\", "//")):
+        return None
     if Path(path).is_absolute():
-        return path
+        try:
+            return path if Path(path).is_file() else None
+        except (OSError, ValueError):
+            return None
     candidate = config.models_dir() / path
     return str(candidate) if candidate.is_file() else None
 

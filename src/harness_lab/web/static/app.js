@@ -4,7 +4,7 @@
 
 // Languages (2/5): every text of the page comes from `content/ui.yaml` through `t()`, in the
 // session's language; the formats of numbers, amounts and dates follow it.
-import { dateTimeFormat, joinList, numberFormat as intlNumber, rangeText, ready as textsReady, section, t } from "./i18n.js";
+import { dateTimeFormat, joinList, numberFormat as intlNumber, ready as textsReady, section, t } from "./i18n.js";
 // Story 2 (2026-09-30): « Affichage ▾ » and the language picker, shared by the five pages.
 import {
   languageChanging,
@@ -18,22 +18,34 @@ import { icon as picto, iconEl as pictoEl, prependIcon as prependPicto } from ".
 import { createStage } from "./stage.js";
 import { trifectaView } from "./trifecta.js"; // E1
 import { feedBar } from "./bar.js";
-import { announceFloating, closeWhenOtherOpens, focusablesIn, trapTab } from "./floating.js"; // D3 (K-08, K-09)
+import { carbonText, energyText, footprintRows, footprintTable, measured, measureIcon } from "./footprint-table.js"; // U5
+import { announceFloating, closeWhenOtherOpens, focusablesIn } from "./floating.js"; // D3 (K-08, K-09)
+import { bindSummary, detailItemId, onDetailChange, openDetail, refreshDetail } from "./detail-drawer.js"; // S16, S17
 import { askPrediction, forgetAnswers, forgetPredictions, loadQuiz, openQuiz, predictionFor, questionsOf, recapNode } from "./quiz.js"; // H3 (I-04, I-05)
+import { openHarnessMap, refreshHarnessMap, setupHarnessMap } from "./harness-map.js"; // V1.4-2, U13
 import { initToolbar } from "./toolbar.js"; // D3 (I-16): the bottom bar, a real toolbar
-import { installDetails } from "./install-hint.js"; // B5b
+import { installParts, installing } from "./install-hint.js"; // S13
+import { otherModelsLink } from "./other-models-link.js"; // J7
 import { describedBy, isUnavailable, markBlocked, setUnavailable } from "./reasons.js"; // D1 (K-02)
 // Recette du 02/10: the final answer's Markdown, rendered in the Vue humain only.
 import { renderMarkdown } from "./markdown.js";
+// J7 review, S15: the trace components of the guardrails' downloads (`guardrail:<id>`).
+const GUARDRAIL_COMPONENTS = ["guardrails.toxicity", "guardrails.injection"];
 // Lot 2 (2026-10-04): the shared diagram's primitives (blocks, halo, wires, layer).
 import { block as diagramBlock, light, marker, svgEl, wire, wireLayer } from "./diagram.js";
 // Lot 4 (2026-10-04, AD-28): the panes' mechanics, shared with /mcp (the projection mode is
 // site-nav.js's since lot C, C3).
 import { createPanes } from "./panes.js";
+import { createModelMenu, modelEntries } from "./model-menu.js"; // T5
 import { closeWindowPanel, createWindowPicker, handleWindowState, renderWindowPicker, windowPanelOpen } from "./window-picker.js";
 // V1.5 story 3: « En faire un cas » on a finished turn.
 import { canMakeCase, openCaseForm } from "./agent-case-form.js";
-import { caseBadge, sessionStateChanged } from "./agent-eval.js"; // V1.5 story 4
+import { caseBadge } from "./agent-eval-badge.js"; // V1.5 story 4; U7: the page is /evaluation
+import { structuredText } from "./structured-text.js"; // T4: a brick's explanation
+import { permissionParts } from "./permissions.js"; // P5: the permission table of the Hooks card
+import { closeAsk, fillField, focusField, initField, setFieldReady, setFieldText } from "./composer-field.js"; // S35
+import { attachmentLabels, attachmentsToSend, initMcpAttach, messageSent, syncMcpAttach } from "./mcp-attach.js"; // S35
+import { draftsBack, draftsKey, editorOf, editorShown, focusEditor, forgetDrafts, hasDraft, initBrickEditors } from "./brick-editors.js"; // T3
 
 const PANES = ["bricks", "human", "ctx", "orch", "schema"];
 const PANE_LABELS = section("main.pane_titles");
@@ -46,13 +58,9 @@ const store = {
   // AD-12: the model indicator's only source (`session_state.active_model`, `/api/state`).
   activeModel: null,
   // Story 17: the load in progress, from `model_load_started` to `model_load_ended`
-  // ({ model, startedAt }), and the model picker's list (`GET /api/diagnostic`).
+  // ({ model, startedAt }), and the model menu's list (`GET /api/diagnostic`).
   modelLoad: null,
   modelList: null,
-  // The picker's choice waiting for « Charger » (a keyboard arrow already fires `change`
-  // under Windows), and whether its list failed to load.
-  pickerPending: "",
-  modelListError: false,
   // Story 26: the last `context_window_state` (the window and its choices, as the session
   // computed them, AD-1); the panel's choice waiting for « Appliquer » and its last refusal
   // (UI state only).
@@ -118,16 +126,21 @@ const store = {
   trainerMode: false, // H4: the last `trainer_mode_changed` (the session's own, `/api/state`'s at the load)
   bricks: null, // last `bricks_changed` payload: cards and system prompt, as the session computed them
   // Story 14: the last `memory_changed` ({ entries, path, error_text }), as the session wrote it
-  // (AD-1); the drawer's unsaved texts, by entry id (UI state only).
+  // (AD-1).
   memory: null,
+  // T3: the texts typed in the drawer and not saved, `{ text, base }`, the memory's by entry id
+  // (UI state only, brick-editors.js).
+  promptDraft: null,
   memoryDrafts: new Map(),
+  compressionCompare: null, // J16: the « Comparer » panel (running, error, result), UI state only
   downloadError: null, // story 15: the last refusal of « Télécharger » (UI state only)
   // Story 15: the last failure of the RAG's download or build (`harness_error`), or a stopped
   // download (finition V1, #20): `{ text, error }`, `error` false for a stop (neutral).
   ragNotice: null,
   rerankNotice: null, // story 16: the same, for the reranker's download or load
-  openExplanations: new Set(), // `options:{brick.id}` keys whose option list is unfolded (UI state only)
-  openBrickHelp: new Set(), // brick ids whose explanation is unfolded (UI state only)
+  guardrailNotices: {}, // J7 review, S15: the same, for a guardrail's download, by component
+  otherModelOpen: null, // S15: Prompt Guard's block, folded or unfolded by the user (UI state only)
+  foldedOptions: new Set(), // S17: ids of the bricks whose option list the user folded (UI state only)
   closedPayloads: new Set(), // seq of outbound payloads folded by the user (open by default)
   openApprovalPayloads: new Set(), // approval ids whose payload is unfolded in the Vue humain card
   // Story 19, UI state only: the context Contexte LLM shows, `null` for the main one, else
@@ -175,6 +188,7 @@ const GROUP_COLORS = {
   skill_body: "--color-segment-tool-descriptions",
   history: "--color-segment-history",
   rag_excerpt: "--color-segment-rag",
+  mcp_resource: "--color-segment-rag", // S34: a text brought to the message, like an excerpt
   tool_result: "--color-segment-tool-results",
   subagent_result: "--color-segment-tool-results",
   // ponytail: DESIGN.md has no hook colour yet; the harness primary keeps it apart from the message.
@@ -342,12 +356,12 @@ function applyEnvelope(envelope) {
   switch (envelope.kind) {
     case "session_state":
       // A new attempt clears the earlier failures, replayed or not (they come from the stream only).
-      if (p.state === "download" || p.state === "index_build") store.ragNotice = store.rerankNotice = null;
+      if (p.state === "download" || p.state === "index_build") {
+        store.ragNotice = store.rerankNotice = null;
+        store.guardrailNotices = {};
+      }
       if (!isLive(envelope)) break;
       store.sessionState = p;
-      // V1.5 story 4: « Évaluer l'agent » follows the application session only (the diagnostic
-      // session's states carry no `active_model`: it runs beside, it blocks no case run).
-      if (p.active_model !== undefined) sessionStateChanged(p);
       // The diagnostic session's own states carry no model: the last known one stays.
       if (p.active_model !== undefined) store.activeModel = p.active_model;
       if (p.state === "idle") store.composerError = null;
@@ -372,15 +386,10 @@ function applyEnvelope(envelope) {
       if (isLive(envelope)) handleWindowState(p); // story 26: the « Fenêtre » panel
       break;
     case "bricks_changed":
-      if (isLive(envelope)) {
-        store.bricks = p;
-        syncDrawerSave(); // story 22: the prompt the session holds may have changed
-      }
+      if (isLive(envelope)) store.bricks = p;
       break;
     case "memory_changed":
-      if (!isLive(envelope)) break;
-      store.memory = p;
-      renderMemoryDrawer();
+      if (isLive(envelope)) store.memory = p;
       break;
     case "conversation_cleared":
       // Past turns leave the Vue humain, Contexte LLM and Orchestration; the event list keeps them.
@@ -391,6 +400,7 @@ function applyEnvelope(envelope) {
       store.chatFrom = store.turns.length;
       store.clearedSeq = envelope.seq;
       store.compare = null;
+      store.compressionCompare = null; // J16: its text was the cleared conversation's
       break;
     case "clear_undone":
       // D2: the erasure is undone; the panes show the turns the erasure had hidden again (in
@@ -399,6 +409,7 @@ function applyEnvelope(envelope) {
         Object.assign(store, store.beforeErase);
         store.beforeErase = null;
       }
+      if (p.kind === "reset") draftsBack(); // T3
       store.compare = null;
       break;
     case "history_compacted":
@@ -413,7 +424,8 @@ function applyEnvelope(envelope) {
         });
       }
       if (turn) turn.summaryText = p.summary_text;
-      store.replayGone = true; // until the resent message's turn, if any
+      // P6: a clearing made by a turn itself, before its first call, keeps that turn's replay.
+      if (!(p.strategy === "clear_tool_results" && envelope.turn_id)) store.replayGone = true;
       dropSelection();
       break;
     case "compaction_state":
@@ -428,7 +440,10 @@ function applyEnvelope(envelope) {
     case "scenario_changed":
       if (!isLive(envelope)) break;
       store.scenarios = p;
-      if (!p.refresh) forgetPredictions(); // H3: a launch asks its predictions again
+      if (!p.refresh) {
+        forgetPredictions(); // H3: a launch asks its predictions again
+        closeAsk(); // S35: the prompt it offers is the scenario's just left
+      }
       rememberProgress(p.progress); // H2: the learner's progress, kept by the browser
       // Lot E (E5): a refresh after a model load is no launch: the load's outcome stays.
       if (p.active && !p.refresh) store.topStatus = null;
@@ -443,12 +458,14 @@ function applyEnvelope(envelope) {
       store.chatFrom = store.turns.length;
       store.resetSeq = envelope.seq;
       store.compare = null;
+      store.compressionCompare = null; // J16
       store.logFrom = store.journal.length;
       eventLog.list?.remove();
       Object.assign(eventLog, { groups: [], processed: store.logFrom, rows: [], list: null });
-      store.memoryDrafts.clear();
+      forgetDrafts(envelope.ts, isLive(envelope)); // T3: a reload too, for a tab that was on another page
       forgetAnswers(); // H3: the quiz answers go with the session
       if (!isLive(envelope)) break; // an earlier reset: no confirmation in the top bar
+      closeAsk(); // S35
       setWelcomeClosed(false); // lot A (A2): the welcome card is offered again
       store.topStatus = resetStatusText();
       // A4: a discreet confirmation, over the panes: it leaves on its own.
@@ -467,6 +484,7 @@ function applyEnvelope(envelope) {
         phaseLabel: p.window ? p.phase_label : null,
       };
       store.topStatus = null;
+      store.compressionCompare = null; // J16: the columns were the previous model's
       break;
     case "model_load_ended":
       store.modelLoad = null;
@@ -487,6 +505,7 @@ function applyEnvelope(envelope) {
         model: p.active_model ?? null, // story 17: « Modèle : … » and « Comparer »
         replayOf: p.replay_of, // story 9b: the turn this one replays, or null
         caseId: p.case_id ?? null, // V1.5 story 4: the case run that played it, or null
+        attachments: p.attachments ?? [], // S34: the MCP resources joined to the message
         startedAt: Date.parse(envelope.ts),
         callStartedAt: null,
         phaseLabel: null,
@@ -560,7 +579,11 @@ function applyEnvelope(envelope) {
       // V1.3 story 2: the cache gauge reads this call's cells and the cause that preceded it;
       // V1.2 story 10: never a call of the RAG workshop (context `rag_lab`), not the chat's.
       if (envelope.context_id !== "rag_lab") {
-        store.cacheGauge = { payload: p, cause: store.cachePrefix ? store.cachePrefix.cause : null };
+        store.cacheGauge = {
+          payload: p,
+          cause: store.cachePrefix ? store.cachePrefix.cause : null,
+          again: store.cachePrefix ? store.cachePrefix.again_tokens : null, // P7: the tokens read again
+        };
         store.cachePrefix = null;
       }
       // AD-2: the `*_ended` payload is authoritative and replaces the deltas.
@@ -588,6 +611,18 @@ function applyEnvelope(envelope) {
         });
       }
       break;
+    case "mcp_resource_started":
+      // S35: a joined resource is read before the RAG and any call, its own step.
+      if (turn) {
+        Object.assign(turn, { phaseLabel: t("main.orch.resource.phase"), callStartedAt: Date.parse(envelope.ts), firstToken: false });
+        turn.steps.push({ type: "resource", stepId: envelope.step_id, brick: envelope.brick, component: envelope.component, started: p, startedAt: Date.parse(envelope.ts), ended: null });
+      }
+      break;
+    case "mcp_resource_ended": {
+      const read = turn?.steps.filter((s) => s.type === "resource").at(-1);
+      if (read) read.ended = p;
+      break;
+    }
     case "rag_search_started":
       // Story 15: the harness searches the corpus before the first call (its own step).
       if (turn) {
@@ -639,9 +674,11 @@ function applyEnvelope(envelope) {
     }
     case "outbound_request": {
       // What a network tool sends out, shown in the step of the tool running it; out of a
-      // turn, what an MCP server's discovery sends, shown in its connection step.
+      // turn, what an MCP server's discovery sends, shown in its connection step. S35: a
+      // joined resource's read too, by the step it names.
       const step = turn
-        ? turn.steps.filter((s) => s.type === "tool").at(-1)
+        ? turn.steps.find((s) => s.type === "resource" && s.stepId === envelope.step_id) ??
+          turn.steps.filter((s) => s.type === "tool").at(-1)
         : store.offTurn.filter((s) => `mcp.${s.started.server}` === envelope.component).at(-1);
       if (step && p.origin === "brick") {
         (step.outbound ||= []).push({ ...p, seq: envelope.seq, component: envelope.component });
@@ -686,6 +723,11 @@ function applyEnvelope(envelope) {
         const notice = { text: p.lines.join(" "), error: false };
         if (envelope.component === "rag.reranker") store.rerankNotice = notice;
         else store.ragNotice = notice;
+        break;
+      }
+      // J7 review: a guardrail's download stopped, said on the guardrails card.
+      if (!turn && GUARDRAIL_COMPONENTS.includes(envelope.component) && p.effect === "model_download_stopped") {
+        store.guardrailNotices[envelope.component] = { text: p.lines.join(" "), error: false };
         break;
       }
       if (p.effect === "memory_write") {
@@ -756,6 +798,11 @@ function applyEnvelope(envelope) {
         if (envelope.component === "rag.reranker") store.rerankNotice = notice;
         else store.ragNotice = notice;
       }
+      // J7 review: a guardrail's failed download, said on the guardrails card.
+      else if (GUARDRAIL_COMPONENTS.includes(envelope.component)) {
+        const text = [p.message_text, p.cause ? t("main.bricks.notice_cause", { cause: p.cause }) : null, p.effect_text].filter(Boolean).join(" ");
+        store.guardrailNotices[envelope.component] = { text, error: true };
+      }
       break;
     case "turn_ended":
       if (turn) {
@@ -765,8 +812,10 @@ function applyEnvelope(envelope) {
         // FinOps: the turn's cost as the session summed it, when it cost something.
         turn.cost = p.cost_in_usd != null ? p : null;
         // GreenOps: its footprint likewise, when one of its calls had one.
-        turn.footprint = p.energy_wh_min != null ? p : null;
-        announce(turn);
+        turn.footprint = p.energy_wh_min != null || p.unmeasured_calls ? p : null;
+        // Q14: what it called and read; absent from a log that predates it (« non mesuré »).
+        turn.summary = p.summary ?? null;
+        announce(turn, p.duration_ms);
         // V1.4 story 4: a compaction cancelled or failed leaves its card valid: buttons back.
         if (turn.kind === "compaction" && store.compactPending) {
           if (p.status !== "completed") store.compactUsed.delete(store.compactPending);
@@ -979,9 +1028,24 @@ function activeTurn() {
   return last && last.status === null ? last : null;
 }
 
-function announce(turn) {
+function announce(turn, durationMs) {
   // Screen readers get the answer once, at the end of the turn, not token by token.
-  document.getElementById("chat-live").textContent = turnNote(turn) || turn.text;
+  document.getElementById("chat-live").textContent = turnNote(turn) || [turnSummary(turn, durationMs), turn.text].filter(Boolean).join(" ");
+}
+
+// K1: « Answer received in 0.8 s · 1 block (H1) », read before the answer of a completed turn.
+// Only what the session measured (the duration) and the hooks that blocked a tool; none when
+// the duration is unknown.
+function turnSummary(turn, durationMs) {
+  if (turn.status !== "completed" || durationMs == null) return null;
+  // A sub-agent's hooks sit in its own steps (`step.sub.steps`): counted too.
+  const blocked = allSteps(turn).filter((s) => s.type === "hook" && s.payload.decision === "block");
+  const parts = [t("common.k1_ui.turn_done", { time: seconds(durationMs) })];
+  if (blocked.length) {
+    const hooks = [...new Set(blocked.map((s) => String(s.payload.hook).toUpperCase()))];
+    parts.push(t("common.k1_ui.blocks", { count: blocked.length, hooks: joinList(hooks) }));
+  }
+  return `${parts.join(" · ")}.`;
 }
 
 // ---------- pane visibility, focus, selection ----------
@@ -1007,8 +1071,27 @@ const panes = createPanes({
       ...(awaiting ? { title: t("main.panes.awaiting") } : {}),
     };
   },
-  onChange: () => render(),
+  onChange: () => {
+    backToTour();
+    render();
+  },
 });
+
+// V7: on a narrow screen the five panes side by side are unreadable. The tour, followed in the
+// Vue humain alone, then shows alone the pane a step opens; leaving it (⛶, Échap) goes back.
+let tourPane = null;
+
+function tourAlone(paneId) {
+  if (!window.matchMedia("(max-width: 1024px)").matches) return;
+  tourPane = paneId === "human" ? null : paneId;
+  panes.focused = paneId;
+}
+
+function backToTour() {
+  if (tourPane === null || panes.focused === tourPane) return;
+  if (panes.focused === null) panes.focused = "human";
+  tourPane = null;
+}
 
 function showPane(paneId) {
   panes.show(paneId);
@@ -1240,6 +1323,7 @@ function render() {
   renderComposer();
   renderContext();
   renderSteps();
+  renderInstallSlots(); // S13
   renderJournal();
   renderSchema();
   renderOutboundSummary();
@@ -1249,6 +1333,7 @@ function render() {
   renderGuide(); // H1: after the chat and the cards, whose nodes it points at
   syncQuizChip(findScenario(store.scenarios?.active)); // H3: « Quiz du module », in the composer's row
   renderTrainerMode(); // H4
+  refreshHarnessMap(); // U13
 }
 
 function el(tag, className, text) {
@@ -1320,7 +1405,7 @@ function renderTrifectaBand() {
   band.replaceChildren(view);
 }
 
-// The page Sécurité's « Lancer ce scénario »: `/?scenario=<id>` launches it once, then the
+// The page Sécurité's « Ouvrir dans Harnais »: `/?scenario=<id>` launches it once, then the
 // address drops the parameter (a reload does not launch it again). An unknown id does nothing.
 function launchFromQuery() {
   const params = new URLSearchParams(location.search);
@@ -1333,30 +1418,65 @@ function launchFromQuery() {
   scenarioIntention("/api/intentions/scenario", { scenario_id: id }, t("main.scenario.no_answer"));
 }
 
-// « Aller au réglage »: the brick card that removes the side, scrolled to, its switch focused.
-function goToBrick(brickId) {
-  const card = document.querySelector(`#bricks article.brick-card[data-brick="${cssEscape(brickId)}"]`);
-  if (!card) return;
-  card.scrollIntoView({ block: "nearest" });
-  card.querySelector("input, button")?.focus();
+// The page Évaluation's « Changer »: `/?open=model` opens the model menu, `/?open=<brick>` the
+// brick's drawer, once: the address drops the parameter.
+function openFromQuery() {
+  const params = new URLSearchParams(location.search);
+  const target = params.get("open");
+  if (!target) return;
+  params.delete("open");
+  const rest = params.toString();
+  history.replaceState(null, "", `${location.pathname}${rest ? `?${rest}` : ""}${location.hash}`);
+  if (target === "model") document.getElementById("model-picker").click();
+  else goToBrick(target);
 }
 
-// ---------- bricks panel: cards, toggles, system prompt drawer ----------
+const brickRow = (brickId) => document.querySelector(`#bricks article.brick-card[data-brick="${cssEscape(brickId)}"]`);
+
+// « Aller au réglage »: the brick's drawer on its first option. A brick off (or without options)
+// has its switch to set first: its row, the switch focused.
+function goToBrick(brickId) {
+  const row = brickRow(brickId);
+  if (!row) return;
+  revealBricksPane();
+  row.scrollIntoView({ block: "nearest" });
+  const brick = store.bricks.bricks.find((b) => b.id === brickId);
+  if (!brick || brickIsOff(brick)) {
+    row.querySelector(".brick-toggle").focus();
+    return;
+  }
+  openBrickDetail(brickId);
+  // The browser scrolls the focused option into view; without options, the drawer's own focus.
+  document.querySelector("#detail-drawer .brick-options .brick-toggle, #detail-drawer .brick-suboption .brick-toggle")?.focus();
+}
+
+// U13: the harness map's « Ouvrir cette brique dans le harnais »: its row in view, its drawer open.
+function openBrickFromMap(brickId) {
+  revealBricksPane();
+  brickRow(brickId)?.scrollIntoView({ block: "nearest" });
+  openBrickDetail(brickId);
+}
+
+// ---------- bricks panel: a row per brick, its detail in the drawer (S17) ----------
 
 let renderedBricks = null;
 let renderedMemory = null;
+let renderedDrafts = ""; // T3: the bricks whose row says « Brouillon non enregistré »
 let renderedSessionKey = null; // story 15: the download's state and progress, on the RAG card
 
 function renderBricks() {
   // Rebuilt only when the session sends new cards, so an unfolded explanation stays open.
+  const drafts = draftsKey();
   if (
     renderedBricks === store.bricks &&
+    renderedDrafts === drafts &&
     renderedMemory === store.memory &&
     renderedSessionKey === sessionKey()
   ) {
     return;
   }
   renderedSessionKey = sessionKey();
+  renderedDrafts = drafts;
   renderedBricks = store.bricks;
   document.getElementById("harness-map-open").disabled = !store.bricks;
   renderedMemory = store.memory;
@@ -1382,175 +1502,280 @@ function renderBricks() {
       group = brickGroup;
       pane.appendChild(el("h3", "brick-group-title", BRICK_GROUPS[group]));
     }
-    const card = el("article", "brick-card");
-    card.dataset.discipline = brick.category;
-    card.dataset.brick = brick.id;
-    // Story 34: its keys (`updateBrickLinks`); a click out of its controls selects it (the
-    // name is in the switch's label: a click on it still toggles the brick).
-    setLinks(card, brickLinkKeys(brick));
-    card.addEventListener("click", (event) => {
-      if (event.target.closest(BRICK_CONTROLS)) return;
-      select(`brick:${brick.id}`, readLinks(card));
-    });
-    // From the keyboard: the card itself takes the focus, Enter or Space selects it.
-    card.tabIndex = 0;
-    card.dataset.focusKey = `brickcard:${brick.id}`;
-    card.setAttribute("aria-label", t("main.bricks.card_name", { brick: brick.label_text }));
-    card.addEventListener("keydown", (event) => {
-      if (event.target !== card || (event.key !== "Enter" && event.key !== " ")) return;
-      event.preventDefault();
-      select(`brick:${brick.id}`, readLinks(card));
-    });
-    // Story 13: a model that always reasons keeps the reasoning brick on, whatever `wanted`.
-    const always = Boolean(brick.always_text);
-    // Story 22: the brick is off (or unavailable): its sub-options apply nothing, and say so.
-    const parentOff = !(always || (brick.wanted && brick.available));
-    const offReason = parentOff ? parentOffReason(brick) : null;
-    card.classList.toggle("is-active", !parentOff);
-    card.classList.toggle("is-unavailable", !brick.available);
-
-    const head = el("label", "brick-head");
-    const toggle = el("input", "brick-toggle");
-    toggle.type = "checkbox";
-    toggle.setAttribute("role", "switch");
-    toggle.checked = always || brick.wanted;
-    // A wanted brick can always be turned off, except one the model keeps on.
-    markBlocked(toggle, always || (!brick.available && !brick.wanted)); // D1: reason already written below the switch
-    toggle.dataset.focusKey = `toggle:${brick.id}`;
-    toggle.addEventListener("change", () => setBrick(brick.id, toggle.checked));
-    head.append(toggle);
-    if (always) {
-      // Story 33: the switch the model locks, said by the padlock beside it.
-      const lock = el("span", "brick-lock");
-      lock.appendChild(picto("lock"));
-      lock.title = t("main.bricks.locked_by_model");
-      lock.setAttribute("aria-hidden", "true");
-      head.appendChild(lock);
-    }
-    head.appendChild(el("span", "brick-name", brick.label_text));
-    // CAP-4 (panneau allégé): no more category/hosting chips on the card; only the network
-    // badge, in the title row, when an enabled option leaves the workstation.
-    const networkOptions = (brick.options || []).filter((o) => o.enabled && o.network);
-    if (!parentOff && networkOptions.length) {
-      // Hidden from the switch's accessible name; the « Sort du poste » line below says it.
-      const badge = el("span", "hosting-tag-network brick-network", t("main.hosting.network"));
-      badge.setAttribute("aria-hidden", "true");
-      head.appendChild(badge);
-    }
-    // Story 33: what the brick weighs or does now, refreshed in place (`updateBrickStatuses`).
-    // CAP-4: off and available says nothing (the switch already shows it); no status text.
-    card.append(head);
-    const statusText = brickStatus(brick);
-    if (statusText) {
-      const status = el("p", "brick-status", statusText);
-      status.dataset.brick = brick.id;
-      card.append(status);
-    }
-
-    if (!brick.available && brick.reason_text) {
-      const why = el("p", "brick-reason", brick.reason_text);
-      why.id = `brick-why-${brick.id}`;
-      describedBy(toggle, why.id, isUnavailable(toggle)); // D1: the blocked switch points to its reason
-      card.appendChild(why);
-      const install = installDetails(brick.install_command); // B5b: the command, folded
-      if (install) card.appendChild(install);
-    }
-    if (brick.id === "rag") card.append(...downloadParts(brick), ...rerankParts(brick, offReason));
-    if (brick.id === "guardrails") card.append(...guardrailsParts(brick));
-    if (always) {
-      const why = el("p", "brick-reason brick-always", brick.always_text);
-      why.id = `always-${brick.id}`;
-      describedBy(toggle, why.id, true);
-      card.appendChild(why);
-    }
-    if (brick.note_text) card.appendChild(el("p", "brick-note", brick.note_text));
-    // AD-9 (E089): a public MCP server whose live tools drift from its snapshot, outside the
-    // folded options so that it is seen.
-    for (const option of brick.id === "mcp" ? brick.options || [] : []) {
-      if (!option.drift_text) continue;
-      const warning = el("p", "brick-drift", option.drift_text);
-      warning.setAttribute("role", "note");
-      warning.dataset.server = option.id;
-      card.appendChild(warning);
-    }
-    // CAP-4 (panneau allégé): the full `outbound_text` moves into the explanation `<details>`
-    // (last paragraph); outside it, one line only, named options, and only when enabled ones
-    // actually leave the workstation.
-    if (!parentOff && networkOptions.length) {
-      const names = networkOptions.map((o) => o.label_text).join(", ");
-      card.appendChild(pictoEl("p", "brick-outbound", "globe", t("main.bricks.outbound_summary", { names })));
-    }
-    if (brick.pending) card.appendChild(el("p", "brick-pending", t("main.bricks.pending")));
-
-    const options = brick.options?.length ? brickOptions(brick, offReason) : null;
-    if (brick.workshop_link) {
-      // Lot A (A4): a card's link to its workshop, declared in the brick's content file.
-      const link = el("a", "brick-workshop-link", brick.workshop_link.label_text);
-      link.href = brick.workshop_link.href;
-      link.dataset.focusKey = `workshop:${brick.id}`;
-      card.appendChild(link);
-    }
-    if (brick.id === "mcp") {
-      // CAP-4 (panneau allégé): the Atelier MCP link joins the servers summary row instead
-      // of a line of its own; a sibling of `<details>`, never inside its `<summary>`, so a
-      // click on it never toggles the list (`BRICK_CONTROLS` still treats it as a control).
-      const row = el("div", "brick-options-row");
-      const workshop = el("a", "brick-workshop-link", t("main.bricks.mcp_workshop"));
-      workshop.href = "/mcp";
-      workshop.title = t("common.links.mcp_title");
-      if (options) row.appendChild(options);
-      row.appendChild(workshop);
-      card.appendChild(row);
-    } else if (options) {
-      card.appendChild(options);
-    }
-    if (brick.limits_text) card.appendChild(el("p", "brick-limits", brick.limits_text));
-
-    if (brick.explanation_text?.length || brick.outbound_text) {
-      // CAP-4 (2026-10-27): a <details> replaces the « ? » popover, folded by default; its
-      // summary shows the first block, clamped to one line by CSS until it is opened.
-      // CAP-4 (panneau allégé): the full outbound text (story 23) is its last paragraph.
-      const [first, ...rest] = brick.explanation_text?.length ? brick.explanation_text : [brick.outbound_text];
-      const details = el("details", "brick-explain");
-      details.id = `explain-${brick.id}`;
-      details.open = store.openBrickHelp.has(brick.id);
-      details.addEventListener("toggle", () => {
-        if (details.open) store.openBrickHelp.add(brick.id);
-        else store.openBrickHelp.delete(brick.id);
-      });
-      const summary = el("summary", "brick-explain-summary", Array.isArray(first) ? first.join(" · ") : first);
-      details.appendChild(summary);
-      for (const block of rest) {
-        if (Array.isArray(block)) {
-          const list = el("ul", "brick-explain-list");
-          for (const item of block) list.appendChild(el("li", "", item));
-          details.appendChild(list);
-        } else {
-          details.appendChild(el("p", "", block));
-        }
-      }
-      if (brick.explanation_text?.length && brick.outbound_text) {
-        details.appendChild(el("p", "brick-outbound", brick.outbound_text));
-      }
-      card.appendChild(details);
-    }
-    if (brick.id === "global_memory") card.append(...memoryCardParts(brick));
-    if (brick.id === "system_prompt") {
-      const edit = el("button", "brick-edit", t("main.bricks.edit_prompt"));
-      edit.type = "button";
-      edit.disabled = !brick.available;
-      edit.id = "edit-system-prompt";
-      edit.dataset.focusKey = "edit";
-      edit.addEventListener("click", openDrawer);
-      card.appendChild(edit);
-    }
-    pane.appendChild(card);
+    pane.appendChild(brickLine(brick));
   }
+  // More than two reasons (a model without tools): one line each, for every row to stay in view.
+  pane.classList.toggle("has-many-reasons", pane.querySelectorAll(".brick-card .brick-reason").length > 2);
   if (focusKey) quietFocus(pane.querySelector(`[data-focus-key="${cssEscape(focusKey)}"]`));
+  markOpenRow(detailItemId());
+  // The drawer follows the same data; a focus it gives back is no gesture (linked view).
+  quietFocusing = true;
+  try {
+    refreshDetail();
+  } finally {
+    quietFocusing = false;
+  }
+}
+
+// Story 13: a model that always reasons keeps the reasoning brick on, whatever `wanted`.
+// Story 22: off or unavailable, the brick's sub-options apply nothing, and say so.
+const brickIsOff = (brick) => !(brick.always_text || (brick.wanted && brick.available));
+// The enabled options that leave the workstation, none when the brick is off.
+const outboundOptions = (brick) => (brickIsOff(brick) ? [] : (brick.options || []).filter((o) => o.enabled && o.network));
+
+// T2: a brick's switch, in its row and in the drawer's header: the state the session sent, the
+// same blocking, the same intention. `focusKey` tells the two apart.
+function brickSwitch(brick, focusKey) {
+  const always = Boolean(brick.always_text);
+  const toggle = el("input", "brick-toggle");
+  toggle.type = "checkbox";
+  toggle.setAttribute("role", "switch");
+  toggle.setAttribute("aria-label", brick.label_text);
+  toggle.checked = always || brick.wanted;
+  // A wanted brick can always be turned off, except one the model keeps on. D1: the reason is
+  // written in the row, which describes the switch.
+  markBlocked(toggle, always || (!brick.available && !brick.wanted));
+  toggle.dataset.focusKey = focusKey;
+  toggle.addEventListener("change", () => setBrick(brick.id, toggle.checked));
+  return toggle;
+}
+
+// T2: the drawer's header control: the switch and its state in a word, all of it clickable. Its
+// reasons are the row's, by the row's own ids (`renderBricks` draws the rows first).
+function brickHeaderSwitch(brick) {
+  const label = el("label", "brick-switch");
+  const toggle = brickSwitch(brick, `drawer-toggle:${brick.id}`);
+  const reasons = brickRow(brick.id)?.querySelector(".brick-toggle").getAttribute("aria-describedby");
+  if (reasons) toggle.setAttribute("aria-describedby", reasons);
+  const state = !brickIsOff(brick) ? "state_active" : brick.available ? "state_inactive" : "unavailable";
+  const word = el("span", "brick-switch-state", t(`main.bricks.status.${state}`));
+  word.setAttribute("aria-hidden", "true"); // the switch says it
+  label.append(toggle, word);
+  return label;
+}
+
+// S17: a brick's row: its switch, its name (a click opens the drawer) and what must be read
+// without opening anything: the padlock, what leaves the workstation, what is missing, what waits.
+function brickLine(brick) {
+  const card = el("article", "brick-card");
+  card.dataset.discipline = brick.category;
+  card.dataset.brick = brick.id;
+  // Story 34: its keys (`updateBrickLinks`); a click out of its controls selects it.
+  setLinks(card, brickLinkKeys(brick));
+  card.addEventListener("click", (event) => {
+    if (event.target.closest(BRICK_CONTROLS)) return;
+    select(`brick:${brick.id}`, readLinks(card));
+  });
+  // From the keyboard: the row itself takes the focus, Enter or Space selects it.
+  card.tabIndex = 0;
+  card.dataset.focusKey = `brickcard:${brick.id}`;
+  card.setAttribute("aria-label", t("main.bricks.card_name", { brick: brick.label_text }));
+  card.addEventListener("keydown", (event) => {
+    if (event.target !== card || (event.key !== "Enter" && event.key !== " ")) return;
+    event.preventDefault();
+    select(`brick:${brick.id}`, readLinks(card));
+  });
+  bindSummary(card, brick.summary_text ?? "");
+  card.classList.toggle("is-active", !brickIsOff(brick));
+  card.classList.toggle("is-unavailable", !brick.available);
+
+  const toggle = brickSwitch(brick, `toggle:${brick.id}`);
+  const name = el("button", "brick-name", brick.label_text);
+  name.type = "button";
+  name.id = `brick-name-${brick.id}`;
+  name.dataset.focusKey = `brickname:${brick.id}`;
+  name.setAttribute("aria-haspopup", "dialog");
+  name.addEventListener("click", () => openBrickDetail(brick.id, name));
+  const line = el("div", "brick-line");
+  line.appendChild(name);
+  card.append(toggle, line);
+
+  // Beside the name, what changes what the learner may do; under it, in small, a state.
+  const marks = el("span", "brick-marks");
+  if (outboundOptions(brick).length) marks.appendChild(el("span", "hosting-tag-network brick-network", t("main.bricks.row.outbound")));
+  const toInstall = !brick.available && Boolean(brick.install || brick.download);
+  if (toInstall) marks.appendChild(el("span", "brick-to-install", t("main.bricks.row.to_install")));
+  const notes = el("span", "brick-notes");
+  if (brick.always_text) {
+    // Story 33: the switch the model locks, said by the padlock and in words.
+    notes.appendChild(pictoEl("span", "brick-lock", "lock", t("main.bricks.status.imposed")));
+  }
+  // AD-9 (E089): a public MCP server whose live tools drift from its snapshot; the drawer says which.
+  if (brick.id === "mcp" && (brick.options || []).some((o) => o.drift_text)) {
+    notes.appendChild(pictoEl("span", "brick-to-check", "warn", t("main.bricks.row.to_check")));
+  }
+  if (brick.pending) notes.appendChild(el("span", "brick-pending", t("main.bricks.row.pending")));
+  if (hasDraft(brick.id)) notes.appendChild(el("span", "brick-draft", t("main.bricks.row.draft"))); // T3
+  for (const [part, box] of [["marks", marks], ["notes", notes]]) {
+    if (!box.childElementCount) continue;
+    box.id = `brick-${part}-${brick.id}`;
+    line.appendChild(box);
+    for (const control of [toggle, name]) describedBy(control, box.id, true);
+  }
+  // Any other cause (the model, most often): the reason itself, its first lines in the row,
+  // whole in the drawer. « À installer » is that cause in short. Whole for a screen reader.
+  if (!brick.available && brick.reason_text) {
+    const why = el("p", toInstall ? "sr-only" : "brick-reason", brick.reason_text);
+    why.id = `brick-why-${brick.id}`;
+    describedBy(toggle, why.id, true);
+    line.appendChild(why);
+  }
+  // S13: a download or an installation, under way or failed, is read with the drawer closed.
+  const activity = brickActivity(brick);
+  if (activity) {
+    const said = el("p", `brick-activity${activity.error ? " is-error" : ""}`, activity.text);
+    said.id = `brick-activity-${brick.id}`;
+    said.setAttribute("role", activity.error ? "note" : "status");
+    describedBy(toggle, said.id, true);
+    describedBy(name, said.id, true);
+    line.appendChild(said);
+  }
+  return card;
+}
+
+// S13: what this brick is downloading or installing, else how its last attempt ended.
+function brickActivity(brick) {
+  const state = store.sessionState?.state;
+  const offers = [brick.install, brick.variants?.install].filter(Boolean);
+  const guardrails = brick.guardrails || [];
+  const target = state === "download" ? store.sessionState.download_target : null;
+  const running =
+    offers.some((offer) => installing(offer, store.sessionState)) ||
+    (target && [brick.download?.target, brick.rerank?.download?.target].includes(target)) ||
+    (brick.id === "rag" && (state === "index_build" || ["rag_embedding", "rag_reranker"].includes(target))) ||
+    (target && guardrails.some((g) => [g.download?.target, g.download_target].includes(target))) ||
+    (state === "download" && guardrails.some((g) => g.status === "loading"));
+  if (running) return { text: store.sessionState.reason_text || t("common.in_progress"), error: false };
+  let failed = offers.find((offer) => offer.notice_text)?.notice_text;
+  if (!failed && brick.id === "rag") {
+    const notice = [!brick.available && store.ragNotice, !brick.rerank?.available && store.rerankNotice].find((n) => n && n.error);
+    failed = notice?.text;
+  }
+  if (!failed && brick.id === "guardrails") {
+    const notice = guardrails.map((g) => (g.download ? guardrailNotice(g) : null)).find((n) => n?.error);
+    failed =
+      notice?.text ??
+      guardrails.find((g) => g.status === "error")?.install_text ??
+      guardrails.find((g) => g.other_model?.error_text)?.other_model.error_text;
+  }
+  return failed ? { text: failed, error: true } : null;
+}
+
+const brickItems = () =>
+  (store.bricks?.bricks ?? []).map((brick) => ({
+    id: brick.id,
+    title: brick.label_text,
+    summary: brick.summary_text,
+    tone: brick.category, // T2
+    control: () => brickHeaderSwitch(brick),
+    editor: () => editorOf(brick), // T3
+    content: () => brickDetail(brick),
+  }));
+
+function openBrickDetail(brickId, opener = document.getElementById(`brick-name-${brickId}`)) {
+  openDetail(brickItems, brickItems().findIndex((item) => item.id === brickId), opener);
+}
+
+// The schema's file node (story 14): the memory's drawer, on its first entry.
+function openMemoryFile(event) {
+  if (!store.bricks?.bricks.some((b) => b.id === "global_memory")) return;
+  openBrickDetail("global_memory", event.currentTarget);
+  focusEditor();
+}
+
+function markOpenRow(brickId) {
+  for (const row of document.querySelectorAll("#bricks article.brick-card")) {
+    row.querySelector(".brick-name").setAttribute("aria-expanded", String(row.dataset.brick === brickId));
+  }
+}
+
+// S17: all the rest of a brick, in the drawer: its state, options, guardrails, permissions,
+// variants, downloads, explanation and links.
+function brickDetail(brick) {
+  const card = el("div", "brick-detail");
+  card.dataset.discipline = brick.category;
+  card.dataset.brick = brick.id;
+  const offWhy = brickIsOff(brick) ? `brick-off-why-${brick.id}` : null; // T1
+  const networkOptions = outboundOptions(brick);
+  // Story 33: what the brick weighs or does now, refreshed in place (`updateBrickStatuses`).
+  // CAP-4: off and available says nothing (the switch already shows it); no status text.
+  const statusText = brickStatus(brick);
+  if (statusText) {
+    const status = el("p", "brick-status", statusText);
+    status.dataset.brick = brick.id;
+    card.append(status);
+  }
+
+  if (!brick.available && brick.reason_text) {
+    const why = el("p", "brick-reason", brick.reason_text);
+    if (offWhy) why.id = offWhy; // T1: what the inert options are described by
+    card.appendChild(why);
+  }
+  card.append(...installOffer(brick.install)); // S13
+  if (brick.id === "rag") card.append(...downloadParts(brick), ...rerankParts(brick, offWhy));
+  if (brick.id === "guardrails") card.append(...guardrailsParts(brick));
+  if (brick.id === "hooks") card.append(...permissionParts(brick, { t, post: postIntention, render }));
+  if (brick.always_text) card.appendChild(el("p", "brick-reason brick-always", brick.always_text));
+  if (brick.note_text) card.appendChild(el("p", "brick-note", brick.note_text));
+  // AD-9 (E089): a public MCP server whose live tools drift from its snapshot, outside the
+  // options so that it is seen.
+  for (const option of brick.id === "mcp" ? brick.options || [] : []) {
+    if (!option.drift_text) continue;
+    const warning = el("p", "brick-drift", option.drift_text);
+    warning.setAttribute("role", "note");
+    warning.dataset.server = option.id;
+    card.appendChild(warning);
+  }
+  // CAP-4 (panneau allégé): the full `outbound_text` ends the explanation; here, one line
+  // only, named options, and only when enabled ones actually leave the workstation.
+  if (networkOptions.length) {
+    const names = networkOptions.map((o) => o.label_text).join(", ");
+    card.appendChild(pictoEl("p", "brick-outbound", "globe", t("main.bricks.outbound_summary", { names })));
+  }
+  if (brick.pending) card.appendChild(el("p", "brick-pending", t("main.bricks.pending")));
+
+  const options = brick.options?.length ? brickOptions(brick, offWhy) : null;
+  if (brick.workshop_link) {
+    // Lot A (A4): a card's link to its workshop, declared in the brick's content file.
+    const link = el("a", "brick-workshop-link", brick.workshop_link.label_text);
+    link.href = brick.workshop_link.href;
+    link.dataset.focusKey = `workshop:${brick.id}`;
+    card.appendChild(link);
+  }
+  if (brick.id === "mcp") {
+    // CAP-4 (panneau allégé): the Atelier MCP link joins the servers summary row instead
+    // of a line of its own; a sibling of `<details>`, never inside its `<summary>`, so a
+    // click on it never toggles the list (`BRICK_CONTROLS` still treats it as a control).
+    const row = el("div", "brick-options-row");
+    const workshop = el("a", "brick-workshop-link", t("main.bricks.mcp_workshop"));
+    workshop.href = "/mcp";
+    workshop.title = t("common.links.mcp_title");
+    if (options) row.appendChild(options);
+    row.appendChild(workshop);
+    card.appendChild(row);
+  } else if (options) {
+    card.appendChild(options);
+  }
+  if (brick.limits_text) card.appendChild(el("p", "brick-limits", brick.limits_text));
+  if (brick.variants) card.appendChild(variantParts(brick.variants)); // J14
+
+  // T4: after the settings.
+  if (brick.explanation_text?.length || brick.outbound_text) {
+    // S17: written in full, the drawer has the room; the outbound text (story 23) ends it.
+    const explain = el("div", "brick-explain");
+    explain.id = `explain-${brick.id}`;
+    explain.append(...structuredText(brick.explanation_text ?? [], brick.id)); // T4
+    if (brick.outbound_text) {
+      // Never folded, so before the folded sections.
+      explain.insertBefore(el("p", "brick-outbound", brick.outbound_text), explain.querySelector("details"));
+    }
+    card.appendChild(explain);
+  }
+  return card;
 }
 
 const BRICK_GROUPS = section("main.bricks.groups");
-// What a click on a card leaves to its controls (switch and its label, options, forms, help).
+// What a click on a row leaves to its controls (switch, name).
 const BRICK_CONTROLS = "input, button, a, select, textarea, label, summary, details, [popover]";
 
 // Story 34: a card's link keys: its id and the ids of its nodes (`{id}.*`) in the schema.
@@ -1562,12 +1787,12 @@ function brickLinkKeys(brick) {
 // The schema changes without the cards being rebuilt: their keys follow it in place.
 function updateBrickLinks() {
   for (const brick of store.bricks?.bricks || []) {
-    const card = document.querySelector(`#bricks article.brick-card[data-brick="${cssEscape(brick.id)}"]`);
+    const card = brickRow(brick.id);
     if (card) setLinks(card, brickLinkKeys(brick));
   }
 }
 
-// Story 33: the card's status line, from received values only (AD-1): the gauge's `by_brick`,
+// Story 33: the drawer's status line, from received values only (AD-1): the gauge's `by_brick`,
 // `reserve` and `uncompressed_used`, the memory's entries, the schema's network nodes.
 // Counting a received list and the gap between two received values stay formatting.
 function brickStatus(brick) {
@@ -1599,33 +1824,48 @@ function brickStatus(brick) {
   return t("main.bricks.status.in_context", { tokens: `${approx(Boolean(row?.estimated))}${count}` });
 }
 
-// Story 33: the status lines follow the gauge, the memory and the schema without rebuilding
-// the cards, so an open explanation and the keyboard focus stay put.
+// Story 33: the status line follows the gauge, the memory and the schema without rebuilding
+// the drawer, so the keyboard focus stays put.
 function updateBrickStatuses() {
-  for (const brick of store.bricks?.bricks || []) {
-    const line = document.querySelector(`#bricks p.brick-status[data-brick="${cssEscape(brick.id)}"]`);
-    if (line) setText(line, brickStatus(brick));
-  }
+  const line = document.querySelector("#detail-drawer p.brick-status");
+  const brick = line && store.bricks?.bricks.find((b) => b.id === line.dataset.brick);
+  if (brick) setText(line, brickStatus(brick));
 }
 
-// Story 22: why a sub-option cannot be set while its brick is off: the brick's own reason when
-// it is unavailable, else how to turn it on. Said on hover (`title`) and to screen readers.
-function parentOffReason(brick) {
-  if (!brick.available) return brick.reason_text || t("main.bricks.parent_unavailable", { brick: brick.label_text });
-  return t("main.bricks.parent_off", { brick: brick.label_text });
+// T1: why the options of a brick off are inert, said once at the head of their list. U2: the
+// header's switch is the only way to turn the brick on. An unavailable brick's reason is
+// already the drawer's `brick-reason`: nothing to add then.
+function parentOffNote(brick, id) {
+  if (!brick.available && brick.reason_text) return null;
+  const note = el("div", "brick-off");
+  const text = brick.available
+    ? t("main.bricks.parent_off")
+    : t("main.bricks.parent_unavailable", { brick: brick.label_text });
+  const why = el("p", "brick-off-why", text);
+  why.id = id;
+  note.appendChild(why);
+  return note;
 }
 
 // Story 22: a sub-option's row whose brick is off: its switch keeps its state but is greyed
-// and disabled; the session would still accept it (the API is unchanged), the UI does not.
-function markParentOff(row, toggle, offReason) {
-  if (!offReason) return;
-  // D1 (K-02): focusable, inert, and the reason written under the row (not only on hover).
+// and inert; the session would still accept it (the API is unchanged), the UI does not.
+function markParentOff(row, toggle, offWhy) {
+  if (!offWhy) return;
+  // D1 (K-02): focusable, inert, described by the one sentence at the head of the list.
   row.classList.add("is-parent-off");
-  setUnavailable(toggle, offReason, { after: row.lastElementChild });
+  markBlocked(toggle, true, offWhy);
 }
 
 function sessionKey() {
-  return `${store.sessionState?.state ?? ""}|${store.sessionState?.reason_text ?? ""}|${store.ragNotice?.text ?? ""}|${store.rerankNotice?.text ?? ""}`;
+  return `${store.sessionState?.state ?? ""}|${store.sessionState?.reason_text ?? ""}|${store.ragNotice?.text ?? ""}|${store.rerankNotice?.text ?? ""}|${Object.values(store.guardrailNotices).map((n) => n.text).join("|")}`;
+}
+
+// J7 review: a download of another model (launched from « Autres modèles », say) leaves this
+// card's « Télécharger » in place, greyed with the progress as its reason, instead of « Arrêter ».
+function downloadsAnotherModel(brick) {
+  const target = store.sessionState?.state === "download" ? store.sessionState.download_target : null;
+  if (!target || !brick.download) return false;
+  return target !== brick.download.target && target !== brick.rerank?.download?.target;
 }
 
 // A notice of the RAG's card: red for a failure, neutral for a download stopped (#20).
@@ -1638,7 +1878,10 @@ function downloadParts(brick) {
   // it is there; the progress and « Arrêter » while either runs. Figures from the session.
   const state = store.sessionState?.state;
   const jobs = { download: t("main.bricks.stop_download"), index_build: t("main.bricks.stop_build") };
-  if (jobs[state]) {
+  // J7: where the same download is followed and chosen, in « Autres modèles ».
+  const seeAll = brick.download ? otherModelsLink("main", brick.download.target, brick.label_text, "brick-other-models") : null;
+  const extraJob = store.sessionState?.download_target?.startsWith("extra:") && state === "download"; // S13
+  if (jobs[state] && !extraJob && !downloadsAnotherModel(brick)) {
     const progress = el("p", "brick-download-progress", store.sessionState.reason_text || t("common.in_progress"));
     progress.setAttribute("role", "status");
     if (store.sessionState.stoppable === false) return [progress]; // story 13: `uv sync`
@@ -1646,7 +1889,7 @@ function downloadParts(brick) {
     stop.type = "button";
     stop.dataset.focusKey = `download-stop:${brick.id}`;
     stop.addEventListener("click", () => postIntention("/api/intentions/stop", {}).catch(() => {}));
-    return [progress, stop];
+    return seeAll ? [progress, stop, seeAll] : [progress, stop];
   }
   let offer = null;
   if (brick.download) {
@@ -1671,13 +1914,14 @@ function downloadParts(brick) {
     parts.push(why);
   }
   if (store.downloadError) parts.push(el("p", "force-error", store.downloadError));
+  if (seeAll) parts.push(seeAll);
   button.addEventListener("click", offer.run);
   return parts;
 }
 
 // Story 16: the « Reranking » sub-option of the RAG card: its switch and hosting tag, its
 // reason when unavailable, and « Télécharger » while its model is missing (AD-21).
-function rerankParts(brick, offReason = null) {
+function rerankParts(brick, offWhy = null) {
   const option = brick.rerank;
   if (!option) return [];
   const box = el("div", "brick-suboption");
@@ -1692,7 +1936,9 @@ function rerankParts(brick, offReason = null) {
   toggle.addEventListener("change", () => setOption("rag_rerank", null, toggle.checked));
   // CAP-4 (panneau allégé): no « Local » tag on sub-options; reranking never leaves the workstation.
   row.append(toggle, el("span", "brick-option-name", option.label_text));
-  markParentOff(row, toggle, offReason);
+  markParentOff(row, toggle, offWhy);
+  const off = offWhy && parentOffNote(brick, offWhy);
+  if (off) box.appendChild(off);
   box.appendChild(row);
   if (!option.available && option.reason_text) {
     const why = el("p", "brick-reason", option.reason_text);
@@ -1712,29 +1958,179 @@ function rerankParts(brick, offReason = null) {
     box.appendChild(button);
     // A refusal (409) is said here when the card's own offer does not already say it.
     if (store.downloadError && !brick.download && !brick.build_index) box.appendChild(el("p", "force-error", store.downloadError));
+    box.appendChild(otherModelsLink("main", option.download.target, option.label_text, "brick-other-models")); // J7
   }
   return [box];
 }
 
+// J14: the Compression brick's variants (rules, surprise, summary): the one that serves is
+// selected; a variant the loaded model cannot serve is greyed with its reason written beside it;
+// an available one says what it costs or where the text goes. The same intention as the
+// « Autres modèles » tab (`select_other_model`), `idle` only.
+function variantParts(variants) {
+  const box = el("div", "brick-variants");
+  box.appendChild(el("p", "brick-note", variants.label_text));
+  const group = el("div", "brick-variant-list");
+  group.setAttribute("role", "radiogroup");
+  group.setAttribute("aria-label", variants.label_text);
+  const idle = store.sessionState?.state === "idle";
+  for (const option of variants.options) {
+    const selected = option.id === variants.active;
+    // U2: each variant keeps its title and description; a reason or a cost is added under them.
+    const block = el("div", "brick-variant");
+    const button = el("button", "guard-mode-option", option.title_text);
+    button.type = "button";
+    button.setAttribute("role", "radio");
+    button.setAttribute("aria-checked", String(selected));
+    button.classList.toggle("is-selected", selected);
+    button.dataset.focusKey = `variant:compression:${option.id}`;
+    button.dataset.variant = option.id;
+    button.addEventListener("click", () => {
+      if (!selected) ragAction("/api/intentions/select_other_model", { category: "compression", id: option.id });
+    });
+    const description = el("p", "brick-note brick-variant-description", option.description_text);
+    description.id = `brick-variant-${option.id}`;
+    describedBy(button, description.id, true);
+    block.append(button, description);
+    if (option.note_text) block.appendChild(el("p", "brick-note", option.note_text));
+    if (selected) {
+      // Its `warning_text` says the reason already, under the three, unless it says something else.
+      if (option.reason_text && !variants.warning_text?.includes(option.reason_text)) block.appendChild(el("p", "brick-reason", option.reason_text));
+    } else {
+      const reason = !option.available ? option.reason_text : !idle ? store.sessionState?.reason_text || t("common.busy") : null;
+      if (reason) setUnavailable(button, reason, { after: block.lastElementChild }); // D1
+    }
+    group.appendChild(block);
+  }
+  box.appendChild(group);
+  box.append(...installOffer(variants.install)); // S13: Headroom, while another variant serves
+  if (variants.warning_text) box.appendChild(el("p", "brick-reason", variants.warning_text));
+  if (variants.compare) box.appendChild(comparePanel(variants.compare)); // J16
+  if (store.downloadError) box.appendChild(el("p", "force-error", store.downloadError));
+  return box;
+}
+
+// J16: « Comparer » in the Compression card. The same text through each variant, the columns
+// side by side (text obtained, tokens, rate, time, memory). A greyed variant says why; a cloud
+// variant says what leaves and what it costs, and goes only after « Envoyer et comparer ».
+// No modal: the panel opens in the card. The brick's own variant is never changed.
+async function compareVariants(body, merge) {
+  const previous = merge ? store.compressionCompare?.result : null;
+  const state = (store.compressionCompare = { running: true, error: null, result: previous });
+  renderedBricks = null;
+  scheduleRender();
+  try {
+    const response = await postIntention("/api/intentions/compression_compare", body);
+    const answer = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      state.error = typeof answer.detail === "string" ? answer.detail : t("common.action_refused");
+    } else if (previous && previous.text_id === answer.text_id) {
+      const fresh = new Map(answer.columns.map((c) => [c.id, c]));
+      previous.columns = previous.columns.map((c) => fresh.get(c.id) || c);
+    } else {
+      state.result = answer;
+    }
+  } catch {
+    state.error = t("main.bricks.no_answer_nothing_started");
+  }
+  state.running = false;
+  renderedBricks = null;
+  scheduleRender();
+}
+
+function comparePanel(compare) {
+  const box = el("div", "brick-compare");
+  const state = store.compressionCompare;
+  const idle = store.sessionState?.state === "idle";
+  const button = el("button", "guardrail-try", compare.label_text);
+  button.type = "button";
+  button.dataset.focusKey = "compare:compression";
+  button.dataset.action = "compression-compare";
+  button.addEventListener("click", () => compareVariants({}, false));
+  box.appendChild(button);
+  const reason = compare.reason_text || (!idle && !state?.running ? store.sessionState?.reason_text || t("common.busy") : null);
+  if (reason) setUnavailable(button, reason, { after: box });
+  else if (state?.running) button.disabled = true;
+  if (state?.running) box.appendChild(el("p", "brick-note", compare.running_text));
+  if (state?.error) box.appendChild(el("p", "force-error", state.error));
+  const result = state?.result;
+  if (!result) return box;
+  const panel = el("section", "compare-panel");
+  panel.setAttribute("aria-label", compare.title_text);
+  const head = el("div", "compare-head");
+  head.appendChild(el("h4", "", compare.title_text));
+  const close = el("button", "guardrail-try", compare.close_text);
+  close.type = "button";
+  close.dataset.action = "compression-compare-close";
+  close.addEventListener("click", () => {
+    store.compressionCompare = null;
+    renderedBricks = null;
+    scheduleRender();
+  });
+  head.appendChild(close);
+  panel.append(head, el("p", "brick-note", result.source_text), el("p", "brick-note", result.active_text));
+  const grid = el("div", "compare-columns");
+  for (const column of result.columns) {
+    const col = el("article", `compare-col is-${column.state}`);
+    col.dataset.variant = column.id;
+    col.dataset.state = column.state;
+    col.appendChild(el("h5", "", column.label_text));
+    if (column.state === "unavailable") col.setAttribute("aria-disabled", "true");
+    if (column.reason_text) col.appendChild(el("p", "brick-reason", column.reason_text));
+    if (column.notice_text) {
+      col.appendChild(el("p", "brick-note", column.notice_text));
+      const send = el("button", "guardrail-try", compare.confirm_text);
+      send.type = "button";
+      send.dataset.action = "compression-compare-confirm";
+      send.disabled = Boolean(state.running) || !idle;
+      // The agreement holds for the text shown: changed since, the server says the notice again.
+      const body = { only: [column.id], confirm_cloud: true, text_id: result.text_id };
+      send.addEventListener("click", () => compareVariants(body, true));
+      col.appendChild(send);
+    }
+    if (column.rows?.length) {
+      const list = el("dl", "compare-rows");
+      for (const row of column.rows) list.append(el("dt", "", row.label_text), el("dd", "number", row.value_text));
+      col.appendChild(list);
+    }
+    if (column.text != null) col.appendChild(el("pre", "step-code compare-text", column.text));
+    grid.appendChild(col);
+  }
+  panel.appendChild(grid);
+  box.appendChild(panel);
+  return box;
+}
+
 // Story 5 (CAP-5, CAP-6): the `guardrails` brick's rows — a guard-mode-switch per installed
-// guardrail and its « Essayer : … » buttons. Story 13: a real « Installer » for the brick's
-// extra (`brick.installable`), and `injection`'s own token field until it has a model.
+// guardrail and its « Essayer : … » buttons (the brick's extra has its « Installer » above,
+// `brick.install`). S15: `injection` names its model, offers it by « Télécharger », and keeps
+// Prompt Guard's token field folded in `other_model`.
 function guardrailsParts(brick) {
   const parts = [];
   const idle = store.sessionState?.state === "idle";
-  if (brick.installable) parts.push(...installExtraParts());
   const list = el("ul", "guardrail-list");
   for (const guardrail of brick.guardrails || []) {
     const row = el("li", "guardrail-row");
     row.appendChild(el("span", "guardrail-name", guardrail.label_text));
+    if (guardrail.model_text) row.appendChild(guardrailModelLine(guardrail));
+    if (guardrail.notice_text) row.appendChild(el("p", "brick-reason guardrail-notice", guardrail.notice_text));
     if (guardrail.status !== "active" && guardrail.status !== "off") {
       const chip = { not_installed: "is-off", loading: "is-off", error: "is-flagged" }[guardrail.status] || "is-off";
       row.appendChild(el("span", `status-chip ${chip}`, t(`main.bricks.status.${guardrail.status}`)));
       if (guardrail.install_text) row.appendChild(el("p", "brick-reason", guardrail.install_text));
-      const install = installDetails(guardrail.install_command); // B5b
-      if (install) row.appendChild(install);
-      if (guardrail.status === "loading" && store.sessionState?.state === "download") row.append(...jobProgressParts("install-stop:injection"));
-      else if (guardrail.needs_token) row.appendChild(tokenForm(idle));
+      if (guardrail.download) row.append(...guardrailDownloadParts(guardrail)); // J7
+      if (guardrail.retry_text) {
+        row.appendChild(guardrailAction(guardrail.retry_text, `guardretry:${guardrail.id}`, () => setGuardrailMode(guardrail.id, guardrail.mode)));
+      }
+      if (guardrail.use_other) {
+        const body = { category: "guardrail", id: guardrail.use_other.id };
+        row.appendChild(guardrailAction(guardrail.use_other.label_text, `guardother:${guardrail.id}`, () => ragAction("/api/intentions/select_other_model", body)));
+      }
+      if (guardrail.status === "loading" && store.sessionState?.state === "download") {
+        row.append(...jobProgressParts(`install-stop:${guardrail.id}`));
+        if (guardrail.download_target && !guardrail.model_target) row.appendChild(otherModelsLink("main", guardrail.download_target, guardrail.label_text, "brick-other-models")); // J7
+      }
+      row.append(...guardrailNotes(guardrail, idle));
       list.appendChild(row);
       continue;
     }
@@ -1769,10 +2165,68 @@ function guardrailsParts(brick) {
       examples.appendChild(button);
     }
     row.appendChild(examples);
-    if (guardrail.note_text) row.appendChild(el("p", "brick-note", guardrail.note_text));
+    row.append(...guardrailNotes(guardrail, idle));
     list.appendChild(row);
   }
   parts.push(list);
+  return parts;
+}
+
+// S15: which model serves the injection guardrail, and where another is chosen.
+function guardrailModelLine(guardrail) {
+  const line = el("p", "guardrail-model", t("main.bricks.guardrails_model", { model: guardrail.model_text }));
+  line.append(" ", otherModelsLink("main", guardrail.model_target, guardrail.model_text, "brick-other-models"));
+  return line;
+}
+
+function guardrailAction(label, focusKey, run) {
+  const button = el("button", "brick-edit", label);
+  button.type = "button";
+  button.dataset.focusKey = focusKey;
+  const { state, reason_text } = store.sessionState ?? {};
+  setUnavailable(button, state !== "idle" ? reason_text || t("common.busy") : null);
+  button.addEventListener("click", run);
+  return button;
+}
+
+// S15: Meta's attribution (Prompt Guard serving), then Prompt Guard's own install, folded: one
+// button only stays in view.
+function guardrailNotes(guardrail, idle) {
+  const parts = guardrail.note_text ? [el("p", "brick-note", guardrail.note_text)] : [];
+  const other = guardrail.other_model;
+  if (!other) return parts;
+  const details = el("details", "guardrail-other");
+  details.open = store.otherModelOpen ?? Boolean(other.loading || other.error_text || guardrail.notice_text);
+  const summary = el("summary", "", other.label_text);
+  summary.dataset.focusKey = `guardother-model:${guardrail.id}`;
+  // The user's click (or Enter) only: `toggle` also fires when the code opens the block.
+  summary.addEventListener("click", () => (store.otherModelOpen = !details.open));
+  details.append(summary, el("p", "brick-reason", other.text));
+  if (other.error_text) details.append(el("p", "force-error", other.error_text));
+  if (other.loading && store.sessionState?.state === "download") details.append(...jobProgressParts("install-stop:prompt-guard"));
+  else details.append(tokenForm(idle));
+  return [...parts, details];
+}
+
+// A guardrail's last download failure or stop; Prompt Guard's is said in its own block.
+const guardrailNotice = (guardrail) =>
+  guardrail.other_model?.error_text ? null : store.guardrailNotices[`guardrails.${guardrail.id}`];
+
+// J7: « Télécharger » for a classifier (the `guardrail:<id>` target, the one of the
+// « Autres modèles » card: one route, one download at a time) and the link to that card. Greyed,
+// with the session's reason written beside it, while another download or a turn is running.
+function guardrailDownloadParts(guardrail) {
+  const state = store.sessionState?.state;
+  const button = el("button", "brick-edit brick-download", guardrail.download.label_text);
+  button.type = "button";
+  button.dataset.focusKey = `download:guardrails:${guardrail.id}`;
+  setUnavailable(button, state !== "idle" ? store.sessionState?.reason_text || t("common.busy") : null);
+  button.addEventListener("click", () => ragAction("/api/intentions/download_model", { target: guardrail.download.target }));
+  const notice = guardrailNotice(guardrail);
+  const parts = notice ? [noticeLine(notice), button] : [button];
+  if (store.downloadError && store.downloadErrorPath !== PROMPT_GUARD_INSTALL) parts.push(el("p", "force-error", store.downloadError));
+  // S15: the model's line has this link already.
+  if (!guardrail.model_target) parts.push(otherModelsLink("main", guardrail.download.target, guardrail.label_text, "brick-other-models"));
   return parts;
 }
 
@@ -1790,21 +2244,32 @@ function jobProgressParts(focusKey) {
   return [progress, stop];
 }
 
-function installExtraParts() {
-  const state = store.sessionState?.state;
-  if (state === "download") return jobProgressParts("install-stop:guardrails");
-  const button = el("button", "brick-edit brick-install", t("main.bricks.guardrails_install"));
-  button.type = "button";
-  button.disabled = state !== "idle";
-  button.dataset.focusKey = "install-extra:guardrails";
-  button.addEventListener("click", () => ragAction("/api/intentions/install_guardrails_extra", {}));
-  const parts = [button];
-  if (store.downloadError) parts.push(el("p", "force-error", store.downloadError));
+// S13: an offer's « Installer », its progress or its failure.
+function installOffer(offer) {
+  const parts = installParts(offer, {
+    session: store.sessionState,
+    onInstall: (extra) => ragAction("/api/intentions/install_extra", { extra }),
+  });
+  if (offer && !offer.restart && store.downloadError) parts.push(el("p", "force-error", store.downloadError));
   return parts;
 }
 
-// Story 13: `injection`'s own token field, shown instead of the brick's plain command while
-// it has no model yet (`needs_token`); « Installer » saves it and downloads Prompt Guard 2.
+// S13: the « Installer » beside a footprint that CodeCarbon's absence leaves out. Filled apart
+// from the step's body, which is only rebuilt with its envelopes.
+function renderInstallSlots() {
+  const offer = store.bricks?.greenops_install;
+  const sig = JSON.stringify([offer, sessionKey(), store.downloadError]);
+  for (const slot of document.querySelectorAll("[data-install-slot]")) {
+    if (slot.dataset.sig === sig) continue;
+    slot.dataset.sig = sig;
+    const focused = slot.contains(document.activeElement);
+    slot.replaceChildren(...installOffer(offer));
+    if (focused) slot.querySelector("button")?.focus();
+  }
+}
+
+// Story 13: Prompt Guard's token field; « Installer » saves it and downloads Prompt Guard 2.
+const PROMPT_GUARD_INSTALL = "/api/intentions/install_prompt_guard";
 function tokenForm(idle) {
   const form = el("form", "guardrail-token-form");
   const input = el("input", "guardrail-token-input");
@@ -1836,15 +2301,16 @@ function tokenForm(idle) {
     event.preventDefault();
     const token = input.value.trim();
     if (!token || !box.checked) return;
-    ragAction("/api/intentions/install_prompt_guard", { token, licence_accepted: true });
+    ragAction(PROMPT_GUARD_INSTALL, { token, licence_accepted: true });
     input.value = "";
   });
-  if (store.downloadError) form.appendChild(el("p", "force-error", store.downloadError));
+  if (store.downloadError && store.downloadErrorPath === PROMPT_GUARD_INSTALL) form.appendChild(el("p", "force-error", store.downloadError));
   return form;
 }
 
 async function ragAction(path, body) {
   store.downloadError = null;
+  store.downloadErrorPath = path;
   try {
     const response = await postIntention(path, body);
     if (!response.ok) {
@@ -1858,24 +2324,25 @@ async function ragAction(path, body) {
   scheduleRender();
 }
 
-function brickOptions(brick, offReason = null) {
+function brickOptions(brick, offWhy = null) {
   // Sub-options (EXPERIENCE: brick-card): one switch per tool, with its hosting tag.
-  const key = `options:${brick.id}`;
   const details = el("details", "brick-options");
-  details.open = store.openExplanations.has(key);
+  details.open = !store.foldedOptions.has(brick.id); // S17: unfolded, the drawer has the room
   details.addEventListener("toggle", () => {
-    if (details.open) store.openExplanations.add(key);
-    else store.openExplanations.delete(key);
+    if (details.open) store.foldedOptions.delete(brick.id);
+    else store.foldedOptions.add(brick.id);
   });
   const on = brick.options.filter((o) => o.enabled).length;
   const noun = section("main.bricks.option_nouns")[brick.id] || t("main.bricks.option_nouns.tools");
-  // The closed card still shows the MCP documentation mode; the brick off, that it is off
+  // The folded list still shows the MCP documentation mode; the brick off, that it is off
   // (story 22: a lazy loading shown while MCP is off seemed to act).
-  const mode = offReason ? ` · ${t("main.bricks.brick_off")}` : brick.mode === "lazy" ? ` · ${brick.lazy_label_text}` : "";
-  details.classList.toggle("is-parent-off", Boolean(offReason));
+  const mode = offWhy ? ` · ${t("main.bricks.brick_off")}` : brick.mode === "lazy" ? ` · ${brick.lazy_label_text}` : "";
+  details.classList.toggle("is-parent-off", Boolean(offWhy));
   details.appendChild(
     el("summary", "", t("main.bricks.options_summary", { noun, count: on, total: brick.options.length, mode }))
   );
+  const off = offWhy && !brick.rerank && parentOffNote(brick, offWhy); // T1: else `rerankParts`'s
+  if (off) details.appendChild(off);
   const list = el("ul", "brick-option-list");
   for (const option of brick.options) {
     const row = el("label", "brick-option");
@@ -1888,7 +2355,7 @@ function brickOptions(brick, offReason = null) {
     row.append(toggle, el("span", "brick-option-name", option.label_text));
     // CAP-4 (panneau allégé): no more « Local » tag per row; only the network one matters.
     if (option.network) row.appendChild(el("span", "hosting-tag-network", option.hosting_text));
-    markParentOff(row, toggle, offReason);
+    markParentOff(row, toggle, offWhy);
     const li = el("li", "brick-option-item");
     li.appendChild(row);
     list.appendChild(li);
@@ -1904,7 +2371,7 @@ function brickOptions(brick, offReason = null) {
     toggle.dataset.focusKey = "option:mcp:lazy";
     toggle.addEventListener("change", () => setOption("mcp_mode", null, toggle.checked));
     row.append(toggle, el("span", "brick-option-name", brick.lazy_label_text));
-    markParentOff(row, toggle, offReason);
+    markParentOff(row, toggle, offWhy);
     details.appendChild(row);
   }
   if (brick.id === "skills" && brick.placement) {
@@ -1917,7 +2384,7 @@ function brickOptions(brick, offReason = null) {
     toggle.dataset.focusKey = "option:skills:placement";
     toggle.addEventListener("change", () => setOption("skills_placement", null, toggle.checked));
     row.append(toggle, el("span", "brick-option-name", brick.placement_label_text));
-    markParentOff(row, toggle, offReason);
+    markParentOff(row, toggle, offWhy);
     details.appendChild(row);
     details.appendChild(el("p", "brick-option-note", brick.placement_note_text));
   }
@@ -1937,12 +2404,15 @@ function hookTrigger(step) {
   return ["before_tool", "after_tool"].includes(step.payload.point) ? step.trigger : null;
 }
 
-async function setOption(brickId, id, enabled) {
-  // A tool of the tools brick, a server of the MCP brick, the MCP documentation mode, a
-  // skill of the skills brick, or a hook of the hooks brick.
-  const [path, body] =
-    brickId === "rag_rerank"
+// A tool of the tools brick, a server of the MCP brick, the MCP documentation mode, a skill of
+// the skills brick, or a hook of the hooks brick: its intention and what it says.
+function optionIntention(brickId, id, enabled) {
+  return brickId === "rag_rerank"
       ? ["/api/intentions/rag_rerank", { enabled }]
+      : brickId === "short_memory" && id === "short_memory.auto_clear" // P6: its one option
+      ? ["/api/intentions/auto_clear", { enabled }]
+      : brickId === "short_memory"
+      ? [null, null] // no other option: nothing sent, the card redrawn as the session has it
       : brickId === "skills_placement"
       ? ["/api/intentions/skills_placement", { history: enabled }]
       : brickId === "mcp_mode"
@@ -1954,8 +2424,12 @@ async function setOption(brickId, id, enabled) {
           : brickId === "hooks"
             ? ["/api/intentions/hook", { hook: id, enabled }]
             : ["/api/intentions/tool", { tool: id, enabled }];
+}
+
+async function setOption(brickId, id, enabled) {
+  const [path, body] = optionIntention(brickId, id, enabled);
   try {
-    const response = await postIntention(path, body);
+    const response = path ? await postIntention(path, body) : { ok: false };
     if (response.ok) return; // `bricks_changed` redraws the card
   } catch {
     // Fall through: redraw from the last state the session sent.
@@ -1987,287 +2461,20 @@ async function setBrick(brick, wanted) {
   scheduleRender();
 }
 
-const drawer = () => document.getElementById("edit-drawer");
-const drawerText = () => document.getElementById("drawer-text");
-
-function drawerAlert(text, dirtyChoice = false) {
-  const alert = document.getElementById("drawer-alert");
-  alert.hidden = !text;
-  alert.textContent = text || "";
-  document.getElementById("drawer-dirty").hidden = !dirtyChoice;
-}
-
-// Story 22 (M1): « Enregistrer » only when the text differs from the one the session holds;
-// checked on opening, typing, saving and at each `bricks_changed`.
-function syncDrawerSave() {
-  const save = document.getElementById("drawer-save");
-  save.disabled = drawerText().value === (store.bricks?.system_prompt.text ?? "");
-  // A disabled button drops the keyboard focus to the page: it goes to the text instead.
-  if (save.disabled && document.activeElement === save) drawerText().focus();
-}
-
-// Story 22 (M1): the confirmation of a save, read by screen readers (`role=status`, a live
-// region always in the page, empty when silent); cleared by the next keystroke or the closing.
-function drawerStatus(text) {
-  document.getElementById("drawer-status").textContent = text || "";
-}
-
-// D3 (K-09): the control that opened a drawer, where the focus goes back when it closes (the
-// card's button as a fallback, when a redraw replaced it).
-let drawerOpener = null;
-
-function returnFocusTo(opener, fallbackId) {
-  const target = opener?.isConnected && opener !== document.body ? opener : document.getElementById(fallbackId);
-  target?.focus();
-}
-
-function openDrawer() {
-  drawerOpener = document.activeElement;
-  announceFloating("drawer"); // D3: a menu or a panel open behind closes
-  drawerText().value = store.bricks?.system_prompt.text ?? "";
-  drawerAlert(null);
-  drawerStatus(null);
-  syncDrawerSave();
-  drawer().hidden = false;
-  document.getElementById("bricks").inert = true; // cards under the drawer leave the Tab order
-  drawerText().focus();
-}
-
-function closeDrawer(force = false) {
-  if (!force && drawerText().value !== store.bricks?.system_prompt.text) {
-    drawerAlert(t("main.drawer.unsaved"), true);
-    return;
-  }
-  drawerAlert(null);
-  drawerStatus(null);
-  drawer().hidden = true;
-  document.getElementById("bricks").inert = false;
-  returnFocusTo(drawerOpener, "edit-system-prompt");
-  drawerOpener = null;
-}
-
-async function saveSystemPrompt(text) {
-  try {
-    const response = await postIntention("/api/intentions/system_prompt", { text });
-    if (!response.ok) throw new Error();
-    const saved = await response.json();
-    if (text === null && saved.undo) offerUndo("default_prompt");
-    // The session's answer, so closing right away is not flagged as unsaved.
-    if (store.bricks) store.bricks.system_prompt = saved;
-    drawerText().value = saved.text;
-    drawerAlert(null);
-    drawerStatus(text === null ? t("main.drawer.default_restored") : t("main.drawer.saved"));
-    syncDrawerSave();
-    return true;
-  } catch {
-    drawerStatus(null);
-    drawerAlert(t("main.drawer.save_no_answer"));
-    return false;
-  }
-}
-
-// ---------- global memory: card and edit drawer (story 14, FR-12, AD-23) ----------
-
-const MEMORY_SOURCES = section("main.memory.sources");
-const memoryDrawer = () => document.getElementById("memory-drawer");
-
-function memoryCardParts(brick) {
-  // The count the last `memory_changed` gives, then the drawer's button.
-  const parts = [];
-  const memory = store.memory;
-  if (memory && !memory.error_text) {
-    const n = memory.entries.length;
-    parts.push(el("p", "brick-limits", n ? t("main.memory.card_count", { entries: t("common.count.entry", { count: n }) }) : t("main.memory.card_empty")));
-  }
-  const edit = el("button", "brick-edit", t("main.memory.edit"));
-  edit.type = "button";
-  edit.disabled = !memory || Boolean(memory.error_text);
-  edit.id = "edit-memory";
-  edit.dataset.focusKey = "edit-memory";
-  edit.addEventListener("click", openMemoryDrawer);
-  parts.push(edit);
-  return parts;
-}
-
-// `choice`: the buttons under the message, « dirty » (Enregistrer / Abandonner) or « clear »
-// (Tout effacer / Annuler), the same inline pattern as the unsaved change (EXPERIENCE.md).
-function memoryAlert(text, choice = null) {
-  const alert = document.getElementById("memory-alert");
-  alert.hidden = !text;
-  alert.textContent = text || "";
-  document.getElementById("memory-dirty").hidden = choice !== "dirty";
-  document.getElementById("memory-confirm").hidden = choice !== "clear";
-  // Story 22: while « Oui, tout effacer » waits, « Tout effacer » is not offered twice.
-  document.getElementById("memory-clear").disabled = choice === "clear" || !store.memory?.entries.length;
-  if (choice) document.getElementById(choice === "dirty" ? "memory-dirty-save" : "memory-confirm-clear").focus();
-}
-
-function askClearMemory() {
-  const n = store.memory?.entries.length ?? 0;
-  if (!n) return;
-  memoryAlert(t("main.memory.clear_question", { count: n }), "clear");
-}
-
-async function confirmClearMemory() {
-  if (await editMemory({ op: "clear" })) document.getElementById("memory-close").focus();
-}
-
-function memoryCard() {
-  return store.bricks?.bricks.find((b) => b.id === "global_memory") ?? null;
-}
-
-// The entries whose text differs from the one the session wrote: what « Enregistrer » sends.
-function memoryDirty() {
-  const entries = store.memory?.entries ?? [];
-  return entries.filter((e) => store.memoryDrafts.has(e.id) && store.memoryDrafts.get(e.id) !== e.text);
-}
-
-let memoryOpener = null; // D3 (K-09): like `drawerOpener`
-
-function openMemoryDrawer() {
-  if (!store.memory || store.memory.error_text) return;
-  if (!memoryDrawer().hidden) {
-    // Already open (a click on the schema's node): its drafts stay, the focus comes back.
-    (document.querySelector("#memory-list textarea") || document.getElementById("memory-close")).focus();
-    return;
-  }
-  // The drawer lives in the bricks pane: shown first when hidden, or behind another focus.
+// The bricks pane, shown when hidden, or behind another focus.
+function revealBricksPane() {
   if (store.hiddenPanes.has("bricks")) showPane("bricks");
   if (store.focusedPane && store.focusedPane !== "bricks") {
     store.focusedPane = null;
     render();
   }
-  if (!drawer().hidden) {
-    closeDrawer(); // an unsaved system prompt asks first, and the memory waits
-    if (!drawer().hidden) return;
-  }
-  store.memoryDrafts.clear();
-  memoryAlert(null);
-  memoryOpener = document.activeElement;
-  announceFloating("drawer"); // D3: a menu or a panel open behind closes
-  memoryDrawer().hidden = false;
-  document.getElementById("bricks").inert = true; // cards under the drawer leave the Tab order
-  renderMemoryDrawer();
-  const first = document.querySelector("#memory-list textarea") || document.getElementById("memory-close");
-  first.focus();
-}
-
-function closeMemoryDrawer(force = false) {
-  if (!force && memoryDirty().length) {
-    memoryAlert(t("main.drawer.unsaved"), "dirty");
-    return;
-  }
-  store.memoryDrafts.clear();
-  memoryAlert(null);
-  memoryDrawer().hidden = true;
-  document.getElementById("bricks").inert = false;
-  returnFocusTo(memoryOpener, "edit-memory");
-  memoryOpener = null;
-}
-
-// D7: `created_at` (ISO 8601 with its offset, `memory.py`) as a `<time>`, its date and hour
-// short in the session's language; `null` for a missing or unreadable date.
-function memoryDate(createdAt) {
-  const date = createdAt ? new Date(createdAt) : null;
-  if (!date || Number.isNaN(date.getTime())) return null;
-  const node = el("time", "memory-entry-date", dateTimeFormat({ dateStyle: "short", timeStyle: "short" }).format(date));
-  node.dateTime = createdAt;
-  node.title = t("main.memory.written_at");
-  return node;
-}
-
-function renderMemoryDrawer() {
-  // Rebuilt from the last `memory_changed`, the texts being typed kept (AD-1).
-  if (memoryDrawer().hidden) return;
-  const memory = store.memory;
-  const list = document.getElementById("memory-list");
-  const focusKey = list.contains(document.activeElement) ? document.activeElement.dataset.focusKey : null;
-  const entries = memory?.entries ?? [];
-  for (const id of [...store.memoryDrafts.keys()]) {
-    if (!entries.some((e) => e.id === id)) store.memoryDrafts.delete(id); // deleted meanwhile
-  }
-  document.getElementById("memory-path").textContent = memory ? t("main.memory.file", { path: memory.path }) : "";
-  const empty = document.getElementById("memory-empty");
-  empty.textContent = memoryCard()?.empty_text ?? "";
-  empty.hidden = entries.length > 0;
-  document.getElementById("memory-clear").disabled =
-    entries.length === 0 || !document.getElementById("memory-confirm").hidden;
-  list.innerHTML = "";
-  entries.forEach((entry, i) => {
-    const item = el("li", "memory-entry");
-    const label = t("main.memory.entry", { n: String(i + 1) });
-    const head = el("div", "memory-entry-head");
-    const source = el("span", "memory-entry-source", MEMORY_SOURCES[entry.source] ?? entry.source);
-    // D7 of 2026-10-01: when it was written, short, in the workstation's time zone.
-    const written = memoryDate(entry.created_at);
-    if (written) source.append(" · ", written);
-    head.append(el("span", "memory-entry-name", label), source);
-    const text = el("textarea", "memory-entry-text");
-    text.rows = 3;
-    if (memory?.max_chars) text.maxLength = memory.max_chars;
-    text.spellcheck = false;
-    text.value = store.memoryDrafts.get(entry.id) ?? entry.text;
-    text.setAttribute("aria-label", t("main.memory.entry_text", { n: String(i + 1) }));
-    text.dataset.focusKey = `memory:${entry.id}:text`;
-    const save = el("button", "memory-entry-save", t("common.save"));
-    save.type = "button";
-    save.disabled = text.value === entry.text;
-    save.setAttribute("aria-label", t("main.memory.entry_save", { n: String(i + 1) }));
-    save.dataset.focusKey = `memory:${entry.id}:save`;
-    text.addEventListener("input", () => {
-      store.memoryDrafts.set(entry.id, text.value); // kept in place: typing never rebuilds
-      save.disabled = text.value === entry.text;
-    });
-    save.addEventListener("click", () => saveMemoryEntries([entry.id]));
-    const remove = el("button", "memory-entry-delete", t("main.memory.delete"));
-    remove.type = "button";
-    remove.setAttribute("aria-label", t("main.memory.entry_delete", { n: String(i + 1) }));
-    remove.dataset.focusKey = `memory:${entry.id}:delete`;
-    remove.addEventListener("click", () => editMemory({ op: "delete", entry_id: entry.id }));
-    // Story 22: compact and flat, told apart from the footer's « Tout effacer » and « Fermer ».
-    const actions = el("div", "memory-entry-actions");
-    actions.append(save, remove);
-    item.append(head, text, actions);
-    list.appendChild(item);
-  });
-  if (focusKey) {
-    const target = list.querySelector(`[data-focus-key="${cssEscape(focusKey)}"]`);
-    (target || document.getElementById("memory-close")).focus();
-  }
-}
-
-async function editMemory(body) {
-  // Class (b): the session writes `memory.json`; `memory_changed` redraws the list (AD-23).
-  try {
-    const response = await postIntention("/api/intentions/memory", body);
-    if (!response.ok) {
-      const answer = await response.json().catch(() => ({}));
-      memoryAlert(typeof answer.detail === "string" ? answer.detail : t("main.memory.edit_refused"));
-      return false;
-    }
-  } catch {
-    memoryAlert(t("main.memory.edit_no_answer"));
-    return false;
-  }
-  if (body.entry_id) store.memoryDrafts.delete(body.entry_id);
-  memoryAlert(null);
-  return true;
-}
-
-async function saveMemoryEntries(ids) {
-  for (const id of ids) {
-    const text = store.memoryDrafts.get(id);
-    if (text === undefined) continue;
-    if (!(await editMemory({ op: "replace", entry_id: id, text }))) return false;
-  }
-  return true;
 }
 
 // ---------- D2: « Annuler » after an erasure (a banner in the page, no dialog) ----------
 
 const UNDO_PATH = "/api/intentions/undo";
 const UNDO_MS = 10000; // the server accepts the undo for 10 s (plus a margin)
-const undoOffer = { kind: null, timer: null, busy: false };
+const undoOffer = { kind: null, onUndone: null, timer: null, busy: false, opener: null };
 
 // The front's own view of an erasure (what the panes hide), put back by `clear_undone`.
 function frontSnapshot() {
@@ -2285,24 +2492,72 @@ function undoBanner() {
     box.setAttribute("role", "status");
     box.setAttribute("aria-live", "polite");
     document.body.appendChild(box);
+    const sizes = new ResizeObserver(placeUndoBanner); // the bar grows when it wraps
+    const bar = document.querySelector(".top-bar");
+    for (const node of [box, document.body, bar]) sizes.observe(node);
+    // A greyed control's reason or the status message, written while the banner is shown.
+    new MutationObserver(placeUndoBanner).observe(bar, { childList: true, characterData: true, subtree: true });
+    window.addEventListener("resize", placeUndoBanner);
+    window.addEventListener("scroll", placeUndoBanner, true);
   }
   return box;
 }
 
 function showUndoBanner(...children) {
   const inner = el("div", "d2-undo-box");
-  inner.append(...children);
+  const close = el("button", "d2-undo-close");
+  close.type = "button";
+  close.setAttribute("aria-label", t("common.close"));
+  close.title = t("common.close");
+  close.appendChild(picto("cross"));
+  close.addEventListener("click", hideUndoBanner);
+  inner.append(...children, close);
   undoBanner().replaceChildren(inner);
+  placeUndoBanner();
 }
 
+// Also the cross: the banner leaves without undoing. The focus it held goes back to the control
+// that erased, else to the composer, else to « Réinitialiser » (always in the bar).
 function hideUndoBanner() {
   clearTimeout(undoOffer.timer);
-  Object.assign(undoOffer, { kind: null, timer: null });
+  const hadFocus = document.getElementById("d2-undo")?.contains(document.activeElement);
+  const { opener } = undoOffer;
+  Object.assign(undoOffer, { kind: null, onUndone: null, timer: null, opener: null });
   document.getElementById("d2-undo")?.replaceChildren();
+  if (!hadFocus) return;
+  for (const target of [opener, document.getElementById("composer-input"), document.getElementById("reset-button")]) {
+    if (!target?.isConnected || target === document.body) continue;
+    target.focus();
+    if (document.activeElement === target) return;
+  }
 }
 
-function offerUndo(kind) {
+// Above the bottom bar, whatever its height, never over its controls nor over the notes drawn on
+// its top edge (a greyed control's reason, the status message): under it when the page is scrolled
+// so far that no room is left above, at the window's bottom edge when it is out of view.
+function placeUndoBanner() {
+  const box = document.getElementById("d2-undo");
+  if (!box?.firstChild) return;
+  const gap = 8;
+  const node = document.querySelector(".top-bar");
+  const bar = node.getBoundingClientRect();
+  const visible = bar.height > 0 && bar.top < innerHeight && bar.bottom > 0;
+  const { left, right } = box.getBoundingClientRect();
+  let edge = bar.top;
+  for (const note of node.querySelectorAll(".d1-reason, .top-status")) {
+    const r = note.getBoundingClientRect(); // 1 px wide at most: read, not drawn
+    if (note.textContent && r.width > 1 && r.left < right && r.right > left) edge = Math.min(edge, r.top);
+  }
+  const under = visible && edge < box.offsetHeight + gap;
+  box.style.top = under ? `${bar.bottom + gap}px` : "auto";
+  box.style.bottom = under ? "auto" : `${visible ? innerHeight - edge + gap : gap}px`;
+}
+
+// `onUndone`: what the page itself puts back once the session has.
+function offerUndo(kind, onUndone = null) {
   clearTimeout(undoOffer.timer);
+  const active = document.activeElement;
+  if (!document.getElementById("d2-undo")?.contains(active)) undoOffer.opener = active;
   const button = el("button", "d2-undo-button", t("main.d2_undo.button"));
   button.type = "button";
   button.id = "d2-undo-button";
@@ -2312,7 +2567,7 @@ function offerUndo(kind) {
     el("span", "d2-undo-text", `${t(`main.d2_undo.${kind}`)} ${t("main.d2_undo.hint", { seconds })}`),
     button,
   );
-  undoOffer.kind = kind;
+  Object.assign(undoOffer, { kind, onUndone });
   undoOffer.timer = setTimeout(hideUndoBanner, UNDO_MS);
 }
 
@@ -2320,6 +2575,7 @@ async function undoErase() {
   if (undoOffer.busy) return; // a double click sends one undo, not a 409 after the success
   undoOffer.busy = true;
   clearTimeout(undoOffer.timer);
+  const { onUndone } = undoOffer; // the cross, clicked before the answer, forgets the offer
   // The button leaves with the answer: the keyboard's focus goes to the composer.
   const hadFocus = document.getElementById("d2-undo")?.contains(document.activeElement);
   let text;
@@ -2327,6 +2583,7 @@ async function undoErase() {
     const response = await postIntention(UNDO_PATH, {});
     if (response.ok) {
       text = t("main.d2_undo.done");
+      onUndone?.();
     } else {
       const body = await response.json().catch(() => ({}));
       text = typeof body.detail === "string" ? body.detail : t("common.action_refused");
@@ -2387,10 +2644,22 @@ async function replayLast() {
 
 // ---------- context gauge (top bar) ----------
 
+// C2: the unit in a span of its own, which a narrow bar stops drawing (app.css); it stays in the
+// text, for the screen reader and the tooltip. Exported for the E2E (long numbers).
+export function writeGaugeFigures(figures, text) {
+  const unit = text.match(/ tokens(?= )/i);
+  if (!unit) {
+    figures.textContent = text;
+    return;
+  }
+  figures.replaceChildren(text.slice(0, unit.index), el("span", "gauge-unit", unit[0]), text.slice(unit.index + unit[0].length));
+}
+
 function renderGauge() {
   const bar = document.getElementById("gauge-bar");
   const figures = document.getElementById("gauge-figures");
   const threshold = document.getElementById("gauge-threshold");
+  const clearMark = document.getElementById("gauge-clear-mark"); // P7: the first tier
   const root = document.getElementById("gauge");
   // Story 34: a segment has the keyboard focus: given back to the rebuilt one.
   const focusedGroup = bar.contains(document.activeElement) ? document.activeElement.dataset.group : null;
@@ -2398,8 +2667,10 @@ function renderGauge() {
   const gauge = store.gauge;
   root.classList.toggle("is-overflow", Boolean(gauge?.payload.overflow));
   root.classList.toggle("is-near-limit", Boolean(gauge?.payload.near_limit));
+  root.classList.toggle("is-clear-tier", gauge?.payload.gauge_tier === "clear"); // P7
   if (!gauge) {
     threshold.hidden = true;
+    clearMark.hidden = true;
     renderGaugeLegend([]);
     figures.textContent = t("main.gauge.waiting");
     figures.title = figures.textContent;
@@ -2433,14 +2704,27 @@ function renderGauge() {
   threshold.hidden = p.overflow; // past 100 % the bar no longer maps to `usable`
   threshold.style.left = `${p.near_limit_ratio * 100}%`;
   threshold.title = t("main.gauge.threshold", { percent: p.near_limit_ratio * 100 });
+  // P7: the first tier, a second line on the track (its state is told by the session, not worked out here).
+  clearMark.hidden = p.overflow || typeof p.clear_ratio !== "number";
+  if (!clearMark.hidden) {
+    clearMark.style.left = `${p.clear_ratio * 100}%`;
+    clearMark.title = t("main.gauge.clear_mark", { percent: Math.round(p.clear_ratio * 100) });
+  }
 
   let text = t("main.gauge.figures", { approx: approxTotal(p), used: p.used, usable: p.usable, percent: p.percent });
   if (p.overflow) text = `${text} · ${t("main.gauge.overflow")}`;
   else if (p.near_limit) text = `${text} · ${t("main.gauge.near_limit", { percent: p.percent })}`;
+  else if (p.gauge_tier === "clear") {
+    // P7: the removal is promised only when « Compacter ▾ » offers it (the session's plan).
+    const clearing = (store.compactionState?.choices || []).find((c) => c.strategy === "clear_tool_results");
+    const key = clearing?.available ? "main.gauge.tier_clear" : "main.gauge.tier_clear_bare";
+    text = `${text} · ${t(key, { percent: Math.round(p.clear_ratio * 100) })}`;
+  }
   if (p.uncertain_text) text += ` · ${p.uncertain_text}`;
   if (gauge.preview) text += ` · ${t("main.gauge.next_turn")}`;
-  figures.textContent = text;
+  writeGaugeFigures(figures, text);
   if (p.overflow || p.near_limit) prependPicto(figures, "warn"); // C6: the sign, the words stay
+  else if (p.gauge_tier === "clear") prependPicto(figures, "info"); // P7: first tier, sign and words
   figures.title = text; // story 33: cut on a narrow window, whole in the tooltip
   root.title = t("main.gauge.title", { window: p.window, reserve: p.reserve, usable: p.usable });
 }
@@ -2511,9 +2795,12 @@ function renderCacheGauge() {
   if (total === 0) bar.appendChild(el("span", "cache-seg cache-seg-none"));
   const read = p.cache_read_tokens;
   const known = typeof read === "number" && total > 0;
-  document.getElementById("cache-gauge-text").textContent = known
+  let shortText = known
     ? t("main.cache_gauge.short", { percent: Math.round((read / total) * 100) })
     : t(p.cache_origin === "local" ? "main.cache_gauge.short_not_measured" : "main.cache_gauge.short_none");
+  // P7: the tokens the engine read again after the prefix changed (none when the new ids end in its cache).
+  if (entry.cause && entry.again > 0) shortText += ` · ${t("main.orch.rows.again_tokens", { count: entry.again })}`;
+  document.getElementById("cache-gauge-text").textContent = shortText;
   const description = cacheGaugeDescription(p, entry.cause);
   root.title = description;
   root.setAttribute("aria-label", description);
@@ -2547,20 +2834,63 @@ function costText(cost, label = t("main.cost.call_label")) {
   return t("main.cost.text", { label, input: `${guess}${usd(cost.cost_in_usd)}`, output: `${guess}${usd(cost.cost_out_usd)}` });
 }
 
-// GreenOps: « Empreinte estimée : 0,11 Wh · 0,046 g CO₂e » (a call), « empreinte estimée … » (a
-// turn's head), a range when EcoLogits gives one; from the footprint fields.
-function footprintText(p, label = t("main.footprint.call_label")) {
-  return `${label}${rangeText(p.energy_wh_min, p.energy_wh_max, "Wh")} · ${rangeText(p.gco2e_min, p.gco2e_max, "g CO₂e")}`;
+// GreenOps: « 0,11 Wh · 0,046 g CO₂e » on one line, for the technical journal only (elsewhere:
+// the call table), a range when EcoLogits gives one; from the footprint fields.
+function footprintText(p) {
+  return `${energyText(p.energy_wh_min, p.energy_wh_max)} · ${carbonText(p.gco2e_min, p.gco2e_max)}`;
 }
 
-// GreenOps: a call's footprint line, the method and its limits (or why there is none, the
-// command to install CodeCarbon included) in its tooltip; `null` for a call that says
-// nothing of it.
+// U5: a turn's electricity and carbon in its head, apart, « (partiel) » when some of its calls
+// have no measure; « non mesuré » when none has one.
+function turnFootprint(p, kind) {
+  if (!p) return null;
+  const known = measured(p);
+  if (!known && kind === "energy") return null; // said once, beside the carbon's pictogram
+  const [low, high] = kind === "energy" ? [p.energy_wh_min, p.energy_wh_max] : [p.gco2e_min, p.gco2e_max];
+  let value = known ? (kind === "energy" ? energyText : carbonText)(low, high) : t("common.footprint.not_measured");
+  if (known && p.unmeasured_calls) value = t("common.footprint.partial", { value });
+  return t(`main.footprint.turn_${kind}`, { value });
+}
+
+// GreenOps: why a call has no footprint (the command to install CodeCarbon included), the
+// method and its limits in its tooltip; `null` for a measured call or one that says nothing
+// of it.
 function footprintNode(ended) {
-  if (ended?.energy_wh_min == null && !ended?.impact_note_text) return null;
-  const known = ended.energy_wh_min != null;
-  const node = el("div", `token-counter footprint${known ? " number" : " is-unavailable"}`, known ? footprintText(ended) : t("main.footprint.unavailable"));
+  if (measured(ended ?? {}) || (ended?.energy_wh_min == null && !ended?.impact_note_text)) return null;
+  const node = el("div", "token-counter footprint is-unavailable", t("main.footprint.unavailable"));
   if (ended.impact_note_text) node.title = ended.impact_note_text;
+  if (ended.impact_install !== "greenops") return node;
+  const wrap = el("div", "footprint-install");
+  const slot = el("div", "install-slot");
+  slot.dataset.installSlot = "";
+  wrap.append(node, slot);
+  return wrap;
+}
+
+// V5: a call's figures, or a whole delegation's, in the common table: the tokens read and
+// written, then U5's rows (the water only when given). `measure`: the session's payload;
+// `read` and `written`: texts, `null` when not measured. The cost's input and output parts are
+// written under it (a tooltip alone is out of reach of the keyboard, of touch and of a room);
+// the footprint's method stays in its rows' tooltips.
+function figuresTable(measure, { read, written }) {
+  const rows = [
+    { kind: "read", icon: "scroll", label: t("main.orch.call.read_label"), values: [read] },
+    { kind: "written", icon: "pencil", label: t("main.orch.call.written_label"), values: [written] },
+    ...footprintRows([measure]).filter((row) => row.kind !== "water" || row.values[0]),
+  ];
+  const table = footprintTable({ columns: [{}], rows });
+  for (const row of table.rows) {
+    if (row.dataset.kind === "cost" && measure.cost_in_usd != null) {
+      const guess = approx(measure.cost_source === "estimate");
+      row.cells[1].append(
+        el("span", "call-cost-part", t("main.cost.input_part", { amount: `${guess}${usd(measure.cost_in_usd)}` })),
+        el("span", "call-cost-part", t("main.cost.output_part", { amount: `${guess}${usd(measure.cost_out_usd)}` }))
+      );
+    }
+    if (["energy", "carbon", "water"].includes(row.dataset.kind) && measure.impact_note_text) row.title = measure.impact_note_text;
+  }
+  const node = el("div", "call-figures");
+  node.append(table);
   return node;
 }
 
@@ -2580,7 +2910,7 @@ function cacheNode(ended) {
       : net < 0
         ? t("main.orch.cache.cost", { read, cost: `${guess}${usd(-net)}` })
         : t("main.orch.cache.line", { read, saved: `${guess}${usd(net)}` });
-  const node = el("details", "token-counter number saving disclosure-row");
+  const node = el("details", "token-counter saving disclosure-row");
   const kv = el("dl", "kv");
   kv.append(
     el("dt", "", t("main.orch.cache.full")),
@@ -2602,40 +2932,24 @@ function cacheNode(ended) {
   return node;
 }
 
-// FinOps (CAP-7, disclosure-row): the sub-agent's own line, « Sous-agent : 3 210 tokens ·
-// 0,0134 $ · 0,3 Wh », tokens, cost and footprint of its own calls alone (finops.md); each
-// part only when known (a local sub-agent has no cost, a call billed then failed no tokens),
-// the line absent with none. Already inside the turn's total: never added to it.
-function subCostNode(done) {
-  const tokens = (done.input_tokens ?? 0) + (done.output_tokens ?? 0);
-  const guess = approx(done.cost_source === "estimate");
-  const parts = [];
-  if (tokens) parts.push(t("main.orch.sub.cost_tokens", { tokens: fmt(tokens) }));
-  if (done.cost_in_usd != null) parts.push(`${guess}${usd(done.cost_in_usd + done.cost_out_usd)}`);
-  if (done.energy_wh_min != null) parts.push(rangeText(done.energy_wh_min, done.energy_wh_max, "Wh"));
-  if (!parts.length) return null;
-  const node = el("details", "token-counter number disclosure-row");
-  const kv = el("dl", "kv");
-  const side = (n, cost) => [tokens ? fmt(n ?? 0) : null, cost != null ? `${guess}${usd(cost)}` : null].filter(Boolean).join(" · ");
-  if (tokens || done.cost_in_usd != null) {
-    kv.append(
-      el("dt", "", t("main.orch.sub.cost_input")),
-      el("dd", "", side(done.input_tokens, done.cost_in_usd)),
-      el("dt", "", t("main.orch.sub.cost_output")),
-      el("dd", "", side(done.output_tokens, done.cost_out_usd))
-    );
-  }
-  if (done.energy_wh_min != null) {
-    kv.append(
-      el("dt", "", t("main.orch.sub.cost_footprint")),
-      el("dd", "", `${rangeText(done.energy_wh_min, done.energy_wh_max, "Wh")} · ${rangeText(done.gco2e_min, done.gco2e_max, "g CO₂e")}`)
-    );
-  }
-  node.append(el("summary", "", t("main.orch.sub.cost_line", { detail: parts.join(" · ") })), kv);
-  return node;
+// V5: a delegation's own figures (its calls alone, already inside the turn's total: never
+// added to it) in the common table. The hosting, the « ≈ » on the tokens and an unpriced model
+// are read from its calls; a figure not measured says « non mesuré ».
+function subFigures(turn, step) {
+  const done = step.sub.ended;
+  const calls = step.sub.steps.filter((s) => s.type === "call" && s.ended).map((s) => s.ended);
+  const guess = approx(calls.some((c) => c.usage_source === "estimate"));
+  const tokens = (n) => (n == null ? null : t("main.orch.call.tokens", { tokens: `${guess}${fmt(n)}` }));
+  const measure = {
+    ...done,
+    hosting: calls.find((c) => c.hosting)?.hosting ?? turn.model?.hosting,
+    unpriced: calls.some((c) => c.unpriced),
+    price_unknown: calls.some((c) => c.price_unknown),
+  };
+  return figuresTable(measure, { read: tokens(done.input_tokens), written: tokens(done.output_tokens) });
 }
 
-// FinOps (CAP-7, disclosure-row): the local KV-cache's own line, « Mémoire de contexte :
+// FinOps (CAP-7, disclosure-row): the local KV-cache's own line, « Cache KV :
 // 1 820 tokens repris sans recalcul · environ 21 s évitées », absent when the server sent no
 // `timings` (an older llama-server, or no engine access at all: Ollama, the in-process one).
 // Its three figures are the call's first generation's: `prompt_tokens` is that generation's
@@ -2646,7 +2960,7 @@ function kvCacheNode(ended) {
   const reused = ended.kv_cache_tokens;
   const pps = ended.kv_prompt_per_second;
   const recalculated = Math.max(0, ended.prompt_tokens - reused);
-  const node = el("details", "token-counter number saving disclosure-row");
+  const node = el("details", "token-counter saving disclosure-row");
   node.open = true; // flux 3: arrives déplié (sa seule ligne nouvelle, la saving la plus utile)
   const kv = el("dl", "kv");
   const rate = pps ? fmt(Math.round(pps)) : null;
@@ -2675,40 +2989,51 @@ function kvCacheNode(ended) {
   return node;
 }
 
-// The model indicator (EXPERIENCE.md model-indicator): tag, name; tooltip = the cloud warning.
+// U4: the bar's one model button (EXPERIENCE.md model-indicator, model-picker): a pictogram, the
+// active model's name and « ▾ »; a network model says « Réseau » in words. The active model is
+// named here whatever the menu lists. Whole in the tooltip and the accessible name.
 function renderModelIndicator() {
   renderModelPicker();
-  const button = document.getElementById("model-indicator");
+  const button = document.getElementById("model-picker");
   const model = store.activeModel;
-  button.hidden = !model;
-  if (!model) return;
-  const network = model.hosting === "network";
-  const served = model.kind === "server"; // story 18: a local server's model
-  const key = JSON.stringify(model);
+  const key = JSON.stringify(model ?? null);
   if (button.dataset.key === key) return;
   button.dataset.key = key;
-  // Languages (2/5): the provider in a span of its own, which a narrow bar drops (app.css);
-  // it stays in the tooltip and the accessible name.
-  const tag = el("span", network ? "hosting-tag-network" : "hosting-tag-local");
-  tag.append(t(network ? "main.hosting.network" : "main.hosting.local"));
-  if (network || served) tag.append(el("span", "model-indicator-provider", ` · ${model.provider}`));
-  button.replaceChildren(tag, el("span", "model-indicator-name", model.label));
-  button.title = served
-    ? t("main.model.served_title", { provider: model.provider, url: model.server_url })
-    : model.warning_text ?? t("main.model.local_title", { model: model.label });
-  button.setAttribute("aria-label", t("main.model.active_label", { model: model.label, title: button.title }));
+  const network = model?.hosting === "network";
+  button.classList.toggle("is-network", network);
+  const label = button.querySelector(".model-picker-label");
+  const name = el("span", "model-picker-name", model?.label ?? t("main.model.picker_head"));
+  label.title = modelPickerTitle(); // said during a turn too, when the button's own gives way (D1)
+  if (!model) {
+    label.replaceChildren(name);
+    button.removeAttribute("aria-label");
+    return;
+  }
+  const host = el("span", network ? "model-picker-host hosting-tag-network" : "model-picker-host");
+  host.append(network ? t("main.model.network") : picto("monitor"));
+  label.replaceChildren(host, name);
+  button.setAttribute(
+    "aria-label",
+    t("main.model.active_label", {
+      hosting: t(network ? "main.model.network" : "main.hosting.local"),
+      model: model.provider ? `${model.label} (${model.provider})` : model.label,
+    })
+  );
+}
+
+// The name whole, where the model runs (the cloud warning for a network one), what a click does.
+function modelPickerTitle() {
+  const model = store.activeModel;
+  if (!model) return t("main.model.picker_title");
+  const where =
+    model.kind === "server" // story 18: a local server's model
+      ? t("main.model.served_title", { provider: model.provider, url: model.server_url })
+      : model.warning_text ?? t("main.model.local_title");
+  return [model.label, where, t("main.model.picker_title")].join("\n");
 }
 
 // ---------- story 17: model picker (EXPERIENCE.md model-picker), hot switch ----------
 
-const PICK_OTHER = "other";
-// CAP-4: on demand only, the Hugging Face cache and LM Studio's folders (never read at
-// launch, to spare a testing machine with many GGUF files elsewhere).
-const PICK_SEARCH_MORE = "search_more";
-// Story 25: the table of the models and their capabilities, just before PICK_OTHER; lot 3 of
-// 2026-10-04: merged into « Diagnostic et modèles » (`/diagnostic`).
-const PICK_MODELS = "models";
-const PICK_LEGEND = "legend"; // a disabled option, never chosen
 const modelKey = (model) => (model ? `${model.kind ?? ""}:${model.ref ?? model.id}` : "");
 
 let modelListTimer = null;
@@ -2717,7 +3042,7 @@ function scheduleModelList() {
   modelListTimer = setTimeout(loadModelList, 150);
 }
 
-// The last diagnostic's list: no new discovery nor probe at the picker's opening. A failed
+// The last diagnostic's list: no new discovery nor probe at the menu's opening. A failed
 // fetch keeps the last list and tries again a few seconds later.
 let modelListRetry = null;
 async function loadModelList() {
@@ -2726,216 +3051,61 @@ async function loadModelList() {
     const response = await fetch("/api/diagnostic");
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     store.modelList = await response.json();
-    store.modelListError = false;
   } catch {
-    store.modelListError = true;
     modelListRetry = setTimeout(loadModelList, 5000);
   }
   renderModelPicker();
 }
 
-// CAP-5: the optgroup's class for its background (app.css), never on « Ajouter d'autres
-// modèles… » or « Autre fichier… », which are neither. C6: an <option> holds no drawing, so the
-// hosting is said by its optgroup and, for the cloud, by « RÉSEAU » in the label.
-const hostingGroupClass = (hosting) =>
-  hosting === "network" ? "model-optgroup-network" : "model-optgroup-local";
+// T5: the button and its list are model-menu.js's; here, what it reads and what a choice does.
+let modelMenu = null;
+let menuList = null; // the last list laid out, and its entries
+let menuEntries = [];
 
-function pickerOption(value, text, { disabled = false, title = "" } = {}) {
-  const option = el("option", "", text);
-  option.value = value;
-  option.disabled = disabled;
-  if (title) option.title = title;
-  return option;
+// Why the menu cannot be used now, else `null` (class (b): between two turns only).
+function modelMenuBlocked() {
+  const state = store.sessionState?.state;
+  if (state === "model_load") return t("main.model.menu.loading");
+  if (state !== "idle") return t("common.unavailable_outside_turn");
+  return store.modelList ? null : t("main.model.list_unavailable");
 }
 
-let renderedPickerKey = null;
+function initModelMenu() {
+  modelMenu = createModelMenu({
+    button: document.getElementById("model-picker"),
+    panel: document.getElementById("model-menu"),
+    read: () => {
+      if (menuList !== store.modelList) {
+        menuList = store.modelList;
+        menuEntries = modelEntries(menuList);
+      }
+      return {
+        entries: menuEntries,
+        active: modelKey(store.activeModel),
+        blocked: modelMenuBlocked(),
+        title: modelPickerTitle(),
+      };
+    },
+    onOpen: loadModelList,
+    // A cloud model is only chosen behind its warning: nothing is sent before the agreement.
+    onPick: ({ kind, ref }) => {
+      if (kind === "cloud") openCloudWarning(store.modelList?.cloud?.models?.find((m) => m.id === ref));
+      else selectModel({ kind, ref }); // a file, or a served model (story 18)
+    },
+    onActive: ({ name }) => {
+      store.topStatus = t("main.model.menu.already_active", { model: name });
+      render();
+    },
+    // The Models page, on the card and the field of this key.
+    onKey: ({ ref, providerId }) => {
+      const card = providerId ? `provider:${providerId}` : `card:cloud:${ref}`;
+      window.location.href = `/diagnostic#cle=${encodeURIComponent(card)}`;
+    },
+  });
+}
 
 function renderModelPicker() {
-  const picker = document.getElementById("model-picker");
-  const apply = document.getElementById("model-picker-apply");
-  const state = store.sessionState;
-  const idle = state?.state === "idle"; // class (b): between two turns only
-  const legend = store.modelList?.models?.legend_text;
-  // D1: the reason is written beside the picker (reasons.js); the help stays a tooltip.
-  setUnavailable(
-    picker,
-    !idle ? t("common.unavailable_outside_turn") : !store.modelList ? t("main.model.list_unavailable") : null
-  );
-  if (idle && store.modelList) picker.title = `${t("main.model.picker_title")}${legend ? ` ${legend}` : ""}`;
-  if (!idle) store.pickerPending = "";
-  const active = store.activeModel;
-  const key = JSON.stringify([store.modelList, modelKey(active)]);
-  // A native list open under the pointer must not lose its options: rebuilt once it closes.
-  if (key !== renderedPickerKey && document.activeElement !== picker) {
-    renderedPickerKey = key;
-    rebuildModelPicker(picker, active);
-  }
-  if (picker.value !== store.pickerPending) picker.value = store.pickerPending;
-  if (picker.value !== store.pickerPending) store.pickerPending = ""; // its option left
-  const pending = store.pickerPending;
-  apply.hidden = !pending;
-  setUnavailable(apply, idle || apply.hidden ? null : t("common.unavailable_outside_turn"));
-  setText(
-    apply,
-    pending === PICK_OTHER
-      ? t("main.model.open_diagnostic")
-      : pending === PICK_MODELS
-        ? t("main.model.open_table")
-        : pending === PICK_SEARCH_MORE
-          ? t("main.model.search_more_apply")
-          : pending.startsWith("cloud:")
-            ? t("main.model.choose")
-            : t("main.model.load")
-  );
-}
-
-// Story 25: the groups the session built (`/api/diagnostic.models`: hosting, then publisher,
-// sorted by size, AD-1); the browser only marks the active model. Before the story's API,
-// or when the table could not be built, the former lists.
-function rebuildModelPicker(picker, active) {
-  const models = store.modelList?.models;
-  if (!Array.isArray(models?.groups)) {
-    rebuildModelPickerByKind(picker, active);
-    return;
-  }
-  const activeKey = modelKey(active);
-  const groups = models.groups.map((group) => {
-    const optgroup = el("optgroup", hostingGroupClass(group.hosting));
-    optgroup.label = group.label_text;
-    for (const m of group.models) {
-      const isActive = activeKey === `${m.kind}:${m.ref}`;
-      const unusable = !m.usable;
-      const suffix = isActive
-        ? ` ${t("main.model.suffix_active")}`
-        : unusable
-          ? m.hosting === "network"
-            ? ` ${t("main.model.suffix_unavailable")}`
-            : ` ${t("main.model.suffix_incompatible")}`
-          : "";
-      optgroup.append(
-        pickerOption(m.value, `${m.label_text}${suffix}`, {
-          disabled: isActive || unusable,
-          title: unusable ? m.disabled_text ?? "" : m.title_text,
-        })
-      );
-    }
-    return optgroup;
-  });
-  const head = pickerOption("", t("main.model.picker_head"));
-  const legend = pickerOption(PICK_LEGEND, models.legend_text, { disabled: true, title: models.legend_text });
-  picker.replaceChildren(
-    head,
-    legend,
-    ...groups.filter((g) => g.children.length),
-    pickerOption(PICK_MODELS, t("main.model.picker_table")),
-    pickerOption(PICK_SEARCH_MORE, t("main.model.picker_search_more")),
-    pickerOption(PICK_OTHER, t("main.model.picker_other"))
-  );
-}
-
-function rebuildModelPickerByKind(picker, active) {
-  const list = store.modelList ?? { candidates: [], cloud: { models: [] } };
-  const local = el("optgroup", hostingGroupClass("local"));
-  local.label = t("main.model.group_local");
-  const seen = new Set();
-  for (const c of list.candidates ?? []) {
-    if (c.source === "server") {
-      // Story 18: a model an already-running local server serves, chosen like a file.
-      const isActive = active?.kind === "server" && active.ref === c.ref;
-      const unusable = c.status !== "server";
-      const suffix = isActive ? ` ${t("main.model.suffix_active")}` : unusable ? ` ${t("main.model.suffix_incompatible")}` : "";
-      local.append(
-        pickerOption(`server:${c.ref}`, `${t("main.hosting.local")} · ${c.provider} · ${c.name}${suffix}`, {
-          disabled: isActive || unusable,
-          title: unusable ? c.reason ?? "" : t("main.model.served_at", { provider: c.provider, url: c.server_url }),
-        })
-      );
-      continue;
-    }
-    if (c.status !== "found" || !c.path || seen.has(c.path)) continue;
-    seen.add(c.path);
-    const isActive = active?.kind === "file" && active.ref === c.path;
-    const size = c.size_label ? ` · ${c.size_label}` : "";
-    local.append(
-      pickerOption(`file:${c.path}`, `${c.name}${size}${isActive ? ` ${t("main.model.suffix_active")}` : ""}`, {
-        disabled: isActive,
-        title: c.path,
-      })
-    );
-  }
-  const network = el("optgroup", hostingGroupClass("network"));
-  network.label = t("main.model.group_network");
-  for (const m of list.cloud?.models ?? []) {
-    const isActive = active?.kind === "cloud" && active.ref === m.id;
-    const suffix = isActive ? ` ${t("main.model.suffix_active")}` : m.disabled_text ? ` ${t("main.model.suffix_unavailable")}` : "";
-    network.append(
-      pickerOption(`cloud:${m.id}`, `${t("main.hosting.network")} · ${m.provider} · ${m.model}${suffix}`, {
-        disabled: isActive || Boolean(m.disabled_text),
-        title: m.disabled_text ?? "",
-      })
-    );
-  }
-  const head = pickerOption("", t("main.model.picker_head"));
-  const groups = [local, network].filter((g) => g.children.length);
-  picker.replaceChildren(
-    head,
-    ...groups,
-    pickerOption(PICK_SEARCH_MORE, t("main.model.picker_search_more")),
-    pickerOption(PICK_OTHER, t("main.model.picker_other"))
-  );
-}
-
-// `change` only notes the choice: « Charger » (or « Choisir… », « Ouvrir le diagnostic »)
-// acts on it.
-function notePick(event) {
-  store.pickerPending = event.target.value;
-  renderModelPicker();
-}
-
-async function applyPick() {
-  const value = store.pickerPending;
-  store.pickerPending = "";
-  renderModelPicker();
-  if (!value) return;
-  if (value === PICK_OTHER) {
-    window.location.href = "/diagnostic"; // the key and a free path stay there
-    return;
-  }
-  if (value === PICK_MODELS) {
-    // Lot 3 of 2026-10-04: the table is the « Diagnostic et modèles » page now; same tab.
-    window.location.href = "/diagnostic";
-    return;
-  }
-  if (value === PICK_SEARCH_MORE) {
-    await searchMore();
-    return;
-  }
-  const at = value.indexOf(":");
-  const kind = value.slice(0, at);
-  const ref = value.slice(at + 1);
-  if (kind === "cloud") {
-    openCloudWarning(store.modelList?.cloud?.models?.find((m) => m.id === ref));
-    return;
-  }
-  await selectModel({ kind, ref }); // a file, or a served model (story 18)
-}
-
-// CAP-4: « Ajouter d'autres modèles… » turns on, for the rest of the session, the search
-// of the Hugging Face cache and LM Studio's folders (never read at launch); the next
-// `/api/diagnostic` lists what it found, so the picker is simply rebuilt from it.
-async function searchMore() {
-  store.topStatus = null;
-  try {
-    const response = await postIntention("/api/intentions/search_more", {});
-    if (!response.ok) {
-      const answer = await response.json().catch(() => ({}));
-      store.topStatus = answer.detail || t("main.model.switch_refused");
-    }
-  } catch (error) {
-    store.topStatus = t("main.request_failed", { error: error.message });
-  }
-  await loadModelList();
-  render();
+  modelMenu?.render();
 }
 
 async function selectModel(body) {
@@ -3000,13 +3170,14 @@ function openCloudWarning(model) {
   const icons = w.icons ?? {};
   const provider = cloudWarningPoint(icons.provider, w.provider_heading_text ?? w.provider_text);
   if (w.provider_rows?.length) provider.append(cloudWarningTable(w.provider_rows));
-  document
-    .getElementById("cloud-warning-points")
-    .replaceChildren(
-      cloudWarningPoint(icons.sent, w.sent_text),
-      provider,
-      cloudWarningPoint(icons.unseen, w.unseen_text),
-    );
+  const points = [
+    cloudWarningPoint(icons.sent, w.sent_text),
+    provider,
+    cloudWarningPoint(icons.unseen, w.unseen_text),
+  ];
+  // T10: a model declared by hand under a name the lists leave out, as on the Models page.
+  if (w.catalog_text) points.push(el("li", "catalog-notice", w.catalog_text));
+  document.getElementById("cloud-warning-points").replaceChildren(...points);
   setText(document.getElementById("cloud-warning-confirm"), w.confirm_text);
   setText(document.getElementById("cloud-warning-cancel"), w.cancel_text);
   document.getElementById("cloud-warning").showModal();
@@ -3128,7 +3299,7 @@ function answerText(turn, kept) {
   return div;
 }
 
-// V1.4 story 4 (CAP-5): a compaction turn's bubble, « Résumé (compaction) » and the
+// V1.4 story 4 (CAP-5): a compaction turn's bubble, « Compaction (résumé) » and the
 // summary (streamed, then applied); while it runs, its working indicator; failed, its note.
 function compactionBubble(turn, answers) {
   const bubble = el("div", "bubble bubble-model is-compaction");
@@ -3215,16 +3386,34 @@ function renderCompactMenu(state) {
   setUnavailable(toggle, reason, { after: document.getElementById("compact-menu") });
   if (reason && !panel.hidden) setCompactMenu(false);
   const choices = store.compactionState?.choices || [];
-  for (const item of panel.querySelectorAll(".compact-menu-item")) {
+  for (const item of panel.querySelectorAll(".compact-menu-item[data-strategy]")) {
     const choice = choices.find((c) => c.strategy === item.dataset.strategy);
     const keep = choice?.kept ?? 0;
     const text = t(`main.chat.compact_menu.${item.dataset.strategy}`, { keep: String(keep) });
     setText(item.querySelector(".compact-menu-text"), text);
+    const gainNode = item.querySelector(".compact-menu-gain"); // P7: the estimate sent by the session
+    if (gainNode) {
+      const gain = choice?.available ? t("main.chat.compact_menu.clear_gain", { tokens: choice.saved_tokens ?? 0 }) : "";
+      setText(gainNode, gain);
+      gainNode.hidden = !gain;
+    }
     const why = choice && !choice.available ? choice.reason_text : null;
     item.setAttribute("aria-disabled", String(!choice || !choice.available)); // D1: stays focusable, the reason is written under it
     item.dataset.d1 = "";
     setText(item.querySelector(".compact-menu-reason"), why ?? "");
     item.querySelector(".compact-menu-reason").hidden = !why;
+  }
+  // P7: the automatic clearing (the short memory's option), under the strategies.
+  const auto = (brick?.options || []).find((o) => o.id === "short_memory.auto_clear");
+  const autoItem = document.getElementById("compact-auto-clear");
+  autoItem.hidden = !auto;
+  if (auto) {
+    autoItem.setAttribute("aria-pressed", String(auto.enabled)); // a toggle button, like the group's other buttons
+    setText(autoItem.querySelector(".compact-menu-text"), auto.label_text + " : " + t(auto.enabled ? "main.chat.compact_menu.auto_on" : "main.chat.compact_menu.auto_off"));
+    const autoWhy = brick?.wanted && brick?.available ? null : t("main.chat.compact_disabled.short_memory");
+    autoItem.setAttribute("aria-disabled", String(Boolean(autoWhy)));
+    setText(autoItem.querySelector(".compact-menu-reason"), autoWhy ?? "");
+    autoItem.querySelector(".compact-menu-reason").hidden = !autoWhy;
   }
   const error = document.getElementById("compact-menu-error");
   setText(error, store.compactMenuError ?? "");
@@ -3278,9 +3467,14 @@ function initCompactMenu() {
     setCompactMenu(panel.hidden);
     if (!panel.hidden) panel.querySelector('.compact-menu-item:not([aria-disabled="true"])')?.focus();
   });
-  for (const item of panel.querySelectorAll(".compact-menu-item")) {
+  for (const item of panel.querySelectorAll(".compact-menu-item[data-strategy]")) {
     item.addEventListener("click", () => compactFromMenu(item.dataset.strategy));
   }
+  document.getElementById("compact-auto-clear").addEventListener("click", (event) => {
+    if (event.currentTarget.getAttribute("aria-disabled") === "true") return;
+    const on = event.currentTarget.getAttribute("aria-pressed") === "true";
+    setOption("short_memory", "short_memory.auto_clear", !on); // P7: the same route as the card
+  });
 }
 
 // Lot C (C1): the « ⋯ » menu. Arrows up and down, Home and End walk its controls (the ones
@@ -3452,6 +3646,7 @@ function renderChat() {
       badge.addEventListener("click", () => openCompare(origin.id, turn.id));
       user.prepend(badge);
     }
+    if (turn.attachments.length) user.append(attachmentLabels(turn.attachments)); // S35
     if (turn.caseId) nodes.push(caseBadge(turn.caseId)); // V1.5 story 4: « Cas : titre »
     nodes.push(user);
     const answer = el("div", "bubble bubble-model");
@@ -3614,11 +3809,16 @@ function patchChildren(parent, nodes) {
   });
 }
 
+let shownNoMcp = ""; // S35: why « + MCP » is grey, at the last render
 function renderComposer() {
   const state = store.sessionState;
   const ready = state?.state === "idle" && !state.reason_text;
-  document.getElementById("composer-input").disabled = !ready;
-  document.getElementById("composer-send").disabled = !ready;
+  // Z9: before `/api/state` answers (another fetch may render first), the state is unknown:
+  // the composer keeps the page's own, never disabled then enabled.
+  if (state) {
+    setFieldReady(ready);
+    document.getElementById("composer-send").disabled = !ready;
+  }
   // D1 (K-02): `aria-disabled` and the reason written beside each button (reasons.js); the
   // long reason of a busy session stays in « composer-reason », the short one is beside.
   const clear = document.getElementById("clear-conversation");
@@ -3652,6 +3852,10 @@ function renderComposer() {
   const field = document.getElementById("composer-input");
   if (text) field.setAttribute("aria-describedby", "composer-reason");
   else field.removeAttribute("aria-describedby");
+  syncMcpAttach(); // S35
+  const noMcp = document.querySelector("#composer + .d1-reason")?.textContent ?? "";
+  if (noMcp !== shownNoMcp) scheduleCappedStrips();
+  shownNoMcp = noMcp;
   renderScenarioControls(state);
 }
 
@@ -3895,14 +4099,24 @@ function renderScenarioTodo(scenario) {
 // points at the element to use (`guide-target`, `aria-current="step"`) and never moves the
 // focus, opens a menu or a pane by itself. The vocabulary is `session/guide.py`'s (a test
 // reads both lists).
-const GUIDE_TARGETS = ["chip", "send", "brick", "system_prompt_edit", "replay", "answer", "reasoning", "compare"];
-const GUIDE_ACTIONS = ["fill", "send", "brick_off", "set_system_prompt", "replay", "open_reasoning", "open_compare"];
-const GUIDE_FRONT_CONDITIONS = ["prompt_filled", "compare_opened"];
+const GUIDE_TARGETS = ["chip", "send", "brick", "system_prompt_edit", "replay", "answer", "reasoning", "compare", "drawer", "option", "clear", "clear_cache", "step", "orchestration", "context", "schema", "gauge", "cache_gauge", "hooks_band", "approval", "overflow", "trifecta", "map", "spend", "page"];
+const GUIDE_ACTIONS = ["fill", "send", "brick_off", "set_system_prompt", "replay", "open_reasoning", "open_compare", "brick_on", "option_on", "option_off", "try_guardrail", "clear", "clear_cache", "open_step", "open_drawer", "open_map", "open_spend", "open_page", "open_eval_compare"];
+const GUIDE_FRONT_CONDITIONS = ["prompt_filled", "compare_opened", "step_opened", "drawer_opened", "map_opened", "spend_opened"];
+const GUIDE_STEP_TYPES = ["tool", "tool_doc", "reinject", "call", "delegate", "rag", "rerank", "compression", "hook", "outbound"];
+// Actions the session refuses outside `idle`: the button is greyed during a turn.
+const GUIDE_IDLE_ACTIONS = ["send", "replay", "clear", "clear_cache", "try_guardrail"];
+// The brick that offers a tool of the harness; any other tool is the tools brick's or a server's.
+const GUIDE_HARNESS_TOOLS = { remember: "global_memory", load_skill: "skills", load_tool_doc: "mcp", delegate: "subagent" };
 
 let guideDrawn = null; // the key of the line last drawn
 let guideItemsFor = null; // the scenario and language whose step list is built
 let guideTargetNode = null;
-let guideBusy = false; // « Faire cette étape » under way: a second click sends nothing
+let guideBusy = false; // « Faire cette étape » or « Scénario suivant » under way: a second click sends nothing
+let guideNavBlock = null; // why the scenario arrows are greyed outside a turn's end, else null
+let guideRefused = null; // V7: the action that could not be done, its step, why, and the moment
+// A refusal holds until something changes: a turn, the session's state (a model loaded since).
+const guideMoment = () => JSON.stringify([store.turns.length, store.sessionState?.state, store.sessionState?.reason_text]);
+let guideRefocus = null; // the scenario left by « Scénario suivant », to give the focus back
 
 // The active scenario's tour, when the session's last state is about it; `null` otherwise.
 function guideState() {
@@ -3913,13 +4127,84 @@ function guideState() {
   return { g, scenario };
 }
 
-function guideLine({ g, scenario }) {
-  if (g.current === null) return t("main.h1_guide.finished");
-  return t("main.h1_guide.step", {
-    n: String(g.current + 1),
-    total: String(g.steps.length),
-    text: scenario.do_steps_text?.[g.current] ?? "",
-  });
+// The line once every step is done: with no next scenario in the journey, it says so.
+function guideFinished() {
+  return t(scenarioTarget(1) ? "main.h1_guide.finished" : "main.h1_guide.finished_last");
+}
+
+// V7: what the current step needs and does not have, with the reason the session gives
+// elsewhere (the brick's card, the schema's node): `blocks` when the step cannot be done at all
+// (the brick to switch on, or that offers the tool), else the step stays to do.
+function guideObstacle(step) {
+  const brickWhy = (id) => {
+    const brick = store.bricks?.bricks.find((b) => b.id === id);
+    return brick && !brick.available ? brick.reason_text : null;
+  };
+  const nodeWhy = (id) => {
+    const node = (store.architecture?.nodes ?? []).find((n) => n.id === id);
+    return node && !node.available ? node.reason_text : null;
+  };
+  const [action, arg = ""] = (step.action || "").split(":");
+  const [condition, tool = ""] = step.done_when.split(":");
+  const blocking = [];
+  // V16: a brick the step declares it needs (`needs`, never a server or an option) blocks it too.
+  if (action === "brick_on") blocking.push(arg);
+  if (step.needs && !step.needs.includes(".")) blocking.push(step.needs);
+  if (action === "option_on") blocking.push(arg.split(".")[0]);
+  const needed = [];
+  if (condition === "tool_called" || condition === "tool_asked") {
+    const server = tool.includes("__") ? tool.split("__")[0] : null;
+    blocking.push(server ? "mcp" : (GUIDE_HARNESS_TOOLS[tool] ?? "tools"));
+    needed.push(server ? `mcp.${server}` : `tools.${tool}`);
+  }
+  for (const id of blocking) if (brickWhy(id)) return { why: brickWhy(id), blocks: true };
+  if (step.needs) needed.push(step.needs);
+  const why = needed.map((id) => (id.includes(".") ? nodeWhy(id) : brickWhy(id))).find(Boolean);
+  // V16: a line of Orchestration that never came, as what it needs is missing (the reranker).
+  return why ? { why, blocks: action === "open_step" && !guideRow(arg) } : null;
+}
+
+// V7: what the line says and offers now. `role`: `next` (the scenario that follows), `read`,
+// `do`, `replay` (the last turn went without the tool), `skip` (the step cannot be done: refused,
+// or its brick is missing), `null` (the learner decides); `text` the step's sentence, `why` the
+// reason beside it, in its place when the step is refused or missed.
+function guideNow(state) {
+  const { g, scenario } = state;
+  const next = findScenario(scenarioTarget(1)) ?? null;
+  if (g.current === null) return { role: next ? "next" : null, next, text: guideFinished(), why: "", finished: true };
+  const step = scenario.guide_steps[g.current];
+  const last = scenario.guide_steps.slice(g.current + 1).every((s) => s.optional);
+  const text = scenario.do_steps_text?.[g.current] ?? "";
+  const offer = (role, why = "", alone = false) => {
+    const leave = last && (role === "read" || role === "skip" || step.optional) && next;
+    return { role: leave ? "next" : role, next: leave ? next : null, text: alone ? "" : text, why, step };
+  };
+  const refused = guideRefused;
+  if (refused && refused.scenario === scenario.id && refused.step === g.current && refused.moment === guideMoment())
+    return offer("skip", refused.why, true);
+  const obstacle = guideObstacle(step);
+  // V16: one instruction only: the reason and its way out, never beside the step's sentence.
+  if (obstacle?.blocks) return offer("skip", obstacle.why, true);
+  if (g.steps[g.current].missed) {
+    const tool = toolLabel(step.done_when.split(":")[1]);
+    return offer("replay", t("main.h1_guide.missed", { tool }), true);
+  }
+  const why = obstacle?.why ?? "";
+  if (step.action) return offer("do", why);
+  if (step.done_when === "manual") return offer("read", why);
+  // The learner's decision; the card it is about never came (the turn is over): no dead end.
+  // V8: no card to wait for (the side of the trio to remove): the step can be passed at once.
+  const [target] = step.target.split(":");
+  const waited = target === "approval" || target === "overflow";
+  const missing = !waited || (store.sessionState?.state === "idle" && shownTurns().length > 0 && !guideTargetElement(state));
+  return offer(missing ? "skip" : null, why);
+}
+
+const guideSaid = ({ text, why }) => [text, why].filter(Boolean).join(" ");
+
+function guideLine({ g }, now) {
+  if (g.current === null) return guideFinished();
+  return t("main.h1_guide.step", { n: String(g.current + 1), total: String(g.steps.length), text: guideSaid(now) });
 }
 
 // The counter of the visible line, « Étape 2 sur 3 » (« 3 étapes faites » once finished).
@@ -3934,41 +4219,118 @@ function guidePost(path, body) {
   return fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
 }
 
-// A condition only the page sees (`prompt_filled:i`, `compare_opened`), sent when a step of
-// the tour still waits for it.
+// A step's tick or « fait »: with the scenario it is about, as another one may be launched while
+// the step's action is under way (the session then refuses, or it would tick that one's step).
+function guideStepPost(intention, scenario, body) {
+  return guidePost(`/api/intentions/${intention}`, { ...body, scenario: scenario.id });
+}
+
+// A condition only the page sees (`GUIDE_FRONT_CONDITIONS`), sent when a step of the tour
+// still waits for it.
 function guideSignal(condition) {
   const state = guideState();
   if (!state) return;
   const waiting = state.scenario.guide_steps.some((s, i) => s.done_when === condition && !state.g.steps[i].done);
-  if (waiting) guidePost("/api/intentions/guide_mark", { signal: condition });
+  if (waiting) guideStepPost("guide_mark", state.scenario, { signal: condition });
+}
+
+// V7: the types (`GUIDE_STEP_TYPES`) a line of Orchestration answers to; a sub-agent's: none.
+function guideRowKinds(row) {
+  if (row.sub) return [];
+  return [row.kind, row.outbound?.length ? "outbound" : null].filter((kind) => GUIDE_STEP_TYPES.includes(kind));
+}
+
+function guideStepOpened(kinds) {
+  for (const kind of kinds ?? []) guideSignal(`step_opened:${kind}`);
+}
+
+// The last line of that type in the conversation shown, with its turn.
+function guideRow(type) {
+  for (const turn of shownTurns().toReversed()) {
+    const row = turnRows(turn).findLast((r) => guideRowKinds(r).includes(type));
+    if (row) return { turn, row };
+  }
+  return null;
 }
 
 const guideVisible = (node) => Boolean(node?.isConnected && node.getClientRects().length);
+
+// V8: at 390 px a pane reduced to its header keeps its content's boxes, clipped to nothing.
+function guideFolded(node) {
+  for (let box = node.parentElement; box && !box.matches(".pane"); box = box.parentElement) {
+    if (!box.clientHeight && getComputedStyle(box).overflowY !== "visible") return true;
+  }
+  return false;
+}
 
 // The element the current step names, else its opener when it is hidden (« ⋯ » closed, a pane
 // out of view: the « Volets » menu), else nothing; the step's text names the place anyway.
 function guideTargetElement(state) {
   if (!state) return null;
   const { g, scenario } = state;
-  if (g.current === null) return document.getElementById("scenario-next");
+  if (g.current === null) return null; // U3: the line's own button leads to the next scenario
   const [name, arg] = scenario.guide_steps[g.current].target.split(":");
   const byId = (id) => document.getElementById(id);
+  const inMore = (id) => (byId("more-menu-panel").matches(":popover-open") ? byId(id) : byId("more-actions"));
+  const paneTitle = (id) => document.querySelector(`.pane[data-pane="${id}"] .pane-title`);
   let node = null;
   if (name === "chip") node = document.querySelectorAll("#suggested-prompts .suggested-prompt")[Number(arg)];
   else if (name === "send") node = byId("composer-send");
   else if (name === "brick") node = document.querySelector(`#bricks article.brick-card[data-brick="${cssEscape(arg)}"] .brick-toggle`);
   else if (name === "system_prompt_edit") {
-    // A greyed « Modifier » (the brick unavailable) is not pointed at: its card is, which says why.
-    node = byId("edit-system-prompt");
-    if (node?.disabled) node = node.closest("article.brick-card");
+    // The text is in the brick's drawer: closed, the name that opens it is pointed at, as for a
+    // text that cannot be edited (the brick unavailable).
+    node = byId("system-prompt-text");
+    if (!node || node.readOnly) node = byId("brick-name-system_prompt");
   }
-  else if (name === "replay") node = byId("more-menu-panel").matches(":popover-open") ? byId("replay-last") : byId("more-actions");
+  else if (name === "replay") node = inMore("replay-last");
   else if (name === "answer") node = [...document.querySelectorAll("#chat .bubble-model")].at(-1);
   else if (name === "reasoning") node = document.querySelector("#chat details.reasoning-block");
   else if (name === "compare") node = byId("compare-turns");
+  else if (name === "drawer") node = byId(`brick-name-${arg}`);
+  else if (name === "option") {
+    // The option itself while its brick's drawer is open, else the name that opens it.
+    const [brick, option] = [arg.split(".")[0], arg.slice(arg.indexOf(".") + 1)];
+    const key = arg === "rag.rerank" ? "option:rag:rerank" : brick === "guardrails" ? `guardmode:${option.replace("=", ":")}` : `option:${brick}:${option}`;
+    node = document.querySelector(`#detail-drawer [data-focus-key="${cssEscape(key)}"]`) ?? byId(`brick-name-${brick}`);
+  }
+  else if (name === "clear") node = byId("clear-conversation");
+  else if (name === "clear_cache") node = inMore("clear-cache");
+  else if (name === "step") {
+    const line = railNodes.get(guideRow(arg)?.row.key)?.line;
+    node = guideVisible(line) ? line : paneTitle("orch");
+  }
+  else if (name === "orchestration") node = paneTitle("orch");
+  else if (name === "context") node = paneTitle("ctx");
+  else if (name === "schema") node = paneTitle("schema");
+  else if (name === "gauge") node = byId("gauge-bar");
+  else if (name === "cache_gauge") node = byId("cache-gauge");
+  else if (name === "hooks_band") node = document.querySelector("#schema .arch-hook-strip");
+  else if (name === "approval") node = [...document.querySelectorAll("#chat .approval-card")].at(-1);
+  else if (name === "overflow") node = [...document.querySelectorAll("#chat .compact-choices")].at(-1);
+  else if (name === "trifecta") node = byId("trifecta-toggle");
+  else if (name === "map") node = byId("harness-map-open");
+  else if (name === "spend") node = byId("bar-spend-toggle");
+  else if (name === "page") node = document.querySelector(`.site-nav a[href="${arg}"]`);
+  const pane = node?.closest("[data-pane]");
+  // V8: in a folded pane, its title: the element itself cannot be seen nor scrolled to.
+  if (pane && guideVisible(node) && guideFolded(node)) return pane.querySelector(".pane-title");
   if (!node || guideVisible(node)) return node ?? null;
+  // V7: the prompts hidden on a short screen (app.css): the counter's list brings them back.
+  if (name === "chip" && guideVisible(byId("guide-count"))) return byId("guide-count");
   const panes = byId("pane-menu-toggle");
   return node.closest("[data-pane]") && guideVisible(panes) ? panes : null;
+}
+
+function revealInPane(node) {
+  // Never Orchestration: the step just opened stays under the eyes (V7).
+  const ring = 7; // V16: the frame around a switch (3 px apart, 4 px wide projected) is seen whole
+  const pane = node.closest('[data-pane]:not([data-pane="orch"])');
+  for (let box = pane && node.parentElement; box && pane.contains(box); box = box.parentElement) {
+    const [a, b] = [node.getBoundingClientRect(), box.getBoundingClientRect()];
+    if (box.scrollHeight > box.clientHeight && (a.top - ring < b.top || a.bottom + ring > b.bottom)) box.scrollTop += a.top - ring - b.top;
+    if (box.scrollWidth > box.clientWidth && (a.left < b.left || a.right > b.right)) box.scrollLeft += a.left - b.left;
+  }
 }
 
 function applyGuideTarget(state, fresh) {
@@ -3983,6 +4345,9 @@ function applyGuideTarget(state, fresh) {
     node.setAttribute("aria-current", "step");
     // One glow when the step changes, never on a rebuilt node (no blinking).
     if (fresh) node.classList.add("guide-glow");
+    // V9: brought into its pane's own scrolling boxes when the target changes (a third prompt
+    // out of its row, a brick's card under a short column): the pane's boxes alone move.
+    if (fresh || node !== guideTargetNode) revealInPane(node);
   }
   guideTargetNode = node;
 }
@@ -3996,7 +4361,7 @@ function buildGuideItems(state) {
       const box = el("input", "guide-check");
       box.type = "checkbox";
       box.id = `guide-check-${i}`;
-      box.addEventListener("change", () => guidePost("/api/intentions/guide_mark", { step: i, done: box.checked }));
+      box.addEventListener("change", () => guideStepPost("guide_mark", state.scenario, { step: i, done: box.checked }));
       label.append(box, " ", el("span", "guide-item-text", state.scenario.do_steps_text?.[i] ?? ""));
       item.append(label);
       return item;
@@ -4011,9 +4376,11 @@ function renderGuide() {
   const shown = Boolean(state?.g.enabled);
   const scenario = findScenario(store.scenarios?.active);
   const todoText = scenario?.todo_text ? `${t("main.scenario.scenario_todo_label")} ${scenario.todo_text}` : "";
-  const line = shown ? guideLine(state) : "";
+  const now = shown ? guideNow(state) : null;
+  const line = shown ? guideLine(state, now) : "";
   const todo = document.getElementById("scenario-todo");
   todo.hidden = shown || !todoText;
+  scheduleCappedStrips(); // R9: the capped row's content changed
   const banner = document.getElementById("scenario-todo-banner");
   const bannerText = shown ? line : todoText;
   if (banner.textContent !== bannerText) banner.textContent = bannerText;
@@ -4023,8 +4390,15 @@ function renderGuide() {
   if (note) note.hidden = !shown;
   const toggle = document.getElementById("guide-enabled");
   toggle.checked = store.guide ? store.guide.enabled : true;
-  const key = shown ? JSON.stringify([scenario.id, state.g.steps, state.g.current, store.language?.language]) : null;
+  const key = shown ? JSON.stringify([scenario.id, state.g.steps, state.g.current, store.language?.language, scenarioTarget(1)]) : null;
   const fresh = key !== guideDrawn;
+  if (shown) setText(document.getElementById("guide-step"), now.text);
+  const why = document.getElementById("guide-why");
+  why.hidden = !now?.why;
+  setText(why, now?.why ?? "");
+  why.classList.toggle("is-long", why.textContent.length > 120); // rule C1: app.css caps it on a short screen
+  // Read out once per change, the reason included.
+  setText(document.getElementById("guide-live"), line);
   if (fresh) {
     guideDrawn = key;
     if (shown) {
@@ -4033,9 +4407,6 @@ function renderGuide() {
         guideItemsFor = itemsKey;
         buildGuideItems(state);
       }
-      const step = state.g.current === null ? null : scenario.guide_steps[state.g.current];
-      document.getElementById("guide-step").textContent = step ? scenario.do_steps_text?.[state.g.current] ?? "" : t("main.h1_guide.finished");
-      document.getElementById("guide-do").hidden = !step?.action;
       const count = document.getElementById("guide-count");
       count.textContent = guideCount(state);
       count.title = t("main.h1_guide.see_all", { total: String(state.g.steps.length) });
@@ -4044,9 +4415,6 @@ function renderGuide() {
         if (i === state.g.current) item.setAttribute("aria-current", "step");
         else item.removeAttribute("aria-current");
       });
-      document.getElementById("guide-live").textContent = line;
-    } else {
-      document.getElementById("guide-live").textContent = "";
     }
   }
   if (shown) {
@@ -4056,8 +4424,87 @@ function renderGuide() {
       box.checked = Boolean(state.g.steps[i]?.done);
     });
   }
-  document.getElementById("guide-do").disabled = guideBusy;
+  renderGuideButton(now);
   applyGuideTarget(shown ? state : null, fresh);
+}
+
+// U3 + V1 + V7: one button, its role given by the step's place, kind and state (`guideNow`),
+// never by the scenario. `next`: « Scénario suivant : {titre} », the arrow's own
+// `stepScenario(1)`, greyed as the arrow during a turn, its warning written beside it; `read`:
+// « C'est lu, étape suivante »; `replay`, with « Passer cette étape » beside it, as a small model
+// may never call the tool; `skip`: « Passer cette étape » in the button's place; `do`: the
+// pictogram « Faire cette étape ». No button when all is done in the journey's last scenario, nor
+// while a card waits for the learner's decision (`learner_decides` in scenarios.yaml, a test
+// checks it); a decision without a card (the trio) offers `skip` alone. Never
+// `disabled`: a disabled button loses the keyboard focus.
+function renderGuideButton(now) {
+  const button = document.getElementById("guide-do");
+  const skip = document.getElementById("guide-skip");
+  const warning = document.getElementById("guide-next-warning");
+  const label = button.querySelector(".guide-next-label");
+  const role = now?.role ?? null;
+  const target = now?.next ?? null;
+  const name = target ? t("main.h1_guide.next", { title: target.title_text }) : t(`main.h1_guide.${role ?? "do"}`);
+  button.hidden = !role;
+  for (const kind of ["next", "read", "replay", "skip"]) button.classList.toggle(`is-${kind}`, role === kind);
+  button.setAttribute("aria-label", name);
+  button.setAttribute("aria-busy", String(guideBusy));
+  label.textContent = role && role !== "do" ? name : "";
+  warning.hidden = !target;
+  const skipFocused = document.activeElement === skip;
+  skip.hidden = role !== "replay";
+  skip.textContent = t("main.h1_guide.skip");
+  if (skipFocused && skip.hidden) button.focus();
+  // The button says where to go: the « Parcours terminé » sentence stays for a screen reader
+  // only, or the line would take the conversation under its 138 px (rule C1).
+  // On a last step still to read, its instruction stays on screen beside the button (V1).
+  document.getElementById("guide-step").classList.toggle("sr-only", Boolean(now?.finished && target));
+  if (target) button.setAttribute("aria-describedby", warning.id);
+  else button.removeAttribute("aria-describedby");
+  setUnavailable(button, target ? guideNavBlock : null, { after: warning });
+  // V7: what a turn refuses is greyed while one runs; the composer's line says the reason.
+  const [action] = (now?.step?.action || "").split(":");
+  const waits = Boolean(guideNavBlock) && (role === "replay" || (role === "do" && GUIDE_IDLE_ACTIONS.includes(action)));
+  if (waits) markBlocked(button, true, "composer-reason");
+  if (!target || !guideNavBlock) button.title = waits ? `${name}. ${guideNavBlock}` : name; // `setUnavailable` drops the title
+  restoreGuideFocus(button);
+}
+
+// The button clicked keeps the focus on the scenario it launched; hidden there (a first step
+// with no action, a scenario without a tour), the focus goes to the nearest thing to do.
+function restoreGuideFocus(button) {
+  const scenario = findScenario(store.scenarios?.active);
+  if (!guideRefocus || !scenario || scenario.id === guideRefocus) return;
+  const toured = Boolean(scenario.guide_steps?.length) && store.guide?.enabled !== false;
+  if (toured && !guideState()) return; // the new scenario's tour is not there yet
+  guideRefocus = null;
+  if (document.activeElement !== button && document.activeElement !== document.body) return;
+  if (!toured) focusField();
+  else if (button.hidden) document.getElementById("guide-count").focus();
+  else button.focus();
+}
+
+async function guideButton(event) {
+  // The second click of a double click: the button may just have changed its role.
+  if (event.detail > 1) return;
+  const button = event.currentTarget;
+  if (!button.classList.contains("is-next")) return guideDo();
+  if (guideBusy) return; // the launch is under way: a second click sends nothing
+  guideBusy = true;
+  button.setAttribute("aria-busy", "true");
+  guideRefocus = document.activeElement === button ? store.scenarios?.active ?? null : null;
+  try {
+    // V1: the button offered on a last step still to read ticks it first.
+    // V7: an optional step left is not done, so not ticked.
+    const state = guideState();
+    const current = state?.g.current ?? null;
+    if (current !== null && !state.scenario.guide_steps[current].optional) await guideStepPost("guide_mark", state.scenario, { step: current, done: true });
+    await stepScenario(1);
+    if (store.composerError) guideRefocus = null; // refused: nothing was left
+  } finally {
+    guideBusy = false;
+    render();
+  }
 }
 
 // « Faire cette étape »: the existing intention first (send, brick, prompt, replay), its
@@ -4066,7 +4513,7 @@ async function guideDo() {
   const state = guideState();
   if (guideBusy || !state || state.g.current === null) return;
   guideBusy = true;
-  document.getElementById("guide-do").disabled = true;
+  document.getElementById("guide-do").setAttribute("aria-busy", "true");
   try {
     await guideDoStep(state);
   } finally {
@@ -4078,21 +4525,69 @@ async function guideDo() {
 async function guideDoStep(state) {
   const index = state.g.current;
   const { scenario } = state;
-  const [name, arg] = (scenario.guide_steps[index].action || "").split(":");
+  const now = guideNow(state);
+  let [name, arg] = (scenario.guide_steps[index].action || "").split(":");
+  // V1: « C'est lu »; V7: « Passer cette étape ».
+  if (now.role === "skip" || (!name && now.role !== "replay")) return guideStepPost("guide_mark", scenario, { step: index, done: true });
+  // V7: the step's prompt again; replayed when it was the last one sent, else sent.
+  if (now.role === "replay" && (name !== "send" || shownTurns().at(-1)?.message === scenario.prompts[Number(arg)])) name = "replay";
   store.composerError = null;
   let refusal = null;
+  const alone = store.focusedPane === "human";
+  // What opens over the page would be closed by this very click, still on its way up.
+  if (name.startsWith("open_")) await new Promise((resolve) => setTimeout(resolve));
   try {
     let response = null;
     const input = document.getElementById("composer-input");
     if (name === "fill") {
-      input.value = scenario.prompts[Number(arg)]; // the gesture asked: the field filled
+      // S35: over a text the learner wrote, the step waits for their agreement.
+      const later = () => guideState()?.scenario.id === scenario.id && guideStepPost("guide_do", scenario, { step: index });
+      if (!fillField(scenario.prompts[Number(arg)], later)) return;
     } else if (name === "send") {
       // Sent as it is: a different text the learner was writing stays in the field.
       const prompt = scenario.prompts[Number(arg)];
       response = await postIntention("/api/intentions/send", { message: prompt });
-      if (response.ok && input.value === prompt) input.value = "";
-    } else if (name === "brick_off") {
-      response = await postIntention("/api/intentions/brick", { brick: arg, wanted: false });
+      if (response.ok && input.value === prompt) setFieldText("");
+    } else if (name === "brick_off" || name === "brick_on") {
+      response = await postIntention("/api/intentions/brick", { brick: arg, wanted: name === "brick_on" });
+    } else if (name === "option_on" || name === "option_off") {
+      response = await guideOption(arg, name === "option_on");
+    } else if (name === "try_guardrail") {
+      const guardrail = store.bricks?.bricks.find((b) => b.id === "guardrails")?.guardrails?.find((g) => g.id === arg);
+      const example = guardrail?.examples.find((e) => e.id === "trigger");
+      if (example) response = await postIntention("/api/intentions/send", { message: example.message });
+      else refusal = guardrail?.install_text ?? t("common.action_refused");
+    } else if (name === "clear" || name === "clear_cache") {
+      await (name === "clear" ? clearConversation() : clearCache());
+      refusal = store.composerError;
+    } else if (name === "open_step") {
+      const found = guideRow(arg);
+      // V9: what the step needs is missing (the reranking model): said, not « envoyez d'abord ».
+      if (!found) refusal = guideObstacle(scenario.guide_steps[index])?.why ?? t("main.h1_guide.no_step");
+      else {
+        revealStep(found.turn, found.row.key, found.row.links ?? []);
+        if (arg === "outbound") {
+          const block = railNodes.get(found.row.key)?.root.querySelector(".outbound-payload");
+          if (block) block.open = true;
+          block?.scrollIntoView({ block: "nearest" });
+        }
+      }
+    } else if (name === "open_drawer") {
+      if (brickRow(arg)) openBrickFromMap(arg);
+      else refusal = t("common.action_refused");
+    } else if (name === "open_map") {
+      openHarnessMap(document.getElementById("harness-map-open"));
+    } else if (name === "open_spend") {
+      const toggle = document.getElementById("bar-spend-toggle");
+      if (toggle.hidden) refusal = t("main.h1_guide.no_spend");
+      else if (document.getElementById("bar-spend-panel").hidden) toggle.click();
+    } else if (name === "open_page") {
+      await guideStepPost("guide_do", scenario, { step: index }); // before leaving: the tour is the session's
+      location.assign(arg);
+      return;
+    } else if (name === "open_eval_compare") {
+      location.assign("/evaluation"); // V9: the page Évaluation's line does it there
+      return;
     } else if (name === "set_system_prompt") {
       response = await postIntention("/api/intentions/system_prompt", { text: scenario.guide_system_prompt_text });
     } else if (name === "replay") {
@@ -4100,7 +4595,7 @@ async function guideDoStep(state) {
     } else if (name === "open_reasoning") {
       const block = document.querySelector("#chat details.reasoning-block");
       if (block) block.open = true;
-      else refusal = t("main.h1_guide.no_reasoning");
+      else refusal = t(shownTurns().length ? "main.h1_guide.no_reasoning_turn" : "main.h1_guide.no_reasoning");
     } else if (name === "open_compare") {
       if (shownTurns().length < 2) refusal = t("main.chat.compare_needs_two");
       else openCompare();
@@ -4114,31 +4609,71 @@ async function guideDoStep(state) {
   } catch {
     refusal = t("main.h1_guide.no_answer");
   }
+  if (alone && store.focusedPane === null) {
+    tourAlone({ open_step: "orch", open_compare: "ctx" }[name] ?? "human");
+    const root = name === "open_step" && !refusal ? railNodes.get(guideRow(arg)?.row.key)?.root : null;
+    if (root) {
+      render(); // the pane alone has another height: the step opened goes to its top
+      const shown = (arg === "outbound" && root.querySelector(".outbound-payload")) || root;
+      const scroll = document.getElementById("orch-scroll");
+      scroll.scrollTop += shown.getBoundingClientRect().top - scroll.getBoundingClientRect().top;
+    }
+  }
   if (refusal) {
-    store.composerError = refusal;
+    // V7: said in the tour's line, whose button becomes « Passer cette étape »: no dead end.
+    store.composerError = null;
+    guideRefused = { scenario: scenario.id, step: index, moment: guideMoment(), why: refusal };
     render();
     return;
   }
-  await guidePost("/api/intentions/guide_do", { step: index });
+  if (guideState()?.scenario.id === scenario.id) await guideStepPost("guide_do", scenario, { step: index });
   render();
+}
+
+// `tools.search_documents`, `rag.rerank`, `guardrails.pii=block`: the intention its control sends.
+function guideOption(term, enabled) {
+  const [brick, option] = [term.split(".")[0], term.slice(term.indexOf(".") + 1)];
+  if (brick === "guardrails") {
+    const [guardrail, mode] = option.split("=");
+    return postIntention("/api/intentions/guardrail_mode", { guardrail, mode });
+  }
+  return postIntention(...optionIntention(brick === "rag" ? "rag_rerank" : brick, option, enabled));
 }
 
 function initGuide() {
   document.getElementById("guide-hide").append(picto("eye-off"));
-  document.getElementById("guide-do").append(picto("send"));
+  const button = document.getElementById("guide-do");
+  button.append(picto("send"), el("span", "guide-next-label"), picto("arrow-right"));
+  // A key held down repeats the click: the role may have changed in between.
+  button.addEventListener("keydown", (event) => event.repeat && event.preventDefault());
   document.getElementById("guide-ask").append(picto("search"));
   const count = document.getElementById("guide-count");
+  // The prompts come and go with the window's height and this list (app.css): the target follows.
+  const retarget = () => applyGuideTarget(store.guide?.enabled ? guideState() : null, false);
+  window.addEventListener("resize", retarget);
   count.addEventListener("click", () => {
     const open = count.getAttribute("aria-expanded") !== "true";
     count.setAttribute("aria-expanded", String(open));
     document.getElementById("guide-steps").hidden = !open;
+    retarget();
   });
-  document.getElementById("guide-do").addEventListener("click", guideDo);
+  button.addEventListener("click", guideButton);
+  const skip = document.getElementById("guide-skip");
+  skip.addEventListener("click", async (event) => {
+    const state = guideState();
+    const current = state?.g.current ?? null;
+    if (event.detail > 1 || guideBusy || current === null) return;
+    await guideStepPost("guide_mark", state.scenario, { step: current, done: true });
+  });
+  // V7: « Dépense » opened (bar.js toggles its panel on the same click).
+  document.getElementById("bar-spend-toggle").addEventListener("click", () => {
+    setTimeout(() => document.getElementById("bar-spend-panel").hidden || guideSignal("spend_opened"));
+  });
   document.getElementById("guide-hide").addEventListener("click", () => guidePost("/api/intentions/guide_enabled", { enabled: false }));
   const toggle = document.getElementById("guide-enabled");
   toggle.addEventListener("change", () => guidePost("/api/intentions/guide_enabled", { enabled: toggle.checked }));
   // « Rejouer » sits in « ⋯ »: the target follows the menu opened or closed.
-  document.getElementById("more-menu-panel").addEventListener("toggle", () => applyGuideTarget(store.guide?.enabled ? guideState() : null, false));
+  document.getElementById("more-menu-panel").addEventListener("toggle", retarget);
 }
 
 // Lot C (C2): « previous / next scenario » arrows beside the picker, in the program's order
@@ -4195,13 +4730,18 @@ function renderScenarioNav(idle, busyReason) {
   }
 }
 
-function stepScenario(delta) {
+// The scenario an arrow leads to, in the order shown (the first one with none of it active).
+function scenarioTarget(delta) {
   const order = scenarioOrder();
   const active = store.scenarios?.active ?? "";
   const index = active ? order.indexOf(active) : -1;
-  const target = order[index < 0 ? 0 : index + delta];
+  return order[index < 0 ? 0 : index + delta] ?? null;
+}
+
+function stepScenario(delta) {
+  const target = scenarioTarget(delta);
   if (!target) return;
-  scenarioIntention("/api/intentions/scenario", { scenario_id: target }, t("main.scenario.no_answer"));
+  return scenarioIntention("/api/intentions/scenario", { scenario_id: target }, t("main.scenario.no_answer"));
 }
 
 function renderScenarioControls(state) {
@@ -4261,10 +4801,12 @@ function renderScenarioControls(state) {
   const active = store.scenarios?.active ?? "";
   if (picker.value !== active) picker.value = active;
   setUnavailable(picker, idle ? null : t("common.unavailable_outside_turn")); // D1 (K-02)
+  picker.title = picker.selectedOptions[0]?.textContent ?? ""; // C2: whole over its cut name
   renderScenarioNav(idle, reason);
+  guideNavBlock = idle ? null : reason;
   const reset = document.getElementById("reset-button");
   setUnavailable(reset, idle ? null : t("common.unavailable_outside_turn"));
-  if (idle) reset.title = t("main.top_bar.reset_title");
+  reset.title = idle ? t("main.top_bar.reset_title") : t("main.top_bar.reset"); // C2: named as « ⟲ »
   // E003: a lost connection first, whatever the page last heard (a load, a reset…).
   const lost = store.connectionLost ? t("main.top_bar.connection_lost") : null;
   const topText = lost ?? modelLoadText() ?? store.topStatus ?? "";
@@ -4291,18 +4833,95 @@ function renderScenarioControls(state) {
     ...scenario.prompts.map((prompt, i) => {
       const chip = el("button", "suggested-prompt", prompt);
       chip.type = "button";
+      // R9 (D3): on a short screen the chips sit on one scrolling row; a focused chip is shown whole.
+      chip.addEventListener("focus", () => chip.scrollIntoView({ inline: "nearest", block: "nearest" }));
       chip.setAttribute("aria-label", t("main.scenario.fill", { prompt }));
       chip.addEventListener("click", () => {
         // Fills the field without sending: the trainer can comment or edit first (UJ-2).
-        const input = document.getElementById("composer-input");
-        input.value = prompt;
-        input.focus();
-        guideSignal(`prompt_filled:${i}`); // H1
+        const from = store.scenarios?.active;
+        const filled = () => store.scenarios?.active === from && guideSignal(`prompt_filled:${i}`); // H1
+        if (!fillField(prompt, filled)) return; // S35: a text already written, the person chooses
+        focusField();
+        filled();
       });
       return chip;
     })
   );
+  scheduleCappedStrips();
 }
+
+// R9 (rule C1): under 1000 px of height the strips above the conversation are capped (app.css).
+// A chip cut by its ellipsis gets its whole prompt as `title`, only then (its accessible name
+// already holds it, a `title` on every chip would read it twice); a capped box whose text
+// overflows becomes a named tab stop (a region; the unavailable bricks keep their `status`), so
+// the keyboard scrolls it, and loses it when all its text shows.
+function syncCappedStrips() {
+  for (const chip of document.querySelectorAll("#suggested-prompts .suggested-prompt")) {
+    if (chip.scrollWidth > chip.clientWidth + 1) chip.title = chip.textContent;
+    else chip.removeAttribute("title");
+  }
+  markScrollBox(document.getElementById("scenario-todo-row"), () => t("main.scenario.e3_do_title"), "region");
+  const noMcp = document.querySelector("#composer + .d1-reason"); // S35: why « + MCP » is grey
+  // Named by its own text: it describes the button, and a name replaces the text there.
+  if (noMcp) markScrollBox(noMcp, () => noMcp.textContent, "region");
+  const said = document.getElementById("composer-reason"); // S35: it may shrink to one line
+  markScrollBox(said, () => said.textContent, null);
+  markScrollBox(document.getElementById("mcp-joined"), () => t("main.mcp_attach.title"), "region"); // S35
+  const why = document.getElementById("guide-why"); // V9: a long reason, capped on a short screen
+  markScrollBox(why, () => why.textContent, "region");
+  const unavailable = document.getElementById("scenario-unavailable");
+  markScrollBox(unavailable, () => unavailable.querySelector("strong")?.textContent ?? "", null);
+}
+
+// After the render's task (the tour's line may still hide « À faire »), once per frame.
+let cappedStripsPending = false;
+function scheduleCappedStrips() {
+  if (cappedStripsPending) return;
+  cappedStripsPending = true;
+  requestAnimationFrame(() => {
+    cappedStripsPending = false;
+    syncCappedStrips();
+  });
+}
+
+// `name` is read only when the box overflows (at the observer's first call, before the texts'
+// catalogue, nothing does).
+function markScrollBox(box, name, role) {
+  const over = box.offsetParent !== null && box.scrollHeight > box.clientHeight + 1;
+  if (over) {
+    box.tabIndex = 0;
+    box.setAttribute("aria-label", name());
+    if (role) box.setAttribute("role", role);
+  } else {
+    box.removeAttribute("tabindex");
+    box.removeAttribute("aria-label");
+    if (role) box.removeAttribute("role");
+  }
+}
+
+// The strips' sizes follow the window (the 999 px threshold, its width, the zoom) and their texts.
+const cappedStrips = new ResizeObserver(() => syncCappedStrips());
+for (const id of ["suggested-prompts", "scenario-todo-row", "scenario-todo", "trifecta-toggle", "scenario-unavailable", "mcp-joined", "composer-reason", "guide-why"]) {
+  const node = document.getElementById(id);
+  if (node) cappedStrips.observe(node);
+}
+
+// R9: the vertical wheel over the one-row strip scrolls it sideways (Maj+wheel, a touchpad's
+// sideways swipe and Tab already do); at either end the page gets the wheel back.
+document.getElementById("suggested-prompts")?.addEventListener(
+  "wheel",
+  (event) => {
+    const strip = event.currentTarget;
+    const max = strip.scrollWidth - strip.clientWidth;
+    if (max <= 0 || event.shiftKey || event.ctrlKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+    const step = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? strip.clientWidth : 1);
+    const next = Math.min(max, Math.max(0, strip.scrollLeft + step));
+    if (Math.abs(next - strip.scrollLeft) < 1) return;
+    event.preventDefault();
+    strip.scrollLeft = next;
+  },
+  { passive: false }
+);
 
 // Lot E (E5): the bricks the scenario wants and the active model cannot offer, each with its
 // reason, under the scenario's instructions (the session computed them, AD-1).
@@ -4326,6 +4945,7 @@ function renderScenarioUnavailable(unavailable) {
     list.appendChild(item);
   }
   box.replaceChildren(el("strong", "", title), list);
+  scheduleCappedStrips(); // R9: a new list in a capped box of the same size
 }
 
 async function scenarioIntention(path, body, failure, undoKind = null) {
@@ -4433,8 +5053,7 @@ function resetHarness() {
   forgetAnswers(); // H3: what was answered goes with the session
   store.pendingPrediction = null;
   setWelcomeClosed(false); // back to the first launch: the welcome card is offered again
-  store.openExplanations.clear();
-  store.openBrickHelp.clear();
+  store.foldedOptions.clear();
   scenarioIntention("/api/intentions/reset", {}, t("main.top_bar.reset_no_answer"), "reset");
 }
 
@@ -4485,10 +5104,13 @@ async function sendMessage(event) {
   const predicted = await predictionStep(message); // H3: optional, never blocking
   if (!predicted) return; // cancelled: the message stays in the field
   store.pendingPrediction = predicted.prediction ? { ...predicted, message } : null;
+  const attachments = attachmentsToSend(); // S35: the MCP resources joined
+  const joined = attachments.map(({ server, uri }) => ({ server, uri }));
   try {
-    const response = await postIntention("/api/intentions/send", { message });
+    const response = await postIntention("/api/intentions/send", { message, ...(joined.length ? { attachments: joined } : {}) });
     if (response.ok) {
-      input.value = "";
+      if (input.value.trim() === message) setFieldText(""); // else typed while it left: kept
+      messageSent(attachments);
     } else {
       store.pendingPrediction = null;
       const body = await response.json().catch(() => ({}));
@@ -4639,12 +5261,32 @@ function ctxKey(shown) {
 let renderedCtxKey = null;
 // The running call's nodes, patched in place at each delta: `{ owner, answer, reasoning, raw }`.
 let ctxLive = null;
+// V6: the sticky buttons' height, so that an element focused or scrolled to stays under them.
+// A short pane (a phone) packs them tighter; too short to leave some reading under them (five
+// panes side by side on a phone), it lets them scroll away with the text instead of covering it.
+function fitCtxSticky() {
+  const pane = document.getElementById("ctx");
+  const head = pane.querySelector(":scope > .ctx-sticky");
+  if (!head) return;
+  head.classList.remove("is-tight", "is-static");
+  let room = pane.clientHeight - head.offsetHeight;
+  if (room < 80) {
+    head.classList.add("is-tight");
+    room = pane.clientHeight - head.offsetHeight;
+    head.classList.toggle("is-static", room < 48);
+  }
+  pane.style.scrollPaddingTop = room < 48 ? "" : `${head.offsetHeight}px`;
+}
+// In the next frame: a size changed inside the observer's own call is reported as a loop.
+const ctxStickySize = new ResizeObserver(() => requestAnimationFrame(fitCtxSticky));
 
 function renderContext() {
   const pane = document.getElementById("ctx");
   if (store.compare) {
     renderedCtxKey = null;
     ctxLive = null;
+    ctxStickySize.disconnect();
+    pane.style.scrollPaddingTop = "";
     renderCompare(pane);
     return;
   }
@@ -4659,6 +5301,7 @@ function renderContext() {
     const scroll = pane.scrollTop;
     ctxLive = null;
     renderContextBody(pane, shown);
+    fitCtxSticky(); // before the next frame: the rebuilt band never shows at the wrong size
     pane.scrollTop = scroll;
     if (focusKey) quietFocus(pane.querySelector(`[data-focus-key="${cssEscape(focusKey)}"]`));
   }
@@ -4672,6 +5315,8 @@ function renderContext() {
 }
 
 function renderContextBody(pane, shown) {
+  ctxStickySize.disconnect();
+  pane.style.scrollPaddingTop = "";
   pane.innerHTML = "";
   if (!shown) {
     pane.appendChild(emptyNote(cleared() ? clearedText() : noTurnText()));
@@ -4679,17 +5324,23 @@ function renderContextBody(pane, shown) {
   }
   const { turn, subs, owner, chat } = shown;
   // Story 19: « Agent principal » / « Sous-agent sub1 », one tab per sub-agent (story 22);
-  // what follows is the selected tab's panel.
+  // what follows is the selected tab's panel. V6: the tabs and the reading buttons stay
+  // together at the top of the pane while it scrolls.
+  const head = el("div", "ctx-sticky");
+  pane.appendChild(head);
+  ctxStickySize.observe(pane);
+  ctxStickySize.observe(head);
   if (subs.length) {
     const tabs = ctxViewSwitch(turn, subs, owner === turn ? null : owner);
     const panel = el("div", "ctx-view-panel");
     panel.id = "ctx-view-panel";
     panel.setAttribute("role", "tabpanel");
     panel.setAttribute("aria-labelledby", tabs.querySelector("[aria-selected='true']").id);
-    pane.append(tabs, panel);
+    head.appendChild(tabs);
+    pane.appendChild(panel);
     pane = panel;
   }
-  pane.appendChild(ctxModeSwitch(chat, owner));
+  head.appendChild(ctxModeSwitch(chat, owner));
   const p = owner.context;
   if (owner === turn) {
     if (chat) {
@@ -5614,6 +6265,48 @@ function compareCell(turn, group, other) {
   return cell;
 }
 
+// Q14: « 3 extraits (…) » or « 1 recherche (…), 1 fichier lu (corpus/…, … tokens) », from
+// `turn_ended.summary`; formatting only.
+function readText(summary) {
+  const parts = [];
+  if (summary.rag_excerpts) parts.push(`${plural(summary.rag_excerpts, "excerpt")} (${plural(summary.rag_tokens, "token")})`);
+  if (summary.searches) parts.push(`${plural(summary.searches, "search_run")} (${plural(summary.search_tokens, "token")})`);
+  if (summary.files.length) {
+    const files = summary.files.map((f) => t("main.compare.read_file", { path: f.path, tokens: plural(f.tokens, "token") }));
+    parts.push(`${plural(summary.files.length, "file_read")} (${files.join("; ")})`);
+  }
+  return parts.length ? parts.join(", ") : t("main.compare.read_nothing");
+}
+
+// Q14: the cost row's value: dollars of a priced turn; for a cloud turn without them, what its
+// calls said (`price_unknown`, `unpriced`, as `drawImpact` of llm.js reads them); « — » otherwise.
+function compareCost(turn) {
+  if (turn.cost) return costText(turn.cost, "");
+  const ended = turn.steps.filter((s) => s.type === "call").map((s) => s.ended ?? {});
+  if (ended.some((p) => p.price_unknown)) return t("main.compare.cost_unknown");
+  if (ended.some((p) => p.unpriced)) return t("main.compare.cost_free");
+  return t("main.compare.cost_local");
+}
+
+// Q14: the rows of calls, reads and cost under a turn's figures. A turn from an old log has
+// no summary: « non mesuré », never zero; a running turn has none yet: « en cours ».
+function summaryRows(turn, other) {
+  const summary = turn.summary;
+  const rows = [];
+  const row = (cls, text) => {
+    const node = el("div", `number ${cls}`, text);
+    rows.push(node);
+  };
+  const unknown = t(turn.status === null ? "main.ctx.call_state.running" : "main.compare.not_measured");
+  const diff = (key) => (summary && other?.summary ? ` (${signed(summary[key] - other.summary[key], fmt)})` : "");
+  const refused = summary?.tool_blocked ? `, ${plural(summary.tool_blocked, "tool_refused")}` : "";
+  row("compare-calls", t("main.compare.calls", { count: summary ? summary.model_calls : unknown, diff: diff("model_calls") }));
+  row("compare-tool-calls", t("main.compare.tool_calls", { count: summary ? summary.tool_calls : unknown, diff: diff("tool_calls"), refused }));
+  row("compare-read", t("main.compare.read", { what: summary ? readText(summary) : unknown }));
+  row("compare-cost", t("main.compare.cost", { cost: compareCost(turn) }));
+  return rows;
+}
+
 function renderCompare(pane) {
   const turns = shownTurns();
   const left = turns.find((t) => t.id === store.compare.left);
@@ -5666,7 +6359,8 @@ function renderCompare(pane) {
     card.append(
       el("div", "number", t("main.compare.input", { tokens: figures.input, diff: diff("input", fmt) })),
       el("div", "number", t("main.compare.output", { tokens: figures.output, diff: diff("output", fmt) })),
-      el("div", "number", t("main.compare.time", { time: time(figures.duration), diff: diff("duration", seconds) }))
+      el("div", "number", t("main.compare.time", { time: time(figures.duration), diff: diff("duration", seconds) })),
+      ...summaryRows(turn, other === null ? null : left)
     );
     grid.append(card);
   }
@@ -5744,33 +6438,35 @@ function catalogBody(context, tokens) {
 function callBody(turn, step) {
   const context = step.context;
   const ended = step.ended;
-  const counter = el("div", "token-counter number");
+  let counter;
   if (ended) {
-    // FR-30, FR-43: the rate (tokens/s) from the session; « ≈ » on what was estimated.
+    // V5: one table for the call. FR-30, FR-43: the rate (tokens/s) from the session; « ≈ » on
+    // what was estimated.
     const guess = approx(ended.usage_source === "estimate");
-    const rate = ended.output_tps != null ? ` · ${t("main.orch.call.rate", { tps: ended.output_tps })}` : "";
-    counter.textContent = t("main.orch.call.ended", {
-      input: `${guess}${fmt(ended.prompt_tokens)}`,
-      output: `${guess}${fmt(ended.output_tokens)}`,
-      time: seconds(ended.duration_ms),
-      rate,
+    const tokens = `${guess}${fmt(ended.output_tokens)}`;
+    // A call in error before any output says no hosting: its turn's model does.
+    counter = figuresTable({ ...ended, hosting: ended.hosting ?? turn.model?.hosting }, {
+      read: t("main.orch.call.tokens", { tokens: `${guess}${fmt(ended.prompt_tokens)}` }),
+      written:
+        ended.output_tps != null
+          ? t("main.orch.call.written_rate", { tokens, rate: fmt(ended.output_tps) })
+          : t("main.orch.call.tokens", { tokens }),
     });
   } else if (step.startedAt) {
     const input = `${context ? approxTotal(context) : ""}${fmt(context?.used ?? 0)}`;
+    counter = el("div", "token-counter");
     counter.append(`${t("main.orch.call.running", { input })} `, tick(step.startedAt), ` ${t("main.orch.call.running_suffix")}`);
   } else {
-    counter.textContent = t("main.orch.call.input", { input: `${context ? approxTotal(context) : ""}${fmt(context?.used ?? 0)}` });
+    counter = el("div", "token-counter", t("main.orch.call.input", { input: `${context ? approxTotal(context) : ""}${fmt(context?.used ?? 0)}` }));
   }
   const nodes = [el("p", "label", t("main.orch.call.label", { id: step.id ?? turn.id })), counter];
-  // FinOps: a cloud call with declared prices; never for a local model.
-  if (ended?.cost_in_usd != null) nodes.push(el("div", "token-counter number", costText(ended)));
   // FinOps (CAP-7): the cloud cache's own line, absent when this call had no cache.
   const cache = cacheNode(ended);
   if (cache) nodes.push(cache);
   // FinOps (CAP-7): the local KV-cache's own line, absent when the server sent no `timings`.
   const kv = kvCacheNode(ended);
   if (kv) nodes.push(kv);
-  // GreenOps: its footprint (cloud: EcoLogits, local: CodeCarbon), or « indisponible ».
+  // GreenOps: its footprint (cloud: EcoLogits, local: CodeCarbon), or « non mesurée ».
   const footprint = footprintNode(ended);
   if (footprint) nodes.push(footprint);
   if (ended && ended.stop_reason !== "stop") {
@@ -5795,12 +6491,12 @@ function toolBody(step) {
   nodes.push(el("pre", "step-code", formatCall(asked)));
   for (const request of step.outbound || []) nodes.push(outboundPayload(request));
   if (!ended) {
-    const running = el("div", "token-counter number", `${t("common.in_progress")} `);
+    const running = el("div", "token-counter", `${t("common.in_progress")} `);
     running.appendChild(tick(step.startedAt));
     nodes.push(running);
     return nodes;
   }
-  nodes.push(el("div", "token-counter number", t("main.orch.time", { time: seconds(ended.duration_ms) })));
+  nodes.push(el("div", "token-counter", t("main.orch.time", { time: seconds(ended.duration_ms) })));
   if (ended.status === "ok") {
     const cut = ended.truncated;
     if (cut) {
@@ -5822,16 +6518,38 @@ function toolBody(step) {
   return nodes;
 }
 
+// S35: the host a joined resource's read contacted, if any.
+const resourceHost = (step) => (step.outbound?.length ? hostOf(step.outbound[0].url) : null);
+
+function resourceBody(step) {
+  const { started, ended } = step;
+  const nodes = [
+    el("span", "step-badge is-mcp", "MCP"),
+    el("p", "", t("main.orch.resource.who", { server: mcpServerLabel(started.server) })),
+    el("pre", "step-code", started.uri),
+  ];
+  for (const request of step.outbound || []) nodes.push(outboundPayload(request));
+  if (!ended) return nodes;
+  nodes.push(el("div", "token-counter", t("main.orch.time", { time: seconds(ended.duration_ms) })));
+  if (ended.status !== "ok") nodes.push(el("p", "", ended.error_text ?? ""));
+  if (ended.reused) nodes.push(el("p", "", t("main.orch.resource.reused")));
+  if (ended.truncated) {
+    const approx = ended.truncated.estimated ? "≈ " : "";
+    nodes.push(el("p", "", t("main.orch.tool.truncated", { tokens: `${approx}${fmt(ended.truncated.tokens)}`, total: `${approx}${fmt(ended.truncated.total_tokens)}` })));
+  }
+  return nodes;
+}
+
 function connectBody(step) {
   // MCP discovery, outside any turn: connection, then the tools the server lists.
   const ended = step.ended;
   const nodes = [el("span", "step-badge is-mcp", "MCP"), el("p", "", step.started.phase_label)];
   for (const request of step.outbound || []) nodes.push(outboundPayload(request));
   if (!ended) {
-    nodes.push(el("div", "token-counter number", t("main.orch.connect.running")));
+    nodes.push(el("div", "token-counter", t("main.orch.connect.running")));
     return nodes;
   }
-  nodes.push(el("div", "token-counter number", t("main.orch.time", { time: seconds(ended.duration_ms) })));
+  nodes.push(el("div", "token-counter", t("main.orch.time", { time: seconds(ended.duration_ms) })));
   if (ended.status === "ok") {
     const count = ended.tools.length;
     nodes.push(el("p", "label", t("main.orch.connect.found", { count: String(count) })));
@@ -5928,7 +6646,7 @@ function ragBody(step) {
   const ended = step.ended;
   const nodes = [el("p", "label", t("main.orch.rag.query")), el("pre", "step-code", step.started.query)];
   if (!ended) {
-    const running = el("div", "token-counter number", `${step.started.phase_label} `);
+    const running = el("div", "token-counter", `${step.started.phase_label} `);
     running.appendChild(tick(step.startedAt));
     nodes.push(running);
     return nodes;
@@ -5936,7 +6654,7 @@ function ragBody(step) {
   nodes.push(el("p", "", t("main.orch.rag.placement", { placement: ended.placement_text })));
   // Story 16: the reranking enabled, but not applied to this turn, and why.
   if (ended.rerank_skipped_text) nodes.push(el("p", "bubble-note", ended.rerank_skipped_text));
-  nodes.push(el("div", "token-counter number", t("main.orch.time", { time: seconds(ended.duration_ms) })));
+  nodes.push(el("div", "token-counter", t("main.orch.time", { time: seconds(ended.duration_ms) })));
   if (ended.status === "error") {
     nodes.push(el("span", "step-badge", t("main.orch.error")), el("p", "", ended.error_text));
     return nodes;
@@ -5971,13 +6689,13 @@ function rerankBody(step) {
   const nodes = [el("p", "label", t("main.orch.rag.query")), el("pre", "step-code", step.started.query)];
   if (!ended) {
     const done = step.progress ? ` ${step.progress.done} / ${step.progress.total} ` : " ";
-    const running = el("div", "token-counter number", `${step.started.phase_label}${done}`);
+    const running = el("div", "token-counter", `${step.started.phase_label}${done}`);
     running.appendChild(tick(step.startedAt));
     nodes.push(running);
     return nodes;
   }
   nodes.push(el("p", "", t("main.orch.rag.placement", { placement: ended.placement_text })));
-  nodes.push(el("div", "token-counter number", t("main.orch.time", { time: seconds(ended.duration_ms) })));
+  nodes.push(el("div", "token-counter", t("main.orch.time", { time: seconds(ended.duration_ms) })));
   if (ended.status === "cancelled") {
     nodes.push(el("span", "step-badge", t("main.orch.stopped")), el("p", "", ended.error_text));
     return nodes;
@@ -6055,13 +6773,13 @@ function compressionBody(step) {
   // a candidate selects the compressor in the schema (CAP-4).
   const ended = step.ended;
   if (!ended) {
-    const running = el("div", "token-counter number", `${step.started.phase_label} `);
+    const running = el("div", "token-counter", `${step.started.phase_label} `);
     running.appendChild(tick(step.startedAt));
     return [running];
   }
   const lines = [
     el("p", "", t("main.orch.compression.decision", { count: ended.items.length, compressor: ended.compressor_text })),
-    el("div", "token-counter number", t("main.orch.compression.reduced", { figure: compressionFigure(ended), time: seconds(ended.duration_ms) })),
+    el("div", "token-counter", t("main.orch.compression.reduced", { figure: compressionFigure(ended), time: seconds(ended.duration_ms) })),
   ];
   const list = el("ol", "compression-items"); // each error once, under its own text
   for (const item of ended.items) {
@@ -6083,7 +6801,7 @@ function compressionBody(step) {
     head.addEventListener("click", () => setSelection(step.component || "compression.compressor"));
     entry.appendChild(head);
     if (item.error_text) entry.appendChild(el("p", "bubble-note is-error", item.error_text));
-    else if (!item.changed) entry.appendChild(el("p", "label", ended.unchanged_text));
+    else if (!item.changed) entry.appendChild(el("p", "label", item.unchanged_text || ended.unchanged_text)); // J14: a variant says why, per text
     const before = el("details");
     before.append(el("summary", "", t("main.orch.compression.before", { tokens: `${mark}${fmt(item.tokens_before)}` })), el("pre", "step-code", item.text_before));
     entry.appendChild(before);
@@ -6209,6 +6927,7 @@ function hookCard(step) {
     el("p", "", t("main.orch.hook.point", { point: p.point_text, hook: p.hook_text })),
     el("p", "", t("main.orch.hook.decision", { decision: HOOK_DECISIONS[p.decision], detail: p.detail_text })),
   ];
+  if (p.rule_text) lines.push(el("p", "hook-rule", t("main.orch.hook.rule", { rule: p.rule_text }))); // P5
   const badge = triggerBadge(hookTrigger(step)); // on a tool call the model decided
   if (badge) lines.unshift(badge);
   if (block) {
@@ -6409,6 +7128,7 @@ function stepRows(turn, step, i, calls, rows) {
       if (index > 0 && results) {
         rows.push({
           key: `${key}:reinject`,
+          kind: "reinject",
           icon: "return",
           title: t("main.orch.rows.reinject"),
           actor: "harness",
@@ -6440,6 +7160,7 @@ function stepRows(turn, step, i, calls, rows) {
       }
       rows.push({
         key: `${key}:call`,
+        kind: "call",
         icon: turn.kind === "compaction" ? "note" : isFinal ? "chat" : "robot",
         // V1.4 story 4: the compaction turn's only call is the summary.
         title:
@@ -6488,6 +7209,7 @@ function stepRows(turn, step, i, calls, rows) {
       const net = step.outbound?.length ? hostOf(step.outbound[0].url) : null;
       rows.push({
         key,
+        kind: step.started.tool === "load_tool_doc" ? "tool_doc" : "tool",
         icon: harness ? { skills: "book", global_memory: "disk" }[step.brick] || "book" : "wrench",
         // Story 34: a verb; the tool's label follows, as a note.
         title: harness ? step.started.phase_label : net ? t("main.orch.rows.runs_tool_out") : t("main.orch.rows.runs_tool"),
@@ -6510,6 +7232,7 @@ function stepRows(turn, step, i, calls, rows) {
       if (step.approval) figure = step.resolved ? APPROVAL_FIGURES[step.resolved.decision] : t("main.orch.rows.pending");
       rows.push({
         key,
+        kind: "hook",
         icon: HOOK_ICONS[p.hook] || "hook",
         title: step.approval ? t("main.orch.approval.title") : `Hook ${p.hook.toUpperCase()} · ${p.hook_text}`,
         actor: step.approval ? "user" : "harness",
@@ -6538,6 +7261,26 @@ function stepRows(turn, step, i, calls, rows) {
         sig: [p],
         body: () => [guardrailCard(step)],
       });
+    } else if (step.type === "resource") {
+      // S35: a resource the person joined, read by the harness (or reused by a replay).
+      const ended = step.ended;
+      const failed = ended?.status === "error";
+      let figure = `${t("main.orch.running")} · ${seconds(Date.now() - step.startedAt)}`;
+      if (ended?.status === "ok") figure = `${t("main.ctx.tokens", { tokens: ended.tokens ?? 0 })} · ${seconds(ended.duration_ms)}`;
+      else if (ended) figure = failed ? t("main.orch.error") : t("main.orch.resource.stopped");
+      rows.push({
+        key,
+        icon: "doc",
+        title: t("main.orch.resource.title", { label: step.started.label_text }),
+        actor: "harness",
+        figure,
+        net: resourceHost(step),
+        outbound: step.outbound || [],
+        tone: failed ? "error" : null,
+        sticky: failed,
+        sig: [ended, step.outbound?.length ?? 0],
+        body: () => resourceBody(step),
+      });
     } else if (step.type === "rag") {
       const ended = step.ended;
       const failed = ended?.status === "error";
@@ -6545,6 +7288,7 @@ function stepRows(turn, step, i, calls, rows) {
       if (ended) figure = failed ? t("main.orch.error") : `${plural(ended.excerpts.length, "excerpt")} · ${seconds(ended.duration_ms)}`;
       rows.push({
         key,
+        kind: "rag",
         icon: "layers",
         title: t("main.orch.rows.rag_search"),
         actor: "harness",
@@ -6570,6 +7314,7 @@ function stepRows(turn, step, i, calls, rows) {
       }
       rows.push({
         key,
+        kind: "rerank",
         icon: "updown",
         title: t("main.orch.rows.rerank"),
         actor: "harness",
@@ -6586,6 +7331,7 @@ function stepRows(turn, step, i, calls, rows) {
       if (ended) figure = compressionFigure(ended);
       rows.push({
         key,
+        kind: "compression",
         icon: "compress",
         title: step.started.title_text,
         actor: "harness",
@@ -6690,6 +7436,7 @@ function delegateRow(turn, step, key) {
   const failed = Boolean(ended && !["ok", "cancelled"].includes(ended.status));
   return {
     key,
+    kind: "delegate",
     icon: "users",
     title: t("main.orch.sub.title"),
     actor: "model",
@@ -6748,7 +7495,7 @@ function delegateBody(turn, step) {
     nodes.push(el("p", "", t("main.orch.sub.tools", { tools })));
   }
   if (!done) {
-    const running = el("div", "token-counter number", `${t("common.in_progress")} `);
+    const running = el("div", "token-counter", `${t("common.in_progress")} `);
     running.appendChild(tick(step.startedAt));
     nodes.push(running);
     return nodes;
@@ -6758,14 +7505,12 @@ function delegateBody(turn, step) {
   nodes.push(
     el(
       "div",
-      "token-counter number",
-      `${t("main.orch.sub.calls", { calls: plural(done.calls, "call") })} · ${t("main.orch.time", { time: seconds(done.duration_ms) })} · ${SUB_STATUS[done.status] ?? done.status}`
+      "token-counter",
+      `${t("main.orch.sub.calls", { calls: plural(done.calls, "call") })} · ${SUB_STATUS[done.status] ?? done.status}`
     ),
     el("p", "subagent-saving", `${subSaving(done)} ${t("main.orch.sub.full_context", { tokens: context })}`)
   );
-  // FinOps (CAP-7): this delegation's own tokens, cost and footprint, absent when it had none.
-  const cost = subCostNode(done);
-  if (cost) nodes.push(cost);
+  nodes.push(subFigures(turn, step));
   if (!cancelled) {
     nodes.push(
       el("p", "label", done.status === "completed" ? t("main.orch.sub.result") : t("main.orch.sub.error_instead")),
@@ -6888,6 +7633,7 @@ function stepNode(row, open, flags) {
       toggleStep(key);
       select(`step:${key}`, readLinks(root));
       if (store.selection === `step:${key}`) revealCall(readLinks(root)); // story 32
+      if (line.getAttribute("aria-expanded") === "true") guideStepOpened(railNodes.get(key)?.kinds); // V7
     });
     root.appendChild(line);
     node = { root, line, ...parts, body: null, bodySig: null };
@@ -6895,6 +7641,7 @@ function stepNode(row, open, flags) {
   }
   node.seen = true;
   node.sticky = Boolean(row.sticky);
+  node.kinds = guideRowKinds(row); // V7
   setText(node.tile, rowLetter(row));
   setPicto(node.icon, row.icon);
   if (node.tile.dataset.discipline !== row.discipline) node.tile.dataset.discipline = row.discipline;
@@ -6993,17 +7740,28 @@ function fillGroup(node, open, rowNodes) {
 }
 
 function headParts(node, parts) {
-  // The head's spans, created once: [className, text] each, `null` text hides the span.
+  // The head's spans, created once: [className, text, measure?] each, `null` text hides it.
+  // A text given as [measure | null, text] pairs is joined by « · », each measure with its
+  // pictogram before it (V5).
   node.parts ||= parts.map(([className]) => {
     const span = el("span", className);
     node.head.appendChild(span);
     return span;
   });
-  parts.forEach(([className, text], i) => {
+  parts.forEach(([className, text, kind], i) => {
     const span = node.parts[i];
     if (span.className !== className) span.className = className;
     span.hidden = text === null;
+    if (Array.isArray(text)) {
+      const sig = JSON.stringify(text);
+      if (span.dataset.sig !== sig) {
+        span.dataset.sig = sig;
+        span.replaceChildren(...text.flatMap(([measure, part], at) => [at ? " · " : "", measure ? measureIcon(measure) : "", part]));
+      }
+      return;
+    }
     setText(span, text ?? "");
+    if (kind && !span.querySelector("svg")) span.prepend(measureIcon(kind)); // `setText` dropped it
   });
 }
 
@@ -7100,6 +7858,7 @@ function revealOutbound(componentId) {
   const blocks = [...(railNodes.get(row.key)?.root.querySelectorAll(".outbound-payload") ?? [])];
   for (const block of blocks) block.open = true;
   blocks[0]?.scrollIntoView({ block: "nearest" });
+  guideStepOpened(["outbound"]); // V7
 }
 
 function toggleTurn(id, open) {
@@ -7204,16 +7963,17 @@ function renderSteps() {
     const calls = turn.steps.filter((s) => s.type === "call" && s.startedAt).length;
     const duration = turnDuration(turn);
     const figures = [
-      duration === null ? null : seconds(duration),
-      t("main.orch.sub.calls", { calls: plural(calls, "call") }),
-      turn.cost ? costText(turn.cost, t("main.cost.turn_label")) : null,
-      turn.footprint ? footprintText(turn.footprint, t("main.footprint.turn_label")) : null,
+      duration === null ? null : ["duration", seconds(duration)],
+      [null, t("main.orch.sub.calls", { calls: plural(calls, "call") })],
+      turn.cost ? ["cost", costText(turn.cost, t("main.cost.turn_label"))] : null,
     ];
     headParts(node, [
       ["turn-group-title", t("main.turn.name", { n: String(i + 1) })],
       [`turn-group-status ${statusClass}`, statusLabel],
       ["turn-group-replay", turn.replayOf ? t("main.chat.replay_badge") : null],
-      ["turn-group-figures", figures.filter(Boolean).join(" · ")],
+      ["turn-group-figures", figures.filter(Boolean)],
+      ["turn-group-footprint is-energy", turnFootprint(turn.footprint, "energy"), "energy"],
+      ["turn-group-footprint is-carbon", turnFootprint(turn.footprint, "carbon"), "carbon"],
       ["turn-group-message", quote(turn.message)],
     ]);
     node.head.title = turn.message;
@@ -7363,7 +8123,7 @@ function eventSummary(group) {
         turnStatusOf(p.status)?.[1] ?? p.status,
         p.duration_ms == null ? null : seconds(p.duration_ms),
         p.cost_in_usd != null ? costText(p, "") : null,
-        p.energy_wh_min != null ? footprintText(p, "") : null,
+        p.energy_wh_min != null ? footprintText(p) : null,
       ]
         .filter(Boolean)
         .join(" · ");
@@ -7372,7 +8132,7 @@ function eventSummary(group) {
         p.calls
           ? `${t("main.cost.text", { label: "", input: `${approx(p.approx)}${usd(p.total_in_usd)}`, output: `${approx(p.approx)}${usd(p.total_out_usd)}` })} · ${plural(p.calls, "call")}`
           : null,
-        p.impact_calls ? t("main.log.footprint", { footprint: footprintText(p, ""), calls: plural(p.impact_calls, "call") }) : null,
+        p.impact_calls ? t("main.log.footprint", { footprint: footprintText(p), calls: plural(p.impact_calls, "call") }) : null,
       ]
         .filter(Boolean)
         .join(" · ") || plural(p.calls, "call"); // a total with no priced call (cache saving, reset)
@@ -7389,6 +8149,9 @@ function eventSummary(group) {
     // Correctif du 2026-10-02: the RAG workshop's run, in the log only.
     case "rag_lab_stage_started":
       return p.phase_label;
+    case "rag_lab_model_loading": // S36
+    case "rag_lab_model_loaded":
+      return `${ragLabStage(p)} · ${p.model_label}`;
     case "rag_lab_stage_progress":
       return `${ragLabStage(p)} · ${t("main.log.rag_lab_progress", { done: p.done, total: p.total })}`;
     case "rag_lab_stage_ended":
@@ -7411,6 +8174,7 @@ function eventSummary(group) {
     case "model_load_step":
       return `${p.label_text} · ${seconds(p.duration_ms)}`;
     case "llm_generation_ended":
+    case "llm_layers_ended": // S11
       return [LAB_STATUS[p.status] ?? p.status, seconds(p.duration_ms), p.message_text]
         .filter(Boolean)
         .join(" · ");
@@ -7420,7 +8184,7 @@ function eventSummary(group) {
         .join(" · ");
     case "model_call_ended": {
       const evaluated = p.evaluated_tokens != null ? ` · ${t("main.log.evaluated", { tokens: p.evaluated_tokens })}` : "";
-      const footprint = p.energy_wh_min != null ? ` · ${footprintText(p, "")}` : "";
+      const footprint = p.energy_wh_min != null ? ` · ${footprintText(p)}` : "";
       return `${t("main.orch.rows.read", { tokens: fmt(p.prompt_tokens) })}${evaluated} · ${t("main.log.written", { tokens: p.output_tokens })} · ${seconds(p.duration_ms)} · ${p.stop_reason}${footprint}`;
     }
     case "tool_started":
@@ -7440,6 +8204,13 @@ function eventSummary(group) {
     case "mcp_connect_ended":
       return p.status === "ok"
         ? `${labelValue(mcpServerLabel(p.server), plural(p.tools.length, "tool"))} · ${seconds(p.duration_ms)}`
+        : labelValue(mcpServerLabel(p.server), p.error_text);
+    // S34: a resource joined to the message.
+    case "mcp_resource_started":
+      return labelValue(mcpServerLabel(p.server), p.label_text);
+    case "mcp_resource_ended":
+      return p.status === "ok"
+        ? `${labelValue(mcpServerLabel(p.server), p.label_text)} · ${t("main.orch.rows.read", { tokens: fmt(p.tokens) })}${p.truncated ? ` · ${t("main.orch.rows.truncated")}` : ""} · ${seconds(p.duration_ms)}`
         : labelValue(mcpServerLabel(p.server), p.error_text);
     // Story 6 (2026-09-30): the MCP workshop's exchanges, in the log only.
     case "mcp_lab_message":
@@ -7483,14 +8254,14 @@ function eventSummary(group) {
     case "mcp_lab_closed":
       return labelValue(mcpServerLabel(p.server), p.cause);
     case "hook_decided":
-      return `${p.hook.toUpperCase()} · ${p.point_text} · ${HOOK_DECISIONS[p.decision]}`;
+      return [p.hook.toUpperCase(), p.point_text, HOOK_DECISIONS[p.decision], p.rule_text].filter(Boolean).join(" · ");
     case "guardrail_verdict":
       return `${p.guardrail_text} · ${p.direction_text} · ${p.verdict_text}`;
     case "security_event": // story 9: the reason, already in the session's language
       return p.reason_text;
     case "effect_applied":
       if (p.effect === "memory_write") return `${MEMORY_OPS[p.op] ?? p.op} · ${quote(p.text)}`;
-      if (["model_download", "model_download_stopped", "rag_index_write", "guardrails_extra_installed"].includes(p.effect)) return p.lines.join(" · ");
+      if (["model_download", "model_download_stopped", "rag_index_write", "extra_installed"].includes(p.effect)) return p.lines.join(" · ");
       if (p.effect === "audit_append") return t("main.log.audit_lines", { lines: plural(p.lines.length, "line") });
       return p.key ?? p.id ?? p.effect;
     case "memory_changed":
@@ -7558,6 +8329,17 @@ function eventSummary(group) {
     }
     case "trainer_mode_changed":
       return t(p.enabled ? "main.h4_trainer.log_on" : "main.h4_trainer.log_off");
+    // Spec v2-agents (L1): the kinds of lots L, M and P, before their own stories format them.
+    case "route_decided":
+      return [p.chosen?.label, p.rule_text].filter(Boolean).join(" · ");
+    case "team_started":
+      return p.task;
+    case "team_message":
+      return `${p.from_agent} → ${p.to_agent}`;
+    case "team_ended":
+      return [SUB_STATUS[p.status] ?? p.status, p.reason_text].filter(Boolean).join(" · ");
+    case "todo_updated":
+      return `${p.items.filter((i) => i.status === "done").length}/${p.items.length}`;
     default:
       return p.message_text ?? "";
   }
@@ -7838,7 +8620,7 @@ function schemaActivity(nodes) {
   if (!turn || turn.status !== null) return null;
   const steps = allSteps(turn); // a sub-agent's tools and hooks light up too (story 19)
   let i = steps.length - 1;
-  while (i >= 0 && !["tool", "hook", "rag", "rerank", "compression"].includes(steps[i].type)) i--;
+  while (i >= 0 && !["tool", "hook", "rag", "rerank", "compression", "resource"].includes(steps[i].type)) i--;
   if (i < 0) return null;
   const step = steps[i];
   const drawn = (id) => nodes.some((n) => n.id === id); // only enabled hooks can act
@@ -7858,6 +8640,10 @@ function schemaActivity(nodes) {
     const id = step.component || "compression.compressor";
     if (step.ended || !drawn(id)) return null;
     return { component: id, mode: "on", target: null };
+  }
+  if (step.type === "resource") {
+    // S35: the server the joined resource is read from, contacted like a tool's.
+    return step.ended || !drawn(step.component) ? null : { component: step.component, mode: "on", target: step.component };
   }
   if (step.type === "tool") {
     // A harness tool (documentation, skills, delegation) runs in the harness itself: no path.
@@ -7892,7 +8678,7 @@ const stepFailed = (step) => Boolean(step.ended && step.ended.status !== "ok");
 // it, in the order they left (AD-1: the `outbound_request` events of its tool steps).
 function turnRequests(turn) {
   return allSteps(turn)
-    .filter((step) => step.type === "tool")
+    .filter((step) => step.type === "tool" || step.type === "resource")
     .flatMap((step) => (step.outbound || []).map((request) => ({ request, step })));
 }
 
@@ -8002,7 +8788,7 @@ function outboundSummary(turn) {
   for (const { request, step } of turnRequests(turn)) {
     const node = request.component ? nodes.get(request.component) : null;
     const key = node ? node.id : hostOf(request.url); // story 23 absent: the URL's host
-    const group = groups.get(key) ?? { label: node?.label_text ?? key, sends: node?.sends_text, count: 0, failed: 0 };
+    const group = groups.get(key) ?? { label: node?.label_text ?? key, sends: step.type === "resource" ? t("main.orch.resource.sends") : node?.sends_text, count: 0, failed: 0 };
     if (!stepFailed(step)) group.count += 1;
     else if (!failedSteps.has(`${key} ${step.stepId}`)) {
       failedSteps.add(`${key} ${step.stepId}`);
@@ -8244,7 +9030,7 @@ function schemaNode(node, shape) {
   button.title = tooltip.join("\n");
   button.setAttribute("aria-label", tooltip.join(". "));
   if (node.id === "file.audit") button.addEventListener("click", openAudit); // the whole log
-  if (node.id === "file.memory") button.addEventListener("click", openMemoryDrawer); // story 14
+  if (node.id === "file.memory") button.addEventListener("click", openMemoryFile); // story 14
   if (leadsOut) {
     // After `select`, which toggles: the node stays selected and always leads to its data.
     button.addEventListener("click", () => {
@@ -8337,116 +9123,6 @@ function drawSchemaWires({ height, box }) {
   return parts;
 }
 
-// ---------- harness map (V1.4-2): the bricks in the paper's 7 subsystems ----------
-
-const HARNESS_SUBSYSTEMS = ["loop", "llm", "tools", "memory", "security", "orchestration", "extensibility"];
-const HARNESS_CORE = ["loop", "llm", "orchestration"]; // subsystems the harness core fills
-let harnessMapOrigin = null;
-
-function harnessRoleMarks(brick) {
-  const marks = [];
-  if (brick.roles.includes("guide")) marks.push(["◆", t("main.harness_map.roles.guide")]);
-  if (brick.roles.includes("sensor")) {
-    const kind = brick.sensor_kind === "inferred" ? "sensor_inferred" : "sensor_computed";
-    marks.push([brick.sensor_kind === "inferred" ? "◎" : "◉", t(`main.harness_map.roles.${kind}`)]);
-  }
-  if (!marks.length) marks.push(["·", t("main.harness_map.roles.capability")]);
-  return marks;
-}
-
-function drawHarnessMap() {
-  const bricks = store.bricks?.bricks ?? [];
-  const body = document.getElementById("harness-map-body");
-  const grid = el("div", "harness-map-grid");
-  for (const id of HARNESS_SUBSYSTEMS) {
-    const box = el("section", "harness-map-box");
-    box.dataset.subsystem = id;
-    box.append(el("h4", "harness-map-box-title", t(`main.harness_map.subsystems.${id}`)));
-    for (const brick of bricks.filter((b) => b.subsystem === id)) {
-      const row = el("div", "harness-map-brick");
-      row.dataset.brick = brick.id;
-      const off = !(brick.wanted && brick.available);
-      if (off) row.classList.add("is-off");
-      const marks = harnessRoleMarks(brick);
-      const symbol = el("span", "harness-map-role", marks.map((m) => m[0]).join(""));
-      symbol.setAttribute("aria-hidden", "true");
-      row.append(symbol);
-      const name = el("span", "harness-map-name", brick.label_text);
-      row.append(name);
-      const badge = el("span", "harness-map-discipline");
-      badge.dataset.discipline = brick.category;
-      badge.title = brick.category_text;
-      badge.setAttribute("role", "img");
-      badge.setAttribute("aria-label", brick.category_text);
-      row.append(badge);
-      const spoken = marks.map((m) => m[1]).join(", ") + (off ? `, ${t("main.harness_map.off_badge")}` : "");
-      row.append(el("span", "sr-only", ` (${spoken})`));
-      box.append(row);
-    }
-    if (HARNESS_CORE.includes(id)) {
-      const core = el("p", "harness-map-core", t(`main.harness_map.core.${id}`));
-      core.title = t("main.harness_map.core_label");
-      box.append(core);
-    }
-    grid.append(box);
-  }
-  body.replaceChildren(
-    el("p", "drawer-help", t("main.harness_map.intro")),
-    el("p", "drawer-help", t("main.harness_map.legend_roles")),
-    el("p", "drawer-help", t("main.harness_map.legend_discipline")),
-    grid,
-    el("p", "drawer-help", t("main.harness_map.off_note")),
-    el("p", "drawer-help", t("main.harness_map.not_shown")),
-    harnessMapSources()
-  );
-}
-
-// CAP-3 (2026-10-27): the two sources as links opened in a new tab (URLs checked by hand,
-// not translated: `[[g:…]]` citations are for terms, not for raw links).
-function harnessMapSources() {
-  const p = el("p", "drawer-help harness-map-sources");
-  p.append(`${t("main.harness_map.sources_label")} `);
-  const arxiv = el("a", "", t("main.harness_map.source_arxiv"));
-  arxiv.href = "https://arxiv.org/abs/2609.00006";
-  arxiv.target = "_blank";
-  arxiv.rel = "noopener";
-  const fowler = el("a", "", t("main.harness_map.source_fowler"));
-  fowler.href = "https://martinfowler.com/articles/harness-engineering.html";
-  fowler.target = "_blank";
-  fowler.rel = "noopener";
-  p.append(arxiv, " ; ", fowler, ".");
-  return p;
-}
-
-function openHarnessMap(origin) {
-  if (!store.bricks) return;
-  harnessMapOrigin = origin;
-  drawHarnessMap();
-  const popover = document.getElementById("scenario-info-popover");
-  const fromGuide = popover.contains(origin);
-  if (fromGuide && popover.matches(":popover-open")) popover.hidePopover();
-  if (fromGuide) harnessMapOrigin = document.getElementById("scenario-info");
-  const dialog = document.getElementById("harness-map-dialog");
-  if (!dialog.open) dialog.showModal();
-}
-
-function setupHarnessMap() {
-  const dialog = document.getElementById("harness-map-dialog");
-  const open = document.getElementById("harness-map-open");
-  open.addEventListener("click", () => openHarnessMap(open));
-  document.getElementById("harness-map-close").addEventListener("click", () => dialog.close());
-  // Escape (native), « Fermer » or a click on the backdrop: the focus goes back to the opener.
-  // A legend term (`[[g:…]]`, CAP-3) opens the glossary panel, which the modal map would keep
-  // inert under its backdrop: close the map first (runs before glossary.js's document handler).
-  dialog.addEventListener("click", (event) => {
-    if (event.target === dialog || event.target.closest?.(".glossary-cite")) dialog.close();
-  });
-  dialog.addEventListener("close", () => {
-    harnessMapOrigin?.focus();
-    harnessMapOrigin = null;
-  });
-}
-
 // ---------- audit log: the whole file, read only (story 8) ----------
 
 async function openAudit() {
@@ -8531,11 +9207,33 @@ async function boot() {
   });
 
   document.getElementById("composer").addEventListener("submit", sendMessage);
+  // S35: the field that grows, and « + MCP » beside it.
+  initField(() => {
+    const program = store.scenarios?.program;
+    if (!program) return [];
+    return [...program.modules.flatMap((m) => m.scenarios), ...program.transverse, ...(program.annex ?? [])].flatMap((s) => s.prompts);
+  });
+  initMcpAttach({ store, post: postIntention, redraw: render });
+  initBrickEditors({ store, post: postIntention, redraw: scheduleRender, offerUndo, isOff: brickIsOff }); // T3
   document.getElementById("composer-stop").addEventListener("click", stopTurn);
   document.getElementById("clear-conversation").addEventListener("click", clearConversation);
   initCompactMenu(); // V1.4 story 4
   initMoreMenu(); // lot C (C1)
   initGuide(); // lot H (H1)
+  // S17: the drawer opened, moved or closed: its row says so, and the tour's step points at
+  // what the drawer now holds (scrolled to, with its glow), or at the name that opens it.
+  let shownBrick = null;
+  onDetailChange((brickId) => {
+    markOpenRow(brickId);
+    editorShown(brickId); // T3
+    const moved = brickId !== shownBrick; // a mere redraw keeps the reader's scroll, no glow
+    shownBrick = brickId;
+    if (moved && brickId) guideSignal(`drawer_opened:${brickId}`); // V7
+    applyGuideTarget(store.guide?.enabled ? guideState() : null, false);
+    if (!moved || !guideTargetNode?.closest("#detail-drawer")) return;
+    guideTargetNode.classList.add("guide-glow");
+    guideTargetNode.scrollIntoView({ block: "nearest" });
+  });
   // Lot H (H3): the quizzes and predictions, read once; the picker is built again with them.
   loadQuiz().then((body) => {
     if (!body) return;
@@ -8549,47 +9247,15 @@ async function boot() {
   document.getElementById("scenario-prev").addEventListener("click", () => stepScenario(-1));
   document.getElementById("scenario-next").addEventListener("click", () => stepScenario(1));
   setupScenarioInfo();
-  const modelPicker = document.getElementById("model-picker");
-  modelPicker.addEventListener("change", notePick);
-  modelPicker.addEventListener("focus", loadModelList);
-  modelPicker.addEventListener("blur", renderModelPicker); // a rebuild waiting for the close
-  document.getElementById("model-picker-apply").addEventListener("click", applyPick);
+  initModelMenu(); // T5
   bindCloudWarning();
   undoBanner(); // D2: the live region, empty, before any offer
   document.getElementById("reset-button").addEventListener("click", resetHarness);
   document.getElementById("compare-turns").addEventListener("click", () => openCompare());
   document.getElementById("follow-live").addEventListener("click", followLive);
   document.getElementById("event-log-head").addEventListener("click", toggleJournal);
-  document.getElementById("drawer-save").addEventListener("click", () =>
-    saveSystemPrompt(drawerText().value)
-  );
-  document.getElementById("drawer-reset").addEventListener("click", () => saveSystemPrompt(null));
-  drawerText().addEventListener("input", () => {
-    drawerStatus(null);
-    syncDrawerSave();
-  });
-  document.getElementById("drawer-close").addEventListener("click", () => closeDrawer());
-  document.getElementById("drawer-dirty-save").addEventListener("click", async () => {
-    if (await saveSystemPrompt(drawerText().value)) closeDrawer(true);
-  });
-  document.getElementById("drawer-dirty-discard").addEventListener("click", () => closeDrawer(true));
-  document.getElementById("memory-close").addEventListener("click", () => closeMemoryDrawer());
-  // Story 22: the cross of the drawer's head, the same path as « Fermer ».
-  document.getElementById("memory-x").addEventListener("click", () => closeMemoryDrawer());
-  document.getElementById("memory-clear").addEventListener("click", askClearMemory);
-  document.getElementById("memory-confirm-clear").addEventListener("click", confirmClearMemory);
-  document.getElementById("memory-confirm-cancel").addEventListener("click", () => {
-    memoryAlert(null);
-    document.getElementById("memory-clear").focus();
-  });
-  document.getElementById("memory-dirty-save").addEventListener("click", async () => {
-    if (await saveMemoryEntries(memoryDirty().map((e) => e.id))) closeMemoryDrawer(true);
-  });
-  document.getElementById("memory-dirty-discard").addEventListener("click", () => closeMemoryDrawer(true));
-  // D3 (K-09): the focus turns round inside an open drawer, never out to the page behind it.
-  for (const node of [drawer(), memoryDrawer()]) node.addEventListener("keydown", (event) => trapTab(event, node));
   initToolbar(document.querySelector(".top-bar")); // D3 (I-16)
-  setupHarnessMap();
+  setupHarnessMap({ bricks: () => store.bricks?.bricks ?? [], scenarios: () => store.scenarios, openBrick: openBrickFromMap, opened: () => guideSignal("map_opened") });
   document.getElementById("audit-close").addEventListener("click", () =>
     document.getElementById("audit-dialog").close()
   );
@@ -8614,11 +9280,7 @@ async function boot() {
     if (document.getElementById("harness-map-dialog").open) return;
     if (document.getElementById("cloud-warning").open) return;
     if (document.querySelector("dialog[open]")) return; // D3: the shortcuts' memo closes itself
-    if (!drawer().hidden) {
-      closeDrawer();
-    } else if (!memoryDrawer().hidden) {
-      closeMemoryDrawer();
-    } else if (!document.getElementById("pane-menu-list").hidden) {
+    if (!document.getElementById("pane-menu-list").hidden) {
       closePaneMenu(true);
     } else if (windowPanelOpen()) {
       closeWindowPanel(true); // story 26: the focus back on « Fenêtre ▾ »
@@ -8629,8 +9291,10 @@ async function boot() {
       // does its next job.
       const stale = store.selection !== null;
       if (stale) Object.assign(store, { selection: null, selectionKeys: null });
-      if (store.focusedPane !== null) store.focusedPane = null;
-      else if (!stale) return;
+      if (store.focusedPane !== null) {
+        store.focusedPane = null;
+        backToTour();
+      } else if (!stale) return;
       render();
     }
   });
@@ -8642,11 +9306,11 @@ async function boot() {
     store.liveFrom = body.seq ?? 0;
     store.sessionState = body.session_state;
     // V1.5 story 4 (review): the view's buttons follow a turn already going at the load too.
-    if (body.session_state && body.session_state.active_model !== undefined) sessionStateChanged(body.session_state);
     store.activeModel = body.active_model ?? null;
     store.architecture = body.architecture_changed || { nodes: [], edges: [] };
     store.bricks = body.bricks_changed;
     store.scenarios = body.scenario_changed;
+    closeAsk(); // S35: a question asked before this state is not about it
     store.guide = body.guide_changed ?? null; // H1
     store.trainerMode = Boolean(body.trainer_mode); // H4
     store.memory = body.memory_changed ?? null;
@@ -8668,9 +9332,10 @@ async function boot() {
     // AD-16: a failed boot fetch still lets the live stream take over.
   }
   render();
-  loadModelList();
+  const models = loadModelList();
   restoreProgress(); // H2: before any write of the progress kept by the browser
   launchFromQuery(); // E1
+  models.then(openFromQuery); // U7: the menu opens once its list is read
 
   // Replay the whole journal: a reload rebuilds past and in-progress turns (AD-1). Once it
   // reaches the snapshot's tip, the page says so (`data-journal-replayed`, read by the E2E run).

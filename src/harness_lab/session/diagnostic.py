@@ -41,9 +41,18 @@ from harness_lab.cloud import (
     policy_rows,
     price_line_fr,
     stale_price_alerts,
+    usd_price_fr,
     warning_fr,
 )
-from harness_lab.config import CloudModel
+from harness_lab.cloud_prices import (
+    PriceRefused,
+    far_changes,
+    fields_of,
+    label_of,
+    read_typed,
+    to_saved,
+)
+from harness_lab.config import CloudModel, CloudPricing
 from harness_lab.config import mo_fr as _mo
 from harness_lab.context.render import render_chat_body
 from harness_lab.context.segments import Part, SegmentKind
@@ -56,6 +65,7 @@ from harness_lab.models.cloud_catalog import (
     CatalogState,
     cached_catalog,
     cached_summary,
+    excluded_by_name,
     refresh_catalog,
 )
 from harness_lab.models.engine import CancelToken, SpecializedRole, pooling_of, specialized_role
@@ -89,9 +99,10 @@ def _cat(*parts: Any) -> Lazy:
 
 def _catalog_notices(entry: CloudModel) -> list[Message]:
     """C3 (F7, T5): what the choice of a catalog model says besides: its default settings,
-    and its unknown price (decision 2: chosen, « non compté » in the spend)."""
+    and its unknown price (decision 2: chosen, « non compté » in the spend). T10: a model
+    declared by hand under a name the lists leave out stays choosable, and says so."""
     if not entry.from_catalog:
-        return []
+        return [_m("cloud.name_excluded")] if excluded_by_name(entry.model) else []
     notices = [_m("cloud.catalog_defaults")]
     if entry.pricing is None:
         notices.append(_m("cloud.price_unknown"))
@@ -275,6 +286,9 @@ class DiagnosticSession:
         # probes; the thread probing in the background (`_background.on`), whose memory or
         # time failures leave the file « found », probed again when chosen.
         self._launch_boot: Any = None
+        # U6: « Tout installer » opened by itself, for this launch: kept in memory when
+        # settings.json cannot hold it (`None`: the file says).
+        self._setup_open: bool | None = None
         self._background = threading.local()
         self._lock = threading.Lock()
         self._tests = 0  # « Tester » runs, for their `diag.{n}` ids (AD-21)
@@ -502,7 +516,9 @@ class DiagnosticSession:
             return
 
         self._error(
-            self._t("probe.incompatible", reason=result.reason),
+            # N7: the reason as a `Message` (as the catalog does), so it is rendered in the
+            # session's language and not left in the French text the probe wrote.
+            self._t("probe.incompatible", reason=discovery.reason_message(result.reason)),
             # Lot E (E6): the loader's own message, as the technical detail.
             result.detail or result.reason,
             self._t("probe.marked_incompatible"),
@@ -569,13 +585,31 @@ class DiagnosticSession:
                 return self._handle_unexpected(exc)
 
     def search_more(self) -> DiagnosticResult:
-        """CAP-4: the « Ajouter d'autres modèles » button. Turns the Hugging Face cache and
+        """CAP-4: « Chercher d'autres modèles sur ce PC » button: the Hugging Face cache and
         LM Studio's folders on for discovery, once for the rest of the session, and
         refreshes the candidates of the last result without changing what is ready or
         blocking."""
+        return self._search_again(extended=True)
+
+    def chat_ready(self) -> bool | None:
+        """U6: whether a chat model of this workstation (a file or a local server's) is usable;
+        `None` while the launch's search has not said."""
+        result = self.last_result
+        if result is not None:
+            if any(c.status in ("found", "server") for c in result.candidates):
+                return True
+            if not self.searching:
+                return False
+        return None
+
+    def list_again(self) -> None:
+        """U6: a chat model was downloaded: the candidates read again, nothing else changed."""
+        self._search_again(extended=self._extended, keep=True)
+
+    def _search_again(self, *, extended: bool, keep: bool = False) -> DiagnosticResult:
         with self._lock:
             try:
-                self._extended = True
+                self._extended = extended
                 # No probe here: a probe loads full weights, possibly beside the active
                 # model, and many files may be found; the chosen one is probed when chosen.
                 candidates = self._discover(self.selected_model_path, probe_only=set())
@@ -596,7 +630,7 @@ class DiagnosticSession:
                 )
                 return self.last_result
             except Exception as exc:  # noqa: BLE001 - AD-16: never let the thread die silently
-                return self._handle_unexpected(exc)
+                return self._handle_unexpected(exc, keep=keep)
 
     def _discover(
         self,
@@ -986,6 +1020,8 @@ class DiagnosticSession:
             future = app_session.boot(result.model_path, _name(result, result.model_path))
         elif launch and result.ready:
             app_session.boot(None)  # a server only: no model, the session says why
+        elif launch:
+            app_session.no_model_ready()  # Z8: nothing runs any more, a model is to be chosen
         if launch and result.cloud_model is None:  # E2 (review): no RAM race for a cloud one
             self._launch_boot = future
         if hasattr(future, "add_done_callback"):  # lot E: a boot left without any model
@@ -1117,9 +1153,14 @@ class DiagnosticSession:
 
     def first_launch(self) -> bool:
         """AD-21: no `diagnostic_shown` in settings.json yet. Writes it, by the single
-        applier; a failed write is ignored (the next launch counts as first again)."""
-        if "diagnostic_shown" in config.read_settings():
+        applier; a failed write is ignored (the next launch counts as first again). U6:
+        `setup_seen: false` just before it: « Tout installer » opens until a choice is made. A
+        workstation that has `diagnostic_shown` without it is an older one: nothing opens."""
+        settings = config.read_settings()
+        if "diagnostic_shown" in settings:
             return False
+        if settings.get("setup_seen") is not True:
+            self._setup_open = True  # whatever the file accepts, for this launch
         path = config.settings_path()
         if path.exists():  # a hand-edited file that does not parse is never rewritten
             try:
@@ -1129,10 +1170,32 @@ class DiagnosticSession:
             if not valid:
                 return True
         try:
+            if "setup_seen" not in settings:
+                apply_setting(SettingWrite(key="setup_seen", value=False))
             apply_setting(SettingWrite(key="diagnostic_shown", value=True))
         except OSError:
             pass
         return True
+
+    def setup_waits(self) -> bool:
+        """U6: whether « Tout installer » opens by itself: no choice was made since the first
+        launch. Read only: showing the screen writes nothing."""
+        if self._setup_open is not None:
+            return self._setup_open
+        try:
+            return config.read_settings().get("setup_seen") is False
+        except OSError:
+            return False
+
+    def setup_chosen(self) -> None:
+        """U6: « Tout installer », « Plus tard » or the closing: kept in settings.json, else for
+        this launch only (a file that cannot be read or written is left as it is)."""
+        self._setup_open = False
+        try:
+            if config.read_settings().get("setup_seen") is not True:
+                apply_setting(SettingWrite(key="setup_seen", value=True))
+        except OSError:
+            pass
 
     # ---------- cloud models (story 11, AD-20, AD-21) ----------
 
@@ -1214,7 +1277,7 @@ class DiagnosticSession:
                     "test_hint_text": fill(content.test_hint_text, entry, content)
                     if content
                     else "",
-                    "warning": warning_fr(entry, content) if content else None,
+                    "warning": self._declared_warning(entry, content) if content else None,
                     "last_test": self._last_tests.get(entry.id),
                     # FinOps: the declared prices, `None` without them.
                     "price_text": None if price is None else self._rendered(price),
@@ -1227,16 +1290,140 @@ class DiagnosticSession:
         return {
             "models": rows,
             "key_hint_text": content.key_hint_text if content else "",
-            # G3: the prices read more than 60 days ago, named (provider, model, date).
-            "price_alerts": stale_price_alerts(
-                self.cfg.cloud_models[0], self._today(), self.language()
-            ),
+            # G3: the prices read more than 60 days ago, named (provider, model, date); S21:
+            # with what the page needs to check and correct each.
+            "price_alerts": [
+                alert | self._price_row(str(alert["id"]))
+                for alert in stale_price_alerts(
+                    self.cfg.cloud_models[0], self._today(), self.language()
+                )
+            ],
+            "price_corrected": [self._price_row(m.id) for m in self.cfg.corrected_prices],
+            "price_notes": [self._rendered(note) for note in self.cfg.cloud_price_notes],
+            "eur_per_usd": self.cfg.eur_per_usd,
             # C5a: one card per enabled provider, without any network call nor list.
             "providers": [
                 self._provider_card(provider, content, last_models)
                 for provider in self.cfg.cloud_providers
             ],
         }
+
+    def _price_row(self, model_id: str) -> dict[str, object]:
+        """S21: a priced model's price in use, field by field, and its provider's page."""
+        entry = self.cfg.cloud_model(model_id)
+        assert entry is not None and entry.pricing is not None
+        provider = self.cfg.cloud_provider(entry.provider_id) if entry.provider_id else None
+        return {
+            "id": entry.id,
+            "provider": entry.provider,
+            "model": entry.model,
+            "provider_id": entry.provider_id,
+            "pricing_url": provider.pricing_url if provider is not None else None,
+            "price_text": self._rendered(price_line_fr(entry, self.language())),
+            "corrected": any(m.id == model_id for m in self.cfg.corrected_prices),
+            "fields": [
+                {
+                    "key": name,
+                    "label_text": render(label_of(name, entry.pricing), self.language()),
+                    "value": value,
+                }
+                for name, value in fields_of(entry.pricing).items()
+            ],
+        }
+
+    def set_cloud_price(
+        self, model_id: str, typed: dict[str, str] | None, confirmed: bool = False
+    ) -> dict[str, object]:
+        """Intention `cloud_price` (S21): the price of a declared model read again today,
+        `typed` (the form's texts) or, `None`, unchanged. Saved in settings.json by the single
+        applier, then used at once by every later call, estimate and check of the spending cap.
+        A typed price far from the one in use is not saved before it is `confirmed`: the answer
+        is then `confirm_texts`, the former and the new price of each such field.
+        Raises `Refused`, the price in use kept then."""
+        with self._lock:
+            entry = next((m for m in self.cfg.cloud_models[0] if m.id == model_id), None)
+            declared = self.cfg.declared_price(model_id)
+            if entry is None or entry.pricing is None or declared is None:
+                raise Refused(self._t("cloud.price_undeclared", id=model_id))
+            today = self._today()
+            if today < declared.checked:  # the saved price would lose to the declared one
+                raise Refused(self._t("cloud.price_clock", model=entry.model))
+            try:
+                price = (
+                    entry.pricing.model_copy(update={"checked": today})
+                    if typed is None
+                    else read_typed(typed, declared, today)
+                )
+            except PriceRefused as refused:
+                raise Refused(self._rendered(refused.message)) from None
+            far = [] if typed is None or confirmed else far_changes(entry.pricing, price)
+            if far:
+                lang = self.language()
+                return {
+                    "confirm_texts": [
+                        self._t(
+                            "cloud.price_far",
+                            label=label_of(name, declared),
+                            before=usd_price_fr(before, lang),
+                            after=usd_price_fr(after, lang),
+                        )
+                        for name, before, after in far
+                    ]
+                }
+            self._save_cloud_price(entry, price)
+        return {
+            "message_text": self._t(
+                "cloud.price_kept" if typed is None else "cloud.price_saved", model=entry.model
+            ),
+            "price": self._price_row(model_id),
+        }
+
+    def reset_cloud_price(self, model_id: str) -> dict[str, object]:
+        """S21: back to the declared price: the one read here leaves settings.json. Raises
+        `Refused`, the price in use kept then."""
+        with self._lock:
+            entry = next((m for m in self.cfg.cloud_models[0] if m.id == model_id), None)
+            declared = self.cfg.declared_price(model_id)
+            if entry is None or declared is None:
+                raise Refused(self._t("cloud.price_undeclared", id=model_id))
+            try:
+                saved = config.read_settings().get("cloud_prices")
+            except OSError as exc:
+                cause = exc.strerror or type(exc).__name__
+                raise self._price_refused_by_file("cloud.price_file_unread", cause) from None
+            others = saved if isinstance(saved, dict) else {}
+            effect = SettingWrite(
+                key="cloud_prices", value={k: v for k, v in others.items() if k != model_id}
+            )
+            self._write_cloud_price(entry, declared, effect)
+        return {
+            "message_text": self._t("cloud.price_shipped", model=entry.model),
+            "price": self._price_row(model_id),
+        }
+
+    def _save_cloud_price(self, entry: CloudModel, price: CloudPricing) -> None:
+        effect = SettingWrite(
+            key="cloud_prices", value={entry.id: to_saved(entry, price)}, merge=True
+        )
+        self._write_cloud_price(entry, price, effect)
+
+    def _write_cloud_price(
+        self, entry: CloudModel, price: CloudPricing, effect: SettingWrite
+    ) -> None:
+        try:
+            apply_setting(effect)
+        except config.SettingsUnreadable as exc:
+            key = "cloud.price_file_invalid" if exc.cause is None else "cloud.price_file_unread"
+            raise self._price_refused_by_file(key, exc.cause) from None
+        except OSError as exc:
+            cause = exc.strerror or type(exc).__name__
+            raise self._price_refused_by_file("cloud.price_not_saved", cause) from None
+        self.cfg.set_cloud_price(entry.id, price)
+
+    def _price_refused_by_file(self, key: str, cause: str | None) -> Refused:
+        """S21: why settings.json kept the former price: its name only, never its path (the
+        user's account) nor its content."""
+        return Refused(self._t(key, file=config.settings_path().name, cause=cause or ""))
 
     # ---------- cloud providers' cards (C5a, AD-15, AD-20) ----------
 
@@ -1326,6 +1513,12 @@ class DiagnosticSession:
             "last_model": last_models.get(provider.id),
         }
 
+    def _declared_warning(self, entry: CloudModel, content: CloudContent) -> dict[str, object]:
+        """A declared model's warning; `catalog_text` when it has something to add (T10)."""
+        notices = "".join(render(n, self.language()) for n in _catalog_notices(entry)).strip()
+        warning = warning_fr(entry, content)
+        return {**warning, "catalog_text": notices} if notices else warning
+
     def _card(self, provider: config.CloudProvider) -> dict[str, object]:
         return self._provider_card(
             provider, self._cloud_content(), config.load_config().cloud_last_models
@@ -1405,7 +1598,13 @@ class DiagnosticSession:
                         "publisher": None,
                         "declared": False,
                         "gone": True,
-                        "gone_text": self._t("cloud.gone", model=name, provider=provider.provider),
+                        "gone_text": self._t(
+                            "cloud.excluded"
+                            if provider.catalog in ("openai", "gemini") and excluded_by_name(name)
+                            else "cloud.gone",
+                            model=name,
+                            provider=provider.provider,
+                        ),
                     }
                 )
         first = next((str(o["id"]) for o in (*recommended, *others) if not o["gone"]), None)

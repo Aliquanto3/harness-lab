@@ -1,6 +1,6 @@
 """E1: the models that are no chat model (embedding, reranking, other encoders), read in
-their GGUF header before any load: in « Modèles spécialisés », never usable, with what they
-are for; and the clarified refusals of the ones that stay « non utilisables »."""
+their GGUF header before any load: specialised (J3: out of the LLM tab), never usable, with
+what they are for; and the clarified refusals of the ones that stay « non utilisables »."""
 
 from __future__ import annotations
 

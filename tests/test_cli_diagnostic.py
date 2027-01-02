@@ -11,6 +11,7 @@ from pydantic import SecretStr, ValidationError
 from starlette.testclient import TestClient
 
 from harness_lab import config
+from harness_lab.messages import render
 from harness_lab.models import catalog, discovery, probe
 from harness_lab.session import diagnostic as diagnostic_module
 from harness_lab.session.app_session import AppSession
@@ -1048,6 +1049,42 @@ def test_incompatible_probe_keeps_the_loader_message_as_the_cause(monkeypatch, t
     assert (error["source"], error["path"]) == ("probe", path)
 
 
+@pytest.mark.parametrize(
+    ("language", "start"),
+    [
+        ("de", "Inkompatibles Modell: "),
+        ("en", "Incompatible model: "),
+        ("fr", "Modèle incompatible : "),
+    ],
+)
+def test_the_probe_reason_of_the_journal_line_is_in_the_session_language(
+    monkeypatch, tmp_path, language, start
+):
+    """N7: the journal line of a refused file keeps no French reason in a `de` or `en` session."""
+    session, _ = _build(monkeypatch, tmp_path, models=("bad.gguf",))
+    monkeypatch.setattr(
+        session, "_probe_candidate", DiagnosticSession._probe_candidate.__get__(session)
+    )
+    session.language = lambda: language
+    path = str(config.models_dir() / "bad.gguf")
+    reason = probe.incompatible_fr("lfm3")
+
+    class _Done:
+        returncode = 1
+        stdout = probe.ProbeResult(ok=False, path=path, reason=reason).model_dump_json()
+
+    monkeypatch.setattr(diagnostic_module, "_run_probe", lambda cmd, **kw: _Done())
+    before = get_journal().last_seq()
+
+    session.check_model()
+
+    errors = [e.payload for e in get_journal().events_since(before) if e.kind == "harness_error"]
+    text = next(e for e in errors if e.get("path") == path)["message_text"]
+    expected = render(probe.incompatible_fr("lfm3"), language)
+    assert text == start + expected
+    assert ("ne sait pas charger" in text) == (language == "fr")
+
+
 @pytest.mark.parametrize("outcome", ["transient", "timeout", "garbage"])
 def test_every_probe_failure_is_tagged_for_the_card(monkeypatch, tmp_path, outcome):
     """2026-12-18: whatever made the file « incompatible » (memory, time, an unreadable
@@ -1109,7 +1146,7 @@ def test_saved_hf_cache_model_still_boots_without_the_extended_search(monkeypatc
 
 
 def test_search_more_lists_hf_cache_without_probing_and_keeps_it(monkeypatch, tmp_path):
-    """CAP-4: « Ajouter d'autres modèles… » lists the Hugging Face cache, probes nothing (a
+    """CAP-4: « Chercher d'autres modèles » lists the Hugging Face cache, probes nothing (a
     probe loads full weights; the chosen file is probed when chosen) and stays on."""
     hf_file = _hf_gguf(monkeypatch, tmp_path)
     session, app = _build(monkeypatch, tmp_path, models=("a.gguf",))
@@ -1486,3 +1523,38 @@ def test_the_background_search_waits_for_a_local_launch_load(monkeypatch, tmp_pa
         loading.set_result("ok")
         worker.join(5)
     assert not worker.is_alive() and order == ["a.gguf", "network"]
+
+
+def test_the_reason_says_the_diagnostic_runs_then_that_a_model_is_to_be_chosen(
+    monkeypatch, tmp_path
+):
+    """Z8: the launch's diagnostic over without a model to load, « en cours » is false."""
+    session, app = _build(
+        monkeypatch, tmp_path, models=("a.gguf", "b.gguf"), app_session=_recording_app_session([])
+    )
+    app_session = app.state.app_session
+    assert render(app_session.reason_text, "fr") == "Diagnostic de démarrage en cours."
+
+    result = session.run()
+    session.hand_to(app_session, result)  # not the launch's: nothing changes
+    assert render(app_session.reason_text, "fr") == "Diagnostic de démarrage en cours."
+
+    mark = get_journal().last_seq()
+    session.hand_to(app_session, result, launch=True)
+
+    reason = "Aucun modèle n'est prêt : choisissez-en un sur la page Modèles."
+    assert not result.ready and app_session.state == "diagnostic"
+    assert render(app_session.reason_text, "fr") == reason
+    said = [e for e in get_journal().events_since(mark) if e.kind == "session_state"]
+    assert [e.payload["state"] for e in said] == ["diagnostic"]
+    assert render(said[0].payload["reason_text"], "fr") == reason
+
+
+def test_a_model_chosen_meanwhile_keeps_its_reason(monkeypatch, tmp_path):
+    _, app = _build(monkeypatch, tmp_path, app_session=_recording_app_session([]))
+    app_session = app.state.app_session
+    app_session.state, app_session.reason_text = "model_load", "Chargement de a…"
+
+    app_session.no_model_ready()
+
+    assert (app_session.state, app_session.reason_text) == ("model_load", "Chargement de a…")

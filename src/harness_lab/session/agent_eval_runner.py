@@ -24,7 +24,10 @@ from pydantic import BaseModel
 
 from harness_lab.agent_eval import runs, store
 from harness_lab.agent_eval.cases import AgentCase, ProvenanceSource, load_provided_cases
-from harness_lab.messages import Message, msg, number
+from harness_lab.agent_eval.checks import rules_of
+from harness_lab.agent_eval.side_by_side import SideBySide, side_by_side
+from harness_lab.agent_eval.transcript import Transcript, transcript
+from harness_lab.messages import Message, msg, number, render
 from harness_lab.session.app_session import SendRefused
 from harness_lab.trace.envelope import Envelope
 from harness_lab.trace.journal import get_journal
@@ -38,6 +41,15 @@ _POLL_S = 0.05
 _SETTLE_S = 30.0  # the turn still under way when the run fails: its end awaited at most
 
 
+class CaseBrick(BaseModel):
+    """U7: one of the twelve bricks, on or off for a case."""
+
+    id: str
+    label_text: str
+    category: str  # prompt, context or harness
+    on: bool
+
+
 class CaseSummary(BaseModel):
     id: str
     title_text: str
@@ -49,6 +61,12 @@ class CaseSummary(BaseModel):
     window: int | None
     source: ProvenanceSource
     origin_turn_id: str | None
+    # U7: what the case plays, readable before any run.
+    prompt: str
+    history_count: int  # exchanges given before the prompt
+    bricks: list[CaseBrick]
+    tools: list[str] | None  # `None`: the launch's; only read with the « Outils » brick on
+    rules: list[str]  # the checks in words, the cap last
 
 
 class CasesListing(BaseModel):
@@ -59,6 +77,7 @@ class CasesListing(BaseModel):
 
 class HeaderPrompt(BaseModel):
     start_text: str
+    text: str  # U7: the whole prompt
     is_default: bool
 
 
@@ -80,6 +99,9 @@ class Progress(BaseModel):
 class EvalState(BaseModel):
     header: EvalHeader
     current: Progress | None
+    window: int  # U7: the window configured, for a case that asks for another
+    busy_text: str | None  # U7: why nothing can be launched now (a turn, a load); `None`: idle
+    needs_model: bool  # V13: no model, and none on its way: the trainer has to choose one
     runs: list[runs.RunSummary]  # the oldest first
 
 
@@ -130,6 +152,14 @@ class AgentEvalRunner:
             window=case.window,
             source=case.provenance.source,
             origin_turn_id=case.provenance.turn_id,
+            prompt=case.prompt,
+            history_count=len(case.history),
+            bricks=[
+                CaseBrick(id=i, label_text=label, category=category, on=i in case.bricks)
+                for i, label, category in self._session.brick_catalog()
+            ],
+            tools=case.tools,
+            rules=rules_of(case, self._session.language),
         )
 
     def cases(self) -> CasesListing:
@@ -526,11 +556,30 @@ class AgentEvalRunner:
         return EvalState(
             header=EvalHeader(
                 model=session.active_model(),
-                system_prompt=HeaderPrompt(start_text=start, is_default=is_default),
+                system_prompt=HeaderPrompt(start_text=start, text=prompt, is_default=is_default),
             ),
             current=current,
+            window=session._window_state()["configured"],  # noqa: SLF001
+            busy_text=self._busy_text(),
+            needs_model=self._needs_model(),
             runs=summaries,
         )
+
+    def _needs_model(self) -> bool:
+        session = self._session
+        if session.active_model() is not None:
+            return False
+        with session._lock:  # noqa: SLF001
+            state, reason = session.state, getattr(session.reason_text, "key", "")
+        return state == "idle" or reason == "session.state.no_model_ready"
+
+    def _busy_text(self) -> str | None:
+        session = self._session
+        with session._lock:  # noqa: SLF001 - as `start` reads it
+            if session.state == "idle" and not session.reason_text:
+                return None
+            reason = session._refusal_reason()  # noqa: SLF001
+        return render(reason, session.language)
 
     def run(self, run_id: str) -> runs.Run:
         with self._lock:
@@ -551,6 +600,28 @@ class AgentEvalRunner:
             failing=outcome.failing,
             model_calls=outcome.model_calls,
         )
+
+    def side_by_side(self, run_id: str, case_id: str) -> SideBySide:
+        """U7: the case's tries of a run, step by step; `KeyError` for an unknown run or case."""
+        return side_by_side(run_id, *self._tries_of(run_id, case_id), self._session.language)
+
+    def transcript(self, run_id: str, case_id: str) -> Transcript:
+        """V13: the whole texts of the case's tries, from memory; `KeyError` as above."""
+        return transcript(run_id, *self._tries_of(run_id, case_id), self._session.language)
+
+    def _tries_of(
+        self, run_id: str, case_id: str
+    ) -> tuple[runs.CaseResult, dict[int, list[Envelope]]]:
+        with self._lock:
+            result = next((c for c in self._runs[run_id].cases if c.case_id == case_id), None)
+            if result is None:
+                raise KeyError(case_id)
+            result = result.model_copy(deep=True)
+            envelopes = {
+                t.trial: list(self._envelopes.get((run_id, case_id, t.trial), []))
+                for t in result.trials
+            }
+        return result, envelopes
 
     def compare(self, a: str, b: str) -> runs.Comparison:
         """`KeyError` for an unknown run, `ValueError` for the same run twice."""

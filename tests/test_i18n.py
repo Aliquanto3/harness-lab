@@ -14,7 +14,7 @@ from typing import get_args
 
 import pytest
 import yaml
-from fake_engine import FakeEngine, booted_session
+from fake_engine import FakeEngine, booted_session, scenario_ids
 from test_bricks import HEADERS, _client
 from test_mcp import enable, loop, mcp_session, wait_for  # noqa: F401 - fixture
 from test_tools import QWEN, _segments, call
@@ -24,7 +24,11 @@ from harness_lab import config, messages, quiz
 from harness_lab import hooks as hooks_module
 from harness_lab import memory as memory_file
 from harness_lab.agent_eval.cases import load_provided_cases
-from harness_lab.bricks.contract import load_brick_content, load_default_system_prompt
+from harness_lab.bricks.contract import (
+    ExplanationSection,
+    load_brick_content,
+    load_default_system_prompt,
+)
 from harness_lab.cloud import load_cloud_content
 from harness_lab.compression.port import load_compression_content
 from harness_lab.context.segments import load_labels
@@ -70,6 +74,7 @@ LLM_DEFAULTS = (
     "prompts/system.md",
     "prompts/subagent.md",
     "prompts/compaction.md",  # V1.4 story 4: the compaction's summary instruction
+    "prompts/compression_summary.md",  # J14: the rewrite instruction of the « résumé » variant
     "tools.yaml",
     "hooks.yaml",
     "memory/memory.yaml",
@@ -148,16 +153,15 @@ def _yaml(rel: str, lang: str) -> dict:
     return yaml.safe_load(config.content_file(rel, lang).read_text(encoding="utf-8"))
 
 
-def _known_ids() -> dict[str, set[str]]:
-    """Every id the French `scenarios.yaml` names, known (its own check is test_program's)."""
-    data = _yaml("scenarios.yaml", "fr")
-    fields = ("bricks", "tools", "mcp_servers", "skills", "hooks")
-    return {f: {i for s in data["scenarios"].values() for i in s.get(f) or []} for f in fields}
-
-
 def _shape(blocks: list) -> list:
-    """A brick's explanation, as paragraphs and list lengths."""
-    return [len(b) if isinstance(b, list) else "p" for b in blocks]
+    """A brick's explanation, as paragraphs, list lengths and sections (T4), folded or not."""
+
+    def one(b):
+        if isinstance(b, ExplanationSection):
+            return ("fold" if b.fold else "section", _shape(b.blocks))
+        return len(b) if isinstance(b, list) else "p"
+
+    return [one(b) for b in blocks]
 
 
 def _demo_names(text: str) -> set[str]:
@@ -203,7 +207,12 @@ def test_translated_file_mirrors_the_french_one(lang, rel):
         assert _placeholders(translated) == _placeholders(french)
     assert translated.read_text(encoding="utf-8") != french.read_text(encoding="utf-8")
 
-    if rel in ("prompts/system.md", "prompts/subagent.md", "prompts/compaction.md"):
+    if rel in (
+        "prompts/system.md",
+        "prompts/subagent.md",
+        "prompts/compaction.md",
+        "prompts/compression_summary.md",
+    ):
         assert translated.read_text(encoding="utf-8").strip()
     elif rel == "tools.yaml":
         fr, tr = load_tools_content("fr"), load_tools_content(lang)
@@ -357,8 +366,8 @@ def test_translated_file_mirrors_the_french_one(lang, rel):
             fr.workshop_link and fr.workshop_link.href
         )
     elif rel == "scenarios.yaml":
-        fr = load_scenarios(_known_ids(), "fr")
-        tr = load_scenarios(_known_ids(), lang)
+        fr = load_scenarios(scenario_ids(), "fr")
+        tr = load_scenarios(scenario_ids(), lang)
         assert [(m.duration_min, m.scenarios, m.stage_pane) for m in tr.program] == [
             (m.duration_min, m.scenarios, m.stage_pane) for m in fr.program
         ]
@@ -531,7 +540,8 @@ def test_translated_file_mirrors_the_french_one(lang, rel):
             assert fr_s.provenance.kind == tr_s.provenance.kind
             assert fr_s.model_dump(exclude=texts) == tr_s.model_dump(exclude=texts)
             assert tr_s.title_text != fr_s.title_text or fr_s.id == "poisoning"
-        assert fr.fallback_verdicts.by_role == tr.fallback_verdicts.by_role
+        # S15: recorded on each language's own passages: the scores differ.
+        assert set(fr.fallback_verdicts.by_role) == set(tr.fallback_verdicts.by_role)
         keep = {"id", "source", "target", "is_false"}
         assert [r.model_dump(include=keep) for r in tr.graph.relations] == [
             r.model_dump(include=keep) for r in fr.graph.relations
@@ -572,8 +582,14 @@ def test_translated_file_mirrors_the_french_one(lang, rel):
         free = {
             "purpose_text",
             "first_read_text",
-            "when_text",
-            "cost_text",
+            "summary_text",
+            "use_text",
+            "avoid_text",
+            "when_note_text",
+            "cost_build_text",
+            "cost_update_text",
+            "cost_query_text",
+            "cost_note_text",
             "literature_text",
             "no_source_text",
         }

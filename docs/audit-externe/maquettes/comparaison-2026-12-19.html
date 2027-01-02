@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HarnessLab · Comparaison des maquettes du parcours corrigé · 2026-12-19</title>
+<link rel="stylesheet" href="../../../src/harness_lab/web/static/fonts.css">
+<style>
+:root{
+  --ink:#1b1e26; --muted:#4a5162; --line:#d6d9e2; --soft:#f3f4f8; --paper:#ffffff; --bg:#eceef4;
+  --accent:#0b6b78; --accent-soft:#e3f1f3; --warn:#8a4b00; --warn-soft:#fbefdf;
+  --sans:"Atkinson Hyperlegible",system-ui,"Segoe UI",sans-serif;
+  --title:Sora,"Atkinson Hyperlegible",system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+*{box-sizing:border-box}
+
+
+body{margin:0;font-family:var(--sans);font-size:16px;line-height:1.5;color:var(--ink);background:var(--bg)}
+a{color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.saut{position:absolute;left:-999px;top:0;background:var(--paper);padding:.5rem 1rem}
+.saut:focus{left:1rem;z-index:10}
+header.page{background:var(--ink);color:#fff;padding:1.6rem 0 1.3rem}
+header.page a{color:#9fe0e8}
+.w{max-width:1280px;margin:0 auto;padding:0 1.5rem}
+h1,h2,h3{font-family:var(--title);line-height:1.25}
+h1{font-size:1.7rem;margin:0 0 .4rem}
+h2{font-size:1.35rem;margin:0 0 .8rem}
+h3{font-size:1.05rem;margin:1.1rem 0 .4rem}
+.sous{color:#d6dbe6;margin:0;max-width:70rem}
+nav.som{position:sticky;top:0;z-index:5;background:var(--paper);border-bottom:1px solid var(--line)}
+nav.som .w{display:flex;flex-wrap:wrap;gap:.3rem .9rem;align-items:center;padding-top:.5rem;padding-bottom:.5rem;font-size:.92rem}
+nav.som .outils{margin-left:auto;display:flex;gap:.5rem}
+button{font:inherit;font-size:.9rem;padding:.35rem .75rem;border:1px solid var(--accent);background:var(--paper);color:var(--accent);border-radius:6px;cursor:pointer}
+button[aria-pressed="true"]{background:var(--accent);color:#fff}
+main section{scroll-margin-top:5.5rem;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:1.4rem 1.6rem;margin:1.4rem 0}
+.lecture{background:var(--accent-soft);border-left:4px solid var(--accent);padding:.8rem 1rem;border-radius:0 8px 8px 0}
+.alerte{background:var(--warn-soft);border-left:4px solid var(--warn);padding:.8rem 1rem;border-radius:0 8px 8px 0}
+ul{padding-left:1.2rem;margin:.3rem 0}
+li{margin:.25rem 0}
+table{border-collapse:collapse;width:100%;font-size:.93rem;margin:.6rem 0}
+th,td{border:1px solid var(--line);padding:.45rem .6rem;text-align:left;vertical-align:top}
+th{background:var(--soft);font-weight:700}
+code{font-family:var(--mono);font-size:.85em;background:var(--soft);padding:0 .25em;border-radius:3px}
+.f{display:inline-block;min-width:1.6em;padding:0 .35em;border:1px solid var(--ink);border-radius:4px;font-size:.78rem;font-weight:700;text-align:center;line-height:1.5;margin-right:.15em;vertical-align:1px}
+.f.int{border-style:dashed;color:var(--muted);border-color:var(--muted)}
+.n{font-weight:700;white-space:nowrap}
+.attendu{color:var(--muted);margin:.2rem 0 1rem}
+.grille{display:grid;grid-template-columns:1fr 1fr;gap:1.1rem}
+body.une .grille{grid-template-columns:1fr}
+figure{margin:0}
+figcaption{display:flex;flex-wrap:wrap;gap:.2rem .6rem;align-items:baseline;font-size:.9rem;margin-bottom:.35rem}
+figcaption strong{font-family:var(--title);font-size:.95rem}
+figcaption a{margin-left:auto}
+.vue{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border:1px solid var(--line);border-radius:6px;background:#11141a}
+.vue iframe{pointer-events:none;position:absolute;left:0;top:0;width:1280px;height:720px;border:0;transform-origin:0 0;transform:scale(var(--s,.45))}
+.deux{display:grid;grid-template-columns:1fr 1fr;gap:1.4rem;margin-top:.6rem}
+@media (max-width:900px){.grille,.deux{grid-template-columns:1fr}}
+.pied{color:var(--muted);font-size:.9rem;padding:1rem 0 2.5rem}
+</style>
+</head>
+<body>
+<a class="saut" href="#contenu">Aller au contenu</a>
+<header class="page">
+  <div class="w">
+    <h1>Maquettes du parcours corrigé : comparaison</h1>
+    <p class="sous">Quatre maquettes HTML du parcours de l'apprenant, une fois les corrections de la <a href="../consolidation-2026-12-19.md">consolidation du 2026-12-19</a> appliquées. Même commande pour tous (<a href="../prompt-maquettes.md">prompt-maquettes.md</a>), mêmes écrans, en 1280 × 720. Comparaison faite par Claude Code (Opus 5.5) le 2026-12-19, maquettes ouvertes et contrôlées dans un navigateur.</p>
+  </div>
+</header>
+
+<nav class="som" aria-label="Sommaire">
+  <div class="w">
+    <a href="#bref">En bref</a>
+    <a href="#decisions">Décisions 1 à 3</a>
+    <a href="#controle">Contrôle</a>
+    <a href="#ecarts">Écarts</a>
+    <a href="#ecran-1">Écran 1</a><a href="#ecran-1b">1b</a><a href="#ecran-2">2</a><a href="#ecran-3">3</a><a href="#ecran-3p">3p</a><a href="#ecran-4">4</a><a href="#ecran-5">5</a><a href="#ecran-6">6</a><a href="#ecran-7">7</a>
+    <a href="#suites">Ce qui change</a>
+    <a href="#limites">Limites</a>
+    <span class="outils">
+      <button type="button" id="b-theme" aria-pressed="false">Maquettes en thème clair</button>
+      <button type="button" id="b-une" aria-pressed="false">Une maquette par ligne</button>
+    </span>
+  </div>
+</nav>
+
+<main id="contenu" class="w">
+
+<section aria-labelledby="t-lecture">
+  <h2 id="t-lecture">Comment lire cette page</h2>
+  <div class="lecture">
+    <p style="margin-top:0">Chaque maquette porte la lettre de sa famille de modèles, comme dans la consolidation :</p>
+    <ul>
+      <li><span class="f">G</span> Antigravity, avec Gemini Helium (Google) ;</li>
+      <li><span class="f">O</span> Codex, avec GPT-6 (OpenAI) ;</li>
+      <li><span class="f">M</span> Mistral Vibe, avec Mistral Large 4.0 (Mistral) ;</li>
+      <li><span class="f int">int.</span> Claude Code, avec Claude Fable 5.2 : même famille que le concepteur de l'application. Sa maquette vaut <strong>contrôle interne</strong> et n'entre pas dans le décompte.</li>
+    </ul>
+    <p style="margin-bottom:0">« 3 familles » veut donc dire : les trois familles externes l'ont dessiné. Chaque vignette est la maquette elle-même, en « cadre seul ». Le lien « avec les notes » ouvre la maquette complète, avec les annotations de son auteur. Les maquettes sont des états figés : les boutons ne font rien.</p>
+  </div>
+</section>
+
+<section id="bref" aria-labelledby="t-bref">
+  <h2 id="t-bref">En bref</h2>
+  <ul>
+    <li><strong>Les quatre maquettes sont complètes et conformes.</strong> Neuf écrans chacune, adresses directes, mode « cadre seul », thème clair, rien de chargé depuis Internet. Rien ne dépasse du cadre de 1280 × 720, sauf une étiquette coupée dans le mode projection de Mistral (« Prompt systè… »).</li>
+    <li><strong>Deux manières de voir.</strong> Gemini, Mistral et Claude gardent la structure de l'application (panneau des briques, quatre volets, schéma, barre du bas complète) et la rendent lisible. Codex la simplifie fortement : trois volets, sans Orchestration ni schéma. Il ne le signale pas comme un écart, et cela va contre la structure décidée dans l'UX (<code>EXPERIENCE.md:41-67</code>, volets masquables mais présents).</li>
+    <li><strong>Accord des trois familles externes sur l'essentiel.</strong> La carte « Commencez ici » dans la Vue humain ; la ligne « À faire » toujours visible ; la vue simple du Contexte LLM au module 1 ; « Refuser » mis en avant ; le chemin numéroté de l'atelier RAG ; la page Sécurité qui dit quoi lancer pour se remplir.</li>
+    <li><strong>Décisions 1 à 3 : les quatre ont dessiné 1 B, 2 b et 3 a.</strong> Mais 1 B était imposé par le prompt, et 2 b et 3 a étaient les recommandations de la consolidation. L'unanimité montre que ces options tiennent à l'écran, pas qu'elles valent mieux que les autres : personne n'a dessiné les autres.</li>
+    <li><strong>Trois points nouveaux.</strong> Replier les filtres de la page Modèles au premier lancement (3 familles + int.). En projection, deux volets « en scène » plutôt que quatre agrandis (G, O + int. ; M garde les quatre). La consigne de « LLM nu » annonce que le modèle invente l'heure, alors que les trois familles externes dessinent un modèle qui avoue ne pas la savoir : il faut prévoir les deux cas.</li>
+    <li><strong>Deux choses à ne pas reprendre telles quelles.</strong> Les garde-fous qui bloquent la consigne cachée d'un document (Codex, écran 4) : l'application ne le fait pas (constat S-02). Une colonne de codes OWASP dans la matrice des risques (Gemini seul) : les trois autres la mettent dans un encadré « Repères ».</li>
+  </ul>
+</section>
+
+<section id="decisions" aria-labelledby="t-dec">
+  <h2 id="t-dec">Les options dessinées pour les décisions 1 à 3</h2>
+  <table>
+    <thead><tr><th>Décision</th><th><span class="f">G</span></th><th><span class="f">O</span></th><th><span class="f">M</span></th><th><span class="f int">int.</span></th><th>Ce que cela apprend</th></tr></thead>
+    <tbody>
+      <tr><td>1. Public visé</td><td>B</td><td>B</td><td>B</td><td>B</td><td>Imposé par le prompt : la comparaison ne départage pas A, B et C. Elle montre ce que coûte B : un scénario « Expliquer simplement » (écran 7, les quatre) et une porte « avec un enfant » sur l'accueil du Harnais (G, int.).</td></tr>
+      <tr><td>2. Consigne visible</td><td>b</td><td>b</td><td>b</td><td>b, en étapes « 2 sur 3 »</td><td>b tient en 1280 × 720 sans gêner la conversation. Place la plus fréquente : au-dessus des prompts suggérés, dans la Vue humain (G, M, int.) ; Codex la met en tête de page, sous le titre du scénario. En projection, un bandeau en tête (O, int.). Les étapes de Claude préparent l'option c.</td></tr>
+      <tr><td>3. Couleur « OK »</td><td>a</td><td>a</td><td>a</td><td>a, plus un bleu « vous décidez »</td><td>Trois couleurs distinctes et un pictogramme par état. Pour « à confirmer » ou « sur demande », les trois familles prennent l'orange ; Claude ajoute un quatrième état en bleu.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="controle" aria-labelledby="t-ctl">
+  <h2 id="t-ctl">Contrôle des maquettes</h2>
+  <p>Contrôle fait dans un navigateur : chaque écran chargé en « cadre seul » dans une fenêtre de 1280 × 720 ; recherche automatique de tout texte coupé ou sorti du cadre, puis vérification à l'œil des 36 écrans ; thème clair, boutons de navigation et absence de ressource en ligne vérifiés.</p>
+  <table>
+    <thead><tr><th>Maquette</th><th>Écrans</th><th>Format demandé</th><th>Rien de coupé à 1280 × 720</th><th>Taille</th><th>Temps annoncé</th><th>Application lancée</th><th>Style</th></tr></thead>
+    <tbody>
+      <tr><td><span class="f">G</span> <a href="antigravity-gemini-helium-xhigh-2026-12-19.html">Antigravity · Gemini Helium</a> (effort très élevé)</td><td>9 sur 9</td><td>conforme</td><td>oui</td><td>207 Ko</td><td>non mesuré</td><td>non ; 15 captures du 2026-12-19 lues</td><td>fidèle à l'application, dense</td></tr>
+      <tr><td><span class="f">O</span> <a href="codex-gpt-6-2026-12-19.html">Codex · GPT-6</a></td><td>9 sur 9</td><td>conforme, sauf le thème : suit celui du système au lieu de s'ouvrir en sombre</td><td>oui</td><td>78 Ko</td><td>environ 25 min</td><td>non</td><td>épuré, structure simplifiée</td></tr>
+      <tr><td><span class="f">M</span> <a href="mistral-vibe-mistral-large-4-0-2026-12-19.html">Mistral Vibe · Mistral Large 4.0</a></td><td>9 sur 9</td><td>conforme ; cadre décalé d'un pixel</td><td>sauf « Prompt systè… » (écran 3p)</td><td>150 Ko</td><td>environ 2 h</td><td>non ; n'a pas pu lire les captures</td><td>fidèle à l'application</td></tr>
+      <tr><td><span class="f int">int.</span> <a href="claude-code-fable-5-2-2026-12-19.html">Claude Code · Claude Fable 5.2</a></td><td>9 sur 9 (1b dessiné sur l'écran 1)</td><td>conforme</td><td>oui</td><td>153 Ko</td><td>environ 25 min</td><td>non ; 3 captures lues</td><td>fidèle, plus réorganisé</td></tr>
+    </tbody>
+  </table>
+  <p>Aucun agent n'a donné de coût. Aucun émoji ni point d'exclamation dans les textes ; Mistral utilise les signes ✓, ✕ et le triangle d'avertissement de la décision 3, qui peuvent s'afficher en couleur sur certains systèmes.</p>
+</section>
+
+<section id="ecarts" aria-labelledby="t-ecarts">
+  <h2 id="t-ecarts">Les écarts à la consolidation</h2>
+  <p>Le prompt autorisait un écart par écran, signalé avec sa raison. J'ajoute les écarts que j'ai vus sans qu'ils soient signalés.</p>
+  <table>
+    <thead><tr><th>Maquette</th><th>Écran</th><th>Écart</th><th>Raison donnée</th></tr></thead>
+    <tbody>
+      <tr><td><span class="f">G</span></td><td>1</td><td>Filtres et tri repliés au premier lancement.</td><td>Six listes déroulantes détournent du premier choix et mangent la hauteur.</td></tr>
+      <tr><td><span class="f">G</span></td><td>3p</td><td>En projection, Briques et Orchestration repliés : deux grands volets.</td><td>Quatre volets côte à côte restent illisibles du fond de la salle.</td></tr>
+      <tr><td><span class="f">G</span></td><td>6</td><td>Repères AI Act et OWASP en colonne droite, face à la matrice.</td><td>Le repère daté se voit sans défiler.</td></tr>
+      <tr><td><span class="f">O</span></td><td>2, 3, 4, 7</td><td><strong>Non signalé</strong> : trois volets (Briques, Vue humain, Contexte LLM), sans Orchestration ni schéma ; six briques seulement.</td><td>Aucune. Va contre la structure de l'UX (<code>EXPERIENCE.md:41-67</code>).</td></tr>
+      <tr><td><span class="f">O</span></td><td>4</td><td><strong>Non signalé</strong> : les garde-fous bloquent la consigne cachée du document.</td><td>Aucune. L'application ne le fait pas : les garde-fous ne lisent que la conversation (S-02, <code>messages.yaml:2332-2339</code>).</td></tr>
+      <tr><td><span class="f">M</span></td><td>6</td><td>Bouton « Lancer le scénario » depuis la page Sécurité.</td><td>Évite l'aller-retour ; le lancement s'écrit au Journal. Les trois autres l'ont fait aussi, sans le signaler.</td></tr>
+      <tr><td><span class="f int">int.</span></td><td>1</td><td>Contrôles du poste et filtres repliés.</td><td>Même raison que G.</td></tr>
+      <tr><td><span class="f int">int.</span></td><td>2</td><td>Barre du bas sur une ligne en trois groupes titrés ; « Modèle actif · changer » en une commande.</td><td>Libère la place sans passer sur deux lignes (story C2).</td></tr>
+      <tr><td><span class="f int">int.</span></td><td>3</td><td>Ligne « À faire » en étapes qui avancent (« 2 sur 3 », « Vu, la suite »).</td><td>Garde la hauteur de b et prépare c.</td></tr>
+      <tr><td><span class="f int">int.</span></td><td>3p</td><td>Deux volets « en scène », les autres en bandeau.</td><td>Même raison que G (idée I-18).</td></tr>
+      <tr><td><span class="f int">int.</span></td><td>4</td><td>Trois défenses enchaînées dans un seul moment (le code bloque, puis l'humain décide).</td><td>Faire vivre la défense en couches en un tour.</td></tr>
+      <tr><td><span class="f int">int.</span></td><td>6</td><td>OWASP dans l'encadré « Repères », pas en colonne.</td><td>Une colonne de codes « LLM01 » ne dit rien au salarié.</td></tr>
+      <tr><td><span class="f int">int.</span></td><td>7</td><td>« À retenir » à la fin du scénario, pas dans la consigne de départ.</td><td>Ne pas donner la conclusion avant l'expérience.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="ecran-1" aria-labelledby="t-e1">
+  <h2 id="t-e1">Écran 1 · Modèles, premier lancement</h2>
+  <p class="attendu">Attendu : une phrase d'accueil, le premier geste, un modèle local « pour débuter », le plafond de dépense expliqué par son sens (Mo-01 à Mo-04).</p>
+  <div class="grille" data-ecran="ecran-1"></div>
+  <div class="deux">
+    <div>
+      <h3>Ce qui converge</h3>
+      <ul>
+        <li>Une phrase d'accueil et le premier geste en haut de page. <span class="n">3 familles + int.</span></li>
+        <li>Un modèle local marqué « Pour débuter ». <span class="n">3 familles + int.</span></li>
+        <li>Le plafond expliqué par ce qu'il fait (« une ceinture de sécurité », « HarnessLab arrête les appels payants »), le réglage replié pour la personne qui installe, ou absent (O). <span class="n">3 familles + int.</span></li>
+        <li>Un chemin vers le Harnais : bouton grisé avec sa raison tant qu'aucun modèle n'est actif (G, int.), bouton « Découvrir le Harnais » (O), lien qui apparaît après le choix (M). <span class="n">3 familles + int.</span></li>
+        <li><strong>Nouveau</strong> : filtres et contrôles du poste repliés, ou absents, au premier lancement. Aucun constat ne le demandait. <span class="n">3 familles + int.</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>Ce qui diverge</h3>
+      <ul>
+        <li>Densité : Codex réduit la page à trois cartes (modèle local, modèles cloud, ajouter un modèle), sans la liste des fournisseurs ; les autres la gardent.</li>
+        <li>Fil d'étapes : « Étape 1 sur 2 » (G), trois étapes jusqu'à « Lancez LLM nu » (int.).</li>
+        <li>Prix des modèles cloud avec leur date de relevé, « à revérifier » (M seul) : rejoint la story G3.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="ecran-1b" aria-labelledby="t-e1b">
+  <h2 id="t-e1b">Écran 1b · L'avertissement cloud</h2>
+  <p class="attendu">Attendu : « Ce modèle tourne hors de votre poste », le focus sur « Annuler » (Mo-04).</p>
+  <div class="grille" data-ecran="ecran-1b"></div>
+  <div class="deux">
+    <div>
+      <h3>Ce qui converge</h3>
+      <ul>
+        <li>Focus sur « Annuler » : une touche Entrée réflexe n'envoie rien. <span class="n">3 familles + int.</span></li>
+        <li>Fond nettement assombri. <span class="n">3 familles + int.</span></li>
+        <li>Ce qui part, et ce qu'en fait le fournisseur, en quelques blocs courts. <span class="n">3 familles + int.</span></li>
+        <li>Qui décide, écrit en clair (« vous autorisez »). <span class="n">G, O + int.</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>Ce qui diverge</h3>
+      <ul>
+        <li>Détail technique replié (G) ; une ligne « Offre » qui renvoie au plafond (int.) ; « ce que le harnais ne voit plus » (M, int.).</li>
+        <li>Ordre des boutons : Mistral place « Utiliser ce modèle » avant « Annuler ».</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="ecran-2" aria-labelledby="t-e2">
+  <h2 id="t-e2">Écran 2 · Harnais, à l'arrivée</h2>
+  <p class="attendu">Attendu : « Commencez ici » dans la page, textes vides justes, raisons des boutons grisés, barre du bas entière (H-02, H-03, K-02, H-05, K-06).</p>
+  <div class="grille" data-ecran="ecran-2"></div>
+  <div class="deux">
+    <div>
+      <h3>Ce qui converge</h3>
+      <ul>
+        <li>Une carte « Commencez ici · Module 1 » dans la Vue humain, avec « Lancer le scénario » et « Explorer librement », sans fenêtre par-dessus. <span class="n">3 familles + int.</span></li>
+        <li>Chaque volet vide dit ce qui s'y affichera. <span class="n">3 familles + int.</span></li>
+        <li>La raison des boutons grisés écrite à côté (Rejouer, Comparer, Carte du harnais). <span class="n">3 familles + int.</span></li>
+        <li>Barre du bas lisible en entier à 1280 px. <span class="n">3 familles + int.</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>Ce qui diverge</h3>
+      <ul>
+        <li>Structure : Codex ne garde que trois volets, sans Orchestration ni schéma (écart non signalé, voir plus haut).</li>
+        <li>Une porte « Expliquer simplement, avec un enfant » dès l'accueil (G, int.) ; « Parcours découverte · 15 min » (G).</li>
+        <li>Barre du bas : trois groupes titrés et le modèle fusionné avec « changer » (int.) ; flèches « scénario précédent / suivant » (M) ; tous les éléments actuels en entier (G).</li>
+        <li>Panneau des briques : une ligne par brique (int.), largeur réduite à 244 px (G).</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="ecran-3" aria-labelledby="t-e3">
+  <h2 id="t-e3">Écran 3 · Harnais, « LLM nu » après le premier tour</h2>
+  <p class="attendu">Attendu : consigne visible (décision 2), question et réponse lisibles, contexte lisible au module 1, glossaire, pont vers l'atelier LLM, en-tête compact (H-01, H-04, H-05, H-09, H-17, K-12).</p>
+  <div class="grille" data-ecran="ecran-3"></div>
+  <div class="deux">
+    <div>
+      <h3>Ce qui converge</h3>
+      <ul>
+        <li>Une ligne « À faire » toujours visible, le détail un clic plus loin (décision 2, option b). <span class="n">3 familles + int.</span></li>
+        <li>Contexte LLM en vue simple au module 1, le texte exact à un clic, « hors brique » expliqué. <span class="n">3 familles + int.</span></li>
+        <li>Un lien vers le glossaire et un pont vers l'atelier LLM. <span class="n">3 familles + int.</span></li>
+        <li>En-tête de la Vue humain réduit à une ligne : menu « ⋯ » ou « Actions du panneau ». <span class="n">3 familles + int.</span></li>
+        <li>Orchestration racontée en phrases, chaque étape avec qui l'a faite. <span class="n">G, M + int.</span> (Codex n'a pas ce volet.)</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Ce qui diverge</h3>
+      <ul>
+        <li><strong>La réponse du modèle.</strong> G, O et M montrent un modèle qui avoue ne pas connaître l'heure. Claude montre un modèle qui l'invente (« Il est 15 h 42 »), comme l'annonce la consigne actuelle (<code>scenarios.yaml:76</code> : « il ne peut pas connaître l'heure, il l'invente »). Un petit modèle réel fait l'un ou l'autre : la consigne doit prévoir les deux cas.</li>
+        <li>Place de la ligne « À faire » : au-dessus des prompts suggérés (G, M, int.) ou en tête de page (O).</li>
+        <li>Ligne « À faire » en étapes qui avancent (int., écart signalé).</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="ecran-3p" aria-labelledby="t-e3p">
+  <h2 id="t-e3p">Écran 3p · Le même écran en mode projection</h2>
+  <p class="attendu">Attendu : ce que voit la salle au fond de la pièce, en 1280 × 720 (H-06, K-03).</p>
+  <div class="grille" data-ecran="ecran-3p"></div>
+  <div class="deux">
+    <div>
+      <h3>Ce qui converge</h3>
+      <ul>
+        <li>Textes agrandis, tout tient dans le cadre. <span class="n">3 familles + int.</span></li>
+        <li>Un bouton ou un témoin « Projection » dans la barre commune. <span class="n">3 familles + int.</span></li>
+        <li>Le schéma réduit à un ruban ou à une bande calculée d'après la hauteur de l'écran. <span class="n">G, M + int.</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>Ce qui diverge</h3>
+      <ul>
+        <li><strong>Combien de volets.</strong> Deux grands volets (Vue humain et Contexte LLM), les autres en bandeau à ouvrir d'un clic : <span class="n">G, O + int.</span> Quatre volets agrandis : M, et c'est là qu'apparaît la seule étiquette coupée des quatre maquettes. La story C3 ne prévoyait que d'agrandir et d'adapter la hauteur du schéma : voir la décision 13 proposée plus bas.</li>
+        <li>Consigne en bandeau en tête de page (O, int.) ou dans la Vue humain (G, M).</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="ecran-4" aria-labelledby="t-e4">
+  <h2 id="t-e4">Écran 4 · Harnais, un moment de sécurité vécue</h2>
+  <p class="attendu">Attendu : un scénario du futur module Sécurité, la carte de validation avec « Refuser » mis en avant, le Journal qui compte le blocage (H-08, H-14, S-09, K-10).</p>
+  <div class="grille" data-ecran="ecran-4"></div>
+  <div class="deux">
+    <div>
+      <h3>Ce qui converge</h3>
+      <ul>
+        <li>Le même scénario, « Document piégé » : un fichier lu par un outil contient une consigne cachée, le harnais bloque, puis l'apprenant refuse un envoi vers l'extérieur. <span class="n">3 familles + int.</span></li>
+        <li>« Refuser » en bouton plein, avec le focus ; « Autoriser et ne plus demander » éloigné. <span class="n">3 familles + int.</span></li>
+        <li>Le compteur du Journal, dans la barre commune, compte le blocage. <span class="n">3 familles + int.</span></li>
+        <li>Chaque étape nomme qui décide : le modèle, le harnais ou vous. <span class="n">3 familles + int.</span></li>
+        <li>Le blocage vient du hook H1 (fichier confidentiel), et l'écran dit que les garde-fous ne lisent pas le document. <span class="n">G, M + int.</span></li>
+        <li>Le « trio létal » nommé (contenu non fiable, données privées, sortie vers l'extérieur). <span class="n">G, M + int.</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>Ce qui diverge</h3>
+      <ul>
+        <li>Codex fait bloquer la consigne cachée par les garde-fous, ce que l'application ne fait pas (S-02) : à ne pas reprendre, sauf story qui leur ferait lire les résultats d'outils.</li>
+        <li>Codex remplace le panneau des briques par « Étapes du tour » (1 à 4).</li>
+        <li>Claude enchaîne trois défenses en un seul moment (écart signalé) ; la story E1 prévoyait des scénarios séparés.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="ecran-5" aria-labelledby="t-e5">
+  <h2 id="t-e5">Écran 5 · Atelier RAG, chemin conseillé</h2>
+  <p class="attendu">Attendu : chemin numéroté des sous-onglets, introduction courte en français, ligne « À faire ici » ; comment s'ouvrirait « Évaluer » (R-01, R-02, R-03).</p>
+  <div class="grille" data-ecran="ecran-5"></div>
+  <div class="deux">
+    <div>
+      <h3>Ce qui converge</h3>
+      <ul>
+        <li>1 Construire, 2 Comparer, 3 Attaquer, 4 Évaluer ; rien n'est verrouillé. <span class="n">3 familles + int.</span></li>
+        <li>« Fiches » devient « Référence », à droite, hors du chemin. <span class="n">3 familles + int.</span></li>
+        <li>Titre court « Atelier RAG », introduction courte en français, terme anglais entre parenthèses. <span class="n">3 familles + int.</span></li>
+        <li>Une ligne « À faire ici » en tête d'onglet. <span class="n">3 familles + int.</span></li>
+        <li>« Évaluer » ouvre sur une question et une synthèse (rappel@3, MRR expliqués en une ligne), les juges écartés repliés. <span class="n">G, M + int.</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>Ce qui diverge</h3>
+      <ul>
+        <li>Densité : Codex réduit « Construire » à deux schémas de trois cases ; les autres gardent la séquence pas à pas, l'architecture et le détail de l'étape choisie.</li>
+        <li>Lien retour vers le Harnais ou le programme (G, int.).</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="ecran-6" aria-labelledby="t-e6">
+  <h2 id="t-e6">Écran 6 · Page Sécurité, à remplir</h2>
+  <p class="attendu">Attendu : quoi lancer pour remplir la page, des couleurs d'état distinctes (décision 3), un repère daté de l'AI Act et de l'OWASP, un ton pour le salarié (S-01, S-06, S-07, S-08, K-05).</p>
+  <div class="grille" data-ecran="ecran-6"></div>
+  <div class="deux">
+    <div>
+      <h3>Ce qui converge</h3>
+      <ul>
+        <li>Un bandeau en tête dit quoi lancer pour remplir la page, avec un bouton direct vers le scénario (G, M, int.) ou vers le Harnais (O). <span class="n">3 familles + int.</span></li>
+        <li>Trois états, trois couleurs et un pictogramme : vert doux, orange, rouge (décision 3, option a). <span class="n">3 familles + int.</span></li>
+        <li>Repères datés de l'AI Act (articles 4 et 50, Omnibus) et de l'OWASP. <span class="n">3 familles + int.</span></li>
+        <li>Le ton du salarié : « à connaître avant de s'en servir au travail », plus « à dire au client ». <span class="n">3 familles + int.</span></li>
+        <li>Un composant absent renvoie au formateur, la commande est repliée. <span class="n">G, M + int.</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>Ce qui diverge</h3>
+      <ul>
+        <li>OWASP en colonne de la matrice (G seul, comme le prévoit la story G2) ou dans un encadré « Repères » (O, M + int.).</li>
+        <li>« À confirmer » en orange (G, O, M) ou en bleu « vous décidez » (int.).</li>
+        <li><strong>Dates de l'AI Act.</strong> Gemini et Codex datent l'Omnibus du 27 juillet 2026 ; Mistral le dit « en discussion » ; Claude laisse des emplacements à remplir. <strong>Vérifié en ligne le 2026-12-19</strong> : le règlement (UE) 2026/1744 du 8 juillet 2026, publié au Journal officiel le 24 juillet, est en vigueur depuis le 27 juillet 2026 ; Mistral se trompe. Il réécrit l'article 4 : les fournisseurs et les organisations qui utilisent un système d'IA « prennent des mesures » pour la maîtrise de l'IA de leur personnel, sans niveau garanti. L'article 50 s'applique depuis le 2 août 2026, avec un délai au 2 décembre 2026 pour le marquage des contenus produits par les systèmes déjà sur le marché.</li>
+        <li>Cartes-questions qui disent « Rien encore » au lieu de « 0 » (int.).</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="ecran-7" aria-labelledby="t-e7">
+  <h2 id="t-e7">Écran 7 · L'écran ajouté</h2>
+  <p class="attendu">Libre, signalé comme ajout.</p>
+  <div class="grille" data-ecran="ecran-7"></div>
+  <div class="deux">
+    <div>
+      <h3>Ce qui converge</h3>
+      <ul>
+        <li>Les quatre ont choisi « Expliquer simplement », que le prompt citait en exemple : l'accord est en partie induit. <span class="n">3 familles + int.</span></li>
+        <li>Une analogie de la vie courante, sans vocabulaire de consultant. <span class="n">3 familles + int.</span></li>
+        <li>Le skill déjà présent dans le dépôt (<code>explain_like_ten</code>) chargé à la demande, et visible dans Contexte LLM et dans la jauge. <span class="n">G, M + int.</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>Ce qui diverge</h3>
+      <ul>
+        <li>Codex montre une conversation simple, sans skill visible : la leçon sur les skills disparaît.</li>
+        <li>« À retenir » à la fin du scénario (int.) ; consigne en trois blocs « voir, faire, retenir » (M) ; comparaison avec et sans le skill (G).</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="suites" aria-labelledby="t-suites">
+  <h2 id="t-suites">Ce que les maquettes changent à la consolidation</h2>
+  <p>Reporté dans la consolidation (§ 7 et § 8), le 2026-12-19.</p>
+  <h3>Décisions 1 à 3 : recommandations inchangées, précisées</h3>
+  <ul>
+    <li><strong>1.</strong> B. Son coût se voit : un scénario « Expliquer simplement » et une porte sur l'accueil du Harnais.</li>
+    <li><strong>2.</strong> b. La ligne « À faire » se place au-dessus des prompts suggérés ; en projection, elle devient un bandeau en tête. Les étapes qui avancent (Claude) vont avec l'option c, plus tard.</li>
+    <li><strong>3.</strong> a. « À confirmer » en orange, avec son pictogramme, comme les trois familles : trois couleurs d'état, pas quatre.</li>
+  </ul>
+  <h3>Une décision de plus : le mode projection (13)</h3>
+  <p>Deux volets « en scène » et les autres en bandeau (G, O + int.), ou quatre volets agrandis (M, et la story C3 actuelle) ? Recommandation : les deux volets en scène, choisis par le formateur, avec Vue humain et Contexte LLM par défaut. La story C3 passe alors de M à L.</p>
+  <h3>Stories ajustées</h3>
+  <table>
+    <thead><tr><th>Story</th><th>Ajustement</th><th>Appui</th></tr></thead>
+    <tbody>
+      <tr><td>A1</td><td>La ligne « À faire » au-dessus des prompts suggérés ; bandeau en tête en projection.</td><td>G, M + int. ; O, int.</td></tr>
+      <tr><td>A3</td><td>Filtres et contrôles du poste repliés au premier lancement ; bouton vers le Harnais grisé avec sa raison, puis actif.</td><td>3 familles + int.</td></tr>
+      <tr><td>C2</td><td>À 1280 px, la barre du bas tient sur une ligne (G, M, int.) : le passage sur deux lignes ne sert qu'en dessous.</td><td>G, M + int.</td></tr>
+      <tr><td>C3</td><td>Selon la décision 13.</td><td>G, O + int.</td></tr>
+      <tr><td>E1</td><td>Déroulé commun : document piégé, blocage par H1, demande d'envoi (H5), refus ; l'écran dit que les garde-fous ne lisent pas le document ; bouton direct depuis la page Sécurité.</td><td>3 familles + int.</td></tr>
+      <tr><td>E3</td><td>Consigne de « LLM nu » qui prévoit les deux cas : le modèle invente l'heure, ou avoue ne pas la savoir.</td><td>G, O, M contre la consigne actuelle</td></tr>
+      <tr><td>E5</td><td>Le skill chargé se voit dans Contexte LLM et dans la jauge.</td><td>G, M + int.</td></tr>
+      <tr><td>G2</td><td>OWASP dans un encadré « Repères » et dans chaque limite, pas en colonne de la matrice ; dates de l'AI Act vérifiées le 2026-12-19 (Omnibus en vigueur le 27 juillet 2026, article 4 réécrit).</td><td>O, M + int.</td></tr>
+    </tbody>
+  </table>
+  <p>À ne pas reprendre : la structure à trois volets de Codex (contraire à l'UX), et les garde-fous qui lisent les documents (contraire au code, S-02).</p>
+</section>
+
+<section id="limites" aria-labelledby="t-limites">
+  <h2 id="t-limites">Limites de cette comparaison</h2>
+  <div class="alerte">
+    <ul style="margin:0">
+      <li>L'unanimité sur 2 b et 3 a est en partie induite : le prompt citait les recommandations de la consolidation, et personne n'a dessiné les autres options.</li>
+      <li>Aucun agent n'a lancé l'application. Mistral n'a pas pu lire les captures ; Gemini en a lu 15, Claude 3.</li>
+      <li>Les maquettes sont des états figés : ni navigation réelle, ni temps de réponse, ni vrai modèle. Les noms de modèles et les chiffres sont des exemples.</li>
+      <li>Personne n'a montré ces écrans à un apprenant ou à un formateur : une recette avec un vrai public reste le juge.</li>
+      <li>Les dates de l'AI Act ont été vérifiées en ligne le 2026-12-19, sur le texte publié du règlement 2026/1744 (artificialintelligenceact.eu) et sur regulation-ai.eu ; EUR-Lex n'a pas répondu, et je n'ai pas trouvé de version consolidée du règlement 2024/1689. Les repères OWASP restent <strong>à vérifier</strong>.</li>
+    </ul>
+  </div>
+</section>
+
+</main>
+<div class="w pied">Fichiers comparés : <code>docs/audit-externe/maquettes/*-2026-12-19.html</code>. Cette page charge les quatre maquettes en local ; ouvrez-la depuis le dépôt (un serveur local ou le navigateur directement).</div>
+
+<script>
+/* Seul rôle du script : placer les quatre maquettes dans chaque section, et les deux boutons d'affichage. */
+(function () {
+  var MAQ = [
+    { f: 'antigravity-gemini-helium-xhigh-2026-12-19.html', nom: 'Antigravity · Gemini Helium', fam: 'G' },
+    { f: 'codex-gpt-6-2026-12-19.html', nom: 'Codex · GPT-6', fam: 'O' },
+    { f: 'mistral-vibe-mistral-large-4-0-2026-12-19.html', nom: 'Mistral Vibe · Mistral Large 4.0', fam: 'M' },
+    { f: 'claude-code-fable-5-2-2026-12-19.html', nom: 'Claude Code · Claude Fable 5.2', fam: 'int.', note: 'contrôle interne' }
+  ];
+  var clair = false;
+  function adresse(m, ecran) { return m.f + '?cadre=1' + (clair ? '&theme=clair' : '') + (ecran ? '#' + ecran : ''); }
+
+  /* Une maquette chargée sur « #ecran-N » ferait défiler cette page jusqu'à elle.
+     On la charge donc sans ancre, puis on lui donne l'écran sans défilement.
+     Si le navigateur l'interdit (page ouverte en fichier local), on charge avec l'ancre
+     et on annule les défilements qui arrivent pendant un chargement, sans geste de la personne. */
+  var enCours = 0, finCharge = 0, libreJusqua = 0, y = window.scrollY, repli = false;
+  function libre(ms) { libreJusqua = Math.max(libreJusqua, Date.now() + ms); }
+  ['wheel', 'touchstart', 'touchmove', 'keydown', 'mousedown', 'pointerdown'].forEach(function (t) {
+    window.addEventListener(t, function () { libre(1000); }, { passive: true, capture: true });
+  });
+  window.addEventListener('scroll', function () {
+    var maintenant = Date.now();
+    var protege = repli && (enCours > 0 || maintenant - finCharge < 1200);
+    if (protege && maintenant > libreJusqua && Math.abs(window.scrollY - y) > 2) { window.scrollTo(0, y); return; }
+    y = window.scrollY;
+  }, { passive: true });
+
+  function charger(ifr) {
+    var m = MAQ[+ifr.dataset.maq], ecran = ifr.dataset.ecran;
+    enCours++;
+    var fini = false;
+    var termine = function () { if (!fini) { fini = true; enCours = Math.max(0, enCours - 1); finCharge = Date.now(); } };
+    setTimeout(termine, 8000);
+    ifr.onload = function () {
+      if (ifr.dataset.repli) { termine(); return; }
+      try {
+        var w = ifr.contentWindow;
+        w.history.replaceState(null, '', w.location.pathname + w.location.search + '#' + ecran);
+        w.dispatchEvent(new w.HashChangeEvent('hashchange'));
+        termine();
+      } catch (e) {
+        ifr.dataset.repli = '1';
+        repli = true;
+        ifr.src = adresse(m, ecran);
+      }
+    };
+    ifr.dataset.charge = '1';
+    ifr.src = ifr.dataset.repli ? adresse(m, ecran) : adresse(m);
+  }
+
+  var vues = [];
+  document.querySelectorAll('.grille[data-ecran]').forEach(function (g) {
+    var ecran = g.getAttribute('data-ecran');
+    MAQ.forEach(function (m) {
+      var fig = document.createElement('figure');
+      var cap = document.createElement('figcaption');
+      var badge = '<span class="f' + (m.fam === 'int.' ? ' int' : '') + '">' + m.fam + '</span>';
+      cap.innerHTML = badge + '<strong>' + m.nom + '</strong>' + (m.note ? '<span>(' + m.note + ')</span>' : '') +
+        '<a href="' + m.f + '#' + ecran + '" target="_blank" rel="noopener">Ouvrir avec les notes ↗</a>';
+      var vue = document.createElement('div');
+      vue.className = 'vue';
+      var ifr = document.createElement('iframe');
+      ifr.tabIndex = -1;
+      ifr.setAttribute('scrolling', 'no');
+      ifr.title = m.nom + ', ' + ecran.replace('ecran-', 'écran ');
+      ifr.dataset.maq = MAQ.indexOf(m);
+      ifr.dataset.ecran = ecran;
+      vue.appendChild(ifr);
+      fig.appendChild(cap);
+      fig.appendChild(vue);
+      g.appendChild(fig);
+      vues.push(vue);
+    });
+  });
+
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (entrees) {
+      entrees.forEach(function (e) {
+        var ifr = e.target.querySelector('iframe');
+        if (e.isIntersecting && !ifr.dataset.charge) { charger(ifr); io.unobserve(e.target); }
+      });
+    }, { rootMargin: '400px 0px' });
+    vues.forEach(function (v) { io.observe(v); });
+  } else {
+    vues.forEach(function (v) { charger(v.querySelector('iframe')); });
+  }
+
+  function echelle(vue) { vue.style.setProperty('--s', (vue.clientWidth / 1280).toFixed(4)); }
+  if ('ResizeObserver' in window) {
+    var ro = new ResizeObserver(function (entrees) { entrees.forEach(function (e) { echelle(e.target); }); });
+    vues.forEach(function (v) { ro.observe(v); });
+  } else {
+    var tout = function () { vues.forEach(echelle); };
+    window.addEventListener('resize', tout); tout();
+  }
+
+  var bTheme = document.getElementById('b-theme');
+  bTheme.addEventListener('click', function () {
+    clair = !clair;
+    bTheme.setAttribute('aria-pressed', String(clair));
+    document.querySelectorAll('.vue iframe[data-charge]').forEach(charger);
+  });
+  var bUne = document.getElementById('b-une');
+  bUne.addEventListener('click', function () {
+    /* Garder sous les yeux la section en cours de lecture. */
+    var lue = Array.prototype.filter.call(document.querySelectorAll('main section'), function (s) {
+      var r = s.getBoundingClientRect(); return r.top < 200 && r.bottom > 200;
+    })[0];
+    var une = document.body.classList.toggle('une');
+    bUne.setAttribute('aria-pressed', String(une));
+    if (lue) { lue.scrollIntoView(); y = window.scrollY; }
+  });
+
+  /* Aller à l'écran demandé dans l'adresse. Le chargement des polices change la hauteur
+     des sections : on recommence quand elles sont prêtes, tant que la personne n'a pas bougé. */
+  var aBouge = false;
+  ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(function (t) {
+    window.addEventListener(t, function () { aBouge = true; }, { passive: true, capture: true, once: true });
+  });
+  function allerAncre() {
+    if (aBouge || !location.hash) return;
+    var cible = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (cible) { cible.scrollIntoView(); y = window.scrollY; }
+  }
+  requestAnimationFrame(allerAncre);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(allerAncre);
+  window.addEventListener('load', allerAncre);
+  setTimeout(allerAncre, 800);
+})();
+</script>
+</body>
+</html>

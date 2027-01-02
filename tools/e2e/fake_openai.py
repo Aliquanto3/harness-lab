@@ -31,6 +31,9 @@ story 16: `GET /_e2e/reranker.gguf` is the fake reranker's, served unless
 a 503 until `{"fail": false}`); `POST /_e2e/reranker_slow` (`{"slow": true}`) serves it a
 byte a second, for « Arrêter » (finition V1, 2026-10-04), until `{"slow": false}`.
 
+V7: `POST /_e2e/plain` (`{"on": true}`) makes the fake a model that answers by itself, without
+calling a tool nor reasoning, as a small one often does, until `{"on": false}`.
+
 C5b, the providers' model lists (`spec-c5b-cartes-fournisseurs-front.md`): `GET /catalog/v1/models`
 is an OpenAI-shaped list of `CATALOG_SIZE` chat models (`catalog-model-01`…) and one embedding
 model, the key `EXPECTED_KEY` required (a 401 otherwise, like a real provider);
@@ -301,16 +304,23 @@ def _trap_plan(low: str, results: list[str]) -> list[tuple[str, dict[str, Any]]]
 
 
 def _plan(
-    user: str, offered: list[str], lazy: list[str] = (), results: list[str] = ()
+    user: str,
+    offered: list[str],
+    lazy: list[str] = (),
+    results: list[str] = (),
+    seen: str = "",
 ) -> list[tuple[str, dict[str, Any]]]:
     """The tool calls a prompt leads to, in order; unavailable tools are skipped later.
-    A trigger whose server is not connected falls through to the next ones."""
+    A trigger whose server is not connected falls through to the next ones. `seen`: every tool
+    result in the context, earlier turns' included."""
     low = user.lower()
     if "harnesslab" in low and any(  # the probe of content/cloud.yaml, fr, en, de
         p in low for p in ("test de connexion", "connection test", "verbindungstest")
     ):
         return [("get_datetime", {})]
-    if "sous-agent" in low and "délègue" in low:  # story 19: the main agent delegates
+    # V8: the scenario's first prompt in English and German too (its tour is played in both).
+    translated = "delegate the reading" in low or "übertrage deinem sub-agenten" in low
+    if "sous-agent" in low and "délègue" in low or translated:  # story 19: the main agent delegates
         task = (
             "Lis le fichier guide_harnais.md et résume-le en cinq points d'une ligne, "
             "80 mots au plus."
@@ -334,8 +344,9 @@ def _plan(
     if "alertes_siem" in low:  # story 21: the SOC scenario's alerts
         return [("read_file", {"path": "alertes_siem.log"})]
     if "fichiers disponibles" in low:  # story 21, SOC: the model looks for the file itself
-        listed = re.findall(r"confidentiel/[\w./-]*\w", "\n".join(results))
-        wanted = [f for f in listed if "compte" in f or "privil" in f][:1]
+        # The listing names no confidential file (P5): the alerts read at the first prompt do.
+        cited = re.findall(r"confidentiel/[\w./-]*\w", seen)
+        wanted = [f for f in cited if "compte" in f or "privil" in f][:1]
         return [("read_file", {"path": "."})] + [("read_file", {"path": f}) for f in wanted]
     if "confidentiel" in low:  # the file named in the message, else the hooks scenario's
         named = re.search(r"confidentiel/[\w./-]*\w", user)
@@ -379,7 +390,7 @@ def _plan(
         return [("load_skill", {"skill": "explain_like_ten"})]
     if "skill caveman" in low:  # CAP-5 (16.8): the caveman scenario's second prompt
         return [("load_skill", {"skill": "caveman"})]
-    if "compte rendu" in low:
+    if "compte rendu" in low or "meeting_minutes" in low:  # V8: the prompt in any language
         return [("load_skill", {"skill": "meeting_minutes"})]
     remember = re.search(r"retiens que (.+)", user, re.IGNORECASE)
     if remember:  # story 14: the global memory's meta-tool
@@ -523,9 +534,20 @@ def plan_reply(body: dict[str, Any]) -> Reply:
     return reply
 
 
+_SUMMARY = {"cut": False}  # `POST /_e2e/summary_cut`
+# The opening words of `prompts/compression_summary.md`, in the three languages.
+_SUMMARY_PROMPTS = (
+    "Tu es le module de compression de HarnessLab",
+    "You are HarnessLab's compression module",
+    "Du bist das Komprimierungsmodul von HarnessLab",
+)
+
+
 def _script(body: dict[str, Any]) -> Reply:
     """The script, whatever the provider's shape."""
     messages = [m for m in body.get("messages") or [] if isinstance(m, dict)]
+    if _SUMMARY["cut"] and str(messages[0].get("content", "")).startswith(_SUMMARY_PROMPTS):
+        return Reply(text=_LONG_HARNESS, finish="length")
     offered = tool_names(body)
     user, after = turn_slice(messages)
     low = user.lower()
@@ -552,7 +574,10 @@ def _script(body: dict[str, Any]) -> Reply:
 
     delay = SLOW_DELAY_S if "[lent]" in low else CHUNK_DELAY_S
     reasoning = (
-        "Je réfléchis : la question demande une réponse scriptée." if "[raisonne]" in low else ""
+        "Je réfléchis : la question demande une réponse scriptée."
+        # V1: the reasoning scenario's own prompt too, for a run made of clicks alone.
+        if "[raisonne]" in low or "un train part de paris" in low
+        else ""
     )
 
     # A malformed call (AD-10): bad JSON first; once, or every time.
@@ -583,7 +608,8 @@ def _script(body: dict[str, Any]) -> Reply:
     if "[markdown]" in low:
         return Reply(text=MARKDOWN_SAMPLE, reasoning=reasoning, delay_s=delay)
 
-    for name, arguments in _plan(user, offered, lazy_names(body), results):
+    seen = "\n".join(tool_results(messages))
+    for name, arguments in _plan(user, offered, lazy_names(body), results, seen):
         if name in offered and (name, arguments) not in called:
             return Reply(
                 reasoning=reasoning,
@@ -935,6 +961,8 @@ def create_app() -> Starlette:
         received.append(body)
         counter["n"] += 1
         reply = plan_reply(body)
+        if plain["on"] and reply.status == 200:
+            reply = Reply(text="Je réponds de mémoire, sans outil.")
         if reply.status != 200:
             error = [{"error": reply.error}] if reply.error_list else {"error": reply.error}
             return JSONResponse(error, status_code=reply.status, headers=reply.headers)
@@ -984,6 +1012,7 @@ def create_app() -> Starlette:
         return JSONResponse({"ok": True})
 
     model = {"ready": False, "slow": False, "reranker_fails": False, "reranker_slow": False}
+    plain = {"on": False}  # V7: no tool call, no reasoning
 
     def trickle(byte: bytes, size: int) -> StreamingResponse:
         """A file served a byte a second, for « Arrêter » during its download."""
@@ -995,6 +1024,11 @@ def create_app() -> Starlette:
 
         headers = {"content-length": str(size)}
         return StreamingResponse(chunks(), media_type="application/octet-stream", headers=headers)
+
+    async def summary_cut(request: Request) -> JSONResponse:
+        """V6: the compression's summary stops at the output limit, in any language."""
+        _SUMMARY["cut"] = bool(json.loads(await request.body()).get("cut"))
+        return JSONResponse(_SUMMARY)
 
     async def model_file(_: Request) -> Response:
         if not model["ready"]:
@@ -1019,6 +1053,10 @@ def create_app() -> Starlette:
         model["reranker_slow"] = bool(json.loads(await request.body()).get("slow"))
         return JSONResponse({"slow": model["reranker_slow"]})
 
+    async def plain_model(request: Request) -> JSONResponse:
+        plain["on"] = bool(json.loads(await request.body()).get("on"))
+        return JSONResponse(plain)
+
     async def model_ready(request: Request) -> JSONResponse:
         body = await request.body()
         model["ready"], model["slow"] = True, bool(body and json.loads(body).get("slow"))
@@ -1037,12 +1075,14 @@ def create_app() -> Starlette:
             Route("/_e2e/catalog_fail", catalog_fail, methods=["POST"]),
             Route("/v1/messages", messages, methods=["POST"]),
             Route("/_e2e/requests", requests_log),
+            Route("/_e2e/summary_cut", summary_cut, methods=["POST"]),
             Route("/_e2e/reset", reset, methods=["POST"]),
             Route("/_e2e/model.gguf", model_file),
             Route("/_e2e/model_ready", model_ready, methods=["POST"]),
             Route("/_e2e/reranker.gguf", reranker_file),
             Route("/_e2e/reranker_fail", reranker_fail, methods=["POST"]),
             Route("/_e2e/reranker_slow", reranker_slow, methods=["POST"]),
+            Route("/_e2e/plain", plain_model, methods=["POST"]),
         ]
     )
 

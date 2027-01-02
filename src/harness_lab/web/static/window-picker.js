@@ -76,7 +76,11 @@ function build(mount) {
   const panel = withId(el("section", "window-panel"), "window-panel", { role: "dialog", "aria-labelledby": "window-panel-title" });
   panel.hidden = true;
   const sizes = el("fieldset", "window-choices");
-  sizes.append(el("legend", "window-choices-legend", t("main.window.size_legend")), withId(el("div"), "window-choices"));
+  sizes.append(
+    el("legend", "window-choices-legend", t("main.window.size_legend")),
+    withId(el("p", "window-help"), "window-kv-help"),
+    withId(el("div"), "window-choices")
+  );
   const cache = withId(el("fieldset", "window-choices"), "claude-cache", { "data-testid": "claude-cache" });
   cache.append(el("legend", "window-choices-legend", t("main.window.claude_cache_legend")), ...CACHE_CHOICES.map(cacheChoice));
   const current = withId(el("p", "window-current"), "window-current");
@@ -224,8 +228,12 @@ export function renderWindowPicker() {
     input.closest(".window-choice").classList.toggle("is-picked", checked);
   }
   setText($("window-note"), ws.read_note_text);
+  $("window-kv-help").hidden = !ws.kv_help_text;
+  setText($("window-kv-help"), ws.kv_help_text ?? "");
   // V1.3 story 5: Claude's prompt cache; the state (and the reason it is greyed) is the
-  // session's, the browser only lays it out.
+  // session's, the browser only lays it out. S23: shown for an active Claude model only
+  // (the session says so); the saved value stays, shown again at the next Claude model.
+  $("claude-cache").hidden = $("claude-cache-note").hidden = !ws.claude_model_active;
   const cacheReason = claudeCacheApplying
     ? t("main.window.claude_cache_pending")
     : ws.claude_cache_locked_text || (sessionState()?.state !== "idle" ? betweenTurns() : null);

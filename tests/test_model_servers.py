@@ -874,7 +874,7 @@ def test_saved_server_choice_with_the_server_off(monkeypatch, tmp_path, fake):
 
 def test_a_served_embedding_model_is_never_chosen(monkeypatch, tmp_path, fake):
     """E1 (revue): a served model whose GGUF is an embedding one is refused, by the intention
-    and from a saved choice, and stays in « Modèles spécialisés » of the model table."""
+    and from a saved choice, and stays a specialised model, out of the LLM tab (J3)."""
     fake.ollama = False
     fake.model_path = str(
         write_gguf(

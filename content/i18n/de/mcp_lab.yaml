@@ -3,11 +3,7 @@
 # places.
 
 title_text: "MCP-Werkstatt"
-intro_text: >-
-  Das Protokoll MCP (Model Context Protocol) zwischen dem Host (der Anwendung, die das Modell
-  beherbergt) und einem Server (einem eigenen Programm, das Tools anbietet), Nachricht für
-  Nachricht. Eine Sandbox: ein Testraum ohne reale Auswirkung; der MCP-Baustein des Harness
-  ändert sich nicht.
+intro_text: "MCP (Model Context Protocol) ist eine gemeinsame Sprache: Ein externes Programm (der Server) meldet, was es kann, und der Harness nutzt es."
 busy_text: "Derzeit nicht verfügbar: {reason}"
 
 servers_help_text: >-
@@ -23,14 +19,14 @@ handshake_help_text: >-
   das servieren wir: Gerichte à la carte, was wir auf den Tisch stellen, Menüs“ (Fähigkeiten:
   Tools, Ressourcen, Prompts); „Verstanden“ (notifications/initialized); „Die Karte, bitte“
   (tools/list, resources/list, prompts/list). Erst dann wird bestellt.
-handshake_empty_text: "Verbinden Sie sich mit einem Server: Der Handshake erscheint hier, Nachricht für Nachricht."
+handshake_empty_text: "Die Nachrichten zwischen Harness und Server erscheinen hier."
 tools_help_text: >-
   Was der Server über jedes Tool sagt und was das im Kontext kostet, in Tokens (den Wortstücken,
   die das Modell zählt). Mit vollständiger Dokumentation geht jedes Tool ganz hinein (Name,
   Beschreibung, Schema: die Liste seiner Parameter und ihrer Typen); mit Lazy Loading bleibt nur
   eine Zeile in der Beschreibung von load_tool_doc (dem Tool des Harness, das eine Dokumentation
   bei Bedarf lädt), und seine Dokumentation kommt nur hinein, wenn das Modell sie anfordert.
-tools_empty_text: "Verbinden Sie sich mit einem Server: Seine Tool-Dokumentation und ihr Gewicht erscheinen hier."
+tools_empty_text: "Verbinden Sie sich: Was der Server anbietet, erscheint hier."
 call_help_text: >-
   Ein Feld pro Parameter des Tool-Schemas (der Liste seiner Parameter und ihrer Typen); ein
   komplexer Wert wird in JSON eingegeben (einem Datenformat in Textform, zum Beispiel [1, 2]). Der
@@ -76,13 +72,23 @@ transports:
 methods:
   initialize: "Der Client stellt sich vor: Protokollversion, Fähigkeiten des Clients, Name und Version. Der Server antwortet mit der gewählten Version, seinem Namen und seinen Fähigkeiten: den Primitiven, die er anbietet (seinen Arten von Diensten: Tools, Ressourcen, Prompts)."
   "notifications/initialized": "Eine Benachrichtigung, ohne Antwort und ohne ID: Der Client bestätigt, dass die Sitzung offen ist."
-  "server/discover": "Revision 2026-07-28, zustandslos: Der Client fragt den Server, was er anbietet (unterstützte Versionen, Fähigkeiten, Name), ohne eine Sitzung zu öffnen. Jede folgende Anfrage trägt selbst ihre Version und die Fähigkeiten des Clients, in _meta."
+  "server/discover": "Der Client fragt den Server, was er anbietet (Fähigkeiten, Name), ohne eine Sitzung zu öffnen. Jede folgende Anfrage stellt sich selbst vor, in _meta."
   "tools/list": "Der Client fragt nach der Liste der Tools. Jedes Tool kommt mit Name, Beschreibung und dem Schema seiner Argumente: Das legt der Host in den Kontext des Modells."
   "resources/list": "Der Server hat Ressourcen angekündigt: Der Client fragt nach ihrer Liste. Jede Ressource hat eine Adresse (URI), einen Namen und einen Typ; nichts kommt in den Kontext."
   "prompts/list": "Der Server hat Prompts angekündigt: Der Client fragt nach ihrer Liste. Jeder Prompt hat einen Namen, eine Beschreibung und seine Argumente; der Host bietet sie dem Nutzer an, wie Befehle."
   "tools/call": "Der Client bittet den Server, ein Tool mit seinen Argumenten auszuführen; der Server antwortet mit Inhaltsblöcken (Stücken aus Text oder Bild) und isError (wahr, wenn das Tool einen Fehler meldet). Ein JSON-RPC-Fehler dagegen sagt, dass die Anfrage selbst nicht durchging."
   "resources/read": "Der Client fragt den Inhalt einer Ressource über ihre Adresse an; der Server sendet ihn mit Adresse und Typ zurück."
   "prompts/get": "Der Client fragt einen Prompt mit seinen Argumenten an; der Server sendet Nachrichten zurück, die bereit sind, in das Gespräch einzugehen."
+
+# S33: beim Verbinden, was der Harness anfragt und wozu es dient (Fenster 3).
+steps:
+  start: "Der Harness öffnet die Verbindung zum Server. Danach kann er ihn fragen, was er anbietet."
+  initialize: "Der Harness stellt sich vor und fragt den Server, was er anbietet. So weiß er, welche Listen er anfordern kann."
+  "notifications/initialized": "Der Harness bestätigt, dass die Sitzung offen ist. Jetzt kann er die Listen anfordern."
+  "server/discover": "Der Harness fragt den Server, was er anbietet. So weiß er, welche Listen er anfordern kann."
+  "tools/list": "Der Harness fordert die Liste der Tools an. Er zeigt sie dem Modell, das dann eines auswählen kann."
+  "resources/list": "Der Harness fordert die Liste der Ressourcen an: Texte zum Lesen. Das Modell sieht sie nicht: Sie oder die Anwendung fügen eine hinzu."
+  "prompts/list": "Der Harness fordert die Liste der Prompts an: Nachrichten zum Ausfüllen. Sie wählen einen davon aus."
 
 columns:
   user:
@@ -200,13 +206,17 @@ restaurant:
 # G1: die gezeigte Protokollversion (aus der Verbindung gelesen) und der datierte Kasten. Fakten:
 # die Tabelle "Faits MCP vérifiés pour G1" der SPEC des externen Audits, auf modelcontextprotocol.io gelesen.
 revisions:
-  version_text: "Hier gezeigte Protokollversion: {version} (mit dem Server ausgehandelt, aus der Verbindung gelesen)."
+  version_text: "Protokoll {version}, beim Verbinden ausgehandelt."
   version_waiting_text: "Protokollversion: Sie erscheint hier nach der Verbindung, so wie die Verbindung sie aushandelt."
+  short_text: >-
+    MCP entwickelt sich weiter. Vor Juli 2026 eröffneten Client und Server eine Sitzung, indem sie
+    sich vorstellten. Seither steht jede Anfrage für sich.
+  all_changes_text: "Was sich im Protokoll geändert hat"
   title_text: "Was diese Werkstatt zeigt und was sich seither bei MCP geändert hat"
   consulted_text: "Abgerufen am 2026-12-19 auf modelcontextprotocol.io. Aktuelle Protokollversion: 2026-07-28."
   new_title_text: "Neu im Juli 2026 (Revision 2026-07-28)"
   new_items:
-    - "Zustandsloser Modus: Der Handshake (initialize und notifications/initialized) entfällt, ebenso die Sitzung und der Header Mcp-Session-Id. Es ist eine Entfernung, keine Option."
+    - "Stateless-Modus: Der Handshake (initialize und notifications/initialized) entfällt, ebenso die Sitzung und der Header Mcp-Session-Id. Es ist eine Entfernung, keine Option."
     - "server/discover: Jeder Server muss es umsetzen; der Client ruft es auf, wenn er möchte."
     - "Jede Anfrage trägt ihre Version und die Fähigkeiten des Clients in _meta (io.modelcontextprotocol/protocolVersion und io.modelcontextprotocol/clientCapabilities); über HTTP steht die Version zusätzlich im Header MCP-Protocol-Version."
     - "Anfragen mit mehreren Hin-und-Her-Schritten (MRTR) ersetzen die vom Server ausgelösten Anfragen."
@@ -221,22 +231,24 @@ revisions:
 # G8: die Wahl der Revision in der Werkstatt (lokaler Glossar-Server).
 g8_revision:
   legend_text: "Protokollrevision"
-  stateless_label_text: "Zustandslos (2026-07-28)"
-  handshake_label_text: "Mit Handshake (älter)"
+  stateless_label_text: "Stateless (2026-07-28)"
+  handshake_label_text: "Handshake (vorher)"
+  choose_text: >-
+    MCP hat sich im Juli 2026 geändert. Version wählen, Glossar verbinden: „Der Austausch“ zeigt,
+    was neu ist. data.gouv.fr, Microsoft Learn, GitHub: weiter Handshake.
   stateless_help_text: >-
     Revision 2026-07-28: kein Handshake, keine Sitzung. Der Client ruft server/discover auf,
     danach trägt jede Anfrage ihre Version und die Fähigkeiten des Clients in _meta. Kennt der
     Server diese Revision nicht, weicht die Werkstatt auf den Handshake aus und sagt es. Die
     Wahl gilt für die nächste Verbindung.
   handshake_help_text: >-
-    Vorherige Revision (bis 2025-11-25): initialize, dann notifications/initialized öffnen eine
-    Sitzung vor jeder Anfrage. Die Wahl gilt für die nächste Verbindung.
+    Vorherige Revision (bis 2025-11-25): Der Handshake (initialize, dann notifications/initialized)
+    öffnet eine Sitzung vor jeder Anfrage. Die Wahl gilt für die nächste Verbindung.
   network_text: >-
-    Öffentliche Server behalten hier den Handshake: Die Wahl der Revision gilt für das lokale
-    Glossar, das HarnessLab startet.
+    Diese Wahl gilt für das Glossar. Öffentliche Dienste behalten den Handshake.
   why_label_text: "Warum kein Handshake?"
   why_text: >-
-    In Revision 2026-07-28 ist das Protokoll zustandslos: kein initialize und kein
+    In Revision 2026-07-28 ist das Protokoll stateless: kein initialize und kein
     notifications/initialized mehr, keine Sitzung mehr. Der Client fragt den Server, was er
     anbietet (server/discover), danach stellt sich jede Anfrage selbst vor, mit ihrer Version
     und den Fähigkeiten des Clients in _meta. Wie im Restaurant: Man verlangt die Karte, ohne
@@ -250,6 +262,16 @@ g8_revision:
   fallback_no_cause_text: >-
     Dieser Server spricht die Revision 2026-07-28 nicht: Die Werkstatt ist auf den Handshake
     ausgewichen, in Version {version}.
+
+# S32: folded in the first window, above the two schemas of the former Architecture pane.
+purpose:
+  title_text: "Wozu dient das?"
+  lead_text: "Ohne MCP schreibt jede Anwendung für jeden Dienst eine eigene Anbindung. Mit MCP genügt eine einzige."
+  sandbox_text: >-
+    Das Protokoll MCP (Model Context Protocol) zwischen dem Host (der Anwendung, die das Modell
+    beherbergt) und einem Server (einem eigenen Programm, das Tools anbietet), Nachricht für
+    Nachricht. Eine Sandbox: ein Testraum ohne reale Auswirkung; der MCP-Baustein des Harness
+    ändert sich nicht.
 
 before:
   banner_text: "Prinzipskizze: Nichts wird erfasst"

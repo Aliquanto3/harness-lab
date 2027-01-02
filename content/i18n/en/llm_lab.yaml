@@ -3,14 +3,15 @@
 
 title_text: "LLM workshop: inside the model"
 intro_text: >-
-  An LLM (Large Language Model) is the model that writes the text.
-  No bricks here: no system prompt, no history, no tools, no memory. We look at what the
-  model does by itself: split the text into tokens, turn them into vectors, then produce
-  an answer, token by token. This screen works on the workshop's active model, without
-  touching its conversation.
+  An LLM (Large Language Model) is the model that writes the text. No bricks here: no system
+  prompt, no history, no tools, no memory. We look at what the model does by itself: split the
+  text into tokens, give each one a vector (a list of numbers), then produce an answer, token
+  by token. The Input, the Output and the Generation calculate with the reference model, a small
+  fixed model; the Transformation shows measurements made in advance in that same model; “Around
+  the model” uses the workshop's active model, without touching its conversation.
 change_model_text: "Change model in the workshop"
 active_model_text: "Active model"
-no_model_text: "No active model: choose one in the workshop."
+no_model_text: "No active model: choose one on the Models page."
 busy_text: "Unavailable for now: {raison}"
 
 sections:
@@ -49,7 +50,7 @@ sections:
     answers_text:
       - "Because the next token is drawn at random among the candidates, according to their probability. Another draw can give another token, then another continuation."
       - "Only the draw. The model computes the same scores; the temperature changes how the chances are drawn from them: low, it tightens them on the best candidates, high, it spreads them."
-      - "Top-k keeps a fixed number of candidates, top-p keeps a group that adds up to a given probability, min-p drops those too far below the most probable one."
+      - "Top-k keeps a fixed number of candidates, top-p keeps a group that adds up to a given probability, min-p drops those too far below the most probable one. The three settings are at step 3, hidden in the “Essential” view: click {complet} to show them."
       - "Set the temperature to 0: a local model then always takes the most probable token. With a cloud provider, nothing guarantees it."
   loading:
     title_text: "Loading the model"
@@ -62,7 +63,7 @@ sections:
       - "What changes between a loaded file, a local server and a cloud model?"
     answers_text:
       - "The model must first be read from the disk and placed in memory. The next calls find it ready."
-      - "Roughly the size of its file, in memory or on the graphics card, plus room for the context. The detail of the last load is shown above."
+      - "Roughly the size of its file, in memory or on the graphics card, plus room for the context. The detail of the last load is shown below."
       - "A file is loaded by HarnessLab itself, a local server loads it on its side, and a cloud model is not loaded here: it runs at its provider."
   reading:
     title_text: "Reading the prompt"
@@ -80,22 +81,18 @@ sections:
       - "The window is the model's working memory: what it reads and what it writes share the same room. If the prompt fills it, nothing is left to answer."
   generation:
     title_text: "Generation"
-    intro_text: >-
-      The model produces its answer one token at a time: each token drawn is read back to
-      draw the next one.
+    intro_text: "The reference model continues the text of step 1 twice, with two settings, one token at a time: each token drawn is read back to draw the next one."
     questions_text:
       - "Why does the answer come token by token?"
       - "Could the model have chosen another token at this point?"
       - "Do two different settings give two different answers?"
     answers_text:
       - "Because each token depends on the ones before it: the model can only compute the next one once the previous one is drawn."
-      - "Yes, the draw is random among the candidates. Click a chip to see the other candidates and their probability."
-      - "Often yes: the settings change the candidates kept and their chance of being drawn. At temperature 0, a local model always gives the same answer; a cloud provider does not guarantee it."
+      - "Yes, the draw is random among the candidates. Hover a generated word to see the other candidates and their probability."
+      - "Often yes: the settings change the candidates kept and their chance of being drawn. At temperature 0, the reference model always takes the most probable token."
   reasoning:
     title_text: "Reasoning"
-    intro_text: >-
-      A reasoning model first writes out its thinking, then its answer. Both are tokens,
-      produced in the same way.
+    intro_text: "A reasoning model first writes out its thinking, then its answer. Both are tokens, produced in the same way. Ask the same question twice, without thinking then with it, and compare."
     questions_text:
       - "Where does the model “think”?"
       - "Does the thinking cost tokens, like the answer?"
@@ -106,14 +103,14 @@ sections:
       - "To limit time and tokens: a very long thinking delays the answer and can fill the window."
 
 # Lot 6 of 2026-10-04: the model's loop in three stacked stages, in place of sections 1 and
-# 2. INPUT and OUTPUT are real (read in the engine), the TRANSFORMATION is illustrative: only
-# its dimensions are read.
+# 2. INPUT and OUTPUT are real (read in the engine), the TRANSFORMATION shows
+# recorded measures (S9).
 stages:
   show_all_text: "Show all"
   input:
     title_text: "Input"
     subtitle_text: "the text becomes numbers"
-    tag_text: "Real · the model's tokenizer"
+    tag_text: "Real · reference model: {modele}"
     link_text: "the identifiers go into the model"
     rows:
       text_text: "Text"
@@ -145,145 +142,339 @@ stages:
     column_label_text: "{texte} → token {token} → identifier {id}"
     produced_label_text: "{texte} → token {token} → identifier {id}, drawn by the engine and added at the end"
     bos_text: "Before these tokens, the engine also reads {bos}: the begin-of-text token this model asks for."
-    example_tag_text: "Example · illustrative tokens"
+    example_tag_text: "Example · recorded with Granite 4.0 350M"
     example_text: >-
-      Example: a text split as a tokenizer would, with illustrative ids. Split your text: its
-      real tokens will replace these.
-    example_cloud_text: >-
-      An example of splitting, not this model's: its tokenizer is at its provider. For your
-      text, HarnessLab only gives the estimate alongside.
+      Example recorded with Granite 4.0 350M: the split of “La capitale de la France est la ville de”.
+      Split your text: its real tokens will replace these.
+    example_tokens: ["La", " capit", "ale", " de", " la", " France", " est", " la", " ville", " de"]
+    example_ids: [8921, 61510, 1604, 409, 1208, 9822, 1826, 1208, 39973, 409]
   transfo:
     title_text: "Transformation"
-    subtitle_text: "the numbers go through the model's layers (its stages of computation)"
-    tag_text: "Illustrative · real dimensions"
+    subtitle_text: "what each layer (a stage of computation) does with the sentence"
+    tag_text: "Measured in advance · not live"
     link_text: "the last token's vector is compared with the whole vocabulary"
+    source_text: >-
+      Values measured in advance, on {date}, in {modele}, the reference model, small and fixed
+      (file {fichier}), on three fixed sentences. Nothing is computed live for them, and the
+      active model changes nothing to it.
+    other_text_text: >-
+      The text of step 1 is different: this step keeps its own sentences, the only ones measured in
+      advance.
+    unavailable_text: >-
+      The measures of this step cannot be read (content/llm_transformation.json). The rest of the
+      page works.
+    walk_label_text: "The steps of the Transformation"
+    country_label_text: "The country:"
+    prev_text: "Previous"
+    next_text: "Next: {pas}"
+    restart_text: "Back to the first step"
+    phrase_label_text: "Sentence: {phrase}"
+    sheet_title_text: "Vector of {dernier}: the first {n} numbers out of {largeur}"
+    sheet_label_text: "Extract of the vector of {dernier}"
+    before_text: "Before"
+    after_text: "After"
+    word_text: "{traduction} ({mot})"
+    sheet_word_text: "{mot} ({traduction})"
+    no_space_text: "{mot}, no space before"
+    blank_text: "(blank)"
+    broken_text: "(incomplete character)"
+    city_word_text: "ville (city)"
+    added_text: >-
+      In reality, the model reads the vector only once, after layer {couches}: the readings in
+      between are added for this page.
+    fragments_text: >-
+      A token is not always a whole word: some lines are pieces of words or signs.
+    phrases:
+      france:
+        country_text: "France"
+        translation_text: "The capital of France is the city of"
+      italy:
+        country_text: "Italy"
+        translation_text: "The capital of Italy is the city of"
+      spain:
+        country_text: "Spain"
+        translation_text: "The capital of Spain is the city of"
+    words:
+      London: "London"
+      Paris: "Paris"
+      Rome: "Rome"
+      Madrid: "Madrid"
+      Florence: "Florence"
+      Naples: "Naples"
+      Milan: "Milan"
+      Barcelona: "Barcelona"
+      France: "France"
+      Québec: "Quebec"
+      city: "city"
+      City: "City"
+      cities: "cities"
+      town: "town"
+      ciudad: "city"
+      capitals: "capitals"
+      centre: "centre"
+      Centre: "Centre"
+      neighbourhood: "neighbourhood"
+      Birth: "Birth"
+      births: "births"
+      redirects: "redirects"
+      zdarma: "free"
+      vida: "life"
+      Monday: "Monday"
+      Tuesday: "Tuesday"
+      dog: "dog"
+      cat: "cat"
+      king: "king"
+      blue: "blue"
+      bread: "bread"
+    mine:
+      tag_text: "Computed on this PC · reference model"
+      source_text: >-
+        Values computed on this PC, at {heure}, in {modele}, the reference model, small and
+        fixed (file {fichier}), on your text.
+      # S24 : un modèle plus grand, nommé.
+      tag_model_text: "Computed on this PC · {modele}"
+      source_model_text: "Values computed on this PC, at {heure}, in {modele} (file {fichier}), on your text."
+      models_label_text: "Model that reads your text"
+      model_text: "Model: {modele}"
+      running_model_text: "{modele} is reading your text, layer after layer…"
+      loading_model_text: "HarnessLab is checking and loading {modele}: about ten seconds, more if the disk is slow. The reading follows."
+      back_text: "Back to {defaut}: {modele} cannot read your text. {raison}"
+      try_text: "Try with my text"
+      mine_text: "My text"
+      checking_text: "Checking the engine…"
+      running_text: "The reference model is reading your text, layer after layer…"
+      stop_text: "Stop"
+      empty_text: "Step 1 is empty: write a text of {limite} tokens at most there."
+      changed_text: "The text read here is {lu}. The one in step 1 is different."
+      again_text: "Read the text of step 1"
+      drawn_text: "The tokens added in step 3 are not read here: only your text is."
+      head_text: "At the output, {mot} leads, at {p}."
+      settled_text: "In these readings, it leads from layer {couche} on."
+      last_only_text: "In these readings, it leads at the last layer only ({couche})."
+      changes_text:
+        one: "From one layer to the next, the leading token changes {n} time."
+        other: "From one layer to the next, the leading token changes {n} times."
+      note_text: >-
+        They often have nothing to do with the text and do not say what the model “thinks”.
+      no_arc_text: >-
+        No line here: the very first token is left out, and nothing is left to draw before {dernier}.
     steps:
-      embed:
-        title_text: "Embeddings: each identifier fetches its row"
+      sheets:
+        name_text: "Vectors"
+        alone_text: >-
+          The last word alone is not enough to guess the next one. After “a cup of”, you would probably
+          write “tea”; after “a pair of”, probably “shoes”. Yet the last word is the same.
+        title_text: "Each piece of a word becomes a vector"
         text_text: >-
-          The embedding table has one row per token of the vocabulary. The identifier picks its
-          row: a vector of numbers learned in training, which encodes what the model “knows”
-          of the token, alone, without context. A given token has the same vector in every
-          sentence.
-      attention:
-        title_text: "Layer 1 · attention: the tokens look at each other"
+          The model does not handle words, but numbers. It replaces each piece of a word (token)
+          with a vector: a list of {largeur} numbers, set during training. One number alone means
+          nothing. What matters is that related words have vectors that look alike.
+        choose_text: "Choose a word"
+        question_text: "Which vectors look like that of {mot}?"
+        scale_text: >-
+          1: the closest likeness. Around 0: no likeness. Measured in the model, which mostly knows
+          English.
+        start_text: >-
+          To write what comes next, the model reads only the last vector, the one of {dernier}. At
+          the start, it says nothing about {pays}: there is no way to find the right city.
+        read_text: >-
+          Reading the vector means comparing it with a reference list, separate from the vectors of
+          the sentence: one entry for each token the model knows. The better a token matches, the
+          more likely it is to be written.
+        need_text: >-
+          So {pays} has to reach this vector. That is the work of the {couches} layers. Each one
+          makes two moves: look at the words before (attention), then compute from this vector
+          alone.
+      look:
+        name_text: "Attention"
+        order_text: >-
+          Example written by hand, not measured: “The dog chases the cat” and “The cat chases the
+          dog”. Same words, another order, another meaning. So attention is also given the position
+          of each word.
+        title_text: "First move: attention"
         text_text: >-
-          Each token looks at the tokens before it and takes what concerns it. Here, {dernier}
-          (the last one) looks mostly at {cible}: the thickest line. Its vector changes: it
-          now knows what the text is about.
-      mlp:
-        title_text: "Layer 1 · MLP: each token, alone, goes through a wider network"
+          Attention means looking at the other words. This is layer {couche}. The vector of
+          {dernier} takes information from the earlier vectors (thick line: it takes more). The
+          largest share goes to the very first token, as often: that says little about the sentence.
+          Among the rest, {cible} comes first, with {p}.
+        added_text: "What it took"
+        addition_text: >-
+          Just look at the addition: nothing is replaced, the layer adds numbers to the vector.
+        before_text: "Read before"
+        after_text: "Read after attention"
+        change_text: >-
+          Before this move, {avant} was in the lead, at {p_avant}. After it, {apres} is, at
+          {p_apres}.
+        note_text: >-
+          For the curious: the layer looks in {tetes} ways at once, the line gives their
+          average. The very first token receives {p} of the whole look. It is not drawn:
+          the percentages share the rest, which also counts the look of {dernier} at
+          itself.
+        trial_text: >-
+          These readings are trials along the way, made for us: the model itself only
+          reads at the end.
+      compute:
+        name_text: "Compute"
+        title_text: "Second move: compute, alone"
         text_text: >-
-          The MLP (multilayer perceptron) is a small neural network. The vector goes
-          through it: it widens (more neurons), a few
-          neurons light up, then it comes back to its size. This is where the model adds
-          learned knowledge. The same network applies to each token, separately.
-      attention_2:
-        title_text: "Layer 2 · attention"
+          Still layer {couche}. This time, {dernier} looks at no one. A computation learned during
+          training starts from what the vector already holds and adds more numbers to it.
+        added_text: "What the computation adds"
+        before_text: "Read before computing"
+        after_text: "Read after"
+        changed_text: >-
+          After the first move, the vector led mostly to {premier} and {second}. After the second,
+          {reponse} takes the lead, at {p}.
+        kept_text: >-
+          With {pays}, {reponse} was already in the lead after the first move, at {p_avant}, and
+          stays there after the computation, at {p_apres}.
+        try_text: "Choose {autre} to see this second move change the answer."
+        not_final_text: >-
+          This is not the final answer yet: the vector changes up to layer {couches}, and {reponse}
+          ends at {p}, still first.
+        learned_text: >-
+          Nobody wrote this answer in the program: it comes from settings found during training.
+        not_final_behind_text: >-
+          This is not the final answer yet: at layer {couches}, {reponse} ends at {p}, and
+          {tete} comes first, at {p_tete}.
+      layers:
+        name_text: "Repetition ({couches} layers)"
+        title_text: "The same vector, completed {couches} times"
         text_text: >-
-          The same operation, with other weights: each layer learns to look for something
-          else (grammar, meaning, what was just said…).
-      mlp_2:
-        title_text: "Layer 2 · MLP"
-        text_text: "The same operation, with another network."
-      skip:
-        title_text: "… and so on, layer after layer"
+          All the layers make these two moves, each with its own settings. The answer read changes
+          because the vector changed between two readings. The way it is read stays the same.
+        choose_text: "Choose a layer to read the vector at that point"
+        read_text: "Vector read after layer {couche}"
+        one_text: "Layer {de}"
+        pair_text: "Layers {de} and {a}"
+        range_text: "Layers {de} to {a}"
+        phases:
+          start_text: >-
+            The reading mostly gives {dernier} itself back, or pieces unrelated to the sentence.
+          words_text: >-
+            Words for “city” appear, often in English. The reading is still hesitant.
+          cities_text: >-
+            Names of large cities arrive, but the right one is not in the lead yet: {tete} is.
+          answer_text: >-
+            The right city takes the lead: {reponse}, at {p} at the output. The experiment “hide a
+            word” shows how much the country matters.
+      hide:
+        name_text: "Experiment: hide a word"
+        next_text: "hide a word"
+        title_text: "Experiment: what if a word is hidden from it?"
         text_text: >-
-          The vectors go through the model's {couches} layers, each doing attention then MLP.
-          Each layer adds a little to the vector without erasing what it carried.
-      final:
-        title_text: "The last token's vector leaves for the Output"
+          {dernier} is kept from looking at {mot} in a single layer, then the computation goes on to
+          the end. The model does not do this when it answers: the experiment shows where this word
+          counts. Each bar gives the final probability of {reponse} for the layer where the word is
+          hidden.
+        choose_text: "Choose the hidden word"
+        button_text: "Hide {mot}"
+        headline_text: >-
+          Final probability of {reponse}: {p} with nothing hidden, {p_cache} if the word is hidden
+          in layer {couche}
+        bar_text: "Hidden in layer {couche}: {p}"
+        nothing_text: "Nothing hidden"
+        hidden_text: "{mot} hidden in layer {couche}"
+        country_effect_text: >-
+          When the country is hidden in layer {couche}, {reponse} falls from {p} to {p_cache}.
+          Hidden in another layer, {reponse} stays between {min} and {max}. In this model and for
+          this sentence, layer {couche} is therefore where looking at the country counts most.
+        city_effect_text: >-
+          Whatever the layer, {reponse} stays between {min} and {max}, against {p} with nothing
+          hidden: no layer is decisive. In this experiment, hiding this word changes the answer far
+          less than hiding the country in layer {couche}.
+        note_text: "Another kind of sentence or another model could give another decisive layer."
+      film:
+        name_text: "The film"
+        title_text: "The film: {couches} layers, {gestes} moves"
         text_text: >-
-          Only the last token's vector is used to predict what comes next: it sums up
-          everything before it. It is compared with each token of the vocabulary (stage 3).
-    attention_alone_text: >-
-      Each token looks at the tokens before it and takes what concerns it. Here, {dernier} is
-      alone: it can only look at itself.
-    skip_unknown_text: >-
-      The vectors go through all the model's layers, each doing attention then MLP. Each layer
-      adds a little to the vector without erasing what it carried.
-    moe_mlp_text: >-
-      Here, the MLP is a mixture of experts: a router picks a few small networks (the experts)
-      among many, and only those compute.
-    example_text: "example: split a text, its real tokens will replace these"
-    example_tokens: ["Hello", ",", " how", " are", " you"]
-    example_ids: [9707, 11, 1246, 525, 498]
-    labels:
-      tokens_text: "Tokens"
-      ids_text: "Identifiers"
-      vectors_text: "Vectors"
-      drawn_text: "{n} numbers drawn"
-      of_text: "out of {dimension}"
-      table_text: "Embedding table"
-      table_rows_text: "{vocabulaire} rows × {dimension}"
-      attention_text: >-
-        Drawn: what {dernier} looks at, for a single attention head (a layer looks in
-        several ways in parallel, one per head; in reality: {tetes}, every token does the
-        same).
-      self_text: "{p} itself"
-      mlp_title_text: "MLP · {entree} → {cachee} → {entree} neurons"
-      mlp_real_text: "in reality: {mlp}"
-      input_text: "input"
-      output_text: "output"
-      mlp_note_text: "Drawn for the last token; every other token goes, alone, through the same network."
-      moe_title_text: "Router → 2 active experts"
-      moe_drawn_text: "6 drawn; in reality {actifs} out of {experts}"
-      moe_drawn_any_text: "6 drawn; in reality {experts} experts"
-      expert_text: "expert {n}"
-      expert_active_text: "expert {n} · active"
-      moe_note_text: >-
-        Drawn for the last token; for every other token, the router picks other experts.
-      layers_text: "layer 3 … layer {couches}: attention then MLP, every time"
-      layers_unknown_text: "layer 3 … last layer: attention then MLP, every time"
-      final_text: "to the Output: compared with the vocabulary's {vocabulaire} tokens"
-    panel:
-      facts_title_text: "In reality, for {modele}"
-      width_text: "vectors of {dimension} numbers"
-      table_text: "embedding table: {vocabulaire} × {dimension}, that is {parametres} learned numbers"
-      table_only_text: "embedding table: {vocabulaire} × {dimension}"
-      layers_text: "{couches} layers, each: attention ({tetes}) then MLP ({mlp})"
-      layers_unknown_text: "each layer: attention ({tetes}) then MLP ({mlp})"
-      heads_text: "{tetes} attention heads"
-      heads_kv_text: "{tetes} attention heads, {kv} K/V (key and value heads, shared between them)"
-      mlp_text: "{dimension} → {largeur} → {dimension}"
-      moe_text: "{experts} experts of {dimension} → {largeur} → {dimension}, {actifs} active per token"
-      moe_any_text: "{experts} experts of {dimension} → {largeur} → {dimension}"
-      stack_title_text: "The model's layers"
-      stack_none_text: "no layer crossed yet"
-      stack_now_text: "layer {n} of {couches}"
-      stack_hybrid_text: "layer {n} of {couches} · solid: full attention, dashed: recurrent"
-      stack_done_text: "{couches} layers crossed"
-      stack_unknown_text: "number of layers unknown for this model"
-      unknown_text: "Dimensions unknown for this model: HarnessLab cannot read them."
-    note_text:
-      one: >-
-        The engine exposes neither the attention weights nor the hidden states: {n} token, 8
-        numbers per vector and a handful of neurons show the shape of the computation; the
-        colours are made up, the panel's figures are the model's.
-      other: >-
-        The engine exposes neither the attention weights nor the hidden states: {n} tokens, 8
-        numbers per vector and a handful of neurons show the shape of the computation; the
-        colours are made up, the panel's figures are the model's.
-    banner_title_text: "Simplified diagram, inaccurate for this architecture."
-    banner_hybrid_text: >-
-      {modele} is hybrid: only one layer in {intervalle} does full attention; the others are
-      recurrent layers (a state of fixed size), drawn here as attention layers.
-    banner_hybrid_any_text: >-
-      {modele} is hybrid: some or all of its layers are recurrent layers (a state of fixed
-      size), drawn here as attention layers.
-    banner_moe_text: >-
-      The MLP of {modele} is a mixture of experts: for each token, a router picks {actifs}
-      experts out of {experts}. The diagram draws 6 of them, 2 active.
-    banner_moe_any_text: >-
-      The MLP of {modele} is a mixture of {experts} experts: for each token, a router picks a
-      few. The diagram draws 6 of them, 2 active.
-    unknown_architecture_text: >-
-      Architecture not read for this model: the dense decoder transformer's diagram by
-      default (the most common architecture of LLMs).
+          You know each move. Here they are one after the other, on the vector of {dernier}. To read
+          a move at your own pace, pause the film.
+        play_text: "Play the film"
+        pause_text: "Pause"
+        again_text: "Watch again"
+        previous_text: "Previous move"
+        next_text: "Next move"
+        position_text: "Position in the film"
+        speed_text: "Speed"
+        slow_text: "Slow"
+        normal_text: "Normal"
+        fast_text: "Fast"
+        legend_text: "One column per layer: attention above, computation below."
+        slowed_text: "Slowed down: read what happens here"
+        slow_cities_text: "Slowed down at layer {couche}, where the name of a city takes the lead."
+        slow_decisive_text: "Slowed down at layer {couche}, where hiding {pays} changes the answer most."
+        reading_text: "What the vector would give if it were read now"
+        others_text: "All the other tokens"
+        others_named_text: "All the other tokens, including {mot} ({p})"
+        lead_text: "Leading the reading: {mot}, at {p}."
+        start_text: "Start"
+        start_effect_text: "The vector of {dernier} as training set it, before any layer."
+        look_text: "Layer {couche} of {couches}: attention"
+        look_effect_text: >-
+          The first token takes the most. Thickest line: {cible}, {p} of the rest.
+        decisive_text: >-
+          This is the decisive layer of the experiment: if {pays} is hidden here, {reponse} ends at
+          {p_cache} instead of {p}.
+        compute_text: "Layer {couche} of {couches}: compute"
+        compute_effect_text: "{dernier} looks at no one: a computation adds numbers to its vector."
+        cities_text: "It is a city, but not the right one yet."
+        end_text: "End: one more word"
+        end_effect_text: >-
+          This time, the model really reads the vector: {reponse} is in the lead, at {p}. The film
+          adds this word, the most likely one, to the sentence. To find the next one, it all starts
+          again.
+        note_text: >-
+          The other words make the same moves at the same time, each on its own vector. A word never
+          looks at those after it. As in “Attention”, the very first token is left out. The film is
+          slowed down a lot.
+        groups:
+          city_text: "A word for “city”"
+        look_effect_other_text: >-
+          Leaving out the very first token, the thickest line comes from {cible}: {p}.
+        end_drop_text: >-
+          The last computation brought {reponse} back from {avant} to {apres}.
+    more:
+      summary_text: "Going further: “attention” and “Transformer”"
+      new_tab_text: "opens in a new tab"
+      names_title_text: "The real names"
+      names:
+        - screen_text: "Compute"
+          name_text: "the feed-forward network, or MLP"
+        - screen_text: "The whole"
+          name_text: "a Transformer, the T in GPT (Generative Pre-trained Transformer)"
+      blocks:
+        - title_text: "Where it comes from"
+          facts:
+            - fact_text: "Attention was already used in 2014, to help a machine translator."
+              link_text: "2014 paper"
+              url: "https://arxiv.org/abs/1409.0473"
+            - fact_text: >-
+                In June 2017, eight authors who worked at Google build the whole model around it and
+                name it the Transformer. Their experiments are mostly about translation.
+              link_text: "“Attention Is All You Need”"
+              url: "https://arxiv.org/abs/1706.03762"
+            - fact_text: "On 30 November 2022, OpenAI opens ChatGPT to the public."
+              link_text: "OpenAI's announcement"
+              url: "https://openai.com/index/chatgpt/"
+        - title_text: "Not only text"
+          facts:
+            - fact_text: >-
+                An image can be cut into small squares. Each square gets a vector, and the same moves
+                apply.
+              link_text: "2020 paper"
+              url: "https://arxiv.org/abs/2010.11929"
+            - fact_text: "So can a sound, once drawn as an image of its frequencies."
+              link_text: "2021 paper"
+              url: "https://arxiv.org/abs/2104.01778"
+            - fact_text: >-
+                A multimodal model can thus have words and pieces of an image look at each other.
+              link_text: "2021 paper on text and images"
+              url: "https://arxiv.org/abs/2102.03334"
   output:
     title_text: "Output"
     subtitle_text: "from the vector to the next token"
-    tag_text: "Real · probabilities and draw"
+    tag_text: "Real · reference model: {modele}"
     steps:
       logits:
         title_text: "Logits."
@@ -300,6 +491,8 @@ stages:
         text_text: >-
           The engine draws a token by these chances. Added at the end, it is read again with
           everything else to draw the next one: that is the whole generation.
+    sofar_label_text: "The text so far"
+    sofar_last_text: "latest"
     logits_title_text: "Logits"
     logits_text: "one score per token of the vocabulary, turned into a probability: the 6 most probable after “{fin}”"
     logits_start_text: "one score per token of the vocabulary, turned into a probability: the 6 most probable at the start of the answer"
@@ -324,30 +517,36 @@ stages:
     running_text: "The engine is drawing a token…"
     reading_text: "The engine is reading the next token's probabilities, drawing none…"
     end_text: "The engine drew its end token: for it, the text stops here. Nothing to add."
-    raw_text: "Here, the engine reads the text as is, without the chat template: it continues it. “Generate” (section 6) reads it as a message and answers it."
+    raw_text: "Here, the engine reads the text as is, without the chat template: it continues it, as at stage 4. Part B, “Around the model”, sends it as a message, and the model answers it."
     limit_text: "64 tokens added at most: remove one, or change the text."
     step_token_text: "Candidates of the token the engine drew: {texte}."
     help_text: "What this setting does"
     tokenize_first_text: "First split this text into tokens (stage 1)."
     example:
-      tag_text: "Example · illustrative probabilities"
-      note_text: "An illustrative example, not the model's computation: the settings move it as they move the real draw."
-      unsupported_text: "It only moves the example."
+      tag_text: "Example · recorded with Granite 4.0 350M"
+      note_text: "Example recorded with Granite 4.0 350M on “La capitale de la France est la ville de”, not the computation of your text: the settings move it as they move the real draw."
       drawn_text: "example"
       chip_label_text: "{texte}, drawn in the example"
       candidates:
-        - {text: "?", p: 0.48}
-        - {text: " doing", p: 0.17}
-        - {text: " today", p: 0.09}
-        - {text: ",", p: 0.06}
-        - {text: "!", p: 0.04}
-        - {text: " all", p: 0.03}
-      tail: 0.13
+        - {text: " Paris", p: 0.774}
+        - {text: " Lyon", p: 0.062}
+        - {text: " Mon", p: 0.019}
+        - {text: " Marseille", p: 0.019}
+        - {text: " Str", p: 0.016}
+        - {text: " N", p: 0.016}
+      tail: 0.094
 
 tokenization:
   prompt_label_text: "Text to split"
-  placeholder_text: "Write a text, for example: Hello, how are you?"
-  default_text_text: "Hello, how are you?"
+  placeholder_text: "Write a text, for example: La capitale de la France est la ville de"
+  default_text_text: "La capitale de la France est la ville de"
+  examples_label_text: "Example texts:"
+  example_texts: ["La capitale de la France est la ville de", "Janvier, février, mars,"]
+  counter_text: "{n} / {max}"
+  ready_text: "{tokens}. Step 2 is ready."
+  ready_link_text: "Go down to the Transformation"
+  loading_witness_text: "Loading the reference model, then splitting…"
+  witness_missing_text: "Splitting unavailable: the reference model cannot compute."
   button_text: "Split into tokens"
   running_text: "Splitting…"
   token_noun:
@@ -365,9 +564,6 @@ tokenization:
     Special token: a template marker (start or end of a message), read as a single token.
   blanks_text: "␣ marks a space, ↵ a line break: they are tokens like any other."
   exact_text: "Exact split, by the active model's tokenizer."
-  estimate_text: >-
-    Harness estimate: ≈ {estimation_phrase} ({caracteres_phrase}, at {ratio} characters per
-    token).
   empty_text: "Split a text: its tokens will appear here."
 
 vectorization:
@@ -390,7 +586,8 @@ vectorization:
     layers_only_caption_text: "{couches} layers"
 
 sampling:
-  reset_text: "Back to the harness values"
+  reset_text: "Reset the settings"
+  start_text: "At the start: temperature {a} (A) and {b} (B)."
   view_label_text: "Settings display"
   view_essential_text: "Essential"
   view_full_text: "Full"
@@ -398,7 +595,6 @@ sampling:
     Essential mode: only the temperature acts. The other settings are set to their neutral
     value, with no effect, while you are in essential mode; "Full" shows them and brings
     back your values.
-  unsupported_text: "Not adjustable"
   settings:
     temperature:
       label_text: "Temperature"
@@ -424,18 +620,31 @@ sampling:
         one; 0 discards nothing.
 
 reading:
-  empty_text: "Generate an answer: the prompt rendered by the model's template will appear here."
-  rendered_label_text: "Prompt rendered by the template (exact text sent to the model)"
-  body_label_text: "JSON body sent to the provider (the template is applied on its side)"
+  empty_text: "Click “Send this prompt”: the answer, the exact text the model receives, the room taken in the window, the delay before the first token and the rate will show here."
+  send_text: "Send this prompt"
+  send_note_text: "The active model receives this text, wrapped by its template, with no history and no system prompt, with the settings of stage 3. HarnessLab does not ask it to think, even if thinking is on in the workshop; a model that always reasons thinks all the same."
+  rendered_label_text: "Text sent to the model, wrapped by its template"
+  body_label_text: "Text sent: JSON body received by the provider (the template is applied on its side)"
   token_noun:
     one: "{n} token"
     other: "{n} tokens"
   tokens_text: "{tokens_phrase} to read, output reserve of {reserve_phrase}"
   waiting_text: "Reading the prompt… {duree}"
   first_token_text: "First token after {duree}"
-  read_rate_text: "Reading rate: {debit} tokens/s"
-  read_rate_unknown_text: "Reading rate: not reported by this engine."
+  read_rate_label_text: "Read speed"
+  output_rate_label_text: "Output speed"
+  rate_value_text: "{debit} tokens/s"
+  stopped_column_text: "Answer interrupted"
+  failed_column_text: "Answer failed"
   sampling_text: "Sampling sent: {reglages}"
+  prompt_label_text: "The prompt to send"
+  follow_text: "This text follows the Input's (stage 1) as long as you do not change it."
+  own_text: "You changed this text: the Input's no longer replaces it."
+  restore_text: "Take the Input's text again"
+  empty_field_text: "Write a text to send."
+  too_long_text: "Text too long: {max} characters at most."
+  answer_title_text: "Answer"
+  no_answer_text: "No answer."
 
 generation:
   button_text: "Generate"
@@ -448,7 +657,6 @@ generation:
   fragments_text:
     one: "{tokens} fragment received"
     other: "{tokens} fragments received"
-  rate_text: "Output rate: {debit} tokens/s"
   cloud_text: >-
     Cloud model: these are [[g:fragment|fragments]] received from the provider, not tokens one
     by one. The provider groups the tokens as it likes before sending them.
@@ -459,7 +667,6 @@ generation:
   legend_text: >-
     The colours (blue, orange) alternate from one chip to the next without meaning anything:
     they only separate a token from its neighbour.
-  sent_summary_text: "See the prompt sent to the model"
   status:
     completed: "Answer complete."
     cancelled: "Generation stopped."
@@ -471,6 +678,24 @@ loading:
   running_text: "Loading… {duree}"
   total_text: "{modele}: {statut} in {duree}"
   local_text: "Local: CPU RAM, no GPU. The model runs on this workstation's processor."
+  blocks:
+    read:
+      name_text: "Read the file"
+      sub_text: "from the disk"
+    place:
+      name_text: "Place in memory"
+      sub_text: "the model's weights"
+    context:
+      name_text: "Reserve the context"
+      sub_text: "its working memory"
+    ready:
+      name_text: "Ready"
+      sub_text: "once per model"
+  total_time_text: "in all: {duree}"
+  unmeasured_text: "time not measured"
+  together_text: "Measured together: {duree}"
+  together_note_text: "The engine reads the file, places the weights and reserves the context in one call."
+  detail_text: "The detail HarnessLab measured"
   status:
     ok: "loaded"
     restored: "failed, previous model reloaded"
@@ -478,11 +703,41 @@ loading:
     error: "failed"
 
 reasoning:
-  toggle_text: "Reason before answering"
-  always_text: "Always: this model reasons for every answer."
+  button_text: "Compare without and with thinking"
+  same_text: "The button sends the text of part B to the active model, twice, with the same drawing settings. Only the thinking and the room reserved for the output change. Above temperature 0, the chance of the draw also plays a part."
+  refused_text: "Some providers refuse these settings while the model reasons: each column says what was sent."
+  without_text: "Without thinking"
+  with_text: "With thinking"
+  question_text: "Question asked to {modele}: {question}"
+  not_asked_text: "No thinking asked for, none received."
+  despite_text: "This model did some thinking despite the instruction."
+  none_received_text: "No thinking arrived."
+  waiting_text: "Waiting for the first answer…"
+  not_run_text: "The second answer did not happen."
+  no_answer_text: "No answer."
+  thinking_tokens_text: "Thinking tokens"
+  answer_tokens_text: "Answer tokens"
+  stopped_column_text: "{colonne} (interrupted)"
+  failed_column_text: "{colonne} (failed)"
+  not_run_column_text: "{colonne} (did not happen)"
+  none_text: "none received"
+  running_text: "Without thinking first, then with it…"
+  first_done_text: "First answer finished, the second one is running."
+  first_failed_text: "The first answer failed, the second one is running."
+  done_text: "Both answers are there."
+  empty_text: "Comparison finished, but at least one answer is empty."
+  stopped_text: "Comparison stopped."
+  failed_text: "Comparison finished with an error."
+  sampling_differs_text: "The settings sent differ from one side to the other: see under each column."
+  always_text: "Always: this model reasons for every answer, so it cannot be asked the question without thinking."
+  unavailable_text: "Comparison not available with this model: {raison}."
+  thought_title_text: "Thinking before the answer: {compte}"
+  no_room_text: "No answer: the thinking filled all the room reserved for the output ({reserve} tokens)."
+  no_room_hidden_text: "No answer: all the room reserved for the output ({reserve} tokens) is used. This model reasons before answering; its thinking, which HarnessLab did not receive, may have filled it."
+  cut_answer_text: "The thinking took part of this room ({reserve} tokens)."
+  thought_only_text: "No answer: the model stopped after its thinking."
   thinking_text: "Thinking"
   answer_text: "Answer"
-  empty_text: "Nothing yet."
   count_text:
     one: "{tokens} token"
     other: "{tokens} tokens"
@@ -494,10 +749,6 @@ reasoning:
     other: "Output reserve: {reserve} tokens when the model reasons."
 
 candidates:
-  toggle_text: "Show the candidate tokens"
-  help_text: >-
-    For each token produced, the five tokens the model judged most probable at that point.
-    Hover over a chip, give it focus or click it.
   title_text: "Candidates for token {index}"
   probability_text: "model probability"
   chance_text: "chance of being drawn: {chance}"
@@ -509,7 +760,7 @@ candidates:
     of being drawn among those that remain.
 
 # Story 5 of 2026-09-30: the live distribution (stage 3 since lot 6), the A/B comparison
-# (section 6), the diagram of the window (section 5).
+# (stage 4), the diagram of the window (section B).
 distribution:
   title_text: "What the settings do to the candidates"
   intro_text: >-
@@ -517,9 +768,8 @@ distribution:
     HarnessLab works out again which ones stay in the running and each one's chance of being
     drawn, without a new generation. The model probability does not move.
   empty_text: >-
-    Draw the next token, below. Generate an answer with “Show the candidate tokens” ticked
-    (section 6): the candidates of its first token will appear here too.
-  token_text: "Token {index} of the last generation (A for a comparison): {texte}. Click another chip in section 6 to choose it."
+    Split your text (step 1) or draw the next token, below: the reference model's candidates
+    will replace this example.
   probability_text: "Model probability"
   chance_text: "Chance of being drawn"
   dropped_text: "discarded"
@@ -534,17 +784,30 @@ distribution:
     the candidates kept only: an approximation, faithful as long as this rest is small.
 
 compare:
-  title_text: "Compare settings"
-  intro_text: >-
-    The same prompt, generated twice: A with the settings of stage 3, B with those below.
-    A single model runs on the processor: B starts once A has finished. “Stop” stops both.
-  b_settings_text: "Settings B"
-  button_text: "Compare settings"
-  running_text: "Comparison in progress: A, then B…"
-  lane_a_text: "A"
-  lane_b_text: "B"
+  subtitle_text: "the same text, two settings"
+  tag_text: "Real · {modele}"
+  example_tag_text: "Example chosen from 8 tries · Granite 4.0 350M"
+  example_note_text: "Two texts recorded with Granite 4.0 350M, A at temperature 0.2 and B at 1.5, without top-k, top-p or min-p: the sliders do not change them, and this is not the calculation of your text."
+  missing_text: "Generation unavailable: the reference model cannot calculate."
+  head_text: "Text of the Input, continued twice:"
+  example_head_text: "Text of the example, continued twice:"
+  no_prompt_text: "(no text: write one at stage 1)"
+  lane_a_text: "Settings A"
+  lane_b_text: "Settings B"
+  shared_text: "Settings A are those of stage 3: changing them here changes them up there, and the other way round."
+  essential_text: "Top-k, top-p, min-p: no effect in “Essential” mode (button “Full” at stage 3)."
+  same_text: "A and B have the same settings: only the chance of the draw can tell them apart."
+  read_text: "Compare: at a low temperature, the model almost always draws its favourites. The higher it goes, the more unlikely words come out, and the text may stop making sense."
+  hover_text: "Hover a generated word, reach it with the keyboard or tap it: its competitors and their probability show."
+  running_text: "Generation in progress: A, then B…"
   waiting_text: "Waiting for A to finish."
   empty_text: "Nothing yet."
+  limit_text: "Text cut at 40 tokens, the maximum length of this comparison."
+  end_text: "The model drew its end token: as far as it is concerned, the text stops here."
+  twice_zero_button_text: "Twice at temperature 0"
+  twice_zero_intro_text: "The same text, A then B, with settings A and the temperature at 0: B takes the other settings of A, and both sliders go to 0. The verdict, under the two texts, says whether they are identical or from which word they differ."
+  twice_zero_running_text: "Two generations at temperature 0: A, then B…"
+  twice_zero_verdict_label_text: "Verdict:"
 
 window:
   title_text: "The window, token after token"
@@ -564,7 +827,8 @@ window:
     reading head slides by one token. A prompt longer than its share is not sent.
 
 structured:
-  g5_title_text: "Imposing the answer's format"
+  g5_imposed_title_text: "What is imposed"
+  g5_answers_title_text: "What the model answers"
   g5_intro_text: >-
     A free model answers as it likes: a program reading its answer cannot count on a format.
     Here, the same request is put twice to the local model. First without any constraint.
@@ -578,7 +842,7 @@ structured:
   g5_free_title_text: "Free answer"
   g5_constrained_title_text: "Answer constrained by the grammar"
   g5_schema_title_text: "The expected schema"
-  g5_grammar_title_text: "The GBNF grammar handed to the engine"
+  g5_grammar_title_text: "The GBNF grammar derived from it, handed to the engine"
   g5_valid_text: "Valid JSON: every field of the schema is present."
   g5_not_json_text: "This is not JSON: a program could not read it."
   g5_invalid_text: "JSON read, but {details}."
@@ -587,7 +851,13 @@ structured:
   g5_extra_text: "fields outside the schema: {fields}"
   g5_empty_text: "No answer."
   g5_error_text: "The demonstration could not finish: {reason}"
-  g5_stopped_text: "Stopped."
+  g5_stopped_text: "Demonstration stopped: the text already received stays on screen."
+  g5_waiting_text: "Waiting for the free answer to end."
+  g5_writing_text: "Answer being written…"
+  g5_limit_text: "Answer cut at {count} tokens, the maximum length of this demonstration."
+  g5_answer_stopped_text: "Answer stopped before its end: no verdict."
+  g5_answer_failed_text: "Answer interrupted by an error: no verdict."
+  g5_not_started_text: "This answer did not start."
 
 # F7: the optional primer « What is an LLM? » (same keys as content/llm_lab.yaml).
 primer:
@@ -613,10 +883,10 @@ primer:
       remember_text: "The model does not read letters: it reads token numbers."
     - title_text: "Numbers travel through the model"
       minutes: 5
-      see_text: "The simplified path of the numbers through the model's layers."
+      see_text: "What the model's layers do with a sentence, measured in advance in a small model."
       do_text: >-
-        In « Transformation », click « Next step » until the end, or « Show all ».
-      remember_text: "Each layer transforms the numbers. This diagram is an illustration."
+        In « Transformation », click « Next » until the last step, then change the country.
+      remember_text: "Each layer looks at the words before, then computes. The answer is read only at the end."
     - title_text: "The next word is drawn at random"
       minutes: 8
       see_text: "The most likely words after your text, with their chance of being drawn."

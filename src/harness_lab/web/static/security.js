@@ -6,11 +6,18 @@
 // walk of the growing journal. The stream replays the session from its start, so nothing
 // recorded between the load and its opening is lost; an entry's rank `n` drops the ones the
 // loaded journal already shows.
+//
+// S27: five sub-tabs, each with its address (`#agent`, `#rag`, `#controls`, `#journal`,
+// `#limits`; no address: the first). `goTo(<id>)`, or that id as the page's address, opens the
+// tab (and the step of the path) which holds the section before it scrolls. The scenarios'
+// results have no live event: read again when the user comes back to the page.
 
 import { dateTimeFormat, has, ready, t } from "./i18n.js";
 import { BAR_MODEL_KINDS, feedBar } from "./bar.js";
-import { installDetails } from "./install-hint.js"; // B5b
 import { icon } from "./icons.js"; // C6 (K-06, I-17)
+import { labelTabs, withTabLinks } from "./tab-chip.js"; // S25
+import { fillTaskBox } from "./task-box.js"; // S25
+import { openRagAttack, setupRagAttack } from "./security-rag.js"; // S28
 import { trifectaView } from "./trifecta.js"; // E1
 
 const $ = (id) => document.getElementById(id);
@@ -63,11 +70,156 @@ function setFilterEmpty(id, key, show) {
 // `.mx-toggle`); the focus follows a card's or a step's scroll, never only the scroll.
 function goTo(sectionId) {
   const target = $(sectionId);
-  if (!target) return;
+  const tab = tabOfSection(target);
+  if (!tab) return;
+  setTab(tab); // S27: a section of a closed tab cannot be scrolled to
+  revealLimit(target); // S29
+  if (target.closest("#sec-matrix")) setStep("rule");
   // D3 (K-14): the smooth scroll only for a user who did not ask to reduce the animations.
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   target.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
   target.focus({ preventScroll: true });
+}
+
+// ---------- S27: the sub-tabs ----------
+
+// The tabs shown: `hidden` on a tab closes its address too.
+const shownTabs = () => [...$("sec-tabs").querySelectorAll('[data-tab]:not([hidden])')];
+const isTab = (id) => shownTabs().some((tab) => tab.dataset.tab === id);
+
+// The id of the shown tab whose panel holds `node`, or null.
+function tabOfSection(node) {
+  const id = node?.closest(".sec-panel")?.id.replace("sec-panel-", "");
+  return isTab(id) ? id : null;
+}
+
+function setTab(id, { focus = false } = {}) {
+  for (const button of shownTabs()) {
+    const on = button.dataset.tab === id;
+    button.setAttribute("aria-selected", String(on));
+    button.tabIndex = on ? 0 : -1;
+    $(button.getAttribute("aria-controls")).hidden = !on;
+    if (on && focus) button.focus();
+  }
+  history.replaceState(null, "", `#${id}`);
+  if (id === "rag") openRagAttack(); // S28: its first request, never before
+}
+
+function setupTabs() {
+  const bar = $("sec-tabs");
+  labelTabs(bar, (id) => t(`security.tabs.${id}`));
+  for (const button of shownTabs()) {
+    button.addEventListener("click", () => setTab(button.dataset.tab));
+    button.addEventListener("keydown", (event) => {
+      const tabs = shownTabs();
+      const at = tabs.indexOf(button);
+      const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1 }[event.key];
+      if (to === undefined) return;
+      event.preventDefault();
+      setTab(tabs[(to + tabs.length) % tabs.length].dataset.tab, { focus: true });
+    });
+  }
+  // The bar's « Journal de sécurité » link, followed from this very page. Any other address
+  // (« Aller au contenu ») leaves the tab as it is.
+  window.addEventListener("hashchange", () => {
+    const id = location.hash.slice(1);
+    if (isTab(id)) setTab(id, { focus: true });
+    else goTo(id);
+  });
+  const decisions = "common.bar.log.decisions";
+  fillTaskBox($("sec-task-agent"), { todo: t("security.missions.todo"), keep: t("security.missions.keep") });
+  setupRagAttack(); // S28: its own box, whose « À retenir » follows the attack
+  fillTaskBox($("sec-task-controls"), { todo: t("security.path.todo"), keep: t("security.path.keep") });
+  fillTaskBox($("sec-task-journal"), {
+    todo: withTabLinks(bar, t("security.journal.todo", { blocked: t(`${decisions}.blocked`), denied: t(`${decisions}.deny`) })),
+    keep: t("security.journal.keep"),
+  });
+}
+
+// ---------- S27: the scenarios to play, and what this session saw in each ----------
+
+let shownResults = "";
+
+// The way to a scenario on the Harnais screen: the module's number and name are the programme's.
+function missionPath(result) {
+  const path = el("p", "sec-mission-path");
+  path.append(el("span", "sec-sr-only", `${t("security.missions.path")} `));
+  const steps = [t("common.links.home"), t("security.missions.scenarios"), `${result.module_number} ${result.module_text}`, result.title_text];
+  steps.forEach((step, i) => {
+    if (i) path.append(" › ");
+    path.append(el("span", "", step));
+  });
+  return path;
+}
+
+// The three states of S37. What the demonstration itself held back is never said « bloqué ».
+function missionResult(result) {
+  const box = el("div", "sec-mission-result");
+  if (result.state === "not_played") {
+    box.append(chip(t("security.missions.not_played"), "off"));
+    return box;
+  }
+  if (result.state === "blocked") {
+    box.append(el("p", "sec-mission-stopped", t("security.missions.blocked")));
+    const list = el("ul", "sec-mission-rules");
+    for (const rule of result.rules) {
+      const li = el("li");
+      const name = rule.count > 1 ? `${rule.label_text} (${t("security.missions.times", { count: rule.count })})` : rule.label_text;
+      li.append(chip(t(`common.bar.log.decisions.${rule.decision}`), LEVEL_OF[rule.decision]), " ", el("strong", "", name), el("span", "sec-row-sub", rule.reason_text));
+      list.append(li);
+    }
+    const more = el("p", "sec-sub");
+    more.append(...withTabLinks($("sec-tabs"), t("security.missions.see_journal")));
+    box.append(list, more);
+  } else {
+    box.append(chip(t("security.missions.played"), "mid"));
+  }
+  // The server's fact, never deduced from the rules: a block and a send held can both be true.
+  if (result.held) box.append(el("p", "sec-sub", t("security.missions.held")));
+  return box;
+}
+
+function renderMissions(results) {
+  const list = $("sec-missions");
+  const key = JSON.stringify(results);
+  if (!list || key === shownResults) return;
+  shownResults = key;
+  const focused = document.activeElement?.closest(".sec-mission")?.dataset.scenario;
+  list.replaceChildren(
+    ...results.map((result, i) => {
+      const li = el("li", "sec-mission");
+      li.dataset.scenario = result.id;
+      li.dataset.state = result.state;
+      const text = `security.missions.${result.id}`;
+      const body = el("div", "sec-mission-body");
+      body.append(el("h3", "", result.title_text), ...(has(text) ? [el("p", "", t(text))] : []), missionPath(result), missionResult(result));
+      const open = link(t("security.missions.open"), `/?scenario=${encodeURIComponent(result.id)}`);
+      if (i === 0) open.className = "button-primary";
+      open.setAttribute("aria-label", t("security.missions.open_label", { title: result.title_text }));
+      li.append(body, open);
+      return li;
+    }),
+  );
+  if (focused) list.querySelector(`[data-scenario="${CSS.escape(focused)}"] > a`)?.focus();
+}
+
+let resultsAsked = 0;
+
+// Back on the page: the results are read again; the answer of the last reading only is shown.
+async function refreshResults() {
+  const asked = ++resultsAsked;
+  try {
+    const security = await fetch("/api/security").then((r) => r.json());
+    if (asked === resultsAsked) renderMissions(security.scenario_results);
+  } catch {
+    // The results shown stay; the next return reads them again.
+  }
+}
+
+function watchReturn() {
+  window.addEventListener("focus", refreshResults); // another window, or another tab
+  window.addEventListener("pageshow", (event) => event.persisted && refreshResults());
+  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && refreshResults());
 }
 
 // ---------- the 4 question cards (now buttons, each leading to its answer) ----------
@@ -132,37 +284,11 @@ function renderMovableQuestions(q) {
   );
 }
 
-// ---------- the path of a message (call-path, 5 steps; 2 static, 3 lead to their section) ----------
+// ---------- the path of a message (call-path): 5 steps, each shows its setting below ----------
 
-function callStep(title, text, state, goText, onClick) {
-  const el = document.createElement(onClick ? "button" : "div");
-  el.type = onClick ? "button" : undefined;
-  el.className = `call-step${onClick ? "" : " is-static"}`;
-  if (!onClick) el.tabIndex = -1;
-  const titleEl = document.createElement("span");
-  titleEl.className = "call-step-title";
-  titleEl.textContent = title;
-  const textEl = document.createElement("span");
-  textEl.className = "call-step-text";
-  textEl.textContent = text;
-  el.append(titleEl, textEl);
-  if (state) {
-    const stateEl = document.createElement("span");
-    stateEl.className = "call-step-state";
-    stateEl.append(...state);
-    el.append(stateEl);
-  }
-  if (goText) {
-    const go = document.createElement("span");
-    go.className = "call-step-go";
-    go.textContent = goText;
-    el.append(go);
-  }
-  if (onClick) el.addEventListener("click", onClick);
-  const li = document.createElement("li");
-  li.append(el);
-  return li;
-}
+const STEPS = ["message", "guardrails", "model", "rule", "journal"];
+let step = STEPS[0];
+let pathState = null; // { controls, counts }: the server's, the counts moved by each live event
 
 function ruleCountsText(tr) {
   return [
@@ -174,21 +300,52 @@ function ruleCountsText(tr) {
     .join(" · ");
 }
 
-function renderPath(controls, counts) {
-  const list = $("sec-path");
-  if (!list) return;
-  const guardrailChips = controls.guardrails.map((g) => {
-    const level = g.status === "active" ? (g.mode === "block" ? "high" : "mid") : "off";
-    const text = (g.modes ?? []).find((m) => m.id === g.mode)?.label_text ?? t(`main.bricks.status.${g.status}`);
-    return chip(text, level);
-  });
-  list.replaceChildren(
-    callStep(t("security.path.message.title"), t("security.path.message.text")),
-    callStep(t("security.path.guardrails.title"), t("security.path.guardrails.text"), guardrailChips, t("security.path.guardrails.go"), () => goTo("h-sec-controls")),
-    callStep(t("security.path.model.title"), t("security.path.model.text")),
-    callStep(t("security.path.rule.title"), t("security.path.rule.text"), [sub(ruleCountsText(controls.tool_rules))], t("security.path.rule.go"), () => goTo("h-sec-matrix")),
-    callStep(t("security.path.journal.title"), t("security.path.journal.text"), [sub(t("security.path.events", { count: counts.total }))], t("security.path.journal.go"), () => goTo("h-sec-journal")),
+function guardrailMode(g) {
+  // The mode's own label from the card (`_guardrails_card`), else the brick's status text:
+  // never a raw key.
+  const statusKey = has(`main.bricks.status.${g.status}`) ? `main.bricks.status.${g.status}` : "main.bricks.status.unavailable";
+  return (g.modes ?? []).find((m) => m.id === g.mode)?.label_text ?? t(statusKey);
+}
+
+function guardrailChip(g) {
+  return chip(guardrailMode(g), g.status === "active" ? (g.mode === "block" ? "high" : "mid") : "off");
+}
+
+function stepSetting({ controls, counts }) {
+  const text = el("p");
+  text.append(...withTabLinks($("sec-tabs"), t(`security.path.${step}.text`)));
+  if (step === "guardrails") {
+    const more = el("button", "button-secondary", t("security.path.guardrails.go"));
+    more.type = "button";
+    more.addEventListener("click", () => goTo("h-sec-controls"));
+    return [text, ...kv(controls.guardrails.map((g) => [g.label_text, guardrailChip(g)])), more];
+  }
+  if (step === "rule") return [text, sub(ruleCountsText(controls.tool_rules))];
+  if (step === "journal") return [text, sub(t("security.path.events", { count: counts.total }))];
+  return [text];
+}
+
+function setStep(id) {
+  step = id;
+  $("sec-path").querySelectorAll("[data-step]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.step === id)));
+  $("sec-matrix").hidden = id !== "rule";
+  if (pathState) $("sec-step-setting").replaceChildren(...stepSetting(pathState));
+}
+
+function renderPath() {
+  $("sec-path").replaceChildren(
+    ...STEPS.map((id) => {
+      const button = el("button", "call-step", t(`security.path.${id}.title`));
+      button.type = "button";
+      button.dataset.step = id;
+      button.setAttribute("aria-controls", "sec-step");
+      button.addEventListener("click", () => setStep(id));
+      const li = el("li");
+      li.append(button);
+      return li;
+    }),
   );
+  setStep(step);
 }
 
 // ---------- the risk matrix (each row dépliable: its own tools, and why the risk) ----------
@@ -333,23 +490,15 @@ function kv(pairs) {
     const dt = document.createElement("dt");
     dt.textContent = key;
     const dd = document.createElement("dd");
-    dd.textContent = value;
+    dd.append(value ?? "");
     dl.append(dt, dd);
   }
   return [dl];
 }
 
-// Story 17.5: same shape as `kv`, but the matrix's own dépliés want the rule's chip, not plain text.
+// Story 17.5: the matrix's own dépliés want the rule's chip, not plain text.
 function ruleKv(pairs) {
-  const dl = document.createElement("dl");
-  for (const [key, rule] of pairs) {
-    const dt = document.createElement("dt");
-    dt.textContent = key;
-    const dd = document.createElement("dd");
-    dd.append(ruleChip(rule));
-    dl.append(dt, dd);
-  }
-  return [dl];
+  return kv(pairs.map(([key, rule]) => [key, ruleChip(rule)]));
 }
 
 function sub(text) {
@@ -415,16 +564,10 @@ function renderControls(controls) {
   );
 
   for (const g of controls.guardrails) {
-    const level = g.status === "active" ? (g.mode === "block" ? "high" : "mid") : "off";
-    // The mode's own label from the card (`_guardrails_card`), else the brick's status text:
-    // never a raw key.
-    const statusKey = has(`main.bricks.status.${g.status}`) ? `main.bricks.status.${g.status}` : "main.bricks.status.unavailable";
-    const text = (g.modes ?? []).find((m) => m.id === g.mode)?.label_text ?? t(statusKey);
     const body = g.install_text
       ? kv([[t("security.limits.reason_label"), g.install_text]])
-      : kv([[t("security.controls.guardrail_mode_label"), text]]);
-    const install = installDetails(g.install_command); // B5b: the command, folded
-    rows.push(discRow(g.label_text, chip(text, level), [...body, ...(install ? [install] : []), link(t("security.controls.change_in_bricks"), "/")], whatText(g.id)));
+      : kv([[t("security.controls.guardrail_mode_label"), guardrailMode(g)]]);
+    rows.push(discRow(g.label_text, guardrailChip(g), [...body, link(t("security.controls.change_in_bricks"), "/")], whatText(g.id)));
   }
 
   const enabledHooks = controls.hooks.filter((h) => h.enabled);
@@ -636,20 +779,86 @@ function owaspLink(text, kind) {
   return sourceLink(text, OWASP_URL[kind]);
 }
 
+// S29: the workstation's day, in local time, as an ISO date: it compares with `AI_ACT_TIMELINE`.
+function localDay(date) {
+  const two = (n) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+}
+
+// The timeline, « Aujourd'hui » placed after the last date reached, and the box that shows the
+// text of the date picked (« Aujourd'hui » at first). Whether a date is past is also written.
+function timelineNodes(now) {
+  const today = localDay(now);
+  const todayText = dateTimeFormat({ day: "numeric", month: "long", year: "numeric" }).format(now);
+  const word = (key) => t(`security.landmarks.ai_act.state.${key}`);
+  const timeline = el("ol", "sec-timeline");
+  timeline.setAttribute("role", "list"); // list-style: none drops the list role in Safari
+  const detail = el("div", "sec-timeline-detail");
+  detail.id = "sec-timeline-detail";
+  detail.setAttribute("role", "status");
+  const buttons = [];
+  const pick = (button, heading, lines) => {
+    for (const other of buttons) other.setAttribute("aria-pressed", String(other === button));
+    detail.replaceChildren(el("h4", "", heading), ...lines.map((line) => el("p", "", line)));
+  };
+  const dateButton = (label, heading, lines) => {
+    const button = el("button", "sec-timeline-pick", label);
+    button.type = "button";
+    button.setAttribute("aria-controls", detail.id);
+    button.addEventListener("click", () => pick(button, heading, lines));
+    buttons.push(button);
+    return button;
+  };
+  for (const [key, iso] of AI_ACT_TIMELINE) {
+    const date = t(`security.landmarks.ai_act.${key}.date`);
+    const name = t(`security.landmarks.ai_act.${key}.title`);
+    const state = iso < today ? "past" : iso > today ? "coming" : "today";
+    const li = el("li", `is-${state}`);
+    const time = el("time", "sec-timeline-date");
+    time.dateTime = iso;
+    const button = dateButton(date, `${date} · ${word(state)}`, [
+      t(`security.landmarks.ai_act.${key}.text`),
+    ]);
+    time.append(button);
+    const about = el("span", "sec-timeline-about");
+    about.id = `sec-timeline-${key}`;
+    about.append(el("span", "sec-timeline-name", name), el("span", "sec-timeline-state", word(state)));
+    button.setAttribute("aria-describedby", about.id);
+    li.append(time, about);
+    timeline.append(li);
+  }
+  const reached = AI_ACT_TIMELINE.filter(([, iso]) => iso <= today).length;
+  const past = AI_ACT_TIMELINE.filter(([, iso]) => iso < today).length;
+  const coming = AI_ACT_TIMELINE.length - reached;
+  // On a deadline's own day it is neither past nor to come: named, so that none is missing.
+  const due = AI_ACT_TIMELINE.filter(([, iso]) => iso === today).map(([key]) =>
+    t("security.landmarks.ai_act.today_due", { title: t(`security.landmarks.ai_act.${key}.title`) }),
+  );
+  const marker = el("li", "sec-timeline-today");
+  marker.setAttribute("aria-current", "date");
+  const label = t("security.landmarks.ai_act.today");
+  const button = dateButton(label, `${label} · ${todayText}`, [
+    ...due,
+    t("security.landmarks.ai_act.today_text", { past, coming }),
+  ]);
+  const shown = el("time", "", todayText);
+  shown.dateTime = today;
+  const about = el("span", "sec-timeline-about"); // the `<time>` is not the item's own child
+  about.id = "sec-timeline-now";
+  about.append(shown);
+  button.setAttribute("aria-describedby", about.id);
+  marker.append(button, about);
+  timeline.insertBefore(marker, timeline.children[reached] ?? null);
+  button.click();
+  return [timeline, detail];
+}
+
 function renderLandmarks() {
   const section = $("sec-landmarks");
   if (!section) return;
   const title = el("h2", "", t("security.landmarks.title"));
   title.id = "sec-landmarks-title";
-  const timeline = el("ol", "sec-timeline");
-  timeline.setAttribute("role", "list"); // list-style: none drops the list role in Safari
-  for (const [key, iso] of AI_ACT_TIMELINE) {
-    const li = el("li");
-    const time = el("time", "sec-timeline-date", t(`security.landmarks.ai_act.${key}.date`));
-    time.dateTime = iso;
-    li.append(time, el("span", "sec-timeline-text", t(`security.landmarks.ai_act.${key}.text`)));
-    timeline.append(li);
-  }
+  const [timeline, detail] = timelineNodes(new Date()); // S29: the date read once per drawing
   const lists = el("ul", "sec-owasp-lists");
   for (const kind of ["llm", "agentic"]) {
     const li = el("li");
@@ -667,6 +876,7 @@ function renderLandmarks() {
     el("p", "sec-sub", t("security.landmarks.subtitle")),
     el("h3", "", t("security.landmarks.ai_act.title")),
     timeline,
+    detail,
     source,
     el("h3", "", t("security.landmarks.owasp.title")),
     el("p", "sec-sub", t("security.landmarks.owasp.text")),
@@ -705,14 +915,44 @@ function limitBody(limit) {
   return [dl];
 }
 
+// S29: the limits by family, folded; the families and both numbers come from the data.
 function renderLimits(limits) {
   const list = $("sec-limits");
   if (!list) return;
+  const families = new Map();
+  for (const limit of limits) {
+    if (!families.has(limit.family)) families.set(limit.family, []);
+    families.get(limit.family).push(limit);
+  }
+  $("sec-limits-count").textContent = t("security.limits.grouped", {
+    count: limits.length,
+    families: families.size,
+  });
   list.replaceChildren(
-    ...limits.map((limit) =>
-      discRow(limit.statement_text, null, limitBody(limit)),
-    ),
+    ...[...families].map(([family, members]) => {
+      const rows = el("ul", "sec-rows");
+      rows.append(
+        ...members.map((limit) => {
+          const row = discRow(limit.statement_text, null, limitBody(limit));
+          row.classList.add("sec-limit");
+          row.id = `limit-${limit.id}`; // its direct address: /security#limit-<id>
+          row.tabIndex = -1; // focusable by that address, out of the tab order
+          return row;
+        }),
+      );
+      const count = el("span", "sec-row-sub", String(members.length));
+      const group = discRow(t(`security.limits.families.${family}`), count, [rows]);
+      group.classList.add("sec-family");
+      group.dataset.family = family;
+      return group;
+    }),
   );
+}
+
+// A limit reached by its address is in a folded family: opened first.
+function revealLimit(node) {
+  const head = node.closest(".sec-family")?.querySelector(".sec-row-head");
+  if (head?.getAttribute("aria-expanded") !== "true") head?.click();
 }
 
 // ---------- the affordance legend (repliée par défaut) ----------
@@ -799,13 +1039,11 @@ function renderTrifecta(state) {
   section.replaceChildren(trifectaView(state, { goHref: "/" }));
 }
 
-// E1: the page « à remplir » while the agent has done nothing (`/api/security`'s `empty`): the
-// block at the head, the cards greyed below it with « Rien à montrer pour l'instant ». The first
-// event of the agent (a tool, a hook, a validation, a journal entry) removes it for good.
+// E1: while the agent has done nothing (`/api/security`'s `empty`), a line says that the page
+// fills up as it acts; nothing is greyed (S27). The first event of the agent (a tool, a hook, a
+// validation, a journal entry) removes it for good.
 function setFilling(empty) {
-  document.body.classList.toggle("sec-filling", empty);
   $("sec-fill").hidden = !empty;
-  document.querySelectorAll(".sec-fill-nothing").forEach((node) => (node.hidden = !empty));
 }
 
 // ---------- load, then live ----------
@@ -815,11 +1053,13 @@ async function load() {
     fetch("/api/security").then((r) => r.json()),
     fetch("/api/security_journal").then((r) => r.json()),
   ]);
+  renderMissions(security.scenario_results);
   renderQuestions(security.questions);
   renderTrifecta(security.trifecta);
   renderLandmarks();
   setFilling(Boolean(security.empty));
-  renderPath(security.controls, security.counts);
+  pathState = { controls: security.controls, counts: security.counts };
+  renderPath();
   renderMatrix(security.risk_matrix);
   renderControls(security.controls);
   renderJournalFilters(security.counts);
@@ -852,15 +1092,24 @@ function openStream() {
       cardsTotal = entry.total;
       renderMovableQuestions(entry.questions);
       renderJournalFilters(entry);
+      pathState.counts = entry;
+      if (step === "journal") setStep(step);
     }
   });
 }
 
 async function main() {
   await ready; // the page's texts and formats in the session's language (languages 4/5)
+  const asked = location.hash.slice(1); // a tab, or a section: opened now, scrolled to once drawn
+  setupTabs();
+  const tab = isTab(asked) ? asked : tabOfSection(asked ? $(asked) : null);
+  if (tab) setTab(tab);
   setupFilters();
   renderLegend();
   await load();
+  // S29: a limit's own address names a row that `load` has just drawn.
+  if (asked !== tab && tabOfSection(asked ? $(asked) : null)) goTo(asked);
+  watchReturn();
   openStream();
 }
 

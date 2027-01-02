@@ -1,26 +1,19 @@
 # Brique « Hooks » (AD-12, AD-13, AD-19).
 label_text: Hooks
+summary_text: "Du code qui s'exécute à coup sûr à des points fixes du tour."
 category_text: harness engineering
 hosting_text: Local
 explanation_text:
-  - >-
-    Un [[g:hook|hook]] est du code déterministe que le harnais exécute à un point fixe du tour :
-    réception du message, avant l'appel au modèle, avant et après un outil, fin du
-    tour. Ce n'est pas le modèle qui décide : le hook laisse passer, modifie,
-    bloque ou demande l'avis d'un humain, et chaque décision s'affiche dans
-    Orchestration.
-  - - >-
-      Le [[g:guardrail|garde-fou]] empêche la lecture du dossier confidentiel même quand le
-      modèle la demande (sécurité, DLP : la prévention de fuite de données).
-    - "La journalisation écrit un journal d'audit que le modèle ne voit pas."
-    - >-
-      L'injection de contexte (un ajout automatique voulu par le harnais, pas une attaque)
-      ajoute la date et les règles de la mission avant chaque message.
-    - >-
-      La [[g:confirmation|validation humaine]], à cocher dans la carte, suspend le tour avant
-      l'appel d'un outil réseau et vous montre la requête exacte, qui ne part
-      que si vous l'autorisez (human in the loop : un humain décide avant que l'outil agisse).
-  - >-
-    Comparez avec l'outil « Heure et date » : pour le même besoin, l'outil
-    laisse le modèle choisir de demander l'heure, le hook la lui donne à chaque tour,
-    qu'il en ait besoin ou non. Deux architectures, deux coûts en tokens.
+  - title_text: "En bref"
+    blocks:
+      - "Un [[g:hook|hook]] est du code du harnais, exécuté **à moments fixes**, sans décision du modèle."
+  - title_text: "Comment ça marche"
+    blocks:
+      - - "Il laisse passer, modifie, bloque ou demande votre accord ; Orchestration le montre."
+        - "Le **[[g:guardrail|garde-fou]]** bloque le dossier confidentiel, même demandé par le modèle. La **journalisation** écrit un journal d'audit invisible pour lui."
+        - "Cochée, la **[[g:confirmation|validation humaine]]** suspend le tour et montre la requête réseau exacte, envoyée seulement avec votre accord."
+      - "À essayer : demandez l'heure avec le hook « Injection de contexte », puis l'outil « Heure et date » seul."
+  - title_text: "Pour aller plus loin"
+    fold: true
+    blocks:
+      - "[[doc:guide.md#brique-hooks|Tout le détail dans la documentation (github.com, nouvel onglet)]]"

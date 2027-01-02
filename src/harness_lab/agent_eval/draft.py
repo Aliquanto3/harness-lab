@@ -20,7 +20,7 @@ from harness_lab.trace.catalog import ActiveModel, TurnStatus
 from harness_lab.trace.envelope import Envelope
 
 RefusalReason = Literal["unknown_turn", "not_a_message", "case_turn", "unfinished"]
-NotKept = Literal["mcp_lazy", "rag_rerank", "skills_history"]
+NotKept = Literal["mcp_lazy", "rag_rerank", "skills_history", "mcp_attachments"]
 HistoryNote = Literal["compacted", "unavailable"]
 Approval = Literal["refuse", "approve"]
 OnOverflow = Literal["none", "compaction", "sliding_window"]
@@ -133,11 +133,12 @@ class _HistoryState:
 class _Turn:
     """What the pass learns about a main-context turn."""
 
-    __slots__ = ("ended_seq", "kind", "message", "status", "text", "calls", "buffer")
+    __slots__ = ("ended_seq", "kind", "message", "attached", "status", "text", "calls", "buffer")
 
-    def __init__(self, kind: str, message: str) -> None:
+    def __init__(self, kind: str, message: str, attached: bool = False) -> None:
         self.kind = kind
         self.message = message
+        self.attached = attached  # S34: an MCP resource was joined to it
         self.status: str | None = None
         self.ended_seq: int | None = None
         self.text: str | None = None  # `turn_ended.text`
@@ -197,7 +198,11 @@ def reconstitute_draft(envelopes: Sequence[Envelope], turn_id: str) -> CaseDraft
         elif kind in ("conversation_cleared", "harness_reset"):
             history.clear()
         elif kind == "turn_started" and _is_main(e) and e.turn_id is not None:
-            info = _Turn(e.payload.get("kind", "message"), e.payload.get("message", ""))
+            info = _Turn(
+                e.payload.get("kind", "message"),
+                e.payload.get("message", ""),
+                bool(e.payload.get("attachments")),
+            )
             turns[e.turn_id] = info
             if info.kind == "message":
                 replay_of = e.payload.get("replay_of")
@@ -226,6 +231,10 @@ def reconstitute_draft(envelopes: Sequence[Envelope], turn_id: str) -> CaseDraft
                 else:
                     history.entries.append((e.turn_id, info.message, answer))
         elif kind == "history_compacted":
+            if e.payload.get("strategy") == "clear_tool_results":
+                # P6: every exchange stays and the draft keeps no tool result: nothing to
+                # note, and never an overflow's strategy (`on_overflow`).
+                continue
             compactions.append(e)
             removed = set(e.payload.get("removed_turn_ids") or [])
             history.entries = [x for x in history.entries if x[0] not in removed]
@@ -293,6 +302,9 @@ def reconstitute_draft(envelopes: Sequence[Envelope], turn_id: str) -> CaseDraft
     skills = by_id.get("skills", {})
     if skills.get("wanted") and skills.get("placement") == "history":  # G7
         not_kept.append("skills_history")
+    # S34: a case cannot join a resource, neither to its message nor to its history's.
+    if any(turns[t].attached for t in (turn_id, *(e[0] for e in entries)) if t in turns):
+        not_kept.append("mcp_attachments")
     system = _dict(bricks_payload.get("system_prompt"))
     window_payload = last_window.payload if last_window is not None else {}
     window = (

@@ -1,17 +1,25 @@
 # English translation of content/bricks/tools.yaml (languages 3/5, AD-19): same fields,
 # same number of paragraphs, same placeholders.
 label_text: Tools
+summary_text: "The model asks for an action, the harness carries it out."
 category_text: harness engineering
 hosting_text: Local
 explanation_text:
-  - >-
-    A model only writes text: it does not know the time, calculates approximately and
-    reads no file. The [[g:harness|harness]] describes [[g:tool|tools]] to it; the model answers with a call
-    request, which the harness checks, runs, then reinjects into the [[g:context_window|context]] before
-    calling the model again.
-  - >-
-    The five steps (description, request, execution, reinjection, answer) and every
-    failure are shown in the Orchestration pane.
+  - title_text: "In brief"
+    blocks:
+      - "A model only writes text: it does not know the time, calculates approximately and reads no file. With [[g:tool|tools]], **it asks, the [[g:harness|harness]] runs**."
+  - title_text: "How it works"
+    blocks:
+      - "The harness describes the tools to the model, which answers with a call request. The harness checks it, runs it, reinjects the result into the [[g:context_window|context]], then calls the model again."
+  - title_text: "Going further: following a call"
+    fold: true
+    blocks:
+      - "The **five steps** (description, request, execution, reinjection, answer) and every failure are shown in the Orchestration pane."
+  - title_text: "Going further: searching with a tool"
+    fold: true
+    blocks:
+      - "A tool can also be used to search: **with no vectors and no index**, the model looks for words in the documents, then reads the file it found, as coding agents do."
+      - "It pays for this with extra calls (to the model and to tools): “Compare two turns” counts them against a RAG that injects the excerpts in one go."
 # Story 23: what leaves the workstation and where to read it. The session fills {tools}
 # (declared network tools) and {servers} (public MCP servers).
 outbound_text: >-

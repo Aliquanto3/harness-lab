@@ -1,23 +1,22 @@
 # English translation of content/bricks/guardrails.yaml (languages 3/5, AD-19): same
 # fields, same number of paragraphs and bullets.
 label_text: Guardrails
+summary_text: "Filters toxicity, personal data and injections."
 category_text: harness engineering
 hosting_text: Local
 explanation_text:
-  - >-
-    Before and after the model call, the [[g:harness|harness]] passes the message (input) then the
-    answer (output) to specialized, offline models: one for toxicity, one for personal
-    data in French. Each has three settings: block (the message is not sent, or the
-    answer is not shown), flag (the [[g:verdict|verdict]] is shown, nothing changes) or off.
-  - >-
-    For personal data, "flag" becomes "mask": the text is replaced before it is read,
-    for example "[TÉLÉPHONE]" or "[E-MAIL]" (French labels), and the verdict says what was masked.
-  - - "Toxicity: `gravitee-io/distilbert-multilingual-toxicity-classifier`, a quantized ONNX model, no torch."
-    - "Personal data: Microsoft Presidio, with a spaCy model for French and a few France-specific patterns (social security number, company id, licence plate)."
-    - "Prompt injection: Prompt Guard 2 (22M, quantized ONNX), optional, downloaded from Hugging Face with your token once the Llama 4 Community licence is accepted."
-  - >-
-    Both models together stay under 1.5 GB of memory, loaded only on first use and
-    unloadable; neither redistributes any real dangerous content.
-    They filter the main conversation only: the message you send and the final
-    answer. Tool results, the reasoning, intermediate steps, the sub-agent and the
-    workshops (bare LLM, RAG, MCP) do not go through them; a replayed turn does.
+  - title_text: "In brief"
+    blocks:
+      - "The [[g:harness|harness]] has your message, attached MCP resources and the answer checked by **specialised models, offline**."
+  - title_text: "How it works"
+    blocks:
+      - - "Settings: **block**, **flag** ([[g:verdict|verdict]] shown) or off; for personal data, “mask” replaces “flag”."
+        - "Prompt injection: NeuralTrust, no account or token; or Prompt Guard 2, downloaded from Hugging Face with your token, once the Llama 4 Community licence is accepted."
+      - "Try it: “Try: contact details” in “Mask” mode, then read the verdict."
+  - title_text: "Limits"
+    blocks:
+      - "**Not checked**: tool results, reasoning, intermediate steps, sub-agent, workshops."
+  - title_text: "Going further"
+    fold: true
+    blocks:
+      - "[[doc:securite.md#garde-fous-toxicité-données-personnelles-injection|Full details in the documentation (in French, github.com, new tab)]]"

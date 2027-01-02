@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from harness_lab import config
 
 
@@ -96,6 +98,18 @@ def test_concurrent_save_setting_loses_no_key(monkeypatch, tmp_path):
     assert errors == []
     settings = json.loads(config.settings_path().read_text(encoding="utf-8"))
     assert settings == {"language": "de", **{f"k{n}": 19 for n in range(6)}}
+    assert [p.name for p in tmp_path.iterdir()] == ["settings.json"]
+
+
+@pytest.mark.parametrize("raw", ['{"language": "de", ', "[1, 2]", "\x00\xff"])
+def test_an_unreadable_settings_file_is_never_rewritten(monkeypatch, tmp_path, raw):
+    monkeypatch.setenv("HARNESS_LAB_DATA_DIR", str(tmp_path))
+    config.settings_path().write_bytes(raw.encode("latin-1"))
+    with pytest.raises(OSError, match="settings.json is not a JSON object"):
+        config.save_setting("language", "en")
+    with pytest.raises(OSError, match="settings.json is not a JSON object"):
+        config.merge_setting("active_models", {"reranking": "x"})
+    assert config.settings_path().read_bytes() == raw.encode("latin-1")
     assert [p.name for p in tmp_path.iterdir()] == ["settings.json"]
 
 

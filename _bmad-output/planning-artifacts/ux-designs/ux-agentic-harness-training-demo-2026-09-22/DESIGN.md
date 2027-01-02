@@ -2,7 +2,7 @@
 title: DESIGN — HarnessLab
 status: draft
 created: 2026-09-22
-updated: 2026-10-04
+updated: 2026-12-19
 sources:
   - ../../prds/prd-agentic-harness-training-demo-2026-09-22/prd.md
   - ../../prds/prd-agentic-harness-training-demo-2026-09-22/addendum.md
@@ -50,7 +50,7 @@ colors:
   discipline-context: '#1F8155'
   discipline-context-soft: '#E2F1E8'
   discipline-harness: '#B83A75'
-  discipline-harness-soft: '#ECF0F5'
+  discipline-harness-soft: '#FAE8F0'
   discipline-network: '#A87A00'
   discipline-network-soft: '#FBF1D6'
   discipline-neutral: '#6F7378'
@@ -75,6 +75,13 @@ colors:
   picto-tile: '#1D5BC2'
   picto-bars: '#FFFFFF'
   picto-dot: '#E0B54A'
+  measure-duration: '#4F5A68'
+  measure-cost: '#8A3FA0'
+  measure-energy: '#9A6B00'
+  measure-energy-fill: '#FFD84D'
+  measure-carbon: '#1B7043'
+  measure-water: '#1769C2'
+  measure-tokens: '#A8431F'
   primary-dark: '#8DB0F7'
   primary-deep-dark: '#B3CBFA'
   primary-soft-dark: '#1A2742'
@@ -115,7 +122,7 @@ colors:
   discipline-context-dark: '#8CC7A0'
   discipline-context-soft-dark: '#15291D'
   discipline-harness-dark: '#E58FB8'
-  discipline-harness-soft-dark: '#1E242C'
+  discipline-harness-soft-dark: '#33192A'
   discipline-network-dark: '#E3C26B'
   discipline-network-soft-dark: '#3A3112'
   discipline-neutral-dark: '#A9B4C6'
@@ -140,6 +147,13 @@ colors:
   picto-tile-dark: '#3B6FD0'
   picto-bars-dark: '#0A1733'
   picto-dot-dark: '#F0D27A'
+  measure-duration-dark: '#A3ADBA'
+  measure-cost-dark: '#D3A4E6'
+  measure-energy-dark: '#F0D27A'
+  measure-energy-fill-dark: '#F0D27A'
+  measure-carbon-dark: '#8CC7A0'
+  measure-water-dark: '#8DB0F7'
+  measure-tokens-dark: '#EE9570'
 typography:
   # Base ; le mode projection (story 34, NFR-9) multiplie toute la rampe par 9/7, dans app.css.
   # Story 2 of 2026-09-30: a notch lower (19 → 18 px), under the shared bar.
@@ -470,18 +484,17 @@ components:
     punctuation: '{colors.ink-soft}'
     indent: '{spacing.4}'
     typography: '{typography.code}'
+  # T2 (2026-12-30): outline in the discipline's colour, on or off; ground tinted when on only.
   brick-card:
-    background: '{colors.discipline-neutral-soft}'
-    border: '{colors.line}'
-    rule: '{colors.discipline-neutral}'
+    background: '{colors.surface-raised}'
+    border: '{components.discipline-code}'
+    rule: '{components.discipline-code}'
     rule-width: 5px
-    foreground: '{colors.ink-soft}'
-    shadow: '{colors.line}'
+    foreground: '{colors.ink}'
     radius: '{rounded.md}'
-    active-rule: '{components.discipline-code}'
+    hover-ring: '{components.discipline-code}'
+    hover-ring-width: 3px
     active-background: '{components.discipline-code}'
-    active-foreground: '{colors.ink}'
-    active-shadow: '{colors.line-strong}'
     unavailable-foreground: '{colors.ink-soft}'
     reason-color: '{colors.ink-soft}'
     status-typography: '{typography.body-sm}'
@@ -511,11 +524,11 @@ components:
     border: '{colors.ink}'
     border-style: dashed
     radius: '{rounded.full}'
-  edit-drawer:
-    background: '{colors.surface-raised}'
-    border: '{colors.line}'
-    shadow: '{colors.line}'
-    radius: '{rounded.lg}'
+  brick-editor:
+    background: '{colors.surface}'
+    foreground: '{colors.ink}'
+    border: '{colors.line-strong}'
+    radius: '{rounded.sm}'
   chat-message-user:
     background: '{colors.ink-fill}'
     foreground: '{colors.on-ink}'
@@ -960,9 +973,11 @@ components:
 > | `ink-fill` / `ink-fill-edge` | `encre-pleine` / `trait-fort` | `on-ink` / `on-ink-soft` | `sur-encre` / `sur-encre-attenue` |
 > | `button` / `button-hover` / `on-button` | `bouton` / `bouton-survol` / `sur-bouton` | `on-primary` / `on-discipline` | `sur-primaire` |
 > | `on-vivid` / `on-status` | `texte-sur-vif` / `sur-statut` | `focus` | `focus` |
-> | disciplines `prompt`, `context`, `harness`, `network`, `neutral` | `cat-1`, `cat-3`, `cat-4`, `cat-2`, `cat-7` | leurs fonds doux | `primaire-doux`, `succes-doux`, `surface-alt`, `accent-doux`, `surface-alt` |
+> | disciplines `prompt`, `context`, `harness`, `network`, `neutral` | `cat-1`, `cat-3`, `cat-4`, `cat-2`, `cat-7` | leurs fonds doux | `primaire-doux`, `succes-doux`, hors charte (rose pâle, T2), `accent-doux`, `surface-alt` |
 > | segments `system-prompt`, `global-memory`, `tool-descriptions`, `history`, `rag`, `tool-results`, `message`, `free` | `cat-1`, `cat-8`, `cat-6`, `cat-7`, `cat-2`, `cat-5`, `cat-4`, `surface-alt` | `produced-soft` / `reasoning-soft` | `surface-alt` / `accent-doux` |
 > | `json-key` / `json-string` / `json-literal` | `primaire-vif` / `alerte-texte` / `succes` | `logo-tile` / `picto-*` | `sur-encre` / `pictogramme-*` |
+> | `measure-duration` / `measure-cost` / `measure-energy`, `measure-energy-fill` / `measure-carbon` / `measure-water` | hors charte (V2 du 2027-01-01) : gris, violet, jaune (trait et fond de l'éclair), vert, bleu | emploi | icône d'une mesure seulement, par `measureIcon(kind)` ; le nom de la mesure reste écrit |
+> | `measure-tokens` | hors charte (V15 du 2027-01-01) : orange brique, distinct du jaune de l'électricité, 4,1:1 au moins sur tous les fonds de texte, clair et sombre | emploi | icône d'une ligne comptée en tokens (lu, écrit, débits, réflexion, réponse) dans `footprintTable` ; le nom de la mesure reste écrit |
 
 # HarnessLab — Design Spine
 
@@ -976,7 +991,7 @@ L'identité est celle de la charte générique : bleu pétrole en ancre, orange 
 
 Les composants vitrine de la charte (curseur personnalisé, révélations au scroll, compteurs animés) ne s'appliquent pas : une application qui s'anime pour elle-même vole l'attention que la démonstration doit capter.
 
-Deux thèmes, clair et sombre (story 31), au choix du formateur par un sélecteur « ◐ Système », « ☀ Clair », « ☾ Sombre » (`theme-picker`, dans le menu « Affichage ▾ » de la barre commune des cinq pages) ; « Système » par défaut suit le réglage du poste. Le clair reste le plus robuste en projection dans une salle éclairée ; le sombre sert le poste réglé en sombre, la visio du soir ou la salle sans lumière. Chaque couleur passe par une variable de `tokens.css`, jamais écrite en dur dans une page, une feuille ou un script de `static/` (`tests/test_web_tokens.py`) ; la palette sombre redéfinit les mêmes variables, dessinée jeton par jeton (voir Colors > Thème sombre), jamais calculée ni inversée.
+Deux thèmes, clair et sombre (story 31), au choix du formateur par un sélecteur « ◐ Système », « ☀ Clair », « ☾ Sombre » (`theme-picker`, dans le menu « Affichage ▾ » de la barre commune des sept pages) ; « Système » par défaut suit le réglage du poste. Le clair reste le plus robuste en projection dans une salle éclairée ; le sombre sert le poste réglé en sombre, la visio du soir ou la salle sans lumière. Chaque couleur passe par une variable de `tokens.css`, jamais écrite en dur dans une page, une feuille ou un script de `static/` (`tests/test_web_tokens.py`) ; la palette sombre redéfinit les mêmes variables, dessinée jeton par jeton (voir Colors > Thème sombre), jamais calculée ni inversée.
 
 ## Colors
 
@@ -1005,10 +1020,12 @@ Deux thèmes, clair et sombre (story 31), au choix du formateur par un sélecteu
 |---|---|---|---|
 | Prompt engineering | `discipline-prompt` `#0B6B78` | `discipline-prompt-soft` `#EEE9FC` | Raisonnement, prompt système |
 | Context engineering | `discipline-context` `#0F7B6C` | `discipline-context-soft` `#E2F3EF` | mémoires, RAG, skills, compression |
-| Harness engineering | `discipline-harness` `#B8327A` | `discipline-harness-soft` `#FBE7F1` | outils, MCP, hooks, sous-agent, étapes du harnais |
+| Harness engineering | `discipline-harness` `#B8327A` | `discipline-harness-soft` `#FAE8F0` | outils, MCP, hooks, sous-agent, étapes du harnais |
 | Sort du poste de travail | `discipline-network` `#D9A400` | `discipline-network-soft` `#FFF5D1` | nœuds réseau, étapes avec données sortantes, puce « RÉSEAU » |
-| Neutre | `discipline-neutral` `#8A8A9E` | `discipline-neutral-soft` `#EFEFF4` | message et gabarit, fichiers du harnais, brique éteinte |
+| Neutre | `discipline-neutral` `#8A8A9E` | `discipline-neutral-soft` `#EFEFF4` | message et gabarit, fichiers du harnais |
 | Modèle | `ink-fill` | `ink-fill` | tuiles des appels, demandes d'outil et réponses finales ; plaque du modèle |
+
+`discipline-harness-soft` (T2, 2026-12-30) : `#FAE8F0` en clair, `#33192A` en sombre. La charte v2.1 ne publie pas de fond doux pour `cat-4` ; `surface-alt`, pris à sa place, était aussi le fond neutre, et une brique harness allumée ne se distinguait pas d'une brique éteinte. Avec `ok-soft`, c'est l'une des deux couleurs propres à HarnessLab.
 
 Contrastes, verrouillés par `tests/test_web_tokens.py` (calcul WCAG en Python) :
 
@@ -1161,7 +1178,7 @@ Titres de volet en casse normale, en `{colors.ink}`, suivis d'un sous-titre péd
 Échelle de 4 px (`{spacing.1}` à `{spacing.6}`). Les volets sont séparés par une gouttière étroite (`{spacing.gutter}`) et ont un rembourrage de `{spacing.pane-padding}` : la densité prime, car tout doit tenir dans 1280×650.
 
 Grille retenue : 5 volets masquables (référence : [`.working/layout-5-volets-v2.html`](.working/layout-5-volets-v2.html)) :
-- barre commune (`site-nav`, story 2 du 2026-09-30) en tête, sur toute la largeur : la marque et les pages, le menu « Affichage ▾ » à droite ;
+- barre commune (`site-nav`, story 2 du 2026-09-30) en tête, sur toute la largeur : la marque et les pages, le menu « Affichage » à droite ;
 - barre de l'atelier (`top-bar`) de `{spacing.top-bar-height}` sur toute la largeur, **en bas de l'écran**, sous les volets ;
 - colonne de gauche sur toute la hauteur : panneau des briques (`{spacing.brick-panel-width}`) ;
 - à droite, rangée du haut : vue humain, Contexte LLM, Orchestration ; Contexte LLM et Orchestration se partagent à parts égales la largeur restante ;
@@ -1185,7 +1202,7 @@ Fond de page (`page`) : `{colors.surface}` semé de pois `{colors.surface}` de 1
 | Carte de brique active, bouton secondaire, cadre du harnais | `{spacing.relief-offset}` | `{colors.line-strong}` |
 | Bouton primaire | `{spacing.relief-offset}` | `{colors.primary-deep}` |
 | Bouton enfoncé (au clic) | `{spacing.relief-offset-pressed}` (1 px), le bouton descend d'autant | inchangée |
-| Tiroir d'édition, menus déroulants | `{spacing.relief-offset-overlay}` (6 px) `[ASSUMPTION]` | `{colors.line}` |
+| Menus déroulants | `{spacing.relief-offset-overlay}` (6 px) `[ASSUMPTION]` | `{colors.line}` |
 
 Sans relief : éléments indisponibles (ils sont « posés à plat »), bouton Réinitialiser (neutre, pour ne pas attirer le clic), boutons danger et actions d'une entrée de la mémoire globale, contenu à l'intérieur d'un volet (messages, segments, étapes), qui se distingue par le ton et la bordure `{colors.line}`.
 
@@ -1195,7 +1212,7 @@ Le relief ne hiérarchise pas l'information : tous les volets ont le même. Le h
 
 Grands arrondis, sur une échelle de trois rayons et la pilule :
 
-- `{rounded.lg}` (26 px) : volets, barre commune, barre de l'atelier, zones du schéma, cadre du harnais, tiroir d'édition, détail de la jauge, bulles de message.
+- `{rounded.lg}` (26 px) : volets, barre commune, barre de l'atelier, zones du schéma, cadre du harnais, détail de la jauge, bulles de message.
 - `{rounded.md}` (18 px) : cartes de brique, boutons texte, sélecteur de modèle, segments de contexte, événements du harnais, cartes de dépassement et de données sortantes.
 - `{rounded.sm}` (12 px) : boutons icônes (focus, masquer), tuiles d'icône, nœuds du schéma, étapes, bloc de raisonnement.
 - `{rounded.full}` : jauge, badges, puces, interrupteurs, sélecteur de scénario, champ de saisie et bouton d'envoi.
@@ -1232,10 +1249,10 @@ Noms de composants identiques dans EXPERIENCE.md, section Component Patterns.
 - **Poignée de gouttière (`pane-resize-handle`)** : invisible au repos (on voit les pois de la page). Au survol ou au focus, une pilule pétrole de 4 × 32 px apparaît au milieu de la gouttière, avec le curseur ↔ ou ↕. Pendant le glissement, la pilule reste visible. La zone de saisie fait au moins `{spacing.hit-target-min}`, même si la gouttière visible reste à `{spacing.gutter}`.
 - **Boutons (`button-primary`, `button-secondary`, `reset-button`, `button-danger`)** : primaire pétrole plein sur relief pétrole foncé, qui s'enfonce au clic (relief de 4 px à 1 px) ; secondaire contour pétrole sur relief actif ; Réinitialiser neutre et sans relief, pour ne pas attirer le clic par erreur. Danger (« Tout effacer » de la mémoire globale) : fond blanc, bordure `{colors.danger}` de `{spacing.stroke-min}`, texte encre, sans relief ; sa confirmation (« Oui, tout effacer ») est pleine, fond `{colors.danger}` et texte encre (≈ 5,4:1 ; le blanc sur ce rouge ne tient pas 4,5:1). Libellés en `label` Fredoka. Hauteur minimale `{spacing.hit-target-min}`.
 - **Sélecteur de scénario (`scenario-picker`)** : pastille pétrole doux avec le nom du module et du scénario en cours.
-- **Sélecteur de modèle (`model-picker`)** : liste déroulante neutre (`select` natif), nom du modèle et taille (ex. « 2B »). Story 25 : groupes « Sur ce poste · {éditeur} » et « Réseau · {éditeur} » (libellés natifs des `optgroup`), options « {préfixe} · {nom} · {taille} » ; la légende est la deuxième option, désactivée, donc dans le gris natif des options désactivées ; aucune couleur propre, le « RÉSEAU » du préfixe suffit dans une liste native.
-- **Sélecteur de thème (`theme-picker`)** (story 31) : `select` natif, fait comme `model-picker` (fond `{colors.surface-raised}`, texte encre, bordure `{colors.line}`, `{rounded.md}`, `label`, hauteur `{spacing.hit-target-min}`), nommé « Thème de l'interface » (`aria-label` et infobulle) ; trois options « ◐ Système », « ☀ Clair », « ☾ Sombre ». Il est dans le menu « Affichage ▾ » de la barre commune des cinq pages (story Langues 2/5, story 2 du 2026-09-30), avec le sélecteur de langue et, sur l'atelier seulement, le mode projection, sur `{colors.surface-raised}`, anneau `{colors.primary}` ; la face du menu montre le symbole du choix et le code de la langue. `color-scheme` fait suivre la liste native. Accessibilité, accepté : les lecteurs d'écran lisent le symbole des options (« ◐ Système »…) avec leur mot.
+- **Sélecteur de modèle (`model-picker`)** : bouton neutre de la barre du bas. U4 du 2026-12-31 : il nomme le modèle actif, « écran · nom · ▾ », ou `hosting-tag-network` « Réseau », nom, « ▾ » ; seul le nom s'abrège. T5 du 2026-12-30 : il ouvre `model-menu`, un panneau `{colors.surface-raised}` bordé `{colors.line-strong}`, `{rounded.lg}`, large de 620 px au plus et toujours entier dans la fenêtre. En tête de groupe, un pictogramme et un libellé en `label`. Une ligne d'au moins 50 px : tuile blanche de 32 px pour le logo (ou l'initiale sur `{colors.primary-soft}`), nom, seconde ligne en `body-sm` `{colors.ink-soft}`, état à droite en `label`. Survol sur `{colors.primary-soft}` ; la ligne désignée au clavier a en plus un contour `{colors.focus}`.
+- **Sélecteur de thème (`theme-picker`)** (story 31) : `select` natif, fait comme `model-picker` (fond `{colors.surface-raised}`, texte encre, bordure `{colors.line}`, `{rounded.md}`, `label`, hauteur `{spacing.hit-target-min}`), nommé « Thème de l'interface » (`aria-label` et infobulle) ; trois options « ◐ Système », « ☀ Clair », « ☾ Sombre ». Il est dans le menu « Affichage ▾ » de la barre commune des sept pages (story Langues 2/5, story 2 du 2026-09-30), avec le sélecteur de langue et, sur l'atelier seulement, le mode projection, sur `{colors.surface-raised}`, anneau `{colors.primary}` ; la face du menu montre le symbole du choix et le code de la langue. `color-scheme` fait suivre la liste native. Accessibilité, accepté : les lecteurs d'écran lisent le symbole des options (« ◐ Système »…) avec leur mot.
 - **Tableau des modèles (`model-table`)** — *remplacé par « Diagnostic et modèles » (lot 3 du 2026-10-04, ci-dessous) ; `/models` redirige vers `/diagnostic`. La bande de filtres est reprise telle quelle.* (story 25, page `/models` ; story 3 du 2026-09-30 : tri et filtres) : page sur `{colors.surface}`, texte encre, sans pois (un tableau à lire) ; titre « Modèles disponibles » en `heading` agrandi, légende et note en `body` `{colors.ink-soft}`. Table blanche (`{colors.surface-raised}`), bordure `{colors.line}`, `{rounded.sm}` ; `caption` en `label` majuscule `{colors.ink-soft}` ; en-têtes de colonnes en `label` `{colors.ink-soft}` ; un `tbody` par groupe, son en-tête (`th scope="rowgroup"`) sur `{colors.surface}` en `heading` à la taille du corps ; filets de lignes `{colors.line}`. Colonne Modèle : `hosting-tag-local` (neutre) ou `hosting-tag-network` (jaune, tirets encre, 🌐), puis le nom en gras. Taille et fenêtre en `number`. Raison sous chaque mot (outils, raisonnement, fenêtre, état) en `body-sm` `{colors.ink-soft}` ; ligne d'un modèle inutilisable en `{colors.ink-soft}` ; « actif » en gras. Erreur du fichier des éditeurs : bandeau blanc bordé `{colors.danger}` de `{spacing.stroke-min}`, texte encre. Story 3 du 2026-09-30 : le nom de chaque colonne triable (toutes sauf Prix) est un bouton plat de la largeur de l'en-tête, en `label` encre douce, encre au survol et quand il trie, cible `{spacing.hit-target-min}`, focus `{colors.primary}` de 2 px ; sa marque : « ↕ » en encre douce au repos, « ▲ » ou « ▼ » en `{colors.primary}` sur l'en-tête actif (`aria-sort`). Au-dessus du tableau, une bande de filtres `{colors.surface-raised}` bordée `{colors.line}`, `{rounded.md}` : chaque champ son nom en `label` encre douce au-dessus, la liste ou la saisie sur `{colors.surface-raised}` bordée `{colors.ink-soft}`, `{rounded.sm}`, cible `{spacing.hit-target-min}` ; la saisie libre prend la place qui reste ; « Réinitialiser les filtres » en `button-secondary`. Aucun résultat : un encadré `{colors.surface-raised}` à tirets `{colors.ink-soft}`, le message et « Réinitialiser les filtres » en `button-primary`. Tableau, étiquettes, boutons et champs sont communs aux pages annexes (`static/pages.css`, portée `body.annex-page`). Aucun nouveau jeton.
-- **Barre commune (`site-nav`)** (story 2 du 2026-09-30 ; remplace les onglets de page `page-tabs` de la story 25, les liens et le titre de la barre de l'atelier) : le même balisage en tête des six pages (`/`, `/llm`, `/rag`, `/mcp`, `/diagnostic`, `/models` ; `/mcp` depuis la story 6 du 2026-09-30), stylé par `static/pages.css`, fait des jetons existants. Bandeau `{colors.surface-raised}` bordé `{colors.line}`, `{rounded.lg}`, sur la largeur de la fenêtre moins une marge (sur l'atelier, la largeur des volets) ; de gauche à droite : la marque « HarnessLab » en `heading` encre (lien vers `/`), puis les liens Atelier, LLM nu, Atelier RAG, Atelier MCP, Diagnostic, Modèles, dans cet ordre fixe, en `label` agrandi (× 1,2), encre douce ; la page courante (`aria-current="page"`) en encre, soulignée de 3 px `{colors.primary}` ; focus : contour `{colors.primary}` de 2 px. À droite, le menu « Affichage ▾ » : face sur `{colors.surface}`, bordure `{colors.line}`, `{rounded.md}`, `label`, avec le symbole du thème et le code de la langue ; son panneau `{colors.surface-raised}` s'ouvre vers le bas (thème, langue, et mode projection sur l'atelier seulement) ; un refus de changement de langue s'y lit sous les sélecteurs, sur `{colors.danger-soft}`. Aucun contrôle n'y est tronqué en `de` à 1 280 et 1 600 px, en mode normal et en projection.
+- **Barre commune (`site-nav`)** (story 2 du 2026-09-30 ; remplace les onglets de page `page-tabs` de la story 25, les liens et le titre de la barre de l'atelier) : le même balisage en tête des sept pages (`/`, `/llm`, `/rag`, `/mcp`, `/security`, `/evaluation`, `/diagnostic` ; `/evaluation` depuis U7, 2026-12-31 ; entre 640 et 840 px, la barre tient sur deux lignes), stylé par `static/pages.css`, fait des jetons existants. Bandeau `{colors.surface-raised}` bordé `{colors.line}`, `{rounded.lg}`, sur la largeur de la fenêtre moins une marge (sur l'atelier, la largeur des volets) ; de gauche à droite : la marque « HarnessLab » en `heading` encre (lien vers `/`), puis les liens Harnais, LLM, RAG, MCP, Sécurité, Évaluation, Modèles, dans cet ordre fixe, en `label` agrandi (× 1,2), encre douce ; la page courante (`aria-current="page"`) en encre, soulignée de 3 px `{colors.primary}` ; focus : contour `{colors.primary}` de 2 px. V4 (2027-01-01) : deux filets `{colors.line-strong}` d'1 px séparent les ateliers, les contrôles (Sécurité, Évaluation) et Modèles ; aucun onglet n'a de pictogramme. À droite, quatre boutons sur `{colors.surface}`, bordure `{colors.line-strong}`, `{rounded.full}`, texte en `body` (13 px) encre douce : « Dépense », dont le coût et le carbone sont en gras encre foncée après l'icône de leur mesure (`measureIcon`), « Activité », « Glossaire », « Affichage », chacun avec un pictogramme d'`icons.svg` ; « Affichage » porte celui du thème choisi et le code de la langue dans une pastille. Quand la ligne est trop courte, `nav-fit.js` mesure et retire, dans cet ordre : les marges, « (partiel) », les mots d'Affichage, de Glossaire, d'Activité, le mot des refus, « Dépense », puis la taille des onglets ; les montants jamais. Le menu « Affichage » : son panneau `{colors.surface-raised}` s'ouvre vers le bas (thème, langue, et mode projection sur l'atelier seulement) ; un refus de changement de langue s'y lit sous les sélecteurs, sur `{colors.danger-soft}`. Aucun contrôle n'y est tronqué en `de` à 1 280 et 1 600 px, en mode normal et en projection.
 - **Mode projection (`projection-toggle`)** (story 34, remplace le `text-size-control` « Aa 100 % », jamais construit) : bouton texte « Mode projection » du menu « Affichage ▾ », sur l'atelier seulement (seul `app.js` applique la projection) ; fond transparent, texte encre, bordure `{colors.line}`, `{rounded.md}` ; pressé (`aria-pressed="true"`), fond `{colors.primary}` et texte `{colors.on-primary}`. Il agrandit toute la rampe (voir Typography).
 - **Jauge de contexte (`context-gauge`)** : barre horizontale empilée, rayons pleins, sur une piste claire (`{colors.surface-raised}`, bordure `{colors.on-ink-soft}`) dans la barre foncée. Les groupes gardent l'ordre d'empilement de la palette catégorielle, mais chacun prend la couleur de sa discipline (`discipline` reçu de la session), séparé du suivant par un filet blanc de 1 px ; l'infobulle nomme le groupe, ses tokens et sa discipline (« Prompt système : 31 tokens · Prompt engineering » ; « Hors brique » (message, gabarit, tour du modèle) pour le neutre, même libellé que la légende). La discipline d'un groupe est celle qui porte le plus de tokens parmi ses segments (à égalité, la première dans l'ordre du contexte). Espace libre hachuré. Sous la barre, la légende (`#gauge-legend`, `discipline-legend`) : une pastille bordée `{colors.on-ink-soft}` et le nom de chaque discipline présente, dans l'ordre prompt, context, harness, puis « Hors brique » (message, gabarit, tour du modèle), en `label` `{colors.on-ink-soft}` ; elle passe à la ligne plutôt que d'être coupée, sauf de 1280 à 1440 px de large (1700 en projection) où elle est masquée pour que la barre tienne sur une ligne, le survol des segments donnant leur sens (décision du 2026-12-20, story C2) ; entière dès 1600 × 1000 hors projection ; elle ne donne pas de tokens par discipline. À droite : `number` « 1 840 / 4 096 tokens · 45 % » en `{colors.on-ink}`. Un marqueur vertical en encre indique le seuil d'alerte. Au dépassement, le pourcentage passe sur pastille rouge avec icône.
 - **Détail de la jauge (`context-gauge-detail`)** (abandonné : décision D1 d'Anaël du 2026-10-01, la jauge empilée et son survol suffisent ; ne pas construire) : grille de cellules à la manière de `/context`, une cellule par tranche de tokens, colorée selon la palette catégorielle, cellules libres en crème hachuré. Légende à droite : pastille, nom du segment, tokens et pourcentage en `number`.
@@ -1245,8 +1262,9 @@ Noms de composants identiques dans EXPERIENCE.md, section Component Patterns.
 - **Bloc produit (`produced-block`)** (story 32) : fond `{colors.produced-soft}` (réflexion : `{colors.reasoning-soft}`), filet gauche de 4 px `{colors.ink}`, `{rounded.md}` ; en tête, l'étiquette « Produit par le modèle » en pilule `{colors.ink}` / `{colors.on-ink}`, puis le type (« Réflexion », « Réponse », « Appel d'outil ») en `label` encre ; texte en `code`. Le produit n'a jamais un fond de discipline : on distingue d'un coup d'œil ce que le modèle a lu de ce qu'il a écrit.
 - **Arbre JSON (`json-tree`)** (story 32) : en `code`, indenté de `{spacing.4}` sous un filet `{colors.line}` ; un `details` par objet ou tableau, ouvert par défaut, résumé « … } n clés » quand il est replié ; clés en `{colors.json-key}` (graisse 600), chaînes en `{colors.json-string}`, littéraux en `{colors.json-literal}`, ponctuation en encre douce. Le bouton « Texte exact » (`label`, bordé `{colors.line}`, pressé sur l'encre) montre la sous-chaîne envoyée sur blanc.
 - **Panneau des briques** (story 33) : en tête, la légende des quatre disciplines (`discipline-legend` : « Prompt engineering », « Context engineering », « Harness engineering », « Sort du poste de travail » avec 🌐 dans sa pastille), puis deux groupes titrés en `label` majuscule encre douce, « Ce que le modèle lit » et « Ce que le harnais fait », selon le groupe que la session déclare pour chaque brique.
-- **Carte de brique (`brick-card`)** : nom, interrupteur (`brick-toggle`), puce de catégorie (`category-chip` : « prompt engineering », « context engineering », « harness engineering », bordée et teintée de sa discipline), étiquette de lieu d'hébergement (`hosting-tag-local`, neutre), puce « 🌐 RÉSEAU » (`hosting-tag-network`) quand une option activée sort du poste, ligne d'état (`brick-status`, `body-sm`), explication dépliable. Relief `{colors.line}`. Active : fond doux de sa discipline, trait gauche de 5 px de sa couleur, interrupteur coché de sa couleur, texte encre, relief `{colors.line-strong}`. Éteinte : grisée, fond `{colors.discipline-neutral-soft}`, trait `{colors.discipline-neutral}`, texte `{colors.ink-soft}`. Raisonnement imposé par le modèle : interrupteur coché et désactivé, 🔒 à côté. Indisponible : posée à plat (sans relief), bordure en tirets, texte encre douce, interrupteur désactivé, raison toujours visible en `{colors.ink-soft}`. Sous-option d'une brique éteinte ou indisponible : interrupteur désactivé, coché en `{colors.muted}` au lieu du pétrole (`brick-toggle.parent-off`), libellé et résumé en `{colors.ink-soft}`.
-- **Tiroir d'édition (`edit-drawer`)** : panneau qui glisse par-dessus le panneau des briques pour éditer le prompt système ou la mémoire globale ; champ en `{typography.code}`. Confirmation d'enregistrement en `body-sm` encre, précédée de « ✓ ». Mémoire globale : en-tête (titre, croix « × » en bouton icône `{rounded.sm}` bordé `{colors.line}`), liste défilante, pied fixe séparé par un filet `{colors.line}` avec « Tout effacer » (`button-danger`) et « Fermer » (`button-secondary`) ; « Enregistrer » et « Supprimer » d'une entrée en actions compactes à plat, fond crème, bordure `{colors.line}`, `{rounded.sm}`.
+- **Carte de brique (`brick-card`)** : nom, interrupteur (`brick-toggle`), puce de catégorie (`category-chip` : « prompt engineering », « context engineering », « harness engineering », bordée et teintée de sa discipline), étiquette de lieu d'hébergement (`hosting-tag-local`, neutre), puce « 🌐 RÉSEAU » (`hosting-tag-network`) quand une option activée sort du poste, ligne d'état (`brick-status`, `body-sm`), explication. T4 (2026-12-30) : titres de section (`brick-explain-title`) en `label` ; « Gain » et « Coût » côte à côte en deux cartes `{colors.surface}`, `{rounded.md}`, empilées si la place manque ; sections repliées en `<details>` natif, titre d'au moins la cible tactile minimale. T2 (2026-12-30) : contour de 1 px et trait gauche de 5 px toujours de la couleur de sa discipline, celle de la légende, texte encre. Active : fond doux de sa discipline, interrupteur coché de sa couleur. Éteinte : fond `{colors.surface-raised}`, interrupteur à gauche ; l'état se lit donc sans la couleur. Survolée, ou ouverte dans le tiroir de détail : contour épais de 3 px, une ombre portée, sans agrandir ni déplacer la ligne. Raisonnement imposé par le modèle : interrupteur coché et désactivé, 🔒 à côté. Indisponible : posée à plat (sans relief), bordure en tirets, texte encre douce, interrupteur désactivé, raison toujours visible en `{colors.ink-soft}`. Sous-option d'une brique éteinte ou indisponible : interrupteur désactivé, coché en `{colors.muted}` au lieu du pétrole (`brick-toggle.parent-off`), libellé et résumé en `{colors.ink-soft}`.
+- **Bandeau du tiroir de détail (`detail-drawer`)** (T2, 2026-12-30) : pour un élément qui a une discipline (`tone`), fond de sa couleur, texte, boutons en contour et anneau de focus en `{colors.on-discipline}`, nom de la discipline en `{typography.body-sm}` sous le titre. Son contrôle (`control`), l'interrupteur de la brique : plein et pastille à droite allumé, creux et pastille à gauche éteint, tirets bloqué, son état en un mot dessous (masqué sous 480 px). Sans discipline (page Modèles), le bandeau reste sur `{colors.surface-raised}`.
+- **Éditeur d'une brique (`brick-editor`)** (T3) : premier contenu du tiroir de Prompt système et de Mémoire globale, sous le résumé ; champ sur `{colors.surface}`, bordure `{colors.line-strong}`, `{rounded.sm}`, anneau de focus `--color-focus`. Confirmation d'enregistrement en `body-sm` encre, précédée d'une coche (icône) ; brouillon signalé par un filet `--color-warning-line`, dans le tiroir et sur la ligne de la brique. Mémoire globale : « Tout effacer » (`button-danger`) et sa confirmation au-dessus des entrées ; « Enregistrer », « Abandonner » et « Supprimer » d'une entrée en actions compactes à plat, bordure `{colors.line}`, `{rounded.sm}`.
 - **Messages (`chat-message-user`, `chat-message-model`)** : bulles `{rounded.lg}` à coin de 6 px côté locuteur ; utilisateur sur l'encre, texte `{colors.on-ink}` (story 33), modèle sur `{colors.surface-raised}` bordé. Typographie `chat`. Bloc de raisonnement (`reasoning-block`) replié sur crème, en `body-sm`.
 - **Champ de saisie (`composer`)** : pilule en `chat`, bordure `{colors.line}`, `{colors.primary}` au focus ; bouton d'envoi primaire rond à droite.
 - **Prompt suggéré (`suggested-prompt-chip`)** : puce contour pétrole au-dessus du champ de saisie.
@@ -1326,6 +1344,43 @@ Noms de composants identiques dans EXPERIENCE.md, section Component Patterns.
   - **Pastille d'état (`state-pill`)** : un point de 12 px et un libellé en `label`, sur `{colors.surface}` bordé `{colors.line}`. Actif et Test réussi : point vert bordé encre sur `{colors.accent-soft}` ; Incompatible, Erreur, Échec du test : point rouge sur `{colors.danger-soft}` ; Disponible et Prêt : point creux encre douce ; Clé manquante : point en tirets gris, libellé encre douce ; Avertissement et Test en avertissement : « ⚠ » à la place du point. Le jaune n'est jamais un état (il dit « ça sort du poste »), y compris pour les avertissements, à la différence de `diagnostic-row`.
   - **Panneau des contrôles (`checks-panel`)** : `details` blanc bordé `{colors.line}`, `{rounded.md}`, résumé de 44 px de haut au moins : « ▸ Contrôles · 4 contrôles OK : mémoire, modèle, réseau, port ». Ouvert, il contient les `diagnostic-row` actuelles.
   - **Bande de filtres (`models-filters`)** : celle du tableau des modèles, avec l'hébergement en bouton segmenté (Tous, Local, Réseau ; segment choisi en `{colors.primary}`, texte `{colors.on-primary}`) et un menu « Trier par » en plus ; le compteur à droite en encre douce.
+
+## Après l'audit externe (2026-12-19)
+
+Décisions 3 et 13 d'Anaël sur la consolidation des audits (`docs/audit-externe/consolidation-2026-12-19.md`, § 8) ; comportement dans `EXPERIENCE.md`, section du même nom. **Les jetons ci-dessous ne sont pas encore dans le frontmatter** : `tests/test_web_tokens.py` (AD-18) exige que `tokens.css` le reprenne à l'identique. La story C4 les pose dans le frontmatter et dans `tokens.css` dans le même commit. Les valeurs ont été vérifiées par calcul le 2026-12-19 ; C4 les revérifie avec le test.
+
+### Couleurs d'état (décision 3 a, stories C4 et C6)
+
+L'or (`accent-soft`) disait à la fois « OK, réussi, risque faible, Autoriser ». Son fond est presque celui de l'avertissement (`warning-soft`, contraste 1,03:1 en clair, 1,11:1 en sombre). Trois états, trois teintes, trois pictogrammes :
+
+| État | Fond | Filet, point, pictogramme | Pictogramme | Remplace |
+|---|---|---|---|---|
+| Réussi, OK, risque faible, autorisé | `ok-soft` (nouveau) : `#E2F1E6` clair, `#14301E` sombre | `{colors.state-ok}` | ✓ | `accent-soft` dans `diagnostic-row.ok-background`, `state-pill.ok-background` et partout où l'or veut dire « OK » (inventaire dans C4) |
+| À confirmer, sur demande, avertissement | `{colors.warning-soft}` | `{colors.warning-line}` | ⚠ ; une personne pour « Demander » | — |
+| Refusé, bloqué, erreur | `{colors.danger-soft}` | `{colors.state-error}` | ✕ | — |
+
+- Contrastes calculés : encre sur `ok-soft` 15,2:1 ; `state-ok` sur `ok-soft` 5,2:1 ; en sombre, `ink-dark` sur `ok-soft-dark` 12,0:1 et `state-ok-dark` 7,3:1.
+- Entre deux fonds doux, le contraste de luminance reste proche de 1, quelles que soient les teintes : la distinction repose sur la teinte, le filet de couleur d'état et le pictogramme, jamais sur le fond seul.
+- Le jaune reste réservé au réseau ; l'or (`accent`, `accent-soft`) garde son rôle d'accent de la charte, sans sens d'état.
+- **Écart à la charte générique v2.1** : `ok-soft` est propre à HarnessLab. L'écart est à signaler aux mainteneurs de la charte, pour sa prochaine version (décision 3, option b écartée).
+
+### Contrastes de lecture (story C4)
+
+- **Texte secondaire à lire** : `{colors.ink-soft}` (6,6:1 sur `surface`, 7,0:1 sur blanc). `{colors.muted}` (4,21:1 sur `surface`) reste réservé à l'état indisponible et au non-textuel, comme le dit déjà la section Colors ; C4 retire ses usages comme texte.
+- **Bordures de volets et de cartes** : `{colors.line-strong}` (3,5:1 sur blanc, 3,3:1 sur `surface` ; sombre 3,8:1 sur `surface-dark`). `{colors.line}` (1,48:1) ne sert plus qu'aux séparateurs internes. En sombre, un volet (`surface-raised-dark` sur `surface-dark`, 1,08:1) se détache par cette bordure.
+- **Bouton désactivé** : plus d'opacité à 40 %. Texte `{colors.ink-soft}` (contraste 4,21:1 ; la raison est écrite à côté, dans la même couleur), fond `{colors.surface}`, bordure `{colors.line-strong}` en tirets, opacité 1. Il reste visible projeté.
+
+### Pictogrammes (story C6)
+
+- Un jeu de pictogrammes SVG au trait, servis en local depuis `static/` : un par brique, ✓ ⚠ ✕ pour les états, une personne pour « Demander », le globe du réseau.
+- Trait de `{spacing.stroke-min}`, couleur de l'encre ou de la discipline ; taille de la ligne de texte ; `aria-hidden`, le libellé est toujours écrit.
+- Plus d'émoji porteur de sens (« 🛠️ Modèles », « 🌐 RÉSEAU »…) : leur rendu change selon le poste et le lecteur d'écran les lit à voix haute.
+
+### Projection en scène (décision 13 b, story C3)
+
+- Deux volets en scène partagent la largeur ; les autres deviennent un bandeau d'une ligne (titre et pictogramme du volet), `{colors.surface-raised}` bordé `{colors.line-strong}`, cible d'au moins `{spacing.hit-target-min}`.
+- Le bandeau de projection porte la ligne « À faire » et le bouton « 4 volets ».
+- La bande du schéma suit la hauteur de l'écran (pas de 320 px fixes) ; à 1280 × 720, aucun libellé n'est coupé.
 
 ## Do's and Don'ts
 

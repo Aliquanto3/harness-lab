@@ -69,7 +69,7 @@ class ModelCandidate(BaseModel):
     params_label: str | None = None
     size_bytes: int | None = None
     # Lot 3 of 2026-10-04: a served model's quantization (Ollama's `quantization_level`),
-    # the third rule of the cards' grouping (`catalog.group_sources`).
+    # which its card shows (S19: it no longer groups the cards).
     quantization: str | None = None
     server_template: str | None = Field(default=None, exclude=True)
     native_context: int | None = Field(default=None, exclude=True)
@@ -86,6 +86,7 @@ def _glob_gguf(root: Path) -> list[Path]:
 # 16: `models/reranker/` the reranking ones.
 EMBEDDING_DIR = "embedding"
 RERANKER_DIR = "reranker"
+LLM_LAB_DIR = "llm_lab"  # S24: the LLM workshop's own larger models
 
 
 def _key(path: Path) -> str:
@@ -96,7 +97,9 @@ def _key(path: Path) -> str:
 def _rag_model_files(cfg: config.Config) -> set[str]:
     """The files `[rag.embedding]`, `[rag.reranker]`, (lot 5c-1) `[[rag_lab.embeddings]]` and
     (lot 5c-2) `[[rag_lab.rerankers]]` declare under `models_dir()`, as `_key` gives them:
-    never offered as a model, wherever `load_path` puts them."""
+    never offered as a model, wherever `load_path` puts them. S3: nor the LLM workshop's
+    witness (`[llm_lab.witness]`), installed at the root: never the default chat model, nor a
+    local judge."""
     root = config.models_dir()
     files: set[str] = set()
     models = [
@@ -104,6 +107,7 @@ def _rag_model_files(cfg: config.Config) -> set[str]:
         cfg.rag_reranker[0],
         *cfg.rag_lab_embeddings[0],
         *cfg.rag_lab_rerankers[0],
+        cfg.llm_witness[0],
     ]
     for model in models:
         if model is not None:
@@ -112,9 +116,14 @@ def _rag_model_files(cfg: config.Config) -> set[str]:
 
 
 def _rag_model_dir(path: Path) -> bool:
-    """Under `models/embedding/` or `models/reranker/`, whatever the case (Windows)."""
+    """Under `models/embedding/`, `reranker/` or `llm_lab/`, whatever the case (Windows)."""
     first = path.relative_to(config.models_dir()).parts[0]
-    return first.casefold() in (EMBEDDING_DIR, RERANKER_DIR)
+    return first.casefold() in (EMBEDDING_DIR, RERANKER_DIR, LLM_LAB_DIR)
+
+
+def is_reserved(path: Path) -> bool:
+    """S24: whether a file under `models_dir()` is never offered as a chat model by its place."""
+    return _rag_model_dir(path)
 
 
 def _hf_cache_dir() -> Path:
@@ -297,12 +306,12 @@ def discover(
 
     CAP-4: at launch (`extended=False`, the default), only `models_dir`, the explicit
     path and Ollama's own folder are read; the Hugging Face cache and LM Studio's folders
-    are only read on demand (`extended=True`, the « Ajouter d'autres modèles » button), to
+    are only read on demand (`extended=True`, « Chercher d'autres modèles sur ce PC »), to
     never freeze the disk of a testing machine with many GGUF files elsewhere.
     """
     candidates: list[ModelCandidate] = []
     cfg = config.load_config()
-    rag_files = _rag_model_files(cfg)  # stories 15, 16: the RAG's models are no chat model
+    rag_files = _rag_model_files(cfg)  # stories 15, 16, S3: no chat model
     candidates += [
         ModelCandidate(source="models_dir", status="found", path=str(p))
         for p in _glob_gguf(config.models_dir())

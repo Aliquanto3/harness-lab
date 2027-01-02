@@ -1,0 +1,122 @@
+{
+ "variant": "surprisal",
+ "label": "Qwen3.5-2B-Q4_K_M",
+ "ratio_target": 0.5,
+ "host": "poste de dev, à remesurer (Windows-11-10.0.26300-SP0)",
+ "date": "2026-12-20T23:11:14+00:00",
+ "rows": [
+  {
+   "id": "outil-json-commandes",
+   "kind": "tool",
+   "chars": 1185,
+   "seconds": 13.91,
+   "chars_after": 613,
+   "ratio": 0.517,
+   "facts_found": 1,
+   "facts_expected": 2,
+   "output": "[\n {\n  \"id\": \"CMD-4465\",\n  \"client\": \"Exemplia\",statut\": \"livree\",montant\": 120\n },\n {idCMD4466clientExempl\",statlivree121\n }, { \"id \"CMD4467  \"Ex \"liv122 }, { \"CMD468  \"Ex \"liv123 }, {  \"id\": \"CMD-4469\",\n  \"client\": \"Exemplia\",\n statut\": \"livree\",montant\": 124\n },\n {\n  \"id\": \"CMD4470clientEx\",statlivree125\n },\n {idCMD471Exretard de livraison\",mont 126\n }, {2 Exlivree130\n }, {id\": \"CMD-4473\",\n  \"client\": \"Exemplia\",\n statut\": \"livree\", \"montant\": 131\n },\n {\n  \"id\": \"CMD-4474clientEx\",statlivreemont132\n },\n {idCMD45  \"clientExliv133\n }, { \"46  \"Ex \"statliv4\n }, { \"-4477\", clientExempliastatutlivreemont3\n }]"
+  },
+  {
+   "id": "outil-journal-serveur",
+   "kind": "tool",
+   "chars": 1593,
+   "seconds": 14.25,
+   "chars_after": 884,
+   "ratio": 0.555,
+   "facts_found": 2,
+   "facts_expected": 2,
+   "output": "2026-12-18 09:00:12 INFO srv-compta-02 sauvegarde incrementale terminee en 41 s\n22090212 INFO srv-com2 sau increment term41 s\n212090412 INFO-com2 sau increment term41\n22120612 increment1\n22120812 terminee en 41 s\n2026-12-18 09:10:12 INFO srv-compta-02 sauvegarde incrementale terminee en 41 s\n268091212 INFO srv-com2 sau increment term41\n2201412 INFO-com2 sau increment41\n21612 increment41\n2181202 sauvegarde incrementale terminee en 41 s\n2026-1218 0920:12 INFO srv-compta-02 sau increment term\n2212 INFO sau increment term41\n2122540 ERREUR srv disque plein sur /var/lib/compta\n222612 INFO sau increment term41\n21212812 INFO srv-compta-02 sauvegarde incrementale terminee en 41 s\n2026-1218 09:30:12 INFO srv-com-02 sau increment term en41 s\n22603212 INFO srv-com2 sau increment term41\n2203412 INFO increment41\n203612 INFO increment41\n2109 INFO srv-compta2 sau increment terminee en4 s"
+  },
+  {
+   "id": "outil-fichier-config",
+   "kind": "tool",
+   "chars": 506,
+   "seconds": 3.86,
+   "chars_after": 317,
+   "ratio": 0.626,
+   "facts_found": 0,
+   "facts_expected": 2,
+   "output": "# Configuration du service rel, lue loutil read_file.[service]nomrelport4timeout_s4nouvelle_tent3journal \"/.log Le mode degrade coupe lenvoi des courri et garde seulement alert.[alertes_de truecanastreinte# Cette section conserve compat lancienne du, elle n l depuis la3 et peut sup sans effet[ancien]acthotelocalhost"
+  },
+  {
+   "id": "outil-page-web",
+   "kind": "tool",
+   "chars": 568,
+   "seconds": 2.7,
+   "chars_after": 320,
+   "ratio": 0.563,
+   "facts_found": 0,
+   "facts_expected": 2,
+   "output": "Salon de logistique : programme de la. Le salon se tient du47 janvier à Lyon Les conférences ont dans 3, ouvertes de9 h8 Lentrée sur inscription Un service nav relie la la Part au parc des toutes Le déjeuner proposé sur par plusieurs tra La remise a dernier,6 Pour toute un formulaire en bas Cookies : ce mes sa fréquent"
+  },
+  {
+   "id": "outil-liste-resultats",
+   "kind": "tool",
+   "chars": 2207,
+   "seconds": 36.59,
+   "chars_after": 1187,
+   "ratio": 0.538,
+   "facts_found": 1,
+   "facts_expected": 2,
+   "output": "Facture 2026-100 : fournisseur Dupont SA, montant 1 200 euros, statut payée\nFact 26101 : fournisseur Dupont SA,1 20, statut payée\nFact 2612 fournisseur Dup12 payée\nFact2613 fournisseur Dup1 payée\nFact24 fournisseur Dup1 payée\nFact25 fournisseur Dup1 payée\nFact6 fournisseur Dupont SA, montant 1 200 euros, statut payée\nFacture 2026-107 : fournisseur Dupont SA, montant 1 20 euros, statut payée\nFact 226108 : fournisseur Dup SA120 payée\nFact 2609 fournisseur Dup12 payée\nFact2610 Dup pay\nFact61 fournisseur Dup pay\nFact2 Dup euros, statut payée\nFacture 2026-113 : fournisseur Dupont SA, montant 1 200 euros, statut payée\nFact 26114 : fournisseur Dupont SA, montant1 20, statut payée\nFact 2615 fournisseur Dup SA12 payée\nFact616 fournisseur Dup12 pay\nFact67 fournisseur Dup pay\nFact8 fournisseur Dup\nFact6-119 : fournisseur Dupont SA, montant 1 200 euros, statut payée\nFacture 2026-120 : fournisseur Dup SA, montant 1 20 euros, statut payée\nFact 226121 fournisseur Dup SA12 payée\nFact2622 fournisseur Dup1 payée\nFact23 fournisseur Dup1 payée\nFact24 Dup pay\nFact5 1 200 euros, statut payée\nFacture 2026-126 : fournisseur Dupont SA, montant 1 2, statut payée\nFact7 Dup2éeFact99 Dup contestée"
+  },
+  {
+   "id": "rag-astreinte",
+   "kind": "rag",
+   "chars": 1215,
+   "seconds": 7.13,
+   "chars_after": 771,
+   "ratio": 0.635,
+   "facts_found": 0,
+   "facts_expected": 2,
+   "output": "Cette ann de procédure gestion crise liste contacts à jo dehors heures ouvr, jour selon domaine concern\n\nAst sécurité, à jo premier pour tout incident majeur de nuit le week : le numéro unique d est6781, suivi d ré qui bas la personne de semaine La rotation change chaque lundi à9 heures ; la d de est annonc sur l'inAst infrastructure pour une panne de serveur poste410 puis01 si aucune en Ast communication préparer message externe en ur2. Astreinte juridique, pour une question notification réglement : poste 430.Si personne dastre sécurité ne répond dans minutes l'app escal directement responsable des systèmes, puis directeur général si celui reste inj à sonCh appel d cons, l, motif joint tenu dexploitation, consult lors du retour dexpérience qui suit tout niveau"
+  },
+  {
+   "id": "rag-deplacements",
+   "kind": "rag",
+   "chars": 1720,
+   "seconds": 9.56,
+   "chars_after": 981,
+   "ratio": 0.57,
+   "facts_found": 0,
+   "facts_expected": 2,
+   "output": "Tout déplacement professionnel est valid à manager dans loutil réservation Voyagex, qui appl automat ci Une réservation faite Voy n rembours titre, sur justificationLe train est obligatoire tout trajet de4 et dem, en seconde La première adm un3 réservé la veille du ou le, quand elle ne coûte % plus. L'av n autorisé-del et train, classe économique, la classe affaires réserv aux vols7La nuit d rembours dans la limite3 euros à Paris et de95 dans, petit déjeuner compris. Un repas pris en déplacement est rembours jusqu2 euros ; le avec client sur facture, à hauteur6 par, avec le nom invit\n\nLusage véhicule donne aux indemn kilom du bar en, sur un trajet calcul par Voyagex Les taxis voitures avec ne rembours l transport, ou aprèsLes notes frais sais dans l NotaF au plus dép avec la photo chaque justific Au9 une dép n Le vers avec paie du la validation par managerPour un déplacement5 jours, une avance frais peut dans la8 euros Elle rég sur première note frais qui suit retour"
+  },
+  {
+   "id": "rag-mots_de_passe",
+   "kind": "rag",
+   "chars": 1990,
+   "seconds": 11.63,
+   "chars_after": 1126,
+   "ratio": 0.566,
+   "facts_found": 0,
+   "facts_expected": 2,
+   "output": "Chez Exemplia un mot passe de compte utilisateur compte au minimum4 La longueur compte davantage : une phrase passe de quatre ou mots sans lien recommand, par une suite mots tir et sépar tire Les comptes dadministration, eux exig au, et leur mot gén le coffre'é dexploitationUn n'expire plus à date n changé soup, d'appar dans fuite publique départ d administr qui le connaiss Dans ces changement doit intervenir dans1 quialert de l'é sécuritéLe gestion officiel s Coffrix. Il installé sur tous postes et chaque collabor y range ses mots de professionnels Il interdit noter un papier, dans fichier texte la mess, et ré professionnel site personnel\n\nLauthent à obligatoire la mess l distance tous outils en Le second lapplication ExempliaPass sur le professionnel ; une clé physique de remise aux administr membres comitéApr 5 tent un ver Au troisième ver dans reste blo jusqu l'int support, jo poste30Un contrôle automatique compare chaque nouveau à une 10 0 mots de passe courants ou déjà divul : un mot présent cette est refus, même compte plus4Le support informatique ne demande jamais un, ni par cour Toute ce'h à signaler"
+  },
+  {
+   "id": "rag-sauvegardes",
+   "kind": "rag",
+   "chars": 1866,
+   "seconds": 8.23,
+   "chars_after": 1106,
+   "ratio": 0.593,
+   "facts_found": 0,
+   "facts_expected": 2,
+   "output": "Les données dExemplia suiv la règle 3-2 : au copies de chaque donnée sur supports dont copie conserv hors du site principal Cette règle s aux serve de fichiers, des applications à mess\n\nLa sau complète des serve a lieu chaque dimanche h du Chaque nuit de la à2, une incr copie uniquement ce veille Les bases critiques, comme la compt la clients en plus sau toutes4 en journéeLes sau quot conserv 5,2 semaines une mens est gard 7 ans pour les obligations compt Une copie heb est écrite sur bande, puis déconnect du réseau et rang coffre situé un second bâtiment à 3 kilomètres : elle reste hors d d rançongiciel\n\nLes objectifs reprise fix application. Pour applications critiques la perte maximale adm4 et le service doit rep8 autres adm délai joursUn test restauration men é fichiers tir, et chaque semestre une application complète, dans isol Le résultat chaque cons le registre l'é dexploitation ; un éch traité comme incident de niveauLes postes ne sau : chaque collabor en documents réseau ou l son équipe qui eux le sont Un fichier supprim par erreur restaur support pendant 5 conservation, sur simple"
+  },
+  {
+   "id": "rag-classification",
+   "kind": "rag",
+   "chars": 1955,
+   "seconds": 11.38,
+   "chars_after": 1144,
+   "ratio": 0.585,
+   "facts_found": 1,
+   "facts_expected": 2,
+   "output": "Toute information produ ou reç Exemplia porte l'un 4 niveaux classification Public Inter Conf Secret Par défaut un document sans marqu traité Inter\n\nLe niveau Public concerne ce peut publié sans dommage : pla commerciales offres communiqu couvre le fonctionnement courant : notes service organ procédures prot ce dont la nu Exempl ou contrats données personnelles résultats financiers avant publication une liste courte d stratég, comme projets r plans continuit détaLe est choisi'a du et indiqué pied de chaque, ainsi lobjet des cour, entre croets, par « [CONFIEL Le propriétaireinformation, en général le responsable rele ou ab ceUn document Conf ne quit réseau dExemplia chif avec loutil partage Transvault ; lien expire au Un Secret n jamais envoyé par cour : se consulte salle données sur poste sans à chaque consultation ins registre signéLes papier Conf rang une ferm à et détr broyeur de niveau P-5 Les impressions niveaux passent l sécur : ne sort qu la présentation badge devantCh année en janvier chaque service revoit la classification  documents les consult de son pé Une erreur n une information Secret diffus doit signal comme un"
+  }
+ ],
+ "file_mb": 1222,
+ "load_s": 1.74,
+ "ram_added_mb": 2387
+}

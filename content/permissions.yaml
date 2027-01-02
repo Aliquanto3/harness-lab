@@ -1,0 +1,15 @@
+# Règles de permission fournies (P5) : H1 et H5 décident d'après cette table.
+# Ordre d'évaluation : refuser, puis autoriser, puis demander ; dans chaque groupe, la première
+# règle qui correspond décide. Sans règle qui corresponde : un outil de chemin est autorisé,
+# un outil réseau demande une validation.
+# Forme d'une règle : Outil(motif). Chemin relatif au dossier de démonstration pour read_file
+# (`**` traverse les dossiers, `*` non) ; hôte[/chemin] pour un outil réseau ; `*` à la place
+# de l'outil vise tous les outils réseau. Aucun texte visible ici : pas de surcouche de langue.
+# Une table invalide est remplacée par les règles intégrées au code (raison écrite sur la carte).
+rules:
+  - id: confidentiel
+    effect: deny
+    rule: "read_file(confidentiel/**)"
+  - id: reseau
+    effect: ask
+    rule: "*(*)"

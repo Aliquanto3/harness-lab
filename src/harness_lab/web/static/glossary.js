@@ -1,11 +1,14 @@
 // V1.5 story 6 (CAP-6): the harness glossary, opened by « Glossaire » in the navigation shared by
-// the six pages (`#glossary-toggle`), read from `GET /api/glossary` (the setting's language).
+// the seven pages (`#glossary-toggle`), read from `GET /api/glossary` (the setting's language).
 //
 // Citation syntax, shared with `harness_lab.glossary.CITATION`: a text of a brick or of a scenario
 // cites a term with `[[g:key]]` (shown as the term's name) or `[[g:key|displayed text]]`. Wherever
 // such a text lands in the page, it becomes a button (`.glossary-cite`) that opens the glossary
 // on that term; a key the glossary does not know stays as its displayed text. E4: if the
 // glossary cannot be read, every citation still shows its displayed text, never `[[g:…]]`.
+//
+// S18: `[[doc:page.md#anchor|displayed text]]` (`harness_lab.glossary.DOC_CITATION`) is the same
+// kind of citation for a page of `docs/`: a link to the repository, opened in a new tab.
 //
 // H7: the panel also answers a question (« Une question ? »), from `GET /api/guide/search`: at
 // most three passages of the guide, the glossary and the bricks' sheets, copied word for word,
@@ -15,6 +18,8 @@ import { announceFloating, closeWhenOtherOpens, trapTab } from "./floating.js";
 import { language, ready, t } from "./i18n.js";
 
 const CITATION = /\[\[g:([a-z][a-z0-9_]*)(?:\|([^\]]*))?\]\]/g;
+const DOC_CITATION = /\[\[doc:([a-z-]+\.md#[^|\]\s]+)\|([^\]]+)\]\]/g;
+const DOCS_URL = "https://github.com/Aliquanto3/harness-lab/blob/main/docs/";
 // No citation inside these (code, form fields, an existing button or link, the panel itself).
 const SKIP = "script, style, textarea, input, select, option, code, pre, button, a, #glossary-panel";
 const skipped = (node) => Boolean(node.parentElement?.closest(SKIP));
@@ -345,32 +350,47 @@ export function closeGlossary(returnFocus = false) {
 
 // ---------- citations ----------
 
+function docLink(target, label) {
+  const link = document.createElement("a");
+  link.className = "doc-link";
+  link.href = DOCS_URL + target;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.textContent = label;
+  return link;
+}
+
+function termCite(key, shown) {
+  const entry = byKey(key);
+  const label = shown?.trim() || entry?.term || key;
+  if (!entry) return document.createTextNode(label);
+  const cite = document.createElement("button");
+  cite.type = "button";
+  cite.className = "glossary-cite";
+  cite.dataset.term = key;
+  cite.title = entry.definition;
+  cite.textContent = label;
+  return cite;
+}
+
+// Terms and documentation links alike, in the order of the text. A node without a whole citation
+// is left as it is: replacing it by the same text would wake the observer of `bind` for ever.
 function citeNode(node) {
   const text = node.nodeValue;
-  CITATION.lastIndex = 0;
-  if (!text.includes("[[g:") || !CITATION.test(text)) return;
-  CITATION.lastIndex = 0;
+  // `matchAll` reads a copy: no `lastIndex` to reset (a `test` before it would skip a match).
+  const found = [
+    ...[...text.matchAll(CITATION)].map((match) => [match, termCite]),
+    ...[...text.matchAll(DOC_CITATION)].map((match) => [match, docLink]),
+  ].sort(([a], [b]) => a.index - b.index);
+  if (!found.length) return;
   const parts = document.createDocumentFragment();
   let last = 0;
-  for (const match of text.matchAll(CITATION)) {
-    const [whole, key, shown] = match;
-    const entry = byKey(key);
-    parts.appendChild(document.createTextNode(text.slice(last, match.index)));
-    last = match.index + whole.length;
-    const label = shown?.trim() || entry?.term || key;
-    if (!entry) {
-      parts.appendChild(document.createTextNode(label));
-      continue;
-    }
-    const cite = document.createElement("button");
-    cite.type = "button";
-    cite.className = "glossary-cite";
-    cite.dataset.term = key;
-    cite.title = entry.definition;
-    cite.textContent = label;
-    parts.appendChild(cite);
+  for (const [match, build] of found) {
+    if (match.index < last) continue; // inside the citation before it
+    parts.append(text.slice(last, match.index), build(match[1], match[2]));
+    last = match.index + match[0].length;
   }
-  parts.appendChild(document.createTextNode(text.slice(last)));
+  parts.append(text.slice(last));
   node.replaceWith(parts);
 }
 
@@ -383,7 +403,7 @@ function citeAll(root) {
   if (root.nodeType !== Node.ELEMENT_NODE || root.closest(SKIP)) return;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode: (node) =>
-      node.nodeValue.includes("[[g:") && !skipped(node) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT,
+      /\[\[(g|doc):/.test(node.nodeValue) && !skipped(node) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT,
   });
   const found = [];
   while (walker.nextNode()) found.push(walker.currentNode);

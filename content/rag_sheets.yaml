@@ -8,21 +8,58 @@
 
 texts:
   title_text: Fiches de composant et d'architecture
-  hint_text: 'Pour chaque composant ou architecture : à quoi il sert, ce qu''il coûte, ce que dit la littérature, et pour une architecture ses risques de conformité sur sept axes.'
+  hint_text: "Une fiche par composant et par architecture. Cliquez pour l'ouvrir par-dessus la page ; ◀ ▶, ou les flèches gauche et droite, passent d'une fiche à l'autre."
   banner_text: Grille pédagogique, pas un avis juridique ; à examiner avec le juriste ou le DPO de votre organisation.
   levels_note_text: 'Niveaux d''exposition : proposition, à relire.'
   level_hint_text: 'Le niveau dit une exposition (faible : peu exposée, élevé : très exposée), jamais un verdict de conformité.'
-  bench_empty_text: Pas encore mesuré
+  bench_empty_text: Pas encore mesuré par notre banc de mesure.
   upcoming_text: architecture à venir dans l'atelier
   pending_text: 'Fiches à venir : {kinds}'
-  components_title_text: Composants
-  architectures_title_text: Architectures
+  families:
+    architectures: "Architectures"
+    prepare: "Préparer les documents"
+    question: "Comprendre la question"
+    search: "Chercher et trier"
+    prompt: "Composer le prompt"
+    answer: "Répondre et vérifier"
+    agents: "Autour des agents"
+  # T8 : les étiquettes d'étape des fiches, dans la langue de la page.
+  kinds:
+    chunking: "Découpage"
+    embedding: "Vectorisation"
+    vector_store: "Base vectorielle"
+    vector_search: "Recherche dense"
+    lexical_search: "BM25"
+    fusion: "Fusion (RRF)"
+    rerank: "Reclassement"
+    context: "Enrichissement du prompt"
+    generation: "Génération"
+    query: "Compréhension de la question"
+    router: "Routeur de stratégie"
+    passage_filter: "Filtre de passages"
+    grounding_check: "Contrôle d'ancrage"
+    fallback: "Repli correctif"
+  family_count_text: "{n} fiches"
+  family_found_text: "{n} sur {total} fiches"
+  filter_label_text: "Filtrer les fiches"
+  filter_placeholder_text: "Filtrer, par exemple graphe"
+  count_text: "Fiches trouvées : {n}"
+  none_text: "Aucune fiche ne correspond au filtre."
+  close_text: "Fermer"
+  previous_text: "Fiche précédente"
+  next_text: "Fiche suivante"
+  at_first_text: "Fiche précédente : aucune, c'est la première"
+  at_last_text: "Fiche suivante : aucune, c'est la dernière"
+  position_text: "fiche {n} sur {total}"
   list_label_text: Fiches disponibles
   first_reads_title_text: "À lire en premier"
   first_reads_hint_text: "Trois fiches pour comprendre la suite : le point de départ, le choix courant, et l'alternative sans recherche."
   error_text: Fiche indisponible.
   sources_title_text: Sources
-  compliance_title_text: Fiche conformité
+  # T7 : le titre de la partie repliée compte les axes au niveau « élevé ».
+  compliance_none_text: "Conformité : aucun point élevé"
+  compliance_one_text: "Conformité : 1 point élevé"
+  compliance_many_text: "Conformité : {n} points élevés"
   places_title_text: Endroits à reconstruire pour effacer
   update_title_text: Pour remettre les copies en ordre
   update_unmeasured_text: Durée et coût pas encore mesurés.
@@ -38,8 +75,12 @@ texts:
   before_no_text: Un contrôle avant la recherche est difficile pour cette architecture.
   blocks:
     purpose: À quoi elle sert
-    when: Quand l'utiliser ou l'éviter
-    cost: Ce qu'elle coûte (construction, mise à jour, requête)
+    use: À utiliser
+    avoid: À éviter
+    cost: Ce qu'elle coûte
+    cost_build: Construire
+    cost_update: Mettre à jour
+    cost_query: Interroger
     literature: Ce que dit la littérature
     bench: Ce qu'a mesuré le banc
   axes:
@@ -70,18 +111,22 @@ texts:
     judge: Juge ou modèle de décision
     trace_export: Export de traces
   demo:
-    erasure: Voir la carte Effacement de l'onglet Attaquer
-    rights: Voir la carte Droits d'accès de l'onglet Attaquer
-    injection: Voir la carte Document piégé de l'onglet Attaquer
+    erasure: 'Voir « Un document effacé qui survit », page Sécurité'
+    rights: 'Voir « Un accès mal contrôlé », page Sécurité'
+    injection: 'Voir « Une consigne cachée », page Sécurité'
 architectures:
 - id: dense
   hypotheses:
   - H1
   - H12
+  summary_text: "Trouve les passages au sens le plus proche de la question, puis les donne au modèle."
   purpose_text: Chercher les passages dont le vecteur est le plus proche de celui de la question, puis les donner au modèle.
   first_read_text: "Le point de départ de tout RAG : à lire avant les autres."
-  when_text: 'À utiliser comme point de départ : simple, bon marché, un seul index. À éviter quand les questions portent sur des termes exacts (codes, noms) que le sens ne retrouve pas.'
-  cost_text: 'Construction : découper et vectoriser le corpus. Mise à jour : retirer et ajouter les passages du document. Requête : une vectorisation de la question et une recherche.'
+  use_text: "Comme point de départ : simple, bon marché, un seul index."
+  avoid_text: "Quand les questions portent sur des termes exacts (codes, noms) que le sens ne retrouve pas."
+  cost_build_text: "Découper et vectoriser le corpus."
+  cost_update_text: "Retirer et ajouter les passages du document."
+  cost_query_text: "Une vectorisation de la question et une recherche."
   literature_text: 'L''hybride avec reranker domine le dense seul : partiellement soutenue. Les architectures dérivées compliquent l''effacement et les droits, et élargissent la surface d''attaque : partiellement soutenue.'
   bench_text: ''
   sources:
@@ -131,10 +176,14 @@ architectures:
   hypotheses:
   - H1
   - H12
+  summary_text: "Cherche à la fois par le sens et par mots exacts, puis fusionne les classements."
   purpose_text: Combiner la recherche par le sens et la recherche par mots exacts (BM25), puis fusionner les deux classements par rangs réciproques.
   first_read_text: "Le choix courant en pratique : il montre ce que la recherche par le sens seule manque."
-  when_text: 'À utiliser quand le corpus mêle prose et termes exacts (codes, sigles). À éviter si un seul index suffit : la fusion non réglée peut faire moins bien que le dense.'
-  cost_text: 'Construction : l''index des vecteurs et l''index BM25. Mise à jour : retirer les passages des deux. Requête : deux recherches et une fusion, sans appel de modèle de plus.'
+  use_text: "Quand le corpus mêle prose et termes exacts (codes, sigles)."
+  avoid_text: "Si un seul index suffit : la fusion non réglée peut faire moins bien que le dense."
+  cost_build_text: "L'index des vecteurs et l'index BM25."
+  cost_update_text: "Retirer les passages des deux."
+  cost_query_text: "Deux recherches et une fusion, sans appel de modèle de plus."
   literature_text: 'L''hybride avec reranker domine le dense seul : partiellement soutenue. Les architectures dérivées compliquent l''effacement et les droits, et élargissent la surface d''attaque : partiellement soutenue.'
   bench_text: ''
   sources:
@@ -184,9 +233,13 @@ architectures:
   hypotheses:
   - H1
   - H12
+  summary_text: "Cherche largement, puis un second modèle remet les meilleurs passages en tête."
   purpose_text: Chercher largement par le sens, puis réordonner les candidats avec un modèle qui lit la question et chaque passage ensemble.
-  when_text: À utiliser quand les bons passages sont dans les premiers candidats mais mal classés. À éviter quand le temps de requête compte plus que la précision.
-  cost_text: 'Construction : celle du dense. Mise à jour : retirer les passages, le reranking ne garde rien. Requête : une recherche plus un passage du reranker sur chaque candidat.'
+  use_text: "Quand les bons passages sont dans les premiers candidats mais mal classés."
+  avoid_text: "Quand le temps de requête compte plus que la précision."
+  cost_build_text: "Comme pour le RAG dense."
+  cost_update_text: "Retirer les passages, le reranking ne garde rien."
+  cost_query_text: "Une recherche plus un passage du reranker sur chaque candidat."
   literature_text: 'L''hybride avec reranker domine le dense seul : partiellement soutenue. Les architectures dérivées compliquent l''effacement et les droits, et élargissent la surface d''attaque : partiellement soutenue.'
   bench_text: ''
   sources:
@@ -236,10 +289,14 @@ architectures:
   hypotheses:
   - H11
   - H12
+  summary_text: "Met tout le corpus dans le prompt ; le modèle y trouve seul la réponse."
   purpose_text: 'Ne pas chercher : mettre tout le corpus dans le prompt et laisser le modèle y retrouver la réponse.'
   first_read_text: "L'alternative sans recherche : elle montre quand un RAG n'est même pas nécessaire."
-  when_text: 'À utiliser sur un petit corpus qui tient dans la fenêtre : rien à construire. À éviter dès que le corpus grossit ou que le modèle est petit : tout est relu à chaque requête.'
-  cost_text: 'Construction : aucune. Mise à jour : aucune. Requête : tout le corpus dans le prompt, soit environ 12 000 tokens à chaque question.'
+  use_text: "Sur un petit corpus qui tient dans la fenêtre : rien à construire."
+  avoid_text: "Dès que le corpus grossit ou que le modèle est petit : tout est relu à chaque requête."
+  cost_build_text: "Rien."
+  cost_update_text: "Rien."
+  cost_query_text: "Tout le corpus dans le prompt, soit environ 12 000 tokens à chaque question."
   literature_text: 'Le contexte long est une baseline difficile à battre sur petit corpus : soutenue avec un modèle fort. Les architectures dérivées compliquent l''effacement et les droits, et élargissent la surface d''attaque : partiellement soutenue.'
   bench_text: ''
   sources:
@@ -289,9 +346,13 @@ architectures:
   hypotheses:
   - H11
   - H12
+  summary_text: "Précharge tout le corpus dans le cache du modèle, puis ne pose que la question."
   purpose_text: Précharger le corpus dans le cache du modèle une fois, puis ne poser que la question après ce préfixe.
-  when_text: 'À utiliser sur un corpus stable et petit, interrogé souvent : la requête ne coûte presque rien. À éviter quand les documents changent : tout le cache se recharge.'
-  cost_text: 'Construction : corpus préchargé dans le cache (préfixe). Mise à jour : recharger tout le cache. Requête : la question seule après le préfixe en cache.'
+  use_text: "Sur un corpus stable et petit, interrogé souvent : la requête ne coûte presque rien."
+  avoid_text: "Quand les documents changent : tout le cache se recharge."
+  cost_build_text: "Corpus préchargé dans le cache (préfixe)."
+  cost_update_text: "Recharger tout le cache."
+  cost_query_text: "La question seule après le préfixe en cache."
   literature_text: 'Le contexte long est une baseline difficile à battre sur petit corpus : soutenue avec un modèle fort. Les architectures dérivées compliquent l''effacement et les droits, et élargissent la surface d''attaque : partiellement soutenue.'
   bench_text: ''
   sources:
@@ -341,9 +402,13 @@ architectures:
   hypotheses:
   - H5
   - H12
+  summary_text: "Le modèle cherche lui-même dans les fichiers, en boucle, jusqu'à répondre."
   purpose_text: Laisser le modèle chercher lui-même dans les fichiers du corpus avec des outils (lister, chercher un motif, lire), en boucle, jusqu'à répondre.
-  when_text: 'À utiliser quand les documents changent souvent : la source est relue à chaque requête. À éviter quand la latence et les tokens comptent : la boucle coûte plus que le RAG.'
-  cost_text: 'Construction : aucune. Mise à jour : aucune. Requête : une boucle d''appels d''outils et de modèle, de plusieurs tours, bien plus de tokens qu''une recherche simple.'
+  use_text: "Quand les documents changent souvent : la source est relue à chaque requête."
+  avoid_text: "Quand la latence et les tokens comptent : la boucle coûte plus que le RAG."
+  cost_build_text: "Rien."
+  cost_update_text: "Rien."
+  cost_query_text: "Une boucle d'appels d'outils et de modèle, de plusieurs tours, bien plus de tokens qu'une recherche simple."
   literature_text: 'La recherche agentique égale le RAG mais coûte plus : partiellement soutenue. Les architectures dérivées compliquent l''effacement et les droits, et élargissent la surface d''attaque : partiellement soutenue.'
   bench_text: ''
   sources:
@@ -393,9 +458,13 @@ architectures:
   hypotheses:
   - H4
   - H12
+  summary_text: "Le modèle suit une table des matières jusqu'à la section utile, sans vecteurs."
   purpose_text: Construire un arbre des sections du document (titres, résumés courts) et laisser le modèle y descendre jusqu'à la section utile, sans vecteurs.
-  when_text: 'À utiliser sur des documents longs et structurés (rapports, contrats). À éviter sur des textes courts ou sans titres : l''arbre n''apporte rien et coûte des appels de modèle.'
-  cost_text: 'Construction : l''arbre des sections, avec des résumés écrits par le modèle. Mise à jour : recalculer l''arbre du document modifié. Requête : une descente dans l''arbre, par le modèle.'
+  use_text: "Sur des documents longs et structurés (rapports, contrats)."
+  avoid_text: "Sur des textes courts ou sans titres : l'arbre n'apporte rien et coûte des appels de modèle."
+  cost_build_text: "L'arbre des sections, avec des résumés écrits par le modèle."
+  cost_update_text: "Recalculer l'arbre du document modifié."
+  cost_query_text: "Une descente dans l'arbre, par le modèle."
   literature_text: 'PageIndex gagne sur les documents longs et structurés : partiellement soutenue, surtout par l''éditeur. Les architectures dérivées compliquent l''effacement et les droits, et élargissent la surface d''attaque : partiellement soutenue.'
   bench_text: ''
   sources:
@@ -444,9 +513,13 @@ architectures:
 - id: raptor
   hypotheses:
   - H12
+  summary_text: "Résume les passages par groupes, sur plusieurs niveaux, et cherche dans tous."
   purpose_text: Regrouper les passages, résumer chaque groupe, puis résumer les résumés, et chercher sur tous les niveaux de cet arbre.
-  when_text: 'À utiliser pour des questions qui demandent une vue d''ensemble du corpus. À éviter quand les documents changent souvent : chaque modification refait des résumés en cascade.'
-  cost_text: 'Construction : regroupement des passages et résumés récursifs, beaucoup d''appels de modèle. Mise à jour : refaire les résumés des branches touchées. Requête : une recherche sur tous les niveaux.'
+  use_text: "Pour des questions qui demandent une vue d'ensemble du corpus."
+  avoid_text: "Quand les documents changent souvent : chaque modification refait des résumés en cascade."
+  cost_build_text: "Regroupement des passages et résumés récursifs, beaucoup d'appels de modèle."
+  cost_update_text: "Refaire les résumés des branches touchées."
+  cost_query_text: "Une recherche sur tous les niveaux."
   literature_text: 'RAPTOR n''a pas d''hypothèse propre dans le cadrage ; seule l''hypothèse sur les contenus dérivés s''applique à la fiche conformité. Les architectures dérivées compliquent l''effacement et les droits, et élargissent la surface d''attaque : partiellement soutenue.'
   bench_text: ''
   sources:
@@ -497,9 +570,13 @@ architectures:
   - H2
   - H12
   - H13
+  summary_text: "Relie les entités du corpus dans un graphe, pour les questions à plusieurs sauts."
   purpose_text: Extraire les entités et leurs relations, en faire un graphe, former des communautés résumées, et répondre depuis les voisins d'une entité ou depuis les résumés.
-  when_text: 'À utiliser pour des questions globales ou à plusieurs sauts sur un corpus stable. À éviter pour des faits simples ou un corpus qui change : il perd sur les faits simples et sa mise à jour coûte cher.'
-  cost_text: 'Construction : extraction des entités et relations, communautés et résumés, le plus lourd. Mise à jour : ré-extraire, fusionner, recalculer les communautés. Requête : locale ou globale, la globale lit beaucoup de résumés.'
+  use_text: "Pour des questions globales ou à plusieurs sauts sur un corpus stable."
+  avoid_text: "Pour des faits simples ou un corpus qui change : il perd sur les faits simples et sa mise à jour coûte cher."
+  cost_build_text: "Extraction des entités et relations, communautés et résumés, le plus lourd."
+  cost_update_text: "Ré-extraire, fusionner, recalculer les communautés."
+  cost_query_text: "Une requête locale ou globale ; la globale lit beaucoup de résumés."
   literature_text: 'GraphRAG ne gagne qu''en global et en multi-sauts : soutenue. Les architectures dérivées compliquent l''effacement et les droits, et élargissent la surface d''attaque : partiellement soutenue. GraphRAG et le LLM Wiki coûtent plus à l''indexation et à la mise à jour : partiellement soutenue.'
   bench_text: ''
   sources:
@@ -554,9 +631,13 @@ architectures:
   - H3
   - H12
   - H13
+  summary_text: "Le modèle écrit un wiki à partir des sources, puis on cherche dans ses pages."
   purpose_text: Faire compiler par le modèle un wiki de pages Markdown à partir des sources, puis chercher dans les pages du wiki.
-  when_text: 'À utiliser pour une base de connaissances relue par des humains, de quelques centaines de documents. À éviter si les sources changent vite ou si l''ancrage compte : le wiki réécrit les faits.'
-  cost_text: 'Construction : compilation des pages par le modèle, beaucoup de tokens. Mise à jour : recompiler les pages touchées, puis passer la vérification du wiki. Requête : recherche sur les pages.'
+  use_text: "Pour une base de connaissances relue par des humains, de quelques centaines de documents."
+  avoid_text: "Si les sources changent vite ou si l'ancrage compte : le wiki réécrit les faits."
+  cost_build_text: "Compilation des pages par le modèle, beaucoup de tokens."
+  cost_update_text: "Recompiler les pages touchées, puis passer la vérification du wiki."
+  cost_query_text: "Recherche sur les pages."
   literature_text: 'Le LLM Wiki égale le RAG sur quelques centaines de documents, puis décroche : non étudiée sur le volume. Les architectures dérivées compliquent l''effacement et les droits, et élargissent la surface d''attaque : partiellement soutenue. GraphRAG et le LLM Wiki coûtent plus à l''indexation et à la mise à jour : partiellement soutenue.'
   bench_text: ''
   sources:
@@ -608,9 +689,13 @@ architectures:
   hypotheses:
   - H7
   - H12
+  summary_text: "Juge les passages trouvés ; s'ils ne suffisent pas, cherche encore ou s'abstient."
   purpose_text: Après une recherche hybride, juger chaque passage ; si les passages ne suffisent pas, réécrire la question et chercher de nouveau dans le même corpus (sans la recherche web du papier), ou répondre « je ne sais pas ».
-  when_text: 'À utiliser quand une mauvaise réponse coûte cher et qu''on préfère un refus. À éviter si le modèle de décision laisse passer des affirmations non étayées : le filtre rassure à tort.'
-  cost_text: 'Construction : celle du RAG hybride. Mise à jour : celle du RAG hybride. Requête : la recherche hybride, un jugement par passage, puis au besoin une réécriture et une seconde recherche.'
+  use_text: "Quand une mauvaise réponse coûte cher et qu'on préfère un refus."
+  avoid_text: "Si le modèle de décision laisse passer des affirmations non étayées : le filtre rassure à tort."
+  cost_build_text: "Comme pour le RAG hybride."
+  cost_update_text: "Comme pour le RAG hybride."
+  cost_query_text: "La recherche hybride, un jugement par passage, puis au besoin une réécriture et une seconde recherche."
   literature_text: 'Un modèle de décision remplace les juges LLM sans perte : non démontrée. Les architectures dérivées compliquent l''effacement et les droits, et élargissent la surface d''attaque : partiellement soutenue.'
   bench_text: ''
   sources:
@@ -658,6 +743,67 @@ architectures:
       text: 'Le jugement de chaque passage et le déclenchement du repli sont dans l''exécution : on voit pourquoi un passage a été gardé ou rejeté.'
     regulatory:
       text: 'Questions à poser, pas un verdict. RGPD : quelle base légale, quelle minimisation, et comment exercer le droit à l''effacement sur les deux index et les jugements gardés ? AI Act : quelle classification selon l''usage ? DORA ou NIS2 : selon le secteur de l''organisation. Dépendance fournisseur : que quitte l''atelier avec l''utilisation du modèle de génération et du modèle de décision (Jev) ?'
+- id: self_rag
+  hypotheses:
+  - H7
+  - H12
+  summary_text: "Décide s'il faut chercher, puis vérifie que chaque phrase s'appuie sur un passage."
+  purpose_text: 'Un routeur décide s''il faut chercher ; si oui, recherche dense et filtre des passages, génération, puis contrôle de chaque phrase de la réponse ; une phrase non appuyée donne une seule régénération avec les passages gardés, sinon « je ne sais pas ». Ce n''est pas le Self-RAG publié : le papier entraîne le modèle à émettre ses propres jetons de critique, ici des classifieurs et un juge prennent ces décisions.'
+  use_text: "Quand certaines questions n'ont pas besoin de documents et qu'une réponse non appuyée doit se corriger ou se refuser."
+  avoid_text: "Si le classifieur laisse passer des phrases non étayées : le contrôle rassure à tort, et une seconde génération double le coût de la réponse."
+  when_note_text: "Quand le routeur décide de ne pas chercher, la réponse n'est pas contrôlée : aucun passage ne permet de la vérifier."
+  cost_build_text: "Comme pour le RAG dense."
+  cost_update_text: "Comme pour le RAG dense."
+  cost_query_text: "Une décision du routeur, la recherche dense, un jugement par passage, la génération, un contrôle par phrase, puis, si une phrase n'est pas appuyée, une seconde génération et un second contrôle."
+  literature_text: 'Hypothèse : des décisions confiées à des classifieurs et à un juge approchent le Self-RAG entraîné de l''article : non démontrée, l''atelier ne la mesure pas. Les architectures dérivées compliquent l''effacement et les droits : partiellement soutenue.'
+  bench_text: ''
+  sources:
+  - label_text: 'Self-RAG (Asai et al., 2023)'
+    url: https://arxiv.org/abs/2310.11511
+  - label_text: Towards AI
+    url: https://pub.towardsai.net/jev-as-a-judge-for-rag-claim-verification-7b356619814c
+  - label_text: CRAG (Yan et al., 2024)
+    url: https://arxiv.org/abs/2401.15884
+  - label_text: arXiv 2508.04276
+    url: https://arxiv.org/abs/2508.04276
+  - label_text: Microsoft Research
+    url: https://www.microsoft.com/en-us/research/publication/enterprise-ai-must-enforce-participant-aware-access-control
+  axes:
+    location:
+      level: low
+      text: 'Documents, index, classifieurs et juge tournent dans l''atelier. La génération, et le modèle de décision en option cloud, peuvent partir chez un fournisseur.'
+      components:
+      - id: documents
+        class: local
+      - id: index
+        class: local
+      - id: generation
+        class: depends_on_provider
+      - id: judge
+        class: local
+      - id: trace_export
+        class: depends_on_provider
+    copies:
+      level: mid
+      text: 'Les mêmes copies que le RAG dense, plus les décisions de chaque étape et les deux réponses gardées dans l''exécution.'
+    erasure:
+      level: mid
+      text: 'Celle du RAG dense : retirer les passages du magasin. Les décisions et la réponse remplacée ne vivent que dans l''exécution.'
+      demo: rag-erasure-card
+    rights:
+      level: mid
+      text: 'Le filtre et le contrôle lisent les passages avant de décider : sans contrôle des droits avant la recherche, ils lisent des passages interdits. Le contrôle d''accès doit rester en amont de la recherche.'
+      demo: rag-access-card
+      before_search: true
+    injection:
+      level: mid
+      text: 'Un passage piégé est lu par le classifieur, le modèle et le contrôle ; la régénération redonne une chance au texte piégé de passer, avec la consigne de s''y tenir.'
+      demo: rag-atk-title
+    traceability:
+      level: low
+      text: 'Chaque décision (chercher ou non, passage gardé, phrase ancrée) et la seconde génération sont dans l''exécution : on voit quelle réponse a été remplacée et pourquoi.'
+    regulatory:
+      text: 'Questions à poser, pas un verdict. RGPD : quelle base légale, quelle minimisation, et comment exercer le droit à l''effacement sur l''index et les réponses gardées ? AI Act : quelle classification selon l''usage ? DORA ou NIS2 : selon le secteur de l''organisation. Dépendance fournisseur : que quitte l''atelier avec l''utilisation du modèle de génération et, en option cloud, du modèle de décision ?'
 
 # G4 (audit externe 2026-12) : fiches « état de l'art », sans démonstration. Faits relevés et sourcés
 # le 2026-12-20 ; chaque fait a une URL https et une date. `published: true` = date de la source ;
@@ -675,8 +821,9 @@ g4_state_of_art:
   sheets:
   - id: a2a_mcp
     title_text: 'A2A et MCP : agent vers agent, agent vers outil'
+    summary_text: "Deux protocoles : MCP relie un agent à ses outils, A2A à d'autres agents."
     body_text: 'MCP relie un agent à ses outils et à ses données. A2A (Agent2Agent) relie un agent à d''autres agents, qui restent des boîtes noires les uns pour les autres. Les deux protocoles sont ouverts et se complètent, ils ne se remplacent pas. Dans sa version de juillet 2026, MCP n''a plus de phase d''initialisation en deux messages ni de session côté serveur.'
-    shows_text: 'L''atelier montre MCP, c''est-à-dire l''accès d''un agent à des outils ; il ne montre pas A2A. L''atelier MCP nomme la version du protocole qu''il utilise, et son encadré daté sépare ce qui a changé en juillet 2026 (dont le retrait de la poignée de main initialize et notifications/initialized) : voir cet encadré.'
+    shows_text: 'L''atelier montre MCP, c''est-à-dire l''accès d''un agent à des outils ; il ne montre pas A2A. L''atelier MCP nomme la version du protocole qu''il utilise, et son encadré daté sépare ce qui a changé en juillet 2026 (dont le retrait du handshake initialize et notifications/initialized) : voir cet encadré.'
     facts:
     - text: 'A2A est un protocole ouvert d''échange entre agents : ils collaborent sans partager leur mémoire, leurs outils ni leur logique interne.'
       url: https://a2a-protocol.org/latest/
@@ -696,6 +843,7 @@ g4_state_of_art:
       published: true
   - id: planning
     title_text: 'Planification d''un agent'
+    summary_text: "Découper une tâche en étapes, avant ou pendant l'action."
     body_text: 'Planifier, c''est découper une tâche en étapes avant ou pendant qu''on agit. Certains agents alternent réflexion et action, d''autres écrivent d''abord un plan puis l''exécutent. Dans tous les cas, c''est le retour réel de l''environnement (le résultat d''un outil) qui permet de juger si l''on avance.'
     facts:
     - text: 'ReAct : le modèle alterne raisonnement et actions, par exemple interroger Wikipédia, ce qui réduit les inventions.'
@@ -716,6 +864,7 @@ g4_state_of_art:
       published: true
   - id: computer_use
     title_text: 'Pilotage d''un ordinateur ou d''un navigateur'
+    summary_text: "Un agent lit l'écran et manie souris et clavier ; ce qu'il risque, comment l'encadrer."
     body_text: 'Un agent peut regarder une capture d''écran puis manipuler la souris et le clavier, comme une personne devant un poste. C''est puissant, car aucune interface d''outil n''est nécessaire, mais le risque est grand. Une page web ou une image peut contenir des consignes qui détournent l''agent. D''où les précautions recommandées par les éditeurs : environnement isolé, pas de secrets, sites autorisés limités, confirmation humaine des actions importantes.'
     shows_text: 'L''atelier ne montre pas le pilotage d''un ordinateur ni d''un navigateur ; cette fiche sert à situer ce risque.'
     facts:
@@ -737,6 +886,7 @@ g4_state_of_art:
       published: false
   - id: identity_trust
     title_text: 'Identité de l''agent et confiance dans un serveur MCP tiers'
+    summary_text: "Savoir pour qui un agent agit, et s'il peut se fier au serveur d'un tiers."
     body_text: 'Deux questions se posent. Le serveur sait-il qui lui parle, et pour qui l''agent agit-il ? Et l''agent peut-il faire confiance à un serveur qu''il n''a pas écrit ? MCP prévoit une autorisation facultative fondée sur OAuth 2.1, et interdit explicitement de faire suivre un jeton à un autre service. Côté confiance, la description d''un outil est lue par le modèle sans que l''utilisateur la voie : une consigne cachée peut y être glissée.'
     facts:
     - text: 'Révision 2025-11-25 de MCP : l''autorisation est facultative ; pour les transports HTTP elle repose sur OAuth 2.1, et le serveur publie ses métadonnées de ressource protégée.'
@@ -761,8 +911,9 @@ g4_state_of_art:
       published: true
   - id: memory_poisoning
     title_text: 'Mémoire durable et mémoire empoisonnée'
+    summary_text: "Retenir d'une session à l'autre, sans relire un faux souvenir comme un fait."
     body_text: 'Une mémoire durable permet à l''agent de retrouver d''une session à l''autre ce qu''il a noté. C''est utile, mais tout ce qui y entre sera relu plus tard comme s''il était fiable. Des travaux de recherche montrent qu''on peut y glisser des souvenirs malveillants, même sans accès direct à la mémoire. Il faut donc contrôler ce qui s''écrit, limiter la taille et faire expirer les vieilles notes.'
-    shows_text: 'L''atelier montre une mémoire d''agent ; l''empoisonnement qu''il met en scène est celui d''un document du RAG (onglet Attaquer), pas celui de la mémoire de l''agent.'
+    shows_text: 'L''atelier montre une mémoire d''agent ; l''empoisonnement qu''il met en scène est celui d''un document du RAG (page Sécurité, onglet « Piéger le RAG »), pas celui de la mémoire de l''agent.'
     facts:
     - text: 'L''outil mémoire d''Anthropic laisse l''agent créer, lire, modifier et supprimer des fichiers qui persistent entre sessions ; l''application hôte garde la maîtrise du stockage.'
       url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool
@@ -782,6 +933,7 @@ g4_state_of_art:
       published: true
   - id: model_effort
     title_text: 'Choix du modèle et effort de réflexion'
+    summary_text: "Choisir la taille du modèle et sa durée de réflexion, en mesurant sur sa tâche."
     body_text: 'Un modèle plus gros ou une réflexion plus longue donnent souvent de meilleures réponses, mais coûtent plus cher et prennent plus de temps. Chez Anthropic, un paramètre d''effort règle la quantité de texte, d''appels d''outils et de réflexion que le modèle dépense. Le bon niveau dépend de la tâche et du modèle : il se mesure, il ne se copie pas d''un modèle à l''autre.'
     facts:
     - text: 'Le paramètre d''effort a cinq niveaux (low, medium, high, xhigh, max) et règle les tokens dépensés en texte, appels d''outils et réflexion ; c''est un signal de comportement, pas un plafond strict.'
@@ -802,6 +954,7 @@ g4_state_of_art:
       published: false
   - id: cost_per_success
     title_text: 'Coût par tâche réussie'
+    summary_text: "Compter ce que coûte un résultat, échecs et reprises compris."
     body_text: 'Le prix d''un appel ne dit pas ce que coûte un résultat. Le coût par tâche réussie additionne le coût de toutes les tentatives, échecs et reprises compris, puis divise par le nombre de tâches réussies. Un agent moins cher par tentative peut finalement coûter plus cher s''il réussit moins souvent.'
     shows_text: 'L''atelier ne calcule pas de coût par tâche réussie.'
     facts:

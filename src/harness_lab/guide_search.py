@@ -60,6 +60,8 @@ _HTML = re.compile(
 _TABLE_RULE = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$")
 _EMPHASIS = re.compile(r"(\*\*|__|`)")
 _QUOTE = re.compile(r"^\s*>\s?")
+# T4: `**bold**` in a brick's text, shown bold by static/structured-text.js (same pattern there).
+BOLD = re.compile(r"\*\*(\S(?:.*?\S)?)\*\*")
 
 
 @dataclass(frozen=True)
@@ -185,7 +187,7 @@ def render_citations(text: str, terms: dict[str, dict[str, str]]) -> str:
         shown = (match.group(2) or "").strip()
         return shown or terms.get(match.group(1), {}).get("term", match.group(1))
 
-    return glossary.CITATION.sub(one, text)
+    return glossary.DOC_CITATION.sub(lambda m: m.group(2), glossary.CITATION.sub(one, text))
 
 
 def _term_separator(language: str) -> str:
@@ -211,9 +213,12 @@ def glossary_passages(lang: str) -> list[Passage]:
 
 
 def _paragraphs(items: Any) -> list[str]:
-    """`explanation_text`'s paragraphs and bullets, one string each."""
+    """`explanation_text`'s paragraphs and bullets, one string each, those of the titled
+    sections included, folded or not (T4)."""
     if isinstance(items, str):
         return [items]
+    if isinstance(items, dict):
+        return _paragraphs(items.get("blocks"))
     out: list[str] = []
     for item in items if isinstance(items, list) else []:
         out.extend(_paragraphs(item))
@@ -233,7 +238,9 @@ def brick_passages(lang: str) -> list[Passage]:
         label = str(data.get("label_text") or brick)
         language = _text_language(path, lang)
         for para in _paragraphs(data.get("explanation_text")):
-            text = " ".join(render_citations(para, terms).split())
+            # S18: a link to the documentation is not a passage.
+            plain = BOLD.sub(r"\1", glossary.DOC_CITATION.sub("", para))
+            text = " ".join(render_citations(plain, terms).split())
             if text:
                 out.append(Passage("brick", (brick, label), language, _relative(path), text))
     return out

@@ -1,6 +1,6 @@
 ---
 id: SPEC-harness-lab-v2-modeles-donnees
-status: draft — décisions 1 à 11 retenues le 2026-12-20 (3 et 10 remplacées par docling-rs sous réserve de Q0) ; décision 12 (OCRia-nano en option) à trancher après Q0 ; prêt pour le run après les lots A à H
+status: réalignée le 2027-01-02, décision 13 (option A) retenue — décisions 1 à 11 retenues le 2026-12-20 (3 et 10 remplacées par docling-rs sous réserve de Q0) ; décision 12 (OCRia-nano en option) à trancher après Q0 ; N6, N7, Q7, Q13 et Q14 livrées
 companions:
   - stories.yaml
 sources:
@@ -22,6 +22,25 @@ sources:
 > **Contrat canonique.** Ce SPEC et `stories.yaml` disent quoi construire, tester et valider pour les lots N et Q de la V2. Les sources du frontmatter servent à la traçabilité. Les fichier:ligne cités ont été relus dans le code de `main` à `f9398d3c`, le 2026-12-20.
 
 # HarnessLab V2 : modèles servis et données (lots N et Q)
+
+## Réalignement du 2027-01-02
+
+Les fiches ont été relues contre `main` de1f3e4e (v2.11.0, plus le lot V), en supposant la PR #443 fusionnée. Chaque fiche touchée porte un champ `realignment`, qui l'emporte sur son texte d'origine et se transmet avec elle à l'agent. Les numéros de ligne de ce SPEC sont périmés : chercher le symbole nommé. L'ordre de reprise est dans `_bmad-output/implementation-artifacts/run-autonome-j-q-2026-12-20.md`, « Réalignement du 2027-01-02 ».
+
+**Livrées :** N6, N7, Q7, Q13, Q14, et les bancs N0, Q0, Q10, **dont les mesures restent à faire**. **Restent :** N1 à N5, N8, Q1 à Q6, Q8, Q9, Q11, Q12, Q15 à Q18.
+
+- **Panneau des briques** : une ligne par brique et un tiroir (S17), plus de carte dépliée. La ligne porte l'état et ce qui bloque ; les choix, explications et coûts sont dans le tiroir (`app.js`, `brickLine` et `brickDetail`). Partout où ce SPEC dit « la carte » d'une brique, lire « le tiroir ».
+- **Parcours guidé** (lot V) : tout scénario porte `do_steps_text` et `guide_steps`, aux mots de `session/guide.py`. Un test l'exige. N4 et Q15 en tiennent compte.
+- **Garde cloud** : la PR #443 empêche déjà la copie de travail modifiée de partir vers un modèle cloud. Q2 étend cette garde à « Mes documents », Q3 la rend conditionnelle à une autorisation. Aucune ne la réécrit. La question seule part toujours, et l'écran le dit. Q2 attend la fusion de la PR #443.
+- **Place de « Mes documents »** : en haut de « Construire », pas à côté de la copie de travail, qui est au bas de l'onglet.
+- **Q1 sans les PDF** (décision 13, option A) : texte, Markdown et Word par la bibliothèque standard, sans dépendance ni mesure. Les PDF deviennent la story Q18, qui attend Q0. Là où ce SPEC lie la lecture des PDF ou l'extra `docs` à Q1, lire Q18.
+- **Extra `docs`** (Q18) : à inscrire aussi dans `extras.py`, pour le bouton « Installer » et l'installation complète (S12, S13).
+- **Q5** : le classifieur par défaut est libre et sans jeton (S15).
+- **N5** : l'atelier LLM lit les poids par la bibliothèque livrée avec llama-cpp-python ; un changement de version doit aussi passer ses tests. **N8** : le modèle témoin reste en f16.
+- **Q8** part après la recette de J9 et J10. **Q9** part en cloud sans attendre Q10 ; la construction locale sur Mes documents reste grisée tant qu'elle n'est pas mesurée.
+- **Image** : L9 seule en définit le format ; Q16 stocke, Q17 réutilise.
+
+Bloquées par une mesure d'Anaël : N1, N3, N5, N8 (N0), et avec elles N2 et N4 ; Q18 (les PDF) et Q16 (Q0).
 
 ## Why
 
@@ -45,7 +64,7 @@ Deux chantiers de la V2 restent ouverts dans le PRD (§ 7.2). Le premier fait d'
 | 2026-12-20 | **Compression du cache KV du LLM local** (story N8). Mesure du jour : Python et l'application web pèsent environ 110 Mo, contre 3,7 Go pour une séance locale. Le cache KV est un levier plus fort qu'une réécriture du code. | L'essai N0 compare q8_0 et f16, puis N8 pose le réglage, éteint ou allumé selon le verdict. |
 | 2026-12-20 | L'objectif « modules de formation à vendre » du brouillon V2 **n'est pas cadré aujourd'hui**. | Hors de ce SPEC. Le brouillon V2 reste du contexte et n'est pas modifié. |
 
-## Ce qui existe déjà (relu dans le code le 2026-12-20)
+## Ce qui existe déjà (relu dans le code le 2026-12-20, corrigé le 2027-01-02)
 
 Ce SPEC ne refait rien de ce qui suit.
 
@@ -57,18 +76,18 @@ Ce SPEC ne refait rien de ce qui suit.
 - **Modèles servis en texte brut** : `LlamaServerEngine` par `/completion` (`servers.py:363`), Ollama par `/api/generate` en mode `raw`. La découverte ne sonde que deux ports (`harness-lab.toml:32-35`, `servers.PROVIDERS` l.57).
 - **Format chat** : le moteur `openai_chat` (`models/openai_chat.py:82`) sert aux modèles cloud seulement (`cloud_api.py:20-41`). Le corps chat est construit à partir de l'entrée cloud active (`app_session.py:4921-4940`, `chat_fields(entry, …)`). Une `base_url` en `http://127.0.0.1` est déjà acceptée (`config.py:204`, `:243`), mais la session traite alors le modèle comme un modèle cloud : clé exigée (`app_session.py:2677-2682`), avertissement, coût, mémoire nulle.
 - **Atelier RAG** (`rag/lab.py`). Les options de l'étape « requête » sont réécriture, décomposition, question de suivi et **HyDE** (l.102, `HYDE_MAX_CHARS` l.186). Les décisions « System One » `router`, `passage_filter` et `grounding_check` s'exécutent en local ou en cloud (l.86, l.133-136). Le préréglage **Corrective RAG** et le repli `retry` / `abstain` existent (l.138, l.472-506). Self-RAG n'existe nulle part.
-- **Copie de travail** : l'atelier accepte déjà des documents tapés dans la page, 20 000 caractères au plus (`rag/workcopy.py:28`). Une décision cloud y est refusée (`rag/lab.py:5645-5647`, « un modèle cloud ne reçoit que le corpus fictif Exemplia »). Aucun envoi de fichier ni aucun lecteur PDF ou DOCX n'existe dans le dépôt.
+- **Copie de travail** : l'atelier accepte déjà des documents tapés dans la page, 20 000 caractères au plus (`rag/workcopy.py:28`). Modifiée, elle ne part vers aucun modèle cloud (PR #443) : génération, compression « résumé », décisions, juge, reconstruction et mise à jour sont sautés ou refusés avec leur raison ; seule la question part. Aucun envoi de fichier ni aucun lecteur PDF ou DOCX n'existe dans le dépôt.
 - **Structures construites par un modèle** : « Reconstruire » existe déjà pour les contextes, PageIndex, le graphe, le wiki et RAPTOR (`RebuildRun`, `rag/lab.py:7291-7302`, aiguillage l.7366-7400). Le modèle actif de l'atelier, local ou cloud, écrit les résumés de l'arbre (l.7403), les synthèses du wiki (l.7450, vocabulaire recalculé par la règle, `wiki.select_concepts` l.277), les entités et relations du graphe (l.7504, `graph.parse_extraction` l.320) et les résumés de RAPTOR (l.7604). Le résultat va sous `rag_lab_dir()/{cible}/{langue}.yaml` (`method: llm`), et « Rétablir » le supprime.
   - La structure suit les documents de la chaîne, copie de travail comprise.
   - Une estimation en tokens existe (`wiki_estimate_tokens`, l.1861), mais aucun coût en dollars n'est montré avant de lancer.
-  - **Aucune garde cloud** : `_rag_lab_rebuild_blocked` (`app_session.py:11389`) ne vérifie que la présence d'un modèle. Une reconstruction par un modèle cloud envoie donc la copie de travail sans rien demander. Q9 branche la reconstruction sur la garde de Q3.
+  - **Garde cloud** (PR #443) : `_rag_lab_rebuild_blocked` refuse un modèle cloud quand la copie de travail est modifiée, et ce qui a été reconstruit depuis la copie disparaît avec elle (`rag/set_aside.py`). Q3 rend ce refus conditionnel, Q9 s'y branche.
   - Le wiki relie ses pages par `[[page]]` (`rag/wiki.py:66`). OKF ne reconnaît pas cette syntaxe comme un lien (voir Q13).
 - **Recherche agentique dans le Harnais** : les outils natifs `search_documents` et `read_file` lisent le corpus actif (`tools/native.py:154`, `:208`, règle `match_lines` l.220, liste `NATIVE_TOOLS` l.244, branchés dans `app_session.py:5360-5368`). Le scénario `rag_agentic`, « RAG injecté ou recherche agentique », fait déjà jouer la même question avec la brique RAG, puis avec l'outil (`content/scenarios.yaml:216-233`). « Comparer deux tours » (`app.js:4631`, textes `ui.yaml:538-550`) montre les contextes, les tokens d'entrée et de sortie et la durée, mais ni le nombre d'appels au modèle, ni ce que chaque tour a lu, ni son coût. L'atelier a son agent à part (`rag/agent_tools.py`, actions `list_files`, `grep`, `read_file`), sans lien avec le Harnais. Les outils du Harnais ne lisent jamais les documents de l'apprenant.
 - **Ports** : `Retriever` (`rag/retriever.py:31`), `Embedder` (`models/embedding.py:25`), `Reranker` (`models/reranker.py:44`). Les modèles d'embedding et de reranking sont locaux (GGUF ou fastembed).
 
 ## Epics
 
-Un lot = un epic. Identifiants `N0` à `N8` et `Q0` à `Q17` (`stories.yaml`). Aucun ne se confond avec une ligne de `sprint-status.yaml`, relu le 2026-12-20.
+Un lot = un epic. Identifiants `N0` à `N8` et `Q0` à `Q18` (`stories.yaml`). Aucun ne se confond avec une ligne de `sprint-status.yaml`, relu le 2026-12-20.
 
 ### Lot N : serveur local au format chat, et restes des modèles servis
 
@@ -83,7 +102,7 @@ Un lot = un epic. Identifiants `N0` à `N8` et `Q0` à `Q17` (`stories.yaml`). A
 - **success :** Avec un modèle cloud actif, un apprenant importe un PDF. L'atelier refuse les étapes cloud tant qu'il n'a pas autorisé ce fournisseur. Après autorisation, le Journal montre la sortie. Le préréglage Self-RAG désigne les passages gardés et les phrases non appuyées. « Effacer mes documents » ne laisse aucune copie, et la vérification le liste. En local, le même parcours tient dans le budget mémoire mesuré par Q0. Le coût d'une construction par un modèle cloud s'affiche avant le lancement. « Comparer deux tours » donne, pour le RAG et pour l'agent, les appels au modèle, ce qui a été lu et le coût.
 - **stories :**
   - Q0 : banc ;
-  - Q1 à Q5 : documents de l'apprenant ;
+  - Q1 à Q5, Q18 : documents de l'apprenant ;
   - Q6 à Q8 : RAG avancé ;
   - Q9 à Q12 : structures construites par un modèle ;
   - Q13 : export OKF ;
@@ -100,7 +119,7 @@ Un lot = un epic. Identifiants `N0` à `N8` et `Q0` à `Q17` (`stories.yaml`). A
 | Q0 | locale (banc sur le PC cible) | — |
 | Q1, Q2, Q4 | les deux : stockage et index sur le poste, génération par le modèle actif | — |
 | Q3 | les deux : garde des envois cloud | « Vos documents ne partent pas chez {fournisseur} tant que vous ne l'avez pas autorisé. » |
-| Q5 | locale (classifieur local) | « Installez l'extra garde-fous et enregistrez un jeton Hugging Face pour signaler les passages suspects. » |
+| Q5 | locale (classifieur local) | « Installez le module garde-fous et téléchargez son modèle pour signaler les passages suspects. » (sans jeton depuis S15) |
 | Q6, Q7 | les deux (en local, la latence est affichée) | — |
 | Q9, Q11, Q12 | les deux, **cloud d'abord** : en local, seulement sous la borne fixée par le banc Q10 | « Sur ce poste, construire ce {objet} avec le modèle local prendrait environ {durée} : choisissez un modèle cloud, ou un document plus court (au plus {borne} caractères). » |
 | Q10 | locale (banc sur le PC cible) | — |
@@ -149,7 +168,7 @@ Ces noms sont fixés ici et envoyés aux agents dès le lancement. Une story qui
   - Wiki : `[rag_lab] wiki_concepts = "rule" | "model"`, pour la décision 8.
 - OKF (Q13) : nouveau module `rag/okf.py`, avec `OKF_VERSION = "0.3"` et `export_bundle(wiki, lang, profile) -> bytes` (zip de la bibliothèque standard) ; route `GET /api/rag_lab/wiki/okf`.
 - Recherche agentique (Q14, Q15) :
-  - `turn_ended` gagne `summary{model_calls, tool_calls, read: [{kind: "excerpt" | "file" | "search", ref, tokens}]}` (amendement d'AD-2). Il est calculé par la session et lu tel quel par « Comparer deux tours ».
+  - `turn_ended` gagne `summary{model_calls, tool_calls, tool_blocked, rag_excerpts, rag_tokens, searches, search_tokens, files: [{path, tokens}]}` (amendement d'AD-2, `TurnSummaryPayload` de `trace/catalog.py`, tous les champs avec défaut). Il est calculé par la session et lu tel quel par « Comparer deux tours » ; absent d'un journal plus ancien (« non mesuré », jamais zéro). Forme retenue à la revue de Q14 à la place de `read: [{kind, ref, tokens}]` prévue d'abord : des compteurs nommés se lisent sans tri par `kind`, et aucun autre lecteur ne dépendait de `read[]`. `model_calls` compte les appels répondus ou facturés (sous-agent compris), `tool_calls` les appels d'outil exécutés (même en erreur), `tool_blocked` ceux qu'un hook ou le formateur a refusés avant exécution ; `rag_tokens` compte tout le bloc du RAG, son introduction comprise. Écart : la compaction n'émet pas un `summary` vide, elle compte son appel de résumé (`model_calls: 1`).
   - Le coût reprend les champs FinOps que `turn_ended` porte déjà (`cost_in_usd`, `cost_out_usd`, `cost_source`, `app_session.py:9463`).
   - Préfixe `native.USER_DOCS_PREFIX = "user_docs/"` : les outils `search_documents` et `read_file` lisent les documents de l'apprenant sous ce nom virtuel quand `rag.index_source == "user"`, sans jamais montrer de chemin réel.
 - Images de pages (Q16, Q17) :
@@ -233,15 +252,15 @@ Au plus quatre stories en parallèle. Le lot Q passe d'abord, parce qu'il sert a
 | Vague | Stories en parallèle | Après |
 |---|---|---|
 | V0 | Q0 (mixte) · N0 (mixte) · Q7 · N6 | fin du run A à H |
-| V1 | Q1 ★ · N7 · Q13 · Q14 | Q1 ← Q0 |
-| V2 | Q2 · N1 ★ · N5 (mixte) | Q2 ← Q1 ; N1 ← N0 ; N5 ← N0 |
+| V1 | Q1 ★ · N7 · Q13 · Q14 | Q1 sans attente (décision 13) ; Q18 ← Q0, Q2 |
+| V2 | Q2 · N1 ★ · N5 (mixte) | Q2 ← Q1, PR #443 ; N1 ← N0 ; N5 ← N0 |
 | V3 | Q3 ★ · Q5 · N2 · Q10 (mixte) | Q3 ← Q2 ; Q5 ← Q2 ; N2 ← N1 |
 | V4 | Q4 · Q8 · N3 · Q9 ★ | Q4 ← Q3 (et J6, J9 s'ils sont du même run) ; Q8 ← Q3, J9 (J11) ; N3 ← N2 ; Q9 ← Q3, Q10 (Q8 et Q9 touchent des régions distinctes de lab.py, l.94-138 et l.7291+) |
 | V5 | Q6 · N4 · Q11 · Q16 | Q6 ← Q4 ; N4 ← N3 ; Q11 ← Q9 ; Q16 ← Q2 et L8 (pas avec Q2 : même panneau « Mes documents ») |
 | V6 | Q12 · Q15 · Q17 · N8 | Q12 ← Q9 (pas avec Q11 : même carte wiki) ; Q15 ← Q4, Q14 ; Q17 ← Q16, Q3 et L9 ; N8 ← N0, N5 (mêmes fichiers que N5 et que l'estimation mémoire : jamais dans la même vague que N5, N1 ou Q16) |
 
 Dépendances internes :
-- lot Q : `Q1 ← Q0 ; Q2 ← Q1 ; Q3 ← Q2 ; Q5 ← Q2 ; Q4 ← Q3 ; Q6 ← Q4 ; Q8 ← Q3 ; Q9 ← Q3, Q10 ; Q11 ← Q9 ; Q12 ← Q9 ; Q15 ← Q4, Q14 ; Q16 ← Q2 ; Q17 ← Q16, Q3` ;
+- lot Q : `Q18 ← Q0, Q2 ; Q16 ← Q18 ; Q2 ← Q1 ; Q3 ← Q2 ; Q5 ← Q2 ; Q4 ← Q3 ; Q6 ← Q4 ; Q8 ← Q3 ; Q9 ← Q3, Q10 ; Q11 ← Q9 ; Q12 ← Q9 ; Q15 ← Q4, Q14 ; Q16 ← Q2 ; Q17 ← Q16, Q3` ;
 - lot N : `N1 ← N0 ; N5 ← N0 ; N2 ← N1 ; N3 ← N2 ; N4 ← N3 ; N8 ← N0, N5`.
 
 Dépendances vers les autres specs : Q16 ← L8 ; Q17 ← L9 ; Q8 ← J9. Si la décision 1 retient l'option B, N1 à N4 sortent du run, et N0, N5, N6 et N7 restent. Si L8 conclut qu'aucun modèle déclaré ne lit les images, Q16 et Q17 sont reportées.
@@ -351,6 +370,14 @@ Les stories sont écrites selon la recommandation de chaque décision. Une répo
       - **B** : ne rien ajouter, et garder la mesure dans le rapport.
     - *Recommandation :* A seulement si l'écart de mémoire est net : environ moitié moins de pic que docling-rs en mise en page et OCR, pour une qualité au moins égale. Sinon B. Dans tous les cas, l'usage en formation interne payante se fait valider par ton juridique avant d'activer l'option.
 
+13. **Commencer « Mes documents » sans attendre la mesure du PDF (Q1) ? (ajoutée le 2027-01-02)**
+    - **Retenue par Anaël le 2027-01-02 : option A.** Les PDF passent dans la story Q18.
+    - *Contexte.* Q1 attend le banc Q0, qui dit avec quel outil lire les PDF. Ce banc n'a jamais été joué sur le PC cible. Or le texte, le Markdown et le Word se lisent sans aucune dépendance.
+    - *Options.*
+      - **A** : livrer Q1 avec texte, Markdown et Word, le PDF grisé (« lecture des PDF pas encore disponible »), puis ajouter le PDF après la mesure. Q2 à Q6 peuvent partir.
+      - **B** : attendre la mesure. Tout le lot « Mes documents » reste en attente.
+    - *Recommandation : A.* Aucun travail n'est perdu : la lecture du PDF se branche derrière la même fonction (`read_document`).
+
 ## Success signal
 
 - **Données.** Un apprenant importe un de ses PDF dans l'Atelier RAG, voit les étapes cloud refusées avec leur raison, autorise son fournisseur, puis joue Corrective RAG et Self-RAG sur la même question. Il épingle la première exécution et voit côte à côte les passages gardés et les phrases non appuyées. Il efface ses documents, et la vérification liste chaque copie supprimée.
@@ -377,6 +404,104 @@ Les stories sont écrites selon la recommandation de chaque décision. Une répo
     - la syntaxe `[[wikilink]]` n'est **pas** un lien OKF (§ 6.1), et un lien cassé est permis ;
     - `index.md` (sections de `* [Titre](chemin) - description`, avec `okf_version` dans l'en-tête du `index.md` racine) et `log.md` (dates `AAAA-MM-JJ`, la plus récente d'abord) sont facultatifs et réservés ;
     - la provenance (`sources`), la confiance (`generated`, `verified`) et la fraîcheur (`stale_after`) apparaissent en v0.2.
+  - Sources ouvertes par Q13 (2026-12-21, pages lues, relues en revue) : [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format), un dossier de Markdown avec en-tête YAML, spécification v0.3, qui rend la provenance et la fraîcheur explicites, sans notion d'audience ni de profil ; [AGENTS.md](https://agents.md/), un fichier de consignes de travail pour les agents de code (« un README pour les agents »). Ce sont les sources de la fiche de l'export du LLM Wiki.
   - Non vérifié : la date de publication de la v0.3, l'existence d'un validateur officiel utilisable en test, et la stabilité de la spec (des changements incompatibles restent permis avant la 1.0). Q13 relit le dépôt canonique au début de la story et s'aligne sur sa version du jour.
-- Prompt Guard 2 (Q5) n'est pas mesuré en français. Le texte le dit (même formulation que B3) et n'en promet rien.
+- Classifieurs d'injection (Q5), mesurés depuis S15 (`rapport-banc-garde-fou-injection.md`) : en français, le modèle par défaut trouve 31 injections sur 40, Prompt Guard 2 en trouve 2 sur 40. Le texte de Q5 reprend ces chiffres et dit qu'un document sans signalement n'est pas garanti sûr.
 - `deferred-work.md` : N6 et N7 ferment trois entrées ouvertes (SmolLM3 servi, dimensions d'un modèle servi dans l'Atelier LLM, ligne `probe.incompatible` en français). L'entrée « la RSS de llama-server croît avec les requêtes » est remesurée dans N0.
+
+## Revue
+
+### Q0, passe 1 (2026-12-20, SHA revu d1e6717f, CI absente : branche non poussée, tests ciblés locaux)
+
+- Important, high, second avis : `report` plantait sur toute ligne d'erreur (index, lecteurs) ; l'index de l'atelier importait fastembed absent du projet. Corrigé : rendu tolérant (`_cell`), `--with fastembed==0.9.1`, test des lignes d'erreur.
+- Important, high, second avis : `licences_commerciales_ok` jamais écrit, voie toujours « à mesurer ». Corrigé : identifiants de licence lus dans `models.json`, décision d'Anaël par `licences --decision ok|ko`.
+- Important, medium, second avis : aucune commande pour le miroir hors ligne. Corrigé : `mirror` (modèles servis sur 127.0.0.1 sous leurs noms de release, DOCLING_RS_MODELS_URL, sha256 comparés), vérifié ici de bout en bout avec 31 petits fichiers factices. Reste hors de la voie (les replis de la story ne le citent pas), comme avant.
+- Important, medium, second avis : `readers` ne lisait pas les modèles de `--models-dir`. Corrigé : DOCLING_RS_CACHE_DIR et DOCLING_RS_PDF_THREADS=1 passés aux enfants docling-rs ; `models` sans les modèles CodeFormula (~740 Mo inutiles).
+- Important, medium, second avis : OCRia sans `models.pull` dans un dossier jetable. Corrigé : `child-ocria-pull` sous LITEPARSE_MODEL_DIR temporaire, supprimé en fin de passe.
+- Important, medium, second avis : un `--only` partiel écrasait les lignes précédentes ; sauvegarde en fin de boucle seulement. Corrigé : lignes fusionnées et écrites une à une.
+- Important, medium, second avis : version, sha256 et licence de l'ONNX Runtime de LiteParse annoncées sans être lues. Corrigé : fichiers et sha256 du dossier de LiteParse, textes de licence, onnxruntime du projet avant et après.
+- Important, medium, second avis : cas hostiles lus par le seul lecteur naïf du banc. Corrigé : PDF vide, PDF de 500 pages lus par pypdf, pypdfium2 et docling-rs (texte seul), DOCX trop gros aussi par docling-rs ; texte du rapport reformulé.
+- Important, medium, second avis : contrôle du LoadRegistry absent. Corrigé : `registry_check` avec le vrai `LoadRegistry` (modèle `[models] starter` accordé, enfant de lecture contrôlé comme composant), critère `registre_ocr` dans la voie complète, commande `registry --starter-gguf` si le GGUF n'est pas trouvé.
+- Important, medium, revue : dossier de relevé daté du jour, les étapes jouées sur deux jours se seraient séparées. Corrigé : `tools/bench/results/v2q0/`.
+- Nit, low, second avis : « essayée ici : docling-rs » (seule la roue était installée). Corrigé.
+- Nit, low, second avis : chiffres pypdf et pypdfium2 sans relevé enregistré. Corrigé : relevé rejoué et gardé sous `tools/bench/results/2026-12-20-v2q0-poste-dev/`.
+- Nit, low, second avis : délai de 7200 s non rattrapé. Corrigé (`TimeoutExpired` devient une ligne d'erreur).
+- Nit, low, second avis : `install_sans_admin` sans vérification du compte. Corrigé : `install_as_admin` relevé, un passage en administrateur ne prouve rien (critère « à mesurer »).
+- Rejeté, second avis : le fragment `changes/Q0.md` (banc, sans changement visible).
+- Reporté (Anaël, PC cible) : tous les passages docling-rs, LiteParse et OCRia-nano, l'indexation réelle, le miroir avec les vrais modèles ; non vérifiés ici : `text_layer_only` sans modèles et le rendu de page `doc.pages[1].image`, dont un échec devient une ligne d'erreur du rapport.
+- Complexité : 0 constat.
+
+### Passe 2 (2026-12-20, SHA revu 77eb19cb, CI non relue : passe ciblée)
+
+- Important, high, revue : la commande `registry --starter-gguf` annoncée par le rapport était absente du parseur (« invalid choice ») ; ajoutée, avec test. Corrigé.
+- Reste du commit de correctifs relu : rapport tolérant aux lignes d'erreur, fastembed par `--with`, dossier de relevé stable, `licences`, `DOCLING_RS_CACHE_DIR`, `mirror`, OCRia jetable, cas hostiles, `registre_ocr`, fusion des relevés : sans défaut. Les 8 étapes du rapport sont des lignes `uv run python ...` exécutables sous PowerShell.
+- Reporté (poste réel) : `child_mirror` lit `docling_rs.models._RECORDS/_REQUIRED/_OPTIONAL` (privés) et suppose que `download_models` rend un dossier dont les chemins relatifs égalent ceux de `--models-dir` ; à vérifier au premier `mirror`.
+
+### N6, passe 1 (2026-12-21, SHA revu 61da4bc8, CI absente : branche non poussée, tests ciblés locaux)
+
+- Important, medium, second avis : les tests de bascule (`test_model_switch.py`, E5 de `test_scenarios.py`) étaient passés au gabarit Qwen3.5 (`<function=`) et ne couvraient plus Qwen3 hermes ; aucun test pour arch `qwen3` + gabarit sans aller-retour. Corrigé : `QWEN3_TEMPLATE` (fake_engine) dans les deux tests, test paramétré arch `qwen3` + SmolLM3 ou ChatML nu, famille `qwen3` et aucun lecteur.
+- Important, medium, second avis : fixture Qwen3 réduite, sans provenance. Corrigé : gabarit officiel de Qwen3 (révision `reasoning_content`, `last_query_index`), réécrit de mémoire faute de copie dans le dépôt, provenance en commentaire ; passe la sonde avec arch absente, `qwen3` et `qwen3moe`.
+- Nit, low, second avis : échec de rendu de la sonde sans trace. Corrigé : `logger.debug` avec la pile.
+- Nit, low, second avis : test SmolLM3 sur le seul parseur. Corrigé avec le test arch `qwen3` (famille et parseur).
+- Nit, low, revue : le critère 2 attend « hermes et qwen3_coder » pour Qwen3.5 et LFM3 ; les deux ont `<function=` et restaient déjà `qwen3_coder`. Le code garde le comportement d'avant (intention de la story) ; formulation du critère à corriger, sans effet.
+- Pre-existing, low, second avis : `app_session.py:9971`, `assert self._caps.tool_call_parser is not None` hors verrou. Noté, non corrigé.
+- Reporté (poste réel) : charger un vrai GGUF Qwen3 (fichier et servi) et vérifier `tool_call_parser == "hermes"` ; la fixture est réécrite de mémoire, pas copiée du GGUF.
+- Complexité : 0 constat (sonde en cache par gabarit).
+
+### N7, passe 1 (2026-12-21, SHA revu 0ead7639, CI absente : branche non poussée, tests ciblés locaux)
+
+- Important, medium, second avis : `str(dims["source_text"])` rendait en français le `Message` des adaptateurs, puis le suffixe en/de s'y ajoutait (phrase mixte). Corrigé : `Message` gardé, rendu dans la langue de la séance avant le suffixe ; test en et de.
+- Important, medium, second avis (en partie) : l'architecture était bien lue pour un modèle servi (`read_architecture(file)` ne dépend pas des dimensions), mais les tests ne l'établissaient qu'avec un moteur qui rend `{}`, forme absente en production. Corrigé : tests avec la forme réelle (`Message` d'Ollama) et avec le vrai `LlamaServerEngine` derrière `SizedServer` dont `/props` donne un GGUF lisible (critère 1). La branche de lecture des dimensions par l'en-tête reste pour un moteur sans dimensions.
+- Important, medium, second avis : `local_path` rendait tel quel un chemin absolu venu de `/props` (UNC, périphérique, FIFO). Corrigé dans `local_path` (profite à tous ses appelants, défaut en partie antérieur) : `\\…` et `//…` refusés sans accès au disque, chemin absolu gardé seulement s'il est un fichier ordinaire ; tests ; `test_model_catalog.py` réaligné (fichier absent : `None`).
+- Nit, low, second avis : suffixe « le serveur ne donne pas de fichier lisible » ajouté aussi quand le fichier est lu sans architecture. Corrigé : suffixe seulement sans fichier lisible ; test.
+- Nit, low, second avis : six captures `tools/e2e/screenshots/*.jpg` modifiées sans lien. Corrigé : reprises de origin/main (toutes y existent).
+- Rejeté, low, second avis : en-tête relu à chaque appel. En production les adaptateurs rendent leurs dimensions, `_lab_dimensions` ne relit donc pas l'en-tête ; l'architecture passe par `read_architecture`, en cache par date de modification. La lecture des dimensions par `_header_dimensions` à chaque tokenisation est antérieure (Pre-existing).
+- Pre-existing, low, second avis : chemin relatif résolu sous `models_dir` (fichier homonyme). Règle de `local_path` antérieure à la story, choisie (lot de la découverte) ; noté.
+- Pre-existing, low, revue : `discovery` garde `model.model_path` brut quand `local_path` le refuse (`gguf_path`) ; ses lecteurs passent par `local_path`, sauf l'affichage. Noté.
+
+### Q7, passe 1 (2026-12-21, SHA revu e24d7f5a, CI absente : branche non poussée, tests ciblés locaux)
+
+Branche rebasée sur `origin/main` (77db09f5) sans conflit, un seul commit, rien de perdu.
+
+- Important, medium, second avis : Comparer, ligne « Réponse », prenait la première génération (la réponse rejetée par le contrôle). Corrigé : `roleOf` lit la réponse finale du contrôle qui a régénéré (`self_rag.final_answer`), sinon la génération.
+- Important, medium, second avis : test des préréglages rendu tautologique (`check_pipeline(...) is None == available`, qui est calculé par `check_pipeline`) et Corrective RAG sorti de l'assertion de disponibilité avec un commentaire faux (il est disponible). Corrigé : tous les préréglages de Recherche sauf Self-RAG sont disponibles et sans refus ; Self-RAG est refusé à l'étape du routeur, raison nommant `[rag_lab.decision.classifier]`.
+- Écart à la spec, medium, second avis : « Q7 réutilise la grammaire du juge » (dépendance G5). La grammaire de G5 (`session/llm_structured.py`, `GRAMMAR = grammar_for(SCHEMA)`) est celle de l'objet de démonstration `name/age/color` ; `grammar_for` ne sait écrire que des champs chaîne ou entier, sans liste fermée de valeurs : elle ne peut pas contraindre « search / no_search » ni « appuyé ou non » sans modifier G5. La grammaire du juge d'Évaluer (`rag/evaluation.py`, `GRAMMAR`) rend `yes/partly/no`, pas les étiquettes du routeur. Décision de l'orchestrateur appliquée : le juge actuel de System One est gardé (texte libre lu par son premier mot, `judge_word` / `judge_label`, cascade éteinte par défaut). À corriger dans la spec par Anaël : soit « Q7 réutilise le juge de System One », soit une story qui ajoute à `grammar_for` un type « liste fermée ».
+- Rejeté, medium, second avis : « Second generation » et « Second grounding check » en anglais dans `rag_lab.yaml` fr et de. Les noms des lignes de la séquence sont des noms techniques identiques dans les trois langues (convention écrite en tête de `steps:`, comme « Grounding check » ou « Graph building ») ; action et explication sont traduites.
+- Nit, low, second avis : second contrôle impossible, seconde réponse gardée sans le dire hors de l'avertissement. Corrigé : phrase de l'étape et fait « Réponse finale : la seconde réponse, non vérifiée », message `self_rag.unchecked` en fr, en, de ; test ajouté.
+- Nit, low, second avis : docstring de `_router_gate` citant `GATE_HYPOTHESES`. Corrigé (`GATE_LABELS`).
+- Nit, low, second avis : route « ne pas chercher » sans contrôle d'ancrage, non dite. Corrigé : phrase ajoutée au `when_text` de la fiche Self-RAG (fr, en, de).
+- Nit, low, second avis : « l atelier » dans `litterature.md`. Corrigé. Source arXiv 2310.11511 : citée telle que l'implémenteur l'a relue (résumé, 2026-12-21) ; non rouverte ici (pas d'appel réseau en revue).
+- Nit, low, second avis : aucun test du coût de la régénération. Corrigé : coût « query » de la seconde génération et du second contrôle, compté une fois dans le total de la requête.
+- Nit, low, revue : l'E2E `rag_lab_self_rag` joue la branche « indisponible » (pas de classifieur local dans l'environnement E2E) ; la comparaison Self-RAG / Corrective RAG (critère 3) n'y est donc pas rejouée, seulement par la lecture du code. Reporté : à rejouer par Anaël avec le classifieur installé (`uv run --with playwright==1.56.0 python tools/e2e/run_e2e.py --channel msedge --only rag rag_rerank rag_lab_self_rag`).
+- Nit, low, revue : appliquer un autre préréglage après Self-RAG garde le contrôle d'ancrage (sans `regenerate_once`) ; c'est le comportement des étapes fixes ajoutées à la main. Non corrigé.
+- Pre-existing : E2E `rag_rerank` (StopIteration, scénario annexe cherché dans les modules du programme) et `rag_lab_raptor_crag` (abstention de Corrective RAG) échouent aussi sur `origin/main` 77db09f5, rejoués à l'identique.
+- Complexité : 0 constat.
+
+### Q13, passe 1 (2026-12-21, SHA revu 8bfc43d7, CI absente : branche non poussée, tests ciblés locaux)
+
+- Important, medium, second avis : `generated.by` et le journal disaient `harness-lab/2.0.0` (`__version__` figé, pyproject en 2.7.0) ; la version OTel aussi. Corrigé : `__version__` lu dans les métadonnées du paquet (`importlib.metadata.version("harness-lab")`, repli `0+unknown` hors installation) ; seuls autres usages : `trace_otel` (`service.version`), corrigé du même coup.
+- Important, medium, second avis : test de version tautologique (comparait à `__version__`). Corrigé : version lue dans `pyproject.toml` par `tomllib`, et test `__version__ == pyproject`.
+- Important, medium, second avis : profils inversés à l'œil (`hr` exportait tout, `all` retirait les pages RH ; le bouton exportait les pages RH). La spec OKF v0.3 ne connaît ni profil ni audience (relue en revue). Choix à confirmer par Anaël : `no_hr` (défaut, celui du bouton « Exporter au format OKF, sans les pages RH ») omet les pages d'audience RH ; `all` exporte tout, par l'API seulement (`?profile=all`). Un lien vers une page omise devient son simple nom, sans lien : chaque lien restant se résout dans le paquet (critère 1 tenu sur Exemplia, 54 fichiers en français, aucun lien cassé ; « tous » : 68). Corrigé, avec tests de route sur les deux profils.
+- Important, low, second avis : un wiki dont toutes les pages sont RH refusait l'export par « le corpus n'a pas de document ». Corrigé : message `session.rag_lab.okf_only_hr` (fr, en, de), et le bouton est grisé avec cette raison.
+- Nit, low, second avis : slugs réservés par Windows (`con`, `nul`, `com1`…). Corrigé : suffixe `-page`, testé.
+- Rejeté, low, second avis : verrou ou refus hors `idle` pour l'export. L'export ne fait que lire, comme la carte Wiki ; une reconstruction remplace son fichier d'un bloc (`_replace`), l'export voit l'ancien ou le nouveau ; refuser hors `idle` bloquerait l'export pendant un tour sans rien protéger. Écrit dans la docstring.
+- Important, low, second avis : `generated.by` d'un wiki modèle valait le libellé d'affichage (`Qwen3_4B`), qui n'est pas un acteur OKF (§ 7). Corrigé en partie : un nom `<fournisseur>/<modèle>` (catalogue cloud) est gardé ; tout autre (libellé local, `mistral-small-latest`, plusieurs modèles) devient l'acteur opaque `model:<nom>`, forme non humaine que la spec accepte. Reporté : le vrai `<fournisseur>/<modèle>` d'un modèle local ou d'un id cloud sans fournisseur demande que la reconstruction l'écrive dans `rag_wiki.yaml` (`WikiFile`, `rag/wiki.py`, lecture seule pour Q13) ; à reprendre avec Q12.
+- Nit, low, second avis : assertion vacueuse (`len(all) <= len(hr)`) sur la route. Corrigé : un document passé en RH, la route par défaut l'omet, `profile=all` le garde, `profile=hr` (ancien nom) rend 422.
+- Nit, low, second avis : apostrophes perdues dans `changes/Q13.md`. Corrigé.
+- Nit, low, second avis : sources OKF ajoutées à `litterature.md` du lot v1-2, qu'aucun test de `test_rag_sheets` n'exige. Corrigé : rangées dans les notes OKF de ce SPEC (« Sources ouvertes par Q13 »), le test de la fiche lit ce fichier. Les deux pages ont été relues en revue (spec OKF v0.3 ; agents.md, « un README pour les agents ») : aucune supprimée.
+- Complexité : 0 constat (chemins par ensemble, une passe par page et par lien).
+
+### Q14, passe 1 (2026-12-21, SHA revu ed2ffce2, CI absente : branche non poussée, tests ciblés locaux)
+
+- Important, medium, second avis : `summary` livré en compteurs nommés, SPEC annonçait `read: [{kind, ref, tokens}]`. Aucun autre lecteur prévu ne dépend de `read[]` (Q15 ne lit pas `summary`) : forme du code gardée, amendement réel d'AD-2 écrit plus haut (Recherche agentique).
+- Important, medium, second avis : l'E2E attendait « Lu : rien » au premier tour ; joué après `s_rag` (ordre de la CI), la brique RAG lit 3 extraits et le contrôle échouait. Corrigé : « 3 extraits » attendus quand l'index existe, « rien » sinon ; RAG et Mémoire courte éteintes avant le second tour, comme la consigne.
+- Important, medium, revue : la consigne du scénario faisait « Vider la conversation » puis « Rouvrez Comparer deux tours » : le vidage retire le premier tour du sélecteur, la comparaison promise était impossible. Corrigé (fr, en, de) : Mémoire courte éteinte à la place du vidage.
+- Important, medium, second avis : critère 2 non couvert (assertion vide sur le coût cloud). Corrigé : deux tours Gemini comparés, dollars écrits en dur (0,000102 $ / 0,0000125 $, puis 0,000192 $ / 0,0000325 $), tour sans prix sans dollars. Critère 3 : la validation d'un ancien `turn_ended` est testée ; l'affichage « non mesuré » ne l'est que par lecture du code (module JS non joignable par l'E2E) : à vérifier à la main sur un journal d'avant Q14.
+- Important, medium, second avis : appel d'outil bloqué par un hook (ou refusé par le formateur) ni compté ni dit. Corrigé : `tool_blocked`, « Appels d'outils : 0, 1 refusé » ; test avec H1.
+- Important, medium, revue : le faux modèle de l'E2E est une entrée cloud sans prix ; la rangée disait « — » comme pour un local. Corrigé : « 0 $, offre gratuite » ou « non compté, prix inconnu » d'après `unpriced` / `price_unknown` des appels ; E2E réaligné.
+- Nit, low, second avis : `ProviderError` facturé non compté dans `model_calls`. Corrigé, test.
+- Nit, low, second avis : `rag_tokens` inclut l'introduction du bloc RAG. Docstring alignée (c'est ce que le contexte reçoit).
+- Nit, low, second avis : tour en cours affiché « non mesuré ». Corrigé : « en cours ».
+- Nit, low, second avis : la compaction compte son appel de résumé (`model_calls: 1`), la spec disait « summary vide ». Comptage gardé, écart écrit dans l'amendement.
+- Pre-existing, low, second avis : `s_rag_agentic` échoue sur « module RAG : 60 min » (scenarios.yaml : 45 min, `rag_rerank` hors programme). Correctif à part.
+- Complexité : 0 constat (compteurs O(1) par événement ; la rangée coût parcourt les appels du tour à chaque rendu de la comparaison).

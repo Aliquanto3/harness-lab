@@ -1,6 +1,6 @@
 ---
 id: SPEC-harness-lab-v2-agents
-status: 'prête pour le run qui suivra les lots A à H ; décisions 1 à 13 retenues le 2026-12-20 (recommandations), P8 retirée'
+status: 'réalignée le 2027-01-02, L1, L8, M0, P0, P5, P6 et P7 livrées ; décisions 1 à 13 retenues le 2026-12-20 (recommandations), P8 retirée'
 companions:
   - stories.yaml
   - ../spec-harness-lab-v2/decision-model-candidates.md
@@ -22,6 +22,22 @@ sources:
 > **Lignes citées** relevées sur `main` à `f9398d3c` le 2026-12-20. Le run des lots A à H, en cours, les décale : chercher le symbole nommé (fonction, classe, clé), pas le numéro.
 
 # HarnessLab V2 : agents et choix du modèle (lots L, M, P)
+
+## Réalignement du 2027-01-02
+
+Les fiches ont été relues contre `main` de1f3e4e (v2.11.0, plus le lot V), en supposant la PR #443 fusionnée. Chaque fiche touchée porte un champ `realignment`, qui l'emporte sur son texte d'origine et se transmet avec elle à l'agent. Les numéros de ligne de ce SPEC sont périmés : chercher le symbole nommé. L'ordre de reprise est dans `_bmad-output/implementation-artifacts/run-autonome-j-q-2026-12-20.md`, « Réalignement du 2027-01-02 ».
+
+**Livrées :** L1, P5, P6, P7, les rapports L8 et M0, le banc P0 (sans mesure). **Restent :** L0 (PR #283 ouverte), L2 à L7, L9, L10, M1 à M4, P1 à P4, P9.
+
+- **Panneau des briques** : une ligne par brique et un tiroir (S17), plus de carte dépliée. La ligne porte l'état et ce qui bloque ; les choix, explications et coûts sont dans le tiroir (`app.js`, `brickLine` et `brickDetail`). Partout où ce SPEC dit « la carte » d'une brique, lire « le tiroir ».
+- **Parcours guidé** (lot V) : tout scénario porte `do_steps_text` et `guide_steps`, aux mots de `session/guide.py`. Un test l'exige. L7, L10 et M3 ajoutent les mots qui leur manquent.
+- **Choix du modèle** : il se fait dans l'en-tête (`static/model-menu.js`, T5). Le sélecteur de cible de L4, L6 et M2 en reprend la présentation.
+- **Mesures manquantes, sans attente** : L0 et P0 n'ont pas de mesure décisive. L5 part avec l'échelon `rule` par défaut (85 % sur ses propres prompts, optimiste) ; P1 et P3 partent avec un avertissement « non mesuré ». Une mesure ultérieure ne change qu'un réglage ou un texte.
+- **L2 n'attend plus N2** tant que N0 n'est pas mesuré : c'est le cas prévu par la décision 13 quand les deux lots ne sont pas dans le même run. Si N1 et N2 partent d'abord, l'ordre d'origine revient.
+- **Image** : L9 est la seule à définir `CloudModel.vision`, `SegmentKind.IMAGE` et les parties image. Le bouton « Joindre une image » (L10) rejoint « + MCP » dans la zone de saisie.
+- **Évaluer l'agent** a sa page, `/evaluation` (U7) : P9 s'y réaligne, P3 ajoute `role` au formulaire des cas.
+
+Attend encore Anaël : la réponse sur le transport A2A (M4), la recette de l'incrément 1 et les plafonds sur le PC cible (P9), la confirmation de la décision 5 au vu du rapport L8 (L9, L10).
 
 ## Décisions d'entrée (2026-12-20)
 
@@ -102,7 +118,7 @@ Une raison s'écrit avec `setUnavailable` (`web/static/reasons.js`, D1). Elle vi
 
 Le lot I n'est pas implémenté ici. Ces règles évitent de le compliquer :
 
-- **Clés côté serveur.** Toute clé se lit par `config.cloud_key(entry)` (`config.py:2163`, seul lecteur, AD-20). Tout moteur cloud se crée par la fabrique de la session (`self._cloud_factory`, `app_session.py:876`, qui appelle `create_cloud_engine`, `models/cloud_api.py:27`). Aucune clé ne part vers le front, ni dans une réponse d'API, ni dans le journal. Dette connue, à ne pas étendre : la clé de l'API de décision est lue à part, dans `OPENROUTER_API_KEY` (`_decision_key`, `app_session.py:1008`). L5 la réutilise telle quelle, et le lot I la rangera avec les autres.
+- **Clés côté serveur.** Toute clé se lit par `config.cloud_key(entry)` (`config.py:2163`, seul lecteur, AD-20). Tout moteur cloud se crée par la fabrique de la session (`self._cloud_factory`, `app_session.py:876`, qui appelle `create_cloud_engine`, `models/cloud_api.py:27`). Aucune clé ne part vers le front, ni dans une réponse d'API, ni dans le journal. L'API de décision lit d'abord la clé enregistrée pour le fournisseur OpenRouter (`config.provider_saved_key`, depuis S1), puis la variable `OPENROUTER_API_KEY` (`rag/decision.py`, `read_key`). L5 passe par cette lecture, sans en ajouter une.
 - **Budget global.** Tout appel cloud des nouvelles fonctions (sous-agent sur un autre modèle, juge ou API de décision du routeur, agents de l'équipe) passe par `run_call` (`models/cloud_base.py:1189`). Les appels de l'API de décision passent par `CappedApi` (`rag/decision.py:542`). Le plafond est contrôlé avant l'envoi, et la dépense rejoint le registre unique (`record_spend`, `cloud_base.py:662`). **Aucun second compteur.** Les stories lisent la dépense par `session_spend()` (`cloud_base.py:706`) ou `_finops_spent()` (`app_session.py:11745`), jamais `_spend` directement. Dette connue du lot I : `_spend` est un état du module (`cloud_base.py:535`), donc unique pour tout le processus. Il devra devenir un compte par apprenant plus un compte global.
 - **État par apprenant.** Tout nouvel état vit dans l'instance `AppSession` : cible du sous-agent, table du routeur, équipe en cours, liste de tâches, règles de permission modifiées, choix de compaction. Jamais dans une variable de module, un attribut de classe ou un singleton. Un réglage gardé d'un lancement à l'autre passe par `config.save_setting` (`config.py:1948`), seul écrivain de `settings.json`, que le lot I redirigera par apprenant.
 - **Sans modèle local.** Les fonctions « les deux » doivent marcher sans aucun modèle local chargé (serveur partagé en cloud seulement). Les tests le vérifient avec un faux moteur cloud seul.
@@ -144,13 +160,14 @@ Dans `AppSession` : `_target_engine(target) -> tuple[Engine, Capabilities, Cloud
 | `CompactionChoice.strategy` et `HistoryCompactedPayload.strategy` + `"clear_tool_results"` | retrait des anciens résultats d'outils, sans appel au modèle | P6 |
 | `ContextWindowPayload` + `clear_ratio: float \| None = None` | premier palier de la jauge | P6 |
 | `BrickState` + `target_choices: list[TargetChoice] \| None`, `target_id: str \| None` ; `TargetChoice = {target_id, label_text, hosting: local\|network, available, reason_text, price_text}` | choix de modèle sur une carte de brique (sous-agent, routage, rôles de l'équipe) | L3, L5, M1 |
+| Ajoutés en revue de L1 (facultatifs) : `TeamEndedPayload.reason_text`, `TeamAgent.role_id`, `SubagentEndedPayload.report_retries: int = 0` et `report_refused_text`, `CompactionChoice.saved_tokens`, `BrickOption.note_text`, `BrickState.target_ids: dict[str, str]`, `route_tiers: list[RouteTierChoice{tier, label_text, where_text, available, reason_text}]`, `route_tier`, `agent_roles: list[AgentRoleCard{role_id, label_text, description_text, tools}]`, `permission_rules: list[PermissionRuleRow{rule_id, rule_text, effect: deny\|allow\|ask, added}]` | raison d'arrêt de l'équipe ; relance du rapport d'un rôle ; gain du retrait ; avertissement d'une sous-option ; cibles léger, fort et par rôle ; échelons du routage ; rôles du catalogue ; table de permissions | M1, P3, P6, P1, L5, M1, P3/P4, P5 |
 
 Aucun nouvel état de `SessionState` : l'équipe et le routage tournent dans l'état `turn`. Le registre `PAYLOAD_MODELS` (`catalog.py:2282`) reçoit les nouveaux `kind` dans L1. L'enveloppe ne change pas (AD-2).
 
 ### 3. Configuration (`harness-lab.toml`, commentée en français)
 
 - `[subagent] model = "same"` (L3) : cible du sous-agent ; le choix de l'interface va dans `settings.json`.
-- `[routing]` (L5) : `tier`, `threshold`, `cascade`, `light`, `strong` (identifiants de cible), valeurs par défaut fixées par le verdict de L0.
+- `[routing]` (L5) : `tier`, `threshold`, `cascade`, `light`, `strong` (identifiants de cible), échelon `rule` par défaut, tant qu'aucune mesure sur des prompts neufs n'en justifie un autre.
 - `[team]` (M1) : `max_rounds = 2`, `local_max_agents = 2`, `local_max_rounds = 2`, `handoff_max_tokens = 400`.
 - `[context] clear_ratio = 0.6` (P6) ; `near_limit_ratio` (0,8) reste le second palier.
 - `[[cloud.models]]` + `vision: bool = False` (L9).
@@ -177,7 +194,7 @@ P3 ajoute à `subagent_called` un champ facultatif `role` (`agent_eval/cases.py:
 ### 7. Interface
 
 - Le nouveau code de front va dans un module à part, importé par `app.js`, comme `agent-eval.js` : `static/targets.js` (L4, choix de cible réutilisé par L6 et M2), `static/routing.js` (L6), `static/team.js` (M2), `static/todos.js` (P2), `static/permissions.js` (P5). `app.js` (7 619 lignes) ne reçoit que les points d'accroche.
-- Choisir une cible cloud affiche l'avertissement cloud existant (`cloud-warning`, `app.js:2670-2720`), à confirmer une fois par modèle et par séance. Un choix mémorisé est repris sans le réafficher (FR-43). La barre haute signale le réseau dès qu'une cible active est cloud.
+- Choisir une cible cloud affiche l'avertissement cloud existant (`cloud-warning`, `openCloudWarning` dans `app.js`), à confirmer une fois par modèle et par séance. Un choix mémorisé est repris sans le réafficher (FR-43). La barre haute signale le réseau dès qu'une cible active est cloud.
 - Aucune fenêtre modale sur la zone de démonstration, aucune information au seul survol (règles du lot A à H).
 
 ## Contraintes

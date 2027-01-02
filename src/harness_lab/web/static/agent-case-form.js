@@ -3,7 +3,7 @@
 // tells whether the case fails on that turn (`POST .../verdict`, no model call) and saves it
 // (`POST .../cases`); this module only shows them and sends what the formatter typed.
 //
-// Contract with `app.js` and the story 4 (`agent-eval.js`): the ES exports below, no global.
+// Contract with `app.js` and the story 4 (`agent-eval-badge.js`): the ES exports below, no global.
 // It loads its own stylesheet, so `index.html` stays as it is.
 
 import { dateTimeFormat, joinList, numberFormat, t } from "./i18n.js";
@@ -44,7 +44,7 @@ export function canMakeCase(turnStarted, turnEnded) {
   return (turnStarted.kind ?? "message") === "message" && !turnStarted.case_id;
 }
 
-/** « Ouvrir Évaluer l'agent »: `fn(caseId)`. The button stays hidden until a function is given. */
+/** « Ouvrir Évaluation »: `fn(caseId)`. The button stays hidden until a function is given. */
 export function registerOpenView(fn) {
   openView = fn;
 }

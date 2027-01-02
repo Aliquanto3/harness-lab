@@ -16,30 +16,12 @@ from pathlib import Path
 import numpy as np
 
 from harness_lab import config
-from harness_lab.config import ModelFile
-from harness_lab.guardrails.contract import Classification, Entity
-from harness_lab.models.download import DownloadError, download_files, missing_files
-from harness_lab.models.engine import CancelToken
+from harness_lab.guardrails.contract import Classification, Entity, NotInstalled
+from harness_lab.messages import Message
+from harness_lab.models.download import DownloadError, missing_files
 
-# Pinned revision, sizes and sha256 checked on 2026-10-16, like the models of `harness-lab.toml`.
-_REPO = (
-    "https://huggingface.co/gravitee-io/distilbert-multilingual-toxicity-classifier/resolve/"
-    "865ad1b453a49e4a7f2471fc40b727ececd28314/"
-)
-FILES = (
-    ModelFile(
-        url=_REPO + "model.quant.onnx",
-        path="model.quant.onnx",
-        size=135582999,
-        sha256="c8169782758fe097c6cf036ddc48f6ff7b3c861764d6124c20d8b31bc0ba93d7",
-    ),
-    ModelFile(
-        url=_REPO + "tokenizer.json",
-        path="tokenizer.json",
-        size=2919627,
-        sha256="c2c0e4d392f08c2c2eb950156eb26e4e5ddd15b557faa45ed6a0decaf45b5f98",
-    ),
-)
+# J2: the files (pinned revision, sizes and sha256 checked on 2026-10-16) are declared in
+# harness-lab.toml (`[[guardrails.models]]`), read through `config.toxicity_model`.
 THRESHOLD = 0.5
 TOXIC_LABEL = 1  # config.json: id2label.1 == "toxic"
 # Measured on 2026-10-16: one insult after ~200 tokens of neutral text, or even inside a
@@ -57,7 +39,19 @@ _STRIDE = 32
 
 
 def _dest() -> Path:
-    return config.models_dir() / "guardrails" / "toxicity"
+    """The folder the files' paths (`guardrails/toxicity/…`) are relative to."""
+    return config.models_dir()
+
+
+def declared() -> config.GuardrailModel:
+    """The toxicity classifier of `[[guardrails.models]]`; `NotInstalled` (with the reason
+    the section gave) when there is none."""
+    cfg = config.load_config()
+    model = cfg.toxicity_model
+    if model is None:
+        errors = cfg.guardrail_models[1]
+        raise NotInstalled(str(errors[0] if errors else Message("config.guardrail_models.absent")))
+    return model
 
 
 class ToxicityGuardrail:
@@ -74,20 +68,33 @@ class ToxicityGuardrail:
     def ensure_loaded(self) -> None:
         if self.loaded:
             return
+        model = declared()
+        dest = _dest()
+        if missing_files(model.files, dest):
+            # J2: no silent download at the first turn; « Télécharger » is the learner's choice
+            # (Models page, other models tab). Said as « not installed », never a block.
+            raise NotInstalled(str(Message("guardrails.toxicity.not_installed")))
         import onnxruntime as ort
         from tokenizers import Tokenizer
 
-        dest = _dest()
-        if missing_files(FILES, dest):
-            download_files(FILES, dest, CancelToken(), lambda done, total: None)
-        self._tokenizer = Tokenizer.from_file(str(dest / "tokenizer.json"))
+        folder = dest / "guardrails" / "toxicity"
+        self._tokenizer = Tokenizer.from_file(str(folder / "tokenizer.json"))
         self._tokenizer.enable_truncation(max_length=_WINDOW, stride=_STRIDE)
         self._tokenizer.no_padding()
         self._session = ort.InferenceSession(
-            str(dest / "model.quant.onnx"), providers=["CPUExecutionProvider"]
+            str(folder / "model.quant.onnx"), providers=["CPUExecutionProvider"]
         )
 
     def classify(self, text: str) -> Classification:
+        return self._classify(text, _MAX_WINDOWS)
+
+    def classify_long(self, text: str) -> Classification:
+        """S34: every sentence, without the window budget, up to the first detection: the
+        caller bounded the text (AD-27). Never `partial`. Still a sentence at a time past the
+        64th: one insult inside a 256-token window scores under 0.05 (measured above)."""
+        return self._classify(text, None)
+
+    def _classify(self, text: str, budget: int | None) -> Classification:
         self.ensure_loaded()
         sentences = [s for s in _SENTENCES.split(text) if s.strip()] or [text]
         names = [i.name for i in self._session.get_inputs()]
@@ -96,7 +103,9 @@ class ToxicityGuardrail:
         windows = (w for e in self._tokenizer.encode_batch(sentences) for w in (e, *e.overflowing))
         partial = False
         for i, window in enumerate(windows):
-            if i >= _MAX_WINDOWS:
+            if budget is None and score >= THRESHOLD:
+                break
+            if budget is not None and i >= budget:
                 partial = True  # said in the verdict (« analysé en partie »), never silent
                 break
             ids = np.array([window.ids], dtype=np.int64)

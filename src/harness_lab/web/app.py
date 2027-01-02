@@ -39,7 +39,7 @@ from pydantic import (
 )
 from starlette.routing import Route
 
-from harness_lab import config, glossary, guide_search, quiz
+from harness_lab import config, glossary, guide_search, permissions, quiz
 from harness_lab.mcp import architecture_server  # V1.2 story 20
 from harness_lab.messages import in_language, msg, render
 from harness_lab.models import catalog
@@ -47,18 +47,24 @@ from harness_lab.models.cloud_base import session_spend
 from harness_lab.models.engine import SAMPLING_BOUNDS, Sampling
 from harness_lab.rag import access as rag_access
 from harness_lab.rag import attack as rag_attack
+from harness_lab.rag import corpus as rag_corpus
 from harness_lab.rag import diagnosis as rag_diagnosis
 from harness_lab.rag import erasure as rag_erasure
 from harness_lab.rag import evaluation as rag_evaluation
 from harness_lab.rag import sheets as rag_sheets
+from harness_lab.rag import workcopy as rag_workcopy
 from harness_lab.rag.lab import QUESTION_MAX, Pipeline
+from harness_lab.session import llm_lab
 from harness_lab.session.app_session import (
     AppSession,
     DistributionMissing,
+    LabEngine,
     SendRefused,
     UndoRefused,
 )
 from harness_lab.session.diagnostic import DiagnosticSession, Refused, UnknownProvider
+from harness_lab.session.llm_transformation import load_transformation
+from harness_lab.session.mcp_primitives import AttachmentRef, PromptFailed
 from harness_lab.trace import otel as trace_otel
 from harness_lab.trace.envelope import Envelope
 from harness_lab.trace.journal import get_journal
@@ -105,6 +111,17 @@ class SetProviderKeyIntention(BaseModel):
     key: SecretStr  # AD-15: a secret from the intention to the adapter
 
 
+class CloudPriceIntention(BaseModel):
+    """S21: a declared cloud model's price read again: the form's texts by field, dollars per
+    million tokens; `None`, unchanged. `confirmed`: the user confirmed a price far from the one
+    in use; `shipped`: back to the declared price, `prices` ignored."""
+
+    id: str
+    prices: dict[str, str] | None = None
+    confirmed: bool = False
+    shipped: bool = False
+
+
 class CloudTestIntention(BaseModel):
     """`id`, a cloud model's id; C3: or `provider` and `model`, a model of a provider's list."""
 
@@ -113,16 +130,47 @@ class CloudTestIntention(BaseModel):
     model: str | None = None
 
 
+class AttachmentIntention(BaseModel):
+    """S34: an MCP resource joined to a message, by the address its server listed."""
+
+    server: str = Field(min_length=1, max_length=100)
+    uri: str = Field(min_length=1, max_length=500)
+
+
 class SendIntention(BaseModel):
     message: str = Field(min_length=1)
+    attachments: list[AttachmentIntention] = Field(default=[], max_length=3)  # S34
+
+    @field_validator("attachments")
+    @classmethod
+    def _no_duplicate(cls, value: list[AttachmentIntention]) -> list[AttachmentIntention]:
+        if len({(a.server, a.uri) for a in value}) != len(value):
+            raise ValueError("duplicate attachment")
+        return value
+
+
+class McpPromptIntention(BaseModel):
+    """S34: a prompt a server of the MCP brick listed, its arguments as strings."""
+
+    server: str = Field(min_length=1, max_length=100)
+    prompt: str = Field(min_length=1, max_length=200)
+    arguments: dict[
+        Annotated[str, Field(max_length=200)], Annotated[str, Field(max_length=2000)]
+    ] = Field(default={}, max_length=20)
 
 
 class CompactIntention(BaseModel):
     """V1.4 story 4 (CAP-5): a strategy on the main chat's history; `resend_turn_id`, the turn
     an overflow refused, whose message goes again alone."""
 
-    strategy: Literal["compaction", "sliding_window"]
+    strategy: Literal["compaction", "sliding_window", "clear_tool_results"]  # P6: the last one
     resend_turn_id: str | None = None
+
+
+class AutoClearIntention(BaseModel):
+    """P6 (decision 8): the short memory's automatic clearing of the old tool results."""
+
+    enabled: bool
 
 
 class LanguageIntention(BaseModel):
@@ -183,6 +231,13 @@ class GuardrailModeIntention(BaseModel):
     mode: str
 
 
+class InstallExtraIntention(BaseModel):
+    """S13: an extra's name, looked up in the closed list; nothing else is accepted."""
+
+    model_config = ConfigDict(extra="forbid")
+    extra: str
+
+
 class InstallPromptGuardIntention(BaseModel):
     """Story 13, CAP-5: the Hugging Face token Prompt Guard 2's download needs; never
     echoed back (AD-15)."""
@@ -207,6 +262,15 @@ class SkillIntention(BaseModel):
 class HookIntention(BaseModel):
     hook: str
     enabled: bool
+
+
+class PermissionRuleIntention(BaseModel):
+    """P5: `add` a rule `effect` `rule` (« fetch_page(fr.wikipedia.org/*) »), or `remove`
+    the rule whose id is `rule`."""
+
+    op: Literal["add", "remove"]
+    rule: str = Field(max_length=4000)  # beyond `MAX_RULE`, refused with its reason
+    effect: Literal["deny", "allow", "ask"] | None = None
 
 
 class ScenarioIntention(BaseModel):
@@ -245,12 +309,14 @@ class GuideMarkIntention(BaseModel):
     step: int | None = None
     done: bool = True
     signal: str | None = None
+    scenario: str | None = None  # V7: the one the page shows; 404 once another is launched
 
 
 class GuideDoIntention(BaseModel):
     """Lot H (H1): « Faire cette étape », after the page's own intention was accepted."""
 
     step: int
+    scenario: str | None = None  # V7: as above
 
 
 class ApprovalIntention(BaseModel):
@@ -261,7 +327,8 @@ class ApprovalIntention(BaseModel):
 
 class DownloadModelIntention(BaseModel):
     """Stories 15 and 16: the model to download, `rag_embedding` or `rag_reranker`; lot 5c-4:
-    a RAG workshop's own model, `rag_lab_embedding:<id>` or `rag_lab_reranker:<id>`."""
+    a RAG workshop's own model, `rag_lab_embedding:<id>` or `rag_lab_reranker:<id>`; S3: the
+    LLM workshop's witness, `llm_witness`."""
 
     target: str
 
@@ -289,6 +356,27 @@ class ContextWindowIntention(BaseModel):
     window: Literal[config.WINDOW_CHOICES]  # type: ignore[valid-type]
 
 
+class SelectOtherModelIntention(BaseModel):
+    """J5 (SPEC contract 3): `{category, id}`, the model of a category that the brick serves.
+    J6: `embedding` too (the index then rebuilt from the card). J14: `compression`, whose ids
+    are the variants `rules`, `surprisal`, `abstractive`. S15: `guardrail`, the injection
+    models."""
+
+    category: Literal["embedding", "reranking", "decision", "compression", "guardrail"]
+    id: str = Field(min_length=1, max_length=200)
+
+
+class CompressionCompareIntention(BaseModel):
+    """J16: the « Comparer » view of the Compression card. `only`: the variants to run (all
+    three when absent); `confirm_cloud`: the user read the notice of a cloud variant (what
+    leaves, what it costs): without it nothing is sent; `text_id`: the compared text that
+    notice spoke of (the answer's `text_id`), the agreement holding for that text only."""
+
+    only: list[Literal["rules", "surprisal", "abstractive"]] | None = None
+    confirm_cloud: bool = False
+    text_id: str | None = Field(default=None, max_length=64)
+
+
 class ClaudeCacheIntention(BaseModel):
     """V1.3 story 5: Claude's prompt cache setting."""
 
@@ -296,9 +384,10 @@ class ClaudeCacheIntention(BaseModel):
 
 
 class LlmTokenizeIntention(BaseModel):
-    """Story 29: the text the « LLM nu » screen cuts into tokens (2 000 characters at most)."""
+    """Story 29: the text the « LLM nu » screen cuts into tokens (`llm_lab.TEXT_LIMIT` at most)."""
 
-    text: str = Field(min_length=1, max_length=2000)
+    text: str = Field(min_length=1, max_length=llm_lab.TEXT_LIMIT)
+    engine: LabEngine = "active"  # S3: or the witness (`llm_witness`)
 
 
 def _bounded(name: str) -> Any:
@@ -317,35 +406,50 @@ class SamplingIntention(BaseModel):
 
 
 class LlmGenerateIntention(BaseModel):
-    """Story 29: the screen's prompt (2 000 characters at most) and its sampling."""
+    """Story 29: the screen's prompt (`llm_lab.TEXT_LIMIT` at most) and its sampling."""
 
-    prompt: str = Field(min_length=1, max_length=2000)
+    prompt: str = Field(min_length=1, max_length=llm_lab.TEXT_LIMIT)
     sampling: SamplingIntention
     reasoning: bool = False  # refused (409) by a model that cannot reason
     candidates: bool = False  # the in-process engine only, else 409
+    # S3: the witness continues the text without template nor reasoning, candidates read.
+    engine: LabEngine = "active"
 
 
 class LlmCompareIntention(BaseModel):
     """Story 5 of 2026-09-30: the screen's prompt generated with two samplings, A then B."""
 
-    prompt: str = Field(min_length=1, max_length=2000)
+    prompt: str = Field(min_length=1, max_length=llm_lab.TEXT_LIMIT)
     sampling_a: SamplingIntention
     sampling_b: SamplingIntention
     reasoning: bool = False
     candidates: bool = False  # A's live distribution; the in-process engine only, else 409
+    # K4: « Deux fois à température 0 »: A's settings at temperature 0 for both, B's ignored.
+    twice_zero: bool = False
+    engine: LabEngine = "active"  # S3
+    reasoning_b: bool | None = None  # S8: B's own reasoning; absent, as A's
 
 
 class LlmStepIntention(BaseModel):
-    """Lot 6 of 2026-10-04: the OUTPUT's step, the INPUT's text (2 000 characters at most),
+    """Lot 6 of 2026-10-04: the OUTPUT's step, the INPUT's text (`llm_lab.TEXT_LIMIT` at most),
     the ids already added after it and the sampling to draw one token with. More than
     `llm_lab.STEP_LIMIT` ids is the session's refusal (409, with why); the bound here only
     caps the request's size."""
 
-    prompt: str = Field(min_length=1, max_length=2000)
+    prompt: str = Field(min_length=1, max_length=llm_lab.TEXT_LIMIT)
     continuation: list[Annotated[int, Field(ge=0)]] = Field(default=[], max_length=1024)
     sampling: SamplingIntention
     # Correction E of 2026-10-05: the first load's read, the next token's candidates only.
     candidates_only: bool = False
+    engine: LabEngine = "active"  # S3
+
+
+class LlmLayersIntention(BaseModel):
+    """S11: the text whose layers are read (`llm_lab.TEXT_LIMIT` at most); past
+    `llm_layers.TOKEN_LIMIT` tokens, the end says so (`limit`), nothing is cut."""
+
+    text: str = Field(min_length=1, max_length=llm_lab.TEXT_LIMIT)
+    model: str | None = None  # S24: a larger model's id, in place of the witness
 
 
 class LlmDistributionRequest(BaseModel):
@@ -531,6 +635,9 @@ def create_app(
     app_session = app_session or AppSession(session.cfg)
     # Languages (3/5): the diagnostic's cloud texts follow the session's language.
     session.language = lambda: app_session.language
+    # U6: « Tout installer » reads the diagnostic's list of chat models, and refreshes it.
+    app_session.chat_ready = session.chat_ready
+    app_session.chat_arrived = session.list_again
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -693,11 +800,59 @@ def create_app(
         journal's tip; the page then streams from `seq`."""
         return shown(app_session.lab_state())
 
+    @app.get("/api/llm_lab/transformation")
+    def api_llm_lab_transformation() -> dict[str, object]:
+        """S9 (AD-1): the measures of the « Transformation » step, recorded in advance in the
+        witness model; 404 when the file cannot be read, the rest of the page still works."""
+        try:
+            return load_transformation()
+        except (OSError, ValueError, KeyError, TypeError, IndexError) as exc:
+            raise HTTPException(status_code=404, detail=type(exc).__name__) from None
+
+    @app.get("/api/llm_lab/transformation/check")
+    def api_llm_lab_layers_check(model: str | None = None) -> dict[str, object]:
+        """S11: whether the layers can be read on a text here, tried in a child process. S24:
+        `model`, a larger model's id; unknown: 422."""
+        try:
+            return shown(app_session.llm_layers_check(model))
+        except KeyError:
+            raise HTTPException(422, detail=t("web.unknown.layer_model")) from None
+
+    @app.get("/api/llm_lab/transformation/text")
+    def api_llm_lab_layers_text() -> dict[str, object]:
+        """S11: the last text read, the recorded measures' shape with `live`; 404 without one."""
+        reading = app_session.llm_layers_text()
+        if reading is None:
+            raise HTTPException(status_code=404, detail=t("session.llm_lab.layers.none"))
+        return reading
+
+    @app.post("/api/intentions/llm_layers")
+    def llm_layers(intention: LlmLayersIntention) -> dict[str, str]:
+        """S11, class (b): accepted in `idle` only; `llm_layers_ended` answers. S24: 422 for an
+        unknown `model`."""
+        try:
+            return {"request_id": app_session.llm_layers(intention.text, intention.model)}
+        except KeyError:
+            raise HTTPException(422, detail=t("web.unknown.layer_model")) from None
+        except SendRefused as refused:
+            raise HTTPException(
+                status_code=409, detail=t("web.refused_now", reason=refused.reason_text)
+            ) from None
+
+    @app.get("/api/llm_lab/generation_example")
+    def llm_generation_example() -> dict[str, object]:
+        """S6 (AD-1): stage 4's recorded example, for a witness that cannot calculate; 404
+        when the file cannot be read."""
+        try:
+            return llm_lab.load_generation_example().model_dump()
+        except (OSError, ValueError) as exc:
+            raise HTTPException(status_code=404, detail=type(exc).__name__) from None
+
     @app.post("/api/intentions/llm_tokenize")
     def llm_tokenize(intention: LlmTokenizeIntention) -> dict[str, str]:
         """Story 29, class (b): accepted in `idle` only (AD-3); `llm_tokenized` answers."""
         try:
-            return {"request_id": app_session.llm_tokenize(intention.text)}
+            return {"request_id": app_session.llm_tokenize(intention.text, intention.engine)}
         except SendRefused as refused:
             raise HTTPException(
                 status_code=409, detail=t("web.refused_now", reason=refused.reason_text)
@@ -714,6 +869,7 @@ def create_app(
                 sampling,
                 reasoning=intention.reasoning,
                 candidates=intention.candidates,
+                engine=intention.engine,
             )
             return {"request_id": request_id}
         except SendRefused as refused:
@@ -732,6 +888,9 @@ def create_app(
                 Sampling(**intention.sampling_b.model_dump()),
                 reasoning=intention.reasoning,
                 candidates=intention.candidates,
+                twice_zero=intention.twice_zero,
+                engine=intention.engine,
+                reasoning_b=intention.reasoning_b,
             )
         except SendRefused as refused:
             raise HTTPException(
@@ -751,6 +910,7 @@ def create_app(
                 intention.continuation,
                 Sampling(**intention.sampling.model_dump()),
                 candidates_only=intention.candidates_only,
+                engine=intention.engine,
             )
         except SendRefused as refused:
             raise HTTPException(
@@ -759,12 +919,13 @@ def create_app(
         return {"request_id": request_id}
 
     @app.post("/api/llm_lab/structured")
-    def llm_lab_structured() -> dict[str, object]:
+    def llm_lab_structured() -> dict[str, str]:
         """G5 (E-02, I-13), in `idle` only: the demonstration's request answered free, then
-        bound to a GBNF grammar by the local engine, the constrained answer checked against
-        the schema by the session; 409 when refused or failed, with why."""
+        bound to a GBNF grammar by the local engine. U11: returns the request's id at once,
+        the two answers come by the stream (`llm{n}.free`, `llm{n}.bound`), each checked
+        against the schema by the session at its end; 409 when refused, with why."""
         try:
-            return shown(app_session.llm_structured())
+            return {"request_id": app_session.llm_structured()}
         except SendRefused as refused:
             raise HTTPException(
                 status_code=409, detail=t("web.refused_now", reason=refused.reason_text)
@@ -822,6 +983,29 @@ def create_app(
         """Story 30 (AD-1): the catalog, the shipped chain, the texts, the last run read in the
         journal, the session's state and the journal's tip; the page then streams from `seq`."""
         return shown(app_session.rag_lab_state())
+
+    @app.get("/api/rag_lab/corpus")
+    def api_rag_corpus() -> dict[str, object]:
+        """S26: the delivered documents of `rag.yaml` in the session's language, without their
+        texts; `words` counts them all, `copy_changed` says the work copy differs from them."""
+        lang = app_session.language
+        documents = rag_corpus.load_rag_content(lang).documents
+        return {
+            "documents": [rag_corpus.describe_document(doc) for doc in documents],
+            "words": sum(len(rag_corpus.document_text(doc, lang).split()) for doc in documents),
+            "copy_changed": not rag_workcopy.load(lang).empty,
+        }
+
+    @app.get("/api/rag_lab/corpus/{doc_id}")
+    def api_rag_corpus_document(doc_id: str) -> dict[str, object]:
+        """S26: one delivered text. `doc_id` is looked up in the declaration, never made
+        into a path: an id it does not hold is a 404 and no document is read."""
+        lang = app_session.language
+        for doc in rag_corpus.load_rag_content(lang).documents:
+            if doc.id == doc_id:
+                text = rag_corpus.document_text(doc, lang)
+                return rag_corpus.describe_document(doc) | {"text": text}
+        raise HTTPException(status_code=404)
 
     @app.post("/api/rag_lab/validate")
     def rag_lab_validate(request: RagLabValidateRequest) -> dict[str, object]:
@@ -898,6 +1082,25 @@ def create_app(
             raise HTTPException(
                 status_code=409, detail=render(refused.reason_text, app_session.language)
             ) from None
+
+    @app.get("/api/rag_lab/wiki/okf")
+    def rag_lab_wiki_okf(profile: Literal["no_hr", "all"] = "no_hr") -> Response:
+        """Q13: the LLM Wiki as an OKF bundle, a zip made in memory and downloaded (nothing
+        is written, nothing leaves). `profile=no_hr` (the default, the button's) leaves out
+        the pages of `hr` audience, `profile=all` exports every page. 409 with its reason
+        when the profile leaves no page."""
+        try:
+            body = app_session.export_rag_lab_wiki_okf(profile)
+        except SendRefused as refused:
+            raise HTTPException(
+                status_code=409, detail=render(refused.reason_text, app_session.language)
+            ) from None
+        name = f"harness-lab-wiki-okf-{app_session.language}.zip"
+        return Response(
+            body,
+            media_type="application/zip",
+            headers={"Content-Disposition": f'attachment; filename="{name}"'},
+        )
 
     @app.post("/api/rag_lab/pageindex/reset")
     def rag_lab_pageindex_reset() -> dict[str, object]:
@@ -1044,7 +1247,7 @@ def create_app(
             raise HTTPException(status_code=404, detail="unknown trap")
         return found
 
-    # ----- V1.2 story 17 (CAP-13): the Attack tab's « Document piégé » card -----
+    # ----- V1.2 story 17 (CAP-13): the « Document piégé » card (page Sécurité) -----
 
     @app.get("/api/rag_lab/attack")
     def rag_lab_attack_texts() -> dict[str, object]:
@@ -1067,7 +1270,7 @@ def create_app(
             raise HTTPException(status_code=404, detail="unknown scenario")
         return found
 
-    # ----- V1.2 story 18 (CAP-14, CAP-15): the Attack tab's Effacement and Droits cards -----
+    # ----- V1.2 story 18 (CAP-14, CAP-15): the Effacement and Droits cards -----
 
     @app.get("/api/rag_lab/erasure")
     def rag_lab_erasure_texts() -> dict[str, object]:
@@ -1276,6 +1479,13 @@ def create_app(
             }
         )
 
+    @app.get("/api/other_models")
+    def other_models_state() -> dict[str, Any]:
+        """J1: the models that are no chat model (embedding, reranking, decision, guardrails,
+        compression) and the GGUF files found under `models/` that nothing declares. Read only:
+        no model loaded, no network."""
+        return app_session.other_models_view()
+
     @app.get("/api/diagnostic")
     def diagnostic_state(request: Request) -> dict[str, object]:
         # R1 (recette du 02/10): each step timed, then one log line (never a journal event).
@@ -1401,6 +1611,8 @@ def create_app(
                     app_session.configured_window,
                     app_session.language,
                     timings,
+                    app_session.card_cost,
+                    app_session.memory_budget_bytes,
                 )
             }
         except Exception:  # noqa: BLE001 - the diagnostic's answer never fails for the table
@@ -1414,6 +1626,15 @@ def create_app(
         saved once it succeeded. A cloud model needs the warning's confirmation and a key
         (AD-21)."""
         _diagnostic_class_b()
+        try:
+            with app_session.choosing_model():  # U6: no « Tout installer » in the middle
+                return _choose_model(intention)
+        except SendRefused as refused:
+            raise HTTPException(
+                status_code=409, detail=render(refused.reason_text, app_session.language)
+            ) from None
+
+    def _choose_model(intention: SelectModelIntention) -> dict[str, object]:
         ref = intention.ref or intention.path or ""
         catalog = intention.kind == "cloud" and bool(intention.provider and intention.model)
         if catalog:
@@ -1472,8 +1693,8 @@ def create_app(
 
     @app.post("/api/intentions/search_more")
     def search_more() -> dict[str, object]:
-        """CAP-4: the « Ajouter d'autres modèles » button. Turns on, for the rest of the
-        session, the search of the Hugging Face cache and LM Studio's folders, skipped at
+        """CAP-4: « Chercher d'autres modèles sur ce PC » (Models page): turns on, for the rest of
+        the session, the search of the Hugging Face cache and LM Studio's folders, skipped at
         launch; the next `/api/diagnostic` lists what it found."""
         _diagnostic_class_b()
         result = session.search_more()
@@ -1492,6 +1713,44 @@ def create_app(
                 status_code=409, detail=render(refused.reason_text, app_session.language)
             ) from None
         return {"switching": future is not None, "message_text": shown(message_text)}
+
+    @app.post("/api/intentions/select_other_model")
+    def select_other_model(intention: SelectOtherModelIntention) -> dict[str, object]:
+        """J5, class (b): the model of `category` that the brick serves, written in
+        `settings.json` (`active_models`). `idle` only; refused with its reason when the
+        model is not on the disk or the memory budget does not allow it (the old one stays)."""
+        _diagnostic_class_b()
+        try:
+            message_text = app_session.select_other_model(intention.category, intention.id)
+        except KeyError:
+            raise HTTPException(status_code=422, detail=t("web.other_model_unknown")) from None
+        except SendRefused as refused:
+            raise HTTPException(
+                status_code=409, detail=render(refused.reason_text, app_session.language)
+            ) from None
+        return {
+            "category": intention.category,
+            "id": intention.id,
+            "active": True,
+            "message_text": shown(message_text),
+        }
+
+    @app.post("/api/intentions/compression_compare")
+    def compression_compare(intention: CompressionCompareIntention) -> dict[str, object]:
+        """J16, class (b): the same text through each compression variant, side by side. `idle`
+        only (409 with the session's reason), a model loaded; the brick's variant is never
+        changed. A cloud variant is sent only with `confirm_cloud`."""
+        _diagnostic_class_b()
+        only = None if intention.only is None else tuple(intention.only)
+        try:
+            answer = app_session.compression_compare(
+                only, intention.confirm_cloud, intention.text_id
+            )
+        except SendRefused as refused:
+            raise HTTPException(
+                status_code=409, detail=render(refused.reason_text, app_session.language)
+            ) from None
+        return shown(answer)
 
     @app.post("/api/intentions/claude_cache")
     def claude_cache(intention: ClaudeCacheIntention) -> dict[str, object]:
@@ -1564,6 +1823,26 @@ def create_app(
                 app_session.use_api_key(active.ref)
         return shown(answer)
 
+    @app.post("/api/intentions/cloud_price")
+    def cloud_price(intention: CloudPriceIntention) -> dict[str, object]:
+        """S21, class (b): a price confirmed or corrected; the active model takes it at its
+        next call, nothing reloads."""
+        _diagnostic_class_b()
+        try:
+            if intention.shipped:
+                answer = session.reset_cloud_price(intention.id)
+            else:
+                answer = session.set_cloud_price(
+                    intention.id, intention.prices, confirmed=intention.confirmed
+                )
+        except Refused as refused:
+            raise HTTPException(
+                status_code=409, detail=render(refused.reason_text, app_session.language)
+            ) from None
+        if "confirm_texts" not in answer:  # nothing saved yet
+            app_session.price_changed(intention.id)
+        return shown(answer)
+
     @app.post("/api/intentions/test_cloud_model")
     def test_cloud_model(intention: CloudTestIntention) -> dict[str, object]:
         """Class (b): holds `model_load` (« Test de {modèle} ») for its duration (AD-3)."""
@@ -1602,9 +1881,33 @@ def create_app(
 
     @app.post("/api/intentions/send")
     def send(intention: SendIntention) -> dict[str, str]:
-        """Class (b): refused outside `idle`, with the French reason (AD-3)."""
+        """Class (b): refused outside `idle`, with the French reason (AD-3). S34:
+        `attachments`, the MCP resources joined to it; an unknown server: 404."""
+        joined = tuple(AttachmentRef(a.server, a.uri) for a in intention.attachments)
         try:
-            return {"turn_id": app_session.send(intention.message)}
+            return {"turn_id": app_session.send(intention.message, joined)}
+        except KeyError:
+            raise HTTPException(status_code=404, detail=t("web.unknown.mcp_server")) from None
+        except SendRefused as refused:
+            raise HTTPException(
+                status_code=409, detail=render(refused.reason_text, app_session.language)
+            ) from None
+
+    @app.post("/api/intentions/mcp_prompt")
+    def mcp_prompt(intention: McpPromptIntention) -> dict[str, Any]:
+        """S34, class (b): a prompt of the MCP brick, filled by its server and handed to the
+        page, which puts it in the input: nothing goes to the model. Unknown server: 404;
+        refused: 409; the server's failure: 502, each with its reason."""
+        try:
+            return shown(
+                app_session.mcp_prompt(intention.server, intention.prompt, intention.arguments)
+            )
+        except KeyError:
+            raise HTTPException(status_code=404, detail=t("web.unknown.mcp_server")) from None
+        except PromptFailed as failed:
+            raise HTTPException(
+                status_code=502, detail=render(failed.reason_text, app_session.language)
+            ) from None
         except SendRefused as refused:
             raise HTTPException(
                 status_code=409, detail=render(refused.reason_text, app_session.language)
@@ -1670,6 +1973,13 @@ def create_app(
         """Class (a), G7: a loaded skill read in the system message or in the history, from
         the next turn."""
         app_session.set_skills_placement(intention.history)
+        return {"accepted": True}
+
+    @app.post("/api/intentions/auto_clear")
+    def auto_clear(intention: AutoClearIntention) -> dict[str, bool]:
+        """Class (a), P6: the old tool results cleared automatically at the gauge's first
+        tier, from the next turn."""
+        app_session.set_auto_clear(intention.enabled)
         return {"accepted": True}
 
     @app.post("/api/intentions/mcp_mode")
@@ -1757,6 +2067,11 @@ def create_app(
     def security_page() -> FileResponse:
         return FileResponse(STATIC_DIR / "security.html")
 
+    @app.get("/evaluation")
+    def evaluation_page() -> FileResponse:
+        """U7: the cases, their runs and the comparison (`/api/agent_eval/*`)."""
+        return FileResponse(STATIC_DIR / "evaluation.html")
+
     @app.post("/api/intentions/guardrail_mode")
     def guardrail_mode(intention: GuardrailModeIntention) -> dict[str, bool]:
         """CAP-5, class (a): a guardrail's mode, effective from the next check."""
@@ -1766,15 +2081,15 @@ def create_app(
             raise HTTPException(status_code=422, detail=t("web.unknown.guardrail_mode")) from None
         return {"accepted": True}
 
-    @app.post("/api/intentions/install_guardrails_extra")
-    def install_guardrails_extra() -> dict[str, object]:
-        """Story 13, class (b): `uv sync --extra guardrails --inexact` in the running
-        environment, no restart required when it can activate the brick live."""
+    @app.post("/api/intentions/install_extra")
+    def install_extra(intention: InstallExtraIntention) -> dict[str, object]:
+        """S13, class (b): `uv sync --extra <extra> --inexact` in the running environment,
+        for a name of the closed list only (`extras.EXTRAS_MB`)."""
         _diagnostic_class_b()
         try:
-            message_text = app_session.install_guardrails_extra()
+            message_text = app_session.install_extra(intention.extra)
         except KeyError:
-            raise HTTPException(status_code=404, detail=t("web.unknown.brick")) from None
+            raise HTTPException(status_code=404, detail=t("web.unknown.extra")) from None
         except SendRefused as refused:
             raise HTTPException(
                 status_code=409, detail=render(refused.reason_text, app_session.language)
@@ -1826,6 +2141,24 @@ def create_app(
             raise HTTPException(status_code=404, detail=t("web.unknown.hook")) from None
         return {"accepted": True}
 
+    @app.post("/api/intentions/permission_rule")
+    def permission_rule(intention: PermissionRuleIntention) -> dict[str, Any]:
+        """Class (a), P5: a permission rule added or removed for the session, read from the
+        next turn (decision 7: never saved). 422 with the reason of a refused rule."""
+        try:
+            if intention.op == "remove":
+                app_session.remove_permission_rule(intention.rule)
+                return {"accepted": True}
+            if intention.effect is None:
+                raise permissions.RuleError("hooks.permissions.invalid.effect", effect="")
+            rule_id = app_session.add_permission_rule(intention.effect, intention.rule)
+        except KeyError:
+            raise HTTPException(status_code=404, detail=t("web.unknown.rule")) from None
+        except permissions.RuleError as exc:
+            reason = exc.render(app_session.language)
+            raise HTTPException(status_code=422, detail=reason) from None
+        return {"accepted": True, "rule_id": rule_id}
+
     @app.get("/api/audit")
     def audit() -> dict[str, str]:
         """The whole audit log H2 feeds, read only; empty text while it does not exist."""
@@ -1871,7 +2204,7 @@ def create_app(
         return {"started": True}
 
     register_agent_case_routes(app, app_session)  # V1.5 story 3: « En faire un cas »
-    register_agent_eval_routes(app, app_session)  # V1.5 story 4: « Évaluer l'agent »
+    register_agent_eval_routes(app, app_session)  # V1.5 story 4: « Évaluation »
 
     @app.post("/api/intentions/clear_cache")
     def clear_cache() -> dict[str, bool]:
@@ -1979,9 +2312,9 @@ def create_app(
             raise HTTPException(status_code=422, detail=t("web.unknown.guide_step"))
         try:
             if intention.signal is not None:
-                app_session.guide_signal(intention.signal)
+                app_session.guide_signal(intention.signal, intention.scenario)
             else:
-                app_session.guide_mark(intention.step or 0, intention.done)
+                app_session.guide_mark(intention.step or 0, intention.done, intention.scenario)
         except KeyError:
             raise HTTPException(status_code=404, detail=t("web.unknown.guide_step")) from None
         except ValueError:
@@ -1992,7 +2325,7 @@ def create_app(
     def guide_do(intention: GuideDoIntention) -> dict[str, bool]:
         """Class (a), H1: writes « Étape faite à votre place » to the Journal; unknown: 404."""
         try:
-            app_session.guide_do(intention.step)
+            app_session.guide_do(intention.step, intention.scenario)
         except KeyError:
             raise HTTPException(status_code=404, detail=t("web.unknown.guide_step")) from None
         return {"accepted": True}
@@ -2013,6 +2346,51 @@ def create_app(
             "started": True,
             "reason_text": shown(reason_text),
         }
+
+    @app.post("/api/intentions/download_all")
+    def download_all() -> dict[str, object]:
+        """Class (b), S20: « Tout télécharger » of « Autres modèles »; outside `idle`, nothing
+        to take, or not the room for all: 409, with the reason. « Arrêter » ends the queue."""
+        try:
+            reason_text = app_session.download_all()
+        except SendRefused as refused:
+            raise HTTPException(
+                status_code=409, detail=render(refused.reason_text, app_session.language)
+            ) from None
+        return {
+            "started": True,
+            "reason_text": shown(reason_text),
+        }
+
+    @app.get("/api/setup")
+    def setup_state() -> dict[str, object]:
+        """U6: what « Tout installer » would take, takes or took (`AppSession.setup_view`), and
+        `open`: whether its window shows by itself (something missing, no choice made yet).
+        Read only, no network."""
+        view = app_session.setup_view()
+        idle = view["progress"] is None and view["report"] is None
+        return shown(view | {"open": idle and view["missing"] and session.setup_waits()})
+
+    @app.post("/api/intentions/install_all")
+    def install_all() -> dict[str, object]:
+        """Class (b), U6: « Tout installer »: the missing extras, then the missing models. 409
+        with the reason outside `idle` and a finished diagnostic without a model, with nothing
+        to take, or without the room. « Arrêter » ends it."""
+        try:
+            reason_text = app_session.install_all()
+        except SendRefused as refused:
+            raise HTTPException(
+                status_code=409, detail=render(refused.reason_text, app_session.language)
+            ) from None
+        session.setup_chosen()
+        return {"started": True, "reason_text": shown(reason_text)}
+
+    @app.post("/api/intentions/setup_later")
+    def setup_later() -> dict[str, bool]:
+        """Class (a), U6: « Plus tard », or the screen closed: it opens by itself no more."""
+        session.setup_chosen()
+        app_session.setup_dismissed()
+        return {"accepted": True}
 
     @app.post("/api/intentions/build_rag_index")
     def build_rag_index() -> dict[str, object]:

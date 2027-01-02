@@ -2,30 +2,38 @@
 # paragraphs and lists, same `{servers}` placeholder (public MCP servers, filled by the
 # session).
 label_text: MCP
+summary_text: "Bindet externe Tools über ein gemeinsames Protokoll an."
 category_text: Harness Engineering
 hosting_text: Lokal
 explanation_text:
-  - >-
-    Ein [[g:mcp_server|MCP-Server]] (Model Context Protocol, ein Standardprotokoll für den Austausch von
-    Tools) ist ein vom Harness getrenntes Programm, auf dem Arbeitsplatz oder im
-    Internet, das eigene Tools bereitstellt. Wird ein Server aktiviert, verbindet sich der
-    Harness mit ihm, fragt die Liste seiner Tools ab und beschreibt sie dem Modell wie seine
-    eigenen Tools, unter dem Namen „server__tool“.
-  - - >-
-      Mit vollständiger Dokumentation: Die Dokumentation jedes Tools kommt in den [[g:context_window|Kontext]],
-      und die Füllstandsanzeige zeigt, was sie wiegt, Server für Server.
-    - >-
-      Mit [[g:lazy_loading|Lazy Loading]]: Das Modell sieht nur eine Zeile pro Tool im Meta-Tool
-      load_tool_doc (ein Tool, das die Dokumentation der anderen lädt), und der Harness
-      lädt eine Dokumentation erst, wenn das Modell sie anfordert. Eine geladene Dokumentation beantwortet den Aufruf während der Runde. Bei
-      einem lokalen Modell bleibt sie danach im Verlauf, wie jedes Tool-Ergebnis, damit die
-      Engine ihren Cache wiederverwendet; bei einem Cloud-Modell kommt sie ab dem nächsten
-      Aufruf in die Liste der Tools (der Verlauf behält davon nur einen kurzen Platzhalter).
-      Sie bleibt bis „Unterhaltung leeren“ geladen.
-  - >-
-    Das Ankreuzen von „Laden bei Bedarf“ zeigt sofort in der Füllstandsanzeige den
-    Token-Unterschied zwischen beiden Modi. Ein öffentlicher Server erhält die Daten jedes
-    Aufrufs: Sie erscheinen im Bereich Orchestrierung vor dem Ergebnis.
+  - title_text: "Kurz gesagt"
+    blocks:
+      - "Ein [[g:mcp_server|MCP-Server]] ist ein vom Harness **getrenntes Programm**, auf dem Arbeitsplatz oder im Internet, das eigene Tools bereitstellt."
+  - title_text: "Nutzen und Kosten"
+    blocks:
+      - - "**Nutzen**: Das Modell nutzt sie wie seine eigenen Tools."
+        - "**Kosten**: Die Dokumentation der Tools belegt [[g:context_window|Kontext]]; die Füllstandsanzeige zeigt es."
+  - title_text: "So funktioniert es"
+    blocks:
+      - "Wird ein Server aktiviert, verbindet sich der Harness mit ihm, fragt **die Liste seiner Tools** ab und beschreibt sie dem Modell, unter dem Namen „server__tool“."
+  - title_text: "Grenzen"
+    blocks:
+      - "Ein öffentlicher Server erhält die Daten jedes Aufrufs: Sie erscheinen in der Orchestrierung vor dem Ergebnis."
+  - title_text: "Mehr dazu: das Protokoll, die Ressourcen und die Prompts"
+    fold: true
+    blocks:
+      - "MCP steht für Model Context Protocol: ein Standardprotokoll für den Austausch von Tools."
+      - "**Die Tools** wählt das Modell. **Die Ressourcen und die Prompts** wählen Sie, mit der Schaltfläche „+ MCP“ neben dem Nachrichtenfeld."
+      - "Eine Ressource geht mit Ihrer Nachricht mit. Ein Prompt schreibt die Nachricht für Sie, ohne sie zu senden."
+  - title_text: "Mehr dazu: vollständige Dokumentation oder Lazy Loading"
+    fold: true
+    blocks:
+      - - "Mit **vollständiger Dokumentation** kommt die Dokumentation jedes Tools in den Kontext. Die Füllstandsanzeige zeigt, wie viel Platz sie einnimmt, Server für Server."
+        - "Mit **[[g:lazy_loading|Lazy Loading]]** sieht das Modell nur eine Zeile pro Tool, im Meta-Tool load_tool_doc (ein Tool, das die Dokumentation der anderen lädt). Der Harness lädt eine Dokumentation erst, wenn das Modell sie anfordert."
+      - "Das Ankreuzen von „Lazy Loading“ zeigt sofort in der Füllstandsanzeige den Token-Unterschied zwischen beiden Modi."
+      - "Eine einmal geladene Dokumentation beantwortet den Aufruf während der Runde und bleibt dann bis „Unterhaltung leeren“ geladen:"
+      - - "bei einem lokalen Modell bleibt sie im Verlauf, wie jedes Tool-Ergebnis, damit die Engine ihren Cache wiederverwendet;"
+        - "bei einem Cloud-Modell kommt sie ab dem nächsten Aufruf in die Liste der Tools (der Verlauf behält davon nur einen kurzen Platzhalter)."
 outbound_text: >-
   Können den Arbeitsplatz verlassen: {servers}. Was sie erhalten (Adresse, Header, Body):
   Bereich Orchestrierung, Block „Ausgehende Daten“ der Verbindung und jedes Aufrufs; ein

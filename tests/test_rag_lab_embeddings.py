@@ -565,7 +565,7 @@ def test_an_embedding_gguf_in_the_hf_cache_is_incompatible_never_chosen(monkeypa
     embedding = _embedding_gguf(hf / "models--Qwen--Qwen3-Embedding-0.6B-GGUF" / "q.gguf")
     result = session.check_model()
     assert result.ready and result.model_path == str(config.models_dir() / "chat.gguf")
-    # V1.1 CAP-4: the HF cache is only read after « Ajouter d'autres modèles ».
+    # V1.1 CAP-4: the HF cache is only read after « Chercher d'autres modèles ».
     assert all(c.path != str(embedding) for c in result.candidates)
     candidate = next(c for c in session.search_more().candidates if c.path == str(embedding))
     assert candidate.status == "incompatible" and candidate.source == "hf_cache"
@@ -575,7 +575,7 @@ def test_an_embedding_gguf_in_the_hf_cache_is_incompatible_never_chosen(monkeypa
         for e in model_catalog.local_entries([candidate], session.cfg)
         if e.gguf_path == str(embedding)
     ]
-    # E1: in « Modèles spécialisés », with what it is for (and what the RAG workshop uses).
+    # E1: specialised (J3: out of the LLM tab), with its use (and what the RAG workshop uses).
     assert not entry.usable and entry.specialized == "embedding"
     assert entry.disabled_text.startswith("Modèle d'embedding : il transforme un texte en vecteur")
     assert "rangés sous models/embedding/" in entry.disabled_text

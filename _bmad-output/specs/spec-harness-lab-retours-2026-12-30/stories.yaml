@@ -1,0 +1,254 @@
+# Stories du lot T : retours d'Anaël du 2026-12-30 (docs/retours-2026-12-30/).
+# Points de départ relevés sur main 2f435800 (v2.9.0). Contrats, ordre et décisions : SPEC.md.
+# static/ = src/harness_lab/web/static/ ; les autres .py sont sous src/harness_lab/.
+
+- id: "T1"
+  title: Options d'une brique éteinte lisibles dans le tiroir
+  description: >-
+    Effort S. Bug. « Activez la brique… » est inséré dans chaque ligne d'option et réduit son nom à
+    une lettre par ligne. L'écrire une fois, en tête de la liste, avec un bouton « Activer <brique> ».
+  invoke_dev_with: >-
+    Sonnet. app.js `markParentOff` (1787), `brickOptions` (2252), et ses autres appelants
+    (`rerankParts`). Les interrupteurs restent focalisables et inertes : `markBlocked` avec
+    `aria-describedby` vers la phrase unique. Brique indisponible : la raison, sans bouton.
+  acceptance:
+    - >-
+      Given Outils, MCP ou Mémoire courte éteinte, When son tiroir s'ouvre à 460 px puis à 390 px,
+      Then chaque nom d'option tient sur deux lignes au plus et la phrase n'est écrite qu'une fois.
+    - >-
+      Given une brique éteinte, When on clique « Activer », Then la brique s'allume, la phrase
+      disparaît et les options se règlent.
+    - >-
+      Given une option d'une brique éteinte, When un lecteur d'écran l'atteint, Then il lit la raison.
+  depends_on: []
+  wave: V0
+
+- id: "T2"
+  title: Couleur des disciplines sur les briques et le bandeau du tiroir
+  description: >-
+    Effort M. À risque. Variante A de la maquette (validée) ; bandeau du tiroir dans la couleur de la
+    discipline, avec son nom et l'interrupteur de la brique, synchronisé avec le panneau.
+  invoke_dev_with: >-
+    Opus. app.css (2465-2535, 2616), tokens.css (trois blocs), detail-drawer.js (`tone`, `control`),
+    app.js `brickLine` (1487) et `brickItems` (1600). Interrupteur construit par une seule fonction.
+    Le survol n'agrandit pas la ligne. DESIGN.md et tests/test_web_tokens.py. La page Modèles emploie
+    le même tiroir : sans `tone` ni `control`, rien n'y change.
+  acceptance:
+    - >-
+      Given toutes les briques éteintes, When la page s'ouvre, Then chaque brique porte la couleur de
+      sa discipline, la même que dans la légende.
+    - >-
+      Given une brique harness engineering, When on l'allume, Then son fond diffère de celui d'une
+      brique éteinte, en clair et en sombre.
+    - >-
+      Given le tiroir ouvert, When on bascule l'interrupteur du bandeau ou celui du panneau, Then
+      l'autre suit, le tiroir reste ouvert et le focus ne bouge pas.
+    - >-
+      Given une brique imposée ou indisponible, When son tiroir s'ouvre, Then l'interrupteur du bandeau
+      est bloqué avec la même raison que celui du panneau.
+  depends_on: ["T1"]
+  wave: V1
+
+- id: "T3"
+  title: Éditer le prompt système et la mémoire globale dans le tiroir
+  description: >-
+    Effort M. À risque. L'éditeur est le premier contenu du tiroir de ces deux briques. Les fenêtres
+    `edit-drawer` et `memory-drawer` disparaissent.
+  invoke_dev_with: >-
+    Opus. app.js (2384 à 2670), index.html (129 à 173), floating.js, detail-drawer.js. Conserver :
+    rétablir le texte par défaut avec annulation, « Tout effacer » confirmé dans la page, borne de
+    longueur, date et source des entrées, chemin du fichier, erreurs d'enregistrement. Brouillons
+    gardés dans `store` au changement de brique, à la fermeture et au nouveau rendu. Réaligner :
+    cible de guide `system_prompt_edit` et action `set_system_prompt` (4355 à 4560), clic sur le nœud
+    mémoire du schéma, et la trentaine de références dans tools/e2e et tests.
+  acceptance:
+    - >-
+      Given le tiroir de Prompt système, When on modifie puis enregistre, Then le prochain appel
+      emploie ce texte et aucune autre fenêtre ne s'est ouverte.
+    - >-
+      Given un texte non enregistré, When on passe à une autre brique puis revient, Then le brouillon
+      est là, signalé comme non enregistré, et la séance garde l'ancien texte.
+    - >-
+      Given une réponse du modèle en cours, When un événement redessine le panneau, Then la saisie, le
+      curseur et le défilement sont conservés.
+    - >-
+      Given la Mémoire globale, When on modifie, supprime ou efface tout, Then le résultat est celui
+      de la 2.9.0, confirmation comprise.
+  depends_on: ["T2"]
+  wave: V2
+
+- id: "T4"
+  title: Titres, gras et sections repliées dans les textes des briques
+  description: >-
+    Effort M. Contrat « texte structuré » du SPEC, puis reprise des 12 textes en trois langues.
+    Ordre : En bref, Gain et coût, Comment ça marche, Limites, Pour aller plus loin (replié).
+  invoke_dev_with: >-
+    Sonnet pour le contrat et le rendu, Opus pour les textes. bricks/contract.py:86,
+    session/app_session.py (2019, 8533), trace/catalog.py:912, guide_search.py (214 à 235), app.js
+    `brickDetail`, content/bricks/*.yaml et content/i18n/{en,de}/bricks/. Ne perdre aucun fait ni
+    lien de glossaire. Hors sections repliées : 150 mots au plus. Réglages avant les explications.
+  acceptance:
+    - >-
+      Given chacune des 12 briques, When son tiroir s'ouvre, Then le texte est découpé par des titres,
+      et la partie visible sans déplier fait 150 mots au plus, dans les trois langues.
+    - >-
+      Given un ancien contenu en paragraphes et listes, When il est chargé, Then il s'affiche comme avant.
+    - >-
+      Given un mot présent seulement dans une section repliée, When on cherche dans le guide, Then il
+      est trouvé.
+    - >-
+      Given un texte contenant du HTML, When il est affiché, Then il apparaît tel quel.
+  depends_on: ["T3"]
+  wave: V3
+
+- id: "T5"
+  title: Menu des modèles avec logos, chargement au clic
+  description: >-
+    Effort M. À risque. Le `<select>` et « Charger » sont remplacés par un bouton et une liste :
+    logo de l'éditeur, nom, qui le sert, taille ; groupes « Sur ce poste », « Réseau », « À configurer ».
+  invoke_dev_with: >-
+    Opus. Nouveau module static/model-menu.js ; app.js (3126 à 3376), index.html:377, app.css (4385 à
+    4460 et les règles de la barre). Données déjà servies : `ModelEntry` de models/catalog.py (`logo`,
+    `hosting`, `usable`, `disabled_text`). Motif ARIA listbox avec filtre. Clic ou Entrée : local,
+    `selectModel` ; cloud, `openCloudWarning` ; clé manquante, page Modèles. Garder « Tableau des
+    modèles », « Ajouter d'autres modèles » et « Autre fichier ou clé API ». Une liste ouverte ne se
+    redessine pas sous le pointeur. 59 références à `model-picker` dans tools/e2e/run_e2e.py.
+  acceptance:
+    - >-
+      Given un modèle local inactif, When on clique dessus, Then son chargement commence aussitôt, la
+      barre le dit, et « Arrêter » rend le modèle précédent.
+    - >-
+      Given la liste ouverte, When on la parcourt avec les flèches, Then rien ne se charge avant Entrée.
+    - >-
+      Given un modèle cloud, When on clique dessus, Then l'avertissement s'ouvre et rien n'est envoyé
+      avant l'accord.
+    - >-
+      Given un tour en cours, When on regarde le menu, Then il est bloqué et dit pourquoi.
+  depends_on: []
+  wave: V1
+
+- id: "T6"
+  title: Télécharger le modèle témoin dès l'étape 1
+  description: >-
+    Effort S. La raison, le bouton, la progression, l'arrêt et l'erreur de l'étape 3 sont aussi à
+    l'étape 1, sous « Découper en tokens ». « La raison est à l'étape 3 » disparaît.
+  invoke_dev_with: >-
+    Sonnet. llm.js `renderWitness` (2664), `renderTokenizeButton` (243), llm.html (155, 250),
+    content/llm_lab.yaml:566 et ses traductions. Une fonction dessine les deux boîtes ; pas
+    d'identifiant en double.
+  acceptance:
+    - >-
+      Given le modèle témoin absent, When l'étape 1 s'affiche, Then elle dit pourquoi le découpage est
+      indisponible et propose « Télécharger », avec la taille.
+    - >-
+      Given un téléchargement lancé à l'étape 1, When il avance, échoue ou finit, Then les étapes 1 et
+      3 montrent le même état, et le découpage marche à la fin sans recharger la page.
+    - >-
+      Given un refus faute de mémoire, When l'étape 1 s'affiche, Then elle le dit, sans bouton.
+  depends_on: []
+  wave: V0
+
+- id: "T7"
+  title: "RAG, Référence : fiche à bandeau, flèches et hiérarchie"
+  description: >-
+    Effort M. Bandeau de couleur avec ◀ ▶, position (« 3 sur 58 ») et fermeture ; une phrase
+    d'accroche ; « À utiliser / À éviter » côte à côte ; coût en trois cases ; conformité repliée.
+  invoke_dev_with: >-
+    Opus. rag-sheets.js (`openSheet`, `fiveBlocks`, `architectureNodes`), rag.html, rag.css,
+    rag/sheets.py, content/rag_sheets.yaml et ses traductions : séparer `when_text` et `cost_text` en
+    champs, ajouter `summary_text` (90 caractères au plus) aux 58 fiches. Ordre des flèches : celui de
+    la grille, filtre compris. L'adresse suit la fiche ; ◀ ▶ n'ajoutent pas d'entrée d'historique. Le
+    bandeau juridique passe dans la partie conformité. « Pas encore mesuré » : une ligne.
+  acceptance:
+    - >-
+      Given une fiche ouverte, When on clique ▶ ou presse Droite, Then la suivante s'affiche en haut,
+      sans fermer la fenêtre ; au bout, la flèche est bloquée.
+    - >-
+      Given un filtre actif, When on presse ▶, Then seules les fiches filtrées défilent.
+    - >-
+      Given une fiche atteinte par les flèches, When on ferme, Then le focus va à son bouton dans la grille.
+    - >-
+      Given une architecture, When sa fiche s'ouvre, Then la conformité est repliée, son titre donne le
+      nombre de points élevés, et l'avertissement juridique y est écrit.
+  depends_on: []
+  wave: V0
+
+- id: "T8"
+  title: "RAG, Référence : grille en couleur qui dit à quoi sert chaque élément"
+  description: >-
+    Effort S. Une bande par famille, avec sa couleur, son repère et son nombre de fiches ; chaque carte
+    porte le nom et `summary_text`. Étiquettes d'étape traduites.
+  invoke_dev_with: >-
+    Sonnet. rag-sheets.js (`drawList`, `applyFilter`), rag.css, rag/sheets.py (`kind_label_text`).
+    Couleurs des onglets déjà en jetons ; contraste vérifié. Le filtre cherche aussi dans la phrase.
+  acceptance:
+    - >-
+      Given la grille, When on la lit, Then chaque fiche a un nom et une phrase, dans les trois langues.
+    - >-
+      Given la page en français, When on regarde la grille, Then aucune étiquette d'étape n'est en anglais.
+    - >-
+      Given un mot de la phrase d'une fiche, When on le saisit dans le filtre, Then cette fiche reste.
+  depends_on: ["T7"]
+  wave: V1
+
+- id: "T9"
+  title: "MCP : colonnes remplies à l'étape qui les fournit"
+  description: >-
+    Effort M. Dans « Ce que le harnais voit », chaque colonne suit l'étape affichée : « Pas encore
+    demandé », puis un grand « ? » à la demande, puis la liste, « Aucun » ou l'échec à la réponse.
+  invoke_dev_with: >-
+    Opus. mcp.js : `renderCommands` (1944), `buildColumns` (1964), `onShow` (1003),
+    `renderModelReveal` (1331), `connectionStep` (1346). État d'une colonne déduit des flèches
+    `tools/list`, `resources/list`, `prompts/list` et de leur réponse. Capacité non annoncée : « Aucun »
+    dès la réponse à `initialize`, avec la raison. Ne pas reconstruire les colonnes à chaque étape : les
+    formulaires gardent la saisie. Le « ? » est décoratif, l'état est écrit.
+  acceptance:
+    - >-
+      Given une connexion finie, When on revient avec ◀ avant `tools/list`, Then les trois colonnes sont
+      vides ; à la demande, Outils montre « ? » ; à la réponse, sa liste.
+    - >-
+      Given un serveur sans prompt, When l'étape qui l'établit est affichée, Then la colonne dit
+      « Aucun » et pourquoi ; avant elle, non.
+    - >-
+      Given un formulaire à demi rempli, When on recule puis revient à la fin, Then la saisie est là.
+    - >-
+      Given une connexion en direct, When elle finit, Then les trois colonnes sont complètes sans clic.
+  depends_on: []
+  wave: V0
+
+- id: "T10"
+  title: Écarter les modèles non textuels et expliquer un quota nul
+  description: >-
+    Effort S. Les modèles de musique, d'image, de mondes et de robotique quittent la liste des LLM, et
+    sont comptés parmi les non listés. Un quota nul dit que l'offre ne donne pas accès au modèle.
+  invoke_dev_with: >-
+    Sonnet. models/cloud_catalog.py (`_OTHER_NAME`, `read_gemini`) : vérifier d'abord si la liste native
+    de Google donne un champ fiable, sinon compléter les noms. Classer d'après la documentation de
+    Google, sans deviner, `antigravity-*`, `gemini-omni-*` et `gemini-decision-*`. Le cache déjà écrit
+    est reclassé à la lecture. models/cloud_base.py (429, vers 1008) : « limit: 0 » donne un nouveau
+    message, sans « attendez » ni « réduisez le contexte », avec retour au modèle local. Un identifiant
+    saisi à la main reste possible, avec un avertissement si son nom est écarté.
+  acceptance:
+    - >-
+      Given la liste Google du 2026-12-30, When elle est lue, Then `lyria-3-clip-preview`, `genie-4` et
+      `gemini-nano-banana-3` ne sont pas proposés, et `gemini-3.5-flash-lite` et `gemma-4-31b-it` le sont.
+    - >-
+      Given un 429 dont le message contient « limit: 0 », When l'appel échoue, Then le message dit que
+      l'offre ne donne pas accès à ce modèle et ne conseille pas d'attendre.
+    - >-
+      Given un 429 avec une limite non nulle, When l'appel échoue, Then le message est celui de la 2.9.0.
+  depends_on: []
+  wave: V0
+
+- id: "T11"
+  title: Documentation, cahier de recette et version (mixte)
+  description: >-
+    Effort S. Guide, captures touchées, cahier de recette du lot T, numéro de version mineur. La
+    release est publiée après accord d'Anaël.
+  invoke_dev_with: >-
+    Sonnet. docs/guide.md, docs/modeles.md, docs/recette/. Parcours complet du navigateur par tranches.
+  acceptance:
+    - >-
+      Given le lot fusionné, When on ouvre le cahier, Then chaque retour du 2026-12-30 a au moins un cas.
+  depends_on: ["T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9", "T10"]
+  wave: V4

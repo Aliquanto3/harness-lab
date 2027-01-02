@@ -25,6 +25,7 @@ from harness_lab.models import discovery, probe, servers
 from harness_lab.models.load_registry import LoadRegistry, ModelChoice
 from harness_lab.session.app_session import AppSession, SendRefused
 from harness_lab.session.diagnostic import DiagnosticSession
+from harness_lab.session.effects import SettingWrite, apply_setting
 from harness_lab.trace.catalog import ContextWindowStatePayload
 from harness_lab.trace.journal import get_journal
 from harness_lab.web.app import create_app
@@ -204,7 +205,7 @@ def test_the_event_is_in_the_catalog():
                 "window": 4096,
                 "effective": 4096,
                 "source": "configured",
-                "kv_text": "Cache de contexte : 448 Mo",
+                "kv_text": "Cache KV : 448 Mo",
                 "read_text": "Temps de lecture : pas encore mesuré, envoyez un message",
                 "fits": True,
                 "current": True,
@@ -229,7 +230,7 @@ def test_launch_without_setting_shows_the_default_window_and_every_choice(tmp_pa
     assert [c["window"] for c in state["choices"]] == [4096, 8192, 16384]
     assert [c["current"] for c in state["choices"]] == [True, False, False]
     assert _choice(state, 8192)["kv_bytes"] == KV * 8192
-    assert _choice(state, 8192)["kv_text"] == "Cache de contexte : 896 Mo"
+    assert _choice(state, 8192)["kv_text"] == "Cache KV : 896 Mo"
     assert all(c["fits"] and c["refusal_text"] is None for c in state["choices"])
     # Débit inconnu: no local call measured yet.
     assert all(
@@ -238,6 +239,9 @@ def test_launch_without_setting_shows_the_default_window_and_every_choice(tmp_pa
         for c in state["choices"]
     )
     assert "pas encore mesuré" in state["read_note_text"]
+    assert state["kv_help_text"] == (
+        "Cache KV : mémoire réservée pour la fenêtre pleine, proportionnelle à sa taille."
+    )
     assert (state["hosting"], state["model_label"]) == ("file", "Qwen3.5-2B")
 
 
@@ -526,8 +530,9 @@ def test_llama_server_bounds_the_choice_by_its_context(fake):
     choice = _choice(state, 16384)
     assert (choice["effective"], choice["source"]) == (8192, "server")
     assert choice["bound_text"] == "bornée à 8 192 par llama-server (-c)"
-    assert choice["kv_text"] == "Cache de contexte : réservé par llama-server (-c 8 192), inchangé"
+    assert choice["kv_text"] == "Cache KV : réservé par llama-server (-c 8 192), inchangé"
     assert choice["fits"] and choice["kv_bytes"] is None
+    assert state["kv_help_text"] is None  # U2: that reserve does not follow the window
 
     _, status = _apply(session, 16384)  # never checked against the budget: its -c fixed it
     assert status == "ok"
@@ -573,9 +578,7 @@ def test_ollama_reloads_at_the_new_num_ctx_and_costs_its_kv(
 
     assert session._reload_cost(choice, 8192) == size + kv * 8192 + 256 * MIB
     state = _state(session)
-    assert _choice(state, 8192)["kv_text"] == (
-        "Cache de contexte : 896 Mo" if kv else "Cache de contexte : inconnu"
-    )
+    assert _choice(state, 8192)["kv_text"] == ("Cache KV : 896 Mo" if kv else "Cache KV : inconnu")
     _, status = _apply(session, 8192)
     assert status == "ok" and session._engine.num_ctx == 8192
     assert session.active_model()["label"] == OLLAMA_NAME
@@ -644,10 +647,11 @@ def test_cloud_takes_the_window_at_the_next_turn_without_reloading():
     session = _cloud()
     state = _state(session)
     assert all(
-        c["kv_text"] == "Cache de contexte : chez le fournisseur, aucune mémoire sur ce poste"
+        c["kv_text"] == "Cache KV : chez le fournisseur, aucune mémoire sur ce poste"
         and c["read_s"] is None
         for c in state["choices"]
     )
+    assert state["kv_help_text"] is None  # U2: no memory on this workstation
     mark = get_journal().last_seq()
 
     message, status = _apply(session, 8192)
@@ -801,8 +805,8 @@ def test_hybrid_2b_probed_before_lot_k_costs_its_real_cache(tmp_path):
     state = _state(session)
     assert _choice(state, 4096)["kv_bytes"] == 48 * MIB
     assert _choice(state, 8192)["kv_bytes"] == 96 * MIB
-    assert _choice(state, 4096)["kv_text"] == "Cache de contexte : 48 Mo"
-    assert _choice(state, 8192)["kv_text"] == "Cache de contexte : 96 Mo"
+    assert _choice(state, 4096)["kv_text"] == "Cache KV : 48 Mo"
+    assert _choice(state, 8192)["kv_text"] == "Cache KV : 96 Mo"
 
 
 def test_hybrid_4b_at_16384_fits_a_fixed_budget_of_6144(tmp_path):
@@ -820,3 +824,43 @@ def test_hybrid_4b_at_16384_fits_a_fixed_budget_of_6144(tmp_path):
 
     assert choice["fits"] and choice["refusal_text"] is None
     assert choice["kv_bytes"] == 32_768 * 16384
+
+
+# ---------- S23: Claude's cache setting, for an active Claude model only ----------
+
+
+@pytest.mark.parametrize(
+    ("fields", "expected"),
+    [
+        ({"api": "anthropic_messages"}, True),
+        ({}, False),  # the default API, chat completions
+        # Named like a Claude, served by another API: the name says nothing.
+        ({"model": "claude-sonnet-5"}, False),
+    ],
+)
+def test_the_window_state_says_whether_the_active_model_takes_claude_cache(fields, expected):
+    session = _cloud(**fields)
+    try:
+        assert _state(session)["claude_model_active"] is expected
+    finally:
+        session.close()
+
+
+def test_the_saved_claude_cache_is_kept_while_another_model_is_active():
+    apply_setting(SettingWrite(key="cloud", value={"claude_cache": "1h"}))
+    session = _cloud()
+    try:
+        state = _state(session)
+        assert state["claude_model_active"] is False
+        assert state["claude_cache"] == "1h"
+        assert config.read_settings()["cloud"]["claude_cache"] == "1h"
+    finally:
+        session.close()
+
+
+def test_no_claude_cache_setting_before_any_model():
+    session = _session()
+    try:
+        assert session._window_state()["claude_model_active"] is False
+    finally:
+        session.close()

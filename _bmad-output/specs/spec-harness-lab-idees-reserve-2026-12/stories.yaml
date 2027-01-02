@@ -4,6 +4,12 @@
 # chaque story les relit avant de coder. Modèles : « local », « cloud seulement » ou « les
 # deux » (décision d'Anaël du 2026-12-20, SPEC). Décisions à trancher : SPEC, section du même nom ;
 # les stories suivent la recommandation.
+#
+# Réaligné le 2027-01-02 sur main de1f3e4e (v2.11.0 + lot V), PR #443 supposée fusionnée.
+# Champ `realignment` : ce qui a changé dans le code depuis l'écriture ; il l'emporte sur le reste
+# de la fiche, à transmettre avec elle. Les numéros de ligne d'origine sont périmés
+# (app_session.py 18 632 lignes, app.js 9 361) : chercher le symbole nommé.
+# Livrées : K1, K3, K4, K5, K7, K11, K12. Restent : K2, K6, K8, K9, K10, K13, K14.
 
 # ---------- Lisible pour tous ----------
 - id: "K1"
@@ -61,6 +67,12 @@
     15 libellés au départ. Fichiers : glossary.js, glossary.py, glossary_labels.yaml. Après E4
     (ses termes ajoutés). Point de contrôle : la liste des libellés, montrée à Anaël avant le
     code. Tests : tests/test_glossary.py. E2E à réaligner : `glossary`.
+  realignment:
+    - >-
+      L'interface compte sept pages (la page Évaluation s'est ajoutée, U7), et le volet «
+      Journal » s'appelle « Activité » (content/ui.yaml, main.log.label). Relever la liste
+      des libellés sur les écrans actuels avant de la montrer à Anaël. Les titres des
+      tiroirs de brique et de modèle sont des candidats.
 
 - id: "K3"
   title: Repère léger, moyen ou lourd sur les cartes de modèles locaux
@@ -114,6 +126,11 @@
     de. Noms à créer : `compare.twice_zero_*` dans llm_lab.yaml. Fichiers : app_session.py,
     llm.js, llm_lab.yaml. Après F4, F7, G5 (llm.js). Tests : tests/test_llm_lab.py. E2E à
     réaligner : `llm_screen`, `llm_live`.
+  realignment:
+    - >-
+      Livrée, puis modifiée : la comparaison de l'atelier LLM se fait toujours sur le modèle
+      témoin local (static/llm.js, engine: « witness »). Le cas « modèle cloud, deux appels
+      payants » de cette fiche n'existe plus.
 
 # ---------- La facture ----------
 - id: "K5"
@@ -153,8 +170,9 @@
     Critères :
     Given un modèle cloud avec prix, When on envoie les quatre prompts, Then « Détail par appel »
     montre une entrée en tokens croissante d'un appel à l'autre.
-    Given un modèle local, When on lance « La facture », Then l'encadré de K5 dit pourquoi le
-    scénario demande un modèle cloud, et la consigne propose de la lire puis de passer au suivant.
+    Given un modèle local, When on lance « La facture », Then l'encadré de K5 dit pourquoi
+    le scénario demande un modèle cloud, la première étape du parcours guidé le dit aussi,
+    et « Scénario suivant » reste offert (modèle : `cache_claude`).
     Given le programme, When on compte ses scénarios, Then « La facture » est dans le module
     « Cache » et la durée du module dans docs/guide.md en tient compte.
   spec_checkpoint: true
@@ -165,6 +183,15 @@
     harness-lab.toml:356-362 (`max_session_usd`), pas recopiés en chiffres. Point de contrôle :
     consigne relue par Anaël. Après K5. Tests : tests/test_program.py, tests/test_scenarios.py,
     tests/test_scenario_links.py. E2E à réaligner : `programme`, `cache_module`.
+  realignment:
+    - >-
+      Parcours guidé obligatoire (lot V) : `do_steps_text` et `guide_steps`, même nombre
+      d'étapes, mots de session/guide.py. Ils suffisent : `turn_completed:1` à `4`,
+      `spend_opened`, `conversation_cleared`, actions `send`, `open_spend`, `clear`. Aucun
+      mot à ajouter.
+    - >-
+      Comptes à réaligner : tests/test_scenarios.py et tests/test_guide_content.py (37
+      scénarios, 33 au programme). Module « Cache » : 30 min aujourd'hui, trois scénarios.
 
 # ---------- Défis ----------
 - id: "K9"
@@ -195,19 +222,35 @@
     app.js, scenarios.yaml (5 : la story pose un contrat partagé). Point de contrôle : liste des
     candidates et consigne relues par Anaël. Tests : tests/test_scenarios.py,
     tests/test_program.py. E2E à réaligner : `programme`, `panes`.
+  realignment:
+    - >-
+      Parcours guidé obligatoire : chaque étape garde le défi intact. Ne jamais désigner la
+      brique tirée au sort, ni par `target`, ni par `done_when` ; la dernière étape est
+      `manual` (« J'ai ma réponse »).
+    - >-
+      Le contrat « masquer sans mémoriser » n'existe toujours pas dans panes.js : K9 le
+      crée. Le panneau des briques est en lignes et tiroirs (S17) ; « allumée » et « éteinte
+      » se lisent sur la ligne. Repères : app.js createPanes, launchScenario ;
+      app_session.py launch_scenario.
+    - >-
+      `transverse` compte déjà quatre scénarios (data_flows, soc, iam, sovereignty) et
+      l'annexe quatre ; comptes à réaligner comme pour K6.
 
 - id: "K10"
-  title: Défi « Trouve la faille » sur la page Sécurité
+  title: Défis sans guide « Trouve la faille » sur la page Sécurité
   description: >-
     I-15 (antigravity-idea-11), décision 5 a. Effort M. Modèles : les deux. Prolonge E1 (module
-    Sécurité guidé) et G2 : après le module, la page Sécurité propose trois missions sans
-    consigne pas à pas, cochées par la séance quand elles réussissent : (1) une lecture de
+    Sécurité guidé) et G2 : sous la liste « Les scénarios à jouer », qui reste telle quelle,
+    la page Sécurité propose trois défis sans consigne pas à pas ni parcours guidé, à
+    réussir avec ses propres mots. La séance les coche quand ils réussissent, quel que soit
+    le scénario en cours : (1) une lecture de
     fichier confidentiel bloquée ; (2) une adresse e-mail masquée par les garde-fous ; (3) un
     envoi refusé par l'apprenant (H5). Une quatrième, facultative, « avec un jeton GitHub » :
     une écriture GitHub refusée. Chaque mission a un indice replié, jamais la solution d'office.
     Critères :
-    Given une séance neuve, When on ouvre la page Sécurité, Then les trois missions sont « à
-    faire », chacune avec son indice replié.
+    Given une séance neuve, When on ouvre l'onglet Agent de la page Sécurité, Then les trois
+    défis sont « à faire », chacun avec son indice replié, et « Les scénarios à jouer » n'a
+    pas changé.
     Given un tour où les garde-fous ont masqué une adresse e-mail, When on revient sur la page,
     Then la mission (2) est cochée ✓ avec l'heure, sans relire tout le journal (compteur O(1)).
     Given « Réinitialiser » dans le Harnais, When on revient sur la page, Then les missions
@@ -217,11 +260,20 @@
     Sonnet. Points de départ : mcp/security_log.py:23-60 (entrées, compteurs O(1)) : les hooks
     n'y sont pas écrits (choix de D4), la séance garde donc ses propres drapeaux de mission
     (`AppSession`), mis à jour là où hooks, garde-fous et validations rendent leur verdict ;
-    security.js (rendu de la page, après G2) ; définition des missions dans un nouveau
-    content/security_missions.yaml et surcouches. Noms à créer : `security_missions()` dans la
-    séance, section `#sec-missions`. Fichiers : app_session.py, security.js,
-    security_missions.yaml. Après E1, G2, D4. Point de contrôle : missions et indices relus par
+    security.js (rendu de la page, après G2) ; définition des défis dans un nouveau
+    content/security_challenges.yaml et surcouches. Noms à créer : `security_challenges()`
+    dans la séance, section `#sec-challenges`. Fichiers : app_session.py, security.js,
+    security.html, security_challenges.yaml. Après E1, G2, D4. Point de contrôle : missions et indices relus par
     Anaël. Tests : tests/test_security_page.py. E2E à réaligner : `security_page`.
+  realignment:
+    - >-
+      Recadrée : la page Sécurité a déjà une liste guidée, « Les scénarios à jouer »
+      (#sec-missions, security.missions.* dans ui.yaml, lue par tests/test_security_page.py,
+      tools/demo/drive.py et run_e2e.py). Ne pas réutiliser ce nom. L'apport qui reste :
+      agir sans guide, avec un indice replié.
+    - >-
+      Gardée par Anaël le 2027-01-02 (SPEC, décision 11, option a). Reste son point de
+      contrôle : textes des défis et des indices relus avant le code.
 
 # ---------- Carte et découverte ----------
 - id: "K7"
@@ -274,6 +326,17 @@
     scenarios.yaml (panes.js seulement si K9 n'a pas tout posé). Après H1, C3, K9. Point de
     contrôle : volets par module validés par Anaël. Tests : tests/test_program.py. E2E à
     réaligner : `panes`, `programme`, et l'E2E du parcours guidé de H1.
+  realignment:
+    - >-
+      Le parcours guidé couvre maintenant les 37 scénarios (V7 à V9) et désigne volets et
+      tiroirs (TARGETS de session/guide.py). Le mode découverte ne masque jamais un volet
+      que l'étape en cours désigne : si une étape du module vise un volet fermé, il s'ouvre.
+      Un test parcourt les `guide_steps` de chaque module contre ses `panes`.
+    - >-
+      Le programme compte onze modules ; `stage_pane` existe déjà sur deux d'entre eux
+      (volet en scène en projection) : ne pas le confondre avec `panes`. Le volet « Journal
+      » s'appelle « Activité ». Repères : app.js createPanes, launchScenario,
+      renderScenarioTodo ; AppSession.guide_payload.
 
 # ---------- Atelier RAG ----------
 - id: "K11"
@@ -298,6 +361,10 @@
     content/rag_lab.yaml et surcouches, clés neuves `anchors.*`. Fichiers : rag.html, rag.js,
     rag_lab.yaml. Après A5, F1, F3. E2E à réaligner : `rag_lab`, `rag_lab_views`,
     `rag_lab_attack`.
+  realignment:
+    - >-
+      Livrée, puis modifiée : « Attaquer » a quitté l'atelier RAG pour la page Sécurité
+      (/security#rag). Les ancres ne concernent plus que « Construire ».
 
 - id: "K12"
   title: « Comparer » étape par étape
@@ -335,7 +402,8 @@
     Critères :
     Given le mode formateur actif et un tour terminé du scénario « Outils natifs », When on
     clique « Enregistrer comme exemple », Then le fichier existe, contient le prompt, les étapes
-    résumées (≤ 300 caractères chacune), la réponse, le modèle et la date, et le Journal le dit.
+    résumées (≤ 300 caractères chacune), la réponse, le modèle et la date, et le volet
+    Activité le dit.
     Given une clé API saisie dans la séance, When un exemple est enregistré, Then le fichier ne
     contient ni la clé, ni un jeton, ni un en-tête.
     Given le mode formateur éteint, When un tour finit, Then le bouton n'existe pas.
@@ -349,6 +417,10 @@
     web/app.py, app.js. Point de contrôle (mixte) : Anaël enregistre ensuite les exemples
     livrés (liste des scénarios à couvrir : les douze dont la consigne propose « Rejouer »).
     Après H4, K8. Tests : nouveau tests/test_examples.py (format, absence de secret).
+  realignment:
+    - >-
+      Repères : AppSession.export_turn_otel reste le modèle de la route d'export. Le bouton
+      rejoint les actions du tour dans app.js, pas le panneau des briques.
 
 - id: "K14"
   title: Voir un exemple enregistré
@@ -375,3 +447,8 @@
     `renderScenarioTodo` (app.js:3530) ; aucun texte d'exemple dans le store de la conversation.
     Fichiers : examples.py, app_session.py, app.js. Après K13. Tests : tests/test_examples.py.
     E2E à réaligner : `scenario_todo`, `native_tools`.
+  realignment:
+    - >-
+      Repères : app.js renderScenarioTodo et static/task-box.js (fillTaskBox) portent
+      maintenant la zone « À faire » ; le repli se place dessous, sans gêner la ligne
+      d'étape du parcours guidé. Une étape guidée n'attend jamais l'ouverture de l'exemple.

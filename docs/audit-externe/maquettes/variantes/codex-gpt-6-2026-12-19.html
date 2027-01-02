@@ -1,0 +1,902 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Variantes HarnessLab · Codex · GPT-6</title>
+  <link rel="stylesheet" href="../../../../src/harness_lab/web/static/fonts.css">
+  <style>
+/* Design tokens (AD-18): mirrors DESIGN.md frontmatter's colors/typography/rounded/spacing,
+   same names, same values. tests/test_web_tokens.py checks this file never drifts.
+   Charte générique v2.1 (story 3.1): the dark theme first, in :root (and so under
+   [data-theme="dark"]); the light one under [data-theme="light"] and, when no theme is chosen
+   (« Système »), under prefers-color-scheme: light. static/theme.js sets `data-theme`.
+   Each colour takes the value of a charte role, chosen by usage (see DESIGN.md > Charte v2.1). */
+:root {
+  color-scheme: dark;
+
+  /* colors */
+  --color-primary: #8DB0F7;
+  --color-primary-deep: #B3CBFA;
+  --color-primary-soft: #1A2742;
+  --color-accent: #E3C26B;
+  --color-accent-soft: #3A3112;
+  --color-ink: #E8ECF2;
+  --color-ink-soft: #A3ADBA;
+  --color-muted: #8792A0;
+  --color-line: #333B46;
+  --color-line-strong: #67717E;
+  --color-surface: #0F1318;
+  --color-surface-raised: #161B22;
+  --color-warning: #F0A35E;
+  --color-warning-line: #F0A35E;
+  --color-danger: #EE8C84;
+  --color-on-primary: #0A1733;
+  --color-button: #E8ECF2;
+  --color-button-hover: #FFFFFF;
+  --color-on-button: #0F1318;
+  --color-focus: #9EC0FF;
+  --color-hosting-network: #E3C26B;
+  --color-hosting-boundary: #E8ECF2;
+  --color-state-active: #8CC7A0;
+  --color-state-ok: #8CC7A0;
+  --color-state-blocked: #EE8C84;
+  --color-state-error: #EE8C84;
+  --color-state-unavailable: #8792A0;
+  --color-segment-system-prompt: #8DB0F7;
+  --color-segment-global-memory: #9FAE4F;
+  --color-segment-tool-descriptions: #6CCAD8;
+  --color-segment-history: #A9B4C6;
+  --color-segment-rag: #E3C26B;
+  --color-segment-tool-results: #F2A07B;
+  --color-segment-message: #E58FB8;
+  --color-segment-free: #1E242C;
+  --color-discipline-prompt: #8DB0F7;
+  --color-discipline-prompt-soft: #1A2742;
+  --color-discipline-context: #8CC7A0;
+  --color-discipline-context-soft: #15291D;
+  --color-discipline-harness: #E58FB8;
+  --color-discipline-harness-soft: #1E242C;
+  --color-discipline-network: #E3C26B;
+  --color-discipline-network-soft: #3A3112;
+  --color-discipline-neutral: #A9B4C6;
+  --color-discipline-neutral-soft: #1E242C;
+  --color-on-ink: #FFFFFF;
+  --color-on-ink-soft: #C3CEDD;
+  --color-produced-soft: #1E242C;
+  --color-reasoning-soft: #3A3112;
+  --color-json-key: #B3CBFA;
+  --color-json-string: #F0A35E;
+  --color-json-literal: #8CC7A0;
+  --color-ink-fill: #1A2742;
+  --color-ink-fill-edge: #67717E;
+  --color-on-discipline: #0A1733;
+  --color-on-vivid: #141A1F;
+  --color-on-status: #0F1318;
+  --color-title-rule: #E3C26B;
+  --color-warning-soft: #3A2614;
+  --color-danger-soft: #3B1C1A;
+  --color-logo-tile: #FFFFFF;
+  --color-picto-tile: #3B6FD0;
+  --color-picto-bars: #0A1733;
+  --color-picto-dot: #F0D27A;
+
+  /* typography */
+  --typography-pane-title-font-family: Sora, system-ui, 'Segoe UI', Roboto, sans-serif;
+  --typography-pane-title-font-size: 18px;
+  --typography-pane-title-font-weight: 600;
+  --typography-pane-title-line-height: 1.15;
+  --typography-pane-subtitle-font-family: 'Atkinson Hyperlegible', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --typography-pane-subtitle-font-size: 13px;
+  --typography-pane-subtitle-font-weight: 400;
+  --typography-pane-subtitle-line-height: 1.3;
+  --typography-heading-font-family: Sora, system-ui, 'Segoe UI', Roboto, sans-serif;
+  --typography-heading-font-size: 18px;
+  --typography-heading-font-weight: 600;
+  --typography-heading-line-height: 1.3;
+  --typography-chat-font-family: 'Atkinson Hyperlegible', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --typography-chat-font-size: 16px;
+  --typography-chat-font-weight: 400;
+  --typography-chat-line-height: 1.5;
+  --typography-body-font-family: 'Atkinson Hyperlegible', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --typography-body-font-size: 14px;
+  --typography-body-font-weight: 400;
+  --typography-body-line-height: 1.5;
+  --typography-body-sm-font-family: 'Atkinson Hyperlegible', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --typography-body-sm-font-size: 13px;
+  --typography-body-sm-font-weight: 400;
+  --typography-body-sm-line-height: 1.4;
+  --typography-label-font-family: Sora, system-ui, 'Segoe UI', Roboto, sans-serif;
+  --typography-label-font-size: 12px;
+  --typography-label-font-weight: 600;
+  --typography-label-line-height: 1.2;
+  --typography-number-font-family: Sora, system-ui, 'Segoe UI', Roboto, sans-serif;
+  --typography-number-font-size: 14px;
+  --typography-number-font-weight: 600;
+  --typography-number-line-height: 1.2;
+  --typography-number-lg-font-family: Sora, system-ui, 'Segoe UI', Roboto, sans-serif;
+  --typography-number-lg-font-size: 20px;
+  --typography-number-lg-font-weight: 600;
+  --typography-number-lg-line-height: 1.1;
+  --typography-code-font-family: 'JetBrains Mono', 'Cascadia Mono', Consolas, ui-monospace, monospace;
+  --typography-code-font-size: 13px;
+  --typography-code-font-weight: 400;
+  --typography-code-line-height: 1.5;
+
+  /* rounded */
+  --rounded-sm: 12px;
+  --rounded-md: 18px;
+  --rounded-lg: 26px;
+  --rounded-full: 9999px;
+
+  /* spacing */
+  --spacing-1: 4px;
+  --spacing-2: 8px;
+  --spacing-3: 12px;
+  --spacing-4: 16px;
+  --spacing-5: 24px;
+  --spacing-6: 32px;
+  --spacing-gutter: 8px;
+  --spacing-pane-padding: 12px;
+  --spacing-top-bar-height: 56px;
+  --spacing-brick-panel-width: 280px;
+  --spacing-architecture-band-height: 250px;
+  --spacing-stroke-min: 2px;
+  --spacing-stroke-path: 3px;
+  --spacing-hit-target-min: 32px;
+}
+
+/* The light theme, chosen (« Clair »). */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-primary: #1D5BC2;
+  --color-primary-deep: #164A9E;
+  --color-primary-soft: #E1EAFA;
+  --color-accent: #8F6300;
+  --color-accent-soft: #FBF1D6;
+  --color-ink: #121821;
+  --color-ink-soft: #4F5A68;
+  --color-muted: #6E7886;
+  --color-line: #CED5DF;
+  --color-line-strong: #808A97;
+  --color-surface: #F6F8FB;
+  --color-surface-raised: #FFFFFF;
+  --color-warning: #E8892A;
+  --color-warning-line: #9A4A00;
+  --color-danger: #B3261E;
+  --color-on-primary: #FFFFFF;
+  --color-button: #121821;
+  --color-button-hover: #2A3442;
+  --color-on-button: #FFFFFF;
+  --color-focus: #1F5FD1;
+  --color-hosting-network: #E0B54A;
+  --color-hosting-boundary: #121821;
+  --color-state-active: #1B7043;
+  --color-state-ok: #1B7043;
+  --color-state-blocked: #B3261E;
+  --color-state-error: #B3261E;
+  --color-state-unavailable: #6E7886;
+  --color-segment-system-prompt: #1D5BC2;
+  --color-segment-global-memory: #8A5A2B;
+  --color-segment-tool-descriptions: #0E7C8C;
+  --color-segment-history: #6F7378;
+  --color-segment-rag: #A87A00;
+  --color-segment-tool-results: #C24D1B;
+  --color-segment-message: #B83A75;
+  --color-segment-free: #ECF0F5;
+  --color-discipline-prompt: #1D5BC2;
+  --color-discipline-prompt-soft: #E1EAFA;
+  --color-discipline-context: #1F8155;
+  --color-discipline-context-soft: #E2F1E8;
+  --color-discipline-harness: #B83A75;
+  --color-discipline-harness-soft: #ECF0F5;
+  --color-discipline-network: #A87A00;
+  --color-discipline-network-soft: #FBF1D6;
+  --color-discipline-neutral: #6F7378;
+  --color-discipline-neutral-soft: #ECF0F5;
+  --color-on-ink: #FFFFFF;
+  --color-on-ink-soft: #C3CEDD;
+  --color-produced-soft: #ECF0F5;
+  --color-reasoning-soft: #FBF1D6;
+  --color-json-key: #164A9E;
+  --color-json-string: #9A4A00;
+  --color-json-literal: #1B7043;
+  --color-ink-fill: #121821;
+  --color-ink-fill-edge: #808A97;
+  --color-on-discipline: #FFFFFF;
+  --color-on-vivid: #141A1F;
+  --color-on-status: #FFFFFF;
+  --color-title-rule: #8F6300;
+  --color-warning-soft: #FDEBDA;
+  --color-danger-soft: #FCE4E1;
+  --color-logo-tile: #FFFFFF;
+  --color-picto-tile: #1D5BC2;
+  --color-picto-bars: #FFFFFF;
+  --color-picto-dot: #E0B54A;
+}
+
+/* « Système » on a light workstation: the same declarations, without the attribute. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+    --color-primary: #1D5BC2;
+    --color-primary-deep: #164A9E;
+    --color-primary-soft: #E1EAFA;
+    --color-accent: #8F6300;
+    --color-accent-soft: #FBF1D6;
+    --color-ink: #121821;
+    --color-ink-soft: #4F5A68;
+    --color-muted: #6E7886;
+    --color-line: #CED5DF;
+    --color-line-strong: #808A97;
+    --color-surface: #F6F8FB;
+    --color-surface-raised: #FFFFFF;
+    --color-warning: #E8892A;
+    --color-warning-line: #9A4A00;
+    --color-danger: #B3261E;
+    --color-on-primary: #FFFFFF;
+    --color-button: #121821;
+    --color-button-hover: #2A3442;
+    --color-on-button: #FFFFFF;
+    --color-focus: #1F5FD1;
+    --color-hosting-network: #E0B54A;
+    --color-hosting-boundary: #121821;
+    --color-state-active: #1B7043;
+    --color-state-ok: #1B7043;
+    --color-state-blocked: #B3261E;
+    --color-state-error: #B3261E;
+    --color-state-unavailable: #6E7886;
+    --color-segment-system-prompt: #1D5BC2;
+    --color-segment-global-memory: #8A5A2B;
+    --color-segment-tool-descriptions: #0E7C8C;
+    --color-segment-history: #6F7378;
+    --color-segment-rag: #A87A00;
+    --color-segment-tool-results: #C24D1B;
+    --color-segment-message: #B83A75;
+    --color-segment-free: #ECF0F5;
+    --color-discipline-prompt: #1D5BC2;
+    --color-discipline-prompt-soft: #E1EAFA;
+    --color-discipline-context: #1F8155;
+    --color-discipline-context-soft: #E2F1E8;
+    --color-discipline-harness: #B83A75;
+    --color-discipline-harness-soft: #ECF0F5;
+    --color-discipline-network: #A87A00;
+    --color-discipline-network-soft: #FBF1D6;
+    --color-discipline-neutral: #6F7378;
+    --color-discipline-neutral-soft: #ECF0F5;
+    --color-on-ink: #FFFFFF;
+    --color-on-ink-soft: #C3CEDD;
+    --color-produced-soft: #ECF0F5;
+    --color-reasoning-soft: #FBF1D6;
+    --color-json-key: #164A9E;
+    --color-json-string: #9A4A00;
+    --color-json-literal: #1B7043;
+    --color-ink-fill: #121821;
+    --color-ink-fill-edge: #808A97;
+    --color-on-discipline: #FFFFFF;
+    --color-on-vivid: #141A1F;
+    --color-on-status: #FFFFFF;
+    --color-title-rule: #8F6300;
+    --color-warning-soft: #FDEBDA;
+    --color-danger-soft: #FCE4E1;
+    --color-logo-tile: #FFFFFF;
+    --color-picto-tile: #1D5BC2;
+    --color-picto-bars: #FFFFFF;
+    --color-picto-dot: #E0B54A;
+  }
+}
+
+
+    * { box-sizing: border-box; }
+    html { background: var(--color-surface); color: var(--color-ink); }
+    body { margin: 0; padding: 20px; background: var(--color-surface); color: var(--color-ink); font: var(--typography-body-font-weight) var(--typography-body-font-size) / var(--typography-body-line-height) var(--typography-body-font-family); }
+    button, select { font: inherit; }
+    button, select, a { color: inherit; }
+    button:focus-visible, select:focus-visible, a:focus-visible { outline: var(--spacing-stroke-min) solid var(--color-focus); outline-offset: 3px; }
+    a { text-decoration-thickness: 1px; text-underline-offset: 3px; }
+    h1, h2, h3 { font-family: var(--typography-heading-font-family); font-weight: var(--typography-heading-font-weight); line-height: 1.2; }
+    h1 { font-size: 24px; margin: 0; }
+    h2 { font-size: 18px; margin: 0; }
+    h3 { font-size: 15px; margin: 0; }
+    p { margin: 0; }
+    .meta-head { max-width: 1280px; margin: 0 auto 18px; padding: 14px 18px; border: 1px solid var(--color-line); border-radius: var(--rounded-md); background: var(--color-surface-raised); }
+    .meta-head h1 { font-size: 19px; margin-bottom: 8px; }
+    .meta-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 18px; color: var(--color-ink-soft); font-size: 13px; }
+    .meta-grid strong { color: var(--color-ink); font-weight: 600; }
+    .deck { max-width: 1280px; margin: 0 auto; }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
+    .controls button, .controls select { min-height: 36px; border: 1px solid var(--color-line-strong); border-radius: var(--rounded-sm); padding: 6px 12px; background: var(--color-surface-raised); color: var(--color-ink); }
+    .controls button { cursor: pointer; }
+    .controls button:disabled { color: var(--color-muted); background: var(--color-surface); cursor: default; }
+    .controls label { color: var(--color-ink-soft); font-size: 13px; }
+    .frame-outer { width: 1280px; height: 720px; margin: 0 auto 18px; border: 1px solid var(--color-line-strong); background: var(--color-surface); box-shadow: 0 16px 42px #0004; }
+    .maquette-frame { position: relative; width: 1280px; height: 720px; overflow: hidden; background: var(--color-surface); }
+    .screen { display: none; width: 1280px; height: 720px; overflow: hidden; background: var(--color-surface); }
+    .screen.active { display: block; }
+    .appbar { height: 56px; display: flex; align-items: center; gap: 15px; padding: 0 18px; border-bottom: 1px solid var(--color-line); background: var(--color-surface-raised); white-space: nowrap; }
+    .brand { display: flex; align-items: center; gap: 9px; flex: none; font-family: var(--typography-heading-font-family); font-weight: 600; text-decoration: none; }
+    .logo { display: inline-grid; place-items: center; width: 27px; height: 27px; border: 2px solid var(--color-primary); border-radius: 8px; color: var(--color-primary); font-size: 14px; font-weight: 700; }
+    .app-links { display: flex; align-items: center; gap: 4px; min-width: 0; flex: 1; }
+    .app-links a, .app-links .tab-label { padding: 8px 10px; border-radius: 9px; color: var(--color-ink-soft); font-size: 13px; text-decoration: none; }
+    .app-links a.current { background: var(--color-primary-soft); color: var(--color-ink); }
+    .app-actions { display: flex; align-items: center; gap: 6px; flex: none; }
+    .app-actions button { min-height: 32px; border: 1px solid var(--color-line); border-radius: 9px; padding: 5px 9px; background: transparent; color: var(--color-ink); font-size: 12px; }
+    .app-actions .theme-toggle { cursor: pointer; }
+    .app-actions .network-label { border-style: dashed; border-color: var(--color-hosting-network); }
+    .active-dot, .ok-dot, .warn-dot, .blocked-dot { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 50%; vertical-align: 1px; }
+    .active-dot, .ok-dot { background: var(--color-state-ok); }
+    .warn-dot { background: var(--color-warning); }
+    .blocked-dot { background: var(--color-state-blocked); }
+    .solid-boundary { border: 1px solid var(--color-hosting-boundary); border-radius: 12px; }
+    .network { border: 1px dashed var(--color-hosting-network); border-radius: 12px; }
+    .muted { color: var(--color-ink-soft); }
+    .soft { color: var(--color-muted); }
+    .eyebrow { color: var(--color-ink-soft); font: var(--typography-label-font-weight) var(--typography-label-font-size) / var(--typography-label-line-height) var(--typography-label-font-family); letter-spacing: .03em; text-transform: uppercase; }
+    .small { font-size: 13px; line-height: 1.4; }
+    .tiny { font-size: 11px; line-height: 1.35; }
+    .label { font-family: var(--typography-label-font-family); font-size: 12px; font-weight: 600; }
+    .chip { display: inline-flex; align-items: center; min-height: 23px; padding: 3px 8px; border: 1px solid var(--color-line); border-radius: var(--rounded-full); background: var(--color-surface); color: var(--color-ink-soft); font-size: 11px; line-height: 1.2; white-space: nowrap; }
+    .chip.ok { border-color: var(--color-state-ok); background: var(--color-discipline-context-soft); color: var(--color-state-ok); }
+    .chip.warning { border-color: var(--color-warning-line); background: var(--color-warning-soft); color: var(--color-warning); }
+    .chip.blocked { border-color: var(--color-state-blocked); background: var(--color-danger-soft); color: var(--color-state-blocked); }
+    .primary, .secondary, .danger-button { min-height: 36px; border: 1px solid var(--color-primary); border-radius: 10px; padding: 7px 12px; font-weight: 600; cursor: pointer; }
+    .primary { background: var(--color-primary); color: var(--color-on-primary); }
+    .secondary { background: var(--color-surface-raised); color: var(--color-ink); }
+    .danger-button { border: 2px solid var(--color-state-blocked); background: var(--color-danger-soft); color: var(--color-state-blocked); }
+    .disabled-demo { border: 1px solid var(--color-line-strong); background: var(--color-surface); color: var(--color-muted); cursor: not-allowed; opacity: 1; }
+    .field { min-height: 34px; border: 1px solid var(--color-line-strong); border-radius: 8px; padding: 6px 9px; background: var(--color-surface); color: var(--color-ink); }
+    .pane { min-width: 0; min-height: 0; border: 1px solid var(--color-line); border-radius: var(--rounded-md); background: var(--color-surface-raised); overflow: hidden; }
+    .pane-head { min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--color-line); }
+    .pane-head h2 { font-size: 15px; }
+    .pane-body { padding: 12px; }
+    .frame-only { padding: 0; }
+    .frame-only .meta-head, .frame-only .controls, .frame-only .annotations { display: none; }
+    .frame-only .deck { max-width: none; margin: 0; }
+    .frame-only .frame-outer { margin: 0; border: 0; box-shadow: none; }
+    .frame-only .maquette-frame { width: 1280px; height: 720px; }
+
+    /* Écran 1 et variante 1b : accueil des Modèles, avec le seul avertissement modal autorisé. */
+    .models-page { height: 664px; padding: 20px 30px 18px; }
+    .model-welcome { display: grid; grid-template-columns: 1fr 320px; gap: 22px; align-items: center; min-height: 82px; margin-bottom: 13px; }
+    .model-welcome h1 { margin-bottom: 5px; }
+    .model-welcome p { color: var(--color-ink-soft); }
+    .cap-box { padding: 12px 14px; border: 1px solid var(--color-line); border-radius: var(--rounded-md); background: var(--color-surface-raised); }
+    .cap-box strong { display: block; margin: 4px 0; font-family: var(--typography-number-font-family); font-size: 19px; }
+    .model-status { display: flex; align-items: center; gap: 18px; min-height: 43px; margin-bottom: 13px; padding: 7px 11px; border: 1px solid var(--color-line); border-radius: 11px; background: var(--color-surface-raised); }
+    .model-status span { font-size: 12px; }
+    .model-grid { display: grid; grid-template-columns: 1.08fr 1fr 1fr; gap: 12px; }
+    .model-card { position: relative; display: flex; flex-direction: column; min-height: 220px; padding: 15px; border: 1px solid var(--color-line); border-radius: var(--rounded-md); background: var(--color-surface-raised); }
+    .model-card.recommended { border: 2px solid var(--color-primary); }
+    .model-card.network { border-style: dashed; }
+    .model-card h2 { margin: 8px 0 5px; font-size: 17px; }
+    .model-card .model-meta { margin: 7px 0; color: var(--color-ink-soft); font-size: 13px; }
+    .model-card .card-action { margin-top: auto; display: flex; align-items: end; justify-content: space-between; gap: 10px; }
+    .model-foot { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; margin-top: 12px; padding: 12px 14px; border: 1px solid var(--color-line); border-radius: var(--rounded-md); background: var(--color-surface-raised); }
+    .model-foot h2 { margin-bottom: 4px; font-size: 15px; }
+    .model-foot .note { max-width: 850px; color: var(--color-ink-soft); font-size: 13px; }
+    .modal-layer { position: absolute; inset: 56px 0 0; z-index: 4; display: grid; place-items: center; background: #0009; }
+    .cloud-modal { width: 510px; padding: 22px; border: 2px solid var(--color-line-strong); border-radius: var(--rounded-lg); background: var(--color-surface-raised); box-shadow: 0 22px 65px #0008; }
+    .cloud-modal h2 { margin: 9px 0; font-size: 21px; }
+    .cloud-modal p { margin: 7px 0; color: var(--color-ink-soft); }
+    .cloud-modal .cloud-facts { margin: 12px 0; padding: 10px 12px; border-left: 3px dashed var(--color-hosting-network); background: var(--color-surface); color: var(--color-ink); }
+    .cloud-modal .modal-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 16px; }
+    .focus-demo { outline: 3px solid var(--color-focus); outline-offset: 3px; }
+
+    /* Écrans du Harnais : la barre basse reste dans le cadre à 1280 × 720. */
+    .harness-shell { height: 664px; display: flex; flex-direction: column; }
+    .scenario-strip { min-height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 16px; border-bottom: 1px solid var(--color-line); background: var(--color-surface); }
+    .scenario-strip .scenario-copy { min-width: 0; }
+    .scenario-strip h1 { font-size: 18px; }
+    .scenario-strip .task-line { margin-top: 4px; color: var(--color-ink); font-size: 13px; }
+    .scenario-tools { display: flex; flex: none; align-items: center; gap: 7px; }
+    .harness-columns { min-height: 0; flex: 1; display: grid; grid-template-columns: 230px minmax(0, 1fr) 330px; gap: 10px; padding: 10px 12px; }
+    .bricks-list { display: grid; gap: 7px; padding: 10px; }
+    .brick-row { display: flex; align-items: center; justify-content: space-between; gap: 5px; min-height: 40px; padding: 7px 8px; border: 1px solid var(--color-line); border-radius: 9px; font-size: 12px; }
+    .brick-row.off { color: var(--color-ink-soft); }
+    .switch { display: inline-grid; place-items: center; width: 34px; height: 19px; border: 1px solid var(--color-line-strong); border-radius: 12px; color: var(--color-ink-soft); font-size: 10px; }
+    .welcome-card { margin: 12px; padding: 14px; border: 1px solid var(--color-primary); border-radius: var(--rounded-md); background: var(--color-primary-soft); }
+    .welcome-card h2 { margin: 6px 0; font-size: 17px; }
+    .welcome-card p { margin: 4px 0 10px; color: var(--color-ink-soft); font-size: 13px; }
+    .welcome-card .welcome-actions { display: flex; align-items: center; gap: 8px; }
+    .empty-conversation { display: grid; place-items: center; height: 205px; margin: 0 12px 12px; border: 1px solid var(--color-line-strong); border-radius: var(--rounded-md); text-align: center; color: var(--color-ink-soft); }
+    .empty-conversation strong { display: block; margin-bottom: 6px; color: var(--color-ink); font-family: var(--typography-heading-font-family); }
+    .empty-context { padding: 14px; color: var(--color-ink-soft); font-size: 13px; }
+    .empty-context h2 { margin-bottom: 9px; color: var(--color-ink); font-size: 15px; }
+    .why-disabled { margin-top: 4px; color: var(--color-ink-soft); font-size: 11px; }
+    .bottom-bar { min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 14px; border-top: 1px solid var(--color-line); background: var(--color-surface-raised); }
+    .bottom-group { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .bottom-field { display: flex; align-items: center; gap: 7px; min-height: 37px; padding: 4px 9px; border: 1px solid var(--color-line-strong); border-radius: 9px; background: var(--color-surface); white-space: nowrap; font-size: 12px; }
+    .bottom-actions { display: flex; align-items: center; gap: 7px; flex: none; }
+    .bottom-actions button { min-height: 34px; padding: 6px 10px; font-size: 12px; }
+    .message-stack { display: grid; align-content: start; gap: 12px; padding: 13px; }
+    .message { max-width: 94%; padding: 11px 13px; border: 1px solid var(--color-line); border-radius: 14px; background: var(--color-surface); }
+    .message.user { margin-left: auto; border-color: var(--color-primary); background: var(--color-primary-soft); }
+    .message .who { margin-bottom: 5px; color: var(--color-ink-soft); font-size: 11px; font-weight: 600; }
+    .message .text { font: var(--typography-chat-font-weight) var(--typography-chat-font-size) / var(--typography-chat-line-height) var(--typography-chat-font-family); }
+    .context-summary { margin: 11px; padding: 11px; border: 1px solid var(--color-line); border-radius: 11px; background: var(--color-surface); font-size: 12px; }
+    .context-summary h3 { margin-bottom: 7px; }
+    .context-summary .code { display: block; margin-top: 7px; padding: 8px; border: 1px solid var(--color-line); border-radius: 8px; background: var(--color-surface-raised); font: var(--typography-code-font-weight) 11px / 1.45 var(--typography-code-font-family); overflow-wrap: anywhere; }
+    .context-links { display: grid; gap: 6px; margin: 10px 11px; font-size: 12px; }
+    .context-links button { padding: 6px 8px; border: 1px solid var(--color-line); border-radius: 8px; background: var(--color-surface); color: var(--color-primary); text-align: left; text-decoration: none; cursor: pointer; }
+    .compact-actions { min-height: 30px; border: 1px solid var(--color-line); border-radius: 8px; background: var(--color-surface); color: var(--color-ink-soft); font-size: 11px; }
+    .projection .app-links, .projection .bar-actions-secondary { display: none; }
+    .projection .appbar { justify-content: space-between; }
+    .projection .scenario-strip { min-height: 62px; }
+    .projection .scenario-strip h1 { font-size: 21px; }
+    .projection .scenario-strip .task-line { font-size: 17px; }
+    .projection .harness-columns { grid-template-columns: minmax(0, 1.45fr) minmax(390px, .9fr); grid-template-rows: 1fr 108px; gap: 12px; padding: 12px 18px; }
+    .projection .conversation-pane { grid-column: 1; grid-row: 1; }
+    .projection .context-pane { grid-column: 2; grid-row: 1; }
+    .projection .architecture-pane { grid-column: 1 / -1; grid-row: 2; }
+    .projection .pane-head { min-height: 48px; }
+    .projection .pane-head h2 { font-size: 18px; }
+    .projection .message { max-width: 96%; }
+    .projection .message .text { font-size: 24px; line-height: 1.35; }
+    .projection .context-summary { font-size: 17px; }
+    .projection .context-summary .code { font-size: 14px; }
+    .projection .bricks-list { grid-template-columns: repeat(4, 1fr); align-items: center; }
+    .projection .brick-row { min-height: 48px; font-size: 15px; }
+    .projection .bottom-bar { min-height: 62px; }
+    .projection .bottom-field { font-size: 15px; }
+    .security-flow { display: grid; grid-template-columns: 205px minmax(0, 1fr) 345px; gap: 10px; padding: 10px 12px; min-height: 0; flex: 1; }
+    .flow-steps { display: grid; align-content: start; gap: 8px; padding: 12px; }
+    .flow-step { padding: 9px; border: 1px solid var(--color-line); border-radius: 10px; font-size: 12px; }
+    .flow-step.current { border-color: var(--color-warning-line); background: var(--color-warning-soft); }
+    .document-card { padding: 13px; }
+    .document-card h2 { margin-bottom: 8px; font-size: 16px; }
+    .document-quote { margin: 10px 0; padding: 12px; border-left: 3px solid var(--color-warning); border-radius: 0 9px 9px 0; background: var(--color-warning-soft); color: var(--color-ink); font-size: 13px; }
+    .guardrail-card { margin-top: 10px; padding: 11px; border: 1px solid var(--color-state-blocked); border-radius: 11px; background: var(--color-danger-soft); }
+    .request-card { margin-top: 10px; padding: 11px; border: 1px dashed var(--color-hosting-network); border-radius: 11px; background: var(--color-surface); }
+    .request-card .request-line { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 12px; }
+    .approval-pane { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
+    .approval-pane h2 { font-size: 16px; }
+    .approval-copy { padding: 9px; border-radius: 9px; background: var(--color-danger-soft); font-size: 12px; }
+    .decision-line { font-size: 12px; line-height: 1.45; }
+    .decision-actions { display: grid; gap: 8px; }
+    .decision-actions .danger-button { min-height: 42px; font-size: 14px; }
+    .decision-actions .secondary { min-height: 34px; font-size: 12px; }
+    .journal-mini { margin-top: auto; padding: 9px; border: 1px solid var(--color-line); border-radius: 10px; background: var(--color-surface); }
+    .journal-mini strong { display: block; margin: 4px 0; color: var(--color-state-blocked); font-family: var(--typography-number-font-family); font-size: 20px; }
+    .journal-mini p { font-size: 11px; line-height: 1.4; }
+
+    /* Écran 5 : sous-onglets RAG numérotés et chemin conseillé, sans verrou. */
+    .rag-main { height: 664px; padding: 18px 26px; }
+    .rag-title-row { display: flex; align-items: end; justify-content: space-between; min-height: 55px; margin-bottom: 9px; }
+    .rag-title-row p { margin-top: 4px; color: var(--color-ink-soft); }
+    .rag-tabs { display: flex; align-items: stretch; gap: 7px; min-height: 50px; padding: 5px 0 9px; border-bottom: 1px solid var(--color-line); }
+    .rag-tab { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 11px; border: 1px solid var(--color-line); border-radius: 10px; background: var(--color-surface-raised); color: var(--color-ink-soft); font-size: 13px; }
+    .rag-tab.active { border-color: var(--color-primary); background: var(--color-primary-soft); color: var(--color-ink); }
+    .rag-tab.reference { margin-left: auto; }
+    .step-number { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--color-primary); color: var(--color-on-primary); font-family: var(--typography-number-font-family); font-size: 12px; font-weight: 600; }
+    .rag-intro { display: flex; align-items: center; min-height: 64px; padding: 9px 2px; color: var(--color-ink-soft); font-size: 14px; }
+    .todo-line { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 9px 13px; border: 1px solid var(--color-primary); border-radius: 11px; background: var(--color-primary-soft); }
+    .todo-line strong { color: var(--color-primary); white-space: nowrap; }
+    .rag-build { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 13px; }
+    .rag-stage { min-height: 126px; padding: 14px; border: 1px solid var(--color-line); border-radius: var(--rounded-md); background: var(--color-surface-raised); }
+    .rag-stage h2 { margin-bottom: 7px; font-size: 15px; }
+    .rag-stage p { color: var(--color-ink-soft); font-size: 13px; }
+    .rag-flow { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 12px; }
+    .rag-node { flex: 1; display: grid; place-items: center; min-height: 58px; padding: 6px; border: 1px solid var(--color-line-strong); border-radius: 10px; background: var(--color-surface); text-align: center; font-size: 12px; }
+    .flow-arrow { color: var(--color-primary); font-size: 18px; }
+    .rag-status { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: var(--color-ink-soft); font-size: 12px; }
+
+    /* Écran 6 : consigne de remplissage en tête, matrice avec états non ambigus. */
+    .security-main { height: 664px; padding: 17px 24px 14px; }
+    .security-heading { display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 54px; margin-bottom: 9px; }
+    .security-heading p { margin-top: 4px; color: var(--color-ink-soft); }
+    .security-start { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; min-height: 75px; margin-bottom: 12px; padding: 11px 14px; border: 1px solid var(--color-primary); border-radius: var(--rounded-md); background: var(--color-primary-soft); }
+    .security-start strong { display: block; margin-bottom: 3px; }
+    .security-start p { color: var(--color-ink-soft); font-size: 13px; }
+    .security-grid { display: grid; grid-template-columns: minmax(0, 1.38fr) minmax(365px, .9fr); gap: 12px; height: 453px; }
+    .matrix-pane, .references-pane { padding: 13px 15px; }
+    .section-title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+    .section-title h2 { font-size: 17px; }
+    .matrix-pane .why { margin: 5px 0 11px; color: var(--color-ink-soft); font-size: 12px; }
+    .matrix-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .matrix-table th { padding: 8px; border-bottom: 1px solid var(--color-line-strong); color: var(--color-ink-soft); text-align: left; font-family: var(--typography-label-font-family); font-size: 11px; }
+    .matrix-table td { padding: 10px 8px; border-bottom: 1px solid var(--color-line); vertical-align: middle; }
+    .matrix-table tr:last-child td { border-bottom: 0; }
+    .matrix-state { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 4px 8px; border-radius: var(--rounded-full); font-weight: 600; white-space: nowrap; }
+    .state-icon { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .matrix-state.ok { border: 1px solid var(--color-state-ok); background: var(--color-discipline-context-soft); color: var(--color-state-ok); }
+    .matrix-state.warn { border: 1px solid var(--color-warning-line); background: var(--color-warning-soft); color: var(--color-warning); }
+    .matrix-state.block { border: 1px solid var(--color-state-blocked); background: var(--color-danger-soft); color: var(--color-state-blocked); }
+    .matrix-legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 9px; }
+    .references-pane { display: flex; flex-direction: column; gap: 10px; }
+    .references-pane h2 { font-size: 16px; }
+    .reference-card { padding: 11px; border: 1px solid var(--color-line); border-radius: 11px; background: var(--color-surface); }
+    .reference-card h3 { margin-bottom: 5px; font-size: 14px; }
+    .reference-card p { color: var(--color-ink-soft); font-size: 12px; line-height: 1.4; }
+    .reference-date { display: block; margin-bottom: 5px; color: var(--color-ink-soft); font-family: var(--typography-code-font-family); font-size: 11px; }
+    .references-foot { margin-top: auto; padding-top: 6px; color: var(--color-ink-soft); font-size: 11px; }
+    .security-empty-note { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--color-line); border-radius: 9px; color: var(--color-ink-soft); font-size: 11px; }
+    .added-screen .message .text { font-size: 16px; }
+    .added-screen .message.answer { border-color: var(--color-state-ok); }
+
+    /* Notes de lecture, hors du cadre demandé. */
+    .annotations { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; max-width: 1280px; margin: 0 auto 28px; }
+    .annotation { padding: 14px 16px; border: 1px solid var(--color-line); border-radius: var(--rounded-md); background: var(--color-surface-raised); }
+    .annotation h2 { margin-bottom: 8px; font-size: 16px; }
+    .annotation p { margin: 4px 0; color: var(--color-ink-soft); font-size: 13px; line-height: 1.45; }
+    .annotation strong { color: var(--color-ink); }
+    .annotation ul { margin: 5px 0 8px; padding-left: 20px; color: var(--color-ink-soft); font-size: 13px; line-height: 1.45; }
+    .annotation li { margin: 2px 0; }
+    body.frame-only { overflow: hidden; }
+    @media (max-width: 1280px) {
+      body:not(.frame-only) { padding: 12px; }
+      .frame-outer { transform-origin: top left; }
+    }
+  </style><style>
+.meta-head { margin-bottom: 12px; }
+.meta-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.controls select { min-width: 370px; }
+.demo-shell { height: 664px; display: flex; flex-direction: column; }
+.demo-strip { min-height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 8px 14px; border-bottom: 1px solid var(--color-line); background: var(--color-surface); }
+.demo-strip-main { min-width: 0; }
+.demo-strip h1 { margin-top: 2px; font-size: 18px; }
+.demo-strip .task-line { margin-top: 3px; color: var(--color-ink-soft); font-size: 13px; }
+.demo-strip-tools { display: flex; align-items: center; justify-content: flex-end; gap: 7px; flex: none; }
+.demo-strip.has-journey { position: relative; min-height: 112px; align-items: flex-start; }
+.demo-strip .journey-banner { position: absolute; top: 68px; left: 12px; right: 12px; z-index: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+.journey-step { padding: 7px 9px; border: 1px solid var(--color-line); border-radius: 9px; background: var(--color-surface-raised); color: var(--color-ink-soft); font-size: 11px; line-height: 1.35; }
+.journey-step.current { border-color: var(--color-primary); background: var(--color-primary-soft); color: var(--color-ink); }
+.journey-step input { accent-color: var(--color-primary); vertical-align: -2px; margin-right: 4px; }
+.option-tag { display: inline-flex; align-items: center; min-height: 23px; padding: 3px 8px; border: 1px solid var(--color-line-strong); border-radius: 999px; color: var(--color-ink-soft); font-size: 11px; white-space: nowrap; }
+.harness-layout { min-height: 0; flex: 1; display: grid; grid-template-columns: 174px minmax(0, 1.25fr) minmax(0, .95fr) minmax(0, .95fr); grid-template-rows: minmax(0, 1fr) 116px; gap: 8px; padding: 8px 10px; }
+.brick-panel { grid-column: 1; grid-row: 1 / 3; }
+.conversation-pane { grid-column: 2; grid-row: 1; position: relative; }
+.context-pane { grid-column: 3; grid-row: 1; }
+.orchestration-pane { grid-column: 4; grid-row: 1; }
+.architecture-pane { grid-column: 2 / 5; grid-row: 2; }
+.harness-layout .pane { display: flex; flex-direction: column; border-radius: 10px; }
+.harness-layout .pane-head { min-height: 37px; padding: 6px 9px; }
+.harness-layout .pane-head h2 { font-size: 13px; }
+.brick-list { display: grid; gap: 5px; padding: 7px; }
+.brick-row { min-height: 31px; padding: 5px 6px; font-size: 11px; }
+.switch { width: auto; min-width: 37px; height: 18px; padding: 0 4px; font-size: 9px; }
+.mini-chip { display: inline-flex; align-items: center; min-height: 20px; padding: 2px 6px; border: 1px solid var(--color-line); border-radius: 999px; color: var(--color-ink-soft); font-size: 10px; white-space: nowrap; }
+.mini-chip.ok { border-color: var(--color-state-ok); background: var(--color-discipline-context-soft); color: var(--color-state-ok); }
+.welcome-card { margin: 8px; padding: 10px; }
+.welcome-card h2 { margin: 5px 0; font-size: 15px; }
+.welcome-card p { margin: 3px 0 7px; font-size: 12px; }
+.welcome-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.welcome-actions button { min-height: 30px; padding: 5px 8px; font-size: 11px; }
+.empty-state { display: grid; align-content: center; min-height: 110px; height: auto; flex: 1; margin: 8px; padding: 12px; border: 1px solid var(--color-line); border-radius: 10px; color: var(--color-ink-soft); text-align: center; font-size: 12px; }
+.empty-state strong { display: block; margin-bottom: 5px; color: var(--color-ink); font-family: var(--typography-heading-font-family); }
+.micro-copy { margin-top: 7px; color: var(--color-ink-soft); font-size: 11px; line-height: 1.35; }
+.chat-stack { display: grid; align-content: start; gap: 7px; padding: 8px; }
+.chat-bubble { max-width: 95%; padding: 8px 9px; border: 1px solid var(--color-line); border-radius: 11px; background: var(--color-surface); font-size: 12px; line-height: 1.4; }
+.chat-bubble.user { margin-left: auto; border-color: var(--color-primary); background: var(--color-primary-soft); }
+.chat-label { margin-bottom: 3px; color: var(--color-ink-soft); font-size: 10px; font-weight: 600; }
+.prompt-list { display: grid; gap: 5px; margin: 7px 8px; }
+.prompt-chip { padding: 5px 7px; border: 1px solid var(--color-line); border-radius: 8px; background: var(--color-surface); color: var(--color-ink-soft); font-size: 11px; text-align: left; }
+.composer { display: flex; align-items: center; gap: 6px; margin: 6px 8px 8px; }
+.composer .field { min-width: 0; flex: 1; min-height: 30px; font-size: 11px; }
+.composer .primary { min-height: 30px; padding: 5px 8px; font-size: 11px; }
+.suggestions-label { margin: 8px 8px 0; color: var(--color-ink-soft); font-size: 10px; font-weight: 600; }
+.task-inline { margin: 8px; padding: 7px 8px; border-left: 3px solid var(--color-primary); border-radius: 0 8px 8px 0; background: var(--color-primary-soft); color: var(--color-ink); font-size: 11px; line-height: 1.4; }
+.scenario-help { position: absolute; z-index: 3; top: 46px; left: 12px; width: min(285px, calc(100% - 24px)); padding: 12px; border: 1px solid var(--color-primary); border-radius: 11px; background: var(--color-surface-raised); box-shadow: 0 12px 30px #0008; font-size: 12px; line-height: 1.4; }
+.scenario-help strong { display: block; margin-bottom: 5px; color: var(--color-primary); }
+.scenario-help button { float: right; min-height: 26px; margin-top: 8px; padding: 3px 8px; }
+.timeline { display: grid; gap: 7px; padding: 8px; }
+.timeline-item { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 6px; align-items: start; padding: 6px; border: 1px solid var(--color-line); border-radius: 8px; color: var(--color-ink-soft); font-size: 10px; line-height: 1.35; }
+.timeline-item.active { border-color: var(--color-primary); background: var(--color-primary-soft); color: var(--color-ink); }
+.timeline-num { display: grid; place-items: center; width: 19px; height: 19px; border-radius: 50%; background: var(--color-surface); color: var(--color-primary); font-size: 10px; font-weight: 700; }
+.context-card { margin: 8px; padding: 8px; border: 1px solid var(--color-line); border-radius: 9px; background: var(--color-surface); font-size: 11px; }
+.context-card h3 { margin-bottom: 5px; font-size: 12px; }
+.context-card p { color: var(--color-ink-soft); line-height: 1.4; }
+.context-card code { display: block; margin-top: 6px; padding: 6px; border: 1px solid var(--color-line); border-radius: 6px; background: var(--color-surface-raised); color: var(--color-ink); font: 10px / 1.4 var(--typography-code-font-family); overflow-wrap: anywhere; }
+.architecture-body { display: flex; align-items: center; justify-content: space-between; gap: 9px; min-height: 0; flex: 1; padding: 8px 12px; }
+.diagram-local { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.diagram-node { display: grid; place-items: center; min-width: 88px; min-height: 42px; padding: 5px 8px; border: 1px solid var(--color-hosting-boundary); border-radius: 9px; background: var(--color-surface); text-align: center; font-size: 10px; line-height: 1.25; }
+.diagram-arrow { color: var(--color-primary); font-size: 15px; }
+.network-zone { display: grid; place-items: center; min-width: 175px; min-height: 52px; padding: 5px 10px; border: 1px dashed var(--color-hosting-network); border-radius: 10px; color: var(--color-ink-soft); font-size: 10px; text-align: center; }
+.bottom-bar { min-height: 48px; padding: 6px 10px; }
+.bottom-field { min-height: 32px; padding: 3px 7px; font-size: 10px; }
+.bottom-actions button { min-height: 30px; padding: 4px 8px; font-size: 10px; }
+.teacher-strip { min-height: 70px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 12px; border-bottom: 1px solid var(--color-line); background: var(--color-surface-raised); }
+.teacher-notes { min-width: 0; flex: 1; padding: 7px 9px; border: 1px solid var(--color-line); border-radius: 8px; color: var(--color-ink-soft); font-size: 11px; }
+.teacher-notes strong { color: var(--color-ink); }
+.teacher-controls { display: flex; align-items: center; gap: 6px; flex: none; }
+.teacher-controls .secondary, .teacher-controls .primary { min-height: 31px; padding: 4px 8px; font-size: 10px; }
+.memo-summary { display: grid; grid-template-columns: repeat(4, minmax(100px, 1fr)) auto; align-items: center; gap: 6px; width: 100%; }
+.memo-cell { padding: 5px 7px; border: 1px solid var(--color-line); border-radius: 8px; background: var(--color-surface); font-size: 10px; line-height: 1.25; }
+.memo-cell strong { display: block; margin-bottom: 2px; color: var(--color-ink); font-size: 10px; }
+.memo-disclaimer { color: var(--color-ink-soft); font-size: 9px; }
+.projection-four .demo-strip { min-height: 60px; }
+.projection-four .harness-layout { grid-template-columns: 150px minmax(0, 1.1fr) minmax(0, .9fr) minmax(0, .95fr); grid-template-rows: minmax(0, 1fr) 132px; padding: 10px 12px; gap: 10px; }
+.projection-four .chat-bubble { font-size: 16px; }
+.projection-four .timeline-item { font-size: 12px; }
+.projection-four .context-card { font-size: 13px; }
+.projection-four .architecture-body { padding: 9px 16px; }
+.projection-four .diagram-node { min-width: 125px; min-height: 54px; font-size: 13px; }
+.projection-two .harness-layout { grid-template-columns: 150px minmax(0, 1.45fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); padding: 10px 12px; gap: 10px; }
+.projection-two .architecture-pane, .projection-two .orchestration-pane { display: none; }
+.projection-two .brick-panel { grid-column: 1; grid-row: 1; }
+.projection-two .conversation-pane { grid-column: 2; grid-row: 1; }
+.projection-two .context-pane { grid-column: 3; grid-row: 1; }
+.projection-two .demo-strip { min-height: 80px; }
+.projection-two .demo-strip-tools { flex-direction: column; align-items: flex-end; }
+.collapsed-panel { min-height: 30px; padding: 4px 8px; font-size: 10px; }
+.security-page { height: 664px; padding: 17px 23px; }
+.security-page .security-heading { min-height: 50px; margin-bottom: 10px; }
+.security-heading p { margin-top: 4px; color: var(--color-ink-soft); font-size: 12px; }
+.security-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(380px, .8fr); gap: 12px; height: 488px; }
+.matrix-pane, .references-pane { padding: 13px 15px; }
+.matrix-pane .why { margin: 7px 0 10px; color: var(--color-ink-soft); font-size: 12px; line-height: 1.4; }
+.matrix-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.matrix-table th { padding: 8px; border-bottom: 1px solid var(--color-line-strong); color: var(--color-ink-soft); text-align: left; font-size: 11px; }
+.matrix-table td { padding: 10px 8px; border-bottom: 1px solid var(--color-line); vertical-align: middle; }
+.matrix-state { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 4px 8px; border-radius: 999px; font-weight: 600; white-space: nowrap; }
+.matrix-state.ok { border: 1px solid var(--color-state-ok); background: var(--color-discipline-context-soft); color: var(--color-state-ok); }
+.matrix-state.warn { border: 1px solid var(--color-warning-line); background: var(--color-warning-soft); color: var(--color-warning); }
+.matrix-state.block { border: 1px solid var(--color-state-blocked); background: var(--color-danger-soft); color: var(--color-state-blocked); }
+.state-icon { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.d3-c .matrix-state.ok { border-color: var(--color-accent); background: var(--color-accent-soft); color: var(--color-accent); }
+.security-controls { display: grid; gap: 9px; }
+.control-card { padding: 10px 11px; border: 1px solid var(--color-line); border-radius: 10px; background: var(--color-surface); }
+.control-card h3 { margin-bottom: 5px; font-size: 13px; }
+.control-card p { color: var(--color-ink-soft); font-size: 11px; line-height: 1.4; }
+.active-control { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px solid var(--color-line); font-size: 11px; }
+.active-control:first-of-type { margin-top: 6px; }
+.security-callout { padding: 10px 11px; border: 1px solid var(--color-state-blocked); border-radius: 10px; background: var(--color-danger-soft); }
+.security-callout strong { display: block; margin-bottom: 4px; color: var(--color-state-blocked); font-size: 12px; }
+.security-callout p { color: var(--color-ink); font-size: 11px; line-height: 1.4; }
+.references-foot { margin-top: auto; padding: 8px 10px; border: 1px solid var(--color-line); border-radius: 9px; color: var(--color-ink-soft); font-size: 11px; line-height: 1.4; }
+.annotations { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.annotation { scroll-margin-top: 12px; }
+.annotation .annotation-section { margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--color-line); }
+.annotation .annotation-section p { margin: 3px 0; }
+.annotation .annotation-section ul { margin: 3px 0 0; }
+.opinion { max-width: 1280px; margin: 4px auto 28px; padding: 16px 18px; border: 1px solid var(--color-line-strong); border-radius: var(--rounded-md); background: var(--color-surface-raised); }
+.opinion h2 { margin-bottom: 10px; font-size: 19px; }
+.opinion h3 { margin: 10px 0 3px; font-size: 14px; }
+.opinion p { color: var(--color-ink-soft); font-size: 13px; line-height: 1.45; }
+.frame-only .opinion { display: none; }
+@media (max-width: 1280px) { body:not(.frame-only) { padding: 12px; } .frame-outer { transform-origin: top left; } }
+</style>
+</head><body>
+  <header class="meta-head">
+    <h1>Variantes des décisions HarnessLab · Codex</h1>
+    <div class="meta-grid">
+      <span><strong>Agent</strong> Codex</span><span><strong>Modèle et version</strong> GPT-6</span><span><strong>Date</strong> 19 décembre 2026</span><span><strong>Temps passé</strong> non mesuré</span>
+      <span><strong>Coût</strong> inconnu</span><span><strong>Application lancée</strong> non</span><span><strong>Ce que je n'ai pas pu représenter</strong> le comportement réel du modèle, les valeurs d'une séance réelle, le calcul du coût local et l'écriture effective du mémo.</span><span><strong>Ressources</strong> styles repris de la première maquette ; police locale avec repli système.</span>
+    </div>
+  </header>
+  <main class="deck">
+    <nav class="controls" aria-label="Navigation entre les maquettes">
+      <button type="button" id="previous">Écran précédent</button><button type="button" id="next">Écran suivant</button><label for="screen-list">Écrans par décision</label>
+      <select id="screen-list">
+        <optgroup label="1 · Le public visé"><option value="d1-a">1 A · Formateur</option><option value="d1-b">1 B · Apprenant autonome</option><option value="d1-c">1 C · Français simple</option></optgroup>
+        <optgroup label="2 · La consigne du scénario"><option value="d2-a">2 a · Bulle automatique</option><option value="d2-b">2 b · Ligne À faire</option><option value="d2-c">2 c · Étapes à cocher</option></optgroup>
+        <optgroup label="3 · La couleur OK"><option value="d3-a">3 a · Vert HarnessLab</option><option value="d3-c">3 c · Or et pictogrammes</option></optgroup>
+        <optgroup label="13 · Le mode projection"><option value="d13-a">13 a · Quatre volets en scène</option><option value="d13-b">13 b · Deux volets en scène</option></optgroup>
+        <optgroup label="8 · Mode formateur et export"><option value="d8-a">8 a · Mode formateur</option><option value="d8-b">8 b · Mode et mémo exporté</option></optgroup>
+      </select>
+    </nav>
+    <div class="frame-outer"><div class="maquette-frame">
+      <section class="screen" id="d1-a" aria-label="Décision 1, option A, Harnais à l'arrivée pour le formateur">
+        <div class="appbar"><a class="brand" href="#d1-a"><span class="logo" aria-hidden="true">H</span>HarnessLab</a><nav class="app-links" aria-label="Pages"><a class="current" href="#d1-a">Harnais</a><a href="#d13-a">Atelier LLM</a><span class="tab-label">RAG</span><span class="tab-label">MCP</span><a href="#d3-a">Sécurité</a><a href="#d1-a">Modèles</a></nav><div class="app-actions"><button type="button">Affichage</button><button type="button" class="theme-toggle" data-theme-toggle>Thème clair</button></div></div>
+        <main class="demo-shell"><header class="demo-strip"><div class="demo-strip-main"><p class="eyebrow">Harnais · préparation de séance</p><h1>Préparez la démonstration</h1><p class="task-line">Le modèle est prêt. Choisissez un scénario quand vous souhaitez commencer.</p></div><div class="demo-strip-tools"><span class="mini-chip ok">Modèle local actif</span><span class="option-tag">Option A · formateur</span></div></header>
+          <div class="harness-layout">
+            <section class="pane brick-panel"><header class="pane-head"><h2>Briques du harnais</h2><button class="compact-actions" type="button">Masquer</button></header><div class="brick-list"><div class="brick-row off">Raisonnement <span class="switch">Éteint</span></div><div class="brick-row off">Mémoire courte <span class="switch">Éteinte</span></div><div class="brick-row off">Consigne système <span class="switch">Éteinte</span></div><div class="brick-row off">Outils <span class="switch">Éteints</span></div><div class="brick-row off">RAG <span class="switch">Éteint</span></div><div class="brick-row off">Garde-fous <span class="switch">Éteints</span></div><p class="micro-copy">Les volets restent synchronisés quand vous les masquez.</p></div></section>
+            <section class="pane conversation-pane"><header class="pane-head"><h2>Vue humain</h2><span class="mini-chip">Prête</span></header><div class="welcome-card"><p class="eyebrow">Pour le formateur</p><h2>Vous pilotez la séance</h2><p>Le formateur sélectionne le module à projeter et conduit les étapes avec la salle.</p><div class="welcome-actions"><button type="button" class="primary">Choisir un module à projeter</button></div></div><div class="empty-state"><div><strong>Aucune séance en cours</strong>Le Harnais garde ici la conversation que vous montrerez au groupe.</div></div></section>
+            <aside class="pane context-pane"><header class="pane-head"><h2>Contexte LLM</h2><span class="mini-chip">En attente</span></header><div class="empty-state"><div><strong>Le contexte apparaîtra ici</strong>Après le premier tour, vous pourrez montrer ce que le modèle a reçu.</div></div></aside>
+            <section class="pane orchestration-pane"><header class="pane-head"><h2>Orchestration</h2><button class="compact-actions" type="button">Masquer</button></header><div class="timeline"><div class="timeline-item active"><span class="timeline-num">1</span><span>Le harnais prépare le tour quand vous envoyez une demande.</span></div><div class="timeline-item"><span class="timeline-num">2</span><span>Le modèle produit une réponse ou demande un outil.</span></div><div class="timeline-item"><span class="timeline-num">3</span><span>Le harnais affiche le résultat.</span></div></div></section>
+            <section class="pane architecture-pane"><header class="pane-head"><h2>Schéma d'architecture</h2><button class="compact-actions" type="button">Masquer</button></header><div class="architecture-body"><div class="diagram-local"><span class="diagram-node">Vous</span><span class="diagram-arrow">→</span><span class="diagram-node">Harnais</span><span class="diagram-arrow">→</span><span class="diagram-node">Modèle local</span></div><div class="network-zone">Réseau · aucun échange actif</div></div></section>
+          </div><footer class="bottom-bar"><div class="bottom-group"><span class="bottom-field"><strong>Scénario</strong> Aucun choisi</span><span class="bottom-field"><span class="active-dot"></span><strong>Modèle</strong> Local, prêt</span></div><div class="bottom-actions"><button type="button" class="secondary">Réinitialiser</button><span class="mini-chip">Séance en salle</span></div></footer>
+        </main>
+      </section>
+      <section class="screen" id="d1-b" aria-label="Décision 1, option B, Harnais à l'arrivée pour l'apprenant autonome">
+        <div class="appbar"><a class="brand" href="#d1-b"><span class="logo" aria-hidden="true">H</span>HarnessLab</a><nav class="app-links" aria-label="Pages"><a class="current" href="#d1-b">Harnais</a><a href="#d13-a">Atelier LLM</a><span class="tab-label">RAG</span><span class="tab-label">MCP</span><a href="#d3-a">Sécurité</a><a href="#d1-b">Modèles</a></nav><div class="app-actions"><button type="button">Affichage</button><button type="button" class="theme-toggle" data-theme-toggle>Thème clair</button></div></div>
+        <main class="demo-shell"><header class="demo-strip"><div class="demo-strip-main"><p class="eyebrow">Harnais · votre séance</p><h1>Commencez par un exemple</h1><p class="task-line">Le modèle est prêt. Vous pouvez essayer une question seul.</p></div><div class="demo-strip-tools"><span class="mini-chip ok">Modèle local actif</span><span class="option-tag">Option B · autonomie</span></div></header>
+          <div class="harness-layout">
+            <section class="pane brick-panel"><header class="pane-head"><h2>Briques du harnais</h2><button class="compact-actions" type="button">Masquer</button></header><div class="brick-list"><div class="brick-row off">Raisonnement <span class="switch">Éteint</span></div><div class="brick-row off">Mémoire courte <span class="switch">Éteinte</span></div><div class="brick-row off">Consigne système <span class="switch">Éteinte</span></div><div class="brick-row off">Outils <span class="switch">Éteints</span></div><div class="brick-row off">RAG <span class="switch">Éteint</span></div><div class="brick-row off">Garde-fous <span class="switch">Éteints</span></div></div></section>
+            <section class="pane conversation-pane"><header class="pane-head"><h2>Vue humain</h2><span class="mini-chip">Premier pas</span></header><div class="welcome-card"><p class="eyebrow">Exemple familier</p><h2>Expliquer simplement</h2><p>Demandez au modèle d'expliquer un sujet, puis demandez un exemple avec les livres d'une bibliothèque.</p><div class="welcome-actions"><button type="button" class="primary">Choisir « Expliquer simplement »</button><button type="button" class="secondary">Explorer librement</button></div></div><div class="empty-state"><div><strong>Aucun scénario choisi</strong>Votre premier essai apparaîtra ici.</div></div></section>
+            <aside class="pane context-pane"><header class="pane-head"><h2>Contexte LLM</h2><span class="mini-chip">En attente</span></header><div class="empty-state"><div><strong>Ce que le modèle reçoit</strong>Après votre demande, voyez les mots et les outils qui lui sont donnés.</div></div></aside>
+            <section class="pane orchestration-pane"><header class="pane-head"><h2>Orchestration</h2><button class="compact-actions" type="button">Masquer</button></header><div class="timeline"><div class="timeline-item active"><span class="timeline-num">1</span><span>Vous choisissez une question.</span></div><div class="timeline-item"><span class="timeline-num">2</span><span>Le harnais la transmet au modèle.</span></div><div class="timeline-item"><span class="timeline-num">3</span><span>La réponse revient ici.</span></div></div></section>
+            <section class="pane architecture-pane"><header class="pane-head"><h2>Schéma d'architecture</h2><button class="compact-actions" type="button">Masquer</button></header><div class="architecture-body"><div class="diagram-local"><span class="diagram-node">Vous</span><span class="diagram-arrow">→</span><span class="diagram-node">Harnais</span><span class="diagram-arrow">→</span><span class="diagram-node">Modèle local</span></div><div class="network-zone">Réseau · aucun échange actif</div></div></section>
+          </div><footer class="bottom-bar"><div class="bottom-group"><span class="bottom-field"><strong>Scénario</strong> Aucun choisi</span><span class="bottom-field"><span class="active-dot"></span><strong>Modèle</strong> Local, prêt</span></div><div class="bottom-actions"><button type="button" class="secondary">Voir les exemples</button></div></footer>
+        </main>
+      </section>
+      <section class="screen" id="d1-c" aria-label="Décision 1, option C, Harnais à l'arrivée en français simple">
+        <div class="appbar"><a class="brand" href="#d1-c"><span class="logo" aria-hidden="true">H</span>HarnessLab</a><nav class="app-links" aria-label="Pages"><a class="current" href="#d1-c">Harnais</a><a href="#d13-a">Atelier LLM</a><span class="tab-label">RAG</span><span class="tab-label">MCP</span><a href="#d3-a">Sécurité</a><a href="#d1-c">Modèles</a></nav><div class="app-actions"><button type="button">Affichage · français simple</button><button type="button" class="theme-toggle" data-theme-toggle>Thème clair</button></div></div>
+        <main class="demo-shell"><header class="demo-strip"><div class="demo-strip-main"><p class="eyebrow">Harnais · votre séance</p><h1>Commencez par un exemple</h1><p class="task-line">Le modèle est prêt. Vous pouvez essayer une question, seul ou avec un enfant.</p></div><div class="demo-strip-tools"><span class="mini-chip ok">Modèle prêt</span><span class="option-tag">Option C · français simple</span></div></header>
+          <div class="harness-layout">
+            <section class="pane brick-panel"><header class="pane-head"><h2>Briques</h2><button class="compact-actions" type="button">Cacher</button></header><div class="brick-list"><div class="brick-row off">Réflexion <span class="switch">Arrêt</span></div><div class="brick-row off">Mémoire courte <span class="switch">Arrêt</span></div><div class="brick-row off">Consigne système <span class="switch">Arrêt</span></div><div class="brick-row off">Outils <span class="switch">Arrêt</span></div><div class="brick-row off">Documents <span class="switch">Arrêt</span></div><div class="brick-row off">Règles de sécurité <span class="switch">Arrêt</span></div></div></section>
+            <section class="pane conversation-pane"><header class="pane-head"><h2>Votre conversation</h2><span class="mini-chip">Prêt</span></header><div class="welcome-card"><p class="eyebrow">Un exemple facile</p><h2>Expliquer simplement</h2><p>Demandez une explication, puis demandez un exemple avec des livres ou un club.</p><div class="welcome-actions"><button type="button" class="primary">Choisir cet exemple</button><button type="button" class="secondary">Essayer autre chose</button></div></div><div class="empty-state"><div><strong>Rien n'a été choisi</strong>Quand vous commencez, votre échange apparaît ici.</div></div></section>
+            <aside class="pane context-pane"><header class="pane-head"><h2>Ce que le modèle reçoit (Contexte LLM)</h2></header><div class="empty-state"><div><strong>Ce que le modèle voit</strong>Cette partie montre les mots envoyés au modèle.</div></div></aside>
+            <section class="pane orchestration-pane"><header class="pane-head"><h2>Étapes du harnais (Orchestration)</h2><button class="compact-actions" type="button">Cacher</button></header><div class="timeline"><div class="timeline-item active"><span class="timeline-num">1</span><span>Vous posez une question.</span></div><div class="timeline-item"><span class="timeline-num">2</span><span>Le harnais la donne au modèle.</span></div><div class="timeline-item"><span class="timeline-num">3</span><span>Le modèle répond ici.</span></div></div></section>
+            <section class="pane architecture-pane"><header class="pane-head"><h2>Dessin du harnais (Schéma d'architecture)</h2><button class="compact-actions" type="button">Cacher</button></header><div class="architecture-body"><div class="diagram-local"><span class="diagram-node">Vous</span><span class="diagram-arrow">→</span><span class="diagram-node">Harnais · l'application autour du modèle</span><span class="diagram-arrow">→</span><span class="diagram-node">Modèle sur ce PC</span></div><div class="network-zone">Internet · aucun échange</div></div></section>
+          </div><footer class="bottom-bar"><div class="bottom-group"><span class="bottom-field"><strong>Exemple</strong> Aucun choisi</span><span class="bottom-field"><span class="active-dot"></span><strong>Modèle</strong> Prêt sur ce PC</span></div><div class="bottom-actions"><button type="button" class="secondary">Aide</button></div></footer>
+        </main>
+      </section>
+      <section class="screen" id="d2-a" aria-label="Décision 2, option a, bulle de consigne ouverte automatiquement">
+        <div class="appbar"><a class="brand" href="#d2-a"><span class="logo" aria-hidden="true">H</span>HarnessLab</a><nav class="app-links" aria-label="Pages"><a class="current" href="#d2-a">Harnais</a><a href="#d13-a">Atelier LLM</a><span class="tab-label">RAG</span><span class="tab-label">MCP</span><a href="#d3-a">Sécurité</a><a href="#d1-a">Modèles</a></nav><div class="app-actions"><button type="button">Affichage</button><button type="button" class="theme-toggle" data-theme-toggle>Thème clair</button></div></div>
+        <main class="demo-shell"><header class="demo-strip"><div class="demo-strip-main"><p class="eyebrow">Scénario · module 1</p><h1>LLM nu</h1><p class="task-line">Juste choisi · aucun message envoyé</p></div><div class="demo-strip-tools"><span class="mini-chip ok">Modèle local actif</span><span class="option-tag">Option a · détail ouvert</span></div></header>
+          <div class="harness-layout">
+            <section class="pane brick-panel"><header class="pane-head"><h2>Briques du harnais</h2><button class="compact-actions" type="button">Masquer</button></header><div class="brick-list"><div class="brick-row off">Raisonnement <span class="switch">Éteint</span></div><div class="brick-row off">Mémoire courte <span class="switch">Éteinte</span></div><div class="brick-row off">Consigne système <span class="switch">Éteinte</span></div><div class="brick-row off">Outils <span class="switch">Éteints</span></div><div class="brick-row off">RAG <span class="switch">Éteint</span></div><div class="brick-row off">Garde-fous <span class="switch">Éteints</span></div></div></section>
+            <section class="pane conversation-pane"><header class="pane-head"><h2>Vue humain</h2><button class="compact-actions" type="button">Consigne complète</button></header><p class="suggestions-label">Prompts suggérés</p><div class="prompt-list"><div class="prompt-chip">Quelle heure est-il ?</div><div class="prompt-chip">Que peut faire un modèle sans outils ?</div></div><div class="composer"><input class="field" aria-label="Votre message" value="Écrivez votre question" readonly><button type="button" class="primary">Envoyer</button></div><div class="scenario-help" role="note" aria-label="Consigne du scénario ouverte automatiquement"><button type="button" class="secondary">Fermer</button><strong>Consigne du scénario</strong><p>Envoyez une question qui demande une information du moment. Observez si le modèle sait répondre sans outil.</p><p class="micro-copy"><strong>À retenir :</strong> le modèle ne consulte pas votre ordinateur tout seul.</p></div></section>
+            <aside class="pane context-pane"><header class="pane-head"><h2>Contexte LLM</h2><span class="mini-chip">Avant le premier tour</span></header><div class="empty-state"><div><strong>Aucun message transmis</strong>Le contexte apparaît après l'envoi.</div></div></aside>
+            <section class="pane orchestration-pane"><header class="pane-head"><h2>Orchestration</h2><button class="compact-actions" type="button">Masquer</button></header><div class="timeline"><div class="timeline-item active"><span class="timeline-num">1</span><span>Scénario choisi.</span></div><div class="timeline-item"><span class="timeline-num">2</span><span>En attente de votre premier envoi.</span></div></div></section>
+            <section class="pane architecture-pane"><header class="pane-head"><h2>Schéma d'architecture</h2><button class="compact-actions" type="button">Masquer</button></header><div class="architecture-body"><div class="diagram-local"><span class="diagram-node">Vous</span><span class="diagram-arrow">→</span><span class="diagram-node">Harnais</span><span class="diagram-arrow">→</span><span class="diagram-node">Modèle local</span></div><div class="network-zone">Réseau · aucun échange</div></div></section>
+          </div><footer class="bottom-bar"><div class="bottom-group"><span class="bottom-field"><strong>Scénario</strong> LLM nu</span><span class="bottom-field"><span class="active-dot"></span><strong>Modèle</strong> Local, prêt</span></div><div class="bottom-actions"><button type="button" class="secondary">Rejouer</button><span class="why-disabled">Aucun tour à rejouer.</span></div></footer>
+        </main>
+      </section>
+      <section class="screen" id="d2-b" aria-label="Décision 2, option b, ligne À faire au-dessus des prompts suggérés">
+        <div class="appbar"><a class="brand" href="#d2-b"><span class="logo" aria-hidden="true">H</span>HarnessLab</a><nav class="app-links" aria-label="Pages"><a class="current" href="#d2-b">Harnais</a><a href="#d13-a">Atelier LLM</a><span class="tab-label">RAG</span><span class="tab-label">MCP</span><a href="#d3-a">Sécurité</a><a href="#d1-a">Modèles</a></nav><div class="app-actions"><button type="button">Affichage</button><button type="button" class="theme-toggle" data-theme-toggle>Thème clair</button></div></div>
+        <main class="demo-shell"><header class="demo-strip"><div class="demo-strip-main"><p class="eyebrow">Scénario · module 1</p><h1>LLM nu</h1><p class="task-line"><strong>À faire :</strong> demandez une information du moment, puis observez ce que le modèle sait sans outil.</p></div><div class="demo-strip-tools"><span class="mini-chip ok">Modèle local actif</span><span class="option-tag">Option b · consigne visible</span></div></header>
+          <div class="harness-layout">
+            <section class="pane brick-panel"><header class="pane-head"><h2>Briques du harnais</h2><button class="compact-actions" type="button">Masquer</button></header><div class="brick-list"><div class="brick-row off">Raisonnement <span class="switch">Éteint</span></div><div class="brick-row off">Mémoire courte <span class="switch">Éteinte</span></div><div class="brick-row off">Consigne système <span class="switch">Éteinte</span></div><div class="brick-row off">Outils <span class="switch">Éteints</span></div><div class="brick-row off">RAG <span class="switch">Éteint</span></div><div class="brick-row off">Garde-fous <span class="switch">Éteints</span></div></div></section>
+            <section class="pane conversation-pane"><header class="pane-head"><h2>Vue humain</h2><button class="compact-actions" type="button">i · détail</button></header><div class="task-inline"><strong>À faire :</strong> demandez une information du moment, puis regardez si le modèle sait répondre sans outil.</div><p class="suggestions-label">Prompts suggérés</p><div class="prompt-list"><div class="prompt-chip">Quelle heure est-il ?</div><div class="prompt-chip">Que peut faire un modèle sans outils ?</div></div><div class="composer"><input class="field" aria-label="Votre message" value="Écrivez votre question" readonly><button type="button" class="primary">Envoyer</button></div></section>
+            <aside class="pane context-pane"><header class="pane-head"><h2>Contexte LLM</h2><span class="mini-chip">Avant le premier tour</span></header><div class="empty-state"><div><strong>Aucun message transmis</strong>Le contexte apparaît après l'envoi.</div></div></aside>
+            <section class="pane orchestration-pane"><header class="pane-head"><h2>Orchestration</h2><button class="compact-actions" type="button">Masquer</button></header><div class="timeline"><div class="timeline-item active"><span class="timeline-num">1</span><span>Scénario choisi.</span></div><div class="timeline-item"><span class="timeline-num">2</span><span>En attente de votre premier envoi.</span></div></div></section>
+            <section class="pane architecture-pane"><header class="pane-head"><h2>Schéma d'architecture</h2><button class="compact-actions" type="button">Masquer</button></header><div class="architecture-body"><div class="diagram-local"><span class="diagram-node">Vous</span><span class="diagram-arrow">→</span><span class="diagram-node">Harnais</span><span class="diagram-arrow">→</span><span class="diagram-node">Modèle local</span></div><div class="network-zone">Réseau · aucun échange</div></div></section>
+          </div><footer class="bottom-bar"><div class="bottom-group"><span class="bottom-field"><strong>Scénario</strong> LLM nu</span><span class="bottom-field"><span class="active-dot"></span><strong>Modèle</strong> Local, prêt</span></div><div class="bottom-actions"><button type="button" class="secondary">Consigne complète</button></div></footer>
+        </main>
+      </section>
+      <section class="screen" id="d2-c" aria-label="Décision 2, option c, consigne en étapes à cocher">
+        <div class="appbar"><a class="brand" href="#d2-c"><span class="logo" aria-hidden="true">H</span>HarnessLab</a><nav class="app-links" aria-label="Pages"><a class="current" href="#d2-c">Harnais</a><a href="#d13-a">Atelier LLM</a><span class="tab-label">RAG</span><span class="tab-label">MCP</span><a href="#d3-a">Sécurité</a><a href="#d1-a">Modèles</a></nav><div class="app-actions"><button type="button">Affichage</button><button type="button" class="theme-toggle" data-theme-toggle>Thème clair</button></div></div>
+        <main class="demo-shell"><header class="demo-strip has-journey"><div class="demo-strip-main"><p class="eyebrow">Scénario · module 1</p><h1>LLM nu</h1><p class="task-line">Avant le premier envoi · parcours en trois étapes</p></div><div class="demo-strip-tools"><span class="mini-chip ok">Modèle local actif</span><span class="option-tag">Option c · bandeau ouvert</span></div><div class="journey-banner" aria-label="Consigne du scénario en trois étapes"><label class="journey-step current"><input type="checkbox" checked>Ce que vous allez voir · le modèle répond sans outil.</label><label class="journey-step"><input type="checkbox">À faire · demandez une information du moment.</label><label class="journey-step"><input type="checkbox">À retenir · vérifiez ce que le modèle sait vraiment.</label></div></header>
+          <div class="harness-layout">
+            <section class="pane brick-panel"><header class="pane-head"><h2>Briques du harnais</h2><button class="compact-actions" type="button">Masquer</button></header><div class="brick-list"><div class="brick-row off">Raisonnement <span class="switch">Éteint</span></div><div class="brick-row off">Mémoire courte <span class="switch">Éteinte</span></div><div class="brick-row off">Consigne système <span class="switch">Éteinte</span></div><div class="brick-row off">Outils <span class="switch">Éteints</span></div><div class="brick-row off">RAG <span class="switch">Éteint</span></div><div class="brick-row off">Garde-fous <span class="switch">Éteints</span></div></div></section>
+            <section class="pane conversation-pane"><header class="pane-head"><h2>Vue humain</h2><button class="compact-actions" type="button">Réduire le parcours</button></header><p class="suggestions-label">Prompts suggérés</p><div class="prompt-list"><div class="prompt-chip">Quelle heure est-il ?</div><div class="prompt-chip">Que peut faire un modèle sans outils ?</div></div><div class="composer"><input class="field" aria-label="Votre message" value="Écrivez votre question" readonly><button type="button" class="primary">Envoyer</button></div><p class="micro-copy" style="margin-left:8px">Vous pouvez ouvrir la consigne avec le bouton « i ».</p></section>
+            <aside class="pane context-pane"><header class="pane-head"><h2>Contexte LLM</h2><span class="mini-chip">Avant le premier tour</span></header><div class="empty-state"><div><strong>Aucun message transmis</strong>Le contexte apparaît après l'envoi.</div></div></aside>
+            <section class="pane orchestration-pane"><header class="pane-head"><h2>Orchestration</h2><button class="compact-actions" type="button">Masquer</button></header><div class="timeline"><div class="timeline-item active"><span class="timeline-num">1</span><span>Scénario choisi.</span></div><div class="timeline-item"><span class="timeline-num">2</span><span>En attente de votre premier envoi.</span></div></div></section>
+            <section class="pane architecture-pane"><header class="pane-head"><h2>Schéma d'architecture</h2><button class="compact-actions" type="button">Masquer</button></header><div class="architecture-body"><div class="diagram-local"><span class="diagram-node">Vous</span><span class="diagram-arrow">→</span><span class="diagram-node">Harnais</span><span class="diagram-arrow">→</span><span class="diagram-node">Modèle local</span></div><div class="network-zone">Réseau · aucun échange</div></div></section>
+          </div><footer class="bottom-bar"><div class="bottom-group"><span class="bottom-field"><strong>Scénario</strong> LLM nu</span><span class="bottom-field"><span class="active-dot"></span><strong>Modèle</strong> Local, prêt</span></div><div class="bottom-actions"><button type="button" class="secondary">Envoyer un exemple</button></div></footer>
+        </main>
+      </section>
+      <section class="screen" id="d3-a" aria-label="Décision 3, option a, page Sécurité avec OK vert doux">
+        <div class="appbar"><a class="brand" href="#d3-a"><span class="logo" aria-hidden="true">H</span>HarnessLab</a><nav class="app-links" aria-label="Pages"><a href="#d1-a">Harnais</a><a href="#d13-a">Atelier LLM</a><span class="tab-label">RAG</span><span class="tab-label">MCP</span><a class="current" href="#d3-a">Sécurité</a><a href="#d1-a">Modèles</a></nav><div class="app-actions"><button type="button">Affichage</button><button type="button" class="theme-toggle" data-theme-toggle>Thème clair</button></div></div>
+        <main class="security-page"><header class="security-heading"><div><p class="eyebrow">Sécurité · contrôles actifs</p><h1>Matrice des risques</h1><p>Le harnais applique une règle avant l'action, selon le contrôle concerné.</p></div><span class="option-tag">Option a · vert HarnessLab et pictogrammes</span></header>
+          <div class="security-grid">
+            <section class="pane matrix-pane"><div class="section-title"><h2>Actions et contrôles</h2><span class="mini-chip">Hooks H1 et H5 actifs</span></div><p class="why">Le modèle propose une action. Le harnais applique le contrôle nommé dans la dernière colonne.</p><table class="matrix-table"><thead><tr><th>Action</th><th>Niveau</th><th>Contrôle actif</th></tr></thead><tbody>
+              <tr><td>Lire un fichier confidentiel</td><td>Élevé</td><td><span class="matrix-state block"><svg class="state-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m9 9 6 6m0-6-6 6"></path></svg>H1 · bloqué</span></td></tr>
+              <tr><td>Envoyer un résumé par Internet</td><td>À examiner</td><td><span class="matrix-state warn"><svg class="state-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 22 21H2Z"></path><path d="M12 9v5"></path><path d="M12 17.5v.1"></path></svg>H5 · votre choix</span></td></tr>
+              <tr><td>Lire un document public</td><td>Faible</td><td><span class="matrix-state ok"><svg class="state-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m7.5 12.5 3 3 6-7"></path></svg>OK · permis</span></td></tr>
+            </tbody></table><div class="matrix-legend"><span class="matrix-state ok"><svg class="state-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m7.5 12.5 3 3 6-7"></path></svg>OK · réussi · faible</span><span class="matrix-state warn"><svg class="state-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 22 21H2Z"></path><path d="M12 9v5"></path><path d="M12 17.5v.1"></path></svg>À examiner</span><span class="matrix-state block"><svg class="state-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m9 9 6 6m0-6-6 6"></path></svg>Bloqué</span></div></section>
+            <aside class="pane references-pane"><h2>Contrôles du scénario « Hooks »</h2><div class="security-controls"><article class="control-card"><h3>Événement du Harnais</h3><p>Le modèle demande la lecture de « confidentiel.txt ». H1 bloque la demande avant que l'outil ouvre le fichier.</p><div class="active-control"><span>Hook H1 · avant l'outil</span><span class="mini-chip">Actif</span></div></article><article class="security-callout"><strong>Garde-fous ne lisent pas le document</strong><p>Ils examinent la consigne principale. Le hook H1 bloque la lecture du fichier confidentiel avant l'outil ; aucun contenu du fichier ne lui est transmis.</p></article><article class="control-card"><h3>Après le blocage</h3><p>Une demande d'envoi par Internet attend H5. Vous pouvez la refuser avant que des données quittent ce poste.</p><div class="active-control"><span>Hook H5 · validation humaine</span><span class="mini-chip">En attente</span></div></article></div><p class="references-foot">Les pictogrammes donnent une seconde indication : coche, triangle ou croix. Le texte garde le sens de chaque état.</p></aside>
+          </div>
+        </main>
+      </section>
+      <section class="screen d3-c" id="d3-c" aria-label="Décision 3, option c, page Sécurité avec état OK en or et pictogrammes">
+        <div class="appbar"><a class="brand" href="#d3-c"><span class="logo" aria-hidden="true">H</span>HarnessLab</a><nav class="app-links" aria-label="Pages"><a href="#d1-a">Harnais</a><a href="#d13-a">Atelier LLM</a><span class="tab-label">RAG</span><span class="tab-label">MCP</span><a class="current" href="#d3-c">Sécurité</a><a href="#d1-a">Modèles</a></nav><div class="app-actions"><button type="button">Affichage</button><button type="button" class="theme-toggle" data-theme-toggle>Thème clair</button></div></div>
+        <main class="security-page"><header class="security-heading"><div><p class="eyebrow">Sécurité · contrôles actifs</p><h1>Matrice des risques</h1><p>Le harnais applique une règle avant l'action, selon le contrôle concerné.</p></div><span class="option-tag">Option c · or actuel et pictogrammes</span></header>
+          <div class="security-grid">
+            <section class="pane matrix-pane"><div class="section-title"><h2>Actions et contrôles</h2><span class="mini-chip">Hooks H1 et H5 actifs</span></div><p class="why">Le modèle propose une action. Le harnais applique le contrôle nommé dans la dernière colonne.</p><table class="matrix-table"><thead><tr><th>Action</th><th>Niveau</th><th>Contrôle actif</th></tr></thead><tbody>
+              <tr><td>Lire un fichier confidentiel</td><td>Élevé</td><td><span class="matrix-state block"><svg class="state-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m9 9 6 6m0-6-6 6"></path></svg>H1 · bloqué</span></td></tr>
+              <tr><td>Envoyer un résumé par Internet</td><td>À examiner</td><td><span class="matrix-state warn"><svg class="state-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 22 21H2Z"></path><path d="M12 9v5"></path><path d="M12 17.5v.1"></path></svg>H5 · votre choix</span></td></tr>
+              <tr><td>Lire un document public</td><td>Faible</td><td><span class="matrix-state ok"><svg class="state-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m7.5 12.5 3 3 6-7"></path></svg>OK</span></td></tr>
+            </tbody></table><div class="matrix-legend"><span class="matrix-state ok"><svg class="state-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m7.5 12.5 3 3 6-7"></path></svg>OK</span><span class="matrix-state warn"><svg class="state-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 22 21H2Z"></path><path d="M12 9v5"></path><path d="M12 17.5v.1"></path></svg>À examiner</span><span class="matrix-state block"><svg class="state-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m9 9 6 6m0-6-6 6"></path></svg>Bloqué</span></div></section>
+            <aside class="pane references-pane"><h2>Contrôles du scénario « Hooks »</h2><div class="security-controls"><article class="control-card"><h3>Événement du Harnais</h3><p>Le modèle demande la lecture de « confidentiel.txt ». H1 bloque la demande avant que l'outil ouvre le fichier.</p><div class="active-control"><span>Hook H1 · avant l'outil</span><span class="mini-chip">Actif</span></div></article><article class="security-callout"><strong>Garde-fous ne lisent pas le document</strong><p>Ils examinent la consigne principale. Le hook H1 bloque la lecture du fichier confidentiel avant l'outil ; aucun contenu du fichier ne lui est transmis.</p></article><article class="control-card"><h3>Après le blocage</h3><p>Une demande d'envoi par Internet attend H5. Vous pouvez la refuser avant que des données quittent ce poste.</p><div class="active-control"><span>Hook H5 · validation humaine</span><span class="mini-chip">En attente</span></div></article></div><p class="references-foot">L'or signifie « OK » comme dans la charte actuelle. Les pictogrammes le distinguent de l'avertissement.</p></aside>
+          </div>
+        </main>
+      </section>
+      <section class="screen projection-four" id="d13-a" aria-label="Décision 13, option a, quatre volets agrandis en projection">
+        <div class="appbar"><a class="brand" href="#d13-a"><span class="logo" aria-hidden="true">H</span>HarnessLab · Harnais</a><span class="mini-chip">Mode projection</span><div class="app-actions"><button type="button">Quitter la projection</button><button type="button" class="theme-toggle" data-theme-toggle>Thème clair</button></div></div>
+        <main class="demo-shell"><header class="demo-strip"><div class="demo-strip-main"><p class="eyebrow">Module 1 · après le premier tour</p><h1>LLM nu</h1><p class="task-line"><strong>À faire :</strong> observez ce que le modèle sait et ce qui lui manque.</p></div><div class="demo-strip-tools"><span class="mini-chip ok">Modèle local</span><span class="option-tag">Option a · quatre volets visibles</span></div></header>
+          <div class="harness-layout">
+            <section class="pane brick-panel"><header class="pane-head"><h2>Briques</h2><button class="compact-actions" type="button">Masquer</button></header><div class="brick-list"><div class="brick-row off">Raisonnement <span class="switch">Éteint</span></div><div class="brick-row off">Mémoire courte <span class="switch">Éteinte</span></div><div class="brick-row off">Consigne système <span class="switch">Éteinte</span></div><div class="brick-row off">Outils <span class="switch">Éteints</span></div><div class="brick-row off">RAG <span class="switch">Éteint</span></div><div class="brick-row off">Garde-fous <span class="switch">Éteints</span></div></div></section>
+            <section class="pane conversation-pane"><header class="pane-head"><h2>Vue humain</h2><span class="mini-chip">Question et réponse</span></header><div class="chat-stack"><article class="chat-bubble user"><div class="chat-label">Vous</div>Quelle heure est-il ?</article><article class="chat-bubble"><div class="chat-label">Réponse du modèle</div>Je ne peux pas connaître l'heure actuelle sans accès à une horloge ou à un outil.</article></div></section>
+            <aside class="pane context-pane"><header class="pane-head"><h2>Contexte LLM</h2><span class="mini-chip">Reçu par le modèle</span></header><div class="context-card"><h3>Une question, rien de plus</h3><p>Le modèle ne lit ni l'horloge de votre ordinateur ni Internet.</p><span class="mini-chip">Aucune brique active</span><code>Votre message : « Quelle heure est-il ? »</code></div></aside>
+            <section class="pane orchestration-pane"><header class="pane-head"><h2>Orchestration</h2><span class="mini-chip">Tour terminé</span></header><div class="timeline"><div class="timeline-item"><span class="timeline-num">1</span><span>Le harnais prépare le contexte.</span></div><div class="timeline-item"><span class="timeline-num">2</span><span>Le modèle répond sans outil.</span></div><div class="timeline-item active"><span class="timeline-num">3</span><span>Le harnais affiche la réponse.</span></div></div></section>
+            <section class="pane architecture-pane"><header class="pane-head"><h2>Schéma d'architecture</h2><span class="mini-chip">Bande ajustée à l'écran</span></header><div class="architecture-body"><div class="diagram-local"><span class="diagram-node">Vous</span><span class="diagram-arrow">→</span><span class="diagram-node">Harnais</span><span class="diagram-arrow">→</span><span class="diagram-node">Modèle local</span></div><div class="network-zone">Réseau · aucun échange dans ce tour</div></div></section>
+          </div><footer class="bottom-bar"><div class="bottom-group"><span class="bottom-field"><strong>Scénario</strong> LLM nu</span><span class="bottom-field"><span class="active-dot"></span><strong>Modèle actif</strong> Modèle local compact</span></div><div class="bottom-actions"><button type="button" class="secondary">Évaluer l'agent</button></div></footer>
+        </main>
+      </section>
+      <section class="screen projection-two" id="d13-b" aria-label="Décision 13, option b, deux volets en scène et deux masqués">
+        <div class="appbar"><a class="brand" href="#d13-b"><span class="logo" aria-hidden="true">H</span>HarnessLab · Harnais</a><span class="mini-chip">Mode projection</span><div class="app-actions"><button type="button">Quitter la projection</button><button type="button" class="theme-toggle" data-theme-toggle>Thème clair</button></div></div>
+        <main class="demo-shell"><header class="demo-strip"><div class="demo-strip-main"><p class="eyebrow">Module 1 · après le premier tour</p><h1>LLM nu</h1><p class="task-line"><strong>À faire :</strong> observez ce que le modèle sait et ce qui lui manque.</p></div><div class="demo-strip-tools"><span class="option-tag">Option b · deux volets en scène</span><button type="button" class="secondary collapsed-panel">Ouvrir Orchestration</button><button type="button" class="secondary collapsed-panel">Ouvrir Schéma d'architecture</button></div></header>
+          <div class="harness-layout">
+            <section class="pane brick-panel"><header class="pane-head"><h2>Briques</h2><button class="compact-actions" type="button">Masquer</button></header><div class="brick-list"><div class="brick-row off">Raisonnement <span class="switch">Éteint</span></div><div class="brick-row off">Mémoire courte <span class="switch">Éteinte</span></div><div class="brick-row off">Consigne système <span class="switch">Éteinte</span></div><div class="brick-row off">Outils <span class="switch">Éteints</span></div><div class="brick-row off">RAG <span class="switch">Éteint</span></div><div class="brick-row off">Garde-fous <span class="switch">Éteints</span></div></div></section>
+            <section class="pane conversation-pane"><header class="pane-head"><h2>Vue humain</h2><span class="mini-chip">Question et réponse</span></header><div class="chat-stack"><article class="chat-bubble user"><div class="chat-label">Vous</div>Quelle heure est-il ?</article><article class="chat-bubble"><div class="chat-label">Réponse du modèle</div>Je ne peux pas connaître l'heure actuelle sans accès à une horloge ou à un outil.</article><p class="micro-copy">Le modèle répond sans accès à l'horloge du poste.</p></div></section>
+            <aside class="pane context-pane"><header class="pane-head"><h2>Contexte LLM</h2><span class="mini-chip">Reçu par le modèle</span></header><div class="context-card"><h3>Une question, rien de plus</h3><p>Le modèle ne lit ni l'horloge de votre ordinateur ni Internet.</p><span class="mini-chip">Aucune brique active</span><code>Votre message : « Quelle heure est-il ? »</code></div></aside>
+            <section class="pane orchestration-pane"><header class="pane-head"><h2>Orchestration</h2></header><div class="timeline"><div class="timeline-item active"><span class="timeline-num">1</span><span>Le harnais prépare le contexte.</span></div></div></section>
+            <section class="pane architecture-pane"><header class="pane-head"><h2>Schéma d'architecture</h2></header><div class="architecture-body"><div class="diagram-local"><span class="diagram-node">Vous</span><span class="diagram-arrow">→</span><span class="diagram-node">Harnais</span><span class="diagram-arrow">→</span><span class="diagram-node">Modèle local</span></div><div class="network-zone">Réseau · aucun échange</div></div></section>
+          </div><footer class="bottom-bar"><div class="bottom-group"><span class="bottom-field"><strong>Scénario</strong> LLM nu</span><span class="bottom-field"><span class="active-dot"></span><strong>Modèle actif</strong> Modèle local compact</span></div><div class="bottom-actions"><button type="button" class="secondary">Évaluer l'agent</button></div></footer>
+        </main>
+      </section>
+      <section class="screen" id="d8-a" aria-label="Décision 8, option a, mode formateur sans mémo exporté">
+        <div class="appbar"><a class="brand" href="#d8-a"><span class="logo" aria-hidden="true">H</span>HarnessLab · Harnais</a><nav class="app-links" aria-label="Pages"><a class="current" href="#d8-a">Harnais</a><a href="#d13-a">Atelier LLM</a><span class="tab-label">RAG</span><span class="tab-label">MCP</span><a href="#d3-a">Sécurité</a><a href="#d1-a">Modèles</a></nav><div class="app-actions"><button type="button">Affichage</button><button type="button" class="theme-toggle" data-theme-toggle>Thème clair</button></div></div>
+        <main class="demo-shell"><header class="demo-strip"><div class="demo-strip-main"><p class="eyebrow">Fin de séance · mode formateur</p><h1>La séance est terminée</h1><p class="task-line">Vous avez terminé trois scénarios. Préparez la transition avec le groupe.</p></div><div class="demo-strip-tools"><span class="mini-chip ok">Mode formateur actif</span><span class="option-tag">Option a · outils d'animation</span></div></header>
+          <div class="teacher-strip"><div class="teacher-notes"><strong>Notes d'animation</strong> · Revenir sur ce que le modèle savait sans outil, puis demander où H1 a arrêté la lecture.</div><div class="teacher-controls"><span class="mini-chip">Minuteur · 00:45</span><button type="button" class="secondary">Réglages de projection</button></div></div>
+          <div class="harness-layout">
+            <section class="pane brick-panel"><header class="pane-head"><h2>Briques</h2><button class="compact-actions" type="button">Masquer</button></header><div class="brick-list"><div class="brick-row">Outils <span class="switch">Actifs</span></div><div class="brick-row">Garde-fous <span class="switch">Actifs</span></div><div class="brick-row">H1 <span class="switch">Actif</span></div><div class="brick-row">H5 <span class="switch">Actif</span></div><div class="brick-row off">RAG <span class="switch">Éteint</span></div><div class="brick-row off">Mémoire courte <span class="switch">Éteinte</span></div></div></section>
+            <section class="pane conversation-pane"><header class="pane-head"><h2>Vue humain</h2><span class="mini-chip">Fin de séance</span></header><div class="chat-stack"><article class="chat-bubble"><div class="chat-label">Point à retenir</div>Le harnais bloque l'action au bon moment ; vous gardez la décision finale.</article><div class="teacher-notes"><strong>Note personnelle</strong> · Demander au groupe quel contrôle s'est déclenché avant l'outil.</div></div></section>
+            <aside class="pane context-pane"><header class="pane-head"><h2>Contexte LLM</h2><span class="mini-chip">Volet masquable</span></header><div class="context-card"><h3>Notions abordées</h3><p>Contexte, outil, hook H1, validation humaine H5.</p><code>Le modèle propose · le harnais contrôle · vous décidez</code></div></aside>
+            <section class="pane orchestration-pane"><header class="pane-head"><h2>Orchestration</h2><button class="compact-actions" type="button">Masquer</button></header><div class="timeline"><div class="timeline-item"><span class="timeline-num">1</span><span>Trois scénarios terminés.</span></div><div class="timeline-item active"><span class="timeline-num">2</span><span>Fin de séance · aucun enregistrement à relire.</span></div></div></section>
+            <section class="pane architecture-pane"><header class="pane-head"><h2>Schéma d'architecture</h2><button class="compact-actions" type="button">Masquer</button></header><div class="architecture-body"><div class="diagram-local"><span class="diagram-node">Vous</span><span class="diagram-arrow">→</span><span class="diagram-node">Harnais · H1 et H5</span><span class="diagram-arrow">→</span><span class="diagram-node">Modèle local</span></div><div class="network-zone">Réseau · aucun appel envoyé</div></div></section>
+          </div><footer class="bottom-bar"><div class="bottom-group"><span class="bottom-field"><strong>Scénarios</strong> 3 terminés</span><span class="bottom-field"><span class="active-dot"></span><strong>Modèle</strong> Local</span></div><div class="bottom-actions"><button type="button" class="secondary">Nouvelle séance</button></div></footer>
+        </main>
+      </section>
+      <section class="screen" id="d8-b" aria-label="Décision 8, option b, mode formateur avec mémo de séance à exporter">
+        <div class="appbar"><a class="brand" href="#d8-b"><span class="logo" aria-hidden="true">H</span>HarnessLab · Harnais</a><nav class="app-links" aria-label="Pages"><a class="current" href="#d8-b">Harnais</a><a href="#d13-a">Atelier LLM</a><span class="tab-label">RAG</span><span class="tab-label">MCP</span><a href="#d3-a">Sécurité</a><a href="#d1-a">Modèles</a></nav><div class="app-actions"><button type="button">Affichage</button><button type="button" class="theme-toggle" data-theme-toggle>Thème clair</button></div></div>
+        <main class="demo-shell"><header class="demo-strip"><div class="demo-strip-main"><p class="eyebrow">Fin de séance · mode formateur</p><h1>La séance est terminée</h1><p class="task-line">Préparez le mémo à emporter ; il ne contient pas la conversation.</p></div><div class="demo-strip-tools"><span class="mini-chip ok">Mode formateur actif</span><span class="option-tag">Option b · export du mémo</span></div></header>
+          <div class="teacher-strip"><div class="memo-summary"><div class="memo-cell"><strong>Scénarios faits</strong>LLM nu · Hooks · Outils</div><div class="memo-cell"><strong>Briques vues</strong>Outils · H1 · H5</div><div class="memo-cell"><strong>Termes vus</strong>Contexte · hook · validation</div><div class="memo-cell"><strong>Coût des appels</strong>0,00 € · valeur d'exemple</div><div><button type="button" class="primary">Exporter le mémo</button><div class="memo-disclaimer">Sans conversation ni relecture</div></div></div></div>
+          <div class="harness-layout">
+            <section class="pane brick-panel"><header class="pane-head"><h2>Briques</h2><button class="compact-actions" type="button">Masquer</button></header><div class="brick-list"><div class="brick-row">Outils <span class="switch">Actifs</span></div><div class="brick-row">Garde-fous <span class="switch">Actifs</span></div><div class="brick-row">H1 <span class="switch">Actif</span></div><div class="brick-row">H5 <span class="switch">Actif</span></div><div class="brick-row off">RAG <span class="switch">Éteint</span></div><div class="brick-row off">Mémoire courte <span class="switch">Éteinte</span></div></div></section>
+            <section class="pane conversation-pane"><header class="pane-head"><h2>Vue humain</h2><span class="mini-chip">Bilan</span></header><div class="chat-stack"><article class="chat-bubble"><div class="chat-label">À reprendre avec le groupe</div>Quel contrôle a stoppé la lecture ? Qui a décidé du sort de l'envoi réseau ?</article><div class="teacher-notes"><strong>Notes d'animation</strong> · Laisser le groupe nommer H1 et H5.</div></div></section>
+            <aside class="pane context-pane"><header class="pane-head"><h2>Contexte LLM</h2><span class="mini-chip">Volet masquable</span></header><div class="context-card"><h3>Notions de la séance</h3><p>Contexte, outil, hook H1, validation humaine H5.</p><code>Le modèle propose · le harnais contrôle · vous décidez</code></div></aside>
+            <section class="pane orchestration-pane"><header class="pane-head"><h2>Orchestration</h2><button class="compact-actions" type="button">Masquer</button></header><div class="timeline"><div class="timeline-item"><span class="timeline-num">1</span><span>Trois scénarios terminés.</span></div><div class="timeline-item active"><span class="timeline-num">2</span><span>Le mémo reprend les faits de séance.</span></div></div></section>
+            <section class="pane architecture-pane"><header class="pane-head"><h2>Schéma d'architecture</h2><button class="compact-actions" type="button">Masquer</button></header><div class="architecture-body"><div class="diagram-local"><span class="diagram-node">Vous</span><span class="diagram-arrow">→</span><span class="diagram-node">Harnais · H1 et H5</span><span class="diagram-arrow">→</span><span class="diagram-node">Modèle local</span></div><div class="network-zone">Réseau · aucun appel envoyé</div></div></section>
+          </div><footer class="bottom-bar"><div class="bottom-group"><span class="bottom-field"><strong>Scénarios</strong> 3 terminés</span><span class="bottom-field"><span class="active-dot"></span><strong>Modèle</strong> Local</span></div><div class="bottom-actions"><span class="mini-chip">Pas de relecture de séance</span></div></footer>
+        </main>
+      </section>    </div></div>
+    <section class="annotations" aria-label="Annotations comparatives des options">
+      <article class="annotation" id="note-d1-a"><h2>Décision 1A · Formateur au centre</h2><div class="annotation-section"><p><strong>Pour l'apprenant</strong></p><ul><li>Il suit les choix faits par le formateur.</li><li>La séance démarre avec un scénario commun projeté.</li></ul></div><div class="annotation-section"><p><strong>Pour le formateur</strong></p><ul><li>Le premier geste sert la préparation de la salle.</li></ul></div><div class="annotation-section"><p><strong>Coût et stories</strong> A2 (S) pour l'accueil intégré, orienté séance ; pas de lot E5.</p></div><div class="annotation-section"><p><strong>Ce que cela fait perdre</strong> L'apprenant seul doit comprendre comment démarrer sans accompagnement.</p></div></article>
+      <article class="annotation" id="note-d1-b"><h2>Décision 1B · Apprenant autonome</h2><div class="annotation-section"><p><strong>Pour l'apprenant</strong></p><ul><li>Il a un premier geste et un exemple de bibliothèque.</li><li>Il peut explorer sans attendre le formateur.</li></ul></div><div class="annotation-section"><p><strong>Pour le formateur</strong></p><ul><li>Le même exemple sert d'ouverture à une séance.</li></ul></div><div class="annotation-section"><p><strong>Coût et stories</strong> Mise à jour du PRD § 2 ; A2 (S), E5 (S), A4 (S). E3 (M) et H1 (M) deviennent pertinents si ces choix sont retenus.</p></div><div class="annotation-section"><p><strong>Ce que cela fait perdre</strong> Pas de parcours entièrement réécrit pour un enfant en français simple.</p></div></article>
+      <article class="annotation" id="note-d1-c"><h2>Décision 1C · Français simple</h2><div class="annotation-section"><p><strong>Pour l'apprenant</strong></p><ul><li>Les textes de ce parcours sont courts et accompagnés d'exemples familiers.</li><li>Un enfant peut découvrir l'écran avec un adulte.</li></ul></div><div class="annotation-section"><p><strong>Pour le formateur</strong></p><ul><li>Le réglage de langue simple donne un parcours commun à l'enfant et à l'adulte.</li></ul></div><div class="annotation-section"><p><strong>Coût et stories</strong> E5 (S) plus une surcouche complète de français simple ; effort de traduction et de maintien non chiffré dans le § 7.</p></div><div class="annotation-section"><p><strong>Ce que cela fait perdre</strong> Davantage de textes à tenir à jour ; certains termes techniques demandent une explication plus longue.</p></div></article>
+      <article class="annotation" id="note-d2-a"><h2>Décision 2a · Bulle ouverte automatiquement</h2><div class="annotation-section"><p><strong>Pour l'apprenant</strong></p><ul><li>La consigne apparaît sans chercher le bouton « i ».</li><li>Elle masque une partie de la conversation jusqu'à la fermeture.</li></ul></div><div class="annotation-section"><p><strong>Pour le formateur</strong></p><ul><li>Le groupe voit le détail au changement de scénario.</li></ul></div><div class="annotation-section"><p><strong>Coût et stories</strong> A1 (S estimé pour l'ouverture au changement de scénario) ; la consolidation chiffre b et c, pas a.</p></div><div class="annotation-section"><p><strong>Ce que cela fait perdre</strong> Une partie de la zone de conversation et le contrôle du moment où le détail s'ouvre.</p></div></article>
+      <article class="annotation" id="note-d2-b"><h2>Décision 2b · Ligne « À faire »</h2><div class="annotation-section"><p><strong>Pour l'apprenant</strong></p><ul><li>Il connaît son geste avant d'envoyer un message.</li><li>Les exemples restent visibles juste en dessous.</li></ul></div><div class="annotation-section"><p><strong>Pour le formateur</strong></p><ul><li>La consigne tient sur une ligne sans cacher la conversation.</li></ul></div><div class="annotation-section"><p><strong>Coût et stories</strong> A1 (S), une ligne de hauteur.</p></div><div class="annotation-section"><p><strong>Ce que cela fait perdre</strong> Les étapes et les points à retenir ne sont pas séparés dans le parcours.</p></div></article>
+      <article class="annotation" id="note-d2-c"><h2>Décision 2c · Étapes à cocher</h2><div class="annotation-section"><p><strong>Pour l'apprenant</strong></p><ul><li>Il voit ce qu'il va observer, faire et retenir.</li><li>Il peut suivre l'avancement des consignes.</li></ul></div><div class="annotation-section"><p><strong>Pour le formateur</strong></p><ul><li>Les trois étapes structurent une animation guidée.</li></ul></div><div class="annotation-section"><p><strong>Coût et stories</strong> A1 (M) et C1 (M) pour libérer de l'espace avant d'ajouter le bandeau.</p></div><div class="annotation-section"><p><strong>Ce que cela fait perdre</strong> Le bandeau prend plus de place ; l'option dépend de la libération d'espace dans la conversation.</p></div></article>
+      <article class="annotation" id="note-d3-a"><h2>Décision 3a · Vert doux HarnessLab</h2><div class="annotation-section"><p><strong>Pour l'apprenant</strong></p><ul><li>OK, risque faible et blocage ont des couleurs et des pictogrammes différents.</li><li>Le contrôle responsable est nommé.</li></ul></div><div class="annotation-section"><p><strong>Pour le formateur</strong></p><ul><li>La légende fonctionne même si la couleur est mal projetée.</li></ul></div><div class="annotation-section"><p><strong>Coût et stories</strong> C4 (S) pour les couleurs d'état et C6 (M) pour les pictogrammes.</p></div><div class="annotation-section"><p><strong>Ce que cela fait perdre</strong> HarnessLab diverge de la charte générique. L'option b aurait le même rendu ici, mais changerait aussi les projets qui partagent cette charte.</p></div></article>
+      <article class="annotation" id="note-d3-c"><h2>Décision 3c · Or et pictogrammes</h2><div class="annotation-section"><p><strong>Pour l'apprenant</strong></p><ul><li>Les pictogrammes ajoutent un repère aux états.</li><li>La teinte OK reste l'or actuel.</li></ul></div><div class="annotation-section"><p><strong>Pour le formateur</strong></p><ul><li>La charte partagée ne change pas pour les autres projets.</li></ul></div><div class="annotation-section"><p><strong>Coût et stories</strong> C6 (M) pour les pictogrammes ; aucun changement de palette de la charte.</p></div><div class="annotation-section"><p><strong>Ce que cela fait perdre</strong> Le rapprochement visuel entre OK et avertissement reste plus fort qu'avec le vert doux.</p></div></article>
+      <article class="annotation" id="note-d13-a"><h2>Décision 13a · Quatre volets visibles</h2><div class="annotation-section"><p><strong>Pour l'apprenant</strong></p><ul><li>Il voit la conversation, le contexte, les étapes et le schéma ensemble.</li><li>La hauteur du schéma s'adapte au cadre projeté.</li></ul></div><div class="annotation-section"><p><strong>Pour le formateur</strong></p><ul><li>Le cycle complet reste visible sans ouvrir de panneau.</li></ul></div><div class="annotation-section"><p><strong>Coût et stories</strong> C3 (M), avec les cinq volets du Harnais présents et masquables.</p></div><div class="annotation-section"><p><strong>Ce que cela fait perdre</strong> Chaque volet a moins de largeur que dans un affichage à deux volets.</p></div></article>
+      <article class="annotation" id="note-d13-b"><h2>Décision 13b · Deux volets en scène</h2><div class="annotation-section"><p><strong>Pour l'apprenant</strong></p><ul><li>La conversation et le contexte occupent la scène.</li><li>Orchestration et Schéma d'architecture restent accessibles dans le bandeau.</li></ul></div><div class="annotation-section"><p><strong>Pour le formateur</strong></p><ul><li>Il ouvre un autre volet au moment où il le commente.</li></ul></div><div class="annotation-section"><p><strong>Coût et stories</strong> C3 (M à L), comme précisé après les maquettes ; ouverture des volets depuis le bandeau.</p></div><div class="annotation-section"><p><strong>Ce que cela fait perdre</strong> Les détails masqués ne sont pas visibles tant que le formateur ne les ouvre pas.</p></div></article>
+      <article class="annotation" id="note-d8-a"><h2>Décision 8a · Mode formateur</h2><div class="annotation-section"><p><strong>Pour l'apprenant</strong></p><ul><li>La séance se termine avec les notions à retenir.</li><li>Le minuteur et l'affichage aident le groupe à suivre la fin.</li></ul></div><div class="annotation-section"><p><strong>Pour le formateur</strong></p><ul><li>Il dispose de notes d'animation, d'un minuteur et de réglages de projection.</li></ul></div><div class="annotation-section"><p><strong>Coût et stories</strong> H4 (M).</p></div><div class="annotation-section"><p><strong>Ce que cela fait perdre</strong> Les faits de la séance ne repartent pas avec les participants sous forme de mémo.</p></div></article>
+      <article class="annotation" id="note-d8-b"><h2>Décision 8b · Mode formateur et mémo</h2><div class="annotation-section"><p><strong>Pour l'apprenant</strong></p><ul><li>Il repart avec les scénarios, les briques, les termes et le coût regroupés.</li><li>Le mémo ne contient ni conversation ni relecture.</li></ul></div><div class="annotation-section"><p><strong>Pour le formateur</strong></p><ul><li>Il peut exporter une trace courte des faits de séance.</li></ul></div><div class="annotation-section"><p><strong>Coût et stories</strong> H4 (M) et H5 (S à M) ; le PRD doit préciser le mémo.</p></div><div class="annotation-section"><p><strong>Ce que cela fait perdre</strong> Un export demande de choisir et vérifier les données conservées. Le coût affiché ici est une valeur illustrative.</p></div></article>
+    </section>
+    <section class="opinion" aria-label="Mon avis"><h2>Mon avis</h2>
+      <h3>1 · Le public visé : B</h3><p>Je choisirais l'apprenant autonome, avec le scénario « Expliquer simplement » et des exemples familiers. C'est le plus petit pas pour que l'écran soit utile hors salle ; le français simple complet de C entraîne une charge de contenu durable.</p>
+      <h3>2 · La consigne du scénario : b</h3><p>La ligne « À faire » rend le premier geste évident sans couvrir la conversation. Je garderais le « i » pour les détails plus longs.</p>
+      <h3>3 · La couleur OK : a</h3><p>Le vert doux sépare visuellement l'état réussi de l'avertissement, et les pictogrammes gardent le sens sans couleur. Je limiterais cette dérogation à HarnessLab plutôt que de changer la charte partagée.</p>
+      <h3>13 · Le mode projection : a</h3><p>Je préfère montrer le cycle complet et rendre les cinq volets masquables. La première maquette omettait Orchestration ; cette variante corrige ce manque et rétablit le Schéma d'architecture. L'option b est utile quand le formateur veut agrandir la conversation, au prix d'un geste pour révéler les autres volets.</p>
+      <h3>8 · Mode formateur et export : b</h3><p>J'ajouterais le mémo factuel, sans enregistrer ni relire la conversation. Mon premier écran laissait cette fonction de côté ; l'export des scénarios, briques, termes et coût donne une sortie utile à la séance sans promettre une relecture.</p>
+    </section>
+  </main>
+  <script>
+    (function () {
+      var root = document.documentElement;
+      var body = document.body;
+      var params = new URLSearchParams(window.location.search);
+      var screens = Array.prototype.slice.call(document.querySelectorAll('.screen'));
+      var ids = screens.map(function (screen) { return screen.id; });
+      var selector = document.getElementById('screen-list');
+      var previous = document.getElementById('previous');
+      var next = document.getElementById('next');
+      root.setAttribute('data-theme', params.get('theme') === 'clair' ? 'light' : 'dark');
+      if (params.get('cadre') === '1') body.classList.add('frame-only');
+      function currentIndex() {
+        var index = ids.indexOf(window.location.hash.slice(1));
+        return index < 0 ? 0 : index;
+      }
+      function show(index, updateHash) {
+        var bounded = Math.max(0, Math.min(ids.length - 1, index));
+        screens.forEach(function (screen, i) {
+          var active = i === bounded;
+          screen.classList.toggle('active', active);
+          screen.setAttribute('aria-hidden', active ? 'false' : 'true');
+        });
+        selector.value = ids[bounded];
+        previous.disabled = bounded === 0;
+        next.disabled = bounded === ids.length - 1;
+        if (updateHash) window.location.hash = ids[bounded];
+      }
+      selector.addEventListener('change', function () { show(ids.indexOf(selector.value), true); });
+      previous.addEventListener('click', function () { show(currentIndex() - 1, true); });
+      next.addEventListener('click', function () { show(currentIndex() + 1, true); });
+      window.addEventListener('hashchange', function () { show(currentIndex(), false); });
+      document.addEventListener('keydown', function (event) {
+        var target = event.target;
+        if (target && /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(target.tagName)) return;
+        if (event.key === 'ArrowLeft') show(currentIndex() - 1, true);
+        if (event.key === 'ArrowRight') show(currentIndex() + 1, true);
+      });
+      document.querySelectorAll('[data-theme-toggle]').forEach(function (button) {
+        button.addEventListener('click', function () {
+          var light = root.getAttribute('data-theme') !== 'light';
+          root.setAttribute('data-theme', light ? 'light' : 'dark');
+          var url = new URL(window.location.href);
+          if (light) url.searchParams.set('theme', 'clair');
+          else url.searchParams.delete('theme');
+          window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+          document.querySelectorAll('[data-theme-toggle]').forEach(function (toggle) { toggle.textContent = light ? 'Thème sombre' : 'Thème clair'; });
+        });
+      });
+      if (params.get('theme') === 'clair') document.querySelectorAll('[data-theme-toggle]').forEach(function (button) { button.textContent = 'Thème sombre'; });
+      show(currentIndex(), false);
+    }());
+  </script>
+</body>
+</html>

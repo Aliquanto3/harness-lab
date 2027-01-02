@@ -99,7 +99,8 @@ body {
 
 /* ---------- buttons (charte v2.1): neutral primary, outlined secondary, no relief ---------- */
 
-.composer button:not(.composer-stop):not(.quiz-chip),
+.composer button:not(.composer-stop):not(.quiz-chip):not(.mcp-attach-toggle),
+.mcp-attach-panel .mcp-attach-fill,
 .drawer-actions button.primary,
 .harness-map-head button.primary {
   background: var(--color-button);
@@ -107,7 +108,8 @@ body {
   border: 1px solid var(--color-button);
 }
 
-.composer button:not(.composer-stop):not(.quiz-chip):hover:not(:disabled),
+.composer button:not(.composer-stop):not(.quiz-chip):not(.mcp-attach-toggle):hover:not(:disabled),
+.mcp-attach-panel .mcp-attach-fill:hover:not(:disabled):not([aria-disabled="true"]),
 .drawer-actions button.primary:hover:not(:disabled),
 .harness-map-head button.primary:hover:not(:disabled) {
   background: var(--color-button-hover);
@@ -117,6 +119,7 @@ body {
 .brick-edit,
 .drawer-actions button:not(.primary),
 .composer .composer-stop,
+.composer .mcp-attach-toggle,
 .harness-map-open {
   background: var(--color-surface-raised);
   color: var(--color-ink);
@@ -202,13 +205,14 @@ body {
   max-height: calc(100vh - var(--spacing-top-bar-height) - var(--site-nav-height) - 5 * var(--spacing-gutter));
   overflow-y: auto;
   background: var(--color-surface-raised);
+  color: var(--color-ink); /* U2: not the bar's on-ink, unreadable on this surface */
   border: 1px solid var(--color-line-strong);
   border-radius: var(--rounded-md);
   list-style: none;
   margin: 0;
   padding: var(--spacing-2);
   box-shadow: 0 0 0 1px var(--color-line), 0 8px 24px color-mix(in srgb, var(--color-ink) 12%, transparent);
-  z-index: 10;
+  z-index: 30; /* U2: over the « Annuler » banner */
 }
 
 .pane-menu-list li {
@@ -470,25 +474,7 @@ body.stage-mode.focus-mode .right {
   min-width: 8rem;
 }
 
-.top-bar > .model-indicator {
-  flex: 0 1000000 auto;
-  min-width: 6rem;
-  overflow: hidden;
-}
-
-.top-bar > .model-indicator > * {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* Story 34: the model picker gives way with the names (its list keeps the whole labels), and
-   under 1400 px the bar tightens its gaps. */
-.top-bar > .model-picker {
-  flex: 0 1000000 auto;
-  min-width: 5rem;
-}
-
+/* Story 34: under 1400 px the bar tightens its gaps. */
 @media (max-width: 1400px) {
   .top-bar {
     gap: var(--spacing-2);
@@ -602,8 +588,10 @@ body.stage-mode.focus-mode .right {
   gap: var(--spacing-2);
 }
 
+/* S35 (rule C1): the conversation's 138 px come before the joined resources' strip, which shrinks
+   first, and before the field, which grows in the room left only (composer-field.js). */
 .chat {
-  flex: 1;
+  flex: 1 1000 139px; /* 138, and one for the rounding */
   min-height: 0;
   overflow: auto;
   display: flex;
@@ -813,6 +801,67 @@ body.stage-mode.focus-mode .right {
 }
 
 /* Story 5 (CAP-5, CAP-6), `guardrails` brick: guard-mode-switch and « Essayer : … ». */
+/* P5: the permission table of the Hooks card (permissions.js). */
+.permission-table {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  margin-top: var(--spacing-2);
+}
+
+.permission-title,
+.permission-group-title {
+  margin: 0;
+  font-weight: 600;
+}
+
+.permission-help,
+.permission-empty,
+.permission-provided {
+  margin: 0;
+  font-size: var(--typography-body-sm-font-size);
+  color: var(--color-ink-soft);
+}
+
+.permission-rules {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+}
+
+.permission-rule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-1);
+}
+
+.permission-rule-text {
+  overflow-wrap: anywhere;
+}
+
+.permission-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--spacing-1);
+}
+
+.permission-field {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--typography-body-sm-font-size);
+}
+
+.permission-reason {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--typography-body-sm-font-size);
+}
+
 .guardrail-list {
   list-style: none;
   margin: var(--spacing-2) 0 0;
@@ -874,6 +923,62 @@ body.stage-mode.focus-mode .right {
   gap: var(--spacing-1);
 }
 
+/* J16: the « Comparer » panel of the Compression card. */
+.compare-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  margin-top: var(--spacing-2);
+}
+
+.compare-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-2);
+}
+
+.compare-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--spacing-2);
+}
+
+.compare-col {
+  border: 1px solid var(--color-line);
+  border-radius: var(--rounded-md);
+  padding: var(--spacing-2);
+  min-width: 0;
+}
+
+.compare-col.is-unavailable {
+  opacity: 0.6;
+  background: var(--color-surface);
+}
+
+.compare-rows {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px var(--spacing-2);
+  margin: 0;
+}
+
+.compare-rows dt {
+  color: var(--color-ink-soft);
+}
+
+.compare-rows dd {
+  margin: 0;
+  text-align: right;
+}
+
+.compare-text {
+  max-height: 12rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .guardrail-try {
   border: 1px solid var(--color-line);
   background: var(--color-surface-raised);
@@ -889,6 +994,19 @@ body.stage-mode.focus-mode .right {
 .status-chip.is-flagged {
   background: var(--color-warning-soft);
   color: var(--color-ink);
+}
+
+/* S15: the model that serves, and Prompt Guard's own install, folded. */
+.guardrail-model {
+  margin: 0;
+  color: var(--color-ink-soft);
+  font-size: var(--typography-body-sm-font-size);
+}
+
+.guardrail-other > summary {
+  padding-block: var(--spacing-2);
+  cursor: pointer;
+  font-size: var(--typography-body-sm-font-size);
 }
 
 .guardrail-token-form {
@@ -962,6 +1080,7 @@ body.stage-mode.focus-mode .right {
 
 .composer {
   display: flex;
+  align-items: flex-end; /* S35: the buttons stay at the last line of a field that grew */
   gap: var(--spacing-2);
 }
 
@@ -1027,7 +1146,43 @@ body.stage-mode.focus-mode .right {
   display: flex;
   flex-wrap: wrap;
   gap: var(--spacing-1);
-  margin-bottom: var(--spacing-2);
+}
+
+/* V6: the sub-agent's tabs and the reading buttons stay at the top of Contexte LLM while it
+   scrolls, as a frozen row. The negative margins make up for the pane's own padding, so the
+   opaque band reaches its edges and nothing shows above it. */
+.ctx-sticky {
+  position: sticky;
+  top: calc(-1 * var(--spacing-pane-padding));
+  z-index: 3;
+  margin: calc(-1 * var(--spacing-pane-padding)) calc(-1 * var(--spacing-pane-padding)) var(--spacing-2);
+  padding: var(--spacing-pane-padding) var(--spacing-pane-padding) var(--spacing-1);
+  background: var(--color-surface-raised);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.ctx-sticky.is-tight {
+  margin-bottom: var(--spacing-1);
+  padding-top: var(--spacing-1);
+}
+
+.ctx-sticky.is-tight .ctx-view-switch {
+  margin-bottom: 0;
+}
+
+/* One row, scrolled sideways at need; the padding keeps the focus ring whole. */
+.ctx-sticky.is-tight .ctx-view-mode {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding: var(--spacing-1) var(--spacing-1) 0;
+}
+
+.ctx-sticky.is-tight .ctx-mode-button {
+  flex: none;
+}
+
+.ctx-sticky.is-static {
+  position: static;
 }
 
 .ctx-mode-button {
@@ -1639,21 +1794,28 @@ body.stage-mode.focus-mode .right {
   font-size: var(--typography-body-font-size);
 }
 
-.composer input {
+/* S35: a text area; composer-field.js gives it the height of its text, up to this bound. */
+.composer textarea {
   flex: 1;
   min-width: 0; /* the send and stop buttons stay inside a narrow pane */
   border: 1px solid var(--color-line-strong);
-  border-radius: var(--rounded-full);
+  border-radius: var(--rounded-md);
   padding: var(--spacing-2) var(--spacing-3);
   font: inherit;
+  display: block;
+  box-sizing: border-box;
+  max-height: min(9em, 30vh);
+  overflow-y: auto;
+  resize: none;
 }
 
-.composer input:focus {
+.composer textarea:focus {
   outline: 2px solid transparent; /* still visible in forced-colors mode */
   border-color: var(--color-primary);
 }
 
 .composer button {
+  min-height: calc(1lh + 2 * var(--spacing-2) + 2px); /* the field's, on one line */
   border-radius: var(--rounded-full);
   font: var(--typography-label-font-weight) var(--typography-label-font-size) /
     var(--typography-label-line-height) var(--typography-label-font-family);
@@ -1661,7 +1823,7 @@ body.stage-mode.focus-mode .right {
 }
 
 .composer button:disabled,
-.composer input:disabled {
+.composer textarea:disabled {
   opacity: 1;
   color: var(--color-ink-soft);
   border: var(--spacing-stroke-min) dashed var(--color-line-strong);
@@ -1828,10 +1990,29 @@ body.stage-mode.focus-mode .right {
   mask: url(/static/icons/cross.svg) center / contain no-repeat;
 }
 
+/* V5: the head's figures in the text font (Sora, `.number`'s, only exists in bold). One line
+   where they fit; wider than the head itself (projection), they wrap rather than be cut. */
 .turn-group-figures {
   margin-left: auto;
-  font: var(--typography-number-font-weight) var(--typography-label-font-size) /
-    var(--typography-number-line-height) var(--typography-number-font-family);
+  font: var(--typography-body-font-weight) var(--typography-label-font-size) /
+    var(--typography-number-line-height) var(--typography-body-font-family);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* V5: « entrée … $ » then « sortie … $ », under the cost of a call's table; small enough for
+   the German words in the narrow pane of a 1366 px screen. */
+.call-cost-part {
+  display: block;
+  color: var(--color-ink-soft);
+  font-size: var(--typography-label-font-size);
+}
+
+/* U5: the turn's electricity and carbon, each with its pictogram. */
+.turn-group-footprint {
+  font: var(--typography-body-font-weight) var(--typography-label-font-size) /
+    var(--typography-number-line-height) var(--typography-body-font-family);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
@@ -2312,44 +2493,54 @@ body.focus-mode .pane.is-focused .pane-body-orch {
 }
 
 /* ---------- bricks panel (DESIGN.md > brick-card, brick-toggle, hosting-tag-network,
-   edit-drawer) ---------- */
+   detail-drawer) ---------- */
 
 .pane[data-pane="bricks"] {
-  position: relative; /* the edit drawer slides over this pane only */
+  position: relative;
 }
 
+/* S17: a brick is a row, its switch and its name; what must be read there wraps under them. */
 .brick-card {
   position: relative;
+  flex: none;
   background: var(--color-surface-raised);
-  border: 1px solid var(--color-line-strong);
+  border: 1px solid var(--discipline);
+  border-left-width: 5px;
+  outline-color: var(--discipline); /* the linked view's ring fades in from it, not from ink */
   border-radius: var(--rounded-md);
-  box-shadow: 0 0 0 1px var(--color-line);
-  padding: var(--spacing-3);
+  min-height: var(--spacing-hit-target-min);
+  padding: 0 var(--spacing-2);
+  display: flex;
+  align-items: center;
+  column-gap: var(--spacing-2);
+}
+
+.brick-line {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--spacing-2);
+}
+
+/* S17: all the rest of a brick, in the detail drawer. */
+.brick-detail {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-2);
+  gap: var(--spacing-3);
 }
 
-/* CAP-4 (2026-10-27): the per-brick explanation, inline and folded by default (replaces the
-   former « ? » popover). The summary clamps to one line until opened (panneau allégé). */
 .brick-explain {
   font-size: var(--typography-body-sm-font-size);
-  color: var(--color-ink-soft);
-}
-
-.brick-explain-summary {
-  cursor: pointer;
-}
-
-.brick-explain:not([open]) > .brick-explain-summary {
-  display: -webkit-box;
-  -webkit-line-clamp: 1;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 
 .brick-explain p {
   margin: var(--spacing-2) 0 0;
+}
+
+.brick-explain > p:first-child {
+  margin-top: 0;
 }
 
 .brick-explain-list {
@@ -2357,25 +2548,65 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   padding-left: var(--spacing-3);
 }
 
-/* Story 33: a card on is tinted with its discipline, a 5 px rule on its left; off, greyed:
-   neutral background and rule, soft ink text. */
-.brick-card {
-  border-left: 5px solid var(--color-discipline-neutral);
-  background: var(--color-discipline-neutral-soft);
-  color: var(--color-ink-soft);
+/* T4: the titled sections of an explanation; a comparison in two cards; the folded ones. */
+.brick-explain-section + .brick-explain-section,
+.brick-explain-fold {
+  margin-top: var(--spacing-3);
 }
 
+.brick-explain-title {
+  margin: 0;
+  color: var(--discipline);
+  font: 600 var(--typography-label-font-size) / var(--typography-label-line-height)
+    var(--typography-label-font-family);
+}
+
+.brick-explain-title + p,
+.brick-explain-title + .brick-explain-list {
+  margin-top: var(--spacing-1);
+}
+
+.brick-explain-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: var(--spacing-2);
+  padding: 0;
+  list-style: none;
+}
+
+.brick-explain-pair > li {
+  padding: var(--spacing-2) var(--spacing-3);
+  background: var(--color-surface);
+  border-radius: var(--rounded-md);
+}
+
+.brick-explain-fold > summary {
+  min-height: var(--spacing-hit-target-min);
+  align-content: center;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.brick-explain-fold > summary:focus-visible {
+  outline: var(--spacing-stroke-min) solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* T2 (story 33): the outline always in the discipline's colour, the legend's; the ground tinted
+   only when the brick is on. Hovered, or shown in the drawer: a thick outline, a shadow, so that
+   no row grows nor moves. */
 .brick-card.is-active {
   background: var(--discipline-soft);
-  border-left-color: var(--discipline);
-  color: var(--color-ink);
-  box-shadow: 0 0 0 1px var(--color-line-strong);
+}
+
+.brick-card:hover,
+.brick-card:has(> .brick-line > .brick-name[aria-expanded="true"]) {
+  box-shadow: 0 0 0 3px var(--discipline);
 }
 
 .brick-card.is-unavailable {
   border-style: dashed;
   border-left-style: solid;
-  box-shadow: none; /* posed flat */
 }
 
 .brick-card.is-unavailable .brick-name {
@@ -2389,18 +2620,71 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   font-variant-numeric: tabular-nums;
 }
 
-.brick-card.is-active .brick-status {
-  color: var(--color-ink);
+.brick-marks,
+.brick-notes,
+.brick-lock,
+.brick-to-check {
+  display: flex;
+  align-items: center;
+  gap: 0 var(--spacing-1);
+  font: var(--typography-label-font-weight) var(--typography-label-font-size) /
+    var(--typography-label-line-height) var(--typography-label-font-family);
 }
 
-.brick-lock {
-  flex: 0 0 auto;
-  font-size: var(--typography-body-font-size);
-  line-height: 1;
+.brick-notes {
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  column-gap: var(--spacing-2);
+  padding-bottom: 2px;
+}
+
+.brick-marks > span {
+  padding: 1px var(--spacing-2);
+}
+
+.brick-to-install {
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  border: 1px dashed var(--color-ink-soft);
+  border-radius: var(--rounded-full);
+}
+
+/* A brick the model cannot serve: its reason starts in the row, whole in the drawer. */
+.brick-line > .brick-reason {
+  flex: 1 0 100%;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-bottom: 2px;
+  font-size: var(--typography-label-font-size);
+  line-height: var(--typography-label-line-height);
+}
+
+.has-many-reasons .brick-line > .brick-reason {
+  -webkit-line-clamp: 1;
+}
+
+/* S13: a download or an installation, or its failure, read with the drawer closed. */
+.brick-line > .brick-activity {
+  flex: 1 0 100%;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  margin-bottom: 2px;
+  color: var(--color-ink-soft);
+  font-size: var(--typography-label-font-size);
+  line-height: var(--typography-label-line-height);
+}
+
+.brick-line > .brick-activity.is-error {
+  color: var(--color-danger);
 }
 
 .brick-group-title {
-  margin: var(--spacing-2) 0 0;
+  margin: var(--spacing-1) 0 0;
   font: var(--typography-label-font-weight) var(--typography-label-font-size) /
     var(--typography-label-line-height) var(--typography-label-font-family);
   color: var(--color-ink-soft);
@@ -2410,22 +2694,47 @@ body.focus-mode .pane.is-focused .pane-body-orch {
 
 .brick-legend {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  flex-wrap: wrap;
+  gap: 2px var(--spacing-3);
   font-size: var(--typography-body-sm-font-size);
   color: var(--color-ink-soft);
 }
 
-.brick-head {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-2);
-  min-height: var(--spacing-hit-target-min);
+.brick-name {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: calc(var(--spacing-hit-target-min) - 2px); /* the row's height, its borders out */
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
   cursor: pointer;
 }
 
-.brick-name {
-  font-weight: 600;
+/* A line under the name: the name gives it the room, and keeps its height to the pointer. */
+.brick-line:has(> .brick-notes, > .brick-reason, > .brick-activity) > .brick-name {
+  min-height: 0;
+  line-height: 1.3;
+}
+
+.brick-line:has(> .brick-notes, > .brick-reason, > .brick-activity) > .brick-name::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 -14px;
+}
+
+.brick-name:hover,
+.brick-name[aria-expanded="true"] {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.brick-name:focus-visible {
+  outline: var(--spacing-stroke-min) solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 /* A native checkbox drawn as a switch: keyboard and screen readers come for free. */
@@ -2474,8 +2783,74 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   cursor: not-allowed;
 }
 
+/* T2: a blocked switch still says on or off: its knob, in ink, inside the dashes. */
+.brick-card .brick-toggle[aria-disabled="true"]::after {
+  width: 12px;
+  height: 12px;
+  background: var(--color-ink-soft);
+}
+
+/* T2: the switch in the drawer's header, on the discipline's colour (pages.css): drawn in the
+   colour that reads on it, filled when on, hollow when off, dashed when blocked. */
+.brick-switch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: var(--spacing-hit-target-min);
+  min-height: var(--spacing-hit-target-min);
+  cursor: pointer;
+  font: var(--typography-label-font-weight) var(--typography-label-font-size) /
+    var(--typography-label-line-height) var(--typography-label-font-family);
+}
+
+.brick-switch:has(.brick-toggle[aria-disabled="true"]) {
+  cursor: not-allowed;
+}
+
+.brick-switch .brick-toggle.brick-toggle {
+  border: var(--spacing-stroke-min) solid var(--on-discipline);
+  background: var(--discipline);
+}
+
+.brick-switch .brick-toggle::after {
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  background: var(--on-discipline);
+}
+
+.brick-switch .brick-toggle:checked::after {
+  left: 18px;
+}
+
+.brick-switch .brick-toggle.brick-toggle:checked:not([aria-disabled="true"]) {
+  background: var(--on-discipline);
+}
+
+.brick-switch .brick-toggle:checked:not([aria-disabled="true"])::after {
+  background: var(--discipline);
+}
+
+.brick-switch .brick-toggle.brick-toggle[aria-disabled="true"] {
+  border-style: dashed;
+}
+
+.brick-switch .brick-toggle:focus-visible {
+  outline-color: var(--on-discipline);
+}
+
+@media (max-width: 480px) {
+  .brick-switch-state {
+    display: none; /* the room goes to the name; the knob still says it */
+  }
+}
+
 /* Story 22: a sub-option whose brick is off keeps its state, greyed: never the primary of an
-   active switch. The reason is on the row (`title`) and on the switch (`aria-description`). */
+   active switch. The reason is at the head of the list (T1, `.brick-off`), the switches'
+   `aria-describedby`. */
 .is-parent-off .brick-toggle:checked {
   background: var(--color-muted);
 }
@@ -2491,6 +2866,22 @@ body.focus-mode .pane.is-focused .pane-body-orch {
 }
 
 .brick-options.is-parent-off > summary {
+  color: var(--color-ink-soft);
+}
+
+/* T1: the one reason of a brick off, at the head of its options. */
+.brick-off {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2);
+  margin-top: var(--spacing-1);
+}
+
+.brick-off-why {
+  flex: 1 1 14em;
+  margin: 0;
+  font-size: var(--typography-body-sm-font-size);
   color: var(--color-ink-soft);
 }
 
@@ -2530,14 +2921,21 @@ body.focus-mode .pane.is-focused .pane-body-orch {
 
 .brick-reason,
 .brick-note,
-.brick-pending {
+p.brick-pending {
   margin: 0;
   font-size: var(--typography-body-sm-font-size);
   color: var(--color-ink-soft);
 }
 
-.brick-pending {
+p.brick-pending {
   font-style: italic;
+}
+
+/* T3: a text typed in the drawer and not saved, said with the drawer closed. */
+.brick-draft {
+  padding-left: var(--spacing-1);
+  border-left: var(--spacing-stroke-min) solid var(--color-warning-line);
+  color: var(--color-ink);
 }
 
 /* AD-9 (E089): an MCP server's live tools drift from its snapshot. */
@@ -2670,6 +3068,12 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   align-self: flex-start;
 }
 
+/* T1: the browser's own ring is black, invisible on the dark theme. */
+.brick-edit:focus-visible {
+  outline: var(--spacing-stroke-min) solid var(--color-focus);
+  outline-offset: 2px;
+}
+
 .brick-edit:disabled,
 .drawer-actions button:disabled {
   background: var(--color-surface);
@@ -2679,45 +3083,47 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   cursor: not-allowed;
 }
 
-.edit-drawer {
-  position: absolute;
-  inset: 0;
-  z-index: 5;
+/* T3: the editors of the system prompt and of the global memory, first in the detail drawer
+   (brick-editors.js). */
+.brick-editor {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-2);
-  padding: var(--spacing-pane-padding);
-  background: var(--color-surface-raised);
-  border: 1px solid var(--color-line-strong);
-  border-radius: var(--rounded-lg);
-  box-shadow: 0 0 0 1px var(--color-line), 0 8px 24px color-mix(in srgb, var(--color-ink) 12%, transparent);
+  margin-bottom: var(--spacing-4);
 }
 
-.edit-drawer[hidden] {
-  display: none;
-}
-
-.edit-drawer h3 {
+.brick-editor-title {
   margin: 0;
   font-size: var(--typography-body-font-size);
+}
+
+.brick-editor textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--spacing-2);
+  resize: vertical;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-sm);
+  font: inherit;
+}
+
+.brick-editor textarea:read-only {
+  color: var(--color-ink-soft);
+  border-style: dashed;
+}
+
+.brick-editor textarea:focus-visible,
+.brick-editor button:focus-visible {
+  outline: var(--spacing-stroke-min) solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 .drawer-help {
   margin: 0;
   font-size: var(--typography-body-sm-font-size);
   color: var(--color-ink-soft);
-}
-
-.edit-drawer textarea {
-  flex: 1;
-  min-height: 120px;
-  resize: none;
-  border: 1px solid var(--color-line-strong);
-  border-radius: var(--rounded-sm);
-  padding: var(--spacing-2);
-  font-family: var(--typography-code-font-family);
-  font-size: var(--typography-code-font-size);
-  line-height: var(--typography-code-line-height);
 }
 
 .drawer-alert {
@@ -2740,7 +3146,7 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   color: var(--color-ink);
 }
 
-.drawer-status:not(:empty)::before {
+.drawer-status.is-saved::before {
   content: "";
   display: inline-block;
   width: 1.1em;
@@ -2752,63 +3158,31 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   mask: url(/static/icons/check.svg) center / contain no-repeat;
 }
 
+/* T3: a draft, kept and not saved; the text it started from has changed since. */
+.drawer-status.is-draft,
+.drawer-status.is-changed {
+  padding-left: var(--spacing-2);
+  border-left: var(--spacing-stroke-min) solid var(--color-warning-line);
+}
+
+.drawer-status.is-changed {
+  font-weight: 600;
+}
+
 /* Silent: an empty live region, kept in the accessibility tree; its flex gap cancelled. */
 .drawer-status:empty {
   margin-top: calc(-1 * var(--spacing-2));
 }
 
-/* Story 22 (C1): the memory drawer's head (title and cross) and foot stay in view; only the
-   middle scrolls. */
-.drawer-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--spacing-2);
-}
-
-.drawer-x {
-  flex: none;
-  min-width: var(--spacing-hit-target-min);
-  min-height: var(--spacing-hit-target-min);
-  border: 1px solid var(--color-line);
-  border-radius: var(--rounded-sm);
-  background: var(--color-surface-raised);
-  color: var(--color-ink);
-  font-size: var(--typography-heading-font-size);
-  line-height: 1;
-  cursor: pointer;
-}
-
-.drawer-x:focus-visible {
-  outline: var(--spacing-stroke-min) solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-.drawer-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-2);
-}
-
-.drawer-foot {
-  flex: none;
-  max-height: 50%; /* at 150 % or in a short pane, its buttons stay reachable */
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-2);
-  padding-top: var(--spacing-2);
-  border-top: 1px solid var(--color-line);
+.memory-entry .drawer-status:empty {
+  margin-top: calc(-1 * var(--spacing-1));
 }
 
 .drawer-actions[hidden] {
   display: none;
 }
 
-/* Story 14: the global memory's entries, one card each, in the edit drawer. */
+/* Story 14: the global memory's entries, one card each. */
 
 .memory-path {
   font-family: var(--typography-code-font-family);
@@ -2825,6 +3199,12 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   display: none;
 }
 
+.memory-tools {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+}
+
 .memory-list {
   display: flex;
   flex-direction: column;
@@ -2832,6 +3212,10 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.memory-list[hidden] {
+  display: none;
 }
 
 .memory-entry {
@@ -2859,13 +3243,7 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   color: var(--color-ink-soft);
 }
 
-.edit-drawer .memory-entry-text {
-  flex: none;
-  min-height: 0;
-  resize: vertical;
-}
-
-/* Story 22: an entry's actions, compact and flat, unlike the footer's buttons. */
+/* Story 22: an entry's actions, compact and flat, unlike « Tout effacer »'s. */
 .memory-entry-actions {
   display: flex;
   flex-wrap: wrap;
@@ -2884,6 +3262,7 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   cursor: pointer;
 }
 
+.memory-entry-actions .memory-entry-discard,
 .memory-entry-actions .memory-entry-delete {
   color: var(--color-ink-soft);
 }
@@ -2894,11 +3273,6 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   border: var(--spacing-stroke-min) dashed var(--color-line-strong);
   opacity: 1;
   cursor: not-allowed;
-}
-
-.memory-entry-actions button:focus-visible {
-  outline: var(--spacing-stroke-min) solid var(--color-focus);
-  outline-offset: 2px;
 }
 
 /* The whole audit log (story 8), read only, over the page. */
@@ -3928,7 +4302,7 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   transform: translateY(-50%);
 }
 
-.guide-action:disabled {
+.guide-action[aria-busy="true"] {
   cursor: progress;
 }
 
@@ -3938,7 +4312,7 @@ body.focus-mode .pane.is-focused .pane-body-orch {
 }
 
 .guide-count::after {
-  content: " ·";
+  content: "\00a0·";
   display: inline-block;
   text-decoration: none;
 }
@@ -3964,6 +4338,169 @@ body.focus-mode .pane.is-focused .pane-body-orch {
 .guide-do .ico {
   margin: 0;
   vertical-align: -0.15em;
+}
+
+/* U3: the tour done, « Faire cette étape » becomes « Scénario suivant : {titre} » in its place
+   (V1: or « C'est lu, étape suivante » on a step only read), a filled button; a long title is cut by an ellipsis (whole in its name and `title`). */
+.guide-do.is-next,
+.guide-do.is-read,
+.guide-do.is-replay,
+.guide-do.is-skip {
+  display: inline-block;
+  width: auto;
+  max-width: 100%;
+  min-height: 24px;
+  /* V1: 4 px under it, so the 24 px hit areas of the row below do not cover its lower edge. */
+  margin: 0 var(--spacing-1) var(--spacing-1) 0;
+  padding: 0 var(--spacing-2);
+  overflow: hidden;
+  border: var(--spacing-stroke-min) solid var(--color-primary);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-primary);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.guide-do.is-next[hidden],
+.guide-do.is-read[hidden],
+.guide-do.is-replay[hidden],
+.guide-do.is-skip[hidden] {
+  display: none;
+}
+
+.guide-do.is-next::before,
+.guide-do.is-read::before,
+.guide-do.is-replay::before,
+.guide-do.is-skip::before {
+  content: none; /* the button is 24 px high by itself */
+}
+
+.guide-do.is-next .ico,
+.guide-do.is-read .ico,
+.guide-do.is-replay .ico,
+.guide-do.is-skip .ico,
+.guide-next-label:empty {
+  display: none;
+}
+
+/* V1: the arrow of « Scénario suivant » (the mock-up's), after its label, in that role only. */
+.guide-do > .guide-next-label ~ .ico {
+  display: none;
+}
+
+.guide-do.is-next > .guide-next-label ~ .ico {
+  display: inline-block;
+  margin-left: 1px; /* « Kurzzeitgedächtnis » and its arrow fit at 1280 px, uncut */
+}
+
+.guide-do.is-next[aria-disabled="true"] {
+  border-style: dashed;
+  cursor: not-allowed;
+}
+
+.guide-next-warning {
+  color: var(--color-ink-soft);
+}
+
+.guide-why[hidden],
+.guide-next-warning[hidden] {
+  display: none;
+}
+
+/* V1 (rule C1): on a short screen, a last step still to read shows its instruction AND « Scénario
+   suivant » with its warning: the suggested prompts give their row back to the conversation
+   (138 px at 1280 x 720; from 751 px both fit). Never lost: the list the counter opens brings
+   them back, and a prompt that has the focus stays. V7: same for a step's reason in the line. */
+@media (max-height: 750px) {
+  .pane-body-human:has(.guide-step:not(.sr-only) ~ .guide-do.is-next):has(.guide-count[aria-expanded="false"])
+    .suggested-prompts:not(:focus-within),
+  .pane-body-human:has(.guide-why:not([hidden])):has(.guide-count[aria-expanded="false"])
+    .suggested-prompts:not(:focus-within),
+  /* V8: the trio's band takes a row too, beside a button with its text. */
+  .pane-body-human:has(.trifecta-summary:not([hidden])):has(.guide-do:is(.is-read, .is-skip, .is-next)):has(.guide-count[aria-expanded="false"])
+    .suggested-prompts:not(:focus-within) {
+    display: none;
+  }
+}
+
+/* V8 (rule C1): a resource joined beside the trio's band leaves 103 px at 1280 x 720 with the tour's
+   line on three rows. The line keeps one row: its sentence cut by an ellipsis, « C'est lu » and
+   « Passer cette étape » as the arrow (name and `title` whole); the prompts give their row. The
+   counter's list brings all back. A reason (`.guide-why`) is never cut: the line stays whole. */
+@media (max-height: 750px) {
+  .pane-body-human:has(.trifecta-summary:not([hidden])):has(.mcp-joined:not([hidden])):has(.guide-why[hidden]):has(.guide-count[aria-expanded="false"]) {
+    .guide-line {
+      display: flex;
+      align-items: center;
+      white-space: nowrap;
+    }
+
+    .guide-line > * {
+      flex: none;
+    }
+
+    .guide-step:not(.sr-only),
+    .guide-next-warning,
+    .guide-do.is-next {
+      flex: 0 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .guide-step {
+      margin-left: var(--spacing-1);
+    }
+
+    .guide-do:is(.is-read, .is-skip) {
+      width: 24px;
+      margin: 0 0 0 var(--spacing-1);
+      padding: 0;
+    }
+
+    .guide-do:is(.is-read, .is-skip) > .guide-next-label {
+      display: none;
+    }
+
+    .guide-do:is(.is-read, .is-skip) > .guide-next-label ~ .ico {
+      display: inline-block;
+    }
+
+    .suggested-prompts:not(:focus-within) {
+      display: none;
+    }
+  }
+}
+
+/* V9 (rule C1): a long reason (the guardrails' extra missing: 123 px of conversation in French, 107 in
+   German) keeps two rows and scrolls in them, a tab stop then (`syncCappedStrips`): nothing of it
+   is lost, and the list the counter opens shows it whole. */
+@media (max-height: 750px) {
+  .pane-body-human:has(.guide-count[aria-expanded="false"]) .guide-why.is-long:not([hidden]) {
+    display: inline-block;
+    max-height: 2lh;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    vertical-align: top;
+  }
+}
+
+.guide-why:focus-visible {
+  outline: var(--spacing-stroke-min) solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+/* V8 (rule C1): while H5's card waits, the composer's reason and « Arrêter » take a row more: 132 px
+   of conversation at 1366 x 768 in German, 108 with the quiz's chip, which wraps the composer. No
+   prompt can be sent then: both give their row back until the card is answered. */
+@media (max-height: 800px) {
+  .pane-body-human:has(.approval-actions):has(.guide:not([hidden])):has(.guide-count[aria-expanded="false"])
+    :is(.suggested-prompts:not(:focus-within), .quiz-chip:not(:focus)) {
+    display: none;
+  }
 }
 
 .guide-count:focus-visible,
@@ -4010,6 +4547,114 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   }
 }
 
+/* V9: the answer and H5's card touch the edges of the conversation, which scrolls and so cuts
+   what is drawn around them: their frame is drawn inside their own padding, no message moves. */
+.chat > :is(.bubble, .approval-card).guide-target {
+  outline-offset: -7px;
+  box-shadow: inset 0 0 0 2px var(--color-accent);
+}
+
+:root.projection .chat > :is(.bubble, .approval-card).guide-target {
+  outline-offset: -8px;
+}
+
+.chat > :is(.bubble, .approval-card).guide-target.guide-glow {
+  animation-name: guide-glow-inside;
+}
+
+@keyframes guide-glow-inside {
+  from {
+    box-shadow: inset 0 0 0 2px var(--color-accent);
+  }
+  to {
+    box-shadow: inset 0 0 0 9px transparent;
+  }
+}
+
+/* V16: where the elements around it are closer than the frame is wide (a line of
+   Orchestration, a prompt in its scrolling row, the header's buttons, a brick's name), the same
+   rule as V9: the frame is drawn inside the element, so it covers no neighbour and no box cuts
+   it. Their padding is thinner than the answer's: the dashes alone, on the element's edge. */
+:is(.suggested-prompt, .turn-step-line, .brick-name, h2, .arch-hook-strip, .compact-choices,
+  #clear-conversation, #more-actions, #compare-turns, #trifecta-toggle, #harness-map-open, #gauge-bar,
+  #pane-menu-toggle, #guide-count, #bar-spend-toggle, .site-nav a).guide-target {
+  outline-width: 3px;
+  outline-offset: -3px;
+  box-shadow: none;
+}
+
+/* Projected, 4 px as elsewhere, but where the text has less room around it: 3 px. */
+:root.projection :is(.suggested-prompt, .arch-hook-strip, .compact-choices,
+  #clear-conversation, #more-actions, #compare-turns, #trifecta-toggle, #harness-map-open, #gauge-bar,
+  #pane-menu-toggle).guide-target {
+  outline-width: 4px;
+  outline-offset: -4px;
+}
+
+:root.projection :is(.turn-step-line, .brick-name, h2, #bar-spend-toggle, .site-nav a).guide-target {
+  outline-width: 3px;
+  outline-offset: -3px;
+}
+
+/* In the narrow bar, « Dépense » and the pages' links are 24 px high, their text with them. */
+@media (width < 840px) {
+  :is(:root, :root.projection) :is(#bar-spend-toggle, .site-nav a).guide-target {
+    outline-width: 2px;
+    outline-offset: -2px;
+  }
+}
+
+/* The cache's gauge is a thin bar, its neighbours 5 px away: outside it, closer. */
+#cache-gauge.guide-target,
+:root.projection #cache-gauge.guide-target {
+  outline-width: 3px;
+  outline-offset: 1px;
+  box-shadow: none;
+}
+
+/* A name and a title have no padding of their own: 4 px beside their text for the frame, taken
+   back by the margin, nothing moves. Above and below, their own line has the room: what is right
+   under them (« À installer », a pane's subtitle) is not covered. */
+:is(.brick-name, h2).guide-target {
+  box-sizing: content-box; /* a name's `min-height` is its text's: its row keeps its height */
+  margin-inline: -4px;
+  padding-inline: 4px;
+}
+
+.brick-name.guide-target {
+  margin-top: -1px;
+  padding-top: 1px;
+}
+
+h2.guide-target {
+  margin-block: -3px -2px;
+  padding-block: 3px 2px;
+}
+
+/* The tour's counter, pointed at for the prompts a short screen hides, has a line of text right under
+   it: a thinner frame, 1 px past its own line. */
+#guide-count.guide-target,
+:root.projection #guide-count.guide-target {
+  margin: -1px -4px;
+  padding: 1px 4px;
+  outline-width: 2px;
+  outline-offset: -2px;
+}
+
+/* The compaction's choices are flush with their box too. */
+.compact-choices.guide-target {
+  margin-inline: -4px;
+  padding-inline: 4px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.suggested-prompt, .turn-step-line, .brick-name, h2, .arch-hook-strip, .compact-choices,
+    #clear-conversation, #more-actions, #compare-turns, #trifecta-toggle, #harness-map-open, #gauge-bar,
+  #pane-menu-toggle, #guide-count, #bar-spend-toggle, .site-nav a).guide-target.guide-glow {
+    animation-name: guide-glow-inside;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .guide-target.guide-glow {
     animation: none;
@@ -4040,11 +4685,13 @@ body.focus-mode .pane.is-focused .pane-body-orch {
 
 .suggested-prompt {
   min-height: var(--spacing-hit-target-min);
-  padding: 0 var(--spacing-3);
+  /* V16: over several lines, the text keeps off the bubble's edge: a margin above and below,
+     and corners of half a one-line chip (a full pill's would cut into a tall one). */
+  padding: 6px var(--spacing-3);
   background: var(--color-surface-raised);
   color: var(--color-ink);
   border: 1px solid var(--color-line-strong);
-  border-radius: var(--rounded-full);
+  border-radius: calc(var(--spacing-hit-target-min) / 2);
   font: var(--typography-label-font-weight) var(--typography-label-font-size) /
     var(--typography-label-line-height) var(--typography-label-font-family);
   text-align: left;
@@ -4052,30 +4699,15 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   cursor: pointer;
 }
 
-/* ---------- story 11: model indicator, cloud model in the schema, Contexte LLM banner ---------- */
-
-.model-indicator {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-xs, 4px);
-  min-height: var(--spacing-hit-target-min, 32px);
-  color: inherit;
-  text-decoration: none;
-  white-space: nowrap;
+/* V16 (rule C1): in a narrow window the prompts take more lines, and 6 px around each would
+   leave the conversation under its 138 px (1280 x 1024, German). */
+@media (max-width: 1365px) {
+  .suggested-prompt {
+    padding-block: 1px;
+  }
 }
 
-.model-indicator[hidden] {
-  display: none;
-}
-
-.model-indicator:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-.model-indicator-name {
-  font-weight: 600;
-}
+/* ---------- story 11: cloud model in the schema, Contexte LLM banner ---------- */
 
 /* Story 33: the cloud model's box is an ink plate, a dashed yellow border and 🌐 in its name. */
 .arch-cloud-model {
@@ -4133,18 +4765,10 @@ body.focus-mode .pane.is-focused .pane-body-orch {
     min-width: 6rem;
   }
 
-  .top-bar > .model-indicator {
-    min-width: 5rem;
-  }
-
   /* In projection mode at 1280 px, the button takes room the chip « · lié » needs: the
-     names and the model picker give a little more, the button tightens. */
+     scenario's name gives a little more, the button tightens. */
   :root.projection .top-bar > select.scenario-picker {
     min-width: 3.5rem; /* story 31: 4.5rem before the theme picker */
-  }
-
-  :root.projection .top-bar > .model-picker {
-    min-width: 3rem; /* story 31: 4rem before the theme picker */
   }
 
   :root.projection .window-toggle {
@@ -4154,10 +4778,17 @@ body.focus-mode .pane.is-focused .pane-body-orch {
 
 /* ---------- story 17: model picker, hot switch (DESIGN.md > model-picker) ---------- */
 
-/* A neutral drop-down list: model name and size (« 2B »). */
+/* U4: one neutral button that says the active model (where it runs, its name, « ▾ ») and opens
+   the menu. The name alone is abbreviated (« … »), after about ten characters: whole in the
+   tooltip and the accessible name. A network model keeps « Réseau » in words at every width. */
 .model-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  min-width: calc(9em + 2 * var(--spacing-2) + 2px);
   min-height: var(--spacing-hit-target-min);
-  max-width: 10rem; /* story 33: room for the gauge's legend */
+  max-width: 20rem;
+  white-space: nowrap;
   padding: 0 var(--spacing-2);
   background: var(--color-surface-raised);
   color: var(--color-ink);
@@ -4168,38 +4799,64 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   cursor: pointer;
 }
 
-.model-picker-apply {
-  min-height: var(--spacing-hit-target-min);
-  padding: 0 var(--spacing-3);
-  background: var(--color-button);
-  color: var(--color-on-button);
-  border: 1px solid var(--color-button);
-  border-radius: var(--rounded-md);
-  font: var(--typography-label-font-weight) var(--typography-label-font-size) /
-    var(--typography-label-line-height) var(--typography-label-font-family);
-  cursor: pointer;
+.model-picker.is-network {
+  min-width: calc(14em + 2 * var(--spacing-2) + 16px);
 }
 
-.model-picker-apply:hover:not(:disabled) {
-  background: var(--color-button-hover);
+.model-picker-label {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.3em;
+  min-width: 0;
 }
 
-.model-picker-apply[hidden] {
-  display: none;
+.model-picker-host {
+  flex: none;
 }
 
-.model-picker-apply:focus-visible {
-  outline: var(--spacing-stroke-min) solid var(--color-focus);
-  outline-offset: 2px;
+.model-picker-host.hosting-tag-network {
+  padding: 1px 6px;
 }
 
-.model-picker:disabled,
-.model-picker-apply:disabled {
-  background: var(--color-surface);
-  color: var(--color-ink-soft);
-  border: var(--spacing-stroke-min) dashed var(--color-line-strong);
-  opacity: 1;
-  cursor: not-allowed;
+.model-picker-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+/* Under 840 px the button is tighter, its text at 12 px in projection mode too, so that the bar
+   holds in the window from 768 px. */
+@media (width < 840px) {
+  :is(:root, :root.projection) .model-picker {
+    --typography-label-font-size: 12px;
+    padding: 0 var(--spacing-1);
+  }
+
+  .model-picker.is-network {
+    min-width: 182px;
+  }
+}
+
+/* A chip linked, which never gives way: the network model's name does, a few letters stay (« Réseau »
+   and « ▾ » whole), so that « Réinitialiser » stays in the window from 768 px. */
+@media (width >= 768px) and (width < 840px) {
+  .top-bar:has(.pane-chip.is-linked) > .model-picker.is-network {
+    min-width: 150px;
+  }
+}
+
+/* Under 768 px the bar wraps (U15, last section of this file) and the button takes the free room
+   of its line: its minimum gives way first. */
+@media (width < 768px) {
+  .model-picker {
+    min-width: 5rem;
+  }
+
+  .model-picker.is-network {
+    min-width: calc(8em + 2 * var(--spacing-2) + 16px);
+  }
 }
 
 .model-picker:focus-visible {
@@ -4207,26 +4864,213 @@ body.focus-mode .pane.is-focused .pane-body-orch {
   outline-offset: 2px;
 }
 
-/* CAP-5: the picker's two hosting groups (local 🏠, cloud ☁️, app.js rebuildModelPicker) get
-   distinct backgrounds, AA-contrasted in both themes; « Ajouter d'autres modèles… » and
-   « Autre fichier… » stay outside any optgroup, so plain (no false hosting). */
-.model-optgroup-local,
-.model-optgroup-local > option {
-  background: var(--color-discipline-context-soft);
-  color: var(--color-ink);
+/* T5: why the menu is blocked, over the bar's top edge (the bar has no room left to say it), above
+   .top-status when it speaks too. */
+.top-bar > #model-picker-d1-why {
+  position: absolute;
+  right: var(--spacing-4);
+  bottom: calc(100% + var(--spacing-1));
+  z-index: 20;
+  max-width: calc(100% - 2 * var(--spacing-4));
+  margin: 0;
+  padding: var(--spacing-1) var(--spacing-3);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-line);
+  border-radius: var(--rounded-full);
+  pointer-events: none;
 }
 
-.model-optgroup-network,
-.model-optgroup-network > option {
-  background: var(--color-discipline-network-soft);
-  color: var(--color-ink);
+.top-bar:has(> .top-status:not(:empty)) > #model-picker-d1-why {
+  bottom: calc(100% + 1.25 * var(--typography-body-sm-font-size) + 5 * var(--spacing-1));
 }
 
-/* The color above would otherwise erase the UA grey of « (actif) », « (incompatible) »,
-   « (indisponible) » options. */
-.model-optgroup-local > option:disabled,
-.model-optgroup-network > option:disabled {
+/* C4: greyed with the model button, the list and « Réinitialiser » leave the one drawn sentence
+   to it: theirs, which widened the page during a turn, are read (`aria-describedby`), not drawn. */
+.top-bar > #scenario-picker-d1-why,
+.top-bar > #reset-button-d1-why {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* C4: its dashes, thicker, take no more room (the German bar is full in projection). */
+.top-bar > #reset-button[data-d1] {
+  margin-left: -2px;
+}
+
+/* T5: the menu, in the top layer; its place and its height are model-menu.js's. */
+.model-menu {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  width: min(620px, calc(100vw - 16px));
+  margin: 0;
+  padding: var(--spacing-2);
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-lg);
+  box-shadow: 0 0 0 1px var(--color-line), 0 8px 24px color-mix(in srgb, var(--color-ink) 12%, transparent);
+  overflow: hidden;
+}
+
+.model-menu:popover-open {
+  display: flex;
+  flex-direction: column;
+}
+
+.model-menu-filter {
+  flex: none;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--spacing-3);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-md);
+  font: inherit;
+}
+
+.model-menu-list {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.model-menu-group-title {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  padding: var(--spacing-3) var(--spacing-2) var(--spacing-1);
+  font: var(--typography-label-font-weight) var(--typography-label-font-size) /
+    var(--typography-label-line-height) var(--typography-label-font-family);
+}
+
+.model-option {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--spacing-2);
+  min-height: 50px;
+  padding: var(--spacing-1) var(--spacing-2);
+  border-radius: var(--rounded-md);
+  cursor: pointer;
+}
+
+.model-option:hover {
+  background: var(--color-primary-soft);
+}
+
+/* The row the arrows are on: an edge besides the background, never the colour alone. */
+.model-option.is-highlighted {
+  background: var(--color-primary-soft);
+  outline: var(--spacing-stroke-min) solid var(--color-focus);
+  outline-offset: calc(-1 * var(--spacing-stroke-min));
+}
+
+.model-option[aria-disabled="true"] {
   color: var(--color-ink-soft);
+  cursor: not-allowed;
+}
+
+/* A white tile in both themes, the logo contained, never recoloured (pages.css, model-logo). */
+.model-option-logo {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  padding: 2px;
+  overflow: hidden;
+  background: var(--color-logo-tile);
+  border: 1px solid var(--color-line);
+  border-radius: var(--rounded-sm);
+}
+
+.model-option-logo img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.model-option-logo.is-initial {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font: 600 16px / 1 var(--typography-label-font-family);
+}
+
+.model-option-name,
+.model-option-detail,
+.model-option-reason {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.model-option-detail,
+.model-option-reason {
+  color: var(--color-ink-soft);
+  font-size: var(--typography-body-sm-font-size);
+}
+
+.model-option-state {
+  max-width: 9em;
+  text-align: right;
+  font: var(--typography-label-font-weight) var(--typography-label-font-size) /
+    var(--typography-label-line-height) var(--typography-label-font-family);
+}
+
+.model-menu-empty {
+  flex: none;
+  margin: 0;
+  padding: var(--spacing-3) var(--spacing-2);
+}
+
+.model-menu-notice {
+  flex: none;
+  margin: 0;
+  font-size: var(--typography-body-sm-font-size);
+}
+
+.model-menu-notice:not(:empty) {
+  padding: var(--spacing-2);
+}
+
+.model-menu-actions {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--spacing-3);
+  margin-top: auto;
+  padding: var(--spacing-1) var(--spacing-2) 0;
+  border-top: 1px solid var(--color-line);
+}
+
+.model-menu-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--spacing-hit-target-min);
+  padding: 0;
+  background: none;
+  color: var(--color-primary);
+  border: 0;
+  font: inherit;
+  font-size: var(--typography-body-sm-font-size);
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.model-menu :is(.model-menu-filter, .model-menu-action):focus-visible {
+  outline: var(--spacing-stroke-min) solid var(--color-focus);
+  outline-offset: -2px;
 }
 
 /* Story 31 and languages (1/5, 2/5): the theme and language pickers are in « Affichage ▾ » of
@@ -4259,8 +5103,6 @@ body.focus-mode .pane.is-focused .pane-body-orch {
 }
 
 .subagent-saving {
-  font: var(--typography-number-font-weight) var(--typography-number-font-size) /
-    var(--typography-number-line-height) var(--typography-number-font-family);
   color: var(--color-primary-deep);
 }
 
@@ -4561,9 +5403,10 @@ body .arch .arch-robots .robot.is-selection-linked {
 /* The bricks panel says how to read the panes together. */
 .brick-link-hint {
   margin: 0;
-  padding-top: var(--spacing-2);
+  padding-top: var(--spacing-1);
   border-top: 1px solid var(--color-line);
   font-size: var(--typography-body-sm-font-size);
+  line-height: 1.3;
   color: var(--color-ink-soft);
 }
 
@@ -4596,8 +5439,7 @@ body .arch .arch-robots .robot.is-selection-linked {
   min-width: calc(300px + var(--spacing-3));
 }
 
-:root.projection .top-bar > .scenario-picker,
-:root.projection .top-bar > .model-indicator {
+:root.projection .top-bar > .scenario-picker {
   min-width: 5rem;
 }
 
@@ -4618,20 +5460,8 @@ body .arch .arch-robots .robot.is-selection-linked {
     min-width: 4rem;
   }
 
-  .top-bar > .model-indicator {
-    min-width: 4rem;
-  }
-
   :root.projection .top-bar > select.scenario-picker {
     min-width: 3rem;
-  }
-
-  :root.projection .top-bar > .model-indicator {
-    min-width: 3rem;
-  }
-
-  :root.projection .top-bar > .model-picker {
-    min-width: 2.5rem;
   }
 }
 
@@ -4643,8 +5473,7 @@ body .arch .arch-robots .robot.is-selection-linked {
 }
 
 @media (max-width: 1400px) {
-  .top-bar > .scenario-picker,
-  .top-bar > .model-indicator {
+  .top-bar > .scenario-picker {
     min-width: 3rem;
   }
 
@@ -4662,7 +5491,6 @@ body .arch .arch-robots .robot.is-selection-linked {
    tooltip), then the other chips (whole in their tooltip), then the gauge's figures (whole
    in their tooltip); the same order in projection mode. The gauge never goes under its bar
    and legend, so the « Fenêtre » button never covers the legend. */
-.top-bar > .model-indicator,
 .top-bar > .model-picker,
 .top-bar > .scenario-picker {
   flex-shrink: 1000000000; /* factors ≥ 1, far apart: each group gives way almost alone */
@@ -4678,13 +5506,8 @@ body .arch .arch-robots .robot.is-selection-linked {
    takes the room of « · lié »). In projection mode, the bar of under 1400 px applies up to
    1600 px: short labels. */
 @media (max-width: 1600px) {
-  .top-bar > .scenario-picker,
-  .top-bar > .model-indicator {
+  .top-bar > .scenario-picker {
     min-width: 4rem;
-  }
-
-  .top-bar > .model-picker {
-    min-width: 3rem;
   }
 
   :root.projection .top-bar {
@@ -4699,15 +5522,9 @@ body .arch .arch-robots .robot.is-selection-linked {
     padding: 0 var(--spacing-1);
   }
 
-  :root.projection .top-bar > select.scenario-picker,
-  :root.projection .top-bar > .model-indicator {
+  :root.projection .top-bar > select.scenario-picker {
     min-width: 3rem;
   }
-
-  :root.projection .top-bar > .model-picker {
-    min-width: 2.5rem;
-  }
-
 }
 
 /* In projection mode under 1400 px, the names give their last pixels and the gaps tighten (as
@@ -4719,10 +5536,6 @@ body .arch .arch-robots .robot.is-selection-linked {
 
   :root.projection .top-bar > select.scenario-picker {
     min-width: 2.5rem;
-  }
-
-  :root.projection .top-bar > .model-indicator {
-    min-width: 2rem;
   }
 }
 
@@ -4768,38 +5581,20 @@ body .arch .arch-robots .robot.is-selection-linked {
   .top-bar > .scenario-picker {
     min-width: 3rem;
   }
-
-  .top-bar > .model-indicator {
-    min-width: 2rem;
-  }
-
-  .top-bar > .model-picker {
-    min-width: 2.5rem;
-  }
 }
 
 /* ---------- languages (1/5): room in the top bar ----------
    Under 1100 px the names give a few more pixels (their whole text stays in the list and the
    tooltip). */
 @media (min-width: 1000px) and (max-width: 1100px) {
-  .top-bar > .scenario-picker,
-  .top-bar > .model-indicator {
+  .top-bar > .scenario-picker {
     min-width: 3rem;
-  }
-
-  .top-bar > .model-picker {
-    min-width: 2.5rem;
   }
 }
 
 @media (max-width: 1100px) {
-  :root.projection .top-bar > select.scenario-picker,
-  :root.projection .top-bar > .model-picker {
+  :root.projection .top-bar > select.scenario-picker {
     min-width: 2rem;
-  }
-
-  :root.projection .top-bar > .model-indicator {
-    min-width: 1.5rem;
   }
 }
 
@@ -4818,44 +5613,12 @@ body .arch .arch-robots .robot.is-selection-linked {
   :is(:root, :root.projection) .top-bar:not(:has(.pane-chip.is-linked)) > select.scenario-picker {
     min-width: calc(4.2em + 1.25em + 2 * var(--spacing-3) + 2px);
   }
-
-  :is(:root, :root.projection) .top-bar:not(:has(.pane-chip.is-linked)) > select.model-picker {
-    min-width: calc(4.2em + 1.25em + 2 * var(--spacing-2) + 2px);
-  }
-
-  /* Its two pieces keep their minimum (the chip in the label's size, its globe included, with
-     its padding and border), the gap between them besides. */
-  :is(:root, :root.projection) .top-bar:not(:has(.pane-chip.is-linked)) > .model-indicator {
-    min-width: calc(
-      7 * var(--typography-label-font-size) + 2 * var(--spacing-2) + 2px + 4.2em +
-        var(--spacing-xs, 4px) + 1px
-    );
-  }
-
-  .top-bar:not(:has(.pane-chip.is-linked)) > .model-indicator > .hosting-tag-local,
-  .top-bar:not(:has(.pane-chip.is-linked)) > .model-indicator > .hosting-tag-network {
-    box-sizing: content-box;
-    min-width: 7em;
-  }
-
-  .top-bar:not(:has(.pane-chip.is-linked)) > .model-indicator > .model-indicator-name {
-    min-width: 4.2em;
-  }
-}
-
-/* Room for them: under 1700 px the model's chip keeps its hosting (« RÉSEAU »), its provider
-   staying in the tooltip. */
-@media (max-width: 1700px) {
-  .top-bar .model-indicator-provider {
-    display: none;
-  }
 }
 
 /* The gauge's figures stay whole at 1280 px in every language (German's are the longest):
    under 1400 px they take the label's size, « Volets ▾ » says « ▤ ▾ » and, in projection
    mode, « Réinitialiser » says « ⟲ » (their accessible names and tooltips unchanged). */
-.pane-menu-icon,
-.agent-eval-icon {
+.pane-menu-icon {
   display: none;
 }
 
@@ -4864,13 +5627,11 @@ body .arch .arch-robots .robot.is-selection-linked {
     font-size: var(--typography-label-font-size);
   }
 
-  .pane-menu-icon,
-  .agent-eval-icon {
+  .pane-menu-icon {
     display: inline;
   }
 
-  .pane-menu-word,
-  .agent-eval-word {
+  .pane-menu-word {
     display: none;
   }
 
@@ -4893,90 +5654,6 @@ body .arch .arch-robots .robot.is-selection-linked {
    spans the column as the panes do. */
 body > .site-nav {
   margin: 0;
-}
-
-/* V1.4-2: the harness map, a full-screen variant of the audit dialog. */
-.harness-map-dialog {
-  width: calc(100vw - 2 * var(--spacing-pane-padding));
-  max-width: none;
-  height: calc(100vh - 2 * var(--spacing-pane-padding));
-  max-height: none;
-}
-
-.harness-map-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--spacing-2);
-}
-
-.harness-map-body {
-  flex: 1;
-  overflow: auto;
-}
-
-.harness-map-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--spacing-2);
-  margin: var(--spacing-2) 0;
-}
-
-.harness-map-box {
-  padding: var(--spacing-2);
-  background: var(--color-surface);
-  border: 1px solid var(--color-line-strong);
-  border-radius: var(--rounded-md);
-}
-
-.harness-map-box-title {
-  margin: 0 0 var(--spacing-1);
-  font-size: var(--typography-body-font-size);
-}
-
-.harness-map-brick {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-1);
-  padding: 2px 0;
-}
-
-.harness-map-brick.is-off {
-  opacity: 0.45;
-}
-
-.harness-map-name {
-  flex: 1;
-}
-
-.harness-map-discipline {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--color-discipline-harness);
-}
-
-.harness-map-discipline[data-discipline="prompt"] {
-  background: var(--color-discipline-prompt);
-}
-
-.harness-map-discipline[data-discipline="context"] {
-  background: var(--color-discipline-context);
-}
-
-.harness-map-core {
-  margin: var(--spacing-1) 0 0;
-  font-style: italic;
-}
-
-.harness-map-foot {
-  padding: var(--spacing-1) var(--spacing-pane-padding);
-}
-
-@media (max-width: 640px) {
-  .harness-map-grid {
-    grid-template-columns: 1fr;
-  }
 }
 
 /* ---------- V1.3 story 2: the last call's cache, beside the context bar ---------- */
@@ -5271,9 +5948,9 @@ body > .site-nav {
   vertical-align: middle;
 }
 
-/* H-18: in the bricks panel the reason takes the column's width and wraps (no sideways scroll,
+/* H-18: in a brick's detail (S17: the drawer) the reason takes the column's width and wraps (no sideways scroll,
    in projection either). */
-#bricks .d1-reason {
+.brick-detail .d1-reason {
   display: block;
   max-width: 100%;
   margin-inline: 0;
@@ -5284,9 +5961,10 @@ body > .site-nav {
 .d2-undo {
   position: fixed;
   left: 50%;
-  bottom: var(--spacing-4, 1rem);
+  bottom: var(--spacing-4, 1rem); /* placeUndoBanner (app.js) puts it above the bar */
   transform: translateX(-50%);
-  z-index: 40;
+  z-index: 25; /* under the bar's lists and panels, which open upwards over it */
+  width: max-content;
   max-width: min(40rem, calc(100vw - 2rem));
 }
 
@@ -5310,26 +5988,53 @@ body > .site-nav {
   cursor: pointer;
 }
 
+.d2-undo-close {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--spacing-hit-target-min);
+  min-height: var(--spacing-hit-target-min);
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-md);
+  cursor: pointer;
+}
+
+.d2-undo-close:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* U2: one block per compression variant, its title, description, then cost or reason. */
+.brick-variant-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+}
+
+.brick-variant {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spacing-1);
+}
+
+.brick-variant .guard-mode-option {
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-full);
+  padding-inline: var(--spacing-3);
+}
+
+.brick-variant > p {
+  margin: 0;
+}
+
 /* D2: the human validation's third answer is set apart, dashed, and comes last. */
 .approval-actions .approval-always {
   margin-left: auto;
   border-style: dashed;
-}
-
-/* B5b: the install command, folded under the learner's sentence ("Pour l'installateur"). */
-.b5b-install {
-  font-size: var(--typography-body-sm-font-size);
-  color: var(--color-ink-soft);
-}
-
-.b5b-install > summary {
-  cursor: pointer;
-}
-
-.b5b-install code {
-  display: block;
-  overflow-wrap: anywhere;
-  user-select: all;
 }
 
 /* Lot C (C2): « previous / next scenario » arrows, compact icons (their name in aria-label); a
@@ -5387,38 +6092,14 @@ body > .site-nav {
 
 /* ---------- lot C (C2, H-05): the bottom bar never cuts what names things ----------
    Last in the file: wins over the older minimums above. From 1280 px the bar holds on one
-   line: the scenario keeps about its first 15 characters, « Changer de modèle… » and « Évaluer
-   l'agent » stay whole, the model's name keeps 11 characters (the whole names stay in the lists
-   and the tooltips). To make the room, from 1280 to 1440 px (to 1700 px in projection mode,
-   its texts being larger) the gauge puts its figures under its bar and its legend goes (each
-   segment's tooltip names its discipline). Under 1280 px (and from 1000 px) the bar takes a
-   second line rather than cut anything. */
+   line: the scenario keeps about its first 15 characters, the
+   model's button keeps its minimum (the whole names stay in the lists and the tooltips). To make the room, from 1280 to 1440 px (to 1480 px with a chip linked, to
+   2280 px in projection mode, its texts being larger) the gauge puts its figures under its bar
+   and its legend goes (each segment's tooltip names its discipline). Under 1280 px (and from
+   1000 px) the bar takes a second line rather than cut anything. */
 @media (min-width: 1000px) {
   :is(:root, :root.projection) .top-bar:not(:has(.pane-chip.is-linked)) > select.scenario-picker {
     min-width: calc(8em + 1.25em + 2 * var(--spacing-3) + 2px);
-  }
-
-  :is(:root, :root.projection) .top-bar:not(:has(.pane-chip.is-linked)) > select.model-picker {
-    /* The label of its first option, « Changer de modèle… » (« Modell wechseln… » in German). */
-    min-width: calc(11.2em + 1.25em + 2 * var(--spacing-2) + 2px);
-    max-width: 16em;
-  }
-
-  /* « Modell wechseln… » and « Change model… » are shorter than the French label. */
-  :root:lang(de) .top-bar:not(:has(.pane-chip.is-linked)) > select.model-picker,
-  :root:lang(en) .top-bar:not(:has(.pane-chip.is-linked)) > select.model-picker {
-    min-width: calc(9.8em + 1.25em + 2 * var(--spacing-2) + 2px);
-  }
-
-  :is(:root, :root.projection) .top-bar:not(:has(.pane-chip.is-linked)) > .model-indicator {
-    min-width: calc(
-      7 * var(--typography-label-font-size) + 2 * var(--spacing-2) + 2px + 6em +
-        var(--spacing-xs, 4px) + 1px
-    );
-  }
-
-  .top-bar:not(:has(.pane-chip.is-linked)) > .model-indicator > .model-indicator-name {
-    min-width: 6em;
   }
 
   /* A shorter cache bar from 1000 to 1700 px: the room for the figures of the gauge. */
@@ -5429,20 +6110,16 @@ body > .site-nav {
   }
 }
 
-@media (min-width: 1000px) {
-  /* « Évaluer l'agent » says its words from 1000 px (the ✓ alone told nothing). */
-  .top-bar .agent-eval-icon {
+/* « Réinitialiser » says its symbol up to 1600 px, and up to 1800 px with a chip linked (its
+   accessible name and tooltip unchanged). */
+@media (min-width: 1280px) and (max-width: 1600px) {
+  :root:not(.projection) .top-bar .reset-word {
     display: none;
-  }
-
-  .top-bar .agent-eval-word {
-    display: inline;
   }
 }
 
-/* « Réinitialiser » says its symbol up to 1600 px (its accessible name and tooltip unchanged). */
-@media (min-width: 1280px) and (max-width: 1600px) {
-  :root:not(.projection) .top-bar .reset-word {
+@media (min-width: 1600.02px) and (max-width: 1800px) {
+  :root:not(.projection) .top-bar:has(.pane-chip.is-linked) .reset-word {
     display: none;
   }
 }
@@ -5458,6 +6135,12 @@ body > .site-nav {
 
   .top-bar .gauge-figures {
     font-size: var(--typography-label-font-size);
+  }
+
+  /* T12: a tier's sentence takes two lines (last section of this file) instead of widening the
+     gauge past the window, « Réinitialiser » with it. */
+  :root:not(.projection) .top-bar .gauge-figures {
+    max-width: 22em;
   }
 
   .top-bar .cache-gauge-bar {
@@ -5477,7 +6160,42 @@ body > .site-nav {
   }
 }
 
-@media (min-width: 1280px) and (max-width: 1700px) {
+/* The same, up to 1480 px, with a chip linked (the button that no longer gives way). */
+@media (min-width: 1440.02px) and (max-width: 1480px) {
+  :root:not(.projection) .top-bar:has(.pane-chip.is-linked) > .gauge {
+    display: grid;
+    grid-template-columns: max-content;
+    row-gap: 3px;
+    align-content: center;
+    min-width: max-content;
+  }
+
+  .top-bar:has(.pane-chip.is-linked) .gauge-figures {
+    font-size: var(--typography-label-font-size);
+  }
+
+  :root:not(.projection) .top-bar:has(.pane-chip.is-linked) .gauge-figures {
+    max-width: 22em;
+  }
+
+  .top-bar:has(.pane-chip.is-linked) .cache-gauge-bar {
+    width: 40px;
+  }
+
+  :root:not(.projection) .top-bar:has(.pane-chip.is-linked) .gauge-stack {
+    display: contents;
+  }
+
+  :root:not(.projection) .top-bar:has(.pane-chip.is-linked) .gauge-legend {
+    display: none;
+  }
+
+  :root:not(.projection) .top-bar:has(.pane-chip.is-linked) .gauge-bar {
+    min-width: 0;
+  }
+}
+
+@media (min-width: 1280px) and (max-width: 1880px) {
   :root.projection .top-bar > .gauge {
     display: grid;
     grid-template-columns: max-content;
@@ -5487,7 +6205,7 @@ body > .site-nav {
   }
 
   /* Its texts stay larger than outside projection mode (13 px against 12), but not 15 and 18: at 1280
-     px the names, « Changer de modèle… » and « Évaluer l'agent » only then fit on one line. */
+     px the names and the model button only then fit on one line. */
   :root.projection .top-bar {
     --typography-label-font-size: 13px;
     --typography-number-font-size: 13px;
@@ -5497,8 +6215,12 @@ body > .site-nav {
     width: 28px;
   }
 
+  :root.projection .top-bar .gauge-figures {
+    max-width: 22em; /* T12, as outside projection mode */
+  }
+
   /* Projection mode: « Volets ▾ » and « Réinitialiser » say their symbols (accessible names and
-     tooltips unchanged) up to 1700 px, as they do from 1400 px down. */
+     tooltips unchanged) up to 1880 px, as they do from 1400 px down. */
   :root.projection .top-bar .pane-menu-icon {
     display: inline;
   }
@@ -5532,15 +6254,9 @@ body > .site-nav {
     row-gap: var(--spacing-1);
   }
 
-  .top-bar > .scenario-picker,
-  .top-bar > .model-picker,
-  .top-bar > .model-indicator {
+  .top-bar > .scenario-picker {
     flex: 0 0 auto;
     max-width: 16rem;
-  }
-
-  .top-bar > .model-picker {
-    max-width: 14em;
   }
 
   /* Its list and its panel open upwards from the bar's top edge, whatever the line of their
@@ -5782,4 +6498,721 @@ body > .site-nav {
 .quiz-chip:focus-visible {
   outline: var(--spacing-stroke-min) solid var(--color-focus);
   outline-offset: 2px;
+}
+
+/* R9 (rule C1, every scenario): under 1000 px of height (1280 x 720, the 900 to 950 px high
+   screens, a 1080 p screen zoomed to 125 %), the strips above the field have a bounded height,
+   so the conversation keeps its 138 px whatever the scenario and the language (at 900 px, without
+   it, the wrapped prompts left it 126 px in German). Nothing is dropped: the suggested prompts sit
+   on one row that scrolls sideways (each chip is cut with an ellipsis, its whole text is in its
+   accessible name and, when cut, its `title`; a focused chip scrolls into view, so all stay
+   reachable and usable by keyboard; the vertical wheel scrolls the row, app.js), the « À faire »
+   line and the unavailable bricks' list keep their text in a box that scrolls (app.js makes it a
+   named tab stop while it overflows). */
+@media (max-height: 999px) {
+  .suggested-prompts {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+    flex: 0 0 auto;
+  }
+
+  .suggested-prompt {
+    flex: 0 0 auto;
+    max-width: min(20rem, 85%);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .scenario-todo-row {
+    max-height: 40px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  /* The strips are closer (4 px, not 8) and the chips 24 px high (WCAG 2.5.8): the room the
+     conversation needs when the tour's line and the unavailable bricks show together. */
+  :is(:root, :root.projection) .pane-body-human {
+    gap: var(--spacing-1);
+  }
+
+  .suggested-prompt {
+    min-height: 24px;
+    padding-block: 0; /* one line, cut by an ellipsis: the row keeps C1's height */
+  }
+
+  /* WCAG 2.4.7: the strip clips what passes its box (it scrolls sideways), so the focus ring is
+     drawn inside the chip, against its border, never cut. */
+  .suggested-prompt:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .scenario-unavailable {
+    padding-block: 2px;
+    max-height: 40px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    flex: 0 0 auto;
+  }
+}
+
+/* P7: the gauge's first tier (60 %): a dashed line next to the second tier's solid one; the
+   state is also written and drawn as a pictogram in the figures, never the line alone. */
+.gauge-clear-mark {
+  width: 0;
+  background: none;
+  border-left: 2px dashed var(--color-ink);
+}
+
+.gauge.is-clear-tier .gauge-figures {
+  border-bottom: 2px dashed var(--color-ink);
+}
+
+.compact-menu-gain {
+  font-size: var(--typography-label-font-size);
+  color: var(--color-ink-soft);
+}
+
+.compact-menu-item[aria-disabled="true"] {
+  color: var(--color-ink-soft);
+}
+
+/* J7: « Voir dans Autres modèles », under a download button of a brick card. */
+.brick-other-models {
+  display: inline-block;
+  font-size: var(--typography-body-sm-font-size);
+  color: var(--color-ink);
+}
+
+/* S35: « + MCP » beside the field, its panel, and what is joined to the message (mcp-attach.js). */
+.composer .mcp-attach-toggle {
+  flex: 0 0 auto;
+  padding: 0 var(--spacing-3);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.composer .mcp-attach-toggle[aria-disabled="true"] {
+  border: var(--spacing-stroke-min) dashed var(--color-line-strong);
+  background: var(--color-surface);
+  color: var(--color-ink-soft);
+  cursor: not-allowed;
+}
+
+.composer .mcp-attach-toggle:focus-visible,
+.mcp-attach-panel :is(button, input):focus-visible,
+.composer-ask button:focus-visible,
+.mcp-joined-remove:focus-visible {
+  outline: var(--spacing-stroke-min) solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* Its reason, on a line of its own under the field: beside, it would squeeze it. */
+.composer + .d1-reason {
+  display: block;
+  max-width: none;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.composer textarea::placeholder {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Rule C1: on a low screen, two lines at most, then it scrolls (a tab stop, app.js). */
+@media (max-height: 999px) {
+  .composer + .d1-reason {
+    max-height: 40px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    flex: 0 10000000 auto; /* down to one line before the conversation gives way */
+    min-height: 1.25em;
+  }
+}
+
+/* What « + MCP » adds (a label, its reason) is taken from the lines above the field, down to one
+   line each, before the conversation; they scroll then (a tab stop, app.js). */
+@media (max-height: 999px) {
+  .pane-body-human:has(> .mcp-joined:not([hidden]), > .composer + .d1-reason)
+    > :is(.composer-reason, :root:not(.projection) .scenario-todo-row:has(> :not([hidden]))) {
+    flex: 0 10000000 auto;
+    min-height: calc(1lh + 2 * var(--spacing-1));
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+}
+
+/* With « + MCP » the row holds one more button: too narrow, the field takes a row of its own. */
+.composer:has(.mcp-attach-toggle:not([hidden])) {
+  flex-wrap: wrap;
+}
+
+.composer:has(.mcp-attach-toggle:not([hidden])) textarea {
+  flex: 1 1 6rem;
+}
+
+/* During a turn the field is off and « Arrêter » joins the row: no new row for it. */
+.composer:has(.mcp-attach-toggle:not([hidden])):has(.composer-stop:not([hidden])) textarea {
+  flex-basis: 1rem;
+}
+
+@media (width < 640px) {
+  .composer:has(.mcp-attach-toggle:not([hidden])) textarea {
+    flex-basis: 100%;
+    order: -1;
+  }
+}
+
+.mcp-attach-panel {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  box-sizing: border-box;
+  width: min(28rem, calc(100vw - 2 * var(--spacing-2)));
+  padding: var(--spacing-3);
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-md);
+  box-shadow: 0 0 0 1px var(--color-line), 0 8px 24px color-mix(in srgb, var(--color-ink) 12%, transparent);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font-size: var(--typography-body-font-size);
+}
+
+.mcp-attach-panel :is(p, h2, h3, h4, ul) {
+  margin: 0;
+}
+
+.mcp-attach-panel :is(h2, h3) {
+  font-size: var(--typography-body-font-size);
+}
+
+.mcp-attach-panel h4 {
+  font: var(--typography-label-font-weight) var(--typography-label-font-size) /
+    var(--typography-label-line-height) var(--typography-label-font-family);
+}
+
+.mcp-attach-panel :is(.mcp-attach-who, .mcp-attach-leaves, .mcp-attach-about, .mcp-attach-from, .mcp-attach-state, .mcp-attach-status) {
+  font-size: var(--typography-body-sm-font-size);
+  color: var(--color-ink-soft);
+}
+
+.mcp-attach-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-2);
+}
+
+.mcp-attach-server {
+  display: grid;
+  gap: var(--spacing-2);
+  margin-top: var(--spacing-3);
+  padding-top: var(--spacing-3);
+  border-top: 1px solid var(--color-line);
+}
+
+.mcp-attach-group ul {
+  display: grid;
+  gap: var(--spacing-1);
+  margin-top: var(--spacing-1);
+  padding: 0;
+  list-style: none;
+}
+
+.mcp-attach-item {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-height: var(--spacing-hit-target-min);
+  padding: var(--spacing-2);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-sm);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mcp-attach-item:hover:not([aria-disabled="true"]) {
+  background: var(--color-primary-soft);
+}
+
+.mcp-attach-panel .d1-reason {
+  display: block;
+  max-width: none;
+  margin: var(--spacing-1) 0 0;
+}
+
+.mcp-attach-form,
+.mcp-attach-field {
+  display: grid;
+  gap: var(--spacing-1);
+}
+
+.mcp-attach-form {
+  gap: var(--spacing-2);
+  margin-top: var(--spacing-2);
+}
+
+.mcp-attach-field input {
+  min-width: 0;
+  min-height: var(--spacing-hit-target-min);
+  padding: var(--spacing-1) var(--spacing-2);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-sm);
+  font: inherit;
+}
+
+.mcp-attach-field input[aria-invalid="true"] {
+  border: var(--spacing-stroke-min) solid var(--color-danger);
+}
+
+.mcp-attach-error {
+  color: var(--color-danger);
+}
+
+.mcp-attach-error:empty,
+.mcp-attach-status:empty {
+  display: none;
+}
+
+.mcp-attach-actions,
+.composer-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.mcp-attach-panel :is(.mcp-attach-fill, .mcp-attach-stop, .mcp-attach-back, .mcp-attach-close),
+.composer-ask button {
+  min-height: var(--spacing-hit-target-min);
+  padding: 0 var(--spacing-3);
+  border-radius: var(--rounded-full);
+  font: var(--typography-label-font-weight) var(--typography-label-font-size) /
+    var(--typography-label-line-height) var(--typography-label-font-family);
+  cursor: pointer;
+}
+
+.mcp-attach-panel :is(.mcp-attach-stop, .mcp-attach-back, .mcp-attach-close),
+.composer-ask button {
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line-strong);
+}
+
+/* Over the conversation, above the field: the question takes no room from either. */
+.composer-ask-place {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 auto;
+  margin-top: calc(-1 * var(--spacing-1));
+}
+
+.composer-ask-place:has(> [hidden]) {
+  display: none;
+}
+
+.composer-ask {
+  position: absolute;
+  inset: auto 0 0;
+  background: var(--color-surface-raised);
+  padding: var(--spacing-2);
+  border: var(--spacing-stroke-min) solid var(--color-line-strong);
+  border-radius: var(--rounded-md);
+}
+
+.composer-ask p {
+  margin: 0;
+  flex: 1 1 100%;
+}
+
+:is(.composer-ask, .mcp-joined, .mcp-attach-stop)[hidden] {
+  display: none;
+}
+
+/* A bounded strip above the field: it shrinks to one label, then scrolls, rather than taking the
+   conversation's room (a tab stop while it overflows, app.js). */
+.mcp-joined {
+  display: grid;
+  grid-auto-rows: max-content; /* it scrolls: a label is never squeezed */
+  gap: var(--spacing-1);
+  max-height: 9em;
+  min-height: 28px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  flex: 0 10000000 auto;
+}
+
+/* On a low screen the labels hold on one row that scrolls sideways, like the suggested prompts:
+   what leaves the workstation stays in sight under them. */
+@media (max-height: 999px) {
+  .mcp-joined-list {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  .mcp-joined-list .mcp-joined-item {
+    flex: 0 0 auto;
+    max-width: 85%;
+    white-space: nowrap;
+  }
+
+  .mcp-joined-list .mcp-joined-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+.mcp-joined p {
+  margin: 0;
+  font-size: var(--typography-body-sm-font-size);
+  color: var(--color-ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.mcp-joined p.mcp-joined-problem {
+  color: var(--color-ink);
+  border-left: 3px solid var(--color-warning-line);
+  padding-left: var(--spacing-2);
+}
+
+.mcp-joined-list,
+.bubble-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bubble-attachments {
+  margin-top: var(--spacing-1);
+}
+
+.mcp-joined-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  max-width: 100%;
+  padding: 0 var(--spacing-2);
+  border: 1px solid currentColor;
+  border-radius: var(--rounded-md);
+  font-size: var(--typography-body-sm-font-size);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.mcp-joined-item.is-gone {
+  border-style: dashed;
+}
+
+.mcp-joined-server {
+  opacity: 0.85;
+}
+
+.mcp-joined-remove {
+  flex: 0 0 auto;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  background: none;
+  color: inherit;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Under 840 px « Réinitialiser » says its symbol (its accessible name unchanged), so that the bar holds in the window from 768 px. */
+@media (width < 840px) {
+  .top-bar .reset-word {
+    display: none;
+  }
+}
+
+/* The figures wrap on two lines rather than be cut on one: the percentage and « Premier palier
+   atteint (60 %) » show from 1280 to 1480 px; what follows is abbreviated, whole in the tooltip. */
+@media (min-width: 1280px) {
+  .top-bar .gauge-figures {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
+}
+
+/* Projection mode, wider, a chip linked: « Réinitialiser » keeps its symbol. */
+@media (min-width: 1880px) and (max-width: 2000px) {
+  :root.projection .top-bar:has(.pane-chip.is-linked) .reset-word {
+    display: none;
+  }
+}
+
+/* C4: projection mode past 1880 px (a Full HD projector): the figures stay under the bar, up to
+   the width where they hold beside it, a tier's sentence and a chip linked included, in the three
+   languages. The bar's texts keep their projection size; the legend waits for that width (each
+   segment's tooltip names its discipline). */
+@media (min-width: 1880.02px) and (max-width: 2280px) {
+  :root.projection .top-bar > .gauge {
+    display: grid;
+    grid-template-columns: max-content;
+    row-gap: 3px;
+    align-content: center;
+    min-width: max-content;
+  }
+
+  :root.projection .top-bar .gauge-stack {
+    display: contents;
+  }
+
+  :root.projection .top-bar .gauge-bar {
+    min-width: 0;
+  }
+
+  :root.projection .top-bar .gauge-legend {
+    display: none;
+  }
+
+  :root.projection .top-bar .gauge-figures {
+    max-width: 22em;
+    font-size: var(--typography-label-font-size);
+  }
+
+  :root.projection .top-bar .cache-gauge-bar {
+    width: 28px;
+  }
+}
+
+/* 1280 px, a chip linked: a tier's two lines are narrower (« · verknüpft » is the longest chip). */
+@media (min-width: 1280px) and (max-width: 1365.98px) {
+  :is(:root, :root.projection) .top-bar:has(.pane-chip.is-linked) .gauge-figures {
+    max-width: 18em;
+  }
+}
+
+/* With a chip linked, the room comes from the gauge's bar and legend (where the legend shows),
+   not from the model's name. */
+@media (min-width: 1480.02px) and (max-width: 1700px) {
+  :root:not(.projection) .top-bar:has(.pane-chip.is-linked) .gauge-stack {
+    width: 250px;
+  }
+}
+
+/* From 1280 px the scenario keeps a few letters: the figures of the gauge (whole in their tooltip) give last. */
+@media (min-width: 1280px) {
+  .top-bar:has(.pane-chip.is-linked) > select.scenario-picker {
+    min-width: 6rem;
+  }
+}
+
+/* ---------- C2: the bar from 840 to 999 px (1280 and 1366 px zoomed to 150 %) ----------
+   Last in the file: wins over the older minimums above. The scenario keeps 120 px and the
+   model's button 228 px (« Réseau » in words, U4): the gauge narrows to 118 px with its figures
+   under its bar (without « tokens », still read and in their tooltip), the cache gauge goes,
+   « Réinitialiser » says its symbol. */
+@media (width >= 840px) and (width < 1000px) {
+  :is(:root, :root.projection) .top-bar {
+    --typography-label-font-size: 12px;
+    --typography-number-font-size: 12px;
+  }
+
+  :is(:root, :root.projection) .top-bar > select.scenario-picker {
+    flex: 1 1 0;
+    min-width: 120px;
+    max-width: 16rem;
+  }
+
+  :is(:root, :root.projection) .top-bar > button.model-picker {
+    flex: 1 1 0;
+    min-width: 228px;
+  }
+
+  :is(:root, :root.projection) .top-bar > #gauge {
+    display: flex;
+    flex: 0 0 118px;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .top-bar .gauge-stack,
+  :root.projection .top-bar .gauge-stack {
+    width: auto;
+  }
+
+  .top-bar .gauge-bar {
+    min-width: 0;
+  }
+
+  /* Two lines at most: long numbers and a tier's sentence keep their « % » in view. */
+  .top-bar .gauge-figures {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    white-space: normal;
+    line-height: 1.2;
+  }
+
+  .top-bar .gauge.is-overflow .gauge-figures {
+    padding: 0 var(--spacing-1);
+    border-radius: var(--rounded-sm);
+  }
+
+  /* Read by a screen reader, not drawn. */
+  .top-bar .gauge-unit {
+    font-size: 0;
+  }
+
+  .top-bar > .cache-gauge,
+  .top-bar .reset-word {
+    display: none;
+  }
+}
+
+/* ---------- U15: the projection's strip under 768 px ----------
+   One button by line, its title cut (whole in its tooltip): side by side in the narrow column,
+   the titles pushed the page sideways. */
+@media (width < 768px) {
+  .stage-strip {
+    flex-wrap: wrap;
+    gap: var(--spacing-1);
+  }
+
+  .stage-strip-item {
+    flex: 1 1 100%;
+  }
+
+  .stage-strip-title {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .stage-strip-sub {
+    display: none;
+  }
+}
+
+/* ---------- U15: the bar under 768 px (a phone) ----------
+   It wraps instead of leaving the window: the gauge on its own line, the scenario and its
+   neighbours, then the panes, the model and « Réinitialiser ». The notes (why a control is
+   greyed, the status message) are lines of the bar, one under the other, not over its edge where
+   they covered each other. Only what takes no focus is moved (`order`). */
+@media (width < 768px) {
+  :is(:root, :root.projection) .top-bar {
+    flex-wrap: wrap;
+    flex-basis: auto;
+    height: auto;
+    min-height: var(--spacing-top-bar-height);
+    margin-top: 0;
+    padding: var(--spacing-1) var(--spacing-2);
+    gap: var(--spacing-1);
+  }
+
+  :is(:root, :root.projection) .top-bar > #gauge {
+    order: -1;
+    flex: 1 1 calc(100% - 40px - var(--spacing-1)); /* the cache gauge beside it */
+    gap: var(--spacing-2);
+    min-width: 0;
+  }
+
+  .top-bar > .cache-gauge {
+    order: -1;
+  }
+
+  :is(:root, :root.projection) .top-bar .gauge-stack {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+  }
+
+  .top-bar .gauge-bar {
+    min-width: 0;
+  }
+
+  /* Two lines at most, as from 840 to 999 px. */
+  .top-bar .gauge-figures {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    flex: 0 1 auto;
+    max-width: 60%;
+    white-space: normal;
+    line-height: 1.2;
+  }
+
+  :is(:root, :root.projection) .top-bar > select.scenario-picker {
+    flex: 1 1 10rem;
+    min-width: 0;
+    max-width: none;
+  }
+
+  /* A basis that keeps ten letters of its name: it goes to the next line rather than shrink. */
+  :is(:root, :root.projection) .top-bar > button.model-picker {
+    flex: 1 1 12rem;
+    max-width: none;
+  }
+
+  .top-bar > .d1-reason:is(#model-picker-d1-why, .c2-nav-reason),
+  .top-bar > .top-status:not(:empty) {
+    position: static;
+    order: -2;
+    flex: 1 1 100%;
+    max-width: 100%;
+    border-radius: var(--rounded-md);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  /* In focus mode, the only one where a phone reads a pane, the panes keep the height they had
+     over a bar of one line: the page scrolls down to the bar instead. */
+  body.focus-mode > .layout {
+    flex-shrink: 0;
+    min-height: calc(100vh - 14rem);
+  }
+
+  /* « Vue humain » alone grows with its content: the conversation keeps its 139 px (`.chat`) and
+     the message field stays whole, whatever the lines of the headers around them. */
+  body.focus-mode:has(.pane[data-pane="human"].is-focused) :is(.layout, .right, .top-row),
+  body.focus-mode .pane[data-pane="human"].is-focused {
+    flex: 1 0 auto !important; /* over the focused pane's own */
+    min-height: auto;
+  }
+
+  /* Upwards from the bar's top edge, whatever the line of their button, clear of the shared bar
+     on its three or four lines. */
+  .top-bar .pane-menu,
+  .top-bar .window-picker {
+    position: static;
+  }
+
+  .top-bar .pane-menu-list,
+  .top-bar .window-panel {
+    max-height: max(12rem, calc(100vh - 23rem));
+  }
+
+  .top-bar .pane-menu-list {
+    right: var(--spacing-2);
+    bottom: calc(100% + var(--spacing-1));
+  }
+
+  .top-bar .window-panel {
+    left: 0;
+    bottom: calc(100% + var(--spacing-2));
+  }
 }

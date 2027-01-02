@@ -1,12 +1,16 @@
 # Brique « Mémoire courte » (AD-12, AD-19).
 label_text: Mémoire courte
+summary_text: "Renvoie au modèle les échanges précédents."
 category_text: context engineering
 hosting_text: Local
 explanation_text:
-  - >-
-    Sans mémoire, le modèle ne voit que votre dernier message : il a tout oublié du
-    tour précédent.
-  - >-
-    Le harnais garde les échanges terminés et les renvoie au modèle à chaque appel,
-    dans le segment « [[g:history|Historique]] ». Le contexte grossit donc à chaque tour : c'est
-    le prix de la mémoire.
+  - title_text: "En bref"
+    blocks:
+      - "Sans mémoire, le modèle ne voit que votre **dernier message** : il a tout oublié du tour précédent."
+  - title_text: "Gain et coût"
+    blocks:
+      - - "**Gain** : le modèle suit la conversation."
+        - "**Coût** : le contexte grossit à chaque tour. C'est le prix de la mémoire."
+  - title_text: "Comment ça marche"
+    blocks:
+      - "Le harnais garde les échanges terminés et **les renvoie au modèle à chaque appel**, dans le segment « [[g:history|Historique]] »."

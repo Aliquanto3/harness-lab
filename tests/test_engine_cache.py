@@ -94,3 +94,32 @@ def test_a_prefill_cancelled_after_its_first_batch_keeps_what_it_evaluated(engin
 
     complete(engine, ids)
     assert engine.last_evaluated == len(ids) - 4
+
+
+# ---------- J14: `window_surprisals` on a real llama.cpp context ----------
+
+
+def test_window_surprisals_reads_a_window_and_the_main_state_comes_back(engine):
+    import math
+
+    from harness_lab.messages import KeyedError
+
+    complete(engine, engine.tokenize("<|im_start|>system\nContexte principal.<|im_end|>\n"))
+    main = engine.cached_ids()
+    saved = engine.snapshot()  # what the session does before lending the engine
+    assert saved is not None and saved.size_bytes > 0
+
+    window = engine.tokenize("Le serveur CMD-4471 a planté à 4h30, disque plein.")
+    surprisals = engine.window_surprisals(window)
+
+    assert len(surprisals) == len(window) and surprisals[0] == math.inf
+    assert all(math.isfinite(s) and s > 0 for s in surprisals[1:])  # -log p, p < 1
+    assert engine.window_surprisals(window) == surprisals  # the same window, the same figures
+    assert engine.cached_ids() == []  # the window's read leaves the memory empty
+    assert engine.restore(saved) is True and engine.cached_ids() == main
+    added = engine.tokenize("<|im_start|>user\nSuite.<|im_end|>\n")
+    complete(engine, main + added)
+    assert engine.last_evaluated == len(added)  # the conversation's cache is reused as it was
+
+    with pytest.raises(KeyedError, match="Fenêtre de 257 tokens pour un lot de 256"):
+        engine.window_surprisals([window[0]] * 257)

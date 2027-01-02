@@ -50,6 +50,14 @@
   border-bottom-color: var(--color-primary);
 }
 
+/* V4: the workshops, the controls, the models: a decorative rule between two groups. */
+.site-nav-sep {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  background: var(--color-line-strong);
+}
+
 /* 2.0.0: the logotype's pictogram (charte générique), decorative, before the name. */
 .site-nav-logo {
   flex: none;
@@ -94,24 +102,11 @@
 }
 
 /* ---------- « Affichage ▾ » (languages 2/5), at the right of the bar ----------
-   Its face says the theme's symbol and the language's code; its panel lies on surface-raised,
+   Its face says the theme's pictogram and the language's code; its panel lies on surface-raised,
    each control with its name, whole in every language. */
 .display-menu {
   position: relative;
   margin-left: auto;
-}
-
-.display-menu-toggle {
-  min-height: var(--spacing-hit-target-min);
-  padding: 0 var(--spacing-3);
-  background: var(--color-surface);
-  color: var(--color-ink);
-  border: 1px solid var(--color-line-strong);
-  border-radius: var(--rounded-md);
-  font: var(--typography-label-font-weight) var(--typography-label-font-size) /
-    var(--typography-label-line-height) var(--typography-label-font-family);
-  white-space: nowrap;
-  cursor: pointer;
 }
 
 .display-menu-panel {
@@ -158,6 +153,20 @@
   border-radius: var(--rounded-md);
   white-space: normal;
   font-size: var(--typography-body-sm-font-size);
+}
+
+/* Why a list is blocked: on its own line, in the width of the rows, which it never widens. */
+.display-menu-panel .d1-reason {
+  display: block;
+  box-sizing: border-box;
+  width: 0;
+  min-width: 100%;
+  max-width: none;
+  margin: 0;
+  white-space: normal;
+  overflow-wrap: break-word;
+  font: var(--typography-body-font-weight) var(--typography-body-sm-font-size) /
+    var(--typography-body-sm-line-height) var(--typography-body-font-family);
 }
 
 .display-menu-alert[hidden] {
@@ -211,47 +220,105 @@
   box-shadow: inset 0 0 0 var(--spacing-stroke-min) var(--color-primary);
 }
 
-/* D2: at 1280 px the bar overflowed: 1312 px for 1262 in projection mode (labels × 1.2,
-   « Dépense » with its economy chip), 1257 px for 1230 in German, 1382 px for 1262 in German
-   projection mode. Up to 1400 px (app.css's threshold too) it tightens its gaps, its padding and
-   its buttons'; nothing is hidden, « Dépense » stays whole in every language. This rule sets
-   the gap for every width below, the 1100 px one above only adds to it. */
-@media (max-width: 1400px) {
-  .site-nav {
-    gap: var(--spacing-1);
-    padding: 0 var(--spacing-2);
-  }
-
-  .site-nav > a {
-    padding: 0 2px;
-  }
-
-  .site-nav .bar-button {
-    padding: 0 var(--spacing-2);
-  }
-
-  /* Projection mode (labels × 1.2) in German, with « Kostenloses Angebot »: the menu's face
-     keeps its symbol and its code, as under 1100 px (its accessible name and panel unchanged). */
-  :root.projection .display-menu-word {
-    display: none;
-  }
+/* V4: what the bar gives up when its texts do not fit, in this order, as many steps as needed
+   (`data-fit`, measured by nav-fit.js); the tabs and the amounts stay readable, the words of the
+   tools give way first to their pictograms (names and tooltips unchanged). */
+.site-nav[data-fit~="tight"] {
+  gap: var(--spacing-1);
+  padding-inline: var(--spacing-2);
 }
 
-/* Lot C (C3): in projection mode under 1200 px (a 1280 or 1366 px window zoomed to 150 %, 840 to
+.site-nav[data-fit~="tight"] > a {
+  padding: 0 2px;
+}
+
+.site-nav[data-fit~="tight"] > a.site-nav-brand {
+  margin-right: var(--spacing-1);
+}
+
+.site-nav[data-fit~="tight"] .bar-group {
+  gap: var(--spacing-1);
+}
+
+.site-nav[data-fit~="tight"] .bar-spend-total {
+  gap: 6px;
+}
+
+.site-nav[data-fit~="tight"] :is(.bar-button, .display-menu-toggle) {
+  gap: var(--spacing-1);
+  padding: 0 var(--spacing-2);
+}
+
+.site-nav[data-fit~="partial"] #bar-spend-partial,
+.site-nav[data-fit~="display"] .display-menu-word,
+.site-nav[data-fit~="glossary"] .glossary-word,
+.site-nav[data-fit~="log"] .bar-log-label,
+.site-nav[data-fit~="refusals"] .bar-log-word,
+.site-nav[data-fit~="spend"] .bar-spend-label {
+  display: none;
+}
+
+.site-nav[data-fit~="tabs"] > a:not(.site-nav-brand) {
+  font-size: var(--typography-label-font-size);
+}
+
+/* The carbon under the cost, in the button's own height. */
+.site-nav[data-fit~="stack"] .bar-spend-total {
+  display: grid;
+  gap: 0;
+  line-height: 1.15;
+}
+
+.site-nav[data-fit~="dense"] {
+  gap: 2px;
+  padding-inline: var(--spacing-1);
+}
+
+.site-nav[data-fit~="dense"] > a.site-nav-brand {
+  margin-right: 0;
+}
+
+.site-nav[data-fit~="dense"] :is(.bar-button, .display-menu-toggle) {
+  padding: 0 var(--spacing-1);
+}
+
+/* Lot C (C3): in projection mode under 1280 px (C2: 1200 px before; a 1280 or 1366 px window zoomed to 150 %, 840 to
    911 px; 1152 px in German), the bar's texts × 9/7 pushed the page sideways by 34 to 105 px:
    the bar keeps the normal ramp there (tokens.css), the page's own texts keep the projection's. */
-@media (width < 1200px) {
+@media (width < 1280px) {
   :root.projection .site-nav {
     --typography-label-font-size: 12px;
     --typography-heading-font-size: 18px;
   }
 }
 
-/* Under 1100 px (a 1280 px window zoomed to 125 % and narrower), the bar tightens and the
-   menu's face keeps the theme's symbol and the language's code (its accessible name and its
-   panel unchanged): the five links stay whole. */
-@media (width < 1100px) {
-  .display-menu-word {
+/* U7: seven tabs. Between 640 and 840 px, the bar takes two lines rather than cover its own
+   buttons; from 840 px it holds on one line. */
+@media (width >= 640px) and (width < 840px) {
+  .site-nav {
+    flex-wrap: wrap;
+    row-gap: var(--spacing-1);
+    height: auto;
+    padding-block: var(--spacing-1);
+  }
+
+  :root:lang(de) .site-nav > a:not(.site-nav-brand) {
+    font-size: var(--typography-label-font-size);
+  }
+}
+
+/* The very last pixels: German at 840 px with the longest amounts. */
+.site-nav[data-fit~="rules"] > .site-nav-sep {
+  display: none;
+}
+
+.site-nav[data-fit~="rules"] .bar-spend-total {
+  font-size: var(--typography-label-font-size);
+}
+
+/* V4: on several lines, a rule between two groups could end a line: none. */
+@media (width < 840px) {
+  .site-nav-sep {
     display: none;
   }
 }
@@ -265,6 +332,16 @@
     row-gap: var(--spacing-1);
     height: auto;
     padding-block: var(--spacing-1);
+  }
+
+  /* U5: the cost and the carbon on two lines at need. */
+  .bar-group,
+  #bar-spend-toggle {
+    flex-wrap: wrap;
+  }
+
+  .bar-group {
+    justify-content: flex-end;
   }
 }
 
@@ -283,11 +360,20 @@
 }
 
 /* One auto margin only, or the free space would split and leave « Affichage ▾ » adrift. */
-.bar-group + .display-menu {
+.bar-group ~ .display-menu {
   margin-left: 0;
 }
 
-.bar-button {
+/* On several lines, « Affichage » may start one: at the right end, so its panel, which opens to
+   the left, stays in the window. */
+@media (width < 840px) {
+  .bar-group ~ .display-menu {
+    margin-left: auto;
+  }
+}
+
+.bar-button,
+.display-menu-toggle {
   display: inline-flex;
   align-items: center;
   gap: var(--spacing-2);
@@ -304,17 +390,29 @@
   cursor: pointer;
 }
 
-.bar-button[aria-expanded="true"] {
+/* V4: the bar's tools in the text face, soft: the tabs keep Sora, the amounts the dark ink. */
+.site-nav :is(.bar-button, .display-menu-toggle) {
+  font: var(--typography-body-font-weight) calc(var(--typography-label-font-size) * 13 / 12) /
+    var(--typography-label-line-height) var(--typography-body-font-family);
+}
+
+:is(.bar-button, .display-menu-toggle)[aria-expanded="true"] {
   color: var(--color-ink);
   box-shadow: inset 0 0 0 var(--spacing-stroke-min) var(--color-primary);
 }
 
-.bar-spend-saved {
-  padding: 0 var(--spacing-2);
-  background: var(--color-accent-soft);
+:is(.bar-button, .display-menu-toggle) > .ico {
+  margin: 0; /* the button's own gap */
+}
+
+/* The language of « Affichage », apart from its word. */
+.language-picker-code {
+  padding: 1px var(--spacing-1);
   color: var(--color-ink);
-  border-radius: var(--rounded-full);
-  font-weight: var(--typography-label-font-weight);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-sm);
+  font: var(--typography-label-font-weight) calc(var(--typography-label-font-size) * 11 / 12) /
+    var(--typography-label-line-height) var(--typography-label-font-family);
 }
 
 .bar-log-count {
@@ -334,6 +432,7 @@
   gap: var(--spacing-3);
   box-sizing: border-box; /* story 17.1: its padding inside the width, or 19 px out at 360 px */
   width: min(460px, calc(100vw - 2 * var(--spacing-4)));
+  overflow-y: auto; /* U5: its height is what is left under the bar (`fitPanel`, bar.js) */
   white-space: normal; /* story 1 (CAP-1): `.site-nav` keeps its links on one line, not this text */
   padding: var(--spacing-3);
   background: var(--color-surface-raised);
@@ -353,7 +452,8 @@
 .bar-flyout[hidden],
 .bar-button[hidden],
 .bar-savings-bars[hidden],
-.bar-savings-legend[hidden] {
+.bar-spend-block[hidden],
+.bar-spend-fold[hidden] {
   display: none;
 }
 
@@ -388,68 +488,240 @@
   overflow-wrap: anywhere;
 }
 
+/* U5, V4: the cost and the carbon, each after its measure's pictogram, never cut: dark ink and
+   bold, apart from the soft word « Dépense ». */
+.bar-spend-total {
+  display: inline-flex;
+  gap: var(--spacing-2);
+  color: var(--color-ink);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.bar-spend-figure {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* V16: what a sign stands for, read and not seen (the bar's panel is on every page). */
+.bar-flyout .sr-only,
+#bar-spend-panel .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+#bar-spend-partial {
+  margin-inline-start: 0.3em;
+}
+
+/* U5: the « coût et empreinte » table (footprint-table.js), on every page, and one call's lines. */
+.footprint-table {
+  width: 100%;
+  border-collapse: collapse;
+  font: var(--typography-body-font-weight) var(--typography-body-sm-font-size) /
+    var(--typography-body-sm-line-height) var(--typography-body-font-family);
+}
+
+.footprint-table th,
+.footprint-table td {
+  padding: var(--spacing-1);
+  border-bottom: 1px solid var(--color-line);
+  color: var(--color-ink);
+  font: inherit; /* V2: `.number` is Sora, which only exists in bold */
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  vertical-align: top;
+}
+
+.footprint-table th[scope="row"] {
+  text-align: left;
+  white-space: nowrap;
+}
+
+.footprint-table thead th {
+  font-weight: var(--typography-label-font-weight);
+}
+
+.footprint-table td.is-unmeasured {
+  color: var(--color-ink-soft);
+}
+
+/* V2: the table takes its content's width, so that two columns stay close (28 px between their
+   longest texts); narrow screens and the bar's panel keep the whole width. */
+@media (width > 600px) {
+  .footprint-table {
+    width: max-content;
+    max-width: 100%;
+  }
+
+  .footprint-table td,
+  .footprint-table thead th {
+    padding-inline-start: var(--spacing-5);
+  }
+
+  .bar-flyout .footprint-table {
+    width: 100%;
+  }
+
+  .bar-flyout .footprint-table :is(td, thead th) {
+    padding-inline-start: var(--spacing-1);
+  }
+}
+
+.footprint-line {
+  display: block;
+}
+
+/* V2: a measure's pictogram, the same colour on every page (`measureIcon`, footprint-table.js).
+   `--measure-fill` is read by the bolt inside icons.svg. */
+.measure-icon.measure-duration {
+  color: var(--color-measure-duration);
+}
+
+.measure-icon.measure-cost {
+  color: var(--color-measure-cost);
+}
+
+.measure-icon.measure-energy {
+  --measure-fill: var(--color-measure-energy-fill);
+  color: var(--color-measure-energy);
+}
+
+.measure-icon.measure-carbon {
+  color: var(--color-measure-carbon);
+}
+
+.measure-icon.measure-water {
+  color: var(--color-measure-water);
+}
+
+.measure-icon.measure-tokens {
+  color: var(--color-measure-tokens);
+}
+
+/* A text is no element: `.ico:only-child` would take the gap for a pictogram alone. */
+.footprint-table th .ico,
+span.footprint-line .ico,
+span.turn-group-footprint .ico,
+span.turn-group-figures .ico,
+.rag-cost-row dt .ico {
+  margin-inline-end: 0.3em;
+}
+
+#bar-spend-missing {
+  display: grid;
+  justify-items: start;
+  gap: var(--spacing-1);
+}
+
+#bar-spend-missing > p {
+  margin: 0;
+}
+
+.bar-spend-footprint {
+  display: grid;
+  gap: var(--spacing-1);
+}
+
+.bar-spend-footprint[hidden],
+#bar-spend-missing[hidden] {
+  display: none;
+}
+
 .bar-flyout-empty {
   margin: 0;
   color: var(--color-ink-soft);
 }
 
+/* V3, V4: both panels read like the bilan's table, in the text face; `.site-nav` is Sora, which
+   only exists in bold. Bold is for the titles, the columns' headings and the savings' result. */
+.bar-flyout {
+  font: var(--typography-body-font-weight) var(--typography-body-sm-font-size) /
+    var(--typography-body-sm-line-height) var(--typography-body-font-family);
+}
+
+.bar-spend-block {
+  display: grid;
+  gap: var(--spacing-1);
+}
+
+.bar-spend-block h3 {
+  margin: 0;
+  font: var(--typography-heading-font-weight) var(--typography-body-font-size) /
+    var(--typography-heading-line-height) var(--typography-heading-font-family);
+}
+
+/* « Cache-Schreiben 5 Min. » and two columns in a 360 px window: the name wraps, not the page. */
+.bar-spend-table th[scope="row"] {
+  white-space: normal;
+}
+
+.bar-spend-table .bar-ring-dot {
+  margin-inline-end: var(--spacing-1);
+}
+
+.bar-spend-fold > summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.bar-spend-fold > summary:focus-visible {
+  outline: var(--spacing-stroke-min) solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--rounded-sm);
+}
+
+.bar-spend-fold > .bar-spend-block {
+  margin-top: var(--spacing-2);
+}
+
+.bar-spend-foot {
+  padding-top: var(--spacing-2);
+  border-top: 1px solid var(--color-line);
+}
+
 .bar-savings-bars {
   display: grid;
-  gap: var(--spacing-2);
+  grid-template-columns: fit-content(45%) minmax(3rem, 1fr) auto;
+  gap: var(--spacing-1) var(--spacing-2);
 }
 
 .bar-savings-row {
   display: grid;
-  grid-template-columns: 7rem minmax(0, 1fr) auto;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: var(--spacing-2);
-  font-size: var(--typography-body-sm-font-size);
 }
 
 .bar-savings-track {
-  height: 1rem;
-  display: flex;
+  height: 12px;
   overflow: hidden;
-  background: var(--color-surface);
+  background: var(--color-segment-free);
   border-radius: var(--rounded-sm);
 }
 
 .bar-savings-track i {
   display: block;
   height: 100%;
-}
-
-.bar-savings-in {
   background: var(--color-primary);
 }
 
-.bar-savings-out {
-  background: var(--color-primary-deep);
+.bar-savings-value {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
-.bar-savings-legend {
-  display: flex;
-  gap: var(--spacing-3);
-  font-size: var(--typography-body-sm-font-size);
-  color: var(--color-ink-soft);
+.bar-savings-result {
+  margin: 0;
 }
 
-.bar-savings-legend span::before {
-  content: "";
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  margin-right: var(--spacing-1);
-  border-radius: var(--rounded-sm);
-  vertical-align: -1px;
-}
-
-.bar-savings-legend span:first-child::before {
-  background: var(--color-primary);
-}
-
-.bar-savings-legend span:last-child::before {
-  background: var(--color-primary-deep);
+.bar-savings-result strong {
+  font-weight: 700;
 }
 
 /* Story 1 (CAP-2): « Sécurité seulement » and the dépliable history's « Voir plus ». */
@@ -484,8 +756,14 @@
   background: transparent;
   color: var(--color-ink);
   border: 0;
+  font: inherit;
   text-align: left;
   cursor: pointer;
+}
+
+/* V4: the decision is a word in a colour; bold stays the panel's title's. */
+.bar-log-row .status-chip {
+  font: inherit;
 }
 
 /* Story 16.7 (CAP-10): a single affordance for every disclosure row built of a
@@ -584,23 +862,6 @@
   color: var(--color-ink-soft);
 }
 
-/* « Glossaire » says « ? » under 1100 px, like the two buttons above (accessible name and tooltip
-   unchanged): the bar then fits a 1260 px window zoomed to 150 %. */
-.glossary-icon {
-  display: none;
-}
-
-@media (width < 1100px) {
-  .bar-button-label,
-  .glossary-word {
-    display: none;
-  }
-
-  .glossary-icon {
-    display: inline;
-  }
-}
-
 /* ---------- Story 3 of 2026-09-30: what the annex pages share ----------
    The page itself (`body.annex-page`), the hosting badges, the buttons of
    DESIGN.md (`button-primary`, `button-secondary`) and the fields: tokens only. Scoped by
@@ -688,6 +949,17 @@ body.annex-page {
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
+}
+
+/* `display` above beats the `hidden` attribute: a button the page hides stays hidden. */
+.annex-page .button-primary[hidden],
+.annex-page .button-secondary[hidden],
+.llm-button-primary[hidden],
+.llm-button-secondary[hidden],
+.rag-button-primary[hidden],
+.rag-button-secondary[hidden],
+.trifecta-go[hidden] {
+  display: none;
 }
 
 .annex-page .button-primary,
@@ -912,14 +1184,14 @@ body.annex-page {
   display: none;
 }
 
-.annex-page :is(.unusable-models, .specialized-models) {
+.annex-page .unusable-models {
   margin-top: var(--spacing-4);
   background: var(--color-surface-raised);
   border: 1px solid var(--color-line);
   border-radius: var(--rounded-md);
 }
 
-.annex-page :is(.unusable-models, .specialized-models) > summary {
+.annex-page .unusable-models > summary {
   display: flex;
   align-items: center;
   gap: var(--spacing-2);
@@ -932,37 +1204,37 @@ body.annex-page {
     var(--typography-heading-line-height) var(--typography-heading-font-family);
 }
 
-.annex-page :is(.unusable-models, .specialized-models) > summary::-webkit-details-marker {
+.annex-page .unusable-models > summary::-webkit-details-marker {
   display: none;
 }
 
-.annex-page :is(.unusable-models, .specialized-models) > summary::before {
+.annex-page .unusable-models > summary::before {
   content: "▸";
   color: var(--color-ink-soft);
 }
 
-.annex-page :is(.unusable-models, .specialized-models)[open] > summary::before {
+.annex-page .unusable-models[open] > summary::before {
   content: "▾";
 }
 
-.annex-page :is(.unusable-models, .specialized-models) > summary:focus-visible {
+.annex-page .unusable-models > summary:focus-visible {
   outline: var(--spacing-stroke-min) solid var(--color-focus);
   outline-offset: 2px;
 }
 
-.annex-page :is(.unusable-hint, .specialized-hint) {
+.annex-page .unusable-hint {
   margin: 0;
   padding: 0 var(--spacing-4) var(--spacing-2);
   color: var(--color-ink-soft);
 }
 
-.annex-page :is(.unusable-list, .specialized-list) {
+.annex-page .unusable-list {
   margin: 0;
   padding: 0 var(--spacing-4) var(--spacing-3);
   list-style: none;
 }
 
-.annex-page :is(.unusable-item, .specialized-item) {
+.annex-page .unusable-item {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-1);
@@ -970,18 +1242,18 @@ body.annex-page {
   border-top: 1px solid var(--color-line);
 }
 
-.annex-page :is(.unusable-head, .specialized-head) {
+.annex-page .unusable-head {
   display: flex;
   flex-wrap: wrap;
   gap: var(--spacing-2);
 }
 
-.annex-page :is(.unusable-publisher, .specialized-publisher),
-.annex-page :is(.unusable-technical, .specialized-technical) {
+.annex-page .unusable-publisher,
+.annex-page .unusable-technical {
   color: var(--color-ink-soft);
 }
 
-.annex-page :is(.unusable-technical, .specialized-technical) {
+.annex-page .unusable-technical {
   overflow-wrap: anywhere;
 }
 
@@ -1181,8 +1453,7 @@ body.annex-page {
   cursor: pointer;
 }
 
-.annex-page .model-card-head:focus-visible,
-.annex-page .model-card-fold:focus-visible {
+.annex-page .model-card-head:focus-visible {
   outline: var(--spacing-stroke-min) solid var(--color-focus);
   outline-offset: 2px;
 }
@@ -1225,6 +1496,39 @@ body.annex-page {
 
 .annex-page .model-card-params {
   color: var(--color-ink-soft);
+}
+
+/* K3: the weight marker, written first and drawn second (the text carries the meaning), on its
+   own line under the size; its text wraps rather than being cut. */
+.annex-page .model-card-weight {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  min-width: 0;
+  color: var(--color-ink);
+  font: var(--typography-label-font-weight) var(--typography-label-font-size) /
+    var(--typography-label-line-height) var(--typography-label-font-family);
+}
+
+.annex-page .model-card-weight .weight-text {
+  min-width: 0;
+}
+
+.annex-page .model-card-weight .weight-bar {
+  flex: none;
+  width: 36px;
+  height: 6px;
+  border: 1px solid var(--color-ink-soft);
+  border-radius: var(--rounded-full);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+.annex-page .model-card-weight .weight-bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--color-ink);
 }
 
 .annex-page .model-mark,
@@ -1273,68 +1577,15 @@ body.annex-page {
   box-shadow: 0 var(--spacing-1) 0 var(--color-state-active);
 }
 
-/* model-card-expanded: the whole width of its line, its detail pushing the next cards down. */
-.annex-page .model-card.is-expanded {
-  grid-column: 1 / -1;
-  grid-template-columns: minmax(0, 1fr) auto;
-  border: 2px solid var(--color-primary);
-}
-
-.annex-page .model-card.is-cloud.is-expanded {
-  border: 2px dashed var(--color-hosting-boundary);
-}
-
-/* Unfolded and active (Flow 5, step 5): the active card's thick ink border wins. */
-.annex-page .model-card.is-active.is-expanded,
-.annex-page .model-card.is-cloud.is-active.is-expanded {
-  border: 3px solid var(--color-ink);
-}
-
-.annex-page .model-card.is-expanded .model-card-head {
-  grid-template-columns: 64px minmax(0, 1fr);
-  min-height: 0;
-  padding: var(--spacing-5) var(--spacing-5) var(--spacing-3);
-}
-
-.annex-page .model-card.is-expanded .model-card-head > .model-logo {
-  width: 64px;
-  height: 64px;
-}
-
-.annex-page .model-card.is-expanded .model-card-name {
-  font: var(--typography-heading-font-weight) var(--typography-heading-font-size) /
-    var(--typography-heading-line-height) var(--typography-heading-font-family);
-}
-
-.annex-page .model-card-fold {
-  align-self: start;
-  margin: var(--spacing-5) var(--spacing-5) 0 0;
-}
-
+/* S19: a card's detail, one column in the drawer. */
 .annex-page .model-card-detail {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--spacing-4) var(--spacing-6);
-  margin: 0 var(--spacing-5);
-  padding: var(--spacing-4) 0 var(--spacing-5);
-  border-top: 1px solid var(--color-line);
-}
-
-.annex-page .card-column {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-4);
-  min-width: 0;
 }
 
 .annex-page .card-section {
   min-width: 0;
-}
-
-.annex-page .card-section-wide,
-.annex-page .card-actions {
-  grid-column: 1 / -1;
 }
 
 .annex-page .card-section h4 {
@@ -1427,10 +1678,10 @@ body.annex-page {
 }
 
 .annex-page .card-source {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--spacing-3);
+  gap: var(--spacing-2);
   margin-bottom: var(--spacing-2);
   padding: var(--spacing-3);
   background: var(--color-surface);
@@ -1442,21 +1693,34 @@ body.annex-page {
   border-color: var(--color-ink);
 }
 
-.annex-page .card-source-main {
+.annex-page .card-source-pick {
   display: flex;
-  flex-direction: column;
-  gap: var(--spacing-1);
-  min-width: 0;
+  flex: 1 1 200px;
+  align-items: center;
+  gap: var(--spacing-2);
+  min-height: var(--spacing-hit-target-min);
+  cursor: pointer;
 }
 
-.annex-page .card-source .card-path {
+.annex-page .card-source .card-message {
+  flex-basis: 100%;
+  margin: 0;
   background: var(--color-surface-raised);
 }
 
-.annex-page .card-source-size {
-  font: var(--typography-number-font-weight) var(--typography-number-font-size) /
-    var(--typography-number-line-height) var(--typography-number-font-family);
-  white-space: nowrap;
+.annex-page .card-where > summary {
+  min-height: var(--spacing-hit-target-min);
+  line-height: var(--spacing-hit-target-min);
+  cursor: pointer;
+}
+
+.annex-page .card-where > summary:focus-visible {
+  outline: var(--spacing-stroke-min) solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.annex-page .card-where > .card-path + .card-why {
+  margin-top: var(--spacing-2);
 }
 
 .annex-page .card-key {
@@ -1469,12 +1733,6 @@ body.annex-page {
 
 .annex-page .card-key .field-input {
   flex: 1 1 256px;
-}
-
-.annex-page .model-card.is-cloud .card-message,
-.annex-page .model-card.is-cloud .card-path,
-.annex-page .model-card.is-cloud .card-source {
-  background: var(--color-surface-raised);
 }
 
 /* C6: the pictograms (icons.js, icons.svg): the size of the line, the colour of the text
@@ -1573,14 +1831,6 @@ body.annex-page {
 }
 
 @media (width < 640px) {
-  .annex-page .model-card-detail {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .annex-page .card-source {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .annex-page .models-count {
     flex-basis: 100%;
     margin: 0;
@@ -2120,6 +2370,10 @@ body.is-resizing-y * {
   gap: var(--spacing-2);
 }
 
+.window-choices[hidden] {
+  display: none;
+}
+
 .window-choices-legend {
   padding: 0;
   margin-bottom: var(--spacing-1);
@@ -2301,6 +2555,80 @@ body.focus-mode .pane.is-focused .pane-body {
   overflow: auto;
 }
 
+/* ---------- S25: tab pills (tab-chip.js) and « À faire / À retenir » (task-box.js) ---------- */
+
+[data-chip-tone="primary"] { --chip-color: var(--color-primary); }
+[data-chip-tone="accent"] { --chip-color: var(--color-accent); }
+[data-chip-tone="ok"] { --chip-color: var(--color-state-ok); }
+[data-chip-tone="harness"] { --chip-color: var(--color-discipline-harness); }
+[data-chip-tone="warning"] { --chip-color: var(--color-warning-line); }
+[data-chip-tone="neutral"] { --chip-color: var(--color-ink-soft); }
+
+.tab-chip {
+  display: inline-block;
+  min-width: 1.8em;
+  padding: 0 var(--spacing-1);
+  border-radius: 6px;
+  background: var(--chip-color, var(--color-ink-soft));
+  color: var(--color-surface-raised);
+  font: var(--typography-label-font-weight) var(--typography-label-font-size) / 1.8 var(--typography-label-font-family);
+  text-align: center;
+}
+
+.tabs [role="tab"][data-chip-tone][aria-selected="true"] {
+  border-color: var(--chip-color);
+  border-bottom-color: var(--chip-color);
+  background: color-mix(in srgb, var(--chip-color) 14%, var(--color-surface-raised));
+}
+
+.tab-go {
+  display: inline-block;
+  min-height: var(--spacing-hit-target-min);
+  padding: 0 var(--spacing-2) 0 var(--spacing-1);
+  border: 1px solid var(--chip-color, var(--color-line-strong));
+  border-radius: var(--rounded-sm);
+  background: color-mix(in srgb, var(--chip-color, var(--color-ink-soft)) 12%, var(--color-surface-raised));
+  color: var(--color-ink);
+  font: inherit;
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+.tab-go:focus-visible {
+  outline: var(--spacing-stroke-min) solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.task-box {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--spacing-4);
+  margin: var(--spacing-3) 0;
+  padding: var(--spacing-3) var(--spacing-4);
+  border-radius: var(--rounded-md);
+  background: var(--color-primary-soft);
+  color: var(--color-ink);
+}
+
+.task-box p {
+  margin: 0;
+}
+
+.task-box b {
+  display: block;
+  font-family: var(--typography-label-font-family);
+}
+
+.task-box:empty {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  .task-box {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* ---------- story 34: projection mode (DESIGN.md > projection-toggle, NFR-9) ----------
    The type ramp × 9/7, rounded (body 14 → 18 px); tokens.css stays DESIGN.md's mirror, so the
    ramp is redefined here, for every page that offers the mode (panes.js, AD-28). The
@@ -2375,7 +2703,7 @@ body.stage-mode .right .pane-hide {
 .pane-body#bricks {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-2);
+  gap: 4px; /* S17: every row in view at 1600 x 900 */
 }
 
 .pane-actions .pane-text-action {
@@ -2419,8 +2747,20 @@ body.stage-mode .right .pane-hide {
   }
 }
 
+/* C2: beside app.css's rules of the bar from 840 to 999 px. */
+@media (width >= 840px) and (width < 1000px) {
+  /* The chips of hidden panes give their room, their name whole in their tooltip. */
+  .top-bar .pane-chips > .pane-chip,
+  .top-bar .pane-chips > .pane-chip.is-linked {
+    flex-shrink: 1000000;
+    min-width: 2.5rem;
+    padding-inline: var(--spacing-1);
+    text-overflow: ellipsis;
+  }
+}
+
 /* ---------- the MCP workshop's own settings of the shared pane rules ----------
-   Lot 4 of 2026-10-04 (AD-28): « Serveurs et commandes » is long beside a narrow pane, and in
+   Lot 4 of 2026-10-04 (AD-28): a pane's title is long beside its tools, and in
    projection mode its title pushed ⛶ and « — » out: on /mcp, the heading shrinks and the title
    wraps, the pane's tools always in view. */
 .mcp-layout .pane-heading {
@@ -2432,69 +2772,34 @@ body.stage-mode .right .pane-hide {
   overflow-wrap: anywhere;
 }
 
-/* The Architecture band's body: a tighter padding, so that its three lanes keep their hit
-   targets inside the 206 px band (the maquette's 6 px 10 px 8 px). */
-.mcp-layout .pane[data-pane="arch"] > .pane-body {
-  padding: var(--spacing-1) var(--spacing-3) var(--spacing-2);
+/* S32: its windows one under the other (mcp.css): nothing to resize between them. */
+@media (max-width: 860px) {
+  .mcp-layout .pane-resize-handle {
+    display: none;
+  }
+
+  /* « Les échanges »: the stepper under the title, never over it. */
+  .mcp-layout .pane[data-pane="seq"] > .pane-header {
+    flex-wrap: wrap;
+  }
+
+  .mcp-layout .pane[data-pane="seq"] .pane-heading {
+    flex: 1 0 60%;
+  }
 }
 
-/* V1.3 CAP-3: the cache bilan's two columns and the ring « où part l'argent ». The ring's
-   colors are the existing segment tokens (light and dark variants included); the legend,
-   in text, carries the information, so the color is never alone. */
-.bar-cache-bilan {
-  display: grid;
-  gap: var(--spacing-2);
-}
-
-.bar-cache-bilan[hidden] {
-  display: none;
-}
-
-.bar-cache-title,
-.bar-cache-col h3,
-.bar-ring h4 {
-  margin: 0;
-  font-size: var(--typography-body-sm-font-size);
-}
-
-.bar-cache-cols {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: var(--spacing-3);
-}
-
-.bar-cache-col,
-.bar-ring {
-  display: grid;
-  gap: var(--spacing-1);
-  align-content: start;
-}
-
-.bar-cache-cells {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: var(--spacing-1) var(--spacing-2);
-  margin: 0;
-  font-size: var(--typography-body-sm-font-size);
-}
-
-.bar-cache-cells dd {
-  margin: 0;
-  text-align: right;
-}
-
+/* V1.3 CAP-3: the cache bilan's signal and the ring « où part l'argent ». The ring's colors are
+   the existing segment tokens (light and dark variants included); the table under it, in text,
+   carries the information, so the color is never alone. */
 .bar-cache-signal {
   margin: 0;
-  font-size: var(--typography-body-sm-font-size);
-  font-weight: 600;
-  color: var(--color-ink);
   border-left: 3px solid var(--color-segment-tool-results);
   padding-left: var(--spacing-2);
 }
 
 .bar-ring-svg {
-  width: 7rem;
-  height: 7rem;
+  width: 4rem;
+  height: 4rem;
 }
 
 .bar-ring-svg circle {
@@ -2503,21 +2808,6 @@ body.stage-mode .right .pane-hide {
 
 .bar-ring-track {
   stroke: var(--color-line);
-}
-
-.bar-ring-legend {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: var(--spacing-1);
-  font-size: var(--typography-body-sm-font-size);
-}
-
-.bar-ring-legend li {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-1);
 }
 
 .bar-ring-dot {
@@ -2560,6 +2850,22 @@ body.stage-mode .right .pane-hide {
 
 .glossary-panel[hidden] {
   display: none;
+}
+
+/* U15: under 840 px the shared bar takes two to four lines, and it lay over the panel's head and
+   its « Fermer »: the panel goes over the bar instead, whatever the bar's height. */
+@media (width < 840px) {
+  .glossary-panel {
+    box-sizing: border-box;
+    top: var(--spacing-3);
+    z-index: 41; /* the bar is 40, the drawer 42 */
+  }
+
+  /* « Annuler » stays reachable for its ten seconds, over the panel, as over the drawer. The bar's
+     menus need no such rule: opening one closes the glossary (floating.js). */
+  body:has(> .glossary-panel:not([hidden])) > .d2-undo {
+    z-index: 44;
+  }
 }
 
 .glossary-head {
@@ -2617,7 +2923,12 @@ body.stage-mode .right .pane-hide {
   cursor: help;
 }
 
-.glossary-cite:focus-visible {
+.doc-link {
+  color: var(--color-primary);
+}
+
+.glossary-cite:focus-visible,
+.doc-link:focus-visible {
   outline: var(--spacing-stroke-min) solid var(--color-focus);
   outline-offset: 2px;
 }
@@ -2746,7 +3057,7 @@ body.stage-mode .right .pane-hide {
 /* F12 (2026-12-18), compact view of the Models page, the default: a low card on two lines
    (logo, name and state pill; size or provider), no sources line, a denser grid, the groups
    folded by their summary. Colours by the tokens only, so both themes hold; the focus ring is
-   the charte v2.1's. The unfolded card keeps its whole line and its detail as before. */
+   the charte v2.1's. */
 .annex-page .model-groups.is-compact .publisher-group {
   margin-top: var(--spacing-3);
 }
@@ -2780,7 +3091,7 @@ body.stage-mode .right .pane-hide {
   gap: var(--spacing-2);
 }
 
-.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-head {
+.annex-page .model-groups.is-compact .model-card .model-card-head {
   grid-template-columns: 32px minmax(0, 1fr) auto;
   grid-template-areas:
     "logo title title"
@@ -2793,17 +3104,17 @@ body.stage-mode .right .pane-hide {
   padding: calc(var(--spacing-1) * 1.5) var(--spacing-3);
 }
 
-.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-head > .model-logo {
+.annex-page .model-groups.is-compact .model-card .model-card-head > .model-logo {
   grid-area: logo;
   width: 32px;
   height: 32px;
 }
 
-.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-title {
+.annex-page .model-groups.is-compact .model-card .model-card-title {
   grid-area: title;
 }
 
-.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-size {
+.annex-page .model-groups.is-compact .model-card .model-card-size {
   grid-area: size;
   flex-wrap: nowrap;
   min-width: 0;
@@ -2815,11 +3126,39 @@ body.stage-mode .right .pane-hide {
   white-space: nowrap;
 }
 
-.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-bytes {
+.annex-page .model-groups.is-compact .model-card .model-card-bytes {
   font: inherit;
 }
 
-.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-foot {
+/* K3: the third line of a compact local card, under its size, beside the pills that span both
+   lines: one line of the small text set solid, so the size and the marker together are no
+   higher than the pills and the card no higher than without marker (CA9: 16 cards at 1600 x
+   900). The short text (« Trop lourd »), the whole sentence in the detail; « Trop lourd » has
+   no bar (it would be full), the narrowest card has no room for both. */
+.annex-page .model-groups.is-compact .model-card.has-weight .model-card-head {
+  grid-template-areas:
+    "logo title title"
+    "logo size foot"
+    "logo weight foot";
+}
+
+.annex-page .model-groups.is-compact .model-card .model-card-weight {
+  grid-area: weight;
+  color: var(--color-ink-soft);
+  font: var(--typography-body-sm-font-weight) var(--typography-body-sm-font-size) / 12px
+    var(--typography-body-sm-font-family);
+  white-space: nowrap;
+}
+
+.annex-page .model-groups.is-compact .model-card .model-card-weight .weight-bar {
+  width: 20px;
+}
+
+.annex-page .model-groups.is-compact .model-card .model-card-weight[data-weight="over"] .weight-bar {
+  display: none;
+}
+
+.annex-page .model-groups.is-compact .model-card .model-card-foot {
   grid-area: foot;
   flex-wrap: nowrap;
   justify-content: flex-end;
@@ -2827,13 +3166,13 @@ body.stage-mode .right .pane-hide {
 }
 
 /* Mo-03: the name is never cut by « … »; a long one goes to a second line. */
-.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-name {
+.annex-page .model-groups.is-compact .model-card .model-card-name {
   overflow-wrap: anywhere;
   white-space: normal;
 }
 
-.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-origin,
-.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .sources-chip {
+.annex-page .model-groups.is-compact .model-card .model-card-origin,
+.annex-page .model-groups.is-compact .model-card .sources-chip {
   display: none;
 }
 
@@ -2927,8 +3266,7 @@ body.stage-mode .right .pane-hide {
 }
 
 /* F12: in the compact view the groups themselves sit side by side (a column of cards each,
-   260 px at least), so that a publisher with one model does not take a whole line. A group
-   holding the unfolded card takes the whole line, as the unfolded card does. */
+   260 px at least), so that a publisher with one model does not take a whole line. */
 .annex-page .model-groups.is-compact {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
@@ -2941,8 +3279,7 @@ body.stage-mode .right .pane-hide {
   min-width: 0;
 }
 
-.annex-page .model-groups.is-compact > :not(.publisher-group),
-.annex-page .model-groups.is-compact > .publisher-group:has(.model-card.is-expanded) {
+.annex-page .model-groups.is-compact > :not(.publisher-group) {
   grid-column: 1 / -1;
 }
 
@@ -2956,17 +3293,17 @@ body.stage-mode .right .pane-hide {
 /* F12: the compact view, last touches. The state pill and the marks wrap beside the name; the
    network tag is cut at the card's edge; a group of several cards spans several columns; the
    titles, notes and the folded « non utilisable » section take less room. */
-.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-foot {
+.annex-page .model-groups.is-compact .model-card .model-card-foot {
   flex-wrap: wrap;
   max-width: 132px;
   gap: 1px var(--spacing-1);
 }
 
-.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .model-card-foot > * {
+.annex-page .model-groups.is-compact .model-card .model-card-foot > * {
   line-height: 1.15;
 }
 
-.annex-page .model-groups.is-compact .model-card:not(.is-expanded) .hosting-tag-network {
+.annex-page .model-groups.is-compact .model-card .hosting-tag-network {
   max-width: 100%;
   margin: 0;
   overflow: hidden;
@@ -2979,11 +3316,7 @@ body.stage-mode .right .pane-hide {
     grid-column: span var(--span);
   }
 
-  .annex-page .model-groups.is-compact > .publisher-group:has(.model-card.is-expanded) {
-    grid-column: 1 / -1;
-  }
-
-  .annex-page .model-groups.is-compact > details:is(.unusable-models, .specialized-models):not([open]) {
+  .annex-page .model-groups.is-compact > details.unusable-models:not([open]) {
     grid-column: auto;
   }
 }
@@ -3139,7 +3472,7 @@ dialog#cloud-warning {
   vertical-align: middle;
 }
 
-/* Lot D (D3, K-08): « Aller au contenu », the first control of the six pages, out of the window
+/* Lot D (D3, K-08): « Aller au contenu », the first control of the seven pages, out of the window
    until it takes the focus; its target (`#main-content`) shows no ring when it gets it. */
 .skip-link {
   position: fixed;
@@ -3181,8 +3514,17 @@ main#main-content:focus {
   border-radius: var(--rounded-lg);
 }
 
+/* As the sheets' veil (S31): it darkens the page in both themes, the dark one's ink being light. */
 .shortcuts-dialog::backdrop {
-  background: color-mix(in srgb, var(--color-ink) 45%, transparent);
+  background: light-dark(
+    color-mix(in srgb, var(--color-ink) 45%, transparent),
+    color-mix(in srgb, var(--color-surface) 75%, transparent)
+  );
+}
+
+.shortcuts-dialog h3.clickable-title {
+  margin: 0 0 var(--spacing-2);
+  font-size: var(--typography-body-font-size);
 }
 
 .shortcuts-dialog h2 {
@@ -3263,8 +3605,11 @@ main#main-content:focus {
 .trifecta-note { margin: var(--spacing-2) 0 0; color: var(--color-ink-soft); font-size: 0.92em; }
 /* Review E1 (rule C1): in the band, the card scrolls within a bounded height, so that the
    conversation keeps 138 px at least at 1280 x 720; its sides go side by side when they fit. */
-.trifecta-band { margin-block: var(--spacing-1); }
-.trifecta-band .trifecta { max-block-size: min(16rem, 34vh); overflow-y: auto; margin-block-start: var(--spacing-1); }
+/* S35: open, the card gives way after the conversation, so the field and « Envoyer » stay in the
+   pane; it scrolls already. */
+.trifecta-band { margin-block: var(--spacing-1); display: flex; flex-direction: column; min-block-size: 0; }
+.trifecta-band[hidden] { display: none; }
+.trifecta-band .trifecta { min-block-size: 0; max-block-size: min(16rem, 34vh); overflow-y: auto; margin-block-start: var(--spacing-1); }
 /* Review E1, pass 2: the folded line ends the « À faire » row (no row of its own): the row then
    carries the line's look and the sentence flows inline, the button after its last word. */
 .scenario-todo-row { flex: 0 0 auto; }
@@ -3277,3 +3622,240 @@ main#main-content:focus {
 .trifecta-summary-dots { display: inline-flex; gap: 2px; vertical-align: middle; }
 .trifecta-dot.is-lit { background: var(--color-warning); border-color: var(--color-warning-line); }
 .trifecta-band .trifecta-sides { grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
+
+/* ---------- S16: the detail drawer and the hover summary (detail-drawer.js) ---------- */
+/* Over the open drawer, whose texts cite it; at its usual level otherwise (under « Annuler »). */
+body:has(> .detail-drawer:not([hidden])) > .glossary-panel {
+  z-index: 43;
+}
+
+/* S17: « Annuler » stays reachable for its ten seconds, over the drawer. */
+body:has(> .detail-drawer:not([hidden])) > .d2-undo {
+  z-index: 44;
+}
+
+.detail-drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 42; /* over the page and its navigation bar */
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: min(460px, 100vw);
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  border-left: 1px solid var(--color-line-strong);
+  box-shadow: -8px 0 24px color-mix(in srgb, var(--color-ink) 12%, transparent);
+  font: var(--typography-body-font-weight) var(--typography-body-font-size) /
+    var(--typography-body-line-height) var(--typography-body-font-family);
+}
+
+.detail-drawer[hidden],
+.detail-summary[hidden] {
+  display: none;
+}
+
+.detail-drawer header {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  padding: var(--spacing-3) var(--spacing-4);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.detail-drawer-heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.detail-drawer-control {
+  flex: none;
+}
+
+.detail-drawer h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--typography-label-font-family);
+  font-size: calc(var(--typography-label-font-size) * 1.35);
+}
+
+.detail-drawer header button {
+  flex: none;
+  min-width: var(--spacing-hit-target-min);
+  min-height: var(--spacing-hit-target-min);
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-sm);
+  cursor: pointer;
+}
+
+.detail-drawer header button[aria-disabled="true"] {
+  color: var(--color-ink-soft);
+  border-style: dashed;
+  cursor: default;
+}
+
+/* T2: an item with a discipline: the header on its colour, its name under the title. */
+.detail-drawer header[data-discipline] {
+  background: var(--discipline);
+  color: var(--on-discipline);
+}
+
+.detail-drawer-tone {
+  margin: 0;
+  font: var(--typography-body-sm-font-weight) var(--typography-body-sm-font-size) /
+    var(--typography-body-sm-line-height) var(--typography-body-sm-font-family);
+}
+
+.detail-drawer header[data-discipline] button {
+  background: transparent;
+  color: inherit;
+  border-color: currentColor;
+}
+
+.detail-drawer header[data-discipline] button:focus-visible {
+  outline: var(--spacing-stroke-min) solid currentColor;
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .detail-drawer header[data-discipline] {
+    gap: var(--spacing-1);
+    padding-inline: var(--spacing-2);
+  }
+}
+
+.detail-drawer-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--spacing-4);
+  overflow-wrap: anywhere;
+}
+
+.detail-drawer-summary {
+  margin-top: 0;
+}
+
+.detail-summary {
+  position: fixed;
+  z-index: 44; /* over the drawer too */
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(300px, calc(100vw - 16px));
+  padding: var(--spacing-2) var(--spacing-3);
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-sm);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--color-ink) 18%, transparent);
+  font: var(--typography-body-sm-font-weight) var(--typography-body-sm-font-size) /
+    var(--typography-body-sm-line-height) var(--typography-body-sm-font-family);
+  pointer-events: none;
+}
+
+/* S13: « Installer » where an optional component is missing, on every page. */
+.install-button {
+  align-self: flex-start;
+  min-height: var(--spacing-hit-target-min);
+  padding: var(--spacing-1) var(--spacing-3);
+  background: var(--color-button);
+  color: var(--color-on-button);
+  border: 1px solid var(--color-button);
+  border-radius: var(--rounded-md);
+  font: inherit;
+  cursor: pointer;
+}
+
+.install-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.install-error {
+  color: var(--color-danger);
+}
+
+.install-source {
+  font-size: var(--typography-label-font-size);
+  color: var(--color-ink-soft);
+}
+
+.install-cause {
+  max-height: 10em;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--typography-label-font-size);
+  color: var(--color-ink-soft);
+}
+
+/* ---------- U12: the window shared by the pages (dialog.js, a native <dialog>) ---------- */
+
+.hl-dialog {
+  box-sizing: border-box;
+  width: min(80rem, calc(100vw - 2 * var(--spacing-2)));
+  max-width: none;
+  max-height: calc(100vh - 2 * var(--spacing-4));
+  padding: 0;
+  overflow: auto;
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-lg);
+  font: var(--typography-body-font-weight) var(--typography-body-font-size) /
+    var(--typography-body-line-height) var(--typography-body-font-family);
+  overflow-wrap: anywhere;
+}
+
+.hl-dialog::backdrop {
+  background: light-dark(
+    color-mix(in srgb, var(--color-ink) 45%, transparent),
+    color-mix(in srgb, var(--color-surface) 75%, transparent)
+  );
+}
+
+/* The title and the cross stay in view while the content scrolls. */
+.hl-dialog-head {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+  padding: var(--spacing-2) var(--spacing-4);
+  background: var(--color-surface-raised);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.hl-dialog-title {
+  margin: 0;
+  font: var(--typography-heading-font-weight) var(--typography-heading-font-size) /
+    var(--typography-heading-line-height) var(--typography-heading-font-family);
+}
+
+.hl-dialog-close {
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  width: var(--spacing-hit-target-min);
+  height: var(--spacing-hit-target-min);
+  padding: 0;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-sm);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.hl-dialog :focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.hl-dialog-body {
+  padding: var(--spacing-3) var(--spacing-4) var(--spacing-4);
+}

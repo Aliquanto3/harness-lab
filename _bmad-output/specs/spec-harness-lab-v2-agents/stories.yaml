@@ -4,6 +4,13 @@
 # Lignes relevées sur main f9398d3c (2026-12-20) : les lots A à H les décalent, chercher le
 # symbole nommé. Contrats (noms d'événements, de champs, d'intentions) : SPEC.md, « Contrats
 # partagés » ; ne pas les renommer dans une story.
+#
+# Réaligné le 2027-01-02 sur main de1f3e4e (v2.11.0 + lot V), PR #443 supposée fusionnée.
+# Champ `realignment` : ce qui a changé dans le code depuis l'écriture ; il l'emporte sur le reste
+# de la fiche, à transmettre avec elle. Les numéros de ligne d'origine sont périmés
+# (app_session.py 18 632 lignes, app.js 9 361) : chercher le symbole nommé.
+# Livrées : L1, L8 (rapport), M0 (rapport), P0 (banc, sans mesure), P5, P6, P7. Restent : L0 (PR #283
+# ouverte), L2 à L7, L9, L10, M1 à M4, P1 à P4, P9.
 
 # ---------- Lot L : routage et choix du modèle selon la tâche ----------
 - id: "L0"
@@ -46,6 +53,11 @@
     validés par Anaël.
   touches: [tools/bench/v2l0_routing_bench.py, tools/bench/data/v2l0_prompts.yaml]
   depends_on: []
+  realignment:
+    - >-
+      PR #283 ouverte. Seule la règle écrite est mesurée : 85 % (17 sur 20) sur les prompts
+      mêmes qui ont servi à l'écrire, donc optimiste. Classifieur, API et juges : non
+      mesurés. Les étiquettes des 20 prompts restent à valider par Anaël.
 
 - id: "L1"
   title: Contrats partagés des lots L, M et P dans le catalogue d'événements
@@ -116,6 +128,16 @@
     test_cloud_api.py, test_cloud_cap.py, test_trace_architecture.py, test_turn_otel.py.
   touches: [src/harness_lab/session/targets.py, src/harness_lab/session/app_session.py, content/messages.yaml]
   depends_on: ["L1", "N2 (spec modèles-données, si même run : décision 13)"]
+  realignment:
+    - >-
+      Ordre avec N2 (décision 13) : N2 dépend de N1, donc des mesures de N0, toujours
+      absentes. Tant que N1 et N2 ne sont pas dans le run, L2 part sans les attendre, et N2
+      rebasera sur L2 : c'est le cas prévu par la décision 13 quand les deux lots ne sont
+      pas dans le même run.
+    - >-
+      Repères : _render, _harness_tools, _delegate, _run_subagent, _turn, _call_model,
+      _call_model_local et _call_model_chat (l'appel local a maintenant sa méthode). Depuis
+      la PR #443, l'atelier RAG passe par _rag_lab_ask : L2 n'y touche pas.
 
 - id: "L3"
   title: Sous-agent sur un autre modèle — séance, intention et schéma (I-31)
@@ -142,7 +164,7 @@
       ; si l'agent principal repasse ensuite sur un modèle local, la cible revient à « même
       modèle » avec sa raison écrite (bricks_changed).
     - >-
-      Given la carte du sous-agent, When /api/state est lu, Then BrickState.target_choices
+      Given la brique Sous-agent, When /api/state est lu, Then BrickState.target_choices
       liste chaque cible avec available et reason_text (two_local, no_key…) calculés par le
       serveur.
   spec_checkpoint: true
@@ -158,18 +180,22 @@
     (gen_ai.request.model du span du sous-agent).
   touches: [src/harness_lab/session/app_session.py, src/harness_lab/web/app.py, harness-lab.toml]
   depends_on: ["L2"]
+  realignment:
+    - >-
+      Repères : _delegate, _subagent_card, _availability, nœud core.model_sub du schéma.
 
 - id: "L4"
-  title: Sous-agent sur un autre modèle — carte, avertissement et Orchestration
+  title: Sous-agent sur un autre modèle — tiroir, avertissement et Orchestration
   description: >-
-    Effort M. Les deux. Sur la carte du sous-agent, un choix « Modèle du sous-agent » dont
+    Effort M. Les deux. Dans le tiroir de la brique Sous-agent, un choix « Modèle du sous-agent » dont
     les options indisponibles sont grisées avec leur raison écrite. Choisir un modèle cloud
     affiche l'avertissement cloud, à confirmer. Orchestration et Contexte LLM nomment le
     modèle du sous-agent ; Orchestration dit ce qui est resté sur le poste et ce qui est
     parti.
   acceptance:
     - >-
-      Given un modèle local actif sans aucune clé, When la carte du sous-agent s'affiche,
+      Given un modèle local actif sans aucune clé, When le tiroir de la brique Sous-agent
+      s'ouvre,
       Then les modèles cloud sont grisés avec « clé manquante » écrit à côté, atteignables au
       clavier (setUnavailable de reasons.js).
     - >-
@@ -182,15 +208,25 @@
       sélectionne, Then l'avertissement cloud s'affiche dans la page, et rien ne change avant
       « Utiliser ce modèle ».
   invoke_dev_with: >-
-    Sonnet. app.js : carte de brique :1338 (limits_text), étape du sous-agent :5757-5780,
-    robot du schéma :6782 (le nom n'est affiché que hors sous-agent aujourd'hui),
-    avertissement cloud :2670-2720 ; reasons.js. À créer : static/targets.js (sélecteur de
+    Sonnet. app.js : brickDetail (tiroir), étape du sous-agent, robot du schéma (fonction
+    robot ; le nom n'est affiché que hors sous-agent aujourd'hui), openCloudWarning et
+    cloudWarningTable ; reasons.js. À créer : static/targets.js (sélecteur de
     cible réutilisé par L6 et M2 : renderTargetPicker, confirmCloudTarget), clés
     main.subagent.model.* dans content/ui.yaml et surcouches en, de. E2E à créer :
     s_subagent_model (faux modèle cloud de fake_openai.py) ; à réaligner : s_subagent,
     s_model_switch. Une seule story d'écran Harnais dans sa vague.
   touches: [src/harness_lab/web/static/targets.js, src/harness_lab/web/static/app.js, content/ui.yaml]
   depends_on: ["L3"]
+  realignment:
+    - >-
+      Le panneau des briques est une ligne par brique et un tiroir (S17) : app.js,
+      brickLine, brickDetail, renderBricks. Sur la ligne : rien quand la cible est « même
+      modèle » ; sinon le nom du modèle, et l'étiquette « sort du poste » s'il est cloud.
+      Une raison ne va sur la ligne que si elle bloque la brique entière.
+    - >-
+      Le choix du modèle se fait dans l'en-tête par static/model-menu.js (T5). Le sélecteur
+      de cible (targets.js) reprend sa présentation et son clavier, sans dupliquer sa liste
+      : extraire ce qui est commun.
 
 - id: "L5"
   title: Routeur de modèles — décision au début du tour
@@ -207,8 +243,8 @@
       light, author rule, rule_text « dans le texte des critères », chosen = le modèle local
       et alternative_cost_usd estimé, et aucun appel ne part vers le cloud.
     - >-
-      Given l'échelon classifieur sans l'extra decision installé, When on ouvre la carte,
-      Then l'échelon est grisé avec sa raison, et la brique reste utilisable avec l'échelon
+      Given l'échelon classifieur sans l'extra decision installé, When on ouvre le tiroir de
+      la brique, Then l'échelon est grisé avec sa raison, et la brique reste utilisable avec l'échelon
       règle.
     - >-
       Given deux cibles locales (aucune clé), When on active la brique, Then elle est
@@ -227,18 +263,34 @@
     grammaire (models/engine.py:534, comme le juge RAG). À créer :
     src/harness_lab/routing.py (RouteTable, classify, RULE_TIERS), content/routing.yaml et
     surcouches, brique routing déclarée dans bricks/registry.py (:241 pour le modèle du
-    sous-agent) avec content/bricks/routing.yaml minimal (textes pédagogiques en L7), section [routing] de harness-lab.toml avec les défauts du verdict de L0, intention
+    sous-agent) avec content/bricks/routing.yaml minimal (textes pédagogiques en L7), section
+    [routing] de harness-lab.toml, échelon `rule` par défaut (voir `realignment`), intention
     POST /api/intentions/routing, créneau routing.classifier du LoadRegistry. Point de
     contrôle : table par défaut et texte « où vit la règle » de chaque échelon. Tests à
     créer : tests/test_routing.py (chaque échelon avec faux moteurs, plafond, compaction non
     routée) ; à relancer : tests/test_agent_eval_runner.py, tests/test_rag_lab_decision.py.
   touches: [src/harness_lab/routing.py, src/harness_lab/session/app_session.py, src/harness_lab/web/app.py, src/harness_lab/bricks/registry.py]
   depends_on: ["L2", "L0"]
+  realignment:
+    - >-
+      Ne pas attendre les mesures manquantes de L0 : l'échelon par défaut est `rule`, seul
+      mesuré, sans modèle, sans coût ni envoi. Le commentaire du toml dit que son accord (85
+      %) est optimiste. Un autre échelon ne devient le défaut qu'avec une mesure sur des
+      prompts neufs. L0 (PR #283) doit être fusionnée, ou ses règles écrites reprises.
+    - >-
+      Clé d'OpenRouter : depuis S1, rag/decision.py (read_key, saved_key) lit d'abord la clé
+      enregistrée pour le fournisseur, puis la variable d'environnement. La raison « clé
+      manquante » renvoie à la page Modèles.
+    - >-
+      Repères : _turn, _availability, _rag_lab_decision_api, _decision_spent. L'extra
+      `decision` s'installe par le bouton « Installer » (extras.py, S12) : la raison de
+      l'échelon classifieur y renvoie.
 
 - id: "L6"
-  title: Brique Routage — carte, étape d'Orchestration et schéma
+  title: Brique Routage — tiroir, étape d'Orchestration et schéma
   description: >-
-    Effort M. Les deux, avec au moins une cible cloud. Carte : modèle léger et modèle fort
+    Effort M. Les deux, avec au moins une cible cloud. Tiroir de la brique : modèle léger et
+    modèle fort
     (sélecteur de L4), échelon avec sa phrase « où vit la règle ». Orchestration : étape
     « Routage » (décision, auteur, probabilité et seuil, modèle retenu, coût estimé de
     l'autre, marqué « ≈ »). Schéma : un nœud routeur entre le harnais et les modèles. Vue
@@ -252,7 +304,7 @@
       Given la brique éteinte, When un tour se joue, Then aucune étape Routage et aucun nœud
       routeur n'apparaissent (E2E existants inchangés).
     - >-
-      Given un échelon indisponible, When la carte s'affiche, Then sa raison est écrite à
+      Given un échelon indisponible, When le tiroir s'ouvre, Then sa raison est écrite à
       côté, sans survol.
   invoke_dev_with: >-
     Sonnet. Données : route_decided (L1, L5), BrickState.target_choices. À créer :
@@ -263,6 +315,15 @@
     sa vague.
   touches: [src/harness_lab/web/static/routing.js, src/harness_lab/web/static/app.js, src/harness_lab/bricks/registry.py]
   depends_on: ["L5", "L4"]
+  realignment:
+    - >-
+      Le panneau des briques est une ligne par brique et un tiroir (S17) : app.js,
+      brickLine, brickDetail, renderBricks. Sur la ligne : l'échelon choisi en deux mots ;
+      la raison seulement quand aucune cible cloud n'est utilisable. Les phrases « où vit la
+      règle » sont dans le tiroir.
+    - >-
+      « routé » se lit aussi dans l'en-tête, où static/model-menu.js nomme le modèle actif :
+      le modèle choisi à la main y reste affiché, le modèle du tour est dit sous la réponse.
 
 - id: "L7"
   title: Scénarios et textes — choisir le modèle selon la tâche
@@ -289,6 +350,16 @@
     test_scenario_links.py ; E2E : s_programme.
   touches: [content/scenarios.yaml, content/bricks/routing.yaml, content/glossary.yaml]
   depends_on: ["L4", "L6"]
+  realignment:
+    - >-
+      Parcours guidé obligatoire (lot V) : `do_steps_text` et `guide_steps`, même nombre
+      d'étapes, mots de session/guide.py ; comptes à réaligner dans tests/test_scenarios.py
+      et tests/test_guide_content.py.
+    - >-
+      Mots à ajouter à session/guide.py, dans cette story : `routing` dans STEP_TYPES
+      (ouvrir l'étape Routage), et une condition de changement de cible (par exemple
+      `target_chosen:subagent`). Avec leurs tests (test_guide.py, test_guide_engine.py) et
+      leur geste dans app.js. Sans clé cloud, l'étape qui la demande est `optional: true`.
 
 - id: "L8"
   title: Essai — images chez les modèles cloud déclarés
@@ -345,6 +416,19 @@
     test_anthropic_messages.py, corps figés.
   touches: [src/harness_lab/context/render.py, src/harness_lab/context/segments.py, src/harness_lab/config.py]
   depends_on: ["L8", "L5"]
+  realignment:
+    - >-
+      Rapport L8 rendu (essai-images-cloud.md, documentation seule, aucun appel réel) :
+      vision « oui » pour claude_haiku, claude_sonnet, openai_luna, gemini, mistral,
+      scaleway_mistral_small, scaleway_gemma et scaleway_qwen ; « non » pour groq et
+      scaleway_gpt_oss ; « inconnu » pour gemma, à laisser à false. Les règles de tokens
+      marquées « à vérifier » le restent.
+    - >-
+      Seule définition du format « image » (CloudModel.vision, SegmentKind.IMAGE, parties
+      image du pivot). Q16 ne fait que stocker des pages, Q17 réutilise L9 : aucune des deux
+      n'en définit une seconde.
+    - >-
+      Règle « image jointe » : dans routing.py de L5, échelon `rule`.
 
 - id: "L10"
   title: Image vers un modèle de vision — joindre une image et la voir dans le contexte
@@ -362,13 +446,24 @@
       dit « une image est jointe → {modèle de vision} », et Contexte LLM montre le segment
       image avec ses tokens estimés.
   invoke_dev_with: >-
-    Sonnet. Vue humain (zone de saisie d'app.js), static/routing.js (L6). À créer : images
+    Sonnet. Zone de saisie : static/composer-field.js, à côté du bouton « + MCP »
+    (static/mcp-attach.js) ; static/routing.js (L6). À créer : images
     content/demo_files/images/*.png (licence notée), textes de remplacement dans
     content/ui.yaml et surcouches, scénario transverse image_routing (format A1, E3, H1).
     E2E à créer : s_image_routing (faux modèle cloud qui accepte l'image). Une seule story
     d'écran Harnais dans sa vague.
   touches: [src/harness_lab/web/static/app.js, src/harness_lab/web/static/routing.js, content/ui.yaml]
   depends_on: ["L9", "L6"]
+  realignment:
+    - >-
+      La zone de saisie a son module (composer-field.js) et un bouton « + MCP » avec ses
+      pièces jointes (S35). « Joindre une image » s'y range et reprend la même présentation
+      (attachmentLabels, messageSent) : une seule rangée de pièces jointes, pas deux.
+    - >-
+      Parcours guidé obligatoire (lot V) : `do_steps_text` et `guide_steps`, même nombre
+      d'étapes, mots de session/guide.py ; comptes à réaligner dans tests/test_scenarios.py
+      et tests/test_guide_content.py. Mots à ajouter : une cible et une condition pour
+      l'image jointe (par exemple `attach_image`, `image_attached`).
 
 # ---------- Lot M : agents qui collaborent ----------
 - id: "M0"
@@ -435,6 +530,11 @@
     test_turn_otel.py.
   touches: [src/harness_lab/team.py, src/harness_lab/session/app_session.py, src/harness_lab/bricks/registry.py]
   depends_on: ["M0", "L3", "P3"]
+  realignment:
+    - >-
+      Repères : _delegate, _run_subagent, _check_subagent_tools, _harness_tools. M0 est
+      rendu (essai-a2a.md) et donne le gabarit du message A2A, accepté par le serveur du SDK
+      officiel : M1 ne dépend plus d'aucune mesure. Seule M4 attend la réponse d'Anaël.
 
 - id: "M2"
   title: Équipe d'agents — étape Équipe, contextes et schéma
@@ -443,8 +543,8 @@
     à qui, tour, tokens, mention « coupé »), un tableau par agent (appels, tokens, coût) et
     le total, comparé au coût de l'appel principal. Le relais se lit aussi au format A2A
     (repli « Voir au format A2A »). Contexte LLM : un bouton par agent ; schéma : un robot
-    par agent, dans la zone réseau si sa cible est cloud. Carte : rôle et modèle de chaque
-    agent (sélecteur de L4).
+    par agent, dans la zone réseau si sa cible est cloud. Tiroir de la brique : rôle et
+    modèle de chaque agent (sélecteur de L4).
   acceptance:
     - >-
       Given un tour d'équipe fini, When Orchestration s'affiche, Then chaque relais montre
@@ -456,12 +556,17 @@
       Given team_message.a2a nul (décision de M0), When l'étape s'affiche, Then le repli A2A
       n'apparaît pas.
   invoke_dev_with: >-
-    Sonnet. app.js : contextes de sous-agent :314, :4541, étape du sous-agent :5757,
-    schéma :6782 et :6905 ; static/targets.js (L4). À créer : static/team.js, clés
+    Sonnet. app.js : projections de sous-agent (applySubEnvelope, turn.subs), étape du
+    sous-agent, schéma (renderSchema, buildSchema, robot) ; static/targets.js (L4). À créer : static/team.js, clés
     main.team.* dans content/ui.yaml et surcouches. E2E à créer : s_team (faux modèle
     cloud) ; à réaligner : s_subagent. Une seule story d'écran Harnais dans sa vague.
   touches: [src/harness_lab/web/static/team.js, src/harness_lab/web/static/app.js, content/ui.yaml]
   depends_on: ["M1", "L4"]
+  realignment:
+    - >-
+      Le panneau des briques est une ligne par brique et un tiroir (S17) : app.js,
+      brickLine, brickDetail, renderBricks. Sur la ligne : le nombre d'agents et de tours ;
+      la raison seulement si la brique est indisponible.
 
 - id: "M3"
   title: Scénario et textes — ce que coûte la collaboration, A2A et MCP
@@ -484,6 +589,14 @@
     E2E : s_programme.
   touches: [content/bricks/team.yaml, content/scenarios.yaml, content/glossary.yaml]
   depends_on: ["M2"]
+  realignment:
+    - >-
+      Parcours guidé obligatoire (lot V) : `do_steps_text` et `guide_steps`, même nombre
+      d'étapes, mots de session/guide.py ; comptes à réaligner dans tests/test_scenarios.py
+      et tests/test_guide_content.py.
+    - >-
+      Mots à ajouter : `team` dans STEP_TYPES. L'envoi se suit par `tool_called:ask_team`,
+      qui existe déjà comme forme (l'outil doit être connu du registre).
 
 - id: "M4"
   title: Agent distant par A2A sur la boucle locale (sous condition)
@@ -502,11 +615,21 @@
   spec_checkpoint: true
   invoke_dev_with: >-
     Opus. Modèle : mcp/local_server.py et le cycle de vie des processus enfants (AD-21),
-    net/factory.create_client (AD-15). À créer : src/harness_lab/a2a/ (serveur et client
+    net/factory (AD-15) : create_client est synchrone et ne convient pas ; écrire la
+    variante asynchrone de create_loopback_client (une quinzaine de lignes et un test, voir
+    essai-a2a.md). À créer : src/harness_lab/a2a/ (serveur et client
     locaux) selon le rapport de M0. Dépendance ajoutée seulement avec l'accord d'Anaël
     (décision 10). Tests à créer : tests/test_a2a_local.py.
   touches: [src/harness_lab/a2a/server.py, src/harness_lab/a2a/client.py, src/harness_lab/team.py]
   depends_on: ["M0", "M1"]
+  realignment:
+    - >-
+      M0 répond oui aux trois conditions (licence, installation sans compilation, A2A 1.0).
+      Attend le choix d'Anaël : extra facultatif `a2a` avec le SDK officiel (a1), petit
+      serveur maison (a2), ou pas de transport (b). Un extra s'enregistre aussi dans
+      extras.py (EXTRAS_MB, MODULES) et dans l'installation complète. L'essai fait tourner
+      le serveur dans un fil du même processus : le critère « aucun processus enfant »
+      devient « aucun fil ni port restant » si cette forme est gardée.
 
 # ---------- Lot P : Évaluer l'agent, incrément 2 ----------
 - id: "P0"
@@ -553,8 +676,10 @@
       Given des items mal formés (texte vide, statut inconnu, plus de 12 tâches), When l'appel
       arrive, Then c'est un appel mal formé (nouvel essai, AD-10), jamais une fin de tour.
     - >-
-      Given un modèle local que P0 a jugé peu fiable, When la sous-option s'active, Then la
-      carte écrit l'avertissement du rapport de P0, sans griser l'option.
+      Given un modèle local, When la sous-option s'active, Then le tiroir de la brique
+      Outils écrit l'avertissement, sans griser l'option : celui du rapport de P0 s'il est
+      mesuré, sinon « HarnessLab n'a pas mesuré si un petit modèle local planifie avant
+      d'agir ».
   invoke_dev_with: >-
     Sonnet. app_session.py : _harness_tools :5373 (modèle : remember et delegate),
     REMEMBER :286 ; content/tools.yaml pour la description lue par le modèle. À créer :
@@ -563,6 +688,14 @@
     test_hooks.py, test_agent_eval_checks.py.
   touches: [src/harness_lab/session/app_session.py, content/tools.yaml, content/messages.yaml]
   depends_on: ["L1", "P0"]
+  realignment:
+    - >-
+      Ne pas attendre les mesures de P0 (banc livré, jamais joué sur un modèle) : elles ne
+      changent que le texte d'avertissement, rangé sous une clé à part pour être remplacé
+      sans code.
+    - >-
+      Repères : _harness_tools, REMEMBER. Ajouter write_todos aux outils connus du parcours
+      guidé (`tool_called:write_todos`), pour P9.
 
 - id: "P2"
   title: Planification — liste à cocher dans la Vue humain
@@ -583,6 +716,12 @@
     scripté). Une seule story d'écran Harnais dans sa vague.
   touches: [src/harness_lab/web/static/todos.js, src/harness_lab/web/static/app.js, content/ui.yaml]
   depends_on: ["P1"]
+  realignment:
+    - >-
+      La Vue humain est une conversation avec actions sous la réponse ; la liste se place
+      au-dessus de la réponse en cours, sous la ligne « À faire » du scénario
+      (static/task-box.js), à ne pas confondre avec elle : titre écrit « Tâches de l'agent
+      ».
 
 - id: "P3"
   title: Sous-agents à rôles — catalogue d'agents et délégation par rôle
@@ -614,11 +753,17 @@
     test_subagent.py, test_agent_eval_checks.py, test_agent_cases_provided.py.
   touches: [src/harness_lab/agents.py, src/harness_lab/session/app_session.py, src/harness_lab/agent_eval/cases.py]
   depends_on: ["L3", "P0"]
+  realignment:
+    - >-
+      Ne pas attendre les mesures de P0, comme P1 : avertissement « non mesuré » par défaut.
+    - >-
+      Ajouter `role` au formulaire des cas (static/agent-case-form.js, `subagent_called: []`
+      n'a aucun champ aujourd'hui), avec ses textes fr, en, de. L3 reste un prérequis.
 
 - id: "P4"
-  title: Sous-agents à rôles — rôles sur la carte et brief dans Orchestration
+  title: Sous-agents à rôles — rôles dans le tiroir et brief dans Orchestration
   description: >-
-    Effort S. Les deux. La carte du sous-agent liste les rôles avec leur description et leurs
+    Effort S. Les deux. Le tiroir de la brique Sous-agent liste les rôles avec leur description et leurs
     outils. L'étape d'un sous-agent montre son rôle, son brief et, s'il y a lieu, « Rapport
     refusé : vide — relance 1 sur 1 ».
   acceptance:
@@ -629,12 +774,16 @@
       Given une relance, When l'étape s'affiche, Then la relance et sa raison sont écrites,
       sans survol.
   invoke_dev_with: >-
-    Sonnet. app.js : étape du sous-agent :5757-5780, carte :1338 ; static/targets.js (L4)
+    Sonnet. app.js : étape du sous-agent, brickDetail (tiroir) ; static/targets.js (L4)
     pour le modèle. Clés main.subagent.role.* dans content/ui.yaml et surcouches. E2E à
     réaligner : s_subagent ; à créer : s_subagent_roles. Une seule story d'écran Harnais
     dans sa vague.
   touches: [src/harness_lab/web/static/app.js, content/ui.yaml, content/bricks/subagent.yaml]
   depends_on: ["P3", "L4"]
+  realignment:
+    - >-
+      Le panneau des briques est une ligne par brique et un tiroir (S17) : app.js,
+      brickLine, brickDetail, renderBricks.
 
 - id: "P5"
   title: Règles de permission — H1 et H5 en table refuser, autoriser, demander
@@ -756,3 +905,15 @@
     recette de l'incrément 1 (décision 1).
   touches: [content/scenarios.yaml, content/agent_cases.yaml, tools/demo/compose.py]
   depends_on: ["P2", "P4", "P7"]
+  realignment:
+    - >-
+      Parcours guidé obligatoire (lot V) : `do_steps_text` et `guide_steps`, même nombre
+      d'étapes, mots de session/guide.py ; comptes à réaligner dans tests/test_scenarios.py
+      et tests/test_guide_content.py.
+    - >-
+      « Évaluer l'agent » a quitté le Harnais pour sa page, /evaluation (U7) : les deux cas
+      s'y jouent, et l'E2E s_agent_eval est à réaligner. Le module « Sous-agent » dure 45
+      min et n'a qu'un scénario (`subagent`).
+    - >-
+      Attend toujours deux gestes d'Anaël : la recette de l'incrément 1, et les plafonds
+      mesurés sur le PC cible.

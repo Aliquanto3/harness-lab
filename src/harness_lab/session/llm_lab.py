@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from functools import cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -26,6 +26,7 @@ __all__ = ["dimensions_from_header", "piece_text"]
 
 TOKEN_LIMIT = 512  # the chips shown at most: the page stays fluid on a projector
 TEXT_LIMIT = 2000  # the characters of a prompt the screen accepts
+COMPARE_TOKENS = 40  # S6: each text of the witness's A/B at most
 STEP_LIMIT = 64  # lot 6: the tokens the OUTPUT may add to the INPUT, one step at a time
 
 # The dimensions a model's diagram shows, in its order.
@@ -74,6 +75,15 @@ class TokenizationText(_Strict):
     prompt_label_text: str
     placeholder_text: str
     default_text_text: str
+    # S5: the texts offered in one click, the counter under the field (`{n}`, `{max}`), what is
+    # said once the text is cut, and while the witness loads or is missing.
+    examples_label_text: str
+    example_texts: list[str] = Field(min_length=1)
+    counter_text: str
+    ready_text: str  # `{tokens}`
+    ready_link_text: str
+    loading_witness_text: str
+    witness_missing_text: str
     button_text: str
     running_text: str
     # Correctif nuit du 2026-10-01 (restes différés) : `token_noun` and `character_noun` are
@@ -87,7 +97,6 @@ class TokenizationText(_Strict):
     special_help_text: str
     blanks_text: str
     exact_text: str
-    estimate_text: str
     empty_text: str
 
 
@@ -126,24 +135,38 @@ class SamplingSettings(_Strict):
 
 class SamplingText(_Strict):
     reset_text: str
+    start_text: str  # U9: the settings « Réinitialiser les réglages » gives back
     view_label_text: str  # F4: the settings' display, « Essentiel » / « Complet »
     view_essential_text: str
     view_full_text: str
     view_essential_note_text: str
-    unsupported_text: str
     settings: SamplingSettings
 
 
 class ReadingText(_Strict):
     empty_text: str
+    send_text: str
+    send_note_text: str
     rendered_label_text: str
     body_label_text: str
+    # S7: part B's own text (the Input's until changed), why it cannot be sent, the answer.
+    prompt_label_text: str
+    follow_text: str
+    own_text: str
+    restore_text: str
+    empty_field_text: str
+    too_long_text: str
+    answer_title_text: str
+    no_answer_text: str
     token_noun: PluralText  # correctif nuit du 2026-10-01 : `tokens_text` composes two of these
     tokens_text: str
     waiting_text: str
     first_token_text: str
-    read_rate_text: str
-    read_rate_unknown_text: str
+    read_rate_label_text: str
+    output_rate_label_text: str
+    rate_value_text: str
+    stopped_column_text: str
+    failed_column_text: str
     sampling_text: str
 
 
@@ -161,14 +184,12 @@ class GenerationText(_Strict):
     empty_text: str
     count_text: PluralText  # correctif nuit du 2026-10-01 : « 1 tokens produits »
     fragments_text: PluralText
-    rate_text: str
     cloud_text: str
     server_text: str
     more_text: str
     # Story 16.2 (retours du 27/10, CAP-6): the colours' legend, the collapsible echo of the
     # prompt sent (étape 5 already shows it; its own summary).
     legend_text: str
-    sent_summary_text: str
     status: GenerationStatus
 
 
@@ -179,7 +200,27 @@ class LoadingStatus(_Strict):
     error: str
 
 
+class LoadingBlock(_Strict):
+    name_text: str
+    sub_text: str
+
+
+class LoadingBlocks(_Strict):
+    """S7: the four blocks of a file's load, in order."""
+
+    read: LoadingBlock
+    place: LoadingBlock
+    context: LoadingBlock
+    ready: LoadingBlock
+
+
 class LoadingText(_Strict):
+    blocks: LoadingBlocks
+    total_time_text: str
+    unmeasured_text: str
+    together_text: str
+    together_note_text: str
+    detail_text: str
     empty_text: str
     running_text: str
     total_text: str
@@ -188,19 +229,48 @@ class LoadingText(_Strict):
 
 
 class ReasoningText(_Strict):
-    toggle_text: str
+    button_text: str
+    same_text: str
+    refused_text: str
+    without_text: str
+    with_text: str
+    question_text: str
+    not_asked_text: str
+    despite_text: str
+    none_received_text: str
+    waiting_text: str
+    not_run_text: str
+    no_answer_text: str
+    thinking_tokens_text: str
+    answer_tokens_text: str
+    stopped_column_text: str
+    failed_column_text: str
+    not_run_column_text: str
+    none_text: str
+    running_text: str
+    first_done_text: str
+    first_failed_text: str
+    done_text: str
+    empty_text: str
+    stopped_text: str
+    failed_text: str
+    sampling_differs_text: str
     always_text: str
+    unavailable_text: str
+    # An answer empty or cut because of the reflection, said in parts B and C.
+    thought_title_text: str
+    no_room_text: str
+    no_room_hidden_text: str
+    cut_answer_text: str
+    thought_only_text: str
     thinking_text: str
     answer_text: str
-    empty_text: str
     count_text: PluralText  # correctif nuit du 2026-10-01
     fragments_count_text: PluralText
     reserve_text: PluralText
 
 
 class CandidatesText(_Strict):
-    toggle_text: str
-    help_text: str
     title_text: str
     probability_text: str
     chance_text: str
@@ -215,7 +285,6 @@ class DistributionText(_Strict):
     title_text: str
     intro_text: str
     empty_text: str
-    token_text: str
     probability_text: str
     chance_text: str
     dropped_text: str
@@ -226,23 +295,39 @@ class DistributionText(_Strict):
 
 
 class CompareText(_Strict):
-    """Story 5 of 2026-09-30: section 5's A/B comparison."""
+    """S6: stage 4, the same text continued by the witness with settings A and B."""
 
-    title_text: str
-    intro_text: str
-    b_settings_text: str
-    button_text: str
-    running_text: str
+    subtitle_text: str
+    tag_text: str
+    example_tag_text: str
+    example_note_text: str
+    missing_text: str
+    head_text: str
+    example_head_text: str
+    no_prompt_text: str
     lane_a_text: str
     lane_b_text: str
+    shared_text: str
+    essential_text: str
+    same_text: str
+    read_text: str
+    hover_text: str
+    running_text: str
     waiting_text: str
     empty_text: str
+    end_text: str
+    limit_text: str
+    twice_zero_button_text: str
+    twice_zero_intro_text: str
+    twice_zero_running_text: str
+    twice_zero_verdict_label_text: str
 
 
 class StructuredText(_Strict):
     """G5 (E-02, I-13): the structured-output demonstration."""
 
-    g5_title_text: str
+    g5_imposed_title_text: str  # U11: first block, the schema and its grammar
+    g5_answers_title_text: str  # U11: second block, the two answers
     g5_intro_text: str
     g5_prompt_label_text: str
     g5_prompt_text: str  # the request, the same twice
@@ -261,10 +346,17 @@ class StructuredText(_Strict):
     g5_empty_text: str
     g5_error_text: str
     g5_stopped_text: str
+    # U11: the state of one answer, under its title.
+    g5_waiting_text: str
+    g5_writing_text: str
+    g5_limit_text: str  # {count}
+    g5_answer_stopped_text: str
+    g5_answer_failed_text: str
+    g5_not_started_text: str
 
 
 class WindowText(_Strict):
-    """Story 5 of 2026-09-30: section 4's diagram of the context window."""
+    """Story 5 of 2026-09-30: section B's diagram of the context window."""
 
     title_text: str
     prompt_text: str
@@ -312,102 +404,15 @@ class InputStage(_Strict):
     column_label_text: str  # a column's accessible name
     produced_label_text: str  # the same, for a token the engine drew and the trainer added
     bos_text: str  # « Avant ces tokens, le moteur lit aussi {bos} » (the step's BOS)
-    # Correction C of 2026-10-05: the example shown with no exact tokenization (the
-    # TRANSFORMATION's `example_tokens` and `example_ids`), its badge and what it is.
+    # Correction C of 2026-10-05: the example shown before any cut, its badge and what it is.
     example_tag_text: str  # the badge, in place of `tag_text`
-    example_text: str  # before any tokenization
-    example_cloud_text: str  # an approximate tokenizer (cloud): not the model's own cut
-
-
-class TransfoSteps(_Strict):
-    embed: StageStep
-    attention: StageStep
-    mlp: StageStep
-    attention_2: StageStep
-    mlp_2: StageStep
-    skip: StageStep
-    final: StageStep
-
-
-class TransfoLabels(_Strict):
-    """The canvas's texts (an illustrative drawing: the figures in it are the model's)."""
-
-    tokens_text: str
-    ids_text: str
-    vectors_text: str
-    drawn_text: str
-    of_text: str
-    table_text: str
-    table_rows_text: str
-    attention_text: str
-    self_text: str
-    mlp_title_text: str
-    mlp_real_text: str
-    input_text: str
-    output_text: str
-    mlp_note_text: str
-    moe_title_text: str
-    moe_drawn_text: str
-    moe_drawn_any_text: str
-    expert_text: str
-    expert_active_text: str
-    moe_note_text: str
-    layers_text: str
-    layers_unknown_text: str
-    final_text: str
-
-
-class TransfoPanel(_Strict):
-    """The panel beside the canvas: « En vrai, pour {modèle} » and the stack of layers."""
-
-    facts_title_text: str
-    width_text: str
-    table_text: str
-    table_only_text: str
-    layers_text: str
-    layers_unknown_text: str
-    heads_text: str
-    heads_kv_text: str
-    mlp_text: str
-    moe_text: str
-    moe_any_text: str
-    stack_title_text: str
-    stack_none_text: str
-    stack_now_text: str
-    stack_hybrid_text: str
-    stack_done_text: str
-    stack_unknown_text: str
-    unknown_text: str  # no dimension read (a cloud model): in place of the facts
-
-
-class TransfoStage(_Strict):
-    """2 TRANSFORMATION: embeddings, layers (attention, MLP), the last vector (illustrative,
-    the real dimensions), and the banner of a hybrid or a mixture of experts (D4)."""
-
-    title_text: str
-    subtitle_text: str
-    tag_text: str
-    link_text: str  # the line down to the OUTPUT
-    steps: TransfoSteps
-    attention_alone_text: str  # one token only: it looks at itself
-    skip_unknown_text: str  # the layers' count unknown
-    moe_mlp_text: str  # appended to the MLP steps' text for a mixture of experts
     example_text: str
-    example_tokens: list[str]  # drawn before any tokenization, said « exemple »
-    # Correction C of 2026-10-05: their ids, shown by the INPUT's example (illustrative).
+    # S5: the witness's cut of the default text, recorded in advance.
+    example_tokens: list[str]
     example_ids: list[int]
-    labels: TransfoLabels
-    panel: TransfoPanel
-    note_text: PluralText  # « {n} tokens, 8 nombres par vecteur… »
-    banner_title_text: str
-    banner_hybrid_text: str
-    banner_hybrid_any_text: str
-    banner_moe_text: str
-    banner_moe_any_text: str
-    unknown_architecture_text: str
 
     @model_validator(mode="after")
-    def _ids_match_tokens(self) -> TransfoStage:
+    def _ids_match_tokens(self) -> InputStage:
         if not self.example_tokens:
             raise ValueError("example_tokens: at least one token, the INPUT shows them")
         if len(self.example_ids) != len(self.example_tokens):
@@ -417,8 +422,249 @@ class TransfoStage(_Strict):
         return self
 
 
+class TransfoSheets(StageStep):
+    """S9, step 1: each token has a vector, and close words have vectors that look alike."""
+
+    name_text: str
+    alone_text: str  # U14: why the last word is not enough, an example by hand
+    choose_text: str
+    question_text: str
+    scale_text: str
+    start_text: str
+    read_text: str
+    need_text: str
+
+
+class TransfoLook(StageStep):
+    """Step 2, attention: the last token's vector takes from the words before it."""
+
+    name_text: str
+    order_text: str  # U14: the same words in another order
+    added_text: str
+    addition_text: str
+    before_text: str
+    after_text: str
+    change_text: str
+    note_text: str  # the first token left out, the last one's look at itself not drawn
+    trial_text: str  # Z8: the readings on the way are ours, the model reads at the end only
+
+
+class TransfoCompute(StageStep):
+    """Step 3: the vector completed from what it already holds."""
+
+    name_text: str
+    added_text: str
+    before_text: str
+    after_text: str
+    changed_text: str  # the computation puts the answer first
+    kept_text: str  # it was first already
+    try_text: str
+    not_final_text: str  # the answer stays first at the end
+    not_final_behind_text: str  # Z8: another token is first at the end
+    learned_text: str
+
+
+class TransfoPhases(_Strict):
+    """The spans of layers of `llm_transformation.phases`, by their key."""
+
+    start_text: str
+    words_text: str
+    cities_text: str
+    answer_text: str
+
+
+class TransfoLayers(StageStep):
+    """Step 4: the same vector, layer after layer, read after the one chosen."""
+
+    name_text: str
+    choose_text: str
+    read_text: str
+    one_text: str
+    pair_text: str
+    range_text: str
+    phases: TransfoPhases
+
+
+class TransfoHide(StageStep):
+    """U8: an experiment outside the numbered steps, the country or « ville » hidden in one
+    layer at a time; the model does nothing of the kind when it answers."""
+
+    name_text: str
+    next_text: str  # its name in « Suivant : … »
+    choose_text: str
+    button_text: str
+    headline_text: str
+    bar_text: str
+    nothing_text: str
+    hidden_text: str
+    country_effect_text: str
+    city_effect_text: str
+    note_text: str
+
+
+class TransfoFilmGroups(_Strict):
+    """The bars of the film named by the page; the other groups bear the model's word."""
+
+    city_text: str
+
+
+class TransfoFilm(StageStep):
+    """Step 5 (S10): every gesture of every layer, played one after the other."""
+
+    name_text: str
+    play_text: str
+    pause_text: str
+    again_text: str
+    previous_text: str
+    next_text: str
+    position_text: str
+    speed_text: str
+    slow_text: str
+    normal_text: str
+    fast_text: str
+    legend_text: str
+    slowed_text: str  # U8: over the drawing while the film is slowed
+    slow_cities_text: str
+    slow_decisive_text: str
+    reading_text: str
+    others_text: str
+    others_named_text: str  # a token outside the bars is the likeliest: it is named
+    lead_text: str
+    start_text: str
+    start_effect_text: str
+    look_text: str
+    look_effect_text: str  # the first token takes the largest share
+    look_effect_other_text: str  # Z8: it does not
+    decisive_text: str
+    compute_text: str
+    compute_effect_text: str
+    cities_text: str
+    end_text: str
+    end_effect_text: str
+    end_drop_text: str  # Z8: the last computation lowered the answer
+    note_text: str
+    groups: TransfoFilmGroups
+
+
+class TransfoSteps(_Strict):
+    sheets: TransfoSheets
+    look: TransfoLook
+    compute: TransfoCompute
+    layers: TransfoLayers
+    hide: TransfoHide
+    film: TransfoFilm
+
+
+class TransfoName(_Strict):
+    screen_text: str
+    name_text: str
+
+
+class TransfoFact(_Strict):
+    """A sentence of « Pour aller plus loin » and the source it was checked in."""
+
+    fact_text: str
+    link_text: str
+    url: str = Field(pattern=r"^https://")
+
+
+class TransfoFacts(_Strict):
+    title_text: str
+    facts: list[TransfoFact] = Field(min_length=1)
+
+
+class TransfoMore(_Strict):
+    """S10, folded under the steps: the names the steps leave out, and their origin."""
+
+    summary_text: str
+    new_tab_text: str
+    names_title_text: str
+    names: list[TransfoName] = Field(min_length=1)
+    blocks: list[TransfoFacts] = Field(min_length=1)
+
+
+class TransfoPhrase(_Strict):
+    """A recorded sentence (in French in every language) in the reader's words."""
+
+    country_text: str
+    translation_text: str  # the sentence itself in French: the page then shows no translation
+
+
+class TransfoPhrases(_Strict):
+    france: TransfoPhrase
+    italy: TransfoPhrase
+    spain: TransfoPhrase
+
+
+class TransfoMine(_Strict):
+    """S11: the learner's own text, read on this PC, in « Répétition » and « Le film »."""
+
+    tag_text: str
+    source_text: str
+    # S24: a larger model, named in place of the witness.
+    tag_model_text: str
+    source_model_text: str
+    models_label_text: str
+    model_text: str  # the folded list's line
+    running_model_text: str
+    loading_model_text: str  # its first reading: the file checked, then loaded
+    back_text: str
+    try_text: str
+    mine_text: str
+    checking_text: str
+    running_text: str
+    stop_text: str
+    empty_text: str
+    changed_text: str
+    again_text: str
+    drawn_text: str
+    head_text: str
+    settled_text: str
+    last_only_text: str
+    changes_text: PluralText
+    note_text: str
+    no_arc_text: str
+
+
+class TransfoStage(_Strict):
+    """2 TRANSFORMATION (S9, S10): five steps and an experiment on the witness model's measures
+    (`content/llm_transformation.json`), whose words and figures the page fills in."""
+
+    title_text: str
+    subtitle_text: str
+    tag_text: str
+    link_text: str  # the line down to the OUTPUT
+    source_text: str  # where the values come from: measured in advance, nothing live
+    other_text_text: str  # the INPUT's text is not this stage's sentence
+    unavailable_text: str
+    walk_label_text: str
+    country_label_text: str
+    prev_text: str
+    next_text: str
+    restart_text: str
+    phrase_label_text: str
+    sheet_title_text: str
+    sheet_label_text: str
+    before_text: str
+    after_text: str
+    word_text: str  # a word of a reading: « Londres (London) »
+    sheet_word_text: str  # a word whose vector is compared: « dog (chien) »
+    no_space_text: str
+    blank_text: str  # a token of blanks or zero-width characters only
+    broken_text: str  # a token that cuts a character in two
+    city_word_text: str
+    added_text: str  # the readings between the layers are added for the page
+    fragments_text: str
+    phrases: TransfoPhrases
+    words: dict[str, str]  # the model's words, by the token without its spaces
+    mine: TransfoMine
+    steps: TransfoSteps
+    more: TransfoMore
+
+
 class ExampleCandidate(_Strict):
-    """One word of the OUTPUT's example and its probability (illustrative, never read)."""
+    """One word of the OUTPUT's example and its probability (S5: recorded in advance in the
+    witness model, never read live)."""
 
     text: str
     p: float = Field(gt=0.0, le=1.0)
@@ -431,7 +677,6 @@ class OutputExample(_Strict):
 
     tag_text: str  # the badge, in place of `tag_text`
     note_text: str  # before the reason the real candidates cannot be read, or what to do
-    unsupported_text: str  # after a setting's reason: it only moves the example
     # Correction F of 2026-10-05: the token drawn in the example, its chip's mention and
     # accessible name (`{texte}`: the token's text).
     drawn_text: str
@@ -464,6 +709,8 @@ class OutputStage(_Strict):
     subtitle_text: str
     tag_text: str
     steps: OutputSteps
+    sofar_label_text: str  # U9: the text « Tirer » extends
+    sofar_last_text: str
     logits_title_text: str
     logits_text: str
     logits_start_text: str
@@ -793,3 +1040,44 @@ def dimensions_fr(values: dict[str, Any], *, lang: str = config.DEFAULT_LANGUAGE
     if layers:
         return msg("llm_lab.vector_layers", lang, width=width, layers=lang_int(layers, lang))
     return msg("llm_lab.vector", lang, width=width)
+
+
+class RecordedCandidate(_Strict):
+    text: str
+    p: float
+    p_sampled: float
+    kept: bool
+    chosen: bool
+
+
+class RecordedToken(_Strict):
+    text: str
+    candidates: list[RecordedCandidate]
+
+
+class RecordedLane(_Strict):
+    temperature: float
+    status: Literal["completed", "limit"]
+    tokens: list[RecordedToken]
+
+
+class RecordedModel(_Strict):
+    id: str
+    sha256: str
+
+
+class GenerationExample(_Strict):
+    """S6: `content/llm_generation_example.json`, two texts recorded in the witness, shown by
+    stage 4 when it cannot calculate. No text of the interface: the same in every language."""
+
+    model: RecordedModel
+    takes: int = Field(ge=1)  # the recordings made, this one chosen among them
+    prompt: str
+    a: RecordedLane
+    b: RecordedLane
+
+
+def load_generation_example() -> GenerationExample:
+    """Read again at each call (a few Kb). Raises on an absent or invalid file."""
+    path = config.content_dir() / "llm_generation_example.json"
+    return GenerationExample.model_validate_json(path.read_text(encoding="utf-8"))

@@ -31,15 +31,15 @@ from typing import Any
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from harness_lab import config, extras, greenops
+from harness_lab import config, greenops
 from harness_lab.compression.port import Compressor
 from harness_lab.greenops import Measure, Probe, StageCost
 from harness_lab.messages import (
     KeyedError,
     Lazy,
     Message,
-    install_command,
     join,
+    missing_extra,
     msg,
     number,
     render,
@@ -164,6 +164,16 @@ PARAMS: dict[tuple[str, str], tuple[str, ...]] = {
         for kind in DECISION_KINDS
         for option in ("local", "cloud")
     },
+    # Q7 (Self-RAG): the router may decide « search or not » (`search_gate`), the grounding
+    # check may regenerate the answer once (`regenerate_once`).
+    **{
+        ("router", option): ("decision_threshold", "judge_cascade", "search_gate")
+        for option in ("local", "cloud")
+    },
+    **{
+        ("grounding_check", option): ("decision_threshold", "judge_cascade", "regenerate_once")
+        for option in ("local", "cloud")
+    },
 }
 BOUNDS: dict[str, tuple[int, int]] = {
     "chunk_max_chars": (200, 1500),
@@ -172,6 +182,8 @@ BOUNDS: dict[str, tuple[int, int]] = {
     "budget_tokens": (100, 4000),
     "decision_threshold": (1, 99),  # V1.2 story 8, in %
     "judge_cascade": (0, 1),  # V1.2 story 8: 0 off (the default), 1 on
+    "search_gate": (0, 1),  # Q7: 0 the router picks a strategy (the default), 1 search or not
+    "regenerate_once": (0, 1),  # Q7: 0 off (the default), 1 one regeneration (as judge_cascade)
 }
 # V1.2 story 7: the value of a setting the shipped chain does not carry (`param()` reads it
 # before falling back on the lower bound); three excerpts of the shipped corpus take about 505
@@ -188,6 +200,9 @@ OPTION_PARAM_DEFAULTS: dict[tuple[str, str, str], int] = {
     ("grounding_check", "local", "decision_threshold"): 20,
     ("grounding_check", "cloud", "decision_threshold"): 59,
 }
+# Q7 (Self-RAG): the router's « search or not » decision, as the router's strategies are
+# (zero-shot, one hypothesis per answer, in `messages.yaml`; proposals, not measured).
+GATE_LABELS = ("search", "no_search")
 GROUNDING_MAX_SENTENCES = 8  # the answer's sentences the grounding check reads, at most
 # V1.2 story 5: the query understanding's bounds (characters of a query, queries of a
 # decomposition, previous questions read by `follow_up`, tokens the model may write).
@@ -320,6 +335,10 @@ class SequenceStep:
     # (empty: any), and never when the chain's Context is one of `hidden_with`.
     options: tuple[str, ...] = ()
     hidden_with: tuple[str, ...] = ()
+    # Q7: the line follows its stage's own line (`follows`), drawn only when the stage's
+    # setting `param_on` is 1 (Self-RAG's regeneration and second check).
+    follows: bool = False
+    param_on: str | None = None
 
 
 # In the order drawn: BUILD, then RUN (whose retrieval segment follows the chain's order).
@@ -471,6 +490,29 @@ STEPS: dict[str, SequenceStep] = {
         options=("raptor_search",),
     ),
     "fallback": SequenceStep("run", "fallback", reads=("question",), calls=("llm",)),
+    # Q7 (Self-RAG): a sentence not grounded, the answer written once more with the kept
+    # passages, then checked again; each a part of the grounding check, after its own line.
+    "regenerate": SequenceStep(
+        "run",
+        "grounding_check",
+        own=False,
+        reads=("augmented_prompt",),
+        writes=("answer",),
+        calls=("llm",),
+        part="regenerate",
+        follows=True,
+        param_on="regenerate_once",
+    ),
+    "recheck": SequenceStep(
+        "run",
+        "grounding_check",
+        own=False,
+        reads=("answer", "augmented_prompt"),
+        calls=("decision_model",),
+        part="recheck",
+        follows=True,
+        param_on="regenerate_once",
+    ),
 }
 
 # ---------- lot 5b: the ready-made architectures (vues-atelier-rag.md §8) ----------
@@ -493,6 +535,14 @@ PRESETS: dict[str, tuple[tuple[str, str], ...]] = {
     # V1.2 story 12: RAPTOR searches its tree by itself; Corrective RAG is the hybrid chain,
     # System One's passage filter, then the fallback.
     "raptor": (),
+    # Q7: Self-RAG, its decisions given to classifiers and a judge: the router (search or
+    # not), dense search, the passage filter, then (`PRESET_CHECKS`) the grounding check that
+    # regenerates once.
+    "self_rag": (
+        ("router", "local"),
+        ("vector_search", "cosine"),
+        ("passage_filter", "local"),
+    ),
     "crag": (
         ("vector_search", "cosine"),
         ("lexical_search", "bm25"),
@@ -500,6 +550,15 @@ PRESETS: dict[str, tuple[tuple[str, str], ...]] = {
         ("passage_filter", "local"),
         ("fallback", "retry"),
     ),
+}
+# Q7: the settings a preset gives its stages (over the shipped ones), and the checks it adds
+# after the generation (kind, option); the other presets leave the chain's checks as they are.
+PRESET_PARAMS: dict[tuple[str, str], dict[str, int]] = {
+    ("self_rag", "router"): {"search_gate": 1},
+    ("self_rag", "grounding_check"): {"regenerate_once": 1},
+}
+PRESET_CHECKS: dict[str, tuple[tuple[str, str], ...]] = {
+    "self_rag": (("grounding_check", "local"),)
 }
 # V1.2 story 10: the Context option a preset sets (the others keep the chain's Context).
 PRESET_CONTEXT: dict[str, str] = {
@@ -514,7 +573,8 @@ PRESET_CONTEXT: dict[str, str] = {
 # V1.2 story 10 (vues.md): the presets' families, drawn in this order; each preset is in one.
 # V1.2 story 11: « Structure » between « Recherche » and « Sans index » (the mock-up's order).
 PRESET_FAMILIES: dict[str, tuple[str, ...]] = {
-    "search": ("dense", "hybrid", "rerank", "crag"),  # V1.2 story 12: CRAG last (vues.md)
+    # V1.2 story 12: CRAG last (vues.md); Q7: Self-RAG before it, to be compared with it.
+    "search": ("dense", "hybrid", "rerank", "self_rag", "crag"),
     # V1.2 stories 13 and 14 after PageIndex; V1.2 story 12: RAPTOR between it and GraphRAG.
     "structure": ("pageindex", "raptor", "graphrag", "llm_wiki"),
     "no_index": ("long_context", "cag", "agentic"),
@@ -565,6 +625,8 @@ class StepText(_Strict):
 
     label_text: str = Field(min_length=1)
     action_text: str = Field(min_length=1)
+    # S36: the plain sentence of the step, under the line saying where the chain stands.
+    now_text: str = Field(min_length=1)
     explain_text: str | None = Field(default=None, min_length=1)
     note_text: str | None = Field(default=None, min_length=1)
 
@@ -644,14 +706,31 @@ class CostTexts(_Strict):
     update_of_text: str = Field(min_length=1)
 
 
+class AnchorBuildTexts(_Strict):
+    """K11: the links to the sections of the Build tab."""
+
+    chain_text: str = Field(min_length=1)
+    costs_text: str = Field(min_length=1)
+    diag_text: str = Field(min_length=1)
+    mcp_text: str = Field(min_length=1)
+
+
+class AnchorTexts(_Strict):
+    """K11: the row of links under the tabs."""
+
+    label_text: str = Field(min_length=1)
+    build: AnchorBuildTexts
+
+
 class TabTexts(_Strict):
     """V1.2 story 4 (vues.md): the view tabs of the page."""
 
     label_text: str = Field(min_length=1)
+    discover_text: str = Field(min_length=1)
     build_text: str = Field(min_length=1)
     compare_text: str = Field(min_length=1)
     evaluate_text: str = Field(min_length=1)
-    attack_text: str = Field(min_length=1)
+    security_text: str = Field(min_length=1)  # S28: `{name}`, the tab of the page Sécurité
     sheets_text: str = Field(min_length=1)
     soon_text: str = Field(min_length=1)  # `{name}`: the tab, not yet built
 
@@ -661,8 +740,6 @@ class TodoTexts(_Strict):
 
     build_text: str = Field(min_length=1)
     compare_text: str = Field(min_length=1)
-    evaluate_text: str = Field(min_length=1)
-    attack_text: str = Field(min_length=1)
     sheets_text: str = Field(min_length=1)
 
 
@@ -671,16 +748,44 @@ class SourceText(_Strict):
     url: str = Field(pattern=r"^https://")
 
 
-class SheetText(_Strict):
-    """V1.2 story 5 (CAP-17): the component sheet of an option, five blocks: what it is for,
-    when to use or avoid it, what it costs, what the literature says (with its sources, at
-    least one) and what the bench measured (empty while nothing is published)."""
+SHEET_SUMMARY_MAX = 90  # T7: the one sentence of a sheet, also shown in the grid
 
+
+class SheetText(_Strict):
+    """V1.2 story 5 (CAP-17): the component sheet of an option: what it is for (in one sentence,
+    then in full), when to use or avoid it, what it costs in three times, what the literature
+    says (with its sources, at least one) and what the bench measured (empty while nothing is
+    published). T7: the uses and the costs are fields, set side by side by the page; a note
+    holds what belongs to none of them."""
+
+    summary_text: str = Field(min_length=1, max_length=SHEET_SUMMARY_MAX)
     purpose_text: str = Field(min_length=1)
-    when_text: str = Field(min_length=1)
-    cost_text: str = Field(min_length=1)
+    use_text: str = Field(min_length=1)
+    avoid_text: str = Field(min_length=1)
+    when_note_text: str = ""
+    cost_build_text: str = Field(min_length=1)
+    cost_update_text: str = Field(min_length=1)
+    cost_query_text: str = Field(min_length=1)
+    cost_note_text: str = ""
     literature_text: str = Field(min_length=1)
     bench_text: str = ""
+    sources: list[SourceText] = Field(min_length=1)
+
+
+class WikiOkfTexts(_Strict):
+    """Q13: the « Exporter au format OKF » button of the Wiki card and its short sheet (what OKF
+    is, why it exists, how it differs from AGENTS.md and from the wiki's `[[links]]`), with its
+    dated sources."""
+
+    button_text: str = Field(min_length=1)
+    hint_text: str = Field(min_length=1)
+    failed_text: str = Field(min_length=1)
+    title_text: str = Field(min_length=1)
+    what_text: str = Field(min_length=1)
+    why_text: str = Field(min_length=1)
+    agents_text: str = Field(min_length=1)
+    links_text: str = Field(min_length=1)
+    sources_text: str = Field(min_length=1)  # « Sources, consultées le … »
     sources: list[SourceText] = Field(min_length=1)
 
 
@@ -719,10 +824,19 @@ class CompareTexts(_Strict):
     need_pin_text: str = Field(min_length=1)
     need_current_text: str = Field(min_length=1)
     other_question_text: str = Field(min_length=1)
+    # S25: `{tab:<id>}` in these texts and in the ones above names a tab of the bar.
+    pinned_help_text: str = Field(min_length=1)
+    current_help_text: str = Field(min_length=1)
+    same_run_title_text: str = Field(min_length=1)
+    same_run_text: str = Field(min_length=1)
+    takeaway_text: str = Field(min_length=1)
     at_text: str = Field(min_length=1)  # `{time}`
     search_text: str = Field(min_length=1)
     context_text: str = Field(min_length=1)
     answer_text: str = Field(min_length=1)
+    decisions_text: str = Field(min_length=1)  # Q7: « Décisions, étape par étape »
+    no_decision_text: str = Field(min_length=1)
+    final_text: str = Field(min_length=1)  # `{answer}`
     costs_text: str = Field(min_length=1)
     prompt_text: str = Field(min_length=1)
     no_answer_text: str = Field(min_length=1)
@@ -731,6 +845,16 @@ class CompareTexts(_Strict):
     differs_text: str = Field(min_length=1)
     lost_text: str = Field(min_length=1)
     added_text: str = Field(min_length=1)
+    steps_text: str = Field(min_length=1)
+    steps_unreadable_text: str = Field(min_length=1)
+    steps_first_gap_text: str = Field(min_length=1)
+    steps_no_gap_text: str = Field(min_length=1)
+    steps_position_text: str = Field(min_length=1)
+    steps_absent_text: str = Field(min_length=1)
+    steps_same_text: str = Field(min_length=1)
+    steps_differs_text: str = Field(min_length=1)
+    steps_one_side_text: str = Field(min_length=1)
+    steps_last_text: str = Field(min_length=1)
 
 
 class TreeTexts(_Strict):
@@ -752,12 +876,80 @@ class TreeTexts(_Strict):
     export_failed_text: str = Field(min_length=1)
 
 
+class DiscoverTopics(_Strict):
+    access_text: str = Field(min_length=1)
+    incidents_text: str = Field(min_length=1)
+    hr_text: str = Field(min_length=1)
+    messaging_text: str = Field(min_length=1)
+    data_text: str = Field(min_length=1)
+    vendors_text: str = Field(min_length=1)
+
+
+class DiscoverTexts(_Strict):
+    """S26: the « 0 Découvrir » tab. The two answers are written ahead, and marked so."""
+
+    lead_text: str = Field(min_length=1)
+    alone_title_text: str = Field(min_length=1)
+    alone_answer_text: str = Field(min_length=1)
+    alone_note_text: str = Field(min_length=1)
+    rag_title_text: str = Field(min_length=1)
+    same_question_text: str = Field(min_length=1)
+    rag_answer_text: str = Field(min_length=1)
+    rag_note_text: str = Field(min_length=1)
+    example_text: str = Field(min_length=1)
+    docs_title_text: str = Field(min_length=1)  # {count}
+    docs_help_text: str = Field(min_length=1)  # {words}
+    files_label_text: str = Field(min_length=1)
+    set_aside_text: str = Field(min_length=1)
+    hr_only_text: str = Field(min_length=1)
+    copy_changed_text: str = Field(min_length=1)
+    failed_text: str = Field(min_length=1)
+    retry_text: str = Field(min_length=1)  # S36: the list of files read again
+    # The document opened first, and the words of it marked (the answer's source).
+    example_doc_id: str = Field(min_length=1)
+    highlight_text: str = Field(min_length=1)
+    topics: DiscoverTopics
+    next_title_text: str = Field(min_length=1)
+    indexing_title_text: str = Field(min_length=1)
+    indexing_text: str = Field(min_length=1)
+    retrieval_title_text: str = Field(min_length=1)
+    retrieval_text: str = Field(min_length=1)
+    next_text: str = Field(min_length=1)  # {tab:build}
+
+
+class ProgressTexts(_Strict):
+    """S36: the line above the views, « Étape 8 sur 10, en cours : Reranking »."""
+
+    ready_text: str = Field(min_length=1)  # {total}
+    ready_note_text: str = Field(min_length=1)
+    starting_text: str = Field(min_length=1)  # {total}
+    running_text: str = Field(min_length=1)  # {n} {total} {step}
+    between_text: str = Field(min_length=1)  # {n} {total} {step}
+    done_text: str = Field(min_length=1)  # {done} {total}
+    done_note_text: str = Field(min_length=1)
+    skipped_text: str = Field(min_length=1)  # {steps}
+    failed_text: str = Field(min_length=1)  # {n} {total} {step} {reason}
+    stopped_text: str = Field(min_length=1)  # {n} {total} {step} {reason}
+    stopped_reason_text: str = Field(min_length=1)
+    continued_text: str = Field(min_length=1)
+    interrupted_text: str = Field(min_length=1)  # {n} {total} {step}
+    interrupted_in_text: str = Field(min_length=1)  # {n} {total} {step}
+    interrupted_early_text: str = Field(min_length=1)  # {total}
+    loading_text: str = Field(min_length=1)  # {model}
+    rounds_text: str = Field(min_length=1)  # {done} {total}
+    redo_text: str = Field(min_length=1)  # {step}
+    back_text: str = Field(min_length=1)  # {step}
+    other_text: str = Field(min_length=1)
+    replay_text: str = Field(min_length=1)  # {n} {total} {step}
+    tour_text: str = Field(min_length=1)  # {n} {total} {step}
+    phase_text: str = Field(min_length=1)  # {phase} {done} {total} {from} {to}
+
+
 class RagLabContent(_Strict):
     """`content/rag_lab.yaml`: every French text of the page, a text per kind of stage, per
     option and per setting."""
 
     title_text: str = Field(min_length=1)
-    intro_text: str = Field(min_length=1)
     busy_text: str = Field(min_length=1)
     chain_title_text: str = Field(min_length=1)
     chain_help_text: str = Field(min_length=1)
@@ -825,7 +1017,9 @@ class RagLabContent(_Strict):
     unavailable_text: str = Field(min_length=1)
     queries_text: str = Field(min_length=1)  # V1.2 story 5: « Requêtes produites »
     costs: CostTexts
+    anchors: AnchorTexts
     tabs: TabTexts
+    discover: DiscoverTexts
     todo: TodoTexts
     prepared: PreparedTexts
     compare: CompareTexts
@@ -834,6 +1028,7 @@ class RagLabContent(_Strict):
     stages: dict[str, StageText]
     options: dict[str, dict[str, OptionText]]
     params: dict[str, ParamText]
+    progress: ProgressTexts  # S36
     steps: dict[str, StepText]
     components: dict[str, ComponentText]
     groups: dict[str, GroupText]
@@ -843,6 +1038,7 @@ class RagLabContent(_Strict):
     # V1.2 story 5 (CAP-17): « kind.option » -> its sheet.
     sheets: dict[str, SheetText] = {}
     tree: TreeTexts  # V1.2 story 16 (CAP-12)
+    wiki_okf: WikiOkfTexts  # Q13
 
     @model_validator(mode="after")
     def _every_kind_option_and_setting(self) -> RagLabContent:
@@ -900,6 +1096,13 @@ def load_lab_content(lang: str = config.DEFAULT_LANGUAGE) -> RagLabContent:
     content = RagLabContent.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
     _CONTENT[str(path)] = (mtime, content)
     return content
+
+
+def name_tabs(value: str, lang: str = config.DEFAULT_LANGUAGE) -> str:
+    """A text of the workshop said outside its page's links (a refusal, S25): each `{tab:<id>}`
+    written as the tab's name."""
+    tabs = load_lab_content(lang).tabs
+    return re.sub(r"\{tab:(\w+)\}", lambda m: getattr(tabs, f"{m[1]}_text"), value)
 
 
 load_lab_content.cache_clear = _CONTENT.clear  # type: ignore[attr-defined]
@@ -1009,7 +1212,7 @@ class Catalog:
                         "label_text": state.label_text,
                         "available": state.available,
                         "reason_text": _rendered(state.reason_text, self.lang),
-                        "install_command": install_command(state.reason_text),  # B5b
+                        "extra": missing_extra(state.reason_text),  # S13
                         "note_text": _rendered(state.note_text, self.lang),
                         "params": params,
                         "download": state.download,
@@ -1065,7 +1268,12 @@ class Catalog:
         it at its shipped settings. V1.2 story 10: a preset of `PRESET_CONTEXT` also sets the
         Context's option (without settings); the others keep the shipped Context."""
         segment = [
-            (kind, option, self._shipped_params(kind, option)) for kind, option in PRESETS[preset]
+            (
+                kind,
+                option,
+                self._shipped_params(kind, option) | PRESET_PARAMS.get((preset, kind), {}),
+            )
+            for kind, option in PRESETS[preset]
         ]
         head = [s for s in self.default.stages if s.kind in FIXED_HEAD]
         tail = [s for s in self.default.stages if s.kind in FIXED_TAIL]
@@ -1080,6 +1288,15 @@ class Catalog:
             ]
         stages = [(s.kind, s.option, dict(s.params)) for s in head]
         stages += segment + ends
+        # Q7: the checks a preset adds close the chain, after the generation.
+        stages += [
+            (
+                kind,
+                option,
+                self._shipped_params(kind, option) | PRESET_PARAMS.get((preset, kind), {}),
+            )
+            for kind, option in PRESET_CHECKS.get(preset, ())
+        ]
         return Pipeline(
             label_text=self.default.label_text,
             stages=[
@@ -1101,12 +1318,14 @@ class Catalog:
         family_of = {p: f for f, members in PRESET_FAMILIES.items() for p in members}
         for key in PRESETS:
             chain = self.preset_pipeline(key)
-            segment = chain.stages[len(FIXED_HEAD) : -len(FIXED_TAIL)]
+            body = [s for s in chain.stages if s.kind not in CHECKS]
+            segment = body[len(FIXED_HEAD) : -len(FIXED_TAIL)]
+            checks = [s for s in chain.stages if s.kind in CHECKS] if key in PRESET_CHECKS else []
             context = chain.find("context")
             assert context is not None  # the shipped chain has its Context
             refusal = check_pipeline(chain, self)
             notes = []
-            for stage in segment:
+            for stage in (*segment, *checks):
                 state = self.options.get((stage.kind, stage.option))
                 note = _rendered(state.note_text, self.lang) if state else None
                 if note and note not in notes:
@@ -1119,6 +1338,11 @@ class Catalog:
                     "segment": [
                         {"kind": s.kind, "option": s.option, "params": dict(s.params)}
                         for s in segment
+                    ],
+                    # Q7: the checks it adds after the generation (applied with its segment).
+                    "checks": [
+                        {"kind": s.kind, "option": s.option, "params": dict(s.params)}
+                        for s in checks
                     ],
                     "available": refusal is None,
                     "reason_text": refusal[0] if refusal else None,
@@ -1156,9 +1380,12 @@ class Catalog:
                     "part": step.part,
                     "options": list(step.options),
                     "hidden_with": list(step.hidden_with),
+                    "follows": step.follows,
+                    "param_on": step.param_on,
                     "uses": uses,
                     "label_text": text.label_text,
                     "action_text": text.action_text,
+                    "now_text": text.now_text,
                     "explain_text": explain,
                     "note_text": text.note_text,
                 }
@@ -1705,8 +1932,6 @@ class MemoryStore:
 # Increment 3: the vector stores of the `rag-alt` extra, their module and French name.
 LIBRARIES = {"faiss": ("faiss", "FAISS"), "lancedb": ("lancedb", "LanceDB")}
 # B5b review: `--inexact` keeps the other extras (Headroom…), no need to list them.
-INSTALL_COMMAND = extras.install_command("rag-alt")
-DECISION_INSTALL_COMMAND = extras.install_command("decision")
 
 
 def _find_spec(name: str) -> Any:
@@ -1724,9 +1949,9 @@ def installed(name: str) -> bool:
 
 
 def not_installed_fr(option: str) -> str:
-    """Why FAISS or LanceDB cannot be chosen: the extra, and the command that installs it.
+    """Why FAISS or LanceDB cannot be chosen: their extra, named for « Installer ».
     A `Message` (French as a `str`), rendered in the catalog's language by `payload`."""
-    return Message("rag_lab.not_installed", library=LIBRARIES[option][1], command=INSTALL_COMMAND)
+    return Message("rag_lab.not_installed", library=LIBRARIES[option][1], extra="rag-alt")
 
 
 @dataclass
@@ -1951,6 +2176,9 @@ class Loans:
     def __init__(self, registry: LoadRegistry) -> None:
         self._registry = registry
         self._opened: list[tuple[Any, str]] = []
+        # S36: told the model's label just before a load, then once it is loaded (`True`),
+        # so that the run can say it.
+        self.on_load: Callable[[str, bool], None] | None = None
 
     def lend(
         self,
@@ -1978,6 +2206,8 @@ class Loans:
         refusal = self._registry.check_component(named, cost, slot)
         if refusal is not None:
             raise StageFailed(refusal, soft=soft)
+        if self.on_load is not None:
+            self.on_load(label_text, False)
         try:
             model = open_model()
         except Exception as exc:  # noqa: BLE001 - said in the stage, never a crash
@@ -1993,6 +2223,8 @@ class Loans:
             ) from exc
         self._registry.grant(label_text, cost, slot)
         self._opened.append((model, slot))
+        if self.on_load is not None:
+            self.on_load(label_text, True)
         return Lent(model, False, label_text)
 
     def close(self) -> list[str]:
@@ -2033,6 +2265,9 @@ class GenerationAsk:
     # Story 16.9 (CAP-7): the Generation stage's `model:<id>` option, a declared cloud model
     # that answers instead of the active one; `None`: the active model.
     model: str | None = None
+    # The question only (the query understanding), no text of the corpus: the one call a cloud
+    # model still gets while the work copy changes the corpus.
+    question_only: bool = False
 
 
 @dataclass
@@ -2112,6 +2347,9 @@ class LabDeps:
     # Lot 5c-3: the active model's generation, or `StageSkipped` (no model loaded); `None`:
     # the stage is skipped.
     generator: Callable[[GenerationAsk], Generated] | None = None
+    # The active model is a cloud one and this run reads or writes a changed work copy: the
+    # generator skips every call that holds the corpus, an update follows the rule instead.
+    corpus_stays_here: bool = False
     # V1.2 story 3 (CAP-8): a local tracker around the embedding, the reranking and the
     # indexing (`None`: no footprint), and the tokens of a text (an estimate).
     meter: Callable[[], Measure] | None = None
@@ -2238,6 +2476,8 @@ class _Result:
     # V1.2 story 12: RAPTOR's search on every level, Corrective RAG's fallback.
     raptor: dict[str, Any] | None = None
     fallback: dict[str, Any] | None = None
+    # Q7 (Self-RAG): the first answer, the regeneration, what the second check decided.
+    self_rag: dict[str, Any] | None = None
     # V1.2 story 14: the LLM Wiki (its pages, its lint, the pages the model picked).
     wiki: dict[str, Any] | None = None
 
@@ -2336,12 +2576,25 @@ class LabRun:
         self.deps = deps
         self.chain: _Chain | None = None
         self.ended = False  # `rag_lab_run_ended` emitted
+        self._running: tuple[dict[str, Any], str, str] | None = None  # S36: the last step begun
         self.costs: list[StageCost] = []  # V1.2 story 3: every part's cost, by time
 
     # -- events --
 
     def _emit(self, kind: str, payload: dict[str, Any], step_id: str, component: str) -> None:
+        if kind == "rag_lab_stage_started":
+            self._running = (payload, step_id, component)
         self.deps.emit(kind, {"run_id": self.run_id, **payload}, step_id, component)
+
+    def loading(self, model_label: str, loaded: bool) -> None:
+        """S36: the step under way loads a model (`rag_lab_model_loading`), then has it
+        (`rag_lab_model_loaded`)."""
+        if self._running is None:
+            return
+        payload, step_id, component = self._running
+        base = {k: v for k, v in payload.items() if k != "phase_label"}
+        kind = "rag_lab_model_loaded" if loaded else "rag_lab_model_loading"
+        self._emit(kind, base | {"model_label": model_label}, step_id, component)
 
     def _step(self, index: int) -> str:
         return f"{self.run_id}.s{index}"
@@ -2626,6 +2879,7 @@ class LabRun:
                 "graph": result.graph,
                 "raptor": result.raptor,  # V1.2 story 12
                 "fallback": result.fallback,
+                "self_rag": result.self_rag,
                 "wiki": result.wiki,
             },
             step_id,
@@ -3276,6 +3530,7 @@ class LabRun:
             cancelled=self.deps.cancelled,
             instruction=text(f"query.instruction.{option}", max=SUBQUERIES_MAX),
             reserve=QUERY_RESERVE,
+            question_only=True,
         )
         try:
             got = self.deps.generator(ask)
@@ -5727,7 +5982,10 @@ class LabRun:
     def _decision_payload(self, decision: rag_decision.Decision, model_label: str) -> dict:
         lang = self._lang
         notes = "note"
-        if decision.verdict in rag_decision.STRATEGIES:
+        if decision.verdict in GATE_LABELS:
+            verdict_text = self._text(f"decision.verdict.{decision.verdict}")
+            notes = "note_choice"  # the gate keeps its choice under the threshold
+        elif decision.verdict in rag_decision.STRATEGIES:
             verdict_text = self.deps.texts.presets[decision.verdict].label_text
             notes = "note_choice"  # the router keeps its choice under the threshold
         else:
@@ -5798,9 +6056,95 @@ class LabRun:
         note = None if usd is not None else Message("rag_lab.costs.decision_unpriced")
         return StageCost("query", kind, tokens, duration_ms, usd, None, note_text=note)
 
+    def _router_gate(self, chain: _Chain, stage: Stage, step_id: str) -> _Result:
+        """Q7 (Self-RAG): the router decides whether the question needs a search at all. The
+        classifier compares the question to one hypothesis per answer (`GATE_LABELS`, the
+        hypotheses in `messages.yaml`); « no search »: the searches and the filter are left
+        out, the context stays empty and the model answers from the question alone. The other
+        decisions keep the router's way (threshold, cascade to the judge, cost)."""
+        lang = config.as_language(self._lang)
+        threshold, cascade = self._decision_settings(stage)
+        hypotheses = {k: self._text(f"router.gate_hypothesis.{k}") for k in GATE_LABELS}
+        instruction = self._text("router.gate_instruction")
+        started = time.monotonic()
+        tokens = sum(
+            self.deps.estimate_tokens(f"{self.question}\n{h}") for h in hypotheses.values()
+        )
+        costs: list[StageCost] = []
+        truncated, borrowed = False, False
+        try:
+            if stage.option == "local":
+                lent = self._classifier(chain)
+                model_label, borrowed = lent.label_text, lent.borrowed
+                probe = Probe(self.deps.meter)
+                try:
+                    probabilities, truncated = lent.model.choice(self.question, hypotheses)
+                finally:
+                    costs.append(self._cost("query", "router", probe, tokens))
+            else:
+                api = self._decision_api()
+                model_label = self.deps.decision_models["router"]
+                answer = api.choice(
+                    model_label,
+                    {"question": self.question},
+                    instruction,
+                    hypotheses,
+                )
+                probabilities = rag_decision.choice_probability(answer)
+                duration = _ms(time.monotonic() - started)
+                used = answer.input_tokens or tokens
+                costs.append(self._api_cost("router", used, duration, answer.cost_usd))
+        except (StageSkipped, StageFailed, LabCancelled):
+            raise
+        except Exception as exc:  # noqa: BLE001 - the chain goes on, every search kept
+            raise self._decision_failed(exc) from exc
+
+        def judge() -> tuple[str | None, str | None]:
+            described = " ; ".join(f"{s} : {h}" for s, h in hypotheses.items())
+            suffix = rag_decision.ROUTER_JUDGE_SUFFIX[lang].format(options=", ".join(hypotheses))
+            raw = self._judge(
+                step_id, f"{instruction} {described} {suffix}", "", self.question, costs
+            )
+            return (
+                (None, None)
+                if raw is None
+                else (rag_decision.judge_label(raw, list(hypotheses)), raw)
+            )
+
+        decision = rag_decision.decide_choice(
+            self.question, probabilities, threshold, cascade, judge
+        )
+        decision.truncated = truncated
+        left_out: list[str] = []
+        if decision.verdict == "no_search":
+            for kind in (*SEARCHES, "fusion", "rerank", "passage_filter", "fallback"):
+                if any(s.kind == kind for s in chain.pipeline.stages):
+                    chain.routed_out[kind] = self._text("router.gate_routed_out")
+                    left_out.append(self.deps.texts.stages[kind].label_text)
+            chain.lists = [[]]  # nothing searched: the context is empty, the answer needs none
+        payload = self._decision_payload(decision, model_label)
+        return _Result(
+            input_text=self._text("router.gate_input", question=self._quoted(self.question[:80])),
+            output_text=self._text(
+                f"router.gate_{decision.verdict}",
+                probability=payload["probability_text"],
+                threshold=payload["threshold_text"],
+                author=payload["author_text"],
+                left_out=", ".join(left_out),
+            ),
+            facts=self._decision_facts(stage, model_label, [decision]),
+            borrowed=borrowed,
+            warning_text=self._decision_warning(stage, [decision]),
+            costs=costs,
+            decisions=[payload],
+        )
+
     def _router(self, chain: _Chain, stage: Stage, step_id: str) -> _Result:
         """The strategy for this question among those the chain can run (a strategy is
-        runnable when the chain has all its stages); the stages it does not use are skipped."""
+        runnable when the chain has all its stages); the stages it does not use are skipped.
+        Q7 (Self-RAG), `search_gate` on: the decision is « search or not » instead."""
+        if param(stage, "search_gate", self.deps.catalog) == 1:
+            return self._router_gate(chain, stage, step_id)
         kinds = {s.kind for s in chain.pipeline.stages}
         candidates = [
             s for s in rag_decision.STRATEGIES if set(rag_decision.STRATEGY_KINDS[s]) <= kinds
@@ -5991,9 +6335,166 @@ class LabRun:
     def _grounding(
         self, chain: _Chain, stage: Stage, step_id: str, progress: Callable[[int, int], None]
     ) -> _Result:
+        """The grounding check of the answer. Q7 (Self-RAG), `regenerate_once` on: a sentence
+        not grounded gives one more generation with the passages kept and the instruction to
+        stay within them, then a second check; still not grounded: « je ne sais pas »."""
+        result = self._ground(chain, stage, step_id, progress, chain.answer)
+        if param(stage, "regenerate_once", self.deps.catalog) != 1:
+            return result
+        if all(d["verdict"] == "grounded" for d in result.decisions):
+            return result
+        return self._regenerate(chain, stage, step_id, result)
+
+    def _regenerate(self, chain: _Chain, stage: Stage, step_id: str, first: _Result) -> _Result:
+        """Q7 (Self-RAG): the one regeneration and the second check, each a part of the
+        grounding check (`{step_id}.regenerate`, `{step_id}.recheck`). The second answer
+        replaces the first when every sentence is grounded; else the workshop answers « je ne
+        sais pas » itself. A regeneration that cannot run keeps the first answer, said."""
+        say = self._text
+        before = chain.answer or ""
+        payload: dict[str, Any] = {
+            "first_answer": before,
+            "second_answer": None,
+            "outcome": "unavailable",
+            "final_answer": before,
+        }
+        first.self_rag = payload
+        try:
+            second = self._fallback_part(
+                stage,
+                step_id,
+                "regenerate",
+                "generation",
+                "active",
+                lambda part_id, progress: self._regenerate_run(chain, part_id, progress),
+            )
+        except (StageSkipped, StageFailed) as why:
+            first.warning_text = " ".join(
+                filter(
+                    None,
+                    [
+                        first.warning_text,
+                        say("self_rag.no_regeneration", why=why.render(self._lang)),
+                    ],
+                )
+            )
+            return first
+        text = chain.answer = (second.output_text or "").strip()
+        payload["second_answer"] = text
+        if not text:
+            first.warning_text = " ".join(
+                filter(None, [first.warning_text, say("self_rag.empty_regeneration")])
+            )
+            chain.answer = before
+            return first
+        try:
+            again = self._fallback_part(
+                stage,
+                step_id,
+                "recheck",
+                "grounding_check",
+                stage.option,
+                lambda part_id, progress: self._ground(chain, stage, part_id, progress, text),
+            )
+        except (StageSkipped, StageFailed) as why:
+            first.warning_text = " ".join(
+                filter(
+                    None,
+                    [first.warning_text, say("self_rag.no_recheck", why=why.render(self._lang))],
+                )
+            )
+            payload["outcome"] = "unchecked"
+            payload["final_answer"] = text
+            # Said in the check's sentence and facts too, not only in its warning.
+            first.output_text = f"{first.output_text} {say('self_rag.unchecked')}"
+            first.facts = [
+                *first.facts,
+                (say("fact.self_rag_outcome"), say("self_rag.outcome.unchecked")),
+            ]
+            return first
+        if again.decisions and all(d["verdict"] == "grounded" for d in again.decisions):
+            payload["outcome"] = "replaced"
+            payload["final_answer"] = text
+            first.output_text = f"{first.output_text} {say('self_rag.replaced')}"
+        else:
+            payload["outcome"] = "abstained"
+            payload["final_answer"] = answer = say("self_rag.abstained_answer")
+            chain.answer = answer
+            chain.abstained = True
+            first.output_text = f"{first.output_text} {say('self_rag.abstained')}"
+        first.facts = [
+            *first.facts,
+            (say("fact.self_rag_outcome"), say(f"self_rag.outcome.{payload['outcome']}")),
+        ]
+        return first
+
+    def _regenerate_run(
+        self, chain: _Chain, step_id: str, progress: Callable[[int, int], None]
+    ) -> _Result:
+        """The second generation: the same context (the passages kept) and the question,
+        with the instruction to stay within the passages; the workshop's active model."""
+        if self.deps.generator is None:
+            raise StageSkipped(Message("rag_lab.generation.no_model"))
+        self._check()
+        question = f"{self.question}\n\n{self._text('self_rag.stick_instruction')}"
+        context = self._generation_context(chain)
+        generation = chain.pipeline.find("generation")
+        result = _Result(
+            input_text=self._text("generation.input", context=context, question=question)
+        )
+        ask = GenerationAsk(
+            context_text=chain.context_text if chain.status == "ok" else "",
+            question=question,
+            step_id=step_id,
+            progress=progress,
+            cancelled=self.deps.cancelled,
+            model=generation.option if generation and generation.option != "active" else None,
+        )
+        got = self.deps.generator(ask)
+        result.prompt_text = got.prompt_text
+        result.facts = [(self._text("fact.model"), got.model_label)]
+        if got.status == "too_long":
+            raise StageFailed(
+                Message(
+                    "rag_lab.generation.too_long",
+                    tokens=self._int(got.prompt_tokens),
+                    usable=self._int(got.window - got.reserve),
+                    window=self._int(got.window),
+                    reserve=self._int(got.reserve),
+                ),
+                result=result,
+            )
+        evaluated = got.evaluated_tokens if got.evaluated_tokens is not None else got.prompt_tokens
+        result.costs = [
+            StageCost(
+                "query",
+                "generation",
+                evaluated + got.output_tokens,
+                got.duration_ms,
+                got.cost_usd,
+                got.impact,
+            )
+        ]
+        if got.status == "cancelled":
+            raise LabCancelled(result)
+        if got.status not in ("completed", "limit"):
+            raise StageFailed(
+                got.error_text or Message("rag_lab.generation.model_error"), result=result
+            )
+        result.output_text = got.answer_text
+        return result
+
+    def _ground(
+        self,
+        chain: _Chain,
+        stage: Stage,
+        step_id: str,
+        progress: Callable[[int, int], None],
+        answer: str | None,
+    ) -> _Result:
         """Each sentence of the answer (at most `GROUNDING_MAX_SENTENCES`) grounded or not in
         the passages the context gave (the premise), by NLI or the decision API's « noul »."""
-        answer = (chain.answer or "").strip()
+        answer = (answer or "").strip()
         if not answer:
             raise StageSkipped(Message("rag_lab.grounding.no_answer"))
         passages = [f"{i.title_text}\n{i.text}" for i in chain.context]
@@ -6421,6 +6922,11 @@ class UpdateRun(LabRun):
             "params": stage.params,
         }
 
+    def _model_writes(self) -> bool:
+        """Whether the active model may rewrite what the operation touched: one is loaded, and
+        it is not a cloud model, which only receives the shipped corpus."""
+        return self.deps.generator is not None and not self.deps.corpus_stays_here
+
     def _parts(self) -> list[tuple[Stage, str, Callable[[Stage], _Result]]]:
         pipeline = self.pipeline
         context = pipeline.find("context")
@@ -6611,7 +7117,7 @@ class UpdateRun(LabRun):
         # then the same rule on the documents' titles and fingerprints (counted, not redone).
         sub = pageindex.build_tree([after[i] for i in touched])
         redone = [n for n in sub.values() if n.id != pageindex.ROOT_ID]
-        by_model = rebuilt is not None and deps.generator is not None and bool(redone)
+        by_model = rebuilt is not None and self._model_writes() and bool(redone)
         facts = [
             (
                 say("fact.nodes_redone"),
@@ -6696,7 +7202,7 @@ class UpdateRun(LabRun):
             rebuilt=rebuilt,
         )
         vocab = rag_graph.vocabulary(construction, lang, size)
-        by_model = rebuilt is not None and deps.generator is not None
+        by_model = rebuilt is not None and self._model_writes()
         step_id = f"{self.run_id}.graph"
         mark = len(self.costs)
         costs: list[StageCost] = []
@@ -6921,7 +7427,7 @@ class UpdateRun(LabRun):
         # (c) summaries, of the nodes whose children changed only
         known = {(n.id, n.sha256) for n in old.nodes.values()}
         redone = [n for n in tree.nodes.values() if (n.id, n.sha256) not in known]
-        by_model = rebuilt is not None and deps.generator is not None and bool(redone)
+        by_model = rebuilt is not None and self._model_writes() and bool(redone)
         out: dict[str, Any] = {"written": [], "calls": 0, "input": 0, "output": 0, "model": ""}
         began = time.perf_counter()
         if by_model:
@@ -7063,7 +7569,7 @@ class UpdateRun(LabRun):
         pages = llm_wiki.build_wiki(after, self._lang, concepts, self._audiences(), touched)
         total = len(llm_wiki.build_wiki(after, self._lang, concepts)) - 1
         redone = [pages[i] for i in sorted(touched)]
-        by_model = rebuilt is not None and deps.generator is not None and bool(redone)
+        by_model = rebuilt is not None and self._model_writes() and bool(redone)
         result = _Result(
             input_text=say(
                 "update.wiki_input",

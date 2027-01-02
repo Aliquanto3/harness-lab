@@ -11,7 +11,7 @@ Un nom par objet dans les textes visibles (fr, en, de). À réutiliser par E3, E
 | Limite d'appels au modèle d'un cas ou d'un tour | « plafond d'appels » / « call limit » / « Aufrufobergrenze » | « plafond » seul pour des appels |
 | Limite d'argent de la séance | « plafond de dépense » / « spending cap » / « Ausgabenobergrenze » | « plafond de séance », « plafond de (la) session », « session cap », « session's cap », « Sitzungslimit », « Obergrenze der Sitzung » sans « Ausgaben » |
 | Comparer des tours (Harnais) | « Comparer deux tours » / « Compare two turns » / « Zwei Runden vergleichen » (bouton et titre) | « Comparer » seul (« « Comparer » » dans un texte, ou bouton « Comparer » dans le HTML) |
-| Comparer des réglages (Atelier LLM) | « Comparer les réglages » / « Compare settings » / « Einstellungen vergleichen » (titre de section et bouton) | idem, et « Comparer deux réglages » |
+| Comparer des réglages (Atelier LLM) | depuis S6 : étape 4 « Génération », « Réglage A » et « Réglage B » / « Settings A », « Settings B » / « Einstellung A », « Einstellung B », bouton « Générer » / « Generate » / « Generieren » | idem, et « Comparer deux réglages » |
 | Comparer des exécutions (onglet RAG) | « Comparer les exécutions » (onglet « 2 Comparer les exécutions », titre du panneau) / « Compare runs » / « Läufe vergleichen » | idem, et « Comparer deux exécutions » |
 | Comparer deux évaluations (Évaluer l'agent) | « Comparer A et B » (inchangé) | |
 | Lien vers la page des modèles | « 🛠️ Modèles », infobulle « Modèles : les modèles installés, leurs capacités, le téléchargement et le diagnostic de la machine » | |
@@ -26,7 +26,7 @@ Clés des textes neufs de B2 : `common.b2_ui.*` (`toolbar_label`, `diagnostic_ti
 |---|---|---|
 | Bouton de la barre du haut (refus et blocages, 5 derniers événements) | « Activité » / « Activity » / « Aktivität » ; lien du panneau : « Journal de sécurité (page Sécurité) » (sans « complet » : la page ne liste pas les appels de modèle du panneau) | « Journal » / « Log » / « Protokoll » seuls pour ce bouton |
 | Journal d'événements de la séance (Harnais, replié) | « Journal des événements » / « Event log » / « Ereignisprotokoll » | « journal » seul |
-| Journal de la page Sécurité (décisions des outils et garde-fous) | « Journal de sécurité » / « Security journal » / « Sicherheitsprotokoll » | « journal complet », « Journal » seul |
+| Journal de la page Sécurité (décisions des outils, des garde-fous et des hooks, réponses à H5) | « Journal de sécurité » / « Security journal » / « Sicherheitsprotokoll » | « journal complet », « Journal » seul |
 | Fichier écrit par le hook de journalisation | « Journal d'audit » / « Audit log » / « Audit-Protokoll » (inchangé) | |
 
-La carte « Qu'est-ce qui a été bloqué ? » ne compte pas les blocages des hooks et le dit (`security.questions.d4_hooks_not_counted`).
+Depuis S37 (2026-12-29), la carte « Qu'est-ce qui a été bloqué ? » compte aussi les blocages des hooks et les refus donnés à H5.

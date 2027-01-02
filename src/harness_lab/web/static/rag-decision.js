@@ -41,8 +41,20 @@ function decisionsBlock(decisions) {
   return box;
 }
 
+// Q7 (Self-RAG): the grounding check's regeneration: the first answer, the second, what stands.
+function selfRagBlock(info) {
+  const box = el("div", "rag-self-rag");
+  box.dataset.outcome = info.outcome;
+  box.append(el("p", "rag-decisions-title", t("rag.self_rag_title")));
+  box.append(el("p", "rag-self-rag-first", t("rag.self_rag_first", { text: info.first_answer })));
+  if (info.second_answer) box.append(el("p", "rag-self-rag-second", t("rag.self_rag_second", { text: info.second_answer })));
+  box.append(el("p", "rag-self-rag-final", t(`rag.self_rag_${info.outcome}`, { text: info.final_answer })));
+  return box;
+}
+
 registerFocus((box, step, stage) => {
   if (!KINDS.includes(step.stage)) return;
   const decisions = stage?.ended?.decisions;
   if (decisions?.length) box.append(decisionsBlock(decisions));
+  if (step.stage === "grounding_check" && !step.part && stage?.ended?.self_rag) box.append(selfRagBlock(stage.ended.self_rag));
 });

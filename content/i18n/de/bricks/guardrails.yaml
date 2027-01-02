@@ -1,26 +1,22 @@
 # German translation of content/bricks/guardrails.yaml (languages 3/5, AD-19): same
 # fields, same paragraphs and lists.
 label_text: Leitplanken
+summary_text: "Filtert Toxizität, personenbezogene Daten und Injections."
 category_text: Harness Engineering
 hosting_text: Lokal
 explanation_text:
-  - >-
-    Vor und nach dem Modellaufruf übergibt der [[g:harness|Harness]] die Nachricht (Eingabe) und dann
-    die Antwort (Ausgabe) an spezialisierte, offline laufende Modelle: eines für
-    Toxizität, eines für personenbezogene Daten auf Französisch. Jedes hat drei
-    Einstellungen: blockieren (die Nachricht wird nicht gesendet oder die Antwort nicht
-    angezeigt), melden (das [[g:verdict|Urteil]] wird angezeigt, nichts ändert sich) oder aus.
-  - >-
-    Bei personenbezogenen Daten wird „melden“ zu „maskieren“: Der Text wird vor dem Lesen
-    ersetzt, zum Beispiel durch „[TÉLÉPHONE]“ oder „[E-MAIL]“, und das Urteil nennt, was
-    maskiert wurde.
-  - - "Toxizität: `gravitee-io/distilbert-multilingual-toxicity-classifier`, ein quantisiertes ONNX-Modell, ohne torch."
-    - "Personenbezogene Daten: Microsoft Presidio, mit einem spaCy-Modell für Französisch und einigen frankreichspezifischen Mustern (Sozialversicherungsnummer, Unternehmens-ID, Kennzeichen)."
-    - "Prompt-Injection: Prompt Guard 2 (22M, quantisiertes ONNX), optional, mit Ihrem Token von Hugging Face heruntergeladen, nachdem Sie die Llama-4-Community-Lizenz akzeptiert haben."
-  - >-
-    Beide Modelle zusammen bleiben unter 1,5 GB Speicher, werden nur bei der ersten
-    Nutzung geladen und können wieder entladen werden; keines verteilt echten
-    gefährlichen Inhalt. Sie filtern nur die Hauptunterhaltung: die Nachricht, die Sie
-    senden, und die endgültige Antwort. Werkzeugergebnisse, das Nachdenken,
-    Zwischenschritte, der Sub-Agent und die Werkstätten (nacktes LLM, RAG, MCP)
-    durchlaufen sie nicht; eine wiederholte Runde schon.
+  - title_text: "Kurz gesagt"
+    blocks:
+      - "Der [[g:harness|Harness]] lässt Ihre Nachricht, angehängte MCP-Ressourcen und die Antwort **offline von spezialisierten Modellen** prüfen."
+  - title_text: "So funktioniert es"
+    blocks:
+      - - "Einstellungen: **blockieren**, **melden** ([[g:verdict|Urteil]] angezeigt) oder aus; bei personenbezogenen Daten ersetzt „maskieren“ das „melden“."
+        - "Prompt-Injection: NeuralTrust, ohne Konto und Token; oder Prompt Guard 2, mit Ihrem Token von Hugging Face heruntergeladen, sobald die Llama-4-Community-Lizenz akzeptiert ist."
+      - "Ausprobieren: „Ausprobieren: Kontaktdaten“ im Modus „Maskieren“, dann das Urteil lesen."
+  - title_text: "Grenzen"
+    blocks:
+      - "**Nicht geprüft**: Tool-Ergebnisse, Reasoning, Zwischenschritte, Sub-Agent, Werkstätten."
+  - title_text: "Mehr dazu"
+    fold: true
+    blocks:
+      - "[[doc:securite.md#garde-fous-toxicité-données-personnelles-injection|Alle Details in der Dokumentation (auf Französisch, github.com, neuer Tab)]]"

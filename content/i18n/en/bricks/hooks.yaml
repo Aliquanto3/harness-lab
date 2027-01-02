@@ -1,26 +1,20 @@
 # English translation of content/bricks/hooks.yaml (languages 3/5, AD-19): same fields,
 # same number of paragraphs and bullets.
 label_text: Hooks
+summary_text: "Code that is sure to run at fixed points of the turn."
 category_text: harness engineering
 hosting_text: Local
 explanation_text:
-  - >-
-    A [[g:hook|hook]] is deterministic code that the harness runs at a fixed point of the turn:
-    message received, before the model call, before and after a tool, end of the turn.
-    The model does not decide: the hook lets through, modifies, blocks or asks a human,
-    and each decision is shown in Orchestration.
-  - - >-
-      The guard prevents reading the confidential folder even when the model asks for it
-      (security, DLP: data loss prevention).
-    - "Logging writes an audit log that the model does not see."
-    - >-
-      Context injection (an automatic addition made by the harness, not an attack) adds
-      the date and the mission's rules before each message.
-    - >-
-      [[g:confirmation|Human approval]], to tick in the card, suspends the turn before a network tool is
-      called and shows you the exact request, which is only sent if you allow it (human
-      in the loop: a human decides before the tool acts).
-  - >-
-    Compare with the “Time and date” tool: for the same need, the tool lets the model
-    choose to ask for the time, the hook gives it the time at every turn, whether it needs
-    it or not. Two architectures, two costs in tokens.
+  - title_text: "In brief"
+    blocks:
+      - "A [[g:hook|hook]] is harness code, sure to run **at fixed points**, with no decision from the model."
+  - title_text: "How it works"
+    blocks:
+      - - "It lets through, modifies, blocks or asks for your approval; Orchestration shows it."
+        - "The **[[g:guardrail|guard]]** blocks the confidential folder, even when the model asks for it. **Logging** writes an audit log the model does not see."
+        - "When ticked, **[[g:confirmation|human approval]]** pauses the turn and shows the exact network request, sent only if you allow it."
+      - "Try it: ask for the time with the “Context injection” hook, then with the “Time and date” tool only."
+  - title_text: "Going further"
+    fold: true
+    blocks:
+      - "[[doc:guide.md#brique-hooks|Full details in the documentation (in French, github.com, new tab)]]"

@@ -48,7 +48,7 @@
   --color-discipline-context: #8CC7A0;
   --color-discipline-context-soft: #15291D;
   --color-discipline-harness: #E58FB8;
-  --color-discipline-harness-soft: #1E242C;
+  --color-discipline-harness-soft: #33192A;
   --color-discipline-network: #E3C26B;
   --color-discipline-network-soft: #3A3112;
   --color-discipline-neutral: #A9B4C6;
@@ -73,6 +73,13 @@
   --color-picto-tile: #3B6FD0;
   --color-picto-bars: #0A1733;
   --color-picto-dot: #F0D27A;
+  --color-measure-duration: #A3ADBA;
+  --color-measure-cost: #D3A4E6;
+  --color-measure-energy: #F0D27A;
+  --color-measure-energy-fill: #F0D27A;
+  --color-measure-carbon: #8CC7A0;
+  --color-measure-water: #8DB0F7;
+  --color-measure-tokens: #EE9570;
 
   /* typography */
   --typography-pane-title-font-family: Sora, system-ui, 'Segoe UI', Roboto, sans-serif;
@@ -182,7 +189,7 @@
   --color-discipline-context: #1F8155;
   --color-discipline-context-soft: #E2F1E8;
   --color-discipline-harness: #B83A75;
-  --color-discipline-harness-soft: #ECF0F5;
+  --color-discipline-harness-soft: #FAE8F0;
   --color-discipline-network: #A87A00;
   --color-discipline-network-soft: #FBF1D6;
   --color-discipline-neutral: #6F7378;
@@ -207,6 +214,13 @@
   --color-picto-tile: #1D5BC2;
   --color-picto-bars: #FFFFFF;
   --color-picto-dot: #E0B54A;
+  --color-measure-duration: #4F5A68;
+  --color-measure-cost: #8A3FA0;
+  --color-measure-energy: #9A6B00;
+  --color-measure-energy-fill: #FFD84D;
+  --color-measure-carbon: #1B7043;
+  --color-measure-water: #1769C2;
+  --color-measure-tokens: #A8431F;
 }
 
 /* « Système » on a light workstation: the same declarations, without the attribute. */
@@ -253,7 +267,7 @@
     --color-discipline-context: #1F8155;
     --color-discipline-context-soft: #E2F1E8;
     --color-discipline-harness: #B83A75;
-    --color-discipline-harness-soft: #ECF0F5;
+    --color-discipline-harness-soft: #FAE8F0;
     --color-discipline-network: #A87A00;
     --color-discipline-network-soft: #FBF1D6;
     --color-discipline-neutral: #6F7378;
@@ -278,5 +292,12 @@
     --color-picto-tile: #1D5BC2;
     --color-picto-bars: #FFFFFF;
     --color-picto-dot: #E0B54A;
+    --color-measure-duration: #4F5A68;
+    --color-measure-cost: #8A3FA0;
+    --color-measure-energy: #9A6B00;
+    --color-measure-energy-fill: #FFD84D;
+    --color-measure-carbon: #1B7043;
+    --color-measure-water: #1769C2;
+    --color-measure-tokens: #A8431F;
   }
 }

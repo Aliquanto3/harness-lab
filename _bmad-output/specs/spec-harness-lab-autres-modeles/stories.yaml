@@ -3,6 +3,12 @@
 # Effort : S, M ou L. hosting : local, cloud seulement, ou les deux. depends_on : stories à fusionner
 # avant (les lots A à H sont fusionnés avant le run). Lignes relevées sur origin/main b716c6a0
 # (2026-12-20) : à relire au départ de chaque story, les lots C et G déplacent la page Modèles.
+#
+# Réaligné le 2027-01-02 sur main de1f3e4e (v2.11.0 + lot V), PR #443 supposée fusionnée.
+# Champ `realignment` : ce qui a changé dans le code depuis l'écriture ; il l'emporte sur le reste
+# de la fiche, à transmettre avec elle. Les numéros de ligne d'origine sont périmés
+# (app_session.py 18 632 lignes, app.js 9 361) : chercher le symbole nommé.
+# Livrées : J1 à J7, J12 à J14, J16. Restent : J8 (PR #278 ouverte), J9, J10, J11, J15.
 
 # ---------- Lot J-local : l'onglet et le modèle actif ----------
 - id: "J1"
@@ -147,6 +153,10 @@
     diagnostic.other_models.filters.*, surcouches en, de. E2E : nouveau scénario other_models
     étendu (filtres, téléchargement par faux serveur de fichiers déjà utilisé par s_rag),
     à 1280 × 720, fr et de ; pas de test JS par node.
+  realignment:
+    - >-
+      Livrée. Depuis S19 et S20, le rôle, la licence et les détails d'un modèle sont dans
+      son tiroir, pas sur la ligne.
 
 - id: "J5"
   title: Modèle actif par catégorie, pour le reranking et la décision
@@ -272,6 +282,17 @@
   invoke_dev_with: >-
     Opus (architecture). ARCHITECTURE-SPINE.md, AD-20 (ligne 557), AD-15 (420), AD-21 (592).
     Aucun code. Point de contrôle : validation d'Anaël, à demander pendant le lot local.
+  realignment:
+    - >-
+      L'amendement est écrit dans la PR #278 (ouverte depuis le 2026-12-20). À mettre à jour
+      avant sa fusion : la carte « Droits d'accès » est passée de l'atelier RAG à la page
+      Sécurité (static/security-rag.js) ; la « carte » RAG du Harnais est devenue une ligne
+      et un tiroir (S17).
+    - >-
+      Point 8 de l'amendement (décision 4 contre Q8) : réponse proposée par ce réalignement,
+      sans contradiction. J9 sert la brique seule ; Q8 étend les mêmes contrats à l'atelier,
+      après la recette de J9 et J10, comme le prévoyait la recommandation de la décision 4.
+      À confirmer par Anaël en validant la PR #278.
 
 - id: "J9"
   title: Embedding cloud pour la brique RAG
@@ -284,7 +305,7 @@
     pricing et checked. Adaptateur d'embedding cloud au contrat de l'embedder local (model_id,
     dims, embed), par net (AD-15), clé provider:<id>. Les cartes cloud apparaissent dans la
     catégorie Embedding de l'onglet ; elles sont grisées sans clé, avec la raison écrite.
-    Index : documents à audience autre que all exclus, la carte RAG le dit (« 2 documents
+    Index : documents à audience autre que all exclus, le tiroir de la brique RAG le dit (« 2 documents
     réservés RH non indexés »). Dépense : tokens d'embedding comptés au prix déclaré, dans le
     total et le plafond de la séance. Sans clé ou clé refusée : recherche indisponible avec la
     raison, jamais de retour au local. La confirmation chiffrée est J10 ; ici, rendre actif un
@@ -296,8 +317,8 @@
     Given la clé retirée, When on pose une question à la brique RAG, Then la recherche est
     indisponible avec la raison écrite, sans appel réseau ni embedding local.
     Given un document à audience hr dans le corpus, When l'index cloud se construit, Then
-    aucun de ses extraits n'est envoyé (faux transport qui enregistre les corps) et la carte
-    RAG l'écrit.
+    aucun de ses extraits n'est envoyé (faux transport qui enregistre les corps) et le
+    tiroir de la brique RAG l'écrit.
   spec_checkpoint: false
   invoke_dev_with: >-
     Opus, fiche courte relue avant le code (sécurité : sortie de données). Nouveau :
@@ -310,6 +331,20 @@
     tests/test_cloud_embedding.py (faux transport, aucun appel réel) ; réaligner
     tests/test_net_guard.py (hôtes), tests/test_cloud_cap.py. Recette avec une vraie clé :
     humaine, après la fusion.
+  realignment:
+    - >-
+      Écran : le panneau des briques est une ligne par brique et un tiroir (app.js,
+      brickLine et brickDetail). La ligne ne porte que ce qui bloque (sans clé : la raison)
+      ; « 2 documents réservés RH non indexés » va dans le tiroir. Sur la page Modèles,
+      l'onglet Autres modèles montre aussi des lignes, le détail (rôle, licence, ce qui
+      part) est dans le tiroir (S19, S20).
+    - >-
+      Portée : la brique RAG seulement. L'atelier montre l'embedding cloud grisé avec la
+      raison « réservé à la brique RAG dans cette version » ; Q8 l'ouvrira.
+    - >-
+      active_models : la catégorie guardrail (clé guardrail_injection) est désormais écrite
+      par S15 ; partir de session/active_models.py (INTENTION_CATEGORIES), pas du contrat 3
+      d'origine.
 
 - id: "J10"
   title: Avertissement « Le corpus part hors du poste »
@@ -337,11 +372,19 @@
     content/messages.yaml (other_models.cloud_warning.*) et surcouches. Tests :
     tests/test_cloud_warning_rows.py étendu, nouveau test de redemande. E2E : other_models
     (confirmation, annulation).
+  realignment:
+    - >-
+      Écran : la confirmation s'ouvre depuis le tiroir du modèle (S19, S20) ; elle réutilise
+      #cloud-warning (app.js, openCloudWarning, cloudWarningTable).
+    - >-
+      Partage avec Q3 : J10 écrit les rangées chiffrées (N extraits, X Mo, fournisseur,
+      coût) dans un composant réutilisable ; Q3 y ajoute sa portée (la séance) et ses
+      étapes. Aucune des deux ne recopie l'autre.
 
 - id: "J11"
   title: Reranking par le LLM cloud actif
   hosting: cloud seulement
-  depends_on: ["J10", "J15"]
+  depends_on: ["J10"]
   description: >-
     Décision à trancher 1, recommandation C (D6 rouverte). Effort M. Une entrée de la catégorie
     Reranking, « Reranking par le LLM cloud actif » : les rerank_candidates extraits (8 par
@@ -365,6 +408,12 @@
     le même chemin que les tours cloud (cloud.py, models/cloud_api.py) ; grammaire ou schéma :
     voir G5 (sorties structurées) s'il a livré un utilitaire. Tests : nouveau
     tests/test_cloud_rerank.py (faux transport), réaligner tests/test_rag_rerank.py.
+  realignment:
+    - >-
+      Dépendance vers J15 retirée : elle ne tenait qu'aux fichiers partagés (config.py,
+      harness-lab.toml) ; J15 attend une mesure et peut ne jamais partir. La décision 1
+      (option C) est retenue depuis le 2026-12-20 : le point de contrôle ne porte plus que
+      sur les textes.
 
 # ---------- Lot J-compression : quatre façons de compresser ----------
 - id: "J13"
@@ -427,18 +476,18 @@
     variantes. E2E : compression.
 
 - id: "J15"
-  title: Modèles de compression téléchargeables (LLMLingua-2, modèle de mesure)
+  title: Petit modèle de mesure pour la compression par surprise
   hosting: local
   depends_on: ["J14", "J13", "J9"]
   description: >-
-    Cadrage § 4 bis, AM-12c, Décision à trancher 3 B. Effort M. Selon le banc J13 et la réponse
-    d'Anaël : déclaration dans harness-lab.toml ([[compression.models]] : id, kind =
-    « llmlingua2 » ou « surprisal_meter », label_text, license, measured_rss_mb, files avec
-    sha256), cible compression:<id> de download_model, cartes téléchargeables dans la
-    catégorie Compression de l'onglet. LLMLingua-2 : chargement ONNX (onnxruntime, tokenizers,
-    déjà requis), compresseur au contrat Compressor. Modèle de mesure : GGUF chargé pour la
-    seule mesure, la variante surprise s'en sert quand le LLM actif n'est pas un GGUF en
-    processus. Si le banc écarte les deux, la story sort du run (repli D9 B, sans perte).
+    Cadrage § 4 bis, AM-12c, Décision à trancher 3 B. Effort M. LLMLingua-2 est écarté par
+    le banc J13 (aucun poids ONNX sous licence compatible déclarée). Si la mesure restante
+    retient le petit modèle : déclaration dans harness-lab.toml ([[compression.models]] :
+    id, kind = « surprisal_meter », label_text, license, measured_rss_mb, files avec
+    sha256), cible compression:<id> de download_model, ligne téléchargeable dans la
+    catégorie Compression de l'onglet. C'est un GGUF chargé pour la seule mesure : la
+    variante « surprise » s'en sert quand le LLM actif n'est pas un GGUF en processus. Si la
+    mesure l'écarte, la story sort du run (repli D9 B, sans perte).
     Given le modèle retenu téléchargé, When la variante qui s'en sert est active, Then son
     chargement passe par le budget mémoire (refus chiffré possible) et la compression se fait
     sans réseau.
@@ -447,10 +496,21 @@
   spec_checkpoint: true
   invoke_dev_with: >-
     Sonnet. Point de contrôle : choix d'Anaël après le rapport de J13. Nouveau :
-    compression/llmlingua2.py et/ou compression/meter.py. harness-lab.toml (après [compression],
+    compression/meter.py. harness-lab.toml (après [compression],
     ligne 306), config.py, session/app_session.py:7578-7626 (_download_target : kind
     « compression »), models/other_models.py. Licence relue et datée dans le toml. Tests :
     nouveaux tests de chargement avec faux fichiers ; tests/test_other_models.py.
+  realignment:
+    - >-
+      Bloquée par une mesure d'Anaël : commande 3 de rapport-banc-compression-2026-12.md
+      (surprise avec un GGUF de 0,5 à 0,6 milliard), jamais jouée. Repère : avec Qwen3.5-2B,
+      la variante surprise ne garde que 5 faits clés sur 20 (10,5 s par texte en médiane) ;
+      un modèle plus petit doit faire mieux pour être retenu.
+    - >-
+      Pas de quatrième variante : la liste est fermée (session/compression_choice.py,
+      VARIANTS = rules, surprisal, abstractive). Le petit modèle se branche dans « surprisal
+      » et lève sa raison d'indisponibilité ; compression_compare.py et
+      models/other_models.py suivent la même liste.
 
 - id: "J16"
   title: Vue « Comparer » des variantes de compression

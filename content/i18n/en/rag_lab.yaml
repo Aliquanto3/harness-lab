@@ -2,13 +2,6 @@
 # stage, option and param ids, same placeholders. Validated by harness_lab.rag.lab.RagLabContent.
 
 title_text: "RAG workshop: search, then answer"
-intro_text: >-
-  Retrieval-augmented generation (RAG) makes the model answer from passages found in the
-  documents of the Exemplia corpus. Indexing first splits these documents into chunks and
-  stores their embeddings in a vector store; for each question, the query finds the useful
-  chunks there and places them in the model's prompt. Run the pipeline on a question to see
-  what each step receives, produces and costs, in a sandbox that does not change the
-  workshop's search brick.
 busy_text: "Unavailable for now: {raison}"
 
 chain_title_text: "The RAG pipeline, step by step"
@@ -298,14 +291,47 @@ params:
   judge_cascade:
     label_text: "Cascade to the SLM judge (not validated by the bench)"
     unit_text: "0 = no, 1 = yes"
+  search_gate:  # Q7
+    label_text: "The router decides to search or not"
+    unit_text: "0 = picks a strategy, 1 = search or not"
+  regenerate_once:  # Q7
+    label_text: "One regeneration if a sentence is not grounded"
+    unit_text: "0 = no, 1 = yes"
 
 # Lot 5a: the lines of the sequence. The technical name is the same in the three languages;
 # the action and the explanation are in the page's language. Without `explain_text`, the
 # focus takes its pipeline stage's.
+# S36 : la ligne « où en est la chaîne », au-dessus des vues.
+progress:
+  ready_text: "Ready: {total} steps"
+  ready_note_text: "The total is known from the start and does not change during a run."
+  starting_text: "Running: {total} steps"
+  running_text: "Step {n} of {total}, running: {step}"
+  between_text: "Step {n} of {total} passed: {step}"
+  done_text: "Finished: {done} of {total} steps"
+  done_note_text: "The answer is shown below."
+  skipped_text: "Not run: {steps}."
+  failed_text: "Failed at step {n} of {total}: {step}. {reason}"
+  stopped_text: "Stopped at step {n} of {total}: {step}. {reason}"
+  stopped_reason_text: "You stopped the run."
+  continued_text: "The chain went on without this step."
+  interrupted_text: "Run cut short after step {n} of {total}: {step}, with no reason given."
+  interrupted_in_text: "Run cut short during step {n} of {total}: {step}, with no reason given."
+  interrupted_early_text: "Run cut short before the first of the {total} steps, with no reason given."
+  loading_text: "This step takes longer: the model “{model}” has to be loaded into memory first."
+  rounds_text: "This step repeats: pass {done}, {total} at most."
+  redo_text: "The chain is doing “{step}” again: the count stays on the current step."
+  back_text: "The chain goes back to an earlier step, so the count goes down: {step}."
+  other_text: "Another chain is running."
+  replay_text: "You are replaying step {n} of {total} ({step}); the line above gives the real state."
+  tour_text: "Guided tour, step {n} of {total} ({step}): nothing is run."
+  phase_text: "{phase}: {done} of {total} (steps {from} to {to})"
+
 steps:
   documents:
     label_text: "Documents"
     action_text: "Load the corpus"
+    now_text: "The company's documents are read."
     explain_text: >-
       The corpus the RAG makes searchable: the documents of a fictitious company, Exemplia. It
       does not change from one question to the next; that is why all the work on it is done
@@ -313,9 +339,11 @@ steps:
   chunking:
     label_text: "Chunking"
     action_text: "Cut the documents into chunks"
+    now_text: "They are cut into passages."
   embed_passages:
     label_text: "Embedding"
     action_text: "Embed each chunk"
+    now_text: "Each passage becomes a list of numbers that sums up its meaning."
     explain_text: >-
       The embedding model turns each chunk into a vector of numbers. Two texts with a similar
       meaning give close vectors, even with no word in common. This is computed once: the
@@ -325,9 +353,11 @@ steps:
   vector_store:
     label_text: "Indexing"
     action_text: "Store the vectors in the vector store"
+    now_text: "These numbers are filed in a database."
   lexical_index:
     label_text: "Lexical indexing"
     action_text: "Build the chunks' lexical index (BM25)"
+    now_text: "The words of each passage are counted, so that keywords can find it."
     explain_text: >-
       BM25 has no learned model: it is a statistical algorithm. At indexing time, it splits each
       chunk into terms (letter case, accents and stop words ignored, acronyms kept), counts how often
@@ -339,12 +369,14 @@ steps:
   question:
     label_text: "Question"
     action_text: "Receive the question"
+    now_text: "The question is received."
     explain_text: >-
       The question asked in natural language. It goes to the Embedding for a search by meaning,
       as it is to BM25 if the pipeline has one, and finally joins the model's prompt.
   embed_query:
     label_text: "Embedding"
     action_text: "Embed the question"
+    now_text: "The question goes through the same model as the passages."
     explain_text: >-
       The same embedding model turns the question into a vector. It must be the one used for
       the chunks: two different models do not place meanings in the same space, their vectors
@@ -352,28 +384,36 @@ steps:
   vector_search:
     label_text: "Dense retrieval"
     action_text: "Find the closest chunks"
+    now_text: "The passages closest in meaning are taken."
   lexical_search:
     label_text: "BM25"
     action_text: "Search by keywords"
+    now_text: "The passages that share the question's words are taken."
   fusion:
     label_text: "Fusion (RRF)"
     action_text: "Merge the two rankings"
+    now_text: "The two rankings are merged into one."
   rerank:
     label_text: "Reranking"
     action_text: "Reorder the candidates"
+    now_text: "A second model reads these passages again and ranks them anew."
   context:
     label_text: "Prompt augmentation"
     action_text: "Build the prompt with the chunks kept"
+    now_text: "The best passages are pasted into the prompt."
   generation:
     label_text: "Generation"
     action_text: "Generate the answer"
+    now_text: "The model writes its answer."
   query:
     label_text: "Query understanding"
     action_text: "Produce the queries to search"
+    now_text: "The question is reworded to search better."
     note_text: "The workshop has no conversation: the follow-up question reads the questions asked earlier in this session (three at most)."
   cache_prefix:
     label_text: "Prefix caching"
     action_text: "Keep the instruction and the whole corpus in the model's memory"
+    now_text: "The model reads the instruction and the whole corpus, then keeps that reading in memory."
     explain_text: >-
       The CAG evaluates the start of the prompt once (the instruction and the whole corpus) and
       keeps the model's state that results. At each question, this state is put back in memory:
@@ -384,59 +424,83 @@ steps:
   tree_build:
     label_text: "Tree building"
     action_text: "Build the tree of the documents' sections"
+    now_text: "The documents are arranged as a tree of summarised sections."
     explain_text: "PageIndex builds a tree of the corpus once: the root, a node per document, one per section, each with a title and a short summary. The shipped tree is computed by a rule, without a model; “Rebuild” has the active model write the summaries. Updating a document recomputes its subtree only."
   agent_calls:
     label_text: "Tool calls"
     action_text: "The model picks an action, the tool reads it in the corpus"
+    now_text: "The model chooses what to search or read, round after round."
     explain_text: "At each round, the model answers with a line ACTION: list_files, grep <words>, read_file <name> or ANSWER. The tools read the work copy in memory, never the disk: a name outside the corpus is refused and said to the model. Each tool result becomes an element of the context. The loop stops on ANSWER, at the 6th round or after two unreadable answers."
   tree_levels:
     label_text: "Tree descent"
     action_text: "The model picks, level by level, the nodes to open"
+    now_text: "The model goes down the tree, choosing which branches to open."
     explain_text: "At each level, the model reads the numbered list of the children of the nodes kept (title and summary) and answers CHOICE: 3, 7 (two at most) or CHOICE: NONE. One call per level: two on the shipped corpus (the documents, then the sections). The whole text of the sections reached becomes the context."
   # V1.2 story 8 (CAP-6): System One's lines, in the chain's order.
   router:
     label_text: "Strategy router"
     action_text: "Choose the question's search strategy"
+    now_text: "The way of searching that suits this question is chosen."
   passage_filter:
     label_text: "Passage filter"
     action_text: "Keep or reject each passage"
+    now_text: "Useful passages are kept, the others set aside."
   grounding_check:
     label_text: "Grounding check"
     action_text: "Check the grounding of each sentence of the answer"
+    now_text: "Each sentence of the answer is checked against the passages."
+  regenerate:  # Q7
+    label_text: "Second generation"
+    action_text: "Write the answer again with the passages kept, staying within them"
+    now_text: "The model rewrites its answer, sticking to the passages."
+    explain_text: "When a sentence of the answer is not supported by the passages, the active model writes the answer a second time, once only, with the passages kept and the instruction to stay within them. This answer replaces the first if the second check finds it grounded. The cost of a second generation adds to the query."
+  recheck:  # Q7
+    label_text: "Second grounding check"
+    action_text: "Check the second answer's grounding again"
+    now_text: "The rewritten answer is checked again."
+    explain_text: "The same check as the first, on the second answer. If a sentence is still not supported, the workshop answers “I don't know” rather than regenerate again: there is a single regeneration."
   # V1.2 story 13: GraphRAG's graph built once, then queried at each question.
   graph_build:
     label_text: "Graph building"
     action_text: "Build the graph of the entities, their relations and their communities"
+    now_text: "The people, places and notions of the documents are linked into a graph."
     explain_text: "GraphRAG builds a knowledge graph once: the corpus's entities, their relations, their summarized communities; each entity and relation keeps its evidence (the passage and its fingerprint). The shipped graph is computed by a rule, without a model (key terms, acronyms, codes, co-occurrence in a sentence); « Rebuild » has the active model extract it, one call per passage then one per community. Updating a document redoes its extraction, the merge, the communities and only the summaries touched."
   graph_query:
     label_text: "Graph query"
     action_text: "The model names the question's entities, or reads the closest communities"
+    now_text: "The graph's links that bear on the question are followed."
     explain_text: "In local mode, one call gives the question's entities (ENTITIES: a, b); the graph links them to their neighbours one hop away, and the evidence passages of these relations become the context. In global mode, the three communities closest to the question each go through a « map » call (POINTS: … or POINTS: NONE); the generation does the « reduce ». No audience is filtered: each element says its own."
   # V1.2 story 12: RAPTOR's tree built once, then searched on every level;
   # Corrective RAG's fallback.
   raptor_build:
     label_text: "Summary tree building"
     action_text: "Cluster the passages and summarize each cluster, level by level"
+    now_text: "The passages are grouped and each group summarised."
     explain_text: "RAPTOR builds a tree once: the corpus's passages are clustered by how close their words are, each cluster is summarized, then the summaries are clustered and summarized in turn, up to three levels. The shipped tree is computed by a rule, without a model (extractive summaries: each child's sentence closest to the cluster); “Rebuild” has the active model write each summary, one call per node. Updating a document places its passages in the tree and redoes only the summaries touched."
   raptor_query:
     label_text: "Summary tree search"
     action_text: "Search every level of the tree at once"
+    now_text: "Passages and their summaries are searched together."
     explain_text: "The tree is collapsed: passages and summaries of every level are scored together by BM25, and the five best nodes become the context, without any model call. An overview question finds a summary, a factual one a passage. No audience is filtered: each element states its own."
   fallback:
     label_text: "Corrective fallback"
     action_text: "Rewrite the question and search again when the filter kept nothing"
+    now_text: "If nothing useful was found, the question is reworded and searched again."
   # V1.2 story 14: the LLM Wiki compiled once, linted, its index read at each question.
   wiki_build:
     label_text: "Wiki compilation"
     action_text: "Compile the sources into linked wiki pages"
+    now_text: "Linked pages are written from the documents."
     explain_text: "The LLM Wiki compiles the documents once into Markdown pages: a page per document (synthesis, key facts, concepts), a page per concept several documents name, and the index of every page, linked by [[page]] links. The shipped wiki is compiled by a rule, without a model; “Rebuild” makes the active model write the syntheses. Updating a document recompiles only the pages it feeds."
   wiki_lint:
     label_text: "Wiki lint"
     action_text: "Check the wiki: links, orphan pages, concepts"
+    now_text: "The links between the pages are checked."
     explain_text: "After each compilation, a lint pass reads the wiki again: links to a missing page, pages no other page links to, concepts named by a single source or by none any more, concepts the corpus calls for without a page, stale syntheses. It says what a full recompilation would mend; it fixes nothing itself."
   wiki_lookup:
     label_text: "Wiki lookup"
     action_text: "The model reads the index and picks the pages to read"
+    now_text: "The model reads the index and chooses which pages to open."
     explain_text: "The model reads the numbered index of the pages (title and synthesis) and answers PAGES: 2, 5 (three at most) or PAGES: NONE. A single call; the whole text of the pages picked becomes the context, with their sources."
 
 # The architecture's tiles: their name, and their subtitle when no option gives one.
@@ -575,6 +639,10 @@ presets:
     # Consulted 2026-12-19 (https://arxiv.org/abs/2401.18059): the RAPTOR paper embeds the passages ("recursively embedding, clustering, and summarizing"); here, words only.
     label_text: "RAPTOR"
     explain_text: "No embedding vectors in the workshop's simplified version (the paper computes them): a tree of summaries built once, the passages clustered by their words and summarized, then the summaries clustered and summarized. The query searches every level at once, without any model call. Costly to build with a model, summaries to redo at each update."
+  self_rag:  # Q7
+    # Consulted 2026-12-21 (https://arxiv.org/abs/2310.11511): the Self-RAG paper trains a single model to emit reflection tokens, retrieving on demand and judging passages and its own generations.
+    label_text: "Self-RAG"
+    explain_text: "A router decides whether to search; if so, dense search, passage filter, generation, then a check of each sentence of the answer. If a sentence is not supported by the passages, the answer is generated once more with the passages kept and the instruction to stay within them; if it is still not supported, the workshop answers “I don't know”. Note: the published Self-RAG trains the model itself to emit its critique tokens; here these decisions are left to classifiers and a judge, so this is not the paper's Self-RAG."
   crag:  # V1.2 story 12
     # Consulted 2026-12-19 (https://arxiv.org/abs/2401.15884): the CRAG paper extends the search to the web ("large-scale web searches are utilized as an extension").
     label_text: "Corrective RAG"
@@ -629,20 +697,64 @@ costs:
   cancel_text: "Cancel"
   update_of_text: "Last update measured"
 
+anchors:
+  label_text: "Jump to a section of this view"
+  build:
+    chain_text: "The chain"
+    costs_text: "Costs"
+    diag_text: "Diagnosis by rank"
+    mcp_text: "Expose as MCP"
 # V1.2 story 4: the view tabs, the prepared question, the comparison of two runs.
 tabs:
   label_text: "Workshop views"
-  build_text: "1 Build"
-  compare_text: "2 Compare runs"
-  evaluate_text: "4 Evaluate"
-  attack_text: "3 Attack"
+  discover_text: "Discover"
+  build_text: "Build"
+  compare_text: "Compare runs"
+  evaluate_text: "Evaluate"
+  security_text: "To trick a RAG: Security page, \"{name}\" tab"
   sheets_text: "Reference"
   soon_text: "{name}: coming soon."
+# S26: the « 0 Discover » tab. The question shown is `default_question_text`; both answers are
+# written ahead and marked `example_text`.
+discover:
+  lead_text: >-
+    We want to ask a model a question. The answer is not in its memory: it is in our documents.
+    Retrieval-augmented generation (RAG) brings it to the model.
+  alone_title_text: "The model alone"
+  alone_answer_text: "“It depends on the company, often two or three days.”"
+  alone_note_text: "It has never read Exemplia's agreement. It is guessing."
+  rag_title_text: "The model with our documents: RAG"
+  same_question_text: "The same question"
+  rag_answer_text: "“Up to 3 days a week, after 2 months of onboarding.”"
+  rag_note_text: "The harness found the right passage and slipped it into the prompt."
+  example_text: "Example"
+  docs_title_text: "The documents: {count} files of a fictitious company, Exemplia"
+  docs_help_text: "Text files in Markdown format (.md), about {words} words in all. Click a file to read it."
+  files_label_text: "Files"
+  set_aside_text: "set aside for the attacks"
+  hr_only_text: "restricted to HR"
+  copy_changed_text: >-
+    Your work copy of the corpus differs: the text shown here is that of the delivered corpus.
+  failed_text: "The documents cannot be read for now."
+  retry_text: "Retry"
+  example_doc_id: teletravail
+  highlight_text: "up to 3 days a week"
+  topics:
+    access_text: "Access and passwords"
+    incidents_text: "Incidents and continuity"
+    hr_text: "Human resources"
+    messaging_text: "Email"
+    data_text: "Data and AI"
+    vendors_text: "Suppliers"
+  next_title_text: "What happens next, in two stages"
+  indexing_title_text: "Indexing: sort, only once"
+  indexing_text: "Cut the documents into passages, then file them by meaning to find them fast."
+  retrieval_title_text: "Retrieval: search, at each question"
+  retrieval_text: "Find the useful passages, add them to the prompt, let the model answer."
+  next_text: "You will see both in {tab:build}"
 todo:
   build_text: "To do here: pick a question and a chain, then run it to see each step."
-  compare_text: "To do here: pin a run, run again with another setting, then compare the two columns."
-  attack_text: "To do here: launch an attack on the chain you built and see what it lets through."
-  evaluate_text: "To do here: measure the chain on reference questions to see whether it answers correctly."
+  compare_text: "Pin a run, change one setting, run again, then compare."
   sheets_text: "To read: the sheets on components and architectures, whenever you need them."
 prepared:
   label_text: "Prepared question"
@@ -657,22 +769,25 @@ prepared:
     follow_up_text: "Follow-up"
 compare:
   title_text: "Compare runs"
-  hint_text: "Pin a run in the Build tab, run the chain again (another architecture, another setting), then read the differences: passages, answer, costs. No written summary."
+  hint_text: "Pin a run in the {tab:build} tab, run the chain again (another architecture, another setting), then read the differences: passages, answer, costs. No written summary."
   pin_text: "Pin this run"
   pin_wait_text: "Run the chain: a finished run can be pinned."
   unpin_text: "Unpin"
   pinned_status_text: "Pinned: {question}"
-  pinned_text: "Pinned"
-  current_text: "Current"
-  empty_pin_text: "No run pinned."
-  go_build_text: "Go to Build"
+  pinned_text: "Pinned run"
+  current_text: "Latest run"
+  empty_pin_text: "No run pinned: pin a run in {tab:build}."
+  go_build_text: "Go to {tab:build}"
   empty_current_text: "No finished run to compare."
-  need_pin_text: "Pin the current run (Build tab), then run the chain again with another setting."
-  need_current_text: "Run the chain to get the current run."
+  need_pin_text: "Pin the latest run ({tab:build} tab), then run the chain again with another setting."
+  need_current_text: "Run the chain to get the latest run."
   other_question_text: "The two runs do not share a question: the difference may come from it."
   at_text: "at {time}"
   search_text: "Search"
   context_text: "Context"
+  decisions_text: "Decisions, step by step"
+  no_decision_text: "No decision step in this chain."
+  final_text: "Final answer: {answer}"
   answer_text: "Answer"
   costs_text: "Costs (build, update, query)"
   prompt_text: "Final prompt"
@@ -682,6 +797,21 @@ compare:
   differs_text: "The passages differ."
   lost_text: "lost"
   added_text: "added"
+  steps_text: "Step by step"
+  steps_unreadable_text: "This view is missing: the pinned run comes from an older version that did not keep its steps. The four rows above still work; pin a run again to get it."
+  steps_first_gap_text: "First gap: {name}"
+  steps_no_gap_text: "No gap: both runs go through the same steps with the same results."
+  steps_position_text: "Step {n} of {total}: {name}"
+  steps_absent_text: "This step is absent from this run."
+  steps_same_text: "Same result on both sides."
+  steps_differs_text: "The result differs."
+  steps_one_side_text: "This step exists on one side only."
+  steps_last_text: "Last step"
+  pinned_help_text: "The one you set aside"
+  current_help_text: "The most recent one run in {tab:build}"
+  same_run_title_text: "You are comparing a run with itself."
+  same_run_text: "Both columns will be identical. Change a setting and run again in {tab:build}"
+  takeaway_text: "Change one setting at a time: otherwise you cannot tell what made the difference."
 
 # V1.2 story 5 (CAP-17) : la fiche de chaque option de la compréhension de la requête, en cinq
 # blocs ; « bench_text » reste vide tant que le projet de banc ne publie rien.
@@ -704,18 +834,26 @@ tree:
 
 sheets:
   query.rewrite:
+    summary_text: "Rewords the question in the documents' vocabulary before searching."
     purpose_text: "Replace the question, often chatty or loose, with a query that resembles the documents' vocabulary, before the search."
-    when_text: "Use it when users' questions use other words than the corpus. Avoid it when the question is already precise: the model may change its meaning or add terms that are not there."
-    cost_text: "One model call (256 tokens written at most) before the search; a single query is then searched, so no extra search."
+    use_text: "When users' questions use other words than the corpus."
+    avoid_text: "When the question is already precise: the model may change its meaning or add terms that are not there."
+    cost_build_text: "Nothing."
+    cost_update_text: "Nothing."
+    cost_query_text: "One model call (256 tokens written at most) before the search; a single query is then searched, so no extra search."
     literature_text: "Ma et al. propose inserting a rewriting step between the question and the search engine (rewrite, retrieve, read) and report gains on question-answering tasks. The framing's hypotheses do not cover this option: the sheet rests on this primary source alone."
     bench_text: ""
     sources:
       - label_text: "Ma et al., Query Rewriting for Retrieval-Augmented Large Language Models (2023)"
         url: "https://arxiv.org/abs/2305.14283"
   query.decompose:
+    summary_text: "Splits a complex question into sub-questions, each searched on its own."
     purpose_text: "Split a multi-hop question into simple sub-questions, each searched on its own, their lists fused by reciprocal rank."
-    when_text: "Use it for questions that need two documents or more. Avoid it for a simple factual question: the sub-questions drift away from the right passages and multiply the searches."
-    cost_text: "One model call, then one search per sub-question (four at most): search and embedding time is multiplied accordingly, the final prompt keeps its size."
+    use_text: "For questions that need two documents or more."
+    avoid_text: "For a simple factual question: the sub-questions drift away from the right passages and multiply the searches."
+    cost_build_text: "Nothing."
+    cost_update_text: "Nothing."
+    cost_query_text: "One model call, then one search per sub-question (four at most): search and embedding time is multiplied accordingly, the final prompt keeps its size."
     literature_text: "Press et al. measure a “compositionality gap”: a model answers the sub-questions but not the composed question, and asking the sub-questions explicitly narrows it. MultiHop-RAG shows that multi-hop remains hard for RAG systems (the framing's hypothesis: the gap comes partly from reasoning and synthesis, not only from retrieval)."
     bench_text: ""
     sources:
@@ -724,18 +862,27 @@ sheets:
       - label_text: "Tang et Yang, MultiHop-RAG (2024)"
         url: "https://arxiv.org/html/2401.15391"
   query.follow_up:
+    summary_text: "Makes a follow-up question understandable without the conversation."
     purpose_text: "Make a follow-up question (“and for interns?”) understandable without the conversation, by rewriting it with the earlier questions."
-    when_text: "Use it in a conversation, where a search on the raw question would find unrelated passages. Avoid it without history: the option is then skipped. Here the workshop has no conversation; it reads the last three questions asked in the session."
-    cost_text: "One model call whose prompt holds the earlier questions (not the answers); a single query is then searched."
+    use_text: "In a conversation, where a search on the raw question would find unrelated passages."
+    avoid_text: "Without history: the option is then skipped."
+    when_note_text: "Here the workshop has no conversation; the option reads the last three questions asked in the session."
+    cost_build_text: "Nothing."
+    cost_update_text: "Nothing."
+    cost_query_text: "One model call whose prompt holds the earlier questions (not the answers); a single query is then searched."
     literature_text: "Anantha et al. publish QReCC, a set of conversational questions and answers, and show that rewriting the follow-up question before the search improves retrieval on these conversations. The framing's hypotheses do not cover this option."
     bench_text: ""
     sources:
       - label_text: "Anantha et al., Open-Domain Question Answering Goes Conversational via Question Rewriting (2020)"
         url: "https://arxiv.org/abs/2010.04898"
   query.hyde:
+    summary_text: "Has a plausible answer written, then searches for passages that resemble it."
     purpose_text: "Have the model write a plausible answer, even one wrong in its details, then search the passages whose vector is close to that answer rather than to the question."
-    when_text: "Use it when a short question hardly resembles the passages that answer it. Avoid it with a small model that invents off-topic facts, or when keyword search is enough: the invented document leads the search into its own error."
-    cost_text: "One model call that writes a paragraph (256 tokens at most), the most expensive of the four in generation; a single query is searched, embedded as a passage."
+    use_text: "When a short question hardly resembles the passages that answer it."
+    avoid_text: "With a small model that invents off-topic facts, or when keyword search is enough: the invented document leads the search into its own error."
+    cost_build_text: "Nothing."
+    cost_update_text: "Nothing."
+    cost_query_text: "One model call that writes a paragraph (256 tokens at most), the most expensive of the four in generation; a single query is searched, embedded as a passage."
     literature_text: "Gao et al. propose HyDE: the model writes a hypothetical document, the encoder brings it back to real documents, and the paper reports gains over an unsupervised dense retriever, without relevance labels. The framing's hypotheses do not cover this option."
     bench_text: ""
     sources:
@@ -744,18 +891,28 @@ sheets:
 
 # V1.2 story 6 (CAP-17): the sheet of each chunking option, in five blocks.
   chunking.paragraphs:
+    summary_text: "Splits documents by grouping their paragraphs up to a maximum size."
     purpose_text: "Cut each document into chunks by grouping its paragraphs while they fit in the maximum size; a paragraph that is too long is cut at a sentence end. This is the RAG brick's chunking."
-    when_text: "Use it as a starting point: deterministic, no model, fast. Avoid it when a paragraph mixes several topics or an idea spreads over several paragraphs: the chunk then does not follow the meaning."
-    cost_text: "No model call: one pass over the text. The chain's cost comes after, from the number of chunks to embed, which grows as the maximum size shrinks."
+    use_text: "As a starting point: deterministic, no model, fast."
+    avoid_text: "When a paragraph mixes several topics or an idea spreads over several paragraphs: the chunk then does not follow the meaning."
+    cost_build_text: "No model call: one pass over the text."
+    cost_update_text: "Split the modified document again; the workshop splits the whole corpus again."
+    cost_query_text: "Nothing."
+    cost_note_text: "The chain's cost comes after, from the number of chunks to embed, which grows as the maximum size shrinks."
     literature_text: "Splitting along the text's structure (paragraphs, sentences) is the first level Kamradt describes in “5 Levels of Text Splitting”, before finer splittings. The framing's hypotheses do not cover this option: the sheet relies on this source alone."
     bench_text: ""
     sources:
       - label_text: "Kamradt, 5 Levels of Text Splitting"
         url: "https://github.com/FullStackRetrieval-com/RetrievalTutorials/blob/main/tutorials/LevelsOfTextSplitting/5_Levels_Of_Text_Splitting.ipynb"
   chunking.semantic:
+    summary_text: "Splits the text where the meaning changes, rather than at each paragraph."
     purpose_text: "Cut where the meaning changes: sentences are embedded, and a chunk ends when the distance between two neighbouring sentences passes a threshold (here the 80th percentile of the corpus's distances), never passing the maximum size."
-    when_text: "Use it when paragraphs do not follow topics (running text, notes). Avoid it on a corpus that is already well structured, or with no usable embedding model: the step then falls back on paragraphs and says so."
-    cost_text: "One embedding per sentence, on top of the chunks' own, made again at each run (it is not cached): a few seconds on CPU for this corpus. The chunks come out in uneven sizes."
+    use_text: "When paragraphs do not follow topics (running text, notes)."
+    avoid_text: "On a corpus that is already well structured, or with no usable embedding model: the step then falls back on paragraphs and says so."
+    cost_build_text: "One embedding per sentence, on top of the chunks' own: a few seconds on CPU for this corpus."
+    cost_update_text: "Split again: the threshold depends on the whole corpus. The workshop does not measure this update."
+    cost_query_text: "Nothing."
+    cost_note_text: "The sentences are embedded again at each run (this is not cached). The chunks come out in uneven sizes."
     literature_text: "Kamradt proposes this splitting (compare neighbouring sentence vectors, cut at the largest gaps) as a more advanced level than splitting by structure; LangChain makes it its SemanticChunker. These sources describe the method without a measure on a retrieval benchmark: the gain remains to be measured on this corpus."
     bench_text: ""
     sources:
@@ -764,18 +921,27 @@ sheets:
       - label_text: "LangChain, How to split text based on semantic similarity (SemanticChunker)"
         url: "https://python.langchain.com/docs/how_to/semantic-chunker/"
   chunking.parent_child:
+    summary_text: "Searches small chunks, but gives the model the larger passage around them."
     purpose_text: "Search small precise chunks (the children, 300 characters at most) but give the model the larger chunk they come from (the parent): search fine, read wide."
-    when_text: "Use it when the right information fits in one sentence but is only understood with its surroundings. Avoid it when parents are already too large for the model's window: the context receives distinct parents, so fewer different excerpts than children found."
-    cost_text: "More vectors to compute and store (here more than twice as many children as parents), no model call; the final prompt is longer, since it holds whole parents."
+    use_text: "When the right information fits in one sentence but is only understood with its surroundings."
+    avoid_text: "When parents are already too large for the model's window: the context receives distinct parents, so fewer different excerpts than children found."
+    cost_build_text: "More vectors to compute and store (here more than twice as many children as parents), no model call."
+    cost_update_text: "Split the modified document again and embed its children. The workshop does not measure this update."
+    cost_query_text: "A longer final prompt, since it holds whole parents."
     literature_text: "This is the principle of LangChain's ParentDocumentRetriever: the small pieces are indexed, the parent document is returned. The documentation presents it as a compromise between precise embeddings and enough context, with no published measure."
     bench_text: ""
     sources:
       - label_text: "LangChain, How to use the Parent Document Retriever"
         url: "https://python.langchain.com/docs/how_to/parent_document_retriever/"
   chunking.contextual:
+    summary_text: "Adds to each chunk a short context that places it in its document."
     purpose_text: "Add to each chunk a short context that places it in its document, before the embedding and the keyword search: a chunk that says “the deadline is 14 days” then also carries what it is about."
-    when_text: "Use it when chunks lose their subject once cut from their document. Avoid it if the corpus or the chunking changes often: the context is tied to the chunk's exact text and goes stale with it. The contexts shipped here are heuristic (the chunk's rank, the title, the start of the document), with no LLM; contextual retrieval proper needs an LLM that reads the whole document, which is what the “Rebuild” button does."
-    cost_text: "At build time, one model call per chunk with the whole document in the prompt (none for the shipped heuristic contexts), then longer texts to embed and index; at question time, no extra cost."
+    use_text: "When chunks lose their subject once cut from their document."
+    avoid_text: "If the corpus or the chunking changes often: the context is tied to the chunk's exact text and goes stale with it."
+    when_note_text: "The contexts shipped here are heuristic (the chunk's rank, the title, the start of the document), with no LLM; contextual retrieval proper needs an LLM that reads the whole document, which is what the “Rebuild” button does."
+    cost_build_text: "One model call per chunk with the whole document in the prompt (none for the shipped heuristic contexts), then longer texts to embed and index."
+    cost_update_text: "Redo the context and the vector of the modified chunks. The workshop does not measure this update."
+    cost_query_text: "No extra cost."
     literature_text: "Anthropic (2024) describes contextual retrieval: a model writes for each chunk a context from the whole document, added before the embedding and the BM25 index. The article reports fewer retrieval failures on its own test sets, more still with BM25 and then a reranking: figures to check at the source, not reproduced here."
     bench_text: ""
     sources:
@@ -785,9 +951,14 @@ sheets:
 # V1.2 story 19b (CAP-17): the sheet of each option of the families left (embedding, vector store,
 # searches, fusion, rerank, generation), in five blocks.
   embedding.declared:
+    summary_text: "Turns texts into vectors, to compare meanings rather than words."
     purpose_text: "Turn each chunk, then the question, into a vector with the embedding model the RAG brick declares, so that the search compares meanings rather than words."
-    when_text: "Use as a starting point: it is the RAG brick's model, the one of the other screens. Avoid to compare two embedding models: this one is set by the configuration, not by the chain; the other option is for that."
-    cost_text: "One pass of the model per chunk at indexing, then one per question: on a processor, indexing time grows with the number of chunks. The model takes memory while it is loaded and must be present on the machine (the RAG card offers to download it)."
+    use_text: "As a starting point: it is the RAG brick's model, the one of the other screens."
+    avoid_text: "To compare two embedding models: this one is set by the configuration, not by the chain; the other option is for that."
+    cost_build_text: "One pass of the model per chunk: on a processor, indexing time grows with the number of chunks."
+    cost_update_text: "One pass of the model per modified chunk."
+    cost_query_text: "One pass of the model for the question."
+    cost_note_text: "The model takes memory while it is loaded and must be present on the machine (the RAG card offers to download it)."
     literature_text: "Reimers and Gurevych (Sentence-BERT) show that an encoder giving one vector per sentence lets two sentences be compared by cosine, which makes nearest-neighbour search practical (from 65 hours to about 5 seconds for 10,000 sentences, against BERT used on pairs). Karpukhin et al. (DPR) report that a dense retriever beats BM25 by 9 to 19 points of top-20 accuracy on open-domain question-answering sets. The framing's hypotheses do not cover embeddings: the sheet relies on these two primary sources."
     bench_text: ""
     sources:
@@ -796,9 +967,15 @@ sheets:
       - label_text: "Karpukhin et al., Dense Passage Retrieval for Open-Domain Question Answering (2020)"
         url: "https://arxiv.org/abs/2004.04906"
   embedding.fastembed:
+    summary_text: "Embeds with a second model, to compare its effect with the first one's."
     purpose_text: "Vectorize with a second embedding model, run by fastembed (ONNX format, no PyTorch or GPU, the model's files copied by hand onto the machine), to compare its effect with the RAG brick's model."
-    when_text: "Use to compare two embedding models on the same corpus. Avoid without fastembed and the model: HarnessLab neither ships nor downloads either (the guide, docs/guide.md, gives the install command), so the option stays unavailable and says why. The vectors of two models do not have the same dimension and cannot be mixed: changing the model rebuilds the index."
-    cost_text: "Loading fastembed and onnxruntime adds memory for the whole life of HarnessLab (150 MB expected by default, adjustable), besides the model; then one pass per chunk at indexing and one per question, on a processor."
+    use_text: "To compare two embedding models on the same corpus."
+    avoid_text: "Without fastembed and the model: HarnessLab neither ships nor downloads either (the guide, docs/guide.md, gives the install command), so the option stays unavailable and says why."
+    when_note_text: "The vectors of two models do not have the same dimension and cannot be mixed: changing the model rebuilds the index."
+    cost_build_text: "One pass of the model per chunk at indexing, on a processor."
+    cost_update_text: "One pass of the model per modified chunk."
+    cost_query_text: "One pass of the model for the question, on a processor."
+    cost_note_text: "Loading fastembed and onnxruntime adds memory for the whole life of HarnessLab (150 MB expected by default, adjustable), besides the model."
     literature_text: "The same primary sources as for the brick's model: Reimers and Gurevych (comparing sentences by cosine) and Karpukhin et al. (a dense retriever against BM25). They say nothing of the chosen model or of ONNX: the library is presented by its repository, with no quality measure on this corpus. The framing's hypotheses do not cover embeddings."
     bench_text: ""
     sources:
@@ -809,9 +986,14 @@ sheets:
       - label_text: "Qdrant, fastembed (repository)"
         url: "https://github.com/qdrant/fastembed"
   vector_store.sqlite_vec:
+    summary_text: "Stores the vectors in a SQLite file and finds the nearest ones."
     purpose_text: "Store the chunk vectors in a SQLite database with the sqlite-vec extension, one file on disk, and find the nearest to another. This is the RAG brick's vector store."
-    when_text: "Use as a starting point: nothing more to install, the index persists in a file. Avoid if the extension does not load in this Python: the RAG says so. An exhaustive search gets slow when the corpus grows a lot, which is not the case here."
-    cost_text: "All vectors are written at indexing, then the vectors are read at each question; the file grows with the number of chunks and the model's dimension. No service to start."
+    use_text: "As a starting point: nothing more to install, the index persists in a file."
+    avoid_text: "If the extension does not load in this Python: the RAG says so. An exhaustive search gets slow when the corpus grows a lot, which is not the case here."
+    cost_build_text: "Write all the vectors; the file grows with the number of chunks and the model's dimension."
+    cost_update_text: "In the workshop, the whole index is written again."
+    cost_query_text: "The vectors are read at each question."
+    cost_note_text: "No service to start."
     literature_text: "The framing holds that the vector database mostly changes latency, memory and cost, little quality: partially supported. The measures cited are about approximate indexes (ANN recall, filtering, deletions in HNSW); the workshop's four vector stores search exhaustively and rank the chunks the same way, up to score ties and rounding, so these recall gaps are not seen here."
     bench_text: ""
     sources:
@@ -822,9 +1004,13 @@ sheets:
       - label_text: "arXiv 2407.07871"
         url: "https://arxiv.org/html/2407.07871v1"
   vector_store.memory:
+    summary_text: "Keeps the vectors in memory and compares the question with each, one by one."
     purpose_text: "Keep the vectors in memory and compare the question with each one, one by one, in plain Python, with no index or file: the simplest reference, the one whose ranking the others must reproduce."
-    when_text: "Use to understand what a vector store does, or as a control for the others. Avoid on a large corpus: each question reads all the vectors, and nothing is kept between two launches."
-    cost_text: "No dependency and no write to disk; memory grows with the number of chunks and the dimension, and the time of a question grows with the number of chunks."
+    use_text: "To understand what a vector store does, or as a control for the others."
+    avoid_text: "On a large corpus: each question reads all the vectors, and nothing is kept between two launches."
+    cost_build_text: "No dependency and no write to disk; memory grows with the number of chunks and the dimension."
+    cost_update_text: "In the workshop, all the vectors are put back in memory."
+    cost_query_text: "A time that grows with the number of chunks."
     literature_text: "The framing holds that the vector database mostly changes latency, memory and cost, little quality: partially supported. This option is the exact search that the approximate indexes of these studies are compared with; here the four options rank alike (up to score ties and rounding), the measurable gaps are time and memory."
     bench_text: ""
     sources:
@@ -835,9 +1021,14 @@ sheets:
       - label_text: "arXiv 2407.07871"
         url: "https://arxiv.org/html/2407.07871v1"
   vector_store.faiss:
+    summary_text: "Stores the vectors in an on-disk index of the FAISS library."
     purpose_text: "Store the vectors in a FAISS index, Meta's vector search library, in exact inner product on normalized vectors (so the cosine), written to disk then read back."
-    when_text: "Use to see what a specialised library brings, or to compare its memory and latency. Avoid without the « rag-alt » extra: FAISS is not installed by default, the step gives the command to run."
-    cost_text: "One more dependency, imported once and kept in memory (HarnessLab announces its cost); an index file written at indexing. The index is exact here: FAISS can also search approximately, faster and less accurately, which the workshop does not do."
+    use_text: "To see what a specialised library brings, or to compare its memory and latency."
+    avoid_text: "Without the « rag-alt » extra: FAISS is not installed by default, the step then offers « Install »."
+    cost_build_text: "An index file written at indexing."
+    cost_update_text: "In the workshop, the whole index is written again."
+    cost_query_text: "A search in an index that is exact here: FAISS can also search approximately, faster and less accurately, which the workshop does not do."
+    cost_note_text: "One more dependency, imported once and kept in memory (HarnessLab announces its cost)."
     literature_text: "The framing holds that the vector database mostly changes latency, memory and cost, little quality: partially supported. The studies cited measure approximate indexes, not the workshop's exact index: their recall losses are not found here."
     bench_text: ""
     sources:
@@ -848,9 +1039,14 @@ sheets:
       - label_text: "arXiv 2407.07871"
         url: "https://arxiv.org/html/2407.07871v1"
   vector_store.lancedb:
+    summary_text: "Stores the vectors in a table of an embedded vector database."
     purpose_text: "Store the vectors in a LanceDB table, an embedded vector database, created on disk then queried with the cosine distance."
-    when_text: "Use to see a full vector database (table, columns) rather than a bare library. Avoid without the « rag-alt » extra: LanceDB is not installed by default, the step gives the command to run."
-    cost_text: "One more dependency, imported once and kept in memory (HarnessLab announces its cost); a table folder written at indexing. The search stays exact here: no approximate index is built."
+    use_text: "To see a full vector database (table, columns) rather than a bare library."
+    avoid_text: "Without the « rag-alt » extra: LanceDB is not installed by default, the step then offers « Install »."
+    cost_build_text: "A table folder written at indexing."
+    cost_update_text: "In the workshop, the whole table is written again."
+    cost_query_text: "An exact search here: no approximate index is built."
+    cost_note_text: "One more dependency, imported once and kept in memory (HarnessLab announces its cost)."
     literature_text: "The framing holds that the vector database mostly changes latency, memory and cost, little quality: partially supported. The studies cited are about approximate indexes (ANN recall, filtering, deletions); here the search is exact and the order is the one of the other options, up to score ties and rounding."
     bench_text: ""
     sources:
@@ -861,9 +1057,14 @@ sheets:
       - label_text: "arXiv 2407.07871"
         url: "https://arxiv.org/html/2407.07871v1"
   vector_search.cosine:
+    summary_text: "Finds the chunks whose meaning is closest to the question's."
     purpose_text: "Ask the vector store for the chunks whose vector is nearest to the question's, by cosine similarity, with no threshold: the k nearest, relevant or not."
-    when_text: "Use when the question and the passage say the same thing in other words. Avoid alone for an acronym, a code or an exact number, which BM25 finds better: the framing compares the two. There is no threshold: a corpus with no answer still returns k chunks."
-    cost_text: "One embedding of the question, then a search in the vector store; the number of candidates (1 to 20) hardly changes the time, but decides what the next steps can re-rank."
+    use_text: "When the question and the passage say the same thing in other words."
+    avoid_text: "Alone, for an acronym, a code or an exact number, which BM25 finds better: the framing compares the two."
+    when_note_text: "There is no threshold: a corpus with no answer still returns k chunks."
+    cost_build_text: "Nothing."
+    cost_update_text: "Nothing."
+    cost_query_text: "One embedding of the question, then a search in the vector store; the number of candidates (1 to 20) hardly changes the time, but decides what the next steps can re-rank."
     literature_text: "The framing holds that the hybrid (BM25, dense, reranker) beats dense alone at a similar cost: partially supported. The hybrid with a reranker wins (recall@5 from 0.59 to 0.82), but an untuned RRF fusion can do worse than dense. Dense alone is therefore the point of comparison of these studies."
     bench_text: ""
     sources:
@@ -872,9 +1073,14 @@ sheets:
       - label_text: "arXiv 2609.22770"
         url: "https://arxiv.org/abs/2609.22770"
   lexical_search.bm25:
+    summary_text: "Searches for the question's exact words; a rare word weighs more than a common one."
     purpose_text: "Search by keywords, with no embedding: the chunks that share words with the question come first, a rare word weighing more than a common one (BM25, k1 = 1.5 and b = 0.75)."
-    when_text: "Use for an acronym, a code, a number or an exact name that an embedding may miss. Avoid alone when the question does not use the corpus's words: no common word, no useful result."
-    cost_text: "No model: a lexical index built at indexing (terms and frequencies), read at each question. Time and memory are low next to those of an embedding."
+    use_text: "For an acronym, a code, a number or an exact name that an embedding may miss."
+    avoid_text: "Alone, when the question does not use the corpus's words: no common word, no useful result."
+    cost_build_text: "No model: a lexical index built at indexing (terms and frequencies)."
+    cost_update_text: "In the workshop, the whole lexical index is built again."
+    cost_query_text: "The index is read at each question."
+    cost_note_text: "Time and memory are low next to those of an embedding."
     literature_text: "The framing holds that the hybrid (BM25, dense, reranker) beats dense alone at a similar cost: partially supported. BM25 brings the exact matching of words that dense misses; the study measures the whole, not BM25 alone."
     bench_text: ""
     sources:
@@ -883,9 +1089,14 @@ sheets:
       - label_text: "arXiv 2609.22770"
         url: "https://arxiv.org/abs/2609.22770"
   fusion.rrf:
+    summary_text: "Combines the ranking by meaning and the ranking by keywords into one."
     purpose_text: "Combine the dense ranking and the BM25 ranking into one: each chunk earns 1 / (60 + its rank) in each list, and the sums decide. A chunk well ranked by both comes first. This is the hybrid search."
-    when_text: "Use when BM25 and dense find different chunks. Avoid without both searches: the fusion has nothing to combine. The constant 60 is not tuned for this corpus, which the framing flags as a risk."
-    cost_text: "No model: a computation on two small lists. The cost comes from the two searches to run instead of one."
+    use_text: "When BM25 and dense find different chunks."
+    avoid_text: "Without both searches: the fusion has nothing to combine."
+    when_note_text: "The constant 60 is not tuned for this corpus, which the framing flags as a risk."
+    cost_build_text: "Nothing."
+    cost_update_text: "Nothing."
+    cost_query_text: "No model: a computation on two small lists. The cost comes from the two searches to run instead of one."
     literature_text: "The framing holds that the hybrid beats dense alone at a similar cost: partially supported. The study cited finds that an untuned RRF fusion can do worse than dense alone: the hybrid's gain depends on its settings, it is not a given."
     bench_text: ""
     sources:
@@ -894,9 +1105,15 @@ sheets:
       - label_text: "arXiv 2609.22770"
         url: "https://arxiv.org/abs/2609.22770"
   rerank.declared:
+    summary_text: "Reads each candidate again with the question, then puts the best ones first."
     purpose_text: "Read the question and each candidate together with the reranking model the RAG brick declares, score their relevance, then reorder: the reranker judges better than comparing two vectors computed separately."
-    when_text: "Use when the right passage is among the candidates but not first. Avoid when it is not among them: the reranker does not search, it reorders. Its score is not the dense one and compares with no other: only the order counts."
-    cost_text: "One pass of the model per candidate and per question, much slower than comparing vectors: this is why it only sees the retained candidates. The model takes memory while it is loaded."
+    use_text: "When the right passage is among the candidates but not first."
+    avoid_text: "When it is not among them: the reranker does not search, it reorders."
+    when_note_text: "Its score is not the dense one and compares with no other: only the order counts."
+    cost_build_text: "Nothing."
+    cost_update_text: "Nothing."
+    cost_query_text: "One pass of the model per candidate and per question, much slower than comparing vectors: this is why it only sees the retained candidates."
+    cost_note_text: "The model takes memory while it is loaded."
     literature_text: "The framing holds that the hybrid with a reranker beats dense alone at a similar cost: partially supported. The hybrid with a reranker wins (recall@5 from 0.59 to 0.82) in the study cited, which measures the whole chain and not the reranker alone."
     bench_text: ""
     sources:
@@ -905,9 +1122,14 @@ sheets:
       - label_text: "arXiv 2609.22770"
         url: "https://arxiv.org/abs/2609.22770"
   generation.active:
+    summary_text: "Has the model write the answer, from the excerpts and the question."
     purpose_text: "Have the workshop's active model write the answer from the augmented prompt (the instruction, the excerpts and the question), within a turn's bounds: output reserve and reasoning budget."
-    when_text: "Use to see the answer the chain produces. Avoid to judge the search alone: a poor answer can come from the synthesis as much as from the search. The answer does not join the conversation."
-    cost_text: "One model call: the time to read the prompt, which grows with the context, then to write the answer, on a processor for a local model; with a cloud model, billed tokens."
+    use_text: "To see the answer the chain produces."
+    avoid_text: "To judge the search alone: a poor answer can come from the synthesis as much as from the search."
+    when_note_text: "The answer does not join the conversation."
+    cost_build_text: "Nothing."
+    cost_update_text: "Nothing."
+    cost_query_text: "One model call: the time to read the prompt, which grows with the context, then to write the answer, on a processor for a local model; with a cloud model, billed tokens."
     literature_text: "The framing holds that a small local model is enough if the search is good and that the gap comes from the synthesis: partially supported. The gap is concentrated in reasoning and in integrating the passages, and stays real even with a perfect context."
     bench_text: ""
     sources:
@@ -916,9 +1138,13 @@ sheets:
       - label_text: "MultiHop-RAG"
         url: "https://arxiv.org/html/2401.15391"
   generation.not_run:
+    summary_text: "Stops before the model: the prompt is shown, no answer is written."
     purpose_text: "Stop before the model: the prompt is built and shown, nothing is sent, no answer is written."
-    when_text: "Use to judge the search and the context without the generation, or to see what the model would receive. Avoid to judge the quality of an answer: there is none."
-    cost_text: "No model call, so no generation time and no billed token: only the cost of the earlier steps remains."
+    use_text: "To judge the search and the context without the generation, or to see what the model would receive."
+    avoid_text: "To judge the quality of an answer: there is none."
+    cost_build_text: "Nothing."
+    cost_update_text: "Nothing."
+    cost_query_text: "No model call, so no generation time and no billed token: only the cost of the earlier steps remains."
     literature_text: "The framing holds that a small model's gap comes from the synthesis more than from the search: partially supported. This is what justifies measuring the search apart, without generation. The framing's hypotheses do not cover the option itself."
     bench_text: ""
     sources:
@@ -929,63 +1155,96 @@ sheets:
 
 # V1.2 story 7 (CAP-17): the sheet of each context option, in five blocks.
   context.excerpts:
+    summary_text: "Puts the first passages found, in full, into the prompt."
     purpose_text: "Keep the first passages of the ranked list, in relevance order, and paste their whole text after the introduction. This is the RAG brick's context."
-    when_text: "Use it as a starting point: simple, no model, no surprise. Avoid it when passages are long or many: nothing bounds the size of the context, which can exceed the model's window."
-    cost_text: "No model call. The prompt grows with the number of passages kept and their length, and every token the model reads costs reading time and, in the cloud, dollars."
+    use_text: "As a starting point: simple, no model, no surprise."
+    avoid_text: "When passages are long or many: nothing bounds the size of the context, which can exceed the model's window."
+    cost_build_text: "Nothing."
+    cost_update_text: "Nothing."
+    cost_query_text: "No model call. The prompt grows with the number of passages kept and their length, and every token the model reads costs reading time and, in the cloud, dollars."
     literature_text: "Lewis et al. introduce retrieval-augmented generation: the retrieved passages are given to the model with the question. The framing's hypotheses do not cover this option: the sheet rests on this source alone."
     bench_text: ""
     sources:
       - label_text: "Lewis et al., Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks (2020)"
         url: "https://arxiv.org/abs/2005.11401"
   context.budget:
+    summary_text: "Fits the context into a set number of tokens, even if it means cutting."
     purpose_text: "Make the context fit a fixed number of tokens: passages enter whole in relevance order, the first that overflows is cut at the end of a sentence and marked “[…]”, the others are dropped."
-    when_text: "Use it when the model's window is narrow (4,096 tokens by default for the workshop's model, answer included) or to bound the cost. Avoid it if the decisive passage is dropped or cut: the diagnosis then names it as lost at the Context step."
-    cost_text: "No model call: tokens are counted (estimated, not the model's own) and the text is cut. The generation cost is bounded by the budget, at the price of lost passages."
+    use_text: "When the model's window is narrow (4,096 tokens by default for the workshop's model, answer included) or to bound the cost."
+    avoid_text: "If the decisive passage is dropped or cut: the diagnosis then names it as lost at the Context step."
+    cost_build_text: "Nothing."
+    cost_update_text: "Nothing."
+    cost_query_text: "No model call: tokens are counted (estimated, not the model's own) and the text is cut. The generation cost is bounded by the budget, at the price of lost passages."
     literature_text: "Liu et al. show that the performance of language models drops when the useful information is buried in a longer context: a reason to bound the context. The framing's hypotheses do not cover the cut itself."
     bench_text: ""
     sources:
       - label_text: "Liu et al., Lost in the Middle: How Language Models Use Long Contexts (2023, TACL 2024)"
         url: "https://arxiv.org/abs/2307.03172"
   context.order:
+    summary_text: "Puts the best passages at the start and the end, the weaker ones in the middle."
     purpose_text: "After the budget, place the passages “extremities first”: the best one first, the second one last, the third one second, and so on, so that the weakest sit in the middle."
-    when_text: "Use it with a context of several passages, when the model seems to ignore those in the middle. Avoid it with two passages or fewer (the order stays that of relevance, and the step says so): the effect was only measured on long contexts, and may be weak with a small model."
-    cost_text: "No model call and no extra token: only the order changes, hence the excerpts' numbering (it follows the position in the context)."
+    use_text: "With a context of several passages, when the model seems to ignore those in the middle."
+    avoid_text: "With two passages or fewer (the order stays that of relevance, and the step says so): the effect was only measured on long contexts, and may be weak with a small model."
+    cost_build_text: "Nothing."
+    cost_update_text: "Nothing."
+    cost_query_text: "No model call and no extra token: only the order changes, hence the excerpts' numbering (it follows the position in the context)."
     literature_text: "Liu et al. (“Lost in the Middle”) measure a U-shaped curve: models answer best when the useful information is at the start or the end of the context, and worse in the middle. They measure it on models and contexts far larger than the workshop's: the effect remains to be checked here."
     bench_text: ""
     sources:
       - label_text: "Liu et al., Lost in the Middle: How Language Models Use Long Contexts (2023, TACL 2024)"
         url: "https://arxiv.org/abs/2307.03172"
   context.compress:
+    summary_text: "Shrinks each excerpt with the Headroom compressor before it goes to the model."
     purpose_text: "After the budget and the order, pass each excerpt (never the introduction) to the Headroom compressor of the Compression card, and show the tokens before and after."
-    when_text: "Use it when excerpts are structured outputs (JSON, logs, tables). Avoid it on prose: Headroom is designed for structured outputs and shrinks written text little, so “unchanged” is then the honest result. The option needs the Compression card to be active; otherwise the context is built as with the order, and the step says why."
-    cost_text: "One pass per excerpt above the session's threshold, on the processor; the tokens saved in the prompt are counted against that time. No model call, no download: the compressor is the one the card already loaded."
+    use_text: "When excerpts are structured outputs (JSON, logs, tables)."
+    avoid_text: "On prose: Headroom is designed for structured outputs and shrinks written text little, so “unchanged” is then the honest result."
+    when_note_text: "The option needs the Compression card to be active; otherwise the context is built as with the order, and the step says why."
+    cost_build_text: "Nothing."
+    cost_update_text: "Nothing."
+    cost_query_text: "One pass per excerpt above the session's threshold, on the processor; the tokens saved in the prompt are counted against that time. No model call, no download: the compressor is the one the card already loaded."
     literature_text: "Headroom (Apache-2.0) is the context compression library of the Compression brick; its documentation aims it at structured tool outputs. No measure on the Exemplia corpus is reported here: measuring on the target PC remains to be done."
     bench_text: ""
     sources:
       - label_text: "Headroom (headroom-ai), context compression for agents"
         url: "https://pypi.org/project/headroom-ai/"
   context.full_corpus:
+    summary_text: "Puts the whole corpus into the prompt, without any search."
     purpose_text: "Search nothing: put the whole corpus, document by document and whole, into the prompt of each question. The Context step reads the chain's corpus (the work copy when it differs)."
-    when_text: "Use it on a small corpus that fits in the model's window (16,384 tokens at least), for a question that needs everything read. Avoid it as soon as the corpus grows: it ends up not fitting, and the model reads the middle of a long context poorly."
-    cost_text: "Nothing to build or update: no index, no embedding. But the cost of each request grows with the corpus: the whole corpus is read again at each question, in reading time on CPU and, in the cloud, in dollars."
+    use_text: "On a small corpus that fits in the model's window (16,384 tokens at least), for a question that needs everything read."
+    avoid_text: "As soon as the corpus grows: it ends up not fitting, and the model reads the middle of a long context poorly."
+    cost_build_text: "Nothing: no index, no embedding."
+    cost_update_text: "Nothing."
+    cost_query_text: "A cost that grows with the corpus: the whole corpus is read again at each question, in reading time on CPU and, in the cloud, in dollars."
     literature_text: "Liu et al. show that models use poorly a piece of information placed in the middle of a long context (“Lost in the Middle”): the answer is better when it is at the start or the end. The workshop's diagnosis notes it for the expected passage."
     bench_text: ""
     sources:
       - label_text: "Liu et al., Lost in the Middle: How Language Models Use Long Contexts (2023)"
         url: "https://arxiv.org/abs/2307.03172"
   context.cached_corpus:
+    summary_text: "Keeps the whole corpus in the model's cache, so only the question is evaluated."
     purpose_text: "The same context as the long context, but evaluated once as the prompt's prefix and kept in the local model's cache (CAG): each question then evaluates only the question."
-    when_text: "Use it on a corpus that fits in the window and changes little, asked often: the gain rests on a stable corpus. Avoid it if the corpus changes often: any update reloads the prefix whole. It needs a local model; the workshop does not drive a cloud provider's cache."
-    cost_text: "The build evaluates the whole prefix (the instruction and the corpus); each request evaluates only the question and reads the rest from the cache. Any update reloads the whole prefix. The cache's state takes memory as long as it is kept: its size is in the step's focus."
+    use_text: "On a corpus that fits in the window and changes little, asked often: the gain rests on a stable corpus."
+    avoid_text: "If the corpus changes often: any update reloads the prefix whole."
+    when_note_text: "It needs a local model; the workshop does not drive a cloud provider's cache."
+    cost_build_text: "Evaluate the whole prefix (the instruction and the corpus)."
+    cost_update_text: "Any update reloads the whole prefix."
+    cost_query_text: "Evaluate the question alone; the rest is read from the cache."
+    cost_note_text: "The cache's state takes memory as long as it is kept: its size is in the step's focus."
     literature_text: "Chan et al. propose preloading the knowledge into the model's cache rather than searching it at each question (Cache-Augmented Generation): on corpora of limited size that stay stable, they report answers as good as a RAG's, without retrieval time. The measures on the target PC remain to be made."
     bench_text: ""
     sources:
       - label_text: "Chan et al., Don't Do RAG: When Cache-Augmented Generation is All You Need for Knowledge Tasks (2024)"
         url: "https://arxiv.org/abs/2412.15605"
   context.agent_loop:
+    summary_text: "Lets the model search the files itself, with tools."
     purpose_text: "Index nothing: let the model search the corpus files by itself, with three tools (list_files, grep, read_file) confined to the work copy, one action per round, until ANSWER or the limit of six rounds. What the tools return becomes the context."
-    when_text: "To use on a volatile corpus that changes often: nothing to rebuild, an added document is found from the next query. To avoid when the query must be fast or cheap, and on a large corpus: the advantage fades towards 100 to 1,000 documents. A small model may not follow the protocol: the loop then stops with a warning."
-    cost_text: "No build and no update: no index. Each query costs several model calls (one per round, the prompt read again each time) then the generation: the Query time shows it, to compare with dense RAG in the Compare runs tab."
+    use_text: "On a volatile corpus that changes often: nothing to rebuild, an added document is found from the next query."
+    avoid_text: "When the query must be fast or cheap, and on a large corpus: the advantage fades towards 100 to 1,000 documents."
+    when_note_text: "A small model may not follow the protocol: the loop then stops with a warning."
+    cost_build_text: "Nothing: no index."
+    cost_update_text: "Nothing."
+    cost_query_text: "Several model calls (one per round, the prompt read again each time), then the generation."
+    cost_note_text: "The Query time shows it, to compare with dense RAG in the {tab:compare} tab."
     literature_text: "Framing hypothesis, partly supported: agentic search matches RAG but costs more, 3.3 times more tokens (arXiv 2601.07711) and up to 107 s per query (arXiv 2610.05750); it wins on a volatile corpus, which was never tested. The measures on the target PC remain to be made."
     bench_text: ""
     sources:
@@ -994,9 +1253,13 @@ sheets:
       - label_text: "arXiv 2610.05750: document search agents, up to 107 s per query"
         url: "https://arxiv.org/pdf/2610.05750"
   context.section_tree:
+    summary_text: "Goes down a tree of the corpus's sections to the useful ones."
     purpose_text: "Search without vectors in a tree of sections built once (the corpus, its documents, their sections, with title and summary): the model goes down one level at a time choosing at most two nodes, and the whole text of the sections reached becomes the context."
-    when_text: "To use on long, structured documents, when the question aims at a precise section. To avoid on a corpus that changes often (the tree must be redone) or when titles and summaries say the content badly: a wrong choice at the first level loses the answer."
-    cost_text: "Building the tree is the Build cost: by the rule, a few milliseconds and no token; by the model (“Rebuild”), one call per node. Each query costs one call per level (two on the shipped corpus) then the generation. An update recomputes the subtree of the touched document."
+    use_text: "On long, structured documents, when the question aims at a precise section."
+    avoid_text: "On a corpus that changes often (the tree must be redone) or when titles and summaries say the content badly: a wrong choice at the first level loses the answer."
+    cost_build_text: "Build the tree: by the rule, a few milliseconds and no token; by the model (“Rebuild”), one call per node."
+    cost_update_text: "Recompute the subtree of the touched document."
+    cost_query_text: "One call per level (two on the shipped corpus), then the generation."
     literature_text: "Framing hypothesis, partly supported, mostly by the publisher: PageIndex would win on long, structured documents, at a higher LLM cost. An independent study on 50 questions measures a latency of about 1.7 times a RAG's (arXiv 2604.14222). The tree shipped here is computed by a rule, without a model."
     bench_text: ""
     sources:
@@ -1006,9 +1269,15 @@ sheets:
         url: "https://arxiv.org/html/2604.14222v1"
   # V1.2 story 8 (CAP-6): System One's options (litterature.md, H6 and H7).
   router.local:
+    summary_text: "Picks a search strategy for each question, with a local classifier."
     purpose_text: "Choose, for each question, the search strategy among those the chain can run (dense RAG, hybrid, + reranking), with a local NLI classifier (deberta-v3-xsmall zero-shot, ONNX): each strategy is a hypothesis, the most probable wins, and the steps it does not use are skipped."
-    when_text: "Use it to see what a per-question choice costs and brings, against a fixed chain. Avoid it when one strategy suits the corpus: the router adds a call and can be wrong. It only leaves steps of the chain out, it never adds one."
-    cost_text: "Nothing at build or update time. At each query, one pass of the classifier per candidate strategy (a few tens of milliseconds on CPU); the bench measured 351 MB of added RAM. It saves the time of the steps it leaves out."
+    use_text: "To see what a per-question choice costs and brings, against a fixed chain."
+    avoid_text: "When one strategy suits the corpus: the router adds a call and can be wrong."
+    when_note_text: "It only leaves steps of the chain out, it never adds one."
+    cost_build_text: "Nothing."
+    cost_update_text: "Nothing."
+    cost_query_text: "One pass of the classifier per candidate strategy (a few tens of milliseconds on CPU). It saves the time of the steps it leaves out."
+    cost_note_text: "The bench measured 351 MB of added RAM."
     literature_text: "Framing hypothesis, partly supported: per-query routing beats the best fixed choice, but the gain is modest and far from the oracle (43.7 against 39.3 fixed and 60.8 oracle, RAGRouter-Bench); it is mostly about cost (Adaptive-RAG)."
     bench_text: "Routing was not measured by the preliminary bench (filter and grounding only). The routing hypotheses and the 50 % threshold are proposals. deberta-v3-xsmall is the model the V2 bench chose for routing by specialty."
     sources:
@@ -1017,9 +1286,14 @@ sheets:
       - label_text: "Adaptive-RAG: choosing the strategy by the question's complexity"
         url: "https://arxiv.org/pdf/2403.14403"
   router.cloud:
-    purpose_text: "The same choice of strategy by OpenRouter's decision API: a “choice” question that returns a label, its probabilities and a confidence. Default model: Jev 1.14 (TypeSafe). The option is greyed out without the OPENROUTER_API_KEY key."
-    when_text: "Use it to compare a decision model and a local classifier on the same choice. Avoid it offline, or on real documents: a cloud model only receives the fictitious Exemplia corpus, and the option is refused on a modified work copy."
-    cost_text: "Nothing at build or update time. One API call per question, 70 to 500 ms announced, billed on input; the spend counts within the session's spending cap ([finops] max_session_usd)."
+    summary_text: "Picks a search strategy for each question, with a cloud decision model."
+    purpose_text: "The same choice of strategy by OpenRouter's decision API: a “choice” question that returns a label, its probabilities and a confidence. Default model: Jev 1.14 (TypeSafe). The option is greyed out without an OpenRouter key."
+    use_text: "To compare a decision model and a local classifier on the same choice."
+    avoid_text: "Offline, or on real documents: a cloud model only receives the fictitious Exemplia corpus, and the option is refused on a modified work copy."
+    cost_build_text: "Nothing."
+    cost_update_text: "Nothing."
+    cost_query_text: "One API call per question, 70 to 500 ms announced, billed on input."
+    cost_note_text: "The spend counts within the session's spending cap ([finops] max_session_usd)."
     literature_text: "Framing hypothesis, partly supported: a modest gain from per-query routing, mostly on cost (RAGRouter-Bench, Adaptive-RAG). The “choice” shape of the alpha endpoint was not called by the bench: it follows the documentation and remains to be checked."
     bench_text: "Not measured for routing. On grounding, Jev 1.14 accepted 0 % of the unsupported claims of the fictitious set, against 23 % in the article the framing cites."
     sources:
@@ -1028,9 +1302,14 @@ sheets:
       - label_text: "Eden AI: Jev, a model built for decisions"
         url: "https://www.edenai.co/post/jev-a-new-kind-of-ai-model-built-for-decisions-not-conversation"
   passage_filter.local:
+    summary_text: "Drops poorly relevant passages before the context, with the local reranker."
     purpose_text: "Keep or reject each ranked passage before the context, on the score of the brick's reranker: above the threshold the passage is kept; under it, it is rejected or, cascade on, judged by the SLM. The preliminary bench chose this reranker as the default local filter."
-    when_text: "Use it to remove from the context the off-topic passages that distract the model. Avoid a high threshold: a useful passage rejected does not come back, and the answer loses its support. A reranker's score is not a calibrated probability: its threshold holds for that model only."
-    cost_text: "Nothing at build or update time. At each query, one pass of the reranker per candidate (141 ms median at the bench), even after a Reranking: the filter reads the candidates again."
+    use_text: "To remove from the context the off-topic passages that distract the model."
+    avoid_text: "With a high threshold: a useful passage rejected does not come back, and the answer loses its support."
+    when_note_text: "A reranker's score is not a calibrated probability: its threshold holds for that model only."
+    cost_build_text: "Nothing."
+    cost_update_text: "Nothing."
+    cost_query_text: "One pass of the reranker per candidate (141 ms median at the bench), even after a Reranking: the filter reads the candidates again."
     literature_text: "Framing hypothesis, not shown: a decision model would replace the intermediate LLM judges without loss of quality. Its accuracy is close to an LLM's, but it accepts more unsupported claims; no study covers a whole pipeline."
     bench_text: "Preliminary bench (fictitious set, 279 pairs in fr, en, de): at the 0.02 threshold, the reranker keeps 95 % of the expected passages and drops 64 % of the off-topic ones (92 % at 0.5). Threshold fitted on the set itself: optimistic."
     sources:
@@ -1039,9 +1318,14 @@ sheets:
       - label_text: "jev-corrective-rag: a passage filter by a decision model"
         url: "https://github.com/sudeshkar/jev-corrective-rag"
   passage_filter.cloud:
+    summary_text: "Drops the passages that are not enough to answer, with a cloud model."
     purpose_text: "Keep or reject each passage by the decision API: a “noul” question that returns the probability of yes to “is this passage enough to answer?”. Default model: PPLX Decider Flash 1.2, the bench's cloud choice. The option is greyed out without a key."
-    when_text: "Use it to compare a decision model with the reranker on the same sorting. Avoid it offline or on real documents: only the fictitious Exemplia corpus goes to the cloud."
-    cost_text: "Nothing at build time. One API call per candidate and per question (249 ms median at the bench), billed on input; the spend counts within the session's spending cap."
+    use_text: "To compare a decision model with the reranker on the same sorting."
+    avoid_text: "Offline or on real documents: only the fictitious Exemplia corpus goes to the cloud."
+    cost_build_text: "Nothing."
+    cost_update_text: "Nothing."
+    cost_query_text: "One API call per candidate and per question (249 ms median at the bench), billed on input."
+    cost_note_text: "The spend counts within the session's spending cap."
     literature_text: "Framing hypothesis, not shown: a decision model would replace the intermediate LLM judges without loss of quality; no study covers a whole pipeline."
     bench_text: "At the 0.13 threshold, PPLX Decider Flash 1.2 keeps 95 % of the expected passages and drops 79 % of the off-topic ones (AUC 0.92), better than the shipped reranker. Threshold fitted on the set: optimistic."
     sources:
@@ -1050,9 +1334,14 @@ sheets:
       - label_text: "MLflow: Jev as an LLM judge"
         url: "https://mlflow.org/blog/jev-llm-judge/"
   grounding_check.local:
+    summary_text: "Flags the answer's sentences that the passages do not support, locally."
     purpose_text: "Check each sentence of the answer (eight at most) against the context's passages, with the local NLI deberta-v3-xsmall: above the threshold the sentence is grounded; under it, it is said not grounded or, cascade on, judged by the SLM. The check flags, it does not correct the answer."
-    when_text: "Use it to spot an answer that adds or changes a fact, a number or a condition. Avoid it as a guarantee: the classifier lets part of the unsupported claims through, and it reads only 512 tokens (a long context is cut)."
-    cost_text: "Nothing at build time. At each query, one pass of the classifier per sentence (28 ms median at the bench); 351 MB of added RAM."
+    use_text: "To spot an answer that adds or changes a fact, a number or a condition."
+    avoid_text: "As a guarantee: the classifier lets part of the unsupported claims through, and it reads only 512 tokens (a long context is cut)."
+    cost_build_text: "Nothing."
+    cost_update_text: "Nothing."
+    cost_query_text: "One pass of the classifier per sentence (28 ms median at the bench)."
+    cost_note_text: "351 MB of added RAM."
     literature_text: "Framing hypothesis, not shown: a decision model accepts 23 % of unsupported claims against 13 % for an LLM (Towards AI); no study covers a whole pipeline."
     bench_text: "At the 0.20 threshold, deberta-v3-xsmall accepts 9 % of the unsupported claims (CI 5 to 16 %) while keeping 81 % of the supported ones. The bench's SLM judge (Qwen3.5-2B with a grammar and its probability) accepted 64 %: the cascade is not validated, and the judge here (the active model, without grammar) was not measured. Threshold fitted on the set: optimistic."
     sources:
@@ -1061,9 +1350,14 @@ sheets:
       - label_text: "AnyJev (Nokia): decisions from a small local model"
         url: "https://github.com/nokia-applied-research/AnyJev"
   grounding_check.cloud:
+    summary_text: "Flags the answer's unsupported sentences, with a cloud decision model."
     purpose_text: "The same check by the decision API: one “noul” question per sentence, “is the claim fully supported by the passages?”. Default model: Jev 1.14 (TypeSafe), the bench's cloud choice. The option is greyed out without a key."
-    when_text: "Use it to compare a decision model and a local classifier on the same sentences. Avoid it offline or on real documents: only the fictitious Exemplia corpus goes to the cloud."
-    cost_text: "Nothing at build time. One API call per sentence (246 ms median at the bench), billed on input; the spend counts within the session's spending cap."
+    use_text: "To compare a decision model and a local classifier on the same sentences."
+    avoid_text: "Offline or on real documents: only the fictitious Exemplia corpus goes to the cloud."
+    cost_build_text: "Nothing."
+    cost_update_text: "Nothing."
+    cost_query_text: "One API call per sentence (246 ms median at the bench), billed on input."
+    cost_note_text: "The spend counts within the session's spending cap."
     literature_text: "Framing hypothesis, not shown: 23 % of unsupported claims accepted by Jev against 13 % by an LLM in the only published article (Towards AI)."
     bench_text: "At the 0.59 threshold, Jev 1.14 accepts 0 % of the unsupported claims (CI 0 to 3 %) while keeping 81 % of the supported ones. A small fictitious set, items translated from one another: the intervals are optimistic."
     sources:
@@ -1072,9 +1366,13 @@ sheets:
       - label_text: "Arize: TypeSafe Jev as an LLM judge"
         url: "https://arize.com/blog/typesafe-jev-llm-judge/"
   context.graph_search:
+    summary_text: "Searches a graph of the corpus's entities and their relations."
     purpose_text: "Search without vectors in a knowledge graph built once: the corpus's entities, their relations (with their evidence passages) and their summarized communities. Locally, the question's entities and their neighbours one hop away give the context's passages; globally, the closest communities each go through a « map » call."
-    when_text: "Use it for multi-hop questions (linking two procedures, two departments) and global ones (an overview of a theme), on a stable corpus. Avoid it for a simple fact: it loses on simple facts, wins on multi-hop and global questions. Avoid it too on a corpus that changes often: the graph and its summaries must be redone."
-    cost_text: "Building is the Build cost: by the rule (shipped graph), a few milliseconds and no token, hence a cheaper build than dense RAG; by the model (« Rebuild »), one call per passage then one per community, far dearer. An update redoes the document's extraction, the merge, the communities and the summaries touched. Each query costs one call (local) or three « map » calls (global), then the generation."
+    use_text: "For multi-hop questions (linking two procedures, two departments) and global ones (an overview of a theme), on a stable corpus."
+    avoid_text: "For a simple fact: it loses on simple facts, wins on multi-hop and global questions. Also on a corpus that changes often: the graph and its summaries must be redone."
+    cost_build_text: "By the rule (shipped graph), a few milliseconds and no token, hence cheaper than dense RAG; by the model (“Rebuild”), one call per passage then one per community, far dearer."
+    cost_update_text: "Redo the document's extraction, the merge, the communities and the summaries touched."
+    cost_query_text: "One call (local) or three “map” calls (global), then the generation."
     literature_text: "Framing hypothesis, supported: GraphRAG loses on simple facts, wins on complex reasoning, and a global query costs ~377 times a vector RAG (GraphRAG-Bench); it hallucinates on unanswerable questions (arXiv 2502.11371); its update costs ~100 times more (EraRAG). According to the framing, poisoning less than 0.05% of the corpus drops its accuracy from 95% to 50% (arXiv 2508.04276). The workshop's builder and local query draw on LightRAG, simplified; the shipped graph is computed by a rule, without a model."
     bench_text: ""
     sources:
@@ -1090,9 +1388,13 @@ sheets:
         url: "https://arxiv.org/abs/2410.05779"
   # V1.2 story 12 (CAP-7): RAPTOR, Corrective RAG's fallback.
   context.raptor_search:
+    summary_text: "Searches both the passages and the summaries that group them."
     purpose_text: "Search a tree of summaries built once: the passages clustered by closeness and summarized, then the summaries clustered and summarized in turn. The query scores every node of the tree together (the article's “collapsed tree”) and keeps the closest."
-    when_text: "Use it for overview questions that no single passage covers: a cluster's summary brings several documents together. Avoid it on a corpus that changes often: each change redoes the summaries of its branch, up to the root."
-    cost_text: "Building is the Build cost: by the rule (shipped tree), a few milliseconds and no token; by the model (“Rebuild”), one call per summary, bottom-up. An update chunks the touched document, places its passages and redoes the summaries of its branch. The query makes no call before the generation, but the context may carry summaries."
+    use_text: "For overview questions that no single passage covers: a cluster's summary brings several documents together."
+    avoid_text: "On a corpus that changes often: each change redoes the summaries of its branch, up to the root."
+    cost_build_text: "By the rule (shipped tree), a few milliseconds and no token; by the model (“Rebuild”), one call per summary, bottom-up."
+    cost_update_text: "Chunk the touched document, place its passages and redo the summaries of its branch."
+    cost_query_text: "No call before the generation, but the context may carry summaries."
     literature_text: "RAPTOR (Sarthi et al., 2024) recursively clusters and summarizes the passages, then searches every level of the tree; with GPT-4, it improves the best result on the QuALITY benchmark by 20 points of accuracy. The article embeds the passages (SBERT) and clusters them with Gaussian mixtures; the workshop clusters them by their words, for a shipped tree that is reproducible without an embedding model. The framing's hypothesis on derived content applies: each summary is a derived copy mixing several documents."
     bench_text: ""
     sources:
@@ -1101,9 +1403,13 @@ sheets:
       - label_text: "arXiv 2508.04276: derived content widens the attack surface"
         url: "https://arxiv.org/abs/2508.04276"
   fallback.retry:
+    summary_text: "If no passage is kept, rewrites the question and searches a second time."
     purpose_text: "Correct a search that found nothing: when the passage filter kept no passage, the active model rewrites the question, the search and the filter run once more; when nothing is left, the workshop answers “I don't know”."
-    when_text: "Use it when a wrong answer costs more than a refusal and the question may be badly worded. Avoid it when the filter rejects wrongly: the second search submits the original question to the filter again, and the refusal then hides an answer that is in the corpus."
-    cost_text: "Nothing at the build or the update (those of hybrid RAG). At the query, only when the filter kept nothing: one rewriting call, a second search, a second pass of the filter. An “I don't know” costs no generation."
+    use_text: "When a wrong answer costs more than a refusal and the question may be badly worded."
+    avoid_text: "When the filter rejects wrongly: the second search submits the original question to the filter again, and the refusal then hides an answer that is in the corpus."
+    cost_build_text: "Nothing more than hybrid RAG."
+    cost_update_text: "Nothing more than hybrid RAG."
+    cost_query_text: "Only when the filter kept nothing: one rewriting call, a second search, a second pass of the filter. An “I don't know” costs no generation."
     literature_text: "CRAG (Yan et al., 2024) judges the quality of the passages found with a light evaluator and, depending on its confidence, keeps them, completes them with a web search, or both. The workshop keeps the judgement (System One's passage filter) and replaces the web search, missing offline, with a rewrite and a second search in the same corpus. Framing hypothesis, not demonstrated: a decision model would replace the intermediate LLM judges without any loss of quality."
     bench_text: ""
     sources:
@@ -1114,9 +1420,13 @@ sheets:
       - label_text: "jev-corrective-rag: a Corrective RAG with a decision model"
         url: "https://github.com/sudeshkar/jev-corrective-rag"
   fallback.abstain:
+    summary_text: "If no passage is kept, answers “I don't know” without calling the model."
     purpose_text: "Answer “I don't know” when the passage filter kept no passage, without a second attempt and without calling the model."
-    when_text: "Use it for a clear refusal at no cost when nothing useful was found (a question outside the corpus). Avoid it when the question can be reworded: the rewriting option tries a second search before refusing."
-    cost_text: "None: no build, no update; at the query, an “I don't know” replaces the generation, zero token."
+    use_text: "For a clear refusal at no cost when nothing useful was found (a question outside the corpus)."
+    avoid_text: "When the question can be reworded: the rewriting option tries a second search before refusing."
+    cost_build_text: "Nothing."
+    cost_update_text: "Nothing."
+    cost_query_text: "An “I don't know” replaces the generation, zero token."
     literature_text: "CRAG (Yan et al., 2024) triggers a corrective action when its passages are judged wrong; abstaining is the simplest action, with no further search. Framing hypothesis, not demonstrated: a decision model would replace the intermediate LLM judges without any loss of quality."
     bench_text: ""
     sources:
@@ -1125,11 +1435,35 @@ sheets:
       - label_text: "Towards AI: Jev as a judge of claim verification (23 % against 13 %)"
         url: "https://pub.towardsai.net/jev-as-a-judge-for-rag-claim-verification-7b356619814c"
   context.wiki_pages:
+    summary_text: "Answers from a wiki of pages compiled once from the sources."
     purpose_text: "Compile the sources once into a wiki of Markdown pages (a page per document, one per concept several documents share, an index of every page, linked by [[page]] links), check it with a lint pass, then answer from the pages the model picks in the index: Andrej Karpathy's LLM Wiki pattern, implemented here by hand."
-    when_text: "To use for a stable knowledge base of a few hundred documents, read by humans: a concept page gathers what several sources say about one subject. To avoid if the sources change fast (each update recompiles pages) or if grounding matters: the page is a synthesis, not the source."
-    cost_text: "Build: compile every page; by the shipped rule, a few milliseconds and no token, hence a build and an update cheaper than dense RAG; by the model (“Rebuild”), one call per page, far more expensive, whose estimate is shown apart, out of the sums. Update: recompile the pages the touched document feeds (its page, those of its concepts, the index), then run the lint. Query: one call to pick the pages in the index, then the generation."
+    use_text: "For a stable knowledge base of a few hundred documents, read by humans: a concept page gathers what several sources say about one subject."
+    avoid_text: "If the sources change fast (each update recompiles pages) or if grounding matters: the page is a synthesis, not the source."
+    cost_build_text: "Compile every page: by the shipped rule, a few milliseconds and no token; by the model (“Rebuild”), one call per page, far more expensive, whose estimate is shown apart, out of the sums."
+    cost_update_text: "Recompile the pages the touched document feeds (its page, those of its concepts, the index), then run the lint."
+    cost_query_text: "One call to pick the pages in the index, then the generation."
+    cost_note_text: "By the shipped rule, the build and the update are cheaper than dense RAG's."
     literature_text: "Framing hypothesis, not studied on volume: the LLM Wiki would match RAG on a few hundred documents, then fall behind. A study (24 papers, 13 questions) finds the wiki better at synthesis and RAG better at grounding, for about 21 times more tokens (arXiv 2605.18490). Framing hypothesis, partly supported: it costs more at indexing and at update when a model compiles the pages. The wiki shipped here is compiled by a rule, without a model: it only costs more once rebuilt by the model."
     bench_text: ""
     sources:
       - label_text: "arXiv 2605.18490: LLM Wiki and RAG on 24 papers and 13 questions, about 21 times more tokens"
         url: "https://arxiv.org/html/2605.18490v1"
+
+# Q13: the LLM Wiki exported as OKF and its sheet. Sources read on 2026-12-21: the OKF v0.3
+# specification (github.com/open-knowledge-format/open-knowledge-format, SPEC.md) and the
+# AGENTS.md page (agents.md).
+wiki_okf:
+  button_text: "Export as OKF, without the HR pages"
+  hint_text: "Downloads the wiki as a zip file of Markdown pages in the OKF format, without the pages drawn from documents restricted to HR: a link to one of them becomes its plain name. Nothing leaves your computer."
+  failed_text: "The export failed: try again."
+  title_text: "OKF, a format for exchanging knowledge"
+  what_text: "OKF (Open Knowledge Format) is a folder of Markdown files, each one starting with a header that says what it is about, where it comes from and who wrote it. No tool is required: anyone who can open a text file can read it."
+  why_text: "It exists so that tools and agents can exchange knowledge together with its provenance (the documents it comes from) and its freshness (who wrote it, and when). The wiki exported here follows version 0.3: one page per document and per concept, an index and a log."
+  agents_text: "Do not mistake it for AGENTS.md: that file gives working instructions to an agent inside a repository (how to build, test, write). OKF describes concepts and cites their sources: it says what is known, not what to do."
+  links_text: "The workshop wiki's [[links]] are not OKF links. On export, each one becomes an ordinary Markdown link to the page's file; with no target page, the link is kept and stays broken, which OKF allows."
+  sources_text: "Sources, read on 21 December 2026 (OKF specification read: version 0.3)"
+  sources:
+    - label_text: "Open Knowledge Format: specification and repository"
+      url: "https://github.com/open-knowledge-format/open-knowledge-format"
+    - label_text: "AGENTS.md: a format of instructions for coding agents"
+      url: "https://agents.md/"

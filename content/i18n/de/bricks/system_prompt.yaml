@@ -1,15 +1,18 @@
 # German translation of content/bricks/system_prompt.yaml (languages 3/5, AD-19): same
 # fields, same paragraphs.
 label_text: System-Prompt
+summary_text: "Die Anweisungen, die vor dem Gespräch stehen."
 category_text: Prompt Engineering
 hosting_text: Lokal
 explanation_text:
-  - >-
-    Der [[g:system_prompt|System-Prompt]] ist eine Anweisung, die der [[g:harness|Harness]] vor die Unterhaltung setzt: Rolle,
-    Ton, Sprache, einzuhaltende Regeln. Der Benutzer sieht sie nicht in der Unterhaltung,
-    aber das Modell liest sie bei jedem Aufruf erneut.
-  - "Ändern Sie sie, um die Antwort bei gleicher Nachricht wechseln zu sehen."
-  - >-
-    In Coding-Agenten stammt diese Anweisung oft aus hierarchischen Kontextdateien
-    (AGENTS.md, CLAUDE.md): eine Datei im Projektstamm, weitere in Unterordnern, die der
-    Harness zusammensetzt und vor die Unterhaltung stellt.
+  - title_text: "Kurz gesagt"
+    blocks:
+      - "Der [[g:system_prompt|System-Prompt]] ist eine Anweisung, die der [[g:harness|Harness]] vor die Unterhaltung setzt: **Rolle, Ton, Sprache, einzuhaltende Regeln**."
+  - title_text: "So funktioniert es"
+    blocks:
+      - "Der Benutzer sieht sie nicht in der Unterhaltung, aber das Modell liest sie **bei jedem Aufruf** erneut."
+      - "Ausprobieren: Ändern Sie die Anweisung und sehen Sie, wie sich die Antwort bei gleicher Nachricht ändert."
+  - title_text: "Mehr dazu: Coding-Agenten"
+    fold: true
+    blocks:
+      - "In Coding-Agenten stammt diese Anweisung oft aus **hierarchischen Kontextdateien** (AGENTS.md, CLAUDE.md): eine Datei im Projektstamm, weitere in Unterordnern, die der Harness zusammensetzt und vor die Unterhaltung stellt."

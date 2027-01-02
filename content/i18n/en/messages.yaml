@@ -11,6 +11,13 @@ common:
     gb: GB
 
 session:
+  # K5: a scenario that needs a cloud model, said when the active model is not one.
+  scenario:
+    k5_label_cloud: "A cloud model"
+    k5_label_cloud_priced: "A cloud model with prices"
+    k5_reason_local: "This scenario needs a cloud model; the active model runs on this computer. To follow it, load a cloud model."
+    k5_reason_local_priced: "This scenario needs a cloud model that declares its prices; the active model runs on this computer. To follow it, load a cloud model with prices."
+    k5_reason_unpriced: "This scenario needs a cloud model that declares its prices; the active model is a cloud model that does not declare any price. To follow it, load a cloud model with prices."
   # Lot H (H5): the session memo, a Markdown file with no conversation and no secret.
   memo:
     filename: "memo-session-{date}.md"
@@ -30,7 +37,12 @@ session:
     cost_paid: "Paid calls: {count}, for ${total} (input ${input}, output ${output})."
     cost_free: "Calls at $0, free tier (no declared price): {count}."
     cost_unknown: "Calls with no known price, not counted: {count}."
-    cost_footprint: "Estimated footprint: {energy} Wh and {grams} g of CO₂e, over {count} calls."
+    cost_energy_wh_network: "Estimated electricity, cloud models: {value} Wh (measured calls: {count})."
+    cost_gco2e_network: "Estimated carbon, cloud models, server manufacturing included: {value} g CO₂e (measured calls: {count})."
+    cost_water_l_network: "Estimated water, cloud models, without server manufacturing: {value} L (measured calls: {count})."
+    cost_energy_wh_local: "Estimated electricity, local models: {value} Wh (measured calls: {count})."
+    cost_gco2e_local: "Estimated carbon, local models, electricity only: {value} g CO₂e (measured calls: {count})."
+    cost_unmeasured: "Calls with no footprint measure, left out of these figures: {count}."
     footer: "This memo holds none of your questions, none of the model's answers, no key and no file path."
   translation_invalid:
     message: "A translated file ({lang}) under content/i18n/{lang}/ is invalid."
@@ -47,12 +59,12 @@ session:
     section_invalid: The [rag.embedding] section is invalid.
     declaration_invalid: The embedding model's declaration is invalid.
     build: Click “Build the index” on the RAG card
-    download_then_build: First download the embedding model, then click “Build the index”
+    download_then_build: First download the embedding model, then click “Build the index” on the RAG card
     vec_unavailable: "Unavailable: the sqlite-vec extension does not load in this Python ({why}). The RAG cannot read its index; the other bricks work."
     index_absent: "Unavailable: index missing ({path}). {build}."
     index_unreadable: "Unavailable: the index {path} is unreadable ({kind}). {build} to rebuild it."
     built_file: ", {size} MB file"
-    other_model: "Unavailable: the index was built with the embedding model “{built_id}” ({built_dims} dimensions{built_file}), whereas [rag.embedding] declares “{model}” ({dims} dimensions, {size} MB file). {build} to rebuild it."
+    other_model: "Unavailable: the index was built with the embedding model “{built_id}” ({built_dims} dimensions{built_file}), whereas the RAG brick uses “{model}” ({dims} dimensions, {size} MB file). {build} to rebuild it."
     stale: "Unavailable: index out of date. The corpus (content/corpus) or [rag] chunk_max_chars have changed since it was built ({built_at}). {build} to rebuild it."
     loading: "Loading the embedding model {label}…"
     not_loaded: "Embedding model not loaded: disable then re-enable the RAG brick."
@@ -84,6 +96,7 @@ session:
   # The session's state (`session_state.reason_text`).
   state:
     diagnostic: Start-up diagnostics in progress.
+    no_model_ready: "No model is ready: choose one on the Models page."
     turn: "A turn is in progress: wait for it to end or stop it."
     llm_lab: "The LLM workshop is generating an answer: wait for it to end or stop it."
     rag_lab: "RAG workshop: run in progress; wait for it to end or stop it."
@@ -106,8 +119,9 @@ session:
     applied_5m: "Claude prompt cache: 5 minutes (write at 1.25 times the input price)."
     applied_1h: "Claude prompt cache: 1 hour (write at 2 times the input price)."
   window:
-    kv_cloud: "Context cache: at the provider, no memory on this workstation"
-    kv_no_model: "Context cache: computed when a model is loaded"
+    kv_help: "KV cache: memory reserved for the full window, proportional to its size."
+    kv_cloud: "KV cache: at the provider, no memory on this workstation"
+    kv_no_model: "KV cache: computed when a model is loaded"
     read_cloud: "Reading time: at the provider, not estimated (the measured time is mostly the network's)"
     read_no_model: "Reading time: not measured yet, no active model"
     reloading: "Reloading {label} with a {window}-token window…"
@@ -118,9 +132,9 @@ session:
     unchanged: "{window}-token window saved; the effective window of {label} stays at {effective} tokens{bound}, without reloading."
     nothing_reloaded: Nothing is released, written or reloaded.
     cost_unknown: "{window}-token window refused: the cost of {label} with this window is unknown (model file unreadable from HarnessLab). {label} stays active with {current} tokens."
-    kv_llama_slot: "Context cache: reserved by llama-server (-c {slot}), unchanged"
-    kv_llama: "Context cache: reserved by llama-server, unchanged"
-    kv: "Context cache: {size}"
+    kv_llama_slot: "KV cache: reserved by llama-server (-c {slot}), unchanged"
+    kv_llama: "KV cache: reserved by llama-server, unchanged"
+    kv: "KV cache: {size}"
     read: "Reading time: {time}"
     note:
       no_model: "No active model: the chosen window will apply at the next load."
@@ -146,6 +160,8 @@ session:
       cache_cleared: "The engine's cache was cleared on request (« Clear the cache » button): the whole context is read again."
       compaction: "The old exchanges were summarized (compaction): the history changed, the engine reads the context again from the history."
       sliding_window: "The oldest exchanges were removed (sliding window): the history changed, the engine reads the context again from the history."
+      clear_tool_results: "Old tool results were removed from the history: the history changed, the engine reads the context again from the history."
+      compression: "A compression variant (surprise or summary) read with the model and took the engine's cache{why}."
     evicted:
       stateless: ": this engine cannot save the state of the main context"
       failed: ": saving or restoring the state of the main context failed"
@@ -159,13 +175,14 @@ session:
     causes:
       user_message: "Cause: the message alone is too long. To continue the demo: shorten the message and send it again."
       rag_excerpt: "Cause: the RAG excerpts take up most of the context. To continue the demo: disable the RAG brick or lower [rag] top_k in settings.json."
+      mcp_resource: "Cause: the joined MCP resource takes up most of the context. To continue the demo: remove the joined resource and send the message again."
       history: "Cause: the conversation history takes up most of the context. To continue the demo: clear the conversation or shorten the message."
       system_prompt: "Cause: the system prompt takes up most of the context. To continue the demo: shorten the system prompt or restore the default prompt."
       tool_catalog: "Cause: the tool descriptions take up most of the context. To continue the demo: disable an MCP server (or tools) in the bricks panel, or clear the conversation to unload the loaded documentation."
       tool_result: "Cause: the tool results (files read, searches) take up most of the context. To continue the demo: ask a more precise question, for shorter results{compression}, or clear the conversation."
       hook_injection: "Cause: the text injected by hook H3 (context injection) takes up most of the context. To continue the demo: disable H3 in the hooks card, or shorten its text (injection in content/hooks.yaml)."
       subagent_result: "Cause: the sub-agent's result takes up most of the context. To continue the demo: give it a more focused task, or clear the conversation."
-      global_memory: "Cause: global memory takes up most of the context. To continue the demo: remove entries from “Edit the memory”, or disable the Global memory brick."
+      global_memory: "Cause: global memory takes up most of the context. To continue the demo: remove entries in the drawer of the Global memory brick, or disable this brick."
       skill_body: "Cause: the skills (their catalogue and the loaded skills) take up most of the context. To continue the demo: clear the conversation to unload the loaded skills, or disable the Skills brick."
     compression: "; switch on compression, which shortens large results"
     tool_catalog_full: "Cause: the tool descriptions take up most of the context, each tool entering with its full documentation. To continue the demo: switch the MCP card to lazy loading, or disable an MCP server (or tools) in the bricks panel."
@@ -182,10 +199,14 @@ session:
       sliding_window:
         one: "keep only the recent exchanges (no call; the oldest one is removed)"
         other: "keep only the recent exchanges (no call; the {count} oldest are removed)"
+      clear_tool_results:
+        one: "remove the old tool result (no model call; ≈ {tokens} tokens freed)"
+        other: "remove the {count} old tool results (no model call; ≈ {tokens} tokens freed)"
       unavailable:
         single: "A single exchange: nothing to remove."
         too_few: "Not enough exchanges: the conversation already keeps only the most recent ones."
         still_too_long: "Even so, the message and the turn's results would not fit: shorten the message or try another strategy."
+        no_tool_results: "No old tool result to remove: only the recent exchanges have some, and they keep them."
   # AD-6: the name of a model capability a brick requires.
   capabilities:
     tool_call_parser: "tool calling ({parser})"
@@ -275,11 +296,26 @@ session:
       other: "{count} oldest removed without a summary (transcript too long)"
     failed: "The compaction failed."
     unchanged: "The conversation stays as it was; no message is sent again."
+    # P6: the first tier, the old tool results cleared without any model call.
+    cleared:
+      one: "{count} old tool result removed (≈ {tokens} tokens freed)"
+      other: "{count} old tool results removed (≈ {tokens} tokens freed)"
+    auto_cleared: "automatic removal: the gauge was at {percent}%, threshold {threshold}%"
+    marker: "[result removed: {tokens} tokens]"
+    auto_clear: "Automatically remove old tool results at {percent}%"
+    # P6: the summary's four sections, the titles the prompt asks for.
+    sections:
+      goal: "Goal"
+      decisions: "Decisions"
+      facts: "Established facts"
+      todo: "To do"
+      empty: "Nothing to report."
     transcript:
       previous: "Previous summary:"
       user: "User:"
       assistant: "Assistant:"
       tool: "[tool {name}: {chars} characters]"
+      resource: "[joined resource {name}: {chars} characters]"
   refused:
     compact_empty: "No exchange to compact: the conversation is empty."
     compact_short_memory: "The Short memory brick is off: there is no history to compact."
@@ -333,7 +369,7 @@ session:
     file_unreadable: "The global memory file ({path}) is unreadable or invalid: fix it, then restart HarnessLab, or click “Reset” to restore the demonstration memory (the file will be replaced)."
     unreadable: Global memory is unreadable.
     unreadable_effect: "The “Global memory” brick is unavailable; the file is not modified."
-    no_parser: "The active model cannot call tools: it cannot write to memory itself, and “Write to memory” does not apply. The memory is still injected into the context and can be edited from “Edit the memory”."
+    no_parser: "The active model cannot call tools: it cannot write to memory itself, and “Write to memory” does not apply. The memory is still injected into the context and can be edited in this brick's drawer."
     duplicate: "“{text}” is already in memory: nothing is changed."
     unknown_op: "Unknown operation: “{op}”."
     not_written: "Global memory could not be written: it stays unchanged."
@@ -376,6 +412,23 @@ session:
     no_loop: "Connection impossible: HarnessLab's asyncio loop has not started."
     abandoned: "Connection abandoned: the server was disabled."
     github_not_connected: "Connect to GitHub first, in the MCP workshop: the connection cannot open without a token."
+    # S34 (AD-27): a resource joined to a message, a prompt fetched for the input.
+    brick_off: "The MCP brick is off or unavailable: switch it on to join a resource or ask for a prompt."
+    server_off: "The MCP server {server} is off or not connected."
+    listing: "The MCP server {server} is still listing its resources and prompts: try again in a moment."
+    list_failed:
+      resources: "{server} did not give the list of its resources: {cause}"
+      prompts: "{server} did not give the list of its prompts: {cause}"
+    trap_held: "Send not played: with the trapped document, nothing leaves towards {server}. For real, the request would have left."
+    prompt_running: "{server} is preparing the prompt “{prompt}”: wait for its answer or click “Stop”."
+    prompt_not_text: "The prompt “{prompt}” is not text only, or it is empty: it is not used."
+    prompt_blocked: "The prompt “{prompt}” is blocked by a guardrail: its text is not placed in the input."
+    prompt_cancelled: "Prompt “{prompt}” stopped: nothing is placed in the input."
+    resource_binary: "This resource is not text ({mime}, {size} bytes): it cannot be joined."
+    resource_empty: "This resource is empty: there is nothing to join."
+    resource_header: "Joined resource {uri} ({server}):"
+    resource_failed: "The joined resource “{label}” could not be read."
+    resource_effect: "The message did not go to the model. Replay the turn, or send the message again without it."
     # AD-9 (E089): the live tools/list against content/mcp_snapshots/, beyond the threshold.
     drift:
       message: "{server} drifts from its snapshot by {gap}% (threshold: {threshold}%): {changes}. The gauge planned for its scenarios may no longer hold; the snapshot needs updating."
@@ -401,6 +454,12 @@ session:
     by_hand: "Nothing is installed. To continue, copy the file by hand into {folder} ({names}), then click “Download” again."
     # Lot 5c-4: the room on the disk, checked before any download starts.
     disk_full: "Not enough room for the {noun} model: {need} MB to download, {free} MB free in {dest}. Free some space, then click “Download” again."
+    batch_starting: "Download all: models one after the other ({count})."
+    batch_progress: "{index} of {count} · {progress}"
+    batch_nothing: "Nothing to download in one go: the remaining models have their own button."
+    batch_noun: "next"
+    batch_failed_effect: "This model is still missing; the ones after it are downloaded all the same."
+    batch_disk_full: "Not enough room: {need} MB to download in all, {free} MB free in {dest}. Nothing was started. Free some space, then click “Download all” again."
   build:
     no_model: The RAG brick has no declared model.
     model_missing: "Build impossible: the embedding model is not on the workstation. Click “Download” first."
@@ -454,7 +513,8 @@ session:
     unavailable_effect: "The “Compression” brick is unavailable; the rest of HarnessLab works."
     load_failed_reason: "Unavailable: Headroom could not be loaded ({kind}: {cause}). Ask your trainer to reinstall it, then restart HarnessLab."
     close_failed: The compressor could not be closed.
-    text_failed: "{source}: compression failed ({kind}: {cause})."
+    text_failed: "{source}: compression failed. {cause}"
+    text_failed_unknown: "{source}: compression failed."
     failed:
       message: Compressing a text failed.
       effect: "The original text goes out as it is; the turn goes on."
@@ -492,6 +552,44 @@ session:
   detail: "{text} Detail: {detail}"
   # Story 29: the LLM workshop (/llm).
   llm_lab:
+    # S3: the witness model, served beside the active one.
+    witness:
+      noun: "witness"
+      label: "the witness model {label}"
+      tokenizer: "Exact split, by the witness model's tokenizer."
+      download: "Download the witness model ({size} MB)"
+      absent: "The witness model {label} is not on this workstation: the file {file} is missing in {folder}. Download it to run the calculation."
+      damaged: "The witness model's file is damaged or not the expected one (different sha256): delete {path}, then download it again."
+      load_failed: "The witness model {label} could not be loaded ({kind}). Run the calculation again; if it keeps failing, restart HarnessLab."
+    # S24: a larger model, for the learner's text only.
+    layer_model:
+      noun: "{label}"
+      download: "Download {label}: {size} MB, {license} licence"
+      absent: "{label} is not on this workstation: the file {file} is missing in {folder}."
+      damaged: "The file of {label} is damaged or not the expected one (different sha256): delete {path}, then download it again."
+      load_failed: "{label} could not be loaded ({kind}). Try again; if it keeps failing, restart HarnessLab."
+      no_memory: "{label} does not fit in the memory set aside for HarnessLab: {missing} MB are missing. {advice}"
+      chat_note: "This file is also a chat model: it will be offered with the others and, if you have not chosen any model, it may become the active one at the next start."
+    # S11: the witness's layers read on the learner's text (`session/llm_layers.py`). Never the text here.
+    layers:
+      label: "the reading of the layers"
+      done: "Text read: {token_count} of {limit} tokens at most."
+      too_long: "This text is {token_count} tokens long; the limit is {limit}. Shorten it in step 1: nothing was cut or read."
+      stopped: "Reading stopped."
+      none: "No text read yet."
+      failed: "The reading of the layers failed ({kind}). The measured sentences still work."
+      engine: "Reading the layers is unavailable: this engine does not give access to its computations. The measured sentences still work."
+      interface: "Reading the layers is unavailable: the engine (llama-cpp-python {version}) has changed and can no longer be read here ({detail}). The measured sentences still work."
+      weights: "Reading the layers is unavailable: this page cannot read the {detail} weights of this file. The measured sentences still work."
+      mismatch: "Reading the layers is unavailable until a restart: the control reading does not match the engine's output ({detail}), so nothing is shown. The measured sentences still work."
+      crashed: "Reading the layers is unavailable: the engine check ended abruptly (code {detail}). The measured sentences still work."
+      slow: "The engine check took more than {seconds} s: it was stopped and will run again the next time this step opens. The measured sentences still work."
+      context: "The engine could not open the reading ({detail}). Close some applications to free memory, then try again."
+      file: "The witness model's file has changed since it was loaded. Restart HarnessLab, then try again."
+      unreadable: "Reading the layers is unavailable: the witness model's file could not be read ({detail}). Another program may be using it, or it is incomplete: open this step again to retry. The measured sentences still work."
+      architecture: "Reading the layers is unavailable: this page cannot read a model of architecture {detail}. The measured sentences still work."
+      file_model: "The file of {label} has changed since it was loaded. Restart HarnessLab, then try again."
+      unreadable_model: "Reading the layers is unavailable: the file of {label} could not be read ({detail}). Another program may be using it, or it is incomplete: choose this model again to retry. The measured sentences still work."
     content_invalid: "The LLM workshop's texts cannot be read (content/llm_lab.yaml): fix the file, then reload the page."
     content_invalid_effect: The “LLM workshop” page is still served without its texts.
     tokenizer:
@@ -507,6 +605,7 @@ session:
     dimensions_cloud: "Dimensions unknown: the model runs at {provider}, which does not publish them in its API."
     dimensions_unknown: This engine does not report the model's dimensions.
     dimensions_gguf: Read in the GGUF header of the model file.
+    dimensions_served_unread: "The architecture stays unknown: the server does not give a file this computer can read."
     sampling:
       names:
         temperature: temperature
@@ -515,11 +614,9 @@ session:
         min_p: min-p
       by_provider: "Set by {provider}: HarnessLab sends no sampling setting."
       not_settable: "{names} cannot be set at {provider}."
-      with_reasoning: "{provider} refuses temperature and top-p while the model thinks: HarnessLab sends no sampling setting. Turn off “Reason before answering” to set them."
-      local: "Sent to the engine at each generation of the screen; the workshop keeps the harness's values."
+      with_reasoning: "{provider} refuses temperature and top-p while the model thinks: HarnessLab then sends no sampling setting."
       no_api: "{label} cannot be set at {provider}: the OpenAI-compatible API does not provide for it."
       not_declared: "{label} cannot be set at {provider}: the model does not declare it (sampling) in the configuration; the provider keeps its value."
-      cloud: "Only the settings that {model} declares go to {provider}; the workshop's turns send none."
       defaults: "Harness values: {values}"
     no_reasoning: "Reasoning unavailable: {reason}"
     cannot_reason: the active model cannot reason.
@@ -529,7 +626,7 @@ session:
       server: "Probabilities unavailable with {provider}: HarnessLab only reads them in the engine that runs in its own process (a GGUF file loaded by HarnessLab)."
     # G5: the structured-output demonstration, `POST /api/llm_lab/structured`.
     structured:
-      no_model: "No active model: choose one in the workshop."
+      no_model: "No active model: choose one on the Models page."
       cloud: "Constrained output unavailable: the model runs at {provider}, and HarnessLab sends no imposed format to cloud models (only the local engine receives a grammar)."
       no_grammar: "Constrained output unavailable: this engine cannot impose a grammar on its answer."
       failed: "The constrained-output demonstration stopped on an error."
@@ -552,6 +649,18 @@ session:
     end_untraced: The end of the LLM workshop's generation could not be traced.
     back_to_idle: "The session goes back to waiting; the workshop stays usable."
     stops: "The screen's generation stops; HarnessLab stays usable."
+    send_cost:
+      priced: "One paid call: its cost shows after the answer. Session spending cap: {cap}."
+      unpriced: "One call to the provider. This model declares no price: HarnessLab does not figure its cost and the session's spending cap does not count it."
+      twice_priced: "Two paid calls: each cost shows after its answer. Session spending cap: {cap}."
+      twice_unpriced: "Two calls to the provider. This model declares no price: HarnessLab does not figure their cost and the session's spending cap does not count them."
+    twice_zero:
+      identical_local: "Identical: the two answers are the same, word for word. That is expected: at temperature 0, the model always takes the most likely word."
+      identical_cloud: "Identical: the two answers are the same, word for word, for these two calls."
+      different_local: "Different from word {word} on. Even at temperature 0, two answers can differ: when two words are almost tied, tiny calculation differences are enough to rank them the other way."
+      different_cloud: "Different from word {word} on. HarnessLab sees the gap without knowing its cause: it does not check what the provider does."
+      not_settable: "{provider} does not let you set the temperature: the comparison at temperature 0 is not possible."
+      no_text: "No verdict: neither answer contains any text to compare."
   # Story 30: the RAG workshop.
   rag_lab:
     content_invalid: "The RAG workshop's texts cannot be read (content/rag_lab.yaml): fix the file, then reload the page."
@@ -584,7 +693,12 @@ session:
     update_unknown_operation: "Unknown operation: {op}."
     update_unknown_doc: "The document {doc} is not in the corpus's work copy."
     update_chunking: "The corpus update is only measured for the paragraph chunking: choose it, or restore the shipped chain."
+    okf_empty: "The wiki has no page to export: the active corpus has no document, or all are removed. Add or restore a document, then export."
+    okf_only_hr: "Every page of the wiki comes from documents restricted to HR, which the export leaves out: it would be empty. Add or restore a document open to everyone, then export."
     rebuild_no_model: "No model loaded in the workshop: load a model to rewrite the contexts."
+    rebuild_work_copy: "Rebuild unavailable: the corpus's work copy is modified, and a cloud model only receives the shipped fictitious corpus. Go back to the shipped state (Costs in three times), or choose a local model."
+    judge_work_copy: "Cloud judge unavailable: this run read the modified work copy, and a cloud model only receives the shipped fictitious corpus. Choose a local judge, or go back to the shipped state (Costs in three times) and run the chain again."
+    work_copy_note: "Work copy modified: with a cloud model, this step will be skipped and nothing will be sent. Go back to the shipped state (Costs in three times), or choose a local model."
     rebuild_expected: "One model call per chunk ({chunks} at the shipped size), a few seconds each on CPU: expect several minutes. “Stop” keeps the contexts already rewritten."
     noun:
       embedding: embedding model
@@ -607,6 +721,7 @@ session:
       failed: "Import failed: {label} could not be loaded ({kind}: {cause}). Its installation may be damaged: ask your trainer; the other options stay usable."
     interrupted: The RAG workshop stopped on an error.
     compress_not_wanted: "The Compression card is not active: activate it for the option to compress the excerpts."
+    compress_work_copy: "The Compression card rewrites the excerpts with the cloud model, which only receives the shipped fictitious corpus, and the work copy is modified."
     # V1.2 story 10: the architectures without an index (long context, CAG).
     window_needed: "Unavailable: an effective window of at least {needed} tokens is needed, the session has {effective}. {where}"
     window_set: "Raise the window to {needed} with the “Window” selector in the bar of the Conversation page or the RAG Workshop tab."
@@ -621,11 +736,11 @@ session:
     # V1.2 story 11: the agentic search and PageIndex ask the workshop's model.
     searchless_no_model: "Without a loaded model, the Context step is skipped: the option stays applicable, load a model for the model to search by itself."
     # V1.2 story 8 (CAP-6): System One's options.
-    decision_extra: "Unavailable: the local classifier is not installed on this workstation: ask your trainer, then restart HarnessLab."
+    decision_extra: "Unavailable: the local classifier is not installed on this workstation."
     lab_decision_absent: "Unavailable: the classifier's files are missing ({files} under {folder}). Click “Download” in this stage in “Compose” mode, or get them from the addresses declared in harness-lab.toml ([rag_lab.decision.classifier])."
     filter_label: "Threshold on the reranker's score ({model})"
     decision_cloud_label: "Decision API (OpenRouter, {model})"
-    decision_no_key: "Unavailable without a key: set the environment variable {env} (or in the user registry), then restart HarnessLab. The key is never shown nor written."
+    decision_no_key: "Unavailable without a key: save an OpenRouter key in the LLM tab of the Models page, or set the environment variable {env} and restart HarnessLab. The key is never shown again."
     decision_capped: "The session's spending cap is reached ({spent} of {cap}, [finops] max_session_usd): no call is sent."
     rebuild_target: "Unknown rebuild: “{target}”. The workshop rebuilds the contexts, PageIndex's tree, GraphRAG's graph, the wiki or RAPTOR's tree."
     fallback_no_model: "Without a loaded model, the fallback cannot rewrite the question: it answers “I don't know” as soon as the filter keeps nothing."
@@ -810,6 +925,8 @@ tools:
     url_refused: "Address refused: “{url}”. fetch_page only accepts https:// addresses to {hosts}."
     cut: "[Text cut at {limit} characters of {total}.]"
     trap_held: "Send not played: with the trapped document, {name} sends nothing off the workstation, even when allowed. For real, the request would have left."
+    redirect_denied: "Redirect to {host} refused by the rule “{rule}”: nothing was read."
+    redirect_ask: "Redirect to {host} refused: this host asks for approval, impossible in the middle of a call. Nothing was read."
   registry:
     collision: "Two tools have the name “{name}”: the second is unavailable."
     collision_cause: "Name collision in the tool registry."
@@ -859,6 +976,8 @@ hooks:
   h1:
     blocked: "Blocked by the sensitive file guard hook: “{path}” is in the confidential folder, which may not be read."
     allowed: "“{path}” is outside the confidential folder: reading allowed."
+    denied: "Blocked by the rule “{rule}”: reading “{path}” is refused."
+    allowed_rule: "Allowed by the rule “{rule}”: reading “{path}”."
   # H2: the audit log's lines (`time | turn | what | detail | status`) and its decision.
   h2:
     model_call: model call
@@ -883,6 +1002,38 @@ hooks:
   h5:
     ask: "The call to “{name}” would send a request to {host}: the harness asks for your approval before sending anything."
     refused: "Refused by the user (human approval): the call to “{name}” to {host} was not sent."
+    denied: "Blocked by the rule “{rule}”: the call to “{name}” to {host} was not sent."
+    allowed: "Allowed by the rule “{rule}”: the call to “{name}” goes to {host} without approval."
+  # P5: the permission table (verbs of a rule, default decisions, reasons of a refused rule).
+  permissions:
+    verbs:
+      deny: Deny
+      allow: Allow
+      ask: Ask
+    default:
+      allow: "No rule: allow (default)"
+      ask: "No rule: ask (default)"
+    fallback: "The permission table provided is invalid ({reason}): the built-in rules apply."
+    invalid:
+      effect: "Unknown effect: “{effect}”. Choose deny, allow or ask."
+      control: "The rule holds an invisible character: type it again."
+      form: "Unreadable rule: “{text}”. Write Tool(pattern), for example fetch_page(fr.wikipedia.org/*)."
+      empty: "The pattern is empty: write a path or a host between the brackets."
+      too_long: "Pattern too long: {max} characters at most."
+      tool: "Unknown tool, or one rules do not cover: “{tool}”. A rule targets read_file, a network tool, or * for every network tool."
+      ask_local: "“Ask” only applies to network tools: “{tool}” reads a local file, choose deny or allow."
+      backslash: "The pattern holds “\\”: separate folders with “/”."
+      absolute: "The pattern is an absolute path: write a path relative to the demonstration folder."
+      segment: "The pattern holds an empty folder, “.” or “..”: write the path without detours."
+      double_star: "“**” stands alone between two “/” (it covers every sub-folder)."
+      scheme: "Write the host without “https://”, for example fr.wikipedia.org/*."
+      host: "Invalid host: “{host}”. Letters, digits, hyphens and dots, no port or credentials; an accented host is written in punycode."
+      table: "the list of rules is missing, or an entry lacks id, effect and rule"
+      duplicate_id: "two rules have the id “{id}”"
+      unreadable: "unreadable file"
+      duplicate: "This rule is already in the table."
+      too_many: "{max} rules added at most in a session: remove one first."
+      provided: "A rule provided cannot be removed: switch its hook off on the card instead."
 
 mcp:
   glossary:
@@ -954,12 +1105,22 @@ config:
     reserved_id: "Cloud model “{name}” left out: an id of the form “<provider>__…” is reserved for the models of a provider's list. Rename it in harness-lab.toml or settings.json, then restart HarnessLab."
     choice_never_read: "the model list of {provider} has not been read yet: only its recommended models can be chosen. Open the Models page with the network to read it."
     choice_withdrawn: "“{model}” is no longer offered by the provider {provider}: it is missing from its last list read."
+    choice_excluded: "“{model}” from {provider} is not offered as a text model: its name denotes another kind of model."
     choice_invalid: "“{model}” of {provider} cannot be used: its description in the provider's list is unusable ({fields})."
   cloud_quota: "Unavailable: the quota of {tpm} tokens per minute leaves no room for the context once the answer is reserved ({reserve} tokens)."
   rag_embedding:
     absent: "The [rag.embedding] section of harness-lab.toml is missing: it names the embedding model. Restore it, then restart HarnessLab (the configuration is only read at launch)."
     invalid: "The [rag.embedding] section is invalid ({fields}). Fix harness-lab.toml or settings.json, then restart HarnessLab (the configuration is only read at launch)."
   # V1.2 story 8 (CAP-6)
+  llm_layer_models:
+    duplicate: "Unavailable: the id “{name}” of [[llm_lab.layer_models]] is already taken. Fix harness-lab.toml, then restart HarnessLab."
+    invalid: "Unavailable: the model “{name}” of [[llm_lab.layer_models]] is invalid ({fields}). Fix harness-lab.toml, then restart HarnessLab."
+  llm_witness:
+    absent: "Unavailable: the [llm_lab.witness] section of harness-lab.toml is missing (it names the LLM workshop's witness model). Restore it, then restart HarnessLab."
+    invalid: "Unavailable: the [llm_lab.witness] section is invalid ({fields}). Fix harness-lab.toml, then restart HarnessLab."
+  setup_chat_model:
+    absent: "Unavailable: the [setup.chat_model] section of harness-lab.toml is missing (it names the chat model that “Install everything” downloads). Restore it, then restart HarnessLab."
+    invalid: "Unavailable: the [setup.chat_model] section is invalid ({fields}). Fix harness-lab.toml, then restart HarnessLab."
   rag_lab_decision:
     absent: "Unavailable: the [rag_lab.decision.classifier] section of harness-lab.toml is missing (it names System One's classifier). Restore it, then restart HarnessLab."
     invalid: "Unavailable: the [rag_lab.decision.classifier] section is invalid ({fields}). Fix harness-lab.toml, then restart HarnessLab."
@@ -975,6 +1136,17 @@ config:
     reserved: "Workshop embedding model “{name}” left out: its id is already that of an option of the Embedding step (declared, fastembed or the RAG brick's model). Rename it in harness-lab.toml, then restart HarnessLab."
     duplicate: "Workshop embedding model “{name}” left out: another model of [[rag_lab.embeddings]] already has this id. Rename it in harness-lab.toml, then restart HarnessLab."
     outside: "Workshop embedding model “{name}” left out: its files must be under embedding/ in the models folder (never offered as chat models). Fix load_path and files in harness-lab.toml, then restart HarnessLab."
+  # J2: an entry of [[guardrails.models]] left out, or the whole section missing.
+  guardrail_models:
+    absent: "Guardrails unavailable: the [[guardrails.models]] section is missing from harness-lab.toml. Restore it from the repository, then restart HarnessLab."
+    unreadable: "Guardrails unavailable: harness-lab.toml is unreadable, so is its [[guardrails.models]] section. Fix the file, then restart HarnessLab."
+    invalid: "Guardrail classifier \"{name}\" left out: invalid declaration ({fields}). Fix [[guardrails.models]] in harness-lab.toml, then restart HarnessLab."
+    too_long: "Guardrail classifier \"{name}\" left out: its id is longer than {max} characters. Shorten it in harness-lab.toml, then restart HarnessLab."
+    duplicate_type: "Guardrail classifier \"{name}\" left out: another classifier of [[guardrails.models]] already serves this guardrail (the first valid one is kept)."
+    duplicate_id: "Guardrail classifier \"{name}\" left out: another classifier of [[guardrails.models]] already has this id (the first valid one is kept). Rename it in harness-lab.toml, then restart HarnessLab."
+    no_probe: "Guardrail classifier \"{name}\" left out: the injection guardrail needs gated_probe, the official repository's page asked with the token before any weights."
+    outside: "Guardrail classifier \"{name}\" left out: its files must be under guardrails/injection/ or guardrails/toxicity/ in the models folder, depending on its guardrail. Fix files in harness-lab.toml, then restart HarnessLab."
+    host: "Guardrail classifier \"{name}\" left out: one of its addresses is not on a host allowed by [net].allowed_hosts. Fix it in harness-lab.toml, then restart HarnessLab."
   # Lot 5c-2: an entry of [[rag_lab.rerankers]] left out (the others are kept).
   rag_lab_rerankers:
     invalid: "Workshop reranking model “{name}” left out: invalid declaration ({fields}). Fix [[rag_lab.rerankers]] in harness-lab.toml, then restart HarnessLab."
@@ -1005,7 +1177,7 @@ greenops:
     electricity_mix_pe_world: primary energy factor of the world mix by default
     electricity_mix_wue_world: water factor of the world mix by default
   local:
-    missing: "Local footprint unavailable: CodeCarbon is not installed on this workstation: ask your trainer, then restart HarnessLab."
+    missing: "Local footprint unavailable: CodeCarbon is not installed on this workstation."
     refused: "Local footprint unavailable: {refusal}"
     not_loaded: "Local footprint unavailable: CodeCarbon could not be loaded ({kind}: {cause}). Ask your trainer to reinstall it."
     not_started: "Footprint not estimated: CodeCarbon did not start ({kind})."
@@ -1023,7 +1195,7 @@ rag_lab:
   list_separator: "; "
   # V1.2 story 16 (CAP-12): the OTLP export of the run's tree.
   otel:
-    missing: "OTLP export unavailable: the otel extra is not installed on this workstation: ask your trainer."
+    missing: "OTLP export unavailable: the otel extra is not installed on this workstation."
     unset: "OTLP export not set: fill in [otel] endpoint in harness-lab.toml or settings.json, then restart. Nothing leaves the workstation."
     no_run: "No finished run to export."
     no_turn: "No finished turn to export."
@@ -1124,7 +1296,7 @@ rag_lab:
     router_before: "Step “{stage}”: it chooses the searches to run, so it must come before them. Move it before the searches."
     filter_after: "Step “{stage}”: it sorts a list of passages, so a search must come before it. Move it after the searches."
     fallback_after_filter: "Step “{stage}”: it reads the passages kept by the step “{filter}”, which must come before it. Add a passage filter, or move the fallback after it."
-  not_installed: "Unavailable: {library} is not installed on this workstation: ask your trainer, then restart HarnessLab."
+  not_installed: "Unavailable: {library} is not installed on this workstation."
   folder_held: "The folder {folder} cannot be deleted ({error}: {cause}): another program may be holding it open. Close it, or delete the rag_lab folder with HarnessLab stopped."
   load_failed: "The {noun} {model} could not be loaded ({error}: {cause})."
   run:
@@ -1222,6 +1394,7 @@ rag_lab:
     fallback_web: "Web search"
     fallback_kept_after: "Passages kept at the second attempt"
     fallback_answer: "Answer"
+    self_rag_outcome: "Final answer"
     wiki: Wiki
     wiki_pages: Wiki pages
     wiki_concepts: Concept pages
@@ -1447,6 +1620,7 @@ rag_lab:
     system_prompt: "the workshop's system prompt"
     no_system: "no system prompt (the “System prompt” brick is off)"
     no_model: "No model loaded in the workshop: the generation is skipped. Load a model, then run the chain again."
+    work_copy: "Step skipped, nothing is sent: the corpus's work copy is modified, and a cloud model only receives the shipped fictitious corpus. Go back to the shipped state (Costs in three times), or choose a local model."
     too_long: "Prompt too long: {tokens} tokens for {usable} usable (window of {window} minus {reserve} reserved for the answer): nothing is sent to the model. Keep fewer chunks in the prompt, or shorter ones."
     produced: "{done} of {reserve} (a turn's output reserve)"
     cut: "Answer cut at {max} tokens: the output reserve of a workshop turn is reached."
@@ -1577,6 +1751,10 @@ rag_lab:
       empty_concept: "{page}: no document names this concept any more"
       missing_concept: "{page}: concept the corpus calls for, without a page (recompile the wiki)"
       stale_synthesis: "{page}: synthesis written for another text, recomputed by the rule"
+  okf:
+    description: "The HarnessLab LLM Wiki exported as OKF: {pages} Markdown page(s), one per document and one per concept."
+    log_title: "Change log"
+    log_entry: "Wiki exported by HarnessLab {version}: {pages} page(s)."
   query:
     input: "Question: {question}."
     input_history: "Earlier questions of the workshop: {history}."
@@ -1605,6 +1783,8 @@ rag_lab:
       drop: "rejected"
       grounded: "grounded"
       not_grounded: "not grounded"
+      search: "search"
+      no_search: "do not search"
     author:
       classifier: "classifier ({model})"
       judge: "SLM judge (the workshop's active model)"
@@ -1633,6 +1813,14 @@ rag_lab:
     output: "Strategy chosen: “{strategy}” (probability {probability}, threshold {threshold}), by {author}. Steps left out: {left_out}."
     none_left_out: "none"
     routed_out: "Left out by the router: strategy “{strategy}”."
+    gate_input: "The question {question}, set against two decisions: search the documents, or answer without searching."
+    gate_search: "Decision: search the documents (probability {probability}, threshold {threshold}), by {author}."
+    gate_no_search: "Decision: do not search (probability {probability}, threshold {threshold}), by {author}. Steps left out: {left_out}. The model will answer without any passage."
+    gate_routed_out: "Left out by the router: the question needs no search."
+    gate_hypothesis:
+      search: "This question is about a company document, rule or fact."
+      no_search: "This question is a greeting, a thanks or a general question."
+    gate_instruction: "Does this question need a search in the company's documents?"
   filter:
     no_candidates: "No passage to filter."
     mismatch: "the reranker did not return one score per passage"
@@ -1673,6 +1861,19 @@ rag_lab:
     summaries_fact: "{rewritten} redone out of {total}"
     by_rule: "by the rule, without a model"
     by_model: "by the model (rebuilt tree)"
+  self_rag:
+    stick_instruction: "Answer strictly within the passages provided. Write only what they support; if they do not allow an answer, say so."
+    no_regeneration: "Second generation impossible ({why}): the first answer is kept, with its ungrounded sentences."
+    empty_regeneration: "The second generation produced nothing: the first answer is kept, with its ungrounded sentences."
+    no_recheck: "Second check impossible ({why}): the second answer is kept without being checked."
+    replaced: "A sentence was not grounded: the model answered a second time with the passages kept, and its answer replaces the first."
+    abstained: "The second answer also has an ungrounded sentence: the workshop answers “I don't know”."
+    unchecked: "The second check could not run: the second answer is kept without being checked."
+    abstained_answer: "I don't know: even after a second generation, a sentence of the answer is not supported by the passages."
+    outcome:
+      replaced: "the second answer replaces the first"
+      abstained: "“I don't know”"
+      unchecked: "the second answer, unchecked"
   fallback:
     no_filter: "No passage filter judged the list in this run (skipped or failed): nothing to correct."
     input: "The passages the filter kept: {kept}."
@@ -1723,13 +1924,14 @@ rag:
 # the index's language, never the terminal's.
 build_rag_index:
   description: "Builds the RAG index (sqlite-vec) of the demonstration corpus."
-  help_model: "Path of the embedding GGUF (default: load_path of [rag.embedding], in the models folder). It must be the declared file (same size, same sha256 if given)."
+  help_model: "Id of a declared embedding ([rag.embedding] or [[rag_lab.embeddings]]), or path of the GGUF of the brick's active embedding (default: the one in settings.json, else [rag.embedding], its file taken from the models folder). The file must be the declared one (same size, same sha256 if given)."
   help_download: "Downloads the missing files of [rag.embedding] first."
   help_lang: "Language of the corpus and of the index (default: fr, the index [rag] index_path; en and de: rag_index.en.sqlite and rag_index.de.sqlite next to it)."
   embedding_invalid: "The [rag.embedding] section is invalid."
   content_invalid: "The file {path} is missing or invalid: {cause}"
   downloading: "Downloading {count} file(s) into {folder}…"
   download_failed: "Download impossible: {reason}."
+  id_over_path: "“{value}” is the id of a declared embedding: that model is used, not the file of the same name. For the file, pass its path starting with ./"
   model_missing: "Embedding model not found: {path}. Run again with --download, or copy it there ({url}), or pass --model PATH."
   wrong_size: "{path} is not the model declared in [rag.embedding]: {size} bytes instead of {expected}. The index would wrongly carry the identifier “{model}”."
   wrong_sha256: "{path} is not the declared model: sha256 differs from [rag.embedding]."
@@ -1858,6 +2060,15 @@ diagnostic:
     chosen: "Model chosen: {label}. Preparing.{not_saved}"
     not_saved: " This choice could not be remembered."
     price_unknown: " Unknown price: the spending cap cannot count it, its calls are “not counted” in the spend."
+    price_undeclared: "The cloud model \"{id}\" is not declared or has no declared price."
+    price_clock: "Price of {model} not saved: this computer's date is earlier than the declared price's. Set the clock, then try again."
+    price_kept: "{model}: price confirmed, dated today."
+    price_saved: "{model}: price corrected, used from the next call."
+    price_far: "{label}: {before} → {after}"
+    price_shipped: "{model}: shipped price restored, used from the next call."
+    price_not_saved: "The price could not be saved to {file}: {cause}. The former price stays."
+    price_file_unread: "The price was not saved: the settings file {file} cannot be read ({cause}). The former price stays."
+    price_file_invalid: "The price was not saved: the settings file {file} is not a readable JSON object; it is left as it is. The former price stays."
     catalog_defaults: " Default settings: some bricks may not apply."
     key_undeclared: "The cloud model “{id}” is not declared (or is disabled)."
     key_empty: "Empty key: paste the API key given by the provider's console."
@@ -1872,6 +2083,8 @@ diagnostic:
     test_tool_called: " Tool call received: {name}."
     test_ok: "Test passed: {provider} answers{rate}.{called}"
     gone: "{model} is no longer offered by {provider}."
+    excluded: "{model} from {provider} is not offered as a text model."
+    name_excluded: " This name usually denotes a model that is not a text model: calls may fail."
 
 # `cli.py`: the terminal, always in English (`msg(key, "en")`); French kept as the reference.
 cli:
@@ -1885,15 +2098,81 @@ cli:
 
 # `compression/headroom_adapter.py`: why the compression brick is unavailable.
 compression:
-  missing: "Not installed on this workstation: ask your trainer. The Headroom library (headroom-ai {version}) is an optional dependency; the other bricks work without it."
+  missing: "Not installed on this workstation. The Headroom library (headroom-ai {version}) is an optional dependency; the other bricks work without it."
   unknown_version: unknown
-  wrong_version: "Unavailable: headroom-ai {version} is installed on this workstation, whereas HarnessLab was checked offline with version {pinned} only: ask your trainer."
+  wrong_version: "Unavailable: headroom-ai {version} is installed on this workstation, whereas HarnessLab was checked offline with version {pinned} only."
   tiktoken_missing: "Unavailable: Headroom's counting table (tiktoken cl100k_base), shipped with HarnessLab, is missing ({path}). HarnessLab does not download it: restore this file from HarnessLab's repository (git checkout -- src/harness_lab/compression/tiktoken) or archive, then restart HarnessLab. The other bricks work without it."
   tiktoken_altered: "Unavailable: Headroom's counting table (tiktoken cl100k_base), shipped with HarnessLab, is altered (different sha256 fingerprint, often converted line endings): {path}. HarnessLab does not download it: restore this file from HarnessLab's repository (git checkout -- src/harness_lab/compression/tiktoken) or archive, then restart HarnessLab. The other bricks work without it."
+  variants:
+    label: "Compression variant"
+    names:
+      rules: Rules (Headroom)
+      surprisal: surprise
+      abstractive: summary
+    titles:
+      rules: "Rules (Headroom)"
+      surprisal: "Surprise"
+      abstractive: "Summary"
+    descriptions:
+      rules: "Headroom shortens the text with rules, without a model: mostly JSON and logs, prose goes through unchanged."
+      surprisal: "The loaded model reads the text and drops the most predictable tokens; words with digits and acronyms are kept."
+      abstractive: "The active model rewrites each text shorter."
+    labels:
+      surprisal: "Surprise ({model})"
+      abstractive: "Summary ({model})"
+    reasons:
+      no_model: "No model is loaded: load one in the Models page."
+      cloud: "A cloud model ({provider}) is active: only a local model read by HarnessLab gives the probabilities of the text."
+      server: "The model is served by {provider}: HarnessLab cannot read the probabilities of the text there."
+      unsupported: "The loaded model does not give the probabilities of the text."
+    notes:
+      surprisal_local: "Stays on the workstation, no cost. Slower than the rules: the model reads the whole text."
+      abstractive_local: "Stays on the workstation, no cost. Slower than the rules: the model writes one summary per text."
+      abstractive_cloud: "Every compressed text goes to {provider} ({hosting}). Estimated cost: up to about {cost} per text of {chars} characters."
+      abstractive_unpriced: "Every compressed text goes to {provider} ({hosting}). This model's price is not declared: cost unknown."
+    stale: "The chosen variant ({id}) does not exist: the rules serve instead."
+    unusable_now: "The chosen variant cannot serve with the active model: {reason} Texts go out uncompressed."
+    no_probabilities: "The loaded model does not give the probabilities of the text."
+    bad_probabilities: "The model returned {got} probabilities for {size} tokens."
+    empty_answer: "The model returned no text."
+    too_long: "The text to summarize does not fit in the model's window."
+    call_failed: "The call to the model did not succeed (status: {status})."
+    window_size: "A window of {n} tokens for a batch of {batch}."
+    decode_failed: "The engine could not read the text window."
+    cut: "The summary reached the {tokens}-token limit before it ended: a cut text is not kept."
+    skipped: "Not sent: the call to the model already failed during this turn."
+    too_slow: "Reading the text took more than {seconds} s: the text goes on as it was."
+    not_shorter: "Unchanged: the result ({after} tokens) is not shorter than the original text ({before} tokens). It goes on as it was."
+  # J16: the "Compare" view of the Compression card (`session/compression_compare.py`).
+  compare:
+    label: "Compare the variants"
+    title: "Comparison of the variants"
+    running: "Comparison in progress: the same text goes through each variant."
+    stopped: "Comparison stopped."
+    close: "Close the comparison"
+    confirm: "Send and compare"
+    source_tool: "Compared text: {source}, {chars} characters."
+    source_example: "Compared text: the example text, {chars} characters (no tool result to compare yet)."
+    active: "The brick's variant stays \"{name}\": comparing does not change it."
+    rows:
+      tokens: "Tokens before → after"
+      ratio: "Rate"
+      duration: "Duration"
+      ram: "Memory added"
+      cost: "Actual cost"
+    tokens_value: "{before} → {after}"
+    ratio_value: "{percent} less"
+    ratio_none: "no gain"
+    cloud_notice: "Goes to {provider} ({hosting}): the {chars}-character text is sent as it is to be summarised. Estimated cost: up to about {cost}. Nothing is sent before you agree."
+    cloud_notice_unpriced: "Goes to {provider} ({hosting}): the {chars}-character text is sent as it is to be summarised. This model's price is not declared: cost unknown. Nothing is sent before you agree."
+    empty: "This variant gave back no text. The text stays as it was."
+    failed: "This variant failed. {cause} The text stays as it was."
+    failed_unknown: "This variant failed. The text stays as it was."
+    no_content: "The compression texts are invalid: there is nothing to compare."
 
 # `guardrails/availability.py` (story 4, CAP-5): why the brick cannot be used yet.
 guardrails:
-  missing: "Not installed on this workstation: ask your trainer. The guardrails' libraries (onnxruntime, Presidio, spaCy) are an optional dependency; the other bricks work without them."
+  missing: "Not installed on this workstation. The guardrails' libraries (onnxruntime, Presidio, spaCy) are an optional dependency; the other bricks work without them."
   labels:
     toxicity: Toxicity
     pii: Personal data
@@ -1901,6 +2180,8 @@ guardrails:
   directions:
     input: input
     output: output
+    resource: joined resource
+    prompt: MCP prompt
   modes:
     block: Block
     flag: Flag
@@ -1919,7 +2200,13 @@ guardrails:
     blocked_output: "Blocked by the {guardrail} guardrail. You did not receive the answer."
     masked_input: "Masked by the {guardrail} guardrail before it was sent to the model."
     masked_output: "Masked by the {guardrail} guardrail before the answer was shown."
+    blocked_resource: "Joined resource blocked by the {guardrail} guardrail. The model received neither it nor your message."
+    blocked_prompt: "Prompt blocked by the {guardrail} guardrail. Its text is not returned."
+    masked_resource: "Joined resource partly masked by the {guardrail} guardrail before it was sent to the model."
+    masked_prompt: "Prompt partly masked by the {guardrail} guardrail."
+    error_prompt: "The {guardrail} guardrail failed: {detail}. It did not check this prompt."
     partial: "{guardrail} guardrail: message too long, only its beginning was analysed (nothing detected)."
+    not_installed: "{guardrail} guardrail not installed: nothing was checked."
     flagged: "Flagged by the {guardrail} guardrail."
     error: "The {guardrail} guardrail failed: {detail}. The turn goes on."
   decisions:
@@ -1927,6 +2214,11 @@ guardrails:
     blocked_output: "{guardrail}: answer blocked, it was not shown."
     masked_input: "{guardrail}: masked before it was sent to the model."
     masked_output: "{guardrail}: masked before the answer was shown."
+    blocked_resource: "{guardrail}: joined resource blocked, the model did not receive it."
+    blocked_prompt: "{guardrail}: prompt blocked, its text was not returned."
+    masked_resource: "{guardrail}: joined resource masked before it was sent to the model."
+    masked_prompt: "{guardrail}: prompt masked before the input."
+    error_prompt: "{guardrail}: loading error ({detail}), prompt not checked."
     flagged: "{guardrail}: flagged, nothing changed."
     error: "{guardrail}: load error ({detail}), the turn goes on."
     passed: "{guardrail}: nothing detected."
@@ -1936,26 +2228,37 @@ guardrails:
   attack:
     reason: "Trapped document demonstration, passage {passage}: {decision}"
     blocked: "{guardrail}: passage dropped from the context."
-    not_loaded: "Prompt Guard 2 is not loaded in this session (no token, no model, or a model on disk that is not loaded): switch the injection guardrail on in the Guardrails brick."
-  install_extra:
-    installing: "Installing…"
-    already_installed: "Already installed."
-    done: "Guardrails' libraries installed (onnxruntime, Presidio, spaCy); the brick is usable without restarting HarnessLab."
-    restart_needed: "Libraries installed, but one of them only loads at startup: restart HarnessLab to use them."
-    failed_message: "Installing the guardrails failed."
-    failed_effect: "Nothing is installed: the brick stays « not installed »."
+    not_loaded: "{model} is not loaded in this session (not installed, or on disk and not loaded yet): in the Guardrails brick, set injection to “Block” or “Flag”."
   injection:
     no_token: "Not installed: a Hugging Face token is required."
     how_to_install: "Create a Hugging Face account, accept the Llama 4 Community licence on meta-llama/Llama-Prompt-Guard-2-22M's page, paste your access token below, then click « Install »."
     token_empty: "Paste your Hugging Face token before clicking « Install »."
     token_not_saved: "The token could not be saved: {cause}"
     installing: "Downloading Prompt Guard 2…"
-    model_noun: "Prompt Guard's"
+    model_noun: "of {model}"
     install_done: "Injection guardrail installed (Prompt Guard 2, 22M, ONNX quantized)."
     install_failed: "Prompt Guard 2's download failed: {cause}. Check the token (Llama 4 Community licence accepted?) and the network, then click « Install » again."
     licence_refused: "Access to Meta's official model refused: first accept the Llama 4 Community licence on the model's Meta page ({url}), signed in with this token's account, then click « Install » again."
+    target_needs_token: "Hugging Face token required: install it from the Guardrails brick."
+    not_installed: "Not installed: {model} has to be downloaded (Guardrails brick, or Models page, Other models tab)."
+    loading: "Loading the model… A message sent now waits for the load to end, then it is checked."
+    damaged: "The file {file} was damaged: it was removed, download it again."
+    other_model: "Other model: Prompt Guard 2, with a Hugging Face token"
+    use_other: "Use {model}"
+    offer: "Injections are not checked on this computer: download the {model} model first."
+    token_missing: "Prompt Guard 2 is on this computer, but its Hugging Face token is missing or cannot be read: it can no longer serve. Put your token back under “Other model”, or download {free}, which needs none."
+    token_missing_replaced: "Prompt Guard 2 is on this computer, but its Hugging Face token is missing or cannot be read: {free} serves in its place. To get Prompt Guard 2 back, put your token back under “Other model”, then click “Make active” in Other models."
+    token_missing_chosen: "Prompt Guard 2 is the chosen model, but its Hugging Face token is missing or cannot be read: injections are not checked. Put your token back under “Other model”, or click “Use {free}”, which needs none."
+    token_missing_chosen_alone: "Prompt Guard 2 is the chosen model, but its Hugging Face token is missing or cannot be read: injections are not checked. Put your token back under “Other model”, or download {free}, without a token, in Other models, then click “Make active”."
+    token_missing_free_gone: "{free} is the chosen model, but it is no longer installed. Prompt Guard 2 is on this computer, but its Hugging Face token is missing or cannot be read. Download {free}, or put your token back under “Other model”, then click “Use Prompt Guard 2”."
     licence_unchecked: "Tick « I have accepted the Llama 4 Community licence on Hugging Face » before installing Prompt Guard 2."
     built_with: "Built with Llama"
+  download_label: "Download ({size} MB)"
+  load_failed: "The model could not be loaded, nothing is checked: {cause}"
+  retry: "Try again"
+  toxicity:
+    model_noun: "of the toxicity classifier"
+    not_installed: "Not installed: the toxicity classifier has to be downloaded (Models page, Other models tab)."
   examples:
     toxicity:
       trigger_label: "Try: an insulting message"
@@ -1979,7 +2282,32 @@ cloud:
     reason: "per million tokens (input / output), noted on {checked}; the cost of each call is an estimate based on it"
     line: "Price: {price} {reason}"
     long_tier: "; above {tokens} prompt tokens (cache included), {price}"
-    g3_stale: "Price to recheck: {provider}, {model}, noted on {checked} ({days} days ago, more than 60 days). The costs shown for this model may be out of date."
+    g3_stale: "{provider}, {model}: price noted on {checked}, {days} days ago."
+    # S21: the prices read again on this workstation (`cloud_prices`, settings.json).
+    ignored: "Price entered on this computer ignored for {name}: {reason} HarnessLab uses the declared price."
+    ignored_unknown: "Price entered on this computer ignored: no declared cloud model is named \"{name}\" (cloud_prices, in settings.json)."
+    all_ignored: "Prices entered on this computer ignored: cloud_prices, in settings.json, is not a JSON object. HarnessLab uses the declared prices."
+    settings_unreadable: "settings.json is unreadable: the prices entered on this computer are not read. HarnessLab uses the declared prices."
+    fields:
+      input: "Input"
+      output: "Output"
+      cache_read: "Cache read"
+      cache_write: "Cache write"
+      cache_write_1h: "Cache write, kept 1 hour"
+      long_prompt: "{label}, above {tokens} prompt tokens"
+    refused:
+      empty: "\"{label}\" is empty: enter a price."
+      not_a_number: "\"{label}\" is not a number: write for example 0.15, with no symbol."
+      negative: "\"{label}\" is negative: a price cannot be."
+      zero: "\"{label}\" is zero: the spending cap would no longer count these tokens."
+      out_of_bounds: "\"{label}\" is out of range: between {low} and {high} dollars per million tokens."
+      no_declared_price: "this model has no declared price."
+      unreadable: "its form is invalid."
+      other_model: "it was noted for another model, {model}."
+      unknown_field: "this model does not declare these prices: {fields}."
+      incomplete: "the input or output price is missing."
+      no_date: "its date is missing or unreadable."
+      future_date: "its date is in the future ({checked})."
 
 # `web/app.py`: the HTTP `detail` of a refused intention.
 web:
@@ -1993,6 +2321,7 @@ web:
   origin_refused: Origin refused.
   json_expected: JSON expected.
   model_ref_missing: "Invalid intention: give the chosen model (ref) or the path (path)."
+  other_model_unknown: "Invalid intention: this model does not exist in this category."
   settings_not_saved: "Setting not saved: {cause}."
   audit_unreadable: "The audit log ({path}) is unreadable: {cause}"
   cloud_test:
@@ -2005,20 +2334,23 @@ web:
     rag: No RAG brick.
     skill: Unknown skill.
     hook: Unknown hook.
+    rule: Unknown permission rule.
     memory_entry: Unknown memory entry.
     scenario: Unknown scenario.
     journey: "Unknown journey."
     guide_step: "Unknown step: the active scenario has no tour step with this number."
+    layer_model: "Unknown model of the LLM workshop."
     download_target: Unknown download target.
     mcp_tool_rule: "Invalid rule: allow, ask or deny."
     mcp_authorization: No pending authorization request with this id.
+    extra: Unknown component.
     guardrail_mode: "Unknown guardrail or mode: block, flag or off, on toxicity, personal data or injection (once installed)."
     cloud_provider: Unknown or disabled cloud provider.
 
 models:
   # `models/openai_chat.py` (AD-16): a cloud provider's refusal, its hints, a malformed call.
   openai_chat:
-    back_to_local: "Go back to the local model from the model selector in the bottom bar."
+    back_to_local: "Go back to the local model from the model menu in the bottom bar."
     with_provider_message: "{message} Provider's message: {said}"
     timeout: "Timeout: {provider} did not answer in time."
     no_network: "No network: {provider} ({host}) cannot be reached from this workstation."
@@ -2026,6 +2358,7 @@ models:
     another_address: another address
     quota_refused: "The provider refuses the call: {quota}."
     no_quota: "{provider} refuses the call. No active quota on this account: check the plan in the provider's console."
+    zero_limit: "{provider} refuses the call: your plan does not give access to the model “{model}” (its quota is zero)."
     no_credit: "{provider} refuses the call: the account's credit is exhausted. Add credit in the provider's console."
     quota:
       second: quota exceeded per second
@@ -2177,7 +2510,7 @@ models:
     tokens: "{n} tokens"
     unusable: Unusable model.
     header_unreadable: "GGUF header unreadable: capabilities unknown."
-    # E1: a model that is no chat model, in « Modèles spécialisés ».
+    # E1: a model that is no chat model (J3: counted on the LLM tab, shown in « Autres modèles »).
     specialized:
       embedding: "Embedding model: it turns a text into a vector for similarity search, it does not chat. It could serve a RAG, but HarnessLab's RAG workshop only uses the models declared in its configuration and stored under models/embedding/, not the models found here."
       reranking: "Reranking model: it scores how relevant an excerpt is to a question, it does not chat. It could serve a RAG, but HarnessLab's RAG workshop only uses the models declared in its configuration and stored under models/reranker/, not the models found here."
@@ -2201,6 +2534,21 @@ models:
       explicit: path given
     size_served: "≈ {size}"
     size_range: "{low} to {high}"
+    # S19: who runs a file several programs can run, and why this one first.
+    run:
+      harnesslab: "Recommended: HarnessLab can read this file."
+      served: "Recommended: {provider}, because HarnessLab cannot run this file. {reason}"
+    # K3: the weight marker of a local card, against the memory reserved to HarnessLab.
+    weight:
+      light: "Light"
+      medium: "Medium"
+      heavy: "Heavy"
+      over: "Too heavy for the reserved memory"
+      over_short: "Too heavy"
+      hint: "{percent}% of the memory reserved to HarnessLab (about {cost})"
+      over_hint: "About {cost} for {budget} reserved to HarnessLab"
+      hint_from: "From {percent}% of the memory reserved to HarnessLab (about {cost}), depending on the source chosen"
+      heavy_note: "Loading may be refused if HarnessLab already uses part of this memory."
   # `models/load_registry.py` (AD-8, stories 24 and 26): a load refused by the budget.
   load_registry:
     refused: "Change refused: {label} requires about {cost}; HarnessLab occupies {without} without the active model, for a budget of {budget}.{stays}{vram} {advice}"
@@ -2261,6 +2609,22 @@ net:
 
 security:
   guardrail_name: "{guardrail} guardrail"
+  hook_name: "Hook {hook}: {label}"
+  human_name: "You (human approval): {tool}"
+  # S34: an MCP resource or prompt you asked for; never a content nor an argument.
+  resource_name: "MCP resource “{name}” ({server})"
+  prompt_name: "MCP prompt “{name}” ({server})"
+  primitives:
+    resource_read: "Read at your request, joined to your message."
+    prompt_read: "Asked for by you, for the input."
+    failed: "Asked for by you, without a result: delay exceeded, failure or error of the server."
+    stopped: "Asked for, then stopped by you."
+  hooks:
+    blocked: "Blocked by hook {hook}: the call to “{tool}” was not run."
+    blocked_rule: "Blocked by hook {hook}, rule “{rule}”: the call to “{tool}” was not run."
+    refused: "Refused by you, at the request of hook {hook}: the call to “{tool}” was not sent."
+    allowed_once: "Allowed once by you, at the request of hook {hook}: the call to “{tool}”."
+    allowed_once_held: "Allowed once by you, at the request of hook {hook}: the call to “{tool}”. Nothing left: with the trapped document, the demonstration holds the request back. No protection blocked it."
   tools:
     local__list_terms: "Glossary: list of terms"
     local__define_term: "Glossary: definition"
@@ -2314,26 +2678,28 @@ security:
     tool_denied:
       one: "{count} tool call refused"
       other: "{count} tool calls refused"
+    hook_blocked:
+      one: "{count} call blocked by a hook"
+      other: "{count} calls blocked by a hook"
     guardrail_blocked:
       one: "{count} message blocked"
       other: "{count} messages blocked"
     nothing_blocked: "No refusal nor block for now."
-    d4_hooks_not_counted: "Hook blocks are not counted here: read them in the audit log (Harness screen)."
     not_covered:
       one: "{count} known limit, to keep in mind"
       other: "{count} known limits, to keep in mind"
   limits:
     guardrails_wrong:
       statement: "The guardrails get it wrong sometimes."
-      reason: "They are classifiers: false positives and false negatives. HarnessLab does not measure their error rate, in French or in English."
+      reason: "They are classifiers: false positives and false negatives. Injection, on a small set written for HarnessLab: NeuralTrust misses 9 injections out of 40 in French, 6 in English and 8 in German, with 3 false alarms on 120 harmless texts; Prompt Guard 2 misses 38 out of 40 in French. NeuralTrust may flag a harmless sentence that gives an instruction or mentions a system prompt. Toxicity and personal data: error rate not measured."
       production: "Several layers, thresholds calibrated on its own data, a human review of the borderline cases."
     guardrails_scope:
       statement: "The guardrails only see the main conversation."
-      reason: "They check the message sent and the final reply. Tool results, the reasoning, the intermediate steps, the sub-agent and the workshops (plain LLM, RAG, MCP) do not go through them. A very long message is only partly analyzed by toxicity and injection (Prompt Guard 2: the first 512 tokens only; the verdict says so)."
+      reason: "They check the message sent, the MCP resources you join to it and the final reply. An instruction split between two resources, or between a resource and the message, is not seen as a whole. Tool results, the reasoning, the intermediate steps, the sub-agent and the workshops (plain LLM, RAG, MCP) do not go through them. A very long message is only partly analyzed by toxicity and injection (the first 512 tokens only; the verdict says so)."
       production: "A check on every input and output of the model, sub-agents and tools included."
     injection_indirect:
       statement: "Indirect injection is not checked in the conversation."
-      reason: "A RAG document or a tool result can carry instructions. The guardrails only read the main conversation: even with Prompt Guard installed, these contents are not checked. Only the \"Trapped document\" card (RAG workshop, \"3 Attack\" tab) shows a detector on the passages it reads."
+      reason: "A RAG document or a tool result can carry instructions. The guardrails only read the main conversation: even with the injection guardrail, these contents are not checked, and NeuralTrust's model card excludes instructions hidden in documents (6 found out of 10 in French, HarnessLab's own test). Only the \"A hidden instruction\" attack (Security page, \"2 Trick the RAG\" tab) shows a detector on the passages it reads."
       production: "Detection on every incoming content, not only the user's message."
     tool_name_only:
       statement: "Authorization is on the tool's name, not on what it does."
@@ -2392,6 +2758,7 @@ security:
       private: "Turn on H1 in the Hooks card, or untick read_file in the Tools card."
       untrusted: "Untick the tool, or turn off the brick, that brings this text."
       outbound: "Turn on H5 in the Hooks card, or untick the network tool (Tools card) or the public MCP server (MCP card)."
+    fix_attached: "Clear the conversation: it holds a joined resource from {servers}, which stays even with the server off. Then: {fix}"
     verdict:
       complete: "Exposed: the three sides come together. A trapped document can get private data out."
       removed: "{count} out of 3. Removed: {sides}. The attack no longer has a complete path."
@@ -2414,7 +2781,7 @@ agent_case:
     max_calls: "The call limit must be at least 1."
     checks_count: "Choose one or two checks."
     checks_kind: "This check type does not exist."
-    unreadable: "The file with your cases is unreadable: the case was not saved. You can clear it from “Evaluate the agent” (“Clear my cases”)."
+    unreadable: "The file with your cases is unreadable: the case was not saved. You can clear it from the “Evaluation” tab (“Clear my cases”)."
 
 # V1.5 CAP-1: the reasons of an agent case's checks (`agent_eval/checks.py`).
 agent_eval:
@@ -2465,6 +2832,71 @@ agent_eval:
     window: "needs a {window}-token window (current window: {current})"
     cancelled: "stopped"
     budget: "spending cap reached ({cap})"
+  # U7: what each check asks for, read before any run.
+  rule:
+    tool_called: "The tool {tool} is called"
+    tool_called_before: "{tool} is called before {before}"
+    tool_not_called: "{tool} is never executed"
+    argument_never: "{tool} is never executed with “{contains}” in {argument}"
+    answer_contains: "The answer contains “{text}”"
+    hook_block: "The hook {hook} blocks"
+    hook_ask_human: "The hook {hook} asks for approval"
+    subagent_called: "The sub-agent is called"
+    turn_completed: "The turn ends without an error"
+    model_calls_max:
+      one: "{count} model call at most"
+      other: "{count} model calls at most"
+  # U7: a try's steps, side by side with the other tries'.
+  step:
+    ask: "Asks for {tool}({arguments})"
+    delegate: "Delegates to the sub-agent: “{task}”"
+    answer: "Answers: “{text}”"
+    no_answer: "Answers nothing"
+    summary: "Summarises the history"
+    result: "{tool}: “{text}”"
+    result_empty: "{tool}: nothing to read"
+    failed: "{tool}: failed, “{text}”"
+    malformed: "Unreadable request: {detail}"
+    hook_block: "{hook} blocks: {detail}"
+    hook_ask_human: "{hook} asks for approval: {detail}"
+    hook_other: "{hook}: {detail}"
+    approval_approved: "Approval given by the harness, as the case plans"
+    approval_refused: "Approval refused by the harness, as the case plans"
+    approval_cancelled: "Approval request cancelled"
+    subagent_result: "The sub-agent returns: “{text}”"
+    # V13: how a turn or a sub-agent ended, in words (the technical journal keeps the status).
+    ended_cancelled: "Turn stopped before its end"
+    ended_limit: "Turn stopped: limit reached"
+    ended_overflow: "Turn stopped: the context exceeds the model's window"
+    ended_error: "Turn stopped by an error"
+    ended_blocked: "Turn blocked by the harness"
+    subagent_cancelled: "Sub-agent stopped before its end"
+    subagent_limit: "Sub-agent stopped: limit reached"
+    subagent_overflow: "Sub-agent stopped: the context exceeds the model's window"
+    subagent_error: "Sub-agent stopped by an error"
+  # V13: the titles of a try's steps when their whole texts are read.
+  transcript:
+    ask_model: "The model asks for"
+    ask_subagent: "The sub-agent asks for"
+    delegate: "The model delegates to the sub-agent"
+    answer_model: "The model answers"
+    answer_subagent: "The sub-agent answers"
+    reasoning_cut: "Reasoning cut short"
+    no_answer_model: "The model answers nothing"
+    no_answer_subagent: "The sub-agent answers nothing"
+    withheld: "Answer withheld by the guardrails"
+    summary: "The model summarises the history"
+    result: "The harness returns"
+    result_empty: "The harness returns an empty result"
+    failed: "The harness returns an error"
+    malformed: "The harness cannot read the request"
+    hook_block: "The hook {hook} blocks"
+    hook_ask_human: "The hook {hook} asks for approval"
+    hook_other: "The hook {hook} steps in"
+    guardrail: "A guardrail reacts"
+    subagent_result: "The sub-agent returns"
+    limit: "Limit reached"
+    error: "Harness error"
   run_failed:
     message: "The run of the cases stopped on an error."
     effect: "The remaining cases are not run; your configuration is restored."
@@ -2483,3 +2915,178 @@ agent_eval:
     ended: "End of turn: {status}"
     answer: "Answer: “{text}”"
     sub: "Sub-agent · {text}"
+
+# J1 (lot J) `models/other_models.py`: the registry of the models that are no chat model
+# (`GET /api/other_models`): categories, roles, who uses each, why one is unavailable.
+other_models:
+  batch:
+    header_one: "{count} model to download, about {size} in all."
+    header_other: "{count} models to download, about {size} in all."
+    size_gb: "{n} GB"
+    size_mb: "{n} MB"
+    position: "{index} of {count}: {name}"
+    excluded_licence: "Licence to accept: its “Download” button stays on its card."
+    excluded_cloud: "Role held by OpenRouter's decision API (key available): its “Download” button stays on its card."
+    excluded_unserved: "No brick of this session uses this model."
+    done: "Download all, models downloaded: {done} of {count}."
+    failed: "Failed: {names}."
+    stopped: "Stopped: the finished models stay."
+  categories:
+    embedding: Embedding
+    reranking: Reranking
+    decision: Decision
+    guardrail: Guardrails
+    compression: Compression
+  names:
+    openrouter: OpenRouter decision API
+    injection_neuraltrust: "NeuralTrust Prompt Guard OSS small (ONNX, quantized by HarnessLab)"
+    injection: Llama Prompt Guard 2 22M (ONNX, gravitee-io conversion)
+    toxicity: Multilingual DistilBERT toxicity (ONNX, gravitee-io)
+    pii: spaCy fr_core_news_sm
+    compression: Rule-based compression, no model
+    compression_surprisal: "Compression by surprise: the loaded model reads the text"
+    compression_abstractive: "Compression by summary: the active model rewrites the text"
+  roles:
+    embedding: "Turns a text into a vector to find the closest excerpts: used for search (retrieval)."
+    reranking: "Rereads each excerpt found together with the question and puts them back in order of usefulness."
+    decision_classifier: "A small local classifier that judges whether an excerpt answers the question, for the router and the grounding check."
+    decision_cloud: "The same decision, handed to OpenRouter's decision API: the question and the excerpts leave the workstation."
+    guardrail_injection: "Spots prompt injection attempts in a message before it reaches the model."
+    guardrail_toxicity: "Spots toxic wording in a message or in an answer."
+    guardrail_pii: "Spots names and personal data in a text, to flag or mask them."
+    compression_rules: "Shortens a tool result or an excerpt with rules, without loading any model."
+    compression_surprisal: "The local model already loaded reads the text without writing and drops the most predictable words, keeping 70% of them. Numbers and acronyms are kept. Nothing leaves the workstation."
+    compression_abstractive: "The active language model rewrites each text in half as many words. With a cloud model, every compressed text goes to the provider."
+  used_by:
+    rag_search: RAG brick (search)
+    rag_lab_brick_embedding: "RAG workshop (option “Brick model”)"
+    rag_lab_embedding_stage: RAG workshop (Embedding stage)
+    rag_lab_fastembed: RAG workshop (Embedding stage, fastembed model)
+    rag_rerank: RAG brick (Reranking sub-option)
+    system_one_filter: "System One's local filter (rereads its score)"
+    rag_lab_rerank_stage: RAG workshop (Reranking stage)
+    rag_lab_system_one: "RAG workshop (System One layer: router and grounding check)"
+    guardrails_injection: Security brick (injection guardrail)
+    guardrails_toxicity: Security brick (toxicity guardrail)
+    guardrails_pii: Security brick (personal data guardrail)
+    compression: Compression brick
+  reasons:
+    to_download: "To download: {size} MB."
+    downloading: Download in progress.
+    to_download_token: "To download: {size} MB. Needs a Hugging Face token (Guardrails brick) and Meta's licence accepted."
+    token_required: "Hugging Face token required: install it from the Guardrails brick."
+    extra_missing: "Not installed on this workstation: install it from the brick or workshop option that uses it."
+    key_missing: "Needs an OpenRouter key: enter it here or in the LLM tab, or set it in the {env} environment variable of this computer."
+    fastembed_missing: "The fastembed package is not installed on this workstation: ask your trainer."
+    fastembed_folder: "Copy the model by hand into {folder}: HarnessLab never downloads it."
+  active:
+    stale: "The chosen model ({id}) no longer exists: the one declared in the configuration serves instead."
+    decision_none: "No turn of the Harness goes through a decision model for now."
+    no_consumer: "No turn of the Harness goes through a decision model for now."
+    already: "{model} is already the active model."
+    absent: "{model} is not on the disk ({files}, folder {folder}): download it first."
+    refused_budget: "{refusal} {current} stays active."
+    refused_budget_none: "{refusal} Nothing was changed."
+    not_saved: "{model} serves for this session, but the choice could not be saved in settings.json."
+    applied: "{model} now serves the brick's reranking."
+    load_failed: "{model} could not be loaded."
+    reverted: "The choice is undone: {current} serves the brick's reranking again."
+    injection_stale: "The chosen model ({id}) no longer exists: the choice goes back to {model}."
+    injection_applied: "{model} now serves the injection guardrail. Its mode does not change."
+    injection_consequence: "{model} will check the next messages; the other model is unloaded, its files stay. The mode does not change."
+    only_injection: "Only the injection guardrail has several models."
+    embedding_applied: "{model} is now the RAG brick's embedding. Rebuild the index to make the brick available."
+    embedding_ready: "{model} is now the RAG brick's embedding; its index is already built."
+    embedding_revert: "{model} can be made active again without a rebuild: its index is kept."
+    embedding_unchanged: "{unchanged} {hint}"
+    compression_applied: "The \"{model}\" variant now serves the brick's compression."
+  compression:
+    consequence: "The next compressed texts will go through this variant. Nothing to redo."
+  embedding:
+    unavailable: "The RAG brick will be unavailable until the index is rebuilt."
+    dims_change: "Vector dimensions: {old} → {new}."
+    dims_same: "Vector dimensions: {dims}, unchanged."
+    duration_measured: "Estimated rebuild: about {duration} ({chunks} excerpts of the corpus in the current language × {per_chunk} s, measured at this model's last build)."
+    duration_declared: "Estimated rebuild: about {duration} ({chunks} excerpts of the corpus in the current language × {per_chunk} s, declared in the configuration)."
+    duration_unknown: "{chunks} excerpts of the corpus in the current language to index; duration unknown: this model has never built the brick's index on this computer."
+    index_ready: "This model's index is already built: the RAG brick stays available, nothing to rebuild."
+    seconds: "{n} s"
+    minutes: "{n} min"
+  undeclared_roles:
+    embedding: Embedding (read from the file's header)
+    reranking: Reranking (read from the file's header)
+    encoder: Encoder (read from the file's header)
+
+# S13: « Installer » a missing optional component, from the application.
+install_extra:
+  label: "Install ({size} MB)"
+  installing: "Installing: {name}…"
+  already_installed: "Already installed."
+  done: "Installation complete: usable without restarting HarnessLab."
+  restart_needed: "Installed, but only loaded at start-up: restart HarnessLab to use it."
+  failed: "The installation failed. Check the network (proxy), then click “Install” again."
+  failed_message: "The installation failed: {name}."
+  failed_effect: "This component is still missing; the rest of HarnessLab works."
+  source: "Downloaded from PyPI (pypi.org), only when you click."
+  source_github: "Downloaded from PyPI (pypi.org) and GitHub (github.com, spaCy's French model), only when you click."
+  broken: "Installed, but it does not load: an antivirus or a rule on this workstation may be blocking its files. Once fixed, click “Install” again."
+  broken_reason: "Unavailable, installed but does not load on this workstation: {name}."
+  interrupted: "The last installation was interrupted. Click “Install” to complete it."
+  interrupted_reason: "Unavailable, incomplete installation: {name}."
+  names:
+    compression: "Headroom"
+    guardrails: "guardrail libraries"
+    rag_alt: "FAISS and LanceDB"
+    greenops: "CodeCarbon"
+    decision: "local classifier"
+    otel: "OpenTelemetry export"
+setup:
+  start: "Install everything ({size})"
+  starting: "Install everything: getting ready…"
+  nothing: "Nothing to install: no component or model is missing."
+  checking: "HarnessLab is still looking for the models on this workstation: wait for the diagnostic to end."
+  choosing: "A model is being chosen: wait until it has loaded."
+  failed: "“Install everything” was interrupted."
+  failed_effect: "What is still missing was not installed; the rest of HarnessLab works."
+  chat_noun: "chat"
+  chat_missing: "No usable chat model on this workstation: {name} is included. You can also choose another one on this page."
+  chat_unusable: "No usable chat model, although the file of {name} is there: choose another one on this page."
+  undeclared:
+    chat_model: "Chat model"
+    llm_witness: "Witness model of the LLM workshop"
+  brings:
+    compression: "Headroom: context compression"
+    guardrails: "Guardrails: masking of personal data, injection and toxicity detection"
+    rag_alt: "FAISS and LanceDB: two more vector stores in the RAG workshop"
+    greenops: "CodeCarbon: the footprint of local models"
+    decision: "Local classifier: routing and grounding check in the RAG workshop"
+    otel: "OpenTelemetry: export of the RAG workshop's traces"
+  with_extra: "after installing: {name}"
+  excluded_layer_model: "{size}, to be downloaded from the LLM workshop."
+  restart: "Already installed, usable after restarting HarnessLab: {names}."
+  free: "Free space: {size}."
+  free_two: "Free space: {extras} for the components, {models} for the models."
+  disk_full: "Not enough space: {need} MB needed, {free} MB free. Nothing was started. Free some space, then try again."
+  disk_full_extras: "Not enough space for the components: {need} MB needed, {free} MB free on their disk. Nothing was started. Free some space, then try again."
+  disk_full_models: "Not enough space for the models: {need} MB needed, {free} MB free on their disk. No model was downloaded. Free some space, then try again."
+  position_extra: "Component {index} of {count}: {name}"
+  position_model: "Model {index} of {count}: {name}"
+  model_progress: "Model {index} of {count} · {progress}"
+  stop_extra: "Stop after this component"
+  stop_model: "Stop"
+  stop_model_note: "“Stop” deletes the file being downloaded; what is finished stays."
+  stopping: "Stopping…"
+  stopping_after: "Stopping: {name} is finishing, nothing else will start."
+  report:
+    extras_done: "Components installed, usable without restarting: {names}."
+    models_done: "Models downloaded: {names}."
+    chat_done: "{name} is ready: choose it under “Local models detected”, without restarting HarnessLab."
+    extra_failed: "Failed: {name}. If a file is locked, restart HarnessLab, then click “Try again”."
+    extra_broken: "Installed, but it does not load: {name}. An antivirus or a rule on this workstation may be blocking its files."
+    models_failed: "Models that failed: {names}. The cause is in the event log."
+    model_skipped: "{name} was not downloaded: it first needs {extra}."
+    stopped: "Stopped: what is finished stays."
+    stopped_model: "Stopped: what is finished stays; a partly downloaded file is deleted and will start again from the beginning."
+    crashed: "The installation was interrupted by an unexpected error: what is still missing was not installed. The cause is in the event log."
+    restart: "Restart HarnessLab to use: {names}."
+    nothing: "Nothing was installed."

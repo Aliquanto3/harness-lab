@@ -26,9 +26,9 @@ commandes près.
   sans élévation) et synchronise les dépendances depuis `uv.lock`.
 - Windows 10 ou 11 **x64** (pas Windows sur ARM : le moteur `llama-cpp-python` n'y est pas
   publié), Linux ou macOS sur puce Apple (voir [macOS et Linux](#macos-et-linux)).
-- Environ 3 Go d'espace disque libre (Python, dépendances et modèle), 4,5 Go avec les modèles
-  du RAG et tous les extras, 5,9 Go avec en plus les modèles de l'Atelier RAG (deux d'embedding,
-  un de reranking).
+- Environ 4 Go d'espace disque libre pour l'installation complète (HarnessLab, Python, dépendances,
+  extras, modèle Qwen et modèle témoin), 2,5 Go pour la version légère ; 4,5 Go avec les modèles du
+  RAG, 6 Go avec en plus les modèles de l'Atelier RAG (deux d'embedding, un de reranking).
 - Pas de carte graphique nécessaire. Le modèle recommandé occupe environ 2 Go de RAM (mesuré sur
   le PC cible) ; comme le [budget mémoire](modeles.md#budget-mémoire) en retient 60 % de la RAM
   disponible au lancement, comptez environ 4 Go de RAM libre (fermez Teams ou le navigateur au
@@ -45,12 +45,16 @@ commandes près.
   de Python.
 - Domaines à autoriser : `astral.sh` et `releases.astral.sh` (script d'installation de `uv`,
   `uv` lui-même et Python), PyPI (`pypi.org`, `files.pythonhosted.org`), `abetlen.github.io`
-  (roue CPU de `llama-cpp-python`), `github.com` et ses domaines de téléchargement,
-  dont `raw.githubusercontent.com` (installeur en une commande) et `codeload.github.com`
-  (archive zip ou tar.gz de HarnessLab quand Git manque), `huggingface.co` et `*.hf.co`.
+  (index de `llama-cpp-python`), `github.com` et ses domaines de téléchargement,
+  dont `raw.githubusercontent.com` (installeur en une commande), `codeload.github.com`
+  (archive zip ou tar.gz de HarnessLab quand Git manque) et les hôtes des releases GitHub,
+  `objects.githubusercontent.com` et `release-assets.githubusercontent.com` (roue CPU de
+  `llama-cpp-python`, nécessaire à la base), `huggingface.co` et `*.hf.co`.
+- **Sans accès aux releases GitHub, un poste neuf ne peut pas installer HarnessLab** : la base
+  elle-même en dépend (`llama-cpp-python`), et l'installeur s'arrête. Faites autoriser ces hôtes, ou
+  faites la première installation sur un réseau ouvert : ensuite, HarnessLab se relance sans eux.
 - Pour l'extra `guardrails` (modèle spaCy français) et pour llama-server, facultatif (voir [Obtenir llama-server sans droits d'administrateur](modeles.md#obtenir-llama-server-sans-droits-dadministrateur-windows)) :
-  `api.github.com`, et les hôtes de téléchargement des releases GitHub,
-  `objects.githubusercontent.com` et `release-assets.githubusercontent.com`.
+  `api.github.com`, et les mêmes hôtes des releases GitHub.
 - Pour l'Atelier MCP, serveur GitHub (connexion par code, device flow) : `github.com` (déjà
   listé ci-dessus) et `api.githubcopilot.com` (serveur MCP distant de GitHub). Voir
   [Sécurité, garde-fous et FinOps visible](securite.md#connexion-à-github).
@@ -98,8 +102,9 @@ dossier dans l'Explorateur, tapez `powershell` dans la barre d'adresse, puis Ent
 
 `install.ps1` (Windows), `install.bat` (double-clic ou CMD, qui délègue à `install.ps1`) et
 `install.sh` (macOS, Linux) font en une seule commande ce que fait tout le pas à pas ci-dessous :
-installer `uv` s'il manque, récupérer HarnessLab, déposer le modèle Qwen, puis lancer
-`uv run harness-lab`. Lancé depuis un clone ou un zip décompressé (le dossier du script contient
+installer `uv` s'il manque, récupérer HarnessLab, installer la base, déposer le modèle Qwen,
+ajouter tous les [extras](#extras-optionnels) et le modèle témoin de l'atelier LLM
+(`granite-4.0-350m-Q8_0.gguf`, 378 Mo, vérifié par SHA-256), puis lancer `uv run harness-lab`. Lancé depuis un clone ou un zip décompressé (le dossier du script contient
 `pyproject.toml`), il installe sur place ; lancé depuis le web (`irm … | iex`, `curl … | bash`),
 il récupère HarnessLab dans `Documents\HarnessLab` ou `~/Documents/HarnessLab`. Idempotent :
 relancer la même commande plus tard rouvre HarnessLab sans retélécharger ce qui est déjà en
@@ -110,10 +115,23 @@ Linux, dans un terminal (avec `bash`, pas `sh`) :
 curl -fsSL https://raw.githubusercontent.com/Aliquanto3/harness-lab/main/install.sh | bash
 ```
 
+**Si un composant échoue.** Les extras s'installent d'abord tous ensemble ; en cas d'échec,
+l'installeur les essaie un par un et garde ceux qui réussissent. Un extra ou le modèle témoin en
+échec n'empêche ni les autres ni le lancement : la fin de l'installation nomme ce qui manque, que
+l'application proposera d'installer. Seul l'échec de la base ou de Qwen (ou d'un modèle demandé par `-Models`) arrête
+l'installeur ; la base échoue sur un poste neuf [sans accès aux releases GitHub](#derrière-un-proxy-dentreprise).
+La place libre est vérifiée avant les téléchargements : trop juste pour l'installation complète,
+l'installeur saute ce qui ne tient pas et le nomme ; trop juste pour la base et Qwen, il s'arrête.
+
+**Version légère.** `-Minimal` (PowerShell, `install.bat`), `--minimal` (bash) ou
+`HARNESS_LAB_MINIMAL=1` (partout) n'installe que la base et Qwen, sans extra ni modèle témoin.
+Exemples : `.\install.ps1 -Minimal` ; `curl -fsSL <url de install.sh> | bash -s -- --minimal`.
+Sur une installation complète, l'option ne retire rien.
+
 Surcharges utiles pour un cas particulier : `-InstallDir`/`-DataDir` (PowerShell) ou
 `HARNESS_LAB_INSTALL_DIR`/`HARNESS_LAB_DATA_DIR` (bash) changent les dossiers ; `-DryRun`/
 `HARNESS_LAB_DRY_RUN=1` affiche les dossiers résolus sans rien installer ni télécharger ;
-`-NoLaunch`/`HARNESS_LAB_NO_LAUNCH=1` n'ouvre pas l'application à la fin. Les options
+`-NoLaunch`/`HARNESS_LAB_NO_LAUNCH=1` installe tout sans ouvrir l'application à la fin. Les options
 PowerShell se passent à `.\install.ps1` ou à `install.bat` depuis un clone (par exemple
 `.\install.ps1 -DryRun`) ; `irm … | iex` n'en transmet aucune, utilisez alors
 `& ([scriptblock]::Create((irm <url de install.ps1>))) -DryRun`. Côté bash, les variables se
@@ -122,8 +140,9 @@ placent devant `bash` : `curl -fsSL <url de install.sh> | HARNESS_LAB_DRY_RUN=1 
 **Modèles locaux facultatifs.** `-Models id1,id2` (PowerShell) ou `HARNESS_LAB_MODELS=id1,id2` (bash,
 et PowerShell sous `irm … | iex`) télécharge en plus les modèles choisis, à côté de Qwen3.5-2B,
 avec le même schéma idempotent (`.part`, puis renommage) et une vérification d'empreinte SHA-256
-(un fichier non conforme est supprimé et l'installeur s'arrête). Sans l'option, rien ne change :
-seul Qwen3.5-2B est téléchargé. Un identifiant inconnu arrête l'installeur avant tout
+(un fichier non conforme est supprimé et l'installeur s'arrête). Sans l'option, seuls
+Qwen3.5-2B et le modèle témoin sont téléchargés (`granite-4.0-350m`, en Q4_K_M, est un autre
+fichier que le témoin, en Q8_0). Un identifiant inconnu arrête l'installeur avant tout
 téléchargement ; `-Models list` (ou `HARNESS_LAB_MODELS=list`) affiche la table et s'arrête.
 
 | Identifiant | Fichier | Taille | Licence |
@@ -156,14 +175,20 @@ cd <dossier-cloné>
 
 New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\HarnessLab\models" | Out-Null
 $ProgressPreference = "SilentlyContinue"   # sinon PowerShell 5.1 télécharge très lentement
-Invoke-WebRequest -UseBasicParsing "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf" -OutFile "$env:LOCALAPPDATA\HarnessLab\models\Qwen3.5-2B-Q4_K_M.gguf"
+$qwen = "$env:LOCALAPPDATA\HarnessLab\models\Qwen3.5-2B-Q4_K_M.gguf"
+Invoke-WebRequest -UseBasicParsing "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf" -OutFile "$qwen.part"
+# Le fichier n'est gardé que si son empreinte est la bonne.
+if ((Get-FileHash "$qwen.part" -Algorithm SHA256).Hash -eq "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223") { Move-Item -Force "$qwen.part" $qwen }
+else { Remove-Item "$qwen.part"; Write-Error "Qwen incomplet ou modifié : recommencez le téléchargement." }
 
 uv run harness-lab
 ```
 
 Si le téléchargement du modèle échoue derrière le proxy (erreur 407 notamment), prenez
-[le fichier](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf)
-avec le navigateur et copiez-le dans `%LOCALAPPDATA%\HarnessLab\models`.
+[le fichier](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf)
+avec le navigateur et copiez-le dans `%LOCALAPPDATA%\HarnessLab\models`. Vérifiez-le ensuite :
+`(Get-FileHash "$env:LOCALAPPDATA\HarnessLab\models\Qwen3.5-2B-Q4_K_M.gguf").Hash` doit donner
+`AAF42C8B7C3CAB2BF3D69C355048D4A0EE9973D48F16C731C0520EE914699223`.
 
 Au premier clone, Git vous demande de vous authentifier auprès de l'hébergeur du dépôt. Avec
 l'archive zip, décompressez-la, ouvrez un terminal dans le dossier obtenu, puis lancez
@@ -195,8 +220,11 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 source "$HOME/.local/bin/env"   # uv dans ce terminal, sans le rouvrir
 git clone <adresse-du-dépôt> && cd <dossier-cloné>
 mkdir -p ~/.local/share/harness-lab/models
-curl -fL -o ~/.local/share/harness-lab/models/Qwen3.5-2B-Q4_K_M.gguf \
-  https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf
+qwen=~/.local/share/harness-lab/models/Qwen3.5-2B-Q4_K_M.gguf
+curl -fL -o "$qwen.part" \
+  https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf
+# Gardé seulement si l'empreinte est la bonne (macOS : shasum -a 256 -c - à la place de sha256sum -c -).
+echo "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223  $qwen.part" | sha256sum -c - && mv "$qwen.part" "$qwen"
 uv run harness-lab
 ```
 
@@ -269,7 +297,7 @@ le modèle de reranking ». HarnessLab vérifie la taille et le sha256 de chaque
 
 **Les modèles d'embedding de l'Atelier RAG** (multilingual-e5-small, Qwen3-Embedding 0.6B) sont
 des options de son étape Embedding, à côté de celui de la brique. Pour les télécharger, ouvrez
-l'Atelier RAG (lien « RAG » de la barre de navigation) : dans la colonne ARCHITECTURE, la tuile
+l'Atelier RAG (lien « RAG » de la barre de navigation), onglet « 1 Construire » : dans la colonne ARCHITECTURE, la tuile
 Embedding model affiche, dans les deux modes, « N modèles à télécharger » (les modèles absents de
 l'étape, celui de la brique compris : 2 sur une installation neuve où il est déjà là) ; son clic
 passe en mode Composer et choisit la ligne Embedding de la séquence, où chaque modèle absent a
@@ -322,12 +350,12 @@ sur la page Modèles. Pour ce test de présence, seuls le dossier des modèles, 
 explicites (dont le modèle enregistré dans `settings.json`) et Ollama (un appel à son serveur
 local et son dossier `~/.ollama/models`) sont lus. Le cache Hugging Face et LM Studio ne sont
 pas parcourus au démarrage : cela évite qu'une installation chargée de modèles fige le premier
-lancement. Pour les ajouter, choisissez « Ajouter d'autres modèles… », en fin de liste du menu
-des modèles de l'Atelier Harnais (page `/`) : la recherche liste les fichiers trouvés sans les
+lancement. Pour les ajouter, cliquez sur « Chercher d'autres modèles sur ce PC », à côté du titre
+« Modèles locaux détectés » de la page Modèles : la recherche liste les fichiers trouvés sans les
 tester, et le fichier que vous choisissez est testé à ce moment-là. Si aucun modèle n'est
 trouvé, la page Modèles propose de saisir le chemin d'un fichier `.gguf` à la main
 (partage, clé USB, cache Hugging Face, LM Studio). Avec plusieurs modèles utilisables,
-cliquez sur « Choisir ce modèle » en face de celui que vous voulez, puis ouvrez l'Atelier
+cliquez sur la carte de celui que vous voulez, puis sur « Choisir ce modèle », puis ouvrez l'Atelier
 Harnais par le lien « Harnais » de la barre de navigation. Pour la suite (l'interface, les
 scénarios, les ateliers), voir le [guide d'utilisation](guide.md).
 
@@ -340,34 +368,47 @@ scénarios, les ateliers), voir le [guide d'utilisation](guide.md).
   page Modèles s'ouvre.
 - Si HarnessLab tourne déjà, la commande ouvre l'interface principale quand l'instance est prête,
   sinon la page Modèles.
-- La page Modèles reste accessible par l'indicateur de modèle de la barre du bas et par le lien
-  « 🛠️ Modèles » de la barre de navigation, en haut de chaque page.
+- La page Modèles reste accessible par « Gérer les modèles », dans le menu des modèles de la barre du bas, et par le lien
+  « Modèles » de la barre de navigation, en haut de chaque page.
 
 ### Premier lancement long sur un poste qui a beaucoup de modèles
 
 Au démarrage, la page Modèles teste chaque fichier GGUF lu (dossier des modèles, chemins
-explicites, Ollama), chacun dans un processus à part ; ceux qu'ajoute « Ajouter d'autres
-modèles… » ne sont testés qu'au moment où vous en choisissez un. Sur un poste qui a beaucoup
+explicites, Ollama), chacun dans un processus à part ; ceux qu'ajoute « Chercher d'autres
+modèles sur ce PC » ne sont testés qu'au moment où vous en choisissez un. Sur un poste qui a beaucoup
 de modèles Ollama, comptez une dizaine de minutes (18 modèles le 2026-10-02) ; la page dit
 « n modèles testés sur N ». Les résultats sont gardés dans
 `settings.json` : les lancements suivants ne refont pas ces tests (sauf pour un fichier modifié).
 
 ## Mise à jour
 
-`git pull` (ou un nouveau zip), puis `uv run harness-lab`, qui resynchronise sur `uv.lock`. Si
-vous utilisez un extra (ci-dessous), relancez aussi `uv sync` avec tous vos extras, par exemple
-`uv sync --extra compression` : un `uv sync` qui omet un extra le désinstalle.
+**Avec l'installeur** : `git pull` (ou un nouveau zip), puis relancez `install.bat`, `install.ps1`
+ou `install.sh` depuis ce dossier. Il met à jour la base et les extras, ajoute ce qui manque, garde
+vos réglages et vos modèles, et ne retélécharge rien de déjà présent.
+
+**À la main** : `git pull` (ou un nouveau zip), puis `uv run harness-lab`, qui resynchronise la base
+sur `uv.lock` et garde les extras sans les mettre à jour. Pour eux, lancez d'abord
+`uv sync --all-extras --inexact`, ou `uv sync --inexact` avec les vôtres : sans `--inexact`, un
+`uv sync` qui omet un extra le désinstalle.
 
 ## Extras optionnels
 
-Quatre briques ou ateliers demandent des dépendances supplémentaires, que `uv run harness-lab`
-seul n'installe pas. Ajoutez-les depuis le dossier de HarnessLab, HarnessLab arrêté, puis
+Certaines briques et certains ateliers demandent des dépendances supplémentaires. L'installeur en une commande
+les ajoute toutes, sauf en version légère ; `uv run harness-lab` seul ne les installe pas. Les
+commandes ci-dessous valent pour une installation à la main (l'installeur garde son environnement
+dans le dossier de données : relancez-le plutôt). Ajoutez-les depuis le dossier de HarnessLab, HarnessLab arrêté, puis
 relancez-le. `--inexact` garde les extras déjà installés : sans lui, la commande désinstallerait
-ceux qu'elle ne nomme pas. C'est la commande qu'affiche le détail « Pour l'installateur » d'une
-brique ou d'une option non installée :
+ceux qu'elle ne nomme pas.
+
+Dans l'application, aucune commande n'est nécessaire : un composant absent a son bouton
+**Installer (n Mo)** là où il manque (brique Compression ou Garde-fous, option de l'Atelier RAG,
+export OTLP, empreinte d'un appel local). « Tout installer », sur la page Modèles, prend tous les
+composants et tous les modèles manquants d'un coup :
+[Tout installer](modeles.md#tout-installer). À la main :
 
 ```bash
 uv sync --extra compression --extra rag-alt --extra greenops --inexact
+uv sync --all-extras --inexact   # ou tous d'un coup (environ 1,3 Go)
 ```
 
 | Extra | Ce qu'il active | Taille | Détails |
@@ -375,26 +416,51 @@ uv sync --extra compression --extra rag-alt --extra greenops --inexact
 | `compression` | La brique Compression (Headroom) | ≈ 285 Mo | [Compression du contexte](guide.md#compression-du-contexte-headroom) |
 | `rag-alt` | FAISS et LanceDB dans l'Atelier RAG | ≈ 390 Mo | [FAISS et LanceDB](guide.md#faiss-et-lancedb-extra-rag-alt) |
 | `greenops` | L'empreinte des modèles locaux (CodeCarbon) | ≈ 150 Mo | [GreenOps](guide.md#greenops-empreinte-estimée-des-appels-au-modèle) |
-| `guardrails` | La brique Garde-fous (toxicité ONNX, Presidio et spaCy français) ; le modèle de toxicité (≈ 140 Mo) se télécharge depuis Hugging Face à la première utilisation | ≈ 500 Mo | Le modèle spaCy `fr_core_news_sm` vient des releases GitHub de spaCy : autoriser `github.com`, `objects.githubusercontent.com` et `release-assets.githubusercontent.com` derrière un proxy |
+| `guardrails` | La brique Garde-fous (toxicité ONNX, Presidio et spaCy français) ; les modèles de toxicité (≈ 140 Mo) et d'injection (≈ 184 Mo) se téléchargent ensuite depuis Hugging Face, par leur bouton « Télécharger » | ≈ 500 Mo | Le modèle spaCy `fr_core_news_sm` vient des releases GitHub de spaCy : autoriser `github.com`, `objects.githubusercontent.com` et `release-assets.githubusercontent.com` derrière un proxy |
+| `decision` | Le classifieur local de System One (ONNX), sans Presidio ni spaCy | ≈ 100 Mo (déjà compris dans `guardrails`) | |
+| `otel` | L'export OpenTelemetry (OTLP) de l'arbre d'une exécution | moins de 5 Mo | |
 
-Depuis la brique Garde-fous, un bouton **Installer** lance cette même commande (`uv sync
---extra guardrails --inexact --no-install-project`) dans l'environnement de HarnessLab et
-affiche la progression ; cette étape ne s'interrompt pas (pas de bouton « Arrêter » : un `uv
-sync` coupé en route laisserait l'environnement à moitié installé). Si l'installation réussit,
-la brique s'utilise sans relancer HarnessLab, sauf message contraire affiché par le bouton.
+Le bouton **Installer** lance `uv sync --extra <extra> --inexact --locked --no-install-project`
+dans l'environnement de HarnessLab, pour les seuls extras de ce tableau, un à la fois, et dit que
+l'installation est en cours, y compris tiroir fermé. Il ne s'interrompt pas (pas de bouton
+« Arrêter » : un `uv sync` coupé en route laisserait l'environnement à moitié installé). Si
+l'installation réussit, HarnessLab vérifie que le composant se charge ; il s'utilise alors sans
+relancer HarnessLab, sauf message contraire. Fermer HarnessLab pendant l'installation arrête `uv`
+au bout de 3 s : au lancement suivant, le composant est grisé et « Installer » termine le travail.
+Sans réseau, l'écran dit que l'installation a échoué, montre la fin de la sortie d'uv (mots de
+passe du proxy masqués) et le composant reste grisé.
 
-**Garde-fou injection (Prompt Guard 2, optionnel)** : un poids ONNX quantifié (≈ 70 Mo, repris
-de `gravitee-io/Llama-Prompt-Guard-2-22M-onnx`, sans torch) protégé par la licence Llama 4
-Community. Dans la brique Garde-fous, dépliez « Comment l'installer » : créez un compte sur
-[huggingface.co](https://huggingface.co), acceptez la licence sur la fiche de
+**Garde-fou injection** : une fois l'extra `guardrails` installé, la brique Garde-fous propose
+« Télécharger (184 Mo) » à la ligne « Injection de prompt ». Le modèle, NeuralTrust Prompt Guard OSS
+small (licence MIT, ONNX quantifié par HarnessLab, sans torch), ne demande ni compte, ni jeton, ni
+licence à accepter. HarnessLab n'envoie aucun jeton pour ce téléchargement, même s'il en a un.
+Choisissez ensuite « Bloquer » ou « Signaler ». L'installeur ne télécharge pas ce modèle ; « Tout
+télécharger » (page Modèles, onglet Autres modèles) le prend. Mémoire : environ 400 Mo au
+chargement, puis 290 Mo.
+
+Derrière un proxy, le téléchargement passe par `huggingface.co` puis par ses serveurs de fichiers
+sous `*.hf.co` (par exemple `cas-bridge.xethub.hf.co`), déjà dans la liste blanche de HarnessLab : le
+proxy doit autoriser les deux.
+
+**Autre modèle d'injection : Prompt Guard 2, de Meta** (≈ 80 Mo, repris de
+`gravitee-io/Llama-Prompt-Guard-2-22M-onnx`), sous licence Llama 4 Community. Dans la brique
+Garde-fous, dépliez « Autre modèle : Prompt Guard 2, avec un jeton Hugging Face » : créez un compte
+sur [huggingface.co](https://huggingface.co), acceptez la licence sur la fiche de
 `meta-llama/Llama-Prompt-Guard-2-22M`, générez un jeton d'accès (lecture suffit), cochez « J'ai
 accepté la licence Llama 4 Community sur Hugging Face », collez le jeton et cliquez sur
 **Installer**. Avant tout téléchargement, HarnessLab demande avec ce jeton un petit fichier du
 dépôt officiel de Meta (`config.json`, sans les poids) : si Hugging Face refuse l'accès (licence
-non acceptée par ce compte, ou jeton invalide), rien n'est téléchargé. Une fois installé, la
-brique affiche « Built with Llama », comme l'exige la licence. Derrière un proxy, le
-téléchargement passe par `huggingface.co` puis par ses serveurs de fichiers sous `*.hf.co`
-(par exemple `cas-bridge.xethub.hf.co`), déjà dans la liste blanche de HarnessLab : le proxy
-doit autoriser les deux. Le jeton est enregistré hors du dépôt
-(`<dossier de données HarnessLab>/hf_token.json`) ; supprimez ce fichier pour le retirer. Il
-n'apparaît jamais dans le journal, la trace ni les journaux.
+non acceptée par ce compte, ou jeton invalide), rien n'est téléchargé. Tant qu'il sert, la brique
+affiche « Built with Llama », comme l'exige la licence. Le jeton est enregistré hors du dépôt
+(`<dossier de données HarnessLab>/hf_token.json`). Il n'apparaît jamais dans
+le journal, la trace ni les journaux.
+
+Pour retirer le jeton, supprimez ce fichier (et la variable `HF_TOKEN`, si vous l'avez définie : elle
+sert à défaut du fichier). **Prompt Guard 2 ne se charge plus sans jeton**, même si ses fichiers
+restent sur le poste ; s'il est déjà chargé, il sert jusqu'à sa libération. La brique le dit et propose
+deux solutions : remettre le jeton, ou utiliser NeuralTrust, qui n'en demande pas. Tant que vous n'avez
+fait ni l'un ni l'autre, et si NeuralTrust n'est pas téléchargé, les injections ne sont pas contrôlées.
+
+Si NeuralTrust servait déjà, installer Prompt Guard 2 ne le remplace pas : « Rendre actif » puis « Confirmer », dans
+Autres modèles, change de modèle, dans les deux sens. Un poste qui avait déjà Prompt Guard 2 le garde
+actif après la mise à jour.

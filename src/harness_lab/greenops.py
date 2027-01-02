@@ -1,11 +1,14 @@
-"""GreenOps: the estimated energy (Wh) and emissions (g CO₂e) of a model call.
+"""GreenOps: the estimated energy (Wh), emissions (g CO₂e) and water (L) of a model call.
 
 The only module that imports EcoLogits and CodeCarbon, both lazily, and neither ever reaches
 the network:
 - a cloud call: EcoLogits' method (`llm_impacts`, its core only: no `EcoLogits.init()`, no
-  SDK instrumented), from the output tokens and the latency, as a range (min, max);
+  SDK instrumented), from the output tokens and the latency, as a range (min, max); its water
+  (`wcf`, in litres) covers the use only (data centre, electricity production), never the
+  servers' manufacturing;
 - a local call: CodeCarbon's offline tracker around the generation (the optional extra
-  `greenops`), its energy only, converted at `[greenops] local_gco2e_per_kwh`. Under Windows
+  `greenops`), its energy only, converted at `[greenops] local_gco2e_per_kwh`; its water is not
+  measured. Under Windows
   without RAPL, CodeCarbon estimates the power (TDP × load): an estimate, not a measure.
 
 An estimate that fails never stops a call: the call has no footprint and says why
@@ -26,7 +29,6 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from harness_lab import extras
 from harness_lab.config import CloudImpacts, CloudModel
 from harness_lab.messages import Lazy, Message, msg, render
 
@@ -34,7 +36,6 @@ logger = logging.getLogger(__name__)
 
 ECOLOGITS = "ecologits"
 CODECARBON = "codecarbon"
-INSTALL_COMMAND = extras.install_command("greenops")
 COUNTRY = "FRA"  # the local mix is `[greenops] local_gco2e_per_kwh`; this only names it
 
 # EcoLogits' warnings, their texts in `messages.yaml` (`greenops.warnings`, its codes with
@@ -52,7 +53,8 @@ _WARNINGS = (
 class Impact:
     """One call's footprint: energy in Wh and emissions in g CO₂e, each as a range (min =
     max for a single value); `method` is `ecologits` or `codecarbon`. Without figures, the
-    call has no footprint and `note_text` says why."""
+    call has no footprint and `note_text` says why. U5: the water in litres, `None` when not
+    measured (every local call)."""
 
     method: str
     note_text: str | None = None
@@ -60,10 +62,18 @@ class Impact:
     energy_wh_max: float | None = None
     gco2e_min: float | None = None
     gco2e_max: float | None = None
+    water_l_min: float | None = None
+    water_l_max: float | None = None
 
     @property
     def estimated(self) -> bool:
         return self.energy_wh_min is not None
+
+    @property
+    def measured(self) -> bool:
+        """U5: figures that say something. CodeCarbon gives an energy of 0 for a call too short
+        for it: « non mesuré » in the session's totals, never a 0."""
+        return self.estimated and self.energy_wh_max > 0
 
     def fields(self, lang: str = "fr") -> dict[str, Any]:
         """`model_call_ended`'s footprint fields: the figures and the method when estimated,
@@ -78,6 +88,8 @@ class Impact:
                 "gco2e_max": self.gco2e_max,
                 "impact_method": self.method,
             }
+            if self.water_l_min is not None:
+                out |= {"water_l_min": self.water_l_min, "water_l_max": self.water_l_max}
         if self.note_text:
             out["impact_note_text"] = render(self.note_text, lang)
         return out
@@ -117,6 +129,14 @@ def _bounds(value: Any) -> tuple[float, float]:
     """An EcoLogits value: a `RangeValue` (min, max) or a single number."""
     low, high = getattr(value, "min", value), getattr(value, "max", value)
     return float(low), float(high)
+
+
+def _litres(wcf: Any) -> tuple[float | None, float | None]:
+    """U5: EcoLogits' water (`wcf`) in litres, or nothing: absent, or in another unit than
+    the litre it declares today (never a figure of an unknown unit)."""
+    if wcf is None or getattr(wcf, "unit", None) != "L":
+        return None, None
+    return _bounds(wcf.value)
 
 
 # C3 (T6): OpenRouter's authors, the prefix of its ids, under their EcoLogits provider names.
@@ -218,6 +238,7 @@ def cloud_impacts(entry: CloudModel, output_tokens: int, latency_s: float) -> Im
         kwh_max * 1000,
         kg_min * 1000,
         kg_max * 1000,
+        *_litres(getattr(result, "wcf", None)),
     )
 
 
@@ -237,9 +258,13 @@ def _load_codecarbon() -> Any:
     return importlib.import_module("codecarbon.emissions_tracker")
 
 
+def installed() -> bool:
+    return _find_spec(CODECARBON) is not None
+
+
 def missing_fr() -> str:
     """Why there is no local footprint: a `Message`, rendered where it is shown."""
-    return Message("greenops.local.missing", command=INSTALL_COMMAND)
+    return Message("greenops.local.missing", extra="greenops")
 
 
 @dataclass
@@ -322,7 +347,6 @@ class LocalMeter:
                     "greenops.local.not_loaded",
                     kind=type(exc).__name__,
                     cause=exc,
-                    command=INSTALL_COMMAND,
                 )
                 return None, self._broken
             logging.getLogger("codecarbon").setLevel(logging.ERROR)
@@ -335,6 +359,11 @@ class LocalMeter:
             self._grant()
             self._tracker_class = tracker_class
             return self._tracker_class, None
+
+    def forget_failure(self) -> None:
+        """S13: CodeCarbon installed again: its import is tried at the next call."""
+        with self._lock:
+            self._broken = None
 
     def warm_up(self, machine: bool) -> None:
         """In the background, once a local model is ready: CodeCarbon imported (within the

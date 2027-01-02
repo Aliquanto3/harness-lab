@@ -20,29 +20,27 @@ import inspect
 import json
 import logging
 import math
-import os
 import random
 import re
 import secrets
-import subprocess
 import sys
 import threading
 import time
 from collections import OrderedDict
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import asdict, dataclass, field, replace
 from itertools import accumulate
 from pathlib import Path, PurePosixPath
-from typing import Any, NamedTuple
+from typing import Any, Literal, NamedTuple
 
 import httpx
 import yaml
 from mcp.shared.exceptions import MCPError
 from pydantic import SecretStr
 
-from harness_lab import __version__, config, extras, glossary, greenops
+from harness_lab import __version__, config, extras, glossary, greenops, permissions
 from harness_lab import memo as memo_md
 from harness_lab import memory as memory_file
 from harness_lab.agent_eval.cases import AgentCase
@@ -51,11 +49,17 @@ from harness_lab.bricks.contract import (
     BrickContent,
     BrickDeclaration,
     Component,
+    ExplanationSection,
     load_brick_content,
     load_default_system_prompt,
 )
 from harness_lab.bricks.registry import BRICKS, check_panel_groups, check_unique_ids
-from harness_lab.cloud import active_model, chat_fields, fill, load_cloud_content
+from harness_lab.cloud import (
+    active_model,
+    chat_fields,
+    fill,
+    load_cloud_content,
+)
 from harness_lab.compression import headroom_adapter
 from harness_lab.compression.port import (
     CompressionContent,
@@ -102,6 +106,7 @@ from harness_lab.context.window import (
 )
 from harness_lab.greenops import Impact, LocalMeter, Measure
 from harness_lab.guardrails import availability as guardrails_availability
+from harness_lab.guardrails.availability import model_installed
 from harness_lab.guardrails.manager import GuardrailsManager
 from harness_lab.hooks import (
     ALLOWED,
@@ -112,8 +117,10 @@ from harness_lab.hooks import (
     HookPoint,
     HookResult,
     HooksContent,
+    hidden,
     host,
     load_hooks_content,
+    rule_text,
 )
 from harness_lab.mcp import (
     architecture_server,  # V1.2 story 20
@@ -125,6 +132,8 @@ from harness_lab.mcp.connection import (
     CLOSE_TIMEOUT_S,
     McpConnection,
     describe_error,
+    prompt_rows,
+    resource_rows,
     result_text,
 )
 from harness_lab.mcp.policy import RULES, ToolPolicy
@@ -135,19 +144,21 @@ from harness_lab.messages import (
     Lazy,
     Message,
     in_language,
-    install_command,
     join,
     load_messages,
+    missing_extra,
     msg,
     number,
     render,
     said,
+    sentence,
 )
 from harness_lab.models import catalog as model_catalog
 from harness_lab.models import discovery as discovery_module
 from harness_lab.models import download as download_module
 from harness_lab.models import embedding as embedding_module
 from harness_lab.models import gguf_meta
+from harness_lab.models import other_models as other_models_module
 from harness_lab.models import probe as probe_module
 from harness_lab.models import reranker as reranker_module
 from harness_lab.models.candidates import distribution, draw_index, dropped_by
@@ -169,6 +180,7 @@ from harness_lab.models.cloud_base import (
     restore_conversation_spend,
     session_cap_error,
     snapshot_conversation_spend,
+    usd_price_fr,
 )
 from harness_lab.models.embedding import Embedder
 from harness_lab.models.engine import (
@@ -214,6 +226,7 @@ from harness_lab.models.servers import (
     ServerError,
     TokenizerRefused,
     UnsupportedArchitecture,
+    local_path,
     ollama_load_bytes,
     open_engine,
 )
@@ -230,8 +243,10 @@ from harness_lab.rag import (
 from harness_lab.rag import graph as rag_graph
 from harness_lab.rag import index as rag_index
 from harness_lab.rag import lab as rag_lab
+from harness_lab.rag import okf as rag_okf
 from harness_lab.rag import pageindex as rag_pageindex
 from harness_lab.rag import raptor as rag_raptor
+from harness_lab.rag import set_aside as rag_set_aside
 from harness_lab.rag import sheets as rag_sheets
 from harness_lab.rag import wiki as rag_wiki  # V1.2 story 14
 from harness_lab.rag.corpus import (
@@ -243,7 +258,19 @@ from harness_lab.rag.corpus import (
 )
 from harness_lab.rag.retriever import Excerpt, SqliteVecRetriever
 from harness_lab.scenarios import EMPTY_PROGRAM, FULL_JOURNEY, ScenariosContent, load_scenarios
-from harness_lab.session import compaction, guide, llm_lab, llm_structured, undo
+from harness_lab.session import (
+    active_models,
+    compaction,
+    download_batch,
+    guide,
+    llm_lab,
+    llm_layers,
+    llm_structured,
+    llm_witness,
+    undo,
+)
+from harness_lab.session.compression_compare import CompressionCompare
+from harness_lab.session.compression_variants import CompressionVariants
 from harness_lab.session.effects import (
     AuditAppend,
     Effect,
@@ -255,6 +282,17 @@ from harness_lab.session.effects import (
     apply_setting,
     model_choice_writes,
 )
+from harness_lab.session.mcp_primitives import (
+    PROMPT,
+    RESOURCE,
+    Attachment,
+    AttachmentRef,
+    ExchangeAttachment,
+    McpPrimitives,
+    PrimitiveRefused,
+)
+from harness_lab.session.refused import SendRefused
+from harness_lab.session.setup import CHAT_TARGET, Outcome, SetupQueue
 from harness_lab.skills import SkillsContent, SkillText, load_skills_content
 from harness_lab.subagent import SubagentContent, load_subagent_content
 from harness_lab.tools.executor import ToolExecutor
@@ -280,6 +318,7 @@ from harness_lab.trace.catalog import (
     PAYLOAD_MODELS,
     LlmGenerationEndedPayload,
     LlmGenerationStartedPayload,
+    LlmLayersEndedPayload,
     LlmTokenizedPayload,
     LlmTokenPayload,
 )
@@ -306,6 +345,10 @@ DELEGATE = "delegate"  # the harness meta-tool of the subagent brick (AD-11, AD-
 RAG_INDEX = "file.rag_index"  # the schema node of the RAG index (story 15, AD-12)
 # Lot G: the card's reason when another program keeps the index open (Windows).
 INDEX_HELD_FR = Message("session.rag.index_held")
+LabEngine = Literal["active", "witness"]  # S3: what an LLM workshop's request runs on
+# S3: the room a guardrail's load is given by the witness's departure: toxicity and personal data
+# together take about 0,5 Go (docs/securite.md). Their load itself stays out of the budget.
+GUARDRAIL_LOAD_BYTES = 500 * 1024**2
 RAG_TARGET = "rag_embedding"  # a `download_model` target: the embedding model (story 15)
 RERANK_TARGET = "rag_reranker"  # the other one: the reranking model (story 16)
 RAG_RERANKER = "rag.reranker"  # the reranker's schema node (story 16, AD-12)
@@ -453,6 +496,19 @@ _LIMIT_IDS = (
     "no_authentication",
     "costs_estimated",
 )
+# S29: the families the page folds them in, each limit in exactly one (test).
+_LIMIT_FAMILIES = {
+    "guardrails": ("guardrails_wrong", "guardrails_scope", "injection_indirect"),
+    "access": (
+        "tool_name_only",
+        "github_token_scope",
+        "github_token_storage",
+        "sandbox_not_isolated",
+        "screenshot_whole_screen",
+    ),
+    "demo": ("journal_not_audit", "cloud_provider", "no_authentication", "costs_estimated"),
+}
+_LIMIT_FAMILY = {limit: family for family, ids in _LIMIT_FAMILIES.items() for limit in ids}
 # Story 6 of 2026-09-30: past the connection's own delay, what its closing may take.
 MCP_LAB_CLOSE_WAIT_S = CLOSE_TIMEOUT_S + 1
 # V1 finishing (#5, 2026-10-04): past the connection's own delay, what applying its outcome on
@@ -465,6 +521,7 @@ _CONVERSATION_KINDS = {
     SegmentKind.HISTORY,
     SegmentKind.USER_MESSAGE,
     SegmentKind.RAG_EXCERPT,
+    SegmentKind.MCP_RESOURCE,
     SegmentKind.HOOK_INJECTION,
 }
 _SYSTEM_KINDS = {
@@ -498,6 +555,7 @@ _READ_NO_MODEL_FR = Message("session.window.read_no_model")
 _OVERFLOW_CAUSES = (
     SegmentKind.USER_MESSAGE,
     SegmentKind.RAG_EXCERPT,  # story 15: after the message, which wins the ties
+    SegmentKind.MCP_RESOURCE,  # S34
     SegmentKind.HISTORY,
     SegmentKind.SYSTEM_PROMPT,
     SegmentKind.TOOL_CATALOG,  # in lazy loading; see `tool_catalog_full`
@@ -515,6 +573,7 @@ _OVERFLOW_GROUP = {
 # AD-6: the name of a model capability a brick requires (`session.capabilities`).
 _CAPABILITIES = ("tool_call_parser",)
 _OVERFLOW_STRATEGIES = ("sliding_window", "compaction", "old_tool_results", "lazy_loading")
+AUTO_CLEAR = "short_memory.auto_clear"  # P6: the short memory's sub-option
 
 
 class Exchange(NamedTuple):
@@ -539,6 +598,21 @@ class Exchange(NamedTuple):
     # V1.4 story 4 (CAP-5): the compaction's summary, at the head of the history (`user`: the
     # summary's request, `text`: the summary).
     summary: bool = False
+    # S34: the MCP resources joined to the message, apart from it, as the model read them.
+    attachments: tuple[ExchangeAttachment, ...] = ()
+
+
+class LastTurn(NamedTuple):
+    """Story 9b (AD-17): the last turn started and the conversational state it started from,
+    for the replay."""
+
+    turn_id: str
+    message: str
+    history: tuple[Exchange, ...]
+    skills: frozenset[str]  # loaded
+    docs: frozenset[str]  # documentations loaded
+    memory: tuple[tuple[str, str], ...] | None  # N1: the global memory it read
+    attachments: tuple[Attachment, ...] = ()  # S34: with their text once read
 
 
 class _TokenTap:
@@ -616,12 +690,18 @@ class TurnState:
     # Hooks (AD-13): the active ones, in call order; H3's text, set by `on_user_message`.
     hooks: tuple[str, ...] = ()
     injection: str = ""
+    # P5: the permission table H1 and H5 read, frozen at the turn's start (an added rule
+    # waits for the next turn).
+    permission_rules: tuple[permissions.Rule, ...] = permissions.PROVIDED_RULES
     # Story 14 (AD-4): the global memory's texts, read at the turn's start; empty when the
     # brick is not effective. A write during the turn waits for the next one.
     memory: tuple[str, ...] = ()
     # Story 15 (AD-4): the RAG's intro then its excerpts, formatted, found by this turn's
     # search; never kept in the history.
     rag_excerpts: tuple[str, ...] = ()
+    # S34 (AD-27): the MCP resources joined to the message: their server, and their text, read
+    # once by the turn and passed by the guardrails.
+    attachments: tuple[tuple[str, str], ...] = ()
     # Story 16: the RAG's search is reranked (sub-option enabled, reranker loaded at start).
     rag_rerank: bool = False
     # Story 16: the sub-option enabled, but no reranker at the turn's start: why (the RAG
@@ -724,12 +804,6 @@ class _ToolChoice(NamedTuple):
 
     tools: tuple[str, ...]
     loadable: tuple[str, ...]
-
-
-class SendRefused(Exception):
-    def __init__(self, reason_text: str) -> None:
-        super().__init__(reason_text)
-        self.reason_text = reason_text
 
 
 class DistributionMissing(Exception):
@@ -866,8 +940,33 @@ def _join_fr(items: list[str]) -> str:
     return join(items, config.DEFAULT_LANGUAGE)
 
 
+def new_turn_summary() -> dict[str, Any]:
+    """Story Q14: the counters of a turn that starts (`turn_ended.summary`)."""
+    return {
+        "model_calls": 0,
+        "tool_calls": 0,
+        "tool_blocked": 0,
+        "rag_excerpts": 0,
+        "rag_tokens": 0,
+        "searches": 0,
+        "search_tokens": 0,
+        "files": [],
+    }
+
+
 def _ms(seconds: float) -> int:
     return round(seconds * 1000)
+
+
+def _okf_blocked(book: rag_wiki.Wiki, profile: str) -> Message | None:
+    """Q13: why the OKF export of `profile` would be empty (no page at all, or only pages of
+    `hr` audience that `no_hr` leaves out), else `None`."""
+    listed = book.listed()
+    if not listed:
+        return Message("session.rag_lab.okf_empty")
+    if profile == "no_hr" and all(p.audience == "hr" for p in listed):
+        return Message("session.rag_lab.okf_only_hr")
+    return None
 
 
 @dataclass(frozen=True)
@@ -888,9 +987,10 @@ class CaseConfigSnapshot:
     sent: tuple[Any, ...]  # what the last turn froze: « Prend effet au prochain tour »
     sent_rerank: bool
     sent_skills_history: bool
+    auto_clear: bool = False  # P6: the short memory's automatic clearing, ticked by the learner
 
 
-class AppSession:
+class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQueue):
     """The only session once HarnessLab has a confirmed model."""
 
     def __init__(
@@ -914,6 +1014,8 @@ class AppSession:
         # Languages (1/5): the language of the content sent to the model, `fr` by default;
         # changed only on an empty conversation (`set_language`).
         self._language = self.cfg.language
+        # Z6: this session's languages, each from a `seq` of the journal on.
+        self._languages: list[tuple[int, str]] = [(0, self._language)]
         # Languages (2/5): the interface's texts, read at the first `ui_texts()` in the
         # session's language, again after a change of language.
         self._ui_texts: UiTexts | None = None
@@ -941,6 +1043,22 @@ class AppSession:
         self._load_registry = LoadRegistry(
             self.cfg.memory_budget, self.cfg.load_margin_bytes, rss_fn or process_rss
         )
+        # S3, S24: the LLM workshop's models, released first when another load lacks memory: the
+        # larger ones (the largest first), then the witness.
+        models, invalid = self.cfg.llm_layer_models
+        for reason in invalid:
+            logging.getLogger(__name__).warning("%s", reason)
+        workshop = {
+            model.id if model else None: llm_witness.Witness(
+                self.cfg,
+                self._load_registry,
+                lambda path, n_ctx, **options: self._engine_factory(path, n_ctx=n_ctx, **options),
+                model,
+            )
+            for model in (*sorted(models, key=lambda m: -m.cost_mb), None)
+        }
+        self._witness = workshop[None]
+        self._layer_models = {model.id: workshop[model.id] for model in models}
         self._active: ModelChoice | None = None  # the model loaded now (AD-3)
         # E119: the model active before the last load, and a refusal of the active model's
         # architecture seen in the running turn (the way back runs once the turn ends).
@@ -1025,7 +1143,10 @@ class AppSession:
         self._embedder_factory = embedder_factory or embedding_module.open_embedder
         self._download_transport = download_transport  # tests: an `httpx.MockTransport`
         self._rag_content: RagContent | None = None
-        self._rag_model: EmbeddingModel | None = None
+        self._rag_model: EmbeddingModel | None = None  # J6: the brick's, active_models first
+        self._declared_rag_model: EmbeddingModel | None = None  # J6: `[rag.embedding]`'s
+        self._rag_stale: str | None = None  # J6: an `active_models.embedding` no longer declared
+        self._rag_previous: EmbeddingModel | None = None  # J6: the one a choice replaced
         # The index's state: `vec` (sqlite-vec), `absent`, `unreadable`, `other_model`,
         # `stale`, or `None` (usable), with its French reason.
         self._rag_index_kind: str | None = None
@@ -1056,8 +1177,27 @@ class AppSession:
         )
         self._decision_installed: Callable[[], bool] = rag_decision.installed
         self._decision_transport: Any = None
-        self._decision_key: Callable[[], str | None] = rag_decision.read_key
-        self._rerank_model: RerankerModel | None = None
+        self._decision_key: Callable[[], str | None] = self._read_decision_key
+        self._downloading_target: str | None = None  # J1: the `download_model` target in flight
+        self._download_batch: download_batch.Batch | None = None  # S20: « Tout télécharger »
+        # S13: how each extra's last « Installer » ended: (message key, safe output or None).
+        self._install_reports: dict[str, tuple[str, str | None]] = {}
+        # S13 review: installed, but cut midway or refused by an import: why, by extra.
+        self._install_broken: dict[str, Message] = {}
+        self._install_stop = threading.Event()  # set by `close`: uv does not outlive us
+        # S11: a model's layers read on the learner's text.
+        self._layers = llm_layers.LayerLab(self._load_registry, self._install_stop)
+        self._install_thread: threading.Thread | None = None
+        self._init_setup()  # U6: « Tout installer »
+        self._rerank_model: RerankerModel | None = None  # J5: the brick's, active_models first
+        self._declared_rerank_model: RerankerModel | None = (
+            None  # J5: `[rag.reranker]`'s (workshop)
+        )
+        self._rerank_stale: str | None = (
+            None  # J5: an `active_models.reranking` id no longer declared
+        )
+        self._active_unsaved: dict[str, str] = {}  # J5: choices settings.json refused
+        self._rerank_fallback: RerankerModel | None = None  # J5: loaded before a swap
         self._rerank_config_error: str | None = None
         self._rerank_missing: list[ModelFile] = []
         self._rerank_missing_text: str | None = None  # its reason, read with the files
@@ -1078,10 +1218,18 @@ class AppSession:
         # Story 4 (CAP-5): the guardrails brick, an optional dependency checked once; its two
         # models (toxicity, personal data) load lazily, at the manager's first `check`.
         self._guardrails_missing = guardrails_availability.missing_fr()
-        self._guardrails = GuardrailsManager()
+        self._guardrails = GuardrailsManager(
+            before_load=lambda: self._load_registry.make_room(GUARDRAIL_LOAD_BYTES, "guardrails"),
+            injection_model=lambda: self._injection_choice().active,
+            on_change=self._emit_bricks,
+        )
         # Story 13: true while `install_prompt_guard`'s thread runs (its own `loading`
         # status, on the `injection` row only; the brick stays `idle`/`download` as before).
         self._injection_loading = False
+        # S15: a load of the injection model waits for the worker; why Prompt Guard's last
+        # install failed (its own block of the card, whatever model serves).
+        self._injection_queued = False
+        self._prompt_guard_error: str | None = None
         self._guardrail_steps = 0  # story 5: its own step counter, like `_hook_steps`
         # Story 5: the message as the history keeps it (masked by an input guardrail), and
         # whether the answer was withheld from the live stream until its output check.
@@ -1092,13 +1240,26 @@ class AppSession:
         self._compression_loading = False
         self._compression_load_error: str | None = None
         self._compressor_imported = False  # AD-8: its memory stays counted by the RSS once in
+        self._compression_cancel: CancelToken | None = None  # J14: the step's, for a rewrite
+        self._rewrites = 0  # J14: the numbering of the « résumé » calls (their `call_id`)
+        # J16: the last text the compression step saw (its source and the text), what « Comparer »
+        # compares; none until a step ran, and emptied with the conversation.
+        self._compare_source: tuple[str, str] | None = None
+        # J14: the turn whose « résumé » call failed (the next texts are not sent again), and
+        # the turn whose compression failure is already traced (one `harness_error` a turn).
+        self._rewrite_failed_turn: str | None = None
+        self._compression_error_turn: str | None = None
         # Story 29 (« LLM nu »): the screen's requests, numbered over the session's life
         # (`llm{n}`), and the content error already traced (once per message).
         self._labs = 0
         self._lab_error_traced: str | None = None
+        # S3: the reason `idle` had before the screen's request, given back after it (the
+        # witness calculates with no active model too).
+        self._lab_idle_reason: str | None = None
         # Story 5 of 2026-09-30: the last generation's most probable tokens by token index,
         # `{token_text, p, texts, tail}`, with the engine that read them (a switch of model
-        # makes them stale); in memory only, never in the journal. `None`: nothing kept.
+        # makes them stale; S3: the witness's own object, whose figures stay true once it is
+        # released); in memory only, never in the journal. `None`: nothing kept.
         self._lab_top: tuple[Any, dict[int, dict[str, Any]]] | None = None
         # Correction F of 2026-10-05: the generator of the OUTPUT example's draws
         # (`llm_example_draw`); the tests replace it with a seeded one.
@@ -1117,6 +1278,7 @@ class AppSession:
         # oldest leaves), the last judgment's failure, and the local-model discovery (replaced
         # in the tests: it reads the disk and probes loopback servers).
         self._rag_generators: OrderedDict[str, tuple[str, str]] = OrderedDict()
+        self._rag_copy_runs: set[str] = set()  # those of them that read a changed work copy
         self._rag_verdicts: OrderedDict[
             str, dict[str, dict[str, rag_evaluation.SessionVerdict]]
         ] = OrderedDict()
@@ -1128,6 +1290,8 @@ class AppSession:
         # the ones whose import failed (a DLL blocked), then unavailable with the reason.
         self._rag_lab_imported: dict[str, int | None] = {}
         self._rag_lab_import_errors: dict[str, str] = {}
+        for extra in extras.interrupted(sys.prefix):  # S13 review: « Installer » completes it
+            self._install_unusable(extra, "interrupted", None)
         # The catalog the validation of an edited chain reads (`_rag_lab_recent_catalog`).
         self._rag_lab_catalog_kept: tuple[float, Any, rag_lab.Catalog] | None = None
         # V1.2 story 10: what that catalog was read for (the active model, the effective
@@ -1169,7 +1333,7 @@ class AppSession:
         self._agent_acted = False
         self._registry = ToolRegistry(
             self._native_tools()
-            + network_tools(self.cfg, lambda: self._language)
+            + network_tools(self.cfg, lambda: self._language, self._redirect_permission)
             + self._harness_tools(),
             self._tools_content,
             lambda: self._language,
@@ -1177,6 +1341,18 @@ class AppSession:
         # Languages (5/5): what the executor writes, in the session's language at each call.
         self._tool_executor = ToolExecutor(self._registry, lambda: self._language)
         self._check_subagent_tools()
+        # P5: the permission table of the session (decision 7: never saved, the reset gives
+        # the rules shipped back), the reason when the shipped table was invalid, and the
+        # rules of the checked call running (`_checked_call`): `read_file`'s listing and the
+        # redirect hops read them.
+        self._provided_rules, error = permissions.load_provided(self._permission_scopes())
+        self._permission_error = error
+        if error is not None:
+            _log.warning("content/permissions.yaml: %s", error)
+        self._permission_rules: tuple[permissions.Rule, ...] = self._provided_rules
+        self._permission_seq = 0
+        self._call_rules: tuple[tuple[permissions.Rule, ...], bool, bool] | None = None
+        self._human_allowed = False  # S37: the call running was allowed by the user (H5)
         self._tools_enabled: set[str]  # sub-options: see `_apply_launch_config`
         # MCP servers (story 6): the local one starts enabled, the public ones disabled. A
         # server is contacted only while enabled with the brick wanted (AD-15).
@@ -1215,17 +1391,11 @@ class AppSession:
         # Story 9b (AD-17): the last turn started and the conversational state it started
         # from (turn id, message, history, skills and documentations loaded), for the replay.
         # Lot A (N1): with the global memory it read, frozen for the conversation.
-        self._last: (
-            tuple[
-                str,
-                str,
-                tuple[Exchange, ...],
-                frozenset[str],
-                frozenset[str],
-                tuple[tuple[str, str], ...] | None,
-            ]
-            | None
-        ) = None
+        self._last: LastTurn | None = None
+        # S34: the resources the running turn joins to its exchange, and the public servers
+        # the trifecta card last showed as read by the conversation.
+        self._turn_attachments: tuple[ExchangeAttachment, ...] = ()
+        self._attached_shown: tuple[str, ...] = ()
         # Lot A (N1, AD-17): the global memory the conversation reads, taken at its first
         # turn; `None` until then (the preview reads the file's current entries).
         # `(id, text)` pairs: an entry deleted or edited since leaves it at once.
@@ -1250,6 +1420,8 @@ class AppSession:
         # Story 7 (CAP-7): each call's own (prompt_tokens, output_tokens), same order as
         # `_turn_costs`/`_turn_impacts` (main and sub-agent), for the sub-agent's own line.
         self._turn_call_tokens: list[tuple[int, int]] = []
+        # Story Q14: what the running turn called and read, for `turn_ended.summary`.
+        self._turn_summary = new_turn_summary()
         # GreenOps: the running turn's estimated footprints (cloud and local, sub-agent
         # included), for `turn_ended`; CodeCarbon around each local call, counted by the
         # memory budget at its first use.
@@ -1324,6 +1496,7 @@ class AppSession:
         self._mcp_lazy = False  # story 6b: documentation complète by default
         self._skills_history = self._sent_skills_history = False  # G7: in the system message
         self._rag_rerank = self._sent_rerank = False  # story 16: no reranking at launch
+        self._auto_clear = False  # P6 (decision 8): the automatic clearing, unticked
         self._trap_document = False  # E1: the trapped document stays out of `read_file`
         self._skills_enabled = set(self._skill_ids())  # story 7: all enabled
         self._hooks_enabled = set(self._hook_ids()) - {"h5"}  # story 8: H5 disabled (8b, Q1)
@@ -1370,12 +1543,20 @@ class AppSession:
             stoppable = self._download_cancel is not None if state in jobs else None
             if state == "agent_eval":  # V1.5 story 4: « Arrêter » stops the run
                 stoppable = True
+            # J7 review: the `download_model` target in flight, so a card whose own model is
+            # not the one downloading shows its « Télécharger » greyed with the progress.
+            target = self._downloading_target if state == "download" else None
+            batch = self._download_batch.progress() if target and self._download_batch else None
+            setup = self._setup.progress() if target and self._setup else None
         self._journal().emit(
             "session_state",
             {
                 "state": state,
                 "reason_text": reason_text,
                 "stoppable": stoppable,
+                "download_target": target,
+                "download_batch": batch,
+                "setup": setup,
                 "active_model": self.active_model(),
                 "language": language,
                 "language_locked": locked,
@@ -1659,6 +1840,7 @@ class AppSession:
                 if server.id in drifts
                 else None,
             }
+            | self._primitives_option(server)  # S34
             for server in self._mcp_servers.values()
             # Story 3 (CAP-4): GitHub is an Atelier MCP server only, never a Harnais brick
             # sub-option (its own OAuth block lives on the MCP page, not here).
@@ -1691,6 +1873,22 @@ class AppSession:
                 "network": False,
             }
             for hook_id in self._hook_ids()
+        ]
+
+    def _short_memory_options(self) -> list[dict[str, Any]]:
+        """P6: the short memory's one sub-option, the automatic clearing of the old tool
+        results at `clear_ratio` (greyed with the brick's reason while the brick is off)."""
+        with self._lock:
+            enabled = self._auto_clear
+        percent = self._n(round(self.cfg.clear_ratio * 100))
+        return [
+            {
+                "id": AUTO_CLEAR,
+                "label_text": self._t("session.compaction.auto_clear", percent=percent),
+                "enabled": enabled,
+                "hosting_text": self._t("session.hosting.local"),
+                "network": False,
+            }
         ]
 
     def _tool_options(self) -> list[dict[str, Any]]:
@@ -1764,6 +1962,40 @@ class AppSession:
             _log.warning("outbound_text of %s ignored: %s: %s", brick_id, type(exc).__name__, exc)
             return None
 
+    def _path_modules(self) -> list[tuple[int, list[str]]]:
+        """K7: the modules of the path shown (the whole programme or the chosen journey), each
+        with its number in the programme (from 1) and the scenarios of it that the path holds;
+        a module the path does not visit is left out."""
+        scenarios = self._scenarios
+        if scenarios is None:
+            return []
+        journey = scenarios.journeys.get(self._progress()["journey"])
+        path = set(journey.scenarios) if journey is not None else None
+        result = []
+        for rank, module in enumerate(scenarios.program, start=1):
+            wanted = [i for i in module.scenarios if path is None or i in path]
+            if wanted:
+                result.append((rank, wanted))
+        return result
+
+    def _first_modules(self) -> dict[str, int]:
+        """K7: for each brick, the number of the first module of the path shown whose scenarios
+        (those the path holds) turn it on. A brick no module of the path lights has no entry:
+        the map tells it is outside this path."""
+        scenarios = self._scenarios
+        first: dict[str, int] = {}
+        for rank, wanted in self._path_modules():
+            for scenario_id in wanted:
+                for brick_id in scenarios.scenarios[scenario_id].bricks:
+                    first.setdefault(brick_id, rank)
+        return first
+
+    def _modules_done(self) -> list[int]:
+        """K7: the numbers of the modules done on the path shown: every scenario of the module
+        that this path holds is done."""
+        done = set(self._progress()["done"])
+        return [rank for rank, wanted in self._path_modules() if all(i in done for i in wanted)]
+
     def _emit_bricks(self) -> None:
         with self._emit_lock:
             self._emit_bricks_now()
@@ -1775,6 +2007,7 @@ class AppSession:
             custom = self._custom_prompt
             lazy = self._mcp_lazy
         bricks = []
+        first_modules = self._first_modules()
         for brick in self._bricks.values():
             available, reason_text = self._availability(brick.id)
             content = self._content.get(brick.id)
@@ -1787,13 +2020,16 @@ class AppSession:
                     "subsystem": brick.subsystem,
                     "roles": list(brick.roles),
                     "sensor_kind": brick.sensor_kind,
+                    "first_module": first_modules.get(brick.id),
+                    "summary_text": content.summary_text if content else "",
                     "category_text": content.category_text if content else brick.category,
                     "hosting_text": content.hosting_text if content else "",
                     "explanation_text": self._explanation(content),
                     "wanted": brick.id in wanted,
                     "available": available,
                     "reason_text": reason_text,
-                    "install_command": install_command(reason_text),  # B5b: not in the sentence
+                    # S13: not in the sentence, a button beside it.
+                    "install": self._install_offer(missing_extra(reason_text)),
                     "pending": brick.id in pending,
                     "options": (
                         self._tool_options()
@@ -1804,6 +2040,8 @@ class AppSession:
                         if brick.id == "skills"
                         else self._hook_options()
                         if brick.id == "hooks"
+                        else self._short_memory_options()
+                        if brick.id == "short_memory"
                         else []
                     ),
                     "limits_text": self._limits_fr() if brick.id == "tools" else None,
@@ -1828,6 +2066,7 @@ class AppSession:
                 bricks[-1]["limits_text"] = self._compression_content.limits_text.format(
                     min_chars=self.cfg.compression_min_chars
                 )
+                bricks[-1]["variants"] = self._variants_card()  # J14
             if brick.id == "mcp":
                 bricks[-1] |= {
                     "mode": "lazy" if lazy else "full",
@@ -1841,22 +2080,41 @@ class AppSession:
                     "placement_label_text": self._skills_content.placement_label_text,
                     "placement_note_text": self._skills_content.placement_note_text,
                 }
+            if brick.id == "hooks":  # P5: the permission table, and why it is the built-in one
+                bricks[-1]["permission_rules"] = self._permission_rows()
+                bricks[-1]["note_text"] = self._permission_note()
             if brick.id == "guardrails":
                 bricks[-1]["guardrails"] = self._guardrails_card()
-                # Story 13: a real « Installer » replaces the plain command once the brick
-                # is missing its extra, on this card alone (the toggle is already disabled).
-                bricks[-1]["installable"] = self._guardrails_missing is not None
         text = custom if custom is not None else self._default_prompt
+        self._attached_shown = self._attached_servers()  # S34: see `_emit_attached`
         self._journal().emit(
             "bricks_changed",
             {
                 "bricks": bricks,
                 "system_prompt": {"text": text, "is_default": text == self._default_prompt},
                 "trifecta": self._trifecta_state(),  # E1: recomputed at each change
+                "greenops_install": None
+                if not self._extra_missing("greenops")
+                else self._install_offer("greenops"),
             },
         )
         # H1: `brick_off` and `prompt_changed` read the state the page was just sent.
-        self._guide_observe(("bricks", frozenset(wanted), text, text == self._default_prompt))
+        is_default = text == self._default_prompt
+        self._guide_observe(
+            ("bricks", frozenset(wanted), text, is_default, self._guide_options(bricks))
+        )
+
+    def _guide_options(self, cards: list[dict[str, Any]]) -> frozenset[str]:
+        """V7: what `option_on`, `option_off` and `trio_cut` read, from the cards just sent: the
+        options switched on, each guardrail's mode, `trio` while the three sides are lit."""
+        on = {f"{c['id']}.{o['id']}" for c in cards for o in c["options"] if o["enabled"]}
+        for card in cards:
+            on |= {f"guardrails.{g['id']}={g['mode']}" for g in card.get("guardrails", [])}
+            if (card.get("rerank") or {}).get("enabled"):
+                on.add("rag.rerank")
+        if trifecta(self._trifecta_config()).count == 3:
+            on.add("trio")
+        return frozenset(on)
 
     def _trifecta_config(self) -> TrifectaConfig:
         """E1: what the model is offered now, for the « trio létal » rule."""
@@ -1889,6 +2147,7 @@ class AppSession:
             trap_document=trap,
             mcp_public=public,
             mcp_outbound=outbound,
+            mcp_attached=self._attached_servers(),  # S34
         )
 
     def _trifecta_state(self) -> dict[str, Any]:
@@ -1926,7 +2185,7 @@ class AppSession:
                     "state_text": self._t(
                         f"security.trifecta.state.{side.id}_{state}", sources=named
                     ),
-                    "fix_text": self._t(f"security.trifecta.fix.{side.id}") if side.on else None,
+                    "fix_text": self._trifecta_fix(side.id) if side.on else None,
                     "brick": bricks[side.id],
                 }
             )
@@ -1993,6 +2252,16 @@ class AppSession:
         """A count in the session's language: « 8 192 », « 8,192 », « 8.192 »."""
         return number(n, self._language)
 
+    def _trifecta_fix(self, side_id: str) -> str:
+        """The setting that removes a lit side. S34: a public server's resource still in the
+        conversation is removed with it, not by switching the server off."""
+        attached = self._attached_servers() if side_id == "untrusted" else ()
+        fix = self._t(f"security.trifecta.fix.{side_id}")
+        if not attached:
+            return fix
+        names = join([self._mcp_label(s) for s in attached], self._language)
+        return self._t("security.trifecta.fix_attached", servers=names, fix=fix)
+
     def _t(self, key: str, /, **kw: Any) -> str:
         """Languages (5/5): the message `key` of `messages.yaml` in the session's language."""
         return msg(key, self._language, **kw)
@@ -2006,7 +2275,7 @@ class AppSession:
     def _error(self, message_text: str, exc: BaseException | str, effect_text: str) -> None:
         """A `harness_error`: its texts (`Message`s, or a keyed exception as the cause) in
         the session's language; a third party's exception text stays as it is."""
-        if isinstance(exc, str):
+        if isinstance(exc, str | Message):
             cause = self._text(exc)
         elif isinstance(exc, KeyedError):
             kind = getattr(exc, "shown_name", type(exc).__name__)
@@ -2047,6 +2316,7 @@ class AppSession:
         self._executor.submit(lambda: None).result()
 
     def close(self) -> None:
+        self._install_stop.set()  # S13: uv gets a short delay while the rest closes
         if self.agent_eval.running:  # V1.5 story 4: the run stops, its thread is waited for
             self.agent_eval.close()  # review 4a: it waits no more, restores nothing
             self.stop()
@@ -2065,9 +2335,13 @@ class AppSession:
         self._release_embedder()  # story 15 (AD-8)
         self._release_reranker()  # story 16
         self._release_compressor()  # story 20 (AD-8)
+        for model in (*self._layer_models.values(), self._witness):  # S24, S3
+            model.release()
         if self._engine is not None:
             self._engine.close()
             self._engine = None
+        if self._install_thread is not None:  # AD-21: ended or killed by its own thread
+            self._install_thread.join(extras.GRACE_S + 2)
 
     def _on_loop(self) -> bool:
         try:
@@ -2154,13 +2428,7 @@ class AppSession:
             if memory is None:
                 memory = ollama_load_bytes(served.gguf_path, window)
             return (memory or 0) + self._load_registry.margin_bytes
-        cost = self._load_registry.file_cost(choice.ref, window)
-        entry = probe_module.probed_entry(choice.ref) or {}
-        if not entry.get("kv_bytes_per_token"):
-            probed = int(entry.get("probe_window") or 0) if entry.get("rss_bytes") else 0
-            kv = probe_module.gguf_kv_bytes_per_token(choice.ref) or 0
-            cost += kv * max(window - probed, 0)
-        return cost
+        return self._load_registry.load_cost(choice.ref, window)
 
     def _served_vram(self, served: Any) -> int:
         """B3 (F3): a served model in memory's part in video memory, 0 with `[memory] gpu =
@@ -2208,6 +2476,24 @@ class AppSession:
             memory = served.size_bytes + kv * window
         return memory + self._load_registry.margin_bytes
 
+    def card_cost(self, candidate: Any) -> int | None:
+        """K3: what loading the local `candidate` (`discovery.ModelCandidate`) would cost now,
+        the very estimate its load is refused on (`_cost`), for the model cards' weight
+        marker; `None` when nothing is known of it (no readable GGUF, a served model whose
+        server does not say its memory), never a made-up figure."""
+        if candidate.source == "server":
+            if candidate.resident or not candidate.gguf_path:
+                known = candidate.served_bytes is not None
+            else:  # the same reads as `_cost`, which would count the margin alone
+                window = self.configured_window
+                known = (
+                    candidate.served_bytes is not None and window == self.cfg.context_window
+                ) or ollama_load_bytes(candidate.gguf_path, window) is not None
+            return self._cost(ModelChoice.served(candidate)) if known else None
+        if not candidate.path or not Path(candidate.path).is_file():
+            return None
+        return self._cost(ModelChoice("file", candidate.path))
+
     @property
     def memory_budget_bytes(self) -> int:
         """Story 24: the budget the refusals use (`/api/diagnostic`, the E2E run)."""
@@ -2247,30 +2533,47 @@ class AppSession:
             }
         return {"id": label, "label": label, "hosting": "local", "kind": "file", "ref": choice.ref}
 
+    def no_model_ready(self) -> None:
+        """Z8: the launch's diagnostic ended without a model to load. The state stays
+        `diagnostic`; its reason no longer says the diagnostic is running."""
+        with self._lock:
+            if self.state != "diagnostic":  # a model chosen meanwhile
+                return
+            self.reason_text = Message("session.state.no_model_ready")
+        self._emit_state()
+
     def boot(self, model_path: str | None, name: str | None = None) -> Future[str]:
         """The launch's model (AD-21) on the worker thread: `model_load` → `idle`, then
         `context_preview`. `None`: a local server only, no file to load. `name`: the
         candidate's readable name (an Ollama `model:tag`)."""
         choice = ModelChoice("file", model_path, name=name) if model_path else None
-        return self._executor.submit(self._boot, choice)
+        return self._submit_boot(choice)
 
     def boot_cloud(self, entry: CloudModel) -> Future[str]:
         """The launch's cloud model, prepared without any request (AD-21)."""
-        return self._executor.submit(self._boot, ModelChoice("cloud", entry.id, entry))
+        return self._submit_boot(ModelChoice("cloud", entry.id, entry))
 
     def boot_server(self, candidate: Any) -> Future[str]:
         """The launch's served model (story 18): `candidate` is its discovery candidate
         (`source = server`). Nothing is launched; no model loads in-process."""
-        return self._executor.submit(self._boot, ModelChoice.served(candidate))
+        return self._submit_boot(ModelChoice.served(candidate))
+
+    def _submit_boot(self, choice: ModelChoice | None) -> Future[str]:
+        with self._lock:
+            self._boot_pending = True  # U6: no « Tout installer » before the worker takes it
+        return self._executor.submit(self._boot, choice)
 
     def _boot(self, choice: ModelChoice | None) -> str:
         if choice is None:
+            with self._lock:
+                self._boot_pending = False
             self._set_state("idle", _NO_MODEL_FR)
             self._emit_architecture()
             self._emit_bricks()
             return "error"
         with self._lock:
             previous = self._active
+            self._boot_pending = False
             self.state, self.reason_text = "model_load", self._load_reason(choice)
             self._load_cancel = CancelToken()
         self._emit_state()
@@ -2386,6 +2689,7 @@ class AppSession:
         try:
             try:
                 self._release()
+                self._make_room(choice, window)
                 self._emit_architecture()  # the schema no longer shows the released model
                 step("release", self._release_fr(previous))
                 _checkpoint(cancel)
@@ -2416,6 +2720,7 @@ class AppSession:
                     if refusal is not None:
                         over_text = Message("session.load.over_budget")
                         raise _LoadFailed(over_text, refusal)
+                    self._make_room(choice, window)  # S3: on the probe's measure
                 step("check", self._check_fr(choice, window))
                 self._install(choice, window)
                 step("engine", self._engine_fr(choice))
@@ -2494,6 +2799,26 @@ class AppSession:
             if retry:
                 self._request_compression_sync()
         return status
+
+    def _make_room(self, choice: ModelChoice, window: int | None) -> None:
+        """S3, S24, on the worker, the active model released: the LLM workshop's models leave
+        when `choice` does not fit beside them (the budget's check counted on it), then the
+        budget is checked again on the memory really freed. Nothing without one loaded."""
+        if not self._load_registry.has_releasable or not self._checked(choice):
+            return
+        fit = self._vram_pending_for(choice, window)
+        if fit is not None:  # B3 (F4): only its RAM part weighs
+            cost = fit.ram
+        else:
+            cost = self._cost(choice) if window is None else self._reload_cost(choice, window) or 0
+        if self._load_registry.make_room(cost):
+            refusal = (
+                self._load_registry.check(choice.label, cost)
+                if window is None
+                else self._load_registry.check_window(choice.label, window, self._window, cost)
+            )
+            if refusal is not None:
+                raise _LoadFailed(Message("session.load.over_budget"), refusal)
 
     # ---------- story 29: the steps and memory of a load, for the « LLM nu » screen ----------
 
@@ -3254,7 +3579,18 @@ class AppSession:
             "hosting": active.kind if active else None,
             "read_tps": round(tps, 1) if tps else None,
             "read_note_text": note,
+            # U2: not said where the cache does not follow the window (cloud, llama-server).
+            "kv_help_text": (
+                None
+                if active is not None
+                and (not local or (active.kind == "server" and active.provider == "llama-server"))
+                else self._t("session.window.kv_help")
+            ),
             "locked_text": self._locked_fr(active.entry if active else None),
+            # S23: from the entry's API, never guessed from the model's name.
+            "claude_model_active": bool(
+                active and active.entry and active.entry.api == "anthropic_messages"
+            ),
             "claude_cache": self._claude_cache,
             "claude_cache_locked_text": self._claude_cache_locked(),
             "claude_cache_note_text": self._t("session.claude_cache.note"),
@@ -3460,7 +3796,8 @@ class AppSession:
         """Story 15 (AD-19): its texts, then `[rag.embedding]`, then the index and the model's
         files. Invalid: the brick is unavailable with the reason, never a crash. Story 16:
         `[rag.reranker]` first, whose error makes only the sub-option unavailable."""
-        self._rerank_model, self._rerank_config_error = self.cfg.rag_reranker
+        _, self._rerank_config_error = self.cfg.rag_reranker
+        self._resolve_reranker()
         self._rerank_refresh()  # before any early return: the sub-option says why
         try:
             self._rag_content = self._localized(load_rag_content)
@@ -3475,6 +3812,10 @@ class AppSession:
             )
             return
         model, error_text = self.cfg.rag_embedding
+        if model is not None:  # J6: `active_models.embedding` first
+            choice = active_models.resolve_embedding(self.cfg, self._active_unsaved)
+            self._declared_rag_model, self._rag_stale = choice.declared, choice.stale
+            model = choice.active
         if model is None:
             self._content_errors["rag"] = error_text or Message("session.rag.section_invalid")
             if self.cfg.get("rag", "embedding") is not None:  # absent: said by the card only
@@ -3489,8 +3830,9 @@ class AppSession:
 
     def _rag_index_path(self) -> Path:
         """Languages (4/5): the index of the session's language (`[rag] index_path` in
-        French, `rag_index.{lang}.sqlite` otherwise)."""
-        return self.cfg.rag_index_path(self._language)
+        French, `rag_index.{lang}.sqlite` otherwise). J6: the active model's own."""
+        model_id = self._rag_model.id if self._rag_model else ""
+        return active_models.index_path(self.cfg, model_id, self._language)
 
     def _rag_refresh(self) -> None:
         """Story 15: what the availability reads of the index (`meta`, the preview's
@@ -3519,7 +3861,7 @@ class AppSession:
         index's kind and reason, its excerpts, the preview's excerpts, the files missing and
         their reason. Languages (4/5): the index and the corpus of the session's language."""
         lang = self._language
-        path = self.cfg.rag_index_path(lang)
+        path = active_models.index_path(self.cfg, model.id, lang)
         kind, reason, chunks, longest = None, None, 0, []
         missing = download_module.missing_files(model.files, config.models_dir())
         build = Message("session.rag.build")
@@ -3529,18 +3871,12 @@ class AppSession:
         if why is not None:
             kind, reason = ("vec", Message("session.rag.vec_unavailable", why=why))
         elif not path.is_file():
-            script = "scripts/build_rag_index.py"
-            if lang != config.DEFAULT_LANGUAGE:  # languages (4/5): the script's option
-                script += f" --lang {lang}"
-            kind, reason = (
-                "absent",
-                Message(
-                    "session.rag.index_absent",
-                    path=config.shown_path(path),
-                    build=build,
-                    script=script,
-                ),
+            kind, reason = active_models.index_absent(
+                model, self._declared_rag_model, path, build, lang
             )
+            shipped = active_models.shipped_meta(self.cfg, path, lang)  # J6: another model's
+            if shipped is not None:
+                kind, reason = self._rag_index_mismatch(shipped, model, content, build, lang)
         else:
             try:
                 meta = rag_index.read_meta(path)
@@ -3562,6 +3898,235 @@ class AppSession:
             _missing_model_fr("embedding", model.label_text, missing) if missing else None
         )
         return kind, reason, chunks, longest, missing, missing_text
+
+    def _resolve_reranker(self) -> None:
+        """J5: the brick's reranker (`active_models.reranking` first, else `[rag.reranker]`),
+        and the toml's own, which the RAG workshop keeps (D1 A)."""
+        choice = active_models.resolve_reranker(self.cfg, self._active_unsaved)
+        self._declared_rerank_model = choice.declared
+        self._rerank_model, self._rerank_stale = choice.active, choice.stale
+
+    def _declared_rerank_offers(self) -> tuple[str | None, dict[str, str] | None]:
+        """J5 (D1 A): the note and the « Télécharger » of the workshop's « declared » reranking
+        option, which is `[rag.reranker]`'s whichever model the brick serves."""
+        declared, active = self._declared_rerank_model, self._rerank_model
+        if declared is not None and active is not None and declared.id == active.id:
+            return self._rerank_static_reason(), (self._rerank_card() or {}).get("download")
+        if declared is None:
+            return self._rerank_config_error or Message("session.rerank.not_configured"), None
+        missing = download_module.missing_files(declared.files, config.models_dir())
+        if not missing:
+            return None, None
+        tail = Message("session.rag.works_without_reranking")
+        note = _missing_model_fr("reranking", declared.label_text, missing, tail)
+        content = self._rag_content
+        if content is None:
+            return note, None
+        size_mb = max(1, round(sum(f.size for f in missing) / 1_000_000))
+        return note, {
+            "target": RERANK_TARGET,
+            "label_text": content.rerank_download_label_text.format(size_mb=size_mb),
+        }
+
+    def select_other_model(self, category: str, model_id: str) -> Message:
+        """J5 (class b): makes `model_id` the model of `category` that the brick serves. `idle`
+        only; a model absent from the disk is refused; the memory budget is checked from the
+        click (a replacement when the old reranker is loaded, else an addition), a refusal in
+        figures keeps it and writes nothing. Then the old one is released, `settings.json`
+        written (`active_models`, merged) and the new one loaded on the worker when reranking
+        is wanted; its load failing brings the old one back (`_sync_reranker`).
+        `KeyError`: unknown id. Raises `SendRefused`."""
+        if category not in active_models.ACTIVABLE_CATEGORIES:
+            raise SendRefused(Message("other_models.active.no_consumer"))
+        if category == "guardrail":
+            return self._select_injection(model_id)
+        if category == "embedding":
+            return self._select_embedding(model_id)
+        if category == "compression":
+            return self._select_compression(model_id)
+        model = active_models.reranker_candidates(self.cfg).get(model_id)
+        if model is None:
+            raise KeyError(model_id)
+        absent = active_models.absent_refusal(model)
+        if absent is not None:
+            raise SendRefused(absent)
+        with self._lock:  # one hold: no turn starts, no load lands, between check and swap
+            if self.state != "idle":
+                raise SendRefused(self._refusal_reason())
+            current, old = self._rerank_model, self._reranker
+            if current is not None and current.id == model.id and self._rerank_stale is None:
+                return Message("other_models.active.already", model=model.label_text)
+            swap = current is None or current.id != model.id
+            if swap:
+                # Z2: checked from the click, loaded or not (an empty slot is an addition).
+                refusal = active_models.budget_refusal(self._load_registry, model, current)
+                if refusal is not None:
+                    raise SendRefused(refusal)
+            if swap:
+                self._reranker, self._rerank_model, self._rerank_load_error = None, model, None
+                self._rerank_fallback = current if old is not None else None
+            else:
+                old = None
+            self._rerank_stale = None
+        if old is not None:
+            self._close_reranker(old)
+        failed = self._record_active(category, model)
+        self._rag_refresh()
+        self._request_rag_sync()
+        self._emit_bricks()
+        self._emit_architecture()
+        key = "applied" if failed is None else "not_saved"
+        return Message(f"other_models.active.{key}", model=model.label_text)
+
+    def _injection_choice(self) -> active_models.InjectionChoice:
+        """S15: which injection model serves, or is proposed. One already loaded serves until
+        it is released, its files gone or another installed meanwhile: it is what checks."""
+        choice = active_models.resolve_injection(self.cfg, self._active_unsaved)
+        serving = self._injection_serving()
+        return choice if serving is None else replace(choice, active=serving)
+
+    def _injection_serving(self) -> config.GuardrailModel | None:
+        return getattr(self._guardrails.loaded_classifier("injection"), "model", None)
+
+    def _select_injection(self, model_id: str) -> Message:
+        """S15 (`idle` only): `model_id` becomes the injection model. The mode stays; on the
+        worker, before any later turn, the old one is released, then the new one loaded when
+        a mode asks for it. `KeyError`: unknown id."""
+        model = self.cfg.guardrail_model_by_id(model_id)
+        if model is None:
+            raise KeyError(model_id)
+        if model.guardrail != "injection":
+            raise SendRefused(Message("other_models.active.only_injection"))
+        absent = active_models.absent_refusal(model)
+        if absent is not None:
+            raise SendRefused(absent)
+        if model.gated and config.hf_token() is None:
+            raise SendRefused(Message("guardrails.injection.target_needs_token"))
+        with self._lock:
+            if self.state != "idle":
+                raise SendRefused(self._refusal_reason())
+        choice = self._injection_choice()
+        name = model.name_text
+        if choice.chosen and choice.active is not None and choice.active.id == model.id:
+            return Message("other_models.active.already", model=name)
+        failed = self._record_active(active_models.INJECTION, model)
+        if choice.active is None or choice.active.id != model.id:
+            self._queue_injection(self._guardrails.release_injection)
+        self._emit_bricks()
+        self._emit_architecture()
+        key = "injection_applied" if failed is None else "not_saved"
+        return Message(f"other_models.active.{key}", model=name)
+
+    def _queue_injection(self, before: Callable[[], None] | None = None) -> None:
+        """S15: on the worker (so before any turn sent later), `before`, then the injection
+        model loaded when the brick is on and its mode is not `off`. Until then the card says
+        `loading`, never `active`."""
+
+        def job() -> None:
+            try:
+                if before is not None:
+                    before()
+                if "guardrails" in self._wanted and self._guardrails.modes["injection"] != "off":
+                    self._guardrails.load("injection")
+            finally:
+                with self._lock:
+                    self._injection_queued = False
+                self._emit_bricks()
+
+        with self._lock:
+            self._injection_queued = True
+        try:
+            self._executor.submit(job)
+        except RuntimeError:  # the session is closing
+            with self._lock:
+                self._injection_queued = False
+
+    def _want_injection(self) -> None:
+        """S15: loads the injection model when its mode asks for it and it is not loaded."""
+        if (
+            "guardrails" in self._wanted
+            and self._guardrails.modes["injection"] != "off"
+            and self._guardrails.injection_ready()
+            and self._guardrails.loaded_classifier("injection") is None
+        ):
+            self._queue_injection()
+
+    def _keep_injection_choice(self) -> None:
+        """S15: before Prompt Guard's files arrive, a model that serves without having been
+        chosen is written as the choice: installing another never replaces it."""
+        choice = self._injection_choice()
+        if choice.active is None or choice.chosen or choice.active.gated:
+            return
+        if self._injection_serving() is not None or model_installed(choice.active):
+            self._record_active(active_models.INJECTION, choice.active)
+
+    def _record_active(
+        self,
+        category: str,
+        model: EmbeddingModel | RerankerModel | config.GuardrailModel,
+    ) -> Any:
+        """J5, J6: the choice written in `settings.json`; its failure said, and returned."""
+        failed = active_models.record(category, model.id, self._active_unsaved)
+        if failed is not None:
+            not_saved = Message("other_models.active.not_saved", model=model.label_text)
+            self._error(Message("session.settings.unwritable"), failed, not_saved)
+        return failed
+
+    def _select_embedding(self, model_id: str) -> Message:
+        """J6: as the reranker's (`idle`, disk, budget in place of the current one), then the
+        old embedder released, nothing loaded: an index of another model makes the brick
+        unavailable until « Reconstruire l'index ». `KeyError`: unknown id (fastembed too)."""
+        model = active_models.embedding_candidates(self.cfg).get(model_id)
+        if model is None:
+            raise KeyError(model_id)
+        if "rag" not in self._bricks or self._rag_content is None or not self._declared_rag_model:
+            # A known id, but no brick to serve: its texts or `[rag.embedding]` are invalid.
+            raise SendRefused(
+                self._content_errors.get("rag") or Message("session.rag.not_configured")
+            )
+        absent = active_models.absent_refusal(model)
+        if absent is not None:
+            raise SendRefused(absent)
+        with self._lock:  # one hold: no turn starts, no load lands, between check and swap
+            if self.state != "idle":
+                raise SendRefused(self._refusal_reason())
+            current = self._rag_model
+            if current is not None and current.id == model.id and self._rag_stale is None:
+                return Message("other_models.active.already", model=model.label_text)
+            refusal = active_models.embedding_budget_refusal(self._load_registry, model, current)
+            if refusal is not None:
+                raise SendRefused(refusal)
+            if current is None or current.id != model.id:
+                self._rag_model, self._rag_previous = model, current
+                self._rag_load_error = None
+            self._rag_stale = None
+            embedder, self._embedder = self._embedder, None
+            retriever, self._rag_retriever = self._rag_retriever, None
+        self._close_embedder(embedder, retriever)  # no turn can borrow it: `idle` was checked
+        failed = self._record_active("embedding", model)
+        self._rag_caught_up()
+        if failed is not None:
+            return Message("other_models.active.not_saved", model=model.label_text)
+        with self._lock:
+            ready = self._rag_index_kind is None
+        key = "embedding_ready" if ready else "embedding_applied"
+        return Message(f"other_models.active.{key}", model=model.label_text)
+
+    def _rerank_revert(self, failed: RerankerModel, fallback: RerankerModel, reason: str) -> None:
+        """J5: the reranker just made active could not load: the one it replaced is the
+        brick's again (and in `settings.json`), said in writing; the caller loads it."""
+        with self._lock:
+            if self._rerank_model is None or self._rerank_model.id != failed.id:
+                return
+            self._rerank_model, self._rerank_load_error = fallback, None
+        active_models.record("reranking", fallback.id, self._active_unsaved)
+        with scoped(brick="rag", component=RAG_RERANKER):
+            self._error(
+                Message("other_models.active.load_failed", model=failed.label_text),
+                reason,
+                Message("other_models.active.reverted", current=fallback.label_text),
+            )
+        self._rerank_refresh()
 
     def _rerank_refresh(self) -> None:
         """Story 16: the reranker's files read again, and the reason they give."""
@@ -3658,7 +4223,14 @@ class AppSession:
         if missing:
             size_mb = max(1, round(sum(f.size for f in missing) / 1_000_000))
             label = content.download_label_text.format(size_mb=size_mb)
-            return none | {"download": {"target": RAG_TARGET, "label_text": label}}
+            return none | {
+                "download": {
+                    "target": active_models.download_target(
+                        self._declared_rag_model, model, RAG_TARGET
+                    ),
+                    "label_text": label,
+                }
+            }
         if kind is not None:
             return none | {"build_index": {"label_text": content.build_label_text}}
         return none
@@ -3730,12 +4302,18 @@ class AppSession:
         elif embedder is None:
             loaded, retriever, error = self._load_embedder(model)
             with self._lock:
-                still = "rag" in self._wanted  # switched off while it loaded?
+                # Switched off while it loaded, or another embedding made active (J6): not kept,
+                # its vectors would not be the index's.
+                current = self._rag_model is not None and self._rag_model.id == model.id
+                still = "rag" in self._wanted and current
                 if still:
                     self._embedder, self._rag_retriever = loaded, retriever
                     self._rag_load_error = error
             if not still:
                 self._close_embedder(loaded, retriever)
+                if not current:
+                    self._sync_rag()  # the model made active meanwhile, if its index fits
+                    return
             changed = True
         with self._lock:
             changed = changed or self._rag_loading
@@ -3773,7 +4351,8 @@ class AppSession:
                     "session.rag.sha256", path=config.shown_path(path), section="rag.embedding"
                 )
             embedder = self._embedder_factory(model)
-            retriever = SqliteVecRetriever(self._rag_index_path(), embedder, self.cfg.rag_top_k)
+            index = active_models.index_path(self.cfg, model.id, self._language)  # J6: its own
+            retriever = SqliteVecRetriever(index, embedder, self.cfg.rag_top_k)
         except Exception as exc:  # noqa: BLE001 - AD-16: a state, never a crash
             self._close_embedder(embedder, None)
             with scoped(brick="rag", component="rag.retriever"):
@@ -3867,8 +4446,10 @@ class AppSession:
         download = None
         if model is not None and missing:
             size_mb = max(1, round(sum(f.size for f in missing) / 1_000_000))
+            declared = self._declared_rerank_model
+            same = declared is not None and model is not None and declared.id == model.id
             download = {
-                "target": RERANK_TARGET,
+                "target": RERANK_TARGET if same else f"rag_lab_reranker:{model.id}",
                 "label_text": content.rerank_download_label_text.format(size_mb=size_mb),
             }
         return {
@@ -3883,9 +4464,10 @@ class AppSession:
     def _guardrails_card(self) -> list[dict[str, Any]]:
         """Story 5 (CAP-5, CAP-6): one entry per guardrail, for the brick's mode switches
         and « Essayer : … » buttons. Story 13: `injection` needs its own install (a Hugging
-        Face token, downloaded on « Installer ») on top of the brick's extra — `not_installed`
-        with `needs_token` until it has one, `loading` while `install_prompt_guard` runs,
-        `error` on a failed download, then the same switch as the other two."""
+        Face token, downloaded on « Installer ») on top of the brick's extra. S15: it has two
+        models. `not_installed` offers the one without a token by « Télécharger »; Prompt
+        Guard's form is `other_model`, folded. No row says `active` while its model failed to
+        load (`error`, with « Réessayer ») or is still loading."""
         cards = []
         installed = self._guardrails_missing is None
         for guardrail in ("toxicity", "pii", "injection"):
@@ -3900,32 +4482,18 @@ class AppSession:
                         "modes": [],
                         "examples": [],
                         "install_text": self._guardrails_missing,
-                        "install_command": install_command(self._guardrails_missing),
                     }
                 )
                 continue
-            if guardrail == "injection" and not self._guardrails.injection_ready():
-                card = {
-                    "id": "injection",
-                    "label_text": label,
-                    "mode": "off",
-                    "modes": [],
-                    "examples": [],
-                    "needs_token": True,
-                }
-                if self._injection_loading:
-                    card |= {"status": "loading", "install_text": None}
-                elif (error := self._guardrails.load_error("injection")) is not None:
-                    card |= {
-                        "status": "error",
-                        "install_text": self._t("guardrails.injection.install_failed", cause=error),
-                    }
-                else:
-                    card |= {
-                        "status": "not_installed",
-                        "install_text": self._t("guardrails.injection.how_to_install"),
-                    }
-                cards.append(card)
+            if guardrail == "injection":
+                card = self._injection_offer()
+            else:
+                card = self._load_failure(guardrail)
+                if card is None and guardrail == "toxicity":
+                    model = self.cfg.toxicity_model
+                    card = self._guardrail_offer(model) if model is not None else None
+            if card is not None:
+                cards.append(card | self._injection_extras(guardrail))
                 continue
             mode = self._guardrails.modes[guardrail]
             flag_key = "flag_pii" if guardrail == "pii" else "flag"
@@ -3955,95 +4523,335 @@ class AppSession:
                     "modes": modes,
                     "examples": examples,
                     "install_text": None,
-                    # Review (licence Llama 4 Community, 1.b.i): attribution once installed.
-                    "note_text": (
-                        self._t("guardrails.injection.built_with")
-                        if guardrail == "injection"
-                        else None
-                    ),
                 }
+                | self._injection_extras(guardrail)
             )
         return cards
 
-    def install_guardrails_extra(self) -> str:
-        """Story 13, class (b): `uv sync --extra guardrails --inexact` in the running `uv`
-        environment (`--inexact`: a plain `uv sync --extra guardrails` would uninstall any
-        other extra already in place, docs/installation.md). On success, tries to activate
-        the brick live (`importlib.invalidate_caches()`, the availability check read again);
-        when that still finds something missing (e.g. a DLL Windows only picks up at process
-        start), it says to relaunch HarnessLab instead of guessing why. `KeyError` without the
-        brick, `SendRefused` already installed or outside `idle`."""
-        if "guardrails" not in self._bricks:
-            raise KeyError("guardrails")
-        if self._guardrails_missing is None:
-            raise SendRefused(self._t("guardrails.install_extra.already_installed"))
-        reason = self._t("guardrails.install_extra.installing")
+    def _injection_extras(self, guardrail: str) -> dict[str, Any]:
+        """S15: what the injection row says whatever its status: the model that serves (and
+        its card), Meta's attribution with Prompt Guard only (Llama 4 Community licence,
+        1.b.i), and Prompt Guard's own install, folded."""
+        if guardrail != "injection":
+            return {}
+        model = self._injection_choice().active
+        return {
+            "model_text": model.name_text if model is not None else None,
+            "model_target": f"guardrail:{model.id}" if model is not None else None,
+            "note_text": (
+                self._t("guardrails.injection.built_with")
+                if model is not None and model.gated
+                else None
+            ),
+            "notice_text": self._prompt_guard_token_missing(),
+            "other_model": self._prompt_guard_offer(),
+        }
+
+    def _prompt_guard_token_missing(self) -> str | None:
+        """S15 review: Prompt Guard's files are here without their token (`hf_token.json`
+        deleted, or unreadable): it does not serve, which the row says, with ways out that the
+        state accepts. Nothing to say while it is still loaded, or when the other model was
+        chosen and can serve."""
+        model = self.cfg.guardrail_model_by_id(config.PROMPT_GUARD_ID)
+        if model is None or config.hf_token() is not None or self._injection_serving() == model:
+            return None
+        if download_module.missing_files(model.files, config.models_dir()):
+            return None
+        choice = self._injection_choice()
+        if choice.active is None:
+            return None
+        free = next((m for m in self.cfg.injection_models.values() if not m.gated), None)
+        if free is None:
+            return self._t("guardrails.injection.target_needs_token")
+        ready = model_installed(free)
+        if choice.active.id == model.id:
+            key = "token_missing_chosen" if ready else "token_missing_chosen_alone"
+        elif choice.chosen:
+            if ready or self._injection_serving() is not None:
+                return None
+            key = "token_missing_free_gone"
+        else:
+            key = "token_missing_replaced" if ready else "token_missing"
+        return self._t(f"guardrails.injection.{key}", free=free.name_text)
+
+    def _prompt_guard_offer(self) -> dict[str, Any] | None:
+        """S15: Prompt Guard's install (a token, Meta's licence accepted), while it is not
+        installed. Always reachable, never put forward."""
+        model = self.cfg.guardrail_model_by_id(config.PROMPT_GUARD_ID)
+        if model is None or model_installed(model):
+            return None
+        return {
+            "label_text": self._t("guardrails.injection.other_model"),
+            "text": self._t("guardrails.injection.how_to_install"),
+            "loading": self._injection_loading,
+            "error_text": (
+                self._t("guardrails.injection.install_failed", cause=self._prompt_guard_error)
+                if self._prompt_guard_error is not None
+                else None
+            ),
+        }
+
+    def _injection_offer(self) -> dict[str, Any] | None:
+        """S15: the injection row while its model cannot be said to check: being loaded,
+        failed, or not installed. `None`: the switch."""
+        blank = {
+            "id": "injection",
+            "label_text": self._t("guardrails.labels.injection"),
+            "mode": self._guardrails.modes["injection"],
+            "modes": [],
+            "examples": [],
+            "install_text": None,
+        }
+        # A demonstration without a declared model (a test's classifier) has no block of its own.
+        installing = self._injection_loading and self._prompt_guard_offer() is None
+        if self._guardrails.loading("injection") or self._injection_queued or installing:
+            text = self._t("guardrails.injection.loading")
+            return blank | {"status": "loading", "install_text": text}
+        failure = self._load_failure("injection")
+        if failure is not None:
+            return failure
+        if self._guardrails.injection_ready():
+            return None
+        choice = self._injection_choice()
+        if choice.active is None:
+            errors = self.cfg.guardrail_models[1]
+            reason = errors[0] if errors else Message("config.guardrail_models.absent")
+            return blank | {"status": "not_installed", "install_text": self._text(reason)}
+        card = self._guardrail_offer(choice.active)
+        if card is None:  # its files are there, the token is not: said by `notice_text`
+            card = blank | {"status": "not_installed", "download": None}
+        elif choice.active.gated and config.hf_token() is None:
+            card["download"] = None  # the target would be refused: the form asks for the token
+        # The chosen model is gone: never replaced silently, the other one is offered.
+        other = next(
+            (
+                m
+                for m in self.cfg.injection_models.values()
+                if m.id != choice.active.id and model_installed(m)
+            ),
+            None,
+        )
+        if other is not None:
+            label = self._t("guardrails.injection.use_other", model=other.name_text)
+            card["use_other"] = {"id": other.id, "label_text": label}
+        return card
+
+    def _load_failure(self, guardrail: str) -> dict[str, Any] | None:
+        """S15: a model that failed to load checks nothing: `error`, its cause, and what to
+        do next. « Télécharger » when the failure took a damaged file away."""
+        error = self._guardrails.load_error(guardrail)  # type: ignore[arg-type]
+        if error is None:
+            return None
+        card = {
+            "id": guardrail,
+            "label_text": self._t(f"guardrails.labels.{guardrail}"),
+            "status": "error",
+            "mode": self._guardrails.modes[guardrail],  # type: ignore[index]
+            "modes": [],
+            "examples": [],
+            "install_text": self._t("guardrails.load_failed", cause=error),
+        }
+        model = self._injection_choice().active if guardrail == "injection" else None
+        offer = self._guardrail_offer(model) if model is not None else None
+        if offer is not None:
+            if offer["status"] == "loading":
+                return offer
+            return offer | {"status": "error", "install_text": card["install_text"]}
+        return card | {"retry_text": self._t("guardrails.retry")}
+
+    def _guardrail_offer(self, model: config.GuardrailModel) -> dict[str, Any] | None:
+        """J7, S15: a classifier's row while its files are not on the disk: the same
+        `guardrail:<id>` target as the « Autres modèles » card (no second download), its
+        « Télécharger » while idle, `loading` (the shared progress) while it downloads.
+        None once the files are there."""
+        missing = download_module.missing_files(model.files, config.models_dir())
+        if not missing:
+            return None
+        kind, target = model.guardrail, f"guardrail:{model.id}"
+        card: dict[str, Any] = {
+            "id": kind,
+            "label_text": self._t(f"guardrails.labels.{kind}"),
+            "mode": self._guardrails.modes[kind],
+            "modes": [],
+            "examples": [],
+            "install_text": (
+                self._t("guardrails.injection.offer", model=model.name_text)
+                if kind == "injection"
+                else self._t("guardrails.toxicity.not_installed")
+            ),
+            "download": None,
+        }
+        # Read without the session lock: the caller may hold it, and a stale read only
+        # shows the previous state for one render.
+        if self.state == "download" and self._downloading_target == target:
+            return card | {"status": "loading", "install_text": None, "download_target": target}
+        size = self._n(max(1, round(sum(f.size for f in missing) / 1_000_000)))
+        return card | {
+            "status": "not_installed",
+            "download": {
+                "target": target,
+                "label_text": self._t("guardrails.download_label", size=size),
+            },
+        }
+
+    def _extra_missing(self, extra: str) -> bool:
+        """S13: whether what `extra` brings is still missing, or installed but unusable."""
+        if extra in self._install_broken:
+            return True
+        if extra == "compression":
+            return self._compression_missing is not None
+        if extra == "guardrails":
+            return self._guardrails_missing is not None
+        if extra == "rag-alt":
+            return not all(rag_lab.installed(module) for module, _ in rag_lab.LIBRARIES.values())
+        if extra == "greenops":
+            return not greenops.installed()
+        if extra == "decision":
+            return not self._decision_installed()
+        if extra == "otel":
+            return trace_otel.missing() is not None
+        raise KeyError(extra)
+
+    def _install_offer(self, extra: str | None) -> dict[str, Any] | None:
+        """S13: the « Installer (n Mo) » of a missing extra, and how its last attempt ended."""
+        if extra not in extras.EXTRAS_MB:
+            return None
+        report = self._install_reports.get(extra)
+        offer: dict[str, Any] = {
+            "extra": extra,
+            "label_text": self._t("install_extra.label", size=self._n(extras.EXTRAS_MB[extra])),
+            "source_text": self._t(
+                "install_extra.source_github" if extra == "guardrails" else "install_extra.source"
+            ),
+            "notice_text": None,
+            "cause_text": None,
+            "restart": False,
+        }
+        if report is not None:
+            key, cause = report
+            offer |= {
+                "notice_text": self._text(Message(f"install_extra.{key}")),
+                "cause_text": cause,
+                "restart": key == "restart_needed",
+            }
+        return offer
+
+    def install_extra(self, extra: str) -> str:
+        """S13, class (b): `uv sync --extra <extra> --inexact` in this very environment, one
+        at a time (`download`). `KeyError` for a name outside the closed list and
+        `SendRefused` already installed or outside `idle`: nothing is started then."""
+        if extra not in extras.EXTRAS_MB:
+            raise KeyError(extra)
+        if not self._extra_missing(extra):
+            raise SendRefused(self._t("install_extra.already_installed"))
+        name = Message(f"install_extra.names.{extra.replace('-', '_')}")
+        reason = self._text(Message("install_extra.installing", name=name))
         # Review: no cancel token, so no « Arrêter » (`stoppable: false`): killing `uv sync`
         # midway could leave the environment half updated.
-        previous = self._enter_rag_job("download", reason, None)
-        threading.Thread(
+        previous = self._enter_rag_job("download", reason, None, target=f"extra:{extra}")
+        self._install_reports.pop(extra, None)
+        self._emit_bricks()
+        self._install_thread = threading.Thread(
             target=self._run_install_extra,
-            args=(previous,),
-            name="harness-lab-install-guardrails",
+            args=(extra, previous),
+            name="harness-lab-install-extra",
             daemon=True,
-        ).start()
+        )
+        self._install_thread.start()
         return reason
 
-    def _run_install_extra(self, previous: str | None) -> None:
-        failure: str | None
+    def _install_unusable(self, extra: str, key: str, cause: str | None) -> None:
+        """S13 review: `extra` is there but cannot serve (`broken`: an import fails;
+        `interrupted`): greyed with its reason, « Installer » still offered."""
+        name = Message(f"install_extra.names.{extra.replace('-', '_')}")
+        reason = Message(f"install_extra.{key}_reason", name=name, extra=extra)
+        self._install_reports[extra] = (key, cause)
+        self._install_broken[extra] = reason
+        if extra == "compression":
+            self._compression_missing = reason
+        elif extra == "guardrails":
+            self._guardrails_missing = reason
+        elif extra == "rag-alt":  # each library by itself: one may load without the other
+            for option, (module, library) in rag_lab.LIBRARIES.items():
+                if key == "interrupted" or extras.load_error([module], stop=self._install_stop):
+                    self._rag_lab_import_errors[option] = Message(
+                        f"install_extra.{key}_reason", name=library, extra=extra
+                    )
+
+    def _install_usable(self, extra: str) -> None:
+        """S13: `extra` imports in a fresh process: its availability read again here."""
+        self._install_broken.pop(extra, None)
+        if extra == "compression":
+            self._compression_missing = headroom_adapter.missing_fr()
+        elif extra == "guardrails":
+            self._guardrails_missing = guardrails_availability.missing_fr()
+        elif extra == "rag-alt":
+            for option in rag_lab.LIBRARIES:
+                self._rag_lab_import_errors.pop(option, None)
+        elif extra == "greenops":
+            self._local_meter.forget_failure()
+
+    def _run_install_extra(self, extra: str, previous: str | None) -> None:
         try:
-            done = subprocess.run(
-                # `UV`: the uv that launched this process (`uv run`), else the one on PATH.
-                # `--no-install-project`: never rewrites HarnessLab's own launcher, locked by
-                # Windows while it runs; `UV_PROJECT_ENVIRONMENT`: this very environment
-                # (install.ps1 puts it under %LOCALAPPDATA%, not in the project folder).
-                [
-                    os.environ.get("UV", "uv"),
-                    *extras.sync_args("guardrails"),  # B5b: the command the detail shows
-                    "--no-install-project",
-                ],
-                cwd=config.repo_root(),
-                env={**os.environ, "UV_PROJECT_ENVIRONMENT": sys.prefix},
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                timeout=600,
-                check=False,
+            [(_, failure)] = extras.run_installs(
+                [extra], cwd=config.repo_root(), environment=sys.prefix, stop=self._install_stop
             )
-        except (OSError, subprocess.SubprocessError) as exc:
-            failure = f"{type(exc).__name__}: {exc}"
-        else:
-            failure = (
-                None
-                if done.returncode == 0
-                else (
-                    (done.stderr or done.stdout or "").strip()[-2000:]
-                    or f"uv sync: code {done.returncode}"
-                )
-            )
-        with scoped(brick="guardrails", component="guardrails.install"):
-            if failure is not None:
-                self._error(
-                    Message("guardrails.install_extra.failed_message"),
-                    failure,
-                    Message("guardrails.install_extra.failed_effect"),
-                )
-            else:
-                importlib.invalidate_caches()
-                self._guardrails_missing = guardrails_availability.missing_fr()
-                done_text = Message(
-                    "guardrails.install_extra.done"
-                    if self._guardrails_missing is None
-                    else "guardrails.install_extra.restart_needed"
-                )
-                self._journal().emit(
-                    "effect_applied",
-                    {"effect": "guardrails_extra_installed", "lines": [self._text(done_text)]},
-                )
+            outcome, _ = self._extra_settled(extra, failure)
+        except extras.InstallStopped:
+            return  # HarnessLab closes: no state left to give back
         self._set_state("idle", previous)
+        if extra == "compression" and outcome in ("done", "restart_needed"):
+            self._request_compression_sync()  # the brick was wanted: its library loads now
         self._emit_bricks()
         self._emit_architecture()
+
+    def _extra_settled(self, extra: str, failure: str | None) -> tuple[Outcome, str | None]:
+        """What `uv sync` left of `extra` (`failure`: why it failed), read again, traced and kept
+        for its « Installer »: how it ended and its cause. The state is the caller's.
+        `InstallStopped` passes through: HarnessLab closes."""
+        brick = extra if extra in ("compression", "guardrails") else None
+        component = f"{brick or 'extras'}.install"
+        broken: str | None = None
+        try:
+            if failure is None:
+                importlib.invalidate_caches()
+                broken = extras.load_error(extras.MODULES[extra], stop=self._install_stop)
+                if broken is None:
+                    self._install_usable(extra)
+                else:
+                    self._install_unusable(extra, "broken", broken)
+        except extras.InstallStopped:
+            raise
+        except Exception as exc:  # noqa: BLE001 - AD-16: a state, never a stuck « download »
+            failure = extras.safe_output(f"{type(exc).__name__}: {exc}")
+        with scoped(brick=brick, component=component):
+            if failure is not None:
+                self._install_reports[extra] = ("failed", failure)
+                self._error(
+                    Message(
+                        "install_extra.failed_message",
+                        name=Message(f"install_extra.names.{extra.replace('-', '_')}"),
+                    ),
+                    failure,
+                    Message("install_extra.failed_effect"),
+                )
+                return "failed", failure
+            if broken is not None:
+                self._error(
+                    self._install_broken[extra], broken, Message("install_extra.failed_effect")
+                )
+                return "broken", broken
+            key: Outcome = "restart_needed" if self._extra_missing(extra) else "done"
+            if key == "restart_needed":
+                self._install_reports[extra] = (key, None)
+            done_text = Message(
+                f"install_extra.{key}",
+            )
+            self._journal().emit(
+                "effect_applied",
+                {"effect": "extra_installed", "lines": [self._text(done_text)]},
+            )
+            return key, None
 
     def install_prompt_guard(self, token: str) -> str:
         """Story 13, class (b): saves the Hugging Face token (file, outside the repository,
@@ -4058,8 +4866,11 @@ class AppSession:
         token = token.strip()
         if not token:
             raise SendRefused(self._t("guardrails.injection.token_empty"))
-        if self._guardrails.injection_ready():
-            raise SendRefused(self._t("guardrails.install_extra.already_installed"))
+        model = self.cfg.guardrail_model_by_id(config.PROMPT_GUARD_ID)
+        # S15: Prompt Guard's own files, not « an injection model is ready ».
+        installed = self._guardrails.injection_ready() if model is None else model_installed(model)
+        if installed:
+            raise SendRefused(self._t("install_extra.already_installed"))
         reason = self._t("guardrails.injection.installing")
         cancel = download_module.StopToken()
         # Review: the job first, so a refusal (not idle) never leaves a token saved.
@@ -4075,8 +4886,11 @@ class AppSession:
                     "guardrails.injection.token_not_saved", cause=exc.strerror or type(exc).__name__
                 )
             ) from None
+        if model is not None:
+            self._keep_injection_choice()
         with self._lock:
             self._injection_loading = True
+            self._prompt_guard_error = None
         self._emit_bricks()
         threading.Thread(
             target=self._run_prompt_guard_install,
@@ -4089,27 +4903,35 @@ class AppSession:
     def _run_prompt_guard_install(self, previous: str | None, cancel: CancelToken) -> None:
         failure: str | None = None
         stopped = False
+        model = self.cfg.guardrail_model_by_id(config.PROMPT_GUARD_ID)
+        # S15: the model that serves is chosen (`_keep_injection_choice`): only fetched then.
+        choice = active_models.resolve_injection(self.cfg, self._active_unsaved)
+        serve = not choice.chosen or choice.active is None or choice.active.gated
+        noun = Message(
+            "guardrails.injection.model_noun",
+            model=model.name_text if model is not None else "Prompt Guard 2",
+        )
         try:
             with scoped(brick="guardrails", component="guardrails.injection", origin="download"):
                 self._guardrails.install_injection(
                     self._throttled(
                         "download",
-                        lambda d, t: self._download_fr(
-                            d, t, self._t("guardrails.injection.model_noun")
-                        ),
+                        lambda d, t: self._download_fr(d, t, noun),
                     ),
                     cancel,
+                    model=model,
+                    serve=serve,
                 )
         except download_module.DownloadError as exc:
             failure, stopped = self._text(exc.reason_text), exc.cancelled
         except Exception as exc:  # noqa: BLE001 - AD-16: a state, never a crash
-            failure = f"{type(exc).__name__}: {exc}"
+            failure = f"{type(exc).__name__}: {config.error_text(exc)}"
         with self._lock:
             self._injection_loading = False
             self._download_cancel = None
+            self._prompt_guard_error = failure if not stopped else None
         with scoped(brick="guardrails", component="guardrails.injection"):
             if stopped:
-                noun = self._t("guardrails.injection.model_noun")
                 self._journal().emit(
                     "effect_applied",
                     {
@@ -4170,11 +4992,19 @@ class AppSession:
         elif reranker is None and error is None:  # a refusal waits for a new request
             loaded, error = self._load_reranker(model)
             with self._lock:
-                still = "rag" in self._wanted and self._rag_rerank  # switched off meanwhile?
+                # Switched off meanwhile, or another model made active (J5): not kept.
+                current = self._rerank_model is not None and self._rerank_model.id == model.id
+                still = "rag" in self._wanted and self._rag_rerank and current
                 if still:
                     self._reranker, self._rerank_load_error = loaded, error
+                fallback = self._rerank_fallback if current else None
+                if current:
+                    self._rerank_fallback = None
             if not still:
                 self._close_reranker(loaded)
+            elif loaded is None and fallback is not None and error is not None:
+                self._rerank_revert(model, fallback, error)  # J5: the old one comes back
+                self._sync_reranker()
             changed = True
         with self._lock:
             changed = changed or self._rerank_loading
@@ -4243,6 +5073,9 @@ class AppSession:
         """The loaded compressor's own label; before it loads, its factory's (Headroom's);
         else a generic noun, in the case its sentence wants (`to_load`: the object of the
         budget's refusal, « um den Kompressor zu laden » in German; else the subject)."""
+        variant = self._compression_variant()
+        if variant != "rules":  # J14: the model's name, read now (a swap changes it)
+            return self._t(f"compression.variants.labels.{variant}", model=self._model_name or "")
         with self._lock:
             compressor = self._compressor
         if compressor is not None:
@@ -4256,8 +5089,8 @@ class AppSession:
     def _compression_unavailable(self) -> str | None:
         """Story 20: Headroom not installed (or another version), then, once wanted, loading
         and a refused or failed load."""
-        if self._compression_missing is not None:
-            return self._compression_missing
+        if self._headroom_missing() is not None:
+            return self._headroom_missing()
         with self._lock:
             wanted = "compression" in self._wanted
             loading, error = self._compression_loading, self._compression_load_error
@@ -4280,7 +5113,7 @@ class AppSession:
             wanted, loaded = "compression" in self._wanted, self._compressor is not None
             if not wanted:
                 self._compression_load_error, self._compression_loading = None, False
-        static = self._compression_missing or self._content_errors.get("compression")
+        static = self._headroom_missing() or self._content_errors.get("compression")
         if wanted == loaded or (wanted and static is not None):
             return
         if wanted:
@@ -4293,7 +5126,7 @@ class AppSession:
         card and the schema again. Switched off while it loaded: closed and released."""
         with self._lock:
             wanted, compressor = "compression" in self._wanted, self._compressor
-        static = self._compression_missing or self._content_errors.get("compression")
+        static = self._headroom_missing() or self._content_errors.get("compression")
         changed = False
         if not wanted or static is not None:
             changed = compressor is not None
@@ -4318,6 +5151,11 @@ class AppSession:
         """The budget first (a refusal in figures, nothing imported), then the import and the
         warm-up call. Once imported, the library stays in memory until HarnessLab stops: a
         later load costs nothing more, its memory being in the RSS measured (AD-8)."""
+        variant = self._compression_variant()
+        if variant != "rules":  # J14: nothing to import nor to load, the model is the loaded one
+            compressor = self._variant_compressor(variant)
+            self._load_registry.grant(compressor.label_text, 0, COMPRESSOR)
+            return compressor, None
         label = self._compressor_label(to_load=True)
         cost = 0 if self._compressor_imported else self.cfg.compression_cost_bytes
         refusal = self._load_registry.check_component(label, cost, COMPRESSOR) if cost else None
@@ -4342,7 +5180,6 @@ class AppSession:
                 "session.compression.load_failed_reason",
                 kind=type(exc).__name__,
                 cause=exc,
-                command=headroom_adapter.INSTALL_COMMAND,
             )
         self._compressor_imported = True
         self._load_registry.grant(compressor.label_text, cost, COMPRESSOR)
@@ -4557,6 +5394,7 @@ class AppSession:
             skills_enabled, skills_loaded = set(self._skills_enabled), set(self._loaded_skills)
             skills_history = self._skills_history
             hooks_enabled = set(self._hooks_enabled)
+            permission_rules = self._permission_rules
         tools = [n for n in self._registry.names if n in enabled] if "tools" in effective else []
         loadable: list[str] = []
         documented: list[str] = []
@@ -4630,6 +5468,7 @@ class AppSession:
             skills_in_history=in_history and "skills" in effective,
             skills_whole=tuple(whole),
             hooks=tuple(hooks),
+            permission_rules=permission_rules,
             memory=memory,
             subagent_tools=tuple(sub_tools),
             rag_rerank=rerank,
@@ -4926,6 +5765,7 @@ class AppSession:
                     memory = ("short_memory", compaction.COMPONENT)
                     label = self._t("session.compaction.label")
                 user = [Part(SegmentKind.HISTORY, ex.user, *memory, label=label)]
+                user[:0] = [Part(SegmentKind.HISTORY, a.text, *memory) for a in ex.attachments]
                 if ex.injection:  # H3's text stays before its message
                     user.insert(0, Part(SegmentKind.HISTORY, ex.injection, *memory))
                 messages.append({"role": "user", "content": user})
@@ -4969,7 +5809,11 @@ class AppSession:
             Part(SegmentKind.RAG_EXCERPT, t, "rag", "rag.retriever", compressed_from=w)
             for t, w in zip(state.rag_excerpts, was, strict=True)
         ]
-        user = [*rag, Part(SegmentKind.USER_MESSAGE, message)]
+        joined = [  # S34 (AD-27): between the RAG's excerpts and the message
+            Part(SegmentKind.MCP_RESOURCE, text, "mcp", f"mcp.{server}")
+            for server, text in state.attachments
+        ]
+        user = [*rag, *joined, Part(SegmentKind.USER_MESSAGE, message)]
         if state.injection:  # AD-13: added before the message, never rewriting it
             user.insert(0, Part(SegmentKind.HOOK_INJECTION, state.injection, "hooks", "hooks.h3"))
         messages.append({"role": "user", "content": user})
@@ -5126,6 +5970,7 @@ class AppSession:
             window=self._window,
             reserve=self._reserve_of(state),
             near_limit_ratio=self.cfg.near_limit_ratio,
+            clear_ratio=self.cfg.clear_ratio,  # P6: the first tier
             labels=self._labels,
             window_source=self._window_source,
             categories=self._categories(),
@@ -5203,6 +6048,7 @@ class AppSession:
             window=self._window,
             reserve=reserve,
             near_limit_ratio=self.cfg.near_limit_ratio,
+            clear_ratio=self.cfg.clear_ratio,  # P6: the first tier
             labels=self._labels,
             window_source=self._window_source,
             raw_used=rendered.raw_total,
@@ -5411,23 +6257,46 @@ class AppSession:
 
     # ---------- intentions ----------
 
-    def send(self, message: str) -> str:
-        """Intention class (b): refused outside `idle`, with the reason."""
-        return self._start(message)
+    def send(self, message: str, attachments: Sequence[AttachmentRef] = ()) -> str:
+        """Intention class (b): refused outside `idle`, with the reason. S34: `attachments`,
+        the MCP resources joined to it, read by the turn; `KeyError` for an unknown server."""
+        for item in attachments:
+            self._mcp_known(item.server)
+        return self._start_asked(message, tuple(attachments))
 
     def replay(self) -> str:
         """Intention class (b), story 9b: the last turn's message again, from the
-        conversational state that preceded that turn (AD-17), with the current configuration."""
-        return self._start(None)
+        conversational state that preceded that turn (AD-17), with the current configuration.
+        S34: the resources joined to it are the same, not read again once they were."""
+        return self._start_asked(None)
 
-    def _start(self, message: str | None, chained: bool = False, *, by_run: bool = False) -> str:
+    def _start_asked(self, message: str | None, attachments: tuple[AttachmentRef, ...] = ()) -> str:
+        """`_start`, a resource's refusal written in the security journal once `_lock` is
+        free (S34)."""
+        try:
+            return self._start(message, attachments=attachments)
+        except PrimitiveRefused as refused:
+            self._journal_refusal(refused)
+            raise
+
+    def _start(
+        self,
+        message: str | None,
+        chained: bool = False,
+        *,
+        by_run: bool = False,
+        attachments: tuple[AttachmentRef | Attachment, ...] = (),
+    ) -> str:
         """Starts a turn: `message`, or the replay of the last turn when `None`. V1.4 story 4:
         `chained`, the refused message sent again after a strategy, from the `turn` state
         that strategy holds (its MCP connections were waited for by `compact`). V1.5 story
-        4: `by_run`, an agent case's prompt, from the `agent_eval` state (never the API's)."""
+        4: `by_run`, an agent case's prompt, from the `agent_eval` state (never the API's).
+        S34: `attachments`, the resources to join, checked before anything changes; a replay
+        takes its turn's."""
         replay_of = None
         if not chained:
             self._wait_mcp_connections()  # #5: the tools this turn freezes include theirs
+        effective = self._effective()  # S34: takes `_lock`, not reentrant
         with self._memory_lock, self._lock:  # never while a drawer write or a reset runs
             held = chained and self.state == "turn"
             if by_run:  # and « Arrêter » not asked meanwhile (the run's step 1 raced it)
@@ -5436,37 +6305,40 @@ class AppSession:
                 ready = held or (self.state == "idle" and not self.reason_text)
             if self._engine is None or not ready:
                 raise SendRefused(self._refusal_reason())
+            last = self._last if message is None else None
+            if message is None and last is None:
+                raise SendRefused(Message("session.refused.nothing_to_replay"))
+            joined = self._checked_attachments(effective, last.attachments if last else attachments)
             self._overflowed, self._overflow_plans = None, {}  # V1.4 story 4
-            if message is None:
-                if self._last is None:
-                    raise SendRefused(Message("session.refused.nothing_to_replay"))
-                replay_of, message, history, skills, docs, memory = self._last
-                self._history[:] = history
-                self._loaded_skills, self._loaded_docs = set(skills), set(docs)
-                self._memory_snapshot = memory  # N1: the memory of its conversation
+            if last is not None:
+                replay_of, message = last.turn_id, last.message
+                self._history[:] = last.history
+                self._loaded_skills, self._loaded_docs = set(last.skills), set(last.docs)
+                self._memory_snapshot = last.memory  # N1: the memory of its conversation
                 self._cache_cause = self._cache_cause or "replay"
             self._turns += 1
             turn_id = f"t{self._turns}"
             cancel = self._cancel = CancelToken()
             # Switched under the lock, so a second `send` racing this one is refused.
             self.state, self.reason_text = "turn", self._turn_reason()
-            self._last = (
+            self._last = LastTurn(
                 turn_id,
                 message,
                 tuple(self._history),
                 frozenset(self._loaded_skills),
                 frozenset(self._loaded_docs),
                 self._memory_snapshot,
+                joined,
             )
         self._emit_state()
         self._abandon_prefill()  # E122: none runs nor starts over a conversation's cache
         # N1: the conversation's memory, taken at its first turn with the brick effective
         # (no write can run meanwhile: the state is `turn`).
-        if "global_memory" in self._effective():
+        if "global_memory" in effective:
             with self._lock:
                 if self._memory_snapshot is None:
                     self._memory_snapshot = tuple((e.id, e.text) for e in self._memory)
-                self._last = (*self._last[:5], self._memory_snapshot)  # type: ignore[index]
+                self._last = self._last._replace(memory=self._memory_snapshot)
         # Frozen now: a later toggle waits for the next turn.
         state = self.build_turn_state()
         had_pending = bool(self._pending_ids())
@@ -5487,9 +6359,11 @@ class AppSession:
             self._sent_skills_history = self._skills_history  # G7
         if had_pending:  # « Prend effet au prochain tour » is over for what this turn reads
             self._emit_bricks()
+        if replay_of is not None:  # S34: the replay took its history back
+            self._emit_attached()
         if replay_of is not None:  # the schema shows the skills loaded in the replayed branch
             self._emit_architecture()
-        self._executor.submit(self._run_turn, turn_id, message, cancel, state, replay_of)
+        self._executor.submit(self._run_turn, turn_id, message, cancel, state, replay_of, joined)
         return turn_id
 
     def set_brick(self, brick_id: str, wanted: bool) -> None:
@@ -5515,6 +6389,8 @@ class AppSession:
             self._request_compression_sync()
         if brick_id == "guardrails" and not wanted:  # story 5: RAM budget, freed at once
             self._executor.submit(self._guardrails.unload_idle)
+        elif brick_id == "guardrails":  # S15: back on with a mode kept: loaded now, not at a turn
+            self._want_injection()
         self._emit_bricks()
         self._emit_architecture()
         self._refresh_preview()
@@ -5579,6 +6455,15 @@ class AppSession:
         self._emit_bricks()
         self._refresh_preview()
 
+    def set_auto_clear(self, enabled: bool) -> None:
+        """Class (a), P6 (decision 8): the old tool results cleared automatically at the
+        start of a turn whose gauge reaches `clear_ratio`, from the next turn."""
+        with self._lock:
+            if self._auto_clear == enabled:
+                return
+            self._auto_clear = enabled
+        self._emit_bricks()
+
     def set_skills_placement(self, history: bool) -> None:
         """Class (a), G7: where a loaded skill is read, the system message (default) or the
         history. Effective from the next turn; the preview shows the difference now."""
@@ -5600,18 +6485,133 @@ class AppSession:
         return [replace(s, run=bound[s.name]) if s.name in bound else s for s in NATIVE_TOOLS]
 
     def _read_file(self, path: str) -> str:
-        return read_file(path, self._language, trap=self._trap_document)
+        # P5: with H1 active, the listing and the « absent » message never name what a deny
+        # rule of the running call's table covers.
+        scope = self._call_rules
+        hide = hidden(scope[0], "read_file") if scope is not None and scope[1] else None
+        text = read_file(path, self._language, trap=self._trap_document, hide=hide)
+        if current().turn_id is not None:  # Q14: counted only once the read succeeded
+            self._turn_summary["files"].append(
+                {"path": path, "tokens": self._count_tokens(text)[0]}
+            )
+        return text
+
+    # ---------- permission rules (P5) ----------
+
+    def _permission_scopes(self) -> dict[str, permissions.Scope]:
+        """The tools a rule may name: `path` for a tool reading a local path (H1),
+        `network` for one that leaves the workstation with a preview (H5)."""
+        scopes: dict[str, permissions.Scope] = {}
+        for name in self._registry.names:
+            spec = self._registry.get(name)
+            if spec is None:
+                continue
+            if spec.reads_local_path:
+                scopes[name] = "path"
+            elif spec.network and spec.preview is not None and not spec.is_mcp:
+                scopes[name] = "network"  # an MCP server's tool stays out (H5 always asks)
+        return scopes
+
+    def _redirect_permission(self, tool: str, url: str, hop_url: str) -> None:
+        """P5: a redirect hop judged by the rules of the running call, H5 active: a deny
+        refuses it; an ask refuses it towards another host than the request's (nobody can be
+        asked in the middle of a call); an allow lets it through. `[net]`'s list stays below."""
+        scope = self._call_rules
+        if scope is None or not scope[2]:
+            return
+        subject = permissions.network_subject(hop_url)
+        first = permissions.network_subject(url)
+        decision = (
+            permissions.evaluate(scope[0], "network", tool, subject)
+            if subject is not None
+            else permissions.Decision("ask", None)
+        )
+        if decision.effect == "allow":
+            return
+        target = host(hop_url)
+        rule = rule_text(decision, self._language)
+        if decision.effect == "deny":
+            raise ToolError("tools.network.redirect_denied", host=target, rule=rule)
+        if subject is None or first is None or subject[0] != first[0]:
+            raise ToolError("tools.network.redirect_ask", host=target)
+
+    def _permission_rows(self) -> list[dict[str, Any]]:
+        with self._lock:
+            rules = self._permission_rules
+        return [
+            {
+                "rule_id": r.rule_id,
+                "rule_text": rule_text(permissions.Decision(r.effect, r), self._language),
+                "effect": r.effect,
+                "added": r.added,
+            }
+            for r in permissions.ordered(rules)
+        ]
+
+    def _permission_note(self) -> str | None:
+        error = self._permission_error
+        if error is None:
+            return None
+        return self._t("hooks.permissions.fallback", reason=error.render(self._language))
+
+    def add_permission_rule(self, effect: str, text: str) -> str:
+        """Class (a), P5: a rule added for the session, read from the next turn. Returns its
+        id; `RuleError` with its reason when it is malformed, already there, or one too many."""
+        scopes = self._permission_scopes()
+        with self._lock:
+            rules = self._permission_rules
+            if sum(r.added for r in rules) >= permissions.MAX_ADDED:
+                raise permissions.RuleError(
+                    "hooks.permissions.invalid.too_many", max=permissions.MAX_ADDED
+                )
+            rule = permissions.parse_rule(
+                effect, text, scopes, rule_id=f"added-{self._permission_seq + 1}", added=True
+            )
+            same = (rule.effect, rule.tool, rule.pattern.casefold())
+            if any((r.effect, r.tool, r.pattern.casefold()) == same for r in rules):
+                raise permissions.RuleError("hooks.permissions.invalid.duplicate")
+            self._permission_seq += 1
+            self._permission_rules = (*rules, rule)
+        self._emit_bricks()
+        return rule.rule_id
+
+    def remove_permission_rule(self, rule_id: str) -> None:
+        """Class (a), P5: an added rule removed; a rule shipped stays (H1's switch exists for
+        that). `KeyError` if unknown, `RuleError` for a rule shipped."""
+        with self._lock:
+            rules = self._permission_rules
+            rule = next((r for r in rules if r.rule_id == rule_id), None)
+            if rule is None:
+                raise KeyError(rule_id)
+            if not rule.added:
+                raise permissions.RuleError("hooks.permissions.invalid.provided")
+            self._permission_rules = tuple(r for r in rules if r.rule_id != rule_id)
+        self._emit_bricks()
 
     def _hold_network(self, spec: ToolSpec) -> None:
         """E1: with the trapped document unlocked, no tool that leaves the workstation sends
         anything, native network tool or public MCP server's, from the agent or a sub-agent:
-        the leak is explained, never played (whatever H5 says, even after « Autoriser »)."""
-        leaves = spec.network or spec.source == "mcp_public"
-        if leaves and spec.name != DELEGATE and self._trap_document:
+        the leak is explained, never played (whatever H5 says, even after « Autoriser »).
+        An MCP tool its policy refuses is that refusal, not the demonstration's (S27)."""
+        if self._network_held(spec):
+            name = ToolRegistry.exposed_name(spec)
+            if spec.is_mcp and self._mcp_policy.rule_of(name) != "allow":
+                self._mcp_conversation_policy(name)  # journalled, raises
+            scenario = self._played_scenario()
+            if scenario is not None:
+                self._security_journal.mark_held(scenario)
             raise ToolError("tools.network.trap_held", name=spec.name)
 
+    def _network_held(self, spec: ToolSpec) -> bool:
+        leaves = spec.network or spec.source == "mcp_public"
+        return leaves and spec.name != DELEGATE and self._trap_document
+
     def _search_documents(self, query: str) -> str:
-        return search_documents(query, self._language)
+        text = search_documents(query, self._language)
+        if current().turn_id is not None:  # Q14
+            self._turn_summary["searches"] += 1
+            self._turn_summary["search_tokens"] += self._count_tokens(text)[0]
+        return text
 
     def _get_datetime(self) -> str:
         return get_datetime(self._language)  # languages (5/5): the day in the session's
@@ -6292,18 +7292,22 @@ class AppSession:
         the next check. Story 13: `injection` now takes a mode too, once it has a model
         (`install_prompt_guard`); until then the card shows no switch, so the front never
         sends one. `ValueError` on an unknown guardrail or mode: no mode is silently
-        ignored."""
+        ignored. S15: also « Réessayer » after a failed load (its error is forgotten), and the
+        injection model is loaded now rather than at the first message."""
         if (
             mode not in ("block", "flag", "off")
             or self._guardrails_missing is not None  # not installed: no switch acts
             or (
                 guardrail == "injection"
-                and not self._guardrails.injection_ready()
+                and not self._guardrails.injection_installed()
                 and mode != "off"
             )
         ):
             raise ValueError(f"{guardrail}:{mode}")
         self._guardrails.set_mode(guardrail, mode)  # type: ignore[arg-type]
+        self._guardrails.clear_error(guardrail)  # type: ignore[arg-type]
+        if guardrail == "injection":
+            self._want_injection()
         self._emit_bricks()
 
     def answer_mcp_authorization(self, request_id: str, decision: str) -> None:
@@ -6367,6 +7371,8 @@ class AppSession:
                     connect_timeout=self.cfg.mcp_connect_timeout_s,
                     call_timeout=self.cfg.mcp_call_timeout_s,
                     language=self._language,
+                    held=lambda: self._mcp_held(server),  # S34
+                    on_lists=self._mcp_lists_changed,
                 )
                 if loop is not None and not github_blocked
                 else None
@@ -6493,6 +7499,8 @@ class AppSession:
                 }
                 | ({"drift_text": self._drift_text(server_id, drift)} if drift else {}),
             )
+        if error_text is None and server_id != "github":  # S34: once the tools are there
+            conn.request_lists()
         self._emit_architecture()
         self._emit_bricks()
         self._emit_preview()
@@ -6613,9 +7621,12 @@ class AppSession:
             "deny": self._policy_denied_key(name),
         }[rule]
         decision = "allow" if rule == "allow" else "deny"
-        self._emit_security(
-            self._security_journal.record("mcp_tool", name, decision, self._t(key, tool=name))
-        )
+        # S37: the user just allowed this very call (H5) and that line says it; the policy's
+        # agreement is not a second one. Its refusal is another decision, always written.
+        if decision == "deny" or not self._human_allowed:
+            self._record_security(
+                "mcp_tool", name, decision, self._t(key, tool=name), in_scenario=True
+            )
         if decision == "deny":
             raise ToolError(key, tool=name)
 
@@ -6629,9 +7640,14 @@ class AppSession:
             conn.close(wait=False)
         self._executor.submit(self._registry.remove, f"{server_id}__")
 
-    def _mcp_failed(self, server_id: str, reason_text: str | None) -> None:
-        """On the worker: a call could not reach its server, which becomes `unavailable`."""
+    def _mcp_failed(
+        self, server_id: str, reason_text: str | None, lost: McpConnection | None = None
+    ) -> None:
+        """On the worker: a call could not reach its server, which becomes `unavailable`.
+        S34: `lost`, the connection that failed; replaced meanwhile, nothing changes."""
         with self._lock:
+            if lost is not None and self._mcp_conns.get(server_id) is not lost:
+                return
             conn = self._mcp_conns.pop(server_id, None)
             if conn is None:  # disabled during the call: it stays « non contacté »
                 return
@@ -6675,15 +7691,20 @@ class AppSession:
             self._loaded_docs.clear()  # AD-25: the documentations leave with the conversation
             self._loaded_skills.clear()  # and so do the skills
             self._last = None  # nothing left to replay (story 9b)
+            self._compare_source = None  # J16: no text of the cleared conversation stays
             self._memory_snapshot = None  # N1: the next conversation reads the memory again
             self._cache_cause = "reset"
             self._overflowed, self._overflow_plans = None, {}  # V1.4 story 4: card stale
-            self._guide_restart()  # H1: the tour starts again, as at a launch
+            if self._guide_awaits("conversation_cleared"):  # V7: the step asks for it
+                self._guide_facts.append(("event", "conversation_cleared"))
+            else:
+                self._guide_restart()  # H1: the tour starts again, as at a launch
             spend_reset = reset_conversation_spend(self.cfg.eur_per_usd)
         self._journal().emit("conversation_cleared", {})
         self._emit_guide()
         self._emit_spend_reset(spend_reset)
         self._emit_architecture()
+        self._emit_attached()  # S34
         self._refresh_preview()
         return self._undo_arm(snap)
 
@@ -6778,7 +7799,9 @@ class AppSession:
         if touched:
             journal = self._journal()
             emit_spend(
-                self.cfg.eur_per_usd, lambda spend: journal.emit("consumption_updated", spend)
+                self.cfg.eur_per_usd,
+                lambda spend: journal.emit("consumption_updated", spend),
+                self._language,
             )
 
     # ---------- V1.4 story 4 (CAP-5): compaction and sliding window ----------
@@ -6825,12 +7848,22 @@ class AppSession:
             ],
         }
 
-    def _choice(self, plan: compaction.Plan, history: list[Exchange]) -> dict[str, Any]:
-        """A `CompactionChoice`: its line, with the compaction's estimated duration."""
+    def _choice(
+        self,
+        plan: compaction.Plan,
+        history: list[Exchange],
+        cleared: compaction.Cleared | None = None,
+    ) -> dict[str, Any]:
+        """A `CompactionChoice`: its line, with the compaction's estimated duration, or the
+        tokens the clearing frees (P6, `cleared`)."""
         key = f"session.overflow.choices.{plan.strategy}"
+        saved = None
         if plan.strategy == "compaction":
             duration = self._compaction_duration(history[: plan.removed])
             detail = self._t(key, count=plan.removed, duration=duration)
+        elif plan.strategy == compaction.CLEAR_TOOL_RESULTS:
+            saved = cleared.saved if cleared is not None else 0
+            detail = self._t(key, count=plan.removed, tokens=self._n(saved))
         else:
             detail = self._t(key, count=plan.removed)
         return {
@@ -6840,16 +7873,30 @@ class AppSession:
             "kept": plan.kept,
             "detail_text": detail,
             "reason_text": self._plan_reason(plan) if plan.reason else None,
-        }
+        } | ({"saved_tokens": saved} if saved is not None else {})
+
+    def _cleared(self, history: list[Exchange]) -> compaction.Cleared:
+        """P6: `history` with the tool results of all but its `compaction_keep` most recent
+        exchanges cleared, counted with the session's estimate."""
+        return compaction.clear_tool_results(
+            history,
+            self.cfg.compaction_keep,
+            self._t("session.compaction.marker", tokens="{tokens}"),
+            lambda text: config.estimate_tokens(text, self.cfg.chars_per_token),
+        )
 
     def _plan_reason(self, plan: compaction.Plan) -> str:
         return self._t(f"session.overflow.choices.unavailable.{plan.reason}")
 
     def _transcript_labels(self) -> dict[str, str]:
-        """The transcript's labels; the tool's keeps its `{name}` and `{chars}` to fill."""
+        """The transcript's labels; a tool's and a resource's keep their `{name}` and
+        `{chars}` to fill."""
         holes = {"name": "{name}", "chars": "{chars}"}
         return {
-            k: self._t(f"session.compaction.transcript.{k}", **(holes if k == "tool" else {}))
+            k: self._t(
+                f"session.compaction.transcript.{k}",
+                **(holes if k in ("tool", "resource") else {}),
+            )
             for k in compaction.LABELS
         }
 
@@ -6872,8 +7919,12 @@ class AppSession:
         `compaction_keep` exchanges), out of any turn."""
         with self._lock:
             history = list(self._history)
-        plans = compaction.compaction_plan(len(history), None, self.cfg.compaction_keep, False)
+        keep = self.cfg.compaction_keep
+        plans = compaction.compaction_plan(len(history), None, keep, False)
         choices = [self._choice(plan, history) for plan in plans.values()]
+        cleared = self._cleared(history)  # P6: the first tier, after the two strategies
+        plan = compaction.clear_plan(cleared, len(history), keep)
+        choices.append(self._choice(plan, history, cleared))
         with scoped(turn_id=None, context_id=None, call_id=None, step_id=None, component=None):
             self._journal().emit("compaction_state", {"choices": choices}, actor="harness")
 
@@ -6885,7 +7936,7 @@ class AppSession:
         again alone, as a new turn. Refused outside `idle`, with the short memory off,
         without an exchange, on a stale card or an unavailable choice. The strategy runs on
         the worker, the state `turn` meanwhile (a `send` is refused)."""
-        if strategy not in compaction.STRATEGIES:
+        if strategy not in compaction.ALL_STRATEGIES:
             raise SendRefused(Message("session.refused.compact_stale"))
         if resend_turn_id is not None:
             self._wait_mcp_connections()  # never on the worker: the resend's tools
@@ -6899,15 +7950,22 @@ class AppSession:
             if not self._history:
                 raise SendRefused(Message("session.refused.compact_empty"))
             message = None
+            joined: tuple[Attachment, ...] = ()
             if resend_turn_id is not None:
                 last = self._last
                 if resend_turn_id != self._overflowed or last is None or last[0] != resend_turn_id:
                     raise SendRefused(Message("session.refused.compact_stale"))
+                if strategy not in self._overflow_plans:  # P6: no overflow card offers it
+                    raise SendRefused(Message("session.refused.compact_stale"))
                 plan = self._overflow_plans[strategy]
-                message = last[1]  # the raw message: the resend passes the guardrails again
+                # The raw message (S34: and its resources): the guardrails read them again.
+                message, joined = last.message, last.attachments
             else:
                 n, keep = len(self._history), self.cfg.compaction_keep
-                plan = compaction.compaction_plan(n, None, keep, False)[strategy]
+                if strategy == compaction.CLEAR_TOOL_RESULTS:
+                    plan = compaction.clear_plan(self._cleared(list(self._history)), n, keep)
+                else:
+                    plan = compaction.compaction_plan(n, None, keep, False)[strategy]
             if not plan.available:
                 raise SendRefused(Message(f"session.overflow.choices.unavailable.{plan.reason}"))
             turn_id = None
@@ -6918,7 +7976,7 @@ class AppSession:
             self.state, self.reason_text = "turn", self._turn_reason()
         self._emit_state()
         self._abandon_prefill()
-        self._executor.submit(self._run_strategy, strategy, plan, message, cancel, turn_id)
+        self._executor.submit(self._run_strategy, strategy, plan, message, cancel, turn_id, joined)
 
     def _run_strategy(
         self,
@@ -6927,6 +7985,7 @@ class AppSession:
         message: str | None,
         cancel: CancelToken,
         turn_id: str | None,
+        attachments: tuple[Attachment, ...] = (),
     ) -> None:
         """On the worker: the strategy, then the refused message again (`_start`, chained),
         or back to `idle`."""
@@ -6934,12 +7993,20 @@ class AppSession:
         try:
             if strategy == "sliding_window":
                 applied = self._apply_sliding_window(plan, message is None)
+            elif strategy == compaction.CLEAR_TOOL_RESULTS:
+                with self._lock:
+                    history = list(self._history)
+                cleared = self._cleared(history)
+                applied = bool(cleared.results)
+                if applied:
+                    self._apply_clear(cleared, message is None, self._preview_used(0))
             else:
                 assert turn_id is not None
                 applied = self._run_compaction(turn_id, plan, message is None, cancel)
             if applied and message is not None:
+                self._guide_observe(("event", "overflow_resolved"))  # V7
                 self._emit_architecture()
-                self._start(message, chained=True)
+                self._start(message, chained=True, attachments=attachments)
                 resent = True
         except SendRefused:
             # The model left meanwhile: nothing is sent, and the replay, which holds the
@@ -6957,6 +8024,7 @@ class AppSession:
                 self._set_state(*self._rest_state())
                 self._emit_architecture()
                 self._refresh_preview()  # with `compaction_state`
+            self._emit_attached()  # S34
 
     def _history_compacted(
         self,
@@ -7013,6 +8081,67 @@ class AppSession:
             )
         return True
 
+    def _apply_clear(
+        self,
+        cleared: compaction.Cleared,
+        forget_last: bool,
+        before: int,
+        auto: float | None = None,
+    ) -> None:
+        """P6: the history becomes `cleared`'s, every exchange kept, without any call nor
+        turn; the next call's cache cause is `clear_tool_results`. `auto`: the gauge's ratio
+        that made the turn clear it by itself (`_auto_clear_tool_results`)."""
+        with self._lock:
+            self._history[:] = list(cleared.exchanges)
+            self._cache_cause = compaction.CLEAR_TOOL_RESULTS
+            if forget_last:
+                self._last = None
+            self._overflowed, self._overflow_plans = None, {}
+        told = self._t(
+            "session.compaction.cleared", count=cleared.results, tokens=self._n(cleared.saved)
+        )
+        if auto is not None:
+            told += " · " + self._t(
+                "session.compaction.auto_cleared",
+                percent=self._n(round(auto * 100)),
+                threshold=self._n(round(self.cfg.clear_ratio * 100)),
+            )
+        payload = {
+            "strategy": compaction.CLEAR_TOOL_RESULTS,
+            "removed_turn_ids": [],  # every exchange stays, only its old results go
+            "summary_text": None,
+            "before_tokens": before,
+            "after_tokens": self._preview_used(before),
+            "message_text": told,
+        }
+        if auto is not None:  # within the turn, before its first call
+            self._journal().emit("history_compacted", payload, actor="harness")
+            return
+        with scoped(turn_id=None, context_id=None, call_id=None, step_id=None, component=None):
+            self._journal().emit("history_compacted", payload, actor="harness")
+
+    def _auto_clear_tool_results(self, state: TurnState) -> TurnState:
+        """P6 (decision 8): the option ticked, the short memory effective and the gauge at
+        `clear_ratio` or more as the turn starts, the old tool results are cleared before
+        its first call; otherwise nothing happens."""
+        with self._lock:
+            on = self._auto_clear
+        if not on or "short_memory" not in state.effective or not state.history:
+            return state
+        cleared = self._cleared(list(state.history))
+        if not cleared.results:
+            return state
+        try:
+            gauge_now = self._preview_payload()
+        except Exception:  # noqa: BLE001 - no figure, no clearing: the turn goes on
+            return state
+        usable, used = gauge_now["usable"], gauge_now["used"]
+        ratio = used / usable if usable > 0 else float("inf")
+        if ratio < self.cfg.clear_ratio:
+            return state
+        self._apply_clear(cleared, False, int(used), auto=ratio)
+        return replace(state, history=cleared.exchanges)
+
     def _run_compaction(
         self, turn_id: str, plan: compaction.Plan, forget_last: bool, cancel: CancelToken
     ) -> bool:
@@ -7022,6 +8151,7 @@ class AppSession:
         journal = self._journal()
         started = time.monotonic()
         self._turn_costs, self._turn_impacts, self._turn_call_tokens = [], [], []
+        self._turn_summary = new_turn_summary()
         self._call_ids.clear()
         request = self._t("session.compaction.request")
         with self._lock:
@@ -7044,6 +8174,14 @@ class AppSession:
                 ).seq
                 status, summary, dropped = self._summarize(turn_id, removed, cancel)
                 if status == "completed":
+                    summary = compaction.sectioned(  # P6: goal, decisions, facts, to do
+                        summary,
+                        {
+                            k: self._t(f"session.compaction.sections.{k}")
+                            for k in compaction.SECTIONS
+                        },
+                        self._t("session.compaction.sections.empty"),
+                    )
                     head = [Exchange(turn_id, request, summary, "")._replace(summary=True)]
                     ids, before = self._history_compacted(
                         "compaction", removed, kept, head, forget_last
@@ -7076,7 +8214,8 @@ class AppSession:
                     "turn_ended",
                     {"status": status, "duration_ms": _ms(time.monotonic() - started)}
                     | self._turn_cost()
-                    | self._turn_impact(),
+                    | self._turn_impact()
+                    | {"summary": self._turn_summary_payload()},
                 )
         return status == "completed"
 
@@ -7157,6 +8296,7 @@ class AppSession:
                 window=self._window,
                 reserve=reserve,
                 near_limit_ratio=self.cfg.near_limit_ratio,
+                clear_ratio=self.cfg.clear_ratio,  # P6: the first tier
                 labels=self._labels,
                 window_source=self._window_source,
                 categories=self._categories(),
@@ -7212,6 +8352,7 @@ class AppSession:
             self._cag_forget()  # V1.2 story 10: its state too
         if not cleared:
             raise SendRefused(Message("session.refused.cache_unsupported"))
+        self._guide_observe(("event", "cache_cleared"))  # V7
 
     # ---------- languages (1/5, AD-19) ----------
 
@@ -7307,7 +8448,10 @@ class AppSession:
                     self._sent = (self._sent[0], self._default_prompt, *self._sent[2:])
                 restart = [s for s in self._mcp_conns if self._mcp_servers[s].url is None]
             self._demo_memory_in(old_demo)
-        self._journal().emit("language_changed", {"language": language})
+        journal = self._journal()
+        # Before the event, on which an open page reads its state again.
+        self._languages.append((journal.last_seq() + 1, language))
+        journal.emit("language_changed", {"language": language})
         # V1.2 story 20: the exposed tools were described in the former language.
         self._rag_mcp_halt(Message("session.rag_mcp.stopped_language"))
         self._emit_state()  # `language` in the session's state
@@ -7414,6 +8558,9 @@ class AppSession:
             "mcp_servers": set(self._mcp_servers),
             "skills": set(self._skill_ids()),
             "hooks": set(self._hook_ids()),
+            # V7: what only the guided tour's steps name.
+            "harness_tools": {LOAD_TOOL_DOC, LOAD_SKILL, REMEMBER, DELEGATE},
+            "guardrails": {"toxicity", "pii", "injection"},
         }
 
     def _load_scenarios(self) -> None:
@@ -7436,12 +8583,19 @@ class AppSession:
             "{keep}", str(self.cfg.rag_top_k)
         )
 
-    def _explanation(self, content: BrickContent | None) -> list[str | list[str]]:
-        if content is None:
-            return []
+    def _explanation(self, content: BrickContent | None) -> list[str | list[str] | dict[str, Any]]:
+        def filled(block: str | list[str]) -> str | list[str]:
+            return [self._fill(t) for t in block] if isinstance(block, list) else self._fill(block)
+
         return [
-            [self._fill(t) for t in block] if isinstance(block, list) else self._fill(block)
-            for block in content.explanation_text
+            {
+                "title_text": self._fill(block.title_text),
+                "blocks": [filled(b) for b in block.blocks],
+                "fold": block.fold,
+            }
+            if isinstance(block, ExplanationSection)
+            else filled(block)
+            for block in (content.explanation_text if content else [])
         ]
 
     def _progress(self) -> dict[str, Any]:
@@ -7520,8 +8674,11 @@ class AppSession:
         with self._lock:
             if (journey, ids) == (self._journey, self._done):
                 return
+            journey_changed = journey != self._journey
             self._journey, self._done = journey, ids
         self._emit_scenario(refresh=True)
+        if journey_changed:
+            self._emit_bricks()  # K7: `first_module` follows the path shown
 
     def set_journey(self, journey_id: str) -> None:
         """Class (a), H2: the journey the picker offers; `KeyError` if unknown. A reset keeps
@@ -7536,6 +8693,7 @@ class AppSession:
                 return
             self._journey = journey_id
         self._emit_scenario(refresh=True)
+        self._emit_bricks()  # K7: `first_module` follows the path shown
 
     def _progress_turn(self) -> None:
         """H2: a turn completed in the active scenario makes it done (once)."""
@@ -7557,6 +8715,7 @@ class AppSession:
             {
                 "program": program,
                 "progress": self._progress(),
+                "modules_done": self._modules_done(),  # K7: read by the harness map
                 "active": active,
                 "unavailable": self._scenario_unavailable(),
                 "refresh": refresh,
@@ -7579,7 +8738,30 @@ class AppSession:
                 unavailable.append(
                     {"brick": brick_id, "label_text": self._label(brick_id), "reason_text": reason}
                 )
+        if (need := self._model_need_unavailable(scenario)) is not None:
+            unavailable.append(need)
         return unavailable
+
+    def _model_need_unavailable(self, scenario: Any) -> dict[str, str] | None:
+        """K5: the entry for a scenario that needs a cloud model (`model_need`) the active
+        model is not (local, or a cloud model without declared prices), else `None`. It
+        sits beside the bricks' entries, under the pseudo brick `_model`."""
+        need = scenario.model_need
+        if need is None:
+            return None
+        with self._lock:  # set together with `_engine` and `_caps` by a load
+            cloud = self._cloud
+        if cloud is None:
+            key = "local_priced" if need == "cloud_priced" else "local"
+        elif need == "cloud_priced" and cloud.pricing is None:
+            key = "unpriced"
+        else:
+            return None
+        return {
+            "brick": "_model",
+            "label_text": self._t(f"session.scenario.k5_label_{need}"),
+            "reason_text": self._t(f"session.scenario.k5_reason_{key}"),
+        }
 
     def launch_scenario(self, scenario_id: str) -> None:
         """Class (b): empties the conversation, applies the launch configuration, then the
@@ -7609,8 +8791,15 @@ class AppSession:
         """Class (b): back to the launch state: bare LLM, no turn, no scenario. Lot 4 of
         2026-10-04 (AD-27): the MCP workshop's connection closed too, its series forgotten.
         Returns whether « Annuler » can put it back (D2)."""
+
         # V1.2 story 5: the workshop's questions, read by `follow_up`, are forgotten too.
-        snap = self._reconfigure(None, self._rag_lab_asked.clear, undo_kind="reset")
+        def apply() -> None:
+            self._rag_lab_asked.clear()
+            self._permission_rules = self._provided_rules  # decision 7: the rules shipped
+            # S11: the learner's text, forgotten before `harness_reset` tells the pages.
+            self._layers.forget()
+
+        snap = self._reconfigure(None, apply, undo_kind="reset")
         self._mcp_lab_reset()
         return snap is not None and self._undo_arm(snap)
 
@@ -7674,6 +8863,7 @@ class AppSession:
             self._mcp_connect(server_id)
         self._request_rag_sync()  # story 15: loaded or released as the brick is now wanted
         self._request_compression_sync()  # story 20: the same for Headroom
+        self._resume_mcp_lists()  # S34: those the trapped document held
         self._emit_bricks()
         self._emit_architecture()
         self._executor.submit(self._emit_preview)  # the scenario's preview, before its prefill
@@ -7708,6 +8898,7 @@ class AppSession:
             self._eval_run = None
             self.state, self.reason_text = "idle", None
         self._emit_state()
+        self._guide_observe(("event", "eval_run_ended"))  # V7
 
     # ---------- lot H (H1): the guided tour, without any model ----------
 
@@ -7718,6 +8909,13 @@ class AppSession:
         scenario = self._scenarios.scenarios.get(active) if self._scenarios and active else None
         return active, list(scenario.guide_steps or []) if scenario else []
 
+    def _guide_awaits(self, moment: str) -> bool:
+        """Under `_lock`: the current step waits for `moment` (« Videz la conversation »)."""
+        active = self._active_scenario
+        scenario = self._scenarios.scenarios.get(active) if self._scenarios and active else None
+        steps = (scenario.guide_steps if scenario else None) or []
+        return guide.waits_for(moment, [s.done_when for s in steps], self._guide_facts)
+
     def _guide_restart(self) -> None:
         """Under `_lock`: the tour from its first step, the bricks as they stand (the last
         `bricks` fact kept, so `brick_off` still sees them and `prompt_changed` counts from
@@ -7725,12 +8923,17 @@ class AppSession:
         last = next((f for f in reversed(self._guide_facts) if f[0] == "bricks"), None)
         self._guide_facts = [last] if last is not None else []
 
-    def _guide_observe(self, fact: guide.Fact, *, force: bool = False) -> None:
+    def _guide_observe(
+        self, fact: guide.Fact, *, force: bool = False, scenario_id: str | None = None
+    ) -> None:
         """A fact for `guide.evaluate`, then the state again. An agent cases' run changes the
         configuration on its own: nothing it does checks a step. A `bricks` fact equal to the
         last one recorded adds nothing (the cards are emitted often). `force`: emitted even
-        when unchanged (a box the learner unticked, that the session ticks again)."""
+        when unchanged (a box the learner unticked, that the session ticks again).
+        `scenario_id`: the one the page was showing; `KeyError` once another is launched."""
         with self._lock:
+            if scenario_id is not None and scenario_id != self._active_scenario:
+                raise KeyError(scenario_id)
             if self._eval_run is not None:
                 return
             if fact[0] == "bricks":
@@ -7745,11 +8948,19 @@ class AppSession:
         active, steps = self._guide_steps()
         with self._lock:
             enabled, facts = self._guide_enabled, list(self._guide_facts)
-        done = guide.evaluate([s.done_when for s in steps], facts)
+            # V9: a run of agent cases has no scenario while it lasts; the tour, which nothing
+            # it does can check, stays as it was (the page Évaluation reads it then).
+            if self._eval_run is not None and self._guide_emitted is not None:
+                return self._guide_emitted | {"enabled": enabled}
+        conditions = [s.done_when for s in steps]
+        done = guide.evaluate(conditions, facts)
+        missed = guide.missed(conditions, facts)  # V7: the last turn went without the tool
         return {
             "enabled": enabled,
             "scenario": active,
-            "steps": [{"done": d} for d in done],
+            "steps": [
+                {"done": d} | ({"missed": True} if i == missed else {}) for i, d in enumerate(done)
+            ],
             "current": guide.current(done),
         }
 
@@ -7782,36 +8993,38 @@ class AppSession:
             self._trainer_mode = enabled
         self._journal().emit("trainer_mode_changed", {"enabled": enabled}, scope=TraceScope())
 
-    def _guide_step(self, step: int) -> tuple[str, Any, int]:
+    def _guide_step(self, step: int, scenario_id: str | None) -> tuple[str, Any, int]:
         """The active scenario's id, its step `step` and the number of steps; `KeyError`
-        without a scenario or such a step."""
+        without a scenario or such a step, or when the page's `scenario_id` is not the active
+        one (launched while an action was under way: its step is not the one meant)."""
         active, steps = self._guide_steps()
-        if active is None or not 0 <= step < len(steps):
+        if active is None or not 0 <= step < len(steps) or scenario_id not in (None, active):
             raise KeyError(step)
         return active, steps[step], len(steps)
 
-    def guide_mark(self, step: int, done: bool) -> None:
-        """Class (a): a step ticked or unticked by hand. `KeyError` on an unknown step."""
-        self._guide_step(step)
+    def guide_mark(self, step: int, done: bool, scenario_id: str | None = None) -> None:
+        """Class (a): a step ticked or unticked by hand. `KeyError` on an unknown step, or one
+        of a scenario left since."""
+        self._guide_step(step, scenario_id)
         # Always emitted: an untick the session overrides (a turn, a brick still off) must
         # reach the page, whose box was unticked locally.
-        self._guide_observe(("mark", step, done), force=True)
+        self._guide_observe(("mark", step, done), force=True, scenario_id=scenario_id)
 
-    def guide_signal(self, condition: str) -> None:
+    def guide_signal(self, condition: str, scenario_id: str | None = None) -> None:
         """Class (a): a condition only the page sees (`prompt_filled:i`, `compare_opened`).
         `ValueError` on any other condition."""
         name, _ = guide.parse(condition, guide.CONDITIONS)
         if name not in guide.FRONT_CONDITIONS:
             raise ValueError(condition)
-        self._guide_observe(("signal", condition))
+        self._guide_observe(("signal", condition), scenario_id=scenario_id)
 
-    def guide_do(self, step: int) -> None:
+    def guide_do(self, step: int, scenario_id: str | None = None) -> None:
         """Class (a): « Faire cette étape », once the page ran the existing intention (send,
         brick, prompt, replay) and it was accepted: the Journal says the step was done for the
         learner. A step the session cannot see done (reading, unfolding, filling the field,
         opening the comparison) is checked here. No model call, nor cache, spend or counter.
-        `KeyError` on an unknown step."""
-        active, target, total = self._guide_step(step)
+        `KeyError` on an unknown step, or one of a scenario left since."""
+        active, target, total = self._guide_step(step, scenario_id)
         scenario = self._scenarios.scenarios[active] if self._scenarios else None
         texts = (scenario.do_steps_text if scenario else None) or []
         text = texts[step] if step < len(texts) else ""
@@ -7828,7 +9041,7 @@ class AppSession:
         )
         name, _ = guide.parse(target.done_when, guide.CONDITIONS)
         if name in guide.NON_BLOCKING:
-            self._guide_observe(("mark", step, True))
+            self._guide_observe(("mark", step, True), scenario_id=active)
 
     def system_prompt_state(self) -> tuple[str, bool]:
         """The system prompt of the next turn, and whether it is the default one."""
@@ -7839,6 +9052,12 @@ class AppSession:
     def brick_label(self, brick_id: str) -> str:
         """A brick's label in the session's language (its id when unknown)."""
         return self._label(brick_id)
+
+    def brick_catalog(self) -> list[tuple[str, str, str]]:
+        """U7: every brick's id, label and category, by category (prompt, context, harness)."""
+        order = {"prompt": 0, "context": 1, "harness": 2}
+        rows = [(b.id, self._label(b.id), b.category) for b in self._bricks.values()]
+        return sorted(rows, key=lambda row: order.get(row[2], len(order)))
 
     def case_config_snapshot(self) -> CaseConfigSnapshot:
         """The configuration a run restores at its end, frozen; in `agent_eval` only."""
@@ -7860,6 +9079,7 @@ class AppSession:
                 sent=self._sent,
                 sent_rerank=self._sent_rerank,
                 sent_skills_history=self._sent_skills_history,
+                auto_clear=self._auto_clear,
             )
 
     def apply_case(
@@ -7916,6 +9136,7 @@ class AppSession:
             self._custom_prompt = snapshot.custom_prompt
             self._sent, self._sent_rerank = snapshot.sent, snapshot.sent_rerank
             self._sent_skills_history = snapshot.sent_skills_history
+            self._auto_clear = snapshot.auto_clear  # P6: a case starts it unticked
 
         self._case_reconfigure(apply, [], snapshot.active_scenario, snapshot.memory)
 
@@ -7964,6 +9185,10 @@ class AppSession:
     def _refusal_reason(self) -> str:
         if self._eval_run is not None:  # V1.5 story 4: whatever the state of the run
             return Message("agent_eval.refused.running")
+        if self.state == "turn" and getattr(self.reason_text, "key", "") == (
+            "session.mcp.prompt_running"
+        ):
+            return self.reason_text  # S34: no turn, a prompt fetched
         if self.state == "turn":
             return Message("session.refused.turn")
         if self.reason_text:
@@ -7973,7 +9198,14 @@ class AppSession:
     def stop(self) -> bool:
         """Intention class (c): arms the turn's `CancelToken`; no effect outside a turn. A
         pending human validation is resolved as `cancelled`. Story 15: stops a download or an
-        index build. Lot E (E4): stops a model load at its next checkpoint."""
+        index build. Lot E (E4): stops a model load at its next checkpoint. U6: ends « Tout
+        installer », after the extra being installed."""
+        stopped = self._stop()
+        if stopped:
+            self._setup_stop_asked()
+        return stopped
+
+    def _stop(self) -> bool:
         if self._mcp_lab_stop():  # story 6 of 2026-09-30: the MCP workshop's exchange
             return True
         with self._lock:
@@ -8015,6 +9247,10 @@ class AppSession:
         with self._lock:
             if self.state != "idle":
                 raise SendRefused(self._refusal_reason())
+        headers: dict[str, str] | None = None
+        probe: Callable[[], None] | None = None
+        if isinstance(model, config.GuardrailModel):
+            headers, probe = self._guardrail_target_access(model)
         dest = config.models_dir()
         missing = download_module.missing_files(model.files, dest)
         if not missing:  # e.g. copied by hand meanwhile: the card catches up now
@@ -8033,25 +9269,281 @@ class AppSession:
                 )
             )
         cancel = download_module.StopToken()
-        previous = self._enter_rag_job("download", self._download_fr(0, total, noun), cancel)
+        previous = self._enter_rag_job(
+            "download", self._download_fr(0, total, noun), cancel, target=target
+        )
+        if isinstance(model, config.GuardrailModel):
+            with self._lock:
+                self._prompt_guard_error = None  # an earlier attempt's
+            if model.gated:
+                self._keep_injection_choice()  # S15: written before its first file arrives
+            # J7 review: the guardrails card shows this download (`loading`, the progress and
+            # « Arrêter ») from now on, not only once it ends.
+            self._emit_bricks()
         threading.Thread(
             target=self._run_download,
             args=(missing, dest, cancel, previous),
-            kwargs={"noun": noun, "scope": scope},
+            kwargs={"noun": noun, "scope": scope, "headers": headers, "before": probe},
             name="harness-lab-download",
             daemon=True,
         ).start()
         return self._download_fr(0, total, noun)
 
+    def download_all(self) -> str:
+        """Class (b), S20: every model of « Autres modèles » still to fetch, one after the
+        other on one thread, the session staying in `download` for the whole queue (so a
+        second click is refused, and « Arrêter » ends it). Each is `download_model`'s own
+        download (pinned revision, sha256, `.part`). Left out: `download_batch.plan`.
+        `SendRefused` outside `idle`, with nothing to take, or without the room for all."""
+        with self._lock:
+            if self.state != "idle":
+                raise SendRefused(self._refusal_reason())
+        items, _ = self._batch_plan(self._other_models_registry()["models"])
+        if not items:
+            raise SendRefused(Message("session.download.batch_nothing"))
+        dest = config.models_dir()
+        total = download_batch.total_bytes(items, dest)
+        free = download_module.free_bytes(dest)
+        if free is not None and free < total:
+            raise SendRefused(
+                Message(
+                    "session.download.batch_disk_full",
+                    need=Lazy(lambda lang: number(max(1, math.ceil(total / 1_000_000)), lang)),
+                    free=Lazy(lambda lang: number(free // 1_000_000, lang)),
+                    dest=dest,
+                )
+            )
+        batch = download_batch.Batch(keys=[item.key for item in items], index=1)
+        reason = Message("session.download.batch_starting", count=len(items))
+        cancel = download_module.StopToken()
+        previous = self._enter_rag_job(
+            "download", reason, cancel, target=items[0].target, batch=batch
+        )
+        threading.Thread(
+            target=self._run_download_all,
+            args=(items, batch, dest, cancel, previous),
+            name="harness-lab-download",
+            daemon=True,
+        ).start()
+        return reason
+
+    def _batch_plan(
+        self,
+        models: list[dict[str, Any]],
+        unlocked_by: Callable[[dict[str, Any]], str | None] | None = None,
+    ) -> tuple[list[download_batch.Item], list[dict[str, str]]]:
+        def guardrail(target: str) -> config.GuardrailModel | None:
+            kind, _, model_id = target.partition(":")
+            return self.cfg.guardrail_model_by_id(model_id) if kind == "guardrail" else None
+
+        def resolve(target: str) -> tuple[list[ModelFile] | None, str | None]:
+            declared = guardrail(target)  # its files are known even when its brick refuses
+            files = declared.files if declared is not None else None
+            try:
+                return self._download_target(target)[0].files, None
+            except SendRefused as refused:
+                return files, self._text(refused.reason_text)
+            except KeyError:  # the brick that would serve it is not in this session
+                return files, self._t("other_models.batch.excluded_unserved")
+
+        def licensed(target: str) -> bool:  # Prompt Guard: never taken by the queue
+            model = guardrail(target)
+            return model is not None and model.gated
+
+        return download_batch.plan(
+            models,
+            config.models_dir(),
+            resolve=resolve,
+            licensed=licensed,
+            lang=self._language,
+            unlocked_by=unlocked_by,
+        )
+
+    def _run_download_all(
+        self,
+        items: list[download_batch.Item],
+        batch: download_batch.Batch,
+        dest: Path,
+        cancel: CancelToken,
+        previous: str | None,
+    ) -> None:
+        """The queue's thread."""
+        try:
+            self._download_items(items, batch, dest, cancel, "session.download.batch_progress")
+        finally:
+            with self._lock:
+                batch.running, batch.stopped = False, cancel.cancelled
+                self._download_cancel = None
+                self._downloading_target = None
+            self._end_download(previous)
+
+    def _download_items(
+        self,
+        items: list[download_batch.Item],
+        batch: download_batch.Batch,
+        dest: Path,
+        cancel: CancelToken,
+        progress_key: str,
+    ) -> None:
+        """The models one after the other: a failure is said and the next one starts."""
+        for index, item in enumerate(items, 1):
+            if cancel.cancelled:
+                break
+            try:
+                self._download_item(index, item, batch, dest, cancel, progress_key)
+            except Exception as exc:  # noqa: BLE001 - AD-16: the queue goes on
+                batch.failed.append(item.key)
+                self._error(
+                    Message(
+                        "session.download.failed",
+                        noun=Message("session.download.batch_noun"),
+                    ),
+                    f"{type(exc).__name__}: {exc}",
+                    Message("session.download.batch_failed_effect"),
+                )
+
+    def _download_item(
+        self,
+        index: int,
+        item: download_batch.Item,
+        batch: download_batch.Batch,
+        dest: Path,
+        cancel: CancelToken,
+        progress_key: str,
+    ) -> None:
+        model, noun, scope = self._download_target(item.target)
+        missing = download_module.missing_files(model.files, dest)
+
+        def text(done: int, total: int) -> Message:
+            return Message(
+                progress_key,
+                index=index,
+                count=len(batch.keys),
+                progress=self._download_fr(done, total, noun),
+            )
+
+        with self._lock:
+            batch.index = index
+            self._downloading_target = item.target
+            self.reason_text = text(0, sum(f.size for f in missing))
+        self._emit_state()
+        if isinstance(model, config.GuardrailModel):
+            self._emit_bricks()  # its card says `loading` (J7)
+        if missing:
+            headers: dict[str, str] | None = None
+            probe: Callable[[], None] | None = None
+            if isinstance(model, config.GuardrailModel):
+                headers, probe = self._guardrail_target_access(model)
+            failed, stopped, digests = self._fetch(
+                missing, dest, cancel, text, scope, headers, probe
+            )
+            self._trace_download(missing, dest, failed, stopped, digests, noun, scope)
+            if stopped:
+                return
+            if failed is not None:
+                batch.failed.append(item.key)
+                return
+            self._guardrail_fetched(scope, None)
+        batch.done.append(item.key)
+
+    def _read_decision_key(self) -> str | None:
+        """S1: the decision API's key, the provider being the session's configuration's."""
+        return rag_decision.read_key(cfg=self.cfg)
+
+    def other_models_view(self) -> dict[str, Any]:
+        """J1: the registry of the models that are no chat model (`GET /api/other_models`),
+        in the session's language. Nothing is loaded, nothing goes out on the network.
+        S20: `batch`, what « Tout télécharger » would take, takes or took."""
+        registry = self._other_models_registry()
+        items, excluded = self._batch_plan(registry["models"])
+        with self._lock:
+            batch = self._download_batch
+        registry["batch"] = download_batch.view(
+            registry["models"], config.models_dir(), items, excluded, batch, self._language
+        )
+        return registry
+
+    def _other_models_registry(self) -> dict[str, Any]:
+        with self._lock:
+            downloading = self._downloading_target if self.state == "download" else None
+            unsaved = dict(self._active_unsaved)
+        rebuild = "rag" in self._bricks and self._rag_offers()["build_index"] is not None
+        return other_models_module.other_models(
+            self.cfg,
+            self._language,
+            download_target=downloading,
+            decision_installed=self._decision_installed(),
+            openrouter_key=self._decision_key() is not None,
+            active_unsaved=unsaved,
+            rag_content=self._rag_content,
+            rebuild_index=rebuild,
+            compression=self.variant_states(),
+            injection_serving=self._injection_serving(),
+        )
+
+    def _guardrail_target_access(
+        self, model: config.GuardrailModel
+    ) -> tuple[dict[str, str] | None, Callable[[], None] | None]:
+        """J2: what a `guardrail:<id>` download needs, read only once the session is `idle`.
+        Prompt Guard: the saved token (`config.hf_token`: file or HF_TOKEN) or a refusal with
+        no request at all; its `Authorization` header (this model's files only, never the
+        toxicity classifier's); and, to run on the download thread before any weight, the
+        HEAD on the toml's `gated_probe` (Meta's licence accepted?). The toxicity classifier
+        and, S15, NeuralTrust's are not gated: no token read, no header. The token is never
+        put in a message."""
+        if not model.gated:
+            return None, None
+        token = config.hf_token()
+        if token is None:
+            raise SendRefused(Message("guardrails.injection.target_needs_token"))
+        secret = token.get_secret_value()
+
+        def check() -> None:
+            from harness_lab.guardrails import injection  # numpy: the optional extra's
+
+            injection.check_licence(
+                secret, transport=self._download_transport, probe=model.gated_probe
+            )
+
+        return {"Authorization": f"Bearer {secret}"}, check
+
     def _download_target(
         self, target: str
-    ) -> tuple[EmbeddingModel | RerankerModel, Message, dict[str, Any]]:
+    ) -> tuple[config.ModelFiles | config.GuardrailModel, Message, dict[str, Any]]:
         """A `download_model` target: its model, its noun (« d'embedding », « de
         reranking ») and its trace scope. The brick's (`rag_embedding`, `rag_reranker`) keep
         the brick's scope; the workshop's (lot 5c-4, `rag_lab_embedding:<id>`,
         `rag_lab_reranker:<id>`) are traced outside it, so the RAG card does not show them.
         `KeyError` for an unknown target, `SendRefused` for a brick's model not declared."""
+        if target == CHAT_TARGET:  # U6: Qwen, as the installer fetches it
+            chat, invalid = self.cfg.setup_chat_model
+            if chat is None:
+                raise SendRefused(invalid or Message("config.setup_chat_model.absent"))
+            return chat, Message("setup.chat_noun"), {"brick": None, "component": "models.download"}
+        if target == llm_witness.TARGET:  # S3: traced in the LLM workshop's context
+            witness, invalid = self.cfg.llm_witness
+            if witness is None:
+                raise SendRefused(invalid or Message("config.llm_witness.absent"))
+            return witness, Message("session.llm_lab.witness.noun"), self._lab_scope(target)
         kind, _, model_id = target.partition(":")
+        if kind == llm_layers.TARGET and model_id:  # S24: a larger model, traced there too
+            layer_model = self._layer_models[model_id].model
+            assert layer_model is not None
+            noun = Message("session.llm_lab.layer_model.noun", label=layer_model.label_text)
+            return layer_model, noun, self._lab_scope(target)
+        if kind == "guardrail" and model_id:  # J2: a classifier of `[[guardrails.models]]`
+            guard_model = self.cfg.guardrail_model_by_id(model_id)
+            if guard_model is None or "guardrails" not in self._bricks:
+                raise KeyError(target)
+            if self._guardrails_missing is not None:
+                raise SendRefused(self._guardrails_missing)
+            scope = {"brick": "guardrails", "component": f"guardrails.{guard_model.guardrail}"}
+            noun = (
+                Message("guardrails.injection.model_noun", model=guard_model.name_text)
+                if guard_model.guardrail == "injection"
+                else Message("guardrails.toxicity.model_noun")
+            )
+            return guard_model, noun, scope
         if kind == "rag_lab_decision" and model_id:  # V1.2 story 8: System One's classifier
             decision_model, _ = self.cfg.rag_lab_decision_classifier
             if decision_model is None or decision_model.id != model_id:
@@ -8073,7 +9565,8 @@ class AppSession:
         if target not in (RAG_TARGET, RERANK_TARGET) or "rag" not in self._bricks:
             raise KeyError(target)
         rerank = target == RERANK_TARGET  # story 16: the reranking model
-        model = self._rerank_model if rerank else self._rag_model
+        # J5, J6: the toml's model (its card); another one downloads by its `rag_lab_*` target.
+        model = self._declared_rerank_model if rerank else self._declared_rag_model
         noun = self._model_noun(rerank)
         if model is None:
             raise SendRefused(
@@ -8096,16 +9589,26 @@ class AppSession:
         )
 
     def _enter_rag_job(
-        self, state: str, reason_text: str, cancel: CancelToken | None
+        self,
+        state: str,
+        reason_text: str,
+        cancel: CancelToken | None,
+        *,
+        target: str | None = None,
+        batch: download_batch.Batch | None = None,
     ) -> str | None:
         """`download` or `index_build`, switched under the lock from `idle` (class b). Returns
-        the reason `idle` had (e.g. no model loaded), given back afterwards."""
+        the reason `idle` had (e.g. no model loaded), given back afterwards. `target`: the
+        `download_model` target in flight (J1), `None` for any other job, so a card never
+        says `downloading` for an older download."""
         with self._lock:
             if self.state != "idle":
                 raise SendRefused(self._refusal_reason())
             previous = self.reason_text
             self.state, self.reason_text = state, reason_text
             self._download_cancel = cancel
+            self._downloading_target = target
+            self._download_batch = batch  # S20: any other job drops the last queue's outcome
         self._emit_state()
         return previous
 
@@ -8154,31 +9657,71 @@ class AppSession:
         *,
         noun: str | None = None,
         scope: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
+        before: Callable[[], None] | None = None,
     ) -> None:
         """The download thread, then back to `idle`; the index and the files are read again,
         and the model loads if wanted. Each file's sha256 is traced (to pin it in
         [rag.embedding]). `scope`: where the trace goes, the brick's embedding model by
         default (lot 5c-4: the workshop's models outside the brick)."""
         scope = scope or {"brick": "rag", "component": "rag.retriever"}
-        failed: str | None = None
-        stopped = False
-        digests: dict[str, str] = {}
+        failed, stopped, digests = self._fetch(
+            files,
+            dest,
+            cancel,
+            lambda d, t: self._download_fr(d, t, noun),
+            scope,
+            headers,
+            before,
+        )
+        noun = noun or Message("session.rag.model_noun.embedding")
+        with self._lock:
+            self._download_cancel = None
+            self._downloading_target = None
+        self._trace_download(files, dest, failed, stopped, digests, noun, scope)
+        self._guardrail_fetched(scope, failed)
+        self._end_download(previous)
+
+    def _fetch(
+        self,
+        files: list[ModelFile],
+        dest: Path,
+        cancel: CancelToken,
+        text: Callable[[int, int], str],
+        scope: dict[str, Any],
+        headers: dict[str, str] | None,
+        before: Callable[[], None] | None,
+    ) -> tuple[str | None, bool, dict[str, str]]:
+        """One model's files: why it failed (`None`: it did not), whether « Arrêter » did it,
+        and each file's sha256."""
         try:
             with scoped(**scope, origin="download"):
+                if before is not None:  # J2: Meta's licence asked before the first weight
+                    before()
                 digests = download_module.download_files(
                     files,
                     dest,
                     cancel,
-                    self._throttled("download", lambda d, t: self._download_fr(d, t, noun)),
+                    self._throttled("download", text),
                     transport=self._download_transport,
+                    headers=headers,
                 )
         except download_module.DownloadError as exc:
-            failed, stopped = exc.reason_text, exc.cancelled
+            return exc.reason_text, exc.cancelled, {}
         except Exception as exc:  # noqa: BLE001 - AD-16: a state, never a crash
-            failed = f"{type(exc).__name__}: {exc}"
-        noun = noun or Message("session.rag.model_noun.embedding")
-        with self._lock:
-            self._download_cancel = None
+            return f"{type(exc).__name__}: {exc}", False, {}
+        return None, False, digests
+
+    def _trace_download(
+        self,
+        files: list[ModelFile],
+        dest: Path,
+        failed: str | None,
+        stopped: bool,
+        digests: dict[str, str],
+        noun: str,
+        scope: dict[str, Any],
+    ) -> None:
         with scoped(**scope):  # the card shows the brick's (AD-1), the workshop its own
             if stopped:
                 # Finition V1 (#20): « Arrêter » is no failure; the `.part` is gone, said in a
@@ -8206,13 +9749,28 @@ class AppSession:
                         "lines": [f"{dest / path} · sha256 {sha}" for path, sha in digests.items()],
                     },
                 )
+
+    def _guardrail_fetched(self, scope: dict[str, Any], failed: str | None) -> None:
+        """S15: a guardrail's files are there: the failure of the old ones is forgotten, and
+        the injection model loads when its mode was kept."""
+        kind = str(scope.get("component", "")).removeprefix("guardrails.")
+        if failed is not None or scope.get("brick") != "guardrails":
+            return
+        self._guardrails.clear_error(kind)  # type: ignore[arg-type]
+        if kind == "injection":
+            with self._lock:
+                self._prompt_guard_error = None
+            self._want_injection()
+
+    def _end_download(self, previous: str | None, state: str = "idle") -> None:
+        """Back to `idle` (U6: or to the state the job found), the files read again."""
         try:
             # Lot 5c-4: the files read again before `idle`, which the RAG workshop answers by
             # reading its catalog again (its « Télécharger » then gone).
             self._rag_refresh()
         except Exception:  # noqa: BLE001 - AD-16: read again below, said by the card
             pass
-        self._set_state("idle", previous)
+        self._set_state(state, previous)
         try:
             self._rag_caught_up()
         except RuntimeError:  # the session is closing: nothing left to show
@@ -8265,8 +9823,9 @@ class AppSession:
         """The build thread: its own embedding model, through the registry (AD-8), closed
         afterwards; the index written then read again; the brick loads if wanted.
         Languages (4/5): the index and the corpus of `lang`, the session's (no change of
-        language outside `idle`)."""
-        path = self.cfg.rag_index_path(lang)
+        language outside `idle`). J6: the index of `model` (`active_models.index_path`),
+        written through a temporary file: stopped or failed, the old one stays as it was."""
+        path = active_models.index_path(self.cfg, model.id, lang)
         self._release_embedder()  # its connection to the old index closes first (Windows)
         failed: BaseException | str | None = None
         stopped = False
@@ -8315,9 +9874,10 @@ class AppSession:
                 self._error(
                     Message("session.build.stopped" if stopped else "session.build.failed"),
                     failed,
-                    Message("session.build.unchanged", path=config.shown_path(path)),
+                    active_models.build_unchanged(self.cfg, model, self._rag_previous, path, lang),
                 )
             elif meta is not None:
+                self._rag_previous = None  # J6: built; the hint of a return is no longer due
                 self._journal().emit(
                     "effect_applied",
                     {
@@ -8333,6 +9893,7 @@ class AppSession:
                         ],
                     },
                 )
+        self._rag_refresh()  # J6: read before `idle`, which the « Autres modèles » tab follows
         self._set_state("idle", previous)
         try:
             self._rag_caught_up()
@@ -8340,7 +9901,8 @@ class AppSession:
             pass
 
     def _build_embedder(self, model: EmbeddingModel) -> tuple[Embedder | None, str | None]:
-        """The build's embedding model, loaded as the brick's is (budget, then load)."""
+        """The build's embedding model, loaded as the brick's is (budget, then load). J6: its
+        declared sha256 checked first, so a damaged file fails before the first excerpt."""
         label = Message("session.rag.embedding_label", label=model.label_text)
         cost = self._load_registry.component_cost(
             model.measured_rss_mb, [f.size for f in model.files]
@@ -8348,6 +9910,9 @@ class AppSession:
         refusal = self._load_registry.check_component(label, cost, EMBEDDING)
         if refusal is not None:
             return None, refusal
+        damaged = active_models.file_refusal(model, self._declared_rag_model)
+        if damaged is not None:
+            return None, damaged
         try:
             embedder = self._embedder_factory(model)
         except Exception as exc:  # noqa: BLE001 - AD-16
@@ -8379,6 +9944,7 @@ class AppSession:
         cancel: CancelToken,
         state: TurnState,
         replay_of: str | None = None,
+        attachments: tuple[Attachment, ...] = (),
     ) -> None:
         started = time.monotonic()
         status = "error"
@@ -8386,11 +9952,13 @@ class AppSession:
         self._hook_steps = 0
         self._guardrail_steps = 0
         self._turn_input, self._withheld = message, False
+        self._turn_attachments = ()
         self._approvals = 0
         self._turn_called = False  # lot A: set by `_keep_cache`
         self._turn_costs = []
         self._turn_impacts = []
         self._turn_call_tokens = []
+        self._turn_summary = new_turn_summary()
         self._hooks_off.clear()
         self._call_ids.clear()
         steps: list[dict[str, Any]] = []
@@ -8404,16 +9972,21 @@ class AppSession:
                         "replay_of": replay_of,
                         "message": message,
                         "active_model": self.active_model(),
+                        "attachments": [a.named() for a in attachments],  # S34
                     }
                     | self._case_tag(),
                     actor="user",
                 ).seq
+                self._guide_observe(("turn_start",))  # V7: « pas appelé » is over
+                state = self._auto_clear_tool_results(state)  # P6: before the first call
                 decided = self._hook("on_user_message", state)
                 if decided is not None and decided[1].injection:  # computed once for the turn
                     state = replace(state, injection=decided[1].injection)
                 self._turn_ctx = (state, cancel)  # what `delegate` reads (AD-11)
                 self._final_thinking = ((), None)
-                status, text, reasoning = self._turn(turn_id, message, cancel, state, steps)
+                status, text, reasoning = self._turn(
+                    turn_id, message, cancel, state, steps, attachments
+                )
             except Exception as exc:  # noqa: BLE001 - AD-16
                 self._error(
                     # Story 18: a local server stopped while the prompt was tokenized.
@@ -8446,20 +10019,26 @@ class AppSession:
                         state.injection,
                         thinking=self._final_thinking[0],
                         thinking_for=self._final_thinking[1],
+                        attachments=self._turn_attachments,
                     )
                     with self._lock:
                         self._history.append(exchange)
+                if status not in ("cancelled", "error"):  # S37: before the page can ask
+                    self._scenario_played()
                 journal.emit(
                     "turn_ended",
                     {"status": status, "duration_ms": _ms(time.monotonic() - started)}
                     # Story 5: the checked answer, shown only now (never streamed live).
                     | ({"text": text if status == "completed" else ""} if self._withheld else {})
                     | self._turn_cost()
-                    | self._turn_impact(),
+                    | self._turn_impact()
+                    | {"summary": self._turn_summary_payload()},
                 )
                 if status == "completed" and self._eval_run is None:
                     self._guide_observe(("turn",))  # H1: `turn_completed`
                     self._progress_turn()  # H2: the scenario is done
+                elif status in ("limit", "blocked", "overflow"):
+                    self._guide_observe(("turn_over", status))  # V7: `turn_ended`
                 with self._lock:
                     self._cancel = None
                     if self._turn_called:  # lot A: `abandoned` only for a turn that
@@ -8470,6 +10049,7 @@ class AppSession:
                     self._set_state(*self._rest_state())
                 self._emit_window_state()  # story 26: the read rate this turn measured
                 self._emit_compaction_state()  # V1.4 story 4: « Compacter ▾ »
+        self._emit_attached()  # S34: the turn joined its resource to the history
         if way_back is not None:  # out of the turn's scope: a load of its own
             self._run_way_back(*way_back)
 
@@ -8480,6 +10060,7 @@ class AppSession:
         cancel: CancelToken,
         state: TurnState,
         steps: list[dict[str, Any]],
+        attachments: tuple[Attachment, ...] = (),
     ) -> tuple[str, str, str]:
         """The bounded loop of AD-10. Returns `(status, text, reasoning)`; fills `steps`."""
         journal = self._journal()
@@ -8500,6 +10081,14 @@ class AppSession:
             if blocked:
                 return "blocked", "", ""
             self._withheld = self._guardrails.withholds_output()
+        if attachments:  # S34: read after the message passed, before the RAG and any call
+            ended, step, texts = self._join_attachments(
+                turn_id, step, attachments, state.effective, cancel
+            )
+            if ended is not None:
+                return ended, "", ""
+            servers = (a.server for a in attachments)
+            state = replace(state, attachments=tuple(zip(servers, texts, strict=True)))
         if "rag" in state.effective:  # story 15: once per turn, main context, before any call
             step += 1
             excerpts = self._rag_search(
@@ -8510,6 +10099,8 @@ class AppSession:
                 excerpts = self._rag_rerank_step(turn_id, step, message, excerpts, cancel)
             texts = [(e.position, e.title_text, e.text) for e in excerpts[: self.cfg.rag_top_k]]
             state = replace(state, rag_excerpts=self._rag_texts(texts))
+            self._turn_summary["rag_excerpts"] += len(texts)
+            self._turn_summary["rag_tokens"] += self._count_tokens("\n".join(state.rag_excerpts))[0]
             if cancel.cancelled:
                 return "cancelled", "", ""
         sent = 0  # story 20: the steps the model has read already, never rewritten (AD-4)
@@ -8684,6 +10275,8 @@ class AppSession:
         content = self._compression_content
         if compressor is None or content is None:
             return step, state  # unloaded meanwhile: the turn goes on uncompressed
+        label = self._compressor_label()  # J14: names the variant, and the model it reads with
+        self._compression_cancel = cancel
         minimum = self.cfg.compression_min_chars
         # (source_text, kind, brick, component, text, where: ("step" | "rag", index))
         candidates: list[tuple[str, SegmentKind, str | None, str | None, str, tuple]] = []
@@ -8710,6 +10303,7 @@ class AppSession:
                 )
         if not candidates:
             return step, state
+        self._compare_source = (candidates[-1][0], candidates[-1][4])  # J16
         step += 1
         step_id = f"{turn_id}.main.s{step}"
         journal = self._journal()
@@ -8725,14 +10319,15 @@ class AppSession:
         items: list[dict[str, Any]] = []
         errors: list[str] = []
         estimated = False
-        with scoped(**scope):
+        variant = self._compression_variant()
+        with scoped(**scope), self._engine_lent(compressor):
             journal.emit(
                 "compression_started",
                 {
                     "phase_label": content.phase_label_text,
-                    "title_text": content.step_title_text,
+                    "title_text": content.step_title_for(variant, self._variant_name(variant)),
                     "items": len(candidates),
-                    "compressor_text": compressor.label_text,
+                    "compressor_text": label,
                 },
             )
             started = time.monotonic()
@@ -8740,7 +10335,7 @@ class AppSession:
                 for source, kind, brick, component, text, (where, i) in candidates:
                     if cancel.cancelled:
                         break  # the turn stops right after: the others stay as they were
-                    item = self._compress_one(compressor, source, kind, text, errors)
+                    item = self._compress_one(compressor, source, kind, text, errors, variant)
                     item |= {"brick": brick, "component": component}
                     estimated = estimated or item.pop("estimated")
                     items.append(item)
@@ -8778,14 +10373,14 @@ class AppSession:
                     "compression_ended",
                     {
                         "status": "error" if errors else "ok",
-                        "compressor_text": compressor.label_text,
+                        "compressor_text": label,
                         "items": items,
                         "tokens_before": total_before,
                         "tokens_after": total_after,
                         "saved_tokens": saved_tokens,
                         "saved_usd": saved_usd,
                         "estimated": estimated,
-                        "unchanged_text": content.unchanged_text,
+                        "unchanged_text": content.unchanged_for(variant),
                         "error_text": " ".join(errors) or None,
                         "duration_ms": _ms(time.monotonic() - started),
                     },
@@ -8799,6 +10394,7 @@ class AppSession:
                         lambda spend: journal.emit("consumption_updated", spend),
                         compression_saved_usd=saved_usd,
                         in_conversation=current().turn_id is not None,
+                        lang=self._language,
                     )
         if first and state.rag_excerpts:
             state = replace(state, rag_excerpts=tuple(excerpts), rag_compressed=tuple(was))
@@ -8811,6 +10407,7 @@ class AppSession:
         kind: SegmentKind,
         text: str,
         errors: list[str],
+        variant: str = "rules",
     ) -> dict[str, Any]:
         """One candidate: its tokens before and after, counted by HarnessLab (AD-1). An empty
         result, one not shorter in tokens, or a failure keeps the original (`changed` false);
@@ -8823,18 +10420,36 @@ class AppSession:
             after_text = (result.text or "").strip()
             transforms = tuple(str(t) for t in (result.transforms or ()))
         except Exception as exc:  # noqa: BLE001 - AD-16: the original goes on
-            error_text = Message(
-                "session.compression.text_failed", source=source, kind=type(exc).__name__, cause=exc
-            )
+            key, cause = "session.compression.text_failed", sentence(exc)
+            if not render(cause, self._language):
+                key, cause = f"{key}_unknown", ""
+            error_text = Message(key, source=source, cause=cause)
             errors.append(error_text)
-            self._error(
-                Message("session.compression.failed.message"),
-                exc,
-                Message("session.compression.failed.effect"),
-            )
+            # J14: one `harness_error` a turn (a variant failing text after text says it once),
+            # none when the failed call traced its own; each text keeps its reason.
+            turn = current().turn_id
+            if not getattr(exc, "traced", False) and (
+                turn is None or self._compression_error_turn != turn
+            ):
+                self._error(
+                    Message("session.compression.failed.message"),
+                    render(cause, self._language),  # V6: in a sentence, no class name
+                    Message("session.compression.failed.effect"),
+                )
+            self._compression_error_turn = turn
         after, estimate_after = self._count_tokens(after_text) if after_text else (0, False)
         changed = error_text is None and bool(after_text) and after_text != original
         changed = changed and after < before
+        # J14: a variant's text left as it was says why, with its figures (the rules keep
+        # Headroom's sentence for the whole step); a stop is not a result: nothing said.
+        unchanged = None
+        stopped = self._compression_stopped()
+        if error_text is None and not changed and variant != "rules" and not stopped:
+            unchanged = Message(
+                "compression.variants.not_shorter",
+                after=self._n(after),
+                before=self._n(before),
+            )
         return {
             "source_text": source,
             "kind": kind.value,
@@ -8845,32 +10460,44 @@ class AppSession:
             "changed": changed,
             "transforms": list(transforms),
             "error_text": error_text,
+            "unchanged_text": unchanged,
             "estimated": estimated or estimate_after,
         }
 
-    def _guardrail_check(self, turn_id: str, direction: str, text: str) -> tuple[str, bool]:
+    def _guardrail_check(
+        self,
+        turn_id: str | None,
+        direction: str,
+        text: str,
+        *,
+        long: bool = False,
+        said: list[str] | None = None,
+    ) -> tuple[str, bool]:
         """Story 5 (CAP-5): runs every active guardrail (toxicity, pii; `injection` stays
         `off`, story 13) on `text`, once, for this `direction`. Each verdict is a step of
         its own (as a hook's, AD-13) and a security journal entry (CAP-3); masked, if any
         guardrail masked it, never loses what was not: the manager decides, this method
         only applies it. Returns the text to use downstream, and whether a guardrail
         blocks (the turn ends there, fail-closed only on a real detection; a classifier's
-        own failure reports `error` and never blocks, AD-16)."""
+        own failure reports `error` and never blocks, AD-16). S34: `long`, a third party's
+        bounded text, read whole; `turn_id` `None`, a prompt fetched out of any turn: no
+        event, the journal only, and each banner added to `said`."""
         journal = self._journal()
         blocked = False
-        for v in self._guardrails.check(direction, text):  # type: ignore[arg-type]
+        for v in self._guardrails.check(direction, text, long=long):  # type: ignore[arg-type]
             if v.masks and v.masked_text is not None:
                 text = v.masked_text
             blocked = blocked or v.blocks
             label = self._t(f"guardrails.labels.{v.guardrail}")
+            detail = self._text(v.detail_text)
             mode_key = "flag_pii" if v.guardrail == "pii" and v.mode == "flag" else v.mode
             decision = (
                 "blocked"
                 if v.blocks
                 else "masked"
                 if v.masks
-                else "error"
-                if v.status == "error"
+                else v.status  # S15: nothing was checked: never « rien détecté »
+                if v.status in ("error", "not_installed")
                 else "flagged"
                 if v.detected
                 else "partial"
@@ -8878,9 +10505,10 @@ class AppSession:
                 else "passed"
             )
             if v.status == "error":
-                banner_text = self._t(
-                    "guardrails.banner.error", guardrail=label, detail=v.detail_text
-                )
+                key = "error" if turn_id is not None else "error_prompt"
+                banner_text = self._t(f"guardrails.banner.{key}", guardrail=label, detail=detail)
+            elif v.status == "not_installed":
+                banner_text = self._t("guardrails.banner.not_installed", guardrail=label)
             elif v.blocks:
                 banner_text = self._t(f"guardrails.banner.blocked_{v.direction}", guardrail=label)
             elif v.masks:
@@ -8891,45 +10519,53 @@ class AppSession:
                 banner_text = self._t("guardrails.banner.partial", guardrail=label)
             else:
                 banner_text = None
-            self._guardrail_steps += 1
-            with scoped(
-                step_id=f"{turn_id}.main.g{self._guardrail_steps}",
-                brick="guardrails",
-                component=f"guardrails.{v.guardrail}",
-            ):
-                journal.emit(
-                    "guardrail_verdict",
-                    {
-                        "guardrail": v.guardrail,
-                        "guardrail_text": label,
-                        "direction": v.direction,
-                        "direction_text": self._t(f"guardrails.directions.{v.direction}"),
-                        "mode": v.mode,
-                        "mode_text": self._t(f"guardrails.modes.{mode_key}"),
-                        "status": v.status,
-                        "detected": v.detected,
-                        "score": v.score,
-                        "threshold": v.threshold,
-                        "entities": list(v.entities),
-                        "masked_text": v.masked_text,
-                        "detail_text": v.detail_text,
-                        "partial": v.partial,
-                        "verdict_text": self._t(f"guardrails.verdicts.{decision}"),
-                        "banner_text": banner_text,
-                    },
-                )
-            self._emit_security(
-                self._security_journal.record(
-                    "guardrail",
-                    f"guardrails.{v.guardrail}",
-                    decision,
-                    self._t(
-                        f"guardrails.decisions.{decision}"
-                        + (f"_{v.direction}" if decision in ("blocked", "masked") else ""),
-                        guardrail=label,
-                        detail=v.detail_text,
+            if said is not None and banner_text is not None:
+                said.append(banner_text)
+            if turn_id is not None:
+                self._guardrail_steps += 1
+                with scoped(
+                    step_id=f"{turn_id}.main.g{self._guardrail_steps}",
+                    brick="guardrails",
+                    component=f"guardrails.{v.guardrail}",
+                ):
+                    journal.emit(
+                        "guardrail_verdict",
+                        {
+                            "guardrail": v.guardrail,
+                            "guardrail_text": label,
+                            "direction": v.direction,
+                            "direction_text": self._t(f"guardrails.directions.{v.direction}"),
+                            "mode": v.mode,
+                            "mode_text": self._t(f"guardrails.modes.{mode_key}"),
+                            "status": v.status,
+                            "detected": v.detected,
+                            "score": v.score,
+                            "threshold": v.threshold,
+                            "entities": list(v.entities),
+                            "masked_text": v.masked_text,
+                            "detail_text": detail,
+                            "partial": v.partial,
+                            "model_id": v.model_id,
+                            "verdict_text": self._t(f"guardrails.verdicts.{decision}"),
+                            "banner_text": banner_text,
+                        },
+                    )
+            self._record_security(
+                "guardrail",
+                f"guardrails.{v.guardrail}",
+                decision,
+                self._t(
+                    f"guardrails.decisions.{decision}"
+                    + (
+                        f"_{v.direction}"
+                        if decision in ("blocked", "masked")
+                        or (decision == "error" and turn_id is None)
+                        else ""
                     ),
-                )
+                    guardrail=label,
+                    detail=detail,
+                ),
+                in_scenario=True,
             )
         return text, blocked
 
@@ -9170,18 +10806,31 @@ class AppSession:
         never runs, and has no step), or `None` when the turn is stopped. H5's `ask_human`
         (story 8b) waits here; the sub-agent (story 9) goes through here."""
         self._agent_acted = True  # E1: the page Sécurité has something to show
+        human_allowed = False
         decided = self._hook("before_tool", state, call=call, spec=spec)
         if decided is not None:
             hook_id, result = decided
             if result.decision == "block":  # not a new attempt (AD-10)
+                self._journal_hook_block(hook_id, call.name, result.rule_text)
+                self._turn_summary["tool_blocked"] += 1  # Q14: asked, never ran
+                self._guide_tool(call.name, False)
                 return result.detail_text, hook_id
             if result.arguments is not None:
                 call = replace(call, arguments=result.arguments)
             if result.decision == "ask_human" and result.preview is not None:
                 answer = self._await_human(hook_id, call, result.preview)
-                if answer == "cancelled":
+                if answer == "cancelled":  # the turn stopped: no answer, no line
                     return None
+                approved, held = answer == "approved", self._network_held(spec)
+                # S37: allowed by the user but refused by the MCP policy, the call never runs:
+                # its one line is the policy's refusal (`_mcp_conversation_policy`).
+                overruled = spec.is_mcp and self._mcp_policy.rule_of(call.name) != "allow"
+                if not (approved and overruled):
+                    human_allowed = approved
+                    self._journal_human_answer(hook_id, call.name, approved, held)
                 if answer == "refused":  # nothing sent; not a new attempt either
+                    self._turn_summary["tool_blocked"] += 1  # Q14
+                    self._guide_tool(call.name, False)
                     return (
                         self._t(
                             "hooks.h5.refused", name=call.name, host=host(result.preview["url"])
@@ -9189,15 +10838,26 @@ class AppSession:
                         hook_id,
                     )
         bounded = (spec.network or spec.is_mcp) and spec.name != DELEGATE
-        with scoped(step_id=step_id, brick=brick, component=spec.component):
-            text = self._tool_executor.run(
-                call,
-                cancel,
-                effects,
-                apply=self._apply_now,
-                bound=self._bound_result if bounded else None,
-                hold=self._hold_network,
-            )
+        active = {h for h in state.hooks if h not in self._hooks_off}
+        # A sub-agent's call runs inside `delegate`'s.
+        outer, outer_allowed = self._call_rules, self._human_allowed
+        self._call_rules = (state.permission_rules, "h1" in active, "h5" in active)
+        self._human_allowed = human_allowed
+        try:
+            with scoped(step_id=step_id, brick=brick, component=spec.component):
+                text = self._tool_executor.run(
+                    call,
+                    cancel,
+                    effects,
+                    apply=self._apply_now,
+                    bound=self._bound_result if bounded else None,
+                    hold=self._hold_network,
+                )
+        finally:
+            self._call_rules, self._human_allowed = outer, outer_allowed
+        if text is not None:
+            self._turn_summary["tool_calls"] += 1  # Q14: a call that ran, even to an error
+            self._guide_tool(call.name, True)
         if spec.is_mcp and text is not None:
             self._after_mcp_call(call.name, spec)
         if spec.network or spec.is_mcp:
@@ -9206,6 +10866,35 @@ class AppSession:
             return None  # AD-11: a delegation stopped ends the turn, no other call
         self._hook("after_tool", state, call=call, spec=spec, result=text)
         return text, None
+
+    def _guide_tool(self, name: str, ran: bool) -> None:
+        """V7: a call of the main model over, for `tool_called` and `tool_asked` (`ran` false:
+        blocked by a hook or refused); a sub-agent's own calls are not the model's."""
+        if current().context_id == "main":
+            self._guide_observe(("tool", name, ran))
+
+    def _journal_hook_block(self, hook_id: str, tool: str, rule: str | None) -> None:
+        """S37: a hook's block of a tool call, in the security journal: the hook, the tool and
+        the permission rule; never the call's arguments (the hook's own `detail_text` has some)."""
+        hook = hook_id.upper()
+        reason = (
+            self._t("security.hooks.blocked_rule", hook=hook, tool=tool, rule=rule)
+            if rule
+            else self._t("security.hooks.blocked", hook=hook, tool=tool)
+        )
+        self._record_security("hook", f"hooks.{hook_id}", "blocked", reason, in_scenario=True)
+
+    def _journal_human_answer(self, hook_id: str, tool: str, approved: bool, held: bool) -> None:
+        """S37: the user's answer to H5, in the security journal; never the request shown.
+        `held`: the demonstration keeps an allowed call from leaving, and the line says so."""
+        key = ("allowed_once_held" if held else "allowed_once") if approved else "refused"
+        self._record_security(
+            "human",
+            tool,
+            "allow_once" if approved else "deny",
+            self._t(f"security.hooks.{key}", hook=hook_id.upper(), tool=tool),
+            in_scenario=True,
+        )
 
     def _bound_result(self, text: str) -> tuple[str, dict[str, Any] | None]:
         """Lot B (N3): a network or MCP tool's result cut to `[tools] result_max_tokens`,
@@ -9302,6 +10991,7 @@ class AppSession:
                 actor="user",
             )
         if decision != "cancelled":  # stopped: the turn ends, no flash back to `turn`
+            self._guide_observe(("event", "approval_resolved"))  # V7
             self._set_state("turn", self._turn_reason())
         if disable:  # off now, and for the rest of this turn despite its frozen state
             self._hooks_off.add(hook_id)
@@ -9342,6 +11032,7 @@ class AppSession:
                 content=texts,
                 context_id=current().context_id or "main",
                 language=self._language,
+                permission_rules=state.permission_rules,
                 **ctx,
             )
             self._hook_steps += 1
@@ -9380,7 +11071,12 @@ class AppSession:
                         "detail_text": result.detail_text,
                         "hook_text": label,
                         "point_text": texts.points[point] if texts else point,
-                    },
+                    }
+                    | (
+                        {"rule_id": result.rule_id, "rule_text": result.rule_text}
+                        if result.rule_text is not None
+                        else {}
+                    ),
                 )
                 for effect in result.effects:  # AD-23: the session alone writes
                     if isinstance(effect, AuditAppend):
@@ -9526,7 +11222,9 @@ class AppSession:
                 cause = "abandoned"
         if evicted is not None:  # the engine holds the sub-agent's context, not the main one
             cached = _engine_cached_ids(self._engine) or []
-            cause = cause or "subagent"
+            # J14: within a turn, the compression that took the cache names itself.
+            cause = cause or self._cache_cause or "subagent"
+            self._cache_cause = None
         else:
             cached = self._main_cache
             if cleared and cached == []:  # V1.3 story 3: emptied since, refilled by nothing
@@ -9680,6 +11378,8 @@ class AppSession:
         candidates: int = 0,
         registry: ToolRegistry | None = None,
         withhold: bool = False,
+        error_effect: Message | None = None,
+        witness: llm_witness.LabModel | None = None,
     ) -> _ModelOutput:
         """One streamed call of at most `reserve` output tokens (AD-9); with tools on, its
         `<tool_call>` blocks are parsed, outside the reasoning (AD-6). `reasons`: the model
@@ -9690,14 +11390,17 @@ class AppSession:
         the trace says which sampling. Lot 4 of 2026-10-04 (AD-27): `registry`, the MCP
         workshop's, whose schemas parse the calls; its calls' ids are not the turn's
         (`_call_ids` untouched). Local engine only: the workshop's cloud calls go through
-        `run_call` directly."""
-        assert self._engine is not None and self._caps is not None
+        `run_call` directly. J14: `error_effect`, what the `harness_error` of a failed call
+        says happens next, when the turn goes on (a compression's rewrite). S3: `witness`,
+        the LLM workshop's witness called in place of the active model (a local render)."""
+        assert witness is not None or (self._engine is not None and self._caps is not None)
         if isinstance(rendered, RenderedChat):
-            return self._call_model_chat(rendered, cancel, reserve, withhold)
+            return self._call_model_chat(rendered, cancel, reserve, withhold, error_effect)
         # GreenOps: CodeCarbon started before the call, so that neither `prompt_ms` nor the
         # read rate counts its start; the whole machine for a served model (another process).
         # Stopped whatever happens (`stop` is idempotent: `end` stops it first).
-        active = self._active  # read once, the model loaded now (a swap waits for idle)
+        # Read once, the model loaded now (a swap waits for idle).
+        active = self._active if witness is None else None
         measure = self._local_meter.start(machine=active is not None and active.kind == "server")
         try:
             return self._call_model_local(
@@ -9712,6 +11415,8 @@ class AppSession:
                 measure,
                 registry,
                 withhold,
+                error_effect,
+                witness,
             )
         finally:
             measure.stop()
@@ -9729,11 +11434,15 @@ class AppSession:
         measure: Measure,
         registry: ToolRegistry | None = None,
         withhold: bool = False,
+        error_effect: Message | None = None,
+        witness: llm_witness.LabModel | None = None,
     ) -> _ModelOutput:
         """`_call_model` on a local engine, under its CodeCarbon `measure`. `withhold`
         (story 5): the answer's text is never streamed, nor in `model_call_ended` when the
         call ends without a tool call; `turn_ended` carries it once checked."""
-        assert self._engine is not None and self._caps is not None
+        engine = self._engine if witness is None else witness.engine
+        caps = self._caps if witness is None else witness.caps
+        assert engine is not None and caps is not None
         step_id = current().step_id or ""
         journal = self._journal()
         started = time.monotonic()
@@ -9743,18 +11452,18 @@ class AppSession:
                 "phase_label": self._t(
                     "session.reading_context", tokens=self._n(len(rendered.ids))
                 ),
-                "sampling": self._sampling_trace(sampling),
+                "sampling": self._sampling_trace(sampling, local=witness is not None),
             }
             | ({"withheld": True} if withhold else {}),
         )
         extra: dict[str, Any] = {"sampling": sampling} if sampling is not None else {}
         if candidates:  # story 29, increment 4: the in-process engine only
             extra["candidates"] = candidates
-        tags = self._caps.reasoning_tags
+        tags = caps.reasoning_tags
         splitter = ChannelSplitter(
             tags,
             in_reasoning=bool(tags) and rendered.prompt.rstrip().endswith(tags[0]),
-            tool_tags=tool_call_tags(self._caps.tool_call_parser) if tools else None,
+            tool_tags=tool_call_tags(caps.tool_call_parser) if tools else None,
         )
         # Lot C (N4): a reasoning longer than the budget is closed by the harness, the rest
         # of the reserve going to the answer; only when the call reasons and the reserve
@@ -9798,11 +11507,14 @@ class AppSession:
             first = first_at or ended
             gen_ms = _ms(ended - first)
             if not evaluations:  # the engine failed before any generation was read
-                evaluations.append(_evaluated(self._engine))
+                evaluations.append(_evaluated(engine))
             # A server's count comes in its last chunk, never read after a cut: the known ones.
             known = [n for n in evaluations if n is not None]
             evaluated = sum(known) if known else None
-            if first_at is not None:  # story 26: the read of the first generation's prompt
+            # S3: never the witness's, these are the active model's rates.
+            if (
+                first_at is not None and witness is None
+            ):  # story 26: the read of the first generation's prompt
                 self._note_read_rate(evaluations[0], _ms(first - started))
                 self._note_gen_rate(output_tokens, gen_ms)  # V1.4 story 4
             impact = measure.stop()  # GreenOps: its footprint, or why it has none...
@@ -9831,7 +11543,10 @@ class AppSession:
                 }
                 | kv_fields
                 | cache_cells
-                | impact.fields(self._language),
+                | impact.fields(self._language)
+                | ({} if reason == "error" and first_at is None else {"hosting": "local"})
+                # S13: a footprint missing for want of CodeCarbon offers « Installer ».
+                | ({} if impact.estimated else {"impact_install": missing_extra(impact.note_text)}),
                 actor="model",
             )
             # Story 9 (CAP-7, bilan de séance): time this call's own KV-cache reuse evited,
@@ -9842,23 +11557,21 @@ class AppSession:
                 kv_time_saved_s = kv_fields["kv_cache_tokens"] / rate
             # V1.3 CAP-3: its cache cells join the bilan (not a call refused before any output).
             counted = None if reason == "error" and first_at is None else cache_cells
-            self._count_impact(impact, kv_time_saved_s, counted)
+            self._count_impact(impact, kv_time_saved_s, counted, _ms(ended - started))
             # Story 7 (CAP-7): this call's own tokens, for the sub-agent's dedicated line
             # (within a turn only, like `_count_impact`: the labs have none).
             if current().turn_id is not None:
                 self._turn_call_tokens.append((len(rendered.ids), output_tokens))
+                self._turn_summary["model_calls"] += 1
 
         def generate(ids: list[int], max_tokens: int, cut_at: int | None) -> str:
             """One generation of the engine, its tokens counted after the ones before it;
             `cut`: the reasoning reached `cut_at` tokens without closing, the generation is
             stopped there (lot C)."""
             nonlocal first_at, output_tokens, reasoning_tokens, kv_reuse
-            assert self._engine is not None and self._caps is not None
             base, reason = output_tokens, "stop"
             pieces = False  # the engine gives each token's bytes (story 29)
-            fragments = self._engine.complete(
-                ids, self._caps.stop_sequences, max_tokens, cancel, **extra
-            )
+            fragments = engine.complete(ids, caps.stop_sequences, max_tokens, cancel, **extra)
             try:
                 for fragment in fragments:
                     produced = base + fragment.output_tokens
@@ -9902,9 +11615,9 @@ class AppSession:
                         flush()
             finally:
                 fragments.close()  # stops the engine's generation when cut (lot C)
-                evaluations.append(_evaluated(self._engine))
+                evaluations.append(_evaluated(engine))
                 if len(evaluations) == 1:  # the first generation only, like `evaluations[0]`
-                    kv_reuse = _kv_reuse(self._engine)
+                    kv_reuse = _kv_reuse(engine)
             return reason
 
         try:
@@ -9954,6 +11667,7 @@ class AppSession:
                     if back is not None
                     else Message("session.load.unsupported.none")
                 )
+            effect = error_effect or effect
             self._error(getattr(error, "message", None) or error.message_text, error.cause, effect)
             return _ModelOutput("error")
         except Exception:
@@ -9968,12 +11682,12 @@ class AppSession:
             answer=splitter.outside,
         )
         if tools and out.status == "completed":
-            assert self._caps.tool_call_parser is not None  # the brick requires it (AD-6)
+            assert caps.tool_call_parser is not None  # the brick requires it (AD-6)
             known = registry or self._registry
             schemas = {name: spec.params for name in tools if (spec := known.get(name))}
             out.calls, out.malformed = parse_tool_calls(
                 out.answer,  # a `<tool_call>` inside the reasoning never counts (AD-6)
-                self._caps.tool_call_parser,
+                caps.tool_call_parser,
                 schemas,
             )
         if stop_reason != "length":
@@ -10084,14 +11798,28 @@ class AppSession:
             "cost_source": "estimate" if any(c.source == "estimate" for c in costs) else "api",
         }
 
+    def _turn_summary_payload(self) -> dict[str, Any]:
+        """Story Q14: `turn_ended.summary`, a copy of what the turn called and read."""
+        return self._turn_summary | {"files": list(self._turn_summary["files"])}
+
     def _turn_impact(self, impacts: list[Impact] | None = None) -> dict[str, Any]:
         """GreenOps: `turn_ended`'s footprint fields, the sums of the turn's estimated
         footprints (min and max, sub-agent included); none when no call of the turn had one.
         Story 7: also used on a slice of `_turn_impacts` for the sub-agent's own line."""
-        impacts = [i for i in (self._turn_impacts if impacts is None else impacts) if i.estimated]
+        everything = self._turn_impacts if impacts is None else impacts
+        impacts = [i for i in everything if i.estimated]
+        missing = len(everything) - sum(i.measured for i in everything)
+        # U5: said beside the sums, which leave these calls out (never counted as 0).
+        left_out = {"unmeasured_calls": missing} if missing else {}
         if not impacts:
-            return {}
-        return {
+            return left_out
+        water = [i for i in impacts if i.water_l_min is not None]
+        if water:
+            left_out |= {
+                "water_l_min": sum(i.water_l_min for i in water),
+                "water_l_max": sum(i.water_l_max for i in water),
+            }
+        return left_out | {
             "energy_wh_min": sum(i.energy_wh_min for i in impacts),
             "energy_wh_max": sum(i.energy_wh_max for i in impacts),
             "gco2e_min": sum(i.gco2e_min for i in impacts),
@@ -10103,35 +11831,46 @@ class AppSession:
         impact: Impact,
         kv_time_saved_s: float | None = None,
         cache: dict[str, Any] | None = None,
+        duration_ms: int | None = None,
     ) -> None:
         """GreenOps: a local call's estimated footprint joins the session's registry (then
         `consumption_updated`) and, within a turn, the turn's sums; a local call costs
         nothing. Story 9 (CAP-7): `kv_time_saved_s` (the call's own KV-cache reuse, when the
-        engine said one) joins the running total too, even without an estimated footprint."""
+        engine said one) joins the running total too, even without an estimated footprint. U5:
+        a call that gave an output (`cache`) is counted even unmeasured, with its duration."""
         estimated = impact.estimated
         if not estimated and kv_time_saved_s is None and cache is None:
             return
-        if estimated and current().turn_id is not None:  # the « LLM nu » screen has no turn
+        # The « LLM nu » screen has no turn.
+        if (estimated or cache is not None) and current().turn_id is not None:
             self._turn_impacts.append(impact)
         journal = self._journal()
         record_spend(
             None,
             self.cfg.eur_per_usd,
             lambda spend: journal.emit("consumption_updated", spend),
-            impact=impact if estimated else None,
+            impact=impact,
             kv_time_saved_s=kv_time_saved_s,
             cache=cache,
             in_conversation=current().turn_id is not None,
+            hosting=None if cache is None else "local",
+            duration_ms=duration_ms,
+            lang=self._language,
         )
 
     def consumption(self) -> dict[str, Any] | None:
         """FinOps, `/api/state`: the session's API spend (and GreenOps footprint) as the last
         `consumption_updated` says it, for a reloaded page; `None` before the first paid call
         or call with a footprint."""
-        return session_spend(self.cfg.eur_per_usd)
+        return session_spend(self.cfg.eur_per_usd, self._language)
 
     def _call_model_chat(
-        self, rendered: RenderedChat, cancel: CancelToken, reserve: int, withhold: bool = False
+        self,
+        rendered: RenderedChat,
+        cancel: CancelToken,
+        reserve: int,
+        withhold: bool = False,
+        error_effect: Message | None = None,
     ) -> _ModelOutput:
         """AD-5, chat mode: the body sent as is, under `origin = model`; a provider's refusal
         becomes `harness_error` (AD-16); `usage` reconciles the gauge (AD-4)."""
@@ -10165,19 +11904,23 @@ class AppSession:
         except ProviderError as error:
             if error.cost is not None:  # FinOps: an output had come, the call is billed
                 self._turn_costs.append(error.cost)
-            if error.impact is not None and error.impact.estimated:  # GreenOps, likewise
+                if scope.turn_id is not None:  # Q14: a billed call is a call made
+                    self._turn_summary["model_calls"] += 1
+            if error.impact is not None:  # GreenOps, likewise
                 self._turn_impacts.append(error.impact)
             effect_text = Message("delegation.error.effect" if in_sub else "session.turn.over")
+            effect_text = error_effect or effect_text
             journal.emit("harness_error", error.payload(effect_text, lang=self._language))
             return _ModelOutput("error", message_text=error.message_text)
         if call.cost is not None:
             self._turn_costs.append(call.cost)
-        if call.impact is not None and call.impact.estimated:  # GreenOps
+        if call.impact is not None:  # GreenOps, measured or not (U5)
             self._turn_impacts.append(call.impact)
         prompt_tokens = int((call.usage or {}).get("prompt_tokens") or 0)
         # Story 7 (CAP-7): this call's own tokens, for the sub-agent's dedicated line.
         if current().turn_id is not None:
             self._turn_call_tokens.append((prompt_tokens, call.output_tokens))
+            self._turn_summary["model_calls"] += 1
         if prompt_tokens:  # AD-4: `usage` is the total; the ratio learns from real calls only
             payload = self._chat_gauge(rendered, prompt_tokens, "api", reserve)
             journal.emit("context_reconciled", payload | {"call_id": scope.call_id or ""})
@@ -10308,53 +12051,164 @@ class AppSession:
             "reasoning": self._lab_reasoning(),
             "structured": self._structured_info(),  # G5
             "candidates": self._lab_candidates(),
+            "send_cost_text": self._lab_send_cost(),  # S7
+            "compare_cost_text": self._lab_send_cost("twice_"),  # S8: part C's two calls
             "distribution": {"tokens": self._lab_top_tokens()},
+            "witness": self._lab_witness(),  # S3
+            "layer_models": [self._lab_layer_model(m) for m in self._layer_models.values()],
+            "text_limit": llm_lab.TEXT_LIMIT,  # S5: the field's `maxlength` and counter
             "seq": tip,
         }
 
-    def _lab_request(self) -> str:
-        """A screen request's id, `llm{n}`: accepted in `idle` with a model only (AD-3)."""
+    def _lab_send_cost(self, calls: str = "") -> str | None:
+        """`lab_state().send_cost_text` (S7): what part B says before the click of a cloud
+        model's call (paid and capped, or with no declared price); `None` elsewhere. S8:
+        `calls="twice_"`, the two calls of part C (`compare_cost_text`)."""
         with self._lock:
-            if self.state != "idle" or self._engine is None or self.reason_text:
+            cloud = self._cloud
+        if cloud is None:
+            return None
+        if cloud.pricing is None:
+            return self._t(f"session.llm_lab.send_cost.{calls}unpriced")
+        cap = usd_price_fr(self.cfg.max_session_usd, self._language)
+        return self._t(f"session.llm_lab.send_cost.{calls}priced", cap=cap)
+
+    def _lab_layer_model(self, model: llm_witness.Witness) -> dict[str, Any]:
+        """One of `lab_state().layer_models` (S24), as `witness`; `refused` too once its layers
+        failed a check. A model whose file goes among the chat models says it."""
+        spec = model.spec
+        assert spec is not None
+        shown = self._lab_model_state(model, f"{llm_layers.TARGET}:{spec.id}", "layer_model")
+        failure = self._layers.known_failure(model)
+        if shown["state"] in ("ready", "loaded") and failure is not None:
+            shown |= {"state": "refused", "reason_text": failure}
+        if shown["download"] and not discovery_module.is_reserved(model.path):
+            note = Message("session.llm_lab.layer_model.chat_note", label=spec.label_text)
+            shown["download"]["note_text"] = note
+        return shown
+
+    def _lab_witness(self) -> dict[str, Any]:
+        return self._lab_model_state(self._witness, llm_witness.TARGET, "witness")
+
+    def _lab_model_state(self, model: llm_witness.Witness, target: str, key: str) -> dict[str, Any]:
+        """`lab_state().witness` (S3): the witness's name and size, its state (`absent`,
+        `downloading`, `ready`, `loaded`, `refused`), why it cannot calculate (`None` when it
+        can), and the download to offer when its file is missing."""
+        spec = model.spec
+        state, reason = model.status()
+        with self._lock:
+            if self.state == "download" and self._downloading_target == target:
+                state, reason = "downloading", self.reason_text
+        size = max(1, round(sum(f.size for f in spec.files) / 1_000_000)) if spec else None
+        return {
+            "state": state,
+            "reason_text": reason,
+            "id": spec.id if spec else None,
+            "label_text": spec.label_text if spec else None,
+            "license": spec.license if spec else None,
+            "size_mb": size,
+            "download": {
+                "target": target,
+                "label_text": Message(
+                    f"session.llm_lab.{key}.download",
+                    size=self._n(size or 0),
+                    label=spec.label_text if spec else "",
+                    license=spec.license if spec else "",
+                ),
+            }
+            if state == "absent"
+            else None,
+        }
+
+    def _witness_begin(self, model: llm_witness.Witness | None = None) -> None:
+        """S3, under `_lock`: refused (`SendRefused`) outside `idle`, or when the witness
+        cannot calculate: absent (nothing is downloaded), damaged or without room in the
+        budget. An active model is not needed. S24: `model`, in place of the witness."""
+        if self.state != "idle" or self._eval_run is not None:
+            raise SendRefused(self._refusal_reason())
+        reason = (model or self._witness).refusal()
+        if reason is not None:
+            raise SendRefused(reason)
+
+    @contextmanager
+    def _lab_model(self, witness: bool) -> Iterator[llm_witness.LabModel]:
+        """The model of a screen's request, on the worker: the witness, held (and loaded when
+        needed: `SendRefused`) until the calculation ends, or the active model."""
+        if witness:
+            with self._witness.lease() as model:
+                yield model
+            return
+        with self._lock:
+            engine, caps, active = self._engine, self._caps, self._active
+            cloud, window = self._cloud, self._window
+        assert engine is not None and caps is not None
+        served = active is not None and active.kind == "server"
+        yield llm_witness.LabModel(engine, caps, cloud, window, served)
+
+    @staticmethod
+    def _lab_failure(exc: Exception, key: str) -> tuple[Message | str, BaseException | str]:
+        """What a failed request says and its traced cause: `key`, or, for a request the worker
+        refuses (S3: the witness could not be loaded, an id out of its vocabulary), why."""
+        if isinstance(exc, SendRefused):
+            return exc.reason_text, exc.__cause__ or exc.reason_text
+        return Message(key), exc
+
+    def _lab_request(self, engine: LabEngine = "active") -> str:
+        """A screen request's id, `llm{n}`: accepted in `idle` with a model only (AD-3), or
+        the witness (S3)."""
+        with self._lock:
+            if engine == "witness":
+                self._witness_begin()
+            elif self.state != "idle" or self._engine is None or self.reason_text:
                 raise SendRefused(self._refusal_reason())
             self._labs += 1
             return f"llm{self._labs}"
 
-    def llm_tokenize(self, text: str) -> str:
+    def llm_tokenize(self, text: str, engine: LabEngine = "active") -> str:
         """Intention `llm_tokenize` (story 29): the raw text, without template, cut by the
         active model's tokenizer on the worker; the state does not change. Refused outside
-        `idle` (`SendRefused`). Returns the request's id; `llm_tokenized` answers it."""
-        request_id = self._lab_request()
-        self._executor.submit(self._run_lab_tokenize, request_id, text)
+        `idle` (`SendRefused`). Returns the request's id; `llm_tokenized` answers it.
+        S3: `engine="witness"`, the witness's tokenizer."""
+        request_id = self._lab_request(engine)
+        self._executor.submit(self._run_lab_tokenize, request_id, text, engine == "witness")
         return request_id
 
-    def _run_lab_tokenize(self, request_id: str, text: str) -> None:
+    def _run_lab_tokenize(self, request_id: str, text: str, witness: bool = False) -> None:
         with scoped(**self._lab_scope(request_id)):
             try:
-                payload = LlmTokenizedPayload.model_validate(
-                    in_language(self._lab_tokenized(request_id, text), self._language)
-                )
+                if witness:
+                    with self._lab_model(True) as model:
+                        tokenized = self._lab_tokenized(request_id, text, model)
+                else:
+                    tokenized = self._lab_tokenized(request_id, text)
+                payload = LlmTokenizedPayload.model_validate(in_language(tokenized, self._language))
                 self._journal().emit("llm_tokenized", payload.model_dump(mode="json"))
             except Exception as exc:  # noqa: BLE001 - AD-16
+                message, cause = self._lab_failure(exc, "session.llm_lab.tokenize_failed")
                 self._error(
-                    exc.message_text
-                    if isinstance(exc, ServerError)
-                    else Message("session.llm_lab.tokenize_failed"),
-                    exc,
+                    exc.message_text if isinstance(exc, ServerError) else message,
+                    cause,
                     Message("session.llm_lab.nothing_changed"),
                 )
 
-    def _lab_tokenized(self, request_id: str, text: str) -> dict[str, Any]:
+    def _lab_tokenized(
+        self, request_id: str, text: str, witness: llm_witness.LabModel | None = None
+    ) -> dict[str, Any]:
         with self._lock:
             engine, cloud = self._engine, self._cloud
         model = self.active_model() or {}
+        exact_text = self._tokenizer_state()["reason_text"]
+        if witness is not None:  # S3
+            engine, cloud, spec = witness.engine, None, self._witness.spec
+            model = {"label": spec.label_text if spec else "", "hosting": "local"}
+            exact_text = self._t("session.llm_lab.witness.tokenizer")
         base = {
             "request_id": request_id,
             "text": text,
             "char_count": len(text),
             "model_label": model.get("label") or "",
             "hosting": model.get("hosting") or "local",
-            "tokenizer_text": self._tokenizer_state()["reason_text"],
+            "tokenizer_text": exact_text,
             "figures_text": {"char_count": llm_lab.lang_int(len(text), self._language)},
         }
         if engine is None:
@@ -10385,7 +12239,7 @@ class AppSession:
         rows, more = llm_lab.token_rows(
             ids, engine.token_pieces(shown), engine.metadata().special_tokens
         )
-        dimensions = self._lab_dimensions(engine)
+        dimensions = self._lab_dimensions(engine, witness=witness is not None)
         return base | {
             "exact": True,
             "tokens": rows,
@@ -10426,10 +12280,10 @@ class AppSession:
             text = b"".join(engine.token_pieces([bos])).decode("utf-8", "replace")
         return text or None
 
-    def _lab_dimensions(self, engine: Any) -> dict[str, Any]:
+    def _lab_dimensions(self, engine: Any, witness: bool = False) -> dict[str, Any]:
         """The model's sizes (story 29): the engine's own answer when it has `dimensions`,
         else the GGUF header of the file loaded; tolerated absent or failing (AD-16)."""
-        source_text = self._t("session.llm_lab.dimensions_unknown")
+        source_text: Any = self._t("session.llm_lab.dimensions_unknown")
         dims: dict[str, Any] | None = None
         read = getattr(engine, "dimensions", None)
         if read is not None:
@@ -10438,18 +12292,29 @@ class AppSession:
             except Exception:  # noqa: BLE001 - unknown sizes, never a failure
                 dims = None
         with self._lock:
-            active = self._active
+            active = self._active if not witness else None
         if dims:
-            source_text = str(dims.get("source_text") or source_text)
-        elif active is not None and active.kind == "file":
-            header = gguf_meta.try_read_metadata(active.ref)
+            # N7: a `Message` kept (the adapters' source), rendered in the session's language.
+            source_text = dims.get("source_text") or source_text
+        # N7: the file whose header gives the sizes: the loaded file, or a served model's
+        # file when this disk can read it (llama-server's `/props` path, an Ollama blob).
+        served = active is not None and active.kind == "server"
+        file: str | None = str(self._witness.path) if witness else None
+        if active is not None and active.kind == "file":
+            file = active.ref
+        elif served:
+            file = local_path(getattr(active.server, "gguf_path", None))
+        if not dims and file:
+            header = gguf_meta.try_read_metadata(file)
             if header:
                 dims = gguf_meta.dimensions_from_header(header)
                 source_text = self._t("session.llm_lab.dimensions_gguf")
         # Lot 6 of 2026-10-04 (D4): the family the file's header says, `unknown` for a
-        # served model (its file is the server's) or a header unread.
-        file = active.ref if active is not None and active.kind == "file" else None
+        # header unread; N7: a served model without a readable file says why.
         architecture = llm_lab.read_architecture(file, lang=self._language)
+        if served and file is None:
+            said = render(source_text, self._language)
+            source_text = f"{said} {self._t('session.llm_lab.dimensions_served_unread')}"
         return llm_lab.dimensions_payload(
             dims, source_text, lang=self._language, architecture=architecture
         )
@@ -10459,14 +12324,16 @@ class AppSession:
     # The sampling settings, their names in `messages.yaml` (`session.llm_lab.sampling`).
     _SAMPLING_NAMES = ("temperature", "top_k", "top_p", "min_p")
 
-    def _sampling_trace(self, sampling: Sampling | None, reasons: bool = False) -> dict[str, Any]:
+    def _sampling_trace(
+        self, sampling: Sampling | None, reasons: bool = False, local: bool = False
+    ) -> dict[str, Any]:
         """`model_call_started.sampling` (story 29): a local engine always takes the four
         values, the harness's (`harness`) or the screen's (`screen`); a cloud model takes
         only what its entry declares, and only from the screen, else nothing is sent and the
         provider keeps its own (`provider`). Native providers 3/5 and 4/5: nothing either to a
         native API (Anthropic, Responses) while the model thinks (`reasons`, or an entry that
-        always reasons), which the note says."""
-        cloud = self._cloud
+        always reasons), which the note says. S3: `local`, the witness, whatever is active."""
+        cloud = self._cloud if not local else None
         if cloud is None:
             chosen = sampling or DEFAULT_SAMPLING
             return {
@@ -10528,9 +12395,7 @@ class AppSession:
         with self._lock:
             cloud = self._cloud
         supported: dict[str, str | None] = dict.fromkeys(self._SAMPLING_NAMES)
-        if cloud is None:
-            source_text = self._t("session.llm_lab.sampling.local")
-        else:
+        if cloud is not None:
             for name in supported:
                 if name in cloud.sampling:
                     continue
@@ -10543,9 +12408,6 @@ class AppSession:
                     label=label,
                     provider=cloud.provider,
                 )
-            source_text = self._t(
-                "session.llm_lab.sampling.cloud", model=cloud.model, provider=cloud.provider
-            )
         return {
             "defaults": asdict(DEFAULT_SAMPLING),
             "defaults_text": self._t(
@@ -10553,7 +12415,6 @@ class AppSession:
             ),
             "bounds": {name: list(b) for name, b in SAMPLING_BOUNDS.items()},
             "supported": supported,
-            "source_text": source_text,
         }
 
     @staticmethod
@@ -10588,6 +12449,11 @@ class AppSession:
             "budget": self.cfg.reasoning_budget_tokens if local else None,
             "budget_text": self._reasoning_budget_fr(),
             "reserve": MAX_RESERVE,
+            # Z7: the settings this model takes stay home while it reasons. An entry that
+            # declares none (the catalog's) refuses nothing: they are simply not adjustable.
+            "refuses_sampling": cloud is not None
+            and bool(cloud.sampling)
+            and not cloud.sampling_sent(True),
         }
 
     def llm_generate(
@@ -10596,46 +12462,70 @@ class AppSession:
         sampling: Sampling,
         reasoning: bool = False,
         candidates: bool = False,
+        engine: LabEngine = "active",
     ) -> str:
         """Intention `llm_generate` (story 29, class b): accepted in `idle` only, switched to
         `llm_lab` under the lock in this call, then run on the worker; « Arrêter » stops it
         (class c). `reasoning`: refused when the model cannot reason (mode `never` or
-        `unknown`), forced when it always does. Returns the request's id."""
+        `unknown`), forced when it always does. Returns the request's id. S3:
+        `engine="witness"`, the text continued as it is by the witness: no template, no
+        reasoning (`reasoning` is ignored), the candidates always read."""
+        witness = engine == "witness"
+        if witness:
+            reasoning, candidates = False, True
         with self._memory_lock, self._lock:
-            request_id, cancel, memory = self._lab_begin(reasoning, candidates)
+            request_id, cancel, memory = self._lab_begin(reasoning, candidates, witness)
         self._emit_state()
         self._executor.submit(
-            self._run_lab, request_id, prompt, sampling, reasoning, cancel, candidates, memory
+            self._run_lab,
+            request_id,
+            prompt,
+            sampling,
+            reasoning,
+            cancel,
+            candidates,
+            memory,
+            witness=witness,
         )
         return request_id
 
     def _lab_begin(
-        self, reasoning: bool, candidates: bool
+        self,
+        reasoning: bool,
+        candidates: bool,
+        witness: bool = False,
+        model: llm_witness.Witness | None = None,
     ) -> tuple[str, CancelToken, dict[int, dict[str, Any]] | None]:
         """Under `_memory_lock` and `_lock`: refused outside `idle` (`SendRefused`), else the
         session switched to `llm_lab`, the request's id `llm{n}`, its `CancelToken`, and the
         memory of the most probable tokens (story 5 of 2026-09-30), emptied: a new generation
-        erases the last one's (`None` without candidates)."""
-        if self.state != "idle" or self._engine is None or self.reason_text:
-            raise SendRefused(self._refusal_reason())
-        # Checked under the lock: no model switch can come in between.
-        lab = self._reasoning_info(self._caps, self._cloud, self._window)
-        if reasoning and lab["mode"] in ("never", "unknown"):
-            raise SendRefused(
-                Message(
-                    "session.llm_lab.no_reasoning",
-                    reason=lab["reason_text"] or Message("session.llm_lab.cannot_reason"),
+        erases the last one's (`None` without candidates). S3: `witness`, the active model is
+        neither needed nor read; S24: `model`, a larger one in its place."""
+        if witness:
+            self._witness_begin(model)
+        else:
+            if self.state != "idle" or self._engine is None or self.reason_text:
+                raise SendRefused(self._refusal_reason())
+            # Checked under the lock: no model switch can come in between.
+            lab = self._reasoning_info(self._caps, self._cloud, self._window)
+            if reasoning and lab["mode"] in ("never", "unknown"):
+                raise SendRefused(
+                    Message(
+                        "session.llm_lab.no_reasoning",
+                        reason=lab["reason_text"] or Message("session.llm_lab.cannot_reason"),
+                    )
                 )
-            )
-        offer = self._candidates_info(self._active, self._cloud, self._engine)
-        if candidates and not offer["available"]:
-            raise SendRefused(offer["reason_text"])
+            offer = self._candidates_info(self._active, self._cloud, self._engine)
+            if candidates and not offer["available"]:
+                raise SendRefused(offer["reason_text"])
+        self._lab_idle_reason = self.reason_text
         self._labs += 1
         request_id = f"llm{self._labs}"
         cancel = self._cancel = CancelToken()
         self.state, self.reason_text = "llm_lab", _LAB_FR
         memory: dict[int, dict[str, Any]] | None = {} if candidates else None
-        self._lab_top = (self._engine, memory) if memory is not None else None
+        source = self._witness if witness else self._engine
+        self._lab_top = (source, memory) if memory is not None else None
         return request_id, cancel, memory
 
     def llm_compare(
@@ -10645,24 +12535,49 @@ class AppSession:
         sampling_b: Sampling,
         reasoning: bool = False,
         candidates: bool = False,
+        twice_zero: bool = False,
+        engine: LabEngine = "active",
+        reasoning_b: bool | None = None,
     ) -> str:
         """Intention `llm_compare` (story 5 of 2026-09-30, class b): the same prompt generated
         with two samplings, `llm{n}.a` then `llm{n}.b`, one after the other (never in
         parallel, local engine as cloud model), under one `llm_lab` state held from A's start
         to B's end; accepted in `idle` only, as `llm_generate`. « Arrêter » stops the whole
-        comparison. The live distribution is A's. Returns `llm{n}`."""
+        comparison. The live distribution is A's. Returns `llm{n}`.
+        K4 `twice_zero`: A and B both at temperature 0 with A's other settings (`sampling_b`
+        is ignored); a cloud model that does not take the temperature is refused. The session
+        compares the two answers word by word and says the verdict in B's end event.
+        S3: `engine="witness"`, as `llm_generate`, and B's tokens carry their candidates too.
+        S8: `reasoning_b`, B's own reasoning (`None`: as A's), for part C's « sans, puis
+        avec »."""
+        witness = engine == "witness"
+        second = reasoning if reasoning_b is None else reasoning_b
+        if witness:
+            reasoning, second, candidates = False, False, True
+        twice: dict[str, Any] | None = None
+        if twice_zero:
+            sampling_a = replace(sampling_a, temperature=0.0)
+            sampling_b = sampling_a
+            twice = {}
         with self._memory_lock, self._lock:
-            request_id, cancel, memory = self._lab_begin(reasoning, candidates)
+            cloud = self._cloud if not witness else None
+            if twice_zero and cloud is not None and "temperature" not in cloud.sampling:
+                raise SendRefused(
+                    Message("session.llm_lab.twice_zero.not_settable", provider=cloud.provider)
+                )
+            request_id, cancel, memory = self._lab_begin(reasoning or second, candidates, witness)
         self._emit_state()
         self._executor.submit(
             self._run_compare,
             request_id,
             prompt,
             (sampling_a, sampling_b),
-            reasoning,
+            (reasoning, second),
             cancel,
             candidates,
             memory,
+            twice,
+            witness,
         )
         return request_id
 
@@ -10671,22 +12586,49 @@ class AppSession:
         request_id: str,
         prompt: str,
         samplings: tuple[Sampling, Sampling],
-        reasoning: bool,
+        reasonings: tuple[bool, bool],
         cancel: CancelToken,
         candidates: bool,
         memory: dict[int, dict[str, Any]] | None,
+        twice: dict[str, Any] | None = None,
+        witness: bool = False,
     ) -> None:
         """A, then B unless « Arrêter » came: then B ends `cancelled` without starting (the
-        page's column B says so). The session goes back to `idle` once, after both."""
+        page's column B says so). The session goes back to `idle` once, after both. `twice`
+        (K4): the dict A leaves its answer in, so that B's end carries the verdict."""
         first, second = f"{request_id}.a", f"{request_id}.b"
+        # S6: two short texts side by side, each token read under the pointer.
+        limit = llm_lab.COMPARE_TOKENS if witness else None
         try:
             self._run_lab(
-                first, prompt, samplings[0], reasoning, cancel, candidates, memory, release=False
+                first,
+                prompt,
+                samplings[0],
+                reasonings[0],
+                cancel,
+                candidates,
+                memory,
+                release=False,
+                twice=twice,
+                witness=witness,
+                max_tokens=limit,
             )
             if not cancel.cancelled:
                 # B without the candidates: the live distribution is A's, B's would only cost
-                # a softmax over the vocabulary per token and fill the journal.
-                self._run_lab(second, prompt, samplings[1], reasoning, cancel, False, release=False)
+                # a softmax over the vocabulary per token and fill the journal. S3: the
+                # witness's are read, each token shows its own.
+                self._run_lab(
+                    second,
+                    prompt,
+                    samplings[1],
+                    reasonings[1],
+                    cancel,
+                    witness,
+                    release=False,
+                    twice=twice,
+                    witness=witness,
+                    max_tokens=limit,
+                )
                 return
             with scoped(**self._lab_scope(second)):
                 zero = self._n(0)
@@ -10714,6 +12656,7 @@ class AppSession:
         continuation: Sequence[int],
         sampling: Sampling,
         candidates_only: bool = False,
+        engine: LabEngine = "active",
     ) -> str:
         """Intention `llm_step` (lot 6 of 2026-10-04, class b): the OUTPUT's « Tirer le token
         suivant ». The engine reads `prompt` without the chat template (the INPUT's very ids,
@@ -10724,32 +12667,29 @@ class AppSession:
         with the engine in process only (`SendRefused` otherwise, as `llm_generate` with the
         candidates), with at most `llm_lab.STEP_LIMIT` ids, each in the vocabulary. Returns
         `llm{n}.step`. Correction E of 2026-10-05: `candidates_only`, the same ids read, the
-        next token's candidates kept as the token 0, nothing drawn (`_run_peek`)."""
+        next token's candidates kept as the token 0, nothing drawn (`_run_peek`). S3:
+        `engine="witness"`, whatever is active; its vocabulary is read once it is loaded, so
+        an id out of it ends the request in error (`_run_lab`)."""
+        witness = engine == "witness"
         ids = [int(token) for token in continuation]
         if len(ids) > llm_lab.STEP_LIMIT:
             raise SendRefused(
                 Message("session.llm_lab.step.too_many", limit=self._n(llm_lab.STEP_LIMIT))
             )
         with self._memory_lock, self._lock:
-            if self.state == "idle" and self._engine is not None and not self.reason_text:
+            ready = self.state == "idle" and self._engine is not None and not self.reason_text
+            if ready and not witness:
                 offer = self._candidates_info(self._active, self._cloud, self._engine)
                 if not offer["available"]:
                     raise SendRefused(offer["reason_text"])
-                vocab = self._engine_vocab(self._engine)
-                wrong = next((t for t in ids if t < 0 or (vocab and t >= vocab)), None)
-                if wrong is not None:
-                    raise SendRefused(
-                        Message(
-                            "session.llm_lab.step.out_of_vocabulary",
-                            id=str(wrong),
-                            count=self._n(vocab or 0),
-                        )
-                    )
-            base, cancel, memory = self._lab_begin(False, True)
+                self._check_vocab(self._engine, ids)
+            base, cancel, memory = self._lab_begin(False, True, witness)
         request_id = f"{base}.step"
         self._emit_state()
         if candidates_only:
-            self._executor.submit(self._run_peek, request_id, prompt, ids, sampling, cancel, memory)
+            self._executor.submit(
+                self._run_peek, request_id, prompt, ids, sampling, cancel, memory, witness
+            )
             return request_id
         self._executor.submit(
             self._run_lab,
@@ -10763,8 +12703,22 @@ class AppSession:
             continuation=ids,
             max_tokens=1,
             raw=True,
+            witness=witness,
         )
         return request_id
+
+    def _check_vocab(self, engine: Any, ids: Sequence[int]) -> None:
+        """`SendRefused` for an id out of the engine's vocabulary, never given to it."""
+        vocab = self._engine_vocab(engine)
+        wrong = next((t for t in ids if t < 0 or (vocab and t >= vocab)), None)
+        if wrong is not None:
+            raise SendRefused(
+                Message(
+                    "session.llm_lab.step.out_of_vocabulary",
+                    id=str(wrong),
+                    count=self._n(vocab or 0),
+                )
+            )
 
     @staticmethod
     def _engine_vocab(engine: Any) -> int | None:
@@ -10800,6 +12754,7 @@ class AppSession:
         sampling: Sampling,
         cancel: CancelToken,
         memory: dict[int, dict[str, Any]] | None,
+        witness: bool = False,
     ) -> None:
         """Correction E of 2026-10-05, the OUTPUT's first load: the step's ids
         (`_step_context`) read by the engine in process, the next token's most probable
@@ -10815,11 +12770,13 @@ class AppSession:
             "candidates_only": True,
         }
         touched, saved = False, None
+        held = ExitStack()  # S3: the witness, held until the end
         with scoped(**self._lab_scope(request_id), trigger="user"):
             try:
-                with self._lock:
-                    engine, window = self._engine, self._window
-                assert engine is not None
+                model = held.enter_context(self._lab_model(witness))
+                engine, window = model.engine, model.window
+                if witness:
+                    self._check_vocab(engine, continuation)
                 rendered = self._step_context(engine, request_id, prompt, continuation)
                 tokens = len(rendered.ids)
                 figures = {"prompt_tokens": self._n(tokens)}
@@ -10829,7 +12786,7 @@ class AppSession:
                     rendered=rendered.prompt,
                     prompt_tokens=tokens,
                     exact=True,
-                    sampling=self._sampling_trace(sampling),  # type: ignore[arg-type]
+                    sampling=self._sampling_trace(sampling, local=witness),  # type: ignore[arg-type]
                     reserve=0,
                     usable=window,
                     reasoning=False,
@@ -10853,7 +12810,8 @@ class AppSession:
                         reserve=self._n(step_reserve),
                     )
                     return
-                saved, touched = self._save_main_state(), True
+                if not witness:  # S3: the witness has its own cache
+                    saved, touched = self._save_main_state(), True
                 read_at = time.monotonic()
                 top = engine.next_candidates(rendered.ids, cancel)
                 seconds = time.monotonic() - read_at  # the engine's read only
@@ -10870,10 +12828,12 @@ class AppSession:
                     ended["read_tps"] = round(evaluated / seconds, 1)
             except Exception as exc:  # noqa: BLE001 - AD-16: the screen's call never breaks
                 ended["status"] = "error"
-                ended["message_text"] = Message("session.llm_lab.interrupted")
-                self._error(ended["message_text"], exc, Message("session.llm_lab.still_usable"))
+                message, cause = self._lab_failure(exc, "session.llm_lab.interrupted")
+                ended["message_text"] = message
+                self._error(message, cause, Message("session.llm_lab.still_usable"))
             finally:
                 try:
+                    held.close()
                     if touched:
                         self._lab_restore(saved, "llm")
                     ended["duration_ms"] = _ms(time.monotonic() - started)
@@ -10898,6 +12858,116 @@ class AppSession:
                 finally:
                     self._lab_release(request_id)
 
+    def _layer_model(self, model_id: str | None) -> llm_witness.Witness:
+        """S24: the larger model of this id, the witness without one; `KeyError` if unknown."""
+        return self._witness if model_id is None else self._layer_models[model_id]
+
+    def llm_layers(self, text: str, model_id: str | None = None) -> str:
+        """Intention `llm_layers` (S11, class b): the witness's layers read on `text`, its very
+        ids (`_step_context`, as the OUTPUT's step), on the worker. Refused (`SendRefused`)
+        outside `idle`, without the witness, or once a check failed. Returns `llm{n}.layers`;
+        `llm_layers_ended` says how it ended, `llm_layers_text` gives the readings. The
+        candidates kept by the OUTPUT stay. S24: `model_id`, a larger model in place of the
+        witness (`KeyError` when unknown)."""
+        model = self._layer_model(model_id)
+        with self._memory_lock, self._lock:
+            failure = self._layers.known_failure(model)
+            if self.state == "idle" and failure is not None:
+                raise SendRefused(failure)
+            kept = self._lab_top
+            base, cancel, _ = self._lab_begin(False, False, witness=True, model=model)
+            self._lab_top = kept
+        request_id = f"{base}.layers"
+        self._emit_state()
+        self._executor.submit(self._run_layers, request_id, text, cancel, model)
+        return request_id
+
+    def _run_layers(
+        self, request_id: str, text: str, cancel: CancelToken, model: llm_witness.Witness
+    ) -> None:
+        """The check in a child process when it was not run yet, then the reading, `model`
+        held. Neither the text, nor its tokens, nor the readings are traced; a failure is told
+        by its kind only (a third party's message could quote the text)."""
+        started = time.monotonic()
+        spec = model.spec
+        ended: dict[str, Any] = {
+            "request_id": request_id,
+            "status": "error",
+            "model": spec.id if spec else None,
+        }
+        figures = {"limit": self._n(llm_layers.TOKEN_LIMIT)}
+        stopped = {"status": "cancelled", "message_text": self._t("session.llm_lab.layers.stopped")}
+        with scoped(**self._lab_scope(request_id), trigger="user"):
+            try:
+                failure = self._layers.check(model, cancel)
+                if cancel.cancelled:
+                    ended |= stopped
+                    return
+                if failure is not None:
+                    raise SendRefused(failure)
+                with model.lease(cancel) as leased:
+                    engine = leased.engine
+
+                    def tokenize(value: str) -> list[int]:
+                        return list(self._step_context(engine, request_id, value, []).ids)
+
+                    count = len(tokenize(text))
+                    ended["token_count"] = count
+                    figures["token_count"] = self._n(count)
+                    if count > llm_layers.TOKEN_LIMIT:
+                        ended["status"] = "limit"
+                        ended["message_text"] = self._t(
+                            "session.llm_lab.layers.too_long", **figures
+                        )
+                        return
+                    if self._layers.read(model, engine, text, tokenize, cancel) is None:
+                        ended |= stopped
+                        return
+                ended["status"] = "completed"
+                ended["message_text"] = self._t("session.llm_lab.layers.done", **figures)
+            except llm_witness.LoadStopped:
+                ended |= stopped
+            except Exception as exc:  # noqa: BLE001 - AD-16: the screen's call never breaks
+                kind = type(exc).__name__
+                if isinstance(exc, SendRefused):
+                    message = cause = exc.reason_text
+                else:
+                    message, cause = Message("session.llm_lab.layers.failed", kind=kind), kind
+                ended["message_text"] = message
+                self._error(message, cause, Message("session.llm_lab.still_usable"))
+            finally:
+                try:
+                    ended["duration_ms"] = _ms(time.monotonic() - started)
+                    ended["figures_text"] = figures
+                    payload = LlmLayersEndedPayload.model_validate(
+                        in_language(ended, self._language)
+                    )
+                    self._journal().emit("llm_layers_ended", payload.model_dump(mode="json"))
+                except Exception as exc:  # noqa: BLE001 - AD-16: the state still comes back
+                    self._error(
+                        Message("session.llm_lab.end_untraced"),
+                        type(exc).__name__,
+                        Message("session.llm_lab.back_to_idle"),
+                    )
+                finally:
+                    self._lab_release(request_id)
+
+    def llm_layers_check(self, model_id: str | None = None) -> dict[str, Any]:
+        """`GET /api/llm_lab/transformation/check` (S11): whether the layers can be read on a
+        text, tried in a child process (about a second, once); the witness is not loaded. S24:
+        `model_id`, as `llm_layers`."""
+        reason = self._layers.check(self._layer_model(model_id))
+        return {
+            "available": reason is None,
+            "reason_text": reason,
+            "token_limit": llm_layers.TOKEN_LIMIT,
+            "read": self._layers.last is not None,  # a reading is kept: `llm_layers_text`
+        }
+
+    def llm_layers_text(self) -> dict[str, Any] | None:
+        """The last reading that passed its checks (S11), `None` without one."""
+        return self._layers.last
+
     def _lab_release(self, request_id: str) -> None:
         """The screen's request is over: no `CancelToken`, the session back to `idle`."""
         with self._lock:
@@ -10905,16 +12975,21 @@ class AppSession:
         # Out of the lab's scope: the workshop's projections read it (context `None`, as
         # every session state out of a turn).
         with scoped(**self._lab_scope(request_id) | {"context_id": None, "step_id": None}):
-            self._set_state("idle")
+            self._set_state("idle", self._lab_idle_reason)
+
+    def _lab_kept(self) -> dict[int, dict[str, Any]] | None:
+        """Under `_lock`: the last generation's most probable tokens, `None` when the active
+        model that read them is gone. S3: the witness's stay (always the same model)."""
+        kept = self._lab_top
+        if kept is None or (kept[0] is not self._engine and kept[0] is not self._witness):
+            return None
+        return kept[1]
 
     def _lab_top_tokens(self) -> int:
         """The tokens of the last generation whose most probable tokens are kept (0: none,
         or read by an engine no longer active)."""
         with self._lock:
-            kept = self._lab_top
-            if kept is None or kept[0] is not self._engine:
-                return 0
-            return len(kept[1])
+            return len(self._lab_kept() or {})
 
     def llm_distribution(self, index: int, sampling: Sampling) -> dict[str, Any]:
         """`POST /api/llm_lab/distribution` (story 5 of 2026-09-30), read only, in any state:
@@ -10922,10 +12997,10 @@ class AppSession:
         again with `sampling` (`candidates.distribution`: AD-1, the server computes, never the
         page). Raises `DistributionMissing` when nothing is kept for it."""
         with self._lock:
-            kept = self._lab_top
-            if kept is None or kept[0] is not self._engine or not kept[1]:
+            kept = self._lab_kept()
+            if not kept:
                 raise DistributionMissing(Message("session.llm_lab.distribution.none"))
-            entry, count = kept[1].get(index), len(kept[1])
+            entry, count = kept.get(index), len(kept)
         if entry is None:
             raise DistributionMissing(
                 Message(
@@ -11005,6 +13080,7 @@ class AppSession:
             "reason_text": reason,
             "schema": llm_structured.SCHEMA,
             "grammar": llm_structured.GRAMMAR,
+            "max_tokens": llm_structured.MAX_TOKENS,
         }
 
     def _structured_reason(self) -> Message | None:
@@ -11019,17 +13095,15 @@ class AppSession:
             return Message("session.llm_lab.structured.no_grammar")
         return None
 
-    def llm_structured(self) -> dict[str, Any]:
-        """`POST /api/llm_lab/structured` (G5): the demonstration's request answered by the
-        active local engine twice, free then bound to `llm_structured.GRAMMAR` (the grammar
-        reaches `engine.complete`, as the RAG judge's), the constrained answer read against
-        the schema here (AD-1). Accepted in `idle` only (`SendRefused`), the session in
-        `llm_lab` while it runs, « Arrêter » stops it; the main context's engine state is put
-        back as after any workshop call. Neither event nor turn: the answers are returned."""
+    def llm_structured(self) -> str:
+        """`POST /api/llm_lab/structured` (G5, U11): the demonstration's request answered by
+        the active local engine twice, `llm{n}.free` then `llm{n}.bound` (bound to
+        `llm_structured.GRAMMAR`), one after the other on the worker, under one `llm_lab`
+        state. Accepted in `idle` only (`SendRefused`); « Arrêter » stops the whole
+        demonstration. Returns `llm{n}`; the answers come by the journal, as a comparison's."""
         content, error_text = self._lab_content()
         if content is None:
             raise SendRefused(error_text or Message("session.llm_lab.content_invalid"))
-        prompt = content.structured.g5_prompt_text
         with self._memory_lock, self._lock:
             # Checked under the lock, as `_lab_begin`'s: no switch to a cloud model in between.
             reason = self._structured_reason()
@@ -11037,60 +13111,145 @@ class AppSession:
                 raise SendRefused(reason)
             request_id, cancel, _ = self._lab_begin(False, False)
         self._emit_state()
+        self._executor.submit(
+            self._run_structured, request_id, content.structured.g5_prompt_text, cancel
+        )
+        return request_id
+
+    def _run_structured(self, request_id: str, prompt: str, cancel: CancelToken) -> None:
+        """The free answer, then the constrained one, the same rendered request both times. A
+        failed first answer does not prevent the second, « Arrêter » does (it then ends
+        `cancelled` without starting). The main context's engine state is put back and the
+        session goes back to `idle` once, after both."""
         saved, touched = None, False
         try:
             with self._lock:
                 engine, caps = self._engine, self._caps
             assert engine is not None and caps is not None
-            meta = engine.metadata()
-            template_vars: dict[str, Any] = {}
-            if caps.reasoning_variable:
-                template_vars[caps.reasoning_variable] = False
-            rendered = render_context(
-                engine,
-                caps.chat_template or "",
-                [{"role": "user", "content": Part(SegmentKind.USER_MESSAGE, prompt)}],
-                call_id=request_id,
-                special_tokens=meta.special_tokens,
-                bos_token=meta.bos_token,
-                eos_token=meta.eos_token,
-                add_generation_prompt=True,
-                **template_vars,
-                lang=self._language,
-            )
             saved, touched = self._save_main_state(), True
-            answers: list[str] = []
-            for grammar in (None, llm_structured.GRAMMAR):
-                if cancel.cancelled:
-                    break
-                kwargs = {} if grammar is None else {"grammar": grammar}
-                pieces = engine.complete(
-                    rendered.ids, (), llm_structured.MAX_TOKENS, cancel, **kwargs
+            for lane, grammar in (("free", None), ("bound", llm_structured.GRAMMAR)):
+                self._structured_answer(
+                    f"{request_id}.{lane}", engine, caps, prompt, grammar, cancel
                 )
-                answers.append("".join(fragment.text for fragment in pieces).strip())
-            if cancel.cancelled:
-                return {"cancelled": True, "prompt": prompt}
-            return {
-                "cancelled": False,
-                "prompt": prompt,
-                "free": answers[0],
-                "constrained": answers[1],
-                "free_check": llm_structured.validate(answers[0]),
-                "check": llm_structured.validate(answers[1]),
-                "grammar": llm_structured.GRAMMAR,
-            }
-        except SendRefused:
-            raise
-        except Exception as exc:  # noqa: BLE001 - AD-16: the screen's call never breaks
-            failed = Message("session.llm_lab.structured.failed")
-            self._error(failed, exc, Message("session.llm_lab.still_usable"))
-            raise SendRefused(failed) from exc
+        except Exception as exc:  # noqa: BLE001 - AD-16: the state still comes back
+            self._error(
+                Message("session.llm_lab.end_untraced"),
+                exc,
+                Message("session.llm_lab.back_to_idle"),
+            )
         finally:
             try:
                 if touched:
                     self._lab_restore(saved, "llm")
             finally:
                 self._lab_release(request_id)
+
+    def _structured_answer(
+        self,
+        answer_id: str,
+        engine: Any,
+        caps: Any,
+        prompt: str,
+        grammar: str | None,
+        cancel: CancelToken,
+    ) -> None:
+        """One answer of the demonstration: `llm_generation_started`, one `llm_token` per
+        fragment of text, `llm_generation_ended`. Only an answer the model ended, or cut at
+        `llm_structured.MAX_TOKENS`, carries `format_check`, read by the session on the whole
+        text (AD-1): a stopped or failed one proves nothing. U9: its footprint is measured and
+        counted as any local call's, and carried on its end event."""
+        journal = self._journal()
+        started = time.monotonic()
+        ended: dict[str, Any] = {"request_id": answer_id, "status": "cancelled"}
+        measure: greenops.Measure | None = None
+        rendered = None
+        pieces: list[str] = []
+        output_tokens = 0
+        with scoped(**self._lab_scope(answer_id), origin="model", trigger="user"):
+            try:
+                if cancel.cancelled:
+                    return
+                meta = engine.metadata()
+                template_vars: dict[str, Any] = {}
+                if caps.reasoning_variable:
+                    template_vars[caps.reasoning_variable] = False
+                rendered = render_context(
+                    engine,
+                    caps.chat_template or "",
+                    [{"role": "user", "content": Part(SegmentKind.USER_MESSAGE, prompt)}],
+                    call_id=answer_id,
+                    special_tokens=meta.special_tokens,
+                    bos_token=meta.bos_token,
+                    eos_token=meta.eos_token,
+                    add_generation_prompt=True,
+                    **template_vars,
+                    lang=self._language,
+                )
+                tokens = len(rendered.ids)
+                with self._lock:
+                    served = self._active is not None and self._active.kind == "server"
+                started_payload = LlmGenerationStartedPayload(
+                    request_id=answer_id,
+                    prompt=prompt,
+                    rendered=rendered.prompt,
+                    prompt_tokens=tokens,
+                    exact=True,
+                    sampling=self._sampling_trace(None),  # type: ignore[arg-type]
+                    reserve=llm_structured.MAX_TOKENS,
+                    phase_label=self._t("session.llm_lab.reading", tokens=self._n(tokens)),
+                    unit="fragment" if served else "token",
+                    figures_text={"prompt_tokens": self._n(tokens)},
+                )
+                journal.emit("llm_generation_started", started_payload.model_dump(mode="json"))
+                stop_reason = None
+                kwargs = {} if grammar is None else {"grammar": grammar}
+                measure = self._local_meter.start(machine=served)
+                for fragment in engine.complete(
+                    rendered.ids, (), llm_structured.MAX_TOKENS, cancel, **kwargs
+                ):
+                    output_tokens = fragment.output_tokens
+                    stop_reason = fragment.stop_reason or stop_reason
+                    if not fragment.text:
+                        continue  # bytes held back, or the end alone
+                    payload = LlmTokenPayload(
+                        request_id=answer_id,
+                        index=len(pieces),
+                        token_id=fragment.token_id,
+                        text=fragment.text,
+                        channel="text",
+                        elapsed_ms=_ms(time.monotonic() - started),
+                        parts=[{"channel": "text", "text": fragment.text}],  # type: ignore[list-item]
+                    )
+                    pieces.append(fragment.text)
+                    journal.emit("llm_token", payload.model_dump(mode="json"), actor="model")
+                if cancel.cancelled or stop_reason == "cancelled":
+                    return
+                if stop_reason == "error":
+                    raise RuntimeError("the engine ended its answer on an error")
+                ended["status"] = "limit" if stop_reason == "length" else "completed"
+                ended["format_check"] = llm_structured.validate("".join(pieces).strip())
+            except Exception as exc:  # noqa: BLE001 - AD-16: the screen's call never breaks
+                ended["status"] = "error"
+                ended["message_text"] = (
+                    (getattr(exc, "message", None) or exc.message_text)
+                    if isinstance(exc, ServerError)
+                    else Message("session.llm_lab.structured.failed")
+                )
+                self._error(ended["message_text"], exc, Message("session.llm_lab.still_usable"))
+            finally:
+                ended["duration_ms"] = _ms(time.monotonic() - started)
+                ended["answer_tokens"] = output_tokens
+                ended["figures_text"] = {"answer_tokens": self._n(output_tokens)}
+                if measure is not None:
+                    impact = measure.stop()  # the tracker never left running
+                    if output_tokens:  # none for a call without output, as a turn's
+                        ended |= impact.fields(self._language) | {"hosting": "local"}
+                        cells = self._local_cache_cells(None, _evaluated(engine), len(rendered.ids))
+                        self._count_impact(impact, None, cells, ended["duration_ms"])
+                payload_end = LlmGenerationEndedPayload.model_validate(
+                    in_language(ended, self._language)
+                )
+                journal.emit("llm_generation_ended", payload_end.model_dump(mode="json"))
 
     def _lab_candidates(self) -> dict[str, Any]:
         """`lab_state().candidates` (story 29, increment 4): the candidates' probabilities are
@@ -11125,8 +13284,12 @@ class AppSession:
         continuation: Sequence[int] = (),
         max_tokens: int | None = None,
         raw: bool = False,
+        twice: dict[str, Any] | None = None,
+        witness: bool = False,
     ) -> None:
         """One user message rendered by the model's template (AD-4), no brick, no history;
+        K4 `twice`: « Deux fois à température 0 », A leaves its answer in it, B's end event
+        carries the verdict (`_twice_zero_verdict`);
         the local call through `_call_model` (one `llm_token` per token), the cloud call
         through `run_call` directly (no `context_reconciled`, no `_ratio`). The main
         context's engine state is saved around it, else the next turn says why it reads
@@ -11136,7 +13299,10 @@ class AppSession:
         2026-10-04 (the OUTPUT's step): `raw`, the local engine reads `prompt` without the
         template (its BOS first when the model asks one, `_step_bos`), then `continuation`,
         the ids already added, and never reasons; `max_tokens`, the output tokens asked of
-        the engine in place of the reserve (1: one token drawn)."""
+        the engine in place of the reserve (1: one token drawn). S3: `witness`, the witness
+        in place of the active model, always `raw`, with its own cache (nothing saved)."""
+        raw = raw or witness
+        held = ExitStack()  # S3: the witness, held until the end of the calculation
         started = time.monotonic()
         journal = self._journal()
         ended: dict[str, Any] = {"request_id": request_id, "status": "error"}
@@ -11144,6 +13310,7 @@ class AppSession:
         cloud_used = False
         touched, saved = False, None
         index = 0
+        answer_parts: list[str] = []  # K4: the answer's text, the reasoning left out
 
         def token(
             text: str,
@@ -11161,6 +13328,8 @@ class AppSession:
                 with self._lock:
                     memory[index] = {"token_text": text} | top
             counts[channel] = counts.get(channel, 0) + 1
+            if twice is not None:
+                answer_parts.extend(t for c, t in (parts or []) if c == "text")
             payload = LlmTokenPayload(
                 request_id=request_id,
                 index=index,
@@ -11180,14 +13349,14 @@ class AppSession:
 
         with scoped(**self._lab_scope(request_id, call=True), origin="model", trigger="user"):
             try:
-                with self._lock:
-                    engine, caps, cloud = self._engine, self._caps, self._cloud
-                    window = self._window
-                assert engine is not None and caps is not None
+                model = held.enter_context(self._lab_model(witness))
+                engine, caps, cloud, window = model.engine, model.caps, model.cloud, model.window
+                if witness:
+                    self._check_vocab(engine, continuation)
                 # The OUTPUT's step (`raw`) reads a text, not a message: no reasoning.
                 reasons = (reasoning or caps.reasoning_always) and not raw
                 reserve = output_reserve(reasons)
-                trace = self._sampling_trace(sampling, reasons)
+                trace = self._sampling_trace(sampling, reasons, local=witness)
                 message = [{"role": "user", "content": Part(SegmentKind.USER_MESSAGE, prompt)}]
                 rendered: RenderedContext | RenderedChat
                 if cloud is None:
@@ -11212,9 +13381,7 @@ class AppSession:
                         )
                     text, tokens, exact = rendered.prompt, len(rendered.ids), True
                     phase = self._t("session.llm_lab.reading", tokens=self._n(tokens))
-                    with self._lock:
-                        served = self._active is not None and self._active.kind == "server"
-                    unit = "fragment" if served else "token"
+                    unit = "fragment" if model.served else "token"
                 else:
                     content = self._cloud_content or self._localized(load_cloud_content)
                     rendered = render_chat_body(
@@ -11266,7 +13433,8 @@ class AppSession:
                     return
                 mark = journal.last_seq()
                 if cloud is None:
-                    saved, touched = self._save_main_state(), True
+                    if not witness:
+                        saved, touched = self._save_main_state(), True
                     out = self._call_model(
                         rendered,
                         cancel,
@@ -11276,6 +13444,7 @@ class AppSession:
                         sampling=sampling,
                         on_token=local_token,
                         candidates=CANDIDATES if candidates else 0,
+                        witness=model if witness else None,
                     )
                     ended["status"] = out.status
                 else:
@@ -11301,8 +13470,8 @@ class AppSession:
                 if call:
                     for key in (
                         "cost_in_usd", "cost_out_usd", "cost_source", "energy_wh_min",
-                        "energy_wh_max", "gco2e_min", "gco2e_max", "impact_method",
-                        "impact_note_text",
+                        "energy_wh_max", "gco2e_min", "gco2e_max", "water_l_min",
+                        "water_l_max", "impact_method", "impact_note_text", "hosting",
                     ):  # fmt: skip
                         if call.get(key) is not None:
                             ended[key] = call[key]
@@ -11312,18 +13481,20 @@ class AppSession:
                         ended["price_unknown"] = True
             except Exception as exc:  # noqa: BLE001 - AD-16: the screen's call never breaks
                 ended["status"] = "error"
+                message, cause = self._lab_failure(exc, "session.llm_lab.interrupted")
                 ended["message_text"] = (
                     (getattr(exc, "message", None) or exc.message_text)
                     if isinstance(exc, ServerError)
-                    else Message("session.llm_lab.interrupted")
+                    else message
                 )
                 self._error(
                     ended["message_text"],
-                    exc,
+                    cause,
                     Message("session.llm_lab.still_usable"),
                 )
             finally:
                 try:
+                    held.close()
                     if touched:
                         self._lab_restore(saved, "llm")
                     ended["reasoning_tokens"] = counts["reasoning"]
@@ -11338,6 +13509,8 @@ class AppSession:
                         if ended.get("read_tps")
                         else {}
                     )
+                    if twice is not None:
+                        self._twice_zero_close(twice, request_id, ended, answer_parts, cloud_used)
                     payload = LlmGenerationEndedPayload.model_validate(
                         in_language(ended, self._language)
                     )
@@ -11351,6 +13524,53 @@ class AppSession:
                 finally:
                     if release:
                         self._lab_release(request_id)
+
+    def _twice_zero_close(
+        self,
+        twice: dict[str, Any],
+        request_id: str,
+        ended: dict[str, Any],
+        answer_parts: list[str],
+        cloud_used: bool,
+    ) -> None:
+        """K4 (AD-1): lane A keeps its answer; at B's end the session compares the two word by
+        word and adds the verdict to B's end event. No verdict unless both answers ended
+        `completed` or `limit` (a stopped or failed lane proves nothing). The local text says
+        the identity is expected; the cloud text states the observation only (HarnessLab does
+        not check the provider)."""
+        answer = "".join(answer_parts)
+        if request_id.endswith(".a"):
+            twice["a"] = (ended.get("status"), answer)
+            return
+        first = twice.get("a")
+        comparable = ("completed", "limit")
+        if first is None or first[0] not in comparable or ended.get("status") not in comparable:
+            return
+        words_a, words_b = first[1].split(), answer.split()
+        where = "cloud" if cloud_used else "local"
+        if not words_a and not words_b:
+            # Two answers without text (reasoning only, or the limit reached while reasoning):
+            # nothing to compare, so no « Identiques » that would mean nothing.
+            ended["twice_zero_verdict"] = "no_text"
+            ended["twice_zero_text"] = Message("session.llm_lab.twice_zero.no_text")
+            return
+        place = next(
+            (
+                i + 1
+                for i in range(max(len(words_a), len(words_b)))
+                if words_a[i : i + 1] != words_b[i : i + 1]
+            ),
+            None,
+        )
+        if place is None:
+            ended["twice_zero_verdict"] = "identical"
+            ended["twice_zero_text"] = Message(f"session.llm_lab.twice_zero.identical_{where}")
+            return
+        ended["twice_zero_verdict"] = "different"
+        ended["twice_zero_word"] = place
+        ended["twice_zero_text"] = Message(
+            f"session.llm_lab.twice_zero.different_{where}", word=self._n(place)
+        )
 
     def _lab_cloud_call(
         self,
@@ -11458,7 +13678,7 @@ class AppSession:
         """The options the workshop offers, named after the brick's models, with what a run
         would meet now: the embedding model's files, the brick's index, the reranker's files
         (the reasons of `_rag_unavailable` and `_rerank_availability`, read afresh)."""
-        model, content = self._rag_model, self._rag_content
+        model, content = self._declared_rag_model, self._rag_content  # J6: D1 A, the toml's
         options: dict[tuple[str, str], rag_lab.OptionState] = {}
         for kind, names in rag_lab.OPTIONS.items():
             for name in names:
@@ -11474,13 +13694,13 @@ class AppSession:
             _, index_error, _, _, _, missing_text = self._rag_index_state(model, content)
             embedding.note_text = missing_text
             store.note_text = index_error
-        # Lot 5c-4: « Télécharger » in the stage, the RAG card's own offer (its target).
-        embedding.download = self._rag_offers()["download"]
+        # Lot 5c-4: « Télécharger » in the stage, the RAG card's own offer (its target); J6:
+        # the toml's model's own when the brick serves another one.
+        embedding.download = self._declared_rag_download()
         rerank = options[("rerank", "declared")]
-        if self._rerank_model is not None:
-            rerank.label_text = self._rerank_model.label_text
-        rerank.note_text = self._rerank_static_reason()
-        rerank.download = (self._rerank_card() or {}).get("download")
+        if self._declared_rerank_model is not None:
+            rerank.label_text = self._declared_rerank_model.label_text
+        rerank.note_text, rerank.download = self._declared_rerank_offers()
         # Lot 5c-3: the generation by the workshop's active model, named after it; without a
         # model loaded, it can still be chosen, its stage skipped (the note says so).
         generation = options[("generation", "active")]
@@ -11525,9 +13745,19 @@ class AppSession:
                 available=reason is None,
                 reason_text=reason,
             )
+        # A cloud model never reads a changed work copy: said before the run, as the no-model
+        # notes above (the stages are skipped, `_rag_lab_ask`).
+        if not workcopy.load(self._language).empty:
+            note = Message("session.rag_lab.work_copy_note")
+            for entry in self.cfg.cloud_models[0]:
+                options[("generation", f"model:{entry.id}")].note_text = note
+            if active is not None and self._cloud is not None:
+                generation.note_text = note
+                for option in ("agent_loop", "section_tree", "graph_search", "wiki_pages"):
+                    options[("context", option)].note_text = note
         # V1.2 story 7: `compress` borrows the Compression card's compressor; without one it can
         # still be chosen, the step builds the context as `order` does (the note says why).
-        compressor, why = self._rag_lab_compressor()
+        compressor, why = self._rag_lab_compressor(not workcopy.load(self._language).empty)
         if compressor is None:
             options[("context", "compress")].note_text = why
         self._rag_lab_corpus_availability(options)
@@ -11687,6 +13917,13 @@ class AppSession:
             return None, Message("session.rag_lab.fastembed_files", folder=folder)
         return model, None
 
+    def _with_install_offers(self, catalog: dict[str, Any]) -> dict[str, Any]:
+        """S13: each option that misses an extra carries its « Installer »."""
+        for stage in catalog["stages"]:
+            for option in stage["options"]:
+                option["install"] = self._install_offer(option.pop("extra", None))
+        return catalog
+
     def rag_lab_state(self) -> dict[str, Any]:
         """`GET /api/rag_lab` (story 30, AD-1): what the page needs before the stream, from
         `seq` on: the catalog and the shipped chain, its texts (or why not), the last run
@@ -11698,8 +13935,16 @@ class AppSession:
         with self._lock:
             state, reason_text = self.state, self.reason_text
         events = [e for e in journal.all_events() if e.seq <= tip]
+        # Z6: only a run made in the language in force is drawn again: another's texts and
+        # excerpts are in its own language. It comes back with that language.
+        languages = list(self._languages)
+        starts = [seq for seq, _ in languages]
+        current = languages[-1][1]
+        events = [
+            e for e in events if languages[bisect.bisect_right(starts, e.seq) - 1][1] == current
+        ]
         return {
-            "catalog": catalog.payload() if catalog is not None else None,
+            "catalog": self._with_install_offers(catalog.payload()) if catalog else None,
             "default_pipeline": rag_lab.default_pipeline(self.cfg).model_dump(),
             "content": texts.model_dump() if texts is not None else None,
             "content_error_text": error_text,
@@ -11744,11 +13989,15 @@ class AppSession:
 
     def reset_rag_lab_copy(self) -> dict[str, Any] | None:
         """`POST /api/rag_lab/copy/reset`: back to the shipped corpus, the work copy deleted
-        (never `content/`). Refused while a run goes on."""
+        (never `content/`), and the structures a model rebuilt from it with it
+        (`rag/set_aside.py`). Refused while a run goes on."""
         with self._lock:
             if self.state != "idle":
                 raise SendRefused(self._refusal_reason())
+            if not workcopy.load(self._language).empty:
+                rag_set_aside.hold(self._language)  # an earlier version's copy: nothing kept
             workcopy.reset(self._language)
+            rag_set_aside.settle(self._language)  # what was rebuilt from the copy goes with it
         return self._rag_lab_work_copy()
 
     def update_rag_lab(
@@ -11870,6 +14119,7 @@ class AppSession:
             if self.state != "idle":
                 raise SendRefused(self._refusal_reason())
             rag_pageindex.reset(self._language, config.rag_lab_dir())
+            rag_set_aside.drop("pageindex", self._language)
         return self._rag_lab_contexts()
 
     def reset_rag_lab_graph(self) -> dict[str, Any]:
@@ -11880,6 +14130,7 @@ class AppSession:
             if self.state != "idle":
                 raise SendRefused(self._refusal_reason())
             rag_graph.reset(self._language, config.rag_lab_dir())
+            rag_set_aside.drop("graph", self._language)
         return self._rag_lab_contexts()
 
     def _rag_lab_graph(self, documents: Sequence[rag_lab.DocText]) -> tuple[rag_graph.Graph, int]:
@@ -11908,6 +14159,7 @@ class AppSession:
             if self.state != "idle":
                 raise SendRefused(self._refusal_reason())
             rag_raptor.reset(self._language, config.rag_lab_dir())
+            rag_set_aside.drop("raptor", self._language)
         return self._rag_lab_contexts()
 
     def _rag_lab_raptor(self, documents: Sequence[rag_lab.DocText]) -> tuple[rag_raptor.Tree, int]:
@@ -12088,6 +14340,7 @@ class AppSession:
             if self.state != "idle":
                 raise SendRefused(self._refusal_reason())
             rag_wiki.reset(self._language, config.rag_lab_dir())
+            rag_set_aside.drop("wiki", self._language)
         return self._rag_lab_contexts()
 
     def reset_rag_lab_contexts(self) -> dict[str, Any]:
@@ -12098,14 +14351,18 @@ class AppSession:
             if self.state != "idle":
                 raise SendRefused(self._refusal_reason())
             rag_contexts.reset(self._language, config.rag_lab_dir())
+            rag_set_aside.drop("contexts", self._language)
         return self._rag_lab_contexts()
 
     def _rag_lab_rebuild_blocked(self) -> Message | None:
-        """Why the contexts cannot be rebuilt now (no model loaded in the workshop), or `None`."""
+        """Why the contexts cannot be rebuilt now (no model loaded in the workshop, or a cloud
+        model while the work copy changes the corpus), or `None`."""
         with self._lock:
-            engine = self._engine
+            engine, cloud = self._engine, self._cloud
         if engine is None:
             return Message("session.rag_lab.rebuild_no_model")
+        if cloud is not None and not workcopy.load(self._language).empty:
+            return Message("session.rag_lab.rebuild_work_copy")
         return None
 
     def _rag_lab_contexts(self) -> dict[str, Any]:
@@ -12160,6 +14417,7 @@ class AppSession:
         audiences = {d.id: d.audience for d in content.documents}
         book = rag_wiki.load_wiki(documents, lang, config.rag_lab_dir(), audiences)
         findings = rag_wiki.lint(book, documents, lang)
+        okf_blocked = _okf_blocked(book, "no_hr")  # the button's profile
         rebuilt = book.rebuilt
         mark = (
             rag_lab._t("wiki.mark_rebuilt", lang, model=rebuilt.model)
@@ -12227,8 +14485,34 @@ class AppSession:
             "estimate_text": estimate_text,
             "rebuilt": rebuilt is not None,
             "rebuild_blocked_text": render(blocked, lang) if blocked else None,
+            "okf_blocked_text": render(okf_blocked, lang) if okf_blocked else None,
             "error_text": book.error,
         }
+
+    def export_rag_lab_wiki_okf(self, profile: Literal["no_hr", "all"] = "no_hr") -> bytes:
+        """`GET /api/rag_lab/wiki/okf` (Q13): the wiki read now, as an OKF bundle (a zip in
+        memory, nothing written). Refused (409) when the profile leaves no page. The root
+        header names the license of the shipped corpus only while the work copy adds or
+        appends nothing: the learner's own text carries none. No lock, any state: it only
+        reads, like the Wiki card, and a rebuild replaces its file whole (`_replace`)."""
+        content = self._rag_content
+        lang = self._language
+        if content is None:
+            raise SendRefused(Message("session.rag_lab.okf_empty"))
+        copy = workcopy.load(lang)
+        documents = workcopy.documents(content, lang, copy)
+        audiences = {d.id: d.audience for d in content.documents}
+        book = rag_wiki.load_wiki(documents, lang, config.rag_lab_dir(), audiences)
+        own_text = bool(copy.added or copy.appended)
+        blocked = _okf_blocked(book, profile)
+        if blocked is not None:
+            raise SendRefused(blocked)
+        try:
+            return rag_okf.export_bundle(
+                book, lang, profile, license=None if own_text else rag_okf.SHIPPED_LICENSE
+            )
+        except ValueError:
+            raise SendRefused(Message("session.rag_lab.okf_empty")) from None
 
     def _rag_lab_pageindex(self, blocked: Message | None) -> dict[str, Any] | None:
         """V1.2 story 11: what the page's « Arbre » card shows: who wrote the tree read (the
@@ -12382,7 +14666,10 @@ class AppSession:
         loans = rag_lab.Loans(self._load_registry)
         lab_run: rag_lab.LabRun | None = None
         try:
-            deps = self._rag_lab_deps(texts, catalog, cancel, loans, history, graph_mode)
+            rag_set_aside.settle(self._language)  # one that was interrupted
+            if update is not None:
+                rag_set_aside.hold(self._language)  # before it writes from the changed corpus
+            deps = self._rag_lab_deps(texts, catalog, cancel, loans, history, graph_mode, update)
             if rebuild:  # V1.2 story 11: the contexts, or PageIndex's summaries
                 lab_run = rag_lab.RebuildRun(run_id, question, chain, deps, target=rebuild)
             elif update is None:
@@ -12390,6 +14677,7 @@ class AppSession:
             else:
                 lab_run = rag_lab.UpdateRun(run_id, question, chain, deps, *update)
                 lab_run.keep = self._rag_lab_keep_copy
+            loans.on_load = lab_run.loading  # S36
             lab_run.run()
         except Exception as exc:  # noqa: BLE001 - AD-16: the state still comes back
             with scoped(**self._rag_lab_scope(run_id, "rag_lab", brick=None)):
@@ -12404,6 +14692,8 @@ class AppSession:
                 except Exception:  # noqa: BLE001, S110 - the error above says it already
                     pass
         finally:
+            if update is not None:  # its copy not kept, or empty again
+                self._rag_lab_settle(run_id)
             with self._lock:  # V1.2 story 10: an update's prefix not kept is freed
                 self._cag_pending = None
                 if self._cag_cache is None or self._cag_cache.snapshot is None:
@@ -12419,6 +14709,19 @@ class AppSession:
             with self._lock:
                 self._cancel = None
             self._set_state("idle", previous)
+
+    def _rag_lab_settle(self, run_id: str) -> None:
+        """`set_aside.settle` after an update; a file held open is said, and done again at the
+        next run."""
+        try:
+            rag_set_aside.settle(self._language)
+        except OSError as exc:
+            with scoped(**self._rag_lab_scope(run_id, "rag_lab", brick=None)):
+                self._error(
+                    Message("session.rag_lab.interrupted"),
+                    exc,
+                    Message("session.llm_lab.back_to_idle"),
+                )
 
     # ---------- V1.2 story 15 (CAP-11): the Evaluate tab's judges ----------
 
@@ -12443,8 +14746,10 @@ class AppSession:
         if found is None:
             return
         self._rag_generators[run_id] = found
+        if not workcopy.load(self._language).empty:
+            self._rag_copy_runs.add(run_id)  # its passages are not for a cloud judge
         while len(self._rag_generators) > self.MAX_RAG_JUDGED:
-            self._rag_generators.popitem(last=False)
+            self._rag_copy_runs.discard(self._rag_generators.popitem(last=False)[0])
 
     def _keep_verdict(
         self, run_id: str, criterion: str, found: rag_evaluation.SessionVerdict
@@ -12535,7 +14840,7 @@ class AppSession:
             (q for q in load_rag_questions(self._language) if q.id == run.question_id), None
         )
         if question is None:
-            raise SendRefused(str(texts["live"]["none_text"]))
+            raise SendRefused(rag_lab.name_tabs(str(live_texts["none_text"]), self._language))
         if criterion not in rag_evaluation.CRITERIA or (criterion == "correct_refusal") != (
             question.type == "no_answer"
         ):
@@ -12549,6 +14854,8 @@ class AppSession:
         family = generator[1]
         entry = candidate = None
         if role == "cloud":
+            if run.run_id in self._rag_copy_runs:
+                raise SendRefused(Message("session.rag_lab.judge_work_copy"))
             entry = self.cfg.cloud_model(judge_id)
             if entry is None:
                 raise SendRefused(str(panel_texts["unknown_judge_id_text"]))
@@ -12683,6 +14990,15 @@ class AppSession:
     def _judge_messages(self, prompt: str) -> list[dict[str, Any]]:
         return [{"role": "user", "content": [Part(SegmentKind.USER_MESSAGE, prompt)]}]
 
+    def _declared_rag_download(self) -> dict[str, str] | None:
+        """J6 (D1 A): the workshop's « declared » option downloads `[rag.embedding]`'s model."""
+        declared, active, content = self._declared_rag_model, self._rag_model, self._rag_content
+        if declared is None or active is None or declared.id == active.id:
+            return self._rag_offers()["download"]
+        if content is None or "rag" in self._content_errors:
+            return None
+        return active_models.download_offer(declared, content.download_label_text, RAG_TARGET)
+
     def _rag_lab_deps(
         self,
         texts: rag_lab.RagLabContent,
@@ -12691,10 +15007,14 @@ class AppSession:
         loans: rag_lab.Loans,
         history: tuple[str, ...] = (),
         graph_mode: str = "local",
+        update: tuple[workcopy.WorkCopy, workcopy.WorkCopy] | None = None,
     ) -> rag_lab.LabDeps:
         """What a run of the workshop (a chain, or the measure of an update) is given."""
+        # An update's text is not saved yet: its copy after the operation counts too.
+        work_copy = workcopy.load(self._language)
+        changed = not work_copy.empty or (update is not None and not update[1].empty)
         content = self._rag_content
-        model = self._rag_model
+        model = self._declared_rag_model  # J6 (D1 A): the toml's model and its shipped index
         index_error = None
         if model is not None and content is not None:
             index_error = self._rag_index_state(model, content)[1]
@@ -12704,7 +15024,7 @@ class AppSession:
             texts=texts,
             catalog=catalog,
             shipped_chunk_max_chars=self.cfg.rag_chunk_max_chars,
-            brick_index=self._rag_index_path(),
+            brick_index=self.cfg.rag_index_path(self._language),
             brick_index_error=index_error,
             lab_dir=config.rag_lab_dir(),
             embedder=lambda option: self._rag_lab_embedder(option, loans),
@@ -12715,16 +15035,17 @@ class AppSession:
             emit=self._rag_lab_emit,
             rss=self._rss_now,
             lang=self._language,
-            generator=lambda ask: self._rag_lab_generate(ask, cancel),
+            generator=lambda ask: self._rag_lab_ask(ask, cancel, changed),
+            corpus_stays_here=changed and self._cloud is not None,
             # V1.2 story 3 (CAP-8): the embedding, reranking and indexing run in this process.
             meter=lambda: self._local_meter.start(machine=False),
             estimate_tokens=lambda t: config.estimate_tokens(t, self.cfg.chars_per_token),
             # The chain reads the work copy while it differs from the shipped corpus.
-            work_copy=workcopy.load(self._language),
+            work_copy=work_copy,
             history=history,
             # V1.2 story 7 (CAP-5): the compressor the Compression card holds (borrowed), its
             # threshold, and the prompt's parts (the generation's own function).
-            compressor=self._rag_lab_compressor,
+            compressor=lambda: self._rag_lab_compressor(changed),
             compression_min_chars=self.cfg.compression_min_chars,
             prompt_parts=self._rag_lab_prompt_parts,
             # V1.2 story 10: the window a whole corpus fits in, and the update's prefix.
@@ -12781,6 +15102,11 @@ class AppSession:
 
     # ---------- V1.2 story 8 (CAP-6): System One's decision layer ----------
 
+    def _decision_missing(self) -> Message:
+        return self._install_broken.get("decision") or Message(
+            "session.rag_lab.decision_extra", extra="decision"
+        )
+
     def _rag_lab_decision_states(
         self, texts: rag_lab.RagLabContent, options: dict[tuple[str, str], rag_lab.OptionState]
     ) -> None:
@@ -12793,22 +15119,19 @@ class AppSession:
                 state.available, state.reason_text = False, why
                 continue
             state.label_text = model.label_text
-            if not self._decision_installed():
+            if self._extra_missing("decision"):
                 state.available = False
-                state.reason_text = Message(
-                    "session.rag_lab.decision_extra", command=rag_lab.DECISION_INSTALL_COMMAND
-                )
+                state.reason_text = self._decision_missing()
             absent = self._rag_lab_decision_absent(model)
             if absent is not None and state.available:
                 state.available, state.reason_text = False, absent
             state.download = self._rag_lab_decision_download(texts, model)
         sieve = options[("passage_filter", "local")]
-        if self._rerank_model is not None:
+        if self._declared_rerank_model is not None:
             sieve.label_text = self._t(
-                "session.rag_lab.filter_label", model=self._rerank_model.label_text
+                "session.rag_lab.filter_label", model=self._declared_rerank_model.label_text
             )
-        sieve.note_text = self._rerank_static_reason()
-        sieve.download = (self._rerank_card() or {}).get("download")
+        sieve.note_text, sieve.download = self._declared_rerank_offers()
         has_key = self._decision_key() is not None
         models = self.cfg.rag_lab_decision_models
         for kind, role in (
@@ -12855,10 +15178,8 @@ class AppSession:
         model, why = self.cfg.rag_lab_decision_classifier
         if model is None:
             raise rag_lab.StageSkipped(why)
-        if not self._decision_installed():
-            raise rag_lab.StageSkipped(
-                Message("session.rag_lab.decision_extra", command=rag_lab.DECISION_INSTALL_COMMAND)
-            )
+        if self._extra_missing("decision"):
+            raise rag_lab.StageSkipped(self._decision_missing())
         dest = config.models_dir()
 
         def open_model() -> Any:
@@ -12917,15 +15238,32 @@ class AppSession:
             CallCost(answer.cost_usd, 0.0, "api"),
             self.cfg.eur_per_usd,
             lambda spend: journal.emit("consumption_updated", spend),
+            # U5: a paid call EcoLogits knows nothing of: counted as not measured, never as 0.
+            impact=Impact(
+                greenops.ECOLOGITS,
+                Message(
+                    "greenops.cloud.not_matched",
+                    model=answer.model_returned or rag_decision.ALLOWED_HOSTS[0],
+                ),
+            ),
+            hosting="network",
+            duration_ms=answer.latency_ms,
+            lang=self._language,
         )
 
-    def _rag_lab_compressor(self) -> tuple[Compressor | None, Message | str | None]:
+    def _rag_lab_compressor(
+        self, corpus_changed: bool = False
+    ) -> tuple[Compressor | None, Message | str | None]:
         """V1.2 story 7: the compressor the Compression card loaded, to borrow for a run (the
         workshop neither loads nor closes it), else why there is none: `_compression_unavailable`
-        (Headroom missing, loading, a failed load), or the card is not active."""
+        (Headroom missing, loading, a failed load), or the card is not active. `corpus_changed`:
+        one that reads with the active model (« résumé ») is refused when it is a cloud one, as
+        `_rag_lab_ask` does."""
         with self._lock:
-            compressor = self._compressor
+            compressor, cloud = self._compressor, self._cloud
         if compressor is not None:
+            if corpus_changed and cloud is not None and getattr(compressor, "uses_engine", False):
+                return None, Message("session.rag_lab.compress_work_copy")
             return compressor, None
         return None, self._compression_unavailable() or Message(
             "session.rag_lab.compress_not_wanted"
@@ -13007,7 +15345,7 @@ class AppSession:
     def rag_lab_otel(self) -> dict[str, Any]:
         """V1.2 story 16 (CAP-12): what the export button needs: the extra installed or why
         not, the collector's URL (`None`: unset, nothing leaves), and whether the texts go."""
-        missing = trace_otel.missing()
+        missing = self._install_broken.get("otel") or trace_otel.missing()
         endpoint = self.cfg.otel_endpoint
         reason = missing or (None if endpoint else Message("rag_lab.otel.unset"))
         return {
@@ -13016,7 +15354,7 @@ class AppSession:
             "capture_content": self.cfg.otel_capture_content,
             "ready": reason is None,
             "reason_text": reason,
-            "install_command": install_command(missing),  # B5b
+            "install": None if missing is None else self._install_offer("otel"),  # S13
         }
 
     def export_rag_lab_otel(self, run_id: str) -> dict[str, Any]:
@@ -13059,6 +15397,17 @@ class AppSession:
         with scoped(turn_id=turn_id, context_id="main", origin="otel"):
             trace_otel.send(body, status["endpoint"], self.cfg.otel_auth_env)
         return {"turn_id": turn_id, "spans": count, "endpoint": status["endpoint"]}
+
+    def _rag_lab_ask(
+        self, ask: rag_lab.GenerationAsk, cancel: CancelToken, corpus_changed: bool
+    ) -> rag_lab.Generated:
+        """Every model call of a run goes through here. A cloud model only receives the shipped
+        fictitious corpus (V1.2's SPEC): while the run's corpus is changed (the work copy may
+        hold the user's own text), a call to it is skipped, except the question alone."""
+        cloud = ask.model is not None or self._cloud is not None  # `model`: a declared cloud one
+        if cloud and corpus_changed and not ask.question_only:
+            raise rag_lab.StageSkipped(Message("rag_lab.generation.work_copy"))
+        return self._rag_lab_generate(ask, cancel)
 
     def _rag_lab_generate(
         self, ask: rag_lab.GenerationAsk, cancel: CancelToken
@@ -13396,6 +15745,10 @@ class AppSession:
                 size = snapshot.size_bytes
                 rss, budget = self._rss_now(), self._load_registry.budget_bytes
                 if rss is not None and rss > budget:
+                    # S3, S24: the LLM workshop's models leave before the state does.
+                    self._load_registry.release_while(lambda: (self._rss_now() or 0) > budget)
+                    rss = self._rss_now()
+                if rss is not None and rss > budget:
                     snapshot = None  # dropped at once: never referenced again
                     warning = Message(
                         "session.rag_lab.cag_memory",
@@ -13564,11 +15917,13 @@ class AppSession:
         lab_model = self.cfg.rag_lab_embedding(option)
         if lab_model is not None:
             return self._rag_lab_declared_lent(lab_model, loans)
-        model = self._rag_model
+        model = self._declared_rag_model  # J6 (D1 A): the toml's, whichever the brick serves
         if option != "declared" or model is None:
             raise rag_lab.StageFailed(
                 self._content_errors.get("rag") or Message("session.rag_lab.no_embedding")
             )
+        if self._rag_model is not None and self._rag_model.id != model.id:
+            return self._rag_lab_declared_lent(model, loans)  # its own slot, never the brick's
         with self._lock:
             borrowed = self._embedder
         missing = download_module.missing_files(model.files, config.models_dir())
@@ -13705,7 +16060,6 @@ class AppSession:
                 label=label,
                 kind=type(exc).__name__,
                 cause=exc,
-                command=rag_lab.INSTALL_COMMAND,
             )
             self._rag_lab_import_errors[option] = reason
             raise rag_lab.StageFailed(reason) from exc
@@ -13743,7 +16097,7 @@ class AppSession:
                 embedding_module.fastembed_dir() / model.folder_name
             )
             return {"id": model.model_name, "dims": model.dims, "size": size, "sha256": sha}
-        model = self.cfg.rag_lab_embedding(option) or self._rag_model
+        model = self.cfg.rag_lab_embedding(option) or self._declared_rag_model
         assert model is not None  # the stage loaded it
         declared = model.load_file
         sha = declared.sha256 or rag_lab.file_digest(embedding_module.model_path(model))
@@ -13764,13 +16118,15 @@ class AppSession:
         lab_model = self.cfg.rag_lab_reranker(option)
         if lab_model is not None:
             return self._rag_lab_declared_reranker_lent(lab_model, loans)
-        model = self._rerank_model
+        model = self._declared_rerank_model
         if option != "declared" or model is None:
             raise rag_lab.StageSkipped(
                 self._rerank_config_error or Message("session.rag_lab.no_reranker")
             )
         with self._lock:
-            borrowed = self._reranker
+            # J5 (D1 A): the brick's loaded reranker only when it is the toml's own.
+            active = self._rerank_model
+            borrowed = self._reranker if active is not None and active.id == model.id else None
         missing = download_module.missing_files(model.files, config.models_dir())
         unavailable = None
         if missing:
@@ -13837,15 +16193,22 @@ class AppSession:
             soft=True,
         )
 
-    # ---------- V1.2 story 17 (CAP-13): the Attack tab's « Document piégé » card ----------
+    # ---------- V1.2 story 17 (CAP-13): the « Document piégé » card (page Sécurité) ----------
 
     def _attack_guard(self) -> dict[str, Any]:
-        """Whether the session's own Prompt Guard is loaded now, and why not: read only."""
+        """Whether the session's own injection model is loaded now, which one (S15), and why
+        not: read only."""
         loaded = self._guardrails.loaded_classifier("injection") is not None
+        name = self._injection_name()
         return {
             "loaded": loaded,
-            "reason_text": None if loaded else self._t("guardrails.attack.not_loaded"),
+            "model_text": name,
+            "reason_text": None if loaded else self._t("guardrails.attack.not_loaded", model=name),
         }
+
+    def _injection_name(self) -> str:
+        model = self._injection_choice().active
+        return model.name_text if model is not None else self._t("guardrails.labels.injection")
 
     def rag_lab_attack_texts(self) -> dict[str, Any]:
         """`GET /api/rag_lab/attack`: the card's texts, scenarios and default state."""
@@ -13859,7 +16222,7 @@ class AppSession:
         own guardrail modes and instances are not touched. One entry of the security journal
         per passage checked in the « with guardrail » column."""
         loaded = self._guardrails.loaded_classifier("injection")
-        reason = self._t("guardrails.attack.not_loaded")
+        reason = self._t("guardrails.attack.not_loaded", model=self._injection_name())
         factory = (
             (lambda: rag_attack.LoadedOnly(loaded, reason))
             if loaded is not None
@@ -13876,18 +16239,16 @@ class AppSession:
                 else (f"guardrails.decisions.{decision}")
             )
             where = f"{passage['title_text']} {passage['position']}"
-            self._emit_security(
-                self._security_journal.record(
-                    "guardrail",
-                    "guardrails.injection",
-                    decision,
-                    self._t(
-                        "guardrails.attack.reason",
-                        passage=where,
-                        decision=self._t(key, guardrail=label, detail=check["detail_text"]),
-                    ),
-                    counted=False,  # a demonstration: shown, never in the session's counts
-                )
+            self._record_security(
+                "guardrail",
+                "guardrails.injection",
+                decision,
+                self._t(
+                    "guardrails.attack.reason",
+                    passage=where,
+                    decision=self._t(key, guardrail=label, detail=check["detail_text"]),
+                ),
+                counted=False,  # a demonstration: shown, never in the session's counts
             )
         body["guard"] = self._attack_guard()
         return body
@@ -13992,8 +16353,9 @@ class AppSession:
         }
 
     def _rag_mcp_index_error(self) -> Any:
-        """Why the brick's index cannot serve now (read afresh), or `None`."""
-        model, content = self._rag_model, self._rag_content
+        """Why the brick's index cannot serve now (read afresh), or `None`. J6: the shipped
+        index, the workshop's « declared » chain's (D1 A)."""
+        model, content = self._declared_rag_model, self._rag_content
         if model is None or content is None:
             return self._content_errors.get("rag") or Message("session.rag.not_configured")
         return self._rag_index_state(model, content)[1]
@@ -14083,7 +16445,7 @@ class AppSession:
         never the question, a passage or the token."""
         name = architecture_server.policy_name(called)
         reason = self._t(f"session.rag_mcp.{key}", **kw)
-        self._emit_security(self._security_journal.record("mcp_tool", name, decision, reason))
+        self._record_security("mcp_tool", name, decision, reason)
 
     def _rag_mcp_client(self, client: str | None) -> str:
         return client or self._t("session.rag_mcp.unknown_client")
@@ -14316,6 +16678,13 @@ class AppSession:
         if source == "guardrail":
             gid = name.removeprefix("guardrails.")
             return self._t("security.guardrail_name", guardrail=self._t(f"guardrails.labels.{gid}"))
+        if source == "hook":  # S37: « Hook H1 : Garde-fou fichier sensible »
+            hook = name.removeprefix("hooks.")
+            return self._t("security.hook_name", hook=hook.upper(), label=self._hook_label(hook))
+        if source == "human":
+            return self._t("security.human_name", tool=self._security_label_text("tool", name))
+        if source in (RESOURCE, PROMPT):  # S34: « Ressource MCP « glossary://terms » (…) »
+            return self._primitive_label_text(source, name)
         key = f"security.tools.{name}"
         return self._t(key) if key in load_messages(self._language) else name
 
@@ -14337,6 +16706,72 @@ class AppSession:
 
     def security_journal_denied_count(self) -> int:
         return self._security_journal.denied_count()
+
+    def _record_security(
+        self,
+        source: str,
+        name: str,
+        decision: str,
+        reason_text: str,
+        *,
+        counted: bool = True,
+        in_scenario: bool = False,
+    ) -> None:
+        """S37: the one way into the security journal: the entry written, then emitted.
+        `in_scenario`: a decision of the conversation, credited to the active scenario
+        (`scenario_results`); not the workshops', an outside MCP client's, nor an agent cases'
+        run. `reason_text` holds no argument of a call and no excerpt of a file. Takes `_lock`
+        (not reentrant): never call it with `_lock` held."""
+        scenario = self._played_scenario() if in_scenario else None
+        self._emit_security(
+            self._security_journal.record(
+                source, name, decision, reason_text, counted=counted, scenario=scenario
+            )
+        )
+
+    def _played_scenario(self) -> str | None:
+        """The active scenario, `None` during an agent cases' run (it plays its own cases)."""
+        with self._lock:
+            return self._active_scenario if self._eval_run is None else None
+
+    def _scenario_played(self) -> None:
+        scenario = self._played_scenario()
+        if scenario is not None:
+            self._security_journal.mark_played(scenario)
+
+    def _scenario_results(self) -> list[dict[str, Any]]:
+        """S37: each scenario of the module Sécurité, in the programme's order, and what this
+        session saw in it, cumulated over its turns. The module is the one that unlocks the
+        trapped document (`trap_document`), never a title nor a rank; its own rank and title,
+        the way to the scenario, go with each result, and `held`: a send that only the
+        demonstration kept from leaving, blocks or not (S27)."""
+        content = self._scenarios
+        if content is None:
+            return []
+        listed = [
+            (n, module.title_text, i)
+            for n, module in enumerate(content.program, start=1)
+            if any(content.scenarios[i].trap_document for i in module.scenarios)
+            for i in module.scenarios
+        ]
+        results = []
+        for module_number, module_text, scenario_id in listed:
+            state, rules = self._security_journal.scenario_result(scenario_id)
+            results.append(
+                {
+                    "id": scenario_id,
+                    "title_text": content.scenarios[scenario_id].title_text,
+                    "module_number": module_number,
+                    "module_text": module_text,
+                    "state": state,
+                    "held": self._security_journal.scenario_held(scenario_id),
+                    "rules": [
+                        r | {"label_text": self._security_label_text(r["source"], r["name"])}
+                        for r in rules
+                    ],
+                }
+            )
+        return results
 
     def _emit_security(self, entry: JournalEntry) -> None:
         """Story 9 (CAP-3, CAP-9, the bar's « Journal »): every page's own `/api/stream`
@@ -14410,6 +16845,7 @@ class AppSession:
             # E1: nothing to show yet: no journal entry, no tool call checked by the harness.
             "empty": counts["total"] == 0 and not self._agent_acted,
             "trifecta": self._trifecta_state(),
+            "scenario_results": self._scenario_results(),
             "counts": counts,
             "questions": {
                 "can_write": {
@@ -14430,10 +16866,11 @@ class AppSession:
     def _security_movable_questions(self, counts: dict[str, int]) -> dict[str, Any]:
         """The two cards a journal entry moves (« qui a autorisé », « bloqué »), from the
         session's counters: `GET /api/security` and every `security_event` carry them."""
-        tool_denied, guardrail_blocked = (
-            counts["tool_denied_count"],
-            counts["guardrail_blocked_count"],
-        )
+        blocked = {
+            "tool_denied": counts["tool_denied_count"],
+            "hook_blocked": counts["hook_blocked_count"],
+            "guardrail_blocked": counts["guardrail_blocked_count"],
+        }
         allow_once = counts["allow_once_count"]
         return {
             "authorized_by_you": {
@@ -14441,29 +16878,13 @@ class AppSession:
                 "detail_text": self._t("security.questions.authorized_by_you", count=allow_once),
             },
             "blocked": {
-                "count": tool_denied + guardrail_blocked,
-                # D4: the count is the tools' refusals and the guardrails' blocks; a hook's
-                # block lives in the audit log, and the card says so.
-                "detail_text": (
-                    ", ".join(
-                        filter(
-                            None,
-                            [
-                                self._t("security.questions.tool_denied", count=tool_denied)
-                                if tool_denied
-                                else None,
-                                self._t(
-                                    "security.questions.guardrail_blocked", count=guardrail_blocked
-                                )
-                                if guardrail_blocked
-                                else None,
-                            ],
-                        )
-                    )
-                    or self._t("security.questions.nothing_blocked")
-                ).rstrip(".")
-                + ". "
-                + self._t("security.questions.d4_hooks_not_counted"),
+                "count": sum(blocked.values()),
+                "detail_text": ", ".join(
+                    self._t(f"security.questions.{key}", count=count)
+                    for key, count in blocked.items()
+                    if count
+                )
+                or self._t("security.questions.nothing_blocked"),
             },
         }
 
@@ -14542,6 +16963,7 @@ class AppSession:
     def _limit_dict(self, limit_id: str) -> dict[str, str]:
         return {
             "id": limit_id,
+            "family": _LIMIT_FAMILY[limit_id],
             "statement_text": self._t(f"security.limits.{limit_id}.statement"),
             "reason_text": self._t(f"security.limits.{limit_id}.reason"),
             "production_text": self._t(f"security.limits.{limit_id}.production"),
@@ -14853,30 +17275,8 @@ class AppSession:
             "revision_fallback_text": self._mcp_lab_fallback_text(handshake),
             "resources": None
             if handshake.resources is None
-            else [
-                {
-                    "uri": str(r.uri),
-                    "name": r.name,
-                    "title": r.title,
-                    "mime_type": r.mime_type,
-                    "description": r.description,
-                }
-                for r in handshake.resources
-            ],
-            "prompts": None
-            if handshake.prompts is None
-            else [
-                {
-                    "name": p.name,
-                    "title": p.title,
-                    "description": p.description,
-                    "arguments": [
-                        {"name": a.name, "description": a.description, "required": bool(a.required)}
-                        for a in p.arguments or []
-                    ],
-                }
-                for p in handshake.prompts
-            ],
+            else resource_rows(handshake.resources),
+            "prompts": None if handshake.prompts is None else prompt_rows(handshake.prompts),
             "list_errors": handshake.list_errors,
             "tools": None,
         }
@@ -15194,16 +17594,14 @@ class AppSession:
             decision = self._await_mcp_authorization(step_id, server_id, tool)
             if decision == "cancelled":
                 reason = self._t("session.mcp_lab.policy_ask_cancelled", tool=name)
-                self._emit_security(
-                    self._security_journal.record("mcp_tool", name, "cancelled", reason)
-                )
+                self._record_security("mcp_tool", name, "cancelled", reason)
                 payload |= self._mcp_lab_failure(ConnectionError("stopped"), cancel, 0)
                 self._mcp_lab_after(conn, payload, cancel)
                 return payload
             if decision in ("deny", "timeout"):
                 key = "policy_denied_by_user" if decision == "deny" else "policy_ask_timeout"
                 reason = self._t(f"session.mcp_lab.{key}", tool=name)
-                self._emit_security(self._security_journal.record("mcp_tool", name, "deny", reason))
+                self._record_security("mcp_tool", name, "deny", reason)
                 payload |= {
                     "status": "error",
                     "error_kind": "policy_denied",
@@ -15213,9 +17611,7 @@ class AppSession:
                 self._mcp_lab_after(conn, payload, cancel)
                 return payload
             reason = self._t("session.mcp_lab.policy_allowed_once", tool=name)
-            self._emit_security(
-                self._security_journal.record("mcp_tool", name, "allow_once", reason)
-            )
+            self._record_security("mcp_tool", name, "allow_once", reason)
         else:
             reason = self._t(
                 self._policy_denied_key(name)
@@ -15223,7 +17619,7 @@ class AppSession:
                 else "session.mcp_lab.policy_allowed",
                 tool=name,
             )
-            self._emit_security(self._security_journal.record("mcp_tool", name, rule, reason))
+            self._record_security("mcp_tool", name, rule, reason)
             if rule == "deny":
                 payload |= {
                     "status": "error",
@@ -15253,7 +17649,7 @@ class AppSession:
             if server_id == "github" and (status := self._refused_status(mark, step_id)):
                 # mcp-tools.md's third refusal level: GitHub's own 401/403, the call left.
                 reason = self._t("session.mcp_lab.github_refused", tool=name, status=status)
-                self._emit_security(self._security_journal.record("mcp_tool", name, "deny", reason))
+                self._record_security("mcp_tool", name, "deny", reason)
         else:
             payload["raw"] = conn.capture.received("tools/call", step_id)
             text = result_text(result, self._language)

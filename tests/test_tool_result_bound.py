@@ -401,7 +401,7 @@ def test_memory_and_skills_overflows_name_their_cause():
     skills = _overflow(session, skill_catalog=900, skill_body=900, history=1500)
     sub = _overflow(session, subagent_result=2000, history=300)
 
-    assert "mémoire globale" in memory and "Modifier la mémoire" in memory
+    assert "mémoire globale" in memory and "tiroir de la brique Mémoire globale" in memory
     assert "skills" in skills and "videz la conversation" in skills  # 1 800 together
     assert "résultat du sous-agent" in sub
     session.close()

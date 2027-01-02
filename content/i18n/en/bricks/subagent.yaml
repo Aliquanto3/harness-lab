@@ -1,29 +1,34 @@
 # English translation of content/bricks/subagent.yaml (languages 3/5, AD-19): same fields,
 # same number of paragraphs and bullets.
 label_text: Sub-agent
+summary_text: "Hands a subtask to a second call with its own context."
 category_text: harness engineering
 hosting_text: Local
 explanation_text:
-  - >-
-    The [[g:harness|harness]] can hand a large sub-task, reading a long document for example, to a
-    second agent: the [[g:subagent|sub-agent]]. It is the same model, called in turn, but in a clean
-    [[g:context_window|context]] that holds only its system prompt, the task and its tools.
-  - - "The sub-agent sees neither the history, nor the main system prompt, nor the skills."
-    - >-
-      Only its result comes back into the main context, as “Sub-agent result”: the
-      document's tokens stay in the sub-agent's context.
-    - >-
-      The model decides to delegate by calling delegate, a meta-tool (a tool that hands over the task without acting itself).
-    - >-
-      Bounds: the delegation costs the main turn the model call that requested it; the
-      sub-agent has its own calls, 4 at most, retries included. It does not reason, to
-      keep room for its document.
-  - >-
-    Savings: Orchestration compares the tool results that stayed in the sub-agent's
-    context (what the main agent would have read without delegation) with the result
-    reinjected into the main context. LLM context switches between the two contexts, and
-    the diagram draws a second Model node.
-  - >-
-    The hooks also apply to the sub-agent, before each model call and before and after
-    each tool: the guard and human approval watch over it like the main agent. Its tools
-    are the enabled ones of the Tools brick.
+  - title_text: "In brief"
+    blocks:
+      - "The [[g:harness|harness]] can hand a large sub-task, reading a long document for example, to a second agent: the [[g:subagent|sub-agent]]. It is the same model, called next, but in **a [[g:context_window|context]] of its own**."
+  - title_text: "Gain and cost"
+    blocks:
+      - - "**Gain**: only its result comes back into the main context. The document's tokens stay in the sub-agent's."
+        - "**Cost**: the model call that requested the delegation, then the sub-agent's calls, 4 at most, retries included."
+  - title_text: "How it works"
+    blocks:
+      - - "**The model decides** to delegate, by calling delegate."
+        - "The sub-agent's context holds only its system prompt, the task and its tools."
+        - "Its result comes back as “Sub-agent result”."
+  - title_text: "Limits"
+    blocks:
+      - - "It sees neither the history, nor the main system prompt, nor the skills."
+        - "It does not reason, to keep room for its document."
+  - title_text: "Going further: measuring the savings"
+    fold: true
+    blocks:
+      - "Savings: **Orchestration** compares the tool results that stayed in the sub-agent's context (what the main agent would have read without delegation) with the result reinjected into the main context."
+      - "**LLM context** switches between the two contexts, and the diagram draws a second Model node."
+  - title_text: "Going further: its tools and the hooks"
+    fold: true
+    blocks:
+      - "delegate is a meta-tool: a tool that hands over the task without acting itself."
+      - "The sub-agent's tools are the enabled ones of the Tools brick."
+      - "The hooks also apply to the sub-agent, before each model call and before and after each tool: **the guard and human approval watch over it** like the main agent."

@@ -24,8 +24,6 @@ EMOJI = re.compile("[\U0001f000-\U0001faff\u2600-\u27bf\u2b00-\u2bff\u231a-\u23f
 # Tolerated characters, each with its reason (decorative or a text glyph with a written name).
 TOLERATED = {
     "\u26f6": "⛶ : the focus-mode control, named by its aria-label « Mode focus »",
-    "\u2600": "☀ : the theme symbol of theme.js, aria-hidden, beside the word « Affichage »",
-    "\u263e": "☾ : same, the dark theme",
 }
 
 # F3 and F4 have dropped their emojis: nothing is pending. A story running in parallel lists
@@ -100,7 +98,7 @@ def test_no_meaningful_emoji_in_content(path: Path) -> None:
 
 def test_tolerated_list_is_explicit_and_short() -> None:
     # A new tolerated character needs a written reason here, not a silent regex change.
-    assert set(TOLERATED) == {"\u26f6", "\u2600", "\u263e"}
+    assert set(TOLERATED) == {"\u26f6"}
     assert all(reason.strip() for reason in TOLERATED.values())
 
 
@@ -198,12 +196,22 @@ def test_pictogram_is_aria_hidden_and_the_label_stays_written() -> None:
     icons_js = (STATIC / "icons.js").read_text(encoding="utf-8")
     assert 'setAttribute("aria-hidden", "true")' in icons_js
     assert 'setAttribute("focusable", "false")' in icons_js
-    # the common bar: the drawing is added by i18n.js, the word « Modèles » is written
-    for page in ("index", "llm", "rag", "mcp", "security", "diagnostic"):
+    # the common bar: V4 takes the pictogram of « Modèles » away; each tool's is hidden from a
+    # screen reader, beside its written word
+    for page in ("index", "llm", "rag", "mcp", "security", "evaluation", "diagnostic"):
         html = (STATIC / f"{page}.html").read_text(encoding="utf-8")
         link = re.search(r'<a href="/diagnostic"[^>]*>(.*?)</a>', html, flags=re.S).group(1)
         tag = re.search(r'<a href="/diagnostic"[^>]*>', html).group(0)
-        assert 'data-icon="wrench"' in tag, page  # i18n.js adds the aria-hidden drawing
+        assert "data-icon" not in tag, page
+        for button, word in (
+            ("bar-log-toggle", "Activité"),
+            ("glossary-toggle", "Glossaire"),
+            ("display-menu-toggle", "Affichage"),
+        ):
+            face = re.search(rf'<button[^>]*id="{button}".*?</button>', html, flags=re.S).group(0)
+            drawing = re.search(r'<svg class="ico[^>]*>', face).group(0)
+            assert 'aria-hidden="true"' in drawing and 'focusable="false"' in drawing, page
+            assert f">{word}</span>" in face, (page, button)
         assert link.strip() == "Modèles", page
     for lang, word in (("", "Modèles"), ("i18n/en/", "Models"), ("i18n/de/", "Modelle")):
         ui = yaml.safe_load((CONTENT / f"{lang}ui.yaml").read_text(encoding="utf-8"))

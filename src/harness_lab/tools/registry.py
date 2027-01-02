@@ -71,6 +71,11 @@ class ToolSpec:
     brick: str | None = None
     label_text: str | None = None
 
+    def __post_init__(self) -> None:
+        # P5: a network tool always shows what it would send, so « réseau = demander » holds.
+        if self.network and self.preview is None:
+            raise ValueError(f"network tool {self.name!r} has no preview")
+
     @property
     def is_mcp(self) -> bool:
         return self.source in ("mcp_local", "mcp_public")

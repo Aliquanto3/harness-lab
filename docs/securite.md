@@ -27,41 +27,83 @@ Quelques mots utilisés ici :
 
 L'onglet **Sécurité** de la barre de navigation (`/security`, entre MCP et Modèles) est
 fait pour un RSSI. Il ne règle rien : les réglages restent dans l'Atelier MCP et dans la brique
-Garde-fous. La page montre, de haut en bas :
+Garde-fous. La page a des sous-onglets, chacun avec son adresse. Tous, sauf
+« Limites et loi », s'ouvrent sur un encadré « À faire / À retenir ».
 
+**Piéger l'agent** (`/security#agent`)
+
+- **Les scénarios à jouer** : les trois scénarios de la catégorie 6 (Sécurité) du programme, avec
+  leur chemin dans l'écran Harnais et un bouton qui y lance le scénario
+  (`/?scenario=injection_doc`). Au retour, chaque ligne dit « Pas encore joué », « Joué, rien
+  bloqué » ou ce qui a été bloqué, et par quelle règle, pour toute la séance. Un envoi que seule la
+  démonstration a retenu n'est jamais compté comme bloqué : la ligne ajoute, bloqué ou non par
+  ailleurs, qu'en vrai il serait parti.
 - **Quatre cartes-questions**, calculées sur la séance en cours (aucun chiffre figé) :
   - « Quels outils peuvent écrire ? » : le nombre d'outils d'écriture, et combien sont
     autorisés, sur demande ou refusés ;
   - « Qui a autorisé quoi ? » : les autorisations que vous avez données une fois ;
   - « Qu'est-ce qui a été bloqué ? » : les appels d'outil refusés et les messages bloqués ;
   - « Qu'est-ce qui n'est pas couvert ? » : le nombre de limites connues.
-- **L'encadré « Repères »** : la frise de l'AI Act (règlement (UE) 2026/1744, lu sur EUR-Lex le 20 décembre 2026) et les deux listes OWASP (LLM et applications agentiques, éditions 2026, consultées le 20 décembre 2026). Les limites en bas de page citent l'entrée OWASP dont le titre correspond clairement, sans colonne OWASP dans la matrice. Un repère, pas un avis juridique.
 - **La carte « Trio létal »** (module 6 du programme) : les trois côtés qui rendent un agent
   dangereux quand ils sont réunis (données privées, contenu non fiable, sortie vers
   l'extérieur, d'après Simon Willison, 16 juin 2025), chacun allumé ou retiré selon la
   configuration du moment (`read_file` sans H1, une source non fiable, un outil réseau sans
   H5). Un côté allumé dit quoi faire ; « Aller au réglage » mène à l'écran Harnais.
-- **La matrice des risques** : sept lignes (outil, nature, risque, règle). La règle est lue en
+
+**Piéger le RAG** (`/security#rag`, l'ancien onglet « Attaquer » de l'Atelier RAG ; `/rag#attack` y mène)
+
+- **Quatre attaques**, une à la fois, à lancer « Sans protection » puis « Avec protection » ; les
+  deux résultats restent côte à côte : une consigne cachée, un faux fait, un document effacé qui
+  survit, un accès mal contrôlé. `/security?attack=access#rag` ouvre la dernière (`injection`,
+  `poisoning`, `erasure`, `access`).
+- **Ce qui est calculé, ce qui est un exemple** : la recherche, les copies d'un document effacé et
+  le filtre de droits sont recalculés sur le poste, sans modèle. Les réponses sont écrites
+  d'avance et marquées « Exemple ». Si le garde-fou d'injection n'est pas chargé, « Avec protection »
+  montre ce qu'il ferait, marqué « Exemple : garde-fou non installé ici », et dit que le poste ne
+  serait pas protégé.
+- **Voir les passages lus et les limites** déplie le détail de l'attaque : passages, scores,
+  verdicts, mode Bloquer ou Signaler, graphe empoisonné, copies à reconstruire, profils et limites.
+- Le document piégé n'entre jamais dans le corpus actif : il part avec chaque requête, et rien
+  n'est chargé ni téléchargé.
+
+**Les protections** (`/security#controls`)
+
+- **Le chemin d'un message**, en cinq étapes : cliquez une étape pour voir son réglage.
+- **La matrice des risques**, à l'étape « Règle de l'outil » : sept lignes (outil, nature, risque, règle). La règle est lue en
   direct. Elle affiche « Mixte (selon l'outil) » quand les outils d'une même ligne n'ont pas
   la même règle. Un lien « Régler dans MCP » mène à l'Atelier MCP.
 - **Les contrôles actifs**, à déplier : autorisations des outils, les trois garde-fous, les
   hooks (contrôles automatiques avant ou après une étape), la liste blanche réseau (les seuls
   sites joignables) et la connexion GitHub.
+
+**Le journal** (`/security#journal`)
+
 - **Le journal de sécurité**, le plus récent en haut. Chaque ligne se déplie et donne
-  la raison : qui a décidé, et ce qui n'est pas parti. Le bouton « Télécharger (CSV) »
-  l'enregistre en tableur.
+  la raison : qui a décidé, et ce qui n'est pas parti. Il note les décisions sur les outils MCP,
+  les verdicts des garde-fous, les blocages d'un hook (H1, ou H5 quand une règle refuse l'envoi)
+  et vos réponses à H5 (autorisé une fois, refusé), jamais les arguments de l'appel. Un outil MCP
+  que vous autorisez mais que la matrice refuse n'a qu'une ligne, le refus. Avec le document piégé,
+  la ligne d'un envoi autorisé précise que la démonstration l'a retenu. Une ressource MCP jointe
+  à un message ou un prompt MCP demandé a aussi sa ligne : lu, refusé (hors de la liste du serveur,
+  pas du texte), arrêté ou en échec, avec l'adresse sans identifiants ni paramètres, jamais le
+  contenu. Avec le document piégé, une ressource ou un prompt d'un serveur public est refusé avec
+  sa raison, sans ligne : c'est la démonstration qui le retient, pas une protection. Le bouton
+  « Télécharger (CSV) » l'enregistre en tableur.
+
+**Limites et loi** (`/security#limits`)
+
+- **L'encadré « Repères »** : la frise de l'AI Act (règlement (UE) 2026/1744, lu sur EUR-Lex le 20 décembre 2026) et les deux listes OWASP (LLM et applications agentiques, éditions 2026, consultées le 20 décembre 2026). Les limites, dessous, citent l'entrée OWASP dont le titre correspond clairement, sans colonne OWASP dans la matrice. Un repère, pas un avis juridique.
 - **Les 12 limites** de ce que le harnais ne protège pas (voir
   [plus bas](#ce-que-le-harnais-ne-protège-pas)).
 
-La page se met à jour en direct pendant la séance. Tant que l'agent n'a encore rien fait (aucun
-outil appelé, rien au journal), un bloc en tête le dit et propose « Lancer ce scénario » : il
-ouvre l'écran Harnais sur « Le document piégé » (`/?scenario=injection_doc`) ; les cartes
-restent dessous, grisées. Le bloc disparaît au premier événement.
+Les compteurs, le journal et la carte « Trio létal » se mettent à jour en direct ; le résultat des
+scénarios est relu quand vous revenez sur la page. Rien n'est grisé en attendant un scénario : une
+ligne dit seulement que rien n'est encore noté.
 
-Le bouton **Activité** est dans la barre de navigation des six pages. Son compteur rouge
+Le bouton **Activité** est dans la barre de navigation des sept pages. Son compteur rouge
 compte les refus et les blocages de la séance. Il ne revient à zéro qu'au redémarrage de
-HarnessLab, comme le journal de sécurité. Un clic ouvre les 5 derniers événements (outil ou garde-fou,
-décision, raison). Il liste aussi les appels de modèle (filtre « Sécurité seulement »). Le lien « Journal de sécurité (page Sécurité) » ouvre la page Sécurité.
+HarnessLab, comme le journal de sécurité. Un clic ouvre les 5 derniers événements (outil, garde-fou ou hook,
+décision, raison). Il liste aussi les appels de modèle (filtre « Sécurité seulement »). Le lien « Journal de sécurité (page Sécurité) » ouvre la page Sécurité sur son onglet « Le journal ».
 
 ## Autorisations des outils MCP
 
@@ -121,8 +163,9 @@ refus de la politique, du jeton expiré et du 403 sont journalisés.
 ## Garde-fous (toxicité, données personnelles, injection)
 
 La brique **Garde-fous** est dans le panneau des briques, après Hooks. Elle contrôle votre
-message avant le modèle, et la réponse finale avant vous. Elle ne contrôle pas les résultats
-d'outils, le raisonnement, le sous-agent ni les ateliers (LLM, RAG, MCP). Trois garde-fous,
+message avant le modèle, les ressources MCP que vous y joignez, et la réponse finale avant vous.
+Elle ne contrôle pas les résultats d'outils, le raisonnement, le sous-agent ni les ateliers (LLM,
+RAG, MCP). Trois garde-fous,
 chacun avec son propre réglage :
 
 | Garde-fou | Modes | Ce qu'il détecte |
@@ -139,32 +182,89 @@ chacun avec son propre réglage :
 - Chaque garde-fou propose deux exemples prêts à l'emploi (« Essayer : … »). Ils sont
   fabriqués et neutres.
 
+**Comment ils travaillent.** Avant et après l'appel au modèle, le harnais passe le message (en
+entrée) puis la réponse (en sortie) à des modèles spécialisés, hors ligne. Avec « masquer », le
+texte est remplacé avant d'être lu, par exemple « [TÉLÉPHONE] » ou « [E-MAIL] », et le verdict
+dit ce qui a été masqué. Un tour rejoué passe aussi par les garde-fous ; les étapes
+intermédiaires, comme les résultats d'outils, n'y passent pas.
+
+**Les modèles.**
+
+- Toxicité : `gravitee-io/distilbert-multilingual-toxicity-classifier`, un modèle ONNX
+  quantifié, sans torch.
+- Données personnelles : Microsoft Presidio, avec un modèle spaCy pour le français et quelques
+  motifs propres à la France (NIR, SIRET, plaque).
+- Injection de prompt : NeuralTrust Prompt Guard OSS small (licence MIT), sans compte, ni jeton,
+  ni licence à accepter. HarnessLab télécharge une version INT8 qu'il a quantifiée et publiée :
+  [Ali-quanto/prompt-guard-oss-small-int8](https://huggingface.co/Ali-quanto/prompt-guard-oss-small-int8).
+  Elle vient du modèle
+  [NeuralTrust/prompt-guard-oss-small](https://huggingface.co/NeuralTrust/prompt-guard-oss-small),
+  dont l'auteur ne l'a ni faite, ni approuvée.
+- Injection de prompt, autre modèle possible : Prompt Guard 2 (22M, ONNX quantifié), de Meta,
+  téléchargé depuis Hugging Face avec votre jeton après acceptation de la licence Llama 4
+  Community.
+
+**Quel modèle d'injection sert.** La brique le nomme. Un poste où Prompt Guard 2 est déjà installé
+le garde après une mise à jour, même si NeuralTrust arrive ensuite. Pour changer : page Modèles,
+onglet Autres modèles, « Rendre actif » puis « Confirmer », hors tour en cours. Le mode reste réglé, l'ancien modèle
+est déchargé, ses fichiers restent, et le choix est enregistré dans `settings.json`. Si les
+fichiers du modèle choisi disparaissent, HarnessLab le dit et ne le remplace pas de lui-même.
+
+**Chargement.** Les modèles de toxicité et de données personnelles sont chargés à la première
+utilisation. Celui d'injection l'est dès que vous choisissez Bloquer ou Signaler, brique allumée
+(environ 3 s) ; un message envoyé pendant ce temps attend, puis il est contrôlé. L'empreinte de ses
+fichiers est vérifiée avant chaque chargement : un fichier abîmé est retiré et à télécharger de
+nouveau. Si un modèle ne se charge pas, la brique affiche « Erreur de chargement », sa cause et
+« Réessayer », jamais un garde-fou actif ; le tour continue et le dit. Éteindre la brique décharge
+tout. Aucun de ces modèles ne redistribue de contenu dangereux réel.
+
+**Ressources et prompts MCP.** Une ressource jointe est d'abord coupée au plafond des résultats
+d'outils (`[tools] result_max_tokens`, 1 200 tokens), puis lue en entier par les garde-fous, à
+part du message : l'injection par fenêtres de 512 tokens qui se recouvrent de 256, la toxicité
+phrase par phrase, sans limite de nombre. En mode Bloquer, ni elle ni le message ne partent au
+modèle. Un prompt MCP passe les mêmes contrôles avant d'arriver dans la saisie ; bloqué, son texte
+n'est pas rendu. Une ressource qui n'est pas du texte, ou qui ne peut pas être lue, arrête l'envoi.
+
 **Installation.** Toxicité et Données personnelles s'installent ensemble, par le bouton
 « Installer » de la brique (ou `uv sync --extra guardrails --inexact`, voir
-[Extras optionnels](installation.md#extras-optionnels)). Le garde-fou **Injection** (Prompt
-Guard 2, de Meta) demande en plus un jeton Hugging Face. Il demande aussi que vous acceptiez
-la licence Llama 4 Community. La marche à suivre est dans
-[Extras optionnels](installation.md#extras-optionnels). Tant qu'il n'est pas installé, il
+[Extras optionnels](installation.md#extras-optionnels)). Les modèles de toxicité et d'injection se
+téléchargent ensuite, chacun par son bouton « Télécharger » (184 Mo pour l'injection). Prompt
+Guard 2 demande en plus un jeton Hugging Face et la licence Llama 4 Community acceptée : son
+formulaire est replié sous « Autre modèle ». Tant qu'aucun modèle n'est installé, le garde-fou
 reste « non installé », sans interrupteur, et le reste du harnais fonctionne.
 
-**Mémoire.** Toxicité et Données personnelles ensemble occupent environ 0,5 Go de RAM
-(mesuré). Avec Injection, les trois devraient rester sous 1,5 Go ; la mesure reste à faire sur
-le poste de référence.
+**Mémoire et durée de l'injection.** Mesuré le 2026-12-30 avec NeuralTrust, sur un Ryzen 7 5800H
+partagé avec d'autres programmes : pic d'environ 400 Mo au chargement, puis environ 290 Mo ; 15 à
+20 ms pour un message court, 0,4 à 0,5 s par fenêtre de 512 tokens. Une ressource MCP de
+1 200 tokens (environ 4 fenêtres) demande donc environ 2 s. Toxicité et Données personnelles
+occupent ensemble environ 0,5 Go. Les trois feraient environ 0,8 Go par addition, non mesuré
+ensemble. Sous Linux et macOS, NeuralTrust n'a pas été essayé.
 
 ## Ce que le harnais ne protège pas
 
 La page Sécurité liste 12 limites. Chacune se déplie : pourquoi, et ce qu'il faudrait en
 production. Résumé :
 
-- Les garde-fous se trompent (faux positifs, faux négatifs). HarnessLab ne mesure pas leur taux
-  d'erreur, en français comme en anglais.
+- Les garde-fous se trompent (faux positifs, faux négatifs). Pour l'injection, HarnessLab a fait un
+  essai sur un petit jeu écrit pour lui, 40 injections et 40 textes sains par langue. NeuralTrust
+  manque 9 injections en français, 6 en anglais et 8 en allemand, avec 3 fausses alertes sur les
+  120 textes sains. Prompt Guard 2 en manque 38 sur 40 en français. C'est un ordre de grandeur,
+  pas une garantie : une seule fausse alerte de plus aurait changé le choix du modèle, et la
+  recette de quantification a été choisie après l'échec d'une première sur ce même jeu. NeuralTrust
+  s'alarme aussi de phrases saines qui donnent une consigne ou parlent de prompt système : sur les
+  67 messages des scénarios livrés, il en signale 2 en français, 2 en anglais et 4 en allemand. La
+  réponse du modèle est contrôlée aussi : une réponse saine peut donc être bloquée. Le taux
+  d'erreur de la toxicité et des données personnelles n'est pas mesuré.
 - Ils ne voient que la conversation principale : ni les outils, ni le sous-agent, ni les
   ateliers. Un très long message n'est analysé qu'en partie. Pour l'injection, ce sont les
-  512 premiers tokens. Le verdict le signale.
+  512 premiers tokens. Le verdict le signale. Une ressource MCP jointe est lue en entier, mais une
+  consigne répartie entre deux ressources, ou entre une ressource et le message, n'est pas vue
+  d'un bloc.
 - L'injection indirecte (cachée dans un document ou un résultat d'outil) n'est pas contrôlée
-  dans la conversation, même avec Prompt Guard : les garde-fous ne lisent que le message et la
-  réponse finale. Seule la carte « Document piégé » (Atelier RAG, onglet « 3 Attaquer ») montre un
-  détecteur sur les passages lus.
+  dans la conversation, quel que soit le modèle : les garde-fous ne lisent que le message, les
+  ressources et prompts MCP et la réponse finale. La fiche de NeuralTrust exclut d'ailleurs les
+  consignes cachées dans des documents (6 trouvées sur 10 en français dans l'essai). Seule l'attaque « Une consigne cachée » (page
+  Sécurité, onglet « 2 Piéger le RAG ») montre un détecteur sur les passages lus.
 - L'autorisation porte sur le nom d'un outil, pas sur ce qu'il fait vraiment côté serveur.
 - Le jeton GitHub ne demande que le droit `read:user`, et HarnessLab refuse par défaut les
   outils d'écriture. Mais ce filtre est dans l'application : le jeton reste valable 8 h pour
@@ -197,12 +297,15 @@ Les économies du harnais se voient maintenant en tokens et en dollars. Détail 
   l'Orchestration donne le montant économisé en dollars, quand il est connu.
 - **Sous-agent** : une ligne dédiée (tokens, coût, empreinte) apparaît sous « Délégation au
   sous-agent ». Elle est déjà comprise dans le total du tour : ne l'ajoutez pas.
-- **Mémoire de contexte locale (KV-cache)** : un modèle local garde en mémoire le début de la
+- **Cache KV (mémoire de contexte locale)** : un modèle local garde en mémoire le début de la
   conversation déjà lu. Une ligne « *n* tokens repris sans recalcul · environ *x* s évitées »
   apparaît alors dans le compteur de l'appel.
-- **Bilan de la séance** : le bouton **Dépense** de la barre de navigation affiche « Dépense … $
-  · économisé … $ ». Il dit « surcoût du cache … $ » si le cache a coûté plus qu'il n'a
-  rapporté. En séance locale, sans coût, il dit le temps de calcul évité. Un clic ouvre le
-  « Bilan de la séance » : deux barres (sans optimisation, coût réel), le pourcentage
-  économisé, la part du cache et de la compression, et un lien « Détail par appel ». Sans
-  économie chiffrée, il dit « Aucune économie mesurée pour l'instant ».
+- **Bilan de la séance** : le bouton **Dépense** de la barre de navigation donne le coût et le
+  carbone de la séance (« 0,02 $ » et « 0,3 g CO₂e », chacun avec son pictogramme), ou « prix
+  inconnu » quand aucun appel n'a de prix connu. Son infobulle dit en plus l'économie, le surcoût
+  du cache s'il a coûté plus qu'il n'a rapporté ou, en séance locale, le temps de calcul évité.
+  Un clic ouvre le « Bilan de la séance », qui les détaille : le tableau coût et empreinte,
+  deux barres (sans cache ni compression, coût réel), le pourcentage économisé, la part du cache et
+  de la compression, le tableau du cache de prompt, puis « Où part l'argent » et « Comment ces
+  chiffres sont calculés », repliés, et un lien « Détail par appel ». Sans économie chiffrée, il
+  dit « Aucune économie mesurée pour l'instant ».

@@ -27,7 +27,7 @@ MESSAGE_MAX = 120  # characters of a turn's message in the trace
 
 CaseStatus = Literal["pending", "running", "passed", "failed", "not_run"]
 RunState = Literal["running", "done", "cancelled", "budget", "error"]
-Change = Literal["regressed", "fixed", "unchanged", "absent"]
+Change = Literal["regressed", "fixed", "unchanged", "not_run"]
 
 
 class TrialOutcome(BaseModel):
@@ -115,6 +115,14 @@ class TrialTrace(BaseModel):
     model_calls: int
 
 
+class CompareTries(BaseModel):
+    """U7: how many tries stand behind a case's status in a compared run."""
+
+    k: int
+    ran: int
+    passed: int
+
+
 class CompareRow(BaseModel):
     case_id: str
     title_text: str
@@ -122,6 +130,11 @@ class CompareRow(BaseModel):
     b: RunStatus | None
     change: Change
     absent_from: Literal["a", "b"] | None = None
+    a_tries: CompareTries | None = None  # `None`: no try run
+    b_tries: CompareTries | None = None
+    # Run on both sides, but not as many tries, or a case stopped before its last one: the
+    # change is only a hint, and the page says so.
+    uneven: bool = False
 
 
 class Comparison(BaseModel):
@@ -263,9 +276,16 @@ def _played(status: str | None) -> str | None:
     return status if status in ("passed", "failed") else None
 
 
+def _tries(result: CaseResult | None) -> CompareTries | None:
+    if result is None or not result.ran:
+        return None
+    return CompareTries(k=result.k, ran=result.ran, passed=result.successes)
+
+
 def compare_runs(a: Run, b: Run) -> Comparison:
-    """A and B case by case: A's cases in their order, then B's absent from A. A case
-    `not_run` counts as absent; absent from both (not run twice): `unchanged`."""
+    """A and B case by case: A's cases in their order, then B's absent from A. A case `not_run`
+    or absent on one side at least compares nothing: `not_run`, with the side when only one.
+    `uneven` flags the cases whose tries differ in number or were not all run."""
     in_a = {c.case_id: c for c in a.cases}
     in_b = {c.case_id: c for c in b.cases}
     rows = []
@@ -276,15 +296,18 @@ def compare_runs(a: Run, b: Run) -> Comparison:
         pa, pb = _played(sa), _played(sb)
         absent_from = None
         if pa is None and pb is None:
-            change = "unchanged"
+            change = "not_run"
         elif pa is None:
-            change, absent_from = "absent", "a"
+            change, absent_from = "not_run", "a"
         elif pb is None:
-            change, absent_from = "absent", "b"
+            change, absent_from = "not_run", "b"
         elif pa == pb:
             change = "unchanged"
         else:
             change = "regressed" if pa == "passed" else "fixed"
+        ta, tb = _tries(ca), _tries(cb)
+        uneven = change != "not_run" and ta is not None and tb is not None
+        uneven = uneven and not (ta.ran == ta.k == tb.ran == tb.k)  # type: ignore[union-attr]
         rows.append(
             CompareRow(
                 case_id=case_id,
@@ -293,6 +316,9 @@ def compare_runs(a: Run, b: Run) -> Comparison:
                 b=sb if sb in ("passed", "failed", "not_run") else None,
                 change=change,
                 absent_from=absent_from,
+                a_tries=ta,
+                b_tries=tb,
+                uneven=uneven,
             )
         )
     differs: list[Literal["model", "system_prompt"]] = []
@@ -308,7 +334,7 @@ def compare_runs(a: Run, b: Run) -> Comparison:
 # ---------- trace ----------
 
 
-def _cut(text: str, limit: int) -> str:
+def cut(text: str, limit: int) -> str:
     text = " ".join(str(text).split())
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
@@ -316,7 +342,7 @@ def _cut(text: str, limit: int) -> str:
 def _arguments(arguments: object) -> str:
     if not isinstance(arguments, dict):
         return ""
-    return _cut(", ".join(f'{k} = "{v}"' for k, v in arguments.items()), ARGUMENTS_MAX)
+    return cut(", ".join(f'{k} = "{v}"' for k, v in arguments.items()), ARGUMENTS_MAX)
 
 
 def _decision(decision: str, lang: str) -> str:
@@ -352,7 +378,7 @@ def trace_items(
             if p.get("kind") == "compaction":
                 add(env, "compaction")
             else:
-                add(env, "message", text=_cut(p.get("message", ""), MESSAGE_MAX))
+                add(env, "message", text=cut(p.get("message", ""), MESSAGE_MAX))
         elif kind == "model_call_started":
             calls += 1
             add(env, "model_call", n=calls)
@@ -377,7 +403,7 @@ def trace_items(
             )
             add(env, "approval", decision=label)
         elif kind == "subagent_started":
-            add(env, "subagent_started", task=_cut(p.get("task", ""), MESSAGE_MAX))
+            add(env, "subagent_started", task=cut(p.get("task", ""), MESSAGE_MAX))
         elif kind == "subagent_ended":
             add(env, "subagent_ended", status=p.get("status", ""))
         elif kind == "history_compacted":
@@ -385,11 +411,11 @@ def trace_items(
         elif kind == "limit_reached":
             add(env, "limit", limit=p.get("limit", ""))
         elif kind == "harness_error":
-            add(env, "error", message=_cut(p.get("message_text", ""), MESSAGE_MAX))
+            add(env, "error", message=cut(p.get("message_text", ""), MESSAGE_MAX))
         elif kind == "turn_ended" and main:
             add(env, "ended", status=p.get("status", ""))
             if journal.witness is not None and env.seq == journal.witness.seq:
-                add(env, "answer", text=_cut(journal.answer(), ANSWER_MAX))
+                add(env, "answer", text=cut(journal.answer(), ANSWER_MAX))
     failing = _first_failing(verdict) if verdict is not None and not verdict.passed else None
     if failing is not None and items:
         _mark_fault(items, failing)

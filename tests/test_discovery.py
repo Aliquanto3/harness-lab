@@ -49,6 +49,24 @@ def test_models_dir_candidate_is_found(monkeypatch, tmp_path):
     assert matches[0].status == "found"
 
 
+def test_the_larger_layer_models_only_the_installers_one_is_a_chat_model(monkeypatch, tmp_path):
+    """S24: the 1B stays the installer's chat model; the 3B, under `llm_lab/`, never is one."""
+    monkeypatch.setenv("HARNESS_LAB_DATA_DIR", str(tmp_path))
+    models = config.load_config().llm_layer_models[0]
+    for model in models:
+        path = config.models_dir() / model.load_path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"fake")
+
+    found = [Path(c.path).name for c in discovery.discover() if c.source == "models_dir"]
+
+    assert [m.load_path for m in models] == [
+        "granite-4.0-1b-Q4_K_M.gguf",
+        "llm_lab/granite-4.2-3b-Q4_K_M.gguf",
+    ]
+    assert found == ["granite-4.0-1b-Q4_K_M.gguf"]
+
+
 def test_file_candidates_carry_their_size(monkeypatch, tmp_path):
     """Story 25: the model table sorts by the file's bytes when no size label says it."""
     monkeypatch.setenv("HARNESS_LAB_DATA_DIR", str(tmp_path))
@@ -83,7 +101,7 @@ def test_launch_skips_hf_cache_and_lm_studio(monkeypatch, tmp_path):
 
 
 def test_extended_search_reads_hf_cache_and_lm_studio(monkeypatch, tmp_path):
-    """CAP-4: `extended=True` (the « Ajouter d'autres modèles » button) reads them."""
+    """CAP-4: `extended=True` (« Chercher d'autres modèles sur ce PC ») reads them."""
     monkeypatch.setenv("HARNESS_LAB_DATA_DIR", str(tmp_path))
     hf_cache = tmp_path / "hf-cache"
     hf_cache.mkdir()

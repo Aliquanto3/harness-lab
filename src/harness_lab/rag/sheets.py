@@ -30,7 +30,27 @@ DEMO_OF_AXIS = {
     "rights": "rag-access-card",
     "injection": "rag-atk-title",
 }
-FIRST_READS = 3  # F3: the sheets put first in the list
+FIRST_READS = 3  # F3: the sheets « to read first », marked in the grid
+# S31: the families of the grid, in order (labels: `texts.families`). A component sheet takes the
+# family of its stage; the architecture and state-of-the-art sheets have their own.
+FAMILIES = ("architectures", "prepare", "question", "search", "prompt", "answer", "agents")
+ARCHITECTURE_FAMILY, ART_FAMILY = "architectures", "agents"
+FAMILY_OF_KIND = {
+    "chunking": "prepare",
+    "embedding": "prepare",
+    "vector_store": "prepare",
+    "query": "question",
+    "router": "question",
+    "vector_search": "search",
+    "lexical_search": "search",
+    "fusion": "search",
+    "rerank": "search",
+    "passage_filter": "search",
+    "context": "prompt",
+    "generation": "answer",
+    "grounding_check": "answer",
+    "fallback": "answer",
+}
 LocationClass = Literal["local", "cloud_eu", "secnumcloud", "outside_eu", "depends_on_provider"]
 
 
@@ -55,20 +75,16 @@ class Axis(_Strict):
     before_search: bool | None = None  # rights axis only: a check before the search is possible
 
 
-class ArchitectureSheet(_Strict):
+class ArchitectureSheet(lab.SheetText):
+    """The blocks of a component's sheet, and the seven axes of compliance."""
+
     id: erasure.Architecture
     story: int | None = None
     hypotheses: list[str] = Field(min_length=1)
-    purpose_text: str = Field(min_length=1)
     first_read_text: str = (
         ""  # non-empty: one of the sheets « to read first » (F3), with its reason
     )
-    when_text: str = Field(min_length=1)
-    cost_text: str = Field(min_length=1)
-    literature_text: str = Field(min_length=1)
-    bench_text: str = ""
     no_source_text: str | None = None
-    sources: list[lab.SourceText] = Field(min_length=1)
     axes: dict[str, Axis]
 
     @model_validator(mode="after")
@@ -107,6 +123,7 @@ class ArtFact(_Strict):
 class ArtSheet(_Strict):
     id: str = Field(pattern=r"^[a-z0-9_]+$")
     title_text: str = Field(min_length=1)
+    summary_text: str = Field(min_length=1, max_length=lab.SHEET_SUMMARY_MAX)
     body_text: str = Field(min_length=1)
     shows_text: str = ""
     facts: list[ArtFact] = Field(min_length=1)
@@ -177,34 +194,40 @@ def listing(lang: str) -> dict[str, Any]:
     texts = content.texts
     lab_content = lab.load_lab_content(lang)
     info = erasure.load_erasure(lang)
+    kinds = texts["kinds"]  # T8: the stage labels of the sheets, in the page's language
     components = [
         {
             "key": f"{kind}.{option}",
             "kind": kind,
-            "kind_label_text": lab_content.stages[kind].label_text,
+            "family": FAMILY_OF_KIND.get(kind, ""),  # empty: the content's test names it
+            "kind_label_text": kinds[kind],
+            # the word of the other tabs, not translated: the filter finds it too
+            "workshop_label_text": lab_content.stages[kind].label_text,
             "label_text": lab_content.options[kind][option].label_text,
+            "summary_text": lab_content.sheets[f"{kind}.{option}"].summary_text,
         }
         for kind in lab.SHEETED_KINDS
         for option in lab.OPTIONS[kind]
     ]
-    pending = [
-        {"kind": k, "label_text": lab_content.stages[k].label_text} for k in PENDING_SHEET_KINDS
-    ]
+    pending = [{"kind": k, "label_text": kinds[k]} for k in PENDING_SHEET_KINDS]
     return {
         "lang": lang,
         "texts": texts,
+        "families": [{"id": f, "label_text": texts["families"][f]} for f in FAMILIES],
         "components": components,
         "architectures": [
             {
                 "id": a.id,
+                "family": ARCHITECTURE_FAMILY,
                 "label_text": info.architecture(a.id).label_text,
+                "summary_text": a.summary_text,
                 "available": a.id in lab.PRESETS,
                 "story": a.story,
                 "first_read_text": a.first_read_text,
             }
             for a in content.architectures
         ],
-        "state_of_art": content.g4_state_of_art.model_dump(),
+        "state_of_art": _state_of_art(content),
         "pending": pending,
         "pending_text": (
             texts["pending_text"].format(kinds=", ".join(p["label_text"] for p in pending))
@@ -214,8 +237,14 @@ def listing(lang: str) -> dict[str, Any]:
     }
 
 
+def _state_of_art(content: SheetsContent) -> dict[str, Any]:
+    art = content.g4_state_of_art.model_dump()
+    art["sheets"] = [{**sheet, "family": ART_FAMILY} for sheet in art["sheets"]]
+    return art
+
+
 def component(lang: str, key: str) -> dict[str, Any]:
-    """`GET /api/rag_lab/sheets/component/{kind}.{option}`: five blocks and the sources."""
+    """`GET /api/rag_lab/sheets/component/{kind}.{option}`: the blocks and the sources."""
     lang = config.as_language(lang)
     lab_content = lab.load_lab_content(lang)
     kind, _, option = key.partition(".")
@@ -224,14 +253,14 @@ def component(lang: str, key: str) -> dict[str, Any]:
     return {
         "key": key,
         "kind": kind,
-        "kind_label_text": lab_content.stages[kind].label_text,
+        "kind_label_text": load_sheets(lang).texts["kinds"][kind],
         "label_text": lab_content.options[kind][option].label_text,
         **lab_content.sheets[key].model_dump(),
     }
 
 
 def architecture(lang: str, arch_id: str) -> dict[str, Any]:
-    """`GET /api/rag_lab/sheets/architecture/{id}`: five blocks, the sources, the seven axes, the
+    """`GET /api/rag_lab/sheets/architecture/{id}`: the blocks, the sources, the seven axes, the
     erasure places and the update cost of the story 18 joined."""
     lang = config.as_language(lang)
     content = load_sheets(lang)
@@ -266,13 +295,8 @@ def architecture(lang: str, arch_id: str) -> dict[str, Any]:
         "available": arch_id in lab.PRESETS,
         "story": sheet.story,
         "hypotheses": sheet.hypotheses,
-        "purpose_text": sheet.purpose_text,
-        "when_text": sheet.when_text,
-        "cost_text": sheet.cost_text,
-        "literature_text": sheet.literature_text,
-        "bench_text": sheet.bench_text,
+        **sheet.model_dump(include=set(lab.SheetText.model_fields)),
         "no_source_text": sheet.no_source_text,
-        "sources": [s.model_dump() for s in sheet.sources],
         "axes": axes,
         "banner_text": content.texts["banner_text"],
     }

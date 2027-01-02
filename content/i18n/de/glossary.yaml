@@ -8,11 +8,11 @@ terms:
     term: "Harness"
     definition: "Alles, was das Modell umgibt und es zu einem nutzbaren Agenten macht: Systemprompt, Gedächtnis, Werkzeuge, RAG, MCP, Skills, Hooks, Subagenten, Leitplanken und Journal. HarnessLab zeigt diese Bausteine einzeln."
   llm:
-    term: "LLM (großes Sprachmodell)"
-    definition: "Ein Modell, das das nächste Wort (das Token) eines Textes vorhersagt. Allein setzt es nur den erhaltenen Text fort: Es handelt nicht, erinnert sich an nichts und weiß nichts, was nach seinem Training liegt."
+    term: "LLM (Large Language Model)"
+    definition: "Großes Sprachmodell. Ein Modell, das das nächste Wort (das Token) eines Textes vorhersagt. Allein setzt es nur den erhaltenen Text fort: Es handelt nicht, erinnert sich an nichts und weiß nichts, was nach seinem Training liegt."
   slm:
-    term: "SLM (kleines Sprachmodell)"
-    definition: "Ein Modell mit wenigen Milliarden Parametern, leicht genug für einen gewöhnlichen Prozessor. Seine Antworten sind weniger zuverlässig als die eines großen Modells, wodurch die Schwächen des Harness gut sichtbar werden."
+    term: "SLM (Small Language Model)"
+    definition: "Kleines Sprachmodell. Ein Modell mit wenigen Milliarden Parametern, leicht genug für einen gewöhnlichen Prozessor. Seine Antworten sind weniger zuverlässig als die eines großen Modells, wodurch die Schwächen des Harness gut sichtbar werden."
   token:
     term: "Token"
     definition: "Die Texteinheit, die das Modell liest und erzeugt: ein Wort, ein Wortteil oder ein Zeichen. Kosten, Geschwindigkeit und die Größe des Kontextfensters werden in Tokens gezählt."
@@ -60,13 +60,13 @@ terms:
     definition: "Was das Werkzeug zurückgibt und dem Kontext hinzugefügt wird, damit das Modell es in der nächsten Runde der Schleife liest. Ein großes Ergebnis beansprucht Platz im Fenster."
   mcp:
     term: "MCP (Model Context Protocol)"
-    definition: "Ein offenes Protokoll, das beschreibt, wie ein Harness Werkzeuge entdeckt und aufruft, die ein Server bereitstellt, unabhängig von dessen Sprache. Die Nachrichten sind JSON-RPC."
+    definition: "Protokoll für den Modellkontext. Ein offenes Protokoll, das beschreibt, wie ein Harness Werkzeuge entdeckt und aufruft, die ein Server bereitstellt, unabhängig von dessen Sprache. Die Nachrichten sind JSON-RPC."
   mcp_server:
     term: "MCP-Server"
     definition: "Ein Programm, das Werkzeuge, Ressourcen oder Prompts nach dem MCP-Protokoll bereitstellt. Das Harness verbindet sich als Client, listet die Werkzeuge auf und ruft sie dann auf."
   lazy_loading:
-    term: "Lazy Loading (verzögertes Laden)"
-    definition: "Dem Modell nur Namen und eine kurze Beschreibung der Werkzeuge geben und die vollständige Dokumentation nur für die laden, die es wählt. Das spart Kontextfenster."
+    term: "Lazy Loading (Laden bei Bedarf)"
+    definition: "Dem Modell nur Namen und eine kurze Beschreibung der Werkzeuge geben und die vollständige Dokumentation nur für die laden, die es wählt. Das spart Kontextfenster. Man sagt auch „verzögertes Laden“."
   skill:
     term: "Skill"
     definition: "Ein Ordner mit Anweisungen, den das Modell bei Bedarf lädt, statt sie dauerhaft im Systemprompt zu halten. Nur seine Beschreibung bleibt im Kontext, solange er nicht benutzt wird."
@@ -105,12 +105,12 @@ terms:
     definition: "Die Zwischenberechnungen (Attention-Schlüssel und -Werte), die die Engine behält, um nicht bei jedem neuen Token den ganzen Kontext neu zu lesen. Eine Änderung des Kontextanfangs macht ihn ungültig."
   rag:
     term: "RAG (Retrieval-Augmented Generation)"
-    definition: "In einem Korpus die Auszüge suchen, die der Frage nahekommen, und sie dem Modell zusammen mit der Frage geben, damit es aus Dokumenten statt allein aus seinem Gedächtnis antwortet."
+    definition: "Durch Suche angereicherte Generierung. In einem Korpus die Auszüge suchen, die der Frage nahekommen, und sie dem Modell zusammen mit der Frage geben, damit es aus Dokumenten statt allein aus seinem Gedächtnis antwortet."
   chunk:
-    term: "Chunk"
+    term: "Chunk (Auszug)"
     definition: "Ein Dokumentstück begrenzter Größe, das vor der Indexierung zugeschnitten wird. Die Qualität des Zuschnitts bestimmt, was die Suche finden kann."
   embedding:
-    term: "Embedding"
+    term: "Embedding (Vektorisierung)"
     definition: "Ein Zahlenvektor, der die Bedeutung eines Textes darstellt: Zwei Texte mit ähnlicher Bedeutung haben ähnliche Vektoren."
   vector_store:
     term: "Vektordatenbank"
@@ -119,7 +119,7 @@ terms:
     term: "Reranking"
     definition: "Eine zweite, feinere Sortierung der von der Suche gefundenen Auszüge, bevor nur wenige davon für das Modell behalten werden."
   guardrail:
-    term: "Leitplanke"
+    term: "Guardrail (Leitplanke)"
     definition: "Eine Kontrolle des Harness außerhalb des Modells, die blockiert oder meldet, was gegen die Regel verstößt: verbotenes Werkzeug, Datenabfluss, nicht erlaubter Netzwerk-Host."
   prompt_injection:
     term: "Prompt-Injection"
@@ -137,7 +137,7 @@ terms:
     term: "Herkunft"
     definition: "Der Ursprung eines Agentenfalls: mit HarnessLab geliefert, aus einem Abnahmeprotokoll übernommen oder aus einer misslungenen Runde der Sitzung gewonnen."
   replay:
-    term: "Wiedergabe (Replay)"
+    term: "Replay (Wiedergabe)"
     definition: "Eine Runde oder einen Fall erneut abspielen, um das Ergebnis neu zu beobachten. In HarnessLab führt die Wiedergabe die Werkzeuge erneut aus: Sie liest nicht das Journal neu."
   witness_replay:
     term: "Zeugen-Wiedergabe"
@@ -160,12 +160,9 @@ terms:
   budget_ceiling:
     term: "Ausgabenobergrenze"
     definition: "Der Höchstbetrag, den die Sitzung bei einem Modellanbieter ausgeben darf; das Harness lehnt Aufrufe darüber hinaus ab."
-  demo:
-    term: "Demo"
-    definition: "Ein Beispiel, das einmal vor Publikum funktioniert. Es zeigt, was möglich ist, nicht, was zuverlässig ist."
   benchmark:
     term: "Benchmark (Prüfstand)"
-    definition: "Eine feste Menge von Fällen, die identisch wiederholt werden, um einen Agenten zu messen und zwei Konfigurationen zu vergleichen. Er beantwortet: Ist es zuverlässig, und ist es besser als vorher?"
+    definition: "Eine feste Menge von Fällen, die identisch wiederholt werden, um einen Agenten zu messen und zwei Konfigurationen zu vergleichen. Er beantwortet: Ist es zuverlässig, und ist es besser als vorher? Eine Demo dagegen funktioniert einmal vor Publikum: Sie zeigt, was möglich ist, nicht, was zuverlässig ist."
   regression:
     term: "Regression"
     definition: "Ein Fall, der früher bestand und nach einer Änderung (Modell, Prompt, Werkzeug) scheitert. Man erkennt sie, indem man den Benchmark vorher und nachher wiederholt."
@@ -176,16 +173,16 @@ terms:
     term: "pass^k"
     definition: "Der Anteil der Fälle, die bei jedem der k Versuche bestehen. Er misst die Zuverlässigkeit: der Wert, der für einen Agenten zählt, der jedes Mal funktionieren muss."
   llm_judge:
-    term: "LLM-Richter"
+    term: "LLM-as-a-judge (LLM-Richter)"
     definition: "Ein zweites Modell, das die Antwort eines ersten bewerten soll. Praktisch, aber auch es irrt und schwankt von Versuch zu Versuch; der Agent von HarnessLab verzichtet darauf und prüft Fakten des Journals, doch die RAG-Werkstatt nutzt Richter: im Tab Bewerten und für die Entscheidungen unter der Schwelle, wenn die Kaskade zum SLM-Richter aktiviert ist."
   guide:
     term: "Guide"
     definition: "Ein Element des Harness, das das Modell lenkt, bevor es handelt: eine Regel, eine Anweisung oder ein Beispiel im Kontext (Systemprompt, Gedächtnis, Beschreibung eines Werkzeugs). Es rahmt im Voraus, es prüft nichts im Nachhinein."
   sensor_computed:
-    term: "berechneter Sensor"
+    term: "Berechneter Sensor"
     definition: "Ein Element des Harness, das im Nachhinein prüft, was der Agent getan hat, durch eine deterministische Berechnung (Regel, Ausdruck, Test): ein Guardrail, der ein verbotenes Werkzeug blockiert, ist ein berechneter Sensor."
   sensor_inferred:
-    term: "abgeleiteter Sensor"
+    term: "Abgeleiteter Sensor"
     definition: "Ein Element des Harness, das im Nachhinein prüft, was der Agent getan hat, indem es ein Modell urteilen lässt statt einer festen Berechnung. Weniger vorhersagbar als ein berechneter Sensor, aber fähig, zu erkennen, was eine feste Regel übersieht."
   bare_llm:
     term: "Nacktes LLM"
@@ -195,7 +192,13 @@ terms:
     definition: "Ein Teil des Harness, den man ein- oder ausschalten kann: Gedächtnis, Werkzeuge, RAG, Leitplanken ... Wie Bausteine eines Baukastens setzt man sie nacheinander ein und sieht, was jeder hinzufügt."
   top_k:
     term: "Top-k"
-    definition: "Die Zahl der Ergebnisse, die man behält: Man nimmt die k besten und lässt den Rest weg. Das ist, als läse man bei einer Internetsuche nur die ersten drei Seiten. (In den Sampling-Einstellungen des Modells behält Top-k die k wahrscheinlichsten nächsten Wörter.)"
+    definition: "Die Zahl k der Möglichkeiten, die man behält, in zwei verschiedenen Fällen. Beim Sampling wählt das Modell das nächste Token nur unter den k wahrscheinlichsten. Bei der Suche behält man nur die k bestplatzierten Passagen. Das ist, als läse man bei einer Internetsuche nur die ersten drei Treffer."
+  top_p:
+    term: "Top-p"
+    definition: "Eine Sampling-Einstellung: Das Modell wählt nur unter den wahrscheinlichsten Tokens, bis ihre addierten Wahrscheinlichkeiten p erreichen (zum Beispiel 0,9). Die Liste ist kurz, wenn das Modell sicher ist, lang, wenn es zögert."
+  min_p:
+    term: "Min-p"
+    definition: "Eine Sampling-Einstellung: Sie verwirft die Tokens, deren Wahrscheinlichkeit unter dem Bruchteil p der Wahrscheinlichkeit des wahrscheinlichsten Tokens liegt. Bei Min-p 0,1 und einer ersten Wahl mit 60 % fällt jedes Token unter 6 % weg."
   bm25:
     term: "BM25"
     definition: "Eine Suche nach Wörtern: Sie gibt jedem Text eine Punktzahl nach den Wörtern, die er mit der Frage teilt, wobei seltene Wörter mehr zählen, und reiht die Texte dann von der besten zur schlechtesten Punktzahl. Es ist das Stichwortverzeichnis eines Buchs, das zudem die Seite zuerst nennt, auf der das Wort am meisten zählt."

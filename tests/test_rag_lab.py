@@ -8,8 +8,10 @@ The index is built with the real code of `rag/` and `FakeEmbedder`; the reranker
 from __future__ import annotations
 
 import math
+import re
 import threading
 import time
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -23,6 +25,7 @@ from test_rag_rerank import Rerankers, place_reranker, rerank_config, session_fo
 from harness_lab import config
 from harness_lab.models.load_registry import EMBEDDING, RERANKER
 from harness_lab.rag import lab as rag_lab
+from harness_lab.rag import workcopy
 from harness_lab.rag.corpus import load_rag_content
 from harness_lab.session.app_session import AppSession, SendRefused
 from harness_lab.session.diagnostic import DiagnosticSession
@@ -983,6 +986,26 @@ def test_state_catalog_default_chain_and_last_run(index):
     assert len(state["last_run"]) == len([e for e in events if e.kind.startswith("rag_lab_")])
 
 
+def test_a_run_is_drawn_again_in_its_own_language_only(index):
+    # Z6: its texts and excerpts are its language's; back to it, nothing is lost.
+    session, _ = ready(index)
+    run(session)
+    session.update_rag_lab("delete", "teletravail")
+    wait_idle(session)
+    french = session.rag_lab_state()
+    assert french["last_run"] and french["last_update"]
+
+    session.set_language("en")
+    state = session.rag_lab_state()
+    assert state["last_run"] == [] and state["last_update"] == []
+
+    session.set_language("de")
+    session.set_language("fr")
+    state = session.rag_lab_state()
+    assert state["last_run"] == french["last_run"]
+    assert state["last_update"] == french["last_update"]
+
+
 def test_catalog_notes_say_what_a_run_would_meet(index):
     session, _ = lab_session(rerank_config(index))  # no model file, no reranker file
     index.unlink()
@@ -1041,12 +1064,15 @@ def test_the_catalog_renders_the_sequence_its_components_groups_and_phases(index
     assert "raptor_build" in build  # V1.2 story 12: drawn for `raptor_search` only
     assert steps["documents"] | {"explain_text": ""} == {
         "key": "documents",
+        "now_text": "On lit les documents de l'entreprise.",
         "phase": "build",
         "stage": "chunking",
         "own": False,
         "part": None,
         "options": [],
         "hidden_with": [],
+        "follows": False,
+        "param_on": None,
         "uses": [{"component": "documents", "how": "reads"}],
         "label_text": "Documents",
         "action_text": "Charger le corpus",
@@ -1190,7 +1216,7 @@ def test_the_catalog_renders_the_presets_their_segment_and_availability(index):
         "llm_wiki",  # V1.2 story 14
     ]
     assert list(presets) == list(rag_lab.PRESETS)
-    search = ("dense", "hybrid", "rerank", "crag")  # V1.2 story 10, CRAG (story 12) last
+    search = ("dense", "hybrid", "rerank", "self_rag", "crag")  # Q7: Self-RAG before CRAG
     assert [k for k, p in presets.items() if p["family"] == "search"] == list(search)
     content = rag_lab.load_lab_content()
     candidates = rag_lab.param(catalog.default.stages[3], "candidates", catalog)
@@ -1209,22 +1235,35 @@ def test_the_catalog_renders_the_presets_their_segment_and_availability(index):
         "family": "search",
         "context": {"option": "excerpts", "params": dict(catalog.default.stages[5].params)},
         "replaces_context": False,
+        "checks": [],  # Q7: the checks a preset adds after the generation (Self-RAG)
     }
     assert all(p["note_text"] is None for p in presets.values())  # every model on the PC
     assert [s["kind"] for s in presets["dense"]["segment"]] == ["vector_search"]
     assert [s["kind"] for s in presets["rerank"]["segment"]] == ["vector_search", "rerank"]
-    assert all(presets[k]["available"] and presets[k]["label_text"] for k in search)
+    # Q7: Self-RAG's router needs System One's classifier, not declared here: greyed with its
+    # reason; the others (Corrective RAG included) run.
+    runnable = [k for k in search if k != "self_rag"]
+    assert all(presets[k]["available"] and presets[k]["label_text"] for k in runnable)
+    assert presets["self_rag"]["label_text"] == "Self-RAG"
+    assert not presets["self_rag"]["available"]
+    assert "[rag_lab.decision.classifier]" in presets["self_rag"]["reason_text"]
     # « RAG + reranking » is the shipped chain; each preset only replaces its segment.
     shipped = catalog.preset_pipeline("rerank")
     assert shipped.model_dump() == catalog.default.model_dump()
     for key in search:
         segment = rag_lab.PRESETS[key]
         chain = catalog.preset_pipeline(key)
-        assert [(s.kind, s.option) for s in chain.stages[3:-2]] == list(segment)
-        fixed = [s.model_dump(exclude={"id"}) for s in (*chain.stages[:3], *chain.stages[-2:])]
+        # Q7: Self-RAG's grounding check closes its chain, after the generation.
+        body = [s for s in chain.stages if s.kind not in rag_lab.CHECKS]
+        assert [(s.kind, s.option) for s in body[3:-2]] == list(segment)
+        fixed = [s.model_dump(exclude={"id"}) for s in (*body[:3], *body[-2:])]
         default = catalog.default.stages
         assert fixed == [s.model_dump(exclude={"id"}) for s in (*default[:3], *default[-2:])]
-        assert rag_lab.check_pipeline(chain, catalog) is None, key
+        refusal = rag_lab.check_pipeline(chain, catalog)
+        if key in runnable:
+            assert refusal is None, key
+        else:
+            assert refusal is not None and refusal[1] == stage(chain, "router").id, key
     # No « hybride + reranking »: it is composed by hand.
     assert not any(
         {k for k, _ in s} >= {"lexical_search", "rerank"} for s in rag_lab.PRESETS.values()
@@ -1554,3 +1593,259 @@ def test_the_budget_refusal_names_the_model_with_its_article(lang, kind, said):
 
     noun = Message(f"session.rag_lab.noun.{kind}")
     assert render(Message("session.rag_lab.to_load", noun=noun, model="granite"), lang) == said
+
+
+def test_every_anchor_of_the_row_has_its_text_in_each_language_and_its_target():
+    # K11: a missing key would drop a link without any error; each target must exist in the page.
+    import re
+
+    from harness_lab import config
+
+    static = Path(__file__).resolve().parents[1] / "src" / "harness_lab" / "web" / "static"
+    script = (static / "rag.js").read_text(encoding="utf-8")
+    block = re.search(r"const ANCHORS = \{(.*?)\n\};", script, re.S).group(1)
+    pairs = re.findall(r'\["(\w+)", "([\w-]+)"\]', block)
+    assert [key for key, _ in pairs] == ["chain", "costs", "diag", "mcp"]
+    page = (static / "rag.html").read_text(encoding="utf-8")
+    for _, target in pairs:
+        assert f'id="{target}"' in page, target
+    for lang in config.LANGUAGES:
+        anchors = rag_lab.load_lab_content(lang).anchors
+        assert anchors.label_text
+        for key, _ in pairs:
+            assert getattr(anchors.build, f"{key}_text"), (lang, key)
+
+
+STATIC = Path(__file__).resolve().parents[1] / "src" / "harness_lab" / "web" / "static"
+
+
+# ---------- S25: coloured tabs, « Comparer » made clearer ----------
+
+
+def _named(text: str, content) -> str:
+    """A text as the page draws it: each `{tab:<id>}` written « number name », the number being
+    the tab's rank in the bar of rag.html."""
+    bar = (STATIC / "rag.html").read_text(encoding="utf-8")
+    ids = re.findall(r'role="tab" id="rag-tab-\w+" data-tab="(\w+)"', bar)
+    first = int(re.search(r'data-first-number="(\d+)"', bar)[1])
+    return re.sub(
+        r"\{tab:(\w+)\}",
+        lambda m: f"{first + ids.index(m[1])} {getattr(content.tabs, f'{m[1]}_text')}",
+        text,
+    )
+
+
+def test_the_comparison_says_the_dictated_texts():
+    content = rag_lab.load_lab_content("fr")
+    compare = content.compare
+    assert compare.current_text == "Dernière exécution"
+    assert _named(compare.hint_text, content).startswith(
+        "Épinglez une exécution dans l'onglet 1 Construire, "
+    )
+    assert _named(compare.empty_pin_text, content) == (
+        "Aucune exécution épinglée : épinglez une exécution dans 1 Construire."
+    )
+    assert _named(compare.need_pin_text, content) == (
+        "Épinglez la dernière exécution (onglet 1 Construire), puis relancez la chaîne avec un "
+        "autre réglage."
+    )
+    assert _named(compare.go_build_text, content) == "Aller à 1 Construire"
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_the_tabs_names_come_from_the_bar(lang):
+    """No number and no tab name written in a text which points to a tab."""
+    content = rag_lab.load_lab_content(lang)
+    for key in ("discover", "build", "compare", "evaluate", "sheets"):
+        assert not re.search(r"\d", getattr(content.tabs, f"{key}_text")), key
+    compare = content.compare
+    for text in (
+        compare.hint_text,
+        compare.empty_pin_text,
+        compare.go_build_text,
+        compare.need_pin_text,
+        compare.current_help_text,
+        compare.same_run_text,
+    ):
+        assert re.findall(r"\{tab:(\w+)\}", text) == ["build"], text
+        assert content.tabs.build_text not in text, text
+
+
+@pytest.mark.parametrize("folder", ["content", "content/i18n/en", "content/i18n/de"])
+def test_every_tab_named_by_a_text_is_in_the_bar(folder):
+    """A `{tab:<id>}` whose tab left the bar, or is hidden in it, would lead nowhere. Each text
+    is held to the bar of its own page: the `security` section of `ui.yaml` to the page
+    Sécurité's (S27), every other text to the RAG workshop's (S25)."""
+
+    def shown(page: str, prefix: str) -> set[str]:
+        html = (STATIC / page).read_text(encoding="utf-8")
+        tabs = re.findall(rf'<button[^>]* role="tab" id="{prefix}-tab-\w+"[^>]*>', html)
+        return {re.search(r'data-tab="(\w+)"', t)[1] for t in tabs if " hidden" not in t}
+
+    def tabs_in(text: str) -> set[str]:
+        return set(re.findall(r"\{tab:([\w-]+)\}", text))
+
+    named = {}
+    for path in (STATIC.parents[3] / folder).glob("*.yaml"):
+        text = path.read_text(encoding="utf-8")
+        if path.name == "ui.yaml":
+            ui = yaml.safe_load(text)
+            security = tabs_in(str(ui.pop("security")))
+            text = str(ui)
+        named[path.name] = tabs_in(text)
+    assert security == {"agent", "journal"} and security <= shown("security.html", "sec")
+    assert set().union(*named.values()) <= shown("rag.html", "rag")
+    assert named["rag_lab.yaml"] == {"build", "compare"}
+    assert named["rag_diagnosis.yaml"] == {"evaluate"}
+    assert named["rag_evaluation.yaml"] == {"build"}
+
+
+@pytest.mark.parametrize("name", ["tab-chip.js", "task-box.js"])
+def test_the_common_tab_modules_do_not_start_the_rag_workshop(name):
+    source = (STATIC / name).read_text(encoding="utf-8")
+    assert not re.search(r"""(?:from|import\()\s*["']\./rag""", source)
+
+
+@pytest.mark.parametrize("theme", ["dark", "light"])
+def test_the_tab_pills_are_readable_in_both_themes(theme):
+    """WCAG AA: the pill's mark, `surface-raised` on the tab's colour, at least 4.5:1 (the
+    projection mode changes the sizes, not the colours)."""
+    css = (STATIC / "tokens.css").read_text(encoding="utf-8")
+    dark, light = css.split(':root[data-theme="light"] {')
+    block = dark if theme == "dark" else light.split("\n}")[0]
+    tokens = dict(re.findall(r"--color-([\w-]+): #([0-9A-Fa-f]{6});", block))
+    tones = dict(
+        re.findall(
+            r'\[data-chip-tone="(\w+)"\] \{ --chip-color: var\(--color-([\w-]+)\); \}',
+            (STATIC / "pages.css").read_text(encoding="utf-8"),
+        )
+    )
+    assert set(tones) == {"primary", "accent", "ok", "harness", "warning", "neutral"}
+
+    def luminance(colour: str) -> float:
+        parts = [int(colour[n : n + 2], 16) / 255 for n in (0, 2, 4)]
+        r, g, b = [p / 12.92 if p <= 0.04045 else ((p + 0.055) / 1.055) ** 2.4 for p in parts]
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+    on = luminance(tokens["surface-raised"])
+    for tone, token in tones.items():
+        low, high = sorted((on, luminance(tokens[token])))
+        assert (high + 0.05) / (low + 0.05) >= 4.5, (theme, tone)
+
+
+# ---------- S26: « 0 Découvrir », the delivered documents ----------
+
+_TOPICS = {"access": 5, "incidents": 5, "hr": 6, "messaging": 3, "data": 5, "vendors": 3}
+
+
+def _corpus_client(index: Path, lang: str = "fr") -> TestClient:
+    session, _ = ready(index)
+    session._language = lang
+    return _client(session)
+
+
+def _record_reads(monkeypatch) -> list[str]:
+    """Every file read as text from now on, by its name (the real read still happens)."""
+    read: list[str] = []
+    real = Path.read_text
+
+    def recording(self, *args, **kwargs):
+        read.append(self.name)
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", recording)
+    return read
+
+
+def test_s26_the_list_has_the_declared_documents_by_theme_without_their_texts(index):
+    body = _corpus_client(index).get("/api/rag_lab/corpus").json()
+    documents = body["documents"]
+    declared = load_rag_content("fr").documents
+    assert [d["id"] for d in documents] == [d.id for d in declared]
+    assert Counter(d["topic"] for d in documents) == _TOPICS
+    assert {d["id"] for d in documents if not d["active"]} == {
+        "faq_mots_de_passe",
+        "projet_talvane",
+    }
+    assert {d["id"] for d in documents if d["audience"] == "hr"} == {
+        "grille_remunerations",
+        "dossier_disciplinaire",
+        "entretiens_annuels",
+    }
+    assert documents[0] == {
+        "id": "mots_de_passe",
+        "file_name": "mots_de_passe.md",
+        "title_text": "Politique des mots de passe",
+        "topic": "access",
+        "audience": "all",
+        "active": True,
+    }
+    assert all("text" not in d for d in documents)
+    assert 5500 < body["words"] < 7000 and body["copy_changed"] is False
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_s26_each_declared_text_is_served_in_the_sessions_language_without_comment(index, lang):
+    client = _corpus_client(index, lang)
+    heading = {
+        "fr": "# Accord de télétravail d'Exemplia",
+        "en": "# Exemplia remote work agreement",
+    }
+    for doc in load_rag_content(lang).documents:
+        body = client.get(f"/api/rag_lab/corpus/{doc.id}").json()
+        assert body["id"] == doc.id and body["text"].startswith("# "), doc.id
+        assert "<!--" not in body["text"] and "\n\n\n" not in body["text"], doc.id
+    lab = rag_lab.load_lab_content(lang).discover
+    example = client.get(f"/api/rag_lab/corpus/{lab.example_doc_id}").json()
+    assert lab.highlight_text in example["text"]
+    if lang in heading:
+        assert example["text"].splitlines()[0] == heading[lang]
+
+
+def test_s26_a_document_without_translation_keeps_its_original_text(index):
+    original = (config.content_dir() / "corpus" / "rundschreiben_usb.md").read_text("utf-8-sig")
+    title = original.splitlines()[0]
+    body = _corpus_client(index, "en").get("/api/rag_lab/corpus/rundschreiben_usb")
+    assert body.status_code == 200 and body.json()["text"].splitlines()[0] == title
+
+
+@pytest.mark.parametrize(
+    "doc_id",
+    ["inconnu", "%2e%2e", "..teletravail", "..%5Crag.yaml", "..%2Frag.yaml", "teletravail.md"],
+)
+def test_s26_an_id_outside_the_declaration_is_a_404_and_reads_no_document(
+    index, monkeypatch, doc_id
+):
+    client = _corpus_client(index)
+    read = _record_reads(monkeypatch)
+    assert client.get(f"/api/rag_lab/corpus/{doc_id}").status_code == 404
+    assert set(read) <= {"rag.yaml"}, read
+
+
+def test_s26_the_delivered_text_is_shown_even_when_the_work_copy_differs(index):
+    client = _corpus_client(index)
+    before = client.get("/api/rag_lab/corpus/teletravail").json()["text"]
+    workcopy.save(
+        workcopy.WorkCopy(appended={"teletravail": ["Paragraphe ajouté."]}, deleted=["astreinte"]),
+        "fr",
+    )
+    listing = client.get("/api/rag_lab/corpus").json()
+    assert listing["copy_changed"] is True
+    assert "astreinte" in [d["id"] for d in listing["documents"]]
+    assert client.get("/api/rag_lab/corpus/teletravail").json()["text"] == before
+    assert client.get("/api/rag_lab/corpus/astreinte").status_code == 200
+
+
+def test_s26_discover_is_the_first_tab_numbered_from_zero_and_text_is_never_html():
+    html = (STATIC / "rag.html").read_text(encoding="utf-8")
+    assert 'id="rag-tabs" role="tablist" aria-label="Vues" data-first-number="0"' in html
+    assert html.index('data-tab="discover"') < html.index('data-tab="build"')
+    assert 'aria-labelledby="rag-tab-build" hidden' in html
+    assert 'id="rag-intro"' not in html
+    script = (STATIC / "rag-discover.js").read_text(encoding="utf-8")
+    assert 'registerTab("discover"' in script and "innerHTML" not in script
+    assert 'src="/static/rag-discover.js"' in html
+    for lang in ("fr", "en", "de"):
+        discover = rag_lab.load_lab_content(lang).discover
+        assert "{count}" in discover.docs_title_text and "{words}" in discover.docs_help_text
+        assert "{tab:build}" in discover.next_text

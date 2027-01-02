@@ -31,6 +31,8 @@ Au plus 5 stories en développement à la fois sur le PC, en comptant celles du 
 - **V1 à V4 attendent la fin des lots A à H et J à Q.** I1, I2 et I5 réécrivent `session/app_session.py`,
   `web/app.py` et `trace/journal.py`, que presque toutes les stories de ces lots touchent. I6 attend aussi
   `rag/user_docs.py` (lot Q), absent de `main` le 2026-12-20. I13 attend la progression H2 et le mode formateur H4.
+- **Banc local I0 (a) après la fusion des lots J à Q, avant V1.** Sur le PC calme, sans suite de tests ni E2E en cours :
+  les mesures de 10 à 150 séances fixent les seuils dont V1 a besoin.
 - **Points de contrôle d'Anaël.** Les stories marquées ★ (`spec_checkpoint: true`) font relire leur spec avant le
   code. Les stories `done_checkpoint: true` (I0, I9, I12, I16) s'arrêtent sur une recette d'Anaël.
 
@@ -155,3 +157,4 @@ Au plus 5 stories en développement à la fois sur le PC, en comptant celles du 
 - 2026-12-20 11:00 · I0 · CI · verte 8/8 · 387f76c4
 - 2026-12-20 11:00 · I0 · fusion · PR #243 MERGED · e74951d5
 - 2026-12-20 11:00 · I0 · attente humaine · banc 10 à 150 séances PC calme, essai Scaleway (b), sonde PostgreSQL (c) : rapport-essai-i0.md « Pour Anaël » · e74951d5
+- 2026-12-21 08:43 · I0 · décision · banc local I0 (a) après la fusion des lots J à Q, avant V1 (demande d'Anaël) · —

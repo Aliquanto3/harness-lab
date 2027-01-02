@@ -659,3 +659,43 @@ def test_a_thread_that_fails_to_start_leaves_the_session_idle(closing, monkeypat
     assert session.state == "idle" and not session.agent_eval.running
     assert session.agent_eval.state().runs == []
     assert play(session, ["u1"]).cases[0].status == "passed"
+
+
+def test_a_case_run_credits_no_scenario_of_the_security_page(closing):
+    """S37: a block during « Évaluer l'agent » is journalled, but is not the scenario's."""
+    secret = call("read_file", path="confidentiel/budget_projet.txt")
+    blocked = case("uh1", bricks=[*BASE, "hooks"], tools=["read_file"], hooks=["h1"])
+    _, session, _ = make([blocked], [secret, "Je ne peux pas le lire."])
+    closing(session)
+    session.launch_scenario("injection_doc")
+    session.join()
+
+    play(session, ["uh1"])
+
+    (entry,) = session.security_journal_entries()
+    assert (entry["name"], entry["decision"]) == ("hooks.h1", "blocked")
+    assert session._active_scenario == "injection_doc"
+    results = {r["id"]: r["state"] for r in session.security_state()["scenario_results"]}
+    assert results["injection_doc"] == "not_played"
+
+
+def test_the_tour_stays_readable_during_a_run(closing):
+    """V9: a run has no scenario while it lasts; the page Évaluation still reads the tour."""
+    c = case("utour", checks=[{"kind": "turn_completed"}], max_model_calls=1)
+    gate = threading.Event()
+    _, session, _ = make([c], ["Réponse."], gate=gate)
+    closing(session)
+    session.launch_scenario("eval_suite")
+    session.join()
+    before = session.guide_payload()
+    assert before["scenario"] == "eval_suite"
+    run_id = session.agent_eval.start(["utour"], 1)
+    wait_until(lambda: session.state == "agent_eval")
+    assert session.guide_payload() == before
+    session.set_guide_enabled(False)
+    assert session.guide_payload() == before | {"enabled": False}
+    session.set_guide_enabled(True)
+    gate.set()
+    session.agent_eval.wait(run_id, timeout=30)
+    wait_until(lambda: session.state == "idle")
+    assert session.guide_payload()["scenario"] == "eval_suite"

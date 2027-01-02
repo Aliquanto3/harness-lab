@@ -7,6 +7,7 @@ unknown family falls back to what the GGUF says. A GGUF without
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from functools import cache, partial
 from typing import TYPE_CHECKING, Literal
@@ -23,6 +24,7 @@ from harness_lab.models.engine import (
 if TYPE_CHECKING:
     from harness_lab.config import CloudModel
 
+_logger = logging.getLogger(__name__)
 _THINK_TAGS = ("<think>", "</think>")
 # End-of-turn markers a template writes (Granite, ChatML, EXAONE 4.0): the one written first
 # in the template is the model's stop sequence.
@@ -96,6 +98,8 @@ def hermes_round_trip(template: str) -> bool:
             return False
         calls, bad = parse_tool_calls(text[at + len(_PROBE_QUESTION) :], "hermes", {})
     except Exception:  # noqa: BLE001 - a template the probe does not suit: no reader
+        # N6: a render that fails costs the model its reader; say why for whoever debugs it.
+        _logger.debug("round-trip probe failed to render the template", exc_info=True)
         return False
     expected = (_PROBE_CALL["name"], _PROBE_CALL["arguments"])
     return bad is None and [(c.name, c.arguments) for c in calls] == [expected]
@@ -177,10 +181,17 @@ def capabilities_for(meta: EngineMetadata) -> Capabilities:
         )
     if (arch.startswith("qwen3") or by_template) and "<|im_start|>" in template:
         family = "qwen3" if not arch or arch.startswith("qwen3") else arch
+        # N6: `<function=` is unambiguous; otherwise the hermes reader needs the same
+        # round-trip as any other family (SmolLM3, served without architecture, announces
+        # `<tool_call>` and thinking like Qwen3 but never writes its past calls back).
+        if "<function=" in template:
+            parser: str | None = "qwen3_coder"
+        else:
+            parser = "hermes" if hermes_round_trip(template) else None
         return Capabilities(
             family=family,
             chat_template=template,
-            tool_call_parser="qwen3_coder" if "<function=" in template else "hermes",
+            tool_call_parser=parser,
             stop_sequences=("<|im_end|>",),
             reasoning_variable=reasoning_variable,
             native_context=meta.native_context,

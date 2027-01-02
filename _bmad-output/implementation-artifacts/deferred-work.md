@@ -1033,6 +1033,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-slm-b-appels-json-tool-call.md`
   summary: Servi par llama-server (architecture absente), SmolLM3 passe par la branche `qwen3` de `capabilities_for` (`by_template`) et reçoit `hermes` alors que son gabarit n'affiche pas l'appel passé ; appliquer la règle d'aller-retour à cette branche.
   evidence: Constaté par la revue du 2026-10-24 (Review Triage Log de la spec B). Antérieur à la story. Appliquer la sonde à la branche `qwen3` casse `tests/test_model_catalog.py::test_qwen_file`, dont le gabarit Qwen factice ne rend pas l'appel passé : il faut d'abord rendre cette fixture réaliste.
+  closed: 2026-12-21 (story N6, PR #285, ca764203) — `capabilities.py` : la branche `qwen3` donne `qwen3_coder` si le gabarit contient `<function=`, sinon `hermes` seulement quand `hermes_round_trip` passe ; SmolLM3 servi sans architecture n'a plus de lecteur. Fixture `tests/fixtures/qwen3_chat_template.jinja` d'après le gabarit officiel de Qwen3 ; vérification sur un vrai GGUF Qwen3 à rejouer par Anaël.
 
 - source_spec: `_bmad-output/specs/spec-harness-lab-v1-2-atelier-recherche-documentaire/stories/6-decoupage-semantique.md`
   summary: Late chunking (CAP-4, point ouvert 1) — non livré. Raison : il exige un embedding à contexte long (8 k tokens et plus, sorties par token avant le pooling) que les modèles fastembed de l'atelier ne donnent pas, et son téléchargement ne peut pas se faire la nuit. Modèle candidat : jina-embeddings-v2-small-en (8 192 tokens), à vérifier sur CPU. Vérification à faire : durée d'un document entier sur CPU, mémoire, et si l'adaptateur peut rendre les vecteurs par token. Source : Günther et al., arXiv 2409.04701 (à ouvrir et vérifier).
@@ -1051,8 +1052,19 @@
   evidence: Message du 2026-12-18 sur la page Modèles : « Changement refusé : hf.co/unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF:UD-Q4_K_XL demande environ 5,0 Go ; HarnessLab occupe 73 Mo sans le modèle actif, pour un budget de 4,0 Go (= plafond [memory] budget_mb) » ; diagnostic : RAM 31 862 Mo, dont 15 487 Mo disponibles. Contournement actuel : `budget_mode = "fixed"` et `budget_mb` plus grand, à la main. Pistes : plafond proportionnel à la RAM totale (au lieu de 4 096 Mo fixes) ; détecter la VRAM (NVIDIA via `nvidia-smi` ou NVML, sans dépendance obligatoire) et budgéter à part les couches déchargées sur GPU ; pour un modèle servi, lire la répartition RAM/VRAM rendue par le serveur (`/api/ps` d'Ollama : `size_vram`) ; afficher dans la ligne `memory` du diagnostic la VRAM vue et la règle appliquée ; garder 4 096 Mo comme défaut sur un poste sans GPU de 16 Go (NFR-2). Spec : `_bmad-output/implementation-artifacts/spec-budget-memoire-adapte-au-poste.md` (prête, décisions du 2026-12-18).
   closed: run du 2026-12-18 — stories B1 (plafond proportionnel, #187), B2 (détection GPU, #188), B3 (répartition RAM/VRAM, Ollama non chargé accepté sur la carte, #193), B4 (part en mémoire vidéo sur la fiche, #195). Recette sur carte graphique (T7) à faire par Anaël.
 
-- source_spec: demande d'Anaël du 2026-12-18 (déploiement futur sur un serveur web)
+- source_spec: demande d'Anaël du 2026-12-18 (déploiement futur sur un serveur web) ; décision 9 de l'audit externe du 2026-12-19 (`docs/audit-externe/consolidation-2026-12-19.md`, § 7 lot I et § 8)
   summary: Déployer HarnessLab entier sur un serveur web, accessible par URL et identifiants depuis n'importe où, sans cloner le dépôt, pour le faire tester par plusieurs personnes en même temps. Enjeux majeurs : sécurité et FinOps.
+  planned: >-
+    Lot I « Serveur partagé et travail en groupe », retenu par Anaël le 2026-12-19 (décision 9,
+    option b, reportée) : à faire après les lots A à H de l'audit externe
+    (`_bmad-output/specs/spec-harness-lab-audit-externe-2026-12/`), hors de ce correct-course.
+    Inscrit au PRD § 7.2 comme version ultérieure ; le non-objectif du PRD § 6 dit désormais
+    « pas dans cette version ». Contenu attendu : authentification, séances séparées par
+    apprenant, budget cloud global (idée I-32). Les quatre audits posent l'authentification et
+    les séances séparées comme préalables. Les lots A à H rangent leurs nouveaux états
+    (progression H2, mode formateur H4, mémo H5) dans la séance, pas dans l'application
+    entière, pour ne pas compliquer ce lot. Point de départ : une spec d'architecture
+    (`bmad-architecture`), avant toute story.
   evidence: L'application est aujourd'hui conçue pour un seul utilisateur sur son poste : serveur sur la boucle locale (127.0.0.1:8420), une seule `AppSession` partagée (`web/app.py`, `create_app`), dossier de données et clés (`api_keys.json`) propres à la machine, modèles locaux chargés dans le processus (un seul à la fois, AD-8), plafond de dépense par séance (`[finops] max_session_usd`), pas d'authentification. Chantiers à cadrer : (1) authentification (comptes ou SSO) et HTTPS ; (2) une session isolée par utilisateur (conversation, briques, mémoire, journal, fichiers), plus l'état partagé actuel ; (3) modèles locaux partagés sur le serveur (file d'attente, mémoire, CPU ou GPU) ou cloud seulement ; (4) clés des fournisseurs : clés de l'opérateur côté serveur, jamais exposées, ou clé de chaque utilisateur ; (5) FinOps : plafond par utilisateur, par jour et global, quotas, tableau de bord des dépenses, coupure automatique ; (6) sécurité : outils qui touchent fichiers et réseau (bac à sable par utilisateur, liste d'hôtes AD-15 côté serveur), serveurs MCP, injection de prompt depuis le corpus RAG, limitation de débit, journaux d'audit par utilisateur, données personnelles (RGPD) ; (7) hébergement et exploitation : conteneur, mises à jour, sauvegardes, supervision (l'export OTLP existe déjà). Point de départ conseillé : une spec d'architecture (`bmad-architecture`) avant toute story.
 
 - source_spec: spec-fournisseurs-cloud-catalogue.md (D2, run du 2026-12-18)
@@ -1106,3 +1118,73 @@
 - source_spec: H5 (2026-12-20)
   summary: Registre de dépense par séance pour le mode serveur : le bilan (barre du bas et mémo de séance) est celui du processus depuis son lancement (`_spend` de cloud_base), partagé entre séances et non remis à zéro par « Réinitialiser ». Le mémo le dit ; un registre par séance est à reprendre avec le lot serveur.
   evidence: Revue H5, constat 2 du second avis ; memo.py lit `session_spend` via `AppSession.consumption`.
+
+- source_spec: spec-harness-lab-retours-2026-12-29 (2026-12-29)
+  summary: Premier lancement long sur un poste qui a beaucoup de modèles Ollama : le diagnostic teste chaque modèle pendant plusieurs minutes, briques indisponibles.
+  evidence: Constaté le 2026-12-29 avec 20 modèles Ollama (docs/retours-2026-12-29/retours.md) ; comportement décrit dans docs/installation.md, « Premier lancement long ».
+
+- source_spec: spec-harness-lab-corrections-2-10 (2026-12-31)
+  summary: Prompt système enregistré vide : le texte par défaut est remis (voulu), mais le tiroir dit « Prompt système enregistré. » et ne propose pas « Annuler ».
+  evidence: Rejoué dans Edge le 2026-12-31 ; brick-editors.js, `savePrompt` ne teste que `text === null`.
+  closed: C1, PR 394 (2026-12-31).
+
+- source_spec: spec-harness-lab-corrections-2-10 (2026-12-31)
+  summary: Barre du bas à 840-911 px (1280 et 1366 px zoomés à 150 %) : scénario (32 à 48 px) et nom du modèle (24 à 32 px, pastille comprise) illisibles, alors que la jauge garde 239 à 365 px.
+  evidence: Mesuré dans Edge le 2026-12-31, mode normal et projection. Variante A retenue.
+  closed: C2, PR 395 (2026-12-31).
+
+- source_spec: spec-harness-lab-corrections-2-10 (2026-12-31)
+  summary: Allemand, la page défile en largeur de 5 px à 853 px et de 18 px à 840 px. Cause : le menu d'affichage (`display-menu`) de la barre du haut, pas la barre du bas.
+  evidence: Mesuré dans Edge le 2026-12-31. Même zone que « débordements en projection (ui_language de…) » du run du 2026-12-18.
+  closed: C2, PR 395 (2026-12-31).
+
+- source_spec: lot T (2026-12-31)
+  summary: Projection en allemand à 1440 px : 27 px de défilement en largeur ; la barre du haut déborde quand `ui_language` suit `linked_view` et `h5`.
+  evidence: Parcours complet du lot T ; non remesuré pour la fiche.
+  closed: C2, PR 395 (2026-12-31) : barre du haut corrigée de 700 à 1920 px.
+
+- source_spec: T12 (2026-12-31)
+  summary: Jauge au premier palier : « (60 %) » coupé sous 1280 px, de 1481 à environ 1600 px, et en projection au-delà de 1880 px. Avec un volet lié ou en projection, « Réinitialiser » se réduit à son symbole et la légende de la jauge disparaît plus tôt.
+  evidence: Revue et E2E `h5` de T12 ; le contrôle ne couvre que 1280 à 1440 px.
+  closed: C4, PR 397 (2026-12-31), pour la projection au-delà de 1880 px seulement ; le reste est dans l'entrée suivante.
+
+- source_spec: C4 (2026-12-31)
+  summary: Jauge en mode normal, chiffres coupés par endroits. Au repos, à 1707 px (2560 px à 150 %) : « % » coupé en allemand, et « (60 %) » dans les trois langues ; « (60 %) » coupé aussi à 1800 px (fr, de) et 1840 px (de). Avec un volet lié : « % » coupé en allemand à 1707 et 1840 px, « (60 %) » jusqu'à 1900 px en français et 1980 px en allemand. Sous 1280 px, « (60 %) » non remesuré.
+  evidence: Mesuré dans Edge en revue de C4, identique sur `main`. Non corrigé : le mode normal ne devait pas changer.
+
+- source_spec: lot T (2026-12-31)
+  summary: À 390 px, la barre du bas dépasse la fenêtre d'environ 260 px et les ateliers sont trop étroits.
+  evidence: E2E de T12 (la barre est plus large que la fenêtre). Le téléphone n'est pas une cible de la démo.
+
+- source_spec: lot T (2026-12-31)
+  summary: Page Diagnostic : la cause brute du fournisseur s'affiche sous le message traduit. Interrupteur : aucun message en cas d'échec réseau (antérieur au lot).
+  evidence: Constats de revue du lot T.
+
+- source_spec: T6 (2026-12-31)
+  summary: Mémoire libérée dans un autre onglet : le bouton « Télécharger » n'apparaît qu'au prochain état reçu.
+  evidence: Constat de revue de T6.
+
+- source_spec: T3 (2026-12-31)
+  summary: Futur déploiement cloud : si l'horloge du navigateur retarde, un brouillon tapé juste après « Réinitialiser » peut se perdre au rechargement.
+  evidence: Constat de revue de T3 ; sans effet en local (même horloge). À reprendre avec le lot I.
+
+- source_spec: lot T (2026-12-31)
+  summary: E2E : `model_switch` échoue après `clavier_lecteur` (ordre) ; aléas de `security_module`, `iam` (cause non établie) et `model_catalog` (« Route.fulfill: Route is already handled »).
+  evidence: Parcours complet du lot T ; `model_catalog` vert deux fois seul.
+
+- source_spec: T5 et T11 (2026-12-31)
+  summary: GIF et vidéo du README antérieurs au lot T ; `legend_text` encore servi mais plus affiché.
+  evidence: tools/demo demande Qwen3.5-2B, absent des modèles autorisés, et compose.py écrit ses nombres en dur.
+
+- source_spec: C2 (2026-12-31)
+  summary: Pendant un tour, dès 1000 px, la page défile en largeur : les mentions « Disponible hors d'un tour. » des boutons grisés de la barre du bas dépassent (145 px à 1280, 71 à 1440, 18 à 1920, en français).
+  evidence: Mesuré dans Edge le 2026-12-31 ; antérieur à C2, présent en 2.10.0. Prévu : story C4 de la fiche, accord d'Anaël à donner.
+
+- source_spec: C2 (2026-12-31)
+  summary: Sous 1200 px, le bouton « Affichage » se réduit à « ◐ FR » sans infobulle ; son nom accessible reste.
+  evidence: Contrôle ciblé des corrections de revue. Prévu : story C4.
+  closed: C4, PR 397 (2026-12-31).
+
+- source_spec: C2 (2026-12-31)
+  summary: /llm en projection à 911 px : 59 px de défilement (`span.dist-value`). Accueil à 640 px : 10 à 12 px.
+  evidence: Revue de C2 ; aucun des deux ne vient de la barre du haut.

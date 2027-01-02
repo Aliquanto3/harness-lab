@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 import yaml
-from fake_engine import FakeEngine, booted_session
+from fake_engine import FakeEngine, booted_session, scenario_ids
 from pydantic import SecretStr
 from test_bricks import _client
 from test_cloud import SENTINEL, Provider
@@ -109,13 +109,6 @@ def marked(tmp_path, monkeypatch) -> Path:
     return content
 
 
-def _known() -> dict[str, set[str]]:
-    """Every id `scenarios.yaml` names, known."""
-    data = _load(CONTENT / "scenarios.yaml")
-    fields = ("bricks", "tools", "mcp_servers", "skills", "hooks")
-    return {f: {i for s in data["scenarios"].values() for i in s.get(f) or []} for f in fields}
-
-
 def _expected(lang: str, french: str) -> str:
     return french if lang == "fr" else _mark(lang) + french
 
@@ -132,7 +125,7 @@ def test_each_loader_reads_its_language_not_the_setting(marked, lang):
     config.save_setting("language", _other(lang))
     french_scenarios = _load(CONTENT / "scenarios.yaml")
 
-    program = load_scenarios(_known(), lang)
+    program = load_scenarios(scenario_ids(), lang)
     assert program.program[0].title_text == _expected(
         lang, french_scenarios["program"][0]["title_text"]
     )
@@ -518,8 +511,8 @@ def test_every_label_an_instruction_cites_is_one_of_its_language(lang):
     """A label quoted in an `en` or `de` instruction is a label of that language's catalogues,
     as many as the French instruction quotes; its quotation marks are the language's."""
     french_values, values = _catalogue_values("fr"), _catalogue_values(lang)
-    french = load_scenarios(_known(), "fr").scenarios
-    for scenario_id, scenario in load_scenarios(_known(), lang).scenarios.items():
+    french = load_scenarios(scenario_ids(), "fr").scenarios
+    for scenario_id, scenario in load_scenarios(scenario_ids(), lang).scenarios.items():
         text, french_text = scenario.full_text, french[scenario_id].full_text
         assert "«" not in text and "»" not in text, scenario_id
         quotes, french_quotes = _quoted(text, lang), _quoted(french_text, "fr")
@@ -544,7 +537,7 @@ def test_the_fallbacks_cite_the_labels_of_their_language(lang):
     ui = load_ui_texts(lang)["main"]
     replay, clear = f"⋯ › {ui['chat']['replay_last']}", ui["chat"]["clear"]
     assert "force" not in ui
-    scenario = load_scenarios(_known(), lang).scenarios
+    scenario = load_scenarios(scenario_ids(), lang).scenarios
     for scenario_id in FALLBACK_SCENARIOS:
         assert _q(replay, lang) in scenario[scenario_id].visible_text, scenario_id
     forced = {"en": r"(?i)\bforc|\barm\b|“Arm”", "de": r"(?i)erzwing|scharf"}[lang]
@@ -582,11 +575,15 @@ def test_a_scenario_is_played_in_the_sessions_language(lang):
     )
     bricks = [e.payload for e in get_journal().events_since(mark) if e.kind == "bricks_changed"]
     card = next(b for b in bricks[-1]["bricks"] if b["id"] == "tools")
-    assert card["explanation_text"] == load_brick_content("tools", lang).explanation_text
+
+    def explained(language: str) -> list:
+        return load_brick_content("tools", language).model_dump()["explanation_text"]
+
+    assert card["explanation_text"] == explained(lang)
     assert card["label_text"] == BRICK_NAMES.get(lang, {"tools": "Outils"})["tools"]
     if lang != "fr":
         assert entry["title_text"] != "Outils natifs"
-        assert card["explanation_text"] != load_brick_content("tools", "fr").explanation_text
+        assert card["explanation_text"] != explained("fr")
     session.close()
 
 
@@ -607,8 +604,8 @@ def test_german_agent_eval_open_view_label_is_quoted_and_cited_by_scenario() -> 
     """D7: the button label quotes the view name; the scenario cites it with nested quotes."""
     ui = _load(CONTENT / "i18n" / "de" / "ui.yaml")
     label = ui["main"]["agent_case"]["form"]["open_view"]
-    assert label == "\u201eAgent bewerten\u201c öffnen"
+    assert label == "\u201eBewertung\u201c öffnen"
     scenarios = _load(CONTENT / "i18n" / "de" / "scenarios.yaml")["scenarios"]
-    assert "\u201e\u201aAgent bewerten\u2018 öffnen\u201c" in " ".join(
+    assert "\u201e\u201aBewertung\u2018 öffnen\u201c" in " ".join(
         scenarios["eval_case"]["trainer_notes_text"].split()
     )
