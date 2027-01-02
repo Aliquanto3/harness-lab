@@ -2,6 +2,13 @@
 # Effort : S, M ou L. Exécution : locale, cloud seulement, ou les deux (décision d'Anaël du
 # 2026-12-20). Contrats partagés, vagues et décisions à trancher : SPEC.md. Lignes relues sur
 # main à f9398d3c le 2026-12-20. (mixte) : une partie se rejoue par Anaël sur le PC cible.
+#
+# Réaligné le 2027-01-02 sur main de1f3e4e (v2.11.0 + lot V), PR #443 supposée fusionnée.
+# Champ `realignment` : ce qui a changé dans le code depuis l'écriture ; il l'emporte sur le reste
+# de la fiche, à transmettre avec elle. Les numéros de ligne d'origine sont périmés
+# (app_session.py 18 632 lignes, app.js 9 361) : chercher le symbole nommé.
+# Livrées : N6, N7, Q7, Q13, Q14, et les bancs N0, Q0, Q10, dont les mesures restent à faire.
+# Restent : N1 à N5, N8, Q1 à Q6, Q8, Q9, Q11, Q12, Q15 à Q17.
 
 # ---------- Lot N : serveur local au format chat, et restes des modèles servis ----------
 - id: "N0"
@@ -99,6 +106,18 @@
     - tests/test_local_chat.py
   depends_on: ["N0"]
   wave: V2
+  realignment:
+    - >-
+      Bloquée par une mesure d'Anaël : rapport-essai-n0.md est « provisoire » (aucun serveur
+      lancé, aucun modèle chargé). Commande 1 du rapport : elle dit si l'appel d'outil
+      revient structuré par la voie chat.
+    - >-
+      Différence à tenir avec un fournisseur cloud : config.py accepte déjà un
+      [[cloud.providers]] en http sur la boucle locale (is_loopback), traité comme du cloud
+      (clé, avertissement, coût, mémoire nulle). `openai_compatible` est au contraire un
+      serveur local découvert : ni clé, ni avertissement, ni coût, mémoire comptée. Une
+      adresse déjà déclarée comme fournisseur cloud n'est pas proposée une seconde fois
+      comme serveur local ; un test le vérifie.
 
 - id: "N2"
   title: "Choisir la voie d'un modèle servi, page Modèles et session"
@@ -142,6 +161,16 @@
     - "E2E : s_local_chat"
   depends_on: ["N1"]
   wave: V3
+  realignment:
+    - >-
+      Le modèle se choisit à deux endroits : la page Modèles (lignes et tiroirs, S19) et le
+      menu de l'en-tête (static/model-menu.js, modelEntries, T5). La voie se choisit dans le
+      tiroir ; le menu de l'en-tête montre la voie gardée et propose les deux quand elles
+      existent.
+    - >-
+      Repères : AppSession._install, _install_cloud, _engine_factory, _call_model_local et
+      _call_model_chat. Si L2 est fusionnée avant (ordre possible tant que N0 n'est pas
+      mesuré), partir de ses cibles (session/targets.py).
 
 - id: "N3"
   title: "« Ce que le serveur en fait » : le prompt formé par le serveur"
@@ -177,6 +206,10 @@
     - "LocalChatEngine.apply_template"
   depends_on: ["N2"]
   wave: V4
+  realignment:
+    - >-
+      Bloquée par N0 (commande 1, `apply_template.status`) : si le serveur ne montre pas son
+      gabarit, seule la phrase est livrée.
 
 - id: "N4"
   title: "Scénario « Qui applique le gabarit ? »"
@@ -184,7 +217,8 @@
     Effort S. Exécution : locale. Un scénario court du programme (après LLM nu) : la même
     question en texte brut puis en format chat sur le même modèle servi ; l'apprenant compare
     le Contexte LLM des deux tours (tokens exacts ou estimés, gabarit visible ou formé par le
-    serveur). Consigne en trois blocs (E3), ligne « À faire » (A1). Sans serveur local, le
+    serveur). Consigne en trois blocs (E3), ligne « À faire » (`todo_text`), résumé
+    (`brief`) et parcours guidé (`do_steps_text`, `guide_steps`). Sans serveur local, le
     scénario reste lisible et dit qu'il faut lancer llama-server (guide existant).
   spec_checkpoint: true
   invoke_dev_with: >-
@@ -205,6 +239,16 @@
     - "scénario served_template (fr, en, de)"
   depends_on: ["N3"]
   wave: V5
+  realignment:
+    - >-
+      Parcours guidé obligatoire (lot V). Mot à ajouter à session/guide.py : une condition «
+      voie choisie » (par exemple `serving_mode:chat`), avec son test. Sans serveur local,
+      la première étape le dit et « Scénario suivant » reste offert.
+    - >-
+      Place : le module 1 a déjà quatre scénarios en 45 min. Un cinquième qui demande un
+      serveur lancé bloquerait un apprenant seul : le ranger dans `transverse`, et réaligner
+      les comptes (tests/test_scenarios.py, tests/test_guide_content.py). Écart avec « court
+      du programme (après LLM nu) », à relire au point de contrôle.
 
 - id: "N5"
   title: "LFM3 en direct (mixte), si l'essai N0 le permet"
@@ -234,6 +278,16 @@
   names_to_create: []
   depends_on: ["N0"]
   wave: V2
+  realignment:
+    - >-
+      Bloquée par une mesure d'Anaël : rapport-essai-n0.md est « provisoire » (aucun serveur
+      lancé, aucun modèle chargé). Commande 2 du rapport. La décision 7 demande aussi
+      l'accord d'Anaël pour changer la version.
+    - >-
+      Risque nouveau : models/layer_reader.py (S11, S24) lit les poids couche par couche
+      avec la bibliothèque ggml-base livrée dans llama-cpp-python. Un changement de version
+      peut casser l'atelier LLM sans toucher au tour. Ajouter aux tests verts :
+      test_layer_reader.py, test_llm_layers.py, test_llm_witness.py, sur un vrai GGUF.
 
 - id: "N6"
   title: "SmolLM3 servi : la règle d'aller-retour sur la branche qwen3"
@@ -354,6 +408,15 @@
     - "paramètre kv_cache_type de LlamaCppEngine"
   depends_on: ["N0", "N5"]
   wave: V6
+  realignment:
+    - >-
+      Bloquée par une mesure d'Anaël : rapport-essai-n0.md est « provisoire » (aucun serveur
+      lancé, aucun modèle chargé). Commande 3 du rapport : elle fixe le défaut.
+    - >-
+      Le modèle témoin de l'atelier LLM (session/llm_witness.py, chargé en processus) reste
+      en f16, avec sa fenêtre à lui : le réglage ne vaut que pour le modèle de la
+      conversation. Un test le vérifie. Repères : Config.context_window, _engine_factory
+      (deux appels), probe.kv_bytes_per_token.
 
 - id: "Q0"
   title: "Banc (mixte) : lire, importer et indexer des documents de l'apprenant sur le PC cible, essai docling-rs"
@@ -466,6 +529,7 @@
     La voie de lecture est celle que Q0 a retenue. Voie principale : docling-rs en texte
     seul pour les PDF et le Word, dans le module facultatif docs à version figée. Sans ce
     module installé, le PDF est grisé avec sa raison (« Installez le module documents ») et
+    le bouton « Installer » existant et
     le Word est lu par la bibliothèque standard. Si Q0 a retenu le repli, la lecture passe par
     pypdf et la bibliothèque standard. Un PDF sans texte est refusé avec un renvoi vers
     « Pages scannées » (Q16). Rien n'est encore branché sur l'atelier ni sur la brique.
@@ -521,21 +585,35 @@
     - tests/test_user_docs.py
   depends_on: ["Q0"]
   wave: V1
+  realignment:
+    - >-
+      Mesures de Q0 absentes (rapport-banc-q0.md : tous les critères « à mesurer »).
+      Décision 13 du SPEC, à prendre par Anaël : livrer d'abord le texte, le Markdown et le
+      Word par la bibliothèque standard, sans dépendance ni mesure, PDF grisé ; puis
+      brancher le PDF quand Q0 est mesuré. Recommandé : aucune autre mesure ne retient Q2 à
+      Q6.
+    - >-
+      L'extra `docs` s'enregistre aussi dans src/harness_lab/extras.py (EXTRAS_MB pour la
+      taille, MODULES pour la détection) : sinon ni le bouton « Installer », ni
+      l'installation complète (S12, S13) ne le voient. Mettre à jour docs/installation.md.
+      Repères : config.data_dir, config.rag_lab_dir, _rag_lab_work_copy, models/probe.py.
 
 - id: "Q2"
   title: "Mes documents dans l'Atelier RAG"
   description: >-
-    Effort M. Exécution : les deux. Dans « 1 Construire », un panneau « Mes documents » à côté
-    de la copie de travail : importer, lister (titre, format, taille, date), retirer, « Effacer
+    Effort M. Exécution : les deux. En haut de l'onglet « Construire », au-dessus de la
+    chaîne, un panneau « Mes documents » : importer, lister (titre, format, taille, date), retirer, « Effacer
     mes documents ». Un choix « Corpus : Exemplia | Mes documents » ; la chaîne lit alors les
     documents de l'apprenant (Pipeline.corpus = "user"), marqués « document de l'apprenant,
     non fiable » dans le focus. Jeu de questions, diagnostic du bon extrait et Évaluer sont
     indisponibles sur Mes documents, avec leur raison écrite (pas de réponse attendue). En
-    attendant Q3, toute étape cloud sur Mes documents est refusée comme la copie de travail
-    aujourd'hui.
+    attendant Q3, Mes documents suit la garde de la copie de travail (PR #443) : aucun texte
+    ne part vers un modèle cloud, seule la question part encore. L'onglet « Découvrir »,
+    ouvert par défaut, reste sur Exemplia et le dit ; les attaques de la page Sécurité
+    aussi.
   invoke_dev_with: >-
     Sonnet. rag/lab.py:911 (Pipeline), :2690 (_reads_work_copy : même mécanique pour le
-    corpus), :5645 (garde cloud actuelle) ; rag/user_docs.py (Q1, read_texts) ; rag.js:1785-1860
+    corpus), garde cloud actuelle (voir `realignment`) ; rag/user_docs.py (Q1, read_texts) ; rag.js:1785-1860
     (contrôles de la copie de travail, #rag-copy) et rag.html ; content/rag_lab.yaml section
     user_docs (fr, en, de). Les vecteurs et index de Mes documents vont sous
     user_docs_dir(owner), jamais sous rag_lab_dir partagé. Raisons grisées par reasons.js
@@ -561,15 +639,35 @@
     - "E2E : s_rag_lab_user_docs"
   depends_on: ["Q1"]
   wave: V2
+  realignment:
+    - >-
+      Dépend de la PR #443. Sa garde tient en un point : _rag_lab_ask (app_session.py)
+      reçoit `corpus_changed`. Q2 fait valoir `corpus_changed` pour toute chaîne dont
+      Pipeline.corpus vaut « user », même sans copie de travail modifiée, et passe par les
+      mêmes sorties : LabDeps.corpus_stays_here, UpdateRun._model_writes,
+      _rag_lab_compressor, _rag_lab_rebuild_blocked, juge cloud (_rag_copy_runs), décisions
+      cloud (_decision). tests/test_rag_lab_cloud_copy.py est rejoué sur les deux sources.
+    - >-
+      Place : la copie de travail (#rag-copy) est au bas de « Construire », dans « Coûts en
+      trois temps » ; « Mes documents » n'y va pas, il serait introuvable. La copie de
+      travail modifie Exemplia et ne s'applique pas à Mes documents : ses boutons sont
+      grisés avec cette raison.
+    - >-
+      Les attaques ont quitté l'atelier pour /security#rag. Repères : rag.html
+      (#rag-panel-discover, #rag-panel-build), rag.js, Pipeline et _reads_work_copy dans
+      rag/lab.py.
 
 - id: "Q3"
   title: "Autoriser l'envoi de mes documents à un fournisseur cloud"
   description: >-
-    Effort M. Exécution : les deux (garde des envois cloud). Toute étape qui enverrait du
-    texte de l'apprenant (Mes documents ou copie de travail) à un fournisseur cloud est
-    refusée tant que l'apprenant n'a pas autorisé ce fournisseur pour cette séance :
-    génération par un modèle cloud actif, compréhension de la requête et HyDE, décisions
-    System One cloud, juge cloud, embedding ou reranking cloud (Q8). Le refus dit quoi
+    Effort M. Exécution : les deux (garde des envois cloud). La PR #443 refuse déjà tout
+    envoi de la copie de travail modifiée à un modèle cloud. Q3 transforme ce refus sans
+    issue en autorisation : toute étape qui enverrait du texte de l'apprenant (Mes documents
+    ou copie de travail) à un fournisseur cloud est refusée tant que l'apprenant n'a pas
+    autorisé ce fournisseur pour cette séance. Étapes concernées : génération par un modèle
+    cloud actif, compression « résumé », décisions System One cloud, juge cloud,
+    reconstruction et mise à jour par un modèle, embedding ou reranking cloud (Q8). La
+    question seule (réécriture, HyDE) part comme aujourd'hui, et l'encadré le dit. Le refus dit quoi
     partirait et chez qui ; un bouton « Autoriser {fournisseur} pour cette séance » ouvre un
     encadré dans la page (aucune fenêtre par-dessus) qui dit : ce qui part, chez qui, que
     HarnessLab ne retire pas les données personnelles, que l'autorisation tombe au
@@ -580,8 +678,8 @@
     Opus (sécurité, transverse ; spec relue avant le code). Contrat : _docs_cloud_allowed,
     intention allow_docs_cloud{provider}, événement user_docs_cloud_allowed, clé de refus
     rag.user_docs.cloud_consent (décision 4 : séance seulement). Points de départ :
-    rag/lab.py:5645-5647 (garde actuelle, à généraliser à toutes les étapes cloud de la
-    chaîne), :102 (options de requête, modèle actif), rag/evaluation.py:249 (CloudOption,
+    la garde de la PR #443 (voir `realignment`), à rendre conditionnelle, jamais à réécrire
+    ; rag/evaluation.py:249 (CloudOption,
     juge cloud) ; app_session.py (état de séance, à côté de _rag_lab_work_copy l.11019) ;
     rag.js (raison et encadré). Le texte passe par reasons.js. Si J10 est fusionnée,
     l'encadré reprend ses rangées chiffrées (N extraits, X Mo, fournisseur, coût estimé) ; la
@@ -611,13 +709,34 @@
     - tests/test_user_docs_cloud.py
   depends_on: ["Q2"]
   wave: V3
+  realignment:
+    - >-
+      Dépend de la PR #443. Points à rendre conditionnels à l'autorisation du fournisseur :
+      _rag_lab_ask, LabDeps.corpus_stays_here, _rag_lab_compressor,
+      _rag_lab_rebuild_blocked, _rag_copy_runs (juge), _decision.
+      GenerationAsk.question_only ne change pas. Un seul calcul de l'autorisation, lu par
+      tous.
+    - >-
+      Textes à remplacer par la clé unique rag.user_docs.cloud_consent :
+      rag_lab.generation.work_copy, rag_lab.decision.work_copy,
+      session.rag_lab.rebuild_work_copy, judge_work_copy, work_copy_note et
+      compress_work_copy (fr, en, de). tests/test_rag_lab_cloud_copy.py devient le cas «
+      sans autorisation » et reste vert à la clé près.
+    - >-
+      Après autorisation, une structure reconstruite depuis la copie suit toujours
+      rag/set_aside.py : elle disparaît avec la copie. L'autorisation ne change pas cette
+      règle.
+    - >-
+      Encadré commun avec J10 : rangées chiffrées de J10 si elle est fusionnée, portée «
+      séance » de Q3.
 
 - id: "Q4"
   title: "Mes documents dans la brique RAG du Harnais"
   description: >-
-    Effort M. Exécution : les deux. Sur la carte RAG du Harnais, une sous-option « Index :
+    Effort M. Exécution : les deux. Dans le tiroir de la brique RAG du Harnais, une
+    sous-option « Index :
     corpus de démonstration | mes documents ». « Mes documents » construit l'index de
-    l'apprenant depuis la carte (même bouton, même attente annoncée que l'index livré) dans
+    l'apprenant depuis le tiroir (même bouton, même attente annoncée que l'index livré) dans
     user_docs_dir(owner)/index.sqlite ; les extraits entrent au Contexte LLM en rag_excerpt
     marqués « document de l'apprenant, non fiable ». Modèle cloud actif : même autorisation
     que Q3, sinon la brique est indisponible avec sa raison écrite.
@@ -626,7 +745,7 @@
     (construction depuis la carte), :8344 (_rag_current_retriever), :8371 (_rag_search) ;
     config.py:1684 (rag_index_path, l'index livré ne change pas). Si J6 ou J9 sont du même
     run, partir de leur code fusionné (embedding actif, index cloud) ; content/bricks/rag.yaml et
-    surcouches ; app.js (carte RAG). Sous-option rag.index_source ; l'index de l'apprenant
+    surcouches ; app.js (brickDetail, tiroir de la brique RAG). Sous-option rag.index_source ; l'index de l'apprenant
     n'a pas de langue (un seul par propriétaire). Tests : test_rag.py et test_rag_review.py à
     garder verts ; nouveaux tests (index de l'apprenant construit, puis retiré par « Effacer
     mes documents » : brique indisponible avec raison). E2E : rag et rag_rerank à garder
@@ -638,7 +757,8 @@
       Construire l'index » puis pose une question, Then l'Orchestration montre la recherche
       dans l'index de l'apprenant et le Contexte LLM des extraits marqués non fiables.
     - >-
-      Given « mes documents » choisi et aucun document, When la carte RAG s'affiche, Then la
+      Given « mes documents » choisi et aucun document, When le panneau des briques
+      s'affiche, Then la
       brique est indisponible et sa raison est écrite (« Importez un document dans l'Atelier
       RAG »).
   names_to_create:
@@ -646,21 +766,35 @@
     - "E2E : s_rag_user_docs"
   depends_on: ["Q3"]
   wave: V4
+  realignment:
+    - >-
+      Sur la ligne de la brique : « mes documents » quand ce choix est actif, et la raison
+      quand elle bloque (S17). Le reste est dans le tiroir. Repères : _rag_index_path,
+      _rag_index_state, _rag_current_retriever, _rag_search, _rag_rerank_step.
+    - >-
+      J6 est livrée : partir du modèle d'embedding actif. Avec un embedding cloud (J9),
+      construire l'index de Mes documents envoie leur texte : l'autorisation de Q3 est
+      demandée avant, pas seulement à la question.
 
 - id: "Q5"
   title: "Passages suspects signalés à l'import"
   description: >-
     Effort M. Exécution : locale (classifieur d'injection local, extra garde-fous). À
-    l'import, chaque passage d'un document de l'apprenant passe par Prompt Guard 2 ; le
+    l'import, chaque passage d'un document de l'apprenant passe par le classifieur
+    d'injection actif (par défaut Prompt Guard OSS de NeuralTrust, licence MIT, sans jeton)
+    ; le
     nombre de passages suspects s'affiche sur le document, et chaque passage suspect porte un
     badge dans le focus. Un choix « Écarter les passages suspects » les retire de la chaîne.
-    Sans l'extra ou sans jeton, l'option est grisée avec sa raison écrite. Le texte dit que
-    ce signalement ne bloque rien et que HarnessLab ne mesure pas son taux d'erreur.
+    Sans l'extra garde-fous, ou sans le modèle téléchargé, l'option est grisée avec sa
+    raison écrite et son bouton. Le texte dit que ce signalement ne bloque rien et que le
+    classifieur manque des injections, avec les chiffres du banc déjà affichés par la brique
+    Garde-fous.
   invoke_dev_with: >-
-    Sonnet. guardrails/injection.py:105 (PromptGuardGuardrail), guardrails/availability.py
+    Sonnet. guardrails/injection.py (InjectionGuardrail, InjectionFactory),
+    session/active_models.py (modèle d'injection choisi, clé guardrail_injection), guardrails/availability.py
     (raison d'indisponibilité) ; rag/user_docs.py (UserDoc.suspect_chunks) ; rag.js (badge,
-    liste de Q2). Texte : même formulation que B3 (« HarnessLab ne mesure pas leur taux
-    d'erreur ») ; renvoi au module Sécurité (E1) sans le dupliquer. Mémoire : le classifieur
+    liste de Q2). Texte : reprendre les chiffres déjà écrits dans content/messages.yaml
+    (raison sur les classifieurs, S15), sans les recopier ailleurs ; renvoi au module Sécurité (E1) sans le dupliquer. Mémoire : le classifieur
     passe par le créneau des garde-fous existant. Tests : faux classifieur (jamais de
     téléchargement) : passage suspect compté, écarté sur demande, extra absent → raison.
     E2E : s_rag_lab_user_docs étendu avec le faux classifieur s'il est branchable, sinon
@@ -681,6 +815,14 @@
     - "option exclude_suspect"
   depends_on: ["Q2"]
   wave: V3
+  realignment:
+    - >-
+      S15 a remplacé le modèle sous licence Meta par un modèle libre par défaut et laisse
+      choisir. Le compte de passages suspects garde le nom du modèle qui l'a fait ; un
+      changement de modèle le marque « à refaire ». Mesuré depuis
+      (rapport-banc-garde-fou-injection.md, petit jeu écrit pour HarnessLab) : en français,
+      NeuralTrust trouve 31 injections sur 40, Prompt Guard 2 en trouve 2 sur 40. Un
+      document sans passage signalé n'est donc pas « sûr » : le dire.
 
 - id: "Q6"
   title: "HyDE dans la brique RAG du Harnais"
@@ -690,7 +832,8 @@
     brique RAG : avant la recherche, un appel au modèle actif écrit une réponse courte, qui est
     cherchée comme un passage. L'Orchestration montre cet appel (step {turn}.rag.hyde), son
     texte, ses tokens, sa durée et son coût ; il compte dans la borne d'appels du tour
-    (max_calls, NFR-8). Avec Mes documents et un modèle cloud : autorisation de Q3.
+    (max_calls, NFR-8). L'appel HyDE n'envoie que la question ; avec Mes documents et un
+    modèle cloud, c'est l'envoi des extraits trouvés qui demande l'autorisation de Q3.
   invoke_dev_with: >-
     Opus (événements du tour, amendement d'AD-2 et d'AD-10). Points de départ :
     app_session.py:8371 (_rag_search), :1016 (_rag_rerank, modèle de sous-option) ;
@@ -715,6 +858,13 @@
     - "E2E : s_rag_hyde"
   depends_on: ["Q4"]
   wave: V5
+  realignment:
+    - >-
+      La sous-option est dans le tiroir de la brique RAG (app.js, brickDetail). HyDE suit la
+      règle « question seule » de l'atelier (GenerationAsk.question_only) : aucun extrait
+      dans cet appel.
+      Repères : _rag_search, _rag_rerank_step. Ajouter le step `rag.hyde` aux étapes
+      qu'ouvre le parcours guidé seulement si un scénario s'en sert.
 
 - id: "Q7"
   title: "Self-RAG dans l'Atelier RAG"
@@ -794,6 +944,16 @@
     - "options d'étape embedding=cloud et rerank=cloud"
   depends_on: ["Q3", "J9"]
   wave: V4
+  realignment:
+    - >-
+      Ordre : après la recette de J9 et J10 par Anaël (clé réelle). C'est l'option B de la
+      décision 4 du lot J, reportée à ce moment ; Q8 lève alors la raison « réservé à la
+      brique RAG dans cette version ». Si J9 ou J11 n'est pas livrée, sa moitié de Q8 est
+      reportée dans deferred-work.md.
+    - >-
+      Sur la copie de travail modifiée aussi, l'embedding et le reranking cloud passent par
+      l'autorisation de Q3 : la PR #443 ne les couvre pas, puisqu'ils n'existent pas encore.
+      Cas à ajouter à tests/test_rag_lab_cloud_copy.py.
 
 # --- Chantiers ajoutés le 2026-12-20 (structures par un modèle, OKF, recherche agentique,
 # pages en images). Mêmes règles que ci-dessus.
@@ -810,11 +970,13 @@
     construit avant la séance et se retrouve au lancement suivant.
     (2) Avant tout lancement, la carte montre l'estimation : nombre d'appels, tokens, dollars
     si le modèle est cloud, durée si le modèle est local. L'apprenant confirme ensuite.
-    (3) La reconstruction passe par la garde de Q3. C'est vrai aussi pour la copie de travail
-    sur Exemplia : aujourd'hui, rien n'y est demandé.
+    (3) La reconstruction passe par la garde de Q3. C'est vrai aussi pour la copie de
+    travail sur Exemplia : depuis la PR #443, elle y est refusée ; Q3 la rend possible sur
+    autorisation.
     (4) La progression reste visible (N éléments sur M), et « Arrêter » garde l'état d'avant.
-    Si le modèle est local et que le texte dépasse la borne, l'option est grisée et sa
-    raison est écrite.
+    Si le modèle est local et que le texte de Mes documents dépasse la borne, l'option est
+    grisée et sa raison est écrite. La reconstruction locale d'Exemplia, possible
+    aujourd'hui, le reste.
   spec_checkpoint: true
   invoke_dev_with: >-
     Opus (transverse : atelier, session, quatre cartes ; garde de sécurité). Points de départ :
@@ -826,8 +988,8 @@
       wiki.py:467, graph.py:855, raptor.py:446 ;
     - prix : models/cloud_base.py:299 (call_cost) ;
     - session : app_session.py:11098 (rebuild_rag_lab_contexts) et l.11389
-      (_rag_lab_rebuild_blocked, qui ne regarde aujourd'hui que la présence d'un modèle,
-      à compléter par la garde de Q3) ; cartes l.11217, 11284, 11435 et 11519 ;
+      (_rag_lab_rebuild_blocked, qui refuse déjà un modèle cloud sur une copie modifiée, à
+      rendre conditionnelle par Q3) ; cartes l.11217, 11284, 11435 et 11519 ;
     - web/app.py:785 (rag_lab_rebuild) ;
     - front : rag-wiki.js, rag-tree.js, rag-graph.js, rag-raptor.js (l'estimation avant
       confirmation, sans fenêtre par-dessus).
@@ -861,6 +1023,17 @@
     - tests/test_rag_lab_user_structures.py
   depends_on: ["Q3", "Q10"]
   wave: V4
+  realignment:
+    - >-
+      Mesures de Q10 absentes (banc-structures-locales.md, faux générateur) : ni
+      live_rebuild_max_chars ni local_rebuild_s_per_call n'existent dans le code. Q9 part
+      quand même, en cloud. Tant que la mesure manque, la construction locale sur Mes
+      documents est grisée : « durée non mesurée sur ce poste ».
+    - >-
+      L'estimation existe pour le wiki (app_session.py et rag-wiki.js) : la généraliser aux
+      trois autres, pas la réécrire. Les structures de Mes documents vont sous
+      user_docs_dir(owner)/structures et ne passent pas par rag/set_aside.py, qui ne
+      concerne que la copie d'Exemplia.
 
 - id: "Q10"
   title: "Banc : construire une structure avec le modèle local sur le PC cible"
@@ -981,6 +1154,11 @@
     - "[rag_lab] wiki_concepts"
   depends_on: ["Q9"]
   wave: V6
+  realignment:
+    - >-
+      L'appel par document envoie son texte : il passe par la même garde que les synthèses
+      (LabDeps.corpus_stays_here et l'autorisation de Q3), avec un cas dans
+      tests/test_rag_lab_cloud_copy.py.
 
 - id: "Q13"
   title: "Exporter le LLM Wiki au format OKF, et sa fiche"
@@ -1101,7 +1279,7 @@
     marqué « document de l'apprenant, non fiable », et les passages signalés par Q5 le sont
     aussi. Avec un modèle cloud, le résultat d'un outil qui porte du texte de l'apprenant ne
     part pas sans l'autorisation de Q3 : l'appel suivant est refusé avant envoi. Le scénario
-    rag_agentic gagne une variante « avec vos documents ».
+    rag_agentic gagne une étape facultative « avec vos documents ».
   invoke_dev_with: >-
     Sonnet. tools/native.py : corpus_files l.144, read_file l.154, search_documents l.208,
     match_lines l.220 (inchangée), CORPUS l.96 ; nouveau USER_DOCS_PREFIX. Lecture par
@@ -1127,6 +1305,12 @@
     - native.USER_DOCS_PREFIX
   depends_on: ["Q4", "Q14"]
   wave: V6
+  realignment:
+    - >-
+      Parcours guidé obligatoire (lot V) : l'étape ajoutée est `optional: true`, présente à
+      la fois dans `do_steps_text` et `guide_steps`, en trois langues. La garde avant
+      l'appel suivant est neuve : la PR #443 ne protège que l'atelier, pas un tour du
+      Harnais.
 
 - id: "Q16"
   title: "Pages scannées et structure : OCR et mise en page sur le poste (docling-rs), pages gardées en images"
@@ -1205,6 +1389,14 @@
     - tests/test_user_docs_images.py
   depends_on: ["Q2", "L8"]
   wave: V5
+  realignment:
+    - >-
+      Mesures de Q0 absentes : le pic mémoire de docs_layout n'est pas connu, la story
+      attend. L8 est rendu (essai-images-cloud.md), pour l'estimation du coût d'une page.
+    - >-
+      Q16 stocke des pages, sans définir de format d'image pour un message : ce contrat
+      appartient à L9. Le téléchargement des modèles suit les boutons existants («
+      Télécharger », avancement lu tiroir fermé, S13).
 
 - id: "Q17"
   title: "RAG sur des images de pages avec un modèle de vision cloud (remplace ColPali)"
@@ -1259,3 +1451,8 @@
     - s_rag_lab_page_images
   depends_on: ["Q16", "Q3", "L9"]
   wave: V6
+  realignment:
+    - >-
+      Seule L9 définit CloudModel.vision, SegmentKind.IMAGE et les parties image. Sans la
+      mesure de Q0, Q17 peut partir sur les images PNG et JPEG seules, à condition que Q16
+      soit livrée dans cette forme réduite : à dire au point de contrôle de Q16.

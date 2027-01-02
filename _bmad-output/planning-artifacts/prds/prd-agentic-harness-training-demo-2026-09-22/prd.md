@@ -2,7 +2,7 @@
 title: PRD — HarnessLab
 status: final
 created: 2026-09-22
-updated: 2026-12-19
+updated: 2027-01-02
 ---
 
 # PRD : HarnessLab
@@ -589,7 +589,7 @@ Toute la liste ci-dessous fait partie de la V1 : Anaël ne présente HarnessLab 
 - **Multi-agent collaboratif** (agents qui dialoguent) : V2. D'ici là, une fiche explique A2A et sa différence avec MCP (décision 11 de l'audit externe du 2026-12-19).
 - **Routage vers des modèles spécialisés** (modèle de décision, image) : V2. D'ici là, une fiche explique le choix du modèle selon la tâche et le réglage d'effort.
 - **Serveur local au format chat** (compatible OpenAI) comme voie visée : V2. En V1, le format chat sert aux modèles cloud (FR-43) ; en local, le texte brut natif montre le gabarit.
-- **RAG avancé** : l'atelier RAG livre déjà en V1.2 HyDE, CRAG, la recherche agentique, PageIndex, le LLM Wiki, un graphe GraphRAG et RAPTOR, précalculés par une règle fixe. Restent en V2 (`_bmad-output/specs/spec-harness-lab-v2-modeles-donnees/`, lot Q, cadré le 2026-12-20) : Self-RAG, HyDE dans le Harnais, les documents de l'apprenant, la construction de ces structures par un modèle, l'export OKF et les pages en images.
+- **RAG avancé** : l'atelier RAG livre déjà en V1.2 HyDE, CRAG, la recherche agentique, PageIndex, le LLM Wiki, un graphe GraphRAG et RAPTOR, précalculés par une règle fixe et reconstructibles par un modèle sur le corpus fictif. Self-RAG et l'export du LLM Wiki au format OKF y sont livrés depuis (lot Q). Restent en V2 (`_bmad-output/specs/spec-harness-lab-v2-modeles-donnees/`, lot Q, réaligné le 2027-01-02) : HyDE dans le Harnais, les documents de l'apprenant, la construction de ces structures par un modèle sur ces documents, et les pages en images.
 - **Indexation de documents propres à l'utilisateur** : V2.
 - **Enregistrement et relecture de sessions dans HarnessLab** : non prévu. Le repli est une vidéo de réunion Teams. Le mémo de séance (FR-46, décision 8 du 2026-12-19) n'est pas une relecture : il liste les scénarios faits, les briques vues, les termes rencontrés et le coût, sans la conversation.
 - **Démonstration client** : conditionnée au succès des sessions internes. C'est la trajectoire qui justifie l'investissement ; NFR-10 et FR-38 la préparent dès la V1.

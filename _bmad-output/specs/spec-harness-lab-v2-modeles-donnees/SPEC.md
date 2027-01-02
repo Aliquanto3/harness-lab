@@ -1,6 +1,6 @@
 ---
 id: SPEC-harness-lab-v2-modeles-donnees
-status: draft — décisions 1 à 11 retenues le 2026-12-20 (3 et 10 remplacées par docling-rs sous réserve de Q0) ; décision 12 (OCRia-nano en option) à trancher après Q0 ; prêt pour le run après les lots A à H
+status: réalignée le 2027-01-02, décision 13 à prendre — décisions 1 à 11 retenues le 2026-12-20 (3 et 10 remplacées par docling-rs sous réserve de Q0) ; décision 12 (OCRia-nano en option) à trancher après Q0 ; N6, N7, Q7, Q13 et Q14 livrées
 companions:
   - stories.yaml
 sources:
@@ -22,6 +22,24 @@ sources:
 > **Contrat canonique.** Ce SPEC et `stories.yaml` disent quoi construire, tester et valider pour les lots N et Q de la V2. Les sources du frontmatter servent à la traçabilité. Les fichier:ligne cités ont été relus dans le code de `main` à `f9398d3c`, le 2026-12-20.
 
 # HarnessLab V2 : modèles servis et données (lots N et Q)
+
+## Réalignement du 2027-01-02
+
+Les fiches ont été relues contre `main` de1f3e4e (v2.11.0, plus le lot V), en supposant la PR #443 fusionnée. Chaque fiche touchée porte un champ `realignment`, qui l'emporte sur son texte d'origine et se transmet avec elle à l'agent. Les numéros de ligne de ce SPEC sont périmés : chercher le symbole nommé. L'ordre de reprise est dans `_bmad-output/implementation-artifacts/run-autonome-j-q-2026-12-20.md`, « Réalignement du 2027-01-02 ».
+
+**Livrées :** N6, N7, Q7, Q13, Q14, et les bancs N0, Q0, Q10, **dont les mesures restent à faire**. **Restent :** N1 à N5, N8, Q1 à Q6, Q8, Q9, Q11, Q12, Q15 à Q17.
+
+- **Panneau des briques** : une ligne par brique et un tiroir (S17), plus de carte dépliée. La ligne porte l'état et ce qui bloque ; les choix, explications et coûts sont dans le tiroir (`app.js`, `brickLine` et `brickDetail`). Partout où ce SPEC dit « la carte » d'une brique, lire « le tiroir ».
+- **Parcours guidé** (lot V) : tout scénario porte `do_steps_text` et `guide_steps`, aux mots de `session/guide.py`. Un test l'exige. N4 et Q15 en tiennent compte.
+- **Garde cloud** : la PR #443 empêche déjà la copie de travail modifiée de partir vers un modèle cloud. Q2 étend cette garde à « Mes documents », Q3 la rend conditionnelle à une autorisation. Aucune ne la réécrit. La question seule part toujours, et l'écran le dit. Q2 attend la fusion de la PR #443.
+- **Place de « Mes documents »** : en haut de « Construire », pas à côté de la copie de travail, qui est au bas de l'onglet.
+- **Extra `docs`** : à inscrire aussi dans `extras.py`, pour le bouton « Installer » et l'installation complète (S12, S13).
+- **Q5** : le classifieur par défaut est libre et sans jeton (S15).
+- **N5** : l'atelier LLM lit les poids par la bibliothèque livrée avec llama-cpp-python ; un changement de version doit aussi passer ses tests. **N8** : le modèle témoin reste en f16.
+- **Q8** part après la recette de J9 et J10. **Q9** part en cloud sans attendre Q10 ; la construction locale sur Mes documents reste grisée tant qu'elle n'est pas mesurée.
+- **Image** : L9 seule en définit le format ; Q16 stocke, Q17 réutilise.
+
+Bloquées par une mesure d'Anaël : N1, N3, N5, N8 (N0), et avec elles N2 et N4 ; le PDF de Q1, et Q16 (Q0).
 
 ## Why
 
@@ -45,7 +63,7 @@ Deux chantiers de la V2 restent ouverts dans le PRD (§ 7.2). Le premier fait d'
 | 2026-12-20 | **Compression du cache KV du LLM local** (story N8). Mesure du jour : Python et l'application web pèsent environ 110 Mo, contre 3,7 Go pour une séance locale. Le cache KV est un levier plus fort qu'une réécriture du code. | L'essai N0 compare q8_0 et f16, puis N8 pose le réglage, éteint ou allumé selon le verdict. |
 | 2026-12-20 | L'objectif « modules de formation à vendre » du brouillon V2 **n'est pas cadré aujourd'hui**. | Hors de ce SPEC. Le brouillon V2 reste du contexte et n'est pas modifié. |
 
-## Ce qui existe déjà (relu dans le code le 2026-12-20)
+## Ce qui existe déjà (relu dans le code le 2026-12-20, corrigé le 2027-01-02)
 
 Ce SPEC ne refait rien de ce qui suit.
 
@@ -57,11 +75,11 @@ Ce SPEC ne refait rien de ce qui suit.
 - **Modèles servis en texte brut** : `LlamaServerEngine` par `/completion` (`servers.py:363`), Ollama par `/api/generate` en mode `raw`. La découverte ne sonde que deux ports (`harness-lab.toml:32-35`, `servers.PROVIDERS` l.57).
 - **Format chat** : le moteur `openai_chat` (`models/openai_chat.py:82`) sert aux modèles cloud seulement (`cloud_api.py:20-41`). Le corps chat est construit à partir de l'entrée cloud active (`app_session.py:4921-4940`, `chat_fields(entry, …)`). Une `base_url` en `http://127.0.0.1` est déjà acceptée (`config.py:204`, `:243`), mais la session traite alors le modèle comme un modèle cloud : clé exigée (`app_session.py:2677-2682`), avertissement, coût, mémoire nulle.
 - **Atelier RAG** (`rag/lab.py`). Les options de l'étape « requête » sont réécriture, décomposition, question de suivi et **HyDE** (l.102, `HYDE_MAX_CHARS` l.186). Les décisions « System One » `router`, `passage_filter` et `grounding_check` s'exécutent en local ou en cloud (l.86, l.133-136). Le préréglage **Corrective RAG** et le repli `retry` / `abstain` existent (l.138, l.472-506). Self-RAG n'existe nulle part.
-- **Copie de travail** : l'atelier accepte déjà des documents tapés dans la page, 20 000 caractères au plus (`rag/workcopy.py:28`). Une décision cloud y est refusée (`rag/lab.py:5645-5647`, « un modèle cloud ne reçoit que le corpus fictif Exemplia »). Aucun envoi de fichier ni aucun lecteur PDF ou DOCX n'existe dans le dépôt.
+- **Copie de travail** : l'atelier accepte déjà des documents tapés dans la page, 20 000 caractères au plus (`rag/workcopy.py:28`). Modifiée, elle ne part vers aucun modèle cloud (PR #443) : génération, compression « résumé », décisions, juge, reconstruction et mise à jour sont sautés ou refusés avec leur raison ; seule la question part. Aucun envoi de fichier ni aucun lecteur PDF ou DOCX n'existe dans le dépôt.
 - **Structures construites par un modèle** : « Reconstruire » existe déjà pour les contextes, PageIndex, le graphe, le wiki et RAPTOR (`RebuildRun`, `rag/lab.py:7291-7302`, aiguillage l.7366-7400). Le modèle actif de l'atelier, local ou cloud, écrit les résumés de l'arbre (l.7403), les synthèses du wiki (l.7450, vocabulaire recalculé par la règle, `wiki.select_concepts` l.277), les entités et relations du graphe (l.7504, `graph.parse_extraction` l.320) et les résumés de RAPTOR (l.7604). Le résultat va sous `rag_lab_dir()/{cible}/{langue}.yaml` (`method: llm`), et « Rétablir » le supprime.
   - La structure suit les documents de la chaîne, copie de travail comprise.
   - Une estimation en tokens existe (`wiki_estimate_tokens`, l.1861), mais aucun coût en dollars n'est montré avant de lancer.
-  - **Aucune garde cloud** : `_rag_lab_rebuild_blocked` (`app_session.py:11389`) ne vérifie que la présence d'un modèle. Une reconstruction par un modèle cloud envoie donc la copie de travail sans rien demander. Q9 branche la reconstruction sur la garde de Q3.
+  - **Garde cloud** (PR #443) : `_rag_lab_rebuild_blocked` refuse un modèle cloud quand la copie de travail est modifiée, et ce qui a été reconstruit depuis la copie disparaît avec elle (`rag/set_aside.py`). Q3 rend ce refus conditionnel, Q9 s'y branche.
   - Le wiki relie ses pages par `[[page]]` (`rag/wiki.py:66`). OKF ne reconnaît pas cette syntaxe comme un lien (voir Q13).
 - **Recherche agentique dans le Harnais** : les outils natifs `search_documents` et `read_file` lisent le corpus actif (`tools/native.py:154`, `:208`, règle `match_lines` l.220, liste `NATIVE_TOOLS` l.244, branchés dans `app_session.py:5360-5368`). Le scénario `rag_agentic`, « RAG injecté ou recherche agentique », fait déjà jouer la même question avec la brique RAG, puis avec l'outil (`content/scenarios.yaml:216-233`). « Comparer deux tours » (`app.js:4631`, textes `ui.yaml:538-550`) montre les contextes, les tokens d'entrée et de sortie et la durée, mais ni le nombre d'appels au modèle, ni ce que chaque tour a lu, ni son coût. L'atelier a son agent à part (`rag/agent_tools.py`, actions `list_files`, `grep`, `read_file`), sans lien avec le Harnais. Les outils du Harnais ne lisent jamais les documents de l'apprenant.
 - **Ports** : `Retriever` (`rag/retriever.py:31`), `Embedder` (`models/embedding.py:25`), `Reranker` (`models/reranker.py:44`). Les modèles d'embedding et de reranking sont locaux (GGUF ou fastembed).
@@ -100,7 +118,7 @@ Un lot = un epic. Identifiants `N0` à `N8` et `Q0` à `Q17` (`stories.yaml`). A
 | Q0 | locale (banc sur le PC cible) | — |
 | Q1, Q2, Q4 | les deux : stockage et index sur le poste, génération par le modèle actif | — |
 | Q3 | les deux : garde des envois cloud | « Vos documents ne partent pas chez {fournisseur} tant que vous ne l'avez pas autorisé. » |
-| Q5 | locale (classifieur local) | « Installez l'extra garde-fous et enregistrez un jeton Hugging Face pour signaler les passages suspects. » |
+| Q5 | locale (classifieur local) | « Installez le module garde-fous et téléchargez son modèle pour signaler les passages suspects. » (sans jeton depuis S15) |
 | Q6, Q7 | les deux (en local, la latence est affichée) | — |
 | Q9, Q11, Q12 | les deux, **cloud d'abord** : en local, seulement sous la borne fixée par le banc Q10 | « Sur ce poste, construire ce {objet} avec le modèle local prendrait environ {durée} : choisissez un modèle cloud, ou un document plus court (au plus {borne} caractères). » |
 | Q10 | locale (banc sur le PC cible) | — |
@@ -234,7 +252,7 @@ Au plus quatre stories en parallèle. Le lot Q passe d'abord, parce qu'il sert a
 |---|---|---|
 | V0 | Q0 (mixte) · N0 (mixte) · Q7 · N6 | fin du run A à H |
 | V1 | Q1 ★ · N7 · Q13 · Q14 | Q1 ← Q0 |
-| V2 | Q2 · N1 ★ · N5 (mixte) | Q2 ← Q1 ; N1 ← N0 ; N5 ← N0 |
+| V2 | Q2 · N1 ★ · N5 (mixte) | Q2 ← Q1, PR #443 ; N1 ← N0 ; N5 ← N0 |
 | V3 | Q3 ★ · Q5 · N2 · Q10 (mixte) | Q3 ← Q2 ; Q5 ← Q2 ; N2 ← N1 |
 | V4 | Q4 · Q8 · N3 · Q9 ★ | Q4 ← Q3 (et J6, J9 s'ils sont du même run) ; Q8 ← Q3, J9 (J11) ; N3 ← N2 ; Q9 ← Q3, Q10 (Q8 et Q9 touchent des régions distinctes de lab.py, l.94-138 et l.7291+) |
 | V5 | Q6 · N4 · Q11 · Q16 | Q6 ← Q4 ; N4 ← N3 ; Q11 ← Q9 ; Q16 ← Q2 et L8 (pas avec Q2 : même panneau « Mes documents ») |
@@ -351,6 +369,13 @@ Les stories sont écrites selon la recommandation de chaque décision. Une répo
       - **B** : ne rien ajouter, et garder la mesure dans le rapport.
     - *Recommandation :* A seulement si l'écart de mémoire est net : environ moitié moins de pic que docling-rs en mise en page et OCR, pour une qualité au moins égale. Sinon B. Dans tous les cas, l'usage en formation interne payante se fait valider par ton juridique avant d'activer l'option.
 
+13. **Commencer « Mes documents » sans attendre la mesure du PDF (Q1) ? (ajoutée le 2027-01-02, à prendre)**
+    - *Contexte.* Q1 attend le banc Q0, qui dit avec quel outil lire les PDF. Ce banc n'a jamais été joué sur le PC cible. Or le texte, le Markdown et le Word se lisent sans aucune dépendance.
+    - *Options.*
+      - **A** : livrer Q1 avec texte, Markdown et Word, le PDF grisé (« lecture des PDF pas encore disponible »), puis ajouter le PDF après la mesure. Q2 à Q6 peuvent partir.
+      - **B** : attendre la mesure. Tout le lot « Mes documents » reste en attente.
+    - *Recommandation : A.* Aucun travail n'est perdu : la lecture du PDF se branche derrière la même fonction (`read_document`).
+
 ## Success signal
 
 - **Données.** Un apprenant importe un de ses PDF dans l'Atelier RAG, voit les étapes cloud refusées avec leur raison, autorise son fournisseur, puis joue Corrective RAG et Self-RAG sur la même question. Il épingle la première exécution et voit côte à côte les passages gardés et les phrases non appuyées. Il efface ses documents, et la vérification liste chaque copie supprimée.
@@ -379,7 +404,7 @@ Les stories sont écrites selon la recommandation de chaque décision. Une répo
     - la provenance (`sources`), la confiance (`generated`, `verified`) et la fraîcheur (`stale_after`) apparaissent en v0.2.
   - Sources ouvertes par Q13 (2026-12-21, pages lues, relues en revue) : [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format), un dossier de Markdown avec en-tête YAML, spécification v0.3, qui rend la provenance et la fraîcheur explicites, sans notion d'audience ni de profil ; [AGENTS.md](https://agents.md/), un fichier de consignes de travail pour les agents de code (« un README pour les agents »). Ce sont les sources de la fiche de l'export du LLM Wiki.
   - Non vérifié : la date de publication de la v0.3, l'existence d'un validateur officiel utilisable en test, et la stabilité de la spec (des changements incompatibles restent permis avant la 1.0). Q13 relit le dépôt canonique au début de la story et s'aligne sur sa version du jour.
-- Prompt Guard 2 (Q5) n'est pas mesuré en français. Le texte le dit (même formulation que B3) et n'en promet rien.
+- Classifieurs d'injection (Q5), mesurés depuis S15 (`rapport-banc-garde-fou-injection.md`) : en français, le modèle par défaut trouve 31 injections sur 40, Prompt Guard 2 en trouve 2 sur 40. Le texte de Q5 reprend ces chiffres et dit qu'un document sans signalement n'est pas garanti sûr.
 - `deferred-work.md` : N6 et N7 ferment trois entrées ouvertes (SmolLM3 servi, dimensions d'un modèle servi dans l'Atelier LLM, ligne `probe.incompatible` en français). L'entrée « la RSS de llama-server croît avec les requêtes » est remesurée dans N0.
 
 ## Revue
