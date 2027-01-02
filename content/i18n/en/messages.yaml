@@ -423,6 +423,16 @@ session:
     unknown_tools: "[subagent] tools names unknown tools: {tools}."
     known_tools: "Tools of the Tools brick: {tools}."
     ignored: "These names are ignored: the sub-agent only has the known and enabled tools."
+  # L2: why a model other than the active one cannot be called.
+  targets:
+    unavailable:
+      no_key: "Missing key for {provider}: save it in the LLM tab of the Models page to use “{model}”."
+      disabled: "“{model}” ({provider}) is disabled or no longer declared in HarnessLab's configuration."
+      two_local: "HarnessLab keeps only one local model in memory: a local model cannot be added to the active model."
+      no_tools: "“{model}” does not declare tool calling."
+      no_vision: "“{model}” does not declare image reading."
+      budget: "Session spending cap reached ({cap}): no paid call is sent."
+      unconfirmed: "“{model}” is a remote model: read and confirm its warning first."
   mcp:
     connecting: "Connecting to the MCP server {server}"
     no_loop: "Connection impossible: HarnessLab's asyncio loop has not started."
@@ -969,6 +979,17 @@ memory:
     not_modified: "Global memory was not modified."
     not_written: "Global memory could not be written."
     unchanged: "It stays unchanged; the rest of HarnessLab works."
+
+todos:
+  confirmation:
+    one: "{count} task, {in_progress} in progress"
+    other: "{count} tasks, {in_progress} in progress"
+  invalid:
+    too_many: "The list has {count} tasks, for {max} at most"
+    not_object: "Task {n} is not an object with “text” and “status”"
+    empty_text: "The text of task {n} is empty or is not text"
+    no_status: "Task {n} has no status (expected: pending, in_progress or done)"
+    status: "Task {n} has an unknown status “{status}” (expected: pending, in_progress or done)"
 
 delegation:
   outside_turn: "Delegation impossible outside a turn."
