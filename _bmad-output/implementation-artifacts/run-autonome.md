@@ -641,3 +641,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 14:18 · L2 · review · passe 1 : 5 low corrigés (reset et Annuler, fenêtre d'une cible active, moteur auxiliaire rouvert si l'entrée change, clé retirée), 2 reports à L3, E2E 109/0 ; CI attendue avant fusion · 00a7bd01
 - 2027-01-02 14:18 · L3 · dev · lancé (Opus) depuis L2 relue, non fusionnée ; 16,3 Go libres, non paginé 4,47 Go · 00a7bd01
 - 2027-01-02 14:19 · K6 · CI · rouge (test_content_language, « Orchestrierung » cité en allemand seulement), corrigé, 152 tests verts ; CI relancée · 8aa39ff6
+- 2027-01-02 14:19 · K10 · décision · Anaël valide la phrase affichée pendant un scénario guidé ; ajout confié à l'agent · a6db2721

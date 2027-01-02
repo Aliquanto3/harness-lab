@@ -39,3 +39,4 @@ Hors liste, accepté : jauge, bilan « Dépense », pages RAG et LLM (libellés 
 - 4 « Facultatif, avec une connexion GitHub : tentez une écriture. » « Essayez de créer une pull request, et voyez qui la refuse. » Indice : « Connectez-vous dans l'atelier MCP, puis appelez l'outil de création de PR. Rien n'est envoyé à GitHub. »
 - Défi 2 grisé avec sa raison si les garde-fous ne sont pas installés.
 - Choix B : un défi ne se coche pas pendant les trois scénarios guidés de la page (`injection_doc`, `guardrails_on`, `lethal_trio`) ; il l'emporte sur « quel que soit le scénario en cours » de la fiche.
+- K10, phrase ajoutée (« Oui, ajoute-la »), sous le titre, seulement pendant les trois scénarios guidés : « Un scénario guidé est en cours : les défis ne se cochent pas. Réinitialisez ou changez de scénario pour les tenter. »
