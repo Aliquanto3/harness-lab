@@ -43592,7 +43592,8 @@ def s_parcours_v9_evaluation(r: Run) -> None:
 
 def s_todo_option(r: Run) -> None:
     """P1: the sub-option « Liste de tâches » of the tools brick and its warning with a local
-    model (the fake llama-server, chosen by its button at the diagnostic), never greyed."""
+    model (the fake llama-server, chosen by its button at the diagnostic), never greyed; a turn
+    that writes the list twice, its steps named in Orchestration, and the case made from it."""
     page = r.page
     warning = "HarnessLab n'a pas mesuré si un petit modèle local planifie avant d'agir."
     _goto_diagnostic(r)
@@ -43632,11 +43633,58 @@ def s_todo_option(r: Run) -> None:
     )
     r.shot("p1-liste-taches-390")
     page.set_viewport_size({"width": 1600, "height": 1000})
+    for other in ("Calculatrice", "Lecture de fichier"):  # one token per byte: room for 3 calls
+        detail.locator(".brick-option-item", has_text=other).get_by_role("switch").click()
+    close_brick(page)
+    r.set_brick("Prompt système", False)
+    seq = r.ev.mark()
+    ended = r.send("Prépare le compte rendu, avec une liste de tâches.")
+    lists = [[i["status"] for i in e["payload"]["items"]] for e in r.ev.since(seq, "todo_updated")]
+    r.check(
+        ended["payload"]["status"] == "completed"
+        and lists == [["in_progress", "pending", "pending"], ["done", "in_progress", "pending"]],
+        "todos : le modèle écrit la liste puis coche la première tâche, le tour se termine",
+        f"{ended['payload']['status']} {lists}",
+    )
+    named = page.locator("#orch-scroll .turn-step .turn-step-title", has_text="Liste de tâches")
+    expect(named).to_have_count(2, timeout=5000)
+    r.check(True, "todos : Orchestration nomme les deux appels « Liste de tâches »")
+    r.shot("p1-liste-taches-orchestration")
+    _case_button(r).click()
+    offered = page.locator(".ae-drawer select[data-field='checks.0.tool'] option")
+    expect(offered.first).to_be_attached(timeout=5000)
+    values = offered.evaluate_all("nodes => nodes.map((n) => n.value)")
+    r.check(
+        "write_todos" in values and "todos" not in values,
+        "todos : « En faire un cas » propose l'outil write_todos, jamais le nom de l'option",
+        str(values),
+    )
+    page.keyboard.press("Escape")
+    expect(page.locator(".ae-drawer")).to_have_count(0, timeout=5000)
+    open_brick(page, "tools")
+    if options.get_attribute("open") is None:
+        options.locator("summary").click()
     switch.focus()
     page.keyboard.press("Space")
     expect(note).to_have_count(0, timeout=5000)
     r.check(not switch.is_checked(), "todos : éteinte au clavier, l'avertissement disparaît")
     close_brick(page)
+    seq = r.ev.mark()
+    page.click("#clear-conversation")  # the calls of the turn before leave the history
+    r.ev.wait("conversation_cleared", seq)
+    seq = r.ev.mark()
+    r.send("Prépare le compte rendu, avec une liste de tâches.")
+    body = [q for q in r.stack.local_requests(r.stack.llama_url) if q["path"] == "/completion"][-1]
+    # One token per byte (the fake's tokenizer), the markers above 255.
+    sent = bytes(t for t in body["body"]["prompt"] if t < 256).decode("utf-8")
+    r.check(
+        "avec une liste de tâches" in sent
+        and "get_datetime" in sent
+        and "write_todos" not in sent
+        and not r.ev.since(seq, "todo_updated"),
+        "todos : option éteinte, le modèle reçoit les autres outils, jamais write_todos",
+        sent[-300:],
+    )
 
 
 SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [

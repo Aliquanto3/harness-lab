@@ -664,7 +664,7 @@
   title: Planification — méta-outil write_todos et événement todo_updated
   description: >-
     Effort M. Les deux. Sous-option « Liste de tâches » de la brique Outils (éteinte par
-    défaut) : le méta-outil write_todos(items) remplace la liste du tour ; le harnais émet
+    défaut) : le méta-outil write_todos(items) remplace la liste de la séance ; le harnais émet
     todo_updated et renvoie au modèle une ligne de confirmation (« 3 tâches, 1 en cours »).
     La liste vit dans la séance, vidée avec la conversation et à la réinitialisation.
   acceptance:
@@ -700,7 +700,7 @@
 - id: "P2"
   title: Planification — liste à cocher dans la Vue humain
   description: >-
-    Effort S. Les deux. La liste du tour s'affiche au-dessus de la réponse en cours et se
+    Effort S. Les deux. La liste de la séance s'affiche au-dessus de la réponse en cours et se
     coche en direct à chaque todo_updated (à faire, en cours, fait, avec pictogrammes, pas
     la couleur seule). Orchestration garde chaque version de la liste à son étape.
   acceptance:

@@ -961,7 +961,8 @@ todos:
   invalid:
     too_many: "The list has {count} tasks, for {max} at most"
     not_object: "Task {n} is not an object with “text” and “status”"
-    empty_text: "The text of task {n} is empty"
+    empty_text: "The text of task {n} is empty or is not text"
+    no_status: "Task {n} has no status (expected: pending, in_progress or done)"
     status: "Task {n} has an unknown status “{status}” (expected: pending, in_progress or done)"
 
 delegation:

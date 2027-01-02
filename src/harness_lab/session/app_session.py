@@ -616,6 +616,7 @@ class LastTurn(NamedTuple):
     docs: frozenset[str]  # documentations loaded
     memory: tuple[tuple[str, str], ...] | None  # N1: the global memory it read
     attachments: tuple[Attachment, ...] = ()  # S34: with their text once read
+    todos: tuple[dict[str, Any], ...] = ()  # P1: the to-do list it started from
 
 
 class _TokenTap:
@@ -954,8 +955,10 @@ def _todos_problem(arguments: dict[str, Any]) -> Message | None:
         text = item.get("text")
         if not isinstance(text, str) or not text.strip():
             return Message("todos.invalid.empty_text", n=n)
-        if item.get("status") not in ("pending", "in_progress", "done"):
-            return Message("todos.invalid.status", n=n, status=str(item.get("status")))
+        if (status := item.get("status")) is None:
+            return Message("todos.invalid.no_status", n=n)
+        if status not in ("pending", "in_progress", "done"):
+            return Message("todos.invalid.status", n=n, status=str(status))
     return None
 
 
@@ -6350,6 +6353,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                 self._history[:] = last.history
                 self._loaded_skills, self._loaded_docs = set(last.skills), set(last.docs)
                 self._memory_snapshot = last.memory  # N1: the memory of its conversation
+                self._todos = list(last.todos)  # P1
                 self._cache_cause = self._cache_cause or "replay"
             self._turns += 1
             turn_id = f"t{self._turns}"
@@ -6364,6 +6368,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                 frozenset(self._loaded_docs),
                 self._memory_snapshot,
                 joined,
+                tuple(self._todos),
             )
         self._emit_state()
         self._abandon_prefill()  # E122: none runs nor starts over a conversation's cache
@@ -9192,7 +9197,8 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         def apply() -> None:
             self._wanted = known(case.bricks, set(self._bricks))
             for field_name, valid, attr in (
-                ("tools", set(self._registry.names) | {TODOS}, "_tools_enabled"),
+                # The sub-options, as a scenario's: never a meta-tool behind its option's back.
+                ("tools", self._scenario_known()["tools"], "_tools_enabled"),
                 ("hooks", set(self._hook_ids()), "_hooks_enabled"),
                 ("skills", set(self._skill_ids()), "_skills_enabled"),
                 ("mcp_servers", set(self._mcp_servers), "_mcp_enabled"),

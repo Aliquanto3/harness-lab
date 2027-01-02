@@ -964,7 +964,8 @@ todos:
   invalid:
     too_many: "Die Liste hat {count} Aufgaben, höchstens {max} sind erlaubt"
     not_object: "Aufgabe {n} ist kein Objekt mit „text“ und „status“"
-    empty_text: "Der Text von Aufgabe {n} ist leer"
+    empty_text: "Der Text von Aufgabe {n} ist leer oder kein Text"
+    no_status: "Aufgabe {n} hat keinen Status (erwartet: pending, in_progress oder done)"
     status: "Aufgabe {n} hat einen unbekannten Status „{status}“ (erwartet: pending, in_progress oder done)"
 
 delegation:

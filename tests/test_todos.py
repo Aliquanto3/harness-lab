@@ -6,6 +6,7 @@ import json
 
 import pytest
 from fake_engine import FakeEngine, booted_session
+from test_agent_eval_runner import case, make, play
 from test_bricks import HEADERS, _client
 from test_cloud import Provider, _cloud_session, delta, sse
 from test_tools import QWEN, _prompt, call
@@ -173,9 +174,9 @@ def test_a_cloud_model_alone_sends_two_calls_in_one_reply_with_json_arguments():
     [
         ([item("   ")], "Le texte de la tâche 1 est vide"),
         ([item("A"), {"status": "done"}], "Le texte de la tâche 2 est vide"),
-        ([{"text": 3, "status": "done"}], "Le texte de la tâche 1 est vide"),
+        ([{"text": 3, "status": "done"}], "Le texte de la tâche 1 est vide ou n'est pas du texte"),
         ([item("A", "blocked")], "La tâche 1 a un statut inconnu « blocked »"),
-        ([{"text": "A"}], "La tâche 1 a un statut inconnu « None »"),
+        ([{"text": "A"}], "La tâche 1 n'a pas de statut (attendu : pending, in_progress ou done)"),
         (["A"], "La tâche 1 n'est pas un objet"),
         ([item("T")] * 13, "La liste compte 13 tâches, pour 12 au plus"),
         ({"text": "A"}, "items"),
@@ -257,7 +258,56 @@ def test_off_by_default_nothing_changes_in_what_the_model_reads():
     (after,) = of(run(session, "Bonjour"), "context_rendered")
     assert _prompt(after.payload) == _prompt(never.payload)
     assert "write_todos" not in _prompt(never.payload)
+    assert bytes(engine.calls[0]) == bytes(engine.calls[1])  # what the engine really received
     session.close()
+
+
+def test_off_the_body_sent_to_a_cloud_model_is_the_same_as_before():
+    answer = sse(delta(content="Bonjour."), delta("stop"))
+    provider = Provider(answer, answer)
+    session = _cloud_session("groq", provider, bricks=("tools",))
+    run(session, "Bonjour")
+    session.set_tool("todos", True)
+    session.set_tool("todos", False)
+    session.clear_conversation()
+    run(session, "Bonjour")
+    never, after = [json.loads(r.content) for r in provider.requests]
+    assert after == never
+    assert [t["function"]["name"] for t in never["tools"]] == NATIVE
+    session.close()
+
+
+def test_a_replay_takes_back_the_list_its_turn_started_from():
+    _, session = todo_session([write(THREE), "Fait.", write(TICKED), "Fait.", "Rien à noter."])
+    run(session)
+    run(session, "Continue.")
+    assert session._todos == numbered(TICKED)
+    session.replay()
+    session.join()
+    assert session._todos == numbered(THREE)  # the replayed turn wrote no list
+    session.close()
+
+
+def test_an_evaluation_case_offers_the_list_by_its_option_only():
+    """A case's `tools` are sub-options, as a scenario's: a meta-tool named there is ignored
+    and said, never offered behind its switched-off option."""
+    meta = case("umeta", tools=["get_datetime", "write_todos", "remember"])
+    by_option = case(
+        "uopt",
+        tools=["todos"],
+        checks=[{"kind": "tool_called", "tool": "write_todos"}],
+    )
+    outputs = [call("get_datetime"), "Il est 10 h.", write(THREE), "Fait."]
+    engine, session, _ = make([meta, by_option], outputs, window=16384)
+    try:
+        result = play(session, ["umeta", "uopt"])
+        prompts = [bytes(c).decode() for c in engine.calls]
+        assert result.cases[0].ignored_ids == ["write_todos", "remember"]
+        assert "write_todos" not in prompts[0] and '"remember"' not in prompts[0]
+        assert result.cases[1].ignored_ids == [] and "write_todos" in prompts[2]
+        assert [c.status for c in result.cases] == ["passed", "passed"]
+    finally:
+        session.close()
 
 
 def test_the_list_leaves_with_the_conversation_and_the_reset_and_comes_back_by_undo():
