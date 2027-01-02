@@ -70,6 +70,11 @@ Numérotées 8 à 11 dans `spec-harness-lab-v2-modeles-donnees/SPEC.md`.
 
 39. OCRia-nano (LlamaIndex, ~60 Mo de modèles ONNX, via LiteParse sous Apache-2.0) **ajouté à l'essai Q0 comme comparaison** avec docling-rs (retenu le 2026-12-20). Licence des poids non libre en usage commercial au-delà de 2 M$ de chiffre d'affaires : jamais par défaut, jamais téléchargé d'office. S'il est gardé après l'essai, ce sera une option que l'utilisateur installe lui-même, licence affichée et acceptée (comme Llama Prompt Guard). Story à écrire seulement si l'écart de mémoire est net ; cas d'une formation interne à faire valider par le juridique.
 
+## Réalignement (2027-01-02, retenues)
+
+40. « Trouve la faille » (K10, décision 11 de sa spec) : gardée, en trois défis sans guide sous la liste de scénarios de la page Sécurité.
+41. « Mes documents » (Q1, décision 13 de sa spec) : commencer par le texte, le Markdown et le Word, sans attendre la mesure des PDF. Les PDF deviennent la story Q18, après Q0.
+
 ## Constats du cadrage à reporter ailleurs
 
 - PRD § 7.2 : HyDE et Corrective RAG existent déjà dans l'atelier RAG (V1.2) ; ce qui reste V2 est Self-RAG, HyDE dans le Harnais et les documents de l'apprenant.

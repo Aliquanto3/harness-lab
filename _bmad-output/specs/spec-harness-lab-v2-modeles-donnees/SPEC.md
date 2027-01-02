@@ -1,6 +1,6 @@
 ---
 id: SPEC-harness-lab-v2-modeles-donnees
-status: réalignée le 2027-01-02, décision 13 à prendre — décisions 1 à 11 retenues le 2026-12-20 (3 et 10 remplacées par docling-rs sous réserve de Q0) ; décision 12 (OCRia-nano en option) à trancher après Q0 ; N6, N7, Q7, Q13 et Q14 livrées
+status: réalignée le 2027-01-02, décision 13 (option A) retenue — décisions 1 à 11 retenues le 2026-12-20 (3 et 10 remplacées par docling-rs sous réserve de Q0) ; décision 12 (OCRia-nano en option) à trancher après Q0 ; N6, N7, Q7, Q13 et Q14 livrées
 companions:
   - stories.yaml
 sources:
@@ -27,19 +27,20 @@ sources:
 
 Les fiches ont été relues contre `main` de1f3e4e (v2.11.0, plus le lot V), en supposant la PR #443 fusionnée. Chaque fiche touchée porte un champ `realignment`, qui l'emporte sur son texte d'origine et se transmet avec elle à l'agent. Les numéros de ligne de ce SPEC sont périmés : chercher le symbole nommé. L'ordre de reprise est dans `_bmad-output/implementation-artifacts/run-autonome-j-q-2026-12-20.md`, « Réalignement du 2027-01-02 ».
 
-**Livrées :** N6, N7, Q7, Q13, Q14, et les bancs N0, Q0, Q10, **dont les mesures restent à faire**. **Restent :** N1 à N5, N8, Q1 à Q6, Q8, Q9, Q11, Q12, Q15 à Q17.
+**Livrées :** N6, N7, Q7, Q13, Q14, et les bancs N0, Q0, Q10, **dont les mesures restent à faire**. **Restent :** N1 à N5, N8, Q1 à Q6, Q8, Q9, Q11, Q12, Q15 à Q18.
 
 - **Panneau des briques** : une ligne par brique et un tiroir (S17), plus de carte dépliée. La ligne porte l'état et ce qui bloque ; les choix, explications et coûts sont dans le tiroir (`app.js`, `brickLine` et `brickDetail`). Partout où ce SPEC dit « la carte » d'une brique, lire « le tiroir ».
 - **Parcours guidé** (lot V) : tout scénario porte `do_steps_text` et `guide_steps`, aux mots de `session/guide.py`. Un test l'exige. N4 et Q15 en tiennent compte.
 - **Garde cloud** : la PR #443 empêche déjà la copie de travail modifiée de partir vers un modèle cloud. Q2 étend cette garde à « Mes documents », Q3 la rend conditionnelle à une autorisation. Aucune ne la réécrit. La question seule part toujours, et l'écran le dit. Q2 attend la fusion de la PR #443.
 - **Place de « Mes documents »** : en haut de « Construire », pas à côté de la copie de travail, qui est au bas de l'onglet.
-- **Extra `docs`** : à inscrire aussi dans `extras.py`, pour le bouton « Installer » et l'installation complète (S12, S13).
+- **Q1 sans les PDF** (décision 13, option A) : texte, Markdown et Word par la bibliothèque standard, sans dépendance ni mesure. Les PDF deviennent la story Q18, qui attend Q0. Là où ce SPEC lie la lecture des PDF ou l'extra `docs` à Q1, lire Q18.
+- **Extra `docs`** (Q18) : à inscrire aussi dans `extras.py`, pour le bouton « Installer » et l'installation complète (S12, S13).
 - **Q5** : le classifieur par défaut est libre et sans jeton (S15).
 - **N5** : l'atelier LLM lit les poids par la bibliothèque livrée avec llama-cpp-python ; un changement de version doit aussi passer ses tests. **N8** : le modèle témoin reste en f16.
 - **Q8** part après la recette de J9 et J10. **Q9** part en cloud sans attendre Q10 ; la construction locale sur Mes documents reste grisée tant qu'elle n'est pas mesurée.
 - **Image** : L9 seule en définit le format ; Q16 stocke, Q17 réutilise.
 
-Bloquées par une mesure d'Anaël : N1, N3, N5, N8 (N0), et avec elles N2 et N4 ; le PDF de Q1, et Q16 (Q0).
+Bloquées par une mesure d'Anaël : N1, N3, N5, N8 (N0), et avec elles N2 et N4 ; Q18 (les PDF) et Q16 (Q0).
 
 ## Why
 
@@ -86,7 +87,7 @@ Ce SPEC ne refait rien de ce qui suit.
 
 ## Epics
 
-Un lot = un epic. Identifiants `N0` à `N8` et `Q0` à `Q17` (`stories.yaml`). Aucun ne se confond avec une ligne de `sprint-status.yaml`, relu le 2026-12-20.
+Un lot = un epic. Identifiants `N0` à `N8` et `Q0` à `Q18` (`stories.yaml`). Aucun ne se confond avec une ligne de `sprint-status.yaml`, relu le 2026-12-20.
 
 ### Lot N : serveur local au format chat, et restes des modèles servis
 
@@ -101,7 +102,7 @@ Un lot = un epic. Identifiants `N0` à `N8` et `Q0` à `Q17` (`stories.yaml`). A
 - **success :** Avec un modèle cloud actif, un apprenant importe un PDF. L'atelier refuse les étapes cloud tant qu'il n'a pas autorisé ce fournisseur. Après autorisation, le Journal montre la sortie. Le préréglage Self-RAG désigne les passages gardés et les phrases non appuyées. « Effacer mes documents » ne laisse aucune copie, et la vérification le liste. En local, le même parcours tient dans le budget mémoire mesuré par Q0. Le coût d'une construction par un modèle cloud s'affiche avant le lancement. « Comparer deux tours » donne, pour le RAG et pour l'agent, les appels au modèle, ce qui a été lu et le coût.
 - **stories :**
   - Q0 : banc ;
-  - Q1 à Q5 : documents de l'apprenant ;
+  - Q1 à Q5, Q18 : documents de l'apprenant ;
   - Q6 à Q8 : RAG avancé ;
   - Q9 à Q12 : structures construites par un modèle ;
   - Q13 : export OKF ;
@@ -251,7 +252,7 @@ Au plus quatre stories en parallèle. Le lot Q passe d'abord, parce qu'il sert a
 | Vague | Stories en parallèle | Après |
 |---|---|---|
 | V0 | Q0 (mixte) · N0 (mixte) · Q7 · N6 | fin du run A à H |
-| V1 | Q1 ★ · N7 · Q13 · Q14 | Q1 ← Q0 |
+| V1 | Q1 ★ · N7 · Q13 · Q14 | Q1 sans attente (décision 13) ; Q18 ← Q0, Q2 |
 | V2 | Q2 · N1 ★ · N5 (mixte) | Q2 ← Q1, PR #443 ; N1 ← N0 ; N5 ← N0 |
 | V3 | Q3 ★ · Q5 · N2 · Q10 (mixte) | Q3 ← Q2 ; Q5 ← Q2 ; N2 ← N1 |
 | V4 | Q4 · Q8 · N3 · Q9 ★ | Q4 ← Q3 (et J6, J9 s'ils sont du même run) ; Q8 ← Q3, J9 (J11) ; N3 ← N2 ; Q9 ← Q3, Q10 (Q8 et Q9 touchent des régions distinctes de lab.py, l.94-138 et l.7291+) |
@@ -259,7 +260,7 @@ Au plus quatre stories en parallèle. Le lot Q passe d'abord, parce qu'il sert a
 | V6 | Q12 · Q15 · Q17 · N8 | Q12 ← Q9 (pas avec Q11 : même carte wiki) ; Q15 ← Q4, Q14 ; Q17 ← Q16, Q3 et L9 ; N8 ← N0, N5 (mêmes fichiers que N5 et que l'estimation mémoire : jamais dans la même vague que N5, N1 ou Q16) |
 
 Dépendances internes :
-- lot Q : `Q1 ← Q0 ; Q2 ← Q1 ; Q3 ← Q2 ; Q5 ← Q2 ; Q4 ← Q3 ; Q6 ← Q4 ; Q8 ← Q3 ; Q9 ← Q3, Q10 ; Q11 ← Q9 ; Q12 ← Q9 ; Q15 ← Q4, Q14 ; Q16 ← Q2 ; Q17 ← Q16, Q3` ;
+- lot Q : `Q18 ← Q0, Q2 ; Q16 ← Q18 ; Q2 ← Q1 ; Q3 ← Q2 ; Q5 ← Q2 ; Q4 ← Q3 ; Q6 ← Q4 ; Q8 ← Q3 ; Q9 ← Q3, Q10 ; Q11 ← Q9 ; Q12 ← Q9 ; Q15 ← Q4, Q14 ; Q16 ← Q2 ; Q17 ← Q16, Q3` ;
 - lot N : `N1 ← N0 ; N5 ← N0 ; N2 ← N1 ; N3 ← N2 ; N4 ← N3 ; N8 ← N0, N5`.
 
 Dépendances vers les autres specs : Q16 ← L8 ; Q17 ← L9 ; Q8 ← J9. Si la décision 1 retient l'option B, N1 à N4 sortent du run, et N0, N5, N6 et N7 restent. Si L8 conclut qu'aucun modèle déclaré ne lit les images, Q16 et Q17 sont reportées.
@@ -369,7 +370,8 @@ Les stories sont écrites selon la recommandation de chaque décision. Une répo
       - **B** : ne rien ajouter, et garder la mesure dans le rapport.
     - *Recommandation :* A seulement si l'écart de mémoire est net : environ moitié moins de pic que docling-rs en mise en page et OCR, pour une qualité au moins égale. Sinon B. Dans tous les cas, l'usage en formation interne payante se fait valider par ton juridique avant d'activer l'option.
 
-13. **Commencer « Mes documents » sans attendre la mesure du PDF (Q1) ? (ajoutée le 2027-01-02, à prendre)**
+13. **Commencer « Mes documents » sans attendre la mesure du PDF (Q1) ? (ajoutée le 2027-01-02)**
+    - **Retenue par Anaël le 2027-01-02 : option A.** Les PDF passent dans la story Q18.
     - *Contexte.* Q1 attend le banc Q0, qui dit avec quel outil lire les PDF. Ce banc n'a jamais été joué sur le PC cible. Or le texte, le Markdown et le Word se lisent sans aucune dépendance.
     - *Options.*
       - **A** : livrer Q1 avec texte, Markdown et Word, le PDF grisé (« lecture des PDF pas encore disponible »), puis ajouter le PDF après la mesure. Q2 à Q6 peuvent partir.

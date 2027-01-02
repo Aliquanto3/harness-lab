@@ -1,6 +1,6 @@
 ---
 id: SPEC-harness-lab-idees-reserve-2026-12
-status: 'réalignée le 2027-01-02, K1, K3, K4, K5, K7, K11 et K12 livrées ; décisions 1 à 10 retenues le 2026-12-20, décision 11 à prendre'
+status: 'réalignée le 2027-01-02, K1, K3, K4, K5, K7, K11 et K12 livrées ; décisions 1 à 10 retenues le 2026-12-20, décision 11 (option a) le 2027-01-02'
 companions:
   - stories.yaml
 sources:
@@ -23,7 +23,7 @@ Les fiches ont été relues contre `main` de1f3e4e (v2.11.0, plus le lot V), en 
 - **Panneau des briques** : une ligne par brique et un tiroir (S17), plus de carte dépliée. La ligne porte l'état et ce qui bloque ; les choix, explications et coûts sont dans le tiroir (`app.js`, `brickLine` et `brickDetail`). Partout où ce SPEC dit « la carte » d'une brique, lire « le tiroir ».
 - **Parcours guidé** (lot V) : tout scénario porte `do_steps_text` et `guide_steps`, aux mots de `session/guide.py`. Un test l'exige.
 - **Volet « Journal »** : il s'appelle « Activité ». L'interface compte sept pages, avec Évaluation (U7).
-- **K10** : la page Sécurité a déjà une liste guidée « Les scénarios à jouer » (`#sec-missions`). K10 devient « Défis sans guide », sous d'autres noms (`#sec-challenges`), ou se retire : décision 11.
+- **K10** : la page Sécurité a déjà une liste guidée « Les scénarios à jouer » (`#sec-missions`). K10 devient « Défis sans guide », sous d'autres noms (`#sec-challenges`) (gardée, décision 11).
 - **K8** : un volet que l'étape guidée désigne n'est jamais masqué.
 - **K4 et K11**, livrées, ont été dépassées depuis : la comparaison de l'atelier LLM se fait toujours sur le modèle témoin local, et « Attaquer » a quitté l'atelier RAG pour la page Sécurité.
 
@@ -182,7 +182,8 @@ Les stories sont écrites selon la recommandation ; une réponse courte suffit (
 *Options.* a. Le garder (K12, M) : on voit à quelle étape (fusion, reranking) deux chaînes divergent, ce que les quatre lignes cachent. b. Abandon.
 *Recommandation.* **a**, en vague 3 ; c'est le cœur de l'atelier RAG (comparer des architectures).
 
-**11. « Trouve la faille » (K10) : garder les défis, ou retirer la story ? (ajoutée le 2027-01-02, à prendre)**
+**11. « Trouve la faille » (K10) : garder les défis, ou retirer la story ? (ajoutée le 2027-01-02)**
+**Retenue par Anaël le 2027-01-02 : option a.**
 *Contexte.* Depuis l'écriture de K10, la page Sécurité propose « Les scénarios à jouer » : chaque bouton lance un scénario guidé et dit ensuite ce qui a été bloqué. Les trois missions de K10 recouvrent ces sujets.
 *Options.* a. Garder K10, recadrée : trois défis sans aucun guide, sous la liste actuelle, que l'apprenant réussit avec ses propres mots ; la séance les coche. Effort M. b. Retirer K10 : la liste guidée suffit, la page reste plus courte.
 *Recommandation.* **a** : la liste actuelle dit quoi faire ; le défi vérifie que l'apprenant sait le refaire seul. Si le run doit être raccourci, c'est la première à retirer.

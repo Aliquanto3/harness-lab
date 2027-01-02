@@ -272,8 +272,8 @@
       tools/demo/drive.py et run_e2e.py). Ne pas réutiliser ce nom. L'apport qui reste :
       agir sans guide, avec un indice replié.
     - >-
-      Décision à confirmer par Anaël avant le code (SPEC, décision 11) : garder ces défis ou
-      retirer la story.
+      Gardée par Anaël le 2027-01-02 (SPEC, décision 11, option a). Reste son point de
+      contrôle : textes des défis et des indices relus avant le code.
 
 # ---------- Carte et découverte ----------
 - id: "K7"

@@ -8,7 +8,7 @@
 # de la fiche, à transmettre avec elle. Les numéros de ligne d'origine sont périmés
 # (app_session.py 18 632 lignes, app.js 9 361) : chercher le symbole nommé.
 # Livrées : N6, N7, Q7, Q13, Q14, et les bancs N0, Q0, Q10, dont les mesures restent à faire.
-# Restent : N1 à N5, N8, Q1 à Q6, Q8, Q9, Q11, Q12, Q15 à Q17.
+# Restent : N1 à N5, N8, Q1 à Q6, Q8, Q9, Q11, Q12, Q15 à Q18 (Q18 : les PDF, séparés de Q1).
 
 # ---------- Lot N : serveur local au format chat, et restes des modèles servis ----------
 - id: "N0"
@@ -526,16 +526,13 @@
     - rangement sous user_docs_dir(owner) ;
     - liste, effacement d'un document ou de tous, avec un rapport de ce qui a été supprimé ;
     - événements hors tour du contexte « docs ».
-    La voie de lecture est celle que Q0 a retenue. Voie principale : docling-rs en texte
-    seul pour les PDF et le Word, dans le module facultatif docs à version figée. Sans ce
-    module installé, le PDF est grisé avec sa raison (« Installez le module documents ») et
-    le bouton « Installer » existant et
-    le Word est lu par la bibliothèque standard. Si Q0 a retenu le repli, la lecture passe par
-    pypdf et la bibliothèque standard. Un PDF sans texte est refusé avec un renvoi vers
-    « Pages scannées » (Q16). Rien n'est encore branché sur l'atelier ni sur la brique.
+    Formats de cette story (décision 13, option A) : texte, Markdown et Word, tous lus par
+    la bibliothèque standard, sans dépendance nouvelle. Un PDF est refusé avec sa raison («
+    La lecture des PDF n'est pas encore disponible : importez le texte, du Markdown ou un
+    fichier Word »). Q18 la branchera derrière la même fonction, read_document. Rien n'est encore branché sur l'atelier ni sur la brique.
   spec_checkpoint: true
   invoke_dev_with: >-
-    Opus (sécurité : documents non fiables, code natif ; spec relue avant le code).
+    Opus (sécurité : documents non fiables ; spec relue avant le code).
     Contrats de SPEC.md, « Lot Q » :
     - LOCAL_OWNER, user_docs_dir, [user_docs] ;
     - rag/user_docs.py (UserDoc, import_doc, list_docs, erase_doc, erase_all, read_texts) ;
@@ -547,22 +544,20 @@
     rag/workcopy.py (stockage JSON, bornes TEXT_MAX l.28) ; models/probe.py (processus enfant
     et délai, AD-7) ; web/app.py:852 (route de la copie de travail) ; app_session.py:11019
     (_rag_lab_work_copy).
-    Dépendances : extra docs dans pyproject.toml, avec la version figée par Q0 (ou pypdf en
-    repli), et l'accord d'Anaël au point de contrôle. L'import de docling_rs est paresseux
-    et protégé : son absence n'empêche pas l'application de démarrer.
+    Dépendances : aucune. Bornes : 20 fichiers, 5 Mo par fichier, 300 000 caractères en
+    tout, 30 s par lecture, écrites comme provisoires dans harness-lab.toml jusqu'à la
+    mesure de Q0.
     Corps JSON {name, data_base64}, borné avant décodage, sans multipart. Le texte extrait
     garde ses retours à la ligne, les caractères de contrôle sont retirés, et le titre est le
     nom du fichier sans chemin. self._owner_id est posé une seule fois, dans
     AppSession.__init__.
-    Tests : nouveau tests/test_user_docs.py. Il couvre les types refusés, les bornes, le PDF
-    sans texte, le DOCX trop gros une fois décompressé, le délai d'extraction dépassé par un
+    Tests : nouveau tests/test_user_docs.py. Il couvre les types refusés, le PDF refusé avec
+    sa raison, les bornes, le DOCX trop gros une fois décompressé, le délai d'extraction dépassé par un
     faux enfant, le nom de fichier avec chemin ou caractères spéciaux, l'effacement complet,
-    deux propriétaires séparés, et le module docs absent (PDF grisé, Word par la
-    bibliothèque standard). docling-rs est remplacé par un faux lecteur, et un seul test
-    marqué le lit pour de vrai s'il est installé. Aucune E2E (le front arrive en Q2).
+    et deux propriétaires séparés. Aucune E2E (le front arrive en Q2).
   acceptance:
     - >-
-      Given un fichier .pdf dont les premiers octets ne sont pas %PDF, When il est importé,
+      Given un fichier .docx dont les premiers octets ne sont pas ceux d'une archive zip, When il est importé,
       Then il est refusé, user_doc_refused porte la raison « le contenu ne correspond pas à
       l'extension », et rien n'est écrit sous user_docs_dir.
     - >-
@@ -573,36 +568,74 @@
       (« local ») est appelé, Then seuls ceux de « local » disparaissent, et le rapport liste
       fichiers et textes supprimés.
     - >-
-      Given le module docs absent, When un PDF est importé, Then il est refusé avec la raison
-      « Installez le module documents », et un DOCX est lu par la bibliothèque standard avec
-      UserDoc.reader = "stdlib".
+      Given un PDF valide, When il est importé, Then il est refusé avec la raison « La
+      lecture des PDF n'est pas encore disponible », et rien n'est écrit ; un DOCX est lu
+      avec UserDoc.reader = "stdlib".
   names_to_create:
     - src/harness_lab/rag/user_docs.py
     - src/harness_lab/rag/doc_reader.py
     - config.LOCAL_OWNER, config.user_docs_dir, section [user_docs]
-    - "extra docs (pyproject.toml)"
     - routes /api/user_docs
     - tests/test_user_docs.py
-  depends_on: ["Q0"]
+  depends_on: []
   wave: V1
   realignment:
     - >-
-      Mesures de Q0 absentes (rapport-banc-q0.md : tous les critères « à mesurer »).
-      Décision 13 du SPEC, à prendre par Anaël : livrer d'abord le texte, le Markdown et le
-      Word par la bibliothèque standard, sans dépendance ni mesure, PDF grisé ; puis
-      brancher le PDF quand Q0 est mesuré. Recommandé : aucune autre mesure ne retient Q2 à
-      Q6.
+      Décision 13 prise par Anaël le 2027-01-02 (option A) : commencer sans les PDF. La
+      story n'attend plus Q0 ; les PDF passent dans Q18.
     - >-
-      L'extra `docs` s'enregistre aussi dans src/harness_lab/extras.py (EXTRAS_MB pour la
-      taille, MODULES pour la détection) : sinon ni le bouton « Installer », ni
-      l'installation complète (S12, S13) ne le voient. Mettre à jour docs/installation.md.
-      Repères : config.data_dir, config.rag_lab_dir, _rag_lab_work_copy, models/probe.py.
+      Repères : config.data_dir, config.rag_lab_dir, _rag_lab_work_copy, models/probe.py
+      (processus enfant). Les modules zipfile et xml de la bibliothèque standard ne bornent
+      rien d'eux-mêmes : taille décompressée comptée pendant la lecture, et entités XML
+      (DTD) refusées.
+
+- id: "Q18"
+  title: "Lire les PDF dans Mes documents"
+  description: >-
+    Effort M. Exécution : les deux. Partie de Q1 mise à part le 2027-01-02 (décision 13).
+    Mes documents accepte les PDF qui contiennent du texte, lus derrière read_document par la
+    voie que Q0 a retenue : docling-rs en texte seul, dans le module facultatif docs à version
+    figée, ou pypdf en repli. Sans ce module, le PDF est grisé avec sa raison (« Installez le
+    module documents ») et le bouton « Installer » existant. Le Word reste lu par la
+    bibliothèque standard. Un PDF sans texte est refusé, avec un renvoi vers « Pages
+    scannées » quand Q16 est livrée.
+  spec_checkpoint: true
+  invoke_dev_with: >-
+    Opus (sécurité : fichier non fiable, code natif). Point de contrôle : rapport-banc-q0.md
+    mesuré sur le PC cible, voie retenue et accord d'Anaël sur la dépendance. Extra docs dans
+    pyproject.toml, version figée, à inscrire aussi dans src/harness_lab/extras.py (EXTRAS_MB
+    pour la taille, MODULES pour la détection), sinon ni le bouton « Installer » ni
+    l'installation complète (S12, S13) ne le voient ; docs/installation.md. Import paresseux
+    et protégé : son absence n'empêche pas l'application de démarrer. Même processus enfant
+    borné que Q1. Bornes de [user_docs] à réajuster d'après Q0. Tests : tests/test_user_docs.py
+    étendu, avec un faux lecteur ; un seul test marqué lit pour de vrai si le module est
+    installé. E2E : s_rag_lab_user_docs étendu (PDF grisé sans le module).
+  acceptance:
+    - >-
+      Given un fichier .pdf dont les premiers octets ne sont pas %PDF, When il est importé,
+      Then il est refusé, user_doc_refused porte la raison « le contenu ne correspond pas à
+      l'extension », et rien n'est écrit sous user_docs_dir.
+    - >-
+      Given le module docs absent, When le panneau « Mes documents » s'affiche, Then le PDF est
+      grisé avec « Installez le module documents » et son bouton ; texte, Markdown et Word
+      restent acceptés.
+    - >-
+      Given le module docs présent et un PDF à texte, When il est importé, Then ses extraits se
+      cherchent comme ceux d'un .txt, et UserDoc.reader dit quel lecteur a servi.
+    - >-
+      Given un PDF sans texte, When il est importé, Then il est refusé avec sa raison, et rien
+      n'est stocké.
+  names_to_create:
+    - "extra docs (pyproject.toml, extras.py)"
+  depends_on: ["Q0", "Q1", "Q2"]
+  wave: V3
 
 - id: "Q2"
   title: "Mes documents dans l'Atelier RAG"
   description: >-
     Effort M. Exécution : les deux. En haut de l'onglet « Construire », au-dessus de la
-    chaîne, un panneau « Mes documents » : importer, lister (titre, format, taille, date), retirer, « Effacer
+    chaîne, un panneau « Mes documents » : importer (texte, Markdown, Word ; le PDF est
+    annoncé comme à venir, Q18), lister (titre, format, taille, date), retirer, « Effacer
     mes documents ». Un choix « Corpus : Exemplia | Mes documents » ; la chaîne lit alors les
     documents de l'apprenant (Pipeline.corpus = "user"), marqués « document de l'apprenant,
     non fiable » dans le focus. Jeu de questions, diagnostic du bon extrait et Évaluer sont
@@ -1387,7 +1420,7 @@
     - "[user_docs] max_pages, max_image_pixels, page_dpi"
     - "composant docs_layout (LoadRegistry)"
     - tests/test_user_docs_images.py
-  depends_on: ["Q2", "L8"]
+  depends_on: ["Q2", "Q18", "L8"]
   wave: V5
   realignment:
     - >-
