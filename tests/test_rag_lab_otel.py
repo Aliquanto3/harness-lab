@@ -9,6 +9,7 @@ without it, the tree's and the refusals' run everywhere.
 
 from __future__ import annotations
 
+import base64
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -294,6 +295,22 @@ def test_the_texts_leave_only_when_set(index):
     assert ANSWER in attrs(root)["gen_ai.output.messages"]
     (chat,) = [s for s in spans if attrs(s).get("gen_ai.operation.name") == "chat"]
     assert QUESTION in attrs(chat)["gen_ai.input.messages"]
+
+
+def test_the_users_documents_never_leave_even_when_the_texts_are_set(index):
+    """Q2: neither the question, the passages, the answer, nor the documents' names."""
+    otel_needed()
+    text = "Le coffre de Zorglub est au sous-sol. " * 10
+    with Collector() as collector:
+        session = ready(index, otel={"endpoint": collector.url, "capture_content": True})
+        session.import_user_doc("zorglub.txt", base64.b64encode(text.encode()).decode())
+        chain = session._rag_lab_catalog(rag_lab.load_lab_content()).default.model_copy(deep=True)
+        chain.corpus = "user"
+        run(session, pipeline=chain)
+        session.export_rag_lab_otel("lab1")
+    body = collector.requests[0][2]
+    for private in ("orglub", "sous-sol", QUESTION, ANSWER):
+        assert private.encode() not in body, private
 
 
 def test_the_routes_say_the_state_and_a_refusal(index):

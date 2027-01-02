@@ -980,7 +980,6 @@ class UserDocsTexts(_Strict):
     confirm_yes_text: str = Field(min_length=1)
     confirm_no_text: str = Field(min_length=1)
     erasing_text: str = Field(min_length=1)
-    erased_text: str = Field(min_length=1)  # {count}
     remaining_text: str = Field(min_length=1)  # {files}
     journal_text: str = Field(min_length=1)
     back_text: str = Field(min_length=1)
@@ -995,6 +994,11 @@ class UserDocsTexts(_Strict):
     evaluate_text: str = Field(min_length=1)
     discover_text: str = Field(min_length=1)
     otel_text: str = Field(min_length=1)
+    read_failed_text: str = Field(min_length=1)
+    chars_text: str = Field(min_length=1)  # {count}
+    erased_files_text: str = Field(min_length=1)
+    nothing_text: str = Field(min_length=1)
+    pin_text: str = Field(min_length=1)
 
 
 class RagLabContent(_Strict):

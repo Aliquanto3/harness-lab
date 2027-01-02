@@ -27101,6 +27101,269 @@ def _sheet_arrows(r: Run) -> None:
     page.fill("#rag-sh-filter", "")
 
 
+def s_rag_lab_user_docs(r: Run) -> None:
+    """Q2, after `rag` and `rag_rerank`: « Mes documents » at the top of « Construire », by real
+    clicks and real files. Two texts imported and a PDF refused with its reason, the corpus
+    chosen, what needs a prepared question greyed or said, a run whose excerpts bear their
+    mention, a pin that never enters the browser's storage, one document removed, all erased
+    after a confirmation (Escape gives up), the chain back on Exemplia; 390 px and projection,
+    light and dark. Back to `/`."""
+    page = r.page
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    errors: list[str] = []
+    listener = lambda e: errors.append(str(e))  # noqa: E731
+    page.on("pageerror", listener)
+    try:
+        with tempfile.TemporaryDirectory() as folder:
+            _rag_lab_user_docs(r, Path(folder))
+        r.check(not errors, "Aucune erreur JavaScript", "; ".join(errors))
+    finally:
+        page.remove_listener("pageerror", listener)
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        r.goto_app()
+
+
+def _import_user_docs(r: Run, *files: Path) -> None:
+    """« Importer des fichiers », the browser's own picker, and the reading over."""
+    page = r.page
+    with page.expect_file_chooser() as chooser:
+        page.click("#rag-user-import")
+    chooser.value.set_files([str(f) for f in files])
+    expect(page.locator("#rag-user-said p")).to_have_count(len(files), timeout=60_000)
+    expect(page.locator("#rag-user-import")).not_to_have_attribute("aria-disabled", "true")
+
+
+def _rag_lab_user_docs(r: Run, folder: Path) -> None:
+    page = r.page
+    mention = "document de l'apprenant, non fiable"
+    secret = "Le coffre de Zorglub est au sous-sol, derrière les archives. "
+    chest, ship, pdf = folder / "coffre &lt;b&gt;.txt", folder / "navette.md", folder / "plan.pdf"
+    chest.write_text(secret * 12, encoding="utf-8")
+    ship.write_text("# Navette\n\n" + "La navette part du quai sept. " * 20, encoding="utf-8")
+    pdf.write_bytes(b"%PDF-1.7 rien")
+    user = page.locator("#rag-corpus-user")
+    shipped = page.locator("#rag-corpus-shipped")
+    said = page.locator("#rag-user-said")
+    rows = page.locator("#rag-user-list li")
+    panel = page.locator("#rag-user-docs")
+
+    _goto_rag_lab(r)
+    expect(page.locator("#rag-user-empty")).to_have_text("Aucun document importé.")
+    order = page.evaluate(
+        "() => document.getElementById('rag-user-docs')"
+        ".compareDocumentPosition(document.getElementById('sec-chain')) & 4"
+    )
+    r.check(bool(order), "« Mes documents » est au-dessus de la chaîne")
+    why = page.locator("#rag-corpus-user-d1-why")
+    r.check(
+        user.get_attribute("aria-disabled") == "true"
+        and why.is_visible()
+        and why.inner_text() == "Importez d'abord un document.",
+        "Sans document, le corpus « Mes documents » est grisé, la raison écrite à côté",
+    )
+    told = panel.inner_text()
+    r.check(
+        "reste sur ce poste, non chiffré" in told
+        and "Aucun texte de vos documents ne part vers un modèle cloud" in told
+        and "Le PDF est à venir" in told
+        and "jusqu'au redémarrage de l'application" in told
+        and "user_docs" not in told
+        and "\\" not in told,
+        "Le panneau dit où vont les documents, ce qui n'est pas lu, sans chemin de dossier",
+    )
+
+    _import_user_docs(r, chest, ship, pdf)
+    lines = said.locator("p").all_inner_texts()
+    r.check(
+        lines[0] == f"« {chest.name} » est importé."
+        and lines[1] == "« navette.md » est importé."
+        and lines[2].startswith("« plan.pdf » n'est pas importé. ")
+        and len(lines[2]) > len("« plan.pdf » n'est pas importé. "),
+        "Deux fichiers importés, le PDF refusé avec la raison du serveur",
+        " | ".join(lines),
+    )
+    expect(rows).to_have_count(2)
+    row = rows.filter(has_text="navette.md").inner_text()
+    r.check(
+        "Markdown" in row and "caractères" in row and rows.locator("b").count() == 0,
+        "La liste donne le titre, le format, la taille et la date ; un nom n'est jamais du HTML",
+        row.replace("\n", " "),
+    )
+
+    page.fill("#rag-question", RAG_LAB_QUESTION)
+    user.click()
+    expect(user).to_have_attribute("aria-pressed", "true")
+    expect(shipped).to_have_attribute("aria-pressed", "false")
+    prepared = page.locator("#rag-prepared-d1-why")
+    copy = page.locator("#rag-copy .d1-reason")
+    r.check(
+        prepared.is_visible()
+        and prepared.inner_text() == "Les questions préparées portent sur Exemplia."
+        and copy.count() == 1
+        and "La copie de travail modifie Exemplia" in copy.inner_text()
+        and page.locator('#rag-copy button[data-op][aria-disabled="true"]').count() == 3,
+        "Questions préparées et copie de travail grisées, chacune avec sa raison écrite",
+    )
+    expect(page.locator("#rag-diag-run")).to_contain_text(
+        "Le diagnostic demande une question préparée"
+    )
+    page.click("#rag-tab-evaluate")
+    note = page.locator("#rag-eval-user-docs")
+    expect(note).to_be_visible()
+    r.check(
+        "Évaluer demande une question préparée" in note.inner_text(),
+        "Diagnostic et Évaluer disent qu'il faut une question préparée",
+    )
+    page.click("#rag-tab-build")
+
+    ended, seq = _rag_lab_run(r, "Où est le coffre de Zorglub ?")
+    search = _stage_ended(r, seq, "vector_search")
+    titles = {i["title_text"] for i in search.get("items", [])}
+    focus = _focus_of(r, "vector_search")
+    marks = page.locator("#rag-focus .rag-items tbody .rag-untrusted")
+    r.check(
+        ended["payload"]["status"] == "ok"
+        and bool(titles)
+        and titles <= {chest.name, "navette.md"}
+        and focus["rows"] == marks.count() > 0
+        and set(marks.all_inner_texts()) == {mention},
+        "Les extraits viennent des deux documents, chacun avec sa mention",
+        f"{sorted(titles)} ; {marks.count()} mentions",
+    )
+    r.shot("q2-mes-documents", full_page=True)
+
+    page.click("#rag-pin")
+    expect(page.locator("#rag-pin-status")).to_contain_text("jusqu'au rechargement de la page")
+    kept = page.evaluate("() => JSON.stringify({ ...localStorage })")
+    r.check("sous-sol" not in kept, "Épingler n'écrit pas le texte du document dans le navigateur")
+
+    page.reload()
+    expect(page.locator("body[data-rag-ready]")).to_be_attached(timeout=10_000)
+    expect(user).to_have_attribute("aria-pressed", "true")
+    expect(rows).to_have_count(2)
+    r.check(True, "Le corpus choisi et la liste survivent au rechargement")
+
+    rows.filter(has_text="navette.md").locator("button").click()
+    expect(rows).to_have_count(1, timeout=40_000)
+    expect(said).to_contain_text("1 document effacé")
+    expect(page.locator("#rag-run-summary")).to_be_hidden()
+    r.check(True, "Un document retiré : compte rendu, et l'exécution qui l'a lu quitte la page")
+
+    erase = page.locator("#rag-user-erase")
+    erase.focus()
+    page.keyboard.press("Enter")
+    confirm = page.locator("#rag-user-confirm")
+    expect(confirm).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(confirm).to_be_hidden()
+    r.check(
+        rows.count() == 1 and erase.evaluate("e => e === document.activeElement"),
+        "Échap renonce à l'effacement et rend le focus au bouton",
+    )
+    for projection in (False, True):
+        if projection:
+            _toggle_projection(page)
+        for theme in ("light", "dark"):
+            _pick_theme(page, theme)
+            page.set_viewport_size({"width": 390, "height": 800})
+            width = page.evaluate("() => document.documentElement.scrollWidth")
+            box = panel.bounding_box()
+            mode = f"{theme}{', projection' if projection else ''}"
+            r.check(
+                width <= 390 and box is not None and box["x"] + box["width"] <= 390,
+                f"390 px, {mode} : le panneau tient dans la page",
+                f"{width} px",
+            )
+            panel.scroll_into_view_if_needed()
+            r.shot_element(f"q2-mes-documents-390-{mode.replace(', ', '-')}", "#rag-user-docs")
+            page.set_viewport_size({"width": 1600, "height": 1000})
+        if projection:
+            _toggle_projection(page)
+    _pick_theme(page, "system")
+
+    erase.click()
+    page.click("#rag-user-erase-yes")
+    expect(rows).to_have_count(0, timeout=40_000)
+    expect(said).to_contain_text("1 document effacé")
+    expect(shipped).to_have_attribute("aria-pressed", "true")
+    r.check(
+        "La chaîne lit de nouveau Exemplia." in said.inner_text()
+        and user.get_attribute("aria-disabled") == "true"
+        and page.input_value("#rag-question") != ""
+        and erase.get_attribute("aria-disabled") is None,
+        "Tout effacé après confirmation : liste vide, Exemplia de nouveau, compte rendu affiché",
+        said.inner_text().replace("\n", " "),
+    )
+    erase.click()
+    page.click("#rag-user-erase-yes")
+    expect(said).to_have_text("Il n'y avait rien à effacer.")
+    r.check(True, "« Effacer mes documents » reste actif quand la liste est vide")
+
+    _user_docs_waiting(r, ship)
+
+    page.click("#rag-tab-discover")
+    expect(page.locator("#rag-disc-user-docs")).to_contain_text("toujours Exemplia")
+    r.goto_app()
+    _clear_conversation(r)
+    try:
+        for lang, title in (("en", "My documents"), ("de", "Meine Dokumente")):
+            _switch_language(r, lang)
+            page.set_viewport_size({"width": 390, "height": 800})
+            _goto_rag_lab(r)
+            expect(page.locator("#rag-user-docs-title")).to_have_text(title)
+            width = page.evaluate("() => document.documentElement.scrollWidth")
+            r.check(width <= 390, f"390 px, {lang} : le panneau tient dans la page", f"{width} px")
+            r.shot_element(f"q2-mes-documents-390-{lang}", "#rag-user-docs")
+    finally:
+        _switch_language(r, "fr")
+
+
+def _user_docs_waiting(r: Run, file: Path) -> None:
+    """A reading held at the network: said, the page usable, one request; then an erasure that
+    leaves a file (the answer of the network replaced), said too."""
+    page = r.page
+    held: list[Any] = []
+    hold = lambda route: held.append(route) if route.request.method == "POST" else route.continue_()  # noqa: E731
+    page.route("**/api/user_docs", hold)
+    with page.expect_file_chooser() as chooser:
+        page.click("#rag-user-import")
+    chooser.value.set_files([str(file)])
+    button = page.locator("#rag-user-import")
+    why = page.locator("#rag-user-import-d1-why")
+    expect(why).to_have_text(f"Lecture de « {file.name} » (1 sur 1)…")
+    button.click(force=True)
+    page.click("#rag-tab-evaluate")
+    page.click("#rag-tab-build")
+    r.check(
+        button.get_attribute("aria-disabled") == "true"
+        and page.locator("#rag-run").get_attribute("aria-disabled") is None
+        and len(held) == 1,
+        "Pendant la lecture : elle est dite, la page reste utilisable, un seul envoi",
+    )
+    held[0].continue_()
+    expect(page.locator("#rag-user-list li")).to_have_count(1, timeout=60_000)
+    page.unroute("**/api/user_docs", hold)
+
+    left = "rag_lab/fr/index.sqlite"
+    report = {"report": {"documents": [], "files": [], "remaining": [left]}}
+    keep = lambda route: (  # noqa: E731
+        route.fulfill(json=report) if route.request.method == "DELETE" else route.continue_()
+    )
+    page.route("**/api/user_docs", keep)
+    page.click("#rag-user-erase")
+    page.click("#rag-user-erase-yes")
+    said = page.locator("#rag-user-said")
+    expect(said).to_contain_text(f"N'a pas pu être effacé : {left}.")
+    r.check(
+        page.locator("#rag-user-list li").count() == 1,
+        "Ce qui n'a pas pu être effacé est nommé, et la liste reste",
+    )
+    page.unroute("**/api/user_docs", keep)
+    page.click("#rag-user-erase")
+    page.click("#rag-user-erase-yes")
+    expect(page.locator("#rag-user-list li")).to_have_count(0, timeout=40_000)
+
+
 def s_rag_lab_sheets(r: Run) -> None:
     """V1.2 story 19 (CAP-16, CAP-17), after `rag` and `rag_rerank`: the Fiches tab, no model, no
     index, no key. The list (every family sheeted since story 19b, 11 architectures), a component
@@ -43754,6 +44017,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("rag_lab_sheets", s_rag_lab_sheets),  # V1.2 story 19
     ("rag_lab_mcp", s_rag_lab_mcp),  # V1.2 story 20
     ("rag_lab_wiki", s_rag_lab_wiki),  # V1.2 story 14
+    ("rag_lab_user_docs", s_rag_lab_user_docs),  # Q2
     ("mcp_lab", s_mcp_lab),  # story 6 (2026-09-30): captures 61 and 62
     ("mcp_lab_page", s_mcp_lab_page),  # restes du 2026-10-01: /mcp on its own side
     ("mcp_fenetres", s_mcp_fenetres),  # U12

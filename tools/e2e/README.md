@@ -886,6 +886,12 @@ d'autres (story 21) :
   après rechargement (`/rag#compare` ouvre l'onglet) ; capture `62-atelier-rag-comparer.jpg`.
   S36 : la ligne « où en est la chaîne » (prêt, visite guidée, terminé et annoncé, relecture, échec du reranker).
 
+- `rag_lab_user_docs`, Q2, après `rag` et `rag_rerank` : « Mes documents » dans « 1 Construire »,
+  avec de vrais fichiers par le sélecteur du navigateur : deux textes importés, un PDF refusé, le
+  corpus choisi, une exécution dont chaque extrait porte sa mention, une épingle qui n'entre pas
+  dans le stockage du navigateur, un document retiré, tout effacé après confirmation, retour à
+  Exemplia ; 390 px et projection, clair et sombre ; captures `q2-mes-documents*.jpg`.
+
 - `rag_lab_discover`, S26, seul (ni modèle ni index) : une première visite de `/rag` ouvre
   « 0 Découvrir » ; les 27 fichiers par thème, chacun lu d'un clic sans que la page défile, en
   texte et jamais en HTML ; les mentions ; la copie de travail signalée ; `/rag#build` et les ancres ;

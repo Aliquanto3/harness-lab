@@ -141,6 +141,7 @@
       <!-- U15: alone in the panel shown until the catalog is there (rag.js moves, then removes it). -->
       <p class="rag-note" id="rag-loading" role="status" data-i18n="rag.f6_loading">Chargement…</p>
       <p class="rag-disc-lead" data-text="discover.lead_text"></p>
+      <p class="rag-note" id="rag-disc-user-docs" data-text="user_docs.discover_text"></p>
       <div class="rag-disc-pair">
         <section class="rag-disc-card" aria-labelledby="rag-disc-alone">
           <h2 id="rag-disc-alone" data-text="discover.alone_title_text"></h2>
@@ -179,6 +180,33 @@
 
     <div id="rag-panel-build" class="rag-panel" role="tabpanel" aria-labelledby="rag-tab-build" hidden>
       <p class="rag-note rag-todo" data-text="todo.build_text"></p>
+    <!-- Q2: « Mes documents » and the corpus the chain reads (rag-user-docs.js). -->
+    <section class="rag-section rag-user-docs" id="rag-user-docs" aria-labelledby="rag-user-docs-title">
+      <h2 class="rag-section-title" id="rag-user-docs-title" data-text="user_docs.title_text">Mes documents</h2>
+      <div class="rag-user-corpus" role="group" aria-labelledby="rag-user-corpus-label">
+        <span id="rag-user-corpus-label" data-text="user_docs.corpus_label_text">Corpus lu par la chaîne</span>
+        <div class="rag-modes">
+          <button type="button" id="rag-corpus-shipped" aria-pressed="true" data-text="user_docs.corpus_shipped_text">Exemplia</button>
+          <button type="button" id="rag-corpus-user" aria-pressed="false" data-text="user_docs.corpus_user_text">Mes documents</button>
+        </div>
+      </div>
+      <p class="rag-note" data-text="user_docs.where_text"></p>
+      <p class="rag-note"><strong data-text="user_docs.cloud_text"></strong></p>
+      <p class="rag-note" data-text="user_docs.unread_text"></p>
+      <div class="rag-copy-buttons" aria-live="polite">
+        <button type="button" class="rag-button-secondary" id="rag-user-import" aria-describedby="rag-user-import-hint" data-text="user_docs.import_text">Importer des fichiers</button>
+        <input type="file" id="rag-user-file" accept=".txt,.md,.docx" multiple hidden />
+      </div>
+      <p class="rag-note" id="rag-user-import-hint"></p>
+      <div id="rag-user-said" role="status"></div>
+      <p class="rag-note" id="rag-user-empty" hidden></p>
+      <ul class="rag-user-list" id="rag-user-list" aria-labelledby="rag-user-docs-title" hidden></ul>
+      <div class="rag-copy-buttons">
+        <button type="button" class="rag-button-secondary" id="rag-user-erase" data-text="user_docs.erase_text">Effacer mes documents</button>
+      </div>
+      <div class="rag-user-confirm" id="rag-user-confirm" role="alert" hidden></div>
+      <p class="rag-note" data-text="user_docs.journal_text"></p>
+    </section>
     <section class="rag-section" id="sec-chain" aria-labelledby="sec-chain-title">
       <h2 class="rag-section-title" id="sec-chain-title"><span class="rag-step" aria-hidden="true">1</span> <span data-text="chain_title_text">La chaîne RAG, étape par étape</span></h2>
       <p class="rag-note" data-text="chain_help_text"></p>
@@ -367,6 +395,7 @@
     </div>
     <div id="rag-panel-evaluate" class="rag-panel" role="tabpanel" aria-labelledby="rag-tab-evaluate" hidden>
       <div id="rag-eval-task"></div>
+      <p class="rag-user-note" id="rag-eval-user-docs" data-text="user_docs.evaluate_text" hidden></p>
       <!-- V1.2 story 15 (CAP-11): the judges against the reference, the aggregates, the traps.
            The shell still writes its « à venir » text into this note; it stays hidden. -->
       <p class="rag-note rag-soon" hidden></p>
@@ -451,6 +480,7 @@
   <!-- V1.2 story 4: one file per tab, each registering with rag.js. -->
   <script type="module" src="/static/rag-discover.js"></script>
   <script type="module" src="/static/rag-build.js"></script>
+  <script type="module" src="/static/rag-user-docs.js"></script>
   <script type="module" src="/static/rag-compare.js"></script>
   <script type="module" src="/static/rag-evaluate.js"></script>
   <script type="module" src="/static/rag-sheets.js"></script>

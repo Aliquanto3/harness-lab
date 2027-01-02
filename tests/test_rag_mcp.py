@@ -10,6 +10,7 @@ the generative model `FakeEngine` (its calls counted: the server never generates
 from __future__ import annotations
 
 import asyncio
+import base64
 import re
 import string
 import threading
@@ -437,6 +438,25 @@ def test_a_changed_corpus_refuses_the_start(index):
     async def scenario(app: App) -> None:
         refused = await app.start(preset(session, "dense"))
         assert refused.status_code == 409 and "copie de travail" in refused.json()["detail"]
+
+    serve(session, scenario)
+    session.close()
+
+
+def test_the_users_documents_refuse_the_start(index):
+    """Q2: a client never searches « Mes documents »."""
+    session, _ = ready(index)
+    session.import_user_doc("coffre.txt", base64.b64encode(b"Le coffre est au sous-sol.").decode())
+    chain = preset(session, "dense")
+    chain.corpus = "user"
+
+    async def scenario(app: App) -> None:
+        refused = await app.start(chain)
+        assert refused.status_code == 409
+        assert refused.json()["detail"] == (
+            "La chaîne lit « Mes documents » : le serveur n'expose que le corpus livré. "
+            "Choisissez le corpus Exemplia, puis démarrez."
+        )
 
     serve(session, scenario)
     session.close()
