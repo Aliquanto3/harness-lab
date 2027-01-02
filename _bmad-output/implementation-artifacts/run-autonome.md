@@ -621,3 +621,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 13:47 · L2 · second-avis · lancé (Haiku) · 9c76ee91
 - 2027-01-02 13:48 · K6 · second-avis · 3 medium (« Orchestrierung » en allemand ; regex E2E facture à vérifier, l'agent la dit verte ; « vous payez à nouveau » ignore le cache du fournisseur), 3 low · bd926711
 - 2027-01-02 13:49 · K6 · décision · Anaël accepte les trois phrases corrigées ; correction confiée à l'agent de K6 · bd926711
+- 2027-01-02 13:52 · K2 · attente humaine · liste de 12 libellés rédigée et vérifiée sur les écrans, présentée à Anaël · -
