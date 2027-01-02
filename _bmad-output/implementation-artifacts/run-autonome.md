@@ -650,3 +650,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 14:27 · J9 · second-avis · 1 high (modèle retiré de la configuration : recherche locale), 3 medium (index gardé si le modèle distant change sous le même id, confirmation sans modèle ni empreinte, coût d'une construction interrompue non affiché), 3 low · f5592e55
 - 2027-01-02 14:30 · K2 · second-avis · 1 medium (une erreur dans glossary_labels.yaml rend tout le glossaire illisible), 5 low ; revue passe 1 lancée (Opus) · 1a2a0d51
 - 2027-01-02 14:32 · P1 · CI · verte · 07dc65e3
+- 2027-01-02 14:32 · P1 · fusion · PR #445 MERGED · 999e5662
