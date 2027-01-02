@@ -666,3 +666,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 14:53 · Q2 · dev · lancé (Opus : garde de confidentialité), hl-w1, depuis Q1 relue et main ; 17,2 Go libres, non paginé 4,93 Go · fa699394
 - 2027-01-02 14:53 · J9 · review · passe 1 : 1 high (modèle retiré : recherche indisponible, plus de retour au local), 5 medium et 3 low corrigés, E2E 239/0 ; passe 2 sur le delta et CI ; à trancher par Anaël : deux confirmations à la suite (activation puis première construction) · 74e2feb3
 - 2027-01-02 14:54 · L3 · second-avis · 2 medium (modèle local perdu après un changement raté ; confirmation gardée après « Réinitialiser »), 3 low ; revue passe 1 lancée (Opus) · 5a0c1389
+- 2027-01-02 14:54 · K10 · CI · verte · 31ba3d66
