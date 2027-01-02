@@ -1026,7 +1026,7 @@ Règles de dépendance ajoutées :
     - `PostgresLedger` en serveur.
 
     Les variables de module `_spend` et `_spend_conv` (`cloud_base.py:555`, `:558`) deviennent l'état du `MemoryLedger` du périmètre.
-  - **Une ligne par appel tarifé.** `{owner_id, call_id, at, provider, model, tokens_in, tokens_out, usd, eur, source}`, où `source` vaut `turn`, `subagent`, `test`, `llm_lab`, `rag_lab` ou `decision` ; le lot J (proposé, AD-40) y ajoute `embedding` (indexation et question) et `rerank`.
+  - **Une ligne par appel tarifé.** `{owner_id, call_id, at, provider, model, tokens_in, tokens_out, usd, eur, source}`, où `source` vaut `turn`, `subagent`, `test`, `llm_lab`, `rag_lab` ou `decision` ; le lot J (AD-40) y ajoute `embedding` (indexation et question) et `rerank`.
   - **Quatre plafonds.** `run_call` contrôle avant l'envoi : apprenant par jour, apprenant par séance, application par jour, application par mois. Défauts en serveur : 1 €, 1 €, 30 € et 150 €. Jour et mois en heure de Paris. En local, seul `max_session_usd` s'applique, comme aujourd'hui.
   - **Au plafond.** Refus avec une raison qui nomme le plafond atteint, plus la proposition d'un modèle moins cher du catalogue s'il en existe un sous le plafond restant. **Jamais** de bascule automatique.
   - **Appels en cours.** Ils ne sont pas interrompus, comme aujourd'hui. Le dépassement possible est borné par le coût d'un appel.
