@@ -109,6 +109,8 @@
 .sec-challenge[data-state="unavailable"] { background: transparent; border-style: dashed; }
 .sec-challenge[data-state="unavailable"] > p:not(.d1-reason), .sec-challenge[data-state="unavailable"] h3 { color: var(--color-ink-soft); }
 .sec-challenge-hint { padding-left: var(--spacing-3); border-left: var(--spacing-stroke-min) solid var(--color-primary); }
+.sec-challenge .d1-reason { justify-self: stretch; max-width: none; }
+.sec-challenge-toggle[aria-disabled="true"] { color: var(--color-ink-soft); border-style: dashed; cursor: not-allowed; }
 .sec-challenge-why { color: var(--color-ink-soft); font-size: var(--typography-body-sm-font-size); }
 
 /* G2: the « Repères » box. S29: the AI Act timeline, across, then down in a narrow box; each
