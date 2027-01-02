@@ -675,3 +675,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 15:06 · correctif-cles · review · passe 1 : 2 medium corrigés (lecture interdite 18 ms au lieu d'1 s, verrou des réglages court), 2 low ; CI attendue · f84fe549
 - 2027-01-02 15:12 · K6 · CI · verte · b274da16
 - 2027-01-02 15:12 · K6 · fusion · PR #446 MERGED · ff03acd7
+- 2027-01-02 15:13 · K10 · fusion · conflit E2E avec K6 résolu, fonctions intactes ; CI relancée · 99303e2e
