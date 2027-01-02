@@ -11,6 +11,7 @@ import {
   el,
   fmtInt,
   post,
+  rebuildBlocked,
   refusalText,
   registerFocus,
   renderBusy,
@@ -76,8 +77,8 @@ function wikiCard() {
   const rebuild = el("button", "rag-button-secondary", t("rag.wiki_rebuild"));
   rebuild.type = "button";
   rebuild.id = "rag-wiki-rebuild";
-  rebuild.disabled = blocked || Boolean(info.rebuild_blocked_text);
-  rebuild.title = info.rebuild_blocked_text || "";
+  rebuild.disabled = blocked || Boolean(rebuildBlocked(info));
+  rebuild.title = rebuildBlocked(info) || "";
   rebuild.addEventListener("click", rebuildWiki);
   const reset = el("button", "rag-button-secondary", t("rag.wiki_reset"));
   reset.type = "button";
@@ -92,7 +93,7 @@ function wikiCard() {
   okf.addEventListener("click", exportOkf);
   buttons.append(rebuild, reset, okf);
   box.append(buttons);
-  if (info.rebuild_blocked_text) box.append(el("p", "rag-note", info.rebuild_blocked_text));
+  if (rebuildBlocked(info)) box.append(el("p", "rag-note", rebuildBlocked(info)));
   if (info.okf_blocked_text) box.append(el("p", "rag-note rag-wiki-okf-blocked", info.okf_blocked_text));
   box.append(okfSheet());
   const job = store.rebuild;

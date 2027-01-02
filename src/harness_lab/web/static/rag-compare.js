@@ -51,6 +51,7 @@ function snapshotOf(run, costs, update) {
     // start tells apart the `run_id`s, which begin again when the application restarts.
     run_key: `${run.runId}@${run.startedAt}`,
     question: run.question,
+    corpus: run.corpus, // Q2
     at: run.startedAt,
     stages,
     costs: { build: costs.build ?? null, update: update?.summary ?? null, query: costs.query ?? null },
@@ -62,18 +63,29 @@ const runEndedWell = () => Boolean(store.run?.ended && store.run.ended.status ==
 function pinRun() {
   if (!runEndedWell()) return;
   pin = snapshotOf(store.run, store.costs, store.update);
-  keep(PIN_KEY, JSON.stringify(pin));
+  // Q2: a run on « Mes documents » is never written in the browser's storage: it holds their text.
+  if (pin.corpus === "user") forgetPin();
+  else keep(PIN_KEY, JSON.stringify(pin));
   renderPin();
   renderCompare();
 }
 
-function unpinRun() {
-  pin = null;
+function forgetPin() {
   try {
     localStorage.removeItem(PIN_KEY);
   } catch {
     // no storage: the pin lived with the page
   }
+}
+
+// Q2: the documents it read are erased: the pin goes with them.
+export function dropUserPin() {
+  if (pin?.corpus === "user") unpinRun();
+}
+
+function unpinRun() {
+  pin = null;
+  forgetPin();
   renderPin();
   renderCompare();
 }
@@ -83,7 +95,9 @@ function renderPin() {
   const button = $("rag-pin");
   button.disabled = !ready;
   button.title = ready ? "" : text("compare.pin_wait_text");
-  $("rag-pin-status").textContent = pin ? text("compare.pinned_status_text", { question: quote(pin.question) }) : "";
+  const said = pin ? [text("compare.pinned_status_text", { question: quote(pin.question) })] : [];
+  if (pin?.corpus === "user") said.push(text("user_docs.pin_text"));
+  $("rag-pin-status").textContent = said.join(" ");
 }
 
 // The roles the comparison aligns the stages on, whatever the chains: the search (the last
@@ -155,6 +169,7 @@ function compareHead(side, snap) {
   head.append(
     el("p", "rag-cmp-arch", snap.stages.map((s) => s.option_label_text).join(" → ")),
     el("p", "rag-cmp-question", quote(snap.question)),
+    ...(snap.corpus === "user" ? [el("p", "rag-note rag-cmp-corpus", text("user_docs.corpus_user_text"))] : []),
     el("p", "rag-note", text("compare.at_text", { time: when })),
   );
   return head;

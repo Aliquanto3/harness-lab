@@ -436,6 +436,16 @@ class RuntimeRefused(KeyedError, RuntimeError):
 
 
 @dataclass
+class _UserDocsRun:
+    """Q2: the workshop's run that reads « Mes documents »: how to stop it, the erasures known
+    when it was accepted, and its end (its files closed)."""
+
+    cancel: CancelToken
+    seen: int
+    over: threading.Event = field(default_factory=threading.Event)
+
+
+@dataclass
 class _CagEntry:
     """V1.2 story 10: the RAG workshop's one CAG entry (`AppSession._cag_cache`): its key (the
     prefix's ids, the active model, the effective window), the engine's state after the prefix
@@ -449,6 +459,7 @@ class _CagEntry:
     build_ms: int | None
     impact: Impact | None
     state_bytes: int | None
+    private: bool = False  # Q2: its prefix holds « Mes documents »
 
 
 class _RenderingJournal:
@@ -1352,6 +1363,10 @@ class AppSession(
         # in the tests: it reads the disk and probes loopback servers).
         self._rag_generators: OrderedDict[str, tuple[str, str]] = OrderedDict()
         self._rag_copy_runs: set[str] = set()  # those of them that read a changed work copy
+        # Q2: those of them that read « Mes documents » (in `_rag_copy_runs` too), and the run
+        # that reads them now.
+        self._rag_user_runs: set[str] = set()
+        self._user_docs_run: _UserDocsRun | None = None
         self._rag_verdicts: OrderedDict[
             str, dict[str, dict[str, rag_evaluation.SessionVerdict]]
         ] = OrderedDict()
@@ -14300,7 +14315,15 @@ class AppSession(
 
     def erase_user_docs(self, doc_id: str | None = None) -> dict[str, Any]:
         """`DELETE /api/user_docs[/{doc_id}]`: one document, or all (`None`); the report of
-        what was deleted. `LookupError` on an unknown id."""
+        what was deleted. `LookupError` on an unknown id. Q2: a workshop's run that reads them
+        is stopped first, its files closed (Windows deletes no open file)."""
+        with self._lock:
+            run = self._user_docs_run
+        known = {d.doc_id for d in rag_user_docs.list_docs(self._owner_id)}
+        if run is not None and (doc_id is None or doc_id in known):
+            run.cancel.cancel()
+            run.over.wait(self.USER_DOCS_STOP_S)
+        self._cag_drop_private()
         if doc_id is None:
             report = rag_user_docs.erase_all(self._owner_id)
         else:
@@ -14308,6 +14331,44 @@ class AppSession(
         shown = report.model_dump(mode="json")
         self._user_docs_emit("user_docs_erased", {"count": len(report.documents), "report": shown})
         return shown
+
+    USER_DOCS_STOP_S = 30.0  # the longest step of a run that cannot be stopped within
+
+    def _user_corpus(self, chain: rag_lab.Pipeline) -> Message | None:
+        """Q2: why a chain on « Mes documents » cannot run (none left), or `None`."""
+        if chain.corpus != "user" or rag_user_docs.list_docs(self._owner_id):
+            return None
+        return Message("session.rag_lab.user_docs_empty")
+
+    def _user_docs_deps(self, deps: rag_lab.LabDeps, run: _UserDocsRun) -> rag_lab.LabDeps:
+        """Q2: what a run reads, moved to « Mes documents »: their texts, their own folder for
+        the vectors, no cache of the session's. An erasure stops the run."""
+        owner = self._owner_id
+        intro = {"intro_text": deps.texts.user_docs.intro_text, "documents": []}
+        return replace(
+            deps,
+            content=deps.content.model_copy(update=intro),
+            user_documents=rag_user_docs.read_texts(owner),
+            lab_dir=rag_user_docs.lab_dir(owner),
+            work_copy=None,
+            graph=None,
+            raptor=None,
+            cancelled=lambda: run.cancel.cancelled or rag_user_docs.removals(owner) != run.seen,
+        )
+
+    def _user_docs_over(self) -> None:
+        """Q2: at the end of a run on « Mes documents », its files closed: what it computed
+        from a document erased meanwhile does not stay."""
+        with self._lock:
+            run, self._user_docs_run = self._user_docs_run, None
+        if run is None:
+            return
+        try:
+            if rag_user_docs.removals(self._owner_id) != run.seen:
+                rag_user_docs.purge_lab(self._owner_id)
+                self._cag_drop_private()
+        finally:
+            run.over.set()
 
     # ---------- story 30: the RAG workshop (context `rag_lab`, no turn) ----------
 
@@ -14623,13 +14684,18 @@ class AppSession(
         events = [
             e for e in events if languages[bisect.bisect_right(starts, e.seq) - 1][1] == current
         ]
+        last_run = rag_lab.last_run(events)
+        # Q2: a run that read a document erased since is not drawn again.
+        if last_run and last_run[0]["payload"].get("corpus") == "user":
+            if any(e.kind == "user_docs_erased" and e.seq > last_run[0]["seq"] for e in events):
+                last_run = []
         return {
             "catalog": self._with_install_offers(catalog.payload()) if catalog else None,
             "default_pipeline": rag_lab.default_pipeline(self.cfg).model_dump(),
             "content": texts.model_dump() if texts is not None else None,
             "content_error_text": error_text,
             "unavailable_text": self._rag_lab_unavailable(),
-            "last_run": rag_lab.last_run(events),
+            "last_run": last_run,
             "last_update": rag_lab.last_update(events),
             "work_copy": self._rag_lab_work_copy(),
             "contexts": self._rag_lab_contexts(),
@@ -14707,6 +14773,8 @@ class AppSession(
         if chunking is not None and chunking.option != "paragraphs":
             # V1.2 story 6: a chunking by meaning, parent-child or contextual is not updated.
             raise SendRefused(Message("session.rag_lab.update_chunking"))
+        if pipeline.corpus == "user":
+            raise SendRefused(Message("session.rag_lab.update_user_docs"))
         content = self._rag_content
         assert content is not None
         label = rag_lab._t(f"update.op.{operation}", self._language, doc=doc_id)
@@ -14759,7 +14827,7 @@ class AppSession(
         reason = rag_lab.validate_pipeline(pipeline, catalog)
         if reason is not None:
             raise SendRefused(reason)
-        rebuild_blocked = self._rag_lab_rebuild_blocked()
+        rebuild_blocked = self._rag_lab_rebuild_blocked(pipeline.corpus)
         if rebuild_blocked is not None:
             raise SendRefused(rebuild_blocked)
         labels = {  # V1.2 stories 13 (graph) and 14 (the LLM Wiki's syntheses)
@@ -15034,9 +15102,12 @@ class AppSession(
             rag_set_aside.drop("contexts", self._language)
         return self._rag_lab_contexts()
 
-    def _rag_lab_rebuild_blocked(self) -> Message | None:
+    def _rag_lab_rebuild_blocked(self, corpus: str = "shipped") -> Message | None:
         """Why the contexts cannot be rebuilt now (no model loaded in the workshop, or a cloud
-        model while the work copy changes the corpus), or `None`."""
+        model while the work copy changes the corpus), or `None`. Q2: never from « Mes
+        documents », whose text would go to the workshop's shared folder (Q9)."""
+        if corpus == "user":
+            return Message("session.rag_lab.rebuild_user_docs")
         with self._lock:
             engine, cloud = self._engine, self._cloud
         if engine is None:
@@ -15263,7 +15334,8 @@ class AppSession(
             raise SendRefused(unavailable)
         catalog = self._rag_lab_catalog(texts)
         chain = pipeline or catalog.default
-        reason = rag_lab.validate_pipeline(chain, catalog)
+        seen = rag_user_docs.removals(self._owner_id)  # Q2: before they are read
+        reason = rag_lab.validate_pipeline(chain, catalog) or self._user_corpus(chain)
         if reason is not None:
             raise SendRefused(reason)
         with self._lock:
@@ -15272,25 +15344,32 @@ class AppSession(
             previous = self.reason_text
             self._rag_labs += 1
             run_id = f"lab{self._rag_labs}"
-            self._remember_generator(run_id)  # V1.2 story 15
+            self._remember_generator(run_id, chain.corpus)  # V1.2 story 15
             cancel = self._cancel = CancelToken()
+            user_run = _UserDocsRun(cancel, seen) if chain.corpus == "user" else None
+            self._user_docs_run = user_run
             self.state, self.reason_text = "rag_lab", _RAG_LAB_FR
             history = tuple(self._rag_lab_asked[-rag_lab.HISTORY_MAX :])
             self._rag_lab_asked.append(question)
             del self._rag_lab_asked[: -rag_lab.HISTORY_MAX]
         self._emit_state()
-        self._executor.submit(
-            self._run_rag_lab,
-            run_id,
-            question,
-            chain,
-            texts,
-            catalog,
-            cancel,
-            previous,
-            history=history,
-            graph_mode=graph_mode,  # V1.2 story 13: GraphRAG's mode, a choice of the page
-        )
+        try:
+            self._executor.submit(
+                self._run_rag_lab,
+                run_id,
+                question,
+                chain,
+                texts,
+                catalog,
+                cancel,
+                previous,
+                history=history,
+                graph_mode=graph_mode,  # V1.2 story 13: GraphRAG's mode, a choice of the page
+                user_run=user_run,
+            )
+        except RuntimeError:  # the worker is closed: no erasure waits for a run never started
+            self._user_docs_over()
+            raise
         return run_id
 
     def _rag_lab_recent_catalog(self, texts: rag_lab.RagLabContent) -> rag_lab.Catalog:
@@ -15323,6 +15402,8 @@ class AppSession(
             return {"valid": False, "refusals": [{"stage_id": None, "reason_text": reason}]}
         catalog = self._rag_lab_recent_catalog(texts)
         refusal = rag_lab.check_pipeline(pipeline, catalog)
+        if refusal is None and (empty := self._user_corpus(pipeline)) is not None:
+            refusal = render(empty, self._language), None
         refusals = [] if refusal is None else [{"stage_id": refusal[1], "reason_text": refusal[0]}]
         return {"valid": not refusals, "refusals": refusals}
 
@@ -15339,6 +15420,7 @@ class AppSession(
         history: tuple[str, ...] = (),
         rebuild: str | None = None,
         graph_mode: str = "local",
+        user_run: _UserDocsRun | None = None,
     ) -> None:
         """On the worker, in series with the turns and `_sync_rag`: a model the brick holds
         cannot be closed meanwhile. What the run loads is closed and freed at its end (AD-8),
@@ -15349,7 +15431,13 @@ class AppSession(
             rag_set_aside.settle(self._language)  # one that was interrupted
             if update is not None:
                 rag_set_aside.hold(self._language)  # before it writes from the changed corpus
-            deps = self._rag_lab_deps(texts, catalog, cancel, loans, history, graph_mode, update)
+            if chain.corpus == "user" and user_run is None:  # never Exemplia in their place
+                raise RuntimeError("a chain on the user's documents without its run")
+            deps = self._rag_lab_deps(
+                texts, catalog, cancel, loans, history, graph_mode, update, chain.corpus
+            )
+            if user_run is not None:
+                deps = self._user_docs_deps(deps, user_run)
             if rebuild:  # V1.2 story 11: the contexts, or PageIndex's summaries
                 lab_run = rag_lab.RebuildRun(run_id, question, chain, deps, target=rebuild)
             elif update is None:
@@ -15379,6 +15467,8 @@ class AppSession(
                 if self._cag_cache is None or self._cag_cache.snapshot is None:
                     self._load_registry.release(RAG_LAB_CAG)  # no state held any more
             errors = loans.close()
+            if chain.corpus == "user":
+                self._user_docs_over()
             if errors:
                 with scoped(**self._rag_lab_scope(run_id, "rag_lab", brick=None)):
                     self._error(
@@ -15420,16 +15510,20 @@ class AppSession(
         label = self._model_name
         return label, rag_evaluation.family_of([*meta, *arch], [label], self._language)
 
-    def _remember_generator(self, run_id: str) -> None:
+    def _remember_generator(self, run_id: str, corpus: str = "shipped") -> None:
         """The generator of a run just started (the one `Generation` will call), bounded."""
         found = self._generator_family()
         if found is None:
             return
         self._rag_generators[run_id] = found
-        if not workcopy.load(self._language).empty:
+        if corpus == "user":
+            self._rag_user_runs.add(run_id)
+        if corpus == "user" or not workcopy.load(self._language).empty:
             self._rag_copy_runs.add(run_id)  # its passages are not for a cloud judge
         while len(self._rag_generators) > self.MAX_RAG_JUDGED:
-            self._rag_copy_runs.discard(self._rag_generators.popitem(last=False)[0])
+            gone = self._rag_generators.popitem(last=False)[0]
+            self._rag_copy_runs.discard(gone)
+            self._rag_user_runs.discard(gone)
 
     def _keep_verdict(
         self, run_id: str, criterion: str, found: rag_evaluation.SessionVerdict
@@ -15531,6 +15625,8 @@ class AppSession(
             generator = self._rag_generators.get(run.run_id)
         if generator is None:
             raise SendRefused(str(panel_texts["no_generator_known_text"]))
+        if run.run_id in self._rag_user_runs:  # no prepared question, whoever the judge
+            raise SendRefused(Message("session.rag_lab.judge_user_docs"))
         family = generator[1]
         entry = candidate = None
         if role == "cloud":
@@ -15690,11 +15786,15 @@ class AppSession(
         history: tuple[str, ...] = (),
         graph_mode: str = "local",
         update: tuple[workcopy.WorkCopy, workcopy.WorkCopy] | None = None,
+        corpus: str = "shipped",
     ) -> rag_lab.LabDeps:
         """What a run of the workshop (a chain, or the measure of an update) is given."""
         # An update's text is not saved yet: its copy after the operation counts too.
         work_copy = workcopy.load(self._language)
         changed = not work_copy.empty or (update is not None and not update[1].empty)
+        own = "work_copy"
+        if corpus == "user":  # Q2: « Mes documents » stay here as a changed copy does
+            changed, own = True, "user_docs"
         content = self._rag_content
         model = self._declared_rag_model  # J6 (D1 A): the toml's model and its shipped index
         index_error = None
@@ -15717,7 +15817,7 @@ class AppSession(
             emit=self._rag_lab_emit,
             rss=self._rss_now,
             lang=self._language,
-            generator=lambda ask: self._rag_lab_ask(ask, cancel, changed),
+            generator=lambda ask: self._rag_lab_ask(ask, cancel, changed, own),
             corpus_stays_here=changed and self._cloud is not None,
             # V1.2 story 3 (CAP-8): the embedding, reranking and indexing run in this process.
             meter=lambda: self._local_meter.start(machine=False),
@@ -15727,7 +15827,7 @@ class AppSession(
             history=history,
             # V1.2 story 7 (CAP-5): the compressor the Compression card holds (borrowed), its
             # threshold, and the prompt's parts (the generation's own function).
-            compressor=lambda: self._rag_lab_compressor(changed),
+            compressor=lambda: self._rag_lab_compressor(changed, own),
             compression_min_chars=self.cfg.compression_min_chars,
             prompt_parts=self._rag_lab_prompt_parts,
             # V1.2 story 10: the window a whole corpus fits in, and the update's prefix.
@@ -15934,7 +16034,7 @@ class AppSession(
         )
 
     def _rag_lab_compressor(
-        self, corpus_changed: bool = False
+        self, corpus_changed: bool = False, own: str = "work_copy"
     ) -> tuple[Compressor | None, Message | str | None]:
         """V1.2 story 7: the compressor the Compression card loaded, to borrow for a run (the
         workshop neither loads nor closes it), else why there is none: `_compression_unavailable`
@@ -15945,7 +16045,7 @@ class AppSession(
             compressor, cloud = self._compressor, self._cloud
         if compressor is not None:
             if corpus_changed and cloud is not None and getattr(compressor, "uses_engine", False):
-                return None, Message("session.rag_lab.compress_work_copy")
+                return None, Message(f"session.rag_lab.compress_{own}")
             return compressor, None
         return None, self._compression_unavailable() or Message(
             "session.rag_lab.compress_not_wanted"
@@ -16050,7 +16150,9 @@ class AppSession(
         events = trace_tree.run_events(self._journal().all_events(), run_id)
         if not events or events[-1].kind != "rag_lab_run_ended":
             raise SendRefused(Message("rag_lab.otel.no_run"))
-        texts = trace_tree.Texts() if self.cfg.otel_capture_content else None
+        # Q2: the texts of a run on « Mes documents » never leave, whatever the setting.
+        private = events[0].payload.get("corpus") == "user"
+        texts = trace_tree.Texts() if self.cfg.otel_capture_content and not private else None
         tree = trace_tree.build(events, run_id, model=self._rag_lab_model_info(), texts=texts)
         if tree is None:
             raise SendRefused(Message("rag_lab.otel.no_run"))
@@ -16081,14 +16183,19 @@ class AppSession(
         return {"turn_id": turn_id, "spans": count, "endpoint": status["endpoint"]}
 
     def _rag_lab_ask(
-        self, ask: rag_lab.GenerationAsk, cancel: CancelToken, corpus_changed: bool
+        self,
+        ask: rag_lab.GenerationAsk,
+        cancel: CancelToken,
+        corpus_changed: bool,
+        own: str = "work_copy",
     ) -> rag_lab.Generated:
         """Every model call of a run goes through here. A cloud model only receives the shipped
         fictitious corpus (V1.2's SPEC): while the run's corpus is changed (the work copy may
-        hold the user's own text), a call to it is skipped, except the question alone."""
+        hold the user's own text; Q2: `own` « user_docs », « Mes documents »), a call to it is
+        skipped, except the question alone."""
         cloud = ask.model is not None or self._cloud is not None  # `model`: a declared cloud one
         if cloud and corpus_changed and not ask.question_only:
-            raise rag_lab.StageSkipped(Message("rag_lab.generation.work_copy"))
+            raise rag_lab.StageSkipped(Message(f"rag_lab.generation.{own}"))
         return self._rag_lab_generate(ask, cancel)
 
     def _rag_lab_generate(
@@ -16295,6 +16402,12 @@ class AppSession(
         """The CAG entry deleted, its state freed (nothing else references it)."""
         with self._lock:
             self._cag_forget()
+
+    def _cag_drop_private(self) -> None:
+        """Q2: the CAG entry deleted when its prefix holds « Mes documents »; Exemplia's stays."""
+        with self._lock:
+            if self._cag_cache is not None and self._cag_cache.private:
+                self._cag_forget()
 
     def _cag_forget(self) -> None:
         """Under `self._lock`: the entry and the update's pending one deleted, their state's
@@ -16511,6 +16624,7 @@ class AppSession(
         prefix, built = self._cag_build(engine, prefix_ids, key, cancel, "build", ask.on_prefix)
         if built is not None:
             with self._lock:
+                built.private = self._user_docs_run is not None  # Q2: this run reads them
                 self._cag_cache = built
         return prefix, False, stateful
 
@@ -17066,6 +17180,8 @@ class AppSession(
             raise SendRefused(Message("session.rag_mcp.texts_invalid")) from None
         catalog = self._rag_lab_catalog(texts)
         chain = pipeline or catalog.default
+        if chain.corpus == "user":
+            raise SendRefused(Message("session.rag_mcp.user_docs"))
         refused = exposed.refusal(chain, catalog, self.cfg.rag_chunk_max_chars, exposed_texts)
         if refused is not None:
             raise SendRefused(refused.text)

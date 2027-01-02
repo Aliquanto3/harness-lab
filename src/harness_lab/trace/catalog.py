@@ -1885,6 +1885,7 @@ class RagLabStageRef(BaseModel):
 class RagLabRunStartedPayload(BaseModel):
     run_id: str
     question: str
+    corpus: Literal["shipped", "user"] = "shipped"  # Q2: « Mes documents »
     stages: list[RagLabStageRef]
     phase_label: str
 
@@ -1957,6 +1958,7 @@ class RagLabItem(BaseModel):
     tokens_after: int | None = None
     transforms: list[str] = []
     error_text: str | None = None
+    untrusted: bool = False  # Q2: a passage of « Mes documents »
 
 
 class RagLabCost(BaseModel):
@@ -2008,6 +2010,7 @@ class RagLabChunk(BaseModel):
     parent_text: str | None = None
     context_text: str | None = None
     context_label: str | None = None
+    untrusted: bool = False  # Q2: a passage of « Mes documents »
 
 
 class RagLabBudget(BaseModel):

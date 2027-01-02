@@ -1748,6 +1748,10 @@ rag:
   item_transforms: "transformations : {names}"
   budget_used: "Budget : {used} sur {budget} tokens (estimés)"
   budget_compressed: "Après compression : {after} tokens (estimés), contre {before} avant"
+  # Q2: « Mes documents », what an erasure deleted.
+  user_docs_erased:
+    one: "{count} document effacé, avec les index calculés à partir de son texte."
+    other: "{count} documents effacés, avec les index calculés à partir de leur texte."
   dropped_title: "Écartés par le budget ({count})"
   prompt_title: "Prompt final, tel qu'il part au modèle (tokens estimés ; le gabarit du modèle s'ajoute à la génération)"
   prompt_total: "Total : {tokens} tokens (estimés)"
@@ -2635,6 +2639,7 @@ security:
   rag:
     title: "L'attaque à jouer"
     todo: "Choisissez une attaque, devinez le résultat, puis lancez-la."
+    scope: "Ces attaques portent toujours sur Exemplia, jamais sur « Mes documents »."
     without: "Sans protection"
     with: "Avec protection"
     to_play: "À lancer"
