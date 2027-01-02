@@ -46,6 +46,18 @@ warning:
       label_text: Terms checked on
       row_text: "{libelle} {valeur}."
 
+embedding_warning:
+  title_text: This embedding runs outside your workstation
+  sent_text: >-
+    What leaves: when the index is built, the excerpts of the documents open to everyone;
+    then, at each turn with the RAG brick, your question. Recipient: {fournisseur},
+    {hebergement}.
+  unseen_text: >-
+    What does not leave: the documents reserved for HR. They are therefore not indexed, and
+    the search will not find them. A document on an HR topic but open to everyone, such as the
+    remote work agreement, does leave.
+  build_confirm_text: Send and build the index
+
 # Values of `training` and mention of a trial offer.
 training_text:
   "yes": "yes, the prompts are used to train its models"

@@ -371,10 +371,21 @@ class SelectOtherModelIntention(BaseModel):
     """J5 (SPEC contract 3): `{category, id}`, the model of a category that the brick serves.
     J6: `embedding` too (the index then rebuilt from the card). J14: `compression`, whose ids
     are the variants `rules`, `surprisal`, `abstractive`. S15: `guardrail`, the injection
-    models."""
+    models. J9: `acknowledged`, the warning of a cloud embedding was confirmed, and its
+    `consent_id`, which says what it showed."""
 
     category: Literal["embedding", "reranking", "decision", "compression", "guardrail"]
     id: str = Field(min_length=1, max_length=200)
+    acknowledged: bool = False
+    consent_id: str | None = Field(default=None, max_length=200)
+
+
+class BuildRagIndexIntention(BaseModel):
+    """J9: `acknowledged`, the warning shown before the corpus leaves was confirmed, and its
+    `consent_id`."""
+
+    acknowledged: bool = False
+    consent_id: str | None = Field(default=None, max_length=200)
 
 
 class CompressionCompareIntention(BaseModel):
@@ -1793,7 +1804,12 @@ def create_app(
         model is not on the disk or the memory budget does not allow it (the old one stays)."""
         _diagnostic_class_b()
         try:
-            message_text = app_session.select_other_model(intention.category, intention.id)
+            message_text = app_session.select_other_model(
+                intention.category,
+                intention.id,
+                intention.acknowledged,
+                intention.consent_id,
+            )
         except KeyError:
             raise HTTPException(status_code=422, detail=t("web.other_model_unknown")) from None
         except SendRefused as refused:
@@ -1849,6 +1865,7 @@ def create_app(
                 status_code=409, detail=render(refused.reason_text, app_session.language)
             ) from None
         app_session.use_api_key(intention.id)
+        app_session.embedding_key_changed()
         return shown(answer)
 
     def _unknown_provider() -> HTTPException:
@@ -1893,6 +1910,7 @@ def create_app(
             entry = session.cfg.cloud_model(active.ref)
             if entry is not None and entry.provider_id == intention.provider:
                 app_session.use_api_key(active.ref)
+        app_session.embedding_key_changed()
         return shown(answer)
 
     @app.post("/api/intentions/cloud_price")
@@ -2465,11 +2483,12 @@ def create_app(
         return {"accepted": True}
 
     @app.post("/api/intentions/build_rag_index")
-    def build_rag_index() -> dict[str, object]:
+    def build_rag_index(intention: BuildRagIndexIntention | None = None) -> dict[str, object]:
         """Class (b), story 15: outside `idle`, or nothing to build: 409, with the reason.
         « Arrêter » (`stop`) cancels it."""
         try:
-            reason_text = app_session.build_rag_index()
+            asked = intention or BuildRagIndexIntention()
+            reason_text = app_session.build_rag_index(asked.acknowledged, asked.consent_id)
         except KeyError:
             raise HTTPException(status_code=404, detail=t("web.unknown.rag")) from None
         except SendRefused as refused:

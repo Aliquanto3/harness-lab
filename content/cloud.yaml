@@ -51,6 +51,19 @@ warning:
       label_text: Conditions relues le
       row_text: "{libelle} {valeur}."
 
+# J9 : la même fenêtre pour un embedding cloud de la brique RAG (lignes de faits communes).
+embedding_warning:
+  title_text: Cet embedding tourne hors de votre poste
+  sent_text: >-
+    Ce qui part : à la construction de l'index, les extraits des documents ouverts à tous ;
+    ensuite, à chaque tour avec la brique RAG, votre question. Destinataire : {fournisseur},
+    {hebergement}.
+  unseen_text: >-
+    Ce qui ne part pas : les documents réservés aux RH. Ils ne sont donc pas indexés, et la
+    recherche ne les trouvera pas. Un document de thème RH ouvert à tous, comme l'accord de
+    télétravail, part.
+  build_confirm_text: Envoyer et construire l'index
+
 # Valeurs de `training` et mention d'une offre d'essai.
 training_text:
   "yes": "oui, les prompts servent à entraîner ses modèles"

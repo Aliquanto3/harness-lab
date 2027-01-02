@@ -665,6 +665,29 @@ disponible. »). Si l'index de ce modèle est déjà construit, la carte le dit 
 construit) et rien n'est à refaire. L'index du modèle de `[rag.embedding]` n'est jamais écrasé : les
 autres modèles ont leur propre fichier dans le dossier de données.
 
+### Un embedding cloud pour la brique RAG
+
+Trois cartes d'embedding sont hébergées hors du poste : `mistral-embed`, `gemini-embedding-001` et
+`text-embedding-3-small`, déclarées en `[[cloud.embeddings]]` dans `harness-lab.toml`, avec leur prix. Elles servent à
+la brique RAG seulement ; l'Atelier RAG les montre grisées.
+- **La clé** est celle du fournisseur, saisie dans l'onglet LLM. Sans elle, la carte est indisponible
+  et le dit.
+- **Ce qui part** : à la construction de l'index, les extraits des documents ouverts à tous ; ensuite,
+  chaque question posée avec la brique RAG. Un avertissement le dit avant « Rendre actif », et avant
+  chaque construction ou reconstruction de l'index. Il ne vaut que pour ce qu'il montre : si le modèle,
+  la langue ou le corpus a changé entre-temps, rien ne part et il est à relire.
+- **Ce qui ne part pas** : les documents réservés aux RH. Ils ne sont pas indexés, la recherche ne les
+  trouve donc pas ; le tiroir de la brique RAG en donne le nombre. Seule
+  l'audience compte : un document de thème RH ouvert à tous (l'accord de télétravail) part.
+- **Jamais de relais local.** Sans clé, avec une clé refusée ou au plafond de dépense
+  (`max_session_usd`), la recherche est indisponible, avec la raison. L'index reste sur le disque et
+  ressert dès que la cause disparaît. Un embedding cloud choisi puis désactivé ou retiré de la
+  configuration arrête aussi la recherche, jusqu'à ce que vous choisissiez un autre modèle. Après une panne du réseau, la question suivante réessaie.
+- **Un index par déclaration** : changer l'adresse, le modèle ou `passage_prefix` d'une entrée, ou son
+  fournisseur, demande de reconstruire l'index.
+- **La dépense** s'ajoute au total de la séance, et le plafond est vérifié avant chaque envoi. Une
+  construction arrêtée ou en échec peut avoir coûté : le tiroir de la brique RAG donne la somme.
+
 ### Télécharger un modèle
 
 Un modèle « À télécharger » a un bouton « Télécharger » sur sa carte, et « Arrêter » pendant le

@@ -367,6 +367,9 @@ uv run python scripts/build_rag_index.py --download       # télécharge d'abord
 uv run python scripts/build_rag_index.py --model C:\chemin\modele.gguf
 ```
 
+Le script n'envoie rien : l'index d'un embedding cloud se construit depuis la carte RAG ou la page
+Modèles ([un embedding cloud](modeles.md#un-embedding-cloud-pour-la-brique-rag)).
+
 `--model` n'accepte que le fichier déclaré (même taille, même sha256 s'il est renseigné).
 L'index garde l'identifiant, les dimensions et le fichier de son modèle, et une empreinte du
 corpus de sa langue : un autre modèle, un corpus modifié (ou celui d'une autre langue) ou un
@@ -1037,8 +1040,8 @@ revient à zéro qu'au relancement.
 [détail](securite.md#finops-visible-cache-compression-sous-agent-et-mémoire-de-contexte-locale))
 dès le premier appel payant : le total de la séance, entrée + sortie (arrondies au centième de
 cent), la phrase entière (4 chiffres significatifs, conversion en euros) dans l'infobulle. Ce
-total compte tous les appels payants : les tours, le sous-agent, « Tester » sur la page Modèles et
-l'Atelier LLM. Ni « Vider la conversation » ni « Réinitialiser » ne le remettent à zéro ; seul
+total compte tous les appels payants : les tours, le sous-agent, « Tester » sur la page Modèles,
+l'Atelier LLM et l'embedding cloud de la brique RAG (index et questions). Ni « Vider la conversation » ni « Réinitialiser » ne le remettent à zéro ; seul
 un relancement de HarnessLab le fait (il n'est jamais écrit sur le disque). Les prix déclarés
 sont aussi sur la ligne « Prix » du détail d'un modèle, page Modèles (cliquez sur sa carte). Un modèle
 local n'a pas de coût, et une entrée sans `pricing` non plus.

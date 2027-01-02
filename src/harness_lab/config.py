@@ -32,6 +32,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    PrivateAttr,
     SecretStr,
     ValidationError,
     ValidationInfo,
@@ -559,6 +560,82 @@ def _with_provider(entry: dict[str, Any], provider: CloudProvider) -> dict[str, 
     return merged
 
 
+class CloudEmbeddingPricing(_Strict):
+    """J9 (AD-40): a cloud embedding's list price, in US dollars per million input tokens (no
+    output is billed), and the day it was read on the provider's page."""
+
+    input_usd_per_mtok: float = Field(ge=0, allow_inf_nan=False)
+    checked: date
+
+
+class CloudEmbedding(_Strict):
+    """One `[[cloud.embeddings]]` entry (J9, AD-40), for the RAG brick only. Its host, key and
+    data policy are those of its `[[cloud.providers]]` entry, never its own: no address and no
+    key field here. `pricing` is required: without it, no cap could hold. Built by `declared`."""
+
+    id: str = Field(pattern=r"^[a-z0-9_]+$")
+    provider_id: str
+    model: str = Field(min_length=1)
+    api: Literal["openai_embeddings"] = "openai_embeddings"
+    dims: int = Field(gt=0, le=8192)  # sqlite-vec's largest vector
+    max_tokens: int = Field(gt=0)
+    batch_max_inputs: int = Field(gt=0, le=2048)
+    query_prefix: str = ""
+    passage_prefix: str = ""
+    license: str | None = Field(default=None, min_length=1)
+    pricing: CloudEmbeddingPricing
+    enabled: bool = True
+    _source: CloudProvider = PrivateAttr()
+
+    @classmethod
+    def declared(cls, entry: Any, source: CloudProvider) -> Self:
+        model = cls.model_validate(entry)
+        model._source = source
+        return model
+
+    @property
+    def source(self) -> CloudProvider:
+        return self._source
+
+    @property
+    def label_text(self) -> str:
+        return f"{self.model} ({self._source.provider})"
+
+    @property
+    def declaration(self) -> str:
+        """What gives its vectors their meaning, kept in the index: another provider, address,
+        model or passage prefix under the same id needs a new index. `query_prefix` changes the
+        question only, never what was indexed."""
+        source = (self.provider_id, self.base_url, self.model, self.passage_prefix)
+        return hashlib.sha256(json.dumps(source).encode("utf-8")).hexdigest()
+
+    # What `cloud_base` reads of an entry, all of it the provider's.
+
+    @property
+    def provider(self) -> str:
+        return self._source.provider
+
+    @property
+    def base_url(self) -> str:
+        return self._source.base_url
+
+    @property
+    def host(self) -> str:
+        return self._source.host
+
+    @property
+    def auth_header(self) -> AuthHeader:
+        return self._source.auth_header
+
+    @property
+    def extra_headers(self) -> dict[str, str]:
+        return self._source.extra_headers
+
+    @property
+    def min_interval_s(self) -> float | None:
+        return self._source.defaults.min_interval_s
+
+
 def _rejected(key: str, name: Any, exc: ValidationError) -> str:
     """Why a cloud entry was left out: the invalid fields, and the reason of a header's
     (story 23, native providers 1/5) in French (the other reasons are not)."""
@@ -764,6 +841,8 @@ ACTIVE_MODEL_CATEGORIES = (
     "compression",
     "guardrail_injection",
 )
+# J9: beside them in `active_models`, the id last chosen as a cloud embedding.
+CLOUD_EMBEDDING_CHOICE = "embedding_cloud"
 
 # Lot 5c-1: `[[rag_lab.embeddings]]`, the workshop's own embedding models: their id is an
 # option of the Embedding stage, never one of its other options, at most this long. Lot 5c-2:
@@ -1451,6 +1530,68 @@ class Config:
             elif not enabled:
                 disabled.append(model)
         return valid, disabled, errors
+
+    @cached_property
+    def _cloud_embedding_table(self) -> tuple[list[CloudEmbedding], list[str], dict[str, str]]:
+        """J9 (AD-40): the valid `[[cloud.embeddings]]` entries, why each other one was left out
+        (an entry with `enabled = false` is no error), and that reason by id: an active choice
+        left out stops the search, it never falls back to a local model. An id is unique among
+        every embedding, local ones included, since the index names its model by it."""
+        valid: list[CloudEmbedding] = []
+        errors: list[str] = []
+        set_aside: dict[str, str] = {}
+        local, _ = self.rag_embedding
+        taken = {*RAG_LAB_RESERVED_IDS, *(m.id for m in self.rag_lab_embeddings[0])}
+        if local is not None:
+            taken.add(local.id)
+        for entry in _as_list(self.get("cloud", "embeddings", default=[])):
+            raw = entry if isinstance(entry, dict) else {}
+            name, provider_id = str(raw.get("id", "?")), str(raw.get("provider_id", "?"))
+            provider = self._cloud_provider_table[0].get(provider_id)
+            reason = None
+            if raw.get("enabled") is False:
+                set_aside.setdefault(name, _message("config.cloud_embedding.disabled", name=name))
+                continue
+            if provider is None or not provider.enabled:
+                key = "unknown_provider" if provider is None else "provider_disabled"
+                reason = _message(
+                    f"config.cloud_embedding.{key}", name=name, provider_id=provider_id
+                )
+            elif name in taken:
+                reason = _message("config.cloud_embedding.duplicate", name=name)
+            else:
+                try:
+                    valid.append(CloudEmbedding.declared(entry, provider))
+                    taken.add(name)
+                except ValidationError as exc:
+                    reason = _rejected("config.cloud_embedding.invalid", name, exc)
+            if reason is not None:
+                errors.append(reason)
+                if name not in taken:
+                    set_aside[name] = reason
+        return valid, errors, set_aside
+
+    @property
+    def cloud_embeddings(self) -> tuple[list[CloudEmbedding], list[str]]:
+        """J9: the cloud embeddings the RAG brick may use, and why each invalid one is not."""
+        valid, errors, _ = self._cloud_embedding_table
+        return valid, errors
+
+    def cloud_embedding_set_aside(self, model_id: str) -> str | None:
+        """J9: why the cloud embedding `model_id` cannot serve: declared but left out, or chosen
+        as a cloud one and no longer declared; `None` otherwise."""
+        reason = self._cloud_embedding_table[2].get(model_id)
+        if reason is None and model_id == self.chosen_cloud_embedding:
+            return _message("config.cloud_embedding.withdrawn", name=model_id)
+        return reason
+
+    @property
+    def chosen_cloud_embedding(self) -> str | None:
+        """J9: the id last made active as a cloud embedding (`active_models`, read now): once its
+        declaration is gone, nothing else tells it from a local one."""
+        raw = read_settings().get("active_models")
+        value = raw.get(CLOUD_EMBEDDING_CHOICE) if isinstance(raw, dict) else None
+        return value if isinstance(value, str) else None
 
     @property
     def cloud_models_disabled(self) -> list[CloudModel]:
@@ -2307,7 +2448,8 @@ def load_config() -> Config:
 
     settings = _legacy_text_keys(read_settings())
     values = _deep_merge(defaults, settings)
-    for section in ("models", "providers"):  # AD-20: merged by `id`, `_deep_merge` replaces lists
+    # AD-20: merged by `id`, `_deep_merge` replaces lists.
+    for section in ("models", "providers", "embeddings"):
         entries = _merge_cloud_models(
             _cloud_list(defaults, section), _cloud_list(settings, section)
         )

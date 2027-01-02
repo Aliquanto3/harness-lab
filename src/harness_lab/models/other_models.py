@@ -19,9 +19,11 @@ from pathlib import Path
 from typing import Any
 
 from harness_lab import config
-from harness_lab.messages import msg, number
+from harness_lab.cloud import embedding_warning, usd_price_fr
+from harness_lab.messages import msg, number, render
 from harness_lab.models import embedding as embedding_module
 from harness_lab.models import gguf_meta
+from harness_lab.models.cloud_embedding import key_refusal
 from harness_lab.models.download import missing_files
 from harness_lab.models.engine import pooling_of, specialized_role
 from harness_lab.session import active_models, compression_choice
@@ -82,6 +84,10 @@ class OtherModel:
     rebuild_index: bool = False
     # The variable a cloud card's key comes from; `None` when saved here, or without a key.
     key_env: str | None = None
+    # J9: a cloud embedding's list price, and the warning to confirm before it is made active
+    # (or, on the active card, before its index is built).
+    price_text: str | None = None
+    warning: dict[str, Any] | None = None
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -124,6 +130,7 @@ def other_models(
     rebuild_index: bool = False,
     compression: dict[str, compression_choice.Availability] | None = None,
     injection_serving: config.GuardrailModel | None = None,
+    embedding_stop: str | None = None,
 ) -> dict[str, Any]:
     """The registry in `lang`: `{"categories", "models", "undeclared"}`.
 
@@ -136,7 +143,8 @@ def other_models(
     `rebuild_index`: the RAG card offers « Construire l'index » (the index does not fit).
     J14: `compression`, what each variant of the brick's compression can do with the model
     loaded now (`AppSession.variant_states`); without it, no model is loaded.
-    S15: `injection_serving`, the injection model loaded now, if any."""
+    S15: `injection_serving`, the injection model loaded now, if any.
+    J9: `embedding_stop`, why the active cloud embedding can serve no search now."""
     lang = config.as_language(lang)
     build = _Builder(cfg, lang, download_target, decision_installed, openrouter_key)
     build.active_unsaved = active_unsaved or {}
@@ -144,6 +152,7 @@ def other_models(
     build.rebuild_index = rebuild_index
     build.variants = compression
     build.injection_serving = injection_serving
+    build.embedding_stop = embedding_stop
     models = build.models()
     counts = {category: 0 for category in CATEGORIES}
     for model in models:
@@ -183,6 +192,7 @@ class _Builder:
         self.rebuild_index = False
         self.variants: dict[str, compression_choice.Availability] | None = None
         self.injection_serving: config.GuardrailModel | None = None
+        self.embedding_stop: str | None = None
 
     def t(self, key: str, **kw: Any) -> str:
         return msg(f"other_models.{key}", self.lang, **kw)
@@ -290,6 +300,7 @@ class _Builder:
                 )
             )
         choice = active_models.resolve_embedding(self.cfg, self.active_unsaved)
+        out += [self._cloud_embedding(model) for model in self.cfg.cloud_embeddings[0]]
         out = [self._embedding_activation(card, choice) for card in out]
         fastembed = self._fastembed()
         if fastembed is not None:
@@ -312,6 +323,8 @@ class _Builder:
                 reason = self.t("active.stale", id=choice.stale)
             if card.state != "available":
                 return replace(card, used_by=used_by)
+            if card.hosting == "cloud" and self.embedding_stop is not None:
+                reason = render(self.embedding_stop, self.lang)
             return replace(
                 card,
                 state="active",
@@ -324,12 +337,60 @@ class _Builder:
         model = active_models.embedding_candidates(self.cfg).get(model_id)
         if card.state != "available" or model is None:
             return card
-        return replace(card, activable=True, consequence_text=self._consequence(model, active))
+        consequence = self._consequence(model, active)
+        card = replace(card, activable=True, consequence_text=consequence)
+        if isinstance(model, config.CloudEmbedding):
+            card = replace(card, warning=self._cloud_warning(model, notice=consequence))
+        return card
 
-    def _consequence(self, model: config.EmbeddingModel, current: Any) -> str:
+    def _cloud_embedding(self, model: config.CloudEmbedding) -> OtherModel:
+        """J9 (AD-40): a `[[cloud.embeddings]]` entry, for the brick only; greyed without its
+        provider's key, never read further than its presence."""
+        missing = key_refusal(model, self.cfg)
+        from_env = config.provider_key_source(model.source, self.cfg) == "env"
+        checked = model.pricing.checked
+        return OtherModel(
+            key=f"embedding:{model.id}",
+            category="embedding",
+            name_text=model.label_text,
+            publisher_text=model.provider,
+            role_text=self.t("roles.embedding_cloud", provider=model.provider),
+            used_by=[self.used("brick", "rag_search_cloud")],
+            files_mb=None,
+            ram_mb=None,
+            ram_source=None,
+            license=model.license,
+            hosting="cloud",
+            provider_text=model.provider,
+            state="available" if missing is None else "unavailable",
+            reason_text=None if missing is None else missing.render(self.lang),
+            download_target=None,
+            activable=False,
+            declared=True,
+            key_env=model.source.key_env if from_env else None,
+            price_text=self.t(
+                "cloud.price",
+                price=usd_price_fr(model.pricing.input_usd_per_mtok, self.lang),
+                checked=f"{checked:%d.%m.%Y}" if self.lang == "de" else f"{checked:%d/%m/%Y}",
+            ),
+            warning=self._cloud_warning(model, build=True),
+        )
+
+    def _cloud_warning(self, model: config.CloudEmbedding, **kw: Any) -> dict[str, Any] | None:
+        """J9: the warning tied to what it shows; none when the corpus cannot be read, hence
+        nothing to confirm."""
+        chunks = self._chunks(model)
+        if chunks is None:
+            return None
+        consent = active_models.consent_id(model, self.lang, chunks)
+        return embedding_warning(model, self.lang, consent_id=consent, **kw)
+
+    def _consequence(
+        self, model: config.EmbeddingModel | config.CloudEmbedding, current: Any
+    ) -> str:
         """J6: the brick unavailable until the rebuild, the dimensions X → Y and the rebuild's
         duration on the corpus of the session's language (or that its index is already built)."""
-        chunks = self._chunks()
+        chunks = self._chunks(model)
         path = active_models.index_path(self.cfg, model.id, self.lang)
         max_chars = self.cfg.rag_chunk_max_chars
         if chunks is not None and active_models.index_fits(path, model, chunks, max_chars):
@@ -339,13 +400,15 @@ class _Builder:
             parts.append(self.t("embedding.dims_same", dims=model.dims))
         else:
             parts.append(self.t("embedding.dims_change", old=current.dims, new=model.dims))
-        if chunks is not None:
+        if chunks is not None and not isinstance(model, config.CloudEmbedding):
             parts.append(self._duration(model, len(chunks)))
         return " ".join(parts)
 
-    def _chunks(self) -> list[Any] | None:
-        """The corpus's excerpts in this language (the session's corpus, else `rag.yaml`)."""
+    def _chunks(self, model: Any) -> list[Any] | None:
+        """The corpus's excerpts in this language (the session's corpus, else `rag.yaml`) that
+        the index of `model` holds."""
         from harness_lab.rag.corpus import chunk_corpus, load_rag_content
+        from harness_lab.rag.outbound import indexed
 
         content = self.rag_content
         if content is None:
@@ -353,7 +416,8 @@ class _Builder:
                 content = load_rag_content(self.lang)
             except Exception:  # noqa: BLE001 - said by the RAG card; no duration here
                 return None
-        return chunk_corpus(content, self.cfg.rag_chunk_max_chars, self.lang)
+        chunks = chunk_corpus(content, self.cfg.rag_chunk_max_chars, self.lang)
+        return indexed(content, chunks, model)[0]
 
     def _duration(self, model: config.EmbeddingModel, chunks: int) -> str:
         speed = active_models.ms_per_chunk(self.cfg, model, self.lang)

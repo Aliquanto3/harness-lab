@@ -2241,8 +2241,11 @@
       // In the page, never a browser dialog (EXPERIENCE.md cloud-warning); modal, so Échap
       // closes it and the cards behind wait.
       warningEl.showModal();
-      $("cloud-warning-confirm").focus();
+      $(m.confirm ? "cloud-warning-cancel" : "cloud-warning-confirm").focus();
     }
+
+    // J9: the same window for a cloud embedding of the « Autres modèles » tab, the safe choice first.
+    document.addEventListener("cloud-warning-open", (event) => openWarning(event.detail, event.detail.opener));
 
     // Échap, « Annuler » or « Utiliser ce modèle »: the warning is no longer pending.
     warningEl.addEventListener("close", () => {
@@ -2254,7 +2257,9 @@
     $("cloud-warning-confirm").addEventListener("click", () => {
       const m = warningFor;
       warningEl.close();
-      if (m && busy) {
+      if (m?.confirm) {
+        m.confirm();
+      } else if (m && busy) {
         statusOf(m, t("diagnostic.already_busy"));
         paint();
       } else if (m) {
