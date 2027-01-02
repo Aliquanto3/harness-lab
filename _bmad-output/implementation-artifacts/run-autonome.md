@@ -605,3 +605,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 13:32 · J8 · décision · Anaël valide l'amendement (4 décisions, decisions-anael-2027-01-02.md) ; PR #278 à mettre à jour puis fusionner · -
 - 2027-01-02 13:32 · K6 · décision · consigne validée mot pour mot, module Cache à 30 min · -
 - 2027-01-02 13:32 · Q1 · décision · règles et bornes validées, texte extrait seul conservé · -
+- 2027-01-02 13:32 · J9 · dev · lancé (Opus) · 25f06cd0
