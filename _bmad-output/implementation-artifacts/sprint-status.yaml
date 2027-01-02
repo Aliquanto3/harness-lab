@@ -149,7 +149,7 @@ development_status:
   q2-mes-documents-atelier-rag: review
   q3-autoriser-envoi-mes-documents-fournisseur: backlog
   q4-mes-documents-brique-rag-harnais: backlog
-  q5-passages-suspects-signales-import: backlog
+  q5-passages-suspects-signales-import: in-progress
   q6-hyde-brique-rag-harnais: backlog
   q7-self-rag-atelier-rag: done
   q8-embedding-reranking-cloud-atelier-rag: backlog
