@@ -9198,7 +9198,7 @@ def s_rag_cloud(r: Run) -> None:
     « Annuler », Échap sends nothing), the index built at the provider's without the HR
     documents, the question that leaves, the drawer's lines, and, the key gone, the search
     unavailable with its reason."""
-    from stack import CATALOG_PROVIDER, CATALOG_PROVIDER_ID, CLOUD_EMBEDDING_ID
+    from stack import CATALOG_PROVIDER, CATALOG_PROVIDER_ID, CLOUD_EMBEDDING_ID, _stop
 
     page = r.page
     settings_path = r.stack.data_dir / "settings.json"
@@ -9232,6 +9232,9 @@ def s_rag_cloud(r: Run) -> None:
             card.inner_text()[:300],
         )
         page.locator("#models-tab-llm").click()
+        # The page reads every provider's list at its first load: done before the key is saved
+        # (Windows refuses to replace `api_keys.json` while a reading holds it).
+        page.wait_for_timeout(1500)
         provider = _unfold(_provider_card(r, CATALOG_PROVIDER))
         provider.locator("input[type=password]").fill("e2e-fake-key")
         provider.get_by_role("button", name="Enregistrer la clé").click()
@@ -9339,6 +9342,50 @@ def s_rag_cloud(r: Run) -> None:
             and [e["payload"]["status"] for e in r.ev.since(seq, "rag_search_ended")] == ["ok"],
             "J9 : au tour, la question seule part chez le fournisseur et la recherche réussit",
         )
+
+        # Relaunched without its index: « Construire l'index » in the RAG drawer asks again.
+        _stop(r.stack.procs.pop())
+
+        def unlinked() -> bool:  # Windows: held until the process is really gone
+            try:
+                own.unlink(missing_ok=True)
+            except PermissionError:
+                return False
+            return True
+
+        gone, _ = r.poll(unlinked, 15)
+        r.check(gone, "J9 : HarnessLab arrêté, le fichier d'index est libre")
+        r.stack.start_app()
+        r.earlier_events += r.ev.items
+        r.ev = Events(r.stack.app_url)
+        r.goto_app()
+        r.launch("rag")
+        drawer_build = r.detail("RAG").get_by_role("button", name="Construire l'index")
+        expect(drawer_build).to_be_enabled(timeout=10_000)
+        count = len(embedded())
+        drawer_build.click()
+        expect(dialog).to_be_visible(timeout=5_000)
+        expect(page.locator("#cloud-warning-cancel")).to_be_focused()
+        confirm = page.locator("#cloud-warning-confirm").inner_text()
+        page.keyboard.press("Escape")
+        expect(dialog).to_be_hidden(timeout=5_000)
+        expect(drawer_build).to_be_focused(timeout=5_000)
+        r.check(
+            confirm == "Envoyer et construire l'index" and len(embedded()) == count,
+            "J9 : après une relance, reconstruire depuis le tiroir redemande l'avertissement ; "
+            "Échap n'envoie rien et rend le focus au bouton",
+            confirm,
+        )
+        drawer_build.click()
+        page.locator("#cloud-warning-confirm").click()
+        rebuilt, _ = r.poll(lambda: own.is_file() and r.bricks()["rag"].get("available"), 30)
+        again = sum(len(body["input"]) for body in embedded()[count:])
+        r.check(
+            rebuilt and again == len(sent),
+            "J9 : confirmé, l'index est reconstruit, chaque extrait envoyé une fois",
+            f"{rebuilt} · {again} extraits",
+        )
+        close_brick(page)
 
         # The key gone: unavailable, its reason in the drawer, nothing sent.
         drop_key()
