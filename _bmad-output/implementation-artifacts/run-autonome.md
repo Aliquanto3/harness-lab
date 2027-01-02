@@ -661,3 +661,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 14:38 · run · tests croisés · P1 et L2 ensemble sur main : 268 tests verts · 5e25b841
 - 2027-01-02 14:44 · K6 · fusion · conflit E2E avec P1 résolu (les deux ajouts gardés, fonctions identiques aux originales), CI relancée · b274da16
 - 2027-01-02 14:47 · K6 · E2E · facture et todo_option après fusion de main : 60/0 · b274da16
+- 2027-01-02 14:48 · L3 · dev · PR 453 ouverte, main fusionné ; E2E 164/0 ; raisons en français relues par l'orchestrateur, retenues ; appels du sous-agent désormais exportés en OTel ; second avis lancé · 5a0c1389
