@@ -708,3 +708,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 16:06 · J10 · review · passe 1 : 3 Important corrigés (montants identiques, état bloqué, titre hors accord), E2E 84/0 ; accord unique par séance en dev (Sonnet), « Rendre actif » vaut accord pour la construction · 0b26f705
 - 2027-01-02 16:08 · jeton-github · review · passe 1 : 1 high (jeton repris au redémarrage) et 3 medium corrigés, E2E vert ; passe 2 lancée avec main (K10) · 3e0aefd4
 - 2027-01-02 16:09 · Q2 · dev · PR 457, E2E 122/0, 1334 tests RAG ; second avis lancé · 5c789978
+- 2027-01-02 16:13 · Q2 · second-avis · 1 medium (le Journal garde des extraits après l'effacement), 2 low, aucune sortie vers le cloud trouvée ; revue passe 1 lancée (Opus) · 5c789978
