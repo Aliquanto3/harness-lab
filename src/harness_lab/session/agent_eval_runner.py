@@ -238,6 +238,7 @@ class AgentEvalRunner:
             k=k,
             language=lang,
             model=session.active_model(),
+            subagent_model=session.subagent_model(),  # L3: the session's, kept for the run
             system_prompt=runs.SystemPrompt(text=prompt, is_default=is_default),
             window_checked=check_window,
             cases=[
