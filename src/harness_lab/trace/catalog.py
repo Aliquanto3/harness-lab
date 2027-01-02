@@ -1456,7 +1456,8 @@ class ModelLoadStartedPayload(BaseModel):
 class ModelLoadEndedPayload(BaseModel):
     """`ok`: the model is active; `restored`: it failed and the previous one is active again;
     `cancelled` (lot E): « Arrêter » stopped it, the previous one is active again (or none,
-    when there was none, `reason_text` says it); `error`: no model is active."""
+    when there was none, `reason_text` says it); `error`: no model is active. L3: with the
+    brick `subagent`, the load of the sub-agent's own local model; the main agent's stays."""
 
     model: ActiveModel  # the model that was being loaded
     status: Literal["ok", "restored", "cancelled", "error"]

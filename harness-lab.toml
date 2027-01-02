@@ -344,6 +344,11 @@ cost_mb = 110
 # contexte principal), sauf un modèle cloud qui raisonne toujours.
 tools = ["read_file", "fetch_page"]
 max_calls = 4
+# Modèle du sous-agent : "same" (celui de l'agent principal), "cloud:<id>" (un modèle cloud
+# déclaré, avec sa clé) ou "local:<chemin du GGUF>" (seulement quand l'agent principal est un
+# modèle cloud). Le choix fait dans l'interface est gardé dans settings.json et passe avant.
+# Un modèle cloud attend la confirmation de son avertissement à chaque lancement.
+model = "same"
 
 [mcp]
 # Serveurs MCP (story 6) : un serveur n'est contacté qu'à l'activation de sa sous-option.

@@ -407,12 +407,22 @@ session:
     unknown_tools: "[subagent] tools names unknown tools: {tools}."
     known_tools: "Tools of the Tools brick: {tools}."
     ignored: "These names are ignored: the sub-agent only has the known and enabled tools."
+    # L3: the model the sub-agent runs on.
+    same: "Same model as the main agent"
+    chosen: "The sub-agent will use “{label}” from the next delegation."
+    chosen_same: "The sub-agent uses the same model as the main agent."
+    back_to_same: "The sub-agent went back to the same model as the main agent: the main agent is now local, and this workstation keeps only one local model at a time."
+    load_failed: "“{label}” could not be loaded for the sub-agent."
+    load_failed_effect: "The main agent's model does not change."
+    load_stopped: "Loading stopped: “{label}” is not loaded for the sub-agent."
   # L2: why a model other than the active one cannot be called.
   targets:
     unavailable:
       no_key: "Missing key for {provider}: save it in the LLM tab of the Models page to use “{model}”."
       disabled: "“{model}” ({provider}) is disabled or no longer declared in HarnessLab's configuration."
-      two_local: "HarnessLab keeps only one local model in memory: a local model cannot be added to the active model."
+      two_local: "This workstation keeps only one local model at a time. Choose a cloud model for the sub-agent, or the same model."
+      not_loaded: "The local model “{model}” is not loaded for the sub-agent: choose it again in the Sub-agent brick."
+      unknown: "“{target}” no longer names a model HarnessLab knows: choose another model in the Sub-agent brick."
       no_tools: "“{model}” does not declare tool calling."
       no_vision: "“{model}” does not declare image reading."
       budget: "Session spending cap reached ({cap}): no paid call is sent."
@@ -490,6 +500,7 @@ session:
     unwritable: Cannot write the settings file settings.json.
     choice_not_saved: "{label} is active; choice not remembered for the next launches."
     window_not_saved: "{window}-token window applied; choice not remembered for the next launches."
+    subagent_not_saved: "Sub-agent model applied; choice not remembered for the next launches."
   unavailable: "Unavailable: {reason}"
   forgotten: It is forgotten.
   rerank:
@@ -2344,6 +2355,7 @@ web:
     rag: No RAG brick.
     skill: Unknown skill.
     hook: Unknown hook.
+    subagent_model: "Unknown model for the sub-agent."
     rule: Unknown permission rule.
     memory_entry: Unknown memory entry.
     scenario: Unknown scenario.

@@ -65,6 +65,7 @@ from harness_lab.session.app_session import (
 from harness_lab.session.diagnostic import DiagnosticSession, Refused, UnknownProvider
 from harness_lab.session.llm_transformation import load_transformation
 from harness_lab.session.mcp_primitives import AttachmentRef, PromptFailed
+from harness_lab.session.subagent_model import TargetRefused
 from harness_lab.trace import otel as trace_otel
 from harness_lab.trace.envelope import Envelope
 from harness_lab.trace.journal import get_journal
@@ -90,6 +91,14 @@ class SelectModelIntention(BaseModel):
     # C3: a model of a provider's list, `kind = cloud`, instead of `ref` (`cloud_model_for`).
     provider: str | None = None
     model: str | None = None
+
+
+class SubagentModelIntention(BaseModel):
+    """L3: `target_id`, one of the brick's `target_choices`; `confirmed`, the cloud warning
+    was read and confirmed."""
+
+    target_id: str
+    confirmed: bool = False
 
 
 class SetApiKeyIntention(BaseModel):
@@ -638,6 +647,11 @@ def create_app(
     # U6: « Tout installer » reads the diagnostic's list of chat models, and refreshes it.
     app_session.chat_ready = session.chat_ready
     app_session.chat_arrived = session.list_again
+    # L3: the sub-agent's local model is one of the diagnostic's, probed as a switch's.
+    app_session.local_candidates = lambda: (
+        session.last_result.candidates if session.last_result else []
+    )
+    app_session.probe_local = session.probe_path
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -1424,6 +1438,7 @@ def create_app(
         from there (`Last-Event-ID`), so it never replays what this snapshot
         already gave it.
         """
+        app_session.targets_changed()  # L3: a model found since the last `bricks_changed`
         journal = get_journal()
         events = journal.all_events()
         seq = events[-1].seq if events else 0  # the snapshot's own tip, no gap nor overlap
@@ -1662,6 +1677,8 @@ def create_app(
             result = session.select_server(ref, hot=hot)
         else:
             result = session.select_model(ref, hot=hot)
+        if intention.kind == "cloud" and result.cloud_model and intention.acknowledged:
+            app_session.confirm_cloud(result.cloud_model.id)  # L3: once per session
         switching = bool(result.model_path or result.cloud_model or result.server)
         message_text = result.message_text
         # The model this answer loads: the page matches it with `model_load_ended.model.ref`.
@@ -1788,9 +1805,11 @@ def create_app(
         reads its cards at each opening, whatever the session does. AD-15: the provider is
         one of the configuration's, 404 otherwise."""
         try:
-            return shown(session.refresh_provider_catalog(intention.provider, intention.force))
+            answer = session.refresh_provider_catalog(intention.provider, intention.force)
         except UnknownProvider:
             raise _unknown_provider() from None
+        app_session.targets_changed()  # L3
+        return shown(answer)
 
     @app.get("/api/cloud/catalog/{provider}")
     def cloud_catalog(provider: str, model: str | None = None) -> dict[str, object]:
@@ -1821,6 +1840,7 @@ def create_app(
             entry = session.cfg.cloud_model(active.ref)
             if entry is not None and entry.provider_id == intention.provider:
                 app_session.use_api_key(active.ref)
+        app_session.targets_changed()  # L3
         return shown(answer)
 
     @app.post("/api/intentions/cloud_price")
@@ -1841,6 +1861,7 @@ def create_app(
             ) from None
         if "confirm_texts" not in answer:  # nothing saved yet
             app_session.price_changed(intention.id)
+            app_session.targets_changed()  # L3
         return shown(answer)
 
     @app.post("/api/intentions/test_cloud_model")
@@ -1949,6 +1970,24 @@ def create_app(
         except KeyError:
             raise HTTPException(status_code=404, detail=t("web.unknown.brick")) from None
         return {"accepted": True}
+
+    @app.post("/api/intentions/subagent_model", response_model=None)
+    def subagent_model(intention: SubagentModelIntention) -> dict[str, object] | JSONResponse:
+        """L3, class (b): the model the sub-agent runs on. A cloud model never confirmed in
+        this session is refused (409, `reason` « unconfirmed ») while `confirmed` is false."""
+        try:
+            message, future = app_session.set_subagent_model(
+                intention.target_id, intention.confirmed
+            )
+        except KeyError:
+            raise HTTPException(status_code=404, detail=t("web.unknown.subagent_model")) from None
+        except TargetRefused as refused:
+            return JSONResponse(
+                {"detail": shown(refused.reason_text), "reason": refused.reason}, status_code=409
+            )
+        except SendRefused as refused:
+            raise HTTPException(status_code=409, detail=shown(refused.reason_text)) from None
+        return {"accepted": True, "switching": future is not None, "message_text": shown(message)}
 
     @app.post("/api/intentions/tool")
     def tool(intention: ToolIntention) -> dict[str, bool]:
