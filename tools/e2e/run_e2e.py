@@ -9299,9 +9299,19 @@ def s_rag_cloud(r: Run) -> None:
         expect(rebuild).not_to_have_attribute("aria-disabled", "true", timeout=10_000)
         r.check(len(embedded()) == start, "J9 : rendre actif n'envoie encore rien")
 
-        # Confirmed in this session: the build starts at the click.
+        # Every build asks again, even just after the choice; Échap sends nothing.
         own = r.stack.data_dir / "rag" / f"rag_index.{CLOUD_EMBEDDING_ID}.sqlite"
         rebuild.click()
+        expect(dialog).to_be_visible(timeout=5_000)
+        expect(page.locator("#cloud-warning-cancel")).to_be_focused()
+        page.keyboard.press("Escape")
+        expect(dialog).to_be_hidden(timeout=5_000)
+        r.check(
+            len(embedded()) == start and not own.is_file(),
+            "J9 : « Reconstruire l'index » redemande l'avertissement ; Échap n'envoie rien",
+        )
+        rebuild.click()
+        page.locator("#cloud-warning-confirm").click()
         built, _ = r.poll(lambda: own.is_file() and card.locator(".om-rebuild").count() == 0, 30)
         sent = [text for body in embedded()[start:] for text in body["input"]]
         meta = rag_index.read_meta(own) if own.is_file() else None

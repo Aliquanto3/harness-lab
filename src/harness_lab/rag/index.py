@@ -37,6 +37,7 @@ class IndexMeta(NamedTuple):
     model_size: int = 0  # the model file's size and sha256, when known at build time
     model_sha256: str = ""
     excluded_documents: int = 0  # J9: documents a cloud embedding may not read, left out
+    declaration: str = ""  # J9: `CloudEmbedding.declaration`; empty for a local model
 
 
 class VecUnavailable(Exception):
@@ -167,6 +168,7 @@ def write_index(
     model_size: int = 0,
     model_sha256: str = "",
     excluded_documents: int = 0,
+    declaration: str = "",
 ) -> IndexMeta:
     """Write the index into `path` (a temporary file first, removed on failure). The
     system refusing to replace `path` because it is open elsewhere: `IndexInUse`."""
@@ -184,6 +186,7 @@ def write_index(
         model_size,
         model_sha256,
         excluded_documents,
+        declaration,
     )
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
@@ -254,6 +257,7 @@ def read_meta(path: Path) -> IndexMeta:
         model_size=int(values.get("model_size") or 0),
         model_sha256=values.get("model_sha256", ""),
         excluded_documents=int(values.get("excluded_documents") or 0),
+        declaration=values.get("declaration", ""),
     )
 
 
@@ -330,4 +334,5 @@ def build_index(
         model_size=size,
         model_sha256=sha,
         excluded_documents=excluded,
+        declaration=getattr(embedder, "declaration", ""),
     )

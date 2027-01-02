@@ -1039,8 +1039,8 @@ revient à zéro qu'au relancement.
 [détail](securite.md#finops-visible-cache-compression-sous-agent-et-mémoire-de-contexte-locale))
 dès le premier appel payant : le total de la séance, entrée + sortie (arrondies au centième de
 cent), la phrase entière (4 chiffres significatifs, conversion en euros) dans l'infobulle. Ce
-total compte tous les appels payants : les tours, le sous-agent, « Tester » sur la page Modèles et
-l'Atelier LLM. Ni « Vider la conversation » ni « Réinitialiser » ne le remettent à zéro ; seul
+total compte tous les appels payants : les tours, le sous-agent, « Tester » sur la page Modèles,
+l'Atelier LLM et l'embedding cloud de la brique RAG (index et questions). Ni « Vider la conversation » ni « Réinitialiser » ne le remettent à zéro ; seul
 un relancement de HarnessLab le fait (il n'est jamais écrit sur le disque). Les prix déclarés
 sont aussi sur la ligne « Prix » du détail d'un modèle, page Modèles (cliquez sur sa carte). Un modèle
 local n'a pas de coût, et une entrée sans `pricing` non plus.

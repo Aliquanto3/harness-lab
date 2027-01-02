@@ -10,6 +10,7 @@ import copy
 import importlib.util
 import json
 import threading
+import time
 from datetime import date
 
 import httpx
@@ -32,7 +33,7 @@ from test_rag import (
 
 from harness_lab import config
 from harness_lab.messages import render
-from harness_lab.models.cloud_base import CallCost, ProviderError, record_spend
+from harness_lab.models.cloud_base import CallCost, ProviderError, pace, record_spend
 from harness_lab.models.cloud_embedding import CloudEmbedder
 from harness_lab.models.embedding import EmbedderRefused
 from harness_lab.models.engine import CancelToken
@@ -148,15 +149,23 @@ def session_for(values: dict, provider: Embeddings) -> tuple[AppSession, Embedde
     return session, embedders
 
 
-def choose(client, acknowledged: bool = True):  # noqa: ANN001, ANN201
+def shown(client) -> str:  # noqa: ANN001
+    """What the cloud card's warning carries, as the page reads it."""
+    models = client.get("/api/other_models").json()["models"]
+    return next(m for m in models if m["key"] == f"embedding:{CLOUD_ID}")["warning"]["consent_id"]
+
+
+def choose(client, **body):  # noqa: ANN001, ANN003, ANN201
+    body = body or {"acknowledged": True, "consent_id": shown(client)}
     return client.post(
         "/api/intentions/select_other_model",
-        json={"category": "embedding", "id": CLOUD_ID, "acknowledged": acknowledged},
+        json={"category": "embedding", "id": CLOUD_ID} | body,
         headers=HEADERS,
     )
 
 
 def rebuild(client, **body):  # noqa: ANN001, ANN003, ANN201
+    body = body or {"acknowledged": True, "consent_id": shown(client)}
     return client.post("/api/intentions/build_rag_index", json=body, headers=HEADERS)
 
 
@@ -505,7 +514,7 @@ def test_choice_then_build_every_batch_goes_to_the_provider_only(index):  # noqa
     before = spend(session)
     chosen = choose(client)
     assert chosen.status_code == 200, chosen.text
-    assert settings()["active_models"] == {"embedding": CLOUD_ID}
+    assert settings()["active_models"] == {"embedding": CLOUD_ID, "embedding_cloud": CLOUD_ID}
     assert session._load_registry.holder(EMBEDDING) is None  # no memory counted
     assert provider.requests == []  # nothing leaves before the build
     mark = get_journal().last_seq()
@@ -568,7 +577,7 @@ def test_without_its_key_the_search_is_unavailable_and_never_local(index):  # no
     assert of(events, "rag_search_ended") == [] and of(events, "outbound_request") == []
     assert (len(provider.requests), len(embedders.made)) == (sent, made)
     assert own_index(CLOUD_ID).is_file()
-    assert rebuild(client, acknowledged=True).status_code == 409
+    assert rebuild(client).status_code == 409
     assert cards(session)[f"embedding:{CLOUD_ID}"]["reason_text"] == NO_KEY
 
     give_key()  # back by itself, without a rebuild
@@ -658,7 +667,8 @@ def test_no_excerpt_of_an_hr_document_is_sent_and_the_drawer_says_it(index):  # 
         f"{count} documents réservés RH non indexés : ils ne quittent pas ce poste."
         if count > 1
         else "1 document réservé RH non indexé : il ne quitte pas ce poste."
-    )
+    ) + " Ceux de thème RH ouverts à tous sont envoyés."
+    assert "télétravail" in bodies.lower()  # on an HR topic, open to everyone: it does leave
     assert card(session)["index_notes"] == [
         f"Embedding cloud : chaque question posée avec cette brique part chez Mistral AI, pour "
         f"{'mistral-embed'}.",
@@ -704,8 +714,19 @@ def test_a_build_that_fails_midway_keeps_the_index_there_was(index, case):  # no
     if case in ("cap", "401"):
         assert rag["reason_text"].startswith("Recherche indisponible. ")
         assert rag["build_index"] is None
-    else:  # can be tried again, without confirming twice
-        assert "warning" not in {k for k, v in rag["build_index"].items() if v}
+    else:  # can be tried again, confirmed again
+        assert rag["build_index"]["warning"]["consent_id"] == shown(client)
+    billed = "0,0002 $" if case in ("cap", "dims") else "0,0001 $"
+    lost = (
+        f"Construction non aboutie : {billed} déjà facturés par Mistral AI, comptés dans la "
+        "dépense de la séance."
+    )
+    assert lost in rag["index_notes"]
+    if case == "429":  # the next build writes the index: nothing lost any more
+        assert rebuild(client).status_code == 200
+        wait_build(session)
+        assert card(session)["available"] is True
+        assert not any("non aboutie" in n for n in card(session)["index_notes"])
 
 
 def test_a_stopped_build_sends_nothing_more(index):  # noqa: ANN001
@@ -744,7 +765,7 @@ def test_the_local_index_no_longer_serves_after_the_choice(index):  # noqa: ANN0
         f"(64 dimensions), alors que la brique RAG utilise {LABEL}, à 64 dimensions. Cliquez "
         "sur « Construire l'index » sur la carte RAG pour le reconstruire."
     )
-    assert set(rag["build_index"]) == {"label_text"}  # confirmed with the choice
+    assert rag["build_index"]["warning"]["confirm_text"] == "Envoyer et construire l'index"
     assert of(turn_events(COVERED, session), "rag_search_ended") == []
     assert provider.requests == []
 
@@ -783,12 +804,148 @@ def test_after_a_restart_a_valid_index_serves_and_a_rebuild_asks_again(index):  
     assert cards(session)[f"embedding:{CLOUD_ID}"]["warning"]["confirm_text"] == (
         "Envoyer et construire l'index"
     )
-    refused = rebuild(client)
+    refused = rebuild(client, acknowledged=False)
     assert refused.status_code == 409 and "avertissement non confirmé" in refused.json()["detail"]
     assert len(again.requests) == 1
-    assert rebuild(client, acknowledged=True).status_code == 200
+    assert rebuild(client).status_code == 200
     wait_build(session)
     assert card(session)["available"] is True
+
+
+def test_every_rebuild_asks_again_in_the_same_session(index):  # noqa: ANN001
+    provider = Embeddings()
+    session, client, _ = cloud_ready(index, provider)
+    sent = len(provider.requests)
+    session._release_embedder()
+    own_index(CLOUD_ID).unlink()  # the same corpus, model and language
+    session._rag_refresh()
+    refused = rebuild(client, acknowledged=False)
+    assert refused.status_code == 409 and "avertissement non confirmé" in refused.json()["detail"]
+    assert len(provider.requests) == sent
+    assert rebuild(client).status_code == 200
+    wait_build(session)
+    assert len(provider.requests) > sent
+
+
+def test_a_stale_tab_cannot_confirm_something_else(index):  # noqa: ANN001
+    """The warning read in French, the session since in English: refused, nothing sent, and the
+    warning drawn again passes."""
+    provider = Embeddings()
+    give_key()
+    session, _ = session_for(values_for(index), provider)
+    client = client_for(session)
+    old = {"acknowledged": True, "consent_id": shown(client)}
+    session.set_language("en")
+    session.join()
+    for answer in (choose(client, **old), choose(client, acknowledged=True)):
+        assert answer.status_code == 409
+        assert answer.json()["detail"].startswith("Nothing was sent: what the warning showed has")
+    assert "active_models" not in settings()
+    assert choose(client).status_code == 200
+    assert rebuild(client, **old).status_code == 409
+    assert provider.requests == []
+    assert rebuild(client).status_code == 200
+    wait_build(session)
+    assert provider.requests
+
+
+def test_what_the_warning_shows_has_its_own_id(index):  # noqa: ANN001
+    content, chunks = corpus_chunks()
+    entry, other = cfg_for(index).cloud_embeddings[0][:2]
+    ids = {
+        active_models.consent_id(entry, "fr", chunks),
+        active_models.consent_id(other, "fr", chunks),
+        active_models.consent_id(entry, "en", chunks),
+        active_models.consent_id(entry, "fr", chunks[1:]),
+    }
+    assert len(ids) == 4
+
+
+def _restart(session, values, provider):  # noqa: ANN001, ANN202
+    _opened.remove(session)
+    session.close()
+    return session_for(values, provider)
+
+
+@pytest.mark.parametrize("field", ["model", "passage_prefix", "base_url", "provider_id"])
+def test_another_declaration_under_the_same_id_needs_a_new_index(index, field):  # noqa: ANN001
+    session, _, _ = cloud_ready(index, Embeddings())
+    values = values_for(index)
+    entry = next(e for e in values["cloud"]["embeddings"] if e["id"] == CLOUD_ID)
+    if field == "base_url":
+        mistral = next(p for p in values["cloud"]["providers"] if p["id"] == "mistral")
+        mistral["base_url"] = "https://api.mistral.ai/v2"
+    elif field == "provider_id":
+        entry["provider_id"] = "openai"
+        config.write_api_key("provider:openai", "api.openai.com", SecretStr(SENTINEL))
+    else:
+        entry[field] = "autre"
+    provider = Embeddings()
+    session, _ = _restart(session, values, provider)
+    rag = card(session)
+    assert rag["available"] is False
+    assert "a changé depuis la construction de l'index" in rag["reason_text"]
+    assert rag["build_index"]["warning"]
+    assert of(turn_events(COVERED, session), "rag_search_ended") == []
+    assert provider.requests == []
+
+
+def test_the_question_s_prefix_keeps_the_index(index):  # noqa: ANN001
+    session, _, _ = cloud_ready(index, Embeddings())
+    session, _ = _restart(session, values_for(index, query_prefix="q: "), Embeddings())
+    assert card(session)["available"] is True
+
+
+def test_a_cloud_choice_removed_from_the_configuration_never_goes_back_to_local(index):  # noqa: ANN001
+    session, _, _ = cloud_ready(index, Embeddings())
+    values = values_for(index)
+    values["cloud"]["embeddings"] = [
+        e for e in values["cloud"]["embeddings"] if e["id"] != CLOUD_ID
+    ]
+    provider = Embeddings()
+    session, embedders = _restart(session, values, provider)
+    rag = card(session)
+    assert rag["available"] is False
+    assert rag["reason_text"] == (
+        "Recherche indisponible. L'embedding cloud « mistral_embed » que vous aviez choisi n'est "
+        "plus déclaré dans la configuration. Choisissez un autre modèle d'embedding sur la page "
+        f"Modèles, onglet « Autres modèles ». {KEPT}"
+    )
+    assert of(turn_events(COVERED, session), "rag_search_ended") == []
+    assert embedders.made == [] and provider.requests == []
+    local = cards(session)["embedding:fake-embedding"]
+    assert (local["state"], local["activable"]) == ("available", True)
+    assert local["reason_text"] is None  # no « replaced by »: nothing replaced it
+
+    answer = select(client_for(session), category="embedding", model_id="fake-embedding")
+    assert answer.status_code == 200, answer.text
+    assert card(session)["available"] is True
+    assert len(of(turn_events(COVERED, session), "rag_search_ended")[0]["excerpts"]) == 3
+    assert provider.requests == []
+
+
+def test_stop_ends_the_wait_before_the_question_leaves(index):  # noqa: ANN001
+    provider = Embeddings()
+    session, _, _ = cloud_ready(index, provider)
+    sent, mark = len(provider.requests), get_journal().last_seq()
+    source = session._rag_model.source
+    source.defaults.min_interval_s = 30.0  # the spacing of a real provider, made long
+    assert pace(session._rag_model, CancelToken())  # a call has just left
+    session.send(COVERED)
+    for _ in range(200):
+        if of(get_journal().events_since(mark), "rag_search_started"):
+            break
+        time.sleep(0.02)
+    session.stop()
+    session.join()
+    events = get_journal().events_since(mark)
+    (ended,) = of(events, "rag_search_ended")
+    assert (ended["status"], ended["excerpts"]) == ("cancelled", [])
+    assert ended["error_text"] == "Recherche arrêtée : la question n'est pas partie."
+    assert of(events, "harness_error") == []
+    assert ended["duration_ms"] < 10_000
+    assert len(provider.requests) == sent
+    assert not any("Dernier appel" in n for n in card(session)["index_notes"])
 
 
 def test_an_index_with_an_hr_excerpt_too_many_is_stale(index):  # noqa: ANN001
@@ -812,7 +969,8 @@ def test_a_disabled_provider_says_so_and_no_local_model_serves(index):  # noqa: 
     assert rag["available"] is False
     assert rag["reason_text"] == (
         "Recherche indisponible. Embedding cloud « mistral_embed » écarté : son fournisseur "
-        f"« mistral » est désactivé (enabled = false). {KEPT}"
+        "« mistral » est désactivé (enabled = false). Choisissez un autre modèle d'embedding sur "
+        f"la page Modèles, onglet « Autres modèles ». {KEPT}"
     )
     assert embedders.made == [] and (rag["download"], rag["build_index"]) == (None, None)
 

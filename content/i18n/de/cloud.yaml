@@ -54,7 +54,8 @@ embedding_warning:
     {hebergement}.
   unseen_text: >-
     Was nicht hinausgeht: die nur für HR bestimmten Dokumente. Sie werden daher nicht
-    indexiert, und die Suche findet sie nicht.
+    indexiert, und die Suche findet sie nicht. Ein für alle offenes Dokument zu einem HR-Thema,
+    etwa die Vereinbarung zur Telearbeit, geht hinaus.
   build_confirm_text: Senden und Index erstellen
 
 # Values of `training`, and the mention of a trial offer.

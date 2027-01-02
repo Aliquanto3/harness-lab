@@ -1574,7 +1574,7 @@ class RagSearchStartedPayload(BaseModel):
 
 
 class RagSearchEndedPayload(BaseModel):
-    status: Literal["ok", "error"]
+    status: Literal["ok", "error", "cancelled"]  # J9: stopped before a cloud question left
     excerpts: list[RagExcerpt]
     placement_text: str  # where the excerpts go in the context
     error_text: str | None = None

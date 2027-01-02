@@ -601,6 +601,14 @@ class CloudEmbedding(_Strict):
     def label_text(self) -> str:
         return f"{self.model} ({self._source.provider})"
 
+    @property
+    def declaration(self) -> str:
+        """What gives its vectors their meaning, kept in the index: another provider, address,
+        model or passage prefix under the same id needs a new index. `query_prefix` changes the
+        question only, never what was indexed."""
+        source = (self.provider_id, self.base_url, self.model, self.passage_prefix)
+        return hashlib.sha256(json.dumps(source).encode("utf-8")).hexdigest()
+
     # What `cloud_base` reads of an entry, all of it the provider's.
 
     @property
@@ -833,6 +841,8 @@ ACTIVE_MODEL_CATEGORIES = (
     "compression",
     "guardrail_injection",
 )
+# J9: beside them in `active_models`, the id last chosen as a cloud embedding.
+CLOUD_EMBEDDING_CHOICE = "embedding_cloud"
 
 # Lot 5c-1: `[[rag_lab.embeddings]]`, the workshop's own embedding models: their id is an
 # option of the Embedding stage, never one of its other options, at most this long. Lot 5c-2:
@@ -1550,8 +1560,20 @@ class Config:
         return valid, errors
 
     def cloud_embedding_set_aside(self, model_id: str) -> str | None:
-        """J9: why the declared cloud embedding `model_id` was left out; `None` otherwise."""
-        return self._cloud_embedding_table[2].get(model_id)
+        """J9: why the cloud embedding `model_id` cannot serve: declared but left out, or chosen
+        as a cloud one and no longer declared; `None` otherwise."""
+        reason = self._cloud_embedding_table[2].get(model_id)
+        if reason is None and model_id == self.chosen_cloud_embedding:
+            return _message("config.cloud_embedding.withdrawn", name=model_id)
+        return reason
+
+    @property
+    def chosen_cloud_embedding(self) -> str | None:
+        """J9: the id last made active as a cloud embedding (`active_models`, read now): once its
+        declaration is gone, nothing else tells it from a local one."""
+        raw = read_settings().get("active_models")
+        value = raw.get(CLOUD_EMBEDDING_CHOICE) if isinstance(raw, dict) else None
+        return value if isinstance(value, str) else None
 
     @property
     def cloud_models_disabled(self) -> list[CloudModel]:

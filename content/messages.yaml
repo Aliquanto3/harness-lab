@@ -62,14 +62,18 @@ session:
     # J9 : embedding cloud de la brique.
     cloud:
       unavailable: "Recherche indisponible. {reason} L'index reste sur le disque, et aucun modèle local ne prend le relais."
+      blocked: "{reason} Choisissez un autre modèle d'embedding sur la page Modèles, onglet « Autres modèles »."
       search_failed: "Recherche indisponible. {reason} Le tour continue sans extraits RAG."
+      search_stopped: "Recherche arrêtée : la question n'est pas partie."
       index_absent: "Indisponible : index absent ({path}). {build}."
       other_model: "Indisponible : l'index a été construit avec le modèle d'embedding « {built_id} » ({built_dims} dimensions), alors que la brique RAG utilise {model}, à {dims} dimensions. {build} pour le reconstruire."
+      declaration_changed: "Indisponible : la déclaration de {model} a changé depuis la construction de l'index (fournisseur, adresse, modèle ou préfixe). {build} pour le reconstruire."
       sends: "Embedding cloud : chaque question posée avec cette brique part chez {provider}, pour {model}."
       excluded:
-        one: "{count} document réservé RH non indexé : il ne quitte pas ce poste."
-        other: "{count} documents réservés RH non indexés : ils ne quittent pas ce poste."
+        one: "{count} document réservé RH non indexé : il ne quitte pas ce poste. Ceux de thème RH ouverts à tous sont envoyés."
+        other: "{count} documents réservés RH non indexés : ils ne quittent pas ce poste. Ceux de thème RH ouverts à tous sont envoyés."
       outage: "Dernier appel sans réponse utilisable. {reason} La prochaine question réessaiera ; l'index est gardé."
+      build_lost: "Construction non aboutie : {cost} déjà facturés par {provider}, comptés dans la dépense de la séance."
     section_invalid: La section [rag.embedding] est invalide.
     declaration_invalid: La déclaration du modèle d'embedding est invalide.
     build: Cliquez sur « Construire l'index » sur la carte RAG
@@ -1144,6 +1148,7 @@ config:
     provider_disabled: "Embedding cloud « {name} » écarté : son fournisseur « {provider_id} » est désactivé (enabled = false)."
     disabled: "Embedding cloud « {name} » désactivé dans harness-lab.toml ou settings.json (enabled = false)."
     duplicate: "Embedding cloud « {name} » écarté : un autre modèle d'embedding porte déjà cet id. Renommez-le dans harness-lab.toml ou settings.json, puis relancez HarnessLab."
+    withdrawn: "L'embedding cloud « {name} » que vous aviez choisi n'est plus déclaré dans la configuration."
   cloud_quota: "Indisponible : le quota de {tpm} tokens par minute ne laisse pas de place au contexte une fois la réponse réservée ({reserve} tokens)."
   rag_embedding:
     absent: "La section [rag.embedding] de harness-lab.toml est absente : elle nomme le modèle d'embedding. Rétablissez-la, puis relancez HarnessLab (la configuration n'est lue qu'au lancement)."
@@ -3086,6 +3091,7 @@ other_models:
   cloud:
     unacknowledged: "Rien n'est parti : avertissement non confirmé. Lisez ce qui quitte le poste, puis confirmez."
     brick_only: "Réservé à la brique RAG dans cette version."
+    changed: "Rien n'est parti : ce que montrait l'avertissement a changé (modèle, langue ou corpus). Relisez-le, puis confirmez."
     price: "Prix : {price} par million de tokens envoyés, relevé le {checked}"
   undeclared_roles:
     embedding: Embedding (lu dans l'en-tête du fichier)

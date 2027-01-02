@@ -23,18 +23,19 @@ from harness_lab.models.engine import CancelToken
 from harness_lab.rag import index as rag_index
 from harness_lab.rag import outbound
 from harness_lab.rag.corpus import chunk_corpus
+from harness_lab.session import active_models
+from harness_lab.session.compression_choice import cost_text
 
 
 class CloudRag:
     def _init_cloud_rag(self: Any) -> None:
         self._cloud_embedding_transport: Any = None  # tests: an `httpx.MockTransport`
         self._rag_blocked: str | None = None  # the chosen cloud embedding left out, and why
-        # What was confirmed, this session only: (embedding, language, digest of what leaves).
-        self._rag_acknowledged: set[tuple[str, str, str]] = set()
         self._rag_refused: tuple[SecretStr, Any] | None = None  # the key refused, and the reason
         self._rag_outage: Any = None  # why the last call failed, until one succeeds
         self._rag_stop_shown = False  # whether the card last said the search is stopped
         self._rag_excluded = 0  # documents the index leaves out
+        self._rag_lost_usd = 0.0  # billed by the builds that wrote no index, until one does
 
     def _cloud_embedder(
         self: Any, model: CloudEmbedding, cancel: CancelToken | None = None
@@ -51,7 +52,7 @@ class CloudRag:
         """Why the active cloud embedding can serve no search now, bare; `None` when it can, or
         with a local one."""
         if self._rag_blocked is not None:
-            return self._rag_blocked
+            return Message("session.rag.cloud.blocked", reason=self._rag_blocked)
         model = self._rag_model
         if not isinstance(model, CloudEmbedding):
             return None
@@ -110,7 +111,7 @@ class CloudRag:
 
     def _rag_cloud_notes(self: Any) -> list[str]:
         """The drawer's lines: what leaves at each turn, the documents not indexed, the last
-        outage."""
+        outage, what an unfinished build cost."""
         self._rag_stop_shown = self._rag_cloud_stop() is not None
         model = self._rag_model
         if not isinstance(model, CloudEmbedding):
@@ -120,22 +121,38 @@ class CloudRag:
             notes.append(Message("session.rag.cloud.excluded", count=self._rag_excluded))
         if self._rag_outage is not None and self._rag_cloud_stop() is None:
             notes.append(Message("session.rag.cloud.outage", reason=sentence(self._rag_outage)))
+        if (lost := self._rag_lost_usd) > 0:
+            cost = Lazy(lambda lang: cost_text(lost, lang))
+            notes.append(
+                Message("session.rag.cloud.build_lost", cost=cost, provider=model.provider)
+            )
         return [self._text(note) for note in notes]
 
-    def _rag_consent(self: Any, model: CloudEmbedding) -> tuple[str, str, str]:
-        """What a confirmation covers: a corpus edited since, or another language, asks again."""
-        content, sent = self._rag_content, []
-        if content is not None:
-            chunks = chunk_corpus(content, self.cfg.rag_chunk_max_chars, self._language)
-            sent = outbound.indexed(content, chunks, model)[0]
-        return model.id, self._language, rag_index.corpus_digest(sent)
+    def _rag_consent(self: Any, model: CloudEmbedding) -> str | None:
+        """What the warning shows now (`active_models.consent_id`); `None` without a corpus."""
+        content = self._rag_content
+        if content is None:
+            return None
+        chunks = chunk_corpus(content, self.cfg.rag_chunk_max_chars, self._language)
+        sent = outbound.indexed(content, chunks, model)[0]
+        return active_models.consent_id(model, self._language, sent)
 
-    def _rag_confirmed(self: Any, model: CloudEmbedding) -> bool:
-        return self._rag_consent(model) in self._rag_acknowledged
+    def _rag_consent_refusal(
+        self: Any, model: CloudEmbedding, acknowledged: bool, consent_id: str | None
+    ) -> Message | None:
+        """Nothing leaves before the warning is confirmed, for what it showed: another model,
+        language or corpus since then asks again. Asked at every choice and every build."""
+        if not acknowledged:
+            return Message("other_models.cloud.unacknowledged")
+        if consent_id is None or consent_id != self._rag_consent(model):
+            return Message("other_models.cloud.changed")
+        return None
 
     def _rag_build_warning(self: Any, model: Any) -> dict[str, Any] | None:
-        """The warning to confirm before the corpus leaves: `None` for a local embedding, or
-        once confirmed in this session."""
-        if not isinstance(model, CloudEmbedding) or self._rag_confirmed(model):
+        """The warning to confirm before each build sends the corpus; `None` for a local one."""
+        if not isinstance(model, CloudEmbedding):
             return None
-        return embedding_warning(model, self._language, build=True)
+        consent = self._rag_consent(model)
+        if consent is None:
+            return None
+        return embedding_warning(model, self._language, consent_id=consent, build=True)

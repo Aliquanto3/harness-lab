@@ -59,14 +59,18 @@ session:
     # J9: the brick's cloud embedding.
     cloud:
       unavailable: "Search unavailable. {reason} The index stays on disk, and no local model takes over."
+      blocked: "{reason} Choose another embedding model on the Models page, “Other models” tab."
       search_failed: "Search unavailable. {reason} The turn goes on without RAG excerpts."
+      search_stopped: "Search stopped: the question did not leave."
       index_absent: "Unavailable: index missing ({path}). {build}."
       other_model: "Unavailable: the index was built with the embedding model “{built_id}” ({built_dims} dimensions), whereas the RAG brick uses {model}, with {dims} dimensions. {build} to rebuild it."
+      declaration_changed: "Unavailable: the declaration of {model} has changed since the index was built (provider, address, model or prefix). {build} to rebuild it."
       sends: "Cloud embedding: each question asked with this brick goes to {provider}, for {model}."
       excluded:
-        one: "{count} document reserved for HR not indexed: it does not leave this workstation."
-        other: "{count} documents reserved for HR not indexed: they do not leave this workstation."
+        one: "{count} document reserved for HR not indexed: it does not leave this workstation. Those on HR topics open to everyone are sent."
+        other: "{count} documents reserved for HR not indexed: they do not leave this workstation. Those on HR topics open to everyone are sent."
       outage: "Last call without a usable answer. {reason} The next question will try again; the index is kept."
+      build_lost: "Unfinished build: {cost} already billed by {provider}, counted in the session's spend."
     section_invalid: The [rag.embedding] section is invalid.
     declaration_invalid: The embedding model's declaration is invalid.
     build: Click “Build the index” on the RAG card
@@ -1125,6 +1129,7 @@ config:
     provider_disabled: "Cloud embedding “{name}” left out: its provider “{provider_id}” is disabled (enabled = false)."
     disabled: "Cloud embedding “{name}” disabled in harness-lab.toml or settings.json (enabled = false)."
     duplicate: "Cloud embedding “{name}” left out: another embedding model already has this id. Rename it in harness-lab.toml or settings.json, then restart HarnessLab."
+    withdrawn: "The cloud embedding “{name}” you had chosen is no longer declared in the configuration."
   cloud_quota: "Unavailable: the quota of {tpm} tokens per minute leaves no room for the context once the answer is reserved ({reserve} tokens)."
   rag_embedding:
     absent: "The [rag.embedding] section of harness-lab.toml is missing: it names the embedding model. Restore it, then restart HarnessLab (the configuration is only read at launch)."
@@ -3039,8 +3044,9 @@ other_models:
     seconds: "{n} s"
     minutes: "{n} min"
   cloud:
-    unacknowledged: "Nothing left: warning not confirmed. Read what leaves the workstation, then confirm."
+    unacknowledged: "Nothing was sent: warning not confirmed. Read what leaves the workstation, then confirm."
     brick_only: "Reserved for the RAG brick in this version."
+    changed: "Nothing was sent: what the warning showed has changed (model, language or corpus). Read it again, then confirm."
     price: "Price: {price} per million tokens sent, noted on {checked}"
   undeclared_roles:
     embedding: Embedding (read from the file's header)

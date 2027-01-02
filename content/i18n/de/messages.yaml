@@ -61,14 +61,18 @@ session:
     # J9: das Cloud-Embedding des Bausteins.
     cloud:
       unavailable: "Suche nicht verfügbar. {reason} Der Index bleibt auf der Festplatte, und kein lokales Modell springt ein."
+      blocked: "{reason} Wählen Sie ein anderes Embedding-Modell auf der Seite Modelle, Reiter „Weitere Modelle“."
       search_failed: "Suche nicht verfügbar. {reason} Die Runde geht ohne RAG-Auszüge weiter."
+      search_stopped: "Suche gestoppt: Die Frage wurde nicht gesendet."
       index_absent: "Nicht verfügbar: Index fehlt ({path}). {build}."
       other_model: "Nicht verfügbar: Der Index wurde mit dem Embedding-Modell „{built_id}“ erstellt ({built_dims} Dimensionen), während der RAG-Baustein {model} mit {dims} Dimensionen verwendet. {build}, um ihn neu zu erstellen."
+      declaration_changed: "Nicht verfügbar: Die Deklaration von {model} hat sich seit dem Erstellen des Index geändert (Anbieter, Adresse, Modell oder Präfix). {build}, um ihn neu zu erstellen."
       sends: "Cloud-Embedding: Jede mit diesem Baustein gestellte Frage geht an {provider}, für {model}."
       excluded:
-        one: "{count} Dokument nur für HR nicht indexiert: Es verlässt diesen Arbeitsplatz nicht."
-        other: "{count} Dokumente nur für HR nicht indexiert: Sie verlassen diesen Arbeitsplatz nicht."
+        one: "{count} Dokument nur für HR nicht indexiert: Es verlässt diesen Arbeitsplatz nicht. Für alle offene Dokumente zu HR-Themen werden gesendet."
+        other: "{count} Dokumente nur für HR nicht indexiert: Sie verlassen diesen Arbeitsplatz nicht. Für alle offene Dokumente zu HR-Themen werden gesendet."
       outage: "Letzter Aufruf ohne brauchbare Antwort. {reason} Die nächste Frage versucht es erneut; der Index bleibt erhalten."
+      build_lost: "Index nicht fertig erstellt: {cost} bereits von {provider} berechnet, in den Ausgaben der Sitzung enthalten."
     section_invalid: Der Abschnitt [rag.embedding] ist ungültig.
     declaration_invalid: Die Deklaration des Embedding-Modells ist ungültig.
     build: "Klicken Sie auf der RAG-Karte auf „Index erstellen“"
@@ -1128,6 +1132,7 @@ config:
     provider_disabled: "Cloud-Embedding „{name}“ ausgelassen: Sein Anbieter „{provider_id}“ ist deaktiviert (enabled = false)."
     disabled: "Cloud-Embedding „{name}“ in harness-lab.toml oder settings.json deaktiviert (enabled = false)."
     duplicate: "Cloud-Embedding „{name}“ ausgelassen: Ein anderes Embedding-Modell trägt diese id bereits. Benennen Sie es in harness-lab.toml oder settings.json um und starten Sie HarnessLab neu."
+    withdrawn: "Das von Ihnen gewählte Cloud-Embedding „{name}“ ist in der Konfiguration nicht mehr deklariert."
   cloud_quota: "Nicht verfügbar: Das Kontingent von {tpm} Tokens pro Minute lässt keinen Platz für den Kontext, sobald die Antwort reserviert ist ({reserve} Tokens)."
   rag_embedding:
     absent: "Der Abschnitt [rag.embedding] von harness-lab.toml fehlt: Er nennt das Embedding-Modell. Stellen Sie ihn wieder her und starten Sie HarnessLab dann neu (die Konfiguration wird nur beim Start gelesen)."
@@ -3044,6 +3049,7 @@ other_models:
   cloud:
     unacknowledged: "Nichts wurde gesendet: Warnung nicht bestätigt. Lesen Sie, was den Arbeitsplatz verlässt, und bestätigen Sie dann."
     brick_only: "In dieser Version dem RAG-Baustein vorbehalten."
+    changed: "Nichts wurde gesendet: Was die Warnung zeigte, hat sich geändert (Modell, Sprache oder Korpus). Lesen Sie sie erneut und bestätigen Sie dann."
     price: "Preis: {price} pro Million gesendeter Tokens, erhoben am {checked}"
   undeclared_roles:
     embedding: Embedding (aus dem Dateikopf gelesen)

@@ -84,7 +84,8 @@ class EmbeddingChoice:
     """J6: `active`, the embedding the brick serves; `declared`, `[rag.embedding]`'s (the
     shipped index's model, and the workshop's « declared » option, D1 A); `stale`, as for
     the reranker. J9: `blocked`, why the cloud embedding chosen was left out of the
-    configuration (its provider disabled…): `active` is then `None`, never a local model."""
+    configuration (its provider disabled, its entry removed…): `active` is then `None`, never
+    a local model."""
 
     active: EmbeddingModel | CloudEmbedding | None
     declared: EmbeddingModel | None
@@ -165,7 +166,8 @@ def index_path(cfg: config.Config, model_id: str, lang: str = config.DEFAULT_LAN
 
 
 def built_by(path: Path, model: EmbeddingModel | CloudEmbedding) -> bool:
-    """J6: the index at `path` exists and was built by `model` (its id and dimensions)."""
+    """J6: the index at `path` exists and was built by `model` (its id and dimensions; J9: for
+    a cloud one, its declaration too)."""
     from harness_lab.rag import index as rag_index
 
     if not path.is_file():
@@ -174,7 +176,18 @@ def built_by(path: Path, model: EmbeddingModel | CloudEmbedding) -> bool:
         meta = rag_index.read_meta(path)
     except Exception:  # noqa: BLE001 - unreadable: not built by anyone usable
         return False
-    return meta.embedding_model_id == model.id and meta.dims == model.dims
+    if meta.embedding_model_id != model.id or meta.dims != model.dims:
+        return False
+    return not isinstance(model, CloudEmbedding) or meta.declaration == model.declaration
+
+
+def consent_id(model: CloudEmbedding, lang: str, chunks: list[Any]) -> str:
+    """J9: names what a cloud embedding's warning shows (this model, this language, these
+    excerpts): the page sends it back, so a tab left open cannot confirm something else."""
+    from harness_lab.rag import index as rag_index
+
+    shown = "\x1f".join((model.id, model.declaration, lang, rag_index.corpus_digest(chunks)))
+    return hashlib.sha256(shown.encode("utf-8")).hexdigest()
 
 
 def index_fits(
@@ -270,11 +283,17 @@ def budget_refusal(
     return refused_budget(refusal, current)
 
 
-def record(category: str, model_id: str, unsaved: MutableMapping[str, str]) -> Exception | None:
-    """Writes `{category: model_id}` into `active_models` (merged). On failure, the choice is
+def record(
+    category: str, model_id: str, unsaved: MutableMapping[str, str], *, cloud: bool = False
+) -> Exception | None:
+    """Writes `{category: model_id}` into `active_models` (merged); J9: with `cloud`, the id is
+    also kept as a cloud choice, in the same write. On failure, the choice is
     kept in `unsaved` for the session and the error is returned (AD-16: the choice stays)."""
+    value = {category: model_id}
+    if cloud:
+        value[config.CLOUD_EMBEDDING_CHOICE] = model_id
     try:
-        apply_setting(SettingWrite(key="active_models", value={category: model_id}, merge=True))
+        apply_setting(SettingWrite(key="active_models", value=value, merge=True))
     except Exception as exc:  # noqa: BLE001 - AD-16: the choice made stays made
         unsaved[category] = model_id
         return exc

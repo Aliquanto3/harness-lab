@@ -1900,8 +1900,8 @@ function downloadParts(brick) {
   } else if (brick.build_index) {
     const { label_text: label, warning } = brick.build_index;
     const build = (body) => ragAction("/api/intentions/build_rag_index", body);
-    // J9: a cloud embedding receives the corpus: its warning first, once per session.
-    const ask = () => openCloudWarning({ warning, opener: `build:${brick.id}`, confirm: () => build({ acknowledged: true }) });
+    // J9: a cloud embedding receives the corpus: its warning first, at every build.
+    const ask = () => openCloudWarning({ warning, opener: `build:${brick.id}`, confirm: () => build({ acknowledged: true, consent_id: warning.consent_id }) });
     offer = { label, key: "build", run: warning ? ask : () => build({}) };
   }
   // The last failure stays said while the card still offers an action (AD-1: from the event).
@@ -6663,8 +6663,9 @@ function ragBody(step) {
   // Story 16: the reranking enabled, but not applied to this turn, and why.
   if (ended.rerank_skipped_text) nodes.push(el("p", "bubble-note", ended.rerank_skipped_text));
   nodes.push(el("div", "token-counter", t("main.orch.time", { time: seconds(ended.duration_ms) })));
-  if (ended.status === "error") {
-    nodes.push(el("span", "step-badge", t("main.orch.error")), el("p", "", ended.error_text));
+  if (ended.status !== "ok") {
+    const badge = ended.status === "cancelled" ? "main.orch.stopped" : "main.orch.error"; // J9
+    nodes.push(el("span", "step-badge", t(badge)), el("p", "", ended.error_text));
     return nodes;
   }
   const list = el("ol", "rag-excerpts");
@@ -7294,6 +7295,7 @@ function stepRows(turn, step, i, calls, rows) {
       const failed = ended?.status === "error";
       let figure = `${t("main.orch.running")} · ${seconds(Date.now() - step.startedAt)}`;
       if (ended) figure = failed ? t("main.orch.error") : `${plural(ended.excerpts.length, "excerpt")} · ${seconds(ended.duration_ms)}`;
+      if (ended?.status === "cancelled") figure = t("main.orch.stopped");
       rows.push({
         key,
         kind: "rag",

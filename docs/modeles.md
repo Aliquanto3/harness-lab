@@ -674,13 +674,19 @@ la brique RAG seulement ; l'Atelier RAG les montre grisées.
   et le dit.
 - **Ce qui part** : à la construction de l'index, les extraits des documents ouverts à tous ; ensuite,
   chaque question posée avec la brique RAG. Un avertissement le dit avant « Rendre actif », et avant
-  « Reconstruire l'index » s'il n'a pas été confirmé dans la séance.
+  chaque construction ou reconstruction de l'index. Il ne vaut que pour ce qu'il montre : si le modèle,
+  la langue ou le corpus a changé entre-temps, rien ne part et il est à relire.
 - **Ce qui ne part pas** : les documents réservés aux RH. Ils ne sont pas indexés, la recherche ne les
-  trouve donc pas ; le tiroir de la brique RAG en donne le nombre.
+  trouve donc pas ; le tiroir de la brique RAG en donne le nombre. Seule
+  l'audience compte : un document de thème RH ouvert à tous (l'accord de télétravail) part.
 - **Jamais de relais local.** Sans clé, avec une clé refusée ou au plafond de dépense
   (`max_session_usd`), la recherche est indisponible, avec la raison. L'index reste sur le disque et
-  ressert dès que la cause disparaît. Après une panne du réseau, la question suivante réessaie.
-- **La dépense** s'ajoute au total de la séance, et le plafond est vérifié avant chaque envoi.
+  ressert dès que la cause disparaît. Un embedding cloud choisi puis désactivé ou retiré de la
+  configuration arrête aussi la recherche, jusqu'à ce que vous choisissiez un autre modèle. Après une panne du réseau, la question suivante réessaie.
+- **Un index par déclaration** : changer l'adresse, le modèle ou `passage_prefix` d'une entrée, ou son
+  fournisseur, demande de reconstruire l'index.
+- **La dépense** s'ajoute au total de la séance, et le plafond est vérifié avant chaque envoi. Une
+  construction arrêtée ou en échec peut avoir coûté : le tiroir de la brique RAG donne la somme.
 
 ### Télécharger un modèle
 

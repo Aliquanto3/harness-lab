@@ -82,6 +82,7 @@ class CloudEmbedder:
         self.dims = entry.dims
         self.max_tokens = entry.max_tokens
         self.provider_id = entry.provider_id  # `outbound.indexed`: what may leave is filtered
+        self.declaration = entry.declaration  # kept in the index it builds
         self.batch_max_inputs = entry.batch_max_inputs
         self.last_truncated: int | None = None
         self.spent_usd = 0.0  # by this embedder, for the build's cost record
@@ -101,6 +102,10 @@ class CloudEmbedder:
 
     def embed_passages(self, texts: Sequence[str]) -> list[list[float]]:
         return self._embed(texts, self.entry.passage_prefix)
+
+    def use_cancel(self, cancel: CancelToken) -> None:
+        """The turn's token, so that « Arrêter » also ends the wait before its question leaves."""
+        self._cancel = cancel
 
     def close(self) -> None:
         self._call.close()

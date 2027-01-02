@@ -130,7 +130,6 @@ def other_models(
     rebuild_index: bool = False,
     compression: dict[str, compression_choice.Availability] | None = None,
     injection_serving: config.GuardrailModel | None = None,
-    acknowledged: bool = False,
     embedding_stop: str | None = None,
 ) -> dict[str, Any]:
     """The registry in `lang`: `{"categories", "models", "undeclared"}`.
@@ -145,8 +144,7 @@ def other_models(
     J14: `compression`, what each variant of the brick's compression can do with the model
     loaded now (`AppSession.variant_states`); without it, no model is loaded.
     S15: `injection_serving`, the injection model loaded now, if any.
-    J9: `acknowledged`, the active cloud embedding's warning was confirmed in this session, and
-    `embedding_stop`, why the active one can serve no search now."""
+    J9: `embedding_stop`, why the active cloud embedding can serve no search now."""
     lang = config.as_language(lang)
     build = _Builder(cfg, lang, download_target, decision_installed, openrouter_key)
     build.active_unsaved = active_unsaved or {}
@@ -154,7 +152,7 @@ def other_models(
     build.rebuild_index = rebuild_index
     build.variants = compression
     build.injection_serving = injection_serving
-    build.acknowledged, build.embedding_stop = acknowledged, embedding_stop
+    build.embedding_stop = embedding_stop
     models = build.models()
     counts = {category: 0 for category in CATEGORIES}
     for model in models:
@@ -194,7 +192,6 @@ class _Builder:
         self.rebuild_index = False
         self.variants: dict[str, compression_choice.Availability] | None = None
         self.injection_serving: config.GuardrailModel | None = None
-        self.acknowledged = False
         self.embedding_stop: str | None = None
 
     def t(self, key: str, **kw: Any) -> str:
@@ -326,11 +323,8 @@ class _Builder:
                 reason = self.t("active.stale", id=choice.stale)
             if card.state != "available":
                 return replace(card, used_by=used_by)
-            if card.hosting == "cloud":
-                if self.embedding_stop is not None:
-                    reason = render(self.embedding_stop, self.lang)
-                if self.acknowledged:
-                    card = replace(card, warning=None)
+            if card.hosting == "cloud" and self.embedding_stop is not None:
+                reason = render(self.embedding_stop, self.lang)
             return replace(
                 card,
                 state="active",
@@ -346,7 +340,7 @@ class _Builder:
         consequence = self._consequence(model, active)
         card = replace(card, activable=True, consequence_text=consequence)
         if isinstance(model, config.CloudEmbedding):
-            card = replace(card, warning=embedding_warning(model, self.lang, notice=consequence))
+            card = replace(card, warning=self._cloud_warning(model, notice=consequence))
         return card
 
     def _cloud_embedding(self, model: config.CloudEmbedding) -> OtherModel:
@@ -379,8 +373,17 @@ class _Builder:
                 price=usd_price_fr(model.pricing.input_usd_per_mtok, self.lang),
                 checked=f"{checked:%d.%m.%Y}" if self.lang == "de" else f"{checked:%d/%m/%Y}",
             ),
-            warning=embedding_warning(model, self.lang, build=True),
+            warning=self._cloud_warning(model, build=True),
         )
+
+    def _cloud_warning(self, model: config.CloudEmbedding, **kw: Any) -> dict[str, Any] | None:
+        """J9: the warning tied to what it shows; none when the corpus cannot be read, hence
+        nothing to confirm."""
+        chunks = self._chunks(model)
+        if chunks is None:
+            return None
+        consent = active_models.consent_id(model, self.lang, chunks)
+        return embedding_warning(model, self.lang, consent_id=consent, **kw)
 
     def _consequence(
         self, model: config.EmbeddingModel | config.CloudEmbedding, current: Any

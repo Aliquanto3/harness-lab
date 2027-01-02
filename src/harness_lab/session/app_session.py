@@ -182,8 +182,8 @@ from harness_lab.models.cloud_base import (
     snapshot_conversation_spend,
     usd_price_fr,
 )
-from harness_lab.models.cloud_embedding import key_refusal
-from harness_lab.models.embedding import Embedder
+from harness_lab.models.cloud_embedding import CloudEmbedder, key_refusal
+from harness_lab.models.embedding import Embedder, EmbedderRefused
 from harness_lab.models.engine import (
     DEFAULT_SAMPLING,
     SAMPLING_BOUNDS,
@@ -3946,7 +3946,11 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         }
 
     def select_other_model(
-        self, category: str, model_id: str, acknowledged: bool = False
+        self,
+        category: str,
+        model_id: str,
+        acknowledged: bool = False,
+        consent_id: str | None = None,
     ) -> Message:
         """J5 (class b): makes `model_id` the model of `category` that the brick serves. `idle`
         only; a model absent from the disk is refused; the memory budget is checked from the
@@ -3954,14 +3958,15 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         figures keeps it and writes nothing. Then the old one is released, `settings.json`
         written (`active_models`, merged) and the new one loaded on the worker when reranking
         is wanted; its load failing brings the old one back (`_sync_reranker`).
-        `acknowledged` (J9): the warning of a cloud embedding was confirmed.
+        `acknowledged` (J9): the warning of a cloud embedding was confirmed, `consent_id`
+        being the one it carried.
         `KeyError`: unknown id. Raises `SendRefused`."""
         if category not in active_models.ACTIVABLE_CATEGORIES:
             raise SendRefused(Message("other_models.active.no_consumer"))
         if category == "guardrail":
             return self._select_injection(model_id)
         if category == "embedding":
-            return self._select_embedding(model_id, acknowledged)
+            return self._select_embedding(model_id, acknowledged, consent_id)
         if category == "compression":
             return self._select_compression(model_id)
         model = active_models.reranker_candidates(self.cfg).get(model_id)
@@ -4083,16 +4088,19 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
     def _record_active(
         self,
         category: str,
-        model: EmbeddingModel | RerankerModel | config.GuardrailModel,
+        model: EmbeddingModel | config.CloudEmbedding | RerankerModel | config.GuardrailModel,
     ) -> Any:
         """J5, J6: the choice written in `settings.json`; its failure said, and returned."""
-        failed = active_models.record(category, model.id, self._active_unsaved)
+        cloud = isinstance(model, config.CloudEmbedding)
+        failed = active_models.record(category, model.id, self._active_unsaved, cloud=cloud)
         if failed is not None:
             not_saved = Message("other_models.active.not_saved", model=model.label_text)
             self._error(Message("session.settings.unwritable"), failed, not_saved)
         return failed
 
-    def _select_embedding(self, model_id: str, acknowledged: bool = False) -> Message:
+    def _select_embedding(
+        self, model_id: str, acknowledged: bool = False, consent_id: str | None = None
+    ) -> Message:
         """J6: as the reranker's (`idle`, disk, budget in place of the current one), then the
         old embedder released, nothing loaded: an index of another model makes the brick
         unavailable until « Reconstruire l'index ». `KeyError`: unknown id (fastembed too).
@@ -4106,16 +4114,16 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                 self._content_errors.get("rag") or Message("session.rag.not_configured")
             )
         cloud = isinstance(model, config.CloudEmbedding)
-        if cloud and not acknowledged:
-            raise SendRefused(Message("other_models.cloud.unacknowledged"))
+        if cloud:
+            unconfirmed = self._rag_consent_refusal(model, acknowledged, consent_id)
+            if unconfirmed is not None:
+                raise SendRefused(unconfirmed)
         absent = key_refusal(model, self.cfg) if cloud else active_models.absent_refusal(model)
         if absent is not None:
             raise SendRefused(absent)
         with self._lock:  # one hold: no turn starts, no load lands, between check and swap
             if self.state != "idle":
                 raise SendRefused(self._refusal_reason())
-            if cloud:
-                self._rag_acknowledged.add(self._rag_consent(model))
             current = self._rag_model
             if current is not None and current.id == model.id and self._rag_stale is None:
                 return Message("other_models.active.already", model=model.label_text)
@@ -4128,6 +4136,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             if current is None or current.id != model.id:
                 self._rag_model, self._rag_previous = model, current
                 self._rag_load_error = None
+                self._rag_lost_usd = 0.0  # J9: the other model's
             self._rag_stale = self._rag_blocked = None
             self._rag_cloud_forget()
             embedder, self._embedder = self._embedder, None
@@ -4191,6 +4200,10 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                     model=model.label_text,
                     dims=model.dims,
                     build=build,
+                )
+            if meta.declaration != model.declaration:
+                return "other_model", Message(
+                    "session.rag.cloud.declaration_changed", model=model.label_text, build=build
                 )
             return self._rag_index_stale(meta, outbound.indexed(content, chunks, model)[0], build)
         declared = model.load_file
@@ -9549,7 +9562,6 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             rebuild_index=rebuild,
             compression=self.variant_states(),
             injection_serving=self._injection_serving(),
-            acknowledged=self._rag_build_warning(self._rag_model) is None,
             embedding_stop=self._rag_cloud_stop(),
         )
 
@@ -9848,13 +9860,14 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         except RuntimeError:  # the session is closing: nothing left to show
             pass
 
-    def build_rag_index(self, acknowledged: bool = False) -> str:
+    def build_rag_index(self, acknowledged: bool = False, consent_id: str | None = None) -> str:
         """Class (b): builds the RAG index from the corpus shipped, with the embedding model
         on the workstation (the code of scripts/build_rag_index.py), on a thread of its own,
         in the `index_build` state (« Arrêter » stops it). `SendRefused` outside `idle`, or
         when the card offers no build (model missing, sqlite-vec, index up to date). J9: with
-        a cloud embedding the corpus leaves the workstation: refused until its warning was
-        confirmed in this session (`acknowledged`), and while nothing can be sent."""
+        a cloud embedding the corpus leaves the workstation: refused unless the
+        warning just shown (`consent_id`) is confirmed (`acknowledged`), at every build, and
+        while nothing can be sent."""
         if "rag" not in self._bricks:
             raise KeyError("rag")
         model, content = self._rag_model, self._rag_content
@@ -9873,9 +9886,10 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                 raise SendRefused(self._rag_index_error or Message("session.build.vec"))
             raise SendRefused(Message("session.build.up_to_date"))
         if isinstance(model, config.CloudEmbedding):
-            if not acknowledged and not self._rag_confirmed(model):
-                raise SendRefused(Message("other_models.cloud.unacknowledged"))
-            self._rag_acknowledged.add(self._rag_consent(model))
+            unconfirmed = self._rag_consent_refusal(model, acknowledged, consent_id)
+            if unconfirmed is not None:
+                self._emit_bricks()  # its warning drawn again, on what would leave now
+                raise SendRefused(unconfirmed)
         cancel = CancelToken()
         previous = self._enter_rag_job("index_build", self._build_fr(0, 0), cancel)
         threading.Thread(
@@ -9938,6 +9952,10 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                 if cloud:
                     self._rag_cloud_failed(model, exc)
             finally:
+                if cloud:  # billed even when no index comes of it: the drawer says so
+                    self._rag_lost_usd = (
+                        0.0 if meta is not None else self._rag_lost_usd + embedder.spent_usd
+                    )
                 self._close_embedder(embedder, None)
                 built_ms, built_impact = probe.stop()
         if meta is not None:  # V1.2 story 3 (CAP-8): the build's cost, kept next to the index
@@ -10185,7 +10203,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         if "rag" in state.effective:  # story 15: once per turn, main context, before any call
             step += 1
             excerpts = self._rag_search(
-                turn_id, step, message, state.rag_rerank, state.rag_rerank_skipped_text
+                turn_id, step, message, state.rag_rerank, state.rag_rerank_skipped_text, cancel
             )
             if state.rag_rerank and excerpts and not cancel.cancelled:  # story 16: its own step
                 step += 1
@@ -10696,12 +10714,14 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         message: str,
         rerank: bool = False,
         rerank_skipped_text: str | None = None,
+        cancel: CancelToken | None = None,
     ) -> list[Excerpt]:
         """Story 15 (AD-2, AD-22): the search, a step of the harness with its pair of events.
         Returns the excerpts found; a failure is traced and the turn goes on without excerpts
         (as a failing hook lets the turn through). Story 16: with `rerank`, the reranker's
         candidates, none of which goes to the context directly; `rerank_skipped_text`: why the
-        reranking enabled does not apply to this turn, said by the step."""
+        reranking enabled does not apply to this turn, said by the step. J9: « Arrêter »
+        (`cancel`) before a cloud question leaves ends the step as `cancelled`."""
         content = self._rag_content
         assert content is not None  # the brick is unavailable without it
         top_k = self.cfg.rag_top_k
@@ -10728,20 +10748,32 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             model = self._rag_model
             cloud = isinstance(model, config.CloudEmbedding)
             failed_text: Message | None = None
+            embedder = self._embedder
+            if cancel is not None and isinstance(embedder, CloudEmbedder):
+                embedder.use_cancel(cancel)
             try:
                 excerpts = self._rag_current_retriever().search(message, top_k)
             except Exception as exc:  # noqa: BLE001 - AD-16: the turn goes on
-                if cloud:  # J9: « recherche indisponible », its reason kept for the card
-                    failed_text = self._rag_cloud_failed(model, exc)
-                self._error(
-                    Message("session.rag.search_failed.message"),
-                    exc,
-                    Message("session.rag.search_failed.effect"),
+                stopped = (
+                    cloud
+                    and cancel is not None
+                    and cancel.cancelled
+                    and isinstance(exc, EmbedderRefused)
                 )
+                if stopped:
+                    failed_text = Message("session.rag.cloud.search_stopped")
+                else:
+                    if cloud:  # J9: « recherche indisponible », its reason kept for the card
+                        failed_text = self._rag_cloud_failed(model, exc)
+                    self._error(
+                        Message("session.rag.search_failed.message"),
+                        exc,
+                        Message("session.rag.search_failed.effect"),
+                    )
                 journal.emit(
                     "rag_search_ended",
                     {
-                        "status": "error",
+                        "status": "cancelled" if stopped else "error",
                         "excerpts": [],
                         "placement_text": placement_text,
                         "error_text": failed_text

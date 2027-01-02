@@ -183,11 +183,17 @@ def warning_fr(entry: CloudModel, content: CloudContent) -> dict[str, Any]:
 
 
 def embedding_warning(
-    entry: CloudEmbedding, lang: str, *, build: bool = False, notice: str | None = None
+    entry: CloudEmbedding,
+    lang: str,
+    *,
+    consent_id: str,
+    build: bool = False,
+    notice: str | None = None,
 ) -> dict[str, Any] | None:
     """J9 (AD-21, AD-40): the same window for a cloud embedding of the RAG brick: what leaves,
     the provider's facts, what no longer happens. `build`: confirmed before an index build;
-    `notice`, what the choice changes. `None` without readable texts: nothing can then be
+    `notice`, what the choice changes; `consent_id` (`active_models.consent_id`), sent back with
+    the confirmation. `None` without readable texts: nothing can then be
     confirmed, so nothing leaves."""
     content = _readable_content(lang) or _readable_content(config.DEFAULT_LANGUAGE)
     if content is None:
@@ -197,6 +203,7 @@ def embedding_warning(
     rows = policy_rows(source, training, False, content)
     sent = own.sent_text.format(fournisseur=source.provider, hebergement=source.hosting_text)
     return {
+        "consent_id": consent_id,
         "title_text": own.title_text,
         "sent_text": sent,
         "provider_heading_text": common.provider_text,

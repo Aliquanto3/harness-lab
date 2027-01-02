@@ -60,7 +60,8 @@ embedding_warning:
     {hebergement}.
   unseen_text: >-
     Ce qui ne part pas : les documents réservés aux RH. Ils ne sont donc pas indexés, et la
-    recherche ne les trouvera pas.
+    recherche ne les trouvera pas. Un document de thème RH ouvert à tous, comme l'accord de
+    télétravail, part.
   build_confirm_text: Envoyer et construire l'index
 
 # Valeurs de `training` et mention d'une offre d'essai.
