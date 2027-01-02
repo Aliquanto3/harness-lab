@@ -2331,6 +2331,9 @@ def _as_list(value: Any) -> list[Any]:
 # lock for reading and writing (on Windows, a reader holding the file would make the replace
 # fail), and an atomic replace, so a reader never sees a truncated file and wipes it.
 _SETTINGS_LOCK = threading.RLock()
+# One writer at a time, from its read to its replace, in order of arrival. Readers never take
+# it: a replace Windows refuses waits under this lock only, `_SETTINGS_LOCK` released.
+_SETTINGS_WRITE_LOCK = threading.Lock()
 
 
 def read_settings() -> dict[str, Any]:
@@ -2384,10 +2387,10 @@ def _settings_unreadable() -> bool:
 
 
 def save_setting(key: str, value: Any) -> None:
-    """Read-modify-write one top-level key of settings.json, under `_SETTINGS_LOCK`, by an
+    """Read-modify-write one top-level key of settings.json, under `_SETTINGS_WRITE_LOCK`, by an
     atomic replace. Raises OSError on write failure, or when the existing file cannot be read
     (the file is then left as it was)."""
-    with _SETTINGS_LOCK:
+    with _SETTINGS_WRITE_LOCK:
         settings = _settings_for_write()
         settings[key] = value
         _write_settings(settings)
@@ -2395,9 +2398,9 @@ def save_setting(key: str, value: Any) -> None:
 
 def merge_setting(key: str, entries: dict[str, Any]) -> None:
     """C3 (F4): adds `entries` to the object held by `key` (others kept; a non-object is
-    replaced), the read and the write under the same `_SETTINGS_LOCK`, by an atomic replace.
+    replaced), the read and the write under `_SETTINGS_WRITE_LOCK`, by an atomic replace.
     Raises OSError on write failure, or when the existing file cannot be read."""
-    with _SETTINGS_LOCK:
+    with _SETTINGS_WRITE_LOCK:
         settings = _settings_for_write()
         current = settings.get(key)
         settings[key] = {**(current if isinstance(current, dict) else {}), **entries}
@@ -2405,37 +2408,58 @@ def merge_setting(key: str, entries: dict[str, Any]) -> None:
 
 
 def _write_settings(settings: dict[str, Any]) -> None:
-    path = settings_path()
-    with _SETTINGS_LOCK:
-        _replace_file(path, json.dumps(settings, ensure_ascii=False, indent=2))
+    """The caller holds `_SETTINGS_WRITE_LOCK`."""
+    _replace_file(
+        settings_path(), json.dumps(settings, ensure_ascii=False, indent=2), _SETTINGS_LOCK
+    )
 
 
-# About 1 s in all: Windows refuses to replace (or open) a file another handle holds.
-_LOCKED_RETRY_DELAYS = (0.01, 0.02, 0.04, 0.08, *(0.1,) * 9)
+# Windows refuses to replace a file another handle holds (antivirus, editor): about 1 s in all.
+_REPLACE_RETRY_DELAYS = (0.01, 0.02, 0.04, 0.08, *(0.1,) * 9)
+# A replace refuses a reader for about 1 ms (6 ms at most, measured): 18 ms in all, since a
+# file that stays forbidden costs them at each read, once or more per model.
+_READ_RETRY_DELAYS = (0.001, 0.002, 0.005, 0.01)
 
 
-def _retry_locked[T](action: Callable[[], T]) -> T:
-    """`action()`, tried again on `PermissionError`; the last one is raised as it is."""
-    for delay in _LOCKED_RETRY_DELAYS:
+def _retry_locked[T](
+    action: Callable[[], T],
+    delays: tuple[float, ...],
+    lasting: Callable[[], bool] = lambda: False,
+) -> T:
+    """`action()`, tried again on `PermissionError` unless `lasting()`; the last one is raised
+    as it is."""
+    for delay in delays:
         try:
             return action()
         except PermissionError:
+            if lasting():
+                raise
             time.sleep(delay)
     return action()
 
 
-def _replace_file(path: Path, text: str) -> None:
-    """An atomic replace of `path` by `text`, which may hold a secret: no temporary file
-    keeps it after a failure. Raises OSError."""
+def _replace_file(
+    path: Path, text: str, lock: contextlib.AbstractContextManager[Any] | None = None
+) -> None:
+    """An atomic replace of `path` by `text`, which may hold a secret: after a failure the
+    temporary file is deleted, or emptied when it is itself held open. `lock` is held during
+    each try, never between two. Raises OSError, at once for a read-only `path`."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+
+    def replace() -> None:
+        with lock or contextlib.nullcontext():
+            os.replace(tmp, path)
+
     try:
         tmp.write_text(text, encoding="utf-8")
-        _retry_locked(lambda: os.replace(tmp, path))
+        _retry_locked(
+            replace, _REPLACE_RETRY_DELAYS, lambda: path.exists() and not os.access(path, os.W_OK)
+        )
     finally:
         try:
-            _retry_locked(lambda: tmp.unlink(missing_ok=True))
-        except OSError:  # held open: emptied at least, the first error is the one raised
+            _retry_locked(lambda: tmp.unlink(missing_ok=True), _READ_RETRY_DELAYS)
+        except OSError:  # the first error is the one raised
             with contextlib.suppress(OSError):
                 tmp.write_bytes(b"")
 
@@ -2610,7 +2634,9 @@ def provider_key_slot(provider_id: str) -> str:
 
 def _api_keys() -> dict[str, Any]:
     try:
-        keys = json.loads(_retry_locked(lambda: api_keys_path().read_text(encoding="utf-8")))
+        keys = json.loads(
+            _retry_locked(lambda: api_keys_path().read_text(encoding="utf-8"), _READ_RETRY_DELAYS)
+        )
     except (OSError, ValueError):
         return {}
     return keys if isinstance(keys, dict) else {}
@@ -2621,7 +2647,9 @@ def _api_keys_to_update() -> dict[str, Any]:
     or invalid file raises OSError: rewriting it from scratch would erase every other key."""
     path = api_keys_path()
     try:
-        keys = json.loads(_retry_locked(lambda: path.read_text(encoding="utf-8")))
+        keys = json.loads(
+            _retry_locked(lambda: path.read_text(encoding="utf-8"), _READ_RETRY_DELAYS)
+        )
     except FileNotFoundError:
         return {}
     except ValueError:
@@ -2823,7 +2851,9 @@ def hf_token() -> SecretStr | None:
     """The file first, else `HF_TOKEN` (the variable `huggingface_hub` itself reads): `None`
     when neither gives one, which is what keeps the injection guardrail `not_installed`."""
     try:
-        saved = json.loads(_retry_locked(lambda: hf_token_path().read_text(encoding="utf-8")))
+        saved = json.loads(
+            _retry_locked(lambda: hf_token_path().read_text(encoding="utf-8"), _READ_RETRY_DELAYS)
+        )
         key = saved.get("key") if isinstance(saved, dict) else None
     except (OSError, ValueError):
         key = None

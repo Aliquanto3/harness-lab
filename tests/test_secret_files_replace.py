@@ -1,9 +1,12 @@
 """api_keys.json, hf_token.json and settings.json are replaced while something holds them
 open (Windows refuses the replace). Real files, fake keys; only the clock, and what only
-Windows can refuse, are doubled."""
+Windows can refuse, are doubled. Outside Windows an open file is replaced at once: there,
+`test_a_reader_releasing_the_file_does_not_fail_the_write` passes without the retries too."""
 
+import json
 import os
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -103,3 +106,97 @@ def test_a_passing_refusal_to_read_is_not_taken_for_no_key(monkeypatch):
     assert config.hf_token().get_secret_value() == OLD
     refused.clear()
     assert config.delete_api_key("a") is True
+
+
+def test_a_file_that_stays_forbidden_costs_each_read_a_few_milliseconds(monkeypatch):
+    """Read once or more per model: the waits add up."""
+    _seed()
+    delays = []
+
+    def refuse(self, *args, **kwargs):
+        raise PermissionError(13, "Permission denied", str(self))
+
+    monkeypatch.setattr("time.sleep", delays.append)
+    monkeypatch.setattr(Path, "read_text", refuse)
+    assert config._api_keys() == {}
+    assert sum(delays) == pytest.approx(0.018)
+    delays.clear()
+    assert config.hf_token() is None
+    assert sum(delays) == pytest.approx(0.018)
+
+
+def _refuse_replace(monkeypatch, times: int) -> None:
+    replace = os.replace
+    left = [times]
+
+    def refuse(src, dst):
+        if left[0]:
+            left[0] -= 1
+            raise PermissionError(13, "Permission denied", str(src), None, str(dst))
+        replace(src, dst)
+
+    monkeypatch.setattr(os, "replace", refuse)
+
+
+def test_settings_are_readable_while_a_write_waits_and_no_write_is_lost(monkeypatch):
+    _seed()
+    _refuse_replace(monkeypatch, 1)
+    read = []
+    second = threading.Thread(target=lambda: config.save_setting("language", "fr"))
+
+    def wait(delay):
+        reader = threading.Thread(
+            target=lambda: read.append(config.read_settings()["language"]), daemon=True
+        )
+        reader.start()
+        reader.join(5)
+        assert read == ["en"]  # not blocked by the waiting write
+        second.start()  # a later write of the same key: it must land last
+        second.join(0.2)
+
+    monkeypatch.setattr("time.sleep", wait)
+    config.merge_setting("cloud", {"claude_cache": "1h"})
+    second.join(5)
+    saved = json.loads(config.settings_path().read_text(encoding="utf-8"))
+    assert saved == {"language": "fr", "cloud": {"claude_cache": "1h"}}
+
+
+def test_a_read_only_file_is_refused_at_once(data_dir, monkeypatch):
+    _seed()
+    path = config.api_keys_path()
+    delays = []
+    monkeypatch.setattr("time.sleep", delays.append)
+    if sys.platform != "win32":  # POSIX replaces a read-only file
+        _refuse_replace(monkeypatch, 99)
+        monkeypatch.setattr(os, "access", lambda *args, **kwargs: False)  # root may write it
+    path.chmod(0o444)
+    try:
+        with pytest.raises(PermissionError):
+            config.write_api_key("b", HOST, SecretStr(NEW))
+    finally:
+        path.chmod(0o644)
+    assert delays == []
+    assert list(data_dir.glob("*.tmp")) == []
+
+
+def test_a_temporary_file_held_open_keeps_no_key(data_dir, monkeypatch):
+    _seed()
+    held = []
+    delays = []
+
+    def hold(src, dst):
+        if not held:
+            held.append(open(src, "rb"))  # noqa: SIM115 - closed below
+        raise PermissionError(13, "Permission denied", str(src), None, str(dst))
+
+    monkeypatch.setattr(os, "replace", hold)
+    monkeypatch.setattr("time.sleep", delays.append)
+    try:
+        with pytest.raises(PermissionError) as raised:
+            config.write_api_key("b", HOST, SecretStr(NEW))
+    finally:
+        held[0].close()
+    assert raised.value.filename2 == str(config.api_keys_path())
+    left = [p.read_bytes() for p in data_dir.glob("*.tmp")]
+    assert left == ([b""] if sys.platform == "win32" else [])
+    assert sum(delays) < 1.1  # the cleanup adds milliseconds, not a second
