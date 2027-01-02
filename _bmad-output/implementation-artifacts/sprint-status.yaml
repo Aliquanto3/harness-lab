@@ -86,7 +86,7 @@ development_status:
   j7-boutons-telechargement-disperses-alignes-onglet: done
   j12-documentation-onglet-autres-modeles: done
   j8-amendement-architecture-embedding-reranking-cloud: done
-  j9-embedding-cloud-brique-rag: review
+  j9-embedding-cloud-brique-rag: done
   j10-avertissement-corpus-part-hors-poste: backlog
   j11-reranking-llm-cloud-actif: backlog
   j13-banc-court-variantes-compression: done
