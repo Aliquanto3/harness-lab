@@ -652,3 +652,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 14:32 · P1 · CI · verte · 07dc65e3
 - 2027-01-02 14:32 · P1 · fusion · PR #445 MERGED · 999e5662
 - 2027-01-02 14:32 · P2 · dev · lancé (Sonnet), hl-w2 ; app.js partagé avec la revue de J9 (14 lignes, autre zone) ; décision : la liste survit à la compaction dans le contexte du modèle, sinon report · 999e5662
+- 2027-01-02 14:32 · correctif-cles · dev · PR 452, 9 tests rouges sans le correctif et verts avec ; second avis lancé, revue seulement sur medium ou high ; même forme ailleurs (mémoire, évaluations, jeton GitHub, RAG) : report · 88b2eadf
