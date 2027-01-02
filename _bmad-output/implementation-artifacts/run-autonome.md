@@ -245,3 +245,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-02 00:56 · V17 · dev · outil adapté, répétition avec Qwen3.5-2B 69 s et 2,7 Mo ; prise finale après V16 · 8eba0287
 - 2027-01-02 01:09 · V16 · dev · terminée, 8 points traités, E2E 0 échec sauf un aléa de parcours_guide rejoué vert, PR 440 · c69c198b
 - 2027-01-02 01:09 · V16 · recette · texte MCP court et marge des prompts sur écran étroit · -
+- 2027-01-02 01:11 · V17 · second avis · 2 medium (--base obligatoire, ffmpeg), 4 low ; corrections demandées au dev · 8eba0287
