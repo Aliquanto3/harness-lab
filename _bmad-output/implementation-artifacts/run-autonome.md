@@ -714,3 +714,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 16:19 · P2 · fusion · PR #454 MERGED · ba29f0fb
 - 2027-01-02 16:24 · jeton-github · review · passe 3 : 1 medium corrigé (témoin illisible), 70 états du disque joués ; conflit E2E avec P2 résolu ; fusion dès CI verte · 9c2a2d0f
 - 2027-01-02 16:24 · P2+K10+J9 · tests croisés sur main · voir run · ba29f0fb
+- 2027-01-02 16:27 · L3 · CI · verte · 28ef4baf
