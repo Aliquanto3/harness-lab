@@ -417,6 +417,10 @@ session:
     load_failed: "„{label}“ konnte für den Sub-Agent nicht geladen werden."
     load_failed_effect: "Das Modell des Hauptagenten ändert sich nicht."
     load_stopped: "Laden angehalten: „{label}“ ist für den Sub-Agent nicht geladen."
+    # A former local model loaded again after another one failed or was stopped, or not.
+    restored: "„{label}“ konnte für den Sub-Agent nicht geladen werden. {cause} Der Sub-Agent behält „{previous}“."
+    stopped_restored: "Laden angehalten: Der Sub-Agent behält „{label}“."
+    former_failed: "Der Sub-Agent verwendet wieder dasselbe Modell wie der Hauptagent: „{label}“ konnte nicht erneut geladen werden. {cause} Was der Sub-Agent liest, geht daher an das Cloud-Modell des Hauptagenten."
   # L2: why a model other than the active one cannot be called.
   targets:
     unavailable:

@@ -18,7 +18,7 @@ from typing import Any
 
 from harness_lab import config
 from harness_lab.cloud import price_fr
-from harness_lab.messages import Message
+from harness_lab.messages import Message, sentence
 from harness_lab.models import probe as probe_module
 from harness_lab.models.capabilities import Capabilities, cloud_capabilities
 from harness_lab.models.engine import CancelToken
@@ -414,8 +414,9 @@ class SubagentModel:
     def _load_local(self, target: ModelTarget, choice: ModelChoice, save: bool) -> str:
         """On the worker, in `model_load`: releases the sub-agent's former local model, probes
         a file never measured, checks the budget again, loads `choice` in the generative slot.
-        Its `model_load_*` bear the brick `subagent`. The main agent's model never moves; a
-        failure changes no choice. Returns `ok`, `cancelled` or `error`; never raises."""
+        Its `model_load_*` bear the brick `subagent`. The main agent's model never moves. On a
+        failure or « Arrêter », the former local model is loaded again (`_former_back`). Returns
+        `ok`, `restored`, `cancelled` or `error`; never raises."""
         started, journal = time.monotonic(), self._journal()
         model = self._model_payload(choice)
         scope = {"turn_id": None, "step_id": None, "call_id": None, "context_id": None}
@@ -423,6 +424,7 @@ class SubagentModel:
         with self._lock:
             cancel = self._load_cancel or CancelToken()
         status, reason, memory = "error", None, None
+        former = self._local_target
         rss_before = self._rss_now()
         with scoped(**scope):
             journal.emit(
@@ -447,6 +449,8 @@ class SubagentModel:
             finally:
                 self._vram_pending = None
                 self._note_load_outcome(model, status, reason)
+                if status != "ok" and former is not None:
+                    status, reason = self._former_back(former.choice, choice, status, reason)
                 journal.emit(
                     "model_load_ended",
                     {
@@ -458,6 +462,37 @@ class SubagentModel:
                     | ({"memory": memory} if memory is not None else {}),
                 )
         return status
+
+    def _former_back(
+        self, former: ModelChoice, choice: ModelChoice, status: str, reason: Any
+    ) -> tuple[str, Any]:
+        """`choice` did not load (`status`, `reason`), `former`, released for it, was the
+        sub-agent's: loaded again within the budget, else the target goes back to « même
+        modèle » and the brick says why, never a choice left that cannot run. « Arrêter » does
+        not stop it. Returns the load's status and reason; never raises."""
+        with self._lock:
+            self._load_cancel = None
+        target = ModelTarget(f"local:{former.ref}", "local")
+        try:
+            self._open_for_subagent(target, former, CancelToken())
+        except Exception as exc:  # noqa: BLE001 - AD-16: the main agent goes on
+            cause = getattr(exc, "reason_text", None) or str(exc) or type(exc).__name__
+            back = Message(
+                "session.subagent.former_failed", label=former.label, cause=sentence(cause)
+            )
+            with self._lock:
+                self._subagent_target, self._subagent_note = ACTIVE, back
+            return status, back
+        finally:
+            self._vram_pending = None
+        if status == "cancelled":
+            return status, Message("session.subagent.stopped_restored", label=former.label)
+        return "restored", Message(
+            "session.subagent.restored",
+            label=choice.label,
+            cause=sentence(reason),
+            previous=former.label,
+        )
 
     def _open_for_subagent(
         self, target: ModelTarget, choice: ModelChoice, cancel: CancelToken
@@ -521,8 +556,14 @@ class SubagentModel:
         self._subagent_note = Message("session.subagent.back_to_same")
 
     def _reset_subagent(self) -> None:
-        """Under `_lock`, a reset: the target of the settings again, as a launch would take it."""
+        """Under `_lock`, a reset: the target of the settings again, as a launch would take it.
+        Its cloud warning follows the main agent's rule: a cloud model still in use after the
+        reset is not confirmed again, one that the reset brings in place of another is."""
+        former = self._subagent_target.target_id
         self._subagent_target, self._subagent_note = self._read_target(self._subagent_setting), None
+        entry = self._subagent_target.entry
+        if entry is not None and self._subagent_target.target_id != former:
+            self._cloud_confirmed.discard(entry.id)
         if self._subagent_target.kind == "local" and self._engine is not None:
             if self._cloud is None:
                 self._back_to_same()

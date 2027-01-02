@@ -1974,7 +1974,8 @@ def create_app(
     @app.post("/api/intentions/subagent_model", response_model=None)
     def subagent_model(intention: SubagentModelIntention) -> dict[str, object] | JSONResponse:
         """L3, class (b): the model the sub-agent runs on. A cloud model never confirmed in
-        this session is refused (409, `reason` « unconfirmed ») while `confirmed` is false."""
+        this session is refused (409, `reason` « unconfirmed ») while `confirmed` is false;
+        outside `idle`, `reason` is « busy »."""
         try:
             message, future = app_session.set_subagent_model(
                 intention.target_id, intention.confirmed
@@ -1986,7 +1987,9 @@ def create_app(
                 {"detail": shown(refused.reason_text), "reason": refused.reason}, status_code=409
             )
         except SendRefused as refused:
-            raise HTTPException(status_code=409, detail=shown(refused.reason_text)) from None
+            return JSONResponse(
+                {"detail": shown(refused.reason_text), "reason": "busy"}, status_code=409
+            )
         return {"accepted": True, "switching": future is not None, "message_text": shown(message)}
 
     @app.post("/api/intentions/tool")

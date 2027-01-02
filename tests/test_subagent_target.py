@@ -429,6 +429,80 @@ def test_a_load_that_fails_keeps_the_choice_and_the_main_agent(bench):
     assert b.session._load_registry.holder() == "mistral-small-latest"
 
 
+def test_a_second_local_model_that_fails_leaves_the_first_one_loaded(bench):
+    b = under_cloud(bench, fail=("B",))
+    b.choose(b.local("A"))
+
+    assert b.choose(b.local("B")) == "restored"
+
+    assert b.tracker.open == {"A"} and not b.tracker.overlap and b.session.state == "idle"
+    assert b.session._load_registry.holder() == "A" and saved() == {"model": b.local("A")}
+    assert card()["target_id"] == b.local("A") and card()["note_text"] is None
+    ended = last("model_load_ended")
+    assert (ended["model"]["label"], ended["status"]) == ("B", "restored")
+    assert ended["reason_text"].startswith("« B » n'a pas pu être chargé pour le sous-agent. ")
+    assert ended["reason_text"].endswith(" Le sous-agent garde « A ».")
+    events = run(b.session, "Quelles décisions ?")
+    assert of(events, "subagent_ended")[0].payload["status"] == "completed"
+    assert len(b.tracker.engines["A"].calls) == 1
+
+
+def test_a_second_local_model_stopped_leaves_the_first_one_loaded(bench):
+    b = under_cloud(bench)
+    b.choose(b.local("A"))
+    fresh = b.paths["B"] = b.paths["B"].replace("B.gguf", "D.gguf")
+    with open(fresh, "wb") as file:
+        file.write(b"placeholder")
+    b.session.probe_local = lambda path, cancel: None if b.session.stop() else "pas arrêté"
+
+    assert b.choose(f"local:{fresh}") == "cancelled"
+
+    assert b.tracker.open == {"A"} and card()["target_id"] == b.local("A")
+    assert card()["note_text"] is None and b.session.state == "idle"
+    assert last("model_load_ended")["reason_text"] == (
+        "Chargement arrêté : le sous-agent garde « A »."
+    )
+
+
+def test_neither_local_model_loads_the_sub_agent_goes_back_and_says_why(bench):
+    b = under_cloud(bench, fail=("B",))
+    b.choose(b.local("A"))
+    b.tracker.fail = ("A", "B")  # its file left meanwhile
+
+    assert b.choose(b.local("B")) == "error"
+
+    assert b.tracker.open == set() and b.session._subagent_target is ACTIVE
+    assert card()["target_id"] == "active"
+    why = card()["note_text"]
+    assert why.startswith(
+        "Le sous-agent est revenu au même modèle que l'agent principal : « A » n'a pas pu être "
+        "rechargé. "
+    )
+    assert why.endswith("part donc vers le modèle cloud de l'agent principal.")
+    assert last("model_load_ended")["reason_text"] == why
+    assert b.session._load_registry.holder() == "mistral-small-latest"
+
+
+def test_the_former_local_model_over_the_budget_is_not_loaded_again(bench):
+    b = under_cloud(bench)
+    for name in "AB":
+        _record_probe(b.paths[name], rss_bytes=GIB)
+    b.choose(b.local("A"))
+    opening = b.tracker.factory
+
+    def heavy(path, n_ctx):  # noqa: ANN001, ANN202
+        if path == b.paths["B"]:
+            b.rss = 4 * GIB  # another program's share of HarnessLab's memory, kept
+            raise ValueError("mémoire")
+        return opening(path, n_ctx=n_ctx)
+
+    b.session._engine_factory = heavy
+    assert b.choose(b.local("B")) == "error"
+
+    assert b.tracker.open == set() and b.session._subagent_target is ACTIVE
+    assert "1,0 Go" in card()["note_text"] and "budget de 4,0 Go" in card()["note_text"]
+
+
 def test_a_local_model_without_tool_calls_is_refused_once_read(bench):
     b = under_cloud(bench, engines={"C": qwen("x", template=CHATML)})
 
@@ -604,6 +678,13 @@ def test_unknown_targets_and_a_busy_session(bench):
         with pytest.raises(SendRefused) as refused:
             b.session.set_subagent_model(MISTRAL, True)
         assert "Un tour est déjà en cours" in refused.value.reason_text
+        answer = client.post(
+            "/api/intentions/subagent_model",
+            json={"target_id": MISTRAL, "confirmed": True},
+            headers=HEADERS,
+        )
+        assert answer.status_code == 409 and answer.json()["reason"] == "busy"
+        assert "Un tour est déjà en cours" in answer.json()["detail"]
         assert b.session._cloud_confirmed == set()
     finally:
         gate.set()
@@ -622,19 +703,46 @@ def test_the_setting_read_at_launch():
     assert cfg.subagent_model == MISTRAL and cfg.subagent_max_calls == 4
 
 
-def test_a_reset_goes_back_to_the_setting_and_undo_to_the_choice(bench, monkeypatch):
+def unsaved(b: Bench, target_id: str, confirmed: bool = False) -> str:
+    """The choice made while settings.json cannot be read, then the file as it was."""
+    path = config.settings_path()
+    kept = path.read_bytes()
+    path.write_text("[", encoding="utf-8")
+    message, _ = b.session.set_subagent_model(target_id, confirmed)
+    path.write_bytes(kept)
+    return message
+
+
+def test_a_reset_asks_again_for_the_cloud_model_it_brings_back(bench):
+    """The main agent's rule: a cloud model in use stays after a reset without a new warning;
+    one that replaces another is confirmed."""
+    key_for("mistral")
+    clouds = Clouds(mistral=Provider(said(RESULT)))
+    b = bench({"A": qwen(delegation(), "Sans.", delegation(), "Voilà.")}, clouds)
+    session = b.boot("A")
+    b.choose(MISTRAL, confirmed=True)
+
+    session.reset()
+    assert card()["target_id"] == MISTRAL and card()["note_text"] is None
+
+    unsaved(b, "active")
+    session.reset()
+    assert card()["target_id"] == MISTRAL
+    assert card()["note_text"].startswith("« mistral-small-latest » est un modèle distant")
+    for brick in ("tools", "subagent"):
+        session.set_brick(brick, True)
+    events = run(session, "Quelles décisions ?")
+    assert of(events, "subagent_ended")[0].payload["status"] == "error"
+    assert clouds.opened == [] and of(events, "outbound_request") == []
+
+
+def test_a_reset_goes_back_to_the_setting_and_undo_to_the_choice(bench):
     write_setting(CLAUDE)
     key_for("mistral", "claude_haiku")
     b = bench({"A": qwen("x")})
     session = b.boot("A")
-    with monkeypatch.context() as patch:  # the disk refuses: the choice holds, unsaved
-
-        def refuse(*_):  # noqa: ANN002, ANN202
-            raise OSError("disque plein")
-
-        patch.setattr(config, "merge_setting", refuse)
-        message, _ = session.set_subagent_model(MISTRAL, True)
-    assert message == (
+    # settings.json refuses the write: the choice holds, unsaved
+    assert unsaved(b, MISTRAL, confirmed=True) == (
         "Modèle du sous-agent appliqué ; choix non mémorisé pour les prochains lancements."
     )
     assert session._subagent_target.target_id == MISTRAL
@@ -753,13 +861,14 @@ def test_the_sub_agent_never_receives_a_meta_tool(bench):
 # ---------- the trace export and the agent cases ----------
 
 
-def test_the_export_names_the_sub_agents_model():
+@pytest.mark.parametrize("capture", [False, True])
+def test_the_export_names_the_sub_agents_model(capture):
     otel_needed()
     key_for("mistral")
     clouds = Clouds(mistral=Provider(said(RESULT)))
     with Collector() as collector:
         cfg = config.load_config()
-        cfg.values["otel"] = {"endpoint": collector.url}
+        cfg.values["otel"] = {"endpoint": collector.url, "capture_content": capture}
         session = AppSession(
             cfg,
             engine_factory=lambda path, n_ctx: qwen_engine,
@@ -786,7 +895,16 @@ def test_the_export_names_the_sub_agents_model():
     assert sub.parent_span_id == turn.span_id and attrs(turn)["gen_ai.request.model"] == "fake"
     parents = {attrs(s)["gen_ai.request.model"]: s.parent_span_id for s in chats}
     assert parents == {"fake": turn.span_id, "mistral-small-latest": sub.span_id}
-    assert RESULT not in str(spans) and TASK not in str(spans)  # no text without the opt-in
+    # Tokens on the calls only: an agent's span that summed them would count them twice.
+    assert all("gen_ai.usage.input_tokens" in attrs(s) for s in chats)
+    assert not any(k.startswith("gen_ai.usage") for s in (turn, sub) for k in attrs(s))
+    if not capture:  # no text without the opt-in
+        assert RESULT not in str(spans) and TASK not in str(spans)
+        return
+    (own,) = [s for s in chats if s.parent_span_id == sub.span_id]
+    assert RESULT in attrs(own)["gen_ai.output.messages"]
+    assert "Voilà." in attrs(turn)["gen_ai.output.messages"]  # the main agent's answer
+    assert RESULT not in attrs(turn)["gen_ai.output.messages"]
 
 
 def test_an_agent_cases_run_keeps_the_target_and_records_it(bench):

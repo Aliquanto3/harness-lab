@@ -421,6 +421,10 @@ session:
     load_failed: "Chargement de « {label} » impossible pour le sous-agent."
     load_failed_effect: "Le modèle de l'agent principal ne change pas."
     load_stopped: "Chargement arrêté : « {label} » n'est pas chargé pour le sous-agent."
+    # A former local model loaded again after another one failed or was stopped, or not.
+    restored: "« {label} » n'a pas pu être chargé pour le sous-agent. {cause} Le sous-agent garde « {previous} »."
+    stopped_restored: "Chargement arrêté : le sous-agent garde « {label} »."
+    former_failed: "Le sous-agent est revenu au même modèle que l'agent principal : « {label} » n'a pas pu être rechargé. {cause} Ce que lit le sous-agent part donc vers le modèle cloud de l'agent principal."
   # L2: why a model other than the active one cannot be called.
   targets:
     unavailable:
