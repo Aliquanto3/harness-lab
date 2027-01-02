@@ -159,6 +159,28 @@ function chain() {
   return store.pipelines[0] ?? null;
 }
 
+// Q2: whether the chain reads « Mes documents » (its corpus), not Exemplia.
+const userCorpus = () => chain()?.corpus === "user";
+
+function setCorpus(corpus) {
+  const pipeline = chain();
+  if (!pipeline || (pipeline.corpus ?? "shipped") === corpus) return;
+  pipeline.corpus = corpus;
+  closeCopyForm(); // the work copy is Exemplia's
+  changed();
+  renderCosts();
+  renderBusy();
+  everyTab("render");
+}
+
+// Q2: « document de l'apprenant, non fiable », beside an excerpt of « Mes documents ».
+const untrusted = () => el("span", "rag-untrusted", text("user_docs.untrusted_text"));
+// Q5: « passage suspect », beside an excerpt that holds a part of one.
+const suspect = () => el("span", "rag-suspect", text("user_docs.suspect_badge_text"));
+
+// Why a structure of Exemplia's (contexts, tree, graph, RAPTOR, wiki) cannot be rebuilt now.
+const rebuildBlocked = (info) => (userCorpus() ? text("user_docs.rebuild_reason_text") : info?.rebuild_blocked_text) || null;
+
 // The chain remembered by the browser, when it still has the shipped chain's shape. A page
 // of before lot 5a may have saved two (A and B): only A is kept.
 function loadChains() {
@@ -180,7 +202,9 @@ function loadChains() {
     typeof s.option === "string" &&
     (s.params === undefined || (only(s.params, Object.keys(s.params)) && Object.values(s.params).every(Number.isInteger)));
   const shaped = (p) =>
-    only(p, ["label_text", "stages"]) &&
+    only(p, ["label_text", "stages", "corpus", "exclude_suspect"]) &&
+    [undefined, "shipped", "user"].includes(p.corpus) &&
+    [undefined, true, false].includes(p.exclude_suspect) &&
     (p.label_text === undefined || (typeof p.label_text === "string" && p.label_text.length >= 1 && p.label_text.length <= 40)) &&
     Array.isArray(p.stages) &&
     p.stages.length >= 1 &&
@@ -789,8 +813,14 @@ function renderPresets() {
 }
 
 function resetChains() {
+  const { corpus, exclude_suspect: exclude } = chain() ?? {};
   store.pipelines = [clone(store.defaultPipeline)];
   forgetChains();
+  if (corpus === "user") {
+    chain().corpus = corpus; // Q2: the steps go back to the shipped ones, not what they read
+    if (exclude) chain().exclude_suspect = true; // Q5: nor what is set aside from it
+    saveChains();
+  }
   redraw();
   validateChains();
 }
@@ -899,6 +929,7 @@ let seen = null;
 // store), else its own note.
 function subtitle(component) {
   if (component.id === "answer") return answerOf(shownRun()) || component.note_text;
+  if (component.id === "documents" && userCorpus()) return text("user_docs.tile_text");
   const stage = component.stage ? chain()?.stages.find((s) => s.kind === component.stage) : null;
   return (stage && optionInfo(stage.kind, stage.option)?.label_text) || component.note_text;
 }
@@ -1037,7 +1068,7 @@ function shownRun() {
 
 // The last run, when it ran the chain being edited; else none.
 function chainRun() {
-  if (!store.run) return null;
+  if (!store.run || store.run.corpus !== (chain()?.corpus ?? "shipped")) return null;
   const stages = chain()?.stages ?? [];
   if (store.run.stages.length !== stages.length) return null;
   const same = store.run.stages.every((s, i) => {
@@ -1250,7 +1281,8 @@ function renderFocus(entries) {
   title.append(el("span", "rag-chain-number", String(i + 1)), el("span", "rag-focus-name", step.label_text));
   box.append(title, el("p", "rag-focus-action", step.action_text));
   if (step.note_text) box.append(el("p", "rag-focus-note", step.note_text));
-  if (step.explain_text) box.append(el("p", "rag-focus-explain", step.explain_text));
+  const explained = step.key === "documents" && userCorpus() ? text("user_docs.documents_text") : step.explain_text;
+  if (explained) box.append(el("p", "rag-focus-explain", explained));
   if (step.uses.length) box.append(uses(step));
   focusRun(box, step);
   // V1.2 story 11: what a module adds to a step's focus (rag-agentic.js: the tree card).
@@ -1567,9 +1599,14 @@ function applyEnvelope(envelope) {
       store.windowSeen = key;
       return;
     }
+    case "user_doc_added":
+    case "user_docs_erased": // Q2
+      tabHook("user_docs", "envelope", envelope);
+      return;
     case "rag_lab_run_started":
       store.run = {
         runId: p.run_id,
+        corpus: p.corpus ?? "shipped", // Q2
         question: p.question,
         startedAt: envelope.ts,
         ended: null,
@@ -1628,6 +1665,17 @@ function applyEnvelope(envelope) {
   renderRun();
   renderCosts();
   renderBusy();
+  everyTab("render");
+}
+
+// Q2: a run that read a document erased since leaves the page with it.
+function dropUserRun() {
+  if (store.run?.corpus !== "user") return;
+  store.run = null;
+  store.costs = { build: null, query: null };
+  redraw({ restart: true });
+  renderResults();
+  renderCosts();
   everyTab("render");
 }
 
@@ -1696,6 +1744,8 @@ function itemsTable(items) {
     row.append(beforeCell);
     const doc = el("td", "rag-doc");
     doc.append(el("span", "rag-doc-title", item.title_text));
+    if (item.untrusted) doc.append(" ", untrusted());
+    if (item.suspect) doc.append(" ", suspect());
     if (item.sources?.length) {
       // Where the excerpt stood in each list before (the fusion: both searches).
       const said = item.sources.map((src) =>
@@ -1766,7 +1816,8 @@ function renderResults() {
   summary.hidden = !run;
   if (!run) return;
   const status = run.ended ? text(STATUS_KEYS[run.ended.status === "ok" ? "ok" : run.ended.status]) : text("status.running_text");
-  summary.textContent = `${quote(run.question)} · ${status}${typeof run.ended?.duration_ms === "number" ? ` · ${fmtInt(run.ended.duration_ms)} ms` : ""}`;
+  const corpus = run.corpus === "user" ? ` · ${text("user_docs.corpus_user_text")}` : "";
+  summary.textContent = `${quote(run.question)}${corpus} · ${status}${typeof run.ended?.duration_ms === "number" ? ` · ${fmtInt(run.ended.duration_ms)} ms` : ""}`;
   const column = el("section", "rag-lane");
   run.stages.forEach((stage, index) => column.append(stageCard(stage, index)));
   box.append(column);
@@ -1885,7 +1936,12 @@ function renderCopy() {
 
 function renderCopyControls() {
   const blocked = Boolean(busyReason()) || store.pending;
-  for (const node of document.querySelectorAll("#rag-copy button[data-op], #rag-copy-apply, #rag-copy-reset")) node.disabled = blocked;
+  // Q2: the work copy is Exemplia's: why it waits is written once, under its buttons.
+  const own = userCorpus() ? text("user_docs.copy_reason_text") : null;
+  for (const node of document.querySelectorAll("#rag-copy button[data-op], #rag-copy-apply, #rag-copy-reset")) node.disabled = blocked && !own;
+  const [first, ...others] = document.querySelectorAll("#rag-copy button[data-op], #rag-copy-reset");
+  setUnavailable(first, own, { after: first.parentElement });
+  for (const node of others) markBlocked(node, Boolean(own), `${first.d1Id}-d1-why`);
 }
 
 async function reloadCopy() {
@@ -2066,6 +2122,8 @@ function droppedList(items) {
     const row = el("li", "rag-dropped-item");
     row.dataset.chunkId = String(item.chunk_id);
     row.append(badge("dropped"), " ", el("span", "rag-doc-title", item.title_text), " ");
+    if (item.untrusted) row.append(untrusted(), " ");
+    if (item.suspect) row.append(suspect(), " ");
     row.append(el("span", "rag-tokens", t("rag.item_tokens", { tokens: fmtInt(item.tokens) })));
     row.append(el("span", "rag-doc-text", item.text));
     list.append(row);
@@ -2101,7 +2159,10 @@ function chunksList(ended) {
     const item = el("li", "rag-chunk");
     item.dataset.doc = chunk.doc_id;
     item.dataset.position = String(chunk.position);
-    item.append(el("p", "rag-chunk-title", t("rag.chunk_title", { title: chunk.title_text, position: chunk.position })));
+    const title = el("p", "rag-chunk-title", t("rag.chunk_title", { title: chunk.title_text, position: chunk.position }));
+    if (chunk.untrusted) title.append(" ", untrusted());
+    if (chunk.suspect) title.append(" ", suspect());
+    item.append(title);
     if (chunk.context_text) {
       const context = el("p", "rag-chunk-context");
       context.append(el("span", "rag-chunk-label", `${t("rag.chunk_context")} · `), el("span", "rag-chunk-mark", chunk.context_label), ` : ${chunk.context_text}`);
@@ -2138,7 +2199,7 @@ function contextControls() {
   reset.addEventListener("click", resetContexts);
   buttons.append(rebuild, reset);
   box.append(buttons);
-  if (info?.rebuild_blocked_text) box.append(el("p", "rag-note rag-contexts-blocked", info.rebuild_blocked_text));
+  if (rebuildBlocked(info)) box.append(el("p", "rag-note rag-contexts-blocked", rebuildBlocked(info)));
   const job = store.rebuild;
   if (job && !job.ended) {
     box.append(el("p", "rag-contexts-progress", t("rag.contexts_progress", { done: fmtInt(job.done), total: fmtInt(job.total) })));
@@ -2157,7 +2218,7 @@ function setContextButtons(root = document) {
   const blocked = Boolean(busyReason()) || store.pending;
   for (const button of root.querySelectorAll(".rag-contexts button")) {
     const rebuild = button.dataset.action === "rebuild";
-    const reason = (rebuild && store.contexts?.rebuild_blocked_text) || null;
+    const reason = rebuild ? rebuildBlocked(store.contexts) : null;
     setUnavailable(button, reason); // D1: the reason of « Reconstruire » is written beside it
     if (!reason) markBlocked(button, blocked || (!rebuild && !store.contexts?.rebuilt));
   }
@@ -2273,11 +2334,11 @@ export function registerTab(id, hooks) {
 // K11: the row of links under the tabs, one per section of the Build tab.
 // A link scrolls to the section's title and focuses it; the hash stays the tab's.
 const ANCHORS = {
-  build: [["chain", "sec-chain-title"], ["costs", "rag-costs-title"], ["diag", "rag-diag-title"], ["mcp", "rag-mcp-title"]],
+  build: [["user_docs", "rag-user-docs-title"], ["chain", "sec-chain-title"], ["costs", "rag-costs-title"], ["diag", "rag-diag-title"], ["mcp", "rag-mcp-title"]],
 };
 
 // The other addresses that lead into Build.
-const BUILD_IDS = ["sec-chain", "rag-costs", "rag-question", ...ANCHORS.build.map(([, targetId]) => targetId)];
+const BUILD_IDS = ["sec-chain", "rag-costs", "rag-question", "rag-user-docs", ...ANCHORS.build.map(([, targetId]) => targetId)];
 
 function jumpTo(targetId) {
   const target = $(targetId);
@@ -2405,7 +2466,6 @@ function renderContent() {
   if (compose && !compose.querySelector(".ico")) prependPicto(compose, "pencil");
   if (store.content) {
     $("rag-title").textContent = store.content.title_text;
-    $("rag-question").placeholder = store.content.question_placeholder_text;
     $("rag-modes").setAttribute("aria-label", store.content.modes_label_text);
     renderTabs();
     renderAnchors();
@@ -2677,4 +2737,5 @@ main();
 
 export { $, el, text, quote, fmtInt, keep, stored, store, costFigures, QUESTION_KEY };
 // V1.2 story 11: what rag-agentic.js draws the agent's rounds and PageIndex's tree with.
+export { changed, rebuildBlocked, dropUserRun, setCorpus, userCorpus }; // Q2
 export { busyReason, chain, labelled, post, refusalText, renderBusy, renderCurrent };

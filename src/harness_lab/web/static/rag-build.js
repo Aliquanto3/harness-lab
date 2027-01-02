@@ -2,15 +2,19 @@
 // type's badge. The rest of the tab (the chain, its views, the focus, the costs) is the common
 // `rag.js`. Registered with the shell (`registerTab`).
 
-import { $, el, keep, QUESTION_KEY, registerTab, store, text } from "./rag.js";
+import { setUnavailable } from "./reasons.js";
+import { $, el, keep, QUESTION_KEY, registerTab, store, text, userCorpus } from "./rag.js";
 
-// A selector next to the free question, with its type's badge.
+// A selector next to the free question, with its type's badge. Q2: the prepared questions are
+// Exemplia's, so the selector waits while the chain reads « Mes documents ».
 function renderPrepared() {
+  const own = userCorpus();
+  $("rag-question").placeholder = text(own ? "user_docs.question_placeholder_text" : "question_placeholder_text");
   const select = $("rag-prepared");
   const questions = store.questions;
   $("rag-prepared-box").hidden = !questions.length;
   if (!questions.length) return;
-  const current = questions.find((q) => q.question_text === $("rag-question").value);
+  const current = own ? null : questions.find((q) => q.question_text === $("rag-question").value);
   // Built once per list (and per language): a journal event must not close an open menu.
   const built = `${text("prepared.free_text")}|${questions.map((q) => `${q.id}:${q.question_text}`).join(",")}`;
   if (select.dataset.built !== built) buildOptions(select, questions, built);
@@ -19,6 +23,7 @@ function renderPrepared() {
   badge.hidden = !current;
   badge.textContent = current ? text(`prepared.types.${current.type}_text`) || current.type : "";
   badge.dataset.type = current?.type ?? "";
+  setUnavailable(select, own ? text("user_docs.prepared_reason_text") : null);
 }
 
 function buildOptions(select, questions, built) {

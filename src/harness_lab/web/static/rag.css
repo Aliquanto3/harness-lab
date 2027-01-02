@@ -2855,3 +2855,109 @@ body.rag-page {
 .rag-progress-phases { font-size: 0.85rem; color: var(--color-ink-soft); }
 .rag-progress[data-state="failed"] .rag-progress-line,
 .rag-progress[data-state="interrupted"] .rag-progress-line { color: var(--color-danger); }
+
+/* Q2: « Mes documents », at the top of « Construire ». */
+.rag-user-corpus,
+.rag-user-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.rag-user-list {
+  display: grid;
+  gap: var(--spacing-2);
+  margin: var(--spacing-2) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rag-user-doc {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-1) var(--spacing-3);
+  padding: var(--spacing-2) var(--spacing-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--rounded-md);
+}
+
+.rag-user-doc .rag-note {
+  flex: 1 1 14rem;
+  max-width: none;
+  margin: 0;
+}
+
+#rag-copy .d1-reason,
+#rag-user-docs .d1-reason {
+  max-width: 70ch;
+  overflow-wrap: anywhere;
+}
+
+.rag-user-doc .rag-doc-title,
+#rag-user-said {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rag-user-confirm {
+  margin: var(--spacing-2) 0;
+  padding: var(--spacing-2) var(--spacing-3);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--rounded-md);
+}
+
+/* Q5: the suspect passages. */
+.rag-user-scan {
+  flex: 1 1 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--color-ink);
+}
+
+.rag-user-scan.is-suspect,
+.rag-suspect {
+  padding: 0 var(--spacing-2);
+  border: 1px solid var(--color-warning-line);
+  border-radius: var(--rounded-md);
+}
+
+.rag-user-scan.is-suspect {
+  flex: 0 1 auto;
+}
+
+.rag-suspect {
+  display: inline-block;
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.rag-user-exclude {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  margin-top: var(--spacing-3);
+}
+
+.rag-user-exclude input[aria-disabled="true"] {
+  opacity: 0.5;
+}
+
+.rag-user-docs [hidden] {
+  display: none;
+}
+
+.rag-user-note {
+  padding: var(--spacing-2) var(--spacing-3);
+  border-left: 3px solid var(--color-primary);
+  color: var(--color-ink);
+}
+
+.rag-untrusted {
+  display: inline-block;
+  padding: 0 var(--spacing-2);
+  border: 1px solid var(--color-warning-line);
+  border-radius: var(--rounded-md);
+  color: var(--color-ink);
+}

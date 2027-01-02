@@ -742,11 +742,14 @@ def test_the_api_imports_lists_and_erases(served, caplog):
         doc = answer.json()["document"]
         assert set(doc) == {
             *("doc_id", "title_text", "kind", "chars"),
-            *("sha256", "added_at", "suspect_chunks", "reader"),
+            *("sha256", "added_at", "suspect_chunks", "suspect_model", "reader"),
         }
         listed = client.get("/api/user_docs").json()
+        scan = listed.pop("scan")  # Q5: no classifier here, and the panel says why
+        assert scan["reason_text"] and scan["running"] is False
+        line = doc | {"scan": "none", "model_text": None, "reason_text": None}
         assert listed == {
-            "documents": [doc],
+            "documents": [line],
             "chars": len(SECRET),
             "limits": {
                 "formats": ["txt", "md", "docx"],
@@ -836,7 +839,8 @@ def test_an_empty_id_never_erases_everything(served):
     doc = sent(client, "a.txt", b"texte").json()["document"]
     answer = client.delete("/api/user_docs/", headers=HEADERS)
     assert (answer.status_code, answer.json()) == (404, {"detail": "Document inconnu."})
-    assert client.get("/api/user_docs").json()["documents"] == [doc]
+    line = doc | {"scan": "none", "model_text": None, "reason_text": None}
+    assert client.get("/api/user_docs").json()["documents"] == [line]
 
 
 def test_a_reset_keeps_the_documents(served):

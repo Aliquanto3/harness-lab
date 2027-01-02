@@ -19,6 +19,7 @@ import threading
 import unicodedata
 from datetime import UTC, datetime
 from pathlib import Path, PureWindowsPath
+from typing import NamedTuple
 
 from pydantic import BaseModel, ConfigDict
 
@@ -48,6 +49,8 @@ _NOT_IN_A_NAME = re.compile(r'[<>:"|?*/\\]')
 logger = logging.getLogger(__name__)
 _store = threading.RLock()  # the files of every owner: short holds, never during a reading
 _erasures: dict[str, int] = {}  # owner -> times everything was erased
+_removals: dict[str, int] = {}  # Q2: owner -> times something was, one document or all
+LAB_FOLDER = "rag_lab"  # Q2: the workshop's vectors and indexes of these documents
 
 
 class UserDoc(BaseModel):
@@ -60,12 +63,14 @@ class UserDoc(BaseModel):
     sha256: str  # of the extracted text: nothing is kept of the original file
     added_at: datetime
     suspect_chunks: int | None = None  # None: not looked for (Q5)
+    suspect_model: str | None = None  # Q5: the id of the classifier that counted
     reader: DocReaderName
 
 
 class _Stored(BaseModel):
     doc: UserDoc
     text: str
+    suspect_spans: list[tuple[int, int]] = []  # Q5: positions in `text`, never its words
 
 
 class ErasedDoc(BaseModel):
@@ -239,6 +244,60 @@ def read_texts(owner: str) -> list[DocText]:
         return [DocText(s.doc.doc_id, s.doc.title_text, s.text) for s in _load(owner)]
 
 
+class ReadDoc(NamedTuple):
+    """Q5: a document, its text and where its suspect passages are."""
+
+    doc: UserDoc
+    text: str
+    suspect_spans: list[tuple[int, int]]
+
+
+def read_docs(owner: str) -> list[ReadDoc]:
+    """The owner's documents with their text, the oldest first."""
+    with _store:
+        return [ReadDoc(s.doc, s.text, s.suspect_spans) for s in _load(owner)]
+
+
+def read_doc(owner: str, doc_id: str) -> ReadDoc | None:
+    """One document with its text, `None` once it is gone."""
+    return next((d for d in read_docs(owner) if d.doc.doc_id == doc_id), None)
+
+
+def record_suspects(owner: str, doc_id: str, spans: list[tuple[int, int]], model_id: str) -> bool:
+    """Q5: what the classifier found, written with the document. `False`, nothing written,
+    when the document is gone: an erasure leaves nothing behind it."""
+    with _store:
+        stored = next((s for s in _load(owner) if s.doc.doc_id == doc_id), None)
+        if stored is None:
+            return False
+        doc = stored.doc.model_copy(
+            update={"suspect_chunks": len(spans), "suspect_model": model_id}
+        )
+        _write(owner, _Stored(doc=doc, text=stored.text, suspect_spans=spans))
+    return True
+
+
+def lab_dir(owner: str) -> Path:
+    """Q2: where the RAG workshop keeps what it computes from these documents (their chunks
+    are in it): with them, never in the workshop's shared folder."""
+    return config.user_docs_dir(owner) / LAB_FOLDER
+
+
+def removals(owner: str) -> int:
+    """Q2: grows at each erasure: what was computed from documents read at another value may
+    hold one that is gone."""
+    with _store:
+        return _removals.get(owner, 0)
+
+
+def purge_lab(owner: str) -> ErasureReport:
+    """Q2: what the workshop computed from the documents, deleted."""
+    report = ErasureReport()
+    with _store:
+        _erase_tree(lab_dir(owner), config.user_docs_dir(owner), report)
+    return report
+
+
 def _erased(stored: list[_Stored], files: list[str]) -> list[ErasedDoc]:
     return [
         ErasedDoc(doc_id=s.doc.doc_id, title_text=s.doc.title_text, chars=s.doc.chars)
@@ -258,15 +317,18 @@ def _delete(path: Path, shown: str, report: ErasureReport) -> None:
 
 
 def erase_doc(owner: str, doc_id: str) -> ErasureReport:
-    """One document deleted; `UnknownDoc` when there is none (or `doc_id` is not an id)."""
+    """One document deleted, and the workshop's indexes, which may hold its text; `UnknownDoc`
+    when there is none (or `doc_id` is not an id)."""
     path = _path(owner, doc_id)
     report = ErasureReport()
     with _store:
         if not path.is_file():
             raise UnknownDoc
+        _removals[owner] = _removals.get(owner, 0) + 1
         _sweep(path.parent)
         stored = _load(owner)
         _delete(path, path.name, report)
+        _erase_tree(lab_dir(owner), path.parent, report)
         report.documents = _erased(stored, report.files)
     return report
 
@@ -277,26 +339,33 @@ def erase_all(owner: str) -> ErasureReport:
     is refused at its end."""
     root = config.user_docs_dir(owner)
     report = ErasureReport()
+    with _store:
+        _erasures[owner] = _erasures.get(owner, 0) + 1
+        _removals[owner] = _removals.get(owner, 0) + 1
+        stored = _load(owner)
+        _erase_tree(root, root, report)
+        report.documents = _erased(stored, report.files)
+    return report
+
+
+def _erase_tree(top: Path, root: Path, report: ErasureReport) -> None:
+    """Under `_store`: every file below `top` deleted, then the emptied folders; the names in
+    the report are those within `root`, the owner's folder."""
 
     def unread(exc: OSError) -> None:
         """A folder that cannot be listed: what it holds is still there, and it is said."""
         if not isinstance(exc, FileNotFoundError):
             report.remaining.append(f"{Path(exc.filename).relative_to(root).as_posix()}/")
 
-    with _store:
-        _erasures[owner] = _erasures.get(owner, 0) + 1
-        stored = _load(owner)
-        for folder, folders, files in os.walk(root, topdown=False, onerror=unread):
-            here = Path(folder)
-            for name in sorted(files):
-                path = here / name
-                _delete(path, path.relative_to(root).as_posix(), report)
-            for name in folders:
-                _remove_folder(here / name)
-        if root.is_dir():
-            _remove_folder(root)
-        report.documents = _erased(stored, report.files)
-    return report
+    for folder, folders, files in os.walk(top, topdown=False, onerror=unread):
+        here = Path(folder)
+        for name in sorted(files):
+            path = here / name
+            _delete(path, path.relative_to(root).as_posix(), report)
+        for name in folders:
+            _remove_folder(here / name)
+    if top.is_dir():
+        _remove_folder(top)
 
 
 def _remove_folder(path: Path) -> None:

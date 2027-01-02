@@ -1232,6 +1232,19 @@ def create_app(
                 status_code=409, detail=render(refused.reason_text, app_session.language)
             ) from None
 
+    @app.post("/api/user_docs/{doc_id}/scan")
+    def user_docs_scan(doc_id: str) -> dict[str, object]:
+        """Q5: the passages of a document looked at again; 409 with the reason when no
+        classifier can run, 404 when unknown."""
+        try:
+            app_session.scan_user_doc(doc_id)
+        except LookupError:
+            raise HTTPException(status_code=404, detail=t("user_docs.unknown")) from None
+        except SendRefused as refused:
+            detail = render(refused.reason_text, app_session.language)
+            raise HTTPException(status_code=409, detail=detail) from None
+        return {"accepted": True}
+
     @app.delete("/api/user_docs/{doc_id}")
     def user_docs_erase(doc_id: str) -> dict[str, object]:
         """Q1: one document erased, and the report of what was deleted; 404 when unknown."""

@@ -1605,7 +1605,7 @@ def test_every_anchor_of_the_row_has_its_text_in_each_language_and_its_target():
     script = (static / "rag.js").read_text(encoding="utf-8")
     block = re.search(r"const ANCHORS = \{(.*?)\n\};", script, re.S).group(1)
     pairs = re.findall(r'\["(\w+)", "([\w-]+)"\]', block)
-    assert [key for key, _ in pairs] == ["chain", "costs", "diag", "mcp"]
+    assert [key for key, _ in pairs] == ["user_docs", "chain", "costs", "diag", "mcp"]
     page = (static / "rag.html").read_text(encoding="utf-8")
     for _, target in pairs:
         assert f'id="{target}"' in page, target

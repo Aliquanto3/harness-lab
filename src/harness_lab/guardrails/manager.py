@@ -211,6 +211,12 @@ class GuardrailsManager:
             model_id=getattr(getattr(classifier, "model", None), "id", None),
         )
 
+    def borrow_injection(self) -> Classifier | None:
+        """Q5: the injection classifier, loaded, whatever its mode, for a text that is not a
+        turn's. `None` after a failed load (`load_error`); raises `NotInstalled`, or the
+        load's own failure."""
+        return self._ready("injection")
+
     def load_error(self, guardrail: GuardrailId) -> str | None:
         """Story 13: the card's own read of `_load_errors`, without reaching into the
         manager's private cache."""

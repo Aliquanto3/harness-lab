@@ -13,6 +13,7 @@ import {
   el,
   fmtInt,
   post,
+  rebuildBlocked,
   refusalText,
   registerFocus,
   renderBusy,
@@ -162,8 +163,8 @@ function graphCard() {
   const rebuild = el("button", "rag-button-secondary", t("rag.graph_rebuild"));
   rebuild.type = "button";
   rebuild.id = "rag-graph-rebuild";
-  rebuild.disabled = blocked || Boolean(info.rebuild_blocked_text);
-  rebuild.title = info.rebuild_blocked_text || "";
+  rebuild.disabled = blocked || Boolean(rebuildBlocked(info));
+  rebuild.title = rebuildBlocked(info) || "";
   rebuild.addEventListener("click", rebuildGraph);
   const reset = el("button", "rag-button-secondary", t("rag.graph_reset"));
   reset.type = "button";
@@ -172,7 +173,7 @@ function graphCard() {
   reset.addEventListener("click", resetGraph);
   buttons.append(rebuild, reset);
   box.append(buttons);
-  if (info.rebuild_blocked_text) box.append(el("p", "rag-note", info.rebuild_blocked_text));
+  if (rebuildBlocked(info)) box.append(el("p", "rag-note", rebuildBlocked(info)));
   const job = store.rebuild;
   if (job && !job.ended && job.total) {
     box.append(el("p", "rag-contexts-progress", t("rag.graph_progress", { done: fmtInt(job.done), total: fmtInt(job.total) })));

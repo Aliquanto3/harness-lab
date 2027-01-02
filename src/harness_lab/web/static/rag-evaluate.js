@@ -8,7 +8,7 @@
 
 import { withTabLinks } from "./tab-chip.js";
 import { fillTaskBox } from "./task-box.js";
-import { $, el, quote, registerTab, store } from "./rag.js";
+import { $, el, quote, registerTab, store, userCorpus } from "./rag.js";
 import { whileLoading } from "./rag-loading.js";
 
 const ev = {
@@ -68,7 +68,7 @@ const ORDERED = new Set(["vector_search", "lexical_search", "fusion", "rerank", 
 
 function collectRun() {
   const run = store.run;
-  if (!run?.ended || run.ended.status !== "ok") return;
+  if (!run?.ended || run.ended.status !== "ok" || run.corpus === "user") return; // Q2: no prepared question there
   const question = questionOfRun(run);
   if (!question) return; // a free question has no expected passage and does not count in n
   const preset = presetOfRun(run);
@@ -682,6 +682,7 @@ function draw() {
   if (!ev.body?.texts) return;
   const table = ev.body.table;
   $("rag-eval-banner").textContent = t("banner_text", { n: table.n, a: table.architectures.length, j: table.judges_n });
+  $("rag-eval-user-docs").hidden = !userCorpus();
   fillTaskBox($("rag-eval-task"), { todo: t("task.todo_text"), keep: t("task.keep_text") });
   drawExercise();
   $("rag-eval-cmp-title").textContent = t("compare.title_text");
