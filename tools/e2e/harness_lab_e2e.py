@@ -91,8 +91,34 @@ def _install_workshop_reranker_stand_in() -> None:
     rag_index.file_sha256 = sha_or_stand_in
 
 
+def _install_fake_github() -> None:
+    """GitHub's sign-in (device flow) answered here, never by github.com: accepted at the first
+    poll, with a fake token."""
+    import httpx
+
+    from harness_lab.mcp import github_auth
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/login/device/code":
+            return httpx.Response(
+                200,
+                json={
+                    "device_code": "e2e_device",
+                    "user_code": "ABCD-EFGH",
+                    "verification_uri": "https://github.com/login/device",
+                    "interval": 1,
+                },
+            )
+        return httpx.Response(
+            200, json={"access_token": "gho_e2e_new", "refresh_token": "e2e_fake"}
+        )
+
+    github_auth.create_client = lambda **kw: httpx.Client(transport=httpx.MockTransport(answer))
+
+
 _install_workshop_reranker_stand_in()
 _install_quota_trace()
+_install_fake_github()
 
 
 class _SizedEmbedder(FakeEmbedder):

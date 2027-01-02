@@ -2861,10 +2861,24 @@ function renderGithub() {
   } else {
     text.textContent = t("mcp.github.intro");
   }
+  // A disconnection that left the token on disk says so, in place of the state's text.
+  const left = status === "waiting" || status === "connected" ? null : store.github.token_file;
+  // A connection that could not be written lasts until HarnessLab closes: said as well.
+  const unsaved = status === "connected" && store.github.unsaved;
+  text.classList.toggle("mcp-github-left", Boolean(left || unsaved));
+  if (unsaved) text.textContent += `. ${t("mcp.github.unsaved_text")}`;
+  if (left) {
+    text.setAttribute("role", "alert");
+    text.textContent = t("mcp.github.token_left_text", {
+      file: left,
+      next: t(`mcp.github.token_left_${store.github.token_resumes ? "resumes" : "ignored"}`),
+    });
+  } else if (unsaved) text.setAttribute("role", "alert");
+  else text.removeAttribute("role");
   const connectButton = $("mcp-github-connect");
   connectButton.hidden = status === "connected";
   connectButton.textContent = status === "expired" ? t("mcp.github.reconnect") : t("mcp.github.connect");
-  $("mcp-github-disconnect").hidden = status !== "connected";
+  $("mcp-github-disconnect").hidden = status !== "connected" && !left; // to try again
   startGithubPoll();
 }
 
@@ -2877,8 +2891,15 @@ async function githubConnect() {
 }
 
 async function githubDisconnect() {
-  await post("/api/intentions/github_disconnect", {});
-  store.github = { status: "disconnected" };
+  const answer = await post("/api/intentions/github_disconnect", {});
+  store.github = { status: "disconnected", token_file: answer.body?.token_file };
+  if (store.github.token_file) {
+    try {
+      store.github = (await fetchState()).github || store.github; // what the next launch does
+    } catch {
+      /* the warning is shown with what the answer said */
+    }
+  }
   renderControls();
   renderGithub();
 }

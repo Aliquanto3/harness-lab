@@ -2068,7 +2068,11 @@ mcp:
     disconnect: "Verbindung trennen"
     waiting_text: "Öffnen Sie {uri} und geben Sie diesen Code ein:"
     connected_text: "Verbunden, nur Lesezugriff · läuft ab in {time}"
+    unsaved_text: "Diese Verbindung konnte auf diesem Rechner nicht gespeichert werden (ein anderes Programm hält die Datei geöffnet, oder der Datenträger lehnt sie ab): Sie gilt, bis HarnessLab geschlossen wird, danach müssen Sie sich eventuell erneut verbinden."
     expired_text: "Das Token (der von GitHub erhaltene Zugangsnachweis) ist abgelaufen: Verbinden Sie sich erneut."
+    token_left_text: "Das GitHub-Token liegt noch auf diesem Rechner, in der Datei {file} im Datenordner: Ein anderes Programm hält sie geöffnet, oder die Datei ist geschützt. {next} Schließen Sie dieses Programm (Virenschutz, Editor) und klicken Sie dann erneut auf „Verbindung trennen“, oder löschen Sie die Datei. Um den Zugriff auf GitHub-Seite zu entziehen: github.com, Settings, Applications, Authorized OAuth Apps."
+    token_left_ignored: "HarnessLab verwendet es nicht mehr und versucht beim nächsten Start erneut, es zu löschen."
+    token_left_resumes: "Beim nächsten Start kann es wieder verwendet werden."
     error_text: "Verbindung zu GitHub abgelehnt."
     error:
       access_denied: "Verbindung auf github.com abgelehnt: Starten Sie sie erneut, falls das ein Versehen war."
