@@ -2,14 +2,15 @@
 
 Jugé d'après les messages et les dix captures d'Anaël, puis les captures de preuve, ouvertes une à une. La spec et le code n'ont été consultés qu'après, pour lever un doute. Quand une image ne suffisait pas, l'application a été rejouée (modèles simulés) : c'est alors écrit.
 
-**Résultat en vigueur : les 29 lignes R02 à R30 sont confirmées. R01 reste ouverte pour un point de la liste. R31 (GIF du README) sera jugée plus tard.**
+**Résultat en vigueur : 30 lignes confirmées (R02 à R30, et R32). R31 et R33 sont rouvertes, chacune pour un seul texte à corriger. R01 : la liste est complète, elle se ferme avec ces deux corrections.**
 
 - **Premier passage (2027-01-01)** : 25 lignes confirmées, 4 rouvertes (R13, R18, R23, R25).
 - **Second passage (2027-01-02, code `8c445fb3`)** : nouvelles captures de R03, R11, R13, R18 à R27 et R30, toutes rouvertes et rejugées. Les 4 lignes rouvertes sont corrigées. Les autres lignes gardent leur verdict du premier passage et n'ont pas été recapturées.
+- **Troisième passage (2027-01-02)** : R31, R32, R33, puis R01. Pour R31, 44 images du GIF ont été regardées en taille réelle, sur 732, et 9 images de la vidéo.
 
 | N° | Verdict | Ce que l'on voit | Image |
 |---|---|---|---|
-| R01 | **rouverte, en partie** (2e passage) | Chaque ligne R02 à R30 a sa preuve confirmée. Une phrase n'a toujours pas de ligne : les icônes en couleur « partout ailleurs dans l'application ». Détail plus bas. | retours.md |
+| R01 | **rouverte, en attente de R31 et R33** (3e passage) | Toutes les phrases ont maintenant une ligne, et chaque ligne a une capture. Deux captures montrent encore un défaut. Détail plus bas. | retours.md |
 | R02 | confirmée | Dollar violet, éclair jaune, feuille verte, goutte bleue. L'horloge est grise : choix écrit dans la spec, à signaler à Anaël. | R02 |
 | R03 | confirmée (2e passage) | Titres de section, deux colonnes pour le cache, barres, anneaux, explications repliées, presque plus de gras. `*` (prix inconnu) et `†` (empreinte non mesurée) ont chacun leur note juste dessous. Seul « Partiel : 2 appels sur 3 » reste elliptique (voir « Autres défauts »). | R03-a, b, c |
 | R04 | confirmée | Le message passe à la ligne dans la boîte ; rien ne dépasse (mesuré aussi). | R04 |
@@ -39,6 +40,9 @@ Jugé d'après les messages et les dix captures d'Anaël, puis les captures de p
 | R28 | confirmée | « Stateless (2026-07-28) » et « Handshake (avant) », comme validé par Anaël. | R28-a, b |
 | R29 | confirmée | Question en titre, phrase d'explication, encadré « Par où commencer ? » avec trois gestes et un bouton. À faire valider par Anaël : lui seul peut dire s'il comprend. | R29 |
 | R30 | confirmée (2e passage) | Trois réponses côte à côte, boutons « Mis en forme » et « Texte brut » visibles. Une ombre en bas signale que le texte continue ; rejoué : il défile bien. | R30-a, b |
+| R31 | **rouverte, en partie** (3e passage) | Le GIF est bien refait, avec la nouvelle interface partout. Mais une légende est fausse : « Le poids des outils en tokens » (Atelier MCP, 2 secondes) encadre un volet où aucun nombre de tokens ne paraît. Détail plus bas. | R31-a, b, c |
+| R32 | confirmée (3e passage) | Coûts de l'Atelier RAG : dollar violet, éclair jaune, feuille verte, horloge grise, comme ailleurs. « Détail par appel » : vu en couleur en rejouant au 2e passage. R32-b ne le montre pas, contrairement à ce qu'annonce `resume.md` : on y voit la page Harnais. | R32-a, R13 |
+| R33 | **rouverte, en partie** (3e passage) | « Lazy loading (chargement à la demande) » est corrigé, deux fois sur la carte MCP et partout dans les textes français. Il reste un libellé en français d'abord : « Avec contexte (contextual retrieval) », dans les fiches de l'Atelier RAG (visible dans le GIF). | R33-a |
 
 ## R11 : ce qui a été parcouru (premier passage)
 
@@ -46,16 +50,29 @@ Jugé d'après les messages et les dix captures d'Anaël, puis les captures de p
 - **Arrêtés avant la fin (4), sans défaut établi** : « Compaction » laisse le choix à l'apprenant ; le reranking demande un modèle absent du banc et propose « Passer cette étape » ; deux scénarios d'évaluation envoient vers la page Évaluation, où mon script s'arrêtait.
 - **Non joués (5)** : la comparaison d'évaluations et quatre scénarios hors programme. Leurs étapes existent dans le contenu.
 
+## R31 : le GIF du README
+
+**Ce qui est bon**
+- Nouvelle interface sur toutes les images regardées : barre en trois groupes, icônes en couleur, étapes guidées, « Stateless / Handshake », page Évaluation refaite. La vidéo montre le même film (73 s).
+- Le texte du README dit vrai : chaque scène citée est dans le GIF, dans l'ordre. Les deux liens existent.
+- Aucune donnée personnelle vue : ni nom d'utilisateur, ni chemin du PC. On lit seulement la date et l'heure de la prise. « Pascal » est un exemple de l'application.
+
+**À corriger**
+- « Le poids des outils en tokens » : déplier « Ce que le modèle reçoit exactement » si le nombre s'y trouve, ou changer la légende, par exemple « Ce que le serveur propose ». À refaire dans le GIF et dans la vidéo.
+
+**Mineurs, sans bloquer**
+- « La conformité de l'architecture » recouvre le bouton de fermeture de la fiche (environ 2 s).
+- Cette scène s'intitule « coût, littérature, conformité », mais seule la conformité est montrée.
+- Le lien « Captures à la charte v2.1 » ouvre des images de l'ancienne interface (`atelier-clair.png` : icône de « Modèles », ancienne barre). Le lien dit vrai sur la version, mais le visiteur verra deux interfaces différentes.
+
 ## R01 : toutes les phrases ont-elles une ligne ?
 
-Presque. Reste à faire dans la liste des retours :
+Oui, depuis l'ajout de R31, R32 et R33. Les trois points du second passage sont réglés : la ligne des icônes « partout ailleurs » existe, les états sont à jour, et le retour perdu du 2026-12-31 a sa ligne.
 
-1. **Ajouter une ligne « icônes en couleur partout ailleurs »** (phrases des sections 4 et B). État constaté en rejouant :
-   - « Détail par appel », en-tête de tour, barre du haut, tableau d'Évaluation : en couleur ;
-   - « Activité » : aucune mesure affichée, donc rien à colorer ;
-   - coûts de l'atelier RAG : **pas vus à l'écran**, il faut un index absent du banc. Le code y emploie les mêmes icônes. Il manque une capture.
-2. **Mettre les états à jour** : R13, R18, R23 et R25 y sont encore « rouvertes », et dix autres lignes attendent une capture déjà prise.
-3. **Retours du 2026-12-31 perdus** : le quatrième (« terme anglais d'abord, partout ») n'a ni ligne ni capture. Les textes français disent maintenant « Lazy loading (chargement à la demande) » partout où l'expression paraît.
+Pour fermer R01, il reste deux textes à corriger et à recapturer :
+
+1. **R31** : la légende « Le poids des outils en tokens ».
+2. **R33** : « Avec contexte (contextual retrieval) » devient « Contextual retrieval (avec contexte) » (`content/rag_lab.yaml`, ligne 190). Capture à prendre : Atelier RAG, onglet « Référence ». Même ordre à revoir pour la bulle « Résumé (compaction) » (`ui.yaml` ligne 539, `messages.yaml` ligne 292, `scenarios.yaml` ligne 1010) : lu dans les textes, pas vu à l'écran.
 
 ## Réponses aux questions d'Anaël
 

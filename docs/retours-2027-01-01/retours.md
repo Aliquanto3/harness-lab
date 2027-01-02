@@ -53,6 +53,6 @@ Les six messages de retours du 2026-12-29 au 2026-12-31 ont été comparés au c
 | R30 | Évaluation | Lire le texte de chaque essai, mis en forme, pour comparer | V13 | fait | R30-a, b, confirmée par le juge au second passage |
 | R31 | README | GIF (et vidéo) à refaire avec la nouvelle interface, demandé le 2027-01-02 | V17 | codé (PR 441) | R31-a (README sur GitHub), R31-b, c (images du GIF) ; capturée, à juger |
 | R32 | Partout ailleurs | Icônes en couleur « partout ailleurs dans l'application » (Atelier RAG, « Détail par appel ») ; ligne ajoutée par le juge | V2, V15 | codé (PR 424, 439) | R32-a (Atelier RAG), R13 (détail d'un appel) ; capturée, à juger |
-| R33 | Partout | Terme anglais d'abord, partout : « Lazy loading », retour perdu du 2026-12-31 ; ligne ajoutée par le juge | V12 | codé (PR 426) | R33-a ; capturée, à juger |
+| R33 | Partout | Terme anglais d'abord, partout : « Lazy loading », retour perdu du 2026-12-31 ; ligne ajoutée par le juge | V12 | codé (PR 426, 441) | R33-a (MCP), R33-b (Contextual retrieval, fiche), R33-c (Compaction) ; capturée, à juger |
 
 Trouvés en plus : le message d'échec de « Résumé » montre un nom interne (`KeyedError`), et sa limite de 256 tokens peut le faire échouer sur le texte d'exemple (V6).
