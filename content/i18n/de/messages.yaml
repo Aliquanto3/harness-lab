@@ -429,7 +429,7 @@ session:
     same: "Dasselbe Modell wie der Hauptagent"
     chosen: "Der Sub-Agent verwendet „{label}“ ab der nächsten Delegation."
     chosen_same: "Der Sub-Agent verwendet dasselbe Modell wie der Hauptagent."
-    back_to_same: "Der Sub-Agent verwendet wieder dasselbe Modell wie der Hauptagent: Der Hauptagent läuft jetzt lokal, und dieser Rechner hält immer nur ein lokales Modell."
+    back_to_same: "Der Sub-Agent verwendet wieder dasselbe Modell wie der Hauptagent: Der Hauptagent läuft jetzt lokal, und dieser Rechner hält immer nur ein lokales Modell. Ihre Wahl „{label}“ ist zurückgestellt: Sie gilt wieder, sobald der Hauptagent zu einem Cloud-Modell zurückkehrt, außer Sie treffen vorher eine andere Wahl."
     load_failed: "„{label}“ konnte für den Sub-Agent nicht geladen werden."
     load_failed_effect: "Das Modell des Hauptagenten ändert sich nicht."
     load_stopped: "Laden angehalten: „{label}“ ist für den Sub-Agent nicht geladen."

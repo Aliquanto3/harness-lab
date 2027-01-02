@@ -385,7 +385,9 @@ def test_the_main_agent_back_to_a_local_model_takes_the_sub_agent_back(bench):
     assert card()["target_id"] == "active"
     assert card()["note_text"] == (
         "Le sous-agent est revenu au même modèle que l'agent principal : l'agent principal est "
-        "maintenant local, et ce poste ne garde qu'un modèle local à la fois."
+        "maintenant local, et ce poste ne garde qu'un modèle local à la fois. Votre choix "
+        "« A » est mis de côté : il reviendra quand l'agent principal repassera sur un modèle "
+        "cloud, sauf si vous faites un autre choix d'ici là."
     )
     b.choose("active")
     assert card()["note_text"] is None
@@ -644,6 +646,16 @@ def test_a_local_model_without_tool_calls_is_refused_once_read(bench):
 
     assert last("model_load_ended")["reason_text"] == "« C » ne déclare pas l'appel d'outils."
     assert b.tracker.open == set() and b.session._subagent_target is ACTIVE
+    assert b.session.load_errors() == []  # the model loads: no failure on the Models page
+
+
+def test_a_served_model_gone_keeps_its_whole_name(bench):
+    b = under_cloud(bench)
+    b.session._subagent_target = b.session._read_target("local:ollama/qwen2.5:3b")
+
+    b.session._emit_bricks()
+
+    assert row("local:ollama/qwen2.5:3b")["label_text"] == "qwen2.5:3b"
 
 
 def test_a_model_never_measured_is_probed_and_stop_ends_the_load(bench):

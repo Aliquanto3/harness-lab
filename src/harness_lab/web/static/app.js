@@ -21,6 +21,8 @@ import { feedBar } from "./bar.js";
 import { carbonText, energyText, footprintRows, footprintTable, measured, measureIcon } from "./footprint-table.js"; // U5
 import { announceFloating, closeWhenOtherOpens, focusablesIn } from "./floating.js"; // D3 (K-08, K-09)
 import { bindSummary, detailItemId, onDetailChange, openDetail, refreshDetail } from "./detail-drawer.js"; // S16, S17
+import { subWhere } from "./subagent-where.js"; // L4
+import { confirmCloudTarget, refreshTargetPickers, renderTargetPicker } from "./targets.js"; // L4
 import { askPrediction, forgetAnswers, forgetPredictions, loadQuiz, openQuiz, predictionFor, questionsOf, recapNode } from "./quiz.js"; // H3 (I-04, I-05)
 import { openHarnessMap, refreshHarnessMap, setupHarnessMap } from "./harness-map.js"; // V1.4-2, U13
 import { initToolbar } from "./toolbar.js"; // D3 (I-16): the bottom bar, a real toolbar
@@ -61,6 +63,10 @@ const store = {
   // Story 17: the load in progress, from `model_load_started` to `model_load_ended`
   // ({ model, startedAt }), and the model menu's list (`GET /api/diagnostic`).
   modelLoad: null,
+  // L4: what the last choice of the sub-agent's model answered, in its drawer.
+  subNotice: null,
+  // L4: how the last load of its model ended, in the top bar after `topStatus` (the main one's).
+  subStatus: null,
   modelList: null,
   // Story 26: the last `context_window_state` (the window and its choices, as the session
   // computed them, AD-1); the panel's choice waiting for « Appliquer » and its last refusal
@@ -448,9 +454,10 @@ function applyEnvelope(envelope) {
       }
       rememberProgress(p.progress); // H2: the learner's progress, kept by the browser
       // Lot E (E5): a refresh after a model load is no launch: the load's outcome stays.
-      if (p.active && !p.refresh) store.topStatus = null;
+      if (p.active && !p.refresh) store.topStatus = store.subStatus = null;
       break;
     case "harness_reset":
+      store.subNotice = store.subStatus = null;
       // Like `conversation_cleared`, but the panes go back to « Aucun tour », the MCP
       // connections seen so far stay in the harness preparation, and the event log restarts.
       if (isLive(envelope) && store.language) store.language.language_locked = false;
@@ -478,24 +485,39 @@ function applyEnvelope(envelope) {
         render();
       }, RESET_STATUS_MS);
       break;
-    case "model_load_started":
+    case "model_load_started": {
+      // L3: the sub-agent's own local model is named as such; the main agent's does not move.
+      const own = envelope.brick === "subagent";
       // Story 26: a reload with another window is named by its phase label.
       store.modelLoad = {
         model: p.model,
         startedAt: Date.parse(envelope.ts),
-        phaseLabel: p.window ? p.phase_label : null,
+        phaseLabel: own ? t("main.subagent.model.loading", { label: p.model.label }) : p.window ? p.phase_label : null,
+        subagent: own,
       };
+      store.subNotice = store.subStatus = null;
+      if (own) break; // it may follow a load of the main agent's model: what that one said stays
       store.topStatus = null;
       store.compressionCompare = null; // J16: the columns were the previous model's
       break;
+    }
     case "model_load_ended":
       store.modelLoad = null;
       // A load that fell back, or a choice not saved, says so in the top bar (live only).
-      if (isLive(envelope)) store.topStatus = p.reason_text ?? null;
+      if (isLive(envelope)) {
+        const why = p.reason_text ?? null;
+        const own = envelope.brick === "subagent";
+        if (!own) store.topStatus = why;
+        else {
+          store.subStatus = why && p.status === "error" ? t("main.subagent.model.load_failed", { reason: why }) : why;
+          store.subNotice = why;
+        }
+      }
       scheduleModelList();
       break;
     case "turn_started":
-      store.topStatus = null;
+      store.topStatus = store.subStatus = null;
+      store.subNotice = null;
       store.compare = null; // the new turn's live context shows in Contexte LLM
       store.ctxView = null; // story 22: each new turn opens on « Agent principal »
       if ((p.kind ?? "message") === "message") store.replayGone = false; // V1.4 story 4
@@ -905,6 +927,7 @@ function applySubEnvelope(turn, sub, envelope) {
   switch (envelope.kind) {
     case "subagent_started":
       sub.started = p;
+      sub.model = p.model ?? turn.model; // L3: absent, the main agent's
       phase(p.phase_label);
       break;
     case "subagent_ended":
@@ -1327,6 +1350,7 @@ function render() {
   renderCacheGauge();
   renderWindowPicker();
   renderModelIndicator();
+  refreshTargetPickers(); // L4
   renderChat();
   renderComposer();
   renderContext();
@@ -1600,10 +1624,16 @@ function brickLine(brick) {
 
   // Beside the name, what changes what the learner may do; under it, in small, a state.
   const marks = el("span", "brick-marks");
-  if (outboundOptions(brick).length) marks.appendChild(el("span", "hosting-tag-network brick-network", t("main.bricks.row.outbound")));
+  const own = ownTarget(brick); // L4: the sub-agent on another model than the main agent's
+  // J9: `index_notes` are a cloud embedding's only, the first one always there: each question leaves.
+  const sends = own?.hosting === "network" || (brick.id === "rag" && brick.index_notes?.length > 0);
+  if (outboundOptions(brick).length || (sends && !brickIsOff(brick))) {
+    marks.appendChild(el("span", "hosting-tag-network brick-network", t("main.bricks.row.outbound")));
+  }
   const toInstall = !brick.available && Boolean(brick.install || brick.download);
   if (toInstall) marks.appendChild(el("span", "brick-to-install", t("main.bricks.row.to_install")));
   const notes = el("span", "brick-notes");
+  if (own) notes.appendChild(el("span", "brick-submodel", own.label_text));
   if (brick.always_text) {
     // Story 33: the switch the model locks, said by the padlock and in words.
     notes.appendChild(pictoEl("span", "brick-lock", "lock", t("main.bricks.status.imposed")));
@@ -1648,6 +1678,7 @@ function brickActivity(brick) {
   const guardrails = brick.guardrails || [];
   const target = state === "download" ? store.sessionState.download_target : null;
   const running =
+    (brick.id === "subagent" && state === "model_load" && Boolean(store.modelLoad?.subagent)) ||
     offers.some((offer) => installing(offer, store.sessionState)) ||
     (target && [brick.download?.target, brick.rerank?.download?.target].includes(target)) ||
     (brick.id === "rag" && (state === "index_build" || ["rag_embedding", "rag_reranker"].includes(target))) ||
@@ -1667,6 +1698,85 @@ function brickActivity(brick) {
       guardrails.find((g) => g.other_model?.error_text)?.other_model.error_text;
   }
   return failed ? { text: failed, error: true } : null;
+}
+
+// ---------- L4: the sub-agent's own model ----------
+
+// The chosen row when the sub-agent has its own model, else `null` (« même modèle »).
+const ownTarget = (brick) =>
+  (brick.target_id !== "active" && brick.target_choices?.find((row) => row.target_id === brick.target_id)) || null;
+
+function subagentPicker(brick) {
+  return renderTargetPicker("subagent-model", {
+    label: t("main.subagent.model.label"),
+    choices: brick.target_choices,
+    targetId: brick.target_id,
+    blocked: () => {
+      const state = store.sessionState?.state;
+      if (state === "model_load") return t("main.model.menu.loading");
+      return state === "idle" ? null : t("common.unavailable_outside_turn");
+    },
+    notChosen: (model, reason) => t("main.subagent.model.not_chosen", { model, reason }),
+    onPick: (row) => chooseSubagentModel(row),
+    onOpen: loadModelList, // the warnings of the cloud models
+  });
+}
+
+// Under the choice: that a delegation would fail (the session's reason is just above), then
+// what the last choice answered.
+function subagentNotes(brick) {
+  const notes = [];
+  if (brick.target_id !== "active" && brick.note_text) {
+    notes.push(el("p", "brick-reason subagent-blocked", t("main.subagent.model.blocked")));
+  }
+  const said = el("p", "brick-note", store.subNotice === brick.note_text ? "" : store.subNotice ?? "");
+  said.id = "subagent-model-notice";
+  said.setAttribute("role", "status");
+  notes.push(said);
+  return notes;
+}
+
+function sayOfSubagent(text) {
+  store.subNotice = text;
+  const node = document.getElementById("subagent-model-notice");
+  if (node) setText(node, text ?? "");
+}
+
+let choosingSubagent = false; // a second click while the first one is asked makes no request
+
+// `confirmed: false` first: the session says whether this model's warning is still to confirm.
+async function chooseSubagentModel(row, confirmed = false) {
+  if (choosingSubagent) return;
+  choosingSubagent = true;
+  sayOfSubagent(null);
+  try {
+    const response = await postIntention("/api/intentions/subagent_model", { target_id: row.target_id, confirmed });
+    const answer = await response.json().catch(() => ({}));
+    if (response.ok) {
+      // A load says its own end (`model_load_ended`), maybe before this answer.
+      if (!answer.switching) {
+        store.subStatus = null; // how the previous choice ended
+        sayOfSubagent(answer.message_text ?? null);
+        render();
+      }
+    } else if (answer.reason === "unconfirmed" && !confirmed) {
+      const listed = () => store.modelList?.cloud?.models?.some((m) => `cloud:${m.id}` === row.target_id);
+      if (!listed()) await loadModelList();
+      confirmCloudTarget({
+        target: row,
+        models: store.modelList?.cloud?.models,
+        sentText: (provider) => t("main.subagent.model.sent_text", { provider }),
+        opener: "subagent-model",
+        openWarning: openCloudWarning,
+        refused: sayOfSubagent,
+        confirm: () => chooseSubagentModel(row, true),
+      });
+    } else sayOfSubagent(answer.detail || t("main.subagent.model.refused"));
+  } catch (error) {
+    sayOfSubagent(t("main.request_failed", { error: error.message }));
+  } finally {
+    choosingSubagent = false;
+  }
 }
 
 const brickItems = () =>
@@ -1724,7 +1834,9 @@ function brickDetail(brick) {
   if (brick.id === "guardrails") card.append(...guardrailsParts(brick));
   if (brick.id === "hooks") card.append(...permissionParts(brick, { t, post: postIntention, render }));
   if (brick.always_text) card.appendChild(el("p", "brick-reason brick-always", brick.always_text));
+  if (brick.target_choices) card.appendChild(subagentPicker(brick)); // L4
   if (brick.note_text) card.appendChild(el("p", "brick-note", brick.note_text));
+  if (brick.target_choices) card.append(...subagentNotes(brick));
   // J9: a cloud embedding: what leaves, the documents not indexed, the last failure.
   for (const text of brick.index_notes ?? []) card.appendChild(el("p", "brick-note brick-index-note", text));
   // AD-9 (E089): a public MCP server whose live tools drift from its snapshot, outside the
@@ -1867,7 +1979,7 @@ function markParentOff(row, toggle, offWhy) {
 }
 
 function sessionKey() {
-  return `${store.sessionState?.state ?? ""}|${store.sessionState?.reason_text ?? ""}|${store.ragNotice?.text ?? ""}|${store.rerankNotice?.text ?? ""}|${Object.values(store.guardrailNotices).map((n) => n.text).join("|")}`;
+  return `${store.modelLoad?.subagent ?? false}|${store.sessionState?.state ?? ""}|${store.sessionState?.reason_text ?? ""}|${store.ragNotice?.text ?? ""}|${store.rerankNotice?.text ?? ""}|${Object.values(store.guardrailNotices).map((n) => n.text).join("|")}`;
 }
 
 // J7 review: a download of another model (launched from « Autres modèles », say) leaves this
@@ -2957,7 +3069,7 @@ function subFigures(turn, step) {
   const tokens = (n) => (n == null ? null : t("main.orch.call.tokens", { tokens: `${guess}${fmt(n)}` }));
   const measure = {
     ...done,
-    hosting: calls.find((c) => c.hosting)?.hosting ?? turn.model?.hosting,
+    hosting: calls.find((c) => c.hosting)?.hosting ?? step.sub.model?.hosting,
     unpriced: calls.some((c) => c.unpriced),
     price_unknown: calls.some((c) => c.price_unknown),
   };
@@ -3124,7 +3236,7 @@ function renderModelPicker() {
 }
 
 async function selectModel(body) {
-  store.topStatus = null;
+  store.topStatus = store.subStatus = null;
   try {
     const response = await postIntention("/api/intentions/select_model", body);
     const answer = await response.json().catch(() => ({}));
@@ -4834,8 +4946,11 @@ function renderScenarioControls(state) {
   reset.title = idle ? t("main.top_bar.reset_title") : t("main.top_bar.reset"); // C2: named as « ⟲ »
   // E003: a lost connection first, whatever the page last heard (a load, a reset…).
   const lost = store.connectionLost ? t("main.top_bar.connection_lost") : null;
-  const topText = lost ?? modelLoadText() ?? store.topStatus ?? "";
+  const now = lost ?? modelLoadText();
+  const topText = now ?? [store.topStatus, store.subStatus].filter(Boolean).join(" ");
   setTopStatus(topText, lost ?? modelLoadTitle() ?? topText);
+  // L4: with the sub-agent's outcome, two sentences: on one line, the second would be cut.
+  document.getElementById("top-status").classList.toggle("is-wrapped", !now && Boolean(store.subStatus));
 
   // Vue humain: the active scenario's instructions behind the « i » of the header, then one
   // chip per suggested prompt.
@@ -5417,6 +5532,7 @@ function renderContextBody(pane, shown) {
         })
       )
     );
+    if (owner.model) pane.appendChild(el("p", "subagent-model-line", t("main.subagent.model.named", { model: owner.model.label })));
     appendBrickNote(pane, p);
     if (owner.ended) {
       pane.appendChild(el("p", "subagent-saving", `${t("main.ctx.stays_in_subagent")} ${subSaving(owner.ended)}`));
@@ -7516,6 +7632,7 @@ function delegateBody(turn, step) {
   const nodes = [];
   const badge = triggerBadge(step.trigger);
   if (badge) nodes.push(badge);
+  if (sub?.model) nodes.push(el("p", "subagent-model-line", t("main.subagent.model.named", { model: sub.model.label })));
   nodes.push(el("p", "label", t("main.orch.sub.task")), el("pre", "step-code", step.started.arguments.task ?? ""));
   if (sub?.started) {
     const tools = sub.started.tools.length ? sub.started.tools.map(toolLabel).join(", ") : t("main.orch.sub.no_tool");
@@ -7537,6 +7654,8 @@ function delegateBody(turn, step) {
     ),
     el("p", "subagent-saving", `${subSaving(done)} ${t("main.orch.sub.full_context", { tokens: context })}`)
   );
+  const where = subWhere(turn, sub);
+  if (where) nodes.push(el("p", "subagent-where", where));
   nodes.push(subFigures(turn, step));
   if (!cancelled) {
     nodes.push(
@@ -8584,9 +8703,13 @@ function robotPose(sub = false) {
 
 // The robot mascot (DESIGN.md > arch-model): its own drawing, « Modèle » and the model's name
 // in HTML under it.
-function robot(pose, modelNode, sub = false) {
+function robot(pose, modelNode, sub = false, mainNode = null) {
   const name = modelNode?.model ?? null;
-  const who = sub ? t("main.schema.sub_robot") : name ? t("main.schema.model_named", { model: name }) : t("main.schema.model");
+  // L4: the sub-agent's robot names its model when it is not the main one's.
+  const own = sub && Boolean(name) && ["model", "hosting", "provider"].some((key) => modelNode[key] !== mainNode?.[key]);
+  const who = own
+    ? t("main.subagent.model.robot", { model: name })
+    : sub ? t("main.schema.sub_robot") : name ? t("main.schema.model_named", { model: name }) : t("main.schema.model");
   const label = labelValue(who, POSE_LABELS[pose]);
   const classes = `robot${sub ? " robot-sub" : ""}${pose === "idle" ? "" : " is-active"}`;
   // Its `is-active` is its pose (the antenna), not a halo: not a block of the diagram.
@@ -8629,7 +8752,7 @@ function robot(pose, modelNode, sub = false) {
   }
   button.append(svg, el("span", "robot-label", sub ? t("main.schema.subagent") : t("main.schema.model")));
   // The frame is narrow: a long file name is cut by the style, the tooltip keeps it whole.
-  if (name && !sub) button.appendChild(el("span", "robot-model", name));
+  if (name && (!sub || own)) button.appendChild(el("span", "robot-model", name));
   if (modelNode && !modelNode.available) button.classList.add("is-unavailable");
   return button;
 }
@@ -8732,12 +8855,15 @@ function modelLinkKeys(sub) {
 // Patched at each render, the schema not rebuilt: the calls come during a turn.
 function patchModelLinks(root) {
   const main = modelLinkKeys(false);
+  const own = modelLinkKeys(true);
   const plates = root.querySelectorAll(
     '.robot[data-component="core.model"], .arch-cloud-model, .arch-server-model'
   );
-  for (const plate of plates) setLinks(plate, main);
+  // L4: a box that holds the sub-agent's robot alone is its model's, not the main one's.
+  const ofSub = (plate) => plate.matches("div") && !plate.querySelector('[data-component="core.model"]');
+  for (const plate of plates) setLinks(plate, ofSub(plate) ? own : main);
   const sub = root.querySelector('.robot[data-component="core.model_sub"]');
-  if (sub) setLinks(sub, modelLinkKeys(true));
+  if (sub) setLinks(sub, own);
 }
 
 function renderSchema() {
@@ -8757,7 +8883,7 @@ function renderSchema() {
   const subModel = nodes.find((n) => n.id === "core.model_sub"); // story 19
   const pose = robotPose();
   const subPose = subModel ? robotPose(true) : null;
-  const robots = () => [robot(pose, model), ...(subModel ? [robot(subPose, subModel, true)] : [])];
+  const robots = () => [robot(pose, model), ...(subModel ? [robot(subPose, subModel, true, model)] : [])];
   outboundShown = outboundComponents(); // story 23: the network nodes a click leads from
   // « contacté »: a request of a step that succeeded; « en échec »: only failed attempts.
   const requests = last ? turnRequests(last) : [];
@@ -8771,7 +8897,7 @@ function renderSchema() {
     : null;
   const turnKey = schemaTurn ? [schemaTurn.number, [...schemaTurn.contacted].sort(), [...schemaTurn.failed].sort()] : null;
   const key = JSON.stringify([store.architecture, wanted.length, hooks, blocked, store.selection, [...outboundShown].sort(), turnKey]);
-  const robotKey = JSON.stringify([pose, subPose, model?.model]);
+  const robotKey = JSON.stringify([pose, subPose, model?.model, subModel?.model]);
   if (key !== renderedSchemaKey) {
     renderedSchemaKey = key;
     renderedActivityKey = null;
@@ -8814,7 +8940,15 @@ function outboundSummary(turn) {
   const model = turn.model;
   const cloud = model?.hosting === "network";
   const provider = model?.provider ?? (cloud ? t("main.outbound_summary.the_provider") : null);
-  const calls = cloud ? allSteps(turn).filter((s) => s.type === "call" && s.startedAt).length : 0;
+  // L4: by provider, the sub-agent's calls by its own model.
+  const toModels = new Map();
+  for (const context of [turn, ...turn.subs.values()]) {
+    if (context.model?.hosting !== "network") continue;
+    const count = context.steps.filter((s) => s.type === "call" && s.startedAt).length;
+    const to = context.model.provider ?? t("main.outbound_summary.the_provider");
+    if (count) toModels.set(to, (toModels.get(to) ?? 0) + count);
+  }
+  const calls = [...toModels.values()].reduce((sum, count) => sum + count, 0);
   const nodes = new Map((store.architecture.nodes || []).map((n) => [n.id, n]));
   // Destination -> { label, sends, count (requests that left), failed (failed steps) }: a
   // failed step's requests did not reach it (network cut, refused), a single failed attempt
@@ -8849,7 +8983,7 @@ function outboundSummary(turn) {
     return t("main.outbound_summary.nothing", { at, where });
   }
   const parts = [];
-  if (calls) parts.push(t("main.outbound_summary.to_model", { provider, calls: plural(calls, "call") }));
+  for (const [to, count] of toModels) parts.push(t("main.outbound_summary.to_model", { provider: to, calls: plural(count, "call") }));
   for (const g of left) parts.push(t("main.outbound_summary.to_node", { label: g.label, sends: g.sends ? `${g.sends}, ` : "", requests: plural(g.count, "request") }));
   return t("main.outbound_summary.left", { at, count: times, parts: joinList([...parts, ...failed]) });
 }
@@ -8892,25 +9026,42 @@ function buildSchema(root, nodes, anyBrick, hooks, blocked, robotNodes) {
   if (!anyBrick) chips.appendChild(el("p", "arch-harness-empty", t("main.schema.no_brick")));
   // AD-12: a cloud model is drawn in the network zone, with its provider; a served model
   // (story 18) out of the harness frame, on the workstation, as the process it is.
-  const model = byId["core.model"];
-  const cloud = model?.hosting === "network";
-  const served = model?.process === "external";
-  // Story 19: the sub-agent's robot beside the model's, the same model in a second context.
-  const robotRow = el("div", "arch-robots");
-  robotRow.append(...robotNodes);
-  core.append(...(cloud || served ? [chips] : [robotRow, chips]));
+  // Story 19: the sub-agent's robot beside the model's, the same model in a second context. L4:
+  // a model that runs elsewhere, or at another provider, has its robot where it runs.
+  const homes = []; // { model, robots }, the main agent's first
+  for (const button of robotNodes) {
+    const model = byId[button.dataset.component];
+    const same = (other) => ["hosting", "process", "provider", "server_url"].every((key) => other.model?.[key] === model?.[key]);
+    const home = homes.find(same);
+    if (home) home.robots.push(button);
+    else homes.push({ model, robots: [button] });
+  }
+  const robotRow = ({ robots }) => {
+    const row = el("div", "arch-robots");
+    row.append(...robots);
+    return row;
+  };
+  const clouds = homes.filter(({ model }) => model?.hosting === "network");
+  const servers = homes.filter(({ model }) => model?.process === "external");
+  core.append(...homes.filter((home) => !clouds.includes(home) && !servers.includes(home)).map(robotRow), chips);
   frame.append(tag, core);
   if (hooks) frame.appendChild(hookStrip(hooks, byId, blocked));
 
   const local = el("div", "arch-zone arch-zone-local");
   const localRow = el("div", "arch-zone-row");
-  localRow.append(frame);
-  if (served) {
+  // L4: the boxes of two models are one above the other: side by side, they would squeeze the
+  // columns of the tools at 1280 px.
+  const homeCol = el("div", "arch-home-col");
+  homeCol.append(frame);
+  localRow.append(homeCol);
+  for (const home of servers) {
+    const { model } = home;
     const address = (model.server_url || "").replace(/^https?:\/\//, "");
     const box = el("div", "arch-server-model");
     box.title = t("main.schema.served_title", { provider: model.provider, address });
-    box.append(robotRow, pictoEl("span", "arch-node-name", "monitor", `${model.provider} · ${address}`));
-    localRow.appendChild(box);
+    box.append(robotRow(home), pictoEl("span", "arch-node-name", "monitor", `${model.provider} · ${address}`));
+    if (home.robots[0].dataset.component === "core.model") localRow.appendChild(box);
+    else homeCol.append(box);
   }
   localRow.append(...schemaColumns("local", nodes));
   local.append(pictoEl("span", "arch-zone-label", "monitor", t("main.schema.workstation")), localRow);
@@ -8921,11 +9072,16 @@ function buildSchema(root, nodes, anyBrick, hooks, blocked, robotNodes) {
   const network = el("div", "arch-zone arch-zone-network");
   const networkRow = el("div", "arch-zone-row");
   const networkCols = schemaColumns("network", nodes);
-  if (cloud) {
+  const cloudBoxes = clouds.map((home) => {
     const box = el("div", "arch-cloud-model");
-    box.title = t("main.schema.cloud_title", { provider: model.provider });
-    box.append(robotRow, pictoEl("span", "arch-node-name", "globe", model.provider));
-    networkCols.unshift(box);
+    box.title = t("main.schema.cloud_title", { provider: home.model.provider });
+    box.append(robotRow(home), pictoEl("span", "arch-node-name", "globe", home.model.provider));
+    return box;
+  });
+  if (cloudBoxes.length) {
+    const col = el("div", "arch-home-col");
+    col.append(...cloudBoxes);
+    networkCols.unshift(col);
   }
   if (networkCols.length) networkRow.append(...networkCols);
   else networkRow.appendChild(el("p", "arch-zone-empty", t("main.schema.no_network")));

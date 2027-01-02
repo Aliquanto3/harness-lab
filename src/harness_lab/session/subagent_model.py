@@ -170,7 +170,11 @@ class SubagentModel:
         """The model `target` names: a listed one, else the file of that path."""
         ref = target.target_id.partition(":")[2]
         listed = next((c for c in self._local_choices() if c.ref == ref), None)
-        return listed or ModelChoice("file", ref)
+        if listed is not None:
+            return listed
+        # Its server stopped: « qwen2.5:3b », never cut at the dot as a file's name is.
+        served = ref.partition("/")[2] if ref.startswith("ollama/") else None
+        return ModelChoice("file", ref, name=served)
 
     def _local_refusal(self, choice: ModelChoice, rss: int | None = None) -> Message | str | None:
         """Why `choice` cannot be loaded for the sub-agent now, the budget's refusal in
@@ -464,7 +468,10 @@ class SubagentModel:
                 )
             finally:
                 self._vram_pending = None
-                self._note_load_outcome(model, status, reason)
+                # Without tool calls, the model loads: it suits the main agent, the Models page
+                # has no failure to show.
+                if getattr(reason, "key", "") != f"{WHY}.no_tools":
+                    self._note_load_outcome(model, status, reason)
                 if status != "ok" and former is not None:
                     status, reason = self._former_back(former.choice, choice, status, reason)
                 journal.emit(
@@ -573,7 +580,8 @@ class SubagentModel:
 
     def _back_to_same(self, chosen: ModelTarget) -> None:
         """Under `_lock`: `chosen`, a local model, set aside beside a local main agent."""
-        self._take_target(ACTIVE, Message("session.subagent.back_to_same"))
+        label = self._local_choice(chosen).label
+        self._take_target(ACTIVE, Message("session.subagent.back_to_same", label=label))
         self._subagent_aside = chosen
 
     def _reset_subagent(self) -> None:

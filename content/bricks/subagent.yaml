@@ -6,7 +6,7 @@ hosting_text: Local
 explanation_text:
   - title_text: "En bref"
     blocks:
-      - "Le [[g:harness|harnais]] peut confier une sous-tâche volumineuse, par exemple lire un long document, à un second agent : le [[g:subagent|sous-agent]]. C'est le même modèle, appelé à la suite, mais dans **un [[g:context_window|contexte]] propre**."
+      - "Le [[g:harness|harnais]] peut confier une sous-tâche volumineuse, par exemple lire un long document, à un second agent : le [[g:subagent|sous-agent]]. Par défaut, c'est le même modèle, appelé à la suite, mais dans **un [[g:context_window|contexte]] propre**. « Modèle du sous-agent » permet de lui en donner un autre."
   - title_text: "Gain et coût"
     blocks:
       - - "**Gain** : seul son résultat revient dans le contexte principal. Les tokens du document restent dans le sien."

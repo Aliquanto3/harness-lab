@@ -129,7 +129,7 @@ def test_every_floating_panel_announces_itself_and_closes_for_the_others():
         ("site-nav.js", 'closeWhenOtherOpens("display-menu"'),
         ("glossary.js", 'closeWhenOtherOpens("glossary"'),
         ("window-picker.js", 'closeWhenOtherOpens("window"'),
-        ("model-menu.js", 'closeWhenOtherOpens("model-menu"'),
+        ("model-menu.js", "closeWhenOtherOpens(id,"),  # L4: one menu per `id`
         ("app.js", 'closeWhenOtherOpens("more-menu"'),
         ("app.js", 'closeWhenOtherOpens("pane-menu"'),
     ):
@@ -139,7 +139,8 @@ def test_every_floating_panel_announces_itself_and_closes_for_the_others():
         ("site-nav.js", 'announceFloating("display-menu")'),
         ("glossary.js", 'announceFloating("glossary")'),
         ("window-picker.js", 'announceFloating("window")'),
-        ("model-menu.js", 'announceFloating("model-menu")'),
+        ("model-menu.js", "announceFloating(id)"),
+        ("model-menu.js", 'id = "model-menu",'),  # L4: the bottom bar's by default
         ("app.js", 'announceFloating("more-menu")'),
         ("app.js", 'announceFloating("pane-menu")'),
     ):

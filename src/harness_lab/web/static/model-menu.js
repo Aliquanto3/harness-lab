@@ -6,6 +6,7 @@
 //   chooses it, Échap closes and gives the focus back to the button.
 // - The rows come from the session (`/api/diagnostic`, AD-1): `modelEntries` only lays them out
 //   in three groups. Names, paths and reasons are written as text, never as HTML.
+// - L4: `targets.js` makes the same menu for another choice than the main model (`id`, `words`).
 // - An open list is not redrawn under the pointer: the rows are marked in place, the list is
 //   drawn again once the pointer has left it. A choice is always read again in the last list
 //   received, so that a row that became unusable loads nothing and says so.
@@ -133,12 +134,31 @@ const isListed = (item) => item.usable || item.group !== "local";
 
 // ---------- the menu ----------
 
+const WORDS = {
+  pickerLabel: () => t("main.model.picker_label"),
+  notLoaded: (model, reason) => t("main.model.menu.not_loaded", { model, reason }),
+};
+
 /** The menu of `button`, its panel filled in `panel` (outside the bar, in the top layer).
  * `read()`: `{ entries, active, blocked, title }`, the last list received, the active model's
  * value, why the menu cannot be used now (else `null`) and the button's tooltip. `onOpen`: reads
  * the list again; `onPick(entry)`: a usable model; `onActive(entry)`: the one already active;
  * `onKey(entry)`: a cloud model without its key. */
-export function createModelMenu({ button, panel, read, onOpen, onPick, onActive, onKey }) {
+export function createModelMenu({
+  button,
+  panel,
+  read,
+  onOpen,
+  onPick,
+  onActive,
+  onKey,
+  id = "model-menu", // the panel's, and the prefix of the ids inside it
+  words = WORDS,
+  manage: manageLink = true, // the link to the Models page
+  listed: isShown = isListed,
+  groups = GROUPS,
+}) {
+  const optionPrefix = id === "model-menu" ? "model" : id;
   let highlighted = null; // the value of the row the arrows are on
   let drawn = null; // what the rows on screen were drawn from
   let overList = false;
@@ -149,9 +169,9 @@ export function createModelMenu({ button, panel, read, onOpen, onPick, onActive,
 
   function build() {
     panel.setAttribute("role", "dialog");
-    panel.setAttribute("aria-label", t("main.model.picker_label"));
+    panel.setAttribute("aria-label", words.pickerLabel());
     const field = el("input", "model-menu-filter");
-    field.id = "model-menu-filter";
+    field.id = `${id}-filter`;
     field.type = "text";
     field.autocomplete = "off";
     field.spellcheck = false;
@@ -161,26 +181,26 @@ export function createModelMenu({ button, panel, read, onOpen, onPick, onActive,
       "aria-label": t("main.model.menu.filter_label"),
       "aria-autocomplete": "list",
       "aria-expanded": "true",
-      "aria-controls": "model-menu-list",
+      "aria-controls": `${id}-list`,
     })) field.setAttribute(name, value);
     const box = el("div", "model-menu-list");
-    box.id = "model-menu-list";
+    box.id = `${id}-list`;
     box.setAttribute("role", "listbox");
     box.tabIndex = -1; // a list that scrolls would be a Tab stop of its own, where Entrée does nothing
     box.setAttribute("aria-label", t("main.model.menu.list_label"));
     const said = el("p", "model-menu-notice");
-    said.id = "model-menu-notice";
+    said.id = `${id}-notice`;
     said.setAttribute("role", "status");
     const nothing = el("p", "model-menu-empty", t("main.model.menu.empty"));
-    nothing.id = "model-menu-empty";
+    nothing.id = `${id}-empty`;
     nothing.hidden = true;
     // The table, the search on this PC, the keys and a free path are on the Models page; same tab.
     const link = el("a", "model-menu-action", t("main.model.picker_manage"));
-    link.id = "model-menu-manage";
+    link.id = `${id}-manage`;
     link.href = "/diagnostic";
     const actions = el("div", "model-menu-actions");
     actions.append(link);
-    panel.replaceChildren(field, box, nothing, said, actions);
+    panel.replaceChildren(field, box, nothing, said, ...(manageLink ? [actions] : []));
     return { filter: field, list: box, empty: nothing, notice: said, manage: link };
   }
 
@@ -265,7 +285,7 @@ export function createModelMenu({ button, panel, read, onOpen, onPick, onActive,
   function draw(force = false) {
     const { entries, active } = read();
     const wanted = folded(filter.value.trim());
-    const listed = entries.filter(isListed);
+    const listed = entries.filter(isShown);
     const shown = listed.filter((item) => item.search.includes(wanted));
     const key = JSON.stringify([shown, active]);
     if (key === drawn && !force) return;
@@ -280,18 +300,18 @@ export function createModelMenu({ button, panel, read, onOpen, onPick, onActive,
     const top = list.scrollTop;
     let count = 0;
     list.replaceChildren(
-      ...GROUPS.flatMap((group) => {
+      ...groups.flatMap((group) => {
         const items = shown.filter((item) => item.group === group.id);
         if (!items.length) return [];
         const box = el("div", "model-menu-group");
         box.dataset.group = group.id;
         box.setAttribute("role", "group");
         const title = el("div", "model-menu-group-title");
-        title.id = `model-menu-group-${group.id}`;
+        title.id = `${id}-group-${group.id}`;
         title.setAttribute("role", "presentation");
         title.append(icon(group.icon), el("span", "", group.label()));
         box.setAttribute("aria-labelledby", title.id);
-        box.append(title, ...items.map((item) => optionNode(item, active, `model-option-${(count += 1)}`)));
+        box.append(title, ...items.map((item) => optionNode(item, active, `${optionPrefix}-option-${(count += 1)}`)));
         return [box];
       })
     );
@@ -322,7 +342,7 @@ export function createModelMenu({ button, panel, read, onOpen, onPick, onActive,
 
   function open() {
     if (isOpen() || isUnavailable(button)) return;
-    announceFloating("model-menu"); // D3: one floating panel at a time
+    announceFloating(id); // D3: one floating panel at a time
     filter.value = "";
     setText(notice, "");
     drawn = null;
@@ -366,7 +386,7 @@ export function createModelMenu({ button, panel, read, onOpen, onPick, onActive,
     } else {
       // Unusable, or it became so since its row was drawn: nothing loads, and why.
       draw();
-      setText(notice, t("main.model.menu.not_loaded", { model: item.name, reason: item.reason || t("main.model.menu.unavailable") }));
+      setText(notice, words.notLoaded(item.name, item.reason || t("main.model.menu.unavailable")));
     }
   }
 
@@ -407,6 +427,9 @@ export function createModelMenu({ button, panel, read, onOpen, onPick, onActive,
     true
   );
   filter.addEventListener("keydown", (event) => {
+    // Without the link, the panel (at the page's end) has nothing after its filter: Tab goes
+    // on from the button.
+    if (event.key === "Tab" && !manageLink) return close(true);
     if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
       event.preventDefault();
@@ -454,7 +477,7 @@ export function createModelMenu({ button, panel, read, onOpen, onPick, onActive,
     },
     true
   );
-  closeWhenOtherOpens("model-menu", () => close());
+  closeWhenOtherOpens(id, () => close());
   window.addEventListener("resize", () => isOpen() && place());
 
   function render() {
@@ -466,5 +489,5 @@ export function createModelMenu({ button, panel, read, onOpen, onPick, onActive,
     else draw();
   }
 
-  return { render, close };
+  return { render, close, isOpen };
 }

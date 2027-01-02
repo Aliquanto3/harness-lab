@@ -169,6 +169,25 @@ def _script(page: str, scripts: tuple[str, ...]) -> str:
     return "\n".join([*files, *inline])
 
 
+def test_each_text_receives_its_variables():
+    """A call `t("key", { … })` written whole gives every `{variable}` of its text: a name that
+    differs would show « {label} » on screen."""
+    call = re.compile(rf'\bt\(\s*"({_KEY})"\s*(?:,\s*\{{([^{{}}]*)\}}\s*)?\)')
+    checked, missing = 0, []
+    for path in sorted(STATIC.glob("*.js")):
+        for key, given in call.findall(path.read_text(encoding="utf-8")):
+            value = _node(FRENCH, key)
+            if value is None or "..." in given:  # the page's own section, or a spread
+                continue
+            texts = value.values() if isinstance(value, dict) else [value]
+            wanted = {v for text in texts for v in _VARIABLE.findall(str(text))}
+            names = set(re.findall(r"(?:^|,)\s*(\w+)\s*(?=[:,]|$)", given))
+            missing += [f"{path.name} {key}: {v}" for v in sorted(wanted - names)]
+            checked += 1
+    assert checked > 1000
+    assert not missing, missing
+
+
 @pytest.mark.parametrize("name", sorted(PAGES))
 def test_every_key_of_the_page_is_in_french_and_the_html_says_it(name):
     page = (STATIC / name).read_text(encoding="utf-8")

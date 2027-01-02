@@ -2208,7 +2208,8 @@ function renderLoadStarted(envelope) {
 }
 
 function renderLastLoad() {
-  const events = store.lastLoad || [];
+  // L4: the sub-agent's own local model is not the one this page is about.
+  const events = (store.lastLoad || []).filter((e) => e.brick !== "subagent");
   $("loading-steps").replaceChildren();
   $("loading-empty").hidden = events.length > 0;
   renderLoadBlocks(null);
@@ -2628,6 +2629,7 @@ function applyEnvelope(envelope) {
     if (p.state === "idle" && store.dist.wanted) scheduleDistribution(0);
     return;
   }
+  if (envelope.brick === "subagent" && envelope.kind.startsWith("model_load_")) return; // L4
   if (envelope.kind === "model_load_started") {
     renderLoadStarted(envelope);
     return;

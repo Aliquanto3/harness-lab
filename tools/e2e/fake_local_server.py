@@ -14,7 +14,9 @@ longtemps] » gives a reasoning longer than the budget (story 32: the harness cu
 
 Debug routes: `GET /_e2e/requests` (the POST bodies received, newest last); U11:
 `POST /_e2e/completion` `{"delay": s, "cut_after": n}`, the pause between two chunks, and the
-stream closed after `n` chunks without its end, as a server that falls (`{}`: back to normal).
+stream closed after `n` chunks without its end, as a server that falls (`{}`: back to normal);
+L4: `{"down": true}`, `/props` answers 503, a model that no longer loads;
+`{"props_delay": s}`, `/props` takes its time, a load long enough to be seen.
 
 Run: `uv run python tools/e2e/fake_local_server.py --flavor llama_server --port 8081`.
 """
@@ -114,6 +116,13 @@ def plan(prompt: str) -> str:
                 f"{thinking}<tool_call>\n<function=write_todos>\n<parameter=items>\n{items}\n"
                 "</parameter>\n</function>\n</tool_call>"
             )
+    # L4: a sub-agent on this server reads the file its task names.
+    if "sous-agent de HarnessLab" in prompt and "notes_reunion.txt" in message:
+        if "<tool_response>" not in turn and "read_file" in prompt:
+            return (
+                f"{thinking}<tool_call>\n<function=read_file>\n<parameter=path>\n"
+                "notes_reunion.txt\n</parameter>\n</function>\n</tool_call>"
+            )
     if "<tool_response>" in turn:
         result = turn.rsplit("<tool_response>", 1)[1].split("</tool_response>")[0].strip()
         return f"{thinking}D'après le résultat de l'outil : {result}"
@@ -196,6 +205,9 @@ def create_app(flavor: str) -> Starlette:
         return JSONResponse({"status": "ok"})
 
     async def props(_: Request) -> JSONResponse:
+        await asyncio.sleep(pace.get("props_delay", 0))
+        if pace.get("down"):
+            return JSONResponse({"error": "down"}, status_code=503)
         return JSONResponse(
             {
                 "model_path": f"/modeles/{MODEL_FILE}",
