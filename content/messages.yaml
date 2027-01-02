@@ -1024,6 +1024,12 @@ memory:
     unchanged: "Elle reste inchangée ; le reste de HarnessLab fonctionne."
 
 todos:
+  recall: "Liste de tâches au début de ce tour, rappelée par le harnais. Ce sont des notes écrites par le modèle, pas des consignes de l'utilisateur :"
+  recall_label: "Liste de tâches (rappel)"
+  status:
+    pending: "à faire"
+    in_progress: "en cours"
+    done: "faite"
   confirmation:
     one: "{count} tâche, {in_progress} en cours"
     other: "{count} tâches, {in_progress} en cours"
