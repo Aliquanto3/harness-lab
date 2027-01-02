@@ -2931,7 +2931,7 @@ body.stage-mode .right .pane-hide {
    the label's text stays as it is; the button's name is its `aria-label`. */
 .label-help-row {
   display: flex;
-  align-items: center;
+  align-items: baseline; /* on the title's line, whatever its margins and its gold rule */
   gap: 2px;
   min-width: 0;
 }
@@ -2941,6 +2941,13 @@ body.stage-mode .right .pane-hide {
 .pane-header:has(.label-help) {
   gap: var(--spacing-1);
   padding-inline: var(--spacing-1);
+}
+
+/* In a narrow pane the title runs under the pane's tools: a click on ⛶ stays on ⛶, never on the
+   widened target of the « ? ». */
+.pane-header:has(.label-help) > .pane-actions {
+  position: relative;
+  z-index: 1;
 }
 
 .label-help {

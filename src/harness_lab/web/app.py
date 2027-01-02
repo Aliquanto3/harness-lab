@@ -758,7 +758,8 @@ def create_app(
         """V1.5 story 6 (CAP-6): the harness glossary in the setting's language,
         `{language, terms: [{key, term, definition}], labels}`, terms in the order of the file,
         `labels` (K2) mapping a `data-i18n` key to a term; read by `glossary.js`.
-        An invalid translation gives French; an invalid French file, a 500."""
+        An invalid translation gives French; an invalid French file, a 500. An invalid or
+        missing list of labels only costs the « ? »: no label, said in the log."""
         language = app_session.language
         try:
             terms = glossary.load_terms(language)
@@ -766,10 +767,15 @@ def create_app(
             if language == config.DEFAULT_LANGUAGE:
                 raise
             language, terms = config.DEFAULT_LANGUAGE, glossary.load_terms("fr")
+        try:
+            labels = glossary.load_labels()
+        except (glossary.GlossaryError, OSError, ValueError) as exc:
+            log.warning("Libellés du glossaire illisibles, aucun « ? » : %s", exc)
+            labels = {}
         return {
             "language": language,
             "terms": [{"key": key, **entry} for key, entry in terms.items()],
-            "labels": glossary.load_labels(),
+            "labels": labels,
         }
 
     @app.get("/api/quiz")

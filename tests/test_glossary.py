@@ -406,13 +406,30 @@ def test_k2_every_label_exists_in_ui_yaml_and_every_term_in_the_glossary(lang):
 
 def test_k2_every_label_is_a_data_i18n_element_of_a_page():
     html = "".join((STATIC / f"{page}.html").read_text(encoding="utf-8") for page in PAGES)
-    for label in K2_LABELS:
+    for label in glossary.load_labels():
         assert f'data-i18n="{label}"' in html, label
 
 
 def test_k2_the_route_serves_the_labels():
     _, session = _session(language="de")
     assert _client(session).get("/api/glossary").json()["labels"] == K2_LABELS
+    session.close()
+
+
+@pytest.mark.parametrize("text", [None, "labels: {a.b: x\n", "labels: [a]\n"])
+def test_k2_an_unreadable_list_only_costs_the_help_buttons(tmp_path, monkeypatch, caplog, text):
+    _, session = _session(language="fr")
+    client = _client(session)
+    (tmp_path / "glossary.yaml").write_bytes((CONTENT / "glossary.yaml").read_bytes())
+    if text is not None:
+        (tmp_path / "glossary_labels.yaml").write_text(text, encoding="utf-8")
+    monkeypatch.setattr(config, "content_dir", lambda: tmp_path)
+    response = client.get("/api/glossary")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["labels"] == {}
+    assert "context_window" in {entry["key"] for entry in body["terms"]}
+    assert "glossary_labels.yaml" in caplog.text
     session.close()
 
 

@@ -31001,6 +31001,46 @@ def _k2_help(r: Run, term: str, label: str, lang: str = "fr"):
     return button
 
 
+def _k2_late_glossary(r: Run) -> None:
+    """K2: the glossary's answer comes after « Aller au contenu »: the title, moved beside its
+    « ? », keeps the focus."""
+    page = r.page
+    held: list = []
+    page.route("**/api/glossary", lambda route: held.append(route))
+    try:
+        page.goto(f"{r.stack.app_url}/mcp")
+        page.locator(".skip-link").focus()
+        page.keyboard.press("Enter")
+        expect(page.locator("#main-content")).to_be_focused(timeout=10_000)
+        before = page.locator(".label-help").count()
+        for _ in range(50):
+            if held:
+                break
+            page.wait_for_timeout(100)
+        for route in held:
+            route.continue_()
+        expect(page.locator(".label-help")).to_have_count(3, timeout=10_000)
+        focused = page.evaluate("() => document.activeElement?.id")
+        r.check(
+            before == 0 and focused == "main-content",
+            "K2 : glossaire arrivé tard, le titre atteint par le lien d'évitement garde le focus",
+            f"{before} « ? » avant ; focus : {focused}",
+        )
+    finally:
+        page.unroute_all(behavior="wait")
+
+
+# The pane tools hit at their centre by something else, each brought into view by its focus.
+_K2_COVERED_JS = """() => [...document.querySelectorAll('.pane-header:has(.label-help) button')]
+  .filter((b) => b.offsetParent && !b.disabled && !b.matches('.label-help'))
+  .filter((b) => {
+    b.focus();
+    const box = b.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    return hit?.matches('.label-help');
+  }).map((b) => `${b.closest('.pane').dataset.pane} ${b.className}`)"""
+
+
 def _k2_label_help(r: Run) -> None:
     """K2: a « ? » after each listed label, by mouse and keyboard, out of the names of the
     headings, columns and panels, and no line or header changed in the three languages."""
@@ -31086,6 +31126,7 @@ def _k2_label_help(r: Run) -> None:
                 page.locator(".label-help").count() == 0,
                 f"K2 : /{path} sans libellé listé, aucun « ? »",
             )
+        _k2_late_glossary(r)
         r.check(not errors, "K2 : aucune erreur dans la console", str(errors[:3]))
 
         for lang in ("fr", "en", "de"):
@@ -31115,6 +31156,14 @@ def _k2_label_help(r: Run) -> None:
                         "ni ne déborde du fait du « ? »",
                         str(bad or measures),
                     )
+                    if path in ("", "mcp"):
+                        covered = page.evaluate(_K2_COVERED_JS)
+                        r.check(
+                            not covered,
+                            f"K2 : {lang} /{path} à {width} x {height}, aucun « ? » sur un bouton "
+                            "de volet",
+                            str(covered),
+                        )
             page.set_viewport_size({"width": 1366, "height": 768})
             page.goto(f"{url}/mcp")
             expect(page.locator(".label-help")).to_have_count(3, timeout=10_000)

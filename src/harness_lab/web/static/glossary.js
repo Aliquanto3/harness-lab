@@ -445,8 +445,12 @@ function labelHelp(host) {
   } else if (help.previousElementSibling !== host) {
     const row = document.createElement("div");
     row.className = "label-help-row";
+    // Moving a node blurs it: a heading focused by « Aller au contenu » or by a card, before the
+    // glossary's answer came, keeps the focus.
+    const focused = document.activeElement === host;
     host.replaceWith(row);
     row.append(host, help);
+    if (focused) host.focus({ preventScroll: true });
   }
 }
 
