@@ -612,3 +612,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 13:34 · J8 · fusion · PR #278 MERGED · e0c902d8
 - 2027-01-02 13:38 · P1 · dev · fini (Sonnet) : write_todos, todo_updated, option tools.todos ; E2E 92/0 ; PR #445 · 1d91846d
 - 2027-01-02 13:38 · P1 · second-avis · lancé (Haiku) · 1d91846d
+- 2027-01-02 13:42 · P1 · second-avis · 2 medium (méta-outil accepté depuis un cas de séance à option éteinte ; liste « du tour » ou de la séance), 4 low · 1d91846d
