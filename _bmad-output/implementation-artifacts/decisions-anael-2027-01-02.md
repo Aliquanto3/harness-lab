@@ -46,3 +46,13 @@ Hors liste, accepté : jauge, bilan « Dépense », pages RAG et LLM (libellés 
 - Q4 : fermer `index.sqlite` avant `erase_all` (Windows) ; `erase_doc` ne purge pas l'index et n'annule pas une construction (seul `erase_all` incrémente `_erasures`) ; le balayage ne vise que `doc_*.tmp`.
 - Q5 : bidi, caractères invisibles et texte Word masqué à signaler ; `suspect_chunks` null si non compté ; tout nouveau champ de `UserDoc` a un défaut.
 - Lot I : `_owner_id` à donner par séance (serveur partagé).
+
+## J10 : quand redemander l'accord avant d'envoyer le corpus (décidé le 2027-01-02)
+
+Réponse d'Anaël : « Si le contenu change » (option A).
+
+- Un seul accord par séance pour le même modèle, la même langue et les mêmes documents.
+- Redemandé si l'un des trois change, ou après un redémarrage de l'application.
+- Reconstruire le même index ne redemande rien ; le plafond de dépense est toujours contrôlé avant l'envoi.
+- Remplace, pour J9, la lecture stricte « toute reconstruction la redemande ».
+- Prix ou taux de change modifié : redemandé aussi (choix de l'orchestrateur, plus prudent : le coût affiché ne serait plus celui accepté).
