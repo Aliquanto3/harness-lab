@@ -639,3 +639,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 14:16 · K10 · dev · PR 449 ouverte ; E2E 89/0 sans garde-fous, 37/0 avec ; second avis lancé ; à trancher : dire à l'écran que rien ne se coche tant qu'un scénario guidé reste actif · a6db2721
 - 2027-01-02 14:16 · run · décision · Anaël porte le seuil d'alerte du pool non paginé de 6 à 8 Go pour ce run, avec au moins 8 Go de RAM libre, sinon aucun nouvel agent et le prévenir ; relevé : 4,41 Go (le 5,4 noté avant additionnait le pool paginé) · -
 - 2027-01-02 14:18 · L2 · review · passe 1 : 5 low corrigés (reset et Annuler, fenêtre d'une cible active, moteur auxiliaire rouvert si l'entrée change, clé retirée), 2 reports à L3, E2E 109/0 ; CI attendue avant fusion · 00a7bd01
+- 2027-01-02 14:18 · L3 · dev · lancé (Opus) depuis L2 relue, non fusionnée ; 16,3 Go libres, non paginé 4,47 Go · 00a7bd01
