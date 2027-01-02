@@ -678,3 +678,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 15:13 · K10 · fusion · conflit E2E avec K6 résolu, fonctions intactes ; CI relancée · 99303e2e
 - 2027-01-02 15:21 · Q1 · CI · verte · fa699394
 - 2027-01-02 15:21 · Q1 · fusion · PR #448 MERGED · 70983a4c
+- 2027-01-02 15:22 · K10 · E2E · défis puis facture : 70/0 deux fois, deux défauts de test corrigés ; main fusionné, CI relancée · 550847f5
