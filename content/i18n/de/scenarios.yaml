@@ -1188,10 +1188,10 @@ scenarios:
       - "Optional: Senden Sie den ersten Prompt erneut."
     guide_steps:
       - {target: "page:/diagnostic", done_when: "manual", optional: true}
-      - {target: "send", done_when: "turn_completed:1", action: "send:0", optional: true}
-      - {target: "send", done_when: "turn_completed:2", action: "send:1", optional: true}
-      - {target: "send", done_when: "turn_completed:3", action: "send:2", optional: true}
-      - {target: "send", done_when: "turn_completed:4", action: "send:3", optional: true}
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0", optional: true}
+      - {target: "chip:1", done_when: "turn_completed:2", action: "send:1", optional: true}
+      - {target: "chip:2", done_when: "turn_completed:3", action: "send:2", optional: true}
+      - {target: "chip:3", done_when: "turn_completed:4", action: "send:3", optional: true}
       - {target: "spend", done_when: "spend_opened", action: "open_spend", optional: true}
       - {target: "clear", done_when: "conversation_cleared", action: "clear", optional: true}
       - {target: "chip:0", done_when: "turn_completed:5", action: "send:0", optional: true}
@@ -1214,8 +1214,9 @@ scenarios:
       Preise angibt: Die Aufrufe sind kostenpflichtig. Die von HarnessLab angezeigten Beträge sind
       Schätzungen anhand der angegebenen Preise, nennen Sie sie nicht aus dem Gedächtnis. Erklären
       Sie die Ausgabenobergrenze der Sitzung (`max_session_usd` in harness-lab.toml), ohne sie zu
-      erreichen: Sie steht unten in der Bilanz „Ausgaben“. Die Tokens jedes Aufrufs stehen in der Orchestrierung, wenn man die früheren Runden
-      aufklappt, oder unter „Aktivität“, Zeile für Zeile.
+      erreichen: Sie steht unten in der Bilanz „Ausgaben“. Die gelesenen Tokens jedes Aufrufs stehen
+      in „Orchestrierung“ auf seiner Zeile („N gelesen“), sobald die früheren Runden aufgeklappt
+      sind, oder unter „Aktivität“, Zeile für Zeile.
     model_need: cloud_priced
     bricks: [short_memory, system_prompt]
     prompts:

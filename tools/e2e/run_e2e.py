@@ -43608,9 +43608,9 @@ def _facture_inputs(r: Run, calls: int) -> list[int]:
 
 
 def _facture_read(r: Run, turns: int) -> list[tuple[str, int]]:
-    """« Lu » of each turn's call, where the instructions send: each folded turn, then each
-    folded call, unfolded by clicks. The mark (« ≈ » on an estimate, none on a provider's
-    `usage`) and the tokens."""
+    """The tokens read by each turn's call, where the instructions send: « N lus » on the call's
+    line, once its turn is unfolded: no other click. The mark (« ≈ » on an estimate, none on
+    a provider's `usage`) and the tokens."""
     groups = r.page.locator(_TURN_GROUPS)
     expect(groups).to_have_count(turns, timeout=5000)
     found = []
@@ -43619,12 +43619,13 @@ def _facture_read(r: Run, turns: int) -> list[tuple[str, int]]:
         head = group.locator(":scope > .turn-group-head")
         if head.get_attribute("aria-expanded") == "false":
             head.click()
-        row = group.locator('.call-figures tr[data-kind="read"]')
-        if not row.is_visible():
-            group.locator(".turn-step-line").filter(has_text="Appelle le modèle").click()
-        expect(row).to_be_visible(timeout=5000)
-        said = re.search(r"Lu\s+(≈\s)?([\d\s]+?)\stokens", row.inner_text())
-        assert said, row.inner_text()
+        line = group.locator(".turn-step-line").filter(has_text="Appelle le modèle")
+        if index < turns - 1:  # the last turn's call stays unfolded under its line
+            expect(line).to_have_attribute("aria-expanded", "false", timeout=5000)
+        figure = line.locator(".turn-step-figure")
+        expect(figure).to_be_visible(timeout=5000)
+        said = re.match(r"(≈\s*)?(\d[\d\s]*?)\slus\b", figure.inner_text().strip())
+        assert said, figure.inner_text()
         found.append(("≈ " if said[1] else "", int("".join(said[2].split()))))
     return found
 
@@ -43632,7 +43633,8 @@ def _facture_read(r: Run, turns: int) -> list[tuple[str, int]]:
 def s_facture(r: Run) -> None:
     """K6: « La facture » by clicks alone. On a local model, K5's box and the first step say why
     and « Scénario suivant » is offered; on the fake priced cloud model, the input grows from a
-    call to the next, then falls back after « Vider la conversation »."""
+    call to the next, then falls back after « Vider la conversation ». A call the provider refuses
+    says why in the conversation and leaves the way on."""
     page = r.page
     _v7_start(r)
     texts = _scenarios_yaml()["scenarios"]["invoice"]["do_steps_text"]
@@ -43674,9 +43676,29 @@ def s_facture(r: Run) -> None:
         r.check(box.is_hidden(), "La facture, cloud avec prix : aucun encadré")
         line = _v7_line(r)
         r.check(line["role"] == "next", "La facture : « Scénario suivant » offert", str(line))
+        page.fill("#composer-input", "Bonjour [erreur401]")
+        seq = r.ev.mark()
+        page.click("#composer-send")
+        ended = r.ev.wait("turn_ended", seq)
+        r.wait_idle()
+        line = _v7_line(r)
+        r.check(
+            ended["payload"]["status"] == "error"
+            and "Clé refusée" in r.last_answer()
+            and page.locator("#chat .bubble-model").last.is_visible()
+            and line["role"] == "next"
+            and page.evaluate(_V1_HIT_JS),
+            "La facture, clé refusée : la raison dans la conversation, « Scénario suivant » offert",
+            f"{line} {r.last_answer()[:200]}",
+        )
+        r.shot("k6-cle-refusee")
+        r.launch("invoice")
         for index in range(4):
             send(index)
             at(index + 2 if index < 3 else 5)
+            if index < 3:
+                chip = page.locator("#suggested-prompts button").nth(index + 1)
+                expect(chip).to_have_class(re.compile("guide-target"), timeout=5000)
         page.click("#bar-spend-toggle")
         expect(page.locator("#bar-spend-panel")).to_be_visible(timeout=5000)
         at(6)
@@ -43685,7 +43707,7 @@ def s_facture(r: Run) -> None:
         r.check(
             [g for g, _ in read] == ["≈ "] * 4
             and [n for _, n in read] == sorted({n for _, n in read}),
-            "La facture : « Lu » estimé, croissant",
+            "La facture : « ≈ N lus » (estimé) sur la ligne de chaque appel, croissant",
             str(read),
         )
         r.shot("k6-orchestration")
@@ -43720,7 +43742,7 @@ def s_facture(r: Run) -> None:
         read = _facture_read(r, 2)
         r.check(
             [g for g, _ in read] == [""] * 2 and read[0][1] < read[1][1],
-            "La facture : « Lu » avec l'usage du fournisseur, croissant",
+            "La facture : « N lus » sans « ≈ » (usage du fournisseur), croissant",
             str(read),
         )
     finally:

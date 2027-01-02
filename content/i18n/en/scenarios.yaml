@@ -1133,10 +1133,10 @@ scenarios:
       - "Optional: send the first prompt again."
     guide_steps:
       - {target: "page:/diagnostic", done_when: "manual", optional: true}
-      - {target: "send", done_when: "turn_completed:1", action: "send:0", optional: true}
-      - {target: "send", done_when: "turn_completed:2", action: "send:1", optional: true}
-      - {target: "send", done_when: "turn_completed:3", action: "send:2", optional: true}
-      - {target: "send", done_when: "turn_completed:4", action: "send:3", optional: true}
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0", optional: true}
+      - {target: "chip:1", done_when: "turn_completed:2", action: "send:1", optional: true}
+      - {target: "chip:2", done_when: "turn_completed:3", action: "send:2", optional: true}
+      - {target: "chip:3", done_when: "turn_completed:4", action: "send:3", optional: true}
       - {target: "spend", done_when: "spend_opened", action: "open_spend", optional: true}
       - {target: "clear", done_when: "conversation_cleared", action: "clear", optional: true}
       - {target: "chip:0", done_when: "turn_completed:5", action: "send:0", optional: true}
@@ -1157,8 +1157,8 @@ scenarios:
       prices: the calls are paid. The amounts HarnessLab shows are estimates from the declared
       prices, do not quote them from memory. Explain the session spending cap (`max_session_usd` in
       harness-lab.toml) without reaching it: it is recalled at the bottom of the “Spend” summary.
-      The tokens of each call are read in Orchestration, by unfolding the earlier turns, or in
-      “Activity”, line by line.
+      The tokens read by each call are on its line in Orchestration (“N read”), once the earlier
+      turns are unfolded, or in “Activity”, line by line.
     model_need: cloud_priced
     bricks: [short_memory, system_prompt]
     prompts:
