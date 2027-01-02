@@ -619,3 +619,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 13:45 · K6 · attente humaine · deux phrases de la consigne à corriger (lecture dans Orchestration ; « plafond de dépense ») · bd926711
 - 2027-01-02 13:47 · L2 · dev · fini (Opus) : targets.py, 32 tests, E2E 148/0 ; PR #447 · 9c76ee91
 - 2027-01-02 13:47 · L2 · second-avis · lancé (Haiku) · 9c76ee91
+- 2027-01-02 13:48 · K6 · second-avis · 3 medium (« Orchestrierung » en allemand ; regex E2E facture à vérifier, l'agent la dit verte ; « vous payez à nouveau » ignore le cache du fournisseur), 3 low · bd926711
