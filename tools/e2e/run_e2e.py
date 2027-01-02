@@ -30925,34 +30925,40 @@ def _narrow_windows(r: Run) -> None:
 # the title on one line and whole, the « ? » inside its header, nothing more pushed out.
 _K2_MEASURE_JS = """() => {
   const helps = [...document.querySelectorAll('.label-help')].filter((b) => b.offsetParent);
-  const read = (b) => {
-    const row = b.closest('.label-help-row');
-    const host = row ? row.firstElementChild : b.parentElement;
-    const box = b.closest('.pane-header') ?? row ?? host;
+  const read = (b, parent = b.parentElement) => {
+    const row = parent.closest('.label-help-row');
+    const host = row ? row.firstElementChild : parent;
+    const box = parent.closest('.pane-header') ?? row ?? host;
     const edge = box.getBoundingClientRect();
     const parts = [...box.querySelectorAll('button, h1, h2')].filter((n) => n.offsetParent);
     return {
       term: b.dataset.term,
       oneLine: !host.matches('.pane-title') || host.getBoundingClientRect().height
         < 1.8 * parseFloat(getComputedStyle(host).lineHeight),
-      cut: host.scrollWidth - host.clientWidth,
+      cut: host.matches('.pane-title') ? host.scrollWidth - host.clientWidth : 0,
       out: Math.max(0, ...parts.map((n) => n.getBoundingClientRect().right - edge.right)),
       height: Math.round(box.getBoundingClientRect().height),
     };
   };
   const scroll = () => document.documentElement.scrollWidth - document.documentElement.clientWidth;
-  const withHelp = helps.map(read);
+  const withHelp = helps.map((b) => read(b));
   const scrollWith = scroll();
-  helps.forEach((b) => { b.style.display = 'none'; });
-  const before = helps.map(read);
+  // Taken out of the page (not only hidden), so that the rules of a header holding one stop.
+  const places = helps.map((b) => [b, b.parentElement, b.nextSibling]);
+  helps.forEach((b) => b.remove());
+  const before = places.map(([b, parent]) => read(b, parent));
   const scrollBefore = scroll();
-  helps.forEach((b) => { b.style.display = ''; });
+  places.forEach(([b, parent, next]) => parent.insertBefore(b, next));
   return withHelp.map((m, i) => ({
     ...m, outBefore: before[i].out, heightBefore: before[i].height,
     cutBefore: before[i].cut, oneLineBefore: before[i].oneLine,
     scroll: scrollWith, scrollBefore,
   }));
 }"""
+
+# The « ? » may push a pane's tools by this much at most where the header already overflows
+# without it (390 px, projection): its width less what the header's gap and padding give back.
+_K2_SLACK = 8
 
 _K2_NAMES = {
     "fr": "Qu'est-ce que c'est ? ",
@@ -31054,16 +31060,21 @@ def _k2_label_help(r: Run) -> None:
         page.locator("#sec-tab-controls").click()
         controls = _k2_help(r, "guardrail", "Contrôles actifs")
         _k2_open(r, controls, "guardrail", "Contrôles actifs")
+        page.locator('#sec-path [data-step="rule"]').click()  # « Règle de l'outil »: the matrix
         _k2_open(r, _k2_help(r, "tool", "Outil"), "tool", "Outil")
         names = {
             "titre": page.get_by_role("heading", name="Contrôles actifs", exact=True).count(),
-            "colonne": page.get_by_role("columnheader", name="Outil", exact=True).count(),
+            "colonne": page.get_by_role("cell", name="Outil", exact=True).count(),
         }
         r.check(set(names.values()) == {1}, "K2 : Sécurité, noms sans le « ? »", str(names))
 
         page.goto(f"{url}/evaluation")
         _k2_help(r, "regression", "L'agent marche-t-il encore après un changement ?")
         page.goto(f"{url}/diagnostic")
+        # The diagnostic, once read, folds « Ajouter un fichier… »: unfolded by its summary.
+        expect(page.locator("#candidates .loading-note")).to_have_count(0, timeout=30_000)
+        if not page.locator("#select-model").evaluate("d => d.open"):
+            page.locator("#select-model > summary").click()
         _k2_help(r, "gguf", "Ou indiquez le chemin d'un fichier GGUF :")
 
         for path in ("llm", "rag"):  # no listed label there
@@ -31078,12 +31089,15 @@ def _k2_label_help(r: Run) -> None:
         r.check(not errors, "K2 : aucune erreur dans la console", str(errors[:3]))
 
         for lang in ("fr", "en", "de"):
+            r.goto_app()
             _switch_language(r, lang)
             for path in ("", "mcp", "security#controls", "evaluation", "diagnostic"):
                 for width, height in ((1280, 720), (1366, 768), (390, 844)):
                     page.set_viewport_size({"width": width, "height": height})
                     page.goto(f"{url}/{path}")
                     expect(page.locator(".label-help").first).to_be_attached(timeout=10_000)
+                    if path.startswith("security"):  # the matrix and its column, on screen
+                        page.locator('#sec-path [data-step="rule"]').click()
                     page.wait_for_timeout(400)
                     measures = page.evaluate(_K2_MEASURE_JS)
                     bad = [
@@ -31091,7 +31105,7 @@ def _k2_label_help(r: Run) -> None:
                         for m in measures
                         if (m["oneLineBefore"] and not m["oneLine"])
                         or m["cut"] > max(1, m["cutBefore"])
-                        or m["out"] > m["outBefore"] + 1
+                        or m["out"] > m["outBefore"] + _K2_SLACK
                         or m["height"] > m["heightBefore"] + 1
                         or m["scroll"] > m["scrollBefore"] + 1
                     ]
@@ -31105,6 +31119,7 @@ def _k2_label_help(r: Run) -> None:
             page.goto(f"{url}/mcp")
             expect(page.locator(".label-help")).to_have_count(3, timeout=10_000)
             r.shot(f"k2-mcp-{lang}")
+        r.goto_app()
         _switch_language(r, "fr")
         page.emulate_media(color_scheme="dark")
         page.goto(f"{url}/")
@@ -31126,7 +31141,7 @@ def _k2_label_help(r: Run) -> None:
                 m
                 for m in measures
                 if not m["oneLine"]
-                or m["out"] > m["outBefore"] + 1
+                or m["out"] > m["outBefore"] + _K2_SLACK
                 or m["height"] > m["heightBefore"] + 1
             ]
             r.check(

@@ -2932,8 +2932,15 @@ body.stage-mode .right .pane-hide {
 .label-help-row {
   display: flex;
   align-items: center;
-  gap: var(--spacing-1);
+  gap: 2px;
   min-width: 0;
+}
+
+/* A pane's header gives the « ? » most of its width from its own gap and padding, so that the
+   pane's tools do not wrap on one more line for it. */
+.pane-header:has(.label-help) {
+  gap: var(--spacing-1);
+  padding-inline: var(--spacing-1);
 }
 
 .label-help {
@@ -2941,9 +2948,9 @@ body.stage-mode .right .pane-hide {
   box-sizing: border-box;
   display: inline-grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
-  margin: 0;
+  width: 18px;
+  height: 18px;
+  margin: -4px 0; /* never taller than the line of its label */
   padding: 0;
   background: var(--color-surface-raised);
   color: var(--color-ink-soft);
@@ -2959,7 +2966,7 @@ body.stage-mode .right .pane-hide {
 .label-help::before {
   content: "";
   position: absolute;
-  inset: calc((24px - var(--spacing-hit-target-min)) / 2);
+  inset: calc((18px - var(--spacing-hit-target-min)) / 2);
 }
 
 .label-help::after {
@@ -2968,6 +2975,7 @@ body.stage-mode .right .pane-hide {
 
 th > .label-help,
 legend > .label-help {
+  display: inline-grid;
   margin-left: var(--spacing-1);
   vertical-align: middle;
 }
