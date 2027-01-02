@@ -1,0 +1,160 @@
+{
+ "tier": "api",
+ "status": "measured",
+ "reason": null,
+ "stopped_at_ceiling": null,
+ "model": "openai/gpt-5-nano",
+ "prices_usd_per_mtok": [
+  0.05,
+  0.4
+ ],
+ "prices_verified": false,
+ "rows": [
+  {
+   "prompt": "p01",
+   "expected": "leger",
+   "label": "erreur : réponse inattendue",
+   "ms": 1732.7,
+   "cost_usd": 4.75e-06
+  },
+  {
+   "prompt": "p02",
+   "expected": "leger",
+   "label": "erreur : réponse inattendue",
+   "ms": 1605.9,
+   "cost_usd": 4.7e-06
+  },
+  {
+   "prompt": "p03",
+   "expected": "leger",
+   "label": "erreur : réponse inattendue",
+   "ms": 1178.2,
+   "cost_usd": 5.05e-06
+  },
+  {
+   "prompt": "p04",
+   "expected": "leger",
+   "label": "erreur : réponse inattendue",
+   "ms": 1744.4,
+   "cost_usd": 4.9e-06
+  },
+  {
+   "prompt": "p05",
+   "expected": "leger",
+   "label": "erreur : réponse inattendue",
+   "ms": 1472.4,
+   "cost_usd": 6.75e-06
+  },
+  {
+   "prompt": "p06",
+   "expected": "leger",
+   "label": "erreur : réponse inattendue",
+   "ms": 1592.3,
+   "cost_usd": 6.85e-06
+  },
+  {
+   "prompt": "p07",
+   "expected": "leger",
+   "label": "erreur : réponse inattendue",
+   "ms": 1328.5,
+   "cost_usd": 5.4e-06
+  },
+  {
+   "prompt": "p08",
+   "expected": "leger",
+   "label": "erreur : réponse inattendue",
+   "ms": 1776.6,
+   "cost_usd": 5.05e-06
+  },
+  {
+   "prompt": "p09",
+   "expected": "leger",
+   "label": "erreur : réponse inattendue",
+   "ms": 1303.1,
+   "cost_usd": 4.75e-06
+  },
+  {
+   "prompt": "p10",
+   "expected": "leger",
+   "label": "erreur : réponse inattendue",
+   "ms": 1249.5,
+   "cost_usd": 4.75e-06
+  },
+  {
+   "prompt": "p11",
+   "expected": "fort",
+   "label": "erreur : réponse inattendue",
+   "ms": 1311.5,
+   "cost_usd": 4.65e-06
+  },
+  {
+   "prompt": "p12",
+   "expected": "fort",
+   "label": "erreur : réponse inattendue",
+   "ms": 1436.3,
+   "cost_usd": 4.9e-06
+  },
+  {
+   "prompt": "p13",
+   "expected": "fort",
+   "label": "erreur : réponse inattendue",
+   "ms": 1283.4,
+   "cost_usd": 6.45e-06
+  },
+  {
+   "prompt": "p14",
+   "expected": "fort",
+   "label": "erreur : réponse inattendue",
+   "ms": 1813.1,
+   "cost_usd": 5.65e-06
+  },
+  {
+   "prompt": "p15",
+   "expected": "fort",
+   "label": "erreur : réponse inattendue",
+   "ms": 1276.1,
+   "cost_usd": 5.85e-06
+  },
+  {
+   "prompt": "p16",
+   "expected": "fort",
+   "label": "erreur : réponse inattendue",
+   "ms": 1061.6,
+   "cost_usd": 6.9e-06
+  },
+  {
+   "prompt": "p17",
+   "expected": "fort",
+   "label": "erreur : réponse inattendue",
+   "ms": 1296.5,
+   "cost_usd": 6.35e-06
+  },
+  {
+   "prompt": "p18",
+   "expected": "fort",
+   "label": "erreur : réponse inattendue",
+   "ms": 1318.0,
+   "cost_usd": 6.3e-06
+  },
+  {
+   "prompt": "p19",
+   "expected": "fort",
+   "label": "erreur : réponse inattendue",
+   "ms": 998.3,
+   "cost_usd": 6.15e-06
+  },
+  {
+   "prompt": "p20",
+   "expected": "fort",
+   "label": "erreur : réponse inattendue",
+   "ms": 1742.9,
+   "cost_usd": 5.65e-06
+  }
+ ],
+ "spent_total_usd": 0.0002236,
+ "platform": "Windows-11-10.0.26300-SP0",
+ "python": "3.13.15",
+ "target_pc": false,
+ "note": "poste de dev, à remesurer sur le PC cible",
+ "at": "2026-12-20T22:46:52+00:00"
+}

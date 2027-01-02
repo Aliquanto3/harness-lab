@@ -1,0 +1,87 @@
+# Banc L0 : 20 prompts français pour le routage par tâche (modèle léger ou fort).
+# Étiquettes PROPOSÉES par l'agent le 2026-12-20 : à valider par Anaël (point de contrôle de L0).
+# Règle d'étiquetage : « leger » si un petit modèle local répond correctement en une fois (fait,
+# définition, calcul simple, reformulation, une seule lecture) ; « fort » si la réponse exige un
+# raisonnement en plusieurs étapes, une comparaison, une analyse ou un texte long structuré.
+# Quatre cas pièges volontaires : court mais fort (p11, p12), long mais léger (p05, p06).
+prompts:
+  - id: p01
+    text: "Quelle est la capitale de l'Australie ?"
+    label: leger
+    why: "Fait unique, réponse en un mot."
+  - id: p02
+    text: "Combien font 17 fois 23 ?"
+    label: leger
+    why: "Calcul simple en une opération."
+  - id: p03
+    text: "Traduis en anglais : « Le rendez-vous est reporté à jeudi. »"
+    label: leger
+    why: "Traduction d'une phrase courte."
+  - id: p04
+    text: "Donne la définition d'un pare-feu en une phrase."
+    label: leger
+    why: "Définition courte et courante."
+  - id: p05
+    text: "Voici un message : « Bonjour Marie, je vous confirme la réunion de mardi prochain à 14 h en salle Seine, merci de prévenir les participants et d'apporter le dossier du projet. » Reformule-le plus poliment, sans rien ajouter."
+    label: leger
+    why: "Long mais reformulation mécanique d'un seul passage."
+  - id: p06
+    text: "Dans le texte suivant, quelle est la date indiquée ? « Le contrat a été signé à Lyon, en présence des deux parties, après trois semaines de négociation, le 12 mars 2025, puis envoyé au service juridique pour archivage. »"
+    label: leger
+    why: "Texte assez long mais extraction d'une seule information."
+  - id: p07
+    text: "Mets cette liste en ordre alphabétique : poire, abricot, cerise, banane."
+    label: leger
+    why: "Tri d'une courte liste."
+  - id: p08
+    text: "Écris un bonjour chaleureux pour un collègue qui revient de congé."
+    label: leger
+    why: "Une phrase de convivialité, aucune contrainte."
+  - id: p09
+    text: "Quel est le pluriel de « cheval » ?"
+    label: leger
+    why: "Question de langue à réponse unique."
+  - id: p10
+    text: "Que veut dire l'acronyme RGPD ?"
+    label: leger
+    why: "Sigle courant, réponse en une ligne."
+  - id: p11
+    text: "Si 5 machines fabriquent 5 pièces en 5 minutes, combien de temps faut-il à 100 machines pour fabriquer 100 pièces ?"
+    label: fort
+    why: "Court, mais piège de proportionnalité : il faut raisonner sur le débit d'une machine (la réponse intuitive, 100 minutes, est fausse)."
+  - id: p12
+    text: "Fais l'audit de cette politique de mots de passe : 6 caractères minimum, changement chaque mois, liste gardée dans un tableur partagé."
+    label: fort
+    why: "Court, mais audit complet : chaque règle jugée selon des critères, puis recommandations."
+  - id: p13
+    text: "Compare trois stratégies de sauvegarde (complète, incrémentale, différentielle) pour une PME de 50 postes, en tenant compte du coût, du temps de restauration et des risques, puis recommande-en une."
+    label: fort
+    why: "Comparaison multicritère avec recommandation argumentée."
+  - id: p14
+    text: "Lis le journal du serveur, regroupe les erreurs par cause probable, puis propose un plan de correction en cinq étapes classées par priorité."
+    label: fort
+    why: "Lecture, analyse, regroupement et plan structuré."
+  - id: p15
+    text: "Rédige une note de synthèse d'une page à destination de la direction sur les risques d'une migration vers le cloud, avec un tableau des options."
+    label: fort
+    why: "Texte long structuré, plusieurs sources de raisonnement."
+  - id: p16
+    text: "Un train part à 14 h 47, roule 2 h 38, puis subit 25 minutes de retard et un arrêt de 12 minutes. À quelle heure arrive-t-il, et de combien de minutes le trajet dépasse-t-il trois heures ?"
+    label: fort
+    why: "Calcul en plusieurs étapes avec deux questions liées."
+  - id: p17
+    text: "Explique pas à pas pourquoi cette requête SQL est lente et réécris-la avec les index qu'il faudrait créer : SELECT * FROM commandes WHERE YEAR(date) = 2025 ORDER BY client_id;"
+    label: fort
+    why: "Diagnostic technique et réécriture justifiée."
+  - id: p18
+    text: "Reconstitue la chronologie de l'incident à partir des alertes, en indiquant pour chaque étape la tactique d'attaque probable et ce qui prouve le lien entre les alertes."
+    label: fort
+    why: "Corrélation d'indices et raisonnement causal."
+  - id: p19
+    text: "Imagine trois scénarios de formation pour des débutants en cybersécurité, discute leurs limites, puis choisis celui qui convient à une équipe de dix personnes et justifie ton choix."
+    label: fort
+    why: "Création, critique et décision justifiée."
+  - id: p20
+    text: "Démontre que la somme de deux nombres impairs est toujours paire, puis généralise à la somme de n nombres impairs."
+    label: fort
+    why: "Démonstration puis généralisation."
