@@ -722,3 +722,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 16:36 · Q2 · CI · verte ; revue passe 1 en cours · 5c789978
 - 2027-01-02 16:37 · J10 · dev · accord unique par séance fait, E2E 45/0 et 64/0 ; second avis du delta lancé · ea47c3a6
 - 2027-01-02 16:38 · Q2 · review · passe 1 : 2 medium (confirmation muette sur le Journal, test de balayage absent) et 4 low corrigés, aucune fuite ; pas de passe 2 (texte et test), E2E rejoués après fusion de main ; fusion dès CI verte · cc4df641
+- 2027-01-02 16:40 · J10 · second-avis · delta : aucun envoi du corpus sans accord trouvé, 1 medium (question envoyée après un redémarrage, hérité de J9), 6 low ; revue passe 2 lancée · ea47c3a6
