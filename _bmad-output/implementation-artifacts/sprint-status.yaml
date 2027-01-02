@@ -127,7 +127,7 @@ development_status:
   m4-agent-distant-a2a-boucle-locale: backlog
   p0-banc-modele-planifie-t-il: done
   p1-planification-meta-outil-write-todos: done
-  p2-planification-liste-cocher-vue-humain: review
+  p2-planification-liste-cocher-vue-humain: done
   p3-sous-agents-roles-catalogue-agents: in-progress
   p4-sous-agents-roles-roles-carte: backlog
   p5-regles-permission-h1-h5-table: done

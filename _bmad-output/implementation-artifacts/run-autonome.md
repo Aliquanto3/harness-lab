@@ -711,3 +711,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 16:13 · Q2 · second-avis · 1 medium (le Journal garde des extraits après l'effacement), 2 low, aucune sortie vers le cloud trouvée ; revue passe 1 lancée (Opus) · 5c789978
 - 2027-01-02 16:18 · jeton-github · review · passe 2 : 2 medium corrigés (bon jeton effacé après un arrêt brutal, connexion non enregistrée non dite), E2E 30/0 ; passe 3 lancée · c61d735c
 - 2027-01-02 16:19 · P2 · CI · verte · 3ddee932
+- 2027-01-02 16:19 · P2 · fusion · PR #454 MERGED · ba29f0fb
