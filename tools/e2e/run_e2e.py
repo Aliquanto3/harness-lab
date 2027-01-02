@@ -27492,6 +27492,12 @@ def _rag_lab_user_docs(r: Run, folder: Path) -> None:
     page.keyboard.press("Enter")
     confirm = page.locator("#rag-user-confirm")
     expect(confirm).to_be_visible()
+    r.check(
+        "Le Journal garde en mémoire" in confirm.inner_text()
+        and "redémarrez ensuite HarnessLab" in confirm.inner_text(),
+        "La confirmation dit ce que le Journal garde, et comment finir",
+        confirm.inner_text(),
+    )
     page.keyboard.press("Escape")
     expect(confirm).to_be_hidden()
     r.check(
@@ -27538,6 +27544,7 @@ def _rag_lab_user_docs(r: Run, folder: Path) -> None:
     r.check(True, "« Effacer mes documents » reste actif quand la liste est vide")
 
     _user_docs_waiting(r, ship)
+    _user_docs_names(r, secret)
 
     page.click("#rag-tab-discover")
     expect(page.locator("#rag-disc-user-docs")).to_contain_text("toujours Exemplia")
@@ -27602,6 +27609,59 @@ def _user_docs_waiting(r: Run, file: Path) -> None:
     page.click("#rag-user-erase")
     page.click("#rag-user-erase-yes")
     expect(page.locator("#rag-user-list li")).to_have_count(0, timeout=40_000)
+
+
+def _user_docs_names(r: Run, secret: str) -> None:
+    """Trapped file names (HTML, a right-to-left mark, 190 characters in one word): shown as
+    text, without the mark, and nothing wider than a page of 390 px, in the panel, while a file
+    is read, and in a run's results. All erased at the end."""
+    page = r.page
+    marked = "facture\u202etxt.exe.txt"
+    names = ["<img src=x onerror=alert(1)>.txt", marked, "A" * 190 + ".txt"]
+    held: list[Any] = []
+    hold = lambda route: (  # noqa: E731
+        held.append(route)
+        if route.request.method == "POST" and "A" * 190 in (route.request.post_data or "")
+        else route.continue_()
+    )
+    page.route("**/api/user_docs", hold)
+    files = [{"name": n, "mimeType": "text/plain", "buffer": (secret * 12).encode()} for n in names]
+    page.set_viewport_size({"width": 390, "height": 800})
+    with page.expect_file_chooser() as chooser:
+        page.click("#rag-user-import")
+    chooser.value.set_files(files)
+    wide = "() => document.documentElement.scrollWidth"
+    expect(page.locator("#rag-user-import-d1-why")).to_contain_text("AAAA", timeout=60_000)
+    reading = page.evaluate(wide)
+    held[0].continue_()
+    rows = page.locator("#rag-user-list li")
+    expect(rows).to_have_count(3, timeout=60_000)
+    page.unroute("**/api/user_docs", hold)
+    said = page.locator("#rag-user-said")
+    shown = said.inner_text() + page.locator("#rag-user-list").inner_text()
+    r.check(
+        "\u202e" not in shown
+        and "facturetxt.exe.txt" in said.inner_text()
+        and page.locator("#rag-user-docs img").count() == 0,
+        "Noms piégés : ni HTML ni marque de sens de lecture, dans la liste et les messages",
+        repr(shown[:200]),
+    )
+    listed = page.evaluate(wide)
+    page.click("#rag-corpus-user")
+    _rag_lab_run(r, "Où est le coffre de Zorglub ?")
+    _focus_of(r, "vector_search")
+    found = page.evaluate(wide)
+    images = page.locator("#rag-focus img[src='x'], #rag-results img[src='x']").count()
+    r.check(
+        max(reading, listed, found) <= 390 and images == 0,
+        "390 px : un nom de 190 caractères n'élargit ni le panneau ni les résultats",
+        f"lecture {reading}, liste {listed}, résultats {found} px ; {images} image(s)",
+    )
+    r.shot_element("q2-mes-documents-noms-390", "#rag-user-docs")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    page.click("#rag-user-erase")
+    page.click("#rag-user-erase-yes")
+    expect(rows).to_have_count(0, timeout=40_000)
 
 
 def s_rag_lab_sheets(r: Run) -> None:

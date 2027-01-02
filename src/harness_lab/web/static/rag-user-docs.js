@@ -88,6 +88,10 @@ function say(line, isError = false) {
 
 // ---------- the import: one file after the other ----------
 
+// A file's name as the session keeps it: no control nor bidirectional mark, which could make
+// « exe.txt » read « txt.exe ».
+const shownName = (name) => name.replace(/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/gu, "");
+
 // The file in base64. Beyond the bound, one byte more is enough for the session to refuse it
 // with its own reason.
 function encoded(file) {
@@ -104,13 +108,14 @@ async function importFiles(files) {
   fresh = true;
   $("rag-user-said").replaceChildren();
   for (const [index, file] of files.entries()) {
-    docs.reading = { name: file.name, n: index + 1, total: files.length };
+    const name = shownName(file.name);
+    docs.reading = { name, n: index + 1, total: files.length };
     renderControls();
     let data;
     try {
       data = await encoded(file);
     } catch {
-      say(text("user_docs.refused_text", { name: file.name, reason: text("user_docs.read_failed_text") }), true);
+      say(text("user_docs.refused_text", { name, reason: text("user_docs.read_failed_text") }), true);
       continue;
     }
     const answer = await call("/api/user_docs", {
@@ -118,8 +123,8 @@ async function importFiles(files) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: file.name, data_base64: data }),
     });
-    if (answer.ok) say(text("user_docs.imported_text", { name: file.name }));
-    else say(text("user_docs.refused_text", { name: file.name, reason: refusalText(answer) }), true);
+    if (answer.ok) say(text("user_docs.imported_text", { name: answer.body.document.title_text }));
+    else say(text("user_docs.refused_text", { name, reason: refusalText(answer) }), true);
     await load();
   }
   docs.reading = null;

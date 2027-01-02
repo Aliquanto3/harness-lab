@@ -273,7 +273,8 @@ production. Résumé :
   stockés en clair dans le dossier de données de HarnessLab, protégés par les seuls droits du
   compte Windows. HarnessLab n'utilise pas le coffre de Windows.
 - Le texte de « Mes documents » (Atelier RAG) est gardé en clair dans `user_docs/` du dossier de
-  données, jusqu'à ce qu'on l'efface. Il ne part vers aucun modèle cloud. Son contenu n'est pas
+  données, jusqu'à ce qu'on l'efface ; le Journal garde en mémoire ce que les chaînes en ont lu
+  jusqu'au redémarrage de l'application. Il ne part vers aucun modèle cloud. Son contenu n'est pas
   contrôlé : chaque extrait porte la mention « document de l'apprenant, non fiable ».
 - Le bac à sable est un contrôle de chemin dans l'application. Ce n'est ni un conteneur ni un
   compte système isolé.

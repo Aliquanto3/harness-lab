@@ -13,6 +13,7 @@ from test_rag_lab_no_index import index, lab, preset  # noqa: F401 (fixture)
 from harness_lab import config
 from harness_lab.config import LOCAL_OWNER
 from harness_lab.messages import render
+from harness_lab.models.engine import CancelToken
 from harness_lab.rag import lab as rag_lab
 from harness_lab.rag import user_docs, workcopy
 from harness_lab.session.app_session import AppSession, SendRefused
@@ -245,3 +246,76 @@ def test_the_prompt_never_calls_them_exemplias(index):  # noqa: F811
         assert "importés par l'utilisateur" in context, key
         assert "Exemplia" not in context, key
     session.close()
+
+
+def test_erasing_them_keeps_exemplias_cag_and_drops_theirs(index):  # noqa: F811
+    session = lab(index)
+    add(session, "coffre.txt", CHESTS)
+    run(session, QUESTION, preset(session, "cag"))
+    shipped = session._cag_cache
+    assert shipped is not None and not shipped.private
+    session.erase_user_docs()
+    assert session._cag_cache is shipped
+    add(session, "coffre.txt", CHESTS)
+    run(session, QUESTION, user_chain(session, "cag"))
+    assert session._cag_cache is not None and session._cag_cache.private
+    session.erase_user_docs()
+    assert session._cag_cache is None
+    session.close()
+
+
+def test_a_run_never_started_holds_no_erasure(index):  # noqa: F811
+    session = lab(index)
+    add(session, "coffre.txt", CHESTS)
+    chain = user_chain(session)
+    session._executor.shutdown(wait=True)
+    with pytest.raises(RuntimeError):
+        session.run_rag_lab(QUESTION, chain)
+    assert session._user_docs_run is None
+    assert len(session.erase_user_docs()["documents"]) == 1
+
+
+def test_a_chain_that_lost_its_run_never_reads_exemplia(index):  # noqa: F811
+    session = lab(index)
+    add(session, "coffre.txt", CHESTS)
+    texts = rag_lab.load_lab_content()
+    catalog = session._rag_lab_catalog(texts)
+    mark = get_journal().last_seq()
+    chain = user_chain(session)
+    session._run_rag_lab("lab9", QUESTION, chain, texts, catalog, CancelToken(), None)
+    events = [e for e in get_journal().events_since(mark) if e.context_id == "rag_lab"]
+    assert not [e for e in events if e.kind.startswith("rag_lab_")]
+    assert session.state == "idle"
+    session.close()
+
+
+@pytest.mark.parametrize("store", ["sqlite_vec", "memory", "faiss", "lancedb"])
+def test_no_store_keeps_a_file_of_erased_documents(index, store):  # noqa: F811
+    """Each store closes its files at the end of a run: Windows deletes them at once."""
+    session = lab(index)
+    add(session, "coffre.txt", CHESTS)
+    chain = user_chain(session)
+    stage(chain, "vector_store").option = store
+    try:
+        events = run(session, QUESTION, chain)
+    except SendRefused:
+        session.close()
+        pytest.skip(f"{store} is not installed here")
+    assert run_status(events) == "ok"
+    report = session.erase_user_docs()
+    assert report["remaining"] == []
+    assert not config.user_docs_dir(LOCAL_OWNER).exists()
+    session.close()
+
+
+def test_the_confirmation_says_what_the_journal_keeps_and_how_to_finish():
+    """An erasure leaves the Journal of the session: the question itself says it."""
+    said = {
+        lang: rag_lab.load_lab_content(lang).user_docs.confirm_text for lang in ("fr", "en", "de")
+    }
+    for lang, (journal, restart) in {
+        "fr": ("Le Journal garde en mémoire", "redémarrez ensuite HarnessLab"),
+        "en": ("The Journal keeps in memory", "restart HarnessLab afterwards"),
+        "de": ("Das Journal behält", "starten Sie HarnessLab danach neu"),
+    }.items():
+        assert journal in said[lang] and restart in said[lang], lang

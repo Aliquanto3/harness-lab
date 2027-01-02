@@ -458,6 +458,7 @@ class _CagEntry:
     build_ms: int | None
     impact: Impact | None
     state_bytes: int | None
+    private: bool = False  # Q2: its prefix holds « Mes documents »
 
 
 class _RenderingJournal:
@@ -14202,7 +14203,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         if run is not None and (doc_id is None or doc_id in known):
             run.cancel.cancel()
             run.over.wait(self.USER_DOCS_STOP_S)
-        self._cag_drop()  # the CAG's memory may hold their text
+        self._cag_drop_private()
         if doc_id is None:
             report = rag_user_docs.erase_all(self._owner_id)
         else:
@@ -14245,7 +14246,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         try:
             if rag_user_docs.removals(self._owner_id) != run.seen:
                 rag_user_docs.purge_lab(self._owner_id)
-                self._cag_drop()
+                self._cag_drop_private()
         finally:
             run.over.set()
 
@@ -15225,25 +15226,30 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             run_id = f"lab{self._rag_labs}"
             self._remember_generator(run_id, chain.corpus)  # V1.2 story 15
             cancel = self._cancel = CancelToken()
-            if chain.corpus == "user":
-                self._user_docs_run = _UserDocsRun(cancel, seen)
+            user_run = _UserDocsRun(cancel, seen) if chain.corpus == "user" else None
+            self._user_docs_run = user_run
             self.state, self.reason_text = "rag_lab", _RAG_LAB_FR
             history = tuple(self._rag_lab_asked[-rag_lab.HISTORY_MAX :])
             self._rag_lab_asked.append(question)
             del self._rag_lab_asked[: -rag_lab.HISTORY_MAX]
         self._emit_state()
-        self._executor.submit(
-            self._run_rag_lab,
-            run_id,
-            question,
-            chain,
-            texts,
-            catalog,
-            cancel,
-            previous,
-            history=history,
-            graph_mode=graph_mode,  # V1.2 story 13: GraphRAG's mode, a choice of the page
-        )
+        try:
+            self._executor.submit(
+                self._run_rag_lab,
+                run_id,
+                question,
+                chain,
+                texts,
+                catalog,
+                cancel,
+                previous,
+                history=history,
+                graph_mode=graph_mode,  # V1.2 story 13: GraphRAG's mode, a choice of the page
+                user_run=user_run,
+            )
+        except RuntimeError:  # the worker is closed: no erasure waits for a run never started
+            self._user_docs_over()
+            raise
         return run_id
 
     def _rag_lab_recent_catalog(self, texts: rag_lab.RagLabContent) -> rag_lab.Catalog:
@@ -15294,6 +15300,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         history: tuple[str, ...] = (),
         rebuild: str | None = None,
         graph_mode: str = "local",
+        user_run: _UserDocsRun | None = None,
     ) -> None:
         """On the worker, in series with the turns and `_sync_rag`: a model the brick holds
         cannot be closed meanwhile. What the run loads is closed and freed at its end (AD-8),
@@ -15304,11 +15311,12 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             rag_set_aside.settle(self._language)  # one that was interrupted
             if update is not None:
                 rag_set_aside.hold(self._language)  # before it writes from the changed corpus
-            user_run = self._user_docs_run
+            if chain.corpus == "user" and user_run is None:  # never Exemplia in their place
+                raise RuntimeError("a chain on the user's documents without its run")
             deps = self._rag_lab_deps(
                 texts, catalog, cancel, loans, history, graph_mode, update, chain.corpus
             )
-            if chain.corpus == "user" and user_run is not None:
+            if user_run is not None:
                 deps = self._user_docs_deps(deps, user_run)
             if rebuild:  # V1.2 story 11: the contexts, or PageIndex's summaries
                 lab_run = rag_lab.RebuildRun(run_id, question, chain, deps, target=rebuild)
@@ -16275,6 +16283,12 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         with self._lock:
             self._cag_forget()
 
+    def _cag_drop_private(self) -> None:
+        """Q2: the CAG entry deleted when its prefix holds « Mes documents »; Exemplia's stays."""
+        with self._lock:
+            if self._cag_cache is not None and self._cag_cache.private:
+                self._cag_forget()
+
     def _cag_forget(self) -> None:
         """Under `self._lock`: the entry and the update's pending one deleted, their state's
         grant released from the budget (`LoadRegistry`, slot `rag_lab.cag`)."""
@@ -16490,6 +16504,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         prefix, built = self._cag_build(engine, prefix_ids, key, cancel, "build", ask.on_prefix)
         if built is not None:
             with self._lock:
+                built.private = self._user_docs_run is not None  # Q2: this run reads them
                 self._cag_cache = built
         return prefix, False, stateful
 

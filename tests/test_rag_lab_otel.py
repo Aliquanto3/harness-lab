@@ -313,6 +313,32 @@ def test_the_users_documents_never_leave_even_when_the_texts_are_set(index):
         assert private.encode() not in body, private
 
 
+def test_no_architecture_exports_a_word_of_the_users_documents(index):
+    """Q2: every preset, whose stages say different things of what they read."""
+    otel_needed()
+    text = "Le coffre de Zorglub est au sous-sol. " * 10
+    with Collector() as collector:
+        session = ready(index, otel={"endpoint": collector.url, "capture_content": True})
+        session.import_user_doc("zorglub.txt", base64.b64encode(text.encode()).decode())
+        catalog = session._rag_lab_catalog(rag_lab.load_lab_content())
+        exported = []
+        for key in [k for family in rag_lab.PRESET_FAMILIES.values() for k in family]:
+            chain = catalog.preset_pipeline(key)
+            chain.corpus = "user"
+            try:
+                session.run_rag_lab(QUESTION, chain)
+            except SendRefused:
+                continue  # its window or its module is missing here
+            wait_idle(session)
+            session.export_rag_lab_otel(f"lab{session._rag_labs}")
+            exported.append(key)
+    assert {"dense", "hybrid", "rerank"} <= set(exported)
+    assert len(collector.requests) == len(exported)
+    for key, request in zip(exported, collector.requests, strict=True):
+        for private in ("orglub", "sous-sol", QUESTION, ANSWER):
+            assert private.encode() not in request[2], (key, private)
+
+
 def test_the_routes_say_the_state_and_a_refusal(index):
     otel_needed()
     with Collector(status=503) as collector:

@@ -31,3 +31,20 @@ Fiche : Q2 de `_bmad-output/specs/spec-harness-lab-v2-modeles-donnees/stories.ya
 - L'export OTLP avec capture des textes envoie encore ceux de la copie de travail (antérieur à Q2).
 - Reconstruire graphe, RAPTOR et wiki avec un modèle local sur « Mes documents » : Q9.
 - Passages suspects : Q5. Questions de l'apprenant : Q4. PDF : Q18.
+
+## Revue
+
+### Passe 1 (2027-01-02, SHA revu 5c789978, CI en cours au moment de la revue)
+
+La CI de ce SHA n'était pas finie : elle est à juger par l'orchestrateur sur le SHA poussé.
+
+- Important, medium, second avis, corrigé : la confirmation promettait un effacement complet alors que le Journal en mémoire garde noms, extraits, prompts et réponses. Elle le dit maintenant, avec la façon de finir (redémarrer), en fr, en et de. Le Journal n'est pas caviardé : la fiche ne le demande pas, il n'est jamais réécrit (AD-2), il porte aussi les coûts des appels, et chaque onglet ouvert en a déjà reçu une copie.
+- Important, medium, revue, corrigé : le balayage ne couvrait pas chaque option de chaque étape avec toutes les sorties ouvertes. Nouveau test, avec Exemplia en témoin ; il échoue quand on retire la garde de la génération, du compresseur ou de la décision cloud. Même balayage pour l'export OTLP de chaque architecture.
+- Nit, low, second avis, corrigé : sans son exécution, une chaîne sur « Mes documents » est refusée. Elle n'aurait pas lu Exemplia (la liste des documents serait restée vide), mais se serait servie du dossier partagé de l'atelier.
+- Nit, low, second avis, corrigé : si le fil de travail refuse l'exécution, aucun effacement ne l'attend.
+- Nit, low, revue, corrigé : effacer « Mes documents » jetait aussi le cache CAG d'Exemplia. Seul celui qui contient les documents part.
+- Nit, low, revue, corrigé : les messages d'import montraient le nom brut du fichier, marques de sens de lecture comprises. Ils montrent le nom nettoyé, et un nom très long se coupe.
+- Vérifié sans défaut : changement de modèle refusé pendant une exécution, et garde relue à chaque appel ; conversation principale ; serveur MCP ; épinglage ; fichiers sqlite-vec effacés sous Windows ; attente d'effacement hors boucle web et hors verrou de séance.
+- Complexité : 0 constat.
+
+Non vérifié ici : effacement des index FAISS et LanceDB, modules absents du poste (test écrit, sauté sans eux).

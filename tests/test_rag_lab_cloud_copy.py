@@ -29,6 +29,7 @@ from test_rag_lab_self_rag import Gate
 
 from harness_lab import config
 from harness_lab.messages import render
+from harness_lab.models.load_registry import ModelChoice
 from harness_lab.rag import lab as rag_lab
 from harness_lab.rag import set_aside, workcopy
 from harness_lab.session.app_session import AppSession, SendRefused
@@ -96,6 +97,103 @@ def test_no_chain_sends_a_private_text_to_the_active_cloud_model(index, key, sou
     generation = ended(events, "generation")
     assert (generation["status"], generation["error_text"]) == ("skipped", REASONS[source])
     assert run_status(events) == "ok"
+    session.close()
+
+
+def every_stage(session: AppSession) -> list[tuple[str, str]]:
+    """Each option of each kind the workshop offers, but what only a preset can hold."""
+    options = session._rag_lab_catalog(rag_lab.load_lab_content()).options
+    return [(k, o) for k, o in options if k != "generation" or o != "not_run"]
+
+
+@pytest.mark.parametrize("corpus", ["shipped", "user"])
+def test_no_option_of_any_stage_sends_a_private_text(index, corpus):  # noqa: F811
+    """Each option in turn on the dense chain, every way out open at once (the active cloud
+    model, a declared one, the decision API, the compressor that rewrites with the model): the
+    bodies hold no word of the document. The shipped corpus is the control: its text leaves."""
+    session, provider = cloud(index, tpm=False)
+    place_classifier()
+    decision = {"rag_lab": {"decision": {"classifier": classifier_config()}}}
+    values = config._deep_merge(session.cfg.values, decision | {"compression": {"min_chars": 10}})
+    session.cfg = config.Config(values=values)
+    session._decision_classifier_factory = lambda model: Gate()
+    session._decision_installed = lambda: True
+    session._decision_key = lambda: KEY
+    api: list = []
+    answer = {"answers": {"decision": {"noul": 0.4}}, "usage": {"cost": 1e-05}}
+    session._decision_transport = api_transport([answer], api)
+    session._compressor = session._variant_compressor("abstractive")
+    private(session, "user")  # the document is there for both corpora
+    ran = set()
+    for kind, option in every_stage(session):
+        chain = preset(session, "dense")
+        chain.corpus = corpus
+        if kind in rag_lab.DECISION_KINDS:
+            with_stage(chain, kind, option)
+        elif (present := chain.find(kind)) is not None:
+            present.option, present.params = option, {}
+        else:
+            before = "vector_search" if kind == "query" else "context"
+            at = next(i for i, s in enumerate(chain.stages) if s.kind == before)
+            chain.stages.insert(at, rag_lab.Stage(id="x1", kind=kind, option=option))
+        try:
+            run(session, QUESTION, chain)
+        except SendRefused:
+            continue  # not on this chain (a preset holds it), or not installed here
+        ran.add((kind, option))
+    wanted = {("context", "compress"), ("generation", "active"), ("generation", "model:groq")}
+    wanted |= {("query", o) for o in rag_lab.OPTIONS["query"]}
+    wanted |= {(k, "cloud") for k in rag_lab.DECISION_KINDS}
+    assert wanted <= ran, wanted - ran
+    sent = bodies(provider) + "\n".join(r.content.decode("utf-8") for r in api)
+    assert QUESTION in sent
+    for word in ("orglub", "sous-sol", "coffre"):
+        assert word not in sent, word
+    assert ("Exemplia" in sent) is (corpus == "shipped")
+    assert bool(api) is (corpus == "shipped")
+    session.close()
+
+
+def test_a_cloud_model_cannot_take_the_place_of_the_local_one_during_a_run(index):  # noqa: F811
+    """The model read by the guard is the one that is sent to: no change is taken meanwhile, and
+    one forced on the session is seen by the guard, which reads it at each call."""
+    provider = Provider(GROQ_TEXT)
+    session = local_with_clouds(index, provider, window=16384)
+    chain = private(session, "user", preset(session, "dense"))
+    entry = session.cfg.cloud_model("groq")
+    refusals: list[str] = []
+    embedder = session._rag_lab_embedder
+
+    def during(option, loans):  # noqa: ANN001, ANN202
+        with pytest.raises(SendRefused):
+            session.switch_model(ModelChoice("cloud", entry.id, entry))
+        refusals.append(session.state)
+        session._cloud = entry
+        return embedder(option, loans)
+
+    session._rag_lab_embedder = during
+    events = run(session, QUESTION, chain)
+    session._cloud = None
+    assert refusals == ["rag_lab"]
+    assert ended(events, "generation")["error_text"] == SKIPPED_USER
+    assert provider.requests == []
+    session.close()
+
+
+def test_the_main_conversation_never_holds_what_a_run_read(index):  # noqa: F811
+    """A run read the document here; the next message, sent to a cloud model, has none of it."""
+    provider = Provider(GROQ_TEXT)
+    session = local_with_clouds(index, provider, window=16384)
+    run(session, QUESTION, private(session, "user", preset(session, "dense")))
+    entry = session.cfg.cloud_model("groq")
+    _, loading = session.switch_model(ModelChoice("cloud", entry.id, entry))
+    loading.result(30)
+    session.join()
+    session.send("Bonjour, que sais-tu de mes documents ?")
+    session.join()
+    assert provider.requests and "Bonjour" in bodies(provider)
+    for word in ("orglub", "sous-sol", "coffre"):
+        assert word not in bodies(provider), word
     session.close()
 
 

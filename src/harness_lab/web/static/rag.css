@@ -2892,6 +2892,7 @@ body.rag-page {
 #rag-copy .d1-reason,
 #rag-user-docs .d1-reason {
   max-width: 70ch;
+  overflow-wrap: anywhere;
 }
 
 .rag-user-doc .rag-doc-title,
