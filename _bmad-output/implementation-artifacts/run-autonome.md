@@ -616,3 +616,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 13:42 · P1 · décision · la liste vit dans la séance (texte de la fiche) ; revue lancée au verdict de la CI · 1d91846d
 - 2027-01-02 13:44 · K6 · dev · fini (Sonnet) : scénario invoice, E2E 56/0 et facture 46/0 ; PR #446 ; consigne validée inexacte : « Détail par appel » rouvre le Harnais sans vue par appel · bd926711
 - 2027-01-02 13:44 · K6 · second-avis · lancé (Haiku) · bd926711
+- 2027-01-02 13:45 · K6 · attente humaine · deux phrases de la consigne à corriger (lecture dans Orchestration ; « plafond de dépense ») · bd926711
