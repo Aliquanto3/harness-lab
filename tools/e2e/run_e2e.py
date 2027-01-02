@@ -33327,6 +33327,26 @@ def s_agent_case(r: Run) -> None:
         "vérification « Outil appelé » : avertissement « ne peut pas échouer »",
         verdict.inner_text(),
     )
+    # P3: « Sous-agent appelé », with an optional role of the agents catalog.
+    kind.select_option("subagent_called")
+    role = drawer.locator("select[data-field='checks.0.role']")
+    options = role.locator("option").all_inner_texts()
+    r.check(
+        options == ["", "Explorateur", "Relecteur", "Rédacteur"]
+        and role.input_value() == ""
+        and drawer.get_by_label("rôle (facultatif)").count() == 1,
+        "vérification « Sous-agent appelé » : rôle facultatif, vide, parmi ceux du catalogue",
+        str(options),
+    )
+    expect(verdict).to_contain_text("sous-agent jamais appelé", timeout=5000)
+    role.select_option("reviewer")
+    reason = "aucun sous-agent appelé avec le rôle « reviewer »"
+    expect(verdict).to_contain_text(reason, timeout=5000)
+    r.check(
+        "fails" in (verdict.get_attribute("class") or ""),
+        "rôle « Relecteur » choisi : le verdict porte sur ce rôle",
+        verdict.inner_text(),
+    )
     r.check(not r.ev.since(seq, "model_call_started"), "le verdict n'appelle pas le modèle")
     kind.select_option("tool_not_called")
     expect(verdict).to_have_class(re.compile(r"\bfails\b"), timeout=5000)
