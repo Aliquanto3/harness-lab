@@ -50,7 +50,7 @@ def test_a_new_poste_lists_the_inventory_in_five_categories(cfg, packages):
         "guardrail",
         "compression",
     ]
-    assert [c["count"] for c in registry["categories"]] == [3, 2, 2, 4, 3]
+    assert [c["count"] for c in registry["categories"]] == [6, 2, 2, 4, 3]
     assert [c["label_text"] for c in registry["categories"]] == [
         "Embedding",
         "Reranking",
@@ -63,6 +63,10 @@ def test_a_new_poste_lists_the_inventory_in_five_categories(cfg, packages):
         "embedding:granite-embedding-107m-multilingual-q8_0",
         "embedding:multilingual-e5-small",
         "embedding:qwen3-embedding-0.6b",
+        # J9: the cloud embeddings of the configuration.
+        "embedding:mistral_embed",
+        "embedding:gemini_embedding_001",
+        "embedding:text_embedding_3_small",
         "reranking:bge-reranker-v2-m3-q4_k_m",
         "reranking:qwen3-reranker-0.6b",
         "decision:deberta-v3-xsmall-zeroshot",
@@ -239,7 +243,7 @@ def test_fastembed_appears_only_when_settings_declare_it(cfg, packages):
     card = _by_key(registry)["embedding:fastembed"]
     assert card["name_text"] == "MiniLM multilingue (fastembed)"
     assert card["download_target"] is None and card["files_mb"] is None
-    assert [c["count"] for c in registry["categories"]][0] == 4
+    assert [c["count"] for c in registry["categories"]][0] == 7
 
 
 def test_fastembed_states(cfg, packages, monkeypatch):
@@ -280,7 +284,7 @@ def test_an_undeclared_embedding_gguf_is_listed_with_its_role_from_the_header(cf
             "size_mb": max(1, round(path.stat().st_size / 1_000_000)),
         }
     ]
-    assert len(registry["models"]) == 14  # it adds no card
+    assert len(registry["models"]) == 17  # it adds no card
 
 
 def test_roles_read_in_the_header_cover_reranking_and_encoder_but_not_chat(cfg, packages):
@@ -352,7 +356,7 @@ def test_reading_the_registry_goes_nowhere_on_the_network(cfg, packages, monkeyp
 
     monkeypatch.setattr(socket.socket, "connect", refuse)
     monkeypatch.setattr(socket, "getaddrinfo", refuse)
-    assert len(_read(cfg)["models"]) == 14
+    assert len(_read(cfg)["models"]) == 17
 
 
 # ---------- through the session: `AppSession.other_models_view` ----------

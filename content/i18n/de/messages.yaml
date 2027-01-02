@@ -58,6 +58,21 @@ session:
     model_mismatch: "Nicht verfügbar: Die Datei {names} in {folder} ist nicht das deklarierte {noun}-Modell ({label}, {size} MB erwartet). Klicken Sie auf „{noun}-Modell herunterladen“, um sie zu ersetzen.{tail}"
     model_absent: "Nicht verfügbar: Modell fehlt. Das {noun}-Modell {label} ({size} MB) ist nicht auf dem Arbeitsplatz. Klicken Sie auf „{noun}-Modell herunterladen“, oder kopieren Sie {names} von Hand nach {folder} und klicken Sie dann erneut auf „{noun}-Modell herunterladen“.{tail}"
     works_without_reranking: " Das RAG funktioniert ohne Reranking."
+    # J9: das Cloud-Embedding des Bausteins.
+    cloud:
+      unavailable: "Suche nicht verfügbar. {reason} Der Index bleibt auf der Festplatte, und kein lokales Modell springt ein."
+      blocked: "{reason} Wählen Sie ein anderes Embedding-Modell auf der Seite Modelle, Reiter „Weitere Modelle“."
+      search_failed: "Suche nicht verfügbar. {reason} Die Runde geht ohne RAG-Auszüge weiter."
+      search_stopped: "Suche gestoppt: Die Frage wurde nicht gesendet."
+      index_absent: "Nicht verfügbar: Index fehlt ({path}). {build}."
+      other_model: "Nicht verfügbar: Der Index wurde mit dem Embedding-Modell „{built_id}“ erstellt ({built_dims} Dimensionen), während der RAG-Baustein {model} mit {dims} Dimensionen verwendet. {build}, um ihn neu zu erstellen."
+      declaration_changed: "Nicht verfügbar: Die Deklaration von {model} hat sich seit dem Erstellen des Index geändert (Anbieter, Adresse, Modell oder Präfix). {build}, um ihn neu zu erstellen."
+      sends: "Cloud-Embedding: Jede mit diesem Baustein gestellte Frage geht an {provider}, für {model}."
+      excluded:
+        one: "{count} Dokument nur für HR nicht indexiert: Es verlässt diesen Arbeitsplatz nicht. Für alle offene Dokumente zu HR-Themen werden gesendet."
+        other: "{count} Dokumente nur für HR nicht indexiert: Sie verlassen diesen Arbeitsplatz nicht. Für alle offene Dokumente zu HR-Themen werden gesendet."
+      outage: "Letzter Aufruf ohne brauchbare Antwort. {reason} Die nächste Frage versucht es erneut; der Index bleibt erhalten."
+      build_lost: "Index nicht fertig erstellt: {cost} bereits von {provider} berechnet, in den Ausgaben der Sitzung enthalten."
     section_invalid: Der Abschnitt [rag.embedding] ist ungültig.
     declaration_invalid: Die Deklaration des Embedding-Modells ist ungültig.
     build: "Klicken Sie auf der RAG-Karte auf „Index erstellen“"
@@ -91,6 +106,7 @@ session:
     model: Modell
     model_sub: Modell (Sub-Agent)
     embedding: "Embedding-Modell {model}, lokaler Prozess"
+    embedding_cloud: "Embedding-Modell {model}, außerhalb des Arbeitsplatzes"
     reranking: "Reranking-Modell {model}, lokaler Prozess"
     compressor: "{label}, Bibliothek im Prozess des Harness, offline"
   outbound:
@@ -1138,6 +1154,13 @@ config:
     choice_withdrawn: "„{model}“ wird vom Anbieter {provider} nicht mehr angeboten: Es fehlt in seiner zuletzt gelesenen Liste."
     choice_excluded: "„{model}“ von {provider} wird nicht als Textmodell angeboten: Der Name bezeichnet eine andere Art von Modell."
     choice_invalid: "„{model}“ von {provider} kann nicht verwendet werden: Seine Beschreibung in der Liste des Anbieters ist unbrauchbar ({fields})."
+  cloud_embedding:
+    invalid: "Cloud-Embedding „{name}“ ausgelassen: ungültige Deklaration ({fields}).{reasons} Der Preis (pricing) ist Pflicht. Korrigieren Sie harness-lab.toml oder settings.json und starten Sie HarnessLab neu."
+    unknown_provider: "Cloud-Embedding „{name}“ ausgelassen: Der Anbieter „{provider_id}“ ist nicht deklariert oder seine Deklaration ist ungültig. Korrigieren Sie provider_id in harness-lab.toml oder settings.json und starten Sie HarnessLab neu."
+    provider_disabled: "Cloud-Embedding „{name}“ ausgelassen: Sein Anbieter „{provider_id}“ ist deaktiviert (enabled = false)."
+    disabled: "Cloud-Embedding „{name}“ in harness-lab.toml oder settings.json deaktiviert (enabled = false)."
+    duplicate: "Cloud-Embedding „{name}“ ausgelassen: Ein anderes Embedding-Modell trägt diese id bereits. Benennen Sie es in harness-lab.toml oder settings.json um und starten Sie HarnessLab neu."
+    withdrawn: "Das von Ihnen gewählte Cloud-Embedding „{name}“ ist in der Konfiguration nicht mehr deklariert."
   cloud_quota: "Nicht verfügbar: Das Kontingent von {tpm} Tokens pro Minute lässt keinen Platz für den Kontext, sobald die Antwort reserviert ist ({reserve} Tokens)."
   rag_embedding:
     absent: "Der Abschnitt [rag.embedding] von harness-lab.toml fehlt: Er nennt das Embedding-Modell. Stellen Sie ihn wieder her und starten Sie HarnessLab dann neu (die Konfiguration wird nur beim Start gelesen)."
@@ -1981,6 +2004,7 @@ user_docs:
 # `scripts/build_rag_index.py`: always printed in English (`msg(key, "en")`); `--lang` is
 # the index's language, never the terminal's.
 build_rag_index:
+  cloud_from_card: "„{model}“ ist ein Cloud-Embedding: Dieses Skript sendet nichts. Erstellen Sie seinen Index über die RAG-Karte oder die Seite Modelle, wo die Warnung bestätigt wird."
   description: "Erstellt den RAG-Index (sqlite-vec) des Demo-Korpus."
   help_model: "Kennung eines deklarierten Embeddings ([rag.embedding] oder [[rag_lab.embeddings]]) oder Pfad der GGUF-Datei des aktiven Embeddings des Bausteins (Standard: das aus settings.json, sonst [rag.embedding], Datei aus dem Modellordner). Die Datei muss die deklarierte sein (gleiche Größe, gleicher sha256, falls angegeben)."
   help_download: "Lädt zuerst die fehlenden Dateien von [rag.embedding] herunter."
@@ -2649,6 +2673,11 @@ models:
   embedding:
     wrong_dims: "das Modell erzeugt Vektoren mit {found} Dimensionen, während [rag.embedding] {declared} deklariert"
     not_pooled: "das Modell liefert nicht einen Vektor pro Text (Pooling fehlt oder „none“ in seinen GGUF-Metadaten): Es ist kein Satz-Embedding-Modell"
+    cloud_key_missing: "Braucht einen Schlüssel von {provider}: im Reiter LLM der Seite Modelle einzugeben, auf der Karte des Anbieters."
+    cloud_key_host_changed: "Schlüssel von {provider} im Reiter LLM der Seite Modelle neu eingeben: Die Adresse des Anbieters hat sich geändert."
+    cloud_cancelled: "Senden vor dem Abgang des Pakets gestoppt."
+    cloud_incomplete: "Unbrauchbare Antwort von {provider}: Vektoren fehlen oder sind unlesbar."
+    cloud_wrong_dims: "Das Modell {model} liefert Vektoren mit {found} Dimensionen, während [[cloud.embeddings]] {declared} deklariert."
     fastembed_dims: "das fastembed-Modell liefert Vektoren, die nicht {dims} Dimensionen haben ([rag_lab.fastembed] dims)"
   reranker:
     embedding_pooling: "die Datei deklariert in ihren GGUF-Metadaten das Pooling {pooling}, nicht RANK (4): Es ist ein Embedding-Modell, kein Reranking-Modell"
@@ -3006,6 +3035,7 @@ other_models:
     compression_abstractive: "Komprimierung durch Zusammenfassung: Das aktive Modell schreibt den Text neu"
   roles:
     embedding: "Wandelt einen Text in einen Vektor um, um die nächstliegenden Auszüge zu finden: dient der Suche (Retrieval)."
+    embedding_cloud: "Wandelt einen Text in einen Vektor um, bei {provider}: Beim Erstellen des Index verlassen die Auszüge der für alle offenen Dokumente den Arbeitsplatz, danach jede Frage."
     reranking: "Liest jeden gefundenen Auszug mit der Frage erneut und ordnet die Auszüge nach ihrem Nutzen."
     decision_classifier: "Ein kleiner lokaler Klassifikator, der beurteilt, ob ein Auszug die Frage beantwortet, für den Router und die Belegprüfung."
     decision_cloud: "Dieselbe Entscheidung, an die Entscheidungs-API von OpenRouter übergeben: Die Frage und die Auszüge verlassen den Rechner."
@@ -3017,6 +3047,7 @@ other_models:
     compression_abstractive: "Das aktive Sprachmodell schreibt jeden Text mit halb so vielen Wörtern neu. Bei einem Cloud-Modell geht jeder komprimierte Text an den Anbieter."
   used_by:
     rag_search: RAG-Baustein (Suche)
+    rag_search_cloud: "RAG-Baustein (Suche); in dieser Version nicht die RAG-Werkstatt"
     rag_lab_brick_embedding: "RAG-Werkstatt (Option „Modell des Bausteins“)"
     rag_lab_embedding_stage: RAG-Werkstatt (Stufe Embedding)
     rag_lab_fastembed: RAG-Werkstatt (Stufe Embedding, fastembed-Modell)
@@ -3070,6 +3101,11 @@ other_models:
     index_ready: "Der Index dieses Modells ist bereits aufgebaut: Der RAG-Baustein bleibt verfügbar, nichts neu aufzubauen."
     seconds: "{n} s"
     minutes: "{n} Min."
+  cloud:
+    unacknowledged: "Nichts wurde gesendet: Warnung nicht bestätigt. Lesen Sie, was den Arbeitsplatz verlässt, und bestätigen Sie dann."
+    brick_only: "In dieser Version dem RAG-Baustein vorbehalten."
+    changed: "Nichts wurde gesendet: Was die Warnung zeigte, hat sich geändert (Modell, Sprache oder Korpus). Lesen Sie sie erneut und bestätigen Sie dann."
+    price: "Preis: {price} pro Million gesendeter Tokens, erhoben am {checked}"
   undeclared_roles:
     embedding: Embedding (aus dem Dateikopf gelesen)
     reranking: Reranking (aus dem Dateikopf gelesen)

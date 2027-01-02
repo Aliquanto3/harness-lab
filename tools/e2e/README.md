@@ -133,6 +133,14 @@ vrais services.
 - `run_e2e.py` : les scénarios Playwright ; le journal est lu en parallèle sur `/api/stream`.
 - `tests/test_e2e_fake_openai.py` : tests pytest du faux serveur, sans navigateur.
 
+## Embedding cloud de la brique RAG (J9)
+
+Le scénario `rag_cloud` rend actif, par de vrais clics, l'embedding cloud déclaré par `stack.py`
+(`e2e_embedding`, fournisseur `e2e_catalog`) : carte grisée sans clé, clé saisie dans l'onglet LLM,
+avertissement, index construit par `/catalog/v1/embeddings` du faux serveur (mêmes vecteurs que
+`tests/fake_embedder.py`), question, puis clé retirée. Il remet ensuite `settings.json` et
+`api_keys.json` comme avant et relance HarnessLab. `GET /_e2e/embeddings` donne les corps reçus.
+
 ## Reranking (story 16)
 
 Le scénario `rag_rerank`, joué juste après `rag` (index construit, modèle d'embedding

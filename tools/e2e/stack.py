@@ -63,6 +63,9 @@ CATALOG_PROVIDER_ID = "e2e_catalog"
 CATALOG_PROVIDER = "Fournisseur à liste (e2e)"
 CATALOG_KEY_ENV = "HARNESS_LAB_E2E_CATALOG_KEY"
 CATALOG_RECOMMENDED = "catalog-model-02"
+# J9: the cloud embedding of the same provider (`/catalog/v1/embeddings` of the fake server).
+CLOUD_EMBEDDING_ID = "e2e_embedding"
+CLOUD_EMBEDDING_MODEL = "faux-embedding-cloud"
 ROUTER_PROVIDER_ID = "e2e_router"
 ROUTER_PROVIDER = "Relais public (e2e)"
 ROUTER_KEY_ENV = "HARNESS_LAB_E2E_ROUTER_KEY"
@@ -231,6 +234,17 @@ def settings(fake_port: int, data_dir: Path, llama_port: int = 0, ollama_port: i
         "models": {"starter": "faux-llama-server"},
         "cloud": {
             "providers": _catalog_providers(fake_port),
+            "embeddings": [
+                {
+                    "id": CLOUD_EMBEDDING_ID,
+                    "provider_id": CATALOG_PROVIDER_ID,
+                    "model": CLOUD_EMBEDDING_MODEL,
+                    "dims": 64,
+                    "max_tokens": 512,
+                    "batch_max_inputs": 32,
+                    "pricing": {"input_usd_per_mtok": 0.1, "checked": "2027-01-02"},
+                }
+            ],
             "models": [
                 _entry(fake_port, MODEL_ENTRY_ID, "Faux fournisseur (e2e)", "harness-lab-fake"),
                 _entry(fake_port, SECOND_ENTRY_ID, "Faux fournisseur B (e2e)", SECOND_MODEL),

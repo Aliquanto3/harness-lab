@@ -56,6 +56,21 @@ session:
     model_mismatch: "Unavailable: the file {names} in {folder} is not the declared {noun} model ({label}, {size} MB expected). Click “Download” to replace it.{tail}"
     model_absent: "Unavailable: model missing. The {noun} model {label} ({size} MB) is not on the workstation. Click “Download”, or copy {names} by hand into {folder}, then click “Download” again.{tail}"
     works_without_reranking: " The RAG works without reranking."
+    # J9: the brick's cloud embedding.
+    cloud:
+      unavailable: "Search unavailable. {reason} The index stays on disk, and no local model takes over."
+      blocked: "{reason} Choose another embedding model on the Models page, “Other models” tab."
+      search_failed: "Search unavailable. {reason} The turn goes on without RAG excerpts."
+      search_stopped: "Search stopped: the question did not leave."
+      index_absent: "Unavailable: index missing ({path}). {build}."
+      other_model: "Unavailable: the index was built with the embedding model “{built_id}” ({built_dims} dimensions), whereas the RAG brick uses {model}, with {dims} dimensions. {build} to rebuild it."
+      declaration_changed: "Unavailable: the declaration of {model} has changed since the index was built (provider, address, model or prefix). {build} to rebuild it."
+      sends: "Cloud embedding: each question asked with this brick goes to {provider}, for {model}."
+      excluded:
+        one: "{count} document reserved for HR not indexed: it does not leave this workstation. Those on HR topics open to everyone are sent."
+        other: "{count} documents reserved for HR not indexed: they do not leave this workstation. Those on HR topics open to everyone are sent."
+      outage: "Last call without a usable answer. {reason} The next question will try again; the index is kept."
+      build_lost: "Unfinished build: {cost} already billed by {provider}, counted in the session's spend."
     section_invalid: The [rag.embedding] section is invalid.
     declaration_invalid: The embedding model's declaration is invalid.
     build: Click “Build the index” on the RAG card
@@ -89,6 +104,7 @@ session:
     model: Model
     model_sub: Model (sub-agent)
     embedding: "Embedding model {model}, local process"
+    embedding_cloud: "Embedding model {model}, outside the workstation"
     reranking: "Reranking model {model}, local process"
     compressor: "{label}, library in the harness process, offline"
   outbound:
@@ -1135,6 +1151,13 @@ config:
     choice_withdrawn: "“{model}” is no longer offered by the provider {provider}: it is missing from its last list read."
     choice_excluded: "“{model}” from {provider} is not offered as a text model: its name denotes another kind of model."
     choice_invalid: "“{model}” of {provider} cannot be used: its description in the provider's list is unusable ({fields})."
+  cloud_embedding:
+    invalid: "Cloud embedding “{name}” left out: invalid declaration ({fields}).{reasons} The price (pricing) is mandatory. Fix harness-lab.toml or settings.json, then restart HarnessLab."
+    unknown_provider: "Cloud embedding “{name}” left out: the provider “{provider_id}” is not declared or its declaration is invalid. Fix provider_id in harness-lab.toml or settings.json, then restart HarnessLab."
+    provider_disabled: "Cloud embedding “{name}” left out: its provider “{provider_id}” is disabled (enabled = false)."
+    disabled: "Cloud embedding “{name}” disabled in harness-lab.toml or settings.json (enabled = false)."
+    duplicate: "Cloud embedding “{name}” left out: another embedding model already has this id. Rename it in harness-lab.toml or settings.json, then restart HarnessLab."
+    withdrawn: "The cloud embedding “{name}” you had chosen is no longer declared in the configuration."
   cloud_quota: "Unavailable: the quota of {tpm} tokens per minute leaves no room for the context once the answer is reserved ({reserve} tokens)."
   rag_embedding:
     absent: "The [rag.embedding] section of harness-lab.toml is missing: it names the embedding model. Restore it, then restart HarnessLab (the configuration is only read at launch)."
@@ -1978,6 +2001,7 @@ user_docs:
 # `scripts/build_rag_index.py`: always printed in English (`msg(key, "en")`); `--lang` is
 # the index's language, never the terminal's.
 build_rag_index:
+  cloud_from_card: "“{model}” is a cloud embedding: this script sends nothing. Build its index from the RAG card or the Models page, where the warning is confirmed."
   description: "Builds the RAG index (sqlite-vec) of the demonstration corpus."
   help_model: "Id of a declared embedding ([rag.embedding] or [[rag_lab.embeddings]]), or path of the GGUF of the brick's active embedding (default: the one in settings.json, else [rag.embedding], its file taken from the models folder). The file must be the declared one (same size, same sha256 if given)."
   help_download: "Downloads the missing files of [rag.embedding] first."
@@ -2646,6 +2670,11 @@ models:
   embedding:
     wrong_dims: "the model produces vectors of {found} dimensions, whereas [rag.embedding] declares {declared}"
     not_pooled: "the model does not return one vector per text (pooling missing or “none” in its GGUF metadata): it is not a sentence embedding model"
+    cloud_key_missing: "Needs a {provider} key: enter it in the LLM tab of the Models page, on the provider's card."
+    cloud_key_host_changed: "{provider} key to enter again in the LLM tab of the Models page: the provider's address has changed."
+    cloud_cancelled: "Sending stopped before the batch left."
+    cloud_incomplete: "Unusable answer from {provider}: vectors are missing or unreadable."
+    cloud_wrong_dims: "The model {model} returns vectors with {found} dimensions, whereas [[cloud.embeddings]] declares {declared}."
     fastembed_dims: "the fastembed model returns vectors that do not have {dims} dimensions ([rag_lab.fastembed] dims)"
   reranker:
     embedding_pooling: "the file declares pooling {pooling} in its GGUF metadata, not RANK (4): it is an embedding model, not a reranking model"
@@ -3003,6 +3032,7 @@ other_models:
     compression_abstractive: "Compression by summary: the active model rewrites the text"
   roles:
     embedding: "Turns a text into a vector to find the closest excerpts: used for search (retrieval)."
+    embedding_cloud: "Turns a text into a vector, at {provider}: when the index is built, the excerpts of the documents open to everyone leave the workstation; then, each question."
     reranking: "Rereads each excerpt found together with the question and puts them back in order of usefulness."
     decision_classifier: "A small local classifier that judges whether an excerpt answers the question, for the router and the grounding check."
     decision_cloud: "The same decision, handed to OpenRouter's decision API: the question and the excerpts leave the workstation."
@@ -3014,6 +3044,7 @@ other_models:
     compression_abstractive: "The active language model rewrites each text in half as many words. With a cloud model, every compressed text goes to the provider."
   used_by:
     rag_search: RAG brick (search)
+    rag_search_cloud: "RAG brick (search); not the RAG workshop in this version"
     rag_lab_brick_embedding: "RAG workshop (option “Brick model”)"
     rag_lab_embedding_stage: RAG workshop (Embedding stage)
     rag_lab_fastembed: RAG workshop (Embedding stage, fastembed model)
@@ -3067,6 +3098,11 @@ other_models:
     index_ready: "This model's index is already built: the RAG brick stays available, nothing to rebuild."
     seconds: "{n} s"
     minutes: "{n} min"
+  cloud:
+    unacknowledged: "Nothing was sent: warning not confirmed. Read what leaves the workstation, then confirm."
+    brick_only: "Reserved for the RAG brick in this version."
+    changed: "Nothing was sent: what the warning showed has changed (model, language or corpus). Read it again, then confirm."
+    price: "Price: {price} per million tokens sent, noted on {checked}"
   undeclared_roles:
     embedding: Embedding (read from the file's header)
     reranking: Reranking (read from the file's header)

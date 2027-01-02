@@ -31,7 +31,13 @@ import httpx
 from pydantic import SecretStr
 
 from harness_lab.cloud import usd_price_fr
-from harness_lab.config import DEFAULT_EUR_PER_USD, CloudModel, CloudPricing, estimate_tokens
+from harness_lab.config import (
+    DEFAULT_EUR_PER_USD,
+    CloudEmbedding,
+    CloudModel,
+    CloudPricing,
+    estimate_tokens,
+)
 from harness_lab.greenops import Impact, cloud_impacts
 from harness_lab.messages import KeyedError, Lazy, Message, missing_extra, render
 from harness_lab.models.engine import CancelToken, EngineSnapshot
@@ -250,7 +256,7 @@ _pace_lock = threading.Lock()
 _last_start: dict[str, float] = {}  # entry.id → the monotonic time of its last send
 
 
-def pace(entry: CloudModel, cancel: CancelToken) -> bool:
+def pace(entry: CloudModel | CloudEmbedding, cancel: CancelToken) -> bool:
     """Wait until `min_interval_s` has passed since the last send to `entry.id`, from any
     adapter instance (« Tester » builds its own). `False` when cancelled while waiting: the
     call is then not sent. Never read from `x-ratelimit-*` headers (`_no_quota` reads one, for
@@ -847,7 +853,9 @@ def emit_spend(eur_per_usd: float, emit: Callable[[dict[str, Any]], Any], lang: 
         emit(_spend_payload(eur_per_usd, lang))
 
 
-def session_cap_error(entry: CloudModel, max_session_usd: float | None) -> ProviderError | None:
+def session_cap_error(
+    entry: CloudModel | CloudEmbedding, max_session_usd: float | None
+) -> ProviderError | None:
     """CAP-4: the refusal of a priced call (an entry with `pricing`) once the session's
     total (`_spend`, the registry of `consumption_updated`) has reached `max_session_usd`;
     `None` when the call may go (no cap, no prices, or the total below the cap). Checked
@@ -894,7 +902,7 @@ class CloudEngine:
 
     def __init__(
         self,
-        entry: CloudModel,
+        entry: CloudModel | CloudEmbedding,
         key: SecretStr,
         *,
         transport: httpx.BaseTransport | None = None,

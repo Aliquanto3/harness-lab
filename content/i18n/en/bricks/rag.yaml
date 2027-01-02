@@ -17,13 +17,14 @@ explanation_text:
         - "**Cost**: the excerpts take up context at every turn, and a second model is in memory."
   - title_text: "How it works"
     blocks:
-      - - "**Turn** the question into a vector, with a small local [[g:embedding|embedding]] model."
+      - - "**Turn** the question into a vector, with a small [[g:embedding|embedding]] model, local by default."
         - "**Compare** this vector with those of the excerpts."
         - "**Place** the closest excerpts in the message."
   - title_text: "Limits"
     blocks:
       - - "“What about Lyon?” searches without the context of the previous turns, and often finds the wrong excerpts."
-        - "With a cloud model, **the excerpts go to the provider**. The index and the embedding model stay on the workstation."
+        - "With a cloud model, **the excerpts go to the provider**."
+        - "With a cloud embedding, **each question leaves too**."
   - title_text: "Going further: searching by meaning"
     fold: true
     blocks:
@@ -37,6 +38,7 @@ explanation_text:
     blocks:
       - "The corpus is the set of documents provided. The demonstration one describes **Exemplia**, an imaginary organisation: about twenty fictitious texts written for HarnessLab (passwords, remote work, expense claims…)."
       - "The excerpts do not stay in the history: each turn searches again."
+      - "The index stays on the workstation, and so does the embedding model, unless you make a cloud one active (Models page). The provider then receives and bills the excerpts when the index is built, then each question. The documents reserved for HR are neither sent nor indexed."
       - "First installation: “Download” fetches the embedding model, which is then loaded into memory alongside the main model. “Build the index” then splits the corpus and indexes it on the workstation, without a command line."
   - title_text: "Going further: reranking"
     fold: true

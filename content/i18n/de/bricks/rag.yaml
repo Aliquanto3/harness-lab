@@ -17,13 +17,14 @@ explanation_text:
         - "**Kosten**: Die Auszüge belegen in jeder Runde Kontext, und ein zweites Modell liegt im Speicher."
   - title_text: "So funktioniert es"
     blocks:
-      - - "Die Frage in einen Vektor **umwandeln**, mit einem kleinen, lokalen [[g:embedding|Embedding]]-Modell."
+      - - "Die Frage in einen Vektor **umwandeln**, mit einem kleinen [[g:embedding|Embedding]]-Modell, standardmäßig lokal."
         - "Diesen Vektor mit denen der Auszüge **vergleichen**."
         - "Die nächstliegenden Auszüge in die Nachricht **setzen**."
   - title_text: "Grenzen"
     blocks:
       - - "„Und in Lyon?“ sucht ohne den Kontext der vorigen Runden und findet oft nicht das Richtige."
-        - "Mit einem Cloud-Modell **gehen die Auszüge an den Anbieter**. Der Index und das Embedding-Modell bleiben auf dem Arbeitsplatz."
+        - "Mit einem Cloud-Modell **gehen die Auszüge an den Anbieter**."
+        - "Mit einem Cloud-Embedding **geht auch jede Frage hinaus**."
   - title_text: "Mehr dazu: die Suche nach dem Sinn"
     fold: true
     blocks:
@@ -37,6 +38,7 @@ explanation_text:
     blocks:
       - "Der Korpus ist die Gesamtheit der bereitgestellten Dokumente. Der Demo-Korpus beschreibt **Exemplia**, eine erfundene Organisation: etwa zwanzig fiktive, für HarnessLab geschriebene Texte (Passwörter, Telearbeit, Spesen…)."
       - "Die Auszüge bleiben nicht im Verlauf: Jede Runde sucht erneut."
+      - "Der Index bleibt auf dem Arbeitsplatz, das Embedding-Modell auch, außer Sie aktivieren ein Cloud-Modell (Seite Modelle). Der Anbieter erhält und berechnet dann die Auszüge beim Erstellen des Index, danach jede Frage. Die nur für HR bestimmten Dokumente werden weder gesendet noch indexiert."
       - "Erstinstallation: „Embedding-Modell herunterladen“ holt das Embedding-Modell, das danach neben dem Hauptmodell in den Speicher geladen wird. Dann zerlegt „Index erstellen“ den Korpus und indexiert ihn auf dem Arbeitsplatz, ohne Kommandozeile."
   - title_text: "Mehr dazu: das Reranking"
     fold: true

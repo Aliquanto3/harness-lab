@@ -9188,6 +9188,244 @@ def _rerank_step_failed(r: Run) -> None:
     )
 
 
+def _rag_index_notes(r: Run) -> list[str]:
+    return r.detail("RAG").locator(".brick-index-note").all_inner_texts()
+
+
+def s_rag_cloud(r: Run) -> None:
+    """J9: a cloud embedding for the RAG brick. Its card greyed without the provider's key, then
+    the key typed on the provider's card, the warning before « Rendre actif » (the focus on
+    « Annuler », Échap sends nothing), the index built at the provider's without the HR
+    documents, the question that leaves, the drawer's lines, and, the key gone, the search
+    unavailable with its reason."""
+    from stack import CATALOG_PROVIDER, CATALOG_PROVIDER_ID, CLOUD_EMBEDDING_ID, _stop
+
+    page = r.page
+    settings_path = r.stack.data_dir / "settings.json"
+    keys_path = r.stack.data_dir / "api_keys.json"
+    before = settings_path.read_bytes()
+    keys = keys_path.read_bytes() if keys_path.is_file() else None
+
+    def drop_key() -> None:  # no page removes a key: the file is edited, as an operator would
+        if keys_path.is_file():
+            saved = json.loads(keys_path.read_text(encoding="utf-8"))
+            saved.pop(f"provider:{CATALOG_PROVIDER_ID}", None)
+            keys_path.write_text(json.dumps(saved), encoding="utf-8")
+
+    def embedded() -> list[dict[str, Any]]:
+        return _fake_json(r, "GET", "/_e2e/embeddings")
+
+    try:
+        drop_key()
+        r.goto_app()
+        r.launch("rag")
+        page.set_viewport_size({"width": 1280, "height": 720})
+        page.goto(f"{r.stack.app_url}/diagnostic#autres-modeles")
+        card = _om_card(page, f"embedding:{CLOUD_EMBEDDING_ID}")
+        expect(card.locator(".om-reason")).to_contain_text("Demande une clé", timeout=20_000)
+        r.check(
+            card.get_attribute("data-state") == "unavailable"
+            and card.locator(".om-activate").count() == 0
+            and CATALOG_PROVIDER in card.locator(".om-hosting").inner_text()
+            and "Prix : 0,1" in card.inner_text(),
+            "J9 : sans clé, la carte de l'embedding cloud est grisée, sa raison et son prix écrits",
+            card.inner_text()[:300],
+        )
+        page.locator("#models-tab-llm").click()
+        # The page reads every provider's list at its first load: done before the key is saved
+        # (Windows refuses to replace `api_keys.json` while a reading holds it).
+        page.wait_for_timeout(1500)
+        provider = _unfold(_provider_card(r, CATALOG_PROVIDER))
+        provider.locator("input[type=password]").fill("e2e-fake-key")
+        provider.get_by_role("button", name="Enregistrer la clé").click()
+        expect(provider.locator(".card-status")).to_contain_text("Clé enregistrée", timeout=20_000)
+        _close_detail(page)
+        page.locator("#models-tab-other").click()
+        button = card.locator(".om-activate")
+        expect(button).to_be_visible(timeout=20_000)
+        expect(button).not_to_have_attribute("aria-disabled", "true", timeout=20_000)
+
+        # The drawer says what leaves and under which licence or conditions.
+        card.locator(".om-open").click()
+        drawer = page.locator("#detail-drawer")
+        expect(drawer).to_be_visible(timeout=5_000)
+        r.check(
+            "chaque question" in drawer.inner_text() and "quittent le poste" in drawer.inner_text(),
+            "J9 : le tiroir de la carte dit ce qui part",
+            drawer.inner_text()[:300],
+        )
+        page.keyboard.press("Escape")
+        expect(drawer).to_be_hidden(timeout=5_000)
+
+        # The warning: the safe choice first; Échap sends nothing.
+        start = len(embedded())
+        button.click()
+        dialog = page.locator("#cloud-warning")
+        expect(dialog).to_be_visible(timeout=5_000)
+        expect(page.locator("#cloud-warning-cancel")).to_be_focused()
+        text = dialog.inner_text()
+        r.check(
+            "Cet embedding tourne hors de votre poste" in text
+            and "votre question" in text
+            and "documents réservés aux RH" in text
+            and "indisponible jusqu'à la reconstruction" in text
+            and dialog.locator("[data-row]").count() >= 2,
+            "J9 : l'avertissement dit ce qui part, ce qui ne part pas et la conséquence",
+            text[:500],
+        )
+        r.shot("22c-rag-cloud-avertissement")
+        for width in (800, 390):
+            page.set_viewport_size({"width": width, "height": 720})
+            wide = page.evaluate("document.documentElement.scrollWidth - innerWidth")
+            box = dialog.bounding_box()
+            r.check(
+                wide <= 0 and box["x"] >= 0 and box["x"] + box["width"] <= width,
+                f"J9 : à {width} px, l'avertissement tient dans la page",
+                f"{wide} · {box}",
+            )
+        page.set_viewport_size({"width": 1280, "height": 720})
+        page.keyboard.press("Escape")
+        expect(dialog).to_be_hidden(timeout=5_000)
+        expect(button).to_be_focused(timeout=5_000)
+        r.check(
+            len(embedded()) == start and card.get_attribute("data-state") == "available",
+            "J9 : Échap ferme l'avertissement, rien n'est choisi ni envoyé, le focus revient",
+        )
+        button.click()
+        page.locator("#cloud-warning-confirm").click()
+        expect(card.locator(".om-state")).to_have_text("Actif", timeout=15_000)
+        rebuild = card.locator(".om-rebuild")
+        expect(rebuild).to_be_visible(timeout=10_000)
+        expect(rebuild).not_to_have_attribute("aria-disabled", "true", timeout=10_000)
+        r.check(len(embedded()) == start, "J9 : rendre actif n'envoie encore rien")
+
+        # Every build asks again, even just after the choice; Échap sends nothing.
+        own = r.stack.data_dir / "rag" / f"rag_index.{CLOUD_EMBEDDING_ID}.sqlite"
+        rebuild.click()
+        expect(dialog).to_be_visible(timeout=5_000)
+        expect(page.locator("#cloud-warning-cancel")).to_be_focused()
+        page.keyboard.press("Escape")
+        expect(dialog).to_be_hidden(timeout=5_000)
+        r.check(
+            len(embedded()) == start and not own.is_file(),
+            "J9 : « Reconstruire l'index » redemande l'avertissement ; Échap n'envoie rien",
+        )
+        rebuild.click()
+        page.locator("#cloud-warning-confirm").click()
+        built, _ = r.poll(lambda: own.is_file() and card.locator(".om-rebuild").count() == 0, 30)
+        sent = [text for body in embedded()[start:] for text in body["input"]]
+        meta = rag_index.read_meta(own) if own.is_file() else None
+        r.check(
+            built and meta is not None and meta.chunks == len(sent) > 0,
+            "J9 : l'index se construit chez le fournisseur, un vecteur par extrait envoyé",
+            f"{built} · {len(sent)} extraits",
+        )
+        hr = ("Grille des rémunérations", "Procédure disciplinaire", "Procédure des entretiens")
+        r.check(
+            meta is not None
+            and meta.excluded_documents > 0
+            and not [t for t in sent for title in hr if title.lower() in t.lower()[:80]],
+            "J9 : aucun extrait d'un document réservé aux RH n'est envoyé",
+            str(meta and meta.excluded_documents),
+        )
+
+        r.goto_app()
+        r.wait_idle()
+        ready, _ = r.poll(lambda: r.bricks()["rag"].get("available") is True, 20)
+        r.check(ready, "J9 : l'index construit, la brique RAG est disponible")
+        notes = _rag_index_notes(r)
+        r.check(
+            len(notes) == 2
+            and CATALOG_PROVIDER in notes[0]
+            and re.match(r"\d+ documents? réservés? RH non indexés? : ", notes[1]) is not None,
+            "J9 : le tiroir de la brique RAG dit que la question part et les documents RH non "
+            "indexés",
+            str(notes),
+        )
+        r.shot("22d-rag-cloud-tiroir")
+        close_brick(page)
+        count, seq = len(embedded()), r.ev.mark()
+        ended = r.send(RAG_QUESTION)
+        r.check(
+            ended["payload"]["status"] == "completed"
+            and [body["input"] for body in embedded()[count:]] == [[RAG_QUESTION]]
+            and [e["payload"]["status"] for e in r.ev.since(seq, "rag_search_ended")] == ["ok"],
+            "J9 : au tour, la question seule part chez le fournisseur et la recherche réussit",
+        )
+
+        # Relaunched without its index: « Construire l'index » in the RAG drawer asks again.
+        _stop(r.stack.procs.pop())
+
+        def unlinked() -> bool:  # Windows: held until the process is really gone
+            try:
+                own.unlink(missing_ok=True)
+            except PermissionError:
+                return False
+            return True
+
+        gone, _ = r.poll(unlinked, 15)
+        r.check(gone, "J9 : HarnessLab arrêté, le fichier d'index est libre")
+        r.stack.start_app()
+        r.earlier_events += r.ev.items
+        r.ev = Events(r.stack.app_url)
+        r.goto_app()
+        r.launch("rag")
+        drawer_build = r.detail("RAG").get_by_role("button", name="Construire l'index")
+        expect(drawer_build).to_be_enabled(timeout=10_000)
+        count = len(embedded())
+        drawer_build.click()
+        expect(dialog).to_be_visible(timeout=5_000)
+        expect(page.locator("#cloud-warning-cancel")).to_be_focused()
+        confirm = page.locator("#cloud-warning-confirm").inner_text()
+        page.keyboard.press("Escape")
+        expect(dialog).to_be_hidden(timeout=5_000)
+        expect(drawer_build).to_be_focused(timeout=5_000)
+        r.check(
+            confirm == "Envoyer et construire l'index" and len(embedded()) == count,
+            "J9 : après une relance, reconstruire depuis le tiroir redemande l'avertissement ; "
+            "Échap n'envoie rien et rend le focus au bouton",
+            confirm,
+        )
+        drawer_build.click()
+        page.locator("#cloud-warning-confirm").click()
+        rebuilt, _ = r.poll(lambda: own.is_file() and r.bricks()["rag"].get("available"), 30)
+        again = sum(len(body["input"]) for body in embedded()[count:])
+        r.check(
+            rebuilt and again == len(sent),
+            "J9 : confirmé, l'index est reconstruit, chaque extrait envoyé une fois",
+            f"{rebuilt} · {again} extraits",
+        )
+        close_brick(page)
+
+        # The key gone: unavailable, its reason in the drawer, nothing sent.
+        drop_key()
+        count, seq = len(embedded()), r.ev.mark()
+        r.send(RAG_QUESTION)
+        reason = r.detail("RAG").locator(".brick-reason").first
+        expect(reason).to_contain_text("Recherche indisponible. Demande une clé", timeout=5_000)
+        r.check(
+            len(embedded()) == count
+            and not r.ev.since(seq, "rag_search_started")
+            and "aucun modèle local ne prend le relais" in reason.inner_text()
+            and own.is_file(),
+            "J9 : clé retirée, recherche indisponible avec la raison, rien n'est envoyé, l'index "
+            "reste",
+            reason.inner_text(),
+        )
+        r.shot("22e-rag-cloud-sans-cle")
+        close_brick(page)
+    finally:
+        # The run as it was before: the choice, the key, the session's spend.
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        settings_path.write_bytes(before)
+        keys_path.write_bytes(keys) if keys is not None else keys_path.unlink(missing_ok=True)
+        r.stack.restart_app()
+        r.earlier_events += r.ev.items
+        r.ev = Events(r.stack.app_url)
+        r.goto_app()
+        r.wait_idle()
+
+
 def s_rag_rerank(r: Run) -> None:
     """Story 16, after `rag` (index built, embedding model there): the « Reranking »
     sub-option of the RAG card, its model absent (the RAG goes on without it), then
@@ -31186,6 +31424,291 @@ def _narrow_windows(r: Run) -> None:
     )
 
 
+# K2: the header or row of each « ? », measured with it and without it (the layout of before K2):
+# the title on one line and whole, the « ? » inside its header, nothing more pushed out.
+_K2_MEASURE_JS = """() => {
+  const helps = [...document.querySelectorAll('.label-help')].filter((b) => b.offsetParent);
+  const read = (b, parent = b.parentElement) => {
+    const row = parent.closest('.label-help-row');
+    const host = row ? row.firstElementChild : parent;
+    const box = parent.closest('.pane-header') ?? row ?? host;
+    const edge = box.getBoundingClientRect();
+    const parts = [...box.querySelectorAll('button, h1, h2')].filter((n) => n.offsetParent);
+    return {
+      term: b.dataset.term,
+      oneLine: !host.matches('.pane-title') || host.getBoundingClientRect().height
+        < 1.8 * parseFloat(getComputedStyle(host).lineHeight),
+      cut: host.matches('.pane-title') ? host.scrollWidth - host.clientWidth : 0,
+      out: Math.max(0, ...parts.map((n) => n.getBoundingClientRect().right - edge.right)),
+      height: Math.round(box.getBoundingClientRect().height),
+    };
+  };
+  const scroll = () => document.documentElement.scrollWidth - document.documentElement.clientWidth;
+  const withHelp = helps.map((b) => read(b));
+  const scrollWith = scroll();
+  // Taken out of the page (not only hidden), so that the rules of a header holding one stop.
+  const places = helps.map((b) => [b, b.parentElement, b.nextSibling]);
+  helps.forEach((b) => b.remove());
+  const before = places.map(([b, parent]) => read(b, parent));
+  const scrollBefore = scroll();
+  places.forEach(([b, parent, next]) => parent.insertBefore(b, next));
+  return withHelp.map((m, i) => ({
+    ...m, outBefore: before[i].out, heightBefore: before[i].height,
+    cutBefore: before[i].cut, oneLineBefore: before[i].oneLine,
+    scroll: scrollWith, scrollBefore,
+  }));
+}"""
+
+# The « ? » may push a pane's tools by this much at most where the header already overflows
+# without it (390 px, projection): its width less what the header's gap and padding give back.
+_K2_SLACK = 8
+
+_K2_NAMES = {
+    "fr": "Qu'est-ce que c'est ? ",
+    "en": "What is this? ",
+    "de": "Was ist das? ",
+}
+
+
+def _k2_open(r: Run, button, term: str, name: str, keyboard: bool = False) -> None:
+    """One « ? »: opened by a click or by Enter, on its term, the focus in the panel, then back."""
+    page = r.page
+    if keyboard:
+        button.focus()
+        page.keyboard.press("Enter")
+    else:
+        button.click()
+    current = page.locator("#glossary-list dt.glossary-current")
+    expect(current).to_have_count(1, timeout=10_000)
+    inside = page.evaluate("() => !!document.activeElement?.closest('#glossary-panel')")
+    r.check(
+        current.get_attribute("data-term") == term and inside,
+        f"K2 : « {name} » ouvre le glossaire sur {term}, le focus y entre",
+        f"{current.get_attribute('data-term')} ; focus dedans {inside}",
+    )
+    page.keyboard.press("Escape")
+    r.check(
+        not page.locator("#glossary-panel").is_visible()
+        and button.evaluate("b => b === document.activeElement"),
+        f"K2 : Échap referme et rend le focus au « ? » de {term}",
+    )
+
+
+def _k2_help(r: Run, term: str, label: str, lang: str = "fr"):
+    button = r.page.get_by_role("button", name=_K2_NAMES[lang] + label, exact=True)
+    expect(button).to_have_count(1, timeout=10_000)
+    r.check(
+        button.get_attribute("data-term") == term,
+        f"K2 : « ? » de « {label} » lié à {term}",
+    )
+    return button
+
+
+def _k2_late_glossary(r: Run) -> None:
+    """K2: the glossary's answer comes after « Aller au contenu »: the title, moved beside its
+    « ? », keeps the focus."""
+    page = r.page
+    held: list = []
+    page.route("**/api/glossary", lambda route: held.append(route))
+    try:
+        page.goto(f"{r.stack.app_url}/mcp")
+        page.locator(".skip-link").focus()
+        page.keyboard.press("Enter")
+        expect(page.locator("#main-content")).to_be_focused(timeout=10_000)
+        before = page.locator(".label-help").count()
+        for _ in range(50):
+            if held:
+                break
+            page.wait_for_timeout(100)
+        for route in held:
+            route.continue_()
+        expect(page.locator(".label-help")).to_have_count(3, timeout=10_000)
+        focused = page.evaluate("() => document.activeElement?.id")
+        r.check(
+            before == 0 and focused == "main-content",
+            "K2 : glossaire arrivé tard, le titre atteint par le lien d'évitement garde le focus",
+            f"{before} « ? » avant ; focus : {focused}",
+        )
+    finally:
+        page.unroute_all(behavior="wait")
+
+
+# The pane tools hit at their centre by something else, each brought into view by its focus.
+_K2_COVERED_JS = """() => [...document.querySelectorAll('.pane-header:has(.label-help) button')]
+  .filter((b) => b.offsetParent && !b.disabled && !b.matches('.label-help'))
+  .filter((b) => {
+    b.focus();
+    const box = b.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    return hit?.matches('.label-help');
+  }).map((b) => `${b.closest('.pane').dataset.pane} ${b.className}`)"""
+
+
+def _k2_label_help(r: Run) -> None:
+    """K2: a « ? » after each listed label, by mouse and keyboard, out of the names of the
+    headings, columns and panels, and no line or header changed in the three languages."""
+    page = r.page
+    url = r.stack.app_url
+    errors: list[str] = []
+
+    def on_console(message) -> None:
+        if message.type == "error":
+            errors.append(message.text)
+
+    def on_error(error) -> None:
+        errors.append(str(error))
+
+    page.on("console", on_console)
+    page.on("pageerror", on_error)
+    try:
+        page.set_viewport_size({"width": 1366, "height": 768})
+        page.goto(f"{url}/")
+        context = _k2_help(r, "context_window", "Contexte LLM")
+        _k2_open(r, context, "context_window", "Contexte LLM")
+        _k2_open(r, _k2_help(r, "brick", "Panneau des briques"), "brick", "briques", True)
+        _k2_help(r, "orchestration", "Orchestration")
+        _k2_help(r, "harness", "Schéma d'architecture")
+        r.check(
+            page.get_by_role("heading", name="Contexte LLM", exact=True).count() == 1,
+            "K2 : le titre du volet garde son nom",
+        )
+        # The text rewritten by i18n (the function every page runs): still one « ? » each.
+        page.evaluate("() => import('/static/i18n.js').then((m) => m.applyTexts())")
+        page.wait_for_timeout(300)
+        r.check(
+            page.locator(".label-help").count() == 4,
+            "K2 : un seul « ? » par titre après une réécriture des textes",
+            str(page.locator(".label-help").count()),
+        )
+        # The panel already open on one term: the next « ? » takes the focus back with it.
+        context.click()
+        expect(page.locator("#glossary-panel")).to_be_visible(timeout=10_000)
+        page.keyboard.press("Escape")
+
+        page.goto(f"{url}/mcp")
+        legend = _k2_help(r, "mcp_server", "Serveur")
+        _k2_open(r, legend, "mcp_server", "Serveur")
+        _k2_open(r, _k2_help(r, "json_rpc", "Les échanges"), "json_rpc", "Les échanges", True)
+        _k2_open(r, _k2_help(r, "mcp", "Atelier MCP"), "mcp", "Atelier MCP")
+        names = {
+            "titre de page": page.get_by_role("heading", name="Atelier MCP", exact=True).count(),
+            "titre de volet": page.get_by_role("heading", name="Les échanges", exact=True).count(),
+            "volet": page.get_by_role("region", name="Les échanges", exact=True).count(),
+            "groupe": page.get_by_role("group", name="Serveur", exact=True).count(),
+        }
+        r.check(set(names.values()) == {1}, "K2 : MCP, noms sans le « ? »", str(names))
+
+        page.goto(f"{url}/security")
+        _k2_open(r, _k2_help(r, "harness", "Sécurité du harnais"), "harness", "Sécurité", True)
+        page.locator("#sec-tab-controls").click()
+        controls = _k2_help(r, "guardrail", "Contrôles actifs")
+        _k2_open(r, controls, "guardrail", "Contrôles actifs")
+        page.locator('#sec-path [data-step="rule"]').click()  # « Règle de l'outil »: the matrix
+        _k2_open(r, _k2_help(r, "tool", "Outil"), "tool", "Outil")
+        names = {
+            "titre": page.get_by_role("heading", name="Contrôles actifs", exact=True).count(),
+            "colonne": page.get_by_role("cell", name="Outil", exact=True).count(),
+        }
+        r.check(set(names.values()) == {1}, "K2 : Sécurité, noms sans le « ? »", str(names))
+
+        page.goto(f"{url}/evaluation")
+        _k2_help(r, "regression", "L'agent marche-t-il encore après un changement ?")
+        page.goto(f"{url}/diagnostic")
+        # The diagnostic, once read, folds « Ajouter un fichier… »: unfolded by its summary.
+        expect(page.locator("#candidates .loading-note")).to_have_count(0, timeout=30_000)
+        if not page.locator("#select-model").evaluate("d => d.open"):
+            page.locator("#select-model > summary").click()
+        _k2_help(r, "gguf", "Ou indiquez le chemin d'un fichier GGUF :")
+
+        for path in ("llm", "rag"):  # no listed label there
+            page.goto(f"{url}/{path}")
+            page.locator("#glossary-toggle").click()
+            expect(page.locator("#glossary-list dt").first).to_be_visible(timeout=10_000)
+            page.keyboard.press("Escape")
+            r.check(
+                page.locator(".label-help").count() == 0,
+                f"K2 : /{path} sans libellé listé, aucun « ? »",
+            )
+        _k2_late_glossary(r)
+        r.check(not errors, "K2 : aucune erreur dans la console", str(errors[:3]))
+
+        for lang in ("fr", "en", "de"):
+            r.goto_app()
+            _switch_language(r, lang)
+            for path in ("", "mcp", "security#controls", "evaluation", "diagnostic"):
+                for width, height in ((1280, 720), (1366, 768), (390, 844)):
+                    page.set_viewport_size({"width": width, "height": height})
+                    page.goto(f"{url}/{path}")
+                    expect(page.locator(".label-help").first).to_be_attached(timeout=10_000)
+                    if path.startswith("security"):  # the matrix and its column, on screen
+                        page.locator('#sec-path [data-step="rule"]').click()
+                    page.wait_for_timeout(400)
+                    measures = page.evaluate(_K2_MEASURE_JS)
+                    bad = [
+                        m
+                        for m in measures
+                        if (m["oneLineBefore"] and not m["oneLine"])
+                        or m["cut"] > max(1, m["cutBefore"])
+                        or m["out"] > m["outBefore"] + _K2_SLACK
+                        or m["height"] > m["heightBefore"] + 1
+                        or m["scroll"] > m["scrollBefore"] + 1
+                    ]
+                    r.check(
+                        bool(measures) and not bad,
+                        f"K2 : {lang} /{path} à {width} x {height}, rien ne passe à la ligne "
+                        "ni ne déborde du fait du « ? »",
+                        str(bad or measures),
+                    )
+                    if path in ("", "mcp"):
+                        covered = page.evaluate(_K2_COVERED_JS)
+                        r.check(
+                            not covered,
+                            f"K2 : {lang} /{path} à {width} x {height}, aucun « ? » sur un bouton "
+                            "de volet",
+                            str(covered),
+                        )
+            page.set_viewport_size({"width": 1366, "height": 768})
+            page.goto(f"{url}/mcp")
+            expect(page.locator(".label-help")).to_have_count(3, timeout=10_000)
+            r.shot(f"k2-mcp-{lang}")
+        r.goto_app()
+        _switch_language(r, "fr")
+        page.emulate_media(color_scheme="dark")
+        page.goto(f"{url}/")
+        _k2_help(r, "context_window", "Contexte LLM")
+        page.keyboard.press("Tab")
+        _k2_help(r, "context_window", "Contexte LLM").focus()
+        page.keyboard.press("Shift+Tab")
+        page.keyboard.press("Tab")
+        ring = r.css(page.locator(".label-help:focus-visible"), "outline-style")
+        r.check(ring == "solid", "K2 : anneau de focus sur le « ? »", ring)
+        r.shot("k2-harnais-sombre")
+        page.emulate_media(color_scheme="light")
+        _toggle_projection(page, stage=False)
+        for width, height in ((1280, 720), (1366, 768)):
+            page.set_viewport_size({"width": width, "height": height})
+            page.wait_for_timeout(500)
+            measures = page.evaluate(_K2_MEASURE_JS)
+            bad = [
+                m
+                for m in measures
+                if not m["oneLine"]
+                or m["out"] > m["outBefore"] + _K2_SLACK
+                or m["height"] > m["heightBefore"] + 1
+            ]
+            r.check(
+                len(measures) == 4 and not bad,
+                f"K2 : projection à {width} x {height}, les quatre titres sur une ligne",
+                str(bad or measures),
+            )
+            r.shot(f"k2-projection-{width}")
+        _toggle_projection(page)
+    finally:
+        page.remove_listener("console", on_console)
+        page.remove_listener("pageerror", on_error)
+        page.emulate_media(color_scheme="light")
+
+
 def s_glossary(r: Run) -> None:
     """V1.5 story 6 (CAP-6): the glossary opens from « Glossaire » in the navigation of each of
     the seven pages (40 to 71 terms, a search that filters, Escape closes and gives the focus
@@ -31326,6 +31849,7 @@ def s_glossary(r: Run) -> None:
         )
     finally:
         page.unroute("**/api/glossary")
+    _k2_label_help(r)
     _narrow_windows(r)
 
 
@@ -42787,13 +43311,24 @@ def _other_models_content(r: Run) -> None:
         and all(m["hosting"] == "cloud" for m in cloud),
         "J4 : filtre « Réseau » : les cartes cloud restent visibles",
     )
-    if cloud[0]["state"] == "unavailable":
+    router = next(m for m in cloud if m["key"] == "decision:openrouter")
+    if router["state"] == "unavailable":
         r.check(
-            card.locator(".om-reason").inner_text().strip() == cloud[0]["reason_text"].strip()
+            card.locator(".om-reason").inner_text().strip() == router["reason_text"].strip()
             and card.get_attribute("data-state") == "unavailable",
             "J4 : la carte cloud sans clé est « Indisponible », la raison écrite sur la carte",
             card.inner_text()[:200],
         )
+    # J9: a cloud embedding without its provider's key, greyed the same way, with its price.
+    mistral = _om_card(page, "embedding:mistral_embed")
+    r.check(
+        mistral.get_attribute("data-state") == "unavailable"
+        and "Demande une clé Mistral AI" in mistral.locator(".om-reason").inner_text()
+        and "par million de tokens envoyés" in mistral.locator(".om-facts").inner_text()
+        and mistral.locator(".om-activate").count() == 0,
+        "J9 : l'embedding cloud sans clé est grisé, la raison et le prix écrits sur la carte",
+        mistral.inner_text()[:300],
+    )
     _om_press(page, "hosting", "")
     # A card unavailable with a target (an extra or a token missing): « Télécharger » greyed,
     # the registry's reason written beside it.
@@ -44155,6 +44690,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("sovereignty", s_sovereignty),
     ("global_memory", s_global_memory),
     ("rag", s_rag),
+    ("rag_cloud", s_rag_cloud),  # J9: a cloud embedding for the brick
     ("rag_rerank", s_rag_rerank),
     ("rag_agentic", s_rag_agentic),
     ("rag_lab", s_rag_lab),

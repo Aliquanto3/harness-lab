@@ -6,6 +6,7 @@ overrides in ``settings.json`` (data dir), written by the session only.
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import errno
 import hashlib
@@ -16,6 +17,7 @@ import os
 import re
 import sys
 import threading
+import time
 import tomllib
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -32,6 +34,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    PrivateAttr,
     SecretStr,
     ValidationError,
     ValidationInfo,
@@ -559,6 +562,82 @@ def _with_provider(entry: dict[str, Any], provider: CloudProvider) -> dict[str, 
     return merged
 
 
+class CloudEmbeddingPricing(_Strict):
+    """J9 (AD-40): a cloud embedding's list price, in US dollars per million input tokens (no
+    output is billed), and the day it was read on the provider's page."""
+
+    input_usd_per_mtok: float = Field(ge=0, allow_inf_nan=False)
+    checked: date
+
+
+class CloudEmbedding(_Strict):
+    """One `[[cloud.embeddings]]` entry (J9, AD-40), for the RAG brick only. Its host, key and
+    data policy are those of its `[[cloud.providers]]` entry, never its own: no address and no
+    key field here. `pricing` is required: without it, no cap could hold. Built by `declared`."""
+
+    id: str = Field(pattern=r"^[a-z0-9_]+$")
+    provider_id: str
+    model: str = Field(min_length=1)
+    api: Literal["openai_embeddings"] = "openai_embeddings"
+    dims: int = Field(gt=0, le=8192)  # sqlite-vec's largest vector
+    max_tokens: int = Field(gt=0)
+    batch_max_inputs: int = Field(gt=0, le=2048)
+    query_prefix: str = ""
+    passage_prefix: str = ""
+    license: str | None = Field(default=None, min_length=1)
+    pricing: CloudEmbeddingPricing
+    enabled: bool = True
+    _source: CloudProvider = PrivateAttr()
+
+    @classmethod
+    def declared(cls, entry: Any, source: CloudProvider) -> Self:
+        model = cls.model_validate(entry)
+        model._source = source
+        return model
+
+    @property
+    def source(self) -> CloudProvider:
+        return self._source
+
+    @property
+    def label_text(self) -> str:
+        return f"{self.model} ({self._source.provider})"
+
+    @property
+    def declaration(self) -> str:
+        """What gives its vectors their meaning, kept in the index: another provider, address,
+        model or passage prefix under the same id needs a new index. `query_prefix` changes the
+        question only, never what was indexed."""
+        source = (self.provider_id, self.base_url, self.model, self.passage_prefix)
+        return hashlib.sha256(json.dumps(source).encode("utf-8")).hexdigest()
+
+    # What `cloud_base` reads of an entry, all of it the provider's.
+
+    @property
+    def provider(self) -> str:
+        return self._source.provider
+
+    @property
+    def base_url(self) -> str:
+        return self._source.base_url
+
+    @property
+    def host(self) -> str:
+        return self._source.host
+
+    @property
+    def auth_header(self) -> AuthHeader:
+        return self._source.auth_header
+
+    @property
+    def extra_headers(self) -> dict[str, str]:
+        return self._source.extra_headers
+
+    @property
+    def min_interval_s(self) -> float | None:
+        return self._source.defaults.min_interval_s
+
+
 def _rejected(key: str, name: Any, exc: ValidationError) -> str:
     """Why a cloud entry was left out: the invalid fields, and the reason of a header's
     (story 23, native providers 1/5) in French (the other reasons are not)."""
@@ -764,6 +843,8 @@ ACTIVE_MODEL_CATEGORIES = (
     "compression",
     "guardrail_injection",
 )
+# J9: beside them in `active_models`, the id last chosen as a cloud embedding.
+CLOUD_EMBEDDING_CHOICE = "embedding_cloud"
 
 # Lot 5c-1: `[[rag_lab.embeddings]]`, the workshop's own embedding models: their id is an
 # option of the Embedding stage, never one of its other options, at most this long. Lot 5c-2:
@@ -1451,6 +1532,68 @@ class Config:
             elif not enabled:
                 disabled.append(model)
         return valid, disabled, errors
+
+    @cached_property
+    def _cloud_embedding_table(self) -> tuple[list[CloudEmbedding], list[str], dict[str, str]]:
+        """J9 (AD-40): the valid `[[cloud.embeddings]]` entries, why each other one was left out
+        (an entry with `enabled = false` is no error), and that reason by id: an active choice
+        left out stops the search, it never falls back to a local model. An id is unique among
+        every embedding, local ones included, since the index names its model by it."""
+        valid: list[CloudEmbedding] = []
+        errors: list[str] = []
+        set_aside: dict[str, str] = {}
+        local, _ = self.rag_embedding
+        taken = {*RAG_LAB_RESERVED_IDS, *(m.id for m in self.rag_lab_embeddings[0])}
+        if local is not None:
+            taken.add(local.id)
+        for entry in _as_list(self.get("cloud", "embeddings", default=[])):
+            raw = entry if isinstance(entry, dict) else {}
+            name, provider_id = str(raw.get("id", "?")), str(raw.get("provider_id", "?"))
+            provider = self._cloud_provider_table[0].get(provider_id)
+            reason = None
+            if raw.get("enabled") is False:
+                set_aside.setdefault(name, _message("config.cloud_embedding.disabled", name=name))
+                continue
+            if provider is None or not provider.enabled:
+                key = "unknown_provider" if provider is None else "provider_disabled"
+                reason = _message(
+                    f"config.cloud_embedding.{key}", name=name, provider_id=provider_id
+                )
+            elif name in taken:
+                reason = _message("config.cloud_embedding.duplicate", name=name)
+            else:
+                try:
+                    valid.append(CloudEmbedding.declared(entry, provider))
+                    taken.add(name)
+                except ValidationError as exc:
+                    reason = _rejected("config.cloud_embedding.invalid", name, exc)
+            if reason is not None:
+                errors.append(reason)
+                if name not in taken:
+                    set_aside[name] = reason
+        return valid, errors, set_aside
+
+    @property
+    def cloud_embeddings(self) -> tuple[list[CloudEmbedding], list[str]]:
+        """J9: the cloud embeddings the RAG brick may use, and why each invalid one is not."""
+        valid, errors, _ = self._cloud_embedding_table
+        return valid, errors
+
+    def cloud_embedding_set_aside(self, model_id: str) -> str | None:
+        """J9: why the cloud embedding `model_id` cannot serve: declared but left out, or chosen
+        as a cloud one and no longer declared; `None` otherwise."""
+        reason = self._cloud_embedding_table[2].get(model_id)
+        if reason is None and model_id == self.chosen_cloud_embedding:
+            return _message("config.cloud_embedding.withdrawn", name=model_id)
+        return reason
+
+    @property
+    def chosen_cloud_embedding(self) -> str | None:
+        """J9: the id last made active as a cloud embedding (`active_models`, read now): once its
+        declaration is gone, nothing else tells it from a local one."""
+        raw = read_settings().get("active_models")
+        value = raw.get(CLOUD_EMBEDDING_CHOICE) if isinstance(raw, dict) else None
+        return value if isinstance(value, str) else None
 
     @property
     def cloud_models_disabled(self) -> list[CloudModel]:
@@ -2307,7 +2450,8 @@ def load_config() -> Config:
 
     settings = _legacy_text_keys(read_settings())
     values = _deep_merge(defaults, settings)
-    for section in ("models", "providers"):  # AD-20: merged by `id`, `_deep_merge` replaces lists
+    # AD-20: merged by `id`, `_deep_merge` replaces lists.
+    for section in ("models", "providers", "embeddings"):
         entries = _merge_cloud_models(
             _cloud_list(defaults, section), _cloud_list(settings, section)
         )
@@ -2360,6 +2504,9 @@ def _as_list(value: Any) -> list[Any]:
 # lock for reading and writing (on Windows, a reader holding the file would make the replace
 # fail), and an atomic replace, so a reader never sees a truncated file and wipes it.
 _SETTINGS_LOCK = threading.RLock()
+# One writer at a time, from its read to its replace, in order of arrival. Readers never take
+# it: a replace Windows refuses waits under this lock only, `_SETTINGS_LOCK` released.
+_SETTINGS_WRITE_LOCK = threading.Lock()
 
 
 def read_settings() -> dict[str, Any]:
@@ -2413,10 +2560,10 @@ def _settings_unreadable() -> bool:
 
 
 def save_setting(key: str, value: Any) -> None:
-    """Read-modify-write one top-level key of settings.json, under `_SETTINGS_LOCK`, by an
+    """Read-modify-write one top-level key of settings.json, under `_SETTINGS_WRITE_LOCK`, by an
     atomic replace. Raises OSError on write failure, or when the existing file cannot be read
     (the file is then left as it was)."""
-    with _SETTINGS_LOCK:
+    with _SETTINGS_WRITE_LOCK:
         settings = _settings_for_write()
         settings[key] = value
         _write_settings(settings)
@@ -2424,9 +2571,9 @@ def save_setting(key: str, value: Any) -> None:
 
 def merge_setting(key: str, entries: dict[str, Any]) -> None:
     """C3 (F4): adds `entries` to the object held by `key` (others kept; a non-object is
-    replaced), the read and the write under the same `_SETTINGS_LOCK`, by an atomic replace.
+    replaced), the read and the write under `_SETTINGS_WRITE_LOCK`, by an atomic replace.
     Raises OSError on write failure, or when the existing file cannot be read."""
-    with _SETTINGS_LOCK:
+    with _SETTINGS_WRITE_LOCK:
         settings = _settings_for_write()
         current = settings.get(key)
         settings[key] = {**(current if isinstance(current, dict) else {}), **entries}
@@ -2434,15 +2581,60 @@ def merge_setting(key: str, entries: dict[str, Any]) -> None:
 
 
 def _write_settings(settings: dict[str, Any]) -> None:
-    path = settings_path()
-    with _SETTINGS_LOCK:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    """The caller holds `_SETTINGS_WRITE_LOCK`."""
+    _replace_file(
+        settings_path(), json.dumps(settings, ensure_ascii=False, indent=2), _SETTINGS_LOCK
+    )
+
+
+# Windows refuses to replace a file another handle holds (antivirus, editor): about 1 s in all.
+_REPLACE_RETRY_DELAYS = (0.01, 0.02, 0.04, 0.08, *(0.1,) * 9)
+# A replace refuses a reader for about 1 ms (6 ms at most, measured): 18 ms in all, since a
+# file that stays forbidden costs them at each read, once or more per model.
+_READ_RETRY_DELAYS = (0.001, 0.002, 0.005, 0.01)
+
+
+def _retry_locked[T](
+    action: Callable[[], T],
+    delays: tuple[float, ...],
+    lasting: Callable[[], bool] = lambda: False,
+) -> T:
+    """`action()`, tried again on `PermissionError` unless `lasting()`; the last one is raised
+    as it is."""
+    for delay in delays:
         try:
-            tmp.write_text(json.dumps(settings, ensure_ascii=False, indent=2), encoding="utf-8")
+            return action()
+        except PermissionError:
+            if lasting():
+                raise
+            time.sleep(delay)
+    return action()
+
+
+def _replace_file(
+    path: Path, text: str, lock: contextlib.AbstractContextManager[Any] | None = None
+) -> None:
+    """An atomic replace of `path` by `text`, which may hold a secret: after a failure the
+    temporary file is deleted, or emptied when it is itself held open. `lock` is held during
+    each try, never between two. Raises OSError, at once for a read-only `path`."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+
+    def replace() -> None:
+        with lock or contextlib.nullcontext():
             os.replace(tmp, path)
-        finally:
-            tmp.unlink(missing_ok=True)
+
+    try:
+        tmp.write_text(text, encoding="utf-8")
+        _retry_locked(
+            replace, _REPLACE_RETRY_DELAYS, lambda: path.exists() and not os.access(path, os.W_OK)
+        )
+    finally:
+        try:
+            _retry_locked(lambda: tmp.unlink(missing_ok=True), _READ_RETRY_DELAYS)
+        except OSError:  # the first error is the one raised
+            with contextlib.suppress(OSError):
+                tmp.write_bytes(b"")
 
 
 def content_dir() -> Path:
@@ -2615,7 +2807,9 @@ def provider_key_slot(provider_id: str) -> str:
 
 def _api_keys() -> dict[str, Any]:
     try:
-        keys = json.loads(api_keys_path().read_text(encoding="utf-8"))
+        keys = json.loads(
+            _retry_locked(lambda: api_keys_path().read_text(encoding="utf-8"), _READ_RETRY_DELAYS)
+        )
     except (OSError, ValueError):
         return {}
     return keys if isinstance(keys, dict) else {}
@@ -2626,7 +2820,9 @@ def _api_keys_to_update() -> dict[str, Any]:
     or invalid file raises OSError: rewriting it from scratch would erase every other key."""
     path = api_keys_path()
     try:
-        keys = json.loads(path.read_text(encoding="utf-8"))
+        keys = json.loads(
+            _retry_locked(lambda: path.read_text(encoding="utf-8"), _READ_RETRY_DELAYS)
+        )
     except FileNotFoundError:
         return {}
     except ValueError:
@@ -2791,11 +2987,7 @@ def provider_key_host_changed(provider: CloudProvider, cfg: Config | None = None
 
 
 def _replace_api_keys(keys: dict[str, Any]) -> None:
-    path = api_keys_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(keys, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(tmp, path)
+    _replace_file(api_keys_path(), json.dumps(keys, ensure_ascii=False, indent=2))
 
 
 def write_api_key(slot: str, host: str, key: SecretStr) -> None:
@@ -2832,7 +3024,9 @@ def hf_token() -> SecretStr | None:
     """The file first, else `HF_TOKEN` (the variable `huggingface_hub` itself reads): `None`
     when neither gives one, which is what keeps the injection guardrail `not_installed`."""
     try:
-        saved = json.loads(hf_token_path().read_text(encoding="utf-8"))
+        saved = json.loads(
+            _retry_locked(lambda: hf_token_path().read_text(encoding="utf-8"), _READ_RETRY_DELAYS)
+        )
         key = saved.get("key") if isinstance(saved, dict) else None
     except (OSError, ValueError):
         key = None
@@ -2842,11 +3036,7 @@ def hf_token() -> SecretStr | None:
 
 def write_hf_token(key: SecretStr) -> None:
     """The only writer of `hf_token.json`: an atomic replace. Raises OSError on failure."""
-    path = hf_token_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps({"key": key.get_secret_value()}), encoding="utf-8")
-    os.replace(tmp, path)
+    _replace_file(hf_token_path(), json.dumps({"key": key.get_secret_value()}))
 
 
 def rag_lab_dir() -> Path:
