@@ -21,7 +21,7 @@ Les six messages de retours du 2026-12-29 au 2026-12-31 ont été comparés au c
 
 | N° | Où | Demande | Story | État | Preuve |
 |---|---|---|---|---|---|
-| R01 | Général | S'assurer que tous les retours sont pris en compte | V14, ce registre | à faire | |
+| R01 | Général | S'assurer que tous les retours sont pris en compte | V14, ce registre | fait | jugement.md, 4e passage : chaque phrase a sa ligne et sa preuve |
 | R02 | Dépense | Icônes en couleur dans le tableau | V2 | fait | R02, confirmée par le juge |
 | R03 | Dépense | Audit, puis remise en forme du reste du bilan | V3 | fait | R03-a, b, c, confirmée par le juge au second passage |
 | R04 | Affichage | Le texte « Videz d'abord la conversation » sort de la boîte | V4 | fait | R04, confirmée par le juge |
@@ -51,8 +51,8 @@ Les six messages de retours du 2026-12-29 au 2026-12-31 ont été comparés au c
 | R28 | MCP | Termes anglais pour les deux versions | V12 | fait | R28-a, b, confirmée par le juge |
 | R29 | Évaluation | Comprendre ce qu'on est censé y faire | V13 | fait | R29, confirmée par le juge |
 | R30 | Évaluation | Lire le texte de chaque essai, mis en forme, pour comparer | V13 | fait | R30-a, b, confirmée par le juge au second passage |
-| R31 | README | GIF (et vidéo) à refaire avec la nouvelle interface, demandé le 2027-01-02 | V17 | codé (PR 441) | R31-a (README sur GitHub), R31-b, c (images du GIF) ; capturée, à juger |
-| R32 | Partout ailleurs | Icônes en couleur « partout ailleurs dans l'application » (Atelier RAG, « Détail par appel ») ; ligne ajoutée par le juge | V2, V15 | codé (PR 424, 439) | R32-a (Atelier RAG), R13 (détail d'un appel) ; capturée, à juger |
-| R33 | Partout | Terme anglais d'abord, partout : « Lazy loading », retour perdu du 2026-12-31 ; ligne ajoutée par le juge | V12 | codé (PR 426, 441) | R33-a (MCP), R33-b (Contextual retrieval, fiche), R33-c (Compaction) ; capturée, à juger |
+| R31 | README | GIF (et vidéo) à refaire avec la nouvelle interface, demandé le 2027-01-02 | V17 | fait | R31-a (README sur GitHub), R31-b, c (images du GIF) ; confirmée par le juge |
+| R32 | Partout ailleurs | Icônes en couleur « partout ailleurs dans l'application » (Atelier RAG, « Détail par appel ») ; ligne ajoutée par le juge | V2, V15 | fait | R32-a (Atelier RAG), R13 (détail d'un appel) ; confirmée par le juge |
+| R33 | Partout | Terme anglais d'abord, partout : « Lazy loading », retour perdu du 2026-12-31 ; ligne ajoutée par le juge | V12 | fait | R33-a (MCP), R33-b (Contextual retrieval, fiche), R33-c (Compaction) ; confirmée par le juge |
 
 Trouvés en plus : le message d'échec de « Résumé » montre un nom interne (`KeyedError`), et sa limite de 256 tokens peut le faire échouer sur le texte d'exemple (V6).
