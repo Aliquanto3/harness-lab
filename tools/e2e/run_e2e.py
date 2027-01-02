@@ -44381,6 +44381,78 @@ def s_todo_option(r: Run) -> None:
     )
 
 
+def s_github_jeton(r: Run) -> None:
+    """A sign-out while another program holds the token's file: said on screen, then retried.
+    The fake token is read at launch; only Windows refuses to delete an open file."""
+    if sys.platform != "win32":
+        print("  (saut : seul Windows refuse de supprimer un fichier tenu ouvert)")
+        return
+    import ctypes
+    from ctypes import wintypes
+
+    path = r.stack.data_dir / "github_token.json"
+    token = {
+        "access_token": "gho_e2e_fake",
+        "refresh_token": "e2e_fake",
+        "obtained_at": time.time(),
+        "expires_in": 28800,
+        "refresh_expires_in": 15897600,
+    }
+    path.write_text(json.dumps(token), encoding="utf-8")
+    r.stack.restart_app()
+    r.earlier_events += r.ev.items
+    r.ev = Events(r.stack.app_url)
+    _goto_mcp(r)
+    page = r.page
+    page.locator('#mcp-servers [data-server="github"] input[type="radio"]').check()
+    disconnect = page.locator("#mcp-github-disconnect")
+    expect(disconnect).to_be_visible()
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateFileW.restype = wintypes.HANDLE
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    # GENERIC_READ, no sharing, OPEN_EXISTING: as an antivirus holds it
+    handle = kernel32.CreateFileW(str(path), 0x80000000, 0, None, 3, 0, None)
+    warning = page.locator("#mcp-github-text[role=alert]")
+    try:
+        disconnect.click()
+        expect(warning).to_contain_text("github_token.json", timeout=10_000)
+        r.check(
+            disconnect.is_visible() and "gho_e2e" not in page.content(),
+            "jeton resté : l'avertissement nomme le fichier, « Se déconnecter » reste",
+            warning.inner_text(),
+        )
+        page.reload()
+        expect(page.locator("body[data-mcp-ready]")).to_be_attached(timeout=15_000)
+        page.locator('#mcp-servers [data-server="github"] input[type="radio"]').check()
+        expect(warning).to_contain_text("github_token.json")
+        for theme in ("light", "dark"):
+            page.emulate_media(color_scheme=theme)
+            warning.scroll_into_view_if_needed()
+            r.shot_element(f"github-jeton-{theme}", "#mcp-github")
+        page.emulate_media(color_scheme="light")
+        _toggle_projection(page)
+        warning.scroll_into_view_if_needed()
+        r.shot_element("github-jeton-projection", "#mcp-github")
+        fits = "e => e.scrollWidth <= e.clientWidth + 1"
+        r.check(warning.evaluate(fits), "jeton resté : l'avertissement tient en projection")
+        _toggle_projection(page)
+        page.set_viewport_size({"width": 390, "height": 844})
+        warning.scroll_into_view_if_needed()
+        r.shot_element("github-jeton-390", "#mcp-github")
+        r.check(warning.evaluate(fits), "jeton resté : l'avertissement tient à 390 px")
+        page.set_viewport_size({"width": 1600, "height": 1000})
+    finally:
+        kernel32.CloseHandle(handle)
+    disconnect.focus()
+    page.keyboard.press("Enter")
+    expect(warning).to_have_count(0, timeout=10_000)
+    r.check(
+        not path.exists() and disconnect.is_hidden(),
+        "fichier libéré : au second essai (clavier), le jeton est supprimé",
+    )
+
+
 SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("setup_screen", s_setup_screen),  # U6: before any choice of model, as `diagnostic_accueil`
     ("diagnostic_accueil", s_diagnostic_accueil),  # A3: before `diagnostic`, which chooses a model
@@ -44534,6 +44606,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("parcours_v9_evaluation", s_parcours_v9_evaluation),
     ("facture", s_facture),  # K6: « La facture », local then priced cloud
     ("todo_option", s_todo_option),  # P1: the to-do list sub-option and its warning
+    ("github_jeton", s_github_jeton),  # the token's file held at sign-out (restarts)
 ]
 
 

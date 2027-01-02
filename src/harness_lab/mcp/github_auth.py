@@ -11,13 +11,15 @@ Decisions (this story, 2026-10-16):
   `config.data_dir()`, outside the repository, so a connection the next day (flow 4 of
   EXPERIENCE.md) still finds it; never logged, journalled or traced. In memory the rest of
   the time.
+- Removal: a disconnection deletes the file, else empties it; when Windows refuses both, the
+  state names the file (`token_file`) so that the learner can act.
 """
 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
-import os
 import threading
 import time
 from collections.abc import AsyncGenerator
@@ -78,18 +80,39 @@ def _load(path: Path) -> GithubToken | None:
         return None
 
 
-def _save(path: Path, token: GithubToken | None) -> None:
+def _erase(path: Path, delays: tuple[float, ...]) -> bool:
+    """Deletes `path`, else empties it. `False`: it still holds its content."""
     try:
-        if token is None:
-            path.unlink(missing_ok=True)
-        else:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            # Atomic: a crash mid-write never leaves a truncated file (the token lost).
-            tmp = path.with_suffix(".tmp")
-            tmp.write_text(json.dumps(asdict(token)), encoding="utf-8")
-            os.replace(tmp, path)
-    except OSError:  # a disk that refuses the write: memory still holds the token
-        pass
+        config._retry_locked(lambda: path.unlink(missing_ok=True), delays)
+    except OSError:
+        with contextlib.suppress(OSError):
+            path.write_bytes(b"")
+        try:
+            return path.stat().st_size == 0
+        except OSError:
+            return False
+    return True
+
+
+def _erase_temporaries(path: Path, delays: tuple[float, ...]) -> Path | None:
+    """Erases what an abrupt stop left beside `path` (`config._replace_file`'s names, and the
+    one of the earlier versions); the first that still holds its content, else `None`."""
+    tmps = [path.with_suffix(".tmp"), *path.parent.glob(f"{path.name}.*.tmp")]
+    left = [tmp for tmp in tmps if not _erase(tmp, delays)]
+    return left[0] if left else None
+
+
+def _save(path: Path, token: GithubToken | None) -> Path | None:
+    """Writes `token`, or removes it (`None`): then returns the file that still holds one."""
+    if token is None:
+        delays = config._REPLACE_RETRY_DELAYS
+        kept = None if _erase(path, delays) else path
+        tmp = _erase_temporaries(path, delays)
+        return kept or tmp
+    # A disk that refuses the write: memory still holds the token, no temporary file is left.
+    with contextlib.suppress(OSError):
+        config._replace_file(path, json.dumps(asdict(token)))
+    return None
 
 
 class _Bearer(httpx2.Auth):
@@ -119,7 +142,12 @@ class GithubAuth:
         self._client = create_client(timeout=10.0, transport=transport)
         self._path = path or _token_file()
         self._lock = threading.Lock()
+        # One writer of the file at a time. Never held with `_lock` while the disk is waited
+        # for: the token stays readable during a turn.
+        self._write_lock = threading.Lock()
         self._token: GithubToken | None = _load(self._path)
+        # The file a removal could not delete nor empty, if any.
+        self._left: Path | None = _erase_temporaries(self._path, config._READ_RETRY_DELAYS)
         self._device: dict[str, Any] | None = None  # the device flow under way, if any
         self._error: str | None = None
         # Flow 4 (EXPERIENCE.md): the refresh refused, state « expiré » with « Se reconnecter ».
@@ -210,7 +238,7 @@ class GithubAuth:
                 ),
             )
             self._token, self._device, self._error, self._expired = token, None, None, False
-        _save(self._path, token)
+        self._store(token)
         return True
 
     # ---------- the token, refreshed as needed ----------
@@ -263,7 +291,7 @@ class GithubAuth:
             if self._token is not token:  # disconnected or replaced meanwhile
                 return None
             self._token = refreshed
-        _save(self._path, refreshed)
+        self._store(refreshed)
         return refreshed.access_token
 
     def _expire(self, token: GithubToken) -> None:
@@ -271,12 +299,28 @@ class GithubAuth:
             if self._token is not token:
                 return
             self._token, self._expired = None, True
-        _save(self._path, None)
+        self._store(None)
 
-    def disconnect(self) -> None:
+    def disconnect(self) -> str | None:
+        """Forgets the token, in memory in all cases. The name of the file that still holds
+        it on disk, else `None`."""
         with self._lock:
             self._token, self._device, self._error, self._expired = None, None, None, False
-        _save(self._path, None)
+        self._store(None)
+        with self._lock:
+            left = self._left
+        return None if left is None else config.shown_path(left)
+
+    def _store(self, token: GithubToken | None) -> None:
+        """Brings the file up to `token`, unless memory has moved on while waiting for its
+        turn: a late write never brings back a token since removed."""
+        with self._write_lock:
+            with self._lock:
+                if self._token is not token:
+                    return
+            left = _save(self._path, token)
+            with self._lock:
+                self._left = left
 
     def headers(self) -> dict[str, str] | None:
         """The MCP connection's extra headers, or `None` when there is no usable token (the
@@ -292,7 +336,7 @@ class GithubAuth:
         failed on the network (« erreur réseau », retried)."""
         with self._lock:
             token, device, error = self._token, self._device, self._error
-            expired = self._expired
+            expired, left = self._expired, self._left
         if device is not None:
             return {
                 "status": "waiting",
@@ -304,5 +348,9 @@ class GithubAuth:
                 return {"status": "error", "error_key": NETWORK_ERROR}
             return {"status": "connected", "expires_in_s": token.expires_in_s}
         if error:
-            return {"status": "error", "error_key": error}
-        return {"status": "expired"} if expired else {"status": "disconnected"}
+            state = {"status": "error", "error_key": error}
+        else:
+            state = {"status": "expired" if expired else "disconnected"}
+        if left is not None:
+            state["token_file"] = config.shown_path(left)
+        return state

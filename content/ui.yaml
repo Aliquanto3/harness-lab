@@ -2080,6 +2080,7 @@ mcp:
     waiting_text: "Ouvrez {uri} et saisissez ce code :"
     connected_text: "Connecté en lecture · expire dans {time}"
     expired_text: "Le jeton (la preuve d'accès reçue de GitHub) a expiré : reconnectez-vous."
+    token_left_text: "Le jeton GitHub est resté sur ce poste, dans le fichier {file} du dossier de données : un autre programme le tient ouvert, ou le fichier est protégé. Il peut être repris au prochain démarrage. Fermez ce programme (antivirus, éditeur), puis cliquez de nouveau sur « Se déconnecter », ou supprimez le fichier. Pour retirer l'accès du côté de GitHub : github.com, Settings, Applications, Authorized OAuth Apps."
     error_text: "Connexion à GitHub refusée."
     error:
       access_denied: "Connexion refusée sur github.com : relancez-la si c'était une erreur."

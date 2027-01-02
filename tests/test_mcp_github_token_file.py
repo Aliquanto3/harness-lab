@@ -1,0 +1,312 @@
+"""The GitHub token's file while another program holds it. Fake tokens, no network, real files
+in `tmp_path`. On Windows a real handle holds the file; elsewhere, what only Windows refuses is
+simulated."""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import threading
+import time
+from dataclasses import asdict
+from pathlib import Path
+
+import httpx
+import pytest
+from test_mcp_github_auth import FakeGithub
+from test_mcp_policy_http import HEADERS, _client, loop, mcp_session  # noqa: F401
+
+from harness_lab.mcp import github_auth
+
+OLD = "gho_fake_old"
+
+
+@pytest.fixture(autouse=True)
+def data_dir(tmp_path, monkeypatch):
+    monkeypatch.setenv("HARNESS_LAB_DATA_DIR", str(tmp_path))
+    return tmp_path
+
+
+def token(access: str = OLD) -> github_auth.GithubToken:
+    return github_auth.GithubToken(access, "fake_refresh", time.time(), 28800, 15897600)
+
+
+def write(path: Path, access: str = OLD) -> None:
+    path.write_text(json.dumps(asdict(token(access))), encoding="utf-8")
+
+
+def auth(tmp_path: Path) -> github_auth.GithubAuth:
+    return github_auth.GithubAuth(
+        transport=httpx.MockTransport(FakeGithub()), path=tmp_path / "github_token.json"
+    )
+
+
+@pytest.fixture
+def hold(monkeypatch):
+    """`hold(path)`: held without any sharing (an antivirus). `hold(path, shared=True)`: held by
+    a plain reader, which Windows lets write but neither delete nor replace. `.close()` frees."""
+    held: list = []
+
+    def start(path: Path, *, shared: bool = False):
+        handle = _windows(path, shared) if sys.platform == "win32" else _simulated(path, shared)
+        held.append(handle)
+        return handle
+
+    def _windows(path: Path, shared: bool):
+        if shared:
+            return path.open("rb")
+        import ctypes
+        from ctypes import wintypes
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        create = kernel32.CreateFileW
+        create.restype = wintypes.HANDLE
+        create.argtypes = [
+            wintypes.LPCWSTR,
+            wintypes.DWORD,
+            wintypes.DWORD,
+            ctypes.c_void_p,
+            wintypes.DWORD,
+            wintypes.DWORD,
+            wintypes.HANDLE,
+        ]
+        # GENERIC_READ, no sharing, OPEN_EXISTING
+        handle = create(str(path), 0x80000000, 0, None, 3, 0, None)
+        assert handle != wintypes.HANDLE(-1).value, ctypes.get_last_error()
+
+        class Handle:
+            closed = False
+
+            def close(self) -> None:
+                if not self.closed:
+                    self.closed = True
+                    kernel32.CloseHandle(wintypes.HANDLE(handle))
+
+        return Handle()
+
+    blocked: dict[str, bool] = {}  # path -> shared
+
+    def refuse(path, shared_too: bool = True) -> None:
+        shared = blocked.get(str(path))
+        if shared is not None and (shared_too or not shared):
+            raise PermissionError(13, "Permission denied", str(path))
+
+    def _simulated(path: Path, shared: bool):
+        blocked[str(path)] = shared
+
+        class Handle:
+            def close(self) -> None:
+                blocked.pop(str(path), None)
+
+        return Handle()
+
+    if sys.platform != "win32":
+        unlink, write_bytes, replace = Path.unlink, Path.write_bytes, os.replace
+
+        def _unlink(self, missing_ok=False):
+            refuse(self)
+            unlink(self, missing_ok=missing_ok)
+
+        def _write_bytes(self, data):
+            refuse(self, shared_too=False)
+            return write_bytes(self, data)
+
+        def _replace(src, dst):
+            refuse(dst)
+            replace(src, dst)
+
+        monkeypatch.setattr(Path, "unlink", _unlink)
+        monkeypatch.setattr(Path, "write_bytes", _write_bytes)
+        monkeypatch.setattr(os, "replace", _replace)
+    yield start
+    for handle in held:
+        handle.close()
+
+
+def connect(a: github_auth.GithubAuth) -> bool:
+    a.start()
+    return a.poll()
+
+
+def temporaries(folder: Path) -> list[Path]:
+    return list(folder.glob("*.tmp"))
+
+
+# ---------- writing ----------
+
+
+def test_a_refused_write_keeps_the_connection_and_leaves_no_temporary(tmp_path, hold, monkeypatch):
+    path = tmp_path / "github_token.json"
+    write(path)
+    before = path.read_bytes()
+    a = auth(tmp_path)
+    delays: list[float] = []
+    monkeypatch.setattr("time.sleep", delays.append)
+    handle = hold(path)
+
+    assert connect(a) is True
+    assert a.access_token() == "gho_token"
+    handle.close()
+    assert path.read_bytes() == before
+    assert temporaries(tmp_path) == []
+    assert sum(delays) == pytest.approx(1.05)
+
+
+def test_a_write_succeeds_once_the_reader_lets_go_and_readers_never_wait(
+    tmp_path, hold, monkeypatch
+):
+    path = tmp_path / "github_token.json"
+    write(path)
+    a = auth(tmp_path)
+    handle = hold(path, shared=True)
+    read: list[str | None] = []
+
+    def wait(delay):
+        reader = threading.Thread(target=lambda: read.append(a.access_token()), daemon=True)
+        reader.start()
+        reader.join(5)
+        handle.close()
+
+    monkeypatch.setattr("time.sleep", wait)
+    assert connect(a) is True
+
+    assert read == ["gho_token"]
+    assert json.loads(path.read_text(encoding="utf-8"))["access_token"] == "gho_token"
+    assert temporaries(tmp_path) == []
+
+
+def test_a_disconnection_during_a_waiting_write_is_not_undone(tmp_path, hold, monkeypatch):
+    path = tmp_path / "github_token.json"
+    write(path)
+    a = auth(tmp_path)
+    handle = hold(path, shared=True)
+    other = threading.Thread(target=a.disconnect)
+
+    def wait(delay):
+        if threading.current_thread() is threading.main_thread() and not other.ident:
+            other.start()
+            other.join(0.2)
+            assert a.access_token() is None  # memory first, the file in its turn
+            handle.close()
+
+    monkeypatch.setattr("time.sleep", wait)
+    connect(a)
+    other.join(5)
+
+    assert other.ident and not path.exists()
+    assert temporaries(tmp_path) == []
+
+
+# ---------- disconnecting ----------
+
+
+def test_disconnect_empties_a_file_it_cannot_delete(tmp_path, hold, monkeypatch):
+    path = tmp_path / "github_token.json"
+    write(path)
+    a = auth(tmp_path)
+    monkeypatch.setattr("time.sleep", lambda delay: None)
+    handle = hold(path, shared=True)
+
+    assert a.disconnect() is None
+    handle.close()
+    assert path.read_bytes() == b""
+    assert a.state() == {"status": "disconnected"}
+    assert auth(tmp_path).state() == {"status": "disconnected"}
+
+
+def test_disconnect_says_which_file_still_holds_the_token_then_removes_it(
+    tmp_path, hold, monkeypatch
+):
+    path = tmp_path / "github_token.json"
+    write(path)
+    a = auth(tmp_path)
+    delays: list[float] = []
+    monkeypatch.setattr("time.sleep", delays.append)
+    handle = hold(path)
+
+    assert a.disconnect() == "github_token.json"
+    assert a.access_token() is None
+    assert a.state() == {"status": "disconnected", "token_file": "github_token.json"}
+    assert sum(delays) == pytest.approx(1.05)
+
+    handle.close()
+    assert a.disconnect() is None
+    assert a.state() == {"status": "disconnected"}
+    assert not path.exists()
+
+
+def test_disconnect_deletes_the_file_released_while_it_waits(tmp_path, hold, monkeypatch):
+    path = tmp_path / "github_token.json"
+    write(path)
+    a = auth(tmp_path)
+    handle = hold(path)
+    monkeypatch.setattr("time.sleep", lambda delay: handle.close())
+
+    assert a.disconnect() is None
+    assert not path.exists()
+
+
+# ---------- temporaries left by an abrupt stop ----------
+
+TEMPORARIES = ["github_token.tmp", "github_token.json.123.456.tmp"]
+
+
+@pytest.mark.parametrize("name", TEMPORARIES)
+def test_a_temporary_left_over_is_erased_at_load_and_at_disconnect(name, tmp_path):
+    tmp = tmp_path / name
+    write(tmp)
+    a = auth(tmp_path)
+    assert not tmp.exists()
+    write(tmp)
+    assert a.disconnect() is None
+    assert not tmp.exists()
+
+
+@pytest.mark.parametrize("name", TEMPORARIES)
+def test_a_held_temporary_is_emptied_else_named(name, tmp_path, hold, monkeypatch):
+    monkeypatch.setattr("time.sleep", lambda delay: None)
+    tmp = tmp_path / name
+    write(tmp)
+    handle = hold(tmp, shared=True)
+    a = auth(tmp_path)
+    assert tmp.read_bytes() == b""
+    assert a.state() == {"status": "disconnected"}
+    handle.close()
+
+    write(tmp)
+    handle = hold(tmp)
+    assert a.disconnect() == name
+    assert a.state() == {"status": "disconnected", "token_file": name}
+    handle.close()
+    assert a.disconnect() is None
+    assert not tmp.exists()
+
+
+# ---------- the route ----------
+
+
+def test_the_route_says_the_token_stayed_without_ever_giving_it(
+    loop,  # noqa: F811
+    data_dir,
+    hold,
+    monkeypatch,
+):
+    path = github_auth._token_file()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    write(path)
+    session = mcp_session(loop)
+    client = _client(session)
+    monkeypatch.setattr("time.sleep", lambda delay: None)
+    handle = hold(path)
+
+    response = client.post("/api/intentions/github_disconnect", json={}, headers=HEADERS)
+    shown = client.get("/api/mcp_lab")
+
+    assert response.json() == {"accepted": True, "token_file": "github_token.json"}
+    assert shown.json()["github"] == {"status": "disconnected", "token_file": "github_token.json"}
+    assert OLD not in response.text + shown.text
+    handle.close()
+    again = client.post("/api/intentions/github_disconnect", json={}, headers=HEADERS)
+    assert again.json() == {"accepted": True}
+    session.close()

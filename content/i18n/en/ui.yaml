@@ -2059,6 +2059,7 @@ mcp:
     waiting_text: "Open {uri} and enter this code:"
     connected_text: "Connected, read only · expires in {time}"
     expired_text: "The token (the proof of access received from GitHub) expired: reconnect."
+    token_left_text: "The GitHub token is still on this computer, in the file {file} of the data folder: another program holds it open, or the file is protected. It may be used again at the next start. Close that program (antivirus, editor), then click “Disconnect” again, or delete the file. To withdraw the access on GitHub's side: github.com, Settings, Applications, Authorized OAuth Apps."
     error_text: "Connection to GitHub refused."
     error:
       access_denied: "Connection refused on github.com: start it again if that was a mistake."

@@ -7695,10 +7695,12 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         except (httpx.HTTPError, ValueError) as exc:  # ValueError: a proxy's page, not GitHub
             raise SendRefused(Message("session.mcp_lab.github_start_failed")) from exc
 
-    def github_disconnect(self) -> None:
-        """CAP-4: drops the token and any open connection that used it."""
-        self._github.disconnect()
+    def github_disconnect(self) -> str | None:
+        """CAP-4: drops the token and any open connection that used it. The name of the file
+        that still holds the token on disk, else `None`."""
+        left = self._github.disconnect()
         self._mcp_disconnect("github")
+        return left
 
     def _github_state(self) -> dict[str, Any]:
         """`GET /api/mcp_lab`'s `github`: advances a pending device flow (cheap, rate-limited
