@@ -101,7 +101,7 @@ development_status:
   k5-scenario-qui-demande-modele-cloud: done
   k6-scenario-facture: in-progress
   k9-defi-brique-mystere: backlog
-  k10-defi-trouve-faille-page-securite: backlog
+  k10-defi-trouve-faille-page-securite: in-progress
   k7-carte-harnais-qui-se-remplit: done
   k8-mode-decouverte-avec-parcours-guide: backlog
   k11-ancres-construire-attaquer: done

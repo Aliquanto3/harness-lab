@@ -624,3 +624,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 13:52 · K2 · attente humaine · liste de 12 libellés rédigée et vérifiée sur les écrans, présentée à Anaël · -
 - 2027-01-02 13:52 · K10 · attente humaine · textes des quatre défis rédigés et vérifiés dans le code, présentés à Anaël ; blocages H1, H5, garde-fou et GitHub déjà écrits au journal de sécurité (S37), la fiche dit l'inverse · -
 - 2027-01-02 13:54 · K2 · dev · lancé (Sonnet) · e0c902d8
+- 2027-01-02 13:54 · K10 · dev · lancé (Sonnet), choix B : pas de coche pendant les trois scénarios guidés · e0c902d8
