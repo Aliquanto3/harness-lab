@@ -14512,7 +14512,7 @@ def s_subagent_model(r: Run) -> None:
         x["value"] for x in _sub_rows(r) if x["group"] == "local" and x["name"] == llama_name
     )
     # A second page, on the LLM workshop: the sub-agent's load is not its model's.
-    llm = page.context.new_page()
+    llm = page.context.browser.new_page()
     llm.goto(f"{r.stack.app_url}/llm")
     total = llm.locator("#loading-total")
     expect(llm.locator("#loading-total")).to_be_attached(timeout=15_000)
