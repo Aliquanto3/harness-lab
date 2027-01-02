@@ -739,3 +739,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 17:07 · Q5 · dev · PR 460, E2E 136/0 ; second avis lancé · b1ce63ab
 - 2027-01-02 17:07 · Q2 · CI · verte · cc4df641
 - 2027-01-02 17:07 · Q2 · fusion · PR #457 MERGED · 24a55763
+- 2027-01-02 17:11 · M1 · spec · rendue ; T1 à T9 tranchées selon les recommandations (arrêt = tour annulé, comme delegate ; bornes 12/6 appels, 300 s, une équipe par tour ; défaut 2 tours, plafond 3 en cloud ; pas de version publiée entre M1 et M2) ; P1 à P3 posées à Anaël, code en attente · 5b7280b7
