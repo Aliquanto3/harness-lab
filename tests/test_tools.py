@@ -276,6 +276,7 @@ def test_tool_sub_options_are_cards_nodes_and_pending():
         ("public_holidays", False, True),
         ("wikipedia_summary", False, True),
         ("fetch_page", False, True),
+        ("todos", False, False),  # P1: the to-do list, off by default
     ]
     assert "6 appels" in card["limits_text"] and "2 nouveaux essais" in card["limits_text"]
     nodes = {n["id"]: n for n in _architecture(session)["nodes"]}

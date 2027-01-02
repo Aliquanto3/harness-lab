@@ -203,7 +203,10 @@ function onKey(state, event) {
 function toolNames(draft) {
   const seen = [];
   for (const call of draft.tool_calls) if (!seen.includes(call.tool)) seen.push(call.tool);
-  for (const name of draft.tools) if (!seen.includes(name)) seen.push(name);
+  for (const option of draft.tools) {
+    const name = option === "todos" ? "write_todos" : option; // P1: the option's tool
+    if (!seen.includes(name)) seen.push(name);
+  }
   return seen;
 }
 

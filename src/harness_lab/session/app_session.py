@@ -342,6 +342,9 @@ MCP_ASK_TIMEOUT_S = 120.0  # CAP-2: an unanswered « Demander » (tab closed) re
 DOC_LINE_MAX = 120  # characters of a tool's first description line in `load_tool_doc`
 LOAD_SKILL = "load_skill"  # the harness meta-tool of the skills brick (AD-25)
 REMEMBER = "remember"  # the harness meta-tool of the global memory brick (AD-25)
+WRITE_TODOS = "write_todos"  # P1: the harness meta-tool of the to-do list (AD-25)
+TODOS = "todos"  # P1: its sub-option of the tools brick, `tools.todos`
+TODOS_MAX = 12  # P1: the most tasks one list holds
 MEMORY = "file.memory"  # the schema node of `memory.json` (AD-12, AD-23)
 DELEGATE = "delegate"  # the harness meta-tool of the subagent brick (AD-11, AD-25)
 RAG_INDEX = "file.rag_index"  # the schema node of the RAG index (story 15, AD-12)
@@ -615,6 +618,7 @@ class LastTurn(NamedTuple):
     docs: frozenset[str]  # documentations loaded
     memory: tuple[tuple[str, str], ...] | None  # N1: the global memory it read
     attachments: tuple[Attachment, ...] = ()  # S34: with their text once read
+    todos: tuple[dict[str, Any], ...] = ()  # P1: the to-do list it started from
 
 
 class _TokenTap:
@@ -942,6 +946,24 @@ def _join_fr(items: list[str]) -> str:
     return join(items, config.DEFAULT_LANGUAGE)
 
 
+def _todos_problem(arguments: dict[str, Any]) -> Message | None:
+    """P1: why the items of `write_todos` are malformed (AD-10: a new attempt), else `None`."""
+    items = arguments["items"]
+    if len(items) > TODOS_MAX:
+        return Message("todos.invalid.too_many", count=len(items), max=TODOS_MAX)
+    for n, item in enumerate(items, 1):
+        if not isinstance(item, dict):
+            return Message("todos.invalid.not_object", n=n)
+        text = item.get("text")
+        if not isinstance(text, str) or not text.strip():
+            return Message("todos.invalid.empty_text", n=n)
+        if (status := item.get("status")) is None:
+            return Message("todos.invalid.no_status", n=n)
+        if status not in ("pending", "in_progress", "done"):
+            return Message("todos.invalid.status", n=n, status=str(status))
+    return None
+
+
 def new_turn_summary() -> dict[str, Any]:
     """Story Q14: the counters of a turn that starts (`turn_ended.summary`)."""
     return {
@@ -1122,6 +1144,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         # Story 14 (AD-20, AD-23): the global memory, the mirror of `memory.json` the session
         # alone writes; `_memory_error` while the file is unreadable (brick unavailable).
         self._memory_content: memory_file.MemoryContent | None = None
+        self._todos: list[dict[str, Any]] = []  # P1: the conversation's to-do list
         self._memory: list[memory_file.MemoryEntry] = []
         self._memory_error: str | None = None
         # One write at a time, whichever thread; a drawer write or a reset holds it from its
@@ -1914,6 +1937,18 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                     "network": spec.network,
                 }
             )
+        todo = self._tools_content.write_todos if self._tools_content else None
+        if todo is not None and self._registry.get(WRITE_TODOS) is not None:
+            option = {
+                "id": TODOS,
+                "label_text": todo.label_text,
+                "enabled": TODOS in enabled,
+                "hosting_text": self._t("session.hosting.local"),
+                "network": False,
+            }
+            if TODOS in enabled and self._cloud is None:  # P1: a local model, never greyed
+                option["note_text"] = todo.note_text
+            options.append(option)
         return options
 
     def _limits_fr(self) -> str:
@@ -5421,6 +5456,9 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         whole: list[str] = []
         # G7: only with the short memory, which carries the loaded body in the history.
         in_history = skills_history and "short_memory" in effective
+        if "tools" in effective and TODOS in enabled:  # P1: as `remember`, with a parser
+            if self._caps is not None and self._caps.tool_call_parser:
+                tools.append(WRITE_TODOS)
         if "skills" in effective:  # AD-25: bodies loaded, the others in the catalog
             enabled_skills = [s for s in self._skill_ids() if s in skills_enabled]
             skills = [s for s in enabled_skills if s in skills_loaded]
@@ -6318,6 +6356,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                 self._history[:] = last.history
                 self._loaded_skills, self._loaded_docs = set(last.skills), set(last.docs)
                 self._memory_snapshot = last.memory  # N1: the memory of its conversation
+                self._todos = list(last.todos)  # P1
                 self._cache_cause = self._cache_cause or "replay"
             self._turns += 1
             turn_id = f"t{self._turns}"
@@ -6332,6 +6371,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                 frozenset(self._loaded_docs),
                 self._memory_snapshot,
                 joined,
+                tuple(self._todos),
             )
         self._emit_state()
         self._abandon_prefill()  # E122: none runs nor starts over a conversation's cache
@@ -6401,7 +6441,10 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
     def set_tool(self, name: str, enabled: bool) -> None:
         """Class (a): a tool sub-option, effective from the next turn. `KeyError` if unknown."""
         spec = self._registry.get(name)
-        if spec is None or spec.is_mcp or spec.source == "harness":
+        if name == TODOS:  # P1: a sub-option that is no tool of the registry
+            if self._registry.get(WRITE_TODOS) is None:
+                raise KeyError(name)
+        elif spec is None or spec.is_mcp or spec.source == "harness":
             raise KeyError(name)
         with self._lock:
             if (name in self._tools_enabled) == enabled:
@@ -6620,8 +6663,9 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         return get_datetime(self._language)  # languages (5/5): the day in the session's
 
     def _harness_tools(self) -> list[ToolSpec]:
-        """`load_tool_doc`, `load_skill` and `remember`, registered once; the turn state
-        decides when they are offered. Invalid content: their brick is unavailable anyway."""
+        """`load_tool_doc`, `load_skill`, `remember`, `write_todos` and `delegate`,
+        registered once; the turn state decides when they are offered.
+        Invalid content: their brick is unavailable anyway."""
         specs = []
         if self._mcp_content is not None:
             specs.append(self._load_tool_doc_spec())
@@ -6665,6 +6709,41 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                     required=("text",),
                 )
             )
+        if self._tools_content is not None and self._tools_content.write_todos is not None:
+            todo = self._tools_content.write_todos
+            item = {
+                "type": "object",
+                "properties": {
+                    "text": {"type": "string", "description": todo.text},
+                    "status": {
+                        "type": "string",
+                        "enum": ["pending", "in_progress", "done"],
+                        "description": todo.status,
+                    },
+                },
+                "required": ["text", "status"],
+            }
+            specs.append(
+                ToolSpec(
+                    name=WRITE_TODOS,
+                    run=self._write_todos,
+                    params={"items": "array"},
+                    component="core.harness",
+                    source="harness",
+                    brick="tools",
+                    label_text=todo.label_text,
+                    description=todo.description,
+                    schema={
+                        "type": "object",
+                        "properties": {
+                            "items": {"type": "array", "description": todo.items, "items": item}
+                        },
+                        "required": ["items"],
+                    },
+                    required=("items",),
+                    validate=_todos_problem,
+                )
+            )
         if self._subagent_content is not None:
             text = self._subagent_content
             specs.append(
@@ -6688,6 +6767,19 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                 )
             )
         return specs
+
+    def _write_todos(self, items: list[dict[str, Any]]) -> str:
+        """P1: `write_todos` replaces the conversation's to-do list (`items` checked by
+        `_todos_problem`); the harness numbers the tasks and the model reads one line back."""
+        todos = [
+            {"id": n, "text": item["text"].strip(), "status": item["status"]}
+            for n, item in enumerate(items, 1)
+        ]
+        with self._lock:
+            self._todos = todos
+        self._journal().emit("todo_updated", {"items": todos})
+        running = sum(item["status"] == "in_progress" for item in todos)
+        return self._t("todos.confirmation", count=len(todos), in_progress=running)
 
     # ---------- sub-agent (story 19, AD-10, AD-11) ----------
 
@@ -7693,6 +7785,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             self._history.clear()
             self._loaded_docs.clear()  # AD-25: the documentations leave with the conversation
             self._loaded_skills.clear()  # and so do the skills
+            self._todos = []  # P1: and the to-do list
             self._last = None  # nothing left to replay (story 9b)
             self._compare_source = None  # J16: no text of the cleared conversation stays
             self._memory_snapshot = None  # N1: the next conversation reads the memory again
@@ -8557,12 +8650,13 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                 n
                 for n in self._registry.names
                 if (spec := self._registry.get(n)).source != "harness" and not spec.is_mcp
-            },
+            }
+            | {TODOS},
             "mcp_servers": set(self._mcp_servers),
             "skills": set(self._skill_ids()),
             "hooks": set(self._hook_ids()),
             # V7: what only the guided tour's steps name.
-            "harness_tools": {LOAD_TOOL_DOC, LOAD_SKILL, REMEMBER, DELEGATE},
+            "harness_tools": {LOAD_TOOL_DOC, LOAD_SKILL, REMEMBER, DELEGATE, WRITE_TODOS},
             "guardrails": {"toxicity", "pii", "injection"},
         }
 
@@ -8851,6 +8945,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         self._history.clear()
         self._loaded_docs.clear()
         self._loaded_skills.clear()
+        self._todos = []  # P1
         self._last = None  # nothing left to replay (story 9b)
         self._memory_snapshot = None  # N1: the next conversation reads it again
         self._cache_cause = "reset"
@@ -9105,7 +9200,8 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         def apply() -> None:
             self._wanted = known(case.bricks, set(self._bricks))
             for field_name, valid, attr in (
-                ("tools", set(self._registry.names), "_tools_enabled"),
+                # The sub-options, as a scenario's: never a meta-tool behind its option's back.
+                ("tools", self._scenario_known()["tools"], "_tools_enabled"),
                 ("hooks", set(self._hook_ids()), "_hooks_enabled"),
                 ("skills", set(self._skill_ids()), "_skills_enabled"),
                 ("mcp_servers", set(self._mcp_servers), "_mcp_enabled"),
