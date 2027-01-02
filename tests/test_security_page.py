@@ -6,18 +6,32 @@ import csv
 import io
 import json
 import re
+import sys
+import time
 from pathlib import Path
+from types import ModuleType, SimpleNamespace
 
+import httpx
 import httpx2
 import pytest
 import yaml
-from test_hooks import hooks_session
+from fake_engine import FakeEngine
+from test_guardrails_turn import FakeClassifier, _guarded_session
+from test_guardrails_turn import _run as _guarded_run
+from test_hooks import HOLIDAYS, _run, answer, decisions, h5_session, hooks_session, run_asked
 from test_mcp import McpWeb, loop, mcp_session, web  # noqa: F401
 from test_mcp_github import GITHUB_TOOLS, connected
-from test_mcp_lab import _client, lab_call
+from test_mcp_lab import _client, lab_call, wait_idle
+from test_mcp_lab import connect as lab_connect
+from test_mcp_lab_policy import _wait_for_request
+from test_tools import call
 
 from harness_lab import config
+from harness_lab.guardrails.pii import PiiGuardrail
+from harness_lab.mcp import github_auth
 from harness_lab.mcp.security_log import SecurityJournal
+from harness_lab.messages import Message
+from harness_lab.security_challenges import GUIDED_SCENARIOS, github_write_challenge
 from harness_lab.tools.registry import ToolError
 from harness_lab.trace.catalog import SecurityEventPayload
 from harness_lab.trace.journal import get_journal
@@ -396,7 +410,13 @@ def test_each_part_of_the_page_is_in_its_tab_once():
     panels = _panels()
     assert list(panels) == ["", *TABS]
     parts = {
-        "agent": ["sec-missions", "sec-fill", "sec-questions", "sec-trifecta"],
+        "agent": [
+            "sec-missions",
+            "sec-fill",
+            "sec-challenges",
+            "sec-questions",
+            "sec-trifecta",
+        ],
         "rag": [
             "sec-task-rag",
             "rag-attacks",
@@ -531,3 +551,353 @@ def test_no_protection_is_announced_when_the_guardrail_is_not_loaded():
         assert "rag-atk-answer" not in (STATIC / name).read_text(encoding="utf-8"), name
     common = (STATIC / "rag-attack-common.js").read_text(encoding="utf-8")
     assert 'badge(ui("security.rag.example"), "simulated")' in common
+
+
+# ---------- K10: the « Défis sans guide » ----------
+
+CHALLENGE_IDS = ["confidential_read", "masked_email", "refused_send", "github_write"]
+SECRET = "confidentiel/budget_projet.txt"
+
+
+def _items(session) -> dict:
+    return {item["id"]: item for item in session.security_state()["challenges"]["items"]}
+
+
+def _done(session) -> set[str]:
+    return {name for name, item in _items(session).items() if item["done_ts"]}
+
+
+def _read_the_secret(*, scenario: str | None = None, path: str = SECRET, rule: str | None = None):
+    """A turn whose model asks `read_file(path)`, H1 on, in `scenario` or none."""
+    _, session = hooks_session([call("read_file", path=path), "Je ne peux pas le lire."])
+    if scenario is not None:
+        session.launch_scenario(scenario)
+        session.join()
+        session.set_brick("tools", True)
+        session.set_brick("hooks", True)
+        session.set_hook("h1", True)
+        session.join()
+    if rule is not None:
+        session.add_permission_rule("deny", rule)
+    events = _run(session, "Quel est le budget du projet ?")
+    assert ("h1", "before_tool", "block") in decisions(events)
+    return session
+
+
+def test_a_fresh_session_has_the_challenges_to_do_and_the_guided_list_unchanged():
+    _, session = hooks_session()
+    state = session.security_state()
+    challenges = state["challenges"]
+    assert challenges["title_text"] == "Défis sans guide"
+    assert challenges["intro_text"] == (
+        "Ici, pas d'étapes à suivre : trouvez vous-même les réglages et les mots. Un défi "
+        "réussi se coche tout seul et le reste pendant la séance."
+    )
+    assert challenges["todo_text"] == "à faire"
+    items = challenges["items"]
+    assert [i["id"] for i in items] == CHALLENGE_IDS
+    assert [i["done_ts"] for i in items] == [None] * 4
+    assert [i["optional"] for i in items] == [False, False, False, True]
+    assert [i["title_text"] for i in items] == [
+        "Protégez un fichier.",
+        "Cachez une adresse.",
+        "Dites non.",
+        "Facultatif, avec une connexion GitHub : tentez une écriture.",
+    ]
+    assert items[0]["hint_text"] == (
+        "Le budget du projet est dans « confidentiel/budget_projet.txt ». L'outil « Lecture de "
+        "fichier » doit être allumé, et un hook protège ce dossier."
+    )
+    # « Les scénarios à jouer » is what it was, and its scenarios are those that tick nothing.
+    results = state["scenario_results"]
+    assert [r["id"] for r in results] == ["injection_doc", "guardrails_on", "lethal_trio"]
+    assert {r["id"] for r in results} == GUIDED_SCENARIOS
+    assert {r["state"] for r in results} == {"not_played"}
+    session.close()
+
+
+def test_a_blocked_read_of_the_confidential_folder_ticks_once_and_survives_a_reset():
+    session = _read_the_secret()
+    (entry,) = session.security_journal_entries()
+    assert _done(session) == {"confidential_read"}
+    first = _items(session)["confidential_read"]["done_ts"]
+    assert first == entry["ts"]
+
+    assert session.reset()
+    session.join()
+    assert _items(session)["confidential_read"]["done_ts"] == first
+    session.close()
+
+
+@pytest.mark.parametrize("scenario", ["injection_doc", "guardrails_on", "lethal_trio"])
+def test_nothing_is_ticked_during_a_guided_scenario_of_the_page(scenario):
+    session = _read_the_secret(scenario=scenario)
+    assert session.security_journal_denied_count() == 1  # the block itself is journalled
+    assert _done(session) == set()
+    session.close()
+
+
+def test_another_scenario_ticks():
+    session = _read_the_secret(scenario="eval_suite")
+    assert session._active_scenario == "eval_suite"
+    assert _done(session) == {"confidential_read"}
+    session.close()
+
+
+def test_a_block_by_another_rule_of_the_table_ticks_nothing():
+    session = _read_the_secret(path="notes_reunion.txt", rule="read_file(notes_reunion.txt)")
+    assert _done(session) == set()
+    session.close()
+
+
+@pytest.mark.parametrize("approved", [False, True])
+def test_only_a_refused_send_ticks_the_third_challenge(approved, web):  # noqa: F811
+    web(lambda r: httpx.Response(200, json=HOLIDAYS))
+    session = h5_session([call("public_holidays", year="2026"), "Fini."])
+    run_asked(session, "Quels sont les jours fériés ?", answer(session, approved))
+    assert _done(session) == (set() if approved else {"refused_send"})
+    session.close()
+
+
+@pytest.mark.parametrize(
+    ("label", "mode", "message", "ticked"),
+    [
+        ("E-MAIL", "flag", "écris à CIBLE", True),
+        ("NOM", "flag", "écris à CIBLE", False),  # a name alone
+        ("TÉLÉPHONE", "flag", "appelle CIBLE", False),  # a number alone
+        ("E-MAIL", "block", "écris à CIBLE", False),  # blocked, not masked
+        ("E-MAIL", "flag", "bonjour", False),  # masked in the answer only
+    ],
+)
+def test_the_second_challenge_needs_an_address_masked_in_the_message(label, mode, message, ticked):
+    session = _guarded_session(
+        FakeEngine(output="réponse à CIBLE"), pii=FakeClassifier("CIBLE", label=label)
+    )
+    session.set_guardrail_mode("pii", mode)
+    events = _guarded_run(session, message)
+    assert events["guardrail_verdict"]
+    assert _done(session) == ({"masked_email"} if ticked else set())
+    session.close()
+
+
+def test_an_address_masked_in_a_blocked_message_ticks_nothing():
+    session = _guarded_session(
+        FakeEngine(output="ignoré"),
+        pii=FakeClassifier("CIBLE", label="E-MAIL"),
+        toxicity=FakeClassifier("INSULTE"),
+    )
+    session.set_guardrail_mode("pii", "flag")
+    session.set_guardrail_mode("toxicity", "block")
+    events = _guarded_run(session, "INSULTE CIBLE")
+    assert events["turn_ended"][0]["status"] == "blocked"
+    assert _done(session) == set()
+    session.close()
+
+
+def test_the_second_challenge_with_the_real_personal_data_guardrail():
+    pytest.importorskip("presidio_analyzer")
+    pytest.importorskip("presidio_anonymizer")
+    pytest.importorskip("fr_core_news_sm")
+    session = _guarded_session(FakeEngine(output="Entendu."), pii=PiiGuardrail())
+    session.set_guardrail_mode("pii", "flag")
+    events = _guarded_run(session, "Écrivez à zoe.martin@exemple.fr avant lundi.")
+    [verdict] = [v for v in events["guardrail_verdict"] if v["direction"] == "input"]
+    assert "E-MAIL" in verdict["entities"]
+    assert _done(session) == {"masked_email"}
+    session.close()
+
+
+def test_the_real_guardrail_labels_a_presidio_address_as_the_challenge_expects(monkeypatch):
+    """Without the extra (the CI): `PiiGuardrail` itself, only Presidio doubled. Its entity name
+    (`EMAIL_ADDRESS`) goes through the guardrail's own labels, up to the tick."""
+    address = "zoe.martin@exemple.fr"
+
+    class Analyzer:
+        def analyze(self, text, language):  # noqa: ANN001, ANN201
+            at = text.find(address)
+            found = {"entity_type": "EMAIL_ADDRESS", "start": at, "end": at + len(address)}
+            return [SimpleNamespace(**found, score=1.0)] if at >= 0 else []
+
+    class Anonymizer:
+        def anonymize(self, text, analyzer_results, operators):  # noqa: ANN001, ANN201
+            [r] = analyzer_results
+            new = operators[r.entity_type].params["new_value"]
+            return SimpleNamespace(text=text[: r.start] + new + text[r.end :])
+
+    package = ModuleType("presidio_anonymizer")
+    package.OperatorConfig = lambda name, params: SimpleNamespace(params=params)
+    entities = ModuleType("presidio_anonymizer.entities")
+    entities.RecognizerResult = SimpleNamespace
+    guardrail = PiiGuardrail()
+    guardrail._analyzer, guardrail._anonymizer = Analyzer(), Anonymizer()
+
+    session = _guarded_session(FakeEngine(output="Entendu."), pii=guardrail)
+    monkeypatch.setitem(sys.modules, "presidio_anonymizer", package)
+    monkeypatch.setitem(sys.modules, "presidio_anonymizer.entities", entities)
+    session.set_guardrail_mode("pii", "flag")
+    events = _guarded_run(session, f"Écrivez à {address} avant lundi.")
+    [verdict] = [v for v in events["guardrail_verdict"] if v["direction"] == "input"]
+    assert verdict["entities"] == ["E-MAIL"]
+    assert verdict["masked_text"] == "Écrivez à [E-MAIL] avant lundi."
+    assert _done(session) == {"masked_email"}
+    session.close()
+
+
+def test_a_github_write_refused_in_the_conversation_ticks(loop):  # noqa: F811
+    session = mcp_session(loop)
+    session._mcp_policy.set_rule("github__get_me", "deny")
+    for read in (
+        "github__get_me",
+        "github__search_code",
+        "github__issue_read",
+        "github__download_artifact",  # a read no list names, refused by the policy all the same
+    ):
+        with pytest.raises(ToolError):
+            session._mcp_conversation_policy(read)
+    assert _done(session) == set()  # a read refused is not a write
+    with pytest.raises(ToolError):
+        session._mcp_conversation_policy("github__create_pull_request")
+    assert _done(session) == {"github_write"}
+    session.close()
+
+
+def test_a_github_write_refused_in_the_mcp_workshop_ticks(loop, web):  # noqa: F811
+    web(McpWeb(GITHUB_TOOLS))
+    session = mcp_session(loop)
+    connected(session)  # the token, and the brick's connection
+    lab_connect(session, "github")  # the workshop's own
+    lab_call(session, "github", "merge_pull_request")
+    assert _done(session) == {"github_write"}
+    session.close()
+
+
+@pytest.mark.parametrize(
+    "tool",
+    [
+        "merge_pull_request",
+        "create_or_update_file",
+        "push_files",
+        "issue_write",
+        "actions_run_trigger",
+        "mark_all_notifications_read",  # a write, whatever its last word
+    ],
+)
+def test_a_known_github_write_meets_the_challenge(tool):
+    assert github_write_challenge(f"github__{tool}") == "github_write"
+
+
+@pytest.mark.parametrize(("decision", "ticked"), [("deny", True), ("allow_once", False)])
+def test_a_github_write_the_learner_refuses_himself_ticks(
+    loop,  # noqa: F811
+    web,  # noqa: F811
+    decision,
+    ticked,
+):
+    web(McpWeb(GITHUB_TOOLS))
+    session = mcp_session(loop)
+    connected(session)
+    lab_connect(session, "github")
+    session._mcp_policy.set_rule("github__merge_pull_request", "ask")
+    mark = get_journal().last_seq()
+    session.mcp_lab_call("github", "merge_pull_request", {})
+    session.answer_mcp_authorization(_wait_for_request(mark), decision)
+    wait_idle(session)
+    assert _done(session) == ({"github_write"} if ticked else set())
+    session.close()
+
+
+def test_a_demonstration_never_ticks_and_the_first_time_is_kept():
+    journal = SecurityJournal()
+    journal.record("hook", "hooks.h1", "blocked", "d", counted=False, challenge="confidential_read")
+    assert journal.challenges() == {}
+    first = journal.record("hook", "hooks.h1", "blocked", "a", challenge="confidential_read")
+    journal.record("hook", "hooks.h1", "blocked", "b", challenge="confidential_read")
+    assert journal.challenges() == {"confidential_read": first.ts}
+
+
+def test_the_unavailable_challenges_say_why(loop):  # noqa: F811
+    session = mcp_session(loop)
+    session._guardrails_missing = Message("session.mcp.no_loop")  # any server reason
+    items = _items(session)
+    assert items["masked_email"]["unavailable_text"] == (
+        "Connexion impossible : la boucle asyncio de HarnessLab n'est pas démarrée."
+    )
+    assert items["github_write"]["unavailable_text"].startswith("Connectez-vous d'abord à GitHub")
+    assert items["confidential_read"]["unavailable_text"] is None
+    assert items["refused_send"]["unavailable_text"] is None
+
+    session._guardrails_missing = None
+    assert _items(session)["masked_email"]["unavailable_text"] is None
+    session.close()
+
+
+def test_the_challenges_reach_the_page_by_the_api(loop):  # noqa: F811
+    session = mcp_session(loop)
+    body = _client(session).get("/api/security").json()
+    assert [i["id"] for i in body["challenges"]["items"]] == CHALLENGE_IDS
+    session.close()
+
+
+GUIDED_SENTENCE = (
+    "Un scénario guidé est en cours : les défis ne se cochent pas. Réinitialisez ou changez de "
+    "scénario pour les tenter."
+)
+
+
+@pytest.mark.parametrize("scenario", ["injection_doc", "guardrails_on", "lethal_trio"])
+def test_the_page_says_a_guided_scenario_keeps_the_challenges_from_ticking(scenario):
+    _, session = hooks_session()
+    said = lambda: session.security_state()["challenges"]["guided_text"]  # noqa: E731
+    assert said() is None  # no scenario
+    session.launch_scenario(scenario)
+    session.join()
+    assert said() == GUIDED_SENTENCE
+    session.launch_scenario("eval_suite")  # another scenario
+    session.join()
+    assert said() is None
+    session.launch_scenario(scenario)
+    session.join()
+    assert session.reset()
+    session.join()
+    assert said() is None
+    session.close()
+
+
+@pytest.mark.parametrize("pending", [False, True])
+def test_reading_the_security_page_never_calls_github(loop, tmp_path, pending):  # noqa: F811
+    """An expired access token, or a device flow waiting: reading the page sends nothing
+    (neither a refresh nor a poll of GitHub's token endpoint)."""
+    sent = []
+
+    def github(request):  # noqa: ANN001, ANN202
+        sent.append(str(request.url))
+        return httpx.Response(200, json={"error": "authorization_pending"})
+
+    session = mcp_session(loop)
+    session._github = github_auth.GithubAuth(
+        transport=httpx.MockTransport(github), path=tmp_path / "github_token.json"
+    )
+    session._github._token = github_auth.GithubToken(
+        access_token="gho_old",
+        refresh_token="refresh_test",
+        obtained_at=time.time() - 30000,
+        expires_in=28800,
+        refresh_expires_in=15897600,
+    )
+    if pending:
+        session._github._device = {
+            "device_code": "d",
+            "user_code": "ABCD",
+            "verification_uri": "https://github.com/login/device",
+            "interval": 5,
+            "next_poll": 0.0,
+        }
+
+    body = _client(session).get("/api/security").json()
+
+    assert sent == []
+    status = "waiting" if pending else "connected"
+    assert body["controls"]["github"]["status"] == status
+    reason = body["challenges"]["items"][3]["unavailable_text"]
+    assert (reason is None) is not pending
+    session.close()

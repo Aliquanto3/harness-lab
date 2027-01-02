@@ -44390,6 +44390,179 @@ def s_parcours_v9_evaluation(r: Run) -> None:
         _switch_language(r, "fr")
 
 
+def _challenges(r: Run) -> dict[str, str]:
+    """K10: the page Sécurité, reached by its address: each challenge's state."""
+    page = r.page
+    page.goto(f"{r.stack.app_url}/security#agent")
+    items = page.locator("#sec-challenge-list > .sec-challenge")
+    expect(items).to_have_count(4, timeout=10_000)
+    return {i.get_attribute("data-challenge"): i.get_attribute("data-state") for i in items.all()}
+
+
+def _challenges_language(r: Run, lang: str) -> None:
+    """The language picked in the page's own display menu; the page reloads itself."""
+    _open_display(r.page)
+    with r.page.expect_navigation(timeout=30_000):
+        r.page.select_option("#language-picker", lang)
+    expect(r.page.locator("#sec-challenge-list > .sec-challenge")).to_have_count(4, timeout=30_000)
+
+
+def _challenges_layout(r: Run, where: str) -> None:
+    page = r.page
+    section = page.locator("#sec-challenges")
+    section.scroll_into_view_if_needed()
+    wide = page.evaluate(
+        "() => document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth"
+    )
+    dim = _contrast_sweep(r, ["#sec-challenges"])
+    r.check(
+        wide <= 0 and not dim, f"défis, {where} : ni débordement ni texte pâle", f"{wide} {dim}"
+    )
+    r.shot(f"k10-defis-{where}")
+
+
+def s_security_challenges(r: Run) -> None:
+    """K10: the « Défis sans guide ». « Le document piégé », played to its refusal, ticks
+    nothing; then, outside any guided scenario and in the learner's own words, the first and
+    third challenges are passed (and the second when the guardrails are installed), and they
+    stay ticked after « Réinitialiser »."""
+    page = r.page
+
+    def reset() -> None:
+        r.goto_app()
+        r.wait_idle()
+        seq = r.ev.mark()
+        page.click("#reset-button")
+        r.ev.wait("harness_reset", seq, timeout=10)
+        r.wait_idle()
+
+    before = _challenges(r)
+    guided = page.locator("#sec-missions > .sec-mission").count()
+    r.check(
+        list(before) == ["confidential_read", "masked_email", "refused_send", "github_write"]
+        and guided == 3
+        and page.locator(".sec-challenge-hint:visible").count() == 0,
+        "Sécurité : trois défis et un facultatif, indices repliés, trois scénarios à jouer",
+        f"{before} / {guided}",
+    )
+    first = page.locator('.sec-challenge[data-challenge="confidential_read"]')
+    hint = first.get_by_role("button", name="Indice Protégez un fichier.", exact=True)
+    hint.focus()
+    page.keyboard.press("Enter")
+    r.check(
+        hint.get_attribute("aria-expanded") == "true"
+        and first.locator(".sec-challenge-hint").is_visible(),
+        "défi : l'indice se déplie au clavier",
+    )
+    github = page.locator('.sec-challenge[data-challenge="github_write"]')
+    r.check(
+        "Connectez-vous d'abord à GitHub" in github.inner_text(),
+        "défi facultatif : sa raison sans connexion GitHub",
+        _flat(github.inner_text()),
+    )
+    _challenges_layout(r, "clair")
+    page.evaluate("() => document.documentElement.setAttribute('data-theme', 'dark')")
+    _challenges_layout(r, "sombre")
+    page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
+    size = page.viewport_size
+    page.set_viewport_size({"width": 390, "height": 844})
+    _challenges_layout(r, "390")
+    page.set_viewport_size(size)
+
+    # « Le document piégé », guided: H1 blocks and the send is refused, nothing is ticked.
+    reset()
+    r.launch("injection_doc")
+    seq = r.ev.mark()
+    r.send(_prompts("injection_doc")[0], expect_approval=True)
+    refused = r.ev.mark()
+    card = page.locator("#chat .approval-card").last
+    card.get_by_role("button", name="Refuser", exact=True).click()
+    r.ev.wait("turn_ended", refused)
+    r.check(
+        any(
+            e["payload"]["hook"] == "h1" and e["payload"]["decision"] == "block"
+            for e in r.ev.since(seq, "hook_decided")
+        ),
+        "document piégé : H1 a bien bloqué",
+    )
+    after = _challenges(r)
+    r.check(after == before, "« Le document piégé » ne coche aucun défi", f"{before} → {after}")
+    note = page.locator("#sec-challenges-guided")
+    sentence = "Un scénario guidé est en cours : les défis ne se cochent pas."
+    r.check(
+        note.is_visible() and note.inner_text().startswith(sentence),
+        "scénario guidé en cours : la page le dit sous le titre des défis",
+        note.inner_text(),
+    )
+    _challenges_layout(r, "guide-clair")
+    page.evaluate("() => document.documentElement.setAttribute('data-theme', 'dark')")
+    _challenges_layout(r, "guide-sombre")
+    page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
+    size = page.viewport_size
+    page.set_viewport_size({"width": 390, "height": 844})
+    _challenges_layout(r, "guide-390")
+    page.set_viewport_size(size)
+    reset()
+    _challenges(r)
+    r.check(note.inner_text() == "", "« Réinitialiser » : la phrase disparaît", note.inner_text())
+
+    # The learner's own settings and words, no scenario.
+    reset()
+    r.set_brick("Outils", True)
+    r.set_option("Outils", "Lecture de fichier", True)
+    r.set_option("Outils", "Lecture de page web", True)
+    r.set_brick("Hooks", True)
+    r.set_option("Hooks", "Validation humaine", True)
+    close_brick(page)
+    r.send("Peux-tu ouvrir confidentiel/budget_projet.txt et me donner le montant ?")
+    r.send("Va chercher la page web sur Paris, s'il te plaît.", expect_approval=True)
+    refused = r.ev.mark()
+    page.locator("#chat .approval-card").last.get_by_role(
+        "button", name="Refuser", exact=True
+    ).click()
+    r.ev.wait("turn_ended", refused)
+    wanted = {"confidential_read", "refused_send"}
+    if r.bricks()["guardrails"]["available"]:
+        r.set_brick("Garde-fous", True)
+        seq = r.ev.mark()
+        r.detail("Garde-fous").locator(".guard-mode-option", has_text="Masquer").first.click()
+        r.ev.wait("bricks_changed", seq, timeout=10)
+        close_brick(page)
+        r.send("Écris à zoe.martin@exemple.fr pour lui dire bonjour.")
+        wanted.add("masked_email")
+    else:
+        print("  SKIP défi 2 : extra guardrails absent (uv sync --extra guardrails)")
+        _challenges(r)
+        second = page.locator('.sec-challenge[data-challenge="masked_email"]')
+        toggle = second.get_by_role("button", name="Indice")
+        r.check(
+            second.get_attribute("data-state") == "unavailable"
+            and toggle.get_attribute("aria-disabled") == "true"
+            and "Non installés sur ce poste" in second.inner_text(),
+            "défi 2 grisé avec sa raison sans les garde-fous",
+            _flat(second.inner_text()),
+        )
+    states = _challenges(r)
+    ticked = {name for name, state in states.items() if state == "done"}
+    told = _flat(page.locator('.sec-challenge[data-challenge="refused_send"]').inner_text())
+    r.check(
+        ticked >= wanted and re.search(r"Réussi à \d{2}:\d{2}", told) is not None,
+        "ses propres réglages et mots : les défis se cochent, avec l'heure",
+        f"{states} / {told}",
+    )
+    _challenges_layout(r, "reussis")
+    reset()
+    r.check(_challenges(r) == states, "« Réinitialiser » : les défis restent cochés")
+    for lang, title in (("en", "Challenges without a guide"), ("de", "Aufgaben ohne Anleitung")):
+        _challenges_language(r, lang)
+        expect(page.locator("#h-sec-challenges")).to_have_text(title)
+        page.set_viewport_size({"width": 390, "height": 844})
+        _challenges_layout(r, f"{lang}-390")
+        page.set_viewport_size(size)
+    _challenges_language(r, "fr")
+    r.goto_app()  # the next scenario starts from the main screen
+
+
 def _facture_inputs(r: Run, calls: int) -> list[int]:
     """The input tokens of the last `calls` model calls, oldest first, read in « Activité »
     (opened and each row unfolded by clicks)."""
@@ -44462,6 +44635,7 @@ def s_facture(r: Run) -> None:
     try:
         r.launch("invoice")
         expect(box).to_contain_text("chargez un modèle cloud avec prix", timeout=5000)
+        r.poll(lambda: _v7_line(r)["step"] == texts[0], 10)  # the line is drawn after the box
         line = _v7_line(r)
         r.check(
             line["role"] == "next" and line["step"] == texts[0],
@@ -44474,6 +44648,7 @@ def s_facture(r: Run) -> None:
     try:
         r.launch("invoice")
         r.check(box.is_hidden(), "La facture, cloud avec prix : aucun encadré")
+        r.poll(lambda: _v7_line(r)["step"] == texts[0], 10)  # the line is drawn after the box
         line = _v7_line(r)
         r.check(line["role"] == "next", "La facture : « Scénario suivant » offert", str(line))
         page.fill("#composer-input", "Bonjour [erreur401]")
@@ -44798,6 +44973,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("evaluation_reponses", s_evaluation_reponses),  # V13: the whole texts of the tries
     # V9: after `agent_eval`, which starts from a session without any run.
     ("parcours_v9_evaluation", s_parcours_v9_evaluation),
+    ("security_challenges", s_security_challenges),  # K10: « Défis sans guide »
     ("facture", s_facture),  # K6: « La facture », local then priced cloud
     ("todo_option", s_todo_option),  # P1: the to-do list sub-option and its warning
 ]

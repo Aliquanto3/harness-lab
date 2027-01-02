@@ -286,6 +286,16 @@ class GithubAuth:
             return None
         return {"Authorization": f"Bearer {token}", "X-MCP-Toolsets": TOOLSETS}
 
+    def local_state(self) -> dict[str, Any]:
+        """`state()` for a page that only reads (the page Sécurité): no request, so no
+        `access_token()` first. An expired access token whose refresh has not failed is still
+        a connection: its refresh waits for the next use."""
+        with self._lock:
+            token, device = self._token, self._device
+        if device is None and token is not None and token.expired and time.time() >= self._retry_at:
+            return {"status": "expired" if token.refresh_expired else "connected"}
+        return self.state()
+
     def state(self) -> dict[str, Any]:
         """`GET /api/mcp_lab`'s `github`: never the token itself. Call `access_token()`
         first: an expired access token is refreshed there, so one still here is a refresh that
