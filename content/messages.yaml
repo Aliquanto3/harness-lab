@@ -704,6 +704,9 @@ session:
     okf_empty: "Le wiki n'a aucune page à exporter : le corpus actif n'a pas de document, ou ils sont tous retirés. Ajoutez ou rétablissez un document, puis exportez."
     okf_only_hr: "Toutes les pages du wiki viennent de documents réservés aux RH, que l'export laisse de côté : il serait vide. Ajoutez ou rétablissez un document ouvert à tous, puis exportez."
     rebuild_no_model: "Aucun modèle chargé dans l'atelier : chargez un modèle pour réécrire les contextes."
+    rebuild_work_copy: "Reconstruction indisponible : la copie de travail du corpus est modifiée, et un modèle cloud ne reçoit que le corpus fictif livré. Revenez à l'état livré (Coûts en trois temps), ou choisissez un modèle local."
+    judge_work_copy: "Juge cloud indisponible : cette exécution a lu la copie de travail modifiée, et un modèle cloud ne reçoit que le corpus fictif livré. Choisissez un juge local, ou revenez à l'état livré (Coûts en trois temps) et relancez la chaîne."
+    work_copy_note: "Copie de travail modifiée : avec un modèle cloud, cette étape sera sautée et rien ne sera envoyé. Revenez à l'état livré (Coûts en trois temps), ou choisissez un modèle local."
     rebuild_expected: "Un appel du modèle par extrait ({chunks} à la taille livrée), quelques secondes chacun sur CPU : comptez plusieurs minutes. « Arrêter » garde les contextes déjà réécrits."
     noun:
       embedding: modèle d'embedding
@@ -727,6 +730,7 @@ session:
       failed: "Import en échec : {label} n'a pas pu être chargé ({kind} : {cause}). Son installation est peut-être abîmée : demandez à votre formateur ; les autres options restent utilisables."
     interrupted: L'atelier RAG s'est interrompu sur une erreur.
     compress_not_wanted: "La carte Compression n'est pas activée : activez-la pour que l'option compresse les extraits."
+    compress_work_copy: "La carte Compression réécrit les extraits avec le modèle cloud, qui ne reçoit que le corpus fictif livré, et la copie de travail est modifiée."
     # V1.2 story 10: the architectures without an index (long context, CAG).
     window_needed: "Indisponible : il faut une fenêtre effective de {needed} tokens au moins, la session en a {effective}. {where}"
     window_set: "Portez la fenêtre à {needed} avec le sélecteur « Fenêtre » de la barre du bas du Harnais ou de l'onglet Atelier RAG."
@@ -1637,6 +1641,7 @@ rag_lab:
     system_prompt: "le prompt système de l'atelier"
     no_system: "aucun prompt système (brique « Prompt système » éteinte)"
     no_model: "Aucun modèle chargé dans l'atelier : la génération est sautée. Chargez un modèle, puis relancez la chaîne."
+    work_copy: "Étape sautée, rien n'est envoyé : la copie de travail du corpus est modifiée, et un modèle cloud ne reçoit que le corpus fictif livré. Revenez à l'état livré (Coûts en trois temps), ou choisissez un modèle local."
     too_long: "Prompt trop long : {tokens} tokens pour {usable} utilisables (fenêtre de {window} moins {reserve} réservés à la réponse) : rien n'est envoyé au modèle. Gardez moins de chunks dans le prompt, ou des chunks plus courts."
     produced: "{done} sur {reserve} (réserve de sortie d'un tour)"
     cut: "Réponse coupée à {max} tokens : la réserve de sortie d'un tour de l'atelier est atteinte."

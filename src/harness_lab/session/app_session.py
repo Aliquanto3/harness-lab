@@ -246,6 +246,7 @@ from harness_lab.rag import lab as rag_lab
 from harness_lab.rag import okf as rag_okf
 from harness_lab.rag import pageindex as rag_pageindex
 from harness_lab.rag import raptor as rag_raptor
+from harness_lab.rag import set_aside as rag_set_aside
 from harness_lab.rag import sheets as rag_sheets
 from harness_lab.rag import wiki as rag_wiki  # V1.2 story 14
 from harness_lab.rag.corpus import (
@@ -1277,6 +1278,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         # oldest leaves), the last judgment's failure, and the local-model discovery (replaced
         # in the tests: it reads the disk and probes loopback servers).
         self._rag_generators: OrderedDict[str, tuple[str, str]] = OrderedDict()
+        self._rag_copy_runs: set[str] = set()  # those of them that read a changed work copy
         self._rag_verdicts: OrderedDict[
             str, dict[str, dict[str, rag_evaluation.SessionVerdict]]
         ] = OrderedDict()
@@ -13743,9 +13745,19 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                 available=reason is None,
                 reason_text=reason,
             )
+        # A cloud model never reads a changed work copy: said before the run, as the no-model
+        # notes above (the stages are skipped, `_rag_lab_ask`).
+        if not workcopy.load(self._language).empty:
+            note = Message("session.rag_lab.work_copy_note")
+            for entry in self.cfg.cloud_models[0]:
+                options[("generation", f"model:{entry.id}")].note_text = note
+            if active is not None and self._cloud is not None:
+                generation.note_text = note
+                for option in ("agent_loop", "section_tree", "graph_search", "wiki_pages"):
+                    options[("context", option)].note_text = note
         # V1.2 story 7: `compress` borrows the Compression card's compressor; without one it can
         # still be chosen, the step builds the context as `order` does (the note says why).
-        compressor, why = self._rag_lab_compressor()
+        compressor, why = self._rag_lab_compressor(not workcopy.load(self._language).empty)
         if compressor is None:
             options[("context", "compress")].note_text = why
         self._rag_lab_corpus_availability(options)
@@ -13977,11 +13989,15 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
 
     def reset_rag_lab_copy(self) -> dict[str, Any] | None:
         """`POST /api/rag_lab/copy/reset`: back to the shipped corpus, the work copy deleted
-        (never `content/`). Refused while a run goes on."""
+        (never `content/`), and the structures a model rebuilt from it with it
+        (`rag/set_aside.py`). Refused while a run goes on."""
         with self._lock:
             if self.state != "idle":
                 raise SendRefused(self._refusal_reason())
+            if not workcopy.load(self._language).empty:
+                rag_set_aside.hold(self._language)  # an earlier version's copy: nothing kept
             workcopy.reset(self._language)
+            rag_set_aside.settle(self._language)  # what was rebuilt from the copy goes with it
         return self._rag_lab_work_copy()
 
     def update_rag_lab(
@@ -14103,6 +14119,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             if self.state != "idle":
                 raise SendRefused(self._refusal_reason())
             rag_pageindex.reset(self._language, config.rag_lab_dir())
+            rag_set_aside.drop("pageindex", self._language)
         return self._rag_lab_contexts()
 
     def reset_rag_lab_graph(self) -> dict[str, Any]:
@@ -14113,6 +14130,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             if self.state != "idle":
                 raise SendRefused(self._refusal_reason())
             rag_graph.reset(self._language, config.rag_lab_dir())
+            rag_set_aside.drop("graph", self._language)
         return self._rag_lab_contexts()
 
     def _rag_lab_graph(self, documents: Sequence[rag_lab.DocText]) -> tuple[rag_graph.Graph, int]:
@@ -14141,6 +14159,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             if self.state != "idle":
                 raise SendRefused(self._refusal_reason())
             rag_raptor.reset(self._language, config.rag_lab_dir())
+            rag_set_aside.drop("raptor", self._language)
         return self._rag_lab_contexts()
 
     def _rag_lab_raptor(self, documents: Sequence[rag_lab.DocText]) -> tuple[rag_raptor.Tree, int]:
@@ -14321,6 +14340,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             if self.state != "idle":
                 raise SendRefused(self._refusal_reason())
             rag_wiki.reset(self._language, config.rag_lab_dir())
+            rag_set_aside.drop("wiki", self._language)
         return self._rag_lab_contexts()
 
     def reset_rag_lab_contexts(self) -> dict[str, Any]:
@@ -14331,14 +14351,18 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             if self.state != "idle":
                 raise SendRefused(self._refusal_reason())
             rag_contexts.reset(self._language, config.rag_lab_dir())
+            rag_set_aside.drop("contexts", self._language)
         return self._rag_lab_contexts()
 
     def _rag_lab_rebuild_blocked(self) -> Message | None:
-        """Why the contexts cannot be rebuilt now (no model loaded in the workshop), or `None`."""
+        """Why the contexts cannot be rebuilt now (no model loaded in the workshop, or a cloud
+        model while the work copy changes the corpus), or `None`."""
         with self._lock:
-            engine = self._engine
+            engine, cloud = self._engine, self._cloud
         if engine is None:
             return Message("session.rag_lab.rebuild_no_model")
+        if cloud is not None and not workcopy.load(self._language).empty:
+            return Message("session.rag_lab.rebuild_work_copy")
         return None
 
     def _rag_lab_contexts(self) -> dict[str, Any]:
@@ -14642,7 +14666,10 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         loans = rag_lab.Loans(self._load_registry)
         lab_run: rag_lab.LabRun | None = None
         try:
-            deps = self._rag_lab_deps(texts, catalog, cancel, loans, history, graph_mode)
+            rag_set_aside.settle(self._language)  # one that was interrupted
+            if update is not None:
+                rag_set_aside.hold(self._language)  # before it writes from the changed corpus
+            deps = self._rag_lab_deps(texts, catalog, cancel, loans, history, graph_mode, update)
             if rebuild:  # V1.2 story 11: the contexts, or PageIndex's summaries
                 lab_run = rag_lab.RebuildRun(run_id, question, chain, deps, target=rebuild)
             elif update is None:
@@ -14665,6 +14692,8 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                 except Exception:  # noqa: BLE001, S110 - the error above says it already
                     pass
         finally:
+            if update is not None:  # its copy not kept, or empty again
+                self._rag_lab_settle(run_id)
             with self._lock:  # V1.2 story 10: an update's prefix not kept is freed
                 self._cag_pending = None
                 if self._cag_cache is None or self._cag_cache.snapshot is None:
@@ -14680,6 +14709,19 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             with self._lock:
                 self._cancel = None
             self._set_state("idle", previous)
+
+    def _rag_lab_settle(self, run_id: str) -> None:
+        """`set_aside.settle` after an update; a file held open is said, and done again at the
+        next run."""
+        try:
+            rag_set_aside.settle(self._language)
+        except OSError as exc:
+            with scoped(**self._rag_lab_scope(run_id, "rag_lab", brick=None)):
+                self._error(
+                    Message("session.rag_lab.interrupted"),
+                    exc,
+                    Message("session.llm_lab.back_to_idle"),
+                )
 
     # ---------- V1.2 story 15 (CAP-11): the Evaluate tab's judges ----------
 
@@ -14704,8 +14746,10 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         if found is None:
             return
         self._rag_generators[run_id] = found
+        if not workcopy.load(self._language).empty:
+            self._rag_copy_runs.add(run_id)  # its passages are not for a cloud judge
         while len(self._rag_generators) > self.MAX_RAG_JUDGED:
-            self._rag_generators.popitem(last=False)
+            self._rag_copy_runs.discard(self._rag_generators.popitem(last=False)[0])
 
     def _keep_verdict(
         self, run_id: str, criterion: str, found: rag_evaluation.SessionVerdict
@@ -14810,6 +14854,8 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         family = generator[1]
         entry = candidate = None
         if role == "cloud":
+            if run.run_id in self._rag_copy_runs:
+                raise SendRefused(Message("session.rag_lab.judge_work_copy"))
             entry = self.cfg.cloud_model(judge_id)
             if entry is None:
                 raise SendRefused(str(panel_texts["unknown_judge_id_text"]))
@@ -14961,8 +15007,12 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         loans: rag_lab.Loans,
         history: tuple[str, ...] = (),
         graph_mode: str = "local",
+        update: tuple[workcopy.WorkCopy, workcopy.WorkCopy] | None = None,
     ) -> rag_lab.LabDeps:
         """What a run of the workshop (a chain, or the measure of an update) is given."""
+        # An update's text is not saved yet: its copy after the operation counts too.
+        work_copy = workcopy.load(self._language)
+        changed = not work_copy.empty or (update is not None and not update[1].empty)
         content = self._rag_content
         model = self._declared_rag_model  # J6 (D1 A): the toml's model and its shipped index
         index_error = None
@@ -14985,16 +15035,17 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             emit=self._rag_lab_emit,
             rss=self._rss_now,
             lang=self._language,
-            generator=lambda ask: self._rag_lab_generate(ask, cancel),
+            generator=lambda ask: self._rag_lab_ask(ask, cancel, changed),
+            corpus_stays_here=changed and self._cloud is not None,
             # V1.2 story 3 (CAP-8): the embedding, reranking and indexing run in this process.
             meter=lambda: self._local_meter.start(machine=False),
             estimate_tokens=lambda t: config.estimate_tokens(t, self.cfg.chars_per_token),
             # The chain reads the work copy while it differs from the shipped corpus.
-            work_copy=workcopy.load(self._language),
+            work_copy=work_copy,
             history=history,
             # V1.2 story 7 (CAP-5): the compressor the Compression card holds (borrowed), its
             # threshold, and the prompt's parts (the generation's own function).
-            compressor=self._rag_lab_compressor,
+            compressor=lambda: self._rag_lab_compressor(changed),
             compression_min_chars=self.cfg.compression_min_chars,
             prompt_parts=self._rag_lab_prompt_parts,
             # V1.2 story 10: the window a whole corpus fits in, and the update's prefix.
@@ -15200,13 +15251,19 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             lang=self._language,
         )
 
-    def _rag_lab_compressor(self) -> tuple[Compressor | None, Message | str | None]:
+    def _rag_lab_compressor(
+        self, corpus_changed: bool = False
+    ) -> tuple[Compressor | None, Message | str | None]:
         """V1.2 story 7: the compressor the Compression card loaded, to borrow for a run (the
         workshop neither loads nor closes it), else why there is none: `_compression_unavailable`
-        (Headroom missing, loading, a failed load), or the card is not active."""
+        (Headroom missing, loading, a failed load), or the card is not active. `corpus_changed`:
+        one that reads with the active model (« résumé ») is refused when it is a cloud one, as
+        `_rag_lab_ask` does."""
         with self._lock:
-            compressor = self._compressor
+            compressor, cloud = self._compressor, self._cloud
         if compressor is not None:
+            if corpus_changed and cloud is not None and getattr(compressor, "uses_engine", False):
+                return None, Message("session.rag_lab.compress_work_copy")
             return compressor, None
         return None, self._compression_unavailable() or Message(
             "session.rag_lab.compress_not_wanted"
@@ -15340,6 +15397,17 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         with scoped(turn_id=turn_id, context_id="main", origin="otel"):
             trace_otel.send(body, status["endpoint"], self.cfg.otel_auth_env)
         return {"turn_id": turn_id, "spans": count, "endpoint": status["endpoint"]}
+
+    def _rag_lab_ask(
+        self, ask: rag_lab.GenerationAsk, cancel: CancelToken, corpus_changed: bool
+    ) -> rag_lab.Generated:
+        """Every model call of a run goes through here. A cloud model only receives the shipped
+        fictitious corpus (V1.2's SPEC): while the run's corpus is changed (the work copy may
+        hold the user's own text), a call to it is skipped, except the question alone."""
+        cloud = ask.model is not None or self._cloud is not None  # `model`: a declared cloud one
+        if cloud and corpus_changed and not ask.question_only:
+            raise rag_lab.StageSkipped(Message("rag_lab.generation.work_copy"))
+        return self._rag_lab_generate(ask, cancel)
 
     def _rag_lab_generate(
         self, ask: rag_lab.GenerationAsk, cancel: CancelToken
