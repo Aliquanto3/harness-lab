@@ -188,6 +188,7 @@ def test_a_disconnection_during_a_waiting_write_is_not_undone(tmp_path, hold, mo
             other.start()
             other.join(0.2)
             assert a.access_token() is None  # memory first, the file in its turn
+            assert other.is_alive()  # the removal waits for the write to end
             handle.close()
 
     monkeypatch.setattr("time.sleep", wait)
@@ -245,6 +246,147 @@ def test_disconnect_deletes_the_file_released_while_it_waits(tmp_path, hold, mon
 
     assert a.disconnect() is None
     assert not path.exists()
+
+
+# ---------- the next launch ----------
+
+
+def test_a_token_removed_but_held_is_never_used_again(tmp_path, hold, monkeypatch):
+    path = tmp_path / "github_token.json"
+    write(path)
+    a = auth(tmp_path)
+    monkeypatch.setattr("time.sleep", lambda delay: None)
+    handle = hold(path)
+    a.disconnect()
+    left = {"status": "disconnected", "token_file": "github_token.json"}
+    assert auth(tmp_path).state() == left  # still held at the next launch
+    assert all(OLD.encode() not in f.read_bytes() for f in tmp_path.iterdir() if f != path)
+    handle.close()
+
+    assert OLD in path.read_text(encoding="utf-8")
+    later = auth(tmp_path)
+    assert later.access_token() is None
+    assert later.state() == {"status": "disconnected"}
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_the_stop_of_the_application_during_the_wait_does_not_bring_the_token_back(
+    tmp_path, hold, monkeypatch
+):
+    path = tmp_path / "github_token.json"
+    write(path)
+    a = auth(tmp_path)
+    handle = hold(path)
+
+    def stopped(delay):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("time.sleep", stopped)
+    with pytest.raises(KeyboardInterrupt):
+        a.disconnect()
+    handle.close()
+    assert auth(tmp_path).access_token() is None
+
+
+def test_a_connection_saved_after_a_held_removal_is_found_at_the_next_launch(
+    tmp_path, hold, monkeypatch
+):
+    path = tmp_path / "github_token.json"
+    write(path)
+    a = auth(tmp_path)
+    monkeypatch.setattr("time.sleep", lambda delay: None)
+    handle = hold(path)
+    a.disconnect()
+    handle.close()
+    assert connect(a) is True
+    assert auth(tmp_path).access_token() == "gho_token"
+    assert [f.name for f in tmp_path.iterdir()] == ["github_token.json"]
+
+
+def test_a_refused_write_after_a_held_removal_keeps_the_old_token_out(tmp_path, hold, monkeypatch):
+    path = tmp_path / "github_token.json"
+    write(path)
+    a = auth(tmp_path)
+    monkeypatch.setattr("time.sleep", lambda delay: None)
+    handle = hold(path)
+    a.disconnect()
+    assert connect(a) is True
+    with a._lock:  # the connection ends without a removal (GitHub's refusal shown instead)
+        a._token = None
+    assert a.state() == {"status": "disconnected", "token_file": "github_token.json"}
+    handle.close()
+    assert auth(tmp_path).access_token() is None
+
+
+def test_a_refused_write_of_a_refreshed_token_keeps_the_old_one_out(tmp_path, hold, monkeypatch):
+    path = tmp_path / "github_token.json"
+    old = asdict(token()) | {"obtained_at": time.time() - 30000}
+    path.write_text(json.dumps(old), encoding="utf-8")
+    a = auth(tmp_path)
+    monkeypatch.setattr("time.sleep", lambda delay: None)
+    handle = hold(path)
+    assert a.access_token() == "gho_refreshed"
+    handle.close()
+    assert auth(tmp_path).state() == {"status": "disconnected"}
+
+
+def test_a_reconnection_while_the_removal_waits_its_turn_leaves_no_old_token(
+    tmp_path, hold, monkeypatch
+):
+    path = tmp_path / "github_token.json"
+    write(path)
+    a = auth(tmp_path)
+    monkeypatch.setattr("time.sleep", lambda delay: None)
+    handle = hold(path)
+    a._write_lock.acquire()  # another write is under way
+    threads = [threading.Thread(target=a.disconnect)]
+    threads[0].start()
+    while a.access_token() is not None:
+        pass
+    a.start()
+    threads.append(threading.Thread(target=a.poll))
+    threads[1].start()
+    while a.access_token() is None:
+        pass
+    a._write_lock.release()
+    for thread in threads:
+        thread.join(5)
+    assert a.access_token() == "gho_token"
+    handle.close()
+    assert auth(tmp_path).access_token() is None  # neither saved, nor the old one back
+
+
+def test_a_marker_refused_too_is_said(tmp_path, hold, monkeypatch):
+    path = tmp_path / "github_token.json"
+    write(path)
+    a = auth(tmp_path)
+    monkeypatch.setattr("time.sleep", lambda delay: None)
+
+    def refused(self, *args, **kwargs):
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(Path, "touch", refused)  # a folder the system protects
+    hold(path)
+    a.disconnect()
+    assert a.state() == {
+        "status": "disconnected",
+        "token_file": "github_token.json",
+        "token_resumes": True,
+    }
+
+
+def test_several_held_files_share_one_wait(tmp_path, hold, monkeypatch):
+    files = [tmp_path / "github_token.json"]
+    files += [tmp_path / f"github_token.json.1.{n}.tmp" for n in range(3)]
+    write(files[0])
+    a = auth(tmp_path)
+    for file in files:
+        write(file)
+        hold(file)
+    delays: list[float] = []
+    monkeypatch.setattr("time.sleep", delays.append)
+    assert a.disconnect() == "github_token.json"
+    assert sum(delays) == pytest.approx(1.05)
 
 
 # ---------- temporaries left by an abrupt stop ----------

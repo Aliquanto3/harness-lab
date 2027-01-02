@@ -11,8 +11,9 @@ Decisions (this story, 2026-10-16):
   `config.data_dir()`, outside the repository, so a connection the next day (flow 4 of
   EXPERIENCE.md) still finds it; never logged, journalled or traced. In memory the rest of
   the time.
-- Removal: a disconnection deletes the file, else empties it; when Windows refuses both, the
-  state names the file (`token_file`) so that the learner can act.
+- Removal: a disconnection deletes the file, else empties it; when Windows refuses both, a
+  marker beside it keeps the token from being used at the next launch, and the state names the
+  file (`token_file`) so that the learner can act.
 """
 
 from __future__ import annotations
@@ -80,39 +81,74 @@ def _load(path: Path) -> GithubToken | None:
         return None
 
 
-def _erase(path: Path, delays: tuple[float, ...]) -> bool:
-    """Deletes `path`, else empties it. `False`: it still holds its content."""
+def _marker(path: Path) -> Path:
+    """The empty file that says `path` holds a token not to be used again: written when it can
+    be neither deleted nor emptied, removed once it is, or once a new token is saved."""
+    return path.with_name(f"{path.name}.removed")
+
+
+def _erase(path: Path) -> bool:
+    """Deletes `path`, else empties it, in one try. `False`: it still holds its content."""
     try:
-        config._retry_locked(lambda: path.unlink(missing_ok=True), delays)
+        path.unlink(missing_ok=True)
     except OSError:
         with contextlib.suppress(OSError):
             path.write_bytes(b"")
         try:
             return path.stat().st_size == 0
+        except FileNotFoundError:
+            return True
         except OSError:
             return False
     return True
 
 
-def _erase_temporaries(path: Path, delays: tuple[float, ...]) -> Path | None:
-    """Erases what an abrupt stop left beside `path` (`config._replace_file`'s names, and the
-    one of the earlier versions); the first that still holds its content, else `None`."""
-    tmps = [path.with_suffix(".tmp"), *path.parent.glob(f"{path.name}.*.tmp")]
-    left = [tmp for tmp in tmps if not _erase(tmp, delays)]
+def _temporaries(path: Path) -> list[Path]:
+    """What an abrupt stop may leave beside `path`: `config._replace_file`'s names, and the one
+    of the earlier versions."""
+    return [path.with_suffix(".tmp"), *path.parent.glob(f"{path.name}.*.tmp")]
+
+
+def _erase_all(left: list[Path], delays: tuple[float, ...]) -> Path | None:
+    """Erases the files, the refused ones again after each delay (one wait for all of them);
+    the first that still holds its content, else `None`."""
+    left = [file for file in left if not _erase(file)]
+    for delay in delays:
+        if not left:
+            break
+        time.sleep(delay)
+        left = [file for file in left if not _erase(file)]
     return left[0] if left else None
 
 
+def _remove(path: Path, delays: tuple[float, ...]) -> Path | None:
+    """Removes the token from the disk; the file that still holds one, else `None`."""
+    marker = _marker(path)
+    if not _erase(path):  # before any wait: HarnessLab may be stopped during it
+        with contextlib.suppress(OSError):
+            marker.touch()
+    left = _erase_all([path, *_temporaries(path)], delays)
+    if left != path:
+        _erase_all([marker], config._READ_RETRY_DELAYS)
+    return left
+
+
 def _save(path: Path, token: GithubToken | None) -> Path | None:
-    """Writes `token`, or removes it (`None`): then returns the file that still holds one."""
+    """Writes `token`, or removes it (`None`); the file that still holds a removed or replaced
+    one, else `None`."""
     if token is None:
-        delays = config._REPLACE_RETRY_DELAYS
-        kept = None if _erase(path, delays) else path
-        tmp = _erase_temporaries(path, delays)
-        return kept or tmp
-    # A disk that refuses the write: memory still holds the token, no temporary file is left.
-    with contextlib.suppress(OSError):
+        return _remove(path, config._REPLACE_RETRY_DELAYS)
+    try:
         config._replace_file(path, json.dumps(asdict(token)))
-    return None
+    except OSError:
+        # Memory keeps the new token. The file's is out of date (GitHub revokes a refreshed
+        # one) or was removed: it must not come back at the next launch.
+        return _remove(path, ())
+    with contextlib.suppress(OSError):  # left there, it costs a new connection, no more
+        config._retry_locked(
+            lambda: _marker(path).unlink(missing_ok=True), config._READ_RETRY_DELAYS
+        )
+    return _erase_all(_temporaries(path), ())
 
 
 class _Bearer(httpx2.Auth):
@@ -145,9 +181,14 @@ class GithubAuth:
         # One writer of the file at a time. Never held with `_lock` while the disk is waited
         # for: the token stays readable during a turn.
         self._write_lock = threading.Lock()
-        self._token: GithubToken | None = _load(self._path)
+        self._token: GithubToken | None = None
         # The file a removal could not delete nor empty, if any.
-        self._left: Path | None = _erase_temporaries(self._path, config._READ_RETRY_DELAYS)
+        self._left: Path | None
+        if _marker(self._path).exists():  # removed by the learner: never used again
+            self._left = _remove(self._path, config._READ_RETRY_DELAYS)
+        else:
+            self._token = _load(self._path)
+            self._left = _erase_all(_temporaries(self._path), config._READ_RETRY_DELAYS)
         self._device: dict[str, Any] | None = None  # the device flow under way, if any
         self._error: str | None = None
         # Flow 4 (EXPERIENCE.md): the refresh refused, state « expiré » with « Se reconnecter ».
@@ -353,4 +394,6 @@ class GithubAuth:
             state = {"status": "expired" if expired else "disconnected"}
         if left is not None:
             state["token_file"] = config.shown_path(left)
+            if left == self._path and not _marker(left).exists():  # the marker refused too
+                state["token_resumes"] = True
         return state

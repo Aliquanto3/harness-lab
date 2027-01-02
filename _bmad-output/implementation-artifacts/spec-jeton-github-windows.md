@@ -11,16 +11,33 @@ status: 'review'
 
 ## Correctif
 
-- Écriture : `config._replace_file` (PR 452, inchangé). Un refus garde le jeton en mémoire ; le `.tmp` est supprimé ou vidé.
-- Suppression : `unlink` répété par `config._retry_locked` (1,05 s), puis fichier vidé. Si les deux échouent, `state()` et la route donnent `token_file`, l'atelier MCP affiche l'avertissement (fr, en, de) et garde « Se déconnecter ». La mémoire est vidée avant tout accès au disque.
-- `.tmp` restés (`github_token.tmp` et ceux de `_replace_file`) : effacés au chargement (18 ms au plus par fichier) et à la déconnexion.
+- Écriture : `config._replace_file` (PR 452, inchangé). Un refus garde le nouveau jeton en mémoire, et le fichier, périmé, est traité comme une suppression.
+- Suppression : `unlink`, sinon fichier vidé, essais répétés (1,05 s en tout, tous fichiers confondus). Refusée : fichier témoin vide `github_token.json.removed`, écrit avant l'attente ; au démarrage, témoin présent = jeton non repris, effacement retenté. Il est retiré après l'effacement ou une nouvelle connexion enregistrée. Si tout échoue, `state()` et la route donnent `token_file`, l'atelier MCP affiche l'avertissement (fr, en, de) et garde « Se déconnecter ». La mémoire est vidée avant tout accès au disque.
+- `.tmp` restés (`github_token.tmp` et ceux de `_replace_file`) : effacés au chargement (18 ms au plus en tout) et à la déconnexion.
 - `_write_lock` ordonne les écritures et les suppressions, jamais pris par la lecture d'un jeton valide ; une écriture en retard ne ramène pas un jeton retiré.
 
 ## Tests
 
-`tests/test_mcp_github_token_file.py` : vrai fichier tenu sous Windows, refus simulés ailleurs ; les 11 échouent sur l'ancien code. E2E `github_jeton` (Windows seulement).
+`tests/test_mcp_github_token_file.py` : vrai fichier tenu sous Windows, refus simulés ailleurs ; les 11 premiers échouent sur l'ancien code, 7 des 8 ajoutés en revue sur `ecb77e4f`. E2E `github_jeton` (Windows seulement).
 
 ## Reports
 
 Autres écritures de même forme : liste dans `spec-cles-remplacement-windows.md`.
-Une écriture refusée laisse l'ancien jeton dans le fichier : il est relu au redémarrage.
+Si le fichier et le témoin sont tous deux refusés (dossier protégé), le jeton peut revenir au démarrage : l'écran le dit (`token_resumes`).
+
+## Revue
+
+### Passe 1 (2027-01-02, SHA revu ecb77e4f, CI verte)
+
+- Important, high, second avis 1 : jeton tenu relu au redémarrage. Corrigé : fichier témoin sans secret, textes fr, en, de.
+- Important, medium, second avis 2 : écriture refusée, ancien jeton et avertissement oubliés. Corrigé : le fichier périmé est effacé, sinon témoin et `_left`.
+- Important, medium, second avis 3 : attente en série par fichier. Corrigé : une seule attente de 1,05 s. Les routes sont des `def` (pool de fils) et le renouvellement passe par `to_thread` : la boucle web n'attend pas. Un tour dont le jeton vient d'être renouvelé peut attendre cette durée, bornée.
+- Important, medium, second avis 4 : effacement sauté si l'on se reconnecte aussitôt. Le saut est voulu (la dernière écriture règle le fichier) ; le défaut était l'écriture refusée, corrigée au point 2. Test ajouté.
+- Nit, low, second avis 5 : `.tmp` d'un autre processus. Rejeté : deux HarnessLab partagent déjà le même fichier ; l'autre garde son jeton en mémoire.
+- Nit, low, second avis 6 : handle non vérifié, corrigé. Saut hors Windows gardé : il est affiché, et seul Windows refuse ainsi.
+- Nit, low, second avis 7 : test d'attente vert sans `_write_lock` (vérifié par mutation). Corrigé ; redémarrages et point 2 testés, E2E avec redémarrage fichier tenu.
+- Important, medium, revue : arrêt de l'application pendant l'attente, jeton repris ensuite. Corrigé : témoin écrit avant l'attente.
+- Pre-existing, low, revue : `githubDisconnect` (mcp.js) affiche « non connecté » même si la requête échoue (serveur arrêté). Non corrigé.
+- Vérifié sans défaut : ordre des verrous (`_write_lock` puis `_lock`, jamais l'inverse), déconnexion pendant un renouvellement ou une interrogation, aucun jeton ni chemin complet dans les réponses. Complexité : 0 constat.
+
+Proposé pour REVIEW.md : Secret effacé du disque : tester le redémarrage avec le fichier encore tenu, et une écriture refusée après l'effacement.

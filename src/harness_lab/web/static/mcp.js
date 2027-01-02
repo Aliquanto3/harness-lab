@@ -2866,7 +2866,10 @@ function renderGithub() {
   text.classList.toggle("mcp-github-left", Boolean(left));
   if (left) {
     text.setAttribute("role", "alert");
-    text.textContent = t("mcp.github.token_left_text", { file: left });
+    text.textContent = t("mcp.github.token_left_text", {
+      file: left,
+      next: t(`mcp.github.token_left_${store.github.token_resumes ? "resumes" : "ignored"}`),
+    });
   } else text.removeAttribute("role");
   const connectButton = $("mcp-github-connect");
   connectButton.hidden = status === "connected";
@@ -2886,6 +2889,13 @@ async function githubConnect() {
 async function githubDisconnect() {
   const answer = await post("/api/intentions/github_disconnect", {});
   store.github = { status: "disconnected", token_file: answer.body?.token_file };
+  if (store.github.token_file) {
+    try {
+      store.github = (await fetchState()).github || store.github; // what the next launch does
+    } catch {
+      /* the warning is shown with what the answer said */
+    }
+  }
   renderControls();
   renderGithub();
 }

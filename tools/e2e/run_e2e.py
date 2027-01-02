@@ -44413,6 +44413,8 @@ def s_github_jeton(r: Run) -> None:
     kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
     # GENERIC_READ, no sharing, OPEN_EXISTING: as an antivirus holds it
     handle = kernel32.CreateFileW(str(path), 0x80000000, 0, None, 3, 0, None)
+    if handle == wintypes.HANDLE(-1).value:
+        raise RuntimeError(f"fichier du jeton non tenu (erreur {ctypes.get_last_error()})")
     warning = page.locator("#mcp-github-text[role=alert]")
     try:
         disconnect.click()
@@ -44422,10 +44424,18 @@ def s_github_jeton(r: Run) -> None:
             "jeton resté : l'avertissement nomme le fichier, « Se déconnecter » reste",
             warning.inner_text(),
         )
-        page.reload()
-        expect(page.locator("body[data-mcp-ready]")).to_be_attached(timeout=15_000)
+        r.stack.restart_app()
+        r.earlier_events += r.ev.items
+        r.ev = Events(r.stack.app_url)
+        _goto_mcp(r)
         page.locator('#mcp-servers [data-server="github"] input[type="radio"]').check()
         expect(warning).to_contain_text("github_token.json")
+        r.check(
+            page.locator("#mcp-github-chip").get_attribute("data-status") == "disconnected"
+            and "HarnessLab ne s'en servira plus" in warning.inner_text(),
+            "redémarrage, fichier toujours tenu : pas reconnecté, l'avertissement revient",
+            warning.inner_text(),
+        )
         for theme in ("light", "dark"):
             page.emulate_media(color_scheme=theme)
             warning.scroll_into_view_if_needed()
