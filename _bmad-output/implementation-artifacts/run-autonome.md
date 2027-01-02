@@ -712,3 +712,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 16:18 · jeton-github · review · passe 2 : 2 medium corrigés (bon jeton effacé après un arrêt brutal, connexion non enregistrée non dite), E2E 30/0 ; passe 3 lancée · c61d735c
 - 2027-01-02 16:19 · P2 · CI · verte · 3ddee932
 - 2027-01-02 16:19 · P2 · fusion · PR #454 MERGED · ba29f0fb
+- 2027-01-02 16:24 · jeton-github · review · passe 3 : 1 medium corrigé (témoin illisible), 70 états du disque joués ; conflit E2E avec P2 résolu ; fusion dès CI verte · 9c2a2d0f
