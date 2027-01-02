@@ -9266,23 +9266,44 @@ def s_rag_cloud(r: Run) -> None:
         text = dialog.inner_text()
         r.check(
             "Cet embedding tourne hors de votre poste" in text
-            and "votre question" in text
+            and "vos questions" in text
             and "documents réservés aux RH" in text
             and "indisponible jusqu'à la reconstruction" in text
             and dialog.locator("[data-row]").count() >= 2,
             "J9 : l'avertissement dit ce qui part, ce qui ne part pas et la conséquence",
             text[:500],
         )
+        # J10: what leaves, in figures, in the window's own table.
+        figures = {
+            key: dialog.locator(f'tr[data-row="{key}"] td').inner_text()
+            for key in ("excerpts", "recipient", "cost", "turn")
+        }
+        cost = r"≈ [\d,]+ €, soit [\d,]+ \$ \(estimation : "
+        r.check(
+            re.fullmatch(r"\d+ extraits, 0,\d+ Mo de texte", figures["excerpts"]) is not None
+            and figures["recipient"].startswith(f"{CATALOG_PROVIDER} (")
+            and re.match(cost, figures["cost"]) is not None
+            and figures["turn"] == "la question, avec la brique RAG",
+            "J10 : extraits, Mo, destinataire, coût estimé (euros, dollars), puis la question",
+            str(figures),
+        )
         r.shot("22c-rag-cloud-avertissement")
-        for width in (800, 390):
+        for width, scheme in ((800, "light"), (390, "light"), (390, "dark")):
             page.set_viewport_size({"width": width, "height": 720})
-            wide = page.evaluate("document.documentElement.scrollWidth - innerWidth")
+            page.emulate_media(color_scheme=scheme)
+            if width == 390:
+                r.shot(f"22e-rag-cloud-avertissement-390-{scheme}")
+            wide = max(
+                page.evaluate("document.documentElement.scrollWidth - innerWidth"),
+                dialog.evaluate("(d) => d.scrollWidth - d.clientWidth"),
+            )
             box = dialog.bounding_box()
             r.check(
                 wide <= 0 and box["x"] >= 0 and box["x"] + box["width"] <= width,
-                f"J9 : à {width} px, l'avertissement tient dans la page",
+                f"J9 : à {width} px ({scheme}), l'avertissement tient dans la page",
                 f"{wide} · {box}",
             )
+        page.emulate_media(color_scheme="light")
         page.set_viewport_size({"width": 1280, "height": 720})
         page.keyboard.press("Escape")
         expect(dialog).to_be_hidden(timeout=5_000)
@@ -9377,6 +9398,12 @@ def s_rag_cloud(r: Run) -> None:
         expect(dialog).to_be_visible(timeout=5_000)
         expect(page.locator("#cloud-warning-cancel")).to_be_focused()
         confirm = page.locator("#cloud-warning-confirm").inner_text()
+        rows = dialog.locator("tr[data-row]").evaluate_all("(trs) => trs.map((t) => t.dataset.row)")
+        r.check(
+            rows[:4] == ["excerpts", "recipient", "cost", "turn"],
+            "J10 : la même fenêtre chiffrée depuis le tiroir de la brique RAG",
+            str(rows),
+        )
         page.keyboard.press("Escape")
         expect(dialog).to_be_hidden(timeout=5_000)
         expect(drawer_build).to_be_focused(timeout=5_000)
