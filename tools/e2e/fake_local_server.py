@@ -85,6 +85,22 @@ def plan(prompt: str) -> str:
     scripted = workshop_plan(prompt, message)
     if scripted is not None:
         return scripted
+    # P2: twelve tasks, long ones, one with markup the page must show as text.
+    if (
+        "avec une longue liste" in message
+        and "write_todos" in prompt
+        and "<tool_response>" not in turn
+    ):
+        long = [
+            {"text": f"Tâche {n} : relire et vérifier le chapitre {n} du dossier", "status": "done"}
+            for n in range(1, 13)
+        ]
+        long[6] = {"text": "<b>Balise</b> à relire en entier", "status": "in_progress"}
+        items = json.dumps(long, ensure_ascii=False)
+        return (
+            f"{thinking}<tool_call>\n<function=write_todos>\n<parameter=items>\n{items}\n"
+            "</parameter>\n</function>\n</tool_call>"
+        )
     if "avec une liste de tâches" in prompt and "# Tools" in prompt and "write_todos" in prompt:
         written = prompt.count("<function=write_todos>")
         if written < 2:
