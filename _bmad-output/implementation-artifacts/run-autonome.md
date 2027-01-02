@@ -668,3 +668,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 14:54 · L3 · second-avis · 2 medium (modèle local perdu après un changement raté ; confirmation gardée après « Réinitialiser »), 3 low ; revue passe 1 lancée (Opus) · 5a0c1389
 - 2027-01-02 14:54 · K10 · CI · verte · 31ba3d66
 - 2027-01-02 14:54 · K10 · review · passe 1 lancée (Opus) · 31ba3d66
+- 2027-01-02 14:55 · K2 · review · passe 1 : 3 medium corrigés (glossaire servi sans la liste des libellés, focus perdu, « ? » couvrant le bouton voisin à 390 px), E2E 293/0 ; volets du Harnais coupés à 390 px, antérieur ; CI attendue · 832c2ab3
