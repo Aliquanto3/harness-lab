@@ -1146,7 +1146,7 @@ scenarios:
         again. So you pay for the old messages again, sometimes less thanks to the cache.
       do_text: >-
         Send the four prompts in order. In Orchestration, unfold the first turn and compare the
-        “Read” line of the first and the last call. Open “Spend” for the total. Click “Clear the
+        tokens read by the first and the last call. Open “Spend” for the total. Click “Clear the
         conversation”, then send the first prompt again: the input is back to where it started.
       remember_text: >-
         The longer a conversation is, the more each message costs, even a short one. Clearing it

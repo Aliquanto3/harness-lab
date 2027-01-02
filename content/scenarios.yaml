@@ -1235,7 +1235,7 @@ scenarios:
         conversation. Vous payez donc à nouveau les anciens messages, parfois moins cher grâce au cache.
       do_text: >-
         Envoyez les quatre prompts dans l'ordre. Dans Orchestration, dépliez le premier tour et
-        comparez la ligne « Lu » du premier et du dernier appel. Ouvrez « Dépense » pour le total.
+        comparez les tokens lus du premier et du dernier appel. Ouvrez « Dépense » pour le total.
         Cliquez « Vider la conversation », puis renvoyez le premier prompt : l'entrée est revenue à
         son point de départ.
       remember_text: >-

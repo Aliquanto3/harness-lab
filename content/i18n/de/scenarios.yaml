@@ -1202,7 +1202,7 @@ scenarios:
         Cache günstiger.
       do_text: >-
         Senden Sie die vier Prompts der Reihe nach. Klappen Sie in „Orchestrierung“ die erste Runde
-        auf und vergleichen Sie die Zeile „Gelesen“ des ersten und des letzten Aufrufs. Öffnen Sie
+        auf und vergleichen Sie die gelesenen Tokens des ersten und des letzten Aufrufs. Öffnen Sie
         „Ausgaben“ für die Summe. Klicken Sie auf „Unterhaltung leeren“ und senden Sie den ersten
         Prompt erneut: Die Eingabe ist wieder an ihrem Ausgangspunkt.
       remember_text: >-
