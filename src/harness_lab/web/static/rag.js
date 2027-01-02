@@ -2331,7 +2331,7 @@ const ANCHORS = {
 };
 
 // The other addresses that lead into Build.
-const BUILD_IDS = ["rag-user-docs", "sec-chain", "rag-costs", "rag-question", ...ANCHORS.build.map(([, targetId]) => targetId)];
+const BUILD_IDS = ["sec-chain", "rag-costs", "rag-question", "rag-user-docs", ...ANCHORS.build.map(([, targetId]) => targetId)];
 
 function jumpTo(targetId) {
   const target = $(targetId);
