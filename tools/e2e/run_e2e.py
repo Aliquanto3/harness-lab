@@ -9266,23 +9266,44 @@ def s_rag_cloud(r: Run) -> None:
         text = dialog.inner_text()
         r.check(
             "Cet embedding tourne hors de votre poste" in text
-            and "votre question" in text
+            and "vos questions" in text
             and "documents réservés aux RH" in text
             and "indisponible jusqu'à la reconstruction" in text
             and dialog.locator("[data-row]").count() >= 2,
             "J9 : l'avertissement dit ce qui part, ce qui ne part pas et la conséquence",
             text[:500],
         )
+        # J10: what leaves, in figures, in the window's own table.
+        figures = {
+            key: dialog.locator(f'tr[data-row="{key}"] td').inner_text()
+            for key in ("excerpts", "recipient", "cost", "turn")
+        }
+        cost = r"≈ [\d,]+ €, soit [\d,]+ \$ \(estimation : "
+        r.check(
+            re.fullmatch(r"\d+ extraits, 0,\d+ Mo de texte", figures["excerpts"]) is not None
+            and figures["recipient"].startswith(f"{CATALOG_PROVIDER} (")
+            and re.match(cost, figures["cost"]) is not None
+            and figures["turn"] == "la question, avec la brique RAG",
+            "J10 : extraits, Mo, destinataire, coût estimé (euros, dollars), puis la question",
+            str(figures),
+        )
         r.shot("22c-rag-cloud-avertissement")
-        for width in (800, 390):
+        for width, scheme in ((800, "light"), (390, "light"), (390, "dark")):
             page.set_viewport_size({"width": width, "height": 720})
-            wide = page.evaluate("document.documentElement.scrollWidth - innerWidth")
+            page.emulate_media(color_scheme=scheme)
+            if width == 390:
+                r.shot(f"22e-rag-cloud-avertissement-390-{scheme}")
+            wide = max(
+                page.evaluate("document.documentElement.scrollWidth - innerWidth"),
+                dialog.evaluate("(d) => d.scrollWidth - d.clientWidth"),
+            )
             box = dialog.bounding_box()
             r.check(
                 wide <= 0 and box["x"] >= 0 and box["x"] + box["width"] <= width,
-                f"J9 : à {width} px, l'avertissement tient dans la page",
+                f"J9 : à {width} px ({scheme}), l'avertissement tient dans la page",
                 f"{wide} · {box}",
             )
+        page.emulate_media(color_scheme="light")
         page.set_viewport_size({"width": 1280, "height": 720})
         page.keyboard.press("Escape")
         expect(dialog).to_be_hidden(timeout=5_000)
@@ -9299,20 +9320,27 @@ def s_rag_cloud(r: Run) -> None:
         expect(rebuild).not_to_have_attribute("aria-disabled", "true", timeout=10_000)
         r.check(len(embedded()) == start, "J9 : rendre actif n'envoie encore rien")
 
-        # Every build asks again, even just after the choice; Échap sends nothing.
+        # J10: « Rendre actif » was the confirmation of this content; the build asks nothing.
         own = r.stack.data_dir / "rag" / f"rag_index.{CLOUD_EMBEDDING_ID}.sqlite"
-        rebuild.click()
-        expect(dialog).to_be_visible(timeout=5_000)
-        expect(page.locator("#cloud-warning-cancel")).to_be_focused()
-        page.keyboard.press("Escape")
-        expect(dialog).to_be_hidden(timeout=5_000)
+        builds: list[str] = []
+
+        def seen(request) -> None:  # noqa: ANN001
+            if request.url.endswith("/api/intentions/build_rag_index"):
+                builds.append(request.url)
+
+        page.on("request", seen)
+        rebuild.dblclick()
         r.check(
-            len(embedded()) == start and not own.is_file(),
-            "J9 : « Reconstruire l'index » redemande l'avertissement ; Échap n'envoie rien",
+            not dialog.is_visible(),
+            "J10 : après « Rendre actif », « Reconstruire l'index » ne redemande pas",
         )
-        rebuild.click()
-        page.locator("#cloud-warning-confirm").click()
         built, _ = r.poll(lambda: own.is_file() and card.locator(".om-rebuild").count() == 0, 30)
+        page.remove_listener("request", seen)
+        r.check(
+            len(builds) == 1 and card.locator(".om-notice.is-error").count() == 0,
+            "J10 : un double clic sur « Reconstruire l'index » ne fait qu'une demande, sans erreur",
+            f"{len(builds)} demande(s)",
+        )
         sent = [text for body in embedded()[start:] for text in body["input"]]
         meta = rag_index.read_meta(own) if own.is_file() else None
         r.check(
@@ -9327,6 +9355,36 @@ def s_rag_cloud(r: Run) -> None:
             and not [t for t in sent for title in hr if title.lower() in t.lower()[:80]],
             "J9 : aucun extrait d'un document réservé aux RH n'est envoyé",
             str(meta and meta.excluded_documents),
+        )
+
+        # J10: the local embedding again, then the cloud one: accepted, nothing is asked.
+        local = _om_card(page, "embedding:fake-embedding")
+        if local.locator(".om-download").count():  # this scenario alone: not on the disk yet
+            httpx.post(f"{r.stack.fake_url}/_e2e/model_ready", timeout=5, trust_env=False)
+            local.locator(".om-download").click()
+        expect(local.locator(".om-activate")).to_be_visible(timeout=30_000)
+        expect(local.locator(".om-activate")).not_to_have_attribute(
+            "aria-disabled", "true", timeout=10_000
+        )
+        local.locator(".om-activate").click()
+        local.locator(".om-confirm-yes").click()
+        expect(local.locator(".om-state")).to_have_text("Actif", timeout=15_000)
+        expect(button).to_be_visible(timeout=10_000)
+        expect(button).not_to_have_attribute("aria-disabled", "true", timeout=10_000)
+        count = len(embedded())
+        expect(card.locator(".om-consented")).to_have_text(
+            "L'index de ce modèle est déjà construit : la brique RAG reste disponible, rien à "
+            "reconstruire."
+        )
+        r.shot("22f-rag-cloud-deja-accepte")
+        button.click()
+        expect(card.locator(".om-state")).to_have_text("Actif", timeout=15_000)
+        r.check(
+            not dialog.is_visible()
+            and card.locator(".om-confirm").count() == 0
+            and len(embedded()) == count,
+            "J10 : revenir au contenu déjà accepté ne redemande ni dans la fenêtre ni dans la "
+            "carte",
         )
 
         r.goto_app()
@@ -9377,6 +9435,12 @@ def s_rag_cloud(r: Run) -> None:
         expect(dialog).to_be_visible(timeout=5_000)
         expect(page.locator("#cloud-warning-cancel")).to_be_focused()
         confirm = page.locator("#cloud-warning-confirm").inner_text()
+        rows = dialog.locator("tr[data-row]").evaluate_all("(trs) => trs.map((t) => t.dataset.row)")
+        r.check(
+            rows[:4] == ["excerpts", "recipient", "cost", "turn"],
+            "J10 : la même fenêtre chiffrée depuis le tiroir de la brique RAG",
+            str(rows),
+        )
         page.keyboard.press("Escape")
         expect(dialog).to_be_hidden(timeout=5_000)
         expect(drawer_build).to_be_focused(timeout=5_000)

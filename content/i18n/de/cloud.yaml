@@ -49,14 +49,32 @@ warning:
 embedding_warning:
   title_text: Dieses Embedding läuft außerhalb Ihres Arbeitsplatzes
   sent_text: >-
-    Was hinausgeht: beim Erstellen des Index die Auszüge der für alle offenen Dokumente;
-    danach, in jeder Runde mit dem RAG-Baustein, Ihre Frage. Empfänger: {fournisseur},
-    {hebergement}.
+    Was hinausgeht: die Auszüge der für alle offenen Dokumente beim Erstellen des Index,
+    danach Ihre Fragen.
   unseen_text: >-
     Was nicht hinausgeht: die nur für HR bestimmten Dokumente. Sie werden daher nicht
     indexiert, und die Suche findet sie nicht. Ein für alle offenes Dokument zu einem HR-Thema,
     etwa die Vereinbarung zur Telearbeit, geht hinaus.
   build_confirm_text: Senden und Index erstellen
+  rows:
+    excerpts:
+      icon: "database"
+      label_text: Beim Indexieren
+      value_text: "{extraits} Auszüge, {mo} MB Text"
+      value_one_text: "{extraits} Auszug, {mo} MB Text"
+    recipient:
+      icon: "building"
+      label_text: An
+      value_text: "{fournisseur} ({hebergement})"
+    cost:
+      icon: "card"
+      label_text: Geschätzte Kosten
+      value_text: "≈ {euros}, also {dollars} (Schätzung: Preis geprüft am {prix_le}; {taux} je 1 $, Kurs geprüft am {taux_le})"
+    turn:
+      icon: "send"
+      label_text: In jeder Runde
+      value_text: "die Frage, mit dem RAG-Baustein"
+  undated_text: Datum nicht angegeben
 
 # Values of `training`, and the mention of a trial offer.
 training_text:

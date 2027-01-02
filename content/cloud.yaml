@@ -55,14 +55,34 @@ warning:
 embedding_warning:
   title_text: Cet embedding tourne hors de votre poste
   sent_text: >-
-    Ce qui part : à la construction de l'index, les extraits des documents ouverts à tous ;
-    ensuite, à chaque tour avec la brique RAG, votre question. Destinataire : {fournisseur},
-    {hebergement}.
+    Ce qui part : les extraits des documents ouverts à tous, à la construction de l'index, puis
+    vos questions.
   unseen_text: >-
     Ce qui ne part pas : les documents réservés aux RH. Ils ne sont donc pas indexés, et la
     recherche ne les trouvera pas. Un document de thème RH ouvert à tous, comme l'accord de
     télétravail, part.
   build_confirm_text: Envoyer et construire l'index
+  # Les chiffres de ce qui part : {extraits}, {mo}, {fournisseur}, {hebergement}, {euros},
+  # {dollars}, {prix_le}, {taux} et {taux_le} sont remplacés.
+  rows:
+    excerpts:
+      icon: "database"
+      label_text: À l'indexation
+      value_text: "{extraits} extraits, {mo} Mo de texte"
+      value_one_text: "{extraits} extrait, {mo} Mo de texte"
+    recipient:
+      icon: "building"
+      label_text: Vers
+      value_text: "{fournisseur} ({hebergement})"
+    cost:
+      icon: "card"
+      label_text: Coût estimé
+      value_text: "≈ {euros}, soit {dollars} (estimation : prix relevé le {prix_le} ; {taux} pour 1 $, taux relevé le {taux_le})"
+    turn:
+      icon: "send"
+      label_text: À chaque tour
+      value_text: "la question, avec la brique RAG"
+  undated_text: date non déclarée
 
 # Valeurs de `training` et mention d'une offre d'essai.
 training_text:

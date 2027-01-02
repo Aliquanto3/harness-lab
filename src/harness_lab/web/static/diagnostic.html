@@ -2233,7 +2233,10 @@
       const icons = w.icons ?? {};
       const provider = warningPoint(icons.provider, w.provider_heading_text ?? w.provider_text);
       if (w.provider_rows?.length) provider.append(warningTable(w.provider_rows));
-      const points = [warningPoint(icons.sent, w.sent_text), provider, warningPoint(icons.unseen, w.unseen_text)];
+      const sent = warningPoint(icons.sent, w.sent_text);
+      // J10: what leaves, in figures, in the same table.
+      if (w.figure_rows?.length) sent.append(warningTable(w.figure_rows));
+      const points = [sent, provider, warningPoint(icons.unseen, w.unseen_text)];
       if (m.warning.catalog_text) points.push(node("li", "catalog-notice", m.warning.catalog_text));
       $("cloud-warning-points").replaceChildren(...points);
       $("cloud-warning-confirm").textContent = m.warning.confirm_text;

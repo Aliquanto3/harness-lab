@@ -3,17 +3,21 @@ builds from a declaration: the warning, the disclosure, `active_model` (AD-12, A
 
 from __future__ import annotations
 
+import re
 from datetime import date
 from functools import cache
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import yaml
 from pydantic import BaseModel, field_validator
 
 from harness_lab import config
 from harness_lab.config import CloudEmbedding, CloudModel
-from harness_lab.messages import msg
+from harness_lab.messages import msg, number, plural_form, small_number
 from harness_lab.models.engine import Sampling
+
+if TYPE_CHECKING:
+    from harness_lab.models.cloud_embedding import CorpusFigures
 
 # E3: the rows of the warning's provider point, in their order; `training` is always shown,
 # the others only with a value.
@@ -59,6 +63,13 @@ class WarningText(BaseModel):
         return value
 
 
+class FigureRowText(BaseModel):
+    icon: str
+    label_text: str
+    value_text: str
+    value_one_text: str | None = None  # `value_text` for a single excerpt
+
+
 class EmbeddingWarningText(BaseModel):
     """J9: what a cloud embedding's warning says instead of the chat model's."""
 
@@ -66,6 +77,8 @@ class EmbeddingWarningText(BaseModel):
     sent_text: str
     unseen_text: str
     build_confirm_text: str
+    rows: dict[str, FigureRowText]  # J10: `FIGURE_KEYS`
+    undated_text: str
 
 
 class CloudTestTool(BaseModel):
@@ -182,10 +195,60 @@ def warning_fr(entry: CloudModel, content: CloudContent) -> dict[str, Any]:
     }
 
 
+FIGURE_KEYS = ("excerpts", "recipient", "cost", "turn")
+
+
+def figure_rows(
+    entry: CloudEmbedding, figures: CorpusFigures, content: CloudContent, lang: str
+) -> list[dict[str, str]]:
+    """J10: the figures of what leaves, as rows of the same shape as `provider_rows`, shown by
+    the same table. Q3 adds its own rows (its scope, its steps) to these."""
+    own = content.embedding_warning
+
+    def day(value: date | None) -> str:
+        if value is None:
+            return own.undated_text
+        return f"{value:%d.%m.%Y}" if lang == "de" else f"{value:%d/%m/%Y}"
+
+    def euros(value: float) -> str:
+        body = small_number(value, lang)
+        return f"€{body}" if lang == "en" else f"{body} €"
+
+    # A hosting that opens with the provider's name already says who receives: not named twice.
+    provider, hosting = entry.source.provider, entry.source.hosting_text
+    dollars = small_number(figures.usd, lang)
+    values = {
+        "extraits": number(figures.excerpts, lang),
+        "mo": small_number(figures.size_bytes / 1_000_000, lang),
+        "fournisseur": provider,
+        "hebergement": hosting,
+        "euros": euros(figures.eur),
+        "dollars": f"${dollars}" if lang == "en" else f"{dollars} $",
+        "prix_le": day(figures.price_checked),
+        "taux": euros(figures.eur_per_usd),
+        "taux_le": day(figures.rate_checked),
+    }
+    texts = {key: own.rows[key].value_text for key in FIGURE_KEYS}
+    if plural_form(figures.excerpts, lang) == "one":
+        texts["excerpts"] = own.rows["excerpts"].value_one_text or texts["excerpts"]
+    if re.match(rf"{re.escape(provider)}\b", hosting):
+        texts["recipient"] = "{hebergement}"
+    return [
+        {
+            "key": key,
+            "icon": own.rows[key].icon,
+            "label_text": own.rows[key].label_text,
+            "value_text": texts[key].format(**values),
+        }
+        for key in FIGURE_KEYS
+    ]
+
+
 def embedding_warning(
     entry: CloudEmbedding,
     lang: str,
     *,
+    figures: CorpusFigures,
     consent_id: str,
     build: bool = False,
     notice: str | None = None,
@@ -201,11 +264,11 @@ def embedding_warning(
     own, common, source = content.embedding_warning, content.warning, entry.source
     training = "unknown" if source.aggregator else source.training
     rows = policy_rows(source, training, False, content)
-    sent = own.sent_text.format(fournisseur=source.provider, hebergement=source.hosting_text)
     return {
         "consent_id": consent_id,
         "title_text": own.title_text,
-        "sent_text": sent,
+        "sent_text": own.sent_text,
+        "figure_rows": figure_rows(entry, figures, content, lang),
         "provider_heading_text": common.provider_text,
         "provider_text": "\n".join([common.provider_text, *rows_text(rows, content)]),
         "provider_rows": rows,
