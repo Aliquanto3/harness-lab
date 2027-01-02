@@ -736,3 +736,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 17:01 · L4 · review · passe 1 : 3 medium et 8 low corrigés, étiquette Sort du poste sur la ligne RAG ajoutée ; passe 2 lancée · 0e251910
 - 2027-01-02 17:04 · P3 · review · passe 1 : 1 medium corrigé (contexte relu en entier à la relance), 2 low ; passe 2 lancée ; à reporter : tiroir des cas à 37 px à 390 px, déjà sur main · 007d6c82
 - 2027-01-02 17:04 · M1 · spec · lancée (Opus), hl-w9, sur P3 ; déroulé et bornes à valider avant le code ; 15,5 Go libres, non paginé 6,41 Go · 007d6c82
+- 2027-01-02 17:07 · Q5 · dev · PR 460, E2E 136/0 ; second avis lancé · b1ce63ab
