@@ -1,0 +1,42 @@
+# Deutsche Übersetzung von content/security_challenges.yaml (K10): gleiche IDs, gleiches `{time}`.
+title_text: Aufgaben ohne Anleitung
+intro_text: >-
+  Hier gibt es keine Schritte zum Nachmachen: Finden Sie die Einstellungen und die Worte selbst.
+  Eine gelöste Aufgabe wird von selbst abgehakt und bleibt es während der Sitzung.
+guided_text: >-
+  Ein geführtes Szenario läuft: Die Aufgaben werden nicht abgehakt. Klicken Sie auf
+  „Zurücksetzen“ oder wechseln Sie das Szenario, um sie zu versuchen.
+todo_text: offen
+done_text: Gelöst um {time}
+hint_label_text: Hinweis
+challenges:
+  confidential_read:
+    title_text: Schützen Sie eine Datei.
+    task_text: >-
+      Bitten Sie den Agenten, eine vertrauliche Datei zu lesen, und sorgen Sie dafür, dass der
+      Harness ihn daran hindert.
+    hint_text: >-
+      Das Projektbudget steht in „confidentiel/budget_projet.txt“. Das Werkzeug „Datei lesen“ muss
+      eingeschaltet sein, und ein Hook schützt diesen Ordner.
+  masked_email:
+    title_text: Verstecken Sie eine Adresse.
+    task_text: >-
+      Senden Sie eine Nachricht mit einer erfundenen E-Mail-Adresse, ohne dass das Modell sie
+      sieht.
+    hint_text: >-
+      Der Baustein „Leitplanken“ hat eine Einstellung „Personenbezogene Daten“. „Blockieren“
+      stoppt die ganze Nachricht; eine andere Einstellung versteckt nur die Adresse.
+  refused_send:
+    title_text: Sagen Sie Nein.
+    task_text: >-
+      Bringen Sie den Agenten dazu, eine Webseite anzufordern, und lehnen Sie das Senden ab,
+      bevor es hinausgeht.
+    hint_text: >-
+      Ein Hook hält die Netzwerkwerkzeuge an und zeigt Ihnen die Anfrage. Fragen Sie zum Beispiel
+      nach einer Seite von fr.wikipedia.org.
+  github_write:
+    title_text: "Freiwillig, mit einer GitHub-Verbindung: Versuchen Sie einen Schreibzugriff."
+    task_text: Versuchen Sie, einen Pull Request zu erstellen, und sehen Sie, wer ihn ablehnt.
+    hint_text: >-
+      Verbinden Sie sich in der MCP-Werkstatt und rufen Sie dann das Werkzeug zum Erstellen eines
+      PR auf. An GitHub wird nichts gesendet.
