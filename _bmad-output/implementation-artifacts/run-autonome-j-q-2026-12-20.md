@@ -11,6 +11,39 @@ jamais dans les PR de story. Run précédent sur `main` archivé dans `run-auton
 run A à H sera versé par son orchestrateur sous `run-autonome-audit-externe-2026-12-19.md` (correctif R9 encore en cours
 au départ de ce run). Base : `main` 28c4313e.
 
+## Réalignement du 2027-01-02
+
+Les quatre SPEC et leurs `stories.yaml` ont été relus contre `main` de1f3e4e (lots S à V fusionnés). Cette section l'emporte sur le sprint 3 et sur les attentes ci-dessous.
+
+- **À transmettre à chaque agent** : la fiche entière, champ `realignment` compris.
+- **Base** : PR #443 fusionnée avant Q2, Q3 et tout ce qui en dépend.
+- **Partent sans mesure** : J9 (J8 validée) ; L2, qui n'attend plus N2 tant que N0 n'est pas mesuré ; L5 (L0 fusionnée, échelon `rule`) ; P1 et P3 (avertissement « non mesuré ») ; M1 ; Q9 en cloud.
+- **Attendent une mesure d'Anaël** : N1, N3, N5, N8 (N0), avec elles N2 et N4 ; Q18 (les PDF, séparés de Q1) et Q16 (Q0) ; J15 (J13, commande 3) ; P9 (plafonds, et recette de l'incrément 1).
+- **Attendent une réponse d'Anaël** : M4 (transport A2A), L9 et L10 (décision 5, rapport L8 lu), J8 (PR #278), L0 (PR #283, étiquettes des 20 prompts) ; relectures avant le code de K2, K6, K8, K9, K10, et de la spec de Q1 (sécurité) ; recette de J9 et J10 avant Q8.
+- **Décisions prises par Anaël le 2027-01-02** : K10 gardée, en défis sans guide ; Q1 commence sans les PDF, qui deviennent la story Q18.
+- **J11 n'attend plus J15.**
+- **Fichiers partagés en plus** : `session/guide.py` (L7, L10, M3, P1, N4), `tests/test_scenarios.py` et `tests/test_guide_content.py` (K6, K9, L7, L10, M3, P9, N4, Q15), `static/model-menu.js` (L4, N2), `static/composer-field.js` (L10), `extras.py` (Q18, M4), `tests/test_rag_lab_cloud_copy.py` (Q2, Q3, Q8, Q12).
+
+| Vague | Stories en parallèle | Après |
+|-------|----------------------|-------|
+| R1 | L2 ★ · J9 ★ · Q1 ★ · K6 | J9 ← J8 validée ; Q1 ← spec relue ; K6 ← relecture |
+| R2 | L3 · J10 · Q2 · P1 | L3 ← L2 ; J10 ← J9 ; Q2 ← Q1, PR #443 |
+| R3 | L4 · Q3 ★ · J11 · K10 | L4 ← L3 ; Q3 ← Q2 (J10 d'abord, encadré commun) ; J11 ← J10 ; K10 ← relecture |
+| R4 | L5 · P3 · Q5 · K2 | L5 ← L2, L0 ; P3 ← L3 ; Q5 ← Q2 |
+| R5 | P2 · M1 ★ · Q9 ★ | P2 ← P1 ; M1 ← L3, P3 ; Q9 ← Q3 |
+| R6 | L6 · Q8 · Q11 · L9 | L6 ← L4, L5 ; Q8 ← Q3, recette de J9 et J10 ; Q11 ← Q9 ; L9 ← L5 |
+| R7 | Q4 · Q12 · L7 | Q4 ← Q3 ; Q12 ← Q9 ; L7 ← L4, L6 |
+| R8 | P4 · Q15 | P4 ← P3, L4 ; Q15 ← Q4 |
+| R9 | M2 | M2 ← M1, L4 |
+| R10 | Q6 · M3 | Q6 ← Q4 ; M3 ← M2 |
+| R11 | L10 · M4 (sous condition) | L10 ← L9, L6 ; M4 ← M1, réponse |
+| R12 | K9 ★ | K9 ← K6, relecture |
+| R13 | K8 | K8 ← K9, relecture |
+| R14 | K13 | K13 ← K8 |
+| R15 | K14 | K14 ← K13 |
+
+Une seule story de `app.js` par vague. Les stories qui attendent une mesure (N1 à N5, N8, Q18, Q16, J15, P9) entrent dès qu'elle est faite ; Q17 suit Q16 et L9.
+
 ## Périmètre
 
 | Périmètre | Epics | Note |
