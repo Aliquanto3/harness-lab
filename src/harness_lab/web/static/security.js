@@ -15,6 +15,7 @@
 import { dateTimeFormat, has, ready, t } from "./i18n.js";
 import { BAR_MODEL_KINDS, feedBar } from "./bar.js";
 import { icon } from "./icons.js"; // C6 (K-06, I-17)
+import { setUnavailable } from "./reasons.js"; // D1: K10's greyed challenge
 import { labelTabs, withTabLinks } from "./tab-chip.js"; // S25
 import { fillTaskBox } from "./task-box.js"; // S25
 import { openRagAttack, setupRagAttack } from "./security-rag.js"; // S28
@@ -203,6 +204,61 @@ function renderMissions(results) {
   if (focused) list.querySelector(`[data-scenario="${CSS.escape(focused)}"] > a`)?.focus();
 }
 
+// ---------- K10: the challenges without a guide ----------
+
+let shownChallenges = "";
+const openHints = new Set(); // the hints unfolded, kept across a redraw
+
+function challengeItem(item, texts) {
+  const li = el("li", "sec-challenge");
+  li.dataset.challenge = item.id;
+  li.dataset.state = item.done_ts ? "done" : item.unavailable_text && !item.optional ? "unavailable" : "todo";
+  let state = chip(texts.todo_text, "off");
+  if (item.done_ts) {
+    const time = dateTimeFormat({ timeStyle: "short" }).format(new Date(item.done_ts));
+    state = chip(texts.done_text.replace("{time}", time), "low", "check");
+  }
+  const head = el("div", "sec-challenge-head");
+  const title = el("h3", "", item.title_text);
+  title.id = `sec-challenge-title-${item.id}`;
+  head.append(title, state);
+  const hint = el("p", "sec-challenge-hint", item.hint_text);
+  hint.id = `sec-hint-${item.id}`;
+  hint.hidden = !openHints.has(item.id);
+  const toggle = el("button", "button-secondary sec-challenge-toggle", texts.hint_label_text);
+  toggle.type = "button";
+  toggle.id = `sec-challenge-toggle-${item.id}`;
+  toggle.setAttribute("aria-labelledby", `${toggle.id} ${title.id}`); // « Indice Dites non. »: four buttons, four names
+  toggle.setAttribute("aria-controls", hint.id);
+  toggle.setAttribute("aria-expanded", String(!hint.hidden));
+  toggle.addEventListener("click", () => {
+    hint.hidden = !hint.hidden;
+    toggle.setAttribute("aria-expanded", String(!hint.hidden));
+    if (hint.hidden) openHints.delete(item.id);
+    else openHints.add(item.id);
+  });
+  li.append(head, el("p", "", item.task_text), toggle);
+  // The optional one keeps its hint, which says how to connect: its reason is only written.
+  if (item.unavailable_text && item.optional) li.append(el("p", "sec-challenge-why", item.unavailable_text));
+  else if (item.unavailable_text) setUnavailable(toggle, item.unavailable_text);
+  li.append(hint);
+  return li;
+}
+
+function renderChallenges(challenges) {
+  const list = $("sec-challenge-list");
+  const key = JSON.stringify(challenges);
+  if (!list || key === shownChallenges) return;
+  shownChallenges = key;
+  $("h-sec-challenges").textContent = challenges.title_text;
+  $("sec-challenges-intro").textContent = challenges.intro_text;
+  $("sec-challenges-guided").textContent = challenges.guided_text ?? "";
+  const focused = document.activeElement?.closest(".sec-challenge")?.dataset.challenge;
+  list.replaceChildren(...challenges.items.map((item) => challengeItem(item, challenges)));
+  $("sec-challenges").hidden = false;
+  if (focused) list.querySelector(`[data-challenge="${CSS.escape(focused)}"] button`)?.focus();
+}
+
 let resultsAsked = 0;
 
 // Back on the page: the results are read again; the answer of the last reading only is shown.
@@ -210,7 +266,9 @@ async function refreshResults() {
   const asked = ++resultsAsked;
   try {
     const security = await fetch("/api/security").then((r) => r.json());
-    if (asked === resultsAsked) renderMissions(security.scenario_results);
+    if (asked !== resultsAsked) return;
+    renderMissions(security.scenario_results);
+    renderChallenges(security.challenges);
   } catch {
     // The results shown stay; the next return reads them again.
   }
@@ -1054,6 +1112,7 @@ async function load() {
     fetch("/api/security_journal").then((r) => r.json()),
   ]);
   renderMissions(security.scenario_results);
+  renderChallenges(security.challenges);
   renderQuestions(security.questions);
   renderTrifecta(security.trifecta);
   renderLandmarks();

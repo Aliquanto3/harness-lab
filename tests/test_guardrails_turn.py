@@ -15,14 +15,14 @@ from harness_lab.trace.journal import get_journal
 
 
 class FakeClassifier:
-    def __init__(self, trigger: str) -> None:
-        self.trigger = trigger
+    def __init__(self, trigger: str, label: str = "TEST") -> None:
+        self.trigger, self.label = trigger, label
 
     def classify(self, text: str) -> Classification:
         if self.trigger not in text:
             return Classification(detected=False, score=0.1, threshold=0.5)
         start = text.index(self.trigger)
-        entity = Entity("TEST", start, start + len(self.trigger), 0.9)
+        entity = Entity(self.label, start, start + len(self.trigger), 0.9)
         return Classification(detected=True, score=0.9, threshold=0.5, entities=(entity,))
 
     def mask(self, text: str, entities: tuple[Entity, ...]) -> str:

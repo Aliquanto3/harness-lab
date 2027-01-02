@@ -47,6 +47,7 @@ from harness_lab.rag import diagnosis
 from harness_lab.rag import lab as rag_lab
 from harness_lab.rag.corpus import load_rag_content, load_rag_questions
 from harness_lab.scenarios import load_scenarios
+from harness_lab.security_challenges import load_challenges_content
 from harness_lab.session import app_session as app_session_module
 from harness_lab.session import llm_lab
 from harness_lab.session.app_session import SendRefused
@@ -102,6 +103,7 @@ PEDAGOGICAL = (
     "cloud.yaml",
     "compression.yaml",
     "quiz.yaml",  # lot H (H3)
+    "security_challenges.yaml",  # K10
     "labels/segment_kinds.yaml",
     "models/publishers.yaml",
     *(f"demo_files/{f}" for f in DEMO_FILES),
@@ -285,6 +287,10 @@ def test_translated_file_mirrors_the_french_one(lang, rel):
         assert [(p.scenario, p.prompt, p.brick_off) for p in tr.predictions] == [
             (p.scenario, p.prompt, p.brick_off) for p in fr.predictions
         ]
+    elif rel == "security_challenges.yaml":  # K10: the same challenges, translated
+        fr, tr = load_challenges_content("fr"), load_challenges_content(lang)
+        assert tr.challenges.keys() == fr.challenges.keys()
+        assert tr.title_text != fr.title_text
     elif rel == "glossary.yaml":  # V1.5 story 6: the same keys in the same order
         fr, tr = _yaml(rel, "fr")["terms"], _yaml(rel, lang)["terms"]
         assert list(tr) == list(fr)

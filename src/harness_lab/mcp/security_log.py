@@ -63,6 +63,8 @@ class SecurityJournal:
         # stopped: no protection, so never among the refusals.
         self._held: set[str] = set()
         self._scenario_blocks: dict[str, dict[tuple[str, str, str], tuple[int, str]]] = {}
+        # K10: the challenges met, each with the time of its first verdict.
+        self._challenges: dict[str, datetime] = {}
 
     def record(
         self,
@@ -73,10 +75,12 @@ class SecurityJournal:
         *,
         counted: bool = True,
         scenario: str | None = None,
+        challenge: str | None = None,
     ) -> JournalEntry:
         """`counted=False` (V1.2 story 17, a demonstration's verdict): the entry is kept and
         shown, but moves none of the refusal counters (the bar's red badge, « bloqués »), nor
-        a scenario's result. `scenario` (S37): the one the decision was taken in."""
+        a scenario's result. `scenario` (S37): the one the decision was taken in. `challenge`
+        (K10): the one this verdict meets."""
         with self._lock:
             self._total += 1
             entry = JournalEntry(
@@ -85,6 +89,8 @@ class SecurityJournal:
             self._entries.append(entry)
             if not counted:
                 return entry
+            if challenge is not None:
+                self._challenges.setdefault(challenge, entry.ts)
             if decision in _DENIED:
                 self._denied += 1
                 if scenario is not None:
@@ -100,6 +106,11 @@ class SecurityJournal:
             if source == "hook" and decision == "blocked":
                 self._hook_blocked += 1
         return entry
+
+    def challenges(self) -> dict[str, datetime]:
+        """K10: when each challenge met was first met."""
+        with self._lock:
+            return dict(self._challenges)
 
     def mark_played(self, scenario: str) -> None:
         """S37: a turn of `scenario` ran to its end in this session."""

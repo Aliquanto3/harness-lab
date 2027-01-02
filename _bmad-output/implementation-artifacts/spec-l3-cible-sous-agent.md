@@ -65,3 +65,14 @@ Règle de l'orchestrateur : un modèle local choisi pour le sous-agent ne devien
 - Confirmation cloud : redemandée quand « Réinitialiser » ramène un autre modèle, échec d'enregistrement compris. « Annuler » rend le choix confirmé juste avant dans la séance, sans nouvel avertissement : conservé, la confirmation vaut pour la séance.
 - Fusion de `main` : bases de `AppSession` sans nom commun entre `CloudRag` et `SubagentModel`, route de clé appelant les deux mises à jour, aucun envoi d'embedding par le chargement du sous-agent. Aucun défaut.
 - Complexité : 0 constat.
+
+### Passe 3 (2027-01-02, SHA revu d6a742fc, fusion de `main` sur 0253a992 ; CI verte sur 022354d4, en file sur 0253a992)
+
+Delta 022354d4..0253a992, choix local mis de côté.
+
+- Important · low · revue · corrigé : le modèle local de l'agent principal, choisi par son nom (`local:…`) pour le sous-agent, était enregistré comme « même modèle » et effaçait le choix mis de côté ; le sous-agent lisait ensuite dans le cloud dès que l'agent principal y passait. Il est maintenant gardé comme choix local mis de côté, et dans `settings.json`. Atteignable par l'API seulement : ce modèle n'est pas dans `target_choices`. Un test.
+- Nit · low · revue · reporté (L4) : le modèle mis de côté n'est pas un champ de la carte ; `target_id` vaut `active` et `note_text` dit le retour, sans dire que le choix local reviendra. Choisir « même modèle » l'efface : L4 doit laisser ce choix cliquable quand il est déjà coché.
+- Nit · low · revue · conservé : si le retour automatique E119 échoue, aucun modèle n'est actif, mais `note_text` dit encore que l'agent principal est local. Aucune délégation possible ; le choix revient au modèle cloud suivant.
+- Nit · low · revue · conservé : « Réinitialiser » propose « Annuler » quand seule la raison d'un rechargement manqué a changé.
+- Vérifié sans défaut, en exécutant : sept changements de modèle de suite, scénario, réinitialisation et annulation, annulation refusée après E119, modèle servi disparu, retour E119 en échec, budget dépassé. Sans cible choisie, `_follow_main_model` ne fait rien.
+- Complexité : 0 constat.
