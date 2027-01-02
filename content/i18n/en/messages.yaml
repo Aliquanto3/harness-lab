@@ -1941,6 +1941,28 @@ rag:
     null_vector: "the question gives no usable vector (null vector)"
     closed: "the index is closed"
 
+# Q1, « Mes documents » (`rag/user_docs.py`, `rag/doc_reader.py`): why a file is not taken.
+user_docs:
+  mismatch: "The content does not match the extension."
+  pdf_unavailable: "Reading PDFs is not available yet: import plain text, Markdown or a Word file."
+  format: "This type of file is not accepted: import a {formats} file."
+  too_big: "This file is too big: {max} MB at most per file."
+  too_many: "You already have {max} documents, the maximum: erase one before importing another."
+  too_long: "This document is too long: {left} characters are left of the {max} allowed for all your documents. Erase one or import a shorter text."
+  timeout: "Reading the document took more than {seconds} s: it was stopped."
+  memory: "Reading the document needed too much memory: it was stopped."
+  damaged: "The document could not be read: it is damaged or protected."
+  dtd: "The document contains XML declarations (DTD or entities), which are not accepted."
+  too_heavy: "The document is too big once decompressed: it was not read."
+  encoding: "The text encoding is not recognised: save the file as UTF-8."
+  no_text: "This document contains no text."
+  busy: "Another document is being read: try again in a few seconds."
+  reader_failed: "Reading could not start on this workstation."
+  erased_meanwhile: "Your documents were erased during this reading: this one was not kept. Import it again if you need it."
+  not_written: "The text of the document could not be saved on this workstation: check the free space."
+  bad_data: "The file received cannot be read (invalid base64)."
+  unknown: "Unknown document."
+
 # `scripts/build_rag_index.py`: always printed in English (`msg(key, "en")`); `--lang` is
 # the index's language, never the terminal's.
 build_rag_index:
