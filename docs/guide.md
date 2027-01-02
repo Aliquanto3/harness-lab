@@ -134,7 +134,7 @@ Le sélecteur de scénario de la barre du bas liste onze modules, dans l'ordre d
 | 6. Sécurité | 45 min | le document piégé, garde-fous (masquer, puis bloquer), le trio létal |
 | 7. Sous-agent | 45 min | sous-agent |
 | 8. Contexte long | 45 min | compression du contexte, compaction et fenêtre glissante |
-| 9. Cache | 30 min | lire le cache, casser le préfixe, cache de Claude (facultatif) |
+| 9. Cache | 30 min | lire le cache, casser le préfixe, la facture (facultatif sans modèle cloud), cache de Claude (facultatif) |
 | 10. Évaluer l'agent | 45 min | faire échouer l'agent, transformer l'échec en cas, lancer tous les cas et rejouer sans rien changer, changer, relancer, comparer |
 | 11. Conclusion | 30 min | carte du harnais |
 
@@ -457,7 +457,7 @@ uv run harness-lab
 ## Cache de prompt
 
 Le module 9 du programme (« Cache ») fait vivre le cache, du modèle local au cache de
-Claude, en trois scénarios de 30 minutes en tout ; « Faire expirer le cache » et « Lire un bilan
+Claude, en quatre scénarios de 30 minutes en tout ; « Faire expirer le cache » et « Lire un bilan
 d'agent-cost-kit » sont en annexe (hors du tronc commun) :
 
 | Scénario | Geste | Ce qu'on voit |
@@ -465,6 +465,7 @@ d'agent-cost-kit » sont en annexe (hors du tronc commun) :
 | Lire le cache | Envoyer deux ou trois prompts de suite | La jauge « Cache du dernier appel », à côté de celle du contexte, passe de « écrit » à « lu » |
 | Casser le préfixe | Éteindre la brique Prompt système entre deux prompts | Tout est réécrit ; la cause « message système modifié » et l'étape « Cache non réutilisé » dans Orchestration |
 | Faire expirer le cache (annexe) | Cliquer « ⋯ › Vider le cache » en haut du volet « Vue humain » | L'appel suivant réécrit tout, cause « cache vidé » ; la conversation reste intacte |
+| La facture (facultatif sans modèle cloud avec prix) | Envoyer quatre prompts, déplier le premier tour dans Orchestration, ouvrir « Dépense », « Vider la conversation », renvoyer le premier prompt | Les tokens d'entrée grandissent d'un appel à l'autre, puis retombent après le vidage ; chaque appel dit « N lus » sur sa ligne dans Orchestration (tours précédents dépliés), comme dans « Activité » |
 | Le cache de Claude (facultatif) | Avec une clé : « Fenêtre de contexte », « Cache de prompt de Claude », 5 minutes puis 1 heure, avec un texte long collé | Écriture au premier appel, lecture ensuite ; ×1,25 ou ×2 sur l'écriture. Sans clé, le formateur décrit le geste ; aucun appel payant n'est lancé par le scénario |
 
 En annexe, « Lire un bilan d'agent-cost-kit » : ouvrir « Dépense », lire les colonnes
