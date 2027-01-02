@@ -54,7 +54,8 @@ def emoji(char: str, size: int) -> Image.Image:
     im = Image.new("RGBA", (260, 260), (0, 0, 0, 0))
     ImageDraw.Draw(im).text((60, 60), char, font=EMOJI, embedded_color=True)
     im = im.crop(im.getbbox())
-    return im.resize((size, int(size * im.height / im.width)), Image.LANCZOS)
+    scale = size / max(im.size)  # within a square: a tall one stays inside the banner
+    return im.resize((round(im.width * scale), round(im.height * scale)), Image.LANCZOS)
 
 
 def screen(path: Path) -> Image.Image:
@@ -82,7 +83,7 @@ def highlight(img: Image.Image, box, label: str, color: str = ORANGE, side: str 
     width = d.textlength(label, font=f)
     lx = min(max(x0, 8), W - width - 28)
     ly = y0 - 38 if side == "above" else y1 + 10
-    if side == "inside":  # the box's top right corner, where there is room
+    if side == "inside" and y1 - y0 > 80:  # the box's top right corner, where there is room
         lx, ly = x1 - width - 30, y0 + 8
     ly = min(max(ly, BAR + 4), H - 40)  # a box at the screen's edge keeps its label visible
     d.rounded_rectangle([lx, ly, lx + width + 20, ly + 32], radius=8, fill=color)
@@ -205,9 +206,17 @@ def build(frames: Path) -> Film:
         main("bare_next")[-1:],
         "1",
         "Puis « Scénario suivant » enchaîne le programme",
-        1.8,
+        1.4,
         "⏭",
         [("guide", "Scénario suivant", PRIMARY)],
+    )
+    film.run(
+        main("bare_followed")[-1:],
+        "1",
+        "Puis « Scénario suivant » enchaîne le programme",
+        1.4,
+        "⏭",
+        [("picker", "Le scénario suivant est ouvert", PRIMARY)],
     )
     film.run(
         main("tools_scenario")[-1:],

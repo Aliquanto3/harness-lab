@@ -59,19 +59,28 @@ Sept séquences :
 3. Dans un autre terminal, capturez les écrans (1600 × 900), puis montez dans un dossier d'essai :
 
    ```powershell
+   # Sans ffmpeg dans le PATH, ajoutez `--with imageio-ffmpeg` aux commandes de compose.py.
    $frames = "$env:TEMP\harness-lab-frames"
    uv run --with playwright==1.56.0 python tools/demo/drive.py $frames --base http://127.0.0.1:8431
    uv run --with pillow python tools/demo/compose.py $frames --out "$env:TEMP\harness-lab-essai"
    ```
 
-   Sans Chrome, ajoutez `--channel msedge` à la commande de `drive.py`. Il affiche d'abord le
-   modèle chargé : vérifiez que c'est le vôtre.
+   Sans Chrome, ajoutez `--channel msedge` à la commande de `drive.py`. `--base` est obligatoire :
+   sans lui, une prise risquerait d'écrire dans la séance d'une application déjà ouverte.
+   `drive.py` affiche d'abord le modèle chargé (vérifiez que c'est le vôtre), puis le bilan
+   « Dépense » : électricité et carbone doivent y avoir une valeur.
 
 4. Regardez le résultat. Le modèle ne répond pas deux fois pareil : si une prise est ratée (le LLM
    nu invente une heure sans que cela se voie, token tiré peu parlant), refaites-la seule en
-   ajoutant son nom à la commande de `drive.py` (`map` lit la conversation laissée par `main` :
-   rejouez `main` d'abord si le serveur a redémarré ; `main` s'arrête de lui-même si le modèle
-   n'appelle pas l'outil). Puis relancez `compose.py` sans `--out`, qui écrit dans `docs/assets`.
+   nommant la séquence, avec le même `--base` :
+
+   ```powershell
+   uv run --with playwright==1.56.0 python tools/demo/drive.py $frames main --base http://127.0.0.1:8431
+   ```
+
+   `map` lit la conversation laissée par `main` : rejouez `main` d'abord si le serveur a
+   redémarré ; `main` s'arrête de lui-même si le modèle n'appelle pas l'outil. Puis relancez
+   `compose.py` sans `--out`, qui écrit dans `docs/assets`.
 
 Les cadres sont mesurés sur chaque capture, et les nombres des étiquettes (tokens de contexte,
 tokens des descriptions d'outils, sous-systèmes, logits, noms des onglets) sont lus à l'écran par

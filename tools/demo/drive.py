@@ -5,8 +5,9 @@ natifs », played with the guided tour's « Faire cette étape », then the « D
 the harness map of that conversation; `llm`, the Atelier LLM's three stages on a sentence to
 complete; `rag`, the Atelier RAG's guided tour then its Référence tab; `mcp`, the Atelier MCP's
 handshake with the local server; `evaluation`, one case played three times, the tries side by
-side; `security`, the Sécurité page. HarnessLab must already run (`--base`, by default
-http://127.0.0.1:8420), in French, with a model loaded (see README.md next to this file). Every
+side; `security`, the Sécurité page. HarnessLab must already run, on a throwaway data folder, in
+French, with a model loaded (see README.md next to this file) ; `--base` gives its address and has
+no default, so that no take writes into an application already open. Every
 highlight box and every number compose.py writes is measured or read here, on the page.
 """
 
@@ -21,7 +22,7 @@ from pathlib import Path
 
 from playwright.sync_api import Page, sync_playwright
 
-BASE = "http://127.0.0.1:8420"  # `--base` changes it
+BASE = ""  # `--base`, required
 PROMPT = "Quelle heure est-il ?"
 LAB_PROMPT = "La capitale de la France est"  # a next token worth drawing, unlike « ↵ »
 VIEWPORT = {"width": 1600, "height": 900}  # compose.py scales the measured boxes from it
@@ -59,7 +60,7 @@ RAG_BOXES = {
 }
 MCP_BOXES = {"seq": "#mcp-seq-body", "model": "#mcp-harness-body"}
 EVAL_BOXES = {
-    "launch": "#ev-start .ev-start",
+    "launch": "[data-demo=launch]",
     "tries": "#ev-detail .ev-columns",
 }
 SEC_BOXES = {
@@ -162,9 +163,13 @@ def element_box(page: Page, selector: str) -> list[float] | None:
     )
 
 
-def api_state() -> dict:
-    with urllib.request.urlopen(BASE + "/api/state", timeout=5) as response:
+def api_get(path: str) -> dict:
+    with urllib.request.urlopen(BASE + path, timeout=30) as response:
         return json.load(response)
+
+
+def api_state() -> dict:
+    return api_get("/api/state")
 
 
 def session_state() -> str:
@@ -218,6 +223,10 @@ def main_sequence(page: Page, folder: Path) -> None:
     turn(rec, "bare_turn", lambda: page.click("#guide-do"))
     guide_button(page, "next")
     rec.hold("bare_next", 1)
+    page.click("#guide-do")  # « Scénario suivant »
+    page.wait_for_function("document.getElementById('scenario-picker').value !== 'bare_llm'")
+    page.wait_for_timeout(1000)
+    rec.hold("bare_followed", 1)
 
     page.select_option("#scenario-picker", "native_tools")
     page.wait_for_timeout(1200)
@@ -230,6 +239,8 @@ def main_sequence(page: Page, folder: Path) -> None:
     page.wait_for_selector("#bar-spend-panel", state="visible", timeout=10000)
     page.wait_for_timeout(1200)
     rec.hold("spend", 1)
+    # Said here so that the take can be judged: « non mesuré » means no `greenops` extra.
+    print("Dépense :", " | ".join(page.inner_text("#bar-spend-panel").split("\n")[:14]))
     page.keyboard.press("Escape")
     rec.save()
 
@@ -385,6 +396,18 @@ def mcp_sequence(page: Page, folder: Path) -> None:
     rec.save()
 
 
+def wait_new_run(before: set[str], timeout: float = 1800) -> None:
+    """Until a run that was not in `before` has ended, and the session waits again."""
+    start = time.time()
+    while time.time() - start < timeout:
+        runs = api_get("/api/agent_eval/state")["runs"]
+        new = [run for run in runs if run["run_id"] not in before]
+        if new and new[-1]["status"] != "running" and session_state() == "idle":
+            return
+        time.sleep(1)
+    sys.exit(f"evaluation : pas de nouveau lancement terminé après {timeout} s.")
+
+
 def evaluation_sequence(page: Page, folder: Path) -> None:
     """The first case played three times: its tries side by side (no reply is judged here)."""
     rec = Recorder(page, folder, EVAL_BOXES)
@@ -392,18 +415,19 @@ def evaluation_sequence(page: Page, folder: Path) -> None:
     launch = page.get_by_role("button", name="Lancer 3 fois").first
     launch.wait_for(timeout=30000)
     page.wait_for_timeout(1000)
-    launch.evaluate("(node) => node.dataset.demo = 'launch'")
-    rec.hold("eval_start", 1)
-    launch.click()
-    page.wait_for_timeout(3000)  # the run is on screen: a retake still shows the previous tries
-    page.wait_for_function(
-        """() => document.querySelector("#ev-progress").childElementCount === 0
-          && document.querySelectorAll("#ev-detail .ev-columns > article").length === 3""",
-        timeout=1_800_000,
+    # « Par où commencer ? » is there before the first run only; on a retake, the button alone
+    launch.evaluate(
+        "(node) => (document.querySelector('#ev-start .ev-start') ?? node).dataset.demo = 'launch'"
     )
-    page.wait_for_timeout(1000)
-    while session_state() != "idle":
-        time.sleep(1)
+    rec.hold("eval_start", 1)
+    before = {run["run_id"] for run in api_get("/api/agent_eval/state")["runs"]}
+    launch.click()
+    wait_new_run(before)
+    page.goto(BASE + "/evaluation")  # drawn again: only the new run's tries, not a previous one's
+    page.wait_for_function(
+        """() => document.querySelectorAll("#ev-detail .ev-columns > article").length === 3""",
+        timeout=30000,
+    )
     page.wait_for_timeout(1500)
     page.evaluate(
         """() => window.scrollTo(0, document.querySelector("#ev-detail .ev-answers")
@@ -455,7 +479,7 @@ if __name__ == "__main__":
         "sequence", nargs="*", choices=list(sequences), help="prises à refaire (toutes par défaut)"
     )
     parser.add_argument("--channel", default="chrome", help="chrome ou msedge")
-    parser.add_argument("--base", default=BASE, help=f"adresse de HarnessLab (défaut : {BASE})")
+    parser.add_argument("--base", required=True, help="adresse du HarnessLab lancé pour la démo")
     args = parser.parse_args()
     BASE = args.base.rstrip("/")
     state = api_state()
