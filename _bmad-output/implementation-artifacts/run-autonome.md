@@ -599,3 +599,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 13:28 · P1 · décision · avancée de R2 à R1 : ne dépend d'aucune attente et ne touche pas aux fonctions de L2 · 25f06cd0
 - 2027-01-02 13:28 · L2 · dev · lancé (Opus) · 25f06cd0
 - 2027-01-02 13:28 · P1 · dev · lancé (Sonnet) · 25f06cd0
+- 2027-01-02 13:28 · J8 · attente humaine · décisions de J9 (amendement, PR #278) présentées à Anaël en langage clair · -
