@@ -746,6 +746,7 @@ def test_other_models_route_lists_the_registry_without_loading_anything(monkeypa
         "download_target", "activable", "declared",
         "consequence_text", "rebuild_index",  # J6
         "key_env",  # Z4: the name of the variable the key came from, never the key
+        "price_text", "warning",  # J9: a cloud embedding's price and what leaves, to confirm
     }  # fmt: skip
     for card in body["models"]:
         assert set(card) == fields

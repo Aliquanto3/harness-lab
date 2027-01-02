@@ -87,7 +87,7 @@ program:
     scenarios: [compression, compaction]
   - title_text: Cache
     duration_min: 30
-    scenarios: [cache_read, cache_prefix, cache_claude]
+    scenarios: [cache_read, cache_prefix, invoice, cache_claude]
   - title_text: Évaluer l'agent
     duration_min: 45
     scenarios: [eval_fail, eval_case, eval_suite, eval_compare]
@@ -1206,6 +1206,56 @@ scenarios:
       - Développe la deuxième en une phrase.
       - Et la troisième, en une phrase aussi ?
       - Reprenons la première, en dix mots.
+
+  invoice:
+    title_text: La facture
+    todo_text: "Facultatif : envoyez les quatre prompts ; sans modèle cloud avec prix, passez à la suite."
+    # K6 : le parcours guidé ; tout est facultatif (sans modèle cloud avec prix).
+    do_steps_text:
+      - "Facultatif : sans modèle cloud avec prix, passez à la suite."
+      - "Facultatif : envoyez le premier prompt."
+      - "Facultatif : envoyez le deuxième prompt."
+      - "Facultatif : envoyez le troisième prompt."
+      - "Facultatif : envoyez le quatrième prompt."
+      - "Facultatif : ouvrez « Dépense » dans la barre du haut."
+      - "Facultatif : cliquez « Vider la conversation »."
+      - "Facultatif : renvoyez le premier prompt."
+    guide_steps:
+      - {target: "page:/diagnostic", done_when: "manual", optional: true}
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0", optional: true}
+      - {target: "chip:1", done_when: "turn_completed:2", action: "send:1", optional: true}
+      - {target: "chip:2", done_when: "turn_completed:3", action: "send:2", optional: true}
+      - {target: "chip:3", done_when: "turn_completed:4", action: "send:3", optional: true}
+      - {target: "spend", done_when: "spend_opened", action: "open_spend", optional: true}
+      - {target: "clear", done_when: "conversation_cleared", action: "clear", optional: true}
+      - {target: "chip:0", done_when: "turn_completed:5", action: "send:0", optional: true}
+    brief:
+      see_text: >-
+        Un modèle ne se souvient de rien : à chaque envoi, le harnais lui renvoie toute la
+        conversation. Vous payez donc à nouveau les anciens messages, parfois moins cher grâce au cache.
+      do_text: >-
+        Envoyez les quatre prompts dans l'ordre. Dans Orchestration, dépliez le premier tour et
+        comparez les tokens lus du premier et du dernier appel. Ouvrez « Dépense » pour le total.
+        Cliquez « Vider la conversation », puis renvoyez le premier prompt : l'entrée est revenue à
+        son point de départ.
+      remember_text: >-
+        Plus une conversation est longue, plus chaque message coûte cher, même court. La vider fait
+        baisser le prix du prochain appel, pas le total dépensé. Le plafond de dépense bloque les
+        appels payants une fois atteint.
+    trainer_notes_text: >-
+      Configuration : mémoire courte et prompt système seuls, avec un modèle cloud qui déclare ses
+      prix : les appels sont payants. Les montants affichés par HarnessLab sont des estimations à
+      partir des prix déclarés, ne les citez pas de mémoire. Le plafond de dépense de la séance
+      (`max_session_usd` dans harness-lab.toml) s'explique sans l'atteindre : il est rappelé en
+      bas du bilan « Dépense ». Les tokens lus de chaque appel sont sur sa ligne dans Orchestration
+      (« N lus »), une fois les tours précédents dépliés, ou dans « Activité », ligne par ligne.
+    model_need: cloud_priced
+    bricks: [short_memory, system_prompt]
+    prompts:
+      - Explique en cinq lignes ce qu'est un token.
+      - "Donne un exemple avec la phrase : Le chat dort."
+      - Pourquoi l'entrée et la sortie n'ont-elles pas le même prix ?
+      - Résume tout en une phrase.
 
   cache_claude:
     title_text: Le cache de Claude (facultatif)

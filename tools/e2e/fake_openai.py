@@ -54,7 +54,9 @@ import asyncio
 import functools
 import json
 import re
+import sys
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 from urllib.parse import quote_plus
 
@@ -877,6 +879,7 @@ def messages_events(reply: Reply, body: dict[str, Any], message_id: str) -> list
 
 def create_app() -> Starlette:
     received: list[dict[str, Any]] = []
+    embedded: list[dict[str, Any]] = []  # J9
     counter = {"n": 0}
     cached_prefixes: set[str] = set()  # V1.3 story 5: what a `cache_control` already wrote
 
@@ -1004,6 +1007,22 @@ def create_app() -> Starlette:
 
         return StreamingResponse(stream(), media_type="text/event-stream")
 
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests"))
+    from fake_embedder import vector
+
+    async def embeddings(request: Request) -> JSONResponse:
+        """J9: the cloud embedding: the bag of words of `tests/fake_embedder.py`."""
+        if request.headers.get("authorization") != f"Bearer {EXPECTED_KEY}":
+            return JSONResponse({"error": {"message": "Invalid API key"}}, status_code=401)
+        body = json.loads(await request.body())
+        embedded.append(body)
+        rows = [{"index": i, "embedding": vector(t)} for i, t in enumerate(body["input"])]
+        tokens = sum(len(t) // 4 for t in body["input"])
+        return JSONResponse({"data": rows, "usage": {"prompt_tokens": tokens}})
+
+    async def embeddings_log(_: Request) -> JSONResponse:
+        return JSONResponse(embedded)
+
     async def requests_log(_: Request) -> JSONResponse:
         return JSONResponse(received)
 
@@ -1068,6 +1087,8 @@ def create_app() -> Starlette:
             Route("/v1/chat/completions", completions, methods=["POST"]),
             Route("/catalog/v1/models", catalog_models),
             Route("/catalog/v1/chat/completions", completions, methods=["POST"]),
+            Route("/catalog/v1/embeddings", embeddings, methods=["POST"]),
+            Route("/_e2e/embeddings", embeddings_log),
             Route("/router/v1/models", router_models),
             Route("/router/v1/chat/completions", completions, methods=["POST"]),
             Route("/_e2e/catalog_hits", catalog_hits),

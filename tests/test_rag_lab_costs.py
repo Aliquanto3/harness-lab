@@ -479,7 +479,7 @@ def test_a_deleted_document_can_come_back_and_a_damaged_copy_reads_empty(caplog)
 def test_a_refused_build_starts_no_tracker(index, codecarbon, monkeypatch):
     session, _ = ready(index)
     refused = rag_lab.Message("session.build.embedder_failed", kind="X", cause="y")
-    monkeypatch.setattr(session, "_build_embedder", lambda model: (None, refused))
+    monkeypatch.setattr(session, "_build_embedder", lambda model, cancel: (None, refused))
     index.unlink()
     before = len(codecarbon)
     session.build_rag_index()

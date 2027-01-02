@@ -11,7 +11,7 @@ import yaml
 from pydantic import BaseModel, field_validator
 
 from harness_lab import config
-from harness_lab.config import CloudModel
+from harness_lab.config import CloudEmbedding, CloudModel
 from harness_lab.messages import msg
 from harness_lab.models.engine import Sampling
 
@@ -59,6 +59,15 @@ class WarningText(BaseModel):
         return value
 
 
+class EmbeddingWarningText(BaseModel):
+    """J9: what a cloud embedding's warning says instead of the chat model's."""
+
+    title_text: str
+    sent_text: str
+    unseen_text: str
+    build_confirm_text: str
+
+
 class CloudTestTool(BaseModel):
     name: str
     description: str
@@ -72,6 +81,7 @@ class CloudTestText(BaseModel):
 
 class CloudContent(BaseModel):
     warning: WarningText
+    embedding_warning: EmbeddingWarningText
     training_text: dict[str, str]
     trial_text: str
     key_hint_text: str
@@ -169,6 +179,41 @@ def warning_fr(entry: CloudModel, content: CloudContent) -> dict[str, Any]:
         "icons": w.icons.model_dump(),
         "confirm_text": w.confirm_text,
         "cancel_text": w.cancel_text,
+    }
+
+
+def embedding_warning(
+    entry: CloudEmbedding,
+    lang: str,
+    *,
+    consent_id: str,
+    build: bool = False,
+    notice: str | None = None,
+) -> dict[str, Any] | None:
+    """J9 (AD-21, AD-40): the same window for a cloud embedding of the RAG brick: what leaves,
+    the provider's facts, what no longer happens. `build`: confirmed before an index build;
+    `notice`, what the choice changes; `consent_id` (`active_models.consent_id`), sent back with
+    the confirmation. `None` without readable texts: nothing can then be
+    confirmed, so nothing leaves."""
+    content = _readable_content(lang) or _readable_content(config.DEFAULT_LANGUAGE)
+    if content is None:
+        return None
+    own, common, source = content.embedding_warning, content.warning, entry.source
+    training = "unknown" if source.aggregator else source.training
+    rows = policy_rows(source, training, False, content)
+    sent = own.sent_text.format(fournisseur=source.provider, hebergement=source.hosting_text)
+    return {
+        "consent_id": consent_id,
+        "title_text": own.title_text,
+        "sent_text": sent,
+        "provider_heading_text": common.provider_text,
+        "provider_text": "\n".join([common.provider_text, *rows_text(rows, content)]),
+        "provider_rows": rows,
+        "unseen_text": own.unseen_text,
+        "icons": common.icons.model_dump() | {"unseen": "warn"},
+        "confirm_text": own.build_confirm_text if build else common.confirm_text,
+        "cancel_text": common.cancel_text,
+        "catalog_text": notice,
     }
 
 

@@ -32,7 +32,7 @@ program:
     scenarios: [compression, compaction]
   - title_text: Cache
     duration_min: 30
-    scenarios: [cache_read, cache_prefix, cache_claude]
+    scenarios: [cache_read, cache_prefix, invoice, cache_claude]
   - title_text: Evaluating the agent
     duration_min: 45
     scenarios: [eval_fail, eval_case, eval_suite, eval_compare]
@@ -1117,6 +1117,55 @@ scenarios:
       - Expand on the second in one sentence.
       - And the third, in one sentence too?
       - Back to the first, in ten words.
+
+  invoice:
+    title_text: The bill
+    todo_text: "Optional: send the four prompts; without a priced cloud model, move on."
+    # K6 : le parcours guidé ; tout est facultatif (sans modèle cloud avec prix).
+    do_steps_text:
+      - "Optional: without a cloud model with prices, move on."
+      - "Optional: send the first prompt."
+      - "Optional: send the second prompt."
+      - "Optional: send the third prompt."
+      - "Optional: send the fourth prompt."
+      - "Optional: open “Spend” in the top bar."
+      - "Optional: click “Clear the conversation”."
+      - "Optional: send the first prompt again."
+    guide_steps:
+      - {target: "page:/diagnostic", done_when: "manual", optional: true}
+      - {target: "chip:0", done_when: "turn_completed:1", action: "send:0", optional: true}
+      - {target: "chip:1", done_when: "turn_completed:2", action: "send:1", optional: true}
+      - {target: "chip:2", done_when: "turn_completed:3", action: "send:2", optional: true}
+      - {target: "chip:3", done_when: "turn_completed:4", action: "send:3", optional: true}
+      - {target: "spend", done_when: "spend_opened", action: "open_spend", optional: true}
+      - {target: "clear", done_when: "conversation_cleared", action: "clear", optional: true}
+      - {target: "chip:0", done_when: "turn_completed:5", action: "send:0", optional: true}
+    brief:
+      see_text: >-
+        A model remembers nothing: at each message, the harness sends it the whole conversation
+        again. So you pay for the old messages again, sometimes less thanks to the cache.
+      do_text: >-
+        Send the four prompts in order. In Orchestration, unfold the first turn and compare the
+        tokens read by the first and the last call. Open “Spend” for the total. Click “Clear the
+        conversation”, then send the first prompt again: the input is back to where it started.
+      remember_text: >-
+        The longer a conversation is, the more each message costs, even a short one. Clearing it
+        lowers the price of the next call, not the total spent. The spending cap blocks paid calls
+        once it is reached.
+    trainer_notes_text: >-
+      Configuration: short-term memory and system prompt only, with a cloud model that declares its
+      prices: the calls are paid. The amounts HarnessLab shows are estimates from the declared
+      prices, do not quote them from memory. Explain the session spending cap (`max_session_usd` in
+      harness-lab.toml) without reaching it: it is recalled at the bottom of the “Spend” summary.
+      The tokens read by each call are on its line in Orchestration (“N read”), once the earlier
+      turns are unfolded, or in “Activity”, line by line.
+    model_need: cloud_priced
+    bricks: [short_memory, system_prompt]
+    prompts:
+      - Explain in five lines what a token is.
+      - "Give an example with the sentence: The cat is asleep."
+      - Why don't input and output have the same price?
+      - Sum it all up in one sentence.
 
   cache_claude:
     title_text: Claude cache (optional)

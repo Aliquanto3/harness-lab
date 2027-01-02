@@ -748,7 +748,8 @@ class DiagnosticSession:
         return self.last_result
 
     def _emit_cloud_warnings(self) -> None:
-        for error_text in self.cfg.cloud_models[1]:  # AD-20: left out, never blocking
+        # AD-20: left out, never blocking; J9: the cloud embeddings too.
+        for error_text in (*self.cfg.cloud_models[1], *self.cfg.cloud_embeddings[1]):
             self._emit_check("cloud", "warn", self._rendered(error_text), blocking=False)
 
     def _hand_out_cloud(

@@ -25,6 +25,15 @@ common:
   unreachable: "HarnessLab antwortet nicht: Laden Sie die Seite neu."
   refused_http: "Abgelehnt (HTTP {status})."
   count:
+    text_char:
+      one: "{count} Zeichen"
+      other: "{count} Zeichen"
+    doc_erased:
+      one: "{count} Dokument gelöscht"
+      other: "{count} Dokumente gelöscht"
+    file_left:
+      one: "{count} Datei nicht gelöscht"
+      other: "{count} Dateien nicht gelöscht"
     token:
       one: "{count} Token"
       other: "{count} Tokens"
@@ -1380,6 +1389,9 @@ main:
       rag_lab_model_loaded: "RAG-Werkstatt: Modell geladen"
       rag_lab_stage_ended: "RAG-Werkstatt: Schritt beendet"
       rag_lab_run_ended: "RAG-Werkstatt: Durchlauf beendet"
+      user_doc_added: "Meine Dokumente: Dokument importiert"
+      user_doc_refused: "Meine Dokumente: Dokument abgelehnt"
+      user_docs_erased: "Meine Dokumente: Löschung"
     model_load_status:
       ok: "geladen"
       restored: "zurück zum vorigen Modell"

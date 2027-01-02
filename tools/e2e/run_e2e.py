@@ -9188,6 +9188,244 @@ def _rerank_step_failed(r: Run) -> None:
     )
 
 
+def _rag_index_notes(r: Run) -> list[str]:
+    return r.detail("RAG").locator(".brick-index-note").all_inner_texts()
+
+
+def s_rag_cloud(r: Run) -> None:
+    """J9: a cloud embedding for the RAG brick. Its card greyed without the provider's key, then
+    the key typed on the provider's card, the warning before « Rendre actif » (the focus on
+    « Annuler », Échap sends nothing), the index built at the provider's without the HR
+    documents, the question that leaves, the drawer's lines, and, the key gone, the search
+    unavailable with its reason."""
+    from stack import CATALOG_PROVIDER, CATALOG_PROVIDER_ID, CLOUD_EMBEDDING_ID, _stop
+
+    page = r.page
+    settings_path = r.stack.data_dir / "settings.json"
+    keys_path = r.stack.data_dir / "api_keys.json"
+    before = settings_path.read_bytes()
+    keys = keys_path.read_bytes() if keys_path.is_file() else None
+
+    def drop_key() -> None:  # no page removes a key: the file is edited, as an operator would
+        if keys_path.is_file():
+            saved = json.loads(keys_path.read_text(encoding="utf-8"))
+            saved.pop(f"provider:{CATALOG_PROVIDER_ID}", None)
+            keys_path.write_text(json.dumps(saved), encoding="utf-8")
+
+    def embedded() -> list[dict[str, Any]]:
+        return _fake_json(r, "GET", "/_e2e/embeddings")
+
+    try:
+        drop_key()
+        r.goto_app()
+        r.launch("rag")
+        page.set_viewport_size({"width": 1280, "height": 720})
+        page.goto(f"{r.stack.app_url}/diagnostic#autres-modeles")
+        card = _om_card(page, f"embedding:{CLOUD_EMBEDDING_ID}")
+        expect(card.locator(".om-reason")).to_contain_text("Demande une clé", timeout=20_000)
+        r.check(
+            card.get_attribute("data-state") == "unavailable"
+            and card.locator(".om-activate").count() == 0
+            and CATALOG_PROVIDER in card.locator(".om-hosting").inner_text()
+            and "Prix : 0,1" in card.inner_text(),
+            "J9 : sans clé, la carte de l'embedding cloud est grisée, sa raison et son prix écrits",
+            card.inner_text()[:300],
+        )
+        page.locator("#models-tab-llm").click()
+        # The page reads every provider's list at its first load: done before the key is saved
+        # (Windows refuses to replace `api_keys.json` while a reading holds it).
+        page.wait_for_timeout(1500)
+        provider = _unfold(_provider_card(r, CATALOG_PROVIDER))
+        provider.locator("input[type=password]").fill("e2e-fake-key")
+        provider.get_by_role("button", name="Enregistrer la clé").click()
+        expect(provider.locator(".card-status")).to_contain_text("Clé enregistrée", timeout=20_000)
+        _close_detail(page)
+        page.locator("#models-tab-other").click()
+        button = card.locator(".om-activate")
+        expect(button).to_be_visible(timeout=20_000)
+        expect(button).not_to_have_attribute("aria-disabled", "true", timeout=20_000)
+
+        # The drawer says what leaves and under which licence or conditions.
+        card.locator(".om-open").click()
+        drawer = page.locator("#detail-drawer")
+        expect(drawer).to_be_visible(timeout=5_000)
+        r.check(
+            "chaque question" in drawer.inner_text() and "quittent le poste" in drawer.inner_text(),
+            "J9 : le tiroir de la carte dit ce qui part",
+            drawer.inner_text()[:300],
+        )
+        page.keyboard.press("Escape")
+        expect(drawer).to_be_hidden(timeout=5_000)
+
+        # The warning: the safe choice first; Échap sends nothing.
+        start = len(embedded())
+        button.click()
+        dialog = page.locator("#cloud-warning")
+        expect(dialog).to_be_visible(timeout=5_000)
+        expect(page.locator("#cloud-warning-cancel")).to_be_focused()
+        text = dialog.inner_text()
+        r.check(
+            "Cet embedding tourne hors de votre poste" in text
+            and "votre question" in text
+            and "documents réservés aux RH" in text
+            and "indisponible jusqu'à la reconstruction" in text
+            and dialog.locator("[data-row]").count() >= 2,
+            "J9 : l'avertissement dit ce qui part, ce qui ne part pas et la conséquence",
+            text[:500],
+        )
+        r.shot("22c-rag-cloud-avertissement")
+        for width in (800, 390):
+            page.set_viewport_size({"width": width, "height": 720})
+            wide = page.evaluate("document.documentElement.scrollWidth - innerWidth")
+            box = dialog.bounding_box()
+            r.check(
+                wide <= 0 and box["x"] >= 0 and box["x"] + box["width"] <= width,
+                f"J9 : à {width} px, l'avertissement tient dans la page",
+                f"{wide} · {box}",
+            )
+        page.set_viewport_size({"width": 1280, "height": 720})
+        page.keyboard.press("Escape")
+        expect(dialog).to_be_hidden(timeout=5_000)
+        expect(button).to_be_focused(timeout=5_000)
+        r.check(
+            len(embedded()) == start and card.get_attribute("data-state") == "available",
+            "J9 : Échap ferme l'avertissement, rien n'est choisi ni envoyé, le focus revient",
+        )
+        button.click()
+        page.locator("#cloud-warning-confirm").click()
+        expect(card.locator(".om-state")).to_have_text("Actif", timeout=15_000)
+        rebuild = card.locator(".om-rebuild")
+        expect(rebuild).to_be_visible(timeout=10_000)
+        expect(rebuild).not_to_have_attribute("aria-disabled", "true", timeout=10_000)
+        r.check(len(embedded()) == start, "J9 : rendre actif n'envoie encore rien")
+
+        # Every build asks again, even just after the choice; Échap sends nothing.
+        own = r.stack.data_dir / "rag" / f"rag_index.{CLOUD_EMBEDDING_ID}.sqlite"
+        rebuild.click()
+        expect(dialog).to_be_visible(timeout=5_000)
+        expect(page.locator("#cloud-warning-cancel")).to_be_focused()
+        page.keyboard.press("Escape")
+        expect(dialog).to_be_hidden(timeout=5_000)
+        r.check(
+            len(embedded()) == start and not own.is_file(),
+            "J9 : « Reconstruire l'index » redemande l'avertissement ; Échap n'envoie rien",
+        )
+        rebuild.click()
+        page.locator("#cloud-warning-confirm").click()
+        built, _ = r.poll(lambda: own.is_file() and card.locator(".om-rebuild").count() == 0, 30)
+        sent = [text for body in embedded()[start:] for text in body["input"]]
+        meta = rag_index.read_meta(own) if own.is_file() else None
+        r.check(
+            built and meta is not None and meta.chunks == len(sent) > 0,
+            "J9 : l'index se construit chez le fournisseur, un vecteur par extrait envoyé",
+            f"{built} · {len(sent)} extraits",
+        )
+        hr = ("Grille des rémunérations", "Procédure disciplinaire", "Procédure des entretiens")
+        r.check(
+            meta is not None
+            and meta.excluded_documents > 0
+            and not [t for t in sent for title in hr if title.lower() in t.lower()[:80]],
+            "J9 : aucun extrait d'un document réservé aux RH n'est envoyé",
+            str(meta and meta.excluded_documents),
+        )
+
+        r.goto_app()
+        r.wait_idle()
+        ready, _ = r.poll(lambda: r.bricks()["rag"].get("available") is True, 20)
+        r.check(ready, "J9 : l'index construit, la brique RAG est disponible")
+        notes = _rag_index_notes(r)
+        r.check(
+            len(notes) == 2
+            and CATALOG_PROVIDER in notes[0]
+            and re.match(r"\d+ documents? réservés? RH non indexés? : ", notes[1]) is not None,
+            "J9 : le tiroir de la brique RAG dit que la question part et les documents RH non "
+            "indexés",
+            str(notes),
+        )
+        r.shot("22d-rag-cloud-tiroir")
+        close_brick(page)
+        count, seq = len(embedded()), r.ev.mark()
+        ended = r.send(RAG_QUESTION)
+        r.check(
+            ended["payload"]["status"] == "completed"
+            and [body["input"] for body in embedded()[count:]] == [[RAG_QUESTION]]
+            and [e["payload"]["status"] for e in r.ev.since(seq, "rag_search_ended")] == ["ok"],
+            "J9 : au tour, la question seule part chez le fournisseur et la recherche réussit",
+        )
+
+        # Relaunched without its index: « Construire l'index » in the RAG drawer asks again.
+        _stop(r.stack.procs.pop())
+
+        def unlinked() -> bool:  # Windows: held until the process is really gone
+            try:
+                own.unlink(missing_ok=True)
+            except PermissionError:
+                return False
+            return True
+
+        gone, _ = r.poll(unlinked, 15)
+        r.check(gone, "J9 : HarnessLab arrêté, le fichier d'index est libre")
+        r.stack.start_app()
+        r.earlier_events += r.ev.items
+        r.ev = Events(r.stack.app_url)
+        r.goto_app()
+        r.launch("rag")
+        drawer_build = r.detail("RAG").get_by_role("button", name="Construire l'index")
+        expect(drawer_build).to_be_enabled(timeout=10_000)
+        count = len(embedded())
+        drawer_build.click()
+        expect(dialog).to_be_visible(timeout=5_000)
+        expect(page.locator("#cloud-warning-cancel")).to_be_focused()
+        confirm = page.locator("#cloud-warning-confirm").inner_text()
+        page.keyboard.press("Escape")
+        expect(dialog).to_be_hidden(timeout=5_000)
+        expect(drawer_build).to_be_focused(timeout=5_000)
+        r.check(
+            confirm == "Envoyer et construire l'index" and len(embedded()) == count,
+            "J9 : après une relance, reconstruire depuis le tiroir redemande l'avertissement ; "
+            "Échap n'envoie rien et rend le focus au bouton",
+            confirm,
+        )
+        drawer_build.click()
+        page.locator("#cloud-warning-confirm").click()
+        rebuilt, _ = r.poll(lambda: own.is_file() and r.bricks()["rag"].get("available"), 30)
+        again = sum(len(body["input"]) for body in embedded()[count:])
+        r.check(
+            rebuilt and again == len(sent),
+            "J9 : confirmé, l'index est reconstruit, chaque extrait envoyé une fois",
+            f"{rebuilt} · {again} extraits",
+        )
+        close_brick(page)
+
+        # The key gone: unavailable, its reason in the drawer, nothing sent.
+        drop_key()
+        count, seq = len(embedded()), r.ev.mark()
+        r.send(RAG_QUESTION)
+        reason = r.detail("RAG").locator(".brick-reason").first
+        expect(reason).to_contain_text("Recherche indisponible. Demande une clé", timeout=5_000)
+        r.check(
+            len(embedded()) == count
+            and not r.ev.since(seq, "rag_search_started")
+            and "aucun modèle local ne prend le relais" in reason.inner_text()
+            and own.is_file(),
+            "J9 : clé retirée, recherche indisponible avec la raison, rien n'est envoyé, l'index "
+            "reste",
+            reason.inner_text(),
+        )
+        r.shot("22e-rag-cloud-sans-cle")
+        close_brick(page)
+    finally:
+        # The run as it was before: the choice, the key, the session's spend.
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        settings_path.write_bytes(before)
+        keys_path.write_bytes(keys) if keys is not None else keys_path.unlink(missing_ok=True)
+        r.stack.restart_app()
+        r.earlier_events += r.ev.items
+        r.ev = Events(r.stack.app_url)
+        r.goto_app()
+        r.wait_idle()
+
+
 def s_rag_rerank(r: Run) -> None:
     """Story 16, after `rag` (index built, embedding model there): the « Reranking »
     sub-option of the RAG card, its model absent (the RAG goes on without it), then
@@ -32952,7 +33190,7 @@ def _compaction_cache(r: Run) -> None:
 
 
 def s_cache_module(r: Run) -> None:
-    """V1.3 story 6 (CAP-6): the « Cache » module, 30 minutes since E1, three scenarios
+    """V1.3 story 6 (CAP-6): the « Cache » module, 30 minutes since E1, four scenarios (K6)
     (the expiry and the bilan are in the annex); the gestures are
     in the instructions, nothing is scripted. On the fake local engine: two prompts of
     « Lire le cache » give a read part; « Casser le préfixe » (the system prompt switched off)
@@ -32964,10 +33202,10 @@ def s_cache_module(r: Run) -> None:
     r.check(
         module["title_text"] == "Cache"
         and module["duration_min"] == 30
-        and module["scenarios"] == ["cache_read", "cache_prefix", "cache_claude"]
+        and module["scenarios"] == ["cache_read", "cache_prefix", "invoice", "cache_claude"]
         and [s for s in content["annex"] if s.startswith("cache_")]
         == ["cache_expiry", "cache_bilan"],
-        "module « Cache » : 30 min, trois scénarios ; expiration et bilan en annexe",
+        "module « Cache » : 30 min, quatre scénarios ; expiration et bilan en annexe",
         str(module),
     )
     # The cache gauge reads the fake llama-server (local): switch to it, back to the cloud fake
@@ -42522,13 +42760,24 @@ def _other_models_content(r: Run) -> None:
         and all(m["hosting"] == "cloud" for m in cloud),
         "J4 : filtre « Réseau » : les cartes cloud restent visibles",
     )
-    if cloud[0]["state"] == "unavailable":
+    router = next(m for m in cloud if m["key"] == "decision:openrouter")
+    if router["state"] == "unavailable":
         r.check(
-            card.locator(".om-reason").inner_text().strip() == cloud[0]["reason_text"].strip()
+            card.locator(".om-reason").inner_text().strip() == router["reason_text"].strip()
             and card.get_attribute("data-state") == "unavailable",
             "J4 : la carte cloud sans clé est « Indisponible », la raison écrite sur la carte",
             card.inner_text()[:200],
         )
+    # J9: a cloud embedding without its provider's key, greyed the same way, with its price.
+    mistral = _om_card(page, "embedding:mistral_embed")
+    r.check(
+        mistral.get_attribute("data-state") == "unavailable"
+        and "Demande une clé Mistral AI" in mistral.locator(".om-reason").inner_text()
+        and "par million de tokens envoyés" in mistral.locator(".om-facts").inner_text()
+        and mistral.locator(".om-activate").count() == 0,
+        "J9 : l'embedding cloud sans clé est grisé, la raison et le prix écrits sur la carte",
+        mistral.inner_text()[:300],
+    )
     _om_press(page, "hosting", "")
     # A card unavailable with a target (an extra or a token missing): « Télécharger » greyed,
     # the registry's reason written beside it.
@@ -43590,6 +43839,165 @@ def s_parcours_v9_evaluation(r: Run) -> None:
         _switch_language(r, "fr")
 
 
+def _facture_inputs(r: Run, calls: int) -> list[int]:
+    """The input tokens of the last `calls` model calls, oldest first, read in « Activité »
+    (opened and each row unfolded by clicks)."""
+    page = r.page
+    page.click("#bar-log-toggle")
+    rows = page.locator('#bar-log-panel .bar-log-row[data-kind="model_call"]')
+    expect(rows.nth(calls - 1)).to_be_visible(timeout=5000)
+    sizes = []
+    for index in range(calls):  # newest first
+        rows.nth(index).locator(".bar-log-row-head").click()
+        text = rows.nth(index).locator(".disclosure-row-body").inner_text()
+        sizes.append(int("".join(c for c in text.split("→")[0] if c.isdigit())))
+    r.shot(f"k6-activite-{calls}")
+    page.click("#bar-log-toggle")
+    return sizes[::-1]
+
+
+def _facture_read(r: Run, turns: int) -> list[tuple[str, int]]:
+    """The tokens read by each turn's call, where the instructions send: « N lus » on the call's
+    line, once its turn is unfolded: no other click. The mark (« ≈ » on an estimate, none on
+    a provider's `usage`) and the tokens."""
+    groups = r.page.locator(_TURN_GROUPS)
+    expect(groups).to_have_count(turns, timeout=5000)
+    found = []
+    for index in range(turns):
+        group = groups.nth(index)
+        head = group.locator(":scope > .turn-group-head")
+        if head.get_attribute("aria-expanded") == "false":
+            head.click()
+        line = group.locator(".turn-step-line").filter(has_text="Appelle le modèle")
+        if index < turns - 1:  # the last turn's call stays unfolded under its line
+            expect(line).to_have_attribute("aria-expanded", "false", timeout=5000)
+        figure = line.locator(".turn-step-figure")
+        expect(figure).to_be_visible(timeout=5000)
+        said = re.match(r"(≈\s*)?(\d[\d\s]*?)\slus\b", figure.inner_text().strip())
+        assert said, figure.inner_text()
+        found.append(("≈ " if said[1] else "", int("".join(said[2].split()))))
+    return found
+
+
+def s_facture(r: Run) -> None:
+    """K6: « La facture » by clicks alone. On a local model, K5's box and the first step say why
+    and « Scénario suivant » is offered; on the fake priced cloud model, the input grows from a
+    call to the next, then falls back after « Vider la conversation ». A call the provider refuses
+    says why in the conversation and leaves the way on."""
+    page = r.page
+    _v7_start(r)
+    texts = _scenarios_yaml()["scenarios"]["invoice"]["do_steps_text"]
+    prompts = _prompts("invoice")
+    box = page.locator("#scenario-unavailable")
+    back = "RÉSEAU · Faux fournisseur (e2e) · harness-lab-fake"
+
+    def at(step: int) -> None:
+        ok, _ = r.poll(lambda: _v7_line(r)["step"] == texts[step], 10)
+        r.check(ok, f"La facture : étape {step + 1} sur {len(texts)}", str(_v7_line(r)))
+
+    def send(index: int) -> None:
+        page.locator("#suggested-prompts button").nth(index).click()
+        expect(page.locator("#composer-input")).to_have_value(prompts[index])
+        seq = r.ev.mark()
+        page.click("#composer-send")
+        ended = r.ev.wait("turn_ended", seq)
+        r.check(ended["payload"]["status"] == "completed", f"La facture : envoi {index + 1}")
+        r.wait_idle()
+
+    seq = r.ev.mark()
+    _choose_model(r, LLAMA_OPTION)
+    r.ev.wait("model_load_ended", seq, timeout=30)
+    r.wait_idle()
+    try:
+        r.launch("invoice")
+        expect(box).to_contain_text("chargez un modèle cloud avec prix", timeout=5000)
+        line = _v7_line(r)
+        r.check(
+            line["role"] == "next" and line["step"] == texts[0],
+            "La facture, modèle local : la première étape le dit, « Scénario suivant » offert",
+            str(line),
+        )
+        r.shot("k6-local")
+    finally:
+        _pick_model(r, PRICED_LABEL)
+    try:
+        r.launch("invoice")
+        r.check(box.is_hidden(), "La facture, cloud avec prix : aucun encadré")
+        line = _v7_line(r)
+        r.check(line["role"] == "next", "La facture : « Scénario suivant » offert", str(line))
+        page.fill("#composer-input", "Bonjour [erreur401]")
+        seq = r.ev.mark()
+        page.click("#composer-send")
+        ended = r.ev.wait("turn_ended", seq)
+        r.wait_idle()
+        line = _v7_line(r)
+        r.check(
+            ended["payload"]["status"] == "error"
+            and "Clé refusée" in r.last_answer()
+            and page.locator("#chat .bubble-model").last.is_visible()
+            and line["role"] == "next"
+            and page.evaluate(_V1_HIT_JS),
+            "La facture, clé refusée : la raison dans la conversation, « Scénario suivant » offert",
+            f"{line} {r.last_answer()[:200]}",
+        )
+        r.shot("k6-cle-refusee")
+        r.launch("invoice")
+        for index in range(4):
+            send(index)
+            at(index + 2 if index < 3 else 5)
+            if index < 3:
+                chip = page.locator("#suggested-prompts button").nth(index + 1)
+                expect(chip).to_have_class(re.compile("guide-target"), timeout=5000)
+        page.click("#bar-spend-toggle")
+        expect(page.locator("#bar-spend-panel")).to_be_visible(timeout=5000)
+        at(6)
+        page.click("#bar-spend-toggle")  # the total read, closed again
+        read = _facture_read(r, 4)
+        r.check(
+            [g for g, _ in read] == ["≈ "] * 4
+            and [n for _, n in read] == sorted({n for _, n in read}),
+            "La facture : « ≈ N lus » (estimé) sur la ligne de chaque appel, croissant",
+            str(read),
+        )
+        r.shot("k6-orchestration")
+        sizes = _facture_inputs(r, 4)
+        r.check(
+            sizes == [n for _, n in read],
+            "La facture : « Activité » redit les mêmes entrées, croissantes",
+            str(sizes),
+        )
+        at(6)
+        _clear_conversation(r)
+        at(7)
+        send(0)
+        after = _facture_inputs(r, 5)
+        r.check(
+            after[:4] == sizes and after[4] == sizes[0],
+            "La facture : après le vidage, l'entrée revient à son point de départ",
+            str(after),
+        )
+        line = _v7_line(r)
+        r.check(line["role"] == "next", "La facture : parcours fini", str(line))
+        r.shot("k6-fin")
+        seq = r.ev.mark()
+        page.click("#guide-do")
+        r.ev.wait("scenario_changed", seq, lambda p: p["active"] == "cache_claude", 30)
+        r.check(True, "La facture : « Scénario suivant » mène au cache de Claude")
+        r.wait_idle()
+        _pick_model(r, GEMINI_LABEL)  # priced, and it returns its `usage`: no « ≈ »
+        r.launch("invoice")
+        send(0)
+        send(1)
+        read = _facture_read(r, 2)
+        r.check(
+            [g for g, _ in read] == [""] * 2 and read[0][1] < read[1][1],
+            "La facture : « N lus » sans « ≈ » (usage du fournisseur), croissant",
+            str(read),
+        )
+    finally:
+        _pick_model(r, back)
+
+
 def s_todo_option(r: Run) -> None:
     """P1: the sub-option « Liste de tâches » of the tools brick and its warning with a local
     model (the fake llama-server, chosen by its button at the diagnostic), never greyed; a turn
@@ -43908,6 +44316,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("sovereignty", s_sovereignty),
     ("global_memory", s_global_memory),
     ("rag", s_rag),
+    ("rag_cloud", s_rag_cloud),  # J9: a cloud embedding for the brick
     ("rag_rerank", s_rag_rerank),
     ("rag_agentic", s_rag_agentic),
     ("rag_lab", s_rag_lab),
@@ -44014,6 +44423,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("evaluation_reponses", s_evaluation_reponses),  # V13: the whole texts of the tries
     # V9: after `agent_eval`, which starts from a session without any run.
     ("parcours_v9_evaluation", s_parcours_v9_evaluation),
+    ("facture", s_facture),  # K6: « La facture », local then priced cloud
     ("todo_option", s_todo_option),  # P1: the to-do list sub-option and its warning
     ("todos", s_todos),  # P2: the list in the Vue humain
 ]

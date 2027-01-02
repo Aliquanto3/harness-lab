@@ -815,9 +815,11 @@ class DownloadOffer(BaseModel):
 
 
 class IndexBuildOffer(BaseModel):
-    """Story 15: « Construire l'index » on the RAG card, once its model is there."""
+    """Story 15: « Construire l'index » on the RAG card, once its model is there. J9:
+    `warning`, to confirm first when the corpus leaves the workstation."""
 
     label_text: str
+    warning: dict[str, Any] | None = None
 
 
 class RerankOption(BaseModel):
@@ -989,6 +991,8 @@ class BrickState(BaseModel):
     # Story 15, `rag` brick: offered when the embedding model's files are missing (AD-21).
     download: DownloadOffer | None = None
     build_index: IndexBuildOffer | None = None
+    # J9, `rag` brick with a cloud embedding: what leaves, what is not indexed, the last outage.
+    index_notes: list[str] = []
     # Story 16, `rag` brick: the reranking sub-option (None: no RAG content).
     rerank: RerankOption | None = None
     # Story 23, `tools` and `mcp` bricks: what leaves the workstation and where to read it.
@@ -1570,7 +1574,7 @@ class RagSearchStartedPayload(BaseModel):
 
 
 class RagSearchEndedPayload(BaseModel):
-    status: Literal["ok", "error"]
+    status: Literal["ok", "error", "cancelled"]  # J9: stopped before a cloud question left
     excerpts: list[RagExcerpt]
     placement_text: str  # where the excerpts go in the context
     error_text: str | None = None
@@ -2837,6 +2841,55 @@ class TodoUpdatedPayload(BaseModel):
     items: list[TodoItem]
 
 
+class UserDocAddedPayload(BaseModel):
+    """Q1 (context `docs`, no turn): a learner's document, its text extracted and kept."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    doc_id: str
+    title_text: str
+    kind: Literal["txt", "md", "docx", "pdf"]
+    chars: int
+
+
+class UserDocRefusedPayload(BaseModel):
+    """Q1: a document not taken, nothing written. `name` is the file's name without its
+    path; empty when the request was too big to be read."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    reason_text: str
+
+
+class ErasedDocPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    doc_id: str
+    title_text: str
+    chars: int
+
+
+class UserDocsReportPayload(BaseModel):
+    """Q1: the texts deleted, the files that held them, those that could not be deleted
+    (names within the learner's folder, never a path)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    documents: list[ErasedDocPayload]
+    files: list[str]
+    remaining: list[str]
+
+
+class UserDocsErasedPayload(BaseModel):
+    """Q1: one document or all of them erased; `count`, the documents gone."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    count: int
+    report: UserDocsReportPayload
+
+
 # Maps each kind to its payload model, so `Envelope` can validate it.
 PAYLOAD_MODELS: dict[str, type[BaseModel]] = {
     "diagnostic_check": DiagnosticCheckPayload,
@@ -2935,4 +2988,8 @@ PAYLOAD_MODELS: dict[str, type[BaseModel]] = {
     "team_message": TeamMessagePayload,
     "team_ended": TeamEndedPayload,
     "todo_updated": TodoUpdatedPayload,
+    # Q1 (v2-modeles-donnees): « Mes documents », context `docs`.
+    "user_doc_added": UserDocAddedPayload,
+    "user_doc_refused": UserDocRefusedPayload,
+    "user_docs_erased": UserDocsErasedPayload,
 }

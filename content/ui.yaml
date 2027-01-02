@@ -34,6 +34,15 @@ common:
   unreachable: "HarnessLab ne répond pas : rechargez la page."
   refused_http: "Refusé (HTTP {status})."
   count:
+    text_char:
+      one: "{count} caractère"
+      other: "{count} caractères"
+    doc_erased:
+      one: "{count} document effacé"
+      other: "{count} documents effacés"
+    file_left:
+      one: "{count} fichier non effacé"
+      other: "{count} fichiers non effacés"
     token:
       one: "{count} token"
       other: "{count} tokens"
@@ -1393,6 +1402,9 @@ main:
       rag_lab_model_loaded: "Atelier RAG : modèle chargé"
       rag_lab_stage_ended: "Atelier RAG : étape terminée"
       rag_lab_run_ended: "Atelier RAG : exécution terminée"
+      user_doc_added: "Mes documents : document importé"
+      user_doc_refused: "Mes documents : document refusé"
+      user_docs_erased: "Mes documents : effacement"
     model_load_status:
       ok: "chargé"
       restored: "retour au modèle précédent"
