@@ -388,7 +388,7 @@ Règles de dépendance ajoutées :
 
 - **Binds:** session, bricks, FR-29, NFR-1, NFR-2, FR-43
 - **Prevents:** une seconde instance du modèle ; des identifiants en collision ; un sous-agent qui hérite de tout le contexte principal et perd l’économie montrée.
-- **Rule:** Le sous-agent utilise par défaut le même modèle, donc la même instance du moteur, séquentiellement ; une cible cloud (`ModelTarget`, L2) passe par un moteur auxiliaire de la séance, sans copie de l’état principal, et aucun second modèle local n’est chargé. Il s’exécute avec `context_id = sub{n}` (numéroté par session). Ce n’est pas un tour.
+- **Rule:** Le sous-agent utilise par défaut le même modèle, donc la même instance du moteur, séquentiellement ; une cible cloud (`ModelTarget`, L2) passe par un moteur auxiliaire de la séance, sans copie de l’état principal. Un modèle local n’est chargé pour lui que si l’agent principal est cloud, dans le créneau génératif (AD-8) : jamais deux modèles génératifs locaux (L3). Une cible indisponible ou non confirmée fait échouer la délégation avec sa raison. Il s’exécute avec `context_id = sub{n}` (numéroté par session). Ce n’est pas un tour.
   - **Hooks.** Il déclenche `before_model_call`, `before_tool` et `after_tool`, jamais `on_user_message` ni `on_turn_end`.
   - **Contexte.** Une brique déclare `contributes_to` (`main` seul par défaut). Le contexte du sous-agent contient :
     - le gabarit ;

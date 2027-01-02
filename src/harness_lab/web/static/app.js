@@ -43,6 +43,7 @@ import { canMakeCase, openCaseForm } from "./agent-case-form.js";
 import { caseBadge } from "./agent-eval-badge.js"; // V1.5 story 4; U7: the page is /evaluation
 import { structuredText } from "./structured-text.js"; // T4: a brick's explanation
 import { permissionParts } from "./permissions.js"; // P5: the permission table of the Hooks card
+import { initTodos, todoList, todoPanel, todosEnvelope } from "./todos.js"; // P2
 import { closeAsk, fillField, focusField, initField, setFieldReady, setFieldText } from "./composer-field.js"; // S35
 import { attachmentLabels, attachmentsToSend, initMcpAttach, messageSent, syncMcpAttach } from "./mcp-attach.js"; // S35
 import { draftsBack, draftsKey, editorOf, editorShown, focusEditor, forgetDrafts, hasDraft, initBrickEditors } from "./brick-editors.js"; // T3
@@ -337,6 +338,7 @@ function applyEnvelope(envelope) {
   // FinOps: every paid call counts, the « LLM nu » screen's and the diagnostic's included.
   // Story 9 (CAP-3, CAP-7, CAP-9): the bar's « Dépense » and « Journal », live, in O(1).
   feedBar(envelope);
+  todosEnvelope(envelope, isLive(envelope)); // P2
   // Story 29: the « LLM nu » screen's events (context `llm`, no turn) go to the event log
   // only; no pane of the workshop shows them. Story 6 (2026-09-30): so do the MCP
   // workshop's (context `mcp_lab`), its outbound requests included: never the brick's.
@@ -769,6 +771,12 @@ function applyEnvelope(envelope) {
         lastCall(turn).cut = p; // story 32: a note between the call's reasoning and its answer
       }
       break;
+    case "todo_updated": {
+      // P2: the list of this call, kept on its step.
+      const step = turn?.steps.findLast((s) => s.type === "tool" && s.started.tool === "write_todos" && !s.ended);
+      if (step) step.todos = p.items;
+      break;
+    }
     case "tool_call_malformed":
     case "prefix_not_reused":
     case "reasoning_dropped": // native providers 3/5 (CAP-5): the provider threw a reasoning away
@@ -3728,6 +3736,11 @@ function renderChat() {
   answerNodes = answers;
   const loading = modelLoadText();
   if (loading) nodes.push(el("div", "working-indicator model-load-indicator", loading));
+  const todos = todoPanel(); // P2: above the latest answer
+  if (todos) {
+    const at = nodes.findLastIndex((node) => node.classList.contains("bubble-model"));
+    nodes.splice(at < 0 ? nodes.length : at, 0, todos);
+  }
   patchChildren(chat, nodes);
   if (focusKey && !chat.contains(document.activeElement)) {
     let target = chat.querySelector(`[data-focus-key="${cssEscape(focusKey)}"]`);
@@ -7234,8 +7247,8 @@ function stepRows(turn, step, i, calls, rows) {
         outbound: step.outbound || [], // story 23: what `revealOutbound` looks for
         tone: ended && ended.status !== "ok" ? "error" : null,
         sticky: Boolean(ended && ended.status !== "ok"),
-        sig: [Boolean(ended), ended?.status, step.outbound?.length ?? 0],
-        body: () => toolBody(step),
+        sig: [Boolean(ended), ended?.status, step.outbound?.length ?? 0, step.todos],
+        body: () => [toolBody(step), step.todos ? todoList(step.todos) : []].flat(), // P2
       });
     } else if (step.type === "hook") {
       const p = step.payload;
@@ -9356,6 +9369,7 @@ async function boot() {
   }
   render();
   const models = loadModelList();
+  initTodos(scheduleRender); // P2: once the texts and the snapshot are there
   restoreProgress(); // H2: before any write of the progress kept by the browser
   launchFromQuery(); // E1
   models.then(openFromQuery); // U7: the menu opens once its list is read
