@@ -4,6 +4,9 @@ title_text: Défis sans guide
 intro_text: >-
   Ici, pas d'étapes à suivre : trouvez vous-même les réglages et les mots. Un défi réussi se
   coche tout seul et le reste pendant la séance.
+guided_text: >-
+  Un scénario guidé est en cours : les défis ne se cochent pas. Réinitialisez ou changez de
+  scénario pour les tenter.
 todo_text: à faire
 done_text: Réussi à {time}
 hint_label_text: Indice

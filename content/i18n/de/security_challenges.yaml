@@ -3,6 +3,9 @@ title_text: Aufgaben ohne Anleitung
 intro_text: >-
   Hier gibt es keine Schritte zum Nachmachen: Finden Sie die Einstellungen und die Worte selbst.
   Eine gelöste Aufgabe wird von selbst abgehakt und bleibt es während der Sitzung.
+guided_text: >-
+  Ein geführtes Szenario läuft: Die Aufgaben werden nicht abgehakt. Klicken Sie auf
+  „Zurücksetzen“ oder wechseln Sie das Szenario, um sie zu versuchen.
 todo_text: offen
 done_text: Gelöst um {time}
 hint_label_text: Hinweis

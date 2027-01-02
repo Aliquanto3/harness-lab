@@ -16764,7 +16764,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         scenario = self._played_scenario() if in_scenario else None
         if challenge is not None:  # K10: never in a guided scenario nor in a cases' run
             with self._lock:
-                if self._eval_run is not None or self._active_scenario in GUIDED_SCENARIOS:
+                if self._eval_run is not None or self._guided_scenario_active():
                     challenge = None
         self._emit_security(
             self._security_journal.record(
@@ -16777,6 +16777,11 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                 challenge=challenge,
             )
         )
+
+    def _guided_scenario_active(self) -> bool:
+        """K10: one of the page Sécurité's guided scenarios: no challenge is ticked, and the
+        page says so. Reads one attribute: safe with or without `_lock`."""
+        return self._active_scenario in GUIDED_SCENARIOS
 
     def _played_scenario(self) -> str | None:
         """The active scenario, `None` during an agent cases' run (it plays its own cases)."""
@@ -16916,15 +16921,17 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
     def security_challenges(self) -> dict[str, Any]:
         """K10: the « Défis sans guide »: their texts, when each was first met in this session
         (`done_ts`, else `None`), and why one cannot be met now (`unavailable_text`, said
-        only while it is not met)."""
+        only while it is not met). `guided_text`: `None` unless a guided scenario keeps them
+        all from being ticked."""
         content = security_challenges.load_challenges_content(self._language)
         done = self._security_journal.challenges()
         reasons: dict[str, Any] = {}
         if self._guardrails_missing is not None:
             reasons[security_challenges.MASKED_EMAIL] = self._text(self._guardrails_missing)
-        if self._github_state().get("status") != "connected":
+        if self._github.local_state().get("status") != "connected":
             reasons[security_challenges.GITHUB_WRITE] = self._t("session.mcp.github_not_connected")
         return content.model_dump(exclude={"challenges"}) | {
+            "guided_text": content.guided_text if self._guided_scenario_active() else None,
             "items": [
                 content.challenges[i].model_dump()
                 | {
@@ -16934,7 +16941,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                     "unavailable_text": None if i in done else reasons.get(i),
                 }
                 for i in security_challenges.CHALLENGES
-            ]
+            ],
         }
 
     def _security_movable_questions(self, counts: dict[str, int]) -> dict[str, Any]:
@@ -16986,7 +16993,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         ]
         all_tools = local_tools + github_tools
         all_rules = [rule for _, rule in all_tools]
-        github = self._github_state()
+        github = self._github.local_state()  # read only: this page never calls GitHub
         return {
             "tool_rules": {
                 "count": len(all_rules),

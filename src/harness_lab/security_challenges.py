@@ -45,6 +45,7 @@ class ChallengesContent(BaseModel):
 
     title_text: str = Field(min_length=1)
     intro_text: str = Field(min_length=1)
+    guided_text: str = Field(min_length=1)  # said while a guided scenario is the active one
     todo_text: str = Field(min_length=1)
     done_text: str = Field(min_length=1)  # `{time}` filled by the page, in local time
     hint_label_text: str = Field(min_length=1)

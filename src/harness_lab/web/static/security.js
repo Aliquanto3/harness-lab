@@ -248,6 +248,7 @@ function renderChallenges(challenges) {
   shownChallenges = key;
   $("h-sec-challenges").textContent = challenges.title_text;
   $("sec-challenges-intro").textContent = challenges.intro_text;
+  $("sec-challenges-guided").textContent = challenges.guided_text ?? "";
   const focused = document.activeElement?.closest(".sec-challenge")?.dataset.challenge;
   list.replaceChildren(...challenges.items.map((item) => challengeItem(item, challenges)));
   $("sec-challenges").hidden = false;

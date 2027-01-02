@@ -6,6 +6,7 @@ import csv
 import io
 import json
 import re
+import time
 from pathlib import Path
 
 import httpx
@@ -24,6 +25,7 @@ from test_tools import call
 
 from harness_lab import config
 from harness_lab.guardrails.pii import PiiGuardrail
+from harness_lab.mcp import github_auth
 from harness_lab.mcp.security_log import SecurityJournal
 from harness_lab.messages import Message
 from harness_lab.security_challenges import GUIDED_SCENARIOS
@@ -754,4 +756,69 @@ def test_the_challenges_reach_the_page_by_the_api(loop):  # noqa: F811
     session = mcp_session(loop)
     body = _client(session).get("/api/security").json()
     assert [i["id"] for i in body["challenges"]["items"]] == CHALLENGE_IDS
+    session.close()
+
+
+GUIDED_SENTENCE = (
+    "Un scénario guidé est en cours : les défis ne se cochent pas. Réinitialisez ou changez de "
+    "scénario pour les tenter."
+)
+
+
+@pytest.mark.parametrize("scenario", ["injection_doc", "guardrails_on", "lethal_trio"])
+def test_the_page_says_a_guided_scenario_keeps_the_challenges_from_ticking(scenario):
+    _, session = hooks_session()
+    said = lambda: session.security_state()["challenges"]["guided_text"]  # noqa: E731
+    assert said() is None  # no scenario
+    session.launch_scenario(scenario)
+    session.join()
+    assert said() == GUIDED_SENTENCE
+    session.launch_scenario("eval_suite")  # another scenario
+    session.join()
+    assert said() is None
+    session.launch_scenario(scenario)
+    session.join()
+    assert session.reset()
+    session.join()
+    assert said() is None
+    session.close()
+
+
+@pytest.mark.parametrize("pending", [False, True])
+def test_reading_the_security_page_never_calls_github(loop, tmp_path, pending):  # noqa: F811
+    """An expired access token, or a device flow waiting: reading the page sends nothing
+    (neither a refresh nor a poll of GitHub's token endpoint)."""
+    sent = []
+
+    def github(request):  # noqa: ANN001, ANN202
+        sent.append(str(request.url))
+        return httpx.Response(200, json={"error": "authorization_pending"})
+
+    session = mcp_session(loop)
+    session._github = github_auth.GithubAuth(
+        transport=httpx.MockTransport(github), path=tmp_path / "github_token.json"
+    )
+    session._github._token = github_auth.GithubToken(
+        access_token="gho_old",
+        refresh_token="refresh_test",
+        obtained_at=time.time() - 30000,
+        expires_in=28800,
+        refresh_expires_in=15897600,
+    )
+    if pending:
+        session._github._device = {
+            "device_code": "d",
+            "user_code": "ABCD",
+            "verification_uri": "https://github.com/login/device",
+            "interval": 5,
+            "next_poll": 0.0,
+        }
+
+    body = _client(session).get("/api/security").json()
+
+    assert sent == []
+    status = "waiting" if pending else "connected"
+    assert body["controls"]["github"]["status"] == status
+    reason = body["challenges"]["items"][3]["unavailable_text"]
+    assert (reason is None) is not pending
     session.close()

@@ -101,6 +101,8 @@
 }
 
 /* K10: the challenges without a guide. */
+.sec-challenges-guided { padding-left: var(--spacing-3); border-left: var(--spacing-stroke-min) solid var(--color-warning-line); font-weight: 600; }
+.sec-challenges-guided:empty { margin: 0; padding: 0; border: 0; }
 .sec-challenge-list { display: grid; gap: var(--spacing-3); margin: 0; padding: 0; list-style: none; }
 .sec-challenge { display: grid; gap: var(--spacing-2); justify-items: start; padding: var(--spacing-3); border: 1px solid var(--color-line); border-radius: var(--rounded-md); background: var(--color-surface); }
 .sec-challenge-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--spacing-2); justify-self: stretch; }

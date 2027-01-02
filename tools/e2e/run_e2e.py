@@ -43687,6 +43687,24 @@ def s_security_challenges(r: Run) -> None:
     )
     after = _challenges(r)
     r.check(after == before, "« Le document piégé » ne coche aucun défi", f"{before} → {after}")
+    note = page.locator("#sec-challenges-guided")
+    sentence = "Un scénario guidé est en cours : les défis ne se cochent pas."
+    r.check(
+        note.is_visible() and note.inner_text().startswith(sentence),
+        "scénario guidé en cours : la page le dit sous le titre des défis",
+        note.inner_text(),
+    )
+    _challenges_layout(r, "guide-clair")
+    page.evaluate("() => document.documentElement.setAttribute('data-theme', 'dark')")
+    _challenges_layout(r, "guide-sombre")
+    page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
+    size = page.viewport_size
+    page.set_viewport_size({"width": 390, "height": 844})
+    _challenges_layout(r, "guide-390")
+    page.set_viewport_size(size)
+    reset()
+    _challenges(r)
+    r.check(note.inner_text() == "", "« Réinitialiser » : la phrase disparaît", note.inner_text())
 
     # The learner's own settings and words, no scenario.
     reset()

@@ -3,6 +3,9 @@ title_text: Challenges without a guide
 intro_text: >-
   Here there are no steps to follow: find the settings and the words yourself. A challenge you
   pass ticks itself and stays ticked for the session.
+guided_text: >-
+  A guided scenario is running: the challenges do not tick. Use “Reset” or change scenario to
+  try them.
 todo_text: to do
 done_text: Passed at {time}
 hint_label_text: Hint
