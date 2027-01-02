@@ -255,3 +255,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-02 02:38 · V16 · fusion · PR #440 MERGED · b8b3274d
 - 2027-01-02 02:38 · V16 · fusion · PR 440, CI verte ; E2E 27 scénarios, 3 échecs d'ordre prouvés aussi sur 3d6350e5 (mcp_lab puis mcp_fenetres ; local_server puis cache_bilan) ; lecture trop tôt des logos dans mcp_lab, corrigée dans V17
 - 2027-01-02 02:53 · V17 · dev, PR et captures · PR 441, prise avec Qwen3.5-2B, 70 s, 2,72 Mo · 6d1a865c
+- 2027-01-02 03:38 · V17 · correction · après juge : légende MCP, étiquette de fiche, termes anglais d'abord, test du programme sur le vrai calcul ; prise complète refaite · PR 441
