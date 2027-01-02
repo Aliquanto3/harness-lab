@@ -584,6 +584,24 @@ def test_a_choice_made_beside_a_local_main_agent_replaces_the_one_set_aside(benc
     assert b.session._subagent_target is ACTIVE and b.tracker.open == set()
 
 
+def test_the_main_agents_local_model_chosen_by_its_name_stays_a_local_choice(bench):
+    """Named, not « même modèle »: under a cloud main agent, it reads on this workstation."""
+    b = under_cloud(bench)
+    b.switch("A")
+
+    b.choose(b.local("A"))
+
+    assert card()["target_id"] == "active" and b.tracker.open == {"A"}
+    assert card()["note_text"].startswith("Le sous-agent est revenu au même modèle")
+    assert saved() == {"model": b.local("A")}
+    b.session.reset()
+    b.session.join()
+    b.tracker.fail = ("A",)
+    b.switch(MISTRAL)
+    assert card()["target_id"] == b.local("A")
+    refused_delegation(b, "mistral")
+
+
 def test_an_undone_reset_gives_back_the_choice_set_aside(bench):
     b = under_cloud(bench)
     b.choose(b.local("A"))

@@ -327,10 +327,13 @@ class SubagentModel:
             target = parse_target(self.cfg, target_id)
         except ValueError:
             raise KeyError(target_id) from None
+        named = None
         if target.kind == "local":
             choice = self._local_choice(target)
             if choice.same_as(self._active):
-                target = ACTIVE  # one local model at a time: it is the main agent's
+                # One local model at a time: it is the main agent's. Kept as the local choice it
+                # is, set aside: never the main agent's cloud model later.
+                named, target = target, ACTIVE
             elif all(c.ref != choice.ref for c in self._local_choices()):
                 raise KeyError(target_id)
             else:
@@ -348,9 +351,12 @@ class SubagentModel:
                 raise SendRefused(self._refusal_reason())
             if target.entry is not None and confirmed:
                 self._cloud_confirmed.add(target.entry.id)
-            self._take_target(target)
+            if named is None:
+                self._take_target(target)
+            else:
+                self._back_to_same(named)
             unloaded = self._unload_local()
-        notice = self._save_subagent(target)
+        notice = self._save_subagent(named or target)
         self._subagent_changed(unloaded)
         return notice or self._chosen_text(target), None
 
