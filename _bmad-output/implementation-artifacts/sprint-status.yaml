@@ -145,7 +145,7 @@ development_status:
   n7-atelier-llm-dimensions-modele-servi: done
   n8-compresser-memoire-conversation-modele-local: backlog
   q0-banc-mixte-lire-importer-indexer: done
-  q1-mes-documents-import-lecture-bornee: backlog
+  q1-mes-documents-import-lecture-bornee: in-progress
   q2-mes-documents-atelier-rag: backlog
   q3-autoriser-envoi-mes-documents-fournisseur: backlog
   q4-mes-documents-brique-rag-harnais: backlog
