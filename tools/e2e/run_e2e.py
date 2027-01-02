@@ -13128,7 +13128,7 @@ def _narrow_language_bar(r: Run, lang: str) -> None:
 # cut of its total (never: the words of the bar give way first).
 _SPEND_LONGEST_JS = """(partial) => { const q = (i) => document.getElementById(i);
   q('bar-spend-amount').textContent = '≈ 0,0012 $';
-  q('bar-spend-carbon').textContent = '0,035–0,23 g CO₂e†§';
+  q('bar-spend-carbon').textContent = '0,035–0,23 g CO₂e†';
   q('bar-spend-partial').textContent = partial; q('bar-spend-partial').hidden = false;
 }"""
 _SPEND_CUT_JS = """() => { const button = document.getElementById('bar-spend-toggle');
@@ -13233,7 +13233,7 @@ _BAR_WORDS_NEEDLESS_JS = """() => {
 _DRAW_OUT_JS = """() => { const e = document.getElementById('distribution-body');
   return e?.checkVisibility() ? e.scrollWidth - e.clientWidth : 0; }"""
 # U15: the longest usual total, with « 12 refus » on « Activité », written by the page's own code.
-_SPEND_WORST = ["≈ 0,0012 $", "0,035–0,23 g CO₂e†§", 12]
+_SPEND_WORST = ["≈ 0,0012 $", "0,035–0,23 g CO₂e†", 12]
 _SPEND_TOTAL_JS = """async ([amount, carbon, refusals, partial]) => {
   const { writeLogCount } = await import('/static/bar.js');
   const q = (i) => document.getElementById(i);
@@ -29602,7 +29602,7 @@ def s_bar_footprint(r: Run) -> None:
         expect(toggle).to_be_visible(timeout=5000)
         total = _flat(page.locator(".bar-spend-total").inner_text())
         r.check(
-            total == "0,02 $ 0,13–0,28 g CO₂e†§ (partiel)"
+            total == "0,02 $ 0,13–0,28 g CO₂e† (partiel)"
             and (toggle.get_attribute("aria-label") or "").startswith(
                 "Dépense 0,02 $ · 0,13–0,28 g CO₂e (partiel) · cloud et local additionnés"
             )
@@ -29708,8 +29708,8 @@ def s_bar_footprint(r: Run) -> None:
                                p.scrollWidth - p.clientWidth].map(Math.round); }"""
                 )
                 mark = _flat(page.locator(".bar-spend-total").inner_text())
-                if "g CO₂e†§" not in mark:  # « (partiel) » may be gone, never its signs
-                    problems.append(f"{path} {width} × {height} : « †§ » absent ({mark})")
+                if "g CO₂e†" not in mark:  # « (partiel) » may be gone, never its sign
+                    problems.append(f"{path} {width} × {height} : « † » absent ({mark})")
                 if box[0] < 0 or box[1] > 0 or box[2] > 0 or box[3] > 1:
                     problems.append(f"{path} {width} × {height} : {box}")
                 if (path, width) == ("/llm", 390):
@@ -29723,8 +29723,8 @@ def s_bar_footprint(r: Run) -> None:
             "; ".join(problems),
         )
         for lang, wanted, local in (
-            ("en", "$0.02 0.13–0.28 g CO₂e†§ (partial)", "$0 of API"),
-            ("de", "0,02 $ 0,13–0,28 g CO₂e†§ (teilweise)", "0 $ API-Kosten"),
+            ("en", "$0.02 0.13–0.28 g CO₂e† (partial)", "$0 of API"),
+            ("de", "0,02 $ 0,13–0,28 g CO₂e† (teilweise)", "0 $ API-Kosten"),
         ):
             _switch_language(r, lang)
             total = _flat(page.locator(".bar-spend-total").inner_text())
@@ -30561,7 +30561,7 @@ SPEND_FACES: dict[str, tuple[str, str]] = {
         "non compté (2 appels, prix inconnu)",
     ),
     "offre gratuite": ("0 $ 0,1–0,25 g CO₂e", "Offre gratuite"),
-    "total partiel, Installer": ("0,02 $ 0,13–0,28 g CO₂e†§ (partiel)", "économisé 0,029 $"),
+    "total partiel, Installer": ("0,02 $ 0,13–0,28 g CO₂e† (partiel)", "économisé 0,029 $"),
 }
 
 

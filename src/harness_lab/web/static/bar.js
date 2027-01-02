@@ -301,9 +301,10 @@ function renderSpend() {
   $("bar-spend-amount").textContent = `${cost}${paid && unknown > 0 ? SIGN.price : ""}`;
   const total = footprintTotal(c);
   const carbon = $("bar-spend-carbon");
-  // Its sign at every width: the total leaves calls out, or adds two scopes up; each sentence, in
+  // A sign at every width: the total leaves calls out, or adds two scopes up; each sentence, in
   // the tooltip and the panel (never folded there), starts with its own sign.
-  const marked = total.measured > 0 ? `${total.missing > 0 ? SIGN.unmeasured : ""}${total.mixed ? SIGN.mixed : ""}` : "";
+  // One sign only, the bar has no room for two (German at 840 px): what is left out first.
+  const marked = !total.measured ? "" : total.missing > 0 ? SIGN.unmeasured : total.mixed ? SIGN.mixed : "";
   const grams = total.measured ? total.carbon : t("common.bar.spend.carbon_unmeasured");
   carbon.textContent = `${grams}${marked}`;
   const partial = $("bar-spend-partial");

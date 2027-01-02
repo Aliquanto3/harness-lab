@@ -4575,7 +4575,7 @@ p.brick-pending {
    Orchestration, a prompt in its scrolling row, the header's buttons, a brick's name), the same
    rule as V9: the frame is drawn inside the element, so it covers no neighbour and no box cuts
    it. Their padding is thinner than the answer's: the dashes alone, on the element's edge. */
-:is(.suggested-prompt, .turn-step-line, .brick-name, .pane-title, .arch-hook-strip, .compact-choices,
+:is(.suggested-prompt, .turn-step-line, .brick-name, h2, .arch-hook-strip, .compact-choices,
   #clear-conversation, #more-actions, #compare-turns, #trifecta-toggle, #harness-map-open, #gauge-bar).guide-target {
   outline-width: 3px;
   outline-offset: -3px;
@@ -4583,7 +4583,7 @@ p.brick-pending {
 }
 
 /* Projected, 4 px as elsewhere; a line of Orchestration has 3 px around its texts. */
-:root.projection :is(.suggested-prompt, .brick-name, .pane-title, .arch-hook-strip, .compact-choices,
+:root.projection :is(.suggested-prompt, .brick-name, h2, .arch-hook-strip, .compact-choices,
   #clear-conversation, #more-actions, #compare-turns, #trifecta-toggle, #harness-map-open, #gauge-bar).guide-target {
   outline-width: 4px;
   outline-offset: -4px;
@@ -4596,13 +4596,19 @@ p.brick-pending {
 
 /* A name and a title have no padding of their own: 4 px beside their text for the frame, taken
    back by the margin, nothing moves (4 px above and below too). */
-:is(.brick-name, .pane-title).guide-target {
+:is(.brick-name, h2).guide-target {
   margin: -4px;
   padding: 4px;
 }
 
+/* The compaction's choices are flush with their box too. */
+.compact-choices.guide-target {
+  margin-inline: -4px;
+  padding-inline: 4px;
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  :is(.suggested-prompt, .turn-step-line, .brick-name, .pane-title, .arch-hook-strip, .compact-choices,
+  :is(.suggested-prompt, .turn-step-line, .brick-name, h2, .arch-hook-strip, .compact-choices,
     #clear-conversation, #more-actions, #compare-turns, #trifecta-toggle, #harness-map-open, #gauge-bar).guide-target.guide-glow {
     animation-name: guide-glow-inside;
   }
