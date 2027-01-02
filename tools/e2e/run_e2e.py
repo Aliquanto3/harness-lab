@@ -9322,12 +9322,25 @@ def s_rag_cloud(r: Run) -> None:
 
         # J10: « Rendre actif » was the confirmation of this content; the build asks nothing.
         own = r.stack.data_dir / "rag" / f"rag_index.{CLOUD_EMBEDDING_ID}.sqlite"
-        rebuild.click()
+        builds: list[str] = []
+
+        def seen(request) -> None:  # noqa: ANN001
+            if request.url.endswith("/api/intentions/build_rag_index"):
+                builds.append(request.url)
+
+        page.on("request", seen)
+        rebuild.dblclick()
         r.check(
             not dialog.is_visible(),
             "J10 : après « Rendre actif », « Reconstruire l'index » ne redemande pas",
         )
         built, _ = r.poll(lambda: own.is_file() and card.locator(".om-rebuild").count() == 0, 30)
+        page.remove_listener("request", seen)
+        r.check(
+            len(builds) == 1 and card.locator(".om-notice.is-error").count() == 0,
+            "J10 : un double clic sur « Reconstruire l'index » ne fait qu'une demande, sans erreur",
+            f"{len(builds)} demande(s)",
+        )
         sent = [text for body in embedded()[start:] for text in body["input"]]
         meta = rag_index.read_meta(own) if own.is_file() else None
         r.check(
@@ -9359,6 +9372,11 @@ def s_rag_cloud(r: Run) -> None:
         expect(button).to_be_visible(timeout=10_000)
         expect(button).not_to_have_attribute("aria-disabled", "true", timeout=10_000)
         count = len(embedded())
+        expect(card.locator(".om-consented")).to_have_text(
+            "L'index de ce modèle est déjà construit : la brique RAG reste disponible, rien à "
+            "reconstruire."
+        )
+        r.shot("22f-rag-cloud-deja-accepte")
         button.click()
         expect(card.locator(".om-state")).to_have_text("Actif", timeout=15_000)
         r.check(

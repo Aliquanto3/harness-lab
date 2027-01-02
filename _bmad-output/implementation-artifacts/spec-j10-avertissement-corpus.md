@@ -43,8 +43,10 @@ change (ajout de l'orchestrateur).
 | « Réinitialiser », « Annuler » | ni effacé ni créé |
 | Plafond de la séance | contrôlé à chaque construction |
 
-Conséquence : « Rendre actif » sur un contenu déjà accepté agit au clic, sans le texte de
-conséquence avant ; le message qui suit le clic dit s'il faut reconstruire.
+Conséquence : « Rendre actif » sur un contenu déjà accepté agit au clic ; ce que le choix change
+(index à reconstruire ou déjà construit) est écrit sous le bouton, sur la carte. Le champ
+`consented` d'une carte (`GET /api/other_models`) distingue ce cas de l'absence d'avertissement
+d'un modèle local ou d'un corpus illisible.
 
 ## Revue
 
@@ -61,3 +63,15 @@ conséquence avant ; le message qui suit le clic dit s'il faut reconstruire.
 - Nit, low, revue, corrigé : `harness-lab.toml` dit de changer la date avec le taux (un taux changé seul garderait l'ancienne date).
 - Pre-existing, low, reporté : `corpus_digest` ignorant le titre, un titre changé seul ne périme pas l'index construit ; le couvrir périmerait les index livrés.
 - Complexité : 0 constat (avertissement calculé en moins de 10 ms, hors de la boucle web).
+
+### Passe 2 (2027-01-02, SHA revu ea47c3a6, CI rouge : un test, corrigé dans la passe)
+
+- Important, medium, second avis (1), reporté à L4 : après un redémarrage, l'index cloud valide sert sans nouvel accord, comme le modèle principal cloud (`_hand_out_cloud`, AD-21) : même règle, gardée. Mais il est moins visible : la barre dit « Réseau » pour le modèle principal, alors que la ligne de la brique RAG ne dit rien tiroir fermé (seule la note du tiroir le dit). Le correctif est dans `brickLine` (`app.js`), que L4 modifie : ajouter à la condition de la marque « Sort du poste » `|| (brick.id === "rag" && brick.index_notes?.length && !brickIsOff(brick))`, avec une vérification E2E dans `rag_cloud` après le redémarrage, tiroir fermé. `index_notes` est vide avec un embedding local ; sa présence après un redémarrage est testée.
+- Important, medium, CI, corrigé : le nouveau champ `consented` manquait à la liste exacte de `test_web_app.py` ; ajouté, avec sa valeur.
+- Nit, low, revue, corrigé : un changement de langue en cours pouvait remplacer le corpus entre sa lecture et la seconde vérification ; la construction refuse si modèle, corpus ou langue ne sont plus ceux vérifiés (test).
+- Nit, low, second avis (2), corrigé : une seule demande à la fois pour « Reconstruire l'index » et « Rendre actif » (E2E, double clic). L'ancien garde de « Rendre actif » pouvait aussi laisser le bouton inerte après deux refus identiques.
+- Nit, low, second avis (3), corrigé : la conséquence du choix n'était visible nulle part ailleurs sur la carte ; elle est écrite sous « Rendre actif », sans redemander.
+- Nit, low, second avis (4), corrigé : `_rag_consents` lu et écrit sous `self._lock`.
+- Nit, low, second avis (5), rejeté pour l'essentiel : le cas « cap » atteint déjà le vrai plafond (le deuxième lot facture plus que l'estimation, le troisième est refusé avant l'envoi) ; un plafond sous l'estimation ne laisse plus partir la construction. L'assertion nomme maintenant le plafond.
+- Chemins d'envoi du corpus vérifiés, sans constat : `build_rag_index` est le seul ; page périmée et second onglet refusés (409) si le contenu n'est pas accepté ; modèle retiré de la configuration : brique bloquée, sans repli ; script de construction : refuse le cloud ; serveur MCP et atelier RAG : embedding déclaré, local ; scénarios : aucune construction.
+- Complexité : 0 constat.

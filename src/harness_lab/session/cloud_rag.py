@@ -47,7 +47,7 @@ class CloudRag:
         self._rag_lost_usd = 0.0  # billed by the builds that wrote no index, until one does
         # J10: the `consent_id` of the warnings confirmed since the launch, each with its
         # model's id. In memory only: never written, neither « Réinitialiser » nor « Annuler »
-        # touches it, and a restart asks again.
+        # touches it, and a restart asks again. Read and written under `self._lock`.
         self._rag_consents: dict[str, str] = {}
 
     def _cloud_embedder(
@@ -164,7 +164,8 @@ class CloudRag:
         language or corpus since then asks again. A page that sends no confirmation for a
         model already accepted was drawn before that change: said as such."""
         if not acknowledged:
-            changed = model.id in self._rag_consents.values()
+            with self._lock:
+                changed = model.id in self._rag_consents.values()
             return Message(f"other_models.cloud.{'changed' if changed else 'unacknowledged'}")
         if consent_id is None or consent_id != self._rag_consent(model):
             return Message("other_models.cloud.changed")
@@ -173,14 +174,17 @@ class CloudRag:
     def _rag_confirmation_needed(self: Any, model: CloudEmbedding) -> bool:
         """Whether `model` is confirmed before it is chosen or built: the one place that says
         how often. J10: once a session for what the warning shows (`consent_id`)."""
-        return self._rag_consent(model) not in self._rag_consents
+        consent = self._rag_consent(model)
+        with self._lock:
+            return consent not in self._rag_consents
 
     def _rag_accept(
         self: Any, model: CloudEmbedding, acknowledged: bool, consent_id: str | None
     ) -> None:
         """J10: keeps a confirmation, only of what the learner's warning showed."""
         if acknowledged and consent_id is not None and consent_id == self._rag_consent(model):
-            self._rag_consents[consent_id] = model.id
+            with self._lock:
+                self._rag_consents[consent_id] = model.id
 
     def _rag_cap_refusal(self: Any, model: CloudEmbedding) -> Message | None:
         """J10: an indexing estimated above what is left of the session's cap is not started."""

@@ -9963,6 +9963,7 @@ class AppSession(
         with self._lock:
             downloading = self._downloading_target if self.state == "download" else None
             unsaved = dict(self._active_unsaved)
+            consents = frozenset(self._rag_consents)
         rebuild = "rag" in self._bricks and self._rag_offers()["build_index"] is not None
         return other_models_module.other_models(
             self.cfg,
@@ -9976,7 +9977,7 @@ class AppSession(
             compression=self.variant_states(),
             injection_serving=self._injection_serving(),
             embedding_stop=self._rag_cloud_stop(),
-            consents=frozenset(self._rag_consents),
+            consents=consents,
         )
 
     def _guardrail_target_access(
@@ -10314,6 +10315,11 @@ class AppSession(
                 refused = self._rag_build_refusal(model, acknowledged, consent_id)
                 if refused is not None:
                     raise SendRefused(refused)
+                # A change of language under way may have landed since the line above: what is
+                # sent is what was just checked, never a mix of the two.
+                now = (self._rag_model, self._rag_content, self._language)
+                if now[0] is not model or now[1] is not content or now[2] != lang:
+                    raise SendRefused(Message("other_models.cloud.changed"))
                 # J10: kept whatever becomes of the build.
                 self._rag_accept(model, acknowledged, consent_id)
             threading.Thread(

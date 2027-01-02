@@ -738,6 +738,8 @@ def test_a_build_that_fails_midway_keeps_the_index_there_was(index, case):  # no
     assert rag["available"] is False
     if case in ("cap", "401"):
         assert rag["reason_text"].startswith("Recherche indisponible. ")
+        # « cap »: the third batch is refused here, before it leaves, by the cap itself.
+        assert ("Plafond de dépense de la séance atteint" in rag["reason_text"]) is (case == "cap")
         assert rag["build_index"] is None
     else:  # can be tried again, confirmed again
         assert "warning" not in rag["build_index"]
@@ -994,6 +996,7 @@ def test_after_a_restart_a_valid_index_serves_and_a_rebuild_asks_again(index):  
     session, embedders = session_for(values_for(index), again)
     assert embedders.made == [] and again.requests == []
     assert card(session)["available"] is True
+    assert card(session)["index_notes"][0].startswith("Embedding cloud : chaque question posée")
     assert len(of(turn_events(COVERED, session), "rag_search_ended")[0]["excerpts"]) == 3
     assert len(again.requests) == 1
 
@@ -1170,6 +1173,32 @@ def test_a_cap_reached_before_the_build_starts_refuses_it(index, price):  # noqa
     assert refused.status_code == 409
     assert "Plafond de dépense de la séance atteint" in refused.json()["detail"]
     assert provider.requests == [] and session.state == "idle"
+
+
+def test_a_corpus_replaced_during_the_second_check_is_not_sent(index):  # noqa: ANN001
+    """A language change under way swaps the corpus: what was read before the check is not sent
+    under the agreement given for what the check read, even when both were accepted."""
+    provider = Embeddings()
+    session, client, _ = cloud_ready(index, provider)
+    accepted = session._rag_content
+    add_document(session)
+    checks, refusal = [], session._rag_build_refusal
+    confirmed = {"acknowledged": True, "consent_id": shown(client)}
+    sent = len(provider.requests)
+
+    def swapped(*args):  # noqa: ANN002, ANN202
+        checks.append(1)
+        if len(checks) == 2:
+            session._rag_content = accepted
+        return refusal(*args)
+
+    session._rag_build_refusal = swapped
+
+    refused = rebuild(client, **confirmed)
+
+    assert (refused.status_code, refused.json()["detail"]) == (409, CHANGED)
+    assert len(checks) == 2
+    assert len(provider.requests) == sent and session.state == "idle"
 
 
 def test_a_failed_second_check_gives_the_state_back(index):  # noqa: ANN001
