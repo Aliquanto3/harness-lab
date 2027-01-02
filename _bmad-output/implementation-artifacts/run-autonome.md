@@ -743,3 +743,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 17:11 · Q2 · tests croisés sur main 24a55763 · 553 verts, 2 ignorés
 - 2027-01-02 17:11 · Q5 · second-avis · 2 medium (badge absent des extraits longs, ancien « aucun passage » après un échec), 7 low ; main réunie, revue passe 1 lancée · 685e2b90
 - 2027-01-02 17:11 · Q2 · rectificatif · la ligne « 553 verts, 2 ignorés » est fausse : groupe 2 = 360 verts, groupe 1 (user_docs, rag_lab, subagent_target) pas encore terminé · 24a55763
+- 2027-01-02 17:11 · Q2 · tests croisés sur main · groupe 1 : 222 passed, 2 skipped, 414 warnings in 212.02s (0:03:32) ; groupe 2 : 360 passed · 24a55763
