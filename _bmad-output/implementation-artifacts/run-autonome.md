@@ -251,3 +251,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-02 02:04 · V16 · revue passe 1 · 4 medium et 2 low corrigés, E2E 0 échec ; second avis sur corrections, CI et captures en parallèle · 8c445fb3
 - 2027-01-02 02:06 · V16 · second avis sur corrections · 1 medium écarté (choix de la revue : la barre n'a la place que d'un signe, la phrase du bilan nomme le total et le nom accessible dit les deux raisons), 4 low laissés · 8c445fb3
 - 2027-01-02 02:19 · V14 · juge · second passage : R02 à R30 confirmées ; R01 attend les preuves de R32 (icônes ailleurs) et R33 (termes anglais), lignes ajoutées · 8c445fb3
+- 2027-01-02 02:38 · V16 · CI · verte · 8c445fb3
