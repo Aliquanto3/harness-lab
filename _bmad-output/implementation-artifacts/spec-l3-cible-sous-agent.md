@@ -21,7 +21,7 @@ Le sous-agent tourne sur le même modèle que l'agent principal (défaut), sur u
 | Cible indisponible | La délégation échoue avec sa raison, sans repli. Un réglage illisible ou un modèle disparu reste la cible, avec la raison `unknown` |
 | Réinitialisation | Retour au réglage (`settings.json`, sinon `harness-lab.toml`), pas à « même modèle » d'office |
 | Relecture | La cible cloud est relue dans la configuration à chaque usage ; `/api/state` et les routes de clé, de prix et de liste renvoient `bricks_changed` si un choix change |
-| Trace | `subagent_started.model` (absent = même modèle) ; spans OTel du sous-agent au nom de ce modèle ; nœud `core.model_sub` selon l'hébergement de la cible |
+| Trace | `subagent_started.model` (absent = même modèle) ; l'export OTel reçoit un span `invoke_agent` par sous-agent, à son modèle, parent de ses appels (ils n'étaient pas exportés) ; nœud `core.model_sub` selon l'hébergement de la cible |
 | Exécution de cas d'agent | Garde la cible de la séance ; `Run.subagent_model` l'enregistre |
 
 ## Écart assumé
@@ -31,6 +31,7 @@ FR-43 reprend un choix mémorisé sans avertissement. Ici, une cible cloud repri
 ## Reports
 
 - L4 : sélecteur, avertissement, nom du modèle dans Orchestration et au schéma ; textes « même modèle » de `content/bricks/subagent.yaml` et `main.arch.sub_robot`.
+- Fenêtre d'un sous-agent local : celle réglée à son chargement ; un changement de fenêtre sous un agent principal cloud ne le recharge pas.
 - `trace/tree.py` ne lit que l'atelier RAG, sans sous-agent : rien à y changer.
 
 ## Tests
