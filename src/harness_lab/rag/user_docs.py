@@ -154,12 +154,21 @@ def _check_room(stored: list[_Stored], limits: UserDocsLimits, adding: int = 1) 
     return left
 
 
+def _sweep(folder: Path) -> None:
+    """Under `_store`, so that no write is going on: the text an interrupted write left is
+    removed. A file still held (an antivirus) waits for the next time and blocks nothing."""
+    for leftover in folder.glob("doc_*.tmp") if folder.is_dir() else ():
+        try:
+            leftover.unlink(missing_ok=True)
+        except OSError as exc:
+            logger.warning("unfinished document file not deleted: %s", type(exc).__name__)
+
+
 def _write(owner: str, stored: _Stored) -> None:
-    """Under `_store`: whole, or nothing. What an interrupted write left is removed first."""
+    """Under `_store`: whole, or nothing."""
     target = _path(owner, stored.doc.doc_id)
     target.parent.mkdir(parents=True, exist_ok=True)
-    for leftover in target.parent.glob("doc_*.tmp"):
-        leftover.unlink(missing_ok=True)
+    _sweep(target.parent)
     tmp = target.with_suffix(".tmp")
     try:
         with tmp.open("wb") as file:
@@ -220,6 +229,7 @@ def import_doc(owner: str, name: str, data: bytes, limits: UserDocsLimits | None
 def list_docs(owner: str) -> list[UserDoc]:
     """The owner's documents, the oldest first."""
     with _store:
+        _sweep(config.user_docs_dir(owner))  # the text of a document that is not in the list
         return [s.doc for s in _load(owner)]
 
 
@@ -254,6 +264,7 @@ def erase_doc(owner: str, doc_id: str) -> ErasureReport:
     with _store:
         if not path.is_file():
             raise UnknownDoc
+        _sweep(path.parent)
         stored = _load(owner)
         _delete(path, path.name, report)
         report.documents = _erased(stored, report.files)
@@ -266,10 +277,16 @@ def erase_all(owner: str) -> ErasureReport:
     is refused at its end."""
     root = config.user_docs_dir(owner)
     report = ErasureReport()
+
+    def unread(exc: OSError) -> None:
+        """A folder that cannot be listed: what it holds is still there, and it is said."""
+        if not isinstance(exc, FileNotFoundError):
+            report.remaining.append(f"{Path(exc.filename).relative_to(root).as_posix()}/")
+
     with _store:
         _erasures[owner] = _erasures.get(owner, 0) + 1
         stored = _load(owner)
-        for folder, folders, files in os.walk(root, topdown=False):
+        for folder, folders, files in os.walk(root, topdown=False, onerror=unread):
             here = Path(folder)
             for name in sorted(files):
                 path = here / name

@@ -373,6 +373,48 @@ def test_a_reading_past_its_time_is_killed(monkeypatch, tmp_path):
     monkeypatch.undo()
 
 
+HEAVY = docx(f"<w:p><w:r>{'<w:br/>' * 5_000_000}<w:t>x</w:t></w:r></w:p>")  # 10 s or more
+
+
+def real_readers() -> list[psutil.Process]:
+    found = []
+    for process in psutil.Process().children(recursive=True):
+        try:
+            if str(doc_reader.CHILD) in process.cmdline():
+                found.append(process)
+        except psutil.Error:
+            pass  # it ended meanwhile
+    return found
+
+
+def test_the_real_reader_is_killed_past_its_time():
+    assert refusal("a.docx", HEAVY, extract_timeout_s=1.0) == (
+        "La lecture du document a dépassé 1 s : elle a été arrêtée."
+    )
+    assert real_readers() == []
+    assert nothing_written()
+
+
+def test_the_real_reader_dying_halfway_gives_a_reason():
+    reasons: list[str] = []
+    thread = threading.Thread(target=lambda: reasons.append(refusal("a.docx", HEAVY)))
+    thread.start()
+    while thread.is_alive() and not (readers := real_readers()):
+        time.sleep(0.01)
+    readers[0].kill()
+    thread.join()
+    assert reasons == [DAMAGED]
+    assert nothing_written()
+
+
+def test_a_long_run_of_blanks_is_read_at_once():
+    """300 000 blanks: a pattern tried again from each of them took more than 30 s."""
+    blanks = " " * 290_000
+    body = f'<w:p><w:r><w:t xml:space="preserve">a{blanks}b  </w:t></w:r></w:p>{paragraph("c")}'
+    read = doc_reader.read_document(docx(body), "docx", timeout_s=15)
+    assert read.text == f"a{blanks}b\n\nc"
+
+
 def test_the_system_refuses_memory_beyond_the_bound(monkeypatch):
     """The job object on Windows, `RLIMIT_AS` on Linux: reserved, never touched, so that the
     parent's own watch sees nothing."""
@@ -518,9 +560,48 @@ def test_an_import_cut_while_writing_leaves_no_half_document():
     assert done.returncode == 9
     [left] = files()
     assert re.fullmatch(r"doc_[0-9a-f]{16}\.tmp", left)
+    text = (user_docs_dir() / left).read_bytes()
     assert user_docs.list_docs(LOCAL_OWNER) == []
+    assert files() == []  # what was left is gone as soon as the list is shown
+    (user_docs_dir() / left).write_bytes(text)
     doc = user_docs.import_doc(LOCAL_OWNER, "b.txt", b"texte", limits())
-    assert files() == [f"{doc.doc_id}.json"]  # what was left is gone
+    assert files() == [f"{doc.doc_id}.json"]
+    (user_docs_dir() / left).write_bytes(text)
+    user_docs.erase_doc(LOCAL_OWNER, doc.doc_id)
+    assert files() == []
+
+
+def test_a_leftover_that_is_held_blocks_no_import(monkeypatch):
+    first = user_docs.import_doc(LOCAL_OWNER, "a.txt", b"texte", limits())
+    held = user_docs_dir() / "doc_0123456789abcdef.tmp"
+    held.write_bytes(b"x")
+    real = Path.unlink
+
+    def unlink(self, *args, **kw):  # Windows, while an antivirus reads the file
+        if self.name == held.name:
+            raise PermissionError(13, "held", str(self))
+        real(self, *args, **kw)
+
+    monkeypatch.setattr(Path, "unlink", unlink)
+    second = user_docs.import_doc(LOCAL_OWNER, "b.txt", b"texte", limits())
+    assert user_docs.list_docs(LOCAL_OWNER) == [first, second]
+    assert user_docs.erase_all(LOCAL_OWNER).remaining == [held.name]
+
+
+def test_a_folder_that_cannot_be_listed_is_reported(monkeypatch):
+    user_docs.import_doc(LOCAL_OWNER, "a.txt", b"texte", limits())
+    kept = user_docs_dir() / "structures"
+    kept.mkdir()
+    (kept / "wiki.json").write_text("{}", encoding="utf-8")
+    real = os.scandir
+
+    def scandir(path="."):
+        if Path(path) == kept:
+            raise PermissionError(13, "denied", str(path))
+        return real(path)
+
+    monkeypatch.setattr(os, "scandir", scandir)
+    assert user_docs.erase_all(LOCAL_OWNER).remaining == ["structures/"]
 
 
 def test_a_disk_error_gives_a_reason_and_leaves_nothing(monkeypatch):
@@ -747,6 +828,15 @@ def test_an_unknown_document_is_a_404(served):
         assert answer.status_code == 404
         assert "settings" not in answer.text
     assert docs_events(mark) == []
+
+
+def test_an_empty_id_never_erases_everything(served):
+    """`DELETE /api/user_docs/`: the trailing slash was redirected to « all »."""
+    _, client = served
+    doc = sent(client, "a.txt", b"texte").json()["document"]
+    answer = client.delete("/api/user_docs/", headers=HEADERS)
+    assert (answer.status_code, answer.json()) == (404, {"detail": "Document inconnu."})
+    assert client.get("/api/user_docs").json()["documents"] == [doc]
 
 
 def test_a_reset_keeps_the_documents(served):

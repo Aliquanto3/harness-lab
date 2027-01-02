@@ -1207,6 +1207,12 @@ def create_app(
         except LookupError:
             raise HTTPException(status_code=404, detail=t("user_docs.unknown")) from None
 
+    @app.delete("/api/user_docs/", include_in_schema=False)
+    def user_docs_erase_no_id() -> dict[str, object]:
+        """Q1: an id left empty is no document: without this route, the redirection of the
+        trailing slash would erase them all."""
+        raise HTTPException(status_code=404, detail=t("user_docs.unknown"))
+
     @app.delete("/api/user_docs")
     def user_docs_erase_all() -> dict[str, object]:
         """Q1: « Effacer mes documents »: all of them, and the report of what was deleted."""

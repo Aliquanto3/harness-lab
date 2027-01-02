@@ -194,7 +194,8 @@ class WordText:
             self.pieces.append(text)
 
     def text(self) -> str:
-        joined = re.sub(r"[ \t]+\n", "\n", "".join(self.pieces))
+        # Tried once per run of blanks: without the look-behind, a long run takes minutes.
+        joined = re.sub(r"(?<![ \t])[ \t]+\n", "\n", "".join(self.pieces))
         return re.sub(r"\n{3,}", "\n\n", joined)
 
 
