@@ -655,3 +655,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 14:32 · correctif-cles · dev · PR 452, 9 tests rouges sans le correctif et verts avec ; second avis lancé, revue seulement sur medium ou high ; même forme ailleurs (mémoire, évaluations, jeton GitHub, RAG) : report · 88b2eadf
 - 2027-01-02 14:34 · correctif-cles · second-avis · 2 medium (attente d'1 s par lecture d'un fichier interdit ; verrou des réglages tenu pendant les essais), 3 low ; revue lancée (Opus) · 88b2eadf
 - 2027-01-02 14:34 · Q1 · CI · verte, borne mémoire comprise sous Linux · 344eecdb
+- 2027-01-02 14:34 · Q1 · review · passe 1 lancée (Opus) · 344eecdb
