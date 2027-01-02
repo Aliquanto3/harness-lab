@@ -256,3 +256,14 @@
 - Gestes : clic « Modèles » ; carte du faux modèle dépliée ; clic « Choisir ce modèle… » ; clic « confirmation de l'avertissement » ; clic « Harnais » ; liste des scénarios : « mcp_lazy » ; détail de la brique MCP ouvert par son nom
 - Mesure : Carte MCP : 2 déclarés · 1 contacté Sort du poste : data.gouv.fr Prend effet au prochain tour Serveurs : 2 activés sur 3 · Lazy loading (chargement à la demande) Glossaire HarnessLab data.gouv.fr RÉSEAU Microsoft Learn RÉSEAU Lazy loading (chargement à la demande) Atelier MCP En bref Un serveur MCP est un programme séparé du harnais, sur le poste ou sur Internet, qui expose ses propres outils | Comment ça mar
 - Durée : 14 s
+
+## R31 : capturée (2027-01-02, README de la branche docs/v17-gif-readme, d38d2814)
+
+- R31-a : le README tel que GitHub l'affiche, GIF en lecture.
+- R31-b, R31-c : vingt images réparties sur les 73 s du GIF (Qwen3.5-2B en local, aucune réponse simulée).
+
+## R33, suite : captures de la PR 441 (d38d2814)
+
+- R33-b : images du GIF, Atelier RAG, onglet « Référence » : « Contextual retrieval (avec contexte) ».
+- R33-c : conversation remplie jusqu'au débordement, « Compacter » cliqué, molette jusqu'à la bulle « Compaction (résumé) ».
+- R32-b montre la page Harnais, pas le détail d'un appel : voir R13.
