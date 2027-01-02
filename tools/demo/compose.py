@@ -464,6 +464,7 @@ def still(film: Film, out: Path) -> None:
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")  # « CO₂ » into a file or a pipe, on Windows
     parser = argparse.ArgumentParser(description="Compose the README demo.")
     parser.add_argument("frames", type=Path, help="dossier des captures de drive.py")
     parser.add_argument("--out", type=Path, default=ASSETS, help="défaut : docs/assets")

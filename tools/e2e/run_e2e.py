@@ -9845,6 +9845,11 @@ def _mcp_lab(r: Run, errors: list[str]) -> None:
     )
     # CAP-8: a logo per server, a local SVG (no network request), loaded; GitHub's white
     # Invertocat too, its dark-theme variant (hidden in the light theme).
+    # Read once every download has ended: an image that failed is `complete` too, 0 px wide.
+    page.wait_for_function(
+        "() => [...document.querySelectorAll('#mcp-servers .mcp-server-logo')]"
+        ".every(i => i.complete)"
+    )
     logos = page.locator("#mcp-servers .mcp-server-logo").evaluate_all(
         "items => items.map(i => [i.getAttribute('src'), i.naturalWidth > 0,"
         " getComputedStyle(i).display !== 'none'])"

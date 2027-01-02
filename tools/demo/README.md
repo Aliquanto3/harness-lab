@@ -56,6 +56,9 @@ Sept séquences :
    uv run --extra greenops harness-lab --port 8431
    ```
 
+   Sur un dossier neuf, ce premier lancement essaie chaque modèle GGUF trouvé sur le poste :
+   comptez plusieurs minutes, et attendez que le modèle soit chargé avant l'étape 3.
+
 3. Dans un autre terminal, capturez les écrans (1600 × 900), puis montez dans un dossier d'essai :
 
    ```powershell

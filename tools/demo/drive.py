@@ -473,6 +473,7 @@ if __name__ == "__main__":
         "evaluation": evaluation_sequence,
         "security": security_sequence,
     }
+    sys.stdout.reconfigure(encoding="utf-8")  # « CO₂ » into a file or a pipe, on Windows
     parser = argparse.ArgumentParser(description="Capture HarnessLab for the README demo.")
     parser.add_argument("frames", type=Path, help="dossier des captures")
     parser.add_argument(
