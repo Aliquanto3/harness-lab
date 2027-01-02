@@ -680,3 +680,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 15:21 · Q1 · fusion · PR #448 MERGED · 70983a4c
 - 2027-01-02 15:22 · K10 · E2E · défis puis facture : 70/0 deux fois, deux défauts de test corrigés ; main fusionné, CI relancée · 550847f5
 - 2027-01-02 15:23 · J9 · CI · verte ; fusion après la passe 2 · 74e2feb3
+- 2027-01-02 15:24 · J9 · CI · verte · 74e2feb3
