@@ -112,7 +112,7 @@ development_status:
   l0-banc-routage-tache-modele-leger: review
   l1-contrats-partages-lots-m-p: done
   l2-cible-modele-appel-socle-sans: done
-  l3-sous-agent-autre-modele-seance: review
+  l3-sous-agent-autre-modele-seance: done
   l4-sous-agent-autre-modele-carte: in-progress
   l5-routeur-modeles-decision-debut-tour: backlog
   l6-brique-routage-carte-etape-orchestration: backlog
