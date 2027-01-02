@@ -634,3 +634,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 14:05 · L2 · review · passe 1 lancée (Opus) · 9c76ee91
 - 2027-01-02 14:10 · K6 · review · passe 1 : 2 medium corrigés (E2E sur « N lus » ; étapes du guide qui désignaient « Envoyer » champ vide), E2E 62/62 et 42/42 ; CI attendue avant fusion · 427f5f4d
 - 2027-01-02 14:10 · Q1 · dev · mesure mémoire Linux corrigée (VmHWM), vrai DOCX au-delà de la borne testé ; 75 fichiers voisins coupés à 65 % en local, CI comme preuve ; second avis lancé · 344eecdb
+- 2027-01-02 14:14 · P1 · review · passe 1 : 2 medium (cas d'évaluation offrant write_todos ou remember option éteinte ; « En faire un cas » proposait todos) et 3 low corrigés, E2E 96/0 ; liste non revue par le modèle après compaction, à trancher en P2 ; CI attendue · 07dc65e3
