@@ -1416,6 +1416,11 @@ def create_app(
             )
         )
 
+    @app.get("/api/todos")
+    def api_todos() -> dict[str, object]:
+        """P2: the to-do list now; « Rejouer » and « Annuler » change it with no event."""
+        return {"items": app_session.todos()}
+
     @app.get("/api/state")
     def api_state() -> dict[str, object]:
         """AD-1: what the front's store needs to boot without waiting on SSE.

@@ -335,3 +335,109 @@ def test_the_sub_agent_never_gets_the_list():
     state = session.build_turn_state()
     assert "write_todos" in state.tools and "write_todos" not in state.subagent_tools
     session.close()
+
+
+# ---------- P2: the list recalled to the model, and read back by the page ----------
+
+RECALL = (
+    "Liste de tâches en cours, rappelée par le harnais :\n"
+    "- en cours : Lire les notes\n"
+    "- à faire : Relever les décisions\n"
+    "- à faire : Répondre"
+)
+
+
+def recalled(events: list) -> list:
+    context = of(events, "context_rendered")[0].payload
+    return [s for s in context["segments"] if s.get("label_text") == "Liste de tâches (rappel)"]
+
+
+def test_no_recall_while_the_history_still_carries_the_call():
+    engine, session = todo_session(
+        [write(THREE), "Fait.", "Suite."], bricks=("tools", "short_memory")
+    )
+    first = run(session)
+    assert recalled(first) == []
+    second = run(session, "Continue.")
+    assert recalled(second) == []
+    # Nothing added: the second prompt extends the first turn's, the engine's cache holds.
+    assert bytes(engine.calls[2]).startswith(bytes(engine.calls[1]))
+    assert session.build_turn_state().todos_recall is None
+    session.close()
+
+
+def test_without_the_short_memory_the_list_is_recalled_before_the_message():
+    _, session = todo_session([write(THREE), "Fait.", "Suite."])
+    assert recalled(run(session)) == []  # no list yet when the turn starts
+    events = run(session, "Continue.")
+    (segment,) = recalled(events)
+    assert (segment["text"], segment["kind"], segment["brick"]) == (RECALL, "history", "tools")
+    prompt = _prompt(of(events, "context_rendered")[0].payload)
+    assert prompt.index(RECALL) < prompt.index("Continue.")
+    session.set_tool("todos", False)
+    assert recalled(run(session, "Encore.")) == []  # option off: nothing of the list is sent
+    session.close()
+
+
+def test_once_the_window_slid_past_the_call_the_list_is_recalled_before_the_history():
+    _, session = todo_session(
+        [write(THREE), "Fait.", "Deuxième.", "Troisième.", "Quatrième."],
+        bricks=("tools", "short_memory"),
+    )
+    run(session)
+    run(session, "Continue.")
+    run(session, "Encore.")
+    session.compact("sliding_window")
+    session.join()
+    assert [ex.user for ex in session._history] == ["Continue.", "Encore."]
+    events = run(session, "Termine.")
+    (segment,) = recalled(events)
+    prompt = _prompt(of(events, "context_rendered")[0].payload)
+    assert segment["text"] == RECALL
+    assert prompt.index(RECALL) < prompt.index("Continue.") < prompt.index("Termine.")
+    session.close()
+
+
+def test_a_cloud_history_carrying_the_call_needs_no_recall():
+    one = sse(
+        delta(
+            tool_calls=[
+                {
+                    "index": 0,
+                    "id": "p0",
+                    "function": {"name": "write_todos", "arguments": json.dumps({"items": THREE})},
+                }
+            ]
+        ),
+        delta("tool_calls"),
+    )
+    done = sse(delta(content="Fait."), delta("stop"))
+    provider = Provider(one, done, done)
+    session = _cloud_session("groq", provider, bricks=("tools", "short_memory"))
+    session.set_tool("todos", True)
+    session.join()
+    run(session)
+    run(session, "Continue.")
+    assert "rappelée par le harnais" not in provider.requests[2].content.decode()
+    session.close()
+
+
+def test_the_page_reads_the_list_back_after_replay_and_undo():
+    _, session = todo_session([write(THREE), "Fait.", write(TICKED), "Fait.", "Rien."])
+    with _client(session) as client:
+
+        def read() -> list:
+            return client.get("/api/todos", headers=HEADERS).json()["items"]
+
+        assert read() == []
+        run(session)
+        run(session, "Continue.")
+        assert read() == numbered(TICKED)
+        session.replay()
+        session.join()
+        assert read() == numbered(THREE)
+        session.clear_conversation()
+        assert read() == []
+        session.undo_erase()
+        assert read() == numbered(THREE)
+    session.close()

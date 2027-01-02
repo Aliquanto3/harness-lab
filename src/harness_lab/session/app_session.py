@@ -720,6 +720,8 @@ class TurnState:
     # reasoning brick is effective (an off brick contributes nothing, AD-12); else `None`.
     resend: str | None = None
     resend_tags: tuple[str, str] = THINK_TAGS
+    # P2: the to-do list the history sent no longer carries, recalled to the model.
+    todos_recall: str | None = None
 
 
 @dataclass(frozen=True)
@@ -960,6 +962,15 @@ def _todos_problem(arguments: dict[str, Any]) -> Message | None:
         if status not in ("pending", "in_progress", "done"):
             return Message("todos.invalid.status", n=n, status=str(status))
     return None
+
+
+def _todos_read(history: list[Exchange], todos: list[dict[str, Any]]) -> bool:
+    """P2: whether the last `write_todos` call of `history` wrote the list `todos`."""
+    calls = (c for ex in history for step in ex.steps for c in step.get("tool_calls") or [])
+    last = next((c for c in reversed(list(calls)) if c["name"] == WRITE_TODOS), None)
+    items = last["arguments"].get("items") if last else None
+    written = [(i.get("text", "").strip(), i.get("status")) for i in items or []]
+    return written == [(t["text"], t["status"]) for t in todos]
 
 
 def new_turn_summary() -> dict[str, Any]:
@@ -5494,7 +5505,15 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             asked = "rag" in effective and self._rag_rerank
             rerank = asked and self._reranker is not None
         skipped = self._rerank_skipped_fr() if asked and not rerank else None
+        recall = None
+        if WRITE_TODOS in tools and (todos := self.todos()):
+            if not _todos_read(history if "short_memory" in effective else [], todos):
+                lines = [
+                    f"- {self._t('todos.status.' + t['status'])} : {t['text']}" for t in todos
+                ]
+                recall = "\n".join([self._t("todos.recall"), *lines])
         return TurnState(
+            todos_recall=recall,
             history=tuple(history),
             system_prompt=prompt if prompt is not None else self._default_prompt,
             effective=effective,
@@ -5795,6 +5814,11 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             wrap = reasoning_wrap(self._caps.chat_template)  # lot A: None for most templates
         if system := self._system_parts(state):
             messages.append({"role": "system", "content": system})
+        if state.todos_recall:  # P2: where the compaction's summary goes, before the history
+            label = self._t("todos.recall_label")
+            owner = ("tools", "core.harness")
+            part = Part(SegmentKind.HISTORY, state.todos_recall, *owner, label=label)
+            messages.append({"role": "user", "content": [part]})
         if "short_memory" in state.effective:
             for ex in state.history:
                 memory = ("short_memory", "short_memory.history")
@@ -6764,6 +6788,11 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                 )
             )
         return specs
+
+    def todos(self) -> list[dict[str, Any]]:
+        """P2: the conversation's to-do list, as the page reads it back (`/api/todos`)."""
+        with self._lock:
+            return list(self._todos)
 
     def _write_todos(self, items: list[dict[str, Any]]) -> str:
         """P1: `write_todos` replaces the conversation's to-do list (`items` checked by

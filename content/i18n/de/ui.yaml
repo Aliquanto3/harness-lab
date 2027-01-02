@@ -475,6 +475,16 @@ main:
     confirm_clear: "Ja, alles löschen"
     clear: "Alles löschen"
     written_at: "Wann der Eintrag geschrieben wurde (Zeitzone des Arbeitsplatzes)"
+  todos:
+    title: "Aufgaben des Agenten"
+    count: "{done} von {total} erledigt"
+    status:
+      pending: "Offen"
+      in_progress: "In Arbeit"
+      done: "Erledigt"
+    announce_list: "Aufgaben des Agenten: {count}."
+    announce_item: "{state}: {text}."
+    announce_progress: "{done} von {total} erledigt."
   chat:
     awaiting_approval: "Warten auf Freigabe"
     subagent_phase: "Sub-Agent · {label}"

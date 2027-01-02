@@ -955,6 +955,12 @@ memory:
     unchanged: "It stays unchanged; the rest of HarnessLab works."
 
 todos:
+  recall: "Current to-do list, recalled by the harness:"
+  recall_label: "To-do list (recall)"
+  status:
+    pending: "to do"
+    in_progress: "in progress"
+    done: "done"
   confirmation:
     one: "{count} task, {in_progress} in progress"
     other: "{count} tasks, {in_progress} in progress"

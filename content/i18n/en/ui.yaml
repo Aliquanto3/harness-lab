@@ -475,6 +475,16 @@ main:
     confirm_clear: "Yes, erase everything"
     clear: "Erase everything"
     written_at: "When the entry was written (workstation time zone)"
+  todos:
+    title: "The agent's tasks"
+    count: "{done} of {total} done"
+    status:
+      pending: "To do"
+      in_progress: "In progress"
+      done: "Done"
+    announce_list: "The agent's tasks: {count}."
+    announce_item: "{state}: {text}."
+    announce_progress: "{done} of {total} done."
   chat:
     awaiting_approval: "Awaiting approval"
     subagent_phase: "Sub-agent · {label}"

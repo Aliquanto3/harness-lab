@@ -488,6 +488,16 @@ main:
     confirm_clear: "Oui, tout effacer"
     clear: "Tout effacer"
     written_at: "Date d'écriture de l'entrée (fuseau du poste)"
+  todos:
+    title: "Tâches de l'agent"
+    count: "{done} sur {total} faites"
+    status:
+      pending: "À faire"
+      in_progress: "En cours"
+      done: "Fait"
+    announce_list: "Tâches de l'agent : {count}."
+    announce_item: "{state} : {text}."
+    announce_progress: "{done} sur {total} faites."
   chat:
     awaiting_approval: "En attente de validation"
     subagent_phase: "Sous-agent · {label}"
