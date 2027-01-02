@@ -32952,7 +32952,7 @@ def _compaction_cache(r: Run) -> None:
 
 
 def s_cache_module(r: Run) -> None:
-    """V1.3 story 6 (CAP-6): the « Cache » module, 30 minutes since E1, three scenarios
+    """V1.3 story 6 (CAP-6): the « Cache » module, 30 minutes since E1, four scenarios (K6)
     (the expiry and the bilan are in the annex); the gestures are
     in the instructions, nothing is scripted. On the fake local engine: two prompts of
     « Lire le cache » give a read part; « Casser le préfixe » (the system prompt switched off)
@@ -32964,10 +32964,10 @@ def s_cache_module(r: Run) -> None:
     r.check(
         module["title_text"] == "Cache"
         and module["duration_min"] == 30
-        and module["scenarios"] == ["cache_read", "cache_prefix", "cache_claude"]
+        and module["scenarios"] == ["cache_read", "cache_prefix", "invoice", "cache_claude"]
         and [s for s in content["annex"] if s.startswith("cache_")]
         == ["cache_expiry", "cache_bilan"],
-        "module « Cache » : 30 min, trois scénarios ; expiration et bilan en annexe",
+        "module « Cache » : 30 min, quatre scénarios ; expiration et bilan en annexe",
         str(module),
     )
     # The cache gauge reads the fake llama-server (local): switch to it, back to the cloud fake
@@ -43590,6 +43590,106 @@ def s_parcours_v9_evaluation(r: Run) -> None:
         _switch_language(r, "fr")
 
 
+def _facture_inputs(r: Run, calls: int) -> list[int]:
+    """The input tokens of the last `calls` model calls, oldest first, read in « Activité »
+    (opened and each row unfolded by clicks)."""
+    page = r.page
+    page.click("#bar-log-toggle")
+    rows = page.locator('#bar-log-panel .bar-log-row[data-kind="model_call"]')
+    expect(rows.nth(calls - 1)).to_be_visible(timeout=5000)
+    sizes = []
+    for index in range(calls):  # newest first
+        rows.nth(index).locator(".bar-log-row-head").click()
+        text = rows.nth(index).locator(".disclosure-row-body").inner_text()
+        sizes.append(int("".join(c for c in text.split("→")[0] if c.isdigit())))
+    r.shot(f"k6-activite-{calls}")
+    page.click("#bar-log-toggle")
+    return sizes[::-1]
+
+
+def s_facture(r: Run) -> None:
+    """K6: « La facture » by clicks alone. On a local model, K5's box and the first step say why
+    and « Scénario suivant » is offered; on the fake priced cloud model, the input grows from a
+    call to the next, then falls back after « Vider la conversation »."""
+    page = r.page
+    _v7_start(r)
+    texts = _scenarios_yaml()["scenarios"]["invoice"]["do_steps_text"]
+    prompts = _prompts("invoice")
+    box = page.locator("#scenario-unavailable")
+    back = "RÉSEAU · Faux fournisseur (e2e) · harness-lab-fake"
+
+    def at(step: int) -> None:
+        ok, _ = r.poll(lambda: _v7_line(r)["step"] == texts[step], 10)
+        r.check(ok, f"La facture : étape {step + 1} sur {len(texts)}", str(_v7_line(r)))
+
+    def send(index: int) -> None:
+        page.locator("#suggested-prompts button").nth(index).click()
+        expect(page.locator("#composer-input")).to_have_value(prompts[index])
+        seq = r.ev.mark()
+        page.click("#composer-send")
+        ended = r.ev.wait("turn_ended", seq)
+        r.check(ended["payload"]["status"] == "completed", f"La facture : envoi {index + 1}")
+        r.wait_idle()
+
+    seq = r.ev.mark()
+    _choose_model(r, LLAMA_OPTION)
+    r.ev.wait("model_load_ended", seq, timeout=30)
+    r.wait_idle()
+    try:
+        r.launch("invoice")
+        expect(box).to_contain_text("chargez un modèle cloud avec prix", timeout=5000)
+        line = _v7_line(r)
+        r.check(
+            line["role"] == "next" and line["step"] == texts[0],
+            "La facture, modèle local : la première étape le dit, « Scénario suivant » offert",
+            str(line),
+        )
+        r.shot("k6-local")
+    finally:
+        _pick_model(r, PRICED_LABEL)
+    try:
+        r.launch("invoice")
+        r.check(box.is_hidden(), "La facture, cloud avec prix : aucun encadré")
+        line = _v7_line(r)
+        r.check(line["role"] == "next", "La facture : « Scénario suivant » offert", str(line))
+        for index in range(4):
+            send(index)
+            at(index + 2 if index < 3 else 5)
+        page.click("#bar-spend-toggle")
+        expect(page.locator("#bar-spend-panel")).to_be_visible(timeout=5000)
+        at(6)
+        page.locator("#bar-spend-panel .bar-flyout-link").click()  # « Détail par appel »
+        r.wait_replayed()
+        r.wait_idle()
+        r.shot("k6-detail-par-appel")
+        sizes = _facture_inputs(r, 4)
+        r.check(
+            sizes == sorted(set(sizes)) and len(sizes) == 4,
+            "La facture : l'entrée grandit d'un appel à l'autre",
+            str(sizes),
+        )
+        at(6)
+        _clear_conversation(r)
+        at(7)
+        send(0)
+        after = _facture_inputs(r, 5)
+        r.check(
+            after[:4] == sizes and after[4] == sizes[0],
+            "La facture : après le vidage, l'entrée revient à son point de départ",
+            str(after),
+        )
+        line = _v7_line(r)
+        r.check(line["role"] == "next", "La facture : parcours fini", str(line))
+        r.shot("k6-fin")
+        seq = r.ev.mark()
+        page.click("#guide-do")
+        r.ev.wait("scenario_changed", seq, lambda p: p["active"] == "cache_claude", 30)
+        r.check(True, "La facture : « Scénario suivant » mène au cache de Claude")
+        r.wait_idle()
+    finally:
+        _pick_model(r, back)
+
+
 SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("setup_screen", s_setup_screen),  # U6: before any choice of model, as `diagnostic_accueil`
     ("diagnostic_accueil", s_diagnostic_accueil),  # A3: before `diagnostic`, which chooses a model
@@ -43740,6 +43840,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("evaluation_reponses", s_evaluation_reponses),  # V13: the whole texts of the tries
     # V9: after `agent_eval`, which starts from a session without any run.
     ("parcours_v9_evaluation", s_parcours_v9_evaluation),
+    ("facture", s_facture),  # K6: « La facture », local then priced cloud
 ]
 
 

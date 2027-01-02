@@ -33,7 +33,7 @@ program:
     scenarios: [compression, compaction]
   - title_text: Cache
     duration_min: 30
-    scenarios: [cache_read, cache_prefix, cache_claude]
+    scenarios: [cache_read, cache_prefix, invoice, cache_claude]
   - title_text: Den Agenten bewerten
     duration_min: 45
     scenarios: [eval_fail, eval_case, eval_suite, eval_compare]
@@ -1172,6 +1172,56 @@ scenarios:
       - Erkläre die zweite in einem Satz näher.
       - Und die dritte, auch in einem Satz?
       - Zurück zur ersten, in zehn Wörtern.
+
+  invoice:
+    title_text: Die Rechnung
+    todo_text: "Optional: Senden Sie die vier Prompts; ohne Cloud-Modell mit Preisen gehen Sie weiter."
+    # K6 : le parcours guidé ; tout est facultatif (sans modèle cloud avec prix).
+    do_steps_text:
+      - "Optional: Ohne Cloud-Modell mit Preisen weitergehen."
+      - "Optional: Senden Sie den ersten Prompt."
+      - "Optional: Senden Sie den zweiten Prompt."
+      - "Optional: Senden Sie den dritten Prompt."
+      - "Optional: Senden Sie den vierten Prompt."
+      - "Optional: Öffnen Sie „Ausgaben“ in der oberen Leiste."
+      - "Optional: Klicken Sie auf „Unterhaltung leeren“."
+      - "Optional: Senden Sie den ersten Prompt erneut."
+    guide_steps:
+      - {target: "page:/diagnostic", done_when: "manual", optional: true}
+      - {target: "send", done_when: "turn_completed:1", action: "send:0", optional: true}
+      - {target: "send", done_when: "turn_completed:2", action: "send:1", optional: true}
+      - {target: "send", done_when: "turn_completed:3", action: "send:2", optional: true}
+      - {target: "send", done_when: "turn_completed:4", action: "send:3", optional: true}
+      - {target: "spend", done_when: "spend_opened", action: "open_spend", optional: true}
+      - {target: "clear", done_when: "conversation_cleared", action: "clear", optional: true}
+      - {target: "chip:0", done_when: "turn_completed:5", action: "send:0", optional: true}
+    brief:
+      see_text: >-
+        Ein Modell merkt sich nichts: Bei jeder Nachricht schickt der Harness ihm die ganze
+        Unterhaltung erneut. Sie bezahlen also die alten Nachrichten bei jeder Runde noch einmal.
+      do_text: >-
+        Senden Sie die vier Prompts der Reihe nach. Öffnen Sie „Ausgaben“, dann „Detail je Aufruf“,
+        und vergleichen Sie die Eingabe-Tokens des ersten und des letzten Aufrufs. Klicken Sie auf
+        „Unterhaltung leeren“ und senden Sie den ersten Prompt erneut: Die Eingabe ist wieder an
+        ihrem Ausgangspunkt.
+      remember_text: >-
+        Je länger eine Unterhaltung ist, desto teurer ist jede Nachricht, auch eine kurze. Das Leeren
+        senkt den Preis des nächsten Aufrufs, nicht die bereits ausgegebene Summe. Die
+        Ausgabengrenze der Sitzung blockiert kostenpflichtige Aufrufe, sobald sie erreicht ist.
+    trainer_notes_text: >-
+      Konfiguration: nur Kurzzeitgedächtnis und System-Prompt, mit einem Cloud-Modell, das seine
+      Preise angibt: Die Aufrufe sind kostenpflichtig. Die von HarnessLab angezeigten Beträge sind
+      Schätzungen anhand der angegebenen Preise, nennen Sie sie nicht aus dem Gedächtnis. Erklären
+      Sie die Ausgabengrenze der Sitzung (`max_session_usd` in harness-lab.toml), ohne sie zu
+      erreichen: Sie steht unten in der Bilanz „Ausgaben“. Die Tokens jedes Aufrufs lassen sich auch
+      unter „Aktivität“ lesen, wenn man jede Zeile aufklappt.
+    model_need: cloud_priced
+    bricks: [short_memory, system_prompt]
+    prompts:
+      - Erkläre in fünf Zeilen, was ein Token ist.
+      - "Gib ein Beispiel mit dem Satz: Die Katze schläft."
+      - Warum haben Eingabe und Ausgabe nicht denselben Preis?
+      - Fasse alles in einem Satz zusammen.
 
   cache_claude:
     title_text: Der Cache von Claude (optional)
