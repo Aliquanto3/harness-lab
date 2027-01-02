@@ -464,23 +464,139 @@ def test_a_second_local_model_stopped_leaves_the_first_one_loaded(bench):
     )
 
 
-def test_neither_local_model_loads_the_sub_agent_goes_back_and_says_why(bench):
+def refused_delegation(b: Bench, cloud: str) -> None:
+    """A turn whose delegation fails: nothing of the sub-agent's leaves for a cloud model."""
+    for brick in ("tools", "subagent"):  # a reset turned them off
+        b.session.set_brick(brick, True)
+    events = run(b.session, "Quelles décisions ?")
+    (ended,) = of(events, "subagent_ended")
+    assert (ended.payload["status"], ended.payload["calls"]) == ("error", 0)
+    why = "Le modèle local « A » n'est pas chargé pour le sous-agent"
+    assert why in of(events, "tool_ended", "main")[0].payload["error_text"]
+    assert of(events, "model_call_started", "sub1") == []
+    assert of(events, "outbound_request", "sub1") == []
+    bodies = b.clouds.bodies(cloud)
+    assert len(bodies) == 2 and status(events) == "completed"  # the main agent's calls only
+    assert all(body["messages"][-1]["content"] != TASK for body in bodies)
+
+
+def test_neither_local_model_loads_the_choice_stays_and_nothing_leaves(bench):
     b = under_cloud(bench, fail=("B",))
     b.choose(b.local("A"))
     b.tracker.fail = ("A", "B")  # its file left meanwhile
 
     assert b.choose(b.local("B")) == "error"
 
-    assert b.tracker.open == set() and b.session._subagent_target is ACTIVE
-    assert card()["target_id"] == "active"
+    assert b.tracker.open == set() and b.session.state == "idle"
+    assert card()["target_id"] == b.local("A") and saved() == {"model": b.local("A")}
     why = card()["note_text"]
-    assert why.startswith(
-        "Le sous-agent est revenu au même modèle que l'agent principal : « A » n'a pas pu être "
-        "rechargé. "
+    assert why.startswith("« A » n'a pas pu être rechargé pour le sous-agent. ")
+    assert why.endswith(
+        " Le sous-agent garde ce choix et n'envoie rien à un modèle cloud : la délégation échoue "
+        "tant que vous n'avez pas choisi de nouveau un modèle dans la brique Sous-agent."
     )
-    assert why.endswith("part donc vers le modèle cloud de l'agent principal.")
     assert last("model_load_ended")["reason_text"] == why
     assert b.session._load_registry.holder() == "mistral-small-latest"
+    assert (node()["hosting"], node()["available"]) == ("local", False) and not crossing()
+    refused_delegation(b, "mistral")
+
+    b.tracker.fail = ()
+    assert b.choose(b.local("A")) == "ok"  # chosen again: loaded, the reason gone
+    assert b.tracker.open == {"A"} and card()["note_text"] is None
+
+
+def test_a_stopped_second_model_and_a_former_one_gone_send_nothing(bench):
+    b = under_cloud(bench)
+    b.choose(b.local("A"))
+    fresh = b.paths["B"] = b.paths["B"].replace("B.gguf", "D.gguf")
+    with open(fresh, "wb") as file:
+        file.write(b"placeholder")
+    b.session.probe_local = lambda path, cancel: None if b.session.stop() else "pas arrêté"
+    b.tracker.fail = ("A",)
+
+    assert b.choose(f"local:{fresh}") == "cancelled"
+
+    assert b.tracker.open == set() and card()["target_id"] == b.local("A")
+    assert card()["note_text"].startswith("« A » n'a pas pu être rechargé pour le sous-agent. ")
+    refused_delegation(b, "mistral")
+
+
+def test_from_one_cloud_model_to_another_a_local_one_gone_sends_nothing(bench):
+    b = under_cloud(bench)
+    b.clouds.providers["groq"] = Provider(tool("delegate", "p1", task=TASK), said("Voilà."))
+    b.choose(b.local("A"))
+    b.tracker.fail = ("A",)
+
+    assert b.switch("cloud:groq") == "ok"
+
+    assert b.tracker.open == set() and card()["target_id"] == b.local("A")
+    assert card()["note_text"].startswith("Le modèle local « A » n'est pas chargé")
+    refused_delegation(b, "groq")
+
+
+def test_the_local_choice_comes_back_with_a_cloud_main_agent(bench):
+    """Set aside beside a local main agent, never lost: a cloud one again would read for it."""
+    b = under_cloud(bench)
+    b.choose(b.local("A"))
+    b.switch("B")
+    assert b.session._subagent_target is ACTIVE
+
+    assert b.switch(MISTRAL) == "ok"
+
+    assert b.tracker.open == {"A"} and not b.tracker.overlap
+    assert card()["target_id"] == b.local("A") and card()["note_text"] is None
+
+    b.switch("B")
+    b.tracker.fail = ("A",)
+    b.switch(MISTRAL)
+    assert b.tracker.open == set() and card()["target_id"] == b.local("A")
+    refused_delegation(b, "mistral")
+
+
+def test_the_way_back_to_the_cloud_model_sends_nothing_of_the_sub_agents(bench):
+    """E119: the session goes back to the cloud model by itself, without any choice."""
+    b = under_cloud(bench)
+    b.choose(b.local("A"))
+    b.switch("B")
+    b.tracker.fail = ("A",)
+
+    def refuse(*args, **kwargs):  # noqa: ANN002, ANN003, ANN202
+        raise UnsupportedArchitecture("http://127.0.0.1:1", "qwen35", "détail")
+        yield
+
+    b.tracker.engines["B"].complete = refuse
+    run(b.session, "Bonjour")
+    b.session.join()
+
+    assert b.session.active_model()["id"] == "mistral" and b.clouds.bodies("mistral") == []
+    assert card()["target_id"] == b.local("A")
+    refused_delegation(b, "mistral")
+
+
+def test_a_choice_made_beside_a_local_main_agent_replaces_the_one_set_aside(bench):
+    b = under_cloud(bench)
+    b.choose(b.local("A"))
+    b.switch("B")
+    b.choose("active")
+
+    b.switch(MISTRAL)
+
+    assert b.session._subagent_target is ACTIVE and b.tracker.open == set()
+
+
+def test_an_undone_reset_gives_back_the_choice_set_aside(bench):
+    b = under_cloud(bench)
+    b.choose(b.local("A"))
+    b.session._subagent_setting = "active"  # as if the choice had not been saved
+    b.switch("B")
+
+    assert b.session.reset() is True
+    assert card()["note_text"] is None
+    b.session.undo_erase()
+    assert card()["note_text"].startswith("Le sous-agent est revenu au même modèle")
+    b.switch(MISTRAL)
+
+    assert b.tracker.open == {"A"} and card()["target_id"] == b.local("A")
 
 
 def test_the_former_local_model_over_the_budget_is_not_loaded_again(bench):
@@ -499,7 +615,7 @@ def test_the_former_local_model_over_the_budget_is_not_loaded_again(bench):
     b.session._engine_factory = heavy
     assert b.choose(b.local("B")) == "error"
 
-    assert b.tracker.open == set() and b.session._subagent_target is ACTIVE
+    assert b.tracker.open == set() and card()["target_id"] == b.local("A")
     assert "1,0 Go" in card()["note_text"] and "budget de 4,0 Go" in card()["note_text"]
 
 
@@ -542,7 +658,7 @@ def test_a_failed_local_sub_agent_never_reloads_the_main_model(bench):
     b.choose(b.local("A"))
 
     def refuse(*args, **kwargs):  # noqa: ANN002, ANN003, ANN202
-        raise UnsupportedArchitecture("architecture inconnue", "détail")
+        raise UnsupportedArchitecture("http://127.0.0.1:1", "qwen35", "détail")
         yield
 
     b.tracker.engines["A"].complete = refuse

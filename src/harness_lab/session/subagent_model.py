@@ -3,7 +3,8 @@ cloud model, or a local one while the main agent is a cloud model.
 
 `SubagentModel` is a part of `AppSession` (all its state is the session's). The choice is made
 in `idle` only; a cloud model needs its warning confirmed in the session. A target that cannot
-be called fails the delegation with its reason: never another model in its place.
+be called fails the delegation with its reason: never another model in its place. A local model
+chosen for the sub-agent never turns into the main agent's cloud model by itself.
 """
 
 from __future__ import annotations
@@ -77,7 +78,9 @@ class SubagentModel:
         # The cloud models whose warning was confirmed in this session, by id.
         self._cloud_confirmed: set[str] = set()
         self._local_target: LocalModel | None = None  # the sub-agent's own, when loaded
-        self._subagent_note: Message | None = None  # why the session changed the choice itself
+        self._subagent_note: Message | None = None  # what the session did to the choice itself
+        # The local model chosen, set aside while the main agent is a local one (`_back_to_same`).
+        self._subagent_aside: ModelTarget | None = None
         self._targets_shown: list[tuple[str, bool]] | None = None  # `targets_changed`
         # Bound to the diagnostic by `create_app`: this workstation's models, and its probe.
         self.local_candidates: Callable[[], list[Any]] = lambda: []
@@ -260,12 +263,14 @@ class SubagentModel:
 
     def _subagent_choice_card(self) -> dict[str, Any]:
         """The brick's choice: the models, the chosen one, and why a delegation would fail (or
-        why the session went back to the main agent's model)."""
+        why the session went back to the main agent's model, or could not load it again)."""
         rows, target = self._subagent_targets(), self._subagent_now()
         self._targets_shown = [(r["target_id"], r["available"]) for r in rows]
         note = self._subagent_note
         if target.kind != "active":
-            note = self._subagent_unavailable(target, self._subagent_known_tools()) or note
+            reason = self._subagent_unavailable(target, self._subagent_known_tools())
+            kept = target.kind == "local" and reason is not None and note is not None
+            note = note if kept else reason  # `former_failed` says more than « not loaded »
         return {"target_choices": rows, "target_id": target.target_id, "note_text": note}
 
     def targets_changed(self) -> None:
@@ -343,11 +348,16 @@ class SubagentModel:
                 raise SendRefused(self._refusal_reason())
             if target.entry is not None and confirmed:
                 self._cloud_confirmed.add(target.entry.id)
-            self._subagent_target, self._subagent_note = target, None
+            self._take_target(target)
             unloaded = self._unload_local()
         notice = self._save_subagent(target)
         self._subagent_changed(unloaded)
         return notice or self._chosen_text(target), None
+
+    def _take_target(self, target: ModelTarget, note: Message | None = None) -> None:
+        """Under `_lock`: `target` is the sub-agent's from now on, nothing set aside."""
+        self._subagent_target, self._subagent_note = target, note
+        self._subagent_aside = None
 
     def _chosen_text(self, target: ModelTarget) -> Message:
         if target.kind == "active":
@@ -389,7 +399,7 @@ class SubagentModel:
             raise TargetRefused(refusal)
         if self._loaded_local(target) is not None:  # loaded already: only the choice changes
             with self._lock:
-                self._subagent_target, self._subagent_note = target, None
+                self._take_target(target)
             notice = self._save_subagent(target) if save else None
             self._subagent_changed(False)
             return notice or self._chosen_text(target), None
@@ -467,9 +477,10 @@ class SubagentModel:
         self, former: ModelChoice, choice: ModelChoice, status: str, reason: Any
     ) -> tuple[str, Any]:
         """`choice` did not load (`status`, `reason`), `former`, released for it, was the
-        sub-agent's: loaded again within the budget, else the target goes back to « même
-        modèle » and the brick says why, never a choice left that cannot run. « Arrêter » does
-        not stop it. Returns the load's status and reason; never raises."""
+        sub-agent's: loaded again within the budget, else it stays the target, not loaded: the
+        brick says why and a delegation fails, since « même modèle » would send to the main
+        agent's cloud model what the learner kept on this workstation. « Arrêter » does not stop
+        it. Returns the load's status and reason; never raises."""
         with self._lock:
             self._load_cancel = None
         target = ModelTarget(f"local:{former.ref}", "local")
@@ -477,12 +488,12 @@ class SubagentModel:
             self._open_for_subagent(target, former, CancelToken())
         except Exception as exc:  # noqa: BLE001 - AD-16: the main agent goes on
             cause = getattr(exc, "reason_text", None) or str(exc) or type(exc).__name__
-            back = Message(
+            kept = Message(
                 "session.subagent.former_failed", label=former.label, cause=sentence(cause)
             )
             with self._lock:
-                self._subagent_target, self._subagent_note = ACTIVE, back
-            return status, back
+                self._take_target(target, kept)
+            return status, kept
         finally:
             self._vram_pending = None
         if status == "cancelled":
@@ -526,7 +537,7 @@ class SubagentModel:
             stopped = cancel.cancelled
             if not stopped:
                 self._local_target = local
-                self._subagent_target, self._subagent_note = target, None
+                self._take_target(target)
         if stopped:
             local.engine.close()
             return False
@@ -536,14 +547,17 @@ class SubagentModel:
     def _follow_main_model(self) -> None:
         """At the end of a load of the main agent's model, still in `model_load` (its release
         closed the sub-agent's local one): beside a cloud model, the sub-agent's is loaded
-        again; beside a local one, the target goes back to « même modèle », and says why."""
-        target = self._subagent_target
+        again; beside a local one, the target goes back to « même modèle », and says why. The
+        local choice set aside then is the target again once the main agent is back on a cloud
+        model (chosen, or E119's way back): what it reads stays on this workstation."""
+        target = self._subagent_aside or self._subagent_target
         if target.kind != "local" or self._engine is None:
             return
-        if self._cloud is None:
-            self._back_to_same()
-            return
         with self._lock:
+            if self._cloud is None:
+                self._back_to_same(target)
+                return
+            self._take_target(target)  # before its load: a failure leaves it, not loaded
             self._load_cancel = CancelToken()
         try:
             self._load_local(target, self._local_choice(target), False)
@@ -551,22 +565,23 @@ class SubagentModel:
             with self._lock:
                 self._load_cancel = None
 
-    def _back_to_same(self) -> None:
-        self._subagent_target = ACTIVE
-        self._subagent_note = Message("session.subagent.back_to_same")
+    def _back_to_same(self, chosen: ModelTarget) -> None:
+        """Under `_lock`: `chosen`, a local model, set aside beside a local main agent."""
+        self._take_target(ACTIVE, Message("session.subagent.back_to_same"))
+        self._subagent_aside = chosen
 
     def _reset_subagent(self) -> None:
         """Under `_lock`, a reset: the target of the settings again, as a launch would take it.
         Its cloud warning follows the main agent's rule: a cloud model still in use after the
         reset is not confirmed again, one that the reset brings in place of another is."""
         former = self._subagent_target.target_id
-        self._subagent_target, self._subagent_note = self._read_target(self._subagent_setting), None
+        self._take_target(self._read_target(self._subagent_setting))
         entry = self._subagent_target.entry
         if entry is not None and self._subagent_target.target_id != former:
             self._cloud_confirmed.discard(entry.id)
         if self._subagent_target.kind == "local" and self._engine is not None:
             if self._cloud is None:
-                self._back_to_same()
+                self._back_to_same(self._subagent_target)
 
     def _settle_local(self) -> None:
         """After a reset or its undo, in `idle`: the sub-agent's local model released when it

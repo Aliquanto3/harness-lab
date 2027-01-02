@@ -434,7 +434,7 @@ session:
     # A former local model loaded again after another one failed or was stopped, or not.
     restored: "“{label}” could not be loaded for the sub-agent. {cause} The sub-agent keeps “{previous}”."
     stopped_restored: "Loading stopped: the sub-agent keeps “{label}”."
-    former_failed: "The sub-agent went back to the same model as the main agent: “{label}” could not be loaded again. {cause} What the sub-agent reads is therefore sent to the main agent's cloud model."
+    former_failed: "“{label}” could not be loaded again for the sub-agent. {cause} The sub-agent keeps this choice and sends nothing to a cloud model: delegation fails until you choose a model again in the Sub-agent brick."
   # L2: why a model other than the active one cannot be called.
   targets:
     unavailable:
