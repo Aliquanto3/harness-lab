@@ -643,3 +643,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 14:19 · K6 · CI · rouge (test_content_language, « Orchestrierung » cité en allemand seulement), corrigé, 152 tests verts ; CI relancée · 8aa39ff6
 - 2027-01-02 14:19 · K10 · décision · Anaël valide la phrase affichée pendant un scénario guidé ; ajout confié à l'agent · a6db2721
 - 2027-01-02 14:21 · K10 · second-avis · 2 medium (GET /api/security joindrait GitHub, correction confiée à l'agent ; vrai garde-fou jamais joué en CI), 3 low à trancher en revue (outil GitHub de lecture au nom inconnu, défi 2 compté avant l'envoi, scénario resté actif : phrase validée) · a6db2721
+- 2027-01-02 14:21 · J9 · dev · PR 450 ouverte ; E2E 238/0 ; aucun appel réel ; second avis lancé ; défaut antérieur à corriger à part : enregistrer une clé échoue sous Windows si api_keys.json est lu au même moment (config._replace_api_keys) ; E2E « other_models rag » en échec aussi sur main · f5592e55
