@@ -120,6 +120,8 @@ def rule_text(kind: str, params: dict[str, Any], lang: str) -> str:
         return msg("agent_eval.rule.model_calls_max", lang, count=params["max"])
     if kind == "tool_called" and params.get("before"):
         return msg("agent_eval.rule.tool_called_before", lang, **params)
+    if kind == "subagent_called" and params.get("role"):
+        return msg("agent_eval.rule.subagent_called_role", lang, role=params["role"])
     if kind == "hook_decided":
         hook = str(params["hook"]).upper()
         return msg(f"agent_eval.rule.hook_{params['decision']}", lang, hook=hook)
@@ -223,10 +225,13 @@ def _hook_decided(c: HookDecidedCheck, j: _Journal, lang: str) -> CheckVerdict:
 
 def _subagent_called(c: SubagentCalledCheck, j: _Journal, lang: str) -> CheckVerdict:
     assert j.witness is not None
-    found = j.of("subagent_started")
-    if found:
-        return _verdict(c, True, msg("agent_eval.subagent_called.passed", lang), found[0].seq)
-    return _verdict(c, False, msg("agent_eval.subagent_called.failed", lang), j.witness.seq)
+    found = [e for e in j.of("subagent_started") if c.role in (None, e.payload.get("role_id"))]
+    key = "passed" if found else "failed"
+    if c.role is None:
+        reason = msg(f"agent_eval.subagent_called.{key}", lang)
+    else:
+        reason = msg(f"agent_eval.subagent_called.{key}_role", lang, role=c.role)
+    return _verdict(c, bool(found), reason, found[0].seq if found else j.witness.seq)
 
 
 def _turn_completed(c: TurnCompletedCheck, j: _Journal, lang: str, case: AgentCase) -> CheckVerdict:

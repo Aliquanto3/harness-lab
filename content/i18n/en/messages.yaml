@@ -423,6 +423,16 @@ session:
     unknown_tools: "[subagent] tools names unknown tools: {tools}."
     known_tools: "Tools of the Tools brick: {tools}."
     ignored: "These names are ignored: the sub-agent only has the known and enabled tools."
+    # P3: the agents catalog, `content/agents/*.md`.
+    role_invalid: "The role file content/{file} is missing or invalid."
+    role_dropped: "This role is ignored; the other roles and delegation without a role work."
+    role_in_french: "The French text of this role replaces it; the role works."
+    role_unknown_tools: "The role “{role}” names unknown tools: {tools}."
+    role_cause:
+      front_matter: "a YAML header between two “---” lines is expected, then the role's prompt."
+      id: "`id` is “{found}”, “{expected}” is expected (the file's name)."
+      missing: "the translation does not exist."
+      differs: "`tools` or `report_requires_tool` differs from the French file."
     # L3: the model the sub-agent runs on.
     same: "Same model as the main agent"
     chosen: "The sub-agent will use “{label}” from the next delegation."
@@ -1022,6 +1032,16 @@ todos:
 delegation:
   outside_turn: "Delegation impossible outside a turn."
   empty_task: "The sub-agent's task is empty: describe it in the “task” argument."
+  # P3: the sub-agents with a role (`ask_*` is read by the sub-agent).
+  unknown_role: "The role “{role}” does not exist. Possible roles: {roles}. Delegate again with one of them, or without “role”."
+  role_without_tool: "The role “{role}” requires a tool, and none of its own is enabled ({tools}). Delegate to another role, or answer without this result."
+  report:
+    empty: "empty report"
+    no_tool: "no tool called, although the role requires it"
+    ask_empty: "Your report is refused: it is empty. Do the task you were given, then answer with your report."
+    ask_no_tool: "Your report is refused: you called no tool, and your role requires it. First call one of your tools ({tools}), then answer with your report."
+    twice: "its report was refused twice ({why})."
+    no_call_left: "its report was refused ({why}), and its bound of {max} model calls leaves no call to ask again."
   interrupted: "the sub-agent stopped."
   stopped: "delegation stopped."
   hook_blocked: "the hook “{label}” blocked its model call."
@@ -2919,6 +2939,8 @@ agent_eval:
   subagent_called:
     passed: "sub-agent called"
     failed: "sub-agent never called"
+    passed_role: "sub-agent called with the role “{role}”"
+    failed_role: "no sub-agent called with the role “{role}”"
   turn_completed:
     passed: "turns finished without error"
     status: "a turn ended as “{status}”"
@@ -2948,6 +2970,7 @@ agent_eval:
     hook_block: "The hook {hook} blocks"
     hook_ask_human: "The hook {hook} asks for approval"
     subagent_called: "The sub-agent is called"
+    subagent_called_role: "The sub-agent is called with the role “{role}”"
     turn_completed: "The turn ends without an error"
     model_calls_max:
       one: "{count} model call at most"

@@ -392,9 +392,9 @@ Règles de dépendance ajoutées :
   - **Hooks.** Il déclenche `before_model_call`, `before_tool` et `after_tool`, jamais `on_user_message` ni `on_turn_end`.
   - **Contexte.** Une brique déclare `contributes_to` (`main` seul par défaut). Le contexte du sous-agent contient :
     - le gabarit ;
-    - un prompt système du sous-agent, dans `content/` ;
+    - un prompt système du sous-agent, dans `content/`, ou celui de son rôle (`content/agents/{role}.md`, P3) ;
     - la tâche ;
-    - les outils listés par la brique sous-agent (lecture de page web par défaut).
+    - les outils listés par la brique sous-agent (lecture de page web par défaut) ; un rôle les restreint, sans jamais en ajouter.
 
     AD-9 s’y applique, avec son propre événement de dépassement.
   - **Résultat.** Seul le résultat entre dans le contexte principal, en `subagent_result`.

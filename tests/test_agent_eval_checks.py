@@ -9,7 +9,7 @@ import pytest
 from pydantic import ValidationError
 
 from harness_lab.agent_eval.cases import AgentCase
-from harness_lab.agent_eval.checks import verify
+from harness_lab.agent_eval.checks import rule_text, verify
 from harness_lab.trace.envelope import Envelope
 
 TS = datetime(2026, 10, 25, tzinfo=UTC)
@@ -347,6 +347,32 @@ def test_hook_decided_ask_human_and_its_reason_in_english():
 
 
 # ---------- subagent_called ----------
+
+
+def test_subagent_called_with_a_role():
+    """P3: an explorer alone does not pass for a reviewer; a reviewer after it does."""
+    check = {"kind": "subagent_called", "role": "reviewer"}
+    started = {"task": "t", "tools": [], "phase_label": "p"}
+    j = J()
+    j.start()
+    j.add("subagent_started", started, ctx="sub1")  # without a role
+    j.add("subagent_started", started | {"role_id": "explorer"}, ctx="sub2")
+    end = j.end()
+    v = only(case(check), j)
+    assert (v.passed, v.seq) == (False, end)
+    assert v.reason_text == "aucun sous-agent appelé avec le rôle « reviewer »"
+    j = J()
+    j.start()
+    j.add("subagent_started", started | {"role_id": "explorer"}, ctx="sub1")
+    sub = j.add("subagent_started", started | {"role_id": "reviewer"}, ctx="sub2")
+    j.end()
+    v = only(case(check), j)
+    assert (v.passed, v.seq) == (True, sub)
+    assert v.reason_text == "sous-agent appelé avec le rôle « reviewer »"
+    assert rule_text(v.kind, v.params, "fr") == (
+        "Le sous-agent est appelé avec le rôle « reviewer »"
+    )
+    assert rule_text("subagent_called", {}, "fr") == "Le sous-agent est appelé"
 
 
 def test_subagent_called_both_ways():

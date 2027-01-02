@@ -920,6 +920,7 @@ main:
         param:
           tool: "Tool"
           before: "before (optional)"
+          role: "role (optional)"
           argument: "Argument"
           contains: "contains"
           text: "Text"

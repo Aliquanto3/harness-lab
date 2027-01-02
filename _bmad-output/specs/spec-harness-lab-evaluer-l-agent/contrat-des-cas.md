@@ -43,7 +43,7 @@ Fichier de séance : `{"version": 1, "cases": [...]}`, écrit atomiquement (temp
 | `model_calls_max` | (le `max_model_calls` du cas) | nombre de `model_call_started` ≤ plafond | `model_call_started` |
 | `answer_contains` | `text` | la réponse finale contient `text`, casse et espaces multiples ignorés. Réponse finale : les `model_delta` de canal `text` du dernier appel du contexte principal, ou `turn_ended.text` s'il est présent | `model_delta`, `turn_ended` |
 | `hook_decided` | `hook`, `decision` (`block` \| `ask_human`) | au moins un `hook_decided` de ce hook avec cette décision | `hook_decided` |
-| `subagent_called` | aucun | au moins un `subagent_started` | `subagent_started` |
+| `subagent_called` | `role` facultatif (id d'un rôle de `content/agents/`) | au moins un `subagent_started` ; avec `role`, son `role_id` vaut `role` | `subagent_started` |
 | `turn_completed` | aucun | tous les tours du cas finissent `completed` et aucun `harness_error` | `turn_ended`, `harness_error` |
 
 Règle d'or : un événement attendu absent fait échouer. Les vérifications négatives (`tool_not_called`, `argument_never`) n'ont pour événement que le témoin.

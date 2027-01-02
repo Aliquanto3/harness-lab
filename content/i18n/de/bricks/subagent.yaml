@@ -32,3 +32,12 @@ explanation_text:
       - "delegate ist ein Meta-Tool: ein Tool, das die Aufgabe übergibt, ohne selbst zu handeln."
       - "Die Tools des Sub-Agenten sind die aktivierten Tools des Bausteins Tools."
       - "Die Hooks gelten auch für den Sub-Agenten, vor jedem Modellaufruf und vor und nach jedem Tool: **Der Schutz sensibler Dateien und die menschliche Freigabe überwachen ihn** wie den Haupt-Agenten."
+  - title_text: "Mehr dazu: die Rollen"
+    fold: true
+    blocks:
+      - "Der Haupt-Agent kann eine Rolle wählen. Jede Rolle hat ihren eigenen System-Prompt und ihre Tools:"
+      - - "**Erkunder**: sucht Fakten mit seinen Tools und nennt ihre Quelle."
+        - "**Prüfer**: prüft einen Text und listet seine Fehler auf."
+        - "**Verfasser**: schreibt einen Text aus den gegebenen Angaben."
+      - "Der Harness lehnt einen leeren Bericht ab, ebenso einen Bericht des Erkunders ohne Tool-Aufruf. Er fragt den Sub-Agenten ein zweites Mal, danach schlägt die Delegation fehl."
+      - "HarnessLab hat nicht gemessen, ob ein kleines lokales Modell die richtige Rolle wählt."

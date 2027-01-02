@@ -159,6 +159,21 @@ def reasoning_wrap(template: str) -> tuple[str, str] | None:
     return (before, middle) if head + wrapped in kept else None
 
 
+@cache
+def writes_empty_reasoning(template: str) -> bool:
+    """P3: whether `template`, whose `reasoning_wrap` is known, writes that block in the turn
+    itself around an empty reasoning, before a tool's reply (Qwen3.5: yes; Qwen3: no)."""
+    wrap = reasoning_wrap(template)
+    if wrap is None:
+        return False
+    answer = {"role": "assistant", "content": _PROBE_TEXT, "reasoning_content": ""}
+    steps = [{"role": "user", "content": "Q"}, answer, {"role": "tool", "content": "R"}]
+    try:
+        return f"{wrap[0]}{wrap[1]}{_PROBE_TEXT}" in render_template(template, steps)
+    except Exception:  # noqa: BLE001 - as `reasoning_wrap`
+        return False
+
+
 # ---------- attribution ----------
 
 

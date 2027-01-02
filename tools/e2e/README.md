@@ -818,7 +818,8 @@ haut) :
 
 - `agent_case` (story 3, « En faire un cas ») : le bouton sous un tour terminé, le tiroir
   pré-rempli depuis le journal (prompt, outil `get_datetime`, historique à zéro), le verdict
-  « échoue bien » puis « ne peut pas échouer » sans appel au modèle, « Abandonner les
+  « échoue bien » puis « ne peut pas échouer » sans appel au modèle, le rôle facultatif de « Sous-agent
+  appelé » (P3), « Abandonner les
   modifications ? », l'erreur sous un symptôme vide, le cas écrit dans `agent_cases.json`
   (provenance `séance`) et intact après « Vider la conversation » et « Réinitialiser », la note
   d'un tour arrêté, le tiroir en anglais et en allemand, « Ouvrir Évaluation » proposé après

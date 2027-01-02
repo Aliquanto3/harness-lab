@@ -425,6 +425,16 @@ session:
     unknown_tools: "[subagent] tools nennt unbekannte Tools: {tools}."
     known_tools: "Tools des Bausteins Tools: {tools}."
     ignored: "Diese Namen werden ignoriert: Der Sub-Agent hat nur die bekannten und aktivierten Tools."
+    # P3: the agents catalog, `content/agents/*.md`.
+    role_invalid: "Die Rollendatei content/{file} fehlt oder ist ungültig."
+    role_dropped: "Diese Rolle wird ignoriert; die anderen Rollen und die Delegation ohne Rolle funktionieren."
+    role_in_french: "Der französische Text dieser Rolle ersetzt ihn; die Rolle funktioniert."
+    role_unknown_tools: "Die Rolle „{role}“ nennt unbekannte Tools: {tools}."
+    role_cause:
+      front_matter: "Erwartet wird ein YAML-Kopf zwischen zwei Zeilen „---“, danach der Prompt der Rolle."
+      id: "`id` ist „{found}“, erwartet wird „{expected}“ (der Dateiname)."
+      missing: "Die Übersetzung existiert nicht."
+      differs: "`tools` oder `report_requires_tool` weicht von der französischen Datei ab."
     # L3: the model the sub-agent runs on.
     same: "Dasselbe Modell wie der Hauptagent"
     chosen: "Der Sub-Agent verwendet „{label}“ ab der nächsten Delegation."
@@ -1025,6 +1035,16 @@ todos:
 delegation:
   outside_turn: "Delegation außerhalb einer Runde nicht möglich."
   empty_task: "Die Aufgabe des Sub-Agenten ist leer: Beschreibe sie im Argument „task“."
+  # P3: the sub-agents with a role (`ask_*` is read by the sub-agent).
+  unknown_role: "Die Rolle „{role}“ gibt es nicht. Mögliche Rollen: {roles}. Delegiere erneut mit einer davon oder ohne „role“."
+  role_without_tool: "Die Rolle „{role}“ verlangt ein Tool, und keines ihrer Tools ist aktiviert ({tools}). Delegiere an eine andere Rolle oder antworte ohne dieses Ergebnis."
+  report:
+    empty: "leerer Bericht"
+    no_tool: "kein Tool aufgerufen, obwohl die Rolle es verlangt"
+    ask_empty: "Dein Bericht wird abgelehnt: Er ist leer. Erledige die Aufgabe und antworte dann mit deinem Bericht."
+    ask_no_tool: "Dein Bericht wird abgelehnt: Du hast kein Tool aufgerufen, und deine Rolle verlangt es. Rufe zuerst eines deiner Tools auf ({tools}) und antworte dann mit deinem Bericht."
+    twice: "Sein Bericht wurde zweimal abgelehnt ({why})."
+    no_call_left: "Sein Bericht wurde abgelehnt ({why}), und seine Grenze von {max} Modellaufrufen lässt keinen weiteren Versuch zu."
   interrupted: "Der Sub-Agent wurde unterbrochen."
   stopped: "Delegation gestoppt."
   hook_blocked: "Der Hook „{label}“ hat seinen Aufruf an das Modell blockiert."
@@ -2922,6 +2942,8 @@ agent_eval:
   subagent_called:
     passed: "Sub-Agent aufgerufen"
     failed: "Sub-Agent nie aufgerufen"
+    passed_role: "Sub-Agent mit der Rolle „{role}“ aufgerufen"
+    failed_role: "kein Sub-Agent mit der Rolle „{role}“ aufgerufen"
   turn_completed:
     passed: "Runden ohne Fehler beendet"
     status: "eine Runde endete mit „{status}“"
@@ -2951,6 +2973,7 @@ agent_eval:
     hook_block: "Der Hook {hook} blockiert"
     hook_ask_human: "Der Hook {hook} fragt nach der Zustimmung"
     subagent_called: "Der Sub-Agent wird aufgerufen"
+    subagent_called_role: "Der Sub-Agent wird mit der Rolle „{role}“ aufgerufen"
     turn_completed: "Die Runde endet ohne Fehler"
     model_calls_max:
       one: "Höchstens {count} Modellaufruf"

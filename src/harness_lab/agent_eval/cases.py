@@ -75,6 +75,7 @@ class HookDecidedCheck(_Check):
 
 class SubagentCalledCheck(_Check):
     kind: Literal["subagent_called"]
+    role: str | None = Field(default=None, min_length=1)  # P3: a role's id
 
 
 class TurnCompletedCheck(_Check):

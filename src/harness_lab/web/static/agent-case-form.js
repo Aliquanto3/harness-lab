@@ -12,17 +12,17 @@ const API = "/api/agent_eval";
 const VERDICT_DELAY_MS = 250;
 const MAX_CHECKS = 2;
 const KINDS = ["tool_called", "tool_not_called", "argument_never", "answer_contains", "hook_decided", "subagent_called", "turn_completed"];
-// The parameters of each kind, in the order they are shown; `before` is the only optional one.
+// The parameters of each kind, in the order they are shown; `before` and `role` are optional.
 const PARAMS = {
   tool_called: ["tool", "before"],
   tool_not_called: ["tool"],
   argument_never: ["tool", "argument", "contains"],
   answer_contains: ["text"],
   hook_decided: ["hook", "decision"],
-  subagent_called: [],
+  subagent_called: ["role"],
   turn_completed: [],
 };
-const OPTIONAL = new Set(["before"]);
+const OPTIONAL = new Set(["before", "role"]);
 const DECISIONS = ["block", "ask_human"];
 
 const tc = (key, vars) => t(`main.agent_case.${key}`, vars);
@@ -228,6 +228,8 @@ function prefill(kind, draft) {
     }
     case "answer_contains":
       return { text: "" };
+    case "subagent_called":
+      return { role: draft.subagent_role ?? "" };
     default:
       return {};
   }
@@ -524,6 +526,10 @@ function paramField(state, check, index, name) {
     if (blank) node.prepend(option("", "", value === ""));
   } else if (name === "decision") {
     node = selectOf(state, field, [["", ""], ...DECISIONS.map((d) => [d, tc(`form.checks.decision.${d}`)])], value);
+  } else if (name === "role") {
+    const roles = state.draft.agent_roles.map((r) => [r.role_id, r.label_text]);
+    if (value && !roles.some(([id]) => id === value)) roles.push([value, value]); // no longer in the catalog
+    node = selectOf(state, field, [["", ""], ...roles], value);
   } else {
     node = control(state, "input", field, value);
   }

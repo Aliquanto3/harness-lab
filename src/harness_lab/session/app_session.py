@@ -55,6 +55,7 @@ from harness_lab import memo as memo_md
 from harness_lab import memory as memory_file
 from harness_lab.agent_eval.cases import AgentCase
 from harness_lab.agent_eval.runs import Run
+from harness_lab.agents import AgentRole, load_agent_roles
 from harness_lab.bricks.contract import (
     BrickContent,
     BrickDeclaration,
@@ -95,6 +96,7 @@ from harness_lab.context.render import (
     render_context,
     verbatim,
     with_total,
+    writes_empty_reasoning,
 )
 from harness_lab.context.segments import (
     CompressedFrom,
@@ -768,6 +770,7 @@ class _SubContext:
     prompt: str
     tools: tuple[str, ...]
     target: ModelTarget = ACTIVE  # L2: the model it runs on, the active one by default
+    role: AgentRole | None = None  # P3: its role, which gave `prompt` and narrowed `tools`
 
 
 @dataclass
@@ -777,6 +780,16 @@ class _SubOutcome:
     status: str  # completed | limit | overflow | error | cancelled
     result: str = ""
     message_text: str = ""
+
+
+@dataclass
+class _SubReport:
+    """P3: what became of the report of a sub-agent with a role (`subagent_ended`).
+    `refused_text`: why the first refused one was, never that report; a second refusal's
+    reason is in the delegation's result."""
+
+    retries: int = 0
+    refused_text: str | None = None
 
 
 def _with_loaded(state: TurnState, loaded_in_turn: list[str]) -> TurnState:
@@ -1209,6 +1222,7 @@ class AppSession(
         # Always taken before `_lock`.
         self._memory_lock = threading.RLock()
         self._subagent_content: SubagentContent | None = None
+        self._agent_roles: dict[str, AgentRole] = {}  # P3: `content/agents/*.md`, by id
         # Story 19 (AD-11): sub-agents numbered over the session's life, never reset; the
         # running turn's frozen state and stop token, for `delegate`.
         self._subs = 0
@@ -2039,6 +2053,15 @@ class AppSession(
         n = self.cfg.subagent_max_calls
         return {
             "limits_text": self._t("session.bricks.subagent_limits", count=n, tools=tools),
+            "agent_roles": [  # P3: the tools each one may get, enabled or not
+                {
+                    "role_id": role.id,
+                    "label_text": role.label_text,
+                    "description_text": role.description_text,
+                    "tools": [n for n in self._subagent_known_tools() if n in role.tools],
+                }
+                for role in self._agent_roles.values()
+            ],
         } | self._subagent_choice_card()  # L3
 
     def _outbound_fr(self, brick_id: str, content: BrickContent | None) -> str | None:
@@ -4001,6 +4024,7 @@ class AppSession(
                     exc,
                     Message("session.content.unavailable.subagent"),
                 )
+            self._load_agent_roles()
         if "rag" in self._bricks:
             self._load_rag()
         if "compression" in self._bricks:
@@ -5849,6 +5873,7 @@ class AppSession(
         chat: bool = False,
         resend: str | None = None,
         wrap: tuple[str, str] | None = None,
+        wrap_empty: bool = True,
         cloud_id: str | None = None,
         tags: tuple[str, str] = THINK_TAGS,
         markers: list[str] | tuple[str, ...] = (),
@@ -5861,14 +5886,22 @@ class AppSession(
         only with `resend` (its `format`), an empty `content` omitted, `arguments` as the
         string emitted, a reply without `name`, and a malformed call's error sent as a `user`
         message. `wrap` (lot A, local mode): a past step rendered as it was produced
-        (`_as_produced`). A call's `extra` fields (Gemini's thought signature, under
-        `extra_content`) go back in chat mode only to the entry they are for: `extra_for`
-        equal to `cloud_id`; they never replace `id`, `type` nor `function`. So do a step's
-        reasoning blocks (`thinking_blocks`, native providers 3/5), with `thinking_for`;
+        (`_as_produced`), as is one before a message of the harness (P3, `role` `user`), which
+        makes it past for the template; without `wrap_empty` (`writes_empty_reasoning`), one
+        without reasoning keeps the form the calls before that message read, without the
+        block, except the answer right before it. A call's `extra` fields (Gemini's thought
+        signature, under `extra_content`) go back in chat mode only to the entry they are for:
+        `extra_for` equal to `cloud_id`; they never replace `id`, `type` nor `function`. So do a
+        step's reasoning blocks (`thinking_blocks`, native providers 3/5), with `thinking_for`;
         `markers` say which of their texts can be attributed (`verbatim`)."""
         memory = (SegmentKind.HISTORY, "short_memory", "short_memory.history")
+        asked = max((i for i, step in enumerate(steps) if step["role"] == "user"), default=-1)
         messages: list[dict[str, Any]] = []
         for i, step in enumerate(steps):
+            if step["role"] == "user":  # P3: the harness refuses a sub-agent's report
+                part = Part(SegmentKind.USER_MESSAGE, step["content"], "subagent", "core.harness")
+                messages.append({"role": "user", "content": [part]})
+                continue
             if step["role"] == "tool":
                 # G7: a skill loaded stays whole in the history, under its own brick, while
                 # it is loaded and enabled (`skills_whole`); unticked, its stub stays.
@@ -5914,7 +5947,8 @@ class AppSession(
                     step.get("component", "core.model"),
                 )
             )
-            if history and wrap is not None:
+            before = i < asked and (wrap_empty or i == asked - 1 or bool(step.get("reasoning")))
+            if (history or before) and wrap is not None:
                 answer = AppSession._as_produced(
                     Part(kind, step["content"], brick, component), step.get("reasoning", ""), wrap
                 )
@@ -6275,7 +6309,11 @@ class AppSession(
             if brick.id in effective and self._contributes(brick.id, "sub")
             for message in contributions.get(brick.id, ())
         ]
-        entry = self._target_entry(sub.target)
+        entry, local = self._target_entry(sub.target), self._loaded_local(sub.target)
+        caps, wrap, wrap_empty = local.caps if local is not None else self._caps, None, True
+        if not chat and caps is not None and caps.chat_template:
+            wrap = reasoning_wrap(caps.chat_template)
+            wrap_empty = writes_empty_reasoning(caps.chat_template)
         return [
             *head,
             *self._step_messages(
@@ -6284,6 +6322,8 @@ class AppSession(
                 group="sub",
                 chat=chat,
                 resend=resend if chat else None,
+                wrap=wrap,
+                wrap_empty=wrap_empty,
                 cloud_id=entry.id if chat and entry is not None else None,
                 tags=tags,
                 markers=self.cfg.cloud_markers if chat else (),
@@ -7090,11 +7130,21 @@ class AppSession(
             )
         if self._subagent_content is not None:
             text = self._subagent_content
+            properties = {"task": {"type": "string", "description": text.delegate.task}}
+            if self._agent_roles:  # P3: optional; without a catalog, the schema of before
+                roles = ", ".join(
+                    f"{r.id} ({r.description_text.rstrip('.')})" for r in self._agent_roles.values()
+                )
+                properties["role"] = {
+                    "type": "string",
+                    "enum": list(self._agent_roles),
+                    "description": text.delegate.role.format(roles=f"{roles}."),
+                }
             specs.append(
                 ToolSpec(
                     name=DELEGATE,
                     run=self._delegate,
-                    params={"task": "string"},
+                    params=dict.fromkeys(properties, "string"),
                     component="subagent.agent",
                     source="harness",
                     brick="subagent",
@@ -7102,9 +7152,7 @@ class AppSession(
                     description=text.delegate.description,
                     schema={
                         "type": "object",
-                        "properties": {
-                            "task": {"type": "string", "description": text.delegate.task}
-                        },
+                        "properties": properties,
                         "required": ["task"],
                     },
                     required=("task",),
@@ -7144,9 +7192,40 @@ class AppSession(
 
     # ---------- sub-agent (story 19, AD-10, AD-11) ----------
 
-    def _delegate(self, task: str) -> str:
+    def _load_agent_roles(self) -> None:
+        """P3: the agents catalog in the session's language, each fallback traced."""
+        self._agent_roles, problems = load_agent_roles(self._language)
+        for problem in problems:
+            effect = "role_in_french" if problem.in_french else "role_dropped"
+            self._error(
+                Message("session.subagent.role_invalid", file=problem.file),
+                problem.cause,
+                Message(f"session.subagent.{effect}"),
+            )
+
+    def _role_of(self, named: Any, tools: tuple[str, ...]) -> AgentRole | None:
+        """P3: the role `delegate` names, `None` without one. `named` is of any type: a
+        hook may rewrite the arguments after their check. Raises `DelegationFailed`, which the
+        main model reads, for an unknown role or one that requires a tool and has none of its
+        own among `tools`."""
+        role_id = "" if named is None else str(named).strip()
+        if not role_id:
+            return None
+        role = self._agent_roles.get(role_id)
+        if role is None:
+            roles = ", ".join(self._agent_roles) or self._t("tools.check.none")
+            raise DelegationFailed(
+                "delegation.unknown_role", "error", role=role_id[:60], roles=roles
+            )
+        if role.report_requires_tool and not set(role.tools) & set(tools):
+            own = ", ".join(role.tools) or self._t("tools.check.none")
+            raise DelegationFailed("delegation.role_without_tool", "error", role=role.id, tools=own)
+        return role
+
+    def _delegate(self, task: str, role: str = "") -> str:
         """`delegate` (AD-25): runs the sub-agent in `sub{n}`, on the same engine unless
-        another target is set (L2), and returns only its result. Always emits
+        another target is set (L2), and returns only its result. `role` (P3): its prompt and,
+        among the sub-agent's tools, its own; without one, a general sub-agent. Always emits
         `subagent_started` then `subagent_ended`, with `parent_step` the step of `delegate`; a
         failure raises `DelegationFailed` with its status, and the main turn goes on."""
         ctx, text = self._turn_ctx, self._subagent_content
@@ -7156,14 +7235,17 @@ class AppSession(
         if not task:
             raise DelegationFailed("delegation.empty_task", "error")
         state, cancel = ctx
+        agent = self._role_of(role, state.subagent_tools)
+        prompt, tools = text.prompt, state.subagent_tools
+        if agent is not None:  # never a tool `[subagent] tools` and the tools brick do not give
+            prompt, tools = agent.prompt, tuple(n for n in tools if n in agent.tools)
         self._subs += 1
-        sub = _SubContext(
-            f"sub{self._subs}", task, text.prompt, state.subagent_tools, self._subagent_now()
-        )
+        sub = _SubContext(f"sub{self._subs}", task, prompt, tools, self._subagent_now(), role=agent)
         journal = self._journal()
         started = time.monotonic()
         # `estimated`: chat mode, the context's figures not reconciled by `usage` (AD-4).
         figures = {"calls": 0, "context_tokens": 0, "kept_tokens": 0, "estimated": 0}
+        report = _SubReport()
         outcome = _SubOutcome("error", message_text=Message("delegation.interrupted"))
         # Story 7 (CAP-7): this delegation's own slice of the turn's costs, footprints and
         # tokens, taken by their length before and after (bounded by `subagent_max_calls`).
@@ -7192,10 +7274,11 @@ class AppSession(
                     "tools": list(sub.tools),
                     "phase_label": text.phase_label_text,
                     "model": self.subagent_model(sub.target),
-                },
+                }
+                | ({"role_id": agent.id, "role_text": agent.label_text} if agent else {}),
             )
             try:
-                outcome = self._run_subagent(sub, state, cancel, figures)
+                outcome = self._run_subagent(sub, state, cancel, figures, report)
             except Exception as exc:  # noqa: BLE001 - AD-16: the delegation fails, not the turn
                 self._error(
                     Message("delegation.error.message"), exc, Message("delegation.error.effect")
@@ -7233,6 +7316,14 @@ class AppSession(
                         "state_saved_bytes": saved.size_bytes if saved else None,
                         "state_restore_ms": restore_ms,
                     }
+                    | (
+                        {
+                            "report_retries": report.retries,
+                            "report_refused_text": report.refused_text,
+                        }
+                        if agent is not None
+                        else {}
+                    )
                     | (
                         {
                             "input_tokens": sum(t[0] for t in sub_tokens),
@@ -7307,6 +7398,14 @@ class AppSession(
                 Message("session.subagent.known_tools", tools=", ".join(sorted(known))),
                 Message("session.subagent.ignored"),
             )
+        for role in self._agent_roles.values():  # P3
+            if unknown := [n for n in role.tools if n not in known]:
+                names = ", ".join(unknown)
+                self._error(
+                    Message("session.subagent.role_unknown_tools", role=role.id, tools=names),
+                    Message("session.subagent.known_tools", tools=", ".join(sorted(known))),
+                    Message("session.subagent.ignored"),
+                )
 
     def _count_tokens(
         self, text: str, *, uncapped: bool = False, target: ModelTarget = ACTIVE
@@ -7340,12 +7439,15 @@ class AppSession(
         state: TurnState,
         cancel: CancelToken,
         figures: dict[str, int],
+        report: _SubReport,
     ) -> _SubOutcome:
         """AD-10, AD-11: the sub-agent's bounded loop, as the turn's (`_turn`) but in its own
         context: its calls on a counter of their own, the new attempts among them; the hooks
         `before_model_call`, `before_tool` and `after_tool`; no loading.
         Fills `figures` (`calls`, `context_tokens`) as it goes. L2: on `sub.target`; one that
-        cannot be called fails the delegation with its reason, nothing sent."""
+        cannot be called fails the delegation with its reason, nothing sent. P3: a role's
+        report may be refused and asked again once (`_refused_report`), in the same bounds;
+        `report` says so."""
         journal = self._journal()
         if (reason := self._subagent_unavailable(sub.target, sub.tools)) is not None:
             self._error(
@@ -7356,6 +7458,7 @@ class AppSession(
         turn_id, cid = current().turn_id or "", sub.context_id
         max_calls, max_retries = self.cfg.subagent_max_calls, self.cfg.tool_max_retries
         retries = step = 0
+        used_tool = False  # P3: a valid tool call was made, whatever came back
         steps: list[dict[str, Any]] = []
         previous: tuple[list[int], str] | None = None
         read_before: list[Segment] | None = None  # story 32: its previous call's segments
@@ -7419,7 +7522,35 @@ class AppSession(
                 )
             if not out.calls and out.malformed is None:
                 no_text = self._t("delegation.no_text")
-                return _SubOutcome("completed", result=out.text.strip() or no_text)
+                refused = self._refused_report(sub.role, out.text, used_tool)
+                if refused is None:
+                    return _SubOutcome("completed", result=out.text.strip() or no_text)
+                if cancel.cancelled:
+                    return stopped
+                why = self._t(f"delegation.report.{refused}")
+                report.refused_text = report.refused_text or why
+                if report.retries:
+                    return _SubOutcome(
+                        "error", message_text=Message("delegation.report.twice", why=why)
+                    )
+                if n == max_calls:
+                    self._emit_limit("sub_calls", max_calls)
+                    left = Message("delegation.report.no_call_left", why=why, max=max_calls)
+                    return _SubOutcome("limit", message_text=left)
+                report.retries += 1
+                if isinstance(rendered, RenderedContext):
+                    previous = (rendered.ids, out.raw)
+                # Never an empty reply, nor two `user` messages in a row: a provider may refuse.
+                steps.append(
+                    self._assistant_step(out)
+                    | {
+                        "content": out.text if out.text.strip() else no_text,
+                        "component": "core.model_sub",
+                    }
+                )
+                asked = self._t(f"delegation.report.ask_{refused}", tools=", ".join(sub.tools))
+                steps.append({"role": "user", "content": asked})
+                continue
             if isinstance(rendered, RenderedContext):
                 previous = (rendered.ids, out.raw)
 
@@ -7471,6 +7602,7 @@ class AppSession(
                                     out.raw, call.source, detail or "", reaction
                                 )
                         else:
+                            used_tool = True
                             ran = self._run_tool(call, spec, state, cancel, [], step_id, brick)
                             if ran is None:
                                 return stopped
@@ -7489,6 +7621,16 @@ class AppSession(
                 return stopped
         self._emit_limit("sub_calls", max_calls)
         return _SubOutcome("limit", message_text=Message("delegation.calls", max=max_calls))
+
+    @staticmethod
+    def _refused_report(role: AgentRole | None, text: str, used_tool: bool) -> str | None:
+        """P3: why the harness refuses the report of a sub-agent with a `role` (`empty`,
+        `no_tool`), `None` when it takes it; without a role, every report is taken."""
+        if role is None:
+            return None
+        if not text.strip():
+            return "empty"
+        return "no_tool" if role.report_requires_tool and not used_tool else None
 
     @staticmethod
     def _assistant_step(out: _ModelOutput) -> dict[str, Any]:
@@ -9020,6 +9162,8 @@ class AppSession(
         for brick_id, (attribute, load, args) in loaders.items():
             if brick_id in self._bricks and (text := again(load, *args)) is not None:
                 setattr(self, attribute, text)
+        if "subagent" in self._bricks:
+            self._load_agent_roles()
         # Languages (2/5): the interface's texts, in the new language for the reloaded page
         # (`None`, read again at its request, when neither file can be read).
         self._ui_texts = again(load_ui_texts)

@@ -768,7 +768,9 @@ def test_the_sub_agent_context_is_never_reranked(index):
         template=QWEN.decode("utf-8"),
         architecture="qwen35",
     )
-    session, rerankers = session_for(rerank_config(index), bricks=("rag", "subagent"), engine=qwen)
+    # The fake engine counts one token per byte: `delegate`, with its roles (P3), must fit.
+    values = rerank_config(index) | {"context": {"window": 16384, "near_limit_ratio": 0.8}}
+    session, rerankers = session_for(values, bricks=("rag", "subagent"), engine=qwen)
 
     events = turn(session, HOTEL)
 

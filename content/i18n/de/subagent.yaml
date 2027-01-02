@@ -10,6 +10,8 @@ delegate:
     Die Aufgabe des Sub-Agenten, vollständig und eigenständig: Er sieht die Unterhaltung
     nicht. Zum Beispiel: Lies die Datei guide_harnais.md und fasse sie in fünf einzeiligen
     Punkten zusammen, in höchstens 80 Wörtern.
+  role: >-
+    Optionale Rolle: {roles} Ohne Rolle ein allgemeiner Sub-Agent.
 phase_label_text: Aufruf des Sub-Agenten
 overflow_cause_text: >-
   Ursache: Der Kontext des Sub-Agenten ist voll, meist wegen des Ergebnisses eines Tools
