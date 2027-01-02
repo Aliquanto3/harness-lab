@@ -745,3 +745,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 17:11 · Q2 · rectificatif · la ligne « 553 verts, 2 ignorés » est fausse : groupe 2 = 360 verts, groupe 1 (user_docs, rag_lab, subagent_target) pas encore terminé · 24a55763
 - 2027-01-02 17:11 · Q2 · tests croisés sur main · groupe 1 : 222 passed, 2 skipped, 414 warnings in 212.02s (0:03:32) ; groupe 2 : 360 passed · 24a55763
 - 2027-01-02 17:12 · L4 · review · passe 2 : 2 medium corrigés (variable brute et seconde issue coupée dans la barre du haut) ; E2E rejoués après fusion de Q2 ; fusion si E2E et CI verts · 1e251619
+- 2027-01-02 17:17 · J10 · CI · verte · f5eb6a1e
