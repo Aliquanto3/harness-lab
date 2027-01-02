@@ -701,3 +701,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 15:57 · L3 · review · passe 2 : 2 medium corrigés (jamais de repli vers le cloud ; aller-retour cloud, local, cloud) ; passe 3 lancée · 0253a992
 - 2027-01-02 15:57 · L4 · dev · lancé (Sonnet), hl-w7, sur main + L3 ; 16,1 Go libres, non paginé 5,46 Go · 413fa649
 - 2027-01-02 15:58 · K10 · CI · verte · aa15746d
+- 2027-01-02 15:58 · K10 · fusion · PR #449 MERGED · 22d14c7b
