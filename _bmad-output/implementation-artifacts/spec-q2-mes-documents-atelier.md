@@ -27,7 +27,7 @@ Fiche : Q2 de `_bmad-output/specs/spec-harness-lab-v2-modeles-donnees/stories.ya
 
 ## Reports
 
-- J9 (embedding et reranking cloud) : à la fusion des deux, l'embedder et le reranker cloud de l'atelier devront passer par la même garde.
+- Q8 (embedding et reranking cloud dans l'atelier, aujourd'hui grisés par J9) : ils devront passer par la même garde. J9 fusionnée et vérifiée : avec un embedding cloud sur la brique, l'atelier vectorise « Mes documents » sur le poste (`test_cloud_embedding.py`).
 - L'export OTLP avec capture des textes envoie encore ceux de la copie de travail (antérieur à Q2).
 - Reconstruire graphe, RAPTOR et wiki avec un modèle local sur « Mes documents » : Q9.
 - Passages suspects : Q5. Questions de l'apprenant : Q4. PDF : Q18.
