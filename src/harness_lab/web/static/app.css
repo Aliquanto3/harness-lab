@@ -4576,29 +4576,69 @@ p.brick-pending {
    rule as V9: the frame is drawn inside the element, so it covers no neighbour and no box cuts
    it. Their padding is thinner than the answer's: the dashes alone, on the element's edge. */
 :is(.suggested-prompt, .turn-step-line, .brick-name, h2, .arch-hook-strip, .compact-choices,
-  #clear-conversation, #more-actions, #compare-turns, #trifecta-toggle, #harness-map-open, #gauge-bar).guide-target {
+  #clear-conversation, #more-actions, #compare-turns, #trifecta-toggle, #harness-map-open, #gauge-bar,
+  #pane-menu-toggle, #guide-count, #bar-spend-toggle, .site-nav a).guide-target {
   outline-width: 3px;
   outline-offset: -3px;
   box-shadow: none;
 }
 
-/* Projected, 4 px as elsewhere; a line of Orchestration has 3 px around its texts. */
-:root.projection :is(.suggested-prompt, .brick-name, h2, .arch-hook-strip, .compact-choices,
-  #clear-conversation, #more-actions, #compare-turns, #trifecta-toggle, #harness-map-open, #gauge-bar).guide-target {
+/* Projected, 4 px as elsewhere, but where the text has less room around it: 3 px. */
+:root.projection :is(.suggested-prompt, .arch-hook-strip, .compact-choices,
+  #clear-conversation, #more-actions, #compare-turns, #trifecta-toggle, #harness-map-open, #gauge-bar,
+  #pane-menu-toggle).guide-target {
   outline-width: 4px;
   outline-offset: -4px;
 }
 
-:root.projection .turn-step-line.guide-target {
+:root.projection :is(.turn-step-line, .brick-name, h2, #bar-spend-toggle, .site-nav a).guide-target {
   outline-width: 3px;
   outline-offset: -3px;
 }
 
+/* In the narrow bar, « Dépense » and the pages' links are 24 px high, their text with them. */
+@media (width < 840px) {
+  :is(:root, :root.projection) :is(#bar-spend-toggle, .site-nav a).guide-target {
+    outline-width: 2px;
+    outline-offset: -2px;
+  }
+}
+
+/* The cache's gauge is a thin bar, its neighbours 5 px away: outside it, closer. */
+#cache-gauge.guide-target,
+:root.projection #cache-gauge.guide-target {
+  outline-width: 3px;
+  outline-offset: 1px;
+  box-shadow: none;
+}
+
 /* A name and a title have no padding of their own: 4 px beside their text for the frame, taken
-   back by the margin, nothing moves (4 px above and below too). */
+   back by the margin, nothing moves. Above and below, their own line has the room: what is right
+   under them (« À installer », a pane's subtitle) is not covered. */
 :is(.brick-name, h2).guide-target {
-  margin: -4px;
-  padding: 4px;
+  box-sizing: content-box; /* a name's `min-height` is its text's: its row keeps its height */
+  margin-inline: -4px;
+  padding-inline: 4px;
+}
+
+.brick-name.guide-target {
+  margin-top: -1px;
+  padding-top: 1px;
+}
+
+h2.guide-target {
+  margin-block: -3px -2px;
+  padding-block: 3px 2px;
+}
+
+/* The tour's counter, pointed at for the prompts a short screen hides, has a line of text right under
+   it: a thinner frame, 1 px past its own line. */
+#guide-count.guide-target,
+:root.projection #guide-count.guide-target {
+  margin: -1px -4px;
+  padding: 1px 4px;
+  outline-width: 2px;
+  outline-offset: -2px;
 }
 
 /* The compaction's choices are flush with their box too. */
@@ -4609,7 +4649,8 @@ p.brick-pending {
 
 @media (prefers-reduced-motion: no-preference) {
   :is(.suggested-prompt, .turn-step-line, .brick-name, h2, .arch-hook-strip, .compact-choices,
-    #clear-conversation, #more-actions, #compare-turns, #trifecta-toggle, #harness-map-open, #gauge-bar).guide-target.guide-glow {
+    #clear-conversation, #more-actions, #compare-turns, #trifecta-toggle, #harness-map-open, #gauge-bar,
+  #pane-menu-toggle, #guide-count, #bar-spend-toggle, .site-nav a).guide-target.guide-glow {
     animation-name: guide-glow-inside;
   }
 }

@@ -4160,7 +4160,8 @@ function guideObstacle(step) {
   for (const id of blocking) if (brickWhy(id)) return { why: brickWhy(id), blocks: true };
   if (step.needs) needed.push(step.needs);
   const why = needed.map((id) => (id.includes(".") ? nodeWhy(id) : brickWhy(id))).find(Boolean);
-  return why ? { why, blocks: false } : null;
+  // V16: a line of Orchestration that never came, as what it needs is missing (the reranker).
+  return why ? { why, blocks: action === "open_step" && !guideRow(arg) } : null;
 }
 
 // V7: what the line says and offers now. `role`: `next` (the scenario that follows), `read`,
@@ -4323,10 +4324,11 @@ function guideTargetElement(state) {
 
 function revealInPane(node) {
   // Never Orchestration: the step just opened stays under the eyes (V7).
+  const ring = 7; // V16: the frame around a switch (3 px apart, 4 px wide projected) is seen whole
   const pane = node.closest('[data-pane]:not([data-pane="orch"])');
   for (let box = pane && node.parentElement; box && pane.contains(box); box = box.parentElement) {
     const [a, b] = [node.getBoundingClientRect(), box.getBoundingClientRect()];
-    if (box.scrollHeight > box.clientHeight && (a.top < b.top || a.bottom > b.bottom)) box.scrollTop += a.top - b.top;
+    if (box.scrollHeight > box.clientHeight && (a.top - ring < b.top || a.bottom + ring > b.bottom)) box.scrollTop += a.top - ring - b.top;
     if (box.scrollWidth > box.clientWidth && (a.left < b.left || a.right > b.right)) box.scrollLeft += a.left - b.left;
   }
 }

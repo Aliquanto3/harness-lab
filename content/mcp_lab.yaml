@@ -238,8 +238,8 @@ g8_revision:
   stateless_label_text: "Stateless (2026-07-28)"
   handshake_label_text: "Handshake (avant)"
   choose_text: >-
-    MCP a changé en juillet 2026. Choisissez, puis connectez le glossaire : voir « Les échanges ».
-    data.gouv.fr, Microsoft Learn et GitHub restent en handshake.
+    MCP a changé en juillet 2026 : choisissez la version, connectez le glossaire et comparez
+    « Les échanges ». data.gouv.fr, Microsoft Learn et GitHub restent en handshake.
   stateless_help_text: >-
     Révision 2026-07-28 : ni handshake ni session. Le client appelle server/discover, puis
     chaque requête porte sa version et les capacités du client dans _meta. Si le serveur ne

@@ -277,6 +277,9 @@ function economy(c) {
 // V16: one sign per note of the bilan, the same on the figure and before the sentence that
 // explains it. The cache's partial counts have their own, numbered (`renderCacheBilan`).
 const SIGN = { price: "*", unmeasured: "†", water: "‡", mixed: "§" };
+// The bar's total has room for one sign: with calls left out it carries « † », and the sentence on
+// the two scopes, which names that total, goes without: no note's sign is missing from the figures.
+const mixedSign = (total) => (total.missing > 0 ? "" : `${SIGN.mixed} `);
 const CACHE_SIGNS = "¹²³⁴⁵⁶⁷⁸⁹";
 
 // A sentence holding amounts that carry « * »: the sign seen, « (partiel) » heard.
@@ -388,7 +391,7 @@ function detailSentence(c) {
         calls: t("common.count.call", { count: total.measured }),
       }),
     );
-    if (total.mixed) sentences.push(`${SIGN.mixed} ${t("main.consumption.mixed_sentence")}`);
+    if (total.mixed) sentences.push(`${mixedSign(total)}${t("main.consumption.mixed_sentence")}`);
     if (total.missing) sentences.push(`${SIGN.unmeasured} ${t("main.consumption.left_out_sentence", { calls: missing })}`);
   } else if (total.missing) {
     sentences.push(t("main.consumption.no_footprint_sentence", { calls: missing }));
@@ -505,11 +508,12 @@ function renderFootprint(c) {
       water = SIGN.water;
       notes.push([water, t("common.bar.spend.water_left_out", { calls: t("common.count.call", { count: dry }) })]);
     }
-    if (footprintTotal(c).mixed) notes.push([SIGN.mixed, t("common.bar.spend.mixed_note")]);
+    const total = footprintTotal(c);
+    if (total.mixed) notes.push([mixedSign(total), t("common.bar.spend.mixed_note")]);
     const partialMark = { cost: SIGN.price, energy: SIGN.unmeasured, carbon: SIGN.unmeasured, water };
     host.replaceChildren(
       footprintTable({ columns, rows: footprintRows(measures), partialMark }),
-      ...notes.map(([sign, text]) => note(`${sign} ${text}`)),
+      ...notes.map(([sign, text]) => note(`${sign.trim()} ${text}`.trim())),
     );
   } else {
     host.replaceChildren();

@@ -10779,8 +10779,8 @@ def s_mcp_protocole(r: Run) -> None:
     stateless = page.locator('#mcp-revision-switch [data-value="stateless"]')
     handshake = page.locator('#mcp-revision-switch [data-value="handshake"]')
     said = (
-        "MCP a changé en juillet 2026. Choisissez, puis connectez le glossaire : voir « Les "
-        "échanges ». data.gouv.fr, Microsoft Learn et GitHub restent en handshake."
+        "MCP a changé en juillet 2026 : choisissez la version, connectez le glossaire et comparez "
+        "« Les échanges ». data.gouv.fr, Microsoft Learn et GitHub restent en handshake."
     )
 
     def methods() -> list[str | None]:
@@ -29606,7 +29606,7 @@ def s_bar_footprint(r: Run) -> None:
             and (toggle.get_attribute("aria-label") or "").startswith(
                 "Dépense 0,02 $ · 0,13–0,28 g CO₂e (partiel) · cloud et local additionnés"
             )
-            and "§ Ce total mêle deux périmètres" in (toggle.get_attribute("title") or ""),
+            and ". Ce total mêle deux périmètres" in (toggle.get_attribute("title") or ""),
             "U5 : le bouton donne le coût et le carbone de la séance, « (partiel) » compris",
             f"{total!r} · {toggle.get_attribute('aria-label')!r}",
         )
@@ -29628,13 +29628,14 @@ def s_bar_footprint(r: Run) -> None:
         )
         said = _flat(page.locator("#bar-spend-panel").inner_text())
         r.check(
-            "§ Le total affiché dans la barre additionne cloud et local, qui n'ont pas le même "
+            "§" not in said
+            and "Le total affiché dans la barre additionne cloud et local, qui n'ont pas le même "
             "périmètre."
             in said
             and "† Local : 1 appel sans mesure, hors des totaux. Empreinte locale indisponible"
             in said
             and "sans la fabrication des serveurs" not in said,
-            "U5 : le mélange et l'appel non mesuré sont dits sans déplier, chacun après son signe",
+            "U5 : le mélange et l'appel non mesuré sont dits sans déplier ; pas de « § » orphelin",
             said,
         )
         r.shot("u5-depense-tableau")
@@ -30497,7 +30498,7 @@ SPEND_STATES: dict[str, dict[str, Any]] = {
         "bars": ["0,049 $", "0,02 $"],
         "savings": "59 % économisés, soit 0,029 $, grâce au cache de prompt.",
         "says": [
-            "§ Le total affiché dans la barre additionne cloud et local",
+            "Le total affiché dans la barre additionne cloud et local",
             "† Local : 1 appel sans mesure, hors des totaux.",
             "Installer (150 Mo)",
         ],
@@ -30701,7 +30702,7 @@ def s_spend_bilan(r: Run) -> None:
             and found["notes"][:2] == [f"¹ {two}.", f"² {one}."]
             and found["heard"] == [f" ({two})"] * 4 + [f" ({one})"] * 2 + [f" ({two})"] * 2
             and found["hidden"]
-            and found["signs"] == ["*", "§", "†"],
+            and found["signs"] == ["*", "†"],
             "V16 : chaque compte partiel écrit une fois sous le tableau, les cellules portent son "
             "signe (entendu « Partiel : … »), les notes ont chacune le leur",
             str(found),
@@ -35930,7 +35931,7 @@ _V16_FRAME_JS = """() => [...document.querySelectorAll('.guide-target')].flatMap
     boxes.push({ r: other.getBoundingClientRect(), holder: other, what });
   }
   for (const { r, holder, what, text } of boxes) {
-    const shown = seen(r, holder.parentElement);
+    const shown = seen(r, text ? holder : holder.parentElement); // a text cut by its own box too
     if (!shown || holder.contains(node) && holder !== node) continue;
     // On screen there: not under a panel or a menu.
     const middle = [(shown.left + shown.right) / 2, (shown.top + shown.bottom) / 2];
@@ -35957,7 +35958,10 @@ _V16_FRAME_JS = """() => [...document.querySelectorAll('.guide-target')].flatMap
           inner.right - right, inner.bottom - r.bottom];
         faults.push(`${name}: frame over its own « ${what} » (${room.map(Math.round)})`);
       }
-    } else if (out > 0 && cross(shown, ring)) {
+    // A frame drawn inside counts too: its box may be spread by its own margin. A text's box has
+    // 2 px above and below its letters.
+    } else if (cross(
+      text ? { ...shown, top: shown.top + 2, bottom: shown.bottom - 2 } : shown, ring)) {
       faults.push(`${name}: frame over « ${what} »`);
     }
   }
@@ -35968,6 +35972,50 @@ _V16_FRAME_JS = """() => [...document.querySelectorAll('.guide-target')].flatMap
 def _frame_faults(page: Page) -> list[str]:
     """V16: what the tour's frame covers or loses, `[]` when nothing."""
     return page.evaluate(_V16_FRAME_JS)
+
+
+# V16: the elements that move, by more than 0.3 px, when a brick's name or a title gets its frame.
+_V16_MOVED_JS = """() => [...document.querySelectorAll('.brick-name, h2.pane-title')]
+  .filter((n) => n.checkVisibility() && !n.classList.contains('guide-target')).flatMap((n) => {
+    const others = [...document.querySelectorAll('.pane *')].filter((o) => o !== n);
+    const boxes = () => others.map((o) => { const b = o.getBoundingClientRect();
+      return [b.left, b.top, b.width, b.height]; });
+    const before = boxes();
+    n.classList.add('guide-target');
+    const after = boxes();
+    n.classList.remove('guide-target');
+    const moved = before.filter((b, i) => b.some((v, k) => Math.abs(v - after[i][k]) > 0.3));
+    return moved.length ? [`${n.id || n.textContent}: ${moved.length}`] : [];
+  })"""
+
+
+def _frame_on_short_screens(r: Run) -> None:
+    """V16: 1280 x 720, normal and projected: the frame covers nothing, around a switch, a prompt
+    or (the prompts hidden by a reason) the counter; a name or a title framed moves nothing."""
+    page = r.page
+    page.set_viewport_size({"width": 1280, "height": 720})
+    for projection in (False, True):
+        if projection:
+            _toggle_projection(page, stage=True)
+        bad = []
+        for scenario in ("rag", "rag_agentic", "global_memory"):
+            r.launch("bare_llm")
+            r.launch(scenario)
+            r.wait_idle()
+            page.wait_for_timeout(400)
+            line = _v7_line(r)
+            if (found := _frame_faults(page)) or line["target"] != 1 or line["chat"] < 138:
+                bad.append(f"{scenario} : {found} {line}")
+        bad += page.evaluate(_V16_MOVED_JS)
+        r.check(
+            not bad,
+            f"V16 : 1280 × 720{', projection' if projection else ''} : le cadre ne recouvre rien, "
+            "n'est pas rogné et ne déplace rien ; 138 px de conversation",
+            "; ".join(bad),
+        )
+        if projection:
+            _toggle_projection(page)
+    page.set_viewport_size({"width": 1600, "height": 900})
 
 
 def _guide_frame(page: Page) -> dict:
@@ -37286,6 +37334,8 @@ def s_parcours_rag_mcp(r: Run) -> None:
         str(_v7_line(r)),
     )
 
+    _frame_on_short_screens(r)
+
     # Another scenario launched while the session's answer to a step is on its way.
     r.launch("rag")
     held: list[tuple[Any, Any]] = []
@@ -37503,6 +37553,11 @@ _V8_TOURS = [
 ]
 
 
+# V16: without its extra, « Éteignez » is passed; the brick still wanted, « Rallumez » is ticked of
+# itself (`gone`: never shown).
+_V8_NO_COMPRESSION = ["skip", "do", "gone", "do", "do", "do"]
+
+
 def _v8_state(r: Run) -> str:
     return r.state()["session_state"]["state"]
 
@@ -37585,6 +37640,8 @@ def _v8_walk(
     )
     lines = []
     for index, role in enumerate(roles):
+        if role == "gone":
+            continue
         page.wait_for_function(at, arg=counts[index], timeout=45000)
         if role is None:  # the card is there once the turn waits
             page.wait_for_function(
@@ -37598,11 +37655,12 @@ def _v8_walk(
             page.locator("#guide-do").scroll_into_view_if_needed()
         hit = role is None or page.evaluate(_V1_HIT_JS)
         shown = page.evaluate(_V8_SEEN_JS)
+        unavailable = role == "skip" and scenario != "lethal_trio"  # the trio's is a choice
         lines.append(line)
         r.check(
-            line["step"] == texts[index]
-            and line["role"] == ("do" if role == "refused" else role)
-            and (role != "refused" or line["why"])
+            # V16: a brick missing: the reason alone, in the sentence's place.
+            (not line["step"] and line["why"] if unavailable else line["step"] == texts[index])
+            and line["role"] == role
             and hit
             and line["target"] == 1
             # Elsewhere a list may be scrolled; at 390 px only a card taller than the chat.
@@ -37622,17 +37680,6 @@ def _v8_walk(
         elif scenario == "lethal_trio" and role == "skip":
             _v8_cut(r, where)
         else:
-            page.click("#guide-do")
-        if role == "refused":  # the line says why, the step can be passed
-            r.poll(lambda: _v7_line(r)["role"] == "skip", 15)
-            line = _v7_line(r)
-            r.check(
-                line["role"] == "skip" and bool(line["why"]) and line["chat"] >= 138,
-                f"{where}{scenario}, étape {index + 1} : refusée, la raison et « Passer cette "
-                "étape » sont sur la ligne",
-                str(line),
-            )
-            page.locator("#guide-do").scroll_into_view_if_needed()
             page.click("#guide-do")
         page.wait_for_function(left, arg=counts[index], timeout=45000)
         r.poll(lambda: _v8_state(r) in ("idle", "awaiting_human"), 45)
@@ -37700,11 +37747,11 @@ def _v8_chain(
 
 
 def _v8_guardrails(r: Run) -> list[str | None]:
-    """Without the `guardrails` extra, the four guardrail steps are passed, the reason written:
-    the setting at once, the example once its click is refused."""
+    """Without the `guardrails` extra, the four guardrail steps are passed at once, the
+    reason alone on the line (V16)."""
     if r.bricks()["guardrails"]["available"]:
         return ["do"] * 5
-    return ["skip", "refused", "skip", "refused", "do"]
+    return ["skip"] * 4 + ["do"]
 
 
 def s_parcours_securite(r: Run) -> None:
@@ -37857,7 +37904,7 @@ def s_parcours_contexte(r: Run) -> None:
     compression = r.bricks()["compression"]["available"]
     tours = [(a, b) for a, b in _V8_TOURS[6:]]
     if not compression:
-        tours[1] = ("compression", ["do", "do", "skip", "do", "do", "do"])
+        tours[1] = ("compression", _V8_NO_COMPRESSION)
 
     def seen(scenario: str) -> None:
         r.shot(f"v8-{scenario.replace('_', '-')}")
@@ -37931,7 +37978,7 @@ def s_parcours_etroit_58(r: Run) -> None:
     if not r.bricks()["guardrails"]["available"]:
         tours[4] = ("guardrails_on", _v8_guardrails(r))
     if not r.bricks()["compression"]["available"]:
-        tours[7] = ("compression", ["do", "do", "skip", "do", "do", "do"])
+        tours[7] = ("compression", _V8_NO_COMPRESSION)
     choices = {"injection_doc": "refuse", "compaction": "compaction"}
     page.set_viewport_size({"width": 390, "height": 844})
     page.locator('.pane[data-pane="human"] [data-action="focus"]').click()
@@ -37955,7 +38002,7 @@ def s_parcours_langues_58(r: Run) -> None:
     if not r.bricks()["guardrails"]["available"]:
         tours[4] = ("guardrails_on", _v8_guardrails(r))
     if not r.bricks()["compression"]["available"]:
-        tours[7] = ("compression", ["do", "do", "skip", "do", "do", "do"])
+        tours[7] = ("compression", _V8_NO_COMPRESSION)
     choices = {"injection_doc": "refuse", "compaction": "compaction"}
     try:
         for lang in ("en", "de"):
@@ -43141,7 +43188,10 @@ def _v9_walk(r: Run, scenario: str, language: str, where: str) -> list[str]:
     page = r.page
     texts = _v9_texts(language, scenario)
     page.wait_for_function(
-        "(first) => document.getElementById('guide-step').innerText.trim() === first",
+        "(first) => document.getElementById('guide-step').innerText.trim() === first"
+        # V16: the brick the first step needs is missing: its reason alone.
+        " || (document.getElementById('guide-do').classList.contains('is-skip')"
+        " && !document.getElementById('guide-why').hidden)",
         arg=texts[0],
         timeout=45000,
     )
@@ -43244,6 +43294,13 @@ def s_parcours_v9(r: Run) -> None:
     )
     r.shot("v9-cache-claude")
     found = _v9_chain(r)
+    # V16: the reranker missing, its line of Orchestration never comes: passed, never tried first.
+    if not r.bricks()["rag"]["available"] or not r.bricks()["rag"]["rerank"]["available"]:
+        r.check(
+            found["rag_rerank"][1] == "skip",
+            "RAG avec reranking, modèle absent : « Passer cette étape » d'emblée à l'étape 2",
+            str(found["rag_rerank"]),
+        )
     # In French the fake model calls the tools it is asked for. What it cannot do here: a file
     # that does not exist, the public servers out of reach, a served model whose cache cannot be
     # emptied, no reranking model: each is said, then passed or replayed, never a dead end.

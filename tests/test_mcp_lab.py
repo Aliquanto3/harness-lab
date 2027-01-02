@@ -547,8 +547,8 @@ def test_the_revision_choice_says_why_in_the_three_languages():
         assert glossary in said and pane in said
         assert "2026" in said
     assert " ".join(mcp_lab.load_lab_content("fr").g8_revision.choose_text.split()) == (
-        "MCP a changé en juillet 2026. Choisissez, puis connectez le glossaire : voir « Les "
-        "échanges ». data.gouv.fr, Microsoft Learn et GitHub restent en handshake."
+        "MCP a changé en juillet 2026 : choisissez la version, connectez le glossaire et comparez "
+        "« Les échanges ». data.gouv.fr, Microsoft Learn et GitHub restent en handshake."
     )
 
 
