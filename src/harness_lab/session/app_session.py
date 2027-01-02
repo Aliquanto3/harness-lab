@@ -120,6 +120,7 @@ from harness_lab.guardrails.pii import LABELS as PII_LABELS
 from harness_lab.hooks import (
     ALLOWED,
     AUDIT,
+    CONFIDENTIAL,
     DEMO_HOOKS,
     Hook,
     HookContext,
@@ -10837,7 +10838,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         if decided is not None:
             hook_id, result = decided
             if result.decision == "block":  # not a new attempt (AD-10)
-                confidential = hook_id == "h1" and result.rule_id == permissions.CONFIDENTIAL
+                confidential = hook_id == "h1" and result.rule_id == CONFIDENTIAL
                 self._journal_hook_block(hook_id, call.name, result.rule_text, confidential)
                 self._turn_summary["tool_blocked"] += 1  # Q14: asked, never ran
                 self._guide_tool(call.name, False)

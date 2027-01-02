@@ -32,7 +32,6 @@ from harness_lab.bricks.contract import (
 from harness_lab.cloud import load_cloud_content
 from harness_lab.compression.port import load_compression_content
 from harness_lab.context.segments import load_labels
-from harness_lab.security_challenges import load_challenges_content
 from harness_lab.hooks import date_fr, date_text, load_hooks_content
 from harness_lab.mcp import lab as mcp_lab
 from harness_lab.mcp.connection import McpConnection
@@ -48,6 +47,7 @@ from harness_lab.rag import diagnosis
 from harness_lab.rag import lab as rag_lab
 from harness_lab.rag.corpus import load_rag_content, load_rag_questions
 from harness_lab.scenarios import load_scenarios
+from harness_lab.security_challenges import load_challenges_content
 from harness_lab.session import app_session as app_session_module
 from harness_lab.session import llm_lab
 from harness_lab.session.app_session import SendRefused
