@@ -738,3 +738,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 17:04 · M1 · spec · lancée (Opus), hl-w9, sur P3 ; déroulé et bornes à valider avant le code ; 15,5 Go libres, non paginé 6,41 Go · 007d6c82
 - 2027-01-02 17:07 · Q5 · dev · PR 460, E2E 136/0 ; second avis lancé · b1ce63ab
 - 2027-01-02 17:07 · Q2 · CI · verte · cc4df641
+- 2027-01-02 17:07 · Q2 · fusion · PR #457 MERGED · 24a55763
