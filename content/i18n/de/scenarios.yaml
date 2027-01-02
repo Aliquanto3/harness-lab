@@ -1201,7 +1201,7 @@ scenarios:
         Unterhaltung erneut. Sie bezahlen also die alten Nachrichten noch einmal, manchmal dank des
         Cache günstiger.
       do_text: >-
-        Senden Sie die vier Prompts der Reihe nach. Klappen Sie in „Orchestrierung“ die erste Runde
+        Senden Sie die vier Prompts der Reihe nach. Klappen Sie in der Orchestrierung die erste Runde
         auf und vergleichen Sie die gelesenen Tokens des ersten und des letzten Aufrufs. Öffnen Sie
         „Ausgaben“ für die Summe. Klicken Sie auf „Unterhaltung leeren“ und senden Sie den ersten
         Prompt erneut: Die Eingabe ist wieder an ihrem Ausgangspunkt.
@@ -1215,7 +1215,7 @@ scenarios:
       Schätzungen anhand der angegebenen Preise, nennen Sie sie nicht aus dem Gedächtnis. Erklären
       Sie die Ausgabenobergrenze der Sitzung (`max_session_usd` in harness-lab.toml), ohne sie zu
       erreichen: Sie steht unten in der Bilanz „Ausgaben“. Die gelesenen Tokens jedes Aufrufs stehen
-      in „Orchestrierung“ auf seiner Zeile („N gelesen“), sobald die früheren Runden aufgeklappt
+      in der Orchestrierung auf seiner Zeile („N gelesen“), sobald die früheren Runden aufgeklappt
       sind, oder unter „Aktivität“, Zeile für Zeile.
     model_need: cloud_priced
     bricks: [short_memory, system_prompt]
