@@ -749,3 +749,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 17:17 · J10 · fusion · PR #455 MERGED · ad2e9a3a
 - 2027-01-02 17:19 · L4 · E2E · contrôle intermittent (chargement du faux serveur trop bref pour être affiché) : test corrigé ; J10 fusionnée, main réunie dans L4 · ac14d130
 - 2027-01-02 17:20 · Q3 · spec · lancée (Opus), hl-w1, sur main ad2e9a3a ; relue avant le code ; 14,3 Go libres, non paginé 6,53 Go · ad2e9a3a
+- 2027-01-02 17:24 · Q5 · CI · rouge (test_web_tokens : case désactivée trop pâle, opacity 0.5), transmis à la revue passe 1 · b1ce63ab
