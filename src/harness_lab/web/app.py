@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import (
@@ -34,6 +35,7 @@ from pydantic import (
     ConfigDict,
     Field,
     SecretStr,
+    ValidationError,
     field_validator,
     model_validator,
 )
@@ -77,6 +79,15 @@ log = logging.getLogger(__name__)
 # Recette du 02/10 (R1): from this total, `/api/diagnostic`'s timing line is a warning,
 # visible in the console of `uv run harness-lab`; below, a debug line.
 SLOW_DIAGNOSTIC_S = 1.0
+
+
+class UserDocIntention(BaseModel):
+    """Q1: a file the learner imports, its content in base64 (no multipart)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=1000)
+    data_base64: str
 
 
 class SelectModelIntention(BaseModel):
@@ -1145,6 +1156,61 @@ def create_app(
             raise HTTPException(
                 status_code=409, detail=render(refused.reason_text, app_session.language)
             ) from None
+
+    @app.get("/api/user_docs")
+    def user_docs() -> dict[str, object]:
+        """Q1: « Mes documents »: the learner's documents (never their text) and the bounds."""
+        return app_session.user_docs()
+
+    @app.post("/api/user_docs")
+    async def user_docs_import(request: Request) -> dict[str, object]:
+        """Q1: a file `{name, data_base64}`, its text extracted and kept; 409 with the reason
+        when it is refused, 413 when the request alone is too big. The body is counted while it
+        arrives: past the bound nothing is kept of it, and it is read on (up to ten times the
+        bound) only so that the browser gets the answer instead of a cut connection."""
+        bound = app_session.user_doc_body_max()
+        body, seen = bytearray(), 0
+        async for block in request.stream():
+            seen += len(block)
+            if seen <= bound:
+                body += block
+            elif seen > 10 * bound:
+                break
+            else:
+                body.clear()
+        if seen > bound:
+            refused = app_session.refuse_user_doc_body()
+            raise HTTPException(
+                status_code=413, detail=render(refused.reason_text, app_session.language)
+            )
+
+        def imported() -> dict[str, object]:
+            intention = UserDocIntention.model_validate_json(bytes(body))
+            return app_session.import_user_doc(intention.name, intention.data_base64)
+
+        try:
+            return {"document": await run_in_threadpool(imported)}
+        except ValidationError as invalid:
+            errors = invalid.errors(include_url=False, include_context=False, include_input=False)
+            located = [{**e, "loc": ("body", *e["loc"])} for e in errors]
+            raise RequestValidationError(located) from None
+        except SendRefused as refused:
+            raise HTTPException(
+                status_code=409, detail=render(refused.reason_text, app_session.language)
+            ) from None
+
+    @app.delete("/api/user_docs/{doc_id}")
+    def user_docs_erase(doc_id: str) -> dict[str, object]:
+        """Q1: one document erased, and the report of what was deleted; 404 when unknown."""
+        try:
+            return {"report": app_session.erase_user_docs(doc_id)}
+        except LookupError:
+            raise HTTPException(status_code=404, detail=t("user_docs.unknown")) from None
+
+    @app.delete("/api/user_docs")
+    def user_docs_erase_all() -> dict[str, object]:
+        """Q1: « Effacer mes documents »: all of them, and the report of what was deleted."""
+        return {"report": app_session.erase_user_docs()}
 
     @app.get("/api/rag_lab/otel")
     def rag_lab_otel() -> dict[str, object]:

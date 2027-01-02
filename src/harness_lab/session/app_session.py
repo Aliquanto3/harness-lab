@@ -12,6 +12,7 @@ exception (AD-16).
 from __future__ import annotations
 
 import asyncio
+import base64
 import bisect
 import datetime
 import hashlib
@@ -248,6 +249,7 @@ from harness_lab.rag import pageindex as rag_pageindex
 from harness_lab.rag import raptor as rag_raptor
 from harness_lab.rag import set_aside as rag_set_aside
 from harness_lab.rag import sheets as rag_sheets
+from harness_lab.rag import user_docs as rag_user_docs
 from harness_lab.rag import wiki as rag_wiki  # V1.2 story 14
 from harness_lab.rag.corpus import (
     Chunk,
@@ -1010,6 +1012,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         # V1.5 story 3: the journal is the process's, turn ids restart at `t1` with each
         # session; the events of this session are those after this seq.
         self.journal_floor = get_journal().last_seq()
+        self._owner_id = config.LOCAL_OWNER  # Q1: whose documents; set here only (lot I)
         self.cfg = cfg or config.load_config()
         # Languages (1/5): the language of the content sent to the model, `fr` by default;
         # changed only on an empty conversation (`set_language`).
@@ -13634,6 +13637,79 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             self._cache_evicted = None
             return
         self._cache_cause = self._cache_cause or cause
+
+    # ---------- Q1: « Mes documents » (context `docs`, no turn) ----------
+
+    def _user_docs_emit(self, kind: str, payload: dict[str, Any]) -> None:
+        with scoped(
+            turn_id=None,
+            context_id="docs",
+            call_id=None,
+            step_id=None,
+            parent_step=None,
+            brick=None,
+            component=None,
+            edge=None,
+            actor="harness",
+            trigger="user",
+        ):
+            payload = in_language(payload, self._language)
+            model = PAYLOAD_MODELS[kind]
+            self._journal().emit(kind, model.model_validate(payload).model_dump(mode="json"))
+
+    def _user_doc_refusal(self, name: str, refused: rag_user_docs.DocRefused) -> SendRefused:
+        payload = {"name": rag_user_docs.clean_name(name), "reason_text": refused.reason}
+        self._user_docs_emit("user_doc_refused", payload)
+        return SendRefused(refused.reason)
+
+    def user_docs(self) -> dict[str, Any]:
+        """`GET /api/user_docs`: the learner's documents, without their text, and the bounds."""
+        documents = rag_user_docs.list_docs(self._owner_id)
+        return {
+            "documents": [d.model_dump(mode="json") for d in documents],
+            "chars": sum(d.chars for d in documents),
+            "limits": asdict(self.cfg.user_docs),
+        }
+
+    def import_user_doc(self, name: str, data_base64: str) -> dict[str, Any]:
+        """`POST /api/user_docs`: a file read and its text kept, or `SendRefused`. It touches
+        neither the conversation nor the model: accepted whatever the session is doing."""
+        limits = self.cfg.user_docs
+        try:
+            if len(data_base64) > rag_user_docs.base64_size(
+                limits.max_file_bytes
+            ):  # before decoding
+                raise rag_user_docs.too_big(limits)
+            try:
+                data = base64.b64decode(data_base64, validate=True)
+            except ValueError:
+                raise rag_user_docs.DocRefused(Message("user_docs.bad_data")) from None
+            doc = rag_user_docs.import_doc(self._owner_id, name, data, limits)
+        except rag_user_docs.DocRefused as refused:
+            raise self._user_doc_refusal(name, refused) from None
+        shown = doc.model_dump(mode="json")
+        kept = ("doc_id", "title_text", "kind", "chars")
+        self._user_docs_emit("user_doc_added", {k: shown[k] for k in kept})
+        return shown
+
+    def user_doc_body_max(self) -> int:
+        """The largest request read for an import: the file in base64, its name around it."""
+        return rag_user_docs.base64_size(self.cfg.user_docs.max_file_bytes) + 16 * 1024
+
+    def refuse_user_doc_body(self) -> SendRefused:
+        """A request beyond `user_doc_body_max`, never read: its name is unknown."""
+        return self._user_doc_refusal("", rag_user_docs.too_big(self.cfg.user_docs))
+
+    def erase_user_docs(self, doc_id: str | None = None) -> dict[str, Any]:
+        """`DELETE /api/user_docs[/{doc_id}]`: one document, or all (`None`); the report of
+        what was deleted. `LookupError` on an unknown id."""
+        if doc_id is None:
+            report = rag_user_docs.erase_all(self._owner_id)
+        else:
+            report = rag_user_docs.erase_doc(self._owner_id, doc_id)
+        shown = report.model_dump(mode="json")
+        self._user_docs_emit("user_docs_erased", {"count": len(report.documents), "report": shown})
+        return shown
 
     # ---------- story 30: the RAG workshop (context `rag_lab`, no turn) ----------
 

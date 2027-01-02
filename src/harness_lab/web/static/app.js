@@ -8340,6 +8340,15 @@ function eventSummary(group) {
       return [SUB_STATUS[p.status] ?? p.status, p.reason_text].filter(Boolean).join(" · ");
     case "todo_updated":
       return `${p.items.filter((i) => i.status === "done").length}/${p.items.length}`;
+    // Q1: « Mes documents ».
+    case "user_doc_added":
+      return `${p.title_text} · ${plural(p.chars, "text_char")}`;
+    case "user_doc_refused":
+      return [p.name, p.reason_text].filter(Boolean).join(" · ");
+    case "user_docs_erased":
+      return [plural(p.count, "doc_erased"), p.report.remaining.length ? plural(p.report.remaining.length, "file_left") : null]
+        .filter(Boolean)
+        .join(" · ");
     default:
       return p.message_text ?? "";
   }

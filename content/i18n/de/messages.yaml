@@ -1923,6 +1923,28 @@ rag:
     null_vector: "die Frage ergibt keinen verwertbaren Vektor (Nullvektor)"
     closed: "der Index ist geschlossen"
 
+# Q1, « Mes documents » (`rag/user_docs.py`, `rag/doc_reader.py`): why a file is not taken.
+user_docs:
+  mismatch: "Der Inhalt passt nicht zur Dateiendung."
+  pdf_unavailable: "PDF-Dateien können noch nicht gelesen werden: Importieren Sie reinen Text, Markdown oder eine Word-Datei."
+  format: "Dieser Dateityp wird nicht akzeptiert: Importieren Sie eine Datei {formats}."
+  too_big: "Diese Datei ist zu groß: höchstens {max} MB pro Datei."
+  too_many: "Sie haben bereits {max} Dokumente, das Maximum: Löschen Sie eines, bevor Sie ein weiteres importieren."
+  too_long: "Dieses Dokument ist zu lang: Von den {max} Zeichen für alle Ihre Dokumente sind noch {left} übrig. Löschen Sie eines oder importieren Sie einen kürzeren Text."
+  timeout: "Das Lesen des Dokuments dauerte länger als {seconds} s: Es wurde gestoppt."
+  memory: "Das Lesen des Dokuments brauchte zu viel Speicher: Es wurde gestoppt."
+  damaged: "Das Dokument konnte nicht gelesen werden: Es ist beschädigt oder geschützt."
+  dtd: "Das Dokument enthält XML-Deklarationen (DTD oder Entitäten), die nicht akzeptiert werden."
+  too_heavy: "Das Dokument ist entpackt zu groß: Es wurde nicht gelesen."
+  encoding: "Die Zeichenkodierung des Textes wird nicht erkannt: Speichern Sie die Datei als UTF-8."
+  no_text: "Dieses Dokument enthält keinen Text."
+  busy: "Ein anderes Dokument wird gerade gelesen: Versuchen Sie es in einigen Sekunden erneut."
+  reader_failed: "Das Lesen konnte auf diesem Arbeitsplatz nicht starten."
+  erased_meanwhile: "Ihre Dokumente wurden während dieses Lesens gelöscht: Dieses wurde nicht behalten. Importieren Sie es bei Bedarf erneut."
+  not_written: "Der Text des Dokuments konnte auf diesem Arbeitsplatz nicht gespeichert werden: Prüfen Sie den freien Speicherplatz."
+  bad_data: "Die empfangene Datei ist nicht lesbar (ungültiges Base64)."
+  unknown: "Unbekanntes Dokument."
+
 # `scripts/build_rag_index.py`: always printed in English (`msg(key, "en")`); `--lang` is
 # the index's language, never the terminal's.
 build_rag_index:
