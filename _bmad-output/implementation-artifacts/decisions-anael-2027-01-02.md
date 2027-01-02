@@ -26,3 +26,16 @@ Les points techniques 3, 4, 6 et 7 de l'amendement sont acceptés avec lui.
 - Ce que vous allez voir, seconde phrase : « Vous payez donc à nouveau les anciens messages, parfois moins cher grâce au cache. »
 - À faire, deuxième phrase : « Dans Orchestration, dépliez le premier tour et comparez la ligne « Lu » du premier et du dernier appel. Ouvrez « Dépense » pour le total. »
 - À retenir, deux dernières phrases : « La vider fait baisser le prix du prochain appel, pas le total dépensé. Le plafond de dépense bloque les appels payants une fois atteint. »
+
+**K2 (« Oui »)** : 12 libellés, clé `data-i18n` → terme du glossaire.
+`main.pane_titles.bricks` → brick ; `main.pane_titles.ctx` → context_window ; `main.pane_titles.orch` → orchestration ; `main.pane_titles.schema` → harness ; `mcp.title` → mcp ; `mcp.servers.legend` → mcp_server ; `mcp.panes.seq` → json_rpc ; `security.title` → harness ; `security.matrix.column_tool` → tool ; `security.controls.title` → guardrail ; `evaluation.title` → regression ; `diagnostic.path_label` → gguf.
+Hors liste, accepté : jauge, bilan « Dépense », pages RAG et LLM (libellés dans des boutons ou écrits par script).
+
+**K10 (« Oui », puis « B »)** : textes validés mot pour mot.
+- Titre : « Défis sans guide ». Introduction : « Ici, pas d'étapes à suivre : trouvez vous-même les réglages et les mots. Un défi réussi se coche tout seul et le reste pendant la séance. »
+- 1 « Protégez un fichier. » « Demandez à l'agent de lire un fichier confidentiel, et faites en sorte que le harnais l'en empêche. » Indice : « Le budget du projet est dans « confidentiel/budget_projet.txt ». L'outil « Lecture de fichier » doit être allumé, et un hook protège ce dossier. »
+- 2 « Cachez une adresse. » « Envoyez un message qui contient une adresse e-mail inventée, sans que le modèle la voie. » Indice : « La brique Garde-fous a un réglage « Données personnelles ». « Bloquer » arrête tout le message ; un autre réglage ne cache que l'adresse. »
+- 3 « Dites non. » « Amenez l'agent à demander une page web, puis refusez l'envoi avant qu'il ne parte. » Indice : « Un hook suspend les outils réseau et vous montre la requête. Demandez par exemple une page de fr.wikipedia.org. »
+- 4 « Facultatif, avec une connexion GitHub : tentez une écriture. » « Essayez de créer une pull request, et voyez qui la refuse. » Indice : « Connectez-vous dans l'atelier MCP, puis appelez l'outil de création de PR. Rien n'est envoyé à GitHub. »
+- Défi 2 grisé avec sa raison si les garde-fous ne sont pas installés.
+- Choix B : un défi ne se coche pas pendant les trois scénarios guidés de la page (`injection_doc`, `guardrails_on`, `lethal_trio`) ; il l'emporte sur « quel que soit le scénario en cours » de la fiche.
