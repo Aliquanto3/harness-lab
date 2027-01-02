@@ -717,6 +717,11 @@ session:
     rebuild_work_copy: "Reconstruction indisponible : la copie de travail du corpus est modifiée, et un modèle cloud ne reçoit que le corpus fictif livré. Revenez à l'état livré (Coûts en trois temps), ou choisissez un modèle local."
     judge_work_copy: "Juge cloud indisponible : cette exécution a lu la copie de travail modifiée, et un modèle cloud ne reçoit que le corpus fictif livré. Choisissez un juge local, ou revenez à l'état livré (Coûts en trois temps) et relancez la chaîne."
     work_copy_note: "Copie de travail modifiée : avec un modèle cloud, cette étape sera sautée et rien ne sera envoyé. Revenez à l'état livré (Coûts en trois temps), ou choisissez un modèle local."
+    # Q2: « Mes documents ».
+    user_docs_empty: "« Mes documents » est vide : importez un document, ou choisissez le corpus Exemplia."
+    update_user_docs: "La copie de travail modifie Exemplia : elle ne s'applique pas à « Mes documents ». Choisissez le corpus Exemplia."
+    rebuild_user_docs: "Reconstruction indisponible : elle n'existe que pour Exemplia, pas pour « Mes documents »."
+    judge_user_docs: "Jugement indisponible : cette exécution a lu « Mes documents », et évaluer demande une question préparée sur Exemplia."
     rebuild_expected: "Un appel du modèle par extrait ({chunks} à la taille livrée), quelques secondes chacun sur CPU : comptez plusieurs minutes. « Arrêter » garde les contextes déjà réécrits."
     noun:
       embedding: modèle d'embedding
@@ -741,6 +746,7 @@ session:
     interrupted: L'atelier RAG s'est interrompu sur une erreur.
     compress_not_wanted: "La carte Compression n'est pas activée : activez-la pour que l'option compresse les extraits."
     compress_work_copy: "La carte Compression réécrit les extraits avec le modèle cloud, qui ne reçoit que le corpus fictif livré, et la copie de travail est modifiée."
+    compress_user_docs: "La carte Compression réécrit les extraits avec le modèle cloud, et aucun texte de « Mes documents » ne part vers un modèle cloud."
     # V1.2 story 10: the architectures without an index (long context, CAG).
     window_needed: "Indisponible : il faut une fenêtre effective de {needed} tokens au moins, la session en a {effective}. {where}"
     window_set: "Portez la fenêtre à {needed} avec le sélecteur « Fenêtre » de la barre du bas du Harnais ou de l'onglet Atelier RAG."
@@ -870,6 +876,7 @@ session:
     failed_no_detail: "La recherche s'est arrêtée ({status})."
     no_loop: "Serveur MCP indisponible : l'application n'a pas fini de démarrer ; rechargez la page."
     work_copy: "Le corpus de l'atelier est modifié (copie de travail) : le serveur n'expose que le corpus livré. Rétablissez le corpus livré, puis démarrez."
+    user_docs: "La chaîne lit « Mes documents » : le serveur n'expose que le corpus livré. Choisissez le corpus Exemplia, puis démarrez."
     texts_invalid: "Textes du serveur MCP illisibles (content/rag_mcp.yaml) : corrigez le fichier."
     stopped_language: "Serveur arrêté : la langue a changé, et les descriptions des outils étaient dans la langue du démarrage. Démarrez-le de nouveau."
     denied: "Outil refusé : sa règle n'est pas « autoriser » (page Sécurité)."
@@ -1451,6 +1458,8 @@ rag_lab:
     source_corpus: "le corpus (content/corpus), découpé pour cette exécution"
     source_index: "l'index de la brique RAG (découpé à sa construction)"
     source_work_copy: "la copie de travail du corpus (Ajouter, Modifier, Supprimer), découpée pour cette exécution"
+    source_user_docs: "« Mes documents », découpés pour cette exécution"
+    input_user_docs: "{documents} de « Mes documents »."
     index_unreadable: "L'index de la brique RAG ne se lit pas ({error} : {cause}). Reconstruisez-le depuis la carte RAG de l'atelier."
     no_chunks: "Le corpus ne donne aucun extrait."
     input: "{documents} du corpus de démonstration ({declared} déclarés dans content/rag.yaml)."
@@ -1571,6 +1580,7 @@ rag_lab:
     output: "{extracts}, dont {both} {found} par les deux recherches, classés par fusion des rangs réciproques : score = Σ 1 / ({k} + rang). Un extrait bien classé par les deux passe devant."
   context:
     nothing: "Aucune recherche n'a abouti : il n'y a rien à placer."
+    structure_user_docs: "Les entités, résumés et concepts livrés viennent d'Exemplia : sur « Mes documents », cette structure est vide ou incomplète."
     input: "Le classement de l'étape précédente : {extracts}."
     empty: "Aucun extrait : le modèle ne recevrait que la question."
     kept: "{kept} sur {total}"
@@ -1663,6 +1673,7 @@ rag_lab:
     no_system: "aucun prompt système (brique « Prompt système » éteinte)"
     no_model: "Aucun modèle chargé dans l'atelier : la génération est sautée. Chargez un modèle, puis relancez la chaîne."
     work_copy: "Étape sautée, rien n'est envoyé : la copie de travail du corpus est modifiée, et un modèle cloud ne reçoit que le corpus fictif livré. Revenez à l'état livré (Coûts en trois temps), ou choisissez un modèle local."
+    user_docs: "Étape sautée, rien n'est envoyé : la chaîne lit « Mes documents », dont aucun texte ne part vers un modèle cloud. Choisissez un modèle local, ou le corpus Exemplia."
     too_long: "Prompt trop long : {tokens} tokens pour {usable} utilisables (fenêtre de {window} moins {reserve} réservés à la réponse) : rien n'est envoyé au modèle. Gardez moins de chunks dans le prompt, ou des chunks plus courts."
     produced: "{done} sur {reserve} (réserve de sortie d'un tour)"
     cut: "Réponse coupée à {max} tokens : la réserve de sortie d'un tour de l'atelier est atteinte."
@@ -1817,6 +1828,7 @@ rag_lab:
   # V1.2 story 8 (CAP-6): System One's decisions.
   decision:
     work_copy: "Option cloud indisponible : la copie de travail du corpus est modifiée, et un modèle cloud ne reçoit que le corpus fictif livré. Revenez à l'état livré (Coûts en trois temps), ou choisissez l'option locale."
+    user_docs: "Option cloud indisponible : la chaîne lit « Mes documents », dont aucun texte ne part vers un modèle cloud. Choisissez l'option locale, ou le corpus Exemplia."
     no_classifier: "Aucun classifieur local : l'étape est sautée."
     no_api: "API de décision indisponible : l'étape est sautée."
     failed: "La décision a échoué ({cause}) : la chaîne continue comme sans cette étape."

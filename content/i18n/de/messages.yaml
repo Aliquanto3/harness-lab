@@ -711,6 +711,11 @@ session:
     rebuild_work_copy: "Neuaufbau nicht verfügbar: Die Arbeitskopie des Korpus ist geändert, und ein Cloud-Modell erhält nur den mitgelieferten fiktiven Korpus. Kehren Sie zum Lieferzustand zurück (Kosten in drei Zeiten), oder wählen Sie ein lokales Modell."
     judge_work_copy: "Cloud-Richter nicht verfügbar: Diese Ausführung hat die geänderte Arbeitskopie gelesen, und ein Cloud-Modell erhält nur den mitgelieferten fiktiven Korpus. Wählen Sie einen lokalen Richter, oder kehren Sie zum Lieferzustand zurück (Kosten in drei Zeiten) und starten Sie die Kette erneut."
     work_copy_note: "Arbeitskopie geändert: Mit einem Cloud-Modell wird dieser Schritt übersprungen und nichts gesendet. Kehren Sie zum Lieferzustand zurück (Kosten in drei Zeiten), oder wählen Sie ein lokales Modell."
+    # Q2: « Mes documents ».
+    user_docs_empty: "„Meine Dokumente“ ist leer: Importieren Sie ein Dokument, oder wählen Sie den Korpus Exemplia."
+    update_user_docs: "Die Arbeitskopie ändert Exemplia: Sie gilt nicht für „Meine Dokumente“. Wählen Sie den Korpus Exemplia."
+    rebuild_user_docs: "Neuaufbau nicht verfügbar: Es gibt ihn nur für Exemplia, nicht für „Meine Dokumente“."
+    judge_user_docs: "Bewertung nicht verfügbar: Diese Ausführung hat „Meine Dokumente“ gelesen, und Bewerten braucht eine vorbereitete Frage zu Exemplia."
     rebuild_expected: "Ein Modellaufruf pro Ausschnitt ({chunks} bei der gelieferten Größe), je einige Sekunden auf der CPU: rechnen Sie mit mehreren Minuten. „Anhalten“ behält die bereits neu geschriebenen Kontexte."
     noun:
       embedding: Embedding-Modell
@@ -735,6 +740,7 @@ session:
     interrupted: Die RAG-Werkstatt wurde durch einen Fehler unterbrochen.
     compress_not_wanted: "Die Karte Kompression ist nicht aktiv: Aktivieren Sie sie, damit die Option die Auszüge komprimiert."
     compress_work_copy: "Die Karte Kompression schreibt die Auszüge mit dem Cloud-Modell um, das nur den mitgelieferten fiktiven Korpus erhält, und die Arbeitskopie ist geändert."
+    compress_user_docs: "Die Karte Kompression schreibt die Auszüge mit dem Cloud-Modell um, und kein Text aus „Meine Dokumente“ geht an ein Cloud-Modell."
     # V1.2 story 10: the architectures without an index (long context, CAG).
     window_needed: "Nicht verfügbar: Es braucht ein effektives Fenster von mindestens {needed} Tokens, die Sitzung hat {effective}. {where}"
     window_set: "Stellen Sie das Fenster in der unteren Leiste des Harness oder im Reiter RAG-Werkstatt mit der Auswahl „Fenster“ auf {needed}."
@@ -856,6 +862,7 @@ session:
     failed_no_detail: "Die Suche wurde beendet ({status})."
     no_loop: "MCP-Server nicht verfügbar: Die Anwendung ist noch nicht fertig gestartet; laden Sie die Seite neu."
     work_copy: "Das Korpus der Werkstatt ist geändert (Arbeitskopie): Der Server gibt nur das ausgelieferte Korpus frei. Stellen Sie das ausgelieferte Korpus wieder her und starten Sie dann."
+    user_docs: "Die Kette liest „Meine Dokumente“: Der Server gibt nur den mitgelieferten Korpus frei. Wählen Sie den Korpus Exemplia und starten Sie dann."
     texts_invalid: "Die Texte des MCP-Servers sind unlesbar (content/rag_mcp.yaml): Korrigieren Sie die Datei."
     stopped_language: "Server gestoppt: Die Sprache hat gewechselt, und die Beschreibungen der Werkzeuge waren in der Sprache des Starts. Starten Sie ihn erneut."
     denied: "Werkzeug abgelehnt: Seine Regel ist nicht „erlauben“ (Seite Sicherheit)."
@@ -1434,6 +1441,8 @@ rag_lab:
     source_corpus: "dem Korpus (content/corpus), für diese Ausführung zerlegt"
     source_index: "dem Index des RAG-Bausteins (bei seiner Erstellung zerlegt)"
     source_work_copy: "der Arbeitskopie des Korpus (Hinzufügen, Ändern, Löschen), für diese Ausführung zerlegt"
+    source_user_docs: "„Meine Dokumente“, für diese Ausführung zerlegt"
+    input_user_docs: "{documents} aus „Meine Dokumente“."
     index_unreadable: "Der Index des RAG-Bausteins lässt sich nicht lesen ({error}: {cause}). Erstellen Sie ihn über die RAG-Karte der Werkstatt neu."
     no_chunks: "Der Korpus ergibt keinen Auszug."
     input: "{documents} des Demo-Korpus ({declared} in content/rag.yaml deklariert)."
@@ -1553,6 +1562,7 @@ rag_lab:
     output: "{extracts}, davon {both} von beiden Suchen {found}, geordnet durch Reciprocal Rank Fusion: Score = Σ 1 / ({k} + Rang). Ein von beiden gut eingestufter Auszug rückt nach vorn."
   context:
     nothing: "Keine Suche wurde abgeschlossen: Es gibt nichts zu platzieren."
+    structure_user_docs: "Die mitgelieferten Entitäten, Zusammenfassungen und Konzepte stammen aus Exemplia: Für „Meine Dokumente“ ist diese Struktur leer oder unvollständig."
     input: "Die Rangfolge des vorigen Schritts: {extracts}."
     empty: "Kein Auszug: Das Modell würde nur die Frage erhalten."
     kept: "{kept} von {total}"
@@ -1645,6 +1655,7 @@ rag_lab:
     no_system: "keinen System-Prompt (Baustein „System-Prompt“ ausgeschaltet)"
     no_model: "Kein Modell in der Werkstatt geladen: Die Generierung wird übersprungen. Laden Sie ein Modell und starten Sie die Kette erneut."
     work_copy: "Schritt übersprungen, nichts wird gesendet: Die Arbeitskopie des Korpus ist geändert, und ein Cloud-Modell erhält nur den mitgelieferten fiktiven Korpus. Kehren Sie zum Lieferzustand zurück (Kosten in drei Zeiten), oder wählen Sie ein lokales Modell."
+    user_docs: "Schritt übersprungen, nichts wird gesendet: Die Kette liest „Meine Dokumente“, deren Text nie an ein Cloud-Modell geht. Wählen Sie ein lokales Modell oder den Korpus Exemplia."
     too_long: "Prompt zu lang: {tokens} Tokens bei {usable} nutzbaren (Fenster von {window}, davon {reserve} für die Antwort reserviert): Es wird nichts an das Modell gesendet. Behalten Sie weniger Chunks im Prompt, oder kürzere."
     produced: "{done} von {reserve} (Ausgabereserve einer Runde)"
     cut: "Antwort bei {max} Tokens abgeschnitten: Die Ausgabereserve einer Runde der Werkstatt ist erreicht."
@@ -1799,6 +1810,7 @@ rag_lab:
   # V1.2 story 8 (CAP-6): System One's decisions.
   decision:
     work_copy: "Cloud-Option nicht verfügbar: Die Arbeitskopie des Korpus ist geändert, und ein Cloud-Modell erhält nur den mitgelieferten fiktiven Korpus. Kehren Sie zum Lieferzustand zurück (Kosten in drei Zeiten), oder wählen Sie die lokale Option."
+    user_docs: "Cloud-Option nicht verfügbar: Die Kette liest „Meine Dokumente“, deren Text nie an ein Cloud-Modell geht. Wählen Sie die lokale Option oder den Korpus Exemplia."
     no_classifier: "Kein lokaler Klassifikator: Der Schritt wird übersprungen."
     no_api: "Entscheidungs-API nicht verfügbar: Der Schritt wird übersprungen."
     failed: "Die Entscheidung ist fehlgeschlagen ({cause}): Die Kette läuft weiter wie ohne diesen Schritt."

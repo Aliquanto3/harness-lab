@@ -709,6 +709,11 @@ session:
     rebuild_work_copy: "Rebuild unavailable: the corpus's work copy is modified, and a cloud model only receives the shipped fictitious corpus. Go back to the shipped state (Costs in three times), or choose a local model."
     judge_work_copy: "Cloud judge unavailable: this run read the modified work copy, and a cloud model only receives the shipped fictitious corpus. Choose a local judge, or go back to the shipped state (Costs in three times) and run the chain again."
     work_copy_note: "Work copy modified: with a cloud model, this step will be skipped and nothing will be sent. Go back to the shipped state (Costs in three times), or choose a local model."
+    # Q2: « Mes documents ».
+    user_docs_empty: "“My documents” is empty: import a document, or choose the Exemplia corpus."
+    update_user_docs: "The work copy changes Exemplia: it does not apply to “My documents”. Choose the Exemplia corpus."
+    rebuild_user_docs: "Rebuild unavailable: it exists for Exemplia only, not for “My documents”."
+    judge_user_docs: "Judgment unavailable: this run read “My documents”, and evaluating needs a prepared question about Exemplia."
     rebuild_expected: "One model call per chunk ({chunks} at the shipped size), a few seconds each on CPU: expect several minutes. “Stop” keeps the contexts already rewritten."
     noun:
       embedding: embedding model
@@ -732,6 +737,7 @@ session:
     interrupted: The RAG workshop stopped on an error.
     compress_not_wanted: "The Compression card is not active: activate it for the option to compress the excerpts."
     compress_work_copy: "The Compression card rewrites the excerpts with the cloud model, which only receives the shipped fictitious corpus, and the work copy is modified."
+    compress_user_docs: "The Compression card rewrites the excerpts with the cloud model, and no text from “My documents” goes to a cloud model."
     # V1.2 story 10: the architectures without an index (long context, CAG).
     window_needed: "Unavailable: an effective window of at least {needed} tokens is needed, the session has {effective}. {where}"
     window_set: "Raise the window to {needed} with the “Window” selector in the bar of the Conversation page or the RAG Workshop tab."
@@ -853,6 +859,7 @@ session:
     failed_no_detail: "The search stopped ({status})."
     no_loop: "MCP server unavailable: the application has not finished starting; reload the page."
     work_copy: "The workshop's corpus is changed (work copy): the server exposes the shipped corpus only. Restore the shipped corpus, then start."
+    user_docs: "The chain reads “My documents”: the server exposes the shipped corpus only. Choose the Exemplia corpus, then start."
     texts_invalid: "The MCP server's texts are unreadable (content/rag_mcp.yaml): fix the file."
     stopped_language: "Server stopped: the language changed, and the tools' descriptions were in the language of the start. Start it again."
     denied: "Tool refused: its rule is not “allow” (Security page)."
@@ -1431,6 +1438,8 @@ rag_lab:
     source_corpus: "the corpus (content/corpus), split for this run"
     source_index: "the RAG brick's index (split when it was built)"
     source_work_copy: "the work copy of the corpus (Add, Modify, Delete), split for this run"
+    source_user_docs: "“My documents”, split for this run"
+    input_user_docs: "{documents} from “My documents”."
     index_unreadable: "The RAG brick's index cannot be read ({error}: {cause}). Rebuild it from the workshop's RAG card."
     no_chunks: "The corpus gives no excerpt."
     input: "{documents} of the demonstration corpus ({declared} declared in content/rag.yaml)."
@@ -1550,6 +1559,7 @@ rag_lab:
     output: "{extracts}, of which {both} {found} by both searches, ranked by reciprocal rank fusion: score = Σ 1 / ({k} + rank). An excerpt ranked well by both comes first."
   context:
     nothing: "No search completed: there is nothing to place."
+    structure_user_docs: "The shipped entities, summaries and concepts come from Exemplia: on “My documents”, this structure is empty or incomplete."
     input: "The ranking of the previous step: {extracts}."
     empty: "No excerpt: the model would only receive the question."
     kept: "{kept} of {total}"
@@ -1642,6 +1652,7 @@ rag_lab:
     no_system: "no system prompt (the “System prompt” brick is off)"
     no_model: "No model loaded in the workshop: the generation is skipped. Load a model, then run the chain again."
     work_copy: "Step skipped, nothing is sent: the corpus's work copy is modified, and a cloud model only receives the shipped fictitious corpus. Go back to the shipped state (Costs in three times), or choose a local model."
+    user_docs: "Step skipped, nothing is sent: the chain reads “My documents”, no text of which goes to a cloud model. Choose a local model, or the Exemplia corpus."
     too_long: "Prompt too long: {tokens} tokens for {usable} usable (window of {window} minus {reserve} reserved for the answer): nothing is sent to the model. Keep fewer chunks in the prompt, or shorter ones."
     produced: "{done} of {reserve} (a turn's output reserve)"
     cut: "Answer cut at {max} tokens: the output reserve of a workshop turn is reached."
@@ -1796,6 +1807,7 @@ rag_lab:
   # V1.2 story 8 (CAP-6): System One's decisions.
   decision:
     work_copy: "Cloud option unavailable: the corpus's work copy is modified, and a cloud model only receives the shipped fictitious corpus. Go back to the shipped state (Costs in three times), or choose the local option."
+    user_docs: "Cloud option unavailable: the chain reads “My documents”, no text of which goes to a cloud model. Choose the local option, or the Exemplia corpus."
     no_classifier: "No local classifier: the step is skipped."
     no_api: "Decision API unavailable: the step is skipped."
     failed: "The decision failed ({cause}): the chain goes on as without this step."

@@ -2576,6 +2576,7 @@ security:
   rag:
     title: "The attack to play"
     todo: "Choose an attack, guess the result, then launch it."
+    scope: "These attacks always use Exemplia, never “My documents”."
     without: "Without protection"
     with: "With protection"
     to_play: "To launch"

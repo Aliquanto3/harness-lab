@@ -1,17 +1,28 @@
 """The RAG workshop's changed work copy never reaches a cloud model (V1.2's SPEC: « un modèle
-cloud (génération, juge, décision) ne reçoit que le corpus fictif Exemplia »).
+cloud (génération, juge, décision) ne reçoit que le corpus fictif Exemplia »), nor do « Mes
+documents » (Q2): the same exits, played on both sources.
 
 Real code throughout: a scripted provider stands for the network, and its requests' bodies are
-read for a sentence only the work copy holds."""
+read for a sentence only the work copy, or the learner's document, holds."""
 
 from __future__ import annotations
+
+import base64
 
 import pytest
 from pydantic import SecretStr
 from test_cloud import GROQ_TEXT, SENTINEL, Provider
 from test_rag_evaluation import live_run
 from test_rag_lab import QUESTION, ended, run, run_status, stage
-from test_rag_lab_decision import classifier_config, place_classifier
+from test_rag_lab_decision import (
+    KEY,
+    api_transport,
+    classifier_config,
+    own_chain,
+    place_classifier,
+    ready,
+    with_stage,
+)
 from test_rag_lab_generation import local_with_clouds
 from test_rag_lab_no_index import cloud, index, lab, preset, update  # noqa: F401 (fixture)
 from test_rag_lab_self_rag import Gate
@@ -28,6 +39,12 @@ SKIPPED = (
     "cloud ne reçoit que le corpus fictif livré. Revenez à l'état livré (Coûts en trois temps), "
     "ou choisissez un modèle local."
 )
+SKIPPED_USER = (
+    "Étape sautée, rien n'est envoyé : la chaîne lit « Mes documents », dont aucun texte ne part "
+    "vers un modèle cloud. Choisissez un modèle local, ou le corpus Exemplia."
+)
+REASONS = {"copy": SKIPPED, "user": SKIPPED_USER}
+both = pytest.mark.parametrize("source", ["copy", "user"])
 
 
 def change_copy(session: AppSession) -> None:
@@ -36,6 +53,20 @@ def change_copy(session: AppSession) -> None:
         content, workcopy.load("fr"), "modify", "mots_de_passe", "", f"{PRIVATE} {QUESTION}"
     )
     workcopy.save(copy, "fr")
+
+
+def private(session: AppSession, source: str, chain=None):  # noqa: ANN001, ANN201
+    """The corpus made private, by the work copy or by « Mes documents », and the chain on it."""
+    chain = chain or session._rag_lab_catalog(rag_lab.load_lab_content()).default.model_copy(
+        deep=True
+    )
+    if source == "copy":
+        change_copy(session)
+        return chain
+    text = f"{PRIVATE} {QUESTION}\n\n" + "Le coffre est au sous-sol, à côté des archives. " * 30
+    session.import_user_doc("coffre.txt", base64.b64encode(text.encode()).decode())
+    chain.corpus = "user"
+    return chain
 
 
 def bodies(provider) -> str:  # noqa: ANN001
@@ -50,19 +81,20 @@ CHAINS = [
 ]
 
 
+@both
 @pytest.mark.parametrize("key", CHAINS)
-def test_no_chain_sends_the_work_copy_to_the_active_cloud_model(index, key):  # noqa: F811
+def test_no_chain_sends_a_private_text_to_the_active_cloud_model(index, key, source):  # noqa: F811
     place_classifier()  # Self-RAG and Corrective RAG decide with it
     session, provider = cloud(index, tpm=False)
     decision = {"rag_lab": {"decision": {"classifier": classifier_config()}}}
     session.cfg = config.Config(values=config._deep_merge(session.cfg.values, decision))
     session._decision_classifier_factory = lambda model: Gate()
     session._decision_installed = lambda: True
-    change_copy(session)
-    events = run(session, QUESTION, preset(session, key))
-    assert "Zorglub" not in bodies(provider)
+    events = run(session, QUESTION, private(session, source, preset(session, key)))
+    sent = bodies(provider)
+    assert "Zorglub" not in sent and "sous-sol" not in sent
     generation = ended(events, "generation")
-    assert generation["status"] == "skipped"
+    assert (generation["status"], generation["error_text"]) == ("skipped", REASONS[source])
     assert run_status(events) == "ok"
     session.close()
 
@@ -79,27 +111,28 @@ def test_the_shipped_chain_says_why_and_generates_again_once_the_corpus_is_resto
     session.close()
 
 
-def test_a_cloud_model_chosen_in_the_stage_is_skipped_too_the_local_one_reads_the_copy(index):  # noqa: F811
+@both
+def test_a_cloud_model_chosen_in_the_stage_is_skipped_too_the_local_one_reads_it(index, source):  # noqa: F811
     provider = Provider(GROQ_TEXT)
     session = local_with_clouds(index, provider, window=16384)
-    change_copy(session)
-    chain = preset(session, "dense")
+    chain = private(session, source, preset(session, "dense"))
     assert ended(run(session, QUESTION, chain), "generation")["status"] == "ok"
     stage(chain, "generation").option = "model:groq"
     generation = ended(run(session, QUESTION, chain), "generation")
-    assert (generation["status"], generation["error_text"]) == ("skipped", SKIPPED)
+    assert (generation["status"], generation["error_text"]) == ("skipped", REASONS[source])
     assert provider.requests == []
     session.close()
 
 
-def test_the_question_alone_is_still_rewritten_by_the_cloud_model(index):  # noqa: F811
+@both
+def test_the_question_alone_is_still_rewritten_by_the_cloud_model(index, source):  # noqa: F811
     session, provider = cloud(index, tpm=False)
-    change_copy(session)
-    chain = preset(session, "dense")
+    chain = private(session, source, preset(session, "dense"))
     chain.stages.insert(3, rag_lab.Stage(id="q1", kind="query", option="hyde"))
     events = run(session, QUESTION, chain)
     assert ended(events, "query")["status"] == "ok"
     assert len(provider.requests) == 1 and QUESTION in bodies(provider)
+    assert "Zorglub" not in bodies(provider)
     session.close()
 
 
@@ -150,6 +183,66 @@ def test_a_rebuild_is_refused_and_the_card_says_why(index, target):  # noqa: F81
     session.close()
 
 
+@pytest.mark.parametrize("target", rag_lab.RebuildRun.TARGETS)
+def test_nothing_is_rebuilt_nor_updated_from_the_users_documents(index, target):  # noqa: F811
+    session, provider = cloud(index, tpm=False)
+    chain = private(session, "user")
+    with pytest.raises(SendRefused) as refused:
+        session.rebuild_rag_lab_contexts(chain, target)
+    assert render(refused.value.reason_text, "fr") == (
+        "Reconstruction indisponible : elle n'existe que pour Exemplia, pas pour « Mes documents »."
+    )
+    with pytest.raises(SendRefused) as refused:
+        session.update_rag_lab("modify", "teletravail", "", PRIVATE, pipeline=chain)
+    assert render(refused.value.reason_text, "fr") == (
+        "La copie de travail modifie Exemplia : elle ne s'applique pas à « Mes documents ». "
+        "Choisissez le corpus Exemplia."
+    )
+    assert workcopy.load("fr").empty
+    assert session.state == "idle" and provider.requests == []
+    session.close()
+
+
+@pytest.mark.parametrize("role", ["cloud", "local"])
+def test_no_judge_reads_a_run_of_the_users_documents(index, role):  # noqa: F811
+    """It has no prepared question: refused whoever judges, and the run keeps what it read."""
+    provider = Provider(GROQ_TEXT)
+    session = local_with_clouds(index, provider)
+    entry = session.cfg.cloud_model("mistral")
+    config.write_api_key(entry.id, entry.host, SecretStr(SENTINEL))
+    run(session, QUESTION, private(session, "user"))
+    session.erase_user_docs()
+    judge = "mistral" if role == "cloud" else "fake.gguf"
+    with pytest.raises(SendRefused) as refused:
+        session.judge_rag_lab_run(live_run(), role=role, judge_id=judge, criterion="faithfulness")
+    assert render(refused.value.reason_text, "fr") == (
+        "Jugement indisponible : cette exécution a lu « Mes documents », et évaluer demande une "
+        "question préparée sur Exemplia."
+    )
+    assert session.state == "idle" and provider.requests == []
+    session.close()
+
+
+@both
+@pytest.mark.parametrize("kind", ["passage_filter", "grounding_check"])
+def test_a_cloud_decision_never_reads_a_private_text(index, kind, source):  # noqa: F811
+    session, _ = ready(index, key=KEY)
+    seen: list = []
+    answer = {"answers": {"decision": {"noul": 0.4}}, "usage": {"cost": 1e-05}}
+    session._decision_transport = api_transport([answer], seen)
+    chain = private(session, source, with_stage(own_chain(session), kind, "cloud"))
+    decision = ended(run(session, QUESTION, chain), kind)
+    assert decision["status"] == "skipped" and seen == []
+    if source == "user":
+        assert decision["error_text"] == (
+            "Option cloud indisponible : la chaîne lit « Mes documents », dont aucun texte ne "
+            "part vers un modèle cloud. Choisissez l'option locale, ou le corpus Exemplia."
+        )
+    else:
+        assert decision["error_text"].startswith("Option cloud indisponible : la copie de travail")
+    session.close()
+
+
 def test_a_cloud_judge_never_reads_a_run_of_the_work_copy(index):  # noqa: F811
     provider = Provider(GROQ_TEXT)
     session = local_with_clouds(index, provider)
@@ -173,6 +266,10 @@ def test_the_copy_runs_are_forgotten_with_their_generator(index):  # noqa: F811
     for n in range(session.MAX_RAG_JUDGED + 5):
         session._remember_generator(f"y{n}")
     assert session._rag_copy_runs == set(session._rag_generators)
+    assert session._rag_user_runs == set()
+    for n in range(session.MAX_RAG_JUDGED + 5):
+        session._remember_generator(f"z{n}", "user")
+    assert session._rag_user_runs == session._rag_copy_runs == set(session._rag_generators)
     session.close()
 
 
@@ -197,7 +294,8 @@ def test_the_options_say_it_before_the_run(index):  # noqa: F811
 # ---------- the second opinion's findings ----------
 
 
-def test_the_summary_compressor_never_sends_the_extracts_of_the_copy(index):  # noqa: F811
+@both
+def test_the_summary_compressor_never_sends_the_private_extracts(index, source):  # noqa: F811
     session, provider = cloud(index, tpm=False)
     chain = preset(session, "dense")
     stage(chain, "context").option = "compress"
@@ -206,10 +304,13 @@ def test_the_summary_compressor_never_sends_the_extracts_of_the_copy(index):  # 
     run(session, QUESTION, chain)
     assert len(provider.requests) > 1  # the shipped corpus: each extract, then the answer
     provider.requests.clear()
-    change_copy(session)
-    context = ended(run(session, QUESTION, chain), "context")
+    context = ended(run(session, QUESTION, private(session, source, chain)), "context")
     assert provider.requests == []
     assert context["status"] == "ok" and "réécrit les extraits" in context["warning_text"]
+    if source == "user":  # its own reason; the options' notes are those of the work copy
+        assert "aucun texte de « Mes documents »" in context["warning_text"]
+        session.close()
+        return
     options = session._rag_lab_catalog(rag_lab.load_lab_content()).options
     assert "réécrit les extraits" in render(options[("context", "compress")].note_text, "fr")
     session.close()

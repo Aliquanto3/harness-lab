@@ -2600,6 +2600,7 @@ security:
   rag:
     title: "L'attaque à jouer"
     todo: "Choisissez une attaque, devinez le résultat, puis lancez-la."
+    scope: "Ces attaques portent toujours sur Exemplia, jamais sur « Mes documents »."
     without: "Sans protection"
     with: "Avec protection"
     to_play: "À lancer"

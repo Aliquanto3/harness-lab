@@ -2576,6 +2576,7 @@ security:
   rag:
     title: "Der Angriff zum Durchspielen"
     todo: "Wählen Sie einen Angriff, erraten Sie das Ergebnis und starten Sie ihn dann."
+    scope: "Diese Angriffe betreffen immer Exemplia, nie „Meine Dokumente“."
     without: "Ohne Schutz"
     with: "Mit Schutz"
     to_play: "Zu starten"
