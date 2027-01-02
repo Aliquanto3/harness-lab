@@ -602,3 +602,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 13:28 · J8 · attente humaine · décisions de J9 (amendement, PR #278) présentées à Anaël en langage clair · -
 - 2027-01-02 13:28 · Q1 · attente humaine · règles de sécurité et conservation présentées à Anaël · -
 - 2027-01-02 13:29 · K6 · attente humaine · consigne rédigée, présentée à Anaël · -
+- 2027-01-02 13:32 · J8 · décision · Anaël valide l'amendement (4 décisions, decisions-anael-2027-01-02.md) ; PR #278 à mettre à jour puis fusionner · -
