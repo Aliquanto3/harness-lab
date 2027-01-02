@@ -632,3 +632,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 14:01 · Q1 · CI · rouge (test_user_docs::test_a_word_file_gives_its_text_and_nothing_else, pic mémoire 1543 Mo, ubuntu) ; correction confiée à l'agent · 39d00348
 - 2027-01-02 14:05 · L2 · CI · verte · 9c76ee91
 - 2027-01-02 14:05 · L2 · review · passe 1 lancée (Opus) · 9c76ee91
+- 2027-01-02 14:10 · K6 · review · passe 1 : 2 medium corrigés (E2E sur « N lus » ; étapes du guide qui désignaient « Envoyer » champ vide), E2E 62/62 et 42/42 ; CI attendue avant fusion · 427f5f4d
