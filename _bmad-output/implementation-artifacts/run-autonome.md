@@ -734,3 +734,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 16:57 · J11 · dev · lancé (Sonnet), hl-w6, sur J10 relue ; textes à faire valider par Anaël avant la fusion ; 14,6 Go libres, non paginé 6,34 Go · f5eb6a1e
 - 2027-01-02 17:01 · J10 · E2E · rag_cloud 46/0, other_models 64/0 après fusion de main · f5eb6a1e
 - 2027-01-02 17:01 · L4 · review · passe 1 : 3 medium et 8 low corrigés, étiquette Sort du poste sur la ligne RAG ajoutée ; passe 2 lancée · 0e251910
+- 2027-01-02 17:04 · P3 · review · passe 1 : 1 medium corrigé (contexte relu en entier à la relance), 2 low ; passe 2 lancée ; à reporter : tiroir des cas à 37 px à 390 px, déjà sur main · 007d6c82
