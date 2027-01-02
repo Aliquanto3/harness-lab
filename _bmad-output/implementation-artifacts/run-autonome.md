@@ -266,3 +266,4 @@ Quinze cas dans la section « Lot V » du cahier `docs/recette/cahier-recette-lo
 - 2027-01-02 03:38 · V17 · correction · après juge : légende MCP, étiquette de fiche, termes anglais d'abord, test du programme sur le vrai calcul ; prise complète refaite · PR 441
 - 2027-01-02 03:41 · V14 · juge · quatrième passage : 33 lignes confirmées, R01 comprise · d38d2814
 - 2027-01-02 03:59 · V17 · CI · verte · d38d2814
+- 2027-01-02 04:00 · V17 · fusion · PR #441 MERGED · 00d341e9
