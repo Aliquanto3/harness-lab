@@ -34,9 +34,7 @@ Fiche : Q2 de `_bmad-output/specs/spec-harness-lab-v2-modeles-donnees/stories.ya
 
 ## Revue
 
-### Passe 1 (2027-01-02, SHA revu 5c789978, CI en cours au moment de la revue)
-
-La CI de ce SHA n'était pas finie : elle est à juger par l'orchestrateur sur le SHA poussé.
+### Passe 1 (2027-01-02, SHA revu 5c789978, CI verte)
 
 - Important, medium, second avis, corrigé : la confirmation promettait un effacement complet alors que le Journal en mémoire garde noms, extraits, prompts et réponses. Elle le dit maintenant, avec la façon de finir (redémarrer), en fr, en et de. Le Journal n'est pas caviardé : la fiche ne le demande pas, il n'est jamais réécrit (AD-2), il porte aussi les coûts des appels, et chaque onglet ouvert en a déjà reçu une copie.
 - Important, medium, revue, corrigé : le balayage ne couvrait pas chaque option de chaque étape avec toutes les sorties ouvertes. Nouveau test, avec Exemplia en témoin ; il échoue quand on retire la garde de la génération, du compresseur ou de la décision cloud. Même balayage pour l'export OTLP de chaque architecture.
