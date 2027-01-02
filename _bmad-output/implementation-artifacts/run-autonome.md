@@ -747,3 +747,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 17:12 · L4 · review · passe 2 : 2 medium corrigés (variable brute et seconde issue coupée dans la barre du haut) ; E2E rejoués après fusion de Q2 ; fusion si E2E et CI verts · 1e251619
 - 2027-01-02 17:17 · J10 · CI · verte · f5eb6a1e
 - 2027-01-02 17:17 · J10 · fusion · PR #455 MERGED · ad2e9a3a
+- 2027-01-02 17:19 · L4 · E2E · contrôle intermittent (chargement du faux serveur trop bref pour être affiché) : test corrigé ; J10 fusionnée, main réunie dans L4 · ac14d130
