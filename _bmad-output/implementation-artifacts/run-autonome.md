@@ -657,3 +657,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 14:34 · Q1 · CI · verte, borne mémoire comprise sous Linux · 344eecdb
 - 2027-01-02 14:34 · Q1 · review · passe 1 lancée (Opus) · 344eecdb
 - 2027-01-02 14:36 · L2 · CI · verte · 00a7bd01
+- 2027-01-02 14:36 · L2 · fusion · PR #447 MERGED · 5e25b841
