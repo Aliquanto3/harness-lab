@@ -23,7 +23,8 @@
 //
 // J9: a cloud embedding shows the page's cloud warning instead of the confirmation in the card
 // (`cloud-warning-open`, `model.warning`) before « Rendre actif » and before every
-// « Reconstruire l'index »; its `consent_id` goes back with the confirmation.
+// « Reconstruire l'index »; its `consent_id` goes back with the confirmation. J10: once a
+// session; what was confirmed (`model.consented`) is asked no more, in the warning or the card.
 //
 // S20: a card says what the model is and what can be done; its name opens the shared drawer
 // (detail-drawer.js) with the rest. « Tout télécharger » (`download_all`) is the server's
@@ -61,6 +62,7 @@ const view = {
   batchError: null, // S20: why « Tout télécharger » (or its « Arrêter ») was refused
   confirming: null, // J5: the key of the card whose « Rendre actif » waits for its confirmation
   rebuildKey: null, // J6: the card whose « Reconstruire l'index » runs (its failure goes there)
+  sending: false, // J10: a « Rendre actif » or « Reconstruire » is on its way: one click, one request
   cards: new Map(), // card key → { node, model, signature }
   groups: new Map(), // category id → { section, grid, title }
   lastAnnounce: 0,
@@ -559,6 +561,10 @@ function drawActivation(card, foot, el) {
   button.setAttribute("aria-label", t(`${T}.cards.make_active_named`, { name: model.name_text }));
   button.addEventListener("click", () => {
     if (button.getAttribute("aria-disabled") === "true") return;
+    if (model.consented) {
+      makeActive(model);
+      return;
+    }
     if (model.warning) {
       askCloud(model, button, () => makeActive(model, confirmed(model)));
       return;
@@ -568,6 +574,8 @@ function drawActivation(card, foot, el) {
     drawCards();
   });
   foot.append(button);
+  // J10: nothing is asked any more, so what the click changes is read before it.
+  if (model.consented && model.consequence_text) el.append(node("p", "om-reason om-consented", model.consequence_text));
   if (view.session?.state !== "idle" || busy()) {
     setUnavailable(button, t(`${T}.cards.make_active_not_idle`));
   }
@@ -581,7 +589,22 @@ function askCloud(model, opener, confirm) {
 
 const confirmed = (model) => ({ acknowledged: true, consent_id: model.warning.consent_id });
 
-async function makeActive(model, consent = {}) {
+// One request at a time, whatever the clicks: a second one would be refused, and its refusal
+// shown while the first goes on.
+async function once(action) {
+  if (view.sending) return;
+  view.sending = true;
+  try {
+    await action();
+  } finally {
+    view.sending = false;
+  }
+}
+
+const makeActive = (model, consent = {}) => once(() => sendActive(model, consent));
+const rebuild = (model, consent = {}) => once(() => sendRebuild(model, consent));
+
+async function sendActive(model, consent) {
   const answer = await send("/api/intentions/select_other_model", { category: model.category, id: model.key.split(":", 2)[1], ...consent });
   view.confirming = null;
   if (answer.ok) {
@@ -622,7 +645,7 @@ function drawRebuild(model, foot, el, stoppable) {
   }
 }
 
-async function rebuild(model, consent = {}) {
+async function sendRebuild(model, consent) {
   view.notices.delete(model.key);
   view.rebuildKey = model.key;
   const answer = await send("/api/intentions/build_rag_index", consent);

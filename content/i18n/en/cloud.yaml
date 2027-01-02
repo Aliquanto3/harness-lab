@@ -49,14 +49,32 @@ warning:
 embedding_warning:
   title_text: This embedding runs outside your workstation
   sent_text: >-
-    What leaves: when the index is built, the excerpts of the documents open to everyone;
-    then, at each turn with the RAG brick, your question. Recipient: {fournisseur},
-    {hebergement}.
+    What leaves: the excerpts of the documents open to everyone, when the index is built, then
+    your questions.
   unseen_text: >-
     What does not leave: the documents reserved for HR. They are therefore not indexed, and
     the search will not find them. A document on an HR topic but open to everyone, such as the
     remote work agreement, does leave.
   build_confirm_text: Send and build the index
+  rows:
+    excerpts:
+      icon: "database"
+      label_text: At indexing
+      value_text: "{extraits} excerpts, {mo} MB of text"
+      value_one_text: "{extraits} excerpt, {mo} MB of text"
+    recipient:
+      icon: "building"
+      label_text: To
+      value_text: "{fournisseur} ({hebergement})"
+    cost:
+      icon: "card"
+      label_text: Estimated cost
+      value_text: "≈ {euros}, that is {dollars} (estimate: price checked on {prix_le}; {taux} to $1, rate checked on {taux_le})"
+    turn:
+      icon: "send"
+      label_text: At each turn
+      value_text: "the question, with the RAG brick"
+  undated_text: date not declared
 
 # Values of `training` and mention of a trial offer.
 training_text:

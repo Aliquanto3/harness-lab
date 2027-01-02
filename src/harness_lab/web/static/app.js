@@ -2020,7 +2020,7 @@ function downloadParts(brick) {
   } else if (brick.build_index) {
     const { label_text: label, warning } = brick.build_index;
     const build = (body) => ragAction("/api/intentions/build_rag_index", body);
-    // J9: a cloud embedding receives the corpus: its warning first, at every build.
+    // J9: a cloud embedding receives the corpus: its warning first (J10: none once accepted).
     const ask = () => openCloudWarning({ warning, opener: `build:${brick.id}`, confirm: () => build({ acknowledged: true, consent_id: warning.consent_id }) });
     offer = { label, key: "build", run: warning ? ask : () => build({}) };
   }
@@ -3297,8 +3297,11 @@ function openCloudWarning(model) {
   const icons = w.icons ?? {};
   const provider = cloudWarningPoint(icons.provider, w.provider_heading_text ?? w.provider_text);
   if (w.provider_rows?.length) provider.append(cloudWarningTable(w.provider_rows));
+  const sent = cloudWarningPoint(icons.sent, w.sent_text);
+  // J10: what leaves, in figures, in the same table.
+  if (w.figure_rows?.length) sent.append(cloudWarningTable(w.figure_rows));
   const points = [
-    cloudWarningPoint(icons.sent, w.sent_text),
+    sent,
     provider,
     cloudWarningPoint(icons.unseen, w.unseen_text),
   ];

@@ -15,6 +15,8 @@ import json
 import math
 import time
 from collections.abc import Callable, Iterator, Sequence
+from dataclasses import dataclass
+from datetime import date
 from typing import Any
 
 import httpx
@@ -35,6 +37,8 @@ from harness_lab.models.cloud_base import (
 )
 from harness_lab.models.embedding import EmbedderRefused, normalize
 from harness_lab.models.engine import CancelToken
+from harness_lab.rag.corpus import Chunk
+from harness_lab.rag.index import passage_text
 from harness_lab.trace.journal import get_journal
 from harness_lab.trace.scope import current, scoped
 
@@ -63,6 +67,44 @@ class _Call(CloudEngine):
     ) -> Iterator[tuple[str, str] | ChatEnd]:
         response.read()
         yield "body", response.text
+
+
+def cut_inputs(entry: CloudEmbedding, texts: Sequence[str], prefix: str) -> list[str]:
+    """The strings of `texts` as they leave: prefixed, then cut to the entry's limit."""
+    limit = entry.max_tokens * CUT_CHARS_PER_TOKEN
+    return [(prefix + text)[:limit] for text in texts]
+
+
+@dataclass(frozen=True)
+class CorpusFigures:
+    """J10: what indexing excerpts at a provider sends and what it would cost, estimated."""
+
+    excerpts: int
+    size_bytes: int
+    usd: float
+    eur: float
+    eur_per_usd: float
+    rate_checked: date | None
+    price_checked: date
+
+
+def corpus_figures(
+    entry: CloudEmbedding, chunks: Sequence[Chunk], cfg: config.Config
+) -> CorpusFigures:
+    """The figures of `chunks`, which are those that may leave (`outbound.indexed`). The tokens
+    are estimated as for an answer without `usage` (`chars_per_token`)."""
+    sent = cut_inputs(entry, [passage_text(chunk) for chunk in chunks], entry.passage_prefix)
+    tokens = sum(estimate_tokens(text, cfg.chars_per_token) for text in sent)
+    usd = tokens * entry.pricing.input_usd_per_mtok / 1_000_000
+    return CorpusFigures(
+        excerpts=len(sent),
+        size_bytes=sum(len(text.encode("utf-8")) for text in sent),
+        usd=usd,
+        eur=usd * cfg.eur_per_usd,
+        eur_per_usd=cfg.eur_per_usd,
+        rate_checked=cfg.eur_per_usd_checked,
+        price_checked=entry.pricing.checked,
+    )
 
 
 class CloudEmbedder:
@@ -112,9 +154,8 @@ class CloudEmbedder:
 
     def _embed(self, texts: Sequence[str], prefix: str) -> list[list[float]]:
         limit = self.max_tokens * CUT_CHARS_PER_TOKEN
-        full = [prefix + text for text in texts]
-        self.last_truncated = sum(len(text) > limit for text in full)
-        full = [text[:limit] for text in full]
+        self.last_truncated = sum(len(prefix + text) > limit for text in texts)
+        full = cut_inputs(self.entry, texts, prefix)
         vectors: list[list[float]] = []
         for start in range(0, len(full), self.batch_max_inputs):
             vectors += self._batch(full[start : start + self.batch_max_inputs])

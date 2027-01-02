@@ -392,6 +392,8 @@ mslearn = "https://learn.microsoft.com/api/mcp"
 # ou pour les longs contextes, prix du traitement par lots (batch) et offres gratuites ne sont
 # pas pris en compte.
 eur_per_usd = 0.86
+# Jour du relevé du taux, affiché avec le coût estimé d'une indexation cloud : à changer avec lui.
+eur_per_usd_checked = 2026-09-30
 # Plafond de dépense de la séance, en dollars (5 par défaut ; une valeur illisible, nan, inf,
 # négative ou booléenne vaut 5 ; aucune valeur ne le désactive, et 0 refuse tout appel tarifé).
 # Quand le total de la séance (tous les appels tarifés : tours, sous-agent, « Tester », « LLM

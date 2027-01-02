@@ -14,17 +14,26 @@ from typing import Any
 from pydantic import SecretStr
 
 from harness_lab import config
-from harness_lab.cloud import embedding_warning
 from harness_lab.config import CloudEmbedding
 from harness_lab.messages import KeyedError, Lazy, Message, sentence
 from harness_lab.models.cloud_base import ProviderError, session_cap_error
-from harness_lab.models.cloud_embedding import CloudEmbedder, key_refusal
+from harness_lab.models.cloud_embedding import CloudEmbedder, corpus_figures, key_refusal
 from harness_lab.models.engine import CancelToken
 from harness_lab.rag import index as rag_index
 from harness_lab.rag import outbound
 from harness_lab.rag.corpus import chunk_corpus
 from harness_lab.session import active_models
 from harness_lab.session.compression_choice import cost_text
+
+
+def _told_apart(cost: float, left: float, lang: str) -> tuple[str, str]:
+    """A cost and the smaller amount left, with the decimals it takes for the two to differ."""
+    texts = cost_text(cost, lang), cost_text(left, lang)
+    for extra in range(1, 20):
+        if texts[0] != texts[1]:
+            break
+        texts = cost_text(cost, lang, extra), cost_text(left, lang, extra)
+    return texts
 
 
 class CloudRag:
@@ -36,6 +45,10 @@ class CloudRag:
         self._rag_stop_shown = False  # whether the card last said the search is stopped
         self._rag_excluded = 0  # documents the index leaves out
         self._rag_lost_usd = 0.0  # billed by the builds that wrote no index, until one does
+        # J10: the `consent_id` of the warnings confirmed since the launch, each with its
+        # model's id. In memory only: never written, neither « Réinitialiser » nor « Annuler »
+        # touches it, and a restart asks again. Read and written under `self._lock`.
+        self._rag_consents: dict[str, str] = {}
 
     def _cloud_embedder(
         self: Any, model: CloudEmbedding, cancel: CancelToken | None = None
@@ -128,31 +141,86 @@ class CloudRag:
             )
         return [self._text(note) for note in notes]
 
-    def _rag_consent(self: Any, model: CloudEmbedding) -> str | None:
-        """What the warning shows now (`active_models.consent_id`); `None` without a corpus."""
+    def _rag_sent_chunks(self: Any, model: CloudEmbedding) -> list[Any] | None:
+        """The excerpts a build would send `model`'s provider now; `None` without a corpus."""
         content = self._rag_content
         if content is None:
             return None
         chunks = chunk_corpus(content, self.cfg.rag_chunk_max_chars, self._language)
-        sent = outbound.indexed(content, chunks, model)[0]
-        return active_models.consent_id(model, self._language, sent)
+        return outbound.indexed(content, chunks, model)[0]
+
+    def _rag_consent(self: Any, model: CloudEmbedding) -> str | None:
+        """What the warning shows now (`active_models.consent_id`); `None` without a corpus."""
+        chunks = self._rag_sent_chunks(model)
+        if chunks is None:
+            return None
+        figures = corpus_figures(model, chunks, self.cfg)
+        return active_models.consent_id(model, self._language, chunks, figures)
 
     def _rag_consent_refusal(
         self: Any, model: CloudEmbedding, acknowledged: bool, consent_id: str | None
     ) -> Message | None:
         """Nothing leaves before the warning is confirmed, for what it showed: another model,
-        language or corpus since then asks again. Asked at every choice and every build."""
+        language or corpus since then asks again. A page that sends no confirmation for a
+        model already accepted was drawn before that change: said as such."""
         if not acknowledged:
-            return Message("other_models.cloud.unacknowledged")
+            with self._lock:
+                changed = model.id in self._rag_consents.values()
+            return Message(f"other_models.cloud.{'changed' if changed else 'unacknowledged'}")
         if consent_id is None or consent_id != self._rag_consent(model):
             return Message("other_models.cloud.changed")
         return None
 
-    def _rag_build_warning(self: Any, model: Any) -> dict[str, Any] | None:
-        """The warning to confirm before each build sends the corpus; `None` for a local one."""
-        if not isinstance(model, CloudEmbedding):
-            return None
+    def _rag_confirmation_needed(self: Any, model: CloudEmbedding) -> bool:
+        """Whether `model` is confirmed before it is chosen or built: the one place that says
+        how often. J10: once a session for what the warning shows (`consent_id`)."""
         consent = self._rag_consent(model)
-        if consent is None:
+        with self._lock:
+            return consent not in self._rag_consents
+
+    def _rag_accept(
+        self: Any, model: CloudEmbedding, acknowledged: bool, consent_id: str | None
+    ) -> None:
+        """J10: keeps a confirmation, only of what the learner's warning showed."""
+        if acknowledged and consent_id is not None and consent_id == self._rag_consent(model):
+            with self._lock:
+                self._rag_consents[consent_id] = model.id
+
+    def _rag_cap_refusal(self: Any, model: CloudEmbedding) -> Message | None:
+        """J10: an indexing estimated above what is left of the session's cap is not started."""
+        chunks = self._rag_sent_chunks(model)
+        if chunks is None:
             return None
-        return embedding_warning(model, self._language, consent_id=consent, build=True)
+        usd = corpus_figures(model, chunks, self.cfg).usd
+        cap = self.cfg.max_session_usd
+        left = max(cap - self._finops_spent(), 0.0)
+        if usd <= left:
+            return None
+        return Message(
+            "other_models.cloud.over_cap",
+            cost=Lazy(lambda lang: _told_apart(usd, left, lang)[0]),
+            left=Lazy(lambda lang: _told_apart(usd, left, lang)[1]),
+            cap=Lazy(lambda lang: cost_text(cap, lang)),
+        )
+
+    def _rag_build_refusal(
+        self: Any, model: CloudEmbedding, acknowledged: bool, consent_id: str | None
+    ) -> Message | None:
+        """Why a build may not send the corpus to `model`'s provider now. First what would stop
+        every batch (no key, the cap reached, even at a price of 0)."""
+        if (stopped := self._rag_cloud_reason()) is not None:
+            return stopped
+        if self._rag_confirmation_needed(model):
+            unconfirmed = self._rag_consent_refusal(model, acknowledged, consent_id)
+            if unconfirmed is not None:
+                return unconfirmed
+        return self._rag_cap_refusal(model)
+
+    def _rag_build_warning(self: Any, model: Any) -> dict[str, Any] | None:
+        """The warning to confirm before a build sends the corpus; `None` for a local one."""
+        if not isinstance(model, CloudEmbedding) or not self._rag_confirmation_needed(model):
+            return None
+        chunks = self._rag_sent_chunks(model)
+        if chunks is None:
+            return None
+        return active_models.corpus_warning(model, self.cfg, self._language, chunks, build=True)

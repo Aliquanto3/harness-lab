@@ -9,6 +9,7 @@ the French text; an unknown key or a missing variable is a programming error, ra
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Callable
 from functools import cache
@@ -308,6 +309,15 @@ def number(value: float, lang: str, digits: int = 0) -> str:
     group, point = _SEPARATORS[config.as_language(lang)]
     text = f"{value:,.{digits}f}"
     return text.replace(",", "\0").replace(".", point).replace("\0", group)
+
+
+def small_number(value: float, lang: str, extra: int = 0) -> str:
+    """A small amount with two significant digits, no trailing zero (« 0,00024 », « 0.021 »);
+    `extra`: as many decimals more."""
+    digits = extra + 2 if value <= 0 else extra + max(2, 1 - math.floor(math.log10(value)))
+    body = number(value, lang, digits)
+    point = _SEPARATORS[config.as_language(lang)][1]
+    return body.rstrip("0").rstrip(point) if point in body else body
 
 
 def join(items: list[str], lang: str) -> str:

@@ -10,8 +10,10 @@ import base64
 import copy
 import importlib.util
 import json
+import re
 import threading
 import time
+from dataclasses import replace
 from datetime import date
 
 import httpx
@@ -33,9 +35,9 @@ from test_rag import (
 )
 
 from harness_lab import config
-from harness_lab.messages import render
+from harness_lab.messages import render, small_number
 from harness_lab.models.cloud_base import CallCost, ProviderError, pace, record_spend
-from harness_lab.models.cloud_embedding import CloudEmbedder
+from harness_lab.models.cloud_embedding import CloudEmbedder, corpus_figures
 from harness_lab.models.embedding import EmbedderRefused
 from harness_lab.models.engine import CancelToken
 from harness_lab.models.load_registry import EMBEDDING
@@ -45,6 +47,7 @@ from harness_lab.rag import outbound
 from harness_lab.rag.corpus import chunk_corpus, load_rag_content
 from harness_lab.session import active_models
 from harness_lab.session.app_session import AppSession
+from harness_lab.session.compression_choice import cost_text
 from harness_lab.trace.journal import get_journal
 
 SENTINEL = "sk-j9-sentinelle-ne-doit-jamais-sortir"
@@ -151,14 +154,21 @@ def session_for(values: dict, provider: Embeddings) -> tuple[AppSession, Embedde
     return session, embedders
 
 
-def shown(client) -> str:  # noqa: ANN001
-    """What the cloud card's warning carries, as the page reads it."""
+def shown(client) -> str | None:  # noqa: ANN001
+    """What the cloud card's warning carries, as the page reads it; `None` once accepted."""
     models = client.get("/api/other_models").json()["models"]
-    return next(m for m in models if m["key"] == f"embedding:{CLOUD_ID}")["warning"]["consent_id"]
+    warning = next(m for m in models if m["key"] == f"embedding:{CLOUD_ID}")["warning"]
+    return None if warning is None else warning["consent_id"]
+
+
+def page_body(client) -> dict:  # noqa: ANN001
+    """What the page sends: the confirmation of the warning it drew, else nothing."""
+    consent = shown(client)
+    return {} if consent is None else {"acknowledged": True, "consent_id": consent}
 
 
 def choose(client, **body):  # noqa: ANN001, ANN003, ANN201
-    body = body or {"acknowledged": True, "consent_id": shown(client)}
+    body = body or page_body(client)
     return client.post(
         "/api/intentions/select_other_model",
         json={"category": "embedding", "id": CLOUD_ID} | body,
@@ -167,7 +177,7 @@ def choose(client, **body):  # noqa: ANN001, ANN003, ANN201
 
 
 def rebuild(client, **body):  # noqa: ANN001, ANN003, ANN201
-    body = body or {"acknowledged": True, "consent_id": shown(client)}
+    body = body or page_body(client)
     return client.post("/api/intentions/build_rag_index", json=body, headers=HEADERS)
 
 
@@ -499,7 +509,10 @@ def test_the_card_says_what_leaves_the_price_and_carries_the_warning(index):  # 
     warning = found["warning"]
     assert warning["title_text"] == "Cet embedding tourne hors de votre poste"
     assert "les extraits des documents ouverts à tous" in warning["sent_text"]
-    assert "à chaque tour avec la brique RAG, votre question" in warning["sent_text"]
+    assert "puis vos questions" in warning["sent_text"]
+    assert warning["figure_rows"][3]["label_text"] == "À chaque tour"
+    assert warning["figure_rows"][3]["value_text"] == "la question, avec la brique RAG"
+    assert warning["figure_rows"][1]["value_text"].startswith("Mistral AI, France ;")
     assert "documents réservés aux RH" in warning["unseen_text"]
     assert warning["confirm_text"] == "Utiliser ce modèle"
     assert warning["catalog_text"] == found["consequence_text"]
@@ -695,9 +708,19 @@ def test_a_build_that_fails_midway_keeps_the_index_there_was(index, case):  # no
         "429": httpx.Response(429, json={}),
         "dims": ok([[1.0]] * 10),
     }
-    provider = Embeddings(lambda rank, inputs: answers.get(case) if rank == 2 else None)
+    # « cap »: the second batch bills enough to reach the cap, above the estimate.
+    usage = {"prompt_tokens": 99 * TOKENS, "total_tokens": 99 * TOKENS}
+
+    def answer(rank, inputs):  # noqa: ANN001, ANN202
+        if rank != 2:
+            return None
+        if case == "cap":
+            return ok([vector(text) for text in inputs], usage=usage)
+        return answers[case]
+
+    provider = Embeddings(answer)
     give_key()
-    cap = PRICE * 1.5 if case == "cap" else 5.0
+    cap = PRICE * 100 if case == "cap" else 5.0
     session, embedders = session_for(values_for(index, cap=cap), provider)
     client = client_for(session)
     assert choose(client).status_code == 200
@@ -709,16 +732,19 @@ def test_a_build_that_fails_midway_keeps_the_index_there_was(index, case):  # no
     assert session.state == "idle"
     (error,) = of(get_journal().events_since(mark), "harness_error")
     assert error["message_text"]
-    assert spend(session) == pytest.approx(PRICE * (2 if case in ("cap", "dims") else 1))
+    billed_batches = {"cap": 100, "dims": 2}.get(case, 1)
+    assert spend(session) == pytest.approx(PRICE * billed_batches)
     assert len(embedders.made) == 1
     rag = card(session)
     assert rag["available"] is False
     if case in ("cap", "401"):
         assert rag["reason_text"].startswith("Recherche indisponible. ")
+        # « cap »: the third batch is refused here, before it leaves, by the cap itself.
+        assert ("Plafond de dépense de la séance atteint" in rag["reason_text"]) is (case == "cap")
         assert rag["build_index"] is None
     else:  # can be tried again, confirmed again
-        assert rag["build_index"]["warning"]["consent_id"] == shown(client)
-    billed = "0,0002 $" if case in ("cap", "dims") else "0,0001 $"
+        assert "warning" not in rag["build_index"]
+    billed = {"cap": "0,01 $", "dims": "0,0002 $"}.get(case, "0,0001 $")
     lost = (
         f"Construction non aboutie : {billed} déjà facturés par Mistral AI, comptés dans la "
         "dépense de la séance."
@@ -767,7 +793,7 @@ def test_the_local_index_no_longer_serves_after_the_choice(index):  # noqa: ANN0
         f"(64 dimensions), alors que la brique RAG utilise {LABEL}, à 64 dimensions. Cliquez "
         "sur « Construire l'index » sur la carte RAG pour le reconstruire."
     )
-    assert rag["build_index"]["warning"]["confirm_text"] == "Envoyer et construire l'index"
+    assert "warning" not in rag["build_index"]  # confirmed by « Rendre actif »
     assert of(turn_events(COVERED, session), "rag_search_ended") == []
     assert provider.requests == []
 
@@ -784,6 +810,183 @@ def test_the_local_model_comes_back_only_by_a_click_and_without_a_rebuild(index)
     assert (len(embedders.made), len(provider.requests)) == (2, sent)
 
 
+UNACKNOWLEDGED = (
+    "Rien n'est parti : avertissement non confirmé. Lisez ce qui quitte le poste, puis confirmez."
+)
+CHANGED = (
+    "Rien n'est parti : ce que montrait l'avertissement a changé (modèle, langue, corpus, prix "
+    "ou taux de change). Relisez-le, puis confirmez."
+)
+
+
+def lose_index(session) -> None:  # noqa: ANN001
+    """The same corpus, model and language; a build is offered again."""
+    session._release_embedder()
+    own_index(CLOUD_ID).unlink()
+    session._rag_refresh()
+
+
+def forget_consents(session) -> None:  # noqa: ANN001
+    """As after a restart: the build warns again."""
+    session._rag_consents.clear()
+    session._emit_bricks()
+
+
+def add_document(session) -> None:  # noqa: ANN001
+    content = session._rag_content
+    first = content.documents[0].model_copy(update={"id": "ajoute", "title_text": "Note ajoutée"})
+    session._rag_content = content.model_copy(update={"documents": [*content.documents, first]})
+    session._rag_refresh()
+
+
+def build_warning(session):  # noqa: ANN001, ANN201
+    return session._rag_offers()["build_index"].get("warning")
+
+
+def test_an_unchanged_corpus_is_confirmed_once_a_session(index):  # noqa: ANN001
+    """Criterion 2."""
+    provider = Embeddings()
+    session, client, _ = cloud_ready(index, provider)
+    sent = len(provider.requests)
+    lose_index(session)
+    assert build_warning(session) is None
+    card_ = cards(session)[f"embedding:{CLOUD_ID}"]
+    assert (card_["warning"], card_["consented"]) == (None, True)
+    assert rebuild(client, acknowledged=False).status_code == 200
+    wait_build(session)
+    assert len(provider.requests) == 2 * sent
+    assert card(session)["available"] is True
+
+
+def test_made_active_is_confirmed_for_the_build_and_the_next_choice(index):  # noqa: ANN001
+    provider = Embeddings()
+    give_key()
+    session, _ = session_for(values_for(index), provider)
+    client = client_for(session)
+    assert cards(session)[f"embedding:{CLOUD_ID}"]["consented"] is False
+    assert choose(client).status_code == 200
+    assert build_warning(session) is None  # no second warning in a row
+    assert select(client, category="embedding", model_id="fake-embedding").status_code == 200
+    card_ = cards(session)[f"embedding:{CLOUD_ID}"]
+    assert (card_["activable"], card_["warning"], card_["consented"]) == (True, None, True)
+    assert choose(client, acknowledged=False).status_code == 200
+    assert rebuild(client, acknowledged=False).status_code == 200
+    wait_build(session)
+    assert provider.requests
+
+
+def test_a_document_added_asks_again_with_the_new_count(index):  # noqa: ANN001
+    """Criterion 3; and back to a content already accepted, nothing is asked."""
+    provider = Embeddings()
+    session, client, _ = cloud_ready(index, provider)
+    sent, before = len(provider.requests), len(provider.inputs)
+    original = session._rag_content
+    add_document(session)
+    warning = build_warning(session)
+    count = int(warning["figure_rows"][0]["value_text"].split()[0])
+    assert count > before
+
+    refused = rebuild(client, acknowledged=False)  # the page left open, drawn without warning
+
+    assert refused.status_code == 409 and refused.json()["detail"] == CHANGED
+    assert len(provider.requests) == sent
+    assert rebuild(client).status_code == 200
+    wait_build(session)
+    assert len(provider.inputs) == before + count
+    session._rag_content = original
+    session._rag_refresh()
+    assert build_warning(session) is None
+    assert rebuild(client, acknowledged=False).status_code == 200
+    wait_build(session)
+
+
+def test_without_a_confirmation_no_request_leaves(index):  # noqa: ANN001
+    provider = Embeddings()
+    give_key()
+    session, _ = session_for(values_for(index), provider)
+    client = client_for(session)
+    assert choose(client).status_code == 200
+    session._rag_consents.clear()  # as after a restart
+    for body in ({"acknowledged": False}, {"consent_id": shown(client)}):
+        refused = rebuild(client, **body)
+        assert (refused.status_code, refused.json()["detail"]) == (409, UNACKNOWLEDGED)
+    for consent in (None, "autre"):
+        refused = rebuild(client, acknowledged=True, consent_id=consent)
+        assert (refused.status_code, refused.json()["detail"]) == (409, CHANGED)
+    assert provider.requests == [] and session._rag_consents == {}
+
+
+def test_a_confirmation_of_something_else_is_not_kept(index):  # noqa: ANN001
+    """Accepted content needs no confirmation: what comes with the request is not recorded."""
+    provider = Embeddings()
+    session, client, _ = cloud_ready(index, provider)
+    kept = dict(session._rag_consents)
+    lose_index(session)
+    assert rebuild(client, acknowledged=True, consent_id="jamais-vu").status_code == 200
+    wait_build(session)
+    assert session._rag_consents == kept
+
+
+@pytest.mark.parametrize("how", ["failed", "stopped"])
+def test_a_build_that_fails_or_is_stopped_keeps_the_confirmation(index, how):  # noqa: ANN001
+    entered, release = threading.Event(), threading.Event()
+
+    def answer(rank, inputs):  # noqa: ANN001, ANN202
+        if how == "failed":
+            return httpx.Response(429, json={})
+        entered.set()
+        release.wait(timeout=10)
+
+    provider = Embeddings(answer)
+    give_key()
+    session, _ = session_for(values_for(index), provider)
+    client = client_for(session)
+    confirmed = {"acknowledged": True, "consent_id": shown(client)}
+    assert choose(client, **confirmed).status_code == 200
+    session._rag_consents.clear()  # only the build records here
+    assert rebuild(client, **confirmed).status_code == 200
+    if how == "stopped":
+        assert entered.wait(timeout=10)
+        session.stop()
+        release.set()
+    wait_build(session)
+    assert not own_index(CLOUD_ID).exists()
+    assert list(session._rag_consents) == [confirmed["consent_id"]]
+    assert build_warning(session) is None
+
+
+def test_the_cap_is_checked_at_every_build_confirmed_or_not(index):  # noqa: ANN001
+    provider = Embeddings()
+    session, client, _ = cloud_ready(index, provider, cap=1.0)
+    sent = len(provider.requests)
+    lose_index(session)
+    record_spend(CallCost(1.0, 0.0, "api"), 0.86)
+    refused = rebuild(client, acknowledged=False)
+    assert refused.status_code == 409
+    assert "Plafond de dépense de la séance atteint" in refused.json()["detail"]
+    assert len(provider.requests) == sent
+
+
+def test_reset_and_undo_neither_forget_nor_make_a_confirmation(index):  # noqa: ANN001
+    provider = Embeddings()
+    give_key()
+    session, _ = session_for(values_for(index), provider)
+    assert session.reset() is True
+    session.undo_erase()
+    session.join()
+    assert session._rag_consents == {}
+    assert choose(client_for(session)).status_code == 200
+    kept = dict(session._rag_consents)
+    assert len(kept) == 1
+    session.reset()
+    session.join()
+    assert session._rag_consents == kept
+    session.undo_erase()
+    session.join()
+    assert session._rag_consents == kept
+    assert "consent" not in json.dumps(settings())
+
+
 def test_after_a_restart_a_valid_index_serves_and_a_rebuild_asks_again(index):  # noqa: ANN001
     provider = Embeddings()
     session, _, _ = cloud_ready(index, provider)
@@ -795,7 +998,7 @@ def test_after_a_restart_a_valid_index_serves_and_a_rebuild_asks_again(index):  
     assert embedders.made == [] and again.requests == []
     assert card(session)["available"] is True
     # What puts « Sort du poste » on the brick's row, before any question.
-    assert "chaque question" in card(session)["index_notes"][0]
+    assert card(session)["index_notes"][0].startswith("Embedding cloud : chaque question posée")
     assert len(of(turn_events(COVERED, session), "rag_search_ended")[0]["excerpts"]) == 3
     assert len(again.requests) == 1
 
@@ -816,24 +1019,10 @@ def test_after_a_restart_a_valid_index_serves_and_a_rebuild_asks_again(index):  
     assert card(session)["available"] is True
 
 
-def test_every_rebuild_asks_again_in_the_same_session(index):  # noqa: ANN001
-    provider = Embeddings()
-    session, client, _ = cloud_ready(index, provider)
-    sent = len(provider.requests)
-    session._release_embedder()
-    own_index(CLOUD_ID).unlink()  # the same corpus, model and language
-    session._rag_refresh()
-    refused = rebuild(client, acknowledged=False)
-    assert refused.status_code == 409 and "avertissement non confirmé" in refused.json()["detail"]
-    assert len(provider.requests) == sent
-    assert rebuild(client).status_code == 200
-    wait_build(session)
-    assert len(provider.requests) > sent
-
-
 def test_a_stale_tab_cannot_confirm_something_else(index):  # noqa: ANN001
     """The warning read in French, the session since in English: refused, nothing sent, and the
-    warning drawn again passes."""
+    warning drawn again passes. J10: once the content is accepted, what an old tab sends no
+    longer matters, and it is not kept."""
     provider = Embeddings()
     give_key()
     session, _ = session_for(values_for(index), provider)
@@ -846,23 +1035,242 @@ def test_a_stale_tab_cannot_confirm_something_else(index):  # noqa: ANN001
         assert answer.json()["detail"].startswith("Nothing was sent: what the warning showed has")
     assert "active_models" not in settings()
     assert choose(client).status_code == 200
+    kept = dict(session._rag_consents)
+    session._rag_consents.clear()  # as after a restart
     assert rebuild(client, **old).status_code == 409
-    assert provider.requests == []
-    assert rebuild(client).status_code == 200
+    assert provider.requests == [] and session._rag_consents == {}
+    session._rag_consents.update(kept)  # the English content accepted
+    assert rebuild(client, **old).status_code == 200
     wait_build(session)
-    assert provider.requests
+    assert session._rag_consents == kept
 
 
 def test_what_the_warning_shows_has_its_own_id(index):  # noqa: ANN001
     content, chunks = corpus_chunks()
-    entry, other = cfg_for(index).cloud_embeddings[0][:2]
+    cfg = cfg_for(index)
+    entry, other = cfg.cloud_embeddings[0][:2]
+    figures = corpus_figures(entry, chunks, cfg)
     ids = {
-        active_models.consent_id(entry, "fr", chunks),
-        active_models.consent_id(other, "fr", chunks),
-        active_models.consent_id(entry, "en", chunks),
-        active_models.consent_id(entry, "fr", chunks[1:]),
+        active_models.consent_id(entry, "fr", chunks, figures),
+        active_models.consent_id(other, "fr", chunks, figures),
+        active_models.consent_id(entry, "en", chunks, figures),
+        active_models.consent_id(entry, "fr", chunks[1:], figures),
+        # The title leaves with the excerpt: another one of the same length is another text.
+        active_models.consent_id(
+            entry, "fr", [chunks[0]._replace(title_text="?"), *chunks[1:]], figures
+        ),
+        # J10: another price, rate or rate date is something else to confirm.
+        active_models.consent_id(entry, "fr", chunks, replace(figures, usd=figures.usd * 2)),
+        active_models.consent_id(entry, "fr", chunks, replace(figures, eur_per_usd=0.9)),
+        active_models.consent_id(entry, "fr", chunks, replace(figures, rate_checked=None)),
     }
-    assert len(ids) == 4
+    assert len(ids) == 8
+
+
+def test_a_build_dearer_than_what_is_left_of_the_cap_sends_nothing(index):  # noqa: ANN001
+    provider = Embeddings()
+    give_key()
+    # Room for the warning to be chosen and confirmed, not for the corpus.
+    session, _ = session_for(values_for(index, cap=0.0000001), provider)
+    client = client_for(session)
+    assert choose(client).status_code == 200
+    content, chunks = corpus_chunks()
+    entry = session.cfg.cloud_embeddings[0][0]
+    usd = corpus_figures(entry, outbound.sendable(content, chunks, "mistral")[0], session.cfg).usd
+    assert usd > 0.0000001
+
+    refused = rebuild(client)
+
+    assert refused.status_code == 409
+    assert refused.json()["detail"] == (
+        f"Rien n'a été envoyé : l'indexation coûterait environ {cost_text(usd, 'fr')} "
+        "(estimation), plus que les 0,0000001 $ qui restent sous le plafond de dépense de la "
+        "séance (0,0000001 $)."
+    )
+    assert provider.requests == [] and session.state == "idle" and spend(session) == 0
+    assert not own_index(CLOUD_ID).is_file()
+
+
+@pytest.mark.parametrize(("margin", "status"), [(0.0, 200), (-1e-9, 409)])
+def test_an_estimate_equal_to_what_is_left_is_accepted(index, margin, status):  # noqa: ANN001
+    content, chunks = corpus_chunks()
+    cfg = cfg_for(index)
+    entry = cfg.cloud_embeddings[0][0]
+    usd = corpus_figures(entry, outbound.sendable(content, chunks, "mistral")[0], cfg).usd
+    provider = Embeddings()
+    give_key()
+    session, _ = session_for(values_for(index, cap=usd + margin), provider)
+    client = client_for(session)
+    assert choose(client).status_code == 200
+    assert rebuild(client).status_code == status
+    if status == 200:
+        wait_build(session)
+    assert bool(provider.requests) is (status == 200)
+
+
+def test_a_change_between_the_check_and_the_build_state_is_seen(index):  # noqa: ANN001
+    """J10: the warning is checked again once `index_build` is taken; here the language changes
+    just before it is."""
+    provider = Embeddings()
+    give_key()
+    session, _ = session_for(values_for(index), provider)
+    client = client_for(session)
+    assert choose(client).status_code == 200
+    confirmed = {"acknowledged": True, "consent_id": shown(client)}
+    enter = session._enter_rag_job
+
+    def language_first(*args):  # noqa: ANN002, ANN202
+        session.set_language("en")
+        return enter(*args)
+
+    session._enter_rag_job = language_first
+
+    refused = rebuild(client, **confirmed)
+
+    assert refused.status_code == 409
+    assert refused.json()["detail"].startswith("Nothing was sent: what the warning showed has")
+    assert provider.requests == [] and session.state == "idle"
+
+
+@pytest.mark.parametrize("margin", [1e-9, 1e-12])
+def test_the_refusal_never_shows_the_same_amount_twice(index, margin):  # noqa: ANN001
+    content, chunks = corpus_chunks()
+    cfg = cfg_for(index)
+    sent = outbound.sendable(content, chunks, "mistral")[0]
+    usd = corpus_figures(cfg.cloud_embeddings[0][0], sent, cfg).usd
+    provider = Embeddings()
+    give_key()
+    session, _ = session_for(values_for(index, cap=usd - margin), provider)
+    client = client_for(session)
+    assert choose(client).status_code == 200
+
+    detail = rebuild(client).json()["detail"]
+
+    found = re.search(r"environ ([\d,]+) \$ .* les ([\d,]+) \$ qui restent", detail)
+    cost, room = (float(text.replace(",", ".")) for text in found.groups())
+    assert cost > room, detail
+    assert provider.requests == []
+
+
+@pytest.mark.parametrize("price", [0.0, 0.1])
+def test_a_cap_reached_before_the_build_starts_refuses_it(index, price):  # noqa: ANN001
+    """The cap's own rule (a call refused once it is reached, even at a price of 0) is asked
+    with the estimate's: no build starts that every batch would refuse."""
+    provider = Embeddings()
+    give_key()
+    pricing = {"input_usd_per_mtok": price, "checked": "2027-01-02"}
+    session, _ = session_for(values_for(index, pricing=pricing), provider)
+    client = client_for(session)
+    assert choose(client).status_code == 200
+    enter = session._enter_rag_job
+
+    def spent_first(*args):  # noqa: ANN002, ANN202
+        record_spend(CallCost(5.0, 0.0, "api"), 0.86)
+        return enter(*args)
+
+    session._enter_rag_job = spent_first
+
+    refused = rebuild(client)
+
+    assert refused.status_code == 409
+    assert "Plafond de dépense de la séance atteint" in refused.json()["detail"]
+    assert provider.requests == [] and session.state == "idle"
+
+
+def test_a_corpus_replaced_during_the_second_check_is_not_sent(index):  # noqa: ANN001
+    """A language change under way swaps the corpus: what was read before the check is not sent
+    under the agreement given for what the check read, even when both were accepted."""
+    provider = Embeddings()
+    session, client, _ = cloud_ready(index, provider)
+    accepted = session._rag_content
+    add_document(session)
+    checks, refusal = [], session._rag_build_refusal
+    confirmed = {"acknowledged": True, "consent_id": shown(client)}
+    sent = len(provider.requests)
+
+    def swapped(*args):  # noqa: ANN002, ANN202
+        checks.append(1)
+        if len(checks) == 2:
+            session._rag_content = accepted
+        return refusal(*args)
+
+    session._rag_build_refusal = swapped
+
+    refused = rebuild(client, **confirmed)
+
+    assert (refused.status_code, refused.json()["detail"]) == (409, CHANGED)
+    assert len(checks) == 2
+    assert len(provider.requests) == sent and session.state == "idle"
+
+
+def test_a_failed_second_check_gives_the_state_back(index):  # noqa: ANN001
+    provider = Embeddings()
+    give_key()
+    session, _ = session_for(values_for(index), provider)
+    client = client_for(session)
+    assert choose(client).status_code == 200
+    confirmed = {"acknowledged": True, "consent_id": shown(client)}
+    enter, content = session._enter_rag_job, session._rag_content
+
+    def unreadable_corpus(*args):  # noqa: ANN002, ANN202
+        previous = enter(*args)
+        session._rag_content = object()
+        return previous
+
+    session._enter_rag_job = unreadable_corpus
+    with pytest.raises(AttributeError):
+        session.build_rag_index(**confirmed)
+    assert session.state == "idle" and provider.requests == []
+
+    session._enter_rag_job, session._rag_content = enter, content
+    assert rebuild(client, **confirmed).status_code == 200
+    wait_build(session)
+    assert provider.requests
+
+
+def test_the_warning_figures_are_those_of_what_is_sent(index):  # noqa: ANN001
+    provider = Embeddings()
+    give_key()
+    session, _ = session_for(values_for(index), provider)
+    client = client_for(session)
+    assert choose(client).status_code == 200
+    forget_consents(session)
+    rows = card(session)["build_index"]["warning"]["figure_rows"]
+    assert rebuild(client).status_code == 200
+    wait_build(session)
+
+    size = sum(len(text.encode("utf-8")) for text in provider.inputs)
+    assert [r["key"] for r in rows] == ["excerpts", "recipient", "cost", "turn"]
+    assert rows[0]["value_text"] == (
+        f"{len(provider.inputs)} extraits, {small_number(size / 1_000_000, 'fr')} Mo de texte"
+    )
+
+
+def test_the_learner_s_documents_never_enter_the_brick_s_index(index):  # noqa: ANN001
+    """Q1's « Mes documents » stay on the workstation: neither counted, sent nor indexed."""
+    provider = Embeddings()
+    give_key()
+    session, _ = session_for(values_for(index), provider)
+    client = client_for(session)
+    assert choose(client).status_code == 200
+    forget_consents(session)
+    before = card(session)["build_index"]["warning"]["figure_rows"]
+    text = base64.b64encode("La phrase secrète de l'apprenant : cormoran violet.".encode()).decode()
+    added = client.post(
+        "/api/user_docs", json={"name": "notes.txt", "data_base64": text}, headers=HEADERS
+    )
+    assert added.status_code == 200, added.text
+    assert client.get("/api/user_docs").json()["documents"]
+    assert card(session)["build_index"]["warning"]["figure_rows"] == before
+
+    assert rebuild(client).status_code == 200
+    wait_build(session)
+
+    content, chunks = corpus_chunks()
+    sent = outbound.sendable(content, chunks, "mistral")[0]
+    assert len(provider.inputs) == len(sent)
+    assert not [t for t in provider.inputs if "cormoran" in t]
+    assert rag_index.read_meta(own_index(CLOUD_ID)).chunks == len(sent)
 
 
 def _restart(session, values, provider):  # noqa: ANN001, ANN202
