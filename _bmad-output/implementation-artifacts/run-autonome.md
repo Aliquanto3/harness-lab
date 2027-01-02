@@ -730,3 +730,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 16:44 · P3 · second-avis · 1 medium (fenêtre des tests élargie pour +78 tokens), 4 low ; revue passe 1 lancée (Opus) · 29a4b96a
 - 2027-01-02 16:44 · Q2 · E2E · rag, rag_rerank, rag_lab_user_docs, rag_lab : 220/0 après fusion de L3 et P2 (premier essai faussé par un --only incomplet) · cc4df641
 - 2027-01-02 16:50 · J10 · CI · rouge (test_web_app : champ consented absent de la liste attendue), transmis à la revue passe 2 · ea47c3a6
+- 2027-01-02 16:57 · J10 · review · passe 2 : CI corrigée, langue changée pendant l'envoi refusée, 4 low corrigés ; « Sort du poste » sur la ligne RAG confié à L4 ; fusion dès CI verte et E2E rejoués · f5eb6a1e
