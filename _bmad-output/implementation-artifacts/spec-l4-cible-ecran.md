@@ -51,6 +51,7 @@ E2E `subagent_model` (nouveau), `subagent` réaligné, `model_switch` et `model_
 - Nit · low · second avis 8 · corrigé : la page LLM doit afficher un chargement, inchangé après celui du sous-agent.
 - Nit · low · revue · corrigé : l'E2E du sous-agent local réussissait sur une délégation en échec (contexte dépassé, le faux serveur compte un token par octet). Il lit un fichier court et exige `completed`.
 - Nit · low · revue · corrigé : la réponse au dernier choix restait sous le sélecteur après un changement du modèle principal.
+- Pre-existing · medium · revue de J10, demandé par l'orchestrateur · corrigé ici : avec un embedding cloud, la ligne de la brique RAG ne disait pas « Sort du poste », tiroir fermé. Signal : `index_notes`, non vide pour un embedding cloud seulement, relance comprise. E2E : cloud, brique éteinte, relance, embedding local.
 - Pre-existing · low · revue · noté : à 1280 px, la colonne Skills du schéma dépasse la frontière du poste, avec ou sans cette story ; à 390 px, le schéma est illisible.
 - Vérifié sans défaut : principal × sous-agent (local, cloud, même fournisseur), rien avant « Utiliser ce modèle », focus, choix mis de côté, page rechargée, menu du modèle principal, 390 px et 1280 × 720 clair, 1366 et 390 px sombre. Anglais et allemand : textes vérifiés par les tests, écran non joué.
 - Complexité : 0 constat.

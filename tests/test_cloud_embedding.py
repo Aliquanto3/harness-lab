@@ -792,6 +792,8 @@ def test_after_a_restart_a_valid_index_serves_and_a_rebuild_asks_again(index):  
     session, embedders = session_for(values_for(index), again)
     assert embedders.made == [] and again.requests == []
     assert card(session)["available"] is True
+    # What puts « Sort du poste » on the brick's row, before any question.
+    assert "chaque question" in card(session)["index_notes"][0]
     assert len(of(turn_events(COVERED, session), "rag_search_ended")[0]["excerpts"]) == 3
     assert len(again.requests) == 1
 

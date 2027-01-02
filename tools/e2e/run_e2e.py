@@ -8812,6 +8812,7 @@ def s_rag(r: Run) -> None:
     r.check(len(written) == 1, "construction réussie : effet rag_index_write tracé")
     r.check(True, "index construit : la brique RAG devient disponible")
     close_brick(r.page)
+    _rag_row_says(r, False, "embedding local : pas de « Sort du poste »")
     path = r.stack.data_dir / "rag_index.sqlite"
     chunks = rag_index.read_meta(path).chunks if path.is_file() else -1
     nodes = {n["id"]: n for n in r.state()["architecture_changed"]["nodes"]}
@@ -9200,6 +9201,16 @@ def _rerank_step_failed(r: Run) -> None:
     )
 
 
+def _rag_row_says(r: Run, leaves: bool, what: str) -> None:
+    """The RAG brick's row, its drawer closed: « Sort du poste » or not."""
+    row = r.page.locator('#bricks article.brick-card[data-brick="rag"]')
+    wanted = ["Sort du poste"] if leaves else []
+    tag = row.locator(".brick-network")
+    ok, _ = r.poll(lambda: tag.all_inner_texts() == wanted, 10)
+    closed = r.page.locator("#detail-drawer").is_hidden()
+    r.check(ok and closed, f"ligne de la brique RAG, {what}", row.inner_text())
+
+
 def _rag_index_notes(r: Run) -> list[str]:
     return r.detail("RAG").locator(".brick-index-note").all_inner_texts()
 
@@ -9356,6 +9367,14 @@ def s_rag_cloud(r: Run) -> None:
         )
         r.shot("22d-rag-cloud-tiroir")
         close_brick(page)
+        _rag_row_says(r, True, "embedding cloud : « Sort du poste »")
+        toggle = page.locator('#bricks article.brick-card[data-brick="rag"] .brick-toggle')
+        toggle.click()
+        r.poll(lambda: not r.bricks()["rag"]["wanted"], 10)
+        _rag_row_says(r, False, "embedding cloud, brique éteinte : rien")
+        toggle.click()
+        r.poll(lambda: r.bricks()["rag"]["wanted"] and r.bricks()["rag"]["available"], 10)
+        r.wait_idle()
         count, seq = len(embedded()), r.ev.mark()
         ended = r.send(RAG_QUESTION)
         r.check(
@@ -9408,6 +9427,7 @@ def s_rag_cloud(r: Run) -> None:
             f"{rebuilt} · {again} extraits",
         )
         close_brick(page)
+        _rag_row_says(r, True, "après une relance : « Sort du poste »")
 
         # The key gone: unavailable, its reason in the drawer, nothing sent.
         drop_key()

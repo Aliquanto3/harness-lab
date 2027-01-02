@@ -1625,7 +1625,9 @@ function brickLine(brick) {
   // Beside the name, what changes what the learner may do; under it, in small, a state.
   const marks = el("span", "brick-marks");
   const own = ownTarget(brick); // L4: the sub-agent on another model than the main agent's
-  if (outboundOptions(brick).length || (own?.hosting === "network" && !brickIsOff(brick))) {
+  // J9: `index_notes` are a cloud embedding's only, the first one always there: each question leaves.
+  const sends = own?.hosting === "network" || (brick.id === "rag" && brick.index_notes?.length > 0);
+  if (outboundOptions(brick).length || (sends && !brickIsOff(brick))) {
     marks.appendChild(el("span", "hosting-tag-network brick-network", t("main.bricks.row.outbound")));
   }
   const toInstall = !brick.available && Boolean(brick.install || brick.download);
