@@ -9320,19 +9320,13 @@ def s_rag_cloud(r: Run) -> None:
         expect(rebuild).not_to_have_attribute("aria-disabled", "true", timeout=10_000)
         r.check(len(embedded()) == start, "J9 : rendre actif n'envoie encore rien")
 
-        # Every build asks again, even just after the choice; Échap sends nothing.
+        # J10: « Rendre actif » was the confirmation of this content; the build asks nothing.
         own = r.stack.data_dir / "rag" / f"rag_index.{CLOUD_EMBEDDING_ID}.sqlite"
         rebuild.click()
-        expect(dialog).to_be_visible(timeout=5_000)
-        expect(page.locator("#cloud-warning-cancel")).to_be_focused()
-        page.keyboard.press("Escape")
-        expect(dialog).to_be_hidden(timeout=5_000)
         r.check(
-            len(embedded()) == start and not own.is_file(),
-            "J9 : « Reconstruire l'index » redemande l'avertissement ; Échap n'envoie rien",
+            not dialog.is_visible(),
+            "J10 : après « Rendre actif », « Reconstruire l'index » ne redemande pas",
         )
-        rebuild.click()
-        page.locator("#cloud-warning-confirm").click()
         built, _ = r.poll(lambda: own.is_file() and card.locator(".om-rebuild").count() == 0, 30)
         sent = [text for body in embedded()[start:] for text in body["input"]]
         meta = rag_index.read_meta(own) if own.is_file() else None
@@ -9348,6 +9342,27 @@ def s_rag_cloud(r: Run) -> None:
             and not [t for t in sent for title in hr if title.lower() in t.lower()[:80]],
             "J9 : aucun extrait d'un document réservé aux RH n'est envoyé",
             str(meta and meta.excluded_documents),
+        )
+
+        # J10: the local embedding again, then the cloud one: accepted, nothing is asked.
+        local = page.locator('#other-models-root .om-card[data-key^="embedding:"]').filter(
+            has=page.locator(".om-activate")
+        )
+        local_key = local.first.get_attribute("data-key")
+        _om_card(page, local_key).locator(".om-activate").click()
+        _om_card(page, local_key).locator(".om-confirm-yes").click()
+        expect(_om_card(page, local_key).locator(".om-state")).to_have_text("Actif", timeout=15_000)
+        expect(button).to_be_visible(timeout=10_000)
+        expect(button).not_to_have_attribute("aria-disabled", "true", timeout=10_000)
+        count = len(embedded())
+        button.click()
+        expect(card.locator(".om-state")).to_have_text("Actif", timeout=15_000)
+        r.check(
+            not dialog.is_visible()
+            and card.locator(".om-confirm").count() == 0
+            and len(embedded()) == count,
+            "J10 : revenir au contenu déjà accepté ne redemande ni dans la fenêtre ni dans la "
+            "carte",
         )
 
         r.goto_app()

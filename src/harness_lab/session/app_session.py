@@ -4285,7 +4285,8 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         """J6: as the reranker's (`idle`, disk, budget in place of the current one), then the
         old embedder released, nothing loaded: an index of another model makes the brick
         unavailable until « Reconstruire l'index ». `KeyError`: unknown id (fastembed too).
-        J9: a cloud one needs its warning confirmed and a key, no file and no memory."""
+        J9: a cloud one needs its warning confirmed (J10: once a session) and a key, no file
+        and no memory."""
         model = active_models.embedding_candidates(self.cfg).get(model_id)
         if model is None:
             raise KeyError(model_id)
@@ -4295,7 +4296,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                 self._content_errors.get("rag") or Message("session.rag.not_configured")
             )
         cloud = isinstance(model, config.CloudEmbedding)
-        if cloud:
+        if cloud and self._rag_confirmation_needed(model):
             unconfirmed = self._rag_consent_refusal(model, acknowledged, consent_id)
             if unconfirmed is not None:
                 raise SendRefused(unconfirmed)
@@ -4324,6 +4325,8 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             retriever, self._rag_retriever = self._rag_retriever, None
         self._close_embedder(embedder, retriever)  # no turn can borrow it: `idle` was checked
         failed = self._record_active("embedding", model)
+        if cloud:  # J10: this confirmation also covers the build of what it showed
+            self._rag_accept(model, acknowledged, consent_id)
         self._rag_caught_up()
         if failed is not None:
             return Message("other_models.active.not_saved", model=model.label_text)
@@ -9868,6 +9871,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             compression=self.variant_states(),
             injection_serving=self._injection_serving(),
             embedding_stop=self._rag_cloud_stop(),
+            consents=frozenset(self._rag_consents),
         )
 
     def _guardrail_target_access(
@@ -10171,8 +10175,8 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         in the `index_build` state (« Arrêter » stops it). `SendRefused` outside `idle`, or
         when the card offers no build (model missing, sqlite-vec, index up to date). J9: with
         a cloud embedding the corpus leaves the workstation: refused unless the
-        warning just shown (`consent_id`) is confirmed (`acknowledged`), at every build, and
-        while nothing can be sent."""
+        warning just shown (`consent_id`) is confirmed (`acknowledged`) or what it would show
+        was already confirmed since the launch (J10), and while nothing can be sent."""
         if "rag" not in self._bricks:
             raise KeyError("rag")
         model, content = self._rag_model, self._rag_content
@@ -10205,6 +10209,8 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                 refused = self._rag_build_refusal(model, acknowledged, consent_id)
                 if refused is not None:
                     raise SendRefused(refused)
+                # J10: kept whatever becomes of the build.
+                self._rag_accept(model, acknowledged, consent_id)
             threading.Thread(
                 target=self._run_build,
                 args=(model, content, cancel, previous, lang),

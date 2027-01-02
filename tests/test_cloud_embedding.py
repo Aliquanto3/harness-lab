@@ -153,14 +153,21 @@ def session_for(values: dict, provider: Embeddings) -> tuple[AppSession, Embedde
     return session, embedders
 
 
-def shown(client) -> str:  # noqa: ANN001
-    """What the cloud card's warning carries, as the page reads it."""
+def shown(client) -> str | None:  # noqa: ANN001
+    """What the cloud card's warning carries, as the page reads it; `None` once accepted."""
     models = client.get("/api/other_models").json()["models"]
-    return next(m for m in models if m["key"] == f"embedding:{CLOUD_ID}")["warning"]["consent_id"]
+    warning = next(m for m in models if m["key"] == f"embedding:{CLOUD_ID}")["warning"]
+    return None if warning is None else warning["consent_id"]
+
+
+def page_body(client) -> dict:  # noqa: ANN001
+    """What the page sends: the confirmation of the warning it drew, else nothing."""
+    consent = shown(client)
+    return {} if consent is None else {"acknowledged": True, "consent_id": consent}
 
 
 def choose(client, **body):  # noqa: ANN001, ANN003, ANN201
-    body = body or {"acknowledged": True, "consent_id": shown(client)}
+    body = body or page_body(client)
     return client.post(
         "/api/intentions/select_other_model",
         json={"category": "embedding", "id": CLOUD_ID} | body,
@@ -169,7 +176,7 @@ def choose(client, **body):  # noqa: ANN001, ANN003, ANN201
 
 
 def rebuild(client, **body):  # noqa: ANN001, ANN003, ANN201
-    body = body or {"acknowledged": True, "consent_id": shown(client)}
+    body = body or page_body(client)
     return client.post("/api/intentions/build_rag_index", json=body, headers=HEADERS)
 
 
@@ -733,7 +740,7 @@ def test_a_build_that_fails_midway_keeps_the_index_there_was(index, case):  # no
         assert rag["reason_text"].startswith("Recherche indisponible. ")
         assert rag["build_index"] is None
     else:  # can be tried again, confirmed again
-        assert rag["build_index"]["warning"]["consent_id"] == shown(client)
+        assert "warning" not in rag["build_index"]
     billed = {"cap": "0,01 $", "dims": "0,0002 $"}.get(case, "0,0001 $")
     lost = (
         f"Construction non aboutie : {billed} déjà facturés par Mistral AI, comptés dans la "
@@ -783,7 +790,7 @@ def test_the_local_index_no_longer_serves_after_the_choice(index):  # noqa: ANN0
         f"(64 dimensions), alors que la brique RAG utilise {LABEL}, à 64 dimensions. Cliquez "
         "sur « Construire l'index » sur la carte RAG pour le reconstruire."
     )
-    assert rag["build_index"]["warning"]["confirm_text"] == "Envoyer et construire l'index"
+    assert "warning" not in rag["build_index"]  # confirmed by « Rendre actif »
     assert of(turn_events(COVERED, session), "rag_search_ended") == []
     assert provider.requests == []
 
@@ -798,6 +805,183 @@ def test_the_local_model_comes_back_only_by_a_click_and_without_a_rebuild(index)
     assert rag["available"] is True and rag["index_notes"] == []
     assert len(of(turn_events(COVERED, session), "rag_search_ended")[0]["excerpts"]) == 3
     assert (len(embedders.made), len(provider.requests)) == (2, sent)
+
+
+UNACKNOWLEDGED = (
+    "Rien n'est parti : avertissement non confirmé. Lisez ce qui quitte le poste, puis confirmez."
+)
+CHANGED = (
+    "Rien n'est parti : ce que montrait l'avertissement a changé (modèle, langue, corpus, prix "
+    "ou taux de change). Relisez-le, puis confirmez."
+)
+
+
+def lose_index(session) -> None:  # noqa: ANN001
+    """The same corpus, model and language; a build is offered again."""
+    session._release_embedder()
+    own_index(CLOUD_ID).unlink()
+    session._rag_refresh()
+
+
+def forget_consents(session) -> None:  # noqa: ANN001
+    """As after a restart: the build warns again."""
+    session._rag_consents.clear()
+    session._emit_bricks()
+
+
+def add_document(session) -> None:  # noqa: ANN001
+    content = session._rag_content
+    first = content.documents[0].model_copy(update={"id": "ajoute", "title_text": "Note ajoutée"})
+    session._rag_content = content.model_copy(update={"documents": [*content.documents, first]})
+    session._rag_refresh()
+
+
+def build_warning(session):  # noqa: ANN001, ANN201
+    return session._rag_offers()["build_index"].get("warning")
+
+
+def test_an_unchanged_corpus_is_confirmed_once_a_session(index):  # noqa: ANN001
+    """Criterion 2."""
+    provider = Embeddings()
+    session, client, _ = cloud_ready(index, provider)
+    sent = len(provider.requests)
+    lose_index(session)
+    assert build_warning(session) is None
+    card_ = cards(session)[f"embedding:{CLOUD_ID}"]
+    assert (card_["warning"], card_["consented"]) == (None, True)
+    assert rebuild(client, acknowledged=False).status_code == 200
+    wait_build(session)
+    assert len(provider.requests) == 2 * sent
+    assert card(session)["available"] is True
+
+
+def test_made_active_is_confirmed_for_the_build_and_the_next_choice(index):  # noqa: ANN001
+    provider = Embeddings()
+    give_key()
+    session, _ = session_for(values_for(index), provider)
+    client = client_for(session)
+    assert cards(session)[f"embedding:{CLOUD_ID}"]["consented"] is False
+    assert choose(client).status_code == 200
+    assert build_warning(session) is None  # no second warning in a row
+    assert select(client, category="embedding", model_id="fake-embedding").status_code == 200
+    card_ = cards(session)[f"embedding:{CLOUD_ID}"]
+    assert (card_["activable"], card_["warning"], card_["consented"]) == (True, None, True)
+    assert choose(client, acknowledged=False).status_code == 200
+    assert rebuild(client, acknowledged=False).status_code == 200
+    wait_build(session)
+    assert provider.requests
+
+
+def test_a_document_added_asks_again_with_the_new_count(index):  # noqa: ANN001
+    """Criterion 3; and back to a content already accepted, nothing is asked."""
+    provider = Embeddings()
+    session, client, _ = cloud_ready(index, provider)
+    sent, before = len(provider.requests), len(provider.inputs)
+    original = session._rag_content
+    add_document(session)
+    warning = build_warning(session)
+    count = int(warning["figure_rows"][0]["value_text"].split()[0])
+    assert count > before
+
+    refused = rebuild(client, acknowledged=False)  # the page left open, drawn without warning
+
+    assert refused.status_code == 409 and refused.json()["detail"] == CHANGED
+    assert len(provider.requests) == sent
+    assert rebuild(client).status_code == 200
+    wait_build(session)
+    assert len(provider.inputs) == before + count
+    session._rag_content = original
+    session._rag_refresh()
+    assert build_warning(session) is None
+    assert rebuild(client, acknowledged=False).status_code == 200
+    wait_build(session)
+
+
+def test_without_a_confirmation_no_request_leaves(index):  # noqa: ANN001
+    provider = Embeddings()
+    give_key()
+    session, _ = session_for(values_for(index), provider)
+    client = client_for(session)
+    assert choose(client).status_code == 200
+    session._rag_consents.clear()  # as after a restart
+    for body in ({"acknowledged": False}, {"consent_id": shown(client)}):
+        refused = rebuild(client, **body)
+        assert (refused.status_code, refused.json()["detail"]) == (409, UNACKNOWLEDGED)
+    for consent in (None, "autre"):
+        refused = rebuild(client, acknowledged=True, consent_id=consent)
+        assert (refused.status_code, refused.json()["detail"]) == (409, CHANGED)
+    assert provider.requests == [] and session._rag_consents == {}
+
+
+def test_a_confirmation_of_something_else_is_not_kept(index):  # noqa: ANN001
+    """Accepted content needs no confirmation: what comes with the request is not recorded."""
+    provider = Embeddings()
+    session, client, _ = cloud_ready(index, provider)
+    kept = dict(session._rag_consents)
+    lose_index(session)
+    assert rebuild(client, acknowledged=True, consent_id="jamais-vu").status_code == 200
+    wait_build(session)
+    assert session._rag_consents == kept
+
+
+@pytest.mark.parametrize("how", ["failed", "stopped"])
+def test_a_build_that_fails_or_is_stopped_keeps_the_confirmation(index, how):  # noqa: ANN001
+    entered, release = threading.Event(), threading.Event()
+
+    def answer(rank, inputs):  # noqa: ANN001, ANN202
+        if how == "failed":
+            return httpx.Response(429, json={})
+        entered.set()
+        release.wait(timeout=10)
+
+    provider = Embeddings(answer)
+    give_key()
+    session, _ = session_for(values_for(index), provider)
+    client = client_for(session)
+    confirmed = {"acknowledged": True, "consent_id": shown(client)}
+    assert choose(client, **confirmed).status_code == 200
+    session._rag_consents.clear()  # only the build records here
+    assert rebuild(client, **confirmed).status_code == 200
+    if how == "stopped":
+        assert entered.wait(timeout=10)
+        session.stop()
+        release.set()
+    wait_build(session)
+    assert not own_index(CLOUD_ID).exists()
+    assert list(session._rag_consents) == [confirmed["consent_id"]]
+    assert build_warning(session) is None
+
+
+def test_the_cap_is_checked_at_every_build_confirmed_or_not(index):  # noqa: ANN001
+    provider = Embeddings()
+    session, client, _ = cloud_ready(index, provider, cap=1.0)
+    sent = len(provider.requests)
+    lose_index(session)
+    record_spend(CallCost(1.0, 0.0, "api"), 0.86)
+    refused = rebuild(client, acknowledged=False)
+    assert refused.status_code == 409
+    assert "Plafond de dépense de la séance atteint" in refused.json()["detail"]
+    assert len(provider.requests) == sent
+
+
+def test_reset_and_undo_neither_forget_nor_make_a_confirmation(index):  # noqa: ANN001
+    provider = Embeddings()
+    give_key()
+    session, _ = session_for(values_for(index), provider)
+    assert session.reset() is True
+    session.undo_erase()
+    session.join()
+    assert session._rag_consents == {}
+    assert choose(client_for(session)).status_code == 200
+    kept = dict(session._rag_consents)
+    assert len(kept) == 1
+    session.reset()
+    session.join()
+    assert session._rag_consents == kept
+    session.undo_erase()
+    session.join()
+    assert session._rag_consents == kept
+    assert "consent" not in json.dumps(settings())
 
 
 def test_after_a_restart_a_valid_index_serves_and_a_rebuild_asks_again(index):  # noqa: ANN001
@@ -830,24 +1014,10 @@ def test_after_a_restart_a_valid_index_serves_and_a_rebuild_asks_again(index):  
     assert card(session)["available"] is True
 
 
-def test_every_rebuild_asks_again_in_the_same_session(index):  # noqa: ANN001
-    provider = Embeddings()
-    session, client, _ = cloud_ready(index, provider)
-    sent = len(provider.requests)
-    session._release_embedder()
-    own_index(CLOUD_ID).unlink()  # the same corpus, model and language
-    session._rag_refresh()
-    refused = rebuild(client, acknowledged=False)
-    assert refused.status_code == 409 and "avertissement non confirmé" in refused.json()["detail"]
-    assert len(provider.requests) == sent
-    assert rebuild(client).status_code == 200
-    wait_build(session)
-    assert len(provider.requests) > sent
-
-
 def test_a_stale_tab_cannot_confirm_something_else(index):  # noqa: ANN001
     """The warning read in French, the session since in English: refused, nothing sent, and the
-    warning drawn again passes."""
+    warning drawn again passes. J10: once the content is accepted, what an old tab sends no
+    longer matters, and it is not kept."""
     provider = Embeddings()
     give_key()
     session, _ = session_for(values_for(index), provider)
@@ -860,11 +1030,14 @@ def test_a_stale_tab_cannot_confirm_something_else(index):  # noqa: ANN001
         assert answer.json()["detail"].startswith("Nothing was sent: what the warning showed has")
     assert "active_models" not in settings()
     assert choose(client).status_code == 200
+    kept = dict(session._rag_consents)
+    session._rag_consents.clear()  # as after a restart
     assert rebuild(client, **old).status_code == 409
-    assert provider.requests == []
-    assert rebuild(client).status_code == 200
+    assert provider.requests == [] and session._rag_consents == {}
+    session._rag_consents.update(kept)  # the English content accepted
+    assert rebuild(client, **old).status_code == 200
     wait_build(session)
-    assert provider.requests
+    assert session._rag_consents == kept
 
 
 def test_what_the_warning_shows_has_its_own_id(index):  # noqa: ANN001
@@ -1030,6 +1203,7 @@ def test_the_warning_figures_are_those_of_what_is_sent(index):  # noqa: ANN001
     session, _ = session_for(values_for(index), provider)
     client = client_for(session)
     assert choose(client).status_code == 200
+    forget_consents(session)
     rows = card(session)["build_index"]["warning"]["figure_rows"]
     assert rebuild(client).status_code == 200
     wait_build(session)
@@ -1048,6 +1222,7 @@ def test_the_learner_s_documents_never_enter_the_brick_s_index(index):  # noqa: 
     session, _ = session_for(values_for(index), provider)
     client = client_for(session)
     assert choose(client).status_code == 200
+    forget_consents(session)
     before = card(session)["build_index"]["warning"]["figure_rows"]
     text = base64.b64encode("La phrase secrète de l'apprenant : cormoran violet.".encode()).decode()
     added = client.post(

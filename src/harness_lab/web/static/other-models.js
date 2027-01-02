@@ -23,7 +23,8 @@
 //
 // J9: a cloud embedding shows the page's cloud warning instead of the confirmation in the card
 // (`cloud-warning-open`, `model.warning`) before « Rendre actif » and before every
-// « Reconstruire l'index »; its `consent_id` goes back with the confirmation.
+// « Reconstruire l'index »; its `consent_id` goes back with the confirmation. J10: once a
+// session; what was confirmed (`model.consented`) is asked no more, in the warning or the card.
 //
 // S20: a card says what the model is and what can be done; its name opens the shared drawer
 // (detail-drawer.js) with the rest. « Tout télécharger » (`download_all`) is the server's
@@ -557,8 +558,14 @@ function drawActivation(card, foot, el) {
   const button = node("button", "button-secondary om-activate", t(`${T}.cards.make_active`));
   button.type = "button";
   button.setAttribute("aria-label", t(`${T}.cards.make_active_named`, { name: model.name_text }));
+  let sent = false; // one click, one request
   button.addEventListener("click", () => {
-    if (button.getAttribute("aria-disabled") === "true") return;
+    if (sent || button.getAttribute("aria-disabled") === "true") return;
+    if (model.consented) {
+      sent = true;
+      makeActive(model);
+      return;
+    }
     if (model.warning) {
       askCloud(model, button, () => makeActive(model, confirmed(model)));
       return;

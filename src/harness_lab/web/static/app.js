@@ -1900,7 +1900,7 @@ function downloadParts(brick) {
   } else if (brick.build_index) {
     const { label_text: label, warning } = brick.build_index;
     const build = (body) => ragAction("/api/intentions/build_rag_index", body);
-    // J9: a cloud embedding receives the corpus: its warning first, at every build.
+    // J9: a cloud embedding receives the corpus: its warning first (J10: none once accepted).
     const ask = () => openCloudWarning({ warning, opener: `build:${brick.id}`, confirm: () => build({ acknowledged: true, consent_id: warning.consent_id }) });
     offer = { label, key: "build", run: warning ? ask : () => build({}) };
   }
