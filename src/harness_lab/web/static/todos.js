@@ -101,8 +101,11 @@ export function todosEnvelope(envelope, isLive) {
   }
 }
 
-// A long list scrolls in its own box, then reached by the keyboard.
+// A long list scrolls in its own box, then reached by the keyboard. In a short conversation it
+// takes 40 % of it at most (two rows at least): the answer under it stays on screen.
 function markScroll(list) {
+  const chat = list.closest("#chat");
+  if (chat) list.style.setProperty("--todos-room", `${Math.max(48, Math.round(chat.clientHeight * 0.4))}px`);
   const over = list.scrollHeight > list.clientHeight + 1;
   if (over) list.tabIndex = 0;
   else list.removeAttribute("tabindex");
@@ -124,7 +127,9 @@ export function todoPanel() {
     list.setAttribute("aria-labelledby", "todos-title");
     panel.setAttribute("aria-labelledby", "todos-title");
     panel.append(title, list);
-    new ResizeObserver(() => markScroll(list)).observe(list);
+    const sizes = new ResizeObserver(() => markScroll(list));
+    sizes.observe(list);
+    sizes.observe(document.getElementById("chat"));
   }
   const [title, list] = panel.children;
   const signature = JSON.stringify([items, t("main.todos.title")]);

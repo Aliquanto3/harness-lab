@@ -5508,9 +5508,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         recall = None
         if WRITE_TODOS in tools and (todos := self.todos()):
             if not _todos_read(history if "short_memory" in effective else [], todos):
-                lines = [
-                    f"- {self._t('todos.status.' + t['status'])} : {t['text']}" for t in todos
-                ]
+                lines = [f"- {self._t('todos.status.' + t['status'])} : {t['text']}" for t in todos]
                 recall = "\n".join([self._t("todos.recall"), *lines])
         return TurnState(
             todos_recall=recall,

@@ -628,7 +628,7 @@ body.stage-mode.focus-mode .right {
 }
 
 .todos .todos-list {
-  max-height: min(11rem, 25vh);
+  max-height: min(11rem, 25vh, var(--todos-room, 11rem));
   overflow: auto;
 }
 
@@ -640,18 +640,18 @@ body.stage-mode.focus-mode .right {
 
 .todos-item {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   gap: var(--spacing-2);
 }
 
 .todos-item .ico {
   flex: none;
-  align-self: center;
+  margin-top: 0.2em;
 }
 
 .todos-state {
   flex: none;
-  min-width: 5.5em;
+  min-width: 4.5em;
   font-weight: 600;
 }
 
