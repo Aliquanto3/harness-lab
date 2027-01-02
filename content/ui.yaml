@@ -115,6 +115,7 @@ common:
     search: "Chercher un terme"
     empty: "Aucun terme ne correspond."
     failed: "Le glossaire n'a pas pu être chargé."
+    what: "Qu'est-ce que c'est ? {label}" # K2: the name of the « ? » after a technical label
   # H7: a question answered from the guide, the glossary and the bricks' sheets, without any model.
   ask:
     button: "Une question ?"

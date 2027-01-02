@@ -31159,6 +31159,291 @@ def _narrow_windows(r: Run) -> None:
     )
 
 
+# K2: the header or row of each « ? », measured with it and without it (the layout of before K2):
+# the title on one line and whole, the « ? » inside its header, nothing more pushed out.
+_K2_MEASURE_JS = """() => {
+  const helps = [...document.querySelectorAll('.label-help')].filter((b) => b.offsetParent);
+  const read = (b, parent = b.parentElement) => {
+    const row = parent.closest('.label-help-row');
+    const host = row ? row.firstElementChild : parent;
+    const box = parent.closest('.pane-header') ?? row ?? host;
+    const edge = box.getBoundingClientRect();
+    const parts = [...box.querySelectorAll('button, h1, h2')].filter((n) => n.offsetParent);
+    return {
+      term: b.dataset.term,
+      oneLine: !host.matches('.pane-title') || host.getBoundingClientRect().height
+        < 1.8 * parseFloat(getComputedStyle(host).lineHeight),
+      cut: host.matches('.pane-title') ? host.scrollWidth - host.clientWidth : 0,
+      out: Math.max(0, ...parts.map((n) => n.getBoundingClientRect().right - edge.right)),
+      height: Math.round(box.getBoundingClientRect().height),
+    };
+  };
+  const scroll = () => document.documentElement.scrollWidth - document.documentElement.clientWidth;
+  const withHelp = helps.map((b) => read(b));
+  const scrollWith = scroll();
+  // Taken out of the page (not only hidden), so that the rules of a header holding one stop.
+  const places = helps.map((b) => [b, b.parentElement, b.nextSibling]);
+  helps.forEach((b) => b.remove());
+  const before = places.map(([b, parent]) => read(b, parent));
+  const scrollBefore = scroll();
+  places.forEach(([b, parent, next]) => parent.insertBefore(b, next));
+  return withHelp.map((m, i) => ({
+    ...m, outBefore: before[i].out, heightBefore: before[i].height,
+    cutBefore: before[i].cut, oneLineBefore: before[i].oneLine,
+    scroll: scrollWith, scrollBefore,
+  }));
+}"""
+
+# The « ? » may push a pane's tools by this much at most where the header already overflows
+# without it (390 px, projection): its width less what the header's gap and padding give back.
+_K2_SLACK = 8
+
+_K2_NAMES = {
+    "fr": "Qu'est-ce que c'est ? ",
+    "en": "What is this? ",
+    "de": "Was ist das? ",
+}
+
+
+def _k2_open(r: Run, button, term: str, name: str, keyboard: bool = False) -> None:
+    """One « ? »: opened by a click or by Enter, on its term, the focus in the panel, then back."""
+    page = r.page
+    if keyboard:
+        button.focus()
+        page.keyboard.press("Enter")
+    else:
+        button.click()
+    current = page.locator("#glossary-list dt.glossary-current")
+    expect(current).to_have_count(1, timeout=10_000)
+    inside = page.evaluate("() => !!document.activeElement?.closest('#glossary-panel')")
+    r.check(
+        current.get_attribute("data-term") == term and inside,
+        f"K2 : « {name} » ouvre le glossaire sur {term}, le focus y entre",
+        f"{current.get_attribute('data-term')} ; focus dedans {inside}",
+    )
+    page.keyboard.press("Escape")
+    r.check(
+        not page.locator("#glossary-panel").is_visible()
+        and button.evaluate("b => b === document.activeElement"),
+        f"K2 : Échap referme et rend le focus au « ? » de {term}",
+    )
+
+
+def _k2_help(r: Run, term: str, label: str, lang: str = "fr"):
+    button = r.page.get_by_role("button", name=_K2_NAMES[lang] + label, exact=True)
+    expect(button).to_have_count(1, timeout=10_000)
+    r.check(
+        button.get_attribute("data-term") == term,
+        f"K2 : « ? » de « {label} » lié à {term}",
+    )
+    return button
+
+
+def _k2_late_glossary(r: Run) -> None:
+    """K2: the glossary's answer comes after « Aller au contenu »: the title, moved beside its
+    « ? », keeps the focus."""
+    page = r.page
+    held: list = []
+    page.route("**/api/glossary", lambda route: held.append(route))
+    try:
+        page.goto(f"{r.stack.app_url}/mcp")
+        page.locator(".skip-link").focus()
+        page.keyboard.press("Enter")
+        expect(page.locator("#main-content")).to_be_focused(timeout=10_000)
+        before = page.locator(".label-help").count()
+        for _ in range(50):
+            if held:
+                break
+            page.wait_for_timeout(100)
+        for route in held:
+            route.continue_()
+        expect(page.locator(".label-help")).to_have_count(3, timeout=10_000)
+        focused = page.evaluate("() => document.activeElement?.id")
+        r.check(
+            before == 0 and focused == "main-content",
+            "K2 : glossaire arrivé tard, le titre atteint par le lien d'évitement garde le focus",
+            f"{before} « ? » avant ; focus : {focused}",
+        )
+    finally:
+        page.unroute_all(behavior="wait")
+
+
+# The pane tools hit at their centre by something else, each brought into view by its focus.
+_K2_COVERED_JS = """() => [...document.querySelectorAll('.pane-header:has(.label-help) button')]
+  .filter((b) => b.offsetParent && !b.disabled && !b.matches('.label-help'))
+  .filter((b) => {
+    b.focus();
+    const box = b.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    return hit?.matches('.label-help');
+  }).map((b) => `${b.closest('.pane').dataset.pane} ${b.className}`)"""
+
+
+def _k2_label_help(r: Run) -> None:
+    """K2: a « ? » after each listed label, by mouse and keyboard, out of the names of the
+    headings, columns and panels, and no line or header changed in the three languages."""
+    page = r.page
+    url = r.stack.app_url
+    errors: list[str] = []
+
+    def on_console(message) -> None:
+        if message.type == "error":
+            errors.append(message.text)
+
+    def on_error(error) -> None:
+        errors.append(str(error))
+
+    page.on("console", on_console)
+    page.on("pageerror", on_error)
+    try:
+        page.set_viewport_size({"width": 1366, "height": 768})
+        page.goto(f"{url}/")
+        context = _k2_help(r, "context_window", "Contexte LLM")
+        _k2_open(r, context, "context_window", "Contexte LLM")
+        _k2_open(r, _k2_help(r, "brick", "Panneau des briques"), "brick", "briques", True)
+        _k2_help(r, "orchestration", "Orchestration")
+        _k2_help(r, "harness", "Schéma d'architecture")
+        r.check(
+            page.get_by_role("heading", name="Contexte LLM", exact=True).count() == 1,
+            "K2 : le titre du volet garde son nom",
+        )
+        # The text rewritten by i18n (the function every page runs): still one « ? » each.
+        page.evaluate("() => import('/static/i18n.js').then((m) => m.applyTexts())")
+        page.wait_for_timeout(300)
+        r.check(
+            page.locator(".label-help").count() == 4,
+            "K2 : un seul « ? » par titre après une réécriture des textes",
+            str(page.locator(".label-help").count()),
+        )
+        # The panel already open on one term: the next « ? » takes the focus back with it.
+        context.click()
+        expect(page.locator("#glossary-panel")).to_be_visible(timeout=10_000)
+        page.keyboard.press("Escape")
+
+        page.goto(f"{url}/mcp")
+        legend = _k2_help(r, "mcp_server", "Serveur")
+        _k2_open(r, legend, "mcp_server", "Serveur")
+        _k2_open(r, _k2_help(r, "json_rpc", "Les échanges"), "json_rpc", "Les échanges", True)
+        _k2_open(r, _k2_help(r, "mcp", "Atelier MCP"), "mcp", "Atelier MCP")
+        names = {
+            "titre de page": page.get_by_role("heading", name="Atelier MCP", exact=True).count(),
+            "titre de volet": page.get_by_role("heading", name="Les échanges", exact=True).count(),
+            "volet": page.get_by_role("region", name="Les échanges", exact=True).count(),
+            "groupe": page.get_by_role("group", name="Serveur", exact=True).count(),
+        }
+        r.check(set(names.values()) == {1}, "K2 : MCP, noms sans le « ? »", str(names))
+
+        page.goto(f"{url}/security")
+        _k2_open(r, _k2_help(r, "harness", "Sécurité du harnais"), "harness", "Sécurité", True)
+        page.locator("#sec-tab-controls").click()
+        controls = _k2_help(r, "guardrail", "Contrôles actifs")
+        _k2_open(r, controls, "guardrail", "Contrôles actifs")
+        page.locator('#sec-path [data-step="rule"]').click()  # « Règle de l'outil »: the matrix
+        _k2_open(r, _k2_help(r, "tool", "Outil"), "tool", "Outil")
+        names = {
+            "titre": page.get_by_role("heading", name="Contrôles actifs", exact=True).count(),
+            "colonne": page.get_by_role("cell", name="Outil", exact=True).count(),
+        }
+        r.check(set(names.values()) == {1}, "K2 : Sécurité, noms sans le « ? »", str(names))
+
+        page.goto(f"{url}/evaluation")
+        _k2_help(r, "regression", "L'agent marche-t-il encore après un changement ?")
+        page.goto(f"{url}/diagnostic")
+        # The diagnostic, once read, folds « Ajouter un fichier… »: unfolded by its summary.
+        expect(page.locator("#candidates .loading-note")).to_have_count(0, timeout=30_000)
+        if not page.locator("#select-model").evaluate("d => d.open"):
+            page.locator("#select-model > summary").click()
+        _k2_help(r, "gguf", "Ou indiquez le chemin d'un fichier GGUF :")
+
+        for path in ("llm", "rag"):  # no listed label there
+            page.goto(f"{url}/{path}")
+            page.locator("#glossary-toggle").click()
+            expect(page.locator("#glossary-list dt").first).to_be_visible(timeout=10_000)
+            page.keyboard.press("Escape")
+            r.check(
+                page.locator(".label-help").count() == 0,
+                f"K2 : /{path} sans libellé listé, aucun « ? »",
+            )
+        _k2_late_glossary(r)
+        r.check(not errors, "K2 : aucune erreur dans la console", str(errors[:3]))
+
+        for lang in ("fr", "en", "de"):
+            r.goto_app()
+            _switch_language(r, lang)
+            for path in ("", "mcp", "security#controls", "evaluation", "diagnostic"):
+                for width, height in ((1280, 720), (1366, 768), (390, 844)):
+                    page.set_viewport_size({"width": width, "height": height})
+                    page.goto(f"{url}/{path}")
+                    expect(page.locator(".label-help").first).to_be_attached(timeout=10_000)
+                    if path.startswith("security"):  # the matrix and its column, on screen
+                        page.locator('#sec-path [data-step="rule"]').click()
+                    page.wait_for_timeout(400)
+                    measures = page.evaluate(_K2_MEASURE_JS)
+                    bad = [
+                        m
+                        for m in measures
+                        if (m["oneLineBefore"] and not m["oneLine"])
+                        or m["cut"] > max(1, m["cutBefore"])
+                        or m["out"] > m["outBefore"] + _K2_SLACK
+                        or m["height"] > m["heightBefore"] + 1
+                        or m["scroll"] > m["scrollBefore"] + 1
+                    ]
+                    r.check(
+                        bool(measures) and not bad,
+                        f"K2 : {lang} /{path} à {width} x {height}, rien ne passe à la ligne "
+                        "ni ne déborde du fait du « ? »",
+                        str(bad or measures),
+                    )
+                    if path in ("", "mcp"):
+                        covered = page.evaluate(_K2_COVERED_JS)
+                        r.check(
+                            not covered,
+                            f"K2 : {lang} /{path} à {width} x {height}, aucun « ? » sur un bouton "
+                            "de volet",
+                            str(covered),
+                        )
+            page.set_viewport_size({"width": 1366, "height": 768})
+            page.goto(f"{url}/mcp")
+            expect(page.locator(".label-help")).to_have_count(3, timeout=10_000)
+            r.shot(f"k2-mcp-{lang}")
+        r.goto_app()
+        _switch_language(r, "fr")
+        page.emulate_media(color_scheme="dark")
+        page.goto(f"{url}/")
+        _k2_help(r, "context_window", "Contexte LLM")
+        page.keyboard.press("Tab")
+        _k2_help(r, "context_window", "Contexte LLM").focus()
+        page.keyboard.press("Shift+Tab")
+        page.keyboard.press("Tab")
+        ring = r.css(page.locator(".label-help:focus-visible"), "outline-style")
+        r.check(ring == "solid", "K2 : anneau de focus sur le « ? »", ring)
+        r.shot("k2-harnais-sombre")
+        page.emulate_media(color_scheme="light")
+        _toggle_projection(page, stage=False)
+        for width, height in ((1280, 720), (1366, 768)):
+            page.set_viewport_size({"width": width, "height": height})
+            page.wait_for_timeout(500)
+            measures = page.evaluate(_K2_MEASURE_JS)
+            bad = [
+                m
+                for m in measures
+                if not m["oneLine"]
+                or m["out"] > m["outBefore"] + _K2_SLACK
+                or m["height"] > m["heightBefore"] + 1
+            ]
+            r.check(
+                len(measures) == 4 and not bad,
+                f"K2 : projection à {width} x {height}, les quatre titres sur une ligne",
+                str(bad or measures),
+            )
+            r.shot(f"k2-projection-{width}")
+        _toggle_projection(page)
+    finally:
+        page.remove_listener("console", on_console)
+        page.remove_listener("pageerror", on_error)
+        page.emulate_media(color_scheme="light")
+
+
 def s_glossary(r: Run) -> None:
     """V1.5 story 6 (CAP-6): the glossary opens from « Glossaire » in the navigation of each of
     the seven pages (40 to 71 terms, a search that filters, Escape closes and gives the focus
@@ -31299,6 +31584,7 @@ def s_glossary(r: Run) -> None:
         )
     finally:
         page.unroute("**/api/glossary")
+    _k2_label_help(r)
     _narrow_windows(r)
 
 

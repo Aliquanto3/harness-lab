@@ -1,0 +1,15 @@
+# K2: the fixed labels followed by a « ? » that opens the glossary. No text here: a `data-i18n`
+# key of the pages (content/ui.yaml) and the key of a term of content/glossary.yaml.
+labels:
+  main.pane_titles.bricks: brick
+  main.pane_titles.ctx: context_window
+  main.pane_titles.orch: orchestration
+  main.pane_titles.schema: harness
+  mcp.title: mcp
+  mcp.servers.legend: mcp_server
+  mcp.panes.seq: json_rpc
+  security.title: harness
+  security.matrix.column_tool: tool
+  security.controls.title: guardrail
+  evaluation.title: regression
+  diagnostic.path_label: gguf
