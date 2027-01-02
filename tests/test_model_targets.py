@@ -22,6 +22,8 @@ from harness_lab.models.cloud_base import CallCost, record_spend
 from harness_lab.models.engine import CancelToken
 from harness_lab.session.app_session import AppSession, ValueRefused, _SubContext
 from harness_lab.session.targets import ACTIVE, ModelTarget, parse_target
+from harness_lab.tools.parser import ToolCall
+from harness_lab.tools.registry import ToolSpec
 from harness_lab.trace.scope import scoped
 
 WHY = "session.targets.unavailable"
@@ -277,6 +279,29 @@ def test_the_same_cloud_model_shares_the_active_engine(opened):
     assert len(clouds.opened) == 1 and session._aux_engines == {}
 
 
+def test_the_same_cloud_model_keeps_the_window_configured_for_it(opened):
+    clouds = Clouds(
+        mistral=Provider(tool("delegate", "p1", task=TASK), said(RESULT), said("Voilà."))
+    )
+    key_for("mistral")
+    session = AppSession(config.load_config(), cloud_factory=clouds.factory)
+    opened.append(session)
+    session.boot_cloud(session.cfg.cloud_model("mistral")).result()
+    for brick in ("tools", "subagent"):
+        session.set_brick(brick, True)
+    session.set_context_window(8192)
+    session.join()
+    session._subagent_target = cloud(session, "mistral")
+
+    events = run(session, "Quelles décisions ?")
+
+    figures = [
+        (e.payload["window"], e.payload["window_source"]) for e in of(events, "context_rendered")
+    ]
+    assert figures == [(8192, "configured")] * 3
+    assert len(clouds.opened) == 1
+
+
 def test_target_model_names_the_model_called(opened):
     _, session = local_session(opened, ["Voilà."], Clouds())
     active = session._target_model(ACTIVE)
@@ -318,6 +343,35 @@ def test_a_text_is_counted_for_the_model_that_reads_it(opened):
     text = "x" * (limit + 1)  # too long for the local model, short for the target
     assert session._bound_result(text)[1] is not None
     assert session._bound_result(text, target=target) == (text, None)
+
+
+def test_a_sub_agents_tool_result_is_cut_for_its_target(opened):
+    """The same reply, too long for the local model and short for the target, run through
+    `_run_tool` for each of them."""
+    _, session = local_session(opened, ["Voilà."], Clouds())
+    text = "x" * (session.cfg.tool_result_max_tokens + 1)
+    spec = ToolSpec(
+        name="long_reply",
+        run=lambda: text,
+        params={},
+        component="tools.long_reply",
+        network=True,
+        preview=lambda: {"method": "GET", "url": "https://exemple.test/", "body": ""},
+        label_text="Réponse longue",
+        description="Une réponse longue.",
+    )
+    session._registry.add([spec])
+    state = session.build_turn_state()
+
+    def reply(target: ModelTarget) -> str:
+        call, state_for = ToolCall("long_reply", {}, ""), session._targeted(state, target)
+        with scoped(turn_id="t1", context_id="sub1"):
+            ran = session._run_tool(call, spec, state_for, CancelToken(), [], "t1.sub1.s1", "tools")
+        assert ran is not None
+        return ran[0]
+
+    assert reply(cloud(session, "mistral")) == text
+    assert reply(ACTIVE) != text
 
 
 # ---------- criterion 3: what cannot be called ----------
@@ -499,3 +553,51 @@ def test_a_key_typed_or_removed_meanwhile_is_followed(opened):
     config.api_keys_path().unlink()
     with pytest.raises(ValueRefused):
         session._target_engine(target)
+
+
+def test_a_key_removed_between_two_calls_fails_the_delegation_with_its_reason(opened):
+    key_for("mistral")
+    clouds = Clouds()
+
+    class Removing(Provider):
+        def __call__(self, request):  # noqa: ANN001, ANN204
+            config.api_keys_path().unlink()  # the key removed while the first call is under way
+            return super().__call__(request)
+
+    provider = Removing(tool("read_file", "p1", path="notes_reunion.txt"), said("Jamais."))
+    clouds.providers["mistral"] = provider
+    engine, session = local_session(opened, [delegation(), "Voilà."], clouds)
+    session._subagent_target = cloud(session, "mistral")
+
+    events = run(session, "Quelles décisions ?")
+
+    assert len(provider.requests) == 1
+    (error,) = of(events, "harness_error")
+    assert error.payload["message_text"].startswith("Clé manquante pour Mistral AI")
+    (ended,) = of(events, "tool_ended", "main")
+    assert "Clé manquante pour Mistral AI" in ended.payload["error_text"]
+    assert len(engine.calls) == 2 and status(events) == "completed"
+
+
+def test_an_entry_read_anew_opens_its_own_engine(opened):
+    """A provider's list read again changes an entry (host, prices): the engine opened for the
+    former one never gets the new one's key."""
+    clouds, session = delegated(opened)
+    former = cloud(session, "mistral")
+    entry = former.entry.model_copy(update={"base_url": "https://autre.test/v1"})
+    config.write_api_key(entry.id, entry.host, SecretStr("sk_AUTRE_HOTE_abcdef"))
+
+    engine, _, _ = session._target_engine(replace(former, entry=entry))
+
+    assert clouds.closed() == [True, False]
+    assert engine.entry.host == "autre.test"
+    assert clouds.opened[0][1]._headers()["Authorization"] == f"Bearer {SENTINEL}"
+
+
+def test_a_reset_forgets_the_sub_agents_target_and_its_undo_gives_it_back(opened):
+    _, session = delegated(opened)
+    target = session._subagent_target
+    session.reset()
+    assert session._subagent_target == ACTIVE
+    session.undo_erase()
+    assert session._subagent_target == target

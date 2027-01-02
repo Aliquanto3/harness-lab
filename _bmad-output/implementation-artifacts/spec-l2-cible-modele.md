@@ -34,3 +34,22 @@ Le rendu et l'appel au modèle prennent une `ModelTarget` : le modèle actif par
 ## Tests
 
 `tests/test_model_targets.py` : faux moteur local, adaptateurs cloud réels sur `httpx.MockTransport`.
+
+## Revue
+
+### Passe 1 (2027-01-02, SHA revu 9c76ee91, CI verte)
+
+Branche à jour de `origin/main` (0 commit de retard). Chaque correctif a un test qui échoue sans lui.
+
+| Étiquette | Sévérité | Source | Constat | Suite |
+|---|---|---|---|---|
+| Important | low | second avis 1 | `reset()` laissait `_subagent_target`, alors qu'il promet l'état de lancement | corrigé : remis à `ACTIVE`, rendu par « Annuler » (`undo.ATTRS`). Un changement de modèle la garde : une cible cloud reste valable, et le retour à « même modèle » d'une cible locale est à L3 |
+| Important | low | second avis 2 | cible cloud égale au modèle actif : deux fenêtres pour un même modèle | corrigé : `_is_active` décide du moteur, de l'entrée et de la fenêtre |
+| Important | low | second avis 3 | aucun test ne voyait la cible perdue entre `_run_tool` et `_bound_result` | corrigé : test par `_run_tool`, doublure à la signature réelle |
+| Nit | low | second avis 4 | `_target_model` sans appelant | rejeté : nom du contrat partagé, testé, appelé par L3 |
+| Nit | low | second avis 5 | `no_tools` non contrôlé dans `_run_subagent` | reporté à L3 : dépend de l'usage |
+| Important | low | second avis 6 | clé retirée entre deux appels du sous-agent : la délégation échouait sans rendre la raison au modèle principal | corrigé : `harness_error` avec la raison (cause `target_unavailable`), `_ModelOutput` en erreur |
+| Important | low | revue | moteur auxiliaire gardé par identifiant : une entrée relue (liste du fournisseur actualisée) gardait les anciens prix ; pour un hôte changé (pas possible en cours de séance aujourd'hui), la nouvelle clé serait partie vers l'ancien | corrigé : moteur rouvert quand son entrée change |
+| Nit | low | revue | arbre de trace et OTel nomment les appels du sous-agent d'après le modèle du tour | reporté à L3 (sa fiche réaligne `test_turn_otel.py`) : aucune cible ne peut être choisie avant |
+
+Complexité : 0 constat.

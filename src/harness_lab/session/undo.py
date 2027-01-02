@@ -42,6 +42,7 @@ ATTRS = (
     "_skills_enabled",
     "_hooks_enabled",
     "_permission_rules",  # P5: the rules added in the session
+    "_subagent_target",  # L2: an undone reset gives it back
     "_sent",
     "_active_scenario",
     "_rag_lab_asked",

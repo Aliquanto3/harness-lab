@@ -3233,7 +3233,15 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
 
     def _target_entry(self, target: ModelTarget) -> CloudModel | None:
         """The cloud model `target` calls, `None` for a local one."""
-        return self._cloud if target.kind == "active" else target.entry
+        return self._cloud if self._is_active(target) else target.entry
+
+    def _is_active(self, target: ModelTarget) -> bool:
+        """`target` is the active model, by default or because it names the same cloud one:
+        one engine, one entry and one window for both."""
+        entry, cloud = target.entry, self._cloud
+        return target.kind == "active" or (
+            entry is not None and cloud is not None and entry.id == cloud.id
+        )
 
     def _target_available(self, target: ModelTarget) -> tuple[bool, Message | None]:
         """Whether `target` can be called now, else why, without sending anything. What
@@ -3275,11 +3283,10 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         """The engine of `target`, its capabilities and its cloud entry. A cloud model other
         than the active one is opened by the session's factory at its first call, then kept
         until `_close_aux_engines`; its key is read again at each call (AD-20), so that one
-        typed meanwhile is sent and one removed is not. `ValueRefused` when it cannot open."""
+        typed meanwhile is sent and one removed is not; opened again when its entry changed (a
+        provider's list read anew: prices, host). `ValueRefused` when it cannot open."""
         entry = target.entry
-        if target.kind == "active" or (
-            entry is not None and self._cloud is not None and entry.id == self._cloud.id
-        ):
+        if self._is_active(target):
             if self._engine is None or self._caps is None:
                 raise ValueRefused("session.availability.no_model")
             return self._engine, self._caps, self._cloud
@@ -3291,6 +3298,10 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                 "session.targets.unavailable.no_key", model=entry.model, provider=entry.provider
             )
         engine = self._aux_engines.get(target.target_id)
+        if engine is not None and getattr(engine, "entry", entry) != entry:
+            del self._aux_engines[target.target_id]
+            engine.close()
+            engine = None
         if engine is None:
             engine = self._aux_engines[target.target_id] = self._cloud_factory(entry, key)
         elif hasattr(engine, "use_key"):
@@ -3302,7 +3313,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         own (`window`, else `context`, within its `tpm`), never the one configured for the
         active model."""
         entry = target.entry
-        if entry is None:
+        if entry is None or self._is_active(target):
             return self._window, self._window_source
         window, source = config.cloud_window(entry, entry.context)
         return window, "native" if source == "configured" else source
@@ -8971,6 +8982,7 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         def apply() -> None:
             self._rag_lab_asked.clear()
             self._close_aux_engines()  # L2: in `idle`, no call is using them
+            self._subagent_target = ACTIVE  # L2: as at launch
             self._permission_rules = self._provided_rules  # decision 7: the rules shipped
             # S11: the learner's text, forgotten before `harness_reset` tells the pages.
             self._layers.forget()
@@ -12057,13 +12069,21 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
         """AD-5, chat mode: the body sent as is, under `origin = model`; a provider's refusal
         becomes `harness_error` (AD-16); `usage` reconciles the gauge (AD-4). L2: to
         `target`'s engine, its spend in the same registry and under the same cap."""
-        engine, _, entry = self._target_engine(target)
-        assert entry is not None
         journal = self._journal()
         scope = current()
         step_id = scope.step_id or ""
-        total = round(rendered.raw_total * self._ratio_of(entry))
         in_sub = self._ratio_key() == "sub"
+        effect_text = error_effect or Message(
+            "delegation.error.effect" if in_sub else "session.turn.over"
+        )
+        try:
+            engine, _, entry = self._target_engine(target)
+        except ValueRefused as refused:  # L2: its key removed since the last call
+            error = ProviderError(refused.message, cause="target_unavailable", hints_text=[])
+            journal.emit("harness_error", error.payload(effect_text, lang=self._language))
+            return _ModelOutput("error", message_text=error.message_text)
+        assert entry is not None
+        total = round(rendered.raw_total * self._ratio_of(entry))
         try:
             with scoped(origin="model"):  # AD-15: traced with the call's scope, key masked
                 call = run_call(
@@ -12091,8 +12111,6 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                     self._turn_summary["model_calls"] += 1
             if error.impact is not None:  # GreenOps, likewise
                 self._turn_impacts.append(error.impact)
-            effect_text = Message("delegation.error.effect" if in_sub else "session.turn.over")
-            effect_text = error_effect or effect_text
             journal.emit("harness_error", error.payload(effect_text, lang=self._language))
             return _ModelOutput("error", message_text=error.message_text)
         if call.cost is not None:

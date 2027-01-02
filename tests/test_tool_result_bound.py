@@ -25,6 +25,7 @@ from harness_lab.context.segments import SegmentKind
 from harness_lab.mcp import connection
 from harness_lab.net.factory import create_async_client, create_client
 from harness_lab.session.app_session import AppSession
+from harness_lab.session.targets import ACTIVE, ModelTarget
 from harness_lab.tools import network
 from harness_lab.trace.catalog import ToolEndedPayload
 from harness_lab.trace.journal import get_journal
@@ -256,7 +257,10 @@ def test_a_final_count_above_the_search_shortens_the_prefix_again():
     session = _session()
     text = "\n".join(f"ligne {i:04d} " + "x" * 40 for i in range(100))
 
-    def count(piece: str, *, uncapped: bool = False, **_: object) -> tuple[int, bool]:
+    def count(
+        piece: str, *, uncapped: bool = False, target: ModelTarget = ACTIVE
+    ) -> tuple[int, bool]:
+        assert target is ACTIVE
         widest = re.search(r": (\d+) tokens sur \1\.", piece)
         return len(piece.encode()) + (100 if MENTION in piece and not widest else 0), False
 
