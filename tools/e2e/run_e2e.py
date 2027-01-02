@@ -32952,7 +32952,7 @@ def _compaction_cache(r: Run) -> None:
 
 
 def s_cache_module(r: Run) -> None:
-    """V1.3 story 6 (CAP-6): the « Cache » module, 30 minutes since E1, three scenarios
+    """V1.3 story 6 (CAP-6): the « Cache » module, 30 minutes since E1, four scenarios (K6)
     (the expiry and the bilan are in the annex); the gestures are
     in the instructions, nothing is scripted. On the fake local engine: two prompts of
     « Lire le cache » give a read part; « Casser le préfixe » (the system prompt switched off)
@@ -32964,10 +32964,10 @@ def s_cache_module(r: Run) -> None:
     r.check(
         module["title_text"] == "Cache"
         and module["duration_min"] == 30
-        and module["scenarios"] == ["cache_read", "cache_prefix", "cache_claude"]
+        and module["scenarios"] == ["cache_read", "cache_prefix", "invoice", "cache_claude"]
         and [s for s in content["annex"] if s.startswith("cache_")]
         == ["cache_expiry", "cache_bilan"],
-        "module « Cache » : 30 min, trois scénarios ; expiration et bilan en annexe",
+        "module « Cache » : 30 min, quatre scénarios ; expiration et bilan en annexe",
         str(module),
     )
     # The cache gauge reads the fake llama-server (local): switch to it, back to the cloud fake
@@ -43762,6 +43762,165 @@ def s_security_challenges(r: Run) -> None:
     _challenges_language(r, "fr")
 
 
+def _facture_inputs(r: Run, calls: int) -> list[int]:
+    """The input tokens of the last `calls` model calls, oldest first, read in « Activité »
+    (opened and each row unfolded by clicks)."""
+    page = r.page
+    page.click("#bar-log-toggle")
+    rows = page.locator('#bar-log-panel .bar-log-row[data-kind="model_call"]')
+    expect(rows.nth(calls - 1)).to_be_visible(timeout=5000)
+    sizes = []
+    for index in range(calls):  # newest first
+        rows.nth(index).locator(".bar-log-row-head").click()
+        text = rows.nth(index).locator(".disclosure-row-body").inner_text()
+        sizes.append(int("".join(c for c in text.split("→")[0] if c.isdigit())))
+    r.shot(f"k6-activite-{calls}")
+    page.click("#bar-log-toggle")
+    return sizes[::-1]
+
+
+def _facture_read(r: Run, turns: int) -> list[tuple[str, int]]:
+    """The tokens read by each turn's call, where the instructions send: « N lus » on the call's
+    line, once its turn is unfolded: no other click. The mark (« ≈ » on an estimate, none on
+    a provider's `usage`) and the tokens."""
+    groups = r.page.locator(_TURN_GROUPS)
+    expect(groups).to_have_count(turns, timeout=5000)
+    found = []
+    for index in range(turns):
+        group = groups.nth(index)
+        head = group.locator(":scope > .turn-group-head")
+        if head.get_attribute("aria-expanded") == "false":
+            head.click()
+        line = group.locator(".turn-step-line").filter(has_text="Appelle le modèle")
+        if index < turns - 1:  # the last turn's call stays unfolded under its line
+            expect(line).to_have_attribute("aria-expanded", "false", timeout=5000)
+        figure = line.locator(".turn-step-figure")
+        expect(figure).to_be_visible(timeout=5000)
+        said = re.match(r"(≈\s*)?(\d[\d\s]*?)\slus\b", figure.inner_text().strip())
+        assert said, figure.inner_text()
+        found.append(("≈ " if said[1] else "", int("".join(said[2].split()))))
+    return found
+
+
+def s_facture(r: Run) -> None:
+    """K6: « La facture » by clicks alone. On a local model, K5's box and the first step say why
+    and « Scénario suivant » is offered; on the fake priced cloud model, the input grows from a
+    call to the next, then falls back after « Vider la conversation ». A call the provider refuses
+    says why in the conversation and leaves the way on."""
+    page = r.page
+    _v7_start(r)
+    texts = _scenarios_yaml()["scenarios"]["invoice"]["do_steps_text"]
+    prompts = _prompts("invoice")
+    box = page.locator("#scenario-unavailable")
+    back = "RÉSEAU · Faux fournisseur (e2e) · harness-lab-fake"
+
+    def at(step: int) -> None:
+        ok, _ = r.poll(lambda: _v7_line(r)["step"] == texts[step], 10)
+        r.check(ok, f"La facture : étape {step + 1} sur {len(texts)}", str(_v7_line(r)))
+
+    def send(index: int) -> None:
+        page.locator("#suggested-prompts button").nth(index).click()
+        expect(page.locator("#composer-input")).to_have_value(prompts[index])
+        seq = r.ev.mark()
+        page.click("#composer-send")
+        ended = r.ev.wait("turn_ended", seq)
+        r.check(ended["payload"]["status"] == "completed", f"La facture : envoi {index + 1}")
+        r.wait_idle()
+
+    seq = r.ev.mark()
+    _choose_model(r, LLAMA_OPTION)
+    r.ev.wait("model_load_ended", seq, timeout=30)
+    r.wait_idle()
+    try:
+        r.launch("invoice")
+        expect(box).to_contain_text("chargez un modèle cloud avec prix", timeout=5000)
+        line = _v7_line(r)
+        r.check(
+            line["role"] == "next" and line["step"] == texts[0],
+            "La facture, modèle local : la première étape le dit, « Scénario suivant » offert",
+            str(line),
+        )
+        r.shot("k6-local")
+    finally:
+        _pick_model(r, PRICED_LABEL)
+    try:
+        r.launch("invoice")
+        r.check(box.is_hidden(), "La facture, cloud avec prix : aucun encadré")
+        line = _v7_line(r)
+        r.check(line["role"] == "next", "La facture : « Scénario suivant » offert", str(line))
+        page.fill("#composer-input", "Bonjour [erreur401]")
+        seq = r.ev.mark()
+        page.click("#composer-send")
+        ended = r.ev.wait("turn_ended", seq)
+        r.wait_idle()
+        line = _v7_line(r)
+        r.check(
+            ended["payload"]["status"] == "error"
+            and "Clé refusée" in r.last_answer()
+            and page.locator("#chat .bubble-model").last.is_visible()
+            and line["role"] == "next"
+            and page.evaluate(_V1_HIT_JS),
+            "La facture, clé refusée : la raison dans la conversation, « Scénario suivant » offert",
+            f"{line} {r.last_answer()[:200]}",
+        )
+        r.shot("k6-cle-refusee")
+        r.launch("invoice")
+        for index in range(4):
+            send(index)
+            at(index + 2 if index < 3 else 5)
+            if index < 3:
+                chip = page.locator("#suggested-prompts button").nth(index + 1)
+                expect(chip).to_have_class(re.compile("guide-target"), timeout=5000)
+        page.click("#bar-spend-toggle")
+        expect(page.locator("#bar-spend-panel")).to_be_visible(timeout=5000)
+        at(6)
+        page.click("#bar-spend-toggle")  # the total read, closed again
+        read = _facture_read(r, 4)
+        r.check(
+            [g for g, _ in read] == ["≈ "] * 4
+            and [n for _, n in read] == sorted({n for _, n in read}),
+            "La facture : « ≈ N lus » (estimé) sur la ligne de chaque appel, croissant",
+            str(read),
+        )
+        r.shot("k6-orchestration")
+        sizes = _facture_inputs(r, 4)
+        r.check(
+            sizes == [n for _, n in read],
+            "La facture : « Activité » redit les mêmes entrées, croissantes",
+            str(sizes),
+        )
+        at(6)
+        _clear_conversation(r)
+        at(7)
+        send(0)
+        after = _facture_inputs(r, 5)
+        r.check(
+            after[:4] == sizes and after[4] == sizes[0],
+            "La facture : après le vidage, l'entrée revient à son point de départ",
+            str(after),
+        )
+        line = _v7_line(r)
+        r.check(line["role"] == "next", "La facture : parcours fini", str(line))
+        r.shot("k6-fin")
+        seq = r.ev.mark()
+        page.click("#guide-do")
+        r.ev.wait("scenario_changed", seq, lambda p: p["active"] == "cache_claude", 30)
+        r.check(True, "La facture : « Scénario suivant » mène au cache de Claude")
+        r.wait_idle()
+        _pick_model(r, GEMINI_LABEL)  # priced, and it returns its `usage`: no « ≈ »
+        r.launch("invoice")
+        send(0)
+        send(1)
+        read = _facture_read(r, 2)
+        r.check(
+            [g for g, _ in read] == [""] * 2 and read[0][1] < read[1][1],
+            "La facture : « N lus » sans « ≈ » (usage du fournisseur), croissant",
+            str(read),
+        )
+    finally:
+        _pick_model(r, back)
+
+
 def s_todo_option(r: Run) -> None:
     """P1: the sub-option « Liste de tâches » of the tools brick and its warning with a local
     model (the fake llama-server, chosen by its button at the diagnostic), never greyed; a turn
@@ -44010,6 +44169,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     # V9: after `agent_eval`, which starts from a session without any run.
     ("parcours_v9_evaluation", s_parcours_v9_evaluation),
     ("security_challenges", s_security_challenges),  # K10: « Défis sans guide »
+    ("facture", s_facture),  # K6: « La facture », local then priced cloud
     ("todo_option", s_todo_option),  # P1: the to-do list sub-option and its warning
 ]
 
