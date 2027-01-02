@@ -56,3 +56,10 @@ tools:
       accepted.
     parameters:
       url: Full address of the page, for example https://fr.wikipedia.org/wiki/Paris.
+write_todos:
+  label_text: "To-do list"
+  description: "Write the to-do list of the work in progress, and write it again in full at each step forward. Use it for a request in several steps: write the list first, then tick off each finished task."
+  items: "The whole list of tasks (12 at most): it replaces the previous one."
+  text: "The task, in a few words."
+  status: "pending (to do), in_progress or done."
+  note_text: "HarnessLab has not measured whether a small local model plans before acting."

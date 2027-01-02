@@ -409,6 +409,16 @@ session:
     unknown_tools: "[subagent] tools nennt unbekannte Tools: {tools}."
     known_tools: "Tools des Bausteins Tools: {tools}."
     ignored: "Diese Namen werden ignoriert: Der Sub-Agent hat nur die bekannten und aktivierten Tools."
+  # L2: why a model other than the active one cannot be called.
+  targets:
+    unavailable:
+      no_key: "Schlüssel für {provider} fehlt: Speichern Sie ihn im Tab LLM der Seite Modelle, um „{model}“ zu verwenden."
+      disabled: "„{model}“ ({provider}) ist deaktiviert oder nicht mehr in der Konfiguration von HarnessLab deklariert."
+      two_local: "HarnessLab hält nur ein lokales Modell im Speicher: Ein lokales Modell kann nicht zum aktiven Modell hinzukommen."
+      no_tools: "„{model}“ deklariert keine Tool-Aufrufe."
+      no_vision: "„{model}“ deklariert kein Lesen von Bildern."
+      budget: "Ausgabenobergrenze der Sitzung erreicht ({cap}): Es wird kein kostenpflichtiger Aufruf gesendet."
+      unconfirmed: "„{model}“ ist ein entferntes Modell: Lesen und bestätigen Sie zuerst die Warnung."
   mcp:
     connecting: "Verbindung zum MCP-Server {server}"
     no_loop: "Verbindung nicht möglich: Die asyncio-Schleife von HarnessLab ist nicht gestartet."
@@ -956,6 +966,17 @@ memory:
     not_modified: "Das globale Gedächtnis wurde nicht geändert."
     not_written: "Das globale Gedächtnis konnte nicht geschrieben werden."
     unchanged: "Es bleibt unverändert; der Rest von HarnessLab funktioniert."
+
+todos:
+  confirmation:
+    one: "{count} Aufgabe, {in_progress} in Bearbeitung"
+    other: "{count} Aufgaben, {in_progress} in Bearbeitung"
+  invalid:
+    too_many: "Die Liste hat {count} Aufgaben, höchstens {max} sind erlaubt"
+    not_object: "Aufgabe {n} ist kein Objekt mit „text“ und „status“"
+    empty_text: "Der Text von Aufgabe {n} ist leer oder kein Text"
+    no_status: "Aufgabe {n} hat keinen Status (erwartet: pending, in_progress oder done)"
+    status: "Aufgabe {n} hat einen unbekannten Status „{status}“ (erwartet: pending, in_progress oder done)"
 
 delegation:
   outside_turn: "Delegation außerhalb einer Runde nicht möglich."

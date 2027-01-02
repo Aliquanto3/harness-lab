@@ -66,6 +66,8 @@ class ToolSpec:
     description: str | None = None
     schema: dict[str, Any] | None = None
     required: tuple[str, ...] | None = None
+    # P1: what the types cannot say about the arguments; the reason makes the call malformed.
+    validate: Callable[[dict[str, Any]], Message | None] | None = None
     # Harness tools (AD-25): the brick they belong to when it is not the component's own
     # (`load_tool_doc`: brick `mcp`, component `core.harness`), and their French label.
     brick: str | None = None
@@ -89,11 +91,25 @@ class ToolText(BaseModel):
     sends_text: str | None = None
 
 
+class TodosText(BaseModel):
+    """P1: the `write_todos` meta-tool; `label_text` also names its sub-option."""
+
+    label_text: str = Field(min_length=1)
+    description: str = Field(min_length=1)  # seen by the model, as the three below
+    items: str = Field(min_length=1)
+    text: str = Field(min_length=1)
+    status: str = Field(min_length=1)
+    # A key apart: the warning of the sub-option with a local model, replaced without code
+    # once the bench of P0 is measured.
+    note_text: str = Field(min_length=1)
+
+
 class ToolsContent(BaseModel):
     """`content/tools.yaml` (AD-19)."""
 
     demo_dir_label_text: str = Field(min_length=1)
     tools: dict[str, ToolText]
+    write_todos: TodosText | None = None
 
 
 def load_tools_content(lang: str | None = None) -> ToolsContent:

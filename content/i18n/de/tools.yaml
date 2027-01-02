@@ -56,3 +56,10 @@ tools:
       akzeptiert.
     parameters:
       url: Vollständige Adresse der Seite, zum Beispiel https://fr.wikipedia.org/wiki/Paris.
+write_todos:
+  label_text: "Aufgabenliste"
+  description: "Schreibe die Aufgabenliste der laufenden Arbeit und schreibe sie bei jedem Fortschritt vollständig neu. Verwende sie für eine Anfrage in mehreren Schritten: zuerst die Liste schreiben, dann jede erledigte Aufgabe abhaken."
+  items: "Die vollständige Liste der Aufgaben (höchstens 12): Sie ersetzt die vorherige."
+  text: "Die Aufgabe, in wenigen Worten."
+  status: "pending (offen), in_progress (in Bearbeitung) oder done (erledigt)."
+  note_text: "HarnessLab hat nicht gemessen, ob ein kleines lokales Modell vor dem Handeln plant."
