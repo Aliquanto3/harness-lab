@@ -8,6 +8,7 @@ an Ollama that serves one model whose GGUF is not on this disk (`/api/tags`, `/a
 
 The answer of `/completion` depends on the prompt the harness rendered: the result of a
 tool if the turn has one, a call to `get_datetime` for « heure » when the tool is offered,
+two `write_todos` for « avec une liste de tâches » (P1: the list, then its first task done),
 else « Réponse du faux llama-server au message : « … » ». With the reasoning on, « [réfléchis
 longtemps] » gives a reasoning longer than the budget (story 32: the harness cuts it).
 
@@ -84,6 +85,19 @@ def plan(prompt: str) -> str:
     scripted = workshop_plan(prompt, message)
     if scripted is not None:
         return scripted
+    if "avec une liste de tâches" in prompt and "# Tools" in prompt and "write_todos" in prompt:
+        written = prompt.count("<function=write_todos>")
+        if written < 2:
+            tasks = [
+                {"text": "Lire les notes", "status": ("in_progress", "done")[written]},
+                {"text": "Relever les décisions", "status": ("pending", "in_progress")[written]},
+                {"text": "Répondre", "status": "pending"},
+            ]
+            items = json.dumps(tasks, ensure_ascii=False)
+            return (
+                f"{thinking}<tool_call>\n<function=write_todos>\n<parameter=items>\n{items}\n"
+                "</parameter>\n</function>\n</tool_call>"
+            )
     if "<tool_response>" in turn:
         result = turn.rsplit("<tool_response>", 1)[1].split("</tool_response>")[0].strip()
         return f"{thinking}D'après le résultat de l'outil : {result}"
