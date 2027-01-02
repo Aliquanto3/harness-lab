@@ -23,6 +23,7 @@ ATTRS = (
     "_history",
     "_loaded_docs",
     "_loaded_skills",
+    "_todos",  # P1: the to-do list leaves with the conversation
     "_last",
     "_memory_snapshot",
     "_cache_cause",

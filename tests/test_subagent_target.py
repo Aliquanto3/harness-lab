@@ -730,6 +730,26 @@ def test_the_target_follows_its_providers_list(bench):
     assert card()["note_text"].startswith(f"« cloud:{model_id} » ne désigne plus un modèle")
 
 
+def test_the_sub_agent_never_receives_a_meta_tool(bench):
+    """P1's `write_todos` stays the main agent's, even named in `[subagent] tools`."""
+    key_for("mistral")
+    clouds = Clouds(mistral=Provider(said(RESULT)))
+    cfg = config.load_config()
+    cfg.values["subagent"] = {"tools": ["read_file", "write_todos"]}
+    b = bench({"A": qwen(delegation(), "Voilà.")}, clouds, cfg=cfg)
+    session = b.boot("A")
+    session.set_tool("todos", True)
+    b.choose(MISTRAL, confirmed=True)
+
+    events = run(session, "Quelles décisions ?")
+
+    assert "write_todos" in session.build_turn_state().tools
+    assert session._subagent_known_tools() == ("read_file",)
+    assert of(events, "subagent_started")[0].payload["tools"] == ["read_file"]
+    (sent,) = clouds.bodies("mistral")
+    assert [t["function"]["name"] for t in sent["tools"]] == ["read_file"]
+
+
 # ---------- the trace export and the agent cases ----------
 
 

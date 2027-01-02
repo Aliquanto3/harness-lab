@@ -140,8 +140,13 @@ class SubagentModel:
         return None
 
     def _subagent_known_tools(self) -> tuple[str, ...]:
-        """`[subagent] tools` that exist, enabled or not: a model is chosen for them all."""
-        return tuple(n for n in self.cfg.subagent_tools if self._registry.get(n) is not None)
+        """`[subagent] tools` it may receive, enabled or not (never a meta-tool of the harness):
+        a model is chosen for them all."""
+        return tuple(
+            n
+            for n in self.cfg.subagent_tools
+            if (spec := self._registry.get(n)) is not None and spec.source != "harness"
+        )
 
     # ---------- local models ----------
 

@@ -2358,6 +2358,7 @@ function brickOptions(brick, offWhy = null) {
     markParentOff(row, toggle, offWhy);
     const li = el("li", "brick-option-item");
     li.appendChild(row);
+    if (option.note_text) li.appendChild(el("p", "brick-option-note", option.note_text)); // P1
     list.appendChild(li);
   }
   details.appendChild(list);
@@ -6824,7 +6825,7 @@ function toolLabel(name) {
   // Formatting only (AD-1): the label the bricks panel already shows for this tool.
   const option = (brickId, id) =>
     store.bricks?.bricks.find((b) => b.id === brickId)?.options?.find((o) => o.id === id);
-  const native = option("tools", name);
+  const native = option("tools", name === "write_todos" ? "todos" : name); // P1: `tools.todos`
   if (native) return native.label_text;
   const at = name.indexOf("__"); // an MCP tool: `server__tool`
   const server = at > 0 ? option("mcp", name.slice(0, at)) : null;

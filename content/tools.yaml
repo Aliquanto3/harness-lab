@@ -59,3 +59,12 @@ tools:
       sont acceptées.
     parameters:
       url: Adresse complète de la page, par exemple https://fr.wikipedia.org/wiki/Paris.
+# P1 : méta-outil du harnais (AD-25), sous-option « Liste de tâches ». `note_text` : avertissement
+# du tiroir avec un modèle local, à remplacer par le résultat du banc P0 quand il sera mesuré.
+write_todos:
+  label_text: "Liste de tâches"
+  description: "Écris la liste des tâches du travail en cours, et réécris-la en entier à chaque avancée. À utiliser pour une demande en plusieurs étapes : écris d'abord la liste, puis coche chaque tâche faite."
+  items: "La liste complète des tâches (12 au plus) : elle remplace la précédente."
+  text: "La tâche, en quelques mots."
+  status: "pending (à faire), in_progress (en cours) ou done (faite)."
+  note_text: "HarnessLab n'a pas mesuré si un petit modèle local planifie avant d'agir."
