@@ -364,3 +364,62 @@ def test_u1_the_old_names_still_find_the_term(lang, word, key):
 def test_u1_top_k_tells_sampling_from_search():
     definition = glossary.load_terms("fr")["top_k"]["definition"]
     assert "Au tirage" in definition and "À la recherche" in definition
+
+
+# K2: the labels followed by a « ? », the list validated by Anaël (no other without her).
+K2_LABELS = {
+    "main.pane_titles.bricks": "brick",
+    "main.pane_titles.ctx": "context_window",
+    "main.pane_titles.orch": "orchestration",
+    "main.pane_titles.schema": "harness",
+    "mcp.title": "mcp",
+    "mcp.servers.legend": "mcp_server",
+    "mcp.panes.seq": "json_rpc",
+    "security.title": "harness",
+    "security.matrix.column_tool": "tool",
+    "security.controls.title": "guardrail",
+    "evaluation.title": "regression",
+    "diagnostic.path_label": "gguf",
+}
+
+
+def test_k2_the_list_has_the_validated_labels_and_no_text():
+    assert glossary.load_labels() == K2_LABELS
+    assert len(K2_LABELS) <= 15
+    data = yaml.safe_load((CONTENT / "glossary_labels.yaml").read_text(encoding="utf-8"))
+    assert set(data) == {"labels"}
+
+
+@pytest.mark.parametrize("lang", ["fr", *TRANSLATED])
+def test_k2_every_label_exists_in_ui_yaml_and_every_term_in_the_glossary(lang):
+    ui = yaml.safe_load(config.content_file("ui.yaml", lang).read_text(encoding="utf-8"))
+    terms = glossary.load_terms(lang)
+    for label, term in glossary.load_labels().items():
+        node = ui
+        for part in label.split("."):
+            assert part in node, (lang, label)
+            node = node[part]
+        assert isinstance(node, str) and node.strip(), (lang, label)
+        assert term in terms, (lang, term)
+    assert "{label}" in ui["common"]["glossary"]["what"]
+
+
+def test_k2_every_label_is_a_data_i18n_element_of_a_page():
+    html = "".join((STATIC / f"{page}.html").read_text(encoding="utf-8") for page in PAGES)
+    for label in K2_LABELS:
+        assert f'data-i18n="{label}"' in html, label
+
+
+def test_k2_the_route_serves_the_labels():
+    _, session = _session(language="de")
+    assert _client(session).get("/api/glossary").json()["labels"] == K2_LABELS
+    session.close()
+
+
+def test_k2_an_invalid_list_is_refused(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "content_dir", lambda: tmp_path)
+    for text in ("labels: [a]\n", "labels: {a.b: Bad-Key}\n", "labels: {a.b: 3}\n",
+                 "autre: {}\n", "labels: {a.b: x\n"):  # fmt: skip
+        (tmp_path / "glossary_labels.yaml").write_text(text, encoding="utf-8")
+        with pytest.raises(glossary.GlossaryError):
+            glossary.load_labels()

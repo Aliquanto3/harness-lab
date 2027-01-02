@@ -97,6 +97,7 @@ common:
     search: "Begriff suchen"
     empty: "Kein Begriff passt."
     failed: "Das Glossar konnte nicht geladen werden."
+    what: "Was ist das? {label}" # K2: the name of the « ? » after a technical label
   # H7: a question answered from the guide, the glossary and the bricks' sheets, without any model.
   ask:
     button: "Eine Frage?"

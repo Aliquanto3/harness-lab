@@ -48,6 +48,23 @@ def load_terms(lang: str | None = None) -> dict[str, dict[str, str]]:
     return {k: {"term": v["term"], "definition": v["definition"]} for k, v in terms.items()}
 
 
+def load_labels() -> dict[str, str]:
+    """K2: `content/glossary_labels.yaml`, `{data-i18n key: term key}`: the fixed labels of the
+    pages followed by a « ? ». No text, so no translation."""
+    path = config.content_dir() / "glossary_labels.yaml"
+    try:
+        data: Any = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError as exc:
+        raise GlossaryError(f"{path.name} : YAML invalide ({exc})") from exc
+    labels = data.get("labels") if isinstance(data, dict) else None
+    if not isinstance(labels, dict) or not all(
+        isinstance(label, str) and isinstance(term, str) and KEY.fullmatch(term)
+        for label, term in labels.items()
+    ):
+        raise GlossaryError(f"{path.name} : une section « labels » (clé → terme) est attendue")
+    return dict(labels)
+
+
 def cited_keys(text: str) -> set[str]:
     """The keys a text cites with `[[g:key]]` or `[[g:key|displayed text]]`."""
     return {m.group(1) for m in CITATION.finditer(text)}

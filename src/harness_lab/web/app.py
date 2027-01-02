@@ -756,8 +756,9 @@ def create_app(
     @app.get("/api/glossary")
     def api_glossary() -> dict[str, object]:
         """V1.5 story 6 (CAP-6): the harness glossary in the setting's language,
-        `{language, terms: [{key, term, definition}]}` in the order of the file, read by
-        `glossary.js`. An invalid translation gives French; an invalid French file, a 500."""
+        `{language, terms: [{key, term, definition}], labels}`, terms in the order of the file,
+        `labels` (K2) mapping a `data-i18n` key to a term; read by `glossary.js`.
+        An invalid translation gives French; an invalid French file, a 500."""
         language = app_session.language
         try:
             terms = glossary.load_terms(language)
@@ -768,6 +769,7 @@ def create_app(
         return {
             "language": language,
             "terms": [{"key": key, **entry} for key, entry in terms.items()],
+            "labels": glossary.load_labels(),
         }
 
     @app.get("/api/quiz")

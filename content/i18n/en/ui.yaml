@@ -97,6 +97,7 @@ common:
     search: "Search a term"
     empty: "No term matches."
     failed: "The glossary could not be loaded."
+    what: "What is this? {label}" # K2: the name of the « ? » after a technical label
   # H7: a question answered from the guide, the glossary and the bricks' sheets, without any model.
   ask:
     button: "A question?"
