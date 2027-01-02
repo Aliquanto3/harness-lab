@@ -674,3 +674,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 15:06 · P2 · second-avis · 1 high (rappel de la liste : appel mal formé dans l'historique, séance peut-être bloquée), 3 medium, 3 low ; revue passe 1 lancée (Opus), rappel retirable s'il n'est pas sûr · 47a482cb
 - 2027-01-02 15:06 · correctif-cles · review · passe 1 : 2 medium corrigés (lecture interdite 18 ms au lieu d'1 s, verrou des réglages court), 2 low ; CI attendue · f84fe549
 - 2027-01-02 15:12 · K6 · CI · verte · b274da16
+- 2027-01-02 15:12 · K6 · fusion · PR #446 MERGED · ff03acd7
