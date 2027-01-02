@@ -61,3 +61,14 @@ Branche déjà poussée : `origin/main` (de4df8c7) fusionné après les correcti
 - Complexité : 0 constat.
 
 Joué sans défaut : Rejouer un tour avec rôle et relance (mêmes contextes) ; aller-retour YAML de `subagent_called.role` ; arrêt, borne et plafond avant la relance ; cible cloud non confirmée avec un rôle (refus, rien n'est envoyé) ; brouillon de cas sans les champs de P3 ; sans rôle, événements comparés à ceux du commit de base : seuls changent le schéma de `delegate`, les totaux qui le comptent et la carte de la brique.
+
+### Passe 2 (2027-01-02, SHA revu 007d6c82, CI verte)
+
+Delta relu : 29a4b96a..007d6c82, sans ce qui vient de `main` (deux commits de retard à la fin de la passe, J10 et Q2, sans conflit).
+
+- Important · medium · revue · corrigé : correctif de la passe 1 incomplet sous le gabarit Qwen3 (lecteur `hermes`). Ce gabarit n'écrit pas de bloc de raisonnement vide avant la réponse d'un outil ; le rendu « comme produit » l'ajoutait à ces étapes, et la relance relisait 774 tokens, réponse de l'outil comprise, contre 213 avant la passe 1. Ces étapes gardent maintenant la forme déjà lue (`writes_empty_reasoning`) ; seul le rapport refusé est rendu comme produit. 2 tests, rouges sans le correctif.
+- Nit · low · revue · test ajouté : cible locale non chargée avec un rôle. Délégation en erreur avec son motif, 0 appel, aucun contexte rendu dans `sub1`, seuls les deux appels de l'agent principal partent.
+- Pre-existing · low · revue · noté : sous Qwen3, chaque réponse d'outil fait relire l'appel qui la précède (`in_turn`), avec ou sans rôle ; `main` fait de même.
+- Complexité : 0 constat.
+
+Joué sans défaut : relance sous les gabarits EXAONE 4, Granite 4, LFM3, MiniCPM5, Qwen3 et Qwen3.5 (rapport vide, sans outil, après un outil, après un appel mal formé), sans attribution approximative ; corps envoyés à Mistral, Gemini, Groq, Claude et OpenAI, raisonnement allumé (rôles alternés, signatures et éléments de raisonnement rendus, chaque appel suivi de son résultat, corps tracé égal au corps envoyé) ; délégation sans rôle et catalogue vide : prompts identiques octet pour octet à `main` (Qwen3.5 et Granite 4, deux tours) ; rôle réécrit par un hook : refus avant tout `subagent_started`, sans numéro de sous-agent consommé.

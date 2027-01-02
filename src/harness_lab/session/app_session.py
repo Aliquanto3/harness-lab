@@ -96,6 +96,7 @@ from harness_lab.context.render import (
     render_context,
     verbatim,
     with_total,
+    writes_empty_reasoning,
 )
 from harness_lab.context.segments import (
     CompressedFrom,
@@ -5854,6 +5855,7 @@ class AppSession(
         chat: bool = False,
         resend: str | None = None,
         wrap: tuple[str, str] | None = None,
+        wrap_empty: bool = True,
         cloud_id: str | None = None,
         tags: tuple[str, str] = THINK_TAGS,
         markers: list[str] | tuple[str, ...] = (),
@@ -5867,10 +5869,12 @@ class AppSession(
         string emitted, a reply without `name`, and a malformed call's error sent as a `user`
         message. `wrap` (lot A, local mode): a past step rendered as it was produced
         (`_as_produced`), as is one before a message of the harness (P3, `role` `user`), which
-        makes it past for the template. A call's `extra` fields (Gemini's thought signature, under
-        `extra_content`) go back in chat mode only to the entry they are for: `extra_for`
-        equal to `cloud_id`; they never replace `id`, `type` nor `function`. So do a step's
-        reasoning blocks (`thinking_blocks`, native providers 3/5), with `thinking_for`;
+        makes it past for the template; without `wrap_empty` (`writes_empty_reasoning`), one
+        without reasoning keeps the form the calls before that message read, without the
+        block, except the answer right before it. A call's `extra` fields (Gemini's thought
+        signature, under `extra_content`) go back in chat mode only to the entry they are for:
+        `extra_for` equal to `cloud_id`; they never replace `id`, `type` nor `function`. So do a
+        step's reasoning blocks (`thinking_blocks`, native providers 3/5), with `thinking_for`;
         `markers` say which of their texts can be attributed (`verbatim`)."""
         memory = (SegmentKind.HISTORY, "short_memory", "short_memory.history")
         asked = max((i for i, step in enumerate(steps) if step["role"] == "user"), default=-1)
@@ -5925,7 +5929,8 @@ class AppSession(
                     step.get("component", "core.model"),
                 )
             )
-            if (history or i < asked) and wrap is not None:
+            before = i < asked and (wrap_empty or i == asked - 1 or bool(step.get("reasoning")))
+            if (history or before) and wrap is not None:
                 answer = AppSession._as_produced(
                     Part(kind, step["content"], brick, component), step.get("reasoning", ""), wrap
                 )
@@ -6287,9 +6292,10 @@ class AppSession(
             for message in contributions.get(brick.id, ())
         ]
         entry, local = self._target_entry(sub.target), self._loaded_local(sub.target)
-        caps, wrap = local.caps if local is not None else self._caps, None
+        caps, wrap, wrap_empty = local.caps if local is not None else self._caps, None, True
         if not chat and caps is not None and caps.chat_template:
             wrap = reasoning_wrap(caps.chat_template)
+            wrap_empty = writes_empty_reasoning(caps.chat_template)
         return [
             *head,
             *self._step_messages(
@@ -6299,6 +6305,7 @@ class AppSession(
                 chat=chat,
                 resend=resend if chat else None,
                 wrap=wrap,
+                wrap_empty=wrap_empty,
                 cloud_id=entry.id if chat and entry is not None else None,
                 tags=tags,
                 markers=self.cfg.cloud_markers if chat else (),

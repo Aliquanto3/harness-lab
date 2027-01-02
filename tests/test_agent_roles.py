@@ -7,12 +7,19 @@ import shutil
 
 import pytest
 import yaml
-from fake_engine import FakeEngine
+from fake_engine import QWEN3_TEMPLATE, FakeEngine, booted_session
 from test_bricks import HEADERS, _client
 from test_cloud import Provider, _cloud_session, delta, sse
 from test_model_targets import said, tool
 from test_subagent import RESULT, TASK, delegation, of, run, status, sub_session
-from test_subagent_target import MISTRAL, Clouds, bench, key_for, qwen  # noqa: F401 - fixture
+from test_subagent_target import (  # noqa: F401 - `bench`, a fixture
+    MISTRAL,
+    Clouds,
+    bench,
+    key_for,
+    qwen,
+    write_setting,
+)
 from test_tools import QWEN, _segments, call
 
 from harness_lab import config
@@ -619,6 +626,35 @@ def test_the_retry_extends_the_context_of_the_refused_report(first):
     session.close()
 
 
+@pytest.mark.parametrize("first", ["read_file", "unknown"])
+def test_the_retry_extends_the_context_read_under_a_template_without_empty_blocks(first):
+    """Qwen3's template writes no empty reasoning block before a tool's reply: the steps before
+    the refused report keep that form, or the retry reads the tool's reply again too."""
+
+    def hermes(name, **arguments):
+        called = json.dumps({"name": name, "arguments": arguments}, ensure_ascii=False)
+        return f"<tool_call>\n{called}\n</tool_call>"
+
+    read = hermes(first, path="notes_reunion.txt")
+    delegate = hermes("delegate", task=TASK, role="reviewer")
+    engine = FakeEngine(
+        outputs=[delegate, read, "", RESULT, "Voilà."],
+        template=QWEN3_TEMPLATE,
+        architecture="qwen3",
+    )
+    session = booted_session(engine, window=16384)
+    for brick in ("tools", "subagent"):
+        session.set_brick(brick, True)
+    session.join()
+
+    events = run(session, "Relis.")
+
+    assert (ended(events)["status"], ended(events)["report_retries"]) == ("completed", 1)
+    refused, retry = (bytes(ids).decode("utf-8") for ids in engine.calls[2:4])
+    assert retry.startswith(refused) and ASK_EMPTY in retry[len(refused) :]
+    session.close()
+
+
 def test_the_retry_extends_the_context_of_a_local_sub_agent_under_a_cloud_model(bench):  # noqa: F811
     key_for("mistral")
     delegate = tool("delegate", "p1", task=TASK, role="explorer")
@@ -646,6 +682,24 @@ def test_a_cloud_model_not_confirmed_receives_nothing_from_a_role(bench):  # noq
     assert "« mistral-small-latest » est un modèle distant" in done["result"]
     b.choose(MISTRAL, confirmed=True)
     assert ended(run(session, "Écris."), "sub2")["result"] == "Texte."
+
+
+def test_a_local_model_not_loaded_receives_nothing_from_a_role(bench, tmp_path):  # noqa: F811
+    write_setting(f"local:{tmp_path / 'parti.gguf'}")
+    key_for("mistral")
+    delegate = tool("delegate", "p1", task=TASK, role="explorer")
+    clouds = Clouds(mistral=Provider(delegate, said("Sans.")))
+    b = bench({"A": qwen("Jamais.")}, clouds, fail=("parti",))
+    session = b.boot(MISTRAL)
+
+    events = run(session, "Cherche.")
+
+    done = ended(events)
+    assert (done["status"], done["calls"], done["report_retries"]) == ("error", 0, 0)
+    assert "Le modèle local « parti » n'est pas chargé pour le sous-agent" in done["result"]
+    assert of(events, "context_rendered", "sub1") == of(events, "model_call_started", "sub1") == []
+    assert len(clouds.bodies("mistral")) == 2  # the main agent's calls only
+    assert b.tracker.engines["A"].calls == [] and status(events) == "completed"
 
 
 def test_the_replay_of_a_turn_with_a_retry_plays_the_same_contexts():
