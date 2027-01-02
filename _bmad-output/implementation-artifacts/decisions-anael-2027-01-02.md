@@ -21,3 +21,8 @@ Les points techniques 3, 4, 6 et 7 de l'amendement sont acceptés avec lui.
    - Prompts : « Explique en cinq lignes ce qu'est un token. » ; « Donne un exemple avec la phrase : Le chat dort. » ; « Pourquoi l'entrée et la sortie n'ont-elles pas le même prix ? » ; « Résume tout en une phrase. »
    - Le premier prompt est renvoyé après « Vider la conversation ».
 8. Le module « Cache » reste à 30 minutes.
+
+**K6, corrections acceptées par Anaël le 2027-01-02 (« Oui, corrige »), elles remplacent les phrases du point 7**
+- Ce que vous allez voir, seconde phrase : « Vous payez donc à nouveau les anciens messages, parfois moins cher grâce au cache. »
+- À faire, deuxième phrase : « Dans Orchestration, dépliez le premier tour et comparez la ligne « Lu » du premier et du dernier appel. Ouvrez « Dépense » pour le total. »
+- À retenir, deux dernières phrases : « La vider fait baisser le prix du prochain appel, pas le total dépensé. Le plafond de dépense bloque les appels payants une fois atteint. »
