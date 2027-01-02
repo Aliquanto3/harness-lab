@@ -757,6 +757,24 @@ main:
     claude_cache_1h: "1 heure (écriture ×2)"
     claude_cache_pending: "Réglage du cache en cours…"
     claude_cache_refused: "Réglage du cache refusé."
+  # L4 : le modèle du sous-agent (tiroir de la brique, Orchestration, Contexte LLM, schéma).
+  subagent:
+    model:
+      label: "Modèle du sous-agent"
+      named: "Modèle du sous-agent : {model}"
+      robot: "Sous-agent : modèle {model}, second contexte"
+      not_chosen: "Le choix ne change pas. {model} : {reason}"
+      refused: "Le choix a été refusé."
+      blocked: "Tant que c'est ainsi, la délégation échoue et rien n'est envoyé."
+      loading: "Sous-agent : chargement de {label}…"
+      load_failed: "Sous-agent : {reason}"
+      sent_text: "Ce qui part vers {provider} : le texte de la tâche que l'agent principal confie au sous-agent, le prompt système du sous-agent, la description de ses outils et tout ce qu'ils lisent (fichiers, pages web)."
+      read_here_sent: "{kept} tokens lus sur ce poste ; {result} tokens envoyés à {provider}."
+      read_here_only: "{kept} tokens lus sur ce poste ; aucun résultat envoyé."
+      sent_back: "Tâche et {kept} tokens d'outils envoyés à {provider} ; {result} tokens de résultat revenus sur ce poste."
+      sent_both: "Tâche et {kept} tokens d'outils envoyés à {provider} ; {result} tokens de résultat envoyés à {main}."
+      sent_stopped: "La tâche est partie vers {provider} ; ce que le sous-agent a lu a pu partir aussi."
+      nothing_sent: "Aucun appel du sous-agent : rien n'est parti vers {provider}."
   ctx:
     modes:
       simple: "Lecture simple"

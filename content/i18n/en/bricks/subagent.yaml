@@ -7,7 +7,7 @@ hosting_text: Local
 explanation_text:
   - title_text: "In brief"
     blocks:
-      - "The [[g:harness|harness]] can hand a large sub-task, reading a long document for example, to a second agent: the [[g:subagent|sub-agent]]. It is the same model, called next, but in **a [[g:context_window|context]] of its own**."
+      - "The [[g:harness|harness]] can hand a large sub-task, reading a long document for example, to a second agent: the [[g:subagent|sub-agent]]. By default it is the same model, called next, but in **a [[g:context_window|context]] of its own**. “Sub-agent model” can give it another one."
   - title_text: "Gain and cost"
     blocks:
       - - "**Gain**: only its result comes back into the main context. The document's tokens stay in the sub-agent's."

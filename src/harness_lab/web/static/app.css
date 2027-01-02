@@ -7216,3 +7216,54 @@ body > .site-nav {
     bottom: calc(100% + var(--spacing-2));
   }
 }
+
+/* L4: the choice of the model of a part of the harness (targets.js), in a drawer. */
+.target-picker-label {
+  margin: 0 0 var(--spacing-1);
+  font: var(--typography-label-font-weight) var(--typography-label-font-size) /
+    var(--typography-label-line-height) var(--typography-label-font-family);
+}
+
+.target-picker-button {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--spacing-2);
+  width: 100%;
+  padding: var(--spacing-1) var(--spacing-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--rounded-sm);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.target-picker-button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.target-picker-button[aria-disabled="true"] {
+  color: var(--color-ink-soft);
+  cursor: default;
+}
+
+.target-picker-line > .d1-reason {
+  display: block;
+}
+
+.brick-submodel {
+  color: var(--color-ink-soft);
+  overflow-wrap: anywhere;
+}
+
+#subagent-model-notice:empty {
+  display: none;
+}
+
+.subagent-model-line,
+.subagent-where {
+  overflow-wrap: anywhere;
+}

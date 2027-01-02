@@ -744,6 +744,23 @@ main:
     claude_cache_1h: "1 Stunde (Schreiben ×2)"
     claude_cache_pending: "Cache wird eingestellt…"
     claude_cache_refused: "Cache-Einstellung abgelehnt."
+  subagent:
+    model:
+      label: "Modell des Sub-Agenten"
+      named: "Modell des Sub-Agenten: {model}"
+      robot: "Sub-Agent: Modell {model}, zweiter Kontext"
+      not_chosen: "Die Wahl bleibt unverändert. {model}: {reason}"
+      refused: "Die Wahl wurde abgelehnt."
+      blocked: "Solange das so ist, schlägt die Delegation fehl und nichts wird gesendet."
+      loading: "Sub-Agent: {label} wird geladen…"
+      load_failed: "Sub-Agent: {reason}"
+      sent_text: "Was an {provider} gesendet wird: der Text der Aufgabe, die der Hauptagent dem Sub-Agenten überträgt, der System-Prompt des Sub-Agenten, die Beschreibung seiner Werkzeuge und alles, was sie lesen (Dateien, Webseiten)."
+      read_here_sent: "{kept} Tokens auf diesem Arbeitsplatz gelesen; {result} Tokens an {provider} gesendet."
+      read_here_only: "{kept} Tokens auf diesem Arbeitsplatz gelesen; kein Ergebnis gesendet."
+      sent_back: "Aufgabe und {kept} Werkzeug-Tokens an {provider} gesendet; {result} Ergebnis-Tokens auf diesen Arbeitsplatz zurückgekommen."
+      sent_both: "Aufgabe und {kept} Werkzeug-Tokens an {provider} gesendet; {result} Ergebnis-Tokens an {main} gesendet."
+      sent_stopped: "Die Aufgabe wurde an {provider} gesendet; was der Sub-Agent gelesen hat, wurde möglicherweise auch gesendet."
+      nothing_sent: "Kein Aufruf des Sub-Agenten: Nichts wurde an {provider} gesendet."
   ctx:
     modes:
       simple: "Einfache Ansicht"

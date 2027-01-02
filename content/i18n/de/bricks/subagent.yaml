@@ -7,7 +7,7 @@ hosting_text: Lokal
 explanation_text:
   - title_text: "Kurz gesagt"
     blocks:
-      - "Der [[g:harness|Harness]] kann eine umfangreiche Teilaufgabe, zum Beispiel das Lesen eines langen Dokuments, einem zweiten Agenten übertragen: dem [[g:subagent|Sub-Agenten]]. Es ist dasselbe Modell, das anschließend aufgerufen wird, aber in **einem eigenen [[g:context_window|Kontext]]**."
+      - "Der [[g:harness|Harness]] kann eine umfangreiche Teilaufgabe, zum Beispiel das Lesen eines langen Dokuments, einem zweiten Agenten übertragen: dem [[g:subagent|Sub-Agenten]]. Standardmäßig ist es dasselbe Modell, das anschließend aufgerufen wird, aber in **einem eigenen [[g:context_window|Kontext]]**. Über „Modell des Sub-Agenten“ kann er ein anderes erhalten."
   - title_text: "Nutzen und Kosten"
     blocks:
       - - "**Nutzen**: Nur sein Ergebnis kommt in den Hauptkontext zurück. Die Tokens des Dokuments bleiben in seinem eigenen."

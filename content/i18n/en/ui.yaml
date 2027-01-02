@@ -744,6 +744,23 @@ main:
     claude_cache_1h: "1 hour (write ×2)"
     claude_cache_pending: "Setting the cache…"
     claude_cache_refused: "Cache setting refused."
+  subagent:
+    model:
+      label: "Sub-agent model"
+      named: "Sub-agent model: {model}"
+      robot: "Sub-agent: model {model}, second context"
+      not_chosen: "The choice does not change. {model}: {reason}"
+      refused: "The choice was refused."
+      blocked: "Until this is solved, the delegation fails and nothing is sent."
+      loading: "Sub-agent: loading {label}…"
+      load_failed: "Sub-agent: {reason}"
+      sent_text: "What is sent to {provider}: the text of the task the main agent hands to the sub-agent, the sub-agent's system prompt, the description of its tools and everything they read (files, web pages)."
+      read_here_sent: "{kept} tokens read on this workstation; {result} tokens sent to {provider}."
+      read_here_only: "{kept} tokens read on this workstation; no result sent."
+      sent_back: "Task and {kept} tool tokens sent to {provider}; {result} result tokens back on this workstation."
+      sent_both: "Task and {kept} tool tokens sent to {provider}; {result} result tokens sent to {main}."
+      sent_stopped: "The task was sent to {provider}; what the sub-agent read may have been sent too."
+      nothing_sent: "No call by the sub-agent: nothing was sent to {provider}."
   ctx:
     modes:
       simple: "Simple reading"
