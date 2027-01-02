@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from harness_lab import config
-from harness_lab.cloud import embedding_warning, usd_price_fr
+from harness_lab.cloud import usd_price_fr
 from harness_lab.messages import msg, number, render
 from harness_lab.models import embedding as embedding_module
 from harness_lab.models import gguf_meta
@@ -382,8 +382,7 @@ class _Builder:
         chunks = self._chunks(model)
         if chunks is None:
             return None
-        consent = active_models.consent_id(model, self.lang, chunks)
-        return embedding_warning(model, self.lang, consent_id=consent, **kw)
+        return active_models.corpus_warning(model, self.cfg, self.lang, chunks, **kw)
 
     def _consequence(
         self, model: config.EmbeddingModel | config.CloudEmbedding, current: Any

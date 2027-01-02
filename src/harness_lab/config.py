@@ -1719,6 +1719,16 @@ class Config:
         return min(2.0, max(0.5, rate)) if math.isfinite(rate) else DEFAULT_EUR_PER_USD
 
     @property
+    def eur_per_usd_checked(self) -> date | None:
+        """J10: `[finops] eur_per_usd_checked`, the day `eur_per_usd` was read, shown with an
+        estimate; `None` when absent or unreadable."""
+        value = self.get("finops", "eur_per_usd_checked", default=None)
+        try:
+            return date.fromisoformat(str(value))
+        except ValueError:
+            return None
+
+    @property
     def claude_cache(self) -> Literal["off", "5m", "1h"]:
         """V1.3 story 5: `[cloud] claude_cache`, Claude's prompt cache setting: `off`
         (default), `5m` or `1h`. Anything else (another text, a boolean, a number) is `off`."""

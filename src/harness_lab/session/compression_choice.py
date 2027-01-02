@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from harness_lab import config
-from harness_lab.messages import Message, number
+from harness_lab.messages import Message, number, small_number
 from harness_lab.models.cloud_base import effective_pricing
 
 VARIANTS = ("rules", "surprisal", "abstractive")
@@ -94,10 +94,7 @@ def estimate_usd(
 
 def cost_text(usd: float, lang: str) -> str:
     """A small amount in dollars with two significant digits (« 0,00024 $ », « $0.00024 »)."""
-    digits = 2 if usd <= 0 else max(2, 1 - math.floor(math.log10(usd)))
-    body = number(usd, lang, digits)
-    point = "." if lang == "en" else ","
-    body = body.rstrip("0").rstrip(point) if point in body else body
+    body = small_number(usd, lang)
     return f"${body}" if lang == "en" else f"{body} $"
 
 

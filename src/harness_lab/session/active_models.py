@@ -19,6 +19,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from harness_lab import config
+from harness_lab.cloud import embedding_warning
 from harness_lab.config import (
     CloudEmbedding,
     EmbeddingModel,
@@ -28,6 +29,7 @@ from harness_lab.config import (
 )
 from harness_lab.guardrails.availability import model_installed
 from harness_lab.messages import Message
+from harness_lab.models.cloud_embedding import CorpusFigures, corpus_figures
 from harness_lab.models.download import missing_files
 from harness_lab.models.load_registry import EMBEDDING, RERANKER, LoadRegistry
 from harness_lab.session.effects import SettingWrite, apply_setting
@@ -181,13 +183,24 @@ def built_by(path: Path, model: EmbeddingModel | CloudEmbedding) -> bool:
     return not isinstance(model, CloudEmbedding) or meta.declaration == model.declaration
 
 
-def consent_id(model: CloudEmbedding, lang: str, chunks: list[Any]) -> str:
+def consent_id(model: CloudEmbedding, lang: str, chunks: list[Any], figures: CorpusFigures) -> str:
     """J9: names what a cloud embedding's warning shows (this model, this language, these
-    excerpts): the page sends it back, so a tab left open cannot confirm something else."""
+    excerpts, J10: these figures, price and rate included): the page sends it back, so a tab
+    left open cannot confirm something else."""
     from harness_lab.rag import index as rag_index
 
-    shown = "\x1f".join((model.id, model.declaration, lang, rag_index.corpus_digest(chunks)))
+    digest = rag_index.corpus_digest(chunks)
+    shown = "\x1f".join((model.id, model.declaration, lang, digest, repr(figures)))
     return hashlib.sha256(shown.encode("utf-8")).hexdigest()
+
+
+def corpus_warning(
+    model: CloudEmbedding, cfg: config.Config, lang: str, chunks: list[Any], **kw: Any
+) -> dict[str, Any] | None:
+    """J10: the warning of a cloud embedding about `chunks`, those that would leave."""
+    figures = corpus_figures(model, chunks, cfg)
+    consent = consent_id(model, lang, chunks, figures)
+    return embedding_warning(model, lang, figures=figures, consent_id=consent, **kw)
 
 
 def index_fits(

@@ -3088,8 +3088,9 @@ other_models:
     minutes: "{n} min"
   cloud:
     unacknowledged: "Nothing was sent: warning not confirmed. Read what leaves the workstation, then confirm."
+    over_cap: "Nothing was sent: indexing would cost about {cost} (estimate), more than the {left} left under the session's spending cap ({cap})."
     brick_only: "Reserved for the RAG brick in this version."
-    changed: "Nothing was sent: what the warning showed has changed (model, language or corpus). Read it again, then confirm."
+    changed: "Nothing was sent: what the warning showed has changed (model, language, corpus or price). Read it again, then confirm."
     price: "Price: {price} per million tokens sent, noted on {checked}"
   undeclared_roles:
     embedding: Embedding (read from the file's header)

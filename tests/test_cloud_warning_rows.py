@@ -3,6 +3,8 @@ the disclosure's lines; the shipped gemma entry and an operator entry with `note
 
 from __future__ import annotations
 
+from datetime import date
+
 import pytest
 
 from harness_lab import config
@@ -10,10 +12,13 @@ from harness_lab.cloud import (
     ROW_KEYS,
     active_model,
     disclosure,
+    figure_rows,
     load_cloud_content,
     policy_rows,
     warning_fr,
 )
+from harness_lab.models.cloud_embedding import corpus_figures
+from harness_lab.rag.corpus import Chunk
 
 GEMMA_TRAINING = (
     "Non — règles de l'offre payante pour l'EEE, la Suisse et le Royaume-Uni, quota gratuit compris"
@@ -146,6 +151,99 @@ def test_labels_are_translated_and_values_stay_the_operators(lang, heading, offe
     assert rows["offer"][1:] == (offer, "Quotas en console")
     assert warning["provider_text"].split("\n")[-1] == terms
     assert set(rows) <= set(ROW_KEYS)
+
+
+def _embedding(**kw) -> config.CloudEmbedding:
+    source = config.load_config().cloud_providers
+    source = next(p for p in source if p.id == "mistral")
+    fields = {
+        "id": "acme_embed",
+        "provider_id": "mistral",
+        "model": "acme-embed",
+        "dims": 4,
+        "max_tokens": 5,
+        "batch_max_inputs": 2,
+        "passage_prefix": "p: ",
+        "pricing": {"input_usd_per_mtok": 10.0, "checked": "2027-01-02"},
+    }
+    return config.CloudEmbedding.declared({**fields, **kw}, source)
+
+
+def _cfg(**finops) -> config.Config:
+    values = dict(config.load_config().values)
+    values["finops"] = {"eur_per_usd": 0.5, "eur_per_usd_checked": "2026-09-30", **finops}
+    values["context"] = {**values.get("context", {}), "chars_per_token": 4}
+    return config.Config(values=values)
+
+
+def _chunks() -> list[Chunk]:
+    return [
+        Chunk(doc_id="a", position=0, title_text="T", text="été"),  # « p: T\nété »
+        Chunk(doc_id="a", position=1, title_text="T", text="x" * 30),  # cut at 10 characters
+    ]
+
+
+def test_the_figures_are_those_of_the_strings_that_leave():
+    figures = corpus_figures(_embedding(), _chunks(), _cfg())
+
+    assert (figures.excerpts, figures.size_bytes) == (2, 10 + 10)  # « é » is two bytes, twice
+    assert figures.usd == pytest.approx((2 + 3) * 10.0 / 1_000_000)
+    assert figures.eur == pytest.approx(figures.usd * 0.5)
+    assert figures.price_checked == date(2027, 1, 2)
+    assert figures.rate_checked == date(2026, 9, 30)
+
+
+@pytest.mark.parametrize(
+    ("lang", "values"),
+    [
+        (
+            "fr",
+            [
+                "2 extraits, 0,00002 Mo de texte",
+                "≈ 0,000025 €, soit 0,00005 $ (estimation : prix relevé le 02/01/2027 ; 0,5 €"
+                " pour 1 $, taux relevé le 30/09/2026)",
+                "la question, avec la brique RAG",
+            ],
+        ),
+        (
+            "en",
+            [
+                "2 excerpts, 0.00002 MB of text",
+                "≈ €0.000025, that is $0.00005 (estimate: price checked on 02/01/2027; €0.5 to"
+                " $1, rate checked on 30/09/2026)",
+                "the question, with the RAG brick",
+            ],
+        ),
+        (
+            "de",
+            [
+                "2 Auszüge, 0,00002 MB Text",
+                "≈ 0,000025 €, also 0,00005 $ (Schätzung: Preis geprüft am 02.01.2027; 0,5 €"
+                " je 1 $, Kurs geprüft am 30.09.2026)",
+                "die Frage, mit dem RAG-Baustein",
+            ],
+        ),
+    ],
+)
+def test_the_figure_rows_in_each_language(lang, values):
+    entry = _embedding()
+    figures = corpus_figures(entry, _chunks(), _cfg())
+    rows = figure_rows(entry, figures, load_cloud_content(lang), lang)
+
+    assert [r["key"] for r in rows] == ["excerpts", "recipient", "cost", "turn"]
+    assert [r["icon"] for r in rows] == ["database", "building", "card", "send"]
+    assert [rows[i]["value_text"] for i in (0, 2, 3)] == values
+    assert rows[1]["value_text"] == f"{entry.provider} ({entry.source.hosting_text})"
+
+
+@pytest.mark.parametrize("value", [None, "bientôt"])
+def test_an_undated_rate_is_said(value):
+    entry = _embedding()
+    figures = corpus_figures(entry, _chunks(), _cfg(eur_per_usd_checked=value))
+    rows = figure_rows(entry, figures, load_cloud_content("fr"), "fr")
+
+    assert figures.rate_checked is None
+    assert rows[2]["value_text"].endswith("taux relevé le date non déclarée)")
 
 
 def test_disclosure_carries_the_fields_and_their_lines_or_the_fields_alone():

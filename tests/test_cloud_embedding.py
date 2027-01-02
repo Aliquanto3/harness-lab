@@ -6,11 +6,13 @@ leaves the machine. The session, the index and the texts are the real ones.
 
 from __future__ import annotations
 
+import base64
 import copy
 import importlib.util
 import json
 import threading
 import time
+from dataclasses import replace
 from datetime import date
 
 import httpx
@@ -32,9 +34,9 @@ from test_rag import (
 )
 
 from harness_lab import config
-from harness_lab.messages import render
+from harness_lab.messages import render, small_number
 from harness_lab.models.cloud_base import CallCost, ProviderError, pace, record_spend
-from harness_lab.models.cloud_embedding import CloudEmbedder
+from harness_lab.models.cloud_embedding import CloudEmbedder, corpus_figures
 from harness_lab.models.embedding import EmbedderRefused
 from harness_lab.models.engine import CancelToken
 from harness_lab.models.load_registry import EMBEDDING
@@ -43,6 +45,7 @@ from harness_lab.rag import outbound
 from harness_lab.rag.corpus import chunk_corpus, load_rag_content
 from harness_lab.session import active_models
 from harness_lab.session.app_session import AppSession
+from harness_lab.session.compression_choice import cost_text
 from harness_lab.trace.journal import get_journal
 
 SENTINEL = "sk-j9-sentinelle-ne-doit-jamais-sortir"
@@ -497,7 +500,10 @@ def test_the_card_says_what_leaves_the_price_and_carries_the_warning(index):  # 
     warning = found["warning"]
     assert warning["title_text"] == "Cet embedding tourne hors de votre poste"
     assert "les extraits des documents ouverts à tous" in warning["sent_text"]
-    assert "à chaque tour avec la brique RAG, votre question" in warning["sent_text"]
+    assert "puis vos questions" in warning["sent_text"]
+    assert warning["figure_rows"][3]["label_text"] == "À chaque tour"
+    assert warning["figure_rows"][3]["value_text"] == "la question, avec la brique RAG"
+    assert warning["figure_rows"][1]["value_text"].startswith("Mistral AI (")
     assert "documents réservés aux RH" in warning["unseen_text"]
     assert warning["confirm_text"] == "Utiliser ce modèle"
     assert warning["catalog_text"] == found["consequence_text"]
@@ -693,9 +699,19 @@ def test_a_build_that_fails_midway_keeps_the_index_there_was(index, case):  # no
         "429": httpx.Response(429, json={}),
         "dims": ok([[1.0]] * 10),
     }
-    provider = Embeddings(lambda rank, inputs: answers.get(case) if rank == 2 else None)
+    # « cap »: the second batch bills enough to reach the cap, above the estimate.
+    usage = {"prompt_tokens": 99 * TOKENS, "total_tokens": 99 * TOKENS}
+
+    def answer(rank, inputs):  # noqa: ANN001, ANN202
+        if rank != 2:
+            return None
+        if case == "cap":
+            return ok([vector(text) for text in inputs], usage=usage)
+        return answers[case]
+
+    provider = Embeddings(answer)
     give_key()
-    cap = PRICE * 1.5 if case == "cap" else 5.0
+    cap = PRICE * 100 if case == "cap" else 5.0
     session, embedders = session_for(values_for(index, cap=cap), provider)
     client = client_for(session)
     assert choose(client).status_code == 200
@@ -707,7 +723,8 @@ def test_a_build_that_fails_midway_keeps_the_index_there_was(index, case):  # no
     assert session.state == "idle"
     (error,) = of(get_journal().events_since(mark), "harness_error")
     assert error["message_text"]
-    assert spend(session) == pytest.approx(PRICE * (2 if case in ("cap", "dims") else 1))
+    billed_batches = {"cap": 100, "dims": 2}.get(case, 1)
+    assert spend(session) == pytest.approx(PRICE * billed_batches)
     assert len(embedders.made) == 1
     rag = card(session)
     assert rag["available"] is False
@@ -716,7 +733,7 @@ def test_a_build_that_fails_midway_keeps_the_index_there_was(index, case):  # no
         assert rag["build_index"] is None
     else:  # can be tried again, confirmed again
         assert rag["build_index"]["warning"]["consent_id"] == shown(client)
-    billed = "0,0002 $" if case in ("cap", "dims") else "0,0001 $"
+    billed = {"cap": "0,01 $", "dims": "0,0002 $"}.get(case, "0,0001 $")
     lost = (
         f"Construction non aboutie : {billed} déjà facturés par Mistral AI, comptés dans la "
         "dépense de la séance."
@@ -851,14 +868,128 @@ def test_a_stale_tab_cannot_confirm_something_else(index):  # noqa: ANN001
 
 def test_what_the_warning_shows_has_its_own_id(index):  # noqa: ANN001
     content, chunks = corpus_chunks()
-    entry, other = cfg_for(index).cloud_embeddings[0][:2]
+    cfg = cfg_for(index)
+    entry, other = cfg.cloud_embeddings[0][:2]
+    figures = corpus_figures(entry, chunks, cfg)
     ids = {
-        active_models.consent_id(entry, "fr", chunks),
-        active_models.consent_id(other, "fr", chunks),
-        active_models.consent_id(entry, "en", chunks),
-        active_models.consent_id(entry, "fr", chunks[1:]),
+        active_models.consent_id(entry, "fr", chunks, figures),
+        active_models.consent_id(other, "fr", chunks, figures),
+        active_models.consent_id(entry, "en", chunks, figures),
+        active_models.consent_id(entry, "fr", chunks[1:], figures),
+        # J10: another price, rate or rate date is something else to confirm.
+        active_models.consent_id(entry, "fr", chunks, replace(figures, usd=figures.usd * 2)),
+        active_models.consent_id(entry, "fr", chunks, replace(figures, eur_per_usd=0.9)),
+        active_models.consent_id(entry, "fr", chunks, replace(figures, rate_checked=None)),
     }
-    assert len(ids) == 4
+    assert len(ids) == 7
+
+
+def test_a_build_dearer_than_what_is_left_of_the_cap_sends_nothing(index):  # noqa: ANN001
+    provider = Embeddings()
+    give_key()
+    # Room for the warning to be chosen and confirmed, not for the corpus.
+    session, _ = session_for(values_for(index, cap=0.0000001), provider)
+    client = client_for(session)
+    assert choose(client).status_code == 200
+    content, chunks = corpus_chunks()
+    entry = session.cfg.cloud_embeddings[0][0]
+    usd = corpus_figures(entry, outbound.sendable(content, chunks, "mistral")[0], session.cfg).usd
+    assert usd > 0.0000001
+
+    refused = rebuild(client)
+
+    assert refused.status_code == 409
+    assert refused.json()["detail"] == (
+        f"Rien n'a été envoyé : l'indexation coûterait environ {cost_text(usd, 'fr')} "
+        "(estimation), plus que les 0,0000001 $ qui restent sous le plafond de dépense de la "
+        "séance (0,0000001 $)."
+    )
+    assert provider.requests == [] and session.state == "idle" and spend(session) == 0
+    assert not own_index(CLOUD_ID).is_file()
+
+
+@pytest.mark.parametrize(("margin", "status"), [(0.0, 200), (-1e-9, 409)])
+def test_an_estimate_equal_to_what_is_left_is_accepted(index, margin, status):  # noqa: ANN001
+    content, chunks = corpus_chunks()
+    cfg = cfg_for(index)
+    entry = cfg.cloud_embeddings[0][0]
+    usd = corpus_figures(entry, outbound.sendable(content, chunks, "mistral")[0], cfg).usd
+    provider = Embeddings()
+    give_key()
+    session, _ = session_for(values_for(index, cap=usd + margin), provider)
+    client = client_for(session)
+    assert choose(client).status_code == 200
+    assert rebuild(client).status_code == status
+    if status == 200:
+        wait_build(session)
+    assert bool(provider.requests) is (status == 200)
+
+
+def test_a_change_between_the_check_and_the_build_state_is_seen(index):  # noqa: ANN001
+    """J10: the warning is checked again once `index_build` is taken; here the language changes
+    just before it is."""
+    provider = Embeddings()
+    give_key()
+    session, _ = session_for(values_for(index), provider)
+    client = client_for(session)
+    assert choose(client).status_code == 200
+    confirmed = {"acknowledged": True, "consent_id": shown(client)}
+    enter = session._enter_rag_job
+
+    def language_first(*args):  # noqa: ANN002, ANN202
+        session.set_language("en")
+        return enter(*args)
+
+    session._enter_rag_job = language_first
+
+    refused = rebuild(client, **confirmed)
+
+    assert refused.status_code == 409
+    assert refused.json()["detail"].startswith("Nothing was sent: what the warning showed has")
+    assert provider.requests == [] and session.state == "idle"
+
+
+def test_the_warning_figures_are_those_of_what_is_sent(index):  # noqa: ANN001
+    provider = Embeddings()
+    give_key()
+    session, _ = session_for(values_for(index), provider)
+    client = client_for(session)
+    assert choose(client).status_code == 200
+    rows = card(session)["build_index"]["warning"]["figure_rows"]
+    assert rebuild(client).status_code == 200
+    wait_build(session)
+
+    size = sum(len(text.encode("utf-8")) for text in provider.inputs)
+    assert [r["key"] for r in rows] == ["excerpts", "recipient", "cost", "turn"]
+    assert rows[0]["value_text"] == (
+        f"{len(provider.inputs)} extraits, {small_number(size / 1_000_000, 'fr')} Mo de texte"
+    )
+
+
+def test_the_learner_s_documents_never_enter_the_brick_s_index(index):  # noqa: ANN001
+    """Q1's « Mes documents » stay on the workstation: neither counted, sent nor indexed."""
+    provider = Embeddings()
+    give_key()
+    session, _ = session_for(values_for(index), provider)
+    client = client_for(session)
+    assert choose(client).status_code == 200
+    before = card(session)["build_index"]["warning"]["figure_rows"]
+    text = base64.b64encode("La phrase secrète de l'apprenant : cormoran violet.".encode()).decode()
+    added = client.post(
+        "/api/user_docs", json={"name": "notes.txt", "data_base64": text}, headers=HEADERS
+    )
+    assert added.status_code == 200, added.text
+    assert client.get("/api/user_docs").json()["documents"]
+    assert card(session)["build_index"]["warning"]["figure_rows"] == before
+
+    assert rebuild(client).status_code == 200
+    wait_build(session)
+
+    content, chunks = corpus_chunks()
+    sent = outbound.sendable(content, chunks, "mistral")[0]
+    assert len(provider.inputs) == len(sent)
+    assert not [t for t in provider.inputs if "cormoran" in t]
+    assert rag_index.read_meta(own_index(CLOUD_ID)).chunks == len(sent)
 
 
 def _restart(session, values, provider):  # noqa: ANN001, ANN202

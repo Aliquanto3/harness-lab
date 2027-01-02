@@ -10173,12 +10173,23 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
                 raise SendRefused(self._rag_index_error or Message("session.build.vec"))
             raise SendRefused(Message("session.build.up_to_date"))
         if isinstance(model, config.CloudEmbedding):
-            unconfirmed = self._rag_consent_refusal(model, acknowledged, consent_id)
-            if unconfirmed is not None:
+            refused = self._rag_build_refusal(model, acknowledged, consent_id)
+            if refused is not None:
                 self._emit_bricks()  # its warning drawn again, on what would leave now
-                raise SendRefused(unconfirmed)
+                raise SendRefused(refused)
         cancel = CancelToken()
         previous = self._enter_rag_job("index_build", self._build_fr(0, 0), cancel)
+        # J10: checked again now that nothing can change any more (a language, a model or the
+        # corpus may have changed since the check above).
+        model, content = self._rag_model, self._rag_content
+        if isinstance(model, config.CloudEmbedding):
+            refused = self._rag_build_refusal(model, acknowledged, consent_id)
+            if refused is not None:
+                with self._lock:
+                    self._download_cancel = None
+                self._set_state("idle", previous)
+                self._emit_bricks()
+                raise SendRefused(refused)
         threading.Thread(
             target=self._run_build,
             args=(model, content, cancel, previous, self._language),

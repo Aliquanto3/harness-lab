@@ -3133,8 +3133,9 @@ other_models:
     minutes: "{n} min"
   cloud:
     unacknowledged: "Rien n'est parti : avertissement non confirmé. Lisez ce qui quitte le poste, puis confirmez."
+    over_cap: "Rien n'a été envoyé : l'indexation coûterait environ {cost} (estimation), plus que les {left} qui restent sous le plafond de dépense de la séance ({cap})."
     brick_only: "Réservé à la brique RAG dans cette version."
-    changed: "Rien n'est parti : ce que montrait l'avertissement a changé (modèle, langue ou corpus). Relisez-le, puis confirmez."
+    changed: "Rien n'est parti : ce que montrait l'avertissement a changé (modèle, langue, corpus ou prix). Relisez-le, puis confirmez."
     price: "Prix : {price} par million de tokens envoyés, relevé le {checked}"
   undeclared_roles:
     embedding: Embedding (lu dans l'en-tête du fichier)

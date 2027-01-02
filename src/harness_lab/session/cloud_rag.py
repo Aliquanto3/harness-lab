@@ -14,11 +14,10 @@ from typing import Any
 from pydantic import SecretStr
 
 from harness_lab import config
-from harness_lab.cloud import embedding_warning
 from harness_lab.config import CloudEmbedding
 from harness_lab.messages import KeyedError, Lazy, Message, sentence
 from harness_lab.models.cloud_base import ProviderError, session_cap_error
-from harness_lab.models.cloud_embedding import CloudEmbedder, key_refusal
+from harness_lab.models.cloud_embedding import CloudEmbedder, corpus_figures, key_refusal
 from harness_lab.models.engine import CancelToken
 from harness_lab.rag import index as rag_index
 from harness_lab.rag import outbound
@@ -128,14 +127,21 @@ class CloudRag:
             )
         return [self._text(note) for note in notes]
 
-    def _rag_consent(self: Any, model: CloudEmbedding) -> str | None:
-        """What the warning shows now (`active_models.consent_id`); `None` without a corpus."""
+    def _rag_sent_chunks(self: Any, model: CloudEmbedding) -> list[Any] | None:
+        """The excerpts a build would send `model`'s provider now; `None` without a corpus."""
         content = self._rag_content
         if content is None:
             return None
         chunks = chunk_corpus(content, self.cfg.rag_chunk_max_chars, self._language)
-        sent = outbound.indexed(content, chunks, model)[0]
-        return active_models.consent_id(model, self._language, sent)
+        return outbound.indexed(content, chunks, model)[0]
+
+    def _rag_consent(self: Any, model: CloudEmbedding) -> str | None:
+        """What the warning shows now (`active_models.consent_id`); `None` without a corpus."""
+        chunks = self._rag_sent_chunks(model)
+        if chunks is None:
+            return None
+        figures = corpus_figures(model, chunks, self.cfg)
+        return active_models.consent_id(model, self._language, chunks, figures)
 
     def _rag_consent_refusal(
         self: Any, model: CloudEmbedding, acknowledged: bool, consent_id: str | None
@@ -148,11 +154,43 @@ class CloudRag:
             return Message("other_models.cloud.changed")
         return None
 
+    def _rag_confirmation_needed(self: Any, model: CloudEmbedding) -> bool:
+        """Whether a build of `model` is confirmed first: the one place that says how often.
+        At every build (J9); J10's « not again for an unchanged corpus » awaits a decision."""
+        return True
+
+    def _rag_cap_refusal(self: Any, model: CloudEmbedding) -> Message | None:
+        """J10: an indexing estimated above what is left of the session's cap is not started."""
+        chunks = self._rag_sent_chunks(model)
+        if chunks is None:
+            return None
+        usd = corpus_figures(model, chunks, self.cfg).usd
+        cap = self.cfg.max_session_usd
+        left = max(cap - self._finops_spent(), 0.0)
+        if usd <= left:
+            return None
+        return Message(
+            "other_models.cloud.over_cap",
+            cost=Lazy(lambda lang: cost_text(usd, lang)),
+            left=Lazy(lambda lang: cost_text(left, lang)),
+            cap=Lazy(lambda lang: cost_text(cap, lang)),
+        )
+
+    def _rag_build_refusal(
+        self: Any, model: CloudEmbedding, acknowledged: bool, consent_id: str | None
+    ) -> Message | None:
+        """Why a build may not send the corpus to `model`'s provider now."""
+        if self._rag_confirmation_needed(model):
+            unconfirmed = self._rag_consent_refusal(model, acknowledged, consent_id)
+            if unconfirmed is not None:
+                return unconfirmed
+        return self._rag_cap_refusal(model)
+
     def _rag_build_warning(self: Any, model: Any) -> dict[str, Any] | None:
-        """The warning to confirm before each build sends the corpus; `None` for a local one."""
-        if not isinstance(model, CloudEmbedding):
+        """The warning to confirm before a build sends the corpus; `None` for a local one."""
+        if not isinstance(model, CloudEmbedding) or not self._rag_confirmation_needed(model):
             return None
-        consent = self._rag_consent(model)
-        if consent is None:
+        chunks = self._rag_sent_chunks(model)
+        if chunks is None:
             return None
-        return embedding_warning(model, self._language, consent_id=consent, build=True)
+        return active_models.corpus_warning(model, self.cfg, self._language, chunks, build=True)
