@@ -83,6 +83,9 @@ class ToolExecutor:
             if wrong_bool or not isinstance(value, _JSON_TYPES.get(kind, (object,))):
                 expected = msg(f"tools.check.types.{kind}", lang) if kind in _JSON_TYPES else kind
                 problems.append(msg("tools.check.wrong_type", lang, arg=arg, expected=expected))
+        if not problems and spec.validate is not None:
+            if (reason := spec.validate(call.arguments)) is not None:
+                problems.append(render(reason, lang))
         if problems:
             return msg(
                 "tools.check.invalid_arguments", lang, name=call.name, problems=", ".join(problems)
