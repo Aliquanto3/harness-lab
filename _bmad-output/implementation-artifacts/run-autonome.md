@@ -626,3 +626,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 13:54 · K2 · dev · lancé (Sonnet) · e0c902d8
 - 2027-01-02 13:54 · K10 · dev · lancé (Sonnet), choix B : pas de coche pendant les trois scénarios guidés · e0c902d8
 - 2027-01-02 13:54 · L2 · second-avis · aucun medium ni high, 6 low (cible gardée après reset, fenêtre d'une cible égale au modèle actif, doublure de test) ; revue au verdict de la CI · 9c76ee91
+- 2027-01-02 13:55 · K6 · dev · trois phrases corrigées, exception de lexique retirée, E2E facture 50/0 ; « Lu » demande un clic de plus, la ligne repliée dit « N lus » · a0d4b53e
