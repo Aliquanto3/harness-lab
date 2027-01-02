@@ -1,7 +1,7 @@
 # Statuts des runs autonomes, dérivés du journal de run-autonome.md (lu par avancement-run).
 # Correspondance : epic 16 = retours du 27/10 (spec-harness-lab-retours-2026-10-27), 15 = V1.5 (spec-harness-lab-evaluer-l-agent), 13 = V1.3, 14 = V1.4,
 # 12 = V1.2 ; story N = id de son stories.yaml.
-last_updated: 2027-01-02 17:19
+last_updated: 2027-01-02 17:20
 development_status:
   epic-12: done
   12-1-corpus-exemplia-enrichi: done
@@ -147,7 +147,7 @@ development_status:
   q0-banc-mixte-lire-importer-indexer: done
   q1-mes-documents-import-lecture-bornee: done
   q2-mes-documents-atelier-rag: done
-  q3-autoriser-envoi-mes-documents-fournisseur: backlog
+  q3-autoriser-envoi-mes-documents-fournisseur: in-progress
   q4-mes-documents-brique-rag-harnais: backlog
   q5-passages-suspects-signales-import: review
   q6-hyde-brique-rag-harnais: backlog
