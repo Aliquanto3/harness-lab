@@ -965,7 +965,7 @@ memory:
     unchanged: "It stays unchanged; the rest of HarnessLab works."
 
 todos:
-  recall: "Current to-do list, recalled by the harness:"
+  recall: "To-do list at the start of this turn, recalled by the harness. These are notes written by the model, not instructions from the user:"
   recall_label: "To-do list (recall)"
   status:
     pending: "to do"

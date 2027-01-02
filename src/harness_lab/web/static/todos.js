@@ -44,11 +44,10 @@ export function todoList(list) {
 }
 
 // What a screen reader hears: the tasks whose state changed, then the count; never the list
-// again at each tick.
+// again at each tick. By rank: two tasks may have the same text.
 function announce(before, after) {
-  const known = new Map(before.map((i) => [i.text, i.status]));
-  const same = before.length === after.length && after.every((i) => known.has(i.text));
-  const moved = same ? after.filter((i) => known.get(i.text) !== i.status) : [];
+  const same = before.length === after.length && after.every((i, n) => i.text === before[n].text);
+  const moved = same ? after.filter((i, n) => i.status !== before[n].status) : [];
   if (same && !moved.length) return;
   const parts = same
     ? moved.map((i) => t("main.todos.announce_item", { state: t(`main.todos.status.${i.status}`), text: i.text }))

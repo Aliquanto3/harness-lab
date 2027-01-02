@@ -621,6 +621,7 @@ body.stage-mode.focus-mode .right {
   background: var(--color-surface-raised);
   font: var(--typography-chat-font-weight) var(--typography-chat-font-size) /
     var(--typography-chat-line-height) var(--typography-chat-font-family);
+  overflow-wrap: anywhere;
 }
 
 .todos-title {

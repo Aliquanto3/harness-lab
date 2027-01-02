@@ -43725,6 +43725,56 @@ def s_todos(r: Run) -> None:
     close_brick(page)
     r.set_brick("Prompt système", False)
     r.set_brick("Mémoire courte", False)
+
+    def fits(label: str) -> None:
+        page.locator("#chat").evaluate("(n) => { n.scrollTop = n.scrollHeight; }")
+        m = page.evaluate(
+            """() => { const all = (s) => [...document.querySelectorAll(s)];
+            const r = (s) => all(s).at(-1).getBoundingClientRect();
+            const c = r('#chat'), a = r('#chat .bubble-model');
+            const l = r('#chat .todos-list'), p = r('#chat .todos');
+            return {answer: a.top < c.bottom - 8 && a.bottom > c.top + 8, list: l.height,
+            wide: p.left >= c.left - 1 && p.right <= c.right + 1, view: innerHeight}; }"""
+        )
+        # The same page without the list: the conversation keeps its height to the pixel.
+        m["chat"] = page.evaluate(
+            """() => { const c = document.querySelector('#chat');
+            const p = c.querySelector('.todos'), before = c.clientHeight;
+            p.style.display = 'none'; const without = c.clientHeight;
+            p.style.display = ''; return [before, without]; }"""
+        )
+        r.check(
+            m["answer"]
+            and m["wide"]
+            and m["chat"][0] == m["chat"][1]
+            and m["list"] <= m["view"] * 0.25 + 1,
+            f"todos P2 : douze tâches, la liste reste bornée et la réponse à l'écran ({label})",
+            str(m),
+        )
+        r.shot(f"p2-todos-{label}")
+
+    focus = page.locator("section[data-pane='human'] button[data-action='focus']")
+    title = {"de": "Aufgaben des Agenten", "en": "The agent's tasks", "fr": "Tâches de l'agent"}
+    for lang, words in title.items():  # the language changes on an empty conversation only
+        r.api("POST", "/api/intentions/language", {"language": lang})
+        r.goto_app()
+        r.send("Continue, avec une longue liste.")
+        expect(panel.locator(".todos-title b")).to_have_text(words, timeout=5000)
+        expect(states).to_have_count(12)
+        for width, height in ((1280, 720), (1366, 768)):
+            page.set_viewport_size({"width": width, "height": height})
+            fits(f"{lang}-{width}")
+        focus.click()  # as on a phone: four panes at 390 px leave none of them readable
+        page.set_viewport_size({"width": 390, "height": 844})
+        fits(f"{lang}-390")
+        page.set_viewport_size({"width": 1600, "height": 1000})
+        focus.click()
+        seq = r.ev.mark()
+        page.click("#clear-conversation")
+        r.ev.wait("conversation_cleared", seq)
+        r.wait_idle()
+    expect(panel).to_have_count(0, timeout=5000)
+
     r.send("Prépare le compte rendu, avec une liste de tâches.")
     expect(states).to_have_text(ticked, timeout=5000)
     expect(panel.locator(".todos-title")).to_have_text("Tâches de l'agent 1 sur 3 faites")
@@ -43773,23 +43823,6 @@ def s_todos(r: Run) -> None:
     listing = panel.locator(".todos-list")
     expect(listing).to_have_attribute("tabindex", "0")
 
-    def fits(label: str) -> None:
-        page.locator("#chat").evaluate("(n) => { n.scrollTop = n.scrollHeight; }")
-        m = page.evaluate(
-            """() => { const all = (s) => [...document.querySelectorAll(s)];
-            const r = (s) => all(s).at(-1).getBoundingClientRect();
-            const c = r('#chat'), a = r('#chat .bubble-model');
-            const l = r('#chat .todos-list'), p = r('#chat .todos');
-            return {answer: a.top < c.bottom - 8 && a.bottom > c.top + 8, list: l.height,
-            wide: p.left >= c.left - 1 && p.right <= c.right + 1, view: innerHeight}; }"""
-        )
-        r.check(
-            m["answer"] and m["wide"] and m["list"] <= m["view"] * 0.25 + 1,
-            f"todos P2 : douze tâches, la liste reste bornée et la réponse à l'écran ({label})",
-            str(m),
-        )
-        r.shot(f"p2-todos-{label}")
-
     fits("1600")
     page.emulate_media(color_scheme="dark", reduced_motion="reduce")
     fits("sombre")
@@ -43800,12 +43833,7 @@ def s_todos(r: Run) -> None:
     _toggle_projection(page, stage=True)  # two panes on the stage, as a room sees it
     fits("projection")
     _toggle_projection(page)
-    focus = page.locator("section[data-pane='human'] button[data-action='focus']")
-    focus.click()  # as on a phone
-    page.set_viewport_size({"width": 390, "height": 844})
-    fits("390")
     page.set_viewport_size({"width": 1600, "height": 1000})
-    focus.click()
     listing.focus()
     page.keyboard.press("Home")
     page.keyboard.press("End")

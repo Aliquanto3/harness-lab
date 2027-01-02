@@ -13,11 +13,26 @@ date: 2027-01-02
 - Annonce aux lecteurs d'écran : les tâches dont l'état change, puis le compte ; jamais la liste entière à chaque coche.
 - En direct par `todo_updated` ; relue par `GET /api/todos` au chargement, à chaque début et fin de tour (« Rejouer ») et après « Annuler » ; vidée avec la conversation et « Réinitialiser ». Une lecture qui échoue n'affiche rien.
 - Chaque étape `write_todos` d'Orchestration montre la liste de son appel.
-- Rappel au modèle (décision de l'orchestrateur) : quand l'outil est offert et que le dernier appel `write_todos` de l'historique envoyé n'a pas écrit la liste courante (compaction, fenêtre glissante, mémoire courte éteinte), le harnais l'ajoute avant l'historique, segment « Liste de tâches (rappel) » de la brique Outils dans « Contexte LLM ». Sinon rien ne change dans le prompt.
+- Rappel au modèle (décision de l'orchestrateur) : quand l'outil est offert et que le dernier appel `write_todos` valide de l'historique envoyé n'a pas écrit la liste courante (compaction, fenêtre glissante, mémoire courte éteinte), le harnais l'ajoute en tête du message du tour, segment « Liste de tâches (rappel) » de la brique Outils dans « Contexte LLM ». Sinon rien ne change dans le prompt.
 
 ## Choix
 - Option « Liste de tâches » éteinte : pas de rappel (le modèle n'a pas l'outil) ; la liste reste à l'écran.
-- Le rappel est un message `user` à part, à la place du résumé ; quand le modèle réécrit la liste, le rappel disparaît au tour suivant et le cache du moteur est relu une fois.
+- Le rappel fait partie du message du tour, comme les extraits du RAG : jamais deux messages `user` à la suite, qu'un gabarit de chat strict refuse. Il donne la liste « au début de ce tour » ; une réécriture pendant le tour vient après lui, et le préfixe du tour ne change pas.
+- Il se présente comme des notes du modèle, pas comme des consignes de l'utilisateur ; une tâche y tient sur une ligne.
 
 ## Reports
-- Dans une Vue humain basse (1280 × 720 en quatre volets, parcours guidé ouvert), la conversation ne fait que quelques dizaines de pixels, avec ou sans liste.
+- Conversation basse, déjà le cas sur `main` et inchangée par la liste (mesures de la revue) : 175 px à 1280 × 720 en quatre volets avec le parcours guidé, 0 px à 390 px tant que le volet n'est pas agrandi.
+
+## Revue
+
+### Passe 1 (2027-01-02, SHA revu 47a482cb, CI CISTATE)
+- Important, high, second avis 1 : un appel `write_todos` refusé reste dans l'historique ; le relire levait après le passage à l'état `turn`, et la séance y restait. Corrigé : seul le dernier appel valide compte. Test : tours complets, la séance repasse à `idle`.
+- Important, medium, second avis 2 : liste réécrite pendant le tour, ancienne en tête sans date. Corrigé : rappel daté du début du tour et placé avant les appels du tour. Test à deux écritures, cache compris.
+- Important, medium, second avis 3 : deux messages `user` à la suite, refusés par un gabarit strict (le résumé de compaction, lui, est une paire question et réponse). Corrigé pour tous les chemins, local et cloud, à la source (`_messages`). Tests : gabarit qui refuse deux `user` à la suite, corps envoyé à un fournisseur compatible OpenAI ; Anthropic et Gemini reçoivent les mêmes messages.
+- Important, medium, second avis 4 : mesures ajoutées à `s_todos` en fr, en et de à 1280 × 720, 1366 × 768 et 390 px (volet agrandi). La hauteur de la conversation est la même avec et sans la liste. Comparé à `main` : mêmes hauteurs en quatre volets (fr, parcours guidé : 175, 184 et 0 px ; sans lui : 189 et 226 px) ; à 390 px sans parcours guidé, 189 px sur `main` et 174 px ici, une barre de défilement due au titre. Corrigé (`overflow-wrap`).
+- Nit, low, second avis 5 : formulation et retours à la ligne. Corrigé, trois langues, testé.
+- Nit, low, second avis 6 : tests négatifs doublés de leur contraire ; compaction par résumé et tour à plusieurs écritures testés.
+- Nit, low, second avis 7 : tâches comparées par rang dans l'annonce. Corrigé, sans test propre.
+- Nit, low, reviewer : les choix d'un débordement (« Continuer avec ») ne comptaient pas le rappel que le retrait de l'appel fait apparaître. Corrigé, sans test propre.
+- Complexité : 0 constat (12 tâches au plus ; l'historique est lu depuis la fin, une fois par tour).
+- Proposé pour REVIEW.md : « Texte ajouté au prompt par le harnais : dans un message existant, jamais un second `user` à la suite ; les arguments relus dans l'historique peuvent être ceux d'un appel refusé. »
