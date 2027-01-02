@@ -14442,6 +14442,61 @@ def _sub_schema_fits(
     return found
 
 
+def _sub_load_fails(r: Run, local: str, llama_name: str) -> None:
+    """The main agent's load stopped, then the sub-agent's own model that no longer loads: both
+    said whole in the top bar, until another choice."""
+    page, top = r.page, r.page.locator("#top-status")
+    _structured_pace(r, down=True)
+    seq = r.ev.mark()
+    _choose_model(r, f"RÉSEAU · Faux fournisseur B (e2e) · {SECOND_MODEL}")
+    page.click("#cloud-warning-confirm")
+    r.ev.wait("model_load_started", seq, timeout=10)
+    page.locator("#composer-stop").click(timeout=5000)
+    r.poll(lambda: len(r.ev.since(seq, "model_load_ended")) == 2, 30)
+    r.wait_idle()
+    _structured_pace(r)
+    last = r.ev.since(seq, "model_load_ended")[-1]
+    r.check(
+        (last["brick"], last["payload"]["status"]) == ("subagent", "error"),
+        "le modèle local du sous-agent n'est pas rechargé",
+        str(last["payload"]),
+    )
+    wanted = (
+        "Chargement arrêté : harness-lab-fake est de nouveau actif. "
+        f"Sous-agent : {last['payload']['reason_text']}"
+    )
+    expect(top).to_have_text(wanted, timeout=5000)
+    before = page.viewport_size
+    try:
+        for width, height in ((1600, 900), (1280, 720), (390, 844)):
+            page.set_viewport_size({"width": width, "height": height})
+            time.sleep(0.3)
+            r.check(
+                top.evaluate(
+                    "e => { const b = e.getBoundingClientRect(); return b.left >= 0 && b.top >= 0"
+                    " && b.right <= innerWidth && b.bottom <= innerHeight"
+                    " && e.scrollWidth <= e.clientWidth + 1"
+                    " && e.scrollHeight <= e.clientHeight + 1; }"
+                ),
+                f"barre du haut, {width} px : les deux issues se lisent en entier",
+                top.inner_text(),
+            )
+            r.shot(f"l4-deux-issues-{width}")
+    finally:
+        page.set_viewport_size(before)
+    _sub_choose(r, "active")
+    expect(top).to_have_text(
+        "Chargement arrêté : harness-lab-fake est de nouveau actif.", timeout=5000
+    )
+    r.check(True, "autre choix pour le sous-agent : son échec quitte la barre du haut")
+    seq = r.ev.mark()
+    _sub_choose(r, local)
+    r.ev.wait("model_load_ended", seq, lambda p: p["status"] == "ok", timeout=30)
+    r.wait_idle()
+    close_brick(page)
+    expect(page.locator('#bricks [data-brick="subagent"] .brick-submodel')).to_have_text(llama_name)
+
+
 def s_subagent_model(r: Run) -> None:
     """L4: the sub-agent on another model: the choice in the drawer (greyed rows with their
     reason, by the keyboard), the cloud warning, then what Orchestration, Contexte LLM, the
@@ -14681,6 +14736,11 @@ def s_subagent_model(r: Run) -> None:
 
     # A load of the main agent's model stopped: the sub-agent's own, loaded again right after,
     # does not erase what the top bar says of it.
+    page.evaluate(
+        "() => { const s = document.getElementById('top-status'); window.__said = [];"
+        " new MutationObserver(() => window.__said.push(s.textContent))"
+        ".observe(s, { childList: true, characterData: true, subtree: true }); }"
+    )
     seq = r.ev.mark()
     _choose_model(r, f"RÉSEAU · Faux fournisseur B (e2e) · {SECOND_MODEL}")
     expect(dialog).to_be_visible(timeout=5000)
@@ -14696,6 +14756,14 @@ def s_subagent_model(r: Run) -> None:
         5,
     )
     r.check(ok, "barre du haut : l'issue du modèle principal reste", top.inner_text())
+    said = page.evaluate("() => window.__said")
+    r.check(
+        any(s.startswith(f"Sous-agent : chargement de {llama_name}") for s in said)
+        and not any("{" in s for s in said),
+        "barre du haut : le modèle du sous-agent est nommé pendant son chargement",
+        str(said),
+    )
+    _sub_load_fails(r, local, llama_name)
 
     # The page read again: the same choice, the same row.
     page.reload()

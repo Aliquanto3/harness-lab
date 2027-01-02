@@ -492,7 +492,7 @@ function applyEnvelope(envelope) {
       store.modelLoad = {
         model: p.model,
         startedAt: Date.parse(envelope.ts),
-        phaseLabel: own ? t("main.subagent.model.loading", { model: p.model.label }) : p.window ? p.phase_label : null,
+        phaseLabel: own ? t("main.subagent.model.loading", { label: p.model.label }) : p.window ? p.phase_label : null,
         subagent: own,
       };
       store.subNotice = store.subStatus = null;
@@ -1753,8 +1753,12 @@ async function chooseSubagentModel(row, confirmed = false) {
     const response = await postIntention("/api/intentions/subagent_model", { target_id: row.target_id, confirmed });
     const answer = await response.json().catch(() => ({}));
     if (response.ok) {
-      // A load says its own end (`model_load_ended`).
-      if (!answer.switching) sayOfSubagent(answer.message_text ?? null);
+      // A load says its own end (`model_load_ended`), maybe before this answer.
+      if (!answer.switching) {
+        store.subStatus = null; // how the previous choice ended
+        sayOfSubagent(answer.message_text ?? null);
+        render();
+      }
     } else if (answer.reason === "unconfirmed" && !confirmed) {
       const listed = () => store.modelList?.cloud?.models?.some((m) => `cloud:${m.id}` === row.target_id);
       if (!listed()) await loadModelList();
@@ -4939,8 +4943,11 @@ function renderScenarioControls(state) {
   reset.title = idle ? t("main.top_bar.reset_title") : t("main.top_bar.reset"); // C2: named as « ⟲ »
   // E003: a lost connection first, whatever the page last heard (a load, a reset…).
   const lost = store.connectionLost ? t("main.top_bar.connection_lost") : null;
-  const topText = lost ?? modelLoadText() ?? [store.topStatus, store.subStatus].filter(Boolean).join(" ");
+  const now = lost ?? modelLoadText();
+  const topText = now ?? [store.topStatus, store.subStatus].filter(Boolean).join(" ");
   setTopStatus(topText, lost ?? modelLoadTitle() ?? topText);
+  // L4: with the sub-agent's outcome, two sentences: on one line, the second would be cut.
+  document.getElementById("top-status").classList.toggle("is-wrapped", !now && Boolean(store.subStatus));
 
   // Vue humain: the active scenario's instructions behind the « i » of the header, then one
   // chip per suggested prompt.

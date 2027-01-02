@@ -56,3 +56,15 @@ E2E `subagent_model` (nouveau), `subagent` réaligné, `model_switch` et `model_
 - Vérifié sans défaut : principal × sous-agent (local, cloud, même fournisseur), rien avant « Utiliser ce modèle », focus, choix mis de côté, page rechargée, menu du modèle principal, 390 px et 1280 × 720 clair, 1366 et 390 px sombre. Anglais et allemand : textes vérifiés par les tests, écran non joué.
 - Complexité : 0 constat.
 - Proposé pour REVIEW.md : « Élément du schéma dont le modèle ou l'hébergement change : il est dessiné dans la zone où il tourne (poste ou réseau) et chez son fournisseur. »
+
+### Passe 2 (2027-01-02, SHA revu 0e251910, CI en cours, sans échec au moment de la revue)
+
+- Important · medium · revue · corrigé : pendant le chargement du modèle du sous-agent, la barre du haut affichait « Sous-agent : chargement de {label}… », la variable brute, dans les trois langues. Un test compare les variables de chaque texte à celles que l'appel donne (plus de 1 000 appels) ; E2E sur la phrase affichée.
+- Important · medium · revue · corrigé : au-dessus du format téléphone, la barre ne montrait que la première des deux issues, l'échec du sous-agent était coupé (« Sous-agent :… ») et son infobulle hors d'atteinte. Les deux phrases passent à la ligne. E2E à 1600, 1280 et 390 px, avec un vrai échec de chargement.
+- Nit · low · revue · corrigé : l'échec du sous-agent restait dans la barre après un autre choix sans chargement. E2E.
+- Nit · low · revue · noté : délégation locale arrêtée avant toute lecture, la phrase dit « 0 tokens lus sur ce poste, non envoyés », juste mais gauche.
+- Pre-existing · low · revue · noté : en allemand, à 1280 × 720, les colonnes Outils, MCP et Skills du schéma se chevauchent, comme noté en passe 1 pour le français.
+- Joué sans défaut : phrases de `subagent-where.js` (cloud arrêté avant puis pendant la réponse, dernier appel en échec après un premier parti, local arrêté et en échec avec un agent principal cloud, journal rechargé) ; une délégation arrêtée finit toujours le tour (`_run_tool`). Zone des robots, échec de chargement compris. Écran en anglais et en allemand, 1280 × 720 sombre.
+- « Sort du poste » de la ligne RAG : relu dans le code, E2E `rag_cloud` non rejoué dans cette passe.
+- Complexité : 0 constat.
+- Proposé pour REVIEW.md : « Message d'état : lu en entier à 1280 px avec son texte le plus long, et pendant l'attente aussi, aucune accolade à l'écran. »

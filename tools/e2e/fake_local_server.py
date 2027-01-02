@@ -14,7 +14,8 @@ longtemps] » gives a reasoning longer than the budget (story 32: the harness cu
 
 Debug routes: `GET /_e2e/requests` (the POST bodies received, newest last); U11:
 `POST /_e2e/completion` `{"delay": s, "cut_after": n}`, the pause between two chunks, and the
-stream closed after `n` chunks without its end, as a server that falls (`{}`: back to normal).
+stream closed after `n` chunks without its end, as a server that falls (`{}`: back to normal);
+L4: `{"down": true}`, `/props` answers 503, a model that no longer loads.
 
 Run: `uv run python tools/e2e/fake_local_server.py --flavor llama_server --port 8081`.
 """
@@ -203,6 +204,8 @@ def create_app(flavor: str) -> Starlette:
         return JSONResponse({"status": "ok"})
 
     async def props(_: Request) -> JSONResponse:
+        if pace.get("down"):
+            return JSONResponse({"error": "down"}, status_code=503)
         return JSONResponse(
             {
                 "model_path": f"/modeles/{MODEL_FILE}",

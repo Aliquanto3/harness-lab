@@ -4013,6 +4013,13 @@ p.brick-pending {
   box-shadow: 0 0 0 1px var(--color-line);
 }
 
+/* L4: the main model's outcome and the sub-agent's, both read whole. */
+.top-status.is-wrapped:not(:empty) {
+  border-radius: var(--rounded-md);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 /* Lot A (A2): focus ring of the welcome card's buttons. */
 .welcome-card button:focus-visible,
 .welcome-card a:focus-visible {
