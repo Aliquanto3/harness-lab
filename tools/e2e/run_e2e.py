@@ -27307,6 +27307,7 @@ def _rag_lab_user_docs(r: Run, folder: Path) -> None:
     _clear_conversation(r)
     try:
         for lang, title in (("en", "My documents"), ("de", "Meine Dokumente")):
+            r.goto_app()
             _switch_language(r, lang)
             page.set_viewport_size({"width": 390, "height": 800})
             _goto_rag_lab(r)
@@ -27315,6 +27316,7 @@ def _rag_lab_user_docs(r: Run, folder: Path) -> None:
             r.check(width <= 390, f"390 px, {lang} : le panneau tient dans la page", f"{width} px")
             r.shot_element(f"q2-mes-documents-390-{lang}", "#rag-user-docs")
     finally:
+        r.goto_app()
         _switch_language(r, "fr")
 
 
