@@ -18,7 +18,9 @@ The main conversation (`encode_turn`, E-03): GenAI semantic conventions, reposit
 opentelemetry.io/docs/specs/semconv/gen-ai/ now redirect to, built on semantic-conventions
 v1.46.0), read on 2026-12-19, status Development. A turn is an `invoke_agent` span (name
 `{gen_ai.operation.name} {gen_ai.agent.name}`), its model calls `chat` spans, its tool calls
-`execute_tool` spans (name `{gen_ai.operation.name} {gen_ai.tool.name}`). Same switch for
+`execute_tool` spans (name `{gen_ai.operation.name} {gen_ai.tool.name}`). A sub-agent is an
+`invoke_agent` span under the turn's, named after its own model (L3), with its own calls under
+it. Same switch for
 the content (`[otel] capture_content`), same sender, same endpoint as the workshop's.
 
 Content: by default no text leaves (the conventions' default, and HarnessLab's journal rule:
@@ -52,6 +54,7 @@ SCOPE = "harness_lab.rag_lab"
 WORKFLOW = "harness_lab.rag_lab"
 TURN_SCOPE = "harness_lab.conversation"
 AGENT = "harness-lab"
+SUB_AGENT = "sub-agent"
 TRACES_PATH = "/v1/traces"
 # The stages that search the corpus: GenAI `retrieval` spans.
 RETRIEVAL_KINDS = frozenset({"vector_search", "lexical_search"})
@@ -216,9 +219,14 @@ def _finish(provider: Any, memory: Any) -> tuple[bytes, int]:
 
 
 def turn_events(events: Sequence[Envelope], turn_id: str) -> list[Envelope]:
-    """The main conversation's events of turn `turn_id` (the sub-agents' have their own
-    context), from `turn_started` to `turn_ended`; empty while the turn is not over."""
-    mine = [e for e in events if e.turn_id == turn_id and e.context_id in (None, "main")]
+    """The events of turn `turn_id`, main conversation and sub-agents (`sub{n}`), from
+    `turn_started` to `turn_ended`; empty while the turn is not over."""
+    mine = [
+        e
+        for e in events
+        if e.turn_id == turn_id
+        and (e.context_id in (None, "main") or e.context_id.startswith("sub"))
+    ]
     starts = [i for i, e in enumerate(mine) if e.kind == "turn_started"]
     if starts:  # a turn id can come back after a new conversation: the latest one only
         mine = mine[starts[-1] :]
@@ -249,7 +257,8 @@ def encode_turn(
 ) -> tuple[bytes, int]:
     """A finished turn of the main conversation (`turn_events`) as an OTLP
     `ExportTraceServiceRequest` and its number of spans: the turn (`invoke_agent`), under it
-    a `chat` span per model call and an `execute_tool` span per tool call. `model`: its `id`
+    a `chat` span per model call, an `execute_tool` span per tool call and an `invoke_agent`
+    span per sub-agent, which holds its own calls. `model`: its `id`
     and `provider` (`llama_cpp` when unset). `capture_content`: the opt-in texts (the
     message and the MCP resources joined to it, the answer, a call's text, a tool's arguments
     and result); off, none leave.
@@ -262,7 +271,6 @@ def encode_turn(
     model = model or {}
     model_name = model.get("id") or "unknown"
     provider_name = model.get("provider") or "llama_cpp"
-    cloud = provider_name != "llama_cpp"
     provider, memory, tracer = _tracer(TURN_SCOPE, service_version)
     first = events[0].ts
     started = next((e for e in events if e.kind == "turn_started"), events[0])
@@ -282,20 +290,25 @@ def encode_turn(
         root_attrs["harness_lab.duration_ms"] = ended.payload["duration_ms"]
     answer = ended.payload.get("text") or ""
     last_text = ""
+    # L3: each sub-agent by its context, and its model when it is not the turn's.
+    sub_begun = {e.context_id: e for e in events if e.kind == "subagent_started"}
+    sub_ended = {e.context_id: e for e in events if e.kind == "subagent_ended"}
+    subs = {ctx: turn_model(e.payload.get("model")) for ctx, e in sub_begun.items()}
     open_models: dict[str, Envelope] = {}
     # A tool call's events share its step (`{turn}.main.s{n}`): paired by it, never in order.
     open_tools: dict[tuple[str | None, str | None], Envelope] = {}
-    finished: list[tuple[str, Any, dict[str, Any], int, int, bool]] = []
+    finished: list[tuple[str | None, str, Any, dict[str, Any], int, int, bool]] = []
 
     for e in events:
         if e.kind == "model_call_started":
             open_models[e.call_id or ""] = e
         elif e.kind == "model_call_ended" and (begin := open_models.pop(e.call_id or "", None)):
             p = e.payload
+            called = subs.get(e.context_id) or {"id": model_name, "provider": provider_name}
             attrs: dict[str, Any] = {
                 "gen_ai.operation.name": "chat",
-                "gen_ai.provider.name": provider_name,
-                "gen_ai.request.model": model_name,
+                "gen_ai.provider.name": called["provider"] or "llama_cpp",
+                "gen_ai.request.model": called["id"] or "unknown",
                 "gen_ai.response.finish_reasons": [str(p.get("stop_reason", ""))],
             }
             if p.get("prompt_tokens") is not None:
@@ -305,13 +318,15 @@ def encode_turn(
             text = p.get("text") or ""
             if capture_content and text:
                 attrs["gen_ai.output.messages"] = _messages("assistant", text)
-            if text and not p.get("tool_calls"):
+            if text and not p.get("tool_calls") and e.context_id not in sub_begun:
                 last_text = text
-            kind = SpanKind.CLIENT if cloud else SpanKind.INTERNAL
+            local = attrs["gen_ai.provider.name"] == "llama_cpp"
+            kind = SpanKind.INTERNAL if local else SpanKind.CLIENT
             bad = p.get("stop_reason") in ("error", "cancelled")
             if bad:
                 attrs["error.type"] = str(p["stop_reason"])
-            finished.append((f"chat {model_name}", kind, attrs, _ns(begin.ts), _ns(e.ts), bad))
+            name = f"chat {attrs['gen_ai.request.model']}"
+            finished.append((e.context_id, name, kind, attrs, _ns(begin.ts), _ns(e.ts), bad))
         elif e.kind == "tool_started":
             open_tools[(e.call_id, e.step_id)] = e
         elif e.kind == "tool_ended" and (begin := open_tools.pop((e.call_id, e.step_id), None)):
@@ -326,9 +341,8 @@ def encode_turn(
             bad = p.get("status") != "ok"
             if bad:
                 attrs["error.type"] = str(p.get("status"))
-            finished.append(
-                (f"execute_tool {name}", SpanKind.INTERNAL, attrs, _ns(begin.ts), _ns(e.ts), bad)
-            )
+            span_name, kind = f"execute_tool {name}", SpanKind.INTERNAL
+            finished.append((e.context_id, span_name, kind, attrs, _ns(begin.ts), _ns(e.ts), bad))
 
     if capture_content:
         if started.payload.get("message"):
@@ -353,9 +367,28 @@ def encode_turn(
         root.set_attribute("error.type", str(ended.payload.get("status")))
         root.set_status(Status(StatusCode.ERROR))
     context = trace.set_span_in_context(root)
-    for name, kind, attrs, t0, t1, bad in finished:
+    nested: dict[str | None, Any] = {}  # each sub-agent's span, its calls' parent
+    for ctx, begin in sub_begun.items():
+        attrs = {
+            "gen_ai.operation.name": "invoke_agent",
+            "gen_ai.agent.name": SUB_AGENT,
+            "gen_ai.request.model": (subs[ctx] or {}).get("id") or model_name,
+        }
+        over = sub_ended.get(ctx)
+        sub_status = over.payload.get("status") if over is not None else "cancelled"
+        t0 = _ns(begin.ts) or start
         span = tracer.start_span(
-            name, context=context, kind=kind, attributes=attrs, start_time=t0 or start
+            f"invoke_agent {SUB_AGENT}", context=context, attributes=attrs, start_time=t0
+        )
+        if sub_status != "completed":
+            span.set_attribute("error.type", str(sub_status))
+            span.set_status(Status(StatusCode.ERROR))
+        nested[ctx] = trace.set_span_in_context(span)
+        span.end(end_time=max(t0, _ns(over.ts) or t0) if over is not None else end)
+    for ctx, name, kind, attrs, t0, t1, bad in finished:
+        parent = nested.get(ctx, context)
+        span = tracer.start_span(
+            name, context=parent, kind=kind, attributes=attrs, start_time=t0 or start
         )
         if bad:
             span.set_status(Status(StatusCode.ERROR))

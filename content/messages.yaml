@@ -429,12 +429,26 @@ session:
     unknown_tools: "[subagent] tools nomme des outils inconnus : {tools}."
     known_tools: "Outils de la brique Outils : {tools}."
     ignored: "Ces noms sont ignorés : le sous-agent n'a que les outils connus et activés."
+    # L3: the model the sub-agent runs on.
+    same: "Même modèle que l'agent principal"
+    chosen: "Le sous-agent utilisera « {label} » dès la prochaine délégation."
+    chosen_same: "Le sous-agent utilise le même modèle que l'agent principal."
+    back_to_same: "Le sous-agent est revenu au même modèle que l'agent principal : l'agent principal est maintenant local, et ce poste ne garde qu'un modèle local à la fois."
+    load_failed: "Chargement de « {label} » impossible pour le sous-agent."
+    load_failed_effect: "Le modèle de l'agent principal ne change pas."
+    load_stopped: "Chargement arrêté : « {label} » n'est pas chargé pour le sous-agent."
+    # A former local model loaded again after another one failed or was stopped, or not.
+    restored: "« {label} » n'a pas pu être chargé pour le sous-agent. {cause} Le sous-agent garde « {previous} »."
+    stopped_restored: "Chargement arrêté : le sous-agent garde « {label} »."
+    former_failed: "« {label} » n'a pas pu être rechargé pour le sous-agent. {cause} Le sous-agent garde ce choix et n'envoie rien à un modèle cloud : la délégation échoue tant que vous n'avez pas choisi de nouveau un modèle dans la brique Sous-agent."
   # L2: why a model other than the active one cannot be called.
   targets:
     unavailable:
       no_key: "Clé manquante pour {provider} : enregistrez-la dans l'onglet LLM de la page Modèles pour utiliser « {model} »."
       disabled: "« {model} » ({provider}) est désactivé ou n'est plus déclaré dans la configuration de HarnessLab."
-      two_local: "HarnessLab ne garde qu'un modèle local en mémoire : un modèle local ne peut pas être ajouté au modèle actif."
+      two_local: "Ce poste ne garde qu'un modèle local à la fois. Choisissez un modèle cloud pour le sous-agent, ou le même modèle."
+      not_loaded: "Le modèle local « {model} » n'est pas chargé pour le sous-agent : choisissez-le de nouveau dans la brique Sous-agent."
+      unknown: "« {target} » ne désigne plus un modèle connu de HarnessLab : choisissez un autre modèle dans la brique Sous-agent."
       no_tools: "« {model} » ne déclare pas l'appel d'outils."
       no_vision: "« {model} » ne déclare pas la lecture d'images."
       budget: "Plafond de dépense de la séance atteint ({cap}) : aucun appel payant ne part."
@@ -513,6 +527,7 @@ session:
     unwritable: Impossible d'écrire le fichier de réglages settings.json.
     choice_not_saved: "{label} est actif ; choix non mémorisé pour les prochains lancements."
     window_not_saved: "Fenêtre de {window} tokens appliquée ; choix non mémorisé pour les prochains lancements."
+    subagent_not_saved: "Modèle du sous-agent appliqué ; choix non mémorisé pour les prochains lancements."
   unavailable: "Indisponible : {reason}"
   forgotten: Il est oublié.
   rerank:
@@ -2437,6 +2452,7 @@ web:
     rag: Aucune brique RAG.
     skill: Skill inconnu.
     hook: Hook inconnu.
+    subagent_model: "Modèle inconnu pour le sous-agent."
     rule: Règle de permission inconnue.
     memory_entry: Entrée de mémoire inconnue.
     scenario: Scénario inconnu.

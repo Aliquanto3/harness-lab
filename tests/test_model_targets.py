@@ -96,6 +96,12 @@ def cloud(session: AppSession, model_id: str) -> ModelTarget:
     return parse_target(session.cfg, f"cloud:{model_id}")
 
 
+def aim(session: AppSession, model_id: str) -> None:
+    """The sub-agent on a cloud model, its warning confirmed in the session (L3)."""
+    session.confirm_cloud(model_id)
+    session._subagent_target = cloud(session, model_id)
+
+
 # ---------- parse_target ----------
 
 
@@ -140,7 +146,7 @@ def test_a_cloud_sub_agent_under_a_local_model(opened):
     clouds = Clouds(mistral=provider)
     key_for("mistral")
     engine, session = local_session(opened, [delegation(), "Voilà."], clouds)
-    session._subagent_target = cloud(session, "mistral")
+    aim(session, "mistral")
 
     events = run(session, "Quelles décisions ?")
 
@@ -190,7 +196,7 @@ def test_the_sub_context_gauge_is_its_targets(opened, model_id, window, source, 
     clouds = Clouds(**{model_id: Provider(said(RESULT))})
     key_for(model_id)
     _, session = local_session(opened, [delegation(), "Voilà."], clouds)
-    session._subagent_target = cloud(session, model_id)
+    aim(session, model_id)
 
     events = run(session, "Quelles décisions ?")
 
@@ -230,7 +236,7 @@ def test_an_active_cloud_model_and_another_cloud_target(opened):
     for brick in ("tools", "subagent"):
         session.set_brick(brick, True)
     session.join()
-    session._subagent_target = cloud(session, "mistral")
+    aim(session, "mistral")
 
     events = run(session, "Quelles décisions ?")
 
@@ -291,7 +297,7 @@ def test_the_same_cloud_model_keeps_the_window_configured_for_it(opened):
         session.set_brick(brick, True)
     session.set_context_window(8192)
     session.join()
-    session._subagent_target = cloud(session, "mistral")
+    aim(session, "mistral")
 
     events = run(session, "Quelles décisions ?")
 
@@ -441,7 +447,7 @@ def test_a_priced_target_is_refused_at_the_spending_cap(opened):
 def test_a_delegation_to_an_unavailable_target_sends_nothing_and_the_turn_goes_on(opened):
     clouds = Clouds(mistral=Provider(said("Jamais.")))
     engine, session = local_session(opened, [delegation(), "Voilà."], clouds)
-    session._subagent_target = cloud(session, "mistral")
+    aim(session, "mistral")
 
     events = run(session, "Quelles décisions ?")
 
@@ -464,7 +470,7 @@ def delegated(opened, *answers) -> tuple[Clouds, AppSession]:
     clouds = Clouds(mistral=Provider(*(answers or (said(RESULT),))))
     key_for("mistral")
     _, session = local_session(opened, [delegation(), "Voilà."], clouds)
-    session._subagent_target = cloud(session, "mistral")
+    aim(session, "mistral")
     run(session, "Quelles décisions ?")
     assert list(session._aux_engines) == ["cloud:mistral"]
     assert clouds.closed() == [False]
@@ -530,7 +536,7 @@ def test_stop_during_the_sub_agents_cloud_call(opened):
 
     clouds.providers["mistral"] = Stopping(said(RESULT))
     engine, session = local_session(opened, [delegation(), "Jamais."], clouds)
-    session._subagent_target = cloud(session, "mistral")
+    aim(session, "mistral")
 
     events = run(session, "Quelles décisions ?")
 
@@ -567,7 +573,7 @@ def test_a_key_removed_between_two_calls_fails_the_delegation_with_its_reason(op
     provider = Removing(tool("read_file", "p1", path="notes_reunion.txt"), said("Jamais."))
     clouds.providers["mistral"] = provider
     engine, session = local_session(opened, [delegation(), "Voilà."], clouds)
-    session._subagent_target = cloud(session, "mistral")
+    aim(session, "mistral")
 
     events = run(session, "Quelles décisions ?")
 
