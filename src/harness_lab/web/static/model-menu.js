@@ -156,6 +156,7 @@ export function createModelMenu({
   words = WORDS,
   manage: manageLink = true, // the link to the Models page
   listed: isShown = isListed,
+  groups = GROUPS,
 }) {
   const optionPrefix = id === "model-menu" ? "model" : id;
   let highlighted = null; // the value of the row the arrows are on
@@ -299,7 +300,7 @@ export function createModelMenu({
     const top = list.scrollTop;
     let count = 0;
     list.replaceChildren(
-      ...GROUPS.flatMap((group) => {
+      ...groups.flatMap((group) => {
         const items = shown.filter((item) => item.group === group.id);
         if (!items.length) return [];
         const box = el("div", "model-menu-group");

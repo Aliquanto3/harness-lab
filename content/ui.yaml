@@ -761,6 +761,7 @@ main:
   subagent:
     model:
       label: "Modèle du sous-agent"
+      group_default: "Par défaut"
       named: "Modèle du sous-agent : {model}"
       robot: "Sous-agent : modèle {model}, second contexte"
       not_chosen: "Le choix ne change pas. {model} : {reason}"

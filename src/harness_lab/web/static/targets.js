@@ -8,6 +8,13 @@ import { createModelMenu } from "./model-menu.js";
 
 const pickers = new Map(); // by id: the drawer is redrawn, its button and its menu stay
 
+// « Same model » first, whatever it runs on; then by where the model runs.
+const GROUPS = [
+  { id: "same", icon: "users", label: () => t("main.subagent.model.group_default") },
+  { id: "local", icon: "monitor", label: () => t("main.model.menu.group_local") },
+  { id: "network", icon: "globe", label: () => t("main.model.menu.group_network") },
+];
+
 const folded = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
 
 function targetEntry(row) {
@@ -20,13 +27,13 @@ function targetEntry(row) {
     initial: (name.match(/[\p{L}\p{N}]/u) ?? ["?"])[0].toLocaleUpperCase(),
     logo: null,
     title: "",
-    group: row.hosting === "network" ? "network" : "local",
+    group: row.target_id === "active" ? "same" : row.hosting === "network" ? "network" : "local",
     usable: row.available,
     reason: row.reason_text ?? "",
   };
 }
 
-function create(id) {
+function create(id, options) {
   const node = document.createElement("div");
   node.className = "target-picker";
   const caption = document.createElement("p");
@@ -53,7 +60,7 @@ function create(id) {
   panel.popover = "manual";
   document.body.append(panel);
 
-  const picker = { node, caption, button, value, menu: null, options: null };
+  const picker = { node, caption, button, value, menu: null, options }; // read as the menu is built
   const row = (target) => picker.options.choices.find((one) => one.target_id === target);
   const pick = (entry) => picker.options.onPick(row(entry.value));
   picker.menu = createModelMenu({
@@ -66,6 +73,7 @@ function create(id) {
     },
     manage: false,
     listed: () => true,
+    groups: GROUPS,
     read: () => ({
       entries: picker.options.choices.map(targetEntry),
       active: picker.options.targetId,
@@ -85,7 +93,7 @@ function create(id) {
  * `blocked()` (why it cannot be used now, else `null`), `notChosen(model, reason)`,
  * `onPick(row)`, `onOpen()`. Put the node in the page, then call `refreshTargetPickers`. */
 export function renderTargetPicker(id, options) {
-  if (!pickers.has(id)) pickers.set(id, create(id));
+  if (!pickers.has(id)) pickers.set(id, create(id, options));
   const picker = pickers.get(id);
   picker.options = options;
   const chosen = options.choices.find((row) => row.target_id === options.targetId);

@@ -747,6 +747,7 @@ main:
   subagent:
     model:
       label: "Modell des Sub-Agenten"
+      group_default: "Standard"
       named: "Modell des Sub-Agenten: {model}"
       robot: "Sub-Agent: Modell {model}, zweiter Kontext"
       not_chosen: "Die Wahl bleibt unverändert. {model}: {reason}"
