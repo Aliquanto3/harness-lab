@@ -43760,6 +43760,7 @@ def s_security_challenges(r: Run) -> None:
         _challenges_layout(r, f"{lang}-390")
         page.set_viewport_size(size)
     _challenges_language(r, "fr")
+    r.goto_app()  # the next scenario starts from the main screen
 
 
 def _facture_inputs(r: Run, calls: int) -> list[int]:
@@ -43834,6 +43835,7 @@ def s_facture(r: Run) -> None:
     try:
         r.launch("invoice")
         expect(box).to_contain_text("chargez un modèle cloud avec prix", timeout=5000)
+        r.poll(lambda: _v7_line(r)["step"] == texts[0], 10)  # the line is drawn after the box
         line = _v7_line(r)
         r.check(
             line["role"] == "next" and line["step"] == texts[0],
@@ -43846,6 +43848,7 @@ def s_facture(r: Run) -> None:
     try:
         r.launch("invoice")
         r.check(box.is_hidden(), "La facture, cloud avec prix : aucun encadré")
+        r.poll(lambda: _v7_line(r)["step"] == texts[0], 10)  # the line is drawn after the box
         line = _v7_line(r)
         r.check(line["role"] == "next", "La facture : « Scénario suivant » offert", str(line))
         page.fill("#composer-input", "Bonjour [erreur401]")
