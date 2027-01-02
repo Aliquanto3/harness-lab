@@ -14741,6 +14741,7 @@ def s_subagent_model(r: Run) -> None:
         " new MutationObserver(() => window.__said.push(s.textContent))"
         ".observe(s, { childList: true, characterData: true, subtree: true }); }"
     )
+    _structured_pace(r, props_delay=0.6)  # else the load may end before it is drawn
     seq = r.ev.mark()
     _choose_model(r, f"RÉSEAU · Faux fournisseur B (e2e) · {SECOND_MODEL}")
     expect(dialog).to_be_visible(timeout=5000)
@@ -14749,6 +14750,7 @@ def s_subagent_model(r: Run) -> None:
     page.locator("#composer-stop").click(timeout=5000)
     r.poll(lambda: len(r.ev.since(seq, "model_load_ended")) == 2, 30)
     r.wait_idle()
+    _structured_pace(r)
     brands = [e["brick"] for e in r.ev.since(seq, "model_load_ended")]
     r.check(brands[-1:] == ["subagent"], "le modèle local du sous-agent est rechargé", str(brands))
     ok, _ = r.poll(
