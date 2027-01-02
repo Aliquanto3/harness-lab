@@ -695,3 +695,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 15:43 · P2 · review · passe 1 : 1 high (séance bloquée par une liste mal formée) et 3 medium corrigés, E2E 117/0 ; passe 2 lancée sur le delta · b34bfe75
 - 2027-01-02 15:44 · jeton-github · dev · PR 456, E2E 28/0, 11 tests neufs ; second avis lancé · ecb77e4f
 - 2027-01-02 15:45 · J10 · second-avis · 1 medium (montants arrondis identiques dans le refus), 5 low ; revue passe 1 lancée, fréquence des accords hors du lot · 96b2345f
+- 2027-01-02 15:46 · jeton-github · second-avis · 1 high (fichier tenu : jeton repris au redémarrage), 3 medium, 2 low ; revue passe 1 lancée (Opus) · ecb77e4f
