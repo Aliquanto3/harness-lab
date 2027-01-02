@@ -243,3 +243,4 @@ Au fil du journal (lignes « recette »), puis liste à la fin.
 - 2027-01-02 00:26 · V17 · décision · demande d'Anaël du 2027-01-02 : GIF et vidéo du README, atelier.jpg, à l'interface du lot V ; scripts préparés maintenant, prise finale après la fusion de V16 · 3d6350e5
 - 2027-01-02 00:28 · V17 · décision d'Anaël (2027-01-02) · téléchargement de Qwen3.5-2B accepté (1,28 Go, unsloth, révision du README), vers hl-outils/modele-gif · -
 - 2027-01-02 00:56 · V17 · dev · outil adapté, répétition avec Qwen3.5-2B 69 s et 2,7 Mo ; prise finale après V16 · 8eba0287
+- 2027-01-02 01:09 · V16 · dev · terminée, 8 points traités, E2E 0 échec sauf un aléa de parcours_guide rejoué vert, PR 440 · c69c198b
