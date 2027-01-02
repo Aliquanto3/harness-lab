@@ -5,7 +5,7 @@
 // Registered with the shell (`registerTab`); its section sits under the Build tab's views.
 
 import { withTabLinks } from "./tab-chip.js";
-import { $, el, fmtInt, quote, registerTab, store } from "./rag.js";
+import { $, el, fmtInt, quote, registerTab, store, text, userCorpus } from "./rag.js";
 import { clearBusy, showLoading, whileLoading } from "./rag-loading.js";
 
 const diag = { texts: null, cases: [] };
@@ -71,7 +71,7 @@ function drawResult(result) {
 // ----- the diagnosis of the current run -----
 
 const questionOfRun = () => store.questions.find((q) => q.question_text === store.run?.question) ?? null;
-const finishedWell = () => Boolean(store.run?.ended && store.run.ended.status === "ok");
+const finishedWell = () => Boolean(store.run?.ended && store.run.ended.status === "ok" && store.run.corpus !== "user");
 
 // An empty list is sent too: a search that found nothing is where the passage was lost.
 function runLists() {
@@ -105,7 +105,9 @@ function renderRun() {
   const box = $("rag-diag-run");
   if (!box || !diag.texts) return;
   let parts;
-  if (!finishedWell()) {
+  if (userCorpus()) {
+    parts = [el("p", "rag-user-note", text("user_docs.diagnosis_text"))]; // Q2: no expected passage
+  } else if (!finishedWell()) {
     const typed = $("rag-question").value.trim();
     const prepared = store.questions.some((q) => q.question_text === typed);
     parts = [el("p", "rag-note", t(prepared ? "wait_text" : "free_question_text"))];

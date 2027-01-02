@@ -26,7 +26,7 @@ from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -709,6 +709,7 @@ class CostTexts(_Strict):
 class AnchorBuildTexts(_Strict):
     """K11: the links to the sections of the Build tab."""
 
+    user_docs_text: str = Field(min_length=1)  # Q2
     chain_text: str = Field(min_length=1)
     costs_text: str = Field(min_length=1)
     diag_text: str = Field(min_length=1)
@@ -945,6 +946,61 @@ class ProgressTexts(_Strict):
     phase_text: str = Field(min_length=1)  # {phase} {done} {total} {from} {to}
 
 
+class UserDocsKinds(_Strict):
+    txt: str = Field(min_length=1)
+    md: str = Field(min_length=1)
+    docx: str = Field(min_length=1)
+    pdf: str = Field(min_length=1)
+
+
+class UserDocsTexts(_Strict):
+    """Q2: « Mes documents », in « Construire », and what the other views say of them."""
+
+    intro_text: str = Field(min_length=1)  # the prompt's, in place of the shipped corpus's
+    title_text: str = Field(min_length=1)
+    where_text: str = Field(min_length=1)
+    cloud_text: str = Field(min_length=1)
+    unread_text: str = Field(min_length=1)
+    corpus_label_text: str = Field(min_length=1)
+    corpus_shipped_text: str = Field(min_length=1)
+    corpus_user_text: str = Field(min_length=1)
+    corpus_empty_text: str = Field(min_length=1)
+    import_text: str = Field(min_length=1)
+    import_hint_text: str = Field(min_length=1)  # {files} {mb} {chars}
+    reading_text: str = Field(min_length=1)  # {name} {n} {total}
+    imported_text: str = Field(min_length=1)  # {name}
+    refused_text: str = Field(min_length=1)  # {name} {reason}
+    empty_text: str = Field(min_length=1)
+    list_failed_text: str = Field(min_length=1)
+    kinds: UserDocsKinds
+    remove_text: str = Field(min_length=1)
+    remove_label_text: str = Field(min_length=1)  # {name}
+    erase_text: str = Field(min_length=1)
+    confirm_text: str = Field(min_length=1)
+    confirm_yes_text: str = Field(min_length=1)
+    confirm_no_text: str = Field(min_length=1)
+    erasing_text: str = Field(min_length=1)
+    remaining_text: str = Field(min_length=1)  # {files}
+    journal_text: str = Field(min_length=1)
+    back_text: str = Field(min_length=1)
+    untrusted_text: str = Field(min_length=1)
+    question_placeholder_text: str = Field(min_length=1)
+    tile_text: str = Field(min_length=1)
+    documents_text: str = Field(min_length=1)
+    prepared_reason_text: str = Field(min_length=1)
+    copy_reason_text: str = Field(min_length=1)
+    rebuild_reason_text: str = Field(min_length=1)
+    diagnosis_text: str = Field(min_length=1)
+    evaluate_text: str = Field(min_length=1)
+    discover_text: str = Field(min_length=1)
+    otel_text: str = Field(min_length=1)
+    read_failed_text: str = Field(min_length=1)
+    chars_text: str = Field(min_length=1)  # {count}
+    erased_files_text: str = Field(min_length=1)
+    nothing_text: str = Field(min_length=1)
+    pin_text: str = Field(min_length=1)
+
+
 class RagLabContent(_Strict):
     """`content/rag_lab.yaml`: every French text of the page, a text per kind of stage, per
     option and per setting."""
@@ -1039,6 +1095,7 @@ class RagLabContent(_Strict):
     sheets: dict[str, SheetText] = {}
     tree: TreeTexts  # V1.2 story 16 (CAP-12)
     wiki_okf: WikiOkfTexts  # Q13
+    user_docs: UserDocsTexts  # Q2
 
     @model_validator(mode="after")
     def _every_kind_option_and_setting(self) -> RagLabContent:
@@ -1125,6 +1182,8 @@ class Pipeline(_Strict):
 
     label_text: str = Field(default="A", min_length=1, max_length=40)
     stages: list[Stage] = Field(min_length=1, max_length=12)
+    # Q2: what the chain reads, the shipped corpus (or its work copy) or « Mes documents ».
+    corpus: Literal["shipped", "user"] = "shipped"
 
     def find(self, kind: str) -> Stage | None:
         return next((s for s in self.stages if s.kind == kind), None)
@@ -2357,6 +2416,9 @@ class LabDeps:
     # V1.2 story 3: the work copy of the corpus, read by the chain instead of the shipped
     # corpus when it changes something (`None` or empty: the shipped corpus).
     work_copy: workcopy.WorkCopy | None = None
+    # Q2: « Mes documents » as read when the run began, for a chain on the corpus « user »;
+    # `content` then holds their introduction and `lab_dir` is the learner's own folder.
+    user_documents: Sequence[DocText] = ()
     # V1.2 story 5: the questions asked before in the session (oldest first), which the
     # `follow_up` option reads as the conversation the workshop does not have.
     history: Sequence[str] = ()
@@ -2640,6 +2702,7 @@ class LabRun:
             "rag_lab_run_started",
             {
                 "question": self.question,
+                "corpus": self.pipeline.corpus,
                 "stages": stages,
                 "phase_label": self._text(
                     "run.phase", running=texts.running_text, question=self.question[:80]
@@ -2844,6 +2907,8 @@ class LabRun:
         if costs is None and status == "ok" and base["kind"] in COST_PHASE:
             costs = [StageCost(COST_PHASE[base["kind"]], base["kind"], duration_ms=duration_ms)]
         self.costs += costs or []
+        # Q2: every excerpt of « Mes documents » says it on the page.
+        own = {"untrusted": self._reads_user_docs()}
         self._emit(
             "rag_lab_stage_ended",
             base
@@ -2856,7 +2921,7 @@ class LabRun:
                     {"label_text": render(k, self._lang), "value_text": render(v, self._lang)}
                     for k, v in result.facts
                 ],
-                "items": [i.payload() for i in result.items],
+                "items": [i.payload() | own for i in result.items],
                 "borrowed": result.borrowed,
                 "error_text": error_text,
                 "warning_text": result.warning_text,
@@ -2865,9 +2930,9 @@ class LabRun:
                 "rss_bytes": rss,
                 "memory_text": memory_text,
                 "queries": result.queries,
-                "chunks": result.chunks,
+                "chunks": [c | own for c in result.chunks],
                 "chunks_total": result.chunks_total,
-                "dropped": [i.payload() for i in result.dropped],
+                "dropped": [i.payload() | own for i in result.dropped],
                 "budget": result.budget,
                 "prompt_parts": result.prompt_parts,
                 "prompt_tokens": result.prompt_tokens,
@@ -2966,7 +3031,23 @@ class LabRun:
             and embedding.option == "declared"
             and chain.chunk_max_chars == self.deps.shipped_chunk_max_chars
             and not self._reads_work_copy()
+            and not self._reads_user_docs()
         )
+
+    def _reads_user_docs(self) -> bool:
+        """Q2: the chain reads « Mes documents », never the shipped corpus nor its copy."""
+        return self.pipeline.corpus == "user"
+
+    def _corpus_documents(self, copy: workcopy.WorkCopy | None) -> list[DocText]:
+        return workcopy.documents(self.deps.content, self.deps.lang, copy)
+
+    def _chain_documents(self) -> tuple[list[DocText], str]:
+        """The documents the chain reads, and what the stage calls them."""
+        if self._reads_user_docs():
+            return list(self.deps.user_documents), self._text("chunking.source_user_docs")
+        copy = self.deps.work_copy if self._reads_work_copy() else None
+        source = self._text("chunking.source_work_copy" if copy else "chunking.source_corpus")
+        return self._corpus_documents(copy), source
 
     def _reads_work_copy(self) -> bool:
         """V1.2 story 3: the work copy changes the corpus, the chain reads it (never the
@@ -2994,7 +3075,10 @@ class LabRun:
                     )
                 ) from exc
             source = self._text("chunking.source_index")
-        if not chunks and self._reads_work_copy():
+        if self._reads_user_docs():
+            documents, source = self._chain_documents()
+            chunks = chunk_documents(documents, size)
+        elif not chunks and self._reads_work_copy():
             chunks = workcopy.chunks(self.deps.content, size, self.deps.lang, self.deps.work_copy)
             source = self._text("chunking.source_work_copy")
         elif not chunks:
@@ -3025,7 +3109,9 @@ class LabRun:
             return text("chunking.characters", n=count(n))
 
         return _Result(
-            input_text=text(
+            input_text=text("chunking.input_user_docs", documents=self._count(docs, "document"))
+            if self._reads_user_docs()
+            else text(
                 "chunking.input",
                 documents=self._count(docs, "document"),
                 declared=count(len(self.deps.content.documents)),
@@ -3088,9 +3174,7 @@ class LabRun:
         """V1.2 story 6 (CAP-4): `semantic`, `parent_child` and `contextual` read the same
         documents as `paragraphs` (the corpus, or the work copy), never the brick's index."""
         text, count = self._text, self._int
-        copy = self.deps.work_copy if self._reads_work_copy() else None
-        documents = workcopy.documents(self.deps.content, self.deps.lang, copy)
-        source = self._text("chunking.source_work_copy" if copy else "chunking.source_corpus")
+        documents, source = self._chain_documents()
         parents = chunk_documents(documents, size)
         if not parents:
             raise StageFailed(Message("rag_lab.chunking.no_chunks"))
@@ -3969,11 +4053,11 @@ class LabRun:
         if stage.option == "section_tree":
             return self._context_tree(chain, step_id, tick)
         if stage.option == "graph_search":  # V1.2 story 13
-            return self._context_graph(chain, step_id, tick)
+            return self._shipped_structure(self._context_graph(chain, step_id, tick))
         if stage.option == "raptor_search":  # V1.2 story 12
-            return self._context_raptor(chain)
+            return self._shipped_structure(self._context_raptor(chain))
         if stage.option == "wiki_pages":  # V1.2 story 14
-            return self._context_wiki(chain, step_id, tick)
+            return self._shipped_structure(self._context_wiki(chain, step_id, tick))
         if stage.option in CORPUS_OPTIONS:
             return self._context_corpus(chain, stage)
         ranked = chain.ranked
@@ -3996,6 +4080,14 @@ class LabRun:
             for rank, c in enumerate(ranked[:top_k], start=1)
         ]
         return self._context_build(chain, stage, ranked, picks)
+
+    def _shipped_structure(self, result: _Result) -> _Result:
+        """Q2: the graph's entities, RAPTOR's summaries and the wiki's concepts are written for
+        Exemplia; on « Mes documents » little of them is left, and the stage says so."""
+        if self._reads_user_docs():
+            said = [self._text("context.structure_user_docs"), result.warning_text]
+            result.warning_text = " ".join(t for t in said if t)
+        return result
 
     def _context_parents(
         self, chain: _Chain, stage: Stage, ranked: list[Item], top_k: int
@@ -4168,9 +4260,6 @@ class LabRun:
 
     # -- V1.2 story 10: the whole corpus in the context (long context, CAG) --
 
-    def _corpus_documents(self, copy: workcopy.WorkCopy | None) -> list[DocText]:
-        return workcopy.documents(self.deps.content, self.deps.lang, copy)
-
     def _corpus_text(self, documents: Sequence[DocText]) -> str:
         """The introduction, then each document whole, formatted as an excerpt at its rank."""
         content = self.deps.content
@@ -4182,11 +4271,9 @@ class LabRun:
         it differs from the shipped corpus), each whole, in their order; no budget, no cut, no
         order, no compression. One item per document (its rank, placed there, whole)."""
         deps, say, count = self.deps, self._text, self._int
-        copy = deps.work_copy if self._reads_work_copy() else None
-        documents = self._corpus_documents(copy)
+        documents, source = self._chain_documents()
         if not documents:
             raise StageFailed(Message("rag_lab.update.empty_corpus"))
-        source = say("chunking.source_work_copy" if copy else "chunking.source_corpus")
         items = []
         for rank, doc in enumerate(documents, start=1):
             formatted = deps.content.excerpt(rank, doc.title_text, doc.text)
@@ -4367,9 +4454,7 @@ class LabRun:
         context, with its source; a refused action is said to the model, never raised. A
         document's text is data: only the model's own lines are read for an action."""
         deps, say, count = self.deps, self._text, self._int
-        copy = deps.work_copy if self._reads_work_copy() else None
-        docs = self._corpus_documents(copy)
-        source = say("chunking.source_work_copy" if copy else "chunking.source_corpus")
+        docs, source = self._chain_documents()
         documents = self._count(len(docs), "document")
         result = _Result(
             input_text=say("agent.input", documents=documents, source=source),
@@ -4559,9 +4644,7 @@ class LabRun:
         and summary) and answers `CHOICE: 3, 7` (at most `PAGEINDEX_BREADTH`) or `CHOICE: NONE`;
         the sections reached give an element each (the section's whole text)."""
         deps, say, count = self.deps, self._text, self._int
-        copy = deps.work_copy if self._reads_work_copy() else None
-        docs = self._corpus_documents(copy)
-        source = say("chunking.source_work_copy" if copy else "chunking.source_corpus")
+        docs, source = self._chain_documents()
         began = time.perf_counter()
         tree = pageindex.load_tree(docs, self._lang, deps.lab_dir)
         built_ms = math.ceil((time.perf_counter() - began) * 1000)
@@ -4794,9 +4877,7 @@ class LabRun:
         a « map » call (`POINTS: …` or `POINTS: NONE`); the generation is the « reduce ». No
         audience filter (D7): each element says its own."""
         deps, say, count = self.deps, self._text, self._int
-        copy = deps.work_copy if self._reads_work_copy() else None
-        docs = self._corpus_documents(copy)
-        source = say("chunking.source_work_copy" if copy else "chunking.source_corpus")
+        docs, source = self._chain_documents()
         kg, built_ms = self._graph_of(docs)
         mode = deps.graph_mode if deps.graph_mode in GRAPH_MODES else "local"
         result = _Result(
@@ -5187,9 +5268,7 @@ class LabRun:
         by the workshop's BM25, the `TOP_NODES` best kept, without any model call; each element
         says its level, its documents and its audience (shown, never filtered)."""
         deps, say, count = self.deps, self._text, self._int
-        copy = deps.work_copy if self._reads_work_copy() else None
-        docs = self._corpus_documents(copy)
-        source = say("chunking.source_work_copy" if copy else "chunking.source_corpus")
+        docs, source = self._chain_documents()
         tree, built_ms = self._raptor_of(docs)
         began = time.perf_counter()
         picks = rag_raptor.select(tree, self.question, self._lang)
@@ -5390,9 +5469,7 @@ class LabRun:
         5` (at most `WIKI_BREADTH`) or `PAGES: NONE`; each page picked is an element of the
         context (its whole Markdown, its sources). One call, then the generation."""
         deps, say, count = self.deps, self._text, self._int
-        copy = deps.work_copy if self._reads_work_copy() else None
-        docs = self._corpus_documents(copy)
-        source = say("chunking.source_work_copy" if copy else "chunking.source_corpus")
+        docs, source = self._chain_documents()
         began = time.perf_counter()
         book = llm_wiki.load_wiki(docs, self._lang, deps.lab_dir, self._audiences())
         findings = llm_wiki.lint(book, docs, self._lang)
@@ -5924,9 +6001,10 @@ class LabRun:
     ) -> _Result:
         """One System One stage: each decision by the classifier at or above the threshold,
         else refused or, cascade on, by the SLM judge (the workshop's active model)."""
-        if stage.option == "cloud" and self._reads_work_copy():
+        if stage.option == "cloud" and (self._reads_work_copy() or self._reads_user_docs()):
             # SPEC: a cloud model receives the fictitious Exemplia corpus only.
-            raise StageSkipped(Message("rag_lab.decision.work_copy"))
+            own = "user_docs" if self._reads_user_docs() else "work_copy"
+            raise StageSkipped(Message(f"rag_lab.decision.{own}"))
         if stage.kind == "router":
             return self._router(chain, stage, step_id)
         if stage.kind == "passage_filter":

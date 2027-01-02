@@ -99,6 +99,8 @@ function renderExport() {
   if (state && !state.available) message = text("tree.otel_missing_text");
   else if (state && !state.ready) message = text("tree.otel_unset_text");
   else if (state) message = text(state.capture_content ? "tree.otel_content_text" : "tree.otel_ready_text", { endpoint: state.endpoint });
+  // Q2: the texts of « Mes documents » are never exported, whatever the setting.
+  if (state?.ready && state.capture_content && store.run?.corpus === "user") message = text("user_docs.otel_text");
   note.textContent = message;
   renderInstall(note, state);
   button.hidden = !state?.ready;

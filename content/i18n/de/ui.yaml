@@ -1711,6 +1711,10 @@ rag:
   item_transforms: "Transformationen: {names}"
   budget_used: "Budget: {used} von {budget} Tokens (geschätzt)"
   budget_compressed: "Nach der Kompression: {after} Tokens (geschätzt), gegenüber {before} davor"
+  # Q2: « Mes documents », what an erasure deleted.
+  user_docs_erased:
+    one: "{count} Dokument gelöscht, samt den aus seinem Text berechneten Indizes."
+    other: "{count} Dokumente gelöscht, samt den aus ihrem Text berechneten Indizes."
   dropped_title: "Vom Budget verworfen ({count})"
   prompt_title: "Endgültiger Prompt, wie er zum Modell geht (geschätzte Tokens; die Vorlage des Modells kommt bei der Generierung hinzu)"
   prompt_total: "Gesamt: {tokens} Tokens (geschätzt)"
@@ -2591,6 +2595,7 @@ security:
   rag:
     title: "Der Angriff zum Durchspielen"
     todo: "Wählen Sie einen Angriff, erraten Sie das Ergebnis und starten Sie ihn dann."
+    scope: "Diese Angriffe betreffen immer Exemplia, nie „Meine Dokumente“."
     without: "Ohne Schutz"
     with: "Mit Schutz"
     to_play: "Zu starten"

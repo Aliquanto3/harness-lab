@@ -1711,6 +1711,10 @@ rag:
   item_transforms: "transforms: {names}"
   budget_used: "Budget: {used} of {budget} tokens (estimated)"
   budget_compressed: "After compression: {after} tokens (estimated), against {before} before"
+  # Q2: « Mes documents », what an erasure deleted.
+  user_docs_erased:
+    one: "{count} document erased, with the indexes computed from its text."
+    other: "{count} documents erased, with the indexes computed from their text."
   dropped_title: "Dropped by the budget ({count})"
   prompt_title: "Final prompt, as it leaves for the model (estimated tokens; the model's template is added at generation)"
   prompt_total: "Total: {tokens} tokens (estimated)"
@@ -2591,6 +2595,7 @@ security:
   rag:
     title: "The attack to play"
     todo: "Choose an attack, guess the result, then launch it."
+    scope: "These attacks always use Exemplia, never “My documents”."
     without: "Without protection"
     with: "With protection"
     to_play: "To launch"

@@ -11,6 +11,7 @@ import {
   el,
   fmtInt,
   post,
+  rebuildBlocked,
   refusalText,
   registerFocus,
   renderBusy,
@@ -101,8 +102,8 @@ function treeCard() {
   const rebuild = el("button", "rag-button-secondary", t("rag.tree_rebuild"));
   rebuild.type = "button";
   rebuild.id = "rag-tree-rebuild";
-  rebuild.disabled = blocked || Boolean(info.rebuild_blocked_text);
-  rebuild.title = info.rebuild_blocked_text || "";
+  rebuild.disabled = blocked || Boolean(rebuildBlocked(info));
+  rebuild.title = rebuildBlocked(info) || "";
   rebuild.addEventListener("click", rebuildTree);
   const reset = el("button", "rag-button-secondary", t("rag.tree_reset"));
   reset.type = "button";
@@ -111,7 +112,7 @@ function treeCard() {
   reset.addEventListener("click", resetTree);
   buttons.append(rebuild, reset);
   box.append(buttons);
-  if (info.rebuild_blocked_text) box.append(el("p", "rag-note", info.rebuild_blocked_text));
+  if (rebuildBlocked(info)) box.append(el("p", "rag-note", rebuildBlocked(info)));
   const job = store.rebuild;
   if (job && !job.ended && job.total) {
     box.append(el("p", "rag-contexts-progress", t("rag.tree_progress", { done: fmtInt(job.done), total: fmtInt(job.total) })));

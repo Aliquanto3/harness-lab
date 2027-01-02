@@ -6,6 +6,7 @@ leaves the machine. The session, the index and the texts are the real ones.
 
 from __future__ import annotations
 
+import base64
 import copy
 import importlib.util
 import json
@@ -39,6 +40,7 @@ from harness_lab.models.embedding import EmbedderRefused
 from harness_lab.models.engine import CancelToken
 from harness_lab.models.load_registry import EMBEDDING
 from harness_lab.rag import index as rag_index
+from harness_lab.rag import lab as rag_lab
 from harness_lab.rag import outbound
 from harness_lab.rag.corpus import chunk_corpus, load_rag_content
 from harness_lab.session import active_models
@@ -987,6 +989,25 @@ def test_the_workshop_shows_the_entries_greyed_with_the_reason(index):  # noqa: 
     option = next(o for o in found if o["id"] == CLOUD_ID)
     assert option["available"] is False
     assert option["reason_text"] == "Réservé à la brique RAG dans cette version."
+
+
+def test_the_users_documents_are_embedded_here_while_the_brick_serves_a_cloud_model(index):  # noqa: ANN001
+    """Q2: the workshop's own embedding never borrows the brick's cloud one."""
+    provider = Embeddings()
+    session, client, embedders = cloud_ready(index, provider)
+    before = len(provider.requests)
+    text = f"Le coffre de Zorglub est au sous-sol. {COVERED} " * 5
+    session.import_user_doc("coffre.txt", base64.b64encode(text.encode()).decode())
+    chain = client.get("/api/rag_lab").json()["default_pipeline"]
+    chain = rag_lab.Pipeline.model_validate(chain | {"corpus": "user"})
+    mark = get_journal().last_seq()
+    session.run_rag_lab("Où est le coffre ?", chain)
+    session.join()
+    ended = of(get_journal().events_since(mark), "rag_lab_stage_ended")
+    search = next(e for e in ended if e["kind"] == "vector_search")
+    assert search["status"] == "ok" and "Zorglub" in search["items"][0]["text"]
+    assert len(provider.requests) == before
+    session.close()
 
 
 def test_the_script_sends_nothing(index, capsys):  # noqa: ANN001
