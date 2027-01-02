@@ -2927,6 +2927,71 @@ body.stage-mode .right .pane-hide {
   color: var(--color-primary);
 }
 
+/* K2: the « ? » after a technical label. The character is drawn here, not written in the page, so
+   the label's text stays as it is; the button's name is its `aria-label`. */
+.label-help-row {
+  display: flex;
+  align-items: baseline; /* on the title's line, whatever its margins and its gold rule */
+  gap: 2px;
+  min-width: 0;
+}
+
+/* A pane's header gives the « ? » most of its width from its own gap and padding, so that the
+   pane's tools do not wrap on one more line for it. */
+.pane-header:has(.label-help) {
+  gap: var(--spacing-1);
+  padding-inline: var(--spacing-1);
+}
+
+/* In a narrow pane the title runs under the pane's tools: a click on ⛶ stays on ⛶, never on the
+   widened target of the « ? ». */
+.pane-header:has(.label-help) > .pane-actions {
+  position: relative;
+  z-index: 1;
+}
+
+.label-help {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin: -4px 0; /* never taller than the line of its label */
+  padding: 0;
+  background: var(--color-surface-raised);
+  color: var(--color-ink-soft);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-full);
+  font: var(--typography-label-font-weight) var(--typography-label-font-size) / 1
+    var(--typography-label-font-family);
+  cursor: help;
+  position: relative;
+}
+
+/* The target is the hit target of the charte, without widening the title's line. */
+.label-help::before {
+  content: "";
+  position: absolute;
+  inset: calc((18px - var(--spacing-hit-target-min)) / 2);
+}
+
+.label-help::after {
+  content: "?";
+}
+
+th > .label-help,
+legend > .label-help {
+  display: inline-grid;
+  margin-left: var(--spacing-1);
+  vertical-align: middle;
+}
+
+.label-help-row > [hidden] + .label-help {
+  display: none;
+}
+
+.label-help:focus-visible,
 .glossary-cite:focus-visible,
 .doc-link:focus-visible {
   outline: var(--spacing-stroke-min) solid var(--color-focus);
