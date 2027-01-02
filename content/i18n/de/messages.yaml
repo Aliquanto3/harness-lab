@@ -957,6 +957,16 @@ memory:
     not_written: "Das globale Gedächtnis konnte nicht geschrieben werden."
     unchanged: "Es bleibt unverändert; der Rest von HarnessLab funktioniert."
 
+todos:
+  confirmation:
+    one: "{count} Aufgabe, {in_progress} in Bearbeitung"
+    other: "{count} Aufgaben, {in_progress} in Bearbeitung"
+  invalid:
+    too_many: "Die Liste hat {count} Aufgaben, höchstens {max} sind erlaubt"
+    not_object: "Aufgabe {n} ist kein Objekt mit „text“ und „status“"
+    empty_text: "Der Text von Aufgabe {n} ist leer"
+    status: "Aufgabe {n} hat einen unbekannten Status „{status}“ (erwartet: pending, in_progress oder done)"
+
 delegation:
   outside_turn: "Delegation außerhalb einer Runde nicht möglich."
   empty_task: "Die Aufgabe des Sub-Agenten ist leer: Beschreibe sie im Argument „task“."

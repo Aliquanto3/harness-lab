@@ -954,6 +954,16 @@ memory:
     not_written: "Global memory could not be written."
     unchanged: "It stays unchanged; the rest of HarnessLab works."
 
+todos:
+  confirmation:
+    one: "{count} task, {in_progress} in progress"
+    other: "{count} tasks, {in_progress} in progress"
+  invalid:
+    too_many: "The list has {count} tasks, for {max} at most"
+    not_object: "Task {n} is not an object with “text” and “status”"
+    empty_text: "The text of task {n} is empty"
+    status: "Task {n} has an unknown status “{status}” (expected: pending, in_progress or done)"
+
 delegation:
   outside_turn: "Delegation impossible outside a turn."
   empty_task: "The sub-agent's task is empty: describe it in the “task” argument."

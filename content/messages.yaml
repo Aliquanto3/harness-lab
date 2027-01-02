@@ -972,6 +972,16 @@ memory:
     not_written: "La mémoire globale n'a pas pu être écrite."
     unchanged: "Elle reste inchangée ; le reste de HarnessLab fonctionne."
 
+todos:
+  confirmation:
+    one: "{count} tâche, {in_progress} en cours"
+    other: "{count} tâches, {in_progress} en cours"
+  invalid:
+    too_many: "La liste compte {count} tâches, pour {max} au plus"
+    not_object: "La tâche {n} n'est pas un objet avec « text » et « status »"
+    empty_text: "Le texte de la tâche {n} est vide"
+    status: "La tâche {n} a un statut inconnu « {status} » (attendu : pending, in_progress ou done)"
+
 delegation:
   outside_turn: "Délégation impossible hors d'un tour."
   empty_task: "La tâche du sous-agent est vide : décris-la dans l'argument « task »."

@@ -43590,6 +43590,55 @@ def s_parcours_v9_evaluation(r: Run) -> None:
         _switch_language(r, "fr")
 
 
+def s_todo_option(r: Run) -> None:
+    """P1: the sub-option « Liste de tâches » of the tools brick and its warning with a local
+    model (the fake llama-server, chosen by its button at the diagnostic), never greyed."""
+    page = r.page
+    warning = "HarnessLab n'a pas mesuré si un petit modèle local planifie avant d'agir."
+    _goto_diagnostic(r)
+    row = _card(r, f"server:llama_server/{LLAMA_FILE}")
+    expect(row).to_be_visible(timeout=20_000)
+    seq = r.ev.mark()
+    _unfold(row).get_by_role("button", name="Choisir ce modèle").click()
+    ended = r.ev.wait("model_load_ended", seq, timeout=30)
+    r.check(ended["payload"]["status"] == "ok", "todos : modèle local choisi")
+    r.goto_app()
+    r.launch("native_tools")
+    detail = open_brick(page, "tools")
+    options = detail.locator("details.brick-options")
+    if options.get_attribute("open") is None:
+        options.locator("summary").click()
+    item = detail.locator(".brick-option-item", has_text="Liste de tâches")
+    switch = item.get_by_role("switch")
+    r.check(
+        switch.is_enabled() and not switch.is_checked() and warning not in detail.inner_text(),
+        "todos : option éteinte au départ, sans avertissement",
+    )
+    switch.click()
+    note = item.locator(".brick-option-note")
+    expect(note).to_have_text(warning, timeout=5000)
+    r.check(
+        switch.is_checked() and switch.is_enabled() and note.is_visible(),
+        "todos : un clic l'allume, l'avertissement est écrit, l'option reste utilisable",
+    )
+    r.shot("p1-liste-taches")
+    page.set_viewport_size({"width": 390, "height": 844})
+    note.scroll_into_view_if_needed()
+    box = note.bounding_box()
+    r.check(
+        bool(box) and box["x"] >= 0 and box["x"] + box["width"] <= 390,
+        "todos : avertissement dans la largeur à 390 px",
+        str(box),
+    )
+    r.shot("p1-liste-taches-390")
+    page.set_viewport_size({"width": 1600, "height": 1000})
+    switch.focus()
+    page.keyboard.press("Space")
+    expect(note).to_have_count(0, timeout=5000)
+    r.check(not switch.is_checked(), "todos : éteinte au clavier, l'avertissement disparaît")
+    close_brick(page)
+
+
 SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("setup_screen", s_setup_screen),  # U6: before any choice of model, as `diagnostic_accueil`
     ("diagnostic_accueil", s_diagnostic_accueil),  # A3: before `diagnostic`, which chooses a model
@@ -43740,6 +43789,7 @@ SCENARIOS: list[tuple[str, Callable[[Run], None]]] = [
     ("evaluation_reponses", s_evaluation_reponses),  # V13: the whole texts of the tries
     # V9: after `agent_eval`, which starts from a session without any run.
     ("parcours_v9_evaluation", s_parcours_v9_evaluation),
+    ("todo_option", s_todo_option),  # P1: the to-do list sub-option and its warning
 ]
 
 
