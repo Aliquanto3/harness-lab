@@ -240,3 +240,19 @@
 - Doit montrer : Les trois essais côte à côte, « Mis en forme » puis « Texte brut ».
 - Gestes : clic « Modèles » ; carte du faux modèle dépliée ; clic « Choisir ce modèle… » ; clic « confirmation de l'avertissement » ; clic « Harnais » ; liste des scénarios : « native_tools » ; envoi d'un prompt, « En faire un cas », règle saisie, « Enregistrer », « Ouvrir Évaluation » ; clic « Lancer 3 fois » ; molette jusqu'à la zone capturée ; clic « Texte brut » ; molette jusqu'à la zone capturée
 - Durée : 22 s
+
+## R32 : capturée
+- Fichiers : R32-a.png, R32-b.png
+- Écran : 1600 × 900, thème clair, français, échelle 1,25
+- Doit montrer : Coûts de l'atelier RAG, puis « Détail par appel » : mêmes icônes, mêmes couleurs.
+- Gestes : clic « Modèles » ; carte du faux modèle dépliée ; clic « Choisir ce modèle… » ; clic « confirmation de l'avertissement » ; clic « Harnais » ; brique RAG installée et index construit par les boutons de la carte ; Atelier RAG, « Lancer la chaîne » ; molette jusqu'à la zone capturée ; clic « Harnais » ; saisie de « Bonjour » puis Entrée ; clic « Dépense » ; clic « Détail par appel »
+- Mesure : Couleurs calculées des icônes : ['ico measure-icon measure-duration', 'ico measure-icon measure-cost', 'ico measure-icon measure-energy', 'ico measure-icon measure-carbon']
+- Durée : 57 s
+
+## R33 : capturée
+- Fichiers : R33-a.png
+- Écran : 1920 × 1080, thème clair, français, échelle 1,25
+- Doit montrer : 
+- Gestes : clic « Modèles » ; carte du faux modèle dépliée ; clic « Choisir ce modèle… » ; clic « confirmation de l'avertissement » ; clic « Harnais » ; liste des scénarios : « mcp_lazy » ; détail de la brique MCP ouvert par son nom
+- Mesure : Carte MCP : 2 déclarés · 1 contacté Sort du poste : data.gouv.fr Prend effet au prochain tour Serveurs : 2 activés sur 3 · Lazy loading (chargement à la demande) Glossaire HarnessLab data.gouv.fr RÉSEAU Microsoft Learn RÉSEAU Lazy loading (chargement à la demande) Atelier MCP En bref Un serveur MCP est un programme séparé du harnais, sur le poste ou sur Internet, qui expose ses propres outils | Comment ça mar
+- Durée : 14 s
