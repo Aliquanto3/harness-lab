@@ -27629,7 +27629,10 @@ def _user_docs_suspects(r: Run, folder: Path) -> None:
             "Écarté au clavier : le passage n'est dans aucun extrait, et l'étape le dit",
         )
         page.set_viewport_size({"width": 1280, "height": 720})
-        width = page.evaluate("() => document.documentElement.scrollWidth")
+        # The focus and its wires are drawn again after the resize: the width once settled.
+        width_of = "document.documentElement.scrollWidth"
+        r.poll(lambda: page.evaluate(width_of) <= 1280, 5)
+        width = page.evaluate(width_of)
         r.check(width <= 1280, "1280 × 720 : la page ne déborde pas", f"{width} px")
         page.set_viewport_size({"width": 390, "height": 800})
         width = page.evaluate("() => document.documentElement.scrollWidth")

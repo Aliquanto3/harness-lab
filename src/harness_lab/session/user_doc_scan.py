@@ -222,7 +222,7 @@ class UserDocScan:
         reason = self.unavailable()
         model = self.model()
         offer = download = target = None
-        if reason is not None and s._guardrails_missing is not None:
+        if reason is not None and reason is s._guardrails_missing:
             offer = s._install_offer("guardrails")
         elif reason is not None and model is not None:
             target = f"guardrail:{model.id}"
