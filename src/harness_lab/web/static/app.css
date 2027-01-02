@@ -609,6 +609,61 @@ body.stage-mode.focus-mode .right {
   word-break: break-word;
 }
 
+/* P2: « Tâches de l'agent ». The list scrolls in its own box: never the answer pushed away. */
+.todos {
+  flex: none;
+  align-self: flex-start;
+  box-sizing: border-box;
+  width: 85%;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--rounded-lg);
+  padding: var(--spacing-2) var(--spacing-3);
+  background: var(--color-surface-raised);
+  font: var(--typography-chat-font-weight) var(--typography-chat-font-size) /
+    var(--typography-chat-line-height) var(--typography-chat-font-family);
+}
+
+.todos-title {
+  margin: 0 0 var(--spacing-1);
+}
+
+.todos .todos-list {
+  max-height: min(11rem, 25vh, var(--todos-room, 11rem));
+  overflow: auto;
+}
+
+.todos-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.todos-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-2);
+}
+
+.todos-item .ico {
+  flex: none;
+  margin-top: 0.2em;
+}
+
+.todos-state {
+  flex: none;
+  min-width: 4.5em;
+  font-weight: 600;
+}
+
+.todos-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.todos-item.is-done .todos-text {
+  text-decoration: line-through;
+}
+
 .bubble-user {
   align-self: flex-end;
   background: var(--color-ink-fill); /* story 33, story 31 */

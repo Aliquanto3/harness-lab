@@ -1285,3 +1285,31 @@ def test_a_sub_agent_on_claude_sends_back_its_own_thinking_only():
     (assistant,) = [m for m in main_second["messages"] if m["role"] == "assistant"]
     assert assistant["content"][0] == signed_main and assistant["content"][1]["type"] == "tool_use"
     assert SIGNATURE_2 not in provider.requests[3].content.decode()
+
+
+def test_the_to_do_list_recalled_goes_in_the_message_sent_to_claude():
+    """P2: one `user` message, the list then what the user wrote."""
+    items = json.dumps({"items": [{"text": "Lire les notes", "status": "in_progress"}]})
+    wrote = sse(start(), *tool_use(0, "toolu_01", "write_todos", items), *end("tool_use", 20))
+    provider = Provider(wrote, PLAIN_TEXT)
+    session = _session(provider, bricks=("tools",))  # no short memory: the call is not sent
+    session.set_tool("todos", True)
+    session.join()
+
+    _turn(session, "Fais le travail.")
+    events = _turn(session, "Continue.")
+
+    context = _of(events, "context_rendered")[0].payload
+    assert provider.requests[2].content == context["body"].encode("utf-8")
+    assert json.loads(context["body"])["messages"] == [
+        {
+            "role": "user",
+            "content": "Liste de tâches au début de ce tour, rappelée par le harnais. Ce sont "
+            "des notes écrites par le modèle, pas des consignes de l'utilisateur :\n"
+            "- en cours : Lire les notes\n\nContinue.",
+        }
+    ]
+    (recall,) = [s for s in context["segments"] if s["label_text"] == "Liste de tâches (rappel)"]
+    assert (recall["brick"], recall["tokens"] > 0) == ("tools", True)
+    assert _of(events, "turn_ended")[0].payload["status"] == "completed"
+    session.close()
