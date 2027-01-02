@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import (
@@ -34,6 +35,7 @@ from pydantic import (
     ConfigDict,
     Field,
     SecretStr,
+    ValidationError,
     field_validator,
     model_validator,
 )
@@ -78,6 +80,15 @@ log = logging.getLogger(__name__)
 # Recette du 02/10 (R1): from this total, `/api/diagnostic`'s timing line is a warning,
 # visible in the console of `uv run harness-lab`; below, a debug line.
 SLOW_DIAGNOSTIC_S = 1.0
+
+
+class UserDocIntention(BaseModel):
+    """Q1: a file the learner imports, its content in base64 (no multipart)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=1000)
+    data_base64: str
 
 
 class SelectModelIntention(BaseModel):
@@ -369,10 +380,21 @@ class SelectOtherModelIntention(BaseModel):
     """J5 (SPEC contract 3): `{category, id}`, the model of a category that the brick serves.
     J6: `embedding` too (the index then rebuilt from the card). J14: `compression`, whose ids
     are the variants `rules`, `surprisal`, `abstractive`. S15: `guardrail`, the injection
-    models."""
+    models. J9: `acknowledged`, the warning of a cloud embedding was confirmed, and its
+    `consent_id`, which says what it showed."""
 
     category: Literal["embedding", "reranking", "decision", "compression", "guardrail"]
     id: str = Field(min_length=1, max_length=200)
+    acknowledged: bool = False
+    consent_id: str | None = Field(default=None, max_length=200)
+
+
+class BuildRagIndexIntention(BaseModel):
+    """J9: `acknowledged`, the warning shown before the corpus leaves was confirmed, and its
+    `consent_id`."""
+
+    acknowledged: bool = False
+    consent_id: str | None = Field(default=None, max_length=200)
 
 
 class CompressionCompareIntention(BaseModel):
@@ -1160,6 +1182,67 @@ def create_app(
                 status_code=409, detail=render(refused.reason_text, app_session.language)
             ) from None
 
+    @app.get("/api/user_docs")
+    def user_docs() -> dict[str, object]:
+        """Q1: « Mes documents »: the learner's documents (never their text) and the bounds."""
+        return app_session.user_docs()
+
+    @app.post("/api/user_docs")
+    async def user_docs_import(request: Request) -> dict[str, object]:
+        """Q1: a file `{name, data_base64}`, its text extracted and kept; 409 with the reason
+        when it is refused, 413 when the request alone is too big. The body is counted while it
+        arrives: past the bound nothing is kept of it, and it is read on (up to ten times the
+        bound) only so that the browser gets the answer instead of a cut connection."""
+        bound = app_session.user_doc_body_max()
+        body, seen = bytearray(), 0
+        async for block in request.stream():
+            seen += len(block)
+            if seen <= bound:
+                body += block
+            elif seen > 10 * bound:
+                break
+            else:
+                body.clear()
+        if seen > bound:
+            refused = app_session.refuse_user_doc_body()
+            raise HTTPException(
+                status_code=413, detail=render(refused.reason_text, app_session.language)
+            )
+
+        def imported() -> dict[str, object]:
+            intention = UserDocIntention.model_validate_json(bytes(body))
+            return app_session.import_user_doc(intention.name, intention.data_base64)
+
+        try:
+            return {"document": await run_in_threadpool(imported)}
+        except ValidationError as invalid:
+            errors = invalid.errors(include_url=False, include_context=False, include_input=False)
+            located = [{**e, "loc": ("body", *e["loc"])} for e in errors]
+            raise RequestValidationError(located) from None
+        except SendRefused as refused:
+            raise HTTPException(
+                status_code=409, detail=render(refused.reason_text, app_session.language)
+            ) from None
+
+    @app.delete("/api/user_docs/{doc_id}")
+    def user_docs_erase(doc_id: str) -> dict[str, object]:
+        """Q1: one document erased, and the report of what was deleted; 404 when unknown."""
+        try:
+            return {"report": app_session.erase_user_docs(doc_id)}
+        except LookupError:
+            raise HTTPException(status_code=404, detail=t("user_docs.unknown")) from None
+
+    @app.delete("/api/user_docs/", include_in_schema=False)
+    def user_docs_erase_no_id() -> dict[str, object]:
+        """Q1: an id left empty is no document: without this route, the redirection of the
+        trailing slash would erase them all."""
+        raise HTTPException(status_code=404, detail=t("user_docs.unknown"))
+
+    @app.delete("/api/user_docs")
+    def user_docs_erase_all() -> dict[str, object]:
+        """Q1: « Effacer mes documents »: all of them, and the report of what was deleted."""
+        return {"report": app_session.erase_user_docs()}
+
     @app.get("/api/rag_lab/otel")
     def rag_lab_otel() -> dict[str, object]:
         """V1.2 story 16 (CAP-12): whether the OTLP export can run (the extra, the URL)."""
@@ -1738,7 +1821,12 @@ def create_app(
         model is not on the disk or the memory budget does not allow it (the old one stays)."""
         _diagnostic_class_b()
         try:
-            message_text = app_session.select_other_model(intention.category, intention.id)
+            message_text = app_session.select_other_model(
+                intention.category,
+                intention.id,
+                intention.acknowledged,
+                intention.consent_id,
+            )
         except KeyError:
             raise HTTPException(status_code=422, detail=t("web.other_model_unknown")) from None
         except SendRefused as refused:
@@ -1794,6 +1882,7 @@ def create_app(
                 status_code=409, detail=render(refused.reason_text, app_session.language)
             ) from None
         app_session.use_api_key(intention.id)
+        app_session.embedding_key_changed()
         return shown(answer)
 
     def _unknown_provider() -> HTTPException:
@@ -1840,6 +1929,7 @@ def create_app(
             entry = session.cfg.cloud_model(active.ref)
             if entry is not None and entry.provider_id == intention.provider:
                 app_session.use_api_key(active.ref)
+        app_session.embedding_key_changed()
         app_session.targets_changed()  # L3
         return shown(answer)
 
@@ -2435,11 +2525,12 @@ def create_app(
         return {"accepted": True}
 
     @app.post("/api/intentions/build_rag_index")
-    def build_rag_index() -> dict[str, object]:
+    def build_rag_index(intention: BuildRagIndexIntention | None = None) -> dict[str, object]:
         """Class (b), story 15: outside `idle`, or nothing to build: 409, with the reason.
         « Arrêter » (`stop`) cancels it."""
         try:
-            reason_text = app_session.build_rag_index()
+            asked = intention or BuildRagIndexIntention()
+            reason_text = app_session.build_rag_index(asked.acknowledged, asked.consent_id)
         except KeyError:
             raise HTTPException(status_code=404, detail=t("web.unknown.rag")) from None
         except SendRefused as refused:

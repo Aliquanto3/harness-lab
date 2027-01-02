@@ -21,6 +21,10 @@
 // « Reconstruire l'index » (`rebuild_index`, the existing `build_rag_index` intention) while its
 // index does not fit; the progress and « Arrêter » follow the session's `index_build` state.
 //
+// J9: a cloud embedding shows the page's cloud warning instead of the confirmation in the card
+// (`cloud-warning-open`, `model.warning`) before « Rendre actif » and before every
+// « Reconstruire l'index »; its `consent_id` goes back with the confirmation.
+//
 // S20: a card says what the model is and what can be done; its name opens the shared drawer
 // (detail-drawer.js) with the rest. « Tout télécharger » (`download_all`) is the server's
 // queue: the page draws the `batch` of `/api/other_models` and the `download_batch` position of
@@ -361,7 +365,8 @@ function drawCards() {
 function factList(model, full) {
   const facts = node("ul", "om-facts");
   const fact = (text) => facts.append(node("li", "", text));
-  fact(model.files_mb === null ? t(`${T}.cards.size_none`) : t(`${T}.cards.size`, { size: model.files_mb }));
+  if (model.price_text) fact(model.price_text); // J9: no file, a price
+  else fact(model.files_mb === null ? t(`${T}.cards.size_none`) : t(`${T}.cards.size`, { size: model.files_mb }));
   if (full) {
     if (model.hosting === "local") {
       fact(
@@ -554,6 +559,10 @@ function drawActivation(card, foot, el) {
   button.setAttribute("aria-label", t(`${T}.cards.make_active_named`, { name: model.name_text }));
   button.addEventListener("click", () => {
     if (button.getAttribute("aria-disabled") === "true") return;
+    if (model.warning) {
+      askCloud(model, button, () => makeActive(model, confirmed(model)));
+      return;
+    }
     view.confirming = model.key;
     view.notices.delete(model.key);
     drawCards();
@@ -564,8 +573,16 @@ function drawActivation(card, foot, el) {
   }
 }
 
-async function makeActive(model) {
-  const answer = await send("/api/intentions/select_other_model", { category: model.category, id: model.key.split(":", 2)[1] });
+// J9: what leaves the workstation, in the page's cloud warning; nothing is sent before it is
+// confirmed.
+function askCloud(model, opener, confirm) {
+  document.dispatchEvent(new CustomEvent("cloud-warning-open", { detail: { warning: model.warning, opener, confirm } }));
+}
+
+const confirmed = (model) => ({ acknowledged: true, consent_id: model.warning.consent_id });
+
+async function makeActive(model, consent = {}) {
+  const answer = await send("/api/intentions/select_other_model", { category: model.category, id: model.key.split(":", 2)[1], ...consent });
   view.confirming = null;
   if (answer.ok) {
     view.notices.set(model.key, { text: answer.message ?? "", error: false });
@@ -595,7 +612,8 @@ function drawRebuild(model, foot, el, stoppable) {
   button.setAttribute("aria-label", t(`${T}.cards.rebuild_index_named`, { name: model.name_text }));
   button.addEventListener("click", () => {
     if (button.getAttribute("aria-disabled") === "true") return;
-    rebuild(model);
+    if (model.warning) askCloud(model, button, () => rebuild(model, confirmed(model)));
+    else rebuild(model);
   });
   foot.append(button);
   el.append(node("p", "om-reason", t(`${T}.cards.rebuild_index_note`)));
@@ -604,13 +622,14 @@ function drawRebuild(model, foot, el, stoppable) {
   }
 }
 
-async function rebuild(model) {
+async function rebuild(model, consent = {}) {
   view.notices.delete(model.key);
   view.rebuildKey = model.key;
-  const answer = await send("/api/intentions/build_rag_index", {});
+  const answer = await send("/api/intentions/build_rag_index", consent);
   if (!answer.ok) {
     view.rebuildKey = null;
     view.notices.set(model.key, { text: answer.detail, error: true });
+    await refresh(); // the warning to confirm may have changed
   }
   drawCards();
 }

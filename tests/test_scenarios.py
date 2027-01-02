@@ -39,7 +39,7 @@ def test_real_content_loads_and_every_scenario_launches():
     ids = [s["id"] for m in program["modules"] for s in m["scenarios"]]
     ids += [s["id"] for s in program["transverse"]]
     # Story 21: FR-38's order, then the hosting and business scenarios (test_program.py).
-    assert len(ids) == 33 and ids[0] == "bare_llm"
+    assert len(ids) == 34 and ids[0] == "bare_llm"
     assert ids[-4:] == ["data_flows", "soc", "iam", "sovereignty"]
     assert len(program["modules"]) == 11  # E1: the module « Sécurité »
     # Lot E (E2): the annex, outside the modules and their durations, is launched like the rest;
@@ -439,7 +439,7 @@ def test_a_failing_scenario_refresh_never_blocks_the_load_end(tmp_path, monkeypa
 def test_every_scenario_has_a_short_todo_text_in_each_language(lang):
     path = config.localized_path(config.content_dir(), "scenarios.yaml", lang)
     scenarios = yaml.safe_load(path.read_text(encoding="utf-8"))["scenarios"]
-    assert len(scenarios) == 37
+    assert len(scenarios) == 38
     for scenario_id, scenario in scenarios.items():
         todo = scenario.get("todo_text")
         assert isinstance(todo, str) and todo.strip(), (lang, scenario_id)
@@ -461,7 +461,7 @@ def test_scenario_changed_program_carries_todo_text():
     booted_session(FakeEngine())
     program = _latest("scenario_changed")["program"]
     entries = [s for m in program["modules"] for s in m["scenarios"]] + program["transverse"]
-    assert len(entries) == 33
+    assert len(entries) == 34
     by_id = {s["id"]: s["todo_text"] for s in entries}
     assert by_id["bare_llm"] == "Envoyez le prompt et voyez si le modèle connaît l'heure."
     assert all(by_id.values())
@@ -480,7 +480,7 @@ def test_every_scenario_has_three_blocks_of_the_right_length_and_no_description(
     path = config.localized_path(config.content_dir(), "scenarios.yaml", lang)
     scenarios = yaml.safe_load(path.read_text(encoding="utf-8"))["scenarios"]
     low, high = BRIEF_WORDS[lang]
-    assert len(scenarios) == 37
+    assert len(scenarios) == 38
     for scenario_id, scenario in scenarios.items():
         assert "description_text" not in scenario, (lang, scenario_id)
         brief = scenario["brief"]
@@ -585,7 +585,8 @@ def test_model_need_is_validated_and_absent_by_default():
     from harness_lab.scenarios import Scenario
 
     session = booted_session(FakeEngine())
-    assert all(s.model_need is None for s in session._scenarios.scenarios.values())
+    needs = {i: s.model_need for i, s in session._scenarios.scenarios.items() if s.model_need}
+    assert needs == {"invoice": "cloud_priced"}  # K6
     data = session._scenarios.scenarios["native_tools"].model_dump()
     assert Scenario.model_validate({**data, "model_need": "cloud"}).model_need == "cloud"
     with pytest.raises(ValueError):
@@ -673,4 +674,39 @@ def test_a_scenario_without_a_need_is_unchanged_and_the_entry_is_translated():
         "reason_text": "This scenario needs a cloud model that declares its prices; the active "
         "model runs on this computer. To follow it, load a cloud model with prices.",
     }
+    session.close()
+
+
+def test_the_invoice_tour_counts_the_fifth_turn_right_after_the_clearing():
+    """K6: « La facture »: short memory and system prompt only, the four prompts Anaël validated,
+    then the first one again; the input grows, then is back where it started."""
+    session = booted_session(FakeEngine())
+    program = session._scenarios.program
+    module = next(m for m in program if "invoice" in m.scenarios)
+    assert module.scenarios == ["cache_read", "cache_prefix", "invoice", "cache_claude"]
+    assert module.duration_min == 30
+    scenario = session._scenarios.scenarios["invoice"]
+    assert scenario.title_text == "La facture"
+    assert scenario.bricks == ["short_memory", "system_prompt"]
+    assert scenario.prompts == [
+        "Explique en cinq lignes ce qu'est un token.",
+        "Donne un exemple avec la phrase : Le chat dort.",
+        "Pourquoi l'entrée et la sortie n'ont-elles pas le même prix ?",
+        "Résume tout en une phrase.",
+    ]
+    assert all(g.optional for g in scenario.guide_steps or [])
+    session.launch_scenario("invoice")
+    session.join()
+
+    def input_tokens(prompt: str) -> int:
+        return _run(session, prompt)["model_call_ended"][0]["prompt_tokens"]
+
+    sizes = [input_tokens(p) for p in scenario.prompts]
+    assert sizes == sorted(set(sizes)), sizes  # strictly growing
+    session.guide_signal("spend_opened")
+    assert session.guide_payload()["current"] == 6  # « Vider la conversation »
+    session.clear_conversation()
+    assert session.guide_payload()["current"] == 7  # the clearing goes on with the tour
+    assert input_tokens(scenario.prompts[0]) == sizes[0]
+    assert [s["done"] for s in session.guide_payload()["steps"]] == [True] * 8
     session.close()

@@ -48,6 +48,7 @@ STEPS = {
 STEPS_V9 = {
     "cache_read": 4,
     "cache_prefix": 6,
+    "invoice": 8,
     "cache_claude": 4,
     "eval_fail": 3,
     "eval_case": 5,
@@ -489,9 +490,9 @@ def test_the_vocabulary_is_the_one_app_js_reads():
 
 @pytest.mark.parametrize("lang", ["fr", "en", "de"])
 def test_every_scenario_present_or_future_has_a_tour(lang):
-    """V9: 37 scenarios today; a new one comes with its tour."""
+    """V9: 38 scenarios today; a new one comes with its tour."""
     content = _real(lang)
-    assert len(content.scenarios) >= 37
+    assert len(content.scenarios) >= 38
     assert [i for i, s in content.scenarios.items() if not s.guide_steps] == []
 
 

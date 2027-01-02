@@ -59,6 +59,21 @@ session:
     model_mismatch: "Indisponible : le fichier {names} de {folder} n'est pas le modèle {noun} déclaré ({label}, {size} Mo attendus). Cliquez sur « Télécharger » pour le remplacer.{tail}"
     model_absent: "Indisponible : modèle absent. Le modèle {noun} {label} ({size} Mo) n'est pas sur le poste. Cliquez sur « Télécharger », ou copiez à la main {names} dans {folder}, puis cliquez de nouveau sur « Télécharger ».{tail}"
     works_without_reranking: " Le RAG fonctionne sans reranking."
+    # J9 : embedding cloud de la brique.
+    cloud:
+      unavailable: "Recherche indisponible. {reason} L'index reste sur le disque, et aucun modèle local ne prend le relais."
+      blocked: "{reason} Choisissez un autre modèle d'embedding sur la page Modèles, onglet « Autres modèles »."
+      search_failed: "Recherche indisponible. {reason} Le tour continue sans extraits RAG."
+      search_stopped: "Recherche arrêtée : la question n'est pas partie."
+      index_absent: "Indisponible : index absent ({path}). {build}."
+      other_model: "Indisponible : l'index a été construit avec le modèle d'embedding « {built_id} » ({built_dims} dimensions), alors que la brique RAG utilise {model}, à {dims} dimensions. {build} pour le reconstruire."
+      declaration_changed: "Indisponible : la déclaration de {model} a changé depuis la construction de l'index (fournisseur, adresse, modèle ou préfixe). {build} pour le reconstruire."
+      sends: "Embedding cloud : chaque question posée avec cette brique part chez {provider}, pour {model}."
+      excluded:
+        one: "{count} document réservé RH non indexé : il ne quitte pas ce poste. Ceux de thème RH ouverts à tous sont envoyés."
+        other: "{count} documents réservés RH non indexés : ils ne quittent pas ce poste. Ceux de thème RH ouverts à tous sont envoyés."
+      outage: "Dernier appel sans réponse utilisable. {reason} La prochaine question réessaiera ; l'index est gardé."
+      build_lost: "Construction non aboutie : {cost} déjà facturés par {provider}, comptés dans la dépense de la séance."
     section_invalid: La section [rag.embedding] est invalide.
     declaration_invalid: La déclaration du modèle d'embedding est invalide.
     build: Cliquez sur « Construire l'index » sur la carte RAG
@@ -92,6 +107,7 @@ session:
     model: Modèle
     model_sub: Modèle (sous-agent)
     embedding: "Modèle d'embedding {model}, processus local"
+    embedding_cloud: "Modèle d'embedding {model}, hors du poste"
     reranking: "Modèle de reranking {model}, processus local"
     compressor: "{label}, bibliothèque dans le processus du harnais, hors ligne"
   outbound:
@@ -1162,6 +1178,13 @@ config:
     choice_withdrawn: "« {model} » n'est plus proposé par le fournisseur {provider} : il manque à sa dernière liste lue."
     choice_excluded: "« {model} » de {provider} n'est pas proposé comme modèle de texte : son nom désigne un autre type de modèle."
     choice_invalid: "« {model} » de {provider} ne peut pas servir : sa description dans la liste du fournisseur est inutilisable ({fields})."
+  cloud_embedding:
+    invalid: "Embedding cloud « {name} » écarté : déclaration invalide ({fields}).{reasons} Le prix (pricing) est obligatoire. Corrigez harness-lab.toml ou settings.json, puis relancez HarnessLab."
+    unknown_provider: "Embedding cloud « {name} » écarté : le fournisseur « {provider_id} » n'est pas déclaré ou sa déclaration est invalide. Corrigez provider_id dans harness-lab.toml ou settings.json, puis relancez HarnessLab."
+    provider_disabled: "Embedding cloud « {name} » écarté : son fournisseur « {provider_id} » est désactivé (enabled = false)."
+    disabled: "Embedding cloud « {name} » désactivé dans harness-lab.toml ou settings.json (enabled = false)."
+    duplicate: "Embedding cloud « {name} » écarté : un autre modèle d'embedding porte déjà cet id. Renommez-le dans harness-lab.toml ou settings.json, puis relancez HarnessLab."
+    withdrawn: "L'embedding cloud « {name} » que vous aviez choisi n'est plus déclaré dans la configuration."
   cloud_quota: "Indisponible : le quota de {tpm} tokens par minute ne laisse pas de place au contexte une fois la réponse réservée ({reserve} tokens)."
   rag_embedding:
     absent: "La section [rag.embedding] de harness-lab.toml est absente : elle nomme le modèle d'embedding. Rétablissez-la, puis relancez HarnessLab (la configuration n'est lue qu'au lancement)."
@@ -1977,9 +2000,32 @@ rag:
     null_vector: "la question ne donne aucun vecteur exploitable (vecteur nul)"
     closed: "l'index est fermé"
 
+# Q1, « Mes documents » (`rag/user_docs.py`, `rag/doc_reader.py`): why a file is not taken.
+user_docs:
+  mismatch: "Le contenu ne correspond pas à l'extension."
+  pdf_unavailable: "La lecture des PDF n'est pas encore disponible : importez le texte, du Markdown ou un fichier Word."
+  format: "Ce type de fichier n'est pas accepté : importez un fichier {formats}."
+  too_big: "Ce fichier est trop gros : {max} Mo au plus par fichier."
+  too_many: "Vous avez déjà {max} documents, le maximum : effacez-en un avant d'en importer un autre."
+  too_long: "Ce document est trop long : il reste {left} caractères sur les {max} permis pour tous vos documents. Effacez-en un ou importez un texte plus court."
+  timeout: "La lecture du document a dépassé {seconds} s : elle a été arrêtée."
+  memory: "La lecture du document demandait trop de mémoire : elle a été arrêtée."
+  damaged: "Le document n'a pas pu être lu : il est abîmé ou protégé."
+  dtd: "Le document contient des déclarations XML (DTD ou entités) qui ne sont pas acceptées."
+  too_heavy: "Le document est trop gros une fois décompressé : il n'a pas été lu."
+  encoding: "L'encodage du texte n'est pas reconnu : enregistrez le fichier en UTF-8."
+  no_text: "Ce document ne contient aucun texte."
+  busy: "Un autre document est en cours de lecture : réessayez dans quelques secondes."
+  reader_failed: "La lecture n'a pas pu démarrer sur ce poste."
+  erased_meanwhile: "Vos documents ont été effacés pendant cette lecture : celui-ci n'a pas été gardé. Importez-le à nouveau si vous en avez besoin."
+  not_written: "Le texte du document n'a pas pu être enregistré sur ce poste : vérifiez l'espace libre."
+  bad_data: "Le fichier reçu est illisible (base64 invalide)."
+  unknown: "Document inconnu."
+
 # `scripts/build_rag_index.py`: always printed in English (`msg(key, "en")`); `--lang` is
 # the index's language, never the terminal's.
 build_rag_index:
+  cloud_from_card: "« {model} » est un embedding cloud : ce script n'envoie rien. Construisez son index depuis la carte RAG ou la page Modèles, où l'avertissement se confirme."
   description: "Construit l'index RAG (sqlite-vec) du corpus de démonstration."
   help_model: "Identifiant d'un embedding déclaré ([rag.embedding] ou [[rag_lab.embeddings]]), ou chemin du GGUF de l'embedding actif de la brique (par défaut : celui de settings.json, sinon [rag.embedding], fichier pris dans le dossier des modèles). Le fichier doit être celui déclaré (même taille, même sha256 s'il est renseigné)."
   help_download: "Télécharge d'abord les fichiers manquants de [rag.embedding]."
@@ -2662,6 +2708,11 @@ models:
   embedding:
     wrong_dims: "le modèle produit des vecteurs de {found} dimensions, alors que [rag.embedding] en déclare {declared}"
     not_pooled: "le modèle ne rend pas un vecteur par texte (pooling absent ou « none » dans ses métadonnées GGUF) : ce n'est pas un modèle d'embedding de phrases"
+    cloud_key_missing: "Demande une clé {provider} : à saisir dans l'onglet LLM de la page Modèles, carte du fournisseur."
+    cloud_key_host_changed: "Clé {provider} à ressaisir dans l'onglet LLM de la page Modèles : l'adresse du fournisseur a changé."
+    cloud_cancelled: "Envoi arrêté avant le départ du lot."
+    cloud_incomplete: "Réponse de {provider} inutilisable : il manque des vecteurs, ou ils sont illisibles."
+    cloud_wrong_dims: "Le modèle {model} rend des vecteurs de {found} dimensions, alors que [[cloud.embeddings]] en déclare {declared}."
     fastembed_dims: "le modèle fastembed rend des vecteurs qui n'ont pas {dims} dimensions ([rag_lab.fastembed] dims)"
   reranker:
     embedding_pooling: "le fichier déclare le pooling {pooling} dans ses métadonnées GGUF, pas RANK (4) : c'est un modèle d'embedding, pas un modèle de reranking"
@@ -3030,6 +3081,7 @@ other_models:
     compression_abstractive: "Compression par résumé : le modèle actif réécrit le texte"
   roles:
     embedding: "Transforme un texte en vecteur pour retrouver les extraits proches : sert au retrieval (recherche)."
+    embedding_cloud: "Transforme un texte en vecteur, chez {provider} : à la construction de l'index, les extraits des documents ouverts à tous quittent le poste ; ensuite, chaque question."
     reranking: "Relit chaque extrait trouvé avec la question et les remet dans l'ordre de leur utilité."
     decision_classifier: "Un petit classifieur local qui juge si un extrait répond à la question, pour le routeur et le contrôle d'ancrage."
     decision_cloud: "La même décision, confiée à l'API de décision d'OpenRouter : la question et les extraits quittent le poste."
@@ -3041,6 +3093,7 @@ other_models:
     compression_abstractive: "Le modèle de langage actif réécrit chaque texte en moitié moins de mots. Avec un modèle cloud, chaque texte compressé part chez le fournisseur."
   used_by:
     rag_search: Brique RAG (recherche)
+    rag_search_cloud: "Brique RAG (recherche) ; pas l'atelier RAG dans cette version"
     rag_lab_brick_embedding: "Atelier RAG (option « Modèle de la brique »)"
     rag_lab_embedding_stage: Atelier RAG (étape Embedding)
     rag_lab_fastembed: Atelier RAG (étape Embedding, modèle fastembed)
@@ -3094,6 +3147,11 @@ other_models:
     index_ready: "L'index de ce modèle est déjà construit : la brique RAG reste disponible, rien à reconstruire."
     seconds: "{n} s"
     minutes: "{n} min"
+  cloud:
+    unacknowledged: "Rien n'est parti : avertissement non confirmé. Lisez ce qui quitte le poste, puis confirmez."
+    brick_only: "Réservé à la brique RAG dans cette version."
+    changed: "Rien n'est parti : ce que montrait l'avertissement a changé (modèle, langue ou corpus). Relisez-le, puis confirmez."
+    price: "Prix : {price} par million de tokens envoyés, relevé le {checked}"
   undeclared_roles:
     embedding: Embedding (lu dans l'en-tête du fichier)
     reranking: Reranking (lu dans l'en-tête du fichier)

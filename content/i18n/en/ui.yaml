@@ -25,6 +25,15 @@ common:
   unreachable: "HarnessLab does not answer: reload the page."
   refused_http: "Refused (HTTP {status})."
   count:
+    text_char:
+      one: "{count} character"
+      other: "{count} characters"
+    doc_erased:
+      one: "{count} document erased"
+      other: "{count} documents erased"
+    file_left:
+      one: "{count} file not erased"
+      other: "{count} files not erased"
     token:
       one: "{count} token"
       other: "{count} tokens"
@@ -1370,6 +1379,9 @@ main:
       rag_lab_model_loaded: "RAG workshop: model loaded"
       rag_lab_stage_ended: "RAG workshop: step ended"
       rag_lab_run_ended: "RAG workshop: run ended"
+      user_doc_added: "My documents: document imported"
+      user_doc_refused: "My documents: document refused"
+      user_docs_erased: "My documents: erasure"
     model_load_status:
       ok: "loaded"
       restored: "back to the previous model"
