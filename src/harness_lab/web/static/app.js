@@ -1717,6 +1717,8 @@ function brickDetail(brick) {
   if (brick.id === "hooks") card.append(...permissionParts(brick, { t, post: postIntention, render }));
   if (brick.always_text) card.appendChild(el("p", "brick-reason brick-always", brick.always_text));
   if (brick.note_text) card.appendChild(el("p", "brick-note", brick.note_text));
+  // J9: a cloud embedding: what leaves, the documents not indexed, the last failure.
+  for (const text of brick.index_notes ?? []) card.appendChild(el("p", "brick-note brick-index-note", text));
   // AD-9 (E089): a public MCP server whose live tools drift from its snapshot, outside the
   // options so that it is seen.
   for (const option of brick.id === "mcp" ? brick.options || [] : []) {
@@ -1896,7 +1898,11 @@ function downloadParts(brick) {
     const body = { target: brick.download.target };
     offer = { label: brick.download.label_text, key: "download", run: () => ragAction("/api/intentions/download_model", body) };
   } else if (brick.build_index) {
-    offer = { label: brick.build_index.label_text, key: "build", run: () => ragAction("/api/intentions/build_rag_index", {}) };
+    const { label_text: label, warning } = brick.build_index;
+    const build = (body) => ragAction("/api/intentions/build_rag_index", body);
+    // J9: a cloud embedding receives the corpus: its warning first, once per session.
+    const ask = () => openCloudWarning({ warning, opener: `build:${brick.id}`, confirm: () => build({ acknowledged: true }) });
+    offer = { label, key: "build", run: warning ? ask : () => build({}) };
   }
   // The last failure stays said while the card still offers an action (AD-1: from the event).
   const notice = store.ragNotice && !brick.available && offer ? [noticeLine(store.ragNotice)] : [];
@@ -3187,14 +3193,16 @@ function openCloudWarning(model) {
 function bindCloudWarning() {
   const dialog = document.getElementById("cloud-warning");
   dialog.addEventListener("close", () => {
+    const opener = warningModel?.opener; // J9: the focus key of the button that asked
     warningModel = null;
-    document.getElementById("model-picker").focus();
+    (opener ? document.querySelector(`[data-focus-key="${opener}"]`) : document.getElementById("model-picker"))?.focus();
   });
   document.getElementById("cloud-warning-cancel").addEventListener("click", () => dialog.close());
   document.getElementById("cloud-warning-confirm").addEventListener("click", () => {
     const model = warningModel;
     dialog.close();
-    if (model) selectModel({ kind: "cloud", ref: model.id, acknowledged: true });
+    if (model?.confirm) model.confirm(); // J9
+    else if (model) selectModel({ kind: "cloud", ref: model.id, acknowledged: true });
   });
 }
 

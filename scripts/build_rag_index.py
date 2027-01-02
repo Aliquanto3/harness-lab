@@ -91,12 +91,18 @@ def main(
         return _fail(render(error_text, TERMINAL) if error_text else _en("embedding_invalid"))
     # J6: the brick's active embedding, or the declared one `--model` names by its id; any
     # other `--model` is the path of the active model's file, as before.
-    model = active_models.resolve_embedding(cfg).active or model
+    choice = active_models.resolve_embedding(cfg)
     chosen = active_models.embedding_candidates(cfg).get(args.model or "")
     if chosen is not None:
         if Path(args.model).is_file():  # a file of the same name: the id wins, said
             print(_en("id_over_path", value=args.model))
         model, args.model = chosen, None
+    else:
+        model = choice.active or model
+        if choice.blocked is not None:  # J9: the cloud embedding chosen was left out
+            return _fail(render(choice.blocked, TERMINAL))
+    if isinstance(model, config.CloudEmbedding):  # J9: confirmed on the page, never here
+        return _fail(_en("cloud_from_card", model=model.label_text))
     try:
         content = load_rag_content(args.lang)
     except (OSError, ValueError, ValidationError) as exc:

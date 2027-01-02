@@ -19,7 +19,13 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from harness_lab import config
-from harness_lab.config import EmbeddingModel, GuardrailModel, LocalModelSpec, RerankerModel
+from harness_lab.config import (
+    CloudEmbedding,
+    EmbeddingModel,
+    GuardrailModel,
+    LocalModelSpec,
+    RerankerModel,
+)
 from harness_lab.guardrails.availability import model_installed
 from harness_lab.messages import Message
 from harness_lab.models.download import missing_files
@@ -77,21 +83,24 @@ def resolve_reranker(
 class EmbeddingChoice:
     """J6: `active`, the embedding the brick serves; `declared`, `[rag.embedding]`'s (the
     shipped index's model, and the workshop's « declared » option, D1 A); `stale`, as for
-    the reranker."""
+    the reranker. J9: `blocked`, why the cloud embedding chosen was left out of the
+    configuration (its provider disabled…): `active` is then `None`, never a local model."""
 
-    active: EmbeddingModel | None
+    active: EmbeddingModel | CloudEmbedding | None
     declared: EmbeddingModel | None
     stale: str | None
+    blocked: str | None = None
 
 
-def embedding_candidates(cfg: config.Config) -> dict[str, EmbeddingModel]:
+def embedding_candidates(cfg: config.Config) -> dict[str, EmbeddingModel | CloudEmbedding]:
     """J6: every embedding the brick may serve, by id: `[rag.embedding]`, then
-    `[[rag_lab.embeddings]]` (fastembed is never one: the workshop's only)."""
-    candidates: dict[str, EmbeddingModel] = {}
+    `[[rag_lab.embeddings]]` (fastembed is never one: the workshop's only), then J9's
+    `[[cloud.embeddings]]`."""
+    candidates: dict[str, EmbeddingModel | CloudEmbedding] = {}
     declared, _ = cfg.rag_embedding
     if declared is not None:
         candidates[declared.id] = declared
-    for model in cfg.rag_lab_embeddings[0]:
+    for model in (*cfg.rag_lab_embeddings[0], *cfg.cloud_embeddings[0]):
         candidates.setdefault(model.id, model)
     return candidates
 
@@ -106,6 +115,9 @@ def resolve_embedding(
         return EmbeddingChoice(declared, declared, None)
     chosen = embedding_candidates(cfg).get(wanted)
     if chosen is None:
+        blocked = cfg.cloud_embedding_set_aside(wanted)
+        if blocked is not None:
+            return EmbeddingChoice(None, declared, None, blocked)
         return EmbeddingChoice(declared, declared, wanted)
     return EmbeddingChoice(chosen, declared, None)
 
@@ -152,7 +164,7 @@ def index_path(cfg: config.Config, model_id: str, lang: str = config.DEFAULT_LAN
     return config.data_dir() / INDEX_FOLDER / f"rag_index.{name}{suffix}.sqlite"
 
 
-def built_by(path: Path, model: EmbeddingModel) -> bool:
+def built_by(path: Path, model: EmbeddingModel | CloudEmbedding) -> bool:
     """J6: the index at `path` exists and was built by `model` (its id and dimensions)."""
     from harness_lab.rag import index as rag_index
 
@@ -165,7 +177,9 @@ def built_by(path: Path, model: EmbeddingModel) -> bool:
     return meta.embedding_model_id == model.id and meta.dims == model.dims
 
 
-def index_fits(path: Path, model: EmbeddingModel, chunks: list[Any], max_chars: int) -> bool:
+def index_fits(
+    path: Path, model: EmbeddingModel | CloudEmbedding, chunks: list[Any], max_chars: int
+) -> bool:
     """J6: the index at `path` is `model`'s and up to date with `chunks` (the corpus cut at
     `max_chars`): making `model` active needs no rebuild."""
     from harness_lab.rag import index as rag_index
@@ -269,10 +283,19 @@ def record(category: str, model_id: str, unsaved: MutableMapping[str, str]) -> E
 
 
 def index_absent(
-    model: EmbeddingModel, declared: EmbeddingModel | None, path: Path, build: str, lang: str
+    model: EmbeddingModel | CloudEmbedding,
+    declared: EmbeddingModel | None,
+    path: Path,
+    build: str,
+    lang: str,
 ) -> tuple[str, Message]:
     """J6: the index absent, and how to build it: from the card or by the script (with
-    `--model <id>` for another model than `[rag.embedding]`)."""
+    `--model <id>` for another model than `[rag.embedding]`). J9: from the card only for a
+    cloud model, whose warning the script does not show."""
+    if isinstance(model, CloudEmbedding):
+        return "absent", Message(
+            "session.rag.cloud.index_absent", path=config.shown_path(path), build=build
+        )
     script = "scripts/build_rag_index.py"
     if declared is not None and model.id != declared.id:
         script += f" --model {model.id}"
@@ -285,8 +308,8 @@ def index_absent(
 
 def build_unchanged(
     cfg: config.Config,
-    model: EmbeddingModel,
-    previous: EmbeddingModel | None,
+    model: EmbeddingModel | CloudEmbedding,
+    previous: EmbeddingModel | CloudEmbedding | None,
     path: Path,
     lang: str,
 ) -> Message:
@@ -301,7 +324,9 @@ def build_unchanged(
     return Message("other_models.active.embedding_unchanged", unchanged=unchanged, hint=hint)
 
 
-def download_target(declared: EmbeddingModel | None, model: EmbeddingModel, brick: str) -> str:
+def download_target(
+    declared: EmbeddingModel | None, model: EmbeddingModel | CloudEmbedding, brick: str
+) -> str:
     """J6: the `download_model` target of the brick's `model`: `brick` (`rag_embedding`) for
     `[rag.embedding]`'s, else its workshop target."""
     if declared is None or declared.id == model.id:

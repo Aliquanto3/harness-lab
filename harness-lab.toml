@@ -605,6 +605,54 @@ notes_text = "Scaleway n'a pas de plafond de dépense dur, seulement une alerte 
 terms_checked = "2026-12-20"
 defaults = { stream_usage = true, sampling = ["temperature", "top_p"] }
 
+# Embeddings cloud (J9, AD-40), pour la brique RAG seulement ; l'atelier les ouvrira plus tard.
+# Chaque entrée hérite de son fournisseur (provider_id) l'adresse, la clé, l'hébergement et la
+# politique de données : aucun hôte nouveau. Obligatoires : id (unique parmi tous les
+# embeddings, locaux compris), provider_id, model, dims, max_tokens et pricing (prix d'entrée
+# en dollars par million de tokens, avec sa date) ; sans eux, l'entrée est écartée au
+# chargement, avec la raison sur la page Modèles. batch_max_inputs : extraits par requête.
+# query_prefix et passage_prefix : ajoutés devant la question et chaque extrait. enabled =
+# false retire l'entrée. Dans settings.json, elles fusionnent par id (cloud.embeddings).
+# Seuls les extraits des documents dont l'audience est « all » sont envoyés.
+# Chiffres relus le 2027-01-02 sur les pages officielles nommées ; aucun appel d'API.
+# mistral-embed : docs.mistral.ai/models/mistral-embed-23-12 (prix, contexte « 8K », offre
+# « Premier ») et docs.mistral.ai/inference/embeddings/text-embeddings (1 024 dimensions).
+[[cloud.embeddings]]
+id = "mistral_embed"
+provider_id = "mistral"
+model = "mistral-embed"
+dims = 1024
+max_tokens = 8000
+batch_max_inputs = 32
+license = "Premier (modèle propriétaire de Mistral AI)"
+pricing = { input_usd_per_mtok = 0.1, checked = 2027-01-02 }
+
+# gemini-embedding-001 : aistudio.google.com/docs/pricing (offre payante ; une offre gratuite
+# existe), aistudio.google.com/docs/models/gemini-embedding-001 (2 048 tokens, 3 072 dimensions
+# par défaut) et aistudio.google.com/docs/openai (point compatible OpenAI). gemini-embedding-2
+# n'est pas déclaré : il rend un seul vecteur pour plusieurs textes.
+[[cloud.embeddings]]
+id = "gemini_embedding_001"
+provider_id = "google"
+model = "gemini-embedding-001"
+dims = 3072
+max_tokens = 2048
+batch_max_inputs = 32
+license = "service, conditions de l'API Gemini"
+pricing = { input_usd_per_mtok = 0.15, checked = 2027-01-02 }
+
+# text-embedding-3-small : developers.openai.com/api/docs/models/text-embedding-3-small (prix)
+# et developers.openai.com/api/docs/guides/embeddings (1 536 dimensions, 8 192 tokens).
+[[cloud.embeddings]]
+id = "text_embedding_3_small"
+provider_id = "openai"
+model = "text-embedding-3-small"
+dims = 1536
+max_tokens = 8192
+batch_max_inputs = 64
+license = "service, conditions d'OpenAI"
+pricing = { input_usd_per_mtok = 0.02, checked = 2027-01-02 }
+
 # Préréglage Groq : le plus rapide ; tous ses modèles gèrent l'appel d'outils.
 # gpt-oss raisonne toujours : réserve de 1 536 tokens. Quota de 8 000 tokens par minute :
 # fenêtre de 4 000 (tpm // 2), donc 2 464 tokens utilisables. Les 8 000 tokens par minute

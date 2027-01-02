@@ -815,9 +815,11 @@ class DownloadOffer(BaseModel):
 
 
 class IndexBuildOffer(BaseModel):
-    """Story 15: « Construire l'index » on the RAG card, once its model is there."""
+    """Story 15: « Construire l'index » on the RAG card, once its model is there. J9:
+    `warning`, to confirm first when the corpus leaves the workstation."""
 
     label_text: str
+    warning: dict[str, Any] | None = None
 
 
 class RerankOption(BaseModel):
@@ -989,6 +991,8 @@ class BrickState(BaseModel):
     # Story 15, `rag` brick: offered when the embedding model's files are missing (AD-21).
     download: DownloadOffer | None = None
     build_index: IndexBuildOffer | None = None
+    # J9, `rag` brick with a cloud embedding: what leaves, what is not indexed, the last outage.
+    index_notes: list[str] = []
     # Story 16, `rag` brick: the reranking sub-option (None: no RAG content).
     rerank: RerankOption | None = None
     # Story 23, `tools` and `mcp` bricks: what leaves the workstation and where to read it.

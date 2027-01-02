@@ -46,6 +46,17 @@ warning:
       label_text: Bedingungen geprüft am
       row_text: "{libelle} {valeur}."
 
+embedding_warning:
+  title_text: Dieses Embedding läuft außerhalb Ihres Arbeitsplatzes
+  sent_text: >-
+    Was hinausgeht: beim Erstellen des Index die Auszüge der für alle offenen Dokumente;
+    danach, in jeder Runde mit dem RAG-Baustein, Ihre Frage. Empfänger: {fournisseur},
+    {hebergement}.
+  unseen_text: >-
+    Was nicht hinausgeht: die nur für HR bestimmten Dokumente. Sie werden daher nicht
+    indexiert, und die Suche findet sie nicht.
+  build_confirm_text: Senden und Index erstellen
+
 # Values of `training`, and the mention of a trial offer.
 training_text:
   "yes": "ja, die Prompts dienen dem Training seiner Modelle"

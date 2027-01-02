@@ -22,6 +22,7 @@ from harness_lab.config import DEFAULT_LANGUAGE
 from harness_lab.messages import KeyedError, Message
 from harness_lab.models.embedding import Embedder
 from harness_lab.rag.corpus import Chunk, RagContent, chunk_corpus
+from harness_lab.rag.outbound import indexed
 
 VEC_TABLE = "chunks_vec"
 
@@ -35,6 +36,7 @@ class IndexMeta(NamedTuple):
     corpus_sha256: str = ""  # `corpus_digest` of the chunks indexed
     model_size: int = 0  # the model file's size and sha256, when known at build time
     model_sha256: str = ""
+    excluded_documents: int = 0  # J9: documents a cloud embedding may not read, left out
 
 
 class VecUnavailable(Exception):
@@ -164,6 +166,7 @@ def write_index(
     chunk_max_chars: int,
     model_size: int = 0,
     model_sha256: str = "",
+    excluded_documents: int = 0,
 ) -> IndexMeta:
     """Write the index into `path` (a temporary file first, removed on failure). The
     system refusing to replace `path` because it is open elsewhere: `IndexInUse`."""
@@ -180,6 +183,7 @@ def write_index(
         corpus_digest(chunks),
         model_size,
         model_sha256,
+        excluded_documents,
     )
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
@@ -249,6 +253,7 @@ def read_meta(path: Path) -> IndexMeta:
         corpus_sha256=values.get("corpus_sha256", ""),
         model_size=int(values.get("model_size") or 0),
         model_sha256=values.get("model_sha256", ""),
+        excluded_documents=int(values.get("excluded_documents") or 0),
     )
 
 
@@ -292,17 +297,26 @@ def build_index(
     """Chunk the corpus, embed each passage (title and text) with `embedder`, write the
     index. `model_file`: the model's file, whose size and sha256 go into `meta`.
     `cancelled()` true: `BuildCancelled`, nothing written. `lang`: the corpus's language
-    (languages 4/5), `content` being `rag.yaml` read in it (its titles)."""
-    chunks = chunk_corpus(content, chunk_max_chars, lang)
+    (languages 4/5), `content` being `rag.yaml` read in it (its titles). J9: a cloud embedder
+    gets only the excerpts that may leave the workstation (`outbound.indexed`), by batches of
+    its `batch_max_inputs`."""
+    chunks, excluded = indexed(content, chunk_corpus(content, chunk_max_chars, lang), embedder)
     if not chunks:
         raise ValueError(Message("rag.index.empty_corpus"))
     vectors = []
-    for i, chunk in enumerate(chunks, start=1):
+    step = getattr(embedder, "batch_max_inputs", 1)
+    for start in range(0, len(chunks), step):
         if cancelled is not None and cancelled():
             raise BuildCancelled()
-        vectors += embedder.embed_passages([passage_text(chunk)])
+        batch = chunks[start : start + step]
+        try:
+            vectors += embedder.embed_passages([passage_text(chunk) for chunk in batch])
+        except Exception:
+            if cancelled is not None and cancelled():  # stopped while a batch was waiting
+                raise BuildCancelled() from None
+            raise
         if on_progress is not None:
-            on_progress(i, len(chunks))
+            on_progress(start + len(batch), len(chunks))
     size, sha = 0, ""
     if model_file is not None:
         size, sha = model_file.stat().st_size, file_sha256(model_file)
@@ -315,4 +329,5 @@ def build_index(
         chunk_max_chars=chunk_max_chars,
         model_size=size,
         model_sha256=sha,
+        excluded_documents=excluded,
     )
