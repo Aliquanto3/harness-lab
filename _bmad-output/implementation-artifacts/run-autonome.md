@@ -670,3 +670,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 14:54 · K10 · review · passe 1 lancée (Opus) · 31ba3d66
 - 2027-01-02 14:55 · K2 · review · passe 1 : 3 medium corrigés (glossaire servi sans la liste des libellés, focus perdu, « ? » couvrant le bouton voisin à 390 px), E2E 293/0 ; volets du Harnais coupés à 390 px, antérieur ; CI attendue · 832c2ab3
 - 2027-01-02 15:02 · K10 · review · passe 1 : aucun Important, 4 nits corrigés (écritures GitHub par liste connue, refus dans l'atelier coché, noms des boutons Indice), E2E 94/0 ; recette : défi 2 avec garde-fous, défi 4 avec vraie connexion ; CI attendue · 9deeaa1f
+- 2027-01-02 15:03 · P2 · dev · PR 454 ouverte, E2E 46/0 et 103/0 ; rappel de la liste au modèle fait (compaction par résumé non testée) ; à 390 px environ deux lignes visibles ; second avis lancé · 47a482cb
