@@ -25,11 +25,11 @@ date: 2027-01-02
 
 ## Revue
 
-### Passe 1 (2027-01-02, SHA revu 47a482cb, CI CISTATE)
+### Passe 1 (2027-01-02, SHA revu 47a482cb, CI verte)
 - Important, high, second avis 1 : un appel `write_todos` refusé reste dans l'historique ; le relire levait après le passage à l'état `turn`, et la séance y restait. Corrigé : seul le dernier appel valide compte. Test : tours complets, la séance repasse à `idle`.
 - Important, medium, second avis 2 : liste réécrite pendant le tour, ancienne en tête sans date. Corrigé : rappel daté du début du tour et placé avant les appels du tour. Test à deux écritures, cache compris.
 - Important, medium, second avis 3 : deux messages `user` à la suite, refusés par un gabarit strict (le résumé de compaction, lui, est une paire question et réponse). Corrigé pour tous les chemins, local et cloud, à la source (`_messages`). Tests : gabarit qui refuse deux `user` à la suite, corps envoyé à un fournisseur compatible OpenAI ; Anthropic et Gemini reçoivent les mêmes messages.
-- Important, medium, second avis 4 : mesures ajoutées à `s_todos` en fr, en et de à 1280 × 720, 1366 × 768 et 390 px (volet agrandi). La hauteur de la conversation est la même avec et sans la liste. Comparé à `main` : mêmes hauteurs en quatre volets (fr, parcours guidé : 175, 184 et 0 px ; sans lui : 189 et 226 px) ; à 390 px sans parcours guidé, 189 px sur `main` et 174 px ici, une barre de défilement due au titre. Corrigé (`overflow-wrap`).
+- Important, medium, second avis 4 : mesures ajoutées à `s_todos` en fr, en et de à 1280 × 720, 1366 × 768 et 390 px (volet agrandi). La hauteur de la conversation est la même avec et sans la liste. Comparé à `main` : mêmes hauteurs en quatre volets (fr, parcours guidé : 175, 184 et 0 px ; sans lui : 189 et 226 px) ; à 390 px sans parcours guidé, 189 px sur `main` et 174 px ici, mais 174 px aussi liste masquée : le volet fait 13 px de large, la barre de défilement vient de la réponse (texte différent de celui joué sur `main`), pas de la liste.
 - Nit, low, second avis 5 : formulation et retours à la ligne. Corrigé, trois langues, testé.
 - Nit, low, second avis 6 : tests négatifs doublés de leur contraire ; compaction par résumé et tour à plusieurs écritures testés.
 - Nit, low, second avis 7 : tâches comparées par rang dans l'annonce. Corrigé, sans test propre.
