@@ -1007,7 +1007,7 @@ scenarios:
         retire sans appel : le modèle ne sait plus rien de ce qui a été retiré.
     trainer_notes_text: >-
       Compacter : étape « Résumé de compaction » dans Orchestration, avec ses tokens, sa durée et
-      son coût ; le résumé remplace les échanges dans la conversation (bulle « Résumé (compaction)
+      son coût ; le résumé remplace les échanges dans la conversation (bulle « Compaction (résumé)
       »), puis le message refusé repart seul ; la jauge du cache montre l'appel suivant en
       écriture, cause « compaction ». Fenêtre glissante : aucun appel au modèle, les échanges les
       plus anciens sont retirés (« N échanges retirés »), cause « fenêtre glissante » ; comparez

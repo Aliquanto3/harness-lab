@@ -161,7 +161,7 @@ session:
       mcp_lab: "L'Atelier MCP a occupé le cache du moteur{why}."
       rag_lab: "L'Atelier RAG a occupé le cache du moteur pour sa génération{why}."
       cache_cleared: "Le cache du moteur a été vidé à la demande (bouton « Vider le cache ») : tout le contexte est relu."
-      compaction: "Les anciens échanges ont été résumés (compaction) : l'historique a changé, le moteur relit le contexte à partir de l'historique."
+      compaction: "Compaction : les anciens échanges ont été résumés ; l'historique a changé, le moteur relit le contexte à partir de l'historique."
       sliding_window: "Les échanges les plus anciens ont été retirés (fenêtre glissante) : l'historique a changé, le moteur relit le contexte à partir de l'historique."
       clear_tool_results: "Les anciens résultats d'outils ont été retirés de l'historique : l'historique a changé, le moteur relit le contexte à partir de l'historique."
       compression: "Une variante de compression (surprise ou résumé) a lu avec le modèle et occupé le cache du moteur{why}."
@@ -289,10 +289,10 @@ session:
   # V1.4 story 4 (CAP-5): compaction and sliding window of the short memory.
   compaction:
     request: "Résume notre conversation jusqu'ici."
-    label: "Résumé (compaction)"
+    label: "Compaction (résumé)"
     summarized:
-      one: "{count} échange résumé (compaction)"
-      other: "{count} échanges résumés (compaction)"
+      one: "Compaction : {count} échange résumé"
+      other: "Compaction : {count} échanges résumés"
     removed:
       one: "{count} échange retiré (fenêtre glissante)"
       other: "{count} échanges retirés (fenêtre glissante)"
@@ -2987,7 +2987,7 @@ other_models:
     compression_surprisal: "Compression par surprise : le modèle chargé lit le texte"
     compression_abstractive: "Compression par résumé : le modèle actif réécrit le texte"
   roles:
-    embedding: "Transforme un texte en vecteur pour retrouver les extraits proches : sert à la recherche (retrieval)."
+    embedding: "Transforme un texte en vecteur pour retrouver les extraits proches : sert au retrieval (recherche)."
     reranking: "Relit chaque extrait trouvé avec la question et les remet dans l'ordre de leur utilité."
     decision_classifier: "Un petit classifieur local qui juge si un extrait répond à la question, pour le routeur et le contrôle d'ancrage."
     decision_cloud: "La même décision, confiée à l'API de décision d'OpenRouter : la question et les extraits quittent le poste."

@@ -187,7 +187,7 @@ options:
     parent_child:
       label_text: "Parent-enfant"
     contextual:
-      label_text: "Avec contexte (contextual retrieval)"
+      label_text: "Contextual retrieval (avec contexte)"
   embedding:
     declared:
       label_text: "Modèle d'embedding de la brique RAG"

@@ -3299,7 +3299,7 @@ function answerText(turn, kept) {
   return div;
 }
 
-// V1.4 story 4 (CAP-5): a compaction turn's bubble, « Résumé (compaction) » and the
+// V1.4 story 4 (CAP-5): a compaction turn's bubble, « Compaction (résumé) » and the
 // summary (streamed, then applied); while it runs, its working indicator; failed, its note.
 function compactionBubble(turn, answers) {
   const bubble = el("div", "bubble bubble-model is-compaction");

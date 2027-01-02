@@ -321,7 +321,7 @@ def build(frames: Path) -> Film:
         "📚",
         [("focus", "Ce que fait chaque étape", PRIMARY, "below")],
     )
-    sheets = "Chaque architecture a sa fiche : coût, littérature, conformité"
+    sheets = "Chaque architecture a sa fiche, jusqu'à la conformité"
     top = rag("rag_sheet_top")[-1:]
     film.run(
         top,
@@ -337,7 +337,7 @@ def build(frames: Path) -> Film:
         sheets,
         1.8,
         "📋",
-        [("sheet", "La conformité de l'architecture", PRIMARY, "inside")],
+        [("sheet", "La conformité de l'architecture", PRIMARY, "below")],
     )
 
     protocol = "L'Atelier MCP : le protocole, message par message"
@@ -350,7 +350,7 @@ def build(frames: Path) -> Film:
         "🔌",
         [
             ("seq", "Les messages JSON-RPC, capturés", ORANGE, "below"),
-            ("model", "Le poids des outils en tokens", PRIMARY, "below"),
+            ("model", "Outils, ressources et prompts du serveur", PRIMARY, "below"),
         ],
     )
 

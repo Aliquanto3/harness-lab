@@ -307,7 +307,7 @@ def test_the_compaction_summarizes_then_sends_again():
         s for s in rendered[0]["segments"] if s["text"] == in_sections("Résumé des échanges.")
     ]
     assert summary[0]["component"] == compaction.COMPONENT
-    assert summary[0]["label_text"] == "Résumé (compaction)"
+    assert summary[0]["label_text"] == "Compaction (résumé)"
     session.close()
 
 
@@ -365,7 +365,7 @@ def test_exchanges_the_transcript_cannot_hold_are_counted_apart():
     (compacted,) = payloads(mark, "history_compacted")
     assert compacted["removed_turn_ids"] == [ex.turn_id for ex in big]
     assert compacted["message_text"] == (
-        "1 échange résumé (compaction) · "
+        "Compaction : 1 échange résumé · "
         "1 plus ancien retiré sans résumé (transcription trop longue)"
     )
     summary_turn = events_of(mark, "turn_started")[0].turn_id

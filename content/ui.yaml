@@ -536,7 +536,7 @@ main:
       empty: "Aucun échange à compacter : la conversation est vide."
       short_memory: "La brique Mémoire courte est éteinte : il n'y a pas d'historique à compacter."
     compact_no_answer: "HarnessLab ne répond pas : la stratégie n'a pas été appliquée."
-    compaction_title: "Résumé (compaction)"
+    compaction_title: "Compaction (résumé)"
     tools_used: "Outils consultés pendant ce tour :"
     tools_used_title: "Voir l'étape « {tool} » dans Orchestration"
   composer:
