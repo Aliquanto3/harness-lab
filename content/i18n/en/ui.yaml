@@ -1715,6 +1715,9 @@ rag:
   user_docs_erased:
     one: "{count} document erased, with the indexes computed from its text."
     other: "{count} documents erased, with the indexes computed from their text."
+  user_docs_suspects:
+    one: "{count} suspect passage, flagged by {model}."
+    other: "{count} suspect passages, flagged by {model}."
   dropped_title: "Dropped by the budget ({count})"
   prompt_title: "Final prompt, as it leaves for the model (estimated tokens; the model's template is added at generation)"
   prompt_total: "Total: {tokens} tokens (estimated)"

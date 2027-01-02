@@ -22,7 +22,7 @@ import sys
 import time
 import unicodedata
 from array import array
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -65,6 +65,7 @@ from harness_lab.rag.corpus import (
 )
 from harness_lab.rag.index import exception_text
 from harness_lab.rag.retriever import SqliteVecRetriever
+from harness_lab.rag.suspects import Marks
 
 # The kinds of stage, in the order a chain draws them.
 KINDS = (
@@ -998,6 +999,21 @@ class UserDocsTexts(_Strict):
     chars_text: str = Field(min_length=1)  # {count}
     erased_files_text: str = Field(min_length=1)
     nothing_text: str = Field(min_length=1)
+    # Q5: the suspect passages ({model}, {reason}, {name}).
+    exclude_text: str = Field(min_length=1)
+    exclude_help_text: str = Field(min_length=1)
+    suspect_limits_text: str = Field(min_length=1)
+    suspect_security_text: str = Field(min_length=1)
+    suspect_badge_text: str = Field(min_length=1)
+    scan_none_text: str = Field(min_length=1)
+    scan_running_text: str = Field(min_length=1)
+    scan_clear_text: str = Field(min_length=1)
+    scan_stale_text: str = Field(min_length=1)
+    scan_failed_text: str = Field(min_length=1)
+    scan_text: str = Field(min_length=1)
+    rescan_text: str = Field(min_length=1)
+    scan_label_text: str = Field(min_length=1)
+    rescan_label_text: str = Field(min_length=1)
     pin_text: str = Field(min_length=1)
 
 
@@ -1184,6 +1200,8 @@ class Pipeline(_Strict):
     stages: list[Stage] = Field(min_length=1, max_length=12)
     # Q2: what the chain reads, the shipped corpus (or its work copy) or « Mes documents ».
     corpus: Literal["shipped", "user"] = "shipped"
+    # Q5: the suspect passages of « Mes documents » taken out of what the chain reads.
+    exclude_suspect: bool = False
 
     def find(self, kind: str) -> Stage | None:
         return next((s for s in self.stages if s.kind == kind), None)
@@ -2419,6 +2437,12 @@ class LabDeps:
     # Q2: « Mes documents » as read when the run began, for a chain on the corpus « user »;
     # `content` then holds their introduction and `lab_dir` is the learner's own folder.
     user_documents: Sequence[DocText] = ()
+    # Q5: what marks the excerpts of each document, and, when its suspect passages are taken
+    # out (`excluded` is their number), the documents never read or read by another classifier.
+    suspect_marks: Mapping[str, Marks] = field(default_factory=dict)
+    excluded: int | None = None
+    unscanned: int = 0
+    stale: int = 0
     # V1.2 story 5: the questions asked before in the session (oldest first), which the
     # `follow_up` option reads as the conversation the workshop does not have.
     history: Sequence[str] = ()
@@ -2909,6 +2933,11 @@ class LabRun:
         self.costs += costs or []
         # Q2: every excerpt of « Mes documents » says it on the page.
         own = {"untrusted": self._reads_user_docs()}
+
+        def marked(entry: dict[str, Any]) -> dict[str, Any]:
+            marks = self.deps.suspect_marks.get(entry["doc_id"])  # Q5
+            return entry | own | {"suspect": bool(marks) and marks.touches(entry["text"])}
+
         self._emit(
             "rag_lab_stage_ended",
             base
@@ -2921,7 +2950,7 @@ class LabRun:
                     {"label_text": render(k, self._lang), "value_text": render(v, self._lang)}
                     for k, v in result.facts
                 ],
-                "items": [i.payload() | own for i in result.items],
+                "items": [marked(i.payload()) for i in result.items],
                 "borrowed": result.borrowed,
                 "error_text": error_text,
                 "warning_text": result.warning_text,
@@ -2930,9 +2959,9 @@ class LabRun:
                 "rss_bytes": rss,
                 "memory_text": memory_text,
                 "queries": result.queries,
-                "chunks": [c | own for c in result.chunks],
+                "chunks": [marked(c) for c in result.chunks],
                 "chunks_total": result.chunks_total,
-                "dropped": [i.payload() | own for i in result.dropped],
+                "dropped": [marked(i.payload()) for i in result.dropped],
                 "budget": result.budget,
                 "prompt_parts": result.prompt_parts,
                 "prompt_tokens": result.prompt_tokens,
@@ -2976,7 +3005,7 @@ class LabRun:
     ) -> _Result:
         progress = self._progress(step_id, component, base)
         if stage.kind == "chunking":
-            return self._chunking(chain, stage)
+            return self._say_excluded(self._chunking(chain, stage))
         if stage.kind == "embedding":
             return self._embedding(chain, stage, progress)
         if stage.kind == "vector_store":
@@ -3084,9 +3113,31 @@ class LabRun:
         elif not chunks:
             chunks = chunk_corpus(self.deps.content, size, self.deps.lang)
         if not chunks:
-            raise StageFailed(Message("rag_lab.chunking.no_chunks"))
+            raise self._no_chunks()
         chain.chunks = chunks
         return self._chunking_result(chain, size, source)
+
+    def _no_chunks(self) -> StageFailed:
+        """Q5: when every passage was taken out, that is the reason, with their number."""
+        if self._reads_user_docs() and self.deps.excluded and not self.deps.user_documents:
+            count = str(self.deps.excluded)
+            return StageFailed(Message("rag_lab.chunking.all_suspect", count=count))
+        return StageFailed(Message("rag_lab.chunking.no_chunks"))
+
+    def _say_excluded(self, result: _Result) -> _Result:
+        """Q5: how many suspect passages were taken out, and what was never looked at."""
+        excluded = self.deps.excluded
+        if excluded is None or not self._reads_user_docs():
+            return result
+        text, count = self._text, self._int
+        said = [result.warning_text, text("chunking.suspect_excluded", count=count(excluded))]
+        if self.deps.unscanned:
+            said.append(text("chunking.suspect_unscanned", count=count(self.deps.unscanned)))
+        if self.deps.stale:
+            said.append(text("chunking.suspect_stale", count=count(self.deps.stale)))
+        result.warning_text = " ".join(t for t in said if t)
+        result.facts = [*result.facts, (text("chunking.suspect_fact"), count(excluded))]
+        return result
 
     def _chunking_result(
         self,
@@ -3177,7 +3228,7 @@ class LabRun:
         documents, source = self._chain_documents()
         parents = chunk_documents(documents, size)
         if not parents:
-            raise StageFailed(Message("rag_lab.chunking.no_chunks"))
+            raise self._no_chunks()
         option = stage.option
         chain.chunking_key = {"option": option}
         if option == "semantic":

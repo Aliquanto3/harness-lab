@@ -26,6 +26,7 @@ from test_rag_lab_decision import (
 from test_rag_lab_generation import local_with_clouds
 from test_rag_lab_no_index import cloud, index, lab, preset, update  # noqa: F401 (fixture)
 from test_rag_lab_self_rag import Gate
+from test_user_doc_scan import scanning
 
 from harness_lab import config
 from harness_lab.messages import render
@@ -123,11 +124,16 @@ def test_no_option_of_any_stage_sends_a_private_text(index, corpus):  # noqa: F8
     answer = {"answers": {"decision": {"noul": 0.4}}, "usage": {"cost": 1e-05}}
     session._decision_transport = api_transport([answer], api)
     session._compressor = session._variant_compressor("abstractive")
+    classifier = scanning(session)  # Q5: the import reads each passage of the witness
     private(session, "user")  # the document is there for both corpora
+    session.join()
+    assert any("orglub" in text for text in classifier.calls)
+    assert provider.requests == [] and api == []
     ran = set()
     for kind, option in every_stage(session):
         chain = preset(session, "dense")
         chain.corpus = corpus
+        chain.exclude_suspect = kind == "generation"  # Q5: with its passages set aside too
         if kind in rag_lab.DECISION_KINDS:
             with_stage(chain, kind, option)
         elif (present := chain.find(kind)) is not None:

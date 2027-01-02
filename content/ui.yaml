@@ -1732,6 +1732,9 @@ rag:
   user_docs_erased:
     one: "{count} document effacé, avec les index calculés à partir de son texte."
     other: "{count} documents effacés, avec les index calculés à partir de leur texte."
+  user_docs_suspects:
+    one: "{count} passage suspect, signalé par {model}."
+    other: "{count} passages suspects, signalés par {model}."
   dropped_title: "Écartés par le budget ({count})"
   prompt_title: "Prompt final, tel qu'il part au modèle (tokens estimés ; le gabarit du modèle s'ajoute à la génération)"
   prompt_total: "Total : {tokens} tokens (estimés)"

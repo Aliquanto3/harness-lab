@@ -1959,6 +1959,7 @@ class RagLabItem(BaseModel):
     transforms: list[str] = []
     error_text: str | None = None
     untrusted: bool = False  # Q2: a passage of « Mes documents »
+    suspect: bool = False  # Q5: it holds a part of a passage judged suspect
 
 
 class RagLabCost(BaseModel):
@@ -2011,6 +2012,7 @@ class RagLabChunk(BaseModel):
     context_text: str | None = None
     context_label: str | None = None
     untrusted: bool = False  # Q2: a passage of « Mes documents »
+    suspect: bool = False  # Q5: it holds a part of a passage judged suspect
 
 
 class RagLabBudget(BaseModel):

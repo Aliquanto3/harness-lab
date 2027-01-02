@@ -262,6 +262,7 @@ from harness_lab.rag import pageindex as rag_pageindex
 from harness_lab.rag import raptor as rag_raptor
 from harness_lab.rag import set_aside as rag_set_aside
 from harness_lab.rag import sheets as rag_sheets
+from harness_lab.rag import suspects as rag_suspects
 from harness_lab.rag import user_docs as rag_user_docs
 from harness_lab.rag import wiki as rag_wiki  # V1.2 story 14
 from harness_lab.rag.corpus import (
@@ -312,6 +313,7 @@ from harness_lab.session.refused import SendRefused
 from harness_lab.session.setup import CHAT_TARGET, Outcome, SetupQueue
 from harness_lab.session.subagent_model import LocalModel, SubagentModel
 from harness_lab.session.targets import ACTIVE, ModelTarget
+from harness_lab.session.user_doc_scan import UserDocScan
 from harness_lab.skills import SkillsContent, SkillText, load_skills_content
 from harness_lab.subagent import SubagentContent, load_subagent_content
 from harness_lab.tools.executor import ToolExecutor
@@ -1307,6 +1309,7 @@ class AppSession(
             injection_model=lambda: self._injection_choice().active,
             on_change=self._emit_bricks,
         )
+        self._suspect_scan = UserDocScan(self, GUARDRAIL_LOAD_BYTES)  # Q5
         # Story 13: true while `install_prompt_guard`'s thread runs (its own `loading`
         # status, on the `injection` row only; the brick stays `idle`/`download` as before).
         self._injection_loading = False
@@ -14277,10 +14280,21 @@ class AppSession(
         """`GET /api/user_docs`: the learner's documents, without their text, and the bounds."""
         documents = rag_user_docs.list_docs(self._owner_id)
         return {
-            "documents": [d.model_dump(mode="json") for d in documents],
+            "documents": [self._suspect_scan.shown(d) for d in documents],
             "chars": sum(d.chars for d in documents),
             "limits": asdict(self.cfg.user_docs),
+            "scan": self._suspect_scan.panel(),
         }
+
+    def scan_user_doc(self, doc_id: str) -> None:
+        """Q5, `POST /api/user_docs/{doc_id}/scan`: « Analyser », or « Refaire l'analyse ».
+        `LookupError` on an unknown id, `SendRefused` when no classifier can run."""
+        if rag_user_docs.read_doc(self._owner_id, doc_id) is None:
+            raise rag_user_docs.UnknownDoc
+        reason = self._suspect_scan.unavailable()
+        if reason is not None:
+            raise SendRefused(reason)
+        self._suspect_scan.retry(doc_id)
 
     def import_user_doc(self, name: str, data_base64: str) -> dict[str, Any]:
         """`POST /api/user_docs`: a file read and its text kept, or `SendRefused`. It touches
@@ -14301,6 +14315,8 @@ class AppSession(
         shown = doc.model_dump(mode="json")
         kept = ("doc_id", "title_text", "kind", "chars")
         self._user_docs_emit("user_doc_added", {k: shown[k] for k in kept})
+        if self._suspect_scan.unavailable() is None:  # Q5: else the list says why
+            self._suspect_scan.queue(doc.doc_id)
         return shown
 
     def user_doc_body_max(self) -> int:
@@ -14338,15 +14354,33 @@ class AppSession(
             return None
         return Message("session.rag_lab.user_docs_empty")
 
-    def _user_docs_deps(self, deps: rag_lab.LabDeps, run: _UserDocsRun) -> rag_lab.LabDeps:
+    def _user_docs_deps(
+        self, deps: rag_lab.LabDeps, run: _UserDocsRun, exclude: bool
+    ) -> rag_lab.LabDeps:
         """Q2: what a run reads, moved to « Mes documents »: their texts, their own folder for
         the vectors, no cache of the session's. An erasure stops the run."""
         owner = self._owner_id
         intro = {"intro_text": deps.texts.user_docs.intro_text, "documents": []}
+        documents, marks, current = [], {}, self._suspect_scan.model_id()
+        excluded = unscanned = stale = 0
+        for doc, text, spans in rag_user_docs.read_docs(owner):  # Q5
+            if exclude:
+                excluded += len(spans)
+                unscanned += doc.suspect_chunks is None
+                stale += doc.suspect_chunks is not None and doc.suspect_model != current
+                text = rag_suspects.without(text, spans)
+            elif spans:
+                marks[doc.doc_id] = rag_suspects.Marks(text, spans)
+            if text:
+                documents.append(rag_lab.DocText(doc.doc_id, doc.title_text, text))
         return replace(
             deps,
             content=deps.content.model_copy(update=intro),
-            user_documents=rag_user_docs.read_texts(owner),
+            user_documents=documents,
+            suspect_marks=marks,
+            excluded=excluded if exclude else None,
+            unscanned=unscanned,
+            stale=stale,
             lab_dir=rag_user_docs.lab_dir(owner),
             work_copy=None,
             graph=None,
@@ -15435,7 +15469,7 @@ class AppSession(
                 texts, catalog, cancel, loans, history, graph_mode, update, chain.corpus
             )
             if user_run is not None:
-                deps = self._user_docs_deps(deps, user_run)
+                deps = self._user_docs_deps(deps, user_run, chain.exclude_suspect)
             if rebuild:  # V1.2 story 11: the contexts, or PageIndex's summaries
                 lab_run = rag_lab.RebuildRun(run_id, question, chain, deps, target=rebuild)
             elif update is None:

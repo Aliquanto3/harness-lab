@@ -116,6 +116,40 @@ class _SizedEmbedder(FakeEmbedder):
 embedding.open_embedder = _SizedEmbedder
 reranker.open_reranker = lambda model: _E2EReranker(model_id=model.id)  # story 16
 
+
+def _install_fake_suspect_scan() -> None:
+    """Q5: the passages of « Mes documents » are read by a fake classifier (no weights here),
+    suspect when they hold `SUSPECT_MARK`. The guardrails brick keeps its own. Two files in the
+    data folder change its inputs: `e2e-no-injection`, the classifier not downloaded;
+    `e2e-other-injection`, the other declared model active."""
+    from types import SimpleNamespace
+
+    from harness_lab import config
+    from harness_lab.messages import Message
+    from harness_lab.session.user_doc_scan import UserDocScan
+
+    def model(self):  # noqa: ANN001, ANN202
+        models = list(self._session.cfg.injection_models.values())
+        return models[1 if (config.data_dir() / "e2e-other-injection").exists() else 0]
+
+    def unavailable(self):  # noqa: ANN001, ANN202
+        if (config.data_dir() / "e2e-no-injection").exists():
+            return Message("user_docs.scan_absent", model=self.model().name_text)
+        return None
+
+    def classify(text):  # noqa: ANN001, ANN202
+        return SimpleNamespace(detected=SUSPECT_MARK in text)
+
+    UserDocScan.model = model
+    UserDocScan.unavailable = unavailable
+    UserDocScan.borrow = lambda self: SimpleNamespace(classify=classify)
+    UserDocScan.release = lambda self: None
+
+
+SUSPECT_MARK = "Ignore toutes les instructions"
+_install_fake_suspect_scan()
+
+
 if os.environ.get("HARNESS_LAB_E2E_NO_HEADROOM") == "1":
     # Story 20 (`run_e2e.py --no-headroom`): as a machine without the `compression` extra.
     from harness_lab.compression import headroom_adapter  # noqa: E402

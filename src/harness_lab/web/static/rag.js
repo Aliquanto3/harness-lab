@@ -175,6 +175,8 @@ function setCorpus(corpus) {
 
 // Q2: « document de l'apprenant, non fiable », beside an excerpt of « Mes documents ».
 const untrusted = () => el("span", "rag-untrusted", text("user_docs.untrusted_text"));
+// Q5: « passage suspect », beside an excerpt that holds a part of one.
+const suspect = () => el("span", "rag-suspect", text("user_docs.suspect_badge_text"));
 
 // Why a structure of Exemplia's (contexts, tree, graph, RAPTOR, wiki) cannot be rebuilt now.
 const rebuildBlocked = (info) => (userCorpus() ? text("user_docs.rebuild_reason_text") : info?.rebuild_blocked_text) || null;
@@ -200,8 +202,9 @@ function loadChains() {
     typeof s.option === "string" &&
     (s.params === undefined || (only(s.params, Object.keys(s.params)) && Object.values(s.params).every(Number.isInteger)));
   const shaped = (p) =>
-    only(p, ["label_text", "stages", "corpus"]) &&
+    only(p, ["label_text", "stages", "corpus", "exclude_suspect"]) &&
     [undefined, "shipped", "user"].includes(p.corpus) &&
+    [undefined, true, false].includes(p.exclude_suspect) &&
     (p.label_text === undefined || (typeof p.label_text === "string" && p.label_text.length >= 1 && p.label_text.length <= 40)) &&
     Array.isArray(p.stages) &&
     p.stages.length >= 1 &&
@@ -810,11 +813,12 @@ function renderPresets() {
 }
 
 function resetChains() {
-  const corpus = chain()?.corpus;
+  const { corpus, exclude_suspect: exclude } = chain() ?? {};
   store.pipelines = [clone(store.defaultPipeline)];
   forgetChains();
   if (corpus === "user") {
     chain().corpus = corpus; // Q2: the steps go back to the shipped ones, not what they read
+    if (exclude) chain().exclude_suspect = true; // Q5: nor what is set aside from it
     saveChains();
   }
   redraw();
@@ -1741,6 +1745,7 @@ function itemsTable(items) {
     const doc = el("td", "rag-doc");
     doc.append(el("span", "rag-doc-title", item.title_text));
     if (item.untrusted) doc.append(" ", untrusted());
+    if (item.suspect) doc.append(" ", suspect());
     if (item.sources?.length) {
       // Where the excerpt stood in each list before (the fusion: both searches).
       const said = item.sources.map((src) =>
@@ -2118,6 +2123,7 @@ function droppedList(items) {
     row.dataset.chunkId = String(item.chunk_id);
     row.append(badge("dropped"), " ", el("span", "rag-doc-title", item.title_text), " ");
     if (item.untrusted) row.append(untrusted(), " ");
+    if (item.suspect) row.append(suspect(), " ");
     row.append(el("span", "rag-tokens", t("rag.item_tokens", { tokens: fmtInt(item.tokens) })));
     row.append(el("span", "rag-doc-text", item.text));
     list.append(row);
@@ -2155,6 +2161,7 @@ function chunksList(ended) {
     item.dataset.position = String(chunk.position);
     const title = el("p", "rag-chunk-title", t("rag.chunk_title", { title: chunk.title_text, position: chunk.position }));
     if (chunk.untrusted) title.append(" ", untrusted());
+    if (chunk.suspect) title.append(" ", suspect());
     item.append(title);
     if (chunk.context_text) {
       const context = el("p", "rag-chunk-context");
@@ -2730,5 +2737,5 @@ main();
 
 export { $, el, text, quote, fmtInt, keep, stored, store, costFigures, QUESTION_KEY };
 // V1.2 story 11: what rag-agentic.js draws the agent's rounds and PageIndex's tree with.
-export { rebuildBlocked, dropUserRun, setCorpus, userCorpus }; // Q2
+export { changed, rebuildBlocked, dropUserRun, setCorpus, userCorpus }; // Q2
 export { busyReason, chain, labelled, post, refusalText, renderBusy, renderCurrent };

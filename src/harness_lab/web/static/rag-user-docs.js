@@ -4,9 +4,11 @@
 // shell (`registerTab`).
 
 import { dateTimeFormat, t } from "./i18n.js";
+import { installParts } from "./install-hint.js";
+import { otherModelsLink } from "./other-models-link.js";
 import { markBlocked, setUnavailable } from "./reasons.js";
 import { dropUserPin } from "./rag-compare.js";
-import { $, chain, dropUserRun, el, fmtInt, keep, QUESTION_KEY, refusalText, registerTab, setCorpus, store, text, userCorpus } from "./rag.js";
+import { $, changed, chain, dropUserRun, el, fmtInt, installExtra, keep, post, QUESTION_KEY, refusalText, registerTab, setCorpus, store, text, userCorpus } from "./rag.js";
 
 const docs = {
   list: null, // not read yet
@@ -18,6 +20,9 @@ const docs = {
   drawn: "", // what the list shows, so that a redraw never takes the focus away
   asked: 0, // the last reading of the list asked: a late answer is dropped
   question: null, // the question asked of Exemplia, given back with it
+  scan: null, // Q5: why no passage can be looked for, and what the marks are worth
+  poll: null,
+  panelDrawn: "",
 };
 
 // ---------- the API ----------
@@ -46,12 +51,16 @@ async function load() {
   if (answer.ok) {
     docs.list = answer.body.documents;
     docs.limits = answer.body.limits;
+    docs.scan = answer.body.scan;
     if (!docs.list.length && userCorpus()) {
       pick("shipped");
       say(text("user_docs.back_text"));
     }
   }
   render();
+  // Q5: a reading or a download under way: the list is read again until it ends.
+  clearTimeout(docs.poll);
+  if (docs.scan?.running || (docs.scan?.downloading && docs.scan.reason_text)) docs.poll = setTimeout(load, 700);
 }
 
 // ---------- the corpus the chain reads ----------
@@ -166,6 +175,81 @@ function keepAll() {
   $("rag-user-erase").focus();
 }
 
+// ---------- Q5: the suspect passages ----------
+
+async function scan(docId) {
+  fresh = true;
+  $("rag-user-said").replaceChildren();
+  const answer = await call(`/api/user_docs/${encodeURIComponent(docId)}/scan`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+  if (!answer.ok) say(refusalText(answer), true);
+  await load();
+}
+
+async function download(target) {
+  const answer = await post("/api/intentions/download_model", { target });
+  fresh = true;
+  if (!answer.ok) say(refusalText(answer), true);
+  await load();
+}
+
+function exclude(input) {
+  const pipeline = chain();
+  if (!pipeline || input.getAttribute("aria-disabled") === "true") {
+    input.checked = false;
+    return;
+  }
+  pipeline.exclude_suspect = input.checked;
+  changed();
+  renderControls();
+}
+
+// What a document's line says of its passages: never « 0 » for one that was not read.
+function scanLines(doc) {
+  const named = (key, params) => text(`user_docs.${key}`, params);
+  const counted =
+    doc.suspect_chunks > 0
+      ? t("rag.user_docs_suspects", { count: doc.suspect_chunks, model: doc.model_text })
+      : doc.suspect_chunks === 0
+        ? named("scan_clear_text", { model: doc.model_text })
+        : null;
+  if (doc.scan === "running") return [named("scan_running_text")];
+  if (doc.scan === "failed") return [counted, named("scan_failed_text", { reason: doc.reason_text })].filter(Boolean);
+  if (doc.scan === "stale") return [counted, named("scan_stale_text", { model: doc.model_text })];
+  return [counted ?? named("scan_none_text")];
+}
+
+// Why no passage can be looked for, with its button, then what the marks are worth.
+function renderSuspects() {
+  const scan = docs.scan;
+  if (!scan) return;
+  const input = $("rag-user-exclude");
+  input.checked = Boolean(chain()?.exclude_suspect);
+  markBlocked(input, Boolean(scan.reason_text) && !input.checked, "rag-user-scan-why");
+  const why = $("rag-user-scan-why");
+  why.textContent = scan.reason_text ?? "";
+  why.hidden = !scan.reason_text;
+  $("rag-user-limits").textContent = scan.limits_text;
+  const notice = $("rag-user-scan-notice");
+  notice.textContent = scan.notice_text ?? "";
+  notice.hidden = !scan.notice_text;
+  const drawn = JSON.stringify([scan.offer, scan.download, scan.target, scan.model_text, store.session?.state, store.session?.reason_text, text("user_docs.scan_text")]);
+  if (docs.panelDrawn === drawn) return;
+  docs.panelDrawn = drawn;
+  const box = $("rag-user-scan-action");
+  const held = box.contains(document.activeElement);
+  const parts = installParts(scan.offer, { session: store.session, onInstall: installExtra, focusKey: "install-extra:guardrails:user-docs" });
+  if (scan.download) {
+    const button = el("button", "rag-button-secondary rag-download", scan.download.label_text);
+    button.type = "button";
+    button.dataset.target = scan.download.target;
+    button.addEventListener("click", () => download(scan.download.target));
+    parts.push(button);
+  }
+  if (scan.target) parts.push(otherModelsLink("rag", scan.target, scan.model_text, "rag-other-models"));
+  box.replaceChildren(...parts);
+  if (held) (box.querySelector("button, a") ?? input).focus();
+}
+
 // ---------- drawing ----------
 
 function renderControls() {
@@ -180,7 +264,10 @@ function renderControls() {
   setUnavailable($("rag-user-import"), reading || erasing);
   if (!reading && !erasing) markBlocked($("rag-user-import"), !docs.limits); // the bounds not read yet
   setUnavailable($("rag-user-erase"), erasing);
-  for (const button of $("rag-user-list").querySelectorAll("button")) markBlocked(button, docs.erasing, "rag-user-erase-d1-why");
+  for (const button of $("rag-user-list").querySelectorAll("button[data-act=remove]")) markBlocked(button, docs.erasing, "rag-user-erase-d1-why");
+  const unable = Boolean(docs.scan?.reason_text);
+  for (const button of $("rag-user-list").querySelectorAll("button[data-act=scan]")) markBlocked(button, docs.erasing || unable, unable ? "rag-user-scan-why" : "rag-user-erase-d1-why");
+  renderSuspects();
   const limits = docs.limits;
   $("rag-user-import-hint").textContent = limits
     ? text("user_docs.import_hint_text", {
@@ -200,7 +287,23 @@ function row(doc) {
   remove.type = "button";
   remove.setAttribute("aria-label", text("user_docs.remove_label_text", { name: doc.title_text }));
   remove.addEventListener("click", () => erase(doc.doc_id));
+  remove.dataset.act = "remove";
   item.append(el("span", "rag-doc-title", doc.title_text), el("span", "rag-note", about.join(" · ")), remove);
+  const found = el("span", "rag-user-scan");
+  found.classList.toggle("is-suspect", doc.suspect_chunks > 0);
+  found.setAttribute("role", "status");
+  found.textContent = scanLines(doc).join(" ");
+  item.append(found);
+  if (["none", "failed", "stale"].includes(doc.scan)) {
+    const again = el("button", "rag-button-secondary", text(doc.scan === "stale" ? "user_docs.rescan_text" : "user_docs.scan_text"));
+    again.type = "button";
+    again.dataset.act = "scan";
+    again.setAttribute("aria-label", text(doc.scan === "stale" ? "user_docs.rescan_label_text" : "user_docs.scan_label_text", { name: doc.title_text }));
+    again.addEventListener("click", () => {
+      if (again.getAttribute("aria-disabled") !== "true") scan(doc.doc_id);
+    });
+    item.append(again);
+  }
   return item;
 }
 
@@ -209,8 +312,12 @@ function renderList() {
   const shown = docs.list ?? [];
   const drawn = JSON.stringify([text("user_docs.remove_text"), shown]);
   if (docs.drawn !== drawn) {
+    // The keyboard's focus stays on its document, on the same button when it is still there.
+    const held = list.contains(document.activeElement) ? document.activeElement : null;
+    const [doc, act] = [held?.closest("li")?.dataset.doc, held?.dataset.act];
     list.replaceChildren(...shown.map(row));
     docs.drawn = drawn;
+    if (doc) (list.querySelector(`li[data-doc="${doc}"] button[data-act="${act}"]`) ?? list.querySelector(`li[data-doc="${doc}"] button`))?.focus();
   }
   list.hidden = !shown.length;
   const empty = $("rag-user-empty");
@@ -258,6 +365,7 @@ function mount() {
     importFiles(files);
   });
   $("rag-user-erase").addEventListener("click", askErase);
+  $("rag-user-exclude").addEventListener("change", (event) => exclude(event.target));
   $("rag-user-confirm").addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
     event.preventDefault();

@@ -2908,6 +2908,42 @@ body.rag-page {
   border-radius: var(--rounded-md);
 }
 
+/* Q5: the suspect passages. */
+.rag-user-scan {
+  flex: 1 1 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--color-ink);
+}
+
+.rag-user-scan.is-suspect,
+.rag-suspect {
+  padding: 0 var(--spacing-2);
+  border: 1px solid var(--color-warning-line);
+  border-radius: var(--rounded-md);
+}
+
+.rag-user-scan.is-suspect {
+  flex: 0 1 auto;
+}
+
+.rag-suspect {
+  display: inline-block;
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.rag-user-exclude {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  margin-top: var(--spacing-3);
+}
+
+.rag-user-exclude input[aria-disabled="true"] {
+  opacity: 0.5;
+}
+
 .rag-user-docs [hidden] {
   display: none;
 }

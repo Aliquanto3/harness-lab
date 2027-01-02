@@ -1504,6 +1504,11 @@ rag_lab:
     source_work_copy: "la copie de travail du corpus (Ajouter, Modifier, Supprimer), découpée pour cette exécution"
     source_user_docs: "« Mes documents », découpés pour cette exécution"
     input_user_docs: "{documents} de « Mes documents »."
+    suspect_excluded: "Passages suspects écartés : {count}."
+    suspect_unscanned: "Documents jamais analysés : {count}. Rien n'en est écarté."
+    suspect_stale: "Documents analysés par un autre classifieur, à refaire : {count}. Leurs passages signalés restent écartés."
+    suspect_fact: "Passages suspects écartés"
+    all_suspect: "Tous les passages de vos documents sont écartés comme suspects ({count} écartés) : il ne reste rien à découper. Décochez « Écarter les passages suspects » pour les lire."
     index_unreadable: "L'index de la brique RAG ne se lit pas ({error} : {cause}). Reconstruisez-le depuis la carte RAG de l'atelier."
     no_chunks: "Le corpus ne donne aucun extrait."
     input: "{documents} du corpus de démonstration ({declared} déclarés dans content/rag.yaml)."
@@ -2038,6 +2043,11 @@ user_docs:
   erased_meanwhile: "Vos documents ont été effacés pendant cette lecture : celui-ci n'a pas été gardé. Importez-le à nouveau si vous en avez besoin."
   not_written: "Le texte du document n'a pas pu être enregistré sur ce poste : vérifiez l'espace libre."
   bad_data: "Le fichier reçu est illisible (base64 invalide)."
+  scan_absent: "Passages suspects non recherchés : le classifieur {model} n'est pas téléchargé."
+  scan_memory: "Passages suspects non recherchés, faute de mémoire. {cause}"
+  scan_released: "Des modèles de l'Atelier LLM ont été déchargés pour faire de la place au classifieur."
+  scan_load_failed: "Le classifieur d'injection n'a pas pu se charger. {cause}"
+  scan_failed: "L'analyse a échoué ({error}) : le document n'est pas analysé."
   unknown: "Document inconnu."
 
 # `scripts/build_rag_index.py`: always printed in English (`msg(key, "en")`); `--lang` is

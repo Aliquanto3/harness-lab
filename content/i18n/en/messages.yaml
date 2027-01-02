@@ -1484,6 +1484,11 @@ rag_lab:
     source_work_copy: "the work copy of the corpus (Add, Modify, Delete), split for this run"
     source_user_docs: "“My documents”, split for this run"
     input_user_docs: "{documents} from “My documents”."
+    suspect_excluded: "Suspect passages set aside: {count}."
+    suspect_unscanned: "Documents never analysed: {count}. Nothing is set aside from them."
+    suspect_stale: "Documents analysed by another classifier, to redo: {count}. Their flagged passages stay set aside."
+    suspect_fact: "Suspect passages set aside"
+    all_suspect: "Every passage of your documents is set aside as suspect ({count} set aside): nothing is left to split. Untick “Set aside suspect passages” to read them."
     index_unreadable: "The RAG brick's index cannot be read ({error}: {cause}). Rebuild it from the workshop's RAG card."
     no_chunks: "The corpus gives no excerpt."
     input: "{documents} of the demonstration corpus ({declared} declared in content/rag.yaml)."
@@ -2017,6 +2022,11 @@ user_docs:
   erased_meanwhile: "Your documents were erased during this reading: this one was not kept. Import it again if you need it."
   not_written: "The text of the document could not be saved on this workstation: check the free space."
   bad_data: "The file received cannot be read (invalid base64)."
+  scan_absent: "Suspect passages not looked for: the classifier {model} is not downloaded."
+  scan_memory: "Suspect passages not looked for, for lack of memory. {cause}"
+  scan_released: "Models of the LLM workshop were unloaded to make room for the classifier."
+  scan_load_failed: "The injection classifier could not be loaded. {cause}"
+  scan_failed: "The analysis failed ({error}): the document is not analysed."
   unknown: "Unknown document."
 
 # `scripts/build_rag_index.py`: always printed in English (`msg(key, "en")`); `--lang` is

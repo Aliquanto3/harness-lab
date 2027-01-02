@@ -1487,6 +1487,11 @@ rag_lab:
     source_work_copy: "der Arbeitskopie des Korpus (Hinzufügen, Ändern, Löschen), für diese Ausführung zerlegt"
     source_user_docs: "„Meine Dokumente“, für diese Ausführung zerlegt"
     input_user_docs: "{documents} aus „Meine Dokumente“."
+    suspect_excluded: "Aussortierte verdächtige Passagen: {count}."
+    suspect_unscanned: "Nie analysierte Dokumente: {count}. Aus ihnen wird nichts aussortiert."
+    suspect_stale: "Von einem anderen Klassifikator analysierte Dokumente, neu zu analysieren: {count}. Ihre gemeldeten Passagen bleiben aussortiert."
+    suspect_fact: "Aussortierte verdächtige Passagen"
+    all_suspect: "Alle Passagen Ihrer Dokumente sind als verdächtig aussortiert ({count} aussortiert): Es bleibt nichts zu zerlegen. Entfernen Sie den Haken bei „Verdächtige Passagen aussortieren“, um sie zu lesen."
     index_unreadable: "Der Index des RAG-Bausteins lässt sich nicht lesen ({error}: {cause}). Erstellen Sie ihn über die RAG-Karte der Werkstatt neu."
     no_chunks: "Der Korpus ergibt keinen Auszug."
     input: "{documents} des Demo-Korpus ({declared} in content/rag.yaml deklariert)."
@@ -2020,6 +2025,11 @@ user_docs:
   erased_meanwhile: "Ihre Dokumente wurden während dieses Lesens gelöscht: Dieses wurde nicht behalten. Importieren Sie es bei Bedarf erneut."
   not_written: "Der Text des Dokuments konnte auf diesem Arbeitsplatz nicht gespeichert werden: Prüfen Sie den freien Speicherplatz."
   bad_data: "Die empfangene Datei ist nicht lesbar (ungültiges Base64)."
+  scan_absent: "Verdächtige Passagen nicht gesucht: Der Klassifikator {model} ist nicht heruntergeladen."
+  scan_memory: "Verdächtige Passagen mangels Arbeitsspeicher nicht gesucht. {cause}"
+  scan_released: "Modelle der LLM-Werkstatt wurden entladen, um Platz für den Klassifikator zu schaffen."
+  scan_load_failed: "Der Injection-Klassifikator konnte nicht geladen werden. {cause}"
+  scan_failed: "Die Analyse ist fehlgeschlagen ({error}): Das Dokument ist nicht analysiert."
   unknown: "Unbekanntes Dokument."
 
 # `scripts/build_rag_index.py`: always printed in English (`msg(key, "en")`); `--lang` is

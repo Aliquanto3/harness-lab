@@ -201,6 +201,14 @@
       <div id="rag-user-said" role="status"></div>
       <p class="rag-note" id="rag-user-empty" hidden></p>
       <ul class="rag-user-list" id="rag-user-list" aria-labelledby="rag-user-docs-title" hidden></ul>
+      <!-- Q5: the suspect passages: what is set aside, why none can be looked for, what it is worth. -->
+      <label class="rag-user-exclude"><input type="checkbox" id="rag-user-exclude" aria-describedby="rag-user-exclude-help" /> <span data-text="user_docs.exclude_text">Écarter les passages suspects</span></label>
+      <p class="rag-note" id="rag-user-exclude-help" data-text="user_docs.exclude_help_text"></p>
+      <p class="rag-note" id="rag-user-scan-why" hidden></p>
+      <div class="rag-copy-buttons" id="rag-user-scan-action"></div>
+      <p class="rag-note" id="rag-user-scan-notice" role="status" hidden></p>
+      <p class="rag-note"><strong data-text="user_docs.suspect_limits_text"></strong> <span id="rag-user-limits"></span></p>
+      <p class="rag-note"><a href="/security" data-text="user_docs.suspect_security_text">Voir une injection à l'œuvre : page Sécurité</a></p>
       <div class="rag-copy-buttons">
         <button type="button" class="rag-button-secondary" id="rag-user-erase" data-text="user_docs.erase_text">Effacer mes documents</button>
       </div>

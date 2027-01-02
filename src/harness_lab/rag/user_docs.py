@@ -19,6 +19,7 @@ import threading
 import unicodedata
 from datetime import UTC, datetime
 from pathlib import Path, PureWindowsPath
+from typing import NamedTuple
 
 from pydantic import BaseModel, ConfigDict
 
@@ -62,12 +63,14 @@ class UserDoc(BaseModel):
     sha256: str  # of the extracted text: nothing is kept of the original file
     added_at: datetime
     suspect_chunks: int | None = None  # None: not looked for (Q5)
+    suspect_model: str | None = None  # Q5: the id of the classifier that counted
     reader: DocReaderName
 
 
 class _Stored(BaseModel):
     doc: UserDoc
     text: str
+    suspect_spans: list[tuple[int, int]] = []  # Q5: positions in `text`, never its words
 
 
 class ErasedDoc(BaseModel):
@@ -239,6 +242,39 @@ def read_texts(owner: str) -> list[DocText]:
     """The owner's documents as the RAG reads a corpus, the oldest first."""
     with _store:
         return [DocText(s.doc.doc_id, s.doc.title_text, s.text) for s in _load(owner)]
+
+
+class ReadDoc(NamedTuple):
+    """Q5: a document, its text and where its suspect passages are."""
+
+    doc: UserDoc
+    text: str
+    suspect_spans: list[tuple[int, int]]
+
+
+def read_docs(owner: str) -> list[ReadDoc]:
+    """The owner's documents with their text, the oldest first."""
+    with _store:
+        return [ReadDoc(s.doc, s.text, s.suspect_spans) for s in _load(owner)]
+
+
+def read_doc(owner: str, doc_id: str) -> ReadDoc | None:
+    """One document with its text, `None` once it is gone."""
+    return next((d for d in read_docs(owner) if d.doc.doc_id == doc_id), None)
+
+
+def record_suspects(owner: str, doc_id: str, spans: list[tuple[int, int]], model_id: str) -> bool:
+    """Q5: what the classifier found, written with the document. `False`, nothing written,
+    when the document is gone: an erasure leaves nothing behind it."""
+    with _store:
+        stored = next((s for s in _load(owner) if s.doc.doc_id == doc_id), None)
+        if stored is None:
+            return False
+        doc = stored.doc.model_copy(
+            update={"suspect_chunks": len(spans), "suspect_model": model_id}
+        )
+        _write(owner, _Stored(doc=doc, text=stored.text, suspect_spans=spans))
+    return True
 
 
 def lab_dir(owner: str) -> Path:

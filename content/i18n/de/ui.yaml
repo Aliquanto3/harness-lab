@@ -1715,6 +1715,9 @@ rag:
   user_docs_erased:
     one: "{count} Dokument gelöscht, samt den aus seinem Text berechneten Indizes."
     other: "{count} Dokumente gelöscht, samt den aus ihrem Text berechneten Indizes."
+  user_docs_suspects:
+    one: "{count} verdächtige Passage, gemeldet von {model}."
+    other: "{count} verdächtige Passagen, gemeldet von {model}."
   dropped_title: "Vom Budget verworfen ({count})"
   prompt_title: "Endgültiger Prompt, wie er zum Modell geht (geschätzte Tokens; die Vorlage des Modells kommt bei der Generierung hinzu)"
   prompt_total: "Gesamt: {tokens} Tokens (geschätzt)"
