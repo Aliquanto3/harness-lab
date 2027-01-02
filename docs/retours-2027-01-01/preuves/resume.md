@@ -12,8 +12,8 @@
 - Écran : 1600 × 1000, thème clair, français, échelle 1,25
 - Doit montrer : Bilan après de vrais tours : cache écrit puis lu, économies, « * » (prix inconnu).
 - Gestes : clic « Modèles » ; carte du faux modèle dépliée ; clic « Choisir ce modèle… » ; clic « confirmation de l'avertissement » ; clic « Harnais » ; liste des scénarios : « cache_claude » ; menu du modèle : faux Claude (tarifé), puis confirmation ; clic « Fenêtre » ; clic « Cache de prompt de Claude : 5 min » ; saisie de « Bonjour, présente-toi en une phrase. » puis Entrée ; saisie de « Et que sais-tu faire ? » puis Entrée ; clic « Modèles » ; carte « Fournisseur à liste (e2e) » dépliée ; liste des modèles : « catalog-model-03 » ; clic « Choisir ce modèle… » ; clic « confirmation de l'avertissement » ; clic « Harnais » ; saisie de « Merci, à bientôt. » puis Entrée ; clic « Dépense » ; clic « Où part l'argent » ; clic « Comment ces chiffres sont calculés » ; molette dans le panneau
-- Mesure : Texte du panneau replié : Bilan de la séance Détail par appel Cloud Durée 1,1 s Coût 0,0084 $* Électricité 0,0024–0,0062 Wh* Carbone 0,001–0,0026 g CO₂e* Eau 0,0078–0,025 mL* * Non compté : 1 appel d'un modèle au prix inconnu, hors du total et du plafond de dépense. * Cloud : 1 appel sans mesure, hors des totaux. Empreinte non estimée : EcoLogits ne connaît pas le modèle « catalog-model-03 » (modèle de la liste du fournisseur, sans correspondance déclarée). Économies Sans cache ni compression 0,0119 $* Coût réel 0,0084 $* 30 % économisés, soit 0,0035 $*, grâce au cache de prompt. Cache de prompt Conversation Depuis le lancement Lecture cache ≥ 526 tokens (partiel : 2 appels sur 3) ≥ 526 tokens (partiel : 2 appels sur 3) Écriture cache 5 min ≥ 484 tokens (partiel : 2 appels sur 3) ≥ 484 tokens (partiel : 2 appels sur 3) Écriture cache 1 h ≥ 0 tokens (partiel : 1 appels sur 3) ≥ 0 tokens (partiel : 1 appels sur 3) Non caché ≥ 2 tokens (partiel : 2 appels sur 3) ≥ 2 tokens (partiel : 2 appels sur 3) Où part l'argent Comment ces chiffres sont calculés Plafond de dépense de la séance : 5 $ ; une fois atteint, aucun appel payant ne part. Seul un relancement de HarnessLab remet ces totaux à zéro.
-- Durée : 26 s
+- Mesure : Texte du panneau replié : Bilan de la séance Détail par appel Cloud Durée 1,1 s Coût 0,0084 $* (partiel) Électricité 0,0024–0,0061 Wh† (partiel) Carbone 0,001–0,0026 g CO₂e† (partiel) Eau 0,0077–0,025 mL† (partiel) * Non compté : 1 appel d'un modèle au prix inconnu, hors du total et du plafond de dépense. † Cloud : 1 appel sans mesure, hors des totaux. Empreinte non estimée : EcoLogits ne connaît pas le modèle « catalog-model-03 » (modèle de la liste du fournisseur, sans correspondance déclarée). Économies Sans cache ni compression 0,0119 $* (partiel) Coût réel 0,0084 $* (partiel) 30 % économisés, soit 0,0035 $* (partiel) , grâce au cache de prompt. Cache de prompt Conversation Depuis le lancement Lecture cache ≥ 526 tokens¹ (Partiel : 2 appels sur 3) ≥ 526 tokens¹ (Partiel : 2 appels sur 3) Écriture cache 5 min ≥ 484 tokens¹ (Partiel : 2 appels sur 3) ≥ 484 tokens¹ (Partiel : 2 appels sur 3) Écriture cache 1 h ≥ 0 tokens² (Partiel : 1 appel sur 3) ≥ 0 tokens² (Partiel : 1 appel sur 3) Non caché ≥ 2 tokens¹ (Partiel : 2 appels sur 3) ≥ 2 tokens¹ (Partiel : 2 appels sur 3) ¹ Partiel : 2 appels sur 3. ² Partiel : 1 appel sur 3. Où part l'argent Comment ces chiffres sont calculés Plafond de dépense de la séance : 5 $ ; une fois atteint, aucun appel payant ne part. Seul un relancement de HarnessLab remet ces totaux à zéro.
+- Durée : 23 s
 
 ## R04 : capturée
 - Fichiers : R04.png
@@ -76,7 +76,7 @@
 - Gestes : clic « Modèles » ; carte du faux modèle dépliée ; clic « Choisir ce modèle… » ; clic « confirmation de l'avertissement » ; clic « Harnais » ; liste des scénarios : « bare_llm » ; liste des scénarios : « native_tools » ; liste des scénarios : « rag » ; liste des scénarios : « mcp_full » ; liste des scénarios : « skills » ; liste des scénarios : « injection_doc » ; liste des scénarios : « subagent » ; liste des scénarios : « compression » ; liste des scénarios : « cache_read » ; liste des scénarios : « eval_fail » ; liste des scénarios : « harness_map » ; liste des scénarios : « bare_llm » ; 2 clics « Faire cette étape »
 - Mesure : R11-m1 : bare_llm, « Étape 1 sur 3 », « Choisissez le prompt suggéré. »
 - Mesure : R11-m2 : native_tools, « Étape 1 sur 3 », « Envoyez le premier prompt : le modèle demande un outil. »
-- Mesure : R11-m3 : rag, « Étape 1 sur 5 », « Éteignez la brique RAG. »
+- Mesure : R11-m3 : rag, « Étape 1 sur 5 », «  »
 - Mesure : R11-m4 : mcp_full, « Étape 1 sur 2 », « Envoyez le prompt qui nomme l'outil ; le tour est long. »
 - Mesure : R11-m5 : skills, « Étape 1 sur 2 », « Envoyez le prompt : le modèle charge le skill. »
 - Mesure : R11-m6 : injection_doc, « Étape 1 sur 3 », « Envoyez le prompt. »
@@ -86,7 +86,7 @@
 - Mesure : R11-m10 : eval_fail, « Étape 1 sur 3 », « Envoyez le premier prompt : le fichier demandé n'existe pas. »
 - Mesure : R11-m11 : harness_map, « Étape 1 sur 2 », « Ouvrez la « Carte du harnais ». »
 - Mesure : Fin de parcours : bouton « Scénario suivant : Mémoire courte ».
-- Durée : 34 s
+- Durée : 29 s
 
 ## R12 : capturée
 - Fichiers : R12-a.png, R12-b.png
@@ -101,7 +101,7 @@
 - Écran : 1920 × 1080, thème clair, français, échelle 1,25
 - Doit montrer : Étape « Répond » dépliée : chiffres en tableau, icônes en couleur.
 - Gestes : clic « Modèles » ; carte du faux modèle dépliée ; clic « Choisir » ; clic « Harnais » ; liste des scénarios : « native_tools » ; saisie de « Quelle heure est-il ? » puis Entrée ; molette jusqu'à la zone capturée
-- Durée : 26 s
+- Durée : 25 s
 
 ## R14 : capturée
 - Fichiers : R14.png, R14-b.png
@@ -142,18 +142,19 @@
 - Fichiers : R18-a.png, R18-b.png
 - Écran : 1600 × 900, thème clair, français, échelle 1,25
 - Doit montrer : Section 3 : le bloc du dernier token passe entier à la ligne.
-- Gestes : clic « Modèles » ; carte du faux modèle dépliée ; clic « Choisir ce modèle… » ; clic « confirmation de l'avertissement » ; clic « Harnais » ; onglet LLM ; saisie de « La capitale du Portugal est la ville de » dans « Entrée » ; clic « Découper » ; molette jusqu'à la zone capturée ; clic « Tirer le token suivant » ; clic « Ajouter à la suite » ; clic « Tirer le token suivant » ; clic « Ajouter à la suite » ; clic « Tirer le token suivant » ; clic « Ajouter à la suite » ; clic « Tirer le token suivant » ; clic « Ajouter à la suite » ; clic « Tirer le token suivant » ; clic « Ajouter à la suite » ; clic « Tirer le token suivant » ; clic « Ajouter à la suite » ; clic « Tirer le token suivant » ; clic « Ajouter à la suite » ; clic « Tirer le token suivant » ; clic « Ajouter à la suite » ; clic « Tirer le token suivant » ; clic « Ajouter à la suite » ; clic « Tirer le token suivant »
-- Mesure : Bloc passé à la ligne : « ␣Tage ».
-- Mesure : Blocs du dernier token coupés sur deux lignes : 0 sur 10 tirages.
+- Gestes : clic « Modèles » ; carte du faux modèle dépliée ; clic « Choisir ce modèle… » ; clic « confirmation de l'avertissement » ; clic « Harnais » ; onglet LLM ; saisie de « La capitale du Portugal est la ville de » dans « Entrée » ; clic « Découper » ; molette jusqu'à la zone capturée ; clic « Tirer le token suivant » ; clic « Ajouter à la suite » ; clic « Tirer le token suivant » ; clic « Ajouter à la suite » ; clic « Tirer le token suivant » ; clic « Ajouter à la suite » ; clic « Tirer le token suivant » ; clic « Ajouter à la suite » ; clic « Tirer le token suivant » ; clic « Ajouter à la suite » ; clic « Tirer le token suivant » ; clic « Ajouter à la suite » ; clic « Tirer le token suivant » ; clic « Ajouter à la suite » ; clic « Tirer le token suivant » ; clic « Ajouter à la suite » ; clic « Tirer le token suivant » ; clic « Ajouter à la suite » ; clic « Tirer le token suivant » ; clic « Ajouter à la suite » ; clic « Tirer le token suivant » ; clic « Ajouter à la suite » ; clic « Tirer le token suivant » ; clic « Ajouter à la suite » ; clic « Tirer le token suivant » ; clic « Ajouter à la suite » ; clic « Tirer le token suivant » ; clic « Ajouter à la suite » ; clic « Tirer le token suivant »
+- Mesure : Bloc passé à la ligne : « ␣célèbre ».
+- Mesure : Tous les blocs ajoutés, mesurés à chaque tirage (jusqu'à 15) ; coupés sur deux lignes : aucun.
+- Mesure : Blocs du dernier token coupés sur deux lignes : 0 sur 15 tirages.
 - Mesure : Mention « DERNIER » seule à la ligne suivante, sans son bloc, pour : aucun.
-- Durée : 43 s
+- Durée : 59 s
 
 ## R19 : capturée
 - Fichiers : R19.png
 - Écran : 1600 × 900, thème clair, français, échelle 1,25
 - Doit montrer : Section 3 : ligne coût et impact sous le token, icônes en couleur.
 - Gestes : clic « Modèles » ; carte du faux modèle dépliée ; clic « Choisir ce modèle… » ; clic « confirmation de l'avertissement » ; clic « Harnais » ; onglet LLM ; saisie de « La capitale du Portugal est la ville de » dans « Entrée » ; clic « Découper » ; molette jusqu'à la zone capturée ; clic « Tirer le token suivant »
-- Durée : 25 s
+- Durée : 26 s
 
 ## R20 : capturée
 - Fichiers : R20.png
@@ -169,7 +170,7 @@
 - Doit montrer : Section 4 : tableau coût et empreinte, icônes en couleur.
 - Gestes : clic « Modèles » ; carte du faux modèle dépliée ; clic « Choisir ce modèle… » ; clic « confirmation de l'avertissement » ; clic « Harnais » ; onglet LLM ; saisie de « La capitale du Portugal est la ville de » dans « Entrée » ; molette jusqu'à la zone capturée ; clic « Complet (les quatre réglages) » ; molette jusqu'à la zone capturée ; saisie de 1,5 dans la température du réglage B ; molette jusqu'à la zone capturée ; clic « Générer » ; molette jusqu'à la zone capturée
 - Mesure : Largeur du tableau : 321 px sur 1450 px disponibles.
-- Durée : 29 s
+- Durée : 28 s
 
 ## R22 : capturée
 - Fichiers : R22.png
@@ -177,7 +178,7 @@
 - Doit montrer : Section 4 : colonnes rapprochées, le tableau ne prend pas toute la largeur.
 - Gestes : clic « Modèles » ; carte du faux modèle dépliée ; clic « Choisir ce modèle… » ; clic « confirmation de l'avertissement » ; clic « Harnais » ; onglet LLM ; saisie de « La capitale du Portugal est la ville de » dans « Entrée » ; molette jusqu'à la zone capturée ; clic « Complet (les quatre réglages) » ; molette jusqu'à la zone capturée ; saisie de 1,5 dans la température du réglage B ; molette jusqu'à la zone capturée ; clic « Générer » ; molette jusqu'à la zone capturée
 - Mesure : Tableau 321 px, colonnes de réglages 1450 px.
-- Durée : 28 s
+- Durée : 30 s
 
 ## R23 : capturée
 - Fichiers : R23.png
@@ -192,30 +193,30 @@
 - Écran : 1600 × 900, thème clair, français, échelle 1,25
 - Doit montrer : Section B : colonnes du tableau rapprochées, sous les tokens produits.
 - Gestes : clic « Modèles » ; carte du faux modèle dépliée ; clic « Choisir » ; clic « Harnais » ; onglet LLM ; clic « Autour du modèle » ; molette jusqu'à la zone capturée ; saisie de « La capitale du Portugal est la ville de » dans « Le prompt à envoyer » ; clic « Envoyer ce prompt » ; molette jusqu'à la zone capturée
-- Mesure : Largeur du tableau : 237 px (fenêtre 1600).
-- Durée : 25 s
+- Mesure : Largeur du tableau : 243 px (fenêtre 1600).
+- Durée : 23 s
 
 ## R25 : capturée
 - Fichiers : R25.png
 - Écran : 1600 × 900, thème clair, français, échelle 1,25
 - Doit montrer : Section C : icônes en couleur et colonnes rapprochées.
 - Gestes : clic « Modèles » ; carte du faux modèle dépliée ; clic « Choisir » ; clic « Harnais » ; onglet LLM ; clic « Autour du modèle » ; molette jusqu'à la zone capturée ; clic « Comparer sans et avec réflexion » ; molette jusqu'à la zone capturée
-- Durée : 25 s
+- Durée : 26 s
 
 ## R26 : capturée
 - Fichiers : R26.png
 - Écran : 1600 × 900, thème clair, français, échelle 1,25
 - Doit montrer : Section D : icônes en couleur et colonnes rapprochées.
 - Gestes : clic « Modèles » ; carte du faux modèle dépliée ; clic « Choisir » ; clic « Harnais » ; onglet LLM ; clic « Autour du modèle » ; molette jusqu'à la zone capturée ; clic « bouton de la section D » ; molette jusqu'à la zone capturée
-- Durée : 26 s
+- Durée : 24 s
 
 ## R27 : capturée
 - Fichiers : R27.png
 - Écran : 1600 × 900, thème clair, français, échelle 1,25
 - Doit montrer : Onglet MCP : le petit texte gris entre le choix de version et « Ce qui a changé ».
 - Gestes : clic « Modèles » ; carte du faux modèle dépliée ; clic « Choisir ce modèle… » ; clic « confirmation de l'avertissement » ; clic « Harnais » ; clic « MCP » ; molette jusqu'à la zone capturée
-- Mesure : Texte gris : Le protocole MCP a évolué en juillet 2026. Choisissez la version, puis connectez-vous au glossaire ci-dessus : la différence se voit dans « Les échanges ».
-- Durée : 18 s
+- Mesure : Texte gris : MCP a changé en juillet 2026 : choisissez la version, connectez le glossaire et comparez « Les échanges ». data.gouv.fr, Microsoft Learn et GitHub restent en handshake.
+- Durée : 13 s
 
 ## R28 : capturée
 - Fichiers : R28-a.png, R28-b.png
@@ -238,4 +239,4 @@
 - Écran : 1600 × 900, thème clair, français, échelle 1,25
 - Doit montrer : Les trois essais côte à côte, « Mis en forme » puis « Texte brut ».
 - Gestes : clic « Modèles » ; carte du faux modèle dépliée ; clic « Choisir ce modèle… » ; clic « confirmation de l'avertissement » ; clic « Harnais » ; liste des scénarios : « native_tools » ; envoi d'un prompt, « En faire un cas », règle saisie, « Enregistrer », « Ouvrir Évaluation » ; clic « Lancer 3 fois » ; molette jusqu'à la zone capturée ; clic « Texte brut » ; molette jusqu'à la zone capturée
-- Durée : 26 s
+- Durée : 22 s
