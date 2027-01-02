@@ -31,3 +31,12 @@ explanation_text:
       - "delegate est un méta-outil : un outil qui confie la tâche sans agir lui-même."
       - "Les outils du sous-agent sont ceux de la brique Outils qui sont activés."
       - "Les hooks s'appliquent aussi au sous-agent, avant chaque appel au modèle et avant et après chaque outil : **le garde-fou et la validation humaine le surveillent** comme l'agent principal."
+  - title_text: "Pour aller plus loin : les rôles"
+    fold: true
+    blocks:
+      - "L'agent principal peut choisir un rôle. Chaque rôle a son prompt système et ses outils :"
+      - - "**Explorateur** : cherche des faits avec ses outils et cite leur source."
+        - "**Relecteur** : relit un texte et liste ses erreurs."
+        - "**Rédacteur** : écrit un texte à partir des éléments donnés."
+      - "Le harnais refuse un rapport vide, ou un rapport de l'explorateur rendu sans avoir appelé d'outil. Il relance le sous-agent une fois, puis la délégation échoue."
+      - "HarnessLab n'a pas mesuré si un petit modèle local choisit le bon rôle."

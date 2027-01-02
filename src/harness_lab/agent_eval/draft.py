@@ -56,6 +56,13 @@ class HookDecisionDraft(_Model):
     decision: str
 
 
+class RoleDraft(_Model):
+    """P3: a role of the agents catalog, as the brick's card showed it."""
+
+    role_id: str
+    label_text: str
+
+
 class CaseDraft(_Model):
     turn_id: str
     seq: int
@@ -80,6 +87,8 @@ class CaseDraft(_Model):
     tool_calls: list[ToolCallDraft]
     hooks_decided: list[HookDecisionDraft]
     subagent_called: bool
+    subagent_role: str | None = None  # P3: the first role a sub-agent of the turn had
+    agent_roles: list[RoleDraft] = []
     model_calls: int
     answer_text: str
     suggested_max_model_calls: int
@@ -377,6 +386,18 @@ def reconstitute_draft(envelopes: Sequence[Envelope], turn_id: str) -> CaseDraft
             if e.kind == "hook_decided"
         ],
         subagent_called=any(e.kind == "subagent_started" for e in case_events),
+        subagent_role=next(
+            (
+                role
+                for e in case_events
+                if e.kind == "subagent_started" and (role := e.payload.get("role_id"))
+            ),
+            None,
+        ),
+        agent_roles=[
+            RoleDraft(role_id=role["role_id"], label_text=role["label_text"])
+            for role in map(_dict, by_id.get("subagent", {}).get("agent_roles") or [])
+        ],
         model_calls=model_calls,
         answer_text=journal.answer(),
         suggested_max_model_calls=max(1, model_calls),

@@ -923,6 +923,7 @@ main:
         param:
           tool: "Outil"
           before: "avant (facultatif)"
+          role: "rôle (facultatif)"
           argument: "Argument"
           contains: "contient"
           text: "Texte"

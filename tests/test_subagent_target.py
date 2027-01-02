@@ -978,6 +978,8 @@ def test_the_sub_agent_never_receives_a_meta_tool(bench):
     clouds = Clouds(mistral=Provider(said(RESULT)))
     cfg = config.load_config()
     cfg.values["subagent"] = {"tools": ["read_file", "write_todos"]}
+    # The fake engine counts one token per byte: `delegate`, with its roles (P3), must fit.
+    cfg.values["context"] = {"window": 16384, "near_limit_ratio": 0.8}
     b = bench({"A": qwen(delegation(), "Voilà.")}, clouds, cfg=cfg)
     session = b.boot("A")
     session.set_tool("todos", True)

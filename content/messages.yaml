@@ -429,6 +429,16 @@ session:
     unknown_tools: "[subagent] tools nomme des outils inconnus : {tools}."
     known_tools: "Outils de la brique Outils : {tools}."
     ignored: "Ces noms sont ignorés : le sous-agent n'a que les outils connus et activés."
+    # P3: the agents catalog, `content/agents/*.md`.
+    role_invalid: "Le fichier de rôle content/{file} est absent ou invalide."
+    role_dropped: "Ce rôle est ignoré ; les autres rôles et la délégation sans rôle fonctionnent."
+    role_in_french: "Le texte français de ce rôle le remplace ; le rôle fonctionne."
+    role_unknown_tools: "Le rôle « {role} » nomme des outils inconnus : {tools}."
+    role_cause:
+      front_matter: "un en-tête YAML entre deux lignes « --- » est attendu, puis le prompt du rôle."
+      id: "`id` vaut « {found} », « {expected} » est attendu (le nom du fichier)."
+      missing: "la traduction n'existe pas."
+      differs: "`tools` ou `report_requires_tool` diffère du fichier français."
     # L3: the model the sub-agent runs on.
     same: "Même modèle que l'agent principal"
     chosen: "Le sous-agent utilisera « {label} » dès la prochaine délégation."
@@ -1027,6 +1037,16 @@ todos:
 delegation:
   outside_turn: "Délégation impossible hors d'un tour."
   empty_task: "La tâche du sous-agent est vide : décris-la dans l'argument « task »."
+  # P3: the sub-agents with a role (`ask_*` is read by the sub-agent).
+  unknown_role: "Le rôle « {role} » n'existe pas. Rôles possibles : {roles}. Délègue de nouveau avec l'un d'eux, ou sans « role »."
+  role_without_tool: "Le rôle « {role} » exige un outil, et aucun des siens n'est activé ({tools}). Délègue à un autre rôle, ou réponds sans ce résultat."
+  report:
+    empty: "rapport vide"
+    no_tool: "aucun outil appelé, alors que le rôle l'exige"
+    ask_empty: "Ton rapport est refusé : il est vide. Fais la tâche demandée, puis réponds par ton rapport."
+    ask_no_tool: "Ton rapport est refusé : tu n'as appelé aucun outil, et ton rôle l'exige. Appelle d'abord un de tes outils ({tools}), puis réponds par ton rapport."
+    twice: "son rapport a été refusé deux fois ({why})."
+    no_call_left: "son rapport a été refusé ({why}), et sa borne de {max} appels au modèle ne permet pas de le relancer."
   interrupted: "le sous-agent s'est interrompu."
   stopped: "délégation arrêtée."
   hook_blocked: "le hook « {label} » a bloqué son appel au modèle."
@@ -2946,6 +2966,8 @@ agent_eval:
   subagent_called:
     passed: "sous-agent appelé"
     failed: "sous-agent jamais appelé"
+    passed_role: "sous-agent appelé avec le rôle « {role} »"
+    failed_role: "aucun sous-agent appelé avec le rôle « {role} »"
   turn_completed:
     passed: "tours finis sans erreur"
     status: "un tour a fini en « {status} »"
@@ -2975,6 +2997,7 @@ agent_eval:
     hook_block: "Le hook {hook} bloque"
     hook_ask_human: "Le hook {hook} demande l'accord"
     subagent_called: "Le sous-agent est appelé"
+    subagent_called_role: "Le sous-agent est appelé avec le rôle « {role} »"
     turn_completed: "Le tour finit sans erreur"
     model_calls_max:
       one: "{count} appel au modèle au plus"

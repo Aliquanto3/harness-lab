@@ -24,6 +24,7 @@ from harness_lab import config, messages, quiz
 from harness_lab import hooks as hooks_module
 from harness_lab import memory as memory_file
 from harness_lab.agent_eval.cases import load_provided_cases
+from harness_lab.agents import load_agent_roles
 from harness_lab.bricks.contract import (
     ExplanationSection,
     load_brick_content,
@@ -82,6 +83,7 @@ LLM_DEFAULTS = (
     "skills.yaml",
     *(f"skills/{s}/SKILL.md" for s in SKILLS),
     "subagent.yaml",
+    *(f"agents/{r}.md" for r in ("explorer", "reviewer", "writer")),  # P3
     "mcp.yaml",
     "mcp_local/glossary.yaml",
     "mcp_local/tools.yaml",
@@ -245,6 +247,13 @@ def test_translated_file_mirrors_the_french_one(lang, rel):
     elif rel == "subagent.yaml":
         fr, tr = load_subagent_content("fr"), load_subagent_content(lang)
         assert tr.delegate.task != fr.delegate.task
+        assert "{roles}" in tr.delegate.role and tr.delegate.role != fr.delegate.role
+    elif rel.startswith("agents/"):  # P3: same ids, tools and requirement, else announced
+        (fr, _), (tr, problems) = load_agent_roles("fr"), load_agent_roles(lang)
+        assert problems == [] and tr.keys() == fr.keys()
+        role = rel.removeprefix("agents/").removesuffix(".md")
+        assert tr[role].prompt != fr[role].prompt
+        assert tr[role].description_text != fr[role].description_text
     elif rel == "mcp.yaml":
         fr, tr = load_mcp_content("fr"), load_mcp_content(lang)
         assert tr.servers.keys() == fr.servers.keys()

@@ -14,6 +14,7 @@ class DelegateText(BaseModel):
 
     description: str = Field(min_length=1)
     task: str = Field(min_length=1)  # the `task` parameter's description
+    role: str = Field(min_length=1)  # P3: the `role` parameter's; `{roles}`: the catalog
 
 
 class SubagentContent(BaseModel):

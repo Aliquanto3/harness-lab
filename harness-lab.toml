@@ -352,6 +352,7 @@ cost_mb = 110
 # par délégation. Ses nouveaux essais après un appel refusé suivent [tools] max_retries et
 # comptent dans ces appels. Il ne raisonne pas (la brique Raisonnement ne contribue qu'au
 # contexte principal), sauf un modèle cloud qui raisonne toujours.
+# Un rôle (content/agents/*.md) reçoit ses outils parmi ceux de cette liste, jamais un de plus.
 tools = ["read_file", "fetch_page"]
 max_calls = 4
 # Modèle du sous-agent : "same" (celui de l'agent principal), "cloud:<id>" (un modèle cloud

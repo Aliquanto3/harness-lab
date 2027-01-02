@@ -9,6 +9,8 @@ delegate:
     The sub-agent's task, complete and self-contained: it does not see the conversation.
     For example: Read the file guide_harnais.md and summarise it in five one-line points, 80
     words at most.
+  role: >-
+    Optional role: {roles} Without a role, a general sub-agent.
 phase_label_text: Calling the sub-agent
 overflow_cause_text: >-
   Cause: the sub-agent's context is full, most often because of a tool's result (a document

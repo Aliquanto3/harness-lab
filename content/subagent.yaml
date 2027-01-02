@@ -9,6 +9,8 @@ delegate:
     La tâche du sous-agent, complète et autonome : il ne voit pas la conversation. Par
     exemple : Lis le fichier guide_harnais.md et résume-le en cinq points d'une ligne, 80 mots
     au plus.
+  role: >-
+    Rôle facultatif : {roles} Sans rôle, un sous-agent général.
 # Libellé de la phase en cours (indicateur de travail) pendant la délégation.
 phase_label_text: Appel au sous-agent
 # Cause d'un dépassement du contexte du sous-agent (AD-9, AD-11).

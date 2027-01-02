@@ -202,6 +202,36 @@ def test_an_optional_parameter_left_empty_is_dropped():
     assert verdict["passed"] is True
 
 
+def test_the_role_of_a_sub_agent_in_the_draft_the_verdict_and_the_saved_case():
+    """P3: the form proposes the catalog's roles and starts with the turn's own."""
+    delegate = call("delegate", task="Relis : budget.", role="reviewer")
+    _, session, client = setup([delegate, "Juste.", "Voilà."])
+    session.set_brick("subagent", True)
+    session.join()
+    turn = played(session, "Fais relire.")
+    draft = client.get("/api/agent_eval/draft", params={"turn_id": turn}).json()
+    assert draft["subagent_role"] == "reviewer"
+    assert draft["agent_roles"] == [
+        {"role_id": "explorer", "label_text": "Explorateur"},
+        {"role_id": "reviewer", "label_text": "Relecteur"},
+        {"role_id": "writer", "label_text": "Rédacteur"},
+    ]
+
+    def verdict(role):
+        checks = [{"kind": "subagent_called", "role": role}]
+        body = form(turn, checks=checks, max_model_calls=5)
+        return client.post("/api/agent_eval/verdict", json=body).json()
+
+    assert verdict("reviewer")["passed"] is True
+    assert verdict("")["passed"] is True  # any sub-agent
+    failing = verdict("explorer")["failing"]
+    assert failing["reason_text"] == "aucun sous-agent appelé avec le rôle « explorer »"
+    checks = [{"kind": "subagent_called", "role": "reviewer"}]
+    saved = client.post("/api/agent_eval/cases", json=form(turn, checks=checks))
+    assert saved.status_code == 201
+    assert saved.json()["case"]["checks"] == checks
+
+
 # ---------- saving ----------
 
 
@@ -352,7 +382,8 @@ def test_every_text_the_form_asks_for_exists_in_the_three_languages():
     kinds += ["hook_decided", "subagent_called", "turn_completed"]
     keys |= {f"form.checks.kind.{k}" for k in kinds}
     keys |= {
-        f"form.checks.param.{p}" for p in "tool before argument contains text hook decision".split()
+        f"form.checks.param.{p}"
+        for p in "tool before argument contains text hook decision role".split()
     }
     keys |= {f"form.checks.decision.{d}" for d in ("block", "ask_human")}
     keys |= {f"form.overflow.{o}" for o in ("none", "compaction", "sliding_window")}

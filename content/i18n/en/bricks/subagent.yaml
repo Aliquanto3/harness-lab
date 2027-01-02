@@ -32,3 +32,12 @@ explanation_text:
       - "delegate is a meta-tool: a tool that hands over the task without acting itself."
       - "The sub-agent's tools are the enabled ones of the Tools brick."
       - "The hooks also apply to the sub-agent, before each model call and before and after each tool: **the guard and human approval watch over it** like the main agent."
+  - title_text: "Going further: roles"
+    fold: true
+    blocks:
+      - "The main agent can choose a role. Each role has its own system prompt and tools:"
+      - - "**Explorer**: looks for facts with its tools and cites their source."
+        - "**Reviewer**: reviews a text and lists its errors."
+        - "**Writer**: writes a text from the material given."
+      - "The harness refuses an empty report, or an explorer's report given without calling a tool. It asks the sub-agent once more, then the delegation fails."
+      - "HarnessLab has not measured whether a small local model chooses the right role."
