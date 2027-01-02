@@ -6,16 +6,20 @@ import json
 import shutil
 
 import pytest
+import yaml
+from fake_engine import FakeEngine
 from test_bricks import HEADERS, _client
 from test_cloud import Provider, _cloud_session, delta, sse
 from test_model_targets import said, tool
 from test_subagent import RESULT, TASK, delegation, of, run, status, sub_session
-from test_tools import _segments, call
+from test_subagent_target import MISTRAL, Clouds, bench, key_for, qwen  # noqa: F401 - fixture
+from test_tools import QWEN, _segments, call
 
 from harness_lab import config
-from harness_lab.agent_eval.cases import SubagentCalledCheck
+from harness_lab.agent_eval.cases import SubagentCalledCheck, load_provided_cases
 from harness_lab.agents import load_agent_roles
 from harness_lab.hooks import DEMO_HOOKS, Hook, HookResult
+from harness_lab.session.app_session import AppSession
 from harness_lab.trace.journal import get_journal
 
 READ = call("read_file", path="notes_reunion.txt")
@@ -387,6 +391,15 @@ def test_a_report_without_the_required_tool_is_asked_again_then_taken():
     session.close()
 
 
+def test_two_refusals_for_two_reasons_say_each_one():
+    """The one the retry answers (P4 shows it beside the retry), and the last in the result."""
+    _, session = sub_session([to("explorer"), "", "De tête.", "Tant pis."])
+    done = ended(run(session, "Cherche."))
+    assert (done["status"], done["report_refused_text"]) == ("error", EMPTY)
+    assert f"refusé deux fois ({NO_TOOL})" in done["result"]
+    session.close()
+
+
 def test_a_malformed_call_is_not_a_tool_call():
     unknown = call("efface_tout", path="x")
     _, session = sub_session([to("explorer"), unknown, "De tête.", "Encore.", "Tant pis."])
@@ -562,6 +575,169 @@ def test_a_role_that_requires_a_tool_it_cannot_have_is_refused_before_any_call()
     )
     assert of(events, "subagent_started") == [] and len(engine.calls) == 2
     session.close()
+
+
+@pytest.mark.parametrize("value", [3, True, ["explorer"], {"id": "explorer"}])
+def test_a_role_a_hook_rewrote_is_refused_in_words_the_model_reads(value):
+    """The arguments a hook gives are not checked again: no exception's name for the model."""
+
+    def rewrite(event):
+        return HookResult("modify", "réécrit", arguments={"task": TASK, "role": value})
+
+    fake = Hook("h1", frozenset({"before_tool"}), rewrite)
+    engine, session = sub_session(
+        [to("explorer"), "Je réponds seul."],
+        bricks=("tools", "subagent", "hooks"),
+        hooks=tuple(fake if h.id == "h1" else h for h in DEMO_HOOKS),
+    )
+
+    events = run(session, "Cherche.")
+
+    error = of(events, "tool_ended", "main")[0].payload["error_text"]
+    assert error == (
+        f"Le rôle « {value} » n'existe pas. Rôles possibles : explorer, reviewer, writer. Délègue "
+        "de nouveau avec l'un d'eux, ou sans « role »."
+    )
+    assert of(events, "subagent_started") == [] and len(engine.calls) == 2
+    assert status(events) == "completed" and session.state == "idle"
+    session.close()
+
+
+# ---------- the context: what a role costs, what a retry keeps ----------
+
+
+@pytest.mark.parametrize("first", [["", READ], ["De tête.", READ], [READ, ""]])
+def test_the_retry_extends_the_context_of_the_refused_report(first):
+    """Qwen's template drops the reasoning block of the messages before the harness's one: the
+    context must still extend what the model wrote (AD-4), or a local model reads it all again."""
+    engine, session = sub_session([to("explorer"), *first, RESULT, "Voilà."])
+
+    events = run(session, "Cherche.")
+
+    assert (ended(events)["status"], ended(events)["report_retries"]) == ("completed", 1)
+    assert of(events, "prefix_not_reused") == []
+    session.close()
+
+
+def test_the_retry_extends_the_context_of_a_local_sub_agent_under_a_cloud_model(bench):  # noqa: F811
+    key_for("mistral")
+    delegate = tool("delegate", "p1", task=TASK, role="explorer")
+    clouds = Clouds(mistral=Provider(delegate, said("Voilà.")))
+    b = bench({"A": qwen("De tête.", READ, RESULT)}, clouds)
+    session = b.boot(MISTRAL)
+    assert b.choose(b.local("A")) == "ok"
+
+    events = run(session, "Cherche.")
+
+    assert (ended(events)["status"], ended(events)["report_retries"]) == ("completed", 1)
+    assert of(events, "prefix_not_reused") == []
+
+
+def test_a_cloud_model_not_confirmed_receives_nothing_from_a_role(bench):  # noqa: F811
+    config.save_setting("subagent", {"model": MISTRAL})
+    key_for("mistral")
+    clouds = Clouds(mistral=Provider(said("Texte.")))
+    b = bench({"A": qwen(to("writer"), "Sans.", to("writer"), "Voilà.")}, clouds)
+    session = b.boot("A")
+
+    done = ended(run(session, "Écris."))
+
+    assert (done["status"], done["calls"], clouds.opened) == ("error", 0, [])
+    assert "« mistral-small-latest » est un modèle distant" in done["result"]
+    b.choose(MISTRAL, confirmed=True)
+    assert ended(run(session, "Écris."), "sub2")["result"] == "Texte."
+
+
+def test_the_replay_of_a_turn_with_a_retry_plays_the_same_contexts():
+    turn = [to("explorer"), "", READ, RESULT, "Voilà."]
+    _, session = sub_session(turn * 2, bricks=("short_memory", "tools", "subagent"))
+    first = run(session, "Cherche.")
+    mark = get_journal().last_seq()
+
+    session.replay()
+    session.join()
+
+    def texts(events):
+        return [
+            [(s["kind"], s["text"]) for s in e.payload["segments"]]
+            for e in of(events, "context_rendered")
+        ]
+
+    second = get_journal().events_since(mark)
+    assert texts(second) == texts(first) and len(texts(first)) == 5
+    assert ended(second, "sub2")["report_retries"] == 1 and status(second) == "completed"
+    session.close()
+
+
+def test_a_role_whose_reading_overflows_fails_the_delegation_not_the_turn():
+    """A token per byte: the guide (8 600 bytes) cannot fit in 4 096."""
+    guide = call("read_file", path="guide_harnais.md")
+    _, session = sub_session([to("explorer"), guide, "Désolé."], window=4096)
+
+    events = run(session, "Résume le guide.")
+
+    (overflow,) = of(events, "context_overflow")
+    assert overflow.context_id == "sub1"
+    done = ended(events)
+    assert (done["status"], done["report_retries"]) == ("overflow", 0)
+    assert of(events, "tool_ended", "main")[0].payload["status"] == "overflow"
+    assert status(events) == "completed"
+    session.close()
+
+
+class _FourBytes(FakeEngine):
+    """A token for four bytes, near a real small model's count (the other: one per byte)."""
+
+    def tokenize(self, text):
+        data = text.encode("utf-8")
+        return [int.from_bytes(b"\x01" + data[i : i + 4], "big") for i in range(0, len(data), 4)]
+
+    def token_pieces(self, ids):
+        return [i.to_bytes(5, "big").lstrip(b"\x00")[1:] for i in ids]
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "de"])
+def test_the_provided_scenario_fits_the_default_window_with_the_roles(lang):
+    """Its four prompts in a row, each delegated to the explorer, which reads the guide."""
+    guide = call("read_file", path="guide_harnais.md")
+    summary = "- Un point du guide, résumé en une ligne de texte.\n" * 5
+    turn = [to("explorer", "Lis guide_harnais.md et résume-le."), guide, summary, summary]
+    engine = _FourBytes(outputs=turn * 4, template=QWEN.decode("utf-8"), architecture="qwen35")
+    session = AppSession(
+        config.Config(values={"context": {"window": 4096, "near_limit_ratio": 0.8}}),
+        engine_factory=lambda path, n_ctx: engine,
+    )
+    session.boot("fake.gguf").result()
+    session.set_language(lang)
+    session.launch_scenario("subagent")
+    session.join()
+    prompts = session._scenarios.scenarios["subagent"].prompts
+    assert len(prompts) == 4
+
+    for n, prompt in enumerate(prompts, start=1):
+        events = run(session, prompt)
+        assert of(events, "context_overflow") == [] and status(events) == "completed"
+        assert ended(events, f"sub{n}")["status"] == "completed"
+        assert {e.payload["window"] for e in of(events, "context_rendered")} == {4096}
+    session.close()
+
+
+# ---------- an agent case with a role ----------
+
+
+def test_a_provided_case_keeps_its_role(content):
+    path = content / "agent_cases.yaml"
+    data = yaml.safe_load(path.read_text("utf-8"))
+    case = next(c for c in data["cases"] if c["id"] == "delegation_sous_agent")
+    case["checks"] = [{"kind": "subagent_called", "role": "reviewer"}]
+    path.write_text(yaml.safe_dump({"cases": [case]}, allow_unicode=True), encoding="utf-8")
+
+    (loaded,) = load_provided_cases("fr")
+
+    assert loaded.checks == [SubagentCalledCheck(kind="subagent_called", role="reviewer")]
+    again = yaml.safe_dump({"cases": [loaded.model_dump(mode="json")]}, allow_unicode=True)
+    path.write_text(again, encoding="utf-8")
+    assert load_provided_cases("fr") == [loaded]
 
 
 def test_a_cases_role_cannot_be_empty():

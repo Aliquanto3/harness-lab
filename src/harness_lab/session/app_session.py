@@ -772,7 +772,9 @@ class _SubOutcome:
 
 @dataclass
 class _SubReport:
-    """P3: what became of the report of a sub-agent with a role (`subagent_ended`)."""
+    """P3: what became of the report of a sub-agent with a role (`subagent_ended`).
+    `refused_text`: why the first refused one was, never that report; a second refusal's
+    reason is in the delegation's result."""
 
     retries: int = 0
     refused_text: str | None = None
@@ -5864,12 +5866,14 @@ class AppSession(
         only with `resend` (its `format`), an empty `content` omitted, `arguments` as the
         string emitted, a reply without `name`, and a malformed call's error sent as a `user`
         message. `wrap` (lot A, local mode): a past step rendered as it was produced
-        (`_as_produced`). A call's `extra` fields (Gemini's thought signature, under
+        (`_as_produced`), as is one before a message of the harness (P3, `role` `user`), which
+        makes it past for the template. A call's `extra` fields (Gemini's thought signature, under
         `extra_content`) go back in chat mode only to the entry they are for: `extra_for`
         equal to `cloud_id`; they never replace `id`, `type` nor `function`. So do a step's
         reasoning blocks (`thinking_blocks`, native providers 3/5), with `thinking_for`;
         `markers` say which of their texts can be attributed (`verbatim`)."""
         memory = (SegmentKind.HISTORY, "short_memory", "short_memory.history")
+        asked = max((i for i, step in enumerate(steps) if step["role"] == "user"), default=-1)
         messages: list[dict[str, Any]] = []
         for i, step in enumerate(steps):
             if step["role"] == "user":  # P3: the harness refuses a sub-agent's report
@@ -5921,7 +5925,7 @@ class AppSession(
                     step.get("component", "core.model"),
                 )
             )
-            if history and wrap is not None:
+            if (history or i < asked) and wrap is not None:
                 answer = AppSession._as_produced(
                     Part(kind, step["content"], brick, component), step.get("reasoning", ""), wrap
                 )
@@ -6282,7 +6286,10 @@ class AppSession(
             if brick.id in effective and self._contributes(brick.id, "sub")
             for message in contributions.get(brick.id, ())
         ]
-        entry = self._target_entry(sub.target)
+        entry, local = self._target_entry(sub.target), self._loaded_local(sub.target)
+        caps, wrap = local.caps if local is not None else self._caps, None
+        if not chat and caps is not None and caps.chat_template:
+            wrap = reasoning_wrap(caps.chat_template)
         return [
             *head,
             *self._step_messages(
@@ -6291,6 +6298,7 @@ class AppSession(
                 group="sub",
                 chat=chat,
                 resend=resend if chat else None,
+                wrap=wrap,
                 cloud_id=entry.id if chat and entry is not None else None,
                 tags=tags,
                 markers=self.cfg.cloud_markers if chat else (),
@@ -7170,11 +7178,12 @@ class AppSession(
                 Message(f"session.subagent.{effect}"),
             )
 
-    def _role_of(self, role_id: str, tools: tuple[str, ...]) -> AgentRole | None:
-        """P3: the role `delegate` names, `None` without one. Raises `DelegationFailed`, which
-        the main model reads, for an unknown role or one that requires a tool and has none of
-        its own among `tools`."""
-        role_id = role_id.strip()
+    def _role_of(self, named: Any, tools: tuple[str, ...]) -> AgentRole | None:
+        """P3: the role `delegate` names, `None` without one. `named` is of any type: a
+        hook may rewrite the arguments after their check. Raises `DelegationFailed`, which the
+        main model reads, for an unknown role or one that requires a tool and has none of its
+        own among `tools`."""
+        role_id = "" if named is None else str(named).strip()
         if not role_id:
             return None
         role = self._agent_roles.get(role_id)
@@ -7494,7 +7503,7 @@ class AppSession(
                 if cancel.cancelled:
                     return stopped
                 why = self._t(f"delegation.report.{refused}")
-                report.refused_text = why
+                report.refused_text = report.refused_text or why
                 if report.retries:
                     return _SubOutcome(
                         "error", message_text=Message("delegation.report.twice", why=why)
