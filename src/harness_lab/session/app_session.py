@@ -17985,7 +17985,15 @@ class AppSession(CompressionVariants, CompressionCompare, McpPrimitives, SetupQu
             if decision in ("deny", "timeout"):
                 key = "policy_denied_by_user" if decision == "deny" else "policy_ask_timeout"
                 reason = self._t(f"session.mcp_lab.{key}", tool=name)
-                self._record_security("mcp_tool", name, "deny", reason)
+                self._record_security(
+                    "mcp_tool",
+                    name,
+                    "deny",
+                    reason,
+                    challenge=security_challenges.github_write_challenge(name)
+                    if decision == "deny"  # K10: the learner's own refusal, not a wait too long
+                    else None,
+                )
                 payload |= {
                     "status": "error",
                     "error_kind": "policy_denied",

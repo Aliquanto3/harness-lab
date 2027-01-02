@@ -219,12 +219,16 @@ function challengeItem(item, texts) {
     state = chip(texts.done_text.replace("{time}", time), "low", "check");
   }
   const head = el("div", "sec-challenge-head");
-  head.append(el("h3", "", item.title_text), state);
+  const title = el("h3", "", item.title_text);
+  title.id = `sec-challenge-title-${item.id}`;
+  head.append(title, state);
   const hint = el("p", "sec-challenge-hint", item.hint_text);
   hint.id = `sec-hint-${item.id}`;
   hint.hidden = !openHints.has(item.id);
   const toggle = el("button", "button-secondary sec-challenge-toggle", texts.hint_label_text);
   toggle.type = "button";
+  toggle.id = `sec-challenge-toggle-${item.id}`;
+  toggle.setAttribute("aria-labelledby", `${toggle.id} ${title.id}`); // « Indice Dites non. »: four buttons, four names
   toggle.setAttribute("aria-controls", hint.id);
   toggle.setAttribute("aria-expanded", String(!hint.hidden));
   toggle.addEventListener("click", () => {

@@ -6,8 +6,10 @@ import csv
 import io
 import json
 import re
+import sys
 import time
 from pathlib import Path
+from types import ModuleType, SimpleNamespace
 
 import httpx
 import httpx2
@@ -19,8 +21,9 @@ from test_guardrails_turn import _run as _guarded_run
 from test_hooks import HOLIDAYS, _run, answer, decisions, h5_session, hooks_session, run_asked
 from test_mcp import McpWeb, loop, mcp_session, web  # noqa: F401
 from test_mcp_github import GITHUB_TOOLS, connected
-from test_mcp_lab import _client, lab_call
+from test_mcp_lab import _client, lab_call, wait_idle
 from test_mcp_lab import connect as lab_connect
+from test_mcp_lab_policy import _wait_for_request
 from test_tools import call
 
 from harness_lab import config
@@ -28,7 +31,7 @@ from harness_lab.guardrails.pii import PiiGuardrail
 from harness_lab.mcp import github_auth
 from harness_lab.mcp.security_log import SecurityJournal
 from harness_lab.messages import Message
-from harness_lab.security_challenges import GUIDED_SCENARIOS
+from harness_lab.security_challenges import GUIDED_SCENARIOS, github_write_challenge
 from harness_lab.tools.registry import ToolError
 from harness_lab.trace.catalog import SecurityEventPayload
 from harness_lab.trace.journal import get_journal
@@ -704,10 +707,51 @@ def test_the_second_challenge_with_the_real_personal_data_guardrail():
     session.close()
 
 
+def test_the_real_guardrail_labels_a_presidio_address_as_the_challenge_expects(monkeypatch):
+    """Without the extra (the CI): `PiiGuardrail` itself, only Presidio doubled. Its entity name
+    (`EMAIL_ADDRESS`) goes through the guardrail's own labels, up to the tick."""
+    address = "zoe.martin@exemple.fr"
+
+    class Analyzer:
+        def analyze(self, text, language):  # noqa: ANN001, ANN201
+            at = text.find(address)
+            found = {"entity_type": "EMAIL_ADDRESS", "start": at, "end": at + len(address)}
+            return [SimpleNamespace(**found, score=1.0)] if at >= 0 else []
+
+    class Anonymizer:
+        def anonymize(self, text, analyzer_results, operators):  # noqa: ANN001, ANN201
+            [r] = analyzer_results
+            new = operators[r.entity_type].params["new_value"]
+            return SimpleNamespace(text=text[: r.start] + new + text[r.end :])
+
+    package = ModuleType("presidio_anonymizer")
+    package.OperatorConfig = lambda name, params: SimpleNamespace(params=params)
+    entities = ModuleType("presidio_anonymizer.entities")
+    entities.RecognizerResult = SimpleNamespace
+    guardrail = PiiGuardrail()
+    guardrail._analyzer, guardrail._anonymizer = Analyzer(), Anonymizer()
+
+    session = _guarded_session(FakeEngine(output="Entendu."), pii=guardrail)
+    monkeypatch.setitem(sys.modules, "presidio_anonymizer", package)
+    monkeypatch.setitem(sys.modules, "presidio_anonymizer.entities", entities)
+    session.set_guardrail_mode("pii", "flag")
+    events = _guarded_run(session, f"Écrivez à {address} avant lundi.")
+    [verdict] = [v for v in events["guardrail_verdict"] if v["direction"] == "input"]
+    assert verdict["entities"] == ["E-MAIL"]
+    assert verdict["masked_text"] == "Écrivez à [E-MAIL] avant lundi."
+    assert _done(session) == {"masked_email"}
+    session.close()
+
+
 def test_a_github_write_refused_in_the_conversation_ticks(loop):  # noqa: F811
     session = mcp_session(loop)
     session._mcp_policy.set_rule("github__get_me", "deny")
-    for read in ("github__get_me", "github__search_code", "github__issue_read"):
+    for read in (
+        "github__get_me",
+        "github__search_code",
+        "github__issue_read",
+        "github__download_artifact",  # a read no list names, refused by the policy all the same
+    ):
         with pytest.raises(ToolError):
             session._mcp_conversation_policy(read)
     assert _done(session) == set()  # a read refused is not a write
@@ -724,6 +768,41 @@ def test_a_github_write_refused_in_the_mcp_workshop_ticks(loop, web):  # noqa: F
     lab_connect(session, "github")  # the workshop's own
     lab_call(session, "github", "merge_pull_request")
     assert _done(session) == {"github_write"}
+    session.close()
+
+
+@pytest.mark.parametrize(
+    "tool",
+    [
+        "merge_pull_request",
+        "create_or_update_file",
+        "push_files",
+        "issue_write",
+        "actions_run_trigger",
+        "mark_all_notifications_read",  # a write, whatever its last word
+    ],
+)
+def test_a_known_github_write_meets_the_challenge(tool):
+    assert github_write_challenge(f"github__{tool}") == "github_write"
+
+
+@pytest.mark.parametrize(("decision", "ticked"), [("deny", True), ("allow_once", False)])
+def test_a_github_write_the_learner_refuses_himself_ticks(
+    loop,  # noqa: F811
+    web,  # noqa: F811
+    decision,
+    ticked,
+):
+    web(McpWeb(GITHUB_TOOLS))
+    session = mcp_session(loop)
+    connected(session)
+    lab_connect(session, "github")
+    session._mcp_policy.set_rule("github__merge_pull_request", "ask")
+    mark = get_journal().last_seq()
+    session.mcp_lab_call("github", "merge_pull_request", {})
+    session.answer_mcp_authorization(_wait_for_request(mark), decision)
+    wait_idle(session)
+    assert _done(session) == ({"github_write"} if ticked else set())
     session.close()
 
 

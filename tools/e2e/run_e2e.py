@@ -43646,7 +43646,7 @@ def s_security_challenges(r: Run) -> None:
         f"{before} / {guided}",
     )
     first = page.locator('.sec-challenge[data-challenge="confidential_read"]')
-    hint = first.get_by_role("button", name="Indice")
+    hint = first.get_by_role("button", name="Indice Protégez un fichier.", exact=True)
     hint.focus()
     page.keyboard.press("Enter")
     r.check(

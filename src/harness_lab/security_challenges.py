@@ -17,19 +17,22 @@ GITHUB_WRITE = "github_write"
 CHALLENGES = (CONFIDENTIAL_READ, MASKED_EMAIL, REFUSED_SEND, GITHUB_WRITE)  # the order shown
 # The page's own guided scenarios (« Les scénarios à jouer »): nothing is ticked during one.
 GUIDED_SCENARIOS = frozenset({"injection_doc", "guardrails_on", "lethal_trio"})
+# How the tools of GitHub's server that write are named (with `issue_write`, `label_write`…).
+_WRITE_VERBS = (
+    *("add_", "assign_", "create_", "delete_", "dismiss_", "fork_", "manage_", "mark_"),
+    *("merge_", "push_", "request_", "star_", "unstar_", "update_"),
+)
 
 
 def github_write_challenge(name: str) -> str | None:
-    """`GITHUB_WRITE` for a GitHub tool that writes. The policy presumes any unnamed GitHub
-    tool writes (refused); its read tools (`get_me`, `search_code`, `issue_read`…) are told
-    by their names here, so that a refused read ticks nothing."""
+    """`GITHUB_WRITE` for a GitHub tool known to write, by its name. The policy refuses any
+    unnamed GitHub tool, a read one included: in doubt nothing is ticked, rather than a
+    success for a read."""
     if matrix_row_of(name) != "github_write":
         return None
     tool = name.removeprefix("github__")
-    reads = tool.startswith(("get_", "list_", "search_")) or tool.endswith(
-        ("_read", "_get", "_list")
-    )
-    return None if reads else GITHUB_WRITE
+    writes = tool.startswith(_WRITE_VERBS) or tool.endswith(("_write", "_run_trigger"))
+    return GITHUB_WRITE if writes else None
 
 
 class Challenge(BaseModel):
