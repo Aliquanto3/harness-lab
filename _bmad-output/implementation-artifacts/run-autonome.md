@@ -682,3 +682,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 15:23 · J9 · CI · verte ; fusion après la passe 2 · 74e2feb3
 - 2027-01-02 15:24 · J9 · CI · verte · 74e2feb3
 - 2027-01-02 15:24 · J9 · fusion · PR #450 MERGED · b91677e2
+- 2027-01-02 15:24 · J10 · dev · lancé (Sonnet), hl-w3, fréquence des confirmations en attente d'Anaël, isolée en un seul point ; 17,0 Go libres, non paginé 5,14 Go · b91677e2
