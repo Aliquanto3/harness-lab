@@ -1,0 +1,4 @@
+### Corrections
+
+- Atelier RAG : quand la copie de travail du corpus est modifiée, son texte ne part plus vers un modèle cloud. La génération, les architectures qui font lire le corpus au modèle, la compression « résumé », « Reconstruire » et le juge cloud sont sautés ou refusés, avec la raison ; une mise à jour de document suit la règle au lieu du modèle. Seule la question part encore (réécriture de la requête).
+- Ce qu'un modèle reconstruit à partir de la copie modifiée (contextes, PageIndex, graphe, RAPTOR, wiki) disparaît avec elle : « Revenir à l'état livré » rend les reconstructions faites avant la modification. Une copie déjà modifiée avec une version précédente n'a rien de mis de côté : à son retour à l'état livré, les reconstructions locales sont effacées, leur origine étant inconnue. Si cette copie avait déjà été remise à l'état livré, « Rétablir » efface chaque reconstruction restante.

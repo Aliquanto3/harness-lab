@@ -1156,6 +1156,9 @@ reconstruits en entier (les index de l'atelier ne se mettent pas à jour vecteur
 Tant que la copie diffère du corpus livré, les exécutions de la chaîne la lisent, pour voir
 l'effet de la mise à jour sur les réponses : l'étape Chunking dit sa source (la copie de travail)
 et l'index précalculé de la brique n'est alors pas utilisé. « Revenir à l'état livré » supprime
-la copie. Une somme dont une partie n'a pas d'empreinte, ou d'une exécution arrêtée avant la fin,
+la copie, et avec elle ce qu'un modèle a reconstruit à partir d'elle (contextes, PageIndex, graphe,
+RAPTOR, wiki) ; les reconstructions faites avant la modification reviennent. Un modèle cloud ne reçoit
+que le corpus fictif livré : tant que la copie en diffère, les étapes qui lui enverraient du texte
+du corpus sont sautées, avec la raison, et seule la question peut lui être envoyée. Une somme dont une partie n'a pas d'empreinte, ou d'une exécution arrêtée avant la fin,
 est une borne basse, dite partielle. Les deux périmètres de mesure (local : l'électricité consommée seulement ;
 cloud : le cycle de vie d'EcoLogits) restent signalés sous les cartes.

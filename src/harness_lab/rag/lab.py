@@ -2265,6 +2265,9 @@ class GenerationAsk:
     # Story 16.9 (CAP-7): the Generation stage's `model:<id>` option, a declared cloud model
     # that answers instead of the active one; `None`: the active model.
     model: str | None = None
+    # The question only (the query understanding), no text of the corpus: the one call a cloud
+    # model still gets while the work copy changes the corpus.
+    question_only: bool = False
 
 
 @dataclass
@@ -2344,6 +2347,9 @@ class LabDeps:
     # Lot 5c-3: the active model's generation, or `StageSkipped` (no model loaded); `None`:
     # the stage is skipped.
     generator: Callable[[GenerationAsk], Generated] | None = None
+    # The active model is a cloud one and this run reads or writes a changed work copy: the
+    # generator skips every call that holds the corpus, an update follows the rule instead.
+    corpus_stays_here: bool = False
     # V1.2 story 3 (CAP-8): a local tracker around the embedding, the reranking and the
     # indexing (`None`: no footprint), and the tokens of a text (an estimate).
     meter: Callable[[], Measure] | None = None
@@ -3524,6 +3530,7 @@ class LabRun:
             cancelled=self.deps.cancelled,
             instruction=text(f"query.instruction.{option}", max=SUBQUERIES_MAX),
             reserve=QUERY_RESERVE,
+            question_only=True,
         )
         try:
             got = self.deps.generator(ask)
@@ -6915,6 +6922,11 @@ class UpdateRun(LabRun):
             "params": stage.params,
         }
 
+    def _model_writes(self) -> bool:
+        """Whether the active model may rewrite what the operation touched: one is loaded, and
+        it is not a cloud model, which only receives the shipped corpus."""
+        return self.deps.generator is not None and not self.deps.corpus_stays_here
+
     def _parts(self) -> list[tuple[Stage, str, Callable[[Stage], _Result]]]:
         pipeline = self.pipeline
         context = pipeline.find("context")
@@ -7105,7 +7117,7 @@ class UpdateRun(LabRun):
         # then the same rule on the documents' titles and fingerprints (counted, not redone).
         sub = pageindex.build_tree([after[i] for i in touched])
         redone = [n for n in sub.values() if n.id != pageindex.ROOT_ID]
-        by_model = rebuilt is not None and deps.generator is not None and bool(redone)
+        by_model = rebuilt is not None and self._model_writes() and bool(redone)
         facts = [
             (
                 say("fact.nodes_redone"),
@@ -7190,7 +7202,7 @@ class UpdateRun(LabRun):
             rebuilt=rebuilt,
         )
         vocab = rag_graph.vocabulary(construction, lang, size)
-        by_model = rebuilt is not None and deps.generator is not None
+        by_model = rebuilt is not None and self._model_writes()
         step_id = f"{self.run_id}.graph"
         mark = len(self.costs)
         costs: list[StageCost] = []
@@ -7415,7 +7427,7 @@ class UpdateRun(LabRun):
         # (c) summaries, of the nodes whose children changed only
         known = {(n.id, n.sha256) for n in old.nodes.values()}
         redone = [n for n in tree.nodes.values() if (n.id, n.sha256) not in known]
-        by_model = rebuilt is not None and deps.generator is not None and bool(redone)
+        by_model = rebuilt is not None and self._model_writes() and bool(redone)
         out: dict[str, Any] = {"written": [], "calls": 0, "input": 0, "output": 0, "model": ""}
         began = time.perf_counter()
         if by_model:
@@ -7557,7 +7569,7 @@ class UpdateRun(LabRun):
         pages = llm_wiki.build_wiki(after, self._lang, concepts, self._audiences(), touched)
         total = len(llm_wiki.build_wiki(after, self._lang, concepts)) - 1
         redone = [pages[i] for i in sorted(touched)]
-        by_model = rebuilt is not None and deps.generator is not None and bool(redone)
+        by_model = rebuilt is not None and self._model_writes() and bool(redone)
         result = _Result(
             input_text=say(
                 "update.wiki_input",

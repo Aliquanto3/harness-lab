@@ -698,6 +698,9 @@ session:
     okf_empty: "Das Wiki hat keine Seite zum Exportieren: Der aktive Korpus hat kein Dokument, oder alle sind entfernt. Fügen Sie ein Dokument hinzu oder stellen Sie es wieder her, dann exportieren Sie."
     okf_only_hr: "Alle Seiten des Wikis stammen aus Dokumenten, die der Personalabteilung vorbehalten sind und die der Export auslässt: Er wäre leer. Fügen Sie ein für alle offenes Dokument hinzu oder stellen Sie es wieder her, dann exportieren Sie."
     rebuild_no_model: "Kein Modell in der Werkstatt geladen: Laden Sie ein Modell, um die Kontexte neu zu schreiben."
+    rebuild_work_copy: "Neuaufbau nicht verfügbar: Die Arbeitskopie des Korpus ist geändert, und ein Cloud-Modell erhält nur den mitgelieferten fiktiven Korpus. Kehren Sie zum Lieferzustand zurück (Kosten in drei Zeiten), oder wählen Sie ein lokales Modell."
+    judge_work_copy: "Cloud-Richter nicht verfügbar: Diese Ausführung hat die geänderte Arbeitskopie gelesen, und ein Cloud-Modell erhält nur den mitgelieferten fiktiven Korpus. Wählen Sie einen lokalen Richter, oder kehren Sie zum Lieferzustand zurück (Kosten in drei Zeiten) und starten Sie die Kette erneut."
+    work_copy_note: "Arbeitskopie geändert: Mit einem Cloud-Modell wird dieser Schritt übersprungen und nichts gesendet. Kehren Sie zum Lieferzustand zurück (Kosten in drei Zeiten), oder wählen Sie ein lokales Modell."
     rebuild_expected: "Ein Modellaufruf pro Ausschnitt ({chunks} bei der gelieferten Größe), je einige Sekunden auf der CPU: rechnen Sie mit mehreren Minuten. „Anhalten“ behält die bereits neu geschriebenen Kontexte."
     noun:
       embedding: Embedding-Modell
@@ -721,6 +724,7 @@ session:
       failed: "Import fehlgeschlagen: {label} konnte nicht geladen werden ({kind}: {cause}). Seine Installation ist möglicherweise beschädigt: Fragen Sie Ihren Trainer; die anderen Optionen bleiben nutzbar."
     interrupted: Die RAG-Werkstatt wurde durch einen Fehler unterbrochen.
     compress_not_wanted: "Die Karte Kompression ist nicht aktiv: Aktivieren Sie sie, damit die Option die Auszüge komprimiert."
+    compress_work_copy: "Die Karte Kompression schreibt die Auszüge mit dem Cloud-Modell um, das nur den mitgelieferten fiktiven Korpus erhält, und die Arbeitskopie ist geändert."
     # V1.2 story 10: the architectures without an index (long context, CAG).
     window_needed: "Nicht verfügbar: Es braucht ein effektives Fenster von mindestens {needed} Tokens, die Sitzung hat {effective}. {where}"
     window_set: "Stellen Sie das Fenster in der unteren Leiste des Harness oder im Reiter RAG-Werkstatt mit der Auswahl „Fenster“ auf {needed}."
@@ -1619,6 +1623,7 @@ rag_lab:
     system_prompt: "den System-Prompt der Werkstatt"
     no_system: "keinen System-Prompt (Baustein „System-Prompt“ ausgeschaltet)"
     no_model: "Kein Modell in der Werkstatt geladen: Die Generierung wird übersprungen. Laden Sie ein Modell und starten Sie die Kette erneut."
+    work_copy: "Schritt übersprungen, nichts wird gesendet: Die Arbeitskopie des Korpus ist geändert, und ein Cloud-Modell erhält nur den mitgelieferten fiktiven Korpus. Kehren Sie zum Lieferzustand zurück (Kosten in drei Zeiten), oder wählen Sie ein lokales Modell."
     too_long: "Prompt zu lang: {tokens} Tokens bei {usable} nutzbaren (Fenster von {window}, davon {reserve} für die Antwort reserviert): Es wird nichts an das Modell gesendet. Behalten Sie weniger Chunks im Prompt, oder kürzere."
     produced: "{done} von {reserve} (Ausgabereserve einer Runde)"
     cut: "Antwort bei {max} Tokens abgeschnitten: Die Ausgabereserve einer Runde der Werkstatt ist erreicht."
