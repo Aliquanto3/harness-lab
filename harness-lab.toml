@@ -298,6 +298,16 @@ files = [
     { url = "https://huggingface.co/MoritzLaurer/deberta-v3-xsmall-zeroshot-v1.1-all-33/resolve/262ae02f29173eec1c250f90804dc7edc677dcff/onnx/model_quantized.onnx", path = "decision/deberta-v3-xsmall-zeroshot/onnx/model_quantized.onnx", size = 87246195, sha256 = "1fbf78872ceab4e8003eaa0696896008c019d5a239be734c5d6230f312ad480e" },
 ]
 
+[user_docs]
+# « Mes documents » (Q1) : ce que l'apprenant importe. Seul le texte extrait est gardé, sous
+# user_docs/ dans le dossier de données, jamais le fichier d'origine.
+# Bornes PROVISOIRES (décision du 2027-01-02), à revoir d'après les mesures du banc Q0.
+formats = ["txt", "md", "docx"]  # le PDF arrive avec Q18
+max_files = 20
+max_file_mb = 5             # par fichier, en Mo (50 au plus)
+max_total_chars = 300000    # texte extrait de tous les documents ensemble
+extract_timeout_s = 30      # lecture d'un fichier ; au-delà, elle est arrêtée
+
 [tools]
 # Bornes de la boucle de tour (AD-10), affichées sur la carte de la brique outils.
 # Appels au modèle par tour, dont les nouveaux essais après un appel mal formé.

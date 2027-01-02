@@ -1192,6 +1192,24 @@ _MODEL_KEY_ENVS = frozenset({"OPENROUTER_API_KEY", "HF_TOKEN"})
 
 
 @dataclass(frozen=True)
+class UserDocsLimits:
+    """Q1: `[user_docs]`, the bounds of « Mes documents »."""
+
+    formats: tuple[str, ...]
+    max_files: int
+    max_file_mb: int
+    max_total_chars: int
+    extract_timeout_s: float
+
+    @property
+    def max_file_bytes(self) -> int:
+        return self.max_file_mb * _MIB
+
+
+USER_DOCS_FORMATS = ("txt", "md", "docx")  # what the reader knows; the PDF comes with Q18
+
+
+@dataclass(frozen=True)
 class Config:
     """Merged configuration: harness-lab.toml defaults overridden by settings.json."""
 
@@ -2218,6 +2236,19 @@ class Config:
         return {"kind": "file", "ref": str(value)} if isinstance(value, str) and value else None
 
     @property
+    def user_docs(self) -> UserDocsLimits:
+        """Q1: `[user_docs]`, each bound at least 1; a file of 50 MB at most."""
+        listed = self.get("user_docs", "formats", default=None)
+        listed = listed if isinstance(listed, list) else USER_DOCS_FORMATS
+        return UserDocsLimits(
+            formats=tuple(f for f in USER_DOCS_FORMATS if f in listed) or USER_DOCS_FORMATS,
+            max_files=max(1, self._int("user_docs", "max_files", default=20)),
+            max_file_mb=min(50, max(1, self._int("user_docs", "max_file_mb", default=5))),
+            max_total_chars=max(1, self._int("user_docs", "max_total_chars", default=300_000)),
+            extract_timeout_s=self._seconds("user_docs", "extract_timeout_s", default=30.0),
+        )
+
+    @property
     def active_models(self) -> dict[str, str]:
         """J5 (SPEC contract 3): `{category: id}` of `settings.json`, read at each call (the
         merged `values` are fixed at startup). Tolerant: a non-object, an unknown category, a
@@ -2822,6 +2853,20 @@ def rag_lab_dir() -> Path:
     """Story 30 (AD-20): the RAG workshop's vectors and indexes, built on demand, never in
     the repository; the folder can be deleted, HarnessLab stopped."""
     return data_dir() / "rag_lab"
+
+
+LOCAL_OWNER = "local"  # Q1: the only learner of a workstation (lot I: the one connected)
+_OWNER_ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
+_DEVICE_NAME = re.compile(r"con|prn|aux|nul|(com|lpt)[0-9]")
+
+
+def user_docs_dir(owner: str = LOCAL_OWNER) -> Path:
+    """Q1 (AD-20): the learner's own documents, one folder per owner. `ValueError` when
+    `owner` is not a plain lowercase name: it never leaves `user_docs/`, and two owners never
+    share a folder where the system ignores case."""
+    if not _OWNER_ID.fullmatch(owner) or _DEVICE_NAME.fullmatch(owner):
+        raise ValueError("invalid owner id")
+    return data_dir() / "user_docs" / owner
 
 
 def memory_path() -> Path:

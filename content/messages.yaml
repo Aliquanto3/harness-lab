@@ -1962,6 +1962,28 @@ rag:
     null_vector: "la question ne donne aucun vecteur exploitable (vecteur nul)"
     closed: "l'index est fermé"
 
+# Q1, « Mes documents » (`rag/user_docs.py`, `rag/doc_reader.py`): why a file is not taken.
+user_docs:
+  mismatch: "Le contenu ne correspond pas à l'extension."
+  pdf_unavailable: "La lecture des PDF n'est pas encore disponible : importez le texte, du Markdown ou un fichier Word."
+  format: "Ce type de fichier n'est pas accepté : importez un fichier {formats}."
+  too_big: "Ce fichier est trop gros : {max} Mo au plus par fichier."
+  too_many: "Vous avez déjà {max} documents, le maximum : effacez-en un avant d'en importer un autre."
+  too_long: "Ce document est trop long : il reste {left} caractères sur les {max} permis pour tous vos documents. Effacez-en un ou importez un texte plus court."
+  timeout: "La lecture du document a dépassé {seconds} s : elle a été arrêtée."
+  memory: "La lecture du document demandait trop de mémoire : elle a été arrêtée."
+  damaged: "Le document n'a pas pu être lu : il est abîmé ou protégé."
+  dtd: "Le document contient des déclarations XML (DTD ou entités) qui ne sont pas acceptées."
+  too_heavy: "Le document est trop gros une fois décompressé : il n'a pas été lu."
+  encoding: "L'encodage du texte n'est pas reconnu : enregistrez le fichier en UTF-8."
+  no_text: "Ce document ne contient aucun texte."
+  busy: "Un autre document est en cours de lecture : réessayez dans quelques secondes."
+  reader_failed: "La lecture n'a pas pu démarrer sur ce poste."
+  erased_meanwhile: "Vos documents ont été effacés pendant cette lecture : celui-ci n'a pas été gardé. Importez-le à nouveau si vous en avez besoin."
+  not_written: "Le texte du document n'a pas pu être enregistré sur ce poste : vérifiez l'espace libre."
+  bad_data: "Le fichier reçu est illisible (base64 invalide)."
+  unknown: "Document inconnu."
+
 # `scripts/build_rag_index.py`: always printed in English (`msg(key, "en")`); `--lang` is
 # the index's language, never the terminal's.
 build_rag_index:

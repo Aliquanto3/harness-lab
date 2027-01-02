@@ -2837,6 +2837,55 @@ class TodoUpdatedPayload(BaseModel):
     items: list[TodoItem]
 
 
+class UserDocAddedPayload(BaseModel):
+    """Q1 (context `docs`, no turn): a learner's document, its text extracted and kept."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    doc_id: str
+    title_text: str
+    kind: Literal["txt", "md", "docx", "pdf"]
+    chars: int
+
+
+class UserDocRefusedPayload(BaseModel):
+    """Q1: a document not taken, nothing written. `name` is the file's name without its
+    path; empty when the request was too big to be read."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    reason_text: str
+
+
+class ErasedDocPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    doc_id: str
+    title_text: str
+    chars: int
+
+
+class UserDocsReportPayload(BaseModel):
+    """Q1: the texts deleted, the files that held them, those that could not be deleted
+    (names within the learner's folder, never a path)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    documents: list[ErasedDocPayload]
+    files: list[str]
+    remaining: list[str]
+
+
+class UserDocsErasedPayload(BaseModel):
+    """Q1: one document or all of them erased; `count`, the documents gone."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    count: int
+    report: UserDocsReportPayload
+
+
 # Maps each kind to its payload model, so `Envelope` can validate it.
 PAYLOAD_MODELS: dict[str, type[BaseModel]] = {
     "diagnostic_check": DiagnosticCheckPayload,
@@ -2935,4 +2984,8 @@ PAYLOAD_MODELS: dict[str, type[BaseModel]] = {
     "team_message": TeamMessagePayload,
     "team_ended": TeamEndedPayload,
     "todo_updated": TodoUpdatedPayload,
+    # Q1 (v2-modeles-donnees): « Mes documents », context `docs`.
+    "user_doc_added": UserDocAddedPayload,
+    "user_doc_refused": UserDocRefusedPayload,
+    "user_docs_erased": UserDocsErasedPayload,
 }
