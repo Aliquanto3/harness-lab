@@ -628,3 +628,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 13:54 · L2 · second-avis · aucun medium ni high, 6 low (cible gardée après reset, fenêtre d'une cible égale au modèle actif, doublure de test) ; revue au verdict de la CI · 9c76ee91
 - 2027-01-02 13:55 · K6 · dev · trois phrases corrigées, exception de lexique retirée, E2E facture 50/0 ; « Lu » demande un clic de plus, la ligne repliée dit « N lus » · a0d4b53e
 - 2027-01-02 13:56 · K6 · décision · Anaël accepte « comparez les tokens lus » ; texte poussé, revue (Opus) lancée, E2E à réaligner · 48825ac1
+- 2027-01-02 14:00 · P1 · review · passe 1 lancée (Opus) · 1d91846d
