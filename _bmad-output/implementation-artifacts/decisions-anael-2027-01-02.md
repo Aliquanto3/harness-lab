@@ -40,3 +40,9 @@ Hors liste, accepté : jauge, bilan « Dépense », pages RAG et LLM (libellés 
 - Défi 2 grisé avec sa raison si les garde-fous ne sont pas installés.
 - Choix B : un défi ne se coche pas pendant les trois scénarios guidés de la page (`injection_doc`, `guardrails_on`, `lethal_trio`) ; il l'emporte sur « quel que soit le scénario en cours » de la fiche.
 - K10, phrase ajoutée (« Oui, ajoute-la »), sous le titre, seulement pendant les trois scénarios guidés : « Un scénario guidé est en cours : les défis ne se cochent pas. Réinitialisez ou changez de scénario pour les tenter. »
+
+## Reçu des revues, pour les stories suivantes (orchestrateur)
+- Q2 : afficher `remaining` ; dire que les noms restent au Journal jusqu'au redémarrage ; « Effacer » actif même liste vide ; prévoir jusqu'à 60 s par import.
+- Q4 : fermer `index.sqlite` avant `erase_all` (Windows) ; `erase_doc` ne purge pas l'index et n'annule pas une construction (seul `erase_all` incrémente `_erasures`) ; le balayage ne vise que `doc_*.tmp`.
+- Q5 : bidi, caractères invisibles et texte Word masqué à signaler ; `suspect_chunks` null si non compté ; tout nouveau champ de `UserDoc` a un défaut.
+- Lot I : `_owner_id` à donner par séance (serveur partagé).
