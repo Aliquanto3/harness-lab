@@ -629,3 +629,4 @@ place libre prend la première story prête dont aucun fichier partagé n'est en
 - 2027-01-02 13:55 · K6 · dev · trois phrases corrigées, exception de lexique retirée, E2E facture 50/0 ; « Lu » demande un clic de plus, la ligne repliée dit « N lus » · a0d4b53e
 - 2027-01-02 13:56 · K6 · décision · Anaël accepte « comparez les tokens lus » ; texte poussé, revue (Opus) lancée, E2E à réaligner · 48825ac1
 - 2027-01-02 14:00 · P1 · review · passe 1 lancée (Opus) · 1d91846d
+- 2027-01-02 14:01 · Q1 · CI · rouge (test_user_docs::test_a_word_file_gives_its_text_and_nothing_else, pic mémoire 1543 Mo, ubuntu) ; correction confiée à l'agent · 39d00348
